@@ -109,6 +109,9 @@ impl Scene {
         if !self.is_up() {
             return None;
         }
+        if self.indoors.is_some() {
+            return self.room_words().map(|words| (vec![words], true));
+        }
         if let Some(light) = self.probe() {
             return Some((vec![super::probe::hint(light)], false));
         }
@@ -126,6 +129,9 @@ impl Scene {
         }
         if let Some((words, is_button)) = self.cabin_words() {
             return Some((vec![words.to_owned()], is_button));
+        }
+        if let Some(words) = self.room_words() {
+            return Some((vec![words], true));
         }
         if self.world.carried_grave().is_some() {
             return hint(words::carried(self.by_touch()));
@@ -196,6 +202,9 @@ impl Scene {
         let world = &self.world;
         if !self.is_up() || world.hero.ride.is_some() || world.carried_grave().is_some() {
             return None;
+        }
+        if self.room_words().is_some() {
+            return None; // Плашка говорит о двери или о вещи в комнате.
         }
         if let Some(i) = self.subject() {
             let Cell { x, y } = world.buildings[i].cell;
@@ -365,8 +374,12 @@ impl Scene {
             canvas.veil([r, g, b, (self.flash * 64.) as u8]);
         }
         self.draw_dream(canvas);
-        // В гондоле лапы заняты.
-        if self.is_up() && self.world.hero.ride.is_none() {
+        // В гондоле лапы заняты, а из комнаты до мира не дотянуться.
+        if self.indoors.is_some() {
+            if self.device != Device::Touch && !self.has_window() {
+                self.draw_cross(canvas);
+            }
+        } else if self.is_up() && self.world.hero.ride.is_none() {
             match self.device {
                 Device::Touch => self.draw_reach(canvas),
                 Device::Keys | Device::Gamepad => self.draw_aim(canvas),
@@ -440,8 +453,9 @@ impl Scene {
         }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
-            // О гондоле говорит плашка.
-            deed => deed != Deed::Ride,
+            // О гондоле, дверце котолёта и вещах в комнате говорит плашка.
+            Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) => false,
+            _ => true,
         })?;
         let (left, top) = self.corner();
         let Cell { x, y } = target.cell;

@@ -201,8 +201,10 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, жителя и гондолы свои слова: `plant`, `talk` и `Scene::cabin_words`.
+        // У растения, жителя, гондолы и комнаты свои слова: `plant`, `talk`, `Scene::cabin_words` и
+        // `Scene::room_words`.
         Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
+        Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
 }
 

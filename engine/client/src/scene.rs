@@ -3,10 +3,12 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
+mod cabin;
 mod cable;
 mod climb;
 mod crew;
 mod discovery;
+mod flight;
 mod folk;
 mod hud;
 mod light;
@@ -35,6 +37,7 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{Board, Pause, Sample, Window};
+use cabin::Indoors;
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
@@ -58,6 +61,7 @@ use mur_glitch_core::{
     rocket::Steam,
     sky::Sky,
     sound::{Cue, Sound},
+    space::Space as Stars,
     sparks::Sparks,
     terrain::{self, Biome},
     view::View,
@@ -181,8 +185,8 @@ pub(crate) struct Scene {
     pub cues: Vec<Cue>,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
-    /// День, до которого мир уже записан.
-    day: i64,
+    /// Край и день, до которого мир уже записан.
+    day: (i64, i64),
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
@@ -194,6 +198,9 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    /// Комната, в которой котик, и небо, в котором летит котолёт.
+    indoors: Option<Indoors>,
+    space: Stars,
     /// Пар вокруг котолёта и строка о нём, пока он заправляется.
     steam: Steam,
     watch: Option<Watch>,
@@ -206,6 +213,16 @@ pub(crate) struct Scene {
     minimap: Minimap,
     sky: Sky,
     light: RefCell<Light>,
+}
+
+/// Рельеф края для рисунка: тайлы, спрятанная земля и мостовая города.
+fn look_over(world: &GameWorld) -> View {
+    let land = &world.land;
+    let mut view = View::new(land.biome, &land.surface, &world.cells);
+    if let Some(city) = &land.city {
+        view.pave(city.span);
+    }
+    view
 }
 
 /// Пульт телефона под этот кадр: кнопки меню стоят под миникартой.
@@ -223,17 +240,14 @@ impl Scene {
         cell: Option<(i32, i32)>,
     ) -> Self {
         let land = &world.land;
-        let mut view = View::new(land.biome, &land.surface, &world.cells);
-        if let Some(city) = &land.city {
-            view.pave(city.span);
-        }
+        let view = look_over(&world);
         let sky = Sky::new(land.biome, STAGE.size, &world.clock);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
             gallery,
             touched: false,
-            day: world.clock.day,
+            day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             world,
             look,
@@ -285,6 +299,8 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            indoors: None,
+            space: Stars::default(),
             steam: Steam::new(0),
             watch: None,
             stones: Stones::default(),
@@ -342,12 +358,22 @@ impl Scene {
 
     /// Куда смотрит камера, когда догонит героя. За край мира она не выходит.
     fn aim(&self) -> (f64, f64) {
-        let axis = |middle: f64, frame: i32, edge: i32| {
-            (middle - f64::from(frame / 2)).clamp(0., f64::from(edge))
+        let axis = |middle: f64, frame: i32, (low, high): (i32, i32)| {
+            (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
         let at = self.world.hero.position;
         let ((wide, tall), edge) = (self.shape.size, self.edge());
-        (axis(at.x(), wide, edge.0), axis(at.y(), tall, edge.1))
+        let across = axis(at.x(), wide, (0, edge.0));
+        (across, axis(at.y(), tall, (self.roof(), edge.1)))
+    }
+
+    /// Выше этой точки камера не поднимается. Комната бывает и выше края мира.
+    fn roof(&self) -> i32 {
+        if self.indoors.is_some() {
+            -self.shape.size.1
+        } else {
+            0
+        }
     }
 
     /// Дальше этого угла кадр вышел бы за край мира.
@@ -368,14 +394,14 @@ impl Scene {
         let (left, t) = (self.shake / SHAKE, SHAKE - self.shake);
         let wave = [(83. * t).sin(), (71. * t).cos()];
         let ripple = [(131. * t).sin(), (157. * t).sin()];
-        let axis = |i: usize, place: f64, edge: i32| {
+        let axis = |i: usize, place: f64, (low, high): (i32, i32)| {
             let shift = (wave[i] + 0.5 * ripple[i]) * SHAKE_FAR * left * left / 1.5;
-            ((place + shift).round() as i32).clamp(0, edge)
+            ((place + shift).round() as i32).clamp(low, high)
         };
         let edge = self.edge();
         (
-            axis(0, self.camera.0, edge.0),
-            axis(1, self.camera.1, edge.1),
+            axis(0, self.camera.0, (0, edge.0)),
+            axis(1, self.camera.1, (self.roof(), edge.1)),
         )
     }
 
@@ -391,9 +417,10 @@ impl Scene {
         Vec2::new((left + x).into(), (top + y).into())
     }
 
-    /// Постройка под прицелом, если лапа до неё достаёт. Работник — это его место.
+    /// Постройка под прицелом, если лапа до неё достаёт. Работник — это его место. Из комнаты до
+    /// мира не дотянуться.
     fn pointed(&self) -> Option<usize> {
-        let at = self.aimed();
+        let at = self.indoors.is_none().then(|| self.aimed())?;
         let i = self.world.building_at(self.world.aim_cell(at))?;
         (at.distance_to(self.world.hero.position) <= REACH).then_some(i)
     }
@@ -498,9 +525,11 @@ impl Scene {
         &self.world
     }
 
-    /// Рассвело с прошлого вопроса: пора записать мир, как это делает игра.
+    /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
+    /// делает игра.
     pub fn dawned(&mut self) -> bool {
-        std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day
+        let now = (self.world.land.seed, self.world.clock.day);
+        std::mem::replace(&mut self.day, now) != now
     }
 
     /// Изменил ли игрок мир на прошедшем шаге.
@@ -718,7 +747,7 @@ impl Scene {
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него кнопка своя.
         let idle = fresh && !busy && self.device == Device::Keys;
-        let idle = idle && self.is_up() && self.target().is_none();
+        let idle = idle && self.is_up() && self.indoors.is_none() && self.target().is_none();
         let input = if busy {
             Input {
                 busy,
@@ -734,7 +763,12 @@ impl Scene {
             (quests, world.secret)
         };
         let before = village(&self.world);
+        let land = self.world.land.seed;
         self.world.play(input);
+        if self.world.land.seed != land {
+            self.arrive();
+        }
+        self.step_room();
         self.cues.append(&mut self.world.ear.cues);
         self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);
