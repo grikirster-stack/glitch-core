@@ -14,6 +14,7 @@ use crate::{
     hero::Hurt,
     math::Vec2,
     profile::DEFAULT_NICK,
+    sound::{Cue, Sound},
     terrain::{Biome, HEIGHT, WIDTH},
     view::deep_row,
     worldgen::Cell,
@@ -33,6 +34,8 @@ const BESIDE: i32 = 3;
 /// секунд.
 const PULL: f64 = 900.0;
 pub(crate) const DUST: f64 = 0.4;
+/// Дальше от котика стук упавшей могилки не звучит.
+const SEEN: f64 = 900.0;
 
 /// Где стоит могилка. От этого её вид и строка надписи.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -509,7 +512,8 @@ impl GameWorld {
         if self.sink_graves() {
             return;
         }
-        let head = self.hero.position.offset(0.0, -18.0);
+        let hero = self.hero.position;
+        let head = hero.offset(0.0, -18.0);
         for grave in &mut self.graves {
             let rest = foot(grave.cell).y;
             if grave.carried {
@@ -520,6 +524,14 @@ impl GameWorld {
                 grave.at.y = y.min(rest.into()) as f32;
                 if grave.at.y >= rest {
                     (grave.speed, grave.dust) = (0.0, DUST);
+                    if grave.at.distance_to(hero) < SEEN {
+                        self.ear.cues.push(Cue {
+                            sound: Sound::Place,
+                            at: Some(grave.at),
+                            volume: -10.0,
+                            pitch: 0.7.into(),
+                        });
+                    }
                 }
             }
             grave.dust = (grave.dust - STEP).max(0.0);
@@ -582,6 +594,7 @@ impl GameWorld {
         self.graves[i].flowers += 1;
         self.stand_graves();
         self.bag.slots[self.bag.selected].take(1);
+        self.hear(Sound::Pickup, -10.0, 1.3);
         Reply::Flowered(i)
     }
 
@@ -593,6 +606,7 @@ impl GameWorld {
         };
         self.move_grave(held, ground);
         self.stand_graves();
+        self.hear(Sound::Place, -8.0, 0.8);
         Some(Reply::Settled(held))
     }
 
@@ -613,6 +627,7 @@ impl GameWorld {
     fn lift(&mut self, i: usize) -> Option<Reply> {
         self.graves[i].carried = true;
         self.stand_graves();
+        self.hear(Sound::Pickup, -10.0, 0.9);
         Some(Reply::Lifted(i))
     }
 

@@ -1,5 +1,8 @@
 //! Сверка построек в лапах и под ударом со свежей выгрузкой tools/registry_reference.gd.
 //! Действия берутся из файла, а что из них вышло, Rust считает сам.
+#[path = "common/sounds.rs"]
+mod sounds;
+
 use mur_glitch_core::{
     beams::Device,
     body::center,
@@ -33,6 +36,7 @@ fn main() {
     let cases = cases.as_array().unwrap();
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
     let mut failures = 0;
+    let mut heard = sounds::Heard::default();
     for (number, case) in cases.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -44,6 +48,7 @@ fn main() {
         world.book = Book(case.int("book", 0) as u8);
         for (count, step) in case.list("steps").iter().enumerate() {
             let action = step.get("act").unwrap();
+            world.ear.cues.clear();
             let said = act(&mut world, action);
             for word in &said {
                 let name = format!("{} {word}", action.text("do", ""));
@@ -58,7 +63,11 @@ fn main() {
                 eprintln!("Мир {number}, действие {count}, {part}: {action:?}");
                 eprintln!("  Godot {:?}\n  Rust  {rust:?}", step.get(part).unwrap());
             }
-            if !wrong.is_empty() {
+            let noise = heard.compare(&world.ear.cues, sounds::rows(step.get("sounds").unwrap()));
+            if let Some(noise) = &noise {
+                eprintln!("Мир {number}, действие {count}, {noise}: {action:?}");
+            }
+            if !wrong.is_empty() || noise.is_some() {
                 // Дальше миры расходятся всё сильнее, смотреть там не на что.
                 failures += 1;
                 break;
@@ -68,6 +77,7 @@ fn main() {
     assert_eq!(failures, 0, "Миров с расхождениями");
     let steps: usize = cases.iter().map(|case| case.list("steps").len()).sum();
     println!("Godot и Rust: постройки совпали, {steps} действий. {done:?}");
+    println!("Звуков {}: {:?}", heard.total(), heard.counts());
 }
 
 /// Рюкзак одним списком: выбранная ячейка, потом предмет, сколько и память каждой.

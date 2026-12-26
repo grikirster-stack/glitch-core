@@ -63,6 +63,8 @@ pub struct Cells {
     stirred: [bool; HEIGHT],
     /// Клетки, где сменился номер тайла. Вода сюда не попадает: она не светит и луч не держит.
     changed: Vec<u32>,
+    /// Клетки, где лава стала твёрдой.
+    cooled: Vec<u32>,
 }
 
 impl Cells {
@@ -134,6 +136,7 @@ impl Cells {
             revision: 0,
             stirred: [false; HEIGHT],
             changed: Vec::new(),
+            cooled: Vec::new(),
         }
     }
 
@@ -141,6 +144,7 @@ impl Cells {
     /// и при другой частоте кадров жидкости текут медленнее. Эталон — 60 кадров.
     pub fn step(&mut self) {
         self.changed.clear();
+        self.cooled.clear();
         self.lava_wait += 1;
         if self.lava_wait == LAVA_STEPS {
             self.lava_wait = 0;
@@ -182,6 +186,11 @@ impl Cells {
         core::mem::take(&mut self.changed)
     }
 
+    /// Клетки, где с прошлого раза остыла лава: от воды или от блока, который в неё поставили.
+    pub(crate) fn take_cooled(&mut self) -> Vec<u32> {
+        core::mem::take(&mut self.cooled)
+    }
+
     /// За боковыми краями и дном мира камень, над миром воздух.
     pub fn tile(&self, x: i32, y: i32) -> u8 {
         match cell(x, y) {
@@ -210,6 +219,7 @@ impl Cells {
         self.stirred[i / WIDTH] = true;
         if old == LAVA && hard {
             self.stats.cooled += 1;
+            self.cooled.push(i as u32);
         }
         if tile != WATER {
             let pushed = core::mem::take(&mut self.water[i]);

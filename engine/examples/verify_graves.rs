@@ -3,6 +3,8 @@
 mod common;
 #[path = "common/world.rs"]
 mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
 
 use common::Recording;
 use look::{compare, graves, numbers, player, sower};
@@ -23,23 +25,30 @@ use std::{collections::BTreeMap, rc::Rc};
 
 fn main() {
     let mut recording = Recording::open();
-    let mut spots = BTreeMap::new();
+    let mut tally = Tally::default();
     let (mut failures, mut deeds) = (0, 0);
     for number in 0..recording.u8() {
         let case = recording.variant();
-        failures += live(number, &case, &mut spots);
+        failures += live(number, &case, &mut tally);
         deeds += case.list("deeds").len();
     }
     assert_eq!(failures, 0, "Количество расхождений");
     println!("Godot и Rust совпали. После {deeds} случаев могилки стоят там же и такие же");
-    println!("Где погибали котики: {spots:?}");
+    println!("Где погибали котики: {:?}", tally.spots);
+    println!("Звуки: {:?}", tally.heard.counts());
     let (pictures, commands) = check_pictures(&mut recording);
     recording.finish();
     println!("Надписи и рисунки {pictures} могилок те же, команд {commands}");
 }
 
+#[derive(Default)]
+struct Tally {
+    spots: BTreeMap<&'static str, usize>,
+    heard: sounds::Heard,
+}
+
 /// Мир с могилками: открыть и повторить всё, что в нём было.
-fn live(number: u8, case: &Variant, spots: &mut BTreeMap<&'static str, usize>) -> usize {
+fn live(number: u8, case: &Variant, tally: &mut Tally) -> usize {
     let file = case.get("file").and_then(Variant::as_bytes).unwrap();
     let save = LegacySave::read(file).expect("файл читается");
     let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
@@ -50,11 +59,15 @@ fn live(number: u8, case: &Variant, spots: &mut BTreeMap<&'static str, usize>) -
         act(&mut world, deed);
         if deed.text("what", "") == "perish" {
             let last = world.graves.last().unwrap();
-            *spots.entry(last.spot.name()).or_default() += 1;
+            *tally.spots.entry(last.spot.name()).or_default() += 1;
         }
         for _ in 0..deed.int("frames", 0) {
             world.tend_graves();
         }
+        let cues = std::mem::take(&mut world.ear.cues);
+        let noise = tally
+            .heard
+            .compare(&cues, sounds::rows(deed.get("sounds").unwrap()));
         let dust = world.graves.iter().map(|grave| grave.dust).collect();
         let near = numbers(deed, "near").as_chunks().0.iter();
         let near = near.flat_map(|&[x, y, _]: &[f64; 3]| {
@@ -67,7 +80,10 @@ fn live(number: u8, case: &Variant, spots: &mut BTreeMap<&'static str, usize>) -
             ("near", Variant::PackedFloat64Array(near.collect())),
         ];
         let when = format!("{title}, случай {i}, {}", deed.text("what", ""));
-        failures += compare(&when, deed, parts);
+        failures += compare(&when, deed, parts) + usize::from(noise.is_some());
+        if let Some(noise) = noise {
+            eprintln!("{when}, {noise}");
+        }
     }
     failures
 }

@@ -30,23 +30,29 @@ pub struct Ground<'a> {
     pub paths: &'a mut Paths,
 }
 
+/// Ближайшие из открытых вентиляций: не вплотную к герою и не за полмира.
+pub fn vents_near(open: impl Iterator<Item = Cell>, hero: Vec2) -> Vec<Cell> {
+    nearest_vents(open, hero, VENT_SPAWN_COUNT as usize)
+}
+
+fn nearest_vents(open: impl Iterator<Item = Cell>, hero: Vec2, count: usize) -> Vec<Cell> {
+    let mut near: Vec<(f64, Cell)> = open
+        .map(|vent| (distance(center(vent), hero), vent))
+        .filter(|(gap, _)| (VENT_SPAWN_MIN_PX..=VENT_SPAWN_MAX_PX).contains(gap))
+        .collect();
+    sort_custom(&mut near, |a, b| a.0 < b.0);
+    near.truncate(count);
+    near.into_iter().map(|(_, vent)| vent).collect()
+}
+
 impl Ground<'_> {
-    /// Ближайшие открытые вентиляции: не вплотную к герою и не за полмира.
     pub fn vents_near(&self, hero: Vec2) -> Vec<Cell> {
-        self.nearest_vents(hero, VENT_SPAWN_COUNT as usize)
+        vents_near(self.open(), hero)
     }
 
-    fn nearest_vents(&self, hero: Vec2, count: usize) -> Vec<Cell> {
-        let mut near: Vec<(f64, Cell)> = self
-            .vents
-            .iter()
-            .filter(|vent| !self.sealed.contains(vent))
-            .map(|&vent| (distance(center(vent), hero), vent))
-            .filter(|(gap, _)| (VENT_SPAWN_MIN_PX..=VENT_SPAWN_MAX_PX).contains(gap))
-            .collect();
-        sort_custom(&mut near, |a, b| a.0 < b.0);
-        near.truncate(count);
-        near.into_iter().map(|(_, vent)| vent).collect()
+    fn open(&self) -> impl Iterator<Item = Cell> + '_ {
+        let vents = self.vents.iter().copied();
+        vents.filter(|vent| !self.sealed.contains(vent))
     }
 
     /// Одна из ближайших, чем ближе, тем вероятнее. Тому, кто боится света, нужна тёмная,
@@ -169,7 +175,7 @@ impl Ground<'_> {
         let reach = self.paths.flood(goal);
         let fits =
             |cell: Cell| self.cells.tile(cell.x, cell.y) == AIR && self.stands(cell, goal, reach);
-        let vents = self.nearest_vents(anchor, VENTS).into_iter();
+        let vents = nearest_vents(self.open(), anchor, VENTS).into_iter();
         let mut places: Vec<Cell> = vents
             .filter_map(|vent| {
                 let mut near: Vec<_> = (0..4)

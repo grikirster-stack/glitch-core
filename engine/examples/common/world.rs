@@ -74,7 +74,7 @@ pub fn beckon(world: &mut GameWorld, order: &[Variant]) {
 }
 
 /// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
-/// предметы убирает, уберём и мы.
+/// предметы убирает, уберём и мы. Постройку из раздатчика, она ждёт меньше, он не трогает.
 pub fn sweep_wrecks(world: &mut GameWorld) {
     let wrecked = |omen: &Omen| matches!(omen, Omen::Wrecked { .. });
     if world.taken.is_none() && world.omens.iter().any(wrecked) {
@@ -86,7 +86,7 @@ pub fn sweep_wrecks(world: &mut GameWorld) {
             )
         };
         let drops = &mut world.drops.list;
-        drops.retain(|drop| drop.age > 0.0 || !built(drop));
+        drops.retain(|drop| drop.age > 0.0 || drop.delay <= 0.3 || !built(drop));
     }
 }
 

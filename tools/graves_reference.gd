@@ -46,11 +46,11 @@ func _run() -> void:
 ## Пыль из-под упавшей могилки игра считает, только пока на неё смотрят. Пусть смотрят всегда.
 func _watch() -> void:
 	var script: GDScript = load("res://scripts/entities/grave.gd")
-	var eyes := "UI.eye().distance_to(global_position) < 900.0"
-	if not script.source_code.contains(eyes):
+	var reach := "distance_to(global_position) < 900.0"
+	if not script.source_code.contains(reach):
 		printerr("Могилка теперь по-другому узнаёт, что на неё смотрят")
 		quit(1)
-	script.source_code = script.source_code.replace(eyes, "true")
+	script.source_code = script.source_code.replace(reach, "distance_to(global_position) < INF")
 	script.reload()
 
 
@@ -102,10 +102,12 @@ func _scraps() -> Array:
 
 ## Что случилось у могилок и что стало с ними меньше чем через секунду.
 func _deed() -> Dictionary:
+	_ears.take()
 	var deed := _happen()
 	deed["frames"] = _rng.randi_range(1, 40)
 	for frame: int in deed["frames"]:
 		_tend_graves()
+	deed["sounds"] = _audible(_ears.take())
 	deed["graves"] = _all_graves()
 	deed["dust"] = PackedFloat64Array(_world._grave_nodes.map(func(grave: Node2D) -> float: return grave._dust))
 	deed["near"] = _near()
@@ -187,6 +189,16 @@ func _spot() -> Vector2:
 				c = Vector2i(rec["x"] + _rng.randi_range(-1, 1), rec["y"] - _rng.randi_range(0, 3))
 	c = c.clamp(Vector2i(1, 1), Vector2i(_world.W - 2, _world.H - 5))
 	return _world.cell_to_world(c) + Vector2(_rng.randf_range(-7.0, 7.0), _rng.randf_range(-7.0, 7.0))
+
+
+## Стук упавшей могилки игра слышит, пока она рядом с котиком, а здесь за ними смотрят отовсюду.
+func _audible(sounds: PackedFloat64Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for i in range(0, sounds.size(), 5):
+		var at := Vector2(sounds[i + 1], sounds[i + 2])
+		if at == Vector2.INF or at.distance_to(_hero.global_position) < 900.0:
+			out.append_array(sounds.slice(i, i + 5))
+	return out
 
 
 ## До какой могилки достают лапы из точек вокруг: точка и номер, −1 — ни до какой.

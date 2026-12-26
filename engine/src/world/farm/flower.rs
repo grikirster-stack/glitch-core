@@ -14,6 +14,7 @@ use crate::{
     godot::Variant,
     inventory::{Inventory, Stack},
     light::LightId,
+    sound::Sound,
 };
 
 /// Радужный цветок: номер следом за семью цветами луча.
@@ -163,7 +164,10 @@ impl GameWorld {
             } else {
                 LIGHT_BUD_FIRST_K
             };
-            self.blooms += i64::from(bud.shine(haste));
+            if bud.shine(haste) {
+                self.blooms += 1;
+                self.hear_at(cell, Sound::Pickup, -8.0, 1.5);
+            }
             self.buildings[i].progress = bud.grow;
         } else if !bud.seen && tick(&mut bud.wait, GUEST_PERIOD) {
             let (x, y) = cell_of(self.hero.position);
@@ -175,6 +179,7 @@ impl GameWorld {
     /// Сорвать лепестки раскрытого цветка, он снова станет бутоном. Росток расскажет о себе.
     pub(in crate::world) fn pluck(&mut self, i: usize) -> Reply {
         let building = &mut self.buildings[i];
+        let cell = building.cell;
         let item = match &mut building.work {
             Work::Bud(bud) if bud.bloom != 0 => {
                 let item = petal(bud.bloom);
@@ -187,7 +192,7 @@ impl GameWorld {
                 };
                 item
             }
-            _ => return Reply::Status(building.cell),
+            _ => return Reply::Status(cell),
         };
         building.progress = 0.0;
         self.relight(i);
@@ -197,6 +202,7 @@ impl GameWorld {
         if found == Some(RAINBOW.into()) {
             self.hand_over(Stack::new(Item::FIREWORK, FIREWORKS));
         }
+        self.hear_at(cell, Sound::Pickup, -8.0, 1.2);
         Reply::Plucked(item, found)
     }
 
@@ -215,6 +221,7 @@ impl GameWorld {
         if old != 0 {
             self.hand_over(Stack::new(petal(old), 1));
         }
+        self.hear_at(cell, Sound::Pickup, -8.0, 1.3);
         self.relight(i);
         Reply::Switched(cell)
     }

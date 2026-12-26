@@ -51,6 +51,7 @@ func _play_rooms(output: String, title: String) -> void:
 	for i in biomes.size():
 		_rng.seed = 7000 + i
 		seed(7000 + i)   # этим случаем игра подбрасывает выпавшие вещи
+		_threat._rng.seed = 7000 + i   # а этот уходит в файл комнаты: без него каждый запуск снимал бы новую ночь
 		var file := _build_room(SEEDS[i % SEEDS.size()], biomes[i], i % 2 == 1)
 		if not _open(file):
 			return
@@ -92,7 +93,6 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
-	_threat._rng.seed = _rng.randi()   # иначе у каждой съёмки ночь была бы своя
 	_game.time_of_day = _rng.randf()
 	_game.day_number = 1
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
@@ -221,6 +221,9 @@ func _play() -> Array:
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
 	_works = false
+	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю игру.
+	_hero._use_frame = Engine.get_physics_frames()
+	_ears.forget()
 	_shades.dice.seed = 1
 	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []
@@ -229,6 +232,8 @@ func _play() -> Array:
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
 		var frames := PackedFloat64Array()
+		var sounds: Array = []
+		var hums: Array = []
 		var shades := PackedFloat32Array()
 		for frame in 60:
 			_decide()
@@ -245,6 +250,8 @@ func _play() -> Array:
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
+			sounds.append(_ears.take())
+			hums.append(_ears.hums())
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.fatigue, _told, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress,
 					_save._item_nodes().size()])
@@ -256,6 +263,8 @@ func _play() -> Array:
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
+			"sounds": sounds,
+			"hums": hums,
 			"tiles": _world.tiles.duplicate(),
 			"fluid": _world.fluid.duplicate(),
 			"backs": _world.sheath.duplicate(),
@@ -270,15 +279,15 @@ func _play() -> Array:
 	return out
 
 
-## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, и могилку она
-## открывает, как E, — это решает клиент. Броски, нашивки и ящик червя ждут своих систем.
+## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, она открывает,
+## как E, — это решает клиент. Броски, нашивки и ящик червя ждут своих систем.
 func _let_go() -> void:
 	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
 	var held: ItemStack = _hero.inv.selected_stack()
 	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
 	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
 	var turns: bool = pointed == null or pointed.can_turn and pointed.kind != "RequestBox"
-	if not turns or not own or held.id in PETALS or not _hero.use_target(_aim).is_empty():
+	if not turns or not own or held.id in PETALS:
 		_buttons[MOUSE_BUTTON_RIGHT] = false
 
 

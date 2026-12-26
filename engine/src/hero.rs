@@ -13,7 +13,7 @@ pub use ledges::Footing;
 
 use ledges::{Catch, Climber};
 
-use crate::body::{cell_of, Space, Walker, TILE};
+use crate::body::{cell_of, overlap, Space, Walker, TILE};
 use crate::catalog::{balance::*, Tile};
 use crate::math::{move_toward, round, sqrt, Vec2};
 
@@ -162,6 +162,22 @@ pub enum Hurt {
     Shadow,
 }
 
+/// Что случилось с телом за шаг: по этому играет звук и летят брызги.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Feats {
+    /// Полез по стене.
+    pub climbed: bool,
+    /// Отскочил от шляпки гриба.
+    pub sprang: bool,
+    /// Отскочил от резины под лапами, сила от нуля до единицы.
+    pub bounced: Option<f64>,
+    /// Отскочил от резиновой стены и от резинового потолка.
+    pub off_wall: bool,
+    pub off_ceiling: bool,
+    /// Ушибся, когда упал. `true` — резина смягчила.
+    pub fell: Option<bool>,
+}
+
 /// Где котик спит: на лежанке или там, где свалился с ног.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Nap {
@@ -189,6 +205,8 @@ pub struct Hero {
     pub hurt: Option<Hurt>,
     /// Секунды с последнего лечения.
     pub regen: f64,
+    /// Что было с телом на последнем шаге.
+    pub feats: Feats,
     /// Через сколько секунд котик снова ударит когтями и даст импульс.
     pub claws: f64,
     pub pulse: f64,
@@ -236,6 +254,7 @@ impl Hero {
             invuln: 0.,
             hurt: None,
             regen: 0.,
+            feats: Feats::default(),
             claws: 0.,
             pulse: 0.,
             noise: 0.,
@@ -281,8 +300,8 @@ impl Hero {
 
     /// Задевает ли тело квадрат со стороной side. corner — его левый верхний угол.
     pub fn touches(&self, corner: Vec2, side: f32) -> bool {
-        let Vec2 { x, y } = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
-        x < corner.x + side && corner.x < x + SIZE.x && y < corner.y + side && corner.y < y + SIZE.y
+        let body = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+        overlap((body, SIZE), (corner, Vec2 { x: side, y: side }))
     }
 
     /// Один шаг игры длиной dt секунд. ground отвечает за постройки, лианы и уступы домов.
@@ -303,6 +322,7 @@ impl Hero {
 
     /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт.
     pub fn recover(&mut self, traits: &Traits, dt: f64) {
+        self.feats = Feats::default();
         if self.is_dead() {
             return;
         }
@@ -489,6 +509,7 @@ impl Hero {
         if on_wall {
             self.velocity.y = self.velocity.y().min(-CLIMB_SPEED) as f32;
         }
+        self.feats.climbed = (hangs || on_wall) && !self.climbing;
         self.climbing = hangs || on_wall;
 
         self.drop_from_ledge(keys.down, jumped, dt);
@@ -563,6 +584,7 @@ impl Hero {
             self.velocity.y = 0.;
             if impact <= -RUBBER_CEIL_MIN && !moved.on_ground && self.under_rubber(space) {
                 self.velocity.y = (-impact * RUBBER_CEIL_K) as f32;
+                self.feats.off_ceiling = true;
             }
         }
         if moved.hit_x {
@@ -738,6 +760,13 @@ impl Hero {
         self.on_ground = false;
         self.coyote = 0.;
         self.fall_from = None;
+        if layers > 0 {
+            // Сильнее всего бьёт самый толстый слой.
+            let most = RUBBER_BOUNCE_MAX[RUBBER_BOUNCE_MAX.len() - 1];
+            self.feats.bounced = Some(up / most);
+        } else {
+            self.feats.sprang = true;
+        }
     }
 
     /// Резиновая стена отбрасывает. С зажатым прыжком она ещё и подкидывает.
@@ -754,6 +783,7 @@ impl Hero {
         self.wall_fly = RUBBER_WALL_FLY;
         self.wall_side = side;
         self.wall_pause = RUBBER_WALL_GAP;
+        self.feats.off_wall = true;
     }
 
     fn hit(&mut self, amount: f64, cause: Hurt) {
@@ -848,7 +878,8 @@ impl Hero {
         };
         let hurt = (tiles - safe) * FALL_DMG_PER_TILE * softness * traits.world_fall_damage;
         let (x, y) = cell_of(self.feet(0.));
-        if hurt > 0. && (layers > 0 || !soft(x, y)) {
+        if hurt > 0. && (layers > 0 || !soft(x, y)) && self.invuln <= 0. {
+            self.feats.fell = Some(layers > 0);
             self.hit(hurt, Hurt::Fall);
         }
     }

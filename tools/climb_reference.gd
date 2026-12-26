@@ -22,6 +22,7 @@ const HABITS := [[KEY_A, 70, 25], [KEY_D, 70, 25], [KEY_W, 22, 40], [KEY_S, 50, 
 var _rng := RandomNumberGenerator.new()
 var _file: FileAccess
 var _world: Node
+var _ears: Node   # engine/tools/sound_spy.gd
 
 
 func _initialize() -> void:
@@ -31,6 +32,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_world = root.get_node("World")
 	_world.blind = true
+	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
 	root.get_node("Game").set_process(false)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	_file = FileAccess.open(OUTPUT, FileAccess.WRITE)
@@ -103,6 +105,8 @@ func _climb(at: Vector2, touch: bool) -> void:
 	root.get_node("Game").player = hero
 	hero.global_position = at
 	hero.auto_step = true
+	_ears.hero = hero
+	_ears.forget()
 	if touch:
 		hero.touch_input = {"keys": {}}
 	var held := {}
@@ -135,4 +139,7 @@ func _climb(at: Vector2, touch: bool) -> void:
 		_file.store_8(int(hero.on_ground) | int(hero.climbing) << 1 | int(hero.facing > 0) << 2 | int(hero.on_liana()) << 3
 				| int(hero.on_ledge) << 4 | int(hero.on_slope) << 5 | int(hero._slope_snow) << 6)
 		_file.store_double(hero.hp)
+		var heard: PackedFloat64Array = _ears.take()
+		_file.store_8(heard.size())
+		_file.store_buffer(heard.to_byte_array())
 	hero.free()

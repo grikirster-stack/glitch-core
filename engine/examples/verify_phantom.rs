@@ -1,6 +1,8 @@
 //! Повтор ночи из tools/phantom_reference.gd: те же миры и ввод, а тени сверяются шаг за шагом.
 #[path = "common/world.rs"]
 mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
 
 use look::{
     beckon, compare, compare_save, floats, hero, meet, numbers, player, relive, settle, sower,
@@ -32,6 +34,7 @@ fn main() {
     let (mut failures, mut frames, mut moves) = (0, 0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut omens = [0; 14];
+    let mut heard = sounds::Heard::default();
     for (number, night) in nights.iter().enumerate() {
         let file = night.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -80,7 +83,11 @@ fn main() {
                     &chances[frame * ROLLED..][..ROLLED],
                     &rolls(&world),
                 ) & meet(&when, &world, &mut shades);
-                failures += usize::from(!same);
+                let noise = heard.listen(&world.ear, expected, frame);
+                failures += usize::from(!same || noise.is_some());
+                if let Some(noise) = noise {
+                    eprintln!("{when}, {noise}");
+                }
                 if failures > before + 2 {
                     break;
                 }
@@ -107,6 +114,12 @@ fn main() {
          {dug}, маяк попал {zap}, заморозил {frost}, рассеяно {dispelled}, построек сломано \
          {wrecked}",
         nights.len()
+    );
+    println!(
+        "Звуков {}: {:?}. Вентиляции гудели {} кадров",
+        heard.total(),
+        heard.counts(),
+        heard.hums()
     );
     println!(
         "Кадр с тенями — в среднем {:.0?}, самый долгий {slowest:.0?}",

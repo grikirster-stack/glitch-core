@@ -15,6 +15,7 @@ use crate::{
     },
     godot::{Dictionary, Variant},
     inventory::{Inventory, Stack},
+    sound::Sound,
     terrain::Biome,
     worldgen::Cell,
 };
@@ -281,10 +282,10 @@ impl Oven {
     }
 
     /// Отправить закладку в печь, если она пуста и припасов хватает.
-    fn start(&mut self, biome: Biome) {
+    fn start(&mut self, biome: Biome) -> bool {
         let parts = self.bake.parts(biome);
         if self.job.is_some() || sets(&self.stock, &parts) == 0 {
-            return;
+            return false;
         }
         self.in_work.clear();
         for part in parts {
@@ -301,6 +302,7 @@ impl Oven {
         self.stock.retain(|stack| !stack.is_empty());
         self.inside = self.bake;
         self.job = Some(0.0);
+        true
     }
 }
 
@@ -354,11 +356,16 @@ impl GameWorld {
         for &stack in &taken {
             self.bag.remove(stack.item, stack.count);
         }
+        if !taken.is_empty() {
+            self.hear_at(cell, Sound::Place, -10.0, 0.9);
+        }
         if let Work::Oven(oven) = &mut self.buildings[i].work {
             taken
                 .into_iter()
                 .for_each(|stack| put(&mut oven.stock, stack));
-            oven.start(biome);
+            if oven.start(biome) {
+                self.hear_oven(cell);
+            }
         }
         Reply::Stocked(cell, !back.is_empty())
     }
@@ -380,12 +387,18 @@ impl GameWorld {
         Some(Reply::Loaded(cell))
     }
 
+    fn hear_oven(&mut self, cell: Cell) {
+        self.hear_at(cell, Sound::Craft, -12.0, 0.8);
+    }
+
     pub(super) fn run_oven(&mut self, i: usize, oven: &mut Oven) {
         let Building { cell, broken, .. } = self.buildings[i];
         if broken {
             return;
         }
-        oven.start(self.land.biome);
+        if oven.start(self.land.biome) {
+            self.hear_oven(cell);
+        }
         let Some(job) = &mut oven.job else {
             return;
         };
@@ -401,6 +414,7 @@ impl GameWorld {
         let baked = Stack::new(oven.inside.item(), oven.inside.pieces() as u32);
         let left = self.stow_near(cell, baked);
         self.spill(left, center((cell.x, cell.y)).offset(0.0, -6.0), false);
+        self.hear_at(cell, Sound::GondolaBell, -10.0, 1.3);
     }
 
     /// Разложить вещи по сундукам рядом, начиная с ближних. Сундук с замочком и ящик червя

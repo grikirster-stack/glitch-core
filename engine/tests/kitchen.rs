@@ -4,7 +4,7 @@ use mur_glitch_core::{
     body::center,
     brew::{larder, potion, Book},
     catalog::{balance::BREW_TIME, Item, Machine},
-    godot::Variant,
+    godot::{Dictionary, Variant},
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -110,6 +110,20 @@ fn an_oven_bakes_from_the_bag_into_the_chest() {
     assert_eq!([locked, near].map(|i| stored(&world, i, Item::PIE)), [0, 2]);
 }
 
+/// С края досягаемости печка берёт из лапы сколько влезет, остальное остаётся в рюкзаке.
+#[test]
+fn an_oven_takes_from_afar_only_what_fits() {
+    let mut world = world(Biome::Meadow);
+    build(&mut world, Machine::Oven, HEARTH);
+    give(&mut world, &[(Item::FLOUR, 20)]);
+    world.hero.position = center((HEARTH.x, HEARTH.y)).offset(42.0, 0.0);
+    let reply = world.touch(HEARTH, true);
+    assert_eq!(reply, Some(Reply::Loaded(HEARTH)));
+    // Пирогу нужна одна мука, а закладок в печке бывает четыре.
+    assert_eq!(world.bag.count_of(Item::FLOUR), 16);
+    assert_eq!(world.touch(HEARTH, true), None);
+}
+
 /// Молоко в лапе просит блинчики. Вишни они не берут, а начатый пирог допекается.
 #[test]
 fn a_change_of_mind_returns_the_supplies() {
@@ -197,6 +211,70 @@ fn a_recipe_from_the_book_is_brewed_abroad() {
     // О своём рецепте мир от этого ничего не узнал.
     assert!(!world.secret.known);
     assert_eq!(world.book, Book(1 << land as u8));
+}
+
+/// Записать мир, испортить в файле запись этой постройки и открыть его снова.
+fn spoil(world: &GameWorld, i: usize, changes: Vec<(&str, Variant)>) -> Work {
+    let mut data = world.save();
+    let Some(Variant::Array(buildings)) = data.get_mut("machines") else {
+        panic!("в файле есть постройки")
+    };
+    for (key, value) in changes {
+        buildings[i].set(key, value);
+    }
+    let mut world = GameWorld::open(LegacySave { data }, PLAYER).expect("мир открывается");
+    world.buildings.remove(i).work
+}
+
+/// Из испорченного файла печка не берёт ни чужого, ни лишнего и без припасов в печи не печёт.
+#[test]
+fn a_broken_record_leaves_the_oven_cold() {
+    let mut world = world(Biome::Meadow);
+    let oven = build(&mut world, Machine::Oven, HEARTH);
+    let read = |key: &str, stock: &[(Item, i64)], baking: bool| {
+        let rows = stock.iter();
+        let rows = rows.map(|&(item, count)| (item.0.into(), count.into()));
+        let stock = Variant::Dictionary(Dictionary(rows.collect()));
+        let Work::Oven(oven) = spoil(&world, oven, vec![(key, stock), ("baking", baking.into())])
+        else {
+            panic!("это печка")
+        };
+        ([oven.stock, oven.in_work], oven.job)
+    };
+    let flour = |count| vec![Stack::new(Item::FLOUR, count)];
+    let odd = [(Item::FLOUR, 500), (Item::STONE, 3), (Item::EGG, -2)];
+    assert_eq!(read("stock", &odd, true), ([flour(99), vec![]], None));
+    let mix = [(Item::FLOUR, 1)];
+    assert_eq!(read("in_work", &mix, false), ([vec![], vec![]], None));
+    assert_eq!(read("in_work", &mix, true), ([vec![], flour(1)], Some(0.0)));
+}
+
+/// Котёл берёт из файла три разных дара, а варит, только когда их три.
+#[test]
+fn a_broken_record_leaves_the_cauldron_cold() {
+    let mut world = world(Biome::Meadow);
+    let cauldron = build(&mut world, Machine::Cauldron, HEARTH);
+    let read = |pot: &[Item]| {
+        let pot = pot.iter().map(|gift| gift.0).collect();
+        match spoil(
+            &world,
+            cauldron,
+            vec![("pot", pot), ("brewing", true.into())],
+        ) {
+            Work::Cauldron(cauldron) => (cauldron.pot, cauldron.job),
+            _ => panic!("это котёл"),
+        }
+    };
+    let gifts = larder(Biome::Meadow);
+    let [first, second, third, fourth] = [0, 1, 2, 3].map(|i| gifts[i]);
+    assert_eq!(
+        read(&[first, Item::BUCKET, first, second]),
+        (vec![first, second], None)
+    );
+    assert_eq!(
+        read(&[first, second, third, fourth]),
+        (vec![first, second, third], Some(0.0))
+    );
 }
 
 /// После загрузки котёл доваривает, но отдавать зелье некому: оно ложится рядом.
