@@ -19,49 +19,63 @@ pub use registry::{Denial, Taken};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
+    body::cell_of,
     catalog::{
         balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, START_TIME},
         Catalog, Item,
     },
     cells::{Cells, WATER_FULL},
-    drops::Drop,
+    drops::{Drop, Drops},
     flora,
     godot::Variant,
-    hero::Hero,
+    hero::{Hero, Keys, Traits, MAX_AIR},
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
     math::Vec2,
+    paws::{Event, Hands, Land, Paws, Refusal, REACH},
+    rng::Rng,
+    skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{yard, Cell, Place, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
 
+/// Руда, в которой «Котячья удача» находит вторую (`Player._ore_drop`).
+const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
 /// Кто-то стоит в проёме двери — пробуем закрыть её через столько секунд.
 const DOOR_RETRY: f64 = 0.25;
 
 /// Город котиков из кварталов (`World.CITY_LAYOUT`). Прежний игра перестраивает при загрузке.
 const CITY_LAYOUT: i64 = 3;
 
-/// Вещь на земле. Положение и скорость — в пикселях мира.
+/// Игрок, как его знает профиль, а не файл мира.
+#[derive(Clone, Copy, Debug)]
+pub struct Player {
+    /// Ячеек в быстром ряду.
+    pub hotbar: usize,
+    pub skills: Skills,
+    /// Самому запрыгивать на ступеньку, настройка телефона.
+    pub auto_step: bool,
+}
+
+/// Что игрок делает на этом шаге.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Input {
+    pub keys: Keys,
+    pub hands: Hands,
+    /// Клавиша X — забрать постройку, на которую показывают `hands`.
+    pub take: bool,
+}
+
+/// Мешок погибшего героя или вещь, которая ждёт одного игрока. Система, которая их
+/// отдаёт, ещё не перенесена, и они лежат на месте.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loot {
-    pub stack: Stack,
-    pub position: Vec2,
-    pub velocity: Vec2,
-    /// Лежит, а не падает.
-    pub grounded: bool,
-    /// Сколько секунд лежит.
-    pub age: f64,
-    /// Рассыпается, когда выйдет срок. Мешок и добыча, которая ждёт хозяина, остаются.
-    pub fades: bool,
-    /// Столько секунд ещё не идёт в лапы.
-    pub delay: f64,
-    /// Мешок погибшего героя: что внутри и чей он.
+    pub drop: Drop,
+    /// Что в мешке и чей он.
     pub bag: Vec<Stack>,
     pub bag_owner: i64,
-    /// Выброшена и ждёт, пока все отойдут.
-    pub dropped: bool,
     /// Ждёт этого игрока. 0 — берёт любой.
     pub kept_for: i64,
 }
@@ -69,44 +83,52 @@ pub struct Loot {
 impl Loot {
     fn read(saved: &Variant) -> Self {
         let number = |key| saved.int(key, 0);
+        let stack = stack_of(number("id"), saved.int("count", 1), number("dna"));
+        let mut drop = Drop::new(stack, point(saved, "pos").unwrap_or_default());
+        drop.velocity = point(saved, "vel").unwrap_or_default();
+        drop.grounded = saved.flag("grounded", false);
+        drop.age = saved.float("age", 0.0);
+        drop.keeps = !saved.flag("despawn", true);
+        drop.delay = saved.float("pickup_delay", 0.0);
+        drop.thrown = saved.flag("dropped", false);
         Self {
-            stack: stack_of(number("id"), saved.int("count", 1), number("dna")),
-            position: point(saved, "pos").unwrap_or_default(),
-            velocity: point(saved, "vel").unwrap_or_default(),
-            grounded: saved.flag("grounded", false),
-            age: saved.float("age", 0.0),
-            fades: saved.flag("despawn", true),
-            delay: saved.float("pickup_delay", 0.0),
-            bag: saved.list("bag").iter().map(stack).collect(),
+            drop,
+            bag: saved.list("bag").iter().map(self::stack).collect(),
             bag_owner: number("bag_owner"),
-            dropped: saved.flag("dropped", false),
             kept_for: number("kept_for").max(0),
         }
     }
 }
 
-fn read_hero(saved: &Variant, spawn: Vec2) -> Hero {
+fn read_hero(saved: &Variant, spawn: Vec2, traits: &Traits) -> Hero {
     let mut hero = Hero::new(point(saved, "pos").unwrap_or(spawn));
     hero.velocity = point(saved, "vel").unwrap_or_default();
     hero.on_ground = saved.flag("on_ground", false);
     hero.facing = if saved.int("facing", 1) < 0 { -1 } else { 1 };
-    hero.hp = saved.float("hp", hero.hp);
+    hero.hp = saved.float("hp", traits.max_hp);
+    hero.air = MAX_AIR * traits.air;
     hero.invuln = saved.float("invuln", 0.0);
+    if saved.flag("hiding", false) {
+        // Раньше котик прятался в вентиляции, теперь он стоит рядом с ней.
+        hero.invuln = hero.invuln.min(0.6);
+    }
     hero.regen = saved.float("regen", 0.0);
     hero
 }
 
-/// Рюкзак героя. `hotbar` — сколько ячеек в быстром ряду на этом устройстве.
-fn read_bag(saved: &Variant, hotbar: usize) -> Inventory {
-    let mut bag = Inventory::new(hotbar);
+fn read_bag(saved: &Variant, bag: &mut Inventory) {
     for (slot, saved) in bag.slots.iter_mut().zip(saved.list("inv")) {
         *slot = stack(saved);
     }
     let last = bag.hotbar() as i64 - 1;
     bag.selected = saved.int("selected", 0).clamp(0, last) as usize;
-    let seen = saved.list("seen").iter().filter_map(Variant::as_int);
-    bag.seen = seen.map(item).collect();
-    bag
+    bag.seen = if saved.get("seen").is_some() {
+        let seen = saved.list("seen").iter().filter_map(Variant::as_int);
+        seen.map(item).collect()
+    } else {
+        let held = bag.slots.iter().filter(|slot| !slot.is_empty());
+        held.map(|slot| slot.item).collect()
+    };
 }
 
 pub struct GameWorld {
@@ -134,12 +156,22 @@ pub struct GameWorld {
     pub lights: Lights,
     beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
+    /// Вещи на земле. Мешки погибших и то, что ждёт другого игрока, — в `loot`.
+    pub drops: Drops,
     pub loot: Vec<Loot>,
-    /// Что высыпалось из построек и ещё не лежит на земле.
-    pub spilled: Vec<Drop>,
     pub hero: Hero,
+    pub traits: Traits,
+    pub paws: Paws,
+    /// Почему на последнем шаге постройка не встала, не повернулась или не далась в лапы.
+    pub denied: Option<Denial>,
+    /// Постройка, которую на последнем шаге забрали.
+    pub taken: Option<Taken>,
+    /// Клавишу X ещё не отпустили.
+    taking: bool,
     pub bag: Inventory,
     pub clock: Clock,
+    /// Случай, от которого зависят правила.
+    rng: Rng,
     /// Где герой встаёт после гибели, пиксели мира.
     pub spawn: Vec2,
     /// Файл без того, что переехало в поля выше. Отсюда возьмут своё деревня, хозяйство, угроза
@@ -149,7 +181,7 @@ pub struct GameWorld {
 
 impl GameWorld {
     /// Новая игра: мир только что построен, рассвет первого дня, рюкзак пуст.
-    pub fn new(seed: i64, biome: Biome, hotbar: usize) -> Self {
+    pub fn new(seed: i64, biome: Biome, player: Player) -> Self {
         let mut land = World::generate(seed, biome);
         let cells = Cells::new(&Catalog::new(biome), core::mem::take(&mut land.tiles));
         let machines = core::mem::take(&mut land.machines);
@@ -158,14 +190,13 @@ impl GameWorld {
             day: 1,
             ..Clock::default()
         };
-        let mut world = Self::found(land, cells, clock, building::records(machines), hotbar);
+        let mut world = Self::found(land, cells, clock, building::records(machines), player);
         world.receive_light();
         world.settle_beams();
         world
     }
 
-    /// Открыть мир. `hotbar` — сколько ячеек в быстром ряду на этом устройстве.
-    pub fn open(save: LegacySave, hotbar: usize) -> Result<Self, Error> {
+    pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
@@ -176,7 +207,7 @@ impl GameWorld {
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let land = World::generate_at(summary.seed, biome, refuge(&file)?);
+        let land = World::visit_at(summary.home_seed, summary.seed, biome, refuge(&file)?);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
@@ -198,17 +229,31 @@ impl GameWorld {
         let cells = restore_cells(&Catalog::new(biome), &mut file);
         records.extend(refit::core_records(&cells));
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
-        let mut world = Self::found(land, cells, clock, records, hotbar);
+        let mut world = Self::found(land, cells, clock, records, player);
         world.title = summary.title;
         world.restore_land(&file);
         world.refit(&file);
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
         world.restore_plants(&game, &headroom);
-        world.loot = rest.list("items").iter().map(Loot::read).collect();
-        let player = rest.get("player").unwrap_or(&Variant::Nil);
-        world.hero = read_hero(player, world.spawn);
-        world.bag = read_bag(player, hotbar);
+        for thing in rest.list("items").iter().map(Loot::read) {
+            if thing.bag.is_empty() && thing.kept_for == 0 {
+                world.drops.restore(thing.drop);
+            } else {
+                world.loot.push(thing);
+            }
+        }
+        let hero = rest.get("player").unwrap_or(&Variant::Nil);
+        world.traits = Traits {
+            auto_step: player.auto_step,
+            ..Traits::of(player.skills, Perks(hero.int("perks", 0)))
+        };
+        world.hero = read_hero(hero, world.spawn, &world.traits);
+        read_bag(hero, &mut world.bag);
+        if summary.creative {
+            // В мастерской вещей сколько угодно, рюкзак открыт весь.
+            world.bag.set_open(Inventory::SIZE);
+        }
         // Из этих разделов взято не всё.
         for (key, section) in [("world", file), ("game", game)] {
             if let Some(place) = rest.get_mut(key) {
@@ -227,7 +272,7 @@ impl GameWorld {
         cells: Cells,
         clock: Clock,
         records: Vec<Variant>,
-        hotbar: usize,
+        player: Player,
     ) -> Self {
         let catalog = Catalog::new(land.biome);
         let terminals = land.terminals.iter().map(|terminal| terminal.cell);
@@ -244,16 +289,30 @@ impl GameWorld {
         let wild = core::mem::take(&mut land.plants);
         land.tiles = Box::default();
         land.machines.clear();
+        let traits = Traits {
+            auto_step: player.auto_step,
+            ..Traits::of(player.skills, Perks::default())
+        };
+        let mut hero = Hero::new(spawn);
+        hero.hp = traits.max_hp;
+        let mut bag = Inventory::new(player.hotbar);
+        bag.set_open(player.skills.bag_slots());
         Self {
             title: String::new(),
             backs,
             walls: land.surface,
             explored: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
             plants: wild.into_iter().map(Plant::wild).collect(),
+            drops: Drops::new(land.seed),
+            rng: Rng::new(land.seed ^ clock.seconds.to_bits() as i64),
             loot: Vec::new(),
-            spilled: Vec::new(),
-            hero: Hero::new(spawn),
-            bag: Inventory::new(hotbar),
+            hero,
+            traits,
+            paws: Paws::default(),
+            denied: None,
+            taken: None,
+            taking: false,
+            bag,
             spawn,
             catalog,
             land,
@@ -335,8 +394,116 @@ impl GameWorld {
         }
     }
 
-    /// Один шаг игры, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода, часы,
-    /// постройки. Героя ведёт тот, кто читает ввод.
+    /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему,
+    /// потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
+    pub fn play(&mut self, input: Input) {
+        self.with_land(|land, hero, bag, paws, traits| {
+            hero.step(&land.space(), land.built, traits, input.keys, STEP);
+            if hero.is_dead() {
+                paws.release();
+            } else {
+                paws.step(land, hero, bag, traits, input.hands, STEP);
+            }
+        });
+        let lying = self.drops.list.len();
+        self.scatter();
+        self.denied = self.build_by_hand().err();
+        self.taken = None;
+        let held = core::mem::replace(&mut self.taking, input.take);
+        if input.take && !held {
+            self.take_from(input.hands.at);
+        }
+        // Что выпало на этом шаге, полетит со следующего.
+        let fresh = self.drops.list.split_off(lying);
+        let Self {
+            hero, bag, traits, ..
+        } = self;
+        self.drops
+            .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
+        self.drops.list.extend(fresh);
+        self.step();
+    }
+
+    /// Положить на землю то, что выкопали лапы.
+    fn scatter(&mut self) {
+        for event in &self.paws.events {
+            let &Event::Dropped { stack, at } = event else {
+                continue;
+            };
+            self.drops.toss(stack, at);
+            if ORES.contains(&stack.item) && self.rng.chance(self.traits.luck) {
+                // «Котячья удача»: в руде лежала вторая.
+                self.drops.toss(stack, at.offset(0.0, -4.0));
+            }
+        }
+    }
+
+    /// Лапы нажали на постройку, которая крутится, или держат ту, что пора поставить.
+    fn build_by_hand(&mut self) -> Result<(), Denial> {
+        for event in &self.paws.events {
+            match *event {
+                Event::Turned { cell: (x, y) } => {
+                    let building = self.building_at(Cell { x, y });
+                    return building.map_or(Ok(()), |i| self.turn(i));
+                }
+                Event::Foreign { cell: (x, y), .. } => return self.build_held(Cell { x, y }),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Забрать постройку в точке `at`, если лапа до неё достаёт.
+    fn take_from(&mut self, at: Vec2) {
+        let (x, y) = cell_of(at);
+        let near = !self.hero.is_dead() && at.distance_to(self.hero.position) <= REACH;
+        if let Some(i) = self.building_at(Cell { x, y }).filter(|_| near) {
+            match self.pick_up(i) {
+                Ok(taken) => self.taken = Some(taken),
+                Err(denial) => self.denied = Some(denial),
+            }
+        }
+    }
+
+    /// Погибший котик возвращается домой. Мешок с вещами он пока не теряет.
+    pub fn respawn(&mut self) {
+        self.hero = Hero::new(self.spawn);
+        self.hero.hp = self.traits.max_hp;
+        self.hero.air = MAX_AIR * self.traits.air;
+    }
+
+    /// Открыть или закрыть дверь в точке `at`. Там её нет, а `nearest` велит искать —
+    /// ближайшую к котику. `None` — лапа до двери не достаёт.
+    pub fn use_door(&mut self, at: Vec2, nearest: bool) -> Option<Result<(), Refusal>> {
+        self.with_land(|land, hero, _, _, _| {
+            let door = land.door_near(hero, cell_of(at))?;
+            (nearest || door == cell_of(at)).then(|| land.toggle_door(hero, door))
+        })
+    }
+
+    /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.
+    fn with_land<T>(
+        &mut self,
+        act: impl FnOnce(&mut Land, &mut Hero, &mut Inventory, &mut Paws, &Traits) -> T,
+    ) -> T {
+        let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
+        let mut land = Land {
+            catalog: &self.catalog,
+            cells: &mut self.cells,
+            sheath: &mut self.backs,
+            built: &|x, y| building(x, y).is_some(),
+            turns: &|x, y| building(x, y).is_some_and(Building::turns),
+            guarded: &|x, y| self.land.is_protected(x, y),
+            vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
+        };
+        let (hero, bag, paws) = (&mut self.hero, &mut self.bag, &mut self.paws);
+        let done = act(&mut land, hero, bag, paws, &self.traits);
+        self.notice();
+        done
+    }
+
+    /// Один шаг мира без игрока, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода,
+    /// часы, постройки.
     pub fn step(&mut self) {
         if self.door_wait > 0.0 {
             self.door_wait -= STEP;

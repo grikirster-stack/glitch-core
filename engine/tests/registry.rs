@@ -1,16 +1,23 @@
 //! Постройки в лапах и под ударом глазами игрока. Полная сверка с Godot — examples/verify_registry.rs.
 use mur_glitch_core::{
     beams::{BLUE, GREEN},
+    body::center,
     catalog::{Item, Machine, Tile},
     drops::Drop,
     inventory::Stack,
     math::Vec2,
+    paws::Hands,
+    skills::Skills,
     terrain::Biome,
-    world::{Denial, GameWorld, Work, STEP},
+    world::{Denial, GameWorld, Input, Player, Work, STEP},
     worldgen::Cell,
 };
 
-const HOTBAR: usize = 10;
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
 /// Пустое место в небе, где стоит всё нужное для проверки.
 const YARD: Cell = Cell { x: 200, y: 12 };
 
@@ -21,8 +28,13 @@ fn at(right: i32, down: i32) -> Cell {
     }
 }
 
+/// Середина клетки в пикселях мира.
+fn middle(Cell { x, y }: Cell) -> Vec2 {
+    center((x, y))
+}
+
 fn world() -> GameWorld {
-    let mut world = GameWorld::new(4242, Biome::Meadow, HOTBAR);
+    let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
     world.hero.position = Vec2::new(5000.0, 300.0);
     world
 }
@@ -46,7 +58,7 @@ fn live(world: &mut GameWorld, seconds: f64) {
 /// Что лежит на земле и ждёт ли оно без срока.
 fn spilled(world: &GameWorld) -> Vec<(Item, u32, bool)> {
     let line = |drop: &Drop| (drop.stack.item, drop.stack.count, drop.keeps);
-    world.spilled.iter().map(line).collect()
+    world.drops.list.iter().map(line).collect()
 }
 
 #[test]
@@ -99,7 +111,7 @@ fn full_bag_leaves_the_lighthouse_and_its_lens_underfoot() {
     assert!(taken.lens && taken.dropped);
     let expected = [(Item::PHAROS, 1, false), (Item::LENS, 1, false)];
     assert_eq!(spilled(&world), expected);
-    assert_eq!(world.spilled[0].position, world.hero.position);
+    assert_eq!(world.drops.list[0].position, world.hero.position);
 }
 
 /// Горелка с голубым пламенем светит в маяк, рядом с маяком стоит кровать.
@@ -184,4 +196,61 @@ fn hoop_needs_room_on_the_side_it_turns_to() {
     world.pick_up(lamp).unwrap();
     assert_eq!(world.turn(hoop), Ok(()));
     assert_eq!(world.beams.placed()[hoop].dir, 1);
+}
+
+/// Всё то же кнопками, за живые шаги игры: правая ставит и крутит, X забирает.
+#[test]
+fn keys_build_turn_and_take_once_per_press() {
+    let mut world = world();
+    hold(&mut world, Item::MIRROR, 1);
+    let press = |world: &mut GameWorld, place, take| {
+        // Котик стоит в воздухе рядом и за один шаг не успевает упасть.
+        (world.hero.position, world.hero.velocity) = (middle(at(-2, 0)), Vec2::default());
+        world.play(Input {
+            hands: Hands {
+                at: middle(YARD),
+                dig: false,
+                place,
+            },
+            take,
+            ..Input::default()
+        });
+    };
+    for _ in 0..30 {
+        press(&mut world, true, false);
+    }
+    let mirror = world.building_at(YARD).expect("зеркало стоит");
+    assert_eq!(world.beams.placed()[mirror].dir, 0);
+    for turn in 1..=3 {
+        press(&mut world, false, false);
+        press(&mut world, true, false);
+        press(&mut world, true, false);
+        assert_eq!(world.beams.placed()[mirror].dir, turn);
+    }
+    press(&mut world, false, true);
+    let taken = world.taken.map(|taken| taken.item);
+    assert_eq!((taken, world.building_at(YARD)), (Some(Item::MIRROR), None));
+
+    // Клавишу не отпустили — вторая постройка остаётся на месте. Издалека её не взять.
+    let lamp = build(&mut world, Machine::SignalLamp, YARD);
+    press(&mut world, false, true);
+    assert_eq!(world.building_at(YARD), Some(lamp));
+    press(&mut world, false, false);
+    world.buildings[lamp].permanent = true;
+    press(&mut world, false, true);
+    assert_eq!(world.denied, Some(Denial::Permanent));
+    world.buildings[lamp].permanent = false;
+    world.hero.position = middle(at(-20, 0));
+    let hands = Hands {
+        at: middle(YARD),
+        ..Hands::default()
+    };
+    for take in [false, true] {
+        world.play(Input {
+            hands,
+            take,
+            ..Input::default()
+        });
+    }
+    assert_eq!((world.taken, world.building_at(YARD)), (None, Some(lamp)));
 }

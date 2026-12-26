@@ -3,14 +3,21 @@ use mur_glitch_core::{
     beams::{Device, RED},
     catalog::{Item, Machine, Tile},
     godot::{Dictionary, Variant},
+    inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
     math::Vec2,
+    paws::Hands,
+    skills::Skills,
     terrain::{Biome, HEIGHT, WIDTH},
-    world::{GameWorld, STEP, WILD},
+    world::{GameWorld, Input, Player, STEP, WILD},
     worldgen::{Cell, Place, World},
 };
 
-const HOTBAR: usize = 10;
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
 
 fn text(value: &str) -> Variant {
     Variant::String(value.into())
@@ -105,7 +112,7 @@ fn beam_works_from_the_first_moment() {
     layer(&mut save, "tiles")[at(200, 5)] = Tile::LIGHT_DOOR_OPEN.0;
     let ember = [("color", Variant::Int(1)), ("coal", Variant::Int(3))];
     build(&mut save, vec![machine("Ember", [100, 5], ember)]);
-    let world = GameWorld::open(save, HOTBAR).unwrap();
+    let world = GameWorld::open(save, PLAYER).unwrap();
     assert_eq!(world.beams.light()[&at(105, 5)].any, RED);
     assert_eq!(world.cells.tile(110, 5), Tile::LIGHT_DOOR_OPEN.0);
     assert_eq!(world.cells.tile(200, 5), door);
@@ -133,7 +140,7 @@ fn burner_feeds_from_the_chest_beside_it_and_goes_out() {
         machine("SignalLamp", [106, 5], []),
     ];
     build(&mut save, machines);
-    let mut world = GameWorld::open(save, HOTBAR).unwrap();
+    let mut world = GameWorld::open(save, PLAYER).unwrap();
     let dark = world.lights.at(106, 5);
     live(&mut world, 1.0);
     assert_eq!(world.beams.light()[&at(103, 5)].strong, RED);
@@ -155,7 +162,7 @@ fn door_waits_for_the_hero_to_leave() {
         machine("Lever", [105, 5], [("on", Variant::Bool(true))]),
     ];
     build(&mut save, machines);
-    let mut world = GameWorld::open(save, HOTBAR).unwrap();
+    let mut world = GameWorld::open(save, PLAYER).unwrap();
     let open = |world: &GameWorld| world.cells.tile(110, 5) == Tile::LIGHT_DOOR_OPEN.0;
     assert!(open(&world));
     world.hero.position = Vec2::new(110.5 * 16.0, 5.5 * 16.0);
@@ -174,7 +181,7 @@ fn a_day_is_long_and_the_sun_lights_embers() {
     let ember = [("color", Variant::Int(2)), ("coal", Variant::Int(0))];
     build(&mut save, vec![machine("Ember", [100, 5], ember)]);
     set(&mut save, "game", "time_of_day", Variant::Float(0.04));
-    let mut world = GameWorld::open(save, HOTBAR).unwrap();
+    let mut world = GameWorld::open(save, PLAYER).unwrap();
     // День и сумерки — четыре с половиной минуты, ночь — ещё полторы.
     live(&mut world, 269.0);
     assert!(!world.clock.is_night() && !world.beams.light().is_empty());
@@ -200,7 +207,7 @@ fn chest_keeps_its_things_and_unknown_machines_are_skipped() {
         machine("Chest", [-3, 6], []),
     ];
     build(&mut save, machines);
-    let world = GameWorld::open(save, HOTBAR).unwrap();
+    let world = GameWorld::open(save, PLAYER).unwrap();
     let kinds: Vec<_> = world.buildings.iter().map(|b| b.kind).collect();
     assert_eq!(kinds, [Machine::Chest, Machine::Mirror]);
     let chest = world.buildings[0].chest.as_ref().unwrap();
@@ -231,7 +238,7 @@ fn planted_tree_joins_the_wild_ones() {
         text("Мурзик"),
     ]);
     set(&mut save, "game", "plants", Variant::Array(vec![planted]));
-    let world = GameWorld::open(save, HOTBAR).unwrap();
+    let world = GameWorld::open(save, PLAYER).unwrap();
     assert_eq!(world.plants.len(), wild.len() + 1);
     assert!(world.plants[..wild.len()]
         .iter()
@@ -246,7 +253,7 @@ fn files_this_version_cannot_continue_are_refused() {
     let refuse = |change: &dyn Fn(&mut LegacySave)| {
         let mut save = fresh();
         change(&mut save);
-        GameWorld::open(save, HOTBAR).err()
+        GameWorld::open(save, PLAYER).err()
     };
     assert_eq!(refuse(&|_| ()), None);
     let field = |section: &'static str, key: &'static str, value: Variant| {
@@ -261,13 +268,13 @@ fn files_this_version_cannot_continue_are_refused() {
 
     let first = include_bytes!("../../tools/fixtures/saves/v0.20.0.sav");
     let save = LegacySave::read(first).unwrap();
-    assert_eq!(GameWorld::open(save, HOTBAR).err(), Some(Error::Old));
+    assert_eq!(GameWorld::open(save, PLAYER).err(), Some(Error::Old));
 }
 
 /// Миры прошлых релизов открываются, как в игре: чего тогда не было, встаёт на своё место.
 #[test]
 fn worlds_of_past_releases_open() {
-    let open = |file: &[u8]| GameWorld::open(LegacySave::read(file).unwrap(), HOTBAR).unwrap();
+    let open = |file: &[u8]| GameWorld::open(LegacySave::read(file).unwrap(), PLAYER).unwrap();
     let older = open(include_bytes!("../../tools/fixtures/saves/v0.60.0.sav"));
     let newer = open(include_bytes!("../../tools/fixtures/saves/v0.93.4.sav"));
     // Двор у Большого дерева появился между ними: без него не растёт и его яблоня.
@@ -301,7 +308,7 @@ fn nonsense_in_a_file_does_not_crash() {
         let mut save = fresh();
         let slots = Variant::Array(vec![ints(&[61, 5, 0x1111])]);
         let machines = vec![
-            machine("Chest", [100, 6], [("slots", slots), ("output", table([]))]),
+            machine("Chest", [100, 6], [("slots", slots)]),
             machine("Counter", [101, 6], [("value", Variant::Int(3))]),
             machine("Accumulator", [102, 6], [("stored", Variant::Float(5.0))]),
         ];
@@ -317,7 +324,7 @@ fn nonsense_in_a_file_does_not_crash() {
     ] {
         *save.data.get_mut(section).unwrap() = junk;
     }
-    assert!(GameWorld::open(save, HOTBAR).is_ok());
+    assert!(GameWorld::open(save, PLAYER).is_ok());
 
     for junk in [
         Variant::Nil,
@@ -345,13 +352,121 @@ fn nonsense_in_a_file_does_not_crash() {
         }
         if let Some(Variant::Array(machines)) = save.data.get_mut("machines") {
             for machine in machines {
-                for key in ["slots", "output", "value", "stored"] {
+                for key in ["slots", "value", "stored"] {
                     if let Some(field) = machine.get_mut(key) {
                         *field = junk.clone();
                     }
                 }
             }
         }
-        assert!(GameWorld::open(save, HOTBAR).is_ok());
+        assert!(GameWorld::open(save, PLAYER).is_ok());
     }
+}
+
+/// Середина клетки в пикселях мира.
+fn middle(x: i32, y: i32) -> Vec2 {
+    Vec2::new(f64::from(x * 16 + 8), f64::from(y * 16 + 8))
+}
+
+fn dig(x: i32, y: i32) -> Input {
+    let hands = Hands {
+        at: middle(x, y),
+        dig: true,
+        place: false,
+    };
+    Input {
+        hands,
+        ..Input::default()
+    }
+}
+
+/// Котик стоит на острове посреди неба, над землёй на лугу.
+fn island(world: &mut GameWorld, x: i32, y: i32) {
+    for x in x - 3..=x + 3 {
+        world.set_tile(x, y + 1, Tile::STONE.0);
+    }
+    world.hero.position = Vec2::new(middle(x, y).x(), f64::from(y * 16 + 5));
+}
+
+#[test]
+fn dug_block_falls_and_ends_up_in_the_bag() {
+    let mut world = GameWorld::open(fresh(), PLAYER).unwrap();
+    island(&mut world, 100, 10);
+    world.set_tile(102, 10, Tile::COAL_ORE.0);
+    for _ in 0..600 {
+        world.play(dig(102, 10));
+    }
+    assert_eq!(world.cells.tile(102, 10), Tile::AIR.0);
+    assert_eq!(world.bag.count_of(Item::COAL), 1);
+    assert!(world.drops.list.is_empty());
+}
+
+#[test]
+fn lucky_paws_find_a_second_ore_now_and_then() {
+    let skills = Skills(3 << 8); // «Котячья удача» выучена до конца.
+    let mut world = GameWorld::open(fresh(), Player { skills, ..PLAYER }).unwrap();
+    world.bag.slots[20] = Stack::new(Item::CLAW_PICK_CRYSTAL, 1);
+    island(&mut world, 100, 10);
+    let mut dug = 0;
+    while dug < 400 {
+        world.set_tile(102, 10, Tile::COAL_ORE.0);
+        while world.cells.tile(102, 10) != Tile::AIR.0 {
+            world.play(dig(102, 10));
+        }
+        dug += 1;
+    }
+    for _ in 0..600 {
+        world.play(Input::default());
+    }
+    let lying = world.drops.list.iter().map(|drop| drop.stack.count);
+    let found = world.bag.count_of(Item::COAL) + lying.sum::<u32>();
+    assert!((480..560).contains(&found), "из 400 клеток {found}");
+}
+
+#[test]
+fn village_foundation_is_not_dug() {
+    let mut world = GameWorld::open(fresh(), PLAYER).unwrap();
+    let village = world.land.village.as_ref().unwrap().cell;
+    let (x, y) = (village.x, village.y);
+    assert!(world.land.is_protected(x, y));
+    let floor = world.cells.tile(x, y);
+    world.hero.position = middle(x, y - 2);
+    for _ in 0..300 {
+        world.play(dig(x, y));
+    }
+    assert_eq!(world.cells.tile(x, y), floor);
+}
+
+#[test]
+fn door_opens_beside_the_hero_and_does_not_close_on_him() {
+    let mut world = GameWorld::open(fresh(), PLAYER).unwrap();
+    island(&mut world, 100, 10);
+    let (door, nowhere) = (middle(101, 10), middle(300, 5));
+    assert_eq!(world.use_door(nowhere, true), None);
+    world.set_tile(101, 10, Tile::DOOR.0);
+    assert_eq!(world.use_door(nowhere, false), None);
+    assert_eq!(world.use_door(door, false), Some(Ok(())));
+    assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);
+    assert_eq!(world.use_door(nowhere, true), Some(Ok(())));
+    assert_eq!(world.cells.tile(101, 10), Tile::DOOR.0);
+    assert_eq!(world.use_door(door, true), Some(Ok(())));
+    world.hero.position = door;
+    assert!(world.use_door(door, true).unwrap().is_err());
+    assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);
+}
+
+#[test]
+fn profile_and_gifts_change_the_hero() {
+    let mut save = fresh();
+    set(&mut save, "player", "perks", Variant::Int(0b1000)); // «Рыбий хвост».
+    let skills = Skills(2 << 12 | 1 << 4); // Рюкзак и здоровье.
+    let world = GameWorld::open(save, Player { skills, ..PLAYER }).unwrap();
+    assert_eq!((world.traits.max_hp, world.hero.hp), (115.0, 115.0));
+    assert_eq!((world.traits.air, world.hero.air), (2.0, 20.0));
+    assert_eq!(world.bag.open(), 30);
+
+    let mut workshop = fresh();
+    set(&mut workshop, "game", "creative", Variant::Bool(true));
+    let world = GameWorld::open(workshop, PLAYER).unwrap();
+    assert_eq!(world.bag.open(), Inventory::SIZE);
 }
