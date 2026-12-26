@@ -25,6 +25,47 @@ use alloc::{string::String, vec::Vec};
 
 /// Дальше стольких пикселей от героя «Разложить» сундука не видит.
 const SORT_REACH: f64 = 192.0;
+/// Сколько разных вещей видно над закрытым сундуком (`Chest.PEEK_KINDS`).
+const PEEK_KINDS: usize = 5;
+
+/// Содержимое для плашки. Пустой срез означает «пусто». Допуск тот же, что у «Разложить».
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ChestPeek {
+    items: [(Item, u64); PEEK_KINDS],
+    len: usize,
+    /// Сколько других видов осталось в сундуке.
+    pub more: usize,
+}
+
+impl ChestPeek {
+    /// Самые частые вещи с количеством, при равенстве — по номеру предмета.
+    pub fn items(&self) -> &[(Item, u64)] {
+        &self.items[..self.len]
+    }
+
+    fn new(chest: &Chest) -> Self {
+        // Плашка меняется прямо в кадре, когда постройка берёт или кладёт вещи.
+        // Достаточно места под 24 вида. Разная память семечек здесь роли не играет.
+        let mut sums = [(Item::NONE, 0_u64); Chest::SIZE];
+        let mut kinds = 0;
+        for stack in chest.slots.iter().filter(|s| !s.is_empty()) {
+            let count = u64::from(stack.count);
+            if let Some((_, n)) = sums[..kinds].iter_mut().find(|(id, _)| *id == stack.item) {
+                *n += count;
+            } else {
+                sums[kinds] = (stack.item, count);
+                kinds += 1;
+            }
+        }
+        sums[..kinds].sort_unstable_by_key(|&(item, n)| (core::cmp::Reverse(n), item.0));
+        Self {
+            items: core::array::from_fn(|i| sums[i]),
+            len: kinds.min(PEEK_KINDS),
+            more: kinds.saturating_sub(PEEK_KINDS),
+        }
+    }
+}
+
 /// Что герой берёт в новую игру (`StarterKit.list`).
 const KIT: [(Item, i32); 7] = [
     (Item::LAMP, 3),
@@ -290,6 +331,17 @@ impl GameWorld {
         let square = |Vec2 { x, y }: Vec2| x * x + y * y;
         sort_custom(&mut homes, |&a, &b| square(away(a)) < square(away(b)));
         homes
+    }
+
+    /// Что показать над целью E (`Chest.peek_for`). У ящиков заказа и червя, чужих
+    /// сундуков и тайников такой подсказки нет.
+    pub fn chest_peek(&self, cell: Cell) -> Option<ChestPeek> {
+        let i = self.building_at(cell)?;
+        let building = &self.buildings[i];
+        if building.kind != Kind::Chest || !self.is_home(i) {
+            return None;
+        }
+        building.chest.as_ref().map(ChestPeek::new)
     }
 
     /// Свой ли это склад: сундук или ящик заказа, который поставил герой, ничей сундук или

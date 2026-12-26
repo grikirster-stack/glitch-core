@@ -998,10 +998,6 @@ msgid "ВЕЧЕР"
 msgstr "SORE"
 
 #: scripts/autoload/game.gd
-msgid "ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам."
-msgstr "SINYAL KEDUA. Ia terbang lagi ke bintang-bintang."
-
-#: scripts/autoload/game.gd
 #: scripts/world/voyage.gd
 msgid "Возьми ядро из сундука"
 msgstr "Ambil inti dari peti"
@@ -1043,6 +1039,10 @@ msgstr "Hari %d. Bayangan makin licik."
 #: scripts/autoload/game.gd
 msgid "Дуг %d из %d. Дальше %s: %s.%s"
 msgstr "Busur: %d dari %d. Berikutnya — %s: %s.%s"
+
+#: scripts/autoload/game.gd
+msgid "ЕЩЁ ОДИН СИГНАЛ. Он снова ушёл к звёздам."
+msgstr "SATU SINYAL LAGI. Ia terbang lagi ke bintang-bintang."
 
 #: scripts/autoload/game.gd
 msgid "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."
@@ -1190,10 +1190,6 @@ msgstr "Arahkan sinar merah ke inti"
 #: scripts/autoload/game.gd
 msgid "Направь синий луч в ядро"
 msgstr "Arahkan sinar biru ke inti"
-
-#: scripts/autoload/game.gd
-msgid "Остаёмся. День %d · сигнал отправлен."
-msgstr "Kita tetap di sini. Hari %d · sinyal terkirim."
 
 #: scripts/autoload/game.gd
 msgid "Открой {path}."
@@ -1640,11 +1636,6 @@ msgstr "Awalnya {Роль} {имя} tersinggung: “Aku tidak meledek!” Lalu k
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "{автор}, {автор_роль} Первой семёрки, {написал|написала} в дневнике: «Кто зажжёт все цвета — тот наш друг». Это про тебя."
-msgstr "{автор}, {автор_роль} Tujuh Pertama, menulis di buku harian: “Siapa yang menyalakan semua warna adalah teman kami.” Itu kamu."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
 msgid "{имя} {~оставил|оставила} двойнику свой шарфик. Тот повязал его и стал совсем как {~настоящий|настоящая}."
 msgstr "{имя} meninggalkan syal kecilnya untuk si kembaran. Ia memakainya dan jadi persis seperti yang asli."
 
@@ -1722,13 +1713,8 @@ msgstr "B"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Бабушка Мурлыка говорит: «Свет у входа — и тени не подойдут». Попробуй ещё!"
-msgstr "Nenek Dengkur bilang: “Lampu di pintu masuk, dan bayangan tak akan mendekat.” Coba lagi!"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Бабушка Мурлыка записала эту ночь в книгу легенд — рядом с первой лежанкой под звёздами."
-msgstr "Nenek Dengkur mencatat malam ini di buku legenda — tepat di samping kasur pertama di bawah bintang."
+msgid "Бабушка Мурлыка говорит: «Сначала вишенка, потом подвиги». Попробуй ещё!"
+msgstr "Nenek Dengkur bilang: “Makan ceri dulu, baru beraksi.” Coba lagi!"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -1743,8 +1729,8 @@ msgstr "Roti"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Без {руда_р} не будет ни зеркал, ни маяков. Копать придётся много — {n} {#кусок|куска|кусков}, не меньше."
-msgstr "Tanpa {руда_р} tak ada cermin atau mercusuar. Harus banyak menggali: minimal {n} bongkah."
+msgid "Без {руда_р} тут не обойтись. Копать придётся много — {n} {#кусок|куска|кусков}, не меньше."
+msgstr "Tanpa {руда_р} tak akan jadi. Harus banyak menggali: minimal {n} bongkah."
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -1773,8 +1759,8 @@ msgstr "Giring"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Бубенчик звякнул в последний раз за эту ночь. Утром котик снова в строю."
-msgstr "Gemerincing terakhir malam ini. Besok pagi kucingmu siap lagi."
+msgid "Бубенчик звякнул — и притих. Отдохнёт котик — и снова в строю."
+msgstr "Loncengnya bergemerincing, lalu diam. Istirahat sebentar, dan kucingmu siap lagi."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
@@ -1809,11 +1795,6 @@ msgstr "Bubu"
 #: scripts/autoload/lore.gd
 msgid "В"
 msgstr "C"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "В Мурграде зажгли фонарики на всех домиках и до утра угощались вишнями и молоком."
-msgstr "Di Murgrad, lampion dinyalakan di setiap rumah kecil, dan semua berpesta ceri dan susu sampai pagi."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -1868,11 +1849,6 @@ msgstr "Yang kedelapan mengulang “{позывной}” kata demi kata, tapi s
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Все {n} цветов сошлись в Радужном ядре — и Радужный кот прогнал тени с Мурры."
-msgstr "Semua {n} warna bersatu di Inti Pelangi — dan Kucing Pelangi mengusir bayangan dari Murra."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
 msgid "Все вентиляции связаны, как мышиные норки. Мы нарисовали карту — получилась паутинка."
 msgstr "Semua ventilasi terhubung seperti liang tikus. Kami menggambar peta: jadinya mirip jaring laba-laba."
 
@@ -1886,19 +1862,10 @@ msgstr "Kalau bertemu {имя_в}, bilang painya enak dan mangkuknya sudah kukem
 msgid "Всю рыбу в озере не лови. Оставишь половину — завтра будет столько же."
 msgstr "Jangan tangkap semua ikan di danau. Sisakan separuh, besok jumlahnya sama lagi."
 
-#: scripts/autoload/lore.gd
-msgid "Вторая радуга: сигнал ушёл снова — и звёзды снова подмигнули в ответ."
-msgstr "Pelangi kedua: sinyal terkirim lagi — dan bintang-bintang mengedip lagi sebagai balasan."
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Вчера на перекличке нас было семеро. Сегодня восемь. Двойник опять балуется."
 msgstr "Kemarin saat absen kami bertujuh. Hari ini berdelapan. Si kembaran iseng lagi."
-
-#. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
-#: scripts/autoload/lore.gd
-msgid "Вы продержались {n} {#день|дня|дней}."
-msgstr "Kalian bertahan {n} hari."
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
@@ -1920,11 +1887,6 @@ msgstr "Paku"
 msgid "Главный сигнал — две короткие и одна длинная. Это значит: «Я здесь, отзовись!»"
 msgstr "Sinyal utama: dua dering pendek dan satu panjang. Artinya: “Aku di sini, jawab aku!”"
 
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Говорят, двойник {имя_р} до сих пор греется у ядра и машет лапой всем, кто проходит мимо."
-msgstr "Katanya kembaran {имя_р} masih menghangatkan diri di dekat inti dan melambaikan kaki ke semua yang lewat."
-
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
 msgid "Гостиная"
@@ -1939,11 +1901,6 @@ msgstr "E"
 #: scripts/autoload/lore.gd
 msgid "Даже {тот} поднял{^|а} лапу — и двойник за {^ним|ней} тоже. Двойника мы не посчитали."
 msgstr "Bahkan {тот} mengangkat kaki — begitu juga kembarannya. Kembarannya tidak kami hitung."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Даже двойник с красными глазами перестал дразниться и замурлыкал, когда ударил радужный свет."
-msgstr "Bahkan kembaran bermata merah berhenti meledek dan mulai mendengkur saat cahaya pelangi menyala."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2037,13 +1994,18 @@ msgstr "Kelinci"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Запасной фонарь лежит у жилы, где {руда} блестит ярче всего."
-msgstr "Lentera cadangan ada di dekat urat tempat {руда} paling berkilau."
+msgid "Закрой решёткой: пока она цела, тени не вылезут. Двойник {имя_р} даже помогал её держать: видно, ему у нас нравится."
+msgstr "Tutup dengan jeruji: selama utuh, bayangan tak bisa keluar. Kembaran {имя_р} bahkan ikut membantu: ia betah di sini."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Запиши, пока помнишь: {пустошь} — самое звонкое место на Мурре. Иди туда, где звон становится песней."
-msgstr "Catat selagi ingat: {пустошь} adalah tempat paling berdenting di Murra. Pergilah ke tempat dentingnya berubah jadi lagu."
+msgid "Запасной фонарь держи в рюкзаке: под землёй, где {руда}, темно, как в сундуке."
+msgstr "Simpan lentera cadangan di ransel: di bawah tanah, tempat {руда} berada, gelapnya seperti di dalam peti."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "Запиши, пока помнишь: {пустошь} — самое звонкое место на Мурре. Там мы и услышали, как кто-то стучит из-под земли."
+msgstr "Catat selagi ingat: {пустошь} adalah tempat paling berdenting di Murra. Di sana terdengar ketukan dari bawah tanah."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2187,11 +2149,6 @@ msgstr "Selai"
 msgid "Копать тяжело — съешь вишню. Совсем тяжело — ложись спать: сонный котик копает медленно."
 msgstr "Capek menggali? Makan ceri. Capek sekali? Tidurlah: kucing mengantuk menggali dengan lambat."
 
-#. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
-#: scripts/autoload/lore.gd
-msgid "Котик выбивался из сил {n} {#раз|раза|раз}."
-msgstr "Kucingmu kelelahan {n} kali."
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Котик выбился из сил и свернулся клубочком. Мурград ждёт — отдохни и возвращайся!"
@@ -2199,13 +2156,13 @@ msgstr "Kucingmu kelelahan dan meringkuk seperti bola. Murgrad menunggu — isti
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Котик устал. Зелёнчик укрыл его плащом до рассвета."
-msgstr "Kucingmu lelah. Ijo menyelimutinya dengan jubah sampai fajar."
+msgid "Котик устал. Зелёнчик укрыл его плащом."
+msgstr "Kucingmu lelah. Ijo menyelimutinya dengan jubah."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Красный луч жжёт, жёлтый пугает, синий морозит. А белый показывает руду сквозь камень!"
-msgstr "Sinar merah membakar, kuning menakuti, biru membekukan. Dan putih menunjukkan bijih menembus batu!"
+msgid "Красный маяк жжёт теней, жёлтый ярко светит, синий морозит. А белый показывает руду сквозь камень!"
+msgstr "Mercusuar merah membakar bayangan, yang kuning bersinar terang, yang biru membekukan. Dan yang putih menunjukkan bijih menembus batu!"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2219,8 +2176,8 @@ msgstr "Remah"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Кто нашёл эту записку — тот зоркий котик. Загляни ещё в сундук рядом."
-msgstr "Siapa pun yang menemukan catatan ini adalah kucing bermata tajam. Periksa juga peti di dekat sini."
+msgid "Кто нашёл эту записку — тот зоркий котик. Ещё одну мы спрятали высоко в небе. Достанешь?"
+msgstr "Siapa pun yang menemukan catatan ini adalah kucing bermata tajam. Satu lagi kami sembunyikan tinggi di langit. Bisa mengambilnya?"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2286,11 +2243,6 @@ msgstr "Cahya"
 #: scripts/autoload/lore.gd
 msgid "Лучом можно мигать, как фонариком: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»"
 msgstr "Sinar bisa berkedip seperti senter: dua pendek, satu panjang. Artinya: “Aku di sini, jawab aku!”"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Лучшее место для ядра — в {n} {#шаге|шагах|шагах} от точки {место}, там, где кристаллы звенят громче всего."
-msgstr "Tempat terbaik untuk inti ada {n} langkah dari {место}, di mana kristal berdenting paling keras."
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2401,8 +2353,8 @@ msgstr "Kami tahu asal bayangan: ventilasi — pipa yang menuju langsung ke Inti
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Мы поняли, что тени боятся не нас, а темноты. Чем больше света, тем они спокойнее."
-msgstr "Kami sadar bayangan tidak takut pada kami, tapi pada gelap. Makin terang, makin tenang mereka."
+msgid "Мы поняли: тени приходят не пугать, а играть, просто пока не умеют. Чем больше света, тем они спокойнее."
+msgstr "Bayangan datang bukan untuk menakuti, tapi untuk bermain — hanya belum tahu caranya. Makin terang, makin tenang mereka."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2459,11 +2411,6 @@ msgstr "Ngeong"
 msgid "На всё уйдёт {n} {#кусок|куска|кусков} {руда_р} и столько же терпения."
 msgstr "Semuanya butuh {n} bongkah {руда_р} dan kesabaran sebanyak itu juga."
 
-#. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
-#: scripts/autoload/lore.gd
-msgid "На всё ушло {n} {#минута|минуты|минут}."
-msgstr "Semuanya makan waktu {n} menit."
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "На перекличке {n} {#позывной|позывных|позывных}, а нас семеро."
@@ -2473,6 +2420,11 @@ msgstr "Saat absen ada {n} kode panggil, padahal kami bertujuh."
 #: scripts/autoload/lore.gd
 msgid "На рассвете летим искать, кто стучит из-под земли: по котику на край. Письма оставим в терминалах."
 msgstr "Saat fajar kami terbang mencari siapa yang mengetuk dari bawah tanah: satu kucing per negeri. Surat ada di terminal."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "На этот раз дорога перехитрила котика. Завтра — наоборот!"
+msgstr "Kali ini jalannya lebih cerdik dari kucingmu. Besok pasti sebaliknya!"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2521,6 +2473,11 @@ msgstr "Awan"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
+msgid "Ой-ой! Ничего: у котиков девять жизней."
+msgstr "Aduh! Tak apa: kucing punya sembilan nyawa."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
 msgid "Откуда приходят тени"
 msgstr "Asal Bayangan"
 
@@ -2536,8 +2493,8 @@ msgstr "Malam Pertama"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Первая ночь. Как стемнело, из трещин в земле вышли тени и стали на нас смотреть."
-msgstr "Malam pertama. Begitu gelap, bayangan keluar dari retakan tanah dan mulai memandangi kami."
+msgid "Первая ночь. Как стемнело, вокруг лагеря собрались тени и стали на нас смотреть."
+msgstr "Malam pertama. Begitu gelap, bayangan berkumpul di sekitar kemah dan mulai memandangi kami."
 
 #: scripts/autoload/lore.gd
 msgid "Первая семёрка"
@@ -2604,11 +2561,6 @@ msgstr "Bantal"
 msgid "Поляна первой лежанки"
 msgstr "Padang Kasur Pertama"
 
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Последнюю страницу дневника {написал|написала} {автор_роль} «{автор_позывной}»: «Свет, друзья и тёплая лежанка — вот и весь секрет»."
-msgstr "Halaman terakhir buku harian ditulis {автор_роль} “{автор_позывной}”: “Cahaya, teman, dan kasur hangat — itulah seluruh rahasianya.”"
-
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
 msgid "Почта"
@@ -2674,11 +2626,6 @@ msgstr "Kucing Pelangi suka saat semua warna menyala di inti. Saat itulah ia kel
 msgid "Разгадка нашлась ночью: по лагерю {~ходил|ходила} {~второй|вторая} {имя} — тень с красными глазами. Смотришь на неё — замирает, отвернёшься — крадётся."
 msgstr "Malam itu terungkap: {имя} kedua berkeliaran di kemah — bayangan bermata merah. Ditatap, ia diam; ditinggal, ia mengendap."
 
-#. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
-#: scripts/autoload/lore.gd
-msgid "Рассеяно: {n} {#тень|тени|теней}."
-msgstr "Tersapu: {n} bayangan."
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Решили так: вентиляции у лагеря закроем решётками, а дальние пусть дышат."
@@ -2688,11 +2635,6 @@ msgstr "Kami putuskan: ventilasi dekat kemah ditutup jeruji, yang jauh biar teta
 #: scripts/autoload/lore.gd
 msgid "Решили так: ночью не шуметь, от света далеко не уходить, а импульс беречь на самый шумный случай."
 msgstr "Kami putuskan: malam hari jangan berisik, jangan jauh dari cahaya, dan simpan denyut untuk saat paling ramai."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Решётка закрывает вентиляцию насовсем. Двойник {имя_р} даже помогал её держать: видно, ему у нас нравится."
-msgstr "Jeruji menutup ventilasi selamanya. Kembaran {имя_р} bahkan ikut memegangnya: sepertinya ia betah bersama kami."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2750,11 +2692,6 @@ msgstr "Hari ini kami menemukan cara agar tak tersesat: tiap kucing punya loncen
 #: scripts/autoload/lore.gd
 msgid "Сегодня последняя ночь в старом лагере: завтра летим смотреть другие края."
 msgstr "Malam ini malam terakhir di kemah lama: besok kami terbang melihat negeri lain."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Сигнал Зелёнчика ушёл с Мурры к звёздам на {n} цветах сразу — и звёзды подмигнули в ответ."
-msgstr "Sinyal Ijo terbang dari Murra ke bintang dengan {n} warna sekaligus — dan bintang-bintang mengedip membalas."
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2858,16 +2795,6 @@ msgstr "Bayangan tidak jahat. Mereka cuma meniru yang kami lakukan kemarin."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Тени подкрались слишком близко. Ничего: у котиков девять жизней."
-msgstr "Bayangan mengendap terlalu dekat. Tak apa: kucing punya sembilan nyawa."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Тень у {место} оказалась хитрее. Запомни дорогу — и обойди её завтра."
-msgstr "Bayangan di dekat {место} kali ini lebih licik. Ingat jalannya dan putari besok."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
 msgid "Тень утащила рыбку из копилки. Звякнули колокольчиком — бросила и убежала. Не злая!"
 msgstr "Bayangan mengambil ikan dari celengan. Kami bunyikan lonceng — ia menjatuhkannya dan kabur. Sama sekali tidak jahat!"
 
@@ -2930,6 +2857,11 @@ msgstr "Hangat"
 msgid "Уголь в горелке даёт красный луч, медная руда — зелёный, кристалл — синий. Проверено на собственных усах."
 msgstr "Batu bara di pembakar memberi sinar merah, bijih tembaga hijau, kristal biru. Sudah diuji di kumis kami."
 
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "Уголь я {спрятал|спрятала} под землёй, чтобы не пачкался. Копай: чёрные крапинки в камне — это он."
+msgstr "Batu bara kusembunyikan di bawah tanah supaya tidak mengotori. Gali saja: bintik hitam di batu, itulah dia."
+
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Усатик"
@@ -2964,11 +2896,6 @@ msgstr "Violet"
 #: scripts/autoload/lore.gd
 msgid "Финик"
 msgstr "Kurma"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Фонари в точке {место} горят до сих пор. Теперь понятно, кому они светят: тебе."
-msgstr "Lentera di {место} masih menyala. Sekarang kami tahu untuk siapa: untukmu."
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
@@ -3092,11 +3019,6 @@ msgstr "Rancangannya kugantung di terminal. Ambil kalau berguna: kami rela."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Я {спрятал|спрятала} уголь там, где {тоннель}. Бери, если замёрзнешь."
-msgstr "Aku menyembunyikan batu bara di {тоннель}. Ambil kalau kamu kedinginan."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
 msgid "Я {считал|считала} звёзды и {сбился|сбилась}. Теперь считаю вишни."
 msgstr "Aku menghitung bintang dan lupa hitungan. Sekarang aku menghitung ceri."
 
@@ -3107,13 +3029,13 @@ msgstr "Beri"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Ядро Мурры больше не глючит: {n} радужных дуг горят, ночи снова тихие."
-msgstr "Inti Murra tak lagi glitch: {n} busur pelangi menyala, dan malam kembali tenang."
+msgid "Ядро горит уже {n} {#день|дня|дней}. Ночи стали тихими, вишни — сладкими."
+msgstr "Inti sudah menyala {n} hari. Malam jadi tenang, ceri jadi manis."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Ядро горит уже {n} {#день|дня|дней}. Ночи стали тихими, вишни — сладкими."
-msgstr "Inti sudah menyala {n} hari. Malam jadi tenang, ceri jadi manis."
+msgid "Ядро ставь рядом с котолётом: оттуда свет видно дальше всего."
+msgstr "Pasang inti di dekat kucingkopter: dari sana cahayanya terlihat paling jauh."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -4508,12 +4430,12 @@ msgid "Грибной лес"
 msgstr "Hutan jamur"
 
 #: scripts/campaign/flight_scope.gd
-msgid "Другой мир"
-msgstr "Dunia lain"
+msgid "Другой край"
+msgstr "Negeri lain"
 
 #: scripts/campaign/flight_scope.gd
-msgid "Мир: %s   ·   %s   ·   Ищи дом с двумя трубами"
-msgstr "Dunia: %s   ·   %s   ·   Cari rumah dengan dua cerobong"
+msgid "Край: %s   ·   %s   ·   Ищи дом с двумя трубами"
+msgstr "Negeri: %s   ·   %s   ·   Cari rumah dengan dua cerobong"
 
 #: scripts/campaign/flight_scope.gd
 msgid "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."
@@ -4984,8 +4906,8 @@ msgid "Огонёк мигает издалека. Посмотри на нег�
 msgstr "Cahayanya berkedip dari jauh. Lihat dari menara atau dari anak sungai."
 
 #: scripts/campaign/flight_script.gd
-msgid "Огонёк мигает на северном склоне, в мире Снег."
-msgstr "Cahayanya berkedip di lereng utara, di dunia Salju."
+msgid "Огонёк мигает на северном склоне, в краю «Снег»."
+msgstr "Cahayanya berkedip di lereng utara, di negeri Salju."
 
 #: scripts/campaign/flight_script.gd
 msgid "Огонёк на скатерти"
@@ -9931,8 +9853,8 @@ msgid "Банк Города котиков. Кассир пересчитал: 
 msgstr "Bank Kota Kucing. Kasir sudah menghitung: kamu punya {n} {fish}. Semuanya pas!"
 
 #: scripts/entities/house_interior.gd
-msgid "Бип! Пульт показывает: скоро откроются другие миры — горы, снег и грибы!"
-msgstr "Bip! Konsol menunjukkan: dunia lain segera terbuka — gunung, salju, dan jamur!"
+msgid "Бип! На Мурре восемь краёв: в одном всё в снегу, в другом грибы выше дома!"
+msgstr "Bip! Di Murra ada delapan negeri: yang satu penuh salju, yang lain jamurnya lebih tinggi dari rumah!"
 
 #: scripts/entities/house_interior.gd
 msgid "Бип-буп! Связь с родной планетой… Там всё зелёное, даже облака."
@@ -9967,8 +9889,8 @@ msgid "Глобус Мурры крутится: вот горы, вот сне�
 msgstr "Globe Murra berputar: ini gunung, ini salju, ini hutan jamur…"
 
 #: scripts/entities/house_interior.gd
-msgid "Говорят, глитч-ночи боятся света. Ставь фонари — и спи спокойно."
-msgstr "Katanya malam glitch takut cahaya. Pasang lampu dan tidur nyenyak."
+msgid "Говорят, тени боятся света. Ставь фонари — и спи спокойно."
+msgstr "Katanya bayangan takut cahaya. Pasang lentera dan tidurlah nyenyak."
 
 #: scripts/entities/house_interior.gd
 msgid "Грибочки-ночники светятся мягко. Тсс, они спят."
@@ -10013,6 +9935,10 @@ msgstr "Gulungan benang menggelinding — kucing mengejarnya! Meong!"
 #: scripts/entities/house_interior.gd
 msgid "Книжка: «%s»"
 msgstr "Buku: “%s”"
+
+#: scripts/entities/house_interior.gd
+msgid "Котики-летуны шили элитры из перьев ночных птиц. Соберёшь дюжину — сошьёшь и ты!"
+msgstr "Kucing penerbang menjahit elitra dari bulu burung malam. Kumpulkan selusin, kamu pun bisa menjahitnya!"
 
 #: scripts/entities/house_interior.gd
 msgid "Лавовая лампа: пузыри всплывают и тонут. Красиво — и совсем не обжигает!"
@@ -10154,10 +10080,6 @@ msgstr "Cap! Kertasnya kini bercap balai kota: telapak kucing."
 #: scripts/entities/house_interior.gd
 msgid "Щёлк-щёлк… Не открывается: сейф закрыт на лапку-замок. Тут рыбки всего города!"
 msgstr "Klik-klik… Tak mau terbuka: brankasnya dikunci kunci-kaki. Ikan seluruh kota ada di sini!"
-
-#: scripts/entities/house_interior.gd
-msgid "Элитры носили древние котики-летуны. Ищи их в тайниках руин!"
-msgstr "Elitra dipakai kucing penerbang kuno. Cari di simpanan reruntuhan!"
 
 #: scripts/entities/house_interior.gd
 msgid "Это твой рисунок: розовый домик с трубой, окошком и кустом!"
@@ -11439,8 +11361,8 @@ msgid "Чужой сундук. Метку базы ставит только х
 msgstr "Bukan petimu. Hanya pemiliknya yang bisa memasang penanda markas."
 
 #: scripts/entities/player.gd
-msgid "Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в снежном мире)"
-msgstr "Pembentuk hanya membentuk salju: balok salju, tanjakan, lempeng (salju digali di dunia salju)"
+msgid "Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в краю «Снег»)"
+msgstr "Pembentuk hanya membentuk salju: balok salju, tanjakan, lempeng (salju digali di negeri Salju)"
 
 #: scripts/entities/player.gd
 msgid "Шляпка гриба мягкая — и ни царапинки!"
@@ -15532,8 +15454,8 @@ msgid "Котик проснулся у ядра. Мешок с вещами ж�
 msgstr "Kucingmu bangun di dekat inti. Karung barangnya menunggu di tempat ia rebah."
 
 #: scripts/main.gd
-msgid "Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада."
-msgstr "Kucingkopter membawa kucing ke dunia lain. Muatannya dikumpulkan di peti dekat papan gudang."
+msgid "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада."
+msgstr "Kucingkopter membawa kucing ke negeri lain. Muatannya dikumpulkan di peti dekat papan gudang."
 
 #: scripts/main.gd
 msgid "Мастерская загружена: всё есть и ничего не грозит."
@@ -15545,8 +15467,8 @@ msgid "Мир «%s»"
 msgstr "Dunia “%s”"
 
 #: scripts/main.gd
-msgid "Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени."
-msgstr "Murra, planet kucing. Intinya glitch — malam hari bayangan merayap keluar dari retakan."
+msgid "Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени."
+msgstr "Murra, planet kucing. Intinya glitch — malam hari bayangan merayap keluar dari ventilasi."
 
 #: scripts/main.gd
 msgid "Передышек: %d"
@@ -17298,10 +17220,6 @@ msgid "Котик проснётся через %d с…"
 msgstr "Kucingmu bangun dalam %d dtk…"
 
 #: scripts/ui/end_screen.gd
-msgid "МУРРА СПАСЕНА"
-msgstr "MURRA SELAMAT"
-
-#: scripts/ui/end_screen.gd
 msgid "Новый рекорд звёзд!"
 msgstr "Rekor bintang baru!"
 
@@ -17312,10 +17230,6 @@ msgstr "Tetap di planet"
 #: scripts/ui/end_screen.gd
 msgid "ПЕРЕДЫШКА"
 msgstr "ISTIRAHAT SEJENAK"
-
-#: scripts/ui/end_screen.gd
-msgid "Радужный кот вышел из ядра, и тени ушли под землю."
-msgstr "Kucing Pelangi keluar dari inti, dan bayangan kembali ke bawah tanah."
 
 #: scripts/ui/end_screen.gd
 msgid "Рядом никого нет"
@@ -20818,8 +20732,8 @@ msgid "Ателье: вышей рисунок на грудке котика �
 msgstr "Butik: sulam gambar di dada kucing — satu benang per petak"
 
 #: scripts/ui/main_menu.gd
-msgid "Большой мир без глав. Копай, строй свет, переживи ночи и отправь сигнал из Радужного ядра. Можно сохраняться."
-msgstr "Dunia besar tanpa bab. Gali, bangun cahaya, bertahan malam, dan kirim sinyal dari Inti Pelangi. Bisa disimpan."
+msgid "Большой мир без глав. Копай, строй свет, лети в дальние края и узнай, кто стучит из-под земли. Можно сохраняться."
+msgstr "Dunia besar tanpa bab. Gali, bangun cahaya, terbang ke negeri jauh, dan cari tahu siapa yang mengetuk dari bawah tanah. Bisa disimpan."
 
 #: scripts/ui/main_menu.gd
 msgid "В игре по сети есть чат, и в нём встречаются незнакомые люди. Грубые слова, телефоны и ссылки чат заменяет на «мяу». Игрока можно не слушать, на него можно пожаловаться."
@@ -28323,6 +28237,15 @@ msgstr "Bip-meong! Bipi di atap kapsul dan takut turun! Naiklah lewat tangga di 
 msgid "Бип-мяу! Оттуда видно мою звезду?"
 msgstr "Bip-meong! Dari sana bintangku terlihat?"
 
+#. житель деревни радуется сигналу, который игрок послал к звёздам через Радужное ядро
+#: scripts/world/village.gd
+msgid "Бип-мяу! Сигнал ушёл к моей звезде! Теперь думаю, что сказать ей в следующий раз."
+msgstr "Bip-meong! Sinyalnya terbang ke bintangku! Sekarang aku berpikir mau bilang apa lain kali."
+
+#: scripts/world/village.gd
+msgid "Бип-мяу! Я прилетел со звезды. Сигнал домой уже ушёл — спасибо тебе!"
+msgstr "Bip-meong! Aku datang dari bintang. Sinyal pulang sudah terkirim — terima kasih!"
+
 #: scripts/world/village.gd
 msgid "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро."
 msgstr "Bip-meong! Aku datang dari bintang. Aku ingin mengirim sinyal pulang — lewat Inti Pelangi."
@@ -28362,6 +28285,11 @@ msgstr "Bintang Kecil si astronom"
 #: scripts/world/village.gd
 msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "Kata bintang-bintang: kamu hebat! Ini untukmu."
+
+#. житель деревни радуется сигналу, который игрок послал к звёздам через Радужное ядро
+#: scripts/world/village.gd
+msgid "Клац! Такой радуги и в горне не раздуть! Вся деревня выбежала смотреть — даже молоко убежало."
+msgstr "Klang! Pelangi seperti itu tak bisa dibuat bahkan di bengkel tempaku! Seluruh desa berlari keluar melihat — sampai susunya meluap."
 
 #: scripts/world/village.gd
 msgid "Клац! Шурупчик опять на крыше — и ни туда ни сюда. Снимешь его?"
@@ -28403,6 +28331,11 @@ msgstr "Mrr! Serbuk memanjat observatorium untuk melihat bintang dan takut turun
 msgid "Мур! С крыши звёзды ближе."
 msgstr "Mrr! Dari atap bintang lebih dekat."
 
+#. житель деревни радуется сигналу, который игрок послал к звёздам через Радужное ядро
+#: scripts/world/village.gd
+msgid "Мур! Шесть цветов сразу — и прямо к звёздам! Смотрю в телескоп, а они подмигивают."
+msgstr "Mrr! Enam warna sekaligus — langsung ke bintang! Kulihat lewat teleskop, mereka berkedip padaku."
+
 #: scripts/world/village.gd
 msgid "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."
 msgstr "Mrr, Nak! Di Kota ada perayaan — panggang pai ceri! Tepung dari gandum, telur di sarang pendengus, ceri di pohon sakura, dan oven dinyalakan dengan batu bara."
@@ -28435,6 +28368,11 @@ msgstr "Mint si tukang kebun"
 #: scripts/world/village.gd
 msgid "Мяу! А ещё я учу %s «%s» — загляни в «Навыки котика»."
 msgstr "Meong! Aku juga mengajarkan %s “%s” — lihat di “Keahlian kucing”."
+
+#. житель деревни радуется сигналу, который игрок послал к звёздам через Радужное ядро
+#: scripts/world/village.gd
+msgid "Мяу! Как вспыхнула радуга, мои цветы раскрылись все разом — даже те, что ещё спали."
+msgstr "Meong! Begitu pelangi menyala, semua bungaku mekar serentak — bahkan yang masih tidur."
 
 #: scripts/world/village.gd
 msgid "Мяу! Лютик полез за бабочкой и сидит на крыше. Помоги ему слезть!"
@@ -28532,6 +28470,11 @@ msgstr "Terima kasih! %s"
 msgid "Телескоп лапами не трогай — собьёшь наводку!"
 msgstr "Jangan sentuh teleskop — nanti arahnya bergeser!"
 
+#. житель деревни радуется сигналу, который игрок послал к звёздам через Радужное ядро
+#: scripts/world/village.gd
+msgid "Тс-с! Когда ударил радужный свет, двойник с красными глазами перестал дразниться и замурлыкал. Сам слышал!"
+msgstr "Ssst! Saat cahaya pelangi menyala, kembaran bermata merah berhenti meledek dan mulai mendengkur. Kudengar sendiri!"
+
 #: scripts/world/village.gd
 msgid "Тс-с! Я хожу в пещеры, где светятся кристаллы."
 msgstr "Ssst! Aku pergi ke gua tempat kristal bersinar."
@@ -28555,6 +28498,11 @@ msgstr "Sekrup"
 #: scripts/world/village.gd
 msgid "Эй, на крыше! Трубу мне не погни!"
 msgstr "Hei, yang di atap! Jangan bengkokkan cerobongku!"
+
+#. житель деревни радуется сигналу, который игрок послал к звёздам через Радужное ядро
+#: scripts/world/village.gd
+msgid "Этот сигнал, внучек, я записала в книгу легенд — рядом с первой лежанкой под звёздами."
+msgstr "Sinyal ini, Nak, kucatat di buku legenda — tepat di samping kasur pertama di bawah bintang."
 
 #: scripts/world/village.gd
 msgid "гость со звёзд"
@@ -29101,7 +29049,7 @@ msgid "Сложено: %s. Больше не влезло — поставь е�
 msgstr "Disimpan: %s. Sudah tak muat — pasang peti lagi di dekat papan."
 
 #: scripts/world/voyage.gd
-msgid "Сначала открой маршрут в другой биом."
+msgid "Сначала открой маршрут в другой край."
 msgstr "Buka dulu rute ke negeri lain."
 
 #: scripts/world/voyage.gd
@@ -29229,11 +29177,11 @@ msgid "перелёт котолёта"
 msgstr "penerbangan kucingkopter"
 
 #: scripts/world/voyage.gd
-msgid "помоги котикам этого мира: заданий %d/%d"
-msgstr "bantu kucing di dunia ini: tugas %d/%d"
+msgid "помоги котикам этого края: заданий %d/%d"
+msgstr "bantu kucing di negeri ini: tugas %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "сначала открой биомы по порядку"
+msgid "сначала открой края по порядку"
 msgstr "buka dulu negeri-negeri secara berurutan"
 
 #: scripts/world/voyage.gd

@@ -269,14 +269,16 @@ fn fingers_play_on_the_whole_screen_of_a_phone() {
     app.render(&mut vec![0; 640 * 480]);
     app.fit(phone);
 
-    // «Назад» закрывает рюкзак, потом мир, потом атлас. Дальше некуда.
+    // «Назад» закрывает рюкзак, а потом атлас. Дальше некуда. К мирам ведёт «меню» пульта.
     let bag = pad(&app, "bag");
     tap(&mut app, bag);
     let world = app.summary();
     assert!(app.back());
     assert_eq!(app.summary(), world);
-    let worlds = pad(&app, "worlds");
-    tap(&mut app, worlds);
+    let menu = pad(&app, "menu");
+    tap(&mut app, menu);
+    assert_eq!(app.summary(), world);
+    tap(&mut app, (80 + 320, 292));
     assert_eq!(app.summary(), "seed=31337 biome=0");
     assert!(app.back());
     assert!(app.summary().starts_with("seed=31337 tick="));

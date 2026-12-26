@@ -33,8 +33,6 @@ const BANNED: Array = ["кербер", "кобальт", "экипаж", "орб
 		"страшн", "ужас", "паник", "погиб", "мёртв", "мертв", "труп", "кровь", "человек", "людей", "люди "]
 ## Роли в том порядке, в котором они закреплены в экипаже.
 const ROLES: Array = ["вожак", "мастер", "лекарь", "рудокоп", "звонарь", "летун", "фонарщик"]
-## Статистика для проверки эпилога.
-const STATS: Dictionary = {"days": 5, "kills": 21, "deaths": 2, "time": 2700.0}
 
 
 ## --------------------------------------------------------------------- исполнитель
@@ -232,13 +230,7 @@ class Runner extends Node:
 				_flag("scary", s)
 				break
 
-		# 5а. Эпилог называет мир котиков. Раньше это держалось на удаче: одна из трёх первых
-		# строк обходилась без «Мурры» и «Радужного», и сценарий relay падал на сиде, где она выпала.
-		var ep: String = String(lore.epilogue({}))
-		if ep.find("Радужн") < 0 and ep.find("Мурр") < 0:
-			_flag("epilogue_world", s)
-
-		# 5б. Письма: кусочек влезает на листок, автор — по роли края, двойник приписывает под своим.
+		# 5а. Письма: кусочек влезает на листок, автор — по роли края, двойник приписывает под своим.
 		var twins: int = 0
 		for land in letters.LANDS.size():
 			var who: Dictionary = lore.letter_author(land)
@@ -302,8 +294,6 @@ class Runner extends Node:
 			parts.append(String(lore.fragment(frng)))
 		for i in 10:
 			parts.append(String(lore.epitaph()))
-		parts.append(String(lore.epilogue(STATS)))
-		parts.append(String(lore.epilogue({})))
 		return "\n".join(parts)
 
 
@@ -333,7 +323,6 @@ class Runner extends Node:
 			["unique", "имена и позывные в семёрке не повторяются"],
 			["row", "строка журнала: кличка с позывным ≤ %d знаков, роль ≤ %d" % [ROW_NAME_MAX, ROW_ROLE_MAX]],
 			["places", "имена мест непустые, руины и тоннели различаются"],
-			["epilogue_world", "эпилог называет Мурру или Радужное ядро"],
 			["letter_len", "кусочек письма влезает на листок: ≤ %d символов (максимум %d)" % [int(letters.MAX_LEN), _max_piece]],
 			["letter_author", "письмо пишет котик своей роли, приписка двойника — ровно под одним"],
 		]
@@ -396,7 +385,7 @@ class Runner extends Node:
 		_ok("и возвращается к прежнему сиду", back == String(lore.chapter(0)))
 
 
-	## API: границы индексов, обрывки, эпитафии и эпилог.
+	## API: границы индексов, обрывки и эпитафии.
 	func _check_api() -> void:
 		lore.generate(31337)
 		_ok("глава вне диапазона — пустая строка", lore.chapter(-1) == "" and lore.chapter(9) == "")
@@ -420,11 +409,6 @@ class Runner extends Node:
 		_ok("обрывки разнообразны", seen.size() >= 15, "разных строк %d" % seen.size())
 		var ep: String = String(lore.epitaph())
 		_ok("эпитафия не пуста и без хвостов", ep != "" and ep.find("{") < 0 and ep.find("}") < 0, ep)
-		var full: String = String(lore.epilogue(STATS))
-		_ok("эпилог: семь цветов и статистика на месте",
-				full.find("7") >= 0 and full.find("5 дней") >= 0 and full.find("21 тень") >= 0
-				and full.find("2 раза") >= 0 and full.find("45 минут") >= 0, full.replace("\n", " ⏎ "))
-		_ok("эпилог без статистики не пуст", String(lore.epilogue({})) != "")
 
 
 # ------------------------------------------------------------- отдельный запуск

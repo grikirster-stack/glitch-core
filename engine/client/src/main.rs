@@ -55,6 +55,10 @@ struct Client {
 
 impl Client {
     fn key(&mut self, vk: u8, shift: bool, down: bool) {
+        // Экран «Клавиши» ждёт саму клавишу, а не её дело.
+        if down && self.app.take_key(vk) {
+            return;
+        }
         if vk == SHIFT {
             self.app.key(Action::Shift, down);
         }
@@ -78,6 +82,7 @@ impl Client {
             b'\r' => Action::Enter,
             b' ' => Action::Jump,
             b'E' => Action::Use,
+            b'T' => Action::WorkshopClock,
             b'X' => Action::Take,
             b'I' | b'\t' => Action::Bag,
             0x1b => Action::Close,
@@ -285,10 +290,7 @@ mod tests {
             (0..4).for_each(|_| client.app.advance(250));
             keys.iter().for_each(|&vk| client.key(vk, false, false));
             let world = client.app.summary();
-            // Первый Esc закроет рюкзак, если он открылся, а без окна уводит к карте.
-            while client.app.summary().starts_with("world=") {
-                press(&mut client, 0x1b);
-            }
+            press(&mut client, b'M');
             let x = world.split(' ').find_map(|part| part.strip_prefix("x="));
             x.unwrap().parse::<i32>().unwrap()
         };

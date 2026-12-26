@@ -260,6 +260,7 @@ func reset_run() -> void:
 	relay_unattended = false
 	signal_sent = false             # бесконечная игра (#174)
 	signal_sends = 0
+	signal_told = 0
 	# Метка базы (ADR-006 § 4, #315): другой мир — снова у капсулы.
 	base_mark = Vector2i(-1, -1)
 	base_mark_set = false
@@ -794,7 +795,8 @@ func phase_name() -> String:
 ##      ядра и шести дуг (ADR-006 § 2, #315). Этапы 1–3 карточку ведут, запуск не держат.
 ##      Белый луч сам этап добычи не закрывает.
 ##   6. Удержать сигнал — Balance.RELAY_TIME с; директор угрозы в режиме релея
-##      (cap RELAY_HOLD_CAP, двойник — сразу после разведчика). Победа → эпилог Lore.
+##      (cap RELAY_HOLD_CAP, двойник — сразу после разведчика). Сигнал ушёл — мир живёт
+##      дальше, и послать его можно снова (ADR-006 § 2).
 ## Старое сохранение: этап 1–3 (ядро / дуги / запуск) сдвигается на +3,
 ## этап > 6 сжимается в удержание. Уже идущий отсчёт не откатывается.
 
@@ -827,8 +829,11 @@ var _core_cat_hatched: bool = false
 ## Сигнал уже уходил на орбиту (ADR-005 § 6.4, #174): игрок остался на планете.
 ## Пишется в сохранение и в глобальный пакет. Повторный запуск ядра возможен.
 var signal_sent: bool = false
-## Сколько раз сигнал удержан до конца (эпилог «вторая передача» — со второй).
+## Сколько раз сигнал удержан до конца: послать его можно сколько угодно раз.
 var signal_sends: int = 0
+## Кто из жителей уже порадовался сигналу (Village.AFTER_SIGNAL): бит — номер жителя. По разу за
+## игру: летит с героями, как сам сигнал (Voyage). Считает хост.
+var signal_told: int = 0
 ## Сколько цветков света раскрылось в этом мире (LightBud): самый первый растёт быстрее.
 var light_blooms: int = 0
 ## Счёт цветков свой у каждого края, а голос рощи один на весь путь.
@@ -1379,7 +1384,7 @@ func _signal_finish() -> void:
 	var again: bool = signal_sent
 	signal_sent = true
 	if again:
-		NetCoop.team_notify("ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам.", Color(0.4, 1.0, 0.7))
+		NetCoop.team_notify("ЕЩЁ ОДИН СИГНАЛ. Он снова ушёл к звёздам.", Color(0.4, 1.0, 0.7))
 	else:
 		NetCoop.team_notify("СИГНАЛ УШЁЛ. База остаётся.", Color(0.4, 1.0, 0.7))
 	_publish_signal()
@@ -1587,6 +1592,9 @@ func village_talk(p, i: int) -> String:
 	var guess: String = knock.theory(p, i)   # кто стучит снизу — у каждого жителя своя версия, по разу
 	if guess != "":
 		return guess
+	var cheer: String = _cheer_talk(p, i)   # сигнал ушёл — каждый радуется по-своему, по разу
+	if cheer != "":
+		return cheer
 	if i == Village.STARGAZER:
 		var lock_say: String = _lock_quest_talk(p)
 		if lock_say != "":
@@ -1595,7 +1603,7 @@ func village_talk(p, i: int) -> String:
 		var brew_say: String = _brew_talk(p)
 		if brew_say != "":
 			return brew_say
-	var res: Dictionary = Village.talk(village, i, p.inv)
+	var res: Dictionary = Village.talk(village, i, p.inv, signal_sent)
 	var r: Array = res["reward"]
 	if not r.is_empty():
 		DailyTask.note("quest")   # задание дня «выполни задание жителя» (ADR-023, § 7)
@@ -1638,6 +1646,17 @@ func village_talk(p, i: int) -> String:
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
 	return String(res["say"])
+
+
+## Что житель i говорит о сигнале, который ушёл к звёздам, — ключ каталога, по разу за игру ("" —
+## разговор идёт как обычно). Принесли, что он просил, — сначала задание. У жителя своего мира
+## сервера слова только его.
+func _cheer_talk(p, i: int) -> String:
+	if not signal_sent or i >= Village.AFTER_SIGNAL.size() or (signal_told & (1 << i)) != 0 \
+			or Village.overrides.has(i) or Village.brings(village, i, p.inv):
+		return ""
+	signal_told |= 1 << i
+	return Village.AFTER_SIGNAL[i]
 
 
 ## Пушок-сосед (ADR-012, этап Д3б, YardNeighbour): первое задание в мире — одно на всех.
@@ -2980,7 +2999,7 @@ func kitten_saved(k: Kitten, hero: Node2D) -> void:
 	kittens_saved += 1
 	kitten_key = kitten_event_key()
 	DailyTask.note("kitten")
-	# Хроника мира помнит, кто снял малыша: «Котёнок Пушок снят с крыши — герой дня: Кира».
+	# Хроника мира помнит, кто снял малыша: «Котёнок Вареник снят с крыши — герой дня: Кира».
 	Chronicle.note("kitten", Chronicle.nick_of(hero) if hero != null and is_instance_valid(hero) else "", k.pet_name())
 	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
 		hero.tell(Tr.pack("{kitten} дома! Котят спасено: {n}.", {"kitten": k.pet_word(), "n": kittens_saved}), KITTEN_COLOR)
@@ -3415,24 +3434,6 @@ func _hatch_cat_if_night() -> void:
 	cat_hatch_at()
 
 
-## Итоги забега для Lore.epilogue(): смены, убитые фантомы, смерти, время.
-## signal_sends > 1 — повторное удержание, эпилог помечает «вторая передача».
-func epilogue_stats() -> Dictionary:
-	return {"days": day_number, "kills": stats_kills, "deaths": stats_deaths, "time": game_time,
-			"sends": signal_sends}
-
-
-## После сигнала игрок остаётся (ADR-005 § 6.4, #174): PLAYING, ядро и дуги на месте,
-## ночи идут прежней формулой (THREAT_RELAY — только пока relay_active). Новой цели нет.
-## Повторный запуск ядра возможен: ещё RELAY_TIME удержания — ещё эпилог.
-func continue_run() -> void:
-	if state != State.WON:
-		return
-	signal_sent = true
-	set_state(State.PLAYING)
-	notify(Tr.pack("Остаёмся. День %d · сигнал отправлен.", [day_number]), Color(0.4, 1.0, 0.8))
-
-
 ## Попытка запустить ядро (E 3 с). Свободная игра — этапы 1–3 и семь дуг.
 ## Глава сначала сдаёт детали (relay_req), потом запускает, если набрано всё.
 ## hero — кто держит E. true — отсчёт пошёл.
@@ -3682,7 +3683,7 @@ const SAVE_FIELDS: Array[String] = [
 	"relay_speed",                       # цель и релей (#32)
 	"relay_have",                        # вклад деталей (глава и сеть, #94)
 	"core_arcs", "core_cell",            # дуги и активное ядро (#175)
-	"signal_sent", "signal_sends",       # бесконечная игра (#174)
+	"signal_sent", "signal_sends", "signal_told",   # бесконечная игра (#174), жители о сигнале
 	"base_mark", "base_mark_set", "base_mark_pending", "base_mark_wave",  # метка базы (ADR-006, #315)
 	"raid_active", "raid_phase", "raid_number", "raid_target",  # налёт (ADR-006 § 4, #316)
 	"raid_reward_id", "raid_remain", "raid_checked", "raid_damage",
@@ -3775,6 +3776,8 @@ func load_state(d: Dictionary) -> void:
 	star_song.load_state(d.get("star_echo"), light_blooms > 0)
 	if is_instance_valid(star_echo):
 		star_echo.reset()
+	# Файл до реплик о сигнале: порадоваться ему жители ещё не успели.
+	signal_told = maxi(0, int(d.get("signal_told", 0)))
 	offline_friend_map = bool(d.get("offline_friend_map", false))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
 	if Net.is_host():

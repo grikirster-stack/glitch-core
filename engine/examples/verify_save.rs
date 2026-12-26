@@ -1,11 +1,14 @@
 //! Сверка чтения старых сохранений со свежей выгрузкой tools/save_reference.gd.
 use mur_glitch_core::{
     godot::{zstd, ConfigFile, Variant},
-    keymap::{Keymap, SHIFT},
+    keymap::{is_free, Keymap, SHIFT},
     legacy_save::{Bundle, Error, LegacySave, Summary},
     profile::Profile,
 };
 use std::collections::BTreeMap;
+
+/// Обычные клавиши действий по порядку `KeyMap.CODES`.
+const USUAL: [u8; 17] = *b"ADWS \x10EXQFGIJNKPT";
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/save.bin");
@@ -44,6 +47,7 @@ fn main() {
                 let config = ConfigFile::parse(input).unwrap();
                 vec![(input.into(), config.text().as_bytes().into())]
             }
+            "assign" => compare(expect, assign(input)),
             "profile" => compare(expect, profile(input)),
             _ => panic!("Неизвестная проверка {kind}"),
         };
@@ -60,7 +64,7 @@ fn main() {
         *checked.entry(kind).or_insert(0) += 1;
     }
     assert_eq!(failures, 0, "Количество расхождений");
-    assert_eq!(checked.len(), 7, "Проверены не все части: {checked:?}");
+    assert_eq!(checked.len(), 8, "Проверены не все части: {checked:?}");
     println!("Godot и Rust прочитали одинаково, а значения и записали: {checked:?}");
 }
 
@@ -231,13 +235,31 @@ fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
     ]
 }
 
+/// Переставить клавиши подряд: по два байта, действие и новая клавиша.
+fn assign(moves: &[u8]) -> Vec<(&'static str, Option<String>)> {
+    let mut keys = Keymap::default();
+    let steps = moves.chunks_exact(2).map(|step| {
+        let swapped = keys.assign(step[0], step[1]).unwrap_or(0);
+        let now = USUAL.map(|usual| keys.physical(usual));
+        format!("{} {swapped} {now:?}", is_free(step[1]))
+    });
+    let steps: Vec<_> = steps.collect();
+    let mut config = ConfigFile::default();
+    config.set("access", "keys", keys.save());
+    let saved = ConfigFile::parse(config.text().as_bytes()).unwrap();
+    vec![
+        ("steps", Some(steps.join("\n"))),
+        ("saved", saved.get("access", "keys").map(text)),
+    ]
+}
+
 /// Где каждое действие и что значит каждая буква, пробел и Shift. Немую клавишу Godot зовёт нулём.
 fn keys(keys: &Keymap) -> String {
     let code = |key: u8| match key {
         SHIFT => 4_194_325,
         key => i64::from(key),
     };
-    let actions = b"ADWS \x10EXQFGIJNKPT".map(|usual| code(keys.physical(usual)));
+    let actions = USUAL.map(|usual| code(keys.physical(usual)));
     let pressed = (b'A'..=b'Z').chain([b' ', SHIFT]);
     let pressed = pressed.map(|key| keys.logical(key).map_or(0, code));
     let all: Vec<_> = actions.into_iter().chain(pressed).collect();

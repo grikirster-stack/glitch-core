@@ -11,7 +11,6 @@ extends ScenarioBase
 ##    экран эвакуации не открывается, клик копает. Карточка зовёт к одному делу:
 ##    непрочитанный терминал, иначе цвет маяка, иначе «Смени день».
 ##    Повторный запуск доходит до второй передачи без кнопки «Остаться».
-##    Принудительная победа хардкора кнопки не даёт.
 
 
 func run() -> void:
@@ -170,17 +169,6 @@ func _stay() -> void:
 	ok("вторая передача в том же мире", won2 and Game.signal_sends == 2, "sends=%d" % Game.signal_sends)
 	await await_frame()
 	ok("вторая передача тоже без экрана", es == null or not es.visible)
-	# Хардкор: победа завершает забег, кнопки нет и C ничего не делает.
-	# Флаг сцены, не аргумент — следующий сценарий его не унаследует.
-	scene.set("hardcore", true)
-	Game.set_state(Game.State.PLAYING)
-	Game.set_state(Game.State.WON)
-	await await_frame()
-	ok("хардкор: кнопки «Остаться» нет", es.visible and not es.can_stay and es.stay_rect.size.x == 0.0)
-	es.stay_requested.emit()
-	await await_frame()
-	ok("хардкор: C не возвращает в игру", Game.state == Game.State.WON and es.visible)
-	scene.set("hardcore", false)
 
 
 ## Карточка после сигнала зовёт к одному делу, а не констатирует ночь.

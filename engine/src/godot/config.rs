@@ -108,7 +108,9 @@ fn literal(value: &Variant) -> String {
         Variant::Dictionary(Dictionary(fields)) => {
             let fields = fields.iter();
             let fields = fields.map(|(key, value)| format!("{}: {}", literal(key), literal(value)));
-            format!("{{\n{}\n}}", fields.collect::<Vec<_>>().join(",\n"))
+            let mut fields: Vec<_> = fields.collect();
+            fields.sort();
+            format!("{{\n{}\n}}", fields.join(",\n"))
         }
         _ => "null".into(),
     }

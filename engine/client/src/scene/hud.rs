@@ -41,6 +41,8 @@ pub(super) const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
 /// Полоска дня под часами.
 const STRIP: i32 = 72;
+/// Нижняя кромка часов относительно верхнего поля экрана.
+pub(super) const DAY_BOTTOM: i32 = 23;
 /// Ближе стольких точек тень, которая гонится за котиком, уже опасна.
 pub(super) const HUNTED: f64 = 160.;
 
@@ -52,7 +54,7 @@ impl Scene {
     pub fn on_clock(&self, (x, y): (i32, i32)) -> bool {
         let top = self.shape.insets[1];
         let middle = self.shape.size.0 / 2;
-        (top + 4..top + 23).contains(&y) && (x - middle).abs() <= STRIP / 2 + 5
+        (top + 4..top + DAY_BOTTOM).contains(&y) && (x - middle).abs() <= STRIP / 2 + 5
     }
 
     /// Ячейка быстрого ряда: левый верхний угол и сторона. На телефоне ряд стоит между
@@ -467,7 +469,12 @@ impl Scene {
         };
         if deed != Deed::Talk {
             let y = cell.y - i32::from(deed == Deed::Pick);
-            self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
+            let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
+            if deed == Deed::Open && !self.has_window() {
+                if let Some(peek) = self.world.chest_peek(cell) {
+                    self.draw_peek(canvas, &peek, at, place.1);
+                }
+            }
         }
         self.draw_key(canvas, place, "E");
     }
@@ -557,11 +564,10 @@ impl Scene {
         // В мастерской ночь — просто темнота.
         let game = clock.pace == Pace::Game;
         let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
-        let day = format!("День {}", clock.day);
-        let words = match words::hour(clock) {
-            "" => day,
-            hour => format!("{day} - {hour}"),
-        };
+        let words = self.day_label();
+        if !game && !self.has_window() {
+            self.draw_workshop_clock(canvas);
+        }
         let (all, tall) = self.shape.size;
         let (middle, top) = (all / 2, self.shape.insets[1]);
         let wide = text::width(&words, 1);

@@ -34,6 +34,7 @@ pub struct Npc {
 const SCOUT: usize = 2;
 const GARDENER: usize = 3;
 const STARGAZER: usize = 4;
+const GREENIE: usize = 5;
 
 pub const NPCS: [Npc; 6] = [
     Npc {
@@ -152,6 +153,19 @@ pub const NPCS: [Npc; 6] = [
         lessons: &["Заряд Зелёнчика"],
     },
 ];
+
+/// Сигнал ушёл к звёздам: что об этом скажет каждый житель, по разу за игру.
+const CHEERS: [&str; NPCS.len()] = [
+    "Этот сигнал, внучек, я записала в книгу легенд — рядом с первой лежанкой под звёздами.",
+    "Клац! Такой радуги и в горне не раздуть! Вся деревня выбежала смотреть — даже молоко убежало.",
+    "Тс-с! Когда ударил радужный свет, двойник с красными глазами перестал дразниться и замурлыкал. Сам слышал!",
+    "Мяу! Как вспыхнула радуга, мои цветы раскрылись все разом — даже те, что ещё спали.",
+    "Мур! Шесть цветов сразу — и прямо к звёздам! Смотрю в телескоп, а они подмигивают.",
+    "Бип-мяу! Сигнал ушёл к моей звезде! Теперь думаю, что сказать ей в следующий раз.",
+];
+/// Так Зелёнчик здоровается после сигнала: просить о нём больше не нужно.
+const SENT_HELLO: &str =
+    "Бип-мяу! Я прилетел со звезды. Сигнал домой уже ушёл — спасибо тебе!";
 
 /// Чем первое задание круга отличается в этом краю.
 struct Custom {
@@ -308,11 +322,11 @@ impl GameWorld {
             npc,
             ..Talk::default()
         };
-        let special = match npc {
+        let special = self.cheer(npc).or_else(|| match npc {
             STARGAZER => self.ask_for_lock(),
             GARDENER => self.hint_brew(),
             _ => None,
-        };
+        });
         if let Some(words) = special {
             return (words, talk);
         }
@@ -321,7 +335,7 @@ impl GameWorld {
         let (item, need) = quest(npc, level, biome);
         let have = i64::from(self.bag.count_of(item));
         if have == 0 {
-            let hello = greet(npc, self.favors[npc], biome);
+            let hello = greet(npc, self.favors[npc], biome, self.rainbow.sent);
             return (format!("{hello} {}", self.ask(npc)), talk);
         }
         let give = have.min((need - brought).max(0));
@@ -363,6 +377,16 @@ impl GameWorld {
             welcomed,
         };
         (words, talk)
+    }
+
+    /// Каждый житель радуется сигналу один раз. Принесли, что он просил, — сначала задание.
+    fn cheer(&mut self, npc: usize) -> Option<String> {
+        let told = self.cheered & (1 << npc) != 0;
+        if !self.rainbow.sent || told || self.brings(npc) {
+            return None;
+        }
+        self.cheered |= 1 << npc;
+        Some(CHEERS[npc].to_owned())
     }
 
     /// «Принеси: Камень × 20».
@@ -538,8 +562,13 @@ impl GameWorld {
 }
 
 /// Как житель здоровается с тем, кто ничего не принёс.
-fn greet(npc: usize, favor: Favor, biome: Biome) -> String {
+fn greet(npc: usize, favor: Favor, biome: Biome, sent: bool) -> String {
     let Npc { hello, lessons, .. } = NPCS[npc];
+    let hello = if sent && npc == GREENIE {
+        SENT_HELLO
+    } else {
+        hello
+    };
     match favor {
         Favor {
             level: 0,

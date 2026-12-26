@@ -147,6 +147,27 @@ func _check_names() -> void:
 		if keeper == "" or not last.contains("стучал") or not last.contains("%s отозвался" % keeper):
 			silent.append("%s: %s" % [file, last])
 	ok("приветствие наших миров говорит, кто отозвался на стук и дал миру имя", silent.is_empty(), " | ".join(PackedStringArray(silent)))
+	_check_names_abroad(Village.KITTENS.values() + ["Снежок", "Ириска"] + Workers.NAMES + Farm.NAMES)
+
+
+## В переводах тёзок тоже нет: по-турецки «Pamuk» звали и Пушка-соседа, и Тучку из семёрки.
+func _check_names_abroad(others: Array) -> void:
+	var same: Array = []
+	for code in Tr.languages():
+		Tr.set_language(code, false)
+		var known: Dictionary = {}
+		for n in others:
+			known[Tr.s(String(n))] = n
+		for npc in Village.NPCS + [Village.NEIGHBOUR_NPC]:
+			# «Canelo, el herrero», «Demirci Sarman»: кличка — одно из слов.
+			for word in Tr.s(String(npc["name"])).replace(",", "").split(" "):
+				known[word] = npc["name"]
+		for n in Lore.NAMES_M + Lore.NAMES_F:
+			if known.has(Tr.s(String(n))):
+				same.append("%s: «%s» — %s и %s" % [code, Tr.s(String(n)), n, known[Tr.s(String(n))]])
+	Tr.set_language(Tr.SOURCE, false)
+	ok("в переводах у семёрки тёзок тоже нет (языков: %d)" % Tr.languages().size(),
+			same.is_empty() and Tr.languages().size() > 5, " | ".join(PackedStringArray(same)))
 
 
 ## Мастерские края: роли, места и тайники — как у лора, собранного от сида края целиком (так было до
@@ -296,5 +317,52 @@ func _check_journal() -> void:
 		ok("письмо целиком и девять строк списка помещаются (%s)" % ("телефон" if touch else "ПК"), need <= room.size.y + 1.0
 				and rows.end.y <= journal._block("chapters").end.y + 1.0, "нужно %.0f, есть %.0f" % [need, room.size.y])
 	UI.touch_on = touch0
+	_check_screens(journal)
 	journal._lay_key = []
 	journal.close()
+
+
+## Экраны: [название, холст, размер интерфейса, телефон ли].
+const SCREENS: Array = [
+	["ПК", Vector2(1280, 720), 1.0, false],
+	["телефон лёжа", Vector2(1600, 720), 2.5, true],
+	["телефон лёжа, 16:9", Vector2(1280, 720), 2.0, true],
+	["телефон стоя", Vector2(1280, 2844), 2.5, true],
+]
+
+
+## Все семь сложенных писем на шести языках: с подписью, а у одного — и с припиской двойника. Листок целиком в
+## окне и ни на кого не налезает: на телефоне лёжа приписка раньше уходила за край.
+func _check_screens(journal: JournalPanel) -> void:
+	var touch0: bool = UI.touch_on
+	var scale0: float = UI.ui_scale
+	var language: String = Tr.language()
+	Tech.read_chapters = range(SevenLetters.page_total())
+	for screen in SCREENS:
+		UI.touch_on = bool(screen[3])
+		UI.set_ui_scale(float(screen[2]), false)
+		UI.force_canvas = screen[1]
+		var bad: Array = []
+		var twins: int = 0
+		for lang in Tr.languages():
+			Tr.set_language(lang, false)
+			journal.open()
+			for land in SevenLetters.LANDS.size():
+				journal.selected = SevenLetters.FIRST_PAGE + land
+				journal._lay_key = []
+				var text: Rect2 = journal._block("text")
+				var need: float = journal._text_need(text.size.x)
+				twins += int(Lore.letter_twin(land) != "")
+				if need - 6.0 > text.size.y + 1.0 or not Rect2(journal._panel_pos(), journal._panel_size()).encloses(text):   # 6 — поле под листком
+					bad.append("%s, письмо %d: нужно %.0f, есть %.0f" % [lang, land, need, text.size.y])
+				for other in ["chapters", "notes", "bp", "crew"]:
+					var place: Rect2 = journal._block(other)
+					if place.has_area() and place.position.x + 1.0 < text.end.x and place.end.x - 1.0 > text.position.x \
+							and place.position.y + 1.0 < text.end.y and place.end.y - 1.0 > text.position.y:
+						bad.append("%s, письмо %d: налезло на %s" % [lang, land, other])
+		ok("%s: сложенное письмо целиком в окне, и приписка двойника тоже" % screen[0], bad.is_empty() and twins == Tr.languages().size(),
+				"%d: %s" % [bad.size(), str(bad.slice(0, 6))])
+	Tr.set_language(language, false)
+	UI.touch_on = touch0
+	UI.set_ui_scale(scale0, false)
+	UI.force_canvas = Vector2.ZERO

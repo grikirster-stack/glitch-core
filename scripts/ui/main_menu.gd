@@ -1518,8 +1518,8 @@ func _dim_note(page: VBoxContainer, text: String) -> Label:
 func _build_free_screen() -> void:
 	var page: VBoxContainer = _net_page("Свободная игра")
 	screens["free"] = page
-	_dim_note(page, "Большой мир без глав. Копай, строй свет, переживи ночи "
-			+ "и отправь сигнал из Радужного ядра. Можно сохраняться.")
+	_dim_note(page, "Большой мир без глав. Копай, строй свет, лети в дальние края "
+			+ "и узнай, кто стучит из-под земли. Можно сохраняться.")
 	seed_edit = _edit("пусто — случайный мир")
 	seed_edit.add_theme_constant_override("minimum_character_width", 4)
 	_field_row(page, "Номер мира", seed_edit)
