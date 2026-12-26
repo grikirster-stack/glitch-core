@@ -1126,6 +1126,15 @@ msgid "Мур! По ночам к телескопу лезут тени. Соб
 msgstr "Mrr! Tiap malam bayangan merayap ke teleskop. Rakit kunci kode di pintu masuk observatorium: pintu sinar yang hanya terbuka saat dua tuas menyala. Rancangannya ada di buku rancangan (J → “Buku rancangan”). Kalau sudah siap, buka pintunya dengan kodemu dan panggil aku!"
 
 #: scripts/autoload/game.gd
+msgid "Мурград прилетел следом — вон его домики!"
+msgstr "Murgrad ikut terbang ke sini: lihat, itu rumah-rumahnya!"
+
+#. первый полёт: вся деревня Мурград прилетела за котиком; %s — дорога к ней: «Котики Мурграда ждут тебя: иди …»
+#: scripts/autoload/game.gd
+msgid "Мурград прилетел следом! %s"
+msgstr "Murgrad ikut terbang ke sini! %s"
+
+#: scripts/autoload/game.gd
 msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
 msgstr "Meong! Sedang meracik ramuan? Satu hadiah untuk resep negeri kami aku tahu pasti: %s. Sisanya akan ditunjukkan kuali sendiri: hitung percikan di atasnya!"
 
@@ -29736,6 +29745,10 @@ msgstr "Ini halaman Baut. Kucing-kucing mekanis itu ia rakit sendiri."
 msgid "Это не моя деталь. Уберу в сундук."
 msgstr "Suku cadang ini bukan punyaku. Kusimpan di peti."
 
+#: worlds/clockwork_yard.json
+msgid "Этот двор когда-то стучал, как часы. Винтик отозвался и дал ему имя."
+msgstr "Halaman ini dulu mengetuk seperti jam. Baut menjawab dan memberinya nama."
+
 #: worlds/keeper_glade.json
 #: worlds/rubber_forest.json
 msgid "Батут"
@@ -29949,6 +29962,10 @@ msgstr "Di dekat garis finis, sebuah topeng dari kaca merah muda dan ungu tetap 
 msgid "Четыре трамплина"
 msgstr "Empat lompatan"
 
+#: worlds/kosmosklon.json
+msgid "Эта гора когда-то стучала подо льдом. Иней отозвался и дал ей имя."
+msgstr "Gunung ini dulu mengetuk dari bawah es. Si Beku menjawab dan memberinya nama."
+
 #: worlds/murgrad.json
 msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, lihat apa yang kurencanakan! Sedang kubangun."
@@ -30038,6 +30055,10 @@ msgstr "Ada balok orang lain di lahan ini. Kusimpan di peti — nanti kamu ambil
 msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
 msgstr "Ini Murgrad, rumah rasi bintang. Di kanan kemah ada Donat, naungan, dan pelabuhan dengan kucingkopter."
 
+#: worlds/murgrad.json
+msgid "Этот мир когда-то тоже стучал. Пончик отозвался и дал ему имя."
+msgstr "Dunia ini dulu juga mengetuk. Donat menjawab dan memberinya nama."
+
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, lihat — aku membangun barang baru!"
@@ -30109,6 +30130,10 @@ msgstr "Kalau ada yang rusak, Si Loncat akan memperbaikinya. Sisa hutan ini mili
 #: worlds/rubber_forest.json
 msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
 msgstr "Ini hutan Si Loncat. Trampolin ini milik bersama: melompatlah sepuasmu."
+
+#: worlds/rubber_forest.json
+msgid "Этот лес когда-то стучал: тук-тук, бум! Попрыгун отозвался и дал ему имя."
+msgstr "Hutan ini dulu mengetuk: tuk-tuk, bum! Si Loncat menjawab dan memberinya nama."
 
 #: worlds/star_garden.json
 msgid "Арка-пончик"

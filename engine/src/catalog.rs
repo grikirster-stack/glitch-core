@@ -458,13 +458,18 @@ impl Catalog {
         self.recipes.iter().find(|recipe| recipe.out == item)
     }
 
+    /// По какому рецепту вещь делают (`ItemNotes.recipe_of`). «Расколдунчик» делают из разного:
+    /// нужен тот рецепт, что открыт, а закрыты все — последний.
+    pub fn recipe_of(&self, item: Item, known: &Known) -> Option<&Recipe> {
+        let mut own = self.recipes.iter().filter(|recipe| recipe.out == item);
+        let open = |recipe: &&Recipe| recipe.reveal != Reveal::Cure || self.unlocked(recipe, known);
+        own.clone().find(open).or_else(|| own.next_back())
+    }
+
     /// Одна строка о том, как добыть вещь: повелительно и со строчной буквы. Пусто — сказать
     /// нечего (`ItemNotes.how_to_get`).
     pub fn how_to_get(&self, item: Item, known: &Known) -> String {
-        let mut own = self.recipes.iter().filter(|recipe| recipe.out == item);
-        // «Расколдунчик» делают из разного: нужен тот рецепт, что открыт.
-        let open = |recipe: &&Recipe| recipe.reveal != Reveal::Cure || self.unlocked(recipe, known);
-        if let Some(recipe) = own.clone().find(open).or_else(|| own.next_back()) {
+        if let Some(recipe) = self.recipe_of(item, known) {
             if !known.has_blueprint(item) {
                 return "нужен чертёж: чертежи дают терминалы".into();
             }
@@ -591,6 +596,17 @@ impl Item {
 
     pub fn is_rented(self) -> bool {
         self.ski_gear().is_some_and(|own| own != self)
+    }
+
+    /// Снята из игры: осталась только в старых сохранениях.
+    pub fn is_legacy(self) -> bool {
+        let def = tables::ITEMS.get(usize::from(self.0));
+        def.is_some_and(|def| def.legacy)
+    }
+
+    /// Делают ли её лапками.
+    pub fn is_made(self) -> bool {
+        tables::RECIPES.iter().any(|recipe| recipe.out == self)
     }
 
     /// Ступень кирки, 0 — это не кирка.

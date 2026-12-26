@@ -5,17 +5,15 @@ use crate::{
     art::pal::{BEAM, BIO, FRAME, HAZARD, METAL, METAL_D, METAL_HI, SCREEN, WOOD, WOOD_D, WOOD_HI},
     beams::{self, STEPS},
     canvas::{Canvas, Rect},
-    catalog::{Item, Rgba},
-    math::Vec2,
+    catalog::{Item, Machine, Rgba},
+    math::{round, sin, Vec2},
     ninja::Clan,
-    pixels::Image,
     worker::{self, Act, Worker},
     world::{
         work::{Duty, Job, Why, Workplace},
         GameWorld,
     },
 };
-use alloc::rc::Rc;
 
 /// Чем занят заводной котик.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,8 +62,18 @@ const LOAD: Rgba = Rgba::opaque(0x8E9AA8);
 const HULL: Rgba = Rgba::opaque(0xF4EEE6);
 const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
 
-/// Рамка таблички с образцом груза.
-pub const SAMPLE: Rect = Rect::new(-6., -20., 12., 12.);
+/// Работник, каким он стоит у места или идёт по дороге.
+fn figure(place: &Workplace) -> Option<Worker> {
+    let cat = place.worker?;
+    Some(Worker {
+        name: cat.name,
+        facing: place.stand.facing,
+        act: act(place),
+        cargo: None,
+        pushes: false,
+        joy: place.joy,
+    })
+}
 
 /// Чем работник занят в этом кадре.
 fn act(place: &Workplace) -> Act {
@@ -79,8 +87,9 @@ fn act(place: &Workplace) -> Act {
 }
 
 /// Приказ луча — знаком в углу клетки: красный квадрат «стой», зелёная стрелка «сюда», белый
-/// полумесяц «ночная смена». Форма у каждого своя: цвет различают не все (ADR-030).
-pub fn order(canvas: &mut Canvas, light: u8) {
+/// полумесяц «ночная смена». Форма у каждого своя: цвет различают не все (ADR-030). У ящика
+/// заказа над углом табличка, и знак стоит на самом ящике.
+pub fn order(canvas: &mut Canvas, kind: Machine, light: u8) {
     const STOP: Rgba = Rgba::opaque(0xFF5A5A);
     const CALL: Rgba = Rgba::opaque(0x6BE86B);
     const NIGHT: Rgba = Rgba::opaque(0xF4F0FF);
@@ -90,27 +99,16 @@ pub fn order(canvas: &mut Canvas, light: u8) {
         light if light & beams::BLUE != 0 => (NIGHT, &[[1, 0, 3, 1], [0, 1, 2, 4], [1, 5, 3, 1]]),
         _ => return,
     };
+    let (left, top) = match kind {
+        Machine::OrderBox => (2., -6.),
+        _ => (4., -11.),
+    };
     let mut part = |[x, y, w, h]: [i8; 4], color| {
-        let (x, y) = (4. + f32::from(x), -11. + f32::from(y));
+        let (x, y) = (left + f32::from(x), top + f32::from(y));
         canvas.rect(Rect::new(x, y, w.into(), h.into()), color);
     };
     part([-1, -1, 8, 8], OUTLINE);
     sign.iter().for_each(|&place| part(place, color));
-}
-
-/// Табличка над столбиком тележки: издали видно, что она возит.
-pub fn sample(canvas: &mut Canvas, icon: &Rc<Image>) {
-    const PLATE: Rgba = Rgba {
-        r: 0.13,
-        g: 0.10,
-        b: 0.13,
-        a: 0.88,
-    };
-    canvas.rect(SAMPLE, PLATE);
-    canvas.rect(Rect::new(-1., -8., 2., 2.), PLATE);
-    let whole = Rect::new(0., 0., icon.width as f32, icon.height as f32);
-    let place = Rect::new(SAMPLE.x + 2., SAMPLE.y + 2., 8., 8.);
-    canvas.region(icon, place, whole, Rgba::WHITE);
 }
 
 impl Pen<'_> {
@@ -118,7 +116,55 @@ impl Pen<'_> {
     pub(super) fn picker(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
         self.basket(place.moved > 0);
         let cargo = place.stand.returns.then_some(APPLE);
-        self.worker(world, i, place, (place.stand.facing, cargo, false));
+        let cat = figure(place).map(|cat| Worker { cargo, ..cat });
+        self.worker(world, i, place.stand.at, cat);
+    }
+
+    /// Пенёк и лесоруб: обратно он несёт бревно.
+    pub(super) fn feller(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        self.lumber(place.moved > 0);
+        let cargo = place.stand.returns.then_some(OAK);
+        let cat = figure(place).map(|cat| Worker { cargo, ..cat });
+        self.worker(world, i, place.stand.at, cat);
+    }
+
+    /// Ящик заказа и носильщик: обратно он несёт свёрток с вещью.
+    pub(super) fn porter(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        self.order_box(false);
+        let cargo = match &place.job {
+            Job::Box(orders) if place.stand.returns => Some(match orders.errand.item {
+                Item::NONE => OAK_HI,
+                item => world.catalog.item(item).color,
+            }),
+            _ => None,
+        };
+        let cat = figure(place).map(|cat| Worker { cargo, ..cat });
+        self.worker(world, i, place.stand.at, cat);
+    }
+
+    /// Верстак и мастер: за работой он стоит и стучит молотком.
+    pub(super) fn crafter(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        self.bench();
+        let works = place.duty == Duty::Works;
+        let knock = if works {
+            round(sin(self.time * 9.).abs())
+        } else {
+            0
+        };
+        let cat = figure(place).map(|cat| Worker {
+            act: if works { Act::Stands } else { cat.act },
+            ..cat
+        });
+        let feet = place.feet().offset(0., -f64::from(knock));
+        self.worker(world, i, feet, cat);
+        if works && cat.is_some() {
+            let y = -8 + knock as i8 * 4;
+            self.parts(&[
+                (IRON, [-3, y, 4, 3]),
+                (STEEL, [-3, y, 4, 1]),
+                (OAK_D, [-5, y + 1, 2, 1]),
+            ]);
+        }
     }
 
     /// Тележка и возчик. Котик катит её перед собой, а по стене несёт над головой. Берёт он её только
@@ -149,30 +195,22 @@ impl Pen<'_> {
                 item => world.catalog.item(item).color,
             }),
         });
-        self.worker(world, i, place, (facing, None, hauls));
+        let cat = figure(place).map(|cat| Worker {
+            facing,
+            pushes: hauls,
+            ..cat
+        });
+        self.worker(world, i, stand.at, cat);
     }
 
-    fn worker(
-        &mut self,
-        world: &GameWorld,
-        i: usize,
-        place: &Workplace,
-        (facing, cargo, pushes): (i32, Option<Rgba>, bool),
-    ) {
-        let Some(cat) = place.worker else { return };
-        let look = Worker {
-            name: cat.name,
-            facing,
-            act: act(place),
-            cargo,
-            pushes,
-            joy: place.joy,
-        };
-        let (clan, time) = (Clan::of(world.land.biome), self.time);
+    /// Котик у места `i`, лапками в точке `at`. Там, где камень, вместо него дым.
+    fn worker(&mut self, world: &GameWorld, i: usize, at: Vec2, cat: Option<Worker>) {
+        let Some(cat) = cat else { return };
         if world.is_worker_inside(i) {
-            worker::smoke(self.canvas, place.stand.at, time);
+            worker::smoke(self.canvas, at, self.time);
         } else {
-            worker::draw(self.canvas, place.stand.at, &look, &clan, time);
+            let clan = Clan::of(world.land.biome);
+            worker::draw(self.canvas, at, &cat, &clan, self.time);
         }
     }
 

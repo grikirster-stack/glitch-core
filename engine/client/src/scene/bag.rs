@@ -3,6 +3,7 @@
 //! в `bag/draw.rs`.
 mod board;
 mod draw;
+mod orders;
 mod sample;
 mod steer;
 
@@ -75,6 +76,11 @@ struct Plan {
     send: Area,
     sort: Area,
     close: Area,
+    /// У ящика заказа: первая строка, рассказ о выбранной и кнопки её числа.
+    order: Area,
+    note: Area,
+    less: Area,
+    more: Area,
     /// Кнопки, которые пальцу заменяют Shift и наведение.
     shift: Area,
     look: Area,
@@ -107,6 +113,10 @@ static THUMBS: Plan = Plan {
     send: Area(470, 165, 162, 34),
     sort: Area(8, 280, 220, 32),
     close: Area(542, 4, 90, 34),
+    order: Area(240, 224, 35, 35),
+    note: Area(240, 266, 392, 14),
+    less: Area(470, 224, 79, 35),
+    more: Area(553, 224, 79, 35),
     shift: Area(312, 4, 128, 34),
     look: Area(446, 4, 90, 34),
     section: Area(240, 44, 40, 34),
@@ -136,6 +146,10 @@ static DESK: Plan = Plan {
     send: Area(154, 134, 90, 15),
     sort: Area(62, 265, 218, 15),
     close: Area(563, 14, 15, 15),
+    order: Area(62, 135, 21, 21),
+    note: Area(157, 135, 90, 21),
+    less: Area(249, 135, 15, 21),
+    more: Area(265, 135, 15, 21),
     shift: Area(0, 0, 0, 0),
     look: Area(0, 0, 0, 0),
     section: Area(292, 56, 24, 20),
@@ -193,6 +207,10 @@ enum Spot {
     /// Груз котолёта уезжает на склад прямо из этого сундука.
     Send,
     Sort,
+    /// Строка заказа и кнопки её числа.
+    Order(usize),
+    Less,
+    More,
     Shift,
     Look,
     Close,
@@ -215,6 +233,8 @@ pub(super) struct Window {
     /// Окно водят рамкой: стрелками или крестовиной.
     steered: bool,
     book: Book,
+    /// Выбранная строка заказа.
+    row: usize,
     /// Раздел и прокрутку окно помнит, пока мир открыт.
     section: Option<Section>,
     first: usize,
@@ -278,6 +298,15 @@ impl Scene {
             ..Window::default()
         };
         self.scroll_window(0);
+        self.show_orders();
+    }
+
+    /// Закрыть верхнее окно: у списка вещей для заказа внизу остаётся окно ящика.
+    pub fn step_back(&mut self) {
+        let list = self.sample.take_if(|sample| sample.is_over_box());
+        if list.is_none() {
+            self.close_window();
+        }
     }
 
     pub fn close_window(&mut self) {
@@ -304,6 +333,9 @@ impl Scene {
             spots.extend([(Spot::Take, plan.take), (Spot::Put, plan.put)]);
             if world.can_lock() {
                 spots.push((Spot::Lock, plan.lock));
+            }
+            if self.opened_box().is_some() {
+                spots.extend(self.order_spots());
             }
             if window.sends {
                 spots.push((Spot::Send, plan.send));
@@ -363,6 +395,8 @@ impl Scene {
             Some(Spot::Section(section)) => self.open_section(section),
             Some(Spot::Look) if self.world.hand.is_empty() => self.point(Finger::Look),
             Some(Spot::Shift) => self.point(Finger::Move),
+            Some(Spot::Order(row)) => self.press_order(row),
+            Some(spot @ (Spot::Less | Spot::More)) => self.step_order(spot == Spot::More),
             spot => self.act(|scene| scene.press_spot(spot, second, quick)),
         }
     }
@@ -410,7 +444,13 @@ impl Scene {
             Spot::Lock => world.switch_lock(),
             Spot::Sort => Some(world.sort_bag()),
             Spot::Look | Spot::Outside => world.throw_hand(if second { 1 } else { u32::MAX }),
-            Spot::Section(_) | Spot::Shift | Spot::Send | Spot::Close => None,
+            Spot::Section(_)
+            | Spot::Order(_)
+            | Spot::Less
+            | Spot::More
+            | Spot::Shift
+            | Spot::Send
+            | Spot::Close => None,
         }
     }
 
@@ -499,7 +539,7 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
-        if !self.window.open {
+        if !self.window.open || self.sample.is_some() {
             return;
         }
         let spot = self.spot();

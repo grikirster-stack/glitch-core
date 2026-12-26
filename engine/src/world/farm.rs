@@ -374,7 +374,7 @@ impl Siren {
 }
 
 /// Клетка с этой стороны от `cell`.
-fn next_to(Cell { x, y }: Cell, dir: u8) -> Cell {
+pub(super) fn next_to(Cell { x, y }: Cell, dir: u8) -> Cell {
     let (dx, dy) = STEPS[usize::from(dir & 3)];
     Cell {
         x: x + dx,

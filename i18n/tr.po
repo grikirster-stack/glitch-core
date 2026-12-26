@@ -1126,6 +1126,15 @@ msgid "Мур! По ночам к телескопу лезут тени. Соб
 msgstr "Mır! Geceleri gölgeler teleskoba sokuluyor. Gözlemevinin girişine bir şifreli kilit kur: yalnızca iki şalter açıkken açılan bir ışın kapısı. Planı plan defterinde (J → “Plan defteri”). Hazır olunca kapıyı kendi şifrenle aç ve beni çağır!"
 
 #: scripts/autoload/game.gd
+msgid "Мурград прилетел следом — вон его домики!"
+msgstr "Murgrad peşinden buraya uçtu: bak, evcikleri orada!"
+
+#. первый полёт: вся деревня Мурград прилетела за котиком; %s — дорога к ней: «Котики Мурграда ждут тебя: иди …»
+#: scripts/autoload/game.gd
+msgid "Мурград прилетел следом! %s"
+msgstr "Murgrad peşinden buraya uçtu! %s"
+
+#: scripts/autoload/game.gd
 msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
 msgstr "Miyav! İksir mi pişiriyorsun? Diyarımızın tarifindeki bir armağanı kesin biliyorum: %s. Gerisini kazan söyler: üstündeki kıvılcımları say!"
 
@@ -29761,6 +29770,10 @@ msgstr "Burası Vida'nın avlusu. Kurmalı kedileri kendi yaptı."
 msgid "Это не моя деталь. Уберу в сундук."
 msgstr "Bu parça benim değil. Sandığa kaldırayım."
 
+#: worlds/clockwork_yard.json
+msgid "Этот двор когда-то стучал, как часы. Винтик отозвался и дал ему имя."
+msgstr "Bu avlu bir zamanlar saat gibi tıklıyordu. Vida cevap verdi ve ona ad koydu."
+
 #: worlds/keeper_glade.json
 #: worlds/rubber_forest.json
 msgid "Батут"
@@ -29974,6 +29987,10 @@ msgstr "Bitişin yanında, pembe ve mor camdan yapılmış bir maske parlamaya d
 msgid "Четыре трамплина"
 msgstr "Dört rampa"
 
+#: worlds/kosmosklon.json
+msgid "Эта гора когда-то стучала подо льдом. Иней отозвался и дал ей имя."
+msgstr "Bu dağ bir zamanlar buzun altından tıklıyordu. Kırağı cevap verdi ve ona ad koydu."
+
 #: worlds/murgrad.json
 msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, bak neye giriştim! Kuruyorum."
@@ -30063,6 +30080,10 @@ msgstr "Alanda başkasının bloğu var. Sandığa kaldırırım — sonra alır
 msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
 msgstr "Burası Murgrad, takımyıldızın evi. Kampın sağında Lokma, sundurma ve kedikopterli liman var."
 
+#: worlds/murgrad.json
+msgid "Этот мир когда-то тоже стучал. Пончик отозвался и дал ему имя."
+msgstr "Bu dünya da bir zamanlar tıklıyordu. Lokma cevap verdi ve ona ad koydu."
+
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, bak — yeni bir şey kuruyorum!"
@@ -30134,6 +30155,10 @@ msgstr "Bir şey kırarsan Zıpzıp onarır. Ormanın geri kalanı senin: ne ist
 #: worlds/rubber_forest.json
 msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
 msgstr "Burası Zıpzıp'ın ormanı. Trambolin herkesin: istediğin kadar zıpla."
+
+#: worlds/rubber_forest.json
+msgid "Этот лес когда-то стучал: тук-тук, бум! Попрыгун отозвался и дал ему имя."
+msgstr "Bu orman bir zamanlar tıklıyordu: tık tık, bum! Zıpzıp cevap verdi ve ona ad koydu."
 
 #: worlds/star_garden.json
 msgid "Арка-пончик"

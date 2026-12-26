@@ -276,7 +276,7 @@ impl App {
             return true;
         }
         match &mut self.scene {
-            Some(scene) if scene.has_window() => scene.close_window(),
+            Some(scene) if scene.has_window() => scene.step_back(),
             Some(_) => self.leave(),
             None if self.page.is_some() => self.toggle_atlas(),
             None => return false,
@@ -756,7 +756,7 @@ impl App {
                 Button::Y if scene.is_on_cell() => scene.press_steered(false, true),
                 Button::LeftShoulder => scene.turn_section(-1),
                 Button::RightShoulder => scene.turn_section(1),
-                Button::B | Button::X | Button::Y | Button::Start => scene.close_window(),
+                Button::B | Button::X | Button::Y | Button::Start => scene.step_back(),
                 _ => return,
             }
             self.mouse = scene.pointed_at();

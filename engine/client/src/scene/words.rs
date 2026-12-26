@@ -240,8 +240,9 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
 
 /// Что делает правая кнопка мыши у постройки, если об этом стоит напомнить.
 pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
-    let place = world.workplace(world.building_at(cell)?)?;
-    (cart_at(world, cell) && place.worker.is_none()).then_some("ПКМ - повернуть")
+    let i = world.building_at(cell)?;
+    let is_free = world.workplace(i)?.worker.is_none();
+    (world.buildings[i].kind == Machine::Cart && is_free).then_some("ПКМ - повернуть")
 }
 
 /// Что постройка сделала сама.
@@ -321,7 +322,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
-        // Сундук, тележка и доска склада открывают окно, слова им не нужны.
+        // Сундук, место с образцом и доска склада открывают окно, слова им не нужны.
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(picked) => match picked {
@@ -345,7 +346,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
 }
 
 fn opens(world: &GameWorld, cell: Cell) -> bool {
-    chest_at(world, cell) || cart_at(world, cell) || board_at(world, cell)
+    chest_at(world, cell) || takes_sample(world, cell) || board_at(world, cell)
 }
 
 /// Стоит ли в клетке постройка с ячейками.
@@ -354,10 +355,10 @@ pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
     building.is_some_and(|building| building.chest.is_some())
 }
 
-/// Стоит ли в клетке тележка: у неё E открывает окно «что возить».
-pub(super) fn cart_at(world: &GameWorld, cell: Cell) -> bool {
+/// Открывает ли E в этой клетке список образцов: тележка там или верстак.
+pub(super) fn takes_sample(world: &GameWorld, cell: Cell) -> bool {
     let i = world.building_at(cell);
-    i.is_some_and(|i| world.buildings[i].kind == Machine::Cart)
+    i.is_some_and(|i| matches!(world.buildings[i].kind, Machine::Cart | Machine::Bench))
 }
 
 /// Стоит ли в клетке доска склада.
