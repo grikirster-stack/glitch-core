@@ -1,7 +1,7 @@
 //! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
 //! котик, лучи и кнопки.
 use super::{
-    cabin::BACKDROP,
+    indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     Scene,

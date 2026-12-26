@@ -3,13 +3,14 @@
 //!
 //! О редкостях рассказывает и телескоп: ради них в Город летят из других краёв.
 
-use super::{work::words::plural, GameWorld};
+use super::{work::words::plural, GameWorld, NPCS};
 use crate::{
     catalog::Item,
     inventory::Stack,
     math::Vec2,
-    room::{Fixture, Shop},
+    room::{home_shop, Fixture, Shop},
     sound::Sound,
+    terrain::Biome,
 };
 use alloc::{format, string::String};
 
@@ -200,6 +201,32 @@ impl GameWorld {
             self.drops.toss(left, door);
             self.said
                 .push("Рюкзак полон: покупка лежит за дверью лавки".into());
+        }
+    }
+
+    /// Новость рассвета: в Городе — о сегодняшней редкости, дома — о товаре в лавке разведчика, если
+    /// рыбок на него хватает.
+    pub(super) fn shop_news(&self) -> Option<String> {
+        let day = self.clock.day;
+        match self.land.biome {
+            Biome::City => rarity(day).map(|(_, offer, place)| {
+                format!("Сегодня {place} редкость: {}!", self.ware_words(*offer))
+            }),
+            Biome::Meadow => {
+                let houses = self.land.houses.iter().map(|lot| &lot.house);
+                let mut shops = houses.filter(|house| home_shop(house, Biome::Meadow).is_some());
+                let host = NPCS[shops.next()?.kind.owner()?].name;
+                let offer = offer(Fixture::Counter(Shop::Home), day)?;
+                let enough = |fish: i64| fish >= offer.price.into();
+                self.purse.fish.is_some_and(enough).then(|| {
+                    format!(
+                        "Лавка в Мурграде: сегодня {} за {}. Хозяин — {host}.",
+                        self.ware_words(offer),
+                        price_words(offer.price)
+                    )
+                })
+            }
+            _ => None,
         }
     }
 

@@ -15,6 +15,7 @@ use crate::{
     cells::Cells,
     math::{round, Vec2},
     rng::Rng,
+    room::Room,
     sound::Sound,
     terrain::Biome,
     worldgen::{Cell, Stroll, World},
@@ -238,12 +239,12 @@ impl Villager {
         (self.home.x() - WANDER, self.home.x() + WANDER)
     }
 
-    fn step(&mut self, world: &GameWorld, npc: usize) {
+    /// `room` — комната, в которой он принимает котика.
+    fn step(&mut self, world: &GameWorld, npc: usize, room: Option<&Room>) {
         let hero = world.hero.position;
         let borders = self.borders();
         let body = &mut self.body;
         body.breathe();
-        let room = world.room().filter(|_| world.host() == Some(npc));
         let was_home = core::mem::replace(&mut self.receives, room.is_some());
         if let Some(room) = room {
             body.at = room.host_place();
@@ -443,9 +444,11 @@ pub(super) fn settle(land: &World) -> (Vec<Villager>, Vec<Citizen>) {
 impl GameWorld {
     /// Шаг всех, кто на улице.
     pub fn move_folk(&mut self) {
+        let host = self.host();
         let mut villagers = core::mem::take(&mut self.villagers);
         for (npc, villager) in villagers.iter_mut().enumerate() {
-            villager.step(self, npc);
+            let room = self.room().filter(|_| host == Some(npc));
+            villager.step(self, npc, room);
         }
         self.villagers = villagers;
         let mut citizens = core::mem::take(&mut self.citizens);
@@ -471,7 +474,7 @@ impl GameWorld {
     }
 
     /// С кем заговорит клавиша E. У двери домика она — двери, а в комнате слышно только хозяина.
-    pub(super) fn talker(&self) -> Option<usize> {
+    pub fn talker(&self) -> Option<usize> {
         if self.hero.indoors {
             let host = self.host()?;
             let away = self.villagers[host].body.at.distance_to(self.hero.position);

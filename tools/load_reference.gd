@@ -81,7 +81,7 @@ func _prepare() -> void:
 	grave.reload()
 	# За наряд житель пишет «спасибо» в профиль того, кто снимает эталон, а показа нарядов в ядре ещё нет.
 	var cat: GDScript = load("res://scripts/entities/village_cat.gd")
-	cat.source_code = cat.source_code.replace("\t\t_outfit_notice(hero, hp)\n", "")
+	cat.source_code = cat.source_code.replace("\t\t_outfit_notice(hero, hp)", "\t\tpass")
 	cat.reload()
 	# План ходки носильщик помнит тридцать кадров физики, а они здесь стоят.
 	var carrier: GDScript = load("res://scripts/machines/work_carrier.gd")

@@ -3,7 +3,6 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
-mod cabin;
 mod cable;
 mod climb;
 mod clock;
@@ -14,6 +13,7 @@ mod flight;
 mod fly;
 mod folk;
 mod hud;
+mod indoors;
 mod light;
 mod minimap;
 mod ninja;
@@ -40,9 +40,9 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{Board, Heard, Lookout, Pause, Sample, Surprise, Window};
-use cabin::Indoors;
 use climb::Climb;
 use crew::Zones;
+use indoors::Indoors;
 use mur_glitch_core::{
     art::{pal, SIZE},
     body::{center, Space},
@@ -460,7 +460,7 @@ impl Scene {
     /// Житель, с которым заговорит клавиша E.
     fn companion(&self) -> Option<usize> {
         let talks = self.target()?.deed == Deed::Talk;
-        self.world.named_villager().filter(|_| talks)
+        self.world.talker().filter(|_| talks)
     }
 
     /// Кнопка, которую нажали один раз.
@@ -536,6 +536,7 @@ impl Scene {
         match self.world.tap(at, true) {
             Some(Tap::Use) => self.tapped = (at, TAP),
             Some(Tap::Far) => self.say("Подойди ближе"),
+            Some(Tap::FarDoor) => self.say(words::FAR_DOOR),
             None => return false,
         }
         true

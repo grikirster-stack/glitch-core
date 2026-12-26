@@ -4,7 +4,7 @@
 
 mod plan;
 
-pub(crate) use plan::Trade;
+pub(crate) use plan::{home_shop, Trade};
 
 use crate::{
     body::{Moved, TILE},
@@ -287,12 +287,13 @@ impl Room {
         Some(self.corner.x() + (f64::from(ladder) + 0.5) * TILE)
     }
 
-    /// Ноги тела над самым люком: отпустишь лесенку — встанешь на пол этажа.
-    pub(crate) fn over_hatch(&self, at: Vec2, tall: f64) -> bool {
+    /// Ноги тела над самым полом, люком или землёй: отпустишь лесенку — встанешь на него.
+    pub(crate) fn over_floor(&self, at: Vec2, tall: f64) -> bool {
         let p = at - self.corner;
         let feet = p.y() + tall * 0.5;
         let row = cell(feet + HOLDS);
-        feet <= f64::from(row) * TILE + 0.5 && self.spot(cell(p.x()), row) == Spot::Hatch
+        let floor = matches!(self.spot(cell(p.x()), row), Spot::Hatch | Spot::Wall);
+        floor && feet <= f64::from(row) * TILE + 0.5
     }
 
     /// Ноги тела в верхней половине люка: котик долезает до пола сам.

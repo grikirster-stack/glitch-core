@@ -8,7 +8,7 @@ use mur_glitch_core::{
     cat::{self, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
     math::Vec2,
-    world::{Mark, Speech, Villager, Walker, NPCS},
+    world::{Citizen, Mark, Speech, Villager, Walker, NPCS},
 };
 
 /// Котик со всем, что над ним нарисовано, не выходит за эту рамку.
@@ -35,15 +35,30 @@ const QUEST: Rgba = Rgba::opaque(0xFFE27A);
 const READY: Rgba = Rgba::opaque(0x8CF08C);
 
 impl Scene {
-    /// Все, кто сейчас на улице и виден в кадре.
+    /// Жители, которых сейчас видно: на улице — все, в гостях — только хозяин.
+    fn villagers(&self) -> impl Iterator<Item = (usize, &Villager)> + Clone {
+        let world = &self.world;
+        let host = world.host();
+        let shown = move |npc: usize| !world.hero.indoors || host == Some(npc);
+        let villagers = world.villagers.iter().enumerate();
+        villagers.filter(move |(npc, _)| shown(*npc))
+    }
+
+    /// Горожане, которых сейчас видно.
+    fn citizens(&self) -> impl Iterator<Item = &Citizen> {
+        let outside = !self.world.hero.indoors;
+        let citizens = self.world.citizens.iter();
+        citizens.filter(move |citizen| outside && citizen.outside)
+    }
+
+    /// Все, кто сейчас рядом и виден в кадре.
     pub(super) fn draw_folk(&self, sketch: &mut Canvas, frame: Rect) {
         let world = &self.world;
         let outfit = Outfit::of(world.land.biome);
         let seen = |walker: &Walker| REACH.moved(walker.at).intersects(frame);
-        let villagers = world.villagers.iter().enumerate();
+        let villagers = self.villagers();
         let villagers = villagers.filter(|(_, villager)| seen(&villager.body));
-        let citizens = world.citizens.iter();
-        let citizens = citizens.filter(|citizen| citizen.outside && seen(&citizen.body));
+        let citizens = self.citizens().filter(|citizen| seen(&citizen.body));
         for (_, villager) in villagers.clone() {
             draw_cat(sketch, &villager.body, &outfit);
         }
@@ -73,13 +88,12 @@ impl Scene {
     /// Облачка с репликами. В игре те же слова повторяет лента, а здесь прочесть их больше негде,
     /// поэтому облачко светлое и ночью.
     pub(super) fn draw_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let world = &self.world;
-        let named = world.named_villager();
-        let villagers = world.villagers.iter().enumerate().map(|(npc, villager)| {
+        let named = self.world.named_villager();
+        let villagers = self.villagers().map(|(npc, villager)| {
             let low = above(named == Some(npc)) - 2;
             (&villager.body, COLUMNS, low)
         });
-        let citizens = world.citizens.iter().filter(|citizen| citizen.outside);
+        let citizens = self.citizens();
         let citizens = citizens.map(|citizen| (&citizen.body, CITY_COLUMNS, PASSERBY));
         for (Walker { at, speech, .. }, columns, low) in villagers.chain(citizens) {
             let Some(speech) = speech else { continue };

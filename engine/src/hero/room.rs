@@ -74,9 +74,9 @@ impl Hero {
         let ladder = ladder.filter(|x| (self.position.x() - x).abs() < GRIP);
         let (mut up, down) = (keys.up, keys.down);
         let holds = up || down || self.climbing && !self.on_ground;
-        // Отпустил клавиши над самым люком — встаёт на пол, а в его верхней половине долезает сам.
+        // Отпустил клавиши над самым полом — встаёт на него, а в верхней половине люка долезает сам.
         let idle = !up && !down;
-        let stands = idle && room.over_hatch(self.position, SIZE.y());
+        let stands = idle && room.over_floor(self.position, SIZE.y());
         self.climbing = holds && !stands && ladder.is_some();
         let Some(ladder) = ladder.filter(|_| self.climbing) else {
             return false;

@@ -59,10 +59,14 @@ impl GameWorld {
         self.visit.as_ref().map(|visit| &visit.room)
     }
 
-    /// Дом, в котором он в гостях. В кабине котолёта — `None`.
+    /// Номер дома, в котором он в гостях. В кабине котолёта — `None`.
+    pub fn guest_of(&self) -> Option<usize> {
+        self.visit.as_ref()?.house
+    }
+
+    /// Сам этот дом.
     pub fn visited(&self) -> Option<&House> {
-        let house = self.visit.as_ref()?.house?;
-        Some(&self.land.houses[house].house)
+        Some(&self.land.houses[self.guest_of()?].house)
     }
 
     /// Он в кабине котолёта.
@@ -272,6 +276,7 @@ impl GameWorld {
 
     /// Тронуть вещь. Что из этого вышло, говорит сама игра, а окна открывает клиент.
     fn handle(&mut self, thing: Thing) {
+        let secrets = self.purse.paid.len();
         let words = match thing.kind {
             Fixture::Seat => "Ремни пристёгнуты! Все на борт — жми красную кнопку!".into(),
             Fixture::Gauge => self.gauge_words(),
@@ -280,7 +285,12 @@ impl GameWorld {
             Fixture::Map | Fixture::Telescope => String::new(),
             _ => self.handle_home(thing),
         };
-        self.handled = Some(thing);
+        let works = match thing.kind {
+            Fixture::Bed => self.hero.nap.is_some(),
+            Fixture::Secret => self.purse.paid.len() > secrets,
+            _ => true,
+        };
+        self.handled = Some((thing, works));
         if !words.is_empty() {
             self.said.push(words);
         }

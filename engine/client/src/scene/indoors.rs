@@ -1,27 +1,42 @@
-//! Кабина котолёта на экране: комната поверх мира, её приборы и слова о том, что сделает E. Правила —
-//! engine/src/world/indoors.rs, рисунок — engine/src/cabin.rs.
+//! Комната на экране: домик или кабина котолёта поверх мира, хозяин и слова о том, что сделает E.
+//! Правила — engine/src/world/indoors.rs, рисунки — engine/src/interior.rs и engine/src/cabin.rs.
 use super::{light::Material, Scene};
 use mur_glitch_core::{
     cabin::{Flash, Interior},
+    interior::Home,
     math::Vec2,
-    room::Room,
-    world::Deed,
+    room::{Room, Thing},
+    world::{Deed, GameWorld},
 };
 
 /// Мира за стенами комнаты не видно.
 pub(super) const BACKDROP: [u8; 4] = [0x12, 0x0c, 0x16, 0xff];
 
-/// Комната, в которой котик, и её вещи, которые ещё отзываются на лапу.
-pub(super) struct Indoors {
-    interior: Interior,
-    flashes: Vec<Flash>,
+/// Комната, в которой котик, вместе с вещами, которые ещё отзываются на лапу.
+pub(super) enum Indoors {
+    Cabin(Interior, Vec<Flash>),
+    Home(Box<Home>),
 }
 
 impl Indoors {
-    fn new(room: &Room) -> Self {
-        Self {
-            interior: Interior::new(room),
-            flashes: Vec::new(),
+    fn new(world: &GameWorld, room: &Room) -> Self {
+        match world.visited() {
+            Some(house) => Self::Home(Box::new(Home::new(house, world.land.biome, room))),
+            None => Self::Cabin(Interior::new(room), Vec::new()),
+        }
+    }
+
+    fn step(&mut self) {
+        match self {
+            Self::Cabin(_, flashes) => flashes.retain_mut(Flash::step),
+            Self::Home(home) => home.step(),
+        }
+    }
+
+    fn touch(&mut self, room: &Room, thing: &Thing, works: bool) {
+        match self {
+            Self::Cabin(_, flashes) => flashes.extend(Flash::new(room, thing)),
+            Self::Home(home) => home.touch(thing, works),
         }
     }
 }
@@ -31,22 +46,20 @@ impl Scene {
     pub(super) fn step_room(&mut self) {
         let room = self.world.room();
         if room.is_some() != self.indoors.is_some() {
-            self.indoors = room.map(Indoors::new);
+            self.indoors = room.map(|room| Indoors::new(&self.world, room));
             self.camera = self.aim();
         }
         let (Some(room), Some(indoors)) = (self.world.room(), &mut self.indoors) else {
             return;
         };
-        indoors.flashes.retain_mut(Flash::step);
-        let place = room.thing_near(self.world.hero.position);
-        if let (Some(thing), Some((_, place))) = (self.world.handled, place) {
+        indoors.step();
+        if let Some((thing, works)) = self.world.handled {
             self.touched = true;
-            let flash = Flash::new(thing, place - room.corner);
-            indoors.flashes.extend(flash);
+            indoors.touch(room, &thing, works);
         }
     }
 
-    /// Кадр в комнате: стены, приборы и котик. `false` — он на улице.
+    /// Кадр в комнате: стены, вещи, хозяин и котик. `false` — он на улице.
     pub(super) fn settle_room(&mut self) -> bool {
         let (Some(room), Some(indoors)) = (self.world.room(), &self.indoors) else {
             return false;
@@ -54,22 +67,39 @@ impl Scene {
         let mut sketch = std::mem::take(&mut self.sketch);
         sketch.clear();
         sketch.move_to(room.corner);
-        let dials = self.world.dials();
-        indoors.interior.draw(&mut sketch, &dials, &indoors.flashes);
+        match indoors {
+            Indoors::Cabin(interior, flashes) => {
+                interior.draw(&mut sketch, &self.world.dials(), flashes);
+            }
+            Indoors::Home(home) => home.draw(&mut sketch, &self.world.clock, &self.gallery.album),
+        }
         sketch.move_to(Vec2::default());
+        let frame = self.frame();
+        self.draw_folk(&mut sketch, frame);
         self.draw_hero(&mut sketch);
-        self.seams = vec![(sketch.list.len(), Material::Plain)];
+        let plain = sketch.list.len();
+        self.draw_speech(&mut sketch, frame);
+        let lit = sketch.list.len();
+        self.seams = vec![(plain, Material::Plain), (lit, Material::Lit)];
         self.sketch = sketch;
         true
     }
 
-    /// Дверца котолёта рядом, а внутри — вещь или выход: что с ними сделает E.
+    /// Дверь рядом, а внутри — вещь, лесенка или выход: что с ними сделает E.
     pub(super) fn room_words(&self) -> Option<String> {
-        if self.indoors.is_some() {
-            return Some(self.world.room_words()?.replace("[E]", "E"));
-        }
-        let enters = self.target()?.deed == Deed::Enter;
-        enters.then(|| "E — сесть в котолёт".into())
+        const LADDER: &str = "W / S";
+        let words = if self.indoors.is_some() {
+            self.world.room_words()?
+        } else if self.target()?.deed == Deed::Enter {
+            self.world.door_words()
+        } else {
+            return None;
+        };
+        Some(if self.by_touch() && words.starts_with(LADDER) {
+            words.replace(LADDER, "Джойстик вверх и вниз")
+        } else {
+            words.replace("[E]", "E")
+        })
     }
 }
 

@@ -16,7 +16,7 @@ use mur_glitch_core::{
     catalog::Rgba,
     globe::emblem,
     math::Vec2,
-    room::Fixture,
+    room::{Fixture, Thing},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
     terrain::Biome,
     world::{Answer, GameWorld, Sighting, STEP},
@@ -264,7 +264,14 @@ impl Scene {
 
     /// Прошёл шаг мира. Ночью падают звёзды, и на первую загадывают желание.
     pub(in crate::scene) fn step_telescope(&mut self) {
-        if self.world.handled == Some(Fixture::Map) {
+        if let Some((
+            Thing {
+                kind: Fixture::Map | Fixture::Telescope,
+                ..
+            },
+            _,
+        )) = self.world.handled
+        {
             self.open_telescope();
         }
         let Some(lookout) = self.lookout.as_mut().filter(|_| self.indoors.is_some()) else {

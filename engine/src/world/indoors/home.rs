@@ -9,7 +9,7 @@ use crate::{
     hero::SIZE,
     lore::Lore,
     math::Vec2,
-    room::{Fixture, Thing, Trade},
+    room::{home_shop, Fixture, Thing, Trade},
     sound::Sound,
     world::{work::words::plural, NPCS},
     worldgen::house::Kind,
@@ -94,6 +94,33 @@ fn deed(thing: Fixture) -> &'static str {
 }
 
 impl GameWorld {
+    /// Куда войдёт E у двери, перед которой стоит котик (`HUD._hint_for`, `HUD.town_door_hint`).
+    pub fn door_words(&self) -> String {
+        let Some(number) = self.house_near() else {
+            return "[E] — сесть в котолёт".into();
+        };
+        let house = &self.land.houses[number].house;
+        if let Some(owner) = house.kind.owner() {
+            let shop = if home_shop(house, self.land.biome).is_some() {
+                ", у него лавка"
+            } else {
+                ""
+            };
+            return format!("[E] — в гости: {}{shop}", NPCS[owner].name);
+        }
+        let place = match Trade::of(house) {
+            None => "домой",
+            Some(Trade::Hall) => "в ратушу: зал, кабинет и часы в башне",
+            Some(Trade::Bank) => "в банк: кассир пересчитает твои рыбки",
+            Some(Trade::Fish) => "в рыбную лавку",
+            Some(Trade::Green) => "в зелёную лавку",
+            Some(Trade::Toys) => "в лавку игрушек",
+            Some(Trade::Bakery) => "в пекарню: испечь вишнёвый пирог",
+            Some(Trade::Home) => "в гости к горожанину",
+        };
+        format!("[E] — {place}")
+    }
+
     /// Где хозяин, если E достаёт до него и он ближе вещи.
     pub(super) fn host_first(&self, thing: Option<Vec2>) -> Option<Vec2> {
         let host = self.villagers[self.talker()?].body.at;
@@ -103,7 +130,7 @@ impl GameWorld {
     }
 
     /// Номер хозяина, у которого котик в гостях.
-    pub(in crate::world) fn host(&self) -> Option<usize> {
+    pub fn host(&self) -> Option<usize> {
         let owner = self.visited()?.kind.owner()?;
         (owner < self.villagers.len()).then_some(owner)
     }

@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Scene, Tool, STEP};
+use super::{words, Scene, Tool, STEP};
 use crate::{
     pad::{self, Key, Look, Spot},
     render::Canvas,
@@ -307,9 +307,13 @@ impl Scene {
         let builds = self.tool == Tool::Build;
         let point = match self.world.tap(point, builds) {
             Some(Tap::Use) => point,
-            Some(Tap::Far) => {
+            Some(far @ (Tap::Far | Tap::FarDoor)) => {
                 self.fingers.rest = Some(point);
-                self.say("Подойди ближе");
+                self.say(if far == Tap::Far {
+                    "Подойди ближе"
+                } else {
+                    words::FAR_DOOR
+                });
                 return Some(Hold::Nothing);
             }
             // С вещью в лапе клетка над целью нужна стройке, а не букве.
