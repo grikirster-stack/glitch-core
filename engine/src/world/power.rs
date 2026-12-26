@@ -348,6 +348,24 @@ impl GameWorld {
             }
             self.buildings[i].work = work;
         }
+        self.beams.notice();
+    }
+
+    /// Налёт погасил коллектор или огонёк, починка зажгла.
+    pub(super) fn rekindle(&mut self, i: usize) {
+        let Building {
+            ref work, broken, ..
+        } = self.buildings[i];
+        let day = self.clock.is_sunny();
+        let lit = match work {
+            Work::Collector(sky) => sky.open && day,
+            Work::Ember(ember) => ember.sky.open && day || ember.burns(),
+            _ => return,
+        };
+        self.beams.tune_late(i, |device| match device {
+            Device::Collector { on } | Device::Ember { on, .. } => *on = lit && !broken,
+            _ => {}
+        });
     }
 
     fn run_burner(&mut self, i: usize, burner: &mut Burner) {

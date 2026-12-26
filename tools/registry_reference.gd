@@ -21,8 +21,8 @@ const KINDS: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "But
 	"Lever", "LightBud", "Mirror", "Mixer", "Neuron", "Oven", "Pharos", "Piano", "Plate", "Press", "Prism", "Scoreboard",
 	"Screen", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Storage", "WormFeeder"]
 ## Постройки, у которых E уже работает и в ядре. У остальных сверяем только, кому E достанется.
-const USABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay", "Ember",
-	"Latch", "Launcher", "Lever", "Mirror", "Pharos", "Plate", "Sensor", "Shutter", "SignalLamp"]
+const USABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay",
+	"Dispenser", "Ember", "Latch", "Launcher", "Lever", "Mirror", "Pharos", "Plate", "Sensor", "Shutter", "SignalLamp"]
 ## Цели E из Player и их имена — Deed из engine/src/world/touch.rs.
 const DEEDS := {
 	"door": "Door", "repair": "Repair", "dismantle": "Dismantle", "chest": "Open", "neuron": "Open", "storage": "Open",
@@ -33,8 +33,6 @@ const HELD: Array[int] = [IDs.I.NONE, IDs.I.NONE, IDs.I.NONE, IDs.I.STONE, IDs.I
 	IDs.I.CRYSTAL, IDs.I.LENS, IDs.I.APPLE]
 const BLOCKS: Array[int] = [IDs.T.STONE, IDs.T.STONE, IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS, IDs.T.WATER, IDs.T.LAVA,
 	IDs.T.LIGHT_DOOR, IDs.T.DOOR, IDs.T.DOOR_OPEN]
-## Эти от налёта гаснут, а от починки загораются в своём кадре, но кадров здесь нет.
-const SUNNY: Array[String] = ["Collector", "Ember"]
 const SOIL: Array[int] = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
 const FUEL: Array[int] = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]
 ## Отказы словами игры и их имена из engine/src/world/registry.rs и engine/src/paws.rs.
@@ -279,7 +277,7 @@ func _act() -> Dictionary:
 	var m: Node = all[_rng.randi_range(0, all.size() - 1)]
 	_touched.append(m)
 	var c: Vector2i = m.cell
-	match _rng.randi_range(0, 27):
+	match _rng.randi_range(0, 28):
 		0, 1, 2, 3, 4, 5, 6, 7:
 			if _rng.randf() < 0.7:
 				c = _spot(_yards[_rng.randi_range(0, YARDS - 1)])
@@ -308,11 +306,21 @@ func _act() -> Dictionary:
 				_world.beams.mark_dirty()
 				return {"do": "flame", "cell": burner.cell, "color": burner.color}
 		17:
-			if m.kind not in SUNNY:
+			# Светит ли солнце, огонёк узнаёт в своём кадре, а кадров здесь нет.
+			if m.kind != "Ember":
 				m.raid_stop()
 				return {"do": "halt", "cell": c}
 		18, 19, 20, 21, 22, 23, 24, 25, 26:
 			return _use(c)
+		27:
+			# Правая кнопка или палец с киркой: по вещи — это E, а не работа для лап.
+			var act := _hold(HELD[_rng.randi_range(0, HELD.size() - 1)], c, 60.0)
+			var placing := _rng.randf() < 0.6
+			act["do"] = "tap"
+			act["placing"] = placing
+			act["use"] = not _hero.use_target(_world.cell_to_world(c), placing).is_empty()
+			act["far"] = placing and _hero._use_far(_world.cell_to_world(c)) != ""
+			return act
 	return {"do": "pack", "cell": c, "bag": _pack()}
 
 
@@ -329,7 +337,6 @@ func _use(c: Vector2i) -> Dictionary:
 	_hero._dismantle_t = 0.0
 	_hero._repair_cd = 0.0
 	var steps: Array = []
-	var warm: Node = null   # горелка или накопитель, которые отвечали в прошлом кадре
 	var hold: int = [1, 1, 1, 1, 2, 2, 30, 58][_rng.randi_range(0, 7)]
 	for frame in hold:
 		if frame > 0 and _rng.randf() < 0.04:
@@ -342,24 +349,26 @@ func _use(c: Vector2i) -> Dictionary:
 			break   # житель, дерево, канатка: до них очередь в ядре ещё не дошла
 		var step := {"aim": _hero.building_cell, "deed": deed, "cell": target.get("cell", Vector2i(-1, -1))}
 		steps.append(step)
-		if deed == "Open" or deed == "Use" and m.kind not in USABLE or deed == "Repair" and m.kind in SUNNY:
+		if deed == "Open" or deed == "Use" and m.kind not in USABLE or deed == "Repair" and m.kind == "Ember":
 			break
-		if m != null:
+		if m != null and m not in _touched:
 			_touched.append(m)
 		_hero._repair_cd = maxf(0.0, _hero._repair_cd - DT)
 		_hero._do_interact(DT, frame == 0)
 		step["progress"] = _hero.task_progress
-		# Кадры физики здесь стоят, а по ним горелка узнаёт новое нажатие.
-		if warm != null and warm != m:
-			warm._interact_frame = -10
-		warm = m if m != null and "_interact_frame" in m else null
-	if warm != null:
-		warm._interact_frame = -10
-	for m: Node in _touched:
-		if m.kind == "Pharos":
-			m._lamp_frame = -10
+		_next_frame()
+	_next_frame()
 	act["steps"] = steps
 	return act
+
+
+## Кадры физики здесь стоят, а по ним горелка, накопитель и маяк узнают новое нажатие. Сдвигаем
+## то, что они запомнили.
+func _next_frame() -> void:
+	for m: Node in _touched:
+		for mark: String in ["_interact_frame", "_lamp_frame"]:
+			if mark in m:
+				m.set(mark, m.get(mark) - 1)
 
 
 func _near(c: Vector2i) -> Vector2i:

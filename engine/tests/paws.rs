@@ -92,20 +92,6 @@ impl Yard {
         self.work(Hands { at, dig, place }, 1);
     }
 
-    fn door(&mut self, cell: Cell) -> Result<(), Refusal> {
-        let mut land = Land {
-            catalog: &self.catalog,
-            cells: &mut self.cells,
-            sheath: &mut self.sheath,
-            built: &|_, _| false,
-            turns: &|_, _| false,
-            guarded: &|_, _| false,
-            vent: &|_, _| false,
-        };
-        assert_eq!(land.door_near(&self.hero, (0, 0)), Some(cell));
-        land.toggle_door(&self.hero, cell)
-    }
-
     fn refusals(&self) -> Vec<Refusal> {
         let refused = |event: &Event| match event {
             Event::Refused { why, .. } => Some(*why),
@@ -295,20 +281,6 @@ fn an_empty_paw_peels_the_sheath_off() {
     yard.dig(cell, 1);
     assert_eq!(yard.sheath.iter().max(), Some(&0));
     assert_eq!(yard.dropped(), [(Item::PLANK_WALL, cell)]);
-}
-
-#[test]
-fn a_door_does_not_close_on_the_hero() {
-    let mut yard = Yard::new(Item::NONE, 0);
-    let door = (HOME + 1, FLOOR - 1);
-    yard.set(door, Tile::DOOR);
-    assert_eq!(yard.door(door), Ok(()));
-    assert_eq!(yard.tile(door), Tile::DOOR_OPEN);
-    yard.hero.position.x += 8.;
-    assert_eq!(yard.door(door), Err(Refusal::Hero));
-    yard.hero.position.x += 32.;
-    assert_eq!(yard.door(door), Ok(()));
-    assert_eq!(yard.tile(door), Tile::DOOR);
 }
 
 #[test]

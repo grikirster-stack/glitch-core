@@ -45,6 +45,13 @@ impl Client {
     fn key(&mut self, vk: u32, shift: bool, down: bool) {
         // Коды 0x25–0x28 — стрелки, 0x10 — Shift, 0x0D — Enter.
         let action = match char::from_u32(vk) {
+            Some(digit @ '0'..='9') => {
+                if down {
+                    // Десятая ячейка — на нуле, как в игре.
+                    self.app.select((digit as usize + 9 - '0' as usize) % 10);
+                }
+                return;
+            }
             Some('A' | '\x25') => Action::Left,
             Some('D' | '\x27') => Action::Right,
             Some('W' | '\x26') => Action::Up,
@@ -52,7 +59,8 @@ impl Client {
             Some('\x10') => Action::Sprint,
             Some('\r') => Action::Enter,
             Some(' ') => Action::Jump,
-            Some('E') => Action::Dig,
+            Some('E') => Action::Use,
+            Some('X') => Action::Take,
             Some('Q') => Action::Place,
             Some('S') => Action::Save,
             Some('M') => Action::Atlas,

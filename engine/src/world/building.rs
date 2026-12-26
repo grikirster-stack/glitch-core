@@ -1,7 +1,7 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{power::Work, stack, stack_of};
+use super::{power::Work, stack};
 use crate::{
     beams::{Accumulator, Delay, Device, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
@@ -39,8 +39,6 @@ pub struct Building {
     pub progress: f64,
     /// Секунды полезной работы.
     pub work_time: f64,
-    /// Готовое, которое ещё не отдали.
-    pub output: Vec<Stack>,
     /// Поставил мир или глава, разобрать нельзя. `turn_free` всё же разрешает крутить.
     pub permanent: bool,
     pub turn_free: bool,
@@ -64,8 +62,6 @@ impl Building {
     pub(super) fn read(record: Variant, open: impl Fn(Cell) -> bool) -> Option<Self> {
         let kind = Kind::from_key(record.text("kind", ""))?;
         let cell = super::cell(record.get("cell")?)?;
-        let output = record.get("output").and_then(Variant::as_dictionary);
-        let output = output.map_or(&[][..], |output| &output.0).iter();
         let holds = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
         let mut hp = record.float("hp", MACHINE_HP);
         let mut max_hp = record.float("max_hp", MACHINE_HP);
@@ -83,10 +79,6 @@ impl Building {
             max_hp,
             progress: record.float("progress", 0.0),
             work_time: record.float("work_time", 0.0),
-            output: output
-                .filter_map(|(id, count)| Some(stack_of(id.as_int()?, count.as_int()?, 0)))
-                .filter(|stack| !stack.is_empty())
-                .collect(),
             permanent: record.flag("permanent", false),
             turn_free: record.flag("turn_free", false),
             kept: record.flag("kept", false),

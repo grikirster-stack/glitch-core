@@ -144,10 +144,13 @@ def test(adb):
 
     world = press(300, y=120)
     check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
-    press(542)
-    check(press(320, y=60)["water"] == world["water"] + 8, "Ведро не вылило воду")
     check(press(98, 300)["x"] > world["x"] + 8, "Котик не идёт вправо")
     check(press(602, 260)["y"] < world["y"], "Котик не прыгнул")
+    time.sleep(1)
+    # Долгое касание под лапами роет яму, короткое над головой ставит блок из первой ячейки.
+    check(press(320, 3500, y=205)["bag"] > 0, "Котик ничего не выкопал")
+    full = press(542)["bag"]
+    check(press(320, 600, y=150)["bag"] == full - 1, "Котик не поставил блок")
     time.sleep(1)
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")

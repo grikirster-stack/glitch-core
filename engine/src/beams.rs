@@ -184,6 +184,7 @@ pub struct Beams {
     /// Растёт, когда картина сменилась.
     changed: u64,
     dirty: bool,
+    late: bool,
     tick: Option<i64>,
     /// Номер постройки в клетке плюс один. Память живёт между перестроениями.
     at: Vec<u32>,
@@ -203,6 +204,18 @@ impl Beams {
     /// Поправить постройку по номеру. Лучи перестроятся, если `change` ответит `true`.
     pub(crate) fn tune(&mut self, number: usize, change: impl FnOnce(&mut Device) -> bool) {
         self.dirty |= change(&mut self.placed[number].device);
+    }
+
+    /// То же, но перестроиться лучи соберутся только после [`Beams::notice`]. Если они
+    /// перестроятся раньше по другой причине, увидят постройку уже новой.
+    pub(crate) fn tune_late(&mut self, number: usize, change: impl FnOnce(&mut Device)) {
+        change(&mut self.placed[number].device);
+        self.late = true;
+    }
+
+    /// Постройки отработали свой шаг и заметили, что с ними сделали.
+    pub(crate) fn notice(&mut self) {
+        self.dirty |= core::mem::take(&mut self.late);
     }
 
     pub fn place(&mut self, cell: usize, dir: u8, device: Device) {

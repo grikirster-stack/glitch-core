@@ -6,7 +6,7 @@ use super::{registry::is_waiting, Building, GameWorld, Taken, Work, STEP};
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
     body::{cell_of, center},
-    catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Tile},
+    catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
     worldgen::Cell,
@@ -54,8 +54,9 @@ pub enum Reply {
     Switched(Cell),
     /// В проёме двери стоит герой.
     Blocked(Cell),
-    /// Топливо легло в топку.
-    Stoked(Cell),
+    /// Вещь из лапы ушла в постройку: топливо, линза.
+    Loaded(Cell),
+    /// Топка полна.
     Full(Cell),
     /// Такое горелка не жжёт.
     Unfit(Cell),
@@ -63,6 +64,15 @@ pub enum Reply {
     Taken(Taken),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
+}
+
+/// Правая кнопка или палец по вещи, у которой есть дело для E.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Tap {
+    /// Это нажатие E, а не работа для лап.
+    Use,
+    /// Сначала надо подойти.
+    Far,
 }
 
 /// Клавиша E от нажатия до отпускания.
@@ -93,13 +103,13 @@ impl GameWorld {
         let away = self.away(aim);
         let aimed = self.building_at(aim).and_then(|i| {
             let idle = || (away < REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
-            self.deed(i).or_else(idle)
+            self.deed(i, away).or_else(idle)
         });
         let aimed = aimed.or((self.is_door(aim) && away <= REACH).then_some(Deed::Door));
         if let Some(deed) = aimed {
             return Some(Target { cell: aim, deed });
         }
-        let working = self.nearest(|i, _| self.deed(i));
+        let working = self.nearest(|i, away| self.deed(i, away));
         let door = self.nearest_door().filter(|&(away, door)| {
             working.is_none_or(|(other, _)| away < other && !self.is_stuck_open(door))
         });
@@ -135,11 +145,10 @@ impl GameWorld {
         center((x, y)).distance_to(self.hero.position)
     }
 
-    /// Дело постройки, если герой до неё дотянется.
-    fn deed(&self, i: usize) -> Option<Deed> {
+    /// Дело постройки, если E достанет до неё с такого расстояния.
+    fn deed(&self, i: usize, away: f64) -> Option<Deed> {
         let building = &self.buildings[i];
         let held = self.bag.selected_stack().item;
-        let away = self.away(building.cell);
         if away < REPAIR_REACH && building.mends_with(held) {
             return Some(Deed::Repair);
         }
@@ -189,8 +198,36 @@ impl GameWorld {
         doors.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
+    /// Что значит правая кнопка или палец на клетке. `None` — решают лапы. Постройку, которая
+    /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
+    /// зеркала.
+    pub fn tap(&self, cell: Cell, placing: bool) -> Option<Tap> {
+        let building = self.building_at(cell);
+        let turns = building.is_some_and(|i| self.buildings[i].turns());
+        let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
+        let held = self.catalog.item(self.bag.selected_stack().item).place;
+        let throws = placing && matches!(held, Place::Throw(_));
+        if throws || turns && (placing || mirror) {
+            return None;
+        }
+        let acts = |deed: &Deed| matches!(deed, Deed::Door | Deed::Open | Deed::Use);
+        let target = self.target(cell).filter(|target| target.cell == cell);
+        if target.is_some_and(|target| acts(&target.deed)) {
+            return Some(Tap::Use);
+        }
+        let deed = self.deed(building.filter(|_| !turns)?, 0.0);
+        deed.filter(acts).map(|_| Tap::Far)
+    }
+
     /// Шаг с клавишей E: `aim` — клетка под курсором, `held` — клавиша зажата.
-    pub fn touch(&mut self, key: &mut Key, aim: Cell, held: bool) -> Option<Reply> {
+    pub fn touch(&mut self, aim: Cell, held: bool) -> Option<Reply> {
+        let mut key = self.key;
+        let reply = self.advance_key(&mut key, aim, held);
+        self.key = key;
+        reply
+    }
+
+    fn advance_key(&mut self, key: &mut Key, aim: Cell, held: bool) -> Option<Reply> {
         let fresh = held && !key.held;
         let last = key.last.take();
         key.held = held;
@@ -267,10 +304,12 @@ impl GameWorld {
         match kind {
             Kind::Burner => return Some(self.stoke(i)),
             Kind::Ember if held == Item::COAL => return Some(self.add_coal(i)),
-            Kind::Pharos => self.tend_lighthouse(i),
+            Kind::Pharos => return Some(self.tend_lighthouse(i)),
             Kind::Lever => self.flip(i),
             Kind::Button => self.press(i),
-            Kind::Blinker | Kind::Delay | Kind::Sensor => self.rotate(i),
+            // Цветок на раздатчик повяжет его система.
+            Kind::Dispenser if held == Item::FLOWER => return Some(Reply::Foreign(cell)),
+            Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}
             _ => return Some(Reply::Foreign(cell)),
@@ -334,7 +373,7 @@ impl GameWorld {
         let taken = self.feed(i, held);
         self.spend(taken);
         if taken > 0 || swapped.is_some() {
-            Reply::Stoked(cell)
+            Reply::Loaded(cell)
         } else {
             Reply::Full(cell)
         }
@@ -358,22 +397,29 @@ impl GameWorld {
             _ => false,
         });
         self.spend(taken);
-        Reply::Stoked(cell)
+        Reply::Loaded(cell)
     }
 
     /// Вставить линзу, а без неё погасить или зажечь прожектор.
-    fn tend_lighthouse(&mut self, i: usize) {
+    fn tend_lighthouse(&mut self, i: usize) -> Reply {
         let held = self.bag.selected_stack().item;
+        let cell = self.buildings[i].cell;
         let Work::Pharos(pharos) = &mut self.buildings[i].work else {
-            return;
+            return Reply::Foreign(cell);
         };
-        if held == Item::LENS && !pharos.lens {
+        let lens = held == Item::LENS && !pharos.lens;
+        if lens {
             pharos.lens = true;
             self.spend(1);
         } else {
             pharos.lamp_off = !pharos.lamp_off;
         }
         self.relight(i);
+        if lens {
+            Reply::Loaded(cell)
+        } else {
+            Reply::Switched(cell)
+        }
     }
 
     fn spend(&mut self, count: u32) {

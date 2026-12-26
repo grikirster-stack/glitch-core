@@ -10,7 +10,6 @@ use crate::{
         balance::{LIGHT_BUD_PETALS, PRESS_FIBER_IN, REPAIR_PER_SCRAP},
         Item, Machine as Kind, Place, Tile,
     },
-    drops::Drop,
     godot::Variant,
     inventory::Stack,
     math::Vec2,
@@ -225,6 +224,7 @@ impl GameWorld {
         building.hp = (building.hp + REPAIR_PER_SCRAP).min(building.max_hp);
         building.broken = false;
         self.bag.spend_held();
+        self.rekindle(i);
         true
     }
 
@@ -233,6 +233,7 @@ impl GameWorld {
         let building = &mut self.buildings[i];
         building.broken = true;
         building.hp = building.hp.min(HALTED_HP);
+        self.rekindle(i);
     }
 
     /// Удар по постройке. `luck` — случайное число от 0 до 1: по нему решается, останется ли
@@ -293,9 +294,7 @@ impl GameWorld {
     /// Положить вещь на землю. `keeps` — она ждёт без срока.
     pub(super) fn spill(&mut self, stack: Stack, at: Vec2, keeps: bool) {
         if !stack.is_empty() {
-            let mut drop = Drop::new(stack, at);
-            drop.keeps = keeps;
-            self.spilled.push(drop);
+            self.drops.spill(stack, at, keeps);
         }
     }
 }

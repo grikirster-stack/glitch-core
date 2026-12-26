@@ -366,6 +366,7 @@ fn main() -> io::Result<()> {
     let (mut worlds, mut failures, mut lines) = (0, 0, 0);
     let mut spent = Duration::ZERO;
     while !input.is_empty() {
+        let home_seed = i64::from_le_bytes(read(&mut input)?);
         let seed = i64::from_le_bytes(read(&mut input)?);
         // Порядок биомов проверяем тоже, чтобы пропуск мира ронял CI.
         let biome = Biome::ALL[worlds % Biome::ALL.len()];
@@ -376,7 +377,7 @@ fn main() -> io::Result<()> {
         let expected = text(&mut input)?;
 
         let start = Instant::now();
-        let world = World::generate(seed, biome);
+        let world = World::visit(home_seed, seed, biome);
         spent += start.elapsed();
         let mut same = true;
         for (field, godot, rust) in [

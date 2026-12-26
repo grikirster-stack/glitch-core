@@ -10,14 +10,18 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     paws::{Event, Hands, Land, Paws},
+    skills::Skills,
     terrain::WIDTH,
-    world::{Denial, GameWorld, Key, Reply, Taken, Work, STEP},
+    world::{Denial, GameWorld, Key, Player, Reply, Taken, Tap, Work, STEP},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
 
-/// Ячеек в быстром ряду у игры на ПК.
-const HOTBAR: usize = 10;
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/registry.bin");
@@ -31,7 +35,10 @@ fn main() {
     for (number, case) in cases.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
-        let mut world = GameWorld::open(save, HOTBAR).expect("мир открывается");
+        let mut world = GameWorld::open(save, PLAYER).expect("мир открывается");
+        world.drops.list.clear();
+        // Рюкзак в этой выгрузке открыт весь.
+        world.bag.set_open(Inventory::SIZE);
         pack(&mut world.bag, case.get("bag").unwrap());
         for (count, step) in case.list("steps").iter().enumerate() {
             let action = step.get("act").unwrap();
@@ -92,6 +99,18 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             hold(world, action);
             return use_key(world, action);
         }
+        "tap" => {
+            hold(world, action);
+            let flag = |key| action.flag(key, false);
+            // Далеко ли постройка, игра спрашивает только у правой кнопки и если E не сработала.
+            let expected = match (flag("use"), flag("far")) {
+                (true, _) => Some(Tap::Use),
+                (false, far) => far.then_some(Tap::Far),
+            };
+            let actual = world.tap(place, flag("placing"));
+            let silent = !flag("placing") && actual == Some(Tap::Far);
+            assert_eq!(actual.filter(|_| !silent), expected, "{action:?}");
+        }
         "halt" => world.halt(found.unwrap()),
         "flame" => {
             let color = action.int("color", 0) as u8;
@@ -138,7 +157,7 @@ fn hold(world: &mut GameWorld, action: &Variant) {
 
 /// Клавиша E. На каждом шаге сверяется, кому она достанется и сколько осталось держать.
 fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
-    let mut key = Key::default();
+    world.key = Key::default();
     let mut said = Vec::new();
     for (number, step) in action.list("steps").iter().enumerate() {
         let aim = cell(step, "aim");
@@ -151,8 +170,8 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
         let Some(progress) = step.get("progress") else {
             break;
         };
-        said.extend(match world.touch(&mut key, aim, true) {
-            None | Some(Reply::Switched(_) | Reply::Stoked(_)) => Vec::new(),
+        said.extend(match world.touch(aim, true) {
+            None | Some(Reply::Switched(_) | Reply::Loaded(_)) => Vec::new(),
             Some(Reply::Blocked(_)) => vec!["Hero".into()],
             Some(Reply::Full(_)) => vec!["Full".into()],
             Some(Reply::Unfit(_)) => vec!["Unfit".into()],
@@ -160,7 +179,7 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             Some(Reply::Taken(taken)) => took(taken),
             Some(Reply::Foreign(_)) => panic!("чужое дело: {action:?}"),
         });
-        let held = Variant::Float(key.progress());
+        let held = Variant::Float(world.key.progress());
         assert_eq!(&held, progress, "E держат, шаг {number}, {action:?}");
     }
     said
@@ -216,7 +235,7 @@ fn look(
     said: Vec<String>,
 ) -> Vec<(&'static str, Variant)> {
     let number = |n: i64| Variant::Int(n);
-    let drops = std::mem::take(&mut world.spilled).into_iter().map(|drop| {
+    let drops = world.drops.list.drain(..).map(|drop| {
         let Stack {
             item, count, dna, ..
         } = drop.stack;
