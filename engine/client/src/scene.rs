@@ -1,5 +1,5 @@
-//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Мир пока
-//! не сохраняется. Как он выглядит — в `paint.rs`, что нарисовано поверх — в `hud.rs`.
+//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Как он выглядит —
+//! в `paint.rs`, что нарисовано поверх — в `hud.rs`, куда пишется — в `worlds.rs`.
 mod hud;
 mod paint;
 mod words;
@@ -10,12 +10,13 @@ use mur_glitch_core::{
     body::{cell_of, Space},
     canvas::Canvas,
     cat::{Gait, Look},
+    drops,
     hero::{self, Keys},
     math::Vec2,
-    paws::{Hands, REACH},
+    paws::{self, Hands, REACH},
     terrain,
     view::View,
-    world::{Building, GameWorld, Input, Tap, Target, STEP},
+    world::{Building, GameWorld, Input, Reply, Tap, Target, STEP},
     worldgen::Cell,
 };
 use std::rc::Rc;
@@ -65,6 +66,10 @@ pub(crate) struct Scene {
     tapped: (Vec2, u8),
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
+    /// Игрок здесь что-то изменил, а не просто прошёлся.
+    pub touched: bool,
+    /// День, до которого мир уже записан.
+    day: i64,
     sketch: Canvas,
 }
 
@@ -83,6 +88,8 @@ impl Scene {
         }
         let mut scene = Self {
             gallery,
+            touched: false,
+            day: world.clock.day,
             world,
             look,
             view,
@@ -212,7 +219,38 @@ impl Scene {
         true
     }
 
-    fn say(&mut self, text: &str) {
+    pub fn world(&self) -> &GameWorld {
+        &self.world
+    }
+
+    /// Рассвело с прошлого вопроса: пора записать мир, как это делает игра.
+    pub fn dawned(&mut self) -> bool {
+        std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day
+    }
+
+    /// Изменил ли игрок мир на прошедшем шаге.
+    fn has_changed(&self) -> bool {
+        let world = &self.world;
+        let done = |event: &paws::Event| {
+            !matches!(
+                event,
+                paws::Event::Struck { .. } | paws::Event::Refused { .. }
+            )
+        };
+        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(_));
+        let answered = |reply: Reply| {
+            matches!(
+                reply,
+                Reply::Switched(_) | Reply::Loaded(_) | Reply::Repaired(_)
+            )
+        };
+        world.taken.is_some()
+            || world.reply.is_some_and(answered)
+            || world.denied.is_none() && world.paws.events.iter().any(done)
+            || world.drops.events.iter().any(taken)
+    }
+
+    pub fn say(&mut self, text: &str) {
         const SECONDS: f64 = 1.8;
         self.notice = (text.to_owned(), SECONDS);
     }
@@ -248,6 +286,7 @@ impl Scene {
             take,
             touch: tapped || held(Action::Use),
         });
+        self.touched |= self.has_changed();
         if self.world.hero.is_dead() {
             self.world.respawn();
             self.say("Котик проснулся дома");

@@ -165,11 +165,29 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     click(&mut app);
     assert_eq!(number(&app, "bag="), bag - 1);
 
-    // Назад на ту же карту и в лагерь: идём вправо, потом прыгаем.
+    // Мир записался: теперь это карта мира игрока, и всё в нём на своих местах.
+    let left = app.summary();
     tap(&mut app, 545, 29);
+    assert_eq!(app.summary(), "own=0 day=1 seed=31337 biome=0");
+    let enter = |app: &mut App| {
+        app.key(Action::Enter, true);
+        app.key(Action::Enter, false);
+    };
+    enter(&mut app);
+    assert_eq!(app.summary(), left);
+
+    // Свернули игру и закрыли её. Открыли снова — мир ждёт в атласе первым.
+    app.pause().unwrap();
+    let mut again = App::open(&dir).unwrap();
+    tap(&mut again, 545, 29);
+    enter(&mut again);
+    assert_eq!(again.summary(), left);
+
+    // Край, где только гуляют, в список не попадает. Идём в лагерь: вправо, потом прыгаем.
+    tap(&mut app, 545, 29);
+    tap(&mut app, 542, 325);
     assert_eq!(app.summary(), "seed=31337 biome=0");
-    app.key(Action::Enter, true);
-    app.key(Action::Enter, false);
+    enter(&mut app);
     app.advance(250);
     let (x, y) = (number(&app, "x="), number(&app, "y="));
     app.pointer(1, 98, 325, true);
@@ -181,7 +199,9 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
 
     // Эпизод всё это время стоял на паузе.
     tap(&mut app, 545, 29);
+    assert_eq!(app.summary(), "seed=31337 biome=0");
     tap(&mut app, 602, 325);
     assert_eq!(app.world(), &game);
-    fs::remove_dir(dir).unwrap();
+    assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 1);
+    fs::remove_dir_all(dir).unwrap();
 }

@@ -146,15 +146,28 @@ def test(adb):
     check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
     check(press(98, 300)["x"] > world["x"] + 8, "Котик не идёт вправо")
     check(press(602, 260)["y"] < world["y"], "Котик не прыгнул")
+    # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
+    # земля, а не камень, который котик грыз бы семь секунд.
+    check(press(545, y=29) == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
+    check(press(300, y=120)["x"] == world["x"], "Котик встал не туда")
     time.sleep(1)
     # Долгое касание под лапами роет яму, короткое над головой ставит блок из первой ячейки.
-    check(press(320, 3500, y=205)["bag"] > 0, "Котик ничего не выкопал")
+    check(press(320, 5000, y=205)["bag"] > 0, "Котик ничего не выкопал")
     full = press(542)["bag"]
     check(press(320, 600, y=150)["bag"] == full - 1, "Котик не поставил блок")
     time.sleep(1)
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
     resume(saved)
+
+    home()
+    adb("shell", "am", "force-stop", PACKAGE)
+    offset = len(events())
+    start()
+    time.sleep(1)
+    check(press(545, y=29) == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, "Мир не записался")
+    again = press(300, y=120)
+    check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
 
 
 def main():

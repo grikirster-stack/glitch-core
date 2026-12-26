@@ -87,6 +87,33 @@ impl Plant {
         }
     }
 
+    /// Строка файла, её прочтёт [`restore`].
+    pub(super) fn save(&self) -> Variant {
+        let (name, _, _) = traits(self.kind);
+        let Cell { x, y } = self.ground;
+        let mut spec: Vec<Variant> = vec![
+            name.into(),
+            x.into(),
+            y.into(),
+            self.born.into(),
+            self.alive.into(),
+        ];
+        // Ник срубленного дерева игра забывает.
+        let by = if self.alive { self.by.as_str() } else { "" };
+        if self.dna != 0 || !by.is_empty() {
+            spec.push(self.dna.into());
+        }
+        if !by.is_empty() {
+            spec.push(by.into());
+        }
+        if let Some(Cell { x, y }) = self.landing {
+            let mut hop = Variant::Nil;
+            hop.set("hop", Variant::from_iter([x, y]));
+            spec.push(hop);
+        }
+        spec.into()
+    }
+
     pub(super) fn wild(plant: worldgen::Plant) -> Self {
         Self::new(plant.kind, plant.ground, plant.anchor)
     }

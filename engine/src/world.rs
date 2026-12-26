@@ -10,6 +10,7 @@ mod plant;
 mod power;
 mod refit;
 mod registry;
+pub mod save;
 mod touch;
 
 pub use building::{Building, Chest};
@@ -18,6 +19,8 @@ pub use plant::{Plant, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
 pub use touch::{Deed, Key, Reply, Tap, Target};
+
+use save::save_stack;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -610,6 +613,14 @@ fn refuge(file: &Variant) -> Result<Place, Error> {
         1 => Ok(Place::Sky),
         2 => Ok(Place::Deep),
         _ => Err(Error::Old),
+    }
+}
+
+fn village_mode(place: Place) -> i64 {
+    match place {
+        Place::Surface => 0,
+        Place::Sky => 1,
+        Place::Deep => 2,
     }
 }
 

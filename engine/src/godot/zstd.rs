@@ -1,4 +1,4 @@
-//! Распаковка ZSTD для сохранений и сообщений Godot.
+//! ZSTD для сохранений и сообщений Godot: полная распаковка и простая упаковка.
 //! Формат — [RFC 8878](https://www.rfc-editor.org/rfc/rfc8878). `PackedByteArray.compress`
 //! пишет кадры без словаря и контрольной суммы, поэтому такие кадры не принимаем.
 
@@ -40,6 +40,42 @@ const fn bases<const N: usize>(bits: [u8; N], first: u32) -> [u32; N] {
     while i < N {
         out[i] = out[i - 1] + (1 << bits[i - 1]);
         i += 1;
+    }
+    out
+}
+
+/// Упаковать в кадр, который прочтёт любая программа. Повторы одного байта, из которых почти
+/// целиком состоят слои карты, сжимаются в четыре байта, остальное лежит как есть.
+pub fn compress(data: &[u8]) -> Vec<u8> {
+    /// Повтор короче дешевле оставить на месте: лишний блок стоит трёх байт заголовка.
+    const RUN: usize = 16;
+    let mut blocks = Vec::new();
+    let mut plain = 0;
+    let mut at = 0;
+    while at < data.len() {
+        let same = |byte: &&u8| **byte == data[at];
+        let run = data[at..].iter().take(BLOCK_MAX).take_while(same).count();
+        if run >= RUN {
+            blocks.extend(data[plain..at].chunks(BLOCK_MAX).map(|part| (0, part)));
+            blocks.push((1, &data[at..at + run]));
+            plain = at + run;
+        }
+        at += run;
+    }
+    blocks.extend(data[plain..].chunks(BLOCK_MAX).map(|part| (0, part)));
+    if blocks.is_empty() {
+        blocks.push((0, data));
+    }
+
+    let mut out = MAGIC.to_vec();
+    // Один сегмент, длина содержимого в четырёх байтах.
+    out.push(0b1010_0000);
+    out.extend((data.len() as u32).to_le_bytes());
+    let last = blocks.len() - 1;
+    for (i, (kind, part)) in blocks.into_iter().enumerate() {
+        let header = usize::from(i == last) | kind << 1 | part.len() << 3;
+        out.extend_from_slice(&header.to_le_bytes()[..3]);
+        out.extend_from_slice(if kind == 1 { &part[..1] } else { part });
     }
     out
 }

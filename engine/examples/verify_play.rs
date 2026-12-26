@@ -2,7 +2,7 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare, hero, player, relive, things, trace};
+use look::{compare, compare_save, hero, player, relive, things, trace, tree};
 use mur_glitch_core::{
     godot::Variant,
     hero::Keys,
@@ -36,6 +36,7 @@ fn main() {
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
         let title = format!("Комната {number}, {}", world.land.biome.id());
+        let before = failures;
         for (second, expected) in room.list("seconds").iter().enumerate() {
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
@@ -73,9 +74,12 @@ fn main() {
             failures += tosses.count();
             let when = format!("{title}, секунда {}", second + 1);
             failures += compare(&when, expected, state(&world));
-            if failures > 0 {
+            if failures > before {
                 break; // Дальше миры живут каждый по-своему.
             }
+        }
+        if failures == before {
+            failures += compare_save(&title, tree(room, "lived"), &world, true);
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
