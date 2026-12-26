@@ -113,13 +113,13 @@ Shift+R возвращает героя на исходную карту, при
 35.0.0 и NDK. Задайте `ANDROID_HOME` и `ANDROID_NDK_HOME`. Из корня репозитория
 
 ```sh
-rustup target add aarch64-linux-android x86_64-linux-android
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 python3 engine/client/android/build.py
 ```
 
 Тестовый APK находится в `engine/target/android/mur-episode-debug.apk` и подписан
-локальным отладочным ключом. Пакет `com.glitchcore.episode` для ARM64 и x86_64
-хранит слот в собственной папке файлов. При сворачивании приложение сохраняется,
+локальным отладочным ключом. Пакет `com.glitchcore.episode` для ARM64, 32-битных ARM и x86_64
+хранит слот и миры в собственной папке файлов. При сворачивании приложение сохраняется,
 сбрасывает удерживаемые кнопки и останавливает игровое время.
 
 На одном запущенном чистом эмуляторе API 35 выполните
