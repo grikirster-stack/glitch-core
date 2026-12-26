@@ -11,8 +11,8 @@ use mur_glitch_core::{
     },
     paws::Refusal,
     world::{
-        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Picked, Reply, Taken, Target, Tended,
-        Work,
+        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Picked, Plight, Reply, Taken, Target,
+        Tended, Work,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -23,6 +23,33 @@ pub(super) const WARNING: &str = if PHONE {
 } else {
     "Тень рядом! ЛКМ по ней - бить лапой"
 };
+
+/// Котик засыпает на ходу, а потом — просто устал.
+pub(super) const SLEEPY: &str = "Котик засыпает на ходу! Скорее на лежанку";
+pub(super) const TIRED: &str = "Котик устал: пора на лежанку";
+/// Первый раз лёг в сумерках или ночью.
+pub(super) const NIGHT_SLEEP: &str =
+    "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит";
+
+/// Что случилось с самим котиком. О гибели говорит экран передышки.
+pub(super) fn plight(plight: Plight) -> Option<&'static str> {
+    Some(match plight {
+        Plight::Tired => "Котик устал и зевает. Пора на лежанку, а вишня чуть-чуть бодрит",
+        Plight::Drowsy => "Котик засыпает на ходу! Ещё чуть-чуть — и уснёт прямо тут",
+        Plight::Collapsed => "Котик свалился с ног и уснул. На лежанке спать быстрее и безопаснее",
+        Plight::Slept if PHONE => "Мур-р… Котик уснул на лежанке. Проснуться — прыжок",
+        Plight::Slept => "Мур-р… Котик уснул на лежанке. Проснуться — пробел",
+        Plight::Fresh => "Котик ещё бодрый, спать не хочется. Приходи, когда устанет!",
+        Plight::Rested => "Котик выспался — бодрый и весёлый!",
+        Plight::Groggy => "Котик проснулся, но не выспался. На лежанке сон быстрее",
+        Plight::Roused => "Котик проснулся раньше времени",
+        Plight::Sound => "Котик крепко спит… Проснётся, когда чуть отдохнёт",
+        Plight::Startled => "Ай! Котика разбудили",
+        Plight::Spared => "Девять жизней! Котик устоял. До рассвета подарок отдыхает",
+        Plight::Home => "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг",
+        Plight::Fell => return None,
+    })
+}
 
 /// Время суток. Днём его не называем, чтобы не повторять слово «день».
 pub(super) fn hour(clock: &Clock) -> &'static str {
@@ -128,7 +155,11 @@ pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
 
 /// Что сделает клавиша E. Разобрать постройку проще клавишей X, поэтому об этом молчим.
 pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
+    let kind = |i: usize| world.buildings[i].kind;
     match target.deed {
+        Deed::Open if world.building_at(target.cell).map(kind) == Some(Machine::CatBed) => {
+            Some("поспать")
+        }
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
         Deed::Collect => Some("собрать"),

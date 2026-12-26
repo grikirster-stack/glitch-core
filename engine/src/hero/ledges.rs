@@ -51,6 +51,30 @@ impl Climber {
             was_down: false,
         }
     }
+
+    /// С «вверх» ловит любой уступ, но не тот, с которого герой спрыгивает.
+    pub fn catch(&self, up: bool) -> Catch {
+        Catch {
+            from: if up { f64::NEG_INFINITY } else { self.from },
+            except: (self.drop_left > 0.).then_some(self.drop),
+        }
+    }
+}
+
+/// Какие уступы ловят героя на этом ходу.
+#[derive(Clone, Copy)]
+pub(super) struct Catch {
+    /// Не выше этой высоты. Минус бесконечность — любые, а в воздухе герой ещё и подтягивается.
+    from: f64,
+    /// Кроме того, что был под лапами в этой точке, и всего над ним.
+    except: Option<Vec2>,
+}
+
+impl Catch {
+    pub const ANY: Self = Self {
+        from: f64::NEG_INFINITY,
+        except: None,
+    };
 }
 
 /// Уступ под серединой тела и его высота там.
@@ -136,18 +160,16 @@ impl Hero {
     }
 
     /// Верхний уступ, через который прошли ступни (`World.ledge_between`).
-    fn crossed<'a>(&self, houses: &'a [Ledges], fall: &Fall, up: bool) -> Option<Hit<'a>> {
-        let climber = &self.climber;
-        // С «вверх» ловит любой уступ, а в воздухе герой ещё и подтягивается.
-        let from = if up { f64::NEG_INFINITY } else { climber.from };
-        let mantle = if from == f64::NEG_INFINITY && !self.on_ground {
+    fn crossed<'a>(&self, houses: &'a [Ledges], fall: &Fall, catch: Catch) -> Option<Hit<'a>> {
+        let mantle = if catch.from == f64::NEG_INFINITY && !self.on_ground {
             MANTLE
         } else {
             0.
         };
         let left = |ledge: &Ledge| {
-            climber.drop_left > 0.
-                && height(ledge, climber.drop.x()).is_some_and(|y| y <= climber.drop.y())
+            catch
+                .except
+                .is_some_and(|at| height(ledge, at.x()).is_some_and(|y| y <= at.y()))
         };
         let mut best: Option<Hit> = None;
         for ledge in near(houses, fall.x.1) {
@@ -160,7 +182,7 @@ impl Hero {
             }
             // До хода герой был на уступе или над ним: скат над головой не ловит.
             let was_below = fall.feet.0 > ledge_height(&ledge.line, fall.x.0) + GRIP + mantle;
-            if !was_below && y >= from - 1. && !left(ledge) {
+            if !was_below && y >= catch.from - 1. && !left(ledge) {
                 best = Some(Hit { y, ledge });
             }
         }
@@ -187,7 +209,7 @@ impl Hero {
         houses: &[Ledges],
         motion: Vec2,
         moved: &mut Moved,
-        up: bool,
+        catch: Catch,
     ) -> Option<Footing> {
         let half = SIZE.y() * 0.5;
         let (from, to) = (self.position, moved.position);
@@ -204,7 +226,7 @@ impl Hero {
                 feet,
                 x: (from.x(), to.x()),
             };
-            self.crossed(houses, &fall, up)
+            self.crossed(houses, &fall, catch)
         })?;
         let stand = Vec2::new(to.x(), hit.y - half - 0.01);
         // На уступе стоит блок мира: встать некуда.

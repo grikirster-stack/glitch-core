@@ -2,26 +2,25 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare, compare_save, hero, player, relive, settle, sower, things, tree};
+use look::{
+    beckon, compare, compare_save, floats, hero, meet, numbers, player, relive, settle, sower,
+    sweep_wrecks, things, tree,
+};
 use mur_glitch_core::{
-    catalog::Place,
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
     math::Vec2,
-    night::Shadow,
     paws::Hands,
     world::{GameWorld, Input, Omen},
-    worldgen::Cell,
 };
 use std::time::{Duration, Instant};
 
 const FRAMES: usize = 60;
-/// Чисел на кадр: ввод, ответ и бросков случая, и чисел на тень.
+/// Чисел на кадр: ввод, ответ и бросков случая.
 const ASKED: usize = 4;
 const TOLD: usize = 12;
 const ROLLED: usize = 2;
-const SHADE: usize = 18;
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/phantom.bin");
@@ -65,11 +64,8 @@ fn main() {
                 for omen in &world.omens {
                     omens[place(omen)] += 1;
                 }
-                // Останется ли от сломанной постройки предмет, решает случай, здесь его нет.
-                let catalog = &world.catalog;
-                let built = |item| matches!(catalog.item(item).place, Place::Machine(_));
+                sweep_wrecks(&mut world);
                 let drops = &mut world.drops.list;
-                drops.retain(|drop| drop.age > 0.0 || !built(drop.stack.item));
                 let fresh = drops.iter_mut().filter(|drop| drop.age == 0.0);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
@@ -118,20 +114,6 @@ fn main() {
     );
 }
 
-fn numbers<'a>(case: &'a Variant, key: &str) -> &'a [f64] {
-    match case.get(key) {
-        Some(Variant::PackedFloat64Array(numbers)) => numbers,
-        other => panic!("{key} — не числа, а {other:?}"),
-    }
-}
-
-fn floats<'a>(case: &'a Variant, key: &str) -> &'a [f32] {
-    match case.get(key) {
-        Some(Variant::PackedFloat32Array(numbers)) => numbers,
-        other => panic!("{key} — не числа, а {other:?}"),
-    }
-}
-
 fn ints<'a>(case: &'a Variant, key: &str) -> &'a [i64] {
     match case.get(key) {
         Some(Variant::PackedInt64Array(numbers)) => numbers,
@@ -147,12 +129,7 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
     let int = |i: usize| order[i].as_int().unwrap();
     let float = |i: usize| order[i].as_float().unwrap();
     match name {
-        "call" => {
-            let Variant::Vector2i([x, y]) = order[1] else {
-                panic!("место тени {:?}", order[1]);
-            };
-            world.beckon(Cell { x, y }, Shadow::ALL[int(2) as usize]);
-        }
+        "call" => beckon(world, order),
         "scare" => {
             let Variant::Vector2([x, y]) = order[1] else {
                 panic!("место сирены {:?}", order[1]);
@@ -219,29 +196,6 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
 
 fn rolls(world: &GameWorld) -> [i64; ROLLED] {
     [world.shadow_rolls(), world.night.rng_state()]
-}
-
-/// Сверить всех теней кадра. Числа их идут подряд, сначала — сколько теней.
-fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
-    let (count, rest) = shades.split_first().unwrap();
-    let (pack, rest) = rest.split_at(*count as usize * SHADE);
-    *shades = rest;
-    let rust: Vec<[f32; SHADE]> = world
-        .phantoms
-        .iter()
-        .map(|phantom| phantom.numbers().map(|number| number as f32))
-        .collect();
-    let godot = pack.as_chunks::<SHADE>().0;
-    if godot.len() != rust.len() {
-        eprintln!("{when}, теней {} и {}", godot.len(), rust.len());
-    }
-    let pairs = godot.iter().zip(&rust).enumerate();
-    let wrong = pairs.filter(|(_, (godot, rust))| godot != rust);
-    let wrong = wrong.inspect(|(i, (godot, rust))| {
-        eprintln!("{when}, тень {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
-        eprintln!("  {:?}", world.phantoms[*i]);
-    });
-    wrong.count() == 0 && godot.len() == rust.len()
 }
 
 fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {

@@ -10,8 +10,6 @@ extends "res://tools/play_reference.gd"
 
 const NIGHT_OUTPUT := "res://engine/target/phantom.bin"
 const NIGHT_SECONDS := 40
-## Порядок видов — `Shadow::ALL` ядра.
-const SHADES: Array[String] = ["echo", "swarm", "shade", "burrower", "doppel"]
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 ## Цвета маяков базы: красный, синий, жёлтый, пурпурный, голубой.
 const BEACONS: Array[int] = [1, 4, 3, 5, 6]
@@ -102,12 +100,6 @@ func _cave() -> Vector2i:
 	return _world.vents[0]
 
 
-## Пусто, а под ногами пол.
-func _stands(c: Vector2i) -> bool:
-	return _world.in_bounds(c.x, c.y) and _world.get_tile_v(c) == IDs.T.AIR and _world.get_tile(c.x, c.y - 1) == IDs.T.AIR \
-			and _world.is_solid_cell(c + Vector2i.DOWN)
-
-
 # ------------------------------------------------------------------ НОЧЬ
 
 func _spend_night() -> Array:
@@ -134,9 +126,7 @@ func _spend_night() -> Array:
 		var chances := PackedInt64Array()
 		for frame in 60:
 			_prowl()
-			_hero.fatigue = 0.0
-			if _hero.hp < 40.0:
-				_hero.hp = _hero.max_hp()
+			_spare()
 			var bits := 0
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
@@ -146,20 +136,12 @@ func _spend_night() -> Array:
 			var fresh := _whole_frame()
 			_spent += Time.get_ticks_usec() - start
 			for e: Node2D in fresh:
-				# Останется ли от сломанной постройки предмет, решает общий случай игры. Правило сверено
-				# в registry, здесь такой вещи нет ни там, ни там.
-				if String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
-					e.free()
-				else:
-					tosses.append_array([e.vel.x, e.vel.y, e.count])
+				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.noise, _hero.slash_cd, _hero.emp_cd, _save._item_nodes().size(), _world.machines.size(),
 					_game.stats_kills, _world.vents_sealed.size()])
 			chances.append_array([_shades.dice.state, _threat._rng.state])
-			var pack := get_nodes_in_group("phantom")
-			shades.append(pack.size())
-			for p: Node2D in pack:
-				shades.append_array(_shade(p))
+			shades.append_array(_all_shades())
 		out.append({
 			"orders": orders,
 			"input": input,
@@ -175,27 +157,12 @@ func _spend_night() -> Array:
 	return out
 
 
-## Тень в числах, как `Phantom::numbers` ядра.
-func _shade(p: Node2D) -> Array:
-	return [SHADES.find(p.kind), p.state, p.global_position.x, p.global_position.y, p.vel.x, p.vel.y, p.facing,
-			int(p.on_ground), p.hp, p.stun, int(p.frozen), p.jitter, p.pack_id, p.path.size() - p.path_i, p._forced_flee,
-			p.approach_t, p._touch_s, p._breath]
-
-
 ## Что случилось в начале секунды: пришла тень, завыла сирена, обвалился ход, открылась решётка.
 func _order() -> Array:
 	var pack := get_nodes_in_group("phantom")
 	match _rng.randi_range(0, 9):
 		0, 1:
-			if pack.size() > 9:
-				return []
-			var c: Vector2i = _world.world_to_cell(_hero.global_position)
-			for attempt in 200:
-				var at := c + Vector2i(_rng.randi_range(-22, 22), _rng.randi_range(-12, 12))
-				if _stands(at):
-					var kind := SHADES[_rng.randi_range(0, 4)]
-					_threat.telegraph(at, kind, _threat._seek_opts(kind, {}))
-					return ["call", at, SHADES.find(kind)]
+			return [] if pack.size() > 9 else _beckon(Vector2i(22, 12))
 		2:
 			if _rng.randi_range(0, 2) == 0:
 				var at: Vector2 = _hero.global_position + Vector2(_rng.randf_range(-90.0, 90.0), _rng.randf_range(-40.0, 40.0))

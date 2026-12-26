@@ -2,8 +2,9 @@ extends SceneTree
 ## Эталон для ядра на Rust (ADR-037): настоящий Player лезет по лианам, карнизам и крышам.
 ##
 ## В каждом мире котика ставят у дома или у лианы, и он прыгает, цепляется, висит, спрыгивает,
-## идёт по скатам. На пути лиан стоят блоки, у части лиан срублено дерево. В записи — клавиши
-## и где котик оказался после каждого кадра. Сверяет engine/examples/verify_climb.rs.
+## идёт по скатам, а то и засыпает на карнизе. На пути лиан стоят блоки, у части лиан срублено
+## дерево. В записи — клавиши и где котик оказался после каждого кадра.
+## Сверяет engine/examples/verify_climb.rs.
 ##
 ##   python3 -B tools/engine_check.py climb
 
@@ -117,7 +118,13 @@ func _climb(at: Vector2, touch: bool) -> void:
 				held[habit[0]] = not held[habit[0]]
 		if hero.hp < 400.0:
 			hero.hp = 1000.0
-		var bits := 0
+		# Иногда котик засыпает прямо на карнизе: спящего уступ держит, но по-своему.
+		if hero.sleeping and _rng.randi_range(0, 40) == 0:
+			hero.wake_up(false)
+		elif hero.on_ledge and not hero.sleeping and _rng.randi_range(0, 60) == 0:
+			hero._begin_sleep(false)
+		hero.fatigue = 50.0 if hero.sleeping else 0.0
+		var bits := int(hero.sleeping) << KEYS.size()
 		for i in KEYS.size():
 			bits |= int(held[KEYS[i]]) << i
 		_file.store_8(bits)

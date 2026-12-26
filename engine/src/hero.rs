@@ -11,7 +11,7 @@ mod liana;
 pub use ground::Ground;
 pub use ledges::Footing;
 
-use ledges::Climber;
+use ledges::{Catch, Climber};
 
 use crate::body::{cell_of, Space, Walker, TILE};
 use crate::catalog::{balance::*, Tile};
@@ -39,6 +39,10 @@ const JUMP_BUFFER: f64 = 0.12;
 /// Сколько после удара герой не слушается.
 const HIT_STUN: f64 = 0.12;
 const HIT_INVULN: f64 = 0.6;
+/// Столько секунд неуязвим тот, кто проснулся дома после гибели.
+const HOME_INVULN: f64 = 2.;
+/// Дальше стольких пикселей за шаг герой не падал, а переместился.
+const TELEPORT: f64 = 96.;
 /// Шум шага, бега и прыжка. По нему котика слышат тени.
 const NOISE_WALK: f64 = 14.;
 const NOISE_RUN: f64 = 40.;
@@ -68,7 +72,7 @@ const BURIED_INSET: f64 = 3.;
 const BURIED_CHECK: f64 = 0.25;
 /// Столько терпим, прежде чем переставить его на свободное место.
 const BURIED_WAIT: f64 = 1.5;
-const BURIED_RADIUS: i32 = 48;
+pub(crate) const BURIED_RADIUS: i32 = 48;
 
 /// На телефоне котик сам запрыгивает на ступеньку, на столько пикселей.
 const AUTO_STEP_RISE: f64 = 23.;
@@ -104,6 +108,8 @@ pub struct Traits {
     pub magnet: f64,
     /// Насколько дольше ждать следующего импульса: навык «Заряд Зелёнчика».
     pub pulse: f64,
+    /// Насколько быстрее копится усталость: навык «Бодрый котик».
+    pub weariness: f64,
     pub max_hp: f64,
     /// С какой высоты в клетках падение не ушибает.
     pub safe_fall: f64,
@@ -116,6 +122,8 @@ pub struct Traits {
     pub auto_step: bool,
     /// Очень устал: бега нет, шаг медленнее.
     pub exhausted: bool,
+    /// Подарок «Девять жизней»: раз в день смертельный удар оставляет котика на лапах.
+    pub lives: bool,
 }
 
 impl Default for Traits {
@@ -131,6 +139,7 @@ impl Default for Traits {
             food: 1.,
             magnet: 1.,
             pulse: 1.,
+            weariness: 1.,
             max_hp: MAX_HP,
             safe_fall: FALL_SAFE_TILES,
             sight: 0,
@@ -139,6 +148,7 @@ impl Default for Traits {
             world_fall_damage: 1.,
             auto_step: false,
             exhausted: false,
+            lives: false,
         }
     }
 }
@@ -150,6 +160,13 @@ pub enum Hurt {
     Lava,
     /// Ударила тень.
     Shadow,
+}
+
+/// Где котик спит: на лежанке или там, где свалился с ног.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Nap {
+    Bed,
+    Floor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,6 +194,14 @@ pub struct Hero {
     pub pulse: f64,
     /// Как громко он шумит.
     pub noise: f64,
+    /// Усталость от 0 до 100.
+    pub fatigue: f64,
+    /// Спит. Удар его будит.
+    pub nap: Option<Nap>,
+    /// Удар только что разбудил.
+    pub(crate) startled: bool,
+    /// Удары не проходят совсем: в мастерской котику ничего не грозит.
+    pub safe: bool,
     steps: f64,
     stun: f64,
     coyote: f64,
@@ -214,6 +239,10 @@ impl Hero {
             claws: 0.,
             pulse: 0.,
             noise: 0.,
+            fatigue: 0.,
+            nap: None,
+            startled: false,
+            safe: false,
             steps: 0.,
             stun: 0.,
             coyote: 0.,
@@ -237,13 +266,16 @@ impl Hero {
         self.hp <= 0.
     }
 
-    /// Съедает плод и возвращает, сколько он вылечил. None — здоровье полное.
-    pub fn eat(&mut self, food: f64, traits: &Traits) -> Option<f64> {
-        if self.hp >= traits.max_hp {
+    /// Съедает плод и возвращает, сколько он вылечил. Плод ещё и бодрит — снимает до `cheer`
+    /// усталости. None — котик сыт и бодр.
+    pub fn eat(&mut self, food: f64, cheer: f64, traits: &Traits) -> Option<f64> {
+        let cheer = cheer.min(self.fatigue);
+        if self.hp >= traits.max_hp && cheer < 1. {
             return None;
         }
         let heal = traits.max_hp.min(self.hp + food * traits.food) - self.hp;
         self.hp += heal;
+        self.fatigue -= cheer;
         Some(heal)
     }
 
@@ -262,6 +294,12 @@ impl Hero {
         keys: Keys,
         dt: f64,
     ) {
+        self.recover(traits, dt);
+        self.go(space, ground, traits, keys, dt);
+    }
+
+    /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт.
+    pub fn recover(&mut self, traits: &Traits, dt: f64) {
         if self.is_dead() {
             return;
         }
@@ -279,7 +317,24 @@ impl Hero {
             self.regen = 0.;
             self.hp = (self.hp + 6.).min(traits.max_hp);
         }
-        self.walk(space, ground, traits, keys, dt);
+    }
+
+    /// Вторая половина: котик идёт, а если спит — лежит.
+    pub fn go(
+        &mut self,
+        space: &Space,
+        ground: &impl Ground,
+        traits: &Traits,
+        keys: Keys,
+        dt: f64,
+    ) {
+        if self.is_dead() {
+            return;
+        }
+        match self.nap {
+            Some(nap) => self.lie(space, ground, traits, nap, dt),
+            None => self.walk(space, ground, traits, keys, dt),
+        }
         self.dig_out(space, ground, dt);
         self.breathe(space, traits, dt);
         self.fall(space, |x, y| ground.is_soft(x, y), traits);
@@ -309,12 +364,55 @@ impl Hero {
 
     /// Удар со стороны: ранит, толкает и сбивает шаг. `false` — сейчас он не прошёл.
     pub fn strike(&mut self, amount: f64, push: Vec2, cause: Hurt) -> bool {
-        if self.invuln > 0. || self.is_dead() {
+        if self.safe || self.invuln > 0. || self.is_dead() {
             return false;
         }
         self.velocity = self.velocity + push;
         self.hit(amount, cause);
         true
+    }
+
+    /// Встаёт дома: здоров, бодр и какое-то время неуязвим.
+    pub(crate) fn revive(&mut self, home: Vec2, traits: &Traits) {
+        if home.distance_to(self.position) > TELEPORT {
+            self.fall_from = None;
+        }
+        self.position = home;
+        self.velocity = Vec2::default();
+        self.hp = traits.max_hp;
+        self.invuln = HOME_INVULN;
+        (self.fatigue, self.nap) = (0., None);
+        (self.stun, self.regen) = (0., 0.);
+    }
+
+    /// Спящего держит лежанка, а на земле — только земля. Уснул на карнизе — на нём и лежит.
+    fn lie(&mut self, space: &Space, ground: &impl Ground, traits: &Traits, nap: Nap, dt: f64) {
+        if nap == Nap::Bed {
+            self.velocity = Vec2::default();
+            return;
+        }
+        self.velocity.x = move_toward(self.velocity.x(), 0., FRICTION * dt) as f32;
+        let down = self.velocity.y() + GRAVITY * traits.world_gravity * dt;
+        self.velocity.y = down.min(MAX_FALL) as f32;
+        let motion = self.velocity * dt;
+        let mut moved = space.move_hero(self.position, motion, SIZE, self.on_ground);
+        self.land_on_ledge(space, ground.ledges(), motion, &mut moved, Catch::ANY);
+        self.position = moved.position;
+        if moved.hit_y {
+            self.on_ground |= self.velocity.y > 0.;
+            self.velocity.y = 0.;
+        } else {
+            self.on_ground = false;
+        }
+        if moved.hit_x {
+            self.velocity.x = 0.;
+        }
+    }
+
+    /// Ляжет и уснёт. Ничего другого он до пробуждения не делает.
+    pub fn sleep(&mut self, nap: Nap) {
+        self.nap = Some(nap);
+        self.velocity = Vec2::default();
     }
 
     fn walk(&mut self, space: &Space, ground: &impl Ground, traits: &Traits, keys: Keys, dt: f64) {
@@ -454,8 +552,8 @@ impl Hero {
         let (soft, held) = (keys.down, keys.jump || keys.up);
         let motion = self.velocity * dt;
         let mut moved = space.move_hero(self.position, motion, SIZE, self.on_ground && !jumped);
-        let up = keys.up && self.stun <= 0.;
-        let ledge = self.land_on_ledge(space, ground.ledges(), motion, &mut moved, up);
+        let catch = self.climber.catch(keys.up && self.stun <= 0.);
+        let ledge = self.land_on_ledge(space, ground.ledges(), motion, &mut moved, catch);
         self.position = moved.position;
         let impact = self.velocity.y();
         if moved.hit_y {
@@ -657,12 +755,13 @@ impl Hero {
     }
 
     fn hit(&mut self, amount: f64, cause: Hurt) {
-        if self.invuln > 0. || self.is_dead() {
+        if self.safe || self.invuln > 0. || self.is_dead() {
             return;
         }
         self.hp -= amount;
         self.invuln = HIT_INVULN;
         self.hurt = Some(cause);
+        self.startled |= self.nap.take().is_some();
         // Ушиб при приземлении ход не прерывает.
         if cause != Hurt::Fall {
             self.stun = HIT_STUN;
@@ -677,7 +776,7 @@ impl Hero {
         }
         self.buried_check = BURIED_CHECK;
         let core = Vec2::new(SIZE.x() - BURIED_INSET * 2., SIZE.y() - BURIED_INSET * 2.);
-        if !space.blocked(Walker::Hero, self.position, core) {
+        if self.nap.is_some() || !space.blocked(Walker::Hero, self.position, core) {
             self.buried = 0.;
             return;
         }

@@ -1,7 +1,7 @@
 //! Повтор лазанья настоящего героя из tools/climb_reference.gd: лианы, карнизы и крыши девяти
 //! миров. Каждый кадр сравниваются положение, скорость, здоровье и за что держатся лапы.
 use mur_glitch_core::{
-    hero::{Hero, Keys, Traits},
+    hero::{Hero, Keys, Nap, Traits},
     math::Vec2,
     skills::Skills,
     terrain::Biome,
@@ -122,7 +122,7 @@ fn main() {
     let mut input = Input(&data);
     let [worlds, starts, ticks] = std::array::from_fn(|_| input.u16());
     let (mut lost, mut frames) = (0, 0);
-    let mut held = [0; 4];
+    let mut held = [0; 5];
     for _ in 0..worlds {
         let world = world(&mut input);
         for start in 0..starts {
@@ -144,6 +144,11 @@ fn main() {
                     sprint: key(5),
                 };
                 hero.hp = input.f64();
+                match (key(6), hero.nap) {
+                    (true, None) => hero.sleep(Nap::Floor),
+                    (false, Some(_)) => hero.nap = None,
+                    _ => (),
+                }
                 let before = hero;
                 let expected = Look::read(&mut input);
                 hero.step(&world.space(), &world, &traits, keys, 1. / 60.);
@@ -153,7 +158,8 @@ fn main() {
                     actual.on_liana,
                     actual.on_ledge,
                     actual.on_slope,
-                    before.ledge.is_some() && keys.down && actual.velocity.y > 0.,
+                    hero.has_dropped(),
+                    actual.on_ledge && hero.nap.is_some(),
                 ];
                 for (count, is_held) in held.iter_mut().zip(marks) {
                     *count += u32::from(is_held);
@@ -173,8 +179,9 @@ fn main() {
         }
     }
     assert!(input.0.is_empty(), "в конце эталона остались данные");
-    let [liana, ledge, slope, drops] = held;
-    println!("Кадров {frames}: на лиане {liana}, на уступах {ledge}, из них на скатах {slope}, спрыгивал {drops}");
+    let [liana, ledge, slope, drops, asleep] = held;
+    println!("Кадров {frames}: на лиане {liana}, на уступах {ledge}, из них на скатах {slope}, спал {asleep}");
+    println!("Спрыгивал с уступов {drops} раз");
     println!("Разошлись выходов: {lost} из {}", worlds * starts);
     assert_eq!(lost, 0);
 }

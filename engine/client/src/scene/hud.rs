@@ -10,7 +10,10 @@ use mur_glitch_core::{
     art::SIZE,
     body::cell_of,
     canvas::Rect,
-    catalog::{Item, Place},
+    catalog::{
+        balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
+        Item, Machine, Place,
+    },
     drops,
     hero::MAX_AIR,
     inventory::Stack,
@@ -21,12 +24,12 @@ use mur_glitch_core::{
 
 const PLATE: u32 = 0x221a20;
 const PLATE_HI: u32 = 0x3a2e34;
-const LINE: u32 = 0xefe8d8;
+pub(super) const LINE: u32 = 0xefe8d8;
 const CHOSEN: u32 = 0xfff1a8;
 const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
-const DANGER: u32 = 0xf0306a;
+pub(super) const DANGER: u32 = 0xf0306a;
 /// Высота строки ответа вместе с полями.
 const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
@@ -68,15 +71,41 @@ impl Scene {
         shown.then(|| words::WARNING.to_owned())
     }
 
-    /// Плашка над быстрым рядом: место в кадре и строки. Говорит о тени рядом, о постройке, на
-    /// которую показывают, о растении рядом или о том, как лезть дальше.
-    fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
-        let warning = self.warning().map(|words| vec![words]);
-        let lines = warning.or_else(|| match self.pointed() {
+    /// Что говорит плашка: о тени рядом, о постройке, на которую показывают, о растении рядом,
+    /// о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это ещё
+    /// и кнопка.
+    pub(super) fn plate_words(&self) -> Option<(Vec<String>, bool)> {
+        if !self.is_up() {
+            return None;
+        }
+        let hint = |words: &str| Some((vec![words.to_owned()], false));
+        if let Some(words) = self.warning() {
+            return hint(&words);
+        }
+        let fatigue = self.world.hero.fatigue;
+        let bed = |cell| {
+            let building = self.world.building_at(cell);
+            building.is_some_and(|i| self.world.buildings[i].kind == Machine::CatBed)
+        };
+        if fatigue >= FATIGUE_EXHAUSTED && !self.target().is_some_and(|target| bed(target.cell)) {
+            return hint(words::SLEEPY);
+        }
+        let lines = match self.pointed() {
             Some(building) => self.building_words(building),
             None => self.plant_words().map(|words| vec![words]),
-        });
-        let lines = lines.or_else(|| self.climb_words().map(|words| vec![words.to_owned()]))?;
+        };
+        match lines {
+            Some(lines) => Some((lines, true)),
+            None => {
+                let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
+                self.climb_words().or(tired).and_then(hint)
+            }
+        }
+    }
+
+    /// Плашка над быстрым рядом: место в кадре и строки.
+    fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
+        let (lines, _) = self.plate_words()?;
         let row = if PHONE { 26 } else { 13 };
         let (_, top, _) = self.slot(0);
         let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
@@ -114,9 +143,10 @@ impl Scene {
         }
     }
 
-    /// Палец на плашке постройки или растения. Предупреждение о тени — не кнопка.
+    /// Палец на плашке постройки или растения. Остальные подсказки — не кнопки.
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
-        let plate = self.plate().filter(|_| self.warning().is_none());
+        let button = self.plate_words().is_some_and(|(_, button)| button);
+        let plate = self.plate().filter(|_| button);
         plate.is_some_and(|([x, y, wide, tall], _)| {
             (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
         })
@@ -165,9 +195,12 @@ impl Scene {
             let [_, r, g, b] = DANGER.to_be_bytes();
             canvas.fill(all, [r, g, b, (self.flash * 64.) as u8], (0, 0));
         }
-        self.draw_aim(canvas);
-        self.draw_target(canvas);
-        self.draw_liana_key(canvas);
+        self.draw_dream(canvas);
+        if self.is_up() {
+            self.draw_aim(canvas);
+            self.draw_target(canvas);
+            self.draw_liana_key(canvas);
+        }
         self.draw_life(canvas);
         self.draw_day(canvas);
         for number in 0..self.world.bag.hotbar() {
@@ -273,10 +306,16 @@ impl Scene {
             "Q - импульс"
         };
         canvas.outlined(8 + (wide - text::width(pulse, 1)) / 2, 25, pulse, LINE);
+        let mut low = 36;
+        if self.world.tires {
+            canvas.fill(Rect::new(6., low as f32, 96., 13.), VEIL, (0, 0));
+            self.draw_fatigue(canvas, (8, low + 2), wide);
+            low += 14;
+        }
         let air = MAX_AIR * traits.air;
         if hero.air < air - 0.01 {
-            canvas.fill(Rect::new(6., 36., 96., 8.), VEIL, (0, 0));
-            canvas.rect(8, 38, part(hero.air, air), 4, AIR);
+            canvas.fill(Rect::new(6., low as f32, 96., 8.), VEIL, (0, 0));
+            canvas.rect(8, low + 2, part(hero.air, air), 4, AIR);
         }
     }
 

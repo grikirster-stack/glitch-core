@@ -20,11 +20,13 @@ const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.
 ## Рядом с остальными E открыла бы окно или позвала систему, которой в ядре ещё нет.
 const TOUCHABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter",
 	"Delay", "Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Mixer", "Pharos", "Piano",
-	"Plate", "Press", "Prism", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron"]
+	"Plate", "Press", "Prism", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron", "CatBed"]
 ## Лепестками правая кнопка вшивает нитку света в нашивку, а нашивки в ядре ещё нет.
 const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
 	IDs.I.PETAL_RAINBOW]
 const GROVE: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm", "spruce", "mushroom", "nest", "cow", "boletus"]
+## Порядок видов — `Shadow::ALL` ядра.
+const SHADES: Array[String] = ["echo", "swarm", "shade", "burrower", "doppel"]
 
 var _held := {}
 var _buttons := {}
@@ -34,10 +36,16 @@ var _aim_left := 0
 var _works := false
 ## Ходов теней с начала выгрузки. По ним стареет то, что они запомнили.
 var _moves := 0
+## Что игра в этом кадре сказала о самом котике: номер `Plight` ядра. 0 — ничего.
+var _told := 0
 
 
 func _run() -> void:
 	_prepare()
+	_play_rooms(PLAY_OUTPUT, "Игрок в живом мире")
+
+
+func _play_rooms(output: String, title: String) -> void:
 	var rooms: Array = []
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in biomes.size():
@@ -53,10 +61,16 @@ func _run() -> void:
 		room["seconds"] = _play()
 		room["lived"] = var_to_bytes(_save.gather())
 		room["read"] = _hero.recipe_book()
+		room.merge(_sum_up())
 		rooms.append(room)
-	print("Игрок в живом мире — %d комнат по %d кадров, кадр %d мкс" % [rooms.size(), PLAY_SECONDS * 60,
+	print("%s — %d комнат по %d кадров, кадр %d мкс" % [title, rooms.size(), PLAY_SECONDS * 60,
 			_spent / (rooms.size() * PLAY_SECONDS * 60)])
-	_finish(PLAY_OUTPUT, {"rooms": rooms})
+	_finish(output, {"rooms": rooms, "tires": _game.fatigue_on()})
+
+
+## Что ещё сверить, когда комната сыграна.
+func _sum_up() -> Dictionary:
+	return {}
 
 
 ## Книга рецептов этого котика: в каких краях он уже сварил зелье. Настоящая лежит в профиле.
@@ -83,7 +97,8 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
 	_game.light_blooms = _rng.randi_range(0, 1)
 	_game.brew_state = _rng.randi_range(0, 3)
-	_game.voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
+	var home: int = SEEDS[_rng.randi_range(0, 2)]
+	_game.voyage.home_seed = seed_value if biome == "meadow" else home   # дом всегда на лугу
 	var room := Rect2i(_free_sky(), ROOM)
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
@@ -205,30 +220,37 @@ func _play() -> Array:
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
 	_works = false
+	_shades.dice.seed = 1
+	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []
 	for second in PLAY_SECONDS:
+		var calls := _call_shades()
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
 		var frames := PackedFloat64Array()
+		var shades := PackedFloat32Array()
 		for frame in 60:
 			_decide()
-			_hero.fatigue = 0.0
-			if _hero.hp < 40.0:
-				_hero.hp = _hero.max_hp()
+			_spare()
 			var bits := 0
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
 			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 7 | int(_held[KEY_X]) << 8 \
 					| int(_held[KEY_E]) << 9
-			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
+			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp, _hero.fatigue])
+			_told = 0
 			var start := Time.get_ticks_usec()
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
-					_hero.air, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress, _save._item_nodes().size()])
+					_hero.air, _hero.fatigue, _told, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress,
+					_save._item_nodes().size()])
 			frames.append_array(Array(_trace()))
+			shades.append_array(_all_shades())
 		out.append({
+			"calls": calls,
+			"shades": shades,
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
@@ -245,6 +267,46 @@ func _play() -> Array:
 	return out
 
 
+## Кого позвать к котику в начале секунды. Здесь теней выпускает только ночь.
+func _call_shades() -> Array:
+	return []
+
+
+## Позвать тень на пол недалеко от котика. Пустой ответ — места не нашлось.
+func _beckon(reach: Vector2i) -> Array:
+	var c: Vector2i = _world.world_to_cell(_hero.global_position)
+	for attempt in 200:
+		var at := c + Vector2i(_rng.randi_range(-reach.x, reach.x), _rng.randi_range(-reach.y, reach.y))
+		if _stands(at):
+			var kind := SHADES[_rng.randi_range(0, 4)]
+			_threat.telegraph(at, kind, _threat._seek_opts(kind, {}))
+			return ["call", at, SHADES.find(kind)]
+	return []
+
+
+## Пусто, а под ногами пол.
+func _stands(c: Vector2i) -> bool:
+	return _world.in_bounds(c.x, c.y) and _world.get_tile_v(c) == IDs.T.AIR and _world.get_tile(c.x, c.y - 1) == IDs.T.AIR \
+			and _world.is_solid_cell(c + Vector2i.DOWN)
+
+
+## Здесь котик не гибнет: про это — tools/rest_reference.gd.
+func _spare() -> void:
+	if _hero.hp < 40.0:
+		_hero.hp = _hero.max_hp()
+
+
+## Тени в числах, как `Phantom::numbers` ядра. Сначала — сколько их.
+func _all_shades() -> Array:
+	var pack := get_nodes_in_group("phantom")
+	var out: Array = [pack.size()]
+	for p: Node2D in pack:
+		out.append_array([SHADES.find(p.kind), p.state, p.global_position.x, p.global_position.y, p.vel.x, p.vel.y, p.facing,
+				int(p.on_ground), p.hp, p.stun, int(p.frozen), p.jitter, p.pack_id, p.path.size() - p.path_i, p._forced_flee,
+				p.approach_t, p._touch_s, p._breath])
+	return out
+
+
 ## Кадр Godot целиком: сначала физика — котик, вещи и тени, — потом мир. Возвращает вещи, которые
 ## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
@@ -254,7 +316,13 @@ func _whole_frame() -> Array:
 	for e: Node2D in before:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)
+	var laid: Array = _save._item_nodes()
 	_haunt()
+	# Останется ли от постройки, которую сломала тень, предмет, решает общий случай игры. Правило
+	# сверено в registry, здесь такой вещи нет ни там, ни там.
+	for e: Node2D in _save._item_nodes():
+		if not laid.has(e) and e.bag.is_empty() and String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
+			e.free()
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
 	for node: Node in before + built + get_nodes_in_group("phantom"):
@@ -262,7 +330,9 @@ func _whole_frame() -> Array:
 			node.free()
 	var count := current_scene.get_child_count()
 	_frame()
-	return fresh + _fallen(count)
+	# Мешок ядро держит отдельно от вещей, поэтому он первый.
+	var is_sack := func(e: Node2D) -> bool: return not e.bag.is_empty()
+	return fresh.filter(is_sack) + fresh.filter(func(e: Node2D) -> bool: return e.bag.is_empty()) + _fallen(count)
 
 
 ## Ход теней, а за ними красных маяков: у маяков приоритет физики ниже.

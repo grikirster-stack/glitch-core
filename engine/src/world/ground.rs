@@ -21,14 +21,19 @@ impl GameWorld {
 
     /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает.
     pub(super) fn walk(&mut self, input: Input) {
+        self.hero.recover(&self.traits, STEP);
+        if !self.hero.is_dead() {
+            self.tire(input.keys.sprint);
+        }
         let digs = input.hands.dig || self.paws.progress > 0.;
         let traits = Traits {
             auto_step: self.traits.auto_step && !digs,
             ..self.traits
         };
         let mut hero = self.hero;
-        hero.step(&self.space(), self, &traits, input.keys, STEP);
+        hero.go(&self.space(), self, &traits, input.keys, STEP);
         self.hero = hero;
+        self.check_life();
     }
 
     /// Стоит ли над лагерем Большое дерево.
