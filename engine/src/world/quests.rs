@@ -208,16 +208,21 @@ fn quest(npc: usize, level: i64, biome: Biome) -> (Item, i64) {
     let (item, count) = custom
         .and_then(|custom| custom.quest)
         .unwrap_or(NPCS[npc].quests[(level % 4) as usize]);
-    // Чего в этом краю не растёт, того и не просят.
-    let fruit = matches!(item, Item::CHERRY | Item::APPLE | Item::COCONUT);
-    let native = match biome {
+    let need = (i64::from(count) * (2 + level / 4) + 1) / 2;
+    (local(item, biome), need.min(MOST))
+}
+
+/// Плод, который в этом краю не растёт, задания и груз котолёта меняют на местный.
+pub(super) fn local(item: Item, biome: Biome) -> Item {
+    if !matches!(item, Item::CHERRY | Item::APPLE | Item::COCONUT) {
+        return item;
+    }
+    match biome {
         Biome::Snow | Biome::Mountains | Biome::Forest => Item::SEED_SPRUCE,
         Biome::Mushroom | Biome::Hell => Item::MUSHROOM,
         Biome::Bones => Item::COCONUT,
         Biome::Meadow | Biome::City => item,
-    };
-    let need = (i64::from(count) * (2 + level / 4) + 1) / 2;
-    (if fruit { native } else { item }, need.min(MOST))
+    }
 }
 
 /// Как житель и котик ладят.

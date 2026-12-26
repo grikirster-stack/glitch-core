@@ -15,6 +15,7 @@ mod ninja;
 mod paint;
 mod rainbow;
 mod rest;
+mod rocket;
 mod ski;
 mod street;
 #[cfg(test)]
@@ -28,7 +29,7 @@ use crate::{
     screen::{Device, Frame, STAGE},
     text, Action, TAP,
 };
-use bag::{Sample, Window};
+use bag::{Board, Sample, Window};
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
@@ -48,6 +49,7 @@ use mur_glitch_core::{
     nap::Doze,
     notes::{Feed, Layout},
     paws::{self, Hands, REACH},
+    rocket::Steam,
     sky::Sky,
     sound::{Cue, Sound},
     sparks::Sparks,
@@ -127,8 +129,9 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Окно «что возить» у тележки.
+    /// Окно «что возить» у тележки и окно доски склада.
     sample: Option<Sample>,
+    board: Option<Board>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
@@ -169,6 +172,8 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    /// Пар вокруг котолёта.
+    steam: Steam,
     /// Запечённые камни могилок.
     stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -225,6 +230,7 @@ impl Scene {
             muted: false,
             window: Window::default(),
             sample: None,
+            board: None,
             zones: Zones::default(),
             notes: Feed::default(),
             discovery: Discovery::default(),
@@ -248,6 +254,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            steam: Steam::new(0),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
@@ -690,6 +697,8 @@ impl Scene {
         self.watch_pails();
         self.cheer();
         self.hear_core();
+        self.hear_store();
+        self.step_rocket();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();
@@ -711,10 +720,12 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::cart_at(&self.world, cell) => {
                 self.open_sample(cell);
             }
+            Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
             _ if idle => self.open_window(None),
             _ => self.step_window(),
         }
         self.step_sample();
+        self.step_board();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;

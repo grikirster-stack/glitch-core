@@ -226,6 +226,10 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         Machine::Pylon => return cable::status(world, cell),
         Machine::Scoreboard => return Some(ski::status(world)),
         Machine::RainbowCore => return Some(rainbow::status(world)),
+        Machine::Storage => {
+            let (done, all) = (world.cargo_done(), world.voyage.cargo.len());
+            return Some(format!("Склад: груз для котолёта {done}/{all}"));
+        }
         _ => (),
     }
     let hint = || world.place_hint(i).or_else(|| world.pail_hint(i));
@@ -316,8 +320,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
-        // Сундук открывает окно, слова ему не нужны.
-        Reply::Foreign(cell) if chest_at(world, cell) || cart_at(world, cell) => String::new(),
+        // Сундук, тележка и доска склада открывают окно, слова им не нужны.
+        Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(picked) => match picked {
             Picked::Unripe => "Ещё зреет".into(),
@@ -339,6 +343,10 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
     }
 }
 
+fn opens(world: &GameWorld, cell: Cell) -> bool {
+    chest_at(world, cell) || cart_at(world, cell) || board_at(world, cell)
+}
+
 /// Стоит ли в клетке постройка с ячейками.
 pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
     let building = world.building_at(cell).map(|i| &world.buildings[i]);
@@ -349,6 +357,12 @@ pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
 pub(super) fn cart_at(world: &GameWorld, cell: Cell) -> bool {
     let i = world.building_at(cell);
     i.is_some_and(|i| world.buildings[i].kind == Machine::Cart)
+}
+
+/// Стоит ли в клетке доска склада.
+pub(super) fn board_at(world: &GameWorld, cell: Cell) -> bool {
+    let i = world.building_at(cell);
+    i.is_some_and(|i| world.buildings[i].kind == Machine::Storage)
 }
 
 /// Как постройка настроена теперь.
