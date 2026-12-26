@@ -30,6 +30,7 @@ fn main() {
     let (mut failures, mut frames) = (0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut events = [0; TAKEN + 1];
+    let mut replies = 0;
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -57,6 +58,7 @@ fn main() {
                     events[kind(event, world.denied.is_some())] += 1;
                 }
                 events[TAKEN] += usize::from(world.taken.is_some());
+                replies += usize::from(world.reply.is_some());
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
                 if godot != rust {
@@ -85,7 +87,7 @@ fn main() {
     println!(
         "Godot и Rust сыграли одинаково. Комнат {}, кадров {frames}: ударов {struck}, выкопано \
          {broken}, выпало {dropped}, поставлено блоков и съедено {used}, отказов {refused}, \
-         построек поставлено {built}, повёрнуто {turned}, забрано {taken}",
+         построек поставлено {built}, повёрнуто {turned}, забрано {taken}, E сработала {replies}",
         rooms.len()
     );
     println!(
@@ -124,6 +126,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
             place: on(7),
         },
         take: on(8),
+        touch: on(9),
     }
 }
 

@@ -48,12 +48,14 @@ pub enum Action {
     Use,
     /// Клавиша X: забрать постройку.
     Take,
+    /// Кнопка в атласе телефона: принять файл мира.
+    File,
     Enter,
 }
 
 const ACTIONS: usize = Action::Enter as usize + 1;
 
-pub const BUTTONS: [(Action, i32, i32); 7] = [
+pub const BUTTONS: [(Action, i32, i32); 8] = [
     (Action::Left, 38, 325),
     (Action::Right, 98, 325),
     (Action::Jump, 602, 325),
@@ -61,6 +63,7 @@ pub const BUTTONS: [(Action, i32, i32); 7] = [
     (Action::Place, 542, 325),
     (Action::Save, 605, 29),
     (Action::Atlas, 545, 29),
+    (Action::File, 606, 240),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -90,6 +93,10 @@ pub struct App {
     file: PathBuf,
     /// Мир не записался, а игрок хотел уйти. Второй раз не держим.
     leaving: bool,
+    /// Игрок просит выбрать файл мира.
+    asking: bool,
+    /// Почему не открылся файл, который он выбрал.
+    refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
     gallery: Option<Rc<Gallery>>,
     slot: PathBuf,
@@ -128,6 +135,8 @@ impl App {
             scene: None,
             file: PathBuf::new(),
             leaving: false,
+            asking: false,
+            refusal: None,
             gallery: None,
             slot,
             keys: [false; ACTIONS],
@@ -249,6 +258,35 @@ impl App {
         }
     }
 
+    /// Нажали ли с прошлого вопроса кнопку, которая принимает файл. Окно выбора открывает
+    /// система, а файл придёт в [`App::receive`].
+    pub fn asks_file(&mut self) -> bool {
+        std::mem::take(&mut self.asking)
+    }
+
+    /// Принять файл мира — от друга или из версии на Godot — и показать его в атласе.
+    pub fn receive(&mut self, file: &[u8], name: &str) {
+        if self.scene.is_some() {
+            self.leave();
+        }
+        if self.scene.is_some() {
+            return; // Открытый мир не записался, бросать его нельзя.
+        }
+        self.change_screen();
+        self.find_worlds();
+        let player = worlds::player(&self.profile);
+        let received = worlds::receive(&self.worlds, file, name, player);
+        self.refusal = received.as_ref().err().copied();
+        if let Ok(path) = received {
+            self.find_worlds();
+            let number = self.own.iter().position(|own| *own == path);
+            self.page = number.map(|number| self.own_page(number));
+        }
+        if self.page.is_none() {
+            self.page = Some(self.first_page());
+        }
+    }
+
     fn find_worlds(&mut self) {
         self.own = worlds::list(&self.worlds, self.saves.as_deref());
         if let Some(folder) = &self.saves {
@@ -301,7 +339,7 @@ impl App {
             if action == Action::Atlas {
                 self.leave();
             } else {
-                scene.choose(action, self.mouse);
+                scene.choose(action);
             }
             return;
         }
@@ -309,7 +347,11 @@ impl App {
             match action {
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
-                _ => self.page = self.turn_page(action).or(self.page.take()),
+                Action::File => self.asking = true,
+                _ => {
+                    self.page = self.turn_page(action).or(self.page.take());
+                    self.refusal = None;
+                }
             }
             return;
         }
@@ -338,6 +380,7 @@ impl App {
             | Action::Down
             | Action::Sprint
             | Action::Take
+            | Action::File
             | Action::Enter => (),
         }
     }
@@ -406,6 +449,7 @@ impl App {
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
                 Action::Dig | Action::Atlas => self.page.is_none() || self.scene.is_some(),
+                Action::File => PHONE && self.page.is_some() && self.scene.is_none(),
                 _ => self.page.is_none(),
             })
             .find(|(_, bx, by)| in_view && (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26)
@@ -483,7 +527,7 @@ impl App {
             return;
         }
         if let Some(page) = &self.page {
-            atlas::draw(pixels, page, self.own.len());
+            atlas::draw(pixels, page, self.own.len(), self.refusal);
             return;
         }
         let message = self

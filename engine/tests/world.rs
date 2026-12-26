@@ -9,7 +9,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::{Biome, HEIGHT, WIDTH},
-    world::{GameWorld, Input, Player, STEP, WILD},
+    world::{GameWorld, Input, Player, Reply, Tap, STEP, WILD},
     worldgen::{Cell, Place, World},
 };
 
@@ -441,17 +441,23 @@ fn village_foundation_is_not_dug() {
 fn door_opens_beside_the_hero_and_does_not_close_on_him() {
     let mut world = GameWorld::open(fresh(), PLAYER).unwrap();
     island(&mut world, 100, 10);
-    let (door, nowhere) = (middle(101, 10), middle(300, 5));
-    assert_eq!(world.use_door(nowhere, true), None);
+    let (door, nowhere) = (Cell { x: 101, y: 10 }, Cell { x: 300, y: 5 });
+    let press = |world: &mut GameWorld, aim| {
+        world.touch(aim, false);
+        world.touch(aim, true)
+    };
+    assert_eq!(press(&mut world, nowhere), None);
     world.set_tile(101, 10, Tile::DOOR.0);
-    assert_eq!(world.use_door(nowhere, false), None);
-    assert_eq!(world.use_door(door, false), Some(Ok(())));
+    assert_eq!(world.tap(nowhere, true), None);
+    assert_eq!(world.tap(door, true), Some(Tap::Use));
+    assert_eq!(press(&mut world, nowhere), Some(Reply::Switched(door)));
+    assert_eq!(world.touch(door, true), None, "клавишу ещё не отпустили");
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);
-    assert_eq!(world.use_door(nowhere, true), Some(Ok(())));
+    assert_eq!(press(&mut world, door), Some(Reply::Switched(door)));
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR.0);
-    assert_eq!(world.use_door(door, true), Some(Ok(())));
-    world.hero.position = door;
-    assert!(world.use_door(door, true).unwrap().is_err());
+    press(&mut world, door);
+    world.hero.position = middle(101, 10);
+    assert_eq!(press(&mut world, door), Some(Reply::Blocked(door)));
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);
 }
 

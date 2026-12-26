@@ -16,7 +16,6 @@ use alloc::vec::Vec;
 /// Дальше от середины героя лапы не достают.
 pub const REACH: f64 = 5.6 * 16.;
 const WATER_REACH: f64 = REACH + 8.;
-const DOOR_REACH: f64 = 40.;
 /// Секунды между блоками, пока кнопка зажата.
 const PLACE_GAP: f64 = 0.16;
 /// Быстрее самой мягкой клетки лапы не копают.
@@ -215,35 +214,6 @@ impl Land<'_> {
             }
         }
         None
-    }
-
-    /// Дверь под указателем, а если там её нет — ближайшая к герою.
-    pub fn door_near(&self, hero: &Hero, aimed: Cell) -> Option<Cell> {
-        let door = |&cell: &Cell| matches!(self.tile(cell), Tile::DOOR | Tile::DOOR_OPEN);
-        if door(&aimed) && !far(hero, aimed, DOOR_REACH) {
-            return Some(aimed);
-        }
-        let (x, y) = cell_of(hero.position);
-        let around = (y - 4..=y + 4).flat_map(|y| (x - 4..=x + 4).map(move |x| (x, y)));
-        let mut nearest = (DOOR_REACH, None);
-        for cell in around.filter(door) {
-            let away = center(cell).distance_to(hero.position);
-            if away < nearest.0 {
-                nearest = (away, Some(cell));
-            }
-        }
-        nearest.1
-    }
-
-    /// Открывает или закрывает дверь. Стоя в проёме, её не закрыть: героя бы замуровало.
-    pub fn toggle_door(&mut self, hero: &Hero, cell: Cell) -> Result<(), Refusal> {
-        match self.tile(cell) {
-            Tile::DOOR => self.set(cell, Tile::DOOR_OPEN),
-            Tile::DOOR_OPEN if covers(cell, hero) => return Err(Refusal::Hero),
-            Tile::DOOR_OPEN => self.set(cell, Tile::DOOR),
-            _ => {}
-        }
-        Ok(())
     }
 }
 

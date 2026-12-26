@@ -1,10 +1,12 @@
-extends CanvasLayer
+extends "res://scripts/autoload/ui_light.gd"
 ## Автозагрузка интерфейса: HUD, окно инвентаря, журнал (J), тетрадь схем (N), пауза (ESC, #119),
 ## проброс эффектов в мир. Телефон (#149): системная «Назад» Android — как ESC
 ## (go_back; само приложение не закрывается: application/config/quit_on_go_back = false),
 ## свернули приложение — пауза и автосохранение (app_paused). Одиночная игра
 ## ещё пишет тот же слот на рассвете, если с прошлого сохранения прошла смена
 ## (_on_dawn_save): одна строка «Запись легла.»
+## Кегли FONT, «Размер надписей» и его расчёт от экрана — в лёгкой части (ui_light.gd): меню
+## показывает и меняет его раньше, чем игра догрузится.
 
 var hud: HUD
 ## Панель редактора карты (ADR-011, этап М5): видна вместо HUD, пока работает MapEditor.
@@ -42,16 +44,6 @@ var touch_on: bool = false:
 			_apply_scale()   # раскладка окон у пальца и у мыши разная
 
 # ------------------------------------------------------------- РАЗМЕР ИНТЕРФЕЙСА (#159)
-## Размеры шрифтов интерфейса, логические px слоя UI. Меньше FONT.small в игре нет:
-## вшитые числа в draw_string и _text запрещены (tools/ui_scale_test.gd).
-const FONT: Dictionary = {"small": 14, "body": 18, "title": 28}
-## Доступные коэффициенты «Размера интерфейса» (ADR-005 § 8.1).
-const SCALES: Array[float] = [1.0, 1.5, 2.0, 2.5]
-## Основной текст (кегль FONT.body) не мельче столько мм: телефон и монитор.
-const BODY_MM_PHONE: float = 4.0
-const BODY_MM_PC: float = 3.0
-## Экран с dpi не выше — монитор: умолчание 100 %.
-const PC_DPI: int = 110
 ## Запас по краям панели при подгонке под экран, px.
 const PANEL_MARGIN: float = 20.0
 ## Поле вокруг окна на весь экран, px холста с каждой стороны.
@@ -68,60 +60,9 @@ var force_canvas: Vector2 = Vector2.ZERO:
 			force_canvas = v
 			_apply_scale()
 
-## Коэффициент интерфейса. Это scale слоёв UI; мир (камера, ViewZoom) от него не зависит.
-var ui_scale: float = 1.0
-## Коэффициент сменили (меню, профиль): раскладка пересчитана.
-signal ui_scale_changed
-
 
 func touch_portrait(canvas: Vector2) -> bool:
 	return touch_on and canvas.y > canvas.x * 1.2
-
-
-## Логических px в миллиметре: dpi экрана, окно в физических px, холст (viewport) — как
-## в TouchControls._scale.
-static func px_per_mm(dpi: int, win: Vector2, vp: Vector2) -> float:
-	if dpi <= 0 or win.y <= 0.0 or vp.y <= 0.0:
-		return 0.0
-	return float(dpi) / 25.4 * vp.y / win.y
-
-
-## Кегль font_px при коэффициенте s на экране с px_per_mm, мм.
-static func size_mm(font_px: float, s: float, ppm: float) -> float:
-	return font_px * s / ppm if ppm > 0.0 else 0.0
-
-
-## Умолчание от экрана (первый запуск): наименьший коэффициент, при котором FONT.body не
-## мельче BODY_MM_PHONE; монитор (dpi ≤ PC_DPI) и неизвестный dpi — 1.0.
-static func default_scale(dpi: int, win: Vector2, vp: Vector2) -> float:
-	var ppm: float = px_per_mm(dpi, win, vp)
-	if ppm <= 0.0 or dpi <= PC_DPI:
-		return 1.0
-	for s in SCALES:
-		if size_mm(float(FONT["body"]), s, ppm) >= BODY_MM_PHONE:
-			return s
-	return SCALES[SCALES.size() - 1]
-
-
-## Ближайший доступный коэффициент (битое значение из профиля → 1.0).
-static func snap_scale(v: float) -> float:
-	var best: float = 1.0
-	var bd: float = INF
-	for s in SCALES:
-		if absf(s - v) < bd:
-			bd = absf(s - v)
-			best = s
-	return best
-
-
-## Следующий коэффициент по кругу (кнопка в меню).
-static func next_scale(v: float) -> float:
-	var i: int = SCALES.find(snap_scale(v))
-	return SCALES[(i + 1) % SCALES.size()]
-
-
-static func scale_text(v: float) -> String:
-	return "%d %%" % int(roundf(v * 100.0))
 
 
 ## Холст игры, px (или подставленный проверкой force_canvas).
@@ -235,15 +176,6 @@ func place_full(c: Control, f: float = 1.0) -> void:
 	c.size = logical_size() / f
 
 
-## Задать коэффициент (меню, профиль) и сразу применить. save — записать в профиль.
-func set_ui_scale(v: float, save: bool = true) -> void:
-	ui_scale = snap_scale(v)
-	if save:
-		Profile.write_ui_scale(ui_scale)
-	_apply_scale()
-	ui_scale_changed.emit()
-
-
 ## Применить коэффициент: scale слоя, размер HUD и подгонка панелей и паузы.
 func _apply_scale() -> void:
 	if hud == null:
@@ -312,21 +244,8 @@ func open_craft(item_id: int) -> void:
 	panel.focus_recipe(item_id)
 
 
-## Коэффициент при запуске: из профиля; поля нет (первый запуск) — от экрана, и записать.
-func _initial_scale() -> float:
-	var saved: float = Profile.read_ui_scale()
-	if saved > 0.0:
-		return snap_scale(saved)
-	var s: float = default_scale(DisplayServer.screen_get_dpi(), Vector2(get_window().size),
-			get_viewport().get_visible_rect().size)
-	Profile.write_ui_scale(s)
-	return s
-
-
 func _ready() -> void:
-	layer = 10
-	ui_scale = _initial_scale()
-	GamePad.setup()   # A и B геймпада — кнопки меню (docs/adr/0032-gamepad.md)
+	super()
 	snow = SnowFx.new()
 	add_child(snow)
 	hud = HUD.new()

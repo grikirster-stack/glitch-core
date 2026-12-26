@@ -1,6 +1,10 @@
 /* Только работа с типами JVM. Ни один указатель Java не переживает вызов. */
 #include <jni.h>
 
+jint mur_size(JNIEnv *env, jbyteArray data) {
+    return (*env)->GetArrayLength(env, data);
+}
+
 int mur_copy_path(JNIEnv *env, jbyteArray path, jbyte *buf, jint capacity) {
     jsize n = (*env)->GetArrayLength(env, path);
     if (n <= 0 || n > capacity) return 0;

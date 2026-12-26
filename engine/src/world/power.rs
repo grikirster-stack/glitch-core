@@ -259,6 +259,24 @@ impl Burner {
         }
     }
 
+    /// Годится ли вещь в топку.
+    pub(super) fn burns(&self, item: Item) -> bool {
+        flame(item) != 0
+    }
+
+    /// Вынуть другое топливо и погасить пламя другого цвета. `None` — вынимать нечего.
+    pub(super) fn make_room(&mut self, item: Item) -> Option<Vec<Stack>> {
+        let alien = self.left > 0.0 && ![0, flame(item)].contains(&self.color);
+        if !alien && self.fuel.iter().all(|stack| stack.item == item) {
+            return None;
+        }
+        (self.left, self.color) = (0.0, 0);
+        let fuel = core::mem::take(&mut self.fuel).into_iter();
+        let (same, other) = fuel.partition(|stack| stack.item == item);
+        self.fuel = same;
+        Some(other)
+    }
+
     /// Подбросить топливо. Возвращает, сколько влезло.
     fn add(&mut self, parcel: Stack) -> u32 {
         let taken = parcel.count.min(FUEL_MAX.saturating_sub(self.units()));
@@ -365,6 +383,24 @@ impl GameWorld {
             }
             self.buildings[i].work = work;
         }
+        self.beams.notice();
+    }
+
+    /// Налёт погасил коллектор или огонёк, починка зажгла.
+    pub(super) fn rekindle(&mut self, i: usize) {
+        let Building {
+            ref work, broken, ..
+        } = self.buildings[i];
+        let day = self.clock.is_sunny();
+        let lit = match work {
+            Work::Collector(sky) => sky.open && day,
+            Work::Ember(ember) => ember.sky.open && day || ember.burns(),
+            _ => return,
+        };
+        self.beams.tune_late(i, |device| match device {
+            Device::Collector { on } | Device::Ember { on, .. } => *on = lit && !broken,
+            _ => {}
+        });
     }
 
     fn run_burner(&mut self, i: usize, burner: &mut Burner) {
@@ -498,6 +534,14 @@ impl GameWorld {
             }
             self.sync_searchlight(i);
         }
+    }
+
+    /// Зажечь прожектор заново: сменилась линза или рубильник.
+    pub(super) fn relight(&mut self, i: usize) {
+        if let Some(light) = self.buildings[i].work.take_light() {
+            self.lights.remove(light);
+        }
+        self.sync_searchlight(i);
     }
 
     /// Жёлтый маяк — прожектор (`Pharos._sync_light`).
