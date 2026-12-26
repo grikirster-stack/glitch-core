@@ -11143,6 +11143,18 @@ msgid "Полёт! Вверх и вниз — джойстиком. «Полёт
 msgstr "Uçuş! Yukarı ve aşağı — joystickle. Bir daha “uç” — yere in."
 
 #: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "Ekildi! Bu diyarda ağaç yerine mantar yetişir — dev mantar büyüyecek."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "Ekildi! Bu diyarda palmiyeler yetişir — palmiye büyüyecek."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "Ekildi! Bu diyarda küçük köknarlar yetişir — küçük köknar büyüyecek."
+
+#: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
 msgstr "Ekildi! Terzihanede arma işle (ana menü) — ağaçlar DNA'na göre büyüsün."
 

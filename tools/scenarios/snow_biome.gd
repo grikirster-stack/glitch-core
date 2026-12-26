@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * вместо сакур и яблонь — ёлочки; потрясёшь — шишки (они же семечки ёлочки);
 ##  * свечников (грибных деревьев) и лишайниковых кочек нет;
 ##  * котики в шарфиках, у Бабушки Мурлыки первое задание — дрова к печке;
-##  * снегопад виден у поверхности и не виден в Мурграде.
+##  * снегопад виден у поверхности и не виден в Мурграде;
+##  * из семечка яблони растёт ёлочка — и котику об этом сказано сразу.
 
 var _seed0: int = 0
 
@@ -62,6 +63,7 @@ func run() -> void:
 	ok("котики в шарфиках", Profile.Look.part(Village.npc_look(1), Profile.Look.ACCESSORY) == 0)
 	ok("Бабушка Мурлыка просит дров к печке", int(Village.quest(0, 0)["item"]) == IDs.I.LOG)
 	await _slide()
+	await _apple_seed()
 	# Снегопад у поверхности.
 	player.global_position = Vector2(float(gx * World.TILE) + 8.0, float(gy * World.TILE) - 12.0)
 	await wait(1.0)
@@ -82,6 +84,27 @@ func _slide() -> void:
 	var on_ice: float = await _brake_distance(lane)
 	var on_snow: float = await _brake_distance(_snow_lane())
 	ok("на льду тормозной путь длиннее", on_ice > on_snow * 2.0, "лёд %.0f px, снег %.0f px" % [on_ice, on_snow])
+
+
+## Карточка семечка обещает яблоню, а в Снегу своё дерево — ёлочка: строка о посадке так и говорит.
+func _apple_seed() -> void:
+	var lane: Vector2i = _snow_lane()
+	var spot: Vector2i = lane + Vector2i(3, -1)
+	clear_plants(World.cell_to_world(spot))
+	player.global_position = World.cell_to_world(lane + Vector2i(1, -1))
+	player.vel = Vector2.ZERO
+	player.inv.selected = empty_slot()
+	player.inv.slots[player.inv.selected] = ItemStack.new(IDs.I.SEED_APPLE, 1)
+	aim(World.cell_to_world(spot))
+	await wait(0.3)
+	var plants0: int = World.plants.size()
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.2)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.2)
+	var sown: Plant = World.plants.back() as Plant if World.plants.size() > plants0 else null
+	ok("семечко яблони в Снегу растёт ёлочкой, и об этом сказано", sown != null and sown.kind == "spruce"
+			and note_has("вырастет ёлочка"), "%s, %s" % [sown.kind if sown != null else "не посажено", str(note_texts())])
 
 
 func _brake_distance(start: Vector2i) -> float:

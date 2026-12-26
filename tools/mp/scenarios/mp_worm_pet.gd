@@ -9,7 +9,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## уголь; клиент ПКМ меняет образец ящика — у хоста образец другой.
 ## Этапы 2–4: рост червя виден клиенту; клиент надевает на него Каменный зуб и украшает
 ## нору чешуйкой — у хоста и у клиента нора меняется; набег: хозяину-клиенту приходит
-## предупреждение, дикий червь у ящика жуёт и у клиента, опрокинутый ящик пропадает.
+## предупреждение, дикий червь у ящика жуёт и у клиента, опрокинутый ящик пропадает. В мире, где
+## автор диких червей выключил («Космосклон»), набега нет и ящик цел.
 ## Угощают вишней: в Мурграде любимое лакомство червя — яблоко (два сердечка сразу).
 
 const WAIT: float = 10.0
@@ -109,6 +110,12 @@ func run_host() -> void:
 	ok("хост: ящик клиента беззащитен", WormPets.box_guard(box) == "" and WormPets.burrow_of(box) == home,
 			"защита «%s»" % WormPets.box_guard(box))
 	Game.raids().raid_box(box.cell)
+	if not WorldPack.mob_on("worm"):
+		await wait(2.0)
+		ok("хост: в мире без диких червей набега нет, ящик цел", _raider() == null and World.machines.has(box_c))
+		await _no_raid()
+		finish()
+		return
 	await wait_until(func() -> bool:
 		return not Game.raids().plan.is_empty() and bool(Game.raids().plan[0]["warned"]), 3.0)
 	if not Game.raids().plan.is_empty():
@@ -128,6 +135,14 @@ func run_host() -> void:
 	await barrier("done")
 	share_clear(["plan", "name", "raider"])
 	finish()
+
+
+## Мир без набегов: последние барьеры проходят молча.
+func _no_raid() -> void:
+	for step in ["raid", "eaten", "done"]:
+		await barrier(step)
+	Game.mobs_in_scenario = false
+	share_clear(["plan", "name", "raider"])
 
 
 ## Дикий червь набега (null — нет).
@@ -260,6 +275,12 @@ func run_client(_i: int) -> void:
 			"украшений %d" % home.decor)
 	await barrier("decorated")
 
+	if not WorldPack.mob_on("worm"):
+		await _no_raid()
+		ok("c0: про набег ничего не сказано, ящик на месте", not note_has("Земля дрожит") and World.machines.has(box_c))
+		clear_input()
+		finish()
+		return
 	# --- Набег: предупреждение хозяину, дикий червь жуёт, ящик опрокинут.
 	await barrier("raid", -1, 30.0)
 	var rid = share_get("raider")

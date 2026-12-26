@@ -33,12 +33,13 @@ func _door_spot(home: VillageHouse) -> Vector2:
 	return home.door_pos() + Vector2(0.0, 5.0)
 
 
-## Точка вдали от всех домиков: ни одной двери ближе 600 px. Прежде брали 900 px вправо от
-## двери — в деревне там стоит соседний домик (сид 4242). INF — такой точки нет.
+## Точка вдали от всех домиков и от котолёта порта: ни одной двери ближе 600 px. Прежде брали 900 px
+## вправо от двери — в деревне там стоит соседний домик (сид 4242). INF — такой точки нет.
 func _far_from_doors(door: Vector2) -> Vector2:
+	var rocket: Rocket = Game.voyage.rocket if Game.voyage != null else null
 	for dx in [900.0, -900.0, 1500.0, -1500.0, 2200.0, -2200.0, 3000.0, -3000.0]:
 		var p: Vector2 = door + Vector2(float(dx), 0.0)
-		var clear: bool = true
+		var clear: bool = rocket == null or not is_instance_valid(rocket) or rocket.door_pos().distance_to(p) >= 600.0
 		for h in World.village_houses:
 			if is_instance_valid(h) and (h as VillageHouse).door_pos().distance_to(p) < 600.0:
 				clear = false

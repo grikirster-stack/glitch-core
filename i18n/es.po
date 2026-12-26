@@ -11143,6 +11143,18 @@ msgid "Полёт! Вверх и вниз — джойстиком. «Полёт
 msgstr "¡Volando! Arriba y abajo: con el joystick. «volar» otra vez: de vuelta al suelo."
 
 #: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "¡Plantado! En esta tierra crecen setas en vez de árboles: será una seta gigante."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "¡Plantado! En esta tierra crecen palmeras: será una palmera."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "¡Plantado! En esta tierra crecen abetitos: será un abetito."
+
+#: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
 msgstr "¡Plantado! Borda un parche en el Costurero (menú principal) y los árboles crecerán según tu ADN."
 

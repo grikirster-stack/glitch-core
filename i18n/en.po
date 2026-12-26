@@ -11143,6 +11143,18 @@ msgid "Полёт! Вверх и вниз — джойстиком. «Полёт
 msgstr "Flying! Up and down — with the joystick. “Fly” again — back to the ground."
 
 #: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "Planted! In this land mushrooms grow instead of trees, so it will be a giant mushroom."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "Planted! Palms grow in this land, so it will be a palm."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "Planted! Little fir trees grow in this land, so it will be a little fir tree."
+
+#: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
 msgstr "Planted! Stitch a patch in the Sewing Room (main menu) — trees will grow by your DNA."
 
