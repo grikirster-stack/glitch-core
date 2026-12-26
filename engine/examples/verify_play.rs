@@ -51,7 +51,9 @@ fn main() {
                 spent += time;
                 slowest = slowest.max(time);
                 frames += 1;
-                let fresh = world.drops.list.iter_mut().filter(|drop| drop.age == 0.0);
+                // Раздатчик бросает вещь сам и всегда одинаково, она ждёт меньше остальных.
+                let fresh = world.drops.list.iter_mut();
+                let fresh = fresh.filter(|drop| drop.age == 0.0 && drop.delay > 0.3);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 for event in &world.paws.events {
                     events[kind(event, world.denied.is_some())] += 1;

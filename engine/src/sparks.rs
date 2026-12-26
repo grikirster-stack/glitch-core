@@ -51,6 +51,7 @@ const DRILL_GAP: f64 = 0.2;
 const WRECK: usize = 4;
 
 const WAVE: Rgba = Rgba::rgb(0.4, 0.9, 1.0);
+const BLARE: Rgba = Rgba::rgb(1.0, 0.55, 0.15);
 const STEAM: Rgba = Rgba::rgb(0.78, 0.82, 0.86);
 const DUST: Rgba = Rgba::rgb(0.8, 0.8, 0.85);
 const PATCH: Rgba = Rgba::rgb(0.75, 0.7, 0.6);
@@ -313,6 +314,7 @@ impl Sparks {
             Omen::Steam { cell, .. } => self.breathe(cell),
             Omen::Slash { at } => self.slash(at),
             Omen::Pulse { at } => self.ring(at, WAVE),
+            Omen::Blare { at } => self.ring(at, BLARE),
             Omen::Dug { cell, tile } => self.chip(cell, world.catalog.tile(tile).color),
             Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),
             Omen::Frost { cell } => self.chip(cell, BEAM[usize::from(BLUE)]),

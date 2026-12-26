@@ -482,7 +482,7 @@ impl Building {
     }
 
     /// Сколько штук ещё ждёт ящик заказа (`OrderBox.room`).
-    fn ordered(&self, item: Item) -> u32 {
+    pub(super) fn ordered(&self, item: Item) -> u32 {
         let mut rows = self.record.list("orders").iter().filter_map(|row| {
             let row = row.as_array()?;
             Some((row.get(1)?.as_int()?, row.get(2)?.as_int()?))

@@ -11,6 +11,7 @@ mod clock;
 mod cow;
 mod dawn;
 mod explore;
+mod farm;
 mod garden;
 mod phantom;
 mod plant;
@@ -24,6 +25,10 @@ mod touch;
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
+pub use farm::{
+    flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
+    Barrel, Dispenser, FarmEvent, Launcher, Press, PressState, Siren, SporeBed,
+};
 pub use garden::{Barren, Picked, Sower, Tended};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
@@ -181,6 +186,10 @@ pub struct GameWorld {
     pub vista: bool,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
+    /// Что постройки сделали сами на последнем шаге.
+    pub events: Vec<FarmEvent>,
+    /// Сколько цветков света раскрылось в этом мире: первый растёт вдвое быстрее.
+    pub blooms: i64,
     pub beams: Beams,
     doors: Doors,
     /// Через сколько секунд снова закрыть дверь, в которой кто-то стоит.
@@ -326,6 +335,7 @@ impl GameWorld {
         world.hero = read_hero(hero, world.spawn, &world.traits);
         read_bag(hero, &mut world.bag);
         world.team = bag::team(&game, hero);
+        world.blooms = game.int("light_blooms", 0).max(0);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
         world.chopped = hero.int("chopped", once.into());
@@ -420,6 +430,8 @@ impl GameWorld {
             land,
             cells,
             buildings,
+            events: Vec::new(),
+            blooms: 0,
             beams,
             doors: Doors::default(),
             door_wait: 0.0,

@@ -6,6 +6,8 @@ extends ScenarioBase
 ##  * чужих классов и автозагрузок в нём нет: они собирались бы ещё по-старому;
 ##  * на скрипт отвечает «GDScript», про остальное молчит и сам ничего не загружает;
 ##  * заставка есть, и это не логотип движка;
+##  * трёхмерный шейдер — самый короткий: движок собирает его при самом первом запуске, даже если
+##    в игре нет ничего трёхмерного, и с настройками движка это лишние четыре секунды;
 ##  * номера предметов и тайлов — не именованные перечисления: у именованного движок копирует
 ##    весь список имён на каждом упоминании, и старт снова стал бы на треть длиннее;
 ##  * картинки блоков нарезаны рабочим потоком и к первому миру стоят на месте все до одной;
@@ -45,10 +47,22 @@ func run() -> void:
 	ok("своих классов и автозагрузок в нём нет", used.is_empty(), ", ".join(used))
 	var splash: String = String(ProjectSettings.get_setting("application/boot_splash/image", ""))
 	ok("заставка своя, а не логотип движка", splash != "" and ResourceLoader.exists(splash), splash)
+	_flat()
 	_numbers()
 	_tiles()
 	_catalogs()
 	finish()
+
+
+## Появится в игре трёхмерная сцена — эти настройки надо вернуть (ADR-040, § 4): с ними свет на ней
+## грубый, и ламп только две.
+func _flat() -> void:
+	var lamps: Array[int] = []
+	for key in ["max_renderable_lights", "max_lights_per_object"]:
+		lamps.append(int(ProjectSettings.get_setting("rendering/limits/opengl/" + key)))
+	ok("трёхмерный шейдер — самый короткий", ProjectSettings.get_setting("rendering/shading/overrides/force_vertex_shading") == true
+			and lamps == [2, 2], "ламп %s" % [lamps])
+	ok("игра плоская: трёхмерных узлов нет", get_tree().root.find_children("*", "Node3D", true, false).is_empty())
 
 
 func _numbers() -> void:

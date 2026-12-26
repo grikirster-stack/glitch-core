@@ -92,6 +92,10 @@ pub enum Omen {
         cell: Cell,
         kind: Kind,
     },
+    /// Гудит сирена.
+    Blare {
+        at: Vec2,
+    },
     /// Красный маяк попал в тень, синий её заморозил.
     Zap {
         from: Vec2,
