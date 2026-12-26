@@ -101,18 +101,26 @@ func _seen(c: Vector2i) -> bool:
 
 # ------------------------------------------------------------------ ЛИСТОК
 
-## Прочитана страница журнала: показать её на листке.
+## Прочитана страница журнала: показать её на листке. Письмо другого края приходит не из терминала: с облёта
+## планеты его читает экипаж — кусочки подряд, прямо в кабине, — а остальным хватит строки в ленте.
 func _on_page(i: int) -> void:
 	var land: int = SevenLetters.land_of(i)
 	if land < 0:
 		_open_chapter(i)
 		return
+	var far: bool = land != Lore.letter_land()
+	if far and not Game.voyage.rides_local():
+		return
 	var part: int = SevenLetters.part_of(i)
-	_sheets = [["%s · %d/%d" % [Lore.letter_title(land), part + 1, SevenLetters.PARTS], Lore.letter_part(land, part), false]]
+	var sheets: Array = [["%s · %d/%d" % [Lore.letter_title(land), part + 1, SevenLetters.PARTS], Lore.letter_part(land, part), false]]
 	if Tech.letter_done(land):
-		_sheets.append(["", Lore.letter_sign(land), false])
+		sheets.append(["", Lore.letter_sign(land), false])
 		if Lore.letter_twin(land) != "":
-			_sheets.append(["", Lore.letter_twin(land), true])
+			sheets.append(["", Lore.letter_twin(land), true])
+	if far and part > 0 and paper.left > 0.0:
+		_sheets.append_array(sheets)
+		return
+	_sheets = sheets
 	_paper_at = _spot()
 	_next_sheet()
 

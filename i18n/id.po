@@ -9333,6 +9333,11 @@ msgstr "Mrr dari Salju! Dengar ketukan dari bawah tanah: dua pendek, satu panjan
 msgid "Мы звали его по-всякому, он молчит. Новому миру имя даёт тот, кто сам его строит. Это ты! Ждём тебя на краю карты."
 msgstr "Kami coba semua nama, ia tetap diam. Dunia baru dinamai oleh yang membangunnya. Itu kamu! Kami menunggumu di tepi peta."
 
+#. обычный сервер живёт в одном краю, и письмо приносит облёт планеты на котолёте. {край} — над каким краем пролетали: «Снег»; {роль} {имя} — кто написал письмо, род — {~he|she}. Не длиннее 140 знаков
+#: scripts/core/seven_letters.gd
+msgid "Над краем «{край}» в окно котолёта залетело письмо! Его написал{~|а} {роль} {имя}. Читай в журнале (J)"
+msgstr "Di atas “{край}”, sepucuk surat terbang masuk lewat jendela kucingkopter! Penulisnya {роль} {имя}. Baca di jurnal (J)"
+
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Наконец я {понял|поняла}: гость ищет дверь со своим именем. Табличку я {сделал|сделала}, а написать на ней нечего. Имени-то я не знаю!"
@@ -28026,6 +28031,11 @@ msgstr "{n} dari 7 menjawab absen! Di jurnal terlihat siapa yang diam: suratnya 
 #: scripts/world/roll_call.gd
 msgid "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"
 msgstr "Masih sunyi. Surat Tujuh Pertama ada di negeri lain: lengkapi satu surat, penulisnya akan menjawab!"
+
+#. то же на сервере, который живёт в одном краю: письма приносит облёт планеты
+#: scripts/world/roll_call.gd
+msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
+msgstr "Masih sunyi: Tujuh Pertama ada di tempat jauh. Kelilingi planet dengan kucingkopter — siapa tahu suratnya terbang masuk lewat jendela!"
 
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd

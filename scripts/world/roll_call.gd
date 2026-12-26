@@ -27,6 +27,8 @@ const COLOR: Color = Color(1.0, 0.92, 0.62)
 # Строка ленты — не длиннее 140 знаков и без разгадки, пока не сложены письма (сценарий roll_call).
 const GREENY_SAYS: String = "Бип! Я понял, что передать: «Я здесь, отзовись!»"   # i18n: таблица
 const NOBODY: String = "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"   # i18n: таблица
+# TRANSLATORS: то же на сервере, который живёт в одном краю: письма приносит облёт планеты
+const NOBODY_LAP: String = "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"   # i18n: таблица
 # TRANSLATORS: {n} — сколько котиков Первой семёрки отозвалось на сигнал, от 1 до 6
 const SOME: String = "На перекличке {n} из 7! Кто молчит, видно в журнале: его письмо ещё не сложено."   # i18n: таблица
 const SEVEN: String = "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится."   # i18n: таблица
@@ -148,7 +150,7 @@ static func unpack_tune(at: Vector2) -> Array[int]:
 static func line(bits: int) -> String:
 	var n: int = count(bits)
 	if n == 0:
-		return NOBODY
+		return NOBODY_LAP if Game.voyage.planet_locked() else NOBODY
 	if n < SEATS:
 		return Tr.pack(SOME, {"n": n})
 	# Лапа ждёт там, где уже расцвёл первый цветок света (StarEcho).

@@ -16,6 +16,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Клиент 0 садится в кабину, клиент 1 остаётся на земле; кнопка стартует без него.
 ## Экипаж видит звёзды и получает рыбок, оставшийся — взлёт и посадку; мир, сид и
 ## площадка те же, бак и трюм после облёта пусты.
+##
+## До писем Первой семёрки отсюда не долететь, поэтому письмо залетает в окно на облёте
+## (Tech.lap_letter, ADR-039): строка — всем, листок по кусочкам — экипажу; пока писем нет,
+## перекличка зовёт не в другие края, а в облёт.
 
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
@@ -145,6 +149,8 @@ func _host_lap() -> void:
 	var here: String = World.biome
 	ok("хост: клиент 0 у дверцы", await teleport_proxy(hero_of(0), v.rocket.door_pos() + Vector2(0.0, 4.0), 6.0))
 	var stay: Vector2 = hero_of(1).global_position
+	ok("хост: писем нет — перекличка зовёт облететь планету, а не в другие края", Tech.letters_done() == 0
+			and RollCall.line(0) == RollCall.NOBODY_LAP)
 	await barrier("lap_ready", -1, 40.0)
 	ok("хост: на борту 1 из 2", await wait_until(func() -> bool: return v.aboard_n == 1, 8.0),
 			"%d/%d" % [v.aboard_n, v.alive_n])
@@ -159,6 +165,8 @@ func _host_lap() -> void:
 			"%d %s %s" % [World.world_seed, World.biome, str(v.rocket_cell)])
 	ok("хост: бак и трюм после облёта пусты — следующий рейс собирают заново", is_zero_approx(v.fuel)
 			and not v.is_loaded() and v.flights == 1, "бак %.2f, рейсов %d" % [v.fuel, v.flights])
+	ok("хост: с облёта привезли письмо целиком — одно, из первого края", Tech.letter_done(0) and Tech.letters_done() == 1
+			and " ".join(Chronicle.lines()).count("Сложено: «Письмо из Снега»") == 1, str(Tech.read_chapters))
 	ok("хост: кто остался на земле, там и стоит", hero_of(1).global_position.distance_to(stay) < 40.0,
 			"%.0f px" % hero_of(1).global_position.distance_to(stay))
 	await barrier("lap_done", -1, 40.0)
@@ -167,6 +175,7 @@ func _host_lap() -> void:
 		if m != null and is_instance_valid(m):
 			m.dismantle()
 	v.reset()
+	Tech.reset()
 
 
 ## Сколько строк игроков уйдёт клиентам в пакете состояния (герои без «сервера»).
@@ -256,5 +265,18 @@ func _client_lap(i: int) -> void:
 		ok("c0: после облёта — всё ещё в кабине", player.house is Rocket)
 	else:
 		ok("c1: рыбок за чужой облёт нет", Profile.read_fish() == fish0, "%d → %d" % [fish0, Profile.read_fish()])
+	ok("c%d: письмо, которое залетело в окно, — в журнале у каждого, одной строкой" % i, await wait_until(func() -> bool:
+		return Tech.letter_done(0) and note_has("в окно котолёта залетело письмо"), 5.0)
+			and not note_has("кусочек") and note_has(String(Lore.letter_author(0)["name"])), str(note_texts()))
+	var marks: LetterMarks = null
+	for n in get_tree().current_scene.get_children():
+		if n is LetterMarks:
+			marks = n
+	if i == 0:
+		ok("c0: экипаж читает его прямо в кабине, кусочек за кусочком", marks != null and marks.paper.visible
+				and marks.paper.title == "Письмо из Снега · 1/3" and marks._sheets.size() >= 3,
+				"" if marks == null else "%s, в очереди %d" % [marks.paper.title, marks._sheets.size()])
+	else:
+		ok("c1: кто остался на земле, тому листок не мешает", marks != null and not marks.paper.visible)
 	await barrier("lap_done", -1, 40.0)
 	Game.fish_in_scenario = false

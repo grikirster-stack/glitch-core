@@ -109,6 +109,9 @@ func _check_texts() -> void:
 			long.append("подпись %d" % land)
 		if Lore.letter_twin(land) != "":
 			twins.append(String(who["full"]))
+		if Lore.lap_hint(land).length() > SevenLetters.MAX_LEN or not Lore.lap_hint(land).contains(String(who["name"])) \
+				or Lore.lap_hint(land).contains("{"):
+			long.append("облёт: %s" % Lore.lap_hint(land))
 		for part in SevenLetters.PARTS:
 			if Lore.letter_part(land, part).length() > SevenLetters.MAX_LEN:
 				long.append("%d.%d" % [land, part])

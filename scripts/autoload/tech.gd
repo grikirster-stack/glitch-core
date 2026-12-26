@@ -68,11 +68,12 @@ func read_chapter(i: int) -> bool:
 	if land < 0:
 		Game.notify(Tr.f("Журнал: глава «{title}» (J)", {"title": Lore.chapter_title(i)}), Color(0.85, 0.85, 0.6))
 	elif letter_done(land):
-		Game.notify(Tr.f("{title} — сложено! Прочитай в журнале (J)", {"title": Lore.letter_title(land)}),
-				Color(1.0, 0.9, 0.55))
-		if land == Lore.letter_land():
+		var lap: bool = land != Lore.letter_land() and Game.voyage.planet_locked()
+		Game.notify(Lore.lap_hint(land) if lap else Tr.f("{title} — сложено! Прочитай в журнале (J)",
+				{"title": Lore.letter_title(land)}), Color(1.0, 0.9, 0.55))
+		if lap or land == Lore.letter_land():
 			Chronicle.note("letter", "", SevenLetters.TITLES[land])   # хроника края помнит своё письмо
-	else:
+	elif land == Lore.letter_land():   # кусочек из другого края молчит, пока письмо не сложено
 		Game.notify(Tr.f("{title}: кусочек {n} из {all} (J)", {"title": Lore.letter_title(land),
 				"n": letter_parts(land), "all": SevenLetters.PARTS}), Color(1.0, 0.95, 0.75))
 	return true
@@ -144,6 +145,18 @@ func find_lost_letter() -> void:
 		return
 	while SevenLetters.PARTS - letter_parts(land) > World.terminals.size():
 		read_chapter(next_letter_page())
+
+
+## Сервер одного края (Voyage.planet_locked): до других краёв оттуда не долететь, а писем Первой семёрки ждёт
+## перекличка. Поэтому письмо залетает в окно на облёте планеты: один облёт — одно письмо, по порядку краёв.
+func lap_letter() -> void:
+	if not Lore.letters_on():
+		return
+	for land in SevenLetters.LANDS.size():
+		if not letter_done(land):
+			for part in SevenLetters.PARTS:
+				read_chapter(SevenLetters.page(land, part))
+			return
 
 
 ## Записать найденный обрывок (чёрный ящик, самописец). Пустые и повторы не пишутся.
