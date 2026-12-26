@@ -1,0 +1,382 @@
+//! Карточка «Сейчас»: что делать дальше, зачем и куда идти. Дело на ней одно. Сперва мешок
+//! погибшего котика, потом склад и котолёт, а если лететь некуда — сигнал Радужного ядра
+//! (`HUD._compute_tracker` из scripts/ui/hud.gd, `Voyage.card` из scripts/world/voyage.gd).
+//!
+//! О работниках, ярмарке, схемах и вулкане карточка пока молчит: их ещё переносят.
+
+mod errand;
+mod light;
+mod make;
+mod ore;
+mod signal;
+mod store;
+
+use super::{Chest, GameWorld};
+use crate::{
+    body::{cell_of, center},
+    catalog::{Item, Machine as Kind},
+    inventory::Stack,
+    math::Vec2,
+    sort,
+    worldgen::Cell,
+};
+use alloc::{format, string::String, vec::Vec};
+
+/// Больше слов в первую строку карточки не берут.
+const WORDS: usize = 6;
+/// После гибели карточка столько секунд ведёт к мешку. Он лежит не дальше стольких точек от места
+/// гибели: мог упасть в шахту.
+const SACK: f64 = 300.0;
+const FAR: f64 = 60.0 * 16.0;
+/// Котик с полным рюкзаком подошёл к мешку так близко, а взять его не может.
+const NEAR: f64 = 3.0 * 16.0;
+/// Нужное, что не влезло в рюкзак, карточка видит на земле не дальше стольких точек.
+const GROUND: f64 = 24.0 * 16.0;
+
+/// За недостающим своим сундуком карточка ведёт не дальше стольких клеток, а за частью от десяти
+/// штук — только к ближнему: ради трёх камней через весь мир не ходят.
+const CHEST: i32 = 150;
+const PART: (u32, i32) = (10, 40);
+
+/// Одно дело и дорога к нему.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Card {
+    /// Что сделать.
+    pub text: String,
+    /// Ради чего: «Котолёт → «Снег»».
+    pub title: String,
+    /// Как: где взять, чем зажечь, что открыть.
+    pub detail: String,
+    /// Что считают. Пусто — просто штуки.
+    pub counter: &'static str,
+    pub have: u32,
+    pub need: u32,
+    /// [`Item::NONE`] — у дела нет своего рисунка.
+    pub icon: Item,
+    /// Куда идти, точка мира. `None` — никуда.
+    pub at: Option<Vec2>,
+    /// Рецепт этой вещи открывает нажатие на карточку.
+    pub make: Option<Item>,
+    /// В точке `at` стоит сундук, из которого груз уедет на склад.
+    pub send: bool,
+    /// Ради какой постройки склада всё это: её рецепт рюкзак тоже покажет первым.
+    pub aim: Option<Item>,
+}
+
+impl Card {
+    fn new(text: impl Into<String>, icon: Item, at: Option<Vec2>) -> Self {
+        Self {
+            text: text.into(),
+            title: String::new(),
+            detail: String::new(),
+            counter: "",
+            have: 0,
+            need: 1,
+            icon,
+            at,
+            make: None,
+            send: false,
+            aim: None,
+        }
+    }
+
+    /// Сделать вещь лапками.
+    fn craft(text: impl Into<String>, item: Item) -> Self {
+        Self {
+            make: Some(item),
+            ..Self::new(text, item, None).told("Открой рецепт на карточке")
+        }
+    }
+
+    fn told(self, detail: impl Into<String>) -> Self {
+        Self {
+            detail: detail.into(),
+            ..self
+        }
+    }
+
+    fn titled(self, title: &str) -> Self {
+        Self {
+            title: title.into(),
+            ..self
+        }
+    }
+
+    fn counted(self, have: u32, need: u32) -> Self {
+        Self { have, need, ..self }
+    }
+
+    /// Дело то же, а сначала — вещь, что лежит на земле.
+    fn after(self, lost: Self) -> Self {
+        Self {
+            text: lost.text,
+            detail: lost.detail,
+            icon: lost.icon,
+            at: lost.at,
+            ..self
+        }
+    }
+}
+
+/// Что карточка помнит между взглядами.
+#[derive(Debug, Default)]
+pub(super) struct Focus {
+    /// Играют пальцами: о кнопках говорят иначе.
+    touch: bool,
+    /// Где и когда котик погиб. Забрал мешок — забыли.
+    fell: Option<(Vec2, f64)>,
+    cargo: store::Memory,
+    signal: signal::Memory,
+}
+
+impl Focus {
+    /// Перелетели. О новом крае карточка ничего не знает, а на этапы сигнала смотрят, как смотрели.
+    pub(super) fn keep_pace(&mut self, old: &Self) {
+        self.signal.wait = old.signal.wait;
+    }
+}
+
+impl GameWorld {
+    /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской: там он сам
+    /// решает, что строить.
+    pub fn now(&mut self, touch: bool) -> Option<Card> {
+        if self.is_workshop() {
+            return None;
+        }
+        self.focus.touch = touch;
+        let card = match self.sack_card() {
+            Some(card) => card,
+            None => match self.voyage_card() {
+                Some(card) => Card {
+                    detail: self.way_detail(&card),
+                    ..card
+                },
+                None => self.signal_card(),
+            },
+        };
+        let words: Vec<&str> = card.text.split_whitespace().take(WORDS).collect();
+        Some(Card {
+            text: words.join(" "),
+            at: card.at.map(|at| self.step_to(at)),
+            ..card
+        })
+    }
+
+    /// Клетка, в которой стоит котик.
+    fn here(&self) -> Cell {
+        cell_at(self.hero.position)
+    }
+
+    /// Первый шаг по дороге к точке: к лиане или колодцу, а из-под улицы — в обход фундамента.
+    fn step_to(&self, at: Vec2) -> Vec2 {
+        let (here, goal) = (self.here(), cell_at(at));
+        let step = self.land.around(here, self.land.way_to(here, goal));
+        if step == goal {
+            at
+        } else {
+            middle(step)
+        }
+    }
+
+    /// Чем начинается дорога на остров, в пещеру или оттуда. Пусто — идти прямо.
+    fn way_words(&self, at: Vec2) -> &'static str {
+        let (here, goal) = (self.here(), cell_at(at));
+        let land = &self.land;
+        let step = land.way_to(here, goal);
+        if step == goal {
+            ""
+        } else if land.way_down(here) == Some(step) {
+            "Вниз по лиане"
+        } else if land.way_from_mine(here) {
+            "Наверх, к лиане"
+        } else if land.way_up(here) {
+            "Вверх по лиане"
+        } else {
+            "Вниз по лиане"
+        }
+    }
+
+    /// Подробности дела, а перед ними — дорога.
+    fn way_detail(&self, card: &Card) -> String {
+        let way = card.at.map_or("", |at| self.way_words(at));
+        let detail = card.detail.as_str();
+        if way.is_empty() || detail.starts_with(way) {
+            detail.into()
+        } else if detail.is_empty() {
+            way.into()
+        } else {
+            format!("{way} · {detail}")
+        }
+    }
+
+    // ------------------------------------------------------------------ МЕШОК
+
+    /// Котик погиб, и мешок с его вещами лежит здесь.
+    pub fn mark_fall(&mut self) {
+        self.focus.fell = Some((self.hero.position, self.clock.seconds));
+    }
+
+    /// Пока котолёт заправляется, не до мешка. Из гостей к нему тоже не зовут.
+    fn sack_card(&mut self) -> Option<Card> {
+        let (spot, when) = self.focus.fell?;
+        if !self.hero.is_outside() || self.voyage.siege.fuels {
+            return None;
+        }
+        let known = self.clock.seconds - when < SACK;
+        let mut best = None;
+        let mut least = FAR * FAR;
+        for loot in self.loot.iter().filter(|_| known) {
+            let away = spot.distance_squared_to(loot.drop.position);
+            if !loot.bag.is_empty() && loot.bag_owner == 0 && away <= least {
+                (best, least) = (Some(loot), away);
+            }
+        }
+        let Some(loot) = best else {
+            self.focus.fell = None;
+            return None;
+        };
+        let at = loot.drop.position;
+        let mut things: Vec<Stack> = loot.bag.clone();
+        sort::sort_custom(&mut things, |a, b| a.count > b.count);
+        let named = things.iter().take(2).map(|thing| {
+            let name = self.catalog.item_name(thing.item);
+            format!("{name} ×{}", thing.count)
+        });
+        let named = named.collect::<Vec<_>>().join(", ");
+        let title = match things.len() {
+            0..=2 => named,
+            count => format!("{named} и ещё {}", count - 2),
+        };
+        let crammed = self.bag.is_full() && self.hero.position.distance_to(at) <= NEAR;
+        let text = if crammed {
+            "Освободи место в рюкзаке"
+        } else {
+            "Забери свой мешок"
+        };
+        Some(Card::new(text, things[0].item, Some(at)).titled(&title))
+    }
+
+    // ------------------------------------------------------------------ ГДЕ ЛЕЖИТ
+
+    /// Нужная вещь лежит на земле рядом.
+    fn lost(&self, item: Item) -> Option<Card> {
+        let mut best = None;
+        let mut least = GROUND * GROUND;
+        for drop in self
+            .drops
+            .list
+            .iter()
+            .filter(|drop| drop.stack.item == item)
+        {
+            let away = self.hero.position.distance_squared_to(drop.position);
+            if away <= least {
+                (best, least) = (Some(drop.position), away);
+            }
+        }
+        let (text, detail) = if !self.bag.is_full() {
+            let detail = "Готовое лежит на земле — забери его";
+            ("Подбери вещь с земли", detail)
+        } else if self.focus.touch {
+            let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»";
+            ("Освободи место в рюкзаке", detail)
+        } else {
+            let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q";
+            ("Освободи место в рюкзаке", detail)
+        };
+        best.map(|at| Card::new(text, item, Some(at)).told(detail))
+    }
+
+    /// Вещь лежит на земле, потому что в рюкзаке ей нет места.
+    fn spilled(&self, item: Item) -> Option<Card> {
+        let most = u32::from(self.catalog.item(item).stack);
+        let mut open = self.bag.slots.iter().take(self.bag.open());
+        let fits = open.any(|slot| slot.item == item && slot.count < most);
+        let crammed = self.bag.is_full() && !fits;
+        crammed.then(|| self.lost(item)).flatten()
+    }
+
+    /// Добывать дальше незачем, если добытому нет места: сначала освободить его.
+    fn gather(&self, card: Card) -> Card {
+        match self.spilled(card.icon) {
+            Some(lost) => card.after(lost),
+            None => card,
+        }
+    }
+
+    /// Сундук, к которому можно звать за вещью: свой или ничей. Ящики заказов служат своим
+    /// делам, а о тайнике узнают, только открыв его.
+    fn calls_to(&self, i: usize) -> Option<&Chest> {
+        let building = &self.buildings[i];
+        let chest = building.chest.as_ref()?;
+        let own = chest.owner.is_none_or(|owner| owner == 0);
+        let calls = building.kind == Kind::Chest && own && !self.is_treasure(building.cell);
+        calls.then_some(chest)
+    }
+
+    /// Ближайший к точке сундук, где лежит вещь.
+    fn chest_with(&self, item: Item, from: Vec2) -> Option<usize> {
+        let holds = |&i: &usize| {
+            self.calls_to(i)
+                .is_some_and(|chest| chest.count_of(item) > 0)
+        };
+        let away = |&i: &usize| middle(self.buildings[i].cell).distance_squared_to(from);
+        let chests = (0..self.buildings.len()).filter(holds);
+        chests.min_by(|a, b| away(a).total_cmp(&away(b)))
+    }
+
+    /// Свой сундук, где лежит вещь, которой не хватает `left` штук, и сколько её там. Склад не
+    /// в счёт: на нём уже груз.
+    fn own_chest(&self, item: Item, left: u32) -> Option<(usize, u32)> {
+        let here = self.here();
+        let mut best = None;
+        let mut least = CHEST + 1;
+        for (i, building) in self.buildings.iter().enumerate() {
+            let chest = self.calls_to(i).filter(|chest| chest.owner.is_some());
+            let away = apart(building.cell, here);
+            let chest = chest.filter(|_| away < least && !self.is_stored(building.cell));
+            let count = chest.map_or(0, |chest| chest.count_of(item));
+            let (part, near) = PART;
+            if left > 0 && (count >= left || count >= part && away <= near) {
+                (best, least) = (Some((i, count)), away);
+            }
+        }
+        best
+    }
+
+    /// Взять из своего сундука, а не добывать заново. Счёт допишет тот, кто спросил.
+    fn chest_card(&self, item: Item, left: u32) -> Option<Card> {
+        let (chest, count) = self.own_chest(item, left)?;
+        let at = middle(self.buildings[chest].cell);
+        let text = format!("Возьми из сундука · {}", self.catalog.item_name(item));
+        let detail = format!("Лежит в твоём сундуке: {count}");
+        Some(Card::new(text, item, Some(at)).told(detail))
+    }
+}
+
+fn cell_at(at: Vec2) -> Cell {
+    let (x, y) = cell_of(at);
+    Cell { x, y }
+}
+
+fn middle(Cell { x, y }: Cell) -> Vec2 {
+    center((x, y))
+}
+
+/// Сколько клеток между двумя, считая по большей стороне.
+fn apart(a: Cell, b: Cell) -> i32 {
+    (a.x - b.x).abs().max((a.y - b.y).abs())
+}
+
+/// «Уголь» — «уголь»: слова встали в середину строки.
+fn lower(words: &str) -> String {
+    let mut letters = words.chars();
+    let first = letters.next().into_iter().flat_map(char::to_lowercase);
+    first.chain(letters).collect()
+}
+
+/// «копай жилы» — «Копай жилы»: слова встали в начало строки.
+fn upper(words: &str) -> String {
+    let mut letters = words.chars();
+    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+    first.chain(letters).collect()
+}

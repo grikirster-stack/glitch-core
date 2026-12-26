@@ -169,6 +169,7 @@ func _open(file: PackedByteArray) -> bool:
 	_game.squirrel_fed = {}
 	_game.voyage._cargo_t = 0.0
 	_game.voyage._fort_t = 0.0
+	_game._objective_t = 0.0
 	_game._waters_t = 0.0
 	_threat.reset()
 	_forget_ninjas()
@@ -1106,8 +1107,7 @@ func _frame() -> void:
 		_fishery.tick(_game._waters_t * _game.DAY_LENGTH / Balance.PLAY_CYCLE if _game.play_clock() else _game._waters_t)
 		_game._waters_t = 0.0
 	_world.tick_dawn_regrow()
-	if _game.relay_active:   # цели свободной игры, которые `_tick_objective` считает рядом, в ядре ждут
-		_game._tick_relay(FRAME * _game.relay_speed)
+	_game._tick_objective(FRAME)
 	_game.voyage._process(FRAME)
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
 	var raid: int = _threat.last_raid_day

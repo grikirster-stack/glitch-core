@@ -24,7 +24,7 @@ use crate::{
 use alloc::{borrow::ToOwned, string::String};
 
 /// До ствола лапа достаёт отсюда, когда рубит и когда собирает.
-const CHOP_REACH: f64 = REACH + 8.0;
+pub(super) const CHOP_REACH: f64 = REACH + 8.0;
 const PICK_REACH: f64 = 34.0;
 /// Растение вздрагивает от удара раз в столько секунд.
 const STRIKE: f64 = 0.3;

@@ -257,6 +257,7 @@ impl GameWorld {
         self.key.leave_core();
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);
+        self.mark_fall();
         self.drop_sack();
         self.bury();
         self.plight = Some(Plight::Fell);
