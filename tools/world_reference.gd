@@ -48,6 +48,7 @@ func _write_maps() -> bool:
 				file.store_64(seed_value)
 				file.store_pascal_string(canvas)
 				file.store_pascal_string(biome)
+				file.store_pascal_string(_pack.text)
 				for y in world.surface:
 					file.store_8(y)
 				file.store_buffer(world.tiles)

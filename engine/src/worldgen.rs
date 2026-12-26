@@ -172,7 +172,11 @@ impl World {
 
     /// Ровная площадка мастерской. На этом холсте Мурград всегда на поверхности.
     pub fn flat(seed: i64, biome: Biome) -> Self {
-        Self::finish(seed, Terrain::flat(seed, biome), Place::Surface, true)
+        Self::flat_at(seed, seed, biome, Place::Surface)
+    }
+
+    pub(crate) fn flat_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
+        Self::finish(home_seed, Terrain::flat(seed, biome), refuge, true)
     }
 
     /// Край, куда прилетели из дома с этим сидом. От дома здесь только Первая семёрка.
