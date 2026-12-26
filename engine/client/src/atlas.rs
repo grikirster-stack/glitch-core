@@ -1,6 +1,6 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
 use crate::render::{blend, Canvas};
-use crate::{text, worlds, HEIGHT, WIDTH};
+use crate::{text, worlds, HEIGHT, PHONE, WIDTH};
 use mur_glitch_core::{
     catalog::{Catalog, Rgba, Tile},
     terrain::{self, tile, Biome, Terrain},
@@ -144,8 +144,9 @@ fn look(biome: Biome) -> (&'static str, u32, &'static str) {
     }
 }
 
-/// `count` — сколько у игрока своих миров.
-pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize) {
+/// `count` — сколько у игрока своих миров, `refusal` — почему не открылся файл, который
+/// он принёс.
+pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Option<&str>) {
     let mut c = Canvas(pixels);
     for y in 0..TOP {
         let sky = blend(INK, 0x694e8d, (y * 256 / TOP) as i32);
@@ -173,6 +174,18 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize) {
             let x = (WIDTH as i32 - text::width(why, 2)) / 2;
             c.label(x, HEIGHT as i32 / 2 - 7, 2, why, GOLD);
         }
+    }
+    if let Some(why) = refusal {
+        let middle = |words: &str| (WIDTH as i32 - text::width(words, 2)) / 2;
+        let x = middle(why).min(middle("ФАЙЛ НЕ ОТКРЫЛСЯ")) - 14;
+        c.panel(x, 152, WIDTH as i32 - 2 * x, 56, INK);
+        c.label(middle("ФАЙЛ НЕ ОТКРЫЛСЯ"), 162, 2, "ФАЙЛ НЕ ОТКРЫЛСЯ", GOLD);
+        c.label(middle(why), 184, 2, why, IVORY);
+    }
+    if PHONE {
+        // Стрелка в лоток: принять файл мира.
+        c.keycap(606, 240, GOLD);
+        c.symbol(596, 230, 3, &[28, 28, 127, 62, 28, 73, 127], 7, GOLD);
     }
 
     c.rect(0, 270, 640, 90, INK);

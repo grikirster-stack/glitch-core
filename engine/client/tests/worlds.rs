@@ -1,6 +1,6 @@
 //! Миры игрока из версии на Godot: какие видно в атласе и как они открываются.
 use mur_episode::{Action, App, HEIGHT, WIDTH};
-use mur_glitch_core::{godot::Variant, legacy_save::LegacySave};
+use mur_glitch_core::{godot::Variant, legacy_save::LegacySave, world::save::decode};
 use std::{
     fs::{self, File},
     path::Path,
@@ -204,5 +204,71 @@ fn world_that_cannot_be_written_is_not_lost_at_once() {
     press(&mut app, Action::Atlas);
     press(&mut app, Action::Atlas);
     assert_eq!(app.summary(), "own=0 day=0 Файл повреждён");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Файл для друга, как его пишет `SaveFiles.pack_bundle`.
+fn bundle(title: &str, main: &[u8], parks: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut body = Variant::Nil;
+    body.set("title", title);
+    body.set("main", main);
+    let mut lands = Variant::Nil;
+    for (biome, file) in parks {
+        lands.set(biome, *file);
+    }
+    body.set("parks", lands);
+    let mut file = b"GCPK".to_vec();
+    file.extend(1u32.to_le_bytes());
+    file.extend(body.encode());
+    file
+}
+
+#[test]
+fn world_from_a_friend_becomes_own() {
+    let dir = std::env::temp_dir().join(format!("mur-friend-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    // Файл пришёл, пока игрок был в эпизоде: сразу показываем мир в атласе.
+    let friend = bundle("Замок Барсика", RELEASE, &[("snow", OLD)]);
+    app.receive(&friend, "world.mursave");
+    let castle = app.summary();
+    assert!(castle.starts_with("own=0 day=1 seed="), "{castle}");
+    let saved = dir.join("worlds").join("s_Замок_Барсика.mgw");
+    let tree = decode(&fs::read(&saved).unwrap()).unwrap().data;
+    assert_eq!(tree.text("title", ""), "Замок Барсика");
+    // Край, куда летал котолёт, едет вместе с миром, пока его некому открыть.
+    let snow = tree.get("parks").unwrap().get("snow");
+    assert_eq!(snow.and_then(Variant::as_bytes), Some(OLD));
+
+    // Второй раз тот же файл — ещё один мир. Безымянному имя даёт файл.
+    app.receive(&friend, "world.mursave");
+    assert!(dir.join("worlds").join("s_Замок_Барсика_2.mgw").exists());
+    let nameless = bundle("", RELEASE, &[]);
+    app.receive(&nameless, "мир_7_день_3.mursave");
+    assert!(dir.join("worlds").join("s_мир_7_день_3.mgw").exists());
+
+    // Файл принесли прямо в открытый мир: он записывается и уступает место новому.
+    press(&mut app, Action::Enter);
+    dig(&mut app);
+    let left = app.summary();
+    app.receive(RELEASE, "castle.sav");
+    assert_eq!(app.summary(), castle);
+    assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 4);
+    press(&mut app, Action::Right);
+    press(&mut app, Action::Enter);
+    assert_eq!(app.summary(), left);
+    press(&mut app, Action::Atlas);
+
+    // Чужой файл, испорченный и слишком старый мир ничего не меняют.
+    let page = app.summary();
+    let mut before = vec![0; WIDTH * HEIGHT];
+    app.render(&mut before);
+    for file in [b"PNG".as_slice(), &friend[..40], OLD, b""] {
+        app.receive(file, "что-то.png");
+        assert_eq!(app.summary(), page);
+        let mut refused = before.clone();
+        app.render(&mut refused);
+        assert!(refused != before, "игрок видит отказ");
+    }
+    assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 4);
     fs::remove_dir_all(dir).unwrap();
 }
