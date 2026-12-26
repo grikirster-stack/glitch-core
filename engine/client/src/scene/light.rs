@@ -4,14 +4,27 @@ use mur_glitch_core::{
     art::{Atlas, Picture},
     catalog::Rgba,
     glow::{fade, SIDE},
+    pixels::Image,
     sky::{glow_colors, GLOW_GAP},
 };
 use std::array::from_fn;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 /// Прозрачнее этого точка не светится.
 const DENSE: u8 = 250;
+
+/// Как рисунок встречает ночь.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Material {
+    /// Темнеет целиком, как домики, котик и вещи на земле.
+    Plain,
+    /// Темнеет всё, кроме мицелия, лавы и экранов, как у тайлов и построек.
+    Glowing,
+    /// Не темнеет вовсе, как окна домов ночью.
+    Lit,
+}
 
 /// Картинка клетки под этим светом, точки 0xAARRGGBB.
 pub(super) struct Tile {
@@ -28,6 +41,7 @@ pub(super) struct Light {
     near: Vec<u32>,
     pub backs: Vec<Tile>,
     pub tiles: Tiles,
+    pictures: HashMap<(*const Image, Material), Painted>,
     /// Плотность ореола по точкам его картинки, 0..=255.
     pub fade: Box<[[u8; SIDE]; SIDE]>,
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
@@ -36,6 +50,44 @@ pub(super) struct Light {
 
 /// Освещённые картинки атласа: в кадре одни и те же стоят десятки раз.
 pub(super) type Tiles = HashMap<u16, Tile>;
+
+/// Большая картинка, крона или дом, по номерам своих цветов. Сменился свет — перекрашиваем
+/// сотни цветов, а не десятки тысяч точек.
+pub(super) struct Painted {
+    /// Держим при себе: пока картинка здесь, её адрес не займёт другая.
+    pub image: Rc<Image>,
+    pub places: Vec<u16>,
+    colors: Vec<[u8; 4]>,
+    /// Те же цвета под светом, 0xAARRGGBB.
+    pub lit: Vec<u32>,
+}
+
+impl Painted {
+    /// `None`, если цветов слишком много для номеров.
+    fn new(image: &Rc<Image>) -> Option<Self> {
+        let mut numbers = HashMap::new();
+        let mut colors = Vec::new();
+        let mut places = Vec::with_capacity(image.pixels.len());
+        let mut last = ([0; 4], None);
+        for &color in &image.pixels {
+            // Соседние точки чаще всего одного цвета.
+            if last.1.is_none() || last.0 != color {
+                let number = *numbers.entry(color).or_insert_with(|| {
+                    colors.push(color);
+                    colors.len() - 1
+                });
+                last = (color, Some(u16::try_from(number).ok()?));
+            }
+            places.extend(last.1);
+        }
+        Some(Self {
+            image: image.clone(),
+            places,
+            lit: vec![0; colors.len()],
+            colors,
+        })
+    }
+}
 
 /// Ячейка цвета в таблице свечения: по четыре старших бита канала.
 fn cell([r, g, b]: [u8; 3]) -> usize {
@@ -63,6 +115,7 @@ impl Light {
             near: (0..4096).map(mark).collect(),
             backs: Vec::new(),
             tiles: HashMap::new(),
+            pictures: HashMap::new(),
             fade: Box::new(from_fn(|row| from_fn(|column| fade(column, row)))),
             seen: Vec::new(),
         }
@@ -75,14 +128,24 @@ impl Light {
         if parts != self.parts {
             self.parts = parts;
             self.tiles.clear();
-            self.backs = backs.iter().map(|back| self.lit(back, false)).collect();
+            let mut pictures = std::mem::take(&mut self.pictures);
+            for ((_, material), painted) in &mut pictures {
+                self.relight(painted, *material);
+            }
+            self.pictures = pictures;
+            let lit = |back| self.lit(back, Material::Plain);
+            self.backs = backs.iter().map(lit).collect();
         }
     }
 
-    /// Цвет под этим светом. `glowing` — рисунок на материале свечения, как тайлы и постройки.
-    /// Котик и вещи на земле ночью просто темнеют.
-    pub fn on(&self, [r, g, b, a]: [u8; 4], glowing: bool) -> [u8; 4] {
-        if glowing && a >= DENSE && self.glows([r, g, b]) {
+    /// Цвет под этим светом.
+    pub fn on(&self, [r, g, b, a]: [u8; 4], material: Material) -> [u8; 4] {
+        let is_bright = match material {
+            Material::Plain => false,
+            Material::Glowing => a >= DENSE && self.glows([r, g, b]),
+            Material::Lit => true,
+        };
+        if is_bright {
             return [r, g, b, a];
         }
         let [red, green, blue] = &self.parts;
@@ -102,13 +165,31 @@ impl Light {
         }
     }
 
-    fn lit(&self, picture: &Picture, glowing: bool) -> Tile {
-        let dot = |i: usize| {
-            let [r, g, b, a] = self.on(picture.0[i], glowing);
-            u32::from_be_bytes([a, r, g, b])
-        };
+    fn dot(&self, dot: [u8; 4], material: Material) -> u32 {
+        let [r, g, b, a] = self.on(dot, material);
+        u32::from_be_bytes([a, r, g, b])
+    }
+
+    fn relight(&self, painted: &mut Painted, material: Material) {
+        for (lit, &color) in painted.lit.iter_mut().zip(&painted.colors) {
+            *lit = self.dot(color, material);
+        }
+    }
+
+    /// Большая картинка под этим светом. Разбираем её на цвета один раз.
+    pub fn picture(&mut self, image: &Rc<Image>, material: Material) -> Option<&Painted> {
+        let key = (Rc::as_ptr(image), material);
+        if !self.pictures.contains_key(&key) {
+            let mut painted = Painted::new(image)?;
+            self.relight(&mut painted, material);
+            self.pictures.insert(key, painted);
+        }
+        self.pictures.get(&key)
+    }
+
+    fn lit(&self, picture: &Picture, material: Material) -> Tile {
         Tile {
-            dots: from_fn(dot),
+            dots: from_fn(|i| self.dot(picture.0[i], material)),
             solid: picture.0.iter().all(|dot| dot[3] == 255),
         }
     }
@@ -117,7 +198,7 @@ impl Light {
     pub fn light_up(&mut self, atlas: &Atlas, slot: u16) {
         if let Some(picture) = atlas.tiles.get(usize::from(slot)) {
             if !self.tiles.contains_key(&slot) {
-                let tile = self.lit(picture, true);
+                let tile = self.lit(picture, Material::Glowing);
                 self.tiles.insert(slot, tile);
             }
         }
@@ -126,7 +207,7 @@ impl Light {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Material::*, *};
 
     #[test]
     fn night_dims_the_world_but_not_the_lava() {
@@ -134,22 +215,23 @@ mod tests {
         light.turn(Rgba::rgb(0.25, 0.2, 0.3), &[]);
         let lava = [0xff, 0x7a, 0x2e, 255];
         let [white, clay] = [[255; 4], [0xb5, 0x8a, 0x72, 255]];
-        assert_eq!(light.on(lava, true), lava);
+        assert_eq!(light.on(lava, Glowing), lava);
         assert_eq!(
-            light.on([0xfd, 0x78, 0x30, 255], true)[0],
+            light.on([0xfd, 0x78, 0x30, 255], Glowing)[0],
             0xfd,
             "в пределах допуска"
         );
         assert_eq!(
-            light.on([0xfb, 0x7a, 0x2e, 255], true)[0],
+            light.on([0xfb, 0x7a, 0x2e, 255], Glowing)[0],
             63,
             "уже другой цвет"
         );
-        assert_eq!(light.on(clay, true), [45, 28, 34, 255]);
-        // Полупрозрачное не светится, белый котик ночью серый.
-        assert_eq!(light.on([255, 255, 255, 120], true), [64, 51, 77, 120]);
-        assert_eq!(light.on(white, true), white);
-        assert_eq!(light.on(white, false), [64, 51, 77, 255]);
+        assert_eq!(light.on(clay, Glowing), [45, 28, 34, 255]);
+        // Полупрозрачное не светится, белый котик ночью серый, а окна домов горят.
+        assert_eq!(light.on([255, 255, 255, 120], Glowing), [64, 51, 77, 120]);
+        assert_eq!(light.on(white, Glowing), white);
+        assert_eq!(light.on(white, Plain), [64, 51, 77, 255]);
+        assert_eq!(light.on(clay, Lit), clay);
     }
 
     #[test]
@@ -159,7 +241,7 @@ mod tests {
         for glow in glow_colors() {
             let byte = |part: f32| (part * 255.).round() as u8;
             let color = [byte(glow.r), byte(glow.g), byte(glow.b), 255];
-            assert_eq!(light.on(color, true), color);
+            assert_eq!(light.on(color, Glowing), color);
         }
     }
 }

@@ -5,9 +5,10 @@
 use crate::{
     canvas::{Canvas, Draw, Rect},
     catalog::Rgba,
-    math::{round, sqrt, Vec2},
+    math::{round, sin, sqrt, Vec2},
 };
 use alloc::{vec, vec::Vec};
+use core::f64::consts::FRAC_PI_2;
 
 /// Картинка RGBA, точки по строкам (`Image.FORMAT_RGBA8`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,6 +37,18 @@ impl Image {
         if let Some(i) = self.index(x, y) {
             self.pixels[i] = color.bytes();
         }
+    }
+
+    /// Та же картинка, повёрнутая на четверть по часовой стрелке.
+    pub fn turned(&self) -> Self {
+        let mut turned = Self::new(self.height, self.width);
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let to = x * self.height + self.height - 1 - y;
+                turned.pixels[to as usize] = self.pixels[(y * self.width + x) as usize];
+            }
+        }
+        turned
     }
 
     pub fn get(&self, x: i32, y: i32) -> Rgba {
@@ -107,6 +120,20 @@ pub trait Grid {
         self.block((left, top), (right, bottom), color);
     }
 
+    /// Тот же прямоугольник из чисел GDScript.
+    fn bar(&mut self, x: f64, y: f64, w: f64, h: f64, color: Rgba) {
+        let [x, y, w, h] = [x, y, w, h].map(|side| side as f32);
+        Grid::rect(self, Rect::new(x, y, w, h), color);
+    }
+
+    /// Прямоугольники целыми точками вокруг одного места: сдвиг, ширина, высота и цвет.
+    fn bars(&mut self, (x, y): (i32, i32), bars: &[(i32, i32, i32, i32, Rgba)]) {
+        for &(dx, dy, w, h, color) in bars {
+            let (left, top) = (x + dx, y + dy);
+            self.block((left, top), (left + w - 1, top + h - 1), color);
+        }
+    }
+
     /// Точка закрашена, если внутри её середина.
     fn polygon(&mut self, points: &[Vec2], color: Rgba) {
         let rows = points.iter().map(|p| p.y());
@@ -160,6 +187,32 @@ pub trait Grid {
                 error += dx;
                 y += step_y;
             }
+        }
+    }
+
+    /// Ломаная в одну точку толщиной.
+    fn polyline(&mut self, points: &[Vec2], color: Rgba) {
+        for pair in points.windows(2) {
+            self.line(pair[0], pair[1], color, 1);
+        }
+    }
+
+    /// Дуга от угла до угла из `count` отрезков.
+    fn arc(
+        &mut self,
+        center: Vec2,
+        radius: f64,
+        (from, to): (f64, f64),
+        count: i32,
+        color: Rgba,
+        width: i32,
+    ) {
+        let point = |i: i32| {
+            let turn = from + (to - from) * (f64::from(i) / f64::from(count));
+            center + Vec2::new(sin(turn + FRAC_PI_2), sin(turn)) * radius
+        };
+        for i in 0..count {
+            self.line(point(i), point(i + 1), color, width);
         }
     }
 
