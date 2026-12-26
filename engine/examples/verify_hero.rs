@@ -177,7 +177,7 @@ fn main() -> io::Result<()> {
                 hp: input.double()?,
                 air: input.double()?,
             };
-            hero.step(&space, |_, _| false, &traits, keys, 1. / 60.);
+            hero.step(&space, &(), &traits, keys, 1. / 60.);
             let actual = Look {
                 position: hero.position,
                 velocity: hero.velocity,

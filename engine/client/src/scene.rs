@@ -2,6 +2,7 @@
 //! в `paint.rs`, что нарисовано поверх — в `hud.rs`, окно рюкзака — в `bag.rs`, куда мир
 //! пишется — в `worlds.rs`.
 mod bag;
+mod climb;
 mod hud;
 mod light;
 mod paint;
@@ -13,6 +14,7 @@ mod words;
 
 use crate::{atlas, Action, HEIGHT, PHONE, TAP, WIDTH};
 use bag::Window;
+use climb::Climb;
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center, Space},
@@ -130,6 +132,7 @@ pub(crate) struct Scene {
     /// То, что стоит за клетками.
     behind: Canvas,
     sights: Sights,
+    climb: Climb,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     sparks: Sparks,
@@ -189,6 +192,7 @@ impl Scene {
             seams: Vec::new(),
             behind: Canvas::default(),
             sights,
+            climb: Climb::default(),
             crosses: Canvas::default(),
             sparks: Sparks::new(0),
             fireworks: Fireworks::new(0),
@@ -480,7 +484,7 @@ impl Scene {
 
     /// Что клавиши, мышь и пальцы значат для котика.
     fn read_input(&mut self, held: impl Fn(Action) -> bool, press: Press) -> Input {
-        let keys = Keys {
+        let mut keys = Keys {
             left: held(Action::Left),
             right: held(Action::Right),
             up: held(Action::Up),
@@ -489,6 +493,9 @@ impl Scene {
             jump: held(Action::Jump),
             sprint: held(Action::Sprint),
         };
+        if PHONE {
+            keys = self.climb.thumb(&self.world.hero, keys);
+        }
         // Палец поворачивает постройку и с киркой в лапе, а рядом с тенью бьёт её.
         let digs = PHONE && self.tool == Tool::Dig;
         let prey = self.prey(press.at).filter(|_| digs);
@@ -567,6 +574,7 @@ impl Scene {
         if let Some(words) = self.sights.read(hero) {
             self.announce(words);
         }
+        self.climb.watch(&self.world.hero);
         if let Some(words) = self.news() {
             self.say(&words);
         }

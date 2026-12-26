@@ -14,6 +14,7 @@ mod dawn;
 mod explore;
 mod farm;
 mod garden;
+mod ground;
 mod hear;
 mod kitchen;
 mod phantom;
@@ -54,7 +55,7 @@ use threat::Threat;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
-    body::{cell_of, Space},
+    body::cell_of,
     brew::Book,
     catalog::{
         balance::{
@@ -64,9 +65,9 @@ use crate::{
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
-    flora,
     godot::Variant,
     hero::{Hero, Keys, Traits, MAX_AIR},
+    houses::Ledges,
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
@@ -77,7 +78,7 @@ use crate::{
     rng::Rng,
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
-    worldgen::{yard, Cell, Place, PlantKind, Terminal, World},
+    worldgen::{Cell, Place, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
 
@@ -199,6 +200,8 @@ pub struct GameWorld {
     scout: explore::Scout,
     /// На последнем шаге карта открылась с макушки Большого дерева.
     pub vista: bool,
+    /// Уступы домов, по которым лазает котик.
+    ledges: Vec<Ledges>,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Что постройки сделали сами на последнем шаге.
@@ -464,6 +467,7 @@ impl GameWorld {
             spawn,
             catalog,
             home: land.seed,
+            ledges: Ledges::of(&land),
             land,
             cells,
             buildings,
@@ -525,34 +529,6 @@ impl GameWorld {
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
     }
 
-    /// Стоит ли над лагерем Большое дерево.
-    pub fn yard_stands(&self) -> bool {
-        yard_stands(&self.land, &self.cells)
-    }
-
-    /// Видимые куски лианы по её номеру: сдвиг от верха и длина (`World.liana_runs`). Без своего
-    /// дерева лианы нет. Последняя в списке висит у ствола Большого дерева.
-    pub fn liana_runs(&self, number: usize) -> Vec<(i32, i32)> {
-        let liana = &self.land.lianas[number];
-        let held = match liana.anchor {
-            Some(tree) => self.plants[tree].alive,
-            None => number + 1 < self.land.lianas.len() || self.yard_stands(),
-        };
-        if held {
-            flora::runs(&self.cells, liana)
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Клетки мира для тех, кто по ним ходит.
-    pub(crate) fn space(&self) -> Space<'_> {
-        Space {
-            catalog: &self.catalog,
-            tiles: self.cells.tiles(),
-        }
-    }
-
     /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему, ходят
     /// тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
@@ -563,7 +539,7 @@ impl GameWorld {
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
-        self.walk(input.keys);
+        self.walk(input);
         if self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
@@ -608,41 +584,6 @@ impl GameWorld {
         self.reply = self.touch(Cell { x, y }, input.touch);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
-        }
-    }
-
-    /// Ход котика.
-    fn walk(&mut self, keys: Keys) {
-        self.hero.recover(&self.traits, STEP);
-        let alive = !self.hero.is_dead();
-        if alive {
-            self.tire(keys.sprint);
-        }
-        let Self {
-            hero,
-            traits,
-            catalog,
-            cells,
-            buildings,
-            land,
-            ..
-        } = self;
-        let tiles = cells.tiles();
-        let space = Space { catalog, tiles };
-        let built = |x, y| buildings.iter().any(|b| b.cell == Cell { x, y });
-        hero.go(
-            &space,
-            built,
-            |x, y| is_soft(land, cells, x, y),
-            traits,
-            keys,
-            STEP,
-        );
-        self.check_life();
-        if alive {
-            let runs = keys.sprint && !self.traits.exhausted;
-            self.hero.rustle(runs, STEP);
-            self.ear.follow(&self.hero, runs);
         }
     }
 
@@ -836,27 +777,6 @@ impl GameWorld {
             self.beam_lights.push(self.lights.add(light));
         }
     }
-}
-
-fn yard_stands(land: &World, cells: &Cells) -> bool {
-    yard::stands(land.camp, land.biome, |x, y| cells.tile(x, y))
-}
-
-/// Мягко ли сюда падать: под Большим деревом лежит листва (`World.yard_soft`), а улица Мурграда
-/// в пещере и нора разведчика выстланы мхом (`village_soft`).
-fn is_soft(land: &World, cells: &Cells, x: i32, y: i32) -> bool {
-    /// Крона от ствола и слой листвы под настилом лагеря, клеток.
-    const CROWN: i32 = 17;
-    const LEAVES: i32 = 2;
-    const STREET: i32 = 52;
-    let mossy = land.village.as_ref().is_some_and(|village| {
-        let street = village.place == Place::Deep && y == village.cell.y;
-        village.burrow.contains(x, y) || street && (x - village.cell.x).abs() <= STREET
-    });
-    let ground = usize::try_from(x).ok().and_then(|x| land.surface.get(x));
-    let shaded = (x - land.camp.x).abs() <= CROWN
-        && ground.is_some_and(|&ground| y <= i32::from(ground) + LEAVES);
-    mossy || shaded && yard_stands(land, cells)
 }
 
 fn read_grates(file: &Variant) -> Vec<(Cell, f64)> {
