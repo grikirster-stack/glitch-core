@@ -210,6 +210,74 @@ fn own_far_chest_sends_the_missing_cargo() {
 }
 
 #[test]
+fn parcel_brings_what_is_missing_once_a_day() {
+    let mut world = yard();
+    let store = chest(&mut world, 1);
+    world.purse.fish = Some(100);
+    cells(&mut world, store)[0] = Stack::new(Item::STONE, 20);
+    live(&mut world, 0.5);
+    // Десять камней стоят пять рыбок, а те, что в рюкзаке, котик донесёт сам.
+    assert_eq!(world.parcel_price(Item::STONE), Some(30));
+    give(&mut world, Item::STONE, 25);
+    assert_eq!(world.parcel_size(Item::STONE), 35);
+    assert_eq!(
+        world.parcel_price(Item::STONE),
+        Some(18),
+        "17,5 рыбок — это 18"
+    );
+    let item = Item::STONE;
+    let parcel = |count, spilled| Answer::Parcel {
+        item,
+        count,
+        spilled,
+    };
+    assert_eq!(world.buy_cargo(item), Some(parcel(35, false)));
+    assert_eq!(count(&mut world, store, item), 55);
+    assert_eq!(world.purse.fish, Some(82));
+    let words = parcel(35, false).words(&world);
+    assert_eq!(words, "Посылка пришла на склад: Камень ×35. Груз 0/7.");
+    assert_eq!(world.parcel_price(item), None, "остальное в рюкзаке");
+
+    // Вторая в тот же день не придёт, и память об этом хранит файл.
+    assert_eq!(world.buy_cargo(Item::LOG), Some(Answer::Spent));
+    let file = encode(&world.save());
+    let mut copy = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    copy.purse.fish = Some(82);
+    live(&mut copy, 0.5);
+    assert_eq!(copy.buy_cargo(Item::LOG), Some(Answer::Spent));
+    copy.clock.day += 1;
+    assert!(matches!(
+        copy.buy_cargo(Item::LOG),
+        Some(Answer::Parcel { count: 30, .. })
+    ));
+    assert_eq!(copy.purse.fish, Some(82 - 18));
+}
+
+#[test]
+fn parcel_is_refused_without_fish_or_chests() {
+    let mut world = yard();
+    world.purse.fish = Some(17);
+    assert_eq!(world.buy_cargo(Item::LOG), Some(Answer::NoChests));
+    let store = chest(&mut world, 1);
+    let poor = Answer::Poor {
+        price: 18,
+        have: 17,
+    };
+    assert_eq!(world.buy_cargo(Item::LOG), Some(poor));
+    assert_eq!(world.purse.fish, Some(17));
+    // Чего нет в списке, того не продают.
+    assert_eq!(world.buy_cargo(Item::CLAW_PICK_IRON), None);
+
+    // На складе тесно — остаток приходит прямо в рюкзак.
+    world.purse.fish = Some(18);
+    cells(&mut world, store).fill(Stack::new(Item::PANEL, 1));
+    let answer = world.buy_cargo(Item::LOG).unwrap();
+    assert!(matches!(answer, Answer::Parcel { spilled: true, .. }));
+    assert_eq!(world.bag.count_of(Item::LOG), 30);
+    assert_eq!(world.purse.fish, Some(0));
+}
+
+#[test]
 fn cat_hears_once_that_a_line_is_covered() {
     let mut world = yard();
     chest(&mut world, 1);

@@ -4,7 +4,7 @@ extends SceneTree
 ## В каждом мире котика ставят на землю, под землю и к постройкам, рядом с ним — тени и ниндзя, а в
 ## лапу дают блок, постройку, ведро или звёздочку. Палец касается точек вокруг него: рядом, за стеной
 ## и дальше, чем достают лапы. Настоящий TouchControls отвечает, что он копнёт или ударит
-## (dig_target) и куда поставит (place_target).
+## (dig_target) и куда поставит (place_target). А GamePad — куда смотрит правый стик геймпада (aim).
 ## Сверяет engine/examples/verify_touch.rs.
 ##
 ##   python3 -B tools/engine_check.py touch
@@ -13,6 +13,8 @@ const OUTPUT := "res://engine/target/touch.bin"
 const WORLDS := [["meadow", 31337], ["city", 31337], ["snow", 4242], ["mushroom", 12345], ["mountains", 5], ["hell", 2]]
 const SPOTS := 60
 const TAPS := 32
+## Столько раз на каждом месте наклоняют стик.
+const TILTS := 12
 ## Палец — не дальше стольких точек от котика: лапы достают на 89,6.
 const AWAY := 130.0
 const BUILDINGS: Array[String] = ["Lever", "Mirror", "Chest", "SignalLamp", "Prism", "Burner", "Sensor"]
@@ -49,7 +51,7 @@ func _run() -> void:
 	root.add_child(_touch)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	_file = FileAccess.open(OUTPUT, FileAccess.WRITE)
-	for number: int in [WORLDS.size(), SPOTS, TAPS]:
+	for number: int in [WORLDS.size(), SPOTS, TAPS, TILTS]:
 		_file.store_16(number)
 	for place: Array in WORLDS:
 		_rng.seed = hash(place)
@@ -58,6 +60,8 @@ func _run() -> void:
 			_stand(spot)
 			for tap in TAPS:
 				_tap()
+			for tilt in TILTS:
+				_tilt()
 	var ok := _file.get_error() == OK
 	_file.close()
 	print("Палец: клеток %d, врагов %d, растений %d, мимо %d" % _found)
@@ -130,6 +134,25 @@ func _tap() -> void:
 	_file.store_8(int(loose))
 	_answer(_touch.dig_target(_hero, tap, loose))
 	_answer(_touch.place_target(_hero, tap))
+
+
+## Стик наклонили, а курок удара держат или нет. Кнопки и оси — настоящими событиями геймпада.
+func _tilt() -> void:
+	var stick := Vector2.from_angle(_rng.randf_range(0.0, TAU)) * _rng.randf_range(0.0, 1.0)
+	var strikes := _rng.randi_range(0, 1) == 1
+	_hero.facing = 1 if _rng.randi_range(0, 1) == 1 else -1
+	for axis: Array in [[JOY_AXIS_RIGHT_X, stick.x], [JOY_AXIS_RIGHT_Y, stick.y],
+			[JOY_AXIS_TRIGGER_RIGHT, 1.0 if strikes else 0.0]]:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = axis[0]
+		motion.axis_value = axis[1]
+		Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	GamePad._frame = -1
+	_vector(stick)
+	_file.store_8(int(strikes))
+	_file.store_8(int(_hero.facing > 0))
+	_vector(GamePad.aim(_hero.global_position, _hero.facing))
 
 
 func _around(reach: float) -> Vector2:

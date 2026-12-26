@@ -138,7 +138,7 @@ impl Scene {
     /// Что в выбранной строке. Подпись над рядом влезает только на телефоне.
     pub(super) fn draw_orders(&self, canvas: &mut Canvas) {
         let plan = self.plan();
-        let touch = self.device == Device::Touch;
+        let phone = self.phone;
         let Area(x, y, wide, _) = plan.note;
         let (first, second, color) = match self.order(self.window.row) {
             Some(order) => {
@@ -156,10 +156,10 @@ impl Scene {
                 let name = self.world.catalog.item_name(order.item);
                 (name, format!("{whose} {lies} из {count}"), color)
             }
-            None if touch => ("Нажми на ячейку", "выбери вещь".into(), DIM),
+            None if phone => ("Нажми на ячейку", "выбери вещь".into(), DIM),
             None => ("Нажми, выбери", "вещь".into(), DIM),
         };
-        if touch {
+        if phone {
             let Area(left, top, ..) = plan.order;
             canvas.label(left, top - plan.tall() - 3, plan.big, "Что держать", CHEST);
             let words = format!("{first}: {second}");
@@ -210,10 +210,10 @@ impl Scene {
 
     /// Подсказка о строке: что заказано и сколько уже лежит или как заказать.
     pub(super) fn order_tip(&self, row: usize) -> Vec<(String, u32)> {
-        let act = if self.device == Device::Touch {
-            "Тап"
-        } else {
-            "Клик"
+        let act = match self.device {
+            Device::Touch => "Тап",
+            Device::Keys if !self.window.steered => "Клик",
+            _ => "Enter",
         };
         let Some(order) = self.order(row) else {
             let how = "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя";

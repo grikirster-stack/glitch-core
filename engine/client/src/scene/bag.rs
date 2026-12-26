@@ -5,6 +5,7 @@ mod board;
 mod draw;
 mod orders;
 mod sample;
+mod steer;
 
 use super::Scene;
 use crate::{
@@ -229,6 +230,8 @@ enum Finger {
 #[derive(Default)]
 pub(super) struct Window {
     pub open: bool,
+    /// Окно водят рамкой: стрелками или крестовиной.
+    steered: bool,
     book: Book,
     /// Выбранная строка заказа.
     row: usize,
@@ -261,9 +264,10 @@ impl Scene {
     }
 
     fn plan(&self) -> &'static Plan {
-        match self.device {
-            Device::Touch => &THUMBS,
-            Device::Keys => &DESK,
+        if self.phone {
+            &THUMBS
+        } else {
+            &DESK
         }
     }
 
@@ -278,6 +282,7 @@ impl Scene {
     fn end_touch(&mut self) {
         self.fingers.drop_all();
         self.tapped.1 = 0;
+        self.window.steered = false;
     }
 
     /// Открыть рюкзак, а с клеткой — и сундук в ней.
@@ -319,8 +324,7 @@ impl Scene {
             .map(|i| (Spot::Cell(Slot::Bag(i)), plan.bag(bag.hotbar(), i)))
             .collect();
         spots.push((Spot::Close, plan.close));
-        let touch = self.device == Device::Touch;
-        if touch {
+        if self.phone {
             spots.push((Spot::Look, plan.look));
         }
         if world.opened().is_some() {
@@ -336,7 +340,7 @@ impl Scene {
             if window.sends {
                 spots.push((Spot::Send, plan.send));
             }
-            if touch {
+            if self.phone {
                 // Списку рядом с сундуком места нет.
                 spots.push((Spot::Shift, plan.shift));
                 return spots;
@@ -388,14 +392,18 @@ impl Scene {
             }
             // Палец мог начать листать: строку нажмём, когда его отпустят.
             Some(Spot::Line(_)) if touch => self.window.drag = Some((at.1, 0)),
-            Some(Spot::Section(section)) => {
-                (self.window.section, self.window.first) = (section, 0);
-            }
+            Some(Spot::Section(section)) => self.open_section(section),
             Some(Spot::Look) if self.world.hand.is_empty() => self.point(Finger::Look),
             Some(Spot::Shift) => self.point(Finger::Move),
             Some(Spot::Order(row)) => self.press_order(row),
             Some(spot @ (Spot::Less | Spot::More)) => self.step_order(spot == Spot::More),
             spot => self.act(|scene| scene.press_spot(spot, second, quick)),
+        }
+    }
+
+    fn open_section(&mut self, section: Option<Section>) {
+        if std::mem::replace(&mut self.window.section, section) != section {
+            self.window.first = 0;
         }
     }
 
@@ -531,7 +539,7 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
-        if !self.window.open {
+        if !self.window.open || self.sample.is_some() {
             return;
         }
         let spot = self.spot();

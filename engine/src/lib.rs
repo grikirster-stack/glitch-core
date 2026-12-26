@@ -76,6 +76,7 @@ pub mod sound;
 
 // Миры и профиль из версии на Godot.
 pub mod godot;
+pub mod keymap;
 pub mod legacy_save;
 pub mod profile;
 

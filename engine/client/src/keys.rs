@@ -1,0 +1,124 @@
+//! Подписи клавиш. Слова игры написаны для обычных клавиш и мыши, а игрок видит то, что у него под
+//! лапами: играет геймпадом — его кнопки (`GamePad.relabel`), переставил действие на другую
+//! клавишу — её (`KeyMap.relabel`).
+use crate::screen::Device;
+use mur_glitch_core::keymap::{Keymap, SHIFT};
+
+/// Чем играют и куда игрок переставил клавиши.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Labels {
+    pub device: Device,
+    pub keys: Keymap,
+}
+
+/// Кнопка геймпада вместо этой клавиши. У остальных клавиш кнопки нет, их подпись остаётся.
+fn button(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "E" => "X",
+        "X" => "R3",
+        "Q" => "B",
+        "W" => "↑",
+        "S" => "↓",
+        "A" => "←",
+        "D" => "→",
+        "M" => "Start",
+        "пробел" | "Пробел" | "Enter" => "A",
+        "ЛКМ" => "RT",
+        "ПКМ" => "LT",
+        "Shift+ЛКМ" => "Y",
+        _ => return None,
+    })
+}
+
+/// Клавиша, на которой действие теперь. `None` — его не двигали.
+fn moved(key: &str, keys: &Keymap) -> Option<&'static str> {
+    const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let usual = match (key, key.as_bytes()) {
+        ("пробел" | "Пробел", _) => b' ',
+        (_, &[letter @ b'A'..=b'Z']) => letter,
+        _ => return None,
+    };
+    let now = keys.physical(usual);
+    let name = match now {
+        SHIFT => "Shift",
+        b'A'..=b'Z' => &LETTERS[usize::from(now - b'A')..][..1],
+        _ => "Пробел",
+    };
+    (now != usual).then_some(name)
+}
+
+impl Labels {
+    fn swap(&self, key: &str) -> Option<&'static str> {
+        match self.device {
+            Device::Gamepad => button(key),
+            Device::Keys => moved(key, &self.keys),
+            Device::Touch => None,
+        }
+    }
+
+    /// Клавиша, как её назвать сейчас.
+    pub fn key(&self, usual: &'static str) -> &'static str {
+        self.swap(usual).unwrap_or(usual)
+    }
+
+    /// Строка с нынешними подписями. Латинские E, X или Q в русских словах — всегда клавиши.
+    pub fn line(&self, words: &str) -> String {
+        let is_key = |ch: char| ch.is_alphanumeric() || ch == '+';
+        let mut line = String::new();
+        let mut rest = words;
+        while !rest.is_empty() {
+            let skipped = rest.find(is_key).unwrap_or(rest.len());
+            line.push_str(&rest[..skipped]);
+            rest = &rest[skipped..];
+            let word = rest.find(|ch| !is_key(ch)).unwrap_or(rest.len());
+            line.push_str(self.swap(&rest[..word]).unwrap_or(&rest[..word]));
+            rest = &rest[word..];
+        }
+        line
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mur_glitch_core::{godot::ConfigFile, profile::Profile};
+
+    fn labels(device: Device, keys: &str) -> Labels {
+        let text = format!("[access]\nkeys={keys}\n");
+        let keys = Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap()).keys;
+        Labels { device, keys }
+    }
+
+    #[test]
+    fn a_gamepad_reads_its_own_buttons_and_nothing_else_changes() {
+        let words = "Сундук. E - открыть, X - забрать";
+        assert_eq!(labels(Device::Keys, "{}").line(words), words);
+        let pad = labels(Device::Gamepad, "{}");
+        assert_eq!(pad.line(words), "Сундук. X - открыть, R3 - забрать");
+        assert_eq!(
+            pad.line("W и S - лезть по лиане, пробел - спрыгнуть"),
+            "↑ и ↓ - лезть по лиане, A - спрыгнуть"
+        );
+        assert_eq!(
+            pad.line("Shift+ЛКМ - переложить. ПКМ - одну. Сигнал ×2"),
+            "Y - переложить. LT - одну. Сигнал ×2"
+        );
+    }
+
+    #[test]
+    fn moved_keys_are_named_at_once_and_only_on_the_keyboard() {
+        // E и X поменялись местами, прыжок ушёл на Shift, а бег — на пробел.
+        let swapped = r#"{"use": 88, "take": 69, "jump": 4194325, "run": 32}"#;
+        let keys = labels(Device::Keys, swapped);
+        assert_eq!(
+            keys.line("Сундук. E - открыть, X - забрать"),
+            "Сундук. X - открыть, E - забрать"
+        );
+        assert_eq!(keys.line("Пробел - выпрыгнуть"), "Shift - выпрыгнуть");
+        let click = "Shift+ЛКМ - переложить";
+        assert_eq!(keys.line(click), click, "стопки кладёт сам Shift, а не бег");
+        assert_eq!([keys.key("E"), keys.key("W")], ["X", "W"]);
+        let touch = labels(Device::Touch, swapped);
+        assert_eq!(touch.line("Маяк. E - прожектор"), "Маяк. E - прожектор");
+    }
+}

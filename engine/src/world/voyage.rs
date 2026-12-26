@@ -3,6 +3,7 @@
 //! ночь — в [`siege`], кабина и перелёт придут следом.
 
 mod cargo;
+mod shop;
 mod siege;
 mod words;
 
@@ -106,6 +107,21 @@ pub enum Answer {
     /// Туда пока нельзя.
     Shut(Biome),
     Course(Biome),
+    /// Посылка сегодня уже была.
+    Spent,
+    /// Не хватает рыбок.
+    Poor {
+        price: u32,
+        have: i64,
+    },
+    /// Груз успели донести, и посылка не понадобилась.
+    Unsold,
+    /// Пришла посылка. `spilled` — на склад влезло не всё.
+    Parcel {
+        item: Item,
+        count: u32,
+        spilled: bool,
+    },
 }
 
 /// Котолёт на площадке.
@@ -143,6 +159,8 @@ pub struct Voyage {
     /// Где котики уже были: туда маршрут открыт.
     pub visited: Vec<Biome>,
     pub flights: i64,
+    /// В какой день пришла посылка за рыбок: больше одной в день не присылают.
+    bought: Option<i64>,
     /// Край, который выбрали сами. Без него летят в следующий по цепочке.
     target: Option<Biome>,
     /// Доска, которая считает склад. Остальные — запасные.
@@ -181,6 +199,7 @@ impl Voyage {
         Self {
             visited: Vec::from([here]),
             flights: 0,
+            bought: None,
             target: None,
             board: None,
             cargo: Vec::new(),
@@ -218,6 +237,7 @@ impl Voyage {
         Self {
             visited,
             flights: file.int("flights", 0),
+            bought: Some(file.int("bought_day", -1)).filter(|&day| day >= 0),
             target: land(file.text("target", "")),
             rocket,
             ..Self::new(here)
@@ -240,6 +260,9 @@ impl Voyage {
         file.set("fuel", rocket.map_or(0.0, |rocket| rocket.fuel));
         file.set("rocket_hp", rocket.map_or(SHIELD, |rocket| rocket.hp));
         file.set("loaded_for", name(rocket.and_then(|rocket| rocket.hold)));
+        if let Some(day) = self.bought {
+            file.set("bought_day", day);
+        }
     }
 
     /// Доля бака.

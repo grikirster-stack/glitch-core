@@ -1,7 +1,9 @@
 //! Окно доски склада: сколько груза собрано, куда летим и большая кнопка
 //! (scripts/ui/storage_panel.gd). Правила и слова — engine/src/world/voyage.rs.
 use super::{
+    super::words::rocket as words,
     draw::{self, DIM, PAPER, TEXT, WARN},
+    steer::nearest,
     Area, Scene,
 };
 use crate::{
@@ -12,6 +14,7 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     body::center,
+    catalog::Item,
     terrain::Biome,
     world::{Answer, Line, STEP},
     worldgen::Cell,
@@ -23,6 +26,8 @@ const REACH: f64 = 90.;
 const TOLD: f64 = 4.;
 /// Кнопка только что сложила груз и сменила надпись: второй щелчок подряд построил бы котолёт.
 const PAUSE: f64 = 0.7;
+/// Столько секунд цена ждёт второго нажатия: первое только спрашивает.
+const ASKED: f64 = 5.;
 
 /// Кнопке «Груз на склад» больше нечего отправить.
 pub(super) const SENT: &str = "Всё нужное складу отсюда уже уехало.";
@@ -31,7 +36,13 @@ const EDGE: u32 = 0xf29e52;
 const GOOD: u32 = 0x73e680;
 const BAR: u32 = 0xf2bf4d;
 const BUTTON: u32 = 0xd9523d;
+const SHUT: u32 = 0x4d4d57;
 const NOTE: u32 = 0xffd98c;
+/// Ценник, он же после первого нажатия, и рыбка на нём.
+const PRICE: u32 = 0x2f5a66;
+const SURE: u32 = 0x33804a;
+const GOLD: u32 = 0xffb859;
+const FISH: [u8; 5] = [0b0111001, 0b1111111, 0b1111110, 0b1111111, 0b0111001];
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
 struct Sheet {
@@ -39,9 +50,10 @@ struct Sheet {
     big: i32,
     frame: Area,
     close: Area,
-    /// Первая строка груза и шаг строк.
+    /// Первая строка груза, шаг строк и ширина ценника у её края.
     line: Area,
     step: i32,
+    tag: i32,
     back: Area,
     next: Area,
     /// Что там, куда летим, и что ответила доска.
@@ -56,6 +68,7 @@ static THUMBS: Sheet = Sheet {
     close: Area(542, 4, 90, 34),
     line: Area(8, 46, 372, 38),
     step: 41,
+    tag: 64,
     back: Area(392, 46, 40, 40),
     next: Area(592, 46, 40, 40),
     story: (392, 96),
@@ -69,6 +82,7 @@ static DESK: Sheet = Sheet {
     close: Area(563, 47, 15, 15),
     line: Area(64, 72, 290, 26),
     step: 29,
+    tag: 38,
     back: Area(370, 72, 22, 22),
     next: Area(554, 72, 22, 22),
     story: (370, 104),
@@ -79,6 +93,17 @@ impl Sheet {
     /// Рассказ справа, по строкам.
     fn rows(&self, words: &str) -> Vec<String> {
         wrap(words, (self.button.2 / text::width("О", self.big)) as usize)
+    }
+
+    /// Строка груза с этим номером, а у её правого края — ценник.
+    fn line(&self, row: usize) -> Area {
+        let Area(x, y, wide, tall) = self.line;
+        Area(x, y + row as i32 * self.step, wide, tall)
+    }
+
+    fn tag(&self, row: usize) -> Area {
+        let Area(x, y, wide, tall) = self.line(row);
+        Area(x + wide - self.tag, y + 1, self.tag, tall - 3)
     }
 
     /// Высота стольких строк.
@@ -92,6 +117,8 @@ impl Sheet {
 pub(in crate::scene) struct Board {
     told: (String, f64),
     pause: f64,
+    /// Какую вещь и за сколько рыбок уже спросили.
+    asked: Option<(Item, u32)>,
 }
 
 /// Цвет кружка края на карте (`Biomes.COLORS`).
@@ -110,9 +137,10 @@ fn color(land: Biome) -> u32 {
 
 impl Scene {
     fn desk(&self) -> &'static Sheet {
-        match self.device {
-            Device::Touch => &THUMBS,
-            Device::Keys => &DESK,
+        if self.phone {
+            &THUMBS
+        } else {
+            &DESK
         }
     }
 
@@ -132,14 +160,25 @@ impl Scene {
         if let Some(board) = &mut self.board {
             board.told.1 -= STEP;
             board.pause -= STEP;
+            if board.told.1 <= 0. {
+                board.asked = None;
+            }
         }
+    }
+
+    /// Строка, на ценник которой показывают, вещь и сколько за неё просят.
+    fn tag_at(&self, at: (i32, i32)) -> Option<(Item, u32)> {
+        let lines = self.world.voyage.cargo.iter().enumerate();
+        let mut tags = lines.filter(|&(row, _)| self.desk().tag(row).holds(at));
+        let item = tags.next()?.1.item;
+        Some((item, self.world.parcel_price(item)?))
     }
 
     pub(super) fn press_board(&mut self) {
         let (sheet, at) = (self.desk(), self.cursor());
         let turns = [(sheet.back, -1), (sheet.next, 1)];
         let turn = turns.into_iter().find(|(area, _)| area.holds(at));
-        let outside = self.device == Device::Keys && !sheet.frame.holds(at);
+        let outside = !self.phone && !sheet.frame.holds(at);
         if sheet.close.holds(at) || outside {
             self.board = None;
         } else if let Some((_, step)) = turn {
@@ -150,6 +189,45 @@ impl Scene {
             self.chirp(1.2);
         } else if sheet.button.holds(at) {
             self.push_button();
+        } else if let Some((item, price)) = self.tag_at(at) {
+            self.push_tag(item, price);
+        }
+    }
+
+    /// Ценник: первое нажатие спрашивает, второе подряд покупает. Цена сменилась — спросит снова.
+    fn push_tag(&mut self, item: Item, price: u32) {
+        let refusal = self.world.parcel_refusal(price);
+        let Some(board) = &mut self.board else {
+            return;
+        };
+        let sure = board.asked == Some((item, price));
+        board.asked = None;
+        if refusal.is_some() {
+            self.tell_board(refusal);
+        } else if sure {
+            let answer = self.world.buy_cargo(item);
+            self.tell_board(answer);
+        } else {
+            board.asked = Some((item, price));
+            let name = self.world.catalog.item_name(item);
+            let count = self.world.parcel_size(item);
+            let words = words::parcel(name, count, price);
+            board.told = (words, ASKED);
+            self.chirp(1.2);
+        }
+    }
+
+    /// Рамка на шаг: большая кнопка, стрелки над ней и крестик.
+    pub(super) fn steer_board(&mut self, way: (i32, i32)) {
+        let (sheet, at) = (self.desk(), self.cursor());
+        let places = [sheet.button, sheet.back, sheet.next, sheet.close].map(|area| (area, area));
+        let now = places.iter().find(|(area, _)| area.holds(at));
+        let next = match now.filter(|_| self.window.steered) {
+            Some(&(from, _)) => nearest(from, way, places),
+            None => Some(places[0]),
+        };
+        if let Some((area, _)) = next {
+            self.point_to(area);
         }
     }
 
@@ -199,34 +277,43 @@ impl Scene {
 
     pub(super) fn draw_board(&self, canvas: &mut Canvas, board: &Board) {
         let sheet = self.desk();
-        let touch = self.device == Device::Touch;
         let Area(x, y, wide, tall) = sheet.frame;
         canvas.rect(x, y, wide, tall, PAPER);
         canvas.border(x, y, wide, tall, EDGE);
-        let title = if touch {
-            "Склад"
+        let (title, close) = if self.phone {
+            ("Склад", "Закрыть")
         } else {
-            "Склад - груз для котолёта"
+            ("Склад - груз для котолёта", "×")
         };
         canvas.label(x + 8, y + 10, sheet.big, title, TEXT);
-        let close = if touch { "Закрыть" } else { "×" };
         self.draw_push(canvas, sheet.close, close, true);
-        self.draw_cargo(canvas);
+        self.draw_cargo(canvas, board);
         self.draw_course(canvas, board);
-        if !touch {
-            let way = "ЛКМ по стрелкам - куда летим. E - закрыть";
-            canvas.label(x + 8, y + tall - 13, 1, way, DIM);
+        if !self.phone {
+            let way = match self.device {
+                Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть".into(),
+                _ => (self.labels()).line("ЛКМ по стрелкам - куда летим. E - закрыть"),
+            };
+            canvas.label(x + 8, y + tall - 13, 1, &way, DIM);
         }
     }
 
-    /// Строки груза: картинка, имя, полоска и счёт. Собранная — зелёная.
-    fn draw_cargo(&self, canvas: &mut Canvas) {
+    /// Строки груза: картинка, имя, полоска и счёт. Собранная — зелёная, а у неполной ценник.
+    fn draw_cargo(&self, canvas: &mut Canvas, board: &Board) {
         let (world, sheet) = (&self.world, self.desk());
         let (big, icon) = (sheet.big, SIZE * sheet.big);
         let loaded = world.is_loaded();
-        for (row, &Line { item, need, have }) in (0..).zip(&world.voyage.cargo) {
-            let Area(x, top, wide, tall) = sheet.line;
-            let y = top + row * sheet.step;
+        let prices = world.voyage.cargo.iter();
+        let prices: Vec<_> = prices.map(|line| world.parcel_price(line.item)).collect();
+        // Пока продаётся хоть что-то, под ценники у всех строк отдано место.
+        let shop = if prices.iter().any(Option::is_some) {
+            sheet.tag + 6
+        } else {
+            0
+        };
+        for (row, &Line { item, need, have }) in world.voyage.cargo.iter().enumerate() {
+            let Area(x, y, wide, tall) = sheet.line(row);
+            let wide = wide - shop;
             // Груз уже в трюме: сундук к этому мигу пуст, и ноль сбил бы с толку.
             let have = if loaded { need } else { have.min(need) };
             let done = have == need;
@@ -245,7 +332,41 @@ impl Scene {
             canvas.rect(left, under, long, 3, blend(PAPER, 0xffffff, 26));
             let share = long * have as i32 / need.max(1) as i32;
             canvas.rect(left, under, share, 3, if done { GOOD } else { BAR });
+            if let Some(price) = prices[row] {
+                let sure = board.asked == Some((item, price));
+                self.draw_tag(canvas, sheet.tag(row), price, sure);
+            }
         }
+    }
+
+    /// Ценник: сколько рыбок стоит недостающее. Сейчас не купить — он серый.
+    fn draw_tag(&self, canvas: &mut Canvas, area: Area, price: u32, sure: bool) {
+        let big = self.desk().big;
+        let Area(x, y, wide, tall) = area;
+        let live = self.world.parcel_refusal(price).is_none();
+        let hot = self.device == Device::Keys && live && area.holds(self.cursor());
+        let paper = match (live, sure) {
+            (false, _) => SHUT,
+            (true, true) => SURE,
+            (true, false) => PRICE,
+        };
+        let paper = blend(paper, 0xffffff, if hot { 30 } else { 0 });
+        canvas.rect(x, y, wide, tall, paper);
+        canvas.border(x, y, wide, tall, blend(paper, 0xffffff, 90));
+        let price = price.to_string();
+        let (long, fish) = (text::width(&price, big), 7 * big);
+        let left = x + (wide - long - fish) / 2;
+        let ink = if live { TEXT } else { DIM };
+        canvas.label(left, y + (tall - 7 * big) / 2, big, &price, ink);
+        let top = y + (tall - 5 * big) / 2;
+        canvas.symbol(
+            left + long,
+            top,
+            big,
+            &FISH,
+            7,
+            if live { GOLD } else { DIM },
+        );
     }
 
     /// Куда летим, что там и большая кнопка. Ответ доски важнее рассказа о крае.
@@ -290,17 +411,20 @@ impl Scene {
         let sheet = self.desk();
         let Area(x, y, wide, tall) = area;
         let main = area == sheet.button;
-        let hot = self.device == Device::Keys && live && area.holds(self.cursor());
+        let hot = self.is_hot() && area.holds(self.cursor());
         let paper = match (main, live) {
             (true, true) => BUTTON,
-            (true, false) => 0x4d4d57,
+            (true, false) => SHUT,
             _ => 0x2e2e38,
         };
-        let paper = blend(paper, 0xffffff, if hot { 30 } else { 0 });
+        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
         canvas.rect(x, y, wide, tall, paper);
         let edge = if main { 0xffffff } else { EDGE };
         canvas.border(x, y, wide, tall, blend(paper, edge, 120));
         canvas.centred(area, sheet.big, words, if live { TEXT } else { DIM });
+        if hot && self.window.steered {
+            canvas.steered(area);
+        }
     }
 }
 
@@ -502,6 +626,35 @@ mod tests {
         assert_eq!(scene.world.destination(), Some(seen[0]));
         click(&mut scene, DESK.close);
         assert!(!scene.has_window());
+    }
+
+    #[test]
+    fn price_tag_asks_before_it_buys() {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = yard(HOME);
+            scene.fit(STAGE, device);
+            scene.world.purse.fish = Some(20);
+            scene.open_board();
+            // Первая строка — бревно, вторая — камень: на него рыбок не хватает.
+            let [log, stone] = [0, 1].map(|row| scene.desk().tag(row));
+            click(&mut scene, stone);
+            assert!(told(&scene).starts_with("Не хватает рыбок: нужно 40, а у тебя 20."));
+            click(&mut scene, log);
+            assert_eq!(
+                told(&scene),
+                "Нажми ещё раз — придёт Бревно ×30 за 18 рыбок"
+            );
+            assert_eq!(scene.world.purse.fish, Some(20));
+            // Передумал: через пять секунд цена спросит снова.
+            live(&mut scene, ASKED + 0.1);
+            click(&mut scene, log);
+            assert_eq!(scene.world.purse.fish, Some(20));
+            click(&mut scene, log);
+            assert_eq!(scene.world.purse.fish, Some(2));
+            let words = "Посылка пришла на склад: Бревно ×30. Груз 1/7.";
+            assert_eq!(told(&scene), words);
+            assert_eq!(scene.tag_at((log.0 + 1, log.1 + 1)), None);
+        }
     }
 
     #[test]

@@ -110,7 +110,7 @@ impl Scene {
             Nap::Bed => {
                 let how = match self.device {
                     Device::Touch => "прыжок",
-                    Device::Keys => "пробел",
+                    _ => self.labels().key("пробел"),
                 };
                 let rest = (rest / FATIGUE_MAX * 100.) as i32;
                 format!("Отдых {rest} %, {how} — проснуться")
