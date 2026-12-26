@@ -103,7 +103,7 @@ impl Rgba {
     }
 
     /// Светлее при положительном сдвиге, темнее при отрицательном.
-    fn toned(self, tone: f64) -> Self {
+    pub(crate) fn toned(self, tone: f64) -> Self {
         if tone >= 0.0 {
             self.lightened(tone)
         } else {
