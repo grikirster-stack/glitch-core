@@ -4,11 +4,12 @@ pub mod mixer;
 mod synth;
 
 use crate::math::Vec2;
+use crate::state::State;
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
 /// Порядок — из `sfx.gd`: сперва те, что нужны с первой секунды.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Sound {
     Mine,
     Break,
@@ -51,7 +52,7 @@ pub enum Sound {
 }
 
 /// Что сыграть.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Cue {
     pub sound: Sound,
     /// Точка мира. Без неё звук слышен одинаково отовсюду.
@@ -62,7 +63,7 @@ pub struct Cue {
 }
 
 /// Во сколько раз звук выше и быстрее записанного. У отрезка высоту каждый раз берут наугад.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Pitch {
     pub low: f32,
     pub high: f32,

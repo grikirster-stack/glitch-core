@@ -17,6 +17,7 @@ use crate::{
     godot::Dictionary,
     math::Vec2,
     sound::Sound,
+    state::State,
     world::{Omen, Work},
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
@@ -25,7 +26,7 @@ use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 const NO_WORK: i32 = 1000;
 
 /// Что хозяйство помнит о работниках без места и о чём уже сказало хозяину.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Crew {
     /// Работники снятых мест, которым некуда было перейти: хозяин и очередь.
     waiting: Vec<(i64, Vec<Worker>)>,

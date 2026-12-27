@@ -11,6 +11,7 @@ use crate::{
     inventory::Stack,
     math::floor,
     sound::Sound,
+    state::State,
     world::plant::{Breed, Plant},
 };
 use alloc::vec::Vec;
@@ -21,7 +22,7 @@ const LOGS_FOR_FISH: f64 = 8.;
 /// Столько секунд качается крона.
 const SWAY: f64 = 0.6;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Lumber {
     /// К какому дереву он идёт и какое нашлось в последний раз.
     plant: usize,

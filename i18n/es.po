@@ -2527,7 +2527,7 @@ msgstr "Te escribo desde {место}. Desde aquí el tintineo llega más lejos 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Пишу у терминала — {место}. Нас семеро, все сыты, и хвосты у всех трубой."
-msgstr "Escribo en la terminal: {место}. Somos siete, con la panza llena y la cola en alto."
+msgstr "Escribo en el terminal: {место}. Somos siete, con la panza llena y la cola en alto."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2996,7 +2996,7 @@ msgstr "Última página. Alguien golpea bajo la tierra y volamos a ver quién es
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Эту страницу хранит терминал в точке {место}. Увидишь такой же — держи E: там продолжение."
-msgstr "Esta página vive en una terminal de {место}. ¿Ves otra? Mantén E y sigue leyendo."
+msgstr "Esta página vive en un terminal de {место}. ¿Ves otro? Mantén E y sigue leyendo."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -3006,7 +3006,7 @@ msgstr "Me asomé a {тоннель} y vi al doble de {имя_р}: sentado solit
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Я {повесил|повесила} чертёж у терминала. Бери, если пригодится: нам не жалко."
-msgstr "Colgué el plano junto a la terminal. Tómalo si te sirve: no nos importa."
+msgstr "Colgué el plano junto al terminal. Tómalo si te sirve: no nos importa."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd

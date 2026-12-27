@@ -13,6 +13,7 @@ use crate::{
     math::{sin, Vec2},
     night::Shadow,
     sound::Sound,
+    state::State,
     world::{inside, Phantom},
     worldgen::Cell,
 };
@@ -38,7 +39,7 @@ const MEOW: f64 = 2.4;
 const GLOW: f64 = 24.0;
 
 /// Точка следа.
-#[derive(Debug)]
+#[derive(Debug, State)]
 pub struct Dot {
     pub at: Vec2,
     /// Сколько секунд ей уже.
@@ -46,7 +47,7 @@ pub struct Dot {
     light: LightId,
 }
 
-#[derive(Debug)]
+#[derive(Debug, State)]
 pub struct RainbowCat {
     pub position: Vec2,
     pub velocity: Vec2,

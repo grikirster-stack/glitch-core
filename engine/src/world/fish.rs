@@ -21,6 +21,7 @@ use crate::{
     cells::WATER_FULL,
     godot::Variant,
     math::floor,
+    state::State,
     worldgen::{Area, Cell, Lake},
 };
 use alloc::{format, string::String, vec, vec::Vec};
@@ -39,7 +40,7 @@ const LEAP: f64 = 30.;
 const MOST: usize = 256;
 
 /// Водоём и рыба в нём (запись `Game.waters`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Water {
     /// Клетка воды, по которой его узнают.
     pub cell: Cell,
@@ -60,7 +61,7 @@ pub struct Water {
 }
 
 /// Все водоёмы, о которых помнит мир.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Waters {
     pub list: Vec<Water>,
     /// Для какого мира озёра заселены: сид и край.

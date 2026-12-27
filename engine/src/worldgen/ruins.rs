@@ -6,6 +6,7 @@ use super::{clamp, index, Cell, Machine, Terminal, World, CAMP, H, W};
 use crate::catalog::{balance::ELYTRA_RUIN_CHANCE, Item};
 use crate::inventory::Stack;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::tile::*;
 use alloc::{vec, vec::Vec};
 
@@ -79,7 +80,7 @@ const LOOT: [[(Item, i32, i32); 6]; 7] = [
 ];
 
 /// Комната занимает столбцы cx ± half, стальной пол лежит в ряду floor.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Ruin {
     pub cx: i32,
     pub half: i32,

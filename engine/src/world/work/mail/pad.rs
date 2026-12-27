@@ -11,6 +11,7 @@ use super::{
 use crate::{
     catalog::balance::{MAIL_FLY_TIME, MAIL_STOCK_CELLS, MAIL_TILL},
     sound::Sound,
+    state::State,
     world::{
         building::{is_fair_neighbor, Chest},
         power::tick,
@@ -26,7 +27,7 @@ const LOOKS: f64 = 0.5;
 const ROUNDS: i32 = 4;
 
 /// Что мешает площадке работать (`MailPad.Why`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Service {
     Works,
     NoChest,
@@ -38,7 +39,7 @@ pub enum Service {
 }
 
 /// Строка доски: заказ с нынешней ценой и что о нём видно.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Offer {
     pub parcel: Parcel,
     /// Уже лежит в сундуках рядом.
@@ -50,7 +51,7 @@ pub struct Offer {
 }
 
 /// Почтовая площадка. Почту она показывает такой, какой видела её в последний взгляд.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Pad {
     pub owner: Option<i64>,
     pub nick: String,

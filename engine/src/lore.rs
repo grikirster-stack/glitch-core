@@ -10,6 +10,7 @@ pub use tales::{
 };
 
 use crate::rng::Rng;
+use crate::state::State;
 use alloc::{format, string::String, vec::Vec};
 
 const SALT: i64 = 0x4c4f_5245;
@@ -90,6 +91,35 @@ pub struct Cat {
     pub female: bool,
 }
 
+/// Имя, фамилия и позывной — из списков выше, в снимок идут их номера.
+impl State for Cat {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.female.write(out);
+        let names = if self.female { &NAMES_F } else { &NAMES_M };
+        let words: [(&[&str], _); 3] = [
+            (names, self.name),
+            (&SURNAMES, self.surname),
+            (&CALLSIGNS, self.callsign),
+        ];
+        for (list, word) in words {
+            let number = list.iter().position(|&known| known == word);
+            out.push(number.expect("слово из списка") as u8);
+        }
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        let female = bool::read(input)?;
+        let names = if female { &NAMES_F } else { &NAMES_M };
+        let mut word = |list: &[&'static str]| list.get(usize::from(u8::read(input)?)).copied();
+        Some(Self {
+            name: word(names)?,
+            surname: word(&SURNAMES)?,
+            callsign: word(&CALLSIGNS)?,
+            female,
+        })
+    }
+}
+
 impl Cat {
     pub fn full_name(&self) -> String {
         let end = if self.female { "а" } else { "" };
@@ -134,6 +164,7 @@ impl Cat {
     }
 }
 
+#[derive(State)]
 pub struct Lore {
     pub crew: [Cat; 7],
     /// У этого котика завелась тень-двойник.

@@ -2,20 +2,27 @@ extends RefCounted
 ## Координаты полянки считаются от середины грядки. На узком экране
 ## камера идёт за героем, кнопки и касания используют тот же сдвиг.
 const Cats = preload("res://scripts/ui/meeting_cats.gd")
+const Mood = Cats.Mood
 const Ship = preload("res://scripts/ui/meeting_ship.gd")
 const MeetingSky = preload("res://scripts/ui/meeting_sky.gd")
 const Ink = preload("res://scripts/ui/answer_sky.gd")
 const X := [-196, -142, -88, 55, 104, 153, 202]
+# От середины цветка до кончика мордочки оставляем зазор для лепестков.
+# Справа котёнок меньше ростом, ему можно встать чуть ближе.
+const FLOWER_X := 2.0
+const KITTEN_X := FLOWER_X + 16.0
 const GOLD := Ink.GOLD
 const PAPER := Ink.PAPER
 var _ship := Ship.new()
 var _sky := MeetingSky.new()
 var reply := 0.0
+var voice := 0.0
+var duet := false
 
 
 static func stop_at(seat: int) -> float:
 	if seat < 0:
-		return -12.0
+		return FLOWER_X - 18.0
 	return X[seat] + (22.0 if seat < 3 else -22.0)
 
 
@@ -35,7 +42,7 @@ static func _origin(room: Rect2, x: float) -> Vector2:
 
 
 static func place_at(room: Rect2, seat: int, x: float) -> Vector2:
-	return _origin(room, x) + Vector2(6.0 if seat < 0 else float(X[seat]), -16) * _zoom(room)
+	return _origin(room, x) + Vector2(FLOWER_X if seat < 0 else float(X[seat]), -16) * _zoom(room)
 
 
 static func near(room: Rect2, pos: Vector2, x: float) -> int:
@@ -76,7 +83,8 @@ func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float
 		var talking := spot == seat
 		var face := 1 if x >= X[seat] else -1
 		_shadow(c, at, z)
-		Cats.draw(c, seat, at, z, face, false, talking or flight > 0.0, t)
+		var smile := Mood.HAPPY if flight > 0.0 or (talking and arrived) else Mood.NONE
+		Cats.draw(c, seat, at, z, face, false, talking or flight > 0.0, t, smile)
 		var glint := at - Vector2(0, (42 + sin(t * 2.5 + seat)) * z)
 		c.draw_circle(glint, z * 7, Color(Ink.INK, 0.64))
 		RollCallFx.star(c, glint, hue, z * (7.0 if talking else 4.4))
@@ -84,19 +92,23 @@ func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float
 			c.draw_arc(glint, 9.0 * z, 0.0, TAU, 28, PAPER, 1.5)
 		elif not UI.touch_on and z >= 2.0:
 			Ink._label(c, Rect2(glint + Vector2(5 * z, -10), Vector2(18, 20)), str(seat + 1), UI.FONT.small, PAPER)
-	var kitty := o + Vector2(16, 1) * z
+	var kitty := o + Vector2(KITTEN_X, 1) * z
 	_shadow(c, kitty, z * 0.68)
-	Cats.draw(c, -2, kitty, z, -1, false, spot == -1, t)
+	var singing := voice > 0.0 and spot == -1
+	var mood := Mood.SHINE if bloom > 0.0 and bloom < 1.0 else Mood.NONE
+	if reply > 0.0:
+		mood = Mood.WOW
+	Cats.draw(c, -2, kitty, z, -1, false, spot == -1, t, Mood.SING if singing else mood)
 	if flight <= 0.0:
 		var hero := o + Vector2(x, 6.0) * z
 		_shadow(c, hero, z)
 		var face := 1 if stop_at(spot) > x else -1
 		if arrived:
 			face = -1 if spot >= 0 and spot < 3 else 1
-		Cats.draw(c, -1, hero, z, face, not arrived, false, t)
+		Cats.draw(c, -1, hero, z, face, not arrived, false, t, Mood.SING if singing and duet else mood)
 		if spot >= 0 or not arrived:
 			RollCallFx.star(c, hero - Vector2(0, 38.0 * z), GOLD, 3 * z)
-	_garden(c, o + Vector2(2, 8) * z, z, bloom, mask, t)
+	_garden(c, o + Vector2(FLOWER_X, 8) * z, z, bloom, mask, t)
 
 
 static func _shadow(c: Control, at: Vector2, z: float) -> void:

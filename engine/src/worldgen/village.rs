@@ -5,6 +5,7 @@ use super::house::House;
 use super::{Area, Cell, Sign, World, H, W};
 use crate::math::Vec2;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::tile::*;
 use alloc::{string::ToString, vec::Vec};
 
@@ -14,6 +15,7 @@ const STREET: (i32, i32) = (-34, 38);
 /// Фонарь висит на столько рядов выше земли.
 pub(super) const LANTERN: i32 = 3;
 
+#[derive(State)]
 pub struct Village {
     pub place: Place,
     /// Середина улицы, ряд травы.
@@ -45,6 +47,7 @@ impl Village {
 }
 
 /// Дом на своём месте. cell — левый нижний угол корпуса, ряд пола.
+#[derive(State)]
 pub struct Lot {
     pub cell: Cell,
     pub house: House,
@@ -65,7 +68,7 @@ impl Lot {
 }
 
 /// Столбик фонаря стоит на земле, кронштейн смотрит вправо (1) или влево (-1).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Lamp {
     pub post: Cell,
     pub side: i32,
@@ -74,7 +77,7 @@ pub struct Lamp {
 }
 
 /// Лиана свисает на len клеток вниз от верхней.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Liana {
     pub top: Cell,
     pub len: i32,

@@ -4,6 +4,9 @@ extends Node2D
 
 signal died
 
+const CatReactions = preload("res://scripts/core/cat_reactions.gd")
+var reactions := CatReactions.new()
+
 const SIZE: Vector2 = Vector2(12.0, 22.0)
 ## Коробка тела героя сейчас: у котика — SIZE, у мышки (мышиное зелье, ADR-029, этап К2) —
 ## MOUSE_SIZE: в щель в одну клетку мышка проходит, котик — нет. Середина коробки —
@@ -250,6 +253,15 @@ func take_team_share() -> bool:
 	return true
 
 
+## Эффекты над настоящим героем и его сетевым изображением используют
+## уже известные состояния. В домике под декорациями тоже может быть пруд.
+func _react(delta: float) -> void:
+	if sleeping or transformed() or not Avatar.is_cat(look):
+		reactions.reset()
+	else:
+		reactions.tick(delta, not indoors() and in_water())
+
+
 func _physics_process(delta: float) -> void:
 	if server_ghost:
 		_ghost_tick()
@@ -270,6 +282,7 @@ func _physics_process(delta: float) -> void:
 		_mix_tick(delta)
 		_prank_tick(delta)
 		_net_puppet_tick(delta)
+		_react(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
 		return
@@ -380,6 +393,7 @@ func _physics_process(delta: float) -> void:
 	_update_shake(dt)
 
 	_handle_input(dt)
+	_react(dt)
 	OnScreen.redraw_once(self)
 
 
@@ -6671,6 +6685,7 @@ func _empulse() -> void:
 	var roar: bool = roars()   # в смеси тирекс (§ 26): голос у рыка свой (TrexRoar)
 	var voice: int = mix_voice()
 	if voice == 0:
+		reactions.pulse()
 		_sfx_here("power", -8.0)
 		_fx(NetCodec.Fx.RING_EMP, global_position)
 	else:
@@ -9687,6 +9702,7 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	var stun: float = 0.0 if cause == "fall" else HIT_STUN
 	if stun > 0.0:
 		_stun = stun
+		reactions.dizzy()
 	_hit_flash = HIT_FLASH
 	_shake = HIT_SHAKE
 	_feedback_hit(knock, stun)
@@ -9810,6 +9826,7 @@ func unbury() -> void:
 
 ## Респаун в капсуле на базе: полное здоровье, короткая неуязвимость.
 func respawn_at(pos: Vector2) -> void:
+	reactions.reset()
 	global_position = pos
 	vel = Vector2.ZERO
 	hp = max_hp()
@@ -9911,6 +9928,10 @@ func _draw() -> void:
 	if is_lizard() and not lizard_blinks():
 		_draw_lizard()
 		return
+	# Прядки рисуются за котиком, искры поверх него. Не меняем общую
+	# позу и не рисуем поверх зелья в момент, когда оно мигает.
+	var cat_fx := reactions if not GlitchFx.calm and sleep_anim <= 0.0 and not sleeping \
+			and not tired() and not transformed() and Avatar.is_cat(look) else null
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	# Сон: котик лежит на боку — тот же рисунок, повёрнутый на четверть оборота
@@ -9937,11 +9958,15 @@ func _draw() -> void:
 			shifted = true
 		if has_elytra():
 			_draw_elytra(lay)
+	if cat_fx != null and ride == 0 and cat_fx.charge > 0.0:
+		cat_fx.behind(self, lay, look, facing)
 	Avatar.draw(self, lay, look, {"flash": _hit_flash / HIT_FLASH, "breath": _breath,
 			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow,   # в Снегу — ушанка и варежки (BiomeStyle)
 			"stitch": _chest_runs,   # свой рисунок из ателье
 			"hat_stitch": _hat_runs,   # и шапка (ADR-010, А4)
 			"amb": SkyBackdrop.ambient(Game.daylight()) if chest_light != 0 else Color.WHITE})   # нитки света не темнеют
+	if cat_fx != null and ride == 0:
+		cat_fx.front(self, lay, look, facing, _breath, _hit_flash / HIT_FLASH)
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
@@ -11217,6 +11242,7 @@ func _rent_saved() -> Array:
 
 
 func load_state(d: Dictionary) -> void:
+	reactions.reset()
 	_team_at = -INF
 	_team_dir = 0.0
 	global_position = d.get("pos", global_position)
@@ -11838,6 +11864,8 @@ func net_on_hit(knock: Vector2, stun: float) -> void:
 	vel += knock
 	_hit_flash = HIT_FLASH
 	_stun = maxf(_stun, stun)
+	if stun > 0.0:
+		reactions.dizzy()
 	_shake = HIT_SHAKE
 	UI.flash_damage()
 
@@ -11959,6 +11987,9 @@ func net_apply_own(d: Dictionary) -> void:
 	var new_hp: float = float(d["hp"]) * max_hp()
 	if absf(new_hp - hp) > 0.01:
 		hp = new_hp
+	# Импульс считает хост. Новую вспышку у себя узнаём по началу перезарядки,
+	# а не по общему кольцу, которое может принадлежать соседу или сирене.
+	var previous_cd := emp_cd
 	emp_cd = float(d["emp_cd"])
 	if (flags & NetCodec.OF_STUN) != 0:
 		_stun = maxf(_stun, 1.0 / float(Net.TICK_HZ))
@@ -11976,6 +12007,10 @@ func net_apply_own(d: Dictionary) -> void:
 		if camera != null:
 			camera.reset_smoothing()
 	var now_dead: bool = (flags & NetCodec.OF_DEAD) != 0
+	if not now_dead and not dead and not d.has("correction") and not transformed() and not sleeping \
+			and previous_cd < 0.25 and emp_cd > emp_max * 0.75 \
+			and (Game.net_world == null or not Game.net_world.entering()):
+		reactions.pulse()
 	if now_dead and not dead:
 		dead = true
 		riding = -1
@@ -11985,6 +12020,7 @@ func net_apply_own(d: Dictionary) -> void:
 		queue_redraw()
 		died.emit()
 	elif dead and not now_dead:
+		reactions.reset()
 		dead = false
 		_stun = 0.0
 		net_respawned.emit()
@@ -12024,6 +12060,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	var was_dead: bool = dead
 	dead = (flags & NetCodec.PF_DEAD) != 0
 	if dead != was_dead:
+		reactions.reset()
 		queue_redraw()
 	net_sprint = (flags & NetCodec.PF_SPRINT) != 0
 	if (flags & NetCodec.PF_HIT) != 0 and _hit_flash <= 0.0:

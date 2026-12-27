@@ -9,6 +9,7 @@ use crate::{
     hero::Feats,
     math::{floor, round},
     sound::{Cue, Sound},
+    state::State,
 };
 use alloc::{string::String, vec};
 
@@ -20,7 +21,7 @@ const HOLD: i64 = 3000;
 const NICK: usize = 10;
 
 /// Чем кончился заезд.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Run {
     /// Прыжком во столько клеток.
     Jump(f64),
@@ -31,14 +32,14 @@ pub enum Run {
 }
 
 /// Рекорд, поставленный на последнем шаге: клетки или км/ч.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Best {
     Jump(i32),
     Speed(i32),
 }
 
 /// Что помнит табло. Рядом с каждым числом — ник.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Records {
     /// Самый длинный прыжок, клетки. Ноль — никто ещё не прыгал.
     pub jump: (f64, String),

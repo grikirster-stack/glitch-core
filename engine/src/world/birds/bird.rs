@@ -12,6 +12,7 @@ use crate::{
     math::{ceil, cos, sin, Vec2},
     path::Paths,
     rng::Rng,
+    state::State,
     terrain::{HEIGHT, WIDTH},
     world::STEP,
     worldgen::Cell,
@@ -50,7 +51,7 @@ const WAY_EXTRA: i32 = 48;
 const ROOF_LOOK: i32 = 40;
 
 /// Чем птица занята.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Flight {
     Circle,
     Swoop,
@@ -61,7 +62,7 @@ pub enum Flight {
 }
 
 /// Круг над котиком. Стены рядом делают его уже.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, State)]
 struct Ring {
     /// Где на круге ведущая точка, радианы.
     phase: f64,
@@ -111,7 +112,7 @@ impl Ring {
 }
 
 /// Дорога в обход стен, от цели к птице.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 struct Way {
     cells: Vec<Cell>,
     /// Сколько клеток от цели ещё впереди.
@@ -158,7 +159,7 @@ impl Way {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, State)]
 pub struct Bird {
     pub position: Vec2,
     pub velocity: Vec2,

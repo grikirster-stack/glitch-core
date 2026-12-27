@@ -15,6 +15,7 @@ use crate::{
     math::Vec2,
     paws::{Hands, REACH},
     sound::Sound,
+    state::State,
     terrain::{
         tile::{AIR, DIRT, GRASS, MOSS, SAND},
         Biome,
@@ -42,7 +43,7 @@ const FOUNTAIN: i32 = -48;
 const POOL: (f64, f64) = (40.0, 48.0);
 
 /// Что запомнят о котике дерево, которое он посадил, и его могилка.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Sower {
     /// ДНК с нашивки и окраса, [`dna::of`]. Без нашивки 0.
     pub dna: i64,
@@ -53,7 +54,7 @@ pub struct Sower {
 }
 
 /// Почему семечко здесь не посадить. Слова для игрока подбирает клиент.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Barren {
     /// Сажают в пустую клетку над землёй.
     Filled,
@@ -72,7 +73,7 @@ pub enum Barren {
 }
 
 /// Что на последнем шаге случилось с растением под этим номером.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Tended {
     /// Срублено, рядом лежит столько семечек.
     Felled {
@@ -85,7 +86,7 @@ pub enum Tended {
 }
 
 /// Чем растение ответило на клавишу E.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Picked {
     /// Плоды ещё зреют.
     Unripe,

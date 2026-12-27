@@ -11,6 +11,7 @@ use crate::{
     math::round,
     paws::REACH,
     sound::Sound,
+    state::State,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -23,7 +24,7 @@ const PYLON_REACH: f64 = 64.;
 const MAST: i32 = 3;
 
 /// Что на последнем шаге вышло с канаткой. Слова и звук — дело клиента.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Lift {
     /// Котик в гондоле.
     Boarded,

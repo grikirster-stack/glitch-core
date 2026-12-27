@@ -9,12 +9,13 @@ use crate::{
         Item,
     },
     math::Vec2,
+    state::State,
     world::fish::Water,
 };
 use alloc::vec::Vec;
 
 /// Чего не хватает.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub(in crate::world) enum Lack {
     /// Сундука у рабочего места: складывать некуда.
     Chest,

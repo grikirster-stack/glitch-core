@@ -15,6 +15,7 @@ use crate::{
     math::Vec2,
     room::Thing,
     sound::Sound,
+    state::State,
     worldgen::{Cell, PlantKind},
 };
 
@@ -85,7 +86,7 @@ pub struct Target {
 }
 
 /// Что вышло. Слова, звук и окна — дело клиента.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Reply {
     /// Дверь открылась или закрылась, постройка переключилась.
     Switched(Cell),
@@ -155,7 +156,7 @@ pub enum Tap {
 }
 
 /// Клавиша E от нажатия до отпускания.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Key {
     held: bool,
     /// Нажатие уже сработало: до отпускания оно не откроет сундук рядом.

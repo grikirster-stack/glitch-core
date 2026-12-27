@@ -6,6 +6,7 @@ use super::plants::PlantKind;
 use crate::canvas::Rect;
 use crate::houses::roofs;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::Biome;
 use alloc::{format, string::String, vec, vec::Vec};
 
@@ -14,7 +15,7 @@ const C: f64 = 16.0;
 const FLOOR1: i32 = 4;
 const FLOOR2: i32 = 3;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Kind {
     Elder,
     Smith,
@@ -43,7 +44,7 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Roof {
     Gable,
     Steep,
@@ -58,7 +59,7 @@ pub enum Roof {
 }
 
 /// Блок стен. Столбцы и ряды в клетках, правый и верхний края не входят.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Block {
     pub cols: (i32, i32),
     pub rows: (i32, i32),
@@ -103,7 +104,7 @@ impl Block {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Window {
     pub x: f32,
     pub y: f32,
@@ -112,7 +113,7 @@ pub struct Window {
     pub size: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Chimney {
     pub x: f64,
     pub width: f64,
@@ -121,7 +122,7 @@ pub struct Chimney {
 }
 
 /// Участок сбоку от дома. Столбцы считаем от левого края корпуса.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Garden {
     /// Слева -1, справа 1.
     pub side: i32,
@@ -133,7 +134,7 @@ pub struct Garden {
     pub tulip_seed: u32,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct House {
     pub kind: Kind,
     /// Номер в VillageHouse.STYLES, по нему выбираются краски.

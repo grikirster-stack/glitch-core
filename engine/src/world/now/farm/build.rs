@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     catalog::{
-        balance::{WORK_CHEST_CELLS, WORM_DEPTH},
+        balance::{STATUE_COST, WORK_CHEST_CELLS, WORM_DEPTH},
         Item, Machine as Kind,
     },
     lore::CAMP,
@@ -38,14 +38,23 @@ pub(super) enum Offer {
 }
 
 /// По кругу, от простого к дорогому.
-const QUEUE: [Offer; 7] = [
+const QUEUE: [Offer; 8] = [
     Offer::School,
     Offer::Build(Item::WORK_ROD),
     Offer::Camp,
     Offer::Build(Item::STALL),
+    Offer::Build(Item::STATUE),
     Offer::Build(Item::WORK_BASKET),
     Offer::Build(Item::MAIL_PAD),
     Offer::Ruin,
+];
+
+/// От постамента до радуги. Индекс — уже отлитая ступень.
+const CAST: [&str; STATUE_COST.len()] = [
+    "Отлей памятник",
+    "Перелей памятник в серебро",
+    "Перелей памятник в золото",
+    "Сделай памятник радужным",
 ];
 
 /// Слиток, его руда и что с ними делать.
@@ -82,6 +91,7 @@ fn make_words(item: Item) -> [&'static str; 2] {
         Item::BUCKET => ["Сделай ведро", "Из руды — слитки, из слитков — ведро"],
         Item::WORK_ROD => ["Сделай удочку", "Удочка — из брёвен и медного слитка"],
         Item::STALL => ["Сделай прилавок", about],
+        Item::STATUE => ["Сделай памятник", about],
         Item::WORK_BASKET => ["Сделай корзину", about],
         _ => ["Сделай почтовую площадку", about],
     }
@@ -91,6 +101,7 @@ fn put_words(item: Item) -> &'static str {
     match item {
         Item::WORK_ROD => "Поставь удочку у озера",
         Item::STALL => "Поставь прилавок у базы",
+        Item::STATUE => "Поставь памятник у базы",
         Item::WORK_BASKET => "Поставь корзину у деревьев",
         _ => "Поставь почтовую площадку у базы",
     }
@@ -116,6 +127,7 @@ impl Memory {
             Offer::School => world.school_step(),
             Offer::Camp => world.terminal_step(false),
             Offer::Ruin => world.terminal_step(true),
+            Offer::Build(Item::STATUE) => world.statue_step(false),
             Offer::Build(item) if world.has_built(item) => None,
             // Рецепт прилавка открывает первое поручение жителя, а рецепт удочки — медный слиток: к ним
             // карточка ведёт сама.
@@ -211,7 +223,7 @@ impl GameWorld {
         let shown = terminals.iter().filter(|terminal| {
             is_camp(terminal) != is_ruin && (!is_ruin || self.below(terminal.cell) <= WORM_DEPTH)
         });
-        let base = self.base();
+        let base = self.base_mark();
         let cells = shown.map(|terminal| terminal.cell);
         cells.min_by_key(|&cell| away(cell, base))
     }
@@ -221,12 +233,53 @@ impl GameWorld {
         y - self.land.grass(x)
     }
 
+    /// В очереди достаточно цены отливки. Вне очереди зовём с двойным запасом,
+    /// но уже начатое дело продолжается, пока рыбок хватает на следующий шаг.
+    pub(super) fn statue_step(&self, early: bool) -> Option<Step> {
+        let fish = self.purse.fish?;
+        let spare = if early { 2 } else { 1 };
+        let item = Item::STATUE;
+        if fish < i64::from(STATUE_COST[0]) * spare || !self.can_craft(item) {
+            return None;
+        }
+        // Первая своя незаконченная фигура в порядке постройки. Если все
+        // радужные, не предлагаем второй памятник и не ведём к чужому.
+        let mut finished = false;
+        for (i, building) in self.buildings.iter().enumerate() {
+            let Some(s) = self.statue(i).filter(|s| s.mine()) else {
+                continue;
+            };
+            let level = usize::from(s.level);
+            let Some(&price) = STATUE_COST.get(level) else {
+                finished = true;
+                continue;
+            };
+            if fish < i64::from(price) * spare {
+                return None;
+            }
+            let detail =
+                format!("Стоит {price}, а в кошельке у тебя {fish}. Снимешь — рыбки вернутся");
+            let mut card = Card::new(CAST[level], item, Some(middle(building.cell)))
+                .titled("Памятник тебе")
+                .told(detail);
+            // HUD Godot открывает рецепт по ключу «Сделай…», даже у радужной отливки.
+            if CAST[level].starts_with("Сделай") {
+                card.make = Some(item);
+            }
+            return Some(Step::new(card, READY + 1 + i32::from(s.level)));
+        }
+        if finished {
+            return None;
+        }
+        self.build_step(item)
+    }
+
     /// Собрать сырьё, сделать постройку и поставить её на место.
     fn build_step(&self, item: Item) -> Option<Step> {
         let at = match item {
-            Item::WORK_ROD => middle(self.fish_lake(self.base())?),
+            Item::WORK_ROD => middle(self.fish_lake(self.base_mark())?),
             Item::WORK_BASKET => trunk(self.fruit_tree()?),
-            _ => middle(self.base()),
+            _ => middle(self.base_mark()),
         };
         let step = if self.bag.count_of(item) > 0 {
             let card = Card::new(put_words(item), item, Some(at));
@@ -236,7 +289,12 @@ impl GameWorld {
         } else {
             self.make_thing(item)?
         };
-        Some(step.toward(item, "Хозяйство"))
+        let title = if item == Item::STATUE {
+            "Рыбок хватает на памятник"
+        } else {
+            "Хозяйство"
+        };
+        Some(step.toward(item, title))
     }
 
     /// Ближайшее к клетке дикое озеро, где клюёт: клетка у его воды. Лужа двора — тоже.
@@ -249,7 +307,7 @@ impl GameWorld {
 
     /// Ближайшее к базе плодовое дерево: у него корзине и место.
     fn fruit_tree(&self) -> Option<&Plant> {
-        let base = middle(self.base());
+        let base = middle(self.base_mark());
         let bears = |plant: &&Plant| {
             let fruit = plant.kind.breed().fruit != Item::NONE;
             fruit && plant.kind.is_tree() && plant.is_grown(self.clock.seconds)
@@ -292,6 +350,7 @@ impl GameWorld {
         };
         match part {
             Item::LOG => return gather("Собери брёвна", self.near_tree()),
+            Item::STONE => return gather("Накопай камня", None),
             Item::FLOWER => return gather("Собери цветы", Some(self.source_plant(part)?)),
             _ => {}
         }

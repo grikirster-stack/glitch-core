@@ -4,6 +4,14 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[dependencies]
+mur-glitch-derive = { path = "derive" }
+
 [workspace]
-members = ["client"]
+members = ["client", "derive"]
 resolver = "2"
+
+# Паника сама называет файл и строку. С полной отладкой каждая из 175 программ весит 100 МБ
+# вместо 20, и сборка ждёт диск. Понадобится отладчик — CARGO_PROFILE_DEV_DEBUG=2.
+[profile.dev]
+debug = false

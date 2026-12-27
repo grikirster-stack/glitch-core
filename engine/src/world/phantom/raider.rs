@@ -7,6 +7,7 @@ use crate::{
     math::{move_toward, Vec2},
     night::Shadow,
     rng::Rng,
+    state::State,
     world::{raid::ground::LEAP, GameWorld},
     worldgen::Cell,
 };
@@ -25,7 +26,7 @@ const SUNK: f64 = 2.0;
 /// С какого расстояния от середины уступа прыгать: ближе в него упрётся голова.
 const TAKE_OFF: core::ops::RangeInclusive<f64> = 13.0..=18.0;
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 pub(super) struct Raider {
     /// Сколько секунд уже грызла. Отогнали — счёт стоит, вернулась — грызёт дальше.
     gnawed: f64,

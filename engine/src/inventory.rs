@@ -3,10 +3,11 @@
 //! игрока, расстояние до сундука и его замок проверяет тот, кто зовёт.
 
 use crate::catalog::{Catalog, Item, ItemSet, Known, Recipe};
+use crate::state::State;
 use alloc::vec::Vec;
 
 /// Стопка предметов. Пустая ячейка — EMPTY.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Stack {
     pub item: Item,
     pub count: u32,
@@ -164,7 +165,7 @@ pub enum CraftCheck {
 
 /// Рюкзак героя. Первые hotbar ячеек — хотбар. Ячейки от open и дальше заперты,
 /// туда не кладут, но то, что в них лежит со старого сохранения, можно забрать.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Inventory {
     pub slots: [Stack; Self::SIZE],
     hotbar: usize,

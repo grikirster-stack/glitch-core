@@ -10,6 +10,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     lore::{letter_title, note_words, Page, Tales, LETTER_COUNT, PARTS},
+    state::State,
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -17,7 +18,7 @@ use alloc::{format, string::String, vec::Vec};
 /// Записка терминала — от сида края и номера главы.
 const NOTE: i64 = 0x4E4F_5445;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Diary {
     /// Номера страниц по порядку чтения, как в файле: страницу новее этой версии игра сохранит.
     read: Vec<i64>,
@@ -26,7 +27,7 @@ pub struct Diary {
 }
 
 /// Что рассказал терминал.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Told {
     /// Глава дневника или кусочек письма.
     Page(Page),

@@ -189,7 +189,7 @@ func _radio() -> void:
 	_start("post_radio")
 	_tap("ryzh")
 	_tap("probe","012")
-	_tap("glass","1")
+	_glass_with_full_bag()
 	m.on_tick(0)
 	# Crafting leaves an actual item, then the player places it in the empty socket.
 	var crafted := true
@@ -226,6 +226,24 @@ func _radio() -> void:
 	_tap("crew","0")
 	_tap("manifest")
 	ok("глава связи пройдена после обеих расшифровок",m.result==Mission.Result.WON)
+
+
+## Рюкзак полон — стекло из посылки ложится у лап, а не пропадает: из него делают зеркало.
+func _glass_with_full_bag() -> void:
+	var stone: Array[int] = []   # ячейки, которые занял сценарий
+	for i in player.inv.open:
+		if player.inv.get_slot(i).is_empty():
+			player.inv.slots[i] = ItemStack.new(IDs.I.STONE,99)
+			stone.append(i)
+	var had: int = player.inv.count_of(IDs.I.GLASS)
+	_tap("glass","1")
+	var heap: ItemEntity = ItemEntity.near(player,IDs.I.GLASS,3)
+	ok("рюкзак полон — стекло из посылки ждёт у лап", heap != null and player.inv.count_of(IDs.I.GLASS) == had, "было %d" % had)
+	for i in stone:
+		player.inv.slots[i] = ItemStack.new()
+	if heap != null:
+		heap.queue_free()
+		player.inv.add(IDs.I.GLASS,1)   # подобрал
 
 
 func _tow(key: String) -> void:

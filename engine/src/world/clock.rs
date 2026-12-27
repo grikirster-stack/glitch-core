@@ -4,12 +4,13 @@ use crate::catalog::balance::{
     COLLECTOR_MIN_DAYLIGHT, DAY_LENGTH, DUSK_START, NIGHT_END, NIGHT_START, PLAY_CYCLE, PLAY_DAY,
     PLAY_DUSK, PLAY_LIGHT, PLAY_NIGHT,
 };
+use crate::state::State;
 
 /// Один шаг симуляции, секунды.
 pub const STEP: f64 = 1.0 / 60.0;
 
 /// Как идут часы.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Pace {
     /// День, сумерки и ночь — каждый своей длины.
     #[default]
@@ -21,7 +22,7 @@ pub enum Pace {
 }
 
 /// Три положения кнопки после «идёт само» (`Creative.CLOCK_TIMES`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum FixedTime {
     Morning,
     Day,
@@ -53,7 +54,7 @@ impl Pace {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Clock {
     /// Доля суток.
     pub time: f64,

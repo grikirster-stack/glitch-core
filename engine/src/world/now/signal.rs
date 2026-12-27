@@ -201,7 +201,7 @@ impl GameWorld {
     pub(super) fn burner_card(&self) -> Card {
         let count = |item| self.bag.count_of(item);
         let (stone, clay) = (count(Item::STONE), count(Item::CLAY));
-        let base = Some(middle(self.base()));
+        let base = Some(middle(self.base_mark()));
         if count(Item::BURNER) > 0 {
             Card::new("Поставь горелку у базы", Item::BURNER, base)
         } else if stone >= STONE && clay >= CLAY {

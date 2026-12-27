@@ -27,6 +27,7 @@ use crate::{
     godot::Dictionary,
     math::{ceil, floor, round},
     rng::Rng,
+    state::State,
     terrain::Biome,
     world::quests::local,
 };
@@ -55,7 +56,7 @@ fn wants(land: Biome) -> [(Item, u32); 3] {
 }
 
 /// Заказ: какому краю, что, сколько и за сколько рыбок.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Parcel {
     pub to: Biome,
     pub item: Item,
@@ -64,7 +65,7 @@ pub struct Parcel {
 }
 
 /// Почта хозяйства, одна на все площадки (`Mail.state`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub(super) struct Mail {
     /// На какой день составлены заказы. −1 — площадки ещё не было.
     day: i64,

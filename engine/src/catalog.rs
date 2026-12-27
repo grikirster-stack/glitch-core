@@ -16,15 +16,16 @@ mod tables;
 
 pub use ids::Machine;
 
+use crate::state::State;
 use crate::terrain::Biome;
 use alloc::{string::String, vec::Vec};
 
 /// Клетка мира. Номер из IDs.T лежит в массиве мира и в сохранении.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, State)]
 pub struct Tile(pub u8);
 
 /// Предмет. Номер из IDs.I лежит в рюкзаках, сундуках и сохранении.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, State)]
 pub struct Item(pub u16);
 
 /// Цвет с точностью Color из Godot.
@@ -273,7 +274,7 @@ pub struct Note {
 }
 
 /// Множество предметов — находки героя, чертежи команды.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct ItemSet([u64; Item::COUNT.div_ceil(64)]);
 
 impl ItemSet {
@@ -322,7 +323,7 @@ impl FromIterator<Item> for ItemSet {
 }
 
 /// Что знают герой и его команда. От этого зависит, какие рецепты открыты.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 pub struct Known {
     /// Побывало в рюкзаке этого героя.
     pub seen: ItemSet,
@@ -354,6 +355,17 @@ pub struct Catalog {
     items: [ItemDef; Item::COUNT],
     recipes: Vec<Recipe>,
     pack_names: Vec<String>,
+}
+
+/// Каталог по краю собирается тот же. Миров со своими блоками (`WorldPack`) в игре ещё нет.
+impl State for Catalog {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.biome.write(out);
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        Biome::read(input).map(Self::new)
+    }
 }
 
 impl Catalog {

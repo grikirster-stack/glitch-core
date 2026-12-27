@@ -14,7 +14,8 @@ extends RefCounted
 ## мир: Game.knock, в сохранении раздел "knock"; файла без него пролог просто ещё не начинался.
 ##
 ## Никто не торопит: ответить можно в любой день и час, три вечера колокольчик зовёт словами, а
-## дальше только звенит. Награда одна — сам росток (по рецепту он стоит двух цветков и фонаря).
+## дальше только звенит; вернулся в мир на другой день — позовёт словами ещё раз. Награда одна — сам
+## росток (по рецепту он стоит двух цветков и фонаря).
 ##
 ## Но и мимо зов не проходит. В записях ребёнка 26.12.2026 стук прозвучал в двух мирах, и ни разу никто не
 ## ответил: два вечера из трёх он отходил от компьютера, а в другом мире жил в сотне клеток от двора и
@@ -113,6 +114,8 @@ var said: int = 0
 var answered: int = 0
 ## Сколько вечеров уже звали словами.
 var calls: int = 0
+## Мир подняли из файла, а на стук ещё не ответили: первый вечер снова зовёт словами. Не сохраняем.
+var _again: bool = false
 ## Кто из жителей уже рассказал свою версию: бит — номер жителя.
 var told: int = 0
 ## День, когда снизу впервые ответили лампе у этого котика (0 — ещё нет): слова об этом звучат раз в
@@ -155,6 +158,7 @@ func reset() -> void:
 	said = 0
 	answered = 0
 	calls = 0
+	_again = false
 	told = 0
 	lamp = 0
 	_lamp_call = -INF
@@ -185,17 +189,20 @@ func tick(delta: float) -> void:
 		_ring_itself()
 
 
-## Сумерки: колокольчик звонит сам. Пока не ответили — ещё и словами, но не больше CALLS вечеров.
+## Сумерки: колокольчик звонит сам. Пока не ответили — ещё и словами, но не больше CALLS вечеров — и по одному
+## после каждой загрузки мира: пока не играли, забылось, что это звенит. В мире ребёнка все три вечера ушли в
+## пустоту ещё в старой версии, и без этого колокольчик там навсегда остался бы немым.
 func _ring_itself() -> void:
 	rang = Game.day_number
 	if state > St.CALLED:
 		_show(Show.SOFT)
 		return
 	state = St.CALLED
-	if calls >= CALLS:
+	if calls >= CALLS and not _again:
 		_show(Show.RING)
 		return
-	calls += 1
+	_again = false
+	calls = mini(calls + 1, CALLS)
 	_show(Show.FIRST if calls == 1 else Show.AGAIN)
 
 
@@ -593,12 +600,16 @@ func _names_step(p) -> Dictionary:
 	return next
 
 
-## Дорога лепестка к лапе: petal уже в рюкзаке — к озеру; раскрылся цветок одного из цветов masks — сорвать; такой
-## лепесток лежит в сундуке у дома — взять. words — подсказки: у озера, у цветка, у сундука.
+## Дорога лепестка к лапе: petal уже в рюкзаке — к озеру; сорвал, а рюкзак полон — лепестки лежат под лапами:
+## освободить место и забрать; раскрылся цветок одного из цветов masks — сорвать; такой лепесток лежит в сундуке у
+## дома — взять. words — подсказки: у озера, у цветка, у сундука.
 func _petal_step(p, petal: int, masks: Array, done: int, words: Array, title: String) -> Dictionary:
 	if petal != 0:
 		return _card("Отнеси лепесток к озеру", Herbarium.petal(petal), World.cell_to_world(Game.star_echo.bank),   # i18n: таблица
 				done + 2, words[0], title)
+	var fallen: ItemEntity = ItemEntity.near_any(p, masks.map(Herbarium.petal), FarmGoal.GROUND_CELLS)
+	if fallen != null:
+		return _card("", fallen.item_id, Vector2.INF, done + 1, "", title).merged(FarmGoal.pick_up(p, fallen, words[2]), true)
 	for m in World.machines.values():
 		var bud: LightBud = m as LightBud
 		if bud != null and is_instance_valid(bud) and masks.has(bud.bloom) and bud.mine(p):
@@ -759,6 +770,7 @@ func load_state(data: Variant) -> void:
 	said = _num(data, "said")
 	answered = _num(data, "answered")
 	calls = _num(data, "calls")
+	_again = state == St.CALLED
 	told = _num(data, "told") & ((1 << THEORIES.size()) - 1)
 	lamp = _num(data, "lamp")
 	_told_before = told

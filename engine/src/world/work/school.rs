@@ -8,6 +8,7 @@ use crate::{
     math::round,
     sort::sort_custom,
     sound::Sound,
+    state::State,
     world::STEP,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -20,14 +21,14 @@ const SHOTS: [i64; 2] = [5, 15];
 const GAP: f64 = 0.45;
 
 /// Напоминание: сколько раз прозвучало и в какую смену в последний раз.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Tip {
     said: u8,
     day: Option<i64>,
 }
 
 /// Праздник двора, пока он идёт: ракеты взлетают по одной над рабочими местами по кругу.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub(in crate::world) struct Feast {
     places: Vec<Cell>,
     /// Его ведёт первая копилка: снимут её — салют кончится.

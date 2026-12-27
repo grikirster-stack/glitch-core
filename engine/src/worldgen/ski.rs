@@ -2,6 +2,7 @@
 
 use super::hidden::HALF;
 use super::{Cell, Machine, Sign, World, CAMP, H, SEA, W};
+use crate::state::State;
 use crate::terrain::tile::*;
 use alloc::{format, string::ToString};
 
@@ -10,7 +11,7 @@ const WIDTH: i32 = 62;
 const TOP: i32 = 16;
 
 /// Нижняя станция в столбце x, пол курорта в ряду floor.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Resort {
     pub x: i32,
     pub floor: i32,

@@ -10,6 +10,7 @@ use crate::hero::{Hero, Traits};
 use crate::inventory::{Inventory, Stack};
 use crate::math::{floor, Vec2};
 use crate::rng::Rng;
+use crate::state::State;
 use alloc::vec::Vec;
 use core::f64::consts::TAU;
 
@@ -37,7 +38,7 @@ pub const KEEP_MAX: usize = 240;
 const GRAVITY: f64 = 900.;
 const BODY: Vec2 = Vec2 { x: 10., y: 10. };
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Drop {
     pub stack: Stack,
     /// Середина вещи вместе с покачиванием.
@@ -65,7 +66,7 @@ pub struct Drop {
     floor_seen: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Event {
     Taken(Stack),
     /// Рюкзак полон, вещь осталась ждать.
@@ -74,6 +75,7 @@ pub enum Event {
     Crumbled(Vec2),
 }
 
+#[derive(State)]
 pub struct Drops {
     pub list: Vec<Drop>,
     /// События последнего шага.

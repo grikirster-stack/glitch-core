@@ -60,6 +60,7 @@ use crate::{
     inventory::{self, Stack},
     math::{round, Vec2},
     sound::Sound,
+    state::State,
 };
 use alloc::{format, string::String, vec::Vec};
 use path::Ground;
@@ -82,7 +83,7 @@ const NICK: usize = 24;
 const SHIFT_MIN: f64 = 20.;
 
 /// Чем работник занят (`Workplace.St`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Duty {
     /// Места никто не занял.
     #[default]
@@ -99,7 +100,7 @@ pub enum Duty {
 }
 
 /// Почему работник стоит (`Workplace.Why`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Why {
     /// Нет рыбки за смену.
     NoPay,
@@ -117,7 +118,7 @@ pub enum Why {
 }
 
 /// Котик на рабочем месте. Имя, звёзды и оплаченная смена ходят с ним с места на место.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Worker {
     /// Номер имени.
     pub name: u8,
@@ -129,7 +130,7 @@ pub struct Worker {
 }
 
 /// Где работник сейчас и как стоит. Это видно в кадре.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Stand {
     /// Ноги, точек от середины места.
     pub at: Vec2,
@@ -153,7 +154,7 @@ const AT_HOME: Stand = Stand {
 };
 
 /// Дело места.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub enum Job {
     Basket(Basket),
     Cart(Cart),
@@ -167,7 +168,7 @@ pub enum Job {
     Stall(Stall),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Workplace {
     /// Кто поставил. `None` — место ничьё.
     pub owner: Option<i64>,
@@ -210,7 +211,7 @@ pub struct Workplace {
 }
 
 /// Сколько секунд этой смены у места был работник и сколько из них он простоял без дела.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 struct Shift {
     day: i64,
     awake: f64,

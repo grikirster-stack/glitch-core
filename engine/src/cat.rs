@@ -10,6 +10,7 @@ use crate::{
     hero::{Hero, SPEED},
     math::Vec2,
     rng::Rng,
+    state::State,
     terrain::{wave, Biome},
 };
 
@@ -115,7 +116,7 @@ const COATS: [Coat; 16] = {
 
 /// Вид котика из профиля: окрас, голова, одёжка и рюкзак по четыре бита (`Profile.Look`).
 /// Незнакомый номер из новой версии рисуется первым вариантом.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, State)]
 pub struct Look(pub u16);
 
 #[derive(Clone, Copy, PartialEq, Eq)]

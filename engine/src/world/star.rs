@@ -10,6 +10,7 @@ use crate::{
     math::Vec2,
     paws::REACH,
     sound::Sound,
+    state::State,
     terrain::{HEIGHT, WIDTH},
 };
 
@@ -35,14 +36,14 @@ const THROW_NOISE: f64 = 20.0;
 const TEACH: f64 = 160.0;
 
 /// Кто бросил звёздочку.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Thrower {
     Hero,
     /// Ниндзя под этим номером.
     Ninja(u32),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Star {
     pub position: Vec2,
     pub velocity: Vec2,

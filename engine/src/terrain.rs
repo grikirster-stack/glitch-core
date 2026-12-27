@@ -8,6 +8,7 @@ pub mod tile;
 
 pub(crate) use self::noise::Value;
 use self::{noise::Noise, tile::*};
+use crate::state::State;
 use crate::{hash, rng::Rng};
 use alloc::{boxed::Box, format, vec, vec::Vec};
 
@@ -15,7 +16,7 @@ pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 180;
 const SEA_LEVEL: usize = 52;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Biome {
     Meadow,
     Snow,
@@ -92,7 +93,7 @@ impl Biome {
 }
 
 /// Набор краёв. По биту на край, в порядке [`Biome::ALL`].
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Lands(pub u8);
 
 impl Lands {
