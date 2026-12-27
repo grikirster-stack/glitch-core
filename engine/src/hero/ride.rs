@@ -24,6 +24,7 @@ impl Hero {
     /// Встать на пол гондолы. `seat` — где там середина тела.
     pub(crate) fn board(&mut self, cabin: i64, seat: Vec2) {
         self.set_flying(false);
+        self.glide = None;
         self.ride = Some(cabin);
         self.position = seat;
         self.velocity = Vec2::default();
@@ -77,8 +78,8 @@ impl Hero {
     /// Шагнул в шахту, где стоит гондола, — оказался в ней, а не пролетел насквозь.
     pub(super) fn drop_in(&mut self, ground: &impl Ground, dt: f64) {
         self.catch_pause = (self.catch_pause - dt).max(0.);
-        if self.on_ground || self.flying || self.catch_pause > 0. || self.velocity.y() < CATCH_FALL
-        {
+        let flies = self.flying || self.glide.is_some();
+        if self.on_ground || flies || self.catch_pause > 0. || self.velocity.y() < CATCH_FALL {
             return;
         }
         let cabin = ground.cabin_in_shaft(self.position);

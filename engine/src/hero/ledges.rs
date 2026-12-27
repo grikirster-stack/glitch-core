@@ -55,6 +55,11 @@ impl Climber {
         }
     }
 
+    /// Сложил крылья: теперь он с неба.
+    pub fn forget(&mut self) {
+        self.from = f64::NEG_INFINITY;
+    }
+
     /// С «вверх» ловит любой уступ, но не тот, с которого котик спрыгивает.
     pub fn catch(&self, up: bool) -> Catch {
         Catch {

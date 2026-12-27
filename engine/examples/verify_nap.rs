@@ -1,4 +1,4 @@
-//! Сверка рисунка сонного котика и лыжника с Godot по свежей выгрузке tools/nap_reference.gd.
+//! Сверка рисунка сонного котика, лыжника и котика с элитрами с Godot по свежей выгрузке tools/nap_reference.gd.
 mod common;
 
 use common::Recording;
@@ -6,6 +6,7 @@ use mur_glitch_core::{
     canvas::Canvas,
     cat::{Look, Mood, Outfit, Pose},
     catalog::{Catalog, Item},
+    elytra::Elytra,
     math::Vec2,
     nap::{self, Doze},
     skis::{Ride, Stand},
@@ -20,7 +21,7 @@ fn main() {
     recording.slack = SLACK;
     let mut canvas = Canvas::default();
     let catalog = Catalog::new(Biome::Snow);
-    let (mut commands, mut rides) = (0, 0);
+    let (mut commands, mut rides, mut flights) = (0, 0, 0);
     let count = recording.u16();
     for _ in 0..count {
         let outfit = Outfit::of(Biome::ALL[usize::from(recording.u8())]);
@@ -30,6 +31,13 @@ fn main() {
         let gear = Item(recording.u16()).ski_gear();
         let down = i32::from(recording.u8()) - 1;
         let trick = recording.f64();
+        let (wings, pitch) = (recording.u8(), recording.f64());
+        let wings = match wings {
+            0 => None,
+            1 => Some(Elytra::Folded),
+            _ => Some(Elytra::Open(pitch)),
+        };
+        flights += usize::from(wings.is_some());
         let facing = if right { 1 } else { -1 };
         let stand = Stand {
             gear,
@@ -66,11 +74,13 @@ fn main() {
         assert_eq!(shadow, f64::from(recording.f32()), "{doze:?} {stand:?}");
         canvas.clear();
         let drawing = (&pose, &mood, &outfit);
-        nap::draw(&mut canvas, Vec2::default(), (&doze, &ride), look, drawing);
-        commands += recording.check(&canvas, (doze, stand, look, drawing));
+        let body = (&doze, &ride, wings);
+        nap::draw(&mut canvas, Vec2::default(), body, look, drawing);
+        commands += recording.check(&canvas, (doze, stand, wings, look, drawing));
     }
     recording.finish();
     println!(
-        "Godot и Rust совпали. Котиков {count}, из них едут {rides}, команд рисования {commands}"
+        "Godot и Rust совпали. Котиков {count}, из них едут {rides}, с элитрами {flights}, команд \
+         рисования {commands}"
     );
 }

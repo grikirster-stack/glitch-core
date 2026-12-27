@@ -587,7 +587,10 @@ impl Scene {
         let fresh: Vec<Item> = fresh.collect();
         // Шкатулка тут же открывается и говорит сама.
         let new = fresh.iter().filter(|&&item| item != Item::BLACK_BOX);
-        let new = new.map(|&item| catalog.first_line(item));
+        let new = new.flat_map(|&item| {
+            let lesson = self.wing_lesson(item);
+            lesson.unwrap_or_else(|| vec![catalog.first_line(item)])
+        });
         let mut news: Vec<String> = new.filter(|line| !line.is_empty()).collect();
         let opened = fresh
             .iter()

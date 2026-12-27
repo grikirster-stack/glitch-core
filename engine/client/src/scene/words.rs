@@ -7,6 +7,7 @@ mod kitchen;
 pub(super) mod rainbow;
 pub(super) mod rocket;
 pub(super) mod ski;
+pub(super) mod wings;
 
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},

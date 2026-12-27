@@ -33,7 +33,7 @@ impl Hero {
         parts.any(|dy| self.liana_at(ground, dy))
     }
 
-    fn liana_at(&self, ground: &impl Ground, dy: f64) -> bool {
+    pub(super) fn liana_at(&self, ground: &impl Ground, dy: f64) -> bool {
         let (x, y) = cell_of(self.position.offset(0., dy));
         ground.has_liana(x, y)
     }
