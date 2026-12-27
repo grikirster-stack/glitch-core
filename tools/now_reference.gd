@@ -3,15 +3,15 @@ extends "res://tools/load_reference.gd"
 ## сундуки с грузом, котолёт, ядро с горелками, споровую грядку и коллектор, — пишет мир в файл и
 ## открывает его. Дальше меняет всё, от чего зависит карточка: рюкзак, сундуки, вещи на земле, где
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
-## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD.
-## О работниках, ярмарке, схемах и вулкане здесь молчат: их карточки в ядро ещё не перенесены.
+## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
+## tools/farm_goal_reference.gd.
+## О памятнике, ярмарке, схемах, вулкане и стуке здесь молчат: их карточки в ядро ещё не перенесены.
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
 
 const NOW_OUTPUT := "res://engine/target/now.bin"
 const WORLDS := 16
-const DEEDS := 130
 ## С таким кошельком котик входит в мир.
 const FISH := 60
 const NEVER := Vector2(-1.0, -1.0)
@@ -38,6 +38,12 @@ var _rests := false
 
 
 func _run() -> void:
+	_prepare_card()
+	_ask_worlds(NOW_OUTPUT, "Карточка «Сейчас»", 130)
+
+
+## Настоящие HUD и котолёт, а карточка — без того, чего в ядре ещё нет.
+func _prepare_card() -> void:
 	_prepare()
 	_voyage = _game.voyage
 	_game.add_child(_voyage)   # сама игра повесит его на себя только в конце кадра
@@ -46,10 +52,11 @@ func _run() -> void:
 	_ore = load("res://scripts/world/ore_goal.gd")
 	_biomes = load("res://scripts/world/biomes.gd")
 	_village = load("res://scripts/world/village.gd")
-	_replace("res://scripts/world/farm_goal.gd", {"hire": "(_p) -> Dictionary:\n\treturn {}",
-			"early": "(_p, _bound: bool = false) -> Dictionary:\n\treturn {}", "first": "(_p) -> Dictionary:\n\treturn {}",
-			"beside": "(_p, _what: String, _done: int) -> Dictionary:\n\treturn {}",
-			"card": "(_p, _only: String = \"\", _hired: bool = false) -> Dictionary:\n\treturn {}"})
+	_game.fair_rule = 2
+	_rewrite("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ", "IDs.I.STALL, IDs.I.STATUE, ": "IDs.I.STALL, ",
+			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "Game.knock.call_card(p) if not bound else {}": "{}",
+			"_part_turn(RollCall.call_card(), _signal_day)": "false", "_part_turn(Game.knock.step(p, _tired), _knock_day)": "false",
+			"IDs.I.STATUE if _statue_turn(p) else IDs.I.NONE": "IDs.I.NONE"})
 	_replace("res://scripts/world/volcano.gd", {"card": "() -> Dictionary:\n\treturn {}"})
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})
@@ -58,6 +65,12 @@ func _run() -> void:
 	_buy.source_code = _buy.source_code.replace("Game.wallet()", "fish").replace("not Game.fish_in_scenario", "false") \
 			+ "\n\nstatic var fish: int = 0\n"
 	_buy.reload()
+	_rewrite("res://scripts/machines/work_rod.gd", {"(Game.creative or true)":
+			"int(load(\"res://scripts/world/cargo_buy.gd\").fish) >= Balance.FISH_RESTOCK"})
+
+
+## Построить миры, в каждом спросить карточку после каждого из стольких дел и записать всё в файл.
+func _ask_worlds(path: String, title: String, count: int) -> void:
 	var cases: Array = []
 	var frames := 0
 	var thought := 0
@@ -73,13 +86,10 @@ func _run() -> void:
 		_buy.fish = FISH
 		_voyage.home_seed = _game.voyage.home_seed
 		var deeds: Array = []
-		for i in DEEDS:
+		for i in count:
 			_leave()
 			var deed: Array = _deed()
-			var wait: int = [0, 1, 1, 2, 2, 16][_rng.randi_range(0, 5)]
-			# Сменилась карта лучей или время суток: дадим это заметить всем, как в игре. А в кабине
-			# котик только на один вопрос.
-			wait = maxi(wait, {"burner": 1, "tile": 1, "clock": 16}.get(deed[0], 0)) if deed[0] != "cabin" else 0
+			var wait := _wait_after(deed)
 			var start := Time.get_ticks_usec()
 			for frame in wait:
 				_frame()
@@ -94,9 +104,30 @@ func _run() -> void:
 		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "boxes": _boxes.duplicate(),
 				"burners": _burners.duplicate(), "deeds": deeds, "lived": var_to_bytes(_save.gather())})
 	_game.remove_child(_voyage)
-	print("Карточка «Сейчас» — %d миров по %d вопросов, %d мкс на вопрос и %d мкс на кадр" % [cases.size(), DEEDS,
-			thought / (cases.size() * DEEDS), _spent / frames])
-	_finish(NOW_OUTPUT, {"worlds": cases})
+	print("%s — %d миров по %d вопросов, %d мкс на вопрос и %d мкс на кадр" % [title, cases.size(), count,
+			thought / (cases.size() * count), _spent / frames])
+	_finish(path, {"worlds": cases})
+
+
+## Сколько кадров проживёт мир после этого дела. Сменилась карта лучей или время суток — дадим это заметить
+## всем, как в игре. А в кабине котик только на один вопрос.
+func _wait_after(deed: Array) -> int:
+	if deed[0] == "cabin":
+		return 0
+	return maxi([0, 1, 1, 2, 2, 16][_rng.randi_range(0, 5)], {"burner": 1, "tile": 1, "clock": 16}.get(deed[0], 0))
+
+
+## Поправить слова скрипта: каждые встречаются в нём ровно раз.
+func _rewrite(path: String, swaps: Dictionary) -> void:
+	var script: GDScript = load(path)
+	for words: String in swaps:
+		if script.source_code.count(words) != 1:
+			printerr("Нет слов ", words, " в ", path)
+			quit(1)
+		script.source_code = script.source_code.replace(words, swaps[words])
+	if script.reload(true) != OK:
+		printerr("Не собрался ", path)
+		quit(1)
 
 
 ## Поставить вместо статических функций скрипта свои.
@@ -140,6 +171,8 @@ func _settle(number: int) -> PackedByteArray:
 	_game.tasks_done = 0
 	_game.blueprints = PLANS[_rng.randi_range(0, PLANS.size() - 1)].duplicate()
 	_help()
+	_game.farm = {}
+	_game.workers_waiting = {}
 	_voyage.reset_world()
 	_voyage.biome = biome
 	_voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
@@ -377,6 +410,8 @@ func _deed() -> Array:
 				var number: int = _rng.randi_range(0, _burners.size() - 1)
 				var m: Node = _world.machines[_burners[number]]
 				_stoke(m)
+				m._lit = m.burning()   # иначе горелка решит, что её луч прежний
+				m._lit_color = m.color if m._lit else 0
 				_world.beams.dirty = true
 				return ["burner", number, m.fuel.duplicate(true), m.burn_left, m.color, m.enabled, m.dir]
 		18:
@@ -489,8 +524,8 @@ func _sack() -> Array:
 # ------------------------------------------------------------------ КАРТОЧКА
 
 ## Что на карточке: слова, счёт, картинка, куда стрелка, что считают, зачем и как, рецепт под
-## нажатием, сундук ли это с грузом и ради какой вещи всё. За ней дуги ядра и этап сигнала, а
-## последнее — чьё это дело: у сигнала строк «зачем» и «как» нет.
+## нажатием, сундук ли это с грузом, на какой строке открыть доску хозяйства и ради какой вещи всё. За ней
+## дуги ядра и этап сигнала, а последнее — чьё это дело: у сигнала строк «зачем» и «как» нет.
 func _ask(touch: bool) -> Array:
 	for memory in ["_asked", "_far", "_left"]:   # жилу игра ищет раз в секунду настоящего времени
 		_ore.set(memory, {})
@@ -505,5 +540,5 @@ func _ask(touch: bool) -> Array:
 	return [_hud.card_text, _hud.card_have, _hud.card_need, maxi(0, _hud.card_icon),
 			_hud.card_at if _hud.card_at != Vector2.INF else NEVER, _hud._voyage_counter if mine else "",
 			_hud.tracker_title if mine else (_hud._call_caption if sack else ""), _hud.tracker_detail if mine else "", make,
-			_hud._card_send, _voyage.store_step if mine else IDs.I.NONE, _game.core_arcs, _game.objective_stage,
+			_hud._card_send, _hud._card_board, _voyage.store_step if mine else IDs.I.NONE, _game.core_arcs, _game.objective_stage,
 			"котолёт" if mine else ("мешок" if sack else "сигнал")]

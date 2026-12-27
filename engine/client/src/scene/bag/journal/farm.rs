@@ -103,6 +103,24 @@ impl Scene {
         sections.flat_map(|section| &section.rows).nth(number)
     }
 
+    /// Доска на строке, где учат работника: на телефоне она под краем.
+    pub(in crate::scene) fn open_lesson(&mut self) {
+        self.open_farm();
+        let Some(mut journal) = self.journal.take() else {
+            return;
+        };
+        let (_, lines, room) = self.journal_page(&journal);
+        let last = lines.iter().rposition(|line| {
+            let Some(Part::Row { number, .. }) = line.part else {
+                return false;
+            };
+            let deal = self.farm_row(number).and_then(|row| row.deal);
+            matches!(deal, Some(Deal::Lesson { .. }))
+        });
+        journal.first = last.map_or(0, |last| (last + 1).saturating_sub(room));
+        self.journal = Some(journal);
+    }
+
     /// Доска по строкам страницы.
     pub(super) fn lay_farm(&self, leaf: &mut Leaf) {
         let board = &self.world.calls.board;

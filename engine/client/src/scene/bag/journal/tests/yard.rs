@@ -186,6 +186,46 @@ fn a_finger_that_scrolls_the_board_buys_nothing_and_a_tap_does() {
 }
 
 #[test]
+fn a_card_about_the_lesson_opens_the_board_on_it() {
+    let lesson = |scene: &Scene| {
+        find(scene, |row| {
+            row.deal.is_some() && row.name.starts_with("Научить")
+        })
+    };
+    for device in [Device::Keys, Device::Touch] {
+        let mut scene = farmer(device);
+        // За спиной у тележки встал сундук: котика зовут только на учёбу.
+        let behind = Cell {
+            x: CART.x - 1,
+            ..CART
+        };
+        scene.world.build(Machine::Chest, behind).unwrap();
+        live(&mut scene, 62.);
+        assert_eq!(card(&scene), "Научи работника | Рыбок хватает на учёбу");
+        let [text, caption] = scene.card_words().unwrap();
+        assert_eq!(text, "Научи работника");
+        assert_eq!(caption, "Нажми [J] или на карточку");
+
+        let [x, y, ..] = scene.card_area().unwrap();
+        assert!(scene.press_card((x + 9, y + 9)));
+        assert_eq!(journal(&scene).shelf, Shelf::Farm);
+        assert!(place(&scene, Spot::Row(lesson(&scene))).is_some());
+        check(&scene);
+        scene.close_window();
+
+        // И клавишей журнала.
+        scene.choose(Action::Journal);
+        let area = place(&scene, Spot::Row(lesson(&scene))).unwrap();
+        click(&mut scene, area);
+        scene.choose(Action::Journal);
+        live(&mut scene, 0.3);
+        assert!(!card(&scene).starts_with("Научи"), "первый уже учён");
+        scene.choose(Action::Journal);
+        assert_eq!(journal(&scene).first, 0);
+    }
+}
+
+#[test]
 fn the_bell_rings_for_a_far_call_and_opens_the_board() {
     let mut scene = farmer(Device::Keys);
     assert!(scene.bell_area().is_some());

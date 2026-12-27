@@ -487,21 +487,31 @@ impl GameWorld {
         self.ninjas = squad;
     }
 
-    /// Раз за ночь решает, придёт ли отряд. Хозяйство ждёт первого работника, а вчера никто не
-    /// приходил — придёт точно (`Game.ninjas_tonight`).
+    /// Число, от которого у этой ночи зависит отряд.
+    fn squad_seed(&self, turn: i64) -> i64 {
+        let salted = self.land.seed ^ SALT;
+        salted.wrapping_add(self.clock.day.wrapping_mul(turn))
+    }
+
+    /// Придёт ли отряд в ночь этой смены. Хозяйство ждёт первого работника, а вчера никто не приходил —
+    /// придёт точно (`Game.ninjas_tonight`).
+    pub(super) fn awaits_ninjas(&self) -> bool {
+        let day = self.clock.day;
+        let luck = || Rng::new(self.squad_seed(7919)).chance(NINJA_NIGHT_CHANCE);
+        let awaited = || self.squad.came != day - 1 && self.waits_first();
+        day >= NINJA_NIGHT_FROM.into() && (luck() || awaited())
+    }
+
+    /// Раз за ночь решает, придёт ли отряд.
     pub(super) fn call_ninjas(&mut self) {
         let day = self.clock.day;
         if self.is_workshop() || !self.clock.is_night() || self.squad.night == day {
             return;
         }
         self.squad.night = day;
-        let salted = self.land.seed ^ SALT;
-        let mut luck = Rng::new(salted.wrapping_add(day.wrapping_mul(7919)));
-        let luck = luck.chance(NINJA_NIGHT_CHANCE);
-        let awaited = || self.squad.came != day - 1 && self.waits_first();
-        if day >= NINJA_NIGHT_FROM.into() && (luck || awaited()) {
+        if self.awaits_ninjas() {
             self.squad.came = day;
-            self.send_squad(salted.wrapping_add(day.wrapping_mul(977)));
+            self.send_squad(self.squad_seed(977));
         }
     }
 

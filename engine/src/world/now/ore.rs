@@ -107,6 +107,12 @@ impl GameWorld {
         best
     }
 
+    /// Видна ли отсюда жила, в которой лежит вещь.
+    pub(super) fn sees_vein(&self, item: Item) -> bool {
+        let seen = vein(item).and_then(|tile| self.seen_vein(self.here(), tile));
+        seen.is_some()
+    }
+
     /// Виденная жила вдалеке, до которой быстрее дойти, чем докопаться до новой. Мелкую руду
     /// не вспоминают: до неё и так рукой подать.
     fn known_vein(&self, at: Cell, item: Item, tile: Tile) -> Option<Cell> {

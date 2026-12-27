@@ -1,7 +1,7 @@
 //! Склад, груз и котолёт (`Voyage.card` из scripts/world/voyage.gd): поставить доску и сундук,
 //! собрать груз и отнести его, построить котолёт, заправить его дугами ядра и лететь.
 
-use super::{apart, light::arc_words, make::trunk, middle, Card, PART};
+use super::{apart, farm::Main, light::arc_words, make::trunk, middle, Card, PART};
 use crate::{
     catalog::Item,
     math::{floor, Vec2},
@@ -78,17 +78,31 @@ impl GameWorld {
         if self.is_loaded() {
             return Some(self.rocket_card().titled(&title));
         }
+        // Работник нужен, пока ниндзя рядом, а на учёбу зовут раз в день: это не ждёт.
+        if let Some(card) = self.hire_card().or_else(|| self.early_card(false)) {
+            return Some(card);
+        }
         let voyage = &self.voyage;
         let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
         let is_free = to.is_none() || voyage.target.is_none() && voyage.board.is_none();
         if let Some(further) = further.filter(|_| is_free) {
             // Дальше пускают поручения жителей.
-            return self.errand_card(further);
+            let errand = self.next_errand()?;
+            let done = self.voyage.helped as i32 * 1000 + errand.have as i32;
+            let yard = if errand.is_ready() {
+                None
+            } else {
+                self.beside_card(Main::Errands(further), done)
+            };
+            return Some(yard.unwrap_or_else(|| self.errand_card(&errand, further)));
         }
         let to = to?;
         let card = match self.voyage.board {
-            Some(board) => self.store_card(board),
-            None if self.is_store_due(to) => self.station_card(Item::STORAGE, middle(self.base())),
+            Some(board) => self.store_card(board, to),
+            None if self.is_store_due(to) => {
+                let yard = self.yard_card();
+                yard.unwrap_or_else(|| self.station_card(Item::STORAGE, middle(self.base())))
+            }
             None => return None,
         };
         // У некоторых дел название своё.
@@ -145,6 +159,7 @@ impl GameWorld {
             } else if self.is_aboard() {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
+                self.early_card(true); // Дома дел больше нет, и зов подождёт.
                 card("Садись в котолёт", "Войди через дверцу котолёта")
             };
         }
@@ -252,7 +267,7 @@ impl GameWorld {
     }
 
     /// Сколько сырья уходит на одну такую вещь.
-    fn input(&self, item: Item, raw: Item) -> u32 {
+    pub(super) fn input(&self, item: Item, raw: Item) -> u32 {
         let recipe = self.catalog.recipe_for(item);
         let mut inputs = recipe.into_iter().flat_map(|recipe| recipe.inputs());
         let input = inputs.find(|(input, _)| *input == raw);
@@ -284,8 +299,8 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГРУЗ
 
-    /// Доска стоит: собрать груз, отнести его и строить котолёт.
-    fn store_card(&mut self, board: Cell) -> Card {
+    /// Доска стоит: собрать груз на рейс в край `to`, отнести его и строить котолёт.
+    fn store_card(&mut self, board: Cell, to: Biome) -> Card {
         let at = middle(board);
         if self.voyage.ready {
             let text = if self.voyage.rocket.is_some() {
@@ -301,6 +316,13 @@ impl GameWorld {
         }
         let goal = self.pick_cargo();
         if let Some(item) = goal.filter(|_| !self.is_carry_due(board)) {
+            let lines = self.voyage.cargo.iter();
+            let done: u32 = lines
+                .map(|line| self.total_cargo(line).min(line.need))
+                .sum();
+            if let Some(card) = self.beside_card(Main::Cargo(to), done as i32) {
+                return card;
+            }
             let still = self.cargo_still();
             let idle = still >= REMIND;
             let sent = idle.then(|| self.send_card(board));

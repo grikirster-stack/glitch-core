@@ -237,7 +237,7 @@ fn fish_line([stall, mail, catch, pay, lost]: [i64; 5], raid: i64) -> String {
 }
 
 impl GameWorld {
-    fn is_mine(&self, i: usize) -> bool {
+    pub(super) fn is_mine(&self, i: usize) -> bool {
         let building = &self.buildings[i];
         let owner = match &building.work {
             Work::Place(place) => place.owner,
