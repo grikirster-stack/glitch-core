@@ -40,6 +40,13 @@ func _init() -> void:
 	line = tr("Коснись огонька. Я начну имя, а ты допой!")
 
 
+## Факт ответа у ядра остаётся в сохранении. Проходить всю
+## перекличку заново при каждом возвращении в рощу не придётся.
+static func can_board() -> bool:
+	return not Net.is_online() and not Net.dedicated and RollCall.enabled() \
+			and RollCall.heard_song() and not RollCallFx.playing()
+
+
 func seat_at(seat: int) -> Vector2:
 	return sky.seat_at(seat)
 

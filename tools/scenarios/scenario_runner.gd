@@ -309,6 +309,7 @@ const CI_SECONDS: Dictionary = {
 	"paw_card": 12,
 	"roll_call": 45,
 	"answer_back": 12,
+	"meeting_place": 12,
 	"story": 75,
 	"yard_room": 25,
 	"chop_hint_once": 10,
@@ -2397,6 +2398,13 @@ const REGISTRY: Dictionary = {
 		"meadow": true,
 		"timeout_ms": 90000,
 		"desc": "услышанные голоса, повторный слог и тихая нота, ответ без таймера, семь имён и возврат к карте",
+	},
+	"meeting_place": {
+		"file": "meeting_place.gd",
+		"title": "Точка сбора в телескопе",
+		"meadow": true,
+		"timeout_ms": 90000,
+		"desc": "прогулка после песни котёнка, выбор котика, подарок один раз за игру, два экрана телефона, сохранение имён и цвета",
 	},
 	"roll_call": {
 		"file": "roll_call.gd",

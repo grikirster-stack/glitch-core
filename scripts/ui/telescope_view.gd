@@ -19,6 +19,7 @@ extends Control
 ## Открыт — забирает ввод у мира (UI.blocking), закрывается E, ESC или ×.
 
 const AnswerBack = preload("res://scripts/ui/answer_back.gd")
+const MeetingPlace = preload("res://scripts/ui/meeting_place.gd")
 const STARGAZER: int = 4          ## Звёздочка-звездочёт в Village.NPCS
 const C_FRAME: Color = Color("#2A1E24")
 const C_BRASS: Color = Color("#C89A4A")
@@ -69,6 +70,7 @@ const GATHERED: Array[String] = ["Все семь огоньков! А посе�
 var player = null
 ## Слушаем семёрку на своём экране. Полёт, выбранный край и общую песню это не меняет.
 var answers: AnswerBack = null
+var meeting: MeetingPlace = null
 ## Открыт с карты в кабине котолёта (RocketCabin): подсказки — от бортового компьютера.
 var cabin: bool = false
 ## Какой край сейчас разглядываем (индекс в Biomes.ORDER).
@@ -112,6 +114,7 @@ func _ready() -> void:
 func open(p, from_cabin: bool = false) -> bool:
 	if Time.get_ticks_msec() - closed_ms < 350:
 		return false
+	meeting = null
 	answers = null
 	player = p
 	cabin = from_cabin
@@ -134,6 +137,7 @@ func open(p, from_cabin: bool = false) -> bool:
 func close() -> void:
 	if not visible:
 		return
+	meeting = null
 	answers = null
 	visible = false
 	closed_ms = Time.get_ticks_msec()
@@ -160,6 +164,10 @@ func _process(delta: float) -> void:
 		close()
 		return
 	# Рассвет не оборвёт начатое имя. Падающую звезду ждём у карты.
+	if meeting != null:
+		meeting.tick(delta)
+		queue_redraw()
+		return
 	if answers != null:
 		answers.tick(delta)
 		queue_redraw()
@@ -228,7 +236,15 @@ func _say_news() -> void:
 
 ## Клавиши (UI._input, пока открыт): A/← и D/→ — листать края, пробел/Enter — летим туда.
 func key(code: int) -> bool:
+	if meeting != null:
+		if code in [KEY_ESCAPE, KEY_DOWN, KEY_R]:
+			_leave_meeting()
+		else:
+			meeting.key(code)
+		return true
 	if answers != null:
+		if code == KEY_UP:
+			return open_meeting()
 		if code in [KEY_ESCAPE, KEY_R, KEY_DOWN]:
 			_back_to_map()
 		elif code == KEY_E:
@@ -279,6 +295,21 @@ func open_answers() -> bool:
 	return true
 
 
+## Летим из круга огоньков. Игрок в исходном мире остаётся у линзы,
+## так что даже при закрытии игры не нужно восстанавливать рейс и груз.
+func open_meeting() -> bool:
+	if answers == null or meeting != null or not AnswerBack.can_board():
+		return false
+	meeting = MeetingPlace.new()
+	queue_redraw()
+	return true
+
+
+func _leave_meeting() -> void:
+	meeting = null
+	queue_redraw()
+
+
 func _back_to_map() -> void:
 	answers = null
 	queue_redraw()
@@ -325,9 +356,17 @@ func click(pos: Vector2) -> void:
 	if close_rect().has_point(pos):
 		close()
 		return
+	if meeting != null:
+		if answers_rect().has_point(pos):
+			_leave_meeting()
+		else:
+			meeting.click(pos)
+		return
 	if answers != null:
 		if answers_rect().has_point(pos):
 			_back_to_map()
+		elif AnswerBack.can_board() and answers.sky.board_rect().has_point(pos):
+			open_meeting()
 		else:
 			answers.click(pos)
 		return
@@ -535,6 +574,9 @@ func _draw() -> void:
 	var v = Game.voyage
 	var font: Font = ThemeDB.fallback_font
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.04, 0.97))
+	if meeting != null:
+		meeting.draw(self, _room(), answers_rect(), close_rect())
+		return
 	if answers != null:
 		answers.draw(self, _room(), answers_rect(), close_rect())
 		return

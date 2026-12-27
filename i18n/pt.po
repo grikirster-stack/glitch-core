@@ -10267,6 +10267,7 @@ msgid "{kitten} хочет домой — {owner} ждёт его у своег�
 msgstr "{kitten} quer ir para casa — {owner} espera perto de casa"
 
 #: scripts/entities/kitten.gd
+#: scripts/ui/meeting_place.gd
 msgid "Котёнок"
 msgstr "Filhote"
 
@@ -16284,6 +16285,10 @@ msgid "К карте"
 msgstr "Voltar ao mapa"
 
 #: scripts/ui/answer_sky.gd
+msgid "Лететь"
+msgstr "Voar"
+
+#: scripts/ui/answer_sky.gd
 msgid "Ответить"
 msgstr "Responder"
 
@@ -21893,6 +21898,81 @@ msgstr "▶  Jogar: capítulo %d"
 #: scripts/ui/main_menu.gd
 msgid "▶  Новый мир"
 msgstr "▶  Mundo novo"
+
+#: scripts/ui/meeting_place.gd
+msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
+msgstr "Vejo o bosque! Sete luzinhas… Ué, elas têm rabo!"
+
+#: scripts/ui/meeting_place.gd
+msgid "К грядке"
+msgstr "Ir ao canteiro"
+
+#: scripts/ui/meeting_place.gd
+msgid "К друзьям"
+msgstr "Ver os amigos"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Копать больше не надо. Тот, кого мы искали под землёй, сидит у грядки. И лапки все в земле!"
+msgstr "Chega de cavar! Quem a gente procurava debaixo da terra está ali no canteiro. E com as patinhas cheias de terra!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Мне сверху всё видно. Когда ты поёшь, у Мурры во сне шевелится одно ухо."
+msgstr "Daqui de cima, vejo tudo. Quando você canta, uma orelhinha de Murra se mexe enquanto ela dorme."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
+msgstr "Lembra das batidas debaixo da neve? Toc, toc, to-o-oc! Ainda pisco assim quando espero meus amigos."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадим эту песенку? Можно ещё послушать друзей."
+msgstr "Vamos plantar esta cantiga? Podemos ouvir nossos amigos mais um pouco."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадить"
+msgstr "Plantar"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Приложи ухо к земле. Слышишь? Теперь у стука два сердца. Одно из них твоё."
+msgstr "Encoste o ouvido no chão. Ouviu? Agora tem dois corações nessa batida. Um é o seu."
+
+#: scripts/ui/meeting_place.gd
+msgid "Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?"
+msgstr "Olhe, mais uma sementinha! Vamos deixar aqui. E se alguém também estiver procurando a gente?"
+
+#: scripts/ui/meeting_place.gd
+msgid "Спеть вместе"
+msgstr "Cantar juntos"
+
+#: scripts/ui/meeting_place.gd
+msgid "Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Sua sementinha espera uma visita. Vamos cantar de novo? Do outro lado do lago ainda há dois lugares sem nome."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Тень снова пришла на чай. Впервые она не стала за мной повторять. Подвинула мне стул!"
+msgstr "A sombra voltou para tomar chá. Pela primeira vez, ela não me imitou. Puxou uma cadeira para mim!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Точка сбора"
+msgstr "Ponto de encontro"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."
+msgstr "Ainda tenho uma plaquinha em branco. Já sei o que escrever nela. “A gente estava esperando você.”"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Шестеро моих котят учились зевать. А этот научился у тебя растить целые миры!"
+msgstr "Seis dos meus filhotes aprendiam a bocejar. E este aprendeu com você a plantar mundos inteiros!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Это я стучал! Теперь давай встретим кого-нибудь ещё. Выбери у друзей песенку для ростка."
+msgstr "Era eu que fazia toc, toc! Vamos conhecer mais alguém? Escolha uma cantiga dos amigos para o broto."
 
 #: scripts/ui/neuron_panel.gd
 msgid "ВЫХОД"

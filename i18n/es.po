@@ -10267,6 +10267,7 @@ msgid "{kitten} хочет домой — {owner} ждёт его у своег�
 msgstr "{kitten} quiere volver a casa: {owner} espera junto a la casa"
 
 #: scripts/entities/kitten.gd
+#: scripts/ui/meeting_place.gd
 msgid "Котёнок"
 msgstr "Minino"
 
@@ -16284,6 +16285,10 @@ msgid "К карте"
 msgstr "Al mapa"
 
 #: scripts/ui/answer_sky.gd
+msgid "Лететь"
+msgstr "Volar"
+
+#: scripts/ui/answer_sky.gd
 msgid "Ответить"
 msgstr "Responder"
 
@@ -21893,6 +21898,81 @@ msgstr "▶  Jugar: capítulo %d"
 #: scripts/ui/main_menu.gd
 msgid "▶  Новый мир"
 msgstr "▶  Mundo nuevo"
+
+#: scripts/ui/meeting_place.gd
+msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
+msgstr "¡Veo el bosque! Siete lucecitas… ¡Ay, tienen cola!"
+
+#: scripts/ui/meeting_place.gd
+msgid "К грядке"
+msgstr "Al huerto"
+
+#: scripts/ui/meeting_place.gd
+msgid "К друзьям"
+msgstr "Ver a los amigos"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Копать больше не надо. Тот, кого мы искали под землёй, сидит у грядки. И лапки все в земле!"
+msgstr "Ya no hay que cavar. El que buscábamos bajo tierra está junto al huerto. ¡Con las patitas llenas de tierra!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Мне сверху всё видно. Когда ты поёшь, у Мурры во сне шевелится одно ухо."
+msgstr "Desde aquí arriba lo veo todo. Cuando cantas, a Murra se le mueve una oreja mientras duerme."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
+msgstr "¿Recuerdas los golpes bajo la nieve? ¡Toc, toc, to-o-oc! Aún hago destellos así cuando espero a mis amigos."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадим эту песенку? Можно ещё послушать друзей."
+msgstr "¿Plantamos esta canción? Podemos escuchar un poco más a nuestros amigos."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадить"
+msgstr "Plantar"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Приложи ухо к земле. Слышишь? Теперь у стука два сердца. Одно из них твоё."
+msgstr "Pega la oreja al suelo. ¿Lo oyes? Ahora en ese toc, toc laten dos corazones. Uno es el tuyo."
+
+#: scripts/ui/meeting_place.gd
+msgid "Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?"
+msgstr "¡Mira, otra semilla! Dejémosla aquí. ¿Y si alguien también nos busca?"
+
+#: scripts/ui/meeting_place.gd
+msgid "Спеть вместе"
+msgstr "Cantar juntos"
+
+#: scripts/ui/meeting_place.gd
+msgid "Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Tu semilla espera una visita. ¿Cantamos otra vez? Al otro lado del lago aún hay dos lugares sin nombre."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Тень снова пришла на чай. Впервые она не стала за мной повторять. Подвинула мне стул!"
+msgstr "La sombra volvió a tomar el té. Por primera vez no me imitó. ¡Me acercó una silla!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Точка сбора"
+msgstr "Punto de encuentro"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."
+msgstr "Me queda un cartel en blanco. Ya sé qué escribir. «Te esperábamos»."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Шестеро моих котят учились зевать. А этот научился у тебя растить целые миры!"
+msgstr "Seis de mis gatitos aprendían a bostezar. ¡Y a este le enseñaste a cultivar mundos enteros!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Это я стучал! Теперь давай встретим кого-нибудь ещё. Выбери у друзей песенку для ростка."
+msgstr "¡Era yo quien hacía toc, toc! Vamos a conocer a alguien más. Elige una canción de nuestros amigos para el brote."
 
 #: scripts/ui/neuron_panel.gd
 msgid "ВЫХОД"
