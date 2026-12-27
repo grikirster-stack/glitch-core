@@ -4,6 +4,7 @@
 mod board;
 mod draw;
 mod journal;
+mod neuron;
 mod orders;
 mod pause;
 mod progress;
@@ -27,6 +28,7 @@ use mur_glitch_core::{
 
 pub(super) use board::Board;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
+pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
@@ -276,7 +278,11 @@ impl Window {
 impl Scene {
     pub fn has_window(&self) -> bool {
         let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
-        self.window.open || other || self.journal.is_some() || self.is_paused()
+        self.window.open
+            || other
+            || self.neuron.is_some()
+            || self.journal.is_some()
+            || self.is_paused()
     }
 
     fn plan(&self) -> &'static Plan {
@@ -404,6 +410,7 @@ impl Scene {
     pub fn close_window(&mut self) {
         (self.sample, self.board, self.lookout) = (None, None, None);
         self.journal = None;
+        self.neuron = None;
         if std::mem::take(&mut self.window.open) {
             self.ask(Command::CloseBag);
         }
@@ -475,6 +482,10 @@ impl Scene {
         }
         if self.sample.is_some() {
             self.press_sample();
+        } else if self.neuron.is_some() {
+            if !second {
+                self.press_neuron();
+            }
         } else if self.board.is_some() {
             self.press_board();
         } else if self.lookout.is_some() {

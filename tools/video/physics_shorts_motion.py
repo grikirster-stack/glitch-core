@@ -18,11 +18,11 @@ import sys
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import physics_env as ENV  # noqa: E402
 import physics_shorts_score as PS  # noqa: E402,F401  (первым: переводит звук шортсов на физику)
 import physics_shorts_director as PD  # noqa: E402
 import star3_director as D3  # noqa: E402
 import star_shorts_motion as M  # noqa: E402
+import shorts_captions as SC  # noqa: E402
 from physics_shorts_lines import LINES, who  # noqa: E402
 
 # star_shorts_director при импорте настраивает star3_director на свою серию — возвращаем физику.
@@ -92,26 +92,8 @@ SPLIT = {
     "saw_k1": [(0.0, "Распилю магнит —"), (0.84, "будет отдельно красный"), (2.01, "и отдельно синий!")],
 }
 
-
-def split_rows():
-    """Реплики из SPLIT: без своей подписи (QUIET), вместо неё — части подряд (EXTRA)."""
-    quiet, extra = {}, {}
-    for code in PD.SHORTS:
-        _shots, said, _total = PS.script(code)
-        for at, key, _actor in said:
-            if key not in SPLIT:
-                continue
-            name, color = who(key)
-            parts = SPLIT[key]
-            end = at + ENV.duration(PD.VOICE / f"{key}.wav")
-            quiet.setdefault(code, set()).add(key)
-            for k, (start, text) in enumerate(parts):
-                stop = at + parts[k + 1][0] - 0.05 if k + 1 < len(parts) else end
-                extra.setdefault(code, []).append((at + start, stop, name, color, text))
-    return quiet, extra
-
-
-M.QUIET, M.EXTRA = split_rows()
+M.fit = SC.fit
+M.QUIET, M.EXTRA = SC.split_rows(PD.SHORTS, SPLIT)
 
 _star_captions = M.captions
 
@@ -125,43 +107,6 @@ def captions(code):
 
 
 M.captions = captions
-
-STICKY = {"А", "В", "И", "К", "О", "С", "У", "Я", "НЕ"}          # держатся за следующее слово
-
-
-def words_of(text):
-    """Слова подписи: тире держится за слово перед ним, короткие слова — за следующее (не висят на краю строки)."""
-    words, glue = [], False
-    for word in text.upper().split():
-        if words and (glue or word in ("—", "–")):
-            words[-1] += " " + word
-        else:
-            words.append(word)
-        glue = word in STICKY
-    return words
-
-
-def fit(text, size=M.SIZE, room=M.RIGHT - M.LEFT):
-    """Как в «Звёздном зёрнышке» (одна строка, если влезает кеглем ONE_LINE, иначе две поровну), но строки рвутся
-    по-русски: тире не начинает строку, «и», «в», «не» не остаются в конце."""
-    words = words_of(text)
-    width = lambda line, px: M.E.font("black", px).getlength(line) + 20          # noqa: E731  (с обводкой)
-    whole = " ".join(words)
-    for px in range(size, min(size, M.ONE_LINE) - 1, -4):
-        if width(whole, px) <= room:
-            return [whole], px
-    lines = [whole]
-    for px in range(size, M.SMALLEST - 1, -4):
-        if len(words) > 1:
-            cut = min(range(1, len(words)),
-                      key=lambda k: max(width(" ".join(words[:k]), px), width(" ".join(words[k:]), px)))
-            lines = [" ".join(words[:cut]), " ".join(words[cut:])]
-            if max(width(line, px) for line in lines) <= room:
-                return lines, px
-    return lines, M.SMALLEST
-
-
-M.fit = fit
 
 _star_materials = M.materials
 

@@ -44,8 +44,8 @@ pub struct Cauldron {
     /// Облачко итога над котлом: сколько секунд ему ещё висеть.
     pub puff: f64,
     brews: i64,
-    /// Третий дар положил герой этого окна: зелье и слова — ему.
-    own: bool,
+    /// Кто положил третий дар: зелье и слова — ему. После загрузки мира этого уже не помнят.
+    cook: Option<i64>,
     /// Книга рецептов того, кто варит: по ней выйдет и зелье другого края.
     book: Lands,
 }
@@ -60,8 +60,8 @@ pub struct Brewed {
     pub hits: u8,
     /// Мир узнал свой рецепт только что.
     pub first: bool,
-    /// Варил герой этого окна.
-    pub own: bool,
+    /// Кто варил. `None` — его уже нет в игре.
+    pub cook: Option<i64>,
 }
 
 /// Дары из файла: чужих вещей и повторов в котле не бывает.
@@ -111,7 +111,7 @@ impl Cauldron {
             }),
             puff: 0.0,
             brews: saved.int("brews", 0).max(0),
-            own: false,
+            cook: None,
             book: if brewing {
                 Lands(saved.int("cook_book", 0) as u8)
             } else {
@@ -190,7 +190,7 @@ impl GameWorld {
         let boils = cauldron.pot.len() >= GIFTS;
         if boils {
             cauldron.job = Some(0.0);
-            (cauldron.own, cauldron.book) = (true, self.book);
+            (cauldron.cook, cauldron.book) = (Some(self.uid), self.book);
             building.progress = 0.0;
         }
         self.spend(1);
@@ -212,15 +212,18 @@ impl GameWorld {
         if *job >= BREW_TIME {
             building.progress = 0.0;
             let cell = building.cell;
-            self.finish_brew(cell, cauldron);
+            match cauldron.cook.and_then(|uid| self.seat_of(uid)) {
+                Some(who) => self.as_cat(who, |world| world.finish_brew(cell, cauldron, true)),
+                None => self.finish_brew(cell, cauldron, false),
+            }
         }
     }
 
     /// Вышло зелье — его получает тот, кто варил. Не вышло — дары пропали, а искорки над котлом
-    /// говорят, сколько было верных.
-    fn finish_brew(&mut self, cell: Cell, cauldron: &mut Cauldron) {
+    /// говорят, сколько было верных. `own` — он ещё в игре, и ход его.
+    fn finish_brew(&mut self, cell: Cell, cauldron: &mut Cauldron, own: bool) {
         let pot = core::mem::take(&mut cauldron.pot);
-        let (own, book) = (cauldron.own, cauldron.book);
+        let book = cauldron.book;
         let here = self.land.biome;
         let home = brew::hits(&self.recipe(), &pot);
         let abroad = |land: Biome| brew::hits(&self.land_recipe(land), &pot);
@@ -280,7 +283,7 @@ impl GameWorld {
             land,
             hits: hits as u8,
             first,
-            own,
+            cook: own.then_some(self.uid),
         }));
     }
 }

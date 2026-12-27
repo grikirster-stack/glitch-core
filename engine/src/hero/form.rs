@@ -138,6 +138,11 @@ impl Hero {
         self.is(Form::Mouse) && self.shape.left > 0. || self.shape.head == Some(Form::Mouse)
     }
 
+    /// Попадётся ли на глаза тени или ниндзя.
+    pub(crate) fn is_noticed(&self) -> bool {
+        self.is_outside() && !self.is_unseen()
+    }
+
     /// Лава не жжётся, и в ней он плывёт.
     pub fn is_fireproof(&self) -> bool {
         self.has(Form::Salamander)

@@ -465,14 +465,14 @@ fn a_win_and_a_full_bag_on_the_same_step_both_reach_the_feed() {
     scene.world.omens.push(Omen::Dispelled {
         kind: Shadow::Burrower,
         at: scene.world.hero.position,
-        credit: true,
+        credit: Some(0),
         star: false,
     });
     scene
         .world
         .drops
         .events
-        .push(drops::Event::Full(Stack::new(Item::STONE, 2)));
+        .push(drops::Event::Full(0, Stack::new(Item::STONE, 2)));
     assert_eq!(
         scene.news(),
         ["Тень рассеяна! Хорошая работа", "Рюкзак полон"]

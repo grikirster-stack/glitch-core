@@ -99,10 +99,10 @@ impl GameWorld {
             (page, None) => format!("{page} и подарок"),
         };
         let place = chapter.map(|chapter| self.land.lore.terminal_place(chapter.into()));
-        let place = place.map_or("Терминал".into(), |place| {
-            format!("Терминал «{place}»")
-        });
-        self.said.push(format!("{place}: {got}."));
+        let place = place.map_or(String::new(), |place| format!(" «{place}»"));
+        self.said.push(format!("Терминал{place}: {got}."));
+        let who = self.shown_nick();
+        self.tell_friends(&format!("{who}: терминал{place} прочитан — {got}."));
         if told == Told::Note {
             let note = self.diary.notes().next_back().unwrap_or_default();
             self.said.push(format!("Записка: «{note}»"));

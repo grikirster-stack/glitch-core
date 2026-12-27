@@ -589,8 +589,8 @@ impl Placed {
                 firing,
                 sides,
             } => {
-                let lit = (0..4).filter(|side| sides.last & 1 << side != 0);
-                let sum: i32 = lit.map(|side: usize| i32::from(weights[side])).sum();
+                let lit = super::neuron_inputs(setting, sides.last);
+                let sum = super::neuron_sum(weights.map(i32::from), lit);
                 let next = sum >= i32::from(*threshold);
                 core::mem::replace(firing, next) != next
             }

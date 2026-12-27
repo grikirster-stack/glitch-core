@@ -528,7 +528,7 @@ impl Scene {
         if start.is_some() {
             list.push((Button::Return, "В мастерскую".into()));
         }
-        list.push((Button::Leave, "К мирам".into()));
+        list.push((Button::Leave, "В меню".into()));
         if !self.phone {
             list.push((Button::Quit, "Выход из игры".into()));
         }
@@ -536,7 +536,7 @@ impl Scene {
         let lead = if start.is_some_and(|s| s.trial) {
             "При возврате проба исчезнет. Сохрани её"
         } else if start.is_some() {
-            "При возврате игра останется в атласе"
+            "Мир останется в твоих сохранениях"
         } else if self.world.is_workshop() {
             "Обычная игра начнётся на копии карты"
         } else {

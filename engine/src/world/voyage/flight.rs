@@ -13,9 +13,11 @@ use crate::{
     night::Night,
     sound::Sound,
     terrain::{Biome, WIDTH},
-    world::{save, Player},
+    world::save,
     worldgen::Cell,
 };
+use alloc::{string::String, vec::Vec};
+use core::mem::take;
 
 /// Столько секунд идёт отсчёт.
 pub(in crate::world) const COUNTDOWN: f64 = 10.0;
@@ -27,7 +29,7 @@ const FLIES: f64 = 2.0;
 const LANDS: f64 = 3.0;
 
 /// Чего не хватает, чтобы лететь. Словами это скажет [`Hitch::words`].
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Hitch {
     /// Уже летим.
     Flies,
@@ -42,6 +44,12 @@ pub enum Hitch {
     Fueling(i32),
     /// Бак пуст. Столько дуг горит в ядре рядом и столько нужно.
     Dry(u32, u32),
+    /// На борту ещё не все: сколько их, сколько всего и кого ждут.
+    Crew {
+        on: usize,
+        all: usize,
+        nick: String,
+    },
 }
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
@@ -117,8 +125,8 @@ impl GameWorld {
             self.voyage.events.push(VoyageEvent::Stopped);
             return None;
         }
-        let hitch = self.launch_hitch();
-        if let (None, Some(to)) = (hitch, self.destination()) {
+        let hitch = self.start_hitch();
+        if let (None, Some(to)) = (&hitch, self.destination()) {
             self.voyage.countdown = Some(COUNTDOWN);
             self.voyage.beeped = 0;
             self.voyage.events.push(VoyageEvent::Count(to));
@@ -126,10 +134,30 @@ impl GameWorld {
         hitch
     }
 
+    /// То же, но и команда должна быть в сборе: улетают все вместе.
+    pub(in crate::world) fn start_hitch(&self) -> Option<Hitch> {
+        self.launch_hitch().or_else(|| self.crew_hitch())
+    }
+
+    /// Кого из живых котиков ещё нет на борту.
+    fn crew_hitch(&self) -> Option<Hitch> {
+        let alive = (0..self.players()).filter(|&who| !self.cat(who).is_dead());
+        let (on, off): (Vec<_>, Vec<_>) = alive.partition(|&who| self.is_aboard(who));
+        if off.is_empty() && !on.is_empty() {
+            return None;
+        }
+        let nick = off.first().map_or("", |&who| self.nick_of(who));
+        Some(Hitch::Crew {
+            on: on.len(),
+            all: (on.len() + off.len()).max(1),
+            nick: nick.into(),
+        })
+    }
+
     /// Шаг отсчёта и полёта.
     pub(super) fn tend_flight(&mut self) {
         if let Some(left) = self.voyage.countdown.take() {
-            if !self.is_aboard() {
+            if self.crew_hitch().is_some() {
                 self.voyage.events.push(VoyageEvent::Bailed);
             } else if left - STEP > 0.0 {
                 self.count_down(left - STEP);
@@ -143,7 +171,7 @@ impl GameWorld {
             return;
         };
         self.voyage.flight = Some(time);
-        self.hero.invuln = self.hero.invuln.max(FLIES);
+        self.each_cat(|world| world.hero.invuln = world.hero.invuln.max(FLIES));
         if time >= SWAP && !self.voyage.swapped {
             self.voyage.swapped = true;
             if let Some(to) = self.destination() {
@@ -152,7 +180,7 @@ impl GameWorld {
         }
         if time >= FLIGHT {
             (self.voyage.flight, self.voyage.swapped) = (None, false);
-            self.hero.invuln = self.hero.invuln.max(LANDS);
+            self.each_cat(|world| world.hero.invuln = world.hero.invuln.max(LANDS));
             self.voyage.events.push(VoyageEvent::Landed);
             if outfit(self.land.biome).is_some() {
                 self.voyage.events.push(VoyageEvent::Dressed);
@@ -180,10 +208,12 @@ impl GameWorld {
     /// Прежний край ложится в запись, новый — из записи, если там уже были, или только что
     /// построенный.
     fn travel(&mut self, to: Biome) {
-        self.close_bag();
-        if self.hero.indoors {
-            self.leave_room();
-        }
+        self.each_cat(|world| {
+            world.close_bag();
+            if world.hero.indoors {
+                world.leave_room();
+            }
+        });
         let [mut parks, mut parked] = [PARKS, PARKED].map(|key| {
             let section = self.rest.take(key);
             self.rest.set_or_drop(key, None::<Variant>);
@@ -192,11 +222,7 @@ impl GameWorld {
         self.voyage.rocket = None;
         parks.set(self.land.biome.id(), save::encode(&self.save()));
         parked.set(self.land.biome.id(), self.unix);
-        let player = Player {
-            hotbar: self.bag.hotbar(),
-            skills: self.skills,
-            auto_step: self.traits.auto_step,
-        };
+        let player = self.player();
         let file = parks.get(to.id()).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
         let known = known.and_then(|save| Self::open(save, player).ok());
@@ -208,7 +234,7 @@ impl GameWorld {
         } else {
             // Дневник ночи новый, а случай у неё прежний.
             next.night = core::mem::replace(&mut self.night, Night::new(0)).forget();
-            (next.squad, next.flock) = (self.squad.move_on(), self.flock.move_on());
+            next.squad = self.squad.move_on();
             next.voyage.count = self.voyage.count;
         }
         next.take_over(self);
@@ -221,7 +247,7 @@ impl GameWorld {
             // Край рос, пока котик был в другом.
             let home = self.come_back((self.unix - left) as f64, true);
             let news = home.iter().flat_map(|home| home.card().iter().take(TOLD));
-            self.said.extend(news.map(|line| line.words.clone()));
+            news.for_each(|line| self.tell_all(&line.words));
         }
     }
 
@@ -237,49 +263,69 @@ impl GameWorld {
         (home == self.home && self.same_canvas(&save.data)).then_some(save)
     }
 
-    /// Взять из прежнего мира котика со всеми его вещами и всё, что у игры одно на все края.
-    fn take_over(&mut self, old: &mut Self) {
-        self.home = old.home;
-        (self.clock, self.unix) = (old.clock, old.unix);
-        self.title = core::mem::take(&mut old.title);
-        (self.hero, self.traits, self.tires) = (old.hero, old.traits, old.tires);
-        (self.skills, self.gifts) = (old.skills, core::mem::take(&mut old.gifts));
+    /// Котик, чей ход, летит со всеми вещами.
+    fn take_cat(&mut self, old: &mut Self) {
+        self.uid = old.uid;
+        (self.hero, self.traits) = (old.hero, old.traits);
+        (self.skills, self.gifts) = (old.skills, take(&mut old.gifts));
         (self.doze, self.chopped) = (old.doze, old.chopped);
+        core::mem::swap(&mut self.entry, &mut old.entry);
+        self.deaths = old.deaths;
         core::mem::swap(&mut self.bag, &mut old.bag);
-        self.rentals = core::mem::take(&mut old.rentals);
-        self.sower = core::mem::take(&mut old.sower);
+        self.rentals = take(&mut old.rentals);
+        self.sower = take(&mut old.sower);
         self.statue_look = old.statue_look;
         (self.book, self.album) = (old.book, old.album);
-        self.crew.remember(&old.crew);
+        (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
+        (self.lessons, self.effort) = (old.lessons, old.effort);
+        self.hero_light = old.hero_light;
+        self.ear = take(&mut old.ear);
+        self.said = take(&mut old.said);
+        self.purse = take(&mut old.purse);
+    }
+
+    /// Взять из прежнего мира котиков и всё, что у игры одно на все края.
+    fn take_over(&mut self, old: &mut Self) {
+        self.seat_as(old);
+        let hums = self.ear.of_guest();
+        for who in 0..self.players() {
+            self.pass_turn(who);
+            old.pass_turn(who);
+            self.take_cat(old);
+            self.ear.move_to(&hums);
+        }
+        self.share_turn();
+        old.share_turn();
+        self.home = old.home;
+        (self.clock, self.unix, self.tires) = (old.clock, old.unix, old.tires);
+        self.rent_rules = old.rent_rules;
+        self.title = take(&mut old.title);
+        self.crew.freed = old.crew.freed;
         self.waters.keep_pace(&old.waters);
         self.team = Known {
             blueprints: old.team.blueprints,
             ..self.team
         };
-        (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.rainbow.sent, self.rainbow.sends) = (old.rainbow.sent, old.rainbow.sends);
+        self.rainbow.look = old.rainbow.look;
 
-        // Счёт склянок и реплик, случай и слух у игры тоже одни.
+        // Счёт склянок и реплик и случай у игры тоже одни.
         (self.thrown, self.gossip) = (old.thrown, old.gossip);
         core::mem::swap(&mut self.rng, &mut old.rng);
         self.threat.follow(&mut old.threat);
-        self.ear = core::mem::take(&mut old.ear);
-        self.ear.forget_vents();
-        self.said = core::mem::take(&mut old.said);
 
         let voyage = &mut old.voyage;
         self.voyage = Voyage {
-            visited: core::mem::take(&mut voyage.visited),
+            visited: take(&mut voyage.visited),
             flights: voyage.flights,
             flight: voyage.flight,
             swapped: true,
             count: self.voyage.count,
             look: voyage.look,
-            events: core::mem::take(&mut voyage.events),
+            events: take(&mut voyage.events),
             ..Voyage::new(self.land.biome)
         };
         self.voyage.siege.wait = voyage.siege.wait;
-        self.focus.keep_pace(&old.focus);
         if !self.voyage.visited.contains(&self.land.biome) {
             self.voyage.visited.push(self.land.biome);
         }
@@ -294,24 +340,28 @@ impl GameWorld {
             }
         }
         self.rest.set("player", old.rest.take("player"));
-        self.diary = core::mem::take(&mut old.diary);
+        self.carry_parked(old);
+        self.diary = take(&mut old.diary);
         let told = old.rest.get("voyage");
         let told = told.is_some_and(|voyage| voyage.flag("intro_done", false));
         let mut voyage = Variant::Dictionary(Dictionary::default());
         voyage.set("intro_done", told);
         self.rest.set("voyage", voyage);
-        self.open_purse(core::mem::take(&mut old.purse));
+        self.open_purses();
     }
 
-    /// Котолёт садится у лагеря, котик выходит к его дверце.
+    /// Котолёт садится у лагеря, котики выходят к его дверце.
     fn touch_down(&mut self) {
         let (x, y) = cell_of(self.spawn);
         let camp = Cell { x, y };
         let pad = self.find_pad(camp);
         let pad = pad.unwrap_or_else(|| self.clear_pad(x + 6));
         let rocket = Rocket::at(pad, 1.0);
-        self.hero.cross(rocket.porch(), false);
-        self.hero.invuln = self.hero.invuln.max(LANDS);
+        let porch = rocket.porch();
+        self.each_cat(|world| {
+            world.hero.cross(porch, false);
+            world.hero.invuln = world.hero.invuln.max(LANDS);
+        });
         self.voyage.rocket = Some(rocket);
     }
 

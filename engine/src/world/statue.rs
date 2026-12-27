@@ -1,9 +1,5 @@
 //! Памятник самому себе (`CatStatue`). Рыбки заперты на постаменте до переплавки.
-use super::{
-    index,
-    work::{words::fishes, SELF},
-    GameWorld, Work,
-};
+use super::{index, work::words::fishes, GameWorld, Work};
 use crate::state::State;
 use crate::{catalog::balance::STATUE_COST, godot::Variant, sound::Sound, worldgen::Cell};
 use alloc::{format, string::String};
@@ -12,6 +8,8 @@ const MAX_LEVEL: u8 = STATUE_COST.len() as u8;
 const RUBS_MAX: i32 = 9999;
 const COOL_SEC: f64 = 1.5;
 const RUB_SEC: f64 = 3.0;
+/// О чужих лапах хозяину говорят ещё реже.
+const TELL_SEC: f64 = 20.0;
 const LOOK_SEC: f64 = 1.0;
 const CAST_HINTS: [&str; STATUE_COST.len()] = [
     "отлить себя из бронзы",
@@ -24,6 +22,13 @@ const CAST_LINES: [&str; STATUE_COST.len()] = [
     "Серебро! Памятник вырос вдвое",
     "Золото! Блестит на весь двор",
     "Радужный! Ночью он светится сам",
+];
+/// Каким памятник становится с каждой ступенью: об этом узнают друзья.
+const METALS: [&str; STATUE_COST.len()] = [
+    "бронзовый памятник",
+    "серебряный памятник",
+    "золотой памятник!",
+    "радужный памятник!",
 ];
 const RUB_LINES: [&str; 5] = [
     "Нос тёплый. К удаче!",
@@ -47,6 +52,7 @@ pub struct Statue {
     pub flash: f64,
     cool: f64,
     rub_wait: f64,
+    tell_wait: f64,
     look_wait: f64,
 }
 
@@ -74,6 +80,7 @@ impl Statue {
             flash: 0.,
             cool: 0.,
             rub_wait: 0.,
+            tell_wait: 0.,
             look_wait: 0.,
         }
     }
@@ -87,8 +94,9 @@ impl Statue {
         file.set_or_drop("rubs", (self.rubs > 0).then_some(self.rubs));
     }
 
-    pub fn mine(&self) -> bool {
-        self.owner_uid == SELF
+    /// Памятник котика с этим номером.
+    pub fn is_of(&self, uid: i64) -> bool {
+        self.owner_uid == uid
     }
 
     pub fn name(&self) -> &str {
@@ -99,14 +107,16 @@ impl Statue {
         }
     }
 
+    /// `look` — как сейчас выглядит его хозяин. `None` — его нет в игре.
     pub(super) fn tick(&mut self, dt: f64, look: Option<u16>) {
         self.cool = (self.cool - dt).max(0.);
         self.rub_wait = (self.rub_wait - dt).max(0.);
+        self.tell_wait = (self.tell_wait - dt).max(0.);
         self.flash = (self.flash - dt).max(0.);
         self.look_wait -= dt;
         if self.look_wait <= 0. {
             self.look_wait = LOOK_SEC;
-            if self.level > 0 && self.mine() {
+            if self.level > 0 {
                 self.look = look.unwrap_or(self.look);
             }
         }
@@ -123,10 +133,20 @@ impl GameWorld {
 
     /// Отдельный ход памятников без хода мира, как _process в сверке с Godot.
     pub fn tick_statues(&mut self, dt: f64) {
-        for building in &mut self.buildings {
-            if let Work::Statue(s) = &mut building.work {
-                s.tick(dt, self.statue_look);
+        for i in 0..self.buildings.len() {
+            if let Work::Statue(_) = self.buildings[i].work {
+                self.tick_statue(i, dt);
             }
+        }
+    }
+
+    /// Ход одного памятника: на нём — нынешний вид хозяина.
+    pub(super) fn tick_statue(&mut self, i: usize, dt: f64) {
+        let owner = self.statue(i).map(|statue| statue.owner_uid);
+        let who = owner.and_then(|uid| self.seat_of(uid));
+        let look = who.and_then(|who| self.as_cat(who, |world| world.statue_look));
+        if let Work::Statue(statue) = &mut self.buildings[i].work {
+            statue.tick(dt, look);
         }
     }
 
@@ -134,7 +154,7 @@ impl GameWorld {
         let Some(s) = self.statue(i) else {
             return String::new();
         };
-        if !s.mine() {
+        if !s.is_of(self.uid) {
             if s.level > 0 {
                 return format!("Котик {} · [E] — потереть нос", s.name());
             }
@@ -173,19 +193,24 @@ impl GameWorld {
     }
 
     pub(super) fn use_statue(&mut self, i: usize) -> StatueReply {
+        let uid = self.uid;
         let Work::Statue(s) = &mut self.buildings[i].work else {
             unreachable!()
         };
-        if !s.mine() || s.level == MAX_LEVEL {
+        if !s.is_of(uid) || s.level == MAX_LEVEL {
             if s.level == 0 {
                 return StatueReply::Empty;
             }
-            if !s.mine() && s.rub_wait <= 0. {
+            let counts = !s.is_of(uid) && s.rub_wait <= 0.;
+            if counts {
                 s.rubs = (s.rubs + 1).min(RUBS_MAX);
                 s.rub_wait = RUB_SEC;
             }
             s.flash = 0.4;
             self.hear(Sound::Coin, -12., 1.5);
+            if counts {
+                self.tell_of_rub(i);
+            }
             return StatueReply::Rubbed(self.rng.pick(RUB_LINES.len()) as u8);
         }
 
@@ -209,8 +234,29 @@ impl GameWorld {
         s.cool = COOL_SEC;
         s.flash = 0.4;
         let level = s.level;
+        let news = format!(
+            "У котика {} теперь {}",
+            s.name(),
+            METALS[usize::from(level) - 1]
+        );
         self.hear(Sound::Coin, -5., 0.7);
+        self.tell_friends(&news);
         StatueReply::Cast(level)
+    }
+
+    /// Друг потёр нос памятнику: хозяину приятно это знать.
+    fn tell_of_rub(&mut self, i: usize) {
+        let who = self.shown_nick();
+        let statue = self.statue(i).filter(|statue| statue.tell_wait <= 0.);
+        let Some(boss) = statue.and_then(|statue| self.seat_of(statue.owner_uid)) else {
+            return;
+        };
+        if let Work::Statue(statue) = &mut self.buildings[i].work {
+            statue.tell_wait = TELL_SEC;
+            let rubs = statue.rubs;
+            let words = format!("{who} трёт нос твоему памятнику — на удачу. Уже {rubs}!");
+            self.as_cat(boss, |world| world.said.push(words));
+        }
     }
 
     /// Чужой памятник не забрать. За ничей при снятии платят тому, кто его снял.

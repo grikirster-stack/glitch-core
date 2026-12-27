@@ -110,7 +110,15 @@ fn moths_crumble_one_by_one_and_the_echo_strikes_back() {
     let moth = world.phantoms[0].position;
     world.play(dig(moth));
     assert!(world.omens.contains(&Omen::Slash { at: moth }));
-    let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
+    let won = |omen: &Omen| {
+        matches!(
+            omen,
+            Omen::Dispelled {
+                credit: Some(0),
+                ..
+            }
+        )
+    };
     assert!(world.omens.iter().any(won));
     // Лапа бьёт не каждый шаг, но нажатие занято ударом: земля под роем цела.
     let moth = world.phantoms[0].position;

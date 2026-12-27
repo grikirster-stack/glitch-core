@@ -1200,10 +1200,15 @@ func _citizens() -> Array:
 	return _world.village_decor.filter(func(thing: Node) -> bool: return thing.is_in_group("city_cat"))
 
 
+## Котик открывает карту вокруг себя.
+func _look_around() -> void:
+	_world._explore_tick()
+
+
 ## Кадр игры: World, Game, Threat, потом жители, растения и постройки по порядку.
 func _frame() -> void:
 	_tend_graves()
-	_world._explore_tick()
+	_look_around()
 	_world._defense_tick(FRAME)
 	if _world._light_door_wait > 0.0:
 		_world._light_door_wait -= FRAME
@@ -1238,6 +1243,7 @@ func _frame() -> void:
 		ui.player = null
 	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)
+	load("res://scripts/world/chronicle.gd").tick(FRAME)
 	_game._waters_t += FRAME
 	if _game._waters_t >= 2.0:
 		_fishery.tick(_game._waters_t * _game.DAY_LENGTH / Balance.PLAY_CYCLE if _game.play_clock() else _game._waters_t)

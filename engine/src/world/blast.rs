@@ -51,7 +51,7 @@ pub enum Haven {
 pub struct Charge {
     /// Сколько секунд осталось до взрыва. Ноль — фитиль не горит.
     pub fuse: f64,
-    /// Кто поджёг, номер игрока. Дома он ноль.
+    /// Кто поджёг, номер игрока.
     lit_by: i64,
     /// Фитиль поджёг луч, а не лапа.
     by_beam: bool,
@@ -246,7 +246,7 @@ impl GameWorld {
             self.hear_at(cell, Sound::Place, -10.0, 0.7);
             return Some(Reply::Snuffed(cell));
         }
-        Some(match self.light_fuse(i, DYNAMITE_FUSE, 0) {
+        Some(match self.light_fuse(i, DYNAMITE_FUSE, self.uid) {
             Ok(()) => Reply::Fused(cell),
             Err(haven) => Reply::Unsafe(haven),
         })
@@ -419,14 +419,14 @@ impl GameWorld {
         }
     }
 
-    /// Котика рядом подбрасывает, и садится он мягко, а тени разбегаются от грохота.
+    /// Котиков рядом подбрасывает, и садятся они мягко, а тени разбегаются от грохота.
     fn spread_wave(&mut self, cell: Cell, radius: i32) {
-        let at = center((cell.x, cell.y));
-        self.hero.soften(at, toss_reach(radius), BLAST_SOFT_TIME);
+        let (at, reach) = (center((cell.x, cell.y)), toss_reach(radius));
+        self.each_cat(|world| world.hero.soften(at, reach, BLAST_SOFT_TIME));
         let flee = f64::from(radius) * TILE * BLAST_FLEE_REACH;
         self.scare(at, flee, BLAST_FLEE_TIME);
         self.omens.push(Omen::Blast { cell, radius });
-        self.hero.toss(at, toss_reach(radius), DYNAMITE_TOSS);
+        self.each_cat(|world| world.hero.toss(at, reach, DYNAMITE_TOSS));
         self.hear_from(at, Sound::Blast, -2.0, 1.0);
     }
 }

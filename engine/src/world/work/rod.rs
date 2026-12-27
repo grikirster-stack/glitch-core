@@ -2,7 +2,7 @@
 //! закинуть, поплавок нырнул — сразу E. Рано — леска смотана, поздно — сорвалась. С работником рыбачит
 //! он: ловит из запаса водоёма и носит рыбки в копилку, из которой ему же и платят.
 
-use super::{household, Cell, Duty, GameWorld, Job, Variant, Why, SELF};
+use super::{household, Cell, Duty, GameWorld, Job, Variant, Why};
 use crate::{
     body::{center, TILE},
     catalog::{
@@ -285,7 +285,7 @@ impl GameWorld {
         }
         let owner = self.place(i).owner;
         let left = self.bank(self.linked_pail(i), owner, 1, false);
-        if owner == Some(SELF) {
+        if owner == Some(self.uid) {
             self.purse.earn(left);
         }
         self.note_fish(owner, household::CATCH, 1);
@@ -427,7 +427,7 @@ impl GameWorld {
             ));
         }
         let pond = *self.rod_pond(i)?;
-        let is_locked = pond.is_locked(Some(SELF));
+        let is_locked = pond.is_locked(Some(self.uid));
         match rod.cast {
             Cast::Waits(_) => {
                 self.rod_mut(i).cast = Cast::Idle;
@@ -456,7 +456,7 @@ impl GameWorld {
                 let luck = self.rng.randf().into();
                 self.rod_mut(i).cast = Cast::Waits(bite_time(pond.fish, luck));
                 self.hear_place(i, Sound::Place, -10., 1.3);
-                let is_new = !replace(&mut self.crew.taught_rod, true);
+                let is_new = !replace(&mut self.lessons.farm.rod, true);
                 let words = "Удочка заброшена! Жди: поплавок нырнёт — сразу жми [E].";
                 is_new.then(|| words.into())
             }
@@ -474,7 +474,7 @@ impl GameWorld {
                 .into();
         }
         self.purse.earn(1);
-        self.note_fish(Some(SELF), household::CATCH, 1);
+        self.note_fish(Some(self.uid), household::CATCH, 1);
         let left = self.rod(i).map_or(String::new(), Rod::stock);
         format!("Рыбка поймана! В воде осталось: {left}.")
     }
@@ -482,13 +482,11 @@ impl GameWorld {
     /// Выпустить в пустую воду двух рыбок — из копилки, а нет — из кошелька. Ловить их обратно
     /// невыгодно: последние не клюют.
     fn restock(&mut self, i: usize) -> String {
-        if self
-            .rod_pond(i)
-            .is_some_and(|pond| pond.is_locked(Some(SELF)))
-        {
+        let me = Some(self.uid);
+        if self.rod_pond(i).is_some_and(|pond| pond.is_locked(me)) {
             return NOT_YOURS.into();
         }
-        let owner = self.place(i).owner.filter(|&owner| owner == SELF);
+        let owner = self.place(i).owner.filter(|&owner| owner == self.uid);
         let pail = owner.and_then(|_| self.linked_pail(i));
         let from_pail = pail.is_some_and(|pail| self.pay(pail, owner, FISH_RESTOCK));
         if !from_pail && !self.purse.spend(FISH_RESTOCK) {

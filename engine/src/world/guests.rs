@@ -1,0 +1,156 @@
+//! Друзья приходят в мир и уходят (scripts/net/net_coop.gd, `Save._net_gather`). Рюкзак, здоровье и место
+//! вышедшего ждут его по номеру профиля в том же разделе `players`, что и у игры на Godot, а навыки, рыбки и
+//! книги он приносит с собой.
+
+use super::{
+    mates::{Guest, Mate},
+    GameWorld,
+};
+use crate::{
+    godot::{Dictionary, Variant},
+    skills::Perks,
+};
+use alloc::vec::Vec;
+
+/// Раздел файла с теми, кто здесь уже играл.
+const PLAYERS: &str = "players";
+/// Ближе стольких точек к лагерю котик, считай, и не ходил.
+const IDLE: f64 = 32.0;
+/// Пробыл в мире столько секунд — хроника запишет, что он тут играл.
+const STAYS: f64 = 30.0;
+
+fn rows(players: Option<&Variant>) -> &[(Variant, Variant)] {
+    let players = players.and_then(Variant::as_dictionary);
+    players.map_or(&[], |players| &players.0)
+}
+
+impl GameWorld {
+    /// Открыть мир друзьям. Хозяин играет в нём и один.
+    pub fn open_to_friends(&mut self) {
+        if !self.is_open_to_friends() {
+            let host = Guest::blank(0, self.player());
+            self.mates = Vec::from([Mate::new(host, self.spawn)]);
+        }
+    }
+
+    /// Больше никого не ждём: кто ещё играл, уходит.
+    pub fn close_to_friends(&mut self) {
+        for who in (1..self.players()).rev() {
+            self.part(self.uid_of(who));
+        }
+        self.share_turn();
+        self.mates.clear();
+    }
+
+    /// Друг пришёл. Возвращает его место. Кто здесь уже бывал, получает своего котика, а новичок встаёт у
+    /// лагеря с тем же набором, с каким начинают игру.
+    pub fn join(&mut self, guest: Guest) -> usize {
+        let uid = guest.uid;
+        if let Some(who) = self.seat_of(uid) {
+            return who;
+        }
+        self.share_turn();
+        self.open_to_friends();
+        let known = self.take_parked(uid);
+        let mut mate = Mate::new(guest, self.spawn);
+        mate.ear = self.ear.of_guest();
+        self.mates.push(mate);
+        let who = self.mates.len() - 1;
+        self.as_cat(who, |world| world.step_in(known));
+        who
+    }
+
+    fn step_in(&mut self, known: Option<Variant>) {
+        match known {
+            Some(entry) => {
+                let player = self.player();
+                self.read_cat(entry.get("state").unwrap_or(&Variant::Nil), player);
+                self.deaths = entry.get("stats").map_or(0, |stats| stats.int("deaths", 0));
+                if entry.flag("dead", false) || self.hero.is_dead() {
+                    self.respawn();
+                }
+                self.entry = entry;
+            }
+            None => self.give_starter_items(),
+        }
+        if self.is_workshop() {
+            self.prepare_workshop();
+        }
+        self.open_guest_purse();
+    }
+
+    /// Друг вышел. Его постройки стоят как стояли, а котик ждёт здесь со всеми вещами.
+    pub fn part(&mut self, uid: i64) {
+        let Some(who) = self.seat_of(uid).filter(|&who| who > 0) else {
+            return;
+        };
+        let entry = self.as_cat(who, |world| {
+            world.close_bag();
+            world.drop_grave();
+            (!world.is_untouched()).then(|| world.save_guest(world.seated()))
+        });
+        self.share_turn();
+        // Новости этого шага называют котиков по местам, а места сдвинутся.
+        self.forget_news();
+        self.drops.events.clear();
+        self.mates.remove(who);
+        if let Some(entry) = entry {
+            let mut players = rows(self.rest.get(PLAYERS)).to_vec();
+            players.push((uid.into(), entry));
+            let players = Variant::Dictionary(Dictionary(players));
+            self.rest.set(PLAYERS, players);
+        }
+    }
+
+    /// Он ничего тут не сделал: ни разу не погиб, стоит, где появился, и с тем же набором. Такого мир не
+    /// хранит — вернётся таким же новичком.
+    fn is_untouched(&self) -> bool {
+        let at_home = self.hero.position.distance_to(self.spawn) <= IDLE;
+        let bare = self.gifts.worn == Perks::default();
+        self.deaths == 0 && at_home && bare && self.has_only_kit()
+    }
+
+    /// Забрать котика, который ждал своего игрока.
+    fn take_parked(&mut self, uid: i64) -> Option<Variant> {
+        let mut players = rows(self.rest.get(PLAYERS)).to_vec();
+        let known = players
+            .iter()
+            .position(|(key, _)| key.as_int() == Some(uid))?;
+        let (_, entry) = players.remove(known);
+        let players = (!players.is_empty()).then(|| Variant::Dictionary(Dictionary(players)));
+        self.rest.set_or_drop(PLAYERS, players);
+        Some(entry)
+    }
+
+    /// Кто ждёт своего игрока, летит в новый край вместе со всеми.
+    pub(super) fn carry_parked(&mut self, old: &Self) {
+        let players = old.rest.get(PLAYERS).cloned();
+        self.rest.set_or_drop(PLAYERS, players);
+    }
+
+    /// Все, кроме хозяина: кто играет сейчас и кто ждёт с прошлого раза. `None` — друзей тут не было.
+    pub(super) fn save_players(&self) -> Option<Variant> {
+        let mut players = rows(self.rest.get(PLAYERS)).to_vec();
+        for who in 1..self.players() {
+            players.push((self.uid_of(who).into(), self.save_guest(who)));
+        }
+        (!players.is_empty()).then(|| Variant::Dictionary(Dictionary(players)))
+    }
+
+    /// Хроника помнит, кто тут играл. Кто заглянул на минутку, не в счёт.
+    pub(super) fn note_guests(&mut self) {
+        if !self.is_open_to_friends() {
+            return;
+        }
+        let Some(now) = self.chronicle.look() else {
+            return;
+        };
+        let day = self.clock.day;
+        self.each_cat(|world| {
+            let since = *world.since.get_or_insert(now);
+            if now - since >= STAYS {
+                world.chronicle.meet(day, &world.sower.nick);
+            }
+        });
+    }
+}

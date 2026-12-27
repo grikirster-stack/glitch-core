@@ -3,7 +3,6 @@
 
 use super::{
     school::Tip, walk, words, Cell, Duty, GameWorld, Household, Variant, Worker, Workplace, NAMES,
-    SELF,
 };
 use crate::{
     body::{cell_of, center, TILE},
@@ -21,27 +20,33 @@ use crate::{
     world::{Omen, Work},
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
+use core::mem::replace;
 
 /// Не дальше этого места от себя работник не ищет: важнее нехватки дела только расстояние.
 const NO_WORK: i32 = 1000;
 
-/// Что хозяйство помнит о работниках без места и о чём уже сказало хозяину.
+/// Работники без места и скольких всего расколдовали.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Crew {
     /// Работники снятых мест, которым некуда было перейти: хозяин и очередь.
     waiting: Vec<(i64, Vec<Worker>)>,
-    taught_jobs: bool,
-    pub(super) taught_night: bool,
-    pub(super) taught_rod: bool,
+    /// Сколько котиков расколдовано за эту игру.
+    pub freed: i64,
+}
+
+/// О чём хозяйство уже рассказало котику.
+#[derive(Clone, Copy, Debug, Default, State)]
+pub(in crate::world) struct Taught {
+    jobs: bool,
+    pub(super) night: bool,
+    pub(super) rod: bool,
     /// Прилавок: первый день, зов хозяина и куда продавец кладёт выручку.
-    pub(super) taught_stall: bool,
-    pub(super) taught_wait: bool,
-    pub(super) taught_till: bool,
+    pub(super) stall: bool,
+    pub(super) wait: bool,
+    pub(super) till: bool,
     /// Напоминания об учёбе и о празднике двора.
     pub(super) school: Tip,
     pub(super) feast: Tip,
-    /// Сколько котиков расколдовано за эту игру.
-    pub freed: i64,
 }
 
 impl Crew {
@@ -82,15 +87,6 @@ impl Crew {
             ((*uid).into(), rows.into())
         };
         Variant::Dictionary(Dictionary(self.waiting.iter().map(queue).collect()))
-    }
-
-    /// Котики без места остались в прежнем краю, а чему хозяина уже научили и скольких он
-    /// расколдовал, помнит вся игра.
-    pub(in crate::world) fn remember(&mut self, old: &Self) {
-        *self = Self {
-            waiting: core::mem::take(&mut self.waiting),
-            ..old.clone()
-        };
     }
 
     fn queue(&self, owner: i64) -> &[Worker] {
@@ -276,7 +272,7 @@ impl GameWorld {
         let who = self.worker_name(from);
         self.send_worker(from, to);
         let owner = self.place(to).owner;
-        if owner == Some(SELF) && !core::mem::replace(&mut self.crew.taught_jobs, true) {
+        if owner == Some(self.uid) && !replace(&mut self.lessons.farm.jobs, true) {
             let job = words::job(self.buildings[to].kind);
             let words = format!(
                 "{who} пошёл туда, где есть дело: теперь {job}. Работники сами меняют место, когда \
@@ -391,11 +387,11 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ НАЁМ
 
-    /// Ждёт ли хозяйство первого работника: место свободно, а не нанят ещё никто.
-    pub(in crate::world) fn waits_first(&self) -> bool {
+    /// Ждёт ли хозяйство этого котика первого работника: место свободно, а не нанят ещё никто.
+    pub(in crate::world) fn waits_first(&self, uid: i64) -> bool {
         let ours = self.places().map(|(_, place)| place);
-        let ours: Vec<_> = ours.filter(|place| place.owner == Some(SELF)).collect();
-        self.crew.queue(SELF).is_empty()
+        let ours: Vec<_> = ours.filter(|place| place.owner == Some(uid)).collect();
+        self.crew.queue(uid).is_empty()
             && ours.iter().all(|place| place.worker.is_none())
             && ours.iter().any(|place| place.is_hiring())
     }
@@ -408,7 +404,7 @@ impl GameWorld {
             let open = place.worker.is_none() && place.is_hiring();
             let Cell { x, y } = self.buildings[i].cell;
             let far = center((x, y)).distance_to(at);
-            if place.owner != Some(SELF) || !open || far > reach {
+            if place.owner != Some(self.uid) || !open || far > reach {
                 continue;
             }
             let zone = !self.is_zoneless(i);
@@ -429,8 +425,8 @@ impl GameWorld {
         };
         let staff = |place: &&Workplace| place.worker.is_some();
         let own = self.places().map(|(_, place)| place).filter(staff);
-        let own = own.filter(|place| place.owner == Some(SELF)).count();
-        if own + self.crew.queue(SELF).len() >= self.staff_limit() {
+        let own = own.filter(|place| place.owner == Some(self.uid)).count();
+        if own + self.crew.queue(self.uid).len() >= self.staff_limit() {
             return (None, self.note_limit());
         }
         let all = self.places().map(|(_, place)| place).filter(staff).count();
@@ -475,10 +471,12 @@ impl GameWorld {
     /// Имя, которого нет ни у одного работника хозяина. Имя жителя деревни достаётся последним:
     /// по Мурграду ходили бы два Уголька, разведчик и грузчик.
     fn free_name(&self, seed: i64) -> i64 {
-        let ours = self.places().filter(|(_, place)| place.owner == Some(SELF));
+        let ours = self
+            .places()
+            .filter(|(_, place)| place.owner == Some(self.uid));
         let working = ours.filter_map(|(_, place)| place.worker);
         let taken: Vec<u8> = working
-            .chain(self.crew.queue(SELF).iter().copied())
+            .chain(self.crew.queue(self.uid).iter().copied())
             .map(|worker| worker.name)
             .collect();
         let name = |k: i64| (seed + k).rem_euclid(NAMES as i64);
@@ -492,13 +490,13 @@ impl GameWorld {
 
     /// Сколько работников можно держать: четверых и по одному за каждую звезду прилавка со второй.
     pub(super) fn staff_limit(&self) -> usize {
-        WORKERS_PER_HERO as usize + self.stall_stars(SELF).saturating_sub(1)
+        WORKERS_PER_HERO as usize + self.stall_stars(self.uid).saturating_sub(1)
     }
 
     fn note_limit(&self) -> String {
         const STARS: [&str; 5] = ["первая", "вторая", "третья", "четвёртая", "пятая"];
         let limit = self.staff_limit();
-        let next = STARS.get(self.stall_stars(SELF).max(1));
+        let next = STARS.get(self.stall_stars(self.uid).max(1));
         let more = next.map_or(String::new(), |star| {
             format!(" Ещё одного откроет {star} звезда прилавка.")
         });
@@ -507,7 +505,9 @@ impl GameWorld {
     }
 
     fn why_no_place(&self) -> String {
-        let own = self.places().filter(|(_, place)| place.owner == Some(SELF));
+        let own = self
+            .places()
+            .filter(|(_, place)| place.owner == Some(self.uid));
         let (busy, free): (Vec<_>, Vec<_>) = own.partition(|(_, place)| place.worker.is_some());
         if busy.is_empty() && free.is_empty() {
             "Поставь корзину, тележку, удочку или верстак — и следующий котик останется \

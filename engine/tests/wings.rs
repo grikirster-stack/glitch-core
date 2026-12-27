@@ -212,7 +212,7 @@ fn rocket_lifts_the_cat_from_the_ground() {
     assert!(world.hero.on_ground);
     let ground = world.hero.position.y();
     world.play(ROCKET);
-    assert_eq!(world.fireworks, [Firework::Boost]);
+    assert_eq!(world.fireworks, [Firework::Boost(0)]);
     assert!(world.hero.glide.is_some() && world.hero.is_boosting());
     assert_eq!(rockets(&world), 4);
     // Держит клавишу дальше — вторая ракета не уходит.
@@ -228,10 +228,10 @@ fn rocket_lifts_the_cat_from_the_ground() {
 fn rockets_wait_for_each_other_and_run_out() {
     let mut world = sky(&[WINGS, (21, Item::FIREWORK, 2)]);
     drop_from(&mut world, 50);
-    assert_eq!(press(&mut world, ROCKET), [Firework::Boost]);
+    assert_eq!(press(&mut world, ROCKET), [Firework::Boost(0)]);
     assert_eq!(press(&mut world, ROCKET), [], "первая ещё только пошла");
     live(&mut world, NOTHING, FIREWORK_COOLDOWN);
-    assert_eq!(press(&mut world, ROCKET), [Firework::Boost]);
+    assert_eq!(press(&mut world, ROCKET), [Firework::Boost(0)]);
     live(&mut world, NOTHING, FIREWORK_COOLDOWN);
     world.play(ROCKET);
     assert!(world.fireworks.is_empty());
@@ -254,7 +254,7 @@ fn firework_in_hand_flies_by_the_right_button() {
         },
         ..NOTHING
     };
-    assert_eq!(press(&mut world, place), [Firework::Boost]);
+    assert_eq!(press(&mut world, place), [Firework::Boost(0)]);
     // Тратится та, что в лапе.
     assert_eq!(world.bag.slots[3].count, 1);
 }

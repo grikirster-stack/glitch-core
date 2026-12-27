@@ -291,7 +291,7 @@ fn glance(world: &GameWorld) -> Vec<f32> {
     };
     let sees = |cat: &Walker, outside| bits([cat.facing > 0, cat.speech.is_some(), outside]);
     let villagers = world.villagers.iter().enumerate().map(|(i, villager)| {
-        let mark = 2 * villager.mark as u32 + 8 * u32::from(named == Some(i));
+        let mark = 2 * world.marks[i] as u32 + 8 * u32::from(named == Some(i));
         (&villager.body, mark + sees(&villager.body, true))
     });
     let citizens = world.citizens.iter();

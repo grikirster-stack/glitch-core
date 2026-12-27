@@ -5,7 +5,7 @@
 //! Дальний заказ: сундук у верстака стоит и у опоры канатки, а вещь ждёт ящик другой станции. Мастер
 //! делает её, пока гондоле есть что везти, и кладёт в этот сундук.
 
-use super::{freight::Far, Cell, Duty, GameWorld, Job, Variant, Why, SELF};
+use super::{freight::Far, Cell, Duty, GameWorld, Job, Variant, Why};
 use crate::{
     catalog::{balance::BENCH_EVERY, Item, Machine as Kind, Recipe},
     godot::Dictionary,
@@ -146,7 +146,7 @@ impl GameWorld {
 
     /// Хранилища, откуда мастер берёт припасы: сундуки рядом, ящики заказа и ящики червя.
     fn stores(&self, i: usize) -> Vec<usize> {
-        let owner = self.place(i).owner.unwrap_or(SELF);
+        let owner = self.place(i).owner.unwrap_or(self.uid);
         self.open_stores(self.buildings[i].cell, owner)
     }
 

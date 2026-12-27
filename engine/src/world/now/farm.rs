@@ -380,7 +380,7 @@ impl Memory {
     fn hire(&mut self, world: &GameWorld) -> Option<Card> {
         let (clock, hero) = (&world.clock, world.hero.position);
         let is_dusk = clock.is_dusk();
-        if !(is_dusk || clock.is_night()) || !world.waits_first() {
+        if !(is_dusk || clock.is_night()) || !world.waits_first(world.uid) {
             return None;
         }
         let card = |text, at, detail: String| {

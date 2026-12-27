@@ -7,13 +7,13 @@
 
 mod spot;
 
-use super::{clock::STEP, GameWorld, Omen, Star};
+use super::{clock::STEP, mates::pick, GameWorld, Omen, Star};
 use crate::{
     body::{center, Moved, Walker},
     catalog::{balance::*, Item},
     hero::{
         ledges::{self, Climber, Stance},
-        Footing, Ground, SIZE,
+        Footing, Ground, Hero, SIZE,
     },
     math::{move_toward, sin, Vec2},
     ninja::{Clan, Figure, Spell},
@@ -118,10 +118,6 @@ pub(super) struct Squad {
     came: i64,
     /// Номер следующего ниндзя.
     next: u32,
-    /// Время игры, когда в последний раз сказали «Чары треснули».
-    cracked: f64,
-    /// Уже сказали, что воткнувшуюся звёздочку можно забрать.
-    pub taught: bool,
 }
 
 impl Default for Squad {
@@ -130,21 +126,16 @@ impl Default for Squad {
             night: -1,
             came: -1,
             next: 1,
-            cracked: f64::NEG_INFINITY,
-            taught: false,
         }
     }
 }
 
 impl Squad {
-    /// Котик улетел в другой край: отряды туда ещё не приходили, а номера и то, что уже сказано, у
-    /// игры одни на все края.
+    /// Котик улетел в другой край: отряды туда ещё не приходили, а номера у игры одни на все края.
     pub fn move_on(&self) -> Self {
-        let Self { night, came, .. } = Self::default();
         Self {
-            night,
-            came,
-            ..*self
+            next: self.next,
+            ..Self::default()
         }
     }
 }
@@ -286,9 +277,13 @@ impl Ninja {
             return self.vanish(world);
         }
         self.shun_shades(world);
-        let seen = world.hero_near(self.position, NOTICE);
-        let way = if let Some(hero) = seen.filter(|_| !world.hero.is_unseen()) {
-            self.duel(world, hero, others)
+        let near = world.cat_near(self.position, Hero::is_noticed);
+        let is_seen = |&who: &usize| {
+            let gap = world.cat(who).position.distance_to(self.position);
+            gap < NOTICE
+        };
+        let way = if let Some(who) = near.filter(is_seen) {
+            world.as_cat(who, |world| self.duel(world, world.hero.position, others))
         } else {
             self.up = false;
             0.0
@@ -321,7 +316,7 @@ impl Ninja {
         }
     }
 
-    /// Что делать, когда герой рядом. Отвечает, с какой скоростью идти.
+    /// Что делать, когда герой рядом. Ход у этого котика. Отвечает, с какой скоростью идти.
     fn duel(&mut self, world: &mut GameWorld, hero: Vec2, others: Others) -> f64 {
         let to = hero - self.position;
         self.facing = if to.x >= 0.0 { 1 } else { -1 };
@@ -476,9 +471,14 @@ impl GameWorld {
     /// Живой герой ближе стольких пикселей от точки (`CatMob.nearest_hero`). Того, кто сидит в
     /// комнате, с улицы не видно.
     pub(super) fn hero_near(&self, at: Vec2, limit: f64) -> Option<Vec2> {
-        let hero = self.hero.position;
-        let near = self.hero.is_outside() && hero.distance_to(at) < limit;
-        near.then_some(hero)
+        let near = self.cat_within(at, limit)?;
+        Some(self.cat(near).position)
+    }
+
+    /// То же, а в ответ — его место среди игроков.
+    pub(super) fn cat_within(&self, at: Vec2, limit: f64) -> Option<usize> {
+        let near = self.cat_near(at, Hero::is_outside)?;
+        (self.cat(near).position.distance_to(at) < limit).then_some(near)
     }
 
     pub(super) fn move_ninjas(&mut self) {
@@ -503,7 +503,8 @@ impl GameWorld {
     pub(super) fn awaits_ninjas(&self) -> bool {
         let day = self.clock.day;
         let luck = || Rng::new(self.squad_seed(7919)).chance(NINJA_NIGHT_CHANCE);
-        let awaited = || self.squad.came != day - 1 && self.waits_first();
+        let waits = |&who: &usize| self.waits_first(self.uid_of(who));
+        let awaited = || self.squad.came != day - 1 && self.awake().iter().any(waits);
         day >= NINJA_NIGHT_FROM.into() && (luck() || awaited())
     }
 
@@ -523,12 +524,19 @@ impl GameWorld {
     /// Отряд встаёт на землю за краем экрана, случай у него свой (`Game.spawn_ninja_squad`).
     pub fn send_squad(&mut self, seed: i64) {
         let mut rng = Rng::new(seed);
-        let hero = self.hero.position;
+        // Чьё-то место ждёт первого работника — отряд идёт к нему.
+        let mut awake = self.awake();
+        let mates = awake.len() as i32 - 1;
+        let waits = |&who: &usize| self.waits_first(self.uid_of(who));
+        if awake.iter().any(waits) {
+            awake.retain(waits);
+        }
+        let hero = self.cat(pick(&mut rng, &awake)).position;
         let (roofs, open) = (Clan::of(self.land.biome).roofs, self.is_outside(hero));
         let mut side = if rng.chance(0.5) { 1.0 } else { -1.0 };
         let more = i32::from(self.clock.day >= SKILLED);
         let before = self.ninjas.len();
-        for i in 0..NINJA_SQUAD_MAX.min(NINJA_SQUAD + more) {
+        for i in 0..NINJA_SQUAD_MAX.min(NINJA_SQUAD + mates + more) {
             let mut ninja = self.enlist(rng.word(), roofs);
             for _ in 0..2 {
                 let far = 300.0 + f64::from(i) * 36.0 + rng.between(0.0, 50.0);
@@ -563,7 +571,8 @@ impl GameWorld {
         }
     }
 
-    /// Удар по ниндзя из точки `from`. `by_hero` — его нанёс котик, хотя бы и отбитой звёздочкой.
+    /// Удар по ниндзя из точки `from`. `by_hero` — его нанёс котик, чей ход, хотя бы и отбитой
+    /// звёздочкой.
     pub(super) fn hurt_ninja(&mut self, ninja: &mut Ninja, damage: f64, from: Vec2, by_hero: bool) {
         if !ninja.is_spelled() {
             return;
@@ -573,10 +582,11 @@ impl GameWorld {
         let at = ninja.position;
         if ninja.hp > 0.0 {
             let now = self.clock.seconds;
-            let tell = by_hero && !(0.0..TELL_GAP).contains(&(now - self.squad.cracked));
+            let tell = by_hero && !(0.0..TELL_GAP).contains(&(now - self.lessons.cracked));
             if tell {
-                self.squad.cracked = now;
+                self.lessons.cracked = now;
             }
+            let tell = tell.then_some(self.seated());
             self.omens.push(Omen::Cracked { at, tell });
             if let Some(hero) = self.hero_near(from, 200.0) {
                 ninja.smoke_away(self, hero);
@@ -585,12 +595,16 @@ impl GameWorld {
         }
         ninja.act = Act::Freed;
         (ninja.time, ninja.up) = (0.0, false);
-        let credit = by_hero || self.hero_near(from, 300.0).is_some();
+        let credit = if by_hero {
+            Some(self.seated())
+        } else {
+            self.cat_within(from, 300.0)
+        };
         self.omens.push(Omen::Puff { at });
         self.omens.push(Omen::Freed { at, credit });
         self.crew.freed += 1;
-        if credit {
-            ninja.hired = self.thank_hero(at);
+        if let Some(who) = credit {
+            ninja.hired = self.as_cat(who, |world| world.thank_hero(at));
             if let Some((_, goal)) = ninja.hired {
                 ninja.facing = if goal >= at.x() { 1 } else { -1 };
             }

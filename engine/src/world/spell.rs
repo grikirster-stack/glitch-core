@@ -164,14 +164,14 @@ impl GameWorld {
     }
 
     /// Кот, в которого попала бы склянка в этой точке: он не дальше `margin` пикселей от неё.
-    pub(super) fn cat_near(&self, at: Vec2, margin: f64) -> Option<Cat> {
+    pub(super) fn street_cat_at(&self, at: Vec2, margin: f64) -> Option<Cat> {
         let mut cats = self.street_cats();
         cats.find(|&cat| touches((self.walker(cat).at, BOX), margin, at))
     }
 
     /// Под курсором ли кот, в которого можно бросить склянку зелья.
     pub fn is_cat_aimed(&self, at: Vec2) -> bool {
-        self.cat_near(at, 0.0).is_some()
+        self.street_cat_at(at, 0.0).is_some()
     }
 
     /// Склянка под этим номером разбилась: каждый кот рядом заколдован.

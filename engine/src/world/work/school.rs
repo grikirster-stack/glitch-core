@@ -1,7 +1,7 @@
 //! На что уходят лишние рыбки из копилок: учёба работников (`Workers.teach` из scripts/world/workers.gd)
 //! и праздник двора (scripts/world/yard_feast.gd). Покупают их строкой доски хозяйства.
 
-use super::{board::Deal, Cell, GameWorld, Worker, Workplace, SELF};
+use super::{board::Deal, Cell, GameWorld, Worker, Workplace};
 use crate::{
     body::center,
     catalog::balance::{WORKER_PAY, WORKER_SKILL_PRICE, WORKER_SKILL_SPEED, YARD_FEAST_PRICE},
@@ -60,7 +60,9 @@ impl GameWorld {
 
     /// Работники котика и номера их мест.
     fn crew(&self) -> impl Iterator<Item = (usize, Worker)> + '_ {
-        let ours = self.places().filter(|(_, place)| place.owner == Some(SELF));
+        let ours = self
+            .places()
+            .filter(|(_, place)| place.owner == Some(self.uid));
         ours.filter_map(|(i, place)| Some((i, place.worker?)))
     }
 
@@ -75,12 +77,12 @@ impl GameWorld {
     /// Работник взял рыбку, а в копилках ещё много: сказать хозяину, на что их потратить. Учёба важнее,
     /// праздник — когда звезда есть хоть у одного.
     pub(super) fn tip_school(&mut self, i: usize) {
-        if self.place(i).owner != Some(SELF) {
+        if self.place(i).owner != Some(self.uid) {
             return;
         }
         let day = self.clock.day;
-        let have = self.treasury(Some(SELF));
-        let spare = have - self.wages(Some(SELF)) * 3;
+        let have = self.treasury(Some(self.uid));
+        let spare = have - self.wages(Some(self.uid)) * 3;
         let is_feast = self.has_taught();
         let (is_known, price, what) = if is_feast {
             let is_known = self.feasts() > 0;
@@ -90,9 +92,9 @@ impl GameWorld {
             (is_known, WORKER_SKILL_PRICE[0], "Научи работника")
         };
         let tip = if is_feast {
-            &mut self.crew.feast
+            &mut self.lessons.farm.feast
         } else {
-            &mut self.crew.school
+            &mut self.lessons.farm.school
         };
         if is_known || tip.is_over(day) || spare < price {
             return;
@@ -110,12 +112,12 @@ impl GameWorld {
 
     /// Сколько праздников уже было.
     pub(super) fn feasts(&self) -> i64 {
-        self.household(SELF).map_or(0, |farm| farm.feasts)
+        self.household(self.uid).map_or(0, |farm| farm.feasts)
     }
 
     /// Был ли праздник сегодня: он раз в смену.
     pub(super) fn has_feasted(&self) -> bool {
-        let farm = self.household(SELF);
+        let farm = self.household(self.uid);
         farm.is_some_and(|farm| farm.feast_day == self.clock.day)
     }
 
@@ -132,12 +134,12 @@ impl GameWorld {
 
     /// Заплатить из копилок хозяина, начиная с полной. На рассвет каждому работнику рыбка остаётся.
     fn pay_all(&mut self, price: i32) -> Result<(), [i32; 2]> {
-        let need = price + self.wages(Some(SELF));
-        let have = self.treasury(Some(SELF));
+        let need = price + self.wages(Some(self.uid));
+        let have = self.treasury(Some(self.uid));
         if have < need {
             return Err([have, need]);
         }
-        let pails = self.pails(Some(SELF));
+        let pails = self.pails(Some(self.uid));
         let mut pails: Vec<(i32, usize)> = pails.map(|(n, pail)| (pail.fish, n)).collect();
         sort_custom(&mut pails, |(a, _), (b, _)| a > b);
         let mut left = price;
@@ -196,9 +198,9 @@ impl GameWorld {
             )));
         }
         let day = self.clock.day;
-        let held = self.household_mut(SELF).celebrate(day);
+        let held = self.household_mut(self.uid).celebrate(day);
         let [few, many] = SHOTS;
-        let pail = self.pails(Some(SELF)).next();
+        let pail = self.pails(Some(self.uid)).next();
         self.feast = pail.map(|(n, _)| Feast {
             places,
             pail: self.buildings[n].cell,
@@ -206,6 +208,10 @@ impl GameWorld {
             shots: (few - 1 + held).clamp(few, many),
             rest: None,
         });
+        let nick = self.sower.nick.as_str();
+        if !nick.is_empty() {
+            self.tell_friends(&format!("Праздник двора у котика {nick} — смотри, салют!"));
+        }
         Some(Ok(format!(
             "Праздник двора! Над крышами салют, котики поют. Праздников уже: {held}."
         )))

@@ -1,6 +1,10 @@
 //! Миры игрока из версии на Godot: какие видно в атласе и как они открываются.
 use mur_episode::{Action, App, HEIGHT, WIDTH};
-use mur_glitch_core::{godot::Variant, legacy_save::LegacySave, world::save::decode};
+use mur_glitch_core::{
+    godot::Variant,
+    legacy_save::LegacySave,
+    world::save::{decode, encode},
+};
 use std::{
     fs::{self, File},
     path::Path,
@@ -22,6 +26,55 @@ fn write(folder: &Path, name: &str, data: &[u8], minutes: u64) {
 fn press(app: &mut App, action: Action) {
     app.key(action, true);
     app.key(action, false);
+}
+
+/// Файл сервера читается целиком, но правила мира не позволяют войти в него.
+fn unplayable_worlds(dir: &Path) {
+    let own = dir.join("worlds");
+    let godot = dir.join("app_userdata/Мур-Глитч");
+    fs::create_dir_all(&own).unwrap();
+    fs::create_dir_all(&godot).unwrap();
+    let mut server = LegacySave::read(RELEASE).unwrap();
+    server.data.set("world_pack", "[world]");
+    write(&own, "server.mgw", &encode(&server.data), 1);
+    write(&godot, "save_1.sav", b"GCSV", 2);
+    write(&godot, "save_2.sav", OLD, 3);
+}
+
+#[test]
+fn continue_enters_the_newest_world_that_can_be_opened() {
+    let dir = std::env::temp_dir().join(format!("mur-continue-{}", std::process::id()));
+    unplayable_worlds(&dir);
+    let saves = dir.join("app_userdata");
+    let godot = saves.join("Мур-Глитч");
+    write(&godot, "save_3.sav", RELEASE, 4);
+    let mut older = LegacySave::read(RELEASE).unwrap();
+    let seed = older.summary().seed;
+    older.data.set("seed", seed + 1);
+    write(&dir.join("worlds"), "older.mgw", &encode(&older.data), 5);
+
+    let mut app = App::open(&dir).unwrap().with_saves(saves).at_menu();
+    press(&mut app, Action::Down);
+    press(&mut app, Action::Enter);
+    let state = app.summary();
+    assert!(state.starts_with(&format!("world={seed} ")), "{state}");
+    assert!(fs::read(godot.join("save_3.sav")).unwrap() == RELEASE);
+    assert!(!dir.join("worlds/3.mgw").exists());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn menu_starts_a_new_world_when_no_save_can_be_opened() {
+    let dir = std::env::temp_dir().join(format!("mur-no-continue-{}", std::process::id()));
+    unplayable_worlds(&dir);
+    let mut app = App::open(&dir)
+        .unwrap()
+        .with_saves(dir.join("app_userdata"))
+        .at_menu();
+    press(&mut app, Action::Enter);
+    let state = app.summary();
+    assert!(state.starts_with("world="), "{state}");
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

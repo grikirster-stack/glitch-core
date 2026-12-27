@@ -7,6 +7,7 @@ use crate::{
     beams::{Device, Placed},
     body::{center, Space, TILE},
     catalog::{Item, Machine as Kind},
+    hero::Hero,
     inventory::Stack,
     math::round,
     paws::REACH,
@@ -52,6 +53,8 @@ pub enum Lift {
     Far,
     /// На этом канате гондола уже есть.
     Taken,
+    /// В гондоле едет друг, и снять её нельзя.
+    Ridden,
 }
 
 /// Опора под лучом (`Pylon.lit`).
@@ -89,16 +92,17 @@ impl GameWorld {
             return;
         }
         let lit = self.lit_pylons();
-        let rider = self.hero.ride.filter(|_| !self.hero.is_dead());
+        let alive = self.cats().filter(|hero| !hero.is_dead());
+        let riders: Vec<i64> = alive.filter_map(|hero| hero.ride).collect();
         let space = Space {
             catalog: &self.catalog,
             tiles: self.cells.tiles(),
         };
-        for halt in self.cable.step(&space, &lit, rider) {
+        for halt in self.cable.step(&space, &lit, &riders) {
             if let Some(pylon) = halt.pylon.filter(|_| halt.leaves) {
                 self.trade(halt.cabin, pylon);
             }
-            self.ear.cues.push(halt.cue);
+            self.ring(halt.cue);
             if let Some(pylon) = halt.pylon.filter(|_| !halt.leaves) {
                 self.trade(halt.cabin, pylon);
             }
@@ -197,8 +201,9 @@ impl GameWorld {
         if let Some(here) = here {
             self.trade(id, here);
         }
-        let heard = self.cable.call(id, pylon);
-        self.ear.cues.extend(heard);
+        if let Some(cue) = self.cable.call(id, pylon) {
+            self.ring(cue);
+        }
         Some(Lift::Called)
     }
 
@@ -276,9 +281,14 @@ impl GameWorld {
         });
     }
 
-    /// Снять гондолу в этой клетке. `None` — здесь её нет.
+    /// Снять гондолу в этой клетке. `None` — здесь её нет или в ней едут.
     pub(super) fn take_cabin(&mut self, cell: Cell) -> Option<Taken> {
         let id = self.cable.cabin_near(center((cell.x, cell.y)), 0.)?.id;
+        let rides = |hero: &Hero| !hero.is_dead() && hero.ride == Some(id);
+        if self.cats().any(rides) {
+            self.lift = Some(Lift::Ridden);
+            return None;
+        }
         let cabin = self.cable.take(id)?;
         self.unload(&cabin, false);
         let dropped = !self.hand_over(Stack::new(Item::GONDOLA, 1));

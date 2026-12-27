@@ -14,10 +14,11 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     skills::Skills,
-    terrain::WIDTH,
+    terrain::{Lands, WIDTH},
     world::{
         work::{Cast, Deal, Job, Order},
-        Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work, STEP,
+        Building, GameWorld, Guest, Loot, Omen, Plant, Player, Press, PressState, Purse, Sower,
+        Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
 };
@@ -501,6 +502,19 @@ pub fn sweep_wrecks(world: &mut GameWorld) {
     }
 }
 
+/// Друг из выгрузки. Где он стоит и что у него в рюкзаке, знает файл мира.
+pub fn guest(case: &Variant) -> Guest {
+    Guest {
+        uid: case.int("uid", 0),
+        player: player(case),
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        sower: sower(case),
+        look: Some(case.int("look", 0) as u16),
+    }
+}
+
 /// Нашивка, окрас и ник котика из выгрузки (`_dress` в инструменте).
 pub fn sower(case: &Variant) -> Sower {
     let coat = case.int("look", 0) as u8;
@@ -595,6 +609,11 @@ pub fn compare_trees(when: &str, mut godot: Variant, mut rust: Variant, whole: b
         sort(tree.get_mut("items").unwrap());
         let player = tree.get_mut("player").unwrap();
         sort(player.get_mut("seen").unwrap());
+        if let Some(Variant::Dictionary(friends)) = tree.get_mut("players") {
+            let friends = friends.0.iter_mut();
+            let cats = friends.filter_map(|(_, entry)| entry.get_mut("state")?.get_mut("seen"));
+            cats.for_each(sort);
+        }
     }
     let game = godot.get_mut("game").unwrap();
     // Список плодов другой длины игра не читает, а пустой значит, что все плоды на местах.
@@ -1210,7 +1229,7 @@ pub fn things(world: &GameWorld) -> Variant {
     let common = common.map(|&drop| Loot {
         drop,
         bag: Vec::new(),
-        bag_owner: 0,
+        bag_owner: None,
         kept_for: 0,
     });
     let mut all: Vec<_> = common
@@ -1236,7 +1255,7 @@ fn thing(loot: &Loot) -> String {
         bits(drop.age),
         !drop.keeps,
         bits(drop.delay),
-        loot.bag_owner,
+        loot.bag_owner.unwrap_or(0),
         bag.join("; "),
         drop.thrown,
         loot.kept_for

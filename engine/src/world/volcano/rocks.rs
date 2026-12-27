@@ -6,6 +6,7 @@ use crate::{
         balance::{VOLCANO_ERUPT, VOLCANO_LOOT, VOLCANO_ROCKS, VOLCANO_ROCK_HIT},
         Item,
     },
+    hero::Hero,
     inventory::Stack,
     math::Vec2,
     rng::Rng,
@@ -92,20 +93,23 @@ impl GameWorld {
 
     fn land_rock(&mut self, rock: Rock) {
         let at = rock.at();
-        let gap = self.hero.position - at;
-        let distance = gap.length();
-        if distance <= HEARING {
+        let is_heard = |hero: &Hero| (hero.position - at).length() <= HEARING;
+        if self.cats().any(is_heard) {
             self.eruption.impacts.push(at);
             self.hear_from(at, Sound::Blast, -12.0, 1.5);
         }
-        if distance <= Rock::REACH {
+        self.each_cat(|world| {
+            let gap = world.hero.position - at;
+            if gap.length() > Rock::REACH {
+                return;
+            }
             let x = if gap.x() == 0.0 {
                 0.0
             } else {
                 gap.x().signum() * 120.0
             };
-            self.volcano_hit(VOLCANO_ROCK_HIT, Vec2::new(x, -120.0));
-        }
+            world.volcano_hit(VOLCANO_ROCK_HIT, Vec2::new(x, -120.0));
+        });
         if let Some((item, count)) = rock.loot.filter(|_| !self.is_workshop()) {
             self.drops
                 .toss(Stack::new(item, count as u32), at.offset(0.0, -10.0));

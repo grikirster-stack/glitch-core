@@ -94,6 +94,7 @@ extern "system" {
     fn ShowWindow(window: Handle, command: i32) -> i32;
     fn DefWindowProcW(window: Handle, msg: u32, wp: usize, lp: isize) -> isize;
     fn GetMessageW(msg: *mut Message, window: Handle, min: u32, max: u32) -> i32;
+    fn TranslateMessage(msg: *const Message) -> i32;
     fn DispatchMessageW(msg: *const Message) -> isize;
     fn PostMessageW(window: Handle, msg: u32, wp: usize, lp: isize) -> i32;
     fn PostQuitMessage(code: i32);
@@ -138,6 +139,7 @@ const WM_PAINT: u32 = 15;
 const WM_CLOSE: u32 = 16;
 const WM_KEYDOWN: u32 = 0x100;
 const WM_KEYUP: u32 = 0x101;
+const WM_CHAR: u32 = 0x102;
 const WM_TIMER: u32 = 0x113;
 const WM_MOUSEMOVE: u32 = 0x200;
 const WM_LBUTTONDOWN: u32 = 0x201;
@@ -289,6 +291,15 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     PostMessageW(window, WM_CLOSE, 0, 0);
                 }
             }
+            WM_CHAR if client.app.naming() => {
+                if let Some(ch) = char::from_u32(msg.key as u32) {
+                    client.app.type_name(ch);
+                }
+            }
+            WM_KEYDOWN if client.app.naming() && !matches!(msg.key, 0x1b | 0x25..=0x28) => {
+                // Символы даёт системная раскладка. WASD и цифры здесь не команды игры.
+                TranslateMessage(&msg);
+            }
             WM_KEYDOWN | WM_KEYUP => {
                 let down = msg.id == WM_KEYDOWN;
                 // Бит 30 отличает автоповтор от первого нажатия.
@@ -364,7 +375,7 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-const TITLE: &str = "Мур-Глитч  ·  Шлюз";
+const TITLE: &str = "Мур-Глитч";
 
 pub fn show_error(error: &io::Error) {
     unsafe {
@@ -387,14 +398,14 @@ pub fn run(
 ) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?.with_device(device);
+    let mut app = App::game(&PathBuf::from(root).join("MurGlitchEpisode"))?.with_device(device);
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }
     app = app
         .with_rentals(limit, minutes)
         .with_less_glitch(less_glitch)
-        .at_last_world();
+        .at_menu();
     if let Some(path) = file {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         app.receive(&std::fs::read(&path)?, &name);

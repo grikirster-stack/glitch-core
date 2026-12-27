@@ -171,7 +171,16 @@ func _keyboard() -> void:
 	ok("второе подтверждение оставляет цвет седьмого котика", Game.star_song.gift == RollCall.mask_at(6))
 	ok("мир помнит, что в новом мире посажено семечко", " | ".join(Chronicle.lines()).contains("В новом мире посажено семечко"),
 			" | ".join(Chronicle.lines()))
+	for i in 30:
+		m.tick(0.1)
+	ok("посадили — сначала тихо: котёнок спрашивает, не ищет ли их кто-то ещё", m.knocks == 0
+			and String(m._line()).contains("Вдруг кто-то тоже ищет нас?"), "%d, %s" % [m.knocks, m._line()])
+	for i in 70:
+		m.tick(0.1)
+	ok("и снизу отвечают сами, даже если не петь", m.knocks == 3 and String(m._line()).contains("На этот раз стучу не я"),
+			"%d, %s" % [m.knocks, m._line()])
 	view.key(KEY_ENTER)
+	ok("спеть вместе можно и после", m.knocks == 0)
 	for i in 45:
 		m.tick(0.1)
 	ok("после дуэта два коротких и один длинный стук", m.knocks == 3 and Game.signal_sends == 1)

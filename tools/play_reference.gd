@@ -456,8 +456,7 @@ func _whole_frame() -> Array:
 	var splash := get_first_node_in_group("bird_splash_fx")
 	_splashing = splash != null and splash.is_physics_processing()
 	_world.cableway._physics_process(FRAME)
-	_hero._physics_process(FRAME)
-	_ride = _rides()
+	_move_hero()
 	for e: Node2D in before:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)
@@ -478,6 +477,12 @@ func _whole_frame() -> Array:
 	var count := current_scene.get_child_count()
 	_frame()
 	return fresh.filter(is_sack) + fresh.filter(is_thing) + _fallen(count)
+
+
+## Ход котика.
+func _move_hero() -> void:
+	_hero._physics_process(FRAME)
+	_ride = _rides()
 
 
 ## Ход теней, птиц, ниндзя, звёздочек, радужного кота и склянок, потом капель и клякс, а за ними красных маяков:

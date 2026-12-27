@@ -3,7 +3,7 @@ use mur_glitch_core::{
     body::{center, TILE},
     catalog::{Catalog, Item, Tile},
     cells::Cells,
-    drops::{Drop, Drops, Event, KEEP_MAX},
+    drops::{Drop, Drops, Event, Taker, KEEP_MAX},
     hero::{Hero, Traits},
     inventory::{Inventory, Stack},
     math::Vec2,
@@ -46,14 +46,14 @@ impl Yard {
 
     fn wait(&mut self, seconds: f64) {
         for _ in 0..(seconds * 60.) as usize {
-            self.drops.step(
-                &self.catalog,
-                &self.cells,
-                &self.hero,
-                &mut self.bag,
-                &self.traits,
-                1. / 60.,
-            );
+            let taker = Taker {
+                uid: 0,
+                hero: &self.hero,
+                bag: &mut self.bag,
+                traits: &self.traits,
+            };
+            self.drops
+                .step(&self.catalog, &self.cells, &mut [taker], 1. / 60.);
             self.log.extend(&self.drops.events);
         }
     }
@@ -87,7 +87,7 @@ fn loot_flies_into_the_paws_of_a_near_hero_only() {
     yard.hero.position = center((HOME + 3, FLOOR - 1));
     yard.wait(1.);
     assert_eq!(yard.bag.count_of(Item::STONE), 5);
-    assert_eq!(yard.log, [Event::Taken(Stack::new(Item::STONE, 5))]);
+    assert_eq!(yard.log, [Event::Taken(0, Stack::new(Item::STONE, 5))]);
     assert!(yard.drops.list.is_empty());
 }
 
@@ -121,7 +121,7 @@ fn forgotten_loot_blinks_and_crumbles_in_five_minutes() {
 fn a_thrown_thing_comes_back_only_after_the_hero_walks_away() {
     let mut yard = Yard::new();
     yard.hero.position = center((HOME, FLOOR - 1));
-    yard.drops.throw(&yard.hero, Stack::new(Item::STONE, 2));
+    yard.drops.throw(0, &yard.hero, Stack::new(Item::STONE, 2));
     yard.wait(1.);
     let landed = yard.drops.list[0].position;
     yard.hero.position = landed;

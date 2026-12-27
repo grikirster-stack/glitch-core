@@ -17,7 +17,7 @@ impl Scene {
     pub(super) fn hear_store(&mut self) {
         self.cues.append(&mut self.world.ear.cues);
         for event in std::mem::take(&mut self.world.voyage.events) {
-            self.touched |= !matches!(event, VoyageEvent::Enough(..));
+            self.touched = true;
             if event == VoyageEvent::Landed {
                 self.steam.land();
             }

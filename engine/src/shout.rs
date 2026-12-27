@@ -64,8 +64,8 @@ impl Shout {
             Voice::Ice => (PUFFS, FLAKES),
         };
         let puffs = (0..count).map(|_| Puff {
-            turn: dice.between(-CONE, CONE).into(),
-            far: dice.between(NEAR, SNEEZE_R as f32).into(),
+            turn: dice.between(-CONE, CONE),
+            far: dice.between(NEAR, SNEEZE_R as f32),
             side: dice.int(2, 5).into(),
             color: colors[dice.pick(colors.len())],
         });

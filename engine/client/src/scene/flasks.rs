@@ -14,9 +14,11 @@ use mur_glitch_core::{
 
 /// Склянка с пробкой не выходит за свою точку дальше.
 const TALL: f32 = 8.;
-/// Рык встряхивает кадр на столько секунд, чих — слабее (`TrexRoar.SHAKE`, `MixSneeze.SHAKE`).
+/// Рык встряхивает кадр на столько секунд, чих — слабее (`TrexRoar.SHAKE`, `MixSneeze.SHAKE`), а
+/// друг дальше стольких точек — никак.
 const ROAR_SHAKE: f64 = 0.14;
 const SNEEZE_SHAKE: f64 = 0.08;
+const SHAKE_REACH: f64 = 160.;
 
 impl Scene {
     fn held(&self) -> Item {
@@ -74,10 +76,17 @@ impl Scene {
 
     /// На сколько секунд кадр встряхнул голос котика.
     pub(super) fn voice_shake(&self) -> f64 {
-        let shakes = self.world.omens.iter().map(|omen| match omen {
-            Omen::Voiced { by_hero: false, .. } => 0.,
-            Omen::Voiced { voice, .. } if *voice == Voice::Roar => ROAR_SHAKE,
-            Omen::Voiced { .. } => SNEEZE_SHAKE,
+        let ears = self.world.hero.position;
+        let shakes = self.world.omens.iter().map(|omen| match *omen {
+            Omen::Voiced {
+                at,
+                voice,
+                by_hero: true,
+                ..
+            } if at.distance_to(ears) <= SHAKE_REACH => match voice {
+                Voice::Roar => ROAR_SHAKE,
+                Voice::Fire | Voice::Ice => SNEEZE_SHAKE,
+            },
             _ => 0.,
         });
         shakes.fold(0., f64::max)
