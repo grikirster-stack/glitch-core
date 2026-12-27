@@ -233,31 +233,30 @@ impl Scene {
     }
 
     fn draw_find_name(&self, canvas: &mut Canvas, item: Item) {
-        let plan = self.shelves();
+        let (plan, side) = (self.shelves(), self.find_head());
         let Area(x, y, wide, _) = plan.card;
         let is_open = self.knows(item);
-        let side = self.find_head();
         canvas.rect(x, y, side, side, if is_open { CELL } else { DARK });
         canvas.border(x, y, side, side, EDGE);
         let at = (x + PAD, y + PAD);
         self.draw_thing(canvas, item, at, plan.icon, (!is_open).then_some(SHADE));
-        let name = if is_open {
-            self.world.catalog.item_name(item)
-        } else {
-            LOCKED
-        };
         let left = x + side + 2 * PAD;
-        let letters = text::fit((x + wide - left) / plan.big + 1);
-        let mut rows = text::wrap(name, letters);
+        for (row, (words, ink)) in (0..).zip(self.find_name(item, x + wide - left)) {
+            let top = y + 1 + row * plan.line();
+            canvas.label(left, top, plan.big, &words, ink);
+        }
+    }
+
+    /// Имя вещи по строкам не шире стольких точек, а под ним — как её ставят.
+    pub(super) fn find_name(&self, item: Item, wide: i32) -> Vec<(String, u32)> {
+        if !self.knows(item) {
+            return vec![(LOCKED.into(), GOLD)];
+        }
+        let letters = text::fit(wide / self.shelves().big + 1);
+        let name = text::wrap(self.world.catalog.item_name(item), letters);
         let place = self.world.place_words(item);
-        if is_open && !place.is_empty() {
-            rows.push(place.into());
-        }
-        let names = rows.len() - usize::from(is_open && !place.is_empty());
-        for (row, words) in rows.iter().enumerate() {
-            let ink = if row < names { GOLD } else { DIM };
-            let top = y + 1 + row as i32 * plan.line();
-            canvas.label(left, top, plan.big, words, ink);
-        }
+        let place = Some(place).filter(|place| !place.is_empty());
+        let name = name.into_iter().map(|row| (row, GOLD));
+        name.chain(place.map(|place| (place.into(), DIM))).collect()
     }
 }

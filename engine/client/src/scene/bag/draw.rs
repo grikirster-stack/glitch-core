@@ -567,6 +567,9 @@ impl Scene {
                     say(&format!("Где взять: {}", note.source), DIM);
                 }
                 say(&world.goal_words(&self.window.book, stack.item), HEAD);
+                if !note.steps.is_empty() {
+                    say("Как пользоваться - в журнале, вкладка «Находки»", DIM);
+                }
                 if self.device != Device::Touch {
                     say(way, DIM);
                 }

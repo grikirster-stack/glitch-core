@@ -646,7 +646,11 @@ impl Scene {
         canvas.rect(x, y, wide, tall, PAPER);
         canvas.border(x, y, wide, tall, EDGE);
         if !self.phone {
-            canvas.label(x + 8, y + 10, 1, "Дневник Первой семёрки", GOLD);
+            let title = match journal.shelf {
+                Shelf::Finds => "Журнал котика",
+                _ => "Дневник Первой семёрки",
+            };
+            canvas.label(x + 8, y + 10, 1, title, GOLD);
             let count = self.journal_count(journal);
             let right = plan.close.0 - 10 - text::width(&count, 1);
             canvas.label(right, y + 10, 1, &count, DIM);

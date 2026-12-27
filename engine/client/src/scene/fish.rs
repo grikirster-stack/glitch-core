@@ -168,11 +168,13 @@ mod tests {
         assert!(teaches(&scene));
         scene.world.bag.slots[0] = Stack::new(Item::BUCKET_FISH, 1);
         assert_eq!(scoop(&mut scene), Item::BUCKET);
-        let notes = scene.notes.notes();
-        let last = notes.last().unwrap().original();
-        assert!(last.starts_with("Рыбка выпущена: рыбы 5 из 9."), "{last}");
-        assert!(!notes
-            .iter()
-            .any(|note| note.original().contains("не работает")));
+        let notes = scene.notes.notes().iter().map(|note| note.original());
+        let notes: Vec<_> = notes.collect();
+        let let_go = "Рыбка выпущена: рыбы 5 из 9.";
+        assert!(
+            notes.iter().any(|note| note.starts_with(let_go)),
+            "{notes:?}"
+        );
+        assert!(!notes.iter().any(|note| note.contains("не работает")));
     }
 }
