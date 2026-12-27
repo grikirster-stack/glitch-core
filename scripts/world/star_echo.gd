@@ -28,12 +28,17 @@ const HELLO_AFTER := 25.0
 const Choir := preload("res://scripts/world/star_echo_choir.gd")
 const Guest := preload("res://scripts/world/star_echo_guest.gd")
 const Yard := preload("res://scripts/world/star_echo_yard.gd")
+const Glint := preload("res://scripts/world/star_echo_glint.gd")
 
 var bank := NO_BANK
+## Клетка воды под ладонью.
+var palm := NO_BANK
 var preview: int = 0
 var echo_pulse: float = 0.0
 var voice_shape: int = 0
 var choir := Choir.new()
+## Луч упал рядом с лапой — она ловит солнечного зайчика.
+var glint := Glint.new()
 var _recovered := false
 var _melody: Array[int] = []
 var _guest_time := 0.0
@@ -63,6 +68,9 @@ var _keys: int = 0
 var _daily_seed: int = -1
 var _daily_title: String
 var _daily: bool = false
+## Этот хлопок по зайчику слышно, и в какой день о нём уже сказали.
+var _loud: bool = false
+var _glint_day: int = 0
 
 
 func _ready() -> void:
@@ -91,6 +99,8 @@ func reset() -> void:
 	_guest_time = 0.0
 	voice_shape = 0
 	_daily_seed = -1
+	glint = Glint.new()
+	_glint_day = 0
 	_cancel()
 	_quiet()
 	hide()
@@ -124,6 +134,11 @@ func visiting() -> bool:
 ## Есть кому петь: роща этого мира или своя, видная из гостей.
 func sings() -> bool:
 	return enabled() or visiting()
+
+
+## Лапа проснулась и тянется из озера.
+func waits() -> bool:
+	return Game.star_song.awake and bank != NO_BANK and enabled()
 
 
 func _peace() -> bool:
@@ -172,7 +187,9 @@ func _find_bank() -> void:
 			break
 	if found != bank:
 		_cancel()
+		glint.clear()
 		bank = found
+	palm = water
 	if bank != NO_BANK:
 		global_position = World.cell_to_world(water) - Vector2(0, World.TILE * 0.5)
 
@@ -227,6 +244,7 @@ func _process(delta: float) -> void:
 	var p = Game.player
 	if Net.no_view or not _peace() or p.dead or p.indoors():
 		_cancel()
+		glint.clear()
 		_guest_time = 0.0
 		hide()
 		_quiet()
@@ -257,8 +275,42 @@ func _process(delta: float) -> void:
 			_quiet()
 		elif _notes != _length(p):
 			_try_voice(p, preview)
+	_tick_glint(p, delta)
 	if visible and PixelCanvas.can_draw():
 		queue_redraw()
+
+
+## Лапа охотится сама, а хлопок и песню слышит котик у озера. Примеряют имя, летит звезда или приплыл Гость — не
+## до зайчика. Схема может водить им хоть всю ночь: о том, чтобы лапа не пела без конца, помнит glint.voice.
+func _tick_glint(p, delta: float) -> void:
+	if not visible or not Game.star_song.awake:
+		glint.clear()
+		return
+	var began := glint.tick(delta, palm, _pulse, preview == 0 and _fall <= 0.0 and _guest_time <= 0.0)
+	if began == Glint.UP:
+		_loud = glint.voice >= 1.0 and _left == 0 and _keys == 0 and not KnockFx.playing() and not RollCallFx.playing() \
+				and p.global_position.distance_to(global_position) < Glint.HEARD
+		if _loud:
+			glint.voice -= 1.0
+			Sfx.play_at("bird_splash", global_position + Vector2(glint.at.x, 0), -14.0, 1.3)
+	elif began == Glint.TOP and _loud:
+		_caught(p)
+
+
+## Цвет с именем лапа зовёт по имени, без имени — одной нотой. Роща не откликается, как и на мелодии схем.
+func _caught(p) -> void:
+	var shape := Game.star_song.shape_for(glint.mask)
+	var tune: Array[int] = [glint.mask]
+	if shape >= 0:
+		tune = Game.star_song.tune(glint.mask)
+	_sing(tune, global_position, false, maxi(shape, 0))
+	if _glint_day == Game.day_number:
+		return
+	_glint_day = Game.day_number
+	PlayDiary.act(p, "story", "glint")
+	if not Profile.read_flag("story", "glint"):
+		Profile.write_flag("story", "glint")
+		p.tell(Glint.SAY, LightBud.tone_of(glint.mask))
 
 
 # ------------------------------------------------------------------ В ГОСТЯХ
@@ -439,7 +491,8 @@ func target() -> Dictionary:
 
 func hit(at: Vector2) -> bool:
 	var local := at - global_position
-	return HIT.has_point(local) or choir.choice(local, preview) != Choir.NONE
+	return HIT.has_point(local - Vector2(StarEchoArt.bend(glint.lean, local.y), 0)) \
+			or choir.choice(local, preview) != Choir.NONE
 
 
 ## Геймпад: пока котик примеряет имя, прицел достаёт до каждой головы и до рисунка формы. С берега до дальней —
@@ -771,7 +824,9 @@ func _draw() -> void:
 		return
 	var color: int = StarEchoSong.voice(preview) if preview != 0 else song.color
 	var solo := song.words.is_empty() and choir.shape == 0
-	StarEchoArt.draw_paw(self, LightBud.tone_of(color), Game.game_time, _pulse, color != 0 and solo, song.color != 0)
+	StarEchoArt.draw_paw(self, LightBud.tone_of(color), Game.game_time, _pulse, color != 0 and solo, song.color != 0,
+			glint.lean, glint.dip)
+	glint.draw(self)
 	choir.draw(self, preview, _voice, maxf(_pulse, echo_pulse))
 	if preview != 0:
 		var n := _melody.size()

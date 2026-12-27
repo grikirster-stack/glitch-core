@@ -11828,6 +11828,10 @@ msgid "Пушок-сосед ушёл: от Большого дерева поч
 msgstr "Fofinho, o vizinho, foi embora: quase nada sobrou da Grande Árvore. Reconstrua a árvore e ele volta."
 
 #: scripts/entities/yard_neighbour.gd
+msgid "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!"
+msgstr "Vejo um coelhinho de luz e minhas patas pulam! Será que a pata grande do lago também sabe? Aponte um raio para a água perto dela!"
+
+#: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
 msgstr "Uma maçã! Sacuda a macieira perto do acampamento [E] — ou olhe no baú da minha casinha."
 
@@ -28405,6 +28409,10 @@ msgstr "O Sábio pergunta “Que voz se esconde nesta luz?” Uma dica — %s."
 #: scripts/world/star_echo_choir.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Deixe a vara pescar um peixe. Mostre outra pétala à pata e um lago vai surgir atrás do bosque."
+
+#: scripts/world/star_echo_glint.gd
+msgid "Лапа ловит солнечного зайчика! Подвинь луч — и он поскачет дальше."
+msgstr "A pata está caçando um coelhinho de luz! Mova o raio, e ele continua pulando."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"

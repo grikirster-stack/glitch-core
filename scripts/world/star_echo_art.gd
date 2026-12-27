@@ -91,23 +91,45 @@ static func _bake(rows: PackedStringArray, palette: Dictionary, odd: bool) -> Im
 	return ImageTexture.create_from_image(img)
 
 
-static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool, named: bool) -> void:
+## Кончики пальцев над водой: на каждый слог они чуть приподнимаются, dip — ладонь хлопнула по зайчику.
+static func tips(t: float, pulse: float, dip: float) -> float:
+	return -66.0 + roundf(22.0 * dip + 1.5 * sin(t * 2.0) - 2.0 * pulse)
+
+
+## Ладонь тянется вбок на lean: запястье стоит в воде, дальше всех уходят пальцы. Сдвиг на высоте y.
+static func bend(lean: float, y: float) -> float:
+	return 0.0 if lean == 0.0 else 2.0 * roundf(lean * pow(clampf(-y / 66.0, 0.0, 1.0), 1.6) * 0.5)
+
+
+static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool, named: bool,
+		lean: float = 0.0, dip: float = 0.0) -> void:
 	if not PixelCanvas.can_draw():
 		return
 	if _paw == null:
 		_paw = _bake(PAW_ROWS, FUR, false)
 	var glow: Color = tint.lightened(0.35) if awake else LIGHT
 	_water(c, glow, t, pulse)
-	# Запястье остаётся в воде, пальцы чуть приподнимаются на каждый слог.
-	var top: float = -66.0 + roundf(1.5 * sin(t * 2.0) - 2.0 * pulse)
-	var height: float = -top
-	c.draw_texture_rect_region(_paw, Rect2(-28, top, 56, height), Rect2(0, 0, 28, height * 0.5))
+	# Запястье остаётся в воде. Ладонь гнётся рядами пикселей, одинаковый сдвиг — одним куском.
+	var top: float = tips(t, pulse, dip)
+	var row: float = 0.0
+	while row < -top * 0.5:
+		var side: float = bend(lean, top + row * 2.0)
+		var till: float = row + 1.0
+		while till < -top * 0.5 and bend(lean, top + till * 2.0) == side:
+			till += 1.0
+		till = minf(till, -top * 0.5)
+		c.draw_texture_rect_region(_paw, Rect2(side - 28.0, top + row * 2.0, 56, (till - row) * 2.0), Rect2(0, row, 28, till - row))
+		row = till
 	c.draw_rect(Rect2(-15, -1, 31, 2), Color("#B5E5FFD1"))
-	# Родинка-созвездие на запястье.
-	_spark(c, Vector2(-5, top + 44), 2.0, LIGHT)
-	c.draw_rect(Rect2(7, top + 49, 2, 2), LIGHT)
-	c.draw_rect(Rect2(-1, top + 54, 2, 2), LIGHT)
-	var seed: Vector2 = Vector2(0, top + 28)
+	# Родинка-созвездие на запястье. Хлопнула — оно ушло под воду.
+	for dot: Vector2 in [Vector2(-5, top + 44), Vector2(7, top + 49), Vector2(-1, top + 54)]:
+		if dot.y < -2.0:
+			dot.x += bend(lean, dot.y)
+			if dot.y == top + 44:
+				_spark(c, dot, 2.0, LIGHT)
+			else:
+				c.draw_rect(Rect2(dot, Vector2(2, 2)), LIGHT)
+	var seed: Vector2 = Vector2(bend(lean, top + 28), top + 28)
 	c.draw_circle(seed, 13.0 + 5.0 * pulse, Color(glow, 0.24))
 	if named:
 		# У первой рощи есть и здесь крохотный росток.
@@ -117,7 +139,7 @@ static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool
 		c.draw_rect(Rect2(seed + Vector2(4, -16), Vector2(4, 2)), Color("#D5FFD9"))
 	draw_star(c, seed, 0.78 + 0.09 * sin(t * 3.0) + 0.32 * pulse)
 	if awake:
-		singer(c, Vector2(40, -44), tint, t, pulse)
+		singer(c, Vector2(40.0 + bend(lean, -44.0), -44), tint, t, pulse)
 
 
 ## Даже без звука видно, что из звёзд над клавишами выглянул тот же певец.

@@ -11828,6 +11828,10 @@ msgid "Пушок-сосед ушёл: от Большого дерева поч
 msgstr "Fluffy the Neighbor has left: almost nothing is left of the Big Tree. Rebuild the tree and he'll come back."
 
 #: scripts/entities/yard_neighbour.gd
+msgid "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!"
+msgstr "When I see a light bunny, my paws jump by themselves! Can the big paw in the lake do that too? Shine a beam on the water next to it!"
+
+#: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
 msgstr "An apple! Shake the apple tree by the camp [E] — or look in the chest in my little house."
 
@@ -28405,6 +28409,10 @@ msgstr "The Sage asks, “Which voice hides in this light?” Here's a clue — 
 #: scripts/world/star_echo_choir.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Let a fishing rod catch a fish. Show the paw a new petal and a lake will appear beyond the grove."
+
+#: scripts/world/star_echo_glint.gd
+msgid "Лапа ловит солнечного зайчика! Подвинь луч — и он поскачет дальше."
+msgstr "The paw is chasing a light bunny! Move the beam and it will hop along."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"
