@@ -137,10 +137,10 @@ func _refuge() -> Vector2:
 	return _world.cell_to_world(Vector2i(x, _top(x) - _rng.randi_range(1, 6)))
 
 
-## Здесь котик не гибнет, даже когда его сбили с крыши.
+## Сил много: здесь котик не гибнет, откуда бы ни упал.
 func _spare() -> void:
-	if _hero.hp < 90.0:
-		_hero.hp = _hero.max_hp()
+	if _hero.hp < 500.0:
+		_hero.hp = 1000.0
 
 
 func _nearest(group: String) -> Node2D:
