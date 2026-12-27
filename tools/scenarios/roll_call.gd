@@ -144,6 +144,7 @@ func _texts() -> void:
 				Tr.pack(RollCall.SOME, {"n": 6})]
 		var late: Array = [RollCall.SEVEN, RollCall.SEVEN_LAKE, RollCall.sings_line([1, 1, 1] as Array[int]),
 				Tr.pack(RollCall.FLY, {"name": StarEchoSong.packed([6, 6, 6] as Array[int])}),
+				Tr.pack(RollCall.SEED, {"who": wide[0], "name": StarEchoSong.packed([6, 6, 6] as Array[int])}),
 				Tr.pack(RollCall.EIGHTH, {"who": Tr.join(wide)})]
 		for text in early + late:
 			var shown: String = Tr.shown(String(text))

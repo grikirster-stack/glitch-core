@@ -2342,7 +2342,8 @@ static func inv_schema_sample() -> PackedByteArray:
 ##     u8 n · n × (str8 строка, u16 предмет-значок; 0 — без значка). Первая строка —
 ##     приветствие (NetAway.rows).
 ##   SONG (хост → всем, канал 0; PROTO 199): что выросло за озером (StarEchoSong) — u8 флаги (1 — звёздочка
-##     упала, 2 — лапа проснулась) · u8 цвет рощи · u8 слогов в её имени · u16 дела двора (биты форм) · u8 n ·
+##     упала, 2 — лапа проснулась, биты 2–4 — цвет семечка в новом мире, 0 — не посажено; прежняя сборка их не
+##     читает) · u8 цвет рощи · u8 слогов в её имени · u16 дела двора (биты форм) · u8 n ·
 ##     n × (u8 форма, u8 цвет, u8 второй голос, u8 слогов). Имена — номерами слогов: каждый поёт их на своём языке.
 
 ## События COOP. Только дописывать в конец.
@@ -2424,7 +2425,7 @@ static func encode_coop_away(rows: Array) -> PackedByteArray:
 static func encode_coop_song(d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	s.put_u8(CoopEv.SONG)
-	s.put_u8(int(bool(d.get("fallen", false))) | (int(bool(d.get("awake", false))) << 1))
+	s.put_u8(int(bool(d.get("fallen", false))) | (int(bool(d.get("awake", false))) << 1) | ((int(d.get("gift", 0)) & 7) << 2))
 	s.put_u8(int(d.get("color", 0)) & 0xFF)
 	s.put_u8(int(d.get("beats", 0)) & 0xFF)
 	s.put_u16(int(d.get("worked", 0)) & 0xFFFF)
@@ -2523,6 +2524,9 @@ static func decode_coop(b: PackedByteArray) -> Dictionary:
 				var second: int = s.get_u8()
 				words.append({"shape": shape, "color": mask, "notes": [mask, second, mask] if s.get_u8() == 3 else [mask, second]})
 			song["words"] = words
+			var gift: int = (flags >> 2) & 7
+			if gift != 0:
+				song["gift"] = gift
 			d["song"] = song
 		_:
 			return {}

@@ -10,6 +10,8 @@ const SYLLABLES: Array[String] = ["Лу", "На", "Ми", "Ра", "Мур", "Л�
 const SHAPES: Array[String] = ["Роща", "Озеро", "Домик", "Базар", "Гора", "Мост", "Врата", "Маяк", "Мельница"]   # i18n: таблица
 const ALL_WORK := 0x1FE
 const EXTRA := 6
+## В просьбе к хосту (InvOp.NAME) на месте формы: не имя, а семечко в новом мире (RollCall.plant).
+const SEED := 255
 
 var fallen: bool = false
 var awake: bool = false

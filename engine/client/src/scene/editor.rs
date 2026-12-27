@@ -12,6 +12,7 @@ mod area;
 mod icons;
 mod ink;
 mod panel;
+mod paste;
 mod toolbar;
 use panel::Panel;
 

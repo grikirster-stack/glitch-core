@@ -4,18 +4,25 @@ extends SceneTree
 ## --partial — три ответа, --sky — начать с карты, --lake — сыграть «Лу-ми».
 ## --phone — масштаб телефона, --wave — все семь имён и приветствие.
 ## --meeting — посадка у рощи, --guest — к звонарю, --gift — подарок следующему гостю.
-## --out=res://.tools/test.png — снять кадр за экраном и выйти.
+## --seat=N — к котику N (от 1 до 7), --friends=N — с друзьями: по сети они стоят у того же телескопа.
+## --out=res://.tools/test.png — снять кадр за экраном и выйти, --size=1280x720 — его размер.
 
 const STARGAZER := 4
+## Окрасы, головы и рюкзаки друзей на снимке.
+const FRIENDS: Array = [[3, 1, 4], [11, 2, 1], [6, 3, 3]]
 var _partial := false
 var _sky := false
 var _lake := false
 var _out := ""
+var _size := Vector2i.ZERO
 var _wave := false
 var _phone := false
 var _meeting := false
 var _guest := false
 var _gift := false
+var _seat := 0
+var _friends := 0
+var _mates: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -31,6 +38,15 @@ func _initialize() -> void:
 	for arg in args:
 		if arg.begins_with("--out="):
 			_out = arg.substr(6)
+		elif arg.begins_with("--size="):
+			var sides := arg.substr(7).split("x")
+			_size = Vector2i(int(sides[0]), int(sides[-1]))
+		elif arg.begins_with("--seat="):
+			_seat = clampi(int(arg.substr(7)), 1, 7)
+			_meeting = true
+		elif arg.begins_with("--friends="):
+			_friends = clampi(int(arg.substr(10)), 1, FRIENDS.size())
+			_meeting = true
 	if _out != "" and DisplayServer.get_name() != "headless":
 		root.set_flag(Window.FLAG_NO_FOCUS, true)
 		root.position = Vector2i(-10000, -10000)
@@ -40,6 +56,21 @@ func _initialize() -> void:
 func _fail(reason: String) -> void:
 	push_error("answer_back_demo: " + reason)
 	quit(1)
+
+
+## Настоящие друзья приходят по сети (MeetingPlace._tick_mates). Здесь ставим таких же на их места, а поляну дальше
+## не считаем: одному она показала бы, что рядом никого.
+func _bring_friends(telescope) -> void:
+	var place = telescope.meeting
+	var look: GDScript = load("res://scripts/core/profile.gd").get_script_constant_map()["Look"]
+	for i in _friends:
+		var mate = load("res://scripts/entities/player.gd").new()
+		var coat: Array = FRIENDS[i]
+		mate.look = look.call("pack", PackedInt32Array([coat[0], Avatar.CAT_HEAD0 + coat[1], 2, coat[2]]))
+		_mates[mate] = place.Clearing.mate_at(place.spot, i)
+	place.mates = _mates
+	telescope.set_process(false)
+	telescope.queue_redraw()
 
 
 ## У красного озера в имени две ноты, у синей рощи — три.
@@ -94,6 +125,9 @@ func _start() -> void:
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	current_scene = scene
+	if _size != Vector2i.ZERO:
+		root.borderless = true   # окно с рамкой оконный менеджер ужимает
+		root.size = _size
 	var game := root.get_node("Game")
 	var ui := root.get_node("UI")
 	if _phone:
@@ -153,7 +187,10 @@ func _start() -> void:
 			return
 		if _out != "" or headless or _guest or _gift:
 			await create_timer(2.8).timeout
-		if _guest or _gift:
+		if _seat > 0:
+			telescope.key(KEY_1 + _seat - 1)
+			await create_timer(1.6).timeout
+		elif _guest or _gift:
 			telescope.key(KEY_1)
 			await create_timer(1.6).timeout
 		if _gift:
@@ -164,6 +201,8 @@ func _start() -> void:
 			if game.get("star_song").gift != 1:
 				_fail("семечко не появилось")
 				return
+		if _friends > 0:
+			_bring_friends(telescope)
 	if _out == "" and not headless:
 		return
 	await process_frame
@@ -179,5 +218,7 @@ func _start() -> void:
 		if err != OK:
 			_fail("не записан кадр %s (%s)" % [path, error_string(err)])
 			return
+	for mate in _mates:
+		mate.free()
 	print("answer_back_demo: OK, ответов %d" % (3 if _partial else 7))
 	quit(0)

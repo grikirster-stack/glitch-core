@@ -1,6 +1,6 @@
 extends "res://tools/mp/scenarios/mp_coop_base.gd"
-## mp_story, mp_story_server: сюжет подряд вдвоём, от первого стука до песни котёнка (ADR-039, правило 8: по сети
-## история общая) — сетевая пара сценария story.
+## mp_story, mp_story_server: сюжет подряд вдвоём, от первого стука до «На этот раз стучу не я!» (ADR-039, правило 8:
+## по сети история общая) — сетевая пара сценария story.
 ##
 ## Каждую главу по сети проверяет свой сценарий (mp_knock, mp_paw, mp_rocket, mp_dedicated, mp_roll_call). Этот
 ## следит, что друзья проходят историю вместе и по дороге она у них не расходится:
@@ -10,6 +10,7 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    домашних дел карточка в чужом краю не навязывает никому;
 ##  * дома ещё шесть имён, тоже по очереди, и сон Гостя у каждого;
 ##  * сигнал шлёт Аня: отзываются семеро, котёнок поёт, восьмой — оба котика;
+##  * той же ночью друзья у одного телескопа летят к роще: семечко сажает Аня, а цветок вырастает у обоих;
 ##  * Аня ушла и вернулась — вся история при ней;
 ##  * игру записали и подняли из файла — всё на месте.
 ## После каждой главы история у гостя — та же, что у того, кто считает мир (_tale). Ускоряем только ожидание, как в
@@ -155,6 +156,7 @@ func run_host() -> void:
 		await _seven_lands()
 	await _more_names()
 	await _signal()
+	await _meeting()
 	await _she_returns()
 	await _saved()
 	await _tidy()
@@ -358,6 +360,102 @@ func _signal() -> void:
 	await _written("signal")
 
 
+## Глава 5. Друзья собрались у телескопа Звёздочки и летят к роще. Сажает Аня — третью песенку гаммы.
+func _meeting() -> void:
+	var look: VillageHouse = World.house_of(Village.STARGAZER)
+	_set_day(4, _dusk())
+	await barrier("dusk")
+	if not Net.dedicated:
+		ok("хост: под вечер карточка зовёт к телескопу", _to_telescope(), _step())
+	await barrier("called")
+	_set_day(4, 0.95)
+	var door: Vector2 = look.door_pos() + Vector2(0.0, 4.0) if look != null else Vector2.ZERO
+	var together: bool = look != null
+	for i in clients:
+		together = await teleport_proxy(hero_of(i), door, 6.0) and together
+	ok("хост: друзья у обсерватории", together)
+	await barrier("lens")
+	if Net.dedicated:
+		await barrier("clearing", -1, 40.0)
+	else:
+		player.global_position = door
+		player.vel = Vector2.ZERO
+		var place = await _fly()
+		await barrier("clearing", -1, 40.0)
+		await _sees_her_flower(place, "хост")
+	ok("хост: семечко Аня посадила", await wait_until(func() -> bool: return Game.star_song.gift == RollCall.mask_at(2), 40.0),
+			str(Game.star_song.gift))
+	await _written("flower")
+	if not Net.dedicated:
+		_fly_home()
+	_set_day(5, 0.3)
+
+
+## Карточка зовёт к ближнему телескопу: у Звёздочки или в каюте котолёта.
+func _to_telescope() -> bool:
+	return _step() in ["Загляни в телескоп Звёздочки", "Открой карту в котолёте"]
+
+
+## Котик этого процесса у телескопа: огоньки → «Лететь». null — не вышло.
+func _fly() -> RefCounted:
+	var view: TelescopeView = UI.telescope
+	if player.house == null:
+		player.call("_enter_house", World.house_of(Village.STARGAZER))
+	await wait(0.4)
+	UI.open_telescope(player)
+	await wait_until(view.open_answers, WAIT)
+	view.open_meeting()
+	return view.meeting
+
+
+func _fly_home() -> void:
+	UI.telescope.close()
+	if player.house != null:
+		player.call("_leave_house")
+
+
+## Поляна живёт на своём экране, и крутим её сами: на занятом ПК игровая секунда длиннее настоящей.
+static func _hurry(place, done: Callable) -> bool:
+	for k in 200:
+		if done.call():
+			return true
+		place.tick(0.1)
+	return done.call()
+
+
+## Нажать на поляне клавиши по порядку: каждую — когда котик дошёл.
+static func _press_there(place, codes: Array) -> void:
+	var stands := func() -> bool: return place.landing == 0.0 and place._arrived
+	for code: int in codes:
+		_hurry(place, stands)
+		UI.telescope.key(code)
+	_hurry(place, stands)
+
+
+## Снизу отвечают: последние слова главы 5.
+static func _not_me(place) -> bool:
+	return _hurry(place, func() -> bool:
+		return place.knocks == 3 and String(place._line()).contains("На этот раз стучу не я"))
+
+
+## Анино семечко посажено, и цветок вырос на этом экране.
+func _grew(place) -> bool:
+	return await wait_until(func() -> bool: return Game.star_song.gift == RollCall.mask_at(2), 40.0) \
+			and _hurry(place, func() -> bool: return place.bloom == 1.0)
+
+
+## Друг стоит у грядки и ничего не нажимает: семечко сажает Аня, а цветок вырос и у него, и снизу ответили.
+func _sees_her_flower(place, who: String) -> void:
+	if place == null:
+		ok("%s: полетел к роще" % who, false)
+		return
+	ok("%s: у телескопа вдвоём — и на поляне вдвоём" % who, await wait_until(func() -> bool:
+		return place.mates.keys().any(func(h: Player) -> bool: return Chronicle.nick_of(h) == ANYA), WAIT), str(place.mates))
+	ok("%s: Аня посадила семечко — цветок вырос и здесь" % who, await _grew(place), "%d, %.2f" % [Game.star_song.gift, place.bloom])
+	ok("%s: и снизу отвечают" % who, _not_me(place), "%d, %s" % [place.knocks, place._line()])
+	ok("%s: в ленте — кто посадил" % who, note_has("%s сажает семечко у рощи «Лу-лу-лу»" % ANYA), _notes())
+
+
 func _she_returns() -> void:
 	await barrier("leave")
 	ok("хост: Аня ушла домой", await wait_until(func() -> bool: return Net.peers.size() == clients, 20.0))
@@ -379,7 +477,8 @@ func _saved() -> void:
 	ok("хост: история в файле — вся", _tale() == before, "%s / %s" % [_tale(), before])
 	var world_log: String = " | ".join(Chronicle.lines())
 	# Новое — сверху.
-	ok("хост: в хронике на стук ответила Аня, потом выросла роща, потом ушёл сигнал", world_log.contains("К звёздам ушёл сигнал")
+	ok("хост: в хронике на стук ответила Аня, потом выросла роща, потом ушёл сигнал, и семечко посадила она",
+			world_log.contains("В новом мире посажено семечко — %s" % ANYA) and world_log.contains("К звёздам ушёл сигнал")
 			and world_log.find("За озером выросла роща «Лу-лу-лу»") > world_log.find("К звёздам ушёл сигнал")
 			and world_log.find("На стук снизу ответили — %s" % ANYA) > world_log.find("За озером выросла роща"), world_log)
 
@@ -427,6 +526,7 @@ func run_client(i: int) -> void:
 	_check(i, "дома, с семью письмами", await _same("home"))
 	await _my_names(i)
 	await _my_signal(i)
+	await _my_meeting(i)
 	await barrier("leave")
 	if i != 0:
 		_check(i, "после возвращения Ани", await _same("back", 180.0))   # её процесс поднимается заново
@@ -554,7 +654,28 @@ func _my_signal(i: int) -> void:
 	ok("c%d: «А кто восьмой?» — оба котика" % i, await wait_until(func() -> bool:
 		return notes.any(func(line: String) -> bool: return line.contains("А кто восьмой?") and line.contains(ANYA) and line.contains(friend)),
 			WAIT) and notes_with("А кто восьмой?") == 1, "%s | %s" % [friend, str(notes)])
-	ok("c%d: всё слышали — к ядру больше не зовут" % i, RollCall.fresh() == 0 and RollCall.call_card().is_empty(), str(Game.signal_heard))
+	ok("c%d: всё слышали — к ядру больше не зовут, а улетая, огоньки зовут к роще" % i, RollCall.fresh() == 0
+			and RollCall.call_card().is_empty() and await wait_until(func() -> bool:
+				return note_has("Мы ждём тебя у рощи «Лу-лу-лу»! Ночью загляни в телескоп"), WAIT), "%d | %s" % [Game.signal_heard, _notes()])
+
+
+func _my_meeting(i: int) -> void:
+	await barrier("dusk")
+	ok("c%d: под вечер карточка зовёт к телескопу" % i, await wait_until(_to_telescope, WAIT), _step())
+	await barrier("called")
+	await barrier("lens")
+	var place = await _fly()
+	ok("c%d: в телескопе — огоньки, ответить, лететь" % i, place != null)
+	await barrier("clearing", -1, 40.0)
+	if i != 0:
+		await _sees_her_flower(place, "c%d" % i)
+	elif place != null:
+		_press_there(place, [KEY_3, KEY_ENTER, KEY_ENTER])   # послушать третьего, к грядке, посадить
+		ok("c0: посадила — на грядке цветок этой песенки", await _grew(place), "%d, %.2f" % [Game.star_song.gift, place.bloom])
+		ok("c0: и снизу отвечают", _not_me(place), "%d, %s" % [place.knocks, place._line()])
+	_check(i, "после встречи у рощи", await _same("flower"))
+	_fly_home()
+	ok("c%d: семечко посажено — к телескопу не зовут никого" % i, _step() == "", _step())
 
 
 ## Аня ушла и вернулась.

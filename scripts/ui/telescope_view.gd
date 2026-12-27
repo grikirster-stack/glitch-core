@@ -77,6 +77,10 @@ const GATHERED: Array[String] = ["Все семь огоньков! А посе�
 # i18n: таблица
 const BLOOMS: Array[String] = ["Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!",
 		"Бип! Новый мир — на карте. Там растёт твой цветок."]
+## По сети цветок один на всех, кто бы его ни посадил.
+# i18n: таблица
+const BLOOMS_OURS: Array[String] = ["Мур! В новом мире зацвёл ваш цветок. Его видно даже отсюда!",
+		"Бип! Новый мир — на карте. Там растёт ваш цветок."]
 
 var player = null
 ## Слушаем семёрку на своём экране. Полёт, выбранный край и общую песню это не меняет.
@@ -238,7 +242,8 @@ func _say_news() -> void:
 	var place: String = "all" if Game.star_song.gift == 0 else "bloom"
 	if line == "" and night() and RollCall.gathered() and not _told.has(place):
 		_told[place] = true
-		line = (GATHERED if place == "all" else BLOOMS)[1 if cabin else 0]
+		var blooms: Array[String] = BLOOMS_OURS if Net.is_online() else BLOOMS
+		line = (GATHERED if place == "all" else blooms)[1 if cabin else 0]
 	if line != "":
 		_say(line, 6.0)
 		_star_in = 6.5

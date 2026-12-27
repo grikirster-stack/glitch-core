@@ -15,11 +15,11 @@ use mur_glitch_core::{
 
 /// Готовим один раз при открытии редактора с атласом этого мира.
 pub(super) struct Icons {
-    tiles: Vec<Image>,
+    pub(super) tiles: Vec<Image>,
     start: Image,
     pub(super) worker: Image,
     book: Image,
-    sketches: Vec<(i64, Image)>,
+    pub(super) sketches: Vec<(i64, Image)>,
 }
 
 impl Icons {
