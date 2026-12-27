@@ -49,6 +49,7 @@ func run_host() -> void:
 		hands.player = p
 		hands._new_hands()
 		await teleport_proxy(p, World.cell_to_world(spot))
+	_prepare(heroes)
 	var steps: int = _steps()
 	share_put("plan", {"steps": steps, "seed": _rng.seed})
 	await barrier("yard")
@@ -150,7 +151,9 @@ func run_client(i: int) -> void:
 	while share_get("compared") == null and now() - t0 < SETTLE * clients + 10.0:
 		share_put("client%d" % i, _state(player))
 		await wait(0.5)
-	for label in ["в игре", "пауза без окна", "окно закрывается", "котик на месте", "рюкзак цел"]:
+	# Дойти до ровного пола и сохранить мир может только хост.
+	var labels: Array = ["в игре"] + hands.labels.filter(func(name: String) -> bool: return name not in ["котик идёт", "сохранение цело"])
+	for label in labels:
 		ok("c%d: за %d шагов: %s" % [i, int(plan["steps"]), label], not hands.bad.has(label), str(hands.bad.get(label, "")))
 	print("  действий по видам: %s" % str(hands.done_kinds))
 	hands.queue_free()
@@ -160,8 +163,17 @@ func run_client(i: int) -> void:
 
 # ------------------------------------------------------------------ ОБЩЕЕ
 
+## Своё у наследника (mp_monkey_story): чьи лапы жмут и что хост готовит в мире до начала.
+func _hands() -> GDScript:
+	return Monkey
+
+
+func _prepare(_heroes: Array) -> void:
+	pass
+
+
 func _monkey() -> ScenarioBase:
-	var hands: ScenarioBase = Monkey.new()
+	var hands: ScenarioBase = _hands().new()
 	hands.setup(runner, scene)
 	hands.online = true
 	hands.rng.seed = int(scene.get("seed_value")) * 6151 + 29
