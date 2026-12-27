@@ -48,6 +48,7 @@ func _put_sounds() -> void:
 		_out.put_utf8_string(id)
 		_out.put_u16(wav.mix_rate)
 		_out.put_u8(int(wav.loop_mode != AudioStreamWAV.LOOP_DISABLED))
+		_out.put_u8(int(_sfx.TUNED.has(id)))
 		_out.put_u16(int(_sfx.GAP_MS.get(id, 0)))
 		_out.put_u32(wav.data.size())
 		_out.put_data(wav.data)

@@ -38,9 +38,15 @@ fn check_sounds(recording: &mut Recording) -> usize {
         let theirs = (
             f64::from(recording.u16()),
             recording.u8() != 0,
+            recording.u8() != 0,
             u64::from(recording.u16()),
         );
-        let ours = (sound.rate(), sound.is_looped(), sound.gap());
+        let ours = (
+            sound.rate(),
+            sound.is_looped(),
+            sound.is_tuned(),
+            sound.gap(),
+        );
         assert_eq!(ours, theirs, "{sound:?}");
         let ours = sound.samples();
         assert_eq!(ours.len(), long(recording) as usize / 2, "{sound:?}: длина");

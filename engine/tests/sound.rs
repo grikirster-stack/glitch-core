@@ -67,6 +67,21 @@ fn a_repeat_waits_for_its_gap() {
     assert!(mixer.play(cue(Sound::Swarm, None), 1301));
 }
 
+/// Аккорд из трёх мяу-пианино звучит весь, а повтор той же ноты ждёт своего промежутка.
+#[test]
+fn a_chord_of_meows_sounds_whole() {
+    let mut mixer = mixer();
+    let note = |semitones: f64| Cue {
+        pitch: 2.0_f64.powf(semitones / 12.0).into(),
+        ..cue(Sound::CatMeow, None)
+    };
+    for semitones in [0.0, 4.0, 7.0] {
+        assert!(mixer.play(note(semitones), 1000));
+    }
+    assert!(!mixer.play(note(4.0), 1089));
+    assert!(mixer.play(note(4.0), 1090));
+}
+
 /// Голосов без места двенадцать. Тринадцатый звук обрывает самый старый из них, а звук с места — нет.
 #[test]
 fn a_new_sound_takes_the_oldest_voice_of_its_kind() {

@@ -6,7 +6,7 @@ use crate::{
     math::{exp, Vec2},
     rng::Rng,
 };
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, vec::Vec};
 
 /// Столько пар отсчётов готовится за раз.
 pub const STEP: usize = 512;
@@ -132,8 +132,8 @@ pub struct Mixer {
     voices: Vec<Voice>,
     /// Следующий проигрыватель без места и с местом.
     next: [usize; 2],
-    /// Когда каждый звук играли в прошлый раз, миллисекунды.
-    last: [Option<u64>; Sound::ALL.len()],
+    /// Когда каждый звук играли в прошлый раз, миллисекунды. У нот — каждую высоту, в сотых.
+    last: BTreeMap<(usize, i32), u64>,
     ear: Vec2,
     width: f32,
     level: usize,
@@ -149,7 +149,7 @@ impl Mixer {
             bank: Sound::ALL.map(|_| Vec::new()).into(),
             voices: Vec::new(),
             next: [0; 2],
-            last: [None; Sound::ALL.len()],
+            last: BTreeMap::new(),
             ear: Vec2::default(),
             width: 1.0,
             level: LEVELS.len() - 1,
@@ -189,25 +189,31 @@ impl Mixer {
         if !cue.at.is_none_or(heard) {
             return false;
         }
-        let last = &mut self.last[cue.sound as usize];
+        let pitch = self.rng.range(cue.pitch.low, cue.pitch.high);
+        let note = if cue.sound.is_tuned() {
+            (pitch * 100.0 + 0.5) as i32
+        } else {
+            0
+        };
+        let key = (cue.sound as usize, note);
+        let last = self.last.get(&key);
         if last.is_some_and(|last| now - last < cue.sound.gap()) {
             return false;
         }
-        *last = Some(now);
+        self.last.insert(key, now);
         let (pool, first, count) = match cue.at {
             None => (0, 0, PLAIN),
             Some(_) => (1, PLAIN, PLACED),
         };
         let slot = first + self.next[pool];
         self.next[pool] = (self.next[pool] + 1) % count;
-        self.start(slot, cue, 0, 0);
+        self.start(slot, cue, pitch, 0, 0);
         true
     }
 
-    fn start(&mut self, slot: usize, cue: Cue, hum: u32, first: usize) {
+    fn start(&mut self, slot: usize, cue: Cue, pitch: f32, hum: u32, first: usize) {
         self.stop(slot);
         self.prepare(cue.sound);
-        let pitch = self.rng.range(cue.pitch.low, cue.pitch.high);
         let rate = cue.sound.rate() as f32 * pitch;
         self.voices.push(Voice {
             sound: cue.sound,
@@ -262,7 +268,7 @@ impl Mixer {
                 volume: hum.volume,
                 pitch: (1.0 + detune).into(),
             };
-            self.start(slot, cue, hum.id, first as usize);
+            self.start(slot, cue, cue.pitch.low, hum.id, first as usize);
         }
     }
 
