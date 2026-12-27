@@ -2,8 +2,8 @@
 //! маяка, крошка (scripts/ui/world_fx.gd) и дым ниндзя (`CatMob.Puff`). Здесь же решётки
 //! вентиляций и купол голубого маяка.
 //!
-//! Взрывы и пар над остывшей лавой придут со своими системами. Столб над Радужным ядром и след кота —
-//! в [`rainbow`].
+//! Атомный гриб и пар над остывшей лавой придут со своими системами. Столб над Радужным ядром и след
+//! кота — в [`rainbow`].
 
 use crate::{
     art::{
@@ -11,14 +11,14 @@ use crate::{
         SIZE,
     },
     beams::{BLUE, GREEN, RED},
-    body::{cell_of, center},
+    body::{cell_of, center, TILE},
     canvas::{Canvas, Rect},
     catalog::{
         balance::{PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
         Machine, Rgba,
     },
     drops,
-    math::{sin, Vec2},
+    math::{cos, sin, Vec2},
     night::Shadow,
     ninja, paws, rainbow,
     rng::Rng,
@@ -36,12 +36,17 @@ const PUFFS: usize = 120;
 const BREATHS: usize = 16;
 const BOLTS: usize = 24;
 const CLOUDS: usize = 24;
+const BLASTS: usize = 8;
 
-/// Сколько секунд живут взмах, кольцо, молния и облачко дыма.
+/// Сколько секунд живут взмах, кольцо, молния, облачко дыма и вспышка взрыва.
 const SLASH: f64 = 0.22;
 const RING: f64 = 0.7;
 const BOLT: f64 = 0.14;
 const CLOUD: f64 = 0.55;
+const BLAST: f64 = 0.55;
+/// Взрыв бросает столько искр и пускает столько клубов дыма.
+const BURST: usize = 18;
+const SMOKE: usize = 5;
 /// Вентиляция перед выходом тени пускает клуб раз в столько секунд, а в сумерках — реже.
 const PUFF_GAP: f64 = 0.07;
 const DUSK_GAP: f64 = 0.45;
@@ -60,6 +65,14 @@ const STEAM: Rgba = Rgba::rgb(0.78, 0.82, 0.86);
 const DUST: Rgba = Rgba::rgb(0.8, 0.8, 0.85);
 const PATCH: Rgba = Rgba::rgb(0.75, 0.7, 0.6);
 const SCRAP: Rgba = Rgba::rgb(0.5, 0.5, 0.55);
+const FLASH: Rgba = Rgba::opaque(0xFFF1A8);
+const FRONT: Rgba = Rgba::opaque(0xFFB24A);
+const EMBERS: [Rgba; 4] = [
+    Rgba::opaque(0xFFD23F),
+    Rgba::opaque(0xFF8A3C),
+    Rgba::opaque(0xFFF6C8),
+    Rgba::opaque(0xC9C3B5),
+];
 
 /// Крошка: летит и падает.
 struct Chip {
@@ -126,8 +139,12 @@ pub struct Sparks {
     puffs: VecDeque<Puff>,
     /// Облачка дыма: где и сколько уже секунд.
     clouds: VecDeque<(Vec2, f64)>,
+    /// Взрывы: середина и радиус круга.
+    blasts: VecDeque<Mark<(Vec2, f64)>>,
     /// Сколько секунд вентиляции в сумерках не дымили.
     calm: f64,
+    /// «Меньше глитча и мерцания»: взрыв обходится без вспышки.
+    pub dim: bool,
     dice: Rng,
 }
 
@@ -169,7 +186,9 @@ impl Sparks {
             breaths: VecDeque::new(),
             puffs: VecDeque::new(),
             clouds: VecDeque::new(),
+            blasts: VecDeque::new(),
             calm: 0.,
+            dim: false,
             dice: Rng::new(seed),
         }
     }
@@ -212,6 +231,36 @@ impl Sparks {
     /// Облачко дыма: ниндзя появился, шагнул или ушёл.
     pub fn cloud(&mut self, at: Vec2) {
         push(&mut self.clouds, CLOUDS, (at, 0.));
+    }
+
+    /// Взрыв с таким кругом: волна, искры и дым.
+    pub fn blast(&mut self, at: Vec2, radius: f64) {
+        let blast = Mark {
+            shape: (at, radius),
+            color: FRONT,
+            age: 0.,
+        };
+        push(&mut self.blasts, BLASTS, blast);
+        for i in 0..BURST {
+            let mut dice = |from, to| self.dice.between(from, to);
+            // `Vector2.from_angle` берёт угол в f32.
+            let turn = (TAU * i as f64 / BURST as f64 + dice(-0.2, 0.2)) as f32;
+            let turn = f64::from(turn);
+            let way = Vec2::new(cos(turn), sin(turn)) * radius;
+            let chip = Chip {
+                at: at + way * dice(0.1, 0.6),
+                speed: way * dice(1.6, 3.2) + Vec2::new(0., -70.),
+                left: dice(0.3, 0.55),
+                size: dice(2., 3.5),
+                color: EMBERS[i % EMBERS.len()],
+            };
+            push(&mut self.chips, CHIPS, chip);
+        }
+        for _ in 0..SMOKE {
+            let mut dice = |from, to| self.dice.between(from, to);
+            let aside = Vec2::new(dice(-0.6, 0.6), dice(-0.5, 0.1)) * radius;
+            self.puff(at + aside, 1.);
+        }
     }
 
     /// Молния от маяка к тени.
@@ -291,6 +340,7 @@ impl Sparks {
         self.chips.retain(|chip| chip.left > 0.);
         age(&mut self.rings, RING, dt);
         age(&mut self.slashes, SLASH, dt);
+        age(&mut self.blasts, BLAST, dt);
         for i in (0..self.breaths.len()).rev() {
             let breath = &mut self.breaths[i];
             breath.left -= dt;
@@ -370,6 +420,9 @@ impl Sparks {
             Omen::Smoke { from, to } => [from, to].into_iter().for_each(|at| self.cloud(at)),
             Omen::Pulse { at } => self.ring(at, WAVE),
             Omen::Blare { at } => self.ring(at, BLARE),
+            Omen::Blast { cell, radius } => {
+                self.blast(middle(cell), (f64::from(radius) + 0.5) * TILE);
+            }
             Omen::Dug { cell, tile } => self.chip(cell, world.catalog.tile(tile).color),
             Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),
             Omen::Frost { cell } => self.chip(cell, BEAM[usize::from(BLUE)]),
@@ -446,6 +499,17 @@ impl Sparks {
             let share = ring.age / RING;
             let color = fade(ring.color, (1. - share) * 0.8);
             canvas.arc(ring.shape, 10. + share * 120., (0., TAU), 40, 3., color);
+        }
+        for blast in &self.blasts {
+            let (at, radius) = blast.shape;
+            let share = (blast.age / BLAST).clamp(0., 1.);
+            let left = 1. - share;
+            if !self.dim {
+                let color = fade(FLASH, left * left * 0.55);
+                canvas.disk(at, radius * (0.55 + 0.45 * share), color);
+            }
+            let color = fade(blast.color, left * 0.9);
+            canvas.arc(at, radius * (0.6 + 0.7 * share), (0., TAU), 48, 3., color);
         }
         for puff in &self.puffs {
             let share = (puff.left / puff.whole).clamp(0., 1.);

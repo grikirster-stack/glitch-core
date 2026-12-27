@@ -415,6 +415,7 @@ impl Scene {
             self.stop_glitch();
         }
         self.less_glitch = profile.less_glitch;
+        self.sparks.dim = profile.less_glitch;
         self.statue_chest = profile.chest;
         self.world.tires = profile.fatigue;
         self.world.traits.auto_step = self.phone && profile.auto_step;

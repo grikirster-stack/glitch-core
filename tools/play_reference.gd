@@ -20,7 +20,7 @@ const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.
 const TOUCHABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter",
 	"Delay", "Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Mixer", "Pharos", "Piano",
 	"Plate", "Press", "Prism", "RainbowCore", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron",
-	"CatBed"]
+	"CatBed", "Dynamite"]
 ## Лепестками правая кнопка вшивает нитку света в нашивку, а нашивки в ядре ещё нет.
 const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
 	IDs.I.PETAL_RAINBOW]
