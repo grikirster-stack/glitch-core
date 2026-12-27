@@ -52,6 +52,7 @@ fn terrace() -> GameWorld {
     (world.clock.day, world.clock.time) = (2, 0.7);
     world.play(Input::default());
     world.ninjas.clear();
+    world.birds.clear();
     world
 }
 

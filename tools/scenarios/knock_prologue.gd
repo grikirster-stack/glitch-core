@@ -134,7 +134,7 @@ func _diary_at() -> Vector2i:
 
 func _texts() -> void:
 	var all: Array = [Knock.FIRST, Knock.AGAIN, Knock.REPLIED, Knock.PUSHOK_CALL, Knock.PUSHOK_REPLY,
-			Knock.PUSHOK_DIARY, Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD]
+			Knock.PUSHOK_DIARY, Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD, Knock.LAMP_SEEN]
 	all.append_array(Knock.THEORIES)
 	var long: Array = []
 	var told: Array = []

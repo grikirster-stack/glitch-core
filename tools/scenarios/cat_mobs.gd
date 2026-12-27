@@ -397,8 +397,9 @@ func _giant() -> void:
 	var apples: int = player.inv.count_of(IDs.I.APPLE)
 	await _tap_e()
 	ok("угостил яблоком — Мур простил", not g.angry() and player.inv.count_of(IDs.I.APPLE) == apples - 1)
+	# Дорога своя у каждого сида: через уступ Мур пробивается лапой, и двенадцати секунд ему не всегда хватает.
 	ok("и идёт домой", await wait_until(func() -> bool:
-		return g.state == GiantCat.St.WANDER, 12.0))
+		return g.state == GiantCat.St.WANDER, 30.0))
 	player.invuln = 0.0
 
 

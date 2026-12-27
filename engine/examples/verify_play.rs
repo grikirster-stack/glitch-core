@@ -13,7 +13,6 @@ use look::{
     sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
-    brew::Book,
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
@@ -21,6 +20,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::{Event, Hands},
     skis::Stand,
+    terrain::Lands,
     world::{
         Best, Cabin, GameWorld, Input, Lift, Picked, Plight, RainbowCat, RainbowEvent, Reply, Snag,
         Tended,
@@ -67,7 +67,7 @@ pub fn check(system: &str) {
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
         world.sower = sower(room);
-        world.book = Book(room.int("book", 0) as u8);
+        world.book = Lands(room.int("book", 0) as u8);
         world.tires = dump.flag("tires", false);
         world.roll_shadows(1);
         let title = format!("Комната {number}, {}", world.land.biome.id());
@@ -290,7 +290,7 @@ pub fn check(system: &str) {
                     eprintln!("{title}, утешение: {words:?} и {said}");
                 }
             }
-            let read = Book(room.int("read", 0) as u8);
+            let read = Lands(room.int("read", 0) as u8);
             if world.book != read {
                 failures += 1;
                 eprintln!("{title}, книга рецептов: {read:?} и {:?}", world.book);

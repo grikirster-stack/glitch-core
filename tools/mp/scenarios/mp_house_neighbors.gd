@@ -42,16 +42,7 @@ func _press_e() -> void:
 ## проскакивает пикселей на восемь — возвращаемся шагом: E у двери достаётся тому, кто ближе, а в банке
 ## (дом Б на сиде 777) у самой двери стоит вещь.
 func _walk_to(x: float) -> bool:
-	var came: bool = false
-	for turn in 4:
-		var key: int = KEY_D if x > player.global_position.x else KEY_A
-		hold(key)
-		came = await wait_until(func() -> bool: return absf(player.global_position.x - x) < 4.0, 8.0)
-		release(key)
-		await wait(0.4)
-		if not came or absf(player.global_position.x - x) < 5.0:
-			break
-	return came
+	return await walk_to(x)
 
 
 ## Края карты дома h по x в мире. Хост карту чужого дома не строит — считаем без неё.

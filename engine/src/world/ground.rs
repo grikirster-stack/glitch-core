@@ -49,6 +49,7 @@ impl GameWorld {
             ..self.traits
         };
         let mut hero = self.hero;
+        hero.hold_feather(&self.space(), STEP);
         hero.go(&self.space(), self, &traits, input.keys, STEP);
         let falls_in = self.hero.ride.is_none() && hero.ride.is_some();
         self.hero = hero;

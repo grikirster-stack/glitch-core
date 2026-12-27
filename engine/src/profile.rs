@@ -5,11 +5,10 @@
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
-    brew::Book,
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
     keymap::Keymap,
-    terrain::Biome,
+    terrain::{Biome, Lands},
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
 
@@ -71,7 +70,9 @@ pub struct Profile {
     /// Найденные цвета луча, бит `1 << маска`.
     pub colors_seen: i64,
     /// Книга рецептов: края, где котик сварил зелье по секретному рецепту.
-    pub book: Book,
+    pub book: Lands,
+    /// Птичий альбом: края, чьей птицей котик уже был.
+    pub album: Lands,
 }
 
 impl Profile {
@@ -102,6 +103,10 @@ impl Profile {
         let stars = config
             .get("campaign", "stars")
             .and_then(Variant::as_dictionary);
+        let lands = |section| {
+            let known = |land: &Biome| config.get(section, land.id()).is_some_and(is_true);
+            Biome::ALL.into_iter().filter(known).collect::<Lands>()
+        };
         Self {
             uid: int("profile", "uid").unwrap_or(0),
             nick: text("profile", "nick").map(|nick| nick.trim_matches(|c| c <= ' ').to_owned()),
@@ -175,14 +180,8 @@ impl Profile {
             }),
             jump_best: int("play", "trampoline_best").unwrap_or(0).clamp(0, 999) as u16,
             colors_seen: int("play", "colors_seen").unwrap_or(0),
-            book: Biome::ALL
-                .into_iter()
-                .fold(Book::default(), |mut book, land| {
-                    if config.get("brews", land.id()).is_some_and(is_true) {
-                        book.note(land);
-                    }
-                    book
-                }),
+            book: lands("brews"),
+            album: lands("birds"),
         }
     }
 }

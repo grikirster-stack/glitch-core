@@ -309,6 +309,8 @@ func _profiles() -> void:
 	profile.write_colors_seen(0b1011010, path)
 	profile.write_flag("brews", "snow", path)
 	profile.write_flag("brews", "hell", path)
+	profile.write_flag("birds", "meadow", path)
+	profile.write_flag("birds", "forest", path)
 	profile.write_fatigue(false, path)
 	profile.write_auto_step(false, path)
 	profile.write_wheel_zoom(true, path)
@@ -360,6 +362,10 @@ snow=1
 hell=0
 bones=0.5
 moon=true
+[birds]
+city=2
+mountains=false
+sun=true
 """.to_utf8_buffer())
 	# Свои клавиши: переставили, поменяли местами, заняли чужую, запретную и не числом.
 	for keys: String in ['{"use": 82, "bag": 66}', '{"jump": 4194325, "run": 32, "left": 81, "pulse": 65}',
@@ -381,7 +387,7 @@ func _profile(name: String, profile: GDScript, text: PackedByteArray) -> void:
 				profile.read_playtest(path), profile.read_language(path), profile.read_zoom(path)])
 		expect["progress"] = _text([profile.read_fish(path), profile.read_skills(path),
 				Array(profile.read_owned(path)), profile.read_stars(path), profile.read_jump_best(path),
-				profile.read_colors_seen(path), _book(profile, path), _paid(config)])
+				profile.read_colors_seen(path), _lands(profile, "brews", path), _lands(profile, "birds", path), _paid(config)])
 		expect["keys"] = _text(_keys(path))
 	var saved_uid: Variant = config.get_value("profile", "uid", 0)
 	var hero: RefCounted = profile.load_or_create(path)
@@ -446,12 +452,12 @@ func _paid(config: ConfigFile) -> Dictionary:
 	return out
 
 
-## Книга рецептов маской краёв, как RecipeAlbum.mask.
-func _book(profile: GDScript, path: String) -> int:
+## Книга рецептов и птичий альбом маской краёв, как RecipeAlbum.mask.
+func _lands(profile: GDScript, section: String, path: String) -> int:
 	var mask := 0
 	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in lands.size():
-		mask |= int(profile.read_flag("brews", lands[i], path)) << i
+		mask |= int(profile.read_flag(section, lands[i], path)) << i
 	return mask
 
 

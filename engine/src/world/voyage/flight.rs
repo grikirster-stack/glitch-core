@@ -196,11 +196,11 @@ impl GameWorld {
         let mut next = known.unwrap_or_else(|| self.discover(to, player));
         if is_known {
             next.night.keep_pace(&self.night);
-            next.squad = self.squad;
+            (next.squad, next.flock) = (self.squad, self.flock);
         } else {
             // Дневник ночи новый, а случай у неё прежний.
             next.night = core::mem::replace(&mut self.night, Night::new(0)).forget();
-            next.squad = self.squad.move_on();
+            (next.squad, next.flock) = (self.squad.move_on(), self.flock.move_on());
             next.voyage.count = self.voyage.count;
         }
         next.take_over(self);
@@ -231,7 +231,7 @@ impl GameWorld {
         (self.doze, self.chopped) = (old.doze, old.chopped);
         core::mem::swap(&mut self.bag, &mut old.bag);
         self.sower = core::mem::take(&mut old.sower);
-        self.book = old.book;
+        (self.book, self.album) = (old.book, old.album);
         self.crew.remember(&old.crew);
         self.waters.keep_pace(&old.waters);
         self.team = Known {
@@ -239,7 +239,7 @@ impl GameWorld {
             cure: old.team.cure,
             ..self.team
         };
-        (self.key, self.taking) = (old.key, old.taking);
+        (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.rainbow.sent, self.rainbow.sends) = (old.rainbow.sent, old.rainbow.sends);
 
         // Случай и слух у игры тоже одни.

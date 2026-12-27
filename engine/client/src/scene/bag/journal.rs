@@ -23,7 +23,7 @@ use farm::Part;
 use mur_glitch_core::{
     catalog::Item,
     lore::{letter_title, Page, Tales, LETTER_COUNT, PARTS, ROLES},
-    terrain::Biome,
+    terrain::{Biome, Lands},
     world::{work::Deal, GameWorld},
 };
 use std::ops::Range;
@@ -260,6 +260,8 @@ struct Line {
     is_sheet: bool,
     /// Вместо слов — вещи в ряд и собраны ли они.
     things: Vec<(Item, bool)>,
+    /// Или птицы всех краёв: чьи уже в альбоме.
+    birds: Option<Lands>,
     /// Строка доски хозяйства, в ней не только слова.
     part: Option<Part>,
 }
@@ -855,6 +857,9 @@ impl Scene {
             // Ряд вещей выше строки: он виден, пока видна и пустая под ним.
             if row + 1 < shown as i32 {
                 self.draw_things(canvas, (x, top), &line.things);
+                if let Some(lands) = line.birds {
+                    self.draw_find_birds(canvas, (x, top), lands);
+                }
             }
         }
     }

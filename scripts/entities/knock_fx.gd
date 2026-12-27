@@ -10,7 +10,8 @@ extends Node2D
 ## толкается тёплый свет и расходится кругами. Колокольчик далеко — его слышно глухо, без места.
 ##
 ## Снизу стучат всему миру: живёт котик далеко от двора — зов, на который ещё не ответили, виден и слышен
-## у него самого. Свет толкается под его лапами, а в такт мигают фонари рядом (_come_to).
+## у него самого. Свет толкается под его лапами, а в такт мигают фонари рядом (_come_to). А лампе,
+## которая позвала сама, отвечают прямо под ней и в любом краю: колокольчик для этого не нужен (below).
 ##
 ## Только рисунок и звук: клеток мира, света мира и сохранения не трогает, у каждого процесса свой.
 ## Вспышки — не чаще одной за FLASH_GAP секунд, как бы быстро ни звонили; при «Меньше глитча» они вдвое
@@ -60,6 +61,7 @@ var _listen: float = 0.0
 var _on_end: Callable = Callable()
 var _t: float = 0.0
 var _bell: YardBell = null
+var _for_lamp: bool = false
 var _lamps: Array[Vector2] = []
 var _pool_at: Vector2 = Vector2.ZERO
 ## Вспышка гирлянд и света снизу: [сколько осталось секунд, сколько всего, когда началась].
@@ -104,6 +106,14 @@ static func busy() -> bool:
 	return playing() and not listening() and live.struck < live.score.size()
 
 
+## Снизу отвечают лампе в точке at (Knock.lamp_called): тот же позывной, но под самой лампой.
+static func below(at: Vector2, p_done: Callable = Callable()) -> void:
+	var answer: Array = CALL.map(func(hit: Array) -> Array: return [ECHO_WAIT + float(hit[0]), BELOW, hit[2]])
+	var fx: KnockFx = play(answer, false, p_done)
+	fx._for_lamp = true
+	fx._pool_at = _floor_under(World.world_to_cell(at))
+
+
 func _ready() -> void:
 	z_index = 2
 	var glow: CanvasItemMaterial = CanvasItemMaterial.new()
@@ -128,10 +138,15 @@ func _come_to(hero) -> void:
 		return
 	var at: Vector2i = World.world_to_cell(hero.global_position)
 	_lamps = lanterns(Rect2i(at - AROUND, AROUND * 2))
+	_pool_at = _floor_under(at)
+
+
+## Где под землёй толкнётся свет для того, кто в клетке at: под ближней твердью, хоть он на башне.
+static func _floor_under(at: Vector2i) -> Vector2:
 	var deepest: int = at.y + AROUND.y
 	while at.y < deepest and not World.is_solid_cell(at + Vector2i(0, 1)):
 		at.y += 1
-	_pool_at = World.cell_to_world(at + Vector2i(0, UNDER))
+	return World.cell_to_world(at + Vector2i(0, UNDER))
 
 
 ## Середины фонариков в клетках area, px мира: снятый фонарик не мигает.
@@ -169,7 +184,7 @@ func _answer_back() -> void:
 
 
 func _process(delta: float) -> void:
-	if _bell == null or not is_instance_valid(_bell) or _bell != World.yard_bell:
+	if _bell != World.yard_bell or not (_for_lamp or is_instance_valid(_bell)):
 		queue_free()   # мир сменился: дозванивать некому
 		return
 	while struck < score.size() and _t >= float(score[struck][0]):

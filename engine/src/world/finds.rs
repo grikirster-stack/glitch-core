@@ -1,6 +1,7 @@
 //! Карточка вещи в «Находках» журнала (`JournalPanel.find_lines` из scripts/ui/journal_panel.gd): что
-//! это и зачем, как пользоваться, где взять и для чего нужна. У цветка света ещё и гербарий, у котла
-//! и зелий — книга рецептов. О вещи, которой котик не видел, сказано только, где её искать.
+//! это и зачем, как пользоваться, где взять и для чего нужна. У цветка света ещё и гербарий, у пера и
+//! сачка — птичий альбом, у котла и зелий — книга рецептов. О вещи, которой котик не видел, сказано
+//! только, где её искать.
 
 use super::{
     farm::flower::{herbarium, petal, RAINBOW},
@@ -8,9 +9,9 @@ use super::{
     GameWorld,
 };
 use crate::{
-    brew,
+    bird, brew,
     catalog::{Item, Place},
-    terrain::Biome,
+    terrain::{Biome, Lands},
     words::capital,
 };
 use alloc::{format, string::String, vec, vec::Vec};
@@ -53,6 +54,8 @@ pub enum FindLine {
     Words(FindTone, String),
     /// Вещи в ряд: собранные и ещё нет.
     Things(Vec<(Item, bool)>),
+    /// Птицы всех краёв в ряд: чьи уже в альбоме.
+    Birds(Lands),
 }
 
 fn say(tone: FindTone, words: impl Into<String>) -> FindLine {
@@ -86,6 +89,9 @@ impl GameWorld {
         if item == Item::LIGHT_BUD || (1..=RAINBOW).any(|color| petal(color) == item) {
             self.tell_of_flowers(&mut rows);
         }
+        if matches!(item, Item::FEATHER | Item::NET) && self.bag.seen.contains(item) {
+            self.tell_of_birds(&mut rows);
+        }
         if (item == Item::CAULDRON || item.is_potion()) && self.bag.seen.contains(item) {
             self.tell_of_potions(&mut rows);
         }
@@ -113,6 +119,26 @@ impl GameWorld {
         let left = FLOWERS.iter().zip(petals).filter(|(_, (_, grown))| !grown);
         let left = left.map(|((_, name, how), _)| say(FindTone::Fact, format!("{name} — {how}")));
         rows.extend(left);
+    }
+
+    /// Птичий альбом: чьей птицей котик уже побывал или кого поймал, а кого ещё нет — где искать.
+    fn tell_of_birds(&self, rows: &mut Vec<FindLine>) {
+        let title = format!(
+            "Птичий альбом: {} из {}",
+            self.album.count(),
+            Biome::ALL.len()
+        );
+        rows.push(say(FindTone::Head, title));
+        rows.push(FindLine::Birds(self.album));
+        if self.album.is_full() {
+            let words = "Все птицы в альбоме — со всех краёв Мурры!";
+            return rows.push(say(FindTone::Done, words));
+        }
+        let words = "Ещё нет в альбоме — и где эти птицы водятся:";
+        rows.push(say(FindTone::Fact, words));
+        let left = Biome::ALL.into_iter().filter(|&land| !self.album.has(land));
+        let left = left.map(|land| format!("{} — {}", bird::name(land), bird::home(land)));
+        rows.extend(left.map(|words| say(FindTone::Fact, words)));
     }
 
     /// Книга рецептов: в каких краях котик уже сварил зелье и из чего. Свой край в ней — по рецепту

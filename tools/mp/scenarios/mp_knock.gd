@@ -10,13 +10,15 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * фраза из трёх ударов клиента ложится у хоста и у клиента в одну партитуру;
 ##  * версии жителей: счёт общий и виден обоим, а Бабушку может послушать каждый;
 ##  * утром росток под колокольчиком видит клиент; взял — по ростку получили оба, у хоста строка, кто взял;
-##  * росток у клиента — карточка зовёт посадить.
+##  * росток у клиента — карточка зовёт посадить;
+##  * лампа рядом с клиентом мигнула позывным — снизу отвечают под ней у обоих, а слова об этом каждый
+##    читает у себя один раз (docs/home-yard.md, «Снизу видят и свет»).
 ##
 ## mp_knock_server — то же на выделенном сервере: своего героя у него нет, и пока никто не вошёл, снизу
 ## не стучат; «серверу» росток не достаётся.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["in", "called", "bell", "answered", "phrase", "heard", "gift", "taken", "done"]
+const BARS: Array[String] = ["in", "called", "bell", "answered", "phrase", "heard", "gift", "taken", "lamp", "done"]
 
 
 func _init() -> void:
@@ -130,6 +132,17 @@ func run_host() -> void:
 		ok("сервер: «серверу» росток не достался", own == 0, "%d" % own)
 	else:
 		ok("хост: и хозяину такой же, в ленте — кто его раздал", own == 1 and note_has("%s раздаёт подарки" % p0.nick), _notes())
+	# Лампа у клиента мигнула позывным: ответ снизу видят оба.
+	await wait_until(func() -> bool: return not KnockFx.playing(), WAIT)
+	Game.knock.rang = Game.day_number   # колокольчик этим вечером уже звонил
+	Game.time_of_day = _dusk()
+	for k in 2:
+		Game.knock.lamp_called(p0.global_position)
+		await wait_until(func() -> bool: return not KnockFx.playing(), WAIT)
+		await wait(Knock.LAMP_GAP)
+	ok("хост: лампе ответили снизу, а слова об этом — у каждого свои", Game.knock.lamp == (0 if server else Game.day_number),
+			str(Game.knock.lamp))
+	await barrier("lamp", -1, 40.0)
 	await barrier("done", -1, 40.0)
 	share_clear(["phrase", "server"])
 	await wait_exit([0], 20.0)
@@ -225,7 +238,18 @@ func run_client(i: int) -> void:
 			"ростков %d, состояние %d" % [player.inv.count_of(IDs.I.LIGHT_BUD), knock.state])
 	ok("c%d: дальше карточка зовёт посадить росток" % i, String(knock.step(player).get("text", "")) == "Посади росток света",
 			str(knock.step(player)))
+	UI.hud.clear_notes()
 	await barrier("taken")
 	clear_input()
+	var said: Array = [0]
+	var last: Array = [null]
+	await wait_until(func() -> bool:
+		if KnockFx.playing() and KnockFx.live._for_lamp and KnockFx.live != last[0]:
+			last[0] = KnockFx.live
+			said[0] = int(said[0]) + 1
+		return int(said[0]) == 2 and not KnockFx.playing(), 25.0)
+	ok("c%d: лампа мигнула — снизу ответили и у клиента, а слова про это звучат один раз" % i, int(said[0]) == 2
+			and knock.lamp == Game.day_number and _notes().count("Лампа мигнула") == 1, "ответов %d | %s" % [said[0], _notes()])
+	await barrier("lamp")
 	await barrier("done")
 	finish()

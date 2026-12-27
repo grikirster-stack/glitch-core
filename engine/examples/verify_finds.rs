@@ -1,10 +1,10 @@
 //! Повтор tools/finds_reference.gd: карточки «Находок» журнала у разных котиков, строка в строку.
 use mur_glitch_core::{
-    brew::Book,
     catalog::Item,
     godot::Variant,
     legacy_save::LegacySave,
     skills::Skills,
+    terrain::Lands,
     world::{FindLine, GameWorld, Player},
 };
 
@@ -26,7 +26,8 @@ fn main() {
         let file = cat.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player).expect("мир открывается");
-        world.book = Book(cat.int("book", 0) as u8);
+        world.book = Lands(cat.int("book", 0) as u8);
+        world.album = Lands(cat.int("album", 0) as u8);
         let title = format!("Котик {number}, {}", world.land.biome.id());
         let godot = cat.list("cards");
         assert_eq!(godot.len(), Item::collection().len(), "вещей в «Находках»");
@@ -75,6 +76,6 @@ fn told(line: FindLine) -> (String, i64) {
             let words = if is_head { words.to_uppercase() } else { words };
             (words, tone as i64)
         }
-        FindLine::Things(_) => (String::new(), THINGS),
+        FindLine::Things(_) | FindLine::Birds(_) => (String::new(), THINGS),
     }
 }
