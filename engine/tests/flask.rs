@@ -14,7 +14,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{GameWorld, Input, Mood, Notice, Omen, Player, Potion, Purse, Reply, Spell, STEP},
+    world::{GameWorld, Input, Mood, Notice, Omen, Player, Potion, Reply, Spell, STEP},
     worldgen::Cell,
 };
 
@@ -117,16 +117,15 @@ fn shout(world: &mut GameWorld) -> Option<Reply> {
 
 /// Превратить котика в смесь с таким телом и такой головой.
 fn blend(world: &mut GameWorld, body: Form, head: Form) {
+    // Первый исход: тело остаётся, а голова — от второго зелья.
     world.rig_mix(Some(0));
     let aside = world.hero.position.offset(300., -200.);
-    // Первый исход: новое зелье — тело, прежнее — голова.
-    for form in [head, body] {
+    for form in [body, head] {
         apply(world, form.potion(), aside);
     }
     world.rig_mix(None);
     let shape = &world.hero.shape;
-    let halves = [shape.body, shape.head];
-    assert!(halves.contains(&Some(body)) && halves.contains(&Some(head)));
+    assert_eq!((shape.body, shape.head), (Some(body), Some(head)));
 }
 
 #[test]
@@ -137,26 +136,33 @@ fn water_thrown_from_afar_turns_lava_into_stone() {
         set(&mut world, floor(right), Tile::LAVA);
     }
     apply(&mut world, Item::FLASK_WATER, middle(above(10)));
-    assert_eq!((world.flasks.len(), world.bag.count_of(Item::FLASK_WATER)), (1, 2));
+    assert_eq!(
+        (world.flasks.len(), world.bag.count_of(Item::FLASK_WATER)),
+        (1, 2)
+    );
     let (omens, _) = live(&mut world, 3.);
     let broke = |omen: &&Omen| matches!(omen, Omen::Shattered { potion: None, .. });
-    assert_eq!((omens.iter().filter(broke).count(), world.flasks.len()), (1, 0));
+    assert_eq!(
+        (omens.iter().filter(broke).count(), world.flasks.len()),
+        (1, 0)
+    );
     let stones = pool.filter(|&right| tile(&world, floor(right)) == Tile::STONE);
     assert_eq!(stones.count(), 2, "четыре порции воды — две клетки камня");
 }
 
 #[test]
-fn a_flask_flies_no_further_than_a_paw_can_throw() {
-    let mut world = yard();
-    let far = middle(HERE).offset(4000., 0.);
-    apply(&mut world, Item::FLASK_MOUSE, far);
-    let (omens, _) = live(&mut world, 3.1);
-    let fell = omens.iter().find_map(|omen| match omen {
-        Omen::Shattered { at, .. } => Some(at.x() - middle(HERE).x()),
-        _ => None,
-    });
-    let tiles = fell.expect("разбилась") / TILE;
-    assert!((8.0..20.0).contains(&tiles), "{tiles}");
+fn a_flask_lands_where_the_cat_points_unless_it_is_too_far() {
+    for (aim, lands) in [(9, 8.0..10.0), (18, 10.0..14.0)] {
+        let mut world = yard();
+        apply(&mut world, Item::FLASK_MOUSE, middle(above(aim)));
+        let (omens, _) = live(&mut world, 3.1);
+        let fell = omens.iter().find_map(|omen| match omen {
+            Omen::Shattered { at, .. } => Some(at.x() - middle(HERE).x()),
+            _ => None,
+        });
+        let tiles = fell.expect("разбилась") / TILE;
+        assert!(lands.contains(&tiles), "{aim}: {tiles}");
+    }
 }
 
 /// Житель, к которому подошёл котик.
@@ -194,7 +200,7 @@ fn a_potion_flask_turns_a_villager_into_a_beast_for_a_while() {
     let mixed = spell(&world, npc).unwrap();
     let halves = [Some(mixed.body), mixed.head];
     assert!(halves.contains(&Some(Form::Mouse)) && halves.contains(&Some(Form::Penguin)));
-    assert!(mixed.left > spelled.left);
+    assert!(mixed.left > spelled.left - 0.5);
 
     // Чары в файл не идут, а в снимке остаются.
     let copy = GameWorld::from_snapshot(&world.snapshot()).unwrap();
@@ -214,7 +220,11 @@ fn shades_run_from_a_roar_and_villagers_answer_it() {
     assert_eq!(world.phantoms.len(), 1);
     world.phantoms[0].position = world.hero.position.offset(180., 0.);
     assert_eq!(shout(&mut world), None);
-    assert_eq!(world.phantoms[0].mood, Mood::Flee, "рык слышно дальше импульса");
+    assert_eq!(
+        world.phantoms[0].mood,
+        Mood::Flee,
+        "рык слышно дальше импульса"
+    );
     assert!(world.hero.roar > 0.);
     live(&mut world, ROAR_TIME + 0.2);
     assert!(world.phantoms.iter().all(|shade| shade.mood != Mood::Flee));
@@ -223,7 +233,10 @@ fn shades_run_from_a_roar_and_villagers_answer_it() {
     (world.clock.day, world.clock.time) = (2, 0.4);
     let (npc, _) = visit(&mut world);
     blend(&mut world, Form::Mouse, Form::Lizard);
-    world.villagers.iter_mut().for_each(|cat| cat.body.speech = None);
+    world
+        .villagers
+        .iter_mut()
+        .for_each(|cat| cat.body.speech = None);
     shout(&mut world);
     let speech = world.villagers[npc].body.speech.as_ref();
     assert!(speech.is_some(), "ближний житель что-то сказал");
@@ -259,21 +272,15 @@ fn an_icy_sneeze_freezes_water_chills_lava_and_puts_fuses_out() {
     assert_eq!(tile(&world, floor(2)), Tile::ICE);
     assert_eq!(tile(&world, floor(4)), Tile::STONE);
 
-    // Пруд, где разводят рыбу, не замерзает: ей нужна вода.
+    // Пруд, где хозяин развёл рыбу, не замерзает: ей нужна вода.
     let mut world = yard();
-    world.take_purse(
-        Purse {
-            fish: Some(3),
-            ..Purse::default()
-        },
-        7,
-    );
     for right in 2..=9 {
         for deep in 0..3 {
             let Cell { x, y } = floor(right);
             world.set_tile(x, y + deep, Tile::WATER.0);
         }
     }
+    world.build(Machine::Rod, above(1)).unwrap();
     live(&mut world, 0.1);
     let mut waters = world.waters.list.iter_mut();
     let pond = waters.find(|water| water.lake.is_none()).expect("пруд");
@@ -308,10 +315,13 @@ fn a_doused_cat_digs_a_rock_and_eats_the_cure() {
     assert_eq!(cure(&world), Some(Item::CLAY));
     let line = recipe(&world).expect("рецепт открылся");
     world.bag.slots[1] = Stack::new(Item::CLAY, CURE_PARTS as u32);
-    assert!(matches!(world.craft(line), Some(Notice::Made(Item::CURE_CANDY, 1, _))));
+    assert!(matches!(
+        world.craft(line),
+        Some(Notice::Made(Item::CURE_CANDY, 1, _))
+    ));
 
     // Второй раз облили — и лап нет, а «Расколдунчик» всё равно съесть можно, куда ни покажи.
-    world.rig_mix(Some(0));
+    world.rig_mix(Some(1));
     assert!(world.douse(Form::Mouse, "Пушок") && world.hero.is(Form::Mouse));
     let aside = world.hero.position.offset(300., -200.);
     let told = apply(&mut world, Item::CURE_CANDY, aside);

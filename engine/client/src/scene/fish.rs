@@ -70,7 +70,8 @@ impl Scene {
 
     /// Сделала ли лапа на этом шаге своё дело этой вещью.
     pub(super) fn has_used(&self, thing: Item) -> bool {
-        let used = |event: &paws::Event| matches!(event, paws::Event::Used { item, .. } if *item == thing);
+        let used =
+            |event: &paws::Event| matches!(event, paws::Event::Used { item, .. } if *item == thing);
         self.world.paws.events.iter().any(used)
     }
 

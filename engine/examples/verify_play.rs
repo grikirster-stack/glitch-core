@@ -582,7 +582,9 @@ fn douse(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
         world.hero.shape.curse = Some(cure);
     }
     if !same {
-        eprintln!("{room}, облили\n  Godot {act:?}\n  Rust  {done}, {words:?}, {noise:?}, {choices:?}");
+        eprintln!(
+            "{room}, облили\n  Godot {act:?}\n  Rust  {done}, {words:?}, {noise:?}, {choices:?}"
+        );
     }
     same
 }

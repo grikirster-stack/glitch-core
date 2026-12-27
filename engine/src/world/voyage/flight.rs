@@ -259,7 +259,8 @@ impl GameWorld {
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.rainbow.sent, self.rainbow.sends) = (old.rainbow.sent, old.rainbow.sends);
 
-        // Случай и слух у игры тоже одни.
+        // Счёт склянок и реплик, случай и слух у игры тоже одни.
+        (self.thrown, self.gossip) = (old.thrown, old.gossip);
         core::mem::swap(&mut self.rng, &mut old.rng);
         self.threat.follow(&mut old.threat);
         self.ear = core::mem::take(&mut old.ear);

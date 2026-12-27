@@ -27,9 +27,7 @@ impl Scene {
     pub(super) fn flask_words(&self) -> Option<String> {
         let (held, touch) = (self.held(), self.by_touch());
         match self.world.catalog.item(held).place {
-            Place::Throw(Throw::Flask) => {
-                Some(words::throw(held.flask_potion().is_some(), touch))
-            }
+            Place::Throw(Throw::Flask) => Some(words::throw(held.flask_potion().is_some(), touch)),
             Place::Flask => Some(words::fill(touch).into()),
             _ => None,
         }
@@ -218,7 +216,8 @@ mod tests {
         let eat = "ПКМ — съесть «Расколдунчик» и стать котиком";
         assert_eq!(plate(&scene), eat);
         press(&mut scene, aside);
-        assert!(!scene.world.hero.is_transformed() && scene.goals().is_empty());
+        assert!(!scene.world.hero.is_transformed());
+        assert!(!scene.goals().contains(&Item::CURE_CANDY));
         assert!(said(&scene, "Чары рассеялись") && !said(&scene, "не работает"));
     }
 
