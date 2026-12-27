@@ -434,6 +434,31 @@ mod tests {
         assert!(scene.takeable().is_some());
     }
 
+    #[test]
+    fn the_key_stands_over_the_mail_board_and_takes_the_fish_first() {
+        let mut scene = yard(&[(Machine::Mail, 2)]);
+        look(&mut scene, 2, 1., &[]);
+        let words = |scene: &Scene| scene.plate_words().unwrap().0;
+        let ask = "E - спросить, X - забрать";
+        assert_eq!(words(&scene), ["Поставь рядом сундук для посылок", ask]);
+
+        let pad = scene.world.building_at(at(2)).unwrap();
+        let Work::Mail(pad) = &mut scene.world.buildings[pad].work else {
+            panic!("это площадка")
+        };
+        pad.till = 12;
+        let take = "E - забрать рыбок, X - забрать";
+        assert_eq!(words(&scene), ["В почтовом ящике 12 рыбок", take]);
+        // Над ракетой ящик, над ним доска: три строки по 18 точек. Выше — буква.
+        scene.settle();
+        let (_, (_, key)) = scene.marked().unwrap();
+        let (_, top) = scene.corner();
+        let board = YARD.y * SIZE + SIZE / 2 - top - 34 - 58;
+        assert!(key + 14 <= board, "буква {key}, доска {board}");
+        scene.fit(scene.shape, Device::Touch);
+        assert!(scene.takeable().is_none());
+    }
+
     /// Тележка с сундуком угля, и окно «что возить» уже открыто.
     fn cart() -> Scene {
         let mut scene = yard(&[(Machine::Chest, 1), (Machine::Cart, 2)]);

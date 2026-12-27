@@ -221,6 +221,7 @@ func _dress(number: int) -> Dictionary:
 	for i in Atelier.CELLS:
 		cells.append(_rng.randi_range(1, threads) if _rng.randi_range(0, 2) == 0 and number % 4 > 0 else 0)
 	_hero.set_chest(cells)
+	_hero.threads = 0xFFFF   # новую нитку света вшивает ателье, а его в ядре ещё нет
 	_hero.look = _rng.randi_range(0, 0xFFFF)
 	_hero.nick = NICKS[number % NICKS.size()]
 	return {"patch": Atelier.encode(cells), "look": _hero.look, "nick": _hero.nick}

@@ -78,9 +78,11 @@ func _happen() -> Array:
 				return ["chest", _world.machines.values().find(chest),
 						chest.slots.map(func(s: ItemStack) -> Array: return [s.id, s.count])]
 		9, 10, 11, 12:
-			# К самой площадке: у неё E забирает рыбок.
-			var at: Vector2 = pad.global_position + Vector2(_rng.randi_range(-1, 1) * 16.0, -3.5)
-			if not _world.rect_solid_hero(Rect2(at - Vector2(6.0, 11.0), Vector2(12.0, 22.0))):
+			# К самой площадке: у неё E забирает рыбок. В воздухе котик к нажатию уже пролетел бы мимо.
+			var c: Vector2i = pad.cell + Vector2i(_rng.randi_range(-1, 1), 0)
+			var at: Vector2 = _world.cell_to_world(c) + Vector2(0.0, -3.5)
+			if _world.is_solid_cell(c + Vector2i.DOWN) \
+					and not _world.rect_solid_hero(Rect2(at - Vector2(6.0, 11.0), Vector2(12.0, 22.0))):
 				_hero.global_position = at
 				_hero.vel = Vector2.ZERO
 				_mark = pad

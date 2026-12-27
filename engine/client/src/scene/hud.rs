@@ -505,7 +505,7 @@ impl Scene {
     }
 
     /// Над чем стоит буква E: цель и место буквы в кадре.
-    fn marked(&self) -> Option<(Target, (i32, i32))> {
+    pub(super) fn marked(&self) -> Option<(Target, (i32, i32))> {
         if self.probe().is_some() || self.catch_words().is_some() {
             return None;
         }

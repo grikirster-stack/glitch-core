@@ -1,6 +1,9 @@
 //! Что говорит почта: кому и откуда, письма краёв, подсказка у площадки и ответ на E.
 
-use super::{Dawn, Offer, Parcel, Service, Trouble};
+use super::{
+    dawn::{Dawn, Trouble},
+    Offer, Parcel, Service,
+};
 use crate::{
     catalog::{
         balance::{MAIL_FUEL, WORK_CHEST_CELLS},
