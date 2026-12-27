@@ -46,8 +46,8 @@ fn each_press_rings_once_and_does_not_spend_what_is_in_the_paw() {
     assert_eq!(w.target(bell.cell), Some(bell));
     assert_eq!(w.target(MISS), Some(bell));
     w.ear.cues.clear();
-    for _ in 0..2 {
-        assert_eq!(w.touch(bell.cell, true), Some(Reply::Rang));
+    for answered in [true, false] {
+        assert_eq!(w.touch(bell.cell, true), Some(Reply::Rang(answered)));
         for _ in 0..60 {
             assert_eq!(w.touch(bell.cell, true), None);
         }
@@ -136,5 +136,5 @@ fn the_chest_at_camp_opens_without_ringing_the_bell() {
     w.hero.teleport(at.offset(17., 0.));
     assert_eq!(w.target(MISS), Some(open));
     assert_eq!(w.target(bell.cell), Some(bell));
-    assert_eq!(w.touch(bell.cell, true), Some(Reply::Rang));
+    assert_eq!(w.touch(bell.cell, true), Some(Reply::Rang(true)));
 }

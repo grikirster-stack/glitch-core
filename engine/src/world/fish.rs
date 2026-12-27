@@ -348,6 +348,46 @@ impl GameWorld {
         }
     }
 
+    /// Взрыв перелил воду из одних клеток в другие, и рыба ушла с ней (`Fishery.moved`).
+    pub(super) fn move_fish(&mut self, from: &[(Cell, u8)], to: &[Cell]) {
+        self.settle_waters();
+        let Some(&first) = to.first() else {
+            return;
+        };
+        let columns = to.iter().map(|cell| cell.x);
+        let rows = to.iter().map(|cell| cell.y);
+        let (left, top) = (
+            columns.clone().fold(first.x, i32::min),
+            rows.clone().fold(first.y, i32::min),
+        );
+        let pool = Area {
+            x: left,
+            y: top,
+            w: columns.fold(first.x, i32::max) - left + 1,
+            h: rows.fold(first.y, i32::max) - top + 1,
+        };
+        for i in 0..self.waters.list.len() {
+            let water = self.waters.list[i];
+            let Some(lake) = water.lake else {
+                if from.iter().any(|&(cell, _)| cell == water.cell) {
+                    self.waters.list[i].cell = first;
+                }
+                continue;
+            };
+            let zones = self.lake_zones(lake);
+            let was_there = zones.is_some_and(|zones| {
+                let holds =
+                    |&(Cell { x, y }, _): &(Cell, u8)| zones.iter().any(|z| z.contains(x, y));
+                from.iter().any(holds)
+            });
+            if was_there {
+                let water = &mut self.waters.list[i];
+                (water.pool, water.cell) = (Some(pool), first);
+                self.critters.follow(lake, to);
+            }
+        }
+    }
+
     /// Сколько рыбы во всех водоёмах.
     pub(super) fn count_fish(&self) -> f64 {
         self.waters.list.iter().map(|water| water.fish).sum()

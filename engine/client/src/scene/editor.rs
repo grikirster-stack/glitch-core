@@ -181,12 +181,14 @@ impl Scene {
         if !busy {
             self.continue_stroke(true, false);
         }
+        let sweep = self.foresee_blast();
         let editor = self.editor.as_mut().unwrap();
         editor.dirty |= editor.history.live(&mut self.world, center);
         self.sights.step_yard(&self.world, center, STEP);
         self.notice_glitch();
         self.cues.append(&mut self.world.ear.cues);
         self.sparks.step(&self.world, self.frame());
+        self.step_blasts(sweep);
         self.minimap.step(&self.world);
         if !busy && self.notes.age(STEP, true, self.lines.shown) {
             self.arrange_notes();

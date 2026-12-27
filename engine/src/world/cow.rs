@@ -1,12 +1,13 @@
 //! Коровка-котик: стоит на земле, проваливается в яму и плавает (`Plant._cow_tick`).
 
-use super::Plant;
+use super::{blast::hop_point, plant::foot, Plant};
 use crate::{
     body::nearly,
     cells::{Cells, WATER_FULL},
     math::{floor, move_toward, Vec2},
     state::State,
     terrain::HEIGHT,
+    worldgen::Cell,
 };
 
 /// Лапы плавающей коровки глубже воды на столько точек: спина и голова наверху.
@@ -16,6 +17,9 @@ const FALL: f64 = 260.0;
 const RISE: f64 = 70.0;
 /// Раз в столько секунд коровка смотрит, где ей быть.
 const LOOK: f64 = 0.2;
+/// Прыжок от взрыва длится столько секунд и не бывает длиннее стольких точек.
+const HOP: f64 = 0.54;
+const FAR: f64 = 7. * 16.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Cow {
@@ -25,12 +29,44 @@ pub(super) struct Cow {
     wet: bool,
     wait: f64,
     pub floats: bool,
+    /// Откуда её бросила волна и доля прыжка.
+    hop: Option<(Vec2, f64)>,
 }
 
 impl Plant {
+    /// Бросит ли её волна: плавает и летит она уже сама.
+    pub(super) fn can_hop(&self) -> bool {
+        self.alive && !self.cow.floats && self.cow.hop.is_none()
+    }
+
+    /// Волна бросает коровку на эту клетку земли (`Plant.set_cow_landing`).
+    pub(super) fn hop(&mut self, cell: Cell) {
+        if self.landing.replace(cell) == Some(cell) {
+            return;
+        }
+        let to = foot(cell);
+        self.cow.goal = None;
+        if self.root.distance_squared_to(to) <= FAR * FAR {
+            self.cow.hop = Some((self.root, 0.));
+            self.cow.floats = false;
+        } else {
+            self.root = to;
+        }
+    }
+
     /// Один шаг коровки. Идёт за землёй и водой только вверх и вниз.
     pub(super) fn graze(&mut self, cells: &Cells, dt: f64) {
-        let Self { root, cow, .. } = self;
+        let Self {
+            root, cow, landing, ..
+        } = self;
+        if let (Some((from, share)), Some(cell)) = (&mut cow.hop, *landing) {
+            *share = (*share + dt / HOP).min(1.);
+            *root = hop_point(*from, foot(cell), *share);
+            if *share >= 1. {
+                cow.hop = None;
+            }
+            return;
+        }
         cow.wait -= dt;
         let known = cow.goal.filter(|&goal| nearly(root.y(), goal));
         let goal = known.filter(|_| cow.wait > 0.0).unwrap_or_else(|| {

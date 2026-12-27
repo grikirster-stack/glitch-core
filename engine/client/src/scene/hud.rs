@@ -532,7 +532,7 @@ impl Scene {
                     ..
                 } => (world.denied.is_none()).then_some("Посажено! Направь на росток луч"),
                 paws::Event::Foreign {
-                    item: Item::DYNAMITE,
+                    item: Item::DYNAMITE | Item::ATOM_BOMB,
                     cell: (x, y),
                 } if world.denied.is_none() => {
                     let target = Target {
@@ -664,7 +664,10 @@ impl Scene {
         })?;
         let (left, top) = self.corner();
         let Cell { x, y } = target.cell;
-        let place = if let Some(npc) = self.companion() {
+        let place = if target.deed == Deed::Neighbour {
+            let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
+            (x.round() as i32 - left, (y + 1) * SIZE - top)
+        } else if let Some(npc) = self.companion() {
             // Над головой у жителя имя и метка, буква встаёт под лапками.
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
@@ -686,7 +689,7 @@ impl Scene {
         let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
-        if deed != Deed::Talk {
+        if !matches!(deed, Deed::Talk | Deed::Neighbour) {
             let y = cell.y - i32::from(deed == Deed::Pick);
             let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
             if deed == Deed::Open && !self.has_window() {

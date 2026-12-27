@@ -131,16 +131,64 @@ impl Recording {
                     color: self.color(),
                 },
                 4 => Draw::Triangle(std::array::from_fn(|_| self.point()), self.color()),
-                5 => Draw::Cone(std::array::from_fn(|_| self.point()), self.color()),
+                5 => {
+                    let count = self.u16();
+                    let points = (0..count).map(|_| self.point()).collect();
+                    Draw::Blob(points, self.color())
+                }
+                6 => {
+                    let number = usize::from(self.u16());
+                    Draw::Turned {
+                        image: self.images[number].clone(),
+                        corners: std::array::from_fn(|_| self.point()),
+                        from: self.rect(),
+                        tint: self.color(),
+                    }
+                }
+                7 => Draw::Cone(std::array::from_fn(|_| self.point()), self.color()),
                 other => panic!("незнакомая команда {other}"),
             });
             let ours = actual.list.get(i);
             let slack = f64::from(self.slack);
+            let are_near = |theirs: &[Vec2], ours: &[Vec2]| {
+                let mut gaps = theirs.iter().zip(ours).map(|(a, b)| a.distance_to(*b));
+                theirs.len() == ours.len() && gaps.all(|gap| gap <= slack)
+            };
             let is_near = match (&expected, ours) {
                 (Some(Draw::Triangle(theirs, ink)), Some(Draw::Triangle(ours, color)))
                 | (Some(Draw::Cone(theirs, ink)), Some(Draw::Cone(ours, color))) => {
-                    let gaps = theirs.iter().zip(ours).map(|(a, b)| a.distance_to(*b));
-                    ink == color && gaps.fold(0., f64::max) <= slack
+                    ink == color && are_near(theirs, ours)
+                }
+                (Some(Draw::Blob(theirs, ink)), Some(Draw::Blob(ours, color))) => {
+                    ink == color && are_near(theirs, ours)
+                }
+                (Some(theirs @ Draw::Turned { corners, .. }), Some(ours @ Draw::Turned { .. })) => {
+                    let mut moved = ours.clone();
+                    if let Draw::Turned { corners: ours, .. } = &mut moved {
+                        if are_near(corners, ours) {
+                            *ours = *corners;
+                        }
+                    }
+                    *theirs == moved
+                }
+                (Some(theirs @ Draw::Picture { to, .. }), Some(ours @ Draw::Picture { .. })) => {
+                    let corners = |rect: Rect| {
+                        let (x, y) = (rect.right(), rect.bottom());
+                        [
+                            Vec2 {
+                                x: rect.x,
+                                y: rect.y,
+                            },
+                            Vec2 { x, y },
+                        ]
+                    };
+                    let mut moved = ours.clone();
+                    if let Draw::Picture { to: ours, .. } = &mut moved {
+                        if are_near(&corners(*to), &corners(*ours)) {
+                            *ours = *to;
+                        }
+                    }
+                    *theirs == moved
                 }
                 (Some(theirs @ Draw::Line { from, to, .. }), Some(ours @ Draw::Line { .. })) => {
                     let mut moved = ours.clone();

@@ -41,6 +41,7 @@ mod kitchen;
 mod lift;
 mod mates;
 mod murosaur;
+mod neighbour;
 mod neuron;
 mod ninja;
 mod now;
@@ -81,7 +82,8 @@ pub use aim::{Aim, Goal};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
-pub use blast::{Charge, Haven};
+pub(crate) use blast::blast_depth;
+pub use blast::{arrival, Charge, Flung, Haven, Scenery, Shore, Tally, WAVE};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;
@@ -406,6 +408,8 @@ pub struct GameWorld {
     pub secret: Secret,
     /// Жители Мурграда по номерам [`NPCS`] и как с ними ладит котик.
     pub villagers: Vec<Villager>,
+    /// Пушок у Большого дерева. В обычной записи живёт только состояние задания.
+    pub neighbour: crate::yard::Neighbour,
     /// Метки о заданиях над головами: у кого из жителей есть дело к этому котику.
     pub marks: [Mark; NPCS.len()],
     pub favors: [Favor; NPCS.len()],
@@ -444,6 +448,9 @@ pub struct GameWorld {
     pub raid: Raid,
     /// Что случилось с тенями на последнем шаге.
     pub omens: Vec<Omen>,
+    /// Что покажет экран, если на последнем шаге рванула атомная бомба.
+    #[state(skip)]
+    pub scenery: Option<Box<Scenery>>,
     threat: Threat,
     /// Котик занят окном и по сторонам не смотрит. Свет у него, каким его видят тени.
     distracted: bool,
@@ -700,6 +707,7 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.step_neighbour(0.);
         world.restore_climbers();
         world.restore_night();
         world.receive_light();
@@ -791,6 +799,7 @@ impl GameWorld {
             raid: Raid::default(),
             eruption: Eruption::default(),
             omens: Vec::new(),
+            scenery: None,
             threat: Threat::new(chance),
             distracted: false,
             hero_light: Glimpse::default(),
@@ -831,6 +840,7 @@ impl GameWorld {
             spawn,
             catalog,
             home: land.seed,
+            neighbour: crate::yard::Neighbour::new(land.camp),
             ledges: Ledges::of(&land),
             cable: Cableway::of(&land),
             lift: None,
@@ -1230,6 +1240,7 @@ impl GameWorld {
     /// Новости прошлого шага уже рассказаны.
     fn forget_news(&mut self) {
         self.omens.clear();
+        self.scenery = None;
         self.rainbow.events.clear();
         self.fireworks.clear();
         self.voyage.events.clear();
@@ -1272,6 +1283,7 @@ impl GameWorld {
         self.tend_voyage();
         self.watch_night();
         self.move_folk();
+        self.step_neighbour(STEP);
         self.tend_plants();
         self.regrow_ores();
         self.move_critters();
