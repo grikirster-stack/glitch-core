@@ -382,6 +382,7 @@ impl GameWorld {
                 Omen::Whisper { at } => (Sound::DoppelWhisper, whose(at), -10.0, Pitch::from(1.0)),
                 Omen::Buzz { at, pitch } => (Sound::Swarm, Some(at), -10.0, pitch.into()),
                 Omen::Slash { at } => (Sound::Hit, whose(at), -6.0, 1.4.into()),
+                Omen::Kicked { at } => (Sound::Hit, Some(at), -9.0, 1.5.into()),
                 Omen::Pulse { at } => (Sound::Power, whose(at), -8.0, 1.0.into()),
                 Omen::Voiced {
                     at, voice, by_hero, ..

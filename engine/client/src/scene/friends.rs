@@ -1,0 +1,194 @@
+//! Друзья на экране: котики с никами, метки на миникарте. Мир знает о друге всё, а походку и дрёму
+//! помнит рисунок.
+use super::{
+    hud,
+    paint::{bytes, Shown, SHADE},
+    react::Gear,
+    Scene,
+};
+use crate::text;
+use mur_glitch_core::{
+    canvas::{Canvas, Rect},
+    cat::{Gait, Look},
+    catalog::Rgba,
+    hero::Hero,
+    math::Vec2,
+    nap::Doze,
+    reactions::Reactions,
+    world::{GameWorld, Phantom, STEP},
+};
+
+/// Ник стоит на столько точек выше середины котика и светлее его шёрстки на такую долю.
+const LIFT: i32 = 24;
+const PALE: f64 = 0.55;
+const SHADOW: Rgba = Rgba::rgb(0., 0., 0.).alpha(0.6);
+
+pub(super) struct Friend {
+    pub uid: i64,
+    pub nick: String,
+    pub look: Look,
+    pub hero: Hero,
+    gear: Gear,
+    /// Комната, в которой он сейчас. Чужую не видно.
+    place: Place,
+    gait: Gait,
+    doze: Doze,
+    reactions: Reactions,
+}
+
+/// В комнате ли котик и чей это дом.
+type Place = (bool, Option<usize>);
+
+fn place(world: &GameWorld) -> Place {
+    (world.room().is_some(), world.guest_of())
+}
+
+impl Friend {
+    fn new(uid: i64) -> Self {
+        Self {
+            uid,
+            nick: String::new(),
+            look: Look(0),
+            hero: Hero::new(Vec2::default()),
+            gear: Gear::default(),
+            place: (false, None),
+            gait: Gait::default(),
+            doze: Doze::default(),
+            reactions: Reactions::default(),
+        }
+    }
+
+    /// Запомнить котика, которому сейчас достались поля мира. `calm` — игрок просил поменьше глитча.
+    fn watch(&mut self, world: &GameWorld, calm: bool) {
+        self.nick = world.sower.nick.clone();
+        self.look = Look(world.statue_look.unwrap_or(0));
+        self.hero = world.hero;
+        self.gear = Gear::of(world);
+        self.place = place(world);
+        self.gait.step(&self.hero, STEP);
+        self.doze.step(&self.hero, STEP);
+        let swims = !self.place.0 && self.hero.is_in_water(&world.space());
+        self.reactions.step(&self.hero, swims, calm, STEP);
+    }
+
+    fn shown(&self) -> Shown<'_> {
+        Shown {
+            hero: &self.hero,
+            gait: &self.gait,
+            doze: &self.doze,
+            reactions: &self.reactions,
+            look: self.look,
+            gear: self.gear,
+        }
+    }
+}
+
+/// Подпись над котиком: буквы с тенью, тон — его шёрстка.
+fn draw_nick(sketch: &mut Canvas, at: Vec2, nick: &str, look: Look) {
+    let Vec2 { x, y } = at.rounded();
+    let (left, top) = (x as i32 - text::width(nick, 1) / 2, y as i32 - LIFT);
+    text::write(sketch, (left + 1, top + 1), nick, SHADOW);
+    text::write(sketch, (left, top), nick, look.tag().lightened(PALE));
+}
+
+impl Scene {
+    /// Мир прожил ход: посмотреть, что делают друзья. Свой котик после этого снова в полях мира.
+    pub(super) fn meet_friends(&mut self) {
+        let Some(party) = &mut self.party else { return };
+        let world = &mut self.world;
+        let own = world.seated();
+        let mut known = std::mem::take(&mut party.friends);
+        for who in (0..world.players()).filter(|&who| who != own) {
+            world.pass_turn(who);
+            let uid = world.uid_of(who);
+            let old = known.iter().position(|friend| friend.uid == uid);
+            let mut friend = old.map_or_else(|| Friend::new(uid), |old| known.swap_remove(old));
+            friend.watch(world, self.less_glitch);
+            party.friends.push(friend);
+        }
+        world.pass_turn(own);
+    }
+
+    pub(super) fn friend_nicks(&self) -> impl Iterator<Item = &str> {
+        let friends = self.party.iter().flat_map(|party| &party.friends);
+        friends.map(|friend| friend.nick.as_str())
+    }
+
+    /// Друзья, которые на той же улице или в той же комнате.
+    fn near_friends(&self) -> impl Iterator<Item = &Friend> {
+        let here = place(&self.world);
+        let friends = self.party.iter().flat_map(|party| &party.friends);
+        friends.filter(move |friend| friend.place == here && !friend.hero.is_dead())
+    }
+
+    /// Котики-птички. Их рисуют отдельно: перья светятся.
+    pub(super) fn plumed(&self) -> Vec<Shown<'_>> {
+        let own = self.editor_camera().is_none().then(|| self.own_cat());
+        let friends = self.near_friends().map(Friend::shown);
+        let cats = own.into_iter().chain(friends);
+        cats.filter(Shown::is_plumed).collect()
+    }
+
+    pub(super) fn draw_friends(&self, sketch: &mut Canvas, frame: Rect) {
+        let near = frame.grow(SHADE);
+        for friend in self.near_friends() {
+            let at = friend.hero.position;
+            if near.contains(at.x, at.y) {
+                sketch.move_to(Vec2::default());
+                self.draw_player(sketch, &friend.shown());
+            }
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Ники не темнеют и ночью. У двойника он такой же: по нему его не узнать.
+    pub(super) fn draw_nicks(&self, sketch: &mut Canvas, frame: Rect) {
+        let near = frame.grow(SHADE);
+        let friends = self.near_friends();
+        let friends =
+            friends.map(|friend| (friend.hero.position, friend.nick.as_str(), friend.look));
+        let outside = self.indoors.is_none().then_some(&self.world.phantoms);
+        let fakes = outside.into_iter().flatten().filter_map(|shade| {
+            let (nick, look) = self.masked(shade)?;
+            Some((shade.position, nick, look))
+        });
+        sketch.move_to(Vec2::default());
+        for (at, nick, look) in friends.chain(fakes) {
+            if near.contains(at.x, at.y) {
+                draw_nick(sketch, at, nick, look);
+            }
+        }
+    }
+
+    /// Чьим ником и видом прикрылся двойник. `None` — он один из котиков посёлка.
+    pub(super) fn masked(&self, shade: &Phantom) -> Option<(&str, Look)> {
+        let uid = shade.mask()?;
+        let party = self.party.as_ref()?;
+        let friend = party.friends.iter().find(|friend| friend.uid == uid);
+        let own = || (self.world.sower.nick.as_str(), self.look);
+        Some(friend.map_or_else(own, |friend| (friend.nick.as_str(), friend.look)))
+    }
+
+    /// Где друзья на миникарте и каким цветом. Кто зашёл в дом, того на карте нет.
+    pub(super) fn beacons(&self) -> Vec<(Vec2, u32)> {
+        let friends = self.party.iter().flat_map(|party| &party.friends);
+        let outside = friends.filter(|friend| !friend.hero.is_dead() && !friend.hero.indoors);
+        let beacon = |friend: &Friend| {
+            let [r, g, b, _] = bytes(friend.look.tag());
+            (friend.hero.position, u32::from_be_bytes([0, r, g, b]))
+        };
+        outside.map(beacon).collect()
+    }
+
+    /// Плашка вверху кадра: хозяина мира не слышно.
+    pub(super) fn draw_waiting(&self, canvas: &mut crate::render::Canvas) {
+        let Some(words) = self.waiting_words() else {
+            return;
+        };
+        let wide = text::width(&words, 1) + 12;
+        let (x, y) = ((self.shape.size.0 - wide) / 2, self.shape.insets[1] + 44);
+        canvas.rect(x, y, wide, 17, hud::PLATE);
+        canvas.border(x, y, wide, 17, hud::DANGER);
+        canvas.label(x + 6, y + 5, 1, &words, hud::LINE);
+    }
+}

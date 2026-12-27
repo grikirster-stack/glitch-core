@@ -121,7 +121,7 @@ fn check_hero(world: &mut GameWorld, case: &Variant, name: &str) {
     for (w, h) in SIZES {
         for cell in [(0, 0), (320, 90), (480, 33), (600, 160), last] {
             world.hero.position = center(cell);
-            let (x, y) = minimap::player_marker(world, (w, h));
+            let (x, y) = minimap::marker(world.hero.position, (w, h));
             assert!(
                 (0..w).contains(&x) && (0..h).contains(&y),
                 "{name} — игрок за картой"

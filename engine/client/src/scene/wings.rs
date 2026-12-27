@@ -62,6 +62,7 @@ impl Scene {
                     let look = look.unwrap_or_else(|| self.fireworks.look());
                     self.fireworks.launch(at, look);
                 }
+                Firework::Burst { at, look } => self.fireworks.burst(at, look),
                 Firework::Boost(who) => {
                     let cat = self.world.cat(who);
                     let back = cat.position.offset(0., 4.);

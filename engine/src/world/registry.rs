@@ -272,8 +272,10 @@ impl GameWorld {
                 placed.turn(positions);
             }
         }
-        if let Work::Sensor(wait) = &mut self.buildings[i].work {
-            *wait = 0.0;
+        match &mut self.buildings[i].work {
+            Work::Sensor(wait) => *wait = 0.0,
+            Work::Goal(score) | Work::Hoop(score) => score.turn(),
+            _ => {}
         }
     }
 

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Эталон следов и искр для ядра на Rust (ADR-037): крошка, кольца, взмахи, молнии, взрывы, пар,
 ## решётки вентиляций, купола маяков, кольцо и столб Радужного ядра и след кота из scripts/ui/world_fx.gd,
-## а с ними и сам кот из scripts/entities/rainbow_cat.gd, рык (trex_roar.gd), чих (mix_sneeze.gd) и склянка в
-## полёте (water_flask.gd). События случайные, следы живут кадр за кадром. Сверяет
+## а с ними и сам кот из scripts/entities/rainbow_cat.gd, рык (trex_roar.gd), чих (mix_sneeze.gd), склянка в
+## полёте (water_flask.gd) и мячик всех цветов (toy_ball.gd). События случайные, следы живут кадр за кадром. Сверяет
 ## engine/examples/verify_sparks.rs.
 ##
 ##   python3 -B tools/engine_check.py sparks
@@ -74,6 +74,9 @@ func _run() -> void:
 	Mix = load("res://scripts/entities/potion_mix.gd")
 	var flask: Node2D = Recorder.open_node("res://scripts/entities/water_flask.gd").new()
 	var potions: Array = [0] + load("res://scripts/core/brew.gd").FLASK_POTIONS
+	var ball: Node2D = Recorder.open_node("res://scripts/entities/toy_ball.gd", {
+		"draw_polyline(arc, C_SEAM, 1.0)": "for k in arc.size() - 1:\n\t\t\tPen.pen.draw_line(arc[k], arc[k + 1], C_SEAM, 1.0)",
+	}).new()
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
 	world.vents.clear()
@@ -145,11 +148,18 @@ func _run() -> void:
 			flask.potion = potions[frame % potions.size()]
 			flask._draw()
 			canvas.end_list()
+			# Сначала все пары цветов нашивки, потом баскетбольный.
+			var number := frame / DRAW_EVERY
+			ball._spin = frame * 0.2
+			ball.paint = number & 0xFF
+			ball.basket = number > 0xFF
+			ball._draw()
+			canvas.end_list()
 	for lamp: Node in world.pharos_dome:
 		lamp.free()
 	world.pharos_dome.clear()
 	world.machines.clear()
-	for node: Node in shouts + [core, cat, flask, fx]:
+	for node: Node in shouts + [core, cat, flask, ball, fx]:
 		node.free()
 	var ok: bool = canvas.save(OUTPUT)
 	print("Следы и искры — %d кадров, рисунков %d" % [FRAMES, ceili(float(FRAMES) / DRAW_EVERY)])

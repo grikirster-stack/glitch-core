@@ -1,5 +1,6 @@
 //! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится. `touch` — играют
 //! пальцами: кнопки там называются иначе.
+pub(super) mod balls;
 pub(super) mod birds;
 pub(super) mod blast;
 pub(super) mod cable;
@@ -107,6 +108,12 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         Denial::Cramped if held == Item::STATUE => {
             "Памятнику нужно место: клетка и ещё три над ней — пустые"
         }
+        Denial::Cramped if held == Item::GOAL => {
+            "Воротам нужно место: клетка и ещё две над ней — пустые"
+        }
+        Denial::Cramped if held == Item::HOOP => {
+            "Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно"
+        }
         Denial::Cramped if matches!(held, Item::SKI_RENTAL | Item::SCOREBOARD) => {
             "Тут тесно: нужна клетка и пустое место над ней"
         }
@@ -209,8 +216,9 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, жителя, червя, гондолы, проката и комнаты свои подсказки.
+        // У растения, мячика, жителя, червя, гондолы, проката и комнаты свои подсказки.
         Deed::Pick
+        | Deed::Ball
         | Deed::Neighbour
         | Deed::Talk
         | Deed::Treat
@@ -367,7 +375,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         }),
         // Если ответит окно, надпись у героя не нужна.
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
-        Reply::Taken(_) => String::new(),
+        Reply::Taken(_) | Reply::Caught(true) => String::new(),
+        Reply::Caught(false) => "Рюкзак полон".into(),
         Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
         Reply::Rental(outcome) => world.rental_words(outcome),
         Reply::Statue(i, outcome) => world.statue_words(i, outcome),

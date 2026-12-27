@@ -21917,6 +21917,11 @@ msgstr "▶  Oyna: bölüm %d"
 msgid "▶  Новый мир"
 msgstr "▶  Yeni dünya"
 
+#. по сети семечко одно на всех друзей: «ваше» — их общее
+#: scripts/ui/meeting_place.gd
+msgid "Ваше семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Tohumunuz bir misafir bekliyor. Bir daha söyleyelim mi? Gölün öbür yanında iki yerin hâlâ adı yok."
+
 #: scripts/ui/meeting_place.gd
 msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
 msgstr "Koruyu görüyorum! Yedi minik ışık… Aa, kuyrukları var!"
@@ -23871,6 +23876,10 @@ msgid "Бип! Новые огоньки в небе: {n} из 7. Первая �
 msgstr "Bip! Gökyüzünde yeni ışıklar: 7 ışıktan {n} tanesi. İlk Yedi cevap veriyor."
 
 #: scripts/ui/telescope_view.gd
+msgid "Бип! Новый мир — на карте. Там растёт ваш цветок."
+msgstr "Bip! Yeni dünya haritada. Orada sizin çiçeğiniz büyüyor."
+
+#: scripts/ui/telescope_view.gd
 msgid "Бип! Новый мир — на карте. Там растёт твой цветок."
 msgstr "Bip! Yeni dünya haritada. Orada senin çiçeğin büyüyor."
 
@@ -23954,6 +23963,10 @@ msgstr "Rota — “%s” çevresi! %s"
 #: scripts/ui/telescope_view.gd
 msgid "ЛЕТИМ ТУДА!"
 msgstr "ORAYA UÇ!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Мур! В новом мире зацвёл ваш цветок. Его видно даже отсюда!"
+msgstr "Mır! Yeni dünyada sizin çiçeğiniz açtı. Buradan bile görünüyor!"
 
 #: scripts/ui/telescope_view.gd
 msgid "Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!"
@@ -28345,6 +28358,11 @@ msgstr "cepler kampın yakınında, %d–%d derinlikte, sen %d"
 #: scripts/world/ore_goal.gd
 msgid "песок уже виден — иди по стрелке"
 msgstr "kum göründü — oku izle"
+
+#. по сети: {who} — имя котика друга, {name} — имя рощи из слогов: «Лу-лу». Друг побывал в новом мире, зовёт и тебя
+#: scripts/world/roll_call.gd
+msgid "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."
+msgstr "{who}, “{name}” korusuna bir tohum ekti! Gece teleskoptan bak, ışıklara dokun ve sen de oraya uç."
 
 #. {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
 #: scripts/world/roll_call.gd

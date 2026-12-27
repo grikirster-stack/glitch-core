@@ -6,6 +6,7 @@ use std::path::PathBuf;
 mod area;
 mod autosave;
 mod furniture;
+mod paste;
 mod worker;
 
 fn toggle(app: &mut App) {

@@ -3,7 +3,7 @@
 use crate::{
     code::{Move, Past, Press},
     cushion::Cushion,
-    kind,
+    kind, lot,
     packet::{Packet, Refusal},
     pipe::Pipe,
     squeeze::unsqueeze,
@@ -12,11 +12,7 @@ use crate::{
     write, Next, BUILD, CHECK, SECOND,
 };
 use mur_glitch_core::world::{Command, GameWorld, Guest, Input};
-use std::{
-    collections::VecDeque,
-    hash::{BuildHasher, RandomState},
-    net::SocketAddr,
-};
+use std::{collections::VecDeque, net::SocketAddr};
 
 /// Стучимся раз в столько шагов и ждём ответа не дольше стольких.
 const KNOCK: u32 = 15;
@@ -90,21 +86,11 @@ pub struct Visit {
 impl Visit {
     /// Постучаться в мир по этому адресу.
     pub fn new(wire: Box<dyn Wire>, host: SocketAddr, me: Guest) -> Self {
-        Self::knock(Post::new(wire), host, me)
-    }
-
-    /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
-    pub fn again(self, me: Guest) -> Self {
-        Self::knock(self.post, self.host, me)
-    }
-
-    fn knock(post: Post, host: SocketAddr, me: Guest) -> Self {
         Self {
-            post,
+            post: Post::new(wire),
             host,
             me,
-            // Случайность без чужих пакетов: ей стандартная библиотека солит свои словари.
-            session: RandomState::new().hash_one(()) as u32,
+            session: lot(),
             stage: Stage::Knocking,
             silence: 0,
             pipe: Pipe::default(),
@@ -117,6 +103,15 @@ impl Visit {
             turn: 0,
             eaten: None,
         }
+    }
+
+    /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
+    pub fn again(&mut self, me: Guest) {
+        (self.me, self.session, self.stage) = (me, lot(), Stage::Knocking);
+        (self.silence, self.due, self.turn) = (0, 0, 0);
+        (self.pipe, self.past, self.last) = Default::default();
+        (self.ahead, self.line) = Default::default();
+        (self.cushion, self.eaten) = Default::default();
     }
 
     pub fn step(&mut self, input: Input, deeds: Vec<Command>) {
@@ -281,6 +276,10 @@ impl Visit {
 
     pub fn uid(&self) -> i64 {
         self.me.uid
+    }
+
+    pub fn host(&self) -> SocketAddr {
+        self.host
     }
 
     pub fn status(&self) -> Status {

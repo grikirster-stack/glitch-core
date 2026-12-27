@@ -83,8 +83,10 @@ impl Scene {
         sketch.move_to(Vec2::default());
         let frame = self.frame();
         self.draw_folk(&mut sketch, frame);
+        self.draw_friends(&mut sketch, frame);
         self.draw_hero(&mut sketch);
         let plain = sketch.list.len();
+        self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         let lit = sketch.list.len();
         self.seams = vec![(plain, Material::Plain), (lit, Material::Lit)];

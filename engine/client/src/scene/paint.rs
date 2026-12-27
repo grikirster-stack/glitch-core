@@ -5,10 +5,11 @@ mod glitch;
 mod statue;
 
 use super::{
-    crew,
+    balls, crew,
     indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
+    react::{draw_dig, Gear},
     Scene,
 };
 use crate::render::{blend, Canvas, DIGITS};
@@ -21,17 +22,19 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, Outfit, Pose},
+    cat::{self, Gait, Look, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     flora::{self, Flora},
-    fog, glow, graves, hero,
+    fog, glow, graves,
+    hero::{self, Hero},
     inventory::Stack,
     machines::{self, marks, Album, Pen},
     math::Vec2,
-    nap,
+    nap::{self, Doze},
     night::Shadow,
     pixels::Image,
+    reactions::Reactions,
     shades, shadow,
     skis::{Ride, Stand},
     sky::Hour,
@@ -72,12 +75,30 @@ const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
 /// Тень со всем, что над ней нарисовано, и могилка не выходят дальше за свою точку.
-const SHADE: f32 = 50.;
+pub(super) const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
 
 /// Имя над двойником.
 const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
+
+/// Котик, каким его рисуют: свой или друга.
+#[derive(Clone, Copy)]
+pub(super) struct Shown<'a> {
+    pub hero: &'a Hero,
+    pub gait: &'a Gait,
+    pub doze: &'a Doze,
+    pub reactions: &'a Reactions,
+    pub look: Look,
+    pub gear: Gear,
+}
+
+impl Shown<'_> {
+    /// Рисуют ли сейчас птичку вместо котика. Перед концом рисунок мигает.
+    pub fn is_plumed(&self) -> bool {
+        self.hero.is_bird() && !self.hero.blinks()
+    }
+}
 
 /// Камни могилок: номер, место и окрас — и картинка по ним.
 #[derive(Default)]
@@ -558,6 +579,7 @@ impl Scene {
                 &self.gallery.album,
                 &mut screens,
             );
+            balls::draw_score(&mut sketch, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }
@@ -587,15 +609,20 @@ impl Scene {
                 self.gallery.draw_sack(&mut sketch, item);
             }
         }
+        sketch.move_to(Vec2::default());
         self.draw_wilds(&mut sketch, frame);
         done(&sketch, Material::Lit);
         self.draw_wild_spots(&mut sketch, frame);
         done(&sketch, Material::Glowing);
-        if self.is_plumed() {
+        let plumed = self.plumed();
+        if !plumed.is_empty() {
             done(&sketch, Material::Plain);
-            self.draw_plumed_hero(&mut sketch);
+            for cat in plumed {
+                self.draw_plumed(&mut sketch, &cat);
+            }
             done(&sketch, Material::Lit);
         }
+        self.draw_friends(&mut sketch, frame);
         let pose = self.draw_hero(&mut sketch);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
@@ -604,14 +631,15 @@ impl Scene {
                 sketch.move_to(Vec2::default());
                 shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
                 sketch.move_to(at);
+                let mask = self.masked(shade);
                 shades::draw_with_calm(
                     &mut sketch,
                     &shade.shade(),
                     biome,
-                    (self.look, &pose),
+                    (mask.map_or(self.look, |(_, look)| look), &pose),
                     self.less_glitch,
                 );
-                if shade.kind == Shadow::Doppel {
+                if mask.is_none() && shade.kind == Shadow::Doppel {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
                     let name = lore.crew[lore.impostor].full_name();
@@ -624,6 +652,7 @@ impl Scene {
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
         self.draw_flasks(&mut sketch, frame);
+        self.draw_balls(&mut sketch, frame);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_birds(&mut sketch, frame);
@@ -685,6 +714,7 @@ impl Scene {
         done(&sketch, Material::Glowing);
         self.atoms.draw(&mut sketch, frame, self.less_glitch);
         self.draw_splash(&mut sketch, frame);
+        self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
@@ -703,30 +733,48 @@ impl Scene {
         self.stones = stones;
     }
 
+    /// Свой котик.
+    pub(super) fn own_cat(&self) -> Shown<'_> {
+        Shown {
+            hero: &self.world.hero,
+            gait: &self.gait,
+            doze: &self.doze,
+            reactions: &self.reactions,
+            look: self.look,
+            gear: Gear::of(&self.world),
+        }
+    }
+
     /// Котик с тенью и тем, на чём едет. Его позу повторяет двойник.
     pub(super) fn draw_hero(&self, sketch: &mut canvas::Canvas) -> Pose {
+        let own = self.own_cat();
+        if self.editor_camera().is_some() {
+            return own.gait.pose(own.hero, Default::default());
+        }
+        self.draw_player(sketch, &own)
+    }
+
+    pub(super) fn draw_player(&self, sketch: &mut canvas::Canvas, cat: &Shown) -> Pose {
         let (world, space) = (&self.world, self.space());
-        let hero = &world.hero;
+        let Shown { hero, doze, .. } = cat;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
         let pose = Pose {
-            work: world.works_ahead(),
-            ..self.gait.pose(hero, ride.stance)
+            work: cat.gear.works,
+            ..cat.gait.pose(hero, ride.stance)
         };
-        let is_away = hero.is_dead() || self.editor_camera().is_some() || self.is_plumed();
-        if !is_away && !self.draw_beast(sketch) {
-            // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
-            let feet = hero.position.offset(0., hero.size().y() * 0.5);
-            let at = feet.offset(0., -hero::SIZE.y() * 0.5);
-            let wide = self.doze.shadow();
-            if !ride.has_own_shadow() || self.doze.lie > 0. {
-                shadow::draw(sketch, &space, feet, hero.on_ground, wide);
-            }
-            let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
-            let drawing = (&pose, &mood, &outfit);
-            let body = (&self.doze, &self.kit(ride));
-            nap::draw(sketch, at, body, self.look, drawing);
-            self.draw_dig(sketch, at, cat::paw(&pose));
+        if hero.is_dead() || cat.is_plumed() || self.draw_beast(sketch, cat) {
+            return pose;
         }
+        // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
+        let feet = hero.position.offset(0., hero.size().y() * 0.5);
+        let at = feet.offset(0., -hero::SIZE.y() * 0.5);
+        if !ride.has_own_shadow() || doze.lie > 0. {
+            shadow::draw(sketch, &space, feet, hero.on_ground, doze.shadow());
+        }
+        let (mood, outfit) = (cat.gait.mood(), Outfit::of(world.land.biome));
+        let body = (*doze, &self.kit(cat, ride));
+        nap::draw(sketch, at, body, cat.look, (&pose, &mood, &outfit));
+        draw_dig(sketch, &cat.gear, at, cat::paw(&pose));
         pose
     }
 

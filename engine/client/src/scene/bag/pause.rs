@@ -38,6 +38,9 @@ pub(crate) enum Wish {
     PlayMap,
     /// Записать мир и вернуться к карте.
     Leave,
+    /// Открыть мир друзьям и закрыть его.
+    Invite,
+    Part,
     /// Закрыть программу.
     Quit,
     /// Запомнить в профиле игрока: раздел, поле и значение.
@@ -80,6 +83,8 @@ enum Page {
     Gift,
     /// Котик вернулся: что выросло без него.
     Home,
+    /// Кто играет и как позвать ещё.
+    Friends,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,6 +96,8 @@ enum Button {
     Turn(Page),
     Journal,
     Leave,
+    Invite,
+    Part,
     Quit,
     Sound,
     Fatigue,
@@ -215,8 +222,14 @@ impl Scene {
         if let Some(start) = &mut self.map_start {
             start.available = start.workshop.is_file();
         }
+        // С друзьями мир без хозяина не растёт: он закрывается вместе с игрой.
+        let promise = if self.party.is_none() {
+            self.world.away_promise()
+        } else {
+            String::new()
+        };
         self.pause = Some(Pause {
-            promise: self.world.away_promise(),
+            promise,
             ..Pause::default()
         });
         self.chirp(1.1);
@@ -318,6 +331,8 @@ impl Scene {
             Button::Turn(page) => self.turn_pause(page),
             Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
+            Button::Invite => return Some(Wish::Invite),
+            Button::Part => return Some(Wish::Part),
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
@@ -417,8 +432,11 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.statue_chest = profile.chest;
-        self.world.tires = profile.fatigue;
-        self.world.traits.auto_step = self.phone && profile.auto_step;
+        if self.party.is_none() {
+            // Общий мир живёт по правилам хозяина, и менять его можно только ходами.
+            self.world.tires = profile.fatigue;
+            self.world.traits.auto_step = self.phone && profile.auto_step;
+        }
     }
 
     // ---------------------------------------------------------------- РАСКЛАДКА
@@ -435,6 +453,7 @@ impl Scene {
             Page::Skills(sheet) => self.lay_skills(sheet),
             Page::Gift => self.lay_gift(),
             Page::Home => self.lay_home(&pause.news),
+            Page::Friends => self.lay_friends(),
         }
     }
 
@@ -523,7 +542,16 @@ impl Scene {
             let words = format!("{name} (рыбок: {fish})");
             list.push((Button::Turn(Page::Skills(0)), words));
         }
-        list.push((Button::Save, "Сохранить".into()));
+        let friends = self.friend_nicks().count();
+        if self.party.is_some() {
+            let words = format!("Друзья: {friends}");
+            list.push((Button::Turn(Page::Friends), words));
+        } else if !self.world.is_workshop() && self.map_start.is_none() {
+            list.push((Button::Invite, "Позвать друзей".into()));
+        }
+        if !self.is_visiting() {
+            list.push((Button::Save, "Сохранить".into()));
+        }
         let start = self.map_start.as_ref().filter(|start| start.available);
         if start.is_some() {
             list.push((Button::Return, "В мастерскую".into()));
@@ -539,6 +567,8 @@ impl Scene {
             "Мир останется в твоих сохранениях"
         } else if self.world.is_workshop() {
             "Обычная игра начнётся на копии карты"
+        } else if self.party.is_some() {
+            "Друзья играют, и мир не ждёт"
         } else {
             "Мир ждёт тебя"
         };
@@ -547,15 +577,35 @@ impl Scene {
         sheet
     }
 
+    /// Кто играет, как найти этот мир и как его закрыть.
+    fn lay_friends(&self) -> Sheet {
+        let nicks = self.friend_nicks();
+        let mut list: Vec<_> = nicks.map(|nick| (Button::Nothing, nick.into())).collect();
+        let address = self.party.as_ref().map_or("", |party| &party.address);
+        let lead = if self.is_visiting() {
+            "Мир хранит тот, кто его открыл".into()
+        } else if address.is_empty() {
+            "Друг увидит твой мир в «Играть вместе»".into()
+        } else {
+            format!("Друг увидит твой мир в списке. Адрес: {address}")
+        };
+        if !self.is_visiting() {
+            list.push((Button::Part, "Закрыть мир для друзей".into()));
+        }
+        list.push((Button::Turn(Page::Menu), "Назад".into()));
+        self.stack("Друзья", &lead, list, None)
+    }
+
     fn lay_settings(&self) -> Sheet {
         let yes = |on: bool| if on { "да" } else { "нет" };
         let sound = LOUDNESS[usize::from(self.sound.min(3))];
-        let mut list = vec![
-            (Button::Sound, format!("Звук: {sound}")),
-            (
-                Button::Fatigue,
-                format!("Усталость и сон: {}", yes(self.world.tires)),
-            ),
+        let alone = self.party.is_none();
+        let mut list = vec![(Button::Sound, format!("Звук: {sound}"))];
+        if alone {
+            let words = format!("Усталость и сон: {}", yes(self.world.tires));
+            list.push((Button::Fatigue, words));
+        }
+        list.extend([
             (
                 Button::Marks,
                 format!("Знаки цвета на лучах: {}", yes(self.color_marks)),
@@ -564,8 +614,8 @@ impl Scene {
                 Button::Calm,
                 format!("Меньше глитча и мерцания: {}", yes(self.less_glitch)),
             ),
-        ];
-        if self.phone {
+        ]);
+        if self.phone && alone {
             let steps = self.world.traits.auto_step;
             let how = if steps { "сам" } else { "кнопкой" };
             list.push((Button::Steps, format!("Ступеньки: {how}")));

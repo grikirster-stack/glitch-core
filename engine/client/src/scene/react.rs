@@ -1,18 +1,50 @@
 //! Что при котике и как он отвечает на случившееся: вещь в лапе, реакции на мордочке и луч, которым
 //! он копает. Рисунки — engine/src/props.rs, engine/src/reactions.rs и engine/src/dig.rs.
-use super::Scene;
+use super::{paint::Shown, Scene};
 use mur_glitch_core::{
     body::center,
     canvas::Canvas,
-    catalog::balance::CLAW_PICKS,
+    catalog::{balance::CLAW_PICKS, Item, Rgba},
     dig::Dig,
     elytra::Elytra,
     math::Vec2,
     nap::Kit,
+    paws::Cell,
     props::{Flashlight, Held, Net},
     skis::Ride,
-    world::STEP,
+    world::{GameWorld, STEP},
 };
+
+/// Что при котике и чем заняты его лапы. Поля мира достаются котикам по очереди, поэтому о друге это
+/// запоминаем.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Gear {
+    /// Вещь в лапе и есть ли в рюкзаке элитры.
+    held: Item,
+    wings: bool,
+    /// Он так глубоко, что дневной свет туда не доходит.
+    deep: bool,
+    /// Лапка вытянута вперёд.
+    pub works: bool,
+    /// Клетка под лучом, сколько в ней раскопано, и цвет кирки.
+    digs: Option<(Cell, f64)>,
+    pick: Option<Rgba>,
+}
+
+impl Gear {
+    /// О котике, которому сейчас достались поля мира.
+    pub fn of(world: &GameWorld) -> Self {
+        let pick = world.bag.pick_tier().checked_sub(1);
+        Self {
+            held: world.bag.selected_stack().item,
+            wings: world.has_wings(),
+            deep: world.is_underground(),
+            works: world.works_ahead(),
+            digs: world.paws.digs(),
+            pick: pick.map(|i| world.catalog.item(CLAW_PICKS[i].0).color),
+        }
+    }
+}
 
 impl Scene {
     /// Шаг мира прошёл, и на то, что в нём случилось, котик отвечает мордочкой.
@@ -24,42 +56,39 @@ impl Scene {
     }
 
     /// На чём котик едет, что у него в лапе и за спиной.
-    pub(super) fn kit(&self, ride: Ride) -> Kit {
-        let (world, hero) = (&self.world, &self.world.hero);
-        let item = world.bag.selected_stack().item;
-        let daylight = if world.is_underground() {
+    pub(super) fn kit(&self, cat: &Shown, ride: Ride) -> Kit {
+        let Shown { hero, gear, .. } = *cat;
+        let daylight = if gear.deep {
             0.
         } else {
-            world.clock.daylight()
+            self.world.clock.daylight()
         };
-        let light = || Flashlight::of(hero, item, daylight, self.sky.hour().ambient);
-        let net = Net::of(hero, item).map(Held::Net);
+        let light = || Flashlight::of(hero, gear.held, daylight, self.sky.hour().ambient);
+        let net = Net::of(hero, gear.held).map(Held::Net);
         Kit {
             ride,
-            wings: Elytra::of(hero, world.has_wings()),
+            wings: Elytra::of(hero, gear.wings),
             held: net.or_else(|| light().map(Held::Flashlight)),
             floats: hero.floats,
             dives: self.indoors.is_none() && hero.head_in_water(&self.space()),
-            reactions: (!self.less_glitch).then_some(self.reactions),
+            reactions: (!self.less_glitch).then_some(*cat.reactions),
         }
     }
+}
 
-    /// Луч, трещины и кирка там, где котик копает. `at` — середина его тела, `paw` — лапка от неё.
-    pub(super) fn draw_dig(&self, sketch: &mut Canvas, at: Vec2, paw: Vec2) {
-        let Some((cell, done)) = self.world.paws.digs() else {
-            return;
-        };
-        let (bag, catalog) = (&self.world.bag, &self.world.catalog);
-        let pick = bag.pick_tier().checked_sub(1);
-        let dig = Dig {
-            paw,
-            cell: center(cell) - at,
-            done,
-            pick: pick.map(|i| catalog.item(CLAW_PICKS[i].0).color),
-        };
-        sketch.move_to(at);
-        dig.draw(sketch);
-    }
+/// Луч, трещины и кирка там, где котик копает. `at` — середина его тела, `paw` — лапка от неё.
+pub(super) fn draw_dig(sketch: &mut Canvas, gear: &Gear, at: Vec2, paw: Vec2) {
+    let Some((cell, done)) = gear.digs else {
+        return;
+    };
+    let dig = Dig {
+        paw,
+        cell: center(cell) - at,
+        done,
+        pick: gear.pick,
+    };
+    sketch.move_to(at);
+    dig.draw(sketch);
 }
 
 #[cfg(test)]

@@ -815,7 +815,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			var shared: Dictionary = NetLapse.set_friend(p, int(a["tag"]), bool(a["on"]))
 			return {"ok": bool(shared["ok"]), "text": String(shared["text"]), "chest": null}
 		Op.NAME:
-			# Имя для вещи за озером (StarEcho): лепесток в рюкзаке и место у лапы хост сверяет сам.
+			# Имя для вещи за озером (StarEcho): лепесток в рюкзаке и место у лапы хост сверяет сам. Вместо формы SEED —
+			# семечко в новом мире (глава 5, RollCall.plant): сажают его из телескопа, без лепестка и без озера.
+			if int(a["shape"]) == StarEchoSong.SEED:
+				return {"ok": RollCall.plant(p, int(a["color"])), "text": "", "chest": null}
 			var no_name: String = Game.star_echo.give_name(p, int(a["shape"]), int(a["color"]), int(a["second"]),
 					int(a["size"])) if is_instance_valid(Game.star_echo) else NO_SLOT
 			return {"ok": no_name == "", "text": no_name, "chest": null}

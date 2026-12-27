@@ -6,6 +6,7 @@ use crate::{
     body::cell_of,
     canvas::Rect,
     catalog::Rgba,
+    math::Vec2,
     pixels::Image,
     terrain::{tile, HEIGHT as H, WIDTH as W},
     world::{GameWorld, STEP},
@@ -165,9 +166,9 @@ pub fn core_marker(world: &GameWorld, (width, height): (i32, i32)) -> Option<Rec
     Some(Rect::new(x as f32 - 3., y as f32 - 3., 6., 6.))
 }
 
-/// Угол клетки игрока в пикселях карты. HUD округляет его до рисования рамки.
-pub fn player_marker(world: &GameWorld, (width, height): (i32, i32)) -> (i32, i32) {
-    let (x, y) = cell_of(world.hero.position);
+/// Угол клетки котика в пикселях карты. HUD округляет его до рисования рамки.
+pub fn marker(at: Vec2, (width, height): (i32, i32)) -> (i32, i32) {
+    let (x, y) = cell_of(at);
     (x * width / W as i32, y * height / H as i32)
 }
 

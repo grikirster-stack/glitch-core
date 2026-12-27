@@ -102,6 +102,11 @@ impl Rgba {
         }
     }
 
+    /// Насколько он светлый для глаза (`Color.get_luminance`).
+    pub(crate) fn luminance(self) -> f32 {
+        0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
+    }
+
     /// Светлее при положительном сдвиге, темнее при отрицательном.
     pub(crate) fn toned(self, tone: f64) -> Self {
         if tone >= 0.0 {

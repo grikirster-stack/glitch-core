@@ -106,8 +106,13 @@ impl Scene {
             let feet = walker.at.offset(0., hero::SIZE.y() * 0.5);
             shadow::draw(sketch, &space, feet, true, shadow::CAT);
         }
-        sketch.move_to(walker.at);
-        let pose = pose(walker.facing, walker.stride, walker.breath);
+        // Взмах по мячику: лапа вперёд и подскок.
+        let work = walker.swings();
+        sketch.move_to(walker.at.offset(0., if work { -2. } else { 0. }));
+        let pose = Pose {
+            work,
+            ..pose(walker.facing, walker.stride, walker.breath)
+        };
         cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
     }
 

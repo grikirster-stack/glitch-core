@@ -185,13 +185,21 @@ impl Scene {
         }
     }
 
-    fn apply_brush(&mut self, at: Vec2) {
+    fn apply_brush(&mut self, at: Vec2, released: bool) {
         let e = self.editor.as_ref().unwrap();
         let click = e.stroke.is_some_and(|s| s.fresh && !s.erase);
-        let special = matches!(
-            e.panel.tools.brush(),
-            Some(Brush::Worker | Brush::Sketch(_))
-        );
+        if e.panel.sketch_id().is_some() && e.stroke.is_some_and(|s| !s.erase) {
+            let put = if self.device == Device::Touch {
+                released
+            } else {
+                click
+            };
+            if put {
+                self.paste_sketch(at);
+            }
+            return;
+        }
+        let special = e.panel.tools.brush() == Some(Brush::Worker);
         if click && !special && self.use_furniture(at, false) {
             return;
         }
@@ -227,6 +235,8 @@ impl Scene {
             e.area = Default::default();
         }
         match cmd {
+            Command::Flip => self.flip_sketch(),
+            Command::Latest => self.pick_last_sketch(),
             Command::Frame => tools.set_tool(Tool::Area as i64),
             Command::Brush => tools.set_tool(Tool::Brush as i64),
             Command::Eraser => tools.set_tool(Tool::Eraser as i64),
@@ -320,7 +330,7 @@ impl Scene {
         if self.device == Device::Touch {
             return;
         }
-        self.apply_brush(at);
+        self.apply_brush(at, false);
     }
 
     /// На геймпаде курсор — середина камеры. Правый курок рисует, левый стирает.
@@ -362,7 +372,7 @@ impl Scene {
             row: None,
         });
         let at = e.camera.size() * 0.5;
-        self.apply_brush(at);
+        self.apply_brush(at, false);
     }
 
     /// Камера движется и без движения курсора. Передаём промежуточные
@@ -394,7 +404,7 @@ impl Scene {
                 point
             }
         };
-        self.apply_brush(at);
+        self.apply_brush(at, released);
     }
 
     pub(super) fn draw_brush_outline(&self, canvas: &mut Canvas) {
@@ -435,6 +445,10 @@ impl Scene {
         let row = e.stroke.and_then(|s| s.row).filter(|_| building);
         let (x, y) = e.camera.cell_at(at);
         let cell @ Cell { x, y } = row.map_or(Cell { x, y }, |row| row.end);
+        if !erase && e.panel.sketch_id().is_some() {
+            self.preview_sketch(canvas, cell);
+            return;
+        }
         let half = if worker || flag || building || !erase && seed.is_some() {
             0
         } else {

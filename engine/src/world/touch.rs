@@ -83,6 +83,8 @@ pub enum Deed {
     Bell,
     /// Заговорить с Пушком у Большого дерева.
     Neighbour,
+    /// Забрать мячик.
+    Ball,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -158,6 +160,8 @@ pub enum Reply {
     Rang(bool),
     /// Пушок ответил. Слова хранятся в его облачке.
     Neighbour,
+    /// Мячик снова в рюкзаке. `false` — места там нет, и он остался лежать.
+    Caught(bool),
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -311,6 +315,12 @@ impl GameWorld {
             )
         });
         let best = door.or(working);
+        // Мячик у дерева лежит не случайно: он раньше плодов.
+        if let Some(ball) = self.ball_beside().filter(|_| best.is_none()) {
+            let (x, y) = cell_of(self.balls.list[ball].position);
+            let (cell, deed) = (Cell { x, y }, Deed::Ball);
+            return Some(Target { cell, deed });
+        }
         // Колокольчик уступает Радужному ядру и любой равноудалённой постройке.
         if let Some((distance, target)) = bell {
             if best.is_none_or(|(away, other)| {
@@ -585,13 +595,6 @@ impl GameWorld {
         }
         let building = self.building_at(cell);
         match (deed, building) {
-            (Deed::Bell, _) => {
-                key.used = true;
-                return fresh.then(|| {
-                    self.hear(Sound::GondolaBell, -6.0, 1.05..=1.2);
-                    Reply::Rang(self.neighbour.ring(true))
-                });
-            }
             (Deed::Repair, Some(i)) => {
                 if key.rest > 0.0 {
                     return None;
@@ -601,6 +604,18 @@ impl GameWorld {
                 return Some(Reply::Repaired(cell));
             }
             _ if key.used => return None,
+            (Deed::Bell, _) => {
+                key.used = true;
+                return fresh.then(|| {
+                    self.hear(Sound::GondolaBell, -6.0, 1.05..=1.2);
+                    Reply::Rang(self.neighbour.ring(true))
+                });
+            }
+            (Deed::Ball, _) => {
+                key.used = true;
+                let ball = self.ball_beside().filter(|_| fresh)?;
+                return Some(Reply::Caught(self.take_ball(ball)));
+            }
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;
                 return None;
@@ -786,6 +801,10 @@ impl GameWorld {
                 self.play_note(i);
                 self.hero.feats.sang = true;
                 return Some(Reply::Switched(cell));
+            }
+            Kind::Goal | Kind::Hoop => {
+                self.clear_score(i);
+                return None;
             }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}
