@@ -291,13 +291,18 @@ func _visit_tick(delta: float) -> void:
 			Game.notify(Tr.f(HELLO, {"name": StarEchoSong.title(song.tune(song.color))}), grove_color())
 
 
-## Имена своего мира — в профиль: их видно и из наших миров. Помним тот мир, где имя давали последним.
+## Имена своего мира — в профиль: их видно и из наших миров. Свой — тот, в который котик играет у себя; рощу
+## друга, у которого он в гостях, помним, только пока своей нет.
 func _keep_grove() -> void:
 	if Net.no_view or not enabled():
 		return
+	var kept: Dictionary = Profile.read_grove()
+	if Net.is_client() and kept.get("home") is bool and kept["home"]:
+		return
 	var d: Dictionary = Game.star_song.save_state()
 	d.erase("dream")
-	if Profile.read_grove() != d:
+	d["home"] = not Net.is_client()
+	if kept != d:
 		Profile.write_grove(d)
 
 
