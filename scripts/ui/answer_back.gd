@@ -40,6 +40,13 @@ func _init() -> void:
 	line = tr("Коснись огонька. Я начну имя, а ты допой!")
 
 
+## Факт ответа у ядра остаётся в сохранении. Проходить всю
+## перекличку заново при каждом возвращении в рощу не придётся.
+static func can_board() -> bool:
+	return not Net.is_online() and not Net.dedicated and RollCall.enabled() \
+			and RollCall.heard_song() and not RollCallFx.playing()
+
+
 func seat_at(seat: int) -> Vector2:
 	return sky.seat_at(seat)
 
@@ -168,11 +175,12 @@ func key(code: int) -> bool:
 	return false
 
 
-func click(pos: Vector2) -> void:
+func click(pos: Vector2) -> bool:
 	for seat in RollCall.SEATS:
 		if pos.distance_to(seat_at(seat)) <= sky.touch_radius():
 			press(seat)
-			return
+			return true
+	return false
 
 
 func draw(c: Control, room: Rect2, back: Rect2, shut: Rect2) -> void:

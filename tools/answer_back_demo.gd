@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path . --script res://tools/answer_back_demo.gd -- --seed=31337 --no-intro
 ## --partial — три ответа, --sky — начать с карты, --lake — сыграть «Лу-ми».
 ## --phone — масштаб телефона, --wave — все семь имён и приветствие.
+## --meeting — посадка у рощи, --guest — к звонарю, --gift — подарок следующему гостю.
 ## --out=res://.tools/test.png — снять кадр за экраном и выйти.
 
 const STARGAZER := 4
@@ -12,6 +13,9 @@ var _lake := false
 var _out := ""
 var _wave := false
 var _phone := false
+var _meeting := false
+var _guest := false
+var _gift := false
 
 
 func _initialize() -> void:
@@ -21,6 +25,9 @@ func _initialize() -> void:
 	_lake = args.has("--lake")
 	_wave = args.has("--wave")
 	_phone = args.has("--phone")
+	_guest = args.has("--guest")
+	_gift = args.has("--gift")
+	_meeting = args.has("--meeting") or _guest or _gift
 	for arg in args:
 		if arg.begins_with("--out="):
 			_out = arg.substr(6)
@@ -81,8 +88,8 @@ func _start() -> void:
 	if headless and _out != "":
 		_fail("для снимка запусти без --headless")
 		return
-	if (_lake or _wave) and (_partial or _sky):
-		_fail("для --lake или --wave нужны полная перекличка и открытые ответы")
+	if (_lake or _wave or _meeting) and (_partial or _sky):
+		_fail("для --lake, --wave и --meeting нужны полная перекличка и открытые ответы")
 		return
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
@@ -140,6 +147,23 @@ func _start() -> void:
 		await create_timer(0.35).timeout
 		telescope.answers.press(2)
 		await create_timer(1.5).timeout
+	if _meeting:
+		if not telescope.open_meeting():
+			_fail("нет приглашения в рощу")
+			return
+		if _out != "" or headless or _guest or _gift:
+			await create_timer(2.8).timeout
+		if _guest or _gift:
+			telescope.key(KEY_1)
+			await create_timer(1.6).timeout
+		if _gift:
+			telescope.key(KEY_ENTER)
+			await create_timer(1.6).timeout
+			telescope.key(KEY_ENTER)
+			await create_timer(1.8).timeout
+			if game.get("star_song").gift != 1:
+				_fail("семечко не появилось")
+				return
 	if _out == "" and not headless:
 		return
 	await process_frame

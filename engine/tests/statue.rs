@@ -30,7 +30,7 @@ fn yard(workshop: bool) -> GameWorld {
     };
     w.take_purse(purse, 7);
     w.sower.nick = "Мурка".into();
-    w.statue_look = 0x1234;
+    w.statue_look = Some(0x1234);
     w.hero.position = center((100, 9)).offset(0., -3.);
     w.set_tile(100, 10, Tile::GRASS.0);
     w.bag.slots.fill(Stack::EMPTY);
@@ -76,6 +76,52 @@ fn four_clear_cells_are_needed_even_for_the_breakable_base() {
 }
 
 #[test]
+fn cooling_does_not_advance_the_machine_clock_from_an_old_save() {
+    let mut w = yard(false);
+    w.purse.fish = Some(120);
+    w.build(Machine::Statue, AT).unwrap();
+    let i = w.building_at(AT).unwrap();
+    w.buildings[i].work_time = 421.625;
+    let mut w = reopen(&w.save(), w.purse);
+    let i = w.building_at(AT).unwrap();
+    let original = w.buildings[i].work_time;
+    assert_eq!(original, 421.625);
+    assert_eq!(press(&mut w), StatueReply::Cast(1));
+    for _ in 0..60 {
+        w.step();
+    }
+    assert_eq!(press(&mut w), StatueReply::Cooling);
+    for _ in 0..31 {
+        w.step();
+    }
+    assert_eq!(press(&mut w), StatueReply::Cast(2));
+    assert_eq!(w.buildings[i].work_time, original);
+    assert_eq!(
+        w.save().list("machines")[i].float("work_time", -1.),
+        original
+    );
+}
+
+#[test]
+fn a_loaded_figure_keeps_its_look_until_the_profile_is_known() {
+    let mut w = yard(false);
+    w.purse.fish = Some(120);
+    w.build(Machine::Statue, AT).unwrap();
+    assert_eq!(press(&mut w), StatueReply::Cast(1));
+    let mut w = reopen(&w.save(), w.purse);
+    let i = w.building_at(AT).unwrap();
+    w.step();
+    assert_eq!(w.statue(i).unwrap().look, 0x1234);
+    assert_eq!(press(&mut w), StatueReply::Cast(2));
+    assert_eq!(w.save().list("machines")[i].int("look", -1), 0x1234);
+    w.statue_look = Some(0);
+    for _ in 0..61 {
+        w.step();
+    }
+    assert_eq!(w.statue(i).unwrap().look, 0);
+}
+
+#[test]
 fn casting_charges_each_metal_once_and_x_refunds_even_after_reopening() {
     let mut w = yard(false);
     w.purse.fish = Some(580);
@@ -97,7 +143,7 @@ fn casting_charges_each_metal_once_and_x_refunds_even_after_reopening() {
         assert_eq!(w.purse.fish, Some(580 - i64::from(paid)));
         assert!(!w.damage(i, 1e6, 1.));
     }
-    w.statue_look = 0x5678;
+    w.statue_look = Some(0x5678);
     w.tick_statues(1.);
     assert_eq!(w.statue(i).unwrap().look, 0x5678);
     assert!(matches!(press(&mut w), StatueReply::Rubbed(_)));
