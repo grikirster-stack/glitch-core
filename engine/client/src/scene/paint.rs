@@ -1,6 +1,7 @@
 //! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
 //! котик, лучи и кнопки.
 mod editor;
+mod glitch;
 mod statue;
 
 use super::{
@@ -363,6 +364,7 @@ impl Scene {
     /// Plant и SnowFx обновляются раз за кадр после физики. Перерисовка
     /// при смене размера окна сама по себе не двигает лепестки и снежинки.
     pub fn step_effects(&mut self, dt: f64) {
+        self.step_glitch(dt);
         let world = &self.world;
         let camera = self.editor_camera();
         let eye = camera.map_or(world.hero.position, |camera| camera.center());
@@ -582,7 +584,13 @@ impl Scene {
                 sketch.move_to(Vec2::default());
                 shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
                 sketch.move_to(at);
-                shades::draw(&mut sketch, &shade.shade(), biome, (self.look, &pose));
+                shades::draw_with_calm(
+                    &mut sketch,
+                    &shade.shade(),
+                    biome,
+                    (self.look, &pose),
+                    self.less_glitch,
+                );
                 if shade.kind == Shadow::Doppel {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
@@ -722,6 +730,10 @@ impl Scene {
         }
         if outside {
             self.draw_air(canvas, &mut light, corner);
+        }
+        // Слой 9 в Godot, поверх мира и тумана. Погода и HUD на слое 10.
+        if let Some(frame) = self.glitch_frame() {
+            glitch::draw(canvas, frame);
         }
         // Погода лежит на самом экране. При входе в дом она ещё немного видна.
         // UI.place_full(snow) в Godot. У окна 1280×720 кадр Rust 640×360.
