@@ -1,90 +1,303 @@
-//! Хроника мира, страница «Мир» журнала (scripts/world/chronicle.gd). Живёт в файле мира. Пока
-//! ядро пишет в неё, кто нашёл секретный рецепт, кто поставил рекорд курорта, какое письмо сложили
-//! и который сигнал ушёл к звёздам.
+//! Страница «Мир» журнала: карточка мира (`world_card` из scripts/ui/journal_panel.gd) и хроника — что
+//! в нём случилось, смена за сменой (scripts/world/chronicle.gd). Хроника у каждого края своя и лежит
+//! в его файле. О соседе, почте миров и рейсах между ними она пока молчит: этих систем в ядре нет.
 
-use super::GameWorld;
-use crate::godot::{Dictionary, Variant};
-use alloc::{vec, vec::Vec};
+use super::{voyage::words::land, work::Tone, GameWorld};
+use crate::{
+    godot::{Dictionary, Variant},
+    lore::{letter_title, LETTER_COUNT},
+    words::capital,
+};
+use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
-/// Записей в памяти мира, смен в одной записи и событий: за смену и за несколько смен.
-const PAGES_MAX: usize = 40;
-const SPAN_MAX: i64 = 12;
-const EVENTS_MAX: usize = 10;
-const SPAN_EVENTS_MAX: usize = 6;
+/// Столько отрезков помнит мир, столько смен в отрезке и столько имён называет его строка.
+const SPANS: usize = 40;
+const DAYS: i64 = 12;
+const NAMED: usize = 6;
+/// Событий в отрезке: пока идёт смена и когда она слилась с прошлыми.
+const EVENTS: usize = 10;
+const MERGED: usize = 6;
+/// Голоса рощи по цветам луча.
+const VOICES: [&str; 7] = ["лу", "на", "ра", "ми", "ля", "мур", "ви"];
 
-/// Вид, кто, где и сколько.
-type Event = [Variant; 4];
+/// Что случилось: вид, как его называет файл, кто, что и сколько.
+#[derive(Clone, Debug, PartialEq)]
+struct Event {
+    kind: String,
+    who: String,
+    what: String,
+    count: i64,
+}
 
-fn list(value: Variant) -> Vec<Variant> {
-    match value {
-        Variant::Array(items) => items,
-        _ => Vec::new(),
+/// Смены подряд, в которые в мире играли одни и те же котики.
+#[derive(Clone, Debug, PartialEq)]
+struct Span {
+    first: i64,
+    last: i64,
+    /// Котики сетевой игры. Играли без друзей — пусто.
+    cats: Vec<String>,
+    /// Работа соседа, как в файле.
+    work: Variant,
+    events: Vec<Event>,
+}
+
+/// Хроника мира, старые смены первыми.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chronicle {
+    spans: Vec<Span>,
+    /// Сколько всего сосед сделал к прошлому рассвету, как в файле.
+    work: Variant,
+}
+
+fn nothing() -> Variant {
+    Variant::Dictionary(Dictionary::default())
+}
+
+/// Раздел файла, который ядро не разбирает.
+fn kept(file: &Variant, key: &str) -> Variant {
+    file.get(key).cloned().unwrap_or_else(nothing)
+}
+
+impl Event {
+    fn read(file: &Variant) -> Option<Self> {
+        let [kind, who, what, count] = file.as_array()? else {
+            return None;
+        };
+        let [kind, who, what] =
+            [kind, who, what].map(|words| words.as_str().unwrap_or("").to_owned());
+        Some(Self {
+            kind,
+            who,
+            what,
+            count: count.as_int()?,
+        })
+    }
+
+    fn save(&self) -> Variant {
+        let words = [&self.kind, &self.who, &self.what].into_iter();
+        let words = words.map(|words| Variant::from(words.as_str()));
+        words.chain([self.count.into()]).collect()
+    }
+
+    /// Рекорды, номер сигнала и номер шахты остаются одни — последние.
+    fn is_record(&self) -> bool {
+        matches!(self.kind.as_str(), "jump" | "speed" | "signal" | "mine")
+    }
+
+    /// Постройка соседа с названием записана один раз.
+    fn is_named(&self) -> bool {
+        self.kind == "lib" || self.kind == "own" && !self.who.is_empty()
+    }
+
+    /// Одной фразой. `None` — о таком ядро ещё не рассказывает.
+    fn words(&self) -> Option<String> {
+        let Self {
+            kind,
+            who,
+            what,
+            count,
+        } = self;
+        let by = |deed: &str| match who.as_str() {
+            "" => deed.to_owned(),
+            who => format!("{deed} — {who}"),
+        };
+        Some(match kind.as_str() {
+            "jump" => by(&format!("Рекорд прыжка: {count} м")),
+            "speed" => by(&format!("Рекорд скорости: {count} км/ч")),
+            "raid" => format!("Отбито налётов теней: {count}"),
+            "hit" => format!("Налётов с поломками: {count}"),
+            "signal" => format!("К звёздам ушёл сигнал №{count}"),
+            "brew" => by("Найден секретный рецепт края"),
+            "muro" => by("Найден скелет мурозавра"),
+            "knock" => by("На стук снизу ответили"),
+            "kitten" if who.is_empty() => format!("Котёнок {what} снят с крыши"),
+            "kitten" => format!("Котёнок {what} снят с крыши — герой дня: {who}"),
+            "letter" if (0..LETTER_COUNT).any(|land| letter_title(land) == what) => {
+                format!("Сложено: «{what}»")
+            }
+            "grove" => format!("За озером выросла роща «{}»", grove(*count)?),
+            _ => return None,
+        })
     }
 }
 
-/// Добавить событие к записанным, если их меньше `limit`. У такого же растёт счёт, рекорд и номер
-/// сигнала остаются последние, а постройка с названием записана один раз.
-fn add(events: &mut Vec<Variant>, event: Event, limit: usize) {
-    let kind = event[0].as_str().unwrap_or_default();
-    let is_record = matches!(kind, "jump" | "speed" | "signal" | "mine");
-    let is_named = kind == "lib" || kind == "own" && event[1].as_str() != Some("");
-    let known = if is_record || matches!(kind, "raid" | "hit") {
-        &event[..1]
-    } else {
-        &event[..3]
-    };
-    let same = |old: &Variant| old.as_array().is_some_and(|old| old.starts_with(known));
-    let Some(place) = events.iter().position(same) else {
-        if events.len() < limit {
-            events.push(event.to_vec().into());
+/// Имя рощи: голос её цвета столько раз, сколько в песенке слогов. Цвет записан десятками.
+fn grove(song: i64) -> Option<String> {
+    let color = usize::try_from(song / 10 - 1).ok()?;
+    let beats = usize::try_from(song % 10).ok()?;
+    let voice = VOICES.get(color).filter(|_| (2..=3).contains(&beats))?;
+    Some(capital(&vec![*voice; beats].join("-")))
+}
+
+impl Span {
+    fn new(day: i64) -> Self {
+        Self {
+            first: day,
+            last: day,
+            cats: Vec::new(),
+            work: nothing(),
+            events: Vec::new(),
         }
-        return;
-    };
-    let count = |event: &[Variant]| event.get(3).and_then(Variant::as_int).unwrap_or(0);
-    let (before, more) = (events[place].as_array().map_or(0, count), count(&event));
-    if is_record {
-        if more >= before {
-            events.remove(place);
-            events.push(event.to_vec().into());
+    }
+
+    fn read(file: &Variant) -> Option<Self> {
+        let cats = file.list("who").iter().filter_map(Variant::as_str);
+        let first = file.get("a")?.as_int()?;
+        Some(Self {
+            first,
+            last: file.int("b", first),
+            cats: cats.map(str::to_owned).collect(),
+            work: kept(file, "n"),
+            events: file.list("ev").iter().filter_map(Event::read).collect(),
+        })
+    }
+
+    fn save(&self) -> Variant {
+        let mut file = nothing();
+        file.set("a", self.first);
+        file.set("b", self.last);
+        let cats = self.cats.iter().map(String::as_str);
+        file.set("who", Variant::from_iter(cats));
+        file.set("n", self.work.clone());
+        file.set(
+            "ev",
+            Variant::from_iter(self.events.iter().map(Event::save)),
+        );
+        file
+    }
+
+    /// Добавить событие, если их меньше `most`. У такого же растёт счёт.
+    fn add(&mut self, event: Event, most: usize) {
+        let is_same = |known: &Event| {
+            let named = (&known.who, &known.what) == (&event.who, &event.what);
+            known.kind == event.kind && (event.is_record() || named)
+        };
+        let known = self.events.iter().position(is_same);
+        match known {
+            None if self.events.len() < most => self.events.push(event),
+            Some(i) if !event.is_record() => {
+                let more = if event.is_named() { 0 } else { event.count };
+                let count = &mut self.events[i].count;
+                *count = count.saturating_add(more);
+            }
+            Some(i) if event.count >= self.events[i].count => {
+                self.events.remove(i);
+                self.events.push(event);
+            }
+            _ => (),
         }
-    } else if !is_named {
-        let [kind, who, at, _] = event;
-        let sum = before.saturating_add(more);
-        events[place] = vec![kind, who, at, sum.into()].into();
+    }
+
+    /// Работа соседа за ещё одну смену.
+    fn add_work(&mut self, more: &Variant) {
+        let more = more.as_dictionary().into_iter().flat_map(|more| &more.0);
+        for (deed, count) in more {
+            if let (Some(deed), Some(count)) = (deed.as_str(), count.as_int()) {
+                let count = self.work.int(deed, 0).saturating_add(count);
+                self.work.set(deed, count);
+            }
+        }
+    }
+
+    /// «Дни 3–5 · играли: Кира, Тим».
+    fn title(&self) -> String {
+        let Self {
+            first, last, cats, ..
+        } = self;
+        let mut words = if first == last {
+            format!("День {first}")
+        } else {
+            format!("Дни {first}–{last}")
+        };
+        if !cats.is_empty() {
+            let named = &cats[..cats.len().min(NAMED)];
+            words += &format!(" · играли: {}", named.join(", "));
+            if cats.len() > NAMED {
+                words += &format!(" и ещё {}", cats.len() - NAMED);
+            }
+        }
+        words
     }
 }
 
-/// Смены `day` и предыдущая — одной записью, если шли подряд, играли те же, а событий на двоих
-/// немного.
-fn merge(pages: &mut Vec<Variant>, day: i64) {
-    let [.., before, last] = &mut pages[..] else {
-        return;
-    };
-    let (first, until) = (before.int("a", 0), before.int("b", 0));
-    let is_next = [last.int("a", 0), last.int("b", 0), until + 1] == [day; 3];
-    let (theirs, ours) = (before.list("who"), last.list("who"));
-    let same = theirs.len() == ours.len() && theirs.iter().all(|nick| ours.contains(nick));
-    let events = before.list("ev").len() + last.list("ev").len();
-    if !is_next || until - first + 1 >= SPAN_MAX || !same || events > SPAN_EVENTS_MAX {
-        return;
-    }
-    before.set("b", day);
-    let mut work = before.take("n");
-    if let Variant::Dictionary(Dictionary(more)) = last.take("n") {
-        for (what, more) in more {
-            let what = what.as_str().unwrap_or_default();
-            work.set(what, work.int(what, 0) + more.as_int().unwrap_or(0));
+impl Default for Chronicle {
+    fn default() -> Self {
+        Self {
+            spans: Vec::new(),
+            work: nothing(),
         }
     }
-    before.set("n", work);
-    let mut events = list(before.take("ev"));
-    for event in list(last.take("ev")) {
-        if let Ok(event) = Event::try_from(list(event)) {
-            add(&mut events, event, SPAN_EVENTS_MAX);
+}
+
+impl Chronicle {
+    pub fn read(file: Option<&Variant>) -> Self {
+        let Some(file) = file else {
+            return Self::default();
+        };
+        Self {
+            spans: file.list("list").iter().filter_map(Span::read).collect(),
+            work: kept(file, "base"),
         }
     }
-    before.set("ev", events);
-    pages.pop();
+
+    pub fn save(&self) -> Variant {
+        let mut file = nothing();
+        file.set("v", 1);
+        file.set(
+            "list",
+            Variant::from_iter(self.spans.iter().map(Span::save)),
+        );
+        file.set("base", self.work.clone());
+        file
+    }
+
+    /// Записать событие смены `day`: вид, кто и что.
+    pub fn note(&mut self, day: i64, event: [&str; 3], count: i64) {
+        if self.spans.last().is_none_or(|span| span.last < day) {
+            self.spans.push(Span::new(day));
+        }
+        let [kind, who, what] = event.map(str::to_owned);
+        if let Some(span) = self.spans.last_mut() {
+            let event = Event {
+                kind,
+                who,
+                what,
+                count,
+            };
+            span.add(event, EVENTS);
+        }
+    }
+
+    /// Смена `day` кончилась. Она сливается с прошлыми, если играли те же и смены идут подряд: строка на
+    /// каждую была бы шумом.
+    pub fn close(&mut self, day: i64) {
+        if let [.., before, now] = &mut self.spans[..] {
+            let is_next = (now.first, now.last) == (day, day) && before.last + 1 == day;
+            let is_short = before.last - before.first + 1 < DAYS
+                && before.events.len() + now.events.len() <= MERGED;
+            let is_same = before.cats.len() == now.cats.len()
+                && before.cats.iter().all(|cat| now.cats.contains(cat));
+            if is_next && is_short && is_same {
+                before.last = day;
+                before.add_work(&now.work);
+                for event in core::mem::take(&mut now.events) {
+                    before.add(event, MERGED);
+                }
+                self.spans.pop();
+            }
+        }
+        let old = self.spans.len().saturating_sub(SPANS);
+        self.spans.drain(..old);
+    }
+
+    /// Страница журнала, новые смены первыми: какие это дни и что в них было.
+    pub fn pages(&self) -> impl Iterator<Item = (String, Vec<String>)> + '_ {
+        let spans = self.spans.iter().rev();
+        spans.map(|span| {
+            let events = span.events.iter().filter_map(Event::words);
+            (span.title(), events.collect())
+        })
+    }
 }
 
 impl GameWorld {
@@ -94,105 +307,36 @@ impl GameWorld {
     }
 
     /// То же, когда надо назвать ещё и что: какое письмо сложили.
-    pub(super) fn note_thing(&mut self, [kind, who, what]: [&str; 3], count: i64) {
-        let day = self.clock.day;
-        let nothing = || Variant::Dictionary(Dictionary::default());
-        let nobody = || Variant::Array(Vec::new());
-        self.write_pages(|pages| {
-            if pages.last().is_none_or(|page| page.int("b", 0) < day) {
-                let mut page = nothing();
-                page.set("a", day);
-                page.set("b", day);
-                page.set("who", nobody());
-                page.set("n", nothing());
-                page.set("ev", nobody());
-                pages.push(page);
-            }
-            if let Some(page) = pages.last_mut() {
-                let mut events = list(page.take("ev"));
-                let event = [kind.into(), who.into(), what.into(), count.into()];
-                add(&mut events, event, EVENTS_MAX);
-                page.set("ev", events);
-            }
-        });
+    pub(super) fn note_thing(&mut self, event: [&str; 3], count: i64) {
+        self.chronicle.note(self.clock.day, event, count);
     }
 
-    /// Рассвет закрывает прошлую смену: её запись сливается с предыдущей, а самые старые уходят.
-    pub(super) fn close_page(&mut self) {
-        let last = self.clock.day - 1;
-        self.write_pages(|pages| {
-            merge(pages, last);
-            let extra = pages.len().saturating_sub(PAGES_MAX);
-            pages.drain(..extra);
-        });
-    }
-
-    fn write_pages(&mut self, write: impl FnOnce(&mut Vec<Variant>)) {
-        let mut game = self.rest.take("game");
-        let mut chronicle = game.take("chronicle");
-        let mut pages = list(chronicle.take("list"));
-        write(&mut pages);
-        chronicle.set("v", 1);
-        chronicle.set("list", pages);
-        if chronicle.get("base").is_none() {
-            chronicle.set("base", Variant::Dictionary(Dictionary::default()));
+    /// Карточка мира: как он зовётся, какой идёт день, его номер и что сегодня просит город.
+    pub fn world_card(&self) -> Vec<(Tone, String)> {
+        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
+        let is_flat = !self.rest.text("world_pack", "").is_empty();
+        let name = match self.title.as_str() {
+            _ if is_flat => "Ровная площадка",
+            "" => land(self.land.biome)[0],
+            title => title,
+        };
+        let mut card = vec![
+            (Tone::Gold, format!("Мир «{name}»")),
+            (Tone::Dim, format!("День {}", self.clock.day)),
+        ];
+        // Карту, которую рисовали руками, по номеру не построить.
+        let is_drawn = is_flat || self.is_workshop() || game.flag("handmade", false);
+        if self.home >= 0 && !is_drawn {
+            let words = "Назови его другу — у него будет такой же мир.";
+            card.push((Tone::Dim, format!("Номер мира: {}. {words}", self.home)));
         }
-        game.set("chronicle", chronicle);
-        self.rest.set("game", game);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn page(day: i64, events: &[(&str, &str, i64)]) -> Variant {
-        let event = |&(kind, who, count): &(&str, &str, i64)| {
-            Variant::Array(vec![kind.into(), who.into(), "".into(), count.into()])
-        };
-        let mut page = Variant::Dictionary(Dictionary::default());
-        page.set("a", day);
-        page.set("b", day);
-        page.set("who", Vec::<Variant>::new());
-        page.set("ev", events.iter().map(event).collect::<Vec<_>>());
-        page
-    }
-
-    fn told(page: &Variant) -> Vec<(&str, i64)> {
-        let events = page.list("ev").iter().filter_map(Variant::as_array);
-        let events = events.map(|event| match event {
-            [kind, .., count] => (kind.as_str().unwrap(), count.as_int().unwrap()),
-            _ => panic!("{event:?}"),
-        });
-        events.collect()
-    }
-
-    #[test]
-    fn days_in_a_row_share_one_page() {
-        let mut pages = vec![
-            page(2, &[("jump", "Кот", 9), ("brew", "Кот", 1)]),
-            page(3, &[("jump", "Кот", 12), ("brew", "Кот", 1)]),
-        ];
-        merge(&mut pages, 3);
-        let [only] = &pages[..] else {
-            panic!("{pages:?}")
-        };
-        assert_eq!((only.int("a", 0), only.int("b", 0)), (2, 3));
-        // Рекорд остаётся один, а рецепты складываются.
-        assert_eq!(told(only), [("brew", 2), ("jump", 12)]);
-    }
-
-    #[test]
-    fn a_gap_or_a_crowd_keeps_pages_apart() {
-        let mut pages = vec![
-            page(2, &[("jump", "Кот", 9)]),
-            page(4, &[("jump", "Кот", 12)]),
-        ];
-        merge(&mut pages, 4);
-        assert_eq!(pages.len(), 2, "между ними был пустой день");
-        let names = ["А", "Б", "В", "Г"].map(|nick| ("brew", nick, 1));
-        let mut pages = vec![page(2, &names), page(3, &names)];
-        merge(&mut pages, 3);
-        assert_eq!(pages.len(), 2, "событий на двоих больше шести");
+        let kittens = game.int("kittens_saved", 0);
+        if kittens > 0 {
+            card.push((Tone::Works, format!("Котят спасено: {kittens}")));
+        }
+        card.extend(self.city_card());
+        let words = "Хроника — что было в этом мире: рекорды, налёты и сигналы.";
+        card.push((Tone::Dim, words.into()));
+        card
     }
 }

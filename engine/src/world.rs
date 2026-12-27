@@ -32,6 +32,7 @@ mod hear;
 mod indoors;
 mod kitchen;
 mod lift;
+mod murosaur;
 mod ninja;
 mod now;
 mod phantom;
@@ -61,6 +62,7 @@ pub use bag::{ChestPeek, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
+pub use chronicle::Chronicle;
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use diary::{Diary, Told};
@@ -303,6 +305,7 @@ pub struct GameWorld {
     pub rainbow: Rainbow,
     /// Поручения города.
     city: CityHall,
+    pub chronicle: Chronicle,
     /// Фейерверки последнего шага и когда котик пустит следующий.
     pub fireworks: Vec<Firework>,
     fuse: Fuse,
@@ -569,6 +572,7 @@ impl GameWorld {
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.city = CityHall::read(&game);
+        world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
         world.diary = Diary::load(rest.get("tech"));
@@ -708,6 +712,7 @@ impl GameWorld {
             blooms: 0,
             rainbow: Rainbow::default(),
             city: CityHall::default(),
+            chronicle: Chronicle::default(),
             fireworks: Vec::new(),
             fuse: Fuse::default(),
             roof: Roof::default(),
@@ -1015,7 +1020,7 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, ниндзя,
-    /// салют, рыба, склад, ночь, жители, растения, живность озёр, постройки.
+    /// скелет, салют, рыба, склад, ночь, жители, растения, живность озёр, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -1038,6 +1043,7 @@ impl GameWorld {
         self.wake_cat();
         self.call_birds();
         self.call_ninjas();
+        self.find_skeleton();
         self.salute_hall();
         self.grow_fish();
         self.tend_signal();

@@ -234,9 +234,14 @@ func _replies() -> void:
 	var ninja: NinjaCat = NinjaCat.create(World.cell_to_world(Vector2i(_bx + 6, _row)), 5)
 	World.add_world_node(ninja)
 	_notes_after("котик-ниндзя расколдован", func() -> void: ninja._free_cat(player))
-	var hired: String = String(hud.notes[hud.notes.size() - 1].get("text", "")) if not hud.notes.is_empty() else ""
+	# Строка найма целиком: длинную лента делит на части (HUD.note_parts), а рядом — новость о корзине.
+	var hired: String = ""
+	for n in hud.notes:
+		var whole: String = String(n.get("from", ""))
+		if basket.worker > 0 and whole.contains(basket.worker_name()):
+			hired = whole
 	ok("котик-ниндзя остался работать — по-английски: «%s»" % hired, basket.worker > 0
-			and hired.begins_with("Ninja kitty freed! %s stayed to work: he gathers fruit at the basket." % basket.worker_name())
+			and hired.begins_with("The ninja kitty remembered his name! %s stayed to work: he gathers fruit at the basket." % basket.worker_name())
 			and not has_cyrillic(hired))
 	await wait(0.2)
 	_notes_after("E у корзины", func() -> void: basket.interact(player))

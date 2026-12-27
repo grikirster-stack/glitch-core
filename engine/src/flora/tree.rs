@@ -78,13 +78,13 @@ pub enum Tree {
 }
 
 /// Ярусы ели: видно ствола, их число, шаг, высота, полуширина нижнего и сужение.
-struct Tiers {
-    trunk: i32,
+pub(super) struct Tiers {
+    pub(super) trunk: i32,
     count: i32,
-    step: i32,
+    pub(super) step: i32,
     height: i32,
-    half: f64,
-    taper: f64,
+    pub(super) half: f64,
+    pub(super) taper: f64,
 }
 
 const SPRUCE_TIERS: Tiers = Tiers {
@@ -150,6 +150,24 @@ impl Tree {
             Sakura | SakuraWind => PINK,
         };
         tones[1 + k % 3]
+    }
+
+    /// Ярусы лесной ели. По тем же размерам белка находит лапы и макушку.
+    pub(super) fn fir_shape(self) -> Tiers {
+        let (trunk, count, step, height, half, taper) = match self {
+            Self::Fir => (12, 5, 17, 24, 30., 5.),
+            Self::FirTall => (10, 6, 15, 22, 26., 3.6),
+            Self::FirLow => (14, 4, 17, 24, 34., 7.),
+            _ => unreachable!("только для елей Ёлочного леса"),
+        };
+        Tiers {
+            trunk,
+            count,
+            step,
+            height,
+            half,
+            taper,
+        }
     }
 
     pub(super) fn paint(self, dna: i64) -> Wood {
@@ -291,19 +309,8 @@ impl Tree {
                 (Vec2::new(0., -58.), 22.)
             }
             Self::Fir | Self::FirTall | Self::FirLow => {
-                let (trunk_height, count, step, height, half, taper) = match self {
-                    Self::Fir => (12, 5, 17, 24, 30., 5.),
-                    Self::FirTall => (10, 6, 15, 22, 26., 3.6),
-                    _ => (14, 4, 17, 24, 34., 7.),
-                };
-                let tiers = Tiers {
-                    trunk: trunk_height,
-                    count,
-                    step,
-                    height,
-                    half,
-                    taper,
-                };
+                let tiers = self.fir_shape();
+                let trunk_height = tiers.trunk;
                 let bark = dna::bark(dna, FIR_BARK);
                 stem(&mut trunk, trunk_height + 10, (6., 4.), &bark, 0., 2);
                 let tall = f64::from(GY - fir(&mut crown, &tiers, leaf(&FIR)));
@@ -748,6 +755,11 @@ fn tap(image: &mut Image, bark: &Bark) {
 }
 
 impl Tiers {
+    /// Высота рамки в PixelFlora.fir_box, включая шпиль и точку запаса.
+    pub(super) fn box_height(&self) -> i32 {
+        GY - self.top() + SPIRE + 1
+    }
+
     /// Ряды хвои снизу вверх: номер яруса, ряд в нём, строка и полуширина.
     fn rows(&self) -> impl Iterator<Item = (i32, i32, i32, f64)> + '_ {
         (0..self.count).flat_map(move |k| {

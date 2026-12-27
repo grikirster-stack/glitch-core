@@ -160,7 +160,7 @@ fn every_shelf_fits_and_the_frame_walks_all_over_it() {
             }
             assert_eq!(journal(&scene).shelf, shelf);
             scene.turn_section(-1);
-            assert_eq!(journal(&scene).shelf, Shelf::Finds);
+            assert_eq!(journal(&scene).shelf, Shelf::Farm);
         }
     }
 }
@@ -289,6 +289,58 @@ fn a_finger_leafs_through_the_finds_and_a_tap_chooses_one() {
     scene.scroll_window(99);
     let cells = scene.find_cells(journal(&scene));
     assert_eq!(cells.last().unwrap().0, Item::collection().len() - 1);
+}
+
+#[test]
+fn the_world_page_tells_the_news_and_leafs_down_to_the_first_day() {
+    for device in [Device::Keys, Device::Touch] {
+        let mut scene = reader(&[], 0, device);
+        scene.choose(Action::Journal);
+        scene.open_shelf(Shelf::World);
+        let lines = |scene: &Scene| -> Vec<String> {
+            let leaf = scene.journal_leaf(journal(scene), 200).into_iter();
+            leaf.map(|line| line.words).collect()
+        };
+        let blank = "Записей пока нет. Первая появится, когда в мире что-нибудь случится.";
+        assert_eq!(lines(&scene).last().unwrap(), blank);
+        let chronicle = &mut scene.world.chronicle;
+        for day in 1..=20 {
+            for (news, what) in [
+                ("jump", ""),
+                ("signal", ""),
+                ("kitten", "Вареник"),
+                ("letter", letter_title(2)),
+                ("grove", ""),
+            ] {
+                chronicle.note(day, [news, "Мурзик", what], 32);
+            }
+            chronicle.close(day);
+        }
+        let told = lines(&scene);
+        let first = told.iter().position(|words| words == "Хроника").unwrap() + 1;
+        assert_eq!(
+            told[first..first + 6],
+            [
+                "День 20",
+                "  Рекорд прыжка: 32 м — Мурзик",
+                "  К звёздам ушёл сигнал №32",
+                "  Котёнок Вареник снят с крыши — герой дня: Мурзик",
+                "  Сложено: «Письмо из Города котиков»",
+                "  За озером выросла роща «Ра-ра»",
+            ]
+        );
+        check(&scene);
+        // Колесо и палец доходят до первого дня.
+        scene.scroll_window(99);
+        check(&scene);
+        let (_, page, shown) = scene.journal_page(journal(&scene));
+        assert_eq!(journal(&scene).first + shown, page.len());
+
+        // Журнал откроется на той же полке.
+        scene.choose(Action::Journal);
+        scene.choose(Action::Journal);
+        assert_eq!(journal(&scene).shelf, Shelf::World);
+    }
 }
 
 #[test]

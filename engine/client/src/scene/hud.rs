@@ -292,11 +292,23 @@ impl Scene {
 
     fn plant_words(&self) -> Option<String> {
         let number = self.pickable()?;
+        let plant = &self.world.plants[number];
+        let squirrel = self.world.has_squirrel(number);
+        // Белку угощают из лапы, даже когда на ветках шишек уже нет.
+        if squirrel && self.world.offers_cone() {
+            return Some("E - угостить белку шишкой".into());
+        }
         let (name, deed) = words::plant(&self.world, number);
-        Some(match self.world.plants[number].fruit {
+        let mut hint = match plant.fruit {
             0 => format!("{name}. Ещё зреет"),
+            _ if squirrel && self.by_touch() => "E - потрясти ель".into(),
+            _ if squirrel => "E - потрясти ель · белка ждёт шишку".into(),
             _ => format!("{name}. E - {deed}"),
-        })
+        };
+        if squirrel && !plant.anchor && !self.by_touch() {
+            hint.push_str(" · ЛКМ - срубить");
+        }
+        Some(hint)
     }
 
     fn grave_words(&self) -> Option<String> {
@@ -800,4 +812,57 @@ impl Canvas<'_> {
         }
         self.label(x, y, 1, text, color);
     }
+}
+
+#[test]
+fn a_cone_in_the_paw_turns_shaking_the_fir_into_feeding_the_squirrel() {
+    use super::tests::{live, terrace};
+    use mur_glitch_core::{terrain::Biome, worldgen::PlantKind};
+
+    let mut scene = terrace();
+    scene.world.land.biome = Biome::Forest;
+    let tree = &mut scene.world.plants[1];
+    tree.kind = PlantKind::Spruce;
+    tree.root = scene.world.hero.position.offset(24., 11.);
+    tree.fruit = 3;
+    tree.anchor = false;
+    let slot = scene.world.bag.selected;
+    scene.world.bag.slots[slot] = Stack::EMPTY;
+    let plate = |scene: &Scene| scene.plate().unwrap().1.join(" ");
+    let shake = "E - потрясти ель · белка ждёт шишку";
+    assert_eq!(plate(&scene), format!("{shake} · ЛКМ - срубить"));
+    scene.world.plants[1].anchor = true;
+    assert_eq!(plate(&scene), shake);
+    scene.world.plants[1].fruit = 0;
+    assert_eq!(plate(&scene), "Ель. Ещё зреет");
+
+    scene.world.bag.slots[slot] = Stack::new(Item::SEED_SPRUCE, 2);
+    assert_eq!(scene.keys.assign(b'E', b'R'), None);
+    assert_eq!(plate(&scene), "R - угостить белку шишкой");
+    scene.play_with(Device::Gamepad);
+    assert_eq!(plate(&scene), "X - угостить белку шишкой");
+    scene.fit(scene.shape, Device::Touch);
+    for message in ["Белка взяла шишку", "Белка ещё грызёт"] {
+        let ([x, y, w, h], lines) = scene.plate().unwrap();
+        assert_eq!(lines.join(" "), "E - угостить белку шишкой");
+        scene.put_finger(0, (x + w / 2, y + h / 2));
+        scene.lift_finger(0);
+        live(&mut scene, 0.1);
+        assert!(scene
+            .lines
+            .lines
+            .iter()
+            .any(|line| line.text.starts_with(message)));
+        assert_eq!(
+            scene.world.bag.selected_stack(),
+            Stack::new(Item::SEED_SPRUCE, 1)
+        );
+    }
+
+    scene.world.plants[1].fruit = 3;
+    scene.world.land.biome = Biome::Snow;
+    assert_eq!(plate(&scene), "Ёлочка. E - потрясти");
+    scene.world.land.biome = Biome::Forest;
+    scene.world.bag.slots[slot] = Stack::EMPTY;
+    assert_eq!(plate(&scene), "E - потрясти ель");
 }

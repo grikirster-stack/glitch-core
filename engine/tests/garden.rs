@@ -211,6 +211,97 @@ fn tree_remembers_who_planted_it_and_grows_native_to_its_land() {
     assert_eq!(dna::cross(0, other, 1), other);
 }
 
+fn squirrel_forest() -> (GameWorld, usize) {
+    let world = GameWorld::new(5150, Biome::Forest, PLAYER);
+    let home = (0..world.plants.len())
+        .find(|&i| world.has_squirrel(i))
+        .unwrap();
+    (world, home)
+}
+
+#[test]
+fn squirrels_live_on_every_fourth_plant_if_it_is_a_grown_forest_fir() {
+    let (mut w, home) = squirrel_forest();
+    for (i, plant) in w.plants.iter().enumerate() {
+        assert_eq!(
+            w.has_squirrel(i),
+            i % 4 == 1 && plant.kind == PlantKind::Spruce
+        );
+    }
+    // У одной и той же ели проверяем все три формы (номер % 3) и соседние номера.
+    for i in 0..12 {
+        w.plants.swap(home, i);
+        assert_eq!(w.has_squirrel(i), i % 4 == 1);
+        w.plants.swap(i, home);
+    }
+    let grows = w.plants[home].kind.breed().grows;
+    w.plants[home].born = 0.;
+    w.clock.seconds = grows * 0.75;
+    assert!(!w.has_squirrel(home));
+    w.clock.seconds = grows;
+    assert!(w.has_squirrel(home));
+    w.plants[home].alive = false;
+    assert!(!w.has_squirrel(home));
+    w.plants[home].alive = true;
+    w.land.biome = Biome::Snow;
+    assert!(!w.has_squirrel(home));
+}
+
+#[test]
+fn each_squirrel_trades_at_once_then_rests_for_forty_five_seconds() {
+    let (mut w, home) = squirrel_forest();
+    let other = (home + 1..w.plants.len())
+        .find(|&i| w.has_squirrel(i))
+        .unwrap();
+    w.bag.slots[2] = Stack::new(Item::SEED_SPRUCE, 3);
+    assert!(!w.offers_cone());
+    w.bag.selected = 2;
+    assert!(w.offers_cone());
+    let gift = Picked::Treat(Stack::new(Item::MUSHROOM, 1));
+    let cones = w.plants[home].fruit;
+    assert_eq!(w.pick_plant(home), gift);
+    assert_eq!(w.plants[home].fruit, cones);
+    assert_eq!(w.pick_plant(home), Picked::Busy);
+    assert_eq!(w.bag.selected_stack().count, 2);
+    assert_eq!(w.bag.count_of(Item::MUSHROOM), 1);
+    // Белка на соседней ели не отдыхает. Своими запасами делится и при пустой кроне.
+    w.plants[other].fruit = 0;
+    assert_eq!(w.pick_plant(other), gift);
+    w.clock.seconds = 45. - STEP;
+    let before = w.bag.slots;
+    assert_eq!(w.pick_plant(home), Picked::Busy);
+    assert_eq!(w.bag.slots, before);
+    w.clock.seconds = 45.;
+    assert_eq!(w.pick_plant(home), gift);
+    assert!(!w.offers_cone());
+    assert_eq!(w.bag.count_of(Item::MUSHROOM), 3);
+}
+
+#[test]
+fn a_full_bag_drops_the_gift_and_an_empty_stack_just_shakes_the_tree() {
+    let (mut w, home) = squirrel_forest();
+    w.bag.slots.fill(Stack::new(Item::STONE, 1));
+    w.bag.slots[0] = Stack::new(Item::SEED_SPRUCE, 2);
+    let gift = Stack::new(Item::MUSHROOM, 1);
+    assert_eq!(w.pick_plant(home), Picked::Treat(gift));
+    assert_eq!(w.bag.selected_stack().count, 1);
+    assert_eq!(w.bag.count_of(Item::MUSHROOM), 0);
+    assert_eq!(w.drops.list.len(), 1);
+    let drop = &w.drops.list[0];
+    assert_eq!((drop.stack, drop.position), (gift, w.hero.position));
+    // В выбранной ячейке остался только номер предмета. Шишку из другой не тратим.
+    w.bag.selected = 1;
+    w.bag.slots[1] = Stack {
+        item: Item::SEED_SPRUCE,
+        ..Stack::EMPTY
+    };
+    assert!(!w.offers_cone());
+    let fruit = Picked::Fruit(Stack::new(Item::SEED_SPRUCE, 2));
+    assert_eq!(w.pick_plant(home), fruit);
+    assert_eq!(w.plants[home].fruit, 1);
+    assert_eq!(fallen(&w, Item::SEED_SPRUCE), 3);
+}
+
 #[test]
 fn night_brings_back_ore_and_trees() {
     let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
