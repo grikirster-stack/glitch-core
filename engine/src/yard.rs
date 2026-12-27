@@ -3,11 +3,12 @@
 use crate::{
     body::{center, TILE},
     math::Vec2,
+    state::State,
     terrain::{HEIGHT, WIDTH},
     world::GameWorld,
     worldgen::Cell,
 };
-use alloc::string::String;
+use alloc::{format, string::String};
 
 pub const NAME: &str = "Пушок-сосед";
 pub const BELL_WAKE: &str = "Мур? Кто звонит? А, это ты! Залезай ко мне на крыльцо по лиане!";
@@ -16,7 +17,15 @@ const PERCH_EVERY: f64 = 0.5;
 const NOTICE: f64 = 72.0;
 const NAME_DIST: f64 = 64.0;
 const DOZE_AFTER: f64 = 6.0;
-const SAY_TIME: f64 = 8.0;
+pub const GONE: &str = "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся.";
+pub const BACK: &str = "Пушок-сосед вернулся на Большое дерево!";
+
+/// Такая же подпись, как у реплик Мурграда (Village.note_pack).
+pub fn note(line: &str) -> String {
+    format!("{NAME}: {line}")
+}
+
+pub const SAY_TIME: f64 = 8.0;
 
 /// Весь двор пропадает, когда разбирают опоры Большого дерева.
 pub fn visible(world: &GameWorld) -> bool {
@@ -73,14 +82,16 @@ pub fn perch(home: Cell, solid: impl Fn(Cell) -> bool) -> Cell {
     home
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Neighbour {
     pub pos: Vec2,
     pub facing: i32,
     pub breath: f64,
     pub awake: bool,
     pub show_name: bool,
-    pub marker: &'static str,
+    /// Кому принадлежит ответ, пока его ещё читают.
+    pub(crate) answers: Option<i64>,
+    pub(crate) tip: u8,
     pub say: String,
     pub say_t: f64,
     pub rings: u32,
@@ -96,7 +107,8 @@ impl Neighbour {
             breath: 0.0,
             awake: false,
             show_name: false,
-            marker: "!",
+            answers: None,
+            tip: 0,
             say: String::new(),
             say_t: 0.0,
             rings: 0,
@@ -110,6 +122,13 @@ impl Neighbour {
         self.doze_t = 0.0;
     }
 
+    pub(crate) fn answer(&mut self, line: String, uid: i64) {
+        self.wake();
+        self.answers = Some(uid);
+        self.say = line;
+        self.say_t = SAY_TIME;
+    }
+
     /// Повторный звон снова качает колокольчик, но не продлевает реплику.
     /// true — Пушок ответил и строку стоит показать у героя.
     pub fn ring(&mut self, stands: bool) -> bool {
@@ -118,6 +137,7 @@ impl Neighbour {
             return false;
         }
         self.wake();
+        self.answers = None;
         self.say = BELL_WAKE.into();
         self.say_t = SAY_TIME;
         true

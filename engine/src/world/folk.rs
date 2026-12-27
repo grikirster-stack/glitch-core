@@ -35,10 +35,10 @@ const VILLAGER_SPEED: f64 = 26.0;
 const NOTICE: f64 = 120.0;
 const NAMED: f64 = 64.0;
 /// До жителя достаёт клавиша E. У двери домика она — двери.
-const TALK: f64 = 46.0;
+pub(super) const TALK: f64 = 46.0;
 /// Сколько секунд висит облачко и сколько из них его не сменит новое нажатие.
 pub const SAY: f64 = 7.0;
-const READING: f64 = 3.0;
+pub(super) const READING: f64 = 3.0;
 /// Как часто житель проверяет, что у героя в рюкзаке.
 const MARK_PERIOD: f64 = 0.25;
 
@@ -613,6 +613,15 @@ impl GameWorld {
             .filter(|_| self.house_near().is_none())
     }
 
+    /// Начав беседу с другим котиком, к предыдущему можно вернуться без задержки.
+    pub(super) fn end_conversation(&mut self) {
+        let other = |&uid: &i64| uid != self.uid;
+        for villager in &mut self.villagers {
+            villager.answers = villager.answers.filter(other);
+        }
+        self.neighbour.answers = self.neighbour.answers.filter(other);
+    }
+
     /// Заговорить с жителем. `None` — он только что ответил, и ответ ещё читают.
     pub fn talk_to(&mut self, npc: usize) -> Option<Reply> {
         let me = self.uid;
@@ -622,9 +631,7 @@ impl GameWorld {
             return None;
         }
         let (words, talk) = self.hear_out(npc);
-        for villager in &mut self.villagers {
-            villager.answers = villager.answers.filter(|&uid| uid != me);
-        }
+        self.end_conversation();
         self.villagers[npc].answer(words, me);
         Some(Reply::Talked(talk))
     }
