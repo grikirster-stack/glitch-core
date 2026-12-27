@@ -129,7 +129,7 @@ impl Cells {
             self.show_water(i);
             self.wake_water(i, [UP, LEFT, RIGHT, DOWN]);
         }
-        self.push_water_out(i, amount - added);
+        self.push_water_out(i, amount - added, |_, _, _| {});
         // Лава рядом отвечает сразу, пока вода не растеклась.
         for lava in [DOWN, LEFT, RIGHT, UP]
             .into_iter()
@@ -144,7 +144,12 @@ impl Cells {
 
     /// Раздаёт воду связанному водоёму: доливает неполные клетки, у поверхности
     /// переходит в пустые. Пропадает она, только если вокруг сплошной камень.
-    pub(super) fn push_water_out(&mut self, start: usize, mut amount: i32) {
+    pub(super) fn push_water_out(
+        &mut self,
+        start: usize,
+        mut amount: i32,
+        mut pushed_to: impl FnMut(usize, u8, u8),
+    ) {
         if amount <= 0 {
             return;
         }
@@ -170,6 +175,7 @@ impl Cells {
                 }
                 let added = amount.min(i32::from(WATER_FULL - self.water[next]));
                 if added > 0 {
+                    pushed_to(next, tile, self.water[next]);
                     self.water[next] += added as u8;
                     amount -= added;
                     self.show_water(next);

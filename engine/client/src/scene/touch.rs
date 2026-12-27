@@ -344,7 +344,7 @@ impl Scene {
     pub fn drop_fingers(&mut self) {
         self.fingers.drop_all();
         if let Some(editor) = &mut self.editor {
-            editor.release_all();
+            editor.release_all(&self.world);
         }
     }
 
