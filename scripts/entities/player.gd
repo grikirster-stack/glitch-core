@@ -5671,6 +5671,14 @@ func _handle_input(dt: float) -> void:
 		task_progress = 0.0
 		_sleep_input()
 		return
+	# Ноты и выбор собеседника у линзы не должны заодно менять слот
+	# и звать хозяина дома. Прокси других игроков читают свой ввод.
+	if house != null and UI.telescope != null and UI.telescope.visible and UI.telescope.player == self:
+		_drop_world_aim()
+		_use_veto(_mouse_raw(MOUSE_BUTTON_RIGHT))
+		_e_prev = _key(KEY_E)
+		task_progress = 0.0
+		return
 	# Выбор слота хотбара. Клавиши 1–0 всегда читаются (пакет ввода несёт 10 бит),
 	# но ячейки за hotbar_size не выбираются: при хотбаре 6 цифры 7–0 ничего не делают (#161).
 	# У прокси хоста слот приходит пакетом ввода (NetPlayers._on_input), цифры в его шве
