@@ -231,7 +231,7 @@ impl GameWorld {
                 Some(passed) => {
                     let passed = passed + left;
                     left = passed - GAP;
-                    feast.rest = Some(passed).filter(|_| left < 0.);
+                    feast.rest = (left < 0.).then_some(passed);
                 }
             }
         }
