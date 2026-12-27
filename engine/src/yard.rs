@@ -5,7 +5,7 @@ use crate::{
     math::Vec2,
     state::State,
     terrain::{HEIGHT, WIDTH},
-    world::GameWorld,
+    world::{GameWorld, Spell},
     worldgen::Cell,
 };
 use alloc::{format, string::String};
@@ -95,6 +95,7 @@ pub struct Neighbour {
     pub say: String,
     pub say_t: f64,
     pub rings: u32,
+    pub spell: Option<Spell>,
     perch_t: f64,
     doze_t: f64,
 }
@@ -112,6 +113,7 @@ impl Neighbour {
             say: String::new(),
             say_t: 0.0,
             rings: 0,
+            spell: None,
             perch_t: 0.0,
             doze_t: 0.0,
         }
@@ -122,9 +124,9 @@ impl Neighbour {
         self.doze_t = 0.0;
     }
 
-    pub(crate) fn answer(&mut self, line: String, uid: i64) {
+    pub(crate) fn speak(&mut self, line: String, uid: Option<i64>) {
         self.wake();
-        self.answers = Some(uid);
+        self.answers = uid;
         self.say = line;
         self.say_t = SAY_TIME;
     }
@@ -136,10 +138,7 @@ impl Neighbour {
         if !stands || self.say_t > 0.0 {
             return false;
         }
-        self.wake();
-        self.answers = None;
-        self.say = BELL_WAKE.into();
-        self.say_t = SAY_TIME;
+        self.speak(BELL_WAKE.into(), None);
         true
     }
 

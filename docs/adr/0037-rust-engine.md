@@ -174,13 +174,12 @@ Rust позволяет явно управлять размещением и в
 | Что | Где в `scripts/` | Строк |
 |---|---|---:|
 | **Мир** | | |
-| Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce` | 4 117 |
+| Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
 | Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
 | Большой червь, свои черви и их рейсы | `entities/giant_worm`, `machines/worm_*`, `world/worm_*` | 2 918 |
 | Большой Мур, странные котики, котята и козы | `entities/giant_cat`, `strange_folk`, `kitten`, `mountain_goats` | 2 337 |
 | Мячик, ворота и кольцо | `entities/toy_ball`, `entities/ball_chaser`, `machines/toy_*` | 1 697 |
-| Двор у Большого дерева | `entities/yard_*`, `world/pond_practice` | 654 |
 | Реакции котика, луч копки и кирка-коготь в лапе | `core/cat_reactions`, `cat_static`, `cat_mood`, `player.gd` | 407 |
 | Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
@@ -192,6 +191,10 @@ Rust позволяет явно управлять размещением и в
 | Ателье | `core/atelier`, `ui/atelier_editor` | 1 908 |
 | Готовые миры и мир дня | `world/world_pack`, `core/daily_world` | 1 858 |
 | Перевод | `core/tr` | 444 |
+
+Обычный двор у Большого дерева перенесён. Для ярмарки ещё нужны учебный пруд Снежка,
+вывеска и обмен с Пушком. Подарок у колокольчика и подсказка Пушка про зайчика относятся
+к сюжету «Кто стучит?».
 
 Мелочи к М5: уведомления, карточка рассвета, история сохранений, проверка обновлений, переезд папки
 данных и запись прогона.
