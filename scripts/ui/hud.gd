@@ -690,8 +690,10 @@ var tracker_detail: String = ""
 ## Глава кампании (ADR-004): остальные задачи этапа. Карточка их не перечисляет.
 var mission_lines: Array[String] = []
 ## Карточка «Сейчас»: одна невыполненная цель. card_text — ≤ 6 слов; card_icon —
-## IDs.I или −1 (пиктограмма этапа); card_at — мировая точка или INF.
+## IDs.I, −1 (пиктограмма этапа) или ICON_LETTER; card_at — мировая точка или INF.
 var card_text: String = ""
+## Вместо значка вещи — конверт, такой же, как над терминалом с письмом (LetterMarks): что искать, видно без слов.
+const ICON_LETTER: int = -2
 ## Карточка зовёт сделать вещь («Сделай горелку»): тап по ней открывает рецепт.
 var _card_recipe: bool = false
 var _card_make: int = 0        ## чей рецепт открыть тапом (0 — предмета на карточке)
@@ -7502,6 +7504,13 @@ func _card_width() -> float:
 	return 8.0 + _card_icon() + 12.0 + tw + 12.0
 
 
+## Картинка цели — на карточке и у стрелки: вещь или конверт. null — пиктограмма этапа.
+func _card_picture() -> ImageTexture:
+	if card_icon == ICON_LETTER:
+		return LetterMarks.picture()
+	return DB.item_texture(card_icon) if card_icon >= 0 else null
+
+
 func _voyage_caption() -> String:
 	if _card_board != "":
 		return device_words(tr("Нажми [J] или на карточку"))
@@ -7591,11 +7600,10 @@ func _draw_card(font: Font) -> void:
 		else:
 			icon_r = Rect2(r.position + Vector2(8.0, 8.0), Vector2(CARD_ICON, CARD_ICON))
 		draw_rect(icon_r, C_PLATE_HI)
-		if card_icon >= 0:
-			var tex: ImageTexture = DB.item_texture(card_icon)
-			if tex:
-				draw_texture_rect(tex, icon_r.grow(-4.0), false)
-		else:
+		var tex: ImageTexture = _card_picture()
+		if tex:
+			draw_texture_rect(tex, icon_r.grow(-4.0), false)
+		elif card_icon < 0:
 			_draw_stage_glyph(icon_r, tracker_stage)
 		tx = icon_r.end.x + (float(_lay.get("card_pad", CARD_LINE_PAD)) if line else (12.0 if touch else 8.0))
 	var ft: int = int(_lay.get("card_font", _card_title_font()))
@@ -7708,7 +7716,7 @@ func _draw_card_arrow() -> void:
 	var label: String = "%d" % dist
 	var fs: int = UI.FONT["body"]
 	# Значок цели рядом с числом: «до брёвен 29 шагов», а не просто «29» в рамке.
-	var tex: ImageTexture = DB.item_texture(card_icon) if card_icon >= 0 else null
+	var tex: ImageTexture = _card_picture()
 	var num_w: float = maxf(box, _tw(label, fs) + 8.0)
 	var bw: float = num_w + (CARD_ARROW_ICON + 6.0 if tex != null else 0.0)
 	var br: Rect2 = Rect2(tip - Vector2(bw, box) * 0.5, Vector2(bw, box))

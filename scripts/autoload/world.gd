@@ -7068,7 +7068,8 @@ func net_take_dirty() -> Dictionary:
 
 
 ## Клиент: тайлы из батча хоста. Шлюз открывается/закрывается своим путём (картинка
-## и звук, без пересчёта пути и света) — как у хоста.
+## и звук, без пересчёта пути и света) — как у хоста. Терминал прочли — хост вычеркнул его сам, а сюда приходит
+## только клетка: без нас он оставался бы непрочитанным до нового снимка, и E, миникарта и карточка звали бы к нему.
 func net_apply_tiles(idx: PackedInt32Array, val: PackedByteArray) -> void:
 	var n: int = W * H
 	for k in idx.size():
@@ -7086,6 +7087,8 @@ func net_apply_tiles(idx: PackedInt32Array, val: PackedByteArray) -> void:
 		if lock_old and lock_new:
 			_set_airlock(Vector2i(x, y), id == IDs.T.AIRLOCK_OPEN)
 		else:
+			if old == IDs.T.TERMINAL:
+				terminals.erase(Vector2i(x, y))
 			set_tile(x, y, id)
 
 

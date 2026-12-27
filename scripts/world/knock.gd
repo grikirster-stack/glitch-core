@@ -322,7 +322,6 @@ static func _deep(p) -> bool:
 func diary_cell() -> Vector2i:
 	if state >= St.CALLED and enabled() and World.yard_stands() and not Tech.is_chapter_read(DIARY):
 		for c in World.terminals:
-			# У клиента прочитанный терминал остаётся в списке до снимка — верим клетке.
 			if int(World.terminal_chapters.get(c, -1)) == DIARY and World.get_tile_v(c) == IDs.T.TERMINAL:
 				return c
 	return Vector2i(-1, -1)

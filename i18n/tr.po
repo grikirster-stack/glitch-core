@@ -18785,6 +18785,7 @@ msgstr "Boşluk — dışarı atla"
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
 #: scripts/world/knock.gd
+#: scripts/world/letter_goal.gd
 msgid "Прочитай терминал"
 msgstr "Bir terminal oku"
 
@@ -20616,8 +20617,8 @@ msgid "Это отправляют почтовой ракетой: заказ �
 msgstr "Bunu posta roketi götürür: dünyanın siparişi onun panosunda belirir."
 
 #: scripts/ui/journal_panel.gd
-msgid "Этот кусочек — в терминале края «%s»."
-msgstr "Bu parça “%s” diyarındaki bir terminalde."
+msgid "Этот кусочек — в терминале края «%s»: у лагеря или в старой мастерской под землёй."
+msgstr "Bu parça “%s” diyarındaki bir terminalde: kampın yanında ya da yer altındaki eski bir atölyede."
 
 #: scripts/ui/journal_panel.gd
 msgid "Яблоко отложено. Забери за %d колоска без ремонта."
@@ -27491,6 +27492,20 @@ msgstr "Ben çalmadım, gerçekten! Aşağıdan biri tıklıyor. Sen de ona zill
 #: scripts/world/knock.gd
 msgid "новое за рощей: {what}"
 msgstr "korunun arkasında yeni: {what}"
+
+#: scripts/world/letter_goal.gd
+msgid "Найди кусочек письма"
+msgstr "Mektubun bir parçasını bul"
+
+#. карточкой, в одну плашку: лучше не длиннее 58 знаков
+#: scripts/world/letter_goal.gd
+msgid "Письмо Первой семёрки · над терминалом — конверт"
+msgstr "İlk Yedi'nin mektubu · terminalin üstünde bir zarf"
+
+#. то же, но терминал под землёй, в старой мастерской; {n} — сколько клеток вглубь
+#: scripts/world/letter_goal.gd
+msgid "Старая мастерская под землёй, глубина {n} · ищи конверт"
+msgstr "Yer altında eski atölye, derinlik {n} · zarfı ara"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."
