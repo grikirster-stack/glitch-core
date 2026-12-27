@@ -46,6 +46,20 @@ impl Udp {
     }
 }
 
+/// Адрес, каким его называют друзьям: порт игры опускаем.
+pub fn spell(at: SocketAddr) -> String {
+    match at.port() {
+        PORT => at.ip().to_string(),
+        _ => at.to_string(),
+    }
+}
+
+/// Адрес, который набрал друг: с портом или без него.
+pub fn parse(typed: &str) -> Option<SocketAddr> {
+    let home = typed.parse().map(|ip: Ipv4Addr| (ip, PORT).into());
+    home.or_else(|_| typed.parse().map(SocketAddr::V4)).ok()
+}
+
 /// Адрес этого устройства в домашней сети. Туда ничего не шлём: система сама скажет, с какого адреса пошёл
 /// бы пакет.
 pub fn own_address() -> Option<Ipv4Addr> {

@@ -79,6 +79,13 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// Адрес друга — первым в списке последних.
+    pub fn remember_ip(&mut self, address: String) {
+        self.recent_ips.retain(|old| *old != address);
+        self.recent_ips.insert(0, address);
+        self.recent_ips.truncate(RECENT_IPS_MAX);
+    }
+
     /// Файл мог оборваться посреди записи. Тогда игра сначала пробует соседний
     /// `profile.cfg.tmp`, а без него берёт из испорченного файла поля до места обрыва.
     pub fn read(config: &ConfigFile) -> Self {

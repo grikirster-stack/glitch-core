@@ -76,7 +76,7 @@ impl ConfigFile {
     }
 
     /// Файл, каким его записал бы Godot. Умеет то, из чего состоят настройки: числа, «да»
-    /// и «нет», строки и словари. Поле другого вида при чтении пропадёт.
+    /// и «нет», строки, их списки и словари. Поле другого вида при чтении пропадёт.
     pub fn text(&self) -> String {
         let mut text = String::new();
         let mut written: Vec<&str> = Vec::new();
@@ -95,14 +95,20 @@ impl ConfigFile {
     }
 }
 
+fn quoted(text: &str) -> String {
+    let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{text}\"")
+}
+
 fn literal(value: &Variant) -> String {
     match value {
         Variant::Bool(value) => format!("{value}"),
         Variant::Int(value) => format!("{value}"),
         Variant::Float(value) => format!("{value:?}"),
-        Variant::String(text) => {
-            let text = text.replace('\\', "\\\\").replace('"', "\\\"");
-            format!("\"{text}\"")
+        Variant::String(text) => quoted(text),
+        Variant::PackedStringArray(texts) => {
+            let texts: Vec<_> = texts.iter().map(|text| quoted(text)).collect();
+            format!("PackedStringArray({})", texts.join(", "))
         }
         Variant::Dictionary(Dictionary(fields)) if fields.is_empty() => "{}".into(),
         Variant::Dictionary(Dictionary(fields)) => {

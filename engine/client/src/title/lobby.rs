@@ -2,8 +2,10 @@
 use super::{button, centered, panel, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT};
 use crate::{atlas, render::Canvas, text, Action};
 use mur_glitch_core::world::{GameWorld, Guest, Input};
-use mur_glitch_net::{own_address, End, Found, Next, Refusal, Search, Status, Udp, Visit, Wire, PORT};
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use mur_glitch_net::{
+    own_address, parse, End, Found, Next, Refusal, Search, Status, Udp, Visit, Wire,
+};
+use std::net::SocketAddr;
 
 /// Миров на странице. Дома столько разом и не откроют.
 const ROWS: usize = 4;
@@ -36,6 +38,8 @@ pub(crate) enum Plea {
 #[derive(Default)]
 pub(crate) struct Lobby {
     search: Option<Search>,
+    /// У какого друга играли в прошлый раз.
+    recent: Option<String>,
     /// Адрес, который набирают.
     typed: Option<String>,
     /// Мир, в который стучимся.
@@ -66,16 +70,9 @@ fn words(found: &Found) -> (String, String) {
     (about.title.clone(), format!("{place} · {who}"))
 }
 
-/// Адрес с портом или без него.
-fn parse(typed: &str) -> Option<SocketAddr> {
-    let ip = typed.parse::<Ipv4Addr>();
-    let ip = ip.map(|ip| SocketAddrV4::new(ip, PORT));
-    ip.or_else(|_| typed.parse()).ok().map(SocketAddr::V4)
-}
-
 impl Lobby {
     /// Открыть страницу и искать миры. С `end` — рассказать, чем кончилась прошлая игра.
-    pub fn open(end: Option<End>) -> Self {
+    pub fn open(end: Option<End>, recent: Option<String>) -> Self {
         let wire = Udp::anywhere().ok();
         let told = match (end, &wire) {
             (Some(end), _) => why(end),
@@ -84,6 +81,7 @@ impl Lobby {
         };
         Self {
             search: wire.map(|wire| Search::new(Box::new(wire))),
+            recent,
             told: told.into(),
             ..Self::default()
         }
@@ -196,9 +194,12 @@ impl Lobby {
             Spot::Host => return Some(Plea::Host),
             Spot::Address => {
                 // Адреса дома отличаются только последним числом.
-                let own = own_address().map(|own| own.to_string());
-                let home = own.and_then(|own| Some(own.rsplit_once('.')?.0.to_owned() + "."));
-                (self.typed, self.focus) = (Some(home.unwrap_or_default()), 0);
+                let home = || {
+                    let own = own_address()?.to_string();
+                    Some(own.rsplit_once('.')?.0.to_owned() + ".")
+                };
+                let typed = self.recent.clone().or_else(home);
+                (self.typed, self.focus) = (Some(typed.unwrap_or_default()), 0);
             }
             Spot::Digit(digit) => {
                 const LONGEST: usize = "255.255.255.255:65535".len();
@@ -331,8 +332,13 @@ mod tests {
 
     #[test]
     fn an_address_is_typed_with_fingers_keys_and_arrows() {
-        let mut lobby = Lobby::default();
+        let mut lobby = Lobby {
+            recent: Some("192.168.1.5".into()),
+            ..Lobby::default()
+        };
         assert_eq!(lobby.press(Spot::Address), None);
+        let last = "192.168.1.5:24662".parse().unwrap();
+        assert_eq!(lobby.press(Spot::Go), Some(Plea::Knock(last)));
         lobby.typed = Some(String::new());
         for letter in "10,0.0.x7".chars() {
             assert_eq!(lobby.type_char(letter), None);

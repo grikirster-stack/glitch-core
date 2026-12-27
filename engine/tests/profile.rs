@@ -74,6 +74,34 @@ fn rental_choice_only_accepts_whole_numbers_from_the_settings_menu() {
 }
 
 #[test]
+fn the_last_friend_comes_first_and_the_file_keeps_him() {
+    let config = ConfigFile::parse(FILE).unwrap();
+    let mut profile = Profile::read(&config);
+    profile.remember_ip("192.168.1.5:24643".into());
+    assert_eq!(
+        profile.recent_ips,
+        strings(&["192.168.1.5:24643", "10.0.0.7"])
+    );
+    for last in 0..20 {
+        profile.remember_ip(format!("10.0.1.{last}"));
+    }
+    assert_eq!(
+        (profile.recent_ips.len(), &*profile.recent_ips[0]),
+        (8, "10.0.1.19")
+    );
+    let mut config = ConfigFile::default();
+    let friends = Variant::PackedStringArray(profile.recent_ips.clone());
+    config.set("net", "recent_ips", friends);
+    config.set(
+        "net",
+        "odd",
+        Variant::PackedStringArray(strings(&["а \"б\" \\", ""])),
+    );
+    config.set("net", "none", Variant::PackedStringArray(Vec::new()));
+    assert_eq!(ConfigFile::parse(config.text().as_bytes()), Ok(config));
+}
+
+#[test]
 fn torn_file_keeps_everything_before_the_break() {
     let full = ConfigFile::parse(FILE).unwrap();
     for cut in 0..FILE.len() {

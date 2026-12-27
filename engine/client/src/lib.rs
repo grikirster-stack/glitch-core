@@ -23,10 +23,11 @@ use meter::Meter;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
+use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::{save, GameWorld, Guest};
-use mur_glitch_net::{Udp, Visit};
+use mur_glitch_net::{spell, Udp, Visit};
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
@@ -645,6 +646,10 @@ impl App {
 
     /// Мир друга пришёл: играем в нём.
     fn visit(&mut self, mut world: GameWorld, visit: Visit) {
+        self.profile.remember_ip(spell(visit.host()));
+        let friends = Variant::PackedStringArray(self.profile.recent_ips.clone());
+        // Не записалось — наберут заново.
+        let _ = worlds::set(&self.worlds, "net", "recent_ips", friends);
         let seat = world.seat_of(visit.uid()).unwrap_or(0);
         world.pass_turn(seat);
         self.show_world(world, None);

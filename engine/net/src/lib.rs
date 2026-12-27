@@ -26,7 +26,7 @@ pub use link::{Link, Next};
 pub use packet::{About, Refusal};
 pub use search::{Found, Search};
 pub use visit::{End, Status, Visit};
-pub use wire::{own_address, Traffic, Udp, Wire};
+pub use wire::{own_address, parse, spell, Traffic, Udp, Wire};
 
 // `#[derive(State)]` ищет его в корне крейта.
 use mur_glitch_core::state;

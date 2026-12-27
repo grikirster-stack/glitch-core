@@ -127,7 +127,13 @@ fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
         let area @ [left, top, w, h] = area(STAGE, phone);
         let at = |x: i32, y: i32| (top + y) as usize * crate::WIDTH + (left + x) as usize;
         let show = |pixels: &mut [u32], world: &GameWorld| {
-            draw(&mut Canvas::new(pixels, STAGE.size), world, &map, &friend, area);
+            draw(
+                &mut Canvas::new(pixels, STAGE.size),
+                world,
+                &map,
+                &friend,
+                area,
+            );
         };
         pixels.fill(0);
         world.clock.pace = Pace::Game;

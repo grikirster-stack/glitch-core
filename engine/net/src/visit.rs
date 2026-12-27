@@ -287,6 +287,10 @@ impl Visit {
         self.me.uid
     }
 
+    pub fn host(&self) -> SocketAddr {
+        self.host
+    }
+
     pub fn status(&self) -> Status {
         match self.stage {
             Stage::Knocking => Status::Knocking,

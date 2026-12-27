@@ -82,7 +82,9 @@ impl GameWorld {
 
     /// То же, что посчитают лапы в [`paws::Land::dig_target`], но мира они ещё не трогают.
     fn dig_target(&self, hero: &Hero, at: Vec2) -> Option<paws::Cell> {
-        let (space, built) = (self.space(), |x, y| self.building_at(Cell { x, y }).is_some());
+        let (space, built) = (self.space(), |x, y| {
+            self.building_at(Cell { x, y }).is_some()
+        });
         let hit @ (x, y) = paws::first_hit(&space, hero, at, built)?;
         let is_free = self.is_workshop() || !self.land.is_protected(x, y);
         (is_free && paws::breaks(&space, hit)).then_some(hit)

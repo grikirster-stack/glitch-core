@@ -1,12 +1,7 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
 use super::*;
 use crate::{Action, App};
-use mur_glitch_core::{
-    catalog::Tile,
-    inventory::Stack,
-    terrain::Biome,
-    world::Slot,
-};
+use mur_glitch_core::{catalog::Tile, inventory::Stack, terrain::Biome, world::Slot};
 use mur_glitch_net::{
     ether::{Air, Ether},
     PORT,
@@ -156,7 +151,9 @@ fn a_guest_uses_his_bag_and_everyone_keeps_the_same_world() {
     duo.live(20);
     let kit = duo.guest.scene().world.bag.slots[0];
     assert_ne!(kit, Stack::EMPTY);
-    duo.guest.scene().ask(Command::ThrowFrom(Slot::Bag(0), 1000));
+    duo.guest
+        .scene()
+        .ask(Command::ThrowFrom(Slot::Bag(0), 1000));
     // Мир ещё не знает.
     assert_eq!(duo.guest.scene().world.bag.slots[0], kit);
     duo.live(20);

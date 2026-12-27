@@ -11,7 +11,7 @@ use mur_glitch_core::{
     paws,
     world::{Command, Crossing, Foresight, GameWorld, Input, Turn},
 };
-use mur_glitch_net::{own_address, End, Host, Link, Next, Refusal, Status, Visit, Wire};
+use mur_glitch_net::{own_address, spell, End, Host, Link, Next, Refusal, Status, Visit, Wire};
 
 /// Столько шагов пробуем вернуться к хозяину, который пропал.
 const PATIENCE: u32 = 60 * 60;
@@ -79,13 +79,9 @@ impl Scene {
             "" => format!("Мир котика {nick}"),
             title => title.into(),
         };
-        let own = own_address().map_or(String::new(), |own| own.to_string());
-        let address = match port {
-            mur_glitch_net::PORT => own,
-            port => format!("{own}:{port}"),
-        };
+        let own = own_address().map(|own| spell((own, port).into()));
         let link = Link::Host(Host::new(wire, &title, &nick));
-        self.party = Some(Party::new(link, address));
+        self.party = Some(Party::new(link, own.unwrap_or_default()));
         self.say("Мир открыт. Друзья жмут «Играть вместе»");
     }
 

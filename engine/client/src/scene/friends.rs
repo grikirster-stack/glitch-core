@@ -142,7 +142,8 @@ impl Scene {
     pub(super) fn draw_nicks(&self, sketch: &mut Canvas, frame: Rect) {
         let near = frame.grow(SHADE);
         let friends = self.near_friends();
-        let friends = friends.map(|friend| (friend.hero.position, friend.nick.as_str(), friend.look));
+        let friends =
+            friends.map(|friend| (friend.hero.position, friend.nick.as_str(), friend.look));
         let outside = self.indoors.is_none().then_some(&self.world.phantoms);
         let fakes = outside.into_iter().flatten().filter_map(|shade| {
             let (nick, look) = self.masked(shade)?;
