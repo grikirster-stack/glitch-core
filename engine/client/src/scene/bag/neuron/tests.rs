@@ -148,7 +148,15 @@ fn every_button_can_be_reached_from_every_other_after_rotation() {
             let (_, n, layout) = scene.neuron_layout().unwrap();
             let keys = layout.buttons(&n);
             assert_eq!(keys.len(), 12);
-            for &(_, area) in &keys {
+            for (index, &(_, area)) in keys.iter().enumerate() {
+                let Area(x, y, w, h) = area;
+                for &(_, Area(a, b, u, v)) in &keys[..index] {
+                    assert!(
+                        x + w <= a || a + u <= x || y + h <= b || b + v <= y,
+                        "Кнопки пересекаются в кадре {size:?}, выход {}",
+                        n.dir
+                    );
+                }
                 let mut seen = vec![area.middle()];
                 for i in 0..keys.len() {
                     let Some(&from) = seen.get(i) else { break };

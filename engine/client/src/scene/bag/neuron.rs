@@ -25,6 +25,9 @@ const EDGE: u32 = 0x9e85e6;
 const LIT: u32 = 0xffda6e;
 const FIRE: u32 = 0x80e6d1;
 const OFF: u32 = 0x545566;
+/// Расстояние от центра схемы до веса по каждой оси. Между кнопками соседних
+/// граней остаётся зазор, в том числе у углов.
+const WEIGHT: (i32, i32) = (82, 63);
 const MINUS: u32 = 0xff7760;
 const HELP: &str =
     "Ошибся нейрон? Нажми, как было надо. Веса горящих входов и порог сдвинутся на 1.";
@@ -77,8 +80,8 @@ impl Layout {
         for side in n.input_sides() {
             let (dx, dy) = STEPS[side];
             for sign in [-1, 1] {
-                let x = cx + 70 * dx + 46 * sign * dy.abs();
-                let y = cy + 63 * dy + 36 * sign * dx.abs();
+                let x = cx + WEIGHT.0 * dx + 44 * sign * dy.abs();
+                let y = cy + WEIGHT.1 * dy + 36 * sign * dx.abs();
                 keys.push((Some(Weight(side, sign)), Area(x - 17, y - 17, 34, 34)));
             }
         }
@@ -249,7 +252,7 @@ fn diagram(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
     for (side, &(dx, dy)) in STEPS[..4].iter().enumerate() {
         let out = side == n.dir;
         let light = if n.input_lit(side) { LIT } else { OFF };
-        let (a, b) = (x + dx * 103, y + dy * 96);
+        let (a, b) = (x + dx * 113, y + dy * 96);
         c.rect(
             x.min(a) - 2,
             y.min(b) - 2,
@@ -282,7 +285,7 @@ fn diagram(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
         for k in [9, 7, 5] {
             c.rect(a - k, b - (14 - k), k * 2 + 1, (14 - k) * 2 + 1, light);
         }
-        let (u, v) = (a + dx * 24, b + if dy < 0 { -15 } else { 15 });
+        let (u, v) = (a + dx * 21, b + if dy < 0 { -15 } else { 15 });
         label(
             c,
             Area(u - 22, v - 6, 44, 12),
@@ -298,7 +301,7 @@ fn diagram(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
         } else {
             TEXT
         };
-        let (u, v) = (x + dx * 70 - 20, y + dy * 63 - 14);
+        let (u, v) = (x + dx * WEIGHT.0 - 20, y + dy * WEIGHT.1 - 14);
         c.rect(u, v, 40, 28, CELL);
         c.border(u, v, 40, 28, ink);
         label(c, Area(u, v, 40, 28), 2, &signed(weight), ink);
