@@ -370,6 +370,16 @@ func hit(at: Vector2) -> bool:
 	return HIT.has_point(local) or choir.choice(local, preview) != Choir.NONE
 
 
+## Геймпад: пока котик примеряет имя, прицел достаёт до каждой головы и до рисунка формы. С берега до дальней —
+## девять клеток, а стик дальше лап крестик не ведёт (GamePad.AIM_FAR). Мышь и палец показывают куда угодно.
+const PAD_FAR := 216.0
+
+
+static func pad_far(p) -> float:
+	var echo: StarEcho = Game.star_echo
+	return PAD_FAR if is_instance_valid(echo) and p == Game.player and echo.preview != 0 else GamePad.AIM_FAR
+
+
 func _pointed(p) -> int:
 	# Граница голосов может проходить посреди клетки. Сохраняем точный
 	# выбор пальцем, иначе край головы иногда подтверждал имя вместо пробы.
