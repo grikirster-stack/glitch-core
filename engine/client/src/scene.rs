@@ -130,6 +130,7 @@ pub(crate) struct Scene {
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
     editor: Option<editor::Editor>,
+    pub(crate) sketches: mur_glitch_core::editor::sketches::Album,
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
@@ -274,6 +275,7 @@ impl Scene {
             gait: Gait::default(),
             camera: (0., 0.),
             editor: None,
+            sketches: Default::default(),
             shape: STAGE,
             device: Device::Keys,
             keys: Keymap::default(),
@@ -521,6 +523,9 @@ impl Scene {
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
         if self.editor.is_some() {
+            if !self.has_window() {
+                self.select_brush(slot);
+            }
             return;
         }
         let bag = &mut self.world.bag;
@@ -924,11 +929,12 @@ impl Scene {
             // Как и у пульта, положение кнопки зависит от вырезов экрана.
             let ([x, y, w, h], _) = self.editor_bar()[0];
             return format!(
-                "{state} view_x={} view_y={} walk_x={} walk_y={}",
+                "{state} view_x={} view_y={} walk_x={} walk_y={} {}",
                 at.x as i32,
                 at.y as i32,
                 x + w / 2,
-                y + h / 2
+                y + h / 2,
+                self.panel_summary()
             );
         }
         state

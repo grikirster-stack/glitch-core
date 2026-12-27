@@ -1,6 +1,6 @@
 use super::*;
 use crate::{scene::tests::terrace, Action, App, Device, Screen};
-use mur_glitch_core::{body::TILE, terrain, world::Pace};
+use mur_glitch_core::{body::TILE, catalog::Tile, terrain, world::Pace};
 use std::path::PathBuf;
 
 fn toggle(app: &mut App) {
@@ -23,6 +23,182 @@ fn workshop(name: &str, device: Device) -> (App, PathBuf) {
 
 fn camera(app: &App) -> &Camera {
     app.scene.as_ref().unwrap().editor_camera().unwrap()
+}
+
+// Те же координаты и видимый выбор, что получает проверка телефона.
+fn panel_value(app: &App, key: &str) -> i32 {
+    app.summary()
+        .split_whitespace()
+        .filter_map(|s| s.split_once('='))
+        .find(|&(name, _)| name == key)
+        .expect(key)
+        .1
+        .parse()
+        .unwrap()
+}
+
+fn point(app: &App, name: &str) -> (i32, i32) {
+    let axis = |suffix| panel_value(app, &format!("{name}_{suffix}"));
+    (axis('x'), axis('y'))
+}
+
+fn tap(app: &mut App, name: &str) {
+    let (x, y) = point(app, name);
+    app.pointer(0, x, y, true);
+    app.pointer(0, x, y, false);
+}
+
+#[test]
+fn keyboard_and_mouse_pick_a_brush_and_f5_keeps_it_after_restart() {
+    use mur_glitch_core::{editor::palette::Brush, world::save};
+    let dir = std::env::temp_dir().join(format!("mur-palette-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap().with_device(Device::Keys);
+    for action in [
+        Action::Atlas,
+        Action::WorkshopClock,
+        Action::Enter,
+        Action::Editor,
+    ] {
+        app.key(action, true);
+        app.key(action, false);
+    }
+    let key = |app: &mut App, vk| {
+        assert!(app.editor_key(vk, true));
+        app.editor_key(vk, false);
+    };
+    let slot = app.scene.as_ref().unwrap().world.bag.selected;
+    key(&mut app, b'P');
+    assert_eq!(panel_value(&app, "palette"), 0);
+    key(&mut app, b'P');
+    tap(&mut app, "ore");
+    tap(&mut app, "brush");
+    // Уголь уже есть в пятой ячейке. Медь займёт вторую.
+    assert_eq!(panel_value(&app, "quick"), 4);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::COAL_ORE.0));
+    key(&mut app, b'2');
+    let (x, y) = point(&app, "brush");
+    app.pointer(0, x + 34, y, true);
+    app.pointer(0, x + 34, y, false);
+    key(&mut app, 0xdd); // ] — следующий размер кисти.
+    key(&mut app, b'1');
+    tap(&mut app, "slot");
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::COPPER_ORE.0));
+    assert_eq!(app.scene.as_ref().unwrap().world.bag.selected, slot);
+    app.quick_save();
+    let saved = save::decode(&std::fs::read(&app.file).unwrap()).unwrap();
+    let state = saved.data.get("game").unwrap().get("editor").unwrap();
+    assert_eq!(state.int("sel", -1), 1);
+    assert_eq!(state.list("sizes")[0].as_int(), Some(3));
+    assert_eq!(state.list("quick")[1], Brush::Tile(Tile::COPPER_ORE).pair());
+    drop(app);
+    let mut app = App::open(&dir).unwrap().at_last_world();
+    app.key(Action::Enter, true);
+    app.key(Action::Enter, false);
+    toggle(&mut app);
+    assert_eq!(panel_value(&app, "quick"), 1);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::COPPER_ORE.0));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn swiping_scrolls_the_palette_and_only_a_tap_picks_and_folds_it() {
+    let (mut app, dir) = workshop("swipe", Device::Touch);
+    let view = |app: &App| (camera(app).center(), camera(app).target());
+    let before = view(&app);
+    assert_eq!(panel_value(&app, "palette"), 0);
+    tap(&mut app, "palette");
+    let (x, y) = point(&app, "brush");
+    app.pointer(7, x, y, true);
+    app.pointer(7, x, y - 44, true);
+    app.advance(17);
+    app.pointer(7, x, y - 44, false);
+    assert_eq!(panel_value(&app, "palette"), 1);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::STONE.0));
+    // После прокрутки на одну строку верхняя левая кисть — песок.
+    tap(&mut app, "brush");
+    app.advance(17);
+    assert_eq!(panel_value(&app, "palette"), 0);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::SAND.0));
+    assert_eq!(view(&app), before);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn cancelling_and_lifting_far_from_the_button_do_not_pick_a_brush() {
+    let (mut app, dir) = workshop("cancel", Device::Touch);
+    tap(&mut app, "palette");
+    tap(&mut app, "ore");
+    let (x, y) = point(&app, "brush");
+    app.pointer(7, x, y, true);
+    app.cancel_pointer(7);
+    app.pointer(7, x, y, false);
+    assert_eq!(panel_value(&app, "palette"), 1);
+    app.pointer(7, x, y, true);
+    app.pointer(7, x + 24, y, false);
+    assert_eq!(panel_value(&app, "palette"), 1);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::STONE.0));
+    tap(&mut app, "brush");
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::COAL_ORE.0));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn middle_click_samples_the_release_cell_but_a_drag_or_cancel_never_samples() {
+    let (mut app, dir) = workshop("middle", Device::Keys);
+    let cell = |app: &App, x| camera(app).cell_at(screen((x, 180)));
+    let x = (310..350)
+        .find(|&x| cell(&app, x) != cell(&app, x + 1))
+        .unwrap();
+    let (tx, ty) = cell(&app, x + 1);
+    let world = &mut app.scene.as_mut().unwrap().world;
+    world.set_tile(tx - 1, ty, Tile::GRASS.0);
+    world.set_tile(tx, ty, Tile::DIRT.0);
+    app.pointer(MIDDLE, x, 180, true);
+    app.pointer(MIDDLE, x + 1, 180, false);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::DIRT.0));
+    app.pointer(MIDDLE, x, 180, true);
+    app.cancel_pointer(MIDDLE);
+    app.pointer(MIDDLE, x, 180, true);
+    app.pointer(MIDDLE, x - 10, 180, true);
+    // Возвращаем камеру к прежнему месту. Это всё ещё перетаскивание.
+    app.pointer(MIDDLE, x, 180, true);
+    app.pointer(MIDDLE, x, 180, false);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::DIRT.0));
+    assert_eq!(cell(&app, x), (tx - 1, ty));
+    app.hover(x, 180);
+    assert!(app.editor_key(b'Q', true));
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::GRASS.0));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn controller_browses_ore_without_zooming_then_switches_quick_slots() {
+    use crate::{Button, Gamepad};
+    let (mut app, dir) = workshop("pad-palette", Device::Touch);
+    let before = (camera(&app).center(), camera(&app).target());
+    let press = |app: &mut App, button: Button| {
+        app.gamepad(Gamepad {
+            buttons: button.bit(),
+            ..Gamepad::default()
+        });
+        app.advance(17);
+        app.gamepad(Gamepad::default());
+    };
+    press(&mut app, Button::A);
+    assert_eq!(panel_value(&app, "palette"), 1);
+    press(&mut app, Button::RightShoulder);
+    assert_eq!(panel_value(&app, "tab"), 1);
+    press(&mut app, Button::Right);
+    press(&mut app, Button::A);
+    assert_eq!(panel_value(&app, "palette"), 0);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::COPPER_ORE.0));
+    press(&mut app, Button::Right);
+    assert_eq!(panel_value(&app, "quick"), 1);
+    assert_eq!(panel_value(&app, "tile"), i32::from(Tile::DIRT.0));
+    assert_eq!((camera(&app).center(), camera(&app).target()), before);
+    assert!(app.editor_key(b'1', true));
+    assert_eq!(app.device, Device::Touch);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

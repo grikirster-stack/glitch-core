@@ -1,0 +1,634 @@
+//! Палитра MapEditor. Ряд внизу, вкладки слева. Одни прямоугольники
+//! для рисунка и нажатий, включая поля экрана под вырезы.
+use super::{
+    button, hud, icons, inside, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT,
+    SECOND,
+};
+use crate::Button;
+use mur_glitch_core::{
+    editor::palette::{Brush, Palette, Tools},
+    world::GameWorld,
+    worldgen::Cell,
+};
+
+const COLS: usize = 4;
+const TABS: usize = 6;
+const GOLD: u32 = 0xffdb72;
+
+pub(super) struct Panel {
+    palette: Palette,
+    tools: Tools,
+    icons: icons::Icons,
+    pub(super) open: bool,
+    pub(super) sampling: bool,
+    tab: usize,
+    row: usize,
+    focus: usize,
+    swipe: Option<Swipe>,
+}
+
+struct Swipe {
+    finger: i32,
+    start: (i32, i32),
+    first_row: usize,
+    tap: Option<usize>,
+}
+
+impl Panel {
+    pub(super) fn new(scene: &Scene) -> Self {
+        let palette = Palette::new(&scene.world.catalog, scene.sketches.sketches());
+        let tools = scene.world.open_editor_tools(&palette);
+        let icons = icons::Icons::new(scene, &scene.sketches);
+        Self {
+            palette,
+            tools,
+            icons,
+            open: scene.device == Device::Keys,
+            sampling: false,
+            tab: 0,
+            row: 0,
+            focus: 0,
+            swipe: None,
+        }
+    }
+
+    pub(super) fn save(&self, world: &mut GameWorld) {
+        world.save_editor_tools(&self.tools, &self.palette);
+    }
+
+    pub(super) fn cancel(&mut self) {
+        self.swipe = None;
+        self.sampling = false;
+    }
+
+    fn set_tab(&mut self, tab: usize) {
+        self.cancel();
+        self.tab = tab;
+        self.focus = 0;
+        self.row = 0;
+    }
+
+    fn brushes(&self) -> &[Brush] {
+        &self.palette.tabs()[self.tab].brushes
+    }
+
+    fn take(&mut self, index: usize, collapse: bool) {
+        if let Some(&brush) = self.brushes().get(index) {
+            self.tools.pick(&self.palette, brush);
+            self.focus = index;
+            self.cancel();
+            self.open = !collapse;
+        }
+    }
+
+    fn select(&mut self, index: i64) {
+        self.cancel();
+        self.tools.select(&self.palette, index);
+    }
+
+    fn shift(&mut self, delta: i64) {
+        self.select((self.tools.selected() as i64 + delta).rem_euclid(9));
+    }
+}
+
+struct Layout {
+    quick: Area,
+    show: Area,
+    pipette: Area,
+    plate: Area,
+    side: i32,
+    tab_side: i32,
+    grid: i32,
+    rows: usize,
+    first: usize,
+    max_row: usize,
+}
+
+impl Layout {
+    fn new(scene: &Scene) -> Self {
+        let panel = &scene.editor.as_ref().unwrap().panel;
+        let [left, _, right, bottom] = scene.shape.insets;
+        let (w, h) = scene.shape.size;
+        let width = w - left - right - 16;
+        let thumb = if scene.by_touch() {
+            (44. * scene.shape.thumb).round() as i32
+        } else {
+            34
+        };
+        let q = thumb.min((width - 128) / 9).max(16);
+        let x = left + 8 + (width - 9 * q) / 2;
+        let y = h - bottom - 8 - q;
+        let quick = [x, y, 9 * q, q];
+        let show = [x - 64, y, 60, q];
+        let pipette = [x + 9 * q + 4, y, 60, q];
+        let ([_, ty, _, th], _) = scene.editor_bar()[0];
+        let top = ty + th + 7;
+        let available = (y - 27 - top).max(72);
+        // Оставляем хотя бы две строки кистей на низком экране.
+        let side = thumb.min((available - 34) * 3 / 10).clamp(20, 48);
+        let tab_side = (side * COLS as i32) / TABS as i32;
+        let head = 6 + tab_side * panel.palette.tabs().len().div_ceil(TABS) as i32 + 5;
+        let total = panel.brushes().len().div_ceil(COLS);
+        let rows = ((available - head - 22) / side).max(1) as usize;
+        let rows = rows.min(if total == 0 { 2 } else { total });
+        let max_row = total.saturating_sub(rows);
+        let first = panel.row.min(max_row);
+        let plate = [
+            left + 8,
+            top,
+            side * COLS as i32 + 12,
+            head + side * rows as i32 + 22,
+        ];
+        Self {
+            quick,
+            show,
+            pipette,
+            plate,
+            side,
+            tab_side,
+            grid: top + head,
+            rows,
+            first,
+            max_row,
+        }
+    }
+
+    fn slot(&self, i: usize) -> Area {
+        let [x, y, _, s] = self.quick;
+        [x + i as i32 * s, y, s, s]
+    }
+
+    fn tab(&self, i: usize) -> Area {
+        let [x, y, _, _] = self.plate;
+        let s = self.tab_side;
+        [
+            x + 6 + (i % TABS) as i32 * s,
+            y + 6 + (i / TABS) as i32 * s,
+            s,
+            s,
+        ]
+    }
+
+    fn visible(&self, panel: &Panel) -> std::ops::Range<usize> {
+        self.first * COLS..((self.first + self.rows) * COLS).min(panel.brushes().len())
+    }
+
+    fn cell(&self, i: usize) -> Area {
+        let s = self.side;
+        [
+            self.plate[0] + 6 + (i % COLS) as i32 * s,
+            self.grid + (i / COLS - self.first) as i32 * s,
+            s,
+            s,
+        ]
+    }
+
+    fn on_row(&self, pt: (i32, i32)) -> bool {
+        inside(self.show, pt) || inside(self.pipette, pt) || inside(self.quick, pt)
+    }
+}
+
+impl Scene {
+    pub(in crate::scene) fn select_brush(&mut self, slot: usize) {
+        if slot < 9 {
+            self.editor.as_mut().unwrap().panel.select(slot as i64);
+        }
+    }
+
+    pub(crate) fn panel_key(&mut self, key: u8, at: (i32, i32)) {
+        let panel = &mut self.editor.as_mut().unwrap().panel;
+        match key {
+            b'P' => {
+                panel.cancel();
+                panel.open = !panel.open;
+            }
+            b'Q' => {
+                if !self.covered(at) {
+                    self.sample_brush(screen(at));
+                }
+            }
+            0xdb => panel.tools.step_size(-1),
+            0xdd => panel.tools.step_size(1),
+            _ => (),
+        }
+    }
+
+    fn covered(&self, pt: (i32, i32)) -> bool {
+        let layout = Layout::new(self);
+        layout.on_row(pt)
+            || self.editor.as_ref().unwrap().panel.open && inside(layout.plate, pt)
+            || inside(self.map_area(), pt)
+            || self.editor_bar().iter().any(|&(r, _)| inside(r, pt))
+    }
+
+    pub(super) fn sample_brush(&mut self, point: Vec2) {
+        let editor = self.editor.as_mut().unwrap();
+        let (x, y) = editor.camera.cell_at(point);
+        let panel = &mut editor.panel;
+        panel.cancel();
+        match self.world.pipette(Cell { x, y }, &panel.palette) {
+            Ok(Some(brush)) => panel.tools.pick(&panel.palette, brush),
+            Ok(None) => self.say("Здесь пусто"),
+            Err(note) => self.say(note),
+        }
+    }
+
+    pub(crate) fn editor_wheel(&mut self, turns: f64, at: (i32, i32), ctrl: bool) {
+        if !turns.is_finite() || turns == 0. {
+            return;
+        }
+        let layout = Layout::new(self);
+        let panel = &mut self.editor.as_mut().unwrap().panel;
+        let delta = if turns > 0. { -1 } else { 1 };
+        if panel.open && inside(layout.plate, at) {
+            panel.row = layout
+                .first
+                .saturating_add_signed(delta)
+                .min(layout.max_row);
+        } else if inside(layout.quick, at) {
+            panel.shift(delta as i64);
+        } else if !self.covered(at) {
+            if ctrl {
+                self.editor
+                    .as_mut()
+                    .unwrap()
+                    .panel
+                    .tools
+                    .step_size(-(delta as i64));
+            } else {
+                self.zoom_at(turns, Some(at));
+            }
+        }
+    }
+
+    pub(super) fn press_panel(&mut self, id: i32, pt: (i32, i32)) -> bool {
+        if id == MIDDLE || id == SECOND {
+            return self.covered(pt);
+        }
+        let layout = Layout::new(self);
+        let editor = self.editor.as_mut().unwrap();
+        let panel = &mut editor.panel;
+        if panel.swipe.is_some() {
+            return true;
+        }
+        if inside(layout.show, pt) {
+            panel.cancel();
+            panel.open = !panel.open;
+        } else if inside(layout.pipette, pt) {
+            panel.sampling = !panel.sampling;
+            if self.device == Device::Touch {
+                panel.open = false;
+            }
+        } else if inside(layout.quick, pt) {
+            panel.select(i64::from((pt.0 - layout.quick[0]) / layout.quick[3]));
+        } else if panel.open && inside(layout.plate, pt) {
+            if let Some(i) = (0..panel.palette.tabs().len()).find(|&i| inside(layout.tab(i), pt)) {
+                panel.set_tab(i);
+            } else if pt.1 >= layout.grid {
+                let tap = layout.visible(panel).find(|&i| inside(layout.cell(i), pt));
+                if self.device == Device::Touch {
+                    panel.swipe = Some(Swipe {
+                        finger: id,
+                        start: pt,
+                        first_row: layout.first,
+                        tap,
+                    });
+                } else if let Some(i) = tap {
+                    panel.take(i, false);
+                }
+            }
+        } else {
+            return false;
+        }
+        true
+    }
+
+    pub(super) fn drag_panel(&mut self, id: i32, pt: (i32, i32)) -> bool {
+        let Some(swipe) = self.editor.as_ref().and_then(|e| e.panel.swipe.as_ref()) else {
+            return false;
+        };
+        if swipe.finger != id {
+            return false;
+        }
+        let layout = Layout::new(self);
+        let panel = &mut self.editor.as_mut().unwrap().panel;
+        let swipe = panel.swipe.as_mut().unwrap();
+        let delta = swipe.start.1.saturating_sub(pt.1);
+        if swipe.start.0.abs_diff(pt.0) > 6 || delta.unsigned_abs() > 6 {
+            swipe.tap = None;
+        }
+        let rows = (delta as f64 / f64::from(layout.side)).round() as isize;
+        panel.row = swipe
+            .first_row
+            .saturating_add_signed(rows)
+            .min(layout.max_row);
+        true
+    }
+
+    pub(super) fn lift_panel(&mut self, id: i32) {
+        let Some(editor) = &mut self.editor else {
+            return;
+        };
+        let panel = &mut editor.panel;
+        if panel.swipe.as_ref().is_some_and(|s| s.finger == id) {
+            if let Some(i) = panel.swipe.take().and_then(|s| s.tap) {
+                panel.take(i, true);
+            }
+        }
+    }
+
+    /// На геймпаде крестовина ведёт выбор. Стик снова ведёт камеру сразу после выбора.
+    pub(crate) fn editor_pad(&mut self, button: Button) -> bool {
+        let layout = Layout::new(self);
+        let editor = self.editor.as_mut().unwrap();
+        let panel = &mut editor.panel;
+        // До геймпада палитру могли прокрутить пальцем или мышью.
+        let visible = layout.visible(panel);
+        if !visible.contains(&panel.focus) {
+            panel.focus = visible.start;
+        }
+        if !panel.open {
+            match button {
+                Button::A => panel.open = true,
+                Button::X => {
+                    let center = editor.camera.size() * 0.5;
+                    self.sample_brush(center);
+                }
+                Button::Left => panel.shift(-1),
+                Button::Right => panel.shift(1),
+                _ => return false,
+            }
+            return true;
+        }
+        let tabs = panel.palette.tabs().len();
+        match button {
+            Button::A => panel.take(panel.focus, true),
+            Button::B => panel.open = false,
+            Button::LeftShoulder => panel.set_tab((panel.tab + tabs - 1) % tabs),
+            Button::RightShoulder => panel.set_tab((panel.tab + 1) % tabs),
+            _ => {
+                let Some((x, y)) = button.way() else {
+                    return false;
+                };
+                panel.focus = panel
+                    .focus
+                    .saturating_add_signed(x as isize + y as isize * COLS as isize)
+                    .min(panel.brushes().len().saturating_sub(1));
+            }
+        }
+        let row = panel.focus / COLS;
+        panel.row = layout
+            .first
+            .min(row)
+            .max((row + 1).saturating_sub(layout.rows));
+        true
+    }
+}
+
+impl Scene {
+    pub(in crate::scene) fn panel_summary(&self) -> String {
+        let p = &self.editor.as_ref().unwrap().panel;
+        let l = Layout::new(self);
+        let center = |[x, y, w, h]: Area| (x + w / 2, y + h / 2);
+        let (px, py) = center(l.show);
+        let (tx, ty) = center(l.tab(1));
+        let (cx, cy) = center(l.cell(l.first * COLS));
+        let (qx, qy) = center(l.slot(1));
+        let tile = match p.tools.brush() {
+            Some(Brush::Tile(t)) => t.0,
+            _ => 0,
+        };
+        format!("palette={} tab={} quick={} tile={tile} palette_x={px} palette_y={py} ore_x={tx} ore_y={ty} brush_x={cx} brush_y={cy} slot_x={qx} slot_y={qy}",
+            u8::from(p.open),p.tab,p.tools.selected())
+    }
+
+    fn caption(&self, brush: Brush) -> String {
+        if let Brush::Sketch(id) = brush {
+            if let Some(entry) = self.sketches.find(id) {
+                return format!(
+                    "{}  {}x{}",
+                    entry.text("title", ""),
+                    entry.int("w", 0),
+                    entry.int("h", 0)
+                );
+            }
+        }
+        let p = &self.editor.as_ref().unwrap().panel;
+        p.palette.name(&self.world.catalog, brush)
+    }
+
+    pub(super) fn draw_palette(&self, canvas: &mut Canvas) {
+        let editor = self.editor.as_ref().unwrap();
+        let p = &editor.panel;
+        let l = Layout::new(self);
+        let [x, y, w, _] = l.quick;
+        let middle = x + w / 2;
+        let shift = if p.open { l.plate[2] / 2 } else { 0 };
+        self.draw_notes_at(canvas, middle + shift, y - 24);
+
+        let on_pad = self.device == Device::Gamepad;
+        let keys = self.device == Device::Keys;
+        let on = if keys {
+            "P Палитра"
+        } else if on_pad {
+            "A Блоки"
+        } else {
+            "Палитра"
+        };
+        let take = if keys {
+            "Q Пипетка"
+        } else if on_pad {
+            "X Пипетка"
+        } else {
+            "Пипетка"
+        };
+        for (area, label, active) in [(l.show, on, p.open), (l.pipette, take, p.sampling)] {
+            button(canvas, area, label);
+            if active {
+                let [x, y, w, h] = area;
+                canvas.border(x, y, w, h, GOLD);
+                canvas.border(x + 1, y + 1, w - 2, h - 2, GOLD);
+            }
+        }
+        let mut hover = None;
+        for (i, &brush) in p.tools.quick().iter().enumerate() {
+            let r @ [x, y, _, _] = l.slot(i);
+            let hot = keys && inside(r, self.pointer);
+            if hot {
+                hover = brush;
+            }
+            self.paint_slot(canvas, r, brush, p.tools.selected() == i, hot);
+            if keys {
+                canvas.rect(x + 1, y + 1, 8, 9, hud::PLATE);
+                canvas.label(x + 2, y + 2, 1, &(i + 1).to_string(), hud::LINE);
+            }
+        }
+        if p.open {
+            let [x, y, w, h] = l.plate;
+            canvas.panel(x, y, w, h, hud::PLATE);
+            canvas.border(x, y, w, h, 0x806668);
+            let mut title = p.palette.tabs()[p.tab].name;
+            for (i, tab) in p.palette.tabs().iter().enumerate() {
+                let r = l.tab(i);
+                let hot = keys && inside(r, self.pointer);
+                if hot {
+                    title = tab.name;
+                }
+                self.paint_slot(canvas, r, Some(tab.icon), p.tab == i, hot);
+            }
+            let mut hot_brush = None;
+            for i in l.visible(p) {
+                let r = l.cell(i);
+                let brush = p.brushes()[i];
+                let hot = keys && inside(r, self.pointer) || on_pad && p.focus == i;
+                if hot {
+                    hot_brush = Some(brush);
+                }
+                self.paint_slot(canvas, r, Some(brush), p.tools.brush() == Some(brush), hot);
+            }
+            if l.max_row > 0 {
+                let track = l.rows as i32 * l.side;
+                let bar = track * l.rows as i32 / (l.rows + l.max_row) as i32;
+                let dy = (track - bar) * l.first as i32 / l.max_row as i32;
+                canvas.rect(x + w - 4, l.grid, 2, track, 0x56434b);
+                canvas.rect(x + w - 4, l.grid + dy, 2, bar, MINT);
+            }
+            if p.brushes().is_empty() {
+                canvas.label(x + 9, l.grid + 10, 1, "Альбом пуст", hud::LINE);
+            }
+            let line = hot_brush
+                .map(|brush| self.caption(brush))
+                .unwrap_or_else(|| title.into());
+            canvas.label(x + 6, y + h - 14, 1, &short(&line, w - 10), MINT);
+        }
+
+        let chosen = hover
+            .or(p.tools.brush())
+            .map(|b| self.caption(b))
+            .unwrap_or_else(|| "Пусто".into());
+        let hint = if p.sampling {
+            "Коснись блока на карте"
+        } else if on_pad && p.open {
+            "Крестовина  Выбор   LB/RB  Раздел   B  Назад"
+        } else if on_pad {
+            "Стик  Вид    LB/RB  Масштаб"
+        } else if keys {
+            "WASD  Вид   F5  Запись"
+        } else {
+            "Два пальца  Масштаб"
+        };
+        let details = format!(
+            "{} {}x{}  ",
+            p.tools.tool().name(),
+            p.tools.size(),
+            p.tools.size()
+        );
+        let end = format!("   {:.2}x   {hint}", editor.camera.zoom());
+        let wide = self.shape.size.0 - self.shape.insets[0] - self.shape.insets[2] - 32;
+        let room = wide - text::width(&details, 1) - text::width(&end, 1);
+        let line = format!("{details}{}{end}", short(&chosen, room));
+        let line = short(&line, wide);
+        let half = text::width(&line, 1) / 2;
+        canvas.panel(middle - half - 6, y - 20, 2 * half + 12, 15, hud::PLATE);
+        canvas.label(middle - half, y - 16, 1, &line, hud::LINE);
+        if on_pad && !p.open {
+            let (w, h) = self.shape.size;
+            canvas.border(w / 2 - 4, h / 2 - 4, 9, 9, GOLD);
+        }
+    }
+
+    fn paint_slot(
+        &self,
+        canvas: &mut Canvas,
+        [x, y, w, h]: Area,
+        brush: Option<Brush>,
+        selected: bool,
+        hot: bool,
+    ) {
+        let panel = &self.editor.as_ref().unwrap().panel;
+        let color = if hot {
+            0x654e50
+        } else if selected {
+            0x27524e
+        } else {
+            hud::PLATE_HI
+        };
+        canvas.rect(x, y, w - 1, h - 1, color);
+        if let Some(b) = brush {
+            let pad = if w <= 24 { 2 } else { 4 };
+            icons::draw(
+                canvas,
+                self,
+                &panel.icons,
+                b,
+                [x + pad, y + pad, w - 2 * pad, h - 2 * pad],
+            );
+        }
+        let edge = if hot {
+            hud::LINE
+        } else if selected {
+            GOLD
+        } else {
+            0x604c51
+        };
+        canvas.border(x, y, w - 1, h - 1, edge);
+        if selected || hot {
+            canvas.border(x + 1, y + 1, w - 3, h - 3, edge);
+        }
+    }
+}
+
+fn short(line: &str, width: i32) -> String {
+    if text::width(line, 1) <= width {
+        line.to_owned()
+    } else {
+        let n = text::fit(width).saturating_sub(2);
+        let mut text: String = line.chars().flat_map(char::to_uppercase).take(n).collect();
+        text.push_str("..");
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{scene::tests::terrace, Screen};
+    use mur_glitch_core::world::Pace;
+
+    #[test]
+    fn palette_avoids_the_buttons_and_cutouts_in_both_orientations() {
+        let mut scene = terrace();
+        scene.world.clock.pace = Pace::Workshop;
+        scene.world.hero.safe = true;
+        scene.toggle_editor();
+        for (device, size, dpi, insets) in [
+            (Device::Keys, (1366, 768), 0, [0; 4]),
+            (Device::Touch, (2400, 1080), 420, [96, 0, 45, 20]),
+            (Device::Touch, (1080, 2400), 420, [0, 96, 0, 64]),
+            (Device::Touch, (1280, 720), 640, [48, 0, 48, 36]),
+            (Device::Gamepad, (1600, 900), 0, [20; 4]),
+        ] {
+            scene.fit(Screen { size, dpi, insets }.frame(), device);
+            let [left, top, right, bottom] = scene.shape.insets;
+            let (w, h) = scene.shape.size;
+            for i in 0..11 {
+                scene.editor.as_mut().unwrap().panel.set_tab(i);
+                let layout = Layout::new(&scene);
+                for [x, y, a, b] in [layout.plate, layout.show, layout.pipette, layout.quick] {
+                    assert!(x >= left && y >= top && x + a <= w - right && y + b <= h - bottom);
+                }
+                let [_, y, _, b] = layout.plate;
+                let [_, by, _, bh] = scene.editor_bar()[0].0;
+                assert!(y > by + bh && y + b < layout.quick[1] - 20);
+                assert!(layout.show[0] + layout.show[2] <= layout.quick[0]);
+                assert!(layout.quick[0] + layout.quick[2] <= layout.pipette[0]);
+                let p = &scene.editor.as_ref().unwrap().panel;
+                for j in layout.visible(p) {
+                    let [x, cy, a, d] = layout.cell(j);
+                    assert!(inside(layout.plate, (x + a - 1, cy + d - 1)));
+                    assert!(cy >= layout.grid && cy + d <= y + b - 20);
+                }
+            }
+        }
+    }
+}
