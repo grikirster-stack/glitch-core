@@ -143,6 +143,11 @@ static func drop(id: int, n: int, pos: Vector2, memory: int = 0) -> ItemEntity:
 ## Ближайшая к герою h вещь id на земле не дальше cells клеток, которую он вправе взять, или null.
 ## Перебор вещей мира — не для каждого кадра.
 static func near(h: Node2D, id: int, cells: int) -> ItemEntity:
+	return near_any(h, [id], cells)
+
+
+## То же, но годится любая из вещей ids.
+static func near_any(h: Node2D, ids: Array, cells: int) -> ItemEntity:
 	var host: Node = World.get_tree().current_scene
 	if host == null:
 		host = World
@@ -150,7 +155,7 @@ static func near(h: Node2D, id: int, cells: int) -> ItemEntity:
 	var best_d: float = pow(float(cells * World.TILE), 2.0)
 	for i in host.get_child_count():
 		var e: ItemEntity = host.get_child(i) as ItemEntity
-		if e == null or e.item_id != id or not e.bag.is_empty() or e.is_queued_for_deletion() or e.net_kept or e.kept_from(h):
+		if e == null or not ids.has(e.item_id) or not e.bag.is_empty() or e.is_queued_for_deletion() or e.net_kept or e.kept_from(h):
 			continue
 		var d: float = h.global_position.distance_squared_to(e.global_position)
 		if d <= best_d:

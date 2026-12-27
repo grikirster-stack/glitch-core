@@ -600,12 +600,16 @@ func _names_step(p) -> Dictionary:
 	return next
 
 
-## Дорога лепестка к лапе: petal уже в рюкзаке — к озеру; раскрылся цветок одного из цветов masks — сорвать; такой
-## лепесток лежит в сундуке у дома — взять. words — подсказки: у озера, у цветка, у сундука.
+## Дорога лепестка к лапе: petal уже в рюкзаке — к озеру; сорвал, а рюкзак полон — лепестки лежат под лапами:
+## освободить место и забрать; раскрылся цветок одного из цветов masks — сорвать; такой лепесток лежит в сундуке у
+## дома — взять. words — подсказки: у озера, у цветка, у сундука.
 func _petal_step(p, petal: int, masks: Array, done: int, words: Array, title: String) -> Dictionary:
 	if petal != 0:
 		return _card("Отнеси лепесток к озеру", Herbarium.petal(petal), World.cell_to_world(Game.star_echo.bank),   # i18n: таблица
 				done + 2, words[0], title)
+	var fallen: ItemEntity = ItemEntity.near_any(p, masks.map(Herbarium.petal), FarmGoal.GROUND_CELLS)
+	if fallen != null:
+		return _card("", fallen.item_id, Vector2.INF, done + 1, "", title).merged(FarmGoal.pick_up(p, fallen, words[2]), true)
 	for m in World.machines.values():
 		var bud: LightBud = m as LightBud
 		if bud != null and is_instance_valid(bud) and masks.has(bud.bloom) and bud.mine(p):
