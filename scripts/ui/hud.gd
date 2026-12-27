@@ -1543,6 +1543,11 @@ func _hint_for(_pos: Vector2) -> String:
 	if shadow == 1 and (tg.is_empty() or String(tg["kind"]) == player.ET_PLANT):
 		_hint_target = Rect2()
 		return tr(HINT_SHADOW)
+	# Снизу стучат и ждут ответа, или под колокольчиком двора подарок: E сейчас его, и плашка — о нём, а не о
+	# блоке в лапе или постройке под курсором (Player.interact_target).
+	if String(tg.get("kind", "")) == player.ET_BELL and Game.knock.wants_bell():
+		_hint_target = _cell_rect(tg["cell"])
+		return _bell_line()
 	# Карточка зовёт наверх, а котик на дне своей шахты: как вылезти — важнее «поставить» и «пора спать».
 	if (place == "" or place == tr(HINT_PLACE) or place == tr(HINT_PLANT)) and _climb_due(tg):
 		_hint_target = Rect2()
@@ -1756,8 +1761,7 @@ func _hint_for(_pos: Vector2) -> String:
 		var toy: ToyBall = tg.get("node") as ToyBall
 		return tr(HINT_BASKETBALL if toy != null and toy.basket else HINT_BALL)
 	if kind == player.ET_BELL:
-		var knock: String = Game.knock.bell_hint()   # снизу стучат или под ним подарок
-		return tr(knock if knock != "" else HINT_BELL)
+		return _bell_line()
 	if kind == player.ET_GIANT:
 		var g = tg["node"]
 		if not bool(g.call("angry")):
@@ -1996,6 +2000,12 @@ func _aims_flask_at_cat() -> bool:
 		return false
 	var st: ItemStack = player.inv.selected_stack()
 	return not st.is_empty() and Brew.flask_potion(st.id) != 0 and NpcSpell.cat_at(player._mouse_pos()) != null
+
+
+## Колокольчик двора: обычный звон или то, чего ждут снизу, — ответ, подарок (Knock.bell_hint).
+func _bell_line() -> String:
+	var knock: String = Game.knock.bell_hint()
+	return tr(knock if knock != "" else HINT_BELL)
 
 
 ## Строки о вещи в лапе, которые ни к чему не зовут прямо здесь: уступают тому, что под E.

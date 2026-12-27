@@ -224,13 +224,14 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка под прицелом. Для проката и памятника ещё показываем, что сделает E рядом.
+    /// Постройка под прицелом. Для проката, памятника и заряда ещё показываем, что сделает E рядом.
     fn subject(&self) -> Option<usize> {
         self.pointed().or_else(|| {
-            let target = self
-                .target()
-                .filter(|t| self.by_touch() || matches!(t.deed, Deed::Rent | Deed::Statue))?;
-            self.world.building_at(target.cell)
+            let target = self.target()?;
+            let i = self.world.building_at(target.cell)?;
+            let speaks = matches!(target.deed, Deed::Rent | Deed::Statue);
+            let speaks = speaks || self.world.charge_at(i).is_some();
+            (self.by_touch() || speaks).then_some(i)
         })
     }
 
@@ -313,6 +314,7 @@ impl Scene {
             Device::Keys | Device::Gamepad => {
                 let turn = words::turn(&self.world, building.cell).map(str::to_owned);
                 let stays = building.permanent || self.world.is_lamp_soiled(building.cell);
+                let stays = stays || self.world.is_fused(i);
                 let take = (!stays).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
             }
@@ -431,6 +433,9 @@ impl Scene {
         if let Some(tended) = world.tended {
             add(words::tended(world, tended));
         }
+        if let Some(tiles) = world.hero.feats.cushioned {
+            add(words::blast::cushioned(tiles));
+        }
         if let Some(taken) = world.taken {
             add(words::taken(world, taken));
         }
@@ -460,8 +465,20 @@ impl Scene {
             let words = match *event {
                 paws::Event::Refused { why, .. } => Some(words::refusal(why)),
                 paws::Event::Rinsed { .. } => Some(words::birds::RINSED),
-                paws::Event::Foreign { item, .. } if item == Item::LIGHT_BUD => {
-                    Some("Посажено! Направь на росток луч")
+                paws::Event::Foreign {
+                    item: Item::LIGHT_BUD,
+                    ..
+                } => (world.denied.is_none()).then_some("Посажено! Направь на росток луч"),
+                paws::Event::Foreign {
+                    item: Item::DYNAMITE,
+                    cell: (x, y),
+                } if world.denied.is_none() => {
+                    let target = Target {
+                        cell: Cell { x, y },
+                        deed: Deed::Use,
+                    };
+                    let near = world.target(target.cell) == Some(target);
+                    Some(words::blast::placed(near))
                 }
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;

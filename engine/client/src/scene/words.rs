@@ -1,6 +1,7 @@
 //! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится. `touch` — играют
 //! пальцами: кнопки там называются иначе.
 pub(super) mod birds;
+pub(super) mod blast;
 pub(super) mod cable;
 mod crew;
 mod farm;
@@ -118,6 +119,8 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Unready => "Эта постройка пока не работает",
         Denial::Soiled => birds::SOILED,
+        Denial::Blast(haven) => blast::refusal(haven),
+        Denial::Fused => blast::BURNS,
         Denial::Barren(why) => barren(why),
         Denial::Anchor => "Дерево держит лиану, его не рубят",
         Denial::Fixed(PlantKind::Cow) => "Коровку не обижают: подои её",
@@ -312,6 +315,9 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Plucked(_, Some(count)) => format!("Новый цветок в гербарии: {count} из 8"),
         Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
         Reply::Tied(false) => "Цветок с раздатчика снят".into(),
+        Reply::Fused(_) => blast::lit(),
+        Reply::Snuffed(_) => blast::SNUFFED.into(),
+        Reply::Unsafe(haven) => blast::refusal(haven).into(),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {
             Some(Machine::Oven) => "Печка полна: всё испечётся по очереди".into(),
             _ => "Топка полна".into(),

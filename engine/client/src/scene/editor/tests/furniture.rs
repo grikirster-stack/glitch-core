@@ -211,3 +211,50 @@ fn the_brush_and_a_stationary_hand_open_the_existing_chest() {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[test]
+fn a_click_lights_the_charge_and_undo_brings_the_map_back() {
+    let (mut app, dir) = workshop("charge", Device::Keys);
+    let at = cell(&app, 320, 150);
+    let world = &mut app.scene.as_mut().unwrap().world;
+    for x in at.x - 5..=at.x + 5 {
+        world.set_tile(x, at.y + 1, Tile::STONE.0);
+        world.set_tile(x, at.y + 2, Tile::STONE.0);
+    }
+    world.build(Machine::Dynamite, at).unwrap();
+    let click = |app: &mut App, words: &str| {
+        for down in [true, false] {
+            app.pointer(0, 320, 150, down);
+        }
+        let notes = app.scene.as_ref().unwrap().notes.notes();
+        assert!(notes.iter().any(|note| note.original() == words), "{words}");
+    };
+    let burns = |app: &App| {
+        let world = &app.scene.as_ref().unwrap().world;
+        world.building_at(at).map(|i| world.is_fused(i))
+    };
+    let rock = |app: &App| {
+        let cells = &app.scene.as_ref().unwrap().world.cells;
+        (at.x - 5..=at.x + 5)
+            .filter(|&x| cells.solid(cells.tile(x, at.y + 2)))
+            .count()
+    };
+    click(&mut app, "Фитиль горит! Взрыв через 3 с");
+    assert_eq!(burns(&app), Some(true));
+    click(&mut app, "Фитиль потушен");
+    assert_eq!(burns(&app), Some(false));
+    click(&mut app, "Фитиль горит! Взрыв через 3 с");
+    assert_eq!(panel_value(&app, "undo"), 0);
+    app.scene.as_mut().unwrap().editor.as_mut().unwrap().dirty = false;
+    for _ in 0..190 {
+        app.advance(17);
+    }
+    assert_eq!(burns(&app), None);
+    assert!(rock(&app) < 11);
+    assert!(app.scene.as_ref().unwrap().editor.as_ref().unwrap().dirty);
+    assert_eq!(panel_value(&app, "undo"), 1);
+    tap(&mut app, "undo");
+    assert_eq!(burns(&app), Some(false));
+    assert_eq!(rock(&app), 11);
+    std::fs::remove_dir_all(dir).unwrap();
+}

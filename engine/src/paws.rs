@@ -615,12 +615,18 @@ pub(crate) fn far(hero: &Hero, cell: Cell, reach: f64) -> bool {
     center(cell).distance_to(hero.position) > reach
 }
 
-/// Стволы и кроны, потерявшие опору. В игре они дают брёвна,
-/// в редакторе их клетки войдут в историю мазка.
+/// Стволы и кроны, потерявшие опору, если копнули дерево или землю под ним. В игре они дают
+/// брёвна, в редакторе их клетки войдут в историю мазка.
 pub(crate) fn floating_near(space: &Space<'_>, (x, y): Cell, old: Tile) -> Vec<Cell> {
-    if !wooden(old) && !wooden(space.tile(x, y - 1)) {
-        return Vec::new();
+    if wooden(old) || wooden(space.tile(x, y - 1)) {
+        floating(space, (x, y))
+    } else {
+        Vec::new()
     }
+}
+
+/// Стволы и кроны без опоры вокруг клетки.
+pub(crate) fn floating(space: &Space<'_>, (x, y): Cell) -> Vec<Cell> {
     let region = (x - 10..=x + 10).flat_map(|x| (y - 18..=y + 2).map(move |y| (x, y)));
     let mut trees: Vec<Cell> = region
         .filter(|&cell| inside(cell) && wooden(space.tile(cell.0, cell.1)))

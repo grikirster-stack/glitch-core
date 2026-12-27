@@ -12,13 +12,13 @@ use crate::{
     body::center,
     catalog::{
         balance::{
-            ACCUMULATOR_CAP, BARREL_CAP, BUTTON_SECONDS, EMBER_COAL_SECONDS, EMBER_FUEL_MAX,
-            FLOWER_LAMP_LIGHT, FLOWER_LAMP_RADIUS, FUEL, LENS_MUL, LENS_RADIUS_BONUS,
-            LENS_WHITE_RADIUS, LIGHT_BUD_LIGHT, LIGHT_BUD_RADIUS, PHAROS_BLUE_RADIUS,
-            PHAROS_BLUE_STUN_PERIOD, PHAROS_DOME_DOWN, PHAROS_DOME_HP, PHAROS_DOME_RADIUS,
-            PHAROS_GREEN_HEAL, PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS, PHAROS_HP, PHAROS_LURE_HP,
-            PHAROS_RED_PERIOD, PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS, PHAROS_YELLOW_POWER,
-            SENSOR_RANGE, SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
+            ACCUMULATOR_CAP, BARREL_CAP, BUTTON_SECONDS, DYNAMITE_PER_FRAME, EMBER_COAL_SECONDS,
+            EMBER_FUEL_MAX, FLOWER_LAMP_LIGHT, FLOWER_LAMP_RADIUS, FUEL, LENS_MUL,
+            LENS_RADIUS_BONUS, LENS_WHITE_RADIUS, LIGHT_BUD_LIGHT, LIGHT_BUD_RADIUS,
+            PHAROS_BLUE_RADIUS, PHAROS_BLUE_STUN_PERIOD, PHAROS_DOME_DOWN, PHAROS_DOME_HP,
+            PHAROS_DOME_RADIUS, PHAROS_GREEN_HEAL, PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS,
+            PHAROS_HP, PHAROS_LURE_HP, PHAROS_RED_PERIOD, PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS,
+            PHAROS_YELLOW_POWER, SENSOR_RANGE, SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
         },
         Item, Machine as Kind, Tile,
     },
@@ -90,6 +90,7 @@ pub enum Work {
     Pail(Pail),
     Mail(Pad),
     Statue(super::Statue),
+    Charge(super::Charge),
 }
 
 #[derive(Clone, Debug, PartialEq, State)]
@@ -225,6 +226,7 @@ impl Work {
             Kind::Pail => Self::Pail(Pail::read(saved)),
             Kind::Mail => Self::Mail(Pad::read(saved)),
             Kind::Statue => Self::Statue(super::Statue::read(saved)),
+            Kind::Dynamite => Self::Charge(super::Charge::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -285,6 +287,7 @@ impl Work {
             Self::Pail(pail) => pail.save(file),
             Self::Mail(pad) => pad.save(file),
             Self::Statue(s) => s.save(file),
+            Self::Charge(charge) => charge.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -470,58 +473,67 @@ impl GameWorld {
     /// Работа построек за шаг, по порядку стройки.
     pub(super) fn work(&mut self) {
         self.events.clear();
-        for i in 0..self.buildings.len() {
+        let mut turns = DYNAMITE_PER_FRAME;
+        let mut i = 0;
+        while i < self.buildings.len() {
             match self.buildings[i].work {
                 // Работник ходит по чужим постройкам и меняется местами с соседом.
-                Work::Place(_) => {
-                    self.run_place(i);
-                    continue;
-                }
+                Work::Place(_) => self.run_place(i),
                 // А ракета берёт из чужих сундуков.
                 Work::Mail(_) => {
                     self.buildings[i].work_time += STEP;
                     self.run_pad(i);
-                    continue;
                 }
-                _ => {}
-            }
-            let mut work = core::mem::take(&mut self.buildings[i].work);
-            // CatStatue остужает металл в _process. Счётчик работы станка при этом стоит.
-            if !matches!(work, Work::Idle | Work::Statue(_)) {
-                self.buildings[i].work_time += STEP;
-            }
-            match &mut work {
-                Work::Accumulator => self.beams.tune(i, |device| match device {
-                    Device::Accumulator(store) => store.advance(STEP),
-                    _ => false,
-                }),
-                Work::Burner(burner) => self.run_burner(i, burner),
-                Work::Ember(ember) => self.run_ember(i, ember),
-                Work::Collector(sky) => self.run_collector(i, sky),
-                Work::Button(left) => self.run_button(i, left),
-                Work::Plate(wait) => {
-                    if tick(wait, PLATE_PERIOD) {
-                        self.open_gate(i, self.is_pressed(i));
+                Work::Charge(_) => {
+                    self.buildings[i].work_time += STEP;
+                    if self.run_charge(i, &mut turns) {
+                        continue;
                     }
                 }
-                Work::Sensor(wait) => {
-                    if tick(wait, SENSOR_PERIOD) {
-                        let is_on = self.is_triggered(i);
-                        self.open_gate(i, is_on);
-                    }
-                }
-                Work::Pharos(pharos) => self.run_pharos(i, pharos),
-                Work::Oven(oven) => self.run_oven(i, oven),
-                Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
-                Work::Pail(pail) => self.run_pail(pail),
-                Work::Statue(s) => s.tick(STEP, self.statue_look),
-                farm => self.run_farm(i, farm),
+                _ => self.run_work(i),
             }
-            self.buildings[i].work = work;
-            self.kindle(i);
+            i += 1;
         }
         self.place_workers();
         self.beams.notice();
+    }
+
+    /// Шаг постройки, которой хватает своего состояния и лучей.
+    fn run_work(&mut self, i: usize) {
+        let mut work = core::mem::take(&mut self.buildings[i].work);
+        // CatStatue остужает металл в _process. Счётчик работы станка при этом стоит.
+        if !matches!(work, Work::Idle | Work::Statue(_)) {
+            self.buildings[i].work_time += STEP;
+        }
+        match &mut work {
+            Work::Accumulator => self.beams.tune(i, |device| match device {
+                Device::Accumulator(store) => store.advance(STEP),
+                _ => false,
+            }),
+            Work::Burner(burner) => self.run_burner(i, burner),
+            Work::Ember(ember) => self.run_ember(i, ember),
+            Work::Collector(sky) => self.run_collector(i, sky),
+            Work::Button(left) => self.run_button(i, left),
+            Work::Plate(wait) => {
+                if tick(wait, PLATE_PERIOD) {
+                    self.open_gate(i, self.is_pressed(i));
+                }
+            }
+            Work::Sensor(wait) => {
+                if tick(wait, SENSOR_PERIOD) {
+                    let is_on = self.is_triggered(i);
+                    self.open_gate(i, is_on);
+                }
+            }
+            Work::Pharos(pharos) => self.run_pharos(i, pharos),
+            Work::Oven(oven) => self.run_oven(i, oven),
+            Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
+            Work::Pail(pail) => self.run_pail(pail),
+            Work::Statue(s) => s.tick(STEP, self.statue_look),
+            farm => self.run_farm(i, farm),
+        }
+        self.buildings[i].work = work;
+        self.kindle(i);
     }
 
     /// Налёт погасил коллектор или огонёк, починка зажгла.

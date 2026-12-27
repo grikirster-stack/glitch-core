@@ -336,6 +336,29 @@ fn statue_button_casts_and_the_plate_returns_the_fish() {
 }
 
 #[test]
+fn a_plate_takes_a_cold_charge_and_puts_out_a_burning_one() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::Dynamite, cell).unwrap();
+    let i = scene.world.building_at(cell).unwrap();
+    assert!(plate(&scene).ends_with("Забрать: Динамит. E - поджечь"));
+    press(&mut scene, Key::Use);
+    live(&mut scene, 0.2);
+    assert!(scene.world.is_fused(i));
+    assert_eq!(plate(&scene), "Фитиль горит: 3 с; E - потушить");
+    let tap_plate = |scene: &mut Scene| {
+        let ([x, y, w, h], _) = scene.plate().unwrap();
+        tap(scene, (x + w / 2, y + h / 2));
+        live(scene, 0.2);
+    };
+    tap_plate(&mut scene);
+    assert!(scene.world.building_at(cell) == Some(i) && !scene.world.is_fused(i));
+    tap_plate(&mut scene);
+    assert_eq!(scene.world.building_at(cell), None);
+    assert_eq!(scene.world.bag.count_of(Item::DYNAMITE), 1);
+}
+
+#[test]
 fn rental_tap_in_build_mode_selects_gear_and_the_plate_takes_the_shop() {
     let mut scene = phone();
     let cell = beside(&scene, 2, 0);

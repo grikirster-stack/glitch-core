@@ -6101,7 +6101,7 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 	# Цель E считается по клетке под указателем — как если бы курсор уже стоял здесь.
 	var was: Vector2i = building_cell
 	building_cell = cell
-	var tg: Dictionary = interact_target()
+	var tg: Dictionary = interact_target(true)
 	var entry: Dictionary = _entry_door(true)
 	building_cell = was
 	# Герой стоит у двери домика или котолёта: E войдёт в неё раньше любой цели, кроме
@@ -6116,6 +6116,10 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 	if not (USE_TAP.has(kind) or USE_HOLD.has(kind)) or not _use_points_at(tg, at, cell):
 		return {}
 	if placing and _hand_takes_rmb(cell, tg.get("node")):
+		return {}
+	# В арке у колокольчика двора строят: с блоком в лапе звонит только щелчок по его клетке. Раньше
+	# звонил щелчок и по клеткам вокруг, и ядро на его место в арке, стоя рядом, было не поставить.
+	if placing and kind == ET_BELL and _hand_has_rmb() and cell != Vector2i(tg["cell"]):
 		return {}
 	return tg
 
@@ -6146,7 +6150,7 @@ func rocket_entry(pointed: bool = using()) -> Rocket:
 	var rocket: Rocket = Game.voyage.rocket_door_near(global_position)
 	if rocket == null:
 		return null
-	var thing: Dictionary = interact_target()
+	var thing: Dictionary = interact_target(pointed)
 	var kind: String = String(thing.get("kind", ""))
 	if kind != ET_STORAGE and kind != ET_CHEST:
 		return rocket
@@ -6216,6 +6220,13 @@ func _hand_takes_rmb(cell: Vector2i, node) -> bool:
 	if place.begins_with("flask:"):
 		return World.get_tile_v(cell) == IDs.T.WATER
 	return false
+
+
+## У вещи в лапе есть своё дело для ПКМ (_do_place): блок ставят, семечко сажают, яблоко едят.
+func _hand_has_rmb() -> bool:
+	var stack: ItemStack = inv.selected_stack()
+	return not stack.is_empty() and (DB.item_place(stack.id) != "" or World.seed_kind(stack.id) != ""
+			or DB.item_food(stack.id) > 0.0 or LightThreads.kind_of(stack.id) != 0)
 
 
 ## Указатель at (клетка cell) стоит на самой цели tg, а не рядом с ней.
@@ -7668,8 +7679,10 @@ var _task_cell: Vector2i = Vector2i(-1, -1)
 ## Пустой словарь — E сейчас некуда.
 ## Правило: объект под курсором, если герой до него дотягивается (радиус E
 ## объекта); иначе — ближайший к герою. Большой Мур — после построек и дверей: у того,
-## что построил игрок, есть дело, а Мур пришёл посидеть (см. ниже).
-func interact_target() -> Dictionary:
+## что построил игрок, есть дело, а Мур пришёл посидеть (см. ниже). Раньше всех — колокольчик
+## двора, когда у него ждёт история.
+## pointed — на вещь только что показали щелчком или тапом, а не просто стоит курсор.
+func interact_target(pointed: bool = using()) -> Dictionary:
 	if not is_inside_tree():
 		return {}   # сессия кончилась, сцена уходит, а HUD ещё дорисовывает кадр
 	var pos: Vector2 = global_position
@@ -7681,6 +7694,13 @@ func interact_target() -> Dictionary:
 	var gondola: Dictionary = _cabin_target(pos)
 	if not gondola.is_empty():
 		return gondola
+	# Снизу стучат и ждут ответа, или под колокольчиком двора подарок (Knock.wants_bell): E у него — ему.
+	# Сундук вплотную к столбику забирал E, и первый шаг истории было не сделать. Курсор, который просто
+	# стоит на сундуке, слабее, а щелчок по сундуку — сильнее: как у карточки «Садись в котолёт» (rocket_entry).
+	var bell: Dictionary = _bell_target(pos)
+	var called: bool = not bell.is_empty() and Game.knock.wants_bell() and not _core_nearer(bell["pos"], pos)
+	if called and not pointed:
+		return bell
 	var aimed: Dictionary = _target_at(building_cell, pos)
 	if not aimed.is_empty():
 		return aimed
@@ -7689,6 +7709,9 @@ func interact_target() -> Dictionary:
 	var aimed_door: Dictionary = _door_at(building_cell, pos)
 	if not aimed_door.is_empty():
 		return aimed_door
+	# Колокольчик под курсором.
+	if not bell.is_empty() and building_cell == Vector2i(bell["cell"]):
+		return bell
 	# Нажатие на саму лапу или на поющую голову. Обычная E без прицела
 	# уступает удочкам и другим постройкам на берегу.
 	var paw: bool = is_instance_valid(Game.star_echo) and Game.star_echo.in_reach(pos)
@@ -7753,7 +7776,14 @@ func interact_target() -> Dictionary:
 	var door: Dictionary = _door_target(pos)
 	if not door.is_empty() and (best.is_empty()
 			or (Vector2(door["pos"]).distance_to(pos) < best_d and not _door_blocked(door["cell"]))):
-		return door
+		best = door
+		best_d = Vector2(door["pos"]).distance_to(pos)
+	# Колокольчик двора — по тому же правилу. Раньше он шёл после всех построек, и сундук в двух клетках
+	# от столбика забирал E у того, кто стоял под самим колокольчиком. Ядру он уступает, как и прежде: его
+	# держат, чтобы подать сигнал.
+	if not bell.is_empty() and (called or (not best.is_empty() and not best.get("node") is RainbowCore
+			and Vector2(bell["pos"]).distance_to(pos) < best_d)):
+		return bell
 	if not best.is_empty():
 		return best
 	# Дела у построек и дверей нет — тогда Мур: погладить, а сердитого — услышать, чем угостить.
@@ -7764,12 +7794,8 @@ func interact_target() -> Dictionary:
 	if ball != null:
 		return {"kind": ET_BALL, "cell": World.world_to_cell(ball.global_position), "node": ball,
 				"pos": ball.global_position}
-	# Колокольчик двора (ADR-012, этап Д3б) — позвонить. После построек и дверей: ядро посреди
-	# арки стоит рядом с ним, и E у ядра — ядру.
-	var bell: YardBell = YardBell.near(pos)
-	if bell != null:
-		return {"kind": ET_BELL, "cell": World.world_to_cell(bell.bell_center()), "node": bell,
-				"pos": bell.bell_center()}
+	if not bell.is_empty():
+		return bell
 	if paw:
 		return Game.star_echo.target()
 	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
@@ -7791,6 +7817,20 @@ func interact_target() -> Dictionary:
 				"pos": fn.pool_center()}
 	# Рядом нет ничего с особым действием E — разбор: ближайшая машина.
 	return _dismantle_target(pos)
+
+
+## Колокольчик двора (ADR-012, этап Д3б), до которого герой дотягивается ({} — он не рядом).
+func _bell_target(pos: Vector2) -> Dictionary:
+	var bell: YardBell = YardBell.near(pos)
+	if bell == null:
+		return {}
+	return {"kind": ET_BELL, "cell": World.world_to_cell(bell.bell_center()), "node": bell, "pos": bell.bell_center()}
+
+
+## Ядро, которому нужна E, ближе к герою, чем точка at: место ядра — в арке, рядом с колокольчиком.
+func _core_nearer(at: Vector2, pos: Vector2) -> bool:
+	var core: Dictionary = _target_at(Game.core_cell, pos)
+	return not core.is_empty() and Vector2(core["pos"]).distance_to(pos) < at.distance_to(pos)
 
 
 ## Большой Мур, до которого герой дотягивается ({} — его рядом нет).

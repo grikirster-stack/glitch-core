@@ -1,5 +1,6 @@
 //! Мазки и старт на карте (MapEditor, ADR-011). История принадлежит
 //! одному сеансу редактирования мира и в сохранение не попадает.
+mod blast;
 mod furniture;
 mod geometry;
 mod plants;
@@ -14,9 +15,11 @@ use crate::{
     worldgen::{Cell, Terminal},
 };
 use alloc::{
+    boxed::Box,
     collections::{BTreeSet, VecDeque},
     vec::Vec,
 };
+use blast::Blast;
 use furniture::{Furniture, Turn};
 
 const UNDO_MAX: usize = 40;
@@ -32,6 +35,8 @@ pub struct History {
     fragments: Vec<(Cell, Machine)>,
     turn_note: Option<&'static str>,
     garden: plants::Garden,
+    /// Сколько секунд открыт редактор.
+    clock: f64,
     pub strokes: u64,
     pub painted: u64,
     pub erased: u64,
@@ -60,6 +65,7 @@ struct Step {
     planted: Vec<usize>,
     uprooted: Vec<usize>,
     start: Option<(Option<Cell>, Option<Cell>)>,
+    blast: Option<Box<Blast>>,
 }
 
 struct Change<T> {
@@ -462,8 +468,42 @@ impl Draft {
     }
 }
 
+/// Клетки как до мазка (`undo`) или после него. Порядок первой записи важен при вытеснении воды
+/// из соседних клеток.
+fn relay(world: &mut GameWorld, tiles: &[Change<Layer>], undo: bool) {
+    for change in tiles {
+        let Cell { x, y } = cell(change.index);
+        let (to, from) = if undo {
+            (change.before, change.after)
+        } else {
+            (change.after, change.before)
+        };
+        // Воду самого мазка убираем. Натёкшую после него вытеснит set_tile.
+        if from.tile != Tile::LAVA
+            && from.level > 0
+            && world.cells.water_at(x, y) > 0
+            && world.cells.solid(to.tile.0)
+        {
+            world.cells.set_water(x, y, 0);
+        }
+        world.set_tile(x, y, to.tile.0);
+        match to.tile {
+            Tile::WATER | Tile::AIR if world.cells.water_at(x, y) != to.level => {
+                world.cells.set_water(x, y, to.level)
+            }
+            Tile::LAVA if world.cells.lava_at(x, y) != to.level => {
+                world.cells.set_lava(x, y, to.level)
+            }
+            _ => (),
+        }
+    }
+}
+
 impl Step {
     fn apply(&mut self, world: &mut GameWorld, undo: bool, garden: &mut plants::Garden) {
+        if let Some(blast) = &mut self.blast {
+            return blast.swap(world, garden);
+        }
         self.apply_turn(world, undo);
         let (gone, born) = if undo {
             (&mut self.added, &mut self.removed)
@@ -481,33 +521,7 @@ impl Step {
                 }
             }
         }
-        // Порядок первой записи важен при вытеснении воды из соседних клеток.
-        for change in &self.tiles {
-            let Cell { x, y } = cell(change.index);
-            let (to, from) = if undo {
-                (change.before, change.after)
-            } else {
-                (change.after, change.before)
-            };
-            // Воду самого мазка убираем. Натёкшую после него вытеснит set_tile.
-            if from.tile != Tile::LAVA
-                && from.level > 0
-                && world.cells.water_at(x, y) > 0
-                && world.cells.solid(to.tile.0)
-            {
-                world.cells.set_water(x, y, 0);
-            }
-            world.set_tile(x, y, to.tile.0);
-            match to.tile {
-                Tile::WATER | Tile::AIR if world.cells.water_at(x, y) != to.level => {
-                    world.cells.set_water(x, y, to.level)
-                }
-                Tile::LAVA if world.cells.lava_at(x, y) != to.level => {
-                    world.cells.set_lava(x, y, to.level)
-                }
-                _ => (),
-            }
-        }
+        relay(world, &self.tiles, undo);
         for change in &self.backs {
             world.backs[change.index as usize] = if undo { change.before } else { change.after };
         }

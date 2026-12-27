@@ -22,8 +22,8 @@ use mur_glitch_core::{
     skis::Stand,
     terrain::Lands,
     world::{
-        Best, Cabin, GameWorld, Input, Lift, Picked, Plight, Potion, RainbowCat, RainbowEvent,
-        Reply, Snag, Tended,
+        Best, Cabin, GameWorld, Input, Lift, Omen, Picked, Plight, Potion, RainbowCat,
+        RainbowEvent, Reply, Snag, Tended,
     },
     worldgen::Cell,
 };
@@ -61,6 +61,7 @@ pub fn check(system: &str) {
     let mut guests = BTreeMap::new();
     let (mut fired, mut board, mut deals) = (0, BTreeMap::new(), BTreeMap::new());
     let (mut rang, mut led) = (0, 0);
+    let mut booms = [0.0; 4];
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     let mut brews = BTreeMap::new();
     for (number, room) in rooms.iter().enumerate() {
@@ -109,6 +110,11 @@ pub fn check(system: &str) {
             };
             let held = if expected.get("holds").is_some() {
                 numbers(expected, "holds")
+            } else {
+                &[]
+            };
+            let bangs: &[[f64; 5]] = if expected.get("bangs").is_some() {
+                numbers(expected, "bangs").as_chunks().0
             } else {
                 &[]
             };
@@ -197,6 +203,16 @@ pub fn check(system: &str) {
                 if let Some(beast) = expected.list("beasts").get(frame) {
                     let words = expected.list("brews").get(frame);
                     same &= meet_beast(&when, &world, beast, words, &mut brews);
+                }
+                if let Some(godot) = bangs.get(frame) {
+                    let rust = blasts(&world);
+                    for (sum, count) in booms.iter_mut().zip(godot) {
+                        *sum += count;
+                    }
+                    if *godot != rust {
+                        eprintln!("{when}, взрывы\n  Godot {godot:?}\n  Rust  {rust:?}");
+                        same = false;
+                    }
                 }
                 if let Some(&hold) = held.get(frame) {
                     let done = world.key.progress();
@@ -341,6 +357,13 @@ pub fn check(system: &str) {
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");
     }
+    let [bangs, tossed, landed, burnt] = booms;
+    if bangs > 0.0 {
+        println!(
+            "Взрывов {bangs}: котика бросило {tossed} раз, мягко сел он {landed}, фитили горели \
+             {burnt:.0} кадров на всех"
+        );
+    }
     if !sparkles.is_empty() {
         println!("Что было с Радужным ядром: {sparkles:?}");
     }
@@ -357,6 +380,22 @@ pub fn check(system: &str) {
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
     );
+}
+
+/// Взрывы кадра, бросило ли котика, сел ли он мягко, сколько фитилей горит и сколько им осталось.
+fn blasts(world: &GameWorld) -> [f64; 5] {
+    let feats = world.hero.feats;
+    let omens = world.omens.iter();
+    let bangs = omens.filter(|omen| matches!(omen, Omen::Blast { .. }));
+    let charges = (0..world.buildings.len()).filter_map(|i| world.charge_at(i));
+    let burning: Vec<f64> = charges.filter(|c| c.burns()).map(|c| c.fuse).collect();
+    [
+        bangs.count() as f64,
+        feats.tossed.into(),
+        feats.cushioned.is_some().into(),
+        burning.len() as f64,
+        burning.iter().sum(),
+    ]
 }
 
 /// Сколько перенёс за смену работник каждого места.
