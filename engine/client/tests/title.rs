@@ -118,6 +118,8 @@ fn mouse_only_highlights_the_actual_button_and_commits_on_release() {
     assert!(app.summary().starts_with("menu=1"));
     tap(&mut app, 430, 118);
     assert!(app.naming());
+    // На месте поля с именем теперь клавиша с цифрой. Уводим курсор с неё.
+    app.hover(3, 3);
     let keys = picture(&app);
     app.hover(40, 117);
     let on = picture(&app);
