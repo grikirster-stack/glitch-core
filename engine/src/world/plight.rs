@@ -182,6 +182,9 @@ impl GameWorld {
     }
 
     fn fall_asleep(&mut self, nap: Nap) {
+        if self.hero.fold_wings() {
+            self.ear.hear_wings(false);
+        }
         self.hero.sleep(nap);
         self.paws.release();
         self.key.leave_task();
@@ -255,7 +258,7 @@ impl GameWorld {
         }
         self.hero.hp = 0.0;
         self.hero.velocity = Vec2::default();
-        self.hero.ride = None;
+        (self.hero.ride, self.hero.glide) = (None, None);
         self.paws.progress = 0.0;
         self.key.leave_task();
         self.doze.lost = Some((RESPAWN_DELAY, day));

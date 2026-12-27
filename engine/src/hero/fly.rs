@@ -34,6 +34,7 @@ impl Hero {
         self.fall_from = None;
         self.climber = Climber::new();
         if on {
+            self.feats.folded |= self.fold_wings();
             self.climbing = false;
             self.on_liana = false;
             self.ledge = None;

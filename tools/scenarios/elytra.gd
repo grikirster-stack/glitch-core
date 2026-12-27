@@ -119,6 +119,14 @@ func _dive_climb_fold() -> void:
 	await wait(0.15)
 	ok("пробел в полёте складывает крылья", not player.gliding)
 	clear_input()
+	# Без зажатой W пробел — ещё и новое нажатие прыжка: раньше крылья складывались и тут же
+	# раскрывались снова.
+	await _launch()
+	await wait(0.3)
+	await _tap(KEY_SPACE)
+	await wait(0.15)
+	ok("пробел складывает крылья и без W", not player.gliding)
+	clear_input()
 
 
 func _landing() -> void:

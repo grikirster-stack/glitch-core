@@ -5,6 +5,7 @@ use super::{sin, Plant, Wood};
 use crate::{
     art::pal::{tones, Tones},
     catalog::Rgba,
+    dna,
     math::{round, sqrt, Vec2},
     pixels::Image,
     rng::Rng,
@@ -114,14 +115,18 @@ impl Tree {
     ];
 
     pub(super) fn of(plant: &Plant) -> Self {
-        let pick = |kinds: &[Self]| kinds[plant.number % kinds.len()];
-        match plant.kind {
+        Self::variant(plant.kind, plant.number, plant.biome)
+    }
+
+    pub(super) fn variant(kind: PlantKind, number: usize, biome: Biome) -> Self {
+        let pick = |kinds: &[Self]| kinds[number % kinds.len()];
+        match kind {
             PlantKind::Sakura => pick(&[Self::Sakura, Self::Sakura, Self::SakuraWind]),
             PlantKind::Apple => pick(&[Self::Apple, Self::AppleAutumn]),
             PlantKind::Mushroom => {
                 pick(&[Self::MushroomRed, Self::MushroomViolet, Self::MushroomAmber])
             }
-            PlantKind::Spruce if plant.biome == Biome::Forest => {
+            PlantKind::Spruce if biome == Biome::Forest => {
                 pick(&[Self::Fir, Self::FirTall, Self::FirLow])
             }
             PlantKind::Spruce => Self::Spruce,
@@ -129,13 +134,35 @@ impl Tree {
         }
     }
 
-    pub(super) fn paint(self) -> Wood {
+    /// У ели с ДНК по-прежнему осыпается снег или хвоя.
+    pub(super) fn petal(self, dna: i64, k: usize) -> Rgba {
+        use Tree::*;
+        let tones = match self {
+            Spruce => SNOW,
+            Fir | FirTall | FirLow => FIR,
+            _ if dna != 0 => return dna::petals(dna)[k % 6],
+            MushroomRed | MushroomViolet | MushroomAmber => {
+                return Rgba::opaque(if k % 3 == 0 { 0x7FE6D2 } else { 0xE6D6FF });
+            }
+            AppleAutumn => AUTUMN,
+            Apple => GREEN,
+            Rubber => RUBBER,
+            Sakura | SakuraWind => PINK,
+        };
+        tones[1 + k % 3]
+    }
+
+    pub(super) fn paint(self, dna: i64) -> Wood {
         let mut trunk = Image::new(W, H);
         let mut crown = Image::new(W, H);
+        let lean = if dna == 0 { 0. } else { dna::lean_px(dna) };
+        let colors = (dna != 0).then(|| dna::leaf(dna));
+        let leaf = |plain: &'static Tones<6>| colors.as_ref().unwrap_or(plain);
         // Середина кроны от корня и высота плодов от неё.
         let (middle, fruit) = match self {
             Self::Sakura => {
-                stem(&mut trunk, 50, (9., 5.), &PINK_BARK, 2., 4);
+                let bark = dna::bark(dna, PINK_BARK);
+                stem(&mut trunk, 50, (9., 5.), &bark, 2. + lean * 0.5, 4);
                 let top = GY - 50;
                 let branches = [
                     [CX + 2, top + 6, CX - 24, top - 8, 3],
@@ -147,27 +174,32 @@ impl Tree {
                     center: Vec2::new(CX.into(), (GY - 66).into()),
                     radius: Vec2::new(44., 26.),
                     branches: &branches,
-                    bark: Some(&PINK_BARK),
+                    bark: Some(&bark),
                     scatter: 0.05,
-                    ..Cloud::new(&PINK, 5)
-                };
+                    ..Cloud::new(leaf(&PINK), 5)
+                }
+                .fit(dna);
                 cloud.paint(&mut crown);
-                carpet(&mut trunk, 40, &PINK, 5, 0.7);
+                if dna == 0 {
+                    carpet(&mut trunk, 40, [PINK[1], PINK[2], PINK[3], PINK[4]], 5, 0.7);
+                }
                 (cloud.middle(), 14.)
             }
             Self::SakuraWind => {
                 const HEIGHT: i32 = 46;
+                let lean = 10. + lean;
+                let bark = dna::bark(dna, WIND_BARK);
                 for row in 0..HEIGHT {
                     let t = f64::from(row) / f64::from(HEIGHT - 1);
-                    let x = f64::from(CX - 6) + 10. * t * t + 1.5 * sin(PI * t * 2.);
+                    let x = f64::from(CX - 6) + lean * t * t + 1.5 * sin(PI * t * 2.);
                     let foot = if row < 3 {
                         2.5 * f64::from(3 - row)
                     } else {
                         0.
                     };
-                    bark_row(&mut trunk, x, 7. - 3. * t + foot, GY - row, &WIND_BARK);
+                    bark_row(&mut trunk, x, 7. - 3. * t + foot, GY - row, &bark);
                 }
-                let (x, y) = (CX - 6 + 10, GY - HEIGHT);
+                let (x, y) = (CX - 6 + lean as i32, GY - HEIGHT);
                 let branches = [
                     [x, y + 4, x - 14, y - 10, 2],
                     [x, y + 4, x + 20, y - 8, 2],
@@ -177,26 +209,31 @@ impl Tree {
                     center: Vec2::new((x + 4).into(), (y - 14).into()),
                     radius: Vec2::new(40., 20.),
                     branches: &branches,
-                    bark: Some(&WIND_BARK),
+                    bark: Some(&bark),
                     wind: 1.,
                     scatter: 0.04,
-                    ..Cloud::new(&PINK, 9)
-                };
+                    ..Cloud::new(leaf(&PINK), 9)
+                }
+                .fit(dna);
                 cloud.paint(&mut crown);
                 (cloud.middle(), 12.)
             }
             Self::Apple => {
-                stem(&mut trunk, 50, (6., 5.), &GREEN_BARK, 0., 2);
+                let bark = dna::bark(dna, GREEN_BARK);
+                stem(&mut trunk, 50, (6., 5.), &bark, lean * 0.5, 2);
                 let cloud = Cloud {
                     center: Vec2::new(CX.into(), (GY - 64).into()),
                     radius: Vec2::new(30., 26.),
-                    ..Cloud::new(&GREEN, 5)
-                };
+                    holes: 0.,
+                    ..Cloud::new(leaf(&GREEN), 5)
+                }
+                .fit(dna);
                 cloud.paint(&mut crown);
                 (cloud.middle(), 4.)
             }
             Self::AppleAutumn => {
-                stem(&mut trunk, 44, (8., 5.), &AUTUMN_BARK, -1.5, 3);
+                let bark = dna::bark(dna, AUTUMN_BARK);
+                stem(&mut trunk, 44, (8., 5.), &bark, -1.5 + lean * 0.5, 3);
                 let top = GY - 44;
                 let branches = [
                     [CX, top + 6, CX - 28, top - 6, 3],
@@ -208,18 +245,28 @@ impl Tree {
                     center: Vec2::new(CX.into(), (GY - 60).into()),
                     radius: Vec2::new(46., 24.),
                     branches: &branches,
-                    bark: Some(&AUTUMN_BARK),
+                    bark: Some(&bark),
                     holes: 0.03,
                     scatter: 0.06,
-                    ..Cloud::new(&AUTUMN, 5)
-                };
+                    ..Cloud::new(leaf(&AUTUMN), 5)
+                }
+                .fit(dna);
                 cloud.paint(&mut crown);
-                carpet(&mut trunk, 44, &AUTUMN, 7, 0.8);
+                if dna == 0 {
+                    carpet(
+                        &mut trunk,
+                        44,
+                        [AUTUMN[1], AUTUMN[2], AUTUMN[3], AUTUMN[4]],
+                        7,
+                        0.8,
+                    );
+                }
                 (cloud.middle(), 8.)
             }
             Self::Rubber => {
-                stem(&mut trunk, 66, (10., 6.), &RUBBER_BARK, 0., 2);
-                tap(&mut trunk);
+                let bark = dna::bark(dna, RUBBER_BARK);
+                stem(&mut trunk, 66, (10., 6.), &bark, 0., 2);
+                tap(&mut trunk, &bark);
                 let top = GY - 66;
                 let branches = [
                     [CX, top + 6, CX - 22, top - 10, 2],
@@ -230,15 +277,17 @@ impl Tree {
                     center: Vec2::new(CX.into(), (GY - 80).into()),
                     radius: Vec2::new(36., 19.),
                     branches: &branches,
-                    bark: Some(&RUBBER_BARK),
-                    ..Cloud::new(&RUBBER, 13)
-                };
+                    bark: Some(&bark),
+                    ..Cloud::new(leaf(&RUBBER), 13)
+                }
+                .fit(dna);
                 cloud.paint(&mut crown);
                 (cloud.middle(), 0.)
             }
             Self::Spruce => {
-                stem(&mut trunk, 20, (5., 4.), &GREEN_BARK, 0., 1);
-                spruce(&mut crown);
+                let bark = dna::bark(dna, GREEN_BARK);
+                stem(&mut trunk, 20, (5., 4.), &bark, 0., 1);
+                spruce(&mut crown, leaf(&SPRUCE));
                 (Vec2::new(0., -58.), 22.)
             }
             Self::Fir | Self::FirTall | Self::FirLow => {
@@ -255,8 +304,9 @@ impl Tree {
                     half,
                     taper,
                 };
-                stem(&mut trunk, trunk_height + 10, (6., 4.), &FIR_BARK, 0., 2);
-                let tall = f64::from(GY - fir(&mut crown, &tiers));
+                let bark = dna::bark(dna, FIR_BARK);
+                stem(&mut trunk, trunk_height + 10, (6., 4.), &bark, 0., 2);
+                let tall = f64::from(GY - fir(&mut crown, &tiers, leaf(&FIR)));
                 let fruit = tall * 0.55 - f64::from(trunk_height) - 18.;
                 (Vec2::new(0., -tall * 0.55), fruit)
             }
@@ -267,20 +317,33 @@ impl Tree {
                     _ => (54, 46, &AMBER_CAP, 0xFFF4D8, 14),
                 };
                 stalk(&mut trunk, height);
-                cap(
-                    &mut crown,
-                    GY - height,
-                    half,
-                    tones,
-                    Rgba::opaque(spot),
-                    salt,
-                );
+                let (half, spot) = if dna != 0 {
+                    let rx = round(f64::from(half) * dna::crown_scale(dna).x());
+                    (rx.clamp(26, CX - 5), dna::bloom(dna)[0])
+                } else {
+                    (half, Rgba::opaque(spot))
+                };
+                cap(&mut crown, GY - height, half, leaf(tones), spot, salt);
                 (Vec2::new(0., (-height - 10).into()), f64::from(height + 10))
             }
         };
+        if dna != 0 {
+            match self {
+                Self::Spruce | Self::Fir | Self::FirTall | Self::FirLow => {
+                    ornaments(&mut crown, &dna::bloom(dna))
+                }
+                Self::MushroomRed | Self::MushroomViolet | Self::MushroomAmber => (),
+                _ => {
+                    blossoms(&mut crown, dna);
+                    let fall = dna::petals(dna);
+                    carpet(&mut trunk, 38, [fall[0], fall[3], fall[4], fall[5]], 5, 0.6);
+                }
+            }
+        }
         Wood {
             trunk: Rc::new(trunk),
             crown: Rc::new(crown),
+            middle,
             fruit: middle.offset(0., fruit),
         }
     }
@@ -292,6 +355,7 @@ pub(super) fn bush() -> Image {
         center: Vec2::new(20., 15.),
         radius: Vec2::new(16., 10.),
         puffs: 7,
+        holes: 0.,
         ..Cloud::new(&BUSH, 3)
     };
     cloud.paint(&mut image);
@@ -357,6 +421,22 @@ impl<'a> Cloud<'a> {
             wind: 0.,
             scatter: 0.,
         }
+    }
+
+    /// У широкой кроны меняем высоту от нижнего края: она остаётся
+    /// на стволе даже у небольшой нашивки (PixelFlora._crown_fit).
+    fn fit(mut self, dna: i64) -> Self {
+        if dna != 0 {
+            let scale = dna::crown_scale(dna);
+            let bottom = self.center.y() + self.radius.y() * 0.95;
+            let x = (self.center.x() + dna::lean_px(dna)).clamp((CX - 8).into(), (CX + 8).into());
+            let rx = (self.radius.x() * scale.x()).min(x.min(f64::from(W) - x) - 5.);
+            let ry = (self.radius.y() * scale.y()).min((bottom - 2.) / 2.05);
+            self.center = Vec2::new(x, round(bottom - ry * 0.95).into());
+            self.radius = Vec2::new(rx, ry);
+            self.holes += dna::holes(dna);
+        }
+        self
     }
 
     /// Середина кроны от корня дерева.
@@ -465,7 +545,6 @@ impl<'a> Cloud<'a> {
             *value = Some(f64::from(bright as f32));
         }
         let wooden = self.branch_mask(w, h);
-        let holes = if self.bark.is_some() { self.holes } else { 0. };
         let leafy = |i: Option<usize>| i.is_some_and(|i| lit[i].is_some());
         for i in 0..area {
             let Some(bright) = lit[i] else {
@@ -476,7 +555,7 @@ impl<'a> Cloud<'a> {
             let hole = low > 0.55
                 && low < 0.92
                 && f64::from(depth[i].0) > 3.
-                && noise(x >> 1, y >> 1, self.salt + 3) < holes;
+                && noise(x >> 1, y >> 1, self.salt + 3) < self.holes;
             if let Some(bark) = self.bark.filter(|_| wooden[i] && (bright < 0.62 || hole)) {
                 let tone = if noise(x, y, 5) < 0.6 { 2 } else { 3 };
                 image.set(x, y, bark[tone]);
@@ -577,22 +656,67 @@ fn bark_row(image: &mut Image, middle: f64, width: f64, y: i32, bark: &Bark) {
 }
 
 /// Опавшие лепестки или листья у корней, гуще к стволу.
-fn carpet(image: &mut Image, half: i32, tones: &Tones<6>, salt: i32, thick: f64) {
+fn carpet(image: &mut Image, half: i32, tones: Tones<4>, salt: i32, thick: f64) {
     for x in CX - half..CX + half {
         let near = 1. - f64::from((x - CX).abs()) / f64::from(half);
         for row in 0..CARPET {
             if noise(x, row, salt) < thick * near - f64::from(row) * 0.25 {
                 let tone = (noise(x, row, salt + 1) * 4.) as usize % 4;
-                image.set(x, GY - row, tones[1 + tone]);
+                image.set(x, GY - row, tones[tone]);
             }
         }
     }
 }
 
-/// Подсочка каучука: свежий надрез ёлочкой, старый шрам, желобок и плошка.
-fn tap(image: &mut Image) {
+/// Цветки нашивки ложатся на участки кроны размером 3 × 3 без просветов.
+fn blossoms(image: &mut Image, dna: i64) {
+    let colors = dna::bloom(dna);
+    let density = dna::bloom_density(dna);
+    for row in 0..image.height / 7 {
+        for col in 0..image.width / 7 {
+            // PixelFlora.h оставляет младшие 32 бита после умножения.
+            let h = |offset: i64| noise(col, row, (dna + offset) as i32);
+            if h(0) > density {
+                continue;
+            }
+            let x = col * 7 + 2 + (h(1) * 3.) as i32;
+            let y = row * 7 + 2 + (h(2) * 3.) as i32;
+            if (y - 1..=y + 1).any(|v| (x - 1..=x + 1).any(|u| image.get(u, v).a < 0.5)) {
+                continue;
+            }
+            let tone = if h(3) < 0.4 { 2 } else { 0 };
+            image.set(x, y, colors[tone]);
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                image.set(x + dx, y + dy, colors[tone + 1]);
+            }
+        }
+    }
+}
+
+/// Три шарика с бликами на каждом ярусе ели, один у макушки.
+fn ornaments(image: &mut Image, colors: &Tones<4>) {
+    for k in 0..4 {
+        let half = (30. - f64::from(k) * 6.5) * 0.62;
+        let spots: &[f64] = if k == 3 { &[0.] } else { &[-0.62, 0., 0.62] };
+        for (j, &spot) in spots.iter().enumerate() {
+            let x = CX + round(spot * half);
+            let y = GY - 24 - k * 17 + (j % 2) as i32;
+            let tone = 2 * ((k as usize + j) % 2);
+            for v in y - 1..=y + 1 {
+                for u in x - 1..=x + 1 {
+                    image.set(u, v, colors[tone + 1]);
+                }
+            }
+            image.set(x - 1, y - 1, colors[tone]);
+            image.set(x, y - 1, colors[tone]);
+        }
+    }
+}
+
+/// Подсочка каучука: свежий надрез ёлочкой, старый шрам, желобок от нижнего к плошке.
+fn tap(image: &mut Image, bark: &Bark) {
     let fresh = Rgba::opaque(0x6A4636);
-    for (height, color) in [(CUT, fresh), (CUT + 13, RUBBER_BARK[2])] {
+    for (height, color) in [(CUT, fresh), (CUT + 13, bark[2])] {
         for k in 0..4 {
             for y in [0, 1].map(|row| GY - height - k * 2 - row) {
                 image.set(CX - 1 - k, y, color);
@@ -654,7 +778,7 @@ fn across(x: i32, half: f64) -> f64 {
 }
 
 /// Ёлочка снежного мира: снег на концах лап и на макушке, сверху звёздочка.
-fn spruce(image: &mut Image) {
+fn spruce(image: &mut Image, leaf: &Tones<6>) {
     let tiers = &SPRUCE_TIERS;
     for (k, row, y, half) in tiers.rows() {
         let (left, right) = edges(half);
@@ -667,7 +791,7 @@ fn spruce(image: &mut Image) {
             if x == left || x == right {
                 tone = 5;
             }
-            image.set(x, y, SPRUCE[tone as usize]);
+            image.set(x, y, leaf[tone as usize]);
         }
         let paws = (2..=4).contains(&row);
         let cap = k == tiers.count - 1 && row >= tiers.height - 7;
@@ -694,7 +818,7 @@ fn spruce(image: &mut Image) {
 }
 
 /// Ель Ёлочного леса: лапы свисают, наверху острый шпиль. Возвращает строку его кончика.
-fn fir(image: &mut Image, tiers: &Tiers) -> i32 {
+fn fir(image: &mut Image, tiers: &Tiers, leaf: &Tones<6>) -> i32 {
     for (k, row, y, half) in tiers.rows() {
         let (left, right) = edges(half);
         let foot = if row < 3 { 2 } else { 0 };
@@ -708,21 +832,21 @@ fn fir(image: &mut Image, tiers: &Tiers) -> i32 {
             if x == left || x == right {
                 tone = 5;
             }
-            image.set(x, y, FIR[tone as usize]);
+            image.set(x, y, leaf[tone as usize]);
         }
         if row == 0 {
             for x in [left, left + 1, left + 2, right - 2, right - 1, right] {
                 let tone = if x == left || x == right { 5 } else { 4 };
-                image.set(x, y + 1, FIR[tone]);
+                image.set(x, y + 1, leaf[tone]);
             }
         }
     }
     let top = tiers.top();
     for k in 0..SPIRE {
-        image.set(CX, top - k, FIR[if k < SPIRE - 1 { 4 } else { 2 }]);
+        image.set(CX, top - k, leaf[if k < SPIRE - 1 { 4 } else { 2 }]);
         if k < 2 {
-            image.set(CX - 1, top - k, FIR[5]);
-            image.set(CX + 1, top - k, FIR[5]);
+            image.set(CX - 1, top - k, leaf[5]);
+            image.set(CX + 1, top - k, leaf[5]);
         }
     }
     top - SPIRE + 1

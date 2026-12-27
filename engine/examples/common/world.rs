@@ -443,6 +443,13 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             };
             pail.fish = number(2) as i32;
         }
+        "way" => {
+            let rows = world.calls.board.sections.iter();
+            let rows = rows.flat_map(|section| &section.rows);
+            let mut rows = rows.filter(|row| row.cell.is_some());
+            let row = rows.nth(number(1) as usize).unwrap().clone();
+            world.show_way(&row);
+        }
         "feast" => buy(world, Deal::Feast, act, 1),
         "teach" => {
             let [name, stars] = [number(1) & 15, number(1) >> 4].map(|part| part as u8);

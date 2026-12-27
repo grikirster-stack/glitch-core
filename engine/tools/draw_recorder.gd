@@ -128,7 +128,7 @@ static func _swapped(path: String, source: String, swaps: Dictionary) -> String:
 func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
 	assert(filled and width < 0.0 and not antialiased, "Рамку запись ещё не умеет")
 	if _turn != Transform2D.IDENTITY:
-		_quad([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)], color)
+		_fan([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)], color)
 		return
 	_commands.put_u8(RECT)
 	_rect(_moved(rect))
@@ -191,10 +191,9 @@ func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
 	if points.size() == 4 and points[0].y == points[1].y and points[1].x == points[2].x:
 		draw_rect(Rect2(points[0], points[2] - points[0]), color)
 		return
-	if points.size() == 4:
-		_quad(Array(points), color)
+	if points.size() > 3:
+		_fan(Array(points), color)
 		return
-	assert(points.size() == 3, "Из многоугольников запись умеет только эти")
 	_check_still()
 	_commands.put_u8(TRIANGLE)
 	for point in points:
@@ -203,11 +202,15 @@ func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
 	_count += 1
 
 
-## Четырёхугольник двумя треугольниками: так же его делит ядро.
-func _quad(points: Array, color: Color) -> void:
-	for corners: Array in [[0, 1, 2], [0, 2, 3]]:
+## Выпуклый многоугольник треугольниками от первого угла: так же его делит ядро.
+func _fan(points: Array, color: Color) -> void:
+	var size := points.size()
+	var turns := range(size).map(func(i: int) -> float:
+		return (points[(i + 1) % size] - points[i]).cross(points[(i + 2) % size] - points[(i + 1) % size]))
+	assert(turns.min() >= 0.0 or turns.max() <= 0.0, "Вогнутый многоугольник запись не умеет")
+	for last in range(2, size):
 		_commands.put_u8(TRIANGLE)
-		for i: int in corners:
+		for i: int in [0, last - 1, last]:
 			_point(_turn * (_origin + points[i]))
 		_color(color)
 		_count += 1

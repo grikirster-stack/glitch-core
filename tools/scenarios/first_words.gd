@@ -90,6 +90,8 @@ func run() -> void:
 		_select(mask)
 		stand_at_cell(echo.bank)
 		await _press()
+		if i == 3:
+			await _pad_reaches()
 		await _press()
 		ok("новая форма %d, лепестки целы" % (i + 3), song.shape_for(mask) == i + 3
 				and player.inv.count_of(Herbarium.petal(mask)) == 3)
@@ -147,6 +149,46 @@ func _press(offset: Vector2 = Vector2(0, -32)) -> void:
 	await wait(0.12)
 	release(KEY_E)
 	await wait(0.15)
+
+
+## Геймпад: с берега правый стик доводит крестик до каждой из семи голов и до рисунка формы, а кнопка их выбирает.
+## Имя дано — крестик снова не дальше лап.
+func _pad_reaches() -> void:
+	var wanted: Array = echo.choir._colors.duplicate()
+	wanted.append(StarEcho.Choir.CHANGE)
+	clear_input()
+	var seen: Dictionary = {}
+	for turn in 120:
+		for tilt in [0.32, 0.38, 0.45, 0.6, 0.75, 0.9, 1.0]:
+			_stick(Vector2.from_angle(TAU * float(turn) / 120.0) * float(tilt))
+			seen[echo._pointed(player)] = Vector2.from_angle(TAU * float(turn) / 120.0) * float(tilt)
+	var lost: Array = wanted.filter(func(voice) -> bool: return not seen.has(voice))
+	ok("геймпад: крестик достаёт до каждой головы и до рисунка формы", GamePad.active and lost.is_empty(), "мимо %s из %s" % [
+			str(lost), str(wanted)])
+	var far: int = wanted[0]
+	_stick(seen.get(far, Vector2.ZERO))
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_X
+	for down in [true, false]:
+		button.pressed = down
+		Input.parse_input_event(button.duplicate())
+		await wait(0.15)
+	ok("геймпад: кнопка выбрала дальний голос", echo.choir.second == far and echo.preview != 0, "%d, нужен %d" % [echo.choir.second, far])
+	_stick(Vector2.ZERO)
+	var near: float = StarEcho.pad_far(null)
+	GamePad.reset()
+	ok("геймпад: не у лапы крестик не дальше лап", near == GamePad.AIM_FAR and StarEcho.pad_far(player) == StarEcho.PAD_FAR)
+	aim(echo.global_position + Vector2(0, -32))
+	await wait(0.05)
+
+
+func _stick(at: Vector2) -> void:
+	for axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
+		var ev := InputEventJoypadMotion.new()
+		ev.axis = axis
+		ev.axis_value = at.x if axis == JOY_AXIS_RIGHT_X else at.y
+		Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 
 func _piano(at: Vector2i) -> void:

@@ -252,6 +252,7 @@ impl Scene {
             Key::Fly => self.world.is_workshop(),
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
+            Key::Rocket => self.can_launch(),
             _ => true,
         }
     }
@@ -267,10 +268,12 @@ impl Scene {
             }
             Key::Take => self.taking = self.takeable(),
             Key::Bag => self.choose(Action::Bag),
-            Key::Diary => self.toggle_journal(),
+            Key::Diary => self.press_diary(),
             Key::Menu => self.open_pause(),
             Key::Fly => self.toggle_flight(),
-            Key::Jump | Key::Use | Key::Pulse => self.fingers.pulses[key as usize] = TAP,
+            Key::Jump | Key::Use | Key::Pulse | Key::Rocket => {
+                self.fingers.pulses[key as usize] = TAP;
+            }
         }
     }
 
@@ -382,6 +385,11 @@ impl Scene {
 
     pub(super) fn holds_pulse(&self) -> bool {
         self.fingers.presses(Key::Pulse)
+    }
+
+    /// Фейерверки кончились — кнопки уже нет, хотя палец ещё на ней.
+    pub(super) fn holds_rocket(&self) -> bool {
+        self.can_launch() && self.fingers.presses(Key::Rocket)
     }
 
     /// Что делает палец на мире. Прошёл шаг и для самого пульта.
@@ -511,6 +519,7 @@ impl Scene {
                 self.pad.draw_key(canvas, key, &self.look(key), alpha);
             }
         }
+        self.draw_calls(canvas);
     }
 
     fn look(&self, key: Key) -> Look {
@@ -542,6 +551,7 @@ impl Scene {
             Key::Diary => "журнал",
             Key::Menu => "меню",
             Key::Fly => "полёт",
+            Key::Rocket => "ракета",
         };
         Look {
             on: match key {

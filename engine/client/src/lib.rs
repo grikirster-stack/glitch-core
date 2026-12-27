@@ -75,6 +75,8 @@ pub enum Action {
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
+    /// Клавиша F: фейерверк. На элитрах он уносит вверх, без них — салют.
+    Rocket,
     /// Клавиша J: журнал.
     Journal,
     /// Клавиши K и P: навыки котика и подарок рассвета.
@@ -882,6 +884,7 @@ impl App {
             | Action::Bag
             | Action::Close
             | Action::Pulse
+            | Action::Rocket
             | Action::Journal
             | Action::Skills
             | Action::Gift
@@ -1258,7 +1261,7 @@ impl App {
                 }
                 self.touches.insert(id, Touch::Blocked);
             }
-            None if id != SECOND && scene.press_card(at) => {
+            None if id != SECOND && (scene.press_card(at) || scene.press_bell(at)) => {
                 self.touches.insert(id, Touch::Blocked);
             }
             None if scene.on_clock(at) => {
@@ -1385,7 +1388,8 @@ impl App {
         if self.page.is_some() && self.scene.is_none() {
             return;
         }
-        self.remainder += elapsed_ms.min(250) * 60;
+        let frame_ms = elapsed_ms.min(250);
+        self.remainder += frame_ms * 60;
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
@@ -1400,6 +1404,9 @@ impl App {
                 scene.step(|action| self.pressed(action), press);
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
+            }
+            if frame_ms != 0 && !scene.is_paused() {
+                scene.step_petals(f64::from(frame_ms) / 1000.);
             }
             scene.settle();
             if scene.has_window() && !busy {

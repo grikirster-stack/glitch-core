@@ -3,17 +3,28 @@ extends "res://tools/work_reference.gd"
 ## копилки. Котик нажимает строки-кнопки доски: учит работников и устраивает праздники двора, а иногда просит
 ## то, чего на доске уже нет. С ракетами праздника сверяем, где они взлетели и какого они цвета. Саму доску
 ## раз в секунду записывает и `work`, и всё, что от него: прилавок и почта.
+## На остальные строки он тоже нажимает, а настоящие журнал и HUD ведут счёт зовам, звенят и показывают
+## дорогу. Их часы идут в пятнадцать раз быстрее двора: зовы проходят за пять минут, а не за двадцать секунд.
 ## В engine/target/farm_board.bin — то же, что в work.bin. Повторяет это engine/examples/verify_farm_board.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/farm_board_reference.gd --quit-after 2
 
 const BOARD_OUTPUT := "res://engine/target/farm_board.bin"
 const STEP := 1.0 / 60.0
+## Столько секунд проходит на часах журнала и HUD за кадр.
+const LOOK := 0.25
 
 var _feasts: GDScript
 var _sky: Node2D
 ## Праздники, которые идут: салют и копилка, которая его ведёт.
 var _salutes: Array = []
+var _ui: Node
+var _hud: Control
+var _journal: Control
+## В этой комнате журнал открыт: доску он перечитывает чаще.
+var _is_seen := false
+## Что в каждом кадре: сколько зовут, звенит ли колокольчик и карточки дороги и ближайшего зова.
+var _bells: Array = []
 
 
 func _run() -> void:
@@ -25,7 +36,10 @@ func _run() -> void:
 	sky.source_code = "extends FireworkFx\nvar shots: Array = []\n\nfunc launch(at: Vector2, look: int) -> void:\n\tshots.append([at, look])\n"
 	sky.reload()
 	_sky = sky.new()
-	root.get_node("UI").fireworks = _sky
+	_ui = root.get_node("UI")
+	_ui.fireworks = _sky
+	_hud = _ui.hud
+	_journal = _ui.journal
 	_play_rooms(BOARD_OUTPUT, "Доска хозяйства")
 
 
@@ -62,6 +76,15 @@ func _page() -> Array:
 
 # ------------------------------------------------------------------ СМЕНА
 
+func _play() -> Array:
+	_hud.player = _hero
+	_hud.reset_calls()
+	_journal.board = {}
+	_journal._farm_t = 0.0
+	_is_seen = _rng.randi_range(0, 1) == 0
+	return super()
+
+
 func _happen() -> Array:
 	match _rng.randi_range(0, 9):
 		0, 1, 2:
@@ -73,6 +96,8 @@ func _happen() -> Array:
 				pail.fish = _rng.randi_range(0, 30)
 				pail.mail_fish = mini(pail.mail_fish, pail.fish)
 				return ["fish", number, pail.fish, pail.mail_fish]
+		5:
+			return _ask_way()
 	return super()
 
 
@@ -99,15 +124,60 @@ func _buy() -> Array:
 	return ["feast", int(feast["ok"]), _tr.shown(feast["text"])]
 
 
+## Нажать строку постройки: карточка поведёт к ней.
+func _ask_way() -> Array:
+	var rows: Array = []
+	for section: Dictionary in _journal.board.get("sections", []):
+		rows.append_array(section["rows"].filter(func(row: Dictionary) -> bool: return row["cell"].x >= 0))
+	if rows.is_empty():
+		return []
+	var number := _rng.randi_range(0, rows.size() - 1)
+	var row: Dictionary = rows[number]
+	if row["mark"] == _board.Mark.ASK:
+		_hud.lead_to_call(_board.call_key(row))
+	else:
+		_hud.lead_to_row(row)
+	return ["way", number]
+
+
 ## Кадры здесь стоят, и салют сам не идёт. Снятая копилка в игре уносит его с собой.
 func _note_frame() -> void:
 	for salute: Array in _salutes:
 		if is_instance_valid(salute[1]) and not salute[1].is_queued_for_deletion() and salute[0].is_valid():
 			salute[0].custom_step(STEP)
+	_listen()
 	super()
+
+
+## Журнал перечитывает доску, если пора, а HUD слушает, кто зовёт. Карточку он выбирает в том же порядке, что
+## в игре: сперва зов, потом постройка, которую выбрали на доске.
+func _listen() -> void:
+	var farm: Dictionary = _game.farm.duplicate(true)   # доска перелистывает книгу рыбок, а ядро её только читает
+	_ui.player = _hero
+	_journal.visible = _is_seen   # открытый он отбирает у котика лапы, поэтому открыт только здесь
+	_journal._process(LOOK)
+	_journal.visible = false
+	_ui.player = null   # экрана здесь нет, и вещи на земле на его героя не оглядываются
+	_game.farm = farm
+	var rang: int = _hud.call_rings
+	_hud._note_calls()
+	var told := ["%d %d" % [_hud.calls, _hud.call_rings - rang]]
+	if _hud._call_card_t > 0.0 and _hud._set_call_card(_hud._call_card_key) or _hud._lead_t > 0.0 and _hud._set_lead_card():
+		told.append(_card())
+	else:
+		told.append("")
+	told.append(_card() if _hud._set_call_card() else "")
+	_bells.append(" | ".join(told))
+
+
+func _card() -> String:
+	return "%d «%s» %s %s" % [_hud.card_icon, _hud.card_text, _hud._call_caption,
+			_hud.card_at if _hud.card_at != Vector2.INF else ""]
 
 
 func _noted() -> Dictionary:
 	var shots: Array = _sky.shots
+	var bells := _bells
 	_sky.shots = []
-	return super().merged({"shots": shots})
+	_bells = []
+	return super().merged({"shots": shots, "bells": bells, "is_seen": _is_seen})

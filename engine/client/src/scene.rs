@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
+mod bell;
 mod cable;
 mod climb;
 mod clock;
@@ -31,6 +32,7 @@ mod street;
 #[cfg(test)]
 mod tests;
 mod touch;
+mod wings;
 mod words;
 pub(crate) use words::color;
 
@@ -42,7 +44,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Surprise, Window};
+use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Shelf, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
@@ -168,6 +170,8 @@ pub(crate) struct Scene {
     board: Option<Board>,
     lookout: Option<Lookout>,
     journal: Option<Journal>,
+    /// На какой полке журнал закрыли.
+    shelf: Shelf,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -223,6 +227,7 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    petals: Vec<mur_glitch_core::flora::Petals>,
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
@@ -235,6 +240,8 @@ pub(crate) struct Scene {
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
     fireworks: Fireworks,
     flashes: Canvas,
+    /// Сколько секунд копится следующая вспышка пламени за спиной.
+    flame: f64,
     fog: Fog,
     minimap: Minimap,
     sky: Sky,
@@ -305,6 +312,7 @@ impl Scene {
             board: None,
             lookout: None,
             journal: None,
+            shelf: Shelf::default(),
             paper: None,
             pause: None,
             surprise: Surprise::default(),
@@ -336,12 +344,14 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            petals: Vec::new(),
             indoors: None,
             space: Stars::default(),
             steam: Steam::new(0),
             now: Now::default(),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
+            flame: 0.,
             flashes: Canvas::default(),
             fog: Fog::default(),
             sky,
@@ -676,9 +686,7 @@ impl Scene {
                 _ => (),
             }
         }
-        for &(at, look) in &self.world.rockets {
-            self.fireworks.launch(at, look);
-        }
+        self.fire();
         let known = Biome::ALL
             .into_iter()
             .filter(|&land| self.world.book.has(land));
@@ -775,6 +783,7 @@ impl Scene {
             take: held(Action::Take) || taking.is_some(),
             touch: tapped || self.using,
             pulse: pulse || held(Action::Pulse),
+            rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
         }
     }

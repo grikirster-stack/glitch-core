@@ -1,6 +1,7 @@
 extends SceneTree
 ## Эталон рисунка котика целиком для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и
-## «z Z» спящего, а ещё санки, лыжи и доска под лапами, наклон на горке и крыше, сальто. Код — тот
+## «z Z» спящего, а ещё санки, лыжи и доска под лапами, наклон на горке и крыше, сальто и элитры за
+## спиной, сложенные и раскрытые. Код — тот
 ## же, что рисует игру: куски scripts/entities/player.gd, вокруг которых стоят заглушки. Сверяет
 ## engine/examples/verify_nap.rs.
 ##
@@ -31,6 +32,9 @@ var sink := 0.0
 var roof := 0.0
 var chest_light := 0
 var feather_fall := false
+var elytra := false
+var gliding := false
+var glide_pitch := 0.0
 var _breath := 0.0
 var _hit_flash := 0.0
 var _chest_runs := []
@@ -43,10 +47,9 @@ func body_layout(_ride: int) -> Dictionary: return layout
 func roof_snow_dy() -> float: return roof if on_ground else 0.0
 func foot_point() -> Vector2: return Vector2.ZERO
 func cast(_at: Vector2, _grounded: bool, wide: float) -> void: width = wide
-func has_elytra() -> bool: return false
+func has_elytra() -> bool: return elytra
 func holds_flashlight() -> bool: return false
 func _held_id() -> int: return 0
-func _draw_elytra(_lay: Dictionary) -> void: pass
 func _draw_net_hold(_lay: Dictionary) -> void: pass
 func _draw_flashlight(_lay: Dictionary) -> void: pass
 func _draw_feather_hold() -> void: pass
@@ -55,8 +58,8 @@ func paint() -> void:
 """
 ## Что из player.gd берётся целиком.
 const BORROWED: Array[String] = ["shadow_in_drawing", "shadow_width", "_draw_sleepy_eyes", "_draw_zzz", "_z_glyph", "tricking",
-	"ride_stance", "ride_lean", "slope_angle", "ride_xform", "_draw_ski_gear"]
-const CONSTANTS: Array[String] = ["SKI_FLIP_TIME", "SKI_SPLIT_ANGLE", "RIDE_LEAN"]
+	"ride_stance", "ride_lean", "slope_angle", "ride_xform", "_draw_ski_gear", "_draw_elytra"]
+const CONSTANTS: Array[String] = ["SKI_FLIP_TIME", "SKI_SPLIT_ANGLE", "RIDE_LEAN", "WING", "WING_FAR", "WING_EDGE"]
 
 var rng := RandomNumberGenerator.new()
 
@@ -89,7 +92,17 @@ func _run() -> void:
 		var walk := rng.randf_range(0.0, 200.0)
 		var speed: float = [0.0, rng.randf_range(0.0, 1.6)][rng.randi_range(0, 1)]
 		_mount(sleeper)
-		var air: bool = not sleeper.on_ground and rng.randf() < 0.7
+		sleeper.elytra = rng.randf() < 0.4
+		# На крыльях летят не спящие и без санок под лапами.
+		sleeper.gliding = sleeper.elytra and rng.randf() < 0.6 and sleeper.sleep_anim == 0.0
+		if sleeper.gliding:
+			sleeper.gear = 0
+			sleeper.on_ground = false
+			sleeper.down = 0
+			sleeper.sink = 0.0
+			sleeper.ski_trick = 0.0
+		sleeper.glide_pitch = rng.randf_range(-1.1, 1.2)
+		var air: bool = sleeper.gliding or not sleeper.on_ground and rng.randf() < 0.7
 		var stance: int = sleeper.ride_stance(sleeper.gear) if sleeper.sleep_anim == 0.0 else 0
 		sleeper.layout = avatar.layout(sleeper.look, sleeper.facing, walk, sleeper._breath, speed, air, false, stance)
 		canvas.out.put_u8(biome)
@@ -101,6 +114,8 @@ func _run() -> void:
 		canvas.out.put_u16(sleeper.gear)
 		canvas.out.put_u8(sleeper.down + 1)
 		canvas.out.put_double(sleeper.ski_trick / sleeper.SKI_FLIP_TIME if sleeper.tricking() else 0.0)
+		canvas.out.put_u8(int(sleeper.elytra) + int(sleeper.gliding))
+		canvas.out.put_double(sleeper.glide_pitch)
 		sleeper.width = 0.0   # тень на склоне рисует сам котик
 		sleeper.paint()
 		canvas.out.put_float(sleeper.width)
@@ -138,7 +153,7 @@ func _sleeper(Recorder: GDScript) -> GDScript:
 		code += source.substr(from, source.find("\n\n\n", from) - from) + "\n"
 	code = code.replace("GroundShadow.draw(self,", "cast(").replace("Avatar.draw(self,", "cat.call(Pen.pen,")
 	code = code.replace("World.slope_down_dir(foot_point())", "down").replace("World.slope_sink(foot_point())", "sink")
-	var brush := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|colored_polygon|set_transform|set_transform_matrix)\\()")
+	var brush := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|line|colored_polygon|set_transform|set_transform_matrix)\\()")
 	var script := GDScript.new()
 	script.source_code = brush.sub(code, "Pen.pen.$1", true)
 	assert(script.reload() == OK, "Рисунок сна не собрался")

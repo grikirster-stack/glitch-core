@@ -51,6 +51,7 @@ mod terminal;
 mod threat;
 mod touch;
 mod voyage;
+mod wings;
 pub mod work;
 
 pub use aim::{Aim, Goal};
@@ -78,7 +79,7 @@ pub use kitchen::{
 };
 pub use lift::Lift;
 pub use ninja::{Act, Ninja};
-pub use now::Card;
+pub use now::{Calls, Card};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -96,6 +97,7 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
+pub use wings::Firework;
 pub use work::{Pail, Workplace};
 
 use city_hall::CityHall;
@@ -107,6 +109,7 @@ use plight::Doze;
 use roof::Roof;
 use save::save_stack;
 use threat::Threat;
+use wings::Fuse;
 use work::{Crew, Feast, Household};
 
 use crate::{
@@ -168,6 +171,8 @@ pub struct Input {
     pub touch: bool,
     /// Клавиша Q — импульс.
     pub pulse: bool,
+    /// Клавиша F — фейерверк.
+    pub rocket: bool,
     /// Мир закрыт окном: котик занят и по сторонам не смотрит.
     pub busy: bool,
 }
@@ -289,16 +294,18 @@ pub struct GameWorld {
     pub rainbow: Rainbow,
     /// Поручения города.
     city: CityHall,
-    /// Ракеты салюта, которые взлетели на этом шаге: откуда и какой узор.
-    pub rockets: Vec<(Vec2, i64)>,
+    /// Фейерверки последнего шага и когда котик пустит следующий.
+    pub fireworks: Vec<Firework>,
+    fuse: Fuse,
     /// Замечали ли хозяева котика на крыше.
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
     pub diary: Diary,
-    /// Что помнит карточка «Сейчас».
+    /// Что помнит карточка «Сейчас» и кого зовёт хозяйство.
     focus: Focus,
+    pub calls: Calls,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -668,6 +675,7 @@ impl GameWorld {
             voyage: Voyage::new(land.biome),
             diary: Diary::default(),
             focus: Focus::default(),
+            calls: Calls::default(),
             land,
             cells,
             buildings,
@@ -682,7 +690,8 @@ impl GameWorld {
             blooms: 0,
             rainbow: Rainbow::default(),
             city: CityHall::default(),
-            rockets: Vec::new(),
+            fireworks: Vec::new(),
+            fuse: Fuse::default(),
             roof: Roof::default(),
             book: Book::default(),
             secret: Secret::default(),
@@ -766,7 +775,7 @@ impl GameWorld {
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
-        self.rockets.clear();
+        self.fireworks.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
         self.distracted = input.busy;
@@ -784,8 +793,13 @@ impl GameWorld {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else if !self.ride(Cell { x, y }, input.touch) && !self.visit_room(input) {
-            self.use_paws(input);
+        } else {
+            let is_away = self.ride(Cell { x, y }, input.touch) || self.visit_room(input);
+            // Салют можно пустить и из гондолы.
+            self.light_rocket(input);
+            if !is_away {
+                self.use_paws(input);
+            }
         }
         let fresh = self.drops.list.split_off(lying);
         let Self {
@@ -963,7 +977,7 @@ impl GameWorld {
         self.said.clear();
         self.omens.clear();
         self.rainbow.events.clear();
-        self.rockets.clear();
+        self.fireworks.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
         self.live();

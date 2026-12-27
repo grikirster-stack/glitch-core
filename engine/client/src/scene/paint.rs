@@ -22,6 +22,7 @@ use mur_glitch_core::{
     cat::{Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
+    elytra::Elytra,
     flora::{self, Flora},
     fog, glow, graves, hero,
     inventory::Stack,
@@ -172,7 +173,70 @@ impl Gallery {
     }
 }
 
+#[test]
+fn petals_follow_frames_and_freeze_on_pause() {
+    use mur_glitch_core::worldgen::PlantKind;
+
+    let dir = std::env::temp_dir().join(format!("mur-petals-{}", std::process::id()));
+    let mut app = crate::App::open(&dir).unwrap();
+    let mut scene = super::tests::terrace();
+    let root = scene.world.hero.position.offset(24., 11.);
+    let tree = &mut scene.world.plants[0];
+    tree.kind = PlantKind::Sakura;
+    tree.root = root;
+    tree.fruit = 5;
+    app.scene = Some(Box::new(scene));
+    app.advance(100);
+    let scene = app.scene.as_mut().unwrap();
+    assert_eq!(scene.petals[0].time(), 0.1);
+    scene.world.plants[0].fruit = 3;
+    app.advance(5); // Новый кадр без шага физики.
+    let scene = app.scene.as_mut().unwrap();
+    let mut expected = canvas::Canvas::default();
+    expected.move_to(root);
+    scene.petals[0].draw(&mut expected);
+    assert!(expected.list.len() >= 18);
+    let drawn = |scene: &Scene| {
+        scene
+            .sketch
+            .list
+            .windows(expected.list.len())
+            .any(|part| part == expected.list)
+    };
+    assert!(drawn(scene));
+    scene.open_pause();
+    app.advance(250);
+    let scene = app.scene.as_mut().unwrap();
+    scene.settle();
+    assert!(drawn(scene));
+    assert_eq!(scene.petals[0].time(), 0.1 + 0.005);
+    scene.arrive();
+    assert!(scene.petals.is_empty());
+}
+
 impl Scene {
+    /// Как Plant._process, раз за кадр после физики. Перерисовка при смене
+    /// размера окна сама по себе не должна двигать лепестки.
+    pub fn step_petals(&mut self, dt: f64) {
+        let world = &self.world;
+        let eye = self
+            .editor_camera()
+            .map_or(world.hero.position, |camera| camera.center());
+        self.petals.truncate(world.plants.len());
+        self.petals
+            .extend((self.petals.len()..world.plants.len()).map(flora::Petals::new));
+        for (petals, plant) in self.petals.iter_mut().zip(&world.plants) {
+            petals.step(
+                &self.gallery.flora,
+                plant,
+                world.land.biome,
+                world.clock.seconds,
+                eye,
+                dt,
+            );
+        }
+    }
+
     /// Готовит кадр: уровни воды складываются в гладь, растения, лианы, котик и тень —
     /// в список команд. Зовём раз на кадр, сколько бы шагов ни прошло.
     pub fn settle(&mut self) {
@@ -222,19 +286,24 @@ impl Scene {
             let (x, y) = cell_of(root.offset(0., 1.));
             let ground = shadow::ground(&space, x, y, 3)
                 .map_or((0., 0.), |(start, end)| (from(start), from(end)));
+            let petals = self.petals.get(number);
             let look = flora::Plant {
                 kind: plant.kind,
+                dna: plant.dna,
                 number,
                 biome,
                 stage: plant.stage(time),
                 fruit: plant.fruit.into(),
                 ground,
-                sway: ((time * 30.).sin() * plant.shake * 3.).round(),
+                sway: petals.map_or(0., flora::Petals::sway),
                 floats: plant.floats(),
-                time,
+                time: petals.map_or(0., flora::Petals::time),
             };
             sketch.move_to(root);
             self.gallery.flora.draw(&mut sketch, &look);
+            if let Some(petals) = petals.filter(|_| plant.is_grown(time)) {
+                petals.draw(&mut sketch);
+            }
         }
         for grave in &world.graves {
             if frame.grow(SHADE).contains(grave.at.x, grave.at.y) {
@@ -409,7 +478,8 @@ impl Scene {
             }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
             let drawing = (&pose, &mood, &outfit);
-            let body = (&self.doze, &ride);
+            let wings = Elytra::of(hero, world.has_wings());
+            let body = (&self.doze, &ride, wings);
             nap::draw(sketch, hero.position, body, self.look, drawing);
         }
         pose
@@ -653,7 +723,7 @@ impl Canvas<'_> {
 
     /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
     fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
-        let (width, height) = (picture.image.width, picture.image.height);
+        let (width, height) = picture.size;
         let across = x.max(0)..(x + width).min(self.size.0);
         if across.is_empty() {
             return;

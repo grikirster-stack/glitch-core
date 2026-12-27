@@ -26,7 +26,7 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
-pub(super) use journal::Journal;
+pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
@@ -587,7 +587,10 @@ impl Scene {
         let fresh: Vec<Item> = fresh.collect();
         // Шкатулка тут же открывается и говорит сама.
         let new = fresh.iter().filter(|&&item| item != Item::BLACK_BOX);
-        let new = new.map(|&item| catalog.first_line(item));
+        let new = new.flat_map(|&item| {
+            let lesson = self.wing_lesson(item);
+            lesson.unwrap_or_else(|| vec![catalog.first_line(item)])
+        });
         let mut news: Vec<String> = new.filter(|line| !line.is_empty()).collect();
         let opened = fresh
             .iter()
@@ -666,6 +669,9 @@ impl Scene {
 
     /// Прошёл шаг мира: строки и вспышки гаснут.
     pub(super) fn step_window(&mut self) {
+        if let Some(journal) = &mut self.journal {
+            journal.step(STEP);
+        }
         let sends = self.has_cargo();
         let window = &mut self.window;
         window.sends |= sends;
