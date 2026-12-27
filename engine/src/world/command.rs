@@ -3,7 +3,7 @@
 //!
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
-use super::{Answer, GameWorld, NoCard, Notice, Slot, Unready};
+use super::{Answer, GameWorld, NeuronOp, NoCard, Notice, Slot, Unready};
 use crate::{
     catalog::Item,
     craft::Line,
@@ -72,6 +72,11 @@ pub enum Command {
     Wish,
     /// Кнопка полёта в мастерской.
     Fly(bool),
+    /// Урок, сброс или ручная настройка в окне нейрона.
+    Neuron {
+        cell: Cell,
+        op: NeuronOp,
+    },
 }
 
 /// Чем дело кончилось. Слова подбирает клиент.
@@ -82,7 +87,7 @@ pub enum Outcome {
     Notice(Option<Notice>),
     /// Ответ склада. `None` — вышло без слов.
     Store(Option<Answer>),
-    /// Готовые слова ящика заказа или рабочего места. Пусто — его уже нет.
+    /// Ответ постройки. Молчит, если её уже нет или кнопка ничего не сообщает.
     Words(String),
     Learnt(Result<(), Unready>),
     /// Какой подарок уступил место новому.
@@ -144,6 +149,9 @@ impl GameWorld {
             Command::Trade(deal) => Outcome::Trade(self.make_deal(deal)),
             Command::Wish => Outcome::Is(self.wish()),
             Command::Fly(on) => Outcome::Is(self.set_flying(on)),
+            Command::Neuron { cell, op } => {
+                Outcome::Words(self.adjust_neuron(cell, op).unwrap_or_default())
+            }
         }
     }
 

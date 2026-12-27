@@ -37,6 +37,7 @@ mod indoors;
 mod kitchen;
 mod lift;
 mod murosaur;
+mod neuron;
 mod ninja;
 mod now;
 mod phantom;
@@ -97,6 +98,7 @@ pub use kitchen::{
     Bake, Oven, Part,
 };
 pub use lift::Lift;
+pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card};
 pub use phantom::{Mood, Phantom};
