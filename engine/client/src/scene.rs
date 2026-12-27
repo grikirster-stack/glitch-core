@@ -25,6 +25,7 @@ mod now;
 mod paint;
 mod peek;
 mod probe;
+mod raid;
 mod rainbow;
 mod rest;
 mod rocket;

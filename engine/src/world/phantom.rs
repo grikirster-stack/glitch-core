@@ -1,11 +1,11 @@
 //! Тень в мире: решает, куда идти, идёт и бьёт (scripts/entities/phantom.gd).
 //!
 //! Какие тени выйдут и когда, решает директор ночи ([`crate::night`]), с миром их связывает
-//! `threat.rs`. Налёт на базу, лазутчик ярмарки, осада глав и игра по сети придут со своими
-//! системами.
+//! `threat.rs`. Лазутчик ярмарки, осада глав и игра по сети придут со своими системами.
 
 mod breath;
 mod flight;
+mod raider;
 mod route;
 mod thief;
 mod work;
@@ -28,6 +28,7 @@ use crate::{
 };
 use breath::Breath;
 use flight::Fear;
+use raider::Raider;
 use route::Route;
 use work::Work;
 
@@ -117,6 +118,8 @@ pub struct Phantom {
     approach: f64,
     lead: Vec2,
     bold: bool,
+    /// Есть у тени налёта: она идёт к постройке, а не к герою.
+    raid: Option<Raider>,
     route: Route,
     fear: Fear,
     breath: Breath,
@@ -211,6 +214,7 @@ impl Phantom {
             approach: 0.0,
             lead: Vec2::default(),
             bold: false,
+            raid: None,
             route: Route::default(),
             fear: Fear::default(),
             breath: Breath::default(),
@@ -231,7 +235,7 @@ impl Phantom {
             pack: self.pack,
             gap: self.gap,
             resting: self.is_resting(),
-            on_duty: false,
+            on_duty: self.is_raider(),
             spy: false,
         }
     }
@@ -294,7 +298,7 @@ impl Phantom {
 
     /// Гонится за героем, а не за постройкой.
     pub fn hunts(&self) -> bool {
-        self.mood == Mood::Chase && self.prey.is_none()
+        self.mood == Mood::Chase && self.prey.is_none() && !self.is_raider()
     }
 
     /// Идти к точке столько секунд. `bold` — и сквозь свет, пока не дойдёт.
@@ -309,9 +313,10 @@ impl Phantom {
         }
     }
 
-    /// Звёздочка ниндзя ранила тень: столько секунд она идёт к нему, а не к герою.
+    /// Звёздочка ниндзя ранила тень: столько секунд она идёт к нему, а не к герою. Тень налёта с
+    /// курса не сбить.
     pub(super) fn grudge(&mut self, seconds: f64, at: Vec2) {
-        if self.stun > 0.0 {
+        if self.stun > 0.0 || self.is_raider() {
             return;
         }
         (self.bold, self.approach, self.lead) = (false, seconds, at);
@@ -368,7 +373,8 @@ impl Phantom {
             return;
         }
         let (light, hero_light) = self.look_around(world);
-        if self.stun <= 0.0 {
+        // У налёта свой курс: передышек он не знает.
+        if self.stun <= 0.0 && !self.is_raider() {
             self.breathe(world, others);
         }
         // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт.
@@ -388,7 +394,11 @@ impl Phantom {
             self.pace(hero_light) * world.chill_at(self.position)
         };
         let way = self.steer(world, gap, travels);
-        let way = self.keep_dry(world, way);
+        let way = if self.is_gnawing() {
+            Vec2::default()
+        } else {
+            self.keep_dry(world, way)
+        };
         if way.length() > 0.01 && way.x().abs() > 0.05 {
             self.facing = sign(way.x());
         }
@@ -397,6 +407,7 @@ impl Phantom {
         } else {
             self.walk(world, way, speed);
         }
+        self.gnaw(world);
         if self.stun > 0.0 {
             return;
         }
@@ -434,7 +445,8 @@ impl Phantom {
 
     /// Остаётся ли в мире. Забывшая о герое растворяется, если он далеко.
     fn stays(&self, world: &GameWorld, gap: f64) -> bool {
-        if self.mood == Mood::Chase || self.fear.left > 0.0 || self.approach > 0.0 {
+        let is_busy = self.mood == Mood::Chase || self.is_raider();
+        if is_busy || self.fear.left > 0.0 || self.approach > 0.0 {
             return true;
         }
         let fade = if world.clock.is_night() {
@@ -475,7 +487,7 @@ impl Phantom {
         } else if self.fear.left > 0.0 {
             self.mood = Mood::Flee;
             self.prey = None;
-        } else if self.approach > 0.0 && (dark || self.bold) {
+        } else if self.approach > 0.0 && (dark || self.bold || self.is_raider()) {
             self.mood = Mood::Chase;
             self.prey = None;
         } else if dark {
@@ -645,6 +657,7 @@ impl Phantom {
     // ---------------------------------------------------------------- ДВИЖЕНИЕ
 
     fn walk(&mut self, world: &GameWorld, way: Vec2, speed: f64) {
+        let way = self.climb_ledge(world, way);
         let wall = |dx: f64, dy: f64| world.space().def_at(self.position.offset(dx, dy)).solid;
         if self.on_ground && way.x().abs() > 0.2 && wall(f64::from(self.facing) * 14.0, 0.0) {
             self.velocity.y = -JUMP as f32;
@@ -667,10 +680,15 @@ impl Phantom {
             self.velocity.x = move_toward(self.velocity.x(), 0.0, change) as f32;
         }
         self.velocity.y = (self.velocity.y() + GRAVITY * STEP).min(MAX_FALL) as f32;
+        if self.is_gnawing() {
+            self.hold_on(world);
+        }
         let motion = self.velocity * STEP;
+        let (size, sunk) = self.build();
         let space = world.space();
-        let moved = space.move_body(Walker::Phantom, self.position, motion, BODY);
-        self.position = moved.position;
+        let from = self.position.offset(0.0, sunk);
+        let moved = space.move_body(Walker::Phantom, from, motion, size);
+        self.position = moved.position.offset(0.0, -sunk);
         if moved.hit_y {
             self.velocity.y = 0.0;
         }

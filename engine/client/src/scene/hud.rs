@@ -368,8 +368,9 @@ impl Scene {
             panels.push(under(132, 44, 21));
         }
         let gifts = self.gift_strip().map(|(x, y, wide)| [x, y, wide, 22]);
-        let plate = self.plate().map(|(area, _)| area);
-        panels.extend(self.card_area().into_iter().chain(gifts).chain(plate));
+        let [plate, raid] = [self.plate(), self.raid_plate()].map(|plate| Some(plate?.0));
+        panels.extend(self.card_area().into_iter().chain(gifts));
+        panels.extend(plate.into_iter().chain(raid));
         let (left, low, side) = self.slot(0);
         panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
         for (up, line) in (1..).zip(&self.lines.lines) {
@@ -480,6 +481,7 @@ impl Scene {
         self.draw_countdown(canvas);
         self.draw_now(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
+        self.draw_raid(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }

@@ -6,7 +6,7 @@ use super::{
     ninja::touches,
     phantom::{Glimpse, Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
-    Building, GameWorld, Input, Ninja,
+    Building, GameWorld, Input, Ninja, Raid,
 };
 use crate::{
     beams::{Device, BLUE, RED},
@@ -279,14 +279,14 @@ impl GameWorld {
         vents.filter(move |cell| !sealed(cell))
     }
 
-    /// Шаг директора: кто выходит, кому пора отойти.
+    /// Шаг директора: кто выходит, кому пора отойти. Посередине его идёт налёт.
     pub(super) fn watch_night(&mut self) {
         self.forget_gone();
         self.hear_dusk();
         let dark = self.clock.is_night();
         let tonight = self.tonight();
         let restless = dark || tonight.relay;
-        if !restless && self.night.is_idle() {
+        if !restless && self.night.is_idle() && self.raid.is_idle() {
             return;
         }
         let mut pack = core::mem::take(&mut self.phantoms);
@@ -298,7 +298,6 @@ impl GameWorld {
         let bodies: Vec<Body> = pack.iter().map(Phantom::body).collect();
         let base: Vec<Vec2> = self.base_cells().map(|c| center((c.x, c.y))).collect();
         let was_active = self.night.active;
-        let mut events = Vec::new();
         let scene = night::Scene {
             tonight,
             dark,
@@ -312,6 +311,27 @@ impl GameWorld {
             bodies: &bodies,
             base: &base,
         };
+        let mut events = Vec::new();
+        self.ask_night(|night, ground| night.release(STEP, &scene, ground, &mut events));
+        for event in events.drain(..) {
+            self.obey(event, &mut pack, dark);
+        }
+        self.ear.quiet(self.night.pending.len());
+        self.phantoms = pack;
+        self.run_raid();
+        self.ask_night(|night, ground| night.lead(STEP, &scene, ground, &mut events));
+        if self.night.active && !was_active {
+            self.count("wave", 1);
+        }
+        let mut pack = core::mem::take(&mut self.phantoms);
+        for event in events {
+            self.obey(event, &mut pack, dark);
+        }
+        self.phantoms = pack;
+    }
+
+    /// Спросить директора и показать ему, где тени могут выйти.
+    fn ask_night<T>(&mut self, ask: impl FnOnce(&mut Night, &mut Ground) -> T) -> T {
         let sealed: Vec<Cell> = self.grates.iter().map(|&(cell, _)| cell).collect();
         let mut ground = Ground {
             catalog: &self.catalog,
@@ -322,18 +342,11 @@ impl GameWorld {
             lights: &self.lights,
             paths: &mut self.paths,
         };
-        self.night.step(STEP, &scene, &mut ground, &mut events);
-        if self.night.active && !was_active {
-            self.count("wave", 1);
-        }
-        for event in events {
-            self.obey(event, &mut pack, dark);
-        }
-        self.ear.quiet(self.night.pending.len());
-        self.phantoms = pack;
+        ask(&mut self.night, &mut ground)
     }
 
-    fn steam(&mut self, cell: Cell, kind: Shadow) {
+    /// Отсюда скоро выйдет тень: клетка парит и гудит.
+    pub(super) fn steam(&mut self, cell: Cell, kind: Shadow) {
         self.omens.push(Omen::Steam { cell, kind });
         self.ear.warn(cell);
     }
@@ -346,9 +359,13 @@ impl GameWorld {
                 at,
                 pack: number,
                 seek,
+                raid,
             } => {
-                let mut phantom = Phantom::new(kind, at, number, &mut self.threat.dice);
-                phantom.number = self.threat.spawned;
+                let mut phantom = if raid {
+                    self.rouse_raider(at)
+                } else {
+                    self.rouse(kind, at, number)
+                };
                 if let Some(seconds) = seek {
                     phantom.call(seconds, self.hero.position, true);
                 }
@@ -360,24 +377,37 @@ impl GameWorld {
                     self.hear(Sound::Alarm, -20.0, 1.6);
                 }
                 pack.push(phantom);
-                self.threat.spawned += 1;
                 self.omens.push(Omen::Arrived { kind, at });
             }
+            // У налёта свой курс, отзывать его некому.
             Event::Retreat { seconds } => {
                 let Cell { x, y } = self.land.camp;
-                for phantom in pack {
+                for phantom in pack.iter_mut().filter(|phantom| !phantom.is_raider()) {
                     phantom.retreat(seconds, center((x, y)));
                 }
             }
             Event::Breath { rest, pause } => {
                 for i in 0..pack.len() {
                     let (phantom, mut others) = apart(pack, i);
-                    if phantom.gap <= RING {
+                    if phantom.gap <= RING && !phantom.is_raider() {
                         phantom.exhale_together(self, &mut others, rest, pause);
                     }
                 }
             }
         }
+    }
+
+    /// Новая тень в этой точке, следующая по счёту.
+    fn rouse(&mut self, kind: Shadow, at: Vec2, pack: u32) -> Phantom {
+        let phantom = Phantom::new(kind, at, pack, &mut self.threat.dice);
+        self.enroll(phantom)
+    }
+
+    /// Дать вышедшей тени номер.
+    pub(super) fn enroll(&mut self, mut phantom: Phantom) -> Phantom {
+        phantom.number = self.threat.spawned;
+        self.threat.spawned += 1;
+        phantom
     }
 
     /// От чего зависит трудность ночи. Главы придут со своими системами.
@@ -435,32 +465,24 @@ impl GameWorld {
         anchor: Vec2,
         avoid: Option<Cell>,
     ) -> Option<Cell> {
-        let sealed: Vec<Cell> = self.grates.iter().map(|&(cell, _)| cell).collect();
-        let mut ground = Ground {
-            catalog: &self.catalog,
-            cells: &self.cells,
-            surface: &self.land.surface,
-            vents: &self.land.vents,
-            sealed: &sealed,
-            lights: &self.lights,
-            paths: &mut self.paths,
-        };
-        self.night
-            .rebirth_cell(&mut ground, phantom.position, anchor, avoid)
+        self.ask_night(|night, ground| night.rebirth_cell(ground, phantom.position, anchor, avoid))
     }
 
-    /// Ночь из файла: директор и счёт вышедших теней.
+    /// Ночь из файла: директор, счёт вышедших теней и налёт на базу.
     pub(super) fn restore_night(&mut self) {
-        let saved = self.rest.get("threat").unwrap_or(&Variant::Nil);
+        let saved = self.rest.get("threat").cloned().unwrap_or(Variant::Nil);
+        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let seed = self.land.seed ^ self.clock.seconds.to_bits() as i64;
-        self.night = Night::read(saved, seed);
+        self.night = Night::read(&saved, seed);
         self.threat.spawned = saved.int("spawned_total", 0);
+        self.raid = Raid::read(game, &saved);
+        self.restore_raider(&saved);
     }
 
-    /// Раздел ночи для файла. Вернувшиеся в состав тени выйдут и посчитаются заново. Налёт на базу
-    /// проходит через файл нетронутым.
+    /// Раздел ночи для файла. Вернувшиеся в состав тени выйдут и посчитаются заново. Тень налёта
+    /// останется там, где была, о ней пишет сам налёт.
     pub(super) fn save_night(&self, mut file: Variant) -> Variant {
-        let alive = self.phantoms.iter();
+        let alive = self.phantoms.iter().filter(|phantom| !phantom.is_raider());
         self.night
             .save(&mut file, alive.map(|phantom| (phantom.kind, phantom.pack)));
         let spawned = self.threat.spawned - self.phantoms.len() as i64;
@@ -721,9 +743,7 @@ impl GameWorld {
         if self.phantoms.len() as i32 >= MAX_PHANTOMS {
             return;
         }
-        let mut phantom = Phantom::new(kind, at, 0, &mut self.threat.dice);
-        phantom.number = self.threat.spawned;
-        self.threat.spawned += 1;
+        let phantom = self.rouse(kind, at, 0);
         self.omens.push(Omen::Arrived { kind, at });
         self.phantoms.push(phantom);
     }
@@ -764,6 +784,9 @@ impl GameWorld {
     ) {
         if !phantom.hurt(damage, from) {
             return;
+        }
+        if phantom.is_raider() {
+            self.repel_raid();
         }
         let (kind, at) = (phantom.kind, phantom.position);
         if !star {

@@ -153,12 +153,12 @@ impl Phantom {
             run.column = Some(column);
             run.look = LOOK_PERIOD;
             let side = run.side;
-            let foot = self.foot(world);
-            let shut = world.runway(foot, side) < TURN;
+            let (foot, tall) = (self.foot(world), self.tall());
+            let shut = world.runway(foot, side, tall) < TURN;
             let run = &mut self.fear.run;
             run.shut = shut;
             // Далеко отбежал или сзади карман — ждёт тут, иначе бежит обратно.
-            if shut && away.abs() < AWAY && world.runway(foot, -side) >= POCKET {
+            if shut && away.abs() < AWAY && world.runway(foot, -side, tall) >= POCKET {
                 run.turn(-side, true, x);
             }
         }
@@ -379,13 +379,13 @@ fn flee_step(
 }
 
 impl GameWorld {
-    /// Сколько клеток беглец пройдёт отсюда. Обрыв, с которого назад не запрыгнуть, — ход, только
-    /// если внизу есть куда бежать.
-    pub(super) fn runway(&self, mut cell: Cell, side: i32) -> i32 {
+    /// Сколько клеток беглец ростом `tall` пройдёт отсюда. Обрыв, с которого назад не запрыгнуть, —
+    /// ход, только если внизу есть куда бежать.
+    pub(super) fn runway(&self, mut cell: Cell, side: i32, tall: i32) -> i32 {
         let wet = self.is_deep(cell);
         let mut edge = None;
         for n in 0..AHEAD {
-            let Some(next) = self.run_step(cell, side, wet) else {
+            let Some(next) = self.run_step(cell, side, tall, wet) else {
                 return edge.unwrap_or(n);
             };
             if next.y - cell.y > HOP {
@@ -398,23 +398,18 @@ impl GameWorld {
 
     /// Где беглец окажется в соседнем столбце: рядом, на ступеньке или под обрывом. Глубокая вода
     /// для того, кто ещё на берегу, — стена.
-    fn run_step(&self, cell: Cell, side: i32, wet: bool) -> Option<Cell> {
-        const TALL: i32 = 2;
+    fn run_step(&self, cell: Cell, side: i32, tall: i32, wet: bool) -> Option<Cell> {
         let open = |cell| is_open(&self.paths, cell);
         for up in 0..=HOP {
-            if up > 0
-                && !open(shift(
-                    cell,
-                    Cell {
-                        x: 0,
-                        y: 1 - TALL - up,
-                    },
-                ))
-            {
+            let over = Cell {
+                x: 0,
+                y: 1 - tall - up,
+            };
+            if up > 0 && !open(shift(cell, over)) {
                 break; // Потолок: не подпрыгнуть.
             }
             let mut next = shift(cell, Cell { x: side, y: -up });
-            if !open(next) || !open(shift(next, UP)) {
+            if !open(next) || tall > 1 && !open(shift(next, UP)) {
                 continue;
             }
             while open(shift(next, DOWN)) {

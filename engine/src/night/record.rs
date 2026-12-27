@@ -1,7 +1,8 @@
 //! Ночь в файле мира (`Threat.save_state` и `load_state`).
 //!
 //! Теней поштучно файл не помнит. Те, что в мире, и те, что вот-вот выйдут, возвращаются в начало
-//! состава и после загрузки выходят заново: от ночи не спрятаться, но и двойной она не станет.
+//! состава и после загрузки выходят заново: от ночи не спрятаться, но и двойной она не станет. Тень
+//! налёта сюда не попадает, о ней пишет сам налёт.
 
 use super::{Night, Shadow};
 use crate::{godot::Variant, rng::Rng};
@@ -27,11 +28,18 @@ impl Night {
         night
     }
 
+    /// Прежние файлы держали тень налёта в общем составе. `true` — эхо там нашлось и вычеркнуто.
+    pub(crate) fn strike_echo(&mut self) -> bool {
+        let place = self.roster.iter().position(|&kind| kind == Shadow::Echo);
+        place.and_then(|place| self.roster.remove(place)).is_some()
+    }
+
     /// `alive` — тени в мире и номера их стай. Стая возвращается в состав одной строкой.
     pub(crate) fn save(&self, file: &mut Variant, alive: impl Iterator<Item = (Shadow, u32)>) {
         let mut packs = BTreeSet::new();
         let alive = alive.filter(|&(_, pack)| pack == 0 || packs.insert(pack));
-        let waiting = self.pending.iter().map(|exit| exit.kind);
+        let waiting = self.pending.iter().filter(|exit| !exit.raid);
+        let waiting = waiting.map(|exit| exit.kind);
         let roster = alive.map(|(kind, _)| kind).chain(waiting);
         let roster = roster.chain(self.roster.iter().copied()).map(Shadow::id);
         file.set("active", self.active);
