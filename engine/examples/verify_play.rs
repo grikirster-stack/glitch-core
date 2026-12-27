@@ -137,7 +137,7 @@ pub fn check(system: &str) {
                     None => (),
                 }
                 match world.reply {
-                    Some(Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))) => {
+                    Some(Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))) => {
                         events[TAKEN + 3] += 1;
                     }
                     reply => replies += usize::from(reply.is_some()),

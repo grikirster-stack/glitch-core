@@ -15,7 +15,7 @@ use crate::{
     math::Vec2,
     room::Thing,
     sound::Sound,
-    worldgen::Cell,
+    worldgen::{Cell, PlantKind},
 };
 
 const YELLOW: u8 = RED | GREEN;
@@ -111,7 +111,8 @@ pub enum Reply {
     Repeated(Cell),
     Repaired(Cell),
     Taken(Taken),
-    Picked(Picked),
+    /// Вид нужен даже после сбора: гриб с дерева и из грибницы — один предмет.
+    Picked(PlantKind, Picked),
     /// Могилка по её номеру в [`GameWorld::graves`]: прочли надпись, положили цветок, цветов
     /// уже не прибавить.
     Epitaph(usize),
@@ -488,7 +489,8 @@ impl GameWorld {
                 key.used = true;
                 let plant = self.plant_near().filter(|_| fresh)?;
                 self.hear_pick(plant);
-                return Some(Reply::Picked(self.pick_plant(plant)));
+                let kind = self.plants[plant].kind;
+                return Some(Reply::Picked(kind, self.pick_plant(plant)));
             }
             (Deed::Talk, _) => {
                 key.used = true;

@@ -26,6 +26,7 @@ mod garden;
 mod gift;
 mod grave;
 mod ground;
+mod harvest;
 mod hear;
 mod indoors;
 mod kitchen;

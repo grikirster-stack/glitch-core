@@ -36,9 +36,13 @@ pub(crate) const LETTERS: usize = 45;
 /// Разбить на строки по словам, не длиннее стольких букв.
 pub(crate) fn wrap(text: &str, letters: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
-    for word in text.split_whitespace() {
+    let mut words = text.split_whitespace().peekable();
+    while let Some(word) = words.next() {
+        // На узкой плашке переносим «99 %» вместе, иначе знак останется один на строке.
+        let percent = if words.peek() == Some(&"%") { 2 } else { 0 };
+        let need = word.chars().count() + percent;
         match lines.last_mut() {
-            Some(line) if line.chars().count() + 1 + word.chars().count() <= letters => {
+            Some(line) if line.chars().count() + 1 + need <= letters => {
                 line.push(' ');
                 line.push_str(word);
             }
@@ -46,6 +50,13 @@ pub(crate) fn wrap(text: &str, letters: usize) -> Vec<String> {
         }
     }
     lines
+}
+
+#[test]
+fn growth_and_percent_sign_share_a_line() {
+    let hint = "Каучуковое дерево растёт: 99 %";
+    assert_eq!(wrap(hint, 28), ["Каучуковое дерево растёт:", "99 %"]);
+    assert_eq!(wrap(hint, hint.chars().count()), [hint]);
 }
 
 /// Строка не длиннее стольких букв. Не влезло — в конце многоточие.
