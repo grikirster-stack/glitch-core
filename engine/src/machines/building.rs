@@ -7,21 +7,9 @@ use crate::{
     brew::GIFTS,
     catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM},
     godot::Variant,
-    world::{GameWorld, PressState, Work, ARCS},
+    world::{GameWorld, PressState, RequestBox, Work, ARCS},
 };
 use alloc::vec::Vec;
-
-/// Груз, который ящик червя просит принести (`WormPets.CARGO`).
-const CARGO: [Item; 8] = [
-    Item::COAL,
-    Item::COPPER_ORE,
-    Item::STONE,
-    Item::CLAY,
-    Item::SAND,
-    Item::IRON_ORE,
-    Item::CRYSTAL,
-    Item::SULFUR,
-];
 
 /// Картинки, которые вклеены в рисунки: значки предметов и погасшая матрица экрана.
 pub struct Album {
@@ -238,7 +226,7 @@ impl Pen<'_> {
             }
             (_, Work::Barrel(barrel), _) => self.barrel(barrel.buckets() as usize),
             (Machine::RequestBox, ..) => {
-                let cargo = album.icon(CARGO[usize::from(dir & 7)]);
+                let cargo = album.icon(RequestBox::CARGO[usize::from(dir & 7)]);
                 let asks = saved.int("asks", 1) & 0xff;
                 self.request_box(cargo, asks.count_ones() > 1, false);
             }

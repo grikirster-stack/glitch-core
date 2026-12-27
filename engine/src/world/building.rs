@@ -99,9 +99,12 @@ pub struct Building {
 impl Building {
     /// `None` — такой постройки в игре больше нет или клетка за краем мира. `open` отвечает,
     /// видно ли из клетки небо.
-    pub(super) fn read(record: Variant, open: impl Fn(Cell) -> bool) -> Option<Self> {
+    pub(super) fn read(mut record: Variant, open: impl Fn(Cell) -> bool) -> Option<Self> {
         let kind = Kind::from_key(record.text("kind", ""))?;
         let cell = super::cell(record.get("cell")?)?;
+        if kind == Kind::RequestBox {
+            super::request::restore_request(&mut record);
+        }
         let holds = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
         let mut hp = record.float("hp", MACHINE_HP);
         let mut max_hp = record.float("max_hp", MACHINE_HP);

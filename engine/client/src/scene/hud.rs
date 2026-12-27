@@ -294,6 +294,24 @@ impl Scene {
             };
             return Some(vec![line]);
         }
+        if building.kind == Machine::RequestBox && target.is_some_and(|t| t.deed == Deed::Open) {
+            let b = self.world.request_box(building.cell)?;
+            let take = self.is_takeable(i);
+            let mut lines = Vec::new();
+            if self.by_touch() {
+                if take {
+                    lines.push("Забрать ящик червя".into());
+                }
+                lines.push(b.touch_hint(&self.world.catalog).replace("[E] —", "E -"));
+            } else {
+                let mut hint = b.chest_hint(&self.world.catalog).replace("[E] —", "E -");
+                if take {
+                    hint.push_str(" · X - забрать");
+                }
+                lines.push(hint);
+            }
+            return Some(lines);
+        }
         if target.is_some_and(|t| t.deed == Deed::Rent) {
             // _touch_hint оставляет до « · » действие плашки. За снаряжением — кнопка E.
             if self.by_touch() && self.is_takeable(i) {
@@ -475,6 +493,12 @@ impl Scene {
                     } else {
                         words::refusal(why)
                     })
+                }
+                paws::Event::Turned { cell: (x, y) } if world.denied.is_none() => {
+                    for line in world.request_turned_note(Cell { x, y }) {
+                        add(line);
+                    }
+                    None
                 }
                 paws::Event::Rinsed { .. } => Some(words::birds::RINSED),
                 paws::Event::Foreign {

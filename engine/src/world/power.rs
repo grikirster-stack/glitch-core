@@ -948,6 +948,9 @@ impl GameWorld {
 
     /// Больше не влезет (`sense_full`).
     fn is_full(&self, i: usize) -> bool {
+        if let Some(full) = self.request_full(i) {
+            return full;
+        }
         match (&self.buildings[i].work, &self.beams.placed()[i].device) {
             (Work::Burner(burner), _) => burner.units() >= FUEL_MAX,
             (Work::Ember(ember), _) => ember.coal >= EMBER_FUEL_MAX,
@@ -965,6 +968,9 @@ impl GameWorld {
 
     /// Почти кончилось (`sense_low`).
     fn is_low(&mut self, i: usize) -> bool {
+        if let Some(low) = self.request_low(i) {
+            return low;
+        }
         if self.bench(i).is_some_and(|bench| !bench.queue.is_empty()) {
             return self.is_bench_idle(i);
         }
