@@ -610,6 +610,11 @@ impl Scene {
         &self.world
     }
 
+    /// Сверить часы мира с часами игрока, секунды Unix.
+    pub fn tell_time(&mut self, unix: i64) {
+        self.world.unix = unix;
+    }
+
     /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
     /// делает игра.
     pub fn dawned(&mut self) -> bool {

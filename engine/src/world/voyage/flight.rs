@@ -68,8 +68,12 @@ const LUGGAGE: [&str; 20] = [
     "kittens_saved",
     "fair_rule",
 ];
-/// Раздел записи, где ждут края, из которых улетели: имя края — его файл.
+/// Разделы записи, где ждут края, из которых улетели: имя края — его файл и когда тот записан, секунды
+/// Unix.
 const PARKS: &str = "parks";
+const PARKED: &str = "parked";
+/// Столько строк о том, как край отдохнул без котика, попадает в ленту.
+const TOLD: usize = 3;
 
 impl GameWorld {
     /// Над носом котолёта пусто до самого верха мира или хотя бы на высоту взлёта.
@@ -180,10 +184,14 @@ impl GameWorld {
         if self.hero.indoors {
             self.leave_room();
         }
-        let mut parks = self.rest.take(PARKS);
-        self.rest.set_or_drop(PARKS, None::<Variant>);
+        let [mut parks, mut parked] = [PARKS, PARKED].map(|key| {
+            let section = self.rest.take(key);
+            self.rest.set_or_drop(key, None::<Variant>);
+            section
+        });
         self.voyage.rocket = None;
         parks.set(self.land.biome.id(), save::encode(&self.save()));
+        parked.set(self.land.biome.id(), self.unix);
         let player = Player {
             hotbar: self.bag.hotbar(),
             skills: self.skills,
@@ -191,7 +199,7 @@ impl GameWorld {
         };
         let file = parks.get(to.id()).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
-        let known = known.and_then(|save| Self::restore(save, player).ok());
+        let known = known.and_then(|save| Self::open(save, player).ok());
         let is_known = known.is_some();
         let mut next = known.unwrap_or_else(|| self.discover(to, player));
         if is_known {
@@ -204,9 +212,17 @@ impl GameWorld {
             next.voyage.count = self.voyage.count;
         }
         next.take_over(self);
+        let left = parked.int(to.id(), 0);
         next.rest.set(PARKS, parks);
+        next.rest.set(PARKED, parked);
         *self = next;
         self.touch_down();
+        if is_known && left > 0 {
+            // Край рос, пока котик был в другом.
+            let home = self.come_back((self.unix - left) as f64, true);
+            let news = home.iter().flat_map(|home| home.card().iter().take(TOLD));
+            self.said.extend(news.map(|line| line.words.clone()));
+        }
     }
 
     /// Запись края, где уже были. Файл другой игры не годится: у неё другой дом.
@@ -224,7 +240,7 @@ impl GameWorld {
     /// Взять из прежнего мира котика со всеми его вещами и всё, что у игры одно на все края.
     fn take_over(&mut self, old: &mut Self) {
         self.home = old.home;
-        self.clock = old.clock;
+        (self.clock, self.unix) = (old.clock, old.unix);
         self.title = core::mem::take(&mut old.title);
         (self.hero, self.traits, self.tires) = (old.hero, old.traits, old.tires);
         (self.skills, self.gifts) = (old.skills, core::mem::take(&mut old.gifts));

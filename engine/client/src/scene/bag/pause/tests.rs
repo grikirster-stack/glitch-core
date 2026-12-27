@@ -1,5 +1,7 @@
 //! Меню паузы: мир под ним стоит, настройки слушаются сразу и остаются на диске, а каждая страница
 //! влезает в кадр и слушается рамки.
+mod home;
+
 use super::*;
 use crate::{
     scene::{paint::Gallery, tests::terrace, Press},
@@ -485,6 +487,32 @@ fn check(sheet: &Sheet, big: i32) {
     for (area, words) in &sheet.notes {
         assert!(ink(words, big) < area.2 - 8, "{words}");
         areas.push((*area, words));
+    }
+    let leaf = sheet.aside.iter();
+    let leaf = leaf.flat_map(|(area, lines)| lines.iter().map(move |line| (area.2 - 16, 1, line)));
+    let news = sheet.news.iter();
+    let news = news.flat_map(|(area, _, big, lines)| {
+        let room = area.2 - 24;
+        lines.iter().map(move |line| (room, *big, line))
+    });
+    for (room, big, line) in leaf.chain(news) {
+        assert!(ink(line, big) < room, "{line}");
+        assert!(line.chars().all(|c| c == ' ' || text::knows(c)), "{line}");
+    }
+    areas.extend(
+        sheet
+            .news
+            .iter()
+            .map(|(area, .., lines)| (*area, &*lines[0])),
+    );
+    if let Some((area, lines)) = &sheet.aside {
+        let Area(x, y, w, h) = *area;
+        if x > 0 {
+            // Листок лежит рядом с окном, в кадре.
+            assert!(x >= left + wide && x + w <= STAGE.size.0 && y + h <= STAGE.size.1);
+        } else {
+            areas.push((*area, &lines[0]));
+        }
     }
     for (i, (area, words)) in areas.iter().enumerate() {
         assert!(inside(*area), "{words}: {area:?}");

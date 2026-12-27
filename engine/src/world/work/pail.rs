@@ -230,7 +230,7 @@ impl GameWorld {
     }
 
     /// Копилка, из которой кормится место.
-    pub(super) fn linked_pail(&self, i: usize) -> Option<usize> {
+    pub(in crate::world) fn linked_pail(&self, i: usize) -> Option<usize> {
         self.pail_over(self.buildings[i].cell, self.place(i).owner)
     }
 

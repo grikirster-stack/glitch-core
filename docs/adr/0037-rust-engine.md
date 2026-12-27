@@ -181,7 +181,6 @@ Rust позволяет явно управлять размещением и в
 | Большой Мур, странные котики, котята и козы | `entities/giant_cat`, `strange_folk`, `kitten`, `mountain_goats` | 2 337 |
 | Мячик, ворота и кольцо | `entities/toy_ball`, `entities/ball_chaser`, `machines/toy_*` | 1 697 |
 | Окна нейрона и экрана, картинки на экране | `ui/neuron_panel`, `ui/screen_panel`, `machines/light_screen` | 1 488 |
-| Рост края и хозяйства, пока котика не было | `core/away*` | 1 221 |
 | Вулкан | `world/volcano` | 890 |
 | Ящик просьб и поручение дня | `machines/request_box`, `world/daily_task` | 832 |
 | Облики и смеси зелий | `player.gd`, `entities/potion_mix`, `mix_sneeze`, `npc_spell`, `water_flask` | 830 |

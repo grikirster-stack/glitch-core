@@ -2,6 +2,7 @@
 //! переставляют клавиши, меняют настройки и уходят к мирам.
 mod cards;
 mod help;
+mod home;
 #[cfg(test)]
 mod tests;
 
@@ -19,11 +20,12 @@ use crate::{
 use cards::Card;
 pub(in crate::scene) use cards::Surprise;
 use mur_glitch_core::{
+    catalog::Item,
     godot::Variant,
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
     skills::{Perk, Skill},
-    world::STEP,
+    world::{News, STEP},
 };
 
 /// О чём меню просит игру: до файлов и других экранов оно само не достаёт.
@@ -76,6 +78,8 @@ enum Page {
     Skills(usize),
     /// Подарок рассвета.
     Gift,
+    /// Котик вернулся: что выросло без него.
+    Home,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -113,6 +117,9 @@ pub(in crate::scene) struct Pause {
     waits: Option<usize>,
     /// Ответ на последнее нажатие и хорош ли он. Он встаёт на место строки под названием.
     told: (String, bool),
+    /// Что вырастет, если уйти сейчас, и что выросло, пока котика не было.
+    promise: String,
+    news: Vec<News>,
 }
 
 /// Размеры под мышь и под палец.
@@ -170,6 +177,10 @@ struct Sheet {
     cards: Vec<(Area, Card)>,
     /// Строки посередине окна.
     notes: Vec<(Area, String)>,
+    /// Листок рядом с окном и его строки.
+    aside: Option<(Area, Vec<String>)>,
+    /// Новости: где строка, её значок, какими буквами она написана и сами слова.
+    news: Vec<(Area, Item, i32, Vec<String>)>,
 }
 
 /// Просьба запомнить настройку: все они в разделе `access`.
@@ -203,7 +214,10 @@ impl Scene {
         if let Some(start) = &mut self.map_start {
             start.available = start.workshop.is_file();
         }
-        self.pause = Some(Pause::default());
+        self.pause = Some(Pause {
+            promise: self.world.away_promise(),
+            ..Pause::default()
+        });
         self.chirp(1.1);
         if self.device == Device::Gamepad {
             self.lead_pause();
@@ -234,11 +248,12 @@ impl Scene {
     }
 
     fn turn_pause(&mut self, page: Page) {
-        let direct = self.pause.as_ref().is_some_and(|pause| pause.direct);
+        let old = self.pause.take().unwrap_or_default();
         self.see_gift(page);
         self.pause = Some(Pause {
             page,
-            direct,
+            direct: old.direct,
+            promise: old.promise,
             ..Pause::default()
         });
         if self.window.steered {
@@ -410,6 +425,7 @@ impl Scene {
             Page::Keys => self.lay_keys(pause),
             Page::Skills(sheet) => self.lay_skills(sheet),
             Page::Gift => self.lay_gift(),
+            Page::Home => self.lay_home(&pause.news),
         }
     }
 
@@ -449,7 +465,7 @@ impl Scene {
         let spare = list.len() as i32 % columns;
         let rows = (list.len() as i32 + spare) / columns;
         // Длинный столбик стоит теснее: он не выше кадра.
-        let room = STAGE.size.1 - sizes.head() - SIDE + sizes.gap;
+        let room = STAGE.size.1 - sizes.head() - SIDE + sizes.gap - self.promise_height();
         let down = (sizes.tall + sizes.gap).min(room / rows);
         let full = columns * across - sizes.gap;
         let (frame, top) = self.lay((full, rows * down - sizes.gap));
@@ -517,7 +533,9 @@ impl Scene {
         } else {
             "Мир ждёт тебя"
         };
-        self.stack("Пауза", lead, list, half)
+        let mut sheet = self.stack("Пауза", lead, list, half);
+        self.pin_promise(&mut sheet);
+        sheet
     }
 
     fn lay_settings(&self) -> Sheet {
@@ -723,6 +741,7 @@ impl Scene {
         for (area, words) in &sheet.notes {
             canvas.centred(*area, sizes.big, words, DIM);
         }
+        self.draw_home(canvas, &sheet);
     }
 
     fn draw_pause_button(&self, canvas: &mut Canvas, button: Button, area: Area, words: &str) {
