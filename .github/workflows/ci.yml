@@ -101,14 +101,15 @@ jobs:
   # Перенос на Rust (docs/adr/0037-rust-engine.md): ответы игры сравниваются с ядром на Rust.
   # Идёт и на правках игры: поменяли правило уже перенесённой системы — здесь видно, где Rust
   # отстал. Новый эталон находится по имени файла, дописывать сюда ничего не надо.
-  # Частей две: систем 49, и на медленной машине одна джоба не укладывалась в девять минут
-  # (26.12.2026: 5:43 в PR и обрыв на 9:00 на main с тем же кодом).
+  # Частей три: систем 85 (27.12.2026). Первая часть с тестами Cargo идёт 7–8,5 мин, а на
+  # медленной машине упиралась в девять. Предел шага с запасом: он ловит зависшее, а не
+  # медленное.
   engine:
     name: Ядро на Rust — сверка с Godot (часть ${{ matrix.part }}/3)
     needs: changes
     if: needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     strategy:
       fail-fast: false
       matrix:
@@ -121,7 +122,7 @@ jobs:
           version: ${{ env.GODOT_VERSION }}
 
       - name: Эталоны Godot, проверки Rust и тесты Cargo
-        timeout-minutes: 9
+        timeout-minutes: 13
         run: python3 -B tools/engine_check.py --part ${{ matrix.part }}/3
 
   tests:
