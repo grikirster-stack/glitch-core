@@ -51,6 +51,14 @@ func seat_at(seat: int) -> Vector2:
 	return (_lens(room) + RollCall.seat_dir(seat) * _orbit(room)).round()
 
 
+## Середина остаётся в стороне от всех семи кнопок даже у маленькой линзы.
+func board_rect() -> Rect2:
+	var room := _room()
+	var r := _orbit(room)
+	var extent := Vector2(clampf(r * 0.94, 64.0, 152.0), clampf(r * 1.06, 48.0, 202.0))
+	return Rect2(_lens(room) - extent * 0.5, extent)
+
+
 func touch_radius() -> float:
 	return clampf(_orbit(_room()) * 0.37, 25.0, 54.0)
 
@@ -97,6 +105,16 @@ func draw(c: Control, room: Rect2, back: Rect2, shut: Rect2, song) -> void:
 		if song.completed & (1 << seat) or seat == song.expected:
 			_thread(c, mid, spot, seat, seat == song.expected, t)
 	_middle(c, mid, orbit, tone, song, t, hands)
+	if song.can_board():
+		var pad := board_rect()
+		var height := clampf(orbit * 0.25, 23.0, 38.0)
+		var badge := Rect2(pad.position.x, pad.end.y - height, pad.size.x, height)
+		c.draw_rect(badge, INK)
+		c.draw_rect(badge, GOLD, false, 2)
+		var flight := c.tr("Лететь")
+		if not UI.touch_on and badge.size.x >= 100:
+			flight += " [↑]"
+		_label(c, badge.grow(-2.0), flight, UI.FONT.body, PAPER)
 	for seat in RollCall.SEATS:
 		var at := (mid + RollCall.seat_dir(seat) * orbit).round()
 		var hit: bool = seat == song.expected

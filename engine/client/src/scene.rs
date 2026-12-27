@@ -279,7 +279,7 @@ impl Scene {
         look: Look,
         cell: Option<(i32, i32)>,
     ) -> Self {
-        world.statue_look = look.0;
+        world.statue_look = Some(look.0);
         let land = &world.land;
         let view = look_over(&world);
         let sky = Sky::new(land.biome, STAGE.size, &world.clock);
