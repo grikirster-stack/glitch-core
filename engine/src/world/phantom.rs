@@ -279,6 +279,7 @@ impl Phantom {
             frozen: self.frozen,
             phase: self.phase,
             life: self.hp / self.max_hp(),
+            called: false,
         }
     }
 

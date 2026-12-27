@@ -18,8 +18,9 @@ use mur_glitch_core::{
     world::{GameWorld, Phantom, STEP},
 };
 
-/// Ник стоит на столько точек выше середины котика и светлее его шёрстки на такую долю.
-const LIFT: i32 = 24;
+/// Ник стоит на столько точек выше середины котика, над ушами и огоньком, и светлее его шёрстки на
+/// такую долю.
+const LIFT: i32 = 28;
 const PALE: f64 = 0.55;
 const SHADOW: Rgba = Rgba::rgb(0., 0., 0.).alpha(0.6);
 
@@ -28,7 +29,9 @@ pub(super) struct Friend {
     pub nick: String,
     pub look: Look,
     pub hero: Hero,
-    gear: Gear,
+    /// Какая доля сил у него осталась.
+    pub health: f64,
+    pub gear: Gear,
     /// Комната, в которой он сейчас. Чужую не видно.
     place: Place,
     gait: Gait,
@@ -50,6 +53,7 @@ impl Friend {
             nick: String::new(),
             look: Look(0),
             hero: Hero::new(Vec2::default()),
+            health: 1.,
             gear: Gear::default(),
             place: (false, None),
             gait: Gait::default(),
@@ -63,6 +67,7 @@ impl Friend {
         self.nick = world.sower.nick.clone();
         self.look = Look(world.statue_look.unwrap_or(0));
         self.hero = world.hero;
+        self.health = world.hero.hp / world.traits.max_hp;
         self.gear = Gear::of(world);
         self.place = place(world);
         self.gait.step(&self.hero, STEP);

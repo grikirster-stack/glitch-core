@@ -31,6 +31,12 @@ impl GameWorld {
         }
     }
 
+    /// Стоит ли в клетке постройка или вода, хотя бы плёнкой на полу: на месте этой клетки котик не
+    /// окажется, откуда бы его ни вынули.
+    pub fn is_occupied(&self, x: i32, y: i32) -> bool {
+        self.building_at(Cell { x, y }).is_some() || self.cells.water_at(x, y) > 0
+    }
+
     /// Ход котика. Рекорды лыжника считает табло.
     pub(super) fn walk(&mut self, input: Input) {
         self.hold_potion();
@@ -85,8 +91,8 @@ impl Ground for GameWorld {
         GameWorld::is_workshop(self)
     }
 
-    fn is_built(&self, x: i32, y: i32) -> bool {
-        self.building_at(Cell { x, y }).is_some()
+    fn is_occupied(&self, x: i32, y: i32) -> bool {
+        GameWorld::is_occupied(self, x, y)
     }
 
     /// Под Большим деревом лежит листва (`World.yard_soft`), а улица Мурграда в пещере и нора

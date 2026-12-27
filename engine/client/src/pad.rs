@@ -47,10 +47,12 @@ pub(crate) enum Key {
     Fly,
     /// Пустить фейерверк. Видна только с ним в рюкзаке.
     Rocket,
+    /// Перекличка. Видна, когда есть с кем.
+    Call,
 }
 
 impl Key {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Jump,
         Self::Run,
         Self::Use,
@@ -62,6 +64,7 @@ impl Key {
         Self::Menu,
         Self::Fly,
         Self::Rocket,
+        Self::Call,
     ];
 }
 
@@ -163,7 +166,8 @@ impl Pad {
             Key::Menu => round(bag.x - 2 * step, bag.y, small),
             Key::Pulse => pulse,
             Key::Rocket => rocket,
-            Key::Fly => round(row - step, pulse.y, small),
+            // Мастерскую с друзьями не делят, и место у них одно.
+            Key::Fly | Key::Call => round(row - step, pulse.y, small),
         });
         let from = stick.x + (f64::from(stick.r) * STICK_GRAB).ceil() as i32;
         let to = build.x - (f64::from(big) * KEY_GRAB).ceil() as i32;
@@ -262,6 +266,7 @@ impl Pad {
         let middle = (y - r + low - 8) / 2 + 2;
         match key {
             Key::Use => canvas.label(x - 7, middle - 10, 3, "E", WHITE),
+            Key::Call => canvas.label(x - 7, middle - 10, 3, "G", WHITE),
             Key::Pulse => {
                 let ring = |r| Round { x, y: middle, r };
                 canvas.circle(ring(3), (WHITE, 1.), (WHITE, 1.));
@@ -383,8 +388,8 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
             "#....#....#",
             ".....#.....",
         ],
-        // У них знак свой: буква и волны.
-        Key::Use | Key::Pulse => &[],
+        // У них знак свой: буквы и волны.
+        Key::Use | Key::Call | Key::Pulse => &[],
     }
 }
 
@@ -489,8 +494,11 @@ mod tests {
         for (size, dpi, insets) in screens {
             let frame = Screen { size, dpi, insets }.frame();
             let pad = scene::pad(frame);
-            let keys = Key::ALL.map(|key| pad.key(key));
-            let rounds: Vec<_> = keys.into_iter().chain([pad.stick]).collect();
+            // Летают в мастерской, а окликают друзей в мире: это место у двух кнопок одно.
+            assert_eq!(pad.key(Key::Call), pad.key(Key::Fly));
+            let keys = Key::ALL.into_iter().filter(|&key| key != Key::Call);
+            let keys = keys.map(|key| pad.key(key));
+            let rounds: Vec<_> = keys.chain([pad.stick]).collect();
             let (wide, tall) = frame.size;
             let [left, top, right, bottom] = frame.insets;
             for (i, a) in rounds.iter().enumerate() {

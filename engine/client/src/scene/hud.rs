@@ -464,7 +464,7 @@ impl Scene {
         let (middle, top) = (self.shape.size.0 / 2, self.shape.insets[1]);
         let under = |wide: i32, from: i32, tall: i32| [middle - wide / 2, top + from, wide, tall];
         let mut panels = vec![self.bars_area(), self.map_area(), self.clock_area()];
-        panels.extend(self.bell_area());
+        panels.extend(self.bell_area().into_iter().chain(self.team_area()));
         if self.world.clock.is_dusk() {
             panels.push(under(120, 25, 15));
         }
@@ -629,6 +629,7 @@ impl Scene {
             &friends,
             self.map_area(),
         );
+        self.draw_team(canvas);
         self.draw_raid(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);

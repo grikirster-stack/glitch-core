@@ -1,8 +1,8 @@
 extends SceneTree
 ## Эталон рисунка котика целиком для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и «z Z» спящего,
 ## санки, лыжи и доска под лапами, наклон на горке и крыше, сальто, элитры за спиной, сложенные и раскрытые, сачок
-## и фонарик в лапе, пёрышко над головой, пузырьки под водой, реакции на удар, импульс, купание, рыбку и музыку и луч
-## копки с киркой. За котиками — ночные птицы всех краёв, капли и кляксы «Плюха» и звери из котла,
+## и фонарик в лапе, пёрышко над головой, пузырьки под водой, реакции на удар, импульс, купание, рыбку и музыку, луч
+## копки с киркой и огонёк переклички. За котиками — ночные птицы всех краёв, капли и кляксы «Плюха» и звери из котла,
 ## и свои, и с чужой головой. Код — тот же, что рисует игру: куски scripts/entities/player.gd, вокруг которых стоят
 ## заглушки, и scripts/entities/bird.gd, bird_splash.gd. Сверяет engine/examples/verify_nap.rs.
 ##
@@ -205,8 +205,15 @@ func _run() -> void:
 			canvas.out.put_float(part)
 		_live(sleeper.reactions, canvas)
 		_dig(sleeper, canvas)
+		# Огонёк переклички рисует свой узел, NetTeam.RollcallLamp. Спящий в игре лежит, а огонёк висит над ним.
+		var lamp := rng.randi_range(1, 2) if sleeper.sleep_anim == 0.0 and rng.randf() < 0.3 else 0
+		canvas.out.put_u8(lamp)
 		sleeper.width = 0.0   # тень на склоне рисует сам котик
 		sleeper.paint()
+		if lamp > 0:
+			canvas.draw_set_transform_matrix(sleeper.ride_xform())
+			avatar.draw_rollcall(canvas, sleeper.layout, lamp == 2)
+			canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 		canvas.out.put_float(sleeper.width)
 		canvas.end_list()
 	sleeper.free()

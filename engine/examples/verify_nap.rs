@@ -77,6 +77,7 @@ fn main() {
         live(&mut reactions, &mut recording);
         let dig = read_dig(&mut recording, &catalog);
         digs += usize::from(dig.is_some());
+        let lamp = recording.u8();
         let facing = if right { 1 } else { -1 };
         let stand = Stand {
             gear,
@@ -125,6 +126,15 @@ fn main() {
         if let Some(dig) = dig {
             let paw = cat::paw(&pose);
             Dig { paw, ..dig }.draw(&mut canvas);
+        }
+        if lamp > 0 {
+            nap::draw_lamp(
+                &mut canvas,
+                Vec2::default(),
+                (&doze, &ride),
+                &pose,
+                lamp == 2,
+            );
         }
         commands += recording.check(&canvas, (doze, stand, kit, look, drawing));
     }

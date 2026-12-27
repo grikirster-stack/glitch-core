@@ -1149,8 +1149,8 @@ impl Hero {
         self.buried += BURIED_CHECK;
         if self.buried >= BURIED_WAIT {
             self.buried = 0.;
-            let built = |x, y| ground.is_built(x, y);
-            if let Some(spot) = space.free_spot(self.position, size, BURIED_RADIUS, built) {
+            let taken = |x, y| ground.is_occupied(x, y);
+            if let Some(spot) = space.free_spot(self.position, size, BURIED_RADIUS, taken) {
                 self.teleport(spot);
             }
         }

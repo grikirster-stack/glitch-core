@@ -415,11 +415,11 @@ impl GameWorld {
             self.hero.revive(home, &self.traits);
             return;
         }
-        let built = |x, y| self.building_at(Cell { x, y }).is_some();
+        let taken = |x, y| self.is_occupied(x, y);
         let space = self.space();
         // У своего лагеря могли построить что угодно.
         let home = if space.blocked(Walker::Hero, self.spawn, SIZE) {
-            space.free_spot(self.spawn, SIZE, BURIED_RADIUS, built)
+            space.free_spot(self.spawn, SIZE, BURIED_RADIUS, taken)
         } else {
             None
         };

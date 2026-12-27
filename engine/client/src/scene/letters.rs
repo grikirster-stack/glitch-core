@@ -127,7 +127,7 @@ impl Scene {
         let (middle, low) = (paper.at.x as i32 - left, paper.at.y as i32 - top);
         let north = self.shape.insets[1] + GAP;
         let mut blocks = vec![self.bars_area(), self.map_area()];
-        blocks.extend(self.pad_areas());
+        blocks.extend(self.pad_areas().into_iter().chain(self.team_area()));
         blocks.extend(self.card_area().filter(|_| big == 1));
         let mut letters = LETTERS[big as usize - 1];
         loop {
