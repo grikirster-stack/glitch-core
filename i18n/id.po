@@ -9417,7 +9417,7 @@ msgstr "Kukira tak ada yang lebih besar dari murosaurus. Kugali lebih dalam — 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Я {поставил|поставила} маяк и мигаю в ответ. Сегодня мне ответили! Только не с неба, а из-под снега: тук, тук, ту-у-ук."
-msgstr "Kupasang mercusuar dan aku berkedip membalas. Hari ini ada jawaban! Bukan dari langit, tapi dari bawah salju: tok, tok, to-o-ok."
+msgstr "Kupasang mercusuar dan aku berkedip membalas. Hari ini ada jawaban! Bukan dari langit, tapi dari bawah salju: tuk, tuk, tu-u-uk."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
@@ -21910,7 +21910,7 @@ msgstr "Dari atas sini aku bisa lihat semuanya. Saat kamu bernyanyi, sebelah tel
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
 msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
-msgstr "Ingat ketukan dari bawah salju? Tok, tok, to-o-ok! Aku masih berkedip begitu saat menunggu teman."
+msgstr "Ingat ketukan dari bawah salju? Tuk, tuk, tu-u-uk! Aku masih berkedip begitu saat menunggu teman."
 
 #: scripts/ui/meeting_place.gd
 msgid "Посадим эту песенку? Можно ещё послушать друзей."
@@ -21948,7 +21948,7 @@ msgstr "Tempat bertemu"
 
 #: scripts/ui/meeting_place.gd
 msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
-msgstr "Tok, tok, to-o-ok… Kamu juga dengar? Kali ini bukan aku yang mengetuk!"
+msgstr "Tuk, tuk, tu-u-uk… Kamu juga dengar? Kali ini bukan aku yang mengetuk!"
 
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd

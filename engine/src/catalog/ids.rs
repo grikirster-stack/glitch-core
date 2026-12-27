@@ -1,6 +1,6 @@
 // Выгружено из игры: tools/catalog_reference.gd -- --write. Руками не править.
-use crate::state::State;
 use super::{Item, Tile};
+use crate::state::State;
 
 impl Tile {
     pub const AIR: Self = Self(0);
