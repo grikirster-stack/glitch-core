@@ -48,6 +48,7 @@ func run() -> void:
 	await _kitten_sings()
 	await _card_calls()
 	_sky_and_journal()
+	await _heard()
 	await _cut_short()
 	_done()
 
@@ -134,7 +135,7 @@ func _texts() -> void:
 		wide.append("Мурлыкин%08d" % i)
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
-		var early: Array = [Village.note_pack(Village.GREENIE, RollCall.GREENY_SAYS), RollCall.NOBODY, RollCall.NOBODY_LAP,
+		var early: Array = [Village.note_pack(Village.GREENIE, RollCall.GREENY_SAYS), RollCall.NOBODY, RollCall.NOBODY_LAP, RollCall.INVITE,
 				Tr.pack(RollCall.SOME, {"n": 6})]
 		var late: Array = [RollCall.SEVEN, RollCall.SEVEN_LAKE, RollCall.sings_line([1, 1, 1] as Array[int]),
 				Tr.pack(RollCall.EIGHTH, {"who": Tr.join(wide)})]
@@ -534,6 +535,36 @@ func _sky_and_journal() -> void:
 	Game.signal_sends = 0
 	ok("сигнала ещё не было — огоньков нет", RollCall.lit() == 0)
 	Game.signal_sends = sends
+
+
+## Сигнал ушёл раньше писем, а последнее имя появилось после ответа семёрки.
+func _heard() -> void:
+	Game.signal_heard = 0
+	_fold([4])
+	_names(5)
+	_signal()
+	await _spin()
+	ok("новый голос зовёт ночью ответить ему через телескоп", note_has(RollCall.INVITE), _notes())
+	_signal()
+	await _spin()
+	ok("повторный сигнал не зазывает снова", not note_has(RollCall.INVITE), _notes())
+	_fold(range(7))
+	ok("после сигнала сложили ещё шесть писем — слышали пока только звонаря",
+			RollCall.lit() == RollCall.ALL and RollCall.heard() == (1 << RollCall.seat_of(4)))
+	_signal()
+	await _spin()
+	_names(6)
+	ok("седьмое имя уже есть, но котёнок ещё не запел сам",
+			RollCall.heard() == RollCall.ALL and RollCall.gathered() and not RollCall.heard_song())
+	Game.signal_heard = RollCall.SANG
+	ok("одной отметки о песне без ответов семёрки мало", RollCall.heard() == 0 and not RollCall.heard_song())
+	Game.signal_heard = RollCall.ALL
+	_signal()
+	ok("на следующей перекличке слышны и семёрка, и песня котёнка", RollCall.heard_song())
+	await _spin()
+	_fold([4])
+	ok("из услышанных горят только те, чьи письма есть в этом мире",
+			RollCall.heard() == (1 << RollCall.seat_of(4)) and not RollCall.heard_song())
 
 
 # ---------------------------------------------------------------- ПРЕРВАЛИ

@@ -208,6 +208,7 @@ func _yard() -> void:
 		_game.base_mark = _boxes[_rng.randi_range(0, _boxes.size() - 1)]
 		_game.base_mark_set = true
 	else:
+		_game.base_mark = Vector2i(-1, -1)
 		_game.base_mark_set = false
 	var pad: Vector2i = _voyage.find_pad(board)
 	if pad.x >= 0 and _rng.randi_range(0, 2) > 0 and not _rests:

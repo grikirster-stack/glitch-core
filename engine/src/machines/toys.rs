@@ -10,6 +10,7 @@ use crate::{
     },
     math::{sin, Vec2},
     pixels::Image,
+    rng::Rng,
 };
 use alloc::rc::Rc;
 
@@ -311,28 +312,63 @@ impl Pen<'_> {
         );
     }
 
+    /// Общая палитра фигуры, таблички и искр: тень, середина, блик.
+    pub fn statue_metal(level: u8) -> Option<[Rgba; 3]> {
+        const METALS: [[u32; 3]; 4] = [
+            [0x33170F, 0x94501F, 0xD8935A],
+            [0x2B313C, 0x94A2B4, 0xF6FAFF],
+            [0x5A3208, 0xE0A020, 0xFFF3B0],
+            [0x30204A, 0xB8A8E8, 0xFFFFFF],
+        ];
+        let tones = METALS.get(usize::from(level.checked_sub(1)?))?;
+        Some(tones.map(Rgba::opaque))
+    }
+
     /// Постамент памятника. `level` — ступень металла: 0 — камень, 4 — радужный.
     pub fn statue(&mut self, level: u8) {
-        const METALS: [[u32; 2]; 4] = [
-            [0x33170F, 0x94501F],
-            [0x2B313C, 0x94A2B4],
-            [0x5A3208, 0xE0A020],
-            [0x30204A, 0xB8A8E8],
-        ];
-        let metal = METALS.get(usize::from(level).wrapping_sub(1));
+        let metal = Self::statue_metal(level);
         self.parts(&[
             (STONE, [-8, -2, 16, 3]),
             (STONE_HI, [-8, -2, 16, 1]),
             (STONE_D, [-7, 1, 14, 5]),
             (STONE, [-6, 1, 12, 5]),
             (STONE_D, [-8, 6, 16, 2]),
-            (
-                metal.map_or(STONE_D, |tones| Rgba::opaque(tones[1])),
-                [-4, 2, 8, 3],
-            ),
+            (metal.map_or(STONE_D, |tones| tones[1]), [-4, 2, 8, 3]),
         ]);
         if let Some(tones) = metal {
-            self.part([-3, 3, 6, 1], Rgba::opaque(tones[0]));
+            self.part([-3, 3, 6, 1], tones[0]);
+        }
+    }
+
+    /// Три снопа по пять искр от носа (`CatStatue._sparkle`, `WorldFX.spawn_burst`).
+    /// Восстанавливаем траекторию по шагу запуска, чтобы искры не прыгали между кадрами.
+    pub fn statue_sparkles(&mut self, level: u8, left: bool, flash: f64) {
+        if flash <= 0. {
+            return;
+        }
+        let Some([_, _, tint]) = Self::statue_metal(level) else {
+            return;
+        };
+        let dt = crate::world::STEP;
+        let age = 0.4 - flash;
+        let start = crate::math::round((self.time - age) / dt);
+        let mut dice = Rng::new(i64::from(start) ^ (i64::from(self.moss) << 32));
+        let nose_x = if left { -4. } else { 4. };
+        let nose_y = if level == 1 { -17. } else { -32. };
+        for push in [-30., 0., 30.] {
+            for _ in 0..5 {
+                let x = nose_x + dice.between(-4., 4.);
+                let y = nose_y + dice.between(-1.5, 1.5);
+                let vx = push + dice.between(-55., 55.);
+                let vy = -45. + dice.between(-40., 20.);
+                let life = dice.between(0.2, 0.42) - age;
+                let size = dice.between(1.5, 2.5);
+                if life > 0. {
+                    // Сначала растёт скорость падения, потом движется искра.
+                    let y = y + age * (vy + 260. * (age + dt));
+                    self.rect(x + vx * age, y, size, size, tint.alpha(life / 0.55));
+                }
+            }
         }
     }
 

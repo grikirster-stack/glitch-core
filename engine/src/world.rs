@@ -43,6 +43,7 @@ mod plight;
 mod power;
 mod purse;
 mod quests;
+mod raid;
 mod rainbow;
 mod refit;
 mod registry;
@@ -53,6 +54,7 @@ mod shops;
 mod ski;
 mod splash;
 mod star;
+mod statue;
 mod terminal;
 mod threat;
 mod touch;
@@ -61,7 +63,7 @@ mod wings;
 pub mod work;
 
 pub use aim::{Aim, Goal};
-pub use bag::{ChestPeek, Notice, Side, Slot};
+pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
@@ -95,12 +97,14 @@ pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
+pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
+pub use statue::{Statue, StatueReply};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{
@@ -366,6 +370,8 @@ pub struct GameWorld {
     splash: Splash,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
+    /// Налёт на базу и её метка.
+    pub raid: Raid,
     /// Что случилось с тенями на последнем шаге.
     pub omens: Vec<Omen>,
     threat: Threat,
@@ -384,6 +390,8 @@ pub struct GameWorld {
     chopped: i64,
     /// Кто сажает.
     pub sower: Sower,
+    /// Пока профиль не подключён, памятник сохраняет окрас из файла мира.
+    pub statue_look: Option<u16>,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -666,6 +674,7 @@ impl GameWorld {
             chopping: None,
             chopped: 0,
             sower: Sower::default(),
+            statue_look: None,
             tended: None,
             ores: Ores::default(),
             regrowth: None,
@@ -680,6 +689,7 @@ impl GameWorld {
             flock: Flock::default(),
             splash: Splash::default(),
             night: Night::new(chance),
+            raid: Raid::default(),
             omens: Vec::new(),
             threat: Threat::new(chance),
             distracted: false,

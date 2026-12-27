@@ -149,8 +149,10 @@ pub struct App {
     rental_limit: Option<i32>,
     rental_minutes: i32,
     voice: Voice,
-    /// Остаток в игре и на навыки. На рукотворной карте это разные кошельки.
+    /// Последний замеченный остаток в игре и на навыки. У карты это разные кошельки.
     fish: (Option<i64>, Option<i64>),
+    /// Не удалось записать новый остаток. Повторяем при следующем изменении и при записи мира.
+    purse_pending: bool,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     /// Мир, открытый с карты атласа.
@@ -223,6 +225,7 @@ impl App {
             own: Vec::new(),
             voice: Voice::default(),
             fish: (None, None),
+            purse_pending: false,
             pending_colors: None,
             scene: None,
             file: PathBuf::new(),
@@ -406,7 +409,18 @@ impl App {
                 scene.wake_home();
                 scene.store_view();
                 let purse = &scene.world().purse;
+                let balance = (purse.fish, purse.skill_fish());
                 let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
+                // Снятый памятник и расписку о возврате нельзя сохранять,
+                // пока кошелёк на диске не получил рыбки. Для отливки — так же.
+                if self.purse_pending || self.fish != balance {
+                    if let Err(error) = wallet {
+                        self.purse_pending = true;
+                        return Err(error);
+                    }
+                    self.purse_pending = false;
+                    self.fish = balance;
+                }
                 // Даже после F5 в другом окне могут продолжить играть с того же места.
                 let replaced = scene
                     .map_start
@@ -435,7 +449,7 @@ impl App {
                 }
                 scene.editor_saved();
                 self.leaving = false;
-                // Даже если кошелёк не записался, сам мир уже нужно оставить.
+                // После успешной записи мира проба становится отдельной картой.
                 if let Some(start) = &mut scene.map_start {
                     start.trial = false;
                     start.last_write = worlds::MapFile::new(&self.file, bytes);
@@ -467,7 +481,8 @@ impl App {
             return;
         }
         self.fish = balance;
-        if worlds::write_purse(&self.worlds, &self.profile, purse).is_err() {
+        self.purse_pending = worlds::write_purse(&self.worlds, &self.profile, purse).is_err();
+        if self.purse_pending {
             scene.say("Кошелёк не записался");
         }
     }
@@ -554,6 +569,7 @@ impl App {
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
         self.fish = (world.purse.fish, world.purse.skill_fish());
+        self.purse_pending = false;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);

@@ -315,6 +315,27 @@ fn a_plate_takes_the_building_and_the_letter_uses_it() {
 }
 
 #[test]
+fn statue_button_casts_and_the_plate_returns_the_fish() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.purse.fish = Some(50);
+    scene.world.build(Machine::Statue, cell).unwrap();
+    let i = scene.world.building_at(cell).unwrap();
+    assert!(plate(&scene).contains("40 рыбок"));
+    press(&mut scene, Key::Use);
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.purse.fish, Some(10));
+    assert_eq!(scene.world.statue(i).unwrap().level, 1);
+    assert!(plate(&scene).starts_with("Забрать памятник"));
+    let ([x, y, w, h], _) = scene.plate().unwrap();
+    tap(&mut scene, (x + w / 2, y + h / 2));
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.building_at(cell), None);
+    assert_eq!(scene.world.purse.fish, Some(50));
+    assert_eq!(scene.world.bag.count_of(Item::STATUE), 1);
+}
+
+#[test]
 fn rental_tap_in_build_mode_selects_gear_and_the_plate_takes_the_shop() {
     let mut scene = phone();
     let cell = beside(&scene, 2, 0);

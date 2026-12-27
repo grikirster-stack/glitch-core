@@ -102,6 +102,9 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         Denial::Busy => "Сюда нельзя поставить",
         Denial::Wet => "В воде и в лаве постройка не стоит",
         Denial::RentalLimit(cap) => rental_limit_words(cap),
+        Denial::Cramped if held == Item::STATUE => {
+            "Памятнику нужно место: клетка и ещё три над ней — пустые"
+        }
         Denial::Cramped if matches!(held, Item::SKI_RENTAL | Item::SCOREBOARD) => {
             "Тут тесно: нужна клетка и пустое место над ней"
         }
@@ -194,7 +197,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
         // У растения, жителя, гондолы, проката и комнаты свои подсказки.
-        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Rent | Deed::Dismantle => None,
+        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Rent | Deed::Statue | Deed::Dismantle => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
 }
@@ -324,6 +327,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Taken(_) => String::new(),
         Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
         Reply::Rental(outcome) => world.rental_words(outcome),
+        Reply::Statue(i, outcome) => world.statue_words(i, outcome),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
         Reply::Read(..) => String::new(),

@@ -97,9 +97,12 @@ impl GameWorld {
         tree.set("items", list(items));
         let section = |key| self.rest.get(key).cloned().unwrap_or(Variant::Nil);
         tree.set("world", self.save_land(section("world")));
-        tree.set("game", self.save_game(section("game")));
+        let mut game = self.save_game(section("game"));
+        let mut night = self.save_night(section("threat"));
+        self.save_raid(&mut game, &mut night);
+        tree.set("game", game);
         tree.set("player", self.save_hero(section("player")));
-        tree.set("threat", self.save_night(section("threat")));
+        tree.set("threat", night);
         let mut voyage = section("voyage");
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);

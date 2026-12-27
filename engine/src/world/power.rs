@@ -88,6 +88,7 @@ pub enum Work {
     Place(Box<Workplace>),
     Pail(Pail),
     Mail(Pad),
+    Statue(super::Statue),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -222,6 +223,7 @@ impl Work {
             Kind::Cauldron => Self::Cauldron(Cauldron::read(saved)),
             Kind::Pail => Self::Pail(Pail::read(saved)),
             Kind::Mail => Self::Mail(Pad::read(saved)),
+            Kind::Statue => Self::Statue(super::Statue::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -281,6 +283,7 @@ impl Work {
             Self::Place(place) => place.save(file, day),
             Self::Pail(pail) => pail.save(file),
             Self::Mail(pad) => pad.save(file),
+            Self::Statue(s) => s.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -482,7 +485,8 @@ impl GameWorld {
                 _ => {}
             }
             let mut work = core::mem::take(&mut self.buildings[i].work);
-            if work != Work::Idle {
+            // CatStatue остужает металл в _process. Счётчик работы станка при этом стоит.
+            if !matches!(work, Work::Idle | Work::Statue(_)) {
                 self.buildings[i].work_time += STEP;
             }
             match &mut work {
@@ -509,6 +513,7 @@ impl GameWorld {
                 Work::Oven(oven) => self.run_oven(i, oven),
                 Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
                 Work::Pail(pail) => self.run_pail(pail),
+                Work::Statue(s) => s.tick(STEP, self.statue_look),
                 farm => self.run_farm(i, farm),
             }
             self.buildings[i].work = work;

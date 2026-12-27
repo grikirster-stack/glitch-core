@@ -177,6 +177,10 @@ func _open(file: PackedByteArray) -> bool:
 	_forget_ninjas()
 	_settle_cat()
 	_shades._shared_player_light_ms = -1000000
+	# Тень налёта, которая ждёт в файле, выйдет с тем же случаем, что и в ядре, а клетка под ней гудит уже
+	# сейчас.
+	_shades.dice.seed = int(data["seed"]) ^ _bits(float(data["game"]["game_time"])).to_int()
+	_ears.forget()
 	if _save.apply(data):
 		for cat in get_nodes_in_group("village_cat"):
 			if cat.is_queued_for_deletion():
@@ -1217,13 +1221,10 @@ func _frame() -> void:
 	_world.tick_dawn_regrow()
 	_game._tick_objective(FRAME)
 	_game.voyage._process(FRAME)
-	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
-	var raid: int = _threat.last_raid_day
-	_threat.last_raid_day = _game.day_number
 	_game.scenario_mode = false   # в сценариях вентиляции в сумерках молчат
 	_threat.tick(FRAME)
 	_game.scenario_mode = true
-	_threat.last_raid_day = raid
+	root.get_node("UI").hud._note_raid()   # итог налёта помнит игра, а пишет его экран
 	_move_folk()
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
@@ -1238,6 +1239,9 @@ func _frame() -> void:
 	if _game.voyage.rocket != null:
 		_game.voyage.rocket._process(FRAME)
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
+	for p: Node2D in get_nodes_in_group("phantom"):
+		if p.is_queued_for_deletion():
+			p.free()   # налёт не дошёл: его тень исчезает в конце кадра
 
 
 ## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько

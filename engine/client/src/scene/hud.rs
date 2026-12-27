@@ -215,12 +215,12 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка под прицелом. На телефоне и у проката подсказываем и про ближайшую под E.
+    /// Постройка под прицелом. Для проката и памятника ещё показываем, что сделает E рядом.
     fn subject(&self) -> Option<usize> {
         self.pointed().or_else(|| {
             let target = self
                 .target()
-                .filter(|t| self.by_touch() || t.deed == Deed::Rent)?;
+                .filter(|t| self.by_touch() || matches!(t.deed, Deed::Rent | Deed::Statue))?;
             self.world.building_at(target.cell)
         })
     }
@@ -262,6 +262,17 @@ impl Scene {
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
         let target = self.target().filter(|target| target.cell == building.cell);
+        if target.is_some_and(|t| t.deed == Deed::Statue) {
+            let hint = self.world.statue_hint(i).replace("[E] —", "E -");
+            let line = if !self.is_takeable(i) {
+                hint
+            } else if self.by_touch() {
+                format!("Забрать памятник · {hint}")
+            } else {
+                format!("{hint} · X - забрать")
+            };
+            return Some(vec![line]);
+        }
         if target.is_some_and(|t| t.deed == Deed::Rent) {
             // _touch_hint оставляет до « · » действие плашки. За снаряжением — кнопка E.
             if self.by_touch() && self.is_takeable(i) {
@@ -369,8 +380,9 @@ impl Scene {
             panels.push(under(132, 44, 21));
         }
         let gifts = self.gift_strip().map(|(x, y, wide)| [x, y, wide, 22]);
-        let plate = self.plate().map(|(area, _)| area);
-        panels.extend(self.card_area().into_iter().chain(gifts).chain(plate));
+        let [plate, raid] = [self.plate(), self.raid_plate()].map(|plate| Some(plate?.0));
+        panels.extend(self.card_area().into_iter().chain(gifts));
+        panels.extend(plate.into_iter().chain(raid));
         let (left, low, side) = self.slot(0);
         panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
         for (up, line) in (1..).zip(&self.lines.lines) {
@@ -413,7 +425,12 @@ impl Scene {
             add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
-            add(words::denial(why, world.bag.selected_stack().item));
+            let statue = self.pointed().and_then(|i| world.statue(i));
+            if let (mur_glitch_core::world::Denial::Foreign, Some(s)) = (why, statue) {
+                add(format!("Это памятник котика {}", s.name()));
+            } else {
+                add(words::denial(why, world.bag.selected_stack().item));
+            }
         }
         if world
             .drops
@@ -482,6 +499,7 @@ impl Scene {
         self.draw_countdown(canvas);
         self.draw_now(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
+        self.draw_raid(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }

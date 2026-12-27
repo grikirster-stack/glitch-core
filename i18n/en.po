@@ -8873,6 +8873,7 @@ msgid "Нет такого действия"
 msgstr "No such action"
 
 #: scripts/core/key_map.gd
+#: scripts/ui/answer_back.gd
 msgid "Перекличка"
 msgstr "Roll call"
 
@@ -10266,6 +10267,7 @@ msgid "{kitten} хочет домой — {owner} ждёт его у своег�
 msgstr "{kitten} wants to go home — {owner} is waiting by the house"
 
 #: scripts/entities/kitten.gd
+#: scripts/ui/meeting_place.gd
 msgid "Котёнок"
 msgstr "Kitten"
 
@@ -11826,6 +11828,10 @@ msgstr "Fluffy the Neighbor is back on the Big Tree!"
 #: scripts/entities/yard_neighbour.gd
 msgid "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся."
 msgstr "Fluffy the Neighbor has left: almost nothing is left of the Big Tree. Rebuild the tree and he'll come back."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!"
+msgstr "When I see a light bunny, my paws jump by themselves! Can the big paw in the lake do that too? Shine a beam on the water next to it!"
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
@@ -16204,6 +16210,87 @@ msgstr "asking…"
 #: scripts/world/biomes.gd
 msgid "столовые горы уступами и древние кости в обрывах"
 msgstr "stepped mesas and ancient bones in the cliffs"
+
+#: scripts/ui/answer_back.gd
+msgid "В краю «{land}» есть письмо. Собери его по кусочкам."
+msgstr "There's a letter in “{land}”. Find the pieces and put it together."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "В окошке горит свет. А на столе две чашки молока!"
+msgstr "There's a light in the window. And two cups of milk on the table!"
+
+#: scripts/ui/answer_back.gd
+msgid "Вижу твой огонёк! Смотри, я машу тебе лапой!"
+msgstr "I see your light! Look, I'm waving my paw at you!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Здесь за одну песенку дают целую корзину вишни!"
+msgstr "Sing one little song here and you get a whole basket of cherries!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Колесо крутится, а мука летит, как снег!"
+msgstr "The wheel spins and flour flies like snow!"
+
+#: scripts/ui/answer_back.gd
+msgid "Коснись огонька. Я начну имя, а ты допой!"
+msgstr "Tap a light. I'll start the name. You sing the rest!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Между деревьями кто-то повесил качели. Попробуем вдвоём?"
+msgstr "Someone hung a swing between the trees. Want to try it together?"
+
+#: scripts/ui/answer_back.gd
+msgid "Мой цвет ждёт имени у озера."
+msgstr "My color is waiting for a name by the lake."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "На вершине следы лап. А как сюда забрались без лестницы?"
+msgstr "Paw prints at the top! How did they get up here without a ladder?"
+
+#: scripts/ui/answer_back.gd
+msgid "Письмо сложено. Пошли ещё один сигнал из ядра!"
+msgstr "The letter is complete. Send another signal from the Core!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Свет маяка добрался до моего окошка!"
+msgstr "The lighthouse beam reached my window!"
+
+#: scripts/ui/answer_back.gd
+msgid "Твоя очередь! Нажми «{part}»."
+msgstr "Your turn! Tap “{part}”."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Тук-тук! Кто-то стучит с той стороны."
+msgstr "Knock, knock! Someone's on the other side."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "У лодки два весла. Одно я берегу для тебя."
+msgstr "The boat has two oars. I'm saving one for you."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Я иду с одного берега. С другого уже слышны шаги!"
+msgstr "I'm crossing from one side. I hear footsteps on the other!"
+
+#: scripts/ui/answer_sky.gd
+msgid "К карте"
+msgstr "Back to map"
+
+#: scripts/ui/answer_sky.gd
+msgid "Лететь"
+msgstr "Fly"
+
+#: scripts/ui/answer_sky.gd
+msgid "Ответить"
+msgstr "Answer"
 
 #: scripts/ui/atelier_editor.gd
 msgid " · блестит"
@@ -21811,6 +21898,85 @@ msgstr "▶  Play: chapter %d"
 #: scripts/ui/main_menu.gd
 msgid "▶  Новый мир"
 msgstr "▶  New world"
+
+#: scripts/ui/meeting_place.gd
+msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
+msgstr "I see the grove! Seven little lights… Oh, they have tails!"
+
+#: scripts/ui/meeting_place.gd
+msgid "К грядке"
+msgstr "To the garden bed"
+
+#: scripts/ui/meeting_place.gd
+msgid "К друзьям"
+msgstr "To friends"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Копать больше не надо. Тот, кого мы искали под землёй, сидит у грядки. И лапки все в земле!"
+msgstr "No more digging! The kitten we looked for underground is by the garden bed. And his paws are all muddy!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Мне сверху всё видно. Когда ты поёшь, у Мурры во сне шевелится одно ухо."
+msgstr "I can see everything from up here. When you sing, one of Murra's ears twitches in her sleep."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
+msgstr "Remember the knocks under the snow? Knock, knock, kno-o-ock! I still blink like that when I wait for friends."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадим эту песенку? Можно ещё послушать друзей."
+msgstr "Shall we plant this song? We can listen to our friends some more."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадить"
+msgstr "Plant"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Приложи ухо к земле. Слышишь? Теперь у стука два сердца. Одно из них твоё."
+msgstr "Put your ear to the ground. Hear that? There are two hearts in that beat now. One is yours."
+
+#: scripts/ui/meeting_place.gd
+msgid "Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?"
+msgstr "Look, another seed! Let's leave it here. What if someone's looking for us too?"
+
+#: scripts/ui/meeting_place.gd
+msgid "Спеть вместе"
+msgstr "Sing together"
+
+#: scripts/ui/meeting_place.gd
+msgid "Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Your seed is waiting for a visitor. Sing again? Across the lake, two places still need names."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Тень снова пришла на чай. Впервые она не стала за мной повторять. Подвинула мне стул!"
+msgstr "The shadow came back for tea. For the first time, it didn't copy me. It pulled up a chair for me!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Точка сбора"
+msgstr "Meeting place"
+
+#: scripts/ui/meeting_place.gd
+msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
+msgstr "Knock, knock, kno-o-ock… Do you hear it too? This time it’s not me knocking!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."
+msgstr "I still have a blank sign. Now I know what to write on it. “We've been waiting for you.”"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Шестеро моих котят учились зевать. А этот научился у тебя растить целые миры!"
+msgstr "Six of my kittens were learning to yawn. And you taught this one to grow whole worlds!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Это я стучал! Теперь давай встретим кого-нибудь ещё. Выбери у друзей песенку для ростка."
+msgstr "That was me knocking! Let's meet someone else now. Pick one of our friends' songs for the sprout."
 
 #: scripts/ui/neuron_panel.gd
 msgid "ВЫХОД"
@@ -28154,6 +28320,10 @@ msgstr "All quiet for now. The First Seven's letters are in other lands: piece o
 msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
 msgstr "All quiet: the First Seven are far away. Fly the catcopter around the planet — their letter might blow in through the window!"
 
+#: scripts/world/roll_call.gd
+msgid "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."
+msgstr "Your turn! Look through the telescope at night and tap our lights."
+
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
 msgid "Это ты"
@@ -28405,6 +28575,10 @@ msgstr "The Sage asks, “Which voice hides in this light?” Here's a clue — 
 #: scripts/world/star_echo_choir.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Let a fishing rod catch a fish. Show the paw a new petal and a lake will appear beyond the grove."
+
+#: scripts/world/star_echo_glint.gd
+msgid "Лапа ловит солнечного зайчика! Подвинь луч — и он поскачет дальше."
+msgstr "The paw is chasing a light bunny! Move the beam and it will hop along."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"

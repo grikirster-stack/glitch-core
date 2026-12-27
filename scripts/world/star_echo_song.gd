@@ -19,6 +19,7 @@ var worked: int = 0
 var words: Array[Dictionary] = []
 var sky_key: int = 0
 var dream: int = 0
+var gift: int = 0
 
 
 func remember(shape: int) -> void:
@@ -105,6 +106,19 @@ func learn(shape: int, mask: int, notes: Array[int]) -> bool:
 	return true
 
 
+## В Точке сбора оставляем один цвет на всю игру. Мотивы и рисунок неба остаются прежними.
+func plant(mask: int) -> bool:
+	if gift != 0 or not _gift_known(mask):
+		return false
+	gift = mask
+	return true
+
+
+func _gift_known(mask: int) -> bool:
+	return color >= 1 and color <= 7 and beats in [2, 3] and words.size() == EXTRA \
+			and mask >= 1 and mask <= 7 and shape_for(mask) >= 0
+
+
 static func name_for(mask: int, n: int) -> String:
 	if mask < 1 or mask > 7 or n not in [2, 3]:
 		return ""
@@ -154,6 +168,8 @@ func save_state(bloomed_here: bool = false) -> Dictionary:
 		data["words"] = words.duplicate(true)
 	if dream > 0:
 		data["dream"] = dream
+	if _gift_known(gift):
+		data["gift"] = gift
 	return data
 
 
@@ -165,6 +181,7 @@ func load_state(data: Variant, bloomed: bool) -> void:
 	beats = 0
 	words.clear()
 	dream = 0
+	gift = 0
 	sky_key += 1
 	var bits: Variant = d.get("worked")
 	worked = int(bits) if bits is int and bits >= 0 and bits <= ALL_WORK and not (bits & 1) else 0
@@ -195,3 +212,6 @@ func load_state(data: Variant, bloomed: bool) -> void:
 	var seen: Variant = d.get("dream")
 	if seen is int and seen in [3, 5, 7] and seen <= words.size() + 1:
 		dream = seen
+	var planted: Variant = d.get("gift")
+	if planted is int:
+		plant(planted)

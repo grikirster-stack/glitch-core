@@ -1,6 +1,7 @@
 //! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
 //! рисунок, экран передышки и сон.
 mod gamepad;
+mod statue;
 
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
@@ -472,6 +473,32 @@ fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
     assert!(carried.h == standing.h / 2. && carried.y < standing.y + 10.);
     scene.world.graves[0].at.x += 900.;
     assert_eq!(stone(&mut scene), None, "за кадром её не рисуют");
+}
+
+#[test]
+fn statue_follows_the_action_key_and_holding_it_never_pays_twice() {
+    let mut scene = terrace();
+    let cell = Cell { x: 102, y: 13 };
+    scene.world.build(Machine::Statue, cell).unwrap();
+    scene.world.purse.fish = Some(120);
+    let i = scene.world.building_at(cell).unwrap();
+    let plate = |s: &Scene| s.plate().unwrap().1.join(" ");
+    assert_eq!(scene.keys.assign(b'E', b'R'), None);
+    assert_eq!(
+        plate(&scene),
+        "R - отлить себя из бронзы: 40 рыбок · X - забрать"
+    );
+    for _ in 0..110 {
+        scene.step(|a| a == Action::Use, Press::default());
+    }
+    assert_eq!(scene.world.statue(i).unwrap().level, 1);
+    assert_eq!(scene.world.purse.fish, Some(80));
+    scene.step(|_| false, Press::default());
+    scene.play_with(Device::Gamepad);
+    assert!(plate(&scene).starts_with("X - перелить в серебро: 80 рыбок"));
+    scene.step(|a| a == Action::Use, Press::default());
+    assert_eq!(scene.world.statue(i).unwrap().level, 2);
+    assert_eq!(scene.world.purse.fish, Some(0));
 }
 
 #[test]

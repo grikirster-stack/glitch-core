@@ -4,7 +4,7 @@ use super::{read, CELLS, COAT, COATS, COLORS, FRAME, LEAN, MASS, SHARES, TALL, T
 use crate::{cat::Look, catalog::Rgba, math::Vec2};
 
 /// Нитки ателье от ластика до персиковой (`Atelier.PALETTE`).
-const PALETTE: [Rgba; THREADS] = [
+pub const PALETTE: [Rgba; THREADS] = [
     Rgba::hex(0),
     Rgba::opaque(0xF4F0E6),
     Rgba::opaque(0x1E1A22),

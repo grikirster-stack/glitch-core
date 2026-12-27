@@ -4,11 +4,13 @@ extends SceneTree
 ## --out=res://.tools/echo.png — снять ответ рощи и выйти.
 ## --piano — начать с «Ми-ми-ми» у клавиш после возвращения с озера.
 ## --words — после улова и выпечки, перед вторым именем. --dream — ночной визит.
+## --glint — горелка на берегу светит на воду: лапа ловит солнечного зайчика.
 
 var _out: String = ""
 var _piano: bool = false
 var _words: bool = false
 var _dream: bool = false
+var _glint: bool = false
 
 
 func _initialize() -> void:
@@ -19,6 +21,8 @@ func _initialize() -> void:
 			_dream = true
 		if a == "--piano":
 			_piano = true
+		if a == "--glint":
+			_glint = true
 		if a.begins_with("--out="):
 			_out = a.substr(6)
 	if _out != "":
@@ -68,6 +72,7 @@ func _start() -> void:
 				hero.inv.selected = slot
 				break
 	root.get_node("UI").hud.notes.clear()
+	root.get_node("UI").hud.colors_seen = 0xFE   # плашка «Новый цвет» закрыла бы лапу
 	for i in 120:
 		await process_frame
 		if echo.bank.x >= 0:
@@ -96,6 +101,10 @@ func _start() -> void:
 		piano = world.machines[key]
 		piano.dir = 2
 		piano.queue_redraw()
+	if _glint and not _post(world, echo.bank, side):
+		push_error("Нет места для горелки")
+		quit(1)
+		return
 	world.reveal_around(spot, 32)
 	hero.global_position = world.cell_to_world(spot) + Vector2(0, -6)
 	hero.vel = Vector2.ZERO
@@ -116,6 +125,11 @@ func _start() -> void:
 			await process_frame
 			if echo._guest_started and echo._pulse > 0.0:
 				break
+	elif _glint:
+		for i in 300:
+			await process_frame
+			if echo.glint.phase == echo.Glint.TOP and echo.glint._t > 0.25:
+				break
 	elif _piano:
 		for note in 3:
 			var target: Dictionary = hero.interact_target()
@@ -132,11 +146,18 @@ func _start() -> void:
 			await process_frame
 		if not _words:
 			echo.interact(hero)
-	for i in (0 if _words or _dream else 120):
+	for i in (0 if _words or _dream or _glint else 120):
 		await process_frame
 		if echo.echo_pulse > 0.0:
 			break
-	if (_words and echo.preview == 0) or (_dream and not echo._guest_started) or (not _words and not _dream and (game.star_song.color == 0 or echo.echo_pulse == 0.0)):
+	var shown: bool = game.star_song.color != 0 and echo.echo_pulse > 0.0
+	if _words:
+		shown = echo.preview != 0
+	elif _dream:
+		shown = echo._guest_started
+	elif _glint:
+		shown = echo.glint.catches > 0
+	if not shown:
 		push_error("Роща не ответила")
 		quit(1)
 		return
@@ -147,3 +168,19 @@ func _start() -> void:
 		quit(0 if err == OK else 1)
 	else:
 		quit(0)
+
+
+## Столбик из досок на берегу, наверху горелка с медью: луч идёт наискосок и падает на воду за лапой.
+func _post(world: Node, bank: Vector2i, side: int) -> bool:
+	var top := bank - Vector2i(0, 4)
+	for k in 5:
+		world.set_tile(top.x + k * side, top.y + k, IDs.T.AIR)
+	for y in range(top.y + 1, bank.y + 1):
+		world.set_tile(bank.x, y, IDs.T.PLANKS)
+	if not load("res://scripts/machines/machine_base.gd").place_machine("Burner", top):
+		return false
+	var burner = world.machines[top]
+	while burner.dir != world.beams.DIR.find(Vector2i(side, 1)):
+		burner.turn()
+	burner.add_fuel(IDs.I.COPPER_ORE, 2)
+	return true

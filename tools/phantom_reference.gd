@@ -18,7 +18,8 @@ const RUBBLE: Array[int] = [IDs.T.AIR, IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.
 const NEWS: Array[String] = ["Пришли котики-ниндзя клана", "Чары треснули!", "В рецептах появились корзина и тележка",
 	"Мяу, спасибо!", "Звёздочка воткнулась рядом!"]
 
-## Сколько секунд длится ночь.
+## Сколько ночей и сколько секунд длится каждая.
+var _nights := 8
 var _length := 40
 
 
@@ -56,15 +57,16 @@ func _hear(text: String, _color: Color) -> void:
 			return
 
 
-func _spend_nights(output: String, title: String, luck: int) -> void:
+## more — что ещё положить в выгрузку.
+func _spend_nights(output: String, title: String, luck: int, more: Dictionary = {}) -> void:
 	_game.connect("notification", _hear)   # так же зовут и метод узла, через точку не подключиться
 	var nights: Array = []
 	var frames := 0
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
-	for i in biomes.size():
+	for i in _nights:
 		_rng.seed = luck + i
 		seed(luck + i)   # этим случаем игра подбрасывает выпавшие вещи
-		var file := _build_base(SEEDS[i % SEEDS.size()], biomes[i], i)
+		var file := _build_base(SEEDS[i % SEEDS.size()], biomes[i % biomes.size()], i)
 		if not _open(file):
 			return
 		var night := _dress(i)
@@ -75,23 +77,16 @@ func _spend_nights(output: String, title: String, luck: int) -> void:
 		nights.append(night)
 		frames += _length * 60
 	print("%s — %d миров, %d кадров, кадр %d мкс" % [title, nights.size(), frames, _spent / frames])
-	_finish(output, {"nights": nights})
+	_finish(output, {"nights": nights}.merged(more))
 
 
 # ------------------------------------------------------------------ БАЗА
 
 func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray:
-	_save._clear_world_nodes()
-	_world.biome = biome
-	_world.generate(seed_value)
-	_game.voyage.reset()
-	_threat.reset()
-	_threat._rng.seed = _rng.randi()
+	_generate(seed_value, biome)
 	_game.day_number = [3, 4, 6, 8, 2, 5, 7, 9][number]
-	_game.time_of_day = _rng.randf_range(0.655, 0.8)
 	if number == 0:
 		_game.time_of_day = 0.65   # ещё сумерки: тени выйдут через пять секунд, а вентиляции уже гудят
-	_game.game_time = _rng.randf_range(300.0, 9000.0)
 	var left: int = _world.beacon_cell.x + 6
 	var floor_y: int = _world.surface[left + 16]
 	for x in range(left, left + 34):
@@ -115,9 +110,25 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	for vent: Vector2i in _world.vents:
 		if _rng.randi_range(0, 5) == 0:
 			_world.set_tile(vent.x, vent.y, IDs.T.VENT_GRATE)
-	_hero.global_position = _world.cell_to_world(Vector2i(left + 16, floor_y - 1))
-	if number % 2 == 1:
-		_hero.global_position = _world.cell_to_world(_cave())
+	_place_hero(_cave() if number % 2 == 1 else Vector2i(left + 16, floor_y - 1))
+	return _save.encode(_save.gather())
+
+
+## Новый мир перед самой ночью.
+func _generate(seed_value: int, biome: String) -> void:
+	_save._clear_world_nodes()
+	_world.biome = biome
+	_world.generate(seed_value)
+	_game.voyage.reset()
+	_threat.reset()
+	_threat._rng.seed = _rng.randi()
+	_game.time_of_day = _rng.randf_range(0.655, 0.8)
+	_game.game_time = _rng.randf_range(300.0, 9000.0)
+
+
+## Котик с одной кирко-лапкой.
+func _place_hero(at: Vector2i) -> void:
+	_hero.global_position = _world.cell_to_world(at)
 	_hero.vel = Vector2.ZERO
 	_hero.hp = 90.0
 	_hero.invuln = 0.0
@@ -125,7 +136,6 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 		_hero.inv.slots[i] = ItemStack.new()
 	_hero.inv.slots[0] = ItemStack.new(IDs.I.CLAW_PICK_IRON, 1)
 	_hero.inv.selected = 0
-	return _save.encode(_save.gather())
 
 
 ## Горелка нужного цвета светит в маяк через клетку от неё.
@@ -201,7 +211,6 @@ func _spend_night() -> Array:
 	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю ночь.
 	_hero._use_frame = Engine.get_physics_frames()
 	_shades.dice.seed = _rng.randi()
-	_ears.forget()
 	var out: Array = [{"dice": _shades.dice.seed}]
 	for second in _length:
 		var orders: Array = []
@@ -225,7 +234,7 @@ func _spend_night() -> Array:
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
 			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8 \
-					| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10
+					| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10 | int(_held[KEY_X]) << 11
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
 			_told = 0
 			var start := Time.get_ticks_usec()
