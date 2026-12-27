@@ -1,7 +1,7 @@
 //! Растения и лианы на экране: деревья, пальма, куст и мелочь на земле
 //! (scripts/entities/plant.gd, scripts/entities/liana_layer.gd).
 //!
-//! ДНК посадившего, падающие лепестки и белка пока остаются в Godot.
+//! Рисунок зависит от ДНК посадившего. Падающие лепестки и белка пока остаются в Godot.
 
 mod palm;
 mod tree;
@@ -11,6 +11,7 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
     cells::Cells,
+    dna,
     math::{round, sin, Vec2},
     pixels::{edge, Grid, Image},
     terrain::{
@@ -20,7 +21,8 @@ use crate::{
     world::Stage,
     worldgen::{Liana, PlantKind},
 };
-use alloc::{rc::Rc, vec::Vec};
+use alloc::{collections::VecDeque, rc::Rc, vec::Vec};
+use core::cell::RefCell;
 
 pub use tree::Tree;
 
@@ -30,6 +32,7 @@ const SHADOW: Rgba = Rgba::rgb(0., 0., 0.).alpha(0.22);
 const BARE: i32 = tree::ROOT.1 - tree::CARPET + 1;
 
 /// Дерево картинками: ствол стоит, крона качается отдельно. Корень — в (52, 112).
+#[derive(Clone)]
 struct Wood {
     trunk: Rc<Image>,
     crown: Rc<Image>,
@@ -37,9 +40,11 @@ struct Wood {
     fruit: Vec2,
 }
 
-/// Картинки растений. Они одни на все растения вида.
+/// У каждого вида есть обычные картинки. Деревья с ДНК рисуем при первом
+/// появлении и храним последние 48 пар картинок, как в PixelFlora.
 pub struct Flora {
     trees: [Wood; Tree::ALL.len()],
+    planted: RefCell<VecDeque<(Tree, i64, Wood)>>,
     bush: Rc<Image>,
     palm: palm::Palm,
     vines: [Rc<Image>; 3],
@@ -49,6 +54,8 @@ pub struct Flora {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Plant {
     pub kind: PlantKind,
+    /// Нити нашивки и окрас посадившего. Ноль у обычного растения.
+    pub dna: i64,
     /// Номер в мире. От него зависит вид: пышная сакура или на ветру, какая ель, какой гриб.
     pub number: usize,
     pub biome: Biome,
@@ -98,7 +105,8 @@ pub fn runs(cells: &Cells, liana: &Liana) -> Vec<(i32, i32)> {
 impl Flora {
     pub fn new(atlas: &Atlas) -> Self {
         Self {
-            trees: Tree::ALL.map(Tree::paint),
+            trees: Tree::ALL.map(|tree| tree.paint(0)),
+            planted: RefCell::default(),
             bush: Rc::new(tree::bush()),
             palm: palm::Palm::new(atlas),
             vines: [tree::Vine::Flower, tree::Vine::Orange, tree::Vine::Leaf]
@@ -106,8 +114,32 @@ impl Flora {
         }
     }
 
+    fn wood(&self, tree: Tree, dna: i64) -> Wood {
+        const DNA_CACHE: usize = 48;
+        if dna == 0 {
+            return self.trees[tree as usize].clone();
+        }
+        let mut cache = self.planted.borrow_mut();
+        if let Some((_, _, wood)) = cache.iter().find(|(t, d, _)| *t == tree && *d == dna) {
+            return wood.clone();
+        }
+        let wood = tree.paint(dna);
+        if cache.len() == DNA_CACHE {
+            cache.pop_front();
+        }
+        cache.push_back((tree, dna, wood.clone()));
+        wood
+    }
+
     pub fn draw(&self, canvas: &mut Canvas, plant: &Plant) {
         use PlantKind::*;
+        let plain;
+        let plant = if plant.dna != 0 && dna::clean(plant.dna) == 0 {
+            plain = Plant { dna: 0, ..*plant };
+            &plain
+        } else {
+            plant
+        };
         match plant.stage {
             Stage::Sprout(growth) if plant.kind == Wheat => {
                 return young_wheat(canvas, plant, growth);
@@ -134,11 +166,12 @@ impl Flora {
     /// Картинки взрослого дерева, уменьшенные в `size` раз. Плодов и опавших лепестков ещё нет.
     fn draw_young(&self, canvas: &mut Canvas, plant: &Plant, size: f64) {
         shadow(canvas, plant, width(plant.kind) * 14. * size);
+        let wood;
         let (corner, trunk, crown, bare) = if plant.kind == PlantKind::Palm {
-            let (corner, trunk, crown) = self.palm.parts();
+            let (corner, trunk, crown) = self.palm.parts(plant.dna);
             (corner, trunk, crown, trunk.height)
         } else {
-            let wood = &self.trees[Tree::of(plant) as usize];
+            wood = self.wood(Tree::of(plant), plant.dna);
             let corner = Vec2::new((-tree::ROOT.0).into(), (-tree::ROOT.1).into());
             (corner, &wood.trunk, &wood.crown, BARE)
         };
@@ -153,7 +186,7 @@ impl Flora {
 
     fn draw_tree(&self, canvas: &mut Canvas, plant: &Plant) {
         let tree = Tree::of(plant);
-        let wood = &self.trees[tree as usize];
+        let wood = self.wood(tree, plant.dna);
         shadow(canvas, plant, width(plant.kind) * 14.);
         // Ковёр лепестков у корней виден только над землёй, ствол — всегда.
         let corner = Vec2::new((-tree::ROOT.0).into(), (-tree::ROOT.1).into());
@@ -184,12 +217,21 @@ impl Flora {
         for k in 0..plant.fruit {
             match plant.kind {
                 PlantKind::Sakura => {
-                    cherries(canvas, spot(k, -22., 11., [0., 5., 2., 6., 1.][k % 5]));
+                    cherries(
+                        canvas,
+                        spot(k, -22., 11., [0., 5., 2., 6., 1.][k % 5]),
+                        plant.dna != 0,
+                    );
                 }
                 PlantKind::Spruce => cone(canvas, spot(k, -14., 14., [0., 4., 1.][k % 3])),
                 PlantKind::Apple => {
                     let drop = ((k * 7) % 3) as f64 * 4.;
-                    apple(canvas, spot(k, -16., 11., drop), tree == Tree::AppleAutumn);
+                    apple(
+                        canvas,
+                        spot(k, -16., 11., drop),
+                        tree == Tree::AppleAutumn,
+                        plant.dna != 0,
+                    );
                 }
                 PlantKind::Mushroom => mushroom(canvas, k, plant.ground),
                 _ => (),
@@ -203,7 +245,11 @@ impl Flora {
     fn draw_bush(&self, canvas: &mut Canvas, plant: &Plant) {
         shadow(canvas, plant, 30.);
         let sway = f64::from(round(plant.sway * 0.5));
-        let look = BushLook::of(plant.biome);
+        let mut look = BushLook::of(plant.biome);
+        if plant.dna != 0 {
+            look.petal = dna::color(plant.dna, 0);
+            look.heart = dna::color(plant.dna, 1);
+        }
         canvas.picture(
             &self.bush,
             Vec2::new(-20., -25.).offset(sway, 0.),
@@ -374,7 +420,11 @@ fn sprout(canvas: &mut Canvas, plant: &Plant, growth: f64) {
         Rubber => 0x45A87A,
         Bush | Wheat | Nest | Cow | Boletus => 0xA8D86A,
     };
-    let leaf = Rgba::opaque(leaf);
+    let leaf = if plant.dna == 0 {
+        Rgba::opaque(leaf)
+    } else {
+        dna::color(plant.dna, 0)
+    };
     let stem = Rgba::opaque(if plant.kind == Palm {
         0xC8A06A
     } else {
@@ -395,6 +445,10 @@ fn sprout(canvas: &mut Canvas, plant: &Plant, growth: f64) {
         rect(2., y, 3., 1., leaf);
     }
     rect(-2., -tall - 3., 5., 3., leaf);
+    if plant.dna != 0 {
+        let bloom = dna::bloom(plant.dna);
+        Brush(canvas, Vec2::default()).flower(1., -tall - 3., bloom[1], bloom[0]);
+    }
 }
 
 /// Молодые колоски: три зелёных стебелька в траве.
@@ -417,11 +471,14 @@ fn young_wheat(canvas: &mut Canvas, plant: &Plant, growth: f64) {
 }
 
 /// Две вишенки на общем хвостике.
-fn cherries(canvas: &mut Canvas, at: Vec2) {
+fn cherries(canvas: &mut Canvas, at: Vec2, outline: bool) {
     let mut brush = Brush(canvas, at);
     let stalk = [(0., -5., 1., 2.), (-2., -3., 1., 1.), (1., -3., 1., 1.)];
     brush.rects(Rgba::opaque(0x5C7A3A), &stalk);
     for x in [-3., 1.] {
+        if outline {
+            brush.rect(x - 1., -3., 5., 5., OUTLINE);
+        }
         brush.rect(x, -2., 3., 3., Rgba::opaque(0xC21A48));
         brush.rect(x, -2., 2., 2., Rgba::opaque(0xE8325E));
         brush.rect(x, -2., 1., 1., Rgba::opaque(0xFFB0C4));
@@ -435,13 +492,16 @@ fn cone(canvas: &mut Canvas, at: Vec2) {
     brush.rect(-1., 1., 1., 1., Rgba::opaque(0xB08258));
 }
 
-fn apple(canvas: &mut Canvas, at: Vec2, autumn: bool) {
+fn apple(canvas: &mut Canvas, at: Vec2, autumn: bool, outline: bool) {
     let (skin, shade) = if autumn {
         (0xE8B030, 0xB87818)
     } else {
         (0xE03A3A, 0xA82430)
     };
     let mut brush = Brush(canvas, at);
+    if outline {
+        brush.rects(OUTLINE, &[(-3., -2., 7., 4.), (-2., -4., 5., 8.)]);
+    }
     let skin = Rgba::opaque(skin);
     brush.rects(skin, &[(-2., -2., 5., 4.), (-1., -3., 3., 1.)]);
     let shade = Rgba::opaque(shade);

@@ -224,6 +224,7 @@ impl Scene {
                 .map_or((0., 0.), |(start, end)| (from(start), from(end)));
             let look = flora::Plant {
                 kind: plant.kind,
+                dna: plant.dna,
                 number,
                 biome,
                 stage: plant.stage(time),
@@ -653,7 +654,7 @@ impl Canvas<'_> {
 
     /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
     fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
-        let (width, height) = (picture.image.width, picture.image.height);
+        let (width, height) = picture.size;
         let across = x.max(0)..(x + width).min(self.size.0);
         if across.is_empty() {
             return;
