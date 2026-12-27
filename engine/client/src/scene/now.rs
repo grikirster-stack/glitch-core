@@ -18,6 +18,8 @@ use mur_glitch_core::{
 const PERIOD: f64 = 0.25;
 /// Камера показывает цель столько секунд.
 const LOOK: f64 = 2.;
+/// Настолько за секунду успокаивается колокольчик.
+const CALM: f64 = 1.2;
 /// Счёт и ради чего всё.
 const LIFE: u32 = 0x7fe6d2;
 /// Полоски бака и щита, пока котолёт заправляется.
@@ -76,6 +78,8 @@ pub(super) struct Now {
     look: Option<(Vec2, f64)>,
     /// С какими целями рюкзак уже открывали.
     pub led: Vec<Item>,
+    /// Колокольчик качается после звонка, от 1 до 0.
+    pub swing: f64,
 }
 
 /// Стрелка к цели: где она стоит, в какую сторону ведёт и сколько до цели шагов.
@@ -85,11 +89,23 @@ struct Way {
     steps: String,
 }
 
+impl Now {
+    /// Дело могло смениться: посмотреть сразу.
+    pub fn look_again(&mut self) {
+        self.wait = 0.;
+    }
+}
+
 impl Scene {
     pub(super) fn step_now(&mut self) {
         self.now.wait -= STEP;
+        self.now.swing = (self.now.swing - CALM * STEP).max(0.);
         if self.now.wait <= 0. {
             self.now.wait = PERIOD;
+            if self.world.note_calls(PERIOD, self.journal.is_some()) {
+                self.now.swing = 1.;
+                self.cues.append(&mut self.world.ear.cues);
+            }
             self.now.card = self.world.now(self.by_touch());
         }
         // Окно и ушиб возвращают камеру к котику.

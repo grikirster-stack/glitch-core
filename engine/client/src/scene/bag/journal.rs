@@ -1,6 +1,8 @@
 //! Журнал (scripts/ui/journal_panel.gd): главы дневника Первой семёрки, её письма и кто есть кто,
-//! найденные записки и [«Находки»](finds). Слева список, справа — страница, которую в нём выбрали.
+//! найденные записки, [«Находки»](finds) и [«Хозяйство»](farm). Слева список, справа — страница,
+//! которую в нём выбрали.
 //! Сами слова — engine/src/lore, а что уже прочитано — engine/src/world/diary.rs.
+pub(in crate::scene) mod farm;
 mod finds;
 #[cfg(test)]
 mod tests;
@@ -8,7 +10,7 @@ mod tests;
 use super::{
     draw::{CELL, DIM, EDGE, HELD, PAPER, TEXT},
     steer::nearest,
-    Area, Grid, Scene, SWIPE,
+    Area, Grid, Scene, SWIPE, TOLD,
 };
 use crate::{
     keys::Labels,
@@ -16,12 +18,14 @@ use crate::{
     screen::{Device, STAGE},
     text::{self, wrap},
 };
+use farm::Part;
 use mur_glitch_core::{
     catalog::Item,
     lore::{letter_title, Page, Tales, LETTER_COUNT, PARTS, ROLES},
     terrain::Biome,
-    world::GameWorld,
+    world::{work::Deal, GameWorld},
 };
+use std::ops::Range;
 
 const GOLD: u32 = 0xf2e6b8;
 const HEAD: u32 = 0xd9cc99;
@@ -42,16 +46,23 @@ const LOCKED: &str = "???";
 const WHEEL: i32 = 3;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-enum Shelf {
+pub(in crate::scene) enum Shelf {
     #[default]
     Diary,
     Letters,
     Notes,
     Finds,
+    Farm,
 }
 
 impl Shelf {
-    const ALL: [Self; 4] = [Self::Diary, Self::Letters, Self::Notes, Self::Finds];
+    const ALL: [Self; 5] = [
+        Self::Diary,
+        Self::Letters,
+        Self::Notes,
+        Self::Finds,
+        Self::Farm,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -59,6 +70,7 @@ impl Shelf {
             Self::Letters => "Письма",
             Self::Notes => "Записки",
             Self::Finds => "Находки",
+            Self::Farm => "Хозяйство",
         }
     }
 }
@@ -70,7 +82,7 @@ const CREW: usize = LETTER_COUNT as usize;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Spot {
     Shelf(Shelf),
-    /// Глава или письмо из списка, вещь из находок.
+    /// Глава или письмо из списка, вещь из находок, строка доски хозяйства.
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
     Turn,
@@ -91,8 +103,10 @@ struct Drag {
     /// Где его прижали и на сколько строк он уже пролистал.
     from: i32,
     turned: i32,
-    /// Вещь под ним. Отпустили, не листая, — её и выбрали.
-    find: Option<usize>,
+    /// Вещь или строка доски под ним. Отпустили, не листая, — её и выбрали.
+    row: Option<usize>,
+    /// Что эта строка продавала: пока палец лежит, доска может смениться.
+    deal: Option<Deal>,
 }
 
 /// Окно, пока оно открыто.
@@ -106,15 +120,18 @@ pub(in crate::scene) struct Journal {
     /// С какого ряда видна сетка находок.
     top: usize,
     drag: Option<Drag>,
+    /// Что ответили на покупку на доске и сколько секунд этому ещё висеть.
+    told: Option<(String, f64)>,
 }
 
 impl Drag {
-    fn new(pane: Pane, from: i32, find: Option<usize>) -> Self {
+    fn new(pane: Pane, from: i32, row: Option<usize>) -> Self {
         Self {
             pane,
             from,
             turned: 0,
-            find,
+            row,
+            deal: None,
         }
     }
 }
@@ -133,9 +150,25 @@ impl Journal {
             first: 0,
             top: 0,
             drag: None,
+            told: None,
         };
         journal.choose_last(world);
         journal
+    }
+
+    /// Прошло столько секунд: ответ на покупку гаснет.
+    pub(super) fn step(&mut self, seconds: f64) {
+        if let Some((_, left)) = &mut self.told {
+            *left -= seconds;
+        }
+        self.told.take_if(|(_, left)| *left <= 0.);
+    }
+
+    /// Какая строка стоит вверху страницы и какие из них видно: доску — только целыми строками.
+    fn visible(&self, lines: &[Line], shown: usize) -> (usize, Range<usize>) {
+        let first = self.first.min(lines.len().saturating_sub(shown));
+        let last = (first + shown).min(lines.len());
+        (first, farm::whole(lines, first..last))
     }
 
     /// Выбрать на этой полке то, что прочли последним, а в находках — вещь из лапы.
@@ -223,6 +256,8 @@ struct Line {
     is_sheet: bool,
     /// Вместо слов — вещи в ряд и собраны ли они.
     things: Vec<(Item, bool)>,
+    /// Строка доски хозяйства, в ней не только слова.
+    part: Option<Part>,
 }
 
 /// Страница, которую складывают по строкам не длиннее стольких букв.
@@ -239,7 +274,7 @@ impl Leaf {
             words,
             ink,
             is_sheet,
-            things: Vec::new(),
+            ..Line::default()
         }));
     }
 
@@ -327,6 +362,10 @@ impl Scene {
         self.resume();
         self.end_touch();
         self.journal = Some(Journal::new(&self.world));
+        // Находки и хозяйство открываются снова, а дневник — на том, что прочли последним.
+        if matches!(self.shelf, Shelf::Finds | Shelf::Farm) {
+            self.open_shelf(self.shelf);
+        }
         self.chirp(1.1);
         if self.device == Device::Gamepad {
             self.steer_journal((0, 1));
@@ -364,7 +403,7 @@ impl Scene {
                 });
                 lands.chain([("Кто есть кто".into(), true)]).collect()
             }
-            Shelf::Notes | Shelf::Finds => Vec::new(),
+            Shelf::Notes | Shelf::Finds | Shelf::Farm => Vec::new(),
         }
     }
 
@@ -415,6 +454,7 @@ impl Scene {
                 }
             }
             (Shelf::Finds, find) => self.lay_find(&mut leaf, find.unwrap_or(0)),
+            (Shelf::Farm, _) => self.lay_farm(&mut leaf),
         }
         leaf.lines
     }
@@ -458,7 +498,7 @@ impl Scene {
                 let (Area(x, y, wide, tall), head) = (plan.card, self.find_head() + 6);
                 Area(x, y + head, wide, tall - head)
             }
-            shelf => plan.page(shelf != Shelf::Notes),
+            shelf => plan.page(!matches!(shelf, Shelf::Notes | Shelf::Farm)),
         };
         let Area(_, _, wide, tall) = area;
         let lines = self.journal_leaf(journal, text::fit(wide / plan.big));
@@ -481,6 +521,10 @@ impl Scene {
         if journal.shelf == Shelf::Finds {
             let cells = self.find_cells(journal).into_iter();
             spots.extend(cells.map(|(i, area)| (Spot::Row(i), area)));
+        }
+        if journal.shelf == Shelf::Farm {
+            let rows = self.farm_spots(journal).into_iter();
+            spots.extend(rows.map(|(i, area)| (Spot::Row(i), area)));
         }
         let (Area(x, y, wide, tall), lines, shown) = self.journal_page(journal);
         if lines.len() > shown {
@@ -512,9 +556,16 @@ impl Scene {
                 self.open_shelf(shelf);
                 return self.chirp(1.2);
             }
-            // Палец мог начать листать: вещь выберем, когда его отпустят.
-            Some(Spot::Row(find)) if journal.shelf == Shelf::Finds => {
-                journal.drag = Some(Drag::new(Pane::Cells, at.1, Some(find)));
+            // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
+            Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
+                let (pane, deal) = match journal.shelf {
+                    Shelf::Finds => (Pane::Cells, None),
+                    _ => (Pane::Page, self.farm_row(row).and_then(|row| row.deal)),
+                };
+                journal.drag = Some(Drag {
+                    deal,
+                    ..Drag::new(pane, at.1, Some(row))
+                });
                 self.journal = Some(journal);
                 return;
             }
@@ -523,7 +574,13 @@ impl Scene {
                 let last = lines.len() - shown;
                 // Последняя строка остаётся первой: по ней видно, откуда читать дальше.
                 let next = (journal.first + shown - 1).min(last);
-                journal.first = if journal.first == last { 0 } else { next };
+                // Строку доски, которую обрезало, со следующей страницы видно целиком.
+                let whole = farm::start(&lines, next);
+                journal.first = match journal.first {
+                    first if first == last => 0,
+                    first if whole > first => whole,
+                    _ => next,
+                };
             }
             None if page.holds(at) => journal.drag = Some(Drag::new(Pane::Page, at.1, None)),
             None if !self.phone && !self.shelves().frame.holds(at) => return,
@@ -541,8 +598,11 @@ impl Scene {
         };
         journal.shelf = shelf;
         journal.choose_last(&self.world);
-        if let (Shelf::Finds, Some(find)) = (shelf, journal.row) {
-            self.choose_find(find);
+        self.shelf = shelf;
+        match (shelf, journal.row) {
+            (Shelf::Finds, Some(find)) => self.choose_find(find),
+            (Shelf::Farm, _) => self.world.refresh_board(),
+            _ => (),
         }
     }
 
@@ -569,9 +629,14 @@ impl Scene {
         let drag = self.journal.as_mut().and_then(|j| j.drag.take());
         let y = self.cursor().1;
         let tap = drag.filter(|drag| drag.turned == 0 && (drag.from - y).abs() < SWIPE);
-        if let Some(find) = tap.and_then(|drag| drag.find) {
-            self.choose_find(find);
-            self.chirp(1.2);
+        let Some((row, deal)) = tap.and_then(|drag| Some((drag.row?, drag.deal))) else {
+            return;
+        };
+        self.chirp(1.2);
+        if self.shelf == Shelf::Finds {
+            self.choose_find(row);
+        } else {
+            self.push_farm(row, deal);
         }
     }
 
@@ -648,16 +713,21 @@ impl Scene {
         if !self.phone {
             let title = match journal.shelf {
                 Shelf::Finds => "Журнал котика",
+                Shelf::Farm => "Доска хозяйства",
                 _ => "Дневник Первой семёрки",
             };
             canvas.label(x + 8, y + 10, 1, title, GOLD);
-            let count = self.journal_count(journal);
+            let (count, ink) = match journal.shelf {
+                Shelf::Farm => self.count_calls(),
+                _ => (self.journal_count(journal), DIM),
+            };
             let right = plan.close.0 - 10 - text::width(&count, 1);
-            canvas.label(right, y + 10, 1, &count, DIM);
-            let way = match self.device {
-                Device::Gamepad => {
+            canvas.label(right, y + 10, 1, &count, ink);
+            let way = match (self.device, journal.shelf) {
+                (Device::Gamepad, _) => {
                     "Крестовина - выбрать. A - открыть. LB и RB - полки. B - закрыть"
                 }
+                (_, Shelf::Farm) => "ЛКМ - показать дорогу. Колесо - листать. J - закрыть",
                 _ => "ЛКМ - открыть. Колесо - листать. J - закрыть",
             };
             let way = self.labels().line(way);
@@ -685,8 +755,10 @@ impl Scene {
                 ink,
             );
         }
-        if journal.shelf == Shelf::Finds {
-            self.draw_finds(canvas, journal);
+        match journal.shelf {
+            Shelf::Finds => self.draw_finds(canvas, journal),
+            Shelf::Farm => self.draw_farm(canvas, journal),
+            _ => (),
         }
         self.draw_leaf(canvas, journal);
         for (spot, area) in self.journal_spots(journal) {
@@ -702,6 +774,10 @@ impl Scene {
                     canvas.rect(x, y, wide, tall, paper);
                     canvas.border(x, y, wide, tall, if on { GOLD } else { FRAME });
                     canvas.centred(area, plan.big, shelf.name(), GOLD);
+                    if shelf == Shelf::Farm && !on && self.world.calls.count() > 0 {
+                        let dot = 3 * plan.big;
+                        canvas.rect(x + wide - dot - 2, y + 2, dot, dot, farm::ASKS);
+                    }
                     None
                 }
                 Spot::Row(_) => None,
@@ -722,6 +798,7 @@ impl Scene {
                 canvas.steered(area);
             }
         }
+        self.draw_told(canvas, journal);
     }
 
     /// Счёт в шапке: пока писем нет, вместо них записки.
@@ -745,12 +822,16 @@ impl Scene {
     fn draw_leaf(&self, canvas: &mut Canvas, journal: &Journal) {
         let plan = self.shelves();
         let (Area(x, y, wide, _), lines, shown) = self.journal_page(journal);
-        let last = lines.len().saturating_sub(shown);
-        let visible = lines.iter().skip(journal.first.min(last)).take(shown);
-        for (row, line) in (0..).zip(visible) {
+        let (first, visible) = journal.visible(&lines, shown);
+        for i in visible {
+            let (line, row) = (&lines[i], (i - first) as i32);
             let top = y + row * plan.line();
             if line.is_sheet {
                 canvas.rect(x - 4, top - 2, wide + 8, plan.line(), SHEET);
+            }
+            if let Some(part) = line.part {
+                self.draw_part(canvas, Area(x, top, wide, plan.line()), line, part);
+                continue;
             }
             canvas.label(x, top, plan.big, &line.words, line.ink);
             // Ряд вещей выше строки: он виден, пока видна и пустая под ним.

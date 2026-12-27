@@ -1,0 +1,426 @@
+//! Полка «Хозяйство»: доска двора (`JournalPanel._draw_farm` из scripts/ui/journal_panel.gd). Сверху итог
+//! смены, под ним разделы. К постройке с её строки ведёт карточка «Сейчас», а строка-кнопка учит
+//! работника или устраивает праздник. Что на доске, решает engine/src/world/work/board.rs.
+use super::{Journal, Leaf, Line, CELL, DIM, FRAME, GOLD, HEAD, TEXT, TOLD};
+use crate::{
+    render::{blend, Canvas},
+    scene::{bag::Area, Scene},
+    text::{self, wrap},
+};
+use mur_glitch_core::{
+    art::SIZE,
+    canvas::Rect,
+    world::work::{Deal, Entry, Mark, Row, Stamp, Tone, STARS},
+};
+use std::ops::Range;
+
+const WORKS: u32 = 0x5cc870;
+const WAITS: u32 = 0x808799;
+const SLEEPS: u32 = 0x8fb4f0;
+pub(in crate::scene) const ASKS: u32 = 0xffb24a;
+const STAR: u32 = 0xffd24a;
+const NO_STAR: u32 = 0x474754;
+/// Слова о работнике, у которого всё идёт, и число у правого края.
+const FINE: u32 = 0xbddbc7;
+const COUNT: u32 = 0xc7bd99;
+/// Строка-кнопка.
+const DEAL: u32 = 0x61bda8;
+/// Слова строки начинаются с этой буквы: левее стоят значок состояния и вещь.
+pub(super) const INDENT: usize = 6;
+/// Что значат значки. На телефоне они ложатся в две строки.
+const LEGEND: [(Mark, &str); 4] = [
+    (Mark::Works, "работает"),
+    (Mark::Waits, "ждёт своего часа"),
+    (Mark::Sleeps, "спит"),
+    (Mark::Asks, "нужна твоя лапа"),
+];
+
+/// Что стоит в строке страницы, кроме слов.
+#[derive(Clone, Copy)]
+pub(super) enum Part {
+    /// Сколько звёзд у прилавка горит.
+    Stars(usize),
+    /// Значки с этого и столько их.
+    Legend(usize, usize),
+    /// Название раздела — столько первых букв, остальное — сведения.
+    Head(usize),
+    /// Ряд строки доски: её номер, который он в ней по счёту и с какого знака на нём книга товаров.
+    Row {
+        number: usize,
+        line: usize,
+        strip: Option<usize>,
+    },
+}
+
+/// Строка доски на странице.
+struct Shown {
+    number: usize,
+    area: Area,
+}
+
+/// Продолжает ли этот ряд строку доски, которая началась выше.
+fn is_inside(lines: &[Line], i: usize) -> bool {
+    let part = lines.get(i).and_then(|line| line.part);
+    matches!(part, Some(Part::Row { line: 1.., .. }))
+}
+
+/// С какого ряда начинается строка, в которую попал этот.
+pub(super) fn start(lines: &[Line], mut i: usize) -> usize {
+    while is_inside(lines, i) {
+        i -= 1;
+    }
+    i
+}
+
+/// Без строк, которые обрезал край, и без названия раздела, под которым ничего нет.
+pub(super) fn whole(lines: &[Line], shown: Range<usize>) -> Range<usize> {
+    let (mut from, end) = (shown.start, shown.end);
+    while from < end && is_inside(lines, from) {
+        from += 1;
+    }
+    let mut to = start(lines, end);
+    let is_head = |i: usize| matches!(lines[i].part, Some(Part::Head(_)));
+    if to < lines.len() && to > from && is_head(to - 1) {
+        to -= 1;
+    }
+    from..to.max(from)
+}
+
+fn tint(mark: Mark) -> u32 {
+    match mark {
+        Mark::Works => FINE,
+        Mark::Waits => DIM,
+        Mark::Sleeps => SLEEPS,
+        Mark::Asks => ASKS,
+        Mark::Tells => TEXT,
+    }
+}
+
+impl Scene {
+    /// Строка доски с этим номером, считая через все разделы.
+    pub(super) fn farm_row(&self, number: usize) -> Option<&Row> {
+        let sections = self.world.calls.board.sections.iter();
+        sections.flat_map(|section| &section.rows).nth(number)
+    }
+
+    /// Доска по строкам страницы.
+    pub(super) fn lay_farm(&self, leaf: &mut Leaf) {
+        let board = &self.world.calls.board;
+        for (tone, words) in &board.summary {
+            let ink = match tone {
+                Tone::Stars => {
+                    let stars = "★".repeat(STARS);
+                    leaf.lines.push(Line {
+                        words: format!("{stars} {words}"),
+                        ink: GOLD,
+                        part: Some(Part::Stars(board.stars)),
+                        ..Line::default()
+                    });
+                    continue;
+                }
+                // Кто зовёт, видно по самим строкам.
+                Tone::Asks if words.starts_with('?') => continue,
+                Tone::Asks => ASKS,
+                Tone::Plain => TEXT,
+                Tone::Works => WORKS,
+                Tone::Dim => DIM,
+                Tone::Gold => GOLD,
+            };
+            leaf.say(words, ink);
+        }
+        if !board.is_empty {
+            let across = if self.phone { 2 } else { LEGEND.len() };
+            for from in (0..LEGEND.len()).step_by(across) {
+                leaf.lines.push(Line {
+                    part: Some(Part::Legend(from, across)),
+                    ..Line::default()
+                });
+            }
+        }
+        let mut number = 0;
+        for section in &board.sections {
+            leaf.gap();
+            leaf.lines.push(Line {
+                words: format!("{}  {}", section.title, section.note),
+                ink: DIM,
+                part: Some(Part::Head(section.title.chars().count())),
+                ..Line::default()
+            });
+            for row in &section.rows {
+                self.lay_row(leaf, number, row);
+                number += 1;
+            }
+        }
+    }
+
+    /// Имя, под ним — что с ней, а у книги товаров ещё и значки.
+    fn lay_row(&self, leaf: &mut Leaf, number: usize, row: &Row) {
+        if row.name.is_empty() {
+            return leaf.say(&row.text, DIM);
+        }
+        let letters = leaf.letters - INDENT;
+        let words = match self.world.call_way(row).filter(|_| row.mark == Mark::Asks) {
+            Some(way) => format!("{} · {way}", row.text),
+            None => row.text.clone(),
+        };
+        let name = letters.saturating_sub(row.count.chars().count() + 1);
+        let mut lines = vec![(text::cut(&row.name, name), TEXT, None)];
+        let words = wrap(&leaf.labels.line(&words), letters).into_iter();
+        lines.extend(words.map(|words| (words, tint(row.mark), None)));
+        for from in (0..row.strip.len()).step_by(self.strip_room(letters)) {
+            // Значки выше строки: под ними ещё одна.
+            lines.push((String::new(), DIM, Some(from)));
+            lines.push((String::new(), DIM, None));
+        }
+        let lines = lines.into_iter().enumerate();
+        leaf.lines
+            .extend(lines.map(|(line, (words, ink, strip))| Line {
+                words,
+                ink,
+                part: Some(Part::Row {
+                    number,
+                    line,
+                    strip,
+                }),
+                ..Line::default()
+            }));
+    }
+
+    /// Сколько значков книги товаров встаёт в ряд такой длины.
+    fn strip_room(&self, letters: usize) -> usize {
+        letters * text::width(" ", 1) as usize / (SIZE as usize + 4)
+    }
+
+    /// Строки доски, которые сейчас видно.
+    fn farm_shown(&self, journal: &Journal) -> Vec<Shown> {
+        let plan = self.shelves();
+        let (Area(x, y, wide, _), lines, room) = self.journal_page(journal);
+        let (first, visible) = journal.visible(&lines, room);
+        let mut shown: Vec<Shown> = Vec::new();
+        for i in visible {
+            let row = (i - first) as i32;
+            let Some(Part::Row { number, .. }) = lines[i].part else {
+                continue;
+            };
+            match shown.last_mut().filter(|last| last.number == number) {
+                Some(last) => last.area.3 += plan.line(),
+                None => shown.push(Shown {
+                    number,
+                    area: Area(x - 4, y + row * plan.line() - 2, wide + 8, plan.line()),
+                }),
+            }
+        }
+        shown
+    }
+
+    /// Строки, на которые можно нажать: у остальных нет ни места, ни дела.
+    pub(super) fn farm_spots(&self, journal: &Journal) -> Vec<(usize, Area)> {
+        let shown = self.farm_shown(journal).into_iter();
+        let works = shown.filter(|shown| {
+            let row = self.farm_row(shown.number);
+            row.is_some_and(|row| row.deal.is_some() || row.cell.is_some())
+        });
+        works.map(|shown| (shown.number, shown.area)).collect()
+    }
+
+    /// Нажали на строку: кнопка сделает своё дело, а к постройке поведёт карточка «Сейчас». `deal` —
+    /// что строка продавала, когда палец на неё лёг.
+    pub(super) fn push_farm(&mut self, number: usize, deal: Option<Deal>) {
+        let row = self.farm_row(number).filter(|row| row.deal == deal);
+        let Some(row) = row.cloned() else {
+            return;
+        };
+        let Some(deal) = deal else {
+            if self.world.show_way(&row) {
+                self.close_window();
+                self.now.look_again();
+            }
+            return;
+        };
+        let answer = self.world.make_deal(deal);
+        self.cues.append(&mut self.world.ear.cues);
+        self.world.refresh_board();
+        let Some(answer) = answer else {
+            return;
+        };
+        let is_done = answer.is_ok();
+        self.touched |= is_done;
+        let (Ok(words) | Err(words)) = answer;
+        self.say(&words);
+        if is_done && deal == Deal::Feast {
+            self.close_window(); // Салют — над двором.
+        } else if let Some(journal) = &mut self.journal {
+            journal.told = Some((words, TOLD));
+        }
+    }
+
+    /// Счёт в шапке и его цвет.
+    pub(super) fn count_calls(&self) -> (String, u32) {
+        let board = &self.world.calls.board;
+        match board.calls().count() {
+            _ if board.is_empty => (String::new(), DIM),
+            0 => ("Заторов нет".into(), DIM),
+            calls => (format!("Нужна лапа: {calls}"), ASKS),
+        }
+    }
+
+    // ---------------------------------------------------------------- РИСУНОК
+
+    /// Подложки строк, их значки и числа.
+    pub(super) fn draw_farm(&self, canvas: &mut Canvas, journal: &Journal) {
+        let (plan, mouse) = (self.shelves(), self.cursor());
+        let big = plan.big;
+        for Shown { number, area } in self.farm_shown(journal) {
+            let Some(row) = self.farm_row(number) else {
+                continue;
+            };
+            let Area(x, y, wide, tall) = area;
+            let is_live = row.deal.is_some() || row.cell.is_some();
+            let is_hot = is_live && self.is_hot() && area.holds(mouse);
+            let (ink, alpha) = match row.mark {
+                _ if row.deal.is_some() => (DEAL, if is_hot { 92 } else { 51 }),
+                Mark::Asks => (ASKS, if is_hot { 36 } else { 18 }),
+                _ => (TEXT, if is_hot { 16 } else { 0 }),
+            };
+            let [_, r, g, b] = ink.to_be_bytes();
+            canvas.fill(area.rect(), [r, g, b, alpha], (0, 0));
+            if row.deal.is_some() {
+                canvas.border(x, y, wide, tall, blend(CELL, DEAL, 150));
+            }
+            let right = x + wide - 4 - text::width(&row.count, big) + big;
+            canvas.label(right, y + 2, big, &row.count, COUNT);
+            let middle = y + plan.line();
+            draw_mark(canvas, row.mark, (x + 4, middle), big);
+            if let Some(item) = row.icon {
+                let icon = SIZE * big;
+                let at = (x + 4 + 12 * big, middle - icon / 2);
+                self.draw_icon(canvas, item, at, icon);
+            }
+        }
+    }
+
+    /// Ответ на покупку, поверх нижних строк.
+    pub(super) fn draw_told(&self, canvas: &mut Canvas, journal: &Journal) {
+        let Some((words, _)) = &journal.told else {
+            return;
+        };
+        let plan = self.shelves();
+        let Area(x, y, wide, tall) = plan.page(false);
+        let lines = wrap(words, text::fit(wide / plan.big));
+        let high = lines.len() as i32 * plan.line() + 4;
+        let top = y + tall - plan.turn.1 - 4 - high;
+        canvas.rect(x - 4, top, wide + 8, high, CELL);
+        canvas.border(x - 4, top, wide + 8, high, GOLD);
+        for (row, line) in (0..).zip(&lines) {
+            canvas.label(x, top + 4 + row * plan.line(), plan.big, line, GOLD);
+        }
+    }
+
+    /// Строка страницы, в которой не только слова.
+    pub(super) fn draw_part(
+        &self,
+        canvas: &mut Canvas,
+        Area(x, y, wide, tall): Area,
+        line: &Line,
+        part: Part,
+    ) {
+        let big = self.shelves().big;
+        let letter = text::width(" ", big);
+        // Первые буквы одного цвета, остальные — другого.
+        let two = |canvas: &mut Canvas, count: usize, ink: u32| {
+            let head: String = line.words.chars().take(count).collect();
+            let rest: String = line.words.chars().skip(count).collect();
+            canvas.label(x, y, big, &head, ink);
+            canvas.label(x + count as i32 * letter, y, big, &rest, line.ink);
+        };
+        match part {
+            Part::Stars(count) => {
+                two(canvas, STARS, NO_STAR);
+                canvas.label(x, y, big, &"★".repeat(count), STAR);
+            }
+            Part::Head(count) => {
+                two(canvas, count, HEAD);
+                canvas.rect(x, y + tall - 3, wide, 1, blend(CELL, FRAME, 150));
+            }
+            Part::Legend(from, count) => {
+                let mut left = x;
+                for &(mark, words) in LEGEND[from..].iter().take(count) {
+                    draw_mark(canvas, mark, (left, y + 7 * big / 2), big);
+                    canvas.label(left + 2 * letter, y, big, words, DIM);
+                    left += text::width(words, big) + 4 * letter;
+                }
+            }
+            Part::Row { number, strip, .. } => {
+                let left = x + INDENT as i32 * letter;
+                canvas.label(left, y, big, &line.words, line.ink);
+                let row = strip.zip(self.farm_row(number));
+                if let Some((from, row)) = row {
+                    let room = self.strip_room((wide / letter) as usize - INDENT);
+                    let step = (SIZE + 4) * big;
+                    let shown = row.strip.iter().skip(from).take(room);
+                    for (i, &(entry, stamp)) in (0..).zip(shown) {
+                        self.draw_entry(canvas, (left + i * step, y), entry, stamp);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Знак в книге товаров: что уже брали — во весь цвет, чего ещё нет — бледный, а что откроется со
+    /// звездой — тёмный и со звёздочкой.
+    fn draw_entry(&self, canvas: &mut Canvas, (x, y): (i32, i32), entry: Entry, stamp: Stamp) {
+        let big = self.shelves().big;
+        let side = SIZE * big;
+        let (alpha, paper) = match stamp {
+            Stamp::Done => (255, 20),
+            Stamp::Open => (102, 10),
+            Stamp::Locked => (56, 10),
+        };
+        let area = Area(x, y, side, side).rect();
+        canvas.fill(area, [255, 255, 255, paper], (0, 0));
+        match entry {
+            Entry::Ware(item) => {
+                let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+                let icon = self.gallery.album.icon(item);
+                canvas.picture(icon, area, whole, [255, 255, 255, alpha], (0, 0));
+            }
+            Entry::Land(land) => {
+                canvas.emblem(x + big, y + big, 2 * big, land);
+                if stamp != Stamp::Done {
+                    canvas.fill(area, [0x0f, 0x12, 0x1a, 158], (0, 0));
+                }
+            }
+        }
+        match stamp {
+            Stamp::Done => canvas.rect(
+                x + side - 3 * big,
+                y + side - 3 * big,
+                4 * big,
+                4 * big,
+                WORKS,
+            ),
+            Stamp::Open => (),
+            Stamp::Locked => canvas.label(x + side - 5 * big, y - big, big, "★", STAR),
+        }
+    }
+}
+
+/// Значок состояния. `(x, y)` — его левый край и середина по высоте.
+fn draw_mark(canvas: &mut Canvas, mark: Mark, (x, y): (i32, i32), big: i32) {
+    match mark {
+        Mark::Works => {
+            canvas.rect(x + big, y - 3 * big, 7 * big, 7 * big, WORKS);
+            canvas.rect(x + big, y - 3 * big, 7 * big, 2 * big, 0xbfffcc);
+        }
+        Mark::Waits => {
+            canvas.rect(x + big, y - 3 * big, 7 * big, 7 * big, WAITS);
+            canvas.rect(x + 2 * big, y - 2 * big, 5 * big, 5 * big, CELL);
+        }
+        Mark::Sleeps => canvas.label(x + 2 * big, y - 3 * big, big, "z", SLEEPS),
+        Mark::Asks => {
+            canvas.rect(x, y - 5 * big, 9 * big, 11 * big, ASKS);
+            canvas.label(x + 2 * big, y - 3 * big, big, "?", 0x33200a);
+        }
+        Mark::Tells => (),
+    }
+}

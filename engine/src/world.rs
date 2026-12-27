@@ -78,7 +78,7 @@ pub use kitchen::{
 };
 pub use lift::Lift;
 pub use ninja::{Act, Ninja};
-pub use now::Card;
+pub use now::{Calls, Card};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -297,8 +297,9 @@ pub struct GameWorld {
     pub voyage: Voyage,
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
     pub diary: Diary,
-    /// Что помнит карточка «Сейчас».
+    /// Что помнит карточка «Сейчас» и кого зовёт хозяйство.
     focus: Focus,
+    pub calls: Calls,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -668,6 +669,7 @@ impl GameWorld {
             voyage: Voyage::new(land.biome),
             diary: Diary::default(),
             focus: Focus::default(),
+            calls: Calls::default(),
             land,
             cells,
             buildings,

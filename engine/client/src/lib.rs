@@ -1258,7 +1258,7 @@ impl App {
                 }
                 self.touches.insert(id, Touch::Blocked);
             }
-            None if id != SECOND && scene.press_card(at) => {
+            None if id != SECOND && (scene.press_card(at) || scene.press_bell(at)) => {
                 self.touches.insert(id, Touch::Blocked);
             }
             None if scene.on_clock(at) => {
