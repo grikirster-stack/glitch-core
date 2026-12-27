@@ -43,7 +43,7 @@ public final class Episode extends Activity {
     private static final int FILE_MAX = 64 << 20;
     static { System.loadLibrary("mur_episode"); }
 
-    private static native String open(byte[] directory, boolean testGate);
+    private static native String open(byte[] directory);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void frame(int elapsedMs, int[] pixels);
@@ -77,9 +77,7 @@ public final class Episode extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        // Шлюз — отдельная проверка на эмуляторе. При возврате из фона остаётся текущая игра.
-        boolean testGate = getIntent().getBooleanExtra("test_gate", false);
-        String error = open(getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8), testGate);
+        String error = open(getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8));
         if (error != null) {
             fail(error);
             return;
@@ -103,7 +101,7 @@ public final class Episode extends Activity {
         accept(intent);
     }
 
-    // «Назад» закрывает окно, потом мир, потом атлас. Дальше игра сворачивается.
+    // «Назад» закрывает окно, в игре открывает паузу, в главном меню сворачивает игру.
     @Override public void onBackPressed() {
         if (game == null) super.onBackPressed();
         else if (back()) Log.i(TAG, "BACK " + summary());

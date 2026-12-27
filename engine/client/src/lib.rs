@@ -110,6 +110,7 @@ pub const BUTTONS: [(Action, i32, i32); 8] = [
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
     Menu(title::Target),
+    EnterWorld,
     Button(Action),
     /// Мышь на мире, палец на карте.
     Field,
@@ -645,6 +646,12 @@ impl App {
             self.voice.hum(Vec::new());
         }
         self.change_screen();
+        if self.menu.is_some() {
+            self.find_worlds();
+            self.page = None;
+            self.refusal = None;
+            return;
+        }
         if !self.first_write && self.file.exists() {
             self.find_worlds();
             let number = self.own.iter().position(|path| *path == self.file);
@@ -909,7 +916,9 @@ impl App {
         }
         if let Some(scene) = &mut self.scene {
             match action {
-                Action::Atlas => self.leave(),
+                // Шлюз и его быстрые переходы нужны только на испытательном стенде.
+                Action::Atlas if self.menu.is_none() => self.leave(),
+                Action::Atlas => (),
                 Action::Editor if !self.keys[Action::Control as usize] => {
                     if scene.toggle_editor() {
                         self.change_screen();
@@ -1004,7 +1013,12 @@ impl App {
 
     /// Обычная клавиша вместо нажатой: игрок мог их переставить. `None` — она теперь молчит.
     pub fn logical(&self, pressed: u8) -> Option<u8> {
-        self.profile.keys.logical(pressed)
+        // M могла быть назначена действию самим игроком. Отключаем старую
+        // команду только после применения его раскладки.
+        self.profile
+            .keys
+            .logical(pressed)
+            .filter(|&key| self.menu.is_none() || key != b'M')
     }
 
     pub fn key(&mut self, action: Action, down: bool) {
@@ -1302,6 +1316,12 @@ impl App {
         }
         if !down {
             let touch = self.touches.remove(&id);
+            if touch == Some(Touch::EnterWorld) {
+                if self.can_enter_at(at) {
+                    self.enter(None);
+                }
+                return;
+            }
             if let Some(Touch::Menu(target)) = touch {
                 self.cursor = if self.home == Device::Touch {
                     (-1, -1)
@@ -1411,6 +1431,20 @@ impl App {
     }
 
     /// Палец или мышь на шлюзе и в атласе: они занимают середину широкого кадра.
+    fn can_enter_at(&self, at: (i32, i32)) -> bool {
+        let (left, top) = self.frame.stage();
+        let (x, y, w, h) = atlas::PLAY;
+        self.scene.is_none()
+            && self.workshop.is_none()
+            && !self.marks.open()
+            && self
+                .page
+                .as_ref()
+                .is_some_and(|p| !matches!(p, Page::New(_, Some(_))) && p.map().is_ok())
+            && (x..x + w).contains(&(at.0 - left))
+            && (y..y + h).contains(&(at.1 - top))
+    }
+
     fn point_at_stage(&mut self, id: i32, at: (i32, i32), touch: Option<Touch>) {
         let (left, top) = self.frame.stage();
         let (x, y) = (at.0 - left, at.1 - top);
@@ -1425,7 +1459,14 @@ impl App {
             }
             return;
         }
+        if touch == Some(Touch::EnterWorld) {
+            return;
+        }
         if self.page.is_some() {
+            if touch.is_none() && id >= 0 && self.can_enter_at(at) {
+                self.touches.insert(id, Touch::EnterWorld);
+                return;
+            }
             if !self.marks.open() && self.tap_workshop(x, y, touch.is_none() && id != SECOND) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
@@ -1613,14 +1654,13 @@ impl App {
         }
         let mut stage = canvas.part(self.frame.stage(), STAGE.size);
         if let Some(page) = &self.page {
-            let hands = (self.home == Device::Touch, self.hides_mouse());
             atlas::draw(
                 &mut stage,
                 page,
                 self.own.len(),
                 self.refusal,
-                hands,
-                self.menu.is_some(),
+                self.home == Device::Touch,
+                self.hides_mouse(),
             );
             self.draw_marks(&mut stage);
             self.draw_workshop(&mut stage);

@@ -1,4 +1,4 @@
-"""На чистом эмуляторе проверьте главное меню, шлюз, паузу и загрузку после остановки процесса."""
+"""На чистом эмуляторе проверьте главное меню, игру, паузу и загрузку после остановки процесса."""
 from configparser import ConfigParser
 from pathlib import Path
 import re
@@ -66,9 +66,8 @@ def test(adb):
         check(state is not None, f"Нет события {kind}. Журнал: {events()[offset:]}")
         return state
 
-    def start(*, test_gate=False):
-        extra = ("--ez", "test_gate", "true") if test_gate else ()
-        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode", *extra)
+    def start():
+        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
         frame = wait("FRAME")
         # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
         for _ in range(20):
@@ -121,7 +120,7 @@ def test(adb):
         return numbers(wait("RELEASE"))
 
     def press(x, duration=0, y=325):
-        """Меню, шлюз, атлас и окна стоят посередине кадра, какой бы ширины он ни был."""
+        """Меню, карта и окна стоят посередине кадра, какой бы ширины он ни был."""
         wide, tall = map(int, last("AREA")[4:])
         return touch((x + (wide - 640) / 2, y + (tall - 360) / 2), duration)
 
@@ -138,8 +137,12 @@ def test(adb):
         return numbers(wait("BACK"))
 
     def leave():
-        """«К мирам» в открытом меню паузы."""
-        return press(476, y=292)
+        """«В меню» в открытой паузе."""
+        menu = press(476, y=292)
+        check(menu.get("menu") == 1, f"Из паузы не вернулись в главное меню. {menu}")
+
+    def worlds():
+        return press(430, y=260)
 
     def open_menu():
         first = start()
@@ -150,40 +153,26 @@ def test(adb):
     # Обычный первый запуск. «Играть» сразу ведёт в лагерь. До первого дела мир не записывается.
     offset = len(events())
     open_menu()
+    wait("SOUND")
     game = press(430, y=166)
     check(game.get("world") == 31337 and game.get("biome") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в лагерь со стартовым набором. {game}")
     home()
     adb("shell", "am", "force-stop", PACKAGE)
 
-    # Отдельная проверка шлюза и восстановления его слота после остановки процесса.
+    # После перезапуска без сохранений кнопка «Миры» открывает первый край.
     offset = len(events())
-    first = start(test_gate=True)
-    check("seed=31337 " in first and "blocks=0 gate=1 " in first, first)
-    # Первая секунда звука ушла в динамики.
-    wait("SOUND")
-    # Берём фактическую область после поворота экрана и скрытия системных панелей.
-    time.sleep(1)
-    check(press(482)["gate"] == 0, "Шлюз не открылся")
-    time.sleep(1)
-    saved = home()
-    check("blocks=1 gate=0 " in saved and "tick=0 " not in saved, saved)
-    check("water=0" not in saved, "Вода не попала в канал")
-    time.sleep(1)
-
-    resume(saved)
-    closed = press(542)
-    check(closed["blocks"] == 0 and closed["gate"] == 1, "Не удалось поставить блок")
-    check(press(602, 260)["y"] < 240, "Герой не прыгнул")
-    check(press(38, 300)["x"] < 190, "Герой не двигается")
-
-    saved = home()
-    adb("shell", "am", "force-stop", PACKAGE)
-    offset = len(events())
-    check(start(test_gate=True) == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
-    time.sleep(1)
+    open_menu()
     atlas = {"seed": 31337, "biome": 0}
-    check(press(545, y=29) == atlas, "Не открылся атлас")
+    check(worlds() == atlas, "Не открылась карта нового мира")
+    check(back().get("menu") == 1, "«Назад» не закрыло карту")
+    check(worlds() == atlas, "Карта не открылась повторно")
+    # Закрываем карту кнопкой геймпада. При возврате с рабочего стола меню остаётся открытым.
+    adb("shell", "input", "keyevent", "KEYCODE_BUTTON_B")
+    saved = home()
+    check(numbers(saved).get("menu") == 1, "Кнопка B не закрыла карту")
+    resume(saved)
+    check(worlds() == atlas, "После возврата не открылись миры")
     check(press(359, y=58) == atlas, "Карточка знаков цвета изменила атлас")
     for expected in ("true", "false"):
         check(press(409, y=270) == atlas, "Переключение знаков цвета изменило атлас")
@@ -197,21 +186,28 @@ def test(adb):
     saved = home()
     check(saved == "seed=4242 biome=7", "Атлас закрылся при сворачивании")
     resume(saved)
-    game = press(602)
-    check(game["blocks"] == 0 and game["gate"] == 1, "Атлас изменил состояние шлюза")
-    check(press(545, y=29)["biome"] == 0, "Атлас не открылся повторно")
-    for biome in range(1, 5):
-        check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
+    check(press(602).get("menu") == 1, "Кнопка «Меню» не закрыла карту")
 
-    world = press(300, y=120)
-    check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
+    def mountains():
+        page = worlds()
+        check("own" not in page and page.get("seed") == 31337,
+              f"Вместо нового края открылась другая карта. {page}")
+        biome = page["biome"]
+        for _ in range((4 - biome) % 8):
+            biome = (biome + 1) % 8
+            check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
+        world = press(300, y=120)
+        check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
+        return world
+
+    world = mountains()
     check(pad("stick", 600, pull=1)["x"] > world["x"] + 8, "Котик не идёт вправо")
     check(pad("jump", 260)["y"] < world["y"], "Котик не прыгнул")
     # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
     # земля, а не камень, который котик грыз бы семь секунд.
     pad("menu")
-    check(leave() == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
-    check(press(300, y=120)["x"] == world["x"], "Котик встал не туда")
+    leave()
+    check(mountains()["x"] == world["x"], "Котик встал не туда")
     time.sleep(1)
     # Долгое касание под лапами роет яму. В режиме «строить» фонарь из первой ячейки встаёт,
     # когда палец отпустят, поэтому рюкзак проверяем следующим касанием.
@@ -242,7 +238,7 @@ def test(adb):
     offset = len(events())
     # С сохранением обычный запуск тоже ведёт в меню. В атласе первым стоит свой мир.
     open_menu()
-    own = press(430, y=260)
+    own = worlds()
     check(own == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, f"Нет мира Гор в атласе. {own}")
     again = press(300, y=120)
     check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
@@ -261,14 +257,18 @@ def test(adb):
     castle = press(300, y=120)
     check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
     back()
-    check(leave() == numbers(received), "«Назад» не привёл в меню паузы")
+    leave()
+    check(worlds() == numbers(received), "Из меню не вернулись к принятому миру")
     press(300, y=120)
     time.sleep(1)
 
     # Мастерская сразу открывается в обзоре. На прогулке обзор заменит импульс.
     back()
     leave()
-    press(542)
+    check("own" in worlds(), "Не открылись свои миры")
+    check(press(542) == atlas, "Не открылась карта нового мира для мастерской")
+    press(47, y=40)
+    check(back() == atlas, "«Назад» не закрыло выбор мастерской")
     press(47, y=40)
     press(410, y=287)
     view = press(320, y=166)
@@ -302,6 +302,11 @@ def test(adb):
     check(undone["undo"] == 0 and undone["redo"] == 1, "Не отменился мазок")
     redone = touch((undone["redo_x"], undone["redo_y"]))
     check(redone["undo"] == 1 and redone["redo"] == 0, "Не повторился мазок")
+    # «Назад» сначала открывает паузу, затем возвращает на тот же холст.
+    back()
+    check(back().get("undo") == 1, "После закрытия паузы пропал мазок в мастерской")
+    back()
+    leave()
     time.sleep(1)
 
 

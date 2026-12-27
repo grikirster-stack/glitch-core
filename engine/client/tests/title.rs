@@ -28,7 +28,8 @@ fn title_ignores_the_old_gate_and_returns_from_the_atlas() {
     assert!(app.summary().starts_with("seed=31337 biome=0"));
     tap(&mut app, 602, 325);
     assert_eq!(app.summary(), menu);
-    tap(&mut app, 430, 166);
+    tap(&mut app, 430, 260);
+    tap(&mut app, 320, 320);
     assert!(app.summary().starts_with("world=31337 biome=0"));
     app.quick_save();
     app.pause().unwrap();
@@ -72,10 +73,15 @@ fn name_and_look_belong_to_this_profile() {
         "{}",
         next.summary()
     );
-    next.key(Action::Atlas, true);
-    next.key(Action::Atlas, false);
-    assert!(next.back());
-    assert!(next.summary().starts_with("menu=1"));
+    let in_world = next.summary();
+    assert_eq!(next.logical(b'M'), None);
+    for _ in 0..2 {
+        next.key(Action::Atlas, true);
+        next.key(Action::Atlas, false);
+        assert_eq!(next.summary(), in_world);
+    }
+    assert!(next.back()); // Esc открывает паузу, не выгружая мир.
+    assert!(next.summary().starts_with("world=31337 "));
     fs::remove_dir_all(dir).unwrap();
 }
 

@@ -1,4 +1,4 @@
-name: Эпизод на Rust
+name: Мур-Глитч на Rust
 
 on:
   pull_request:

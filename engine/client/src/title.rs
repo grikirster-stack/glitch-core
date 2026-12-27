@@ -7,12 +7,12 @@ use crate::{
 };
 use mur_glitch_core::{godot::Variant, profile::DEFAULT_NICK};
 
-const MINT: u32 = 0x61f5d2;
-const INK: u32 = 0x172135;
-const BORDER: u32 = 0x405472;
-const TEXT: u32 = 0xedf2ff;
-const LIGHT: u32 = 0xb7c9e2;
-const GOLD: u32 = 0xffd278;
+pub(crate) const MINT: u32 = 0x61f5d2;
+pub(crate) const INK: u32 = 0x172135;
+pub(crate) const BORDER: u32 = 0x405472;
+pub(crate) const TEXT: u32 = 0xedf2ff;
+pub(crate) const LIGHT: u32 = 0xb7c9e2;
+pub(crate) const GOLD: u32 = 0xffd278;
 
 type Rect = (i32, i32, i32, i32);
 
@@ -56,6 +56,7 @@ pub(super) enum Pick {
     Play,
     Resume,
     Worlds,
+    Workshop,
     Quit,
     Name,
     Random,
@@ -64,10 +65,11 @@ pub(super) enum Pick {
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 11] = [
+const ITEMS: [(Pick, Rect); 12] = [
     (Play, (337, 150, 180, 34)),
     (Resume, (337, 215, 180, 27)),
-    (Worlds, (337, 246, 180, 28)),
+    (Worlds, (337, 246, 106, 28)),
+    (Workshop, (447, 246, 70, 28)),
     (Quit, (337, 303, 180, 28)),
     (Name, (337, 106, 180, 26)),
     (Random, (123, 182, 88, 26)),
@@ -138,19 +140,30 @@ fn dress(look: u16, i: usize, n: usize) -> u16 {
     (look & !(15 << (4 * i))) | (((n + if i == 1 { 4 } else { 0 }) as u16) << (4 * i))
 }
 
+pub(crate) fn sky(c: &mut Canvas<'_>) {
+    portrait::sky(c, STAGE.size, 0);
+}
+
 fn box_color(c: &mut Canvas<'_>, (x, y, w, h): Rect, color: u32) {
     c.rect(x + 2, y, w - 4, h, color);
     c.rect(x + 1, y + 1, w - 2, h - 2, color);
     c.rect(x, y + 2, w, h - 4, color);
 }
 
-fn panel(c: &mut Canvas<'_>, rect: Rect, border: u32, fill: u32) {
+pub(crate) fn panel(c: &mut Canvas<'_>, rect: Rect, border: u32, fill: u32) {
     let (x, y, w, h) = rect;
     box_color(c, rect, border);
     box_color(c, (x + 1, y + 1, w - 2, h - 2), fill);
 }
 
-fn centered(c: &mut Canvas<'_>, center: i32, y: i32, size: i32, label: &str, color: u32) {
+pub(crate) fn centered(
+    c: &mut Canvas<'_>,
+    center: i32,
+    y: i32,
+    size: i32,
+    label: &str,
+    color: u32,
+) {
     c.label(center - text::width(label, size) / 2, y, size, label, color);
 }
 
@@ -218,7 +231,6 @@ impl App {
                 menu.warning = None;
             }
             Action::Enter | Action::Jump | Action::Use => self.menu_pick(pick, 1),
-            Action::Atlas => self.menu_pick(Worlds, 1),
             Action::Close => menu.focus = Quit,
             _ => (),
         }
@@ -283,6 +295,11 @@ impl App {
             Play => {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.enter(None);
+            }
+            Workshop => {
+                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.change_screen();
+                self.choose_workshop(Action::WorkshopClock);
             }
             Resume | Worlds => {
                 let biome = menu.biome;
@@ -444,7 +461,8 @@ impl App {
                     selected,
                     shade(selected),
                 ),
-                Worlds => button(c, rect, "Атлас миров", selected, shade(selected)),
+                Worlds => button(c, rect, "Выбрать мир", selected, shade(selected)),
+                Workshop => button(c, rect, "Мастерская", selected, shade(selected)),
                 Quit => button(c, rect, "Выход", selected, shade(selected)),
                 Random => button(c, rect, "Случайно", selected, shade(selected)),
                 Reset => button(c, rect, "Сбросить", selected, shade(selected)),
@@ -473,6 +491,5 @@ impl App {
             centered(c, 427, 284, 1, why, GOLD);
         }
         c.label(123, 336, 1, &format!("Рыбки: {}", self.profile.fish), GOLD);
-        c.label(565, 342, 1, "Rust", LIGHT);
     }
 }
