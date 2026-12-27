@@ -46,6 +46,7 @@ func _walk_to(seat: int) -> void:
 	_duet = false
 	knocks = 0
 	clearing.reply = 0.0
+	clearing.voice = 0.0
 	_notes.clear()
 	_arrived = false
 	if seat != BED:
@@ -91,6 +92,7 @@ func tick(delta: float) -> void:
 		if bloom == 1.0:
 			Sfx.play("knock_purr", -4.0)
 	clearing.reply = maxf(0.0, clearing.reply - delta)
+	clearing.voice = maxf(0.0, clearing.voice - delta)
 	if _duet and _notes.is_empty():
 		_listen(delta)
 	if not _notes.is_empty():
@@ -98,6 +100,8 @@ func tick(delta: float) -> void:
 		if _beat <= 0.0:
 			var note: int = _notes.pop_front()
 			_beat = 0.38
+			clearing.voice = 0.26
+			clearing.duet = _duet
 			Sfx.play("cat_meow" if spot == BED else "knock_ding", -6.0,
 					StarEchoSong.pitch(note) * (1.0 if spot == BED else RollCallFx.BELL_DO))
 			if _duet:

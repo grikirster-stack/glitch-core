@@ -2,6 +2,7 @@ extends RefCounted
 ## «Точка сбора». Семеро прилетели в одежде своего края. На груди у каждого
 ## бубенчик цвета его огонька в телескопе. Номер места — как у RollCall.
 
+const Mood = preload("res://scripts/core/cat_mood.gd")
 const COATS: Array[int] = [2, 10, 4, 13, 8, 5, 9]
 const KITTEN_SCALE := 0.68
 
@@ -9,7 +10,7 @@ const KITTEN_SCALE := 0.68
 ## У Avatar начало в центре тела, у острова — под лапками. Взрослый
 ## помещается в 24 × 39 px с поднятой лапой и колпачком Ёлочного леса.
 static func draw(c: Control, seat: int, feet: Vector2, scale_px: float, facing: int,
-		walking: bool, wave: bool, t: float) -> void:
+		walking: bool, wave: bool, t: float, expression: int = Mood.NONE) -> void:
 	var look: int = Profile.DEFAULT_LOOK
 	var zoom := scale_px
 	var state := {"shadow": false}
@@ -55,12 +56,13 @@ static func draw(c: Control, seat: int, feet: Vector2, scale_px: float, facing: 
 		c.draw_rect(Rect2(bell - Vector2(2, 1), Vector2(5, 5)), Avatar.OUTLINE)
 		c.draw_rect(Rect2(bell - Vector2(1, 0), Vector2(3, 3)), state["tint"])
 		c.draw_rect(Rect2(bell - Vector2(1, 0), Vector2.ONE), Color.WHITE)
-	if not GlitchFx.calm and fposmod(t + phase, 4.7) < 0.12:
-		var fur: Color = Avatar.cat_coat(look)["base"]
-		if seat >= 0:
-			fur = fur.lerp(state["tint"], state["tint_k"])
-		for key in ["eye_b", "eye_f"]:
-			var eye: Rect2 = lay[key]
-			c.draw_rect(eye, fur)
-			c.draw_rect(Rect2(eye.position + Vector2(0, 2), Vector2(eye.size.x, 1)), Avatar.CAT_EYE)
+	if not GlitchFx.calm and lay.has("cat"):
+		if expression == Mood.NONE and fposmod(t + phase, 4.7) < 0.12:
+			expression = Mood.BLINK
+		if expression != Mood.NONE:
+			var fur: Color = Avatar.cat_coat(look)["base"]
+			if seat >= 0:
+				fur = fur.lerp(state["tint"], state["tint_k"])
+			var outfit: Dictionary = state.get("outfit", {})
+			Mood.draw(c, lay, fur, facing, expression, outfit.get("face", "") == "respirator")
 	c.draw_set_transform(Vector2.ZERO)
