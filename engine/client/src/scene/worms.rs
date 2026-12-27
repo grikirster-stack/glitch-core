@@ -114,3 +114,122 @@ fn heart(sketch: &mut Canvas, top: i32) {
         sketch.rect(Rect::new(row[0], row[1], row[2], row[3]), HEART);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        scene::crew::tests::{at, look, yard},
+        screen::Device,
+        Action,
+    };
+    use mur_glitch_core::{
+        canvas::Draw,
+        catalog::{Item, Machine},
+        inventory::Stack,
+        world::Work,
+    };
+
+    /// Котик у нор. О каждой: сколько клеток вправо, номер клички, рейсы червя и чем он занят.
+    fn homes(worms: &[(i32, u8, i64, Mood)]) -> Scene {
+        let burrows = worms.iter().map(|worm| (Machine::WormBurrow, worm.0));
+        let mut scene = yard(&burrows.collect::<Vec<_>>());
+        for &(right, name, trips, mood) in worms {
+            let mut worm = Worm::new(name);
+            (worm.trips, worm.mood) = (trips, mood);
+            home(&mut scene, right).worm = Some(worm);
+        }
+        scene
+    }
+
+    fn home(scene: &mut Scene, right: i32) -> &mut Burrow {
+        let i = scene.world.building_at(at(right)).unwrap();
+        match &mut scene.world.buildings[i].work {
+            Work::Burrow(home) => home,
+            _ => panic!("это нора"),
+        }
+    }
+
+    /// Прямоугольники этого цвета на подписях двора.
+    fn rects(scene: &Scene, color: Rgba) -> Vec<Rect> {
+        let mut sketch = Canvas::default();
+        scene.draw_tags(&mut sketch, scene.frame());
+        let rects = sketch.list.iter().filter_map(|draw| match draw {
+            Draw::Rect(rect, paint) if *paint == color => Some(*rect),
+            _ => None,
+        });
+        rects.collect()
+    }
+
+    fn words(scene: &Scene) -> Vec<String> {
+        scene.plate_words().unwrap().0
+    }
+
+    #[test]
+    fn nicks_stand_in_a_ladder_and_only_over_worms_at_home() {
+        let scene = homes(&[
+            (-2, 14, 0, Mood::Home),
+            (0, 15, 20, Mood::Sleeps),
+            (2, 12, 60, Mood::Waits),
+            (5, 3, 60, Mood::Away),
+        ]);
+        let plates = rects(&scene, PLATE.alpha(0.75));
+        assert_eq!(plates.len(), 3, "кто в рейсе, тот без таблички");
+        for (i, plate) in plates.iter().enumerate() {
+            let mut others = plates.iter().skip(i + 1);
+            assert!(others.all(|other| !other.intersects(*plate)), "{plates:?}");
+        }
+        let stars = rects(&scene, STAR).into_iter();
+        let stars = stars.filter(|star| (star.w, star.h) == (2., 2.));
+        assert_eq!(stars.count(), 5, "две звёздочки и три");
+    }
+
+    #[test]
+    fn an_empty_burrow_calls_a_worm_and_a_lodger_keeps_his() {
+        let empty = "E - нора пуста: приручи или позови червя";
+        let mut scene = yard(&[(Machine::WormBurrow, 2)]);
+        look(&mut scene, 2, 0.1, &[]);
+        assert_eq!(words(&scene), [format!("{empty} · X - забрать")]);
+        scene.fit(scene.shape, Device::Touch);
+        assert_eq!(words(&scene), [format!("Забрать нору · {empty}")]);
+        assert!(scene.takeable().is_some());
+
+        let mut scene = homes(&[(2, 5, 0, Mood::Home)]);
+        look(&mut scene, 2, 0.1, &[]);
+        for device in [Device::Keys, Device::Touch] {
+            scene.fit(scene.shape, device);
+            assert_eq!(words(&scene), ["E - погладить: Шуршик · рейсов: 0"]);
+            assert!(scene.takeable().is_none(), "червя из дома не выгоняют");
+        }
+        let mut scene = homes(&[(5, 5, 0, Mood::Home)]);
+        look(&mut scene, 5, 0.1, &[]);
+        assert_eq!(words(&scene), ["Мур! Шуршик доволен. Рейсов: 0, до роста: 20."]);
+    }
+
+    #[test]
+    fn a_petted_worm_shows_a_heart_and_hisses_over_his_nick() {
+        let mut scene = homes(&[(2, 5, 0, Mood::Home)]);
+        look(&mut scene, 2, 0.1, &[]);
+        assert!(rects(&scene, HEART).is_empty());
+        look(&mut scene, 2, 0.05, &[Action::Use]);
+        assert_eq!(rects(&scene, HEART).len(), 6);
+        assert!(rects(&scene, CLOUD).is_empty());
+        home(&mut scene, 2).hiss = 1.;
+        assert_eq!(rects(&scene, CLOUD).len(), 1);
+    }
+
+    #[test]
+    fn the_feeder_takes_a_treat_from_the_paw() {
+        let mut scene = yard(&[(Machine::WormBurrow, 4), (Machine::WormFeeder, 2)]);
+        let selected = scene.world.bag.selected;
+        scene.world.bag.slots[selected] = Stack::new(Item::APPLE, 3);
+        look(&mut scene, 2, 0.1, &[]);
+        let ask = "E - положить лакомство в кормушку: 0 из 8";
+        assert_eq!(words(&scene), [format!("{ask} · X - забрать")]);
+        scene.fit(scene.shape, Device::Touch);
+        assert_eq!(words(&scene), [format!("Забрать кормушку · {ask}")]);
+        look(&mut scene, 2, 0.05, &[Action::Use]);
+        assert_eq!(scene.world.bag.slots[selected].count, 0);
+        assert!(words(&scene)[0].contains("3 из 8"));
+    }
+}

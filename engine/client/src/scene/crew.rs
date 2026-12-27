@@ -311,7 +311,7 @@ impl Scene {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{
         scene::{Gallery, Press},
@@ -333,7 +333,7 @@ mod tests {
     /// Клетка посреди чистого неба: вокруг ни растений, ни домов.
     const YARD: Cell = Cell { x: 200, y: 14 };
 
-    fn at(right: i32) -> Cell {
+    pub fn at(right: i32) -> Cell {
         Cell {
             x: YARD.x + right,
             ..YARD
@@ -341,7 +341,7 @@ mod tests {
     }
 
     /// Котик в небе на стальном полу и эти постройки, считая клетки вправо от него.
-    fn yard(kinds: &[(Machine, i32)]) -> Scene {
+    pub fn yard(kinds: &[(Machine, i32)]) -> Scene {
         let profile = Profile::read(&ConfigFile::default());
         let player = worlds::player(&profile, Device::Keys);
         let mut world = GameWorld::new(31337, Biome::Meadow, player);
@@ -360,7 +360,7 @@ mod tests {
     }
 
     /// Курсор над клеткой двора. `held` — клавиши, которые держат.
-    fn look(scene: &mut Scene, right: i32, seconds: f64, held: &[Action]) {
+    pub fn look(scene: &mut Scene, right: i32, seconds: f64, held: &[Action]) {
         for _ in 0..(seconds / STEP).ceil() as usize {
             let (left, top) = scene.corner();
             let point = |cell: i32, corner: i32| cell * SIZE + SIZE / 2 - corner;

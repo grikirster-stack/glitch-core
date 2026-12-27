@@ -366,6 +366,9 @@ impl Scene {
                 let turn = words::turn(&self.world, building.cell).map(str::to_owned);
                 let stays = building.permanent || self.world.is_lamp_soiled(building.cell);
                 let stays = stays || self.world.is_fused(i);
+                // Червя из дома не выгоняют.
+                let home = self.world.burrow(i);
+                let stays = stays || home.is_some_and(|home| home.worm.is_some());
                 let take = (!stays).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
             }
@@ -723,7 +726,11 @@ impl Scene {
                 }
             }
         }
-        self.draw_key(canvas, place, "E");
+        // Сердечку и «ШШ!» над табличкой червя буква уступает место.
+        let home = self.world.building_at(cell).and_then(|i| self.world.burrow(i));
+        if !home.is_some_and(|home| home.hug.max(home.hiss) > 0.) {
+            self.draw_key(canvas, place, "E");
+        }
     }
 
     /// Палец на букве E или чуть мимо неё.
