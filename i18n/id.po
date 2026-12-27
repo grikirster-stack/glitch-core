@@ -8866,6 +8866,7 @@ msgid "Нет такого действия"
 msgstr "Tidak ada tindakan itu"
 
 #: scripts/core/key_map.gd
+#: scripts/ui/answer_back.gd
 msgid "Перекличка"
 msgstr "Absen"
 
@@ -16191,6 +16192,83 @@ msgstr "bertanya…"
 #: scripts/world/biomes.gd
 msgid "столовые горы уступами и древние кости в обрывах"
 msgstr "bukit meja berundak dan tulang purba di tebing"
+
+#: scripts/ui/answer_back.gd
+msgid "В краю «{land}» есть письмо. Собери его по кусочкам."
+msgstr "Ada surat di “{land}”. Kumpulkan dan susun potongannya."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "В окошке горит свет. А на столе две чашки молока!"
+msgstr "Ada cahaya di jendela. Di meja ada dua cangkir susu!"
+
+#: scripts/ui/answer_back.gd
+msgid "Вижу твой огонёк! Смотри, я машу тебе лапой!"
+msgstr "Aku lihat cahayamu! Lihat, aku melambaikan tangan!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Здесь за одну песенку дают целую корзину вишни!"
+msgstr "Di sini satu lagu bisa ditukar dengan sekeranjang penuh ceri!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Колесо крутится, а мука летит, как снег!"
+msgstr "Rodanya berputar, tepung pun beterbangan seperti salju!"
+
+#: scripts/ui/answer_back.gd
+msgid "Коснись огонька. Я начну имя, а ты допой!"
+msgstr "Ketuk cahaya. Aku mulai namanya, kamu nyanyikan sisanya!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Между деревьями кто-то повесил качели. Попробуем вдвоём?"
+msgstr "Ada ayunan di antara pohon! Kita coba berdua, yuk?"
+
+#: scripts/ui/answer_back.gd
+msgid "Мой цвет ждёт имени у озера."
+msgstr "Warnaku menunggu nama di tepi danau."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "На вершине следы лап. А как сюда забрались без лестницы?"
+msgstr "Ada jejak kaki di puncak. Bagaimana mereka naik tanpa tangga?"
+
+#: scripts/ui/answer_back.gd
+msgid "Письмо сложено. Пошли ещё один сигнал из ядра!"
+msgstr "Suratnya lengkap. Kirim sinyal lagi dari Inti!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Свет маяка добрался до моего окошка!"
+msgstr "Cahaya mercusuar sampai ke jendelaku!"
+
+#: scripts/ui/answer_back.gd
+msgid "Твоя очередь! Нажми «{part}»."
+msgstr "Giliranmu! Ketuk “{part}”."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Тук-тук! Кто-то стучит с той стороны."
+msgstr "Tok, tok! Ada yang mengetuk dari seberang."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "У лодки два весла. Одно я берегу для тебя."
+msgstr "Perahunya punya dua dayung. Satu kusimpan untukmu."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Я иду с одного берега. С другого уже слышны шаги!"
+msgstr "Aku berjalan dari tepi sini. Sudah terdengar langkah di seberang!"
+
+#: scripts/ui/answer_sky.gd
+msgid "К карте"
+msgstr "Ke peta"
+
+#: scripts/ui/answer_sky.gd
+msgid "Ответить"
+msgstr "Jawab"
 
 #: scripts/ui/atelier_editor.gd
 msgid " · блестит"
@@ -28134,6 +28212,10 @@ msgstr "Masih sunyi. Surat Tujuh Pertama ada di negeri lain: lengkapi satu surat
 #: scripts/world/roll_call.gd
 msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
 msgstr "Masih sunyi: Tujuh Pertama ada di tempat jauh. Kelilingi planet dengan kucingkopter — siapa tahu suratnya terbang masuk lewat jendela!"
+
+#: scripts/world/roll_call.gd
+msgid "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."
+msgstr "Giliranmu! Lihat lewat teleskop saat malam dan sentuh cahaya kami."
 
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
