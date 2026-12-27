@@ -7,7 +7,7 @@ use crate::state::State;
 use alloc::{format, string::String};
 
 /// Навыки по порядку Skills.LIST.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Skill {
     /// «Острые коготки»: копка быстрее.
     Dig,
