@@ -24085,6 +24085,11 @@ msgstr "Ruang antara pembakar dan inti harus kosong"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/knock.gd
+msgid "На пути луча другая постройка: поставь горелку с другой стороны"
+msgstr "Bangunan lain menghalangi sinar: pasang pembakar di sisi lain"
+
+#: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Gali batu bara"
 
@@ -24121,6 +24126,10 @@ msgstr "Klik kanan pembakar sampai sinarnya kena inti"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "pegang bahan bakar, lalu tekan E di pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "горелка рядом растит росток — ядру нужна своя"
+msgstr "pembakar di dekatnya menumbuhkan tunas: inti butuh pembakar sendiri"
 
 #: scripts/world/arc_goal.gd
 msgid "её луч зажигает дуги ядра"
@@ -27262,6 +27271,10 @@ msgstr "Pegang lalu tunjukkan ke telapak kaki itu"
 msgid "Голоса за озером"
 msgstr "Suara di seberang danau"
 
+#: scripts/world/knock.gd
+msgid "Горелка рядом — для ядра, ростку нужна своя"
+msgstr "Pembakar di dekatnya untuk inti: tunas butuh pembakar sendiri"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
@@ -27395,6 +27408,10 @@ msgstr "Petik kelopaknya"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Tanya siapa yang mengetuk"
+
+#: scripts/world/knock.gd
+msgid "Столько угля хватит до самого цветка"
+msgstr "Batu bara sebanyak itu cukup sampai mekar"
 
 #: scripts/world/knock.gd
 msgid "Такого цвета лапа ещё не видела"

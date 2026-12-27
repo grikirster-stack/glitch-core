@@ -90,17 +90,41 @@ static func color_in(b: Burner) -> int:
 	return Burner.color_of(int(b.fuel[0][0])) if not b.fuel.is_empty() else 0
 
 
-## Горелки этого дела: у ядра или уже светят в него — ближние первыми.
+## Горелки этого дела: у ядра или уже светят в него — ближние первыми. Ту, что растит росток света, не
+## зовём: заберёшь её к ядру — росток в темноте, и карточка посылала бы котика туда и обратно.
 static func _burners() -> Array:
 	var out: Array = []
 	for c in World.machines:
 		var b: Burner = World.machines[c] as Burner
 		if b == null or not is_instance_valid(b):
 			continue
-		if _hits(b) or (not b.permanent and _far(b.cell) <= NEAR):
+		if _hits(b) or (_by_core(b) and LightBud.of(b) == null):
 			out.append(b)
 	out.sort_custom(func(a: Burner, b: Burner) -> bool: return _far(a.cell) < _far(b.cell))
 	return out
+
+
+## Стоит у ядра, и её можно переставить.
+static func _by_core(b: Burner) -> bool:
+	return not b.permanent and _far(b.cell) <= NEAR
+
+
+## Рядом с ядром горелка есть, но она растит росток света.
+static func _grower_by_core() -> bool:
+	for c in World.machines:
+		var b: Burner = World.machines[c] as Burner
+		if b != null and is_instance_valid(b) and _by_core(b) and not _hits(b) and LightBud.of(b) != null:
+			return true
+	return false
+
+
+## Занята ли горелка дугами: они ещё нужны, а она светит в ядро или смотрит на него. Ростку света карточка
+## такую не предлагает (Knock).
+static func busy(b: Burner) -> bool:
+	if Game.core_cell.x < 0 or (Game.arc_need() & ~Game.core_arcs) == 0:
+		return false
+	var ahead: MachineBase = b.aimed_at()
+	return _hits(b) or (ahead != null and ahead.cell == Game.core_cell)
 
 
 static func _far(c: Vector2i) -> int:
@@ -135,7 +159,11 @@ static func _burner_step(p, arc: int, second: bool, core_at: Vector2) -> Diction
 	var chest: Dictionary = _chest_step(item, arc)
 	if not chest.is_empty():
 		return chest
-	var why: String = "нужны две горелки — ядро смешает их лучи" if second or arc > 2 else "её луч зажигает дуги ядра"   # i18n: таблица
+	var why: String = "её луч зажигает дуги ядра"   # i18n: таблица
+	if second or arc > 2:
+		why = "нужны две горелки — ядро смешает их лучи"   # i18n: таблица
+	elif _grower_by_core():
+		why = "горелка рядом растит росток — ядру нужна своя"   # i18n: таблица
 	return Game.burner_step_for(false, false, 0, p.inv.count_of(IDs.I.STONE), p.inv.count_of(IDs.I.CLAY)) \
 			.merged({"detail": _how(arc, why)})
 
@@ -188,7 +216,7 @@ static func _chest_step(item: int, arc: int) -> Dictionary:
 
 
 ## Луч мимо ядра: горелка не в ряд с ним — переставить; носик в сторону — повернуть; смотрит, а не
-## достаёт — на пути блоки.
+## достаёт — на пути другая постройка или блоки. {} — путь чист: лучи пересчитают в следующем кадре.
 static func _aim_step(b: Burner) -> Dictionary:
 	var to: Vector2i = Game.core_cell - b.cell
 	var out: Dictionary = {"icon": IDs.I.BURNER, "at": b.global_position}
@@ -198,5 +226,9 @@ static func _aim_step(b: Burner) -> Dictionary:
 	if Beams.DIR[b.dir & 7] != to.sign():
 		return out.merged({"text": "Поверни горелку к ядру",   # i18n: таблица
 				"detail": Tr.s("Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро")})
+	var ahead: MachineBase = b.aimed_at()
+	if ahead != null:
+		return {} if ahead.cell == Game.core_cell else out.merged({"text": "Переставь горелку",   # i18n: таблица
+				"detail": Tr.s("На пути луча другая постройка: поставь горелку с другой стороны")})
 	return out.merged({"text": "Убери блоки перед лучом",   # i18n: таблица
 			"detail": Tr.s("Между горелкой и ядром должно быть пусто")})

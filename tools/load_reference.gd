@@ -53,6 +53,8 @@ var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
 ## Микросекунды, за которые игра прожила открытые миры.
 var _spent := 0
+## Скрипт не удалось поправить под сверку: эталон был бы не о том, и писать его нельзя.
+var _broken := false
 
 
 func _initialize() -> void:
@@ -240,6 +242,9 @@ func _dress(number: int) -> Dictionary:
 
 
 func _finish(path: String, data: Dictionary) -> void:
+	if _broken:
+		quit(1)
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var out := FileAccess.open(path, FileAccess.WRITE)
 	if out == null:

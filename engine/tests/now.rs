@@ -342,6 +342,47 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
     assert_eq!(card(&mut world).text, "Освободи небо над котолётом");
 }
 
+/// Росток света у самого ядра: свою горелку карточка просит и для него, и для дуг.
+#[test]
+fn a_bud_keeps_its_burner_next_to_the_core() {
+    let mut world = launchpad();
+    let core = world.voyage.rocket.as_ref().unwrap().cell.x - 8;
+    build(&mut world, Machine::RainbowCore, core);
+    let bud = build(&mut world, Machine::LightBud, core - 6);
+    let burner = build(&mut world, Machine::Burner, core - 4);
+    world.feed(burner, Stack::new(Item::COAL, 5));
+    let Cell { x, y } = world.buildings[burner].cell;
+    let place = y as usize * mur_glitch_core::terrain::WIDTH + x as usize;
+    world.beams.at_mut(place).unwrap().dir = 2;
+    live(&mut world, 0.1);
+    let own = card(&mut world);
+    assert_eq!(own.text, "Накопай 4 камня");
+    assert_eq!(
+        own.detail,
+        "Красная дуга: горелка рядом растит росток — ядру нужна своя"
+    );
+    // Погасла, а смотрит всё туда же: ростку она ещё нужна.
+    let Work::Burner(flame) = &mut world.buildings[burner].work else {
+        panic!("здесь горелка");
+    };
+    (flame.fuel, flame.left) = (Vec::new(), 0.0);
+    live(&mut world, 0.1);
+    assert_eq!(card(&mut world).detail, own.detail);
+
+    // Отвернулась к ядру — теперь его. Между ними сундук: блоки тут ни при чём.
+    world.beams.at_mut(place).unwrap().dir = 0;
+    live(&mut world, 0.1);
+    assert_eq!(card(&mut world).text, "Накопай уголь");
+    world.feed(burner, Stack::new(Item::COAL, 5));
+    build(&mut world, Machine::Chest, core - 2);
+    live(&mut world, 0.1);
+    let blocked = card(&mut world);
+    assert_eq!(blocked.text, "Переставь горелку");
+    assert!(blocked.detail.starts_with("На пути луча другая постройка"));
+    assert_eq!(blocked.at, Some(floor(core - 4)));
+    assert_eq!(world.buildings[bud].kind, Machine::LightBud);
+}
+
 #[test]
 fn a_loaded_rocket_waits_for_its_arcs_but_the_yard_does_not() {
     let mut world = launchpad();

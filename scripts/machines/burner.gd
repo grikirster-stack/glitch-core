@@ -102,6 +102,24 @@ func beam_emit() -> Array:
 	return [[dir, color, length]]
 
 
+## Первая постройка на прямом пути луча — в кого смотрит носик, даже если горелка погасла (null — раньше стена
+## или луч туда не достаёт). Углы и стены — как у самого луча (Beams._trace).
+func aimed_at() -> MachineBase:
+	var step: Vector2i = Beams.DIR[dir & 7]
+	var at: Vector2i = cell
+	for _k in Balance.BEAM_LEN:
+		if step.x != 0 and step.y != 0 and World.is_solid_cell(at + Vector2i(step.x, 0)) \
+				and World.is_solid_cell(at + Vector2i(0, step.y)):
+			return null
+		at += step
+		var m = World.machines.get(at)
+		if m != null and is_instance_valid(m):
+			return m
+		if World.is_solid_cell(at):
+			return null
+	return null
+
+
 func beam_reset_inputs() -> void:
 	_stop_now = false
 

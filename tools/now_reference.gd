@@ -1,6 +1,6 @@
 extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: карточка «Сейчас». В каждом крае инструмент строит двор у лагеря: доску склада,
-## сундуки с грузом, котолёт, ядро с горелками, споровую грядку и коллектор, — пишет мир в файл и
+## сундуки с грузом, котолёт, ядро с горелками и ростками света, споровую грядку и коллектор, — пишет мир в файл и
 ## открывает его. Дальше меняет всё, от чего зависит карточка: рюкзак, сундуки, вещи на земле, где
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
@@ -56,7 +56,7 @@ func _prepare_card() -> void:
 	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_rewrite("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
-			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "Game.knock.call_card(p) if not bound else {}": "{}",
+			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "= Game.knock.call_card(p)": "= {}",
 			"_part_turn(RollCall.call_card(), _signal_day)": "false", "_part_turn(Game.knock.step(p, _tired), _knock_day)": "false",
 			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"})
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
@@ -84,6 +84,7 @@ func _ask_worlds(path: String, title: String, count: int) -> void:
 		_hud.player = _hero
 		_hud.reset_calls()
 		_hud._pharos_seen = 0
+		_hud.raid_line = ""   # в игре строку прошлого налёта стирает новый забег
 		_buy.fish = FISH
 		_voyage.home_seed = _game.voyage.home_seed
 		var deeds: Array = []
@@ -118,17 +119,17 @@ func _wait_after(deed: Array) -> int:
 	return maxi([0, 1, 1, 2, 2, 16][_rng.randi_range(0, 5)], {"burner": 1, "tile": 1, "clock": 16}.get(deed[0], 0))
 
 
-## Поправить слова скрипта: каждые встречаются в нём ровно раз.
+## Поправить слова скрипта: каждые встречаются в нём ровно раз. Не нашлись — эталона не будет (_finish).
 func _rewrite(path: String, swaps: Dictionary) -> void:
 	var script: GDScript = load(path)
 	for words: String in swaps:
 		if script.source_code.count(words) != 1:
 			printerr("Нет слов ", words, " в ", path)
-			quit(1)
+			_broken = true
 		script.source_code = script.source_code.replace(words, swaps[words])
 	if script.reload(true) != OK:
 		printerr("Не собрался ", path)
-		quit(1)
+		_broken = true
 
 
 ## Поставить вместо статических функций скрипта свои.
@@ -138,12 +139,12 @@ func _replace(path: String, bodies: Dictionary) -> void:
 		var head := "static func %s(" % name
 		if script.source_code.count(head) != 1:
 			printerr("Нет функции ", name, " в ", path)
-			quit(1)
+			_broken = true
 		script.source_code = script.source_code.replace(head, "static func _old_%s(" % name)
 		script.source_code += "\n\nstatic func %s%s\n" % [name, bodies[name]]
 	if script.reload(true) != OK:
 		printerr("Не собрался ", path)
-		quit(1)
+		_broken = true
 
 
 # ------------------------------------------------------------------ ДВОР
@@ -228,6 +229,8 @@ func _yard() -> void:
 			if _place("Burner", core + way):
 				_burners.append(core + way)
 				_stoke(_world.machines[core + way])
+				if _rng.randi_range(0, 2) == 0:
+					_crowd(_world.machines[core + way])
 	if _rng.randi_range(0, 2) == 0:
 		_place("Mixer", board - Vector2i(3, 9))
 	# Грядка в воздухе у лагеря, а коллектор — в ряд с ней, выше или нигде.
@@ -243,6 +246,24 @@ func _yard() -> void:
 				_world.set_tile(bed.x + signi(lamp.x - bed.x), bed.y, BLOCKS[_rng.randi_range(1, 4)])
 	for i in _rng.randi_range(0, 2):
 		_place("Pharos", _ground(camp.x + _rng.randi_range(-60, 60)) - Vector2i(0, 2))
+
+
+## На пути луча к ядру стоит сундук. Или у горелки растёт росток света: она светит в него прямо, через зеркало
+## либо смотрит мимо.
+func _crowd(burner: Node) -> void:
+	if _rng.randi_range(0, 2) == 0:
+		_box(burner.cell + (_game.core_cell - burner.cell).sign())
+		return
+	var side: int = _rng.randi_range(0, 7)
+	var home: Vector2i = burner.cell + _world.beams.DIR[side] * _rng.randi_range(1, 4)
+	if _rng.randi_range(0, 1) == 0 and _place("Mirror", home):
+		var mirror: Node = _world.machines[home]
+		mirror.dir = _rng.randi_range(0, 7)
+		home += _world.beams.DIR[mirror.beam_pass(side, 1)[0][0]] * _rng.randi_range(1, 4)
+	if not _world.machines.has(home + Vector2i.DOWN):
+		_world.set_tile(home.x, home.y + 1, IDs.T.DIRT)
+	if _place("LightBud", home) and _rng.randi_range(0, 3) > 0:
+		burner.dir = side
 
 
 ## Роща у склада: где-то всё вырублено, где-то растут новые деревья.

@@ -53,6 +53,8 @@ const DEEP: int = 6
 const DIARY: int = 1
 ## Горелка дальше стольких клеток от ростка — чужая этому делу (как у ядра, ArcGoal.NEAR).
 const NEAR: int = 8
+## Сколько угля просим для начала. Всё, чего не хватает до цветка, — когда росток уже потянулся к лучу.
+const FIRST_COAL: int = 3
 const TICK: float = 0.5
 ## Лампу, которая позвала (lamp_called), снизу видят не дальше стольких клеток от котика: он тоже должен
 ## увидеть ответ. Замолчала она дольше чем на LAMP_GAP секунд — следующему зову ответят сразу.
@@ -676,10 +678,11 @@ func _ask_step() -> Dictionary:
 			Tr.s("Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук")).merged({"part": "ask"})
 
 
-## Росток снизу: посадить и посветить на него. Горелка с углём — самый простой луч: четыре камня, две
-## глины. {} — уже растёт, или ростка больше нет.
+## Росток снизу: посадить, посветить на него и донести топлива до самого цветка. Горелка с углём — самый простой
+## луч: четыре камня, две глины. {} — растёт, и топлива хватит, или ростка больше нет.
 func _light_step(p) -> Dictionary:
-	var bud: LightBud = _bud(p)
+	var own: Dictionary = _growers()
+	var bud: LightBud = _bud(p, own)
 	if bud == null:
 		if p.inv.count_of(IDs.I.LIGHT_BUD) > 0:
 			return _card("Посади росток света", IDs.I.LIGHT_BUD, Vector2.INF, 20,   # i18n: таблица
@@ -687,51 +690,74 @@ func _light_step(p) -> Dictionary:
 		var lost: Dictionary = FarmGoal._lost(p, IDs.I.LIGHT_BUD)
 		return {} if lost.is_empty() else _card("", IDs.I.LIGHT_BUD, Vector2.INF, 15, "").merged(lost, true)
 	if bud.lit != 0:
-		return {}
-	var burner: Burner = _burner(bud)
+		# Под коллектором, двумя горелками или другим цветом котик растит его по-своему — углём не помогаем. А гостю
+		# по сети не видно, сколько горит начатый уголёк: ему счёт покажем, когда росток останется в темноте.
+		var from: Array = AwayLight.feeders(bud) if Net.is_authority() else []
+		return _fuel_step(p, from[0], bud) if from.size() == 1 and bud.lit == Beams.R else {}
+	var beside: Array = _beside(bud)
+	var burner: Burner = own.get(bud)
+	for b: Burner in beside:
+		if burner == null and LightBud.of(b) == null and not ArcGoal.busy(b):
+			burner = b
 	if burner == null:
-		return _burner_step(p, bud)
+		return _burner_step(p, bud, beside.any(ArcGoal.busy))
 	if ArcGoal.color_in(burner) == 0:
-		return _fuel_step(p, burner)
+		return _fuel_step(p, burner, bud)
 	if not burner.enabled:
 		return _card("Включи горелку", IDs.I.BURNER, burner.global_position, 54,   # i18n: таблица
 				Tr.s("нажми E у горелки пустой лапой"))
 	return _aim_step(burner, bud)
 
 
-## Росток котика p, который ещё не раскрылся: под лучом — первым.
-static func _bud(p) -> LightBud:
+## Росток котика p, который ещё не раскрылся: первым — под лучом, потом со своей горелкой, потом тот, что вырос
+## больше. own — у каких ростков горелка уже есть (_growers).
+static func _bud(p, own: Dictionary) -> LightBud:
 	var best: LightBud = null
+	var top: float = -1.0
 	for m in World.machines.values():
 		var bud: LightBud = m as LightBud
 		if bud == null or not is_instance_valid(bud) or bud.bloom != 0 or not bud.mine(p):
 			continue
-		if best == null or (bud.lit != 0 and best.lit == 0):
+		var rank: float = bud.grow + (2.0 if bud.lit != 0 else 0.0) + (1.0 if own.has(bud) else 0.0)
+		if rank > top:
 			best = bud
+			top = rank
 	return best
 
 
-## Ближняя к ростку горелка (null — рядом нет).
-static func _burner(bud: LightBud) -> Burner:
-	var best: Burner = null
-	var best_far: int = NEAR + 1
+## Росток → горелка, что ему служит (LightBud.of): из двух — та, что с топливом.
+static func _growers() -> Dictionary:
+	var out: Dictionary = {}
 	for m in World.machines.values():
 		var b: Burner = m as Burner
-		if b == null or not is_instance_valid(b) or b.permanent:
+		if b == null or not is_instance_valid(b):
 			continue
-		var far: int = maxi(absi(b.cell.x - bud.cell.x), absi(b.cell.y - bud.cell.y))
-		if far < best_far:
-			best_far = far
-			best = b
-	return best
+		var bud: LightBud = LightBud.of(b)
+		if bud != null and (not out.has(bud) or ArcGoal.color_in(out[bud]) == 0):
+			out[bud] = b
+	return out
 
 
-func _burner_step(p, bud: LightBud) -> Dictionary:
+## Горелки не дальше NEAR клеток от ростка — ближние первыми.
+static func _beside(bud: LightBud) -> Array:
+	var far: Callable = func(b: Burner) -> int: return maxi(absi(b.cell.x - bud.cell.x), absi(b.cell.y - bud.cell.y))
+	var out: Array = []
+	for m in World.machines.values():
+		var b: Burner = m as Burner
+		if b != null and is_instance_valid(b) and not b.permanent and far.call(b) <= NEAR:
+			out.append(b)
+	out.sort_custom(func(a: Burner, b: Burner) -> bool: return far.call(a) < far.call(b))
+	return out
+
+
+## taken — горелка рядом есть, но она для дуг ядра.
+func _burner_step(p, bud: LightBud, taken: bool) -> Dictionary:
 	var item: int = IDs.I.BURNER
 	if p.inv.count_of(item) > 0:
 		return _card("Поставь горелку у ростка", item, bud.global_position, 40,   # i18n: таблица
 				Tr.s("Луч идёт прямо или наискосок — поставь её в один ряд с ростком"))
-	var out: Dictionary = _card("", item, Vector2.INF, 30, Tr.s("Луч горелки растит росток света"))
+	var out: Dictionary = _card("", item, Vector2.INF, 30, Tr.s("Горелка рядом — для ядра, ростку нужна своя") if taken
+			else Tr.s("Луч горелки растит росток света"))
 	var lost: Dictionary = FarmGoal._lost(p, item)
 	if not lost.is_empty():
 		return out.merged(lost, true)
@@ -745,18 +771,35 @@ func _burner_step(p, bud: LightBud) -> Dictionary:
 	return out.merged(make, true)
 
 
-func _fuel_step(p, burner: Burner) -> Dictionary:
+## Уголь горит 22 секунды, а первому ростку нужно четыре минуты красного луча. Сначала FIRST_COAL штуки — увидеть,
+## как он тянется к свету, дальше — сразу всё, чего не хватает до цветка: одна ходка в шахту вместо восьми.
+## {} — хватит того, что уже горит, лежит в топке и в сундуке вплотную.
+func _fuel_step(p, burner: Burner, bud: LightBud) -> Dictionary:
 	var item: int = IDs.I.COAL
-	if p.inv.count_of(item) > 0:
-		return _card("Положи уголь в горелку", item, burner.global_position, 52,   # i18n: таблица
-				Tr.s("Красный луч — будет красный цветок"))
+	var first: bool = bud.grow <= 0.0 and bud.lit == 0
+	var need: int = ceili((bud.seconds_under(Beams.R) - CallDeeds.fuel_seconds(burner)) / Balance.COAL_BURN)
+	if first:
+		need = mini(need, FIRST_COAL)
+	if need <= 0:
+		return {}
+	var have: int = p.inv.count_of(item)
+	var done: int = (52 if first else 69) - clampi(need - have, 0, 11)
+	var why: String = "" if first else Tr.s("Столько угля хватит до самого цветка")
+	if have >= need:
+		return _card("Положи уголь в горелку", item, burner.global_position, done,   # i18n: таблица
+				Tr.s("Красный луч — будет красный цветок") if first else why)
 	var stored: Dictionary = _stored([item])
-	if not stored.is_empty():
-		return _card("", item, Vector2.INF, 50, Tr.s("Топливо для горелки")).merged(stored, true)
-	return _card("Накопай уголь", item, OreGoal.aim_at(p, item), 48, Tr.cap(OreGoal.words(p, item)))   # i18n: таблица
+	# Из сундука вплотную горелка берёт сама, и этот уголь уже посчитан.
+	if not stored.is_empty() and World.world_to_cell(stored["at"]).distance_squared_to(burner.cell) > 1:
+		return _card("", item, Vector2.INF, done, Tr.s("Топливо для горелки") if first else why) \
+				.merged(stored, true).merged({"have": have, "need": need})
+	if first or OreGoal.seen_at(p, item) == Vector2.INF:
+		why = Tr.cap(OreGoal.words(p, item))   # где искать — важнее
+	return _card("Накопай уголь", item, OreGoal.aim_at(p, item), done, why).merged({"have": have, "need": need})   # i18n: таблица
 
 
-## Горелка горит, а росток в темноте: переставить её, повернуть или убрать то, что на пути.
+## Горелка горит, а росток в темноте: переставить её, повернуть или убрать то, что на пути. {} — путь чист: лучи
+## пересчитают в следующем кадре, или горелку остановил красный луч огонька.
 func _aim_step(burner: Burner, bud: LightBud) -> Dictionary:
 	var at: Vector2 = burner.global_position
 	var to: Vector2i = bud.cell - burner.cell
@@ -766,6 +809,10 @@ func _aim_step(burner: Burner, bud: LightBud) -> Dictionary:
 	if Beams.DIR[burner.dir & 7] != to.sign():
 		return _card("Поверни горелку к ростку", IDs.I.BURNER, at, 56,   # i18n: таблица
 				Tr.s("Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"))
+	var ahead: MachineBase = burner.aimed_at()
+	if ahead != null:
+		return {} if ahead == bud else _card("Переставь горелку", IDs.I.BURNER, at, 55,   # i18n: таблица
+				Tr.s("На пути луча другая постройка: поставь горелку с другой стороны"))
 	return _card("Убери блоки перед лучом", IDs.I.BURNER, at, 57,   # i18n: таблица
 			Tr.s("Между горелкой и ростком должно быть пусто"))
 

@@ -4,11 +4,14 @@
 use super::{apart, cell_at, middle, Card};
 use crate::{
     beams::{Break, BLUE, GREEN, RED, STEPS, WHITE},
-    catalog::{balance::BEAM_LEN_WHITE, Item, Machine as Kind, Tile},
+    catalog::{
+        balance::{BEAM_LEN, BEAM_LEN_WHITE},
+        Item, Machine as Kind, Tile,
+    },
     math::Vec2,
     sort,
     terrain::{HEIGHT, WIDTH},
-    world::{index, power::flame, Burner, GameWorld, SporeBed, Work, ARCS},
+    world::{index, place, power::flame, Burner, GameWorld, SporeBed, Work, ARCS},
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -115,12 +118,51 @@ impl GameWorld {
         walls.any(|(cell, sources)| cell == index(core) && sources.contains(&i))
     }
 
-    /// Горелки у ядра и те, что в него уже светят. Ближние первыми.
+    /// Первая постройка на прямом пути луча: в кого смотрит носик, даже если горелка погасла
+    /// (scripts/machines/burner.gd). `None` — раньше стена или луч туда не достаёт.
+    fn aimed_at(&self, i: usize) -> Option<usize> {
+        let (right, down) = STEPS[usize::from(self.beams.placed()[i].dir & 7)];
+        let space = self.space();
+        let solid = |x, y| space.def(x, y).solid;
+        let Cell { mut x, mut y } = self.buildings[i].cell;
+        for _ in 0..BEAM_LEN {
+            if right != 0 && down != 0 && solid(x + right, y) && solid(x, y + down) {
+                return None;
+            }
+            x += right;
+            y += down;
+            let ahead = self.building_at(Cell { x, y });
+            if ahead.is_some() || solid(x, y) {
+                return ahead;
+            }
+        }
+        None
+    }
+
+    /// Служит ли горелка ростку света: на него смотрит носик или луч пришёл через зеркала
+    /// (scripts/machines/light_bud.gd).
+    fn feeds_bud(&self, i: usize) -> bool {
+        let is_bud = |i: usize| self.buildings[i].kind == Kind::LightBud;
+        let mut walls = self.beams.sources();
+        self.aimed_at(i).is_some_and(is_bud)
+            || walls.any(|(cell, sources)| {
+                sources.contains(&i) && self.building_at(place(cell)).is_some_and(is_bud)
+            })
+    }
+
+    /// Горелка стоит у ядра, и её можно переставить.
+    fn is_by_core(&self, core: Cell, i: usize) -> bool {
+        let building = &self.buildings[i];
+        self.burner(i).is_some() && !building.permanent && apart(building.cell, core) <= NEAR
+    }
+
+    /// Горелки у ядра и те, что в него уже светят. Ближние первыми. Ту, что растит росток света,
+    /// не зовём: без неё он останется в темноте.
     fn arc_burners(&self, core: Cell) -> Vec<usize> {
         let far = |i: usize| apart(self.buildings[i].cell, core);
         let serves = |&i: &usize| {
-            let near = !self.buildings[i].permanent && far(i) <= NEAR;
-            self.burner(i).is_some() && (near || self.hits_core(core, i))
+            self.burner(i).is_some() && self.hits_core(core, i)
+                || self.is_by_core(core, i) && !self.feeds_bud(i)
         };
         let mut burners: Vec<usize> = (0..self.buildings.len()).filter(serves).collect();
         sort::sort_custom(&mut burners, |&a, &b| far(a) < far(b));
@@ -173,7 +215,7 @@ impl GameWorld {
             return Some(card("Включи горелку", Item::BURNER, i).told(switch));
         }
         if let Some(&i) = used.iter().find(|&&i| !self.hits_core(core, i)) {
-            let [text, detail] = self.aim_words(core, i);
+            let [text, detail] = self.aim_words(core, i)?;
             return Some(card(text, Item::BURNER, i).told(detail));
         }
         let alien = |&&i: &&usize| {
@@ -209,8 +251,11 @@ impl GameWorld {
         if let Some(card) = found.or_else(|| self.arc_chest(core, arc, item)) {
             return self.count_arcs(card);
         }
+        let grows = |i| self.is_by_core(core, i) && !self.hits_core(core, i) && self.feeds_bud(i);
         let why = if second || arc >= MIXED {
             "нужны две горелки — ядро смешает их лучи"
+        } else if (0..self.buildings.len()).any(grows) {
+            "горелка рядом растит росток — ядру нужна своя"
         } else {
             "её луч зажигает дуги ядра"
         };
@@ -248,26 +293,34 @@ impl GameWorld {
     }
 
     /// Луч мимо ядра. Горелка не в ряд с ним — переставить, смотрит в сторону — повернуть,
-    /// смотрит, а не достаёт — на пути блоки.
-    fn aim_words(&self, core: Cell, i: usize) -> [&'static str; 2] {
+    /// смотрит, а не достаёт — на пути другая постройка или блоки. `None` — путь чист: лучи
+    /// вот-вот пересчитают.
+    fn aim_words(&self, core: Cell, i: usize) -> Option<[&'static str; 2]> {
         let cell = self.buildings[i].cell;
         let (x, y) = (core.x - cell.x, core.y - cell.y);
         let dir = usize::from(self.beams.placed()[i].dir & 7);
         if x != 0 && y != 0 && x.abs() != y.abs() {
-            [
+            return Some([
                 "Переставь горелку",
                 "Луч идёт прямо или наискосок — поставь её в один ряд с ядром",
-            ]
-        } else if STEPS[dir] != (x.signum(), y.signum()) {
-            [
+            ]);
+        }
+        if STEPS[dir] != (x.signum(), y.signum()) {
+            return Some([
                 "Поверни горелку к ядру",
                 "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро",
-            ]
-        } else {
-            [
+            ]);
+        }
+        match self.aimed_at(i) {
+            Some(ahead) if self.buildings[ahead].cell == core => None,
+            Some(_) => Some([
+                "Переставь горелку",
+                "На пути луча другая постройка: поставь горелку с другой стороны",
+            ]),
+            None => Some([
                 "Убери блоки перед лучом",
                 "Между горелкой и ядром должно быть пусто",
-            ]
+            ]),
         }
     }
 
