@@ -52,10 +52,7 @@ fn field() -> GameWorld {
 
 /// Столько точек над серединой клетки.
 fn over(cell: Cell, up: f64) -> Vec2 {
-    Vec2::new(
-        f64::from(cell.x * 16 + 8),
-        f64::from(cell.y * 16 + 8) - up,
-    )
+    Vec2::new(f64::from(cell.x * 16 + 8), f64::from(cell.y * 16 + 8) - up)
 }
 
 fn live(world: &mut GameWorld, input: Input, seconds: f64) {
@@ -251,7 +248,10 @@ fn a_thief_drops_the_fish_under_a_blot() {
             pulse,
             ..Input::default()
         });
-        told |= world.said.iter().any(|words| words.contains("Плюхни на неё"));
+        told |= world
+            .said
+            .iter()
+            .any(|words| words.contains("Плюхни на неё"));
     }
     let i = world.building_at(pail).unwrap();
     let Work::Pail(pail) = &world.buildings[i].work else {

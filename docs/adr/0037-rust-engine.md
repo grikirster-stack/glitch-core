@@ -186,7 +186,6 @@ Rust позволяет явно управлять размещением и в
 | Ящик просьб и поручение дня | `machines/request_box`, `world/daily_task` | 832 |
 | Облики и смеси зелий | `player.gd`, `entities/potion_mix`, `mix_sneeze`, `npc_spell`, `water_flask` | 830 |
 | Двор у Большого дерева | `entities/yard_*`, `world/pond_practice` | 654 |
-| «Плюх» птички | `entities/bird_splash` | 617 |
 | Снег на экране, глитч и «Меньше глитча и мерцания» | `ui/snow_fx`, `ui/glitch_fx`, `ui/glitch_calm` | 615 |
 | Памятник самому себе | `machines/cat_statue` | 514 |
 | Налёты на базу | `world/raid_ground` | 381 |
