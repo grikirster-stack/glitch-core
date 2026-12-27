@@ -5,6 +5,7 @@
 
 mod palm;
 mod petals;
+mod squirrel;
 mod tree;
 
 use crate::{
@@ -26,6 +27,7 @@ use alloc::{collections::VecDeque, rc::Rc, vec::Vec};
 use core::cell::RefCell;
 
 pub use petals::Petals;
+pub use squirrel::Squirrel;
 pub use tree::Tree;
 
 const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
