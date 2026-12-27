@@ -962,20 +962,13 @@ impl Scene {
         let hero = self.world.hero.position;
         self.sights.step(hero, STEP);
         self.sights.step_yard(&self.world, hero, STEP);
-        match self.world.reply {
-            Some(Reply::Rang(answered)) => {
-                self.sights.street.swing.sway();
-                if answered {
-                    self.announce(mur_glitch_core::yard::note(
-                        mur_glitch_core::yard::BELL_WAKE,
-                    ));
-                }
+        if let Some(Reply::Rang(answered)) = self.world.reply {
+            self.sights.street.swing.sway();
+            if answered {
+                self.announce(mur_glitch_core::yard::note(
+                    mur_glitch_core::yard::BELL_WAKE,
+                ));
             }
-            Some(Reply::Neighbour) => {
-                self.touched = true;
-                self.announce(mur_glitch_core::yard::note(&self.world.neighbour.say));
-            }
-            _ => {}
         }
         self.gait.step(&self.world.hero, STEP);
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.

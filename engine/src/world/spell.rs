@@ -1,5 +1,5 @@
 //! Чары на котиках, которые живут в этом мире (scripts/entities/npc_spell.gd, ADR-029 § 25): склянка
-//! зелья превращает жителя Мурграда или горожанина в зверя, а вторая смешивает. Через сорок секунд он
+//! зелья превращает жителя Мурграда, горожанина или Пушка в зверя, а вторая смешивает. Через сорок секунд он
 //! снова котик. Ещё они отзываются на рык и на чих героя. Задания, лавка и разговор остаются
 //! прежними, в файл мира чары не идут.
 
@@ -22,6 +22,7 @@ use crate::{
     math::Vec2,
     sound::Sound,
     state::State,
+    yard,
 };
 use alloc::{string::String, vec::Vec};
 
@@ -73,11 +74,32 @@ pub(super) struct Gossip {
     blessed: usize,
 }
 
-/// Котик на улице: житель или горожанин под этим номером.
+/// Котик на улице. Пушок у Большого дерева стоит последним в списке NpcSpell._cats.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Cat {
     Villager(usize),
     Citizen(usize),
+    Neighbour,
+}
+
+/// Для выбора цели, смеха и ответа на голос нужны одни и те же четыре признака.
+/// Пушок сидит на крыльце и, в отличие от гуляющих по улице котиков, не имеет маршрута.
+struct Listener {
+    at: Vec2,
+    facing: i32,
+    silent: bool,
+    enchanted: bool,
+}
+
+impl From<&Walker> for Listener {
+    fn from(body: &Walker) -> Self {
+        Self {
+            at: body.at,
+            facing: body.facing,
+            silent: body.speech.is_none(),
+            enchanted: body.spell.is_some(),
+        }
+    }
 }
 
 impl Spell {
@@ -139,13 +161,22 @@ impl GameWorld {
         let citizens = self.citizens.iter().enumerate();
         let citizens = citizens.filter(|(_, citizen)| citizen.outside);
         let villagers = villagers.map(|(i, _)| Cat::Villager(i));
-        villagers.chain(citizens.map(|(i, _)| Cat::Citizen(i)))
+        let neighbour = yard::visible(self).then_some(Cat::Neighbour);
+        villagers
+            .chain(citizens.map(|(i, _)| Cat::Citizen(i)))
+            .chain(neighbour)
     }
 
-    fn walker(&self, cat: Cat) -> &Walker {
+    fn listener(&self, cat: Cat) -> Listener {
         match cat {
-            Cat::Villager(i) => &self.villagers[i].body,
-            Cat::Citizen(i) => &self.citizens[i].body,
+            Cat::Villager(i) => (&self.villagers[i].body).into(),
+            Cat::Citizen(i) => (&self.citizens[i].body).into(),
+            Cat::Neighbour => Listener {
+                at: self.neighbour.pos,
+                facing: self.neighbour.facing,
+                silent: self.neighbour.say_t <= 0.,
+                enchanted: self.neighbour.spell.is_some(),
+            },
         }
     }
 
@@ -153,6 +184,7 @@ impl GameWorld {
         match cat {
             Cat::Villager(i) => &mut self.villagers[i].body.spell,
             Cat::Citizen(i) => &mut self.citizens[i].body.spell,
+            Cat::Neighbour => &mut self.neighbour.spell,
         }
     }
 
@@ -160,13 +192,14 @@ impl GameWorld {
         match cat {
             Cat::Villager(i) => self.villagers[i].say(words),
             Cat::Citizen(i) => self.citizens[i].say(words),
+            Cat::Neighbour => self.neighbour.speak(words, None),
         }
     }
 
     /// Кот, в которого попала бы склянка в этой точке: он не дальше `margin` пикселей от неё.
     pub(super) fn street_cat_at(&self, at: Vec2, margin: f64) -> Option<Cat> {
         let mut cats = self.street_cats();
-        cats.find(|&cat| touches((self.walker(cat).at, BOX), margin, at))
+        cats.find(|&cat| touches((self.listener(cat).at, BOX), margin, at))
     }
 
     /// Под курсором ли кот, в которого можно бросить склянку зелья.
@@ -175,18 +208,19 @@ impl GameWorld {
     }
 
     /// Склянка под этим номером разбилась: каждый кот рядом заколдован.
-    pub(super) fn bewitch(&mut self, at: Vec2, form: Form, flask: u32) {
-        let hit = |&cat: &Cat| touches((self.walker(cat).at, BOX), PRANK_SPLASH, at);
+    pub fn bewitch(&mut self, at: Vec2, form: Form, flask: u32) -> usize {
+        let hit = |&cat: &Cat| touches((self.listener(cat).at, BOX), PRANK_SPLASH, at);
         let hit: Vec<Cat> = self.street_cats().filter(hit).collect();
-        for cat in hit {
+        for &cat in &hit {
             self.turn_cat(cat, form, flask);
         }
+        hit.len()
     }
 
     /// Котик превратился, превращённый смешался, а то же зелье только продлило чары. Какой половине
     /// достанется второе, решает номер склянки.
     fn turn_cat(&mut self, cat: Cat, form: Form, flask: u32) {
-        let at = self.walker(cat).at;
+        let at = self.listener(cat).at;
         let place = self.spell_on(cat);
         let was = *place;
         let mut spell = was.unwrap_or(Spell::new(form));
@@ -239,23 +273,25 @@ impl GameWorld {
 
     /// Чары прошли: дымка — и снова котик. Горожанин ночью дома, его не видно.
     fn wake_from_spell(&mut self, cat: Cat) {
-        if matches!(cat, Cat::Citizen(i) if !self.citizens[i].outside) {
+        if matches!(cat, Cat::Citizen(i) if !self.citizens[i].outside)
+            || cat == Cat::Neighbour && !yard::visible(self)
+        {
             return;
         }
-        let at = self.walker(cat).at;
+        let at = self.listener(cat).at;
         self.omens.push(Omen::Puff { at });
         self.say_by(cat, BACK[self.gossip.turned % BACK.len()].into());
     }
 
     /// Ближайший котик рядом, который сам не заколдован и молчит, смеётся.
     fn laugh_at(&mut self, cat: Cat, spell: &Spell) {
-        let at = self.walker(cat).at;
+        let at = self.listener(cat).at;
         let mut near = NPC_LAUGH_DIST;
         let mut witness = None;
         for other in self.street_cats() {
-            let body = self.walker(other);
+            let body = self.listener(other);
             let away = body.at.distance_to(at);
-            let is_calm = body.spell.is_none() && body.speech.is_none();
+            let is_calm = !body.enchanted && body.silent;
             if other != cat && is_calm && away < near {
                 (near, witness) = (away, Some(other));
             }
@@ -265,7 +301,7 @@ impl GameWorld {
         self.gossip.laughed += 1;
         let words = line.replace("{}", &beast_name(spell.body, spell.head));
         self.say_by(witness, words);
-        let at = self.walker(witness).at;
+        let at = self.listener(witness).at;
         self.hear_from(at, Sound::CatMeow, -10.0, 1.35);
     }
 
@@ -281,13 +317,13 @@ impl GameWorld {
         } else {
             (&BLESS, self.gossip.blessed)
         };
-        let away = |cat: Cat| (self.walker(cat).at.distance_to(at), cat);
+        let away = |cat: Cat| (self.listener(cat).at.distance_to(at), cat);
         let mut near: Vec<(f64, Cat)> = self.street_cats().map(away).collect();
         near.retain(|&(away, _)| away <= ROAR_HEAR);
         near.sort_by(|(a, _), (b, _)| a.total_cmp(b));
         let mut voices = 0;
         for (_, cat) in near {
-            let is_silent = self.walker(cat).speech.is_none();
+            let is_silent = self.listener(cat).silent;
             let trex = self.spell_on(cat).as_mut();
             if let Some(spell) = trex.filter(|spell| roars && spell.roars()) {
                 spell.answer = Some(ROAR_ANSWER);
@@ -305,8 +341,8 @@ impl GameWorld {
 
     /// Житель-тирекс рычит в ответ герою.
     fn roar_back(&mut self, cat: Cat) {
-        let body = self.walker(cat);
-        let (at, facing, is_silent) = (body.at, body.facing, body.speech.is_none());
+        let body = self.listener(cat);
+        let (at, facing, is_silent) = (body.at, body.facing, body.silent);
         self.omens.push(Omen::Voiced {
             at,
             facing,
