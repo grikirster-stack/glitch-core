@@ -27,10 +27,10 @@ const GIFT: i64 = 0x4749_4654;
 const CAMP_KEYS: [&str; CAMP] = ["капитан", "инженер"];
 
 impl GameWorld {
-    /// Терминал в этой клетке, если E до него достаёт, и расстояние до него.
+    /// Далеко ли терминал, если E до него достаёт. На его месте постройка — E достаётся ей.
     fn terminal_away(&self, Terminal { cell, .. }: &Terminal) -> Option<f64> {
         let away = center((cell.x, cell.y)).distance_to(self.hero.position);
-        (away < REACH).then_some(away)
+        (away < REACH && self.building_at(*cell).is_none()).then_some(away)
     }
 
     pub(super) fn reaches_terminal(&self, cell: Cell) -> bool {

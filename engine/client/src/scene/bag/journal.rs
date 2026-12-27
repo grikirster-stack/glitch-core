@@ -47,13 +47,23 @@ enum Shelf {
 }
 
 impl Shelf {
-    const ALL: [(Self, &'static str); 5] = [
-        (Self::Diary, "Главы"),
-        (Self::Letters, "Письма"),
-        (Self::Notes, "Записки"),
-        (Self::Plans, "Чертежи"),
-        (Self::Seven, "Семёрка"),
+    const ALL: [Self; 5] = [
+        Self::Diary,
+        Self::Letters,
+        Self::Notes,
+        Self::Plans,
+        Self::Seven,
     ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Diary => "Главы",
+            Self::Letters => "Письма",
+            Self::Notes => "Записки",
+            Self::Plans => "Чертежи",
+            Self::Seven => "Семёрка",
+        }
+    }
 }
 
 /// Что нажимают в журнале.
@@ -214,8 +224,8 @@ impl Plan {
 
     fn tab(&self, shelf: Shelf) -> Area {
         let (mut x, y, tall, pad) = self.tabs;
-        for (other, name) in Shelf::ALL {
-            let wide = text::width(name, self.big) - self.big + 2 * pad;
+        for other in Shelf::ALL {
+            let wide = text::width(other.name(), self.big) - self.big + 2 * pad;
             if other == shelf {
                 return Area(x, y, wide, tall);
             }
@@ -404,10 +414,8 @@ impl Scene {
     /// Всё, что можно нажать, и где оно.
     fn journal_spots(&self, journal: &Journal) -> Vec<(Spot, Area)> {
         let plan = self.shelves();
-        let tabs = Shelf::ALL.into_iter();
-        let mut spots: Vec<_> = tabs
-            .map(|(shelf, _)| (Spot::Shelf(shelf), plan.tab(shelf)))
-            .collect();
+        let tabs = Shelf::ALL.map(|shelf| (Spot::Shelf(shelf), plan.tab(shelf)));
+        let mut spots = tabs.to_vec();
         let rows = self.journal_rows(journal);
         let rows = rows.iter().enumerate().filter(|(_, (_, is_open))| *is_open);
         spots.extend(rows.map(|(i, _)| (Spot::Row(i), plan.row(i))));
@@ -516,9 +524,8 @@ impl Scene {
         let Some(journal) = &mut self.journal else {
             return;
         };
-        let all = Shelf::ALL.map(|(shelf, _)| shelf);
-        let now = all.iter().position(|&shelf| shelf == journal.shelf);
-        let next = now.unwrap_or(0) as i32 + step;
+        let all = Shelf::ALL;
+        let next = journal.shelf as i32 + step;
         journal.shelf = all[next.rem_euclid(all.len() as i32) as usize];
         journal.choose_last(&self.world.diary);
         let shelf = journal.shelf;
@@ -582,11 +589,7 @@ impl Scene {
                     };
                     canvas.rect(x, y, wide, tall, paper);
                     canvas.border(x, y, wide, tall, if on { GOLD } else { FRAME });
-                    let names = Shelf::ALL.into_iter();
-                    let name = names
-                        .filter(|&(other, _)| other == shelf)
-                        .map(|(_, name)| name);
-                    canvas.centred(area, plan.big, name.last().unwrap_or(""), GOLD);
+                    canvas.centred(area, plan.big, shelf.name(), GOLD);
                     None
                 }
                 Spot::Row(_) => None,

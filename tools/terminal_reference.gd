@@ -95,14 +95,6 @@ func _tales() -> Array:
 
 # ------------------------------------------------------------------ КОМНАТА
 
-## За рюкзаком нового котика угроза следит с первого же кадра игры.
-func _open(file: PackedByteArray) -> bool:
-	if not super(file):
-		return false
-	_threat._bind_inventory()
-	return true
-
-
 func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArray:
 	_tech.reset()
 	super(seed_value, biome, true)

@@ -2,7 +2,7 @@
 //! examples/verify_terminal.rs.
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Tile},
+    catalog::{Item, Machine, Tile},
     drops::Drop,
     godot::Variant,
     inventory::Stack,
@@ -124,6 +124,19 @@ fn one_press_reads_one_terminal() {
     assert_eq!(read.count(), 1, "до отпускания E второй не читают");
     assert!(matches!(
         hold(&mut world, beside, 2.3).0,
+        Some(Reply::Read(..))
+    ));
+}
+
+#[test]
+fn a_building_in_its_place_takes_the_key() {
+    let (mut world, cell) = camp(Biome::Meadow);
+    world.set_tile(cell.x, cell.y, Tile::AIR.0);
+    world.build(Machine::Chest, cell).unwrap();
+    let deed = world.target(cell).unwrap().deed;
+    assert_ne!(deed, Deed::Read);
+    assert!(!matches!(
+        hold(&mut world, cell, 2.3).0,
         Some(Reply::Read(..))
     ));
 }
