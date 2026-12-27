@@ -13,7 +13,8 @@ extends RefCounted
 ## рейсов сделали его черви. Вернулся — сравниваем с тем, что есть. В итог попадает и работа при
 ## других игроках, и смены «на бумаге», а второго счёта хозяйства нет. Что было в мире — сосед
 ## и гости, — берётся из хроники мира (Chronicle) со смены ухода; это узнаёт и тот, у кого
-## хозяйства в мире нет.
+## хозяйства в мире нет. История «Кто стучит?» (ADR-039) по сети общая и тоже идёт без него: в отметке — где
+## она была (tale), в карточке — что в ней нового.
 ##
 ## Отсутствие ничего не стоит: копилку ушедшего тени не трогают (FishPail.can_be_robbed), его
 ## ящик червя дикие черви не грызут (WormRaids). Срок работы хозяйства задаёт запас,
@@ -34,6 +35,8 @@ const GUESTS_SHOWN: int = 4
 const KEEPER_WORK_SHOWN: int = 3
 const KEEPER_BUILT_SHOWN: int = 3
 const ROW_BYTES: int = 255
+## Столько писем называет строка об истории, больше — только считает.
+const TALE_LETTERS: int = 2
 
 ## Мир только что дошёл по часам (ServerKeeper.wake, загрузка мира сервером): итог Away.apply —
 ## его увидит первый вошедший, один раз. Никто с хозяйством не вошёл за WOKE_KEEP секунд —
@@ -108,7 +111,19 @@ static func mark(uid: int, all = null) -> Dictionary:
 		for id in Away._sorted(items).slice(0, ITEMS_MAX):
 			top[id] = items[id]
 		items = top
-	return {"at": Away.now(), "day": Game.day_number, "items": items, "fish": int(have["fish"]), "trips": have["trips"]}
+	return {"at": Away.now(), "day": Game.day_number, "items": items, "fish": int(have["fish"]), "trips": have["trips"],
+			"tale": tale()}
+
+
+## Где сейчас история: письма (бит на край SevenLetters.LANDS), имён за озером, пел ли котёнок, посажено ли
+## семечко в новом мире, ответили ли на стук. В наших мирах её нет — там одни нули.
+static func tale() -> Array:
+	var letters: int = 0
+	for land in SevenLetters.LANDS.size():
+		letters |= int(Tech.letter_done(land)) << land
+	var song: StarEchoSong = Game.star_song
+	return [letters, song.words.size() + int(song.color != 0), int((Game.signal_heard & RollCall.SANG) != 0), int(song.gift != 0),
+			int(Game.knock.state >= Knock.St.ANSWERED)]
 
 
 ## Отметка из файла или из записи героя: только известные поля и разумные числа ({} — нет).
@@ -127,6 +142,9 @@ static func clean(v) -> Dictionary:
 		for key in trips:
 			if (out["trips"] as Dictionary).size() < 16:
 				out["trips"][String(key)] = clampi(int(trips[key]), 0, 999999)
+	var told = v.get("tale")
+	if told is Array and told.size() == tale().size() and told.all(func(n) -> bool: return n is int and n >= 0):
+		out["tale"] = (told as Array).duplicate()
 	return out
 
 
@@ -192,6 +210,10 @@ static func rows(hero, was: Dictionary) -> Array:
 	# Копилки: сколько оставил и сколько есть — зарплата, улов рыбаков и выручка продавца вместе.
 	if int(have["fish"]) != int(was["fish"]):
 		out.append([Tr.s("В копилках было рыбок: %d, стало: %d.") % [int(was["fish"]), int(have["fish"])], IDs.I.FISH_PAIL])
+	# История без него: раньше о ней говорил только журнал.
+	var news: String = tale_row(was.get("tale", []))
+	if news != "":
+		out.append([news, IDs.I.GARLAND])
 	# Кто зовёт: первые строки «?» его доски; остальных покажет колокольчик.
 	var calls: Array = FarmBoard.build(hero).get("calls", [])
 	for c in calls.slice(0, CALLS_SHOWN):
@@ -209,6 +231,41 @@ static func rows(hero, was: Dictionary) -> Array:
 	if out.size() == 1:
 		return []
 	return out.slice(0, Away.ROWS_MAX + 1)
+
+
+## Что в истории нового с отметки was — одной строкой, словами хроники мира (Chronicle.sentences). "" — ничего или
+## отметка старой сборки. Не влезает в пакет — уступает то, что было раньше: в журнале оно есть.
+static func tale_row(was: Array) -> String:
+	if was.is_empty():
+		return ""
+	var now: Array = tale()
+	var parts: Array = []
+	if int(now[4]) > int(was[4]):
+		parts.append(Tr.s("На стук снизу ответили"))
+	var letters: Array = []
+	for land in SevenLetters.LANDS.size():
+		if ((int(now[0]) & ~int(was[0])) >> land) & 1:
+			letters.append(Tr.quote(Tr.s(SevenLetters.TITLES[land])))
+	if letters.size() > TALE_LETTERS:
+		parts.append(Tr.s("Сложено писем: %d") % letters.size())
+	elif not letters.is_empty():
+		parts.append(Tr.s("Сложено: %s") % ", ".join(PackedStringArray(letters)))
+	if int(was[1]) == 0 and int(now[1]) > 0:
+		parts.append(Tr.s("За озером выросла роща «%s»") % StarEchoSong.name_for(Game.star_song.color, Game.star_song.beats))
+	if int(now[1]) > maxi(1, int(was[1])):
+		# TRANSLATORS: карточка вернувшемуся в сетевой мир: друзья дали имена новым местам за озером; %d — скольким
+		parts.append(Tr.s("Новых имён за озером: %d") % (int(now[1]) - maxi(1, int(was[1]))))
+	if int(now[2]) > int(was[2]):
+		# TRANSLATORS: карточка вернувшемуся в сетевой мир: на сигнал котёнок впервые спел имя рощи сам, без повторов
+		parts.append(Tr.s("Котёнок запел сам"))
+	if int(now[3]) > int(was[3]):
+		parts.append(Tr.s("В новом мире посажено семечко"))
+	while not parts.is_empty():
+		var row: String = "%s %s." % [Tr.s(Knock.TITLE), ". ".join(PackedStringArray(parts))]
+		if row.to_utf8_buffer().size() <= ROW_BYTES:
+			return row
+		parts.pop_front()
+	return ""
 
 
 ## Карточка хозяину uid, чьё хозяйство стало общим, пока его не было (gone — запись
