@@ -41,6 +41,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     env: Java,
     _: Java,
     path: Java,
+    test_gate: u8,
 ) -> Java {
     let mut buf = [0; 4096];
     // Java передаёт массив байтов UTF-8. C проверяет размер до копирования.
@@ -54,7 +55,13 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     let Ok(dir) = std::str::from_utf8(&buf[..len as usize]) else {
         return text(env, "Некорректная кодировка пути");
     };
-    match App::open(Path::new(dir)).map(App::at_last_world) {
+    let dir = Path::new(dir);
+    let game = if test_gate != 0 {
+        App::open(dir).map(App::at_last_world)
+    } else {
+        App::game(dir).map(App::at_menu)
+    };
+    match game {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
@@ -64,7 +71,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
             }));
             null_mut()
         }
-        Err(e) => text(env, &format!("Не удалось открыть эпизод. {e}")),
+        Err(e) => text(env, &format!("Не удалось открыть игру. {e}")),
     }
 }
 
@@ -220,6 +227,17 @@ extern "system" fn Java_com_glitchcore_episode_Episode_asksFile(_: Java, _: Java
             .as_mut()
             .is_some_and(|session| session.app.asks_file());
         asks.into()
+    })
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksQuit(_: Java, _: Java) -> u8 {
+    SESSION.with_borrow_mut(|current| {
+        u8::from(
+            current
+                .as_mut()
+                .is_some_and(|session| session.app.asks_quit()),
+        )
     })
 }
 

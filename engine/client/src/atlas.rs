@@ -164,6 +164,7 @@ pub(crate) fn draw(
     count: usize,
     refusal: Option<&str>,
     (phone, gamepad): (bool, bool),
+    menu: bool,
 ) {
     for y in 0..TOP {
         let sky = blend(INK, 0x694e8d, (y * 256 / TOP) as i32);
@@ -197,6 +198,16 @@ pub(crate) fn draw(
             );
             let x = (WIDTH as i32 - text::width(why, 2)) / 2;
             c.label(x, HEIGHT as i32 / 2 - 7, 2, why, GOLD);
+            if menu {
+                let help = "СТРЕЛКИ - ДРУГОЙ МИР     СИД - НОВЫЙ КРАЙ";
+                c.label(
+                    (WIDTH as i32 - text::width(help, 1)) / 2,
+                    208,
+                    1,
+                    help,
+                    IVORY,
+                );
+            }
         }
     }
     if let Page::New(map, Some(view)) = page {
@@ -222,7 +233,7 @@ pub(crate) fn draw(
         Page::Own(_) => c.label(51, 279, 2, "МИР", MINT),
     }
     c.label(525, 279, 2, "СИД", GOLD);
-    c.label(579, 279, 2, "ИГРА", IVORY);
+    c.label(579, 279, 2, if menu { "МЕНЮ" } else { "ИГРА" }, IVORY);
     for (x, color, symbol) in [
         (38, MINT, [8, 24, 48, 127, 48, 24, 8]),
         (98, MINT, [8, 12, 6, 127, 6, 12, 8]),

@@ -43,7 +43,7 @@ public final class Episode extends Activity {
     private static final int FILE_MAX = 64 << 20;
     static { System.loadLibrary("mur_episode"); }
 
-    private static native String open(byte[] directory);
+    private static native String open(byte[] directory, boolean testGate);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void frame(int elapsedMs, int[] pixels);
@@ -56,6 +56,7 @@ public final class Episode extends Activity {
     private static native String summary();
     private static native void receive(byte[] file, byte[] name);
     private static native boolean asksFile();
+    private static native boolean asksQuit();
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -76,7 +77,9 @@ public final class Episode extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        String error = open(getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8));
+        // Шлюз — отдельная проверка на эмуляторе. При возврате из фона остаётся текущая игра.
+        boolean testGate = getIntent().getBooleanExtra("test_gate", false);
+        String error = open(getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8), testGate);
         if (error != null) {
             fail(error);
             return;
@@ -368,6 +371,10 @@ public final class Episode extends Activity {
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
             frame((int) Math.min(elapsed, 250), pixels);
+            if (asksQuit()) {
+                finish();
+                return;
+            }
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);

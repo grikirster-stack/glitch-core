@@ -1,4 +1,4 @@
-"""На чистом эмуляторе проверьте копание, паузу и загрузку после остановки процесса."""
+"""На чистом эмуляторе проверьте главное меню, шлюз, паузу и загрузку после остановки процесса."""
 from configparser import ConfigParser
 from pathlib import Path
 import re
@@ -66,8 +66,9 @@ def test(adb):
         check(state is not None, f"Нет события {kind}. Журнал: {events()[offset:]}")
         return state
 
-    def start():
-        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
+    def start(*, test_gate=False):
+        extra = ("--ez", "test_gate", "true") if test_gate else ()
+        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode", *extra)
         frame = wait("FRAME")
         # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
         for _ in range(20):
@@ -120,7 +121,7 @@ def test(adb):
         return numbers(wait("RELEASE"))
 
     def press(x, duration=0, y=325):
-        """Шлюз, атлас и окна стоят посередине кадра, какой бы ширины он ни был."""
+        """Меню, шлюз, атлас и окна стоят посередине кадра, какой бы ширины он ни был."""
         wide, tall = map(int, last("AREA")[4:])
         return touch((x + (wide - 640) / 2, y + (tall - 360) / 2), duration)
 
@@ -140,8 +141,24 @@ def test(adb):
         """«К мирам» в открытом меню паузы."""
         return press(476, y=292)
 
+    def open_menu():
+        first = start()
+        check(first.startswith("menu=1"), f"Не открылось главное меню. {first}")
+        # Берём фактическую область после поворота экрана и скрытия системных панелей.
+        time.sleep(1)
+
+    # Обычный первый запуск. «Играть» сразу ведёт в лагерь. До первого дела мир не записывается.
     offset = len(events())
-    first = start()
+    open_menu()
+    game = press(430, y=166)
+    check(game.get("world") == 31337 and game.get("biome") == 0 and game.get("bag", 0) > 0,
+          f"«Играть» не привело в лагерь со стартовым набором. {game}")
+    home()
+    adb("shell", "am", "force-stop", PACKAGE)
+
+    # Отдельная проверка шлюза и восстановления его слота после остановки процесса.
+    offset = len(events())
+    first = start(test_gate=True)
     check("seed=31337 " in first and "blocks=0 gate=1 " in first, first)
     # Первая секунда звука ушла в динамики.
     wait("SOUND")
@@ -163,7 +180,7 @@ def test(adb):
     saved = home()
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
-    check(start() == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
+    check(start(test_gate=True) == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
     time.sleep(1)
     atlas = {"seed": 31337, "biome": 0}
     check(press(545, y=29) == atlas, "Не открылся атлас")
@@ -223,9 +240,10 @@ def test(adb):
     home()
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
-    # Свой мир есть, и игра начинается с него, а не со шлюза.
-    check(start() == "own=0 day=1 seed=31337 biome=4", "Мир не записался")
-    time.sleep(1)
+    # С сохранением обычный запуск тоже ведёт в меню. В атласе первым стоит свой мир.
+    open_menu()
+    own = press(430, y=260)
+    check(own == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, f"Нет мира Гор в атласе. {own}")
     again = press(300, y=120)
     check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
 
