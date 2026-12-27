@@ -9424,7 +9424,7 @@ msgstr "I thought nobody was bigger than the murosaur. I dig deeper — and it's
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Я {поставил|поставила} маяк и мигаю в ответ. Сегодня мне ответили! Только не с неба, а из-под снега: тук, тук, ту-у-ук."
-msgstr "I built a lighthouse and I blink back. Today I got an answer! Not from the sky, though — from under the snow: knock, knock, kno-o-ock."
+msgstr "I built a lighthouse and I blink back. Today I got an answer! Not from the sky, though — from under the snow: tap, tap, ta-a-ap."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
@@ -21929,7 +21929,7 @@ msgstr "I can see everything from up here. When you sing, one of Murra's ears tw
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
 msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
-msgstr "Remember the knocks under the snow? Knock, knock, kno-o-ock! I still blink like that when I wait for friends."
+msgstr "Remember the knocks under the snow? Tap, tap, ta-a-ap! I still blink like that when I wait for friends."
 
 #: scripts/ui/meeting_place.gd
 msgid "Посадим эту песенку? Можно ещё послушать друзей."
@@ -21967,7 +21967,7 @@ msgstr "Meeting place"
 
 #: scripts/ui/meeting_place.gd
 msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
-msgstr "Knock, knock, kno-o-ock… Do you hear it too? This time it’s not me knocking!"
+msgstr "Tap, tap, ta-a-ap… Do you hear it too? This time it’s not me knocking!"
 
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
