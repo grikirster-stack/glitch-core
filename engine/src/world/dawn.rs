@@ -162,6 +162,7 @@ impl GameWorld {
             });
         }
         self.chronicle.close(day - 1);
+        self.meet_guests();
         self.each_cat(|world| {
             world.said.extend(world.shop_news());
             world.close_farm_day();
