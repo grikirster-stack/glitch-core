@@ -3,7 +3,8 @@ extends ScenarioBase
 ## карточка сразу «Зажги красную дугу · луч горелки с углём» — а горелки у котика нет.
 ##  * котик с пустым рюкзаком делает только то, что сказала карточка: шесть дуг горят, горелок — две,
 ##    смеситель не понадобился, на месте карточка не стоит;
-##  * горелка лагеря не в счёт; горелка не в ряд с ядром — «Переставь»; на пути луча блок — «Убери блоки»;
+##  * горелка лагеря и горелка ростка света не в счёт; горелка не в ряд с ядром или перед ней другая постройка —
+##    «Переставь»; на пути луча блок — «Убери блоки»;
 ##  * горелка или топливо лежат в сундуке рядом — «Возьми из сундука», стрелка к нему;
 ##  * подсказка поворота на телефоне — без слов мыши.
 
@@ -180,6 +181,7 @@ func _aim() -> void:
 	var far: Burner = put_burner(camp, IDs.I.COAL, 2)
 	ok("горелку лагеря карточка не трогает", far != null and _step().get("text", "") == "Накопай 4 камня", str(_step()))
 	_drop(camp)
+	await _bud_burner()
 	var off: Vector2i = _core + Vector2i(-4, -2)
 	var b: Burner = put_burner(off, IDs.I.COAL, 0)
 	await wait(0.2)
@@ -194,12 +196,44 @@ func _aim() -> void:
 	await wait(0.2)
 	ok("на пути луча камень — «Убери блоки перед лучом»", _step().get("text", "") == "Убери блоки перед лучом", str(_step()))
 	World.set_tile(wall.x, wall.y, IDs.T.AIR)
+	put_machine("Chest", wall, 0)
+	await wait(0.2)
+	ok("на пути луча другая постройка — «Переставь горелку», а не «Убери блоки»", _step().get("text", "") == "Переставь горелку"
+			and String(_step().get("detail", "")).contains("другая постройка"), str(_step()))
+	_drop(wall)
 	b.enabled = false
 	ok("горелка выключена — «Включи горелку»", _step().get("text", "") == "Включи горелку", str(_step()))
 	b.enabled = true
 	World.beams.mark_dirty()
 	await wait(0.3)
 	ok("путь свободен — красная дуга горит", (Game.core_arcs & 1) != 0, str(Game.core_arcs))
+
+
+## Росток света посадили у ядра: его горелку карточка к ядру не зовёт — ни горящую, ни погасшую, — и говорит, почему
+## нужна ещё одна.
+func _bud_burner() -> void:
+	var home: Vector2i = _core + Vector2i(-6, 0)
+	var at: Vector2i = _core + Vector2i(-4, 0)
+	var bud: LightBud = put_machine("LightBud", home, 0) as LightBud
+	var b: Burner = put_burner(at, IDs.I.COAL, 2)
+	await wait(0.2)
+	var said: Array = [_step()]
+	var lit: int = bud.lit
+	b.fuel = []
+	b.burn_left = 0.0
+	b.color = 0
+	World.beams.mark_dirty()
+	await wait(0.2)
+	said.append(_step())
+	var words: Array = said.map(func(c: Dictionary) -> Array: return [c.get("text"), String(c.get("detail")).contains("растит росток")])
+	ok("горелку ростка карточка к ядру не зовёт: «Накопай 4 камня» — ядру нужна своя", lit == Beams.R and bud.lit == 0
+			and words == [["Накопай 4 камня", true], ["Накопай 4 камня", true]], str(said))
+	b.dir = 0
+	ok("отвернулась к ядру — снова его: «Накопай уголь»", _step().get("text", "") == "Накопай уголь"
+			or String(_step().get("text", "")).begins_with("Возьми из сундука"), str(_step()))
+	_drop(at)
+	_drop(home)
+	await wait(0.1)
 
 
 func _chest() -> void:

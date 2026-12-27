@@ -24105,6 +24105,11 @@ msgstr "Keep the space between the burner and the core empty"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/knock.gd
+msgid "На пути луча другая постройка: поставь горелку с другой стороны"
+msgstr "Another building blocks the beam: place the burner on the other side"
+
+#: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Dig coal"
 
@@ -24141,6 +24146,10 @@ msgstr "Right-click the burner until the beam hits the core"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "hold the fuel and press E at the burner"
+
+#: scripts/world/arc_goal.gd
+msgid "горелка рядом растит росток — ядру нужна своя"
+msgstr "the burner nearby is growing the sprout: the core needs its own"
 
 #: scripts/world/arc_goal.gd
 msgid "её луч зажигает дуги ядра"
@@ -27285,6 +27294,10 @@ msgstr "Hold it and show it to the paw"
 msgid "Голоса за озером"
 msgstr "Voices across the lake"
 
+#: scripts/world/knock.gd
+msgid "Горелка рядом — для ядра, ростку нужна своя"
+msgstr "The burner nearby is for the core: the sprout needs its own"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
@@ -27418,6 +27431,10 @@ msgstr "Pick the petals"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Ask who's knocking"
+
+#: scripts/world/knock.gd
+msgid "Столько угля хватит до самого цветка"
+msgstr "That much coal will last until it blooms"
 
 #: scripts/world/knock.gd
 msgid "Такого цвета лапа ещё не видела"
