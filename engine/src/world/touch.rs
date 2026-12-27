@@ -607,7 +607,11 @@ impl GameWorld {
             (Deed::Neighbour, _) => {
                 key.used = true;
                 return if fresh {
-                    self.press_neighbour().map(|_| Reply::Neighbour)
+                    let line = self.press_neighbour()?;
+                    // В этот же шаг чары могут сменить облачко. Ответ в ленте принадлежит
+                    // тому, кто заговорил с Пушком, и уже не меняется.
+                    self.said.push(crate::yard::note(&line));
+                    Some(Reply::Neighbour)
                 } else {
                     None
                 };

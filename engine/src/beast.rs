@@ -21,7 +21,7 @@ use crate::{
     hero::{self, Hero, Side, MOUSE},
     math::{cos, round, sin, Vec2},
     shadow,
-    world::Walker,
+    world::{Spell, Walker},
 };
 use core::f64::consts::FRAC_PI_2;
 
@@ -123,7 +123,25 @@ impl Beast {
     /// Заколдованный житель (`NpcSpell._pose`) и точка, вокруг которой его рисовать. Мячиком он
     /// подпрыгивает на месте, а мышка ниже него. `None` — рисунок мигнул котиком.
     pub fn of_walker(walker: &Walker) -> Option<(Self, Vec2)> {
-        let spell = walker.spell.filter(|spell| !hero::blinks(spell.left))?;
+        let (beast, at) = Self::enchanted(
+            walker.spell?,
+            walker.at,
+            walker.facing,
+            walker.stride,
+            walker.breath,
+        );
+        Some((beast?, at))
+    }
+
+    /// Кукла NpcSpell повторяет шаг и дыхание жителя. Пушок всегда на месте (stride = 0).
+    /// Когда сквозь чары проступает котик, ему остаётся та же точка рисунка.
+    pub fn enchanted(
+        spell: Spell,
+        at: Vec2,
+        facing: i32,
+        stride: f64,
+        breath: f64,
+    ) -> (Option<Self>, Vec2) {
         let hop = match spell.body {
             Form::Ball => round(sin(spell.left * HOP_RATE).abs() * HOP).into(),
             _ => 0.,
@@ -132,6 +150,10 @@ impl Beast {
             Form::Mouse => (hero::SIZE.y() - MOUSE.y()) * 0.5,
             _ => 0.,
         };
+        let at = at.offset(0., lower - hop);
+        if hero::blinks(spell.left) {
+            return (None, at);
+        }
         let stance = match spell.body {
             Form::Ball => Stance::Rolls {
                 squash: 0.,
@@ -143,15 +165,15 @@ impl Beast {
         let beast = Self {
             body: spell.body,
             head: spell.head,
-            facing: walker.facing,
-            walk: (walker.stride > 0.).then_some(walker.stride),
-            breath: walker.breath,
+            facing,
+            walk: (stride > 0.).then_some(stride),
+            breath,
             hurt: false,
             roar: spell.roar,
             calm: false,
             stance,
         };
-        Some((beast, walker.at.offset(0., lower - hop)))
+        (Some(beast), at)
     }
 
     /// Ширина тени. В песке и на стене тени нет.

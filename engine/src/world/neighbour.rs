@@ -1,7 +1,8 @@
 //! Знакомство с Пушком и одно угощение на весь мир (Game.neighbour_talk).
 use super::{
     folk::{READING, TALK},
-    GameWorld,
+    spell::Cat,
+    GameWorld, STEP,
 };
 use crate::{
     catalog::Item,
@@ -36,6 +37,13 @@ impl GameWorld {
             ASKED if self.bag.count_of(Item::APPLE) > 0 => "?",
             _ => "!",
         }
+    }
+
+    /// В Godot дочерние чары идут сразу после шага Пушка. Их таймер работает,
+    /// даже когда от Большого дерева почти ничего не осталось.
+    pub fn move_neighbour(&mut self) {
+        self.step_neighbour(STEP);
+        self.tend_spell(Cat::Neighbour);
     }
 
     /// Раз в полсекунды проверяем крыльцо, в первый видимый кадр тоже.
@@ -113,7 +121,7 @@ impl GameWorld {
         }
         let line = self.ask_neighbour()?;
         self.end_conversation();
-        self.neighbour.answer(line.clone(), self.uid);
+        self.neighbour.speak(line.clone(), Some(self.uid));
         Some(line)
     }
 }
