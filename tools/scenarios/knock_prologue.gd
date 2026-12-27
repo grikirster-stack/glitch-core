@@ -16,6 +16,8 @@ extends ScenarioBase
 ##  * мимо зов не проходит: у игры никого — стук ждёт, пока вернутся; не ответил вечером — раз в день
 ##    зовёт карточка, и не больше FarmGoal.KNOCK_TIMES раз; живёт далеко от двора — свет толкается прямо
 ##    под ним и мигают его фонари, а ответил — дальше только у двора;
+##  * у столбика сундук, а в арке ядро: пока ждут ответа или лежит подарок, E — колокольчику, а щёлкнул по
+##    сундуку сам или подошёл к ядру — им; с блоком в лапе ПКМ строит в арке, а звонит только по колокольчику;
 ##  * не ответил — три вечера словами, четвёртый только звон, а вернулся в мир — ещё один вечер словами;
 ##    вечером на звон отзываются снова;
 ##  * сохранение; файл до пролога и мусор в нём; где пролога нет — мастерская, карта из мастерской,
@@ -50,6 +52,7 @@ func run() -> void:
 	_saved()
 	await _waits_for_you()
 	await _far_from_home()
+	await _things_by_the_bell()
 	await _three_evenings()
 	_where_not()
 	Knock.staged = false
@@ -638,6 +641,120 @@ func _far_from_home() -> void:
 			and home._lamps == garlands)
 	await _rung()
 	clear_cells(at + Vector2i(2, 0), at + Vector2i(2, 0))
+
+
+# ---------------------------------------------------------------- РЯДОМ СТОЯТ ВЕЩИ
+
+## Встать в dx px от столбика; курсор — в точке at.
+func _by_bell(dx: float, at: Vector2) -> void:
+	player.global_position = HomeYard.bell_pos(World.beacon_cell) + Vector2(dx, -11.0)
+	player.vel = Vector2.ZERO
+	aim(at)
+	await wait(0.25)
+
+
+func _e_kind() -> String:
+	return String(player.interact_target().get("kind", ""))
+
+
+## Снова первый вечер: колокольчик отзвонил сам, на стук ещё не ответили.
+func _called_again() -> void:
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	await _call_here(Knock.St.QUIET)
+	await _rung()
+
+
+func _click(at: Vector2) -> void:
+	aim(at)
+	await wait(0.2)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.3)
+
+
+## Зонд 27.12.2026: сундук ближе 40 px к котику и ядро ближе 56 px забирали E, и ответить на стук было нельзя.
+## А ядро в арку, стоя у столбика, не ставилось: ПКМ звонила.
+func _things_by_the_bell() -> void:
+	var bell: YardBell = World.yard_bell
+	var nothing: Vector2 = World.cell_to_world(_at(1, 4))
+	await _called_again()
+	var chest: Chest = put_machine("Chest", _at(1, 0), 0) as Chest
+	player.inv.slots[0] = ItemStack.new(IDs.I.STONE, 5)
+	player.inv.selected = 0
+	await _by_bell(20.0, chest.global_position)   # котик ближе к сундуку
+	var hinted: String = UI.hud.hint_text
+	await _knock_like([0.0, 0.3, 0.9])
+	var fx: KnockFx = KnockFx.live
+	ok("сундук у столбика, курсор на нём, в лапе камень — E отвечает на стук, и вся фраза уходит вниз",
+			hinted == tr(Knock.HINT_ANSWER) and Game.knock.state == Knock.St.ANSWERED and fx != null and fx.taps.size() == 3
+			and not UI.panel.visible, "«%s», ударов %d" % [hinted, 0 if fx == null else fx.taps.size()])
+	await _rung()
+	player.inv.selected = maxi(0, empty_slot())
+	await _by_bell(20.0, nothing)
+	var kinds: Array = [_e_kind()]
+	await _by_bell(0.0, nothing)
+	kinds.append(_e_kind())
+	await _by_bell(0.0, chest.global_position)
+	kinds.append(_e_kind())
+	ok("ответили — E снова у того, что ближе: у сундука — ему, под колокольчиком — колокольчику; под курсором сундук — ему",
+			kinds == [Player.ET_CHEST, Player.ET_BELL, Player.ET_CHEST], str(kinds))
+	await _called_again()
+	await _by_bell(20.0, nothing)
+	await _click(chest.global_position)
+	var opened: bool = UI.panel.visible and UI.panel.chest == chest
+	if UI.panel.visible:
+		UI.panel.close()
+	ok("щёлкнул по сундуку сам — открылся сундук, а стук подождёт", opened and Game.knock.state == Knock.St.CALLED)
+	Game.knock.state = Knock.St.GIFT
+	_drop_all(IDs.I.LIGHT_BUD)
+	await _by_bell(20.0, chest.global_position)
+	hinted = UI.hud.hint_text
+	await _press_e()
+	ok("и подарок сундук не загораживает", hinted == tr(Knock.HINT_GIFT) and Game.knock.state == Knock.St.DONE
+			and player.inv.count_of(IDs.I.LIGHT_BUD) == 1 and not UI.panel.visible, hinted)
+	remove_machine(chest.cell)
+	await _core_in_the_arch(bell, nothing)
+	_drop_all(IDs.I.LIGHT_BUD)
+	player.inv.slots[0] = ItemStack.new()
+	aim(World.spawn_point + Vector2(0.0, -300.0))
+
+
+## Место ядра — в арке, в клетке от колокольчика.
+func _core_in_the_arch(bell: YardBell, nothing: Vector2) -> void:
+	await _called_again()
+	player.inv.slots[0] = ItemStack.new(IDs.I.RAINBOW_CORE, 1)
+	player.inv.selected = 0
+	await _by_bell(0.0, nothing)
+	var rings0: int = bell.rings
+	await _click(World.cell_to_world(_at(0, 0)))
+	ok("ядро в арку ставится и вплотную к столбику: ПКМ строит, а не звонит", World.machines.get(_at(0, 0)) is RainbowCore
+			and bell.rings == rings0 and Game.knock.state == Knock.St.CALLED, "звонков %d" % (bell.rings - rings0))
+	var kinds: Array = []
+	for dx in [32.0, -4.0]:
+		await _by_bell(dx, nothing)
+		kinds.append(_e_kind())
+	ok("ядро в арке: у него E — ему, а под колокольчиком, пока ждут ответа, — колокольчику",
+			kinds == [Player.ET_BEACON, Player.ET_BELL], str(kinds))
+	player.inv.slots[0] = ItemStack.new(IDs.I.STONE, 5)
+	await _click(bell.bell_center())
+	ok("с блоком в лапе щелчок по самому колокольчику звонит", bell.rings == rings0 + 1
+			and Game.knock.state == Knock.St.ANSWERED and not World.machines.has(_at(-1, 0))
+			and World.get_tile_v(_at(-1, 0)) == IDs.T.AIR, "звонков %d" % (bell.rings - rings0))
+	await _rung()
+	player.inv.selected = maxi(0, empty_slot())
+	await _by_bell(-4.0, nothing)
+	var core: String = _e_kind()
+	await _by_bell(-4.0, bell.bell_center())
+	ok("ответили — E снова у ядра, а колокольчику — курсор на нём", core == Player.ET_BEACON and _e_kind() == Player.ET_BELL,
+			"%s, %s" % [core, _e_kind()])
+	Game.knock.state = Knock.St.GIFT
+	await _by_bell(-4.0, nothing)
+	await _press_e()
+	ok("подарок берётся и при ядре в арке", Game.knock.state == Knock.St.DONE
+			and player.inv.count_of(IDs.I.LIGHT_BUD) == 2, str(player.inv.count_of(IDs.I.LIGHT_BUD)))
+	remove_machine(_at(0, 0))
 
 
 # ---------------------------------------------------------------- НЕ ОТВЕЧАЮТ
