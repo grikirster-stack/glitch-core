@@ -8,7 +8,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        GameWorld, Player, Purse, STEP,
+        GameWorld, Guide, Player, Purse, STEP,
     },
 };
 
@@ -134,6 +134,13 @@ fn one_wish_a_night() {
     world.clock.day += 1;
     assert!(world.wish());
     assert_eq!((world.purse.fish, world.purse.earned), (Some(7), 2));
+    // Днём Звёздочка зовёт прийти ночью, но не того, чьё желание сегодня уже сбылось.
+    world.clock.time = 0.3;
+    let call = |world: &GameWorld| world.guide_words(Guide::Stargazer, Biome::Meadow);
+    assert!(call(&world).starts_with("Котолёт полетит в «Снег»"));
+    world.clock.day += 1;
+    assert!(call(&world).starts_with("Днём видно только Мурру."));
+    world.clock.day -= 1;
     // Тот же вечер из старой записи желания не возвращает.
     let mut again = GameWorld::open(decode(&encode(&world.save())).unwrap(), PLAYER).unwrap();
     again.take_purse(world.purse.clone(), 0);
@@ -146,7 +153,7 @@ fn city_shops_call_for_the_rare_thing() {
     world.voyage.visited = Biome::ALL[..4].to_vec();
     let mut said = |day: i64| {
         world.clock.day = day;
-        world.computer_words(Biome::City)
+        world.guide_words(Guide::Computer, Biome::City)
     };
     let launcher = "в Городе редкость: салютница — в лавке игрушек";
     assert_eq!(said(1), format!("Через 3 дня {launcher}."));
@@ -156,8 +163,11 @@ fn city_shops_call_for_the_rare_thing() {
     assert!(said(17).contains("салютница"), "лавки идут по кругу");
     // Курс уже на Город — важнее, что держит старт.
     world.set_course(Biome::City);
-    let words = world.computer_words(Biome::City);
+    let words = world.guide_words(Guide::Computer, Biome::City);
     assert_eq!(words, "Курс на «Город котиков». Котолёт ещё собирается…");
+    // А Звёздочка старта не считает и всё равно зовёт в лавку.
+    let words = world.guide_words(Guide::Stargazer, Biome::City);
+    assert!(words.contains("салютница"), "{words}");
 }
 
 #[test]

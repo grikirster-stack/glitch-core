@@ -70,7 +70,7 @@ pub(super) mod tests {
     };
     use std::rc::Rc;
 
-    const PLAYER: Player = Player {
+    pub(in crate::scene) const PLAYER: Player = Player {
         hotbar: 10,
         skills: Skills(0),
         auto_step: false,

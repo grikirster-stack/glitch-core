@@ -115,8 +115,8 @@ impl Scene {
         }
         let advice = || Some((vec![self.advice()?], false));
         if self.indoors.is_some() {
-            let words = self.room_words().map(|words| (vec![words], true));
-            return words.or_else(advice);
+            let words = self.room_words().or_else(|| self.talk_words());
+            return words.map(|words| (vec![words], true)).or_else(advice);
         }
         if let Some(light) = self.probe() {
             return Some((vec![super::probe::hint(light)], false));

@@ -15,6 +15,8 @@ const QUEST: i32 = 5;
 const QUEST_LAP: i32 = 3;
 /// За кодовый замок звездочёту (`Game.LOCK_QUEST_FISH`).
 const LOCK: i32 = 12;
+/// Под подушкой в каждом домике.
+const SECRET: i32 = 2;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Purse {
@@ -78,6 +80,15 @@ impl Purse {
         if fresh {
             self.paid.insert(key, serial);
             self.earn(count);
+        }
+        fresh
+    }
+
+    /// Рыбки под подушкой этого дома: они там раз на мир. `false` — их уже забрали.
+    pub(super) fn find(&mut self, place: &str) -> bool {
+        let fresh = self.paid.insert(format!("secret_{place}"), 1).is_none();
+        if fresh {
+            self.earn(SECRET);
         }
         fresh
     }
@@ -232,6 +243,12 @@ impl GameWorld {
     pub fn wish(&mut self) -> bool {
         let key = format!("star_{}", self.run());
         self.purse.credit(key, self.clock.day, 1)
+    }
+
+    /// Сегодня желание уже загадано.
+    pub(super) fn has_wished(&self) -> bool {
+        let last = self.purse.paid.get(&format!("star_{}", self.run()));
+        last.is_some_and(|&day| day >= self.clock.day)
     }
 
     /// Звездочёт принял замок.

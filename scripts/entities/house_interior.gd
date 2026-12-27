@@ -662,14 +662,14 @@ func ladder_at(gpos: Vector2, size: Vector2) -> bool:
 	return false
 
 
-## Ноги тела — над самым люком, не выше reach px над его верхом: отпустишь лесенку — встанешь
-## на пол этажа (люк держит, пока не лезешь сквозь него).
-func over_hatch(gpos: Vector2, size: Vector2, reach: float = 3.0) -> bool:
+## Ноги тела — над самым полом этажа, не выше reach px: отпустишь лесенку — встанешь на него. Пол
+## у лесенки — люк (держит, пока не лезешь сквозь него), а внизу — земля.
+func over_floor(gpos: Vector2, size: Vector2, reach: float = 3.0) -> bool:
 	var p: Vector2 = gpos - global_position
 	var bottom: float = p.y + size.y * 0.5
 	var rr: int = floori((bottom + reach) / C) + rows - 1
 	var row_top: float = float(rr - (rows - 1)) * C
-	return bottom <= row_top + 0.5 and cell(floori(p.x / C), rr) == Cell.HATCH
+	return bottom <= row_top + 0.5 and cell(floori(p.x / C), rr) in [Cell.HATCH, Cell.WALL]
 
 
 ## Ноги тела — в верхней половине люка: чуть ниже пола этажа. Отпустил клавиши — котик
@@ -783,14 +783,18 @@ func item_near(gpos: Vector2) -> Dictionary:
 	return best
 
 
-## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего).
-func hint_at(gpos: Vector2) -> String:
+## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего). host — где хозяин, до которого
+## достаёт E: он ближе вещи — E говорит с ним, и о вещи подсказка молчит. Раньше она звала
+## «вздремнуть на лежанке», а E заводила разговор.
+func hint_at(gpos: Vector2, host: Vector2 = Vector2.INF) -> String:
 	if door_first(gpos):
 		return Tr.s("[E] — выйти из домика")
 	# Стоишь прямо у лесенки — сначала про неё (вещь рядом подождёт).
 	if ladder_c >= 0 and absf(gpos.x - ladder_x()) < 6.0 and ladder_at(gpos, Vector2(12.0, 22.0)):
 		return Tr.s("W / S — лезть по лесенке")
 	var it: Dictionary = item_near(gpos)
+	if not it.is_empty() and host.distance_to(gpos) < item_pos(it).distance_to(gpos):
+		return ""
 	if not it.is_empty():
 		# Прилавок лавки: подсказка говорит, что сегодня продают и почём (CityShop); в редкую
 		# смену — что это редкость.
@@ -943,9 +947,9 @@ func interact(it: Dictionary, p) -> String:
 			_fx.append(["sparkle", at + Vector2(0.0, -8.0), 1.0])
 			return Tr.s("Грибочки-ночники светятся мягко. Тсс, они спят.")
 		"clock":
-			var night_now: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
+			# Ночь — та же, что у теней (Game.is_night): часы говорили «день», когда они уже вышли.
 			return Tr.s("Тик-так! На часах день %d, сейчас %s.") % [Game.day_number,
-					Tr.s("ночь — пора спать") if night_now else Tr.s("день — пора строить")]
+					Tr.s("ночь — пора спать") if Game.is_night() else Tr.s("день — пора строить")]
 		"picture":
 			return Tr.s("Картина: фонтан Мурграда с крылатой кошкой и радугой.")
 		# --- Город котиков: что на вывеске, то и внутри.
@@ -1391,8 +1395,7 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 3.0, b.y - 11.0, 11.0, 2.0), Color("#D84A5A"))
 			cv.draw_arc(Vector2(b.x + 8.0, b.y - 12.0), 9.0, PI * 0.2, PI * 0.8, 8, WOOD_DD, 2.0)
 		"yarn":
-			if not _fx_has("yarn"):
-				_yarn_ball(b + Vector2(8.0, -5.0), Color("#D84A5A") if house.owner_index() == 0 else Color("#4A90E8"))
+			pass   # клубок катается — его рисует _draw_live
 		"anvil":
 			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 6.0), OUT)
 			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, 14.0, 4.0), Color("#7A8794"))
@@ -1911,7 +1914,7 @@ func _fx_left(kind: String) -> float:
 ## Что шевелится: небо в окнах, огонь горна, мигание пульта, блеск секретика,
 ## цветы после полива и короткие анимации.
 func _draw_live() -> void:
-	var night: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
+	var night: bool = Game.is_night()
 	var sky: Color = Color("#2A2850") if night else Color("#9ED8F0")
 	var view: Array = WINDOW_VIEW.get(Village.biome, [])
 	if not view.is_empty():
@@ -2009,13 +2012,12 @@ func _draw_live() -> void:
 					var rr: float = 3.5 if _bloom else 1.5
 					cv.draw_circle(Vector2(px + 4.5, b.y - 16.0), rr, col)
 			"yarn":
-				if _fx_has("yarn"):
-					var left: float = 0.0
-					for f in _fx:
-						if String(f[0]) == "yarn":
-							left = float(f[2])
-					var dx: float = roundf((1.6 - left) * 30.0)
-					_yarn_ball(b + Vector2(8.0 + dx, -5.0), Color("#D84A5A") if house.owner_index() == 0 else Color("#4A90E8"))
+				# Раньше клубок оставался ещё и на своём месте: стены и мебель запечены одной картинкой.
+				var dx: float = 0.0
+				for f in _fx:
+					if String(f[0]) == "yarn":
+						dx = roundf((1.6 - float(f[2])) * 30.0)
+				_yarn_ball(b + Vector2(8.0 + dx, -5.0), Color("#D84A5A") if house.owner_index() == 0 else Color("#4A90E8"))
 			"aquarium":
 				# Две рыбки плавают туда-сюда, со дна идут пузырьки.
 				var lane: float = float(it["w"]) * C - 16.0

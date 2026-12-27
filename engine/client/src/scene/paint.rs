@@ -3,8 +3,8 @@
 mod editor;
 
 use super::{
-    cabin::BACKDROP,
     crew,
+    indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     Scene,

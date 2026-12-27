@@ -51,7 +51,7 @@ impl GameWorld {
     /// Выходим из кабины и гондолы, заканчиваем сон, полёт и движение. Положение
     /// на улице остаётся у героя: в файл должно попасть именно оно.
     pub fn begin_editing(&mut self) {
-        if self.room.is_some() {
+        if self.room().is_some() {
             self.leave_room();
         }
         let mut old = self.hero;
