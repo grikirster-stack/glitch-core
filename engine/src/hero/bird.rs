@@ -1,7 +1,7 @@
 //! Котик-птичка (ADR-025): взмахнул пером — и двадцать секунд летает, а погасло оно в небе —
 //! опускается на пёрышке (`bird_begin`, `bird_end`, `_bird_tick` из scripts/entities/player.gd).
 
-use super::{Hero, SIZE};
+use super::Hero;
 use crate::{
     body::{Space, Walker},
     catalog::{
@@ -72,8 +72,8 @@ impl Hero {
             return;
         }
         self.turn_cat();
-        let under = (self.position - SIZE * 0.5).offset(0., PERCH);
-        self.floats = !self.on_ground && !space.blocked_from(Walker::Hero, under, SIZE);
+        let under = (self.position - self.size() * 0.5).offset(0., PERCH);
+        self.floats = !self.on_ground && !space.blocked_from(Walker::Hero, under, self.size());
         self.feats.plume = Some(if self.floats {
             Plume::Floats
         } else {

@@ -3,7 +3,7 @@
 
 use crate::terrain::wave;
 use core::{
-    f64::consts::{FRAC_PI_2, FRAC_PI_4, LN_2, PI, SQRT_2},
+    f64::consts::{FRAC_PI_2, FRAC_PI_4, LN_2, PI, SQRT_2, TAU},
     ops::{Add, Div, Mul, Sub},
 };
 
@@ -305,6 +305,23 @@ pub fn exp(x: f64) -> f64 {
 pub fn smooth(from: f32, to: f32, value: f32) -> f32 {
     let share = ((value - from) / (to - from)).clamp(0., 1.);
     share * share * (3. - 2. * share)
+}
+
+/// Угол от нуля до полного круга (`fposmod(angle, TAU)`).
+pub fn turn(angle: f64) -> f64 {
+    let rest = angle % TAU;
+    if rest < 0. {
+        rest + TAU
+    } else {
+        rest
+    }
+}
+
+/// Доля пути от угла к углу по короткой дуге (`lerp_angle`).
+pub fn lerp_angle(from: f64, to: f64, share: f64) -> f64 {
+    let way = (to - from) % TAU;
+    let short = 2. * way % TAU - way;
+    from + short * share
 }
 
 /// Приближает from к to не больше чем на step.

@@ -1,6 +1,7 @@
 //! За что ещё держатся лапы, кроме клеток мира: уступы домов, лианы, гондолы канатки и пол комнаты.
 
-use crate::{houses::Ledges, math::Vec2, room::Room};
+use crate::{flora::Fir, houses::Ledges, math::Vec2, room::Room};
+use alloc::vec::Vec;
 
 /// Мир вокруг героя, каким его не видно по клеткам. Пустой мир — `&()`.
 pub trait Ground {
@@ -22,6 +23,11 @@ pub trait Ground {
     /// В клетке висит лиана.
     fn has_liana(&self, _x: i32, _y: i32) -> bool {
         false
+    }
+
+    /// Живые взрослые ели, стволы которых не дальше `reach` от этого столбца, по номерам растений.
+    fn firs(&self, _x: f64, _reach: f64) -> Vec<Fir> {
+        Vec::new()
     }
 
     /// Уступы домов, от первого поставленного дома к последнему.

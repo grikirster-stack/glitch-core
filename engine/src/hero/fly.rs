@@ -1,5 +1,5 @@
 //! Полёт котика в мастерской и птичкой (`Player._fly_input`, `set_flying`, `_fly`).
-use super::{Climber, Hero, Keys, Rider, SIZE};
+use super::{Climber, Hero, Keys, Rider};
 use crate::{
     body::{Space, TILE},
     catalog::balance::{
@@ -72,10 +72,10 @@ impl Hero {
         if way != 0 {
             self.facing = way;
         }
-        let moved = space.move_hero(self.position, self.velocity * dt, SIZE, false);
+        let moved = space.move_hero(self.position, self.velocity * dt, self.size(), false);
         self.position = moved.position;
         // Верх камеры не уходит за край мира. Оставляем две клетки над ушами.
-        let ceiling = FLY_TOP * TILE + SIZE.y() * 0.5;
+        let ceiling = FLY_TOP * TILE + self.size().y() * 0.5;
         if self.position.y() < ceiling {
             self.position.y = ceiling as f32;
             self.velocity.y = self.velocity.y.max(0.);

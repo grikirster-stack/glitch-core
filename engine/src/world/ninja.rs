@@ -372,7 +372,7 @@ impl Ninja {
         }
         self.up = to.y() < -ROOF_NEAR;
         if to.y() > ROOF_NEAR && self.ledge.is_some() {
-            self.climber.drop_from(self.position);
+            self.climber.drop_from(self.position, SIZE);
             (self.on_ground, self.ledge) = (false, None);
         }
         if !self.up {
@@ -434,6 +434,7 @@ impl Ninja {
         self.climber.wait(STEP);
         let stance = Stance {
             at: self.position,
+            size: SIZE,
             on_ground: self.on_ground,
             on_slope: self.ledge.is_some_and(|ledge| ledge.slope.is_some()),
         };
@@ -441,7 +442,8 @@ impl Ninja {
         let space = world.space();
         self.ledge = ledges::land(stance, &space, world.ledges(), motion, moved, catch);
         if moved.hit_y && self.velocity.y >= 0.0 {
-            self.climber.stand(moved.position, self.ledge);
+            let feet = moved.position.y() + SIZE.y() * 0.5;
+            self.climber.stand(feet, self.ledge);
         }
     }
 
