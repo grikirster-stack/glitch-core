@@ -124,6 +124,11 @@ impl Ride {
         }
     }
 
+    /// Под лапами санки, лыжи или доска.
+    pub(crate) fn has_gear(&self) -> bool {
+        self.gear.is_some()
+    }
+
     /// Рисунок сдвинут склоном или ездой, и тень наклонена вместе с ним. Иначе она лежит на земле.
     pub fn has_own_shadow(&self) -> bool {
         self.on_ground && self.tilt != Tilt::NONE

@@ -2,6 +2,7 @@ extends SceneTree
 ## Кадры писем Первой семёрки (docs/adr/0039-answer-me.md, глава 2), край «Снег»:
 ##  * letters_camp.png — после посадки: конверты над терминалами лагеря;
 ##  * letters_paper.png — терминал прочитан: листок с первым кусочком;
+##  * letters_call.png — прочитаны оба терминала лагеря: карточка «Сейчас» ведёт к последнему кусочку, под землю;
 ##  * letters_twin.png — сложено письмо котика с двойником: листок с припиской двойника;
 ##  * letters_journal.png — журнал: письмо, в котором не хватает кусочка;
 ##  * letters_journal_twin.png — журнал: сложенное письмо с подписью и припиской двойника (самая полная страница).
@@ -88,8 +89,22 @@ func _run() -> void:
 	_player.call("_read_terminal", term)
 	await _frames(50)
 	fine = _save("letters_paper") and fine
-	# Письмо котика с двойником: край — по его роли.
 	var letters: GDScript = load("res://scripts/core/seven_letters.gd")
+	# Через минуту карточка зовёт к последнему кусочку (LetterGoal).
+	_player.call("_read_terminal", _camp_terminal(1))
+	for n in current_scene.get_children():
+		if n.has_method("_next_sheet"):
+			(n.get("_sheets") as Array).clear()
+			n.get("paper").call("close")
+	hud.call("clear_notes")
+	(load("res://scripts/world/roll_call.gd") as GDScript).set("staged", true)
+	(load("res://scripts/world/farm_goal.gd") as GDScript).call("reset")
+	await _frames(40)
+	_game.set("game_time", float(_game.get("game_time")) + 61.0)
+	await _frames(50)
+	fine = _save("letters_call") and fine
+	(load("res://scripts/world/roll_call.gd") as GDScript).set("staged", false)
+	# Письмо котика с двойником: край — по его роли.
 	var role: String = String((root.get_node("Lore").get("impostor") as Dictionary)["role"])
 	var twin: int = (letters.get("ROLES") as Array).find(role)
 	hud.call("clear_notes")
@@ -101,9 +116,10 @@ func _run() -> void:
 			n.call("_next_sheet")   # приписка двойника
 	await _frames(40)
 	fine = _save("letters_twin") and fine
-	_tech.call("read_chapter", letters.call("page", 0, 1))
 	var journal: Node = _ui.get("journal")
 	journal.call("open")
+	journal.set("selected", int(letters.get("FIRST_PAGE")))
+	journal.queue_redraw()
 	await _frames(10)
 	fine = _save("letters_journal") and fine
 	journal.set("selected", int(letters.get("FIRST_PAGE")) + twin)

@@ -111,6 +111,9 @@ impl Tilt {
                 Draw::Triangle(corners, color) => {
                     canvas.triangle(corners.map(|Vec2 { x, y }| self.place(x, y)), color);
                 }
+                Draw::Cone(corners, color) => {
+                    canvas.cone(corners.map(|Vec2 { x, y }| self.place(x, y)), color);
+                }
                 Draw::Line {
                     from,
                     to,

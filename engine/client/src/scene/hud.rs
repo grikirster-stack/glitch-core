@@ -666,15 +666,10 @@ impl Scene {
             self.progress(canvas, (x, y - 1), paws.progress, 2);
         }
         if let Some(cell) = paws.aim {
-            let done = if plant.is_none() && paws.target == paws.aim {
-                paws.progress
-            } else {
-                0.
-            };
-            // _draw_cross_layer: отступ в одну точку, толщина в две.
-            let (x, y) = self.progress(canvas, cell, done, 3);
-            canvas.frame(x + 1, y + 1, SIZE - 2, HAZARD);
-            canvas.frame(x + 2, y + 2, SIZE - 4, HAZARD);
+            // В `_draw_cross_layer` рамка в две точки экрана, а в кадре это одна. Сколько раскопано,
+            // видно в самом мире, по полосе под лучом.
+            let (x, y) = self.place_of(cell);
+            canvas.frame(x, y, SIZE, HAZARD);
         }
         self.draw_cross(canvas);
     }
@@ -761,10 +756,15 @@ impl Scene {
         (x, y)
     }
 
+    /// Где в кадре левый верхний угол клетки мира.
+    fn place_of(&self, cell: paws::Cell) -> (i32, i32) {
+        let (left, top) = self.corner();
+        (cell.0 * SIZE - left, cell.1 * SIZE - top)
+    }
+
     /// Доля сделанного в клетке мира. Возвращает, где клетка в кадре.
     fn progress(&self, canvas: &mut Canvas, cell: paws::Cell, done: f64, inset: i32) -> (i32, i32) {
-        let (left, top) = self.corner();
-        let (x, y) = (cell.0 * SIZE - left, cell.1 * SIZE - top);
+        let (x, y) = self.place_of(cell);
         if done > 0. {
             let width = SIZE - 2 * inset;
             let done = (f64::from(width) * done.min(1.)).round() as i32;

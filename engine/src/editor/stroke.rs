@@ -1,5 +1,6 @@
 //! Мазки и старт на карте (MapEditor, ADR-011). История принадлежит
 //! одному сеансу редактирования мира и в сохранение не попадает.
+pub mod area;
 mod blast;
 mod furniture;
 mod geometry;

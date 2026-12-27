@@ -13,11 +13,11 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
-const TOUCH_WAIT: u8 = 3;
+pub(super) const TOUCH_WAIT: u8 = 3;
 const PINCH_UNDO: u8 = 18;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Source {
+pub(super) enum Source {
     Pointer(i32),
     Trigger(usize),
 }
@@ -75,10 +75,11 @@ pub(super) struct Stroke {
 impl Editor {
     pub(super) fn end_stroke(&mut self, world: &GameWorld) {
         self.stroke = None;
+        self.area.cancel_drag();
         self.dirty |= self.history.finish(world);
     }
 
-    fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
+    pub(super) fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
         for (cell, kind) in self.history.take_fragments() {
             sparks.wreck(world, cell, kind);
         }
@@ -220,7 +221,13 @@ impl Scene {
         e.end_stroke(&self.world);
         e.panel.cancel();
         let tools = &mut e.panel.tools;
+        if tools.tool() != Tool::Area
+            || matches!(cmd, Command::Brush | Command::Eraser | Command::Hand)
+        {
+            e.area = Default::default();
+        }
         match cmd {
+            Command::Frame => tools.set_tool(Tool::Area as i64),
             Command::Brush => tools.set_tool(Tool::Brush as i64),
             Command::Eraser => tools.set_tool(Tool::Eraser as i64),
             Command::Hand => tools.set_tool(Tool::Hand as i64),
@@ -256,6 +263,7 @@ impl Scene {
     pub(crate) fn cancel_editor_stroke(&mut self) {
         if let Some(editor) = &mut self.editor {
             editor.stroke = None;
+            editor.area.cancel_drag();
             editor.history.cancel(&mut self.world);
         }
     }
@@ -282,6 +290,19 @@ impl Scene {
             }
             return;
         }
+        if tool == Tool::Area {
+            if e.area.dragging() {
+                return;
+            }
+            e.fingers.push((id, at));
+            e.begin_area(
+                Source::Pointer(id),
+                at,
+                id == SECOND,
+                self.device == Device::Touch,
+            );
+            return;
+        }
         if !matches!(tool, Tool::Brush | Tool::Eraser) {
             self.say("Выбери кисть, ластик или руку.");
             return;
@@ -306,12 +327,28 @@ impl Scene {
     pub(crate) fn editor_trigger(&mut self, side: usize, down: bool) {
         let e = self.editor.as_mut().unwrap();
         if !down {
+            let at = e.camera.size() * 0.5;
+            if e.area.dragging() {
+                self.finish_area(Source::Trigger(side), at);
+                return;
+            }
             if e.stroke.is_some_and(|s| s.source == Source::Trigger(side)) {
                 e.end_stroke(&self.world);
             }
             return;
         }
         if e.panel.open || e.stroke.is_some() || !e.fingers.is_empty() {
+            return;
+        }
+        if e.panel.tools.tool() == Tool::Area {
+            if !e.area.dragging() {
+                e.begin_area(
+                    Source::Trigger(side),
+                    e.camera.size() * 0.5,
+                    side == 0,
+                    false,
+                );
+            }
             return;
         }
         if side != 0 || e.panel.tools.tool() != Tool::Eraser {

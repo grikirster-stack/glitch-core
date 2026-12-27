@@ -781,6 +781,7 @@ impl GameWorld {
         let reply = match voice {
             Some(voice) => self.speak_up(voice),
             None => {
+                self.hero.feats.pulsed = true;
                 self.omens.push(Omen::Pulse { at });
                 None
             }

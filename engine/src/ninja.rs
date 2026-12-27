@@ -194,8 +194,7 @@ pub fn draw(canvas: &mut Canvas, figure: &Figure, clan: &Clan) {
     clan.tie(canvas, &pose);
     spell(canvas, head, figure.breath, sparks);
     if figure.aims {
-        let glove = cat::glove(&pose);
-        let (x, y) = (glove.x + glove.w * 0.5, glove.y + glove.h * 0.5);
+        let Vec2 { x, y } = cat::paw(&pose);
         let glint = Rect::new(x - 1.0, y - 1.0, 3.0, 3.0);
         canvas.rect(glint, clan.blade.color());
         if (figure.breath * 12.0) as i64 % 2 == 0 {

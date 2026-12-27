@@ -136,6 +136,11 @@ impl Ear {
             hopped,
             bumped,
             dived,
+            // Об этом скажут импульс, удар, рыбка и пианино.
+            pulsed: _,
+            struck: _,
+            fished: _,
+            sang: _,
         } = hero.feats;
         if unfurled {
             self.hear_wings(true);

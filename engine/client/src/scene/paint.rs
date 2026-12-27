@@ -21,19 +21,17 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{Outfit, Pose},
+    cat::{self, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
-    elytra::Elytra,
     flora::{self, Flora},
     fog, glow, graves, hero,
     inventory::Stack,
     machines::{self, marks, Album, Pen},
     math::Vec2,
-    nap::{self, Kit},
+    nap,
     night::Shadow,
     pixels::Image,
-    props::Net,
     shades, shadow,
     skis::{Ride, Stand},
     sky::Hour,
@@ -707,7 +705,10 @@ impl Scene {
         let (world, space) = (&self.world, self.space());
         let hero = &world.hero;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = self.gait.pose(hero, ride.stance);
+        let pose = Pose {
+            work: world.works_ahead(),
+            ..self.gait.pose(hero, ride.stance)
+        };
         let is_away = hero.is_dead() || self.editor_camera().is_some() || self.is_plumed();
         if !is_away && !self.draw_beast(sketch) {
             // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
@@ -719,14 +720,9 @@ impl Scene {
             }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
             let drawing = (&pose, &mood, &outfit);
-            let kit = Kit {
-                ride,
-                wings: Elytra::of(hero, world.has_wings()),
-                net: Net::of(hero, world.bag.selected_stack().item),
-                floats: hero.floats,
-            };
-            let body = (&self.doze, &kit);
+            let body = (&self.doze, &self.kit(ride));
             nap::draw(sketch, at, body, self.look, drawing);
+            self.draw_dig(sketch, at, cat::paw(&pose));
         }
         pose
     }
@@ -1054,6 +1050,10 @@ impl Canvas<'_> {
                     self.fill(rect, light.on(bytes(*color), material), corner);
                 }
                 Draw::Glow(rect, color) => self.halo(*rect, *color, corner, light),
+                Draw::Cone(corners, color) => {
+                    let color = light.tint(*color, material);
+                    self.shape(&Draw::Cone(*corners, color), corner, bytes);
+                }
                 Draw::Blob(points, color) => {
                     self.blob(points, light.on(bytes(*color), material), corner);
                 }

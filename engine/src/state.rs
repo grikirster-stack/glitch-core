@@ -18,6 +18,15 @@ pub trait State: Sized {
     fn write(&self, out: &mut Vec<u8>);
     /// Прочесть своё и сдвинуть `input` дальше. `None` — байты не от этого типа.
     fn read(input: &mut &[u8]) -> Option<Self>;
+
+    /// Список без длины. Карты мира — сотни тысяч байт, и те пишутся и читаются разом.
+    fn write_list(list: &[Self], out: &mut Vec<u8>) {
+        list.iter().for_each(|item| item.write(out));
+    }
+
+    fn read_list(count: usize, input: &mut &[u8]) -> Option<Vec<Self>> {
+        (0..count).map(|_| Self::read(input)).collect()
+    }
 }
 
 /// Список не длиннее оставшихся байт: испорченная длина не должна просить гигабайты.
@@ -40,6 +49,28 @@ fn read_all<T: State, L: FromIterator<T>>(input: &mut &[u8]) -> Option<L> {
     (0..count).map(|_| T::read(input)).collect()
 }
 
+impl State for u8 {
+    fn write(&self, out: &mut Vec<u8>) {
+        out.push(*self);
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        let (&byte, rest) = input.split_first()?;
+        *input = rest;
+        Some(byte)
+    }
+
+    fn write_list(list: &[Self], out: &mut Vec<u8>) {
+        out.extend_from_slice(list);
+    }
+
+    fn read_list(count: usize, input: &mut &[u8]) -> Option<Vec<Self>> {
+        let (list, rest) = input.split_at_checked(count)?;
+        *input = rest;
+        Some(list.to_vec())
+    }
+}
+
 macro_rules! numbers {
     ($($number:ty)*) => {$(
         impl State for $number {
@@ -56,7 +87,7 @@ macro_rules! numbers {
     )*};
 }
 
-numbers!(u8 i8 u16 i16 u32 i32 u64 i64 f32 f64);
+numbers!(i8 u16 i16 u32 i32 u64 i64 f32 f64);
 
 impl State for usize {
     fn write(&self, out: &mut Vec<u8>) {
@@ -140,32 +171,33 @@ impl<T: State> State for Box<T> {
 
 impl<T: State, const N: usize> State for [T; N] {
     fn write(&self, out: &mut Vec<u8>) {
-        self.iter().for_each(|item| item.write(out));
+        T::write_list(self, out);
     }
 
     fn read(input: &mut &[u8]) -> Option<Self> {
-        let list: Option<Vec<T>> = (0..N).map(|_| T::read(input)).collect();
-        list?.try_into().ok()
+        T::read_list(N, input)?.try_into().ok()
     }
 }
 
 macro_rules! lists {
-    ($($list:ident)*) => {$(
-        impl<T: State> State for $list<T> {
+    ($($list:ty)*) => {$(
+        impl<T: State> State for $list {
             fn write(&self, out: &mut Vec<u8>) {
-                write_all(self.len(), self.iter(), out);
+                (self.len() as u32).write(out);
+                T::write_list(self, out);
             }
 
             fn read(input: &mut &[u8]) -> Option<Self> {
-                read_all(input)
+                let count = count(input)?;
+                T::read_list(count, input).map(Into::into)
             }
         }
     )*};
 }
 
-lists!(Vec VecDeque);
+lists!(Vec<T> Box<[T]>);
 
-impl<T: State> State for Box<[T]> {
+impl<T: State> State for VecDeque<T> {
     fn write(&self, out: &mut Vec<u8>) {
         write_all(self.len(), self.iter(), out);
     }

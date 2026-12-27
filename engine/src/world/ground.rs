@@ -4,7 +4,7 @@ use super::{Cabin, GameWorld, Input, STEP};
 use crate::{
     body::{Space, Walker},
     flora::{self, Fir},
-    hero::{self, Ground, Traits},
+    hero::{self, Ground},
     houses::Ledges,
     math::Vec2,
     room::Room,
@@ -31,8 +31,7 @@ impl GameWorld {
         }
     }
 
-    /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает. Рекорды лыжника считает
-    /// табло.
+    /// Ход котика. Рекорды лыжника считает табло.
     pub(super) fn walk(&mut self, input: Input) {
         self.hold_potion();
         self.hero.recover(&self.traits, STEP);
@@ -42,17 +41,8 @@ impl GameWorld {
             self.tire(input.keys.sprint);
             self.tick_rent(STEP);
         }
-        let digs = input.hands.dig || self.paws.progress > 0.;
-        let traits = Traits {
-            auto_step: self.traits.auto_step && !digs,
-            lives: self.has_spare_life(),
-            gear: self.bag.selected_stack().item.ski_gear(),
-            wings: self.has_wings(),
-            ..self.traits
-        };
         let mut hero = self.hero;
-        hero.hold_feather(&self.space(), STEP);
-        hero.go(&self.space(), self, &traits, input.keys, STEP);
+        self.stride(&mut hero, &input);
         let falls_in = self.hero.ride.is_none() && hero.ride.is_some();
         self.hero = hero;
         if falls_in {

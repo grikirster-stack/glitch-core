@@ -1,0 +1,463 @@
+//! Хозяин мира: собирает ходы и рассылает их.
+
+use crate::{
+    code::{Move, Past, Press},
+    cushion::Cushion,
+    kind,
+    packet::{About, Packet, Refusal},
+    pipe::Pipe,
+    read,
+    squeeze::squeeze,
+    wire::{Post, Traffic, Wire},
+    write, Next, BUILD, CHECK, SEATS, SECOND,
+};
+use mur_glitch_core::{
+    terrain::Biome,
+    world::{Command, Crossing, GameWorld, Guest, Input, Turn},
+};
+use std::{collections::VecDeque, mem::take, net::SocketAddr};
+
+/// Столько шагов тишины — и друг отпускает кнопки, а потом выходит из игры.
+const HUSH: u32 = SECOND;
+const LOST: u32 = 10 * SECOND;
+/// Пакетов за шаг и дел одного друга за ход. Остальные подождут следующего.
+const POST: usize = 256;
+const DEEDS: usize = 16;
+/// Длиннее этого друг ничего не присылает. Самое длинное — расписки из его кошелька.
+const LONGEST: usize = 1 << 18;
+/// Ник не длиннее (`Net.NICK_MAX`).
+const NICK: usize = 16;
+
+/// Где друг сейчас.
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    /// Постучался, но ещё не представился.
+    Knocking,
+    /// С этим ходом входит: ему нужен мир.
+    Entering,
+    Playing,
+}
+
+struct Friend {
+    session: u32,
+    at: SocketAddr,
+    pipe: Pipe,
+    stage: Stage,
+    uid: i64,
+    nick: String,
+    /// Ввод, который ещё не попал в ход, и последний из попавших.
+    waiting: VecDeque<Press>,
+    last: Press,
+    /// Последний из присланных: следующий описывает перемены.
+    heard: Press,
+    cushion: Cushion,
+    deeds: VecDeque<Command>,
+    /// Шагов без его пакетов.
+    silence: u32,
+}
+
+impl Friend {
+    fn new(session: u32, at: SocketAddr) -> Self {
+        Self {
+            session,
+            at,
+            pipe: Pipe::default(),
+            stage: Stage::Knocking,
+            uid: 0,
+            nick: String::new(),
+            waiting: VecDeque::new(),
+            last: Press::default(),
+            heard: Press::default(),
+            cushion: Cushion::default(),
+            deeds: VecDeque::new(),
+            silence: 0,
+        }
+    }
+
+    /// Ввод на этот ход и сколько присланного на него ушло. Опоздал — котик делает то же, что делал.
+    fn act(&mut self) -> (Input, u64) {
+        /// Больше в запасе не держим: это он прислал разом после заминки.
+        const PILE: usize = 8;
+        if self.silence > HUSH {
+            self.last = Press::default();
+        }
+        let Some(mut press) = self.waiting.pop_front() else {
+            self.cushion.starve();
+            return (self.last.into(), 0);
+        };
+        let left = self.waiting.len();
+        let extra = match left {
+            PILE.. => left - 2,
+            _ => self.cushion.spare(left),
+        };
+        self.last = press;
+        for next in self.waiting.drain(..extra) {
+            self.last = next;
+            press = next.with(press);
+        }
+        (press.into(), 1 + extra as u64)
+    }
+
+    /// Разобрать, что он прислал. `None` — такого игра прислать не могла.
+    fn hear(&mut self, checks: &VecDeque<(u64, u64)>) -> Option<Heard> {
+        let mut news = Heard::default();
+        for (kind, body) in self.pipe.heard(LONGEST)? {
+            match kind {
+                kind::HELLO if self.stage == Stage::Knocking => news.hello = Some(read(&body)?),
+                _ if self.stage != Stage::Playing => return None,
+                kind::INPUT => {
+                    let (&changed, mut body) = body.split_first().unwrap_or((&0, &[]));
+                    self.heard = Press::read_after(self.heard, changed, &mut body)?;
+                    self.waiting.push_back(self.heard);
+                }
+                kind::DEED => self.deeds.push_back(read(&body)?),
+                kind::DIGEST => {
+                    let (turn, digest) = read::<(u64, u64)>(&body)?;
+                    news.is_astray |= checks.iter().any(|&(at, own)| at == turn && own != digest);
+                }
+                _ => return None,
+            }
+        }
+        Some(news)
+    }
+}
+
+#[derive(Default)]
+struct Heard {
+    hello: Option<Guest>,
+    /// Его мир разошёлся с этим.
+    is_astray: bool,
+}
+
+pub struct Host {
+    post: Post,
+    about: About,
+    friends: Vec<Friend>,
+    /// Номера профилей по местам. Хозяин мира на нулевом.
+    seats: Vec<i64>,
+    crossings: Vec<Crossing>,
+    past: Past,
+    /// Сколько ходов сыграно.
+    turn: u64,
+    ready: Option<Turn>,
+    /// Числа этого мира на последних сверках.
+    checks: VecDeque<(u64, u64)>,
+    /// Кому послать мир заново.
+    astray: Vec<u32>,
+    repairs: u32,
+}
+
+impl Host {
+    /// Открыть мир на этом проводе. `title` — его название, `host` — ник хозяина. Сам мир перед этим
+    /// открывают друзьям: `GameWorld::open_to_friends`.
+    pub fn new(wire: Box<dyn Wire>, title: &str, host: &str) -> Self {
+        Self {
+            post: Post::new(wire),
+            about: About {
+                title: title.into(),
+                host: polite(host, &[]),
+                biome: Biome::Meadow,
+                day: 1,
+                players: 1,
+                seats: SEATS as u8,
+            },
+            friends: Vec::new(),
+            seats: vec![0],
+            crossings: Vec::new(),
+            past: Past::alone(),
+            turn: 0,
+            ready: None,
+            checks: VecDeque::new(),
+            astray: Vec::new(),
+            repairs: 0,
+        }
+    }
+
+    /// Собрать ход и разослать его.
+    pub fn step(&mut self, input: Input, deeds: Vec<Command>, unix: i64) {
+        self.listen();
+        self.hear();
+        let lost = |friend: &Friend| friend.silence > LOST;
+        for i in (0..self.friends.len()).rev() {
+            self.friends[i].silence += 1;
+            if lost(&self.friends[i]) {
+                self.dismiss(i);
+            }
+        }
+        self.gather(input, deeds, unix);
+        for friend in &mut self.friends {
+            let (at, session) = (friend.at, friend.session);
+            friend.pipe.step(|ack, from, bytes| {
+                let packet = Packet::Data {
+                    session,
+                    ack,
+                    from,
+                    bytes,
+                };
+                self.post.send(at, &packet);
+            });
+        }
+    }
+
+    fn listen(&mut self) {
+        for _ in 0..POST {
+            let Some((from, packet)) = self.post.receive() else {
+                break;
+            };
+            let Some(packet) = Packet::unpack(&packet) else {
+                continue;
+            };
+            let known = |session| {
+                let mut friends = self.friends.iter();
+                friends.position(|friend| friend.session == session)
+            };
+            match packet {
+                Packet::Ask => {
+                    let here = Packet::Here {
+                        build: BUILD,
+                        about: Some(self.about.clone()),
+                    };
+                    self.post.send(from, &here);
+                }
+                Packet::Knock { session, build } if known(session).is_none() => {
+                    let seated = self.friends.len() + 1;
+                    let why = match () {
+                        () if build != BUILD => Refusal::Build,
+                        () if seated >= SEATS => Refusal::Full,
+                        () => {
+                            self.friends.push(Friend::new(session, from));
+                            continue;
+                        }
+                    };
+                    self.post.send(from, &Packet::No { session, why });
+                }
+                Packet::Data {
+                    session,
+                    ack,
+                    from: place,
+                    bytes,
+                } => {
+                    let Some(i) = known(session) else {
+                        let why = Refusal::Gone;
+                        self.post.send(from, &Packet::No { session, why });
+                        continue;
+                    };
+                    let friend = &mut self.friends[i];
+                    // Телефон мог перейти на другую сеть, а игра продолжается.
+                    (friend.at, friend.silence) = (from, 0);
+                    friend.pipe.accept(ack, place, bytes);
+                }
+                Packet::Bye { session } => {
+                    if let Some(i) = known(session) {
+                        self.dismiss(i);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn hear(&mut self) {
+        for i in (0..self.friends.len()).rev() {
+            let friend = &mut self.friends[i];
+            let Some(news) = friend.hear(&self.checks) else {
+                self.dismiss(i);
+                continue;
+            };
+            if news.is_astray {
+                self.astray.push(friend.session);
+                self.repairs += 1;
+            }
+            if let Some(guest) = news.hello {
+                self.welcome(i, guest);
+            }
+        }
+    }
+
+    /// Друг представился: он войдёт с этим ходом.
+    fn welcome(&mut self, i: usize, mut guest: Guest) {
+        let uid = guest.uid;
+        let mut friends = self.friends.iter();
+        let why = match friends.position(|friend| uid != 0 && friend.uid == uid) {
+            // Он же вернулся после обрыва, а прежняя связь ещё не остыла.
+            Some(twin) if self.friends[twin].silence > HUSH => {
+                self.dismiss(twin);
+                return self.welcome(i - usize::from(twin < i), guest);
+            }
+            Some(_) => Refusal::Same,
+            // Нулевой номер у хозяина мира.
+            None if uid == 0 => Refusal::Gone,
+            None => {
+                let own = [self.about.host.as_str()].into_iter();
+                let friends = self.friends.iter().map(|friend| friend.nick.as_str());
+                let nick = polite(&guest.sower.nick, &own.chain(friends).collect::<Vec<_>>());
+                guest.sower.nick.clone_from(&nick);
+                self.crossings.push(Crossing::Join(guest.into()));
+                self.seats.push(uid);
+                let friend = &mut self.friends[i];
+                (friend.uid, friend.nick, friend.stage) = (uid, nick, Stage::Entering);
+                return;
+            }
+        };
+        let Friend { session, at, .. } = self.friends.remove(i);
+        self.post.send(at, &Packet::No { session, why });
+    }
+
+    /// Друг вышел или пропал.
+    fn dismiss(&mut self, i: usize) {
+        let uid = self.friends.remove(i).uid;
+        if let Some(seat) = self.seats.iter().skip(1).position(|&seat| seat == uid) {
+            self.seats.remove(seat + 1);
+            self.crossings.push(Crossing::Part(uid));
+        }
+    }
+
+    /// Собрать ход из того, что прислали к этому шагу.
+    fn gather(&mut self, input: Input, deeds: Vec<Command>, unix: i64) {
+        let (mut inputs, mut eaten) = (vec![input], vec![0]);
+        let mut deeds: Vec<_> = deeds.into_iter().map(|deed| (0, deed)).collect();
+        for (seat, &uid) in self.seats.iter().enumerate().skip(1) {
+            let mut friends = self.friends.iter_mut();
+            let friend = friends.find(|friend| friend.uid == uid);
+            let friend = friend.expect("место занимает только тот, с кем есть связь");
+            let (input, count) = friend.act();
+            inputs.push(input);
+            eaten.push(count);
+            let now = friend.deeds.len().min(DEEDS);
+            deeds.extend(friend.deeds.drain(..now).map(|deed| (seat, deed)));
+        }
+        let turn = Turn {
+            unix,
+            crossings: take(&mut self.crossings),
+            inputs,
+            deeds,
+        };
+        let mut past = self.past.clone();
+        let bytes = self.past.encode(&turn, &eaten);
+        let friends = self.friends.iter_mut();
+        for friend in friends.filter(|friend| friend.stage == Stage::Playing) {
+            friend.pipe.tell(kind::TURN, &bytes);
+        }
+        // Играем то же, что разослали: прицел в дороге округлился.
+        let Move { turn, .. } = past.decode(&bytes).expect("свой ход читается");
+        self.ready = Some(turn);
+    }
+
+    pub fn due(&mut self) -> Option<Next> {
+        self.ready.take().map(Next::Turn)
+    }
+
+    /// Ход сыгран. Кто с ним вошёл или разошёлся с остальными, получит этот мир.
+    pub fn played(&mut self, world: &mut GameWorld) {
+        self.turn += 1;
+        self.about.biome = world.land.biome;
+        self.about.day = world.clock.day;
+        self.about.players = self.seats.len() as u8;
+        let astray = take(&mut self.astray);
+        let wants = |friend: &&mut Friend| {
+            friend.stage == Stage::Entering || astray.contains(&friend.session)
+        };
+        let friends: Vec<_> = self.friends.iter_mut().filter(wants).collect();
+        if !friends.is_empty() {
+            world.share_turn();
+            let mut body = write(&(self.turn, self.past.clone()));
+            body.extend(squeeze(&world.snapshot()));
+            for friend in friends {
+                friend.stage = Stage::Playing;
+                friend.pipe.tell(kind::WORLD, &body);
+            }
+        }
+        if self.turn.is_multiple_of(CHECK) && !self.friends.is_empty() {
+            world.share_turn();
+            self.checks.push_back((self.turn, world.digest()));
+            if self.checks.len() > 4 {
+                self.checks.pop_front();
+            }
+        }
+    }
+
+    /// Закрыть мир: друзья узнают об этом сразу.
+    pub fn close(&mut self) {
+        for i in (0..self.friends.len()).rev() {
+            let Friend { session, at, .. } = self.friends[i];
+            // Пакет может и потеряться.
+            for _ in 0..3 {
+                self.post.send(at, &Packet::Bye { session });
+            }
+            self.dismiss(i);
+        }
+    }
+
+    /// Сколько раз мир кого-то из друзей разошёлся с этим и получил свежий снимок. Это ошибка ядра.
+    pub fn repairs(&self) -> u32 {
+        self.repairs
+    }
+
+    pub fn traffic(&self) -> Traffic {
+        self.post.traffic
+    }
+}
+
+/// Ник, который можно показать всем. Занятый получает номер (`Net.unique_nick`).
+fn polite(nick: &str, taken: &[&str]) -> String {
+    let fits = |&letter: &char| letter.is_alphanumeric() || " _-.".contains(letter);
+    let nick: String = nick.chars().filter(fits).take(NICK).collect();
+    let nick = match nick.trim() {
+        "" => "Котик",
+        nick => nick,
+    };
+    let numbered = (2..).map(|number| {
+        let tail = format!(" {number}");
+        let head: String = nick.chars().take(NICK - tail.len()).collect();
+        format!("{}{tail}", head.trim_end())
+    });
+    let is_free = |nick: &String| {
+        let mut taken = taken.iter();
+        !taken.any(|other| other.to_lowercase() == nick.to_lowercase())
+    };
+    let mut nicks = [nick.to_owned()].into_iter().chain(numbered);
+    nicks.find(is_free).expect("номера не кончатся")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nicks_are_clean_and_different() {
+        assert_eq!(polite("  Тимка \n<b>", &["Мура"]), "Тимка b");
+        assert_eq!(polite("🐈", &[]), "Котик");
+        assert_eq!(polite("мура", &["Мура", "Мура 2"]), "мура 3");
+        let long = "Котик-Великолепный";
+        assert_eq!(polite(long, &[]), "Котик-Великолепн");
+        assert_eq!(polite(long, &["Котик-Великолепн"]), "Котик-Великоле 2");
+    }
+
+    #[test]
+    fn late_input_repeats_and_a_pile_is_merged() {
+        let press = |held| {
+            let mut input = Input::default();
+            (input.keys.right, input.keys.jump) = (held & 1 != 0, held & 2 != 0);
+            Press::from(&input)
+        };
+        let mut friend = Friend::new(1, ([10, 0, 0, 1], 1).into());
+        friend.waiting.extend([press(1), press(3)]);
+        let keys = |friend: &mut Friend| {
+            let (input, eaten) = friend.act();
+            (input.keys.right, input.keys.jump, eaten)
+        };
+        assert_eq!(keys(&mut friend), (true, false, 1));
+        assert_eq!(keys(&mut friend), (true, true, 1));
+        assert_eq!(keys(&mut friend), (true, true, 0));
+        // Прыжок в куче не потерялся, но и не залип.
+        friend.waiting.push_back(press(2));
+        friend.waiting.extend([press(0); 12]);
+        assert_eq!(keys(&mut friend), (false, true, 11));
+        assert_eq!(keys(&mut friend), (false, false, 1));
+        // Секунда тишины — и он стоит.
+        friend.waiting.clear();
+        friend.last = press(1);
+        friend.silence = HUSH + 1;
+        assert_eq!(keys(&mut friend), (false, false, 0));
+    }
+}

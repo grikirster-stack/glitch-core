@@ -521,8 +521,16 @@ impl GameWorld {
         Some(Notice::Returned(gear))
     }
 
-    /// Сделать вещь лапками, а в мастерской — просто взять. `None` — рецепт ещё закрыт.
+    /// Сделать вещь лапками, а в мастерской — просто взять. `None` — рецепт ещё закрыт или в списке
+    /// такого нет.
     pub fn craft(&mut self, line: Line) -> Option<Notice> {
+        let is_listed = match line {
+            Line::Recipe(number) => number < self.catalog.recipes().len(),
+            Line::Free(_) => self.is_workshop(),
+        };
+        if !is_listed {
+            return None;
+        }
         let (item, count) = line.output(&self.catalog);
         let Line::Recipe(number) = line else {
             // Под ноги мастерская не сыплет: вещей там сколько угодно.

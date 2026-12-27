@@ -227,6 +227,12 @@ pub struct Feats {
     pub bumped: bool,
     /// Ящерица нырнула в песок.
     pub dived: bool,
+    /// Выпустил импульс, получил удар, поймал рыбку и сыграл на пианино: мордочка отвечает на
+    /// каждое по-своему.
+    pub pulsed: bool,
+    pub struck: bool,
+    pub fished: bool,
+    pub sang: bool,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -896,7 +902,12 @@ impl Hero {
         space.tile_at(self.position) == tile
     }
 
-    fn head_in_water(&self, space: &Space) -> bool {
+    /// Вокруг котика вода.
+    pub fn is_in_water(&self, space: &Space) -> bool {
+        self.in_tile(space, Tile::WATER)
+    }
+
+    pub fn head_in_water(&self, space: &Space) -> bool {
         self.head_in(space, Tile::WATER)
     }
 
@@ -1109,6 +1120,7 @@ impl Hero {
         // Ушиб при приземлении ход не прерывает.
         if cause != Hurt::Fall {
             self.stun = HIT_STUN;
+            self.feats.struck = true;
         }
     }
 

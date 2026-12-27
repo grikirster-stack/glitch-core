@@ -224,6 +224,16 @@ impl Key {
 }
 
 impl GameWorld {
+    /// Лапка вытянута вперёд: котик чинит, разбирает или копает перед собой. К клетке за спиной луч
+    /// тянется назад, а лапка опущена (`Player._works_ahead`).
+    pub fn works_ahead(&self) -> bool {
+        let is_ahead = |(cell, _)| {
+            let ahead = center(cell).x() - self.hero.position.x();
+            ahead * f64::from(self.hero.facing) > -4.0
+        };
+        self.key.progress() > 0.0 || self.paws.digs().is_some_and(is_ahead)
+    }
+
     /// Кому достанется E: гондоле рядом, двери домика или котолёта, потом тому, на что показывает
     /// `aim`, а если там ничего нет — ближайшему. В комнате — её двери, вещам и хозяину.
     pub fn target(&self, aim: Cell) -> Option<Target> {
@@ -760,6 +770,7 @@ impl GameWorld {
             }
             Kind::Piano => {
                 self.play_note(i);
+                self.hero.feats.sang = true;
                 return Some(Reply::Switched(cell));
             }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,

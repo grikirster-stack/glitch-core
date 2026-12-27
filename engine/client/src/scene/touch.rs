@@ -590,9 +590,12 @@ impl Scene {
             }
             _ => (cell.x, cell.y),
         };
-        let paws = &self.world.paws;
-        let digs = !builds && (paws.target == Some(cell) || matches!(goal, Goal::Plant(_)));
-        let (x, y) = self.mark(canvas, cell, color, if digs { paws.progress } else { 0. });
+        // Сколько раскопано, видно в самом мире, а у ствола полосы там нет.
+        let done = match goal {
+            Goal::Plant(_) if !builds => self.world.paws.progress,
+            _ => 0.,
+        };
+        let (x, y) = self.mark(canvas, cell, color, done);
         canvas.border(x - 1, y - 1, SIZE + 2, SIZE + 2, color);
         if let Some(dir) = paw.turn {
             let building = self.world.building_at(Cell {
