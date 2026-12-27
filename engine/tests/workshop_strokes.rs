@@ -139,7 +139,12 @@ fn building_protects_its_back_and_the_game_ignores_the_editor() {
 #[test]
 fn erasing_a_terminal_and_undoing_it_survive_a_world_save() {
     let (mut w, tools, mut h) = workshop();
-    let terminal = *w.land.terminals.iter().find(|t| t.chapter == 1).unwrap();
+    let terminal = *w
+        .land
+        .terminals
+        .iter()
+        .find(|t| t.chapter == Some(1))
+        .unwrap();
     let Cell { x, y } = terminal.cell;
     let chapters = |w: &GameWorld| {
         w.save()

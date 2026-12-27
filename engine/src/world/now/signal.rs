@@ -52,7 +52,7 @@ fn is_burner(building: &Building) -> bool {
 
 impl GameWorld {
     /// Счётчик из раздела игры, у которого в ядре нет своего поля.
-    fn tally(&self, key: &str) -> i64 {
+    pub(in crate::world) fn tally(&self, key: &str) -> i64 {
         let game = self.rest.get("game");
         game.map_or(0, |game| game.int(key, 0))
     }
@@ -145,7 +145,11 @@ impl GameWorld {
                 let card = Card::new("Накопай руды", Item::COAL, Some(middle(Cell { x, y })));
                 card.counted(self.tally("stats_ore") as u32, FREE_ORE_NEED as u32)
             }
-            3 => Card::new("Переживи ночь", Item::LAMP, camp),
+            3 => {
+                let (need, been) = (FREE_NIGHTS_NEED, self.tally("nights_survived"));
+                let card = Card::new("Переживи ночь", Item::LAMP, camp);
+                card.counted(been.min(need.into()) as u32, need as u32)
+            }
             4 => arcs("Зажги шесть дуг"),
             _ => arcs("Пошли сигнал"),
         }
@@ -234,9 +238,18 @@ impl GameWorld {
         Card::new(text, item, None)
     }
 
-    /// Сигнал ушёл: зажечь маяк цветом, которого ещё не было, а были все — дожить до рассвета.
-    /// К терминалам карточка не зовёт: читать их здесь ещё нельзя.
+    /// Сигнал ушёл: прочесть терминалы, потом зажечь маяк цветом, которого ещё не было, а были
+    /// все — дожить до рассвета.
     fn beacon_card(&mut self) -> Card {
+        let away = |at: &Vec2| at.distance_squared_to(self.hero.position);
+        let terminals = self.land.terminals.iter();
+        let terminals = terminals.map(|terminal| middle(terminal.cell));
+        if let Some(at) = terminals.min_by(|a, b| away(a).total_cmp(&away(b))) {
+            let done = self.tally("tasks_done").max(0) as u32;
+            let all = done + self.land.terminals.len() as u32;
+            let card = Card::new("Прочитай терминал", Item::NONE, Some(at));
+            return card.counted(done, all);
+        }
         let mut beacons: Vec<Vec2> = Vec::new();
         for building in &self.buildings {
             if let Work::Pharos(pharos) = &building.work {

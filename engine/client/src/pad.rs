@@ -39,6 +39,8 @@ pub(crate) enum Key {
     Take,
     Pulse,
     Bag,
+    /// Журнал.
+    Diary,
     /// Пауза.
     Menu,
     /// Взлететь или опуститься в мастерской.
@@ -46,7 +48,7 @@ pub(crate) enum Key {
 }
 
 impl Key {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Jump,
         Self::Run,
         Self::Use,
@@ -54,6 +56,7 @@ impl Key {
         Self::Take,
         Self::Pulse,
         Self::Bag,
+        Self::Diary,
         Self::Menu,
         Self::Fly,
     ];
@@ -142,7 +145,8 @@ impl Pad {
             Key::Build => build,
             Key::Take => take,
             Key::Bag => bag,
-            Key::Menu => round(bag.x - step, bag.y, small),
+            Key::Diary => round(bag.x - step, bag.y, small),
+            Key::Menu => round(bag.x - 2 * step, bag.y, small),
             Key::Pulse => round(bag.x, bag.y + step, small),
             Key::Fly => round(bag.x - step, bag.y + step, small),
         });
@@ -326,6 +330,17 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
             ".##...##.",
             ".##...##.",
             ".#######.",
+        ],
+        // Раскрытая книжка.
+        Key::Diary => &[
+            ".####.####.",
+            "#....#....#",
+            "#.##.#.##.#",
+            "#....#....#",
+            "#.##.#.##.#",
+            "#....#....#",
+            "#####.#####",
+            ".....#.....",
         ],
         // Две полосы.
         Key::Menu => &[

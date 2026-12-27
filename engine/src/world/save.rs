@@ -93,23 +93,8 @@ impl GameWorld {
         let mut voyage = section("voyage");
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);
+        tree.set("tech", self.diary.save());
         tree
-    }
-
-    pub(crate) fn terminal_chapters(&self, file: &mut Variant) -> Variant {
-        let mut entries = match file.take("terminal_chapters") {
-            Variant::Dictionary(d) => d.0,
-            _ => Vec::new(),
-        };
-        for t in &self.land.terminals {
-            let key: Variant = t.cell.into();
-            if let Some((_, chapter)) = entries.iter_mut().find(|(k, _)| *k == key) {
-                *chapter = t.chapter.into();
-            } else {
-                entries.push((key, t.chapter.into()));
-            }
-        }
-        Variant::Dictionary(Dictionary(entries))
     }
 
     fn save_land(&self, mut file: Variant) -> Variant {
@@ -121,9 +106,9 @@ impl GameWorld {
         let city = if land.city.is_some() { CITY_LAYOUT } else { 0 };
         let queue = self.cells.water_queue().iter().map(|&i| i as i32);
         let surface = land.surface.iter().map(|&row| row.into());
-        // World хранит главы отдельно от списка действующих терминалов.
-        // Даже после стирания блока остаётся привязка главы к клетке.
-        let chapters = self.terminal_chapters(&mut file);
+        let chapters = land.chapters.iter();
+        let chapters = chapters.map(|&(cell, chapter)| (cell.into(), chapter.into()));
+        let chapters = chapters.collect();
         file.set("w", WIDTH as i64);
         file.set("h", HEIGHT as i64);
         file.set("village_mode", super::village_mode(place));
@@ -138,7 +123,10 @@ impl GameWorld {
         file.set("sheath", self.save_backs());
         file.set("surface", surface.collect::<Vec<i32>>());
         file.set("terminals", list(land.terminals.iter().map(|t| t.cell)));
-        file.set("terminal_chapters", chapters);
+        file.set(
+            "terminal_chapters",
+            Variant::Dictionary(Dictionary(chapters)),
+        );
         file.set("vents", list(land.vents.iter().copied()));
         file.set("beacon_cell", land.camp);
         let mut cable = file.take("cable");

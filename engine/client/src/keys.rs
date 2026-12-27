@@ -21,7 +21,7 @@ fn button(key: &str) -> Option<&'static str> {
         "S" => "↓",
         "A" => "←",
         "D" => "→",
-        "M" => "Start",
+        "M" | "J" => "Start",
         "пробел" | "Пробел" | "Enter" => "A",
         "ЛКМ" => "RT",
         "ПКМ" => "LT",
@@ -68,6 +68,10 @@ impl Labels {
 
     /// Строка с нынешними подписями. Латинские E, X или Q в русских словах — всегда клавиши.
     pub fn line(&self, words: &str) -> String {
+        if self.device == Device::Touch {
+            // Остальные клавиши на экране подписаны теми же буквами или их там нет.
+            return words.replace(" (J)", " — кнопка «журнал»");
+        }
         let is_key = |ch: char| ch.is_alphanumeric() || ch == '+';
         let mut line = String::new();
         let mut rest = words;
@@ -125,5 +129,12 @@ mod tests {
         assert_eq!([keys.key("E"), keys.key("W")], ["X", "W"]);
         let touch = labels(Device::Touch, swapped);
         assert_eq!(touch.line("Маяк. E - прожектор"), "Маяк. E - прожектор");
+        let page = "Письмо из Снега: кусочек 1 из 3";
+        assert_eq!(
+            touch.line(&format!("{page} (J)")),
+            format!("{page} — кнопка «журнал»")
+        );
+        let pad = labels(Device::Gamepad, "{}");
+        assert_eq!(pad.line(&format!("{page} (J)")), format!("{page} (Start)"));
     }
 }

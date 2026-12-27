@@ -3,6 +3,7 @@
 //! в `bag/draw.rs`.
 mod board;
 mod draw;
+mod journal;
 mod orders;
 mod pause;
 mod progress;
@@ -25,6 +26,7 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
+pub(super) use journal::Journal;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
@@ -269,7 +271,7 @@ impl Window {
 impl Scene {
     pub fn has_window(&self) -> bool {
         let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
-        self.window.open || other || self.is_paused()
+        self.window.open || other || self.journal.is_some() || self.is_paused()
     }
 
     fn plan(&self) -> &'static Plan {
@@ -394,6 +396,7 @@ impl Scene {
 
     pub fn close_window(&mut self) {
         (self.sample, self.board, self.lookout) = (None, None, None);
+        self.journal = None;
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -466,6 +469,8 @@ impl Scene {
             self.press_board();
         } else if self.lookout.is_some() {
             self.press_telescope();
+        } else if self.journal.is_some() {
+            self.press_journal();
         } else {
             self.press_bag(at, second, quick);
         }
@@ -588,6 +593,7 @@ impl Scene {
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
         self.slide_sample();
+        self.slide_journal();
         let step = self.plan().step;
         if let Some((start, turned)) = &mut self.window.drag {
             let rows = (*start - at.1) / step;
@@ -599,6 +605,7 @@ impl Scene {
     /// Палец отпустили. Если он не листал список, это нажатие на строку.
     pub fn release_window(&mut self) {
         self.release_sample();
+        self.release_journal();
         let Some((start, turned)) = self.window.drag.take() else {
             return;
         };
@@ -612,6 +619,9 @@ impl Scene {
         if self.sample.is_some() {
             self.scroll_sample(rows);
             return;
+        }
+        if self.journal.is_some() {
+            return self.scroll_journal(rows);
         }
         if !self.window.open {
             return;

@@ -8,10 +8,6 @@ use crate::{
 };
 use alloc::{format, string::String, vec::Vec};
 
-/// Листки Первой семёрки лежат в журнале после глав дневника: край за краем, по столько на письмо
-/// (scripts/core/seven_letters.gd). В Мурграде письма нет.
-const FIRST_PAGE: i64 = 9;
-const PARTS: i64 = 3;
 /// Чьё письмо у каждого места в кругу семёрки (`RollCall.VOICES`).
 const SEATS: [Biome; 7] = [
     Biome::Hell,
@@ -56,13 +52,9 @@ impl GameWorld {
         been || next(voyage.frontier()) == Some(to)
     }
 
-    /// Сложено ли письмо из этого края.
+    /// Сложено ли письмо из этого края. В Мурграде письма нет.
     fn has_letter(&self, from: Biome) -> bool {
-        let journal = self.rest.get("tech");
-        let pages = journal.map_or(&[][..], |journal| journal.list("read_chapters"));
-        let first = FIRST_PAGE + (place(from) as i64 - 1) * PARTS;
-        let read = |page| pages.iter().any(|known| known.as_int() == Some(page));
-        (first..first + PARTS).all(read)
+        self.diary.is_whole(place(from) as u8 - 1)
     }
 
     /// Что письма рассказали о Мурре: это теперь видно и на рисунке.

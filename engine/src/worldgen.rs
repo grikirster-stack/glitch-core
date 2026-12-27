@@ -111,7 +111,8 @@ pub struct Sign {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Terminal {
     pub cell: Cell,
-    pub chapter: u8,
+    /// Нет её только у терминала, который поставили в редакторе карты.
+    pub chapter: Option<u8>,
 }
 
 pub struct World {
@@ -123,7 +124,10 @@ pub struct World {
     pub tree_spots: Vec<u16>,
     pub lore: Lore,
     pub ruins: Vec<Ruin>,
+    /// Терминалы, которых ещё не читали.
     pub terminals: Vec<Terminal>,
+    /// Где какая глава. Прочитанные терминалы отсюда не уходят.
+    pub chapters: Vec<(Cell, u8)>,
     /// В порядке постройки, в клетке не больше одной.
     pub machines: Vec<(Cell, Machine)>,
     /// Канаты между опорами и опоры, у которых ждут гондолы.
@@ -221,6 +225,7 @@ impl World {
             lore: Lore::generate(home_seed, seed),
             ruins: Vec::new(),
             terminals: Vec::new(),
+            chapters: Vec::new(),
             machines: Vec::new(),
             cables: Vec::new(),
             cabins: Vec::new(),
@@ -252,6 +257,9 @@ impl World {
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);
         world.place_camp();
+        let terminals = world.terminals.iter();
+        let chapters = terminals.filter_map(|terminal| Some((terminal.cell, terminal.chapter?)));
+        world.chapters = chapters.collect();
         world.place_vents(&mut rng);
         world.rng_state = rng.state();
         world.place_village();

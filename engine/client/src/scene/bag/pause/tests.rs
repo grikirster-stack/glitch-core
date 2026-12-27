@@ -148,13 +148,23 @@ fn the_world_waits_under_the_menu() {
     assert_eq!(player.page(), None);
     assert_eq!(player.scene().world.hero.position.y, y);
     player.push(PadButton::Start);
-    player.push(PadButton::Down);
+    for _ in 0..2 {
+        player.push(PadButton::Down);
+    }
     player.push(PadButton::A);
     assert_eq!(player.page(), Some(Page::Help(0)));
     player.push(PadButton::B);
     assert_eq!(player.page(), Some(Page::Menu));
     player.push(PadButton::Start);
     assert!(player.page().is_none());
+
+    // Своей кнопки у журнала на геймпаде нет: он в меню. B закрывает его в игру.
+    player.push(PadButton::Start);
+    player.push(PadButton::Down);
+    player.push(PadButton::A);
+    assert!(player.page().is_none() && player.scene().journal.is_some());
+    player.push(PadButton::B);
+    assert!(!player.scene().has_window());
 
     player.press(Action::Close);
     player.click("Выход из игры");
@@ -582,7 +592,7 @@ fn play_map_never_replaces_a_file_claimed_while_the_workshop_was_open() {
     let reserved = p.app.file.clone();
     std::fs::write(&reserved, b"other").unwrap();
     p.push(PadButton::Start);
-    for _ in 0..3 {
+    for _ in 0..4 {
         p.push(PadButton::Down);
     }
     p.push(PadButton::A);

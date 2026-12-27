@@ -277,10 +277,6 @@ impl Draft {
 
     fn drop_terminal(&mut self, world: &mut GameWorld, c: Cell) {
         if let Some(i) = world.land.terminals.iter().position(|t| t.cell == c) {
-            let mut file = world.rest.take("world");
-            let chapters = world.terminal_chapters(&mut file);
-            file.set("terminal_chapters", chapters);
-            world.rest.set("world", file);
             self.step.terminals.push(world.land.terminals.remove(i));
         }
     }

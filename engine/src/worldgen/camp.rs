@@ -32,7 +32,7 @@ impl World {
             self.set(x, y, TERMINAL);
             self.terminals.push(Terminal {
                 cell: Cell { x, y },
-                chapter: chapter as u8,
+                chapter: Some(chapter as u8),
             });
         }
         for dx in [3, 11] {
