@@ -38,7 +38,7 @@ const HOME_ONLY: Array = [
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
 	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
 	"mp_yard_neighbour", "mp_yard_play", "mp_knock", "mp_knock_server", "mp_roll_call", "mp_roll_call_server",
-	"mp_paw", "mp_paw_server", "mp_home_grove"]
+	"mp_paw", "mp_paw_server", "mp_home_grove", "mp_story", "mp_story_server"]
 ## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
 const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]
 
@@ -157,6 +157,12 @@ const MP_REGISTRY: Dictionary = {
 	"mp_paw_server": {"file": "mp_paw.gd", "title": "сеть: лапа у озера на выделенном сервере", "clients": 1,
 		"dedicated": true, "timeout_ms": 180000,
 		"desc": "то же без героя у хоста: звёздочка падает, пока на улице есть хоть кто-то, оба имени даёт клиент"},
+	"mp_story": {"file": "mp_story.gd", "title": "сеть: сюжет подряд вдвоём — от первого стука до песни котёнка", "clients": 1,
+		"timeout_ms": 420000,
+		"desc": "хозяин мира и гость проходят всю историю вместе: на стук отвечает гость, дневник читает хозяин, утром росток у каждого; имя роще даёт гость; семь краёв подряд, письма читают по очереди; ещё шесть имён по очереди и сон Гостя у каждого; сигнал шлёт гость — семеро, песня котёнка, восьмой — оба котика; гость ушёл и вернулся, хозяин поднял игру из файла — после каждой главы история у обоих одна"},
+	"mp_story_server": {"file": "mp_story.gd", "title": "сеть: сюжет подряд на выделенном сервере — двое гостей", "clients": 2,
+		"dedicated": true, "timeout_ms": 420000,
+		"desc": "то же без хозяина мира: всё делают двое гостей, а письма приносят облёты планеты — семь облётов, семь писем, восьмой нового не приносит"},
 	"mp_yard_neighbour": {"file": "mp_yard_neighbour.gd", "title": "сеть: Пушок-сосед и колокольчик — задание мира считает хост", "clients": 1, "timeout_ms": 120000,
 		"desc": "Пушок и колокольчик у клиента там же; E клиента у Пушка (InvOp.TALK, номер соседа) — у хоста задание «попросил яблочко», у клиента облачко и строка с его именем, метка — из пакета GLOBAL; яблоко в рюкзаке героя клиента — «?»; E — яблоко уходит, рыбки в кошелёк клиента, задание выполнено и у клиента; E у колокольчика — качается у клиента и у хоста, Пушок зовёт к себе"},
 	"mp_yard_play": {"file": "mp_yard_play.gd", "title": "сеть: двор у Большого дерева — батут, лужа и яблоня у клиента те же, рыбку и яблоки считает хост", "clients": 1, "timeout_ms": 120000,
@@ -466,6 +472,8 @@ const MP_SECONDS: Dictionary = {
 	"mp_roll_call_server": 35,
 	"mp_paw": 40,
 	"mp_paw_server": 35,
+	"mp_story": 110,
+	"mp_story_server": 80,
 	"mp_cauldron": 30,
 	"mp_clockwork": 30,
 	"mp_death": 30,
