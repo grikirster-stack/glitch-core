@@ -30,7 +30,7 @@ pub(super) struct Stroke {
 impl Editor {
     pub(super) fn end_stroke(&mut self, world: &GameWorld) {
         self.stroke = None;
-        self.history.finish(world);
+        self.dirty |= self.history.finish(world);
     }
 
     fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
@@ -77,15 +77,18 @@ impl Scene {
             Command::Smaller => tools.step_size(-1),
             Command::Larger => tools.step_size(1),
             Command::Undo => {
-                if !e.history.undo(&mut self.world) {
+                if e.history.undo(&mut self.world) {
+                    e.dirty = true;
+                } else {
                     self.say("Отменять нечего.");
                 }
             }
             Command::Redo => {
-                if !e.history.redo(&mut self.world) {
-                    self.say("Повторять нечего.");
-                } else {
+                if e.history.redo(&mut self.world) {
+                    e.dirty = true;
                     e.fragments(&self.world, &mut self.sparks);
+                } else {
+                    self.say("Повторять нечего.");
                 }
             }
         }
