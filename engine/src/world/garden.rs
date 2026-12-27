@@ -3,9 +3,11 @@
 
 use super::{
     plant::{self, Plant, Stage},
+    touch::BOX,
     Denial, GameWorld, STEP,
 };
 use crate::{
+    body::center,
     catalog::{
         balance::{CREATIVE_CHOP, SQUIRREL_GIFT, SQUIRREL_REST},
         Item,
@@ -111,7 +113,31 @@ impl GameWorld {
         here.min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 
-    /// Растение, до которого котик дотянется клавишей E: ближайшее.
+    /// Растение, которому достанется клавиша E (`Player.plant_for_e`): сначала то, с которого есть
+    /// что взять, из таких — то, на которое показывает `aim`, и только потом ближнее к лапе.
+    pub fn plant_for(&self, aim: Cell) -> Option<usize> {
+        let shown = (aim.x >= 0).then(|| center((aim.x, aim.y)));
+        let cone = self.offers_cone();
+        let rank = |(number, plant): (usize, &Plant)| {
+            let trunk = plant.root.offset(0.0, -10.0);
+            let away = trunk.distance_to(self.hero.position);
+            if !plant.alive || away >= PICK_REACH {
+                return None;
+            }
+            let pointed = shown.filter(|&at| {
+                let spot = at - plant.root;
+                BOX.contains(spot.x, spot.y)
+            });
+            let empty = plant.fruit == 0 && !(cone && self.has_squirrel(number));
+            let away = pointed.map_or(away, |at| trunk.distance_to(at));
+            Some((number, (empty, pointed.is_none()), away))
+        };
+        let ranked = self.plants.iter().enumerate().filter_map(rank);
+        let best = ranked.min_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)));
+        best.map(|(number, ..)| number)
+    }
+
+    /// Ближайшее к котику растение, до которого дотянется лапа.
     pub fn plant_near(&self) -> Option<usize> {
         let alive = self.plants.iter().enumerate();
         let alive = alive.filter(|(_, plant)| plant.alive);

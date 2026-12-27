@@ -146,6 +146,15 @@ impl History {
                 }
             } else {
                 match (tools.brush(), seed) {
+                    (Some(Brush::Worker), _) => {
+                        // Наём и отпуск сразу меняют хозяйство, без шага истории.
+                        if fresh {
+                            match world.paint_worker(c) {
+                                Ok(()) => self.painted += 1,
+                                Err(why) => self.active.deny(why),
+                            }
+                        }
+                    }
                     (Some(Brush::Start), _) => {
                         if fresh {
                             if !world.start_fits(c) {

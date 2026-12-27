@@ -272,8 +272,8 @@ func by_text() -> String:
 	return Tr.s("посадил котик %s") % by if by != "" else ""
 
 
-## Растение, до которого сейчас дотягивается E своего героя (World.plant_near; null — такого
-## нет): ближайшее к нему. Ищется раз на кадр и место героя, сколько бы растений ни спросило.
+## Растение, которому сейчас достанется E своего героя (Player.plant_for_e; null — такого нет). Ищется раз на
+## кадр и место героя, сколько бы растений ни спросило.
 static func near_hero() -> Plant:
 	var hero = Game.player
 	if hero == null or not is_instance_valid(hero) or bool(hero.get("dead")):
@@ -282,7 +282,7 @@ static func near_hero() -> Plant:
 	var key: Array = [Engine.get_process_frames(), pos]
 	if key != _near_key:
 		_near_key = key
-		_near = World.plant_near(pos, REACH)
+		_near = hero.plant_for_e(pos)
 	return _near if is_instance_valid(_near) else null
 
 
