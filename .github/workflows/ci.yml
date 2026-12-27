@@ -314,12 +314,14 @@ jobs:
   # сценариев, и одна джоба на сид шла 7–12 минут при пределе шага в 12 (#1026): сид пошёл
   # двумя частями. К 20.12.2026 сценариев 395, и самая долгая из двух частей шла 9,4–11,4 мин
   # (на main — 11,42 мин, 95 % предела; одна и та же часть — от 8,5 до 11,4 мин на разных
-  # раннерах): теперь три части, --scenario-shard=K/3 (поровну по времени —
-  # ScenarioRunner.CI_SECONDS). Часть снова упрётся в предел — прибавьте частей здесь, в
-  # matrix.shard, и в числе после «/».
+  # раннерах): стало три части. К 27.12.2026 сценариев 514: часть 3/3 шла 7,5–9,8 мин, а на
+  # медленном раннере не уложилась в 12 при всех зелёных сценариях (PR #2083). Теперь частей
+  # четыре, --scenario-shard=K/4 (поровну по времени — ScenarioRunner.CI_SECONDS), по
+  # 5,5–7 мин. Часть снова упрётся в предел — прибавьте частей здесь, в matrix.shard, и в
+  # числе после «/».
   # fail-fast выключен: провал на одном сиде не прячет остальные.
   scenarios:
-    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
@@ -328,7 +330,7 @@ jobs:
       fail-fast: false
       matrix:
         seed: [31337, 4242, 12345]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -338,7 +340,7 @@ jobs:
 
       # Лог — в файл и в артефакт: при провале видно весь прогон, а в конце шага
       # печатаются только провалы с именем сценария.
-      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
+      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/4)
         timeout-minutes: 12
         env:
           LOG: .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
@@ -346,7 +348,7 @@ jobs:
           set +e -o pipefail   # не выходить на провале: сначала напечатать сводку
           mkdir -p .tools
           godot --headless --fixed-fps 60 --path . -- --scenario=all \
-            --scenario-shard=${{ matrix.shard }}/3 --seed=${{ matrix.seed }} 2>&1 \
+            --scenario-shard=${{ matrix.shard }}/4 --seed=${{ matrix.seed }} 2>&1 \
             | tee "$LOG"
           rc=$?
           echo "--- провалы:"
