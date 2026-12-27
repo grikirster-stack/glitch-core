@@ -217,7 +217,7 @@ impl GameWorld {
         self.hear_from(center((x, y)), sound, volume, pitch);
     }
 
-    /// Звук из точки мира.
+    /// Звук из точки мира. Пока котика нет, слушать некому.
     pub(super) fn hear_from(
         &mut self,
         at: Vec2,
@@ -225,6 +225,9 @@ impl GameWorld {
         volume: f64,
         pitch: impl Into<Pitch>,
     ) {
+        if self.on_paper {
+            return;
+        }
         self.ear.cues.push(Cue {
             sound,
             at: Some(at),

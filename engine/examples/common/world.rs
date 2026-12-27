@@ -580,10 +580,16 @@ pub fn tree(case: &Variant, key: &str) -> Variant {
 /// Сверить файл, который пишет ядро, с тем, что пишет игра (`Save.gather`). Не `whole` —
 /// старый мир, где игра дописывает нули вместо полей, которых тогда не было, или новый,
 /// где ядро пишет только то, что само умеет.
-pub fn compare_save(when: &str, mut godot: Variant, world: &GameWorld, whole: bool) -> usize {
-    let mut rust = world.save();
-    // Края, из которых улетели, игра держит в соседних файлах.
-    rust.set_or_drop("parks", None::<Variant>);
+pub fn compare_save(when: &str, godot: Variant, world: &GameWorld, whole: bool) -> usize {
+    compare_trees(when, godot, world.save(), whole)
+}
+
+/// То же, если файл ядра уже собран.
+pub fn compare_trees(when: &str, mut godot: Variant, mut rust: Variant, whole: bool) -> usize {
+    // Края, из которых улетели, игра держит в соседних файлах, а когда их записали, знают сами файлы.
+    for section in ["parks", "parked"] {
+        rust.set_or_drop(section, None::<Variant>);
+    }
     // Вещи на земле и список виденного ядро хранит в своём порядке.
     for tree in [&mut godot, &mut rust] {
         sort(tree.get_mut("items").unwrap());

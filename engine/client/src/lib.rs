@@ -535,6 +535,7 @@ impl App {
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let player = worlds::player(&self.profile, self.home);
+        let mut rested = None;
         let (world, cell, from) = match &self.page {
             Some(Page::New(map, _)) => {
                 let mut world = GameWorld::new(map.seed, map.biome, player);
@@ -543,9 +544,10 @@ impl App {
             }
             Some(Page::Own(own)) => {
                 let path = &self.own[own.number];
-                let Ok(world) = worlds::open(path, player) else {
+                let Ok(mut world) = worlds::open(path, player) else {
                     return;
                 };
+                rested = world.come_back(worlds::waited(path), false);
                 (world, None, Some(path.as_path()))
             }
             None => return,
@@ -554,10 +556,14 @@ impl App {
         self.first_write = from != Some(self.file.as_path());
         self.start_world(world, cell);
         self.welcome_to_workshop();
+        if let (Some(scene), Some(home)) = (&mut self.scene, rested) {
+            scene.greet(&home);
+        }
     }
 
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
         self.leaving = false;
+        world.unix = worlds::unix_now();
         world.sower = worlds::sower(&self.profile);
         world.set_rental_rules(
             self.rental_limit.unwrap_or(self.profile.rentals),
@@ -1443,6 +1449,7 @@ impl App {
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
+            scene.tell_time(worlds::unix_now());
             let mut autosave = false;
             while self.remainder >= 1000 {
                 self.remainder -= 1000;

@@ -4,7 +4,7 @@ use mur_glitch_core::{godot::Variant, legacy_save::LegacySave, world::save::deco
 use std::{
     fs::{self, File},
     path::Path,
-    time::{Duration, SystemTime},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 const RELEASE: &[u8] = include_bytes!("../../../tools/fixtures/saves/v0.93.4.sav");
@@ -165,6 +165,11 @@ fn world_of_the_godot_version_goes_on_in_a_copy() {
     let parks = decode(&first).unwrap().data;
     let snow = parks.get("parks").and_then(|parks| parks.get("snow"));
     assert_eq!(snow.and_then(Variant::as_bytes), Some(OLD));
+    // И помнит, с каких пор: его файл записали семь минут назад.
+    let since = parks.get("parked").unwrap().int("snow", 0);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let waits = now.as_secs() as i64 - since;
+    assert!((420..600).contains(&waits), "{waits}");
     press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);
     dig(&mut app);
