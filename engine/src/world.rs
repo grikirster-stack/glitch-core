@@ -27,6 +27,7 @@ mod farm;
 mod feather;
 mod finds;
 pub mod fish;
+mod flask;
 mod folk;
 mod garden;
 mod gift;
@@ -58,15 +59,18 @@ mod registry;
 mod rental;
 mod roof;
 pub mod save;
+mod screen;
 mod shops;
 mod ski;
 mod snapshot;
+mod spell;
 mod splash;
 mod star;
 mod statue;
 mod terminal;
 mod threat;
 mod touch;
+mod voice;
 mod volcano;
 mod voyage;
 mod wings;
@@ -91,6 +95,7 @@ pub use farm::{
 };
 pub use finds::{FindLine, FindTone};
 pub use fish::{Critter, Critters, Water, Waters};
+pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
@@ -110,7 +115,10 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
 pub use plight::Plight;
-pub use potion::{words::blend_name, Potion};
+pub use potion::{
+    words::{blend_name, cure_name},
+    Potion,
+};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS, WELCOMED};
@@ -118,8 +126,10 @@ pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
+pub use screen::{Display, ScreenOp};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
+pub use spell::Spell;
 pub use star::Star;
 pub use statue::{Statue, StatueReply};
 pub use threat::Omen;
@@ -145,8 +155,9 @@ use potion::Nose;
 use rental::RentRules;
 use roof::Roof;
 use save::save_stack;
+use spell::Gossip;
 use splash::Splash;
-use threat::Threat;
+use threat::{Flying, Threat};
 use voyage::Covered;
 use wings::Fuse;
 use work::{Crew, Feast, Household};
@@ -418,6 +429,10 @@ pub struct GameWorld {
     pub ninjas: Vec<Ninja>,
     pub stars: Vec<Star>,
     squad: Squad,
+    /// Склянки в полёте и номер последней.
+    pub flasks: Vec<Flask>,
+    thrown: u32,
+    gossip: Gossip,
     /// Ночные птицы. В файл их тоже не пишут.
     pub birds: Vec<Bird>,
     flock: Flock,
@@ -665,7 +680,7 @@ impl GameWorld {
         if summary.creative {
             world.prepare_workshop();
         }
-        world.team = bag::team(&game, hero);
+        world.team = bag::team(&game);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
         world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
@@ -768,6 +783,9 @@ impl GameWorld {
             ninjas: Vec::new(),
             stars: Vec::new(),
             squad: Squad::default(),
+            flasks: Vec::new(),
+            thrown: 0,
+            gossip: Gossip::default(),
             birds: Vec::new(),
             flock: Flock::default(),
             splash: Splash::default(),
@@ -945,8 +963,11 @@ impl GameWorld {
         });
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
-        let flying = self.stars.len();
-        let splashing = !self.splash.is_idle();
+        let flying = Flying {
+            stars: self.stars.len(),
+            flasks: self.flasks.len(),
+            splash: !self.splash.is_idle(),
+        };
         self.run_cabins();
         for who in 0..self.players() {
             self.pass_turn(who);
@@ -954,7 +975,7 @@ impl GameWorld {
         }
         self.share_turn();
         self.move_things(lying, sacks, editing);
-        self.move_foes(flying, splashing);
+        self.move_foes(flying);
         self.live(editing);
         self.wait_home();
     }
@@ -1034,6 +1055,28 @@ impl GameWorld {
             self.paws.events.clear();
             return;
         }
+        self.use_hands(input);
+        let sneezed = if input.pulse && !self.pulsing {
+            self.pulse()
+        } else {
+            None
+        };
+        let held = core::mem::replace(&mut self.taking, input.take);
+        let taken = if input.take && !held {
+            self.take_from(input.hands.at)
+        } else {
+            None
+        };
+        let aim = self.aim_cell(input.hands.at);
+        self.catch_critter(aim, input.touch);
+        self.reply = self.touch(aim, input.touch).or(taken).or(sneezed);
+        if let Some(Reply::Taken(taken)) = self.reply {
+            self.taken = Some(taken);
+        }
+    }
+
+    /// Кнопки мыши: бьёт, рубит, копает и пускает в ход вещь из лапы (`Player._pointer_actions`).
+    fn use_hands(&mut self, input: Input) {
         if self.slash(input) {
             self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at, STEP));
         } else if !self.chop_by_hand(input.hands) {
@@ -1044,21 +1087,6 @@ impl GameWorld {
             self.note_paws();
             self.hear_paws();
             self.denied = self.use_held(input).err();
-        }
-        if input.pulse && !self.pulsing {
-            self.pulse();
-        }
-        let held = core::mem::replace(&mut self.taking, input.take);
-        let taken = if input.take && !held {
-            self.take_from(input.hands.at)
-        } else {
-            None
-        };
-        let aim = self.aim_cell(input.hands.at);
-        self.catch_critter(aim, input.touch);
-        self.reply = self.touch(aim, input.touch).or(taken);
-        if let Some(Reply::Taken(taken)) = self.reply {
-            self.taken = Some(taken);
         }
     }
 
@@ -1086,7 +1114,8 @@ impl GameWorld {
         }
     }
 
-    /// Лапы нажали на постройку, которая крутится, или держат постройку, семечко, перо либо звёздочку.
+    /// Лапы нажали на постройку, которая крутится, или держат то, что применяет не их клетка: постройку,
+    /// семечко, зелье, звёздочку или склянку.
     fn use_held(&mut self, input: Input) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
@@ -1105,11 +1134,19 @@ impl GameWorld {
                             self.throw_star(input);
                             return Ok(());
                         }
+                        Use::Throw(Throw::Flask) => {
+                            self.throw_flask(input);
+                            return Ok(());
+                        }
                         Use::Wave(_) => {
                             self.wave_held();
                             return Ok(());
                         }
                         _ => {}
+                    }
+                    if item == Item::CURE_CANDY {
+                        self.eat_cure();
+                        return Ok(());
                     }
                     if item == Item::GONDOLA {
                         self.hang_held(cell);

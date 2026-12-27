@@ -291,6 +291,28 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     PostMessageW(window, WM_CLOSE, 0, 0);
                 }
             }
+            WM_CHAR if client.app.writing_sign() => {
+                if let Some(ch) = char::from_u32(msg.key as u32).filter(|ch| !ch.is_control()) {
+                    client.app.type_sign(ch);
+                }
+            }
+            WM_KEYDOWN if client.app.writing_sign() && !matches!(msg.key, 0x1b | 0x70..=0x7b) => {
+                // Ctrl+H даёт тот же WM_CHAR, что и Backspace. Разбираем служебные
+                // клавиши отдельно. Печатные знаки, в том числе с AltGr, даёт раскладка.
+                let ctrl = GetKeyState(0x11) < 0;
+                match msg.key {
+                    0x25 if !ctrl => client.app.sign_arrow(-1, 0),
+                    0x26 if !ctrl => client.app.sign_arrow(0, -1),
+                    0x27 if !ctrl => client.app.sign_arrow(1, 0),
+                    0x28 if !ctrl => client.app.sign_arrow(0, 1),
+                    0x08 | 0x2e if !ctrl => client.app.type_sign('\u{8}'),
+                    0x09 if !ctrl => client.app.type_sign('\t'),
+                    0x0d if !ctrl => client.app.type_sign('\r'),
+                    _ => {
+                        TranslateMessage(&msg);
+                    }
+                }
+            }
             WM_CHAR if client.app.naming() => {
                 if let Some(ch) = char::from_u32(msg.key as u32) {
                     client.app.type_name(ch);

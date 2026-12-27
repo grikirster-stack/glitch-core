@@ -24105,6 +24105,11 @@ msgstr "Yakıcı ile çekirdek arası boş olmalı"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/knock.gd
+msgid "На пути луча другая постройка: поставь горелку с другой стороны"
+msgstr "Işının yolunda başka bir yapı var: yakıcıyı öbür tarafa kur"
+
+#: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Kömür kaz"
 
@@ -24141,6 +24146,10 @@ msgstr "Yakıcıya sağ tıkla, ışın çekirdeğe değene kadar"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "yakıtı patine al ve yakıcıda E tuşuna bas"
+
+#: scripts/world/arc_goal.gd
+msgid "горелка рядом растит росток — ядру нужна своя"
+msgstr "yakındaki yakıcı filizi büyütüyor: çekirdeğe kendi yakıcısı gerek"
 
 #: scripts/world/arc_goal.gd
 msgid "её луч зажигает дуги ядра"
@@ -27285,6 +27294,10 @@ msgstr "Eline al ve patiye göster"
 msgid "Голоса за озером"
 msgstr "Gölün öbür yanındaki sesler"
 
+#: scripts/world/knock.gd
+msgid "Горелка рядом — для ядра, ростку нужна своя"
+msgstr "Yakındaki yakıcı çekirdek için: filize kendi yakıcısı gerek"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
@@ -27418,6 +27431,10 @@ msgstr "Taç yapraklarını topla"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Kimin tıkladığını sor"
+
+#: scripts/world/knock.gd
+msgid "Столько угля хватит до самого цветка"
+msgstr "O kadar kömür çiçek açana dek yeter"
 
 #: scripts/world/knock.gd
 msgid "Такого цвета лапа ещё не видела"

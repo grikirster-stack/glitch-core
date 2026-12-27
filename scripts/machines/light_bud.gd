@@ -146,9 +146,12 @@ func shine(seconds: float) -> bool:
 
 ## Сколько секунд нынешнего луча осталось до цветка (INF — темно или уже раскрылся).
 func seconds_left() -> float:
-	if bloom != 0 or lit == 0:
-		return INF
-	return (1.0 - grow) * seconds_for(lit) / speed()
+	return INF if bloom != 0 or lit == 0 else seconds_under(lit)
+
+
+## Сколько секунд до цветка ему светить лучом цвета mask — хоть сейчас и темно.
+func seconds_under(mask: int) -> float:
+	return (1.0 - grow) * seconds_for(mask) / speed()
 
 
 ## Цвет, под которым росток вырос больше (0 — луча ещё не видел). При равенстве — тот, что
@@ -250,6 +253,21 @@ func beam_receive(mask: int) -> void:
 ## Росток — конец линии: луч в нём гаснет.
 func beam_pass(_in_dir: int, _color: int) -> Array:
 	return []
+
+
+## Росток, которому служит горелка b: на него смотрит носик или луч пришёл к нему через зеркала (null — ничья).
+## Дуги ядра такую не просят (ArcGoal), и другому ростку она не помощник (Knock).
+static func of(b: Burner) -> LightBud:
+	var ahead: LightBud = b.aimed_at() as LightBud
+	if ahead != null or World.beams == null:
+		return ahead
+	for at: int in World.beams.hit_sources:
+		if not World.beams.hit_sources[at].has(b):
+			continue
+		var m = World.machines.get(Vector2i(at % World.W, at / World.W))
+		if m != null and is_instance_valid(m) and m is LightBud:
+			return m
+	return null
 
 
 # ------------------------------------------------------------------ ХОЗЯИН

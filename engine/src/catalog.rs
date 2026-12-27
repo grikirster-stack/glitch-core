@@ -141,6 +141,23 @@ pub enum Form {
     Lizard,
 }
 
+impl Form {
+    /// Чем ею становятся: зельем, а птичкой — пером.
+    pub fn potion(self) -> Item {
+        match self {
+            Self::Bird => Item::FEATHER,
+            Self::Mouse => Item::MOUSE_POTION,
+            Self::Salamander => Item::FIRE_POTION,
+            Self::Penguin => Item::ICE_POTION,
+            Self::Mole => Item::MOUNTAIN_POTION,
+            Self::Snail => Item::MUSHROOM_POTION,
+            Self::Ball => Item::CITY_POTION,
+            Self::Squirrel => Item::FOREST_POTION,
+            Self::Lizard => Item::SAND_POTION,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ItemDef {
     pub name: &'static str,

@@ -68,11 +68,16 @@ impl Scene {
         Some(if self.by_touch() { on_screen } else { on_keys })
     }
 
+    /// Сделала ли лапа на этом шаге своё дело этой вещью.
+    pub(super) fn has_used(&self, thing: Item) -> bool {
+        let used =
+            |event: &paws::Event| matches!(event, paws::Event::Used { item, .. } if *item == thing);
+        self.world.paws.events.iter().any(used)
+    }
+
     /// Первое полное ведро: зачем котику вода.
     pub(super) fn hear_bucket(&mut self) {
-        let fills = |event: &paws::Event| matches!(event, paws::Event::Used { item, .. } if *item == Item::BUCKET);
-        let is_full = self.world.paws.events.iter().any(fills);
-        if is_full && !std::mem::replace(&mut self.has_scooped, true) {
+        if self.has_used(Item::BUCKET) && !std::mem::replace(&mut self.has_scooped, true) {
             self.say(
                 "Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно \
                  разводить рыбу",

@@ -3,7 +3,7 @@
 //!
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
-use super::{Answer, GameWorld, NeuronOp, NoCard, Notice, Slot, Unready};
+use super::{Answer, GameWorld, NeuronOp, NoCard, Notice, ScreenOp, Slot, Unready};
 use crate::{
     catalog::Item,
     craft::Line,
@@ -77,6 +77,11 @@ pub enum Command {
         cell: Cell,
         op: NeuronOp,
     },
+    /// Выбор места, надпись или рисунок на световом экране.
+    Screen {
+        cell: Cell,
+        op: ScreenOp,
+    },
 }
 
 /// Чем дело кончилось. Слова подбирает клиент.
@@ -93,7 +98,7 @@ pub enum Outcome {
     /// Какой подарок уступил место новому.
     Gift(Result<Option<Perk>, NoCard>),
     Trade(Option<Result<String, String>>),
-    /// Загадал ли, взлетел ли.
+    /// Загадал ли, взлетел ли, принял ли экран команду.
     Is(bool),
 }
 
@@ -152,6 +157,7 @@ impl GameWorld {
             Command::Neuron { cell, op } => {
                 Outcome::Words(self.adjust_neuron(cell, op).unwrap_or_default())
             }
+            Command::Screen { cell, op } => Outcome::Is(self.edit_screen(cell, op)),
         }
     }
 

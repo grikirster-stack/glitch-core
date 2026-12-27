@@ -1,8 +1,9 @@
 extends SceneTree
 ## Эталон следов и искр для ядра на Rust (ADR-037): крошка, кольца, взмахи, молнии, взрывы, пар,
 ## решётки вентиляций, купола маяков, кольцо и столб Радужного ядра и след кота из scripts/ui/world_fx.gd,
-## а с ними и сам кот из scripts/entities/rainbow_cat.gd. События случайные, следы живут кадр за
-## кадром. Сверяет engine/examples/verify_sparks.rs.
+## а с ними и сам кот из scripts/entities/rainbow_cat.gd, рык (trex_roar.gd), чих (mix_sneeze.gd) и склянка в
+## полёте (water_flask.gd). События случайные, следы живут кадр за кадром. Сверяет
+## engine/examples/verify_sparks.rs.
 ##
 ##   python3 -B tools/engine_check.py sparks
 
@@ -17,7 +18,7 @@ const VIEW := Vector2(640, 360)
 const CORNER := Vector2i(180, 60)
 const AREA := Vector2i(44, 26)
 ## Коды событий, их читает проверка.
-enum {CHIP, RING, SLASH, BOLT, BREATH, BLAST}
+enum {CHIP, RING, SLASH, BOLT, BREATH, BLAST, BURST, ROAR, SNEEZE}
 ## Раз в столько кадров событий столько, что старые следы не помещаются в свои пределы.
 const STORM := 400
 
@@ -35,6 +36,10 @@ class Core:
 var rng := RandomNumberGenerator.new()
 var fx: Node2D
 var canvas
+var Roar: GDScript
+var Sneeze: GDScript
+## Рык и чих, пока их видно.
+var shouts: Array[Node2D] = []
 
 
 func _initialize() -> void:
@@ -53,6 +58,19 @@ func _run() -> void:
 		"func _box(cv: CanvasItem": "func _box(cv",
 	}).new()
 	fx._dice.seed = SEED
+	# Слово над головой ядро пишет своими буквами.
+	Roar = Recorder.open_node("res://scripts/entities/trex_roar.gd", {
+		"	draw_string_outline(font, at, _word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(C_EDGE, alpha))\n": "",
+	})
+	Sneeze = Recorder.open_node("res://scripts/entities/mix_sneeze.gd", {
+		"	draw_string_outline(font, at, _word, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(C_EDGE[kind], alpha))\n": "",
+		"randf_range(": "dice.randf_range(",
+		"randi_range(": "dice.randi_range(",
+		"randi() %": "dice.randi() %",
+		"var _puffs: Array = []": "var _puffs: Array = []\nvar dice: RandomNumberGenerator",
+	})
+	var flask: Node2D = Recorder.open_node("res://scripts/entities/water_flask.gd").new()
+	var potions: Array = [0] + load("res://scripts/core/brew.gd").FLASK_POTIONS
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
 	world.vents.clear()
@@ -108,18 +126,28 @@ func _run() -> void:
 		cat.tail_phase = frame / 60.0
 		fx._dusk_steam(1.0 / 60.0, null)
 		fx._advance_effects(1.0 / 60.0)
+		for shout in shouts:
+			shout._process(1.0 / 60.0)
+		shouts = shouts.filter(func(shout: Node2D) -> bool: return not shout.is_queued_for_deletion())
 		if frame % DRAW_EVERY == 0:
+			for shout in shouts:
+				canvas.draw_set_transform(shout.position)
+				shout._draw()
+			canvas.draw_set_transform(Vector2.ZERO)
 			fx._draw()
 			fx._on_trail_draw()
 			cat._paint(canvas)
+			canvas.end_list()
+			flask._spin = frame * 0.2
+			flask.potion = potions[frame % potions.size()]
+			flask._draw()
 			canvas.end_list()
 	for lamp: Node in world.pharos_dome:
 		lamp.free()
 	world.pharos_dome.clear()
 	world.machines.clear()
-	core.free()
-	cat.free()
-	fx.free()
+	for node: Node in shouts + [core, cat, flask, fx]:
+		node.free()
 	var ok: bool = canvas.save(OUTPUT)
 	print("Следы и искры — %d кадров, рисунков %d" % [FRAMES, ceili(float(FRAMES) / DRAW_EVERY)])
 	quit(0 if ok else 1)
@@ -169,7 +197,7 @@ const SWAPS := {
 func _events(count: int) -> void:
 	canvas.out.put_16(count)
 	for i in count:
-		var kind := rng.randi_range(CHIP, BLAST)
+		var kind := rng.randi_range(CHIP, SNEEZE)
 		canvas.out.put_u8(kind)
 		var cell := _cell()
 		var at := Vector2(cell * 16) + Vector2(rng.randf_range(0.0, 16.0), rng.randf_range(0.0, 16.0))
@@ -201,6 +229,26 @@ func _events(count: int) -> void:
 				_put_point(at)
 				canvas.out.put_float(radius)
 				fx.spawn_blast(at, radius, false)
+			BURST:
+				var color := Color(rng.randf(), rng.randf(), rng.randf())
+				var push := Vector2(rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 0.0))
+				_put_point(at)
+				_put_color(color)
+				_put_point(push)
+				fx.spawn_burst(at, color, push)
+			ROAR, SNEEZE:
+				var shout: Node2D = (Roar if kind == ROAR else Sneeze).new()
+				shout.position = at
+				shout.side = 1.0 if rng.randi_range(0, 1) == 0 else -1.0
+				_put_point(at)
+				canvas.out.put_u8(int(shout.side > 0.0))
+				if kind == SNEEZE:
+					var is_ice := rng.randi_range(0, 1) == 0
+					shout.kind = PotionMix.ICE if is_ice else PotionMix.FIRE
+					shout.dice = fx._dice
+					canvas.out.put_u8(int(is_ice))
+				shout._ready()
+				shouts.append(shout)
 
 
 func _cell() -> Vector2i:

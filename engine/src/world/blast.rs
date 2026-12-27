@@ -236,15 +236,20 @@ impl GameWorld {
             self.hear_at(cell, Sound::Place, -10.0, 0.7);
             return Some(Reply::Snuffed(cell));
         }
-        let full = self.charge_at(i)?.full();
-        Some(match self.light_fuse(i, full, self.uid) {
+        Some(match self.light_fuse(i, self.uid) {
             Ok(()) => Reply::Fused(cell),
             Err(haven) => Reply::Unsafe(haven),
         })
     }
 
+    /// Поджечь весь фитиль.
+    pub(super) fn light_fuse(&mut self, i: usize, by: i64) -> Result<(), Haven> {
+        let full = self.charge_at(i).map_or(0.0, Charge::full);
+        self.burn_fuse(i, full, by)
+    }
+
     /// Поджечь фитиль на столько секунд.
-    fn light_fuse(&mut self, i: usize, seconds: f64, by: i64) -> Result<(), Haven> {
+    fn burn_fuse(&mut self, i: usize, seconds: f64, by: i64) -> Result<(), Haven> {
         let cell = self.buildings[i].cell;
         let radius = self.charge_at(i).map_or(0, |charge| charge.radius);
         if let Some(haven) = self.haven(cell, radius) {
@@ -281,12 +286,11 @@ impl GameWorld {
         }
         let was_lit = core::mem::replace(&mut charge.was_lit, lit);
         let catches = lit && !was_lit && !charge.burns();
-        let full = charge.full();
         if hisses {
             self.hear_at(cell, Sound::Fuse, -12.0, 0.92..=1.1);
         }
         // За луч отвечает тот, кто поставил заряд.
-        let caught = catches && self.light_fuse(i, full, builder).is_ok();
+        let caught = catches && self.light_fuse(i, builder).is_ok();
         let Some(charge) = self.charge_at_mut(i) else {
             return next;
         };
@@ -442,7 +446,7 @@ impl GameWorld {
             }
             if !self.is_fused(i) {
                 // Рядом с домами он не загорится.
-                let _ = self.light_fuse(i, BLAST_CHAIN_FUSE, by);
+                let _ = self.burn_fuse(i, BLAST_CHAIN_FUSE, by);
             }
             if let Some(charge) = self.charge_at_mut(i).filter(|charge| charge.burns()) {
                 charge.fuse = charge.fuse.min(BLAST_CHAIN_FUSE);

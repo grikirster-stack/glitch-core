@@ -284,16 +284,20 @@ impl Chronicle {
         self.span(day).add(event, EVENTS);
     }
 
-    /// Идёт шаг игры с друзьями. Раз в несколько секунд хроника смотрит, кто играет, и отвечает, сколько
-    /// она уже следит за миром.
-    pub(super) fn look(&mut self) -> Option<f64> {
+    /// Идёт шаг игры с друзьями. `true` — пора посмотреть, кто играет: так раз в несколько секунд.
+    pub(super) fn looks(&mut self) -> bool {
         self.clock += STEP;
         self.waited += STEP;
         let looks = self.waited >= LOOKS;
-        looks.then(|| {
+        if looks {
             self.waited = 0.0;
-            self.clock
-        })
+        }
+        looks
+    }
+
+    /// Сколько секунд она уже следит за миром.
+    pub(super) fn watched(&self) -> f64 {
+        self.clock
     }
 
     /// В эту смену в мире играет котик с таким именем.

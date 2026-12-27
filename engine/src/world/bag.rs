@@ -178,13 +178,12 @@ impl Marking {
     }
 }
 
-/// Что команда знает по записи мира: чертежи, помощь деревне и порода для «Расколдунчика».
-pub(super) fn team(game: &Variant, hero: &Variant) -> Known {
+/// Что команда знает по записи мира: чертежи и помощь деревне.
+pub(super) fn team(game: &Variant) -> Known {
     let helped = |quest: &Variant| {
         let level = quest.as_array()?.first()?.as_int()?;
         Some(level > 0)
     };
-    let cure = u16::try_from(hero.int("cure", 0)).unwrap_or(0);
     Known {
         blueprints: plans(game)
             .iter()
@@ -195,7 +194,6 @@ pub(super) fn team(game: &Variant, hero: &Variant) -> Known {
             .iter()
             .filter_map(helped)
             .any(|yes| yes),
-        cure: hero.flag("prank", false).then_some(Item(cure)),
         ..Known::default()
     }
 }
@@ -213,6 +211,7 @@ impl GameWorld {
     pub fn known(&self) -> Known {
         Known {
             seen: self.bag.seen,
+            cure: self.hero.shape.curse,
             ..self.team
         }
     }
@@ -532,7 +531,7 @@ impl GameWorld {
             return Some(Notice::Given { item, count, full });
         };
         let recipe = self.catalog.recipes()[number];
-        match self.bag.check_craft(&self.catalog, &recipe, &self.team) {
+        match self.bag.check_craft(&self.catalog, &recipe, &self.known()) {
             CraftCheck::Ready => {}
             CraftCheck::Missing => return Some(Notice::Lack(number)),
             CraftCheck::Locked => return None,

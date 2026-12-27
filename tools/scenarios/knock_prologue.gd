@@ -11,8 +11,9 @@ extends ScenarioBase
 ##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание; кто прошёл
 ##    кампанию, того Уголёк узнаёт: стучат тем же сигналом, каким он сам мигал из Снега;
 ##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
-##  * карточка ведёт дальше: посади → горелка → уголь → поверни → росток растёт → спроси в Мурграде;
-##    зовёт раз в день, а сделал шаг — следующий сразу;
+##  * карточка ведёт дальше: посади → горелка → три угля → поверни → ещё восемь, чтобы хватило до цветка →
+##    спроси в Мурграде; зовёт раз в день, а сделал шаг — следующий сразу; рядом ядро — у ростка и у дуг
+##    горелки разные;
 ##  * мимо зов не проходит: у игры никого — стук ждёт, пока вернутся; не ответил вечером — раз в день
 ##    зовёт карточка, и не больше FarmGoal.KNOCK_TIMES раз; живёт далеко от двора — свет толкается прямо
 ##    под ним и мигают его фонари, а ответил — дальше только у двора;
@@ -428,10 +429,11 @@ func _to_the_flower() -> void:
 	player.inv.add(IDs.I.BURNER, 1)
 	ok("горелка в рюкзаке — «Поставь горелку у ростка»", _step_text() == "Поставь горелку у ростка", _step_text())
 	player.inv.remove_id(IDs.I.BURNER, 1)
-	var burner: Burner = put_machine("Burner", spot + Vector2i(-5, 0), 2) as Burner   # носиком вверх
-	var fuel: String = _step_text()
-	ok("горелка пустая, угля нет — накопать или взять из сундука", fuel == "Накопай уголь"
-			or fuel == "%s · %s" % [tr("Возьми из сундука"), tr(DB.item_name(IDs.I.COAL))], fuel)
+	var burner: Burner = put_machine("Burner", spot + Vector2i(-5, 0), 2) as Burner   # носиком от ростка
+	var get_coal: Array = ["Накопай уголь", "%s · %s" % [tr("Возьми из сундука"), tr(DB.item_name(IDs.I.COAL))]]
+	var fuel: Dictionary = Game.knock.step(player)
+	ok("горелка пустая, угля нет — накопать или взять из сундука, для начала три", get_coal.has(fuel.get("text", ""))
+			and fuel.get("have", -1) == 0 and fuel.get("need", -1) == Knock.FIRST_COAL, str(fuel))
 	player.inv.add(IDs.I.COAL, 3)
 	ok("уголь в рюкзаке — «Положи уголь в горелку»", _step_text() == "Положи уголь в горелку", _step_text())
 	burner.add_fuel(IDs.I.COAL, 3)
@@ -450,8 +452,19 @@ func _to_the_flower() -> void:
 	ok("на пути камень — «Убери блоки перед лучом»", bud.lit == 0 and _step_text() == "Убери блоки перед лучом", _step_text())
 	World.set_tile(spot.x - 2, spot.y, IDs.T.AIR)
 	var lit: bool = await wait_until(func() -> bool: return bud.lit != 0, 3.0)
-	ok("луч на ростке — он растёт, Бабушку уже спросили: осталось прочитать дневник", lit
-			and _step_text() == "Прочитай терминал", "луч %d, шаг %s" % [bud.lit, Game.knock.step(player)])
+	await wait(0.3)
+	fuel = Game.knock.step(player)
+	ok("луч на ростке, а трёх углей не хватит — сказано сразу, сколько ещё", lit and get_coal.has(fuel.get("text", ""))
+			and fuel.get("have", -1) == 3 and fuel.get("need", -1) == 8, str(fuel))
+	player.inv.add(IDs.I.COAL, 5)
+	fuel = Game.knock.step(player)
+	ok("набрал восемь — «Положи уголь в горелку»: этого хватит до самого цветка", fuel.get("text", "") == "Положи уголь в горелку"
+			and String(fuel.get("detail", "")).contains("до самого цветка"), str(fuel))
+	burner.add_fuel(IDs.I.COAL, 8)
+	_drop_all(IDs.I.COAL)
+	ok("топлива хватит, росток растёт, Бабушку уже спросили — осталось прочитать дневник", bud.lit != 0
+			and CallDeeds.fuel_seconds(burner) >= bud.seconds_left() and _step_text() == "Прочитай терминал",
+			"горит ещё %.1f с, до цветка %.1f с, шаг %s" % [CallDeeds.fuel_seconds(burner), bud.seconds_left(), Game.knock.step(player)])
 	await _read_diary()
 	ok("прочитали — пролог всё сказал", bud.lit != 0 and Game.knock.step(player).is_empty(),
 			"луч %d, шаг %s" % [bud.lit, Game.knock.step(player)])
@@ -465,6 +478,8 @@ func _to_the_flower() -> void:
 	askew.add_fuel(IDs.I.COAL, 3)
 	bud.lit = 0
 	ok("не в один ряд — «Переставь горелку»", _step_text() == "Переставь горелку", _step_text())
+	remove_machine(askew.cell)
+	await _core_beside(spot, get_coal)
 	Game.light_blooms = 1
 	ok("первый цветок раскрылся — о ростке карточка молчит", _step_text() == "Спроси, кто стучит", _step_text())
 	var pages: Array = Tech.read_chapters.duplicate()
@@ -475,7 +490,6 @@ func _to_the_flower() -> void:
 		Tech.read_chapters = pages.duplicate()
 		ok("письмо сказало, кто стучит, — к Бабушке больше не зовём: %s" % Biomes.name_of(land), known == ""
 				and _step_text() == "Спроси, кто стучит", "«%s», потом «%s»" % [known, _step_text()])
-	remove_machine(askew.cell)
 	remove_machine(spot)
 	# Раз в день: минута вышла, а шаг не сделан — до завтра не зовём.
 	Game.game_time += FarmGoal.EARLY_SEC + 1.0
@@ -490,6 +504,35 @@ func _to_the_flower() -> void:
 	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
 	ok("завтра — ещё раз", String(FarmGoal.early(player).get("title", "")) == "Кто стучит?")
 	FarmGoal.reset()
+
+
+## Прогон первых дней новичка 27.12.2026: росток и ядро рядом, и карточка гоняла котика с одной горелкой туда и
+## обратно. Теперь та, что смотрит на ядро, — для дуг, а та, что смотрит на росток, — для него.
+func _core_beside(spot: Vector2i, get_coal: Array) -> void:
+	var arcs0: int = Game.core_arcs
+	var core: Vector2i = spot + Vector2i(-7, 0)
+	var nozzle: Vector2i = spot + Vector2i(-5, 0)
+	var to_core: int = Beams.DIR.find(Vector2i(-1, 0))
+	Game.core_arcs = 0
+	put_machine("RainbowCore", core, 0)
+	var shared: Burner = put_machine("Burner", nozzle, to_core) as Burner
+	await wait(0.2)
+	var bud_step: Dictionary = Game.knock.step(player)
+	ok("горелка смотрит на ядро — ростку карточка просит свою", bud_step.get("text", "") == "Накопай 4 камня"
+			and String(bud_step.get("detail", "")).contains("ростку нужна своя"), str(bud_step))
+	shared.dir = Beams.DIR.find(Vector2i(1, 0))
+	bud_step = Game.knock.step(player)
+	var arc_step: Dictionary = ArcGoal.step(player, 0)
+	ok("повернули к ростку — она его: ей уголь, а ядру нужна своя", get_coal.has(bud_step.get("text", ""))
+			and arc_step.get("text", "") == "Накопай 4 камня" and String(arc_step.get("detail", "")).contains("растит росток"),
+			"%s, %s" % [bud_step, arc_step])
+	shared.dir = to_core
+	shared.add_fuel(IDs.I.COAL, 1)
+	Game.core_arcs = Game.arc_need()
+	ok("все дуги горят — горелка свободна: «Поверни горелку к ростку»", _step_text() == "Поверни горелку к ростку", _step_text())
+	for cell in [nozzle, core]:
+		remove_machine(cell)
+	Game.core_arcs = arcs0
 
 
 ## Терминал с конвертом: E — и глава, где этот стук объяснён, открыта на листке; больше к ней не зовут.

@@ -250,6 +250,12 @@ impl GameWorld {
         )
     }
 
+    /// Видна ли клетка в тумане.
+    pub(super) fn is_uncovered(&self, Cell { x, y }: Cell) -> bool {
+        let cell = super::inside(x.into(), y.into());
+        cell.is_some_and(|cell| self.explored[super::index(cell)] != 0)
+    }
+
     /// Открыть одну клетку. `false` — она уже видна.
     pub(super) fn uncover(&mut self, Cell { x, y }: Cell) -> bool {
         reveal(&mut self.explored, x, y).is_some()

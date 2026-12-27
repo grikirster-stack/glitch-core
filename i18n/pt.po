@@ -24105,6 +24105,11 @@ msgstr "Entre o queimador e o núcleo não pode haver nada"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/knock.gd
+msgid "На пути луча другая постройка: поставь горелку с другой стороны"
+msgstr "Outra construção tapa o raio: coloque o queimador do outro lado"
+
+#: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Cave carvão"
 
@@ -24141,6 +24146,10 @@ msgstr "Clique com o botão direito no queimador até o raio acertar o núcleo"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "segure o combustível e aperte E no queimador"
+
+#: scripts/world/arc_goal.gd
+msgid "горелка рядом растит росток — ядру нужна своя"
+msgstr "o queimador ao lado faz o broto crescer: o núcleo precisa de um só dele"
 
 #: scripts/world/arc_goal.gd
 msgid "её луч зажигает дуги ядра"
@@ -27285,6 +27294,10 @@ msgstr "Pegue-a e mostre para a pata"
 msgid "Голоса за озером"
 msgstr "Vozes do outro lado do lago"
 
+#: scripts/world/knock.gd
+msgid "Горелка рядом — для ядра, ростку нужна своя"
+msgstr "O queimador ao lado é do núcleo: o broto precisa de um só dele"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
@@ -27418,6 +27431,10 @@ msgstr "Colha as pétalas"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Pergunte quem está batendo"
+
+#: scripts/world/knock.gd
+msgid "Столько угля хватит до самого цветка"
+msgstr "Esse carvão dura até a flor abrir"
 
 #: scripts/world/knock.gd
 msgid "Такого цвета лапа ещё не видела"

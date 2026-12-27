@@ -526,30 +526,26 @@ impl Scene {
     fn look(&self, key: Key) -> Look {
         let builds = self.tool == Tool::Build;
         let charge = self.world.charge();
-        let held = self.world.key.progress();
+        let held = self.world.bag.selected_stack().item;
+        let done = self.world.key.progress();
         let holds = self
             .target()
             .is_some_and(|target| words::is_held(target.deed));
         let words = match key {
             Key::Jump => "прыжок",
             Key::Run => "бег",
-            Key::Use if holds || held > 0. => "держи",
+            Key::Use if holds || done > 0. => "держи",
             Key::Use => "действие",
             Key::Build if !builds => "копать",
-            Key::Build => match self
-                .world
-                .catalog
-                .item(self.world.bag.selected_stack().item)
-                .place
-            {
+            Key::Build => match self.world.catalog.item(held).place {
+                _ if self.world.hero.is_cured_by(held) => "съесть",
                 Place::Throw(_) => "бросить",
                 Place::Wave(Form::Bird) => "лететь",
                 Place::Wave(_) => "выпить",
                 _ => "строить",
             },
             Key::Take => "забрать",
-            Key::Pulse if self.world.hero.is_bird() => "плюх",
-            Key::Pulse => "импульс",
+            Key::Pulse => self.pulse_name(),
             Key::Bag => "рюкзак",
             Key::Diary => "журнал",
             Key::Menu => "меню",
@@ -566,7 +562,7 @@ impl Scene {
             words,
             done: match key {
                 Key::Pulse => Some(charge).filter(|&charge| charge < 1.),
-                Key::Use => Some(held).filter(|&held| held > 0.),
+                Key::Use => Some(done).filter(|&done| done > 0.),
                 _ => None,
             },
         }

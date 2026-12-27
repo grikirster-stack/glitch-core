@@ -304,13 +304,13 @@ impl GameWorld {
         self.waters.keep_pace(&old.waters);
         self.team = Known {
             blueprints: old.team.blueprints,
-            cure: old.team.cure,
             ..self.team
         };
         (self.rainbow.sent, self.rainbow.sends) = (old.rainbow.sent, old.rainbow.sends);
         self.rainbow.look = old.rainbow.look;
 
-        // Случай у игры тоже один.
+        // Счёт склянок и реплик и случай у игры тоже одни.
+        (self.thrown, self.gossip) = (old.thrown, old.gossip);
         core::mem::swap(&mut self.rng, &mut old.rng);
         self.threat.follow(&mut old.threat);
 

@@ -503,6 +503,12 @@ impl GameWorld {
         Some(i)
     }
 
+    /// Свой пруд, в котором кто-то развёл рыбу: ей нужна вода (`MixSneeze._fish_pond`).
+    pub(super) fn is_fish_pond(&mut self, cell: Cell) -> bool {
+        let water = self.water_body(cell).map(|i| self.waters.list[i]);
+        water.is_some_and(|water| water.lake.is_none() && water.owner.is_some_and(|uid| uid > 0))
+    }
+
     /// Эта ли запись — об озере, в котором лежат клетки.
     fn is_lake(&self, water: &Water, pool: &[Cell]) -> bool {
         let Some(zones) = water.lake.and_then(|number| self.lake_zones(number)) else {

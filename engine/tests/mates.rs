@@ -2,7 +2,7 @@
 use mur_glitch_core::{
     body::center,
     catalog::{
-        balance::{MP_BAG_OWNER_LOCK, MP_RESPAWN_DELAY, RESPAWN_DELAY},
+        balance::{MP_BAG_OWNER_LOCK, MP_RESPAWN_DELAY, NIGHT_END, RESPAWN_DELAY},
         Form, Item, Machine, Tile,
     },
     godot::Variant,
@@ -16,8 +16,8 @@ use mur_glitch_core::{
     terrain::{Biome, Lands},
     world::{
         save::{decode, encode},
-        Command, GameWorld, Guest, Input, Omen, Player, Purse, RaidStage, Rental, Reply, Slot,
-        Sower, StatueReply, VoyageEvent, STEP,
+        Command, GameWorld, Guest, Input, Omen, Player, Potion, Purse, RaidStage, Rental, Reply,
+        Slot, Sower, StatueReply, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -120,6 +120,46 @@ fn press(world: &mut GameWorld, who: usize, cell: Cell) -> Option<Reply> {
     inputs[who].touch = true;
     world.play_turn(&inputs);
     as_cat(world, who, |world| world.reply)
+}
+
+#[test]
+fn a_flask_pranks_a_friend_and_spares_the_one_who_threw_it() {
+    let mut world = yard();
+    world.sower.nick = "Мура".into();
+    let throw = |world: &mut GameWorld, to: Vec2| {
+        world.bag.selected = 0;
+        world.bag.slots[0] = Stack::new(Item::FLASK_MOUSE, 1);
+        let hands = Hands {
+            at: to,
+            place: true,
+            ..Hands::default()
+        };
+        world.play_turn(&[Input {
+            hands,
+            ..Input::default()
+        }]);
+        let mut told = [Vec::new(), Vec::new()];
+        for _ in 0..60 {
+            world.play_turn(&[]);
+            let news = both(world, |world| world.potions.clone());
+            for (told, news) in told.iter_mut().zip(news) {
+                told.extend(news);
+            }
+        }
+        assert!(world.flasks.is_empty());
+        told
+    };
+    let own = throw(&mut world, spot(-5).offset(0., 30.));
+    assert!(own.iter().all(Vec::is_empty), "{own:?}");
+    let [own, friend] = throw(&mut world, spot(5));
+    let prank = Potion::Pranked {
+        body: Form::Mouse,
+        head: None,
+        by: "Мура".into(),
+    };
+    assert!(own.is_empty() && friend[0] == prank, "{friend:?}");
+    let curses = both(&mut world, |world| world.hero.shape.curse.is_some());
+    assert_eq!(curses, [false, true]);
 }
 
 fn perish(world: &mut GameWorld, who: usize) {
@@ -252,28 +292,49 @@ fn a_friend_pays_for_the_rental_and_its_owner_gets_the_fish() {
     assert_eq!(own, Some(Reply::Rental(Rental::Taken(Item::SLED))));
 }
 
+/// Кто встретил рассвет в этом мире, тот уже гость новой смены.
+#[test]
+fn the_chronicle_names_who_met_the_dawn() {
+    let mut world = yard();
+    let page = |world: &GameWorld| world.chronicle.pages().next().map(|(title, _)| title);
+    live(&mut world, &[], 20.0);
+    assert_eq!(page(&world), None, "заглянул на минутку");
+    live(&mut world, &[], 20.0);
+    assert_eq!(page(&world).unwrap(), "День 1 · играли: Пушок");
+    world.clock.time = NIGHT_END - 0.001;
+    while world.clock.day == 1 {
+        world.play_turn(&[]);
+    }
+    assert_eq!(page(&world).unwrap(), "День 2 · играли: Пушок");
+}
+
 // ------------------------------------------------------------------ ОПАСНОСТИ
 
-/// Пушок выпил мышиное зелье: его не замечают ни тени, ни ниндзя. Все идут к хозяину мира, хотя
-/// мышка ближе.
+/// Мышку не замечают ни тени, ни ниндзя. Пушок выпил зелье, и охота перешла к хозяину мира, хотя мышка
+/// ближе.
 #[test]
 fn a_mouse_slips_by_while_the_cat_is_hunted() {
+    fn is_bitten(world: &mut GameWorld, who: usize) -> bool {
+        let hp = world.cat(who).hp;
+        (0..30 * 60).any(|_| {
+            world.play_turn(&[]);
+            world.cat(who).hp < hp
+        })
+    }
     let mut world = yard();
-    as_cat(&mut world, 1, |world| {
-        (world.hero.shape.body, world.hero.shape.left) = (Some(Form::Mouse), 60.0);
-    });
-    let hp = both(&mut world, |world| world.hero.hp);
+    world.hero.teleport(spot(0));
     world.beckon(at(9), Shadow::Burrower);
-    let bitten = (0..30 * 60).any(|_| {
-        world.play_turn(&[]);
-        world.hero.hp < hp[0]
+    assert!(is_bitten(&mut world, 1));
+    as_cat(&mut world, 1, |world| {
+        (world.hero.shape.body, world.hero.shape.left) = (Some(Form::Mouse), 90.0);
     });
-    assert!(bitten && world.cat(1).hp == hp[1]);
+    let hp = world.cat(1).hp;
+    assert!(is_bitten(&mut world, 0) && world.cat(1).hp >= hp);
 
     (world.clock.day, world.clock.time) = (2, 0.7);
     world.send_squad(7);
     world.ninjas.truncate(1);
-    world.ninjas[0].position = spot(2);
+    world.ninjas[0].position = spot(3);
     world.hero.teleport(spot(-5));
     world.play_turn(&[]);
     assert_eq!(world.ninjas[0].figure().facing, -1);

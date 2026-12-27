@@ -615,6 +615,7 @@ impl Scene {
         self.draw_ninjas(&mut sketch, frame);
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
+        self.draw_flasks(&mut sketch, frame);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_birds(&mut sketch, frame);
@@ -639,6 +640,7 @@ impl Scene {
         let tile = |x: i32, y: i32| world.cells.tile(x, y);
         glow::glows(&mut sketch, &world.lights, tile, night, frame);
         self.sparks.draw(&mut sketch, world, frame);
+        self.draw_voices(&mut sketch);
         if show_volcano {
             volcanic::fire(&mut sketch, world, self.less_glitch);
         }

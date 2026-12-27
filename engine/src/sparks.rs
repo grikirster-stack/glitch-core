@@ -17,11 +17,13 @@ use crate::{
         balance::{DYNAMITE_RADIUS, PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
         Form, Machine, Rgba,
     },
-    drops,
+    drops, flask,
+    hero::Voice,
     math::{cos, sin, Vec2},
     night::Shadow,
     ninja, paws, rainbow,
     rng::Rng,
+    shout::{self, Shout},
     world::{Building, GameWorld, Mood, Omen, Potion, RainbowEvent, Reply, Work, ARCS, STEP},
     worldgen::Cell,
 };
@@ -141,6 +143,8 @@ pub struct Sparks {
     puffs: VecDeque<Puff>,
     /// Облачка дыма: где и сколько уже секунд.
     clouds: VecDeque<(Vec2, f64)>,
+    /// Рык и чих.
+    pub shouts: Vec<Shout>,
     /// Взрывы: середина и радиус круга.
     blasts: VecDeque<Mark<(Vec2, f64)>>,
     /// Сколько секунд вентиляции в сумерках не дымили.
@@ -197,6 +201,7 @@ impl Sparks {
             breaths: VecDeque::new(),
             puffs: VecDeque::new(),
             clouds: VecDeque::new(),
+            shouts: Vec::new(),
             blasts: VecDeque::new(),
             calm: 0.,
             dim: false,
@@ -220,9 +225,15 @@ impl Sparks {
         }
     }
 
+    /// Рык или чих из этой точки.
+    pub fn shout(&mut self, at: Vec2, facing: i32, voice: Voice) {
+        let shout = Shout::new(at, facing, voice, &mut self.dice);
+        self.shouts.push(shout);
+    }
+
     /// Брызги от удара (WorldFx.spawn_burst). Положение и скорость случайны
     /// только у зрителя, на траектории других камней это не сказывается.
-    fn burst(&mut self, at: Vec2, color: Rgba, velocity: Vec2) {
+    pub fn burst(&mut self, at: Vec2, color: Rgba, velocity: Vec2) {
         for _ in 0..5 {
             let mut dice = |from, to| self.dice.between(from, to);
             let chip = Chip {
@@ -399,6 +410,8 @@ impl Sparks {
         age(&mut self.bolts, BOLT, dt);
         self.clouds.iter_mut().for_each(|(_, age)| *age += dt);
         self.clouds.retain(|&(_, age)| age <= CLOUD);
+        self.shouts.iter_mut().for_each(|shout| shout.left -= dt);
+        self.shouts.retain(|shout| shout.left > 0.);
     }
 
     /// Замечает, что случилось в мире на прошедшем шаге, и проживает этот шаг. `view` — кадр в
@@ -470,6 +483,24 @@ impl Sparks {
             Omen::Puff { at } => self.cloud(at),
             Omen::Smoke { from, to } => [from, to].into_iter().for_each(|at| self.cloud(at)),
             Omen::Pulse { at } => self.ring(at, WAVE),
+            Omen::Voiced {
+                at,
+                facing,
+                voice,
+                by_hero,
+            } => {
+                if by_hero {
+                    let is_warm = voice != Voice::Ice;
+                    self.ring(at, if is_warm { shout::WAVE } else { WAVE });
+                }
+                self.shout(at, facing, voice);
+            }
+            Omen::Shattered { at, potion } => {
+                let liquid = flask::liquid(&world.catalog, potion);
+                for (white, up) in [(0.3, -60.), (0.8, -30.)] {
+                    self.burst(at, liquid.lerp(Rgba::WHITE, white), Vec2::new(0., up));
+                }
+            }
             Omen::Blare { at } => self.ring(at, BLARE),
             Omen::Blast { cell, radius } => {
                 let is_atomic = radius > DYNAMITE_RADIUS;
@@ -533,6 +564,11 @@ impl Sparks {
         domes: &[Cell],
         view: Rect,
     ) {
+        for shout in &self.shouts {
+            canvas.move_to(shout.at);
+            shout.draw(canvas);
+        }
+        canvas.move_to(Vec2::default());
         self::vents(canvas, vents, view);
         if let Some(beacon) = beacon {
             self::beacon(canvas, beacon, view);

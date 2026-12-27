@@ -148,6 +148,9 @@ impl Building {
             chest.save(&mut file);
         }
         self.work.save(&mut file, day);
+        if self.kind == Kind::Screen {
+            super::Display::read(self.cell, &self.record).write(&mut file);
+        }
         let memory = self.save_device(&placed.device, &mut file);
         let memory = Some(memory).filter(|memory| *memory != Variant::Nil);
         file.set_or_drop("beam_memory", memory);

@@ -124,6 +124,9 @@ impl Scene {
         if let Some(words) = self.feather_words().or_else(|| self.pawless_words()) {
             return hint(&words);
         }
+        if let Some(words) = self.prank_words() {
+            return hint(&words);
+        }
         if let Some(words) = self.catch_words() {
             return Some((vec![words.to_owned()], true));
         }
@@ -162,6 +165,11 @@ impl Scene {
         if let (Some(words), None) = (spelled, self.pointed()) {
             return hint(words);
         }
+        // Заколдованному важнее всего расколдоваться, но постройка под прицелом говорит о себе.
+        let curse = self.curse_words().filter(|_| !self.points_at_target());
+        if let Some(words) = curse {
+            return hint(&words);
+        }
         let lines = match (self.talk_words(), self.subject()) {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
@@ -186,8 +194,8 @@ impl Scene {
                 if let Some(words) = climb.or_else(held) {
                     return hint(words);
                 }
-                let flask = self.flask_words().or_else(|| self.beast_words());
-                if let Some(words) = flask {
+                let potion = || self.drink_words().or_else(|| self.beast_words());
+                if let Some(words) = self.flask_words().or_else(potion) {
                     return hint(&words);
                 }
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
@@ -460,7 +468,14 @@ impl Scene {
         }
         for event in &world.paws.events {
             let words = match *event {
-                paws::Event::Refused { why, .. } => Some(words::refusal(why)),
+                paws::Event::Refused { why, .. } => {
+                    let has_flask = world.bag.selected_stack().item == Item::FLASK;
+                    Some(if has_flask {
+                        words::flasks::refusal(why)
+                    } else {
+                        words::refusal(why)
+                    })
+                }
                 paws::Event::Rinsed { .. } => Some(words::birds::RINSED),
                 paws::Event::Foreign {
                     item: Item::LIGHT_BUD,
@@ -484,9 +499,10 @@ impl Scene {
                         Place::Bucket(_)
                             | Place::Gondola
                             | Place::Machine(_)
-                            | Place::Throw(Throw::Star)
+                            | Place::Throw(Throw::Star | Throw::Flask)
                             | Place::Wave(_)
                     );
+                    let works = works || item == Item::CURE_CANDY;
                     (!works).then_some("Это пока не работает")
                 }
                 _ => None,
@@ -698,11 +714,7 @@ impl Scene {
         let charged = part(self.world.charge(), 1.) as f32;
         let bar = Rect::new(x as f32, (y + 16) as f32, charged, 9.);
         canvas.fill(bar, CHARGE, (0, 0));
-        let pulse = if hero.is_bird() {
-            "плюх"
-        } else {
-            "импульс"
-        };
+        let pulse = self.pulse_name();
         let pulse = match self.device {
             Device::Touch => pulse.to_owned(),
             _ => self.labels().line(&format!("Q - {pulse}")),

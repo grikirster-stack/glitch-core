@@ -43,6 +43,7 @@ fn main() {
             let when = format!("{title}, дело {count} {deed:?}");
             world.ear.cues.clear();
             world.voyage.events.clear();
+            world.said.clear();
             let reply = act(&mut world, &yard, deed);
             let name = format!(
                 "{} «{}»",
@@ -212,11 +213,13 @@ fn act(world: &mut GameWorld, yard: &[Cell], deed: &Variant) -> String {
     answer.map_or(String::new(), |answer| answer.words(world))
 }
 
-/// Что склад сказал сам.
+/// Что склад сказал сам. Чего уже хватает, каждый котик слышит о своём рюкзаке, и раньше остального.
 fn said(world: &mut GameWorld) -> Variant {
+    let mut words = std::mem::take(&mut world.said);
+    words.retain(|words| words.contains("на груз хватит"));
     let events = std::mem::take(&mut world.voyage.events);
-    let words = events.into_iter().map(|event| text(event.words(world)));
-    Variant::Array(words.collect())
+    words.extend(events.into_iter().map(|event| event.words(world)));
+    Variant::Array(words.into_iter().map(text).collect())
 }
 
 /// Доска, готов ли груз, котолёт, куда летим и список, как `_store` в инструменте.

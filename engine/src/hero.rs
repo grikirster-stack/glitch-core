@@ -21,7 +21,8 @@ mod snail;
 mod squirrel;
 
 pub use bird::Plume;
-pub use form::{Ending, Shape};
+pub(crate) use form::{blinks, MOUSE};
+pub use form::{Ending, Shape, Voice};
 pub use glide::Glide;
 pub use ground::Ground;
 pub use ledges::Footing;

@@ -15,6 +15,7 @@ mod deeds;
 mod discovery;
 mod editor;
 mod fish;
+mod flasks;
 mod flight;
 mod fly;
 mod folk;
@@ -50,7 +51,10 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, Shelf, Surprise, Window};
+use bag::{
+    Board, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, ScreenPanel, Shelf, Surprise,
+    Window,
+};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
@@ -176,6 +180,9 @@ pub(crate) struct Scene {
     /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
     neuron: Option<NeuronPanel>,
+    display: Option<ScreenPanel>,
+    /// Последний режим табло помним и после закрытия окна.
+    display_dots: bool,
     board: Option<Board>,
     lookout: Option<Lookout>,
     journal: Option<Journal>,
@@ -216,8 +223,9 @@ pub(crate) struct Scene {
     heard: Heard,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
-    /// И уже черпал воду ведром.
+    /// И уже черпал воду ведром и склянкой.
     has_scooped: bool,
+    has_filled: bool,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -331,6 +339,8 @@ impl Scene {
             window: Window::default(),
             sample: None,
             neuron: None,
+            display: None,
+            display_dots: false,
             board: None,
             lookout: None,
             journal: None,
@@ -359,6 +369,7 @@ impl Scene {
             heard: Heard::default(),
             has_ridden: false,
             has_scooped: false,
+            has_filled: false,
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -404,6 +415,11 @@ impl Scene {
     pub fn fit(&mut self, shape: Frame, device: Device) {
         if self.shape.size != shape.size {
             self.sky = Sky::new(self.world.land.biome, shape.size, &self.world.clock);
+        }
+        if self.shape != shape && self.display.is_some() {
+            // После поворота на месте буквы может оказаться «Стереть всё».
+            self.drop_steering();
+            self.release_display();
         }
         (self.shape, self.device) = (shape, device);
         self.phone = self.by_touch();
@@ -857,7 +873,11 @@ impl Scene {
                 self.bitten = BITTEN;
             }
         }
-        if (hero.hp < hp || hero.feats.tossed) && !self.less_glitch {
+        if self.less_glitch {
+            return;
+        }
+        self.shake = self.shake.max(self.voice_shake());
+        if hero.hp < hp || hero.feats.tossed {
             self.shake = SHAKE;
         }
     }
@@ -959,6 +979,7 @@ impl Scene {
         }
         self.hear_lift();
         self.hear_bucket();
+        self.hear_flask();
         self.hear_crew();
         self.hear_gifts();
         self.watch_pails();
@@ -993,11 +1014,15 @@ impl Scene {
             Some(Reply::Foreign(cell)) if self.world.neuron(cell).is_some() => {
                 self.open_neuron(cell);
             }
+            Some(Reply::Foreign(cell)) if self.world.display(cell).is_some() => {
+                self.open_display(cell);
+            }
             _ if idle => self.open_window(None),
             _ => self.step_window(),
         }
         self.step_sample();
         self.step_neuron();
+        self.step_display();
         self.step_board();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

@@ -18,9 +18,10 @@ use crate::{
     canvas::{Canvas, Rect},
     cat::{self, Gait, Look},
     catalog::{Form, Rgba, Tile},
-    hero::{Hero, Side},
+    hero::{self, Hero, Side, MOUSE},
     math::{cos, round, sin, Vec2},
     shadow,
+    world::Walker,
 };
 use core::f64::consts::FRAC_PI_2;
 
@@ -37,6 +38,9 @@ const FEET: f32 = 11.;
 const STILL: f64 = 12.;
 /// Быстрее этого пингвин плывёт на пузе.
 const DIVES: f64 = 30.;
+/// Житель-мячик подпрыгивает на столько пикселей, и как часто.
+const HOP: f64 = 7.;
+const HOP_RATE: f64 = 6.;
 
 /// Чем зверь занят, если не стоит и не бежит.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -116,6 +120,40 @@ impl Beast {
         })
     }
 
+    /// Заколдованный житель (`NpcSpell._pose`) и точка, вокруг которой его рисовать. Мячиком он
+    /// подпрыгивает на месте, а мышка ниже него. `None` — рисунок мигнул котиком.
+    pub fn of_walker(walker: &Walker) -> Option<(Self, Vec2)> {
+        let spell = walker.spell.filter(|spell| !hero::blinks(spell.left))?;
+        let hop = match spell.body {
+            Form::Ball => round(sin(spell.left * HOP_RATE).abs() * HOP).into(),
+            _ => 0.,
+        };
+        let lower = match spell.body {
+            Form::Mouse => (hero::SIZE.y() - MOUSE.y()) * 0.5,
+            _ => 0.,
+        };
+        let stance = match spell.body {
+            Form::Ball => Stance::Rolls {
+                squash: 0.,
+                stretch: 0.,
+                turn: 0.,
+            },
+            _ => Stance::Stands,
+        };
+        let beast = Self {
+            body: spell.body,
+            head: spell.head,
+            facing: walker.facing,
+            walk: (walker.stride > 0.).then_some(walker.stride),
+            breath: walker.breath,
+            hurt: false,
+            roar: spell.roar,
+            calm: false,
+            stance,
+        };
+        Some((beast, walker.at.offset(0., lower - hop)))
+    }
+
     /// Ширина тени. В песке и на стене тени нет.
     pub fn shadow(&self) -> Option<f64> {
         Some(match (self.body, self.stance) {
@@ -129,11 +167,17 @@ impl Beast {
         })
     }
 
-    pub fn draw_shadow(&self, canvas: &mut Canvas, space: &Space, hero: &Hero) {
+    /// Тень под зверем, которого рисуют вокруг точки `at`.
+    pub fn draw_shadow(&self, canvas: &mut Canvas, space: &Space, at: Vec2, on_ground: bool) {
         let Some(wide) = self.shadow() else { return };
-        let feet = hero.position.offset(0., hero.size().y() * 0.5);
+        let size = if self.body == Form::Mouse {
+            MOUSE
+        } else {
+            hero::SIZE
+        };
         // Мышка мала: её тень и стоя ищет землю под ней.
-        let grounded = hero.on_ground && self.body != Form::Mouse;
+        let grounded = on_ground && self.body != Form::Mouse;
+        let feet = at.offset(0., size.y() * 0.5);
         shadow::draw(canvas, space, feet, grounded, wide);
     }
 
