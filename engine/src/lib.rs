@@ -83,6 +83,7 @@ pub mod street;
 pub mod telescope;
 mod tilt;
 pub mod view;
+pub mod weather;
 pub mod worker;
 
 // Звук.

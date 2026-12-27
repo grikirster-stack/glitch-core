@@ -76,6 +76,7 @@ use mur_glitch_core::{
     sparks::Sparks,
     terrain::{self, Biome},
     view::View,
+    weather::Weather,
     world::{
         Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental, Reply,
         StatueReply, Tap, Target, STEP,
@@ -232,6 +233,7 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    weather: Weather,
     petals: Vec<mur_glitch_core::flora::Petals>,
     /// Ластик лишь скрывает ель. Белка помнит своё место до смены мира.
     squirrels: BTreeMap<usize, mur_glitch_core::flora::Squirrel>,
@@ -354,6 +356,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            weather: Weather::default(),
             petals: Vec::new(),
             squirrels: BTreeMap::new(),
             indoors: None,
