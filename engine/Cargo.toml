@@ -8,7 +8,7 @@ publish = false
 mur-glitch-derive = { path = "derive" }
 
 [workspace]
-members = ["client", "derive"]
+members = ["client", "derive", "net"]
 resolver = "2"
 
 # Паника сама называет файл и строку. С полной отладкой каждая из 175 программ весит 100 МБ

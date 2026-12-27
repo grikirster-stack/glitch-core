@@ -1,0 +1,315 @@
+//! Друг в открытом мире: шлёт свой ввод и играет те же ходы, что и хозяин.
+
+use crate::{
+    code::{Move, Past, Press},
+    cushion::Cushion,
+    kind,
+    packet::{Packet, Refusal},
+    pipe::Pipe,
+    squeeze::unsqueeze,
+    state::State,
+    wire::{Post, Traffic, Wire},
+    write, Next, BUILD, CHECK, SECOND,
+};
+use mur_glitch_core::world::{Command, GameWorld, Guest, Input};
+use std::{
+    collections::VecDeque,
+    hash::{BuildHasher, RandomState},
+    net::SocketAddr,
+};
+
+/// Стучимся раз в столько шагов и ждём ответа не дольше стольких.
+const KNOCK: u32 = 15;
+const ANSWER: u32 = 5 * SECOND;
+/// Столько шагов хозяина не слышно — связь пропала.
+const LOST: u32 = 10 * SECOND;
+/// Больше стольких байт мир в дороге не занимает.
+const LONGEST: usize = 1 << 24;
+/// Дальше стольких шагов своего котика не угадываем: связь прервалась, пусть подождёт.
+const AHEAD: usize = 30;
+
+/// Как идут дела.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Status {
+    /// Хозяин ещё не ответил.
+    Knocking,
+    /// Мир в дороге: доля от нуля до единицы.
+    Loading(f64),
+    Playing,
+    /// Хозяина не слышно столько секунд.
+    Waiting(f64),
+    Over(End),
+}
+
+/// Почему игра кончилась.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum End {
+    /// Не ответил или пропал.
+    Silent,
+    /// Хозяин закрыл мир.
+    Closed,
+    Refused(Refusal),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Knocking,
+    Loading,
+    Playing,
+    Over(End),
+}
+
+enum Arrival {
+    /// Номер последнего хода, который этот мир уже сыграл.
+    World(u64, Vec<u8>),
+    Turn(Move),
+}
+
+pub struct Visit {
+    post: Post,
+    host: SocketAddr,
+    me: Guest,
+    session: u32,
+    stage: Stage,
+    /// Шагов без ответа.
+    silence: u32,
+    pipe: Pipe,
+    past: Past,
+    last: Press,
+    ahead: VecDeque<Input>,
+    /// Что пришло, но ещё не сыграно, по порядку.
+    line: VecDeque<Arrival>,
+    /// Сколько ходов сыграть на этом шаге.
+    due: usize,
+    cushion: Cushion,
+    /// Сколько ходов сыграл мир, и сколько ввода ушло на последний.
+    turn: u64,
+    eaten: Option<Vec<u64>>,
+}
+
+impl Visit {
+    /// Постучаться в мир по этому адресу.
+    pub fn new(wire: Box<dyn Wire>, host: SocketAddr, me: Guest) -> Self {
+        Self::knock(Post::new(wire), host, me)
+    }
+
+    /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
+    pub fn again(self, me: Guest) -> Self {
+        Self::knock(self.post, self.host, me)
+    }
+
+    fn knock(post: Post, host: SocketAddr, me: Guest) -> Self {
+        Self {
+            post,
+            host,
+            me,
+            // Случайность без чужих пакетов: ей стандартная библиотека солит свои словари.
+            session: RandomState::new().hash_one(()) as u32,
+            stage: Stage::Knocking,
+            silence: 0,
+            pipe: Pipe::default(),
+            past: Past::default(),
+            last: Press::default(),
+            ahead: VecDeque::new(),
+            line: VecDeque::new(),
+            due: 0,
+            cushion: Cushion::default(),
+            turn: 0,
+            eaten: None,
+        }
+    }
+
+    pub fn step(&mut self, input: Input, deeds: Vec<Command>) {
+        if matches!(self.stage, Stage::Over(_)) {
+            return;
+        }
+        self.listen();
+        if self.hear().is_none() {
+            self.stage = Stage::Over(End::Silent);
+        }
+        match self.stage {
+            Stage::Over(_) => return,
+            Stage::Knocking => {
+                if self.silence % KNOCK == 0 {
+                    let (session, build) = (self.session, BUILD);
+                    self.post.send(self.host, &Packet::Knock { session, build });
+                }
+            }
+            Stage::Loading => {}
+            Stage::Playing => {
+                self.tell(input, deeds);
+                self.due = self.pace();
+            }
+        }
+        self.silence += 1;
+        let patience = match self.stage {
+            Stage::Knocking => ANSWER,
+            _ => LOST,
+        };
+        if self.silence > patience {
+            self.stage = Stage::Over(End::Silent);
+        } else if self.stage != Stage::Knocking {
+            let session = self.session;
+            self.pipe.step(|ack, from, bytes| {
+                let packet = Packet::Data {
+                    session,
+                    ack,
+                    from,
+                    bytes,
+                };
+                self.post.send(self.host, &packet);
+            });
+        }
+    }
+
+    fn listen(&mut self) {
+        /// Пакетов за шаг.
+        const POST: usize = 256;
+        for _ in 0..POST {
+            let Some((_, packet)) = self.post.receive() else {
+                break;
+            };
+            match Packet::unpack(&packet) {
+                Some(Packet::Data {
+                    session,
+                    ack,
+                    from,
+                    bytes,
+                }) if session == self.session => {
+                    self.silence = 0;
+                    if self.stage == Stage::Knocking {
+                        self.stage = Stage::Loading;
+                        self.pipe.tell(kind::HELLO, &write(&self.me));
+                    }
+                    self.pipe.accept(ack, from, bytes);
+                }
+                Some(Packet::No { session, why }) if session == self.session => {
+                    self.stage = Stage::Over(End::Refused(why));
+                }
+                Some(Packet::Bye { session }) if session == self.session => {
+                    self.stage = Stage::Over(End::Closed);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Разобрать, что пришло целиком. `None` — поток испорчен.
+    fn hear(&mut self) -> Option<()> {
+        for (kind, body) in self.pipe.heard(LONGEST)? {
+            let arrival = match kind {
+                kind::TURN => Arrival::Turn(self.past.decode(&body)?),
+                kind::WORLD => {
+                    let mut body = &body[..];
+                    let turn = u64::read(&mut body)?;
+                    self.past = Past::read(&mut body)?;
+                    Arrival::World(turn, unsqueeze(body)?)
+                }
+                _ => return None,
+            };
+            self.line.push_back(arrival);
+        }
+        Some(())
+    }
+
+    fn tell(&mut self, input: Input, deeds: Vec<Command>) {
+        let press = Press::from(&input);
+        let mut body = vec![0];
+        body[0] = press.write_after(self.last, &mut body);
+        if body[0] == 0 {
+            body.clear();
+        }
+        self.pipe.tell(kind::INPUT, &body);
+        for deed in deeds {
+            self.pipe.tell(kind::DEED, &write(&deed));
+        }
+        self.last = press;
+        self.ahead.push_back(press.into());
+    }
+
+    /// Сколько ходов сыграть сейчас. Обычно один, а отстал — догоняем.
+    fn pace(&mut self) -> usize {
+        let turns = |arrival: &&Arrival| matches!(arrival, Arrival::Turn(_));
+        let waiting = self.line.iter().filter(turns).count();
+        let Some(left) = waiting.checked_sub(1) else {
+            self.cushion.starve();
+            return 0;
+        };
+        1 + match left {
+            40.. => 7,
+            6.. => 1,
+            _ => self.cushion.is_fat(left).into(),
+        }
+    }
+
+    pub fn next(&mut self) -> Option<Next> {
+        if matches!(self.line.front()?, Arrival::Turn(_)) && self.due == 0 {
+            return None;
+        }
+        Some(match self.line.pop_front()? {
+            Arrival::World(turn, bytes) => {
+                (self.turn, self.stage) = (turn, Stage::Playing);
+                Next::World(bytes)
+            }
+            Arrival::Turn(Move { turn, eaten }) => {
+                self.due -= 1;
+                self.turn += 1;
+                self.eaten = Some(eaten);
+                Next::Turn(turn)
+            }
+        })
+    }
+
+    pub fn played(&mut self, world: &mut GameWorld) {
+        let Some(eaten) = self.eaten.take() else {
+            return;
+        };
+        let seat = world.seat_of(self.me.uid);
+        let eaten = seat.and_then(|seat| eaten.get(seat)).copied();
+        let eaten = usize::try_from(eaten.unwrap_or(0)).unwrap_or(usize::MAX);
+        self.ahead.drain(..eaten.min(self.ahead.len()));
+        if self.turn % CHECK == 0 {
+            world.share_turn();
+            let check = (self.turn, world.digest());
+            self.pipe.tell(kind::DIGEST, &write(&check));
+        }
+    }
+
+    pub fn ahead(&self) -> impl Iterator<Item = &Input> {
+        self.ahead.iter().take(AHEAD)
+    }
+
+    pub fn uid(&self) -> i64 {
+        self.me.uid
+    }
+
+    pub fn status(&self) -> Status {
+        match self.stage {
+            Stage::Knocking => Status::Knocking,
+            Stage::Loading => Status::Loading(self.pipe.progress().min(1.)),
+            Stage::Playing if self.silence > SECOND => {
+                Status::Waiting(f64::from(self.silence) / f64::from(SECOND))
+            }
+            Stage::Playing => Status::Playing,
+            Stage::Over(end) => Status::Over(end),
+        }
+    }
+
+    /// Сколько секунд идёт пакет туда и обратно.
+    pub fn lag(&self) -> f64 {
+        self.pipe.lag / f64::from(SECOND)
+    }
+
+    pub fn leave(&mut self) {
+        let session = self.session;
+        // Пакет может и потеряться.
+        for _ in 0..3 {
+            self.post.send(self.host, &Packet::Bye { session });
+        }
+        self.stage = Stage::Over(End::Closed);
+    }
+
+    pub fn traffic(&self) -> Traffic {
+        self.post.traffic
+    }
+}

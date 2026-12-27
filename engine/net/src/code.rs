@@ -1,0 +1,260 @@
+//! Ход в нескольких байтах. Чаще всего игроки держат то же, что и шаг назад, поэтому пишем только перемены.
+
+use crate::state::State;
+use mur_glitch_core::{
+    hero::Keys,
+    math::Vec2,
+    paws::Hands,
+    world::{Command, Crossing, Input, Turn},
+};
+
+/// Целое без знака, по семь бит в байте: мелкие занимают один.
+pub(crate) fn whole(mut value: u64, out: &mut Vec<u8>) {
+    while value > 127 {
+        out.push(value as u8 | 128);
+        value >>= 7;
+    }
+    out.push(value as u8);
+}
+
+pub(crate) fn read_whole(input: &mut &[u8]) -> Option<u64> {
+    let mut value = 0;
+    for shift in (0..64).step_by(7) {
+        let byte = u8::read(input)?;
+        value |= u64::from(byte & 127) << shift;
+        if byte < 128 {
+            return Some(value);
+        }
+    }
+    None
+}
+
+/// Со знаком: чем ближе к нулю, тем короче.
+fn signed(value: i64, out: &mut Vec<u8>) {
+    whole((value << 1 ^ value >> 63) as u64, out);
+}
+
+fn read_signed(input: &mut &[u8]) -> Option<i64> {
+    let value = read_whole(input)?;
+    Some((value >> 1) as i64 ^ -((value & 1) as i64))
+}
+
+/// Ввод, каким он доедет: кнопки битами, прицел в четвертях точки.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
+pub(crate) struct Press {
+    held: u32,
+    x: i32,
+    y: i32,
+}
+
+impl From<&Input> for Press {
+    fn from(input: &Input) -> Self {
+        let Input {
+            keys,
+            hands,
+            take,
+            touch,
+            pulse,
+            rocket,
+            busy,
+        } = *input;
+        // Первые семь помещаются в один байт, поэтому тут те, что нажимают чаще.
+        let buttons = [
+            keys.left,
+            keys.right,
+            keys.jump,
+            hands.dig,
+            keys.up,
+            keys.down,
+            keys.sprint,
+            hands.place,
+            touch,
+            take,
+            pulse,
+            rocket,
+            busy,
+        ];
+        let held = buttons.iter().rev();
+        let quarters = |points: f64| (points * 4.).round() as i32;
+        Self {
+            held: held.fold(0, |held, &button| held << 1 | u32::from(button)),
+            x: quarters(hands.at.x()),
+            y: quarters(hands.at.y()),
+        }
+    }
+}
+
+impl From<Press> for Input {
+    fn from(press: Press) -> Self {
+        let on = |button: u32| press.held >> button & 1 != 0;
+        let points = |quarters: i32| f64::from(quarters) / 4.;
+        Self {
+            keys: Keys {
+                left: on(0),
+                right: on(1),
+                jump: on(2),
+                up: on(4),
+                down: on(5),
+                sprint: on(6),
+            },
+            hands: Hands {
+                at: Vec2::new(points(press.x), points(press.y)),
+                dig: on(3),
+                place: on(7),
+            },
+            touch: on(8),
+            take: on(9),
+            pulse: on(10),
+            rocket: on(11),
+            busy: on(12),
+        }
+    }
+}
+
+impl Press {
+    /// Кнопки обоих: нажатие, которое длилось один шаг, не должно пропасть.
+    pub fn with(self, earlier: Self) -> Self {
+        Self {
+            held: self.held | earlier.held,
+            ..self
+        }
+    }
+
+    /// Дописать перемены. В ответе 1, если сменились кнопки, и ещё 2, если прицел.
+    pub fn write_after(self, last: Self, out: &mut Vec<u8>) -> u8 {
+        let mut changed = 0;
+        if self.held != last.held {
+            changed |= 1;
+            whole(self.held.into(), out);
+        }
+        if (self.x, self.y) != (last.x, last.y) {
+            changed |= 2;
+            signed(i64::from(self.x) - i64::from(last.x), out);
+            signed(i64::from(self.y) - i64::from(last.y), out);
+        }
+        changed
+    }
+
+    pub fn read_after(last: Self, changed: u8, input: &mut &[u8]) -> Option<Self> {
+        let mut press = last;
+        if changed & 1 != 0 {
+            press.held = read_whole(input)?.try_into().ok()?;
+        }
+        if changed & 2 != 0 {
+            let mut moved = |from: i32| {
+                let to = i64::from(from).checked_add(read_signed(input)?)?;
+                i32::try_from(to).ok()
+            };
+            (press.x, press.y) = (moved(last.x)?, moved(last.y)?);
+        }
+        Some(press)
+    }
+}
+
+/// Чем кончился прошлый ход: от этого считаются перемены следующего.
+#[derive(Clone, Debug, Default, PartialEq, State)]
+pub(crate) struct Past {
+    unix: i64,
+    presses: Vec<Press>,
+}
+
+/// Ход и сколько присланного ввода на него ушло у каждого, по местам.
+#[derive(Debug)]
+pub(crate) struct Move {
+    pub turn: Turn,
+    pub eaten: Vec<u64>,
+}
+
+impl Past {
+    /// Больше котиков один байт заголовка не сосчитает.
+    pub const SEATS: usize = 31;
+    /// На съеденное у каждого два бита. Три — число дальше отдельно.
+    const MANY: u64 = 3;
+
+    /// Хозяин мира один и ещё ничего не нажал.
+    pub fn alone() -> Self {
+        Self {
+            unix: 0,
+            presses: vec![Press::default()],
+        }
+    }
+
+    pub fn encode(&mut self, turn: &Turn, eaten: &[u64]) -> Vec<u8> {
+        let players = turn.inputs.len();
+        assert!(players <= Self::SEATS && eaten.len() == players);
+        assert!(players == self.presses.len() || !turn.crossings.is_empty());
+        let clock = turn.unix != self.unix;
+        let flags = [clock, !turn.crossings.is_empty(), !turn.deeds.is_empty()];
+        let flags = flags.iter().rev();
+        let mut out = vec![flags.fold(players as u8, |out, &flag| out << 1 | u8::from(flag))];
+        if clock {
+            signed(turn.unix.wrapping_sub(self.unix), &mut out);
+        }
+        if !turn.crossings.is_empty() {
+            // Места сдвинулись, прошлый ввод уже не о тех.
+            self.presses = vec![Press::default(); players];
+            turn.crossings.write(&mut out);
+        }
+
+        let mut marks = vec![0; players.div_ceil(2)];
+        let mut body = Vec::new();
+        for (who, (input, &eaten)) in turn.inputs.iter().zip(eaten).enumerate() {
+            if eaten >= Self::MANY {
+                whole(eaten, &mut body);
+            }
+            let press = Press::from(input);
+            let last = core::mem::replace(&mut self.presses[who], press);
+            let mark = press.write_after(last, &mut body) << 2 | eaten.min(Self::MANY) as u8;
+            marks[who / 2] |= mark << (who % 2 * 4);
+        }
+        out.extend(marks);
+        out.extend(body);
+        if !turn.deeds.is_empty() {
+            let deeds = turn.deeds.iter();
+            let deeds: Vec<(u8, Command)> = deeds.map(|&(who, deed)| (who as u8, deed)).collect();
+            deeds.write(&mut out);
+        }
+        self.unix = turn.unix;
+        out
+    }
+
+    /// `None` — ход испорчен. После этого прошлому верить нельзя.
+    pub fn decode(&mut self, mut bytes: &[u8]) -> Option<Move> {
+        let input = &mut bytes;
+        let head = u8::read(input)?;
+        let players = usize::from(head >> 3);
+        if head & 1 != 0 {
+            self.unix = self.unix.wrapping_add(read_signed(input)?);
+        }
+        let mut crossings = Vec::<Crossing>::new();
+        if head & 2 != 0 {
+            crossings = State::read(input)?;
+            self.presses = vec![Press::default(); players];
+        }
+        if self.presses.len() != players {
+            return None;
+        }
+        let marks = u8::read_list(players.div_ceil(2), input)?;
+        let mut eaten = Vec::with_capacity(players);
+        for (who, press) in self.presses.iter_mut().enumerate() {
+            let mark = marks[who / 2] >> (who % 2 * 4) & 15;
+            eaten.push(match u64::from(mark & 3) {
+                Self::MANY => read_whole(input)?,
+                few => few,
+            });
+            *press = Press::read_after(*press, mark >> 2, input)?;
+        }
+        let mut deeds = Vec::<(u8, Command)>::new();
+        if head & 4 != 0 {
+            deeds = State::read(input)?;
+        }
+        let deeds = deeds.into_iter();
+        let turn = Turn {
+            unix: self.unix,
+            crossings,
+            inputs: self.presses.iter().map(|&press| press.into()).collect(),
+            deeds: deeds.map(|(who, deed)| (who.into(), deed)).collect(),
+        };
+        input.is_empty().then_some(Move { turn, eaten })
+    }
+}

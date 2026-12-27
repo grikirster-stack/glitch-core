@@ -43,12 +43,16 @@ impl GameWorld {
         true
     }
 
-    /// Число, по которому сверяют миры: разошлись хоть на бит — другое и оно. FNV-1a от снимка.
+    /// Число, по которому сверяют миры: разошлись хоть на бит — другое и оно. Это FNV-1a от снимка,
+    /// только по восемь байт за раз: число берут прямо во время игры.
     pub fn digest(&self) -> u64 {
-        self.snapshot()
-            .iter()
-            .fold(0xCBF2_9CE4_8422_2325, |sum, &byte| {
-                (sum ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01B3)
-            })
+        let snapshot = self.snapshot();
+        let start = 0xCBF2_9CE4_8422_2325 ^ snapshot.len() as u64;
+        snapshot.chunks(8).fold(start, |sum, bytes| {
+            let mut word = [0; 8];
+            word[..bytes.len()].copy_from_slice(bytes);
+            let mixed = (sum ^ u64::from_le_bytes(word)).wrapping_mul(0x0000_0100_0000_01B3);
+            mixed ^ mixed >> 32
+        })
     }
 }

@@ -43,6 +43,16 @@ pub struct Stats {
     pub boiled: u32,
 }
 
+/// Ряды, где уровень воды менялся с прошлого показа (`_water_rows`).
+struct Rows([bool; HEIGHT]);
+
+impl Default for Rows {
+    /// Мир из снимка ещё не показывали.
+    fn default() -> Self {
+        Self([true; HEIGHT])
+    }
+}
+
 #[derive(State)]
 pub struct Cells {
     tiles: Box<[u8]>,
@@ -62,8 +72,9 @@ pub struct Cells {
     seen: Marks,
     /// Сколько раз клетка становилась твёрдой или переставала ею быть (`solid_rev`).
     revision: u32,
-    /// Ряды, где уровень воды менялся с прошлого показа (`_water_rows`).
-    stirred: [bool; HEIGHT],
+    /// Для показа, миру они не нужны: у двух игроков кадры идут не в лад, а мир один.
+    #[state(skip)]
+    stirred: Rows,
     /// Клетки, где сменился номер тайла. Вода сюда не попадает: она не светит и луч не держит.
     changed: Vec<u32>,
     /// Клетки, где лава стала твёрдой.
@@ -137,7 +148,7 @@ impl Cells {
             front: Vec::new(),
             seen: Marks::default(),
             revision: 0,
-            stirred: [false; HEIGHT],
+            stirred: Rows([false; HEIGHT]),
             changed: Vec::new(),
             cooled: Vec::new(),
         }
@@ -181,7 +192,7 @@ impl Cells {
 
     /// Ряды, где вода изменилась с прошлого вызова. Для рисования.
     pub fn take_stirred(&mut self) -> [bool; HEIGHT] {
-        core::mem::replace(&mut self.stirred, [false; HEIGHT])
+        core::mem::replace(&mut self.stirred.0, [false; HEIGHT])
     }
 
     /// Клетки, которые с прошлого раза сменил игрок или лава. Свету и лучам надо их пересчитать.
@@ -231,7 +242,7 @@ impl Cells {
             self.lava[i] = LAVA_FULL;
         }
         self.wake_lava(i);
-        self.stirred[i / WIDTH] = true;
+        self.stirred.0[i / WIDTH] = true;
         if old == LAVA && hard {
             self.stats.cooled += 1;
             self.cooled.push(i as u32);
