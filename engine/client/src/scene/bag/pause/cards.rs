@@ -68,6 +68,8 @@ pub(in crate::scene) struct Surprise {
     calm: f64,
     /// В какой день уже подсказали, что рыбок хватает на навык.
     hinted: i64,
+    /// И сколько рейсов было у червей, когда сказали, что не хватает только их.
+    trips: Option<i64>,
 }
 
 impl Scene {
@@ -81,10 +83,16 @@ impl Scene {
         let cards = list.map(|skill| {
             let level = skills.level(skill);
             let price = skills.price(skill);
-            let text = match price {
+            let mut text = match price {
                 Some(_) => skill.step(level),
                 None => skill.effect(level),
             };
+            // «Мастеру червей» мало рыбок, нужны и рейсы своих червей.
+            let need = i64::from(skill.trips(level));
+            if need > 0 {
+                let done = self.world.worm_trips().min(need);
+                text += &format!(" · рейсов: {done} из {need}");
+            }
             let teacher = NPCS[skill.teacher()].name;
             let card = Card {
                 name: skill.name(),
@@ -148,20 +156,45 @@ impl Scene {
         }
     }
 
-    /// Рыбок прибавилось: раз в день напомнить, что их хватает на навык (`Game._skill_hint`).
+    /// Рыбок прибавилось: раз в день напомнить, что их хватает на навык (`Game._skill_hint`). Всё остальное
+    /// выучено — назвать тот, которому не хватает рейсов червей, и снова, когда рейсов прибавится.
     pub(in crate::scene) fn hint_skill(&mut self) {
-        let day = self.world.clock.day;
-        let ready = |skill| self.world.can_learn(skill).is_ok();
-        if self.surprise.hinted == day || !Skill::ALL.into_iter().any(ready) {
+        let world = &self.world;
+        let day = world.clock.day;
+        if self.surprise.hinted == day {
             return;
         }
+        let ready = |skill| world.can_learn(skill).is_ok();
+        let poor = |skill| matches!(world.can_learn(skill), Err(Unready::Poor { .. }));
+        let mut skills = Skill::ALL.into_iter();
+        let words = if skills.clone().any(ready) {
+            "Рыбок хватает на навык котика!".to_owned()
+        } else if skills.clone().any(poor) {
+            return;
+        } else {
+            let fish = world.purse.skill_fish().unwrap_or(0);
+            let far = skills.find_map(|skill| match world.can_learn(skill) {
+                Err(Unready::Trips { need, done }) => {
+                    let price = world.skills.price(skill)?;
+                    (fish >= i64::from(price)).then_some((skill, need, done))
+                }
+                _ => None,
+            });
+            let Some((skill, need, done)) = far.filter(|far| self.surprise.trips != Some(far.2))
+            else {
+                return;
+            };
+            self.surprise.trips = Some(done);
+            let name = skill.name();
+            format!("Рыбок хватает на «{name}»! Рейсов ручного червя: {done} из {need}.")
+        };
         self.surprise.hinted = day;
         let way = match self.device {
             Device::Keys => "K — навыки котика",
             Device::Touch => "Кнопка «меню», потом «Навыки»",
             Device::Gamepad => "Start, потом «Навыки котика»",
         };
-        self.say(&format!("Рыбок хватает на навык котика! {way}"));
+        self.say(&format!("{words} {way}"));
     }
 
     // ---------------------------------------------------------------- ПОДАРОК РАССВЕТА

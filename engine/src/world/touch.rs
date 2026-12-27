@@ -742,6 +742,14 @@ impl GameWorld {
             Kind::Dynamite | Kind::AtomBomb => return self.tend_fuse(i),
             Kind::Oven => return Some(self.stock_oven(i)),
             Kind::Cauldron => return Some(self.tend_cauldron(i)),
+            Kind::WormBurrow => {
+                self.visit_burrow(i);
+                return None;
+            }
+            Kind::WormFeeder => {
+                self.fill_feeder(i);
+                return None;
+            }
             Kind::Pylon => {
                 self.work_pylon(cell);
                 return None;

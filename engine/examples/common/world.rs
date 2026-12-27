@@ -17,8 +17,8 @@ use mur_glitch_core::{
     terrain::{Lands, WIDTH},
     world::{
         work::{Cast, Deal, Job, Order},
-        Building, GameWorld, Guest, Loot, Omen, Plant, Player, Press, PressState, Purse, Sower,
-        Work, STEP,
+        Building, GameWorld, Guest, Loot, Omen, Plant, Player, Press, PressState, Purse, RequestOp,
+        Sower, Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
 };
@@ -334,6 +334,52 @@ pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize 
     wrong
 }
 
+/// Сверить норы и кормушки кадра (`_note_frame` в worm_reference.gd).
+pub fn meet_homes(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
+    let mut same = true;
+    for (i, building) in world.buildings.iter().enumerate() {
+        let rust = match &building.work {
+            Work::Burrow(home) => home.numbers().to_vec(),
+            Work::Feeder(feeder) => feeder.numbers().to_vec(),
+            _ => continue,
+        };
+        let (godot, rest) = saved.split_at(rust.len().min(saved.len()));
+        *saved = rest;
+        if godot != rust {
+            let kind = building.kind;
+            eprintln!("{when}, {kind:?} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+            same = false;
+        }
+    }
+    same
+}
+
+/// Сверить, что игра говорит о норах и кормушках (`_pet_words` в worm_reference.gd).
+pub fn compare_pets(when: &str, expected: &Variant, world: &GameWorld) -> usize {
+    let mut wrong = 0;
+    let mut godot = expected.list("pets").iter();
+    for (i, building) in world.buildings.iter().enumerate() {
+        let Some(hint) = world.pet_hint(i) else {
+            continue;
+        };
+        let mut rust = vec![hint];
+        if let Work::Burrow(home) = &building.work {
+            let status = home.worm.as_ref().and(world.pet_status(i));
+            let miss = world.worm_feeder(i).and_then(|n| world.bypass_words(n));
+            rust.extend([status, miss].map(Option::unwrap_or_default));
+        }
+        let words = godot.next().and_then(Variant::as_array).unwrap();
+        let words: Vec<&str> = words.iter().filter_map(Variant::as_str).collect();
+        if words != rust {
+            let kind = building.kind;
+            eprintln!("{when}, {kind:?} {i} говорит\n  Godot {words:?}\n  Rust  {rust:?}");
+            wrong += 1;
+        }
+    }
+    assert!(godot.next().is_none(), "{when}: нор и кормушек больше");
+    wrong
+}
+
 /// Сверить груз гондол и ждут ли его на их линиях (`_freight` в инструменте).
 pub fn compare_freight(when: &str, expected: &Variant, world: &GameWorld) -> usize {
     let rust = world.cable.cabins.iter().map(|cabin| {
@@ -436,6 +482,29 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             if left >= 0.0 {
                 stall.queue[0].patience = left;
             }
+        }
+        "worm" => {
+            let Work::Burrow(home) = &mut world.buildings[number(1) as usize].work else {
+                panic!("не нора: {act:?}");
+            };
+            home.worm.as_mut().unwrap().timer = act[2].as_float().unwrap();
+        }
+        "treats" => {
+            let Work::Feeder(feeder) = &mut world.buildings[number(1) as usize].work else {
+                panic!("не кормушка: {act:?}");
+            };
+            let treats = act[2].as_array().unwrap().iter().filter_map(Variant::as_int);
+            feeder.stock = treats.map(|id| Item(id as u16)).collect();
+        }
+        "ask" | "keep" => {
+            let cargo = number(2) as usize;
+            let op = match act[3] {
+                Variant::Bool(up) => RequestOp::Keep { cargo, up },
+                _ => RequestOp::Ask(cargo),
+            };
+            let cell = world.buildings[number(1) as usize].cell;
+            let words = world.edit_request(cell, op).unwrap();
+            answer(act, act.len() - 1, &words);
         }
         "press" => world.flip(number(1) as usize),
         "fish" => {

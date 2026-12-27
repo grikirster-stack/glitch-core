@@ -41,6 +41,7 @@ mod tests;
 mod touch;
 mod wings;
 mod words;
+mod worms;
 mod yard_friend;
 pub(crate) use words::color;
 

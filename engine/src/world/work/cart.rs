@@ -6,25 +6,15 @@ use super::{Cell, GameWorld, Job, Why};
 use crate::{
     beams::STEPS,
     catalog::{
-        balance::{CART_BASE, CART_LOAD, CART_PER_CELL, CART_REACH, PET_FEEDER_CAP},
+        balance::{CART_BASE, CART_LOAD, CART_PER_CELL, CART_REACH},
         Item, Machine as Kind,
     },
     godot::Variant,
     inventory::Stack,
     sound::Sound,
     state::State,
-    world::{Building, Work},
+    world::{worm::is_feed, Building, Work},
 };
-
-/// Чем кормят ручного червя (`WormPets.is_feed`).
-const FEED: [Item; 6] = [
-    Item::APPLE,
-    Item::CHERRY,
-    Item::COCONUT,
-    Item::MUSHROOM,
-    Item::SEED_SPRUCE,
-    Item::PIE,
-];
 
 #[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Cart {
@@ -107,10 +97,7 @@ impl GameWorld {
             Work::Ember(_) => item == Item::COAL,
             Work::Press(press) => item == Item::SPORE_FIBER && press.room() > 0,
             Work::Oven(oven) => oven.room(item, self.land.biome) > 0,
-            _ if building.kind == Kind::WormFeeder => {
-                FEED.contains(&item)
-                    && building.record.list("stock").len() < PET_FEEDER_CAP as usize
-            }
+            Work::Feeder(feeder) => feeder.takes(item),
             _ => false,
         }
     }
@@ -139,10 +126,49 @@ impl GameWorld {
             let building = &self.buildings[n];
             let works = matches!(
                 building.work,
-                Work::Burner(_) | Work::Ember(_) | Work::Press(_) | Work::Oven(_)
+                Work::Burner(_)
+                    | Work::Ember(_)
+                    | Work::Press(_)
+                    | Work::Oven(_)
+                    | Work::Feeder(_)
             );
-            works || building.chest.is_some() || building.kind == Kind::WormFeeder
+            works || building.chest.is_some()
         })
+    }
+
+    /// Сундук, который забирает плоды раньше кормушки: тележка везёт в её сторону, но кладёт груз в первую
+    /// постройку на пути (`WormFeeder.cart_bypass`). Что лежит в сундуках, не смотрим. Ящик заказа плоды
+    /// забирает не навсегда: наберёт своё — и тележка поедет дальше.
+    pub(in crate::world) fn cart_bypass(&self, feeder: usize) -> Option<usize> {
+        let Cell { x, y } = self.buildings[feeder].cell;
+        for (dir, (dx, dy)) in STEPS.into_iter().enumerate() {
+            for k in 1..=CART_REACH {
+                let from = Cell {
+                    x: x - dx * k,
+                    y: y - dy * k,
+                };
+                let Some(i) = self.building_at(from) else {
+                    continue;
+                };
+                let Some(Job::Cart(cart)) = self.workplace(i).map(|place| &place.job) else {
+                    continue;
+                };
+                let turned = usize::from(self.beams.placed()[i].dir & 3) == dir;
+                let carries_feed = cart.only == Item::NONE || is_feed(cart.only);
+                if !turned || !carries_feed || self.cart_source(i).is_none() {
+                    continue;
+                }
+                let between = (1..k).filter_map(|j| self.building_at(self.along(i, j)));
+                let mut chests = between.filter(|&n| {
+                    let building = &self.buildings[n];
+                    building.chest.is_some() && building.kind != Kind::OrderBox
+                });
+                if let Some(chest) = chests.next() {
+                    return Some(chest);
+                }
+            }
+        }
+        None
     }
 
     /// Что тележка повезёт прямо сейчас или почему везти нечего.
@@ -248,14 +274,7 @@ impl GameWorld {
                 building.progress = press.progress();
                 taken
             }
-            _ if building.kind == Kind::WormFeeder && FEED.contains(&cargo.item) => {
-                let mut stock = building.record.list("stock").to_vec();
-                let room = (PET_FEEDER_CAP as usize).saturating_sub(stock.len());
-                let taken = room.min(cargo.count as usize);
-                stock.resize(stock.len() + taken, cargo.item.0.into());
-                building.record.set("stock", stock);
-                taken as u32
-            }
+            Work::Feeder(feeder) => feeder.receive(cargo),
             _ => 0,
         }
     }

@@ -314,6 +314,9 @@ impl Scene {
             };
             return Some(vec![line]);
         }
+        if let Some(hint) = self.pet_words(i).filter(|_| target.is_some()) {
+            return Some(vec![hint]);
+        }
         if building.kind == Machine::RequestBox && target.is_some_and(|t| t.deed == Deed::Open) {
             let b = self.world.request_box(building.cell)?;
             let take = self.is_takeable(i);
@@ -371,6 +374,23 @@ impl Scene {
             Some(status) => Some([status].into_iter().chain(keys).collect()),
             None => Some(vec![format!("{name}. {}", keys?)]),
         }
+    }
+
+    /// Нора и кормушка под клавишей E сами говорят, что она сделает.
+    fn pet_words(&self, i: usize) -> Option<String> {
+        let hint = self.world.pet_hint(i)?.replace("[E] —", "E -");
+        let what = if self.world.burrow(i).is_some() {
+            "нору"
+        } else {
+            "кормушку"
+        };
+        Some(if !self.is_takeable(i) {
+            hint
+        } else if self.by_touch() {
+            format!("Забрать {what} · {hint}")
+        } else {
+            format!("{hint} · X - забрать")
+        })
     }
 
     fn plant_words(&self) -> Option<String> {

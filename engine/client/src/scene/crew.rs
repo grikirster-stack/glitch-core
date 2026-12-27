@@ -262,14 +262,20 @@ impl Scene {
         let mut ladder = Ladder::new(world);
         let mut placed = Vec::new();
         let mut tags = Vec::new();
+        let mut homes = Vec::new();
         for (i, building) in world.buildings.iter().enumerate() {
             let middle = center((building.cell.x, building.cell.y));
             if !near.contains(middle.x, middle.y) {
                 continue;
             }
             placed.extend(machines::signs(world, i).map(|sign| sign.moved(middle)));
-            let Work::Place(place) = &building.work else {
-                continue;
+            let place = match &building.work {
+                Work::Place(place) => place,
+                Work::Burrow(home) => {
+                    homes.push((middle, &**home));
+                    continue;
+                }
+                _ => continue,
             };
             sketch.move_to(middle);
             machines::order(sketch, building.kind, world.order(i));
@@ -289,6 +295,7 @@ impl Scene {
             };
             tags.push((place.stand.walks, tag));
         }
+        self.draw_worms(sketch, homes, &mut placed);
         // Нижняя табличка стоит на месте, верхняя встаёт над ней, а идущий уступает стоящему.
         tags.sort_by_key(|(walks, tag)| (-(tag.base.y as i32) / SIZE, *walks));
         for (_, tag) in &mut tags {

@@ -8,7 +8,10 @@ use crate::{
         Item, Tile,
     },
     math::round,
-    world::Work,
+    world::{
+        worm::{Lack, Mood},
+        Work, Worm,
+    },
 };
 use alloc::{format, string::String, vec, vec::Vec};
 
@@ -78,12 +81,38 @@ impl GameWorld {
             let words = format!("Котики ({crew}) отработали смен: {shifts} из {all}.");
             lines.push(news(Item::WORK_BASKET, words));
         }
+        // Что принесли черви, уже названо: их ящик — тоже сундук.
+        let mut busy = farm.worms.iter().filter(|worm| worm.trips > 0);
+        let trips = farm.worm_trips;
+        if trips > 0 {
+            let words = match (busy.next(), busy.next()) {
+                (Some(worm), None) => format!("{} сходил в рейсы: {trips}.", worm.name),
+                _ => format!("Черви сходили в рейсы: {trips}."),
+            };
+            lines.push(news(Item::WORM_BURROW, words));
+        }
         if caught > 0 && pay > 0 {
             let words = format!("Копилка: улов рыбаков +{caught}, зарплата −{pay}.");
             lines.push(news(Item::FISH_PAIL, words));
         } else if pay > 0 {
             let words = format!("На зарплату из копилки ушло рыбок: {pay}.");
             lines.push(news(Item::FISH_PAIL, words));
+        }
+        let mut worms = farm.worms.iter();
+        if let Some(worm) = worms.clone().find(|worm| worm.lack == Some(Lack::Food)) {
+            let words = format!(
+                "{} проголодался и уснул — положи лакомства в кормушку.",
+                worm.name
+            );
+            lines.push(news(Item::WORM_FEEDER, words));
+        }
+        if worms.clone().any(|worm| worm.lack == Some(Lack::Room)) {
+            let words = "Ящик червя полон — разгрузи его.";
+            lines.push(news(Item::REQUEST_BOX, words));
+        }
+        if let Some(worm) = worms.find(|worm| worm.grew) {
+            let words = format!("{} подрос — теперь носит больше!", worm.name);
+            lines.push(news(Item::WORM_SCALE, words));
         }
         if farm.idle > 0 {
             let words = "В копилке кончились рыбки — положи ещё, и котики продолжат.";
@@ -185,8 +214,12 @@ impl GameWorld {
         let mut waters = self.waters.list.iter();
         let breeds = waters.any(|water| water.fish >= 1. && water.fish < f64::from(water.cap) - 1.);
         let is_lit = self.closed_buds().any(|i| !self.bud_feeders(i).is_empty());
+        let homes = self.worm_homes();
+        let trips = self.worm_promise(&homes);
+        let has_trips = trips.is_some();
         let promises = [
             work,
+            trips,
             (saplings > 0).then(|| format!("подрастут саженцы ({saplings})")),
             unripe.then(|| "созреют плоды".into()),
             fills.then(|| "наберётся вода в бочках".into()),
@@ -202,15 +235,46 @@ impl GameWorld {
         }
         // Одна просьба за раз.
         let is_dark = |i: usize| matches!(&self.buildings[i].work, Work::Bud(bud) if bud.lit == 0);
+        let sleeper = homes.iter().filter(|_| !has_trips).find_map(|&i| {
+            let worm = self.burrow(i)?.worm.as_ref();
+            let hungry = |worm: &&Worm| (worm.mood, worm.lack) == (Mood::Sleeps, Some(Lack::Food));
+            worm.filter(hungry).map(Worm::nick)
+        });
         if !crew.is_empty() && !is_fed {
             let ask = "Копилка пуста: положи рыбок — и котики будут работать без тебя.";
             lines.push(ask.into());
+        } else if let Some(nick) = sleeper {
+            lines.push(format!("Кормушка пуста: положи лакомства — и {nick} будет ходить в рейсы без тебя."));
         } else if !is_lit && self.closed_buds().any(is_dark) {
             let ask =
                 "Росток света в темноте: посвети на него горелкой — и он будет расти без тебя.";
             lines.push(ask.into());
         }
         lines.join(" ")
+    }
+
+    /// Сходят ли черви в рейсы и сколько лакомств их ждёт. Кто стоит не из-за еды, тому лакомства сейчас не
+    /// помогут, и обещать нечего.
+    fn worm_promise(&self, homes: &[usize]) -> Option<String> {
+        let mut feeders = Vec::new();
+        let mut names = Vec::new();
+        for &i in homes {
+            let worm = self.burrow(i)?.worm.as_ref()?;
+            let feeder = self.worm_feeder(i);
+            let feeder = feeder.filter(|_| worm.mood != Mood::Waits && self.worm_box(i).is_some());
+            if let Some(feeder) = feeder {
+                names.push(worm.nick());
+                if !feeders.contains(&feeder) {
+                    feeders.push(feeder);
+                }
+            }
+        }
+        let treats: i64 = feeders.into_iter().map(|n| self.feed_ahead(n)).sum();
+        match names[..] {
+            _ if treats == 0 => None,
+            [nick] => Some(format!("{nick} сходит в рейсы (лакомств: {treats})")),
+            _ => Some(format!("черви сходят в рейсы (лакомств: {treats})")),
+        }
     }
 
     /// На сколько смен хватит рыбок. С рыбаком числа не называем: его улов тоже идёт в копилку. `None` —
