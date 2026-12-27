@@ -287,8 +287,7 @@ fn news(world: &GameWorld) -> u8 {
     let said = world.said.iter().map(|words| {
         if words.contains("появились корзина и тележка") {
             4
-        } else if words.contains("Котик-ниндзя расколдован: «Мяу, спасибо!»")
-        {
+        } else if words.contains("Котик-ниндзя: «Мяу, спасибо!") {
             8
         } else {
             0

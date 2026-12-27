@@ -141,8 +141,8 @@ func _pause(v: Voyage, core: RainbowCore) -> void:
 	v.rocket_hp = 0.5
 	var paused: bool = await wait_until(func() -> bool: return v.fuel_paused, 3.0)
 	var card: Dictionary = v.card()
-	ok("щит на нуле — бак ждёт, карточка зовёт прогнать врагов", paused
-			and String(card.get("text", "")) == "Прогони врагов от котолёта!" and String(card.get("detail", "")).contains("пауза"), str(card))
+	ok("щит на нуле — бак ждёт, карточка зовёт всех прогнать", paused
+			and String(card.get("text", "")) == "Прогони всех от котолёта!" and String(card.get("detail", "")).contains("пауза"), str(card))
 	ok("стрелка — к врагу, ближайшему к котику, а не к дверце", (card.get("at", Vector2.INF) as Vector2) == foes[0].global_position, str(card))
 	foes[0].position.x += 1.0 * World.TILE
 	ok("враг сдвинулся — стрелка за ним", (v.card().get("at", Vector2.INF) as Vector2) == foes[0].global_position)
@@ -152,7 +152,7 @@ func _pause(v: Voyage, core: RainbowCore) -> void:
 	ok("враг отошёл на 9 клеток — карточка не мигает, ведёт к нему же", v._raiders_near() == 0
 			and (v.card().get("at", Vector2.INF) as Vector2) == foes[1].global_position, str(v.card()))
 	foes[1].position.x = base.x + 14.0 * World.TILE
-	ok("враг ушёл совсем — карточка его отпустила", String(v.card().get("text", "")) != "Прогони врагов от котолёта!", str(v.card()))
+	ok("враг ушёл совсем — карточка его отпустила", String(v.card().get("text", "")) != "Прогони всех от котолёта!", str(v.card()))
 	foes[1].free()
 	await wait(0.3)
 	card = v.card()

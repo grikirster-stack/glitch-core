@@ -174,7 +174,7 @@ fn gnawed_shield_stops_the_fuel_until_it_grows() {
     assert_eq!(told, [VoyageEvent::Paused(true)]);
     assert!(world.voyage.siege.paused);
     let watch = world.watch_rocket().unwrap();
-    assert_eq!(watch.text, "Прогони врагов от котолёта!");
+    assert_eq!(watch.text, "Прогони всех от котолёта!");
     assert!(
         watch.detail.contains("— пауза! · щит 0/100"),
         "{}",

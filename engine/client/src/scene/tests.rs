@@ -536,7 +536,7 @@ fn words_about_ninjas_come_once_and_step_aside_for_a_door() {
     scene.step(|_| false, Press::default());
     assert!(scene
         .visible_notes()
-        .any(|s| s.starts_with("Котик-ниндзя расколдован")));
+        .any(|s| s.starts_with("Котик-ниндзя: «Мяу, спасибо!")));
     assert!(!warns(&scene));
     assert!(scene.touched, "находка попадёт в файл");
 }

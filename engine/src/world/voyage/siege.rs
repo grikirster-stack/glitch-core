@@ -389,9 +389,9 @@ impl GameWorld {
         Some(if let Some(at) = foe {
             // Щит точат те, кто рядом: бежать к ближайшему из них, а не к дверце.
             let detail = full(format!("щит {shield}/{SHIELD:.0}"));
-            watch("Прогони врагов от котолёта!", detail, tank, 100, at)
+            watch("Прогони всех от котолёта!", detail, tank, 100, at)
         } else if siege.paused {
-            let detail = full("не подпускай врагов".into());
+            let detail = full("никого не подпускай".into());
             watch("Щит котолёта растёт", detail, shield, ENOUGH as i32, door)
         } else if !self.clock.is_night() && siege.foes == 0 {
             // Рассвело, отряд ушёл: защищать не от кого, осталось дождаться бака.

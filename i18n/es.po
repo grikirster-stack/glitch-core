@@ -1221,8 +1221,8 @@ msgid "Прилетели ночные птицы. Сбей одну — упа�
 msgstr "Llegaron los pájaros nocturnos. Derriba uno: suelta una pluma, ¡y quizás hasta élitros!"
 
 #: scripts/autoload/game.gd
-msgid "Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
-msgstr "Llegaron los gatitos ninja del clan %s — ¡están hechizados! Toca una estrella voladora: vuelve atrás y libera al gatito del hechizo."
+msgid "Пришли котики-ниндзя клана %s — они забыли свои имена! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
+msgstr "Llegaron los gatitos ninja del clan %s — ¡olvidaron sus nombres! Toca una estrella voladora: vuelve atrás y libera al gatito del hechizo."
 
 #: scripts/autoload/game.gd
 msgid "Пурпурная"
@@ -2436,8 +2436,8 @@ msgstr "Aquí las noches son largas, y algo cruje en ellas: sombras, curiosas co
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Ночью приходят котики в масках. Отбей звёздочку обратно — и котик останется помогать."
-msgstr "De noche vienen gatitos con máscara. Devuelve de un golpe una estrella ninja, y el gatito se quedará a ayudar."
+msgid "Ночью приходят котики в масках: заигрались во сне и забыли, как их зовут. Отбей звёздочку — вспомнят и останутся помогать."
+msgstr "De noche vienen gatitos con máscara: jugando en sueños olvidaron su nombre. Devuelve una estrella: lo recordarán y se quedarán a ayudar."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -3808,8 +3808,8 @@ msgid "Обе лампы горят! Иди за стрелкой к почте 
 msgstr "¡Los dos faroles están encendidos! Sigue la flecha hasta correos y pulsa E."
 
 #: scripts/campaign/first_flight.gd
-msgid "Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!"
-msgstr "Está hechizado y lanza estrellas ninja. ¡Devuelve una estrella de un zarpazo!"
+msgid "Он забыл своё имя и бросает звёздочки. Отбей звёздочку взмахом лапы!"
+msgstr "Olvidó su nombre y lanza estrellas ninja. ¡Devuelve una estrella de un zarpazo!"
 
 #: scripts/campaign/first_flight.gd
 msgid "Открой рюкзак (Tab). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке рядом."
@@ -10282,20 +10282,20 @@ msgid "Мее-у!"
 msgstr "¡Mee-au!"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован! %s"
-msgstr "¡Gatito ninja liberado! %s"
+msgid "Котик-ниндзя вспомнил своё имя! %s"
+msgstr "¡El gatito ninja recordó su nombre! %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!»"
-msgstr "Gatito ninja liberado: «¡Miau, gracias!»"
+msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
+msgstr "Gatito ninja: «¡Miau, gracias! ¡Recordé mi nombre!»"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» %s"
-msgstr "Gatito ninja liberado: «¡Miau, gracias!» %s"
+msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
+msgstr "Gatito ninja: «¡Miau, gracias! ¡Recordé mi nombre!» %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
-msgstr "Gatito ninja liberado: «¡Miau, gracias!». La cesta y el carrito ya están en tus recetas: pon uno y el próximo gatito se quedará a trabajar."
+msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
+msgstr "Gatito ninja: «¡Miau, gracias! ¡Recordé mi nombre!». La cesta y el carrito ya están en tus recetas: pon uno y el próximo gatito se quedará a trabajar."
 
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
@@ -29192,8 +29192,8 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Luego ponlo junto al gatocóptero: a no más de %d casillas"
 
 #: scripts/world/voyage.gd
-msgid "Прогони врагов от котолёта!"
-msgstr "¡Ahuyenta a los enemigos del gatocóptero!"
+msgid "Прогони всех от котолёта!"
+msgstr "¡Ahuyenta a todos del gatocóptero!"
 
 #: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
@@ -29360,8 +29360,8 @@ msgid "мы здесь"
 msgstr "estamos aquí"
 
 #: scripts/world/voyage.gd
-msgid "не подпускай врагов"
-msgstr "no dejes que se acerquen los enemigos"
+msgid "никого не подпускай"
+msgstr "no dejes que nadie se acerque"
 
 #: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
@@ -29489,8 +29489,8 @@ msgid "Пончик"
 msgstr "Buñuelo"
 
 #: scripts/world/workers.gd
-msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
-msgstr "Pon una cesta, un carrito, una caña o una mesa de trabajo y el siguiente gatito liberado se quedará a trabajar."
+msgid "Поставь корзину, тележку, удочку или верстак — и следующий котик останется работать."
+msgstr "Pon una cesta, un carrito, una caña o una mesa de trabajo y el siguiente gatito se quedará a trabajar."
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd

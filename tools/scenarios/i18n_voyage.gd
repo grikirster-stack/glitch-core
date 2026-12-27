@@ -406,7 +406,7 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			and String(en.get("карточка/заправка, пауза", "")) == "Defend the catcopter!"
 			and String(en.get("карточка/заправка, пауза, строка", "")) == "refuelling 35% — paused! · fortress 45 — Wooden Fort"
 			and String(en.get("карточка/заправка, щит", "")) == "The catcopter shield is growing"
-			and String(en.get("карточка/заправка, враг у котолёта", "")) == "Chase the foes off the catcopter!"
+			and String(en.get("карточка/заправка, враг у котолёта", "")) == "Shoo everyone away from the catcopter!"
 			and String(en.get("карточка/заправка, враг у котолёта, строка", "")) == "refuelling 35% — paused! · shield 12/100"
 			and String(en.get("карточка/дуга", "")) == "Craft a burner"
 			and String(en.get("карточка/полёт", "")) == "Catcopter in flight"
