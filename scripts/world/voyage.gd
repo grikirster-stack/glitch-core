@@ -2091,23 +2091,23 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 					"at": door, "title": title, "detail": tank % [int(fuel * 100.0), fort_text()]}
 		if fuel < 1.0:
+			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла только счёт, и
+			# откуда берётся цвет, было не понять. Что для неё сделать прямо сейчас — горелка, топливо,
+			# поворот — говорит ArcGoal.
+			var arc: int = Game.core_next_arc()
+			var step: Dictionary = ArcGoal.step(Game.player, arc) if core_near else {}
 			# Бак пуст, и никто не нападает: за кристаллом для дуг копают не один день, а дома это время ждут
-			# первый работник, призрак схемы и история. Зовём к ним так же, как у склада.
-			var home: Dictionary = _home_call() if not fueling else {}
+			# первый работник, призрак схемы и история. Зовём к ним так же, как у склада, — но не посреди дуги.
+			var home: Dictionary = {} if fueling or ArcGoal.at_work(Game.player, step) else _home_call()
 			if not home.is_empty():
 				return home
 			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
 			if not core_near:
 				return _core_card(door, title)
-			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла
-			# только счёт, и откуда берётся цвет, было не понять.
-			var arc: int = Game.core_next_arc()
 			if arc < 0:
 				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 						"at": core_at, "title": title, "detail": Tr.s("дуг %d/%d · потом последняя ночь · %s") % [arcs_have,
 						arcs_need, fort_text()]}
-			# Что для неё сделать прямо сейчас: горелка, топливо, поворот (ArcGoal).
-			var step: Dictionary = ArcGoal.step(Game.player, arc)
 			if not step.is_empty():
 				return {"title": title, "have": arcs_have, "need": arcs_need}.merged(step, true)
 			return {"text": Tr.s("Зажги %s дугу") % Tr.s(Game.ARC_TITLE_ACC[arc]), "have": arcs_have, "need": arcs_need,

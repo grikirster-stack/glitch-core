@@ -20,7 +20,8 @@ extends ScenarioBase
 ##    сундуку сам или подошёл к ядру — им; с блоком в лапе ПКМ строит в арке, а звонит только по колокольчику;
 ##  * не ответил — три вечера словами, четвёртый только звон, а вернулся в мир — ещё один вечер словами;
 ##    вечером на звон отзываются снова;
-##  * котолёт построен и ждёт ядра и дуг — карточка не забывает и об истории, а пока его защищают, молчит;
+##  * котолёт построен и ждёт ядра и дуг — карточка не забывает и об истории, а пока его защищают или котик
+##    заряжает и поворачивает горелку у ядра, о ней молчит;
 ##  * сохранение; файл до пролога и мусор в нём; где пролога нет — мастерская, карта из мастерской,
 ##    другой край, проверки;
 ##  * реплики не длиннее 140 знаков, влезают в ленту и не выдают, кто стучит.
@@ -845,8 +846,35 @@ func _rocket_waits() -> void:
 			and evening[0] == "Ответь на стук" and evening[1] != "Ответь на стук" and evening[2] == "Ответь на стук"
 			and evening[3] == "Садись в котолёт", str(evening))
 	await _rung()
+	await _not_amid_an_arc(v)
 	v.reset()
 	FarmGoal.reset()
+
+
+## Уголь в горелке горит двадцать две секунды, а поход к колокольчику — минута: посреди дуги не зовём.
+func _not_amid_an_arc(v: Voyage) -> void:
+	Game.knock.reset()
+	Game.knock.state = Knock.St.GIFT
+	FarmGoal.reset()
+	_next_day()
+	v.fuel = 0.0
+	var away: int = 6 if v.rocket_cell.x > World.beacon_cell.x else -6
+	var core: Vector2i = v.rocket_cell + Vector2i(away, 0)
+	var nozzle: Vector2i = core + Vector2i(-3, 0)
+	clear_box(core + Vector2i(-4, -4), 9, 5)
+	var built: bool = MachineBase.place_machine("RainbowCore", core) and put_burner(nozzle, IDs.I.COAL, 2) != null
+	_to_bell()
+	await wait(0.4)
+	var said: Array = [_card_text()]
+	stand_at_cell(core + Vector2i(1, 0))
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	said.append(_card_text())
+	_to_bell()
+	said.append(_card_text())
+	ok("котик у ядра и поворачивает горелку — карточка о ней, а отошёл — зовёт к истории", built and v.core_near
+			and said == ["Поверни горелку к ядру", "Поверни горелку к ядру", "Загляни под колокольчик"], str(said))
+	for cell in [core, nozzle]:
+		remove_machine(cell)
 
 
 # ---------------------------------------------------------------- ГДЕ ПРОЛОГА НЕТ
