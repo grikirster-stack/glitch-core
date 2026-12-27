@@ -11,6 +11,7 @@ use crate::{
         Form,
     },
     math::{lerp_angle, turn},
+    state::State,
 };
 
 /// Радиус, с которым мячик катится и рисуется.
@@ -21,7 +22,7 @@ pub const SQUASH: f64 = 0.12;
 const RIGHTS: f64 = 6.;
 
 /// Что мячик помнит о своих прыжках.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Bounce {
     /// Сколько секунд он ещё сплющен.
     pub squash: f64,

@@ -10,6 +10,7 @@ use crate::{
     },
     flora::Fir,
     math::Vec2,
+    state::State,
 };
 use alloc::vec::Vec;
 
@@ -23,7 +24,7 @@ const SAG: f64 = 0.5;
 const DROP_TIME: f64 = 0.25;
 
 /// За что держится белка. Ели — по номерам растений.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Perch {
     /// Ель, за ствол которой она держится.
     pub(super) trunk: Option<usize>,

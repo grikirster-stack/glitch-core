@@ -1,10 +1,11 @@
 //! Сколько угрозы положено ночи и из каких теней она состоит. Чем больше построено, тем труднее.
 
 use crate::catalog::balance::*;
+use crate::state::State;
 use alloc::{collections::VecDeque, vec::Vec};
 
 /// Вид тени.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Shadow {
     /// Идёт на героя и боится света.
     Echo,

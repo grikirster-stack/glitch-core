@@ -15,14 +15,14 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::{
         balance::{PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
-        Machine, Rgba,
+        Form, Machine, Rgba,
     },
     drops,
     math::{sin, Vec2},
     night::Shadow,
     ninja, paws, rainbow,
     rng::Rng,
-    world::{Building, GameWorld, Mood, Omen, RainbowEvent, Reply, Work, ARCS, STEP},
+    world::{Building, GameWorld, Mood, Omen, Potion, RainbowEvent, Reply, Work, ARCS, STEP},
     worldgen::Cell,
 };
 use alloc::{collections::VecDeque, vec::Vec};
@@ -153,6 +153,15 @@ fn middle(cell: Cell) -> Vec2 {
 fn spot(at: Vec2) -> Cell {
     let (x, y) = cell_of(at);
     Cell { x, y }
+}
+
+/// Каким цветом искрится то, что зверь учуял.
+fn scent(form: Form) -> Rgba {
+    match form {
+        Form::Mole => Rgba::rgb(0.86, 0.7, 0.45),
+        Form::Squirrel => Rgba::rgb(0.86, 0.52, 0.26),
+        _ => Rgba::rgb(0.89, 0.72, 0.4),
+    }
 }
 
 fn fade(color: Rgba, alpha: f64) -> Rgba {
@@ -322,6 +331,11 @@ impl Sparks {
     pub fn step(&mut self, world: &GameWorld, view: Rect) {
         for omen in &world.omens {
             self.heed(world, omen);
+        }
+        for potion in &world.potions {
+            if let Potion::Smelled(form, cell) = *potion {
+                self.chip(cell, scent(form));
+            }
         }
         for event in &world.paws.events {
             if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event

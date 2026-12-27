@@ -29,6 +29,7 @@ use crate::{
     paws::REACH,
     rng::Rng,
     sound::Sound,
+    state::State,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -54,7 +55,7 @@ pub(super) const MUZZLE: f64 = 6.0;
 
 /// Что случилось на этом шаге с тенями и постройками. По этим событиям клиент пускает пар,
 /// искры и звук.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Omen {
     /// Из вентиляции пошёл пар: скоро отсюда выйдет тень.
     Steam {
@@ -183,6 +184,7 @@ pub enum Omen {
 }
 
 /// Память ночи, которой нет у директора.
+#[derive(State)]
 pub(super) struct Threat {
     /// Шаги теней. По ним стареет то, что они запомнили.
     pub steps: u64,

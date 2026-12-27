@@ -13,6 +13,7 @@ use crate::{
         Item,
     },
     math::{sin, sqrt},
+    state::State,
     terrain::{HEIGHT, WIDTH},
     worldgen::{yard, Area, Cell},
 };
@@ -34,7 +35,7 @@ const GROUND: i32 = 2;
 const CITY_SKY: i32 = 46;
 
 /// Где герой уже осмотрелся.
-#[derive(Default)]
+#[derive(Default, State)]
 pub(super) struct Scout {
     cell: Option<(i32, i32)>,
     /// Откуда и куда светил фонарик.

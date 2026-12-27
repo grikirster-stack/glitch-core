@@ -13,6 +13,7 @@ use crate::{
     math::Vec2,
     rng::Rng,
     sound::Sound,
+    state::State,
 };
 
 const SALT: i64 = 0x4249_5244;
@@ -25,7 +26,7 @@ const STAR_HIT: f64 = 12.0;
 const NET_CD: f64 = 0.45;
 
 /// Что мир помнит о стаях.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 pub(super) struct Flock {
     /// Ночь какой смены уже разыграна.
     night: Option<i64>,

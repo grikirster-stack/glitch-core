@@ -8,6 +8,7 @@ use crate::{
     dna,
     godot::Variant,
     math::Vec2,
+    state::State,
     terrain::{
         tile::{AIR, DIRT, GRASS, MOSS},
         Biome,
@@ -26,7 +27,7 @@ pub const GROWN: f64 = -2.0;
 /// Доля роста, с которой росток становится деревом, и размер его рисунка с этой доли.
 const YOUNG: [(f64, f64); 2] = [(0.8, 0.75), (0.6, 0.5)];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Plant {
     pub kind: PlantKind,
     /// Клетка земли под стволом, по ней растение узнают в файле.

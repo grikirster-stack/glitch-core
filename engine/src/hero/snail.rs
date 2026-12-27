@@ -8,13 +8,14 @@ use crate::{
         balance::{MIX_BALL_K, SNAIL_SPEED_K},
         Form,
     },
+    state::State,
 };
 
 /// С такой скоростью она прижимается к стене и к потолку.
 const PRESS: f64 = 30.;
 
 /// За что держится улитка.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Grip {
     /// −1 — стена слева, 1 — справа, 0 — никакая.
     pub(super) wall: i32,

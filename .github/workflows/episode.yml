@@ -63,6 +63,14 @@ jobs:
         run: |
           rustup target add i686-unknown-linux-musl
           cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline --target i686-unknown-linux-musl
+          # По сети ходят только кнопки, а мир каждый считает сам (ADR-041), поэтому он один и тот же
+          # на 32 и на 64 битах.
+          for target in i686-unknown-linux-musl x86_64-unknown-linux-gnu; do
+            cargo test --manifest-path engine/Cargo.toml --locked --offline --target $target --test snapshot -- --nocapture \
+              | grep '^мир ' > "$RUNNER_TEMP/worlds-$target.txt"
+          done
+          cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
+          cmp "$RUNNER_TEMP"/worlds-*.txt
       - name: Собрать отдельную тестовую игру
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android

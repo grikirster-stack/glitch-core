@@ -2,6 +2,7 @@
 
 use super::hidden::{Place, CAVE, HALF};
 use super::{clamp, Cell, Sign, Village, World, CAMP, H, W};
+use crate::state::State;
 use crate::terrain::tile::*;
 use alloc::{format, string::ToString, vec::Vec};
 
@@ -14,7 +15,7 @@ const RIGHT: [i32; 4] = [40, 41, 39, 42];
 const LAST: [i32; 2] = [51, 50];
 
 /// Колодец — столбец воздуха от верхней до нижней клетки.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Well {
     pub x: i32,
     pub top: i32,
@@ -22,7 +23,7 @@ pub struct Well {
 }
 
 /// Лианы и сакуры, на которых они висят. Сажает их шаг растений.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, State)]
 pub struct Way {
     pub well: Option<Well>,
     /// Клетки земли под сакурами.

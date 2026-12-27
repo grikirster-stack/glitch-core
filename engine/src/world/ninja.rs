@@ -18,6 +18,7 @@ use crate::{
     math::{move_toward, sin, Vec2},
     ninja::{Clan, Figure, Spell},
     rng::Rng,
+    state::State,
     terrain::WIDTH,
     worldgen::Cell,
 };
@@ -58,7 +59,7 @@ const TELL_GAP: f64 = 20.0;
 const SALT: i64 = 0x4E49_4E4A;
 
 /// Чем ниндзя занят.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Act {
     /// Держится поодаль и пританцовывает.
     Runs,
@@ -68,7 +69,7 @@ pub enum Act {
     Freed,
 }
 
-#[derive(Debug)]
+#[derive(Debug, State)]
 pub struct Ninja {
     pub act: Act,
     pub position: Vec2,
@@ -110,7 +111,7 @@ pub struct Ninja {
 }
 
 /// Память об отрядах.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, State)]
 pub(super) struct Squad {
     /// Ночь какой смены уже разыграна и в какую отряд приходил в последний раз.
     night: i64,

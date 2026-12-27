@@ -1,5 +1,6 @@
 // Выгружено из игры: tools/catalog_reference.gd -- --write. Руками не править.
 use super::{Item, Tile};
+use crate::state::State;
 
 impl Tile {
     pub const AIR: Self = Self(0);
@@ -274,7 +275,7 @@ impl Item {
 }
 
 /// Виды построек. Имя варианта — ключ в сохранении Godot и в файле мира.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, State)]
 pub enum Machine {
     Chest,
     Burner,

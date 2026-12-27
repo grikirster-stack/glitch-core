@@ -8,10 +8,11 @@ use crate::{
     hero::SIZE,
     math::Vec2,
     sound::Sound,
+    state::State,
 };
 
 /// Фейерверк, который взлетел на последнем шаге.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Firework {
     /// Салют из этой точки. Узор выбирает город, а у ракеты из лап он случайный.
     Salute { at: Vec2, look: Option<i64> },
@@ -30,7 +31,7 @@ impl Firework {
 }
 
 /// Что мир помнит о ракетах котика.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Fuse {
     /// Клавишу ещё не отпустили: одно нажатие — одна ракета.
     is_held: bool,

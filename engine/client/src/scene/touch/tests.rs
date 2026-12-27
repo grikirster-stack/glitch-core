@@ -541,3 +541,25 @@ fn a_dead_cat_and_an_open_window_let_the_fingers_go() {
         "тот палец ждёт, пока его поднимут"
     );
 }
+
+#[test]
+fn a_tap_drinks_the_potion_and_a_mouse_has_no_paw_buttons() {
+    let mut scene = phone();
+    scene.world.bag.slots[1] = Stack::new(Item::MOUSE_POTION, 2);
+    scene.world.bag.slots[2] = Stack::new(Item::FIREWORK, 1);
+    scene.world.build(Machine::Chest, beside(&scene, 2, 0)).unwrap();
+    live(&mut scene, 0.1);
+    assert!(scene.has_key(Key::Take) && scene.has_key(Key::Rocket));
+    let (wide, tall) = scene.shape.size;
+    let mut row = (0..wide).map(|x| (x, tall - 12));
+    let slot = row.find(|&at| scene.slot_at(at) == Some(1)).unwrap();
+    tap(&mut scene, slot);
+    assert_eq!(scene.look(Key::Build).words, "выпить");
+    let empty = beside(&scene, -4, -3);
+    let at = over(&scene, empty);
+    tap(&mut scene, at);
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.bag.count_of(Item::MOUSE_POTION), 1);
+    assert_eq!(plate(&scene), "Ты мышка — беги! Ещё 30 с");
+    assert!(!scene.has_key(Key::Take) && !scene.has_key(Key::Rocket));
+}

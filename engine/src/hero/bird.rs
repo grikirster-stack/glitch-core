@@ -8,6 +8,7 @@ use crate::{
         balance::{FEATHER_TIME, FEATHER_WARN},
         Tile,
     },
+    state::State,
 };
 
 /// Кадр птички и кадр котика, когда перо вот-вот погаснет, секунды.
@@ -16,7 +17,7 @@ const BLINK: f64 = 0.15;
 const PERCH: f64 = 3.;
 
 /// Что стало с пером на последнем шаге.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Plume {
     /// Котик взмахнул им.
     Waved,

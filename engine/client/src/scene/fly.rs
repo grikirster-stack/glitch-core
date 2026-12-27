@@ -1,12 +1,11 @@
 //! Взлёт и посадка котика в мастерской (`Player.set_flying`).
 use super::{Cue, Device, Scene, Sound};
+use mur_glitch_core::world::Command;
 
 impl Scene {
     /// Как у двойного прыжка, но срабатывает сразу, даже между двумя шагами игры.
     pub(super) fn toggle_flight(&mut self) {
-        if self.world.set_flying(!self.world.hero.flying) {
-            self.flight_changed();
-        }
+        self.ask(Command::Fly(!self.world.hero.flying));
     }
 
     pub(super) fn flight_changed(&mut self) {

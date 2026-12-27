@@ -1547,7 +1547,9 @@ func _raid_reward() -> void:
 	if hero == null or hero.get("inv") == null \
 			or hero.global_position.distance_to(at) > float(Balance.RAID_DEFENDER_R * World.TILE):
 		return
-	hero.inv.add(IDs.I.SCRAP, Balance.RAID_SCRAP)
+	var left: int = hero.inv.add(IDs.I.SCRAP, Balance.RAID_SCRAP)
+	if left > 0:
+		ItemEntity.drop(IDs.I.SCRAP, left, hero.global_position)   # рюкзак полон — награда ждёт у лап
 	Game.give_fish(hero, Balance.RAID_FISH, "raid_%s_%d" % [Game.fish_run, WormPets.uid_of(hero)], Game.raid_number, "raid")
 
 

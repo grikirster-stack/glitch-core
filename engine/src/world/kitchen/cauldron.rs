@@ -12,13 +12,14 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     sound::Sound,
+    state::State,
     terrain::{Biome, Lands},
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
 
 /// Что мир знает о своём рецепте. Одно на все его котлы.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Secret {
     /// Рецепт нашли, и его показывает любой котёл.
     pub known: bool,
@@ -27,13 +28,13 @@ pub struct Secret {
 }
 
 /// Прошлая варка: что было в котле и сколько даров оказались верными.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Attempt {
     pub pot: Vec<Item>,
     pub hits: u8,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Cauldron {
     /// Дары в том порядке, в котором их положили. Все разные, не больше трёх.
     pub pot: Vec<Item>,
@@ -50,7 +51,7 @@ pub struct Cauldron {
 }
 
 /// Варка кончилась.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Brewed {
     pub cell: Cell,
     /// Чьё зелье вышло. `None` — дары пропали.

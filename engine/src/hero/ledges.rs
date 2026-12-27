@@ -7,6 +7,7 @@ use crate::{
     body::{Moved, Space, Walker},
     houses::{ledge_height, Ledge, Ledges},
     math::Vec2,
+    state::State,
 };
 
 /// Лапа на столько точек от края тела — не опора.
@@ -21,7 +22,7 @@ const STEP: f64 = 14.;
 const DROP_TIME: f64 = 0.25;
 
 /// Уступ, на котором стоит герой.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Footing {
     /// Номер дома.
     pub house: usize,
@@ -34,7 +35,7 @@ pub struct Footing {
 }
 
 /// Что котик помнит об уступах.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub(crate) struct Climber {
     /// Высота, с которой он пришёл, а на скате — его конёк. Уступы не выше ловят его сами.
     from: f64,

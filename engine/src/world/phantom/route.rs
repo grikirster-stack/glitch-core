@@ -6,6 +6,7 @@ use crate::{
     math::Vec2,
     night::Shadow,
     path::Paths,
+    state::State,
     terrain::{HEIGHT, WIDTH},
     world::{raid::ground::is_near, GameWorld},
     worldgen::Cell,
@@ -33,7 +34,7 @@ const WALK_SPAN: i32 = 48;
 const WALK_PAD: i32 = 14;
 const WALK_STEPS: usize = 2400;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, State)]
 pub(super) struct Route {
     /// Клетка, где тень стояла, когда искала дорогу, и все остальные.
     start: Cell,

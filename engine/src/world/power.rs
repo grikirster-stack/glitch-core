@@ -26,6 +26,7 @@ use crate::{
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     math::Vec2,
+    state::State,
     terrain::WIDTH,
     worldgen::Cell,
 };
@@ -57,7 +58,7 @@ pub(super) const ORES: [Tile; 7] = [
 ];
 
 /// Состояние постройки между шагами. Что она делает с лучом, хранят `Beams`.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub enum Work {
     /// Система этого вида ещё не перенесена, постройка стоит.
     #[default]
@@ -91,7 +92,7 @@ pub enum Work {
     Statue(super::Statue),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Burner {
     /// Топка в порядке загрузки, горит первая стопка.
     pub fuel: Vec<Stack>,
@@ -102,7 +103,7 @@ pub struct Burner {
     pull: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Ember {
     /// Уголь в топке, кроме того, что горит.
     pub coal: i32,
@@ -112,14 +113,14 @@ pub struct Ember {
 }
 
 /// Открыто ли небо над постройкой и когда проверить снова.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Sky {
     pub open: bool,
     wait: f64,
 }
 
 /// Маяк.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Pharos {
     pub color: u8,
     pub lens: bool,

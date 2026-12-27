@@ -19,6 +19,7 @@ use crate::{
     math::Vec2,
     night::{is_quiet, Shadow},
     sound::Sound,
+    state::State,
     terrain::WIDTH,
     worldgen::Cell,
 };
@@ -40,7 +41,7 @@ const YARD: i32 = 18;
 const GNAWS: &str = "Тень грызёт постройку — прогони её!";
 const NOWHERE: Cell = Cell { x: -1, y: -1 };
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Stage {
     #[default]
     Quiet,
@@ -53,7 +54,7 @@ pub enum Stage {
 }
 
 /// Что сломал налёт: участок стены или постройку.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Harm {
     Section,
     Device,
@@ -71,7 +72,7 @@ impl Harm {
 }
 
 /// С какой стороны от постройки выйдет тень.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Side {
     East,
     West,
@@ -104,7 +105,7 @@ impl Side {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Raid {
     pub stage: Stage,
     /// Постройка, к которой идёт тень.
@@ -431,7 +432,11 @@ impl GameWorld {
         let target = self.raid.target.map(middle);
         if target.is_some_and(|at| hero.distance_to(at) <= near) {
             let scrap = Stack::new(Item::SCRAP, RAID_SCRAP as u32);
-            self.bag.add(&self.catalog, scrap);
+            let left = self.bag.add(&self.catalog, scrap);
+            if !left.is_empty() {
+                // Рюкзак полон — награда ждёт у лап.
+                self.drops.toss(left, hero);
+            }
             self.pay_raid(self.raid.number);
         }
     }

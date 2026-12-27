@@ -14,6 +14,7 @@ use crate::{
         Form, Item, Tile,
     },
     math::Vec2,
+    state::State,
 };
 
 /// Мышка ниже котика.
@@ -24,7 +25,7 @@ const ROAR: f64 = 0.9;
 const BLINK: f64 = 0.15;
 
 /// Кем сейчас бегает котик.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Shape {
     /// Чьё у него тело. `None` — своё, хотя бы и птичье.
     pub body: Option<Form>,
@@ -253,7 +254,7 @@ impl Hero {
     }
 
     /// В лаве хотя бы ступни: котик у самой поверхности соскользнул бы в неё.
-    pub(crate) fn touches_lava(&self, space: &Space) -> bool {
+    pub fn touches_lava(&self, space: &Space) -> bool {
         let soles = self.position.offset(0., self.size().y() * 0.5 - 1.);
         self.in_tile(space, Tile::LAVA) || space.tile_at(soles) == Tile::LAVA
     }

@@ -4,6 +4,7 @@
 use crate::{
     catalog::{balance::STALL_STREAK, Item},
     rng::Rng,
+    state::State,
     terrain::Biome,
     world::quests::local,
     worldgen::PlantKind,
@@ -30,7 +31,7 @@ const FROM_SHELF: usize = 2;
 const REPEATS: usize = 2;
 
 /// Заказ: что, сколько и за сколько рыбок.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Ware {
     pub item: Item,
     pub count: u32,
@@ -85,7 +86,7 @@ const SHELF_ONLY: [Item; 7] = [
 ];
 
 /// Сколько чего лежит у прилавка.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub(super) struct Shelf(Vec<(Item, i64)>);
 
 impl Shelf {

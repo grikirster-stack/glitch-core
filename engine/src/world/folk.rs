@@ -18,6 +18,7 @@ use crate::{
     rng::Rng,
     room::Room,
     sound::Sound,
+    state::State,
     terrain::Biome,
     worldgen::{Cell, Stroll, World},
 };
@@ -92,7 +93,7 @@ const BALCONY_HELLOS: [&str; 4] = [
 ];
 
 /// Реплика облачком над головой.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Speech {
     pub text: String,
     /// Сколько секунд она уже висит и сколько ещё провисит.
@@ -111,6 +112,7 @@ impl Speech {
 }
 
 /// Котик на прогулке.
+#[derive(State)]
 pub struct Walker {
     pub look: Look,
     /// Середина тела.
@@ -223,6 +225,7 @@ fn column(x: f64) -> i32 {
 }
 
 /// Житель Мурграда. Как его зовут и о чём он просит — [`NPCS`] под тем же номером.
+#[derive(State)]
 pub struct Villager {
     pub body: Walker,
     pub home: Vec2,
@@ -237,6 +240,7 @@ pub struct Villager {
 }
 
 /// Игра с котиком-мышкой (`VillageCat._mouse_play`).
+#[derive(State)]
 struct Chase {
     /// Бежит к ней и уже догнал.
     runs: bool,
@@ -406,6 +410,7 @@ impl Villager {
 }
 
 /// Горожанин. Заданий не даёт, ночью он дома.
+#[derive(State)]
 pub struct Citizen {
     pub body: Walker,
     /// Днём на улице, если там есть где встать.

@@ -4,6 +4,7 @@ use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Tile},
     godot::Variant,
+    inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
     skills::Skills,
@@ -237,6 +238,16 @@ fn the_one_who_defends_is_paid_once() {
     again.purse = world.purse.clone();
     win(&mut again);
     assert_eq!((scrap(&again), again.purse.fish), (2, Some(4)));
+
+    // В полный рюкзак лом не влез и ждёт у лап.
+    let mut world = yard();
+    world.hero.teleport(place(-3));
+    world.bag.slots.fill(Stack::new(Item::STONE, 99));
+    until(&mut world, gnaws);
+    win(&mut world);
+    let lying = world.drops.list.iter().map(|drop| drop.stack);
+    let lying = lying.filter(|stack| stack.item == Item::SCRAP);
+    assert_eq!(lying.map(|stack| stack.count).sum::<u32>(), 2);
 }
 
 #[test]

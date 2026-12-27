@@ -13,6 +13,7 @@ use crate::{
     math::Vec2,
     night::Shadow,
     rng::Rng,
+    state::State,
     world::{GameWorld, Omen},
     worldgen::Cell,
 };
@@ -25,7 +26,7 @@ const REACH: f64 = 20.0;
 const BUZZ: (f32, f32) = (1.2, 2.4);
 
 /// Через сколько секунд тень снова сделает своё дело.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, State)]
 pub(super) struct Work {
     seek: f64,
     hit: f64,

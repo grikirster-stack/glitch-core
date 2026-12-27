@@ -415,7 +415,7 @@ func _draw_hangar() -> void:
 		draw_circle(lamp + Vector2(0.0, 14.0), 16.0, Color(1.0, 0.85, 0.5, 0.12))
 		draw_circle(lamp, 3.0, GLASS_WARM)
 	if hangar_ship():
-		Rocket.paint_hull(self, hangar_ship_foot(), -1.0e9, true)
+		Rocket.paint_hold(self, hangar_ship_foot())
 
 
 func _draw_post() -> void:

@@ -38,6 +38,7 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
+    weather::{self, Mode},
     world::{Grave, Pace, Spot, Work},
     worldgen::World,
 };
@@ -74,6 +75,8 @@ const TALL: (i32, i32) = (56, 72);
 const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
+/// Вулкан пока есть только в рельефе. Для искр нужен Volcano.heat() при извержении.
+const HEAT: f64 = 0.;
 
 /// Имя над двойником.
 const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
@@ -217,6 +220,87 @@ fn petals_follow_frames_and_freeze_on_pause() {
 }
 
 #[test]
+fn weather_moves_with_frames_and_fades_in_the_house() {
+    use super::{indoors::tests::by_the_door, Press};
+    use crate::{Action, App};
+    use mur_glitch_core::worldgen::house::Kind;
+
+    let dir = std::env::temp_dir().join(format!("mur-weather-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    let scene = by_the_door(Biome::Snow, Kind::Elder);
+    app.scene = Some(Box::new(scene));
+    app.advance(100);
+    app.advance(5); // Кадр без шага физики.
+    let scene = app.scene.as_mut().unwrap();
+    let fade = scene.weather.fade();
+    assert!(
+        (fade - 0.105 * 1.5).abs() < 1e-9,
+        "видимость после 105 мс {fade}"
+    );
+    let snow = scene.shot();
+    assert!(snow == scene.shot(), "перерисовка сдвинула снег");
+
+    // В том же кадре без слоя погоды видны точки, которые закрывали снежинки.
+    let weather = std::mem::take(&mut scene.weather);
+    let clear = scene.shot();
+    let changed = snow.iter().zip(&clear).filter(|(a, b)| a != b).count();
+    assert!(changed > 100);
+    scene.weather = weather;
+    scene.step(|key| key == Action::Use, Press::default());
+    assert!(scene.world.room().is_some());
+    scene.step_effects(0.05);
+    let dim = scene.weather.fade();
+    assert!(dim > 0. && dim < fade);
+    scene.step_effects(0.1);
+    assert_eq!(scene.weather.fade(), 0.);
+}
+
+#[test]
+fn weather_uses_the_logical_canvas_and_keeps_thin_needles_visible() {
+    let mut pixels = [0xff000000; 16];
+    let mut canvas = Canvas::new(&mut pixels, (4, 4));
+    // При 100% на ПК снежинка 2×2 занимает одну точку кадра.
+    let scale = crate::screen::STAGE.ui_scale / ZOOM as f32;
+    canvas.particle(Rect::new(0., 0., 2., 2.), Rgba::WHITE, scale);
+    assert_eq!(
+        canvas.whole().iter().filter(|&&c| c != 0xff000000).count(),
+        1
+    );
+    assert_eq!(canvas.whole()[0], 0xffffffff);
+    // Обе половины точки видны одинаково. Выход за край не задевает соседний ряд.
+    canvas.particle(Rect::new(-1., 2., 3., 1.), Rgba::WHITE, scale);
+    canvas.particle(Rect::new(6., 3., 3., 1.), Rgba::WHITE, scale);
+    assert_eq!(canvas.whole()[4], 0xff7f7f7f);
+    assert_eq!(canvas.whole()[7], 0xff7f7f7f);
+    assert_eq!(canvas.whole()[8], 0xff000000);
+}
+
+#[test]
+fn weather_changes_on_arrival_and_follows_the_editor_camera() {
+    let mut scene = super::tests::terrace();
+    scene.world.land.biome = Biome::Snow;
+    scene.step_effects(1.);
+    assert_eq!(scene.weather.fade(), 1.);
+    scene.world.land.biome = Biome::Mushroom;
+    scene.arrive();
+    scene.step_effects(0.25);
+    assert_eq!(scene.weather.fade(), 0.375);
+
+    // В обзоре видна поверхность, хотя сам котик на восемь клеток ниже неё.
+    scene.world.clock.pace = Pace::Workshop;
+    assert!(scene.toggle_editor());
+    let underground =
+        mur_glitch_core::body::center((100, i32::from(scene.world.land.surface[100]) + 8));
+    scene.world.hero.position = underground;
+    scene.step_effects(0.25);
+    assert_eq!(scene.weather.fade(), 0.75);
+    assert!(scene.toggle_editor());
+    scene.world.hero.position = underground;
+    scene.step_effects(0.25);
+    assert_eq!(scene.weather.fade(), 0.375);
+}
+
+#[test]
 fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
     use mur_glitch_core::worldgen::PlantKind;
     let mut scene = super::tests::terrace();
@@ -230,7 +314,7 @@ fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
     tree.born = -1.;
     let slot = scene.world.bag.selected;
     scene.world.bag.slots[slot] = Stack::new(Item::SEED_SPRUCE, 1);
-    scene.step_plants(0.1);
+    scene.step_effects(0.1);
     let mut squirrel = flora::Squirrel::new(1);
     squirrel.step(0.1, Some(scene.world.hero.position - root), true, 0.1);
     let mut expected = canvas::Canvas::default();
@@ -248,14 +332,14 @@ fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
     scene.settle();
     assert!(drawn(&scene));
     scene.world.plants[1].alive = false;
-    scene.step_plants(0.1);
+    scene.step_effects(0.1);
     scene.settle();
     assert!(!drawn(&scene));
     // Отмена ластика. Без шишки в лапе белка побежит с ветки к макушке.
     // Если забыть её место, она сразу окажется наверху.
     scene.world.bag.slots[slot] = Stack::EMPTY;
     scene.world.plants[1].alive = true;
-    scene.step_plants(0.1);
+    scene.step_effects(0.1);
     scene.settle();
     squirrel.step(
         scene.petals[1].time(),
@@ -276,14 +360,18 @@ fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
 }
 
 impl Scene {
-    /// Как Plant._process, раз за кадр после физики. Перерисовка при смене
-    /// размера окна сама по себе не должна двигать лепестки.
-    pub fn step_plants(&mut self, dt: f64) {
+    /// Plant и SnowFx обновляются раз за кадр после физики. Перерисовка
+    /// при смене размера окна сама по себе не двигает лепестки и снежинки.
+    pub fn step_effects(&mut self, dt: f64) {
         let world = &self.world;
         let camera = self.editor_camera();
         let eye = camera.map_or(world.hero.position, |camera| camera.center());
         // В обзоре котик спрятан над картой. Белка не пугается пролетающей камеры.
         let hero = camera.is_none().then_some(world.hero.position);
+        // Пока нет серверных правил WorldPack.weather(), погоду задаёт биом.
+        let mode = Mode::of(world.land.biome, "");
+        let wanted = weather::wanted(&world.land.surface, world.room().is_none().then_some(eye));
+        self.weather.step(dt, mode, wanted, HEAT);
         let cone = world.offers_cone();
         let view = self.frame().grow(64.); // OnScreen.MARGIN
         let drawn = Rect::new(-160., -260., 320., 290.); // Plant.DRAWN
@@ -511,6 +599,7 @@ impl Scene {
         done(&sketch, Material::Plain);
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
+        self.draw_squirrel_marks(&mut shine, frame);
         done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
         for shade in world.phantoms.iter().filter(|shade| shade.stolen() > 0) {
@@ -585,8 +674,11 @@ impl Scene {
         let hero = &world.hero;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
         let pose = self.gait.pose(hero, ride.stance);
-        if !hero.is_dead() && self.editor_camera().is_none() && !self.is_plumed() {
-            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
+        let is_away = hero.is_dead() || self.editor_camera().is_some() || self.is_plumed();
+        if !is_away && !self.draw_beast(sketch) {
+            // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
+            let feet = hero.position.offset(0., hero.size().y() * 0.5);
+            let at = feet.offset(0., -hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
             if !ride.has_own_shadow() || self.doze.lie > 0. {
                 shadow::draw(sketch, &space, feet, hero.on_ground, wide);
@@ -600,7 +692,7 @@ impl Scene {
                 floats: hero.floats,
             };
             let body = (&self.doze, &kit);
-            nap::draw(sketch, hero.position, body, self.look, drawing);
+            nap::draw(sketch, at, body, self.look, drawing);
         }
         pose
     }
@@ -635,6 +727,18 @@ impl Scene {
         if outside {
             self.draw_air(canvas, &mut light, corner);
         }
+        // Погода лежит на самом экране. При входе в дом она ещё немного видна.
+        // UI.place_full(snow) в Godot. У окна 1280×720 кадр Rust 640×360.
+        let scale = self.shape.ui_scale / ZOOM as f32;
+        let (w, h) = self.shape.size;
+        let size = Vec2 {
+            x: w as f32 / scale,
+            y: h as f32 / scale,
+        };
+        self.weather
+            .draw(size, self.world.clock.daylight(), HEAT, |rect, color| {
+                canvas.particle(rect, color, scale);
+            });
         if editor.is_some() {
             self.draw_editor(canvas);
         } else {
@@ -1018,6 +1122,26 @@ impl Canvas<'_> {
         for v in y.max(0)..bottom.min(self.size.1) {
             for dot in &mut self.row(v)[across.start as usize..across.end as usize] {
                 *dot = 0xff000000 | blend(*dot, ink, share(a));
+            }
+        }
+    }
+
+    /// Хвоинка в одну точку Godot может занимать полточки кадра.
+    /// Учитываем покрытую площадь, чтобы при движении она не мигала.
+    fn particle(&mut self, rect: Rect, color: Rgba, scale: f32) {
+        let (left, top) = (rect.x * scale, rect.y * scale);
+        let (right, bottom) = (rect.right() * scale, rect.bottom() * scale);
+        let [r, g, b, _] = bytes(color);
+        let ink = u32::from_be_bytes([0, r, g, b]);
+        let across = (left.floor() as i32).max(0)..(right.ceil() as i32).min(self.size.0);
+        for y in (top.floor() as i32).max(0)..(bottom.ceil() as i32).min(self.size.1) {
+            let h = bottom.min(y as f32 + 1.) - top.max(y as f32);
+            let row = self.row(y);
+            for x in across.clone() {
+                let w = right.min(x as f32 + 1.) - left.max(x as f32);
+                let a = (color.a * w * h * 256.).round() as i32;
+                let dot = &mut row[x as usize];
+                *dot = 0xff000000 | blend(*dot, ink, a);
             }
         }
     }

@@ -15,6 +15,7 @@ mod canvas;
 mod chronicle;
 mod city_hall;
 mod clock;
+mod command;
 mod cow;
 mod dawn;
 mod diary;
@@ -54,6 +55,7 @@ mod roof;
 pub mod save;
 mod shops;
 mod ski;
+mod snapshot;
 mod splash;
 mod star;
 mod statue;
@@ -73,6 +75,7 @@ pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
+pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, COLORS, RAINBOW},
@@ -97,7 +100,7 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
 pub use plight::Plight;
-pub use potion::Potion;
+pub use potion::{words::blend_name, Potion};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
@@ -156,6 +159,7 @@ use crate::{
     rng::Rng,
     room::Thing,
     skills::{Perks, Skills},
+    state::State,
     terrain::{Biome, Lands, HEIGHT, WIDTH},
     worldgen::{Cell, Place, PlantKind, Terminal, World},
 };
@@ -198,7 +202,7 @@ pub struct Input {
 
 /// Мешок погибшего героя или вещь, которая на сервере ждала одного игрока. Кучек они не
 /// образуют, а в остальном это обычные вещи.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Loot {
     pub drop: Drop,
     /// Что в мешке и чей он.
@@ -272,6 +276,7 @@ fn read_bag(saved: &Variant, bag: &mut Inventory) {
     };
 }
 
+#[derive(State)]
 pub struct GameWorld {
     /// Название игры. Пусто — без названия.
     pub title: String,
@@ -337,8 +342,11 @@ pub struct GameWorld {
     pub voyage: Voyage,
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
     pub diary: Diary,
-    /// Что помнит карточка «Сейчас» и кого зовёт хозяйство.
+    /// Что помнит карточка «Сейчас» и кого зовёт хозяйство. Это память экрана: в снимок не идёт, а мир от
+    /// неё не зависит.
+    #[state(skip)]
     focus: Focus,
+    #[state(skip)]
     pub calls: Calls,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,

@@ -10,6 +10,7 @@ use crate::{
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
     inventory::Stack,
+    state::State,
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{house, Cell, Lot, PlantKind},
 };
@@ -239,7 +240,7 @@ pub(super) fn local(item: Item, biome: Biome) -> Item {
 }
 
 /// Как житель и котик ладят.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Favor {
     /// Сколько заданий выполнено.
     pub level: i64,
@@ -265,7 +266,7 @@ impl Favor {
 }
 
 /// Метка над головой жителя.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Mark {
     /// Есть задание.
     #[default]
@@ -277,7 +278,7 @@ pub enum Mark {
 }
 
 /// Чем кончился разговор. Сами слова — в облачке над жителем, `Villager::speech`.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Talk {
     pub npc: usize,
     /// Подарок сверх награды.

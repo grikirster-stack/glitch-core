@@ -13,6 +13,7 @@ use crate::{
     hero::{Ending, Shape},
     math::Vec2,
     sound::Sound,
+    state::State,
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -71,7 +72,7 @@ pub(super) fn save(shape: &Shape, file: &mut Variant) {
 }
 
 /// Что вышло с зельем на последнем шаге.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Potion {
     /// Выпил и стал этим зверем.
     Drunk(Form),
@@ -94,14 +95,14 @@ pub enum Potion {
 }
 
 /// Когда зверь снова принюхается и сколько он уже нашёл.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 struct Scent {
     wait: f64,
     found: u32,
 }
 
 /// Чутьё зверей.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub(super) struct Nose {
     mole: Scent,
     lizard: Scent,

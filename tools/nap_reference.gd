@@ -18,6 +18,7 @@ const PLAYER := "res://scripts/entities/player.gd"
 const STUB := """extends Node2D
 const Pen := preload("res://engine/tools/draw_recorder.gd")
 var cat: Callable
+var cat_fx   # в эталоне позы котик без коротких реакций на действия
 var layout := {}
 var sleep_anim := 0.0
 var sleeping := false

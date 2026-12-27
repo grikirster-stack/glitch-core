@@ -5,12 +5,13 @@ use super::{Mood, Phantom, STEP};
 use crate::{
     catalog::balance::{SHADE_DRAIN_PERIOD, SHADE_FISH_CARRY, SHADE_LOOT_SHY},
     math::Vec2,
+    state::State,
     world::GameWorld,
     worldgen::Cell,
 };
 
 /// Рыбки в лапах.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(in crate::world) struct Catch {
     pub fish: i32,
     /// Из какой копилки. `None` — её уже сняли.

@@ -8,6 +8,7 @@ use crate::{
     hero::{Traits, MAX_AIR},
     rng::Rng,
     skills::{Perk, Perks, Skill, Skills},
+    state::State,
 };
 use alloc::vec::Vec;
 
@@ -20,7 +21,7 @@ const GAP: f64 = 600.0;
 const CARDS: usize = 3;
 
 /// Подарки котика в этом мире.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Gifts {
     pub worn: Perks,
     /// Подарок ждёт, пока котик выберет карточку.
@@ -49,7 +50,7 @@ impl Default for Gifts {
 }
 
 /// Что на рассвете стало с подарками. Слова — дело клиента.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum GiftNews {
     /// Пришёл новый.
     Came,

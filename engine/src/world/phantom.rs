@@ -24,6 +24,7 @@ use crate::{
     rng::Rng,
     shades::Shade,
     sound::Sound,
+    state::State,
     worldgen::Cell,
 };
 use breath::Breath;
@@ -67,7 +68,7 @@ const SIGHT_STEPS: u64 = 12;
 const SIGHT_SHIFT: f64 = 24.0;
 
 /// Чем тень занята.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Mood {
     /// Стоит: оглушена или не чует героя.
     Still,
@@ -79,7 +80,7 @@ pub enum Mood {
 /// Все тени, кроме той, чей сейчас ход.
 pub(super) type Others<'a> = [&'a mut [Phantom]; 2];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, State)]
 pub struct Phantom {
     pub kind: Shadow,
     pub mood: Mood,
@@ -137,7 +138,7 @@ pub struct Phantom {
 
 /// Свет в клетке. Источники стоят на месте, поэтому тень смотрит на него не каждый шаг,
 /// но сразу, если ламп стало больше или меньше.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 pub(super) struct Glimpse {
     value: f64,
     lamps: usize,
@@ -160,7 +161,7 @@ impl Glimpse {
 }
 
 /// Видно ли героя.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 struct Sight {
     clear: bool,
     seen: Option<u64>,

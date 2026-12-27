@@ -11,6 +11,7 @@ use crate::{
         GLIDE_PITCH_CLIMB, GLIDE_PITCH_DIVE, GLIDE_PITCH_RATE, GLIDE_STALL, GLIDE_TURN_KEEP,
     },
     math::{atan2, cos, move_toward, sin, Vec2},
+    state::State,
 };
 
 /// Раскрывает крылья хотя бы с такой скоростью, а ракета даёт не меньше второй.
@@ -25,7 +26,7 @@ const BUMPED: f64 = 0.35;
 const BUMP_KEEP: f64 = 0.7;
 
 /// Раскрытые крылья.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Glide {
     /// Наклон носа в радианах, вниз — плюс.
     pub pitch: f64,

@@ -4,35 +4,19 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    math::{cos, round, sin, Vec2},
+    math::{cos, floor, round, sin, Vec2},
+    pixels::Image,
     rng::Rng,
     world::STEP,
 };
-use alloc::vec::Vec;
-use core::f32::consts::PI;
+use alloc::{rc::Rc, vec::Vec};
+use core::{cell::OnceCell, f32::consts::PI};
 
-const OUT: Rgba = Rgba::opaque(0x4A3A44);
-pub(crate) const BODY: Rgba = Rgba::opaque(0xF2994A);
-pub(crate) const BODY_D: Rgba = Rgba::opaque(0xD0763A);
-pub(crate) const BODY_HI: Rgba = Rgba::opaque(0xFFC27A);
-pub(crate) const RIVET: Rgba = Rgba::opaque(0xB85E2C);
-pub(crate) const NOSE: Rgba = Rgba::opaque(0xE8483A);
-const NOSE_D: Rgba = Rgba::opaque(0xB8302A);
-pub(crate) const STRIPE: Rgba = Rgba::opaque(0xFFF2D6);
-pub(crate) const GLASS: Rgba = Rgba::opaque(0x9EDCF2);
-const GLASS_HI: Rgba = Rgba::opaque(0xE8FAFF);
-const FRAME: Rgba = Rgba::opaque(0x6A5A6A);
-const NOZZLE: Rgba = Rgba::opaque(0x5E5A66);
-const NOZZLE_D: Rgba = Rgba::opaque(0x3E3A46);
-pub(crate) const DOOR: Rgba = Rgba::opaque(0xC25A3A);
-pub(crate) const FLAME: Rgba = Rgba::opaque(0xFFD24A);
-pub(crate) const FLAME_HOT: Rgba = Rgba::opaque(0xFF7A2A);
-const EAR: Rgba = Rgba::opaque(0xFFAEC9);
-const FLAG: Rgba = Rgba::opaque(0x7ED957);
 const STEAM: Rgba = Rgba::WHITE.alpha(0.7);
-/// Верх корпуса. Антенна с флажком ещё выше.
+/// Высота, до которой поднимается пар при сборке.
 const TOP: f64 = -112.0;
-const TIP: f64 = -126.0;
+const WIDTH: i32 = 42;
+pub(crate) const HEIGHT: i32 = 58;
 
 /// Котолёт сейчас.
 #[derive(Clone, Copy, Debug)]
@@ -67,6 +51,8 @@ pub struct Steam {
     /// Где, с какой скоростью и сколько секунд осталось.
     puffs: Vec<(Vec2, Vec2, f64)>,
     dice: Rng,
+    // У пустой площадки Steam создаётся каждый кадр. Картинки нужны только при отрисовке.
+    ship: OnceCell<Ship>,
 }
 
 impl Steam {
@@ -74,6 +60,7 @@ impl Steam {
         Self {
             puffs: Vec::new(),
             dice: Rng::new(seed),
+            ship: OnceCell::new(),
         }
     }
 
@@ -111,115 +98,115 @@ impl Steam {
     }
 }
 
-/// Корпус, который стоит низом сопла в этой точке. Выше линии `cut` его ещё не собрали.
-struct Hull<'a> {
-    canvas: &'a mut Canvas,
-    x: f64,
-    y: f64,
-    cut: f64,
+/// Таблица цветов и рисунки общие с Godot. Разделы отделены пустой строкой.
+fn rows(section: &str) -> impl Iterator<Item = &'static str> {
+    let mut lines = include_str!("../../assets/rocket.txt").lines();
+    assert!(lines.any(|line| line == section), "Нет раздела {section}");
+    lines.take_while(|line| !line.is_empty())
 }
 
-impl Hull<'_> {
-    /// Деталь, от верха которой отсчитывают остальное. Её место игра держит в `f32`.
-    fn detail(&mut self, y: f64) -> Hull<'_> {
-        Hull {
-            canvas: self.canvas,
-            x: self.x,
-            y: f64::from((self.y + y) as f32),
-            cut: self.cut,
+/// Палитра корпуса и кабины. В рисунке цвет задаёт один знак ASCII.
+pub(crate) struct Palette([Option<Rgba>; 128]);
+
+impl Palette {
+    pub(crate) fn new() -> Self {
+        let mut palette = [None; 128];
+        for line in rows("[PALETTE]") {
+            let (mark, hex) = line.split_at(1);
+            let rgb = u32::from_str_radix(hex, 16).expect("Цвет котолёта");
+            palette[mark.as_bytes()[0] as usize] = Some(Rgba::opaque(rgb));
         }
+        Self(palette)
     }
 
-    fn part(&mut self, color: Rgba, [x, y, wide, tall]: [f64; 4]) {
-        let Rect { x, y, w, h } = Rect::new(
-            (self.x + x) as f32,
-            (self.y + y) as f32,
-            wide as f32,
-            tall as f32,
-        );
-        let bottom = f64::from(y + h);
-        let top = f64::from(y).max(self.cut);
-        if top < bottom {
-            let rect = Rect::new(x, top as f32, w, (bottom - top) as f32);
-            self.canvas.rect(rect, color);
+    /// Наложить рисунок из раздела. Сквозь точки виден предыдущий слой.
+    pub(crate) fn paint(&self, image: &mut Image, section: &str, x: i32, y: i32) {
+        for (dy, row) in rows(section).enumerate() {
+            for (dx, mark) in row.bytes().enumerate() {
+                if mark != b'.' {
+                    let ink = self.0[mark as usize].expect("Нет цвета в палитре котолёта");
+                    image.set(x + dx as i32, y + dy as i32, ink);
+                }
+            }
         }
-    }
-
-    fn disk(&mut self, color: Rgba, radius: i32) {
-        for y in -radius..=radius {
-            let half = f64::from((radius * radius - y * y).isqrt());
-            self.part(color, [-half, y.into(), half * 2.0 + 1.0, 1.0]);
-        }
-    }
-
-    fn draw(&mut self) {
-        self.part(NOZZLE, [-10.0, -8.0, 20.0, 8.0]);
-        self.part(NOZZLE_D, [-8.0, -3.0, 16.0, 3.0]);
-        for i in 0..4 {
-            let step = f64::from(i);
-            let tall = 28.0 - step * 6.0;
-            self.part(NOSE, [-18.0 - step * 2.0, -8.0 - tall, 3.0, tall]);
-            self.part(NOSE, [15.0 + step * 2.0, -8.0 - tall, 3.0, tall]);
-        }
-        let mut tank = self.detail(TOP + 18.0);
-        tank.part(OUT, [-15.0, 0.0, 30.0, 86.0]);
-        tank.part(BODY, [-14.0, 1.0, 28.0, 84.0]);
-        tank.part(BODY_HI, [-13.0, 2.0, 3.0, 82.0]);
-        tank.part(BODY_D, [10.0, 2.0, 3.0, 82.0]);
-        self.part(STRIPE, [-14.0, -50.0, 28.0, 3.0]);
-        let mut tank = self.detail(TOP + 18.0);
-        for row in 0..10 {
-            let y = 6.0 + f64::from(row) * 8.0;
-            tank.part(RIVET, [-12.0, y, 1.0, 1.0]);
-            tank.part(RIVET, [11.0, y, 1.0, 1.0]);
-        }
-        let mut window = self.detail(-74.0);
-        window.disk(FRAME, 8);
-        window.disk(GLASS, 6);
-        window.part(GLASS_HI, [-3.0, -4.0, 2.0, 2.0]);
-        let mut door = self.detail(-40.0);
-        door.part(OUT, [-7.0, 0.0, 14.0, 32.0]);
-        door.part(DOOR, [-6.0, 1.0, 12.0, 30.0]);
-        door.part(STRIPE, [3.0, 16.0, 2.0, 2.0]);
-        door.part(BODY_HI, [-5.0, 2.0, 10.0, 1.0]);
-        // Нос — ступенчатый конус, на кончике ушки и флажок.
-        for i in 0..6 {
-            let step = f64::from(i);
-            let wide = 30.0 - step * 5.0;
-            let color = if i % 2 == 0 { NOSE } else { NOSE_D };
-            self.part(color, [wide * -0.5, TOP + 15.0 - step * 3.0, wide, 3.0]);
-        }
-        for x in [-8.0, 4.0] {
-            self.part(NOSE_D, [x, TOP - 2.0, 4.0, 2.0]);
-            self.part(NOSE_D, [x + 1.0, TOP - 4.0, 2.0, 2.0]);
-            self.part(EAR, [x + 1.0, TOP - 2.0, 2.0, 1.0]);
-        }
-        self.part(OUT, [0.0, TOP - 10.0, 1.0, 10.0]);
-        self.part(FLAG, [1.0, TOP - 10.0, 6.0, 4.0]);
     }
 }
 
-/// Котолёт, который стоит низом сопла в начале координат.
+#[derive(Clone, Debug)]
+pub(crate) struct Ship {
+    landed: Rc<Image>,
+    airborne: Rc<Image>,
+    flame: Rc<Image>,
+}
+
+impl Ship {
+    pub(crate) fn bake() -> Self {
+        let palette = Palette::new();
+        let mut landed = Image::new(WIDTH, HEIGHT);
+        palette.paint(&mut landed, "[HULL]", 0, 0);
+        let mut airborne = landed.clone();
+        palette.paint(&mut landed, "[LANDED]", 0, 38);
+        palette.paint(&mut airborne, "[AIRBORNE]", 0, 38);
+        palette.paint(&mut airborne, "[PILOT]", 15, 19);
+        let mut flame = Image::new(16, 20);
+        palette.paint(&mut flame, "[FLAME]", 0, 0);
+        Self {
+            landed: Rc::new(landed),
+            airborne: Rc::new(airborne),
+            flame: Rc::new(flame),
+        }
+    }
+
+    /// Огонь из сопла, которое на четыре точки выше нижнего края опор.
+    pub(crate) fn flame(
+        &self,
+        canvas: &mut Canvas,
+        feet: Vec2,
+        scale: f64,
+        length: f64,
+        tint: Rgba,
+    ) {
+        let p = feet - Vec2::new(8., 4.) * scale;
+        let to = Rect::new(p.x, p.y, (16. * scale) as f32, length as f32);
+        canvas.region(&self.flame, to, Rect::new(0., 0., 16., 20.), tint);
+    }
+
+    /// Корпус собирают снизу вверх. В полёте линия среза едет вместе с кораблём.
+    pub(crate) fn hull(
+        &self,
+        canvas: &mut Canvas,
+        feet: Vec2,
+        scale: f64,
+        rows: i32,
+        flies: bool,
+        tint: Rgba,
+    ) {
+        let image = if flies { &self.airborne } else { &self.landed };
+        let from = Rect::new(0., (HEIGHT - rows) as f32, WIDTH as f32, rows as f32);
+        let size = Vec2::new(WIDTH.into(), rows.into()) * scale;
+        let to = Rect::new(feet.x - size.x * 0.5, feet.y - size.y, size.x, size.y);
+        canvas.region(image, to, from, tint);
+    }
+}
+
+/// Котолёт на площадке. Начало координат — между опорами на земле.
 pub fn draw(canvas: &mut Canvas, look: &Look, steam: &Steam) {
-    let (x, y) = (look.shake(), f64::from(-look.lift() as f32));
-    let mut flame = |color: Rgba, half: f64, tall: f64| {
-        let rect = [x - half, y, half * 2.0, tall].map(|n| n as f32);
-        let [x, y, wide, tall] = rect;
-        canvas.rect(Rect::new(x, y, wide, tall), color);
-    };
-    let puffs = look.countdown.filter(|&left| left < 2.0);
-    let tall = match (look.flight, puffs) {
-        (Some(_), _) => Some(26.0 + sin(look.time * 30.0) * 5.0),
-        (None, Some(_)) => Some(8.0 + sin(look.time * 40.0) * 3.0),
-        (None, None) => None,
-    };
-    if let Some(tall) = tall {
-        flame(FLAME_HOT, 7.0, tall * 0.6);
-        flame(FLAME, 4.0, tall);
-        flame(Rgba::WHITE, 2.0, tall * 0.4);
+    let x = look.shake();
+    let rows = floor(look.build.clamp(0., 1.) * f64::from(HEIGHT));
+    if rows > 0 {
+        let ship = steam.ship.get_or_init(Ship::bake);
+        let feet = Vec2::new(x, -look.lift());
+        let length = match (look.flight, look.countdown) {
+            (Some(_), _) => Some(26. + sin(look.time * 30.) * 5.),
+            (None, Some(left)) if left < 2. => Some(8. + sin(look.time * 40.) * 3.),
+            _ => None,
+        };
+        if let Some(length) = length {
+            ship.flame(canvas, feet, 2., length, Rgba::WHITE);
+        }
+        let flies = look.countdown.is_some() || look.flight.is_some();
+        ship.hull(canvas, feet, 2., rows, flies, Rgba::WHITE);
     }
-    let cut = TIP * look.build.clamp(0.0, 1.0);
-    Hull { canvas, x, y, cut }.draw();
     for &(at, _, left) in &steam.puffs {
         let share = left.clamp(0.0, 1.0);
         let size = Vec2::new(3.0 + (1.0 - share) * 4.0, 3.0 + (1.0 - share) * 4.0);

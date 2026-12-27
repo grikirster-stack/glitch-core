@@ -76,6 +76,10 @@ pub fn check(system: &str) {
         let (mut moved, mut hauled) = (BTreeMap::new(), 0);
         let (mut cast, mut queue) = (BTreeSet::new(), BTreeSet::new());
         for (second, expected) in room.list("seconds").iter().enumerate() {
+            // Дальше живёт мир из снимка, и разницы никто не заметит. Кого звало хозяйство, помнит экран.
+            if second % 5 == 2 && expected.get("bells").is_none() {
+                world = GameWorld::from_snapshot(&world.snapshot()).expect("снимок читается");
+            }
             match expected.list("calls") {
                 [] => (),
                 &[_, Variant::Vector2([x, y])] => {

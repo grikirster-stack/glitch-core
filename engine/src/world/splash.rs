@@ -13,6 +13,7 @@ use crate::{
     math::Vec2,
     sound::Sound,
     splash::{Blot, BURST},
+    state::State,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -33,7 +34,7 @@ const TUCK: f64 = 0.16;
 const FAR: f64 = 64.0;
 
 /// Капли и кляксы.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub(super) struct Splash {
     blobs: Vec<Blob>,
     /// Старые первыми.
@@ -43,7 +44,7 @@ pub(super) struct Splash {
 }
 
 /// Капля в полёте.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, State)]
 struct Blob {
     at: Vec2,
     velocity: Vec2,
@@ -55,7 +56,7 @@ struct Blob {
 
 /// На ком клякса. Жителей и растения узнаём по номеру в списке, он не меняется, теней, ниндзя и
 /// вещи — по их собственному.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Target {
     Building(Cell),
     Villager(usize),
@@ -66,7 +67,7 @@ enum Target {
     Shade(i64),
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, State)]
 enum Place {
     /// Точка мира и клетка с тем, что в ней было. Клетка сменилась — кляксы нет. У крыши клетки нет.
     Ground(Vec2, Option<(Cell, u8)>),
@@ -74,7 +75,7 @@ enum Place {
     On(Target, Vec2),
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, State)]
 struct Stain {
     place: Place,
     angle: f64,

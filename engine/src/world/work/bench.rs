@@ -11,11 +11,12 @@ use crate::{
     godot::Dictionary,
     inventory::Stack,
     sound::Sound,
+    state::State,
 };
 use alloc::vec::Vec;
 use core::mem::take;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Bench {
     /// Образцы, по порядку и без повторов.
     pub queue: Vec<Item>,

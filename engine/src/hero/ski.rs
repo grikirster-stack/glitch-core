@@ -13,6 +13,7 @@ use crate::{
         Item, Slope, Tile,
     },
     math::{move_toward, sqrt},
+    state::State,
 };
 use core::f64::consts::SQRT_2;
 
@@ -27,7 +28,7 @@ const STOPS: f64 = 40.;
 const TRICK_TIME: f64 = 0.7;
 
 /// Что лыжник помнит о своей езде.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Rider {
     /// Слетел с разгона: в полёте скорость не гаснет.
     soars: bool,

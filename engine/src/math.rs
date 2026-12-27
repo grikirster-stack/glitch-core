@@ -1,6 +1,7 @@
 //! Арифметика, которой нет в core, с теми же ответами, что у Godot на любом
 //! процессоре: в правилах игры системной libm не пользуемся.
 
+use crate::state::State;
 use crate::terrain::wave;
 use core::{
     f64::consts::{FRAC_PI_2, FRAC_PI_4, LN_2, PI, SQRT_2, TAU},
@@ -9,7 +10,7 @@ use core::{
 
 /// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
 /// и округляет, только когда кладёт результат обратно в вектор.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Vec2 {
     pub x: f32,
     pub y: f32,

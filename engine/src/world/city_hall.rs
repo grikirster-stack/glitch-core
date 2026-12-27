@@ -11,6 +11,7 @@ use crate::{
     inventory::Stack,
     math::Vec2,
     sound::Sound,
+    state::State,
     worldgen::{house::Kind, Lot},
 };
 use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
@@ -100,7 +101,7 @@ const LIFT: f64 = 2.0;
 const SPREAD: f64 = 90.0;
 
 /// Что ратуша помнит о поручениях.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub(super) struct CityHall {
     /// Какое поручение выполнили последним и за какое уже был салют: сид мира и смена.
     done: String,
