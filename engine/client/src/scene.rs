@@ -18,6 +18,7 @@ mod flasks;
 mod flight;
 mod fly;
 mod folk;
+mod friends;
 mod hud;
 mod indoors;
 mod interference;
@@ -27,6 +28,7 @@ mod minimap;
 mod ninja;
 mod now;
 mod paint;
+mod party;
 mod peek;
 mod probe;
 mod raid;
@@ -64,7 +66,7 @@ use mur_glitch_core::{
     body::{center, Space},
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
-    catalog::balance::LAUNCHER_HEIGHT,
+    catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
     discovery::{Discovery, Mode},
     drops,
     firework::Fireworks,
@@ -82,12 +84,12 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     space::Space as Stars,
     sparks::Sparks,
-    terrain::{self, Biome},
+    terrain::{self, Biome, Lands},
     view::View,
     weather::Weather,
     world::{
-        Command, Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental,
-        Reply, StatueReply, Tap, Target, STEP, WELCOMED,
+        Command, Deed, FarmEvent, Favor, GameWorld, Input, Lift, Omen, Pace, Picked, Plight,
+        Rental, Reply, Secret, StatueReply, Tap, Target, NPCS, STEP, WELCOMED,
     },
     worldgen::Cell,
 };
@@ -99,6 +101,7 @@ use light::{Light, Material};
 use now::Now;
 pub(crate) use paint::Gallery;
 use paint::Stones;
+use party::Party;
 use rest::Respite;
 use ski::Skis;
 use street::Sights;
@@ -140,6 +143,8 @@ pub(crate) struct Press {
 pub(crate) struct Scene {
     gallery: Rc<Gallery>,
     world: GameWorld,
+    /// Друзья. Без них игра одиночная.
+    party: Option<Party>,
     look: Look,
     view: View,
     gait: Gait,
@@ -233,7 +238,7 @@ pub(crate) struct Scene {
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
     /// Навык только что выучен, и его пора записать в настройки.
-    learnt: Option<Wish>,
+    pub(crate) learnt: Option<Wish>,
     /// Только у игры, начатой из мастерской в этом сеансе.
     pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
@@ -271,6 +276,26 @@ pub(crate) struct Scene {
     minimap: Minimap,
     sky: Sky,
     light: RefCell<Light>,
+}
+
+/// Задания и тайна Мурграда. Просто поболтать с жителем — ещё не изменить мир.
+type Village = ([Favor; NPCS.len()], [i64; 2], Secret);
+
+fn village(world: &GameWorld) -> Village {
+    let quests = [world.lock_quest, world.cheered];
+    (world.favors, quests, world.secret)
+}
+
+/// Каким мир был до шага.
+struct Before {
+    seen: ItemSet,
+    hp: f64,
+    /// Книга рецептов и птичий альбом.
+    lands: (Lands, Lands),
+    village: Village,
+    seed: i64,
+    flew: bool,
+    was_bird: bool,
 }
 
 /// Рельеф края для рисунка: тайлы, спрятанная земля и мостовая города.
@@ -311,6 +336,7 @@ impl Scene {
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             world,
+            party: None,
             look,
             view,
             gait: Gait::default(),
@@ -653,9 +679,11 @@ impl Scene {
         &self.world
     }
 
-    /// Сверить часы мира с часами игрока, секунды Unix.
+    /// Сверить часы мира с часами игрока, секунды Unix. С друзьями время приходит с ходом.
     pub fn tell_time(&mut self, unix: i64) {
-        self.world.unix = unix;
+        if !self.tell_party_time(unix) {
+            self.world.unix = unix;
+        }
     }
 
     /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
@@ -904,8 +932,9 @@ impl Scene {
         self.muted &= pressed;
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
-        if self.is_paused() {
-            return self.wait_pause(); // Мир стоит.
+        self.wait_pause();
+        if self.is_still() {
+            return;
         }
         if self.editor.is_some() {
             return self.step_editor(held);
@@ -925,18 +954,60 @@ impl Scene {
         } else {
             self.read_input(held, press)
         };
-        let (seen, hp) = (self.world.bag.seen, self.world.hero.hp);
-        let (book, album) = (self.world.book, self.world.album);
-        // Просто поболтать с жителем — ещё не изменить мир.
-        let village = |world: &GameWorld| {
-            let quests = (world.favors, world.lock_quest, world.cheered);
-            (quests, world.secret)
+        let opened = if self.party.is_some() {
+            self.play_together(input, busy)
+        } else {
+            let before = self.look_back();
+            self.world.play(input);
+            self.hear_world(before, busy)
         };
-        let before = village(&self.world);
-        let (land, hero) = (self.world.land.seed, &self.world.hero);
-        let (flew, was_bird) = (hero.flying, hero.is_bird());
-        self.world.play(input);
-        if self.world.land.seed != land {
+        self.gait.step(&self.world.hero, STEP);
+        match () {
+            () if opened => {}
+            () if idle => self.open_window(None),
+            () => self.step_window(),
+        }
+        self.step_sample();
+        self.step_neuron();
+        self.step_display();
+        self.step_board();
+        let goal = self.aim();
+        self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
+        self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;
+    }
+
+    /// Стоит ли мир: пауза есть только в одиночной игре.
+    pub fn is_still(&self) -> bool {
+        self.is_paused() && self.party.is_none()
+    }
+
+    /// Запомнить, каким мир был до шага.
+    fn look_back(&self) -> Before {
+        let world = &self.world;
+        Before {
+            seen: world.bag.seen,
+            hp: world.hero.hp,
+            lands: (world.book, world.album),
+            village: village(world),
+            seed: world.land.seed,
+            flew: world.hero.flying,
+            was_bird: world.hero.is_bird(),
+        }
+    }
+
+    /// Мир прожил шаг: сказать, показать и сыграть то, что в нём случилось. `true` — от E открылось
+    /// окно.
+    fn hear_world(&mut self, before: Before, busy: bool) -> bool {
+        let Before {
+            seen,
+            hp,
+            lands: (book, album),
+            village: quests,
+            seed,
+            flew,
+            was_bird,
+        } = before;
+        if self.world.land.seed != seed {
             self.walking_history = None;
             self.arrive();
         }
@@ -948,7 +1019,7 @@ impl Scene {
             self.flight_changed();
         }
         self.cues.append(&mut self.world.ear.cues);
-        self.touched |= self.has_changed() || village(&self.world) != before;
+        self.touched |= self.has_changed() || village(&self.world) != quests;
         self.feel(hp);
         self.notice_glitch();
         self.sparks.step(&self.world, self.frame());
@@ -968,7 +1039,6 @@ impl Scene {
                 self.announce(format!("{}: {}", yard::NAME, yard::BELL_WAKE));
             }
         }
-        self.gait.step(&self.world.hero, STEP);
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
             self.arrange_notes();
@@ -1020,16 +1090,9 @@ impl Scene {
             Some(Reply::Foreign(cell)) if self.world.display(cell).is_some() => {
                 self.open_display(cell);
             }
-            _ if idle => self.open_window(None),
-            _ => self.step_window(),
+            _ => return false,
         }
-        self.step_sample();
-        self.step_neuron();
-        self.step_display();
-        self.step_board();
-        let goal = self.aim();
-        self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
-        self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;
+        true
     }
 
     pub fn summary(&self) -> String {

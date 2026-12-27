@@ -5,7 +5,10 @@
 use super::{Command, GameWorld, Guest, Input, Outcome, STEP};
 use crate::{
     hero::{Hero, Traits},
+    math::Vec2,
+    paws,
     state::State,
+    worldgen::Cell,
 };
 use alloc::{boxed::Box, vec::Vec};
 
@@ -29,6 +32,14 @@ pub struct Turn {
     pub deeds: Vec<(usize, Command)>,
 }
 
+/// Каким станет свой котик, когда мир дойдёт до его последнего ввода.
+#[derive(Clone, Copy, Debug)]
+pub struct Foresight {
+    pub hero: Hero,
+    /// Какую клетку копнёт лапа.
+    pub aim: Option<paws::Cell>,
+}
+
 impl GameWorld {
     /// Сыграть ход. В ответе — чем кончились дела.
     pub fn take_turn(&mut self, turn: &Turn) -> Vec<(usize, Command, Outcome)> {
@@ -50,15 +61,31 @@ impl GameWorld {
         deeds.into_iter().map(fulfil).collect()
     }
 
-    /// Где окажется котик, чей ход, когда мир дойдёт до этого ввода. Мир при этом стоит, поэтому ямы
-    /// и блоки берутся нынешние.
-    pub fn foresee<'a>(&self, inputs: impl IntoIterator<Item = &'a Input>) -> Hero {
-        let mut hero = self.hero;
+    /// Прожить этот ввод одним котиком, чей ход. Мир при этом стоит, поэтому ямы и блоки берутся
+    /// нынешние.
+    pub fn foresee<'a>(&self, inputs: impl IntoIterator<Item = &'a Input>) -> Foresight {
+        let mut seen = Foresight {
+            hero: self.hero,
+            aim: self.paws.aim,
+        };
         for input in inputs {
+            let hero = &mut seen.hero;
             hero.recover(&self.traits, STEP);
-            self.stride(&mut hero, input);
+            self.stride(hero, input);
+            let is_idle = input.busy || hero.is_dead() || hero.is_shaped() || hero.nap.is_some();
+            seen.aim = (!is_idle)
+                .then(|| self.dig_target(&seen.hero, input.hands.at))
+                .flatten();
         }
-        hero
+        seen
+    }
+
+    /// То же, что посчитают лапы в [`paws::Land::dig_target`], но мира они ещё не трогают.
+    fn dig_target(&self, hero: &Hero, at: Vec2) -> Option<paws::Cell> {
+        let (space, built) = (self.space(), |x, y| self.building_at(Cell { x, y }).is_some());
+        let hit @ (x, y) = paws::first_hit(&space, hero, at, built)?;
+        let is_free = self.is_workshop() || !self.land.is_protected(x, y);
+        (is_free && paws::breaks(&space, hit)).then_some(hit)
     }
 
     /// Один шаг тела под этим вводом.

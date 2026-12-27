@@ -591,7 +591,8 @@ impl Scene {
         self.draw_bell(canvas);
         self.draw_countdown(canvas);
         self.draw_now(canvas);
-        super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
+        let friends = self.beacons();
+        super::minimap::draw(canvas, &self.world, &self.minimap, &friends, self.map_area());
         self.draw_raid(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
@@ -606,6 +607,7 @@ impl Scene {
             }
         }
         self.draw_notes(canvas);
+        self.draw_waiting(canvas);
         self.draw_paper(canvas);
         self.draw_discovery(canvas);
     }

@@ -4,8 +4,11 @@ use super::Scene;
 use mur_glitch_core::world::{Command, Outcome};
 
 impl Scene {
-    /// Попросить мир о деле.
+    /// Попросить мир о деле. С друзьями ответ придёт позже, вместе с ходом.
     pub(super) fn ask(&mut self, command: Command) {
+        if let Some(party) = &mut self.party {
+            return party.ask(command);
+        }
         let (bag, hand) = (self.world.bag.clone(), self.world.hand);
         let outcome = self.world.fulfil(command);
         // Взять в лапу другую вещь — ещё не изменить мир.
@@ -17,7 +20,7 @@ impl Scene {
     }
 
     /// Мир ответил: сказать об этом в том окне, которое просило.
-    fn heed(&mut self, command: Command, outcome: Outcome) {
+    pub(super) fn heed(&mut self, command: Command, outcome: Outcome) {
         match (command, outcome) {
             (Command::Greet(_), _) => self.cues.append(&mut self.world.ear.cues),
             (Command::Craft(line), Outcome::Notice(notice)) => self.tell_craft(line, notice),

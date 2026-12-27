@@ -21,16 +21,17 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{Outfit, Pose},
+    cat::{Gait, Look, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     elytra::Elytra,
     flora::{self, Flora},
-    fog, glow, graves, hero,
+    fog, glow, graves,
+    hero::{self, Hero},
     inventory::Stack,
     machines::{self, marks, Album, Pen},
     math::Vec2,
-    nap::{self, Kit},
+    nap::{self, Doze, Kit},
     night::Shadow,
     pixels::Image,
     props::Net,
@@ -74,12 +75,31 @@ const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
 /// Тень со всем, что над ней нарисовано, и могилка не выходят дальше за свою точку.
-const SHADE: f32 = 50.;
+pub(super) const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
 
 /// Имя над двойником.
 const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
+
+/// Котик, каким его рисуют: свой или друга.
+#[derive(Clone, Copy)]
+pub(super) struct Shown<'a> {
+    pub hero: &'a Hero,
+    pub gait: &'a Gait,
+    pub doze: &'a Doze,
+    pub look: Look,
+    /// Вещь в лапе и есть ли в рюкзаке элитры.
+    pub held: Item,
+    pub wings: bool,
+}
+
+impl Shown<'_> {
+    /// Рисуют ли сейчас птичку вместо котика. Перед концом рисунок мигает.
+    pub fn is_plumed(&self) -> bool {
+        self.hero.is_bird() && !self.hero.blinks()
+    }
+}
 
 /// Камни могилок: номер, место и окрас — и картинка по ним.
 #[derive(Default)]
@@ -590,11 +610,15 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
-        if self.is_plumed() {
+        let plumed = self.plumed();
+        if !plumed.is_empty() {
             done(&sketch, Material::Plain);
-            self.draw_plumed_hero(&mut sketch);
+            for cat in plumed {
+                self.draw_plumed(&mut sketch, &cat);
+            }
             done(&sketch, Material::Lit);
         }
+        self.draw_friends(&mut sketch, frame);
         let pose = self.draw_hero(&mut sketch);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
@@ -603,14 +627,15 @@ impl Scene {
                 sketch.move_to(Vec2::default());
                 shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
                 sketch.move_to(at);
+                let mask = self.masked(shade);
                 shades::draw_with_calm(
                     &mut sketch,
                     &shade.shade(),
                     biome,
-                    (self.look, &pose),
+                    (mask.map_or(self.look, |(_, look)| look), &pose),
                     self.less_glitch,
                 );
-                if shade.kind == Shadow::Doppel {
+                if mask.is_none() && shade.kind == Shadow::Doppel {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
                     let name = lore.crew[lore.impostor].full_name();
@@ -683,6 +708,7 @@ impl Scene {
         }
         done(&sketch, Material::Glowing);
         self.draw_splash(&mut sketch, frame);
+        self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
@@ -701,32 +727,49 @@ impl Scene {
         self.stones = stones;
     }
 
+    /// Свой котик.
+    pub(super) fn own_cat(&self) -> Shown<'_> {
+        Shown {
+            hero: &self.world.hero,
+            gait: &self.gait,
+            doze: &self.doze,
+            look: self.look,
+            held: self.world.bag.selected_stack().item,
+            wings: self.world.has_wings(),
+        }
+    }
+
     /// Котик с тенью и тем, на чём едет. Его позу повторяет двойник.
     pub(super) fn draw_hero(&self, sketch: &mut canvas::Canvas) -> Pose {
-        let (world, space) = (&self.world, self.space());
-        let hero = &world.hero;
-        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = self.gait.pose(hero, ride.stance);
-        let is_away = hero.is_dead() || self.editor_camera().is_some() || self.is_plumed();
-        if !is_away && !self.draw_beast(sketch) {
-            // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
-            let feet = hero.position.offset(0., hero.size().y() * 0.5);
-            let at = feet.offset(0., -hero::SIZE.y() * 0.5);
-            let wide = self.doze.shadow();
-            if !ride.has_own_shadow() || self.doze.lie > 0. {
-                shadow::draw(sketch, &space, feet, hero.on_ground, wide);
-            }
-            let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
-            let drawing = (&pose, &mood, &outfit);
-            let kit = Kit {
-                ride,
-                wings: Elytra::of(hero, world.has_wings()),
-                net: Net::of(hero, world.bag.selected_stack().item),
-                floats: hero.floats,
-            };
-            let body = (&self.doze, &kit);
-            nap::draw(sketch, at, body, self.look, drawing);
+        let own = self.own_cat();
+        if self.editor_camera().is_some() {
+            return own.gait.pose(own.hero, Default::default());
         }
+        self.draw_player(sketch, &own)
+    }
+
+    pub(super) fn draw_player(&self, sketch: &mut canvas::Canvas, cat: &Shown) -> Pose {
+        let (world, space) = (&self.world, self.space());
+        let Shown { hero, doze, .. } = cat;
+        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
+        let pose = cat.gait.pose(hero, ride.stance);
+        if hero.is_dead() || cat.is_plumed() || self.draw_beast(sketch, cat) {
+            return pose;
+        }
+        // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
+        let feet = hero.position.offset(0., hero.size().y() * 0.5);
+        let at = feet.offset(0., -hero::SIZE.y() * 0.5);
+        if !ride.has_own_shadow() || doze.lie > 0. {
+            shadow::draw(sketch, &space, feet, hero.on_ground, doze.shadow());
+        }
+        let (mood, outfit) = (cat.gait.mood(), Outfit::of(world.land.biome));
+        let kit = Kit {
+            ride,
+            wings: Elytra::of(hero, cat.wings),
+            net: Net::of(hero, cat.held),
+            floats: hero.floats,
+        };
+        nap::draw(sketch, at, (doze, &kit), cat.look, (&pose, &mood, &outfit));
         pose
     }
 

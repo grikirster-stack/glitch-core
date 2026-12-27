@@ -1,0 +1,239 @@
+//! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
+use super::*;
+use crate::{Action, App};
+use mur_glitch_core::{
+    catalog::Tile,
+    inventory::Stack,
+    terrain::Biome,
+    world::Slot,
+};
+use mur_glitch_net::{
+    ether::{Air, Ether},
+    PORT,
+};
+use std::{fs, path::PathBuf};
+
+struct Player {
+    app: App,
+    folder: PathBuf,
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+impl Player {
+    fn new(name: &str, nick: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("mur-party-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let mut app = App::game(&folder).unwrap().at_menu();
+        app.profile.nick = Some(nick.into());
+        Self { app, folder }
+    }
+
+    fn scene(&mut self) -> &mut Scene {
+        self.app.scene.as_mut().expect("мир открыт")
+    }
+
+    fn party(&mut self) -> &mut Party {
+        self.scene().party.as_mut().expect("друзья рядом")
+    }
+
+    fn friends(&mut self) -> Vec<String> {
+        self.scene().friend_nicks().map(Into::into).collect()
+    }
+
+    fn x(&mut self) -> f64 {
+        self.scene().world.hero.position.x()
+    }
+
+    fn hold(&mut self, action: Action, down: bool) {
+        self.app.key(action, down);
+    }
+}
+
+struct Duo {
+    ether: Ether,
+    host: Player,
+    guest: Player,
+}
+
+impl Duo {
+    /// Мура открыла мир на ровной площадке в небе, Пушок в него пришёл.
+    fn new(name: &str) -> Self {
+        let ether = Ether::new(Air {
+            delay: 1,
+            jitter: 1,
+            loss: 2,
+        });
+        let mut host = Player::new(&format!("{name}-host"), "Мура");
+        host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+        host.app.enter(None);
+        let world = &mut host.scene().world;
+        for x in 60..140 {
+            for y in 0..14 {
+                world.set_tile(x, y, Tile::AIR.0);
+            }
+            world.set_tile(x, 14, Tile::STEEL.0);
+        }
+        world.spawn = mur_glitch_core::body::center((100, 13)).offset(0., -3.);
+        world.hero.position = world.spawn;
+        host.scene().invite(ether.wire(1), PORT);
+        let guest = Player::new(&format!("{name}-guest"), "Пушок");
+        let mut duo = Self { ether, host, guest };
+        duo.guest
+            .app
+            .knock_over(duo.ether.wire(2), Ether::address(1));
+        duo.live(60);
+        duo
+    }
+
+    fn live(&mut self, steps: u32) {
+        for _ in 0..steps {
+            for player in [&mut self.host, &mut self.guest] {
+                player.app.advance(17);
+            }
+            self.ether.tick();
+        }
+    }
+
+    fn repairs(&mut self) -> u32 {
+        match &self.host.party().link {
+            Link::Host(host) => host.repairs(),
+            Link::Visit(_) => panic!("мир открывала Мура"),
+        }
+    }
+}
+
+#[test]
+fn friends_meet_walk_and_part() {
+    let mut duo = Duo::new("meet");
+    assert_eq!(duo.host.friends(), ["Пушок"]);
+    assert_eq!(duo.guest.friends(), ["Мура"]);
+    let said = |player: &mut Player, words: &str| {
+        let notes = player.scene().notes.notes();
+        notes.iter().any(|note| note.text.contains(words))
+    };
+    assert!(said(&mut duo.host, "Пушок теперь играет с тобой"));
+
+    // Пушок пошёл: у себя сразу, у Муры — когда придёт ход.
+    let (start, seen) = (duo.guest.x(), duo.host.party().friends[0].hero.position.x());
+    assert_eq!(start, seen);
+    duo.guest.hold(Action::Right, true);
+    duo.live(1);
+    assert!(duo.guest.x() > start);
+    assert_eq!(duo.host.party().friends[0].hero.position.x(), start);
+    duo.live(40);
+    duo.guest.hold(Action::Right, false);
+    duo.live(60);
+    let (end, seen) = (duo.guest.x(), duo.host.party().friends[0].hero.position.x());
+    assert!(end > start + 60. && end == seen);
+
+    // Мира на паузе не бывает, пока играют друзья.
+    duo.host.scene().open_pause();
+    let time = duo.guest.scene().world.clock.seconds;
+    duo.live(30);
+    assert!(duo.guest.scene().world.clock.seconds > time + 0.4);
+    duo.host.scene().resume();
+
+    // Гость ушёл сам. Его мира на диске нет, а котик ждёт у Муры.
+    duo.guest.app.leave();
+    duo.live(5);
+    assert!(duo.guest.app.scene.is_none() && duo.guest.app.in_menu());
+    assert!(duo.host.friends().is_empty());
+    assert!(said(&mut duo.host, "Пушок выходит из игры"));
+    duo.guest.app.find_worlds();
+    assert!(duo.guest.app.own.is_empty());
+    assert_eq!(duo.host.scene().world.players(), 1);
+}
+
+#[test]
+fn a_guest_uses_his_bag_and_everyone_keeps_the_same_world() {
+    let mut duo = Duo::new("bag");
+    duo.guest.scene().open_window(None);
+    duo.live(20);
+    let kit = duo.guest.scene().world.bag.slots[0];
+    assert_ne!(kit, Stack::EMPTY);
+    duo.guest.scene().ask(Command::ThrowFrom(Slot::Bag(0), 1000));
+    // Мир ещё не знает.
+    assert_eq!(duo.guest.scene().world.bag.slots[0], kit);
+    duo.live(20);
+    assert_eq!(duo.guest.scene().world.bag.slots[0], Stack::EMPTY);
+    duo.guest.scene().close_window();
+
+    // Выбор вещи виден сразу, а у мира он позже.
+    duo.guest.app.select(3);
+    duo.live(1);
+    assert_eq!(duo.guest.scene().world.bag.selected, 3);
+    duo.live(20);
+    let guest = duo.guest.scene();
+    guest.recall();
+    assert_eq!(guest.world.bag.selected, 3);
+
+    // Мура записывает мир посреди игры, а Пушок копает и прыгает.
+    for round in 0..14 {
+        duo.guest.hold(Action::Left, round % 3 == 0);
+        duo.guest.hold(Action::Jump, round % 2 == 0);
+        duo.host.hold(Action::Right, round % 2 == 1);
+        duo.guest.app.pointer(0, 330, 200 + round, true);
+        duo.live(50);
+        if round == 7 {
+            duo.host.app.quick_save();
+        }
+        duo.guest.app.pointer(0, 330, 200, false);
+    }
+    assert_eq!(duo.repairs(), 0, "миры разошлись");
+    let file = duo.host.app.file.clone();
+    let player = crate::worlds::player(&duo.host.app.profile, crate::Device::Keys);
+    let saved = crate::worlds::open(&file, player).unwrap();
+    // И его котик лежит в файле, хотя сам он ещё играет.
+    assert!(saved.save().get("players").is_some());
+}
+
+#[test]
+fn a_guest_returns_after_a_break_and_learns_that_the_host_left() {
+    let mut duo = Duo::new("break");
+    duo.ether.cut(2, true);
+    duo.live(80);
+    let words = duo.guest.scene().waiting_words();
+    assert!(words.is_some_and(|words| words.starts_with("Хозяин мира пропал")));
+    let mut pixels = vec![0; 640 * 360];
+    duo.guest.app.render(&mut pixels);
+    duo.live(620);
+    assert!(duo.host.friends().is_empty());
+    duo.ether.cut(2, false);
+    duo.live(420);
+    assert_eq!(duo.host.friends(), ["Пушок"]);
+    assert_eq!(duo.guest.friends(), ["Мура"]);
+    assert_eq!(duo.guest.scene().waiting_words(), None);
+
+    // Мура закрыла мир, и дальше он снова её одной.
+    duo.host.scene().part();
+    duo.live(5);
+    assert!(duo.host.scene().party.is_none() && !duo.host.scene().world.is_open_to_friends());
+    assert!(duo.guest.app.scene.is_none() && duo.guest.app.in_menu());
+    duo.guest.app.render(&mut pixels);
+    let before = duo.host.scene().world.clock.seconds;
+    duo.host.scene().open_pause();
+    duo.live(10);
+    assert_eq!(duo.host.scene().world.clock.seconds, before);
+}
+
+#[test]
+fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
+    let mut duo = Duo::new("draw");
+    let paint = |player: &mut Player| {
+        player.scene().settle();
+        let mut pixels = vec![0; 640 * 360];
+        player.app.render(&mut pixels);
+        pixels
+    };
+    let with = paint(&mut duo.host);
+    let beacons = duo.host.scene().beacons();
+    assert_eq!(beacons.len(), 1);
+    duo.host.party().friends.clear();
+    let without = paint(&mut duo.host);
+    assert!(with != without);
+}

@@ -87,24 +87,19 @@ pub struct Visit {
     eaten: Option<Vec<u64>>,
 }
 
+/// Случайность без чужих пакетов: ей стандартная библиотека солит свои словари.
+fn session() -> u32 {
+    RandomState::new().hash_one(()) as u32
+}
+
 impl Visit {
     /// Постучаться в мир по этому адресу.
     pub fn new(wire: Box<dyn Wire>, host: SocketAddr, me: Guest) -> Self {
-        Self::knock(Post::new(wire), host, me)
-    }
-
-    /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
-    pub fn again(self, me: Guest) -> Self {
-        Self::knock(self.post, self.host, me)
-    }
-
-    fn knock(post: Post, host: SocketAddr, me: Guest) -> Self {
         Self {
-            post,
+            post: Post::new(wire),
             host,
             me,
-            // Случайность без чужих пакетов: ей стандартная библиотека солит свои словари.
-            session: RandomState::new().hash_one(()) as u32,
+            session: session(),
             stage: Stage::Knocking,
             silence: 0,
             pipe: Pipe::default(),
@@ -117,6 +112,15 @@ impl Visit {
             turn: 0,
             eaten: None,
         }
+    }
+
+    /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
+    pub fn again(&mut self, me: Guest) {
+        (self.me, self.session, self.stage) = (me, session(), Stage::Knocking);
+        (self.silence, self.due, self.turn) = (0, 0, 0);
+        (self.pipe, self.past, self.last) = Default::default();
+        (self.ahead, self.line) = Default::default();
+        (self.cushion, self.eaten) = Default::default();
     }
 
     pub fn step(&mut self, input: Input, deeds: Vec<Command>) {

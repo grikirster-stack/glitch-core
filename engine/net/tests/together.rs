@@ -282,7 +282,10 @@ fn own_cat_walks_ahead_of_the_world() {
         },
         ..Input::default()
     };
-    let shown = |friend: &Seat| friend.world.as_ref().unwrap().foresee(friend.link.ahead());
+    let shown = |friend: &Seat| {
+        let world = friend.world.as_ref().unwrap();
+        world.foresee(friend.link.ahead()).hero
+    };
     let mut foreseen = Vec::new();
     let mut real = Vec::new();
     for _ in 0..60 {
@@ -357,10 +360,10 @@ fn a_friend_leaves_and_comes_back_to_his_things() {
     ether.cut(2, false);
     let me = friend.world().guest();
     assert_eq!((me.uid, me.sower.nick.as_str()), (77, "Пушок"));
-    let Link::Visit(visit) = friend.link else {
+    let Link::Visit(visit) = &mut friend.link else {
         unreachable!()
     };
-    friend.link = Link::Visit(visit.again(me));
+    visit.again(me);
     friend.digests.clear();
     idle(&ether, &mut [&mut host, &mut friend], 300);
     assert_eq!(friend.status(), Status::Playing);
