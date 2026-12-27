@@ -2093,18 +2093,23 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 					"at": door, "title": title, "detail": tank % [int(fuel * 100.0), fort_text()]}
 		if fuel < 1.0:
+			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла только счёт, и
+			# откуда берётся цвет, было не понять. Что для неё сделать прямо сейчас — горелка, топливо,
+			# поворот — говорит ArcGoal.
+			var arc: int = Game.core_next_arc()
+			var step: Dictionary = ArcGoal.step(Game.player, arc) if core_near else {}
+			# Бак пуст, и никто не нападает: за кристаллом для дуг копают не один день, а дома это время ждут
+			# первый работник, призрак схемы и история. Зовём к ним так же, как у склада, — но не посреди дуги.
+			var home: Dictionary = {} if fueling or ArcGoal.at_work(Game.player, step) else _home_call()
+			if not home.is_empty():
+				return home
 			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
 			if not core_near:
 				return _core_card(door, title)
-			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла
-			# только счёт, и откуда берётся цвет, было не понять.
-			var arc: int = Game.core_next_arc()
 			if arc < 0:
 				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 						"at": core_at, "title": title, "detail": Tr.s("дуг %d/%d · потом последняя ночь · %s") % [arcs_have,
 						arcs_need, fort_text()]}
-			# Что для неё сделать прямо сейчас: горелка, топливо, поворот (ArcGoal).
-			var step: Dictionary = ArcGoal.step(Game.player, arc)
 			if not step.is_empty():
 				return {"title": title, "have": arcs_have, "need": arcs_need}.merged(step, true)
 			return {"text": Tr.s("Зажги %s дугу") % Tr.s(Game.ARC_TITLE_ACC[arc]), "have": arcs_have, "need": arcs_need,
@@ -2120,10 +2125,11 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,   # i18n: таблица
 					"detail": Tr.s("мир «%s» сейчас %s · выбери другой на доске склада") % [dest_shown(tb), Tr.s(link_block(tb))]}
 		if not me_in:
-			# Котолёт готов и подождёт, а ядро улетевшие оставят: раз в день на минуту зовём сперва к сигналу.
-			var signal_first: Dictionary = FarmGoal.early(Game.player, true)
-			if not signal_first.is_empty():
-				return signal_first
+			# Котолёт готов и подождёт, а колокольчик и ядро улетевшие оставят: снизу стучат этим вечером — сперва
+			# ответить, а отзовётся на сигнал кто-то новый — раз в день на минуту зовём к ядру.
+			var before: Dictionary = FarmGoal.early(Game.player, true)
+			if not before.is_empty():
+				return before
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 					"at": door, "title": title, "detail": Tr.s("Войди через дверцу котолёта")}
 		if aboard_n < alive_n and not _riders_only():
@@ -2131,20 +2137,8 @@ func card(always: bool = false) -> Dictionary:
 					"at": door, "title": title, "detail": Tr.s("ждём: %s") % waiting_shown()}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 				"at": door, "title": title, "detail": Tr.s("все на борту")}
-	# Место ждёт первого работника, а ниндзя рядом или вот-вот придут: до рассвета — об этом.
-	var first_hand: Dictionary = FarmGoal.hire(Game.player)
-	if not first_hand.is_empty():
-		return first_hand
-	# Игрок поставил призрак схемы: карточка ведёт за её деталями.
-	var scheme: Dictionary = SchemeGoal.build(Game.player)
-	if not scheme.is_empty():
-		store_step = int(scheme["item"])
-		return scheme
-	# Двор зарабатывает, рыбки копятся: на ярмарку, на учёбу и к памятнику зовут на минуту раз в день, чем
-	# бы ни был занят хозяин.
-	var call: Dictionary = FarmGoal.early(Game.player)
+	var call: Dictionary = _home_call()
 	if not call.is_empty():
-		store_step = int(call["item"])
 		return call
 	# Адский край встречает вулканом, а не поручением: сперва «Поднимись к вулкану».
 	if village_done == 0:
@@ -2213,6 +2207,22 @@ func card(always: bool = false) -> Dictionary:
 		store_step = int(first["item"])
 		return first
 	return _store_item_card(IDs.I.STORAGE, World.cell_to_world(Game.base_mark_cell()), title)
+
+
+## Куда позвать, чем бы ни был занят хозяин: и у склада, и пока котолёт ждёт ядра и дуг. {} — некуда.
+func _home_call() -> Dictionary:
+	# Место ждёт первого работника, а ниндзя рядом или вот-вот придут: до рассвета — об этом.
+	var hand: Dictionary = FarmGoal.hire(Game.player)
+	if not hand.is_empty():
+		return hand
+	# Игрок поставил призрак схемы: карточка ведёт за её деталями.
+	var step: Dictionary = SchemeGoal.build(Game.player)
+	if step.is_empty():
+		# Стук и история, а двор зарабатывает и рыбки копятся — ярмарка, учёба и памятник: на минуту раз в день.
+		step = FarmGoal.early(Game.player)
+	if not step.is_empty():
+		store_step = int(step["item"])
+	return step
 
 
 ## Рядом с грузом и поручениями карточка ведёт и хозяйство (FarmGoal.beside); {} — остаётся им.
