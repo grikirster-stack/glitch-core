@@ -14,6 +14,8 @@ extends ScenarioBase
 ##    или выходит — ей поражение, Ане победа, флажок и строка; Аня впереди и мирится сама — мир
 ##    без флажка; Ани нет в сети — флажок сразу, строка при возвращении; герой позади Снежка —
 ##    в журнале «Сдаться» и предупреждение, сдался — флажок Снежку;
+##  * раунды сыграны без Ани — вернулась, и ей счёт; вражду без неё доиграли — итог с именем соперника, один раз:
+##    поражение, победа с флажком, ничья побед с суммой очков, вражда со Снежком; отметка живёт в файле мира;
 ##  * кривую отметку из файла не берём; строки влезают в ленту на шести языках.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
@@ -28,6 +30,10 @@ const GONE := "Вражда окончена · %s больше не на ярм
 const GAVE_UP := "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
 const GAVE_UP_WON := "Вражда выиграна · %s сдаётся. Флажок — тебе."
 const GONE_WON := "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+const OVER_WON := "Пока тебя не было — вражда выиграна · {who} · {score}. Флажок — тебе!"
+const OVER_LOST := "Пока тебя не было — вражда проиграна · {who} · {score}. Флажок — сопернику."
+const OVER_DRAW := "Пока тебя не было — вражда вничью · {who} · {score}. Флажок никому."
+const ROUNDS := "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
 const BEHIND_BOARD := "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
 
 
@@ -72,6 +78,7 @@ func run() -> void:
 		_check_order()
 		_check_leave()
 		_check_forfeit()
+		_check_ended_without()
 		_check_forfeit_to_bot()
 		_check_book()
 		_check_feed()
@@ -277,6 +284,108 @@ func _check_forfeit() -> void:
 			and not Game.fair._yards[a].has("peace_won") and not Game.fair._yards[a].has("peace_news"), _all(_anya))
 
 
+## Ани нет в сети, а смены на сервере идут: раунды и конец вражды — без неё. Вернулась — строка один раз.
+func _check_ended_without() -> void:
+	var a: int = _id(_anya)
+	_feud()
+	_gone()
+	_shift_of(_vera)
+	_back_twice()
+	ok("раунд сыгран без Ани — вернулась, и ей счёт, один раз", _phase(_anya) == Fair.Phase.PLAY and _anya.told.size() == 1
+			and Tr.shown(String(_anya.told[0])) == Tr.s(ROUNDS) % [0, 1], _all(_anya))
+	_gone()
+	_back_twice()
+	ok("вышла и вернулась в ту же смену — рассказывать нечего", _anya.told.is_empty(), _all(_anya))
+
+	_gone()
+	_shift_of(_vera)
+	var book: Dictionary = Game.fair._yards[a]
+	ok("вторую победу Вера взяла без Ани — вражда кончилась, Ане пока ничего, отметка в книге двора, клиенту она не идёт",
+			_phase(_anya) == Fair.Phase.FREE and _result(_anya) == Fair.Result.LOST and _anya.told.is_empty() and book.has("over")
+			and book.get("over_by") == "Вера" and not Game.fair.view(_anya).has("over") and not Game.fair.view(_anya).has("over_by"),
+			str(book.get("over")))
+	var game: Dictionary = Save.decode(Save.encode({"game": {"network_fair": Game.fair.save_state()}}))["game"]
+	Game.fair.restore(game["network_fair"])
+	_back_twice()
+	ok("мир записали и подняли, Аня вернулась — «вражда проиграна · Вера · победы 0–2», один раз", _anya.told.size() == 1
+			and _told_over(OVER_LOST, "Вера", "победы 0–2") and not Game.fair._yards[a].has("over"), _all(_anya))
+
+	# Игру закрыли при Ане: она не уходила, а назавтра без неё сыграли смену.
+	_feud()
+	var evening: Dictionary = Game.fair.save_state().duplicate(true)
+	Game.players.erase(_anya)
+	_anya.told.clear()
+	Game.fair.restore(evening)
+	_shift_of(_vera)
+	_back_twice()
+	ok("игру закрыли при ней, назавтра смену сыграли без неё — вернулась, и ей счёт", _anya.told.size() == 1
+			and Tr.shown(String(_anya.told[0])) == Tr.s(ROUNDS) % [0, 1], _all(_anya))
+	_act(_vera, Fair.Act.PEACE, a)
+
+	_feud()
+	_gone()
+	var flags: int = _flags(_anya)
+	_shift_of(_anya)
+	_shift_of(_anya)
+	_back_twice()
+	ok("двор Ани выиграл без неё — флажок её, и она о нём узнала", _flags(_anya) == flags + 1 and _anya.told.size() == 1
+			and _told_over(OVER_WON, "Вера", "победы 2–0"), _all(_anya))
+
+	_feud()
+	_gone()
+	_shift_of(_anya, 6)
+	_shift_of(_vera)
+	_dawn()
+	_back_twice()
+	ok("побед поровну — в строке и сумма очков, которая решила", _result(_anya) == Fair.Result.WON and _anya.told.size() == 1
+			and _told_over(OVER_WON, "Вера", "победы 1–1, по сумме очков 21–15"), _all(_anya))
+
+	_feud()
+	_gone()
+	for i in 3:
+		_dawn()
+	_back_twice()
+	ok("три пустых раунда — ничья, и о ней сказано", _result(_anya) == Fair.Result.DRAW and _anya.told.size() == 1
+			and _told_over(OVER_DRAW, "Вера", "победы 0–0"), _all(_anya))
+
+	_fresh_shift()
+	_act(_anya, Fair.Act.INVITE, Fair.ANGLER)
+	_act(_anya, Fair.Act.ACCEPT, Fair.ANGLER)
+	_dawn()
+	var drill: bool = Game.fair._yards[a].get("drill", false)
+	_gone()
+	for i in 2:
+		Game.fair.record(Fair.Sites.FISHER_UID, "fish", 5)
+		Game.fair.record(Fair.Sites.FISHER_UID, "pay", 1)
+		_dawn()
+	_back_twice()
+	ok("вражда со Снежком кончилась без неё — соседа тоже зовут по имени", not drill and _anya.told.size() == 1
+			and _told_over(OVER_LOST, "Снежок", "победы 0–2"), _all(_anya))
+
+
+func _gone() -> void:
+	Game.fair.disconnect_hero(_anya)
+	Game.players.erase(_anya)
+	_anya.told.clear()
+
+
+func _back_twice() -> void:
+	Game.players.append(_anya)
+	Game.fair.reconnect(_anya)
+	Game.fair.reconnect(_anya)
+
+
+## Смена, которую взяла who: рыбок fish и одна зарплата.
+func _shift_of(who: Guest, fish: int = 4) -> void:
+	Game.fair.record(who.net_uid, "fish", fish)
+	Game.fair.record(who.net_uid, "pay", 1)
+	_dawn()
+
+
+func _told_over(line: String, who: String, score: String) -> bool:
+	return Tr.shown(String(_anya.told[-1])) == Tr.f(line, {"who": who, "score": score})
+
+
 ## Сдача соседу: герой позади Снежка — журнал говорит об этом до нажатия, флажок достаётся Снежку.
 func _check_forfeit_to_bot() -> void:
 	var snow: Dictionary = Game.fair._yards[Fair.ANGLER]
@@ -316,6 +425,16 @@ func _check_book() -> void:
 	var not_won: Dictionary = y.duplicate(true)
 	not_won["peace_won"] = 1
 	good["peace_won"] = true
+	good["over"] = [Fair.Result.WON, 1, 1, 63, 54, 0]
+	good["over_by"] = "Вера"
+	good["gone_rounds"] = 2
+	var crooked: Array = [["over", [1, 2]], ["over", "да"], ["over", [1, 1, 1, -5, 54, 0]], ["over_by", "В".repeat(17)], ["over_by", 3],
+			["gone_rounds", 9], ["gone_rounds", "два"]]
+	var taken: Array = crooked.filter(func(pair: Array) -> bool:
+		var bad: Dictionary = y.duplicate(true)
+		bad[pair[0]] = pair[1]
+		return Fair._valid(bad))
+	ok("кривую отметку об итоге вражды из файла не берём", taken.is_empty(), str(taken))
 	ok("кривую отметку из файла не берём, верную и её отсутствие — берём", Fair._valid(y) and Fair._valid(good)
 			and not Fair._valid(long_nick) and not Fair._valid(not_text) and not Fair._valid(not_flag)
 			and not Fair._valid(not_won))
@@ -329,11 +448,14 @@ func _check_feed() -> void:
 		var lines: Array = [Tr.shown(Tr.pack(GAVE_UP, [0, 1]))]
 		for line in [DECLINED, CANCELLED, UNANSWERED, MADE_PEACE, GONE, GAVE_UP_WON, GONE_WON]:
 			lines.append(Tr.shown(Tr.pack(line, ["W".repeat(16)])))
+		for line in [OVER_WON, OVER_LOST, OVER_DRAW]:
+			lines.append(Tr.shown(Tr.pack(line, {"who": "W".repeat(16),
+					"score": Tr.pack("победы %d–%d, по сумме очков %d–%d", [1, 1, 63, 54])})))
 		for shown in lines:
 			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
 				wide.append("%s: %s" % [lang, shown])
 	Tr.set_language(language, false)
-	ok("восемь строк с ником в 16 знаков влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
+	ok("строки с ником в 16 знаков влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
 
 
 ## Аня вызывает, Вера принимает, рассвет начинает вражду.
