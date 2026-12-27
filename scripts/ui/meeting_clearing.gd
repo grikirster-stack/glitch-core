@@ -3,7 +3,7 @@ extends RefCounted
 ## камера идёт за героем, кнопки и касания используют тот же сдвиг.
 const Cats = preload("res://scripts/ui/meeting_cats.gd")
 const Mood = Cats.Mood
-const Ship = preload("res://scripts/ui/meeting_ship.gd")
+const Ship = preload("res://scripts/core/rocket_art.gd")
 const MeetingSky = preload("res://scripts/ui/meeting_sky.gd")
 const Ink = preload("res://scripts/ui/answer_sky.gd")
 const X := [-196, -142, -88, 55, 104, 153, 202]
@@ -13,7 +13,6 @@ const FLOWER_X := 2.0
 const KITTEN_X := FLOWER_X + 16.0
 const GOLD := Ink.GOLD
 const PAPER := Ink.PAPER
-var _ship := Ship.new()
 var _sky := MeetingSky.new()
 var reply := 0.0
 var voice := 0.0
@@ -74,7 +73,9 @@ func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float
 	var ship := o + Vector2(-43, -9) * z
 	if flight > 0.0:
 		ship.y -= (ground + 24) * flight * flight
-	_ship.draw(c, ship, z, flight > 0.0, t)
+		Ship.fly(c, ship, z, t)
+	else:
+		Ship.draw(c, ship, z, Ship.LANDED)
 	for seat in RollCall.SEATS:
 		var at := o + Vector2(X[seat], 0) * z
 		if at.x < -26 * z or at.x > c.size.x + 26 * z:

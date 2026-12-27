@@ -4,29 +4,24 @@
 //! Место на рисунке считаем от левого края комнаты и от её пола, вверх — минус.
 
 use crate::{
-    canvas::{Canvas, Rect},
+    canvas::Canvas,
     catalog::Rgba,
     globe::emblem,
     machines::DIGITS,
-    math::{cos, floor, round, sin, Vec2},
-    pixels::{Grid, Image, Sheet},
-    rocket::{BODY, BODY_D, BODY_HI, DOOR, NOSE, RIVET, STRIPE},
-    room::{Fixture, Room, Spot, Thing},
+    math::{ceil, cos, floor, round, sin, Vec2},
+    pixels::{Grid, Image},
+    rocket::Palette,
+    room::{Fixture, Room, Thing},
     terrain::Biome,
     world::STEP,
 };
 use alloc::{rc::Rc, string::ToString};
 use core::f64::consts::TAU;
 
-const METAL: Rgba = Rgba::opaque(0xE9E2D0);
-const METAL_D: Rgba = Rgba::opaque(0xB8B0A0);
-const METAL_DD: Rgba = Rgba::opaque(0x7E7668);
-const SEAT: Rgba = Rgba::opaque(0xE8483A);
-const SCREEN: Rgba = Rgba::opaque(0x1E2A3A);
+const RED: Rgba = Rgba::opaque(0xE8483A);
 const HAZARD: Rgba = Rgba::opaque(0xF2C230);
-const OUT: Rgba = Rgba::opaque(0x2A1E24);
-const DAY: Rgba = Rgba::opaque(0x9ED8F0);
-const NIGHT: Rgba = Rgba::opaque(0x14183A);
+const DAY: Rgba = Rgba::opaque(0x529ED4);
+const CLOUD: Rgba = Rgba::opaque(0xE9FCFF);
 const STAR: Rgba = Rgba::opaque(0xFFE7A0);
 const SPARK: Rgba = Rgba::opaque(0xFFF200);
 /// Шерсть Мурры: тень и свет.
@@ -46,8 +41,6 @@ const LANDS: [(i32, i32); 8] = [
 ];
 /// Сторона клетки.
 const SIDE: i32 = 16;
-/// Иллюминаторы: столбцы, у которых они висят.
-const WINDOWS: [i32; 2] = [4, 6];
 
 /// Что сейчас на приборах и за стеклом.
 #[derive(Clone, Copy, Debug)]
@@ -114,26 +107,28 @@ impl Flash {
 /// Кабина, готовая к показу: стены и мебель запечены, приборы рисуются каждый кадр.
 pub struct Interior {
     picture: Rc<Image>,
-    corner: Vec2,
     room: Room,
 }
 
 impl Interior {
     pub fn new(room: &Room) -> Self {
-        let Sheet { image, corner, .. } = bake(room);
+        let mut image = Image::new(192, 96);
+        Palette::new().paint(&mut image, "[CABIN]", 0, 0);
         Self {
             picture: Rc::new(image),
-            corner: Vec2::new(corner.0.into(), corner.1.into()),
             room: room.clone(),
         }
     }
 
     /// Начало координат холста — угол комнаты.
     pub fn draw(&self, canvas: &mut Canvas, dials: &Dials, flashes: &[Flash]) {
-        canvas.picture(&self.picture, self.corner, Rgba::WHITE);
-        for column in WINDOWS {
-            window(canvas, (column + 1) * SIDE, dials);
+        let moving = dials.countdown.is_some() || dials.flies;
+        for x in [78, 110] {
+            window(canvas, x, moving, dials);
         }
+        // Рамки и блики лежат поверх неба, приборы — поверх панели.
+        canvas.picture(&self.picture, Vec2::new(0., -80.), Rgba::WHITE);
+        lights(canvas, moving, dials.countdown);
         for thing in &self.room.things {
             let at = (thing.column * SIDE, 0);
             match thing.kind {
@@ -143,7 +138,7 @@ impl Interior {
                     let color = match dials.fuel {
                         1.0.. => Rgba::opaque(0x7ED957),
                         _ if dials.fuels => HAZARD,
-                        _ => SEAT,
+                        _ => RED,
                     };
                     canvas.bars(at, &[(5, -18 - full, 6, full.max(1), color)]);
                 }
@@ -157,110 +152,47 @@ impl Interior {
     }
 }
 
-fn bake(room: &Room) -> Sheet {
-    let area = Rect::new(
-        -4.0,
-        (((1 - room.rows) * SIDE) - 4) as f32,
-        (room.columns * SIDE + 8) as f32,
-        (room.rows * SIDE + 8) as f32,
-    );
-    let mut sheet = Sheet::new(area);
-    let (wide, tall) = ((room.columns - 2) * SIDE, (room.rows - 2) * SIDE);
-    // Светлая эмаль с полосой и двумя рядами заклёпок.
-    let enamel = [(0, 0, wide, tall, METAL), (0, 35, wide, 3, BODY)];
-    sheet.bars((SIDE, -tall), &enamel);
-    for x in (22..SIDE + wide - 4).step_by(12) {
-        let rivets = [(0, 4 - tall, 1, 1, METAL_DD), (0, -8, 1, 1, METAL_DD)];
-        sheet.bars((x, 0), &rivets);
-    }
-    for row in 1 - room.rows..=0 {
-        for column in 0..room.columns {
-            let cell = (column * SIDE, row * SIDE);
-            if row == 0 && (1..room.columns - 1).contains(&column) {
-                let grate = [
-                    (0, 0, SIDE, SIDE, METAL_DD),
-                    (0, 0, SIDE, 2, METAL_D),
-                    (4, 4, 8, 1, METAL_D),
-                ];
-                sheet.bars(cell, &grate);
-            } else if room.spot(column, row) == Spot::Wall {
-                let tank = [(0, 0, SIDE, SIDE, BODY_D), (7, 7, 2, 2, RIVET)];
-                sheet.bars(cell, &tank);
-            }
+/// Небо рисуем квадратом, круглое окошко в обшивке обрезает его края.
+fn window(canvas: &mut Canvas, x: i32, moving: bool, dials: &Dials) {
+    let center = (x, -43);
+    if moving || dials.is_night {
+        let sky = [
+            (-11, -11, 22, 22, Rgba::opaque(0x16204A)),
+            (-11, 3, 22, 8, Rgba::opaque(0x32477C)),
+        ];
+        canvas.bars(center, &sky);
+        let (speed, long) = if moving { (38., 3) } else { (1., 1) };
+        for i in 0..5 {
+            let y = floor((f64::from(i * 7 + x) + dials.time * speed) % 19.) - 10;
+            canvas.bars(center, &[(i * 4 - 8, y, 1, long, STAR)]);
         }
-    }
-    let frame = [
-        (0, 0, wide + 2, 2, OUT),
-        (0, tall, wide + 2, 2, OUT),
-        (0, 2, 2, tall - 2, OUT),
-        (wide, 2, 2, tall - 2, OUT),
-    ];
-    sheet.bars((SIDE - 1, -tall - 1), &frame);
-    let door = [
-        (-2, -46, 26, 46, OUT),
-        (0, -44, 22, 44, DOOR),
-        (16, -24, 3, 3, STRIPE),
-        (3, -40, 16, 2, BODY_HI),
-    ];
-    sheet.bars((room.door * SIDE - 3, 0), &door);
-    for thing in &room.things {
-        furnish(&mut sheet, thing.kind, (thing.column * SIDE, 0));
-    }
-    sheet
-}
-
-/// Мебель. То, что меняется, рисуют приборы.
-fn furnish(sheet: &mut Sheet, thing: Fixture, at: (i32, i32)) {
-    match thing {
-        Fixture::Seat => sheet.bars(
-            at,
-            &[
-                (2, -26, 5, 26, OUT),
-                (3, -25, 3, 24, SEAT),
-                (2, -12, 13, 5, OUT),
-                (3, -11, 11, 3, SEAT),
-                (3, -11, 11, 1, SEAT.lightened(0.3)),
-                (7, -7, 2, 7, METAL_DD),
-            ],
-        ),
-        Fixture::Map => sheet.bars(
-            at,
-            &[
-                (-4, -50, 24, 24, OUT),
-                (-3, -49, 22, 22, SCREEN),
-                (5, -26, 6, 26, METAL_DD),
-            ],
-        ),
-        Fixture::Gauge => {
-            let tube = [(3, -50, 10, 34, OUT), (4, -49, 8, 32, SCREEN)];
-            sheet.bars(at, &tube);
-        }
-        Fixture::Button => {
-            let desk = [(-1, -14, 18, 14, OUT), (0, -13, 16, 13, METAL_D)];
-            sheet.bars(at, &desk);
-            let stripes = [0, 4, 8, 12].map(|x| (x, -13, 2, 2, HAZARD));
-            sheet.bars(at, &stripes);
-        }
-        _ => {}
-    }
-}
-
-/// Иллюминатор: днём небо, ночью звёзды, а на старте и в полёте они летят мимо.
-fn window(canvas: &mut Canvas, x: i32, dials: &Dials) {
-    const SIZE: f64 = 20.0;
-    let center = Vec2::new(x.into(), -42.0);
-    let moves = dials.countdown.is_some() || dials.flies;
-    let is_dark = moves || dials.is_night;
-    canvas.circle(center, SIZE * 0.5 + 2.0, OUT);
-    canvas.circle(center, SIZE * 0.5, if is_dark { NIGHT } else { DAY });
-    if !is_dark {
         return;
     }
-    let (speed, long) = if moves { (60.0, 3) } else { (2.0, 1) };
-    for i in 0..4 {
-        let fall = (f64::from(i) * 7.0 + dials.time * speed) % SIZE - SIZE * 0.5;
-        let star = center + Vec2::new(f64::from(i * 5 - 8), fall);
-        canvas.bars((round(star.x()), round(star.y())), &[(0, 0, 1, long, STAR)]);
+    let cloud = floor(sin(dials.time * 0.45 + f64::from(x)) * 5.);
+    let sky = [
+        (-11, -11, 22, 22, DAY),
+        (-11, -5, 22, 16, Rgba::opaque(0x86D7F3)),
+        (cloud - 5, 0, 10, 2, CLOUD),
+        (cloud - 2, -2, 4, 2, CLOUD),
+        (-11, 5, 22, 6, DAY),
+        (-3, 7, 14, 4, Rgba::opaque(0x3973A7)),
+    ];
+    canvas.bars(center, &sky);
+}
+
+/// Над люком меняется цвет, на потолке загорается по лампочке в секунду.
+fn lights(canvas: &mut Canvas, moving: bool, left: Option<f64>) {
+    let door = if moving {
+        HAZARD
+    } else {
+        Rgba::opaque(0x86ED99)
+    };
+    canvas.bars((36, -52), &[(0, 0, 8, 2, door)]);
+    if moving {
+        let lit = (11 - ceil(left.unwrap_or(-1.))).clamp(0, 10);
+        for i in 0..lit {
+            canvas.bars((67, -71), &[(6 * i, 0, 4, 2, Rgba::opaque(0xFFE794))]);
+        }
     }
 }
 
@@ -284,30 +216,38 @@ fn map(canvas: &mut Canvas, (x, y): (i32, i32), dials: &Dials) {
     }
 }
 
-/// Красная кнопка мигает, а над ней во время отсчёта горят секунды.
+/// Над красной кнопкой моргает котик, а во время отсчёта горят секунды.
 fn button(canvas: &mut Canvas, at: (i32, i32), dials: &Dials) {
-    let color = if dials.time % 0.9 < 0.45 {
-        NOSE.lightened(0.35)
+    let color = if dials.time % 1.8 < 0.9 {
+        RED.lightened(0.25)
     } else {
-        NOSE
+        RED
     };
     let knob = [
-        (2, -20, 12, 7, OUT),
-        (3, -19, 10, 6, color),
-        (4, -19, 4, 1, Rgba::WHITE.alpha(0.6)),
+        (2, -28, 12, 4, color),
+        (4, -28, 5, 1, Rgba::opaque(0xFFF2D6)),
     ];
     canvas.bars(at, &knob);
     let Some(left) = dials.countdown else {
+        let (y, h) = if dials.time % 4.0 > 3.8 {
+            (-46, 1)
+        } else {
+            (-49, 4)
+        };
+        for x in [3, 11] {
+            canvas.bars(at, &[(x, y, 2, h, Rgba::opaque(0x8CFFDA))]);
+        }
+        canvas.bars(at, &[(7, -45, 2, 2, Rgba::opaque(0xFFAEC9))]);
         return;
     };
-    canvas.bars(at, &[(-2, -40, 20, 14, SCREEN)]);
-    let number = (-floor(-left)).to_string();
-    let start = 8 - 2 * number.len() as i32;
+    let number = ceil(left).to_string();
+    // Знак шириной 6 точек, между знаками 2. За последним промежутка нет.
+    let start = 8 - (4 * number.len() as i32 - 1);
     for (sign, digit) in (0..).zip(number.bytes()) {
         let rows = DIGITS[usize::from(digit - b'0')];
         for (row, bits) in (0..).zip(rows) {
             for column in (0..3).filter(|column| bits >> (2 - column) & 1 == 1) {
-                let (x, y) = (start + sign * 8 + column * 2, -37 + row * 2);
+                let (x, y) = (start + sign * 8 + column * 2, -51 + row * 2);
                 canvas.bars(at, &[(x, y, 2, 2, HAZARD)]);
             }
         }

@@ -13,10 +13,8 @@ extends HouseInterior
 ##     летает в соседние миры (Voyage.hold_on).
 ## Ходьба, стены и дверь — от HouseInterior (move_body, door_near, item_near).
 
-const METAL: Color = Color("#E9E2D0")
-const METAL_D: Color = Color("#B8B0A0")
+const Art = preload("res://scripts/core/rocket_art.gd")
 const METAL_DD: Color = Color("#7E7668")
-const SEAT: Color = Color("#E8483A")
 const SCREEN: Color = Color("#1E2A3A")
 const HAZARD_Y: Color = Color("#F2C230")
 
@@ -61,8 +59,8 @@ func build_cabin(r: Rocket) -> void:
 	# Трюм — слева от дверцы: в углу кабины он не мешает ни креслам, ни выходу.
 	items.append({"kind": "hold", "c": 1, "w": 1, "f": 0, "done": false})
 	windows.clear()
-	for c in [4, 6]:
-		windows.append(Rect2(float(c) * C + 6.0, floor_y(0) - float(ROOM) * C + 12.0, 20.0, 20.0))
+	for x in [78, 110]:
+		windows.append(Rect2(x - 11, -54, 22, 22))
 	_tex = null
 
 
@@ -159,93 +157,53 @@ func _draw() -> void:
 	if rocket == null or not PixelCanvas.can_draw():
 		return
 	draw_rect(Rect2(-2400.0, -1800.0, 4800.0 + float(cols) * C, 3600.0), BACKDROP)
-	if _tex == null:
-		_bake()
-	draw_texture(_tex, _tex_at)
 	cv = PixelCanvas.live(self)
-	_draw_live()
-
-
-func _bake() -> void:
-	cv = PixelCanvas.baked(Rect2(-4.0, -float(rows - 1) * C - 4.0, float(cols) * C + 8.0, float(rows) * C + 8.0))
-	var y0: float = floor_y(0) - float(ROOM) * C
-	# Стенки кабины — светлая эмаль с заклёпками и полосой.
-	cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), METAL)
-	cv.draw_rect(Rect2(C, y0 + float(ROOM) * C * 0.55, float(cols - 2) * C, 3.0), Rocket.BODY)
-	var x: float = C + 6.0
-	while x < float(cols - 1) * C - 4.0:
-		cv.draw_rect(Rect2(x, y0 + 4.0, 1.0, 1.0), METAL_DD)
-		cv.draw_rect(Rect2(x, floor_y(0) - 8.0, 1.0, 1.0), METAL_DD)
-		x += 12.0
-	# Корпус вокруг — рыжий бак, пол — решётка.
-	for r in rows:
-		for c in cols:
-			if cell(c, r) != Cell.WALL:
-				continue
-			var cp: Vector2 = Vector2(float(c) * C, float(r - (rows - 1)) * C)
-			if r == rows - 1 and c != 0 and c != cols - 1:
-				cv.draw_rect(Rect2(cp, Vector2(C, C)), METAL_DD)
-				cv.draw_rect(Rect2(cp.x, cp.y, C, 2.0), METAL_D)
-				cv.draw_rect(Rect2(cp.x + 4.0, cp.y + 4.0, 8.0, 1.0), METAL_D)
-			else:
-				cv.draw_rect(Rect2(cp, Vector2(C, C)), Rocket.BODY_D)
-				cv.draw_rect(Rect2(cp.x + 7.0, cp.y + 7.0, 2.0, 2.0), Rocket.RIVET)
-	cv.draw_rect(Rect2(C - 1.0, y0 - 1.0, float(cols - 2) * C + 2.0, float(ROOM) * C + 2.0), OUT, false, 2.0)
-	# Дверца.
-	var dx: float = float(door_c) * C - 3.0
-	var fy: float = floor_y(0)
-	cv.draw_rect(Rect2(dx - 2.0, fy - 46.0, 26.0, 46.0), OUT)
-	cv.draw_rect(Rect2(dx, fy - 44.0, 22.0, 44.0), Rocket.DOOR)
-	cv.draw_rect(Rect2(dx + 16.0, fy - 24.0, 3.0, 3.0), Rocket.STRIPE)
-	cv.draw_rect(Rect2(dx + 3.0, fy - 40.0, 16.0, 2.0), Rocket.BODY_HI)
-	for it in items:
-		_cabin_item(it)
-	_tex = cv.texture()
-	_tex_at = cv.top_left()
-
-
-func _cabin_item(it: Dictionary) -> void:
-	var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
-	match String(it["kind"]):
-		"seat":
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 26.0, 5.0, 26.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 25.0, 3.0, 24.0), SEAT)
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 12.0, 13.0, 5.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 11.0, 11.0, 3.0), SEAT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 11.0, 11.0, 1.0), SEAT.lightened(0.3))
-			cv.draw_rect(Rect2(b.x + 7.0, b.y - 7.0, 2.0, 7.0), METAL_DD)
-		"starmap":
-			cv.draw_rect(Rect2(b.x - 4.0, b.y - 50.0, 24.0, 24.0), OUT)
-			cv.draw_rect(Rect2(b.x - 3.0, b.y - 49.0, 22.0, 22.0), SCREEN)
-			cv.draw_rect(Rect2(b.x + 5.0, b.y - 26.0, 6.0, 26.0), METAL_DD)
-		"gauge":
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 50.0, 10.0, 34.0), OUT)
-			cv.draw_rect(Rect2(b.x + 4.0, b.y - 49.0, 8.0, 32.0), SCREEN)
-		"button":
-			cv.draw_rect(Rect2(b.x - 1.0, b.y - 14.0, 18.0, 14.0), OUT)
-			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 13.0), METAL_D)
-			for k in 4:
-				cv.draw_rect(Rect2(b.x + float(k) * 4.0, b.y - 13.0, 2.0, 2.0), HAZARD_Y)
-
-
-func _draw_live() -> void:
 	var v = Game.voyage
-	# Иллюминаторы: звёзды летят, пока отсчёт и полёт; иначе небо снаружи.
-	var moving: bool = v != null and (float(v.countdown) >= 0.0 or float(v.flight) >= 0.0)
-	for wr in windows:
-		var r: Rect2 = wr
-		var c: Vector2 = r.get_center()
-		cv.draw_circle(c, r.size.x * 0.5 + 2.0, OUT)
-		cv.draw_circle(c, r.size.x * 0.5, Color("#14183A") if moving or Game.is_night() else Color("#9ED8F0"))
-		if moving or Game.is_night():
-			for i in 4:
-				var sy: float = fmod(float(i) * 7.0 + _t * (60.0 if moving else 2.0), r.size.y) - r.size.y * 0.5
-				cv.draw_rect(Rect2((c + Vector2(float(i * 5 - 8), sy)).round(), Vector2(1.0, 1.0 + (2.0 if moving else 0.0))), Color("#FFE7A0"))
+	var left := float(v.countdown) if v != null else -1.0
+	var moving := left >= 0.0 or (v != null and float(v.flight) >= 0.0)
+	var night := Game.is_night()
+	var clock := 0.0 if GlitchFx.calm else _t
+	# Рамки и блики лежат поверх неба. Круглый вырез в обшивке обрезает облака и звёзды.
+	for wr: Rect2 in windows:
+		_view(wr, moving, night, clock)
+	draw_texture(Art.cabin(), Vector2(0, -80))
+	_lights(left, moving)
+	_draw_dials(v, clock)
+
+
+func _view(r: Rect2, moving: bool, night: bool, clock: float) -> void:
+	var c := r.get_center()
+	if moving or night:
+		cv.draw_rect(r, Color("#16204A"))
+		cv.draw_rect(Rect2(c.x - 11, c.y + 3, 22, 8), Color("#32477C"))
+		for i in 5:
+			var y := floorf(fmod(float(i * 7) + c.x + clock * (38.0 if moving else 1.0), 19.0)) - 10.0
+			cv.draw_rect(Rect2(c.x - 8 + i * 4, c.y + y, 1, 3 if moving else 1), Color("#FFE7A0"))
+	else:
+		cv.draw_rect(r, Color("#529ED4"))
+		cv.draw_rect(Rect2(c.x - 11, c.y - 5, 22, 16), Color("#86D7F3"))
+		var cloud := c.x + floorf(sin(clock * 0.45 + c.x) * 5.0)
+		cv.draw_rect(Rect2(cloud - 5, c.y, 10, 2), Color("#E9FCFF"))
+		cv.draw_rect(Rect2(cloud - 2, c.y - 2, 4, 2), Color("#E9FCFF"))
+		cv.draw_rect(Rect2(c.x - 11, c.y + 5, 22, 6), Color("#529ED4"))
+		cv.draw_rect(Rect2(c.x - 3, c.y + 7, 14, 4), Color("#3973A7"))
+
+
+## Над люком горит зелёный, затем янтарный. Десять ламп на потолке
+## зажигаются по секундам штатного отсчёта и гаснут при отмене.
+func _lights(left: float, moving: bool) -> void:
+	cv.draw_rect(Rect2(36, -52, 8, 2), HAZARD_Y if moving else Color("#86ED99"))
+	if moving:
+		for i in clampi(11 - ceili(left), 0, 10):
+			cv.draw_rect(Rect2(67 + 6 * i, -71, 4, 2), Color("#FFE794"))
+
+
+func _draw_dials(v, clock: float) -> void:
 	for it in items:
 		var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
 		match String(it["kind"]):
 			"starmap":
-				_draw_map(Rect2(b.x - 3.0, b.y - 49.0, 22.0, 22.0), v)
+				_draw_map(Rect2(b.x - 3.0, b.y - 49.0, 22.0, 22.0), v, clock)
 			"gauge":
 				if v != null:
 					var h: float = roundf(30.0 * clampf(float(v.fuel), 0.0, 1.0))
@@ -253,15 +211,18 @@ func _draw_live() -> void:
 					cv.draw_rect(Rect2(b.x + 5.0, b.y - 18.0 - h, 6.0, h), fc)
 			"button":
 				var ready: bool = v != null and int(v.aboard_n) >= int(v.alive_n)
-				var glow: bool = ready and fmod(_t, 0.9) < 0.45
-				var col: Color = Rocket.NOSE.lightened(0.35) if glow else Rocket.NOSE
-				cv.draw_rect(Rect2(b.x + 2.0, b.y - 20.0, 12.0, 7.0), OUT)
-				cv.draw_rect(Rect2(b.x + 3.0, b.y - 19.0, 10.0, 6.0), col)
-				cv.draw_rect(Rect2(b.x + 4.0, b.y - 19.0, 4.0, 1.0), Color(1, 1, 1, 0.6))
+				var glow := ready and fmod(clock, 1.8) < 0.9
+				var col: Color = Rocket.NOSE.lightened(0.25) if glow else Rocket.NOSE
+				cv.draw_rect(Rect2(b.x + 2, -28, 12, 4), col)
+				cv.draw_rect(Rect2(b.x + 4, -28, 5, 1), Color("#FFF2D6"))
 				if v != null and float(v.countdown) >= 0.0:
-					var s: String = str(int(ceil(float(v.countdown))))
-					cv.draw_rect(Rect2(b.x - 2.0, b.y - 40.0, 20.0, 14.0), SCREEN)
-					_digits(s, Vector2(b.x + 8.0, b.y - 37.0))
+					_digits(str(ceili(float(v.countdown))), Vector2(b.x + 8, -51))
+				else:
+					# Бортовой кот моргает, а при старте уступает табло цифрам.
+					var blink := fmod(clock, 4.0) > 3.8
+					for x in [b.x + 3, b.x + 11]:
+						cv.draw_rect(Rect2(x, -46 if blink else -49, 2, 1 if blink else 4), Color("#8CFFDA"))
+					cv.draw_rect(Rect2(b.x + 7, -45, 2, 2), Color("#FFAEC9"))
 	if _hold_on():
 		_draw_hold(v)
 	for f in _fx:
@@ -306,7 +267,7 @@ func _draw_hold(v) -> void:
 
 ## Карта на экране: та же Мурра, что в телескопе (MurraGlobe), — один шар, края точками по кольцу. Свой
 ## край — с жёлтой чёрточкой, цель мигает.
-func _draw_map(r: Rect2, v) -> void:
+func _draw_map(r: Rect2, v, clock: float) -> void:
 	if v == null:
 		return
 	if bool(v.links_mode()):
@@ -317,7 +278,7 @@ func _draw_map(r: Rect2, v) -> void:
 			var wp: Vector2 = Vector2(r.position.x + 3.0 + float(i % 3) * 7.0, r.position.y + 5.0 + float(i / 3) * 10.0)
 			var wc: Color = Biomes.COLORS.get(String(w.get("biome", "")), Color.WHITE) if String(w.get("why", "")) == "" \
 					else Color(0.3, 0.32, 0.38)
-			if Voyage.LINK + String(w.get("id", "")) == String(v.target_biome()) and fmod(_t, 0.8) < 0.4:
+			if Voyage.LINK + String(w.get("id", "")) == String(v.target_biome()) and fmod(clock, 0.8) < 0.4:
 				wc = Color.WHITE
 			cv.draw_rect(Rect2(wp, Vector2(4.0, 4.0)), wc)
 		return
@@ -330,25 +291,20 @@ func _draw_map(r: Rect2, v) -> void:
 		var px: Vector2 = (c + MurraGlobe.land_at(i).normalized() * (big - 3.5)).round() - Vector2(1.5, 1.5)
 		var open: bool = v.can_fly_to(b) or b == v.biome
 		var col: Color = Biomes.COLORS[b] if open else Color(0.3, 0.32, 0.38)
-		if b == v.target_biome() and fmod(_t, 0.8) < 0.4:
+		if b == v.target_biome() and fmod(clock, 0.8) < 0.4:
 			col = Color.WHITE
 		cv.draw_rect(Rect2(px, Vector2(3.0, 3.0)), col)
 		if b == v.biome:
 			cv.draw_rect(Rect2(px + Vector2(0.0, -2.0), Vector2(3.0, 1.0)), Color("#FFD84A"))
 
 
-## Цифры отсчёта 3×5 пикселей по центру at.
+## Цифры на экране над кнопкой. И «10», и «1» помещаются ровно по центру.
 func _digits(s: String, at: Vector2) -> void:
-	const F: Dictionary = {
-		"0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 2, 7], "2": [7, 1, 7, 4, 7], "3": [7, 1, 7, 1, 7],
-		"4": [5, 5, 7, 1, 1], "5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 2, 2, 2],
-		"8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7],
-	}
-	var x: float = at.x - float(s.length()) * 4.0 * 0.5
+	var x := at.x - PixelCanvas.glyphs_width(s, 2.0) * 0.5
 	for ch in s:
-		var rows_d: Array = F.get(ch, [0, 0, 0, 0, 0])
-		for yy in 5:
-			for xx in 3:
-				if (int(rows_d[yy]) >> (2 - xx)) & 1:
-					cv.draw_rect(Rect2(x + float(xx) * 1.0 * 2.0 * 0.5 + float(xx), at.y + float(yy) * 2.0, 2.0, 2.0), HAZARD_Y)
+		var bits: Array = PixelCanvas.GLYPHS[ch]
+		for y in 5:
+			for dx in 3:
+				if int(bits[y]) & (4 >> dx):
+					cv.draw_rect(Rect2(x + dx * 2, at.y + y * 2, 2, 2), HAZARD_Y)
 		x += 8.0
