@@ -1,7 +1,10 @@
 //! Ввод мастерской. Пока палец рисует, второй может отменить начало
 //! мазка и превратить жест в щипок.
 use super::{
-    screen, toolbar::Command, words::blast, Canvas, Device, Editor, Scene, MIDDLE, SECOND,
+    screen,
+    toolbar::Command,
+    words::{blast, cable},
+    Canvas, Device, Editor, Scene, MIDDLE, SECOND,
 };
 use mur_glitch_core::{
     body::TILE,
@@ -9,7 +12,7 @@ use mur_glitch_core::{
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
     sparks::Sparks,
-    world::{GameWorld, Omen, Reply},
+    world::{GameWorld, Lift, Omen, Reply},
     worldgen::Cell,
 };
 
@@ -24,8 +27,8 @@ pub(super) enum Source {
     Trigger(usize),
 }
 
-fn machine(world: &GameWorld, brush: Option<Brush>) -> bool {
-    brush.is_some_and(|b| b != Brush::Item(Item::PYLON) && b.is_machine(&world.catalog))
+fn cable_brush(brush: Option<Brush>) -> bool {
+    matches!(brush, Some(Brush::Item(Item::PYLON | Item::GONDOLA)))
 }
 
 #[derive(Clone, Copy)]
@@ -100,7 +103,12 @@ impl Editor {
         let (x, y) = self.camera.cell_at(at);
         let mut cell = Cell { x, y };
         let brush = self.panel.tools.brush();
-        if !stroke.erase && machine(world, brush) {
+        if !stroke.erase && cable_brush(brush) {
+            // Опору и гондолу ставят по одной за нажатие, даже если повели мышь.
+            if !fresh {
+                return None;
+            }
+        } else if !stroke.erase && brush.is_some_and(|b| b.is_machine(&world.catalog)) {
             // У геймпада сам указатель неподвижен, движется центр камеры.
             let (point, scale) = match stroke.source {
                 Source::Pointer(_) => (at, 1.),
@@ -161,6 +169,21 @@ impl Scene {
         let chest = self.world.buildings[i].chest.is_some();
         match self.world.buildings[i].kind {
             _ if chest => (),
+            Machine::Pylon => {
+                // Кисть с гондолой вешает её на опору. Рука и E всегда зовут.
+                if !hand && e.panel.tools.brush() == Some(Brush::Item(Item::GONDOLA)) {
+                    return false;
+                }
+                let cues = self.world.ear.cues.len();
+                let reply = self.world.editor_call_pylon(cell);
+                self.cues.extend(self.world.ear.cues.drain(cues..));
+                e.end_stroke(&self.world);
+                e.dirty |= reply == Some(Lift::Called);
+                if let Some(lift) = reply {
+                    self.say(&cable::lift(lift, false));
+                }
+                return true;
+            }
             Machine::Lever => self.world.flip(i),
             Machine::Button => self.world.press(i),
             Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
@@ -244,7 +267,10 @@ impl Scene {
             }
             self.cues.extend(self.world.ear.cues.drain(cues..));
         }
-        if let Some(message) = message {
+        if let Some(lift) = e.history.take_lift() {
+            self.cues.extend(self.world.ear.cues.drain(cues..));
+            self.say(&cable::lift(lift, false));
+        } else if let Some(message) = message {
             self.say(message);
         }
     }
@@ -506,28 +532,32 @@ impl Scene {
         let worker = !erase && tools.brush() == Some(Brush::Worker);
         let flag = !erase && tools.brush() == Some(Brush::Start);
         let seed = tools.brush().and_then(Brush::seed_kind);
-        let building = !erase && machine(&self.world, tools.brush());
-        let row = e.stroke.and_then(|s| s.row).filter(|_| building);
+        let building = !erase
+            && tools
+                .brush()
+                .is_some_and(|b| b.is_machine(&self.world.catalog));
+        let cable = !erase && cable_brush(tools.brush());
+        let row = e.stroke.and_then(|s| s.row).filter(|_| building && !cable);
         let (x, y) = e.camera.cell_at(at);
         let cell @ Cell { x, y } = row.map_or(Cell { x, y }, |row| row.end);
         if !erase && e.panel.sketch_id().is_some() {
             self.preview_sketch(canvas, cell);
             return;
         }
-        let half = if worker || flag || building || !erase && seed.is_some() {
+        let half = if worker || flag || building || cable || !erase && seed.is_some() {
             0
         } else {
             (tools.size() / 2) as i32
         };
         let (left, top) = to(x - half, y - half);
         let (right, bottom) = to(x + half + 1, y + half + 1);
-        // Пока ведут ряд, золотая рамка показывает последнюю клетку.
+        // Пока ставят постройку, золотая рамка показывает последнюю клетку.
         // Её занятость относится только к следующему нажатию.
         let word = worker.then(|| self.world.worker_click_word(cell));
         let edge = if erase
             || word == Some("")
             || flag && !self.world.start_fits(cell)
-            || building && row.is_none() && !self.world.editor_machine_fits(cell)
+            || building && e.stroke.is_none_or(|s| s.fresh) && !self.world.editor_machine_fits(cell)
             || seed.is_some_and(|kind| {
                 self.world.building_at(cell).is_some() || self.world.can_sow(kind, cell).is_err()
             }) {

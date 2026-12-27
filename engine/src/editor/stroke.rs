@@ -13,10 +13,10 @@ pub use seed::sow_cells;
 use super::palette::{Brush, Tools};
 use crate::{
     body::center,
-    catalog::{Machine, Place, Tile},
+    catalog::{Item, Machine, Place, Tile},
     paws,
     terrain::WIDTH,
-    world::GameWorld,
+    world::{cable::CableEdit, GameWorld, Lift},
     worldgen::{Cell, Terminal},
 };
 use alloc::{
@@ -35,6 +35,7 @@ const NO_CELL: Cell = Cell { x: -1, y: -1 };
 #[derive(Default)]
 pub struct History {
     active: Draft,
+    lift: Option<Lift>,
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     fragments: Vec<(Cell, Machine)>,
@@ -75,6 +76,7 @@ struct Step {
     uprooted: Vec<usize>,
     start: Option<(Option<Cell>, Option<Cell>)>,
     blast: Option<Box<Blast>>,
+    cable: Option<Box<CableEdit>>,
 }
 
 struct Change<T> {
@@ -118,6 +120,11 @@ impl History {
         self.fragments.drain(..)
     }
 
+    /// Подсказка про установку опоры, каната или гондолы.
+    pub fn take_lift(&mut self) -> Option<Lift> {
+        self.lift.take()
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -139,6 +146,7 @@ impl History {
         if !world.is_workshop() {
             return None;
         }
+        self.lift = None;
         let prev = self.active.last.replace(at);
         let denied = self.active.denied;
         let seed = tools.brush().and_then(Brush::seed_kind);
@@ -205,9 +213,17 @@ impl History {
                             }
                         }
                     }
+                    (Some(Brush::Item(Item::GONDOLA)), _) => {
+                        if fresh
+                            && (c.x as usize) < WIDTH
+                            && (c.y as usize) < crate::terrain::HEIGHT
+                        {
+                            self.lift = Some(self.hang(world, c));
+                        }
+                    }
                     (Some(Brush::Item(item)), _) => {
                         if let Place::Machine(kind) = world.catalog.item(item).place {
-                            if self.active.place(world, c, kind, fresh) {
+                            if self.place(world, c, kind, fresh) {
                                 self.painted += 1;
                             }
                         } else {
@@ -243,6 +259,32 @@ impl History {
         true
     }
 
+    fn hang(&mut self, world: &mut GameWorld, cell: Cell) -> Lift {
+        let Some(pylon) = world.pylon_at_mast(cell) else {
+            return Lift::NoPylon;
+        };
+        if !world.cable.tied(pylon).is_empty() && world.cable.cabin_on_line(pylon).is_none() {
+            self.active.step.watch(world, pylon);
+        }
+        world.hang_gondola(pylon)
+    }
+
+    fn place(&mut self, world: &mut GameWorld, c: Cell, kind: Machine, fresh: bool) -> bool {
+        if !self.active.place(world, c, kind, fresh) {
+            return false;
+        }
+        if kind == Machine::Pylon {
+            self.lift = Some(match world.neighbor(c) {
+                Ok(end) => {
+                    self.active.step.watch(world, end);
+                    world.tie_pylon(c, end)
+                }
+                Err(why) => Lift::Loose(why),
+            });
+        }
+        true
+    }
+
     fn push(&mut self, step: Step) {
         if self.undo.len() == UNDO_MAX {
             self.undo.pop_front();
@@ -256,7 +298,11 @@ impl History {
         self.fragments.clear();
         if world.is_workshop() {
             if let Some(mut step) = self.seal(world) {
-                step.apply(world, true, &mut self.garden);
+                if step.cable.as_ref().is_none_or(|edit| edit.fits(world)) {
+                    step.apply(world, true, &mut self.garden);
+                } else {
+                    self.push(step);
+                }
             }
         }
     }
@@ -315,9 +361,19 @@ impl History {
             || !step.planted.is_empty()
             || !step.uprooted.is_empty()
             || step.start.is_some()
+            || step.cable.is_some()
     }
 
     fn seal(&mut self, world: &GameWorld) -> Option<Step> {
+        if self
+            .active
+            .step
+            .cable
+            .as_mut()
+            .is_some_and(|edit| !edit.seal(world))
+        {
+            self.active.step.cable = None;
+        }
         let changed = self.pending_changes();
         let mut step = core::mem::take(&mut self.active).step;
         if !changed {
@@ -423,8 +479,18 @@ impl Draft {
         let kind = world.buildings[i].kind;
         let placement = world.buildings[i].placement;
         let camp = world.camp_chest() == Some(c);
+        if kind == Machine::Pylon {
+            if let Err(why) = world.check_eraser(i) {
+                self.deny(why);
+                return false;
+            }
+            self.step.watch(world, c);
+        }
         match world.erase_furniture(i) {
             Ok(saved) => {
+                if kind == Machine::Pylon {
+                    world.cable.untie(c);
+                }
                 fragments.push((c, kind));
                 // Сменили кнопку внутри мазка и тут же стёрли свою постройку.
                 if let Some(i) = self.step.added.iter().position(|b| b.cell == c) {
@@ -465,9 +531,14 @@ impl Draft {
         if let Some(i) = world.building_at(c) {
             return self.remove_furniture(world, i, fragments);
         }
-        if world.cable.cabin_near(center((x, y)), 0.).is_some() {
-            self.deny("Ластик пока не снимает гондолы.");
-            return false;
+        if let Some(cabin) = world.cable.cabin_near(center((x, y)), 0.) {
+            if !world.can_lift_cabin(cabin) {
+                self.deny("Дождись, пока гондола освободится от груза или пассажира.");
+                return false;
+            }
+            self.step.watch(world, cabin.span().0);
+            let id = cabin.id;
+            return world.cable.take(id).is_some();
         }
         let old = Layer::at(world, c);
         if old.tile != Tile::AIR {
@@ -530,6 +601,12 @@ fn relay(world: &mut GameWorld, tiles: &[Change<Layer>], undo: bool) {
 }
 
 impl Step {
+    fn watch(&mut self, world: &GameWorld, at: Cell) {
+        self.cable
+            .get_or_insert_with(Default::default)
+            .watch(world, at);
+    }
+
     fn apply(&mut self, world: &mut GameWorld, undo: bool, garden: &mut plants::Garden) {
         if let Some(blast) = &mut self.blast {
             return blast.swap(world, garden);
@@ -559,6 +636,9 @@ impl Step {
             if let Some(saved) = entry.saved.take() {
                 world.restore_furniture(saved, entry.camp, entry.placement);
             }
+        }
+        if let Some(edit) = &mut self.cable {
+            edit.swap(&mut world.cable);
         }
         for &i in &self.planted {
             garden.set_alive(world, i, !undo);
