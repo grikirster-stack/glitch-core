@@ -2,6 +2,7 @@
 //! в `paint.rs`, что нарисовано поверх — в `hud.rs`, окно рюкзака — в `bag.rs`, куда мир
 //! пишется — в `worlds.rs`.
 mod aim;
+mod atom;
 mod bag;
 mod beasts;
 mod bell;
@@ -254,6 +255,8 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    /// Атомные взрывы: гриб, карта за фронтом волны и взгляд камеры.
+    atoms: atom::Atoms,
     weather: Weather,
     petals: Vec<mur_glitch_core::flora::Petals>,
     /// Ластик лишь скрывает ель. Белка помнит своё место до смены мира.
@@ -296,6 +299,8 @@ struct Before {
     seed: i64,
     flew: bool,
     was_bird: bool,
+    /// Земля вокруг бомбы, которая вот-вот рванёт.
+    sweep: Option<atom::Sweep>,
 }
 
 /// Рельеф края для рисунка: тайлы, спрятанная земля и мостовая города.
@@ -404,6 +409,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            atoms: atom::Atoms::default(),
             weather: Weather::default(),
             petals: Vec::new(),
             squirrels: BTreeMap::new(),
@@ -430,6 +436,7 @@ impl Scene {
         }
         scene.camera = scene.aim();
         scene.fog.step(&scene.world, 0.);
+        scene.world.step_neighbour(0.);
         scene
             .sights
             .step_yard(&scene.world, scene.world.hero.position, 0.);
@@ -522,9 +529,12 @@ impl Scene {
         let (left, t) = (self.shake / SHAKE, SHAKE - self.shake);
         let wave = [(83. * t).sin(), (71. * t).cos()];
         let ripple = [(131. * t).sin(), (157. * t).sin()];
+        // Под дрожью — взгляд на атомный взрыв.
+        let glance = self.atoms.shift(self.world.hero.position, self.half());
+        let glance = [glance.x(), glance.y()];
         let axis = |i: usize, place: f64, (low, high): (i32, i32)| {
             let shift = (wave[i] + 0.5 * ripple[i]) * SHAKE_FAR * left * left / 1.5;
-            ((place + shift).round() as i32).clamp(low, high)
+            ((place + glance[i] + shift).round() as i32).clamp(low, high)
         };
         let edge = self.edge();
         (
@@ -992,6 +1002,7 @@ impl Scene {
             seed: world.land.seed,
             flew: world.hero.flying,
             was_bird: world.hero.is_bird(),
+            sweep: self.foresee_blast(),
         }
     }
 
@@ -1006,6 +1017,7 @@ impl Scene {
             seed,
             flew,
             was_bird,
+            sweep,
         } = before;
         if self.world.land.seed != seed {
             self.walking_history = None;
@@ -1023,6 +1035,7 @@ impl Scene {
         self.feel(hp);
         self.notice_glitch();
         self.sparks.step(&self.world, self.frame());
+        self.step_blasts(sweep);
         self.notice_color();
         self.fog.step(&self.world, STEP);
         self.minimap.step(&self.world);
@@ -1032,11 +1045,12 @@ impl Scene {
         let hero = self.world.hero.position;
         self.sights.step(hero, STEP);
         self.sights.step_yard(&self.world, hero, STEP);
-        if matches!(self.world.reply, Some(Reply::Rang)) {
-            use mur_glitch_core::yard;
+        if let Some(Reply::Rang(answered)) = self.world.reply {
             self.sights.street.swing.sway();
-            if self.sights.neighbour.ring(yard::visible(&self.world)) {
-                self.announce(format!("{}: {}", yard::NAME, yard::BELL_WAKE));
+            if answered {
+                self.announce(mur_glitch_core::yard::note(
+                    mur_glitch_core::yard::BELL_WAKE,
+                ));
             }
         }
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.

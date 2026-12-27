@@ -9,7 +9,7 @@ use mur_glitch_core::{
     street::{self, Street, Thing, Wreck},
     world::GameWorld,
     worldgen::World,
-    yard::{self, Neighbour},
+    yard,
     yard_sign::{self, Fade},
 };
 
@@ -20,7 +20,10 @@ const WORDS: u32 = 0xfff2bf;
 pub(super) struct Sights {
     pub street: Street,
     boards: Fade,
-    pub(super) neighbour: Neighbour,
+    pub(super) marker: &'static str,
+    marker_t: f64,
+    stands: Option<bool>,
+    yard_notice: Option<&'static str>,
     /// Подсказки каких табличек уже сказаны.
     told: Vec<bool>,
     wreck: Option<Wreck>,
@@ -36,7 +39,10 @@ impl Sights {
             told: vec![false; street.signs.len()],
             street,
             boards: Fade::default(),
-            neighbour: Neighbour::new(land.camp),
+            marker: "",
+            marker_t: 0.,
+            stands: None,
+            yard_notice: None,
             wreck: land.sky_cache.as_ref().map(Wreck::new),
             is_at_wreck: false,
             has_told_wreck: false,
@@ -55,15 +61,23 @@ impl Sights {
         let stands = yard::visible(world);
         self.boards.step(dt, eye, yard_sign::position(camp), stands);
         self.street.swing.step(dt);
-        self.neighbour.step(dt, world.hero.position, stands, || {
-            yard::perch(yard::home(camp), |cell| {
-                world.cells.solid(world.cells.tile(cell.x, cell.y))
-            })
-        });
+        if world.land.has_yard && self.stands.replace(stands).is_some_and(|was| was != stands) {
+            self.yard_notice = Some(if stands { yard::BACK } else { yard::GONE });
+        }
+        if stands {
+            self.marker_t -= dt;
+            if self.marker_t <= 0. {
+                self.marker = world.neighbour_marker();
+                self.marker_t = 0.25;
+            }
+        }
     }
 
     /// Подсказка таблички или обломка, к которым котик подошёл впервые.
     pub fn read(&mut self, hero: Vec2) -> Option<String> {
+        if let Some(words) = self.yard_notice.take() {
+            return Some(words.into());
+        }
         if self.is_at_wreck && !self.has_told_wreck {
             self.has_told_wreck = true;
             let title = &self.wreck.as_ref()?.title;
@@ -222,7 +236,7 @@ mod tests {
         s.world.hero.teleport(at.offset(0., -5.));
         let tick = |s: &mut Scene, held| s.step(|a| held && a == Action::Use, Press::default());
         let visible = |s: &Scene| {
-            let pos = s.sights.neighbour.pos;
+            let pos = s.world.neighbour.pos;
             let f = Rect::new(pos.x - 200., pos.y - 200., 400., 400.);
             let mut sketch = canvas::Canvas::default();
             s.draw_neighbour(&mut sketch, f);
@@ -232,11 +246,11 @@ mod tests {
             (cat, !sketch.list.is_empty())
         };
         assert_eq!(visible(&s), (true, false));
-        assert!(!s.sights.neighbour.awake);
+        assert!(!s.world.neighbour.awake);
         tick(&mut s, true);
-        assert_eq!(s.world.reply, Some(Reply::Rang));
-        assert!(s.sights.neighbour.awake);
-        assert_eq!(s.sights.neighbour.say, yard::BELL_WAKE);
+        assert_eq!(s.world.reply, Some(Reply::Rang(true)));
+        assert!(s.world.neighbour.awake);
+        assert_eq!(s.world.neighbour.say, yard::BELL_WAKE);
         assert_eq!(visible(&s), (true, true));
         let first = s.sights.street.swing.remaining();
         tick(&mut s, true);
@@ -244,13 +258,13 @@ mod tests {
         tick(&mut s, false);
         tick(&mut s, true);
         assert_eq!(s.sights.street.swing.remaining(), first);
-        assert_eq!(s.sights.neighbour.rings, 2);
-        let left = s.sights.neighbour.say_t;
+        assert_eq!(s.world.neighbour.rings, 2);
+        let left = s.world.neighbour.say_t;
         assert!(left < 8.);
         s.world.land.has_yard = false;
         tick(&mut s, false);
         assert_eq!(visible(&s), (false, false));
-        assert_eq!(s.sights.neighbour.say_t, left);
+        assert_eq!(s.world.neighbour.say_t, left);
         assert!(s.sights.street.swing.remaining() < first);
         s.world.land.has_yard = true;
         tick(&mut s, false);

@@ -1,6 +1,5 @@
 //! Слова о зарядах (`Dynamite`, `Blast.refusal_pack` и `Player._land`).
 use mur_glitch_core::{
-    catalog::balance::DYNAMITE_FUSE,
     math::ceil,
     world::{Charge, Haven},
 };
@@ -13,7 +12,7 @@ pub(in crate::scene) fn status(charge: &Charge) -> String {
     if charge.burns() {
         format!("Фитиль горит: {} с", ceil(charge.fuse))
     } else {
-        format!("Взрыв через {DYNAMITE_FUSE} с. Фитиль зажжёт и луч")
+        format!("Взрыв через {} с. Фитиль зажжёт и луч", charge.full())
     }
 }
 
@@ -34,13 +33,24 @@ pub(in crate::scene) fn placed(near: bool) -> &'static str {
     }
 }
 
-pub(in crate::scene) fn lit() -> String {
-    format!("Фитиль горит! Отбеги: взрыв через {DYNAMITE_FUSE} с")
+/// Фитиль загорелся. От атомной бомбы далеко не отбежишь, поэтому она говорит, докуда достанет.
+pub(in crate::scene) fn lit(charge: &Charge) -> String {
+    let seconds = charge.full();
+    if charge.is_atomic() {
+        let wide = charge.radius * 2 + 1;
+        format!("Осторожно: волна до {wide} клеток. Взрыв через {seconds} с")
+    } else {
+        format!("Фитиль горит! Отбеги: взрыв через {seconds} с")
+    }
 }
 
-/// Под редактором отбегать некому.
-pub(in crate::scene) fn burning() -> String {
-    format!("Фитиль горит! Взрыв через {DYNAMITE_FUSE} с")
+/// То же под редактором: отбегать там некому.
+pub(in crate::scene) fn burning(charge: &Charge) -> String {
+    if charge.is_atomic() {
+        lit(charge)
+    } else {
+        format!("Фитиль горит! Взрыв через {} с", charge.full())
+    }
 }
 
 pub(in crate::scene) fn refusal(haven: Haven) -> &'static str {

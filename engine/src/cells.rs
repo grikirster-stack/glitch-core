@@ -220,6 +220,28 @@ impl Cells {
         self.set_tile_observed(x, y, tile, |_, _, _| {});
     }
 
+    /// Кладёт разом клетки взрыва (`World.apply_blast_cells`). Воду они не будят: рядом с ней взрыв
+    /// ничего не трогает.
+    pub(crate) fn lay(&mut self, cells: impl Iterator<Item = (usize, u8)>) {
+        let mut melted = Vec::new();
+        for (i, tile) in cells {
+            let old = core::mem::replace(&mut self.tiles[i], tile);
+            if old != tile {
+                self.changed.push(i as u32);
+            }
+            let moved = self.solid(tile) != self.solid(old);
+            self.revision = self.revision.wrapping_add(moved.into());
+            self.stirred.0[i / WIDTH] = true;
+            if tile == LAVA || old == LAVA {
+                self.lava[i] = if tile == LAVA { LAVA_FULL } else { 0 };
+                melted.push(i);
+            }
+        }
+        for i in melted {
+            self.wake_lava(i);
+        }
+    }
+
     /// При вытеснении воды редактор запоминает каждую затронутую клетку
     /// до изменения, даже если изменится один уровень без смены тайла.
     pub(crate) fn set_tile_observed(
