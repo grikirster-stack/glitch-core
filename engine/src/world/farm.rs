@@ -611,7 +611,8 @@ impl GameWorld {
             };
             // Семечко с памятью, пройдя раздатчик, забывает своё дерево: так и в игре.
             let item = chest.slots[free].take(1).item;
-            dispenser.last = Some(self.toss_ahead(cell, dir, item));
+            let chest = self.buildings[n].cell;
+            dispenser.last = Some(self.toss_ahead(cell, dir, item, chest));
             dispenser.waits = None;
             (dispenser.empty, dispenser.locked) = (false, false);
             self.hear_at(cell, Sound::Craft, -8.0, 1.3);
@@ -629,8 +630,8 @@ impl GameWorld {
         self.hear_at(cell, Sound::Power, volume, pitch);
     }
 
-    /// Бросить вещь носиком вперёд. Возвращает её номер.
-    fn toss_ahead(&mut self, cell: Cell, dir: u8, item: Item) -> u32 {
+    /// Бросить вещь из этого сундука носиком вперёд. Возвращает её номер.
+    fn toss_ahead(&mut self, cell: Cell, dir: u8, item: Item, chest: Cell) -> u32 {
         let ahead = next_to(cell, dir);
         let solid = self.cells.solid(self.cells.tile(ahead.x, ahead.y));
         let at = if solid {
@@ -641,7 +642,7 @@ impl GameWorld {
         let (dx, dy) = STEPS[usize::from(dir)];
         let toss = |step: i32| f64::from(step) * DISPENSER_TOSS;
         let velocity = Vec2::new(toss(dx), toss(dy) - 60.0);
-        self.drops.launch(Stack::new(item, 1), at, velocity)
+        self.drops.launch(Stack::new(item, 1), at, velocity, chest)
     }
 
     /// Забрать волокно с грядки или панели с пресса.

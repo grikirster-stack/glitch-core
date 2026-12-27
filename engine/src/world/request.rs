@@ -1,12 +1,9 @@
 //! Ящик червя (RequestBox): очередь рейсов, запасы и показания для датчика.
 //! Сам груз лежит в обычных ячейках сундука, текущий образец — в положении постройки.
 
-use super::{building::Chest, index, work::words::plural, GameWorld};
+use super::{building::Chest, index, worm::gear_item, GameWorld, Worm};
 use crate::{
-    catalog::{
-        balance::{PET_GEAR_LEVEL, PET_LEVEL_TRIPS, PET_LINK_CELLS, PET_SCALE_EVERY},
-        Catalog, Item, Machine,
-    },
+    catalog::{Catalog, Item, Machine},
     godot::Variant,
     inventory::Stack,
     state::State,
@@ -44,7 +41,13 @@ pub struct RequestBox<'a> {
     pub gear: Option<u8>,
     slots: &'a [Stack],
     catalog: &'a Catalog,
-    worm: Option<Worm>,
+    worm: Option<&'a Worm>,
+}
+
+/// Из какого слоя червь носит эту вещь и сколько за рейс на каждом уровне. `None` — не носит.
+pub(super) fn cargo(item: Item) -> Option<(u8, [u8; 3])> {
+    let i = RequestBox::CARGO.iter().position(|&id| id == item)?;
+    Some((LAYER[i], LOAD[i]))
 }
 
 fn step_of(value: i64) -> usize {
@@ -143,11 +146,11 @@ impl RequestBox<'_> {
     pub fn cargo_hint(&self, i: usize) -> String {
         let need = self.gear_missing_for(i);
         if need != 0 {
-            let name = self.catalog.item_name(tool(need)).to_lowercase();
+            let name = self.catalog.item_name(gear_item(need)).to_lowercase();
             format!("Нужен {name}: надень на червя (E у норы)")
         } else if let Some(worm) = self.worm {
-            let load = LOAD[i % 8][worm.level() - 1];
-            format!("{} принесёт за рейс {load}", worm.name)
+            let load = worm.load_of(Self::CARGO[i % 8], false);
+            format!("{} принесёт за рейс {load}", worm.nick())
         } else {
             "Червь из норы рядом будет носить это сюда".into()
         }
@@ -248,7 +251,7 @@ impl RequestBox<'_> {
     pub fn chest_hint(&self, catalog: &Catalog) -> String {
         let need = self.missing_gear();
         if need > 0 {
-            let tool = catalog.item_name(tool(need)).to_lowercase();
+            let tool = catalog.item_name(gear_item(need)).to_lowercase();
             format!("Нужен {tool} · [E] — другой груз")
         } else {
             format!("[E] — выбрать груз · {}", self.label(catalog))
@@ -277,11 +280,11 @@ impl RequestBox<'_> {
             let need = self.gear_missing_for(i);
             if need > 0 {
                 let name = self.catalog.item_name(Self::CARGO[i]).to_lowercase();
-                let tool = self.catalog.item_name(tool(need)).to_lowercase();
+                let tool = self.catalog.item_name(gear_item(need)).to_lowercase();
                 let mut note = format!("Груз «{name}» — для червя, у которого есть {tool}.");
                 if let Some(worm) = self.worm {
                     note.push(' ');
-                    note.push_str(&worm.help(self.catalog, need));
+                    note.push_str(&worm.gear_advice(self.catalog, need));
                 }
                 return note;
             }
@@ -315,25 +318,20 @@ impl RequestBox<'_> {
         let name = self.catalog.item_name(self.wanted()).to_lowercase();
         let need = self.missing_gear();
         if need > 0 {
-            let tool = self.catalog.item_name(tool(need)).to_lowercase();
-            let Some(worm) = self.worm else {
-                return vec![format!(
-                    "Груз «{name}» — для червя, у которого есть {tool}. Пока выбери другой груз."
-                )];
-            };
-            let goods = Self::CARGO
-                .into_iter()
-                .zip(LAYER)
-                .filter_map(|(item, layer)| (layer == need).then_some(item));
-            let unlocked = names(self.catalog, goods);
-            return vec![
-                format!("Груз «{unlocked}» — для червя, у которого есть {tool}. Пока выбери в ящике червя другой груз."),
-                worm.help(self.catalog, need),
-            ];
+            if let Some(worm) = self.worm {
+                return worm.gear_help(self.catalog, need).into();
+            }
+            let tool = self.catalog.item_name(gear_item(need)).to_lowercase();
+            return vec![format!(
+                "Груз «{name}» — для червя, у которого есть {tool}. Пока выбери другой груз."
+            )];
         }
         let note = if let Some(worm) = self.worm {
-            let load = LOAD[self.dir][worm.level() - 1];
-            format!("Ящик червя: {name}. {} принесёт за рейс {load}.", worm.name)
+            let load = worm.load_of(self.wanted(), false);
+            format!(
+                "Ящик червя: {name}. {} принесёт за рейс {load}.",
+                worm.nick()
+            )
         } else {
             format!("Ящик червя: {name}. Червь из норы рядом будет носить этот груз сюда.")
         };
@@ -349,116 +347,26 @@ fn names(catalog: &Catalog, items: impl IntoIterator<Item = Item>) -> String {
         .join(", ")
 }
 
-fn tool(layer: u8) -> Item {
-    if layer == 1 {
-        Item::WORM_TOOTH
-    } else {
-        Item::WORM_DRILL
-    }
-}
-
-/// Сохранённый жилец норы. Для выбора груза нужны лишь эти поля WormBurrow.
-#[derive(Clone, Copy, Debug)]
-struct Worm {
-    name: &'static str,
-    trips: i64,
-    gear: u8,
-}
-
-impl Worm {
-    fn read(home: &Variant) -> Option<Self> {
-        const NAMES: [&str; 16] = [
-            "Буся",
-            "Шнурок",
-            "Бублик",
-            "Пончик",
-            "Макарон",
-            "Шуршик",
-            "Копуша",
-            "Крендель",
-            "Усик",
-            "Ириска",
-            "Лапша",
-            "Жужа",
-            "Тянучка",
-            "Кексик",
-            "Пружинка",
-            "Мармелад",
-        ];
-        let worm = home.get("worm")?;
-        worm.as_dictionary()?;
-        Some(Self {
-            name: NAMES[worm.int("name", 0).rem_euclid(NAMES.len() as i64) as usize],
-            trips: worm.int("trips", 0).max(0),
-            gear: worm.int("gear", 0).clamp(0, 2) as u8,
-        })
-    }
-
-    fn level(&self) -> usize {
-        1 + PET_LEVEL_TRIPS
-            .iter()
-            .filter(|&&n| self.trips >= i64::from(n))
-            .count()
-    }
-
-    fn help(&self, catalog: &Catalog, layer: u8) -> String {
-        let item = tool(layer);
-        let gear = catalog.item_name(item);
-        let need = PET_GEAR_LEVEL[usize::from(layer)] as usize;
-        let name = self.name;
-        if self.level() < need {
-            let left = i64::from(PET_LEVEL_TRIPS[need - 2]) - self.trips;
-            let unit = plural(left, ["рейс", "рейса", "рейсов"]);
-            return format!(
-                "{gear} впору червю {need}-го уровня: {name} подрастёт через {left} {unit}."
-            );
-        }
-        let recipe = catalog.recipe_for(item);
-        let parts = recipe
-            .into_iter()
-            .flat_map(|r| r.inputs())
-            .map(|&(id, count)| {
-                let part = catalog.item_name(id).to_lowercase();
-                if count > 1 {
-                    format!("{part} ×{count}")
-                } else {
-                    part
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        format!("{name} уже дорос. {gear} делают лапками: {parts}. Чешуйку червь приносит каждый {PET_SCALE_EVERY}-й рейс. Надеть — E у норы.")
-    }
-}
-
 impl GameWorld {
-    /// Нора выбирает ближайший ящик в квадрате, при равенстве — верхний, затем левый.
-    /// Из нескольких жильцов одного ящика отвечает первый по порядку построек.
-    fn request_worm(&self, cell: Cell) -> Option<Worm> {
-        let homes = self
-            .buildings
-            .iter()
-            .filter(|b| b.kind == Machine::WormBurrow);
-        for home in homes {
-            let Some(worm) = Worm::read(&home.record) else {
-                continue;
-            };
-            let distance = |c: Cell| {
-                let dx = c.x - home.cell.x;
-                let dy = c.y - home.cell.y;
-                (dx.abs() <= PET_LINK_CELLS && dy.abs() <= PET_LINK_CELLS)
-                    .then(|| (dx * dx + dy * dy, c.y, c.x))
-            };
-            let Some(here) = distance(cell) else { continue };
-            let mut boxes = self
-                .buildings
-                .iter()
-                .filter(|b| b.kind == Machine::RequestBox);
-            if !boxes.any(|b| distance(b.cell).is_some_and(|at| at < here)) {
-                return Some(worm);
-            }
+    /// Нора с червём, который носит в этот ящик. Из нескольких — та, что построена раньше.
+    fn home_of_box(&self, target: usize) -> Option<usize> {
+        let mut homes = self.burrows().filter(|(_, home)| home.worm.is_some());
+        homes.find_map(|(i, _)| (self.worm_box(i) == Some(target)).then_some(i))
+    }
+
+    fn request_worm(&self, cell: Cell) -> Option<&Worm> {
+        let home = self.home_of_box(self.building_at(cell)?)?;
+        self.burrow(home)?.worm.as_ref()
+    }
+
+    /// Ящик повернули, и хозяин уже прочёл, какого снаряжения не хватает червю: сам червь о том же не
+    /// заговорит (`WormBurrow.gear_told`).
+    pub(super) fn note_request_gear(&mut self, i: usize) {
+        let request = self.request_box(self.buildings[i].cell);
+        let need = request.map_or(0, |request| request.missing_gear());
+        if let Some(home) = self.home_of_box(i).filter(|_| need > 0) {
+            self.note_gear(home, need);
         }
-        None
     }
 
     /// Для датчика и рейса не нужно искать нору.

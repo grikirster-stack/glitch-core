@@ -1,5 +1,5 @@
-//! Что делает клавиша E у рабочего места, у копилки и у почты. О том, как у них дела, рассказывает само
-//! ядро.
+//! Что делает клавиша E у рабочего места, у копилки и у почты. О том, как у них дела, и о норах с
+//! кормушками рассказывает само ядро.
 use mur_glitch_core::{
     catalog::{balance::FISH_MIN, Item},
     world::{
@@ -18,6 +18,7 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
     }
     let hint = world.place_hint(i).or_else(|| world.pail_hint(i));
     hint.or_else(|| world.pad_hint(i))
+        .or_else(|| world.pet_status(i))
 }
 
 pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {

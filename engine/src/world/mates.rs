@@ -303,8 +303,9 @@ pub(super) struct Lessons {
     pub feather: bool,
     /// Что воткнувшуюся звёздочку можно забрать.
     pub star: bool,
-    /// Время игры, когда в последний раз сказали «Чары треснули».
+    /// Время игры, когда в последний раз сказали «Чары треснули» и что червь шипит на копателя.
     pub cracked: f64,
+    pub hissed: f64,
     /// Как устроено хозяйство.
     pub farm: Taught,
 }
@@ -315,6 +316,7 @@ impl Default for Lessons {
             feather: false,
             star: false,
             cracked: f64::NEG_INFINITY,
+            hissed: f64::NEG_INFINITY,
             farm: Taught::default(),
         }
     }
@@ -556,6 +558,7 @@ impl GameWorld {
             Work::Place(place) => place.owner,
             Work::Pail(pail) => pail.owner,
             Work::Mail(pad) => pad.owner,
+            Work::Burrow(home) => home.owner,
             Work::Statue(statue) => Some(statue.owner_uid).filter(|&uid| uid >= 0),
             _ => {
                 let chest = building.chest.as_ref();

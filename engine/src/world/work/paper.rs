@@ -8,11 +8,11 @@
 use super::{Duty, GameWorld, Job, Rod, Why};
 use crate::{
     catalog::{
-        balance::{BASKET_REACH, LUMBER_REACH, WORKER_PAY},
+        balance::{BASKET_REACH, LUMBER_REACH, PET_REST, WORKER_PAY},
         Item,
     },
     math::floor,
-    world::{building::is_fair_neighbor, plant::Plant},
+    world::{building::is_fair_neighbor, plant::Plant, worm::Lack, Worm},
 };
 use alloc::{collections::BTreeMap, vec::Vec};
 use core::mem::take;
@@ -21,6 +21,8 @@ use core::mem::take;
 pub(in crate::world) const TURN: f64 = 6.;
 /// Больше ходок за шаг место не начинает.
 const TRIPS: usize = 4;
+/// Столько раз за проход червь может уйти и вернуться.
+const COMINGS: usize = 64;
 
 /// Что хозяйство успело без игрока. Снежок и Ириска, соседи по ярмарке, работают тоже, но о них здесь ни
 /// слова.
@@ -40,6 +42,20 @@ pub struct Yield {
     pub is_pail_full: bool,
     pub is_done: bool,
     pub short: Item,
+    /// Сколько рейсов сделали черви и как справился каждый.
+    pub worm_trips: i32,
+    pub worms: Vec<Outing>,
+}
+
+/// Как червь жил без хозяина.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Outing {
+    pub name: &'static str,
+    pub trips: i64,
+    /// Подрос ли он.
+    pub grew: bool,
+    /// На чём он встал. `None` — в рейсе или отдыхает.
+    pub lack: Option<Lack>,
 }
 
 /// Место с работником, по которому ведут счёт.
@@ -63,6 +79,21 @@ struct Hand {
     stuck: Option<i32>,
 }
 
+/// Червь, по которому ведут счёт.
+#[derive(Clone, Copy)]
+struct Pet {
+    home: usize,
+    /// На какой секунде отдыха он вернётся или снова захочет уйти.
+    ready: f32,
+    /// Уйти было не за чем: следующий рейс начнётся с проходом, в котором дело нашлось.
+    waited: bool,
+    /// Стоит. Тут — сколько дел к тому времени сделали в хозяйстве, его собственные тоже.
+    stuck: Option<i32>,
+    /// Сколько рейсов он сделал до отдыха и до какого уровня дорос.
+    trips: i64,
+    level: u8,
+}
+
 /// Счёт хозяйства за время отдыха.
 pub(in crate::world) struct Paper {
     crew: Vec<Hand>,
@@ -74,6 +105,9 @@ pub(in crate::world) struct Paper {
     trips: i32,
     pay: i32,
     caught: i32,
+    pets: Vec<Pet>,
+    /// Сколько секунд отдыха черви уже прожили: они не спят и ночью.
+    lived: f64,
     result: Yield,
 }
 
@@ -102,7 +136,25 @@ impl Paper {
             }
         };
         let crew: Vec<Hand> = places.map(enlist).collect();
+        let pets = world.worm_homes().into_iter().filter_map(|home| {
+            let worm = world.burrow(home)?.worm.as_ref()?;
+            Some(Pet {
+                home,
+                // Рейс, который начали при хозяине, доходит и без него.
+                ready: if worm.is_away() {
+                    worm.returns_in() as f32
+                } else {
+                    0.
+                },
+                waited: false,
+                stuck: None,
+                trips: worm.trips,
+                level: worm.level(),
+            })
+        });
         let mut paper = Self {
+            pets: pets.collect(),
+            lived: 0.,
             before: world.count_stores(),
             crew,
             grove: Vec::new(),
@@ -115,6 +167,7 @@ impl Paper {
         paper
     }
 
+    /// Работать по сменам некому. Черви смен не знают.
     pub fn is_idle(&self) -> bool {
         self.crew.is_empty()
     }
@@ -173,6 +226,49 @@ impl Paper {
             (hand.ready, hand.is_paid, hand.waited) = (0., false, false);
             (hand.hungry, hand.stuck) = (None, None);
         }
+    }
+
+    /// Прошло столько секунд отдыха: черви ходят в рейсы, как при хозяине. Кому не за чем или нечего есть,
+    /// тот ждёт чужих дел (`AwayFarm.pets_pass`).
+    pub fn send_worms(&mut self, world: &mut GameWorld, seconds: f64) {
+        let until = self.lived + seconds;
+        for j in 0..self.pets.len() {
+            for _ in 0..COMINGS {
+                let Pet { home, ready, .. } = self.pets[j];
+                if f64::from(ready) > until {
+                    break;
+                }
+                let is_away = |world: &GameWorld| {
+                    let worm = world.burrow(home).and_then(|home| home.worm.as_ref());
+                    worm.is_some_and(Worm::is_away)
+                };
+                if is_away(world) {
+                    world.end_trip(home);
+                    self.result.worm_trips += 1;
+                    self.pets[j].ready = (f64::from(ready) + PET_REST) as f32;
+                    continue;
+                }
+                let deeds = self.deeds() + self.result.worm_trips;
+                if self.pets[j].stuck == Some(deeds) {
+                    break;
+                }
+                world.cater(home);
+                world.send_worm(home);
+                let pet = &mut self.pets[j];
+                if !is_away(world) {
+                    (pet.waited, pet.stuck) = (true, Some(deeds));
+                    break;
+                }
+                let from = if take(&mut pet.waited) {
+                    self.lived
+                } else {
+                    ready.into()
+                };
+                pet.stuck = None;
+                pet.ready = (from + world.trip_span(home)) as f32;
+            }
+        }
+        self.lived = until;
     }
 
     /// Сколько дел сделано. Пока это число прежнее, прежние и сундуки, и заказы.
@@ -290,12 +386,22 @@ impl Paper {
         }
     }
 
-    /// Счёт окончен: места стоят, как после загрузки. `None` — работников нет.
+    /// Счёт окончен: места стоят, как после загрузки. `None` — нет ни работников, ни червей.
     pub fn close(&self, world: &mut GameWorld) -> Option<Yield> {
-        if self.is_idle() {
+        if self.is_idle() && self.pets.is_empty() {
             return None;
         }
         let mut result = self.result.clone();
+        for pet in &self.pets {
+            world.resume_worm(pet.home, f64::from(pet.ready) - self.lived);
+            let worm = world.burrow(pet.home).and_then(|home| home.worm.as_ref());
+            result.worms.extend(worm.map(|worm| Outing {
+                name: worm.nick(),
+                trips: worm.trips - pet.trips,
+                grew: worm.level() > pet.level,
+                lack: worm.lack.filter(|_| !worm.is_away()),
+            }));
+        }
         for hand in &self.crew {
             let i = hand.place;
             // На чём место встало, тем оно хозяина и зовёт.

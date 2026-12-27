@@ -9,7 +9,7 @@ use alloc::{collections::BTreeSet, vec::Vec};
 use core::mem::take;
 
 /// Отдых идёт шагами не длиннее стольких секунд: горелка вовремя берёт уголь, который ей привезли.
-const STEP: f64 = 20.;
+pub(super) const STEP: f64 = 20.;
 /// Больше событий за шаг не разбираем: единица топлива догорела, цветок раскрылся.
 const EVENTS: usize = 4096;
 
@@ -56,20 +56,12 @@ impl Garden {
         }
     }
 
-    /// Прошло столько секунд. Пока есть росток, которому может светить горелка, шаги мелкие.
-    pub fn pass(&mut self, world: &mut GameWorld, seconds: f64) {
-        if !self.buds.iter().any(|&bud| world.is_closed(bud)) {
-            return;
-        }
-        let mut time = 0.;
-        while time < seconds - 0.0001 {
-            let step = STEP.min(seconds - time);
-            self.advance(world, step);
-            time += step;
-        }
+    /// Есть ли ещё росток, которому может светить горелка: тогда время идёт мелкими шагами.
+    pub fn grows(&self, world: &GameWorld) -> bool {
+        self.buds.iter().any(|&bud| world.is_closed(bud))
     }
 
-    fn advance(&mut self, world: &mut GameWorld, seconds: f64) {
+    pub fn advance(&mut self, world: &mut GameWorld, seconds: f64) {
         for &burner in &self.burners {
             if world.paper_flame(burner) == 0 && world.refuel(burner) != 0 {
                 self.is_stale = true;

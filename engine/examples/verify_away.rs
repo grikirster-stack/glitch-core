@@ -8,7 +8,7 @@ use mur_glitch_core::{
     catalog::Item,
     godot::Variant,
     legacy_save::LegacySave,
-    world::{Blooms, GameWorld, Homecoming, News, Yield},
+    world::{work::Outing, Blooms, GameWorld, Homecoming, News, Yield},
 };
 use std::time::{Duration, Instant};
 
@@ -24,7 +24,8 @@ fn main() {
     let cases = dump.list("cases");
     let mut failures = 0;
     let (mut spent, mut longest) = (Duration::ZERO, Duration::ZERO);
-    let mut total = [0; 17];
+    let mut total = [0; 18];
+    let mut pets = 0;
     let mut lines = 0;
     for (number, case) in cases.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
@@ -61,6 +62,9 @@ fn main() {
         let goods = home.farm.as_ref().map_or(&[][..], |farm| &farm.goods);
         check("в сундуках", part("goods"), pairs(goods));
         check("созрело", part("ripe"), pairs(&home.ripe));
+        let worms = home.farm.as_ref().map_or(&[][..], |farm| &farm.worms);
+        pets += worms.len();
+        check("черви", part("worms"), worms.iter().map(outing).collect());
         check(
             "карточка",
             part("report"),
@@ -107,7 +111,7 @@ fn main() {
     }
     assert_eq!(failures, 0, "Количество расхождений");
     let [grown, water, fish, dawns, ores, crew, shifts, idle, pay, caught, ..] = total;
-    let [.., full, pail_full, done, _, opened, starved, growing] = total;
+    let [.., full, pail_full, done, _, opened, starved, growing, trips] = total;
     println!(
         "Пока котика не было, {} дворов прожили в Godot и Rust одинаково {dawns} рассветов, в среднем \
          {:.0?} на двор, самый долгий {longest:.0?}, строк о них {lines}",
@@ -120,7 +124,7 @@ fn main() {
     );
     println!(
         "Выросло {grown}, вёдер {water}, рыб {fish}, руда отрастала {ores} раз; цветков света раскрылось \
-         {opened}, без луча {starved}, растут {growing}"
+         {opened}, без луча {starved}, растут {growing}; червей {pets}, рейсов {trips}"
     );
 }
 
@@ -137,7 +141,7 @@ fn tidy(mut file: Variant) -> Variant {
 }
 
 /// Как `_numbers_of` в инструменте.
-fn numbers(home: &Homecoming) -> [i64; 17] {
+fn numbers(home: &Homecoming) -> [i64; 18] {
     let Yield {
         crew,
         shifts,
@@ -148,6 +152,7 @@ fn numbers(home: &Homecoming) -> [i64; 17] {
         is_pail_full,
         is_done,
         short,
+        worm_trips,
         ..
     } = home.farm.clone().unwrap_or_default();
     let Blooms {
@@ -173,8 +178,21 @@ fn numbers(home: &Homecoming) -> [i64; 17] {
         opened,
         starved,
         growing,
+        worm_trips,
     ]
     .map(i64::from)
+}
+
+fn outing(worm: &Outing) -> Variant {
+    let numbers = [
+        worm.trips,
+        worm.grew.into(),
+        worm.lack.map_or(0, |lack| lack as i64 + 1),
+    ];
+    let row: Vec<Variant> = vec![worm.name.into()];
+    row.into_iter()
+        .chain(numbers.into_iter().map(Variant::from))
+        .collect()
 }
 
 fn pairs(counts: &[(Item, i64)]) -> Variant {
