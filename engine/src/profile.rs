@@ -5,6 +5,7 @@
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
+    catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
     keymap::Keymap,
@@ -45,6 +46,8 @@ pub struct Profile {
     pub wheel_zoom: bool,
     pub color_marks: bool,
     pub playtest: bool,
+    /// «Прокатов на карте» в своей игре.
+    pub rentals: i32,
     /// Свои клавиши.
     pub keys: Keymap,
     /// Код языка. Пусто — не выбирали.
@@ -135,6 +138,10 @@ impl Profile {
             wheel_zoom: flag("access", "wheel_zoom", false),
             color_marks: flag("access", "color_marks", false),
             playtest: flag("access", "playtest", false),
+            rentals: int("world", "rentals")
+                .and_then(|n| i32::try_from(n).ok())
+                .filter(|n| RENTALS_CHOICES.contains(n))
+                .unwrap_or(RENTALS_MAX),
             keys: Keymap::read(config.get("access", "keys")),
             language: text("ui", "language")
                 .unwrap_or("")

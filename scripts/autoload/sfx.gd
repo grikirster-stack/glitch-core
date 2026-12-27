@@ -29,10 +29,12 @@ const HEAR_DIST: float = 720.0
 const LOOP_REFRESH: float = 0.25
 ## Минимальный промежуток между повторами одного звука, мс. Защищает пул
 ## от спама: стая фантомов, шёпот каждый кадр взгляда, дребезг просадки.
+## У «мяу» он короче такта логики (100 мс, Balance.LOGIC_HZ): пианино с задержкой 0,1 с
+## между ними поют все. Раньше было 400 мс, и «Джингл белс» терял половину нот.
 const GAP_MS: Dictionary = {
 	"swarm": 120,
 	"doppel_whisper": 1500,
-	"cat_meow": 400,
+	"cat_meow": 90,
 	"firework_pop": 90,
 	"ski_swish": 110,
 	"gondola_bell": 400,
@@ -45,6 +47,9 @@ const GAP_MS: Dictionary = {
 	"trex_roar": 250,
 	"mix_sneeze": 250,
 }
+## Звук — нота (мяу-пианино, лапа озера, перекличка): промежуток у каждой высоты свой, и
+## аккорд звучит весь.
+const TUNED: Dictionary = {"cat_meow": true}
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
 	"vent_hum": RATE_LOW,
@@ -94,7 +99,7 @@ var _pos_pool: Array[AudioStreamPlayer2D] = []
 var _pos_next: int = 0
 ## Ещё не синтезированные новые звуки (прогрев по одному за кадр).
 var _pending: Array = []
-## Имя → время последнего запуска (мс), для GAP_MS.
+## Имя (у ноты — имя и высота) → время последнего запуска (мс), для GAP_MS.
 var _last_ms: Dictionary = {}
 
 ## Эмиттеры: ручка → {"name", "pos", "db", "pitch"}.
@@ -169,7 +174,7 @@ func _process(delta: float) -> void:
 ## Разовый звук без позиции. Возвращает false, если звук не запущен
 ## (звук выключен, имени нет, не прошёл промежуток GAP_MS).
 func play(name: String, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
-	if not enabled or _pool.is_empty() or not ensure(name) or not _gap_ok(name):
+	if not enabled or _pool.is_empty() or not ensure(name) or not _gap_ok(name, pitch):
 		return false
 	var p: AudioStreamPlayer = _pool[_next]
 	_next = (_next + 1) % _pool.size()
@@ -185,7 +190,7 @@ func play(name: String, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
 func play_at(id: String, pos: Vector2, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
 	if not enabled or _pos_pool.is_empty() or not ensure(id):
 		return false
-	if not in_earshot(pos) or not _gap_ok(id):
+	if not in_earshot(pos) or not _gap_ok(id, pitch):
 		return false
 	var p: AudioStreamPlayer2D = _pos_pool[_pos_next]
 	_pos_next = (_pos_next + 1) % _pos_pool.size()
@@ -357,13 +362,15 @@ func _listener_pos() -> Vector2:
 	return vp.get_canvas_transform().affine_inverse() * (vp.get_visible_rect().size * 0.5)
 
 
-func _gap_ok(id: String) -> bool:
+## Прошёл ли промежуток GAP_MS с прошлого раза. У нот (TUNED) — с прошлой такой же ноты.
+func _gap_ok(id: String, pitch: float) -> bool:
 	if not GAP_MS.has(id):
 		return true
+	var key: String = "%s %d" % [id, roundi(pitch * 100.0)] if TUNED.has(id) else id
 	var now: int = Time.get_ticks_msec()
-	if _last_ms.has(id) and now - int(_last_ms[id]) < int(GAP_MS[id]):
+	if _last_ms.has(key) and now - int(_last_ms[key]) < int(GAP_MS[id]):
 		return false
-	_last_ms[id] = now
+	_last_ms[key] = now
 	return true
 
 
