@@ -133,6 +133,16 @@ fn answer(row: &[&str], step: usize) -> String {
             let item = Item(row[7].parse().unwrap());
             world(row[1]).how_to_get(item, &known(&row[1..7]))
         }
+        "where" => {
+            let item = Item(row[7].parse().unwrap());
+            world(row[1]).ways(item, &known(&row[1..7])).join("|")
+        }
+        "note" => {
+            let world = world("meadow");
+            let item = Item(row[1].parse().unwrap());
+            let steps = item.note().steps.join("|");
+            format!("{}\t{}\t{steps}", world.first_line(item), world.uses(item))
+        }
         "bake" => {
             let bake = BAKES[row[2].parse::<usize>().unwrap()];
             let parts = bake.parts(land(row[1])).into_iter();
@@ -178,7 +188,7 @@ fn main() {
         let row: Vec<&str> = line.split('\t').collect();
         let step = counts.entry(row[0]).or_insert(0);
         let question = match row[0] {
-            "item" => 2,
+            "item" | "note" => 2,
             "tile" | "slope" | "bake" | "paw" | "brew" => 3,
             "open" => 7,
             _ => 8,

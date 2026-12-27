@@ -8,11 +8,12 @@
 
 extern crate alloc;
 
-// Числа, случайность и порядок, как в Godot.
+// Числа, случайность, порядок и слова, как в Godot.
 mod hash;
 pub mod math;
 mod rng;
 pub mod sort;
+mod words;
 
 // Каталог и генерация мира.
 pub mod brew;
