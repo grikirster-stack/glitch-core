@@ -65,6 +65,11 @@ impl GameWorld {
             || self.known().has_blueprint(Item::SPORE_BED)
     }
 
+    /// Удержание уже объявляли. Повторный запуск ядра этап цели не меняет.
+    pub fn reached_hold(&self) -> bool {
+        self.tally("objective_stage") >= LAST
+    }
+
     /// До какого этапа игрок дошёл.
     fn reached(&self) -> i64 {
         // Чертёж с терминала — любой, кроме тех двух, с которыми начинают.

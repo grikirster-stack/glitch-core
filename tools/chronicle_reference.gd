@@ -100,7 +100,8 @@ func _happen() -> Array:
 		["knock", cat, "", 1],
 		["letter", "", letters[_rng.randi_range(0, letters.size() - 1)], 1],
 		["grove", "", "", _rng.randi_range(1, 8) * 10 + _rng.randi_range(1, 4)],
-	][_rng.randi_range(0, 10)]
+		["seed", cat, "", 1],
+	][_rng.randi_range(0, 11)]
 	_chronicle.note(event[0], event[1], event[2], event[3])
 	return event
 

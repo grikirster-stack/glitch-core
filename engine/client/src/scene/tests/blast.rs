@@ -61,9 +61,11 @@ fn a_charge_tells_how_to_light_it_and_how_long_is_left() {
 
 #[test]
 fn a_blast_flashes_and_shakes_but_spares_tired_eyes() {
-    for dim in [false, true] {
+    for tired in [false, true] {
         let mut scene = terrace();
-        scene.sparks.dim = dim;
+        let mut profile = Profile::read(&ConfigFile::default());
+        profile.less_glitch = tired;
+        scene.obey(&profile);
         place(&mut scene, AT);
         scene.step(|a| a == Action::Use, Press::default());
         live(&mut scene, 2.9);
@@ -71,7 +73,7 @@ fn a_blast_flashes_and_shakes_but_spares_tired_eyes() {
         scene.cues.clear();
         let hp = scene.world.hero.hp;
         live(&mut scene, 0.15);
-        assert!(scene.shake > 0. && scene.flash == 0.);
+        assert_eq!((scene.shake > 0., scene.flash), (!tired, 0.));
         assert_eq!(scene.world.hero.hp, hp);
         let thunder = scene.cues.iter().filter(|cue| cue.sound == Sound::Blast);
         assert_eq!(thunder.count(), 1);
@@ -79,6 +81,9 @@ fn a_blast_flashes_and_shakes_but_spares_tired_eyes() {
         let view = scene.frame();
         scene.sparks.draw(&mut canvas, &scene.world, view);
         let flash = |draw: &&Draw| matches!(draw, Draw::Circle { radius, .. } if *radius > 30.);
-        assert_eq!(canvas.list.iter().filter(flash).count(), usize::from(!dim));
+        assert_eq!(
+            canvas.list.iter().filter(flash).count(),
+            usize::from(!tired)
+        );
     }
 }

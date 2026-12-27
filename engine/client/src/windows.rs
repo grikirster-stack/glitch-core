@@ -383,6 +383,7 @@ pub fn run(
     device: Device,
     limit: Option<i32>,
     minutes: Option<i32>,
+    less_glitch: bool,
 ) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
@@ -390,7 +391,10 @@ pub fn run(
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }
-    app = app.with_rentals(limit, minutes).at_last_world();
+    app = app
+        .with_rentals(limit, minutes)
+        .with_less_glitch(less_glitch)
+        .at_last_world();
     if let Some(path) = file {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         app.receive(&std::fs::read(&path)?, &name);

@@ -21962,6 +21962,7 @@ msgid "Тень снова пришла на чай. Впервые она не 
 msgstr "La sombra volvió a tomar el té. Por primera vez no me imitó. ¡Me acercó una silla!"
 
 #: scripts/ui/meeting_place.gd
+#: scripts/world/knock.gd
 msgid "Точка сбора"
 msgstr "Punto de encuentro"
 
@@ -24518,6 +24519,16 @@ msgstr "Llegó un paquete al almacén: %s. Carga %d/%d."
 #: scripts/world/cargo_buy.gd
 msgid "Посылка пришла: %s. В сундуки влезло не всё — остальное у тебя"
 msgstr "Llegó un paquete: %s. No todo cupo en los cofres: el resto lo tienes tú"
+
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко"
+msgstr "Se plantó una semilla en el mundo nuevo"
+
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко — %s"
+msgstr "Se plantó una semilla en el mundo nuevo: %s"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
@@ -27276,6 +27287,10 @@ msgid "Днём внизу спят. Позвони вечером — отзо�
 msgstr "De día, abajo duermen. ¡Toca al anochecer y responderán!"
 
 #: scripts/world/knock.gd
+msgid "Загляни в телескоп Звёздочки"
+msgstr "Mira por el telescopio de Estrellita"
+
+#: scripts/world/knock.gd
 msgid "Загляни под колокольчик"
 msgstr "Mira bajo la campanita"
 
@@ -27291,6 +27306,11 @@ msgstr "¡Clanc! Son los tubos de la forja, que se enfrían; te lo dice un maest
 #: scripts/world/knock.gd
 msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
 msgstr "La campanita del Gran Árbol sonó sola: dos toques cortos y uno largo. ¡Alguien llama desde abajo!"
+
+#. карточка «Сейчас»: вокруг нового мира в телескопе горят семь огоньков; {name} — имя рощи: «Лу-лу»
+#: scripts/world/knock.gd
+msgid "Коснись огоньков и лети к роще «{name}»"
+msgstr "Toca las luces y vuela a la arboleda «{name}»"
 
 #: scripts/world/knock.gd
 msgid "Красный луч — будет красный цветок"
@@ -27342,6 +27362,10 @@ msgstr "¡Te ha oído! Pregunta en Murgrad quién es: los gatitos llevan mucho t
 #: scripts/world/knock.gd
 msgid "Ответь на стук"
 msgstr "Responde a la llamada"
+
+#: scripts/world/knock.gd
+msgid "Открой карту в котолёте"
+msgstr "Abre el mapa en el gatocóptero"
 
 #: scripts/world/knock.gd
 msgid "Отнеси лепесток к озеру"
@@ -28315,6 +28339,11 @@ msgstr "¿Quién responderá?"
 #: scripts/world/roll_call.gd
 msgid "Мур, {who}!"
 msgstr "¡Mrr, {who}!"
+
+#. Первая семёрка зовёт в новый мир; {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
+#: scripts/world/roll_call.gd
+msgid "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."
+msgstr "¡Te esperamos en la arboleda «{name}»! Mira por el telescopio de noche, toca nuestras luces y vuela."
 
 #. {n} — сколько котиков Первой семёрки отозвалось на сигнал, от 1 до 6
 #: scripts/world/roll_call.gd

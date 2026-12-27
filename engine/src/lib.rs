@@ -58,6 +58,7 @@ pub mod elytra;
 pub mod firework;
 pub mod flora;
 pub mod fog;
+pub mod glitch;
 pub mod globe;
 pub mod glow;
 pub mod graves;

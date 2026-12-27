@@ -11,6 +11,9 @@ extends RefCounted
 ## Отозвались все семеро, а у лапы из озера поют семь голосов (StarEchoSong) — огоньки замолкают, и первым,
 ## сам, запевает тот, кто до сих пор только повторял: имя твоей рощи. «А кто восьмой?» — имя твоего котика.
 ##
+## Песню услышали — открыта дорога в новый мир (road_open): туда летят из телескопа (MeetingPlace, глава 5).
+## Зовут на прощание огоньки (invite_line), а вечером — карточка «Сейчас» (Knock).
+##
 ## Здесь правила и слова. Звук и рисунок у ядра — RollCallFx, огоньки на небе — телескоп (TelescopeView), у
 ## письма — журнал. Письма помнит Tech, имена — Game.star_song, ушёл ли сигнал — Game.signal_sends, а своё
 ## число одно: кого уже слышали (Game.signal_heard). По нему к ядру зовёт карточка «Сейчас» (call_card) —
@@ -30,6 +33,8 @@ const COLOR: Color = Color(1.0, 0.92, 0.62)
 # Строка ленты — не длиннее 140 знаков и без разгадки, пока не сложены письма (сценарий roll_call).
 const GREENY_SAYS: String = "Бип! Я понял, что передать: «Я здесь, отзовись!»"   # i18n: таблица
 const INVITE: String = "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."   # i18n: таблица
+# TRANSLATORS: Первая семёрка зовёт в новый мир; {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
+const FLY: String = "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."   # i18n: таблица
 const NOBODY: String = "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"   # i18n: таблица
 # TRANSLATORS: то же на сервере, который живёт в одном краю: письма приносит облёт планеты
 const NOBODY_LAP: String = "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"   # i18n: таблица
@@ -140,6 +145,11 @@ static func heard_song() -> bool:
 	return (Game.signal_heard & (ALL | SANG)) == (ALL | SANG) and gathered()
 
 
+## Открыта ли дорога в новый мир (глава 5): его песню слышали. Пока туда летают только в одиночной игре.
+static func road_open() -> bool:
+	return not Net.is_online() and not Net.dedicated and enabled() and heard_song()
+
+
 # ------------------------------------------------------------------ КТО ОТЗОВЁТСЯ ВПЕРВЫЕ
 
 ## Кого на сигнал ещё не слышали: биты мест круга, а SANG — котёнок запоёт первым, сам.
@@ -222,10 +232,12 @@ static func line(bits: int) -> String:
 
 ## «Лу-лу!» — слоги словами каталога: получатель споёт имя на своём языке.
 static func sings_line(tune: Array[int]) -> String:
-	var parts: Array = []
-	for mask in tune:
-		parts.append(Tr.word(StarEchoSong.SYLLABLES[Herbarium.ORDER.find(mask)], not parts.is_empty()))
-	return Tr.pack(SINGS, {"name": Tr.join(parts, "-")})
+	return Tr.pack(SINGS, {"name": StarEchoSong.packed(tune)})
+
+
+## Огоньки улетают и зовут за собой: к телескопу, а спел котёнок — сразу к роще. tune — его песня.
+static func invite_line(tune: Array[int]) -> String:
+	return Tr.pack(FLY, {"name": StarEchoSong.packed(tune)}) if not tune.is_empty() and road_open() else INVITE
 
 
 static func eighth_line() -> String:

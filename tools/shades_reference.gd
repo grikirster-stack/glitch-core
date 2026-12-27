@@ -41,6 +41,7 @@ func _run() -> void:
 	var style: GDScript = load("res://scripts/world/biome_style.gd")
 	var avatar: GDScript = Recorder.open("res://scripts/core/avatar.gd")
 	var shadow: GDScript = Recorder.open("res://scripts/core/ground_shadow.gd")
+	var glitch: GDScript = load("res://scripts/ui/glitch_calm.gd")
 	var script: GDScript = Recorder.open_node("res://scripts/entities/phantom.gd", {
 		"GroundShadow.draw(self,": "ground.call(Pen.pen,",
 		"Avatar.draw(self,": "cat.call(Pen.pen,",
@@ -98,9 +99,13 @@ func _run() -> void:
 			canvas.out.put_float(value)
 		for value: float in [shade.jitter, shade.hp / shade.max_hp, walk, breath, speed]:
 			canvas.out.put_double(value)
-		canvas.draw_set_transform(Vector2.ZERO)
-		shade._draw()
-		canvas.end_list()
+		# В одной и той же позе при обычном и при неподвижном расслоении.
+		for calm: bool in [false, true]:
+			glitch.set_calm(calm)
+			canvas.draw_set_transform(Vector2.ZERO)
+			shade._draw()
+			canvas.end_list()
+		glitch.set_calm(false)
 		if shade.loot_fish > 0:
 			shade._paint_signs()
 			canvas.end_list()

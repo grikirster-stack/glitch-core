@@ -95,6 +95,7 @@ enum Button {
     Sound,
     Fatigue,
     Marks,
+    Calm,
     Steps,
     /// Клавиша действия из [`ACTIONS`].
     Key(usize),
@@ -148,7 +149,7 @@ static DESK: Sizes = Sizes {
 
 static THUMBS: Sizes = Sizes {
     big: 2,
-    wide: 340,
+    wide: 360,
     tall: 46,
     gap: 12,
     card: 50,
@@ -333,6 +334,7 @@ impl Scene {
                 let marks = !self.color_marks;
                 return set("color_marks", Variant::Bool(marks));
             }
+            Button::Calm => return set("less_glitch", Variant::Bool(!self.less_glitch)),
             Button::Steps => {
                 let steps = !self.world.traits.auto_step;
                 return set("auto_step", Variant::Bool(steps));
@@ -408,7 +410,11 @@ impl Scene {
         self.keys = profile.keys;
         self.sound = profile.sound;
         self.color_marks = profile.color_marks;
-        self.statue_calm = profile.less_glitch;
+        if profile.less_glitch && !self.less_glitch {
+            self.shake = 0.;
+            self.stop_glitch();
+        }
+        self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.statue_chest = profile.chest;
         self.world.tires = profile.fatigue;
@@ -553,6 +559,10 @@ impl Scene {
             (
                 Button::Marks,
                 format!("Знаки цвета на лучах: {}", yes(self.color_marks)),
+            ),
+            (
+                Button::Calm,
+                format!("Меньше глитча и мерцания: {}", yes(self.less_glitch)),
             ),
         ];
         if self.phone {

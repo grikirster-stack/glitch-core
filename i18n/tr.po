@@ -21962,6 +21962,7 @@ msgid "Тень снова пришла на чай. Впервые она не 
 msgstr "Gölge yine çaya geldi. İlk kez beni taklit etmedi. Bana bir sandalye çekti!"
 
 #: scripts/ui/meeting_place.gd
+#: scripts/world/knock.gd
 msgid "Точка сбора"
 msgstr "Buluşma yeri"
 
@@ -24518,6 +24519,16 @@ msgstr "Depoya paket geldi: %s. Yük %d/%d."
 #: scripts/world/cargo_buy.gd
 msgid "Посылка пришла: %s. В сундуки влезло не всё — остальное у тебя"
 msgstr "Paket geldi: %s. Sandıklara hepsi sığmadı — kalanı sende"
+
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко"
+msgstr "Yeni dünyaya bir tohum ekildi"
+
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко — %s"
+msgstr "Yeni dünyaya bir tohum ekildi — %s"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
@@ -27276,6 +27287,10 @@ msgid "Днём внизу спят. Позвони вечером — отзо�
 msgstr "Gündüz aşağıda uyurlar. Akşam çal, cevap verirler!"
 
 #: scripts/world/knock.gd
+msgid "Загляни в телескоп Звёздочки"
+msgstr "Yıldızcık'ın teleskobuna bak"
+
+#: scripts/world/knock.gd
 msgid "Загляни под колокольчик"
 msgstr "Zilin altına bak"
 
@@ -27291,6 +27306,11 @@ msgstr "Çın! Demirhanenin boruları soğuyor, usta sözü. Gerçi… borular m
 #: scripts/world/knock.gd
 msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
 msgstr "Büyük Ağaç'taki zil kendi kendine çaldı: iki kısa, bir uzun. Aşağıdan biri tıklıyor!"
+
+#. карточка «Сейчас»: вокруг нового мира в телескопе горят семь огоньков; {name} — имя рощи: «Лу-лу»
+#: scripts/world/knock.gd
+msgid "Коснись огоньков и лети к роще «{name}»"
+msgstr "Işıklara dokun ve “{name}” korusuna uç"
 
 #: scripts/world/knock.gd
 msgid "Красный луч — будет красный цветок"
@@ -27342,6 +27362,10 @@ msgstr "Seni duydu! Murgrad'da kim olduğunu sor: kediler uzun zamandır tahmin 
 #: scripts/world/knock.gd
 msgid "Ответь на стук"
 msgstr "Tıklamaya cevap ver"
+
+#: scripts/world/knock.gd
+msgid "Открой карту в котолёте"
+msgstr "Kedikopterdeki haritayı aç"
 
 #: scripts/world/knock.gd
 msgid "Отнеси лепесток к озеру"
@@ -28315,6 +28339,11 @@ msgstr "Kim cevap verecek?"
 #: scripts/world/roll_call.gd
 msgid "Мур, {who}!"
 msgstr "Mır, {who}!"
+
+#. Первая семёрка зовёт в новый мир; {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
+#: scripts/world/roll_call.gd
+msgid "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."
+msgstr "Seni “{name}” korusunda bekliyoruz! Gece teleskoptan bak, ışıklarımıza dokun ve uç."
 
 #. {n} — сколько котиков Первой семёрки отозвалось на сигнал, от 1 до 6
 #: scripts/world/roll_call.gd
