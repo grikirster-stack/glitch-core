@@ -5,6 +5,9 @@ const Clearing = preload("res://scripts/ui/meeting_clearing.gd")
 const AnswerSky = preload("res://scripts/ui/answer_sky.gd")
 const LANDING := 2.2
 const BED := -1
+## Посадили, и цветок допел — столько секунд тихо: дочитать «Вдруг кто-то тоже ищет нас?» А потом снизу отвечают сами,
+## даже если с котёнком не петь: раньше тот, кто уходил сразу, последних слов главы не слышал.
+const HUSH := 6.0
 # i18n: таблица
 # TRANSLATORS: Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 const LINES: Array[String] = [
@@ -31,6 +34,7 @@ var _planted := false
 var _duet := false
 var _since_song := 0.0
 var knocks := 0
+var _answered := false
 
 
 func _init() -> void:
@@ -72,7 +76,7 @@ func _mask() -> int:
 func _sing(mask: int, together: bool = false) -> void:
 	_duet = together
 	knocks = 0
-	_since_song = -0.75
+	_since_song = -0.75 if together else -HUSH
 	_notes = Game.star_song.tune(mask)
 	_beat = 0.0
 
@@ -93,7 +97,7 @@ func tick(delta: float) -> void:
 			Sfx.play("knock_purr", -4.0)
 	clearing.reply = maxf(0.0, clearing.reply - delta)
 	clearing.voice = maxf(0.0, clearing.voice - delta)
-	if _duet and _notes.is_empty():
+	if _notes.is_empty() and (_duet or _planted and not _answered and _arrived and spot == BED):
 		_listen(delta)
 	if not _notes.is_empty():
 		_beat -= delta
@@ -116,6 +120,7 @@ func _listen(delta: float) -> void:
 		return
 	var long_note: bool = KnockFx.CALL[knocks][2]
 	knocks += 1
+	_answered = _answered or knocks == KnockFx.CALL.size()
 	clearing.reply = KnockFx.FADE_LONG if long_note else KnockFx.FADE_SHORT
 	Sfx.play("knock_purr" if long_note else "knock_deep", -2.0)
 

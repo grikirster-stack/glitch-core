@@ -252,6 +252,16 @@ var _await_snapshot: bool = false
 var _last_cd_sec: int = -1
 ## Этот полёт начал хост (мы клиент): мир меняет только кадр TRAVEL.
 var _client_flight: bool = false
+## Клиент: полёт идёт, а кадра TRAVEL ещё нет — новый край хозяин строит сам, и на слабом устройстве это дольше, чем
+## летит котолёт. Ждём среди звёзд: раньше друг «садился» в прежнем краю, и связь с хозяином рвалась.
+var _awaits_world: bool = false
+## Клиент: котолёт улетел без этого котика (вселенная, облёт). Экрана полёта он не видит, о посадке не слышит.
+var _left_behind: bool = false
+## Клиент: который полёт уже идёт или был (state_dict, "fn") — тот же второй раз не начинаем. И сколько в нём пролетели:
+## снимок нового края несёт котолёт из файла и полёт стирает (load_state), а долететь надо (_on_snapshot_after_travel).
+## Раньше гость сидел среди звёзд дважды, и второй раз экран звал не туда: «Летим в «Мурград»…» по дороге в «Снег».
+var _flight_no: int = -1
+var _flown: float = 0.0
 
 
 func _ready() -> void:
@@ -347,6 +357,8 @@ func reset_world() -> void:
 	_link_title = ""
 	_swapped = false
 	_await_snapshot = false
+	_awaits_world = false
+	_left_behind = false
 	_sync_rocket_node()
 	changed.emit()
 
@@ -427,7 +439,10 @@ func _client_process(delta: float) -> void:
 		_beep_second()
 	if flight >= 0.0:
 		flight += delta
-		if flight >= FLIGHT_TIME and not _await_snapshot:
+		_flown = flight
+		if _awaits_world:
+			flight = minf(flight, SWAP_AT - 0.01)   # чуть раньше смены мира: строка ещё называет край, куда летим
+		elif flight >= FLIGHT_TIME and not _await_snapshot:
 			flight = -1.0
 			_landed()
 
@@ -1490,6 +1505,10 @@ func _landed() -> void:
 	var p = Game.player
 	if p != null and is_instance_valid(p):
 		p.invuln = maxf(float(p.invuln), 3.0)
+	if _left_behind:
+		_left_behind = false
+		changed.emit()
+		return
 	if planet_locked():
 		# Облёт: тот же край и та же площадка — про новый мир и одёжку говорить нечего.
 		if rides_local():
@@ -1546,7 +1565,7 @@ func rides_local() -> bool:
 ## Виден ли своему игроку экран полёта: в перелёте — всем, на облёте и в рейсе созвездия —
 ## только экипажу (он в кабине, а после кадра TRAVEL — в пути к серверу соседнего мира).
 func sees_flight() -> bool:
-	if flight < 0.0:
+	if flight < 0.0 or _left_behind:
 		return false
 	if links_mode() or _link_title != "":
 		return rides_local() or not _hop.is_empty() or _await_snapshot
@@ -1895,6 +1914,7 @@ func travel(to: String) -> bool:
 		Net.session["seed"] = World.world_seed
 		Net.session["biome"] = to
 		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(World.world_seed, to))
+		Net.wait_travellers()   # кто строит край дольше нас, того дождёмся
 	print("КОТОЛЁТ: %s → %s, сид %d, %s" % [from, to, World.world_seed, "из слота" if loaded else "новый мир"])
 	changed.emit()
 	return true
@@ -3032,6 +3052,8 @@ func _begin_hop() -> void:
 	if flight < 0.0:
 		flight = SWAP_AT
 	_await_snapshot = true
+	_awaits_world = false
+	_left_behind = false
 	_take_heroes_out()
 	Save.close_windows()
 	Net.hopping = true
@@ -3126,6 +3148,7 @@ func _on_session_started() -> void:
 		visited.append(to)
 	reset_world_keep_global()
 	flight = maxf(fl_keep, SWAP_AT)
+	_flown = flight
 	_client_flight = true
 	_await_snapshot = true
 	Net.patient_peers(true)
@@ -3295,10 +3318,17 @@ func apply_state(d: Dictionary) -> void:
 	port = bool(d.get("pt", false))
 	hold.mine_from(d.get("hd", {}))
 	var fl: bool = bool(d.get("fl", false))
-	if fl and flight < 0.0:
+	var no: int = int(d.get("fn", 0))
+	if not fl:
+		_awaits_world = false
+	elif flight < 0.0 and no != _flight_no:
+		_flight_no = no
 		flight = 0.0
+		_flown = 0.0
 		countdown = -1.0
 		_client_flight = true
+		_awaits_world = not bool(d.get("lk", false)) and not links_mode()   # облёт и рейс к соседу мир не меняют
+		_left_behind = not rides_local()
 		_link_title = dest_name(target_biome()) if is_link(target_biome()) else ""
 		Net.patient_peers(true)
 	aboard_n = int(d.get("ab", 0))
@@ -3358,6 +3388,7 @@ func _on_travel(sender: int, payload: PackedByteArray) -> void:
 		visited.append(to)
 	reset_world_keep_global()
 	flight = maxf(fl_keep, SWAP_AT)
+	_flown = flight
 	Net.session["seed"] = sd
 	Net.session["biome"] = to
 	_await_snapshot = true
@@ -3375,6 +3406,8 @@ func _on_snapshot_after_travel() -> void:
 		p.global_position = rocket.door_pos() + Vector2(0.0, 4.0)
 		p.vel = Vector2.ZERO
 	if _arrive.is_empty():
+		_client_flight = true
+		flight = maxf(_flown, SWAP_AT)   # мир новый — осталось сесть
 		return
 	# Рейс созвездия: снимок мира соседа получен — это и есть посадка (полёт в том мире не идёт).
 	var a: Dictionary = _arrive

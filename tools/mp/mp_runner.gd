@@ -38,7 +38,7 @@ const HOME_ONLY: Array = [
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
 	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
 	"mp_yard_neighbour", "mp_yard_play", "mp_knock", "mp_knock_server", "mp_roll_call", "mp_roll_call_server",
-	"mp_paw", "mp_paw_server", "mp_home_grove", "mp_story", "mp_story_server"]
+	"mp_paw", "mp_paw_server", "mp_home_grove", "mp_story", "mp_story_server", "mp_slow_flight"]
 ## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
 const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]
 
@@ -61,6 +61,8 @@ const MP_REGISTRY: Dictionary = {
 	"mp_dedicated": {"file": "mp_dedicated.gd", "title": "сеть: выделенный сервер", "clients": 2,
 		"dedicated": true,
 		"desc": "хост --server без своего героя: у клиентов нет его марионетки и строки в лобби, он не цель фантомам и не занимает места; директор теней считает от игрока, а не от него: эхо выходит у клиента и идёт к клиенту, путь к клетке над миром не ищется, награду за налёт получает игрок; оба клиента видят друг друга; котолёт летает только над своей планетой: один в кабине видит звёзды и получает рыбок, второй остаётся на земле, мир и площадка те же"},
+	"mp_slow_flight": {"file": "mp_slow_flight.gd", "title": "сеть: перелёт со слабого устройства", "clients": 1, "timeout_ms": 240000,
+		"desc": "хозяин строит новый край 12 с — друг ждёт среди звёзд, посадка у него одна и уже в «Снегу», тревоги о связи в ленте нет; друг строит край 12 с, а хозяин уже сел — его не отключают, снимок он получает и видит блок хозяина; все на месте — связь снова обычная; котолёт улетел без котика (вселенная) — экрана полёта у него нет"},
 	"mp_rocket": {"file": "mp_rocket.gd", "title": "сеть: котолёт и перелёт", "clients": 1, "timeout_ms": 150000,
 		"desc": "хост строит котолёт и садится; у клиента котолёт и «на борту 1 из 2», красная кнопка клиента — ответ хоста «На борту 1 из 2 — ждём: …» уведомлением герою (строка Tr.pack); клиент садится, кнопка — отсчёт, полёт; TRAVEL — у клиента мир «Снега» по тому же сиду, котолёт, рюкзак на месте, дельты мира идут"},
 	"mp_universe": {"file": "mp_universe.gd", "title": "сеть: вселенная — процесс на биом", "clients": 1,
@@ -453,6 +455,7 @@ static func mp_names() -> Array:
 const MP_SECONDS: Dictionary = {
 	"mp_chat": 68,
 	"mp_slow_join": 60,
+	"mp_slow_flight": 75,
 	"mp_keeper": 47,
 	"mp_workshop": 45,
 	"mp_lapse": 44,
