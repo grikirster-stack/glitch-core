@@ -1631,7 +1631,7 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 перед снятием. Если при восстановлении место заняла другая постройка,
 ряд остаётся в истории целиком. Команда
 `python3 -B tools/engine_check.py editor_furniture` воспроизводит
-[действия мастерской](../tools/editor_furniture_reference.gd) и
+[действия мастерской](../tools/editor_furniture_reference.gd) на трёх сидах и
 [сверяет](examples/verify_editor_furniture.rs) записи построек, слои
 карты, счётчики и историю.
 

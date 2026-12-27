@@ -95,6 +95,14 @@ impl GameWorld {
         if b.kind == Machine::Pylon || is_waiting(b.kind) || b.kind.item().is_none() {
             return Err("Ластик пока не снимает эту постройку.");
         }
+        // Ноша в пути не входит в запись постройки. Не теряем её
+        // при отмене и не выдаём второй раз после восстановления.
+        if self
+            .workplace(i)
+            .is_some_and(|p| !p.cargo().is_empty() || p.has_catch())
+        {
+            return Err("Дай работнику отнести ношу.");
+        }
         Ok(())
     }
 
@@ -104,7 +112,11 @@ impl GameWorld {
         self.check_eraser(i)?;
         // Как при разборе лапами, работник уходит на свободное место
         // или в очередь. Не сохраняем его ещё и внутри снятой постройки.
-        if self.workplace(i).is_some() {
+        if self.bench(i).is_some() {
+            // Снимаем обещание с заказа, оставляя припасы в снимке.
+            self.drop_craft(i);
+            self.rehome_worker(i);
+        } else if self.workplace(i).is_some() {
             let before = self.drops.list.len();
             self.clear_place(i);
             self.drops.list.truncate(before);

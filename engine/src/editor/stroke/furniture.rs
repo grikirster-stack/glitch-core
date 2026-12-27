@@ -1,7 +1,7 @@
 //! Кисть с постройкой и поворот по нажатию (`MapEditor.place_item`, `turn`).
-use super::{Draft, History, Step};
+use super::{cell, index, Draft, History, Layer, Step};
 use crate::{
-    catalog::Machine,
+    catalog::{Machine, Tile},
     godot::Variant,
     terrain::{HEIGHT, WIDTH},
     world::{Denial, GameWorld},
@@ -40,7 +40,7 @@ impl History {
         let kind = world.buildings[i].kind;
         let from = world.beams.placed()[i].dir;
         if let Err(why) = world.turn(i) {
-            self.turn_note = Some(denial(kind, why));
+            self.turn_note = Some(turn_denial(kind, why));
         }
         let to = world.beams.placed()[i].dir;
         if to != from {
@@ -81,7 +81,7 @@ impl Draft {
                 if b.turns() {
                     let current = b.kind;
                     if let Err(why) = world.turn(i) {
-                        self.deny(denial(current, why));
+                        self.deny(turn_denial(current, why));
                     }
                 } else {
                     self.deny("Занято");
@@ -132,15 +132,40 @@ impl Step {
         } else {
             (&self.removed, &self.added)
         };
+        // На прогулке можно занять освободившуюся клетку и простой
+        // плиткой. Не заделываем постройку в камень в обоих направлениях.
+        let solid = |tile: Tile| tile != Tile::AIR && !tile.is_liquid();
+        let leaving = |at| gone.iter().any(|g| g.cell == at);
+        for change in &self.tiles {
+            let (to, from) = if undo {
+                (change.before, change.after)
+            } else {
+                (change.after, change.before)
+            };
+            if to.tile != from.tile && solid(to.tile) {
+                let at = cell(change.index);
+                if world.building_at(at).is_some() && !leaving(at) {
+                    return false;
+                }
+            }
+        }
         gone.iter().all(|b| {
             world.building_at(b.cell).is_some_and(|i| {
                 world.buildings[i].kind == b.kind
                     && world.buildings[i].placement == b.placement
                     && world.check_eraser(i).is_ok()
             })
-        }) && born
-            .iter()
-            .all(|b| world.building_at(b.cell).is_none() || gone.iter().any(|g| g.cell == b.cell))
+        }) && born.iter().all(|b| {
+            let target = self
+                .tiles
+                .iter()
+                .find(|t| t.index == index(b.cell))
+                .map_or_else(
+                    || Layer::at(world, b.cell),
+                    |t| if undo { t.before } else { t.after },
+                );
+            !solid(target.tile) && (world.building_at(b.cell).is_none() || leaving(b.cell))
+        })
     }
 
     pub(super) fn apply_turn(&self, world: &mut GameWorld, undo: bool) {
@@ -154,6 +179,13 @@ impl Step {
             }
         }
     }
+}
+
+fn turn_denial(kind: Machine, why: Denial) -> &'static str {
+    if matches!((kind, why), (Machine::Hoop, Denial::Cramped)) {
+        return "Кольцу некуда повернуться: с той стороны наверху занято";
+    }
+    denial(kind, why)
 }
 
 fn denial(kind: Machine, why: Denial) -> &'static str {

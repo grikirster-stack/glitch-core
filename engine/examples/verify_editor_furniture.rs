@@ -16,14 +16,22 @@ use mur_glitch_core::{
 use std::collections::BTreeSet;
 
 fn main() {
-    use Variant::{Bool, Int};
-
     let path = std::env::args_os()
         .nth(1)
         .expect("Укажите файл editor_furniture.bin");
     let bytes = std::fs::read(path).expect("Не удалось прочитать эталон");
     let dump = Variant::decode(&bytes).expect("Не удалось разобрать эталон");
-    let seed = dump.get("seed").unwrap().as_int().unwrap();
+    let runs = dump.as_array().unwrap();
+    let seeds = [31337, 4242, 12345];
+    assert_eq!(runs.len(), seeds.len());
+    for (run, seed) in runs.iter().zip(seeds) {
+        assert_eq!(run.get("seed").unwrap().as_int(), Some(seed));
+        check_world(run, seed);
+    }
+}
+
+fn check_world(dump: &Variant, seed: i64) {
+    use Variant::{Bool, Int};
     let y = i32::try_from(dump.get("y").unwrap().as_int().unwrap()).unwrap();
     let at = |x: i64| Cell {
         x: i32::try_from(x).unwrap(),
@@ -46,7 +54,7 @@ fn main() {
     for (i, step) in steps.iter().enumerate() {
         let (name, args) = step.list("op").split_first().expect("Нет команды");
         let op = name.as_str().unwrap();
-        let title = format!("Шаг {i}, {op} {args:?}");
+        let title = format!("Сид {seed}, шаг {i}, {op} {args:?}");
         match (op, args) {
             ("to", [Int(id), Int(x), Int(size), Bool(erase), Bool(fresh)]) => {
                 let brush = Brush::Item(Item(u16::try_from(*id).unwrap()));
@@ -129,7 +137,7 @@ fn main() {
     }
     assert!(history.erased > 0 && turns > 0);
     println!(
-        "Постройки: шагов {}, поставлено {}, стёрто {}, поворотов {turns}",
+        "Постройки, сид {seed}: шагов {}, поставлено {}, стёрто {}, поворотов {turns}",
         steps.len(),
         history.painted,
         history.erased

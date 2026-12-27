@@ -185,6 +185,54 @@ fn erasing_the_only_basket_and_restoring_it_keeps_one_worker() {
 }
 
 #[test]
+fn a_block_and_a_chest_cannot_be_restored_into_each_other_after_a_walk() {
+    let (mut w, tools, mut h) = workshop(Item::CHEST);
+    let c = at(0);
+    w.build(Machine::Chest, c).unwrap();
+    *slot(&mut w, 0) = Stack::new(Item::STONE, 6);
+    h.stroke_to(&mut w, &tools, c, true, true);
+    assert!(h.finish(&w));
+    w.set_tile(c.x, c.y, Tile::STONE.0);
+    assert!(!h.undo(&mut w));
+    assert!(w.building_at(c).is_none());
+    assert_eq!(w.cells.tile(c.x, c.y), Tile::STONE.0);
+    let mut other = History::default();
+    other.stroke_to(&mut w, &tools, c, true, true);
+    assert!(other.finish(&w));
+    assert!(h.undo(&mut w));
+    assert!(!other.undo(&mut w));
+    assert_eq!(*slot(&mut w, 0), Stack::new(Item::STONE, 6));
+    assert_eq!(w.cells.tile(c.x, c.y), Tile::AIR.0);
+    assert!(h.redo(&mut w));
+    assert!(other.undo(&mut w));
+    assert_eq!(w.cells.tile(c.x, c.y), Tile::STONE.0);
+}
+
+#[test]
+fn a_hoop_cannot_turn_or_turn_back_through_stone() {
+    let (mut w, _, mut h) = workshop(Item::CHEST);
+    let c = at(0);
+    w.build(Machine::Hoop, c).unwrap();
+    let i = w.building_at(c).unwrap();
+    w.set_tile(c.x - 1, c.y - 2, Tile::STONE.0);
+    assert!(h.turn(&mut w, c));
+    assert_eq!(
+        h.take_turn_note(),
+        Some("Кольцу некуда повернуться: с той стороны наверху занято")
+    );
+    assert_eq!((w.beams.placed()[i].dir, h.undo_len()), (0, 0));
+    w.set_tile(c.x - 1, c.y - 2, Tile::AIR.0);
+    assert!(h.turn(&mut w, c));
+    assert_eq!(h.take_turn_note(), None);
+    w.set_tile(c.x + 1, c.y - 3, Tile::STONE.0);
+    assert!(!h.undo(&mut w));
+    assert_eq!((w.beams.placed()[i].dir, h.undo_len()), (1, 1));
+    w.set_tile(c.x + 1, c.y - 3, Tile::AIR.0);
+    assert!(h.undo(&mut w));
+    assert_eq!(w.beams.placed()[i].dir, 0);
+}
+
+#[test]
 fn turning_a_mirror_is_a_separate_step_from_placing_it() {
     let (mut w, tools, mut h) = workshop(Item::MIRROR);
     let dir = |w: &GameWorld| w.beams.placed()[w.building_at(at(0)).unwrap()].dir;
@@ -206,4 +254,56 @@ fn turning_a_mirror_is_a_separate_step_from_placing_it() {
     w.turn(i).unwrap();
     assert!(h.undo(&mut w) && h.redo(&mut w));
     assert_eq!(dir(&w), 1);
+}
+
+#[test]
+fn a_busy_bench_returns_its_ingredients_once_after_redo_undo_and_quick_save() {
+    use mur_glitch_core::world::save;
+
+    let (mut w, tools, mut h) = workshop(Item::WORKBENCH);
+    w.clock.set_clock(2);
+    let c = at(2);
+    w.build(Machine::Chest, at(0)).unwrap();
+    w.build(Machine::Bench, c).unwrap();
+    let i = w.building_at(c).unwrap();
+    let sand = Stack::new(Item::SAND, 2);
+    *slot(&mut w, 0) = sand;
+    w.bag.seen.insert(Item::SAND);
+    w.choose_sample(i, Item::GLASS);
+    assert_eq!(w.hire(center((c.x, c.y))).0, Some(i));
+    for _ in 0..90 {
+        w.step();
+    }
+    assert_eq!(*slot(&mut w, 0), Stack::EMPTY);
+    let check_parts = |w: &GameWorld| {
+        let bench = w.bench(w.building_at(c).unwrap()).unwrap();
+        assert_eq!(bench.numbers().last(), Some(&2));
+        assert!(w.drops.list.is_empty());
+    };
+    check_parts(&w);
+    h.stroke_to(&mut w, &tools, c, true, true);
+    assert!(h.finish(&w));
+    assert!(h.undo(&mut w));
+    check_parts(&w);
+    assert!(h.redo(&mut w));
+    assert!(w.building_at(c).is_none());
+    assert!(h.undo(&mut w));
+    // Сохраняем до первого шага, пока взятый песок ещё у мастера.
+    let file = save::encode(&w.save());
+    let player = Player {
+        hotbar: 6,
+        skills: Skills(0),
+        auto_step: false,
+    };
+    let mut w = GameWorld::open(save::decode(&file).unwrap(), player).unwrap();
+    check_parts(&w);
+    // Снимаем образец, иначе мастер тут же начнёт следующее стекло.
+    let i = w.building_at(c).unwrap();
+    w.choose_sample(i, Item::NONE);
+    for _ in 0..2 {
+        w.step();
+        assert_eq!(*slot(&mut w, 0), sand);
+        assert_eq!(w.bench(i).unwrap().numbers().last(), Some(&0));
+        assert!(w.drops.list.is_empty());
+    }
 }

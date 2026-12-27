@@ -3,7 +3,7 @@ extends SceneTree
 ## героя и возвращает постройки с содержимым, которое было при снятии.
 
 const OUTPUT := "res://engine/target/editor_furniture.bin"
-const SEED := 31337
+const SEEDS := [31337, 4242, 12345]
 const Y := 10
 const WIDTH := 24
 
@@ -30,13 +30,35 @@ func _run() -> void:
 	root.add_child(scene)
 	current_scene = scene
 	_world = root.get_node("World")
+	_save = load("res://scripts/core/save.gd")
+	_palette = load("res://scripts/core/editor_palette.gd")
+	var runs: Array = []
+	for world_seed in SEEDS:
+		_save._clear_world_nodes()
+		_steps = []
+		_record(scene, game, world_seed)
+		if not _ok:
+			quit(1)
+			return
+		runs.append({"seed": world_seed, "y": Y, "steps": _steps})
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
+	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
+	if file == null:
+		printerr("Не удалось создать ", OUTPUT)
+		quit(1)
+		return
+	file.store_buffer(var_to_bytes(runs))
+	var ok := file.get_error() == OK
+	file.close()
+	quit(0 if ok else 1)
+
+
+func _record(scene: Node2D, game: Node, world_seed: int) -> void:
 	_world.blind = true
 	_world.biome = "meadow"
-	_world.generate(SEED)
+	_world.generate(world_seed)
 	_before = _world.machines.size()
-	_save = load("res://scripts/core/save.gd")
 	_drops = _save._item_nodes()
-	_palette = load("res://scripts/core/editor_palette.gd")
 	_ed = load("res://scripts/world/map_editor.gd").new()
 	_ed._fill_quick([])
 	var hero: Node2D = load("res://scripts/entities/player.gd").new()
@@ -51,19 +73,7 @@ func _run() -> void:
 	game.editing = false
 	game.player = null
 	_ed.free()
-	if not _ok:
-		quit(1)
-		return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
-	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
-	if file == null:
-		printerr("Не удалось создать ", OUTPUT)
-		quit(1)
-		return
-	file.store_buffer(var_to_bytes({"seed": SEED, "y": Y, "steps": _steps}))
-	var ok := file.get_error() == OK
-	file.close()
-	quit(0 if ok else 1)
+	hero.free()
 
 
 func _play() -> void:

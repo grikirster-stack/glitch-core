@@ -197,6 +197,9 @@ impl Scene {
     }
 
     pub(crate) fn panel_key(&mut self, key: u8, at: (i32, i32)) {
+        if matches!(key, b'Q' | b'R' | b'E') && self.covered(at) {
+            return;
+        }
         let panel = &mut self.editor.as_mut().unwrap().panel;
         match key {
             b'B' => self.editor_command(Command::Brush),
@@ -206,10 +209,12 @@ impl Scene {
                 panel.cancel();
                 panel.open = !panel.open;
             }
-            b'Q' => {
-                if !self.covered(at) {
-                    self.sample_brush(screen(at));
-                }
+            b'Q' => self.sample_brush(screen(at)),
+            b'R' => {
+                self.turn_furniture(screen(at));
+            }
+            b'E' => {
+                self.use_furniture(screen(at), true);
             }
             0xdb => panel.tools.step_size(-1),
             0xdd => panel.tools.step_size(1),

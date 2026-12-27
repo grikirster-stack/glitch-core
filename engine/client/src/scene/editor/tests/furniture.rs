@@ -140,5 +140,74 @@ fn turning_a_mirror_takes_the_whole_press_even_with_a_stone_brush() {
     assert_eq!(direction(&app), before);
     tap(&mut app, "redo");
     assert_eq!(direction(&app), after);
+    key(&mut app, b'H');
+    for down in [true, false] {
+        app.pointer(SECOND, 320, 150, down);
+    }
+    assert_eq!(direction(&app), after + 1);
+    tap(&mut app, "undo");
+    assert_eq!(direction(&app), after);
+    app.hover(320, 150);
+    key(&mut app, b'R');
+    assert_eq!(direction(&app), after + 1);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn keyboard_and_brush_toggle_a_lever_without_painting_over_it() {
+    let (mut app, dir) = workshop("use-lever", Device::Keys);
+    let at = cell(&app, 320, 150);
+    let world = &mut app.scene.as_mut().unwrap().world;
+    world.build(Machine::Lever, at).unwrap();
+    let i = world.building_at(at).unwrap();
+    let open = |app: &App| {
+        matches!(
+            app.scene.as_ref().unwrap().world.beams.placed()[i].device,
+            mur_glitch_core::beams::Device::Gate { open: true, .. }
+        )
+    };
+    let before = open(&app);
+    app.hover(320, 150);
+    key(&mut app, b'E');
+    assert_ne!(open(&app), before);
+    app.pointer(0, 320, 150, true);
+    app.pointer(0, 380, 150, true);
+    app.pointer(0, 380, 150, false);
+    assert_eq!(open(&app), before);
+    assert_eq!(tile_under(&app, 380, 150), Tile::AIR);
+    assert_eq!(panel_value(&app, "undo"), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_brush_and_a_stationary_hand_open_the_existing_chest() {
+    for (device, hand, name) in [
+        (Device::Keys, false, "click-chest"),
+        (Device::Touch, false, "tap-chest"),
+        (Device::Keys, true, "hand-chest"),
+    ] {
+        let (mut app, dir) = workshop(name, device);
+        let at = cell(&app, 320, 150);
+        app.scene
+            .as_mut()
+            .unwrap()
+            .world
+            .build(Machine::Chest, at)
+            .unwrap();
+        if hand {
+            key(&mut app, b'H');
+        }
+        for down in [true, false] {
+            app.pointer(0, 320, 150, down);
+        }
+        app.advance(100);
+        let scene = app.scene.as_ref().unwrap();
+        assert!(scene.has_window(), "{name}");
+        assert_eq!(scene.world.opened(), scene.world.building_at(at));
+        assert_eq!(scene.editor.as_ref().unwrap().history.undo_len(), 0);
+        assert!(app.back());
+        assert!(app.editing());
+        assert!(app.scene.as_ref().unwrap().world.opened().is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
