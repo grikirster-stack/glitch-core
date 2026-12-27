@@ -17,7 +17,7 @@ func _run() -> void:
 	# Задачек заводного котика и птичьего альбома в ядре ещё нет.
 	for part: String in ["clockwork_task_lines", "bird_album_lines"]:
 		journal.source_code = journal.source_code.replace("out.append_array(%s(id))" % part, "pass")
-	journal.reload()
+	journal.reload(true)   # окно журнала у игры уже есть
 	var page: Control = journal.new()
 	var ui: Node = root.get_node("UI")
 	var notes: GDScript = load("res://scripts/core/item_notes.gd")
