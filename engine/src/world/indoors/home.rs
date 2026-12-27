@@ -109,7 +109,10 @@ impl GameWorld {
         }
         let place = match Trade::of(house) {
             None => "домой",
-            Some(Trade::Hall) => "в ратушу: зал, кабинет и часы в башне",
+            Some(Trade::Hall) => match self.wanted() {
+                Some(ask) => return format!("[E] — в ратушу: поручение города — {ask}"),
+                None => "в ратушу: зал, кабинет и часы в башне",
+            },
             Some(Trade::Bank) => "в банк: кассир пересчитает твои рыбки",
             Some(Trade::Fish) => "в рыбную лавку",
             Some(Trade::Green) => "в зелёную лавку",
@@ -150,8 +153,24 @@ impl GameWorld {
         if self.host_first(Some(place)).is_some() {
             return None;
         }
-        let offer = self.offer_words(thing.kind);
-        Some(offer.unwrap_or_else(|| format!("[E] — {}", deed(thing.kind))))
+        let trade = self.offer_words(thing.kind);
+        let trade = trade.or_else(|| self.hall_words(thing.kind));
+        Some(trade.unwrap_or_else(|| format!("[E] — {}", deed(thing.kind))))
+    }
+
+    /// Подсказка у доски и стола ратуши, пока у города есть поручение.
+    fn hall_words(&self, thing: Fixture) -> Option<String> {
+        match thing {
+            Fixture::Board => {
+                self.errand()?;
+                Some("[E] — почитать, что просит город".into())
+            }
+            Fixture::Desk => {
+                let ask = self.wanted()?;
+                Some(format!("[E] — сдать поручение города: {ask}"))
+            }
+            _ => None,
+        }
     }
 
     /// Тронуть вещь домика. Пустая строка — о том, что вышло, уже сказано.
@@ -159,8 +178,7 @@ impl GameWorld {
         use Fixture::*;
         let words = match thing.kind {
             Counter(_) | Crates => {
-                let door = self.porch().map(|porch| porch.offset(0.0, -super::PORCH));
-                self.buy(thing.kind, door.unwrap_or(self.hero.position));
+                self.buy(thing.kind, self.doorstep());
                 return String::new();
             }
             Bed => {
@@ -184,7 +202,13 @@ impl GameWorld {
             Chair => self.next_tale(&ELDER_TALES),
             Anvil => self.next_tale(&SMITH_TIPS),
             Console => self.next_tale(&GREENIE_LINES),
-            Board => self.next_note(),
+            Board => return self.next_page(),
+            Desk => {
+                if let Some(errand) = self.errand() {
+                    return self.hand_in(errand, self.doorstep());
+                }
+                "Шлёп! На листке — печать ратуши: кошачья лапка."
+            }
             Chart => {
                 if let Some(village) = &self.land.village {
                     let (x, y) = (village.cell.x, village.cell.y);
@@ -241,7 +265,6 @@ impl GameWorld {
                 "Щёлк-щёлк… Не открывается: сейф закрыт на лапку-замок. Тут рыбки всего города!"
             }
             ToyShelf => "На полке кубики, мишка и маленький котолёт. Вжух — полетел!",
-            Desk => "Шлёп! На листке — печать ратуши: кошачья лапка.",
             Flagpole => "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!",
             Seat | Map | Gauge | Button | Telescope => "",
         };
@@ -257,13 +280,25 @@ impl GameWorld {
         tales[visit.tales % tales.len()]
     }
 
-    /// Следующий листок доски ратуши.
-    fn next_note(&mut self) -> &'static str {
+    /// За дверью дома: туда ложится то, чему не нашлось места в рюкзаке.
+    fn doorstep(&self) -> Vec2 {
+        let door = self.porch().map(|porch| porch.offset(0.0, -super::PORCH));
+        door.unwrap_or(self.hero.position)
+    }
+
+    /// Следующий листок доски ратуши. Первым висит поручение города.
+    fn next_page(&mut self) -> String {
+        let errand = self.errand();
         let Some(visit) = &mut self.visit else {
-            return "";
+            return String::new();
         };
+        let page = visit.pages % (HALL_NOTES.len() + usize::from(errand.is_some()));
         visit.pages += 1;
-        HALL_NOTES[(visit.pages - 1) % HALL_NOTES.len()]
+        match errand {
+            Some(errand) if page == 0 => self.errand_words(errand),
+            Some(_) => HALL_NOTES[page - 1].to_owned(),
+            None => HALL_NOTES[page].to_owned(),
+        }
     }
 
     /// Чужая миска. Имя хозяина игра ставит как есть.
