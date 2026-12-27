@@ -1,13 +1,15 @@
 //! Пушок-сосед на крыльце Большого дерева (YardNeighbour._draw).
 use super::{folk, Scene};
 use mur_glitch_core::{
+    beast::Beast,
     canvas::{Canvas, Rect},
-    cat::{self, Look, Mood, Outfit, Stance},
+    cat::{self, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
+    hero,
     math::Vec2,
-    nap,
+    nap, shadow,
     terrain::Biome,
-    world::{Mark, Speech},
+    world::{Mark, Speech, Spell},
     yard::{Neighbour, NAME},
     yard_sign,
 };
@@ -43,13 +45,21 @@ impl Scene {
             0x304b
         });
         let mut pose = folk::pose(friend.facing, 0., friend.breath);
-        if !friend.awake {
-            pose.stance = Stance::Sled;
-        }
-        sketch.move_to(friend.pos);
-        cat::draw(sketch, look, &pose, &Mood::default(), &Outfit::of(biome));
-        if !friend.awake {
-            nap::draw_lids(sketch, look, &pose, true);
+        let outfit = Outfit::of(biome);
+        if let Some(spell) = friend.spell {
+            // Даже задремав, Пушок в чарах мигает стоящим котиком с открытыми глазами.
+            self.draw_spell(sketch, spell, look, friend.pos, &pose, &outfit);
+            // Имя, «z Z» и метка остаются над крыльцом, когда мячик подпрыгивает.
+            sketch.move_to(friend.pos);
+        } else {
+            if !friend.awake {
+                pose.stance = Stance::Sled;
+            }
+            sketch.move_to(friend.pos);
+            cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
+            if !friend.awake {
+                nap::draw_lids(sketch, look, &pose, true);
+            }
         }
         if friend.show_name {
             folk::draw_name(sketch, NAME);
@@ -68,6 +78,34 @@ impl Scene {
             folk::draw_mark(sketch, mark, low, friend.breath);
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Чары склянки на жителе. Тень у куклы есть и тогда, когда сквозь зверя виден котик.
+    pub(super) fn draw_spell(
+        &self,
+        sketch: &mut Canvas,
+        spell: Spell,
+        look: Look,
+        pos: Vec2,
+        pose: &Pose,
+        outfit: &Outfit,
+    ) {
+        let (beast, at) = Beast::enchanted(spell, pos, pose.facing, pose.walk, pose.breath);
+        let grounded = at.y >= pos.y;
+        let space = self.space();
+        sketch.move_to(Vec2::default());
+        if let Some(mut beast) = beast {
+            beast.calm = self.less_glitch;
+            beast.draw_shadow(sketch, &space, at, grounded);
+            beast.draw(sketch, at, look);
+        } else {
+            // У мышки середина ниже, но лапы там же. В прыжке тень ищет землю под мячиком.
+            let center = if grounded { pos } else { at };
+            let feet = center.offset(0., hero::SIZE.y() * 0.5);
+            shadow::draw(sketch, &space, feet, grounded, shadow::CAT);
+            sketch.move_to(at);
+            cat::draw(sketch, look, pose, &Mood::default(), outfit);
+        }
     }
 
     /// Облачко остаётся светлым и ночью, как у жителей Мурграда.

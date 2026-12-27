@@ -9,7 +9,7 @@ use mur_glitch_core::{
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
     sparks::Sparks,
-    world::{GameWorld, Reply},
+    world::{GameWorld, Omen, Reply},
     worldgen::Cell,
 };
 
@@ -195,7 +195,22 @@ impl Scene {
             return;
         }
         let e = self.editor.as_mut().unwrap();
-        if let Some(message) = e.ink_at(&mut self.world, at, &mut self.sparks) {
+        let worker = click && e.panel.tools.brush() == Some(Brush::Worker);
+        let painted = e.history.painted;
+        let (omens, cues) = (self.world.omens.len(), self.world.ear.cues.len());
+        let message = e.ink_at(&mut self.world, at, &mut self.sparks);
+        if worker && e.history.painted != painted {
+            // Следующий шаг мира очистит события. Показываем только новые,
+            // а сохранить место надо и без шага истории.
+            e.dirty = true;
+            for omen in &self.world.omens[omens..] {
+                if let Omen::Puff { at } = *omen {
+                    self.sparks.cloud(at);
+                }
+            }
+            self.cues.extend(self.world.ear.cues.drain(cues..));
+        }
+        if let Some(message) = message {
             self.say(message);
         }
     }
@@ -376,13 +391,14 @@ impl Scene {
             return;
         }
         let erase = e.stroke.map_or(tools.tool() == Tool::Eraser, |s| s.erase);
+        let worker = !erase && tools.brush() == Some(Brush::Worker);
         let flag = !erase && tools.brush() == Some(Brush::Start);
         let seed = tools.brush().and_then(Brush::seed_kind);
         let building = !erase && machine(&self.world, tools.brush());
         let row = e.stroke.and_then(|s| s.row).filter(|_| building);
         let (x, y) = e.camera.cell_at(at);
         let cell @ Cell { x, y } = row.map_or(Cell { x, y }, |row| row.end);
-        let half = if flag || building || !erase && seed.is_some() {
+        let half = if worker || flag || building || !erase && seed.is_some() {
             0
         } else {
             (tools.size() / 2) as i32
@@ -391,7 +407,9 @@ impl Scene {
         let (right, bottom) = to(x + half + 1, y + half + 1);
         // Пока ведут ряд, золотая рамка показывает последнюю клетку.
         // Её занятость относится только к следующему нажатию.
+        let word = worker.then(|| self.world.worker_click_word(cell));
         let edge = if erase
+            || word == Some("")
             || flag && !self.world.start_fits(cell)
             || building && row.is_none() && !self.world.editor_machine_fits(cell)
             || seed.is_some_and(|kind| {
@@ -401,6 +419,9 @@ impl Scene {
         } else {
             0xffdb72
         };
+        if let Some(word) = word {
+            self.draw_worker_brush(canvas, [left, top, right - left, bottom - top], word, edge);
+        }
         canvas.border(
             left - 1,
             top - 1,

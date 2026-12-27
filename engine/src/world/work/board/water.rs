@@ -7,7 +7,7 @@ use crate::{
         fish::{buckets_short, is_crowded, stock},
         petal,
         work::{Cell, GameWorld, Rod, Work},
-        Bud, COLORS,
+        Bud, Building, COLORS,
     },
 };
 use alloc::{format, string::String, vec::Vec};
@@ -109,24 +109,26 @@ impl GameWorld {
 
     pub(super) fn buds_section(&self, buds: &[usize]) -> Section {
         let buds = buds.iter().filter_map(|&i| match &self.buildings[i].work {
-            Work::Bud(bud) => Some((self.buildings[i].cell, bud)),
+            Work::Bud(bud) => Some((&self.buildings[i], bud)),
             _ => None,
         });
-        let buds: Vec<(Cell, &Bud)> = buds.collect();
+        let buds: Vec<(&Building, &Bud)> = buds.collect();
         let open = buds.iter().filter(|(_, bud)| bud.bloom != 0).count();
         let note = if open > 0 {
             format!("раскрылось: {open}")
         } else {
             String::new()
         };
-        let rows = buds.iter().map(|&(cell, bud)| bud_row(bud).at(cell));
+        let rows = buds
+            .iter()
+            .map(|&(building, bud)| bud_row(bud, building.broken).at(building.cell));
         Section::new("ЦВЕТЫ СВЕТА", note, rows.collect())
     }
 }
 
-/// Росток: растёт, ждёт луч или раскрылся. Зовёт, когда луч погас посреди роста и пока хозяин не видел
-/// цветка. Тот, что луча ещё не видел, не зовёт: его только посадили.
-fn bud_row(bud: &Bud) -> Row {
+/// Росток: растёт, ждёт луч, помят или раскрылся. Зовёт, когда луч погас посреди роста, когда его помял
+/// налёт и пока хозяин не видел цветка. Тот, что луча ещё не видел, не зовёт: его только посадили.
+fn bud_row(bud: &Bud, broken: bool) -> Row {
     if bud.bloom != 0 {
         let [color, _] = COLORS[usize::from(bud.bloom)];
         let (words, mark, why) = if bud.seen {
@@ -141,7 +143,10 @@ fn bud_row(bud: &Bud) -> Row {
         };
     }
     let grown = bud.percent();
-    let (words, mark, why) = if bud.lit != 0 {
+    let (words, mark, why) = if broken {
+        let words = "помят налётом: почини камнем".into();
+        (words, Mark::Asks, Some("помят"))
+    } else if bud.lit != 0 {
         let [_, beam] = COLORS[usize::from(bud.lit)];
         let words = format!("растёт под {beam} лучом: {grown} %");
         (words, Mark::Works, None)

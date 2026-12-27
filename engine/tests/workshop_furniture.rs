@@ -307,3 +307,89 @@ fn a_busy_bench_returns_its_ingredients_once_after_redo_undo_and_quick_save() {
         assert!(w.drops.list.is_empty());
     }
 }
+
+#[test]
+fn claiming_an_old_basket_does_not_consume_a_worker_waiting_for_a_new_one() {
+    use mur_glitch_core::world::Work;
+
+    let (mut w, mut tools, mut h) = workshop(Item::WORK_BASKET);
+    let first = at(0);
+    let old = at(4);
+    w.build(Machine::Basket, first).unwrap();
+    w.build(Machine::Basket, old).unwrap();
+    let i = w.building_at(old).unwrap();
+    let Work::Place(place) = &mut w.buildings[i].work else {
+        unreachable!()
+    };
+    place.owner = None;
+    w.sower.nick = "Пушинка".into();
+    tools.pick(&Palette::new(&w.catalog, vec![]), Brush::Worker);
+    let mut draw = |w: &mut GameWorld, cell: Cell, erase| {
+        assert_eq!(h.stroke_to(w, &tools, cell, erase, true), None);
+        assert_eq!(h.finish(w), erase);
+    };
+    draw(&mut w, first, false);
+    let worker = |w: &GameWorld, c| {
+        w.workplace(w.building_at(c).unwrap())
+            .unwrap()
+            .worker
+            .unwrap()
+    };
+    let waiting = worker(&w, first);
+    draw(&mut w, first, true);
+    draw(&mut w, old, false);
+    let claimed = w.workplace(w.building_at(old).unwrap()).unwrap();
+    assert_eq!(claimed.owner, Some(w.uid));
+    assert_eq!(claimed.nick, "Пушинка");
+    assert_ne!(worker(&w, old).name, waiting.name);
+    w.build(Machine::Basket, first).unwrap();
+    assert_eq!(worker(&w, first), waiting);
+}
+
+#[test]
+fn dismissing_the_worker_mid_job_keeps_the_bench_and_returns_supplies_only_once() {
+    use mur_glitch_core::world::{save, Omen};
+
+    let (mut w, mut tools, mut h) = workshop(Item::WORKBENCH);
+    w.clock.set_clock(2);
+    let cell = at(2);
+    w.build(Machine::Chest, at(0)).unwrap();
+    w.build(Machine::Bench, cell).unwrap();
+    let i = w.building_at(cell).unwrap();
+    let sand = Stack::new(Item::SAND, 2);
+    *slot(&mut w, 0) = sand;
+    w.bag.seen.insert(Item::SAND);
+    w.choose_sample(i, Item::GLASS);
+    tools.pick(&Palette::new(&w.catalog, vec![]), Brush::Worker);
+    let mut click = |w: &mut GameWorld| {
+        assert_eq!(h.stroke_to(w, &tools, cell, false, true), None);
+        assert!(!h.finish(w));
+        let at = center((cell.x, cell.y));
+        assert!(w.omens.contains(&Omen::Puff { at }));
+    };
+    click(&mut w);
+    for _ in 0..90 {
+        w.step();
+    }
+    assert_eq!(*slot(&mut w, 0), Stack::EMPTY);
+    assert_eq!(w.bench(i).unwrap().numbers().last(), Some(&2));
+    click(&mut w);
+    assert!(w.workplace(i).unwrap().worker.is_none());
+    assert_eq!((h.painted, h.strokes, h.undo_len()), (2, 0, 0));
+    // F5 прежде, чем верстак успеет вернуть песок в сундук.
+    let bytes = save::encode(&w.save());
+    let player = Player {
+        hotbar: 6,
+        skills: Skills(0),
+        auto_step: false,
+    };
+    let mut w = GameWorld::open(save::decode(&bytes).unwrap(), player).unwrap();
+    for _ in 0..3 {
+        w.step();
+        let i = w.building_at(cell).unwrap();
+        assert!(w.workplace(i).unwrap().worker.is_none());
+        assert_eq!(w.bench(i).unwrap().numbers().last(), Some(&0));
+        assert_eq!(*slot(&mut w, 0), sand);
+        assert!(w.drops.list.is_empty());
+    }
+}

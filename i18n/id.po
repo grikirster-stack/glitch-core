@@ -12831,6 +12831,10 @@ msgid "[E] — цвет: %s · ПКМ — повернуть · %s"
 msgstr "[E] — warna: %s · klik kanan — putar · %s"
 
 #: scripts/machines/ember.gd
+msgid "Огонёк помят: почини камнем или хламом"
+msgstr "Bara penyok: perbaiki dengan batu atau rongsokan"
+
+#: scripts/machines/ember.gd
 msgid "Огонёк: %s луч"
 msgstr "Bara: sinar %s"
 
@@ -13170,6 +13174,10 @@ msgid "Росток помят после налёта. Почини камне�
 msgstr "Tunas terinjak saat serbuan. Perbaiki dengan batu atau rongsokan."
 
 #: scripts/machines/light_bud.gd
+msgid "Росток помят: почини камнем или хламом"
+msgstr "Tunas terinjak: perbaiki dengan batu atau rongsokan"
+
+#: scripts/machines/light_bud.gd
 msgid "Росток растёт {beam}: {pct} %"
 msgstr "Tunas tumbuh {beam}: {pct} %"
 
@@ -13240,6 +13248,10 @@ msgstr "di bawah sinar ungu"
 #: scripts/machines/light_bud.gd
 msgid "под синим лучом"
 msgstr "di bawah sinar biru"
+
+#: scripts/machines/light_bud.gd
+msgid "помят налётом: почини камнем"
+msgstr "terinjak saat serbuan: perbaiki dengan batu"
 
 #: scripts/machines/light_bud.gd
 msgid "пурпурный"
@@ -27392,6 +27404,10 @@ msgstr "Tanam tunas cahaya"
 #: scripts/world/knock.gd
 msgid "Поставь горелку у ростка"
 msgstr "Pasang pembakar di dekat tunas"
+
+#: scripts/world/knock.gd
+msgid "Почини росток света"
+msgstr "Perbaiki tunas cahaya"
 
 #: scripts/world/knock.gd
 msgid "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!"
