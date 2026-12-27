@@ -17,6 +17,22 @@ use crate::{
 const GHOST_Y: f64 = -480.;
 
 impl GameWorld {
+    /// Вставлять можно лишь то, что получится снять при отмене.
+    pub(crate) fn sketch_machine(kind: Machine) -> bool {
+        kind != Machine::Pylon && !is_waiting(kind) && kind.item().is_some()
+    }
+
+    pub(crate) fn paste_furniture(&mut self, saved: Variant) -> Option<u64> {
+        let n = self.buildings.len();
+        let placement = self.placement + 1;
+        self.restore_furniture(saved, false, placement);
+        if self.buildings.len() == n {
+            return None;
+        }
+        self.placement = placement;
+        Some(placement)
+    }
+
     /// MapEditor.plant. Проверяем место для семечка до замены вида
     /// по биому. На карте сразу стоит взрослое растение с плодами.
     pub(crate) fn paint_plant(
@@ -92,7 +108,7 @@ impl GameWorld {
         if b.permanent && !camp && b.kind != Machine::CatBed {
             return Err("Эту постройку редактор не стирает: тайник или пост — часть мира.");
         }
-        if b.kind == Machine::Pylon || is_waiting(b.kind) || b.kind.item().is_none() {
+        if !Self::sketch_machine(b.kind) {
             return Err("Ластик пока не снимает эту постройку.");
         }
         // Ноша в пути не входит в запись постройки. Не теряем её
@@ -110,6 +126,13 @@ impl GameWorld {
     /// остаются внутри, без добычи, выплаты из копилки и тревоги.
     pub(crate) fn erase_furniture(&mut self, i: usize) -> Result<Variant, &'static str> {
         self.check_eraser(i)?;
+        // У прилавка clear_place распустит очередь и сбросит серию.
+        // Покупателей запоминаем до этого, как MapEditor._remove_machine.
+        let stall = self.stall(i).map(|_| {
+            let mut record = self.buildings[i].save(&self.beams.placed()[i], self.clock.day);
+            record.set_or_drop("seller", None::<Variant>);
+            record
+        });
         // Как при разборе лапами, работник уходит на свободное место
         // или в очередь. Не сохраняем его ещё и внутри снятой постройки.
         if self.bench(i).is_some() {
@@ -123,7 +146,7 @@ impl GameWorld {
         }
         let b = &self.buildings[i];
         let camp = Some(b.cell) == self.camp_chest();
-        let saved = b.save(&self.beams.placed()[i], self.clock.day);
+        let saved = stall.unwrap_or_else(|| b.save(&self.beams.placed()[i], self.clock.day));
         let mut b = self.buildings.remove(i);
         self.beams.remove(index(b.cell));
         if let Some(light) = b.work.take_light() {

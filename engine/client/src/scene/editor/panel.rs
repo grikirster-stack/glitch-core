@@ -18,6 +18,7 @@ const GOLD: u32 = 0xffdb72;
 
 pub(super) struct Panel {
     palette: Palette,
+    pub(super) sketch: super::paste::Sketch,
     pub(super) tools: Tools,
     pub(super) icons: icons::Icons,
     pub(super) open: bool,
@@ -42,6 +43,7 @@ impl Panel {
         let icons = icons::Icons::new(scene, &scene.sketches);
         Self {
             palette,
+            sketch: Default::default(),
             tools,
             icons,
             open: scene.device == Device::Keys,
@@ -58,6 +60,7 @@ impl Panel {
         let mut saved = mur_glitch_core::godot::Variant::Nil;
         self.tools.write(&mut saved);
         self.tools = Tools::open(&palette, &saved);
+        self.sketch = Default::default();
         self.palette = palette;
         self.icons = icons;
         let tab = self
@@ -92,15 +95,23 @@ impl Panel {
 
     fn take(&mut self, index: usize, collapse: bool) {
         if let Some(&brush) = self.brushes().get(index) {
-            self.tools.pick(&self.palette, brush);
+            self.pick(brush);
             self.focus = index;
             self.cancel();
             self.open = !collapse;
         }
     }
 
+    pub(super) fn pick(&mut self, brush: Brush) {
+        if matches!(brush, Brush::Sketch(_)) && Some(brush) != self.tools.brush() {
+            self.sketch = Default::default();
+        }
+        self.tools.pick(&self.palette, brush);
+    }
+
     fn select(&mut self, index: i64) {
         self.cancel();
+        self.sketch.invalidate();
         self.tools.select(&self.palette, index);
     }
 
@@ -219,6 +230,7 @@ impl Scene {
         }
         let panel = &mut self.editor.as_mut().unwrap().panel;
         match key {
+            b'F' => self.flip_sketch(),
             b'B' => self.editor_command(Command::Brush),
             b'X' => self.editor_command(Command::Eraser),
             b'H' => self.editor_command(Command::Hand),
@@ -378,6 +390,10 @@ impl Scene {
         if !panel.open {
             let frame = panel.tools.tool() == Tool::Area;
             match button {
+                Button::Y if panel.sketch_id().is_some() => {
+                    self.flip_sketch();
+                    return true;
+                }
                 Button::RightStick => {
                     self.editor_command(if frame {
                         Command::Brush
@@ -626,6 +642,12 @@ impl Scene {
                 Device::Keys => "ЛКМ  Выделить   ПКМ  Очистить",
                 Device::Touch => "Протяни рамку по карте",
             }
+        } else if p.sketch_id().is_some() {
+            match self.device {
+                Device::Gamepad => "RT  Вставить   Y  Отразить   LT  Ластик",
+                Device::Keys => "ЛКМ  Вставить   F  Отразить   Ctrl V  Последний",
+                Device::Touch => "Перетащи и отпусти, чтобы вставить",
+            }
         } else if on_pad {
             "RT  Кисть   LT  Ластик   RS  Рамка   Вверх  Отмена"
         } else if keys {
@@ -635,6 +657,8 @@ impl Scene {
         };
         let details = if p.tools.tool() == Tool::Area {
             "Рамка  ".to_string()
+        } else if p.sketch_id().is_some() {
+            String::new()
         } else {
             format!(
                 "{} {}x{}  ",

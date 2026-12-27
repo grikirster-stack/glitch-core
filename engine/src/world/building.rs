@@ -345,7 +345,12 @@ impl Building {
         if self.kind == Kind::Statue {
             return if self.record.int("dir", 0) == 2 { 2 } else { 0 };
         }
-        let positions = self.positions().into();
+        // В том числе у неповоротных рычагов и сундуков сохраняется
+        // направление, заданное зеркалом (MachineBase.load_state).
+        let positions = match self.positions() {
+            1 => 4,
+            count => i64::from(count),
+        };
         self.record.int("dir", 0).rem_euclid(positions) as u8
     }
 

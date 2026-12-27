@@ -4,6 +4,8 @@ pub mod area;
 mod blast;
 mod furniture;
 mod geometry;
+mod paste;
+pub use paste::sketch_rect;
 mod plants;
 
 use super::palette::{Brush, Tools};
@@ -41,6 +43,8 @@ pub struct History {
     pub strokes: u64,
     pub painted: u64,
     pub erased: u64,
+    pub sketches_placed: u64,
+    sketch_notes: Vec<&'static str>,
 }
 
 /// Мазок может затронуть одну клетку много раз. Уровень воды в соседней
@@ -405,6 +409,40 @@ impl Draft {
         true
     }
 
+    fn remove_furniture(
+        &mut self,
+        world: &mut GameWorld,
+        i: usize,
+        fragments: &mut Vec<(Cell, Machine)>,
+    ) -> bool {
+        let c = world.buildings[i].cell;
+        let kind = world.buildings[i].kind;
+        let placement = world.buildings[i].placement;
+        let camp = world.camp_chest() == Some(c);
+        match world.erase_furniture(i) {
+            Ok(saved) => {
+                fragments.push((c, kind));
+                // Сменили кнопку внутри мазка и тут же стёрли свою постройку.
+                if let Some(i) = self.step.added.iter().position(|b| b.cell == c) {
+                    self.step.added.remove(i);
+                } else {
+                    self.step.removed.push(Furniture {
+                        cell: c,
+                        kind,
+                        placement,
+                        camp,
+                        saved: Some(saved),
+                    });
+                }
+                true
+            }
+            Err(why) => {
+                self.deny(why);
+                false
+            }
+        }
+    }
+
     fn erase(
         &mut self,
         world: &mut GameWorld,
@@ -421,29 +459,7 @@ impl Draft {
             return true;
         }
         if let Some(i) = world.building_at(c) {
-            let kind = world.buildings[i].kind;
-            let placement = world.buildings[i].placement;
-            let camp = world.camp_chest() == Some(c);
-            match world.erase_furniture(i) {
-                Ok(saved) => {
-                    fragments.push((c, kind));
-                    // Сменили кнопку внутри мазка и тут же стёрли свою постройку.
-                    if let Some(i) = self.step.added.iter().position(|b| b.cell == c) {
-                        self.step.added.remove(i);
-                    } else {
-                        self.step.removed.push(Furniture {
-                            cell: c,
-                            kind,
-                            placement,
-                            camp,
-                            saved: Some(saved),
-                        });
-                    }
-                    return true;
-                }
-                Err(why) => self.deny(why),
-            }
-            return false;
+            return self.remove_furniture(world, i, fragments);
         }
         if world.cable.cabin_near(center((x, y)), 0.).is_some() {
             self.deny("Ластик пока не снимает гондолы.");
