@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
+mod bell;
 mod cable;
 mod climb;
 mod clock;
@@ -42,7 +43,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Surprise, Window};
+use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Shelf, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
@@ -168,6 +169,8 @@ pub(crate) struct Scene {
     board: Option<Board>,
     lookout: Option<Lookout>,
     journal: Option<Journal>,
+    /// На какой полке журнал закрыли.
+    shelf: Shelf,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -305,6 +308,7 @@ impl Scene {
             board: None,
             lookout: None,
             journal: None,
+            shelf: Shelf::default(),
             paper: None,
             pause: None,
             surprise: Surprise::default(),

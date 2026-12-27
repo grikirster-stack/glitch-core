@@ -225,3 +225,129 @@ fn the_board_counts_stores_and_orders() {
         ("0 из 10", words)
     );
 }
+
+// ------------------------------------------------------------------ ЗОВЫ
+
+/// Прошло столько секунд на часах журнала. Сколько раз за них прозвенел колокольчик.
+fn listen(world: &mut GameWorld, seconds: f64) -> usize {
+    let looks = 0..(seconds / 0.25) as usize;
+    looks.filter(|_| world.note_calls(0.25, false)).count()
+}
+
+/// Тележка вдали от котика, сундук у неё за спиной и ещё один впереди, набитый камнем: везти некуда.
+fn stuck() -> (GameWorld, usize) {
+    let mut world = yard();
+    bank(&mut world, -16, 20);
+    let from = build(&mut world, Machine::Chest, -21);
+    build(&mut world, Machine::Cart, -20);
+    let to = build(&mut world, Machine::Chest, -18);
+    fill(&mut world, from, Stack::new(Item::COAL, 9));
+    fill(&mut world, to, Stack::new(Item::STONE, 99));
+    let (place, words) = world.hire(world.hero.position);
+    place.expect(&words);
+    live(&mut world, 1.5);
+    (world, to)
+}
+
+fn fill(world: &mut GameWorld, chest: usize, stack: Stack) {
+    let chest = world.buildings[chest].chest.as_mut().unwrap();
+    chest.slots.fill(stack);
+}
+
+fn told(world: &mut GameWorld) -> String {
+    world.now(false).unwrap().text
+}
+
+/// Колокольчик звенит на новый зов издали и двадцать секунд ведёт к нему. С чем мир загрузился, то он
+/// только считает, а о зове рядом с котиком молчит.
+#[test]
+fn the_bell_rings_once_for_a_new_call_out_of_sight() {
+    let mut world = yard();
+    build(&mut world, Machine::Cart, -20);
+    let (place, words) = world.hire(world.hero.position);
+    place.expect(&words);
+    live(&mut world, 1.5);
+    assert_eq!(listen(&mut world, 10.0), 0);
+    assert_eq!(world.calls.count(), 2, "нет ни сундука, ни копилки");
+    let goal = told(&mut world);
+
+    let pail = bank(&mut world, -19, 0);
+    assert_eq!(listen(&mut world, 3.0), 1);
+    assert_eq!(told(&mut world), "Зовёт: Копилка");
+    assert_eq!(listen(&mut world, 60.0), 0, "зов тот же");
+    assert_eq!(told(&mut world), goal, "зов — не задание");
+
+    // Зов, который мигает, — один и тот же, а вернулся через полминуты — уже новый.
+    let put = |world: &mut GameWorld, fish| {
+        let Work::Pail(pail) = &mut world.buildings[pail].work else {
+            panic!("это копилка")
+        };
+        pail.fish = fish;
+    };
+    put(&mut world, 9);
+    assert_eq!(listen(&mut world, 20.0), 0);
+    put(&mut world, 0);
+    assert_eq!(listen(&mut world, 10.0), 0);
+    put(&mut world, 9);
+    assert_eq!(listen(&mut world, 40.0), 0);
+    put(&mut world, 0);
+    assert_eq!(listen(&mut world, 10.0), 1);
+
+    // Подошёл ближе четырнадцати клеток — всё и так видно.
+    put(&mut world, 9);
+    listen(&mut world, 40.0);
+    put(&mut world, 0);
+    world.hero.position = center((HOME - 10, FLOOR - 1)).offset(0., -3.);
+    assert_eq!(listen(&mut world, 10.0), 0);
+    assert_eq!(world.calls.count(), 2);
+}
+
+/// Некуда класть — такой зов мигает с каждым урожаем. Звенит он раз в день.
+#[test]
+fn a_full_chest_rings_once_a_day() {
+    let (mut world, chest) = stuck();
+    let words = world.farm_board().calls().next().unwrap().text.clone();
+    assert_eq!(words, "ждёт: сундук полон");
+    let blink = |world: &mut GameWorld| {
+        fill(world, chest, Stack::EMPTY);
+        live(world, 1.5);
+        let before = listen(world, 40.0);
+        fill(world, chest, Stack::new(Item::STONE, 99));
+        live(world, 12.0);
+        before + listen(world, 10.0)
+    };
+    assert_eq!(listen(&mut world, 10.0), 0);
+    assert_eq!(blink(&mut world), 1);
+    assert_eq!(blink(&mut world), 0);
+    world.clock.day += 1;
+    assert_eq!(blink(&mut world), 1);
+}
+
+/// Строка доски ведёт к своей постройке, что бы с ней ни случилось, пока её не снимут.
+#[test]
+fn a_board_row_leads_to_its_building() {
+    let mut world = yard();
+    let basket = build(&mut world, Machine::Basket, -20);
+    listen(&mut world, 3.0);
+    let goal = told(&mut world);
+    let row = rows(&world.calls.board, "РАБОТНИКИ")[0].clone();
+    assert!(world.show_way(&row));
+    let card = world.now(false).unwrap();
+    assert_eq!(
+        (card.text.as_str(), card.at),
+        ("Дорога: Корзина", Some(center((HOME - 20, FLOOR - 1))))
+    );
+
+    // Пришёл работник, и строка теперь зовётся иначе.
+    world.hire(world.hero.position).0.unwrap();
+    listen(&mut world, 3.0);
+    let name = world.workplace(basket).unwrap().worker.unwrap().nick();
+    assert_eq!(told(&mut world), format!("Дорога: {name}"));
+    world.damage(basket, 1e6, 1.0);
+    listen(&mut world, 3.0);
+    assert_eq!(told(&mut world), goal);
+
+    // Подсказка ни к чему не ведёт.
+    let tip = world.calls.board.sections[0].rows[0].clone();
+    assert!(!world.show_way(&tip));
+}

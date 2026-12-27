@@ -13,6 +13,7 @@ use crate::{
         balance::{MAIL_BOARD_BOT, MAIL_BOARD_CELLS},
         Rgba,
     },
+    globe::emblem,
     math::{round, sin},
     terrain::Biome,
     world::{
@@ -39,67 +40,14 @@ const LOW: f32 = -34.;
 /// На столько точек ракета взлетает.
 const SKY: f64 = 150.;
 
-/// Значок края 7 × 7: `#` — его цвет, `+` — темнее, `*` — блик.
-fn mark(land: Biome) -> (u32, [&'static [u8; 7]; 7]) {
-    match land {
-        Biome::Meadow => (
-            0x7ED957,
-            [
-                b"..###..", b".#####.", b"#######", b".#####.", b"..###..", b"...+...", b"..+++..",
-            ],
-        ),
-        Biome::Snow => (
-            0xE8F4FF,
-            [
-                b"...#...", b".#.#.#.", b"..###..", b"#######", b"..###..", b".#.#.#.", b"...#...",
-            ],
-        ),
-        Biome::Mushroom => (
-            0xC78CF0,
-            [
-                b"..###..", b".#*###.", b"#*#####", b"#######", b"..+++..", b"..+++..", b"..+++..",
-            ],
-        ),
-        Biome::City => (
-            0xF2B866,
-            [
-                b"...#...", b"..###..", b".#####.", b"#######", b".#+#+#.", b".#####.", b".##+##.",
-            ],
-        ),
-        Biome::Mountains => (
-            0x9AA4B4,
-            [
-                b".......", b"..*....", b".*#*...", b".###.*.", b"#####*#", b"#######", b"#######",
-            ],
-        ),
-        Biome::Hell => (
-            0xF0603A,
-            [
-                b"...#...", b"..##...", b"..###.#", b".#####.", b"##*####", b"#**###.", b".#####.",
-            ],
-        ),
-        Biome::Forest => (
-            0x3E8A5A,
-            [
-                b"...#...", b"..###..", b".#*###.", b"..###..", b".#*###.", b"#######", b"...+...",
-            ],
-        ),
-        Biome::Bones => (
-            0xE2B878,
-            [
-                b"##.....", b"#*#....", b".###...", b"..###..", b"...###.", b"....#*#", b".....##",
-            ],
-        ),
-    }
-}
-
 /// Нарисовать значок края с тёмным контуром, квадрат 9 × 9 (`Biomes.draw_mark`).
 pub fn land_mark(canvas: &mut Canvas, (left, top): (f32, f32), land: Biome) {
-    let (color, rows) = mark(land);
+    let (color, rows) = emblem(land);
     let color = Rgba::opaque(color);
-    let dot = |x: i32, y: i32| match usize::try_from(x).ok().zip(usize::try_from(y).ok()) {
-        Some((x, y)) => rows.get(y).and_then(|row| row.get(x)).copied(),
-        None => None,
+    let inside = 0..7;
+    let dot = |x: i32, y: i32| {
+        let is_inside = inside.contains(&x) && inside.contains(&y);
+        is_inside.then(|| rows.as_bytes()[(y * 8 + x) as usize])
     };
     let is_drawn = |x, y| dot(x, y).is_some_and(|dot| dot != b'.');
     let mut paint = |x: i32, y: i32, color| {
