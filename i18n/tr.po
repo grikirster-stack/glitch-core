@@ -15774,9 +15774,21 @@ msgstr "Sen yokken %s — %s."
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Kumbaralardaki balık: %d idi, şimdi %d."
 
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко"
+msgstr "Yeni dünyaya bir tohum ekildi"
+
 #: scripts/net/net_away.gd
 msgid "Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."
 msgstr "Kahramanın ve çantan yerinde. Yeni bir şey kurarsan yine senin olur."
+
+#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "За озером выросла роща «%s»"
+msgstr "Gölün öbür yanında “%s” korusu büyüdü"
 
 #: scripts/net/net_away.gd
 msgid "Заходили: %s."
@@ -15794,6 +15806,16 @@ msgstr "Çağıranlar daha var: %d — zil kim olduğunu ve nerede olduğunu gö
 msgid "Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d."
 msgstr "İşçi kediler seni bekliyor: bir iş yeri kur — gelirler. Bekleyen: %d."
 
+#. карточка вернувшемуся в сетевой мир: на сигнал котёнок впервые спел имя рощи сам, без повторов
+#: scripts/net/net_away.gd
+msgid "Котёнок запел сам"
+msgstr "Yavru kendi kendine şarkı söyledi"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили"
+msgstr "Aşağıdan gelen tıklamaya cevap verildi"
+
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Новая постройка"
@@ -15803,6 +15825,11 @@ msgstr "Yeni yapı"
 #: scripts/world/chronicle.gd
 msgid "Новые постройки"
 msgstr "Yeni yapılar"
+
+#. карточка вернувшемуся в сетевой мир: друзья дали имена новым местам за озером; %d — скольким
+#: scripts/net/net_away.gd
+msgid "Новых имён за озером: %d"
+msgstr "Gölün öbür yanında yeni ad: %d"
 
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
@@ -15822,6 +15849,16 @@ msgstr "Tekrar hoş geldin!"
 #: scripts/net/net_away.gd
 msgid "С возвращением! Тебя не было %s."
 msgstr "Tekrar hoş geldin! Yoktun: %s."
+
+#: scripts/net/net_away.gd
+msgid "Сложено писем: %d"
+msgstr "Tamamlanan mektup: %d"
+
+#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Сложено: %s"
+msgstr "Tamamlandı: %s"
 
 #: scripts/net/net_away.gd
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
@@ -24565,11 +24602,6 @@ msgstr "Paket geldi: %s. Sandıklara hepsi sığmadı — kalanı sende"
 
 #. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
 #: scripts/world/chronicle.gd
-msgid "В новом мире посажено семечко"
-msgstr "Yeni dünyaya bir tohum ekildi"
-
-#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
-#: scripts/world/chronicle.gd
 msgid "В новом мире посажено семечко — %s"
 msgstr "Yeni dünyaya bir tohum ekildi — %s"
 
@@ -24580,11 +24612,6 @@ msgstr "Uzun süre terk edilmiş çiftlik ortak oldu — yapı: %d"
 #: scripts/world/chronicle.gd
 msgid "Дни %d–%d"
 msgstr "Gün %d–%d"
-
-#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
-#: scripts/world/chronicle.gd
-msgid "За озером выросла роща «%s»"
-msgstr "Gölün öbür yanında “%s” korusu büyüdü"
 
 #: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
@@ -24597,10 +24624,6 @@ msgstr "%s adlı yavru kedi çatıdan indirildi"
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши — герой дня: %s"
 msgstr "%s adlı yavru kedi çatıdan indirildi — günün kahramanı: %s"
-
-#: scripts/world/chronicle.gd
-msgid "На стук снизу ответили"
-msgstr "Aşağıdan gelen tıklamaya cevap verildi"
 
 #: scripts/world/chronicle.gd
 msgid "На стук снизу ответили — %s"
@@ -24657,11 +24680,6 @@ msgstr "Atlayış rekoru: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Hız rekoru: %d km/sa — %s"
-
-#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
-#: scripts/world/chronicle.gd
-msgid "Сложено: %s"
-msgstr "Tamamlandı: %s"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
