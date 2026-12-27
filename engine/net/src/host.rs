@@ -3,7 +3,7 @@
 use crate::{
     code::{Move, Past, Press},
     cushion::Cushion,
-    kind,
+    kind, lot,
     packet::{About, Packet, Refusal},
     pipe::Pipe,
     read,
@@ -154,6 +154,7 @@ impl Host {
         Self {
             post: Post::new(wire),
             about: About {
+                id: lot(),
                 title: title.into(),
                 host: polite(host, &[]),
                 biome: Biome::Meadow,

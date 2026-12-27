@@ -1,6 +1,6 @@
 //! Ночные птицы и котик-птичка на экране: слова о них, подсказки и рисунок. Правила —
 //! engine/src/world/birds.rs и engine/src/hero/bird.rs, сам рисунок — engine/src/bird.rs.
-use super::{words::birds as words, Scene};
+use super::{paint::Shown, words::birds as words, Scene};
 use crate::render::Canvas;
 use mur_glitch_core::{
     bird::{self, Plumage},
@@ -114,18 +114,12 @@ impl Scene {
         }
     }
 
-    /// Рисуют ли сейчас птичку вместо котика. Перед концом рисунок мигает.
-    pub(super) fn is_plumed(&self) -> bool {
-        let hero = &self.world.hero;
-        hero.is_bird() && !hero.blinks() && self.editor_camera().is_none()
-    }
-
     /// Котик-птичка. Перья светятся и ночью не темнеют, в отличие от контура.
-    pub(super) fn draw_plumed_hero(&self, sketch: &mut canvas::Canvas) {
-        let (world, hero) = (&self.world, &self.world.hero);
+    pub(super) fn draw_plumed(&self, sketch: &mut canvas::Canvas, cat: &Shown) {
+        let (world, hero) = (&self.world, cat.hero);
         let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
         shadow::draw(sketch, &self.space(), feet, false, shadow::CAT);
-        let mut plumage = Plumage::of_cat(world.land.biome, self.look.fur());
+        let mut plumage = Plumage::of_cat(world.land.biome, cat.look.fur());
         let (night, edge) = (self.sky.hour().ambient, plumage.edge);
         plumage.edge = Rgba {
             r: edge.r * night.r,
@@ -139,7 +133,7 @@ impl Scene {
             facing: hero.facing,
             flap,
             dives: hero.tuck > 0.,
-            hurt: self.gait.mood().hurt > 0.,
+            hurt: cat.gait.mood().hurt > 0.,
         };
         let at = hero.position.offset(0., hover);
         plumage.draw(sketch, at, &pose, ZOOM);

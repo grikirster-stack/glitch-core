@@ -23,9 +23,11 @@ use meter::Meter;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
+use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
-use mur_glitch_core::world::{save, GameWorld};
+use mur_glitch_core::world::{save, GameWorld, Guest};
+use mur_glitch_net::{spell, Udp, Visit};
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
@@ -33,6 +35,7 @@ use screen::{Frame, STAGE};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
+use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -376,6 +379,12 @@ impl App {
         std::mem::take(&mut self.quitting)
     }
 
+    /// Открыт ли мир, где вместе с игроком могут быть друзья: такой никого не ждёт.
+    pub fn has_friends(&self) -> bool {
+        let scene = self.scene.as_ref();
+        scene.is_some_and(|scene| scene.is_shared())
+    }
+
     /// Играют ли геймпадом: курсор мыши тогда не нужен.
     pub fn hides_mouse(&self) -> bool {
         self.device == Device::Gamepad
@@ -444,14 +453,22 @@ impl App {
     fn store(&mut self) -> io::Result<Option<Vec<u8>>> {
         self.keep_colors();
         match &mut self.scene {
+            // Мир друга хранит он сам, а рыбки и навыки у каждого свои.
+            Some(scene) if scene.is_visiting() => {
+                let purse = &scene.world().purse;
+                worlds::write_purse(&self.worlds, &self.profile, purse).map(|_| None)
+            }
             Some(scene)
                 if scene.touched
                     || scene.map_start.is_some()
                     || !self.first_write && self.file.exists() =>
             {
-                scene.close_window();
-                scene.wake_home();
-                scene.store_view();
+                let shared = scene.copy_to_save();
+                if shared.is_none() {
+                    scene.close_window();
+                    scene.wake_home();
+                    scene.store_view();
+                }
                 let purse = &scene.world().purse;
                 let balance = (purse.fish, purse.skill_fish());
                 let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
@@ -484,7 +501,8 @@ impl App {
                     start.last_write = last_write;
                     return wallet.map(|_| None);
                 }
-                let bytes = save::encode(&scene.world().save());
+                let world = shared.as_ref().unwrap_or(scene.world());
+                let bytes = save::encode(&world.save());
                 if self.first_write {
                     self.file = worlds::create_copy(&self.file, &bytes)?;
                     self.first_write = false;
@@ -606,7 +624,6 @@ impl App {
     }
 
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
-        self.leaving = false;
         world.unix = worlds::unix_now();
         world.sower = worlds::sower(&self.profile);
         world.set_rental_rules(
@@ -614,10 +631,63 @@ impl App {
             self.rental_minutes,
         );
         (world.book, world.album) = (self.profile.book, self.profile.album);
-        self.voice.set_level(self.profile.sound);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
+        self.show_world(world, cell);
+    }
+
+    /// С чем котик приходит в чужой мир.
+    fn me(&mut self) -> Guest {
+        if self.profile.uid == 0 {
+            // По этому номеру друг узнает котика и в следующий раз. Ноль у хозяина мира.
+            let uid = (RandomState::new().hash_one(self.profile.look) as i64 & i64::MAX).max(1);
+            self.profile.uid = uid;
+            if worlds::set(&self.worlds, "profile", "uid", uid.into()).is_err() {
+                self.refusal = Some("Профиль не записался");
+            }
+        }
+        Guest {
+            uid: self.profile.uid,
+            player: worlds::player(&self.profile, self.home),
+            purse: worlds::purse(&self.worlds, &self.profile),
+            book: self.profile.book,
+            album: self.profile.album,
+            sower: worlds::sower(&self.profile),
+            look: Some(self.profile.look),
+        }
+    }
+
+    /// Мир друга пришёл: играем в нём.
+    fn visit(&mut self, mut world: GameWorld, visit: Visit) {
+        self.profile.remember_ip(spell(visit.host()));
+        let friends = Variant::PackedStringArray(self.profile.recent_ips.clone());
+        // Не записалось — наберут заново.
+        let _ = worlds::set(&self.worlds, "net", "recent_ips", friends);
+        let seat = world.seat_of(visit.uid()).unwrap_or(0);
+        world.pass_turn(seat);
+        self.show_world(world, None);
+        if let Some(scene) = &mut self.scene {
+            scene.join(visit);
+        }
+    }
+
+    /// Открыть свой мир друзьям.
+    fn invite(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        match Udp::at_home() {
+            Ok(wire) => {
+                let port = wire.port();
+                scene.resume();
+                scene.invite(Box::new(wire), port);
+            }
+            Err(_) => scene.warn("Сети нет. Проверь Wi-Fi"),
+        }
+    }
+
+    fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>) {
+        self.leaving = false;
+        self.voice.set_level(self.profile.sound);
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
@@ -650,7 +720,10 @@ impl App {
             self.leaving = true;
             return;
         }
-        if self.scene.take().is_some() {
+        let scene = self.scene.take();
+        let visited = scene.as_ref().is_some_and(|scene| scene.is_visiting());
+        let end = scene.as_ref().and_then(|scene| scene.farewell());
+        if scene.is_some() {
             self.voice.hum(Vec::new());
         }
         self.change_screen();
@@ -658,6 +731,9 @@ impl App {
             self.find_worlds();
             self.page = None;
             self.refusal = None;
+            if visited {
+                self.open_lobby(end);
+            }
             return;
         }
         if !self.first_write && self.file.exists() {
@@ -680,6 +756,10 @@ impl App {
         let Some(scene) = self.scene.as_mut() else {
             return;
         };
+        if scene.is_visiting() {
+            scene.warn("Мир друга хранит он сам");
+            return;
+        }
         if scene.world().hero.is_dead() {
             scene.warn("Котик отдыхает");
             return;
@@ -793,6 +873,13 @@ impl App {
                     if let Some(scene) = &mut self.scene {
                         scene.warn(why);
                     }
+                }
+            }
+            Some(Wish::Invite) => self.invite(),
+            Some(Wish::Part) => {
+                if let Some(scene) = &mut self.scene {
+                    scene.part();
+                    scene.warn("Мир закрыт для друзей");
                 }
             }
             Some(Wish::Quit) => self.quitting = true,
@@ -1633,8 +1720,7 @@ impl App {
 
     pub fn advance(&mut self, elapsed_ms: u32) {
         if self.in_menu() {
-            self.menu.as_mut().unwrap().advance(elapsed_ms);
-            return;
+            return self.advance_menu(elapsed_ms);
         }
         if self.page.is_some() && self.scene.is_none() {
             return;
@@ -1657,7 +1743,7 @@ impl App {
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
             }
-            if frame_ms != 0 && !scene.is_paused() {
+            if frame_ms != 0 && !scene.is_still() {
                 scene.step_effects(f64::from(frame_ms) / 1000.);
             }
             scene.settle();
@@ -1671,7 +1757,7 @@ impl App {
             }
             self.voice
                 .listen(scene.middle(), f64::from(self.frame.size.0));
-            let hums = if scene.is_paused() {
+            let hums = if scene.is_still() {
                 Vec::new()
             } else {
                 scene.world().ear.hums()
@@ -1680,7 +1766,13 @@ impl App {
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let colors = scene.discovery.seen;
             let dawned = scene.dawned();
+            let (learnt, end) = (scene.learnt.take(), scene.farewell());
             self.scene = Some(scene);
+            // Навык по сети выучен не в тот миг, когда нажали кнопку.
+            self.grant(learnt);
+            if end.is_some() {
+                return self.leave();
+            }
             if colors != seen {
                 self.pending_colors = Some(colors);
                 self.keep_colors();

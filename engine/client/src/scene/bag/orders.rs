@@ -58,7 +58,7 @@ impl Scene {
     }
 
     /// Окно ящика открылось: выбрана строка, которой не хватает, и сразу видно, почему её не несут.
-    pub(super) fn show_orders(&mut self) {
+    pub(in crate::scene) fn show_orders(&mut self) {
         let Some(i) = self.opened_box() else { return };
         let row = self.world.buildings[i].shown_row();
         self.window.row = row.unwrap_or(0);

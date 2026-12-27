@@ -282,7 +282,10 @@ fn own_cat_walks_ahead_of_the_world() {
         },
         ..Input::default()
     };
-    let shown = |friend: &Seat| friend.world.as_ref().unwrap().foresee(friend.link.ahead());
+    let shown = |friend: &Seat| {
+        let world = friend.world.as_ref().unwrap();
+        world.foresee(friend.link.ahead()).hero
+    };
     let mut foreseen = Vec::new();
     let mut real = Vec::new();
     for _ in 0..60 {
@@ -357,10 +360,10 @@ fn a_friend_leaves_and_comes_back_to_his_things() {
     ether.cut(2, false);
     let me = friend.world().guest();
     assert_eq!((me.uid, me.sower.nick.as_str()), (77, "Пушок"));
-    let Link::Visit(visit) = friend.link else {
+    let Link::Visit(visit) = &mut friend.link else {
         unreachable!()
     };
-    friend.link = Link::Visit(visit.again(me));
+    visit.again(me);
     friend.digests.clear();
     idle(&ether, &mut [&mut host, &mut friend], 300);
     assert_eq!(friend.status(), Status::Playing);
@@ -513,6 +516,37 @@ fn it_works_over_real_sockets() {
         host.play();
         friend.play();
         std::thread::sleep(Duration::from_millis(1));
+        if friend.turns > 250 {
+            break;
+        }
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert!(agree(&host, &friend) >= 2);
+}
+
+/// Как у игроков: порт игры открыт всей сети, и мир находится сам. В Windows такой порт показал бы окно
+/// брандмауэра каждому, кто запускает тесты, поэтому проверяет это Linux.
+#[cfg(not(windows))]
+#[test]
+fn a_world_is_found_in_the_real_network() {
+    let mut host = Seat::host(Box::new(Udp::at_home().unwrap()));
+    let mut search = Search::new(Box::new(Udp::anywhere().unwrap()));
+    let rest = || std::thread::sleep(Duration::from_millis(1));
+    let found = (0..600).find_map(|_| {
+        host.play();
+        search.step();
+        rest();
+        let found = search.found();
+        let near = found.iter().find(|found| found.is_same);
+        near.map(|found| found.at)
+    });
+    let wire = Udp::anywhere().unwrap();
+    let visit = Visit::new(Box::new(wire), found.unwrap(), guest(77, "Пушок"));
+    let mut friend = Seat::new(Link::Visit(visit), 77);
+    for _ in 0..600 {
+        host.play();
+        friend.play();
+        rest();
         if friend.turns > 250 {
             break;
         }

@@ -76,7 +76,7 @@ impl ConfigFile {
     }
 
     /// Файл, каким его записал бы Godot. Умеет то, из чего состоят настройки: числа, «да»
-    /// и «нет», строки и словари. Поле другого вида при чтении пропадёт.
+    /// и «нет», строки, их списки и словари. Поле другого вида при чтении пропадёт.
     pub fn text(&self) -> String {
         self.write_text(false)
     }
@@ -130,6 +130,10 @@ fn literal(value: &Variant, album: bool) -> String {
         Variant::Float(value) if value.is_nan() => "nan".into(),
         Variant::Float(value) => format!("{value:?}"),
         Variant::String(text) => quoted(text),
+        Variant::PackedStringArray(v) => format!(
+            "PackedStringArray({})",
+            v.iter().map(|s| quoted(s)).collect::<Vec<_>>().join(", ")
+        ),
         _ if !album && !matches!(value, Variant::Dictionary(_)) => "null".into(),
         Variant::StringName(text) => format!("&{}", quoted(text)),
         Variant::Array(items) => format!(
@@ -153,10 +157,6 @@ fn literal(value: &Variant, album: bool) -> String {
         Variant::PackedFloat64Array(v) => numbers("PackedFloat64Array", v),
         Variant::PackedVector2Array(v) => numbers("PackedVector2Array", v.as_flattened()),
         Variant::PackedColorArray(v) => numbers("PackedColorArray", v.as_flattened()),
-        Variant::PackedStringArray(v) => format!(
-            "PackedStringArray({})",
-            v.iter().map(|s| quoted(s)).collect::<Vec<_>>().join(", ")
-        ),
         Variant::Dictionary(Dictionary(fields)) if fields.is_empty() => "{}".into(),
         Variant::Dictionary(Dictionary(fields)) => {
             let fields = fields.iter();

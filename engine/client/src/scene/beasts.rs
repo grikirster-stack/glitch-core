@@ -1,6 +1,6 @@
 //! Звери из котла на экране: что о них говорят лента и плашка, метки белки и рисунок вместо котика.
 //! Правила — engine/src/world/potion.rs и engine/src/hero/form.rs, сам рисунок — engine/src/beast.rs.
-use super::{words::potions as words, Scene, SIZE};
+use super::{paint::Shown, react::draw_dig, words::potions as words, Scene, SIZE};
 use mur_glitch_core::{
     beast::Beast,
     canvas::{Canvas, Rect},
@@ -108,9 +108,9 @@ impl Scene {
 
     /// Рисует зверя вместо котика. `false` — сейчас это котик, хотя бы и на миг: зелье вот-вот
     /// кончится, и рисунок мигает.
-    pub(super) fn draw_beast(&self, sketch: &mut Canvas) -> bool {
-        let (hero, space) = (&self.world.hero, self.space());
-        let Some(beast) = Beast::of(hero, &space, &self.gait) else {
+    pub(super) fn draw_beast(&self, sketch: &mut Canvas, cat: &Shown) -> bool {
+        let (hero, space) = (cat.hero, self.space());
+        let Some(beast) = Beast::of(hero, &space, cat.gait) else {
             return false;
         };
         let beast = Beast {
@@ -118,10 +118,10 @@ impl Scene {
             ..beast
         };
         beast.draw_shadow(sketch, &space, hero.position, hero.on_ground);
-        beast.draw(sketch, hero.position, self.look);
+        beast.draw(sketch, hero.position, cat.look);
         if let Some(paw) = beast.paw() {
             // Лапы у зверя заняты, только если его заколдовали.
-            self.draw_dig(sketch, hero.position, paw);
+            draw_dig(sketch, &cat.gear, hero.position, paw);
         }
         true
     }
