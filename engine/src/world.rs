@@ -998,7 +998,7 @@ impl GameWorld {
     }
 
     /// Рассказать о сменившихся клетках тем, кто от них зависит.
-    fn notice(&mut self) {
+    pub(crate) fn notice(&mut self) {
         for i in self.cells.take_changed() {
             let cell @ Cell { x, y } = place(i as usize);
             let tile = self.cells.tile(x, y);

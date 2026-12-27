@@ -257,6 +257,8 @@ def test(adb):
     check(workshop.get("world") == 31337, "Не открылась мастерская")
     view = pad("pulse")
     check("view_x" in view, "Кнопка обзора не включила камеру")
+    hand = touch((view["hand_x"], view["hand_y"]))
+    check(hand["tool"] == 4, "Не выбрана рука для перемещения камеры")
     moved = touch((360, 180), 450, (260, 180))
     check(moved["view_x"] > view["view_x"] + 30 and moved["x"] == view["x"],
           "При перетаскивании в обзоре должна двигаться только камера")
@@ -275,6 +277,14 @@ def test(adb):
     check(coal["quick"] == 4 and coal["tile"] == 11 and coal["palette"] == 0,
           "Не выбрана ячейка угля или палитра осталась открыта")
     check(coal["view_x"] == moved["view_x"], "При выборе кисти сдвинулась карта")
+    check(coal["tool"] == 0, "Выбор блока не вернул кисть")
+    drawn = touch((320, 146), 320, (368, 146))
+    check(drawn["undo"] == 1 and drawn["view_x"] == moved["view_x"],
+          "Один мазок должен дать один шаг отмены, камера остаётся на месте")
+    undone = touch((drawn["undo_x"], drawn["undo_y"]))
+    check(undone["undo"] == 0 and undone["redo"] == 1, "Не отменился мазок")
+    redone = touch((undone["redo_x"], undone["redo_y"]))
+    check(redone["undo"] == 1 and redone["redo"] == 0, "Не повторился мазок")
     time.sleep(1)
 
 

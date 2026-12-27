@@ -201,6 +201,122 @@ fn controller_browses_ore_without_zooming_then_switches_quick_slots() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+fn tile_under(app: &App, x: i32, y: i32) -> Tile {
+    let (tx, ty) = camera(app).cell_at(screen((x, y)));
+    Tile(app.scene.as_ref().unwrap().world.cells.tile(tx, ty))
+}
+
+#[test]
+fn a_fast_drag_is_one_step_and_the_right_button_erases_without_loot() {
+    let (mut app, dir) = workshop("ink", Device::Keys);
+    let at = |app: &App| tile_under(app, 320, 150);
+    let key = |a: &mut App, k| {
+        assert!(a.editor_key(k, true));
+        a.editor_key(k, false);
+    };
+    let start = camera(&app).center();
+    assert_eq!(at(&app), Tile::AIR);
+    app.pointer(0, 245, 150, true);
+    app.pointer(0, 410, 150, true);
+    app.pointer(0, 410, 150, false);
+    assert_eq!(camera(&app).center(), start);
+    assert_eq!(panel_value(&app, "undo"), 1);
+    for x in 245..=410 {
+        assert_eq!(tile_under(&app, x, 150), Tile::STONE);
+    }
+    app.key(Action::Control, true);
+    key(&mut app, b'Z');
+    assert_eq!(at(&app), Tile::AIR);
+    key(&mut app, b'Y');
+    assert_eq!(at(&app), Tile::STONE);
+    app.key(Action::Control, false);
+    for down in [true, false] {
+        app.pointer(SECOND, 320, 150, down);
+    }
+    assert_eq!(at(&app), Tile::AIR);
+    assert_eq!(panel_value(&app, "undo"), 2);
+    app.key(Action::Control, true);
+    key(&mut app, b'Z');
+    assert_eq!(at(&app), Tile::STONE);
+    app.key(Action::Shift, true);
+    key(&mut app, b'Z');
+    assert_eq!(at(&app), Tile::AIR);
+    assert_eq!(panel_value(&app, "redo"), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_pinch_only_removes_a_fresh_stroke_and_the_os_can_cancel_a_touch() {
+    let (mut app, dir) = workshop("pinch-ink", Device::Touch);
+    let start = app.scene.as_ref().unwrap().world.cells.tiles().to_vec();
+    let same = |a: &App| a.scene.as_ref().unwrap().world.cells.tiles() == start;
+    for age in [0, 2, 3, 18, 19] {
+        app.pointer(1, 320, 150, true);
+        for _ in 0..age {
+            app.advance(17);
+        }
+        assert_eq!(same(&app), age < 3);
+        app.pointer(2, 420, 150, true);
+        app.pointer(2, 420, 150, false);
+        app.pointer(1, 320, 150, false);
+        assert_eq!(same(&app), age <= 18);
+        assert_eq!(panel_value(&app, "undo"), i32::from(age > 18));
+    }
+    tap(&mut app, "undo");
+    assert!(same(&app));
+    app.pointer(1, 320, 150, true);
+    app.advance(70);
+    assert!(!same(&app));
+    app.cancel_pointer(1);
+    assert!(same(&app));
+    tap(&mut app, "redo");
+    assert!(!same(&app));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn short_tap_places_only_at_release_and_a_map_jump_does_not_connect_the_two_places() {
+    let (mut app, dir) = workshop("tap-jump", Device::Touch);
+    app.pointer(0, 260, 150, true);
+    app.pointer(0, 280, 150, true);
+    app.pointer(0, 320, 150, false);
+    assert_eq!(tile_under(&app, 260, 150), Tile::AIR);
+    assert_eq!(tile_under(&app, 280, 150), Tile::AIR);
+    assert_eq!(tile_under(&app, 320, 150), Tile::STONE);
+    let [x, y, w, h] = app.scene.as_ref().unwrap().map_area();
+    app.pointer(1, 310, 135, true);
+    app.advance(70);
+    assert_eq!(tile_under(&app, 310, 135), Tile::STONE);
+    let before = app.scene.as_ref().unwrap().world.cells.tiles().to_vec();
+    for down in [true, false] {
+        app.pointer(2, x + w / 2, y + h / 3, down);
+    }
+    app.advance(17);
+    app.pointer(1, 310, 135, false);
+    assert!(app.scene.as_ref().unwrap().world.cells.tiles() == before);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn triggers_paint_and_erase_at_the_center_and_dpad_moves_through_history() {
+    use crate::{Button, Gamepad};
+    let (mut app, dir) = workshop("triggers", Device::Gamepad);
+    let press = |a: &mut App, triggers, buttons| {
+        a.gamepad(Gamepad {
+            triggers,
+            buttons,
+            ..Gamepad::default()
+        });
+        a.gamepad(Gamepad::default());
+        tile_under(a, 320, 180)
+    };
+    assert_eq!(press(&mut app, [0., 1.], 0), Tile::STONE);
+    assert_eq!(press(&mut app, [1., 0.], 0), Tile::AIR);
+    assert_eq!(press(&mut app, [0., 0.], Button::Up.bit()), Tile::STONE);
+    assert_eq!(press(&mut app, [0., 0.], Button::Down.bit()), Tile::AIR);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn arrows_and_shift_move_the_view_and_control_stops_it() {
     let (mut app, dir) = workshop("keys", Device::Keys);
@@ -262,6 +378,7 @@ fn wheel_keeps_the_cursor_fixed_and_the_view_survives_a_walk() {
 #[test]
 fn drag_and_pinch_never_dig_or_reach_through_pause() {
     let (mut app, dir) = workshop("touch", Device::Touch);
+    tap(&mut app, "hand");
     let world = &app.scene.as_ref().unwrap().world;
     let (hero, tiles) = (world.hero.position, world.cells.tiles().to_vec());
     let start = camera(&app).center();
