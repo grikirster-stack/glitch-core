@@ -11,7 +11,7 @@ mod words;
 use super::{
     gap,
     market::{self, has_rubber, Shelf, Ware},
-    Cell, Duty, GameWorld, Job, Variant, Workplace, RED, SELF,
+    Cell, Duty, GameWorld, Job, Variant, Workplace, RED,
 };
 use crate::{
     body::{center, TILE},
@@ -31,6 +31,7 @@ use crate::{
     worldgen::PlantKind,
 };
 use alloc::vec::Vec;
+use core::mem::replace;
 pub use lane::{Lane, Spot};
 pub(super) use words::FAR;
 pub use words::GUESTS;
@@ -319,7 +320,7 @@ impl GameWorld {
         let Cell { x, y } = self.buildings[i].cell;
         let gap = self.hero.position - center((x, y));
         let reach = f64::from(cells) * TILE;
-        self.place(i).owner == Some(SELF) && gap.x().abs() <= reach && gap.y().abs() <= reach
+        self.place(i).owner == Some(self.uid) && gap.x().abs() <= reach && gap.y().abs() <= reach
     }
 
     /// Поторгуют ли без хозяина: продавец есть или придёт, когда появится покупатель.
@@ -333,7 +334,7 @@ impl GameWorld {
                 && matches!(place.duty, Duty::Idle | Duty::Works | Duty::Comes)
                 && gap(self.buildings[n].cell, cell) <= WORKER_SWITCH_CELLS
         };
-        owner == Some(SELF) && (self.has_seller(i) || self.places().any(is_free))
+        owner == Some(self.uid) && (self.has_seller(i) || self.places().any(is_free))
     }
 
     /// Торгует один прилавок хозяина — тот, что поставлен первым.
@@ -386,7 +387,7 @@ impl GameWorld {
     /// Редкие товары, которые хозяину уже под силу: каучук, когда растёт роща.
     fn known_goods(&self, i: usize) -> Vec<Item> {
         let cell = self.buildings[i].cell;
-        let is_owner = self.place(i).owner == Some(SELF);
+        let is_owner = self.place(i).owner == Some(self.uid);
         let nick = self.sower.nick.as_str();
         let counts = |plant: &&Plant| {
             let (x, y) = plant.stands();
@@ -446,7 +447,7 @@ impl GameWorld {
         }
         self.settle_waiting(i);
         let is_new = self.household(owner).is_some_and(|farm| farm.sold == 0);
-        if is_new && !core::mem::replace(&mut self.crew.taught_stall, true) {
+        if is_new && !replace(&mut self.lessons.farm.stall, true) {
             let is_night = self.clock.is_night();
             self.tell(Some(owner), words::first_day(is_night).into());
         }
@@ -533,9 +534,9 @@ impl GameWorld {
         (stall.hearts, stall.streak) = (hearts, streak);
         (stall.calls, stall.forecast, stall.queue) = (calls, forecast, queue);
         // Хозяин в двух шагах — зовём словами. Ушёл далеко — не дёргаем.
-        if calls && !remote && stall.told != Some(key) && owner == SELF {
-            stall.told = Some(key);
-            let taught = core::mem::replace(&mut self.crew.taught_wait, true);
+        if calls && !remote && owner == self.uid && self.stall_mut(i).told != Some(key) {
+            self.stall_mut(i).told = Some(key);
+            let taught = replace(&mut self.lessons.farm.wait, true);
             let words = self.call_words(&rest, taught);
             self.said.push(words);
         }
@@ -667,7 +668,7 @@ impl GameWorld {
 
     /// Пока не продано ничего, просят то, что у хозяина уже в рюкзаке: первая продажа удаётся сразу.
     fn ask_for_carried(&mut self, i: usize, owner: i64) {
-        let Some(stall) = self.stall(i).filter(|_| owner == SELF) else {
+        let Some(stall) = self.stall(i).filter(|_| owner == self.uid) else {
             return;
         };
         let spare = |item| i64::from(self.bag.count_of(item)) - stall.promised(item);

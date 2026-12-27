@@ -249,8 +249,7 @@ impl GameWorld {
         let city = &mut self.city;
         city.saluted.clone_from(&city.done);
         (city.shots, city.wait) = (SHOTS, 0.0);
-        self.said
-            .push("Салют над ратушей! Город благодарит за выполненное поручение.".into());
+        self.tell_all("Салют над ратушей! Город благодарит за выполненное поручение.");
     }
 
     fn fire(&mut self, shot: i32) {

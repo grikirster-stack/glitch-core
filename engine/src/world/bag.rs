@@ -242,6 +242,15 @@ impl GameWorld {
         }
     }
 
+    /// В рюкзаке ровно стартовый набор.
+    pub(super) fn has_only_kit(&self) -> bool {
+        let kit = KIT.iter().chain(&PACKED);
+        let whole: u32 = kit.clone().map(|&(_, count)| count as u32).sum();
+        let held: u32 = self.bag.slots.iter().map(|slot| slot.count).sum();
+        let is_whole = |&(item, count): &(Item, i32)| self.bag.count_of(item) == count as u32;
+        held == whole && kit.clone().all(is_whole)
+    }
+
     /// В новом мире вместе с набором выдаются первые чертежи.
     pub fn give_kit(&mut self) {
         self.give_starter_items();
@@ -404,7 +413,7 @@ impl GameWorld {
         let chest = building.chest.as_ref();
         chest.is_some_and(|chest| {
             let own = match chest.owner {
-                Some(owner) => owner == 0,
+                Some(owner) => owner == self.uid,
                 None => !self.is_treasure(cell),
             };
             kind != Kind::RequestBox
@@ -503,7 +512,7 @@ impl GameWorld {
         if parcel.is_empty() {
             return None;
         } else if !item.is_rented() {
-            self.drops.throw(&self.hero, parcel);
+            self.drops.throw(self.uid, &self.hero, parcel);
             return Some(Notice::Thrown(item, parcel.count));
         }
         // Прокат забирает все копии и закрывает срок.
@@ -532,6 +541,7 @@ impl GameWorld {
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let made = game.int("stats_crafted", 0) + 1;
         self.set_game("stats_crafted", Variant::Int(made));
+        self.note_effort();
         let at = if !left.is_empty() {
             Side::Ground
         } else if self.bag.in_hotbar(item) {
@@ -561,7 +571,7 @@ impl GameWorld {
             building.kind == Kind::Chest
                 && !building.permanent
                 && Some(building.cell) != self.camp_chest()
-                && owner.unwrap_or(0) == 0
+                && owner.is_none_or(|owner| owner == self.uid)
         })
     }
 
@@ -586,7 +596,7 @@ impl GameWorld {
             Marking::Camp
         } else if self.is_neighbors(building) {
             Marking::Neighbor
-        } else if chest.owner.unwrap_or(0) != 0 {
+        } else if chest.owner.is_some_and(|owner| owner != self.uid) {
             Marking::Foreign
         } else {
             Marking::Ready

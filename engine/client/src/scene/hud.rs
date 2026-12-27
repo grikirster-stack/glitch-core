@@ -19,13 +19,12 @@ use mur_glitch_core::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
         Item, Machine, Place, Throw,
     },
-    drops,
     hero::MAX_AIR,
     inventory::Stack,
     math::Vec2,
     night::Shadow,
     paws,
-    world::{work::Pad, Deed, Omen, Pace, Phantom, Target},
+    world::{Deed, Omen, Pace, Phantom, Target},
     worldgen::Cell,
 };
 
@@ -264,7 +263,10 @@ impl Scene {
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
         let stall = self.world.stall(i);
         let serves = stall.is_some_and(|stall| stall.waiting().is_some())
-            || self.world.mail_pad(i).is_some_and(Pad::has_fish);
+            || self
+                .world
+                .mail_pad(i)
+                .is_some_and(|pad| pad.has_fish(self.world.uid));
         self.world.can_take(i) && !launches && !serves && self.cast(i).is_none()
     }
 
@@ -426,7 +428,7 @@ impl Scene {
         if world
             .omens
             .iter()
-            .any(|e| matches!(e, Omen::Dispelled { credit: true, .. }))
+            .any(|e| matches!(*e, Omen::Dispelled { credit, .. } if world.is_own(credit)))
         {
             add("Тень рассеяна! Хорошая работа".into());
         }
@@ -450,12 +452,7 @@ impl Scene {
                 add(words::denial(why, world.bag.selected_stack().item));
             }
         }
-        if world
-            .drops
-            .events
-            .iter()
-            .any(|e| matches!(e, drops::Event::Full(_)))
-        {
+        if world.is_crammed() {
             add("Рюкзак полон".into());
         }
         for words in world.events.iter().filter_map(|&e| words::event(world, e)) {

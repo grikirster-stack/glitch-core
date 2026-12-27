@@ -5,7 +5,10 @@
 use super::{GameWorld, VoyageEvent};
 use crate::{
     body::center,
-    catalog::{balance::NIGHT_START, Machine as Kind, Tile},
+    catalog::{
+        balance::{MP_SCALE_PLAYERS, NIGHT_START},
+        Machine as Kind, Tile,
+    },
     math::Vec2,
     night::Shadow,
     rng::Rng,
@@ -91,8 +94,8 @@ struct Wave {
 }
 
 /// Враг у котолёта и его номер.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
-enum Foe {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::world) enum Foe {
     Ninja(u32),
     Shade(i64),
 }
@@ -115,8 +118,6 @@ pub struct Siege {
     waves: Vec<Wave>,
     /// Через сколько секунд снова мерить крепость.
     pub(super) wait: f64,
-    /// За кем котика послали в прошлый раз.
-    chased: Option<Foe>,
 }
 
 /// Отряд по волнам: ниндзя больше к концу ночи, теней — в начале. Заправку прервала загрузка —
@@ -230,10 +231,12 @@ impl GameWorld {
             self.clock.time = NIGHT_START + 0.005;
         }
         let from = self.voyage.fuel();
+        let alive = self.cats().filter(|hero| !hero.is_dead()).count();
+        let more = alive.clamp(1, MP_SCALE_PLAYERS as usize) as u32 - 1;
         let siege = &mut self.voyage.siege;
         let Rank { ninjas, shades, .. } = RANKS[siege.rank];
         (siege.fuels, siege.paused) = (true, false);
-        siege.waves = waves(ninjas, shades, from);
+        siege.waves = waves(ninjas + more, shades + more, from);
         self.send_waves();
         self.voyage.events.push(VoyageEvent::LastNight);
         self.hear(Sound::Alarm, -6.0, 1.0);
@@ -353,14 +356,14 @@ impl GameWorld {
                 best = Some((foe, at, far));
             }
         }
-        let chased = self.voyage.siege.chased;
+        let chased = self.focus.chased;
         if best.is_none() {
             let mut around = self.raiders(NEAR + SLACK);
             if let Some((_, at)) = around.find(|&(foe, _)| chased == Some(foe)) {
                 return Some(at);
             }
         }
-        self.voyage.siege.chased = best.map(|(foe, ..)| foe);
+        self.focus.chased = best.map(|(foe, ..)| foe);
         best.map(|(_, at, _)| at)
     }
 

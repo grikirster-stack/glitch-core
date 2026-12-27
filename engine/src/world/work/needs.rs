@@ -1,7 +1,7 @@
 //! Чего не хватает двору котика и что в нём поправить: об этом спрашивает карточка «Сейчас»
 //! (`FarmGoal._needs`, `_free_rod`, `_school_step` и `_shop_step` из scripts/world/farm_goal.gd).
 
-use super::{Cell, GameWorld, Job, Rod, Trade, Workplace, SELF};
+use super::{Cell, GameWorld, Job, Rod, Trade, Workplace};
 use crate::{
     body::center,
     catalog::{
@@ -36,7 +36,8 @@ pub(in crate::world) struct Need {
 
 impl GameWorld {
     fn own_places(&self) -> impl Iterator<Item = (usize, &Workplace)> {
-        self.places().filter(|(_, place)| place.owner == Some(SELF))
+        self.places()
+            .filter(|(_, place)| place.owner == Some(self.uid))
     }
 
     /// Чего двору не хватает: сперва там, где без этого стоит работник, потом копилки, потом свободным
@@ -67,7 +68,7 @@ impl GameWorld {
             });
         }
         let hired = self.own_places().find(|(_, place)| place.worker.is_some());
-        let has_pail = self.pails(Some(SELF)).next().is_some();
+        let has_pail = self.pails(Some(self.uid)).next().is_some();
         if let Some((place, _)) = hired.filter(|_| !has_pail) {
             needs.push(Need {
                 lack: Lack::Pail,
@@ -93,7 +94,7 @@ impl GameWorld {
     fn is_pond_locked(&self, rod: &Rod) -> bool {
         let is_its = |water: &&Water| Some(water.cell) == rod.pond;
         let pond = self.waters.list.iter().find(is_its);
-        pond.is_some_and(|pond| pond.is_locked(Some(SELF)))
+        pond.is_some_and(|pond| pond.is_locked(Some(self.uid)))
     }
 
     /// Своя свободная удочка у другой воды, где клюёт, — ближайшая к этой.
@@ -116,7 +117,7 @@ impl GameWorld {
 
     /// Есть ли в копилке или в кошельке рыбки, которых выпускают у этой удочки.
     pub(in crate::world) fn has_fry(&self, i: usize) -> bool {
-        let mut pails = self.pails(Some(SELF));
+        let mut pails = self.pails(Some(self.uid));
         let stocked =
             self.linked_pail(i).is_some() && pails.any(|(_, pail)| pail.fish >= FISH_RESTOCK);
         stocked
@@ -131,8 +132,8 @@ impl GameWorld {
     pub(in crate::world) fn first_lesson(&self) -> Option<(&'static str, i32)> {
         let worker = self.pupil().filter(|_| !self.has_taught())?;
         let price = WORKER_SKILL_PRICE[usize::from(worker.stars)];
-        let need = price + self.wages(Some(SELF));
-        (self.treasury(Some(SELF)) >= need).then(|| (worker.nick(), price))
+        let need = price + self.wages(Some(self.uid));
+        (self.treasury(Some(self.uid)) >= need).then(|| (worker.nick(), price))
     }
 
     /// Прилавок котика, который торгует, и ящик с урожаем, до которого он не достаёт.

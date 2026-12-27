@@ -16,8 +16,8 @@ use crate::{
 pub enum Firework {
     /// Салют из этой точки. Узор выбирает город, а у ракеты из лап он случайный.
     Salute { at: Vec2, look: Option<i64> },
-    /// Ракета за спиной у котика.
-    Boost,
+    /// Ракета за спиной у котика на этом месте.
+    Boost(usize),
 }
 
 impl Firework {
@@ -25,7 +25,7 @@ impl Firework {
     pub fn salute(self) -> Option<(Vec2, Option<i64>)> {
         match self {
             Self::Salute { at, look } => Some((at, look)),
-            Self::Boost => None,
+            Self::Boost(_) => None,
         }
     }
 }
@@ -78,8 +78,8 @@ impl GameWorld {
         }
         self.hear(Sound::FireworkWhoosh, -4.0, 1.15);
         if self.hero.boost() {
-            self.ear.hear_wings(true);
+            self.hear_wings(true);
         }
-        self.fireworks.push(Firework::Boost);
+        self.fireworks.push(Firework::Boost(self.seated()));
     }
 }

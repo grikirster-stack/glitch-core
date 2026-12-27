@@ -4,7 +4,7 @@
 mod crater;
 mod rocks;
 
-use super::{clock::elapsed, work::SELF, GameWorld};
+use super::{clock::elapsed, GameWorld};
 use crate::{
     body::{cell_of, TILE},
     catalog::{
@@ -16,7 +16,7 @@ use crate::{
     },
     godot::Variant,
     hash,
-    hero::Hurt,
+    hero::{Hero, Hurt},
     math::Vec2,
     sound::Sound,
     state::State,
@@ -50,8 +50,8 @@ pub struct Eruption {
     pub alive: bool,
     /// Дым движется и в обзоре мастерской.
     pub clock: f64,
-    /// Доля обычного толчка камеры на этом шаге. В доме и спокойном режиме камера стоит.
-    pub quake: f64,
+    /// Как сильно гора вздрогнула на этом шаге.
+    quake: f64,
     quake_in: f64,
     rumble_in: f64,
     pub phase: VolcanoPhase,
@@ -61,7 +61,7 @@ pub struct Eruption {
     pub age: f64,
     pub by_blast: bool,
     pub rocks: Vec<Rock>,
-    /// Камни, которые разбились в пределах слышимости на этом шаге.
+    /// Камни, которые на этом шаге разбились в пределах слышимости хоть одного котика.
     pub impacts: Vec<Vec2>,
     /// Ряды земли под лавой от кромки вправо и влево.
     pub flows: [Vec<i32>; 2],
@@ -71,7 +71,8 @@ pub struct Eruption {
     rest: f64,
     repair: bool,
     visit_in: f64,
-    visited: bool,
+    /// Кто уже был у кромки, даже если в списке мира ему нет места.
+    visited: Vec<i64>,
 }
 
 impl Eruption {
@@ -169,8 +170,7 @@ impl GameWorld {
         }
         e.repair |= !atomic;
         if e.rest > 0.0 {
-            self.said
-                .push("Вулкан ещё не отдохнул после извержения. Попробуй чуть позже.".into());
+            self.tell_all("Вулкан ещё не отдохнул после извержения. Попробуй чуть позже.");
             return;
         }
         let key = hash::vector3i(at.x, at.y, self.clock.day ^ SALT);
@@ -198,7 +198,7 @@ impl GameWorld {
         self.eruption.visit_in -= dt;
         if self.eruption.visit_in <= 0.0 {
             self.eruption.visit_in = 0.5;
-            self.visit_crater(v);
+            self.each_cat(|world| world.visit_crater(v));
         }
     }
 
@@ -232,12 +232,12 @@ impl GameWorld {
     }
 
     fn climbed(&self) -> bool {
-        self.climbers().contains(&Variant::Int(SELF))
+        self.climbers().contains(&Variant::Int(self.uid))
     }
 
-    /// Карточка исчезает у кромки, даже если в списке уже нет места.
+    /// Котику, чей ход, вулкан уже не в новинку: карточка о нём исчезает у самой кромки.
     pub fn volcano_visited(&self) -> bool {
-        self.eruption.visited || self.climbed()
+        self.eruption.visited.contains(&self.uid) || self.climbed()
     }
 
     fn visit_crater(&mut self, v: Volcano) {
@@ -248,14 +248,16 @@ impl GameWorld {
         if x.abs_diff(v.x) > (RIM + 2) as u32 || !(v.peak - 10..=v.peak + POOL_TOP).contains(&y) {
             return;
         }
-        self.eruption.visited = true;
+        if !self.eruption.visited.contains(&self.uid) {
+            self.eruption.visited.push(self.uid);
+        }
         if self.hero.is_dead() || self.climbed() {
             return;
         }
         let seen = self.climbers();
         if seen.len() < SEEN_MAX {
             let mut seen = seen.to_vec();
-            seen.push(SELF.into());
+            seen.push(self.uid.into());
             self.set_game("volcano_seen", Variant::Array(seen));
         }
         self.said.push(
@@ -305,16 +307,20 @@ impl GameWorld {
             VolcanoPhase::Sleep => self.end_eruption(),
             VolcanoPhase::Warn => {}
             VolcanoPhase::Erupt | VolcanoPhase::Cool => {
-                let (x, y) = cell_of(self.hero.position);
-                let is_proof = self.hero.is(Form::Salamander);
-                if !is_proof && self.volcano_hot(Cell { x, y }) {
-                    self.volcano_hit(LAVA_BITE * self.traits.lava, Vec2::default());
-                }
+                self.each_cat(Self::scorch);
                 self.fly_rocks(v);
             }
         }
         if matches!(phase, VolcanoPhase::Warn | VolcanoPhase::Erupt) {
-            self.rumble(v, dt);
+            self.rumble(dt);
+        }
+    }
+
+    /// Котик в жару: саламандре он не страшен.
+    fn scorch(&mut self) {
+        let (x, y) = cell_of(self.hero.position);
+        if !self.hero.is(Form::Salamander) && self.volcano_hot(Cell { x, y }) {
+            self.volcano_hit(LAVA_BITE * self.traits.lava, Vec2::default());
         }
     }
 
@@ -326,23 +332,49 @@ impl GameWorld {
         }
     }
 
-    fn rumble(&mut self, v: Volcano, dt: f64) {
+    fn rumble(&mut self, dt: f64) {
         let e = &mut self.eruption;
         let warning = e.phase == VolcanoPhase::Warn;
-        let gap = self.hero.position.distance_to(e.mouth(v)) / TILE;
         e.quake_in -= dt;
         if e.quake_in <= 0.0 {
             e.quake_in = if warning { 2.6 } else { 1.3 };
-            if gap <= QUAKE_REACH {
-                e.quake = if warning { 0.7 } else { 1.0 };
-            }
+            e.quake = if warning { 0.7 } else { 1.0 };
         }
         e.rumble_in -= dt;
         if e.rumble_in <= 0.0 {
             e.rumble_in = if warning { 3.2 } else { 2.4 };
             let near = if warning { -11.0 } else { -6.0 };
-            self.hear(Sound::AtomRumble, near - (gap / 8.0).min(20.0), 0.8);
+            self.hear_volcano(Sound::AtomRumble, near, 0.8);
         }
+    }
+
+    /// Доля обычного толчка камеры на этом шаге. В доме и спокойном режиме камера стоит.
+    pub fn quake(&self) -> f64 {
+        if self.feels_volcano(&self.hero) {
+            self.eruption.quake
+        } else {
+            0.0
+        }
+    }
+
+    /// Дошла ли до него дрожь горы.
+    fn feels_volcano(&self, hero: &Hero) -> bool {
+        self.volcano_gap(hero).is_some_and(|gap| gap <= QUAKE_REACH)
+    }
+
+    /// Сколько клеток от него до кратера.
+    fn volcano_gap(&self, hero: &Hero) -> Option<f64> {
+        let mouth = self.eruption.mouth(self.land.volcano?);
+        Some(hero.position.distance_to(mouth) / TILE)
+    }
+
+    /// Гору слышно по всему краю, и чем дальше котик, тем тише.
+    fn hear_volcano(&mut self, sound: Sound, volume: f64, pitch: f64) {
+        self.each_cat(|world| {
+            if let Some(gap) = world.volcano_gap(&world.hero) {
+                world.ear.hear(sound, volume - (gap / 8.0).min(20.0), pitch);
+            }
+        });
     }
 
     fn end_eruption(&mut self) {
@@ -364,13 +396,11 @@ impl GameWorld {
             VolcanoPhase::Warn => "Вулкан просыпается: гора гудит и дымит. Скоро извержение!",
             VolcanoPhase::Erupt => {
                 self.plan_flows(v);
-                let mouth = self.eruption.mouth(v);
-                let gap = self.hero.position.distance_to(mouth) / TILE;
-                if gap <= QUAKE_REACH {
+                if self.cats().any(|hero| self.feels_volcano(hero)) {
                     self.reveal_around(v.x, v.peak + 2, LIT);
                 }
                 self.fill(v);
-                self.hear(Sound::Blast, -4.0 - (gap / 8.0).min(20.0), 0.55);
+                self.hear_volcano(Sound::Blast, -4.0, 0.55);
                 "Извержение! Смотри на метки: туда падают огненные камни."
             }
             VolcanoPhase::Cool => {
@@ -378,7 +408,7 @@ impl GameWorld {
                 "Вулкан затих. У горы остыли обсидиан, сера и кристаллы — собирай!"
             }
         };
-        self.said.push(line.into());
+        self.tell_all(line);
     }
 
     /// Фонтан и оба потока обжигают котика только во время извержения.

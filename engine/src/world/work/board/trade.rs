@@ -15,7 +15,7 @@ use crate::{
             sample::listed,
             stall::Trade,
             words::fishes,
-            GameWorld, SELF,
+            GameWorld,
         },
     },
 };
@@ -56,7 +56,7 @@ impl GameWorld {
         let place = || Some(self.item_title(Item::STALL));
         let (words, mark) = self.guests_words(i);
         let farm = self
-            .household(SELF)
+            .household(self.uid)
             .filter(|_| stall.trade != Trade::Nobody);
         let came = farm.filter(|farm| !farm.plan.is_empty());
         let came = came.map(|farm| format!("{} из {}", farm.came, farm.plan.len()));
@@ -112,7 +112,9 @@ impl GameWorld {
             Trade::Closed => ("прилавок закрыт: красный луч", Mark::Waits),
             // Товара оставшихся в сундуках нет, а без хозяина у прилавка они не приходят.
             Trade::Open if stall.calls => {
-                let rest = self.household(SELF).map_or(&[][..], |farm| farm.waiting());
+                let rest = self
+                    .household(self.uid)
+                    .map_or(&[][..], |farm| farm.waiting());
                 let words = format!("ждут тебя у прилавка: {}", self.orders_words(rest));
                 return (words, Mark::Waits);
             }
@@ -222,7 +224,7 @@ impl GameWorld {
     }
 
     fn sales_row(&self, i: usize) -> Row {
-        let farm = self.household(SELF);
+        let farm = self.household(self.uid);
         let stars = self.stall(i).map_or(1, |stall| market::stars(stall.hearts));
         let mut goods = market::goods(self.land.biome, STARS);
         goods.sort_by_key(|&(_, star)| star);
@@ -275,7 +277,7 @@ impl GameWorld {
 
     /// Края, которые уже получили посылку, и те, кто ждёт первую.
     fn parcels_row(&self, i: usize) -> Row {
-        let farm = self.household(SELF);
+        let farm = self.household(self.uid);
         let lands = Biome::ALL
             .into_iter()
             .filter(|&land| land != self.land.biome);

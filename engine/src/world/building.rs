@@ -1,7 +1,7 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{power::Work, save_stack, stack};
+use super::{power::Work, save_stack, stack, work::owner_of};
 use crate::{
     beams::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
@@ -529,7 +529,7 @@ fn chest(kind: Kind, record: &Variant) -> Chest {
     for (slot, saved) in slots.iter_mut().zip(record.list("slots")) {
         *slot = stack(saved);
     }
-    let owner = Some(record.int("owner_uid", -1)).filter(|&owner| owner >= 0);
+    let owner = owner_of(record);
     // Сколько плодов принёс сборщик, помнит только собственный сундук хозяйства.
     let own = kind == Kind::Chest
         && owner.is_some()

@@ -34,10 +34,10 @@ impl Scene {
                     "Пришли котики-ниндзя клана {clan} — они забыли свои имена! Нажми на \
                      летящую звёздочку: она полетит обратно и расколдует котика"
                 ),
-                Omen::Cracked { tell: true, .. } => {
+                Omen::Cracked { tell, .. } if self.world.is_own(tell) => {
                     "Чары треснули! Ещё один удар — и котик-ниндзя расколдован".into()
                 }
-                Omen::Stuck { teach: true, .. } => {
+                Omen::Stuck { teach, .. } if self.world.is_own(teach) => {
                     "Звёздочка воткнулась рядом! Подойди — заберёшь её и бросишь снова".into()
                 }
                 Omen::Dispelled { star: true, .. } => "Звёздочка ниндзя рассеяла тень!".into(),

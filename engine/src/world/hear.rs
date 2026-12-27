@@ -6,7 +6,6 @@ use crate::{
     beams::Device,
     body::center,
     catalog::{Bucket, Form, Machine as Kind, Place, Tile},
-    drops,
     hero::{Feats, Hero},
     inventory::Moved,
     math::Vec2,
@@ -69,10 +68,24 @@ impl Ear {
         }
     }
 
-    /// Котик улетел в другой край: здешних вентиляций там не слышно.
-    pub(super) fn forget_vents(&mut self) {
-        self.warned.clear();
+    /// Что слышно тому, кто только что пришёл: вентиляции, откуда вот-вот выйдут тени.
+    pub(super) fn of_guest(&self) -> Self {
+        Self {
+            warned: self.warned.clone(),
+            hummed: self.hummed,
+            ..Self::default()
+        }
+    }
+
+    /// Котик улетел в другой край: прежних вентиляций не слышно, а гудят тамошние.
+    pub(super) fn move_to(&mut self, there: &Self) {
         self.dusk.clear();
+        self.warned.clear();
+        for hum in &there.warned {
+            self.hummed += 1;
+            let id = self.hummed;
+            self.warned.push(Hum { id, ..*hum });
+        }
     }
 
     /// Из этой вентиляции скоро выйдет тень.
@@ -92,7 +105,8 @@ impl Ear {
         self.warned.drain(..gone);
     }
 
-    fn hear(&mut self, sound: Sound, volume: f64, pitch: impl Into<Pitch>) {
+    /// Звук без места, который слышит только этот котик.
+    pub(super) fn hear(&mut self, sound: Sound, volume: f64, pitch: impl Into<Pitch>) {
         self.cues.push(Cue {
             sound,
             at: None,
@@ -217,9 +231,59 @@ impl Ear {
 }
 
 impl GameWorld {
-    /// Звук котика: он слышен одинаково, куда бы ни смотрела камера.
+    /// Уши всех, кто играет.
+    pub(super) fn ears(&mut self) -> impl Iterator<Item = &mut Ear> {
+        let own = self.seated();
+        let mates = self.mates.iter_mut().enumerate();
+        let mates = mates.filter(move |(who, _)| *who != own);
+        core::iter::once(&mut self.ear).chain(mates.map(|(_, mate)| &mut mate.ear))
+    }
+
+    /// Прозвучало здесь или, без места, у котика, чей ход.
+    pub(super) fn ring(&mut self, cue: Cue) {
+        self.ear.cues.push(cue);
+        self.echo(1);
+    }
+
+    /// Последние `count` звуков слышат и друзья: те, что без места, — оттуда, где стоит котик. Из комнаты на
+    /// улицу он не слышен. В общий ход звук без места у всех одинаковый.
+    fn echo(&mut self, count: usize) {
+        if self.mates.is_empty() {
+            return;
+        }
+        let own = self.seated();
+        let from = self.turn.map(|_| self.hero.position);
+        let room = self.turn.and(self.visit.as_ref());
+        let cues = &self.ear.cues[self.ear.cues.len() - count..];
+        for (who, mate) in self.mates.iter_mut().enumerate() {
+            let hears = room.is_none_or(|room| room.is_shared(mate.visit.as_ref()));
+            if who == own {
+                continue;
+            }
+            let heard = cues.iter().filter(|cue| hears || cue.at.is_some());
+            mate.ear.cues.extend(heard.map(|cue| Cue {
+                at: cue.at.or(from),
+                ..*cue
+            }));
+        }
+    }
+
+    /// Звук котика: сам он слышит его одинаково, куда бы ни смотрела камера.
     pub(super) fn hear(&mut self, sound: Sound, volume: f64, pitch: impl Into<Pitch>) {
         self.ear.hear(sound, volume, pitch);
+        self.echo(1);
+    }
+
+    /// Котик прошёл свой шаг.
+    pub(super) fn hear_steps(&mut self, sprint: bool) {
+        let before = self.ear.cues.len();
+        self.ear.follow(&self.hero, sprint);
+        self.echo(self.ear.cues.len() - before);
+    }
+
+    pub(super) fn hear_wings(&mut self, open: bool) {
+        self.ear.hear_wings(open);
+        self.echo(1);
     }
 
     /// Звук из клетки мира.
@@ -244,7 +308,7 @@ impl GameWorld {
         if self.on_paper {
             return;
         }
-        self.ear.cues.push(Cue {
+        self.ring(Cue {
             sound,
             at: Some(at),
             volume: volume as f32,
@@ -302,15 +366,18 @@ impl GameWorld {
         self.hear(Sound::Place, -14.0, 1.3);
     }
 
-    /// Что слышно ночью. Удар тени по котику, сирена и сломанная постройка звучат сами.
+    /// Что слышно ночью. Удар тени по котику, сирена и сломанная постройка звучат сами. Своё котик слышит
+    /// без места, а когда их несколько, взмахи и шёпот звучат там, где были.
     pub(super) fn hear_omens(&mut self) {
         let middle = |Cell { x, y }: Cell| Some(center((x, y)));
-        for omen in &self.omens {
-            let (sound, at, volume, pitch) = match *omen {
-                Omen::Whisper { .. } => (Sound::DoppelWhisper, None, -10.0, Pitch::from(1.0)),
+        let alone = self.players() == 1;
+        let whose = |at: Vec2| (!alone).then_some(at);
+        for i in 0..self.omens.len() {
+            let (sound, at, volume, pitch) = match self.omens[i] {
+                Omen::Whisper { at } => (Sound::DoppelWhisper, whose(at), -10.0, Pitch::from(1.0)),
                 Omen::Buzz { at, pitch } => (Sound::Swarm, Some(at), -10.0, pitch.into()),
-                Omen::Slash { .. } => (Sound::Hit, None, -6.0, 1.4.into()),
-                Omen::Pulse { .. } => (Sound::Power, None, -8.0, 1.0.into()),
+                Omen::Slash { at } => (Sound::Hit, whose(at), -6.0, 1.4.into()),
+                Omen::Pulse { at } => (Sound::Power, whose(at), -8.0, 1.0.into()),
                 Omen::Dispelled { .. } => (Sound::Craft, None, -6.0, 0.8.into()),
                 Omen::Dug {
                     cell,
@@ -325,7 +392,7 @@ impl GameWorld {
                 Omen::WindUp { at } => (Sound::TurretZap, Some(at), -12.0, 2.4.into()),
                 Omen::Threw { at } => (Sound::Hit, Some(at), -10.0, 2.6.into()),
                 Omen::Freed { at, .. } => (Sound::CatMeow, Some(at), -6.0, 1.3.into()),
-                Omen::Parried { .. } => (Sound::Hit, None, -4.0, 2.4.into()),
+                Omen::Parried { at } => (Sound::Hit, whose(at), -4.0, 2.4.into()),
                 Omen::Rebound { at } => (Sound::Boing, Some(at), -10.0, 1.5.into()),
                 Omen::Scratched { at } => (Sound::Hit, Some(at), -12.0, 1.8.into()),
                 Omen::Stuck { at, .. } => (Sound::Place, Some(at), -14.0, 2.2.into()),
@@ -345,7 +412,7 @@ impl GameWorld {
                 | Omen::Pricked { .. }
                 | Omen::Flock => continue,
             };
-            self.ear.cues.push(Cue {
+            self.ring(Cue {
                 sound,
                 at,
                 volume,
@@ -369,10 +436,8 @@ impl GameWorld {
 
     /// Вещи с земли попали в рюкзак.
     pub(super) fn hear_loot(&mut self) {
-        for i in 0..self.drops.events.len() {
-            if matches!(self.drops.events[i], drops::Event::Taken(_)) {
-                self.hear(Sound::Pickup, -16.0, 0.95..=1.15);
-            }
+        for _ in 0..self.picked().count() {
+            self.hear(Sound::Pickup, -16.0, 0.95..=1.15);
         }
     }
 
@@ -425,18 +490,28 @@ impl GameWorld {
 
     /// Лава в клетке остыла. Море, которое твердеет разом, не шипит сотней голосов.
     pub(super) fn hear_lava(&mut self, cell: Cell) {
-        let Cell { x, y } = cell;
-        if self.hero.position.distance_to(center((x, y))) > HEARING {
+        if self.on_paper {
             return;
         }
-        let ear = &mut self.ear;
-        if ear.hiss_rest == 0 {
-            (ear.hissed, ear.hiss_rest) = (0, HISS_STEPS);
-        }
-        ear.hissed += 1;
-        if ear.hissed <= HISS_BURST {
-            self.hear_at(cell, Sound::LavaHiss, -6.0, 0.9..=1.12);
-        }
+        let at = center((cell.x, cell.y));
+        self.each_cat(|world| {
+            let ear = &mut world.ear;
+            if world.hero.position.distance_to(at) > HEARING {
+                return;
+            }
+            if ear.hiss_rest == 0 {
+                (ear.hissed, ear.hiss_rest) = (0, HISS_STEPS);
+            }
+            ear.hissed += 1;
+            if ear.hissed <= HISS_BURST {
+                ear.cues.push(Cue {
+                    sound: Sound::LavaHiss,
+                    at: Some(at),
+                    volume: -6.0,
+                    pitch: (0.9..=1.12).into(),
+                });
+            }
+        });
     }
 
     /// Начался новый шаг, прежние звуки уже сыграны.

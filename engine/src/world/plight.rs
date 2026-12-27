@@ -2,12 +2,12 @@
 //! `sleep_on_bed`, `_die`, `respawn_at` из scripts/entities/player.gd, `_respawn` из
 //! scripts/main.gd).
 
-use super::{clock::STEP, GameWorld, Loot, Pace};
+use super::{clock::STEP, effort::Effort, mates::takers, GameWorld, Loot, Pace};
 use crate::{
     body::{center, Walker},
     catalog::{balance::*, Tile},
-    drops::Drop,
-    hero::{Keys, Nap, BURIED_RADIUS, SIZE},
+    drops::{Drop, Taker},
+    hero::{Hero, Keys, Nap, BURIED_RADIUS, SIZE},
     inventory::Stack,
     math::Vec2,
     sound::Sound,
@@ -71,8 +71,18 @@ pub(super) struct Doze {
     remind: f64,
     /// В какой день «Девять жизней» уже спасли. −1 — ещё ни разу.
     pub life_day: i64,
-    /// Погибший котик проснётся через столько секунд, и какой был день.
-    lost: Option<(f64, i64)>,
+    lost: Option<Lost>,
+}
+
+/// Погибший котик ждёт, когда проснётся дома.
+#[derive(Clone, Copy, Debug, PartialEq, State)]
+struct Lost {
+    /// Осталось секунд.
+    left: f64,
+    /// Какой был день.
+    day: i64,
+    /// Бодрых котиков в мире не осталось: ночь проиграна и кончится, когда они проснутся.
+    ends_night: bool,
 }
 
 impl Default for Doze {
@@ -90,7 +100,7 @@ impl Default for Doze {
 impl GameWorld {
     /// Через сколько секунд погибший котик проснётся дома. `None` — он жив.
     pub fn sleeps_for(&self) -> Option<f64> {
-        self.doze.lost.map(|(left, _)| left)
+        self.doze.lost.map(|lost| lost.left)
     }
 
     // ------------------------------------------------------------------ УСТАЛОСТЬ И СОН
@@ -182,7 +192,7 @@ impl GameWorld {
 
     fn fall_asleep(&mut self, nap: Nap) {
         if self.hero.fold_wings() {
-            self.ear.hear_wings(false);
+            self.hear_wings(false);
         }
         self.hero.sleep(nap);
         self.paws.release();
@@ -265,13 +275,35 @@ impl GameWorld {
         self.end_potion();
         self.paws.progress = 0.0;
         self.key.leave_task();
-        self.doze.lost = Some((RESPAWN_DELAY, day));
+        self.lose(day);
+        self.effort = Effort::default();
         self.count("stats_deaths", 1);
+        self.deaths += 1;
         self.mark_fall();
         self.release_rentals();
         self.drop_sack();
         self.bury();
         self.plight = Some(Plight::Fell);
+    }
+
+    /// Когда он проснётся. Пока друзья на лапах, он ждёт дольше, а часы идут сами. Погибли все — просыпаются
+    /// вместе и сразу после ночи, как в одиночной игре.
+    fn lose(&mut self, day: i64) {
+        let alone = self.cats().all(Hero::is_dead);
+        let lost = Lost {
+            left: if alone {
+                RESPAWN_DELAY
+            } else {
+                MP_RESPAWN_DELAY
+            },
+            day,
+            ends_night: alone,
+        };
+        if alone {
+            self.each_cat(|world| world.doze.lost = Some(lost));
+        } else {
+            self.doze.lost = Some(lost);
+        }
     }
 
     /// Быстрый ряд падает мешком там, где котик погиб. Остальной рюкзак остаётся при нём.
@@ -287,25 +319,36 @@ impl GameWorld {
         self.loot.push(Loot {
             drop,
             bag,
-            bag_owner: 0,
+            bag_owner: (self.players() > 1).then_some(self.uid),
             kept_for: 0,
         });
     }
 
     /// Первые `count` мешков падают и летят к котику, а опустевшие исчезают.
     pub(super) fn step_loot(&mut self, count: usize) {
+        // Вещь, что ждала другого игрока сервера, в своей игре берёт любой.
+        let is_shared = self.players() > 1;
         let Self {
             loot,
             drops,
+            uid,
             hero,
             bag,
             traits,
+            mates,
             catalog,
             cells,
             ..
         } = self;
+        let own = Taker {
+            uid: *uid,
+            hero,
+            bag,
+            traits,
+        };
+        let mut takers = takers(own, mates);
         for thing in &mut loot[..count] {
-            // Вещь, что ждала другого игрока сервера, в своей игре берёт любой.
+            let owner = thing.waits_for().filter(|_| is_shared);
             let lone = thing.bag.is_empty();
             let mut sack = core::mem::take(&mut thing.bag);
             if lone {
@@ -314,11 +357,10 @@ impl GameWorld {
             drops.step_sack(
                 &mut thing.drop,
                 &mut sack,
+                owner,
                 catalog,
                 cells,
-                hero,
-                bag,
-                traits,
+                &mut takers,
                 STEP,
             );
             if sack.is_empty() {
@@ -334,37 +376,41 @@ impl GameWorld {
 
     /// Погибший лежит три секунды, потом просыпается дома.
     pub(super) fn wait_home(&mut self) {
-        if let Some((left, _)) = &mut self.doze.lost {
-            *left -= STEP;
-            if *left <= 0.0 {
-                self.wake_home();
+        for who in 0..self.players() {
+            self.pass_turn(who);
+            if let Some(lost) = &mut self.doze.lost {
+                lost.left -= STEP;
+                if lost.left <= 0.0 {
+                    self.wake_home();
+                }
             }
         }
+        self.share_turn();
     }
 
     /// Погибший просыпается дома сразу. Без этого мир, который пишут в файл, пока он ещё лежит,
     /// открылся бы с погибшим котиком.
     pub fn wake_home(&mut self) {
-        let Some((_, day)) = self.doze.lost.take() else {
+        let Some(lost) = self.doze.lost.take() else {
             return;
         };
         self.respawn();
         self.plight = Some(Plight::Home);
-        if !self.clock.is_night() || self.clock.pace != Pace::Game {
+        if !lost.ends_night || !self.clock.is_night() || self.clock.pace != Pace::Game {
             return;
         }
-        if self.clock.day == day {
+        if self.clock.day == lost.day {
             // Проиграна только ночь: день у погибшего днём идёт дальше.
             self.clock.time = NIGHT_END - BEFORE_DAWN + OVER_DAWN;
             self.clock.day += 1;
-            self.dawn(false);
+            self.together(|world| world.dawn(false));
         } else {
             self.clock.time = NIGHT_END;
         }
     }
 
     /// Котик снова дома, здоровый и бодрый. Дом — там, где стоит Радужное ядро, а без него — лагерь.
-    fn respawn(&mut self) {
+    pub(super) fn respawn(&mut self) {
         if let Some(home) = self.beside_core() {
             self.hero.revive(home, &self.traits);
             return;

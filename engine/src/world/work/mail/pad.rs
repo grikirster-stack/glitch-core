@@ -4,7 +4,6 @@
 use super::{
     super::{
         gap, household::MAIL, market::Shelf, nick_of, owner_of, save_owner, GameWorld, Variant,
-        SELF,
     },
     launch_fuel, payout, words, Parcel,
 };
@@ -105,9 +104,9 @@ impl Pad {
         matches!(self.service, Service::Works | Service::NoChest)
     }
 
-    /// Рыбки в ящике ждут этого котика: кнопка «забрать» площадку не снимет.
-    pub fn has_fish(&self) -> bool {
-        self.till > 0 && self.is_open() && self.owner == Some(SELF)
+    /// Рыбки в ящике ждут котика с этим номером: кнопка «забрать» площадку не снимет.
+    pub fn has_fish(&self, uid: i64) -> bool {
+        self.till > 0 && self.is_open() && self.owner == Some(uid)
     }
 
     /// Площадка в числах: по ним её сверяют с игрой.
@@ -302,7 +301,7 @@ impl GameWorld {
             let words = words::closed(pad.service);
             return self.said.push(words.into());
         };
-        if owner == SELF {
+        if owner == self.uid {
             self.fill_till(owner);
             let fish = self.mail_mut(owner).till;
             if fish > 0 {
@@ -332,7 +331,7 @@ impl GameWorld {
     pub(in crate::world) fn close_pad(&mut self, i: usize) {
         let cell = self.buildings[i].cell;
         let owner = self.pad_mut(i).owner;
-        let Some(owner) = owner.filter(|&owner| owner == SELF) else {
+        let Some(owner) = owner.filter(|&owner| owner == self.uid) else {
             return;
         };
         let mail = self.mail_mut(owner);

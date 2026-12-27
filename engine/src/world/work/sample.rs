@@ -64,7 +64,7 @@ impl GameWorld {
     /// Откроет ли E окно образца: место своё или ничьё, а в лапе не то, что оно возьмёт сразу.
     pub fn asks_sample(&self, i: usize) -> bool {
         let held = self.bag.selected_stack().item;
-        let place = self.workplace(i).filter(|place| place.is_ours());
+        let place = self.workplace(i).filter(|place| place.is_ours(self.uid));
         let asks = place.is_some_and(|place| matches!(place.job, Job::Cart(_) | Job::Bench(_)));
         asks && !self.samples(i, held)
     }
@@ -105,10 +105,10 @@ impl GameWorld {
             nick => nick,
         };
         match &place.job {
-            Job::Cart(_) if !place.is_ours() => {
+            Job::Cart(_) if !place.is_ours(self.uid) => {
                 format!("Груз выбирает хозяин тележки — {whose}.")
             }
-            Job::Bench(_) if !place.is_ours() => {
+            Job::Bench(_) if !place.is_ours(self.uid) => {
                 format!("Образец выбирает хозяин верстака — {whose}.")
             }
             Job::Cart(cart) => self.choose_freight(i, cart.only, item),
@@ -210,7 +210,7 @@ impl GameWorld {
 
     /// Показать месту вещь из лапы. `None` — она ему не образец.
     pub(super) fn show_sample(&mut self, i: usize, held: Item) -> Option<String> {
-        if !self.samples(i, held) || !self.place(i).is_ours() {
+        if !self.samples(i, held) || !self.place(i).is_ours(self.uid) {
             return None;
         }
         if let Job::Bench(bench) = &self.place(i).job {

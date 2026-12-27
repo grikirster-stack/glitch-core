@@ -284,23 +284,32 @@ fn parcel_is_refused_without_fish_or_chests() {
     assert_eq!(world.purse.fish, Some(0));
 }
 
+/// Что сказали о грузе за полсекунды с лишним.
+fn cargo_news(world: &mut GameWorld) -> Vec<String> {
+    let mut told = Vec::new();
+    for _ in 0..36 {
+        world.play(Input::default());
+        told.append(&mut world.said);
+    }
+    told.retain(|words| words.contains("на груз хватит"));
+    told
+}
+
 #[test]
 fn cat_hears_once_that_a_line_is_covered() {
     let mut world = yard();
     chest(&mut world, 1);
-    live(&mut world, 0.6);
+    cargo_news(&mut world);
     give(&mut world, Item::LOG, 29);
-    assert_eq!(live(&mut world, 0.6), []);
+    assert!(cargo_news(&mut world).is_empty());
     give(&mut world, Item::LOG, 1);
-    let told = live(&mut world, 0.6);
-    assert_eq!(told, [VoyageEvent::Enough(Item::LOG, 1)]);
-    let words = told[0].words(&world);
-    assert_eq!(words, "Бревно — на груз хватит! Собрано 1 из 7");
+    let told = cargo_news(&mut world);
+    assert_eq!(told, ["Бревно — на груз хватит! Собрано 1 из 7"]);
     // Выложил и взял снова — это уже не новость.
     world.bag.slots.fill(Stack::default());
-    assert_eq!(live(&mut world, 0.6), []);
+    assert!(cargo_news(&mut world).is_empty());
     give(&mut world, Item::LOG, 30);
-    assert_eq!(live(&mut world, 0.6), []);
+    assert!(cargo_news(&mut world).is_empty());
 }
 
 #[test]

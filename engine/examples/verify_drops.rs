@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     catalog::{Catalog, Item},
     cells::Cells,
-    drops::{Drop, Drops, Event},
+    drops::{Drop, Drops, Event, Taker},
     hero::{Hero, Traits},
     inventory::{Inventory, Stack},
     math::Vec2,
@@ -152,7 +152,7 @@ fn main() {
                 if thrown {
                     let taken = bag.slots[slot].take(stack.count);
                     assert_eq!(taken, stack, "из рюкзака");
-                    drops.throw(&hero, stack);
+                    drops.throw(0, &hero, stack);
                     // Номер вещи свой у каждого мира, его бросок ещё не знает.
                     let flight = |drop: &Drop| {
                         let place = (drop.position, drop.velocity, drop.keeps, drop.thrown);
@@ -166,15 +166,21 @@ fn main() {
                 }
             }
             let before = drops.list.len();
-            drops.step(&catalog, &cells, &hero, &mut bag, &traits, 1. / 60.);
+            let taker = Taker {
+                uid: 0,
+                hero: &hero,
+                bag: &mut bag,
+                traits: &traits,
+            };
+            drops.step(&catalog, &cells, &mut [taker], 1. / 60.);
             let mut gone = 0;
             for event in &drops.events {
                 let name = match event {
-                    Event::Taken(_) => "подобрано",
-                    Event::Full(_) => "рюкзак полон",
+                    Event::Taken(..) => "подобрано",
+                    Event::Full(..) => "рюкзак полон",
                     Event::Crumbled(_) => "рассыпалось",
                 };
-                gone += usize::from(!matches!(event, Event::Full(_)));
+                gone += usize::from(!matches!(event, Event::Full(..)));
                 *done.entry(name).or_default() += 1;
             }
             let merged = (before - drops.list.len()).saturating_sub(gone);

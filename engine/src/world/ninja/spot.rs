@@ -142,8 +142,8 @@ impl GameWorld {
         ground.is_some_and(|&ground| at.y() <= f64::from((i32::from(ground) + 2) * 16))
     }
 
-    /// Куда ниндзя из точки `from` бросит звёздочку: в середину героя, а закрыта она — в голову.
-    /// Смотрим от героя к лапке, путём самой звёздочки.
+    /// Куда ниндзя из точки `from` бросит звёздочку: в середину героя, чей ход, а закрыта она — в
+    /// голову. Смотрим от героя к лапке, путём самой звёздочки.
     pub(super) fn star_aim(&self, from: Vec2, hero: Vec2) -> Option<Vec2> {
         if from.distance_to(hero) >= SIGHT {
             return None;

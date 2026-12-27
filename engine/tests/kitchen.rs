@@ -168,7 +168,7 @@ fn the_secret_recipe_makes_the_potion_of_the_land() {
     let recipe = world.recipe();
     let spare = gifts.iter().copied().find(|gift| !recipe.contains(gift));
     let wrong = brew(&mut world, [recipe[0], spare.unwrap(), recipe[2]]);
-    assert_eq!((wrong.land, wrong.hits, wrong.own), (None, 2, true));
+    assert_eq!((wrong.land, wrong.hits, wrong.cook), (None, 2, Some(0)));
     assert!(!world.secret.known);
 
     let right = brew(&mut world, [recipe[1], recipe[0], recipe[2]]);
@@ -303,7 +303,7 @@ fn a_kitchen_goes_on_after_the_save() {
         land: Some(Biome::Meadow),
         hits: 3,
         first: true,
-        own: false,
+        cook: None,
     };
     assert_eq!(events, [FarmEvent::Brewed(brewed)]);
     let lying = world.drops.list.iter();

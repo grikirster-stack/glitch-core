@@ -6,7 +6,7 @@ mod look;
 mod sounds;
 
 use look::{
-    beckon, compare, compare_save, floats, hero, meet, meet_ninjas, numbers, player, relive,
+    beckon, compare, compare_save, floats, guest, hero, meet, meet_ninjas, numbers, player, relive,
     settle, sower, sweep_wrecks, things, tree,
 };
 use mur_glitch_core::{
@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 const FRAMES: usize = 60;
-/// Чисел на кадр: ввод, ответ и бросков случая.
+/// Чисел на кадр: ввод и ответ каждого котика и броски случая.
 const ASKED: usize = 5;
 const TOLD: usize = 13;
 const ROLLED: usize = 2;
@@ -54,6 +54,10 @@ pub fn check(system: &str, extra: Extra) {
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(night)).expect("мир открывается");
         world.sower = sower(night);
+        for pal in night.list("pals") {
+            world.join(guest(pal));
+        }
+        let cats = world.players();
         let title = format!("Ночь {number}, {}", world.land.biome.id());
         let before = failures;
         let [first, seconds @ ..] = night.list("seconds") else {
@@ -78,9 +82,14 @@ pub fn check(system: &str, extra: Extra) {
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             let extras = expected.list("extras");
             for frame in 0..FRAMES {
-                let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
+                let rows = frame * cats..(frame + 1) * cats;
+                let asked = rows.clone().zip(0..).map(|(row, who)| {
+                    world.pass_turn(who);
+                    read_input(&mut world, &input[row * ASKED..][..ASKED])
+                });
+                let asked: Vec<Input> = asked.collect();
                 let start = Instant::now();
-                world.play(input);
+                world.play_turn(&asked);
                 let time = start.elapsed();
                 spent += time;
                 slowest = slowest.max(time);
@@ -98,20 +107,21 @@ pub fn check(system: &str, extra: Extra) {
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 let more = extra(&mut world, &mut omens);
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
-                let same = same(
-                    &when,
-                    "мир",
-                    &answers[frame * TOLD..][..TOLD],
-                    &look(&world),
-                ) & same(
-                    &when,
-                    "случай",
-                    &chances[frame * ROLLED..][..ROLLED],
-                    &rolls(&world),
-                ) & meet(&when, &world, &mut shades)
+                let told: Vec<f64> = look(&mut world).concat();
+                let godot = &answers[rows.start * TOLD..rows.end * TOLD];
+                let same = same(&when, "мир", godot, &told)
+                    & same(
+                        &when,
+                        "случай",
+                        &chances[frame * ROLLED..][..ROLLED],
+                        &rolls(&world),
+                    )
+                    & meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
                     & same(&when, "ещё", extras[frame].as_array().unwrap(), &more);
-                let noise = heard.listen(&world.ear, expected, frame);
+                // Чужие звуки в игре приходят по сети, здесь её нет.
+                let noise = (cats == 1).then(|| heard.listen(&world.ear, expected, frame));
+                let noise = noise.flatten();
                 failures += usize::from(!same || noise.is_some());
                 if let Some(noise) = noise {
                     eprintln!("{when}, {noise}");
@@ -122,7 +132,7 @@ pub fn check(system: &str, extra: Extra) {
             }
             let when = format!("{title}, секунда {}", second + 1);
             if failures == before {
-                failures += compare(&when, expected, state(&world));
+                failures += compare(&when, expected, state(&mut world));
             }
             if failures > before {
                 break; // Дальше миры живут каждый по-своему.
@@ -195,6 +205,11 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         "flock" => world.send_flock(int(1)),
         "feather" => world.hero.bird = float(1),
         "clock" => world.clock.time = float(1),
+        "pal" => {
+            world.pass_turn(1);
+            obey(world, order[1].as_array().unwrap());
+            world.share_turn();
+        }
         "arcs" => world.rainbow.arcs = int(1) as u8,
         "fuel" => rocket(world).fuel = float(1),
         "load" => {
@@ -270,8 +285,26 @@ fn same<T: PartialEq + core::fmt::Debug>(when: &str, what: &str, godot: &[T], ru
     same
 }
 
-/// Кадр в числах, как в инструменте.
-fn look(world: &GameWorld) -> [f64; TOLD] {
+/// Дать ход каждому котику и собрать, что вышло.
+fn each<T>(world: &mut GameWorld, look: impl Fn(&GameWorld) -> T) -> Vec<T> {
+    let looks = (0..world.players()).map(|who| {
+        world.pass_turn(who);
+        look(world)
+    });
+    let looks = looks.collect();
+    world.share_turn();
+    looks
+}
+
+/// Кадр в числах, как в инструменте. Сказанное друзьям он слышит вперемешку.
+fn look(world: &mut GameWorld) -> Vec<[f64; TOLD]> {
+    let news = each(world, news)
+        .into_iter()
+        .fold(0, |all, bits| all | bits);
+    each(world, |world| numbers_of(world, news))
+}
+
+fn numbers_of(world: &GameWorld, news: u8) -> [f64; TOLD] {
     let hero = &world.hero;
     let game = world.rest.get("game").unwrap();
     [
@@ -287,7 +320,7 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         world.buildings.len() as f64,
         game.int("stats_kills", 0) as f64,
         world.grates.len() as f64,
-        news(world).into(),
+        news.into(),
     ]
 }
 
@@ -295,8 +328,8 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
 fn news(world: &GameWorld) -> u8 {
     let omens = world.omens.iter().map(|omen| match omen {
         Omen::Ambush => 1,
-        Omen::Cracked { tell: true, .. } => 2,
-        Omen::Stuck { teach: true, .. } => 16,
+        Omen::Cracked { tell: Some(_), .. } => 2,
+        Omen::Stuck { teach: Some(_), .. } => 16,
         _ => 0,
     });
     // Остальное ядро говорит уже словами.
@@ -316,11 +349,12 @@ fn rolls(world: &GameWorld) -> [i64; ROLLED] {
     [world.shadow_rolls(), world.night.rng_state()]
 }
 
-fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+fn state(world: &mut GameWorld) -> Vec<(&'static str, Variant)> {
+    let cats = each(world, hero).join("\n");
     let mut parts = relive(world);
     parts.retain(|(part, _)| matches!(*part, "tiles" | "buildings"));
     parts.push(("loot", things(world)));
-    parts.push(("hero", Variant::String(hero(world))));
+    parts.push(("hero", Variant::String(cats)));
     parts
 }
 

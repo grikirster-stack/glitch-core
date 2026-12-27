@@ -638,6 +638,7 @@ fn told(world: &GameWorld) -> f64 {
         Lift::Taken => 17,
         Lift::Hung(true) => 18,
         Lift::Boxed => 19,
+        Lift::Ridden => 20,
     };
     let bests = world.bests.iter().map(|best| match *best {
         Best::Jump(tiles) => f64::from(tiles) * 100_000.0,

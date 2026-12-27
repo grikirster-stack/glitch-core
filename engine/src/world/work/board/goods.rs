@@ -11,7 +11,7 @@ use crate::{
         cable::Cabin,
         work::{
             words::{fishes, plural},
-            GameWorld, SELF,
+            GameWorld,
         },
     },
 };
@@ -150,7 +150,7 @@ impl GameWorld {
         let mut chests = 0;
         for (n, building) in self.buildings.iter().enumerate() {
             let chest = building.chest.as_ref();
-            let Some(chest) = chest.filter(|chest| chest.owner == Some(SELF)) else {
+            let Some(chest) = chest.filter(|chest| chest.owner == Some(self.uid)) else {
                 continue;
             };
             if building.permanent {

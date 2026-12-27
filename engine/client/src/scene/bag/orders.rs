@@ -63,7 +63,7 @@ impl Scene {
         let row = self.world.buildings[i].shown_row();
         self.window.row = row.unwrap_or(0);
         let trouble = row.and_then(|row| self.world.row_trouble(i, row));
-        let own = |place: &Workplace| place.owner.is_some() && place.is_ours();
+        let own = |place: &Workplace| place.owner.is_some() && place.is_ours(self.world.uid);
         let own = self.world.workplace(i).is_some_and(own);
         if let Some(why) = trouble.filter(|_| own) {
             self.window.told = (why, WARN, TOLD);

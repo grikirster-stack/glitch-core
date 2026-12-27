@@ -73,7 +73,8 @@ impl Scene {
             }
         }
         let named = world.named_villager();
-        for (npc, Villager { body, mark, .. }) in villagers {
+        for (npc, Villager { body, .. }) in villagers {
+            let mark = &self.world.marks[npc];
             sketch.move_to(body.at);
             if named == Some(npc) {
                 draw_name(sketch, NPCS[npc].name);
@@ -240,8 +241,14 @@ mod tests {
     };
     use crate::{screen::Device, worlds, Action};
     use mur_glitch_core::{
-        canvas::Draw, cat::Look, catalog::Item, godot::ConfigFile, inventory::Stack,
-        profile::Profile, terrain::Biome, world::GameWorld,
+        canvas::Draw,
+        cat::Look,
+        catalog::Item,
+        godot::ConfigFile,
+        inventory::Stack,
+        profile::Profile,
+        terrain::Biome,
+        world::{GameWorld, WELCOMED},
     };
     use std::rc::Rc;
 
@@ -333,6 +340,6 @@ mod tests {
         assert!(scene.touched);
         let gift = scene.notes.notes().first().unwrap().original().to_owned();
         assert!(gift.starts_with("Мятка дарит росток света!"));
-        scene.check_news(&gift, words::WELCOMED);
+        scene.check_news(&gift, WELCOMED);
     }
 }

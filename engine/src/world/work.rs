@@ -30,6 +30,7 @@ pub use bench::Bench;
 pub use board::{Board, Deal, Entry, Mark, Row, Section, Stamp, Tone};
 pub use cart::Cart;
 pub use crew::Crew;
+pub(super) use crew::Taught;
 pub use guard::{Guard, RING};
 pub use household::Household;
 pub use lumber::Lumber;
@@ -63,10 +64,9 @@ use crate::{
     state::State,
 };
 use alloc::{format, string::String, vec::Vec};
+use core::mem::replace;
 use path::Ground;
 
-/// Игрок одиночной игры: под этим номером его постройки лежат в файле.
-pub(super) const SELF: i64 = 0;
 /// Имён у работников столько.
 const NAMES: usize = words::NAMES.len();
 /// Звёзд у мастера.
@@ -218,8 +218,8 @@ struct Shift {
     idle: f64,
 }
 
-/// Чего нет в чужом словаре, то ноль.
-fn owner_of(saved: &Variant) -> Option<i64> {
+/// Хозяин из записи постройки. `None` — ничья.
+pub(super) fn owner_of(saved: &Variant) -> Option<i64> {
     Some(saved.int("owner_uid", -1)).filter(|&owner| owner >= 0)
 }
 
@@ -399,9 +399,9 @@ impl Workplace {
         }
     }
 
-    /// Слушается ли место игрока: своё или ничьё.
-    pub fn is_ours(&self) -> bool {
-        self.owner.is_none_or(|owner| owner == SELF)
+    /// Слушается ли место игрока с этим номером: своё или ничьё.
+    pub fn is_ours(&self, uid: i64) -> bool {
+        self.owner.is_none_or(|owner| owner == uid)
     }
 
     /// Во сколько раз быстрее ходит учёный котик.
@@ -621,14 +621,14 @@ impl GameWorld {
 
     /// Рабочее место с работником или копилка другого котика: такую постройку не забрать.
     pub(super) fn is_strangers(&self, i: usize) -> bool {
-        let stranger = |owner: Option<i64>| owner.is_some_and(|owner| owner != SELF);
+        let stranger = |owner: Option<i64>| owner.is_some_and(|owner| owner != self.uid);
         match &self.buildings[i].work {
             Work::Place(place) if matches!(place.job, Job::Box(_)) => false,
             Work::Place(place) if matches!(place.job, Job::Stall(_)) => stranger(place.owner),
             Work::Place(place) => place.worker.is_some() && stranger(place.owner),
             Work::Pail(pail) => stranger(pail.owner),
             Work::Mail(pad) => stranger(pad.owner),
-            _ => false,
+            _ => self.rental_boss(i).is_some_and(|who| who != self.seated()),
         }
     }
 
@@ -654,10 +654,10 @@ impl GameWorld {
         }
     }
 
-    /// Сказать хозяину. Чужому игроку говорить некому.
+    /// Сказать хозяину. Он не в игре — говорить некому.
     fn tell(&mut self, owner: Option<i64>, words: String) {
-        if owner == Some(SELF) {
-            self.said.push(words);
+        if let Some(who) = owner.and_then(|uid| self.seat_of(uid)) {
+            self.as_cat(who, |world| world.said.push(words));
         }
     }
 
@@ -1055,7 +1055,7 @@ impl GameWorld {
         } else {
             self.note_pay(i, WORKER_NIGHT_PAY);
         }
-        if owner == Some(SELF) && !core::mem::replace(&mut self.crew.taught_night, true) {
+        if owner == Some(self.uid) && !replace(&mut self.lessons.farm.night, true) {
             let who = self.worker_name(i);
             let price = if worker.is_master() {
                 "Мастер ночью работает даром."

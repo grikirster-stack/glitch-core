@@ -186,7 +186,7 @@ impl GameWorld {
         } else {
             Sound::Pickup
         };
-        self.ear.cues.push(Cue {
+        self.ring(Cue {
             sound,
             at,
             volume: -12.,

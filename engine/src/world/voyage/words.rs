@@ -148,7 +148,7 @@ impl GameWorld {
                 Some(name) => format!("[E] — карта Мурры: куда летим (сейчас — «{name}»)"),
                 None => "[E] — карта Мурры: куда летим".into(),
             },
-            Fixture::Button => match (left, self.launch_hitch()) {
+            Fixture::Button => match (left, self.start_hitch()) {
                 (Some(left), _) => format!("[E] — стоп! Отсчёт: {}", -floor(-left)),
                 (None, Some(hitch)) => hitch.words(),
                 (None, None) => {
@@ -201,6 +201,10 @@ impl Hitch {
             Self::Dry(have, need) => format!(
                 "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: {have}/{need}."
             ),
+            Self::Crew { on, all, nick } => {
+                let who = if nick.is_empty() { "друга" } else { &nick };
+                format!("На борту {on} из {all} — ждём: {who}.")
+            }
         }
     }
 }
@@ -221,11 +225,6 @@ impl VoyageEvent {
             }
             Self::Ready(false) => {
                 "Груз готов! Подойди к доске склада — [E] и «Построить котолёт».".into()
-            }
-            Self::Enough(item, done) => {
-                let name = world.catalog.item_name(item);
-                let all = world.voyage.cargo.len();
-                format!("{name} — на груз хватит! Собрано {done} из {all}")
             }
             Self::Built => {
                 "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним.".into()

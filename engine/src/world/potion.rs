@@ -215,7 +215,7 @@ impl GameWorld {
             self.nose.known.clear();
         }
         if self.hero.turn_into(form, seconds, &self.traits) {
-            self.ear.hear_wings(false);
+            self.hear_wings(false);
         }
     }
 

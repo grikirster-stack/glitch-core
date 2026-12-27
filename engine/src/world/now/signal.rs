@@ -40,8 +40,6 @@ const GLASS: [(u8, &str); 7] = [
 
 #[derive(Debug, Default)]
 pub(super) struct Memory {
-    /// Сколько секунд до следующей проверки этапа.
-    pub(super) wait: f64,
     /// Какими цветами уже горел маяк: бит на цвет.
     seen: u8,
 }
@@ -94,7 +92,7 @@ impl GameWorld {
     }
 
     pub(in crate::world) fn tend_signal(&mut self) {
-        if tick(&mut self.focus.signal.wait, PERIOD) {
+        if tick(&mut self.rainbow.look, PERIOD) {
             self.advance_signal();
         }
     }
@@ -107,13 +105,13 @@ impl GameWorld {
             return;
         }
         self.set_game("objective_stage", Variant::Int(stage));
-        if self.voyage_card().is_some() {
+        if self.follows_voyage() {
             return;
         }
         if stage == 5 {
-            self.hear(Sound::Power, -8.0, 1.0);
+            self.together(|world| world.hear(Sound::Power, -8.0, 1.0));
         }
-        self.said.push(match stage {
+        self.tell_all(&match stage {
             1 => return,
             2 => format!("Цель 2/6: накопай {FREE_ORE_NEED} руды. Камень и глина не считаются."),
             3 => "Цель 3/6: переживи ночь. Дождись рассвета.".into(),

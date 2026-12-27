@@ -172,8 +172,9 @@ pub struct Grave {
     pub seed: i64,
     /// На сколько клеток она ниже поверхности.
     pub depth: i64,
-    /// Её несут в лапах. В файле мира она стоит на прежнем месте.
+    /// Её несёт в лапах игрок с таким номером. В файле мира она стоит на прежнем месте.
     pub carried: bool,
+    bearer: i64,
     /// Подножие. Пока могилка падает или едет в лапах, оно не там, где клетка.
     pub at: Vec2,
     speed: f64,
@@ -270,6 +271,7 @@ impl Grave {
             seed: number("seed")?,
             depth: saved.int("depth", 0),
             carried: false,
+            bearer: 0,
             at: foot(cell),
             speed: 0.0,
             dust: 0.0,
@@ -307,22 +309,27 @@ fn cells(count: i64) -> String {
 impl GameWorld {
     /// Котик погиб здесь. Поставить могилку некуда — не будет и её.
     pub fn bury(&mut self) {
-        let at = self.hero.position;
-        if let Some(held) = self.carried_grave() {
-            // Нёс другую могилку — она встаёт здесь, а если тут негде, то на прежнее место.
-            let (x, y) = cell_of(at);
-            match self.grave_ground(Cell { x, y }) {
-                Some(cell) => self.move_grave(held, cell),
-                None => self.graves[held].carried = false,
-            }
-            self.stand_graves();
-        }
-        let Some(grave) = self.raise_grave(at, cause(self.hero.hurt)) else {
+        self.drop_grave();
+        let Some(grave) = self.raise_grave(self.hero.position, cause(self.hero.hurt)) else {
             return;
         };
         self.graves.push(grave);
         let extra = self.graves.len().saturating_sub(MOST);
         self.graves.drain(..extra);
+        self.stand_graves();
+    }
+
+    /// Котик упал или ушёл из игры с могилкой в лапах: она встаёт здесь, а если тут негде, то на прежнее
+    /// место.
+    pub(super) fn drop_grave(&mut self) {
+        let Some(held) = self.carried_grave() else {
+            return;
+        };
+        let (x, y) = cell_of(self.hero.position);
+        match self.grave_ground(Cell { x, y }) {
+            Some(cell) => self.move_grave(held, cell),
+            None => self.graves[held].carried = false,
+        }
         self.stand_graves();
     }
 
@@ -359,6 +366,7 @@ impl GameWorld {
             seed: hash::list(parts).into(),
             depth: self.grave_depth(cell),
             carried: false,
+            bearer: 0,
             at: foot(cell),
             speed: 0.0,
             dust: 0.0,
@@ -510,29 +518,36 @@ impl GameWorld {
         if self.sink_graves() {
             return;
         }
-        let hero = self.hero.position;
-        let head = hero.offset(0.0, -18.0);
-        for grave in &mut self.graves {
+        for i in 0..self.graves.len() {
+            let Grave {
+                carried, bearer, ..
+            } = self.graves[i];
+            let bearer = self.seat_of(bearer).filter(|_| carried);
+            let head = bearer.map(|who| self.cat(who).position.offset(0.0, -18.0));
+            let grave = &mut self.graves[i];
             let rest = foot(grave.cell).y;
-            if grave.carried {
+            let mut landed = false;
+            if let Some(head) = head {
                 grave.at = head;
             } else if grave.at.y < rest {
                 grave.speed += PULL * STEP;
                 let y = grave.at.y() + grave.speed * STEP;
                 grave.at.y = y.min(rest.into()) as f32;
-                if grave.at.y >= rest {
-                    (grave.speed, grave.dust) = (0.0, DUST);
-                    if grave.at.distance_to(hero) < SEEN {
-                        self.ear.cues.push(Cue {
-                            sound: Sound::Place,
-                            at: Some(grave.at),
-                            volume: -10.0,
-                            pitch: 0.7.into(),
-                        });
-                    }
-                }
+                landed = grave.at.y >= rest;
+            }
+            if landed {
+                (grave.speed, grave.dust) = (0.0, DUST);
             }
             grave.dust = (grave.dust - STEP).max(0.0);
+            let at = grave.at;
+            if landed && self.cats().any(|cat| cat.position.distance_to(at) < SEEN) {
+                self.ring(Cue {
+                    sound: Sound::Place,
+                    at: Some(at),
+                    volume: -10.0,
+                    pitch: 0.7.into(),
+                });
+            }
         }
     }
 
@@ -569,7 +584,8 @@ impl GameWorld {
 
     /// Могилка, которую котик несёт в лапах.
     pub fn carried_grave(&self) -> Option<usize> {
-        self.graves.iter().position(|grave| grave.carried)
+        let mine = |grave: &Grave| grave.carried && grave.bearer == self.uid;
+        self.graves.iter().position(mine)
     }
 
     /// Ближайшая к точке могилка, до которой достают E и X.
@@ -623,7 +639,8 @@ impl GameWorld {
     }
 
     fn lift(&mut self, i: usize) -> Option<Reply> {
-        self.graves[i].carried = true;
+        let grave = &mut self.graves[i];
+        (grave.carried, grave.bearer) = (true, self.uid);
         self.stand_graves();
         self.hear(Sound::Pickup, -10.0, 0.9);
         Some(Reply::Lifted(i))

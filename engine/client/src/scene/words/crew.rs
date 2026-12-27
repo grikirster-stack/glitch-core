@@ -13,7 +13,7 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
     if let Some(order) = world.handout_words(i) {
         return Some(format!("Просят: {order}"));
     }
-    if let Some(pad) = world.mail_pad(i).filter(|pad| pad.has_fish()) {
+    if let Some(pad) = world.mail_pad(i).filter(|pad| pad.has_fish(world.uid)) {
         return Some(format!("В почтовом ящике {}", fishes(pad.till)));
     }
     let hint = world.place_hint(i).or_else(|| world.pail_hint(i));
@@ -23,7 +23,7 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
 pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
     let held = world.bag.selected_stack().item;
     if let Some(pail) = world.pail(i) {
-        return if !pail.is_ours() {
+        return if !pail.is_ours(world.uid) {
             None
         } else if held == Item::FISH_PAIL {
             (!pail.is_grown()).then_some("вложить копилку: зона шире")
@@ -32,7 +32,7 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
         };
     }
     if let Some(pad) = world.mail_pad(i) {
-        return Some(if pad.has_fish() {
+        return Some(if pad.has_fish(world.uid) {
             "забрать рыбок"
         } else {
             "спросить"
@@ -40,7 +40,7 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
     }
     let place = world.workplace(i)?;
     if let Job::Rod(rod) = &place.job {
-        if place.is_ours() {
+        if place.is_ours(world.uid) {
             return rod_deed(rod, held, place.worker.is_some());
         }
     }
@@ -49,10 +49,10 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
         Job::Stall(_) => "спросить",
         Job::Cart(_) if world.asks_sample(i) => "что возить",
         Job::Bench(_) if world.asks_sample(i) => "выбрать образец",
-        Job::Bench(_) if world.samples(i, held) && place.is_ours() => "сделать образцом",
-        Job::Cart(cart) if place.is_ours() && cart.only == held => "возить всё подряд",
-        Job::Cart(_) if place.is_ours() => "возить только это",
-        _ if place.worker.is_some() && place.is_ours() => "погладить",
+        Job::Bench(_) if world.samples(i, held) && place.is_ours(world.uid) => "сделать образцом",
+        Job::Cart(cart) if place.is_ours(world.uid) && cart.only == held => "возить всё подряд",
+        Job::Cart(_) if place.is_ours(world.uid) => "возить только это",
+        _ if place.worker.is_some() && place.is_ours(world.uid) => "погладить",
         _ => "спросить",
     })
 }

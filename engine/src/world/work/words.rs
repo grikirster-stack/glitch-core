@@ -1,7 +1,7 @@
 //! Что о рабочих местах, работниках и копилках говорит игра: подсказка у места, ответ на E и подпись
 //! над котиком. Слова — из scripts/machines/workplace.gd, его наследников и fish_pail.gd.
 
-use super::{stall::FAR, Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, Workplace, SELF};
+use super::{stall::FAR, Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, Workplace};
 use crate::{
     catalog::{
         balance::{
@@ -402,7 +402,7 @@ impl GameWorld {
         if rod.fish > 0 && rod.is_fed && rod.eats(held) {
             return Some("Рыба сыта: растёт вдвое быстрее".into());
         } else if place.worker.is_some() {
-            let is_mine = place.owner == Some(SELF) && rod.cap > 0 && rod.fish < 1;
+            let is_mine = place.owner == Some(self.uid) && rod.cap > 0 && rod.fish < 1;
             return is_mine.then(|| "Рыбы нет".into());
         }
         Some(if rod.water == (0, 0) {
@@ -640,8 +640,9 @@ impl GameWorld {
     /// Погладить своего работника (`Workplace.pet_by`). Так делает и окно образца, когда его
     /// открывают.
     pub fn greet(&mut self, i: usize) {
+        let mine = Some(self.uid);
         let place = self.place_mut(i);
-        if place.worker.is_some() && place.owner == Some(SELF) {
+        if place.worker.is_some() && place.owner == mine {
             place.joy = 1.4;
             self.hear_place(i, Sound::CatMeow, -12., 1.4);
         }
@@ -657,8 +658,8 @@ impl GameWorld {
         let status = self.place_status(i);
         self.said.push(status);
         let place = self.place(i);
-        let has_worker = place.worker.is_some() && place.owner == Some(SELF);
-        if place.is_ours() && self.setup_words(i) == Some(NO_CHEST) {
+        let has_worker = place.worker.is_some() && place.owner == Some(self.uid);
+        if place.is_ours(self.uid) && self.setup_words(i) == Some(NO_CHEST) {
             let how = self.chest_how();
             self.said.push(how);
         } else if let Some(advice) = self.advice(i).filter(|_| has_worker) {

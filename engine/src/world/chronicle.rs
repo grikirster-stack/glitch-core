@@ -2,7 +2,7 @@
 //! в нём случилось, смена за сменой (scripts/world/chronicle.gd). Хроника у каждого края своя и лежит
 //! в его файле. О соседе, почте миров и рейсах между ними она пока молчит: этих систем в ядре нет.
 
-use super::{voyage::words::land, work::Tone, GameWorld};
+use super::{voyage::words::land, work::Tone, GameWorld, STEP};
 use crate::{
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
@@ -18,6 +18,11 @@ const NAMED: usize = 6;
 /// Событий в отрезке: пока идёт смена и когда она слилась с прошлыми.
 const EVENTS: usize = 10;
 const MERGED: usize = 6;
+/// Столько котиков помнит смена и столько букв в имени.
+const CATS: usize = 8;
+const NICK: usize = 16;
+/// Раз в столько секунд она смотрит, кто играет.
+const LOOKS: f64 = 5.0;
 /// Голоса рощи по цветам луча.
 const VOICES: [&str; 7] = ["лу", "на", "ра", "ми", "ля", "мур", "ви"];
 
@@ -48,6 +53,9 @@ pub struct Chronicle {
     spans: Vec<Span>,
     /// Сколько всего сосед сделал к прошлому рассвету, как в файле.
     work: Variant,
+    /// Сколько секунд она следит за игрой друзей и сколько прошло с её прошлого взгляда на них.
+    clock: f64,
+    waited: f64,
 }
 
 fn nothing() -> Variant {
@@ -227,6 +235,8 @@ impl Default for Chronicle {
         Self {
             spans: Vec::new(),
             work: nothing(),
+            clock: 0.0,
+            waited: 0.0,
         }
     }
 }
@@ -239,6 +249,7 @@ impl Chronicle {
         Self {
             spans: file.list("list").iter().filter_map(Span::read).collect(),
             work: kept(file, "base"),
+            ..Self::default()
         }
     }
 
@@ -253,20 +264,47 @@ impl Chronicle {
         file
     }
 
-    /// Записать событие смены `day`: вид, кто и что.
-    pub fn note(&mut self, day: i64, event: [&str; 3], count: i64) {
+    /// Запись, в которую идёт смена `day`.
+    fn span(&mut self, day: i64) -> &mut Span {
         if self.spans.last().is_none_or(|span| span.last < day) {
             self.spans.push(Span::new(day));
         }
+        self.spans.last_mut().expect("запись этой смены")
+    }
+
+    /// Записать событие смены `day`: вид, кто и что.
+    pub fn note(&mut self, day: i64, event: [&str; 3], count: i64) {
         let [kind, who, what] = event.map(str::to_owned);
-        if let Some(span) = self.spans.last_mut() {
-            let event = Event {
-                kind,
-                who,
-                what,
-                count,
-            };
-            span.add(event, EVENTS);
+        let event = Event {
+            kind,
+            who,
+            what,
+            count,
+        };
+        self.span(day).add(event, EVENTS);
+    }
+
+    /// Идёт шаг игры с друзьями. Раз в несколько секунд хроника смотрит, кто играет, и отвечает, сколько
+    /// она уже следит за миром.
+    pub(super) fn look(&mut self) -> Option<f64> {
+        self.clock += STEP;
+        self.waited += STEP;
+        let looks = self.waited >= LOOKS;
+        looks.then(|| {
+            self.waited = 0.0;
+            self.clock
+        })
+    }
+
+    /// В эту смену в мире играет котик с таким именем.
+    pub fn meet(&mut self, day: i64, nick: &str) {
+        let nick: String = nick.trim().chars().take(NICK).collect();
+        if nick.is_empty() {
+            return;
+        }
+        let cats = &mut self.span(day).cats;
+        if cats.len() < CATS && !cats.contains(&nick) {
+            cats.push(nick);
         }
     }
 
