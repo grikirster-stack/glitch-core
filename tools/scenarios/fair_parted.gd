@@ -310,6 +310,18 @@ func _check_ended_without() -> void:
 	ok("мир записали и подняли, Аня вернулась — «вражда проиграна · Вера · победы 0–2», один раз", _anya.told.size() == 1
 			and _told_over(OVER_LOST, "Вера", "победы 0–2") and not Game.fair._yards[a].has("over"), _all(_anya))
 
+	# Игру закрыли при Ане: она не уходила, а назавтра без неё сыграли смену.
+	_feud()
+	var evening: Dictionary = Game.fair.save_state().duplicate(true)
+	Game.players.erase(_anya)
+	_anya.told.clear()
+	Game.fair.restore(evening)
+	_shift_of(_vera)
+	_back_twice()
+	ok("игру закрыли при ней, назавтра смену сыграли без неё — вернулась, и ей счёт", _anya.told.size() == 1
+			and Tr.shown(String(_anya.told[0])) == Tr.s(ROUNDS) % [0, 1], _all(_anya))
+	_act(_vera, Fair.Act.PEACE, a)
+
 	_feud()
 	_gone()
 	var flags: int = _flags(_anya)

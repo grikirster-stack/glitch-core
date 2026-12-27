@@ -2124,6 +2124,10 @@ func restore(raw: Variant) -> void:
 				if id != 0:
 					_absent.erase(id)
 					_yards[id]["nick"] = String(h.nick).left(16)
+		# Игру закрыли при нём: он не уходил, а смены до его возвращения пойдут без него (_tell_rounds).
+		for id in _absent:
+			if not _yards[id].has("gone_rounds"):
+				_yards[id]["gone_rounds"] = int(_yards[id]["rounds"]) if int(_yards[id]["phase"]) == Phase.PLAY else 0
 	_dirty = true
 
 
