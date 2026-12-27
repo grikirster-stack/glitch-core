@@ -106,6 +106,20 @@ fn core_beside_the_rocket_brings_the_last_night() {
 }
 
 #[test]
+fn arcs_lit_for_the_signal_leave_an_empty_rocket_alone() {
+    let mut world = yard();
+    core(&mut world, 10);
+    let cargo = world.voyage.rocket.as_mut().unwrap().hold.take();
+    assert_eq!(live(&mut world, 1.0), []);
+    let siege = &world.voyage.siege;
+    assert_eq!((siege.core, siege.arcs, siege.fuels), (true, 6, false));
+    assert!(!world.clock.is_night());
+    // Погрузили — и сразу последняя ночь.
+    world.voyage.rocket.as_mut().unwrap().hold = cargo;
+    assert_eq!(live(&mut world, STEP), [VoyageEvent::LastNight]);
+}
+
+#[test]
 fn far_core_or_a_missing_arc_does_not_fuel() {
     let mut world = yard();
     core(&mut world, 17);

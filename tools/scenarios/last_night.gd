@@ -2,6 +2,8 @@ extends ScenarioBase
 ## Последняя ночь у котолёта (Voyage.raid_waves): тени и ниндзя приходят волнами — сразу, на 35 % и на 72 % бака.
 ## Живой прогон 23.12.2026: 4 ниндзя и 4 тени разом сбивали котика за полминуты, потом 80 секунд
 ## карточка звала защищать котолёт, а врагов не было.
+##  * дуги горят, а груза в трюме нет — никто не улетает: ночь не наступает, тени не бегут. Раньше котолёт с
+##    прошлого рейса заправлялся и без груза, и сигнал из дома оборачивался атакой посреди дня;
 ##  * всего врагов — столько же, сколько в FORT_LEVELS; разом у «Палатки» — втрое меньше;
 ##  * рассвело — остальные волны не приходят, карточка больше не зовёт защищать;
 ##  * бак на паузе — карточка говорит, почему: ведёт к врагу у котолёта, ждёт щит или зовёт к дуге
@@ -87,7 +89,6 @@ func _night(v: Voyage) -> void:
 	v.target = Biomes.SNOW
 	v.rocket_cell = at
 	v.rocket_build = 1.0
-	v.loaded_for = Biomes.SNOW
 	v._sync_rocket_node()
 	for dx in [-4, -5, -6, 4, 6, 7, 8]:
 		var c: Vector2i = Vector2i(at.x + dx, World.surface[at.x + dx] - 1)
@@ -101,8 +102,13 @@ func _night(v: Voyage) -> void:
 	await wait(0.35)
 	for color in [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.M]:
 		core.beam_receive(color)
+	await wait(0.5)
+	ok("дуги горят, а груза в трюме нет — день остаётся днём, и к котолёту никто не бежит", v.core_near
+			and v.arcs_have >= v.arcs_need and not v.fueling and not Game.is_night() and _raid() == 0,
+			"дуг %d из %d, бак %.2f, врагов %d" % [v.arcs_have, v.arcs_need, v.fuel, _raid()])
+	v.loaded_for = Biomes.SNOW
 	var went: bool = await wait_until(func() -> bool: return v.fueling, 3.0)
-	ok("дуги горят — заправка пошла, стемнело", went and Game.is_night())
+	ok("погрузили — заправка пошла, стемнело", went and Game.is_night())
 	var first: int = _raid()
 	var lv: Array = Voyage.FORT_LEVELS[v.fort_level]
 	var all: int = int(lv[2]) + int(lv[3])
