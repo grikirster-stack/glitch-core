@@ -1221,8 +1221,8 @@ msgid "Прилетели ночные птицы. Сбей одну — упа�
 msgstr "Burung malam datang. Jatuhkan satu — ia menjatuhkan bulu, bahkan mungkin elitra!"
 
 #: scripts/autoload/game.gd
-msgid "Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
-msgstr "Kucing ninja klan %s datang — mereka kena sihir! Ketuk bintang yang terbang: ia akan terbang balik dan membebaskan kucing dari sihir."
+msgid "Пришли котики-ниндзя клана %s — они забыли свои имена! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
+msgstr "Kucing ninja klan %s datang — mereka lupa nama sendiri! Ketuk bintang yang terbang: ia akan terbang balik dan membebaskan kucing dari sihir."
 
 #: scripts/autoload/game.gd
 msgid "Пурпурная"
@@ -2435,8 +2435,8 @@ msgstr "Malam di sini panjang, dan ada yang berdesir: bayangan, penasaran sepert
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Ночью приходят котики в масках. Отбей звёздочку обратно — и котик останется помогать."
-msgstr "Malam hari datang kucing bertopeng. Tangkis balik bintang ninjanya, dan kucing itu akan tinggal untuk membantu."
+msgid "Ночью приходят котики в масках: заигрались во сне и забыли, как их зовут. Отбей звёздочку — вспомнят и останутся помогать."
+msgstr "Malam hari datang kucing bertopeng: keasyikan main dalam mimpi, mereka lupa namanya. Tangkis bintangnya — mereka ingat dan tinggal membantu."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -3806,8 +3806,8 @@ msgid "Обе лампы горят! Иди за стрелкой к почте 
 msgstr "Kedua lampu menyala! Ikuti panah ke kantor pos dan tekan E."
 
 #: scripts/campaign/first_flight.gd
-msgid "Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!"
-msgstr "Ia kena sihir dan melempar bintang ninja. Tangkis bintangnya dengan kibasan kaki!"
+msgid "Он забыл своё имя и бросает звёздочки. Отбей звёздочку взмахом лапы!"
+msgstr "Ia lupa namanya dan melempar bintang ninja. Tangkis bintangnya dengan kibasan kaki!"
 
 #: scripts/campaign/first_flight.gd
 msgid "Открой рюкзак (Tab). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке рядом."
@@ -10274,20 +10274,20 @@ msgid "Мее-у!"
 msgstr "Mbee-ong!"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован! %s"
-msgstr "Kucing ninja bebas dari sihir! %s"
+msgid "Котик-ниндзя вспомнил своё имя! %s"
+msgstr "Kucing ninja ingat namanya! %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!»"
-msgstr "Kucing ninja bebas dari sihir: “Meong, terima kasih!”"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
+msgstr "Kucing ninja: “Meong, terima kasih! Aku ingat namaku!”"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» %s"
-msgstr "Kucing ninja bebas dari sihir: “Meong, terima kasih!” %s"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
+msgstr "Kucing ninja: “Meong, terima kasih! Aku ingat namaku!” %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
-msgstr "Kucing ninja bebas dari sihir: “Meong, terima kasih!” Keranjang dan gerobak muncul di resep: pasang satu, dan kucing berikutnya akan tinggal untuk bekerja."
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
+msgstr "Kucing ninja: “Meong, terima kasih! Aku ingat namaku!” Keranjang dan gerobak muncul di resep: pasang satu, dan kucing berikutnya akan tinggal untuk bekerja."
 
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
@@ -29169,8 +29169,8 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Lalu pasang di dekat kucingkopter: maks. %d petak"
 
 #: scripts/world/voyage.gd
-msgid "Прогони врагов от котолёта!"
-msgstr "Usir musuh dari kucingkopter!"
+msgid "Прогони всех от котолёта!"
+msgstr "Usir semuanya dari kucingkopter!"
 
 #: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
@@ -29337,8 +29337,8 @@ msgid "мы здесь"
 msgstr "kita di sini"
 
 #: scripts/world/voyage.gd
-msgid "не подпускай врагов"
-msgstr "jangan biarkan musuh mendekat"
+msgid "никого не подпускай"
+msgstr "jangan biarkan ada yang mendekat"
 
 #: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
@@ -29465,8 +29465,8 @@ msgid "Пончик"
 msgstr "Donat"
 
 #: scripts/world/workers.gd
-msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
-msgstr "Pasang keranjang, gerobak, joran, atau meja kerja — dan kucing berikutnya yang dibebaskan akan tinggal bekerja."
+msgid "Поставь корзину, тележку, удочку или верстак — и следующий котик останется работать."
+msgstr "Pasang keranjang, gerobak, joran, atau meja kerja — dan kucing berikutnya akan tinggal bekerja."
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd

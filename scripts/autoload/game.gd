@@ -2873,7 +2873,7 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 		var clan: String = String(BiomeStyle.ninja(World.biome).get("clan", "Тени"))   # i18n: таблица
 		for h in heroes:
 			if h.has_method("tell"):
-				h.tell(Tr.pack("Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика.",
+				h.tell(Tr.pack("Пришли котики-ниндзя клана %s — они забыли свои имена! Нажми на летящую звёздочку: она полетит обратно и расколдует котика.",
 						[Tr.word(clan)]), Color(0.85, 0.78, 1.0))
 	return out
 
