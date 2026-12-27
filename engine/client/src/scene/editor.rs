@@ -21,7 +21,7 @@ const AUTOSAVE_SEC: f64 = 120.;
 pub(super) struct Editor {
     camera: Camera,
     panel: Panel,
-    history: History,
+    history: Box<History>,
     elapsed: f64,
     dirty: bool,
     stroke: Option<ink::Stroke>,
@@ -134,6 +134,7 @@ impl Scene {
         if let Some(editor) = self.editor.take() {
             self.world.save_editor_camera(&editor.camera);
             editor.panel.save(&mut self.world);
+            self.walking_history = Some(editor.history);
             self.world.walk_from_editor(editor.camera.center());
             self.camera = self.aim();
         } else {
@@ -146,7 +147,7 @@ impl Scene {
             self.editor = Some(Editor {
                 camera,
                 panel: Panel::new(self),
-                history: History::default(),
+                history: self.walking_history.take().unwrap_or_default(),
                 elapsed: 0.,
                 // После прогулки сохраняем мир даже без нового мазка.
                 // При загрузке из файла start_world сбрасывает признак.
