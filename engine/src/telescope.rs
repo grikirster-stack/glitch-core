@@ -478,8 +478,9 @@ fn fly_over(canvas: &mut Canvas, globe: Globe, (from, to): (Vec2, Vec2), time: f
     let share = 0.1 + 0.8 * (time * 0.25 % 1.0);
     let at = from.lerp(to, share) + out * sin(PI * share) * lift;
     let way = to - from + out * cos(PI * share) * PI * lift;
-    let turn = way.normalized().angle();
-    let (sin, cos) = (sin(turn) as f32, cos(turn) as f32);
+    // Оси крошечного корабля на сетке 1/1024, как в TelescopeView._draw_rocket.
+    // Держим касательную, чтобы не потерять точность на переходе через угол.
+    let Vec2 { x: cos, y: sin } = (way.normalized() * 1024.).rounded() / 1024.;
     let at = at.rounded();
     let mut part = |x: f32, y: f32, w: f32, h: f32, color: u32| {
         let turned = |x: f32, y: f32| Vec2 {
@@ -496,13 +497,37 @@ fn fly_over(canvas: &mut Canvas, globe: Globe, (from, to): (Vec2, Vec2), time: f
         canvas.triangle([a, b, c], Rgba::opaque(color));
         canvas.triangle([a, c, d], Rgba::opaque(color));
     };
-    part(-6.0, -3.0, 10.0, 6.0, 0xF09A4A);
-    part(4.0, -2.0, 3.0, 4.0, 0xE8483A);
-    part(-1.0, -1.0, 2.0, 2.0, 0x8EC8F0);
     let flame = if time * 8.0 % 1.0 < 0.5 {
-        0xFFD86E
+        0xFFD24A
     } else {
-        0xFF7A2E
+        0xFF7A2A
     };
-    part(-9.0, -2.0, 3.0, 4.0, flame);
+    part(-9.0, -1.0, 3.0, 2.0, flame);
+    part(-8.0, -2.0, 2.0, 4.0, flame);
+    part(-8.0, -1.0, 2.0, 2.0, 0xFFF2D6);
+    // Корпус с поясом и соплом.
+    part(-6.0, -2.0, 11.0, 4.0, 0x4A3A44);
+    part(-5.0, -3.0, 10.0, 6.0, 0x4A3A44);
+    part(-6.0, -1.0, 1.0, 2.0, 0x5E5A66);
+    part(-5.0, -2.0, 9.0, 4.0, 0xF2994A);
+    part(-5.0, -2.0, 9.0, 1.0, 0xFFC27A);
+    part(-5.0, 1.0, 9.0, 1.0, 0xD0763A);
+    part(-2.0, -2.0, 1.0, 4.0, 0xFFF2D6);
+    // Стабилизаторы.
+    part(-6.0, -3.0, 2.0, 1.0, 0xE8483A);
+    part(-5.0, -2.0, 2.0, 1.0, 0xFF8563);
+    part(-6.0, 2.0, 2.0, 1.0, 0xB8302A);
+    part(-5.0, 1.0, 2.0, 1.0, 0xE8483A);
+    // Иллюминатор в тёмной раме.
+    part(-1.0, -1.0, 4.0, 2.0, 0x4A3A44);
+    part(0.0, -2.0, 2.0, 4.0, 0x4A3A44);
+    part(0.0, -1.0, 2.0, 2.0, 0x408AB3);
+    part(0.0, -1.0, 2.0, 1.0, 0x9EDCF2);
+    part(0.0, -1.0, 1.0, 1.0, 0xFFF2D6);
+    // Красный нос и два ушка.
+    part(3.0, -2.0, 2.0, 4.0, 0xE8483A);
+    part(4.0, -3.0, 3.0, 1.0, 0xE8483A);
+    part(4.0, 2.0, 3.0, 1.0, 0xB8302A);
+    part(5.0, -3.0, 1.0, 2.0, 0xFFAEC9);
+    part(5.0, 1.0, 1.0, 2.0, 0xFFAEC9);
 }

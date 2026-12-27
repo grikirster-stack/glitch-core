@@ -16,7 +16,7 @@ use mur_glitch_core::{
     body::center,
     catalog::Item,
     globe::emblem,
-    world::{Answer, Line, STEP},
+    world::{Answer, Command, Line, STEP},
     worldgen::Cell,
 };
 
@@ -169,8 +169,7 @@ impl Scene {
             self.board = None;
         } else if let Some((_, step)) = turn {
             if let Some(to) = self.world.turn_course(step) {
-                let answer = self.world.set_course(to);
-                self.tell_board(Some(answer));
+                self.ask(Command::SetCourse(to));
             }
             self.chirp(1.2);
         } else if sheet.button.holds(at) {
@@ -191,8 +190,7 @@ impl Scene {
         if refusal.is_some() {
             self.tell_board(refusal);
         } else if sure {
-            let answer = self.world.buy_cargo(item);
-            self.tell_board(answer);
+            self.ask(Command::BuyCargo(item));
         } else {
             board.asked = Some((item, price));
             let name = self.world.catalog.item_name(item);
@@ -233,18 +231,25 @@ impl Scene {
             return;
         }
         if self.world.packed_words(None).is_empty() {
-            let answer = self.world.build_rocket();
-            if answer.is_none() {
-                self.board = None;
-            }
-            self.tell_board(answer);
+            self.ask(Command::BuildRocket);
         } else {
-            let answer = self.world.store_cargo(false);
-            self.tell_board(answer);
+            self.ask(Command::StoreCargo { sent: false });
             if let Some(board) = &mut self.board {
                 board.pause = PAUSE;
             }
         }
+    }
+
+    /// Склад ответил. `None` — вышло без слов.
+    pub(in crate::scene) fn tell_store(&mut self, command: Command, answer: Option<Answer>) {
+        if command == (Command::StoreCargo { sent: true }) {
+            let words = answer.as_ref();
+            let words = words.map_or(String::new(), |answer| answer.words(&self.world));
+            self.window.told = (words, draw::GOOD, super::TOLD);
+        } else if command == Command::BuildRocket && answer.is_none() {
+            self.board = None;
+        }
+        self.tell_board(answer);
     }
 
     /// Показать ответ доски и рассказать, что случилось со складом.
@@ -256,17 +261,14 @@ impl Scene {
         self.hear_store();
     }
 
-    /// Отправить груз на склад из открытого сундука и рюкзака. Возвращает, чем окно ответит.
-    pub(super) fn send_cargo(&mut self) -> (String, u32) {
+    /// Отправить груз на склад из открытого сундука и рюкзака.
+    pub(super) fn send_cargo(&mut self) {
         let packed = self.world.packed_words(self.world.opened());
         if packed.is_empty() {
-            return (SENT.into(), WARN);
+            self.window.told = (SENT.into(), WARN, super::TOLD);
+        } else {
+            self.ask(Command::StoreCargo { sent: true });
         }
-        let answer = self.world.store_cargo(true);
-        let words = answer.map_or(String::new(), |answer| answer.words(&self.world));
-        self.touched = true;
-        self.hear_store();
-        (words, draw::GOOD)
     }
 
     // ---------------------------------------------------------------- РИСУНОК
@@ -585,14 +587,18 @@ mod tests {
             let built = "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним.";
             scene.check_news(ready, built);
 
-            // Котолёт стоит на площадке, и вместе с ним кадр длиннее.
-            let commands = |scene: &mut Scene| {
+            // На площадке видны уже собранные ряды корпуса.
+            let on_pad = |scene: &mut Scene| {
+                use mur_glitch_core::canvas::Draw;
                 scene.settle();
-                scene.sketch.list.len()
+                scene.sketch.list.iter().any(|d| {
+                    matches!(d, Draw::Picture { image, from, .. }
+                        if image.width == 42 && image.height == 58 && from.h > 0.)
+                })
             };
-            let whole = commands(&mut scene);
+            assert!(on_pad(&mut scene), "котолёт не нарисован");
             let rocket = scene.world.voyage.rocket.take();
-            assert!(commands(&mut scene) + 40 < whole, "котолёт не нарисован");
+            assert!(!on_pad(&mut scene), "на пустой площадке остался котолёт");
             scene.world.voyage.rocket = rocket;
             scene.open_board();
             click(&mut scene, button);

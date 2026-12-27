@@ -21,7 +21,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{Item, ItemSet, Section},
     craft::{Book, Line},
-    world::{Chest, GameWorld, Notice, Slot, STEP},
+    world::{Chest, Command, GameWorld, Notice, Slot, STEP},
     worldgen::Cell,
 };
 
@@ -305,7 +305,7 @@ impl Scene {
     /// встают первыми.
     pub(super) fn open_window(&mut self, chest: Option<Cell>) {
         self.end_touch();
-        self.world.open_bag(chest);
+        self.ask(Command::OpenBag(chest));
         let Window { section, first, .. } = std::mem::take(&mut self.window);
         let goals = self.goals();
         let mut book = self.world.book();
@@ -403,7 +403,7 @@ impl Scene {
         (self.sample, self.board, self.lookout) = (None, None, None);
         self.journal = None;
         if std::mem::take(&mut self.window.open) {
-            self.world.close_bag();
+            self.ask(Command::CloseBag);
         }
     }
 
@@ -490,10 +490,7 @@ impl Scene {
         let touch = self.device == Device::Touch;
         match self.spot() {
             Some(Spot::Close) => self.close_window(),
-            Some(Spot::Send) => {
-                let (words, color) = self.send_cargo();
-                self.window.told = (words, color, TOLD);
-            }
+            Some(Spot::Send) => self.send_cargo(),
             // Палец мог начать листать: строку нажмём, когда его отпустят.
             Some(Spot::Line(_)) if touch => self.window.drag = Some((at.1, 0)),
             Some(Spot::Section(section)) => self.open_section(section),
@@ -501,7 +498,8 @@ impl Scene {
             Some(Spot::Shift) => self.point(Finger::Move),
             Some(Spot::Order(row)) => self.press_order(row),
             Some(spot @ (Spot::Less | Spot::More)) => self.step_order(spot == Spot::More),
-            spot => self.act(|scene| scene.press_spot(spot, second, quick)),
+            Some(spot) => self.press_spot(spot, second, quick),
+            None => {}
         }
     }
 
@@ -517,68 +515,73 @@ impl Scene {
         self.window.finger = if same { Finger::Take } else { finger };
     }
 
-    fn press_spot(&mut self, spot: Option<Spot>, second: bool, quick: bool) -> Option<Notice> {
-        let world = &mut self.world;
-        match spot? {
+    fn press_spot(&mut self, spot: Spot, second: bool, quick: bool) {
+        let command = match spot {
             Spot::Cell(slot) => {
                 let finger = std::mem::take(&mut self.window.finger);
                 let quick = quick || finger == Finger::Move;
                 if finger == Finger::Look {
-                    self.window.shown = spot;
-                    None
-                } else if quick && !second && world.hand.is_empty() {
-                    world.quick(slot)
+                    self.window.shown = Some(spot);
+                    return;
+                } else if quick && !second && self.world.hand.is_empty() {
+                    Command::Quick(slot)
                 } else {
-                    world.click(slot, second)
+                    Command::Click { slot, second }
                 }
             }
             Spot::Line(row) => {
                 if std::mem::take(&mut self.window.finger) == Finger::Look {
-                    self.window.shown = spot;
-                    return None;
+                    self.window.shown = Some(spot);
+                    return;
                 }
-                let line = self.line(row)?;
-                let notice = self.world.craft(line)?;
-                let done = !matches!(notice, Notice::Lack(_));
-                self.window.flash = Some((line, done, FLASH));
-                Some(notice)
+                let Some(line) = self.line(row) else {
+                    return;
+                };
+                Command::Craft(line)
             }
-            Spot::Take => world.empty_chest(),
-            Spot::Put => world.fill_chest(),
-            Spot::Lock => world.switch_lock(),
-            Spot::Mark => world.mark_base(),
-            Spot::Sort => Some(world.sort_bag()),
-            Spot::Look | Spot::Outside => world.throw_hand(if second { 1 } else { u32::MAX }),
+            Spot::Take => Command::EmptyChest,
+            Spot::Put => Command::FillChest,
+            Spot::Lock => Command::SwitchLock,
+            Spot::Mark => Command::MarkBase,
+            Spot::Sort => Command::SortBag,
+            Spot::Look | Spot::Outside => Command::ThrowHand(if second { 1 } else { u32::MAX }),
             Spot::Section(_)
             | Spot::Order(_)
             | Spot::Less
             | Spot::More
             | Spot::Shift
             | Spot::Send
-            | Spot::Close => None,
-        }
+            | Spot::Close => return,
+        };
+        self.ask(command);
     }
 
-    /// Сделать что-то с вещами и показать, что окно на это ответило.
-    fn act(&mut self, deed: impl FnOnce(&mut Self) -> Option<Notice>) {
-        let (bag, hand) = (self.world.bag.clone(), self.world.hand);
-        let notice = deed(self);
-        let world = &self.world;
-        let changed = matches!(notice, Some(Notice::Lock(_) | Notice::Marked));
-        self.touched |= changed || world.hand != hand || world.bag != bag;
+    /// Рецепт сделан или чего-то не хватило: строка вспыхнет. `None` — он ещё закрыт.
+    pub(in crate::scene) fn tell_craft(&mut self, line: Line, notice: Option<Notice>) {
         if let Some(notice) = notice {
-            self.cues.extend(notice.cue());
-            let mut words = notice.words(world);
-            if let Notice::Lack(recipe) = notice {
-                // Как добыть первое недостающее, договариваем, если строка влезет в окно.
-                let [_, full] = world.lack_words(recipe);
-                if !full.is_empty() && text::width(&full, 1) <= self.plan().frame.2 - 16 {
-                    words = full;
-                }
-            }
-            self.window.told = (words, draw::tone(notice), TOLD);
+            let done = !matches!(notice, Notice::Lack(_));
+            self.window.flash = Some((line, done, FLASH));
         }
-        self.discover(bag.seen);
+        self.tell_bag(notice);
+    }
+
+    /// Показать, чем рюкзак ответил.
+    pub(in crate::scene) fn tell_bag(&mut self, notice: Option<Notice>) {
+        let Some(notice) = notice else {
+            return;
+        };
+        let world = &self.world;
+        self.touched |= matches!(notice, Notice::Lock(_) | Notice::Marked);
+        self.cues.extend(notice.cue());
+        let mut words = notice.words(world);
+        if let Notice::Lack(recipe) = notice {
+            // Как добыть первое недостающее, договариваем, если строка влезет в окно.
+            let [_, full] = world.lack_words(recipe);
+            if !full.is_empty() && text::width(&full, 1) <= self.plan().frame.2 - 16 {
+                words = full;
+            }
+        }
+        self.window.told = (words, draw::tone(notice), TOLD);
     }
 
     /// Рассказать о вещах не из `seen`: что это и зачем, а потом — какие рецепты они открыли.
@@ -632,8 +635,9 @@ impl Scene {
             return;
         };
         if turned == 0 && (start - self.pointer.1).abs() < SWIPE {
-            let spot = self.spot();
-            self.act(|scene| scene.press_spot(spot, false, false));
+            if let Some(spot) = self.spot() {
+                self.press_spot(spot, false, false);
+            }
         }
     }
 
@@ -662,11 +666,10 @@ impl Scene {
         if !self.window.open || self.sample.is_some() {
             return;
         }
-        let spot = self.spot();
-        self.act(|scene| match spot {
-            _ if !scene.world.hand.is_empty() => scene.world.throw_hand(u32::MAX),
-            Some(Spot::Cell(slot)) => scene.world.throw_from(slot, 1),
-            _ => None,
+        self.ask(match self.spot() {
+            _ if !self.world.hand.is_empty() => Command::ThrowHand(u32::MAX),
+            Some(Spot::Cell(slot)) => Command::ThrowFrom(slot, 1),
+            _ => return,
         });
     }
 

@@ -18,7 +18,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     world::{
         work::{Bench, Job, Orders, Workplace},
-        GameWorld, STEP,
+        Command, GameWorld, STEP,
     },
     worldgen::Cell,
 };
@@ -204,8 +204,7 @@ impl Scene {
             return;
         };
         self.end_touch();
-        self.world.greet(i);
-        self.cues.append(&mut self.world.ear.cues);
+        self.ask(Command::Greet(cell));
         self.chirp(1.2);
         self.offer(i, None);
     }
@@ -367,12 +366,18 @@ impl Scene {
             self.set_order(row, item);
             return;
         }
-        if let Some(i) = self.world.building_at(sample.cell) {
-            sample.told = (self.world.choose_sample(i, item), TOLD);
-            self.touched = true;
-        }
-        self.cues.append(&mut self.world.ear.cues);
+        let place = sample.cell;
+        self.ask(Command::ChooseSample { place, item });
         self.chirp(1.25);
+    }
+
+    /// Место ответило, что теперь возит или мастерит.
+    pub(in crate::scene) fn tell_sample(&mut self, said: String) {
+        if let Some(sample) = &mut self.sample {
+            sample.told = (said, TOLD);
+        }
+        self.touched = true;
+        self.cues.append(&mut self.world.ear.cues);
     }
 
     pub(super) fn draw_sample(&self, canvas: &mut Canvas, sample: &Sample) {

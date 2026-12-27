@@ -16,6 +16,7 @@ mod canvas;
 mod chronicle;
 mod city_hall;
 mod clock;
+mod command;
 mod cow;
 mod dawn;
 mod diary;
@@ -75,6 +76,7 @@ pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
+pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, COLORS, RAINBOW},

@@ -22,7 +22,7 @@ use mur_glitch_core::{
     room::Fixture,
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
     terrain::Biome,
-    world::{Answer, GameWorld, Guide, Sighting, STEP},
+    world::{Answer, Command, GameWorld, Guide, Sighting, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
@@ -298,11 +298,18 @@ impl Scene {
         lookout.time += STEP;
         lookout.told.1 -= STEP;
         let is_night = lookout.view(&self.world).is_night;
-        if lookout.falls.step(STEP, is_night) && self.world.wish() {
+        if lookout.falls.step(STEP, is_night) {
+            self.ask(Command::Wish);
+        }
+    }
+
+    /// Звезда упала, и желание загадано.
+    pub(in crate::scene) fn tell_wish(&mut self) {
+        if let Some(lookout) = &mut self.lookout {
             let words = "Падающая звезда! Загадай желание… +1 рыбка";
             lookout.tell(words.into(), TOLD);
-            self.chirp_at(-8., 1.6);
         }
+        self.chirp_at(-8., 1.6);
     }
 
     fn look_at(&mut self, land: Biome) {
@@ -323,11 +330,16 @@ impl Scene {
 
     /// «Летим туда!»: склад начинает собирать груз для этого края.
     pub(in crate::scene) fn fly_there(&mut self) {
-        let Some(lookout) = &mut self.lookout else {
-            return;
-        };
-        let answer = self.world.set_course(lookout.chosen);
-        lookout.tell(answer.words(&self.world), TOLD);
+        if let Some(lookout) = &self.lookout {
+            self.ask(Command::SetCourse(lookout.chosen));
+        }
+    }
+
+    /// Склад ответил, собирать ли груз для этого края.
+    pub(in crate::scene) fn tell_telescope(&mut self, answer: Answer) {
+        if let Some(lookout) = &mut self.lookout {
+            lookout.tell(answer.words(&self.world), TOLD);
+        }
         if matches!(answer, Answer::Shut(_)) {
             return;
         }

@@ -14,7 +14,7 @@ extends RefCounted
 
 ## Предмет груза → сколько рыбок за десять штук. Чего здесь нет, того посылкой не шлют.
 const PRICES: Dictionary = {
-	IDs.I.LOG: 6, IDs.I.STONE: 5, IDs.I.COAL: 8, IDs.I.COPPER_ORE: 8, IDs.I.IRON_ORE: 12, IDs.I.CRYSTAL: 18,
+	IDs.I.LOG: 6, IDs.I.STONE: 5, IDs.I.COAL: 8, IDs.I.COPPER_ORE: 9, IDs.I.IRON_ORE: 12, IDs.I.CRYSTAL: 18,
 	IDs.I.GLASS: 8, IDs.I.COPPER_INGOT: 20, IDs.I.IRON_INGOT: 27, IDs.I.LAMP: 27, IDs.I.PANEL: 3, IDs.I.SPORE_FIBER: 6,
 	IDs.I.APPLE: 8, IDs.I.CHERRY: 8, IDs.I.COCONUT: 8, IDs.I.SEED_SPRUCE: 8, IDs.I.MUSHROOM: 8, IDs.I.FLOWER: 7,
 	IDs.I.SEED_BUSH: 7,

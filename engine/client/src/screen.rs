@@ -34,6 +34,8 @@ pub struct Screen {
 pub(crate) struct Frame {
     pub size: (i32, i32),
     pub insets: [i32; 4],
+    /// Масштаб слоя интерфейса Godot. На камеру мира он не влияет.
+    pub ui_scale: f32,
     /// Во сколько раз кнопки крупнее обычных: под палец их мерят в миллиметрах.
     pub thumb: f64,
 }
@@ -42,10 +44,43 @@ pub(crate) struct Frame {
 pub(crate) const STAGE: Frame = Frame {
     size: (WIDTH as i32, HEIGHT as i32),
     insets: [0; 4],
+    ui_scale: 1.,
     thumb: 1.,
 };
 
 impl Screen {
+    /// UI._initial_scale: настройка профиля или наименьший размер,
+    /// при котором основной шрифт (18 точек) занимает хотя бы 4 мм.
+    pub(crate) fn ui_scale(self, saved: f64) -> f32 {
+        const SCALES: [f64; 4] = [1., 1.5, 2., 2.5];
+        if saved > 0. {
+            // UI.snap_scale при равном расстоянии оставляет меньшую ступень.
+            let mut best = SCALES[0];
+            for scale in SCALES {
+                if (scale - saved).abs() < (best - saved).abs() {
+                    best = scale;
+                }
+            }
+            return best as f32;
+        }
+        let (wide, tall) = self.size;
+        if self.dpi <= 110 || wide <= 0 || tall <= 0 {
+            return 1.;
+        }
+        // Холст Godot 1280×720 с растяжением expand, до ограничения LONGEST.
+        let dot = f64::min(
+            f64::from(wide) / (2 * WIDTH) as f64,
+            f64::from(tall) / (2 * HEIGHT) as f64,
+        );
+        let ppm = f64::from(self.dpi) / 25.4 / dot;
+        for scale in SCALES {
+            if 18. * scale / ppm >= 4. {
+                return scale as f32;
+            }
+        }
+        2.5
+    }
+
     pub(crate) fn frame(self) -> Frame {
         let (wide, tall) = self.size;
         if wide <= 0 || tall <= 0 {
@@ -76,6 +111,7 @@ impl Screen {
         Frame {
             size,
             insets: [across[0], down[0], across[1], down[1]],
+            ui_scale: self.ui_scale(0.),
             thumb: thumb.clamp(1., 1.6),
         }
     }
@@ -96,6 +132,40 @@ impl Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn body_text_uses_the_expanded_canvas_before_the_frame_is_clipped() {
+        let screen = |size, dpi| Screen {
+            size,
+            dpi,
+            insets: [0; 4],
+        };
+        assert_eq!(screen((1920, 1080), 92).ui_scale(0.), 1.);
+        assert_eq!(screen((720, 405), 110).ui_scale(0.), 1.);
+        assert_eq!(screen((720, 405), 111).ui_scale(0.), 2.);
+        assert_eq!(screen((1280, 720), 171).ui_scale(0.), 1.5);
+        assert_eq!(screen((1280, 720), 172).ui_scale(0.), 2.);
+        assert_eq!(screen((2340, 1080), 420).frame().ui_scale, 2.5);
+        let portrait = screen((1080, 2400), 165).frame();
+        assert_eq!(portrait.size.1, LONGEST.1);
+        assert_eq!(portrait.ui_scale, 2.);
+        assert_eq!(screen((0, 720), 420).ui_scale(0.), 1.);
+    }
+
+    #[test]
+    fn a_saved_size_overrides_dpi_and_snaps_to_the_nearest_step() {
+        let phone = Screen {
+            size: (2340, 1080),
+            dpi: 420,
+            insets: [96, 0, 0, 0],
+        };
+        let saved = [-1., 0., 1.25, 1.26, 1.75, 2.25, 9.];
+        assert_eq!(
+            saved.map(|s| phone.ui_scale(s)),
+            [2.5, 2.5, 1., 1.5, 1.5, 2., 2.5]
+        );
+        assert_eq!(Screen::default().ui_scale(2.), 2.);
+    }
 
     #[test]
     fn the_frame_fills_any_screen_and_keeps_buttons_under_a_thumb() {

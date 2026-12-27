@@ -12,7 +12,10 @@ use crate::{
 use mur_glitch_core::{
     catalog::Item,
     sound::{Cue, Sound},
-    world::work::{Order, Orders, Workplace},
+    world::{
+        work::{Order, Orders, Workplace},
+        Command,
+    },
 };
 
 /// Своя строка заказа, пустая и та, которую ящик дописал сам, с её числом.
@@ -101,21 +104,21 @@ impl Scene {
     pub(super) fn set_order(&mut self, row: usize, item: Item) {
         if let Some(i) = self.opened_box() {
             self.window.row = row;
-            let said = self.world.choose_order(i, row, item);
-            self.answer_order(said);
+            let chest = self.world.buildings[i].cell;
+            self.ask(Command::ChooseOrder { chest, row, item });
         }
     }
 
     /// Больше или меньше держать того, что в выбранной строке.
     pub(super) fn step_order(&mut self, more: bool) {
         if let Some(i) = self.opened_box() {
-            let said = self.world.step_order(i, self.window.row, more);
-            self.answer_order(said);
+            let (chest, row) = (self.world.buildings[i].cell, self.window.row);
+            self.ask(Command::StepOrder { chest, row, more });
         }
     }
 
     /// Ящик ответил. Получилось, если ответ о заказе.
-    fn answer_order(&mut self, said: String) {
+    pub(in crate::scene) fn tell_order(&mut self, said: String) {
         if said.is_empty() {
             return;
         }

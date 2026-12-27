@@ -25,7 +25,7 @@ use mur_glitch_core::{
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
     skills::{Perk, Skill},
-    world::{News, STEP},
+    world::{Command, News, STEP},
 };
 
 /// О чём меню просит игру: до файлов и других экранов оно само не достаёт.
@@ -339,7 +339,7 @@ impl Scene {
             }
             Button::Usual => return set("keys", Keymap::default().save()),
             Button::Learn(skill) => return self.learn(skill),
-            Button::Take(perk) => self.take_gift(perk),
+            Button::Take(perk) => self.ask(Command::TakeGift(perk)),
             Button::Key(_) | Button::Nothing => (),
         }
         None

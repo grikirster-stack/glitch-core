@@ -20,7 +20,7 @@ use mur_glitch_core::{
     inventory::Stack,
     skills::{Perk, Skill},
     sound::{Cue, Sound},
-    world::{work::words::plural, GiftNews, Unready, GIFT_LIFE, NPCS, STEP},
+    world::{work::words::plural, Command, GiftNews, Unready, GIFT_LIFE, NPCS, STEP},
 };
 
 /// Столько секунд котик стоит спокойно, прежде чем окно подарка откроется само.
@@ -124,8 +124,13 @@ impl Scene {
         )
     }
 
+    /// Выучить навык. Просьба к игре — запомнить его в настройках.
     pub(super) fn learn(&mut self, skill: Skill) -> Option<Wish> {
-        let answer = self.world.learn(skill);
+        self.ask(Command::Learn(skill));
+        self.learnt.take()
+    }
+
+    pub(in crate::scene) fn tell_skill(&mut self, skill: Skill, answer: Result<(), Unready>) {
         let (words, good) = match answer {
             Ok(()) => {
                 let level = self.world.skills.level(skill);
@@ -136,12 +141,11 @@ impl Scene {
         if let Some(pause) = &mut self.pause {
             pause.told = (words, good);
         }
-        if !good {
-            return None;
+        if good {
+            self.ring(1.2);
+            let levels = Variant::Int(self.world.skills.0);
+            self.learnt = Some(Wish::Set("skills", "levels", levels));
         }
-        self.ring(1.2);
-        let levels = Variant::Int(self.world.skills.0);
-        Some(Wish::Set("skills", "levels", levels))
     }
 
     /// Рыбок прибавилось: раз в день напомнить, что их хватает на навык (`Game._skill_hint`).
@@ -233,10 +237,8 @@ impl Scene {
         self.lay_cards(title, lead.into(), cards, (1, size), &note, foot)
     }
 
-    pub(super) fn take_gift(&mut self, perk: Perk) {
-        let Ok(gone) = self.world.take_gift(perk) else {
-            return;
-        };
+    /// Подарок взят, `gone` уступил ему место.
+    pub(in crate::scene) fn tell_gift(&mut self, perk: Perk, gone: Option<Perk>) {
         self.touched = true;
         self.turn_back();
         if let Some(gone) = gone {

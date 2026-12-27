@@ -2,6 +2,7 @@
 //! (scripts/ui/inventory_panel.gd, каталог мастерской — scripts/core/creative.gd).
 
 use crate::catalog::{Catalog, Item, Known, Section};
+use crate::state::State;
 use alloc::{vec, vec::Vec};
 
 /// Разделы нужны, когда строк больше этого.
@@ -10,7 +11,7 @@ const CROWD: usize = 10;
 const BATCH: u16 = 99;
 
 /// Строка списка.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Line {
     /// Рецепт по номеру в каталоге.
     Recipe(usize),
