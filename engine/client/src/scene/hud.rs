@@ -337,6 +337,13 @@ impl Scene {
         [left + 6, top + 6, 96, 58]
     }
 
+    /// Плашка часов посередине вверху.
+    pub(super) fn clock_area(&self) -> Area {
+        let wide = text::width(&self.day_label(), 1).max(STRIP) + 10;
+        let left = self.shape.size.0 / 2 - wide / 2;
+        [left, self.shape.insets[1] + 4, wide, 19]
+    }
+
     pub(super) fn map_area(&self) -> Area {
         super::minimap::area(self.shape, self.by_touch())
     }
@@ -344,9 +351,9 @@ impl Scene {
     /// Все плашки поверх мира: стрелка к цели их обходит.
     pub(super) fn panels(&self) -> Vec<Area> {
         let (middle, top) = (self.shape.size.0 / 2, self.shape.insets[1]);
-        let clock = text::width(&self.day_label(), 1).max(STRIP) + 10;
         let under = |wide: i32, from: i32, tall: i32| [middle - wide / 2, top + from, wide, tall];
-        let mut panels = vec![self.bars_area(), self.map_area(), under(clock, 4, 19)];
+        let mut panels = vec![self.bars_area(), self.map_area(), self.clock_area()];
+        panels.extend(self.bell_area());
         if self.world.clock.is_dusk() {
             panels.push(under(120, 25, 15));
         }
@@ -462,6 +469,7 @@ impl Scene {
         self.draw_life(canvas);
         self.draw_gifts(canvas);
         self.draw_day(canvas);
+        self.draw_bell(canvas);
         self.draw_countdown(canvas);
         self.draw_now(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());

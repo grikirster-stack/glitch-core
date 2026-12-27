@@ -1,4 +1,6 @@
 //! Журнал: полки на мониторе и на телефоне, рамка, колесо, палец и всё, чем его закрывают.
+mod yard;
+
 use super::*;
 use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
 use mur_glitch_core::{
@@ -83,6 +85,10 @@ fn check(scene: &Scene) {
     let (Area(_, y, wide, tall), lines, shown) = scene.journal_page(journal);
     for line in &lines {
         let ink = text::width(&line.words, plan.big) - plan.big;
+        let wide = match line.part {
+            Some(Part::Row { .. }) => wide - text::width(" ", plan.big) * farm::INDENT as i32,
+            _ => wide,
+        };
         assert!(ink <= wide, "{}", line.words);
         known(&line.words);
     }
@@ -153,7 +159,7 @@ fn every_shelf_fits_and_the_frame_walks_all_over_it() {
                 scene.turn_section(1);
             }
             assert_eq!(journal(&scene).shelf, shelf);
-            scene.turn_section(1);
+            scene.turn_section(-1);
             assert_eq!(journal(&scene).shelf, Shelf::Finds);
         }
     }

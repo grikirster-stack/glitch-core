@@ -2,7 +2,7 @@
 use mur_glitch_core::{bird, hero::Plume, terrain::Biome};
 
 pub(in crate::scene) const FLOCK: &str =
-    "Прилетели ночные птицы. Сбей одну - упадёт перо, а то и элитры!";
+    "Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!";
 pub(in crate::scene) const WINGS: &str = "С птицы упали элитры!";
 pub(in crate::scene) const FEATHER: &str = "С птицы упало перо!";
 pub(in crate::scene) const ALBUM: &str =
@@ -11,39 +11,39 @@ pub(in crate::scene) const ALBUM: &str =
 /// Как взмахнуть пером, которое лежит в рюкзаке.
 pub(in crate::scene) fn how(touch: bool) -> &'static str {
     if touch {
-        "Возьми перо в лапу и тапни в режиме «строить» - полетишь"
+        "Возьми перо в лапу и тапни в режиме «строить» — полетишь"
     } else {
-        "Возьми перо в лапу и нажми ПКМ - полетишь"
+        "Возьми перо в лапу и нажми ПКМ — полетишь"
     }
 }
 
 pub(in crate::scene) fn netted(land: Biome) -> String {
     let name = bird::name(land);
-    format!("В сачке - {name}! Посмотрели и отпустили: на память осталось перо")
+    format!("В сачке — {name}! Посмотрели и отпустили: на память осталось перо")
 }
 
 pub(in crate::scene) fn plume(plume: Plume, touch: bool) -> &'static str {
     match plume {
         Plume::Waved if touch => "Ты птичка! Лети джойстиком, пока перо светится",
         Plume::Waved => "Ты птичка! Лети, пока перо светится: W, A, S, D",
-        Plume::Spent => "Перо погасло - ты снова котик",
-        Plume::Floats => "Перо погасло - ты снова котик. Пёрышко опустит мягко",
+        Plume::Spent => "Перо погасло — ты снова котик",
+        Plume::Floats => "Перо погасло — ты снова котик. Пёрышко опустит мягко",
     }
 }
 
 /// Что делают пером и сачком, пока они в лапе.
 pub(in crate::scene) fn wave(touch: bool) -> &'static str {
     if touch {
-        "Тапни - взмахнуть пером, полетишь птичкой"
+        "Тапни — взмахнуть пером, полетишь птичкой"
     } else {
-        "ПКМ - взмахнуть пером, полетишь птичкой"
+        "ПКМ — взмахнуть пером, полетишь птичкой"
     }
 }
 
 pub(in crate::scene) fn net(touch: bool) -> &'static str {
     if touch {
-        "Тапни птицу - поймать её сачком"
+        "Тапни птицу — поймать её сачком"
     } else {
-        "ЛКМ по ночной птице - поймать её сачком"
+        "ЛКМ по ночной птице — поймать её сачком"
     }
 }

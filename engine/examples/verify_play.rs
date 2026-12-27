@@ -6,7 +6,7 @@ mod look;
 #[path = "common/sounds.rs"]
 mod sounds;
 
-use board::{compare_board, count_rows, salutes};
+use board::{compare_board, count_rows, listen, salutes};
 use look::{
     beckon, compare, compare_freight, compare_plates, compare_save, compare_talk, floats, graves,
     happen, hero, meet, meet_ninjas, meet_workers, numbers, player, relive, settle, share_luck,
@@ -60,6 +60,7 @@ pub fn check(system: &str) {
     let (mut speech, mut labor) = (BTreeMap::new(), BTreeMap::new());
     let mut guests = BTreeMap::new();
     let (mut fired, mut board, mut deals) = (0, BTreeMap::new(), BTreeMap::new());
+    let (mut rang, mut led) = (0, 0);
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
@@ -168,17 +169,12 @@ pub fn check(system: &str) {
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
-                let noise = heard.listen(&world.ear, expected, frame);
-                if let Some(noise) = &noise {
-                    eprintln!("{when}, {noise}");
-                }
                 if godot != rust {
                     eprintln!("{when}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}");
                 }
                 let mut same = meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
-                    & (godot == rust)
-                    & noise.is_none();
+                    & (godot == rust);
                 if let Some(heard) = expected.list("said").get(frame) {
                     let said = world.said.join("\n");
                     for words in &world.said {
@@ -210,6 +206,21 @@ pub fn check(system: &str) {
                     let cargo = world.cable.cabins.iter().map(Cabin::load).sum::<u32>();
                     let taken = cargo.saturating_sub(replace(&mut hauled, cargo));
                     *labor.entry("Gondola").or_insert(0) += i64::from(taken);
+                }
+                if let Some(bell) = expected.list("bells").get(frame) {
+                    let heard = listen(&mut world, expected.flag("is_seen", false));
+                    let parts: Vec<_> = heard.split(" | ").collect();
+                    rang += usize::from(parts[0].ends_with(" 1"));
+                    led += usize::from(!parts[1].is_empty());
+                    if bell.as_str() != Some(&heard) {
+                        eprintln!("{when}, зовы\n  Godot {bell:?}\n  Rust  {heard:?}");
+                        same = false;
+                    }
+                }
+                // Колокольчик звенит после шага, когда журнал послушал, кто зовёт.
+                if let Some(noise) = heard.listen(&world.ear, expected, frame) {
+                    eprintln!("{when}, {noise}");
+                    same = false;
                 }
                 failures += usize::from(!same);
                 if failures > before + 2 {
@@ -312,6 +323,7 @@ pub fn check(system: &str) {
     }
     if fired > 0 {
         println!("Покупки на доске: {deals:?}, ракет праздника взлетело {fired}");
+        println!("Колокольчик звенел {rang} раз, карточка вела по доске {led} кадров");
     }
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");

@@ -436,3 +436,25 @@ fn workshop_has_no_card() {
     world.clock.pace = Pace::Workshop;
     assert_eq!(world.now(false), None);
 }
+
+/// Сигнал ушёл, лететь некуда, читать нечего: карточка ведёт к тому, кто зовёт, а нет таких — к рассвету.
+#[test]
+fn an_idle_cat_is_led_to_the_farm_that_calls() {
+    let mut world = camp(Biome::Meadow);
+    world.voyage.visited = Biome::ALL.to_vec();
+    world.rainbow.sent = true;
+    world.land.terminals.clear();
+    assert_eq!(card(&mut world).text, "Смени день");
+    let Cell { x, y } = world.land.camp;
+    let place = Cell { x: x - 6, y: y - 2 };
+    world.build(Machine::Cart, place).unwrap();
+    let (place, words) = world.hire(world.hero.position);
+    let cart = place.expect(&words);
+    live(&mut world, 1.5);
+    world.refresh_board();
+    let name = world.workplace(cart).unwrap().worker.unwrap().nick();
+    let call = card(&mut world);
+    assert_eq!(call.text, format!("Зовёт: {name}"));
+    assert_eq!(call.title, "ждёт: нет сундука за спиной");
+    assert_eq!(call.at, Some(center((x - 6, y - 2))));
+}

@@ -270,7 +270,7 @@ impl Scene {
             }
             Key::Take => self.taking = self.takeable(),
             Key::Bag => self.choose(Action::Bag),
-            Key::Diary => self.toggle_journal(),
+            Key::Diary => self.press_diary(),
             Key::Menu => self.open_pause(),
             Key::Fly => self.toggle_flight(),
             Key::Jump | Key::Use | Key::Pulse | Key::Rocket => {
@@ -521,6 +521,7 @@ impl Scene {
                 self.pad.draw_key(canvas, key, &self.look(key), alpha);
             }
         }
+        self.draw_calls(canvas);
     }
 
     fn look(&self, key: Key) -> Look {

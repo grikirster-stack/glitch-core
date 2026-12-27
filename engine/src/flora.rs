@@ -1,9 +1,10 @@
 //! Растения и лианы на экране: деревья, пальма, куст и мелочь на земле
 //! (scripts/entities/plant.gd, scripts/entities/liana_layer.gd).
 //!
-//! Рисунок зависит от ДНК посадившего. Падающие лепестки и белка пока остаются в Godot.
+//! Рисунок и цвет опадающих лепестков зависят от ДНК посадившего.
 
 mod palm;
+mod petals;
 mod tree;
 
 use crate::{
@@ -24,6 +25,7 @@ use crate::{
 use alloc::{collections::VecDeque, rc::Rc, vec::Vec};
 use core::cell::RefCell;
 
+pub use petals::Petals;
 pub use tree::Tree;
 
 const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
@@ -36,6 +38,8 @@ const BARE: i32 = tree::ROOT.1 - tree::CARPET + 1;
 struct Wood {
     trunk: Rc<Image>,
     crown: Rc<Image>,
+    /// Отсюда летят лепестки. Плоды часто висят ниже.
+    middle: Vec2,
     /// Середина плодов от корня.
     fruit: Vec2,
 }

@@ -65,7 +65,7 @@ impl Scene {
     pub(super) fn feather_words(&self) -> Option<String> {
         let hero = &self.world.hero;
         let left = hero.bird.ceil();
-        let words = || format!("Ты птичка - лети! Ещё {left} с");
+        let words = || format!("Ты птичка — лети! Ещё {left} с");
         hero.is_bird().then(words)
     }
 
@@ -211,12 +211,13 @@ mod tests {
         assert_eq!(plate(&scene), words::wave(false));
         wave(&mut scene);
         assert!(scene.world.hero.is_bird());
-        assert_eq!(plate(&scene), "Ты птичка - лети! Ещё 20 с");
+        assert_eq!(plate(&scene), "Ты птичка — лети! Ещё 20 с");
         let said = scene.notes.notes();
         let told = |words: &str| said.iter().any(|note| note.text.contains(words));
         assert!(told("Ты птичка!") && told("новая птичка: ночная птица, 1 из 8"));
+        assert!(!told("Полёт!"), "слова полёта в мастерской — не о птичке");
         live(&mut scene, 3.1);
-        assert_eq!(plate(&scene), "Ты птичка - лети! Ещё 17 с");
+        assert_eq!(plate(&scene), "Ты птичка — лети! Ещё 17 с");
     }
 
     #[test]

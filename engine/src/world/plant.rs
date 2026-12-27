@@ -49,6 +49,8 @@ pub struct Plant {
     pub ripe: f32,
     /// Крона качается ещё столько секунд.
     pub shake: f64,
+    /// Счётчик ударов топора для рисунка. Несколько шагов могут попасть в один кадр.
+    pub(crate) strikes: u8,
     /// Когда белку на этой ели угощали шишкой, секунды игры.
     pub(super) fed: f64,
     /// Куда волна взрыва отнесла коровку.
@@ -198,6 +200,7 @@ impl Plant {
             fruit: kind.breed().full,
             ripe: 0.0,
             shake: 0.0,
+            strikes: 0,
             fed: f64::NEG_INFINITY,
             landing: None,
             cow: Cow::default(),

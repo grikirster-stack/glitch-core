@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
+mod bell;
 mod birds;
 mod cable;
 mod climb;
@@ -44,7 +45,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Surprise, Window};
+use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Shelf, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
@@ -170,6 +171,8 @@ pub(crate) struct Scene {
     board: Option<Board>,
     lookout: Option<Lookout>,
     journal: Option<Journal>,
+    /// На какой полке журнал закрыли.
+    shelf: Shelf,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -225,6 +228,7 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    petals: Vec<mur_glitch_core::flora::Petals>,
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
@@ -309,6 +313,7 @@ impl Scene {
             board: None,
             lookout: None,
             journal: None,
+            shelf: Shelf::default(),
             paper: None,
             pause: None,
             surprise: Surprise::default(),
@@ -340,6 +345,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            petals: Vec::new(),
             indoors: None,
             space: Stars::default(),
             steam: Steam::new(0),
@@ -856,7 +862,8 @@ impl Scene {
             (quests, world.secret)
         };
         let before = village(&self.world);
-        let (land, flew) = (self.world.land.seed, self.world.hero.flying);
+        let (land, hero) = (self.world.land.seed, &self.world.hero);
+        let (flew, was_bird) = (hero.flying, hero.is_bird());
         self.world.play(input);
         if self.world.land.seed != land {
             self.walking_history = None;
@@ -864,7 +871,9 @@ impl Scene {
         }
         self.step_room();
         self.step_telescope();
-        if self.world.hero.flying != flew {
+        // Птичку поднимает и опускает перо: об этом свои слова.
+        let is_bird = was_bird || self.world.hero.is_bird();
+        if self.world.hero.flying != flew && !is_bird {
             self.flight_changed();
         }
         self.cues.append(&mut self.world.ear.cues);

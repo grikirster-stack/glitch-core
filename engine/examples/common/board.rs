@@ -1,10 +1,11 @@
 //! Доска хозяйства в проверках: `_read_board` из tools/work_reference.gd складывает её в такие же строки.
 
 use mur_glitch_core::{
+    catalog::Item,
     godot::Variant,
     world::{
         work::{Deal, Entry, Mark, Row, Tone},
-        GameWorld,
+        Card, GameWorld,
     },
 };
 use std::collections::BTreeMap;
@@ -74,6 +75,26 @@ fn row_line(world: &GameWorld, row: &Row) -> String {
     let (name, text, count) = (&row.name, &row.text, &row.count);
     let (title, key) = (row.title(), row.call_key());
     format!("  {icon} {mark} «{name}» {text} | {count} | {way} | {title} | {key} | {daily} {deal} {strip}")
+}
+
+/// Сколько зовут, звенит ли колокольчик и карточки дороги и ближайшего зова (`_listen` в инструменте).
+/// Часы журнала и HUD идут в пятнадцать раз быстрее двора.
+pub fn listen(world: &mut GameWorld, is_seen: bool) -> String {
+    let rings = u8::from(world.note_calls(0.25, is_seen));
+    let asks = world.calls.board.calls().count();
+    let leads = |card: &Card| ["Зовёт", "Дорога"].contains(&card.text.split(':').next().unwrap());
+    let cards = [world.now(false).filter(leads), world.call_card()];
+    let [way, near] = cards.map(|card| card.map_or(String::new(), |card| card_line(&card)));
+    format!("{asks} {rings} | {way} | {near}")
+}
+
+fn card_line(card: &Card) -> String {
+    let icon = Some(card.icon).filter(|&icon| icon != Item::NONE);
+    let icon = icon.map_or(-1, |icon| icon.0.into());
+    let at = card
+        .at
+        .map_or(String::new(), |at| format!("({:?}, {:?})", at.x(), at.y()));
+    format!("{icon} «{}» {} {at}", card.text, card.title)
 }
 
 /// Куда на этом кадре взлетели ракеты праздника и какие они.

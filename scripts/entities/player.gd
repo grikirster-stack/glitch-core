@@ -6484,7 +6484,7 @@ func _mouse_pos() -> Vector2:
 		var t: Vector2 = touch_input["mouse"]
 		return t
 	if _pad_aim():
-		return GamePad.aim(global_position, facing)
+		return GamePad.aim(global_position, facing, StarEcho.pad_far(self))
 	return get_global_mouse_position()
 
 

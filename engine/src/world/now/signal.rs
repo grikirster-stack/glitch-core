@@ -275,6 +275,8 @@ impl GameWorld {
             let card = Card::new(format!("Зажги {name} маяк"), Item::PHAROS, at);
             return card.counted(seen.count_ones(), GLASS.len() as u32);
         }
-        Card::new("Смени день", Item::NONE, None).counted(self.clock.day as u32, 1)
+        self.call_card().unwrap_or_else(|| {
+            Card::new("Смени день", Item::NONE, None).counted(self.clock.day as u32, 1)
+        })
     }
 }
