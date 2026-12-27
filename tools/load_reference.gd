@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail"]
 
 var _world: Node
 var _game: Node
@@ -221,6 +221,7 @@ func _dress(number: int) -> Dictionary:
 	for i in Atelier.CELLS:
 		cells.append(_rng.randi_range(1, threads) if _rng.randi_range(0, 2) == 0 and number % 4 > 0 else 0)
 	_hero.set_chest(cells)
+	_hero.threads = 0xFFFF   # новую нитку света вшивает ателье, а его в ядре ещё нет
 	_hero.look = _rng.randi_range(0, 0xFFFF)
 	_hero.nick = NICKS[number % NICKS.size()]
 	return {"patch": Atelier.encode(cells), "look": _hero.look, "nick": _hero.nick}
@@ -751,6 +752,8 @@ func _tune(m: Node) -> void:
 			_write_orders(m)
 		"Stall":
 			_open_shop(m)
+		"Mail":
+			_open_mail(m)
 		"Pail":
 			m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
 			m.owner_nick = NICKS[_rng.randi_range(0, 2)]
@@ -824,6 +827,37 @@ func _open_shop(m: Node) -> void:
 		_employ(m.seller)
 	if m.owner_uid >= 0 and not _game.farm.has(m.owner_uid):
 		_game.farm[m.owner_uid] = _household(m.cell)
+
+
+## Почта посреди дел: ракета дома или в пути, в ящике рыбки, одним краям возили много, другим ничего.
+func _open_mail(m: Node) -> void:
+	m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
+	m.owner_nick = NICKS[_rng.randi_range(0, 2)]
+	if m.owner_uid < 0:
+		return
+	if not _game.farm.has(m.owner_uid):
+		_game.farm[m.owner_uid] = _household(Vector2i(-1, -1))
+	var mail: GDScript = load("res://scripts/world/mail.gd")
+	var st: Dictionary = mail.fresh()
+	st["day"] = _game.day_number - _rng.randi_range(0, 2)
+	for land: String in load("res://scripts/world/biomes.gd").ORDER:
+		if _rng.randi_range(0, 1) == 0:
+			st["trust"][land] = _rng.randi_range(1, 12)
+	for id: int in mail.all_items(_world.biome):
+		if _rng.randi_range(0, 2) > 0:
+			st["demand"][id] = _rng.randf_range(0.6, 1.5)
+	st["orders"] = mail.make_orders(_rng.randi(), _world.biome, st["trust"])
+	if _rng.randi_range(0, 1) == 0:
+		st["away"] = true
+		st["due"] = _rng.randi_range(1, 18)
+		st["from"] = [st["orders"][0][0]]
+		st["brewed"] = _rng.randi_range(0, 3) == 0
+	st["till"] = [0, 0, 99, _rng.randi_range(1, 98)][_rng.randi_range(0, 3)]
+	st["waiting"] = [0, 0, _rng.randi_range(1, 40)][_rng.randi_range(0, 2)]
+	st["sent"] = _rng.randi_range(0, 40)
+	st["potion"] = [-1, _game.day_number - _rng.randi_range(0, 5)][_rng.randi_range(0, 1)]
+	st["cell"] = [m.cell, Vector2i(-1, -1)][_rng.randi_range(0, 1)]
+	_game.farm[m.owner_uid]["mail"] = st
 
 
 ## Что продают в этом краю при стольких звёздах: предмет, сколько и почём.
@@ -1462,6 +1496,8 @@ func _work(m: Node) -> String:
 			return _workplace(m.carrier)
 		"Stall":
 			return _workplace(m.seller)
+		"Mail":
+			return "%d «%s» %s" % [m.owner_uid, m.owner_nick, _pad(m)]
 		"Pail":
 			return "%d %d %d, %d «%s», %d %d %d" % [m.fish, m.mail_fish, m.level, m.owner_uid, m.owner_nick, m.robbed, m.robbed_day,
 					m._lock_day]
@@ -1511,6 +1547,16 @@ func _trade(stall: Node) -> Array[int]:
 			out.append(_bits(c[field]).to_int())
 		out.append_array([c["pay"], _bits(c["x"]).to_int(), int(c["solo"]), int(c.get("goods", true))])
 	out.append_array(stall.forecast)
+	return out
+
+
+## Почтовая площадка в числах, как `Pad::numbers` ядра.
+func _pad(m: Node) -> Array[int]:
+	var out: Array[int] = [m.why, int(m.away), m.till, _bits(m._fly_t).to_int(), int(m._fly_up and m._fly_t > 0.0),
+			_bits(m._slow_t).to_int(), m._pail_t, m._stock_t, m._tell_i]
+	for o: Array in m.orders:
+		out.append_array([load("res://scripts/world/biomes.gd").ORDER.find(o[0]), o[1], o[2], o[3], int(o[4] & 1 != 0),
+				int(o[4] & 8 != 0), int(o[4] & 2 != 0) - int(o[4] & 4 != 0)])
 	return out
 
 

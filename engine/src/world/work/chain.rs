@@ -1,7 +1,7 @@
 //! Почему заказ стоит (раздел «ЗАКАЗЫ» в scripts/world/farm_board.gd): кто рядом с ящиком сделает или
 //! принесёт вещь и что ему мешает. Говорит самое узкое место цепочки.
 
-use super::{words, Cell, Duty, GameWorld, Job, Why, Workplace, WORK_CHEST_CELLS};
+use super::{gap, words, Cell, Duty, GameWorld, Job, Why, Workplace, WORK_CHEST_CELLS};
 use crate::{
     catalog::{
         balance::{BASKET_REACH, CART_REACH},
@@ -27,10 +27,6 @@ enum Link {
     Nobody,
     /// Дело идёт.
     Going,
-}
-
-fn gap(a: Cell, b: Cell) -> i32 {
-    (a.x - b.x).abs().max((a.y - b.y).abs())
 }
 
 impl GameWorld {

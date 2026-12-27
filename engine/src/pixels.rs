@@ -5,7 +5,7 @@
 use crate::{
     canvas::{Canvas, Draw, Rect},
     catalog::Rgba,
-    math::{round, sin, sqrt, Vec2},
+    math::{ceil, floor, round, sin, sqrt, Vec2},
 };
 use alloc::{vec, vec::Vec};
 use core::f64::consts::FRAC_PI_2;
@@ -87,15 +87,6 @@ impl Image {
 /// Обводка пиксельных рисунков: на тон темнее заливки, не чёрная.
 pub fn edge(color: Rgba) -> Rgba {
     color.darkened(0.42)
-}
-
-/// Наименьшее целое не меньше `x`.
-fn ceil(x: f64) -> i32 {
-    -crate::math::floor(-x)
-}
-
-fn floor(x: f64) -> i32 {
-    crate::math::floor(x)
 }
 
 /// Фигуры на сетке точек мира.

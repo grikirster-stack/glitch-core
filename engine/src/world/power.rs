@@ -3,7 +3,7 @@
 
 use super::{
     clock::STEP,
-    work::{Job, Rod},
+    work::{Job, Pad, Rod},
     Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven, Pail, Piano,
     Press, Siren, SporeBed, Workplace,
 };
@@ -87,6 +87,7 @@ pub enum Work {
     Cauldron(Cauldron),
     Place(Box<Workplace>),
     Pail(Pail),
+    Mail(Pad),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -220,6 +221,7 @@ impl Work {
             Kind::Oven => Self::Oven(Oven::read(saved)),
             Kind::Cauldron => Self::Cauldron(Cauldron::read(saved)),
             Kind::Pail => Self::Pail(Pail::read(saved)),
+            Kind::Mail => Self::Mail(Pad::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -278,6 +280,7 @@ impl Work {
             Self::Cauldron(cauldron) => cauldron.save(file),
             Self::Place(place) => place.save(file, day),
             Self::Pail(pail) => pail.save(file),
+            Self::Mail(pad) => pad.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -464,10 +467,19 @@ impl GameWorld {
     pub(super) fn work(&mut self) {
         self.events.clear();
         for i in 0..self.buildings.len() {
-            if let Work::Place(_) = self.buildings[i].work {
+            match self.buildings[i].work {
                 // Работник ходит по чужим постройкам и меняется местами с соседом.
-                self.run_place(i);
-                continue;
+                Work::Place(_) => {
+                    self.run_place(i);
+                    continue;
+                }
+                // А ракета берёт из чужих сундуков.
+                Work::Mail(_) => {
+                    self.buildings[i].work_time += STEP;
+                    self.run_pad(i);
+                    continue;
+                }
+                _ => {}
             }
             let mut work = core::mem::take(&mut self.buildings[i].work);
             if work != Work::Idle {

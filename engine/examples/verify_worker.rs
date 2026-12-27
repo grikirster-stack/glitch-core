@@ -18,7 +18,9 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{tile, Biome},
     world::{
-        work::{Cast, Duty, Guest, Job, Order, Stall, Stand, Step, Ware, Why, Workplace},
+        work::{
+            Cast, Duty, Guest, Job, Offer, Order, Parcel, Stall, Stand, Step, Ware, Why, Workplace,
+        },
         Critter, GameWorld, Player, Work,
     },
     worldgen::Cell,
@@ -292,9 +294,51 @@ fn main() {
         machines::stock(&mut canvas, at, fish, cap);
         commands += recording.check(&canvas, (at, fish, cap));
     }
+    let pads = recording.u16();
+    let world = &mut yards[0].0;
+    let cell = Cell { x: 340, y: 30 };
+    world.set_tile(cell.x, cell.y, tile::AIR);
+    world.build(Machine::Mail, cell).expect("место свободно");
+    let i = world.building_at(cell).unwrap();
+    for _ in 0..pads {
+        let mut number = || recording.f64();
+        let time = number();
+        let Work::Mail(pad) = &mut world.buildings[i].work else {
+            unreachable!("это площадка")
+        };
+        pad.away = number() > 0.;
+        (pad.flight, pad.rises) = (number(), number() > 0.);
+        pad.till = number() as i32;
+        let away = if number() > 0. { 100. } else { 200. };
+        let offers = number() as usize;
+        let offer = |_| {
+            let to = Biome::ALL[number() as usize];
+            let item = Item(number() as u16);
+            let (count, price) = (number() as u32, number() as i32);
+            let flags = number() as u8;
+            Offer {
+                parcel: Parcel {
+                    to,
+                    item,
+                    count,
+                    price,
+                },
+                is_ready: flags & 1 != 0,
+                is_stored: flags & 8 != 0,
+                price: (flags & 2).cmp(&(flags >> 1 & 2)),
+            }
+        };
+        pad.board = (0..offers).map(offer).collect();
+        let what = format!("{pad:?}, {time}, до котика {away}");
+        world.hero.position = center((cell.x, cell.y)).offset(away, 0.);
+        canvas.clear();
+        canvas.move_to(Vec2::default());
+        Pen::new(&mut canvas, (cell.x, cell.y), time).building(world, i, &album);
+        commands += recording.check(&canvas, what);
+    }
     recording.finish();
     println!(
         "Godot и Rust совпали. Работников {views}, приказов света {signs}, табличек {plates}, \
-         нанятых ниндзя {hired}, живности {shoal}, команд рисования {commands}"
+         нанятых ниндзя {hired}, живности {shoal}, площадок {pads}, команд рисования {commands}"
     );
 }

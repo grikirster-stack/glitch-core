@@ -281,7 +281,7 @@ impl GameWorld {
             return;
         }
         let owner = self.place(i).owner;
-        let left = self.bank(self.linked_pail(i), owner, 1);
+        let left = self.bank(self.linked_pail(i), owner, 1, false);
         if owner == Some(SELF) {
             self.purse.earn(left);
         }
