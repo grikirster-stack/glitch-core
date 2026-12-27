@@ -156,21 +156,24 @@ func _clear_around(x: int, g: int) -> bool:
 
 
 ## Дойти своим героем до x шагом — по улице или в гостях. На медленной машине котик пробегает за кадр больше
-## допуска и проскакивает место, а отпустил клавишу — ещё скользит: заметили — возвращаемся.
+## допуска и проскакивает место, а отпустил клавишу — ещё скользит: заметили — возвращаемся. Клавишу держим,
+## пока котик не прошёл сколько надо, а не кадр: на быстрой машине кадр короче такта физики, и такое нажатие
+## котик не замечает (CI: прилавок в шаге от двери — а он так и стоял у двери).
 func walk_to(x: float, near: float = 5.0) -> bool:
-	for turn in 8:
-		var way: float = signf(x - player.global_position.x)
-		if absf(player.global_position.x - x) < near:
+	for turn in 12:
+		var left: float = absf(x - player.global_position.x)
+		if left < near:
 			return true
+		var way: float = signf(x - player.global_position.x)
 		var key: int = KEY_D if way > 0.0 else KEY_A
-		var far: bool = absf(player.global_position.x - x) > 24.0
+		# Издалека — до последних полклетки, рядом — полпути: дальше скользит сам.
+		var stop: float = 10.0 if left > 24.0 else left * 0.5
 		hold(key)
-		if far:   # последние полклетки — скольжением
-			await wait_until(func() -> bool: return (x - player.global_position.x) * way < 10.0, 8.0)
-		else:
-			await get_tree().process_frame
+		var came: bool = await wait_until(func() -> bool: return (x - player.global_position.x) * way < stop, 8.0)
 		release(key)
 		await wait(0.35)
+		if not came:
+			break   # упёрся
 	return absf(player.global_position.x - x) < near
 
 
