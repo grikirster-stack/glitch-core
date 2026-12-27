@@ -38,7 +38,8 @@ func run() -> void:
 			and String(en.get("хроника/одна смена", "")) == "Day 4 · played: Kira"
 			and String(en.get("хроника/фразы", "")).contains("Flight from the world “Meadow”: Kira")
 			and String(en.get("хроника/фразы", "")).contains("Jump record: 12 m — Tim")
-			and String(en.get("хроника/фразы", "")).contains("“Mi-mi”"), String(en.get("хроника/фразы", "")))
+			and String(en.get("хроника/фразы", "")).contains("“Mi-mi”")
+			and String(en.get("хроника/фразы", "")).contains("A seed was planted in the new world — Kira"), String(en.get("хроника/фразы", "")))
 	ok("канатка по-английски: «%s», «%s»" % [en.get("канатка/две опоры"), en.get("канатка/рекорд")],
 			String(en.get("канатка/две опоры", "")) == "A cable is stretched between two pylons"
 			and String(en.get("канатка/рекорд", "")) == "Resort record: a 9 m jump!")
@@ -58,7 +59,7 @@ func _lines() -> Dictionary:
 			"ev": [["in", "Kira", "Meadow", 0], ["lib", "Tower", "", 0], ["own", "", "", 2], ["gift", "Tim", "", 6],
 			["jump", "Tim", "", 12], ["speed", "Kira", "", 40], ["raid", "", "", 2], ["hit", "", "", 1],
 			["signal", "", "", 3], ["knock", "Tim", "", 1], ["letter", "", SevenLetters.TITLES[0], 1],
-			["grove", "", "", Beams.B * 10 + 2], ["out", "Tim", "Glade", 0]]}
+			["grove", "", "", Beams.B * 10 + 2], ["seed", "Kira", "", 1], ["out", "Tim", "Glade", 0]]}
 	out["хроника/заголовок"] = Chronicle.head(rec, true)
 	out["хроника/одна смена"] = Chronicle.head({"a": 4, "b": 4, "who": ["Kira"]}, false)
 	out["хроника/фразы"] = Chronicle.body(rec, "Murzik")

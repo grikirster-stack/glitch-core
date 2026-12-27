@@ -258,6 +258,11 @@ impl Phantom {
         }
     }
 
+    /// Порядковый номер в этом мире остаётся за тенью, даже если соседи рассеялись.
+    pub fn number(&self) -> i64 {
+        self.number
+    }
+
     /// Что у неё видно в этом кадре.
     pub fn shade(&self) -> Shade {
         Shade {

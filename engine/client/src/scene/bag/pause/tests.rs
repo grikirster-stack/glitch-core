@@ -189,6 +189,10 @@ fn settings_are_obeyed_at_once_and_remembered() {
     player.click("Усталость и сон: да");
     player.click("Знаки цвета на лучах: нет");
     assert!(player.scene().color_marks);
+    player.scene().shake = 0.1;
+    player.click("Меньше глитча и мерцания: нет");
+    assert!(player.scene().less_glitch);
+    assert_eq!(player.scene().shake, 0.);
     player.click("Ступеньки: сам");
     assert!(!player.scene().world.tires && !player.scene().world.traits.auto_step);
     assert!(player.app.back());
@@ -196,6 +200,7 @@ fn settings_are_obeyed_at_once_and_remembered() {
     let words = player.scene().pause_sheet().words;
     assert!(words.iter().any(|word| word.1 == help::JUMPED));
     let profile = App::open(&player.dir).unwrap().profile;
+    assert!(profile.less_glitch);
     assert_eq!(
         (profile.sound, profile.fatigue, profile.auto_step),
         (0, false, false)
@@ -207,6 +212,40 @@ fn settings_are_obeyed_at_once_and_remembered() {
     player.scene().resume();
     player.app.pause().unwrap();
     assert_eq!(player.page(), Some(Page::Menu));
+}
+
+#[test]
+fn calm_can_override_the_godot_profile_in_both_directions() {
+    let mut player = Player::start("calm", Device::Keys);
+    let godot = player.dir.join("godot");
+    let path = godot.join("Мур-Глитч/profile.cfg");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let original = "[access]\nless_glitch=true\n";
+    std::fs::write(&path, original).unwrap();
+    player.app.saves = Some(godot.clone());
+    player.app.find_worlds();
+    player.app.scene.as_mut().unwrap().obey(&player.app.profile);
+    assert!(player.scene().less_glitch);
+
+    player.push(PadButton::Start);
+    for button in [Button::Turn(Page::Settings), Button::Calm] {
+        let sheet = player.scene().pause_sheet();
+        let row = sheet.buttons.iter().position(|b| b.0 == button).unwrap();
+        for _ in 0..row {
+            player.push(PadButton::Down);
+        }
+        player.push(PadButton::A);
+    }
+    assert_eq!(player.page(), Some(Page::Settings));
+    assert!(!player.scene().less_glitch);
+    let mut again = App::open(&player.dir).unwrap().with_saves(godot);
+    again.find_worlds();
+    assert!(!again.profile.less_glitch);
+
+    player.click("Меньше глитча и мерцания: нет");
+    assert!(player.scene().less_glitch);
+    assert!(App::open(&player.dir).unwrap().profile.less_glitch);
+    assert_eq!(std::fs::read_to_string(path).unwrap(), original);
 }
 
 #[test]

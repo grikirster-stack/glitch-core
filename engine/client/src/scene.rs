@@ -19,6 +19,7 @@ mod fly;
 mod folk;
 mod hud;
 mod indoors;
+mod interference;
 mod letters;
 mod light;
 mod minimap;
@@ -193,7 +194,8 @@ pub(crate) struct Scene {
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
-    statue_calm: bool,
+    less_glitch: bool,
+    interference: interference::Signals,
     statue_chest: Option<mur_glitch_core::dna::Patch>,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -337,7 +339,8 @@ impl Scene {
             discovery: Discovery::default(),
             fly_told: false,
             color_marks: false,
-            statue_calm: false,
+            less_glitch: false,
+            interference: interference::Signals::default(),
             statue_chest: None,
             beads: paint::Beads::default(),
             lines: Layout::default(),
@@ -387,6 +390,7 @@ impl Scene {
         }
         scene.camera = scene.aim();
         scene.fog.step(&scene.world, 0.);
+        scene.reset_glitch();
         scene
     }
 
@@ -829,7 +833,8 @@ impl Scene {
         self.bitten = (self.bitten - STEP).max(0.);
         let hero = &self.world.hero;
         if hero.hp < hp {
-            (self.flash, self.shake) = (1., SHAKE);
+            self.flash = 1.;
+            self.shake = if self.less_glitch { 0. } else { SHAKE };
             if hero.hurt == Some(Hurt::Shadow) {
                 self.bitten = BITTEN;
             }
@@ -907,6 +912,7 @@ impl Scene {
         self.cues.append(&mut self.world.ear.cues);
         self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);
+        self.notice_glitch();
         self.sparks.step(&self.world, self.frame());
         self.notice_color();
         self.fog.step(&self.world, STEP);

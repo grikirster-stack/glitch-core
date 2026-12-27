@@ -169,6 +169,8 @@ func _keyboard() -> void:
 	view.key(KEY_ENTER)
 	m.tick(4.0)
 	ok("второе подтверждение оставляет цвет седьмого котика", Game.star_song.gift == RollCall.mask_at(6))
+	ok("мир помнит, что в новом мире посажено семечко", " | ".join(Chronicle.lines()).contains("В новом мире посажено семечко"),
+			" | ".join(Chronicle.lines()))
 	view.key(KEY_ENTER)
 	for i in 45:
 		m.tick(0.1)

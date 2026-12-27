@@ -186,15 +186,17 @@ func _story() -> void:
 	Chronicle.note("grove", "", "", Beams.B * 10 + 2)
 	for title in SevenLetters.TITLES:
 		Chronicle.note("letter", "", title)
+	Chronicle.note("seed", "Кира")
 	var told: PackedStringArray = Chronicle.sentences(_last())
-	ok("мир помнит, как ответили на стук и как назвали рощу", told.size() == 2 + SevenLetters.TITLES.size()
-			and told[0] == "На стук снизу ответили — Кира" and told[1] == "За озером выросла роща «Ми-ми»", str(told))
+	ok("мир помнит, как ответили на стук, как назвали рощу и кто летал в новый мир", told.size() == 3 + SevenLetters.TITLES.size()
+			and told[0] == "На стук снизу ответили — Кира" and told[1] == "За озером выросла роща «Ми-ми»"
+			and told[-1] == "В новом мире посажено семечко — Кира", str(told))
 	ok("названия всех семи писем доходят до записи целыми", SevenLetters.TITLES.all(func(title: String) -> bool:
 		return told.has("Сложено: «%s»" % title)), str(told))
 	var strange: Dictionary = {"a": 1, "b": 1, "ev": [["knock", "", "", 1], ["letter", "", "Письмо ниоткуда", 1],
-			["grove", "", "", 99], ["grove", "", "", 0]]}
+			["grove", "", "", 99], ["grove", "", "", 0], ["seed", "", "", 1]]}
 	ok("ника нет — фраза без него; чужое название письма и невозможное имя не показываются",
-			Chronicle.body(strange) == "На стук снизу ответили.", Chronicle.body(strange))
+			Chronicle.body(strange) == "На стук снизу ответили. В новом мире посажено семечко.", Chronicle.body(strange))
 
 
 func _gifts() -> void:

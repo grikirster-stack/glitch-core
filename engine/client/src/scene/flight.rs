@@ -43,6 +43,7 @@ impl Scene {
         self.fog = Fog::default();
         self.fog.step(&self.world, 0.);
         self.camera = self.aim();
+        self.reset_glitch();
     }
 
     /// Отсчёт и полёт. Звёзды закрывают и мир, и всё, что нарисовано поверх него.

@@ -117,6 +117,7 @@ impl Event {
                 format!("Сложено: «{what}»")
             }
             "grove" => format!("За озером выросла роща «{}»", grove(*count)?),
+            "seed" => by("В новом мире посажено семечко"),
             _ => return None,
         })
     }

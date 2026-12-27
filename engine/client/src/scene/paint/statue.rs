@@ -127,7 +127,7 @@ impl Scene {
             // После CanvasModulate: amb × mix(1, 1/amb, glow) = mix(amb, 1, glow).
             ambient: ambient.lightened(glow),
             rainbow: statue.level == 4,
-            calm: self.statue_calm,
+            calm: self.less_glitch,
             time: (self.world.clock.seconds % 3600.) as f32,
         };
         let scale = if statue.level == 1 { 1. } else { 2. };
@@ -187,7 +187,7 @@ mod tests {
             canvas.list
         };
         assert!(picture(&scene, &statue, Rgba::WHITE).is_empty());
-        scene.statue_calm = true;
+        scene.less_glitch = true;
         for (level, multiplier) in [(1, 0.2), (2, 0.2), (3, 0.56), (4, 0.92)] {
             statue.level = level;
             let day = picture(&scene, &statue, Rgba::WHITE);
@@ -204,7 +204,7 @@ mod tests {
         let calm = picture(&scene, &statue, Rgba::WHITE);
         scene.world.clock.seconds += 1.;
         assert_eq!(picture(&scene, &statue, Rgba::WHITE), calm);
-        scene.statue_calm = false;
+        scene.less_glitch = false;
         assert_ne!(picture(&scene, &statue, Rgba::WHITE), calm);
     }
 

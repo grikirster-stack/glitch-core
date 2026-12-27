@@ -146,6 +146,7 @@ pub struct App {
     /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
     profile: Profile,
+    calm_at_start: bool,
     rental_limit: Option<i32>,
     rental_minutes: i32,
     voice: Voice,
@@ -218,6 +219,7 @@ impl App {
             marks: atlas::marks::Card::Hidden,
             workshop: None,
             profile: worlds::profile(&worlds, None),
+            calm_at_start: false,
             rental_limit: None,
             rental_minutes: mur_glitch_core::catalog::balance::RENT_MINUTES,
             worlds,
@@ -258,6 +260,12 @@ impl App {
             saves: Some(folder),
             ..self
         }
+    }
+
+    /// Запуск с --less-glitch не меняет профиль. Явный выбор в меню запоминается.
+    pub fn with_less_glitch(mut self, enabled: bool) -> Self {
+        self.calm_at_start = enabled;
+        self
     }
 
     /// Правила на один запуск. Без флагов число домиков берём из профиля.
@@ -589,6 +597,7 @@ impl App {
         scene.discovery = Discovery::new(seen | self.pending_colors.unwrap_or(0));
         scene.fit(self.frame, self.home);
         scene.play_with(self.device);
+        self.profile.less_glitch |= self.calm_at_start;
         scene.obey(&self.profile);
         // Как MapEditor._sync, открываем мастерскую в обзоре. Уже оттуда
         // можно идти котиком или начать пробу у сохранённого флажка.
@@ -750,9 +759,13 @@ impl App {
             Some(Wish::Quit) => self.quitting = true,
             Some(Wish::Set(section, key, value)) => {
                 let written = worlds::set(&self.worlds, section, key, value);
+                if key == "less_glitch" && written.is_ok() {
+                    self.calm_at_start = false;
+                }
                 // Кошелёк открытого мира посчитан от прежних рыбок профиля.
                 let profile = worlds::profile(&self.worlds, self.saves.as_deref());
                 let before = std::mem::replace(&mut self.profile, profile);
+                self.profile.less_glitch |= self.calm_at_start;
                 (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
                 self.profile.maps = before.maps;
                 (self.profile.book, self.profile.album) = (before.book, before.album);
