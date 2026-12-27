@@ -1299,7 +1299,7 @@ impl GameWorld {
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);
-        self.step_neighbour(STEP);
+        self.move_neighbour();
         self.tend_plants();
         self.regrow_ores();
         self.move_critters();
