@@ -15,7 +15,8 @@ pub struct Recording {
     data: Vec<u8>,
     at: usize,
     pub images: Vec<Rc<Image>>,
-    /// На столько точек могут разойтись углы повёрнутых фигур и точки дуги: синус у Godot свой.
+    /// На столько точек могут разойтись углы повёрнутых фигур, точки дуги и места искр: синус у Godot
+    /// свой.
     pub slack: f32,
 }
 
@@ -148,6 +149,14 @@ impl Recording {
                         }
                     }
                     *theirs == moved
+                }
+                (Some(Draw::Rect(theirs, ink)), Some(Draw::Rect(ours, color))) => {
+                    let corner = |rect: &Rect| Vec2 {
+                        x: rect.x,
+                        y: rect.y,
+                    };
+                    let is_same = (ours.w, ours.h, color) == (theirs.w, theirs.h, ink);
+                    is_same && corner(theirs).distance_to(corner(ours)) <= slack
                 }
                 _ => false,
             };

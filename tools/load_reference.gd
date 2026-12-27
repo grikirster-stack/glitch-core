@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail", "Dynamite"]
 
 var _world: Node
 var _game: Node
@@ -47,6 +47,7 @@ var _machines: GDScript
 var _items: GDScript
 var _shades: GDScript
 var _fishery: GDScript
+var _blast: GDScript
 var _hero: Node2D
 var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
@@ -67,6 +68,7 @@ func _prepare() -> void:
 	_items = load("res://scripts/entities/item_entity.gd")
 	_threat = root.get_node("Threat")
 	_fishery = load("res://scripts/world/fishery.gd")
+	_blast = load("res://scripts/world/blast.gd")
 	_world.blind = true
 	_game.bag_limit = true   # рюкзак конечен, как в игре
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
@@ -708,6 +710,12 @@ func _tune(m: Node) -> void:
 			_fill_pot(m)
 		"Dispenser":
 			m.gift = _rng.randf() < 0.3
+		"Dynamite":
+			if _rng.randi_range(0, 1) == 0:
+				m.fuse_left = _rng.randf_range(0.1, 3.0)
+				m.lit_by = _rng.randi_range(0, 1)
+				m.by_beam = _rng.randi_range(0, 1) == 0
+			m.beam_on = _rng.randi_range(0, 1) == 0
 		"FlowerLamp":
 			m.petal = _rng.randi_range(0, 8)
 		"LightBud":
@@ -1243,6 +1251,7 @@ func _frame() -> void:
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
 			p._cow_tick(FRAME)
+	_blast._turn_frame = -1   # очередь зарядов считает кадры игры, а они здесь стоят
 	for m in _world.machines.values():
 		if WORKING.has(m.kind):
 			m._process(FRAME)

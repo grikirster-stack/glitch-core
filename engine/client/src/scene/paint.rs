@@ -550,6 +550,9 @@ impl Scene {
                 Pen::new(&mut sketch, cell, time).statue(statue.level);
                 continue;
             }
+            // «Меньше глитча»: искра фитиля горит ровно.
+            let steady = self.less_glitch && world.charge_at(i).is_some();
+            let time = if steady { 0. } else { time };
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);

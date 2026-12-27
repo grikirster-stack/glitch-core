@@ -112,6 +112,8 @@ impl Ear {
             fell,
             launched,
             eased: _,
+            tossed: _,
+            cushioned: _,
             leapt,
             raced: _,
             unfurled,
@@ -322,6 +324,7 @@ impl GameWorld {
                 | Omen::Bite { .. }
                 | Omen::Wrecked { .. }
                 | Omen::Blare { .. }
+                | Omen::Blast { .. }
                 | Omen::Frost { .. }
                 | Omen::Ambush
                 | Omen::Puff { .. }
