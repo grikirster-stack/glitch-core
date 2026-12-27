@@ -20,6 +20,8 @@ extends ScenarioBase
 ##    сундуку сам или подошёл к ядру — им; с блоком в лапе ПКМ строит в арке, а звонит только по колокольчику;
 ##  * не ответил — три вечера словами, четвёртый только звон, а вернулся в мир — ещё один вечер словами;
 ##    вечером на звон отзываются снова;
+##  * котолёт построен и ждёт ядра и дуг — карточка не забывает и об истории, а пока его защищают или котик
+##    заряжает и поворачивает горелку у ядра, о ней молчит;
 ##  * сохранение; файл до пролога и мусор в нём; где пролога нет — мастерская, карта из мастерской,
 ##    другой край, проверки;
 ##  * реплики не длиннее 140 знаков, влезают в ленту и не выдают, кто стучит.
@@ -54,6 +56,7 @@ func run() -> void:
 	await _far_from_home()
 	await _things_by_the_bell()
 	await _three_evenings()
+	await _rocket_waits()
 	_where_not()
 	Knock.staged = false
 	Game.knock.reset()
@@ -801,6 +804,77 @@ func _back_to_the_world() -> void:
 		await _rung()
 	ok("вернулся в мир, где на стук не ответили, — первый вечер снова зовут словами, второй только звенит", same
 			and words == [[true, true, true], [true, false, false]] and Game.knock.calls == Knock.CALLS, str(words))
+
+
+# ---------------------------------------------------------------- КОТОЛЁТ ЖДЁТ
+
+func _card_text() -> String:
+	return String(_card().get("text", ""))
+
+
+## Прогон первых дней новичка 27.12.2026: котолёт встал на четвёртый день, и до седьмого карточка говорила
+## только о ядре. Росток ждал угля, ниндзя приходили каждую вторую ночь — об этом не сказала ни разу.
+func _rocket_waits() -> void:
+	var v: Voyage = Game.voyage
+	v._land_rocket()
+	v.loaded_for = v.target_biome()
+	await wait(0.4)
+	Game.knock.reset()
+	Game.knock.state = Knock.St.GIFT
+	FarmGoal.reset()
+	_next_day()
+	var day: Array = [_card_text()]
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	day.append(_card_text())
+	Game.game_time += FarmGoal.EARLY_SEC + 1.0
+	day.append(_card_text())
+	ok("котолёт ждёт ядра и дуг — карточка о нём, а раз в день на минуту зовёт к истории", v.is_loaded() and v.fuel < 1.0
+			and day[1] == "Загляни под колокольчик" and day[0] == day[2] and day[0] != day[1], str(day))
+	Game.knock.reset()
+	_next_day()
+	_dusk()
+	var rung: bool = await wait_until(func() -> bool: return KnockFx.playing(), 3.0)
+	var evening: Array = [_card_text()]
+	v.fueling = true
+	evening.append(_card_text())
+	v.fueling = false
+	v.fuel = 1.0
+	evening.append(_card_text())
+	_next_day()
+	evening.append(_card_text())
+	ok("снизу стучат — до рассвета зовёт ответить, даже если котолёт готов; пока бак заправляется — о нём", rung
+			and evening[0] == "Ответь на стук" and evening[1] != "Ответь на стук" and evening[2] == "Ответь на стук"
+			and evening[3] == "Садись в котолёт", str(evening))
+	await _rung()
+	await _not_amid_an_arc(v)
+	v.reset()
+	FarmGoal.reset()
+
+
+## Уголь в горелке горит двадцать две секунды, а поход к колокольчику — минута: посреди дуги не зовём.
+func _not_amid_an_arc(v: Voyage) -> void:
+	Game.knock.reset()
+	Game.knock.state = Knock.St.GIFT
+	FarmGoal.reset()
+	_next_day()
+	v.fuel = 0.0
+	var away: int = 6 if v.rocket_cell.x > World.beacon_cell.x else -6
+	var core: Vector2i = v.rocket_cell + Vector2i(away, 0)
+	var nozzle: Vector2i = core + Vector2i(-3, 0)
+	clear_box(core + Vector2i(-4, -4), 9, 5)
+	var built: bool = MachineBase.place_machine("RainbowCore", core) and put_burner(nozzle, IDs.I.COAL, 2) != null
+	_to_bell()
+	await wait(0.4)
+	var said: Array = [_card_text()]
+	stand_at_cell(core + Vector2i(1, 0))
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	said.append(_card_text())
+	_to_bell()
+	said.append(_card_text())
+	ok("котик у ядра и поворачивает горелку — карточка о ней, а отошёл — зовёт к истории", built and v.core_near
+			and said == ["Поверни горелку к ядру", "Поверни горелку к ядру", "Загляни под колокольчик"], str(said))
+	for cell in [core, nozzle]:
+		remove_machine(cell)
 
 
 # ---------------------------------------------------------------- ГДЕ ПРОЛОГА НЕТ

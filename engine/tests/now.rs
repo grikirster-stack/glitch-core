@@ -343,6 +343,28 @@ fn loaded_rocket_asks_for_the_core_and_its_arcs_one_by_one() {
 }
 
 #[test]
+fn a_loaded_rocket_waits_for_its_arcs_but_the_yard_does_not() {
+    let mut world = launchpad();
+    let core = world.voyage.rocket.as_ref().unwrap().cell.x - 8;
+    build(&mut world, Machine::RainbowCore, core);
+    build(&mut world, Machine::Burner, core - 3);
+    build(&mut world, Machine::Basket, HOME + 20);
+    give(&mut world, Item::COAL, 1);
+    (world.clock.day, world.clock.time) = (2, 0.62);
+    live(&mut world, 0.1);
+    // Ночью придут ниндзя, а у корзины свободно. Дуги подождут.
+    let meet = card(&mut world);
+    assert_eq!(meet.text, "Жди ниндзя у рабочего места");
+    assert_eq!(meet.title, "Место ждёт работника");
+    assert_eq!(meet.at, Some(floor(HOME + 20)));
+    // Котик уже у ядра и заряжает горелку: топлива в ней на считаные секунды.
+    stand(&mut world, core - 5);
+    let load = card(&mut world);
+    assert_eq!(load.text, "Положи уголь в горелку");
+    assert_eq!(load.title, "Котолёт → «Снег»");
+}
+
+#[test]
 fn villagers_open_the_next_land() {
     let mut world = camp(Biome::Snow);
     world.voyage.visited = vec![Biome::Meadow, Biome::Snow];

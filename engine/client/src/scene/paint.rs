@@ -39,6 +39,7 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
+    volcanic,
     weather::{self, Mode},
     world::{Grave, Pace, Spot, Work},
     worldgen::World,
@@ -76,8 +77,6 @@ const TALL: (i32, i32) = (56, 72);
 const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
-/// Вулкан пока есть только в рельефе. Для искр нужен Volcano.heat() при извержении.
-const HEAT: f64 = 0.;
 
 /// Имя над двойником.
 const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
@@ -373,7 +372,7 @@ impl Scene {
         // Пока нет серверных правил WorldPack.weather(), погоду задаёт биом.
         let mode = Mode::of(world.land.biome, "");
         let wanted = weather::wanted(&world.land.surface, world.room().is_none().then_some(eye));
-        self.weather.step(dt, mode, wanted, HEAT);
+        self.weather.step(dt, mode, wanted, world.eruption.heat());
         let cone = world.offers_cone();
         let view = self.frame().grow(64.); // OnScreen.MARGIN
         let drawn = Rect::new(-160., -260., 320., 290.); // Plant.DRAWN
@@ -436,7 +435,17 @@ impl Scene {
         let down = top..bottom + CROWN.1;
         let world = &self.world;
         let (biome, time) = (world.land.biome, world.clock.seconds);
+        let show_volcano = world.land.volcano.is_some_and(|v| {
+            let eye = self
+                .editor_camera()
+                .map_or(world.hero.position, |camera| camera.center());
+            let gap = eye - world.eruption.mouth(v);
+            gap.x.abs() < 130. * SIZE as f32 && gap.y.abs() < 90. * SIZE as f32
+        });
         self.draw_street(&mut behind, -1, frame);
+        if show_volcano {
+            volcanic::smoke(&mut sketch, world);
+        }
         self.draw_street(&mut sketch, 1, frame);
         done(&sketch, Material::Plain);
         if world.clock.is_night() {
@@ -629,6 +638,9 @@ impl Scene {
         let tile = |x: i32, y: i32| world.cells.tile(x, y);
         glow::glows(&mut sketch, &world.lights, tile, night, frame);
         self.sparks.draw(&mut sketch, world, frame);
+        if show_volcano {
+            volcanic::fire(&mut sketch, world, self.less_glitch);
+        }
         for &i in &built {
             if let Some(statue) = world.statue(i).filter(|s| s.flash > 0.) {
                 let (cell, at) = place(i);
@@ -746,10 +758,14 @@ impl Scene {
             x: w as f32 / scale,
             y: h as f32 / scale,
         };
-        self.weather
-            .draw(size, self.world.clock.daylight(), HEAT, |rect, color| {
+        self.weather.draw(
+            size,
+            self.world.clock.daylight(),
+            self.world.eruption.heat(),
+            |rect, color| {
                 canvas.particle(rect, color, scale);
-            });
+            },
+        );
         if editor.is_some() {
             self.draw_editor(canvas);
         } else {

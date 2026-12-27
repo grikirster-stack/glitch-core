@@ -26,7 +26,7 @@ fn main() {
             radius: recording.f64(),
         };
         let time = recording.f64();
-        let [night, calm, chosen, here, target, visited, open, known, news, voices, newborn, falls] =
+        let [night, calm, chosen, here, target, visited, open, known, news, voices, newborn, planted, falls] =
             std::array::from_fn(|_| recording.u8());
         let bits = |bits: u8| std::array::from_fn(|i| bits >> i & 1 == 1);
         let land = |number: u8| Biome::ALL[usize::from(number)];
@@ -52,6 +52,7 @@ fn main() {
             choir: Choir {
                 voices,
                 newborn: Some(newborn).filter(|&light| light > 0),
+                planted: Some(planted).filter(|&light| light > 0),
             },
             is_calm: calm == 1,
             shot,

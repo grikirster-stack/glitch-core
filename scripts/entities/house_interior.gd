@@ -27,6 +27,7 @@ extends Node2D
 ##     пульт Зелёнчика пищит, карта Уголька открывает окрестности на миникарте,
 ##     телескоп Звездочёта показывает небо, мольберт героя — его рисунок.
 
+const Trim = preload("res://scripts/core/room_trim.gd")
 const C: float = 16.0
 ## Комната этажа — 4 клетки в высоту, с перекрытием — 5.
 const ROOM: int = 4
@@ -1177,7 +1178,7 @@ func _draw_errand() -> void:
 func _bake() -> void:
 	var st: Dictionary = house.pal if not house.pal.is_empty() else house.s()
 	cv = PixelCanvas.baked(Rect2(-4.0, -float(rows - 1) * C - 4.0, float(cols) * C + 8.0, float(rows) * C + 8.0))
-	var wall: Color = (st["wall"] as Color).darkened(0.25)
+	var trim := Trim.new(st)
 	var paper: Color = (st["wall"] as Color).lightened(0.35)
 	var stripe: Color = (st["wall"] as Color).lightened(0.18)
 	# Комнаты: обои с полосками и плинтус; в других краях — брёвна, камень, базальт.
@@ -1205,25 +1206,20 @@ func _bake() -> void:
 			while x < rx + rw - 2.0:
 				cv.draw_rect(Rect2(x, y0 + 2.0, 2.0, float(ROOM) * C - 8.0), line)
 				x += 10.0
-		cv.draw_rect(Rect2(rx, floor_y(f) - 4.0, rw, 4.0), WOOD_D)
+		for col in range(room.x, room.y):
+			trim.stamp(cv, "PANEL", col * 16, int(y0))
+		_lanterns(trim, room, f, int(y0))
 	if Village.biome == "snow":
 		_fur_rug()
-	# Стены — кирпич, перекрытия и пол — доски.
+	# Разрез дома. Боковины башни и мансарды у пустоты остаются наружными.
 	for r in rows:
 		for c in cols:
-			if cell(c, r) != Cell.WALL:
-				continue
-			var cp: Vector2 = Vector2(float(c) * C, float(r - (rows - 1)) * C)
-			var slab: bool = r != 0 and c != 0 and c != cols - 1 and not _by_void(c, r)
-			if slab:
-				cv.draw_rect(Rect2(cp, Vector2(C, C)), WOOD)
-				cv.draw_rect(Rect2(cp.x, cp.y + 5.0, C, 1.0), WOOD_D)
-				cv.draw_rect(Rect2(cp.x, cp.y + 11.0, C, 1.0), WOOD_D)
-				cv.draw_rect(Rect2(cp.x + float((c * 7) % 13), cp.y, 1.0, 5.0), WOOD_D)
-			else:
-				cv.draw_rect(Rect2(cp, Vector2(C, C)), wall)
-				cv.draw_rect(Rect2(cp.x + 2.0, cp.y + 4.0, 10.0, 1.0), (st["line"] as Color).darkened(0.2))
-				cv.draw_rect(Rect2(cp.x + 6.0, cp.y + 11.0, 9.0, 1.0), (st["line"] as Color).darkened(0.2))
+			if cell(c, r) == Cell.WALL:
+				trim.stamp(cv, _beam(c, r), c * 16, (r - rows + 1) * 16)
+	# За рамой остаётся живой пейзаж. Мебель рисуем поверх подоконников.
+	for wr: Rect2 in windows:
+		trim.stamp(cv, "ARCH_WINDOW" if house.cabin() else "WINDOW",
+				int(wr.position.x) - 3, int(wr.position.y) - 7)
 	# Толстый контур комнат.
 	for f in floors:
 		var y0: float = floor_y(f) - float(ROOM) * C
@@ -1234,12 +1230,15 @@ func _bake() -> void:
 	if store.x >= 0:
 		var bx: float = float(store.y if store.x == 1 else store.x) * C
 		_arch(bx)
+		trim.stamp(cv, "ARCH", int(bx) - 8, -64)
 	# Лесенка с люком.
 	if ladder_c >= 0:
-		_ladder()
-	_door(st)
+		_ladder(trim)
+	trim.stamp(cv, "DOOR", door_c * 16 - 7, -52)
+	var trade: String = house.trade()
+	trim.crest(cv, trade if trade != "" else String(house.s()["kind"]), door_c * 16 + 1, -64)
 	for it in items:
-		_item(it, st)
+		_item(it, trim)
 	_tex = cv.texture()
 	_tex_at = cv.top_left()
 
@@ -1317,22 +1316,42 @@ func _arch(x: float) -> void:
 	cv.draw_rect(Rect2(x - 6.0, y - 64.0, 12.0, 6.0), WOOD_D)
 
 
-## Лесенка: с каждого этажа, кроме верхнего, — ступеньки до люка в перекрытии над ним.
-func _ladder() -> void:
-	var x: float = float(ladder_c) * C
+## Для узкой комнаты хватит одного светильника. Не вешаем его перед окном,
+## лестницей или знаком над дверью. Место не зависит от случайных чисел.
+func _lanterns(trim: Trim, room: Vector2i, floor_index: int, y0: int) -> void:
+	var posts := [room.x + 1]
+	if room.y - room.x >= 6:
+		posts.append(room.y - 2)
+	for c: int in posts:
+		if c == ladder_c or (floor_index == 0 and c == door_c):
+			continue
+		var clear := true
+		for wr: Rect2 in windows:
+			if wr.position.y == y0 + 12 and c * 16 + 1 < wr.end.x + 4 and c * 16 + 15 > wr.position.x - 4:
+				clear = false
+				break
+		if clear:
+			trim.stamp(cv, "LAMP", c * 16 + 3, y0)
+
+
+func _beam(c: int, r: int) -> String:
+	if r == 0:
+		if c == 0 or cell(c - 1, r) == Cell.VOID:
+			return "LEFT_CAP"
+		if c == cols - 1 or cell(c + 1, r) == Cell.VOID:
+			return "RIGHT_CAP"
+		return "ROOF"
+	if c == 0 or c == cols - 1 or _by_void(c, r):
+		return "BASE" if r == rows - 1 else "POST"
+	return "FLOOR" if c % 2 == 0 else "JOIST"
+
+
+func _ladder(trim: Trim) -> void:
 	for f in range(1, floors):
-		var top: float = floor_y(f) - 2.0
-		var bot: float = floor_y(f - 1)
-		# Люк — тёмный проём в перекрытии.
-		cv.draw_rect(Rect2(x, floor_y(f), C, C), Color("#3A2A30"))
-		cv.draw_rect(Rect2(x + 2.0, top, 2.0, bot - top), OUT)
-		cv.draw_rect(Rect2(x + 12.0, top, 2.0, bot - top), OUT)
-		cv.draw_rect(Rect2(x + 3.0, top, 1.0, bot - top), WOOD)
-		cv.draw_rect(Rect2(x + 13.0, top, 1.0, bot - top), WOOD)
-		var y: float = bot - 5.0
-		while y > top:
-			cv.draw_rect(Rect2(x + 3.0, y, 10.0, 2.0), WOOD_D)
-			y -= 6.0
+		var top := int(floor_y(f))
+		for k in range(1, ROOM + 1):
+			trim.stamp(cv, "RUNG", ladder_c * 16, top + k * 16)
+		trim.stamp(cv, "HATCH", ladder_c * 16, top - 2)
 
 
 ## Клетка стены граничит с пустотой над крышей (Cell.VOID): это наружная стена, а не пол.
@@ -1346,72 +1365,17 @@ func _by_void(c: int, r: int) -> bool:
 	return false
 
 
-func _door(st: Dictionary) -> void:
-	var x: float = float(door_c) * C - 3.0
-	var y: float = floor_y(0)
-	cv.draw_rect(Rect2(x - 2.0, y - 48.0, 26.0, 48.0), OUT)
-	cv.draw_rect(Rect2(x, y - 46.0, 22.0, 46.0), st["door"])
-	cv.draw_rect(Rect2(x + 4.0, y - 41.0, 14.0, 9.0), GLOW)
-	cv.draw_rect(Rect2(x + 10.0, y - 41.0, 2.0, 9.0), OUT)
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(x + 15.0, y - 24.0), Vector2(x + 20.0, y - 24.0),
-			Vector2(x + 17.5, y - 20.0)]), Color.WHITE)
-	# Коврик у двери.
-	cv.draw_rect(Rect2(x - 4.0, y - 2.0, 30.0, 2.0), Color("#D84A5A"))
-
-
 ## Вещь it: рисунок от левого нижнего угла её клеток.
-func _item(it: Dictionary, st: Dictionary) -> void:
+func _item(it: Dictionary, trim: Trim) -> void:
 	var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
 	var w: float = float(it["w"]) * C
 	match String(it["kind"]):
-		"bed":
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, w - 2.0, 12.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 10.0, w - 6.0, 8.0), st["roof"])
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 10.0, w - 6.0, 2.0), (st["roof"] as Color).lightened(0.3))
-			cv.draw_rect(Rect2(b.x + 4.0, b.y - 15.0, 10.0, 5.0), OUT)
-			cv.draw_rect(Rect2(b.x + 5.0, b.y - 14.0, 8.0, 3.0), Color("#FFFCF6"))
-		"bowl":
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 6.0, 12.0, 6.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 5.0, 10.0, 4.0), Color("#5CA8E8"))
-			cv.draw_rect(Rect2(b.x + 5.0, b.y - 8.0, 6.0, 3.0), Color("#F09A4A"))
-		"secret":
-			# Подушка-пуфик, из-под неё торчит хвостик рыбки.
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 10.0, 14.0, 10.0), OUT)
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 9.0, 12.0, 8.0), Color("#FFAEC9"))
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 9.0, 12.0, 2.0), Color("#FFD0E4"))
-		"shelf":
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 40.0, 14.0, 40.0), OUT)
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 39.0, 12.0, 38.0), WOOD_D)
-			var cols_b: Array = [Color("#D84A5A"), Color("#4A90E8"), Color("#FFD84A"), Color("#5CB88A"), Color("#B07AE0")]
-			for shelf in 3:
-				var sy: float = b.y - 37.0 + float(shelf) * 12.0
-				for k in 4:
-					cv.draw_rect(Rect2(b.x + 3.0 + float(k) * 3.0, sy, 2.0, 9.0), cols_b[(k + shelf * 2) % cols_b.size()])
-				cv.draw_rect(Rect2(b.x + 2.0, sy + 9.0, 12.0, 2.0), WOOD_DD)
-		"chair":
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 24.0, 4.0, 20.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 23.0, 2.0, 18.0), WOOD)
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 12.0, 13.0, 4.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 11.0, 11.0, 2.0), Color("#D84A5A"))
-			cv.draw_arc(Vector2(b.x + 8.0, b.y - 12.0), 9.0, PI * 0.2, PI * 0.8, 8, WOOD_DD, 2.0)
+		"bed", "bowl", "secret", "shelf", "chair", "anvil", "forge", "chest", "pots", "console", "backpack", "globe", "telescope":
+			trim.furnish(cv, String(it["kind"]).to_upper(), Vector2i(b))
+		"map":
+			trim.stamp(cv, "MAP", int(b.x), int(b.y) - 46)
 		"yarn":
 			pass   # клубок катается — его рисует _draw_live
-		"anvil":
-			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 6.0), OUT)
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, 14.0, 4.0), Color("#7A8794"))
-			cv.draw_rect(Rect2(b.x + 4.0, b.y - 8.0, 8.0, 8.0), OUT)
-			cv.draw_rect(Rect2(b.x + 5.0, b.y - 8.0, 6.0, 7.0), Color("#5E6B78"))
-		"forge":
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 22.0, w - 4.0, 22.0), OUT)
-			cv.draw_rect(Rect2(b.x + 4.0, b.y - 20.0, w - 8.0, 20.0), Color("#8E4A3A"))
-			cv.draw_rect(Rect2(b.x + 9.0, b.y - 12.0, w - 18.0, 9.0), Color("#3A2020"))
-			cv.draw_rect(Rect2(b.x + 12.0, b.y - 40.0, 8.0, 18.0), OUT)
-			cv.draw_rect(Rect2(b.x + 13.0, b.y - 40.0, 6.0, 18.0), Color("#6A3428"))
-		"chest":
-			cv.draw_rect(Rect2(b.x, b.y - 13.0, 16.0, 13.0), OUT)
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 12.0, 14.0, 11.0), WOOD)
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 8.0, 14.0, 1.0), WOOD_DD)
-			cv.draw_rect(Rect2(b.x + 7.0, b.y - 9.0, 2.0, 3.0), Color("#E3B341"))
 		"easel":
 			cv.draw_line(Vector2(b.x + 3.0, b.y), Vector2(b.x + 8.0, b.y - 30.0), WOOD_D, 2.0)
 			cv.draw_line(Vector2(b.x + 13.0, b.y), Vector2(b.x + 8.0, b.y - 30.0), WOOD_D, 2.0)
@@ -1424,40 +1388,6 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 5.0, b.y - 21.0, 2.0, 2.0), GLOW)
 			cv.draw_rect(Rect2(b.x + 9.0, b.y - 20.0, 2.0, 4.0), Color("#F7B8D6"))
 			cv.draw_rect(Rect2(b.x + 1.0, b.y - 19.0, 3.0, 3.0), Color("#B5E61D"))
-		"pots":
-			for k in 2:
-				var px: float = b.x + 3.0 + float(k) * 15.0
-				cv.draw_rect(Rect2(px - 1.0, b.y - 9.0, 11.0, 9.0), OUT)
-				cv.draw_rect(Rect2(px, b.y - 8.0, 9.0, 8.0), Color("#B8705A"))
-				cv.draw_rect(Rect2(px + 4.0, b.y - 15.0, 1.0, 6.0), Color("#3E8E3A"))
-		"console":
-			cv.draw_rect(Rect2(b.x + 1.0, b.y - 16.0, w - 2.0, 16.0), OUT)
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 15.0, w - 4.0, 14.0), Color("#22B14C"))
-			cv.draw_rect(Rect2(b.x + 6.0, b.y - 30.0, w - 12.0, 13.0), OUT)
-			cv.draw_rect(Rect2(b.x + 7.0, b.y - 29.0, w - 14.0, 11.0), Color("#103A20"))
-		"map":
-			var my: float = b.y - 46.0
-			cv.draw_rect(Rect2(b.x + 1.0, my, w - 2.0, 20.0), WOOD_D)
-			cv.draw_rect(Rect2(b.x + 3.0, my + 2.0, w - 6.0, 16.0), Color("#F2E6CC"))
-			cv.draw_line(Vector2(b.x + 6.0, my + 14.0), Vector2(b.x + 14.0, my + 6.0), Color("#D84A5A"), 1.0)
-			cv.draw_line(Vector2(b.x + 14.0, my + 6.0), Vector2(b.x + 24.0, my + 12.0), Color("#D84A5A"), 1.0)
-			cv.draw_rect(Rect2(b.x + 23.0, my + 10.0, 3.0, 3.0), Color("#D84A5A"))
-			cv.draw_rect(Rect2(b.x + 8.0, my + 4.0, 3.0, 3.0), Color("#5CB88A"))
-		"backpack":
-			cv.draw_rect(Rect2(b.x + 2.0, b.y - 14.0, 12.0, 14.0), OUT)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 13.0, 10.0, 12.0), WOOD_D)
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 13.0, 10.0, 4.0), WOOD)
-		"telescope":
-			cv.draw_line(Vector2(b.x + 8.0, b.y), Vector2(b.x + 3.0, b.y - 14.0), Color("#5E6B78"), 2.0)
-			cv.draw_line(Vector2(b.x + 8.0, b.y), Vector2(b.x + 13.0, b.y - 14.0), Color("#5E6B78"), 2.0)
-			cv.draw_line(Vector2(b.x + 2.0, b.y - 14.0), Vector2(b.x + 18.0, b.y - 28.0), OUT, 6.0)
-			cv.draw_line(Vector2(b.x + 2.0, b.y - 14.0), Vector2(b.x + 18.0, b.y - 28.0), Color("#E3DDCD"), 4.0)
-		"globe":
-			cv.draw_rect(Rect2(b.x + 6.0, b.y - 6.0, 4.0, 6.0), WOOD_D)
-			cv.draw_circle(Vector2(b.x + 8.0, b.y - 14.0), 7.0, OUT)
-			cv.draw_circle(Vector2(b.x + 8.0, b.y - 14.0), 6.0, Color("#4A90E8"))
-			cv.draw_rect(Rect2(b.x + 5.0, b.y - 17.0, 4.0, 3.0), Color("#5CB88A"))
-			cv.draw_rect(Rect2(b.x + 9.0, b.y - 13.0, 3.0, 3.0), Color("#5CB88A"))
 		"stove":
 			# Чугунная печка-буржуйка с трубой в потолок, топка светится.
 			cv.draw_rect(Rect2(b.x + 1.0, b.y - 18.0, 14.0, 18.0), OUT)
@@ -1935,8 +1865,6 @@ func _draw_live() -> void:
 		if night:
 			cv.draw_rect(Rect2(r.position + Vector2(5.0, 4.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
 			cv.draw_rect(Rect2(r.position + Vector2(17.0, 9.0), Vector2(1.0, 1.0)), Color("#FFE7A0"))
-		elif view.is_empty():
-			cv.draw_rect(Rect2(r.position + Vector2(3.0, 13.0), Vector2(8.0, 3.0)), Color.WHITE)
 		_window_view(r)
 		cv.draw_rect(Rect2(r.position.x + r.size.x * 0.5 - 1.0, r.position.y, 2.0, r.size.y), frame)
 		cv.draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.5 - 1.0, r.size.x, 2.0), frame)
@@ -2130,41 +2058,58 @@ const WINDOW_VIEW: Dictionary = {
 
 
 func _window_view(r: Rect2) -> void:
+	# От левого нижнего угла стекла. У арки выше только небо. У каждой
+	# полоски свой цвет днём и ночью, через середину проходит переплёт.
+	var left: float = r.position.x
+	var top: float = r.position.y
 	var bot: float = r.end.y
+	var night: bool = Game.is_night()
+	# Соседние окна смотрят на разные стороны улицы. Солнце или месяц
+	# остаётся только в левом окне этажа.
+	var second := false
+	for other: Rect2 in windows:
+		if other.end.y == bot and other.position.x < left:
+			second = true
+			break
+	if second and Village.biome != "hell":
+		if not night:
+			cv.draw_rect(Rect2(left + 3, top + 6, 8, 2), Color("#FFF6E7"))
+			cv.draw_rect(Rect2(left + 5, top + 4, 4, 2), Color("#FFF6E7"))
+	elif Village.biome != "hell":
+		if night:
+			cv.draw_rect(Rect2(left + 7, top + 3, 1, 3), Color("#FFF1BB"))
+			cv.draw_rect(Rect2(left + 8, top + 5, 2, 1), Color("#FFF1BB"))
+		else:
+			cv.draw_rect(Rect2(left + 5, top + 4, 4, 2), Color("#FFDB70"))
+			cv.draw_rect(Rect2(left + 6, top + 3, 2, 4), Color("#FFF0A3"))
+			if Village.biome == "meadow":
+				cv.draw_rect(Rect2(left + 14, top + 7, 8, 2), Color.WHITE)
+				cv.draw_rect(Rect2(left + 16, top + 5, 4, 2), Color.WHITE)
+	var origin := Vector2(left, bot)
+	var shade: int = 2 if night else 1
+	for strip: Array in Trim.view(Village.biome):
+		var box: Rect2 = strip[0]
+		if second:
+			box.position.x = r.size.x - box.end.x
+		box.position += origin
+		cv.draw_rect(box, strip[shade])
 	match Village.biome:
 		"snow":
 			for k in 4:
-				var fy: float = fmod(_t * 6.0 + float(k) * 5.5, r.size.y)
-				cv.draw_rect(Rect2(r.position.x + 3.0 + float(k) * 5.0, roundf(r.position.y + fy), 1.0, 1.0), Color.WHITE)
-			cv.draw_rect(Rect2(r.position.x, bot - 3.0, r.size.x, 3.0), Color("#F6FAFF"))
-		"mountains":
-			cv.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, bot), Vector2(r.position.x + 8.0, bot - 12.0),
-					Vector2(r.position.x + 14.0, bot - 6.0), Vector2(r.position.x + 19.0, bot - 14.0),
-					Vector2(r.end.x, bot - 8.0), Vector2(r.end.x, bot)]), Color("#7E7C88"))
-			cv.draw_rect(Rect2(r.position.x + 18.0, bot - 14.0, 2.0, 1.0), Color("#F6FAFF"))
+				var fy: float = roundf(top + fmod(_t * 6.0 + float(k) * 5.5, r.size.y))
+				# Снежинки не заходят на дугу рамы и подоконник.
+				if fy < bot - 3.0 and (r.size.y <= 22.0 or fy >= top + 4.0):
+					cv.draw_rect(Rect2(left + 3 + k * 5, fy, 1, 1), Color.WHITE)
 		"hell":
-			cv.draw_rect(Rect2(r.position.x, bot - 4.0, r.size.x, 4.0), DB.pal("lava"))
+			cv.draw_rect(Rect2(left, bot - 4, 24, 4), DB.pal("lava"))
+			cv.draw_rect(Rect2(left, bot - 4, 24, 1), DB.pal("lava_hi"))
+			cv.draw_rect(Rect2(left + 14, bot - 2, 6, 1), DB.pal("lava_hi"))
+			cv.draw_rect(Rect2(left + 3, bot - 1, 4, 1), DB.pal("lava_hi"))
+			cv.draw_rect(Rect2(left, bot - 3, 3, 3), Color("#59293B"))
+			cv.draw_rect(Rect2(left + 21, bot - 2, 3, 2), Color("#59293B"))
 			for k in 3:
 				var ey: float = fmod(_t * 9.0 + float(k) * 6.0, r.size.y - 4.0)
-				cv.draw_rect(Rect2(r.position.x + 4.0 + float(k) * 7.0, roundf(bot - 4.0 - ey), 1.0, 1.0), DB.pal("lava_hi"))
-		"mushroom":
-			cv.draw_rect(Rect2(r.position.x + 4.0, bot - 9.0, 2.0, 9.0), Color("#F4EBCF"))
-			cv.draw_rect(Rect2(r.position.x + 1.0, bot - 12.0, 8.0, 3.0), Color("#E0483E"))
-		"bones":
-			# Костяной край: за окном — столовая гора с плоской вершиной.
-			cv.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, bot), Vector2(r.position.x + 4.0, bot - 10.0),
-					Vector2(r.end.x - 6.0, bot - 10.0), Vector2(r.end.x - 2.0, bot)]), Color("#B07A4A"))
-		"forest":
-			# Ёлочный лес: за окном две ели.
-			for k in 2:
-				var ex: float = r.position.x + 5.0 + float(k) * 12.0
-				var eh: float = 12.0 + float(k) * 3.0
-				cv.draw_colored_polygon(PackedVector2Array([Vector2(ex - 5.0, bot), Vector2(ex, bot - eh),
-						Vector2(ex + 5.0, bot)]), Color("#2F744C"))
-		"city":
-			cv.draw_rect(Rect2(r.position.x, bot - 7.0, 9.0, 7.0), Color("#8E5A7A"))
-			cv.draw_rect(Rect2(r.position.x + 12.0, bot - 10.0, 12.0, 10.0), Color("#5E8EC8"))
-			cv.draw_rect(Rect2(r.position.x + 15.0, bot - 8.0, 2.0, 2.0), Color("#FFE9A0"))
+				cv.draw_rect(Rect2(left + 4 + k * 7, roundf(bot - 4.0 - ey), 1, 1), DB.pal("lava_hi"))
 
 
 func _z_letter(at: Vector2) -> void:

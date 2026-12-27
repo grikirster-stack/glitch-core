@@ -85,6 +85,7 @@ pub mod street;
 pub mod telescope;
 mod tilt;
 pub mod view;
+pub mod volcanic;
 pub mod weather;
 pub mod worker;
 

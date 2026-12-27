@@ -115,7 +115,9 @@ func run_host() -> void:
 	# --- 5. Колоски: список растений общий, E клиента срезает колосья.
 	var wheat: Plant = null
 	for p in World.plants:
-		if is_instance_valid(p) and String(p.kind) == "wheat" and p.grown() and Game.flora_at(p.index) > 0:
+		# Колоски у самой печки не годятся: E у постройки раньше, чем у растения (сид 90210).
+		if is_instance_valid(p) and String(p.kind) == "wheat" and p.grown() and Game.flora_at(p.index) > 0 \
+				and p.reach_point().distance_to(World.cell_to_world(oven_c)) > 6.0 * float(World.TILE):
 			wheat = p
 			break
 	if wheat == null:
