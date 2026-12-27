@@ -7,6 +7,7 @@ use mur_glitch_core::{
     terrain,
 };
 
+mod area;
 mod icons;
 mod ink;
 mod panel;
@@ -25,6 +26,7 @@ pub(super) struct Editor {
     elapsed: f64,
     dirty: bool,
     stroke: Option<ink::Stroke>,
+    area: area::Selection,
     fingers: Vec<(i32, Vec2)>,
     drag: Option<Drag>,
 }
@@ -153,6 +155,7 @@ impl Scene {
                 // При загрузке из файла start_world сбрасывает признак.
                 dirty: true,
                 stroke: None,
+                area: area::Selection::default(),
                 fingers: Vec::with_capacity(2),
                 drag: None,
             });
@@ -179,6 +182,7 @@ impl Scene {
         );
         let center = editor.camera.center();
         if !busy {
+            editor.tick_area();
             self.continue_stroke(true, false);
         }
         let sweep = self.foresee_blast();
@@ -228,6 +232,7 @@ impl Scene {
     pub fn lift_editor(&mut self, id: i32, at: (i32, i32)) {
         self.drag_panel(id, at);
         self.lift_panel(id);
+        self.finish_area(ink::Source::Pointer(id), screen(at));
         if self
             .editor
             .as_ref()
@@ -260,6 +265,12 @@ impl Scene {
     /// Панель и миникарта забирают нажатие до отпускания. Середина карты
     /// в экранных координатах соответствует середине мира.
     pub fn press_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
+        if let Some(choice) = self.area_button(point) {
+            if id != MIDDLE && id != SECOND {
+                self.area_action(choice);
+            }
+            return None;
+        }
         if self.press_panel(id, point) {
             return None;
         }
@@ -373,6 +384,7 @@ impl Scene {
             return;
         }
         self.draw_brush_outline(canvas);
+        self.draw_selection(canvas);
         let hour = words::hour(&self.world.clock);
         let walk = match self.device {
             Device::Keys => "C  Котик",
@@ -399,6 +411,7 @@ impl Scene {
         canvas.border(x + dx, y + dy, width, height, 0xffdb72);
         self.draw_palette(canvas);
         self.draw_toolbar(canvas);
+        self.draw_area_buttons(canvas);
     }
 }
 
