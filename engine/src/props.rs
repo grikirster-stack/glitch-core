@@ -100,7 +100,11 @@ pub(crate) fn draw_feather(canvas: &mut Canvas, pose: &Pose) {
     let (x, y) = (ahead * 2. + sway, -SIZE.y * 0.5 - 12.);
     canvas.rect(Rect::new(x - 1., y, 3., 4.), EDGE);
     canvas.rect(Rect::new(x, y, 1., 3.), VANE);
-    let rows = || (0..).zip(ROWS).map(|(i, half)| (i, x + ahead * i as f32, y - i as f32, half));
+    let rows = || {
+        (0..)
+            .zip(ROWS)
+            .map(|(i, half)| (i, x + ahead * i as f32, y - i as f32, half))
+    };
     for (_, x, y, half) in rows() {
         canvas.rect(Rect::new(x - half - 1., y - 1., half * 2. + 3., 3.), EDGE);
     }
