@@ -1,17 +1,32 @@
 //! Из выделенной области в свой альбом. До успешной записи на диск
 //! палитра и открытые миры видят прежний список.
-use super::{area::Choice, icons::Icons, Canvas, Scene};
+use super::{area::Choice, icons::Icons, Canvas, Device, Scene};
 use crate::{worlds, App, Button};
 use mur_glitch_core::editor::{
     palette::{Palette, Tool},
     sketches::Album,
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 mod name;
 pub(super) use name::Name;
 
+#[derive(Clone, Copy)]
+pub(crate) enum AlbumAction {
+    Rename,
+    Delete,
+}
+
 impl Scene {
+    pub(crate) fn album_pad(&self, button: Button) -> Option<AlbumAction> {
+        self.editor.as_ref()?.panel.album_selection()?;
+        match button {
+            Button::Y => Some(AlbumAction::Rename),
+            Button::X => Some(AlbumAction::Delete),
+            _ => None,
+        }
+    }
+
     pub(crate) fn naming_sketch(&self) -> bool {
         self.editor.as_ref().is_some_and(|e| e.name.is_some())
     }
@@ -43,6 +58,49 @@ impl Scene {
 }
 
 impl App {
+    pub(crate) fn album_action(&mut self, action: AlbumAction) {
+        let Some(scene) = self.scene.as_mut().filter(|s| !s.has_window()) else {
+            return;
+        };
+        let Some(e) = scene.editor.as_mut() else {
+            return;
+        };
+        let Some(id) = e.panel.album_selection() else {
+            return;
+        };
+        let Some(sketch) = scene.sketches.find(id) else {
+            return;
+        };
+        let title = sketch.text("title", "");
+        match action {
+            AlbumAction::Rename => {
+                let mut name = Name::new(id, title);
+                name.fresh = false;
+                e.release_all(&scene.world);
+                e.name = Some(name);
+            }
+            AlbumAction::Delete if !e.panel.armed(id) => {
+                e.panel.delete = Some((id, Instant::now()));
+                scene.say(&format!(
+                    "Нажми «Удалить» ещё раз — набросок «{title}» уйдёт из альбома."
+                ));
+            }
+            AlbumAction::Delete => {
+                e.panel.delete = None;
+                let mut next = scene.sketches.clone();
+                if !next.remove(id)
+                    || worlds::write_album(&self.worlds, &scene.sketches, &next).is_err()
+                {
+                    scene.say("Альбом не записался. Набросок остался на месте.");
+                    return;
+                }
+                let message = format!("Набросок «{title}» убран из альбома.");
+                scene.show_album(next);
+                scene.say(&message);
+            }
+        }
+    }
+
     pub(crate) fn sketch_dialog(&self) -> bool {
         self.scene.as_ref().is_some_and(|s| s.naming_sketch())
     }
@@ -108,9 +166,18 @@ impl App {
         }
         if let Some(sketch) = scene.sketches.find(name.id) {
             let title = sketch.text("title", "");
-            scene.say(&format!(
-                "Набросок «{title}» — в палитре, во вкладке «Наброски»."
-            ));
+            if name.fresh {
+                let hint = match scene.device {
+                    Device::Touch => "Тапни его и отпусти палец на карте — встанет.",
+                    Device::Keys => "Выбери его и кликни по карте — встанет.",
+                    Device::Gamepad => "Выбери его и нажми RT — встанет.",
+                };
+                scene.say(&format!(
+                    "Набросок «{title}» — в палитре, во вкладке «Наброски». {hint}"
+                ));
+            } else {
+                scene.say(&format!("Набросок теперь называется «{title}»."));
+            }
         }
     }
 
