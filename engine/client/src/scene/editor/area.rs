@@ -164,7 +164,9 @@ impl Scene {
         );
         e.dirty |= e.history.strokes != before;
         e.fragments(&self.world, &mut self.sparks);
-        if let Some(note) = result.note {
+        if let Some(lift) = e.history.take_lift() {
+            self.say(&super::words::cable::lift(lift, false));
+        } else if let Some(note) = result.note {
             self.say(&note);
         }
     }

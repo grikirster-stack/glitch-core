@@ -184,6 +184,19 @@ impl GameWorld {
         }
     }
 
+    /// В мастерской по нажатию зовём гондолу. При этом котик не садится
+    /// в неё, даже стоя рядом, а выбранный в рюкзаке трос не расходуется.
+    pub fn editor_call_pylon(&mut self, pylon: Cell) -> Option<Lift> {
+        if !self.is_workshop() || !self.is_pylon(pylon) {
+            return None;
+        }
+        let reply = self.call(pylon);
+        if matches!(reply, Some(Lift::Called | Lift::Empty)) {
+            self.hear_at(pylon, Sound::Power, -12.0, 1.2);
+        }
+        reply
+    }
+
     fn call(&mut self, pylon: Cell) -> Option<Lift> {
         if self.cable.tied(pylon).is_empty() {
             return Some(Lift::Bare);
@@ -208,7 +221,7 @@ impl GameWorld {
     }
 
     /// Ближняя опора, к которой натянется канат от этой.
-    fn neighbor(&self, pylon: Cell) -> Result<Cell, Option<Snag>> {
+    pub(crate) fn neighbor(&self, pylon: Cell) -> Result<Cell, Option<Snag>> {
         let pylons = self.buildings.iter().filter(|b| b.kind == Kind::Pylon);
         let pylons = pylons.map(|b| b.cell);
         self.cable.neighbor(&self.space(), pylon, pylons)
@@ -223,6 +236,10 @@ impl GameWorld {
         if !self.bag.remove(Item::CABLE, 1) {
             return Lift::NoRope;
         }
+        self.tie_pylon(pylon, end)
+    }
+
+    pub(crate) fn tie_pylon(&mut self, pylon: Cell, end: Cell) -> Lift {
         self.cable.tie(pylon, end);
         let away = station(pylon).distance_to(station(end));
         let has_cabin = self.cable.cabin_on_line(pylon).is_some();
@@ -257,6 +274,24 @@ impl GameWorld {
     /// Повесить гондолу из лапы на канат у опоры под курсором.
     pub(super) fn hang_held(&mut self, aim: Cell) {
         let middle = |Cell { x, y }: Cell| center((x, y));
+        let pylon = self.pylon_at_mast(aim);
+        self.lift = Some(match pylon {
+            None => Lift::NoPylon,
+            Some(pylon) if middle(pylon).distance_to(self.hero.position) > REACH + TILE => {
+                Lift::Far
+            }
+            Some(pylon) => {
+                let hung = self.hang_gondola(pylon);
+                if matches!(hung, Lift::Hung(_)) {
+                    self.spend_placed();
+                }
+                hung
+            }
+        });
+    }
+
+    pub(crate) fn pylon_at_mast(&self, aim: Cell) -> Option<Cell> {
+        let middle = |Cell { x, y }: Cell| center((x, y));
         let around = (-1..=MAST).flat_map(|dy| {
             (-1..=1).map(move |dx| Cell {
                 x: aim.x + dx,
@@ -265,20 +300,18 @@ impl GameWorld {
         });
         let away = |pylon: &Cell| middle(*pylon).distance_to(middle(aim));
         let pylons = around.filter(|&cell| self.is_pylon(cell));
-        let pylon = pylons.min_by(|a, b| away(a).total_cmp(&away(b)));
-        self.lift = Some(match pylon {
-            None => Lift::NoPylon,
-            Some(pylon) if middle(pylon).distance_to(self.hero.position) > REACH + TILE => {
-                Lift::Far
-            }
-            Some(pylon) if self.cable.tied(pylon).is_empty() => Lift::Bare,
-            Some(pylon) if !self.cable.hang(pylon) => Lift::Taken,
-            Some(pylon) => {
-                self.spend_placed();
-                self.hear(Sound::PlaceMachine, -8.0, 1.2);
-                Lift::Hung(self.has_freight(pylon))
-            }
-        });
+        pylons.min_by(|a, b| away(a).total_cmp(&away(b)))
+    }
+
+    pub(crate) fn hang_gondola(&mut self, pylon: Cell) -> Lift {
+        if self.cable.tied(pylon).is_empty() {
+            return Lift::Bare;
+        }
+        if !self.cable.hang(pylon) {
+            return Lift::Taken;
+        }
+        self.hear(Sound::PlaceMachine, -8.0, 1.2);
+        Lift::Hung(self.has_freight(pylon))
     }
 
     /// Снять гондолу в этой клетке. `None` — здесь её нет или в ней едут.

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 mod album;
 mod area;
 mod autosave;
+mod cable;
 mod furniture;
 mod paste;
 mod seed;

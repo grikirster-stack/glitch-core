@@ -75,6 +75,9 @@ impl Draft {
         kind: Machine,
         fresh: bool,
     ) -> bool {
+        if kind == Machine::Pylon && !fresh {
+            return false;
+        }
         if cell.x as usize >= WIDTH || cell.y as usize >= HEIGHT {
             return false;
         }
@@ -92,6 +95,9 @@ impl Draft {
                 }
             }
             return false;
+        }
+        if kind == Machine::Pylon {
+            self.step.watch(world, cell);
         }
         match world.paint_machine(cell, kind) {
             Ok(placement) => {
@@ -130,6 +136,9 @@ impl Step {
     /// Проверяем весь ряд до первого изменения: после прогулки на месте
     /// сундука может стоять чужая постройка. Её нельзя ни снимать, ни замещать.
     pub(super) fn fits(&self, world: &GameWorld, undo: bool) -> bool {
+        if self.cable.as_ref().is_some_and(|edit| !edit.fits(world)) {
+            return false;
+        }
         if let Some(blast) = &self.blast {
             return blast.fits(world);
         }
