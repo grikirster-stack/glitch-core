@@ -7,11 +7,15 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## (InvOp.VOYAGE), хост жмёт кнопку: отсчёт, полёт, кадр TRAVEL — клиент строит мир «Снега»
 ## по сиду и просит снимок. После посадки у клиента тот же сид и биом, котолёт, рюкзак на
 ## месте, а дельты мира снова идут (хост ставит блок — клиент его видит). Первая семёрка у обоих одна и та
-## же (сид дома, ADR-039): хост читает терминал — кусочек письма и листок с ним у клиента тоже.
+## же (сид дома, ADR-039): хост читает терминал — кусочек письма и листок с ним у клиента тоже. Роща и озеро,
+## которым дали имена дома, видны клиенту и из «Снега», а сон про Гостя ему не повторяют: сон у каждого свой.
 
 const MARK_ITEM: int = IDs.I.LAMP
 ## Брёвен у клиента больше, чем просит груз, — на столько.
 const SPARE: int = 3
+## Имена за озером: роща, озеро и домик.
+const SONG: Dictionary = {"fallen": true, "awake": true, "color": 4, "beats": 2, "worked": 6, "words": [
+		{"shape": 1, "color": 1, "notes": [1, 4]}, {"shape": 2, "color": 2, "notes": [2, 4]}]}
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -73,6 +77,8 @@ func run_host() -> void:
 			v.aboard_n, v.alive_n, v.waiting_for])
 	ok("хост: без клиента кнопка не стартует", Tr.shown(v.request_launch(me)).begins_with("На борту 1 из 2"))
 	share_put("rocket_door", v.rocket.door_pos())
+	Game.star_song.load_state(SONG, false)
+	Game.star_echo.share()
 	# Героя клиента ставит хост (поправка владельцу) — к дверце котолёта.
 	ok("хост: клиент у дверцы", await teleport_proxy(hero_of(0), v.rocket.door_pos() + Vector2(0.0, 4.0), 6.0))
 	await barrier("rocket")
@@ -114,6 +120,7 @@ func run_host() -> void:
 		Save.remove(v.park_slot(b))
 	Save.remove(v.main_slot())
 	Tech.reset()
+	Game.star_song.load_state({}, false)
 	share_clear(["logs", "own", "stones", "rocket_door", "snow_seed", "tile", "seven"])
 	finish()
 
@@ -178,6 +185,9 @@ func run_client(i: int) -> void:
 	await wait(0.15)
 	release(KEY_E)
 	ok("c%d: E у дверцы — в кабине" % i, await wait_until(func() -> bool: return player.house is Rocket, 3.0))
+	ok("c%d: имена за озером — и у клиента" % i, await wait_until(func() -> bool:
+		return Game.star_song.words.size() == 2, 5.0), str(Game.star_song.save_state()))
+	Game.star_song.dream = 3   # Гость к этому котику уже приходил
 	await barrier("aboard")
 	ok("c%d: отсчёт виден" % i, await wait_until(func() -> bool:
 		return v.countdown >= 0.0 or v.flight >= 0.0, 5.0))
@@ -186,6 +196,9 @@ func run_client(i: int) -> void:
 		return World.biome == Biomes.SNOW and v.biome == Biomes.SNOW, 10.0))
 	ok("c%d: снимок нового мира получен" % i, await wait_until(func() -> bool:
 		return not v._await_snapshot, 12.0))
+	ok("c%d: роща и названные вещи прилетели следом, а сон про Гостя не повторится" % i, Game.star_song.color == 4
+			and Game.star_song.words.size() == 2 and Game.star_song.dream == 3 and Game.star_echo.grove_color().a > 0.0,
+			"%s, сон %d" % [str(Game.star_song.save_state()), Game.star_song.dream])
 	var snow_seed = share_get("snow_seed")
 	ok("c%d: сид тот же, что у хоста" % i, await wait_until(func() -> bool:
 		snow_seed = share_get("snow_seed")

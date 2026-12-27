@@ -152,8 +152,10 @@ func run_client(_i: int) -> void:
 		await _skip(BARS.slice(1))
 		finish()
 		return
+	# Где ночи спокойные, ниндзя нет: работник приходит сам, и подсказка о нём другая.
+	var waits: String = "Тележка ждёт работника" if Workers.come_alone() else "Тележка ждёт котика-ниндзя"
 	ok("c0: свободная тележка и копилка — свои (метка хозяина)", cart.mine(player) and pail.mine(player)
-			and cart.logic_hint().begins_with("Тележка ждёт котика-ниндзя"), cart.logic_hint())
+			and cart.logic_hint().begins_with(waits), cart.logic_hint())
 
 	# --- Работник: имя, счёт, подсказка, погладить.
 	await barrier("hired", -1, 40.0)
