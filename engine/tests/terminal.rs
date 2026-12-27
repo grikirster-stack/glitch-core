@@ -154,7 +154,9 @@ fn far_lands_give_their_letter_first() {
         let (reply, said) = hold(&mut world, cell, 2.3);
         let part = part as u8;
         assert_eq!(told(reply), Told::Page(Page::Letter { land: 0, part }));
-        news.push(said[1].clone());
+        // У глубокого терминала котика встречает ещё и дикий червь.
+        let letters = said.into_iter().filter(|words| words.starts_with("Письмо"));
+        news.extend(letters);
     }
     assert_eq!(
         news,
