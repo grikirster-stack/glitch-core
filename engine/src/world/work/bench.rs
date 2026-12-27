@@ -69,7 +69,9 @@ impl Bench {
         file.set_or_drop("queue", (self.queue.len() > 1).then(queue));
         let part = |part: &Stack| (part.item.0.into(), part.count.into());
         let taken = || Variant::Dictionary(Dictionary(self.taken.iter().map(part).collect()));
-        file.set_or_drop("taken", (!self.making.is_empty()).then(taken));
+        // Между отменой разбора и первым шагом припасы ещё ждут возврата
+        // в сундук. Повторный разбор или быстрая запись не должны их терять.
+        file.set_or_drop("taken", (!self.taken.is_empty()).then(taken));
     }
 
     /// Верстак в числах: по ним его сверяют с игрой.
@@ -322,7 +324,7 @@ impl GameWorld {
     }
 
     /// Работу прервали: обещание снято, а припасы вернутся в сундук на следующем шаге.
-    pub(super) fn drop_craft(&mut self, i: usize) {
+    pub(in crate::world) fn drop_craft(&mut self, i: usize) {
         self.unpromise_craft(i);
         let bench = self.bench_mut(i);
         bench.making = Stack::EMPTY;

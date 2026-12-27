@@ -144,7 +144,7 @@ impl Workplace {
 }
 
 impl GameWorld {
-    fn has_locked_chest(&self, i: usize) -> bool {
+    pub(super) fn has_locked_chest(&self, i: usize) -> bool {
         let cell = self.buildings[i].cell;
         self.buildings.iter().any(|other| {
             let near = |gap: i32| gap.abs() <= WORK_CHEST_CELLS;

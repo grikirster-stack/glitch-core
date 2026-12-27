@@ -238,7 +238,7 @@ impl GameWorld {
 
     /// Растение, с которого берут вещь: брёвна — с любого дерева, плоды — где они созрели,
     /// семечко — с того, что рубят.
-    fn source_plant(&self, item: Item) -> Option<usize> {
+    pub(super) fn source_plant(&self, item: Item) -> Option<usize> {
         if item == Item::LOG {
             return self.near_tree();
         }

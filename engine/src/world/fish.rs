@@ -288,7 +288,7 @@ impl Waters {
 
 impl GameWorld {
     /// Заселить озёра нового мира на две трети. Лужа двора полна: первую рыбку ловят в первую минуту.
-    fn settle_waters(&mut self) {
+    pub(super) fn settle_waters(&mut self) {
         if self.waters.is_settled {
             return;
         }

@@ -3,12 +3,12 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare_save, player, tree};
+use look::{compare_save, player, settle, tree};
 use mur_glitch_core::{
     beams::Device,
-    catalog::{Item, Known},
+    catalog::{Item, Known, Machine},
     drops::Drop,
-    godot::Variant,
+    godot::{Dictionary, Variant},
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -19,10 +19,15 @@ use mur_glitch_core::{
 use std::collections::BTreeMap;
 
 fn main() {
-    let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/now.bin");
-    let path = std::env::args().nth(1).unwrap_or(default.into());
-    let file =
-        std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/now_reference.gd");
+    check("now");
+}
+
+/// Повторить выгрузку `<system>_reference.gd`.
+pub fn check(system: &str) {
+    let default = format!("{}/target/{system}.bin", env!("CARGO_MANIFEST_DIR"));
+    let path = std::env::args().nth(1).unwrap_or(default);
+    let file = std::fs::read(&path)
+        .unwrap_or_else(|_| panic!("Выгрузки нет, сначала запустите tools/{system}_reference.gd"));
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let (mut failures, mut asked) = (0, 0);
     let mut told: BTreeMap<String, u32> = BTreeMap::new();
@@ -37,10 +42,16 @@ fn main() {
             let [deed, wait, touch, card] = step.as_array().unwrap() else {
                 panic!("{step:?}");
             };
-            act(&mut world, case, deed.as_array().unwrap());
+            let deed = deed.as_array().unwrap();
+            let fish = world.purse.fish;
+            act(&mut world, case, deed);
+            let is_purse = deed[0].as_str() == Some("purse");
+            let fish = world.purse.fish.filter(|_| is_purse).or(fish);
             for _ in 0..wait.as_int().unwrap() {
                 world.step();
             }
+            // Рыбок сценарий игры в кошелёк не кладёт.
+            world.purse.fish = fish;
             let godot = card.as_array().unwrap();
             let rust = world.now(*touch == Variant::Bool(true));
             let rust = rust.map(|card| shown(&world, card, godot.last().unwrap()));
@@ -48,7 +59,7 @@ fn main() {
             if rust.as_deref() != Some(godot) {
                 failures += 1;
                 eprintln!(
-                    "{title}, вопрос {count} после {deed:?}, котик {:?}",
+                    "{title}, вопрос {count} после {deed:?} и {wait:?} кадров, котик {:?}",
                     world.hero.position
                 );
                 eprintln!("  Godot {godot:?}\n  Rust  {rust:?}");
@@ -58,6 +69,8 @@ fn main() {
             *told.entry(words.to_owned()).or_insert(0) += 1;
         }
         leave(&mut world);
+        let game = world.rest.get_mut("game").unwrap();
+        game.set("fish_draws", Variant::Dictionary(Dictionary::default()));
         if failures == before {
             failures += compare_save(&title, tree(case, "lived"), &world, true);
         }
@@ -85,6 +98,7 @@ fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         make,
         send,
         aim,
+        lesson,
     } = card;
     let detail = if whose.as_str() == Some("котолёт") {
         detail
@@ -103,6 +117,7 @@ fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         Variant::String(detail),
         make.unwrap_or(Item::NONE).0.into(),
         send.into(),
+        if lesson { "teach" } else { "" }.into(),
         aim.unwrap_or(Item::NONE).0.into(),
         world.rainbow.arcs.into(),
         world
@@ -181,9 +196,9 @@ fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
         }
         "move" => world.hero.position = place(&deed[1]),
         "drop" => {
-            let mut drop = Drop::new(stack(&deed[1]), place(&deed[2]));
-            drop.grounded = true;
+            let drop = Drop::new(stack(&deed[1]), place(&deed[2]));
             world.drops.restore(drop);
+            world.drops.list.last_mut().unwrap().grounded = true; // В кучку с такой же не ложится.
         }
         "sweep" => {
             world.drops.list.clear();
@@ -214,6 +229,7 @@ fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
                 (favor.level, favor.brought) =
                     (saved[0].as_int().unwrap(), saved[1].as_int().unwrap());
             }
+            world.team.helped_village = world.favors.iter().any(|favor| favor.level > 0);
         }
         "signal" => {
             let game = world.rest.get_mut("game").unwrap();
@@ -267,6 +283,61 @@ fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
                 bag_owner: 0,
                 kept_for: 0,
             });
+        }
+        "day" => world.clock.day = int(1),
+        "hire" => _ = world.hire(place(&deed[1])),
+        "fish" => {
+            let i = world.building_at(cell(&deed[1])).unwrap();
+            let Work::Pail(pail) = &mut world.buildings[i].work else {
+                panic!("здесь не копилка");
+            };
+            pail.fish = int(2) as i32;
+        }
+        "stock" => {
+            world.waters.list[int(1) as usize].fish = float(2);
+            let gone = world.bag.count_of(Item::BUCKET_FISH) - int(3) as u32;
+            world.bag.remove(Item::BUCKET_FISH, gone);
+        }
+        "craft" => {
+            let item = Item(int(1) as u16);
+            let recipe = *world.catalog.recipe_for(item).unwrap();
+            for &(part, count) in recipe.inputs() {
+                world.bag.remove(part, count.into());
+            }
+            world.bag.add(&world.catalog, Stack::new(item, 1));
+        }
+        "trade" => {
+            let [from, to] = [1, 2].map(|i| Item(int(i) as u16));
+            world.bag.remove(from, 1);
+            world.bag.add(&world.catalog, Stack::new(to, 1));
+        }
+        "read" => {
+            let read = cell(&deed[1]);
+            world
+                .land
+                .terminals
+                .retain(|terminal| terminal.cell != read);
+            let game = world.rest.get_mut("game").unwrap();
+            game.set("tasks_done", int(2));
+        }
+        "raise" => {
+            let kind = Machine::from_key(deed[1].as_str().unwrap()).unwrap();
+            world
+                .build(kind, cell(&deed[2]))
+                .expect("постройка встала и в игре");
+            world.bag.remove(Item(int(3) as u16), 1);
+        }
+        "take" => {
+            let lying = world.drops.list.len();
+            let i = world.building_at(cell(&deed[1])).unwrap();
+            _ = world.pick_up(i);
+            let Variant::PackedFloat64Array(tosses) = &deed[2] else {
+                panic!("куда подпрыгнуло, не записано");
+            };
+            let mut tosses = tosses.as_chunks().0.iter();
+            let fresh = world.drops.list[lying..].iter_mut();
+            fresh.for_each(|drop| settle(drop, tosses.next()));
+            assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
         }
         "rest" => (),
         other => panic!("{other} неизвестно"),

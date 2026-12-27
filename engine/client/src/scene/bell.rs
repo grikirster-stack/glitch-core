@@ -45,7 +45,7 @@ impl Scene {
     }
 
     /// Журнал на доске хозяйства.
-    fn open_farm(&mut self) {
+    pub(super) fn open_farm(&mut self) {
         self.shelf = Shelf::Farm;
         self.open_journal();
     }

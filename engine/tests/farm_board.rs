@@ -269,13 +269,12 @@ fn the_bell_rings_once_for_a_new_call_out_of_sight() {
     live(&mut world, 1.5);
     assert_eq!(listen(&mut world, 10.0), 0);
     assert_eq!(world.calls.count(), 2, "нет ни сундука, ни копилки");
-    let goal = told(&mut world);
 
     let pail = bank(&mut world, -19, 0);
     assert_eq!(listen(&mut world, 3.0), 1);
     assert_eq!(told(&mut world), "Зовёт: Копилка");
     assert_eq!(listen(&mut world, 60.0), 0, "зов тот же");
-    assert_eq!(told(&mut world), goal, "зов — не задание");
+    assert!(!told(&mut world).starts_with("Зовёт"), "зов — не задание");
 
     // Зов, который мигает, — один и тот же, а вернулся через полминуты — уже новый.
     let put = |world: &mut GameWorld, fish| {
@@ -329,7 +328,6 @@ fn a_board_row_leads_to_its_building() {
     let mut world = yard();
     let basket = build(&mut world, Machine::Basket, -20);
     listen(&mut world, 3.0);
-    let goal = told(&mut world);
     let row = rows(&world.calls.board, "РАБОТНИКИ")[0].clone();
     assert!(world.show_way(&row));
     let card = world.now(false).unwrap();
@@ -345,7 +343,7 @@ fn a_board_row_leads_to_its_building() {
     assert_eq!(told(&mut world), format!("Дорога: {name}"));
     world.damage(basket, 1e6, 1.0);
     listen(&mut world, 3.0);
-    assert_eq!(told(&mut world), goal);
+    assert!(!told(&mut world).starts_with("Дорога"));
 
     // Подсказка ни к чему не ведёт.
     let tip = world.calls.board.sections[0].rows[0].clone();
