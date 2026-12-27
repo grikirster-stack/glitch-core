@@ -296,6 +296,7 @@ impl Scene {
             b'X' => self.editor_command(Command::Eraser),
             b'H' => self.editor_command(Command::Hand),
             b'G' => self.editor_command(Command::Frame),
+            b'V' => self.editor_command(Command::Seed),
             b'P' => {
                 panel.cancel();
                 panel.open = !panel.open;
@@ -450,13 +451,14 @@ impl Scene {
         let panel = &mut editor.panel;
         if !panel.open {
             let frame = panel.tools.tool() == Tool::Area;
+            let seeding = panel.tools.tool() == Tool::Seed;
             match button {
                 Button::Y if panel.sketch_id().is_some() => {
                     self.flip_sketch();
                     return true;
                 }
                 Button::RightStick => {
-                    self.editor_command(if frame {
+                    self.editor_command(if frame || seeding {
                         Command::Brush
                     } else {
                         Command::Frame
@@ -465,6 +467,10 @@ impl Scene {
                 }
                 Button::X if frame && editor.area.ready() => return self.area_key(0x0d),
                 Button::B if frame => return self.area_key(0x1b),
+                Button::B => {
+                    self.editor_command(Command::Seed);
+                    return true;
+                }
                 _ => (),
             }
         }
@@ -738,6 +744,12 @@ impl Scene {
                 Device::Keys => "ЛКМ  Выделить   ПКМ  Очистить",
                 Device::Touch => "Протяни рамку по карте",
             }
+        } else if p.tools.tool() == Tool::Seed {
+            match self.device {
+                Device::Gamepad => "RT  Сеять   LT  Убрать   B  Густота   RS  Кисть",
+                Device::Keys => "ЛКМ  Сеять   ПКМ  Убрать   V  Густота",
+                Device::Touch => "Ещё раз на сеятель — сменить густоту",
+            }
         } else if p.sketch_id().is_some() {
             match self.device {
                 Device::Gamepad => "RT  Вставить   Y  Отразить   LT  Ластик",
@@ -745,7 +757,7 @@ impl Scene {
                 Device::Touch => "Перетащи и отпусти, чтобы вставить",
             }
         } else if on_pad {
-            "RT  Кисть   LT  Ластик   RS  Рамка   Вверх  Отмена"
+            "RT  Кисть   LT  Ластик   RS  Рамка   B  Сеятель"
         } else if keys {
             "WASD  Вид   Ctrl Z  Отмена   F5  Запись"
         } else {
@@ -753,6 +765,8 @@ impl Scene {
         };
         let details = if p.tools.tool() == Tool::Area {
             "Рамка  ".to_string()
+        } else if p.tools.tool() == Tool::Seed {
+            format!("Сеятель {} · {}  ", p.tools.size(), p.tools.density_name())
         } else if p.sketch_id().is_some() {
             String::new()
         } else {

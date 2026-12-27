@@ -15,6 +15,8 @@ use mur_glitch_core::{
 
 pub(super) const TOUCH_WAIT: u8 = 3;
 const PINCH_UNDO: u8 = 18;
+const SEED_GAP: f64 = 0.12;
+const START_REMOVED: &str = "Старт убран: котик начнёт игру у лагеря.";
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Source {
@@ -68,6 +70,7 @@ pub(super) struct Stroke {
     source: Source,
     erase: bool,
     age: u8,
+    seed_wait: f64,
     fresh: bool,
     row: Option<Row>,
 }
@@ -122,7 +125,7 @@ impl Editor {
             Some(cell) if Some(cell) != start => {
                 Some("Старт здесь: на этой карте котик начнёт игру отсюда.")
             }
-            None if start.is_some() => Some("Старт убран: котик начнёт игру у лагеря."),
+            None if start.is_some() => Some(START_REMOVED),
             _ => denied,
         }
     }
@@ -187,6 +190,28 @@ impl Scene {
 
     fn apply_brush(&mut self, at: Vec2, released: bool) {
         let e = self.editor.as_ref().unwrap();
+        if e.panel.tools.tool() == Tool::Seed {
+            let e = self.editor.as_mut().unwrap();
+            let Some(stroke) = &mut e.stroke else { return };
+            if !stroke.fresh && stroke.seed_wait > 0. {
+                return;
+            }
+            stroke.fresh = false;
+            stroke.seed_wait = SEED_GAP;
+            let start = self.world.start_cell();
+            let (x, y) = e.camera.cell_at(at);
+            let (_, denied) =
+                e.history
+                    .sow(&mut self.world, &e.panel.tools, Cell { x, y }, stroke.erase);
+            e.fragments(&self.world, &mut self.sparks);
+            if start.is_some() && self.world.start_cell().is_none() {
+                self.say(START_REMOVED);
+            }
+            if let Some(why) = denied {
+                self.say(why);
+            }
+            return;
+        }
         let click = e.stroke.is_some_and(|s| s.fresh && !s.erase);
         if e.panel.sketch_id().is_some() && e.stroke.is_some_and(|s| !s.erase) {
             let put = if self.device == Device::Touch {
@@ -226,17 +251,34 @@ impl Scene {
 
     pub(super) fn editor_command(&mut self, cmd: Command) {
         let e = self.editor.as_mut().unwrap();
+        // Повторное нажатие меняет густоту прямо в текущем мазке.
+        if cmd == Command::Seed && e.panel.tools.tool() == Tool::Seed {
+            e.panel.tools.step_density();
+            let density = e.panel.tools.density_name();
+            self.say(&format!("Сеятель сеет {density}."));
+            return;
+        }
         e.end_stroke(&self.world);
         e.panel.cancel();
         let tools = &mut e.panel.tools;
         if tools.tool() != Tool::Area
-            || matches!(cmd, Command::Brush | Command::Eraser | Command::Hand)
+            || matches!(
+                cmd,
+                Command::Brush | Command::Eraser | Command::Hand | Command::Seed
+            )
         {
             e.area = Default::default();
         }
         match cmd {
             Command::Flip => self.flip_sketch(),
             Command::Latest => self.pick_last_sketch(),
+            Command::Seed => {
+                tools.set_tool(Tool::Seed as i64);
+                let density = tools.density_name();
+                self.say(&format!(
+                    "Сеятель сеет {density}. Ещё раз — сменить густоту."
+                ));
+            }
             Command::Frame => tools.set_tool(Tool::Area as i64),
             Command::Brush => tools.set_tool(Tool::Brush as i64),
             Command::Eraser => tools.set_tool(Tool::Eraser as i64),
@@ -313,7 +355,7 @@ impl Scene {
             );
             return;
         }
-        if !matches!(tool, Tool::Brush | Tool::Eraser) {
+        if !matches!(tool, Tool::Brush | Tool::Eraser | Tool::Seed) {
             self.say("Выбери кисть, ластик или руку.");
             return;
         }
@@ -322,6 +364,7 @@ impl Scene {
             source: Source::Pointer(id),
             erase: id == SECOND || tool == Tool::Eraser,
             age: 0,
+            seed_wait: 0.,
             fresh: true,
             row: None,
         });
@@ -361,13 +404,15 @@ impl Scene {
             }
             return;
         }
-        if side != 0 || e.panel.tools.tool() != Tool::Eraser {
+        if e.panel.tools.tool() != Tool::Seed && (side != 0 || e.panel.tools.tool() != Tool::Eraser)
+        {
             e.panel.tools.set_tool(Tool::Brush as i64);
         }
         e.stroke = Some(Stroke {
             source: Source::Trigger(side),
             erase: side == 0,
             age: 0,
+            seed_wait: 0.,
             fresh: true,
             row: None,
         });
@@ -386,6 +431,8 @@ impl Scene {
         };
         if tick {
             stroke.age = stroke.age.saturating_add(1);
+            // Удержание сеет по шагам мира. Движение мыши не расходует новые броски.
+            stroke.seed_wait -= super::STEP;
         }
         // Короткое касание даёт одну точку в месте отпускания.
         if self.device == Device::Touch && stroke.age < TOUCH_WAIT && !released {
@@ -434,6 +481,24 @@ impl Scene {
             _ => return,
         };
         let tools = &e.panel.tools;
+        if tools.tool() == Tool::Seed {
+            let (x, y) = e.camera.cell_at(at);
+            let half = (tools.size() / 2) as i32;
+            for c in mur_glitch_core::editor::stroke::sow_cells(Cell { x, y }, tools.size()) {
+                let (left, top) = to(c.x, c.y);
+                let (right, bottom) = to(c.x + 1, c.y + 1);
+                let _ = super::area::shade(
+                    canvas,
+                    [left, top, right - left, bottom - top],
+                    0xffdb66,
+                    41,
+                );
+            }
+            let (a, b) = to(x - half, y - half);
+            let (c, d) = to(x + half + 1, y + half + 1);
+            canvas.ring(((a + c) / 2, (b + d) / 2), (c - a) / 2, 0xffdb66, 0.9);
+            return;
+        }
         if !matches!(tools.tool(), Tool::Brush | Tool::Eraser) {
             return;
         }
