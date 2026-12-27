@@ -628,6 +628,25 @@ static func write_flag(section: String, key: String, path: String = "") -> void:
 	store(cfg, path)
 
 
+## Имена за озером из своего мира (StarEchoSong.save_state): в наших мирах котик видит свою рощу на горизонте
+## (StarEcho.visit). {} — имён ещё не давал.
+static func read_grove(path: String = "") -> Dictionary:
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path if path != "" else default_path()) != OK:
+		return {}
+	var song: Variant = cfg.get_value("story", "grove", {})
+	return song if song is Dictionary else {}
+
+
+static func write_grove(song: Dictionary, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("story", "grove", song)
+	store(cfg, path)
+
+
 ## Потратить n рыбок из кошелька (прокат курорта). false — не хватает, кошелёк не тронут.
 static func spend_fish(n: int, path: String = "", account: String = "fish") -> bool:
 	if path == "":

@@ -287,12 +287,8 @@ impl Scene {
     }
 
     fn plant_words(&self) -> Option<String> {
-        let number = self.pickable()?;
-        let (name, deed) = words::plant(&self.world, number);
-        Some(match self.world.plants[number].fruit {
-            0 => format!("{name}. Ещё зреет"),
-            _ => format!("{name}. E - {deed}"),
-        })
+        let hint = self.world.plant_hint(self.pickable()?, self.by_touch());
+        Some(hint.replace("[E] —", "E -").replace("ЛКМ —", "ЛКМ -"))
     }
 
     fn grave_words(&self) -> Option<String> {
@@ -792,4 +788,98 @@ impl Canvas<'_> {
         }
         self.label(x, y, 1, text, color);
     }
+}
+
+#[test]
+fn a_cone_in_the_paw_turns_shaking_the_fir_into_feeding_the_squirrel() {
+    use super::tests::{live, terrace};
+    use mur_glitch_core::{terrain::Biome, worldgen::PlantKind};
+
+    let mut scene = terrace();
+    scene.world.land.biome = Biome::Forest;
+    let tree = &mut scene.world.plants[1];
+    tree.kind = PlantKind::Spruce;
+    tree.root = scene.world.hero.position.offset(24., 11.);
+    tree.fruit = 3;
+    tree.anchor = false;
+    let slot = scene.world.bag.selected;
+    scene.world.bag.slots[slot] = Stack::EMPTY;
+    let plate = |scene: &Scene| scene.plate().unwrap().1.join(" ");
+    let shake = "E - потрясти ель · белка ждёт шишку";
+    assert_eq!(plate(&scene), format!("{shake} · ЛКМ - срубить"));
+    scene.world.plants[1].anchor = true;
+    assert_eq!(plate(&scene), shake);
+    scene.world.plants[1].fruit = 0;
+    assert_eq!(plate(&scene), "Ель: плоды ещё зреют");
+
+    scene.world.bag.slots[slot] = Stack::new(Item::SEED_SPRUCE, 2);
+    assert_eq!(scene.keys.assign(b'E', b'R'), None);
+    assert_eq!(plate(&scene), "R - угостить белку шишкой");
+    scene.play_with(Device::Gamepad);
+    assert_eq!(plate(&scene), "X - угостить белку шишкой");
+    scene.fit(scene.shape, Device::Touch);
+    for message in ["Белка взяла шишку", "Белка ещё грызёт"] {
+        let ([x, y, w, h], lines) = scene.plate().unwrap();
+        assert_eq!(lines.join(" "), "E - угостить белку шишкой");
+        scene.put_finger(0, (x + w / 2, y + h / 2));
+        scene.lift_finger(0);
+        live(&mut scene, 0.1);
+        assert!(scene
+            .lines
+            .lines
+            .iter()
+            .any(|line| line.text.starts_with(message)));
+        assert_eq!(
+            scene.world.bag.selected_stack(),
+            Stack::new(Item::SEED_SPRUCE, 1)
+        );
+    }
+
+    scene.world.plants[1].fruit = 3;
+    scene.world.land.biome = Biome::Snow;
+    assert_eq!(plate(&scene), "E - потрясти: Ёлочка");
+    scene.world.land.biome = Biome::Forest;
+    scene.world.bag.slots[slot] = Stack::EMPTY;
+    assert_eq!(plate(&scene), "E - потрясти ель");
+}
+
+#[test]
+fn keyboard_and_touch_show_what_to_pick_and_what_was_collected() {
+    use super::{
+        tests::{live, terrace},
+        Press,
+    };
+    use crate::Action;
+    use mur_glitch_core::worldgen::PlantKind;
+
+    let mut scene = terrace();
+    // Подсказки о первых находках не должны загородить ответ на сбор.
+    scene.world.bag.seen.insert(Item::APPLE);
+    scene.world.bag.seen.insert(Item::WHEAT);
+    let plant = &mut scene.world.plants[0];
+    plant.root = scene.world.hero.position.offset(24., 11.);
+    plant.kind = PlantKind::Apple;
+    plant.fruit = 2;
+    plant.anchor = false;
+    let plate = |scene: &Scene| scene.plate().unwrap().1.join(" ");
+    scene.play_with(Device::Gamepad);
+    assert_eq!(plate(&scene), "X - потрясти: Яблоня · RT - срубить");
+    scene.play_with(Device::Keys);
+    assert_eq!(plate(&scene), "E - потрясти: Яблоня · ЛКМ - срубить");
+    scene.step(|action| action == Action::Use, Press::default());
+    assert!(scene.visible_notes().any(|text| text == "Собрано: Яблоко"));
+    assert_eq!(plate(&scene), "Яблоня: плоды ещё зреют · ЛКМ - срубить");
+    live(&mut scene, 0.1);
+
+    scene.world.plants[0].kind = PlantKind::Wheat;
+    scene.world.plants[0].fruit = 3;
+    scene.fit(scene.shape, Device::Touch);
+    let ([x, y, w, h], lines) = scene.plate().unwrap();
+    assert_eq!(lines.join(" "), "E - срезать колоски");
+    scene.put_finger(0, (x + w / 2, y + h / 2));
+    scene.lift_finger(0);
+    live(&mut scene, 0.1);
+    let collected = "Собрано: колосок × 3. Из трёх колосков выйдет мука";
+    assert!(scene.visible_notes().any(|text| text == collected));
+    assert_eq!(plate(&scene), "Колоски: колоски ещё зреют");
 }

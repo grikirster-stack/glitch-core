@@ -1,0 +1,99 @@
+name: Новый сид
+
+# Те же сценарии, что в CI, но на сиде, которого там нет. Три постоянных сида не видят ошибок, которые зависят от
+# рельефа: озеро вплотную к лагерю, терминал в пещере, двор на склоне. Раз в неделю сид — дата прогона, по кнопке —
+# любой. На обычные PR не идёт: на новом сиде чаще падает сам сценарий, а не то, что правили.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Сид мира (пусто — дата прогона, например 20261231)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 3 * * 4"
+  pull_request:
+    paths:
+      - ".github/workflows/seeds.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seeds-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  # Сид один на все части, даже если прогон застал полночь.
+  seed:
+    name: Какой сид
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      seed: ${{ steps.pick.outputs.seed }}
+    steps:
+      - id: pick
+        env:
+          ASKED: ${{ inputs.seed }}
+        run: |
+          seed="${ASKED//[^0-9]/}"
+          echo "seed=${seed:-$(date -u +%Y%m%d)}" | tee -a "$GITHUB_OUTPUT"
+
+  solo:
+    name: Сценарии (сид ${{ needs.seed.outputs.seed }}, часть ${{ matrix.shard }}/3)
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2   # остальным проверкам репозитория тоже нужны места
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Сценарии (часть ${{ matrix.shard }}/3)
+        timeout-minutes: 15
+        env:
+          LOG: .tools/seed_solo_${{ matrix.shard }}.log
+        run: |
+          set +e -o pipefail
+          mkdir -p .tools
+          godot --headless --fixed-fps 60 --path . -- --scenario=all \
+            --scenario-shard=${{ matrix.shard }}/3 --seed=${{ needs.seed.outputs.seed }} 2>&1 | tee "$LOG"
+          rc=$?
+          echo "--- провалы на сиде ${{ needs.seed.outputs.seed }}:"
+          awk '/== Сценарий/{sc=$0} /FAIL|SCRIPT ERROR/{print sc " :: " $0}' "$LOG"
+          grep -q "^ИТОГ: сценариев" "$LOG" || { echo "нет строки ИТОГ — прогон оборвался"; exit 1; }
+          if grep -q "SCRIPT ERROR" "$LOG"; then echo "в прогоне есть SCRIPT ERROR"; exit 1; fi
+          exit $rc
+
+  mp:
+    name: Сеть (сид ${{ needs.seed.outputs.seed }}, часть ${{ matrix.shard }}/7)
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Сетевые сценарии (часть ${{ matrix.shard }}/7)
+        timeout-minutes: 15
+        run: >
+          godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7
+          --seed=${{ needs.seed.outputs.seed }}

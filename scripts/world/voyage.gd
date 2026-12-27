@@ -1457,6 +1457,7 @@ func _lap_done() -> void:
 	# TRANSLATORS: кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 	_team_say(Tr.pack("Облёт закончен! На борту были: %s. Каждому — %d %s.", [Tr.join(crew), LAP_FISH,
 			Tr.plural(LAP_FISH, ["рыбка", "рыбки", "рыбок"])]), Color(0.6, 1.0, 0.75))
+	Tech.lap_letter()   # и письмо Первой семёрки
 
 
 func _start_flight() -> void:

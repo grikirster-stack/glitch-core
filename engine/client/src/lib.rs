@@ -1406,7 +1406,7 @@ impl App {
                 self.controller.step();
             }
             if frame_ms != 0 && !scene.is_paused() {
-                scene.step_petals(f64::from(frame_ms) / 1000.);
+                scene.step_plants(f64::from(frame_ms) / 1000.);
             }
             scene.settle();
             if scene.has_window() && !busy {

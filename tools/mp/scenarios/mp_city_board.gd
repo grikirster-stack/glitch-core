@@ -44,11 +44,8 @@ func _item(it: HouseInterior, kind: String) -> Dictionary:
 
 ## До вещи — шагом: скачок по карте дома хост принял бы за подделку и вернул бы к двери.
 func _walk_to(x: float) -> void:
-	var key: int = KEY_D if x > player.global_position.x else KEY_A
-	hold(key)
-	await wait_until(func() -> bool: return absf(player.global_position.x - x) < 5.0, 8.0)
-	release(key)
-	await wait(0.4)
+	await walk_to(x)
+	await wait(0.2)
 
 
 ## Герою сказано, что печать поставлена: что дали, что вечером салют и какое у него звание.

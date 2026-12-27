@@ -17,8 +17,8 @@ use mur_glitch_core::{
     },
     paws::Refusal,
     world::{
-        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Picked, Plight, Reply, Taken, Target,
-        Tended, Work,
+        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Plight, Reply, Taken, Target, Tended,
+        Work,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -135,30 +135,12 @@ pub(super) fn talk(name: &str) -> String {
     format!("{name}. E - поговорить")
 }
 
-/// Название растения и что с ним делает клавиша E.
-pub(super) fn plant(world: &GameWorld, number: usize) -> (&'static str, &'static str) {
-    use PlantKind::*;
-    match world.plants[number].kind {
-        Sakura => ("Сакура", "потрясти"),
-        Apple => ("Яблоня", "потрясти"),
-        Bush => ("Цветочный куст", "сорвать цветы"),
-        Palm => ("Пальма", "потрясти"),
-        Spruce => ("Ёлочка", "потрясти"),
-        Mushroom => ("Гигантский гриб", "потрясти"),
-        Rubber => ("Каучуковое дерево", "собрать сок"),
-        Wheat => ("Колоски", "срезать"),
-        Nest => ("Гнездо пыхтунов", "взять яйца"),
-        Cow => ("Коровка-котик", "подоить"),
-        Boletus => ("Боровики", "собрать"),
-    }
-}
-
 /// Что вышло, когда растение срубили или посадили.
 pub(super) fn tended(world: &GameWorld, tended: Tended) -> String {
     match tended {
         Tended::Felled { plant: number, .. } => match world.plants[number].kind {
             PlantKind::Wheat => "Колоски срезаны. Посади колосок".into(),
-            _ => format!("Срублено: {}. Посади семечко", plant(world, number).0),
+            kind => format!("Срублено: {}. Посади семечко", world.plant_name(kind)),
         },
         Tended::Sown { .. } => "Посажено! Скоро вырастет".into(),
     }
@@ -334,20 +316,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         // Сундук, место с образцом и доска склада открывают окно, слова им не нужны.
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
-        Reply::Picked(picked) => match picked {
-            Picked::Unripe => "Ещё зреет".into(),
-            Picked::Fruit(stack) | Picked::Treat(stack) => {
-                let name = world.catalog.item_name(stack.item);
-                let treat = matches!(picked, Picked::Treat(_));
-                let words = if treat {
-                    "Белка угощает"
-                } else {
-                    "Собрано"
-                };
-                format!("{words}: {name}")
-            }
-            Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
-        },
+        Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
         Reply::Read(..) => String::new(),

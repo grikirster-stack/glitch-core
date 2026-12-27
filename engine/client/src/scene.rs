@@ -81,6 +81,7 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use light::{Light, Material};
@@ -228,6 +229,8 @@ pub(crate) struct Scene {
     shine: Canvas,
     sparks: Sparks,
     petals: Vec<mur_glitch_core::flora::Petals>,
+    /// Ластик лишь скрывает ель. Белка помнит своё место до смены мира.
+    squirrels: BTreeMap<usize, mur_glitch_core::flora::Squirrel>,
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
@@ -345,6 +348,7 @@ impl Scene {
             shine: Canvas::default(),
             sparks: Sparks::new(0),
             petals: Vec::new(),
+            squirrels: BTreeMap::new(),
             indoors: None,
             space: Stars::default(),
             steam: Steam::new(0),
@@ -639,7 +643,7 @@ impl Scene {
                     | Reply::Plucked(..)
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
-                    | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
+                    | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)

@@ -244,6 +244,11 @@ func _order_and_badges() -> void:
 func _make_pond() -> void:
 	var floor_y: int = stand_in_corridor(1)
 	var x_base: int = World.beacon_cell.x
+	# Вокруг пруда — камень без воды: на иных сидах рядом пещерное озеро, и вторая удочка берёт его.
+	for x in range(x_base - 4, x_base + 30):
+		for y in range(floor_y, floor_y + 12):
+			World.set_fluid(Vector2i(x, y), 0)
+			World.set_tile(x, y, IDs.T.STONE)
 	for x in range(x_base + 6, x_base + 18):
 		for y in [floor_y, floor_y + 1]:
 			World.set_tile(x, y, IDs.T.AIR)
