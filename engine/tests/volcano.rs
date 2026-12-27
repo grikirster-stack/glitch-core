@@ -238,6 +238,63 @@ fn reaching_the_rim_pays_once_even_after_rolling_back_the_world() {
 }
 
 #[test]
+fn the_cat_can_climb_to_the_crater_by_running_and_jumping() {
+    use mur_glitch_core::{
+        body::cell_of,
+        world::{Input, Purse},
+    };
+
+    for seed in [31337, 4242, 12345] {
+        let mut w = GameWorld::new(seed, Biome::Hell, PLAYER);
+        w.give_kit();
+        let purse = Purse {
+            fish: Some(0),
+            ..Purse::default()
+        };
+        w.take_purse(purse, seed);
+        let v = w.land.volcano.unwrap();
+        let side = (w.land.camp.x - v.x).signum();
+        let goal = w.now(false).unwrap();
+        assert_eq!(goal.text, "Поднимись к вулкану", "Сид {seed}");
+        assert!(goal.at.is_some());
+        let rim = center((v.x + side * 6, v.peak - 1));
+        assert_eq!(w.volcano_card().unwrap().at, Some(rim));
+
+        // Как в tools/scenarios/volcano.gd, ставим котика у подножия со стороны лагеря.
+        // Отсюда до кратера он идёт сам, без полёта, копки и ступенек под лапы.
+        let foot = v.x + side * 36;
+        let y = i32::from(w.land.surface[foot as usize]);
+        w.hero.teleport(center((foot, y - 1)).offset(0., -3.));
+        w.hero.invuln = 1.0e9;
+        for _ in 0..24 {
+            w.play(Input::default());
+        }
+        assert!(!w.volcano_visited());
+        assert_eq!(w.purse.fish, Some(0));
+        let mut input = Input::default();
+        input.keys.left = side > 0;
+        input.keys.right = side < 0;
+        for frame in 0..40 * 60 {
+            // Держим прыжок 0,25 с, отпускаем на 0,1 с.
+            input.keys.jump = frame % 21 < 15;
+            w.play(input);
+            if w.volcano_visited() {
+                break;
+            }
+        }
+        let (x, y) = cell_of(w.hero.position);
+        assert!(
+            w.volcano_visited(),
+            "Сид {seed}, котик в ({x}, {y}), гора {v:?}"
+        );
+        assert!((x - v.x).abs() <= 9 && (v.peak - 10..=v.peak + 2).contains(&y));
+        assert_eq!((w.purse.earned, w.purse.fish), (5, Some(5)));
+        assert!(w.volcano_card().is_none());
+        assert_ne!(w.now(false).unwrap().text, goal.text);
+    }
+}
+
+#[test]
 fn a_fuse_in_the_crater_wakes_the_volcano_except_in_the_editor() {
     use mur_glitch_core::{editor::stroke::History, world::Reply};
 
