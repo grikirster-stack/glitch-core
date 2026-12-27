@@ -115,12 +115,17 @@ impl Ear {
             raced: _,
             unfurled,
             folded,
+            plume,
         } = hero.feats;
         if unfurled {
             self.hear_wings(true);
         }
         if folded {
             self.hear_wings(false);
+        }
+        if plume.is_some() {
+            // Перо погасло. Взмах звучит сам, уже после хода.
+            self.hear(Sound::Place, -12.0, 0.8);
         }
         if climbed {
             self.hear(Sound::Step, -16.0, 1.35);
@@ -301,6 +306,8 @@ impl GameWorld {
                 Omen::Rebound { at } => (Sound::Boing, Some(at), -10.0, 1.5.into()),
                 Omen::Scratched { at } => (Sound::Hit, Some(at), -12.0, 1.8.into()),
                 Omen::Stuck { at, .. } => (Sound::Place, Some(at), -14.0, 2.2.into()),
+                Omen::Downed { at, .. } => (Sound::Hit, Some(at), -4.0, 1.7.into()),
+                Omen::Netted { at, .. } => (Sound::Pickup, Some(at), -4.0, 1.5.into()),
                 Omen::Steam { .. }
                 | Omen::Arrived { .. }
                 | Omen::Reborn { .. }
@@ -311,7 +318,8 @@ impl GameWorld {
                 | Omen::Ambush
                 | Omen::Puff { .. }
                 | Omen::Cracked { .. }
-                | Omen::Pricked { .. } => continue,
+                | Omen::Pricked { .. }
+                | Omen::Flock => continue,
             };
             self.ear.cues.push(Cue {
                 sound,

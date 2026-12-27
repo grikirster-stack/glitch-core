@@ -73,6 +73,7 @@ func _prepare() -> void:
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
 	_game.mobs_in_scenario = true
+	_game.birds_in_scenario = true
 	_game.gifts_in_scenario = true
 	_tame_shades()
 	# Экрана здесь нет, и на могилки смотрит котик: дальше от него их не видно и не слышно.
@@ -194,11 +195,14 @@ func _share_dice() -> void:
 			m._rng.seed = _bits(m._next_t).to_int()
 
 
-## Ниндзя прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд.
+## Ниндзя и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд и
+## прилетит ли стая.
 func _forget_ninjas() -> void:
-	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken"):
+	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken") + get_nodes_in_group("bird"):
 		node.free()
 	_game._ninja_night = -1
+	_game._ninja_came = -1
+	_game._bird_night = -1
 	load("res://scripts/entities/cat_mob.gd")._next_id = 1
 	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
 	load("res://scripts/entities/shuriken.gd")._pick_told = {}
@@ -1197,10 +1201,12 @@ func _frame() -> void:
 	_game.game_time += FRAME
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
 	_game._tick_cat(FRAME)
+	_game._tick_birds()
 	# Из котиков-мобов в ядре пока только ниндзя, поэтому не весь `Game._tick_mobs`.
 	if _game.is_night() and _game._ninja_night != _game.day_number:
 		_game._ninja_night = _game.day_number
 		if _game.ninjas_tonight():
+			_game._ninja_came = _game.day_number
 			_game.spawn_ninja_squad()
 	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)

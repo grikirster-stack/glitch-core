@@ -1,6 +1,7 @@
 //! Прогулка котиком и возврат в редактор карты (MapEditor, Player.set_editing).
 use super::{
-    cell, index, inside, point, Barren, Building, Cell, GameWorld, Input, Plant, PlantKind, GROWN,
+    cell, index, inside, point, registry::is_waiting, Barren, Building, Cell, Denial, GameWorld,
+    Input, Plant, PlantKind, GROWN,
 };
 use crate::{
     body::{cell_of, center, Walker, TILE},
@@ -8,6 +9,7 @@ use crate::{
     godot::Variant,
     hero::{Hero, MAX_AIR, SIZE},
     math::Vec2,
+    sound::Sound,
     terrain::WIDTH,
 };
 
@@ -45,20 +47,91 @@ impl GameWorld {
         self.plants[i].alive.then_some(i)
     }
 
-    /// Как MapEditor._remove_machine. Сундук уходит с вещами, без
-    /// добычи и тревоги. Остальные постройки требуют своих правил сноса.
-    pub(crate) fn erase_furniture(&mut self, i: usize) -> Result<Variant, &'static str> {
+    /// Рамка MapEditor._item_fits. Она проверяет только клетку под
+    /// курсором. Место для высокой постройки проверяет сама установка.
+    pub fn editor_machine_fits(&self, c: Cell) -> bool {
+        self.building_at(c)
+            .is_some_and(|i| self.buildings[i].turns())
+            || self.is_free(c, (0, 0))
+    }
+
+    /// Player.edit_place даёт на время одну вещь из палитры. Класть
+    /// её в рюкзак и проверять, дотянется ли котик, не требуется.
+    pub(crate) fn paint_machine(&mut self, c: Cell, kind: Machine) -> Result<u64, Denial> {
+        if kind == Machine::Pylon {
+            return Err(Denial::Unready);
+        }
+        self.build(kind, c)?;
+        self.hear(Sound::PlaceMachine, -8., 1.);
+        if kind == Machine::OrderBox {
+            self.note_station(c);
+        }
+        Ok(self.placement)
+    }
+
+    pub(crate) fn can_turn_back(&self, i: usize, dir: u8) -> bool {
+        let b = &self.buildings[i];
+        self.check_turn(i).is_ok()
+            && (b.kind != Machine::Hoop || self.ring_fits(b.cell, 1 - 2 * i32::from(dir)))
+    }
+
+    /// При отмене поворота восстанавливаем только направление.
+    /// Топливо горелки и содержимое станка могли уже измениться.
+    pub(crate) fn turn_back(&mut self, i: usize, dir: u8) {
+        for _ in 0..self.buildings[i].positions() {
+            if self.beams.placed()[i].dir == dir {
+                break;
+            }
+            self.rotate(i);
+        }
+    }
+
+    pub(crate) fn check_eraser(&self, i: usize) -> Result<(), &'static str> {
         let b = &self.buildings[i];
         let camp = Some(b.cell) == self.camp_chest();
         if b.permanent && !camp && b.kind != Machine::CatBed {
             return Err("Эту постройку редактор не стирает: тайник или пост — часть мира.");
         }
-        if !matches!(b.kind, Machine::Chest | Machine::CatBed) {
-            return Err("Из построек пока можно стереть только сундук или лежанку.");
+        if b.kind == Machine::Pylon || is_waiting(b.kind) || b.kind.item().is_none() {
+            return Err("Ластик пока не снимает эту постройку.");
         }
+        // Ноша в пути не входит в запись постройки. Не теряем её
+        // при отмене и не выдаём второй раз после восстановления.
+        if self
+            .workplace(i)
+            .is_some_and(|p| !p.cargo().is_empty() || p.has_catch())
+        {
+            return Err("Дай работнику отнести ношу.");
+        }
+        Ok(())
+    }
+
+    /// MapEditor._remove_machine убирает постройку целиком. Вещи
+    /// остаются внутри, без добычи, выплаты из копилки и тревоги.
+    pub(crate) fn erase_furniture(&mut self, i: usize) -> Result<Variant, &'static str> {
+        self.check_eraser(i)?;
+        // Как при разборе лапами, работник уходит на свободное место
+        // или в очередь. Не сохраняем его ещё и внутри снятой постройки.
+        if self.bench(i).is_some() {
+            // Снимаем обещание с заказа, оставляя припасы в снимке.
+            self.drop_craft(i);
+            self.rehome_worker(i);
+        } else if self.workplace(i).is_some() {
+            let before = self.drops.list.len();
+            self.clear_place(i);
+            self.drops.list.truncate(before);
+        }
+        let b = &self.buildings[i];
+        let camp = Some(b.cell) == self.camp_chest();
         let saved = b.save(&self.beams.placed()[i], self.clock.day);
-        let b = self.buildings.remove(i);
+        let mut b = self.buildings.remove(i);
         self.beams.remove(index(b.cell));
+        if let Some(light) = b.work.take_light() {
+            self.lights.remove(light);
+        }
+        if b.kind == Machine::RainbowCore {
+            self.settle_core();
+        }
         if camp {
             self.mark_camp_chest(Cell { x: -1, y: -1 });
         }
@@ -67,8 +140,8 @@ impl GameWorld {
 
     /// Восстанавливаем как запись из файла. Вода, натёкшая под сундук,
     /// не мешает отмене. Чужую постройку на том же месте не заменяем.
-    pub(crate) fn restore_furniture(&mut self, saved: Variant, camp: bool) {
-        let Some(b) = Building::read(saved, |cell| self.is_open(cell)) else {
+    pub(crate) fn restore_furniture(&mut self, saved: Variant, camp: bool, placement: u64) {
+        let Some(mut b) = Building::read(saved, |cell| self.is_open(cell)) else {
             return;
         };
         if self.building_at(b.cell).is_some() {
@@ -79,7 +152,15 @@ impl GameWorld {
         if camp {
             self.mark_camp_chest(b.cell);
         }
+        if b.kind == Machine::RainbowCore {
+            self.rainbow.cell = Some(b.cell);
+        }
+        b.placement = placement;
+        let i = self.buildings.len();
         self.buildings.push(b);
+        if self.workplace(i).is_some_and(|p| p.worker.is_none()) {
+            self.settle_waiting(i);
+        }
     }
 
     fn mark_camp_chest(&mut self, at: Cell) {
@@ -211,7 +292,7 @@ impl GameWorld {
         self.close_bag();
         self.paws = Default::default();
         self.key = Default::default();
-        self.taking = false;
+        (self.taking, self.pulsing) = (false, false);
         self.chopping = None;
         self.reply = None;
         self.handled = None;

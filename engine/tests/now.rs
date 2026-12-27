@@ -202,10 +202,15 @@ fn parcel_is_offered_for_a_minute_when_the_store_stands_still() {
     assert_eq!(parcel.detail, "Бревно ×30 за 18 рыбок · открой доску");
     idle(&mut world, 61.0);
     assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
-    idle(&mut world, 180.0);
+    // Груз шёл и снова встал.
+    for logs in 1..=2 {
+        give(&mut world, Item::LOG, 1);
+        assert_eq!(told(&mut world), format!("Собери груз · Бревно {logs}/30"));
+        idle(&mut world, 121.0);
+    }
     assert_eq!(card(&mut world).text, "Докупи груз за рыбки");
-    world.purse.fish = Some(17);
-    assert_eq!(told(&mut world), "Собери груз · Бревно 0/30");
+    world.purse.fish = Some(3);
+    assert_eq!(told(&mut world), "Собери груз · Бревно 2/30");
 }
 
 #[test]

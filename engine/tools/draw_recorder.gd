@@ -157,11 +157,11 @@ func draw_texture_rect(texture: Texture2D, rect: Rect2, tile: bool, modulate := 
 
 func draw_line(from: Vector2, to: Vector2, color: Color, width := -1.0, antialiased := false) -> void:
 	assert(width > 0.0 and not antialiased, "Такую линию запись ещё не умеет")
-	_check_still()
+	assert(_quarter == 0 and _turn == Transform2D.IDENTITY, "Повёрнутую линию запись ещё не умеет")
 	_commands.put_u8(LINE)
-	_point(from)
-	_point(to)
-	_commands.put_float(width)
+	_point(_origin + from * _zoom)
+	_point(_origin + to * _zoom)
+	_commands.put_float(width * _zoom.y)
 	_color(color)
 	_count += 1
 
@@ -222,8 +222,8 @@ func draw_string(_font: Font, _at: Vector2, _text: String, _align := HORIZONTAL_
 	pass
 
 
-## Сдвиг, размер и поворот следующих прямоугольников и картинок. Остальные фигуры запись пока
-## не двигает. На четверть оборота (1 — по часовой стрелке, −1 — против) прямоугольник остаётся
+## Сдвиг, размер и поворот следующих прямоугольников и картинок. Линии запись сдвигает и растягивает, но не
+## поворачивает, остальные фигуры — никак. На четверть оборота (1 — по часовой стрелке, −1 — против) прямоугольник остаётся
 ## прямоугольником, а на другой угол, `_turn`, ложится двумя треугольниками.
 var _origin := Vector2.ZERO
 var _zoom := Vector2.ONE

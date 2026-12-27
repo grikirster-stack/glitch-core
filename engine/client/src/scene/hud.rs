@@ -17,7 +17,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Item, Machine, Place, Throw,
+        Form, Item, Machine, Place, Throw,
     },
     drops,
     hero::MAX_AIR,
@@ -122,6 +122,9 @@ impl Scene {
             return Some((vec![super::probe::hint(light)], false));
         }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
+        if let Some(words) = self.feather_words() {
+            return hint(&words);
+        }
         if let Some(words) = self.catch_words() {
             return Some((vec![words.to_owned()], true));
         }
@@ -177,7 +180,8 @@ impl Scene {
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                let held = || self.throw_words().or_else(|| self.bucket_words());
+                let held = || self.throw_words().or_else(|| self.plumage_words());
+                let held = || held().or_else(|| self.bucket_words());
                 let words = climb.or_else(held).or(tired);
                 let words = words.or_else(|| self.ride_words(false));
                 words.and_then(hint).or_else(advice)
@@ -287,24 +291,8 @@ impl Scene {
     }
 
     fn plant_words(&self) -> Option<String> {
-        let number = self.pickable()?;
-        let plant = &self.world.plants[number];
-        let squirrel = self.world.has_squirrel(number);
-        // Белку угощают из лапы, даже когда на ветках шишек уже нет.
-        if squirrel && self.world.offers_cone() {
-            return Some("E - угостить белку шишкой".into());
-        }
-        let (name, deed) = words::plant(&self.world, number);
-        let mut hint = match plant.fruit {
-            0 => format!("{name}. Ещё зреет"),
-            _ if squirrel && self.by_touch() => "E - потрясти ель".into(),
-            _ if squirrel => "E - потрясти ель · белка ждёт шишку".into(),
-            _ => format!("{name}. E - {deed}"),
-        };
-        if squirrel && !plant.anchor && !self.by_touch() {
-            hint.push_str(" · ЛКМ - срубить");
-        }
-        Some(hint)
+        let hint = self.world.plant_hint(self.pickable()?, self.by_touch());
+        Some(hint.replace("[E] —", "E -").replace("ЛКМ —", "ЛКМ -"))
     }
 
     fn grave_words(&self) -> Option<String> {
@@ -394,6 +382,9 @@ impl Scene {
         if let Some(words) = self.ninja_news() {
             add(words);
         }
+        for words in self.bird_news() {
+            add(words);
+        }
         if world
             .omens
             .iter()
@@ -438,6 +429,7 @@ impl Scene {
                             | Place::Gondola
                             | Place::Machine(_)
                             | Place::Throw(Throw::Star)
+                            | Place::Wave(Form::Bird)
                     );
                     (!works).then_some("Это пока не работает")
                 }
@@ -828,7 +820,7 @@ fn a_cone_in_the_paw_turns_shaking_the_fir_into_feeding_the_squirrel() {
     scene.world.plants[1].anchor = true;
     assert_eq!(plate(&scene), shake);
     scene.world.plants[1].fruit = 0;
-    assert_eq!(plate(&scene), "Ель. Ещё зреет");
+    assert_eq!(plate(&scene), "Ель: плоды ещё зреют");
 
     scene.world.bag.slots[slot] = Stack::new(Item::SEED_SPRUCE, 2);
     assert_eq!(scene.keys.assign(b'E', b'R'), None);
@@ -855,8 +847,49 @@ fn a_cone_in_the_paw_turns_shaking_the_fir_into_feeding_the_squirrel() {
 
     scene.world.plants[1].fruit = 3;
     scene.world.land.biome = Biome::Snow;
-    assert_eq!(plate(&scene), "Ёлочка. E - потрясти");
+    assert_eq!(plate(&scene), "E - потрясти: Ёлочка");
     scene.world.land.biome = Biome::Forest;
     scene.world.bag.slots[slot] = Stack::EMPTY;
     assert_eq!(plate(&scene), "E - потрясти ель");
+}
+
+#[test]
+fn keyboard_and_touch_show_what_to_pick_and_what_was_collected() {
+    use super::{
+        tests::{live, terrace},
+        Press,
+    };
+    use crate::Action;
+    use mur_glitch_core::worldgen::PlantKind;
+
+    let mut scene = terrace();
+    // Подсказки о первых находках не должны загородить ответ на сбор.
+    scene.world.bag.seen.insert(Item::APPLE);
+    scene.world.bag.seen.insert(Item::WHEAT);
+    let plant = &mut scene.world.plants[0];
+    plant.root = scene.world.hero.position.offset(24., 11.);
+    plant.kind = PlantKind::Apple;
+    plant.fruit = 2;
+    plant.anchor = false;
+    let plate = |scene: &Scene| scene.plate().unwrap().1.join(" ");
+    scene.play_with(Device::Gamepad);
+    assert_eq!(plate(&scene), "X - потрясти: Яблоня · RT - срубить");
+    scene.play_with(Device::Keys);
+    assert_eq!(plate(&scene), "E - потрясти: Яблоня · ЛКМ - срубить");
+    scene.step(|action| action == Action::Use, Press::default());
+    assert!(scene.visible_notes().any(|text| text == "Собрано: Яблоко"));
+    assert_eq!(plate(&scene), "Яблоня: плоды ещё зреют · ЛКМ - срубить");
+    live(&mut scene, 0.1);
+
+    scene.world.plants[0].kind = PlantKind::Wheat;
+    scene.world.plants[0].fruit = 3;
+    scene.fit(scene.shape, Device::Touch);
+    let ([x, y, w, h], lines) = scene.plate().unwrap();
+    assert_eq!(lines.join(" "), "E - срезать колоски");
+    scene.put_finger(0, (x + w / 2, y + h / 2));
+    scene.lift_finger(0);
+    live(&mut scene, 0.1);
+    let collected = "Собрано: колосок × 3. Из трёх колосков выйдет мука";
+    assert!(scene.visible_notes().any(|text| text == collected));
+    assert_eq!(plate(&scene), "Колоски: колоски ещё зреют");
 }

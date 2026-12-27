@@ -9323,6 +9323,11 @@ msgstr "Mrr dari Salju! Dengar ketukan dari bawah tanah: dua pendek, satu panjan
 msgid "Мы звали его по-всякому, он молчит. Новому миру имя даёт тот, кто сам его строит. Это ты! Ждём тебя на краю карты."
 msgstr "Kami coba semua nama, ia tetap diam. Dunia baru dinamai oleh yang membangunnya. Itu kamu! Kami menunggumu di tepi peta."
 
+#. обычный сервер живёт в одном краю, и письмо приносит облёт планеты на котолёте. {край} — над каким краем пролетали: «Снег»; {роль} {имя} — кто написал письмо, род — {~he|she}. Не длиннее 140 знаков
+#: scripts/core/seven_letters.gd
+msgid "Над краем «{край}» в окно котолёта залетело письмо! Его написал{~|а} {роль} {имя}. Читай в журнале (J)"
+msgstr "Di atas “{край}”, sepucuk surat terbang masuk lewat jendela kucingkopter! Penulisnya {роль} {имя}. Baca di jurnal (J)"
+
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Наконец я {понял|поняла}: гость ищет дверь со своим именем. Табличку я {сделал|сделала}, а написать на ней нечего. Имени-то я не знаю!"
@@ -22295,6 +22300,11 @@ msgstr "+ Simpan rancanganku"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "0,5 с"
+msgstr "0,5 dtk"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "1 с"
 msgstr "1 dtk"
 
@@ -22537,6 +22547,11 @@ msgstr "Dua pintu bertumpuk jadi satu daun pintu."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Две мигалки подряд светят, только когда горят обе: слева «коротко, коротко», справа «длинно»."
+msgstr "Dua lampu kedip berurutan bersinar hanya saat keduanya menyala: kiri “pendek, pendek”, kanan “panjang”."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Дверь открывается, только когда включены ОБА рычага."
 msgstr "Pintu terbuka hanya saat KEDUA tuas menyala."
 
@@ -22613,6 +22628,11 @@ msgstr "Penjaga mekanis"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Penambang mekanis"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Задержка 2 с ставит длинный луч в паузу после коротких, а лампа складывает оба луча."
+msgstr "Penunda 2 dtk menaruh sinar panjang di jeda setelah yang pendek, dan lampu menggabungkan kedua sinar."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22797,6 +22817,11 @@ msgstr "Mata-mata merogoh celengan — dan gembok menutup di belakangnya."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лампа и пианино зовут: коротко, коротко, длинно."
+msgstr "Lampu dan piano memanggil: pendek, pendek, panjang."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "Lampu berkedip sendiri: sinar menyala, lalu padam."
 
@@ -22843,6 +22868,11 @@ msgstr "Lampu kedip di awal — melodi berbunyi sendiri. Ganti dengan tombol —
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "Lampu kedip memutar kucing lagi dan lagi selama sensor melihat kotak kosong."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огоньки уголь. Мигать можно и самому: огонёк, рычаг и лампа."
+msgstr "Untuk malam, isi bara dengan batu bara. Kamu juga bisa memberi isyarat sendiri: bara, tuas, dan lampu."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22987,6 +23017,11 @@ msgstr "Satu camilan — satu perjalanan mencari bijih. Isi batu bara ke Bara un
 #: scripts/ui/scheme_book.gd
 msgid "Он дойдёт до конца поводка: двенадцать клеток вниз. Сундук полон — встанет."
 msgstr "Ia akan sampai ke ujung tali: dua belas petak ke bawah. Jika peti penuh, ia berhenti."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Отзовись!"
+msgstr "Jawab aku!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23303,6 +23338,11 @@ msgstr "Begitu juga untuk keranjang, tunggul, dan gerobak: sensor di samping pet
 #: scripts/ui/scheme_book.gd
 msgid "Так же следи за сундуком или бочкой: датчик рядом скажет, что полно."
 msgstr "Awasi peti atau tong dengan cara sama: sensor di sampingnya memberi tahu kalau penuh."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Так мигал маяк Первой семёрки. Где снизу стучат в колокольчик, вечером ответят и лампе."
+msgstr "Begitulah mercusuar Tujuh Pertama berkedip. Di tempat lonceng berbunyi dari bawah, malam hari lampu pun dijawab."
 
 #: scripts/ui/scheme_book.gd
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
@@ -27075,6 +27115,11 @@ msgstr "Siapa yang mengetuk? Dugaan terkumpul: %d dari %d."
 msgid "Кто там, в озере?"
 msgstr "Siapa di danau itu?"
 
+#. лампа игрока мигнула две короткие и одну длинную — тот же стук, что и снизу
+#: scripts/world/knock.gd
+msgid "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!"
+msgstr "Lampu berkedip — dan dari bawah ada jawaban: tuk, tuk, tu-u-uk. Di sana cahayamu terlihat!"
+
 #: scripts/world/knock.gd
 msgid "Луч горелки растит росток света"
 msgstr "Sinar pembakar menumbuhkan tunas cahaya"
@@ -28081,6 +28126,11 @@ msgstr "{n} dari 7 menjawab absen! Di jurnal terlihat siapa yang diam: suratnya 
 msgid "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"
 msgstr "Masih sunyi. Surat Tujuh Pertama ada di negeri lain: lengkapi satu surat, penulisnya akan menjawab!"
 
+#. то же на сервере, который живёт в одном краю: письма приносит облёт планеты
+#: scripts/world/roll_call.gd
+msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
+msgstr "Masih sunyi: Tujuh Pertama ada di tempat jauh. Kelilingi planet dengan kucingkopter — siapa tahu suratnya terbang masuk lewat jendela!"
+
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
 msgid "Это ты"
@@ -28138,6 +28188,10 @@ msgstr "Rancangan ini membantu: “%s” — %s"
 #: scripts/world/scheme_advice.gd
 msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
 msgstr "Ikan di kolam sedikit: %d dari %d. Biarkan bertambah."
+
+#: scripts/world/scheme_advice.gd
+msgid "Снизу слышат стук. А видят ли они свет? Мигни лампой!"
+msgstr "Di bawah sana ketukan terdengar. Apa cahaya juga terlihat? Kedipkan lampu!"
 
 #: scripts/world/scheme_advice.gd
 msgid "Ты глубоко: тут много руды, и котик накопает её сам."
@@ -28307,6 +28361,11 @@ msgstr "Kaki itu tidak mendengarmu. Mendekatlah ke tepi air sambil membawa kelop
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "Ada bekas kelopak di telapak kaki itu. Arahkan sinar ke tunas dan bawa kelopaknya ke sini."
+
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Lihat ke cakrawala: hutanmu “{name}” kelihatan dari sini juga!"
 
 #: scripts/world/star_echo_choir.gd
 msgid "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."

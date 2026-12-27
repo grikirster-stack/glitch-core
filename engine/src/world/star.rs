@@ -164,12 +164,13 @@ impl Star {
         world.omens.push(Omen::Stuck { at, teach });
     }
 
-    /// Звёздочка героя попала в ниндзя или в тень.
+    /// Звёздочка героя попала в ниндзя, в тень или в птицу.
     fn hits_foe(&self, world: &mut GameWorld) -> bool {
         let (at, from) = (self.position, world.hero.position);
         let target = |ninja: &Ninja| touches(ninja.position, 4.0, at);
         world.strike_ninja(target, STAR_THROW_DMG, from, true)
             || world.strike_shade(at, AIMED_HIT, STAR_THROW_DMG, from, None)
+            || world.strike_bird(at)
     }
 
     /// Отбитая расколдовывает ниндзя сразу.

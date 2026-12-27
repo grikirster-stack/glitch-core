@@ -10,7 +10,7 @@ extends "res://tools/phantom_reference.gd"
 ##     python3 -B tools/ci_tool.py res://tools/raid_reference.gd --quit-after 2
 
 const RAID_OUTPUT := "res://engine/target/raid.bin"
-const YARDS := 150
+const YARDS := 90
 const DOORS: Array[int] = [IDs.T.DOOR, IDs.T.DOOR_OPEN, IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN, IDs.T.AIRLOCK, IDs.T.AIRLOCK_OPEN]
 const WALLS: Array[int] = [IDs.T.PLANKS, IDs.T.ROOM_PANEL, IDs.T.STONE]
 ## Что о налёте помнит игра и что — ночь.
@@ -27,7 +27,7 @@ func _run() -> void:
 	_prepare()
 	_house = load("res://tools/scenarios/raid_house.gd").new()
 	_nights = 16
-	_length = 34
+	_length = 28
 	var ways := _scout()
 	_spend_nights(RAID_OUTPUT, "Налёты", 11000, {"ways": ways})
 	_house.free()

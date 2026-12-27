@@ -304,6 +304,11 @@ impl Paws {
         self.events.clear();
     }
 
+    /// Правая кнопка зажата, а лапы заняты: потом это будет не новое нажатие.
+    pub(crate) fn hold(&mut self, placing: bool) {
+        self.pause = if placing { PLACE_GAP } else { 0. };
+    }
+
     fn refuse(&mut self, cell: Cell, why: Refusal) {
         self.events.push(Event::Refused { cell, why });
     }

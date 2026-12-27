@@ -11,21 +11,6 @@ const SALT: i64 = 0x4252_4557;
 const LIBRARIANS: [usize; 5] = [0, 1, 2, 4, 5];
 const BOOK_SALT: i64 = 0x424F_4F4B;
 
-/// В каких краях котик уже сварил зелье по секретному рецепту. По биту на край, в порядке
-/// [`Biome::ALL`].
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Book(pub u8);
-
-impl Book {
-    pub fn has(self, biome: Biome) -> bool {
-        self.0 & 1 << biome as u8 != 0
-    }
-
-    pub fn note(&mut self, biome: Biome) {
-        self.0 |= 1 << biome as u8;
-    }
-}
-
 /// Дары края: то, что есть везде, и плоды его деревьев.
 pub fn larder(biome: Biome) -> Vec<Item> {
     let fruits: &[Item] = match biome {

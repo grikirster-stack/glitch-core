@@ -439,8 +439,9 @@ func _all_shades() -> Array:
 	return out
 
 
-## Кадр Godot целиком: сначала физика — гондолы, котик, вещи, тени и ниндзя, — потом мир. Возвращает
-## вещи, которые выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
+## Кадр Godot целиком: сначала физика — гондолы, котик, вещи, тени, птицы и ниндзя, — потом мир.
+## Возвращает вещи, которые выпали в этом кадре, и от лап, и от построек: двигаться они начнут со
+## следующего.
 func _whole_frame() -> Array:
 	# Мешок ядро держит отдельно от вещей и двигает после них. В игре порядок — кто раньше выпал.
 	var is_sack := func(e: Node2D) -> bool: return not e.bag.is_empty()
@@ -465,7 +466,7 @@ func _whole_frame() -> Array:
 	# Звёздочку, которая воткнулась в стену, случай не подбрасывает.
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e) and not e.pinned)
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
-	var cats := get_nodes_in_group("rainbow_cat")
+	var cats := get_nodes_in_group("rainbow_cat") + get_nodes_in_group("bird")
 	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars + cats:
 		if node.is_queued_for_deletion():
 			node.free()
@@ -474,12 +475,12 @@ func _whole_frame() -> Array:
 	return fresh.filter(is_sack) + fresh.filter(is_thing) + _fallen(count)
 
 
-## Ход теней, ниндзя, звёздочек и радужного кота, а за ними красных маяков: у маяков приоритет
+## Ход теней, птиц, ниндзя, звёздочек и радужного кота, а за ними красных маяков: у маяков приоритет
 ## физики ниже.
 func _haunt(stars: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
-	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars \
+	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("cat_mob") + stars \
 			+ get_nodes_in_group("rainbow_cat"):
 		foe._physics_process(FRAME)
 	for m: Node2D in _world.machines.values():

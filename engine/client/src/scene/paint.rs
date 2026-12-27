@@ -28,9 +28,10 @@ use mur_glitch_core::{
     inventory::Stack,
     machines::{self, marks, Album, Pen},
     math::Vec2,
-    nap,
+    nap::{self, Kit},
     night::Shadow,
     pixels::Image,
+    props::Net,
     shades, shadow,
     skis::{Ride, Stand},
     sky::Hour,
@@ -468,6 +469,11 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+        if self.is_plumed() {
+            done(&sketch, Material::Plain);
+            self.draw_plumed_hero(&mut sketch);
+            done(&sketch, Material::Lit);
+        }
         let pose = self.draw_hero(&mut sketch);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
@@ -491,6 +497,7 @@ impl Scene {
         self.draw_stars(&mut sketch);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
@@ -556,7 +563,7 @@ impl Scene {
         let hero = &world.hero;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
         let pose = self.gait.pose(hero, ride.stance);
-        if !hero.is_dead() && self.editor_camera().is_none() {
+        if !hero.is_dead() && self.editor_camera().is_none() && !self.is_plumed() {
             let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
             if !ride.has_own_shadow() || self.doze.lie > 0. {
@@ -564,8 +571,13 @@ impl Scene {
             }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
             let drawing = (&pose, &mood, &outfit);
-            let wings = Elytra::of(hero, world.has_wings());
-            let body = (&self.doze, &ride, wings);
+            let kit = Kit {
+                ride,
+                wings: Elytra::of(hero, world.has_wings()),
+                net: Net::of(hero, world.bag.selected_stack().item),
+                floats: hero.floats,
+            };
+            let body = (&self.doze, &kit);
             nap::draw(sketch, hero.position, body, self.look, drawing);
         }
         pose
@@ -942,6 +954,16 @@ impl Canvas<'_> {
     /// Фигура поверх мира, тоже в координатах кадра.
     pub(super) fn over(&mut self, shape: &Draw) {
         self.shape(shape, (0, 0), bytes);
+    }
+
+    /// Рисунок из прямоугольников и линий в окне: ни света, ни тумана там нет.
+    pub(super) fn sketch(&mut self, list: &[Draw]) {
+        for draw in list {
+            match draw {
+                Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), (0, 0)),
+                _ => self.shape(draw, (0, 0), bytes),
+            }
+        }
     }
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.

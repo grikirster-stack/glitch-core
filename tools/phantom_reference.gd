@@ -40,6 +40,16 @@ func _rewrite(path: String, swaps: Array) -> GDScript:
 	return script
 
 
+## Табло помнит, когда поставили рекорд. Секундомер у каждого запуска свой, а часы мира — одни. Канатка уже
+## стоит, и на другой код она переходит только заново.
+func _tame_scoreboard() -> void:
+	var world := root.get_node("World")
+	world.cableway.free()
+	world.cableway = _rewrite("res://scripts/world/cableway.gd",
+			[["Time.get_ticks_msec()", "int(Game.game_time * 1000.0)"]]).new()
+	world.add_child(world.cableway)
+
+
 func _hear(text: String, _color: Color) -> void:
 	for i in NEWS.size():
 		if text.contains(NEWS[i]):

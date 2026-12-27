@@ -159,6 +159,13 @@ func _under_floor(x: int, y: int) -> void:
 	var floor_rect: Rect2i = Rect2i(x - 8, y + 1, 17, 3)
 	var ore: Vector2i = Vector2i(x + 2, y + 6)
 	var was: int = World.get_tile_v(ore)
+	# На иных сидах рядом видна и своя медь: на время проверки её нет.
+	var others: Array[Vector2i] = []
+	for cx in range(x - OreGoal.SEE - 1, x + 2 * OreGoal.SEE):
+		for cy in range(y - OreGoal.SEE - 1, y + 2 * OreGoal.SEE):
+			if World.in_bounds(cx, cy) and World.get_tile(cx, cy) == IDs.T.COPPER_ORE:
+				others.append(Vector2i(cx, cy))
+				World.set_tile(cx, cy, IDs.T.STONE)
 	World.protected_rects.append(floor_rect)
 	World.set_tile(ore.x, ore.y, IDs.T.COPPER_ORE)
 	_open(ore, 1)
@@ -170,6 +177,8 @@ func _under_floor(x: int, y: int) -> void:
 	ok("обошёл пол сбоку — стрелка к ней", OreGoal.seen_at(player, IDs.I.COPPER_ORE) == World.cell_to_world(ore))
 	World.protected_rects.pop_back()
 	World.set_tile(ore.x, ore.y, was)
+	for cell in others:
+		World.set_tile(cell.x, cell.y, IDs.T.COPPER_ORE)
 	_open(ore, 0)
 
 

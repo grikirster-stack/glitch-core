@@ -188,6 +188,8 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
             world.close_bag();
         }
         "squad" => world.send_squad(int(1)),
+        "flock" => world.send_flock(int(1)),
+        "feather" => world.hero.bird = float(1),
         "clock" => world.clock.time = float(1),
         "arcs" => world.rainbow.arcs = int(1) as u8,
         "fuel" => rocket(world).fuel = float(1),

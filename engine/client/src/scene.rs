@@ -4,6 +4,7 @@
 mod aim;
 mod bag;
 mod bell;
+mod birds;
 mod cable;
 mod climb;
 mod clock;
@@ -644,7 +645,7 @@ impl Scene {
                     | Reply::Plucked(..)
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
-                    | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
+                    | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)
@@ -653,7 +654,10 @@ impl Scene {
         let won = |omen: &Omen| {
             matches!(
                 omen,
-                Omen::Dispelled { credit: true, .. } | Omen::Freed { credit: true, .. }
+                Omen::Dispelled { credit: true, .. }
+                    | Omen::Freed { credit: true, .. }
+                    | Omen::Downed { .. }
+                    | Omen::Netted { .. }
             )
         };
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
@@ -670,8 +674,9 @@ impl Scene {
     }
 
     /// Запустить салют, если есть за что: сработала салютница, вышло зелье, идёт праздник двора, город
-    /// благодарит за поручение, собран гербарий или книга рецептов. `noted` — в книге новый край.
-    fn salute(&mut self, noted: bool) {
+    /// благодарит за поручение, собран гербарий, книга рецептов или птичий альбом. `noted` — в книге
+    /// новый край, `spotted` — в альбоме новая птица.
+    fn salute(&mut self, noted: bool, spotted: bool) {
         let middle = |Cell { x, y }: Cell| center((x, y));
         for event in &self.world.events {
             match *event {
@@ -692,18 +697,19 @@ impl Scene {
             }
         }
         self.fire();
-        let known = Biome::ALL
-            .into_iter()
-            .filter(|&land| self.world.book.has(land));
-        let (known, all) = (known.count(), Biome::ALL.len());
+        let (book, album) = (self.world.book, self.world.album);
         if noted {
             let land = atlas::name(self.world.land.biome);
+            let (known, all) = (book.count(), Biome::ALL.len());
             self.announce(format!(
                 "В книге рецептов новый край: {land}, {known} из {all}"
             ));
         }
+        if spotted {
+            self.tell_of_album();
+        }
         let gathered = matches!(self.world.reply, Some(Reply::Plucked(_, Some(8))));
-        if gathered || noted && known == all {
+        if gathered || noted && book.is_full() || spotted && album.is_full() {
             let look = self.fireworks.look();
             let head = self.world.hero.position.offset(0., -hero::SIZE.y());
             self.fireworks.launch(head, look);
@@ -853,14 +859,16 @@ impl Scene {
         } else {
             self.read_input(held, press)
         };
-        let (seen, hp, book) = (self.world.bag.seen, self.world.hero.hp, self.world.book);
+        let (seen, hp) = (self.world.bag.seen, self.world.hero.hp);
+        let (book, album) = (self.world.book, self.world.album);
         // Просто поболтать с жителем — ещё не изменить мир.
         let village = |world: &GameWorld| {
             let quests = (world.favors, world.lock_quest, world.cheered);
             (quests, world.secret)
         };
         let before = village(&self.world);
-        let (land, flew) = (self.world.land.seed, self.world.hero.flying);
+        let (land, hero) = (self.world.land.seed, &self.world.hero);
+        let (flew, was_bird) = (hero.flying, hero.is_bird());
         self.world.play(input);
         if self.world.land.seed != land {
             self.walking_history = None;
@@ -868,7 +876,9 @@ impl Scene {
         }
         self.step_room();
         self.step_telescope();
-        if self.world.hero.flying != flew {
+        // Птичку поднимает и опускает перо: об этом свои слова.
+        let is_bird = was_bird || self.world.hero.is_bird();
+        if self.world.hero.flying != flew && !is_bird {
             self.flight_changed();
         }
         self.cues.append(&mut self.world.ear.cues);
@@ -918,7 +928,7 @@ impl Scene {
         }
         self.live_through();
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
-        self.salute(self.world.book != book);
+        self.salute(self.world.book != book, self.world.album != album);
         self.discover(seen);
         match self.world.reply {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {

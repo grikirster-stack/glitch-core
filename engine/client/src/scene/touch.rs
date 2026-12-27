@@ -13,7 +13,7 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     body::cell_of,
-    catalog::Place,
+    catalog::{Form, Place},
     hero::Keys,
     math::Vec2,
     paws::{Hands, REACH},
@@ -250,6 +250,8 @@ impl Scene {
     pub(super) fn has_key(&self, key: Key) -> bool {
         match key {
             Key::Fly => self.world.is_workshop(),
+            // У птички вместо лап крылья.
+            Key::Pulse | Key::Rocket if self.world.hero.is_bird() => false,
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
             Key::Rocket => self.can_launch(),
@@ -542,6 +544,7 @@ impl Scene {
                 .place
             {
                 Place::Throw(_) => "бросить",
+                Place::Wave(Form::Bird) => "лететь",
                 Place::Wave(_) => "выпить",
                 _ => "строить",
             },

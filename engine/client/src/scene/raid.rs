@@ -23,6 +23,9 @@ use std::f64::consts::TAU;
 /// Высота строки и поля вокруг них.
 const ROW: i32 = 11;
 const PAD: i32 = 4;
+/// Уже этого строку не сужаем, и на сколько точек уже пробуем.
+const NARROW: i32 = 150;
+const NARROWER: usize = 6;
 /// Стрелка: сторона её места в кадре, от середины до носа и до задних углов.
 const SIGN: i32 = 20;
 const NOSE: f64 = 10.;
@@ -47,24 +50,39 @@ impl Scene {
     }
 
     /// Плашка под часами. Ночью там свободно, а во время сигнала идёт его отсчёт, и она встаёт ниже.
+    /// Длинные слова сужает так, чтобы не задеть карточку «Сейчас», подарки и кнопки телефона, а если
+    /// рядом с карточкой не встать — уходит под неё.
     fn banner(&self, words: &str) -> (Area, Vec<String>) {
         let (middle, top) = (self.shape.size.0 / 2, self.shape.insets[1]);
-        let (bars, map) = (self.bars_area(), self.map_area());
-        let room = (middle - bars[0] - bars[2]).min(map[0] - middle) * 2 - PAD;
-        let lines = text::wrap(words, text::fit(room - 2 * PAD));
-        let wide = lines.iter().map(|line| text::width(line, 1)).max();
-        let wide = wide.unwrap_or(0) + 2 * PAD;
-        let tall = ROW * lines.len() as i32 + PAD;
+        let (bars, map, card) = (self.bars_area(), self.map_area(), self.card_area());
+        let gifts = self.gift_strip().map(|(x, y, wide)| [x, y, wide, 22]);
+        let busy = [Some(bars), Some(map), card, gifts];
+        let is_clear = |area: Area| {
+            let clear = !busy.iter().flatten().any(|&panel| crosses(area, panel));
+            clear && (!self.by_touch() || self.pad.leaves(area, |_| true))
+        };
+        let place = |y: i32, room: i32| {
+            let lines = text::wrap(words, text::fit(room - 2 * PAD));
+            let wide = lines.iter().map(|line| text::width(line, 1)).max();
+            let wide = wide.unwrap_or(0) + 2 * PAD;
+            let tall = ROW * lines.len() as i32 + PAD;
+            ([middle - wide / 2, y, wide, tall], lines)
+        };
         let low = if self.world.rainbow.hold.is_some() {
             67
         } else {
             DAY_BOTTOM + 2
         };
-        let area = [middle - wide / 2, top + low, wide, tall];
-        // Длинный совет задел бы карточку «Сейчас», и плашка встаёт под ней.
-        let card = self.card_area().filter(|&card| crosses(area, card));
-        let y = card.map_or(area[1], |[_, y, _, tall]| y + tall + 2);
-        ([area[0], y, wide, tall], lines)
+        let under = card.map(|[_, y, _, tall]| y + tall + 2);
+        let room = (middle - bars[0] - bars[2]).min(map[0] - middle) * 2 - PAD;
+        for y in [Some(top + low), under].into_iter().flatten() {
+            let widths = (NARROW..=room.max(NARROW)).rev().step_by(NARROWER);
+            let mut places = widths.map(|room| place(y, room));
+            if let Some(found) = places.find(|&(area, _)| is_clear(area)) {
+                return found;
+            }
+        }
+        place(top + low, NARROW)
     }
 
     pub(super) fn draw_raid(&self, canvas: &mut Canvas) {
@@ -171,15 +189,23 @@ mod tests {
             let (mut scene, _) = raided(scene, 10);
             let (_, lines) = scene.raid_plate().unwrap();
             assert!(lines.join(" ").ends_with(", цель — база"));
-            for hold in [None, Some(30.)] {
-                scene.world.rainbow.hold = hold;
-                let (area, lines) = scene.banner(longest);
-                assert!(lines.len() <= 4, "{lines:?}");
-                let mut panels = vec![scene.bars_area(), scene.map_area(), scene.clock_area()];
-                panels.extend(scene.card_area());
-                let clear = !panels.iter().any(|&panel| crosses(area, panel));
-                assert!(clear, "{:?}: {area:?}, {panels:?}", scene.shape);
-                assert!(scene.pad.leaves(area, |_| true), "{:?}", scene.shape);
+            scene.world.gifts.waits = true;
+            let mut wide = scene.now.card.clone().unwrap();
+            wide.text = "Очень длинное дело, которому на карточке не хватает места".into();
+            for card in [None, scene.now.card.clone(), Some(wide)] {
+                scene.now.card = card;
+                for hold in [None, Some(30.)] {
+                    scene.world.rainbow.hold = hold;
+                    let (area, lines) = scene.banner(longest);
+                    let shape = scene.shape;
+                    assert!(lines.len() <= 4, "{shape:?}: {lines:?}");
+                    let mut panels = vec![scene.bars_area(), scene.map_area(), scene.clock_area()];
+                    panels.extend(scene.card_area());
+                    panels.extend(scene.gift_strip().map(|(x, y, wide)| [x, y, wide, 22]));
+                    let clear = !panels.iter().any(|&panel| crosses(area, panel));
+                    assert!(clear, "{shape:?}: {area:?}, {panels:?}");
+                    assert!(scene.pad.leaves(area, |_| true), "{shape:?}: {area:?}");
+                }
             }
         }
     }

@@ -120,7 +120,7 @@ impl Rod {
         self.cast == Cast::Idle && self.has_pond() && self.fish < 1
     }
 
-    fn has_pond(&self) -> bool {
+    pub(super) fn has_pond(&self) -> bool {
         self.water != (0, 0) && self.cap > 0
     }
 

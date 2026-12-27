@@ -14,9 +14,8 @@ const CATS := 3
 func _run() -> void:
 	_prepare()
 	var journal: GDScript = load("res://scripts/ui/journal_panel.gd")
-	# Задачек заводного котика и птичьего альбома в ядре ещё нет.
-	for part: String in ["clockwork_task_lines", "bird_album_lines"]:
-		journal.source_code = journal.source_code.replace("out.append_array(%s(id))" % part, "pass")
+	# Задачек заводного котика в ядре ещё нет.
+	journal.source_code = journal.source_code.replace("out.append_array(clockwork_task_lines(id))", "pass")
 	journal.reload(true)   # окно журнала у игры уже есть
 	var page: Control = journal.new()
 	var ui: Node = root.get_node("UI")
@@ -29,7 +28,7 @@ func _run() -> void:
 		if not _open(file):
 			return
 		ui.player = _hero
-		var case := {"file": file, "book": _open_book(), "cards": []}
+		var case := {"file": file, "book": _open_book(), "album": _open_album(), "cards": []}
 		for id: int in notes.collection():
 			var lines: Array = page.find_lines(id).map(func(line: Array) -> Array: return [line[0], _tone(journal, line)])
 			case["cards"].append([id, page._find_place(id), lines])
@@ -37,6 +36,21 @@ func _run() -> void:
 	page.free()
 	print("Карточки находок — %d котиков по %d вещей" % [cases.size(), notes.collection().size()])
 	_finish(FINDS_OUTPUT, {"cats": cases})
+
+
+## Птичий альбом этого котика: у первого он полон, у остальных какой придётся. Настоящий лежит в профиле.
+func _open_album() -> int:
+	var Album: GDScript = load("res://scripts/core/bird_album.gd")
+	Album.forget()
+	Album._load()
+	Album._known = {}
+	var lands: Array = Album.lands()
+	var mask := 0
+	for i in lands.size():
+		if _hero.inv.seen_items.size() % 5 == 0 or _rng.randi_range(0, 1) == 0:
+			Album._known[lands[i]] = true
+			mask |= 1 << i
+	return mask
 
 
 ## О чём строка — номер `FindTone` ядра, а у полоски значков — 6. Цвет имени нигде больше не повторяется,
