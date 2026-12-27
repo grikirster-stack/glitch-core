@@ -449,6 +449,9 @@ impl GameWorld {
         if !core::mem::replace(&mut self.is_giant_called, true) {
             let home = self.giant_home();
             self.giant = home.map(|home| Giant::new(home, self.land.seed));
+            if self.giant.is_some() {
+                self.squad.enroll();
+            }
         }
     }
 

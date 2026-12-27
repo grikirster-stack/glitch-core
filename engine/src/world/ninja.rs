@@ -112,7 +112,7 @@ pub(super) struct Squad {
     /// Ночь какой смены уже разыграна и в какую отряд приходил в последний раз.
     night: i64,
     came: i64,
-    /// Номер следующего ниндзя.
+    /// Номер следующего моба.
     next: u32,
 }
 
@@ -127,6 +127,13 @@ impl Default for Squad {
 }
 
 impl Squad {
+    /// Номер нового моба. У ниндзя и Большого Мура нумерация одна, а от номера у ниндзя свой танец.
+    pub fn enroll(&mut self) -> u32 {
+        let number = self.next;
+        self.next = number % 0xFFFF + 1;
+        number
+    }
+
     /// Котик улетел в другой край: отряды туда ещё не приходили, а номера у игры одни на все края.
     pub fn move_on(&self) -> Self {
         Self {
@@ -502,9 +509,7 @@ impl GameWorld {
     }
 
     fn enlist(&mut self, seed: u32, roofs: bool) -> Ninja {
-        let ninja = Ninja::new(self.squad.next, seed, roofs);
-        self.squad.next = self.squad.next % 0xFFFF + 1;
-        ninja
+        Ninja::new(self.squad.enroll(), seed, roofs)
     }
 
     /// Ниндзя встаёт на землю в столбце `x` возле высоты `y`, если там есть где встать.
