@@ -178,6 +178,7 @@ pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
 pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
     let kind = |i: usize| world.buildings[i].kind;
     match target.deed {
+        Deed::Bell => Some("позвонить в колокольчик"),
         Deed::Grave if has_flower(world) => Some("положить цветок"),
         Deed::Grave => Some("прочитать"),
         Deed::Open if world.building_at(target.cell).map(kind) == Some(Machine::CatBed) => {
@@ -356,7 +357,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Statue(i, outcome) => world.statue_words(i, outcome),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
-        Reply::Read(..) => String::new(),
+        Reply::Read(..) | Reply::Rang => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

@@ -1,12 +1,13 @@
 //! Что где стоит и в каком слое, как узлы в сцене игры.
 
-use super::{bell, lift, mast, sign, signpost, Fountain, Skeleton};
+use super::{lift, mast, sign, signpost, Fountain, Skeleton, Swing};
 use crate::{
     art::{Atlas, SIZE},
     canvas::{Canvas, Rect},
     houses::{lamp_post, well_lid, Facade, Moment},
     math::Vec2,
     worldgen::{Cell, Sign, World},
+    yard::bell_pos,
     yard_sign::{boards, position, Board},
 };
 use alloc::{borrow::ToOwned, format, vec::Vec};
@@ -54,9 +55,6 @@ fn signs(land: &World) -> Vec<Sign> {
     });
     ruins.chain(land.signs.iter().cloned()).collect()
 }
-
-/// Столбец колокольчика относительно лагеря.
-const BELL: i32 = -1;
 
 /// Левый верхний угол клетки.
 fn corner(cell: Cell) -> Vec2 {
@@ -111,7 +109,7 @@ fn things(land: &World, signs: &[Sign]) -> Vec<(Thing, Vec2)> {
     }
     if land.has_yard {
         list.push((Thing::Signpost, position(land.camp)));
-        list.push((Thing::Bell, stand(land.camp.x + BELL, land.camp.y + 1)));
+        list.push((Thing::Bell, bell_pos(land.camp)));
     }
     list
 }
@@ -122,6 +120,7 @@ pub struct Street {
     pub signs: Vec<Sign>,
     pub volcano_sign: Option<usize>,
     pub boards: Vec<Board>,
+    pub swing: Swing,
     facades: Vec<Facade>,
     fountain: Fountain,
     skeleton: Skeleton,
@@ -139,6 +138,7 @@ impl Street {
                 .map(|i| signs.len() - land.signs.len() + i),
             signs,
             boards: boards(land),
+            swing: Swing::default(),
             facades: land.houses.iter().map(|lot| facade(&lot.house)).collect(),
             fountain: Fountain::new(),
             skeleton: Skeleton::new(),
@@ -161,7 +161,7 @@ impl Street {
             Thing::Sign(_) => Rect::new(-7., -9., 14., 17.),
             Thing::Fountain => tower(24., 50.),
             Thing::Signpost => tower(15., 23.),
-            Thing::Bell => tower(11., 18.),
+            Thing::Bell => tower(14., 18.),
         }
     }
 
@@ -208,7 +208,7 @@ impl Street {
                 // Цветы загаданных желаний придут вместе с желаниями.
                 Thing::Fountain => self.fountain.draw(canvas, moment.time, 0),
                 Thing::Signpost => signpost(canvas, &self.boards),
-                Thing::Bell => bell(canvas),
+                Thing::Bell => self.swing.draw(canvas),
             }
         }
         canvas.move_to(Vec2::default());

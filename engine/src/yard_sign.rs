@@ -6,7 +6,6 @@ use crate::{
     canvas::Rect,
     catalog::Rgba,
     math::{move_toward, Vec2},
-    world::GameWorld,
     worldgen::{Cell, Lake, Place, World},
 };
 use alloc::{format, string::String, vec::Vec};
@@ -27,9 +26,7 @@ pub fn position(camp: Cell) -> Vec2 {
     )
 }
 
-pub fn visible(world: &GameWorld) -> bool {
-    world.land.has_yard && world.yard_stands()
-}
+pub use crate::yard::visible;
 
 /// Готовая строка над дощечкой и направление её острия.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
