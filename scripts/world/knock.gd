@@ -284,6 +284,13 @@ func diary_cell() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## «Звоночки» прочли, а глав в журнале ещё не все: каждый непрочитанный терминал дома отдаст новую, и конверт
+## прыгает над ним, как над письмами в чужих краях (LetterMarks).
+func diary_goes_on() -> bool:
+	return state >= St.CALLED and enabled() and Tech.is_chapter_read(DIARY) \
+			and Tech.chapters_read() < Lore.chapter_count()
+
+
 ## Лежит ли под колокольчиком подарок (YardBell рисует его).
 func gift_waits() -> bool:
 	return state == St.GIFT and enabled()

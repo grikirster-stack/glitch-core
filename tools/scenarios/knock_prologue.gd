@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * E у колокольчика — ответ: стучи в любом ритме, а замолчал — снизу повторяют удар в удар и в первый
 ##    раз добавляют свой позывной; пока снизу отвечают, E не перебивает; днём внизу спят;
 ##  * с первого стука над терминалом лагеря, где про него написано, прыгает конверт; снизу ответили — Пушок и
-##    карточка посылают туда, а глава открывается на листке; прочли — конверта нет, карточка молчит;
+##    карточка посылают туда, а глава открывается на листке; прочли — карточка молчит, а конверты прыгают над
+##    остальными терминалами, пока в журнале нет всех глав;
 ##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание;
 ##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
 ##  * карточка ведёт дальше: посади → горелка → уголь → поверни → росток растёт → спроси в Мурграде;
@@ -482,7 +483,13 @@ func _read_diary() -> void:
 	ok("E у терминала — глава «Звоночки» на листке прямо над ним", read and marks.paper.visible
 			and marks.paper.title == "Глава 2. Звоночки" and said == Lore.chapter(Knock.DIARY)
 			and said.contains("две короткие"), "%s: %s" % [marks.paper.title, marks.paper.text])
-	ok("конверта больше нет", _marks().cells.is_empty() and Game.knock.diary_cell() == Vector2i(-1, -1))
+	ok("прочли — конверт отсюда ушёл и прыгает над каждой главой, которой в журнале ещё нет",
+			Game.knock.diary_cell() == Vector2i(-1, -1) and World.terminals.size() > 1 and not World.terminals.has(at)
+			and _marks().cells == World.terminals, "%s из %s" % [_marks().cells, World.terminals])
+	var pages: Array = Tech.read_chapters.duplicate()
+	Tech.read_chapters = range(Lore.chapter_count())
+	ok("в журнале весь дневник — конвертов дома нет", _marks().cells.is_empty(), str(_marks().cells))
+	Tech.read_chapters = pages
 	marks._sheets.clear()
 	marks.paper.close()
 
