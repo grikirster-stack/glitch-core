@@ -20,7 +20,7 @@ func run_host() -> void:
 	if p0 == null or p1 == null:
 		finish()
 		return
-	var sx: int = clampi(World.world_to_cell(World.spawn_point).x + 30, 20, World.W - 60)
+	var sx: int = clampi(flat_cell().x, 20, World.W - 60)   # на суше: в озере котик с ног не валится
 	player.global_position = surface_stand(sx - 6)
 	player.vel = Vector2.ZERO
 	ok("клиент 0 переставлен", await teleport_proxy(p0, surface_stand(sx)))
