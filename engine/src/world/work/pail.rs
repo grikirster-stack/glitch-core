@@ -137,7 +137,7 @@ impl Pail {
         }
     }
 
-    fn take(&mut self, count: i32) -> bool {
+    pub(super) fn take(&mut self, count: i32) -> bool {
         let has = count > 0 && self.fish >= count;
         if has {
             self.fish -= count;

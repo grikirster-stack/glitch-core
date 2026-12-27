@@ -249,6 +249,11 @@ impl Mail {
         known.find_map(|(name, count)| (name == land.id()).then_some(*count))
     }
 
+    /// Улетала ли в этот край хоть одна посылка.
+    pub(super) fn has_sent(&self, land: Biome) -> bool {
+        self.trust(land).is_some_and(|count| count > 0)
+    }
+
     /// Посылка краю улетела. Возвращает, была ли она первой.
     fn note_parcel(&mut self, land: Biome) -> bool {
         match self.trust.iter_mut().find(|(name, _)| name == land.id()) {

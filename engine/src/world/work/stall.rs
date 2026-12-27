@@ -104,13 +104,13 @@ pub struct Stall {
     pub hearts: i64,
     pub streak: i64,
     pub forecast: Vec<Item>,
-    has_chest: bool,
+    pub(super) has_chest: bool,
     /// Хозяин далеко: торгует только продавец.
     remote: bool,
     /// Хозяин не у прилавка: приходят только те, чей заказ уже лежит в сундуках.
     away: bool,
     /// Очередь пуста, а оставшихся встречать некому.
-    calls: bool,
+    pub(super) calls: bool,
     /// На какую смену и о каком покупателе хозяину уже сказали.
     told: Option<(i64, usize)>,
     pub lane: Lane,

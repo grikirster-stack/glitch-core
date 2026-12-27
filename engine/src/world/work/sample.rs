@@ -6,7 +6,7 @@ use crate::{catalog::Item, inventory::Stack, sound::Sound};
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
 /// «песок × 2» или «медный слиток × 2 и стекло»: последнее через «и».
-fn listed(mut names: Vec<String>) -> String {
+pub(super) fn listed(mut names: Vec<String>) -> String {
     let last = names.pop().unwrap_or_default();
     if names.is_empty() {
         last
@@ -24,6 +24,14 @@ impl GameWorld {
     pub(super) fn item_words(&self, items: &[Item]) -> String {
         let names = items.iter().map(|&item| self.item_word(item));
         names.collect::<Vec<_>>().join(", ")
+    }
+
+    /// «Яблоко, Уголь и Стекло».
+    pub(super) fn item_titles(&self, items: &[Item]) -> String {
+        let names = items
+            .iter()
+            .map(|&item| self.catalog.item_name(item).to_owned());
+        listed(names.collect())
     }
 
     /// Из чего делают образец.

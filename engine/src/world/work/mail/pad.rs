@@ -99,10 +99,14 @@ impl Pad {
         self.owner.is_some_and(is_fair_neighbor)
     }
 
+    /// Летает ли с неё ракета: запасная и ничья площадки закрыты.
+    pub(in crate::world::work) fn is_open(&self) -> bool {
+        matches!(self.service, Service::Works | Service::NoChest)
+    }
+
     /// Рыбки в ящике ждут этого котика: кнопка «забрать» площадку не снимет.
     pub fn has_fish(&self) -> bool {
-        let works = matches!(self.service, Service::Works | Service::NoChest);
-        self.till > 0 && works && self.owner == Some(SELF)
+        self.till > 0 && self.is_open() && self.owner == Some(SELF)
     }
 
     /// Площадка в числах: по ним её сверяют с игрой.

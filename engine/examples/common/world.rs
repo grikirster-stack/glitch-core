@@ -16,7 +16,7 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::WIDTH,
     world::{
-        work::{Cast, Job, Order},
+        work::{Cast, Deal, Job, Order},
         Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
@@ -251,6 +251,17 @@ fn answer(act: &[Variant], at: usize, said: &str) {
     assert_eq!(act[at].as_str(), Some(said), "ответ на {:?}", &act[..at]);
 }
 
+/// Нажать строку-кнопку доски. Что игра ответила, лежит с места `at`: вышло ли и какими словами.
+fn buy(world: &mut GameWorld, deal: Deal, act: &[Variant], at: usize) {
+    let (is_done, words) = match world.make_deal(deal) {
+        None => (false, String::new()),
+        Some(Ok(words)) => (true, words),
+        Some(Err(words)) => (false, words),
+    };
+    assert_eq!(act[at].as_int(), Some(is_done.into()), "{words}, {act:?}");
+    answer(act, at + 1, &words);
+}
+
 /// Из чего она предлагала выбрать.
 fn offer(act: &[Variant], at: usize, choices: &[Item]) {
     let godot = act[at].as_array().unwrap().iter();
@@ -426,6 +437,17 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             }
         }
         "press" => world.flip(number(1) as usize),
+        "fish" => {
+            let Work::Pail(pail) = &mut world.buildings[number(1) as usize].work else {
+                panic!("не копилка: {act:?}");
+            };
+            pail.fish = number(2) as i32;
+        }
+        "feast" => buy(world, Deal::Feast, act, 1),
+        "teach" => {
+            let [name, stars] = [number(1) & 15, number(1) >> 4].map(|part| part as u8);
+            buy(world, Deal::Lesson { name, stars }, act, 2);
+        }
         "drop" => {
             let (item, count) = (Item(number(1) as u16), number(2) as u32);
             world.drops.toss(Stack::new(item, count), place(3));
