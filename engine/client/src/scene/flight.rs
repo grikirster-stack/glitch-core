@@ -37,6 +37,8 @@ impl Scene {
         self.now = Default::default();
         self.paper = None;
         self.sparks = Sparks::new(0);
+        self.petals.clear();
+        self.squirrels.clear();
         self.fireworks = Fireworks::new(0);
         self.fog = Fog::default();
         self.fog.step(&self.world, 0.);

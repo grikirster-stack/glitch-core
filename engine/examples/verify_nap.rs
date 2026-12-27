@@ -1,13 +1,18 @@
-//! Сверка рисунка сонного котика и лыжника с Godot по свежей выгрузке tools/nap_reference.gd.
+//! Сверка рисунка котика со всем, что при нём, и ночных птиц с Godot по свежей выгрузке
+//! tools/nap_reference.gd.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
+    bird::{self, Plumage},
     canvas::Canvas,
     cat::{Look, Mood, Outfit, Pose},
-    catalog::{Catalog, Item},
+    catalog::{Catalog, Item, Rgba},
+    elytra::Elytra,
+    hero::Hero,
     math::Vec2,
-    nap::{self, Doze},
+    nap::{self, Doze, Kit},
+    props::Net,
     skis::{Ride, Stand},
     terrain::Biome,
 };
@@ -20,7 +25,7 @@ fn main() {
     recording.slack = SLACK;
     let mut canvas = Canvas::default();
     let catalog = Catalog::new(Biome::Snow);
-    let (mut commands, mut rides) = (0, 0);
+    let (mut commands, mut rides, mut flights) = (0, 0, 0);
     let count = recording.u16();
     for _ in 0..count {
         let outfit = Outfit::of(Biome::ALL[usize::from(recording.u8())]);
@@ -30,6 +35,18 @@ fn main() {
         let gear = Item(recording.u16()).ski_gear();
         let down = i32::from(recording.u8()) - 1;
         let trick = recording.f64();
+        let (wings, pitch) = (recording.u8(), recording.f64());
+        let wings = match wings {
+            0 => None,
+            1 => Some(Elytra::Folded),
+            _ => Some(Elytra::Open(pitch)),
+        };
+        flights += usize::from(wings.is_some());
+        let mut hero = Hero::new(Vec2::default());
+        let held = Item(recording.u16());
+        hero.claws = recording.f64();
+        let net = Net::of(&hero, held);
+        let floats = recording.u8() == 1;
         let facing = if right { 1 } else { -1 };
         let stand = Stand {
             gear,
@@ -66,11 +83,44 @@ fn main() {
         assert_eq!(shadow, f64::from(recording.f32()), "{doze:?} {stand:?}");
         canvas.clear();
         let drawing = (&pose, &mood, &outfit);
-        nap::draw(&mut canvas, Vec2::default(), (&doze, &ride), look, drawing);
-        commands += recording.check(&canvas, (doze, stand, look, drawing));
+        let kit = Kit {
+            ride,
+            wings,
+            net,
+            floats,
+        };
+        nap::draw(&mut canvas, Vec2::default(), (&doze, &kit), look, drawing);
+        commands += recording.check(&canvas, (doze, stand, kit, look, drawing));
     }
+    let birds = check_birds(&mut recording);
     recording.finish();
     println!(
-        "Godot и Rust совпали. Котиков {count}, из них едут {rides}, команд рисования {commands}"
+        "Godot и Rust совпали. Котиков {count}, из них едут {rides}, с элитрами {flights}, птиц \
+         {birds}, команд рисования {commands}"
     );
+}
+
+fn check_birds(recording: &mut Recording) -> u16 {
+    let count = recording.u16();
+    let mut canvas = Canvas::default();
+    for _ in 0..count {
+        let [land, kind, right, hurt, dives, zoom] = recording.bytes();
+        let (land, coat) = (Biome::ALL[usize::from(land)], Look(recording.u16()).fur());
+        let plumage = match kind {
+            0 => Plumage::of(land),
+            1 => Plumage::of_cat(land, coat),
+            _ => Plumage::shade(land, Rgba::rgb(0., 0., 0.).alpha(0.55)),
+        };
+        let pose = bird::Pose {
+            facing: if right == 1 { 1 } else { -1 },
+            flap: recording.f64(),
+            dives: dives == 1,
+            hurt: hurt == 1,
+        };
+        let [x, y] = std::array::from_fn(|_| recording.f32());
+        canvas.clear();
+        plumage.draw(&mut canvas, Vec2 { x, y }, &pose, zoom.into());
+        recording.check(&canvas, (land, plumage, pose, zoom));
+    }
+    count
 }

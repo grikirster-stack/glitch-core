@@ -431,7 +431,7 @@ const FRAGMENTS: Array = [
 	"Копать тяжело — съешь вишню. Совсем тяжело — ложись спать: сонный котик копает медленно.",
 	"Радужный кот любит, когда в ядре горят все цвета. Тогда он выходит погулять.",
 	# Хозяйство (docs/workers.md): записки-подсказки про помощников, рыбу, почту и ночных теней.
-	"Ночью приходят котики в масках. Отбей звёздочку обратно — и котик останется помогать.",
+	"Ночью приходят котики в масках: заигрались во сне и забыли, как их зовут. Отбей звёздочку — вспомнят и останутся помогать.",
 	"Тень утащила рыбку из копилки. Звякнули колокольчиком — бросила и убежала. Не злая!",
 	"Червяк любит шишки. Три шишки — и он наш: носит уголь из-под земли, пока мы спим.",
 	"Всю рыбу в озере не лови. Оставишь половину — завтра будет столько же.",
@@ -625,10 +625,13 @@ func _named(places: Dictionary, kind: String, i: int) -> String:
 ## Письмо этого края: 0 — Снег … 6 — Костяной край. −1 — писем тут нет: дома, в мире со своим файлом, в
 ## главе кампании, в мастерской и там, где игра началась не в Мурграде (край дня, ADR-023).
 func letter_land() -> int:
-	if WorldPack.active() or Game.in_mission() or Game.creative or Game.voyage == null \
-			or not Game.voyage.visited.has(Biomes.MEADOW):
-		return -1
-	return SevenLetters.index_of(World.biome)
+	return SevenLetters.index_of(World.biome) if letters_on() else -1
+
+
+## Есть ли письма в этой игре.
+func letters_on() -> bool:
+	return not WorldPack.active() and not Game.in_mission() and not Game.creative and Game.voyage != null \
+			and Game.voyage.visited.has(Biomes.MEADOW)
 
 
 ## Кто из семёрки искал в краю письма land (словарь из `crew`).
@@ -663,6 +666,13 @@ func letter_twin(land: int) -> String:
 func letter_hint(land: int) -> String:
 	var who: Dictionary = letter_author(land)
 	return _render(Tr.s(SevenLetters.HINT), _make_ctx(who, who))
+
+
+## Строка об облёте планеты (Tech.lap_letter): над каким краем залетело письмо land и кто его написал.
+func lap_hint(land: int) -> String:
+	var who: Dictionary = letter_author(land)
+	var here: String = Tr.s(Biomes.name_of(SevenLetters.LANDS[land]))
+	return _render(Tr.s(SevenLetters.LAP).replace("{край}", here), _make_ctx(who, who))
 
 
 ## Шаблон письма land: автор — кто искал здесь, «герой» — автор письма следующего края.

@@ -6,7 +6,6 @@ mod sounds;
 use mur_glitch_core::{
     beams::Device,
     body::center,
-    brew::Book,
     catalog::{Item, Machine, Tile},
     godot::Variant,
     hero::Traits,
@@ -15,7 +14,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::{Event, Hands, Land, Paws},
     skills::Skills,
-    terrain::WIDTH,
+    terrain::{Lands, WIDTH},
     world::{
         Denial, GameWorld, Key, Player, PressState, RainbowEvent, Reply, Taken, Tap, Work, STEP,
     },
@@ -47,7 +46,7 @@ fn main() {
         // Рюкзак в этой выгрузке открыт весь.
         world.bag.set_open(Inventory::SIZE);
         pack(&mut world.bag, case.get("bag").unwrap());
-        world.book = Book(case.int("book", 0) as u8);
+        world.book = Lands(case.int("book", 0) as u8);
         for (count, step) in case.list("steps").iter().enumerate() {
             let action = step.get("act").unwrap();
             world.ear.cues.clear();

@@ -3,7 +3,7 @@
 //! даёт взамен то, что в городе делают. Прочитать — у доски, сдать — у стола с печатью. Вечером того же
 //! дня над ратушей салют. А на карнизе её башни, куда можно только прилететь, спрятаны рыбки.
 
-use super::{clock::STEP, GameWorld};
+use super::{clock::STEP, work::Tone, Firework, GameWorld};
 use crate::{
     catalog::Item,
     godot::Variant,
@@ -14,7 +14,7 @@ use crate::{
     sound::Sound,
     worldgen::{house::Kind, Lot},
 };
-use alloc::{borrow::ToOwned, format, string::String};
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
 /// Поручение города на сегодня.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -156,6 +156,27 @@ impl GameWorld {
         Some(self.pack_words(item, count))
     }
 
+    /// О поручениях в карточке мира: что просит город и сколько для него уже сделали.
+    pub(super) fn city_card(&self) -> Vec<(Tone, String)> {
+        if self.errand().is_none() {
+            return Vec::new();
+        }
+        let today = match self.wanted() {
+            Some(ask) => {
+                let words = format!("Поручение города: {ask} — к столу с печатью в ратуше");
+                (Tone::Gold, words)
+            }
+            None => (Tone::Works, "Поручение города выполнено".into()),
+        };
+        let count = self.city.count;
+        let rank = RANKS.iter().rfind(|(from, _)| *from <= count);
+        let done = rank.map(|(_, rank)| {
+            let words = format!("Поручений города выполнено: {count} — {rank}");
+            (Tone::Works, words)
+        });
+        [today].into_iter().chain(done).collect()
+    }
+
     /// Листок с поручением на доске.
     pub(super) fn errand_words(&self, errand: Errand) -> String {
         if errand.is_done {
@@ -245,7 +266,8 @@ impl GameWorld {
 
     /// Ракета салюта взлетает из точки `at`. Сид выбирает цвета и узор (`Game.firework`).
     pub(super) fn firework(&mut self, at: Vec2, look: i64, pitch: f64) {
-        self.rockets.push((at, look & 0xFF));
+        let look = Some(look & 0xFF);
+        self.fireworks.push(Firework::Salute { at, look });
         self.hear_from(at, Sound::FireworkWhoosh, -6.0, pitch);
     }
 

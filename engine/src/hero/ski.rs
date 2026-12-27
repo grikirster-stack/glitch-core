@@ -167,6 +167,11 @@ impl Hero {
         self.rider.climb_left = (self.rider.climb_left - dt).max(0.);
     }
 
+    /// Сошёл с санок: в полёте птичкой они ни при чём.
+    pub(super) fn step_off(&mut self) {
+        (self.gear, self.rider.soars) = (None, false);
+    }
+
     /// Трамплин подбросил вверх с такой скоростью.
     pub(super) fn launch(&mut self, up: f64) {
         self.velocity.y = self.velocity.y().min(-up) as f32;
@@ -229,14 +234,16 @@ impl Hero {
             (self.rider.leap, self.rider.top) = (None, 0.);
             return;
         }
-        if !self.on_ground {
+        let glides = self.glide.is_some();
+        if !self.on_ground && !glides {
             let (_, time) = self.rider.leap.get_or_insert((x, 0.));
             *time += dt;
             self.rider.top = self.rider.top.max(speed);
             return;
         }
-        (self.feats.leapt, self.rider.leap) = (leap, None);
-        if self.is_on_snow(space) {
+        // Раскрыл крылья — это уже полёт, а не прыжок: на табло он не попадёт.
+        (self.feats.leapt, self.rider.leap) = (leap.filter(|_| !glides), None);
+        if self.on_ground && self.is_on_snow(space) {
             self.rider.top = self.rider.top.max(speed);
         }
         if speed < STOPS && self.rider.top >= RUN_MIN_SPEED {
@@ -246,7 +253,8 @@ impl Hero {
 
     /// На чём котик едет в конце шага: в лапе снаряжение, а под ним снег — или он прыгнул со снега.
     pub(super) fn mount(&mut self, space: &Space, gear: Option<Item>) -> Option<Item> {
-        let is_free = self.nap.is_none() && self.ride.is_none() && !self.flying;
+        let flies = self.flying || self.glide.is_some();
+        let is_free = self.nap.is_none() && self.ride.is_none() && !flies;
         let gear = gear.filter(|_| is_free && !self.in_tile(space, Tile::WATER))?;
         let foot = self.position.offset(0., SIZE.y() * 0.5);
         if self.is_on_snow(space) {

@@ -22,14 +22,16 @@ use mur_glitch_core::{
     cat::{Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
+    elytra::Elytra,
     flora::{self, Flora},
     fog, glow, graves, hero,
     inventory::Stack,
     machines::{self, marks, Album, Pen},
     math::Vec2,
-    nap,
+    nap::{self, Kit},
     night::Shadow,
     pixels::Image,
+    props::Net,
     shades, shadow,
     skis::{Ride, Stand},
     sky::Hour,
@@ -172,7 +174,145 @@ impl Gallery {
     }
 }
 
+#[test]
+fn petals_follow_frames_and_freeze_on_pause() {
+    use mur_glitch_core::worldgen::PlantKind;
+
+    let dir = std::env::temp_dir().join(format!("mur-petals-{}", std::process::id()));
+    let mut app = crate::App::open(&dir).unwrap();
+    let mut scene = super::tests::terrace();
+    let root = scene.world.hero.position.offset(24., 11.);
+    let tree = &mut scene.world.plants[0];
+    tree.kind = PlantKind::Sakura;
+    tree.root = root;
+    tree.fruit = 5;
+    app.scene = Some(Box::new(scene));
+    app.advance(100);
+    let scene = app.scene.as_mut().unwrap();
+    assert_eq!(scene.petals[0].time(), 0.1);
+    scene.world.plants[0].fruit = 3;
+    app.advance(5); // Новый кадр без шага физики.
+    let scene = app.scene.as_mut().unwrap();
+    let mut expected = canvas::Canvas::default();
+    expected.move_to(root);
+    scene.petals[0].draw(&mut expected);
+    assert!(expected.list.len() >= 18);
+    let drawn = |scene: &Scene| {
+        scene
+            .sketch
+            .list
+            .windows(expected.list.len())
+            .any(|part| part == expected.list)
+    };
+    assert!(drawn(scene));
+    scene.open_pause();
+    app.advance(250);
+    let scene = app.scene.as_mut().unwrap();
+    scene.settle();
+    assert!(drawn(scene));
+    assert_eq!(scene.petals[0].time(), 0.1 + 0.005);
+    scene.arrive();
+    assert!(scene.petals.is_empty());
+}
+
+#[test]
+fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
+    use mur_glitch_core::worldgen::PlantKind;
+    let mut scene = super::tests::terrace();
+    scene.world.land.biome = Biome::Forest;
+    let root = scene.world.hero.position.offset(24., 11.);
+    let tree = &mut scene.world.plants[1];
+    tree.kind = PlantKind::Spruce;
+    tree.root = root;
+    tree.fruit = 0;
+    tree.alive = true;
+    tree.born = -1.;
+    let slot = scene.world.bag.selected;
+    scene.world.bag.slots[slot] = Stack::new(Item::SEED_SPRUCE, 1);
+    scene.step_plants(0.1);
+    let mut squirrel = flora::Squirrel::new(1);
+    squirrel.step(0.1, Some(scene.world.hero.position - root), true, 0.1);
+    let mut expected = canvas::Canvas::default();
+    expected.move_to(root);
+    squirrel.draw(&mut expected, 0.);
+    let drawn = |scene: &Scene| {
+        scene
+            .sketch
+            .list
+            .windows(expected.list.len())
+            .any(|part| part == expected.list)
+    };
+    scene.settle();
+    assert!(drawn(&scene));
+    scene.settle();
+    assert!(drawn(&scene));
+    scene.world.plants[1].alive = false;
+    scene.step_plants(0.1);
+    scene.settle();
+    assert!(!drawn(&scene));
+    // Отмена ластика. Без шишки в лапе белка побежит с ветки к макушке.
+    // Если забыть её место, она сразу окажется наверху.
+    scene.world.bag.slots[slot] = Stack::EMPTY;
+    scene.world.plants[1].alive = true;
+    scene.step_plants(0.1);
+    scene.settle();
+    squirrel.step(
+        scene.petals[1].time(),
+        Some(scene.world.hero.position - root),
+        false,
+        0.1,
+    );
+    expected.clear();
+    expected.move_to(root);
+    squirrel.draw(&mut expected, 0.);
+    assert!(scene
+        .sketch
+        .list
+        .windows(expected.list.len())
+        .any(|part| part == expected.list));
+    scene.arrive();
+    assert!(scene.squirrels.is_empty());
+}
+
 impl Scene {
+    /// Как Plant._process, раз за кадр после физики. Перерисовка при смене
+    /// размера окна сама по себе не должна двигать лепестки.
+    pub fn step_plants(&mut self, dt: f64) {
+        let world = &self.world;
+        let camera = self.editor_camera();
+        let eye = camera.map_or(world.hero.position, |camera| camera.center());
+        // В обзоре котик спрятан над картой. Белка не пугается пролетающей камеры.
+        let hero = camera.is_none().then_some(world.hero.position);
+        let cone = world.offers_cone();
+        let view = self.frame().grow(64.); // OnScreen.MARGIN
+        let drawn = Rect::new(-160., -260., 320., 290.); // Plant.DRAWN
+        self.petals.truncate(world.plants.len());
+        self.petals
+            .extend((self.petals.len()..world.plants.len()).map(flora::Petals::new));
+        for (number, (petals, plant)) in self.petals.iter_mut().zip(&world.plants).enumerate() {
+            let before = petals.time();
+            petals.step(
+                &self.gallery.flora,
+                plant,
+                world.land.biome,
+                world.clock.seconds,
+                eye,
+                dt,
+            );
+            // Лепестки продолжают падать за экраном, белка двигается только в _draw.
+            if before != petals.time()
+                && world.has_squirrel(number)
+                && view.intersects(drawn.moved(plant.root))
+            {
+                let squirrel = self
+                    .squirrels
+                    .entry(number)
+                    .or_insert_with(|| flora::Squirrel::new(number));
+                squirrel.step(petals.time(), hero.map(|at| at - plant.root), cone, dt);
+            }
+        }
+    }
+
     /// Готовит кадр: уровни воды складываются в гладь, растения, лианы, котик и тень —
     /// в список команд. Зовём раз на кадр, сколько бы шагов ни прошло.
     pub fn settle(&mut self) {
@@ -222,6 +362,7 @@ impl Scene {
             let (x, y) = cell_of(root.offset(0., 1.));
             let ground = shadow::ground(&space, x, y, 3)
                 .map_or((0., 0.), |(start, end)| (from(start), from(end)));
+            let petals = self.petals.get(number);
             let look = flora::Plant {
                 kind: plant.kind,
                 dna: plant.dna,
@@ -230,12 +371,22 @@ impl Scene {
                 stage: plant.stage(time),
                 fruit: plant.fruit.into(),
                 ground,
-                sway: ((time * 30.).sin() * plant.shake * 3.).round(),
+                sway: petals.map_or(0., flora::Petals::sway),
                 floats: plant.floats(),
-                time,
+                time: petals.map_or(0., flora::Petals::time),
             };
             sketch.move_to(root);
             self.gallery.flora.draw(&mut sketch, &look);
+            if let Some(squirrel) = self
+                .squirrels
+                .get(&number)
+                .filter(|_| world.has_squirrel(number))
+            {
+                squirrel.draw(&mut sketch, look.sway);
+            }
+            if let Some(petals) = petals.filter(|_| plant.is_grown(time)) {
+                petals.draw(&mut sketch);
+            }
         }
         for grave in &world.graves {
             if frame.grow(SHADE).contains(grave.at.x, grave.at.y) {
@@ -314,6 +465,11 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+        if self.is_plumed() {
+            done(&sketch, Material::Plain);
+            self.draw_plumed_hero(&mut sketch);
+            done(&sketch, Material::Lit);
+        }
         let pose = self.draw_hero(&mut sketch);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
@@ -337,6 +493,7 @@ impl Scene {
         self.draw_stars(&mut sketch);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
@@ -402,7 +559,7 @@ impl Scene {
         let hero = &world.hero;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
         let pose = self.gait.pose(hero, ride.stance);
-        if !hero.is_dead() && self.editor_camera().is_none() {
+        if !hero.is_dead() && self.editor_camera().is_none() && !self.is_plumed() {
             let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
             if !ride.has_own_shadow() || self.doze.lie > 0. {
@@ -410,7 +567,13 @@ impl Scene {
             }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
             let drawing = (&pose, &mood, &outfit);
-            let body = (&self.doze, &ride);
+            let kit = Kit {
+                ride,
+                wings: Elytra::of(hero, world.has_wings()),
+                net: Net::of(hero, world.bag.selected_stack().item),
+                floats: hero.floats,
+            };
+            let body = (&self.doze, &kit);
             nap::draw(sketch, hero.position, body, self.look, drawing);
         }
         pose
@@ -783,6 +946,16 @@ impl Canvas<'_> {
             color,
         };
         self.shape(&line, (0, 0), bytes);
+    }
+
+    /// Рисунок из прямоугольников и линий в окне: ни света, ни тумана там нет.
+    pub(super) fn sketch(&mut self, list: &[Draw]) {
+        for draw in list {
+            match draw {
+                Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), (0, 0)),
+                _ => self.shape(draw, (0, 0), bytes),
+            }
+        }
     }
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.

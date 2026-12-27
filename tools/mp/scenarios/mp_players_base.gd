@@ -76,6 +76,8 @@ func teleport_proxy(p: Player, pos: Vector2, timeout: float = 3.0) -> bool:
 ## земля, а не вода, и озера рядом нет (сид 4242: «ровное место» было песком на берегу озера —
 ## выброшенное уплывало, вода затекала в выкопанный пруд, очередь прилавка упиралась в воду).
 ## away — клетка, от которой держаться дальше gap клеток по x (склад и сундук «вдали от него»).
+## Жителей рядом тоже нет: правая кнопка по котику — разговор, а не стройка (сид 20261227 — площадка вышла
+## у ног Зелёнчика, и ни зеркало, ни огонёк клиента там не вставали).
 func flat_cell(away: int = -1, gap: int = 0) -> Vector2i:
 	var bx: int = World.beacon_cell.x
 	for dx in range(20, 120):
@@ -89,7 +91,7 @@ func flat_cell(away: int = -1, gap: int = 0) -> Vector2i:
 				if World.surface[clampi(cc, 0, World.W - 1)] != g:
 					flat = false
 					break
-			if not flat:
+			if not flat or _cats_near(x, g):
 				continue
 			var ok_air: bool = true
 			for cc in range(x - 3, x + 8):
@@ -107,6 +109,16 @@ func flat_cell(away: int = -1, gap: int = 0) -> Vector2i:
 	return _make_flat()
 
 
+## Стоит ли рядом с площадкой у столбца x житель.
+func _cats_near(x: int, g: int) -> bool:
+	for group in ["village_cat", "city_cat", "yard_neighbour"]:
+		for cat in get_tree().get_nodes_in_group(group):
+			var c: Vector2i = World.world_to_cell((cat as Node2D).global_position)
+			if c.x >= x - 8 and c.x <= x + 13 and absi(c.y - g) <= 12:
+				return true
+	return false
+
+
 ## Ровного места у лагеря нет — делаем его сами. На холмистом сиде 2718 такое место у лагеря одно, и
 ## его занимал двор Снежка (mp_fair_server, mp_workers): flat_cell возвращал (−1, −1), и сценарий
 ## падал на «ровная площадка есть» или ошибкой на World.machines[c]. Первый столбец в 40–120 клетках
@@ -120,7 +132,7 @@ func _make_flat() -> Vector2i:
 			if x < 16 or x > World.W - 16:
 				continue
 			var g: int = World.surface[x]
-			if g > World.SEA_LEVEL - 2 or not _clear_around(x, g):
+			if g > World.SEA_LEVEL - 2 or not _clear_around(x, g) or _cats_near(x, g):
 				continue
 			for cc in range(x - 3, x + 8):
 				for y in range(g - 10, g):
@@ -141,6 +153,28 @@ func _clear_around(x: int, g: int) -> bool:
 			if t == IDs.T.WATER or t == IDs.T.LAVA or World.machines.has(c):
 				return false
 	return true
+
+
+## Дойти своим героем до x шагом — по улице или в гостях. На медленной машине котик пробегает за кадр больше
+## допуска и проскакивает место, а отпустил клавишу — ещё скользит: заметили — возвращаемся. Клавишу держим,
+## пока котик не прошёл сколько надо, а не кадр: на быстрой машине кадр короче такта физики, и такое нажатие
+## котик не замечает (CI: прилавок в шаге от двери — а он так и стоял у двери).
+func walk_to(x: float, near: float = 5.0) -> bool:
+	for turn in 12:
+		var left: float = absf(x - player.global_position.x)
+		if left < near:
+			return true
+		var way: float = signf(x - player.global_position.x)
+		var key: int = KEY_D if way > 0.0 else KEY_A
+		# Издалека — до последних полклетки, рядом — полпути: дальше скользит сам.
+		var stop: float = 10.0 if left > 24.0 else left * 0.5
+		hold(key)
+		var came: bool = await wait_until(func() -> bool: return (x - player.global_position.x) * way < stop, 8.0)
+		release(key)
+		await wait(0.35)
+		if not came:
+			break   # упёрся
+	return absf(player.global_position.x - x) < near
 
 
 ## Точка «стоя на поверхности» в столбце x (или рядом), не в стене.

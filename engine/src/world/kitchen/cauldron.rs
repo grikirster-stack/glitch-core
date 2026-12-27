@@ -4,7 +4,7 @@
 use super::super::{Building, FarmEvent, GameWorld, Pace, Reply, Work, STEP};
 use crate::{
     body::center,
-    brew::{self, Book, GIFTS},
+    brew::{self, GIFTS},
     catalog::{
         balance::{BREW_PUFF, BREW_TIME},
         Item,
@@ -12,7 +12,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     sound::Sound,
-    terrain::Biome,
+    terrain::{Biome, Lands},
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
@@ -46,7 +46,7 @@ pub struct Cauldron {
     /// Третий дар положил герой этого окна: зелье и слова — ему.
     own: bool,
     /// Книга рецептов того, кто варит: по ней выйдет и зелье другого края.
-    book: Book,
+    book: Lands,
 }
 
 /// Варка кончилась.
@@ -112,9 +112,9 @@ impl Cauldron {
             brews: saved.int("brews", 0).max(0),
             own: false,
             book: if brewing {
-                Book(saved.int("cook_book", 0) as u8)
+                Lands(saved.int("cook_book", 0) as u8)
             } else {
-                Book::default()
+                Lands::default()
             },
         }
     }
@@ -150,7 +150,7 @@ impl GameWorld {
     }
 
     /// Другие края из книги рецептов: их зелья котёл варит и здесь.
-    fn lands(&self, book: Book) -> impl Iterator<Item = Biome> + '_ {
+    fn lands(&self, book: Lands) -> impl Iterator<Item = Biome> + '_ {
         let away = move |land: &Biome| *land != self.land.biome && book.has(*land);
         let lands = Biome::ALL.into_iter().filter(away);
         lands.filter(|_| self.home >= 0)

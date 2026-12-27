@@ -27,6 +27,28 @@ func _run() -> void:
 	_spend_nights(NIGHT_OUTPUT, "Ночь у базы", 5000)
 
 
+## Скрипт игры с заменами в тексте. Каждая должна найтись.
+func _rewrite(path: String, swaps: Array) -> GDScript:
+	var script: GDScript = load(path)
+	for pair: Array in swaps:
+		assert(script.source_code.contains(pair[0]), pair[0])
+		script.source_code = script.source_code.replace(pair[0], pair[1])
+	if script.reload() != OK:
+		printerr("Не собрался ", path)
+		quit(1)
+	return script
+
+
+## Табло помнит, когда поставили рекорд. Секундомер у каждого запуска свой, а часы мира — одни. Канатка уже
+## стоит, и на другой код она переходит только заново.
+func _tame_scoreboard() -> void:
+	var world := root.get_node("World")
+	world.cableway.free()
+	world.cableway = _rewrite("res://scripts/world/cableway.gd",
+			[["Time.get_ticks_msec()", "int(Game.game_time * 1000.0)"]]).new()
+	world.add_child(world.cableway)
+
+
 func _hear(text: String, _color: Color) -> void:
 	for i in NEWS.size():
 		if text.contains(NEWS[i]):
@@ -171,7 +193,7 @@ func _spend_night() -> Array:
 	for m in _world.machines.values():
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
-	for key: Key in KEYS + [KEY_X, KEY_E, KEY_Q]:
+	for key: Key in KEYS + [KEY_X, KEY_E, KEY_Q, KEY_F]:
 		_held[key] = false
 	_buttons = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
@@ -203,7 +225,7 @@ func _spend_night() -> Array:
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
 			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8 \
-					| int(_held[KEY_E]) << 9
+					| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
 			_told = 0
 			var start := Time.get_ticks_usec()

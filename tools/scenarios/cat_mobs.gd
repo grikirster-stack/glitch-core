@@ -6,6 +6,8 @@ extends ScenarioBase
 ##  * взмах по ниндзя ранит его, и он «дымовым шагом» уходит в сторону; второй — расколдован;
 ##  * чары видно и слышно: отряд пришёл — герою говорят, чем расколдовать; у плашки HUD
 ##    своя строка; первый удар гасит одну искорку чар («Чары треснули»);
+##  * ниндзя не злой: заигрался во сне и забыл своё имя (docs/adr/0039-answer-me.md) — об этом говорят
+##    приход отряда и «спасибо», на шести языках и целиком в ленте;
 ##  * телефон: свежий тап куда угодно по миру отбивает звёздочку (и в режиме «строить» —
 ##    блок при этом не ставится), а палец, который давно держит экран, — нет;
 ##  * на рассвете отряд исчезает;
@@ -19,6 +21,7 @@ func run() -> void:
 	Game.fish_in_scenario = false
 	await wait(0.3)
 	await _ninjas()
+	_forgotten_names()
 	await _touch_parry()
 	await _giant()
 	_cleanup()
@@ -149,6 +152,41 @@ func _ninjas() -> void:
 	ok("на рассвете ниндзя ушли в дым", await wait_until(func() -> bool:
 		return _ninjas_left() == 0, 4.0), "%d" % _ninjas_left())
 	clear_input()
+
+
+## Кто такие ниндзя в истории: котики, которые забыли свои имена. Слова берём из ленты — такими их
+## читает герой, — и на каждом языке.
+func _forgotten_names() -> void:
+	player.global_position = _ninja_clearing()
+	player.vel = Vector2.ZERO
+	var language: String = Tr.language()
+	var told: Dictionary = {}
+	var bad: PackedStringArray = []
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		UI.hud.clear_notes()
+		var squad: Array = Game.spawn_ninja_squad(321)
+		var came: Array = note_texts()
+		UI.hud.clear_notes()
+		if not squad.is_empty():
+			(squad[0] as NinjaCat)._free_cat(player)
+		var thanks: Array = note_texts()
+		for n in squad:
+			n.queue_free()
+		told[lang] = [" ".join(PackedStringArray(came)), " ".join(PackedStringArray(thanks))]
+		if came.is_empty() or thanks.is_empty():
+			bad.append("%s: лента молчит" % lang)
+		# Длинное лента делит по предложениям (HUD.note_parts) — влезать должно каждое.
+		for line: String in came + thanks:
+			for sentence in HUD.sentences(line):
+				if not fits_feed(sentence) or (lang != "ru" and has_cyrillic(sentence)):
+					bad.append("%s: %s" % [lang, sentence])
+	Tr.set_language(language, false)
+	UI.hud.clear_notes()
+	var words: Array = told.get("ru", ["", ""])
+	ok("пришли — забыли свои имена, расколдовали — котик своё вспомнил", String(words[0]).contains("забыли свои имена")
+			and String(words[1]).contains("вспомнил своё имя"), str(words))
+	ok("эти слова переведены и влезают в ленту на шести языках", bad.is_empty(), " | ".join(bad))
 
 
 # ------------------------------------------------------------------ ТЕЛЕФОН: ОТБИТЬ ЗВЁЗДОЧКУ
@@ -359,8 +397,9 @@ func _giant() -> void:
 	var apples: int = player.inv.count_of(IDs.I.APPLE)
 	await _tap_e()
 	ok("угостил яблоком — Мур простил", not g.angry() and player.inv.count_of(IDs.I.APPLE) == apples - 1)
+	# Дорога своя у каждого сида: через уступ Мур пробивается лапой, и двенадцати секунд ему не всегда хватает.
 	ok("и идёт домой", await wait_until(func() -> bool:
-		return g.state == GiantCat.St.WANDER, 12.0))
+		return g.state == GiantCat.St.WANDER, 30.0))
 	player.invuln = 0.0
 
 

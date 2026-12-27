@@ -96,6 +96,17 @@ fn tint(mark: Mark) -> u32 {
     }
 }
 
+/// Цвет строки итога.
+pub(super) fn ink(tone: Tone) -> u32 {
+    match tone {
+        Tone::Stars | Tone::Gold => GOLD,
+        Tone::Plain => TEXT,
+        Tone::Works => WORKS,
+        Tone::Asks => ASKS,
+        Tone::Dim => DIM,
+    }
+}
+
 impl Scene {
     /// Строка доски с этим номером, считая через все разделы.
     pub(super) fn farm_row(&self, number: usize) -> Option<&Row> {
@@ -125,26 +136,20 @@ impl Scene {
     pub(super) fn lay_farm(&self, leaf: &mut Leaf) {
         let board = &self.world.calls.board;
         for (tone, words) in &board.summary {
-            let ink = match tone {
+            match tone {
                 Tone::Stars => {
                     let stars = "★".repeat(STARS);
                     leaf.lines.push(Line {
                         words: format!("{stars} {words}"),
-                        ink: GOLD,
+                        ink: ink(Tone::Stars),
                         part: Some(Part::Stars(board.stars)),
                         ..Line::default()
                     });
-                    continue;
                 }
                 // Кто зовёт, видно по самим строкам.
-                Tone::Asks if words.starts_with('?') => continue,
-                Tone::Asks => ASKS,
-                Tone::Plain => TEXT,
-                Tone::Works => WORKS,
-                Tone::Dim => DIM,
-                Tone::Gold => GOLD,
-            };
-            leaf.say(words, ink);
+                Tone::Asks if words.starts_with('?') => (),
+                &tone => leaf.say(words, ink(tone)),
+            }
         }
         if !board.is_empty {
             let across = if self.phone { 2 } else { LEGEND.len() };

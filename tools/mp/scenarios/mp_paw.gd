@@ -9,7 +9,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    начинается заново;
 ##  * занятый голос и имя издалека хост не принимает и говорит почему;
 ##  * мяу-пианино: три ноты клиента — и роща отвечает у него;
-##  * ночью Гость приходит к каждому; в файле хозяина — всё, что выросло.
+##  * ночью Гость приходит к каждому; в файле хозяина — всё, что выросло;
+##  * для наших миров клиент запоминает эту рощу, только пока своей дома нет (StarEcho._keep_grove).
 ##
 ## mp_paw_server — то же на выделенном сервере: своего героя у него нет, оба имени даёт клиент.
 
@@ -19,6 +20,8 @@ const BARS: Array[String] = ["in", "clean", "fallen", "awake", "shore", "grove",
 ## Всё, что могло вырасти до входа: роща и два имени.
 const READY: Dictionary = {"fallen": true, "awake": true, "color": 4, "beats": 2, "worked": 6, "words": [
 		{"shape": 1, "color": 1, "notes": [1, 4]}, {"shape": 2, "color": 2, "notes": [2, 1, 2]}], "dream": 3}
+## Роща из своего мира клиента — в его профиле.
+const HOME: Dictionary = {"fallen": true, "awake": true, "color": 5, "beats": 2, "home": true}
 
 
 func _init() -> void:
@@ -223,6 +226,10 @@ func run_client(i: int) -> void:
 	ok("c%d: карточка зовёт отнести лепесток к озеру" % i, await wait_until(func() -> bool:
 		return String(Game.knock.step(player).get("text", "")) == "Отнеси лепесток к озеру", WAIT), str(Game.knock.step(player)))
 	await _grove(i)
+	var kept: Dictionary = Profile.read_grove()
+	ok("c%d: своей рощи дома ещё нет — на горизонте наших миров будет эта" % i, kept.get("color") == Beams.B
+			and kept.get("home") == false, str(kept))
+	Profile.write_grove(HOME)
 	ok("c%d: имя есть — к лапе карточка больше не зовёт" % i, Game.knock.step(player).is_empty(), str(Game.knock.step(player)))
 	Knock.staged = false
 	await barrier("grove")
@@ -235,6 +242,7 @@ func run_client(i: int) -> void:
 		return song.words.size() == 1 and echo.preview == 0 and note_has("«Лу-ми-лу»! Голосов теперь 2 из 7"), WAIT), _notes())
 	if share_get("server") != true:
 		ok("c%d: в ленте — кто дал имя" % i, note_has("даёт имя за озером: Домик «Лу-ми-лу»"), _notes())
+	ok("c%d: своя роща дома уже есть — в гостях её не затирают" % i, Profile.read_grove() == HOME, str(Profile.read_grove()))
 	await barrier("word")
 	await wait_until(func() -> bool: return song.worked == 6, WAIT)
 	var no: String = await _ask(1, Beams.R, Beams.B)

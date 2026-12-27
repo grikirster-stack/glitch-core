@@ -3,7 +3,6 @@
 use mur_glitch_core::{
     catalog::Item,
     godot::Variant,
-    math::Vec2,
     world::{
         work::{Deal, Entry, Mark, Row, Tone},
         Card, GameWorld,
@@ -100,9 +99,9 @@ fn card_line(card: &Card) -> String {
 
 /// Куда на этом кадре взлетели ракеты праздника и какие они.
 pub fn salutes(world: &GameWorld) -> impl Iterator<Item = Variant> + '_ {
-    let shot = |&(at, look): &(Vec2, i64)| {
+    world.fireworks.iter().filter_map(|firework| {
+        let (at, look) = firework.salute()?;
         let at = Variant::Vector2([at.x, at.y]);
-        [at, Variant::Int(look)].into_iter().collect()
-    };
-    world.rockets.iter().map(shot)
+        Some([at, Variant::Int(look?)].into_iter().collect())
+    })
 }

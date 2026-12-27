@@ -1,11 +1,13 @@
 //! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
 //! (_physics_process и _integrate из scripts/entities/player.gd).
 //!
-//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки, лыжи и ход по комнате — в
-//! [`ledges`], [`liana`], [`ride`], [`ski`] и [`room`]. Крылья и превращения от зелий остаются в
-//! Godot.
+//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки, лыжи, элитры, перо и ход по
+//! комнате — в [`ledges`], [`liana`], [`ride`], [`ski`], [`glide`], [`bird`] и [`room`]. Превращения
+//! от зелий остаются в Godot.
 
+mod bird;
 mod fly;
+mod glide;
 mod ground;
 pub(crate) mod ledges;
 mod liana;
@@ -13,6 +15,8 @@ mod ride;
 mod room;
 mod ski;
 
+pub use bird::Plume;
+pub use glide::Glide;
 pub use ground::Ground;
 pub use ledges::Footing;
 
@@ -133,6 +137,8 @@ pub struct Traits {
     pub lives: bool,
     /// Санки, лыжи или доска, которые он держит в лапе.
     pub gear: Option<Item>,
+    /// Элитры в рюкзаке.
+    pub wings: bool,
 }
 
 impl Default for Traits {
@@ -159,6 +165,7 @@ impl Default for Traits {
             exhausted: false,
             lives: false,
             gear: None,
+            wings: false,
         }
     }
 }
@@ -196,6 +203,11 @@ pub struct Feats {
     pub leapt: Option<(f64, bool)>,
     /// Заезд кончился: лучшая скорость, пиксели в секунду.
     pub raced: Option<f64>,
+    /// Раскрыл крылья и сложил их.
+    pub unfurled: bool,
+    pub folded: bool,
+    /// Взмахнул пером или оно погасло.
+    pub plume: Option<Plume>,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -210,8 +222,14 @@ pub struct Hero {
     pub position: Vec2,
     pub velocity: Vec2,
     pub on_ground: bool,
-    /// Висит или летит в мастерской. После загрузки снова идёт пешком.
+    /// Висит или летит: в мастерской или птичкой. В мастерской после загрузки снова идёт пешком.
     pub flying: bool,
+    /// Сколько секунд он ещё птичка, 0 — котик.
+    pub bird: f64,
+    /// Перо погасло в небе: до земли котик опускается на пёрышке.
+    pub floats: bool,
+    /// Планирует на элитрах. После загрузки они сложены.
+    pub glide: Option<Glide>,
     /// Лезет по стене или держится за лиану.
     pub climbing: bool,
     pub on_liana: bool,
@@ -279,6 +297,9 @@ impl Hero {
             velocity: Vec2::default(),
             on_ground: false,
             flying: false,
+            bird: 0.,
+            floats: false,
+            glide: None,
             climbing: false,
             on_liana: false,
             ledge: None,
@@ -354,6 +375,7 @@ impl Hero {
         dt: f64,
     ) {
         self.recover(traits, dt);
+        self.hold_feather(space, dt);
         if !self.is_dead() {
             self.go(space, ground, traits, keys, dt);
             self.rustle(keys.sprint && !traits.exhausted, dt);
@@ -468,7 +490,7 @@ impl Hero {
         self.velocity = Vec2::default();
         self.hp = traits.max_hp;
         self.invuln = HOME_INVULN;
-        (self.fatigue, self.nap) = (0., None);
+        (self.fatigue, self.nap, self.glide) = (0., None, None);
         (self.stun, self.regen) = (0., 0.);
     }
 
@@ -528,6 +550,12 @@ impl Hero {
             self.fly(space, keys, way, keys.sprint && !traits.exhausted, dt);
             return;
         }
+        if self.glide.is_some() && !leap && self.can_glide(space) {
+            self.glide_on(space, keys, way, dt);
+            return;
+        }
+        let folds = self.fold_wings();
+        self.feats.folded |= folds;
         let swimming = self.in_tile(space, Tile::WATER);
         let in_lava = self.in_tile(space, Tile::LAVA);
 
@@ -570,6 +598,16 @@ impl Hero {
             self.make_noise(NOISE_JUMP);
         }
 
+        // Нажатие, которое только что сложило крылья, их не раскроет, а на лиане «вверх» — это лезть.
+        let falls = !jumped && !self.on_ground && self.coyote <= 0. && !self.climbing;
+        let opens = traits.wings && fresh && !folds && falls && !self.liana_at(ground, 0.);
+        if opens && self.can_glide(space) {
+            self.open_wings();
+            self.feats.unfurled = true;
+            self.glide_on(space, keys, way, dt);
+            return;
+        }
+
         let hangs = self.grab_liana(space, ground, keys, leap);
         let mut down = self.velocity.y();
         if hangs {
@@ -587,6 +625,9 @@ impl Hero {
         } else {
             let gravity = traits.world_gravity;
             down = (down + GRAVITY * gravity * dt).min(MAX_FALL * sqrt(gravity));
+            if self.floats {
+                down = down.min(FEATHER_FALL);
+            }
         }
         self.velocity.y = down as f32;
 
@@ -937,7 +978,7 @@ impl Hero {
     fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> bool, traits: &Traits) {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
-        let floats = self.flying || self.climbing || self.indoors;
+        let floats = self.flying || self.glide.is_some() || self.climbing || self.indoors;
         if floats || self.in_tile(space, Tile::WATER) {
             self.fall_from = None;
         } else if self.on_ground {

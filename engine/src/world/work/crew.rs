@@ -509,8 +509,8 @@ impl GameWorld {
         let own = self.places().filter(|(_, place)| place.owner == Some(SELF));
         let (busy, free): (Vec<_>, Vec<_>) = own.partition(|(_, place)| place.worker.is_some());
         if busy.is_empty() && free.is_empty() {
-            "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик \
-             останется работать."
+            "Поставь корзину, тележку, удочку или верстак — и следующий котик останется \
+             работать."
                 .to_owned()
         } else if !free.is_empty() {
             "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он \

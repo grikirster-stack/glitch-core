@@ -105,6 +105,7 @@ impl Client {
             b'P' => Action::Gift,
             0x1b => Action::Close,
             b'Q' => Action::Place,
+            b'F' => Action::Rocket,
             b'S' => Action::Save,
             b'M' => Action::Atlas,
             b'R' if shift || !down => Action::Reset,

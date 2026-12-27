@@ -7,6 +7,7 @@
 
 mod aim;
 mod bag;
+mod birds;
 mod building;
 mod cable;
 mod canvas;
@@ -19,6 +20,7 @@ mod diary;
 mod editor;
 pub mod explore;
 mod farm;
+mod feather;
 mod finds;
 pub mod fish;
 mod folk;
@@ -26,10 +28,12 @@ mod garden;
 mod gift;
 mod grave;
 mod ground;
+mod harvest;
 mod hear;
 mod indoors;
 mod kitchen;
 mod lift;
+mod murosaur;
 mod ninja;
 mod now;
 mod phantom;
@@ -51,12 +55,15 @@ mod terminal;
 mod threat;
 mod touch;
 mod voyage;
+mod wings;
 pub mod work;
 
 pub use aim::{Aim, Goal};
 pub use bag::{ChestPeek, Notice, Side, Slot};
+pub use birds::{Bird, Flight};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
+pub use chronicle::Chronicle;
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use diary::{Diary, Told};
@@ -96,8 +103,10 @@ pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
+pub use wings::Firework;
 pub use work::{Pail, Workplace};
 
+use birds::Flock;
 use city_hall::CityHall;
 use dawn::{Ores, Regrowth};
 use indoors::Visit;
@@ -107,17 +116,17 @@ use plight::Doze;
 use roof::Roof;
 use save::save_stack;
 use threat::Threat;
+use wings::Fuse;
 use work::{Crew, Feast, Household};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
-    brew::Book,
     catalog::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP, START_TIME,
         },
-        Catalog, Item, Known, Place as Use, Throw, Tile,
+        Catalog, Form, Item, Known, Place as Use, Throw, Tile,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -134,7 +143,7 @@ use crate::{
     rng::Rng,
     room::Thing,
     skills::{Perks, Skills},
-    terrain::{Biome, HEIGHT, WIDTH},
+    terrain::{Biome, Lands, HEIGHT, WIDTH},
     worldgen::{Cell, Place, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
@@ -168,6 +177,8 @@ pub struct Input {
     pub touch: bool,
     /// Клавиша Q — импульс.
     pub pulse: bool,
+    /// Клавиша F — фейерверк.
+    pub rocket: bool,
     /// Мир закрыт окном: котик занят и по сторонам не смотрит.
     pub busy: bool,
 }
@@ -221,6 +232,12 @@ fn read_hero(saved: &Variant, spawn: Vec2, traits: &Traits) -> Hero {
     hero.pulse = saved.float("emp_cd", 0.0);
     hero.noise = saved.float("noise", 0.0);
     hero.fatigue = saved.float("fatigue", 0.0).clamp(0.0, FATIGUE_MAX);
+    // Записался птичкой или на пёрышке — так и загрузился: иначе в небе он начал бы падать.
+    let bird = saved.float("bird", 0.0);
+    if bird > 0.0 {
+        hero.turn_bird(bird);
+    }
+    hero.floats = saved.flag("feather_fall", false) && !hero.is_bird();
     hero
 }
 
@@ -289,8 +306,10 @@ pub struct GameWorld {
     pub rainbow: Rainbow,
     /// Поручения города.
     city: CityHall,
-    /// Ракеты салюта, которые взлетели на этом шаге: откуда и какой узор.
-    pub rockets: Vec<(Vec2, i64)>,
+    pub chronicle: Chronicle,
+    /// Фейерверки последнего шага и когда котик пустит следующий.
+    pub fireworks: Vec<Firework>,
+    fuse: Fuse,
     /// Замечали ли хозяева котика на крыше.
     roof: Roof,
     /// Склад, груз и котолёт.
@@ -302,8 +321,10 @@ pub struct GameWorld {
     pub calls: Calls,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
-    /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
-    pub book: Book,
+    /// Книга рецептов этого котика и его птичий альбом: в каких краях он сварил зелье по секретному
+    /// рецепту и чьими птицами уже побывал. Они живут в профиле, их даёт тот, кто открыл мир.
+    pub book: Lands,
+    pub album: Lands,
     /// Что здесь уже знают о секретном рецепте.
     pub secret: Secret,
     /// Жители Мурграда по номерам [`NPCS`] и как с ними ладит котик.
@@ -330,6 +351,9 @@ pub struct GameWorld {
     pub ninjas: Vec<Ninja>,
     pub stars: Vec<Star>,
     squad: Squad,
+    /// Ночные птицы. В файл их тоже не пишут.
+    pub birds: Vec<Bird>,
+    flock: Flock,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
     /// Что случилось с тенями на последнем шаге.
@@ -384,8 +408,9 @@ pub struct GameWorld {
     pub denied: Option<Denial>,
     /// Постройка, которую на последнем шаге забрали.
     pub taken: Option<Taken>,
-    /// Клавишу X ещё не отпустили.
+    /// Клавишу X ещё не отпустили, а Q зажата с тех пор, как котик был птичкой.
     taking: bool,
+    pulsing: bool,
     pub key: Key,
     /// Что на последнем шаге вышло от клавиши E.
     pub reply: Option<Reply>,
@@ -548,6 +573,7 @@ impl GameWorld {
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.city = CityHall::read(&game);
+        world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
         world.diary = Diary::load(rest.get("tech"));
@@ -628,6 +654,8 @@ impl GameWorld {
             ninjas: Vec::new(),
             stars: Vec::new(),
             squad: Squad::default(),
+            birds: Vec::new(),
+            flock: Flock::default(),
             night: Night::new(chance),
             omens: Vec::new(),
             threat: Threat::new(chance),
@@ -652,6 +680,7 @@ impl GameWorld {
             denied: None,
             taken: None,
             taking: false,
+            pulsing: false,
             key: Key::default(),
             reply: None,
             bag,
@@ -684,9 +713,12 @@ impl GameWorld {
             blooms: 0,
             rainbow: Rainbow::default(),
             city: CityHall::default(),
-            rockets: Vec::new(),
+            chronicle: Chronicle::default(),
+            fireworks: Vec::new(),
+            fuse: Fuse::default(),
             roof: Roof::default(),
-            book: Book::default(),
+            book: Lands::default(),
+            album: Lands::default(),
             secret: Secret::default(),
             villagers,
             favors: [Favor::default(); NPCS.len()],
@@ -752,8 +784,8 @@ impl GameWorld {
     }
 
     /// Шаг игры вместе с игроком: едут гондолы, котик идёт и работает лапами, вещи падают и летят
-    /// к нему, ходят тени и ниндзя, потом живёт мир. В Godot это тоже две половины кадра — физика
-    /// и всё остальное.
+    /// к нему, ходят тени, птицы и ниндзя, потом живёт мир. В Godot это тоже две половины кадра —
+    /// физика и всё остальное.
     pub fn play(&mut self, input: Input) {
         self.play_step(input, false);
     }
@@ -768,7 +800,7 @@ impl GameWorld {
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
-        self.rockets.clear();
+        self.fireworks.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
         self.distracted = input.busy;
@@ -781,15 +813,24 @@ impl GameWorld {
             self.walk(input);
             self.watch_roofs(was_up);
         }
+        self.pulsing &= input.pulse;
         let (x, y) = cell_of(input.hands.at);
         if editing || self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else if !self.ride(Cell { x, y }, input.touch) && !self.visit_room(input) {
-            self.use_paws(input);
+        } else if self.hero.is_bird() {
+            self.rest_paws(input);
+        } else {
+            let is_away = self.ride(Cell { x, y }, input.touch) || self.visit_room(input);
+            // Салют можно пустить и из гондолы.
+            self.light_rocket(input);
+            if !is_away {
+                self.use_paws(input);
+            }
         }
         let fresh = self.drops.list.split_off(lying);
+        let feathers = self.feathers();
         let Self {
             hero, bag, traits, ..
         } = self;
@@ -803,6 +844,7 @@ impl GameWorld {
         self.open_boxes();
         self.find_sky_note();
         self.step_loot(sacks);
+        self.count_feathers(feathers);
         self.hero.indoors = indoors;
         self.hear_loot();
         self.move_foes(flying);
@@ -829,7 +871,7 @@ impl GameWorld {
             self.hear_paws();
             self.denied = self.use_held(input).err();
         }
-        if input.pulse {
+        if input.pulse && !self.pulsing {
             self.pulse();
         }
         let held = core::mem::replace(&mut self.taking, input.take);
@@ -870,7 +912,7 @@ impl GameWorld {
         }
     }
 
-    /// Лапы нажали на постройку, которая крутится, или держат постройку, семечко либо звёздочку.
+    /// Лапы нажали на постройку, которая крутится, или держат постройку, семечко, перо либо звёздочку.
     fn use_held(&mut self, input: Input) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
@@ -880,9 +922,16 @@ impl GameWorld {
                 }
                 Event::Foreign { cell: (x, y), item } => {
                     let cell = Cell { x, y };
-                    if self.catalog.item(item).place == Use::Throw(Throw::Star) {
-                        self.throw_star(input);
-                        return Ok(());
+                    match self.catalog.item(item).place {
+                        Use::Throw(Throw::Star) => {
+                            self.throw_star(input);
+                            return Ok(());
+                        }
+                        Use::Wave(Form::Bird) => {
+                            self.wave_feather();
+                            return Ok(());
+                        }
+                        _ => {}
                     }
                     if item == Item::GONDOLA {
                         self.hang_held(cell);
@@ -965,14 +1014,14 @@ impl GameWorld {
         self.said.clear();
         self.omens.clear();
         self.rainbow.events.clear();
-        self.rockets.clear();
+        self.fireworks.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, салют,
-    /// рыба, склад, ночь, жители, растения, живность озёр, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, ниндзя,
+    /// скелет, салют, рыба, склад, ночь, жители, растения, живность озёр, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -993,7 +1042,9 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
+        self.call_birds();
         self.call_ninjas();
+        self.find_skeleton();
         self.salute_hall();
         self.grow_fish();
         self.tend_signal();

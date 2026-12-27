@@ -180,6 +180,8 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         }
         "tile" => world.set_tile(int(1) as i32, int(2) as i32, int(3) as u8),
         "squad" => world.send_squad(int(1)),
+        "flock" => world.send_flock(int(1)),
+        "feather" => world.hero.bird = float(1),
         "clock" => world.clock.time = float(1),
         "arcs" => world.rainbow.arcs = int(1) as u8,
         "fuel" => rocket(world).fuel = float(1),
@@ -242,6 +244,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
         },
         pulse: on(7),
         touch: on(9),
+        rocket: on(10),
         ..Input::default()
     }
 }
@@ -287,8 +290,7 @@ fn news(world: &GameWorld) -> u8 {
     let said = world.said.iter().map(|words| {
         if words.contains("появились корзина и тележка") {
             4
-        } else if words.contains("Котик-ниндзя расколдован: «Мяу, спасибо!»")
-        {
+        } else if words.contains("Ниндзя: «Мяу, спасибо!") {
             8
         } else {
             0

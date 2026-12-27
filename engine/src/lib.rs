@@ -45,6 +45,7 @@ pub mod world;
 
 // Картинка.
 pub mod art;
+pub mod bird;
 pub mod cabin;
 pub mod canvas;
 pub mod cat;
@@ -52,6 +53,7 @@ pub mod critters;
 pub mod decor;
 pub mod discovery;
 pub mod editor;
+pub mod elytra;
 pub mod firework;
 pub mod flora;
 pub mod fog;
@@ -67,6 +69,7 @@ pub mod nap;
 pub mod ninja;
 pub mod notes;
 pub mod pixels;
+pub mod props;
 pub mod rainbow;
 pub mod rocket;
 pub mod shades;

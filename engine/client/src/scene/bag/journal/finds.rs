@@ -12,6 +12,7 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     catalog::{balance::BLUEPRINT_ORDER, Item},
+    terrain::Lands,
     world::{FindLine, FindTone, GameWorld},
 };
 
@@ -141,10 +142,17 @@ impl Scene {
                     }
                     leaf.say(&words, ink);
                 }
+                // Значки выше строки: под ними ещё одна пустая.
                 FindLine::Things(things) => {
-                    // Значки выше строки: под ними ещё одна пустая.
                     leaf.lines.push(Line {
                         things,
+                        ..Line::default()
+                    });
+                    leaf.gap();
+                }
+                FindLine::Birds(lands) => {
+                    leaf.lines.push(Line {
+                        birds: Some(lands),
                         ..Line::default()
                     });
                     leaf.gap();
@@ -225,6 +233,13 @@ impl Scene {
             let shade = (!is_got).then_some(SHADE);
             self.draw_thing(canvas, item, (left + 1, y + 1), icon, shade);
         }
+    }
+
+    /// Птицы всех краёв в ряд.
+    pub(super) fn draw_find_birds(&self, canvas: &mut Canvas, at: (i32, i32), lands: Lands) {
+        let zoom = self.shelves().big;
+        let cell = (SIZE * zoom + 2, zoom);
+        self.draw_album(canvas, at, cell, lands, [CELL, DARK, SHADE]);
     }
 
     /// Высота значка и имени над карточкой.

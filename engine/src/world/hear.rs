@@ -108,7 +108,20 @@ impl Ear {
             eased: _,
             leapt,
             raced: _,
+            unfurled,
+            folded,
+            plume,
         } = hero.feats;
+        if unfurled {
+            self.hear_wings(true);
+        }
+        if folded {
+            self.hear_wings(false);
+        }
+        if plume.is_some() {
+            // Перо погасло. Взмах звучит сам, уже после хода.
+            self.hear(Sound::Place, -12.0, 0.8);
+        }
         if climbed {
             self.hear(Sound::Step, -16.0, 1.35);
         }
@@ -147,7 +160,8 @@ impl Ear {
         let paw = |stride: f64| (stride / PI) as i64;
         let before = paw(self.stride);
         self.stride += speed * STEP * 0.08;
-        if hero.flying || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
+        let flies = hero.flying || hero.glide.is_some();
+        if flies || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
             return;
         }
         self.pause = STEP_GAP;
@@ -155,6 +169,15 @@ impl Ear {
             self.hear(Sound::Step, -11.0, 1.10..=1.24);
         } else {
             self.hear(Sound::Step, -19.0, 0.86..=1.00);
+        }
+    }
+
+    /// Крылья раскрылись или сложились.
+    pub(super) fn hear_wings(&mut self, open: bool) {
+        if open {
+            self.hear(Sound::Pickup, -9.0, 0.55);
+        } else {
+            self.hear(Sound::Place, -16.0, 0.7);
         }
     }
 
@@ -278,6 +301,8 @@ impl GameWorld {
                 Omen::Rebound { at } => (Sound::Boing, Some(at), -10.0, 1.5.into()),
                 Omen::Scratched { at } => (Sound::Hit, Some(at), -12.0, 1.8.into()),
                 Omen::Stuck { at, .. } => (Sound::Place, Some(at), -14.0, 2.2.into()),
+                Omen::Downed { at, .. } => (Sound::Hit, Some(at), -4.0, 1.7.into()),
+                Omen::Netted { at, .. } => (Sound::Pickup, Some(at), -4.0, 1.5.into()),
                 Omen::Steam { .. }
                 | Omen::Arrived { .. }
                 | Omen::Reborn { .. }
@@ -288,7 +313,8 @@ impl GameWorld {
                 | Omen::Ambush
                 | Omen::Puff { .. }
                 | Omen::Cracked { .. }
-                | Omen::Pricked { .. } => continue,
+                | Omen::Pricked { .. }
+                | Omen::Flock => continue,
             };
             self.ear.cues.push(Cue {
                 sound,

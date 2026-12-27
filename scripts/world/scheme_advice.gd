@@ -37,6 +37,7 @@ const CALL: String = "Шахтёр зовёт"   # i18n: нет
 const FEED: String = "Червь сыт"   # i18n: нет
 const BURN: String = "Горелка на ночь"   # i18n: нет
 const NIGHT: String = "Ночная смена"   # i18n: нет
+const ANSWER: String = "Отзовись!"   # i18n: нет
 const C_TIP: Color = Color(1.0, 0.86, 0.45)
 
 ## Сценарий включает строку в ленте сам: чужие проверки ленты её не ждут.
@@ -68,6 +69,7 @@ static func picks(hero) -> Array:
 	_burn(out, yard, hero)
 	_miner(out, yard, hero)
 	_night(out, yard)
+	_answer(out, yard, hero)
 	return out.slice(0, MAX_PICKS)
 
 
@@ -82,7 +84,7 @@ static func _yard(hero) -> Dictionary:
 			# Ничья копилка — «своя» каждому: это чужой двор на карте, а не хозяйство героя.
 			if int(m.get("owner_uid")) < 0 or not m.mine(hero):
 				continue
-		elif not (kind in ["Clockwork", "Accumulator", "Burner", "Oven"]):
+		elif not (kind in ["Clockwork", "Accumulator", "Burner", "Oven", "SignalLamp"]):
 			continue
 		if not out.has(kind):
 			out[kind] = []
@@ -331,6 +333,26 @@ static func _night(out: Array, yard: Dictionary) -> void:
 				return
 		_add(out, NIGHT, Tr.s("Ночью верстак стоит. Накопленное солнце его разбудит."), bench.cell, false)
 		return
+
+
+## Снизу стучат, и у героя стоит своя цветная лампа, а позвать ею он не пробовал. Лампа между двух пианино —
+## схема уже стоит и ждёт вечера. Совет тихий: это история, а не дело двора, и карточка «Сейчас» о ней не
+## говорит.
+static func _answer(out: Array, yard: Dictionary, hero) -> void:
+	if not Game.knock.lamp_waits():
+		return
+	var uid: int = WormPets.uid_of(hero)
+	var mine: bool = false
+	for m in yard.get("SignalLamp", []):
+		var lamp: SignalLamp = m
+		if lamp.placed_by > 0 and lamp.placed_by != uid:
+			continue
+		if World.machines.get(lamp.cell + Vector2i.LEFT) is MeowPiano \
+				and World.machines.get(lamp.cell + Vector2i.RIGHT) is MeowPiano:
+			return
+		mine = true
+	if mine:
+		_add(out, ANSWER, Tr.s("Снизу слышат стук. А видят ли они свет? Мигни лампой!"), Vector2i(-1, -1), false)
 
 
 # ------------------------------------------------------------------ ЛЕНТА

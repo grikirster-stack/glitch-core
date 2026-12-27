@@ -1,8 +1,10 @@
-//! Полёт котика в мастерской (`Player._fly_input`, `set_flying`, `_fly`).
+//! Полёт котика в мастерской и птичкой (`Player._fly_input`, `set_flying`, `_fly`).
 use super::{Climber, Hero, Keys, Rider, SIZE};
 use crate::{
     body::{Space, TILE},
-    catalog::balance::{FLY_ACCEL, FLY_DOUBLE_TAP, FLY_FAST_K, FLY_SPEED, FLY_TOP},
+    catalog::balance::{
+        FEATHER_ACCEL, FEATHER_SPEED, FLY_ACCEL, FLY_DOUBLE_TAP, FLY_FAST_K, FLY_SPEED, FLY_TOP,
+    },
     math::Vec2,
 };
 
@@ -10,6 +12,9 @@ impl Hero {
     /// Считаем только отдельные нажатия прыжка. W и стрелка вверх ведут котика,
     /// но два нажатия подряд его не поднимут.
     pub(super) fn fly_input(&mut self, workshop: bool, leap: bool, dt: f64) -> bool {
+        if self.is_bird() {
+            return true;
+        }
         if !workshop {
             self.set_flying(false);
             return false;
@@ -26,14 +31,16 @@ impl Hero {
         self.flying
     }
 
+    /// Птичку так не посадить: её держит перо.
     pub(crate) fn set_flying(&mut self, on: bool) -> bool {
-        if self.flying == on {
+        if self.flying == on || self.is_bird() {
             return false;
         }
         self.flying = on;
         self.fall_from = None;
         self.climber = Climber::new();
         if on {
+            self.feats.folded |= self.fold_wings();
             self.climbing = false;
             self.on_liana = false;
             self.ledge = None;
@@ -53,12 +60,15 @@ impl Hero {
             i32::from(keys.down) - i32::from(up)
         };
         let dir = Vec2::new(f64::from(way), f64::from(vertical)).limit_length(1.);
-        let speed = if sprint {
-            FLY_SPEED * FLY_FAST_K
+        let (speed, accel) = if self.is_bird() {
+            // Бег птичку не ускоряет, и её слегка заносит.
+            (FEATHER_SPEED, FEATHER_ACCEL)
+        } else if sprint {
+            (FLY_SPEED * FLY_FAST_K, FLY_ACCEL)
         } else {
-            FLY_SPEED
+            (FLY_SPEED, FLY_ACCEL)
         };
-        self.velocity = self.velocity.move_toward(dir * speed, FLY_ACCEL * dt);
+        self.velocity = self.velocity.move_toward(dir * speed, accel * dt);
         if way != 0 {
             self.facing = way;
         }
@@ -70,7 +80,7 @@ impl Hero {
             self.position.y = ceiling as f32;
             self.velocity.y = self.velocity.y.max(0.);
         }
-        let landed = moved.hit_y && self.velocity.y > 0. && keys.down;
+        let landed = moved.hit_y && self.velocity.y > 0. && keys.down && !self.is_bird();
         if moved.hit_x {
             self.velocity.x = 0.;
         }

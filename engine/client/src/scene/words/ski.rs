@@ -31,12 +31,17 @@ pub(in crate::scene) fn find_snow(gear: Item) -> &'static str {
     }
 }
 
-pub(in crate::scene) fn launched(gear: Option<Item>) -> String {
+pub(in crate::scene) fn launched(gear: Option<Item>, has_wings: bool, touch: bool) -> String {
     let trick = match gear {
         Some(Item::SNOWBOARD) => "Сноуборд крутит сальто! ",
         _ => "",
     };
-    format!("Трамплин! {trick}Садись на склон по ходу - по ровному больно")
+    let next = match (has_wings, touch) {
+        (true, false) => "Пробел в воздухе - раскрыть элитры",
+        (true, true) => "Прыжок в воздухе - раскрыть элитры",
+        _ => "Садись на склон по ходу - по ровному больно",
+    };
+    format!("Трамплин! {trick}{next}")
 }
 
 pub(in crate::scene) fn eased(tiles: i32) -> String {

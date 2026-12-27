@@ -91,6 +91,7 @@ fn seed_becomes_a_tree_with_fruit_and_the_tree_becomes_logs_and_seeds() {
         world.plants[tree].stage(world.clock.seconds),
         Stage::Young(0.5)
     );
+    assert_eq!(world.plant_hint(tree, false), "Яблоня растёт: 65 %");
     world.clock.seconds += 80.0;
     assert_eq!(
         (world.plants[tree].fruit, fallen(&world, Item::APPLE)),
@@ -100,6 +101,7 @@ fn seed_becomes_a_tree_with_fruit_and_the_tree_becomes_logs_and_seeds() {
         world.step();
     }
     assert_eq!(world.plants[tree].fruit, 2);
+    assert_eq!(world.plant_hint(tree, true), "[E] — потрясти: Яблоня");
 
     let touch = Input {
         touch: true,
@@ -107,10 +109,26 @@ fn seed_becomes_a_tree_with_fruit_and_the_tree_becomes_logs_and_seeds() {
     };
     world.play(touch);
     let apples = Stack::new(Item::APPLE, 2);
-    assert_eq!(world.reply, Some(Reply::Picked(Picked::Fruit(apples))));
+    let apple = PlantKind::Apple;
+    assert_eq!(
+        world.reply,
+        Some(Reply::Picked(apple, Picked::Fruit(apples)))
+    );
+    assert_eq!(
+        world.harvest_words(apple, Picked::Fruit(apples)),
+        "Собрано: Яблоко"
+    );
+    assert_eq!(
+        world.plant_hint(tree, false),
+        "Яблоня: плоды ещё зреют · ЛКМ — срубить"
+    );
     world.play(Input::default());
     world.play(touch);
-    assert_eq!(world.reply, Some(Reply::Picked(Picked::Unripe)));
+    assert_eq!(world.reply, Some(Reply::Picked(apple, Picked::Unripe)));
+    assert_eq!(
+        world.harvest_words(apple, Picked::Unripe),
+        "Яблоня: плоды ещё зреют"
+    );
 
     let seeds = fallen(&world, Item::SEED_APPLE);
     work(&mut world, BED, true, 1.4 - STEP);
@@ -209,6 +227,185 @@ fn tree_remembers_who_planted_it_and_grows_native_to_its_land() {
         assert!([(4, 8), (7, 5)].contains(&colors), "{colors:?}");
     }
     assert_eq!(dna::cross(0, other, 1), other);
+}
+
+fn squirrel_forest() -> (GameWorld, usize) {
+    let world = GameWorld::new(5150, Biome::Forest, PLAYER);
+    let home = (0..world.plants.len())
+        .find(|&i| world.has_squirrel(i))
+        .unwrap();
+    (world, home)
+}
+
+#[test]
+fn squirrel_hint_depends_on_cones_in_the_crown_and_in_the_paw() {
+    let (mut w, home) = squirrel_forest();
+    assert_eq!(w.plant_hint(home, true), "[E] — потрясти ель");
+    assert_eq!(
+        w.plant_hint(home, false),
+        "[E] — потрясти ель · белка ждёт шишку · ЛКМ — срубить"
+    );
+    w.plants[home].fruit = 0;
+    // HUD берёт имя у самой ели, а ответ Game.plant_pick — из Plant.KINDS.
+    assert_eq!(w.plant_hint(home, true), "Ель: плоды ещё зреют");
+    let empty = w.pick_plant(home);
+    assert_eq!(
+        w.harvest_words(PlantKind::Spruce, empty),
+        "Ёлочка: плоды ещё зреют"
+    );
+    w.bag.slots[w.bag.selected] = Stack::new(Item::SEED_SPRUCE, 2);
+    assert_eq!(w.plant_hint(home, false), "[E] — угостить белку шишкой");
+    let treat = w.pick_plant(home);
+    assert_eq!(
+        w.harvest_words(PlantKind::Spruce, treat),
+        "Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!"
+    );
+    let busy = w.pick_plant(home);
+    assert_eq!(
+        w.harvest_words(PlantKind::Spruce, busy),
+        "Белка ещё грызёт прошлую шишку — загляни попозже"
+    );
+}
+
+#[test]
+fn fixed_plants_never_offer_chopping_but_wheat_can_be_cut() {
+    let mut w = island(Biome::Meadow);
+    let find = |kind| w.plants.iter().position(|p| p.kind == kind).unwrap();
+    let cow = find(PlantKind::Cow);
+    let wheat = find(PlantKind::Wheat);
+    assert_eq!(w.plant_hint(cow, false), "[E] — подоить коровку");
+    let milk = w.pick_plant(cow);
+    assert_eq!(
+        w.harvest_words(PlantKind::Cow, milk),
+        "Собрано: молоко × 1. С мукой и яйцом — в печку: выйдут блинчики"
+    );
+    let wait = "Коровка-котик: коровка ещё не нагуляла молока";
+    assert_eq!(w.plant_hint(cow, false), wait);
+    assert_eq!(w.harvest_words(PlantKind::Cow, Picked::Unripe), wait);
+    assert_eq!(
+        w.plant_hint(wheat, false),
+        "[E] — срезать колоски · ЛКМ — срубить"
+    );
+    let crop = w.pick_plant(wheat);
+    assert_eq!(
+        w.harvest_words(PlantKind::Wheat, crop),
+        "Собрано: колосок × 3. Из трёх колосков выйдет мука"
+    );
+    assert_eq!(w.plant_hint(wheat, true), "Колоски: колоски ещё зреют");
+}
+
+#[test]
+fn growth_rounding_does_not_make_sap_ready_and_anchors_hide_the_axe() {
+    let mut w = island(Biome::Meadow);
+    sow(&mut w, Item::SEED_RUBBER, BED);
+    let tree = w.plants.len() - 1;
+    let rubber = PlantKind::Rubber;
+    let grown = w.plants[tree].born + rubber.breed().grows;
+    w.clock.seconds = grown - STEP;
+    assert_eq!(w.plant_hint(tree, true), "Каучуковое дерево растёт: 100 %");
+    w.clock.seconds = grown;
+    assert_eq!(
+        w.plant_hint(tree, true),
+        "Каучуковое дерево: сок ещё набегает"
+    );
+    assert_eq!(
+        w.harvest_words(rubber, Picked::Unripe),
+        "Каучуковое дерево: сок ещё набегает в плошку"
+    );
+    w.plants[tree].fruit = 2;
+    w.plants[tree].anchor = true;
+    assert_eq!(
+        w.plant_hint(tree, false),
+        "[E] — собрать сок: Каучуковое дерево"
+    );
+    let sap = w.pick_plant(tree);
+    assert_eq!(
+        w.harvest_words(rubber, sap),
+        "Собрано: сок каучука × 2. С серой из него выйдет резина"
+    );
+}
+
+#[test]
+fn squirrels_live_on_every_fourth_plant_if_it_is_a_grown_forest_fir() {
+    let (mut w, home) = squirrel_forest();
+    for (i, plant) in w.plants.iter().enumerate() {
+        assert_eq!(
+            w.has_squirrel(i),
+            i % 4 == 1 && plant.kind == PlantKind::Spruce
+        );
+    }
+    // У одной и той же ели проверяем все три формы (номер % 3) и соседние номера.
+    for i in 0..12 {
+        w.plants.swap(home, i);
+        assert_eq!(w.has_squirrel(i), i % 4 == 1);
+        w.plants.swap(i, home);
+    }
+    let grows = w.plants[home].kind.breed().grows;
+    w.plants[home].born = 0.;
+    w.clock.seconds = grows * 0.75;
+    assert!(!w.has_squirrel(home));
+    w.clock.seconds = grows;
+    assert!(w.has_squirrel(home));
+    w.plants[home].alive = false;
+    assert!(!w.has_squirrel(home));
+    w.plants[home].alive = true;
+    w.land.biome = Biome::Snow;
+    assert!(!w.has_squirrel(home));
+}
+
+#[test]
+fn each_squirrel_trades_at_once_then_rests_for_forty_five_seconds() {
+    let (mut w, home) = squirrel_forest();
+    let other = (home + 1..w.plants.len())
+        .find(|&i| w.has_squirrel(i))
+        .unwrap();
+    w.bag.slots[2] = Stack::new(Item::SEED_SPRUCE, 3);
+    assert!(!w.offers_cone());
+    w.bag.selected = 2;
+    assert!(w.offers_cone());
+    let gift = Picked::Treat(Stack::new(Item::MUSHROOM, 1));
+    let cones = w.plants[home].fruit;
+    assert_eq!(w.pick_plant(home), gift);
+    assert_eq!(w.plants[home].fruit, cones);
+    assert_eq!(w.pick_plant(home), Picked::Busy);
+    assert_eq!(w.bag.selected_stack().count, 2);
+    assert_eq!(w.bag.count_of(Item::MUSHROOM), 1);
+    // Белка на соседней ели не отдыхает. Своими запасами делится и при пустой кроне.
+    w.plants[other].fruit = 0;
+    assert_eq!(w.pick_plant(other), gift);
+    w.clock.seconds = 45. - STEP;
+    let before = w.bag.slots;
+    assert_eq!(w.pick_plant(home), Picked::Busy);
+    assert_eq!(w.bag.slots, before);
+    w.clock.seconds = 45.;
+    assert_eq!(w.pick_plant(home), gift);
+    assert!(!w.offers_cone());
+    assert_eq!(w.bag.count_of(Item::MUSHROOM), 3);
+}
+
+#[test]
+fn a_full_bag_drops_the_gift_and_an_empty_stack_just_shakes_the_tree() {
+    let (mut w, home) = squirrel_forest();
+    w.bag.slots.fill(Stack::new(Item::STONE, 1));
+    w.bag.slots[0] = Stack::new(Item::SEED_SPRUCE, 2);
+    let gift = Stack::new(Item::MUSHROOM, 1);
+    assert_eq!(w.pick_plant(home), Picked::Treat(gift));
+    assert_eq!(w.bag.selected_stack().count, 1);
+    assert_eq!(w.bag.count_of(Item::MUSHROOM), 0);
+    assert_eq!(w.drops.list.len(), 1);
+    let drop = &w.drops.list[0];
+    assert_eq!((drop.stack, drop.position), (gift, w.hero.position));
+    // В выбранной ячейке остался только номер предмета. Шишку из другой не тратим.
+    w.bag.selected = 1;
+    w.bag.slots[1] = Stack {
+        item: Item::SEED_SPRUCE,
+        ..Stack::EMPTY
+    };
+    assert!(!w.offers_cone());
+    let fruit = Picked::Fruit(Stack::new(Item::SEED_SPRUCE, 2));
+    assert_eq!(w.pick_plant(home), fruit);
+    assert_eq!(w.plants[home].fruit, 1);
+    assert_eq!(fallen(&w, Item::SEED_SPRUCE), 3);
 }
 
 #[test]

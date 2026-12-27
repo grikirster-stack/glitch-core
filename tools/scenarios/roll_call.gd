@@ -134,7 +134,7 @@ func _texts() -> void:
 		wide.append("Мурлыкин%08d" % i)
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
-		var early: Array = [Village.note_pack(Village.GREENIE, RollCall.GREENY_SAYS), RollCall.NOBODY,
+		var early: Array = [Village.note_pack(Village.GREENIE, RollCall.GREENY_SAYS), RollCall.NOBODY, RollCall.NOBODY_LAP,
 				Tr.pack(RollCall.SOME, {"n": 6})]
 		var late: Array = [RollCall.SEVEN, RollCall.SEVEN_LAKE, RollCall.sings_line([1, 1, 1] as Array[int]),
 				Tr.pack(RollCall.EIGHTH, {"who": Tr.join(wide)})]

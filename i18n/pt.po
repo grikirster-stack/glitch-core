@@ -1221,8 +1221,8 @@ msgid "Прилетели ночные птицы. Сбей одну — упа�
 msgstr "Os pássaros noturnos chegaram. Derrube um: ele solta uma pena, e talvez até élitros!"
 
 #: scripts/autoload/game.gd
-msgid "Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
-msgstr "Chegaram os gatinhos ninja do clã %s — estão enfeitiçados! Toque numa estrela voando: ela volta e quebra o feitiço do gatinho."
+msgid "Пришли котики-ниндзя клана %s — они забыли свои имена! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
+msgstr "Chegaram os gatinhos ninja do clã %s — esqueceram seus nomes! Toque numa estrela voando: ela volta e quebra o feitiço do gatinho."
 
 #: scripts/autoload/game.gd
 msgid "Пурпурная"
@@ -2436,8 +2436,8 @@ msgstr "Aqui as noites são longas, e algo farfalha nelas: sombras, curiosas com
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Ночью приходят котики в масках. Отбей звёздочку обратно — и котик останется помогать."
-msgstr "À noite vêm gatinhos mascarados. Rebata uma estrela ninja, e o gatinho vai ficar para ajudar."
+msgid "Ночью приходят котики в масках: заигрались во сне и забыли, как их зовут. Отбей звёздочку — вспомнят и останутся помогать."
+msgstr "À noite vêm gatinhos mascarados: brincando no sonho, esqueceram o nome. Rebata uma estrela — eles lembram e ficam para ajudar."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -3808,8 +3808,8 @@ msgid "Обе лампы горят! Иди за стрелкой к почте 
 msgstr "As duas lâmpadas estão acesas! Siga a seta até o correio e aperte E."
 
 #: scripts/campaign/first_flight.gd
-msgid "Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!"
-msgstr "Ele está enfeitiçado e joga estrelinhas ninja. Rebata uma estrelinha com uma patada!"
+msgid "Он забыл своё имя и бросает звёздочки. Отбей звёздочку взмахом лапы!"
+msgstr "Ele esqueceu o próprio nome e joga estrelinhas ninja. Rebata uma estrelinha com uma patada!"
 
 #: scripts/campaign/first_flight.gd
 msgid "Открой рюкзак (Tab). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке рядом."
@@ -9330,6 +9330,11 @@ msgstr "Mrr de Neve! Ouviu as batidas debaixo da terra: duas curtas e uma longa?
 msgid "Мы звали его по-всякому, он молчит. Новому миру имя даёт тот, кто сам его строит. Это ты! Ждём тебя на краю карты."
 msgstr "Tentamos todos os nomes, e nada. Quem dá nome a um mundo novo é quem o constrói. É você! Esperamos você na beira do mapa."
 
+#. обычный сервер живёт в одном краю, и письмо приносит облёт планеты на котолёте. {край} — над каким краем пролетали: «Снег»; {роль} {имя} — кто написал письмо, род — {~he|she}. Не длиннее 140 знаков
+#: scripts/core/seven_letters.gd
+msgid "Над краем «{край}» в окно котолёта залетело письмо! Его написал{~|а} {роль} {имя}. Читай в журнале (J)"
+msgstr "Sobre “{край}”, uma carta entrou pela janela do gatocóptero! Quem escreveu foi {~o|a} {роль} {имя}. Leia no diário (J)"
+
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Наконец я {понял|поняла}: гость ищет дверь со своим именем. Табличку я {сделал|сделала}, а написать на ней нечего. Имени-то я не знаю!"
@@ -10282,20 +10287,20 @@ msgid "Мее-у!"
 msgstr "Mée-au!"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован! %s"
-msgstr "Gatinho ninja libertado! %s"
+msgid "Котик-ниндзя вспомнил своё имя! %s"
+msgstr "O gatinho ninja lembrou o próprio nome! %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!»"
-msgstr "Gatinho ninja libertado: “Miau, obrigado!”"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
+msgstr "Gatinho ninja: “Miau, obrigado! Lembrei meu nome!”"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» %s"
-msgstr "Gatinho ninja libertado: “Miau, obrigado!” %s"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
+msgstr "Gatinho ninja: “Miau, obrigado! Lembrei meu nome!” %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
-msgstr "Gatinho ninja libertado: “Miau, obrigado!” A cesta e o carrinho apareceram nas receitas: ponha um — e o próximo gatinho fica para trabalhar."
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
+msgstr "Gatinho ninja: “Miau, obrigado! Lembrei meu nome!” A cesta e o carrinho apareceram nas receitas: ponha um — e o próximo gatinho fica para trabalhar."
 
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
@@ -22315,6 +22320,11 @@ msgstr "+ Guardar meu projeto"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "0,5 с"
+msgstr "0,5 s"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "1 с"
 msgstr "1 s"
 
@@ -22557,6 +22567,11 @@ msgstr "Duas portas uma sobre a outra formam uma só folha."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Две мигалки подряд светят, только когда горят обе: слева «коротко, коротко», справа «длинно»."
+msgstr "Dois pisca-piscas seguidos só brilham quando os dois estão acesos: à esquerda “curto, curto”, à direita “longo”."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Дверь открывается, только когда включены ОБА рычага."
 msgstr "A porta só abre quando as DUAS alavancas estão ligadas."
 
@@ -22633,6 +22648,11 @@ msgstr "Guarda de corda"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Mineiro de corda"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Задержка 2 с ставит длинный луч в паузу после коротких, а лампа складывает оба луча."
+msgstr "O atraso de 2 s põe o raio longo na pausa depois dos curtos, e a lâmpada soma os dois raios."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22817,6 +22837,11 @@ msgstr "O espião meteu a pata no cofrinho, e o cadeado fechou atrás dele."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лампа и пианино зовут: коротко, коротко, длинно."
+msgstr "A lâmpada e os pianos chamam: curto, curto, longo."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "A lâmpada pisca sozinha: o raio ora está, ora não."
 
@@ -22863,6 +22888,11 @@ msgstr "Um pisca-pisca no começo — a melodia toca sozinha. Um botão no lugar
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "O pisca-pisca dá corda no gatinho de novo e de novo enquanto o sensor vê a caixa vazia."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огоньки уголь. Мигать можно и самому: огонёк, рычаг и лампа."
+msgstr "Para a noite, ponha carvão nas brasas. Você também pode dar o sinal: uma brasa, uma alavanca e uma lâmpada."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23007,6 +23037,11 @@ msgstr "Um petisco, uma viagem atrás de minério. Para a noite, ponha carvão n
 #: scripts/ui/scheme_book.gd
 msgid "Он дойдёт до конца поводка: двенадцать клеток вниз. Сундук полон — встанет."
 msgstr "Ele vai até o fim da guia: doze casas para baixo. Se o baú encher, ele para."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Отзовись!"
+msgstr "Responda!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23323,6 +23358,11 @@ msgstr "Chame assim também para a cesta, o toco e o carrinho: o sensor ao lado 
 #: scripts/ui/scheme_book.gd
 msgid "Так же следи за сундуком или бочкой: датчик рядом скажет, что полно."
 msgstr "Vigie igual um baú ou um barril: o sensor ao lado avisa que está cheio."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Так мигал маяк Первой семёрки. Где снизу стучат в колокольчик, вечером ответят и лампе."
+msgstr "Assim piscava o farol dos Primeiros Sete. Onde tocam o sininho lá de baixo, à noitinha respondem também à lâmpada."
 
 #: scripts/ui/scheme_book.gd
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
@@ -27098,6 +27138,11 @@ msgstr "Quem está batendo? Palpites reunidos: %d de %d."
 msgid "Кто там, в озере?"
 msgstr "Quem está no lago?"
 
+#. лампа игрока мигнула две короткие и одну длинную — тот же стук, что и снизу
+#: scripts/world/knock.gd
+msgid "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!"
+msgstr "A lâmpada piscou — e lá de baixo responderam: toc, toc, to-o-oc. Lá eles veem a sua luz!"
+
 #: scripts/world/knock.gd
 msgid "Луч горелки растит росток света"
 msgstr "O raio do queimador faz o broto de luz crescer"
@@ -28104,6 +28149,11 @@ msgstr "{n} de 7 na chamada! O diário mostra quem está calado: a carta dele ai
 msgid "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"
 msgstr "Silêncio por enquanto. As cartas dos Primeiros Sete estão em outras terras: complete uma e o autor responde!"
 
+#. то же на сервере, который живёт в одном краю: письма приносит облёт планеты
+#: scripts/world/roll_call.gd
+msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
+msgstr "Silêncio por enquanto: os Primeiros Sete estão longe. Dê a volta ao planeta no gatocóptero — quem sabe a carta deles entra pela janela!"
+
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
 msgid "Это ты"
@@ -28161,6 +28211,10 @@ msgstr "Este projeto ajuda: “%s” — %s"
 #: scripts/world/scheme_advice.gd
 msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
 msgstr "Poucos peixes no lago: %d de %d. Deixe crescer."
+
+#: scripts/world/scheme_advice.gd
+msgid "Снизу слышат стук. А видят ли они свет? Мигни лампой!"
+msgstr "Lá embaixo ouvem as batidas. E a luz, será que veem? Pisque uma lâmpada!"
 
 #: scripts/world/scheme_advice.gd
 msgid "Ты глубоко: тут много руды, и котик накопает её сам."
@@ -28330,6 +28384,11 @@ msgstr "A pata não ouviu você. Chegue bem perto da água com uma pétala!"
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "Há uma marca de pétala na pata. Mire um raio no broto e traga uma pétala aqui."
+
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Olhe para o horizonte: seu bosque “{name}” também aparece daqui!"
 
 #: scripts/world/star_echo_choir.gd
 msgid "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."
@@ -29192,8 +29251,8 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Depois ponha perto do gatocóptero: a até %d quadrados"
 
 #: scripts/world/voyage.gd
-msgid "Прогони врагов от котолёта!"
-msgstr "Afaste os inimigos do gatocóptero!"
+msgid "Прогони всех от котолёта!"
+msgstr "Afaste todos do gatocóptero!"
 
 #: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
@@ -29360,8 +29419,8 @@ msgid "мы здесь"
 msgstr "estamos aqui"
 
 #: scripts/world/voyage.gd
-msgid "не подпускай врагов"
-msgstr "não deixe os inimigos chegarem perto"
+msgid "никого не подпускай"
+msgstr "não deixe ninguém chegar perto"
 
 #: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
@@ -29489,8 +29548,8 @@ msgid "Пончик"
 msgstr "Sonho"
 
 #: scripts/world/workers.gd
-msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
-msgstr "Ponha uma cesta, um carrinho, uma vara ou uma bancada — e o próximo gatinho libertado fica para trabalhar."
+msgid "Поставь корзину, тележку, удочку или верстак — и следующий котик останется работать."
+msgstr "Ponha uma cesta, um carrinho, uma vara ou uma bancada — e o próximo gatinho fica para trabalhar."
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd

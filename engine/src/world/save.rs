@@ -171,6 +171,7 @@ impl GameWorld {
         file.set("light_blooms", self.blooms);
         self.rainbow.save(&mut file);
         self.city.save(&mut file);
+        file.set("chronicle", self.chronicle.save());
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
         file.set("farm", Household::save_all(&self.farms));
@@ -198,6 +199,8 @@ impl GameWorld {
         file.set("emp_cd", hero.pulse);
         file.set("noise", hero.noise);
         file.set("fatigue", hero.fatigue);
+        file.set("bird", hero.bird);
+        file.set("feather_fall", hero.floats);
         file.set("life_day", self.doze.life_day);
         self.gifts.save(&mut file);
         file.set("inv", list(bag.slots.iter().map(save_stack)));

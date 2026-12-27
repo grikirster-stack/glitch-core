@@ -129,12 +129,8 @@ func run_client(i: int) -> void:
 		finish()
 		return
 	# До прилавка — шагом: скачок по карте дома хост принял бы за подделку и вернул бы к двери.
-	var goal: float = it.item_pos(counter).x
-	var key: int = KEY_D if goal > player.global_position.x else KEY_A
-	hold(key)
-	await wait_until(func() -> bool: return absf(player.global_position.x - goal) < 5.0, 6.0)
-	release(key)
-	await wait(0.4)
+	await walk_to(it.item_pos(counter).x)
+	await wait(0.2)
 	var deal: Array = CityShop.offer(KIND, Game.day_number)
 	var want: String = CityShop.hint(KIND, Game.day_number)
 	ok("c%d: у прилавка подсказка — «%s»" % [i, want], UI.hud.hint_text == want and int(deal[0]) == shaper,
@@ -148,11 +144,7 @@ func run_client(i: int) -> void:
 	await barrier("bought", -1, 40.0)
 
 	# --- 2. Вышел и «покупает» с улицы: отказ хоста, рыбки назад.
-	key = KEY_D if it.door_spawn().x > player.global_position.x else KEY_A
-	hold(key)
-	await wait_until(func() -> bool: return absf(player.global_position.x - it.door_spawn().x) < 4.0, 6.0)
-	release(key)
-	await wait(0.3)
+	await walk_to(it.door_spawn().x)
 	# Котик проскальзывает дальше двери; на сиде 2718 за ней — полка с книжкой, и E открывал её.
 	# Как ребёнок: подходит шажками, пока подсказка не скажет «выйти».
 	for _step in 12:

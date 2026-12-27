@@ -1457,6 +1457,7 @@ func _lap_done() -> void:
 	# TRANSLATORS: кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 	_team_say(Tr.pack("Облёт закончен! На борту были: %s. Каждому — %d %s.", [Tr.join(crew), LAP_FISH,
 			Tr.plural(LAP_FISH, ["рыбка", "рыбки", "рыбок"])]), Color(0.6, 1.0, 0.75))
+	Tech.lap_letter()   # и письмо Первой семёрки
 
 
 func _start_flight() -> void:
@@ -2077,12 +2078,12 @@ func card(always: bool = false) -> Dictionary:
 			var tank: String = Tr.s("заправка %d%% — пауза! · %s") if fuel_paused else Tr.s("заправка %d%% · %s")
 			if foe != null:
 				# Щит точат те, кто рядом: стрелка — к ближайшему из них, а не к дверце.
-				return {"text": "Прогони врагов от котолёта!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
+				return {"text": "Прогони всех от котолёта!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 						"at": foe.global_position, "title": title,
 						"detail": tank % [int(fuel * 100.0), Tr.s("щит %d/%d") % [int(rocket_hp), int(ROCKET_HP)]]}
 			if fuel_paused and raiders_near == 0:
 				return {"text": "Щит котолёта растёт", "have": int(rocket_hp), "need": int(HP_RESUME), "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
-						"at": door, "title": title, "detail": tank % [int(fuel * 100.0), Tr.s("не подпускай врагов")]}
+						"at": door, "title": title, "detail": tank % [int(fuel * 100.0), Tr.s("никого не подпускай")]}
 			if not Game.is_night() and raiders_near == 0 and not fuel_paused:
 				# Рассвело, отряд ушёл: защищать не от кого — только подождать бак.
 				return {"text": "Котолёт заправляется", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица

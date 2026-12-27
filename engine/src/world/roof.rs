@@ -50,7 +50,8 @@ impl GameWorld {
     /// этот счёт стоит. Ответ — на уступе ли он уже.
     pub(super) fn rest_roofs(&mut self) -> bool {
         let hero = &self.hero;
-        let waits = hero.is_dead() || hero.indoors || hero.flying;
+        let flies = hero.flying || hero.glide.is_some();
+        let waits = hero.is_dead() || hero.indoors || flies;
         if !waits && hero.nap.is_none() && hero.ride.is_none() {
             self.roof.rest = (self.roof.rest - STEP).max(0.0);
         }

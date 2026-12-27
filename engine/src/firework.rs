@@ -171,6 +171,13 @@ impl Fireworks {
         self.spark(at, speed + sway, life, TRAIL, size, true);
     }
 
+    /// Ракета за спиной вспыхнула: сразу целый пучок следа.
+    pub fn puff(&mut self, at: Vec2, ahead: Vec2) {
+        for _ in 0..10 {
+            self.trail(at, ahead);
+        }
+    }
+
     fn spark(&mut self, at: Vec2, velocity: Vec2, life: f64, color: Rgba, size: f64, cools: bool) {
         if self.sparks.len() >= SPARKS_MAX {
             self.sparks.remove(0);

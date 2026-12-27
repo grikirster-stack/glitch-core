@@ -147,6 +147,7 @@ impl GameWorld {
         }
         let struck = spent % STRIKE < STEP;
         if struck {
+            plant.strikes = plant.strikes.wrapping_add(1);
             plant.shake = SWAY;
         }
         let done = spent >= need;
@@ -214,18 +215,30 @@ impl GameWorld {
         Ok(seeds)
     }
 
+    /// Номер среди всех растений края, в том числе срубленных, как в Plant.has_squirrel.
+    pub fn has_squirrel(&self, number: usize) -> bool {
+        self.land.biome == Biome::Forest
+            && number % SQUIRRELS == 1
+            && self.plants.get(number).is_some_and(|plant| {
+                plant.kind == PlantKind::Spruce && plant.is_grown(self.clock.seconds)
+            })
+    }
+
+    /// Белка смотрит, что в лапе, даже если на самой ели нет шишек.
+    pub fn offers_cone(&self) -> bool {
+        let held = self.bag.selected_stack();
+        held.item == Item::SEED_SPRUCE && !held.is_empty()
+    }
+
     /// Потрясти дерево или собрать всё, что созрело внизу. Плоды с дерева падают на землю,
     /// остальное сразу в рюкзаке.
     pub fn pick_plant(&mut self, number: usize) -> Picked {
+        if self.has_squirrel(number) && self.offers_cone() {
+            return self.feed_squirrel(number);
+        }
         let plant = &mut self.plants[number];
         let kind = plant.kind;
-        let lives = kind == PlantKind::Spruce
-            && self.land.biome == Biome::Forest
-            && number % SQUIRRELS == 1
-            && plant.is_grown(self.clock.seconds);
-        if lives && self.bag.selected_stack().item == Item::SEED_SPRUCE {
-            return self.feed_squirrel(number);
-        } else if plant.fruit == 0 {
+        if plant.fruit == 0 {
             return Picked::Unripe;
         }
         // Из плошки каучукового дерева сок забирают весь, как с куста.
@@ -257,8 +270,10 @@ impl GameWorld {
         if seconds - *fed < SQUIRREL_REST {
             return Picked::Busy;
         }
+        if !self.bag.remove(Item::SEED_SPRUCE, 1) {
+            return Picked::Unripe;
+        }
         *fed = seconds;
-        self.bag.remove(Item::SEED_SPRUCE, 1);
         let treat = Stack::new(Item::MUSHROOM, SQUIRREL_GIFT as u32);
         self.pocket(treat);
         Picked::Treat(treat)
