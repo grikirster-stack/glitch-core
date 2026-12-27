@@ -1,8 +1,9 @@
 extends "res://tools/scenarios/monkey_play.gd"
 ## «Обезьянка» посреди сюжета и вражды (ADR-039, ADR-034): те же случайные клавиши, окна и постройки, что у
 ## monkey_play, а каждое третье действие — дело истории: колокольчик, лампа с позывным, лапа с лепестком,
-## терминал с письмом, сигнал, перелёт в другой край, дело двора, команда на ярмарке, вечер или рассвет. И
-## сохранение с загрузкой посреди любого из них.
+## терминал с письмом, сигнал, телескоп с огоньками семёрки, перелёт в другой край, дело двора, команда на
+## ярмарке, вечер или рассвет. И сохранение с загрузкой посреди любого из них. Начинает с любого места
+## истории: с первого вечера, от проснувшейся лапы или когда уже есть письма, имена и сигнал.
 ##
 ## story и first_seven проверяют историю в том порядке, в каком она задумана. Эта проба — в каком попало:
 ##  * после загрузки мир тот же целиком: стук, имена за озером, письма, книги ярмарки;
@@ -26,6 +27,9 @@ const SHOW_MAX: float = 45.0
 ## Часы, у которых в истории что-то начинается: сумерки, ночь, поздняя ночь, рассвет, день.
 const HOURS: Array = [Balance.DUSK_START - 0.0005, Balance.NIGHT_START - 0.0005, Balance.NIGHT_START + 0.05,
 		Balance.NIGHT_END - 0.0005, 0.3]
+## Кнопки телескопа: карта краёв и огоньки семёрки.
+const SKY_KEYS: Array = [KEY_R, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_SPACE, KEY_1, KEY_2, KEY_3,
+		KEY_4, KEY_5, KEY_6, KEY_7, KEY_E, KEY_ESCAPE]
 
 var _show_from: float = -1.0
 var _flights: int = 0
@@ -45,9 +49,31 @@ func _prepare() -> void:
 	if Game.day_number > 1:
 		Game.star_song.fallen = true
 		Game.star_song.awake = rng.randf() < 0.7
+		if rng.randf() < 0.6:
+			_go_on(rng.randf_range(0.4, 1.0))
 	if rng.randf() < 0.7:
 		Game.fair.command(player, Fair.Act.JOIN)
-	print("  сюжет: день %d, лапа %s, на ярмарке %s" % [Game.day_number, str(Game.star_song.awake), str(not Game.fair.view(player).is_empty())])
+	print("  сюжет: день %d, лапа %s, писем %d, имён %d, сигналов %d, на ярмарке %s" % [Game.day_number,
+			str(Game.star_song.awake), Tech.letters_done(), Game.star_song.words.size() + int(Game.star_song.color != 0),
+			Game.signal_sends, str(not Game.fair.view(player).is_empty())])
+
+
+## История уже идёт: каждая страница письма и каждое имя есть с вероятностью part; сигнал, может быть, уходил.
+func _go_on(part: float) -> void:
+	for page in range(SevenLetters.page(0, 0), SevenLetters.page_total()):
+		if rng.randf() < part:
+			Tech.read_chapters.append(page)
+	var song: StarEchoSong = Game.star_song
+	song.awake = true
+	song.color = rng.randi_range(1, 7)
+	song.beats = rng.randi_range(2, 3)
+	song.worked = StarEchoSong.ALL_WORK
+	for mask in range(1, 8):
+		if rng.randf() < part:
+			song.learn(song.next_shape(), mask, StarEchoSong.compose(mask, song.color, rng.randi_range(2, 3)))
+	if rng.randf() < part:
+		Game.signal_sends = 1
+		Game.signal_heard = rng.randi_range(0, 255)
 
 
 ## Стук, письма и перекличка в проверках молчат, пока их не попросили.
@@ -72,7 +98,7 @@ func _own_step() -> String:
 		return ""
 	if online:
 		return await _online_step()
-	match rng.randi_range(0, 12):
+	match rng.randi_range(0, 14):
 		0, 1:
 			return await _bell()
 		2, 3, 4:
@@ -89,6 +115,8 @@ func _own_step() -> String:
 			return _yard_work()
 		11:
 			return _did("лампа зовёт, стук %d" % call_by_lamp(player, rng), "лампа")
+		12, 13:
+			return await _sky()
 	return _fair()
 
 
@@ -150,6 +178,29 @@ func _hour() -> String:
 	Game.time_of_day = HOURS[rng.randi_range(0, HOURS.size() - 1)]
 	await wait(rng.randf_range(0.2, 2.0))
 	return _did("час %.2f, день %d" % [Game.time_of_day, Game.day_number], "час истории")
+
+
+## Телескоп Звёздочки: карта краёв, а после сигнала — огоньки семёрки. Любые кнопки и щелчки; закрыть забыли —
+## закроет следующий шаг.
+func _sky() -> String:
+	var home: VillageHouse = World.house_of(TelescopeView.STARGAZER)
+	if home == null:
+		return _did("телескопа нет")
+	_step_out()
+	if rng.randf() < 0.8:
+		Game.time_of_day = Balance.NIGHT_START + 0.1
+	player._enter_house(home)
+	await wait(0.3)
+	var opened: bool = UI.telescope.open(player)
+	for i in rng.randi_range(2, 12):
+		if not UI.telescope.visible:
+			break
+		if rng.randf() < 0.7:
+			await _key(int(SKY_KEYS[rng.randi_range(0, SKY_KEYS.size() - 1)]))
+		else:
+			await _window_click()
+		await wait(rng.randf_range(0.0, 0.5))
+	return _did("телескоп %s, огоньков %d" % [str(opened), RollCall.count(RollCall.lit())], "телескоп")
 
 
 func _letter() -> String:
