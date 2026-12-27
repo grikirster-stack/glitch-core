@@ -22,6 +22,7 @@ impl Hero {
     pub(crate) fn cross(&mut self, to: Vec2, indoors: bool) {
         self.teleport(to);
         self.set_flying(false);
+        self.glide = None;
         self.climbing = false;
         self.indoors = indoors;
     }

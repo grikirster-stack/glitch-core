@@ -108,7 +108,15 @@ impl Ear {
             eased: _,
             leapt,
             raced: _,
+            unfurled,
+            folded,
         } = hero.feats;
+        if unfurled {
+            self.hear_wings(true);
+        }
+        if folded {
+            self.hear_wings(false);
+        }
         if climbed {
             self.hear(Sound::Step, -16.0, 1.35);
         }
@@ -147,7 +155,8 @@ impl Ear {
         let paw = |stride: f64| (stride / PI) as i64;
         let before = paw(self.stride);
         self.stride += speed * STEP * 0.08;
-        if hero.flying || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
+        let flies = hero.flying || hero.glide.is_some();
+        if flies || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
             return;
         }
         self.pause = STEP_GAP;
@@ -155,6 +164,15 @@ impl Ear {
             self.hear(Sound::Step, -11.0, 1.10..=1.24);
         } else {
             self.hear(Sound::Step, -19.0, 0.86..=1.00);
+        }
+    }
+
+    /// Крылья раскрылись или сложились.
+    pub(super) fn hear_wings(&mut self, open: bool) {
+        if open {
+            self.hear(Sound::Pickup, -9.0, 0.55);
+        } else {
+            self.hear(Sound::Place, -16.0, 0.7);
         }
     }
 
