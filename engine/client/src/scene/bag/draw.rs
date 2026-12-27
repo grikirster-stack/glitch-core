@@ -38,6 +38,10 @@ impl Scene {
         } else {
             canvas.veil(DUSK);
         }
+        if let Some(panel) = &self.neuron {
+            self.draw_neuron(canvas, panel);
+            return;
+        }
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(sample) = &self.sample {
             self.draw_sample(&mut stage, sample);

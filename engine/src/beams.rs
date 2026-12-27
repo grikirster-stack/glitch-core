@@ -36,6 +36,19 @@ pub const STEPS: [(i32, i32); 8] = [
     (1, -1),
 ];
 
+/// Носик нейрона — выход. Даже если его бит остался в памяти старого мира,
+/// вес на этой стороне не участвует ни в такте логики, ни в уроке.
+pub(crate) fn neuron_inputs(dir: usize, mask: u8) -> u8 {
+    mask & 15 & !(1 << (dir & 3))
+}
+
+pub(crate) fn neuron_sum(weights: [i32; 4], lit: u8) -> i32 {
+    (0..4)
+        .filter(|i| lit & (1 << i) != 0)
+        .map(|i| weights[i])
+        .sum()
+}
+
 const DOOR: u8 = Tile::LIGHT_DOOR.0;
 const DOOR_OPEN: u8 = Tile::LIGHT_DOOR_OPEN.0;
 

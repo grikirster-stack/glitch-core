@@ -183,6 +183,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         Deed::Open if world.building_at(target.cell).map(kind) == Some(Machine::CatBed) => {
             Some("поспать")
         }
+        Deed::Open if world.neuron(target.cell).is_some() => Some("веса"),
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
         Deed::Read => Some("прочитать (держи)"),
@@ -230,6 +231,14 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),
+        Machine::Neuron => {
+            let state = if world.neuron(cell)?.firing {
+                "ГОРИТ"
+            } else {
+                "не горит"
+            };
+            return Some(format!("Нейрон {state}"));
+        }
         Machine::Scoreboard => return Some(ski::status(world)),
         Machine::RainbowCore => return Some(rainbow::status(world)),
         Machine::Storage => {
@@ -245,6 +254,9 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
 /// Что делает правая кнопка мыши у постройки, если об этом стоит напомнить.
 pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
     let i = world.building_at(cell)?;
+    if world.buildings[i].kind == Machine::Neuron {
+        return Some("ПКМ - повернуть");
+    }
     let is_free = world.workplace(i)?.worker.is_none();
     (world.buildings[i].kind == Machine::Cart && is_free).then_some("ПКМ - повернуть")
 }
@@ -329,7 +341,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
-        // Сундук, место с образцом и доска склада открывают окно, слова им не нужны.
+        // Если ответит окно, надпись у героя не нужна.
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
@@ -343,7 +355,10 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
 }
 
 fn opens(world: &GameWorld, cell: Cell) -> bool {
-    chest_at(world, cell) || takes_sample(world, cell) || board_at(world, cell)
+    chest_at(world, cell)
+        || takes_sample(world, cell)
+        || board_at(world, cell)
+        || world.neuron(cell).is_some()
 }
 
 /// Стоит ли в клетке постройка с ячейками.

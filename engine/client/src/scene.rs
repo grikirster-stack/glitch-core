@@ -49,7 +49,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Shelf, Surprise, Window};
+use bag::{Board, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, Shelf, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
@@ -174,6 +174,7 @@ pub(crate) struct Scene {
     window: Window,
     /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
+    neuron: Option<NeuronPanel>,
     board: Option<Board>,
     lookout: Option<Lookout>,
     journal: Option<Journal>,
@@ -326,6 +327,7 @@ impl Scene {
             muted: false,
             window: Window::default(),
             sample: None,
+            neuron: None,
             board: None,
             lookout: None,
             journal: None,
@@ -975,10 +977,14 @@ impl Scene {
                 self.open_sample(cell);
             }
             Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
+            Some(Reply::Foreign(cell)) if self.world.neuron(cell).is_some() => {
+                self.open_neuron(cell);
+            }
             _ if idle => self.open_window(None),
             _ => self.step_window(),
         }
         self.step_sample();
+        self.step_neuron();
         self.step_board();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

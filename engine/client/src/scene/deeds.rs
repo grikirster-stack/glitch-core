@@ -27,6 +27,7 @@ impl Scene {
             }
             (command, Outcome::Store(answer)) => self.tell_store(command, answer),
             (Command::ChooseSample { .. }, Outcome::Words(said)) => self.tell_sample(said),
+            (Command::Neuron { cell, .. }, Outcome::Words(said)) => self.tell_neuron(cell, said),
             (_, Outcome::Words(said)) => self.tell_order(said),
             (Command::Learn(skill), Outcome::Learnt(answer)) => self.tell_skill(skill, answer),
             (Command::TakeGift(perk), Outcome::Gift(Ok(gone))) => self.tell_gift(perk, gone),
