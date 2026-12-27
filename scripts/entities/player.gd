@@ -3959,7 +3959,7 @@ var _rode_snow: bool = false
 ## Рисовать доску под ногами и не шагать: предмет для катания в руке, а под ногами снег
 ## или пусто после снега (летим). Считается у всех — и у марионетки (предмет в руке из сети).
 func ski_pose() -> bool:
-	if ski_gear() == 0 or gliding or sleeping or in_water() or riding >= 0 or net_ride:
+	if ski_gear() == 0 or gliding or flying or sleeping or in_water() or riding >= 0 or net_ride:
 		return false
 	if on_snow():
 		_rode_snow = true
@@ -4057,7 +4057,9 @@ func _tick_ski_records(dt: float) -> void:
 		_jr_from = Vector2.INF
 		_run_top = 0.0
 		return
-	if ski_gear() == 0 or house != null or riding >= 0 or net_ride:
+	# В полёте — птичкой или в мастерской — санки в лапе ни при чём: раньше двести клеток на пере шли
+	# на табло рекордом прыжка.
+	if ski_gear() == 0 or house != null or riding >= 0 or net_ride or flying:
 		_jr_from = Vector2.INF
 		_run_top = 0.0
 		return

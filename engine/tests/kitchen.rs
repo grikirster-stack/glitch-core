@@ -2,14 +2,14 @@
 //! verify_load.rs, verify_play.rs и verify_catalog.rs.
 use mur_glitch_core::{
     body::center,
-    brew::{larder, potion, Book},
+    brew::{larder, potion},
     catalog::{balance::BREW_TIME, Item, Machine},
     godot::{Dictionary, Variant},
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
     skills::Skills,
-    terrain::Biome,
+    terrain::{Biome, Lands},
     world::{Bake, Brewed, FarmEvent, GameWorld, Player, Reply, Work, STEP},
     worldgen::Cell,
 };
@@ -210,7 +210,7 @@ fn a_recipe_from_the_book_is_brewed_abroad() {
     assert_eq!(world.bag.count_of(potion(land)), 1);
     // О своём рецепте мир от этого ничего не узнал.
     assert!(!world.secret.known);
-    assert_eq!(world.book, Book(1 << land as u8));
+    assert_eq!(world.book, Lands(1 << land as u8));
 }
 
 /// Записать мир, испортить в файле запись этой постройки и открыть его снова.

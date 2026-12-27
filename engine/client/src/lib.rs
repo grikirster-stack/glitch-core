@@ -19,7 +19,6 @@ use audio::{Speaker, Voice};
 use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
 use meter::Meter;
-use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};

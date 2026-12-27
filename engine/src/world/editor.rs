@@ -179,7 +179,7 @@ impl GameWorld {
         self.close_bag();
         self.paws = Default::default();
         self.key = Default::default();
-        self.taking = false;
+        (self.taking, self.pulsing) = (false, false);
         self.chopping = None;
         self.reply = None;
         self.handled = None;
