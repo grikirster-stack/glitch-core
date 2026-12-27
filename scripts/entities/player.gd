@@ -7800,7 +7800,7 @@ func interact_target(pointed: bool = using()) -> Dictionary:
 		return Game.star_echo.target()
 	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
 	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
-	var pl = World.plant_near(pos, Plant.REACH)
+	var pl: Plant = plant_for_e(pos)
 	if pl != null:
 		return {"kind": ET_PLANT, "cell": World.world_to_cell(pl.global_position), "node": pl,
 				"pos": pl.global_position, "plant": int(pl.index)}
@@ -8829,6 +8829,35 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 		vel.x = 0.0
 	_coyote = 0.0
 	in_hole = false
+
+
+## Растение, которому достанется E у точки pos (null — ни до одного не дотянуться). Сначала то, с которого есть что
+## взять; из таких — то, на которое показали, и только потом ближнее к лапе. Раньше решало одно расстояние: каучуковое
+## дерево, где сок ещё набегает, забирало E у коровки с молоком, даже когда курсор стоял на ней (сид 65537).
+func plant_for_e(pos: Vector2) -> Plant:
+	var at: Vector2 = World.cell_to_world(building_cell) if building_cell.x >= 0 else Vector2.INF
+	var held: ItemStack = inv.selected_stack()
+	var cone: bool = not held.is_empty() and held.id == IDs.I.SEED_SPRUCE   # белку угощают и с пустой ели
+	var best: Plant = null
+	var best_rank: float = INF
+	for plant: Plant in World.plants:
+		if not is_instance_valid(plant) or not plant.alive:
+			continue
+		var trunk: Vector2 = plant.reach_point()
+		var rank: float = trunk.distance_to(pos)
+		if rank >= Plant.REACH:
+			continue
+		if USE_BOX.has_point(at - plant.global_position):
+			rank = trunk.distance_to(at)
+		else:
+			rank += 2.0 * Plant.REACH   # показали не на него
+		var ripe: bool = Game.flora_at(plant.index) > 0 and Game.fair.sites.orchard_at(plant) == 0
+		if not ripe and not (cone and plant.has_squirrel()):
+			rank += 4.0 * Plant.REACH   # взять тут пока нечего
+		if rank < best_rank:
+			best_rank = rank
+			best = plant
+	return best
 
 
 ## Растение, к которому зовёт карточка «Сейчас», когда рядом житель npc ({} — говорить с ним).

@@ -28,8 +28,8 @@ const FILTERS: [u8; 6] = [RED, GREEN, BLUE, YELLOW, GREEN | BLUE, RED | BLUE];
 const REACH: f64 = 40.0;
 const REPAIR_REACH: f64 = 44.0;
 const BED_REACH: f64 = 26.0;
-/// Гондола, житель и могилка стоят не по клеткам: на них показывают в такой рамке от середины
-/// гондолы и котика и от подножия могилки (`USE_BOX`).
+/// Гондола, житель, могилка и растение стоят не по клеткам: на них показывают в такой рамке от
+/// середины гондолы и котика и от подножия могилки и растения (`USE_BOX`).
 pub(super) const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
 /// Столько секунд держат E, чтобы разобрать постройку.
 const HOLD: f64 = 0.9;
@@ -304,7 +304,7 @@ impl GameWorld {
         }
         let working = best.map(|(_, target)| target);
         let ripe = || {
-            let (x, y) = self.plants[self.plant_near()?].stands();
+            let (x, y) = self.plants[self.plant_for(aim)?].stands();
             let (cell, deed) = (Cell { x, y }, Deed::Pick);
             Some(Target { cell, deed })
         };
@@ -589,7 +589,7 @@ impl GameWorld {
             }
             (Deed::Pick, _) => {
                 key.used = true;
-                let plant = self.plant_near().filter(|_| fresh)?;
+                let plant = self.plant_for(aim).filter(|_| fresh)?;
                 self.hear_pick(plant);
                 let kind = self.plants[plant].kind;
                 return Some(Reply::Picked(kind, self.pick_plant(plant)));
