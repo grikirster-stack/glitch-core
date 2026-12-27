@@ -250,14 +250,21 @@ impl History {
         true
     }
 
+    /// В файл при ручной записи могут попасть и изменения ещё не
+    /// отпущенной кисти. Отмена такого жеста снова изменит карту.
+    pub fn pending_changes(&self) -> bool {
+        let step = &self.active.step;
+        !step.tiles.is_empty()
+            || !step.backs.is_empty()
+            || !step.terminals.is_empty()
+            || !step.removed.is_empty()
+            || step.start.is_some()
+    }
+
     fn seal(&mut self, world: &GameWorld) -> Option<Step> {
+        let changed = self.pending_changes();
         let mut step = core::mem::take(&mut self.active).step;
-        if step.tiles.is_empty()
-            && step.backs.is_empty()
-            && step.terminals.is_empty()
-            && step.removed.is_empty()
-            && step.start.is_none()
-        {
+        if !changed {
             return None;
         }
         for change in &mut step.tiles {

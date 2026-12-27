@@ -16,10 +16,14 @@ use panel::Panel;
 #[cfg(test)]
 mod tests;
 
+const AUTOSAVE_SEC: f64 = 120.;
+
 pub(super) struct Editor {
     camera: Camera,
     panel: Panel,
     history: History,
+    elapsed: f64,
+    dirty: bool,
     stroke: Option<ink::Stroke>,
     fingers: Vec<(i32, Vec2)>,
     drag: Option<Drag>,
@@ -83,6 +87,33 @@ impl Scene {
         }
     }
 
+    /// Карта на диске совпадает с открытой. Ручная запись не
+    /// сдвигает отсчёт двух минут от входа в обзор.
+    pub(crate) fn editor_saved(&mut self) {
+        if let Some(editor) = &mut self.editor {
+            // Если после F5 система отменит незаконченный жест, на
+            // диске останется его середина. Запишем итог при проверке.
+            editor.dirty = editor.history.pending_changes();
+        }
+    }
+
+    /// Как MapEditor._physics_process, ждём конца мазка и закрытия
+    /// окна. В паузе время стоит. Даже пустая проверка и ошибка записи
+    /// начинают новый интервал, чтобы не писать на каждом кадре.
+    pub(crate) fn tick_editor_save(&mut self) -> bool {
+        if self.editor.is_none() || self.is_paused() {
+            return false;
+        }
+        let busy = self.has_window();
+        let editor = self.editor.as_mut().unwrap();
+        editor.elapsed += STEP;
+        if editor.elapsed < AUTOSAVE_SEC || busy || editor.stroke.is_some() {
+            return false;
+        }
+        editor.elapsed = 0.;
+        editor.dirty && !self.world.hero.is_dead()
+    }
+
     fn editor_available(&self) -> bool {
         self.world.is_workshop()
             && !self.has_window()
@@ -116,6 +147,10 @@ impl Scene {
                 camera,
                 panel: Panel::new(self),
                 history: History::default(),
+                elapsed: 0.,
+                // После прогулки сохраняем мир даже без нового мазка.
+                // При загрузке из файла start_world сбрасывает признак.
+                dirty: true,
                 stroke: None,
                 fingers: Vec::with_capacity(2),
                 drag: None,
