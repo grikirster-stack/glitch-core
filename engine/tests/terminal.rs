@@ -104,7 +104,7 @@ fn a_held_key_reads_the_diary() {
     assert_eq!(world.cells.tile(cell.x, cell.y), Tile::PANEL.0);
     assert!(world.drops.list.len() >= 2);
     assert_eq!(world.team.blueprints.iter().count(), 1);
-    assert!(!world.is_unread(cell));
+    assert!(world.land.terminals.iter().all(|other| other.cell != cell));
     assert_ne!(
         world.target(cell).map(|target| target.deed),
         Some(Deed::Read)

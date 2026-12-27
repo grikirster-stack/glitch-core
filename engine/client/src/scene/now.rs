@@ -52,17 +52,8 @@ fn rect(area: Area) -> Rect {
     Rect::new(x, y, wide, tall)
 }
 
-fn crosses([x, y, wide, tall]: Area, [u, v, across, down]: Area) -> bool {
+pub(super) fn crosses([x, y, wide, tall]: Area, [u, v, across, down]: Area) -> bool {
     x < u + across && u < x + wide && y < v + down && v < y + tall
-}
-
-/// Строка не длиннее стольких букв. Не влезло — в конце многоточие.
-fn cut(words: &str, letters: usize) -> String {
-    if words.chars().count() <= letters {
-        return words.into();
-    }
-    let head: String = words.chars().take(letters.saturating_sub(1)).collect();
-    format!("{}…", head.trim_end())
 }
 
 /// Счёт и ради чего дело: «Груз 3/7 · Котолёт → «Снег»».
@@ -158,7 +149,7 @@ impl Scene {
         let card = self.now.card.as_ref()?;
         let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON;
         let lines = [self.retell(&card.text), caption(card)];
-        Some(lines.map(|line| cut(&line, text::fit(room))))
+        Some(lines.map(|line| text::cut(&line, text::fit(room))))
     }
 
     /// Карточка стоит под полосками котика.
@@ -379,7 +370,7 @@ fn settle(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         super::tests::{live, terrace},
         *,
@@ -404,7 +395,7 @@ mod tests {
     }
 
     /// Монитор, телефоны с вырезом и без, мелкие и плотные, планшет.
-    fn screens() -> Vec<Scene> {
+    pub(in crate::scene) fn screens() -> Vec<Scene> {
         let phones = [
             ((2400, 1080), 420, [96, 0, 0, 0]),
             ((2400, 1080), 420, [0, 0, 96, 0]),
@@ -572,6 +563,6 @@ mod tests {
             said(Device::Gamepad, "Забери волокно: [E] у грядки"),
             "Забери волокно: X у грядки"
         );
-        assert_eq!(cut("Забери свой мешок", 9), "Забери с…");
+        assert_eq!(text::cut("Забери свой мешок", 9), "Забери с…");
     }
 }

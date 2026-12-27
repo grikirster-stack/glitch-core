@@ -90,6 +90,9 @@ impl Scene {
         if self.lookout.is_some() {
             return self.turn_telescope(way.0);
         }
+        if self.journal.is_some() {
+            return self.steer_journal(way);
+        }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
         let now = spots.iter().find(|&&(spot, _)| Some(spot) == now).copied();
@@ -168,8 +171,11 @@ impl Scene {
         steered && matches!(self.spot(), Some(Spot::Cell(_)))
     }
 
-    /// Соседний раздел рецептов, по кругу.
+    /// Соседний раздел рецептов или полка журнала, по кругу.
     pub fn turn_section(&mut self, step: i32) {
+        if self.journal.is_some() {
+            return self.turn_shelf(step);
+        }
         let spots = self.spots();
         let sections = spots.iter().filter_map(|&(spot, area)| match spot {
             Spot::Section(section) => Some((section, area)),

@@ -75,6 +75,8 @@ pub enum Action {
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
+    /// Клавиша J: журнал.
+    Journal,
     /// Клавиши K и P: навыки котика и подарок рассвета.
     Skills,
     Gift,
@@ -875,6 +877,7 @@ impl App {
             | Action::Bag
             | Action::Close
             | Action::Pulse
+            | Action::Journal
             | Action::Skills
             | Action::Gift
             | Action::WorkshopClock

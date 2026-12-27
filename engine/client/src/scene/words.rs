@@ -187,7 +187,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         }
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
-        Deed::Read => Some("прочитать терминал (держи)"),
+        Deed::Read => Some("прочитать (держи)"),
         Deed::Launch => rainbow::deed(world),
         Deed::Collect => Some("собрать"),
         Deed::Load | Deed::Use => {
@@ -207,6 +207,11 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
+}
+
+/// Держат ли у этой вещи E, а не нажимают разок.
+pub(super) fn is_held(deed: Deed) -> bool {
+    matches!(deed, Deed::Launch | Deed::Read)
 }
 
 /// Цветок в лапе: у могилки его кладут, а не читают надпись.

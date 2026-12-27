@@ -145,12 +145,4 @@ impl GameWorld {
         gift.map(|(item, low, high)| Stack::new(item, rng.int(low, high) as u32))
             .collect()
     }
-
-    /// Терминал без главы и страница, которую он даст, — для проверок и рисунка.
-    pub fn is_unread(&self, cell: Cell) -> bool {
-        self.land
-            .terminals
-            .iter()
-            .any(|terminal| terminal.cell == cell)
-    }
 }

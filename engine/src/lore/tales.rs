@@ -262,13 +262,17 @@ impl Tales {
 
     // ------------------------------------------------------------------ ПИСЬМА
 
+    /// Номер котика, который искал в этом краю и написал письмо.
+    pub fn letter_author(&self, land: u8) -> usize {
+        pages::SEEKERS[usize::from(land) % pages::SEEKERS.len()]
+    }
+
     /// Автор письма — кто искал в этом краю, а герой — кто ищет в краю `next`.
     fn letter_voice(&self, land: u8, next: u8) -> Voice<'_> {
-        let seeker = |land: u8| pages::SEEKERS[usize::from(land) % pages::SEEKERS.len()];
         Voice {
             crew: &self.home.crew,
-            author: seeker(land),
-            hero: seeker(next),
+            author: self.letter_author(land),
+            hero: self.letter_author(next),
             double: self.home.impostor,
             // Мест, руды и чисел в письмах нет.
             count: 0,
