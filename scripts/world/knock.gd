@@ -37,9 +37,9 @@ enum St { QUIET, CALLED, ANSWERED, GIFT, DONE }
 ## Что показать каждому (show). STATE — только состояние; FIRST и AGAIN — колокольчик звонит сам и зовёт
 ## словами, RING — молча, SOFT — тихо; ANSWER — первый ответ, PHRASE — новая фраза, TAP — ещё удар в ту
 ## же; DAY — днём внизу спят; WAITS — утром под колокольчиком что-то светится; ROLL — сигнал ушёл, идёт
-## перекличка (RollCall, глава 4), SING — и в конце её котёнок поёт сам: имя едет в точке события. Только
-## дописывать в конец.
-enum Show { STATE, FIRST, AGAIN, RING, SOFT, ANSWER, PHRASE, TAP, DAY, WAITS, ROLL, SING }
+## перекличка (RollCall, глава 4), SING — и в конце её котёнок поёт сам: имя едет в точке события; LAMP —
+## снизу отвечают лампе в точке события (lamp_called). Только дописывать в конец.
+enum Show { STATE, FIRST, AGAIN, RING, SOFT, ANSWER, PHRASE, TAP, DAY, WAITS, ROLL, SING, LAMP }
 ## Байт события: биты 0–2 — состояние, 3–6 — Show, 7 — свою версию уже рассказала Бабушка (для карточки).
 const SHOW_SHIFT: int = 3
 const ELDER_BIT: int = 128
@@ -53,6 +53,10 @@ const DIARY: int = 1
 ## Горелка дальше стольких клеток от ростка — чужая этому делу (как у ядра, ArcGoal.NEAR).
 const NEAR: int = 8
 const TICK: float = 0.5
+## Лампу, которая позвала (lamp_called), снизу видят не дальше стольких клеток от котика: он тоже должен
+## увидеть ответ. Замолчала она дольше чем на LAMP_GAP секунд — следующему зову ответят сразу.
+const LAMP_NEAR: int = 34
+const LAMP_GAP: float = 5.0
 const COLOR: Color = Color(1.0, 0.86, 0.55)
 const COLOR_CAT: Color = Color(1.0, 0.92, 0.75)
 
@@ -69,6 +73,8 @@ const WAITS: String = "Под колокольчиком у Большого д�
 const TAKEN: String = "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."   # i18n: таблица
 # TRANSLATORS: игра по сети: подарок взял товарищ, росток получил каждый; %s — имя котика
 const SHARED: String = "%s раздаёт подарки снизу: росток света каждому!"   # i18n: таблица
+# TRANSLATORS: лампа игрока мигнула две короткие и одну длинную — тот же стук, что и снизу
+const LAMP_SEEN: String = "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!"   # i18n: таблица
 ## Версии жителей по номерам Village.NPCS. В каждой — одна правдивая примета, а ответа нет ни в одной.
 # i18n: таблица
 # TRANSLATORS: житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
@@ -106,6 +112,9 @@ var answered: int = 0
 var calls: int = 0
 ## Кто из жителей уже рассказал свою версию: бит — номер жителя.
 var told: int = 0
+## День, когда снизу впервые ответили лампе у этого котика (0 — ещё нет): слова об этом звучат раз в
+## каждом краю.
+var lamp: int = 0
 ## Пушок уже сказал, что днём внизу спят (раз за заход в мир).
 var day_said: bool = false
 ## По сети: чью версию слышал сам котик (uid → биты, как told). Счёт версий общий, а послушать каждую может
@@ -117,6 +126,10 @@ var _replying: bool = false
 ## Для следующего имени есть и новый цвет, и новая форма: с какого дня и сколько имён было тогда
 ## (_names_step). Не сохраняем: после загрузки мира карточка подождёт ещё день.
 var _names_from: Vector2i = Vector2i.ZERO
+## Когда лампа звала в последний раз, с какой секунды ей ответят снова и сколько потом молчать.
+var _lamp_call: float = -INF
+var _lamp_next: float = 0.0
+var _lamp_pause: float = LAMP_GAP
 var _t: float = 0.0
 
 
@@ -140,6 +153,8 @@ func reset() -> void:
 	answered = 0
 	calls = 0
 	told = 0
+	lamp = 0
+	_lamp_call = -INF
 	day_said = false
 	_heard.clear()
 	_told_before = 0
@@ -312,6 +327,65 @@ func bell_hint() -> String:
 	return HINT_PLAY if state > St.CALLED and _awake() else ""
 
 
+# ------------------------------------------------------------------ ОТВЕТ ЛАМПЕ
+
+## Лампа в точке at мигнула позывным (SignalLamp, LightCall): вечером и ночью снизу отвечают и ей. Дома
+## так можно ответить и на первый стук — вместо колокольчика.
+func lamp_called(at: Vector2) -> void:
+	if Net.is_client() or not _sees_lamps() or not _awake() or KnockFx.playing() or RollCallFx.playing():
+		return
+	var who: Node2D = CatMob.nearest_hero(at, float(LAMP_NEAR * World.TILE))
+	if who == null or _nobody() or not _lamp_turn(Game.game_time):
+		return
+	if state == St.CALLED and enabled():
+		state = St.ANSWERED
+		PlayDiary.act(who, "story", "answer")
+		Chronicle.note("knock", Chronicle.nick_of(who))
+	_show(Show.LAMP, at)
+
+
+## Видят ли снизу лампы: дома — с первого стука, в чужом краю — когда котик прочёл хоть кусочек его
+## письма. Фонарщик пишет из Снега, что на его маяк ответили «из-под снега».
+func _sees_lamps() -> bool:
+	if enabled():
+		return state >= St.CALLED
+	var land: int = SevenLetters.index_of(World.biome)
+	return land >= 0 and RollCall.enabled() and Tech.letter_parts(land) > 0
+
+
+## Очередь ли ответить. Схема зовёт весь вечер по кругу, и ей отвечают всё реже: паузы 5, 10, 20 секунд…
+## Зов после тишины — от лапы на рычаге, от вернувшегося котика, новым вечером — слышат сразу.
+func _lamp_turn(now: float) -> bool:
+	if absf(now - _lamp_call) >= LAMP_GAP:
+		_lamp_next = now
+		_lamp_pause = LAMP_GAP
+	_lamp_call = now
+	if now < _lamp_next:
+		return false
+	_lamp_next = now + _lamp_pause
+	_lamp_pause *= 2.0
+	return true
+
+
+## Снизу ответили лампе. Кто был рядом, один раз читает, что это было, а лампа вместо колокольчика — это
+## ещё и ответ на первый стук: Пушок посылает к дневнику, как после звона.
+func _on_lamp(at: Vector2) -> void:
+	var me = Game.local_player
+	if lamp == 0 and is_instance_valid(me) and not me.server_ghost \
+			and me.global_position.distance_to(at) < float(LAMP_NEAR * World.TILE):
+		lamp = Game.day_number
+		PlayDiary.act(me, "story", "lamp")
+		Game.notify(LAMP_SEEN, COLOR)
+	if _replying:
+		_replying = false
+		_neighbour_says(PUSHOK_DIARY if diary_cell().x >= 0 else PUSHOK_REPLY)
+
+
+## Снизу слышат стук, а про лампу котик ещё не знает: совет в тетради схем (SchemeAdvice).
+func lamp_waits() -> bool:
+	return lamp == 0 and state != St.CALLED and _sees_lamps()
+
+
 # ------------------------------------------------------------------ КАЖДОМУ НА ЭКРАН
 
 ## Тот, кто считает мир: показать у себя, а по сети — и у каждого (NetCodec.Fx.KNOCK). at — точка события.
@@ -376,6 +450,11 @@ func show(what: int, at: Vector2 = Vector2.ZERO) -> void:
 		Show.SING:
 			RollCallFx.play(RollCall.answers(), RollCall.unpack_tune(at))
 			RollCall.mark_heard(true)
+		Show.LAMP:
+			if state == St.ANSWERED and answered == 0:   # лампа — вместо колокольчика
+				answered = Game.day_number
+				_replying = true
+			KnockFx.below(at, _on_lamp.bind(at))
 
 
 # ------------------------------------------------------------------ ВЕРСИИ ЖИТЕЛЕЙ
@@ -659,9 +738,10 @@ static func _card(text: String, icon: int, at: Vector2, done: int, detail: Strin
 # ------------------------------------------------------------------ СОХРАНЕНИЕ
 
 func save_state() -> Dictionary:
-	if state == St.QUIET and rang == 0:
+	if state == St.QUIET and rang == 0 and lamp == 0:
 		return {}
-	return {"state": state, "rang": rang, "said": said, "answered": answered, "calls": calls, "told": told}
+	return {"state": state, "rang": rang, "said": said, "answered": answered, "calls": calls, "told": told,
+			"lamp": lamp}
 
 
 func load_state(data: Variant) -> void:
@@ -674,6 +754,7 @@ func load_state(data: Variant) -> void:
 	answered = _num(data, "answered")
 	calls = _num(data, "calls")
 	told = _num(data, "told") & ((1 << THEORIES.size()) - 1)
+	lamp = _num(data, "lamp")
 	_told_before = told
 
 
