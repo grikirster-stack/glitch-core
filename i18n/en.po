@@ -28195,6 +28195,19 @@ msgstr "You need two wheat and room for an apple."
 msgid "Подойди к чужой копилке на три клетки."
 msgstr "Move within three tiles of their bank."
 
+#. вражда кончилась, пока игрока не было в сети; {who} — соперник, {score} — «победы 0–2»
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда вничью · {who} · {score}. Флажок никому."
+msgstr "While you were away — the feud was a draw · {who} · {score}. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда выиграна · {who} · {score}. Флажок — тебе!"
+msgstr "While you were away — you won the feud · {who} · {score}. The flag is yours!"
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда проиграна · {who} · {score}. Флажок — сопернику."
+msgstr "While you were away — you lost the feud · {who} · {score}. The flag goes to your rival."
+
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
 msgstr "While you were away — your trap went off · %s · raid stopped."
@@ -28314,6 +28327,15 @@ msgstr "The fair has changed. Check your journal."
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "The fair is for good: you can’t leave and start the score over."
+
+#: scripts/world/neighbor_fair.gd
+msgid "победы %d–%d"
+msgstr "wins %d–%d"
+
+#. побед поровну, и вражду решила сумма очков: «победы 1–1, по сумме очков 63–54»
+#: scripts/world/neighbor_fair.gd
+msgid "победы %d–%d, по сумме очков %d–%d"
+msgstr "wins %d–%d, total points %d–%d"
 
 #: scripts/world/neighbor_fair.gd
 msgid "почта побеждает пруд"

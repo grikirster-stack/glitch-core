@@ -28195,6 +28195,19 @@ msgstr "İki buğday ve bir elmalık boş yer gerekiyor."
 msgid "Подойди к чужой копилке на три клетки."
 msgstr "Komşunun kumbarasına üç kare kadar yaklaş."
 
+#. вражда кончилась, пока игрока не было в сети; {who} — соперник, {score} — «победы 0–2»
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда вничью · {who} · {score}. Флажок никому."
+msgstr "Sen yokken düello berabere bitti · {who} · {score}. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда выиграна · {who} · {score}. Флажок — тебе!"
+msgstr "Sen yokken düelloyu kazandın · {who} · {score}. Bayrak senin!"
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда проиграна · {who} · {score}. Флажок — сопернику."
+msgstr "Sen yokken düelloyu kaybettin · {who} · {score}. Bayrak rakibinin."
+
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
 msgstr "Sen yokken tuzak çalıştı · %s · baskın bozuldu."
@@ -28314,6 +28327,15 @@ msgstr "Panayır değişti. Defteri kontrol et."
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "Panayır kalıcıdır: çıkıp puanı sıfırdan başlatamazsın."
+
+#: scripts/world/neighbor_fair.gd
+msgid "победы %d–%d"
+msgstr "galibiyet %d–%d"
+
+#. побед поровну, и вражду решила сумма очков: «победы 1–1, по сумме очков 63–54»
+#: scripts/world/neighbor_fair.gd
+msgid "победы %d–%d, по сумме очков %d–%d"
+msgstr "galibiyet %d–%d, toplam puan %d–%d"
 
 #: scripts/world/neighbor_fair.gd
 msgid "почта побеждает пруд"

@@ -475,11 +475,14 @@ func reconnect(hero) -> void:
 	# Строки — в порядке событий. Вражда идёт — её начал налёт, а мир был со старым соперником:
 	# сначала о мире. Вражды нет — налёт её начал, мир закончил: сначала о налёте.
 	if int(_yards[id]["phase"]) >= Phase.READY:
+		_tell_over(hero, _yards[id])
 		_tell_peace(hero, _yards[id])
 		_tell_raid(hero, _yards[id])
 	else:
 		_tell_raid(hero, _yards[id])
+		_tell_over(hero, _yards[id])
 		_tell_peace(hero, _yards[id])
+	_tell_rounds(hero, _yards[id])
 	_tell_trap(hero, _yards[id])
 	_dirty = true
 	publish()
@@ -510,6 +513,7 @@ func disconnect_hero(hero) -> void:
 	_cancel_raids(id)
 	_absent[id] = true
 	_yards[id]["gone"] = Game.day_number
+	_yards[id]["gone_rounds"] = int(_yards[id]["rounds"]) if int(_yards[id]["phase"]) == Phase.PLAY else 0
 	_dirty = true
 	publish()
 
@@ -575,6 +579,8 @@ static func _finish(y: Dictionary, result: int) -> void:
 	y["called"] = false
 	y["phase"] = Phase.FREE
 	y["target"] = 0
+	if y.has("gone_rounds"):   # хозяина нет: раунды следующей вражды он не застал ни одного (_tell_rounds)
+		y["gone_rounds"] = 0
 
 
 func _end_pair(y: Dictionary, result: int) -> void:
@@ -719,6 +725,41 @@ func _tell_peace(hero, y: Dictionary) -> void:
 	y.erase("peace_news")
 	y.erase("peace_left")
 	y.erase("peace_won")
+
+
+## Вражду доиграли на рассветах, пока хозяина не было: на сервере смены идут и без него (ADR-034, «Двор без
+## хозяина»). Раньше она для него просто пропадала — о мире, сдаче и налёте вернувшийся узнавал, а о победе и
+## поражении нет. Вернулся — строка один раз. Отметки over (итог, победы, поражения, сумма очков, сосед) и over_by
+## (ник соперника-игрока) — в книге двора, в файле мира.
+func _tell_over(hero, y: Dictionary) -> void:
+	var over: Array = y.get("over", [])
+	var who: String = String(y.get("over_by", ""))
+	y.erase("over")
+	y.erase("over_by")
+	if over.is_empty():
+		return
+	if int(over[5]) != 0:
+		who = _rival_name(int(over[5]))
+	var score: String = Tr.pack("победы %d–%d", over.slice(1, 3))
+	if int(over[3]) + int(over[4]) > 0:
+		# TRANSLATORS: побед поровну, и вражду решила сумма очков: «победы 1–1, по сумме очков 63–54»
+		score = Tr.pack("победы %d–%d, по сумме очков %d–%d", over.slice(1, 5))
+	# TRANSLATORS: вражда кончилась, пока игрока не было в сети; {who} — соперник, {score} — «победы 0–2»
+	var line: String = "Пока тебя не было — вражда вничью · {who} · {score}. Флажок никому."   # i18n: таблица
+	if int(over[0]) == Result.WON:
+		line = "Пока тебя не было — вражда выиграна · {who} · {score}. Флажок — тебе!"   # i18n: таблица
+	elif int(over[0]) == Result.LOST:
+		line = "Пока тебя не было — вражда проиграна · {who} · {score}. Флажок — сопернику."   # i18n: таблица
+	hero.tell(Tr.pack(line, {"who": who, "score": score}), NOTE_COLOR)
+
+
+## Вражда ещё идёт, а раунды без хозяина сыграны — та же строка, что после другого края (catch_up). gone_rounds —
+## сколько раундов он застал сам; отметки нет — он и не уходил.
+func _tell_rounds(hero, y: Dictionary) -> void:
+	if int(y["phase"]) == Phase.PLAY and int(y["rounds"]) > int(y.get("gone_rounds", y["rounds"])):
+		hero.tell(Tr.pack("Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале.", [y["wins"], y["losses"]]),
+				NOTE_COLOR)
+	y.erase("gone_rounds")
 
 
 ## Вызов игроку остался без ответа до рассвета: тому, кто звал, — строка.
@@ -1292,6 +1333,13 @@ func _round_note(y: Dictionary, ours: int, theirs: int, lane: int) -> void:
 
 ## Последний раунд: вместо «выбери дело на завтра» — чем кончилась вражда и у кого флажок.
 func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int, by_sum: bool = false) -> void:
+	if _absent.has(int(y["id"])):   # хозяина нет: узнает, когда вернётся (_tell_over); тренировка флажка не даёт
+		if not y.get("drill", false):
+			var target: int = y["target"]
+			var sums: Array = y["sum"] if by_sum else [0, 0]
+			y["over"] = [outcome, int(y["wins"]), int(y["losses"]), int(sums[0]), int(sums[1]), target if target <= MERCHANT else 0]
+			y["over_by"] = String(_yards[target]["nick"]).left(16)
+		return
 	var score: Array = [ours, theirs, y["wins"], y["losses"]]
 	if by_sum and not y.get("drill", false):
 		var totals: Array = [int(y["sum"][0]), int(y["sum"][1]), y["wins"], y["losses"]]
@@ -1709,7 +1757,8 @@ func view(hero) -> Dictionary:
 	me.erase("peace_news")   # отметки хоста (_tell_peace)
 	me.erase("peace_left")
 	me.erase("peace_won")
-	me.erase("gone")
+	for mark in ["over", "over_by", "gone", "gone_rounds"]:   # и об итоге вражды без хозяина (_tell_over)
+		me.erase(mark)
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -1900,6 +1949,12 @@ static func _valid(y: Variant) -> bool:
 	# Вражду закончил соперник, пока хозяина не было (_tell_parted): необязательные поля.
 	if not y.get("peace_news", "") is String or y.get("peace_news", "").length() > 16 \
 			or not y.get("peace_left", false) is bool or not y.get("peace_won", false) is bool:
+		return false
+	# Вражду доиграли без хозяина (_tell_over) и сколько раундов он застал (_tell_rounds): необязательные поля.
+	if not y.get("over_by", "") is String or y.get("over_by", "").length() > 16 \
+			or (y.has("over") and (not _numbers(y["over"], 6, WINDOW * MAX_POINTS) or y["over"].size() != 6)):
+		return false
+	if not y.get("gone_rounds", 0) is int or y.get("gone_rounds", 0) < 0 or y.get("gone_rounds", 0) > WINDOW:
 		return false
 	# Тренировка (drill_with): необязательная отметка, только у вражды с соседом.
 	if not y.get("drill", false) is bool or (y.get("drill", false) and (y.get("target", 0) > MERCHANT or y.get("target", 0) == 0)):
