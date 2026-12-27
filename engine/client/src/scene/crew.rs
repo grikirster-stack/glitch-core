@@ -99,8 +99,8 @@ fn label(sketch: &mut Canvas, low: i32, words: &str, color: Rgba) {
     text::write(sketch, (left, low - 7), words, color);
 }
 
-/// На сколько точек поднять табличку, чтобы она не легла на чужие.
-pub(super) fn lift(tag: Rect, placed: &[Rect]) -> f32 {
+/// На сколько точек поднять табличку, чтобы она не легла на чужие. Больше чем на `most` — не поднимем.
+pub(super) fn lift(tag: Rect, placed: &[Rect], most: f32) -> f32 {
     let mut up = 0.;
     for _ in 0..TRIES {
         let now = tag.moved(Vec2::new(0., f64::from(-up)));
@@ -111,8 +111,8 @@ pub(super) fn lift(tag: Rect, placed: &[Rect]) -> f32 {
         let Some(top) = tops.min_by(f32::total_cmp) else {
             break;
         };
-        up = (tag.bottom() - top).ceil().min(HIGHEST);
-        if up >= HIGHEST {
+        up = (tag.bottom() - top).ceil().min(most);
+        if up >= most {
             break;
         }
     }
@@ -264,15 +264,15 @@ impl Scene {
         let mut tags = Vec::new();
         for (i, building) in world.buildings.iter().enumerate() {
             let middle = center((building.cell.x, building.cell.y));
-            let Work::Place(place) = &building.work else {
-                continue;
-            };
             if !near.contains(middle.x, middle.y) {
                 continue;
             }
+            placed.extend(machines::signs(world, i).map(|sign| sign.moved(middle)));
+            let Work::Place(place) = &building.work else {
+                continue;
+            };
             sketch.move_to(middle);
             machines::order(sketch, building.kind, world.order(i));
-            placed.extend(machines::stall_signs(place).map(|sign| sign.moved(middle)));
             if let Some((plate, lift)) = ladder.plate(i) {
                 plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
                 placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));
@@ -293,7 +293,7 @@ impl Scene {
         tags.sort_by_key(|(walks, tag)| (-(tag.base.y as i32) / SIZE, *walks));
         for (_, tag) in &mut tags {
             let area = tag.area();
-            let up = lift(area, &placed);
+            let up = lift(area, &placed, HIGHEST);
             tag.base = tag.base.offset(0., f64::from(-up));
             placed.push(tag.area());
             tag.draw(sketch);
@@ -432,6 +432,31 @@ mod tests {
         look(&mut scene, 2, 0.05, &[Action::Use]);
         assert_eq!(scene.world.bag.count_of(Item::STONE), 12);
         assert!(scene.takeable().is_some());
+    }
+
+    #[test]
+    fn the_key_stands_over_the_mail_board_and_takes_the_fish_first() {
+        let mut scene = yard(&[(Machine::Mail, 2)]);
+        look(&mut scene, 2, 1., &[]);
+        let words = |scene: &Scene| scene.plate_words().unwrap().0;
+        let ask = "E - спросить, X - забрать";
+        assert_eq!(words(&scene), ["Поставь рядом сундук для посылок", ask]);
+
+        let pad = scene.world.building_at(at(2)).unwrap();
+        let Work::Mail(pad) = &mut scene.world.buildings[pad].work else {
+            panic!("это площадка")
+        };
+        pad.till = 12;
+        let take = "E - забрать рыбок, X - забрать";
+        assert_eq!(words(&scene), ["В почтовом ящике 12 рыбок", take]);
+        // Над ракетой ящик, над ним доска: три строки по 18 точек. Выше — буква.
+        scene.settle();
+        let (_, (_, key)) = scene.marked().unwrap();
+        let (_, top) = scene.corner();
+        let board = YARD.y * SIZE + SIZE / 2 - top - 34 - 58;
+        assert!(key + 14 <= board, "буква {key}, доска {board}");
+        scene.fit(scene.shape, Device::Touch);
+        assert!(scene.takeable().is_none());
     }
 
     /// Тележка с сундуком угля, и окно «что возить» уже открыто.

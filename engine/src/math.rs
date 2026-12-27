@@ -168,6 +168,11 @@ pub fn floor(x: f64) -> i32 {
     whole - i32::from(f64::from(whole) > x)
 }
 
+/// Наименьшее целое не меньше x.
+pub fn ceil(x: f64) -> i32 {
+    -floor(-x)
+}
+
 /// Ближайшее целое, половина округляется от нуля.
 pub fn round(x: f64) -> i32 {
     let half = if x < 0. { -0.5 } else { 0.5 };

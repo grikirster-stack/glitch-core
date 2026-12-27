@@ -242,16 +242,7 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         }
         _ => (),
     }
-    // «Отдать» стоит у клавиши E.
-    let order = world
-        .handout_words(i)
-        .map(|order| format!("Просят: {order}"));
-    let hint = || {
-        order
-            .or_else(|| world.place_hint(i))
-            .or_else(|| world.pail_hint(i))
-    };
-    let farm = farm::status(world, i).or_else(hint);
+    let farm = farm::status(world, i).or_else(|| crew::status(world, i));
     farm.or_else(|| kitchen::status(world, &world.buildings[i]))
 }
 

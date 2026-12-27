@@ -3,12 +3,13 @@
 
 use super::{
     super::{
+        gap,
         household::Sale,
         market::{self, Ware, STARS},
         words::plural,
         Duty, GameWorld, Why, SELF,
     },
-    gap, Guest, Trade,
+    Guest, Trade,
 };
 use crate::catalog::{
     balance::{STALL_STREAK, WORKER_PAY, WORK_CHEST_CELLS},

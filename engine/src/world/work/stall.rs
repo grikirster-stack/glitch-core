@@ -9,6 +9,7 @@ mod trade;
 mod words;
 
 use super::{
+    gap,
     market::{self, has_rubber, Shelf, Ware},
     Cell, Duty, GameWorld, Job, Variant, Workplace, RED, SELF,
 };
@@ -22,7 +23,6 @@ use crate::{
         Item,
     },
     hash,
-    inventory::Stack,
     math::Vec2,
     rng::Rng,
     sound::Sound,
@@ -296,11 +296,6 @@ impl Stall {
     }
 }
 
-/// Сколько клеток между постройками по дальней оси.
-fn gap(a: Cell, b: Cell) -> i32 {
-    (a.x - b.x).abs().max((a.y - b.y).abs())
-}
-
 impl GameWorld {
     pub fn stall(&self, i: usize) -> Option<&Stall> {
         match &self.workplace(i)?.job {
@@ -357,10 +352,7 @@ impl GameWorld {
 
     /// Сколько такой вещи во всех сундуках рядом.
     fn goods_near(&self, i: usize, item: Item) -> i64 {
-        let stores = self.own_chests(i).into_iter();
-        stores
-            .map(|n| i64::from(self.buildings[n].count_of(item)))
-            .sum()
+        self.count_in(&self.own_chests(i), item)
     }
 
     fn has_ready(&self, i: usize, ware: &Ware) -> bool {
@@ -372,11 +364,7 @@ impl GameWorld {
         if !self.has_ready(i, ware) {
             return false;
         }
-        self.own_chests(i).into_iter().fold(ware.count, |left, n| {
-            left - self.buildings[n]
-                .take_out(Stack::new(ware.item, left))
-                .count
-        });
+        self.draw_from(&self.own_chests(i), ware.item, ware.count);
         true
     }
 

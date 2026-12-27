@@ -229,10 +229,13 @@ impl GameWorld {
         self.zone(self.buildings[n].cell, reach)
     }
 
-    /// Копилка, в чьей зоне стоит место: ближняя с рыбкой, а пусты все — ближняя пустая.
+    /// Копилка, из которой кормится место.
     pub(super) fn linked_pail(&self, i: usize) -> Option<usize> {
-        let cell = self.buildings[i].cell;
-        let owner = self.place(i).owner;
+        self.pail_over(self.buildings[i].cell, self.place(i).owner)
+    }
+
+    /// Копилка, в чьей зоне лежит клетка: ближняя с рыбкой, а пусты все — ближняя пустая.
+    pub(super) fn pail_over(&self, cell: Cell, owner: Option<i64>) -> Option<usize> {
         let near = self.pails(owner).filter_map(|(n, pail)| {
             let middle = self.buildings[n].cell;
             let straight = (middle.x - cell.x).abs() + (middle.y - cell.y).abs();
@@ -267,8 +270,14 @@ impl GameWorld {
     }
 
     /// Положить рыбок в эту копилку, а чему нет места — в остальные копилки хозяина: сначала туда, где
-    /// рыбок меньше. Возвращает, сколько не влезло никуда.
-    pub(super) fn bank(&mut self, near: Option<usize>, owner: Option<i64>, count: i32) -> i32 {
+    /// рыбок меньше. Рыбок с почты копилка считает отдельно. Возвращает, сколько не влезло никуда.
+    pub(super) fn bank(
+        &mut self,
+        near: Option<usize>,
+        owner: Option<i64>,
+        count: i32,
+        is_mail: bool,
+    ) -> i32 {
         let Some(near) = near else { return count };
         let mut rest: Vec<_> = self
             .pails(owner)
@@ -282,6 +291,7 @@ impl GameWorld {
             pail.map_or(left, |pail| {
                 let put = left.min(pail.room());
                 pail.fish += put;
+                pail.mail += if is_mail { put } else { 0 };
                 left - put
             })
         })
@@ -539,7 +549,7 @@ impl GameWorld {
             }
         }
         if count > 0 && self.household(owner).is_some() {
-            self.drain_rocket(owner, count);
+            self.household_mut(owner).mail.drain(count);
         }
     }
 }

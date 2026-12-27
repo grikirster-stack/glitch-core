@@ -116,6 +116,7 @@ fn share_bites(world: &mut GameWorld, saved: &[f64], cast: &mut BTreeSet<Cell>) 
     for building in &mut world.buildings {
         from += match &mut building.work {
             Work::Pail(_) => 1,
+            Work::Mail(_) => 2,
             Work::Place(place) => match &mut place.job {
                 Job::Rod(rod) => {
                     let is_new = matches!(rod.cast, Cast::Waits(_)) && cast.insert(building.cell);
@@ -160,6 +161,10 @@ pub fn meet_workers(
                 let robbed = if day == world.clock.day { robbed } else { 0 };
                 let locked = i64::from(world.is_pail_locked(i));
                 vec![(fish + level * 100 + locked * 1000 + robbed * 10000) as f64]
+            }
+            Work::Mail(pad) => {
+                let [service, away, till] = [pad.service as i32, pad.away.into(), pad.till];
+                vec![(service * 1000 + away * 500 + till).into(), pad.flight]
             }
             Work::Place(place) => {
                 let numbers = place.numbers();
@@ -286,7 +291,8 @@ pub fn share_luck(world: &mut GameWorld, expected: &Variant) {
 
 /// Сверить, что игра говорит о каждом месте и о каждом заказе (`_talk` в инструменте).
 pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize {
-    let places = (0..world.buildings.len()).filter(|&i| world.workplace(i).is_some());
+    let talks = |&i: &usize| world.workplace(i).is_some() || world.mail_pad(i).is_some();
+    let places = (0..world.buildings.len()).filter(talks);
     let mut wrong = 0;
     let rows = expected.list("talk");
     let places: Vec<usize> = places.collect();
@@ -295,7 +301,10 @@ pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize 
         let words = row.as_array().unwrap().iter().filter_map(Variant::as_str);
         let godot: Vec<&str> = words.collect();
         let note = world.note_over(i).unwrap_or_default();
-        let mut rust = vec![world.place_status(i), note.to_owned()];
+        let mut rust = match world.pad_hint(i) {
+            Some(hint) => vec![hint],
+            None => vec![world.place_status(i), note.to_owned()],
+        };
         if let Some(orders) = world.buildings[i].orders() {
             rust.push(world.orders_line(i));
             let trouble = |order: &Order| world.order_trouble(i, order.item).unwrap_or_default();
@@ -972,6 +981,10 @@ fn work(m: &Building, device: &Device) -> Option<String> {
             let (owner, nick) = (place.owner.unwrap_or(-1), &place.nick);
             let (numbers, details) = (numbers.join(" "), place.details());
             format!("{owner} «{nick}», {name} {stars}, {numbers}; {details:?}")
+        }
+        (Work::Mail(pad), _) => {
+            let (owner, nick) = (pad.owner.unwrap_or(-1), &pad.nick);
+            format!("{owner} «{nick}» {:?}", pad.numbers())
         }
         (Work::Pail(pail), _) => {
             let [fish, mail, level, robbed, day, held] = pail.numbers();
