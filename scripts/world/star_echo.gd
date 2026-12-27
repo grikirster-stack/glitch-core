@@ -604,6 +604,23 @@ func _tick_song(delta: float) -> void:
 	_next = BEAT * (2.0 if _reply and _left == n else 1.0)
 
 
+## Доли ночи: раньше первой Гость не прилетает — отряд ниндзя приходит с первой её секундой; после второй
+## прилетает и при ниндзя: они не отстают от котика до рассвета.
+const GUEST_FROM := 0.03
+const GUEST_TILL := 0.7
+## Ближе стольких px заколдованный ниндзя мешает слушать.
+const NINJA_NEAR := 480.0
+
+
+## Сну не место под звёздочками ниндзя: Гость подождёт, пока их расколдуют или от них уйдут.
+static func _noisy(p) -> bool:
+	var night: float = fposmod(Game.time_of_day - Balance.NIGHT_START, 1.0) / (1.0 - Balance.NIGHT_START + Balance.NIGHT_END)
+	if night < GUEST_FROM:
+		return true
+	return night < GUEST_TILL and p.get_tree().get_nodes_in_group("ninja").any(func(n) -> bool:
+		return (int(n.get("flags")) & CatMob.F_FREED) == 0 and n.global_position.distance_to(p.global_position) < NINJA_NEAR)
+
+
 ## Гость прилетает в первую спокойную ночь после третьего имени. Если
 ## игрок ушёл в дом до песни или начался налёт, сон ещё можно застать.
 func _tick_guest(p, delta: float) -> void:
@@ -612,8 +629,9 @@ func _tick_guest(p, delta: float) -> void:
 		return
 	if _guest_time <= 0.0:
 		var stage := 7 if song.words.size() >= 6 else (5 if song.words.size() >= 4 else 3)
-		if song.dream >= stage or not Game.is_night() or _left > 0 or _keys > 0 or preview != 0 or RollCallFx.playing():
-			return   # поют там — Гость подождёт
+		if song.dream >= stage or not Game.is_night() or _left > 0 or _keys > 0 or preview != 0 or RollCallFx.playing() \
+				or _noisy(p):
+			return   # поют там или рядом ниндзя — Гость подождёт
 		if FarmGoal._depth(World.world_to_cell(p.global_position)) > 2:
 			return
 		_guest_stage = stage

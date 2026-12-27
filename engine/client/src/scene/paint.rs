@@ -830,6 +830,12 @@ impl Canvas<'_> {
         self.stamp(image, to, from, corner, |dot| tinted(dot, tint));
     }
 
+    /// Кусок картинки одним цветом: силуэт.
+    pub(super) fn silhouette(&mut self, image: &Image, to: Rect, from: Rect, color: u32) {
+        let [_, r, g, b] = color.to_be_bytes();
+        self.stamp(image, to, from, (0, 0), |dot| [r, g, b, dot[3]]);
+    }
+
     /// Кусок картинки, каждую точку которого перекрашивает `ink`.
     fn stamp(
         &mut self,

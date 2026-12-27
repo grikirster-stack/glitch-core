@@ -1,10 +1,11 @@
 //! Где взять вещь, которой не хватает, и из чего её сделать (`Voyage._make_step`, `_with_make`,
 //! `_source_words` из scripts/world/voyage.gd).
 
-use super::{lower, middle, ore::vein, upper, Card};
+use super::{middle, ore::vein, Card};
 use crate::{
     catalog::Item,
     math::Vec2,
+    words::{capital, small},
     world::{GameWorld, Plant},
     worldgen::{Cell, PlantKind},
 };
@@ -167,7 +168,7 @@ impl GameWorld {
         words.extend_from_slice(tail);
         if let Some(aim) = aim.filter(|_| card.make != aim) {
             let name = self.catalog.item_name(aim);
-            words[0] = format!("{name}: {}", lower(&words[0]));
+            words[0] = format!("{name}: {}", small(&words[0]));
         }
         card.told(words.join(" · "))
     }
@@ -195,9 +196,9 @@ impl GameWorld {
         if let Some(hint) = hint {
             hint.into()
         } else if vein(item).is_some() {
-            upper(&self.ore_words(item))
+            capital(&self.ore_words(item))
         } else {
-            upper(&self.catalog.how_to_get(item, &known))
+            capital(&self.catalog.how_to_get(item, &known))
         }
     }
 
