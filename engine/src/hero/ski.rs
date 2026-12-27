@@ -252,7 +252,7 @@ impl Hero {
     }
 
     /// На чём котик едет в конце шага: в лапе снаряжение, а под ним снег — или он прыгнул со снега.
-    pub(super) fn mount(&mut self, space: &Space, gear: Option<Item>) -> Option<Item> {
+    pub(crate) fn mount(&mut self, space: &Space, gear: Option<Item>) -> Option<Item> {
         let flies = self.flying || self.glide.is_some();
         let is_free = self.nap.is_none() && self.ride.is_none() && !flies;
         let gear = gear.filter(|_| is_free && !self.in_tile(space, Tile::WATER))?;

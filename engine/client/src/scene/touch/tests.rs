@@ -314,6 +314,31 @@ fn a_plate_takes_the_building_and_the_letter_uses_it() {
     assert_eq!(scene.world.building_at(cell), None);
 }
 
+#[test]
+fn rental_tap_in_build_mode_selects_gear_and_the_plate_takes_the_shop() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::SkiRental, cell).unwrap();
+    let i = scene.world.building_at(cell).unwrap();
+    assert_eq!(plate(&scene), "Забрать прокат");
+    press(&mut scene, Key::Build);
+    let at = over(&scene, cell);
+    tap(&mut scene, at);
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.rental_gear(i), Item::SKIS);
+    assert_eq!(scene.world.rent_seconds(Item::SKIS), 0.);
+    scene.world.buildings[i].permanent = true;
+    assert_eq!(plate(&scene), "E - лыжи бесплатно");
+    press(&mut scene, Key::Use);
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.bag.selected_stack().item, Item::RENT_SKIS);
+    scene.world.buildings[i].permanent = false;
+    let ([x, y, w, h], _) = scene.plate().unwrap();
+    tap(&mut scene, (x + w / 2, y + h / 2));
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.building_at(cell), None);
+}
+
 /// Пока поплавок на воде, плашка не кнопка: случайный тап стоил бы рыбки. Клюёт — она тянет.
 #[test]
 fn a_plate_pulls_the_fish_when_it_bites() {

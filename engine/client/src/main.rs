@@ -236,6 +236,22 @@ fn smoke() -> io::Result<()> {
     result.and(cleanup)
 }
 
+/// Неверный флаг игнорируем, последнее верное число побеждает.
+#[cfg(any(windows, test))]
+fn number_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<i32> {
+    let mut result = None;
+    arguments.retain(|argument| {
+        let Some(value) = argument.to_str().and_then(|s| s.strip_prefix(prefix)) else {
+            return true;
+        };
+        if let Ok(n) = value.parse::<i64>() {
+            result = Some(n.clamp(i32::MIN.into(), i32::MAX.into()) as i32);
+        }
+        false
+    });
+    result
+}
+
 fn main() -> io::Result<()> {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
     let mut flag = |name: &str| {
@@ -254,8 +270,10 @@ fn main() -> io::Result<()> {
     };
     #[cfg(windows)]
     {
+        let limit = number_flag(&mut arguments, "--rentals=");
+        let minutes = number_flag(&mut arguments, "--rent-time=");
         let file = arguments.into_iter().next().map(Into::into);
-        windows::run(file, device).inspect_err(windows::show_error)
+        windows::run(file, device, limit, minutes).inspect_err(windows::show_error)
     }
     #[cfg(not(windows))]
     {
@@ -268,6 +286,20 @@ fn main() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rental_flags_leave_the_world_path_alone() {
+        let mut args = vec![
+            "--rentals=2".into(),
+            "снег.mgw".into(),
+            "--rent-time=abc".into(),
+            "--rentals=0".into(),
+            "--rentals=".into(),
+        ];
+        assert_eq!(number_flag(&mut args, "--rentals="), Some(0));
+        assert_eq!(number_flag(&mut args, "--rent-time="), None);
+        assert_eq!(args, ["снег.mgw"]);
+    }
 
     #[test]
     fn clicks_skip_bars_and_preserve_edges() {
