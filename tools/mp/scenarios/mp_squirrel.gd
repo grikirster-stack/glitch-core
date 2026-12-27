@@ -83,6 +83,12 @@ func run_host() -> void:
 	p0.hp = p0.max_hp()
 	for s in p0.inv.slots:
 		s.take(s.count)
+	# Лишайниковая кочка у ствола — твёрдая: героя из неё сдвинуло бы вбок от ели (сид 5150).
+	for fir: Plant in pair:
+		var foot: Vector2i = World.world_to_cell(fir.global_position - Vector2(0.0, World.TILE * 0.5))
+		for dx in range(-1, 2):
+			if World.get_tile(foot.x + dx, foot.y) == IDs.T.MOSS:
+				World.set_tile(foot.x + dx, foot.y, IDs.T.AIR)
 	var stand: Vector2 = Vector2(a.global_position.x, a.global_position.y - 11.0)
 	ok("герой клиента у ствола ели", await teleport_proxy(p0, stand, 6.0), str(p0.global_position.distance_to(stand)))
 	p0.inv.add(IDs.I.FOREST_POTION, 1)

@@ -77,8 +77,8 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     view::View,
     world::{
-        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Reply, Tap, Target,
-        STEP,
+        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental, Reply, Tap,
+        Target, STEP,
     },
     worldgen::Cell,
 };
@@ -646,6 +646,7 @@ impl Scene {
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
+                    | Reply::Rental(Rental::Taken(_) | Rental::Claimed)
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)

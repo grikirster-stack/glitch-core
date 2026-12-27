@@ -1,11 +1,14 @@
 //! Санки, лыжи и доска: как на них ездить, что сказать лыжнику и что написано на табло.
 use super::{words::ski as words, Scene, STEP};
-use crate::text;
+use crate::{
+    render::{Canvas, DIGITS},
+    text,
+};
 use mur_glitch_core::{
     canvas,
-    catalog::Rgba,
+    catalog::{balance::RENT_WARN, Item, Rgba},
     hero::{Hero, SPEED},
-    world::Run,
+    world::{rental_clock, Run},
 };
 
 /// О том, как садиться с трамплина, напоминаем не чаще, секунды.
@@ -65,6 +68,61 @@ impl Scene {
         }
     }
 
+    /// Остаток срока только на прокатной копии. Пока котик докатывается, часов уже нет.
+    pub(super) fn draw_rental_clock(
+        &self,
+        canvas: &mut Canvas,
+        item: Item,
+        (x, y, side): (i32, i32, i32),
+    ) {
+        let Some(gear) = item.ski_gear().filter(|&gear| gear != item) else {
+            return;
+        };
+        let left = self.world.rent_seconds(gear);
+        if left <= 0. {
+            return;
+        }
+        let color = if left <= RENT_WARN {
+            0xff8a6e
+        } else {
+            0xffd86e
+        };
+        let clock = rental_clock(left);
+        let wide = text::width(&clock, 1);
+        let (right, low) = (x + side - 2, y + side - 2);
+        if wide + 5 <= side {
+            canvas.outlined(right - wide, low - 8, &clock, color);
+            return;
+        }
+        // В узком ряду цифры 3 × 5. Если даже так тесно (120:00 в 20 точек),
+        // минуты пишем над секундами.
+        let mut u = right;
+        let mut v = low - 5;
+        let split = clock.len() as i32 * 4 - 3 > side - 3;
+        for ch in clock.bytes().rev() {
+            if split && ch == b':' {
+                u = right;
+                v -= 6;
+            }
+            let width = if ch == b':' { 1 } else { 3 };
+            u -= width;
+            if u <= x {
+                break;
+            }
+            canvas.rect(u - 1, v - 1, width + 2, 7, super::hud::PLATE);
+            if ch == b':' {
+                canvas.rect(u, v + 1, 1, 1, color);
+                canvas.rect(u, v + 3, 1, 1, color);
+            } else {
+                let bits = DIGITS[usize::from(ch - b'0')];
+                for dot in (0..15).filter(|dot| bits >> (14 - dot) & 1 == 1) {
+                    canvas.rect(u + dot % 3, v + dot / 3, 1, 1, color);
+                }
+            }
+            u -= 1;
+        }
+    }
+
     /// Строки на доске рекордов. Кто их поставил, говорит плашка.
     pub(super) fn draw_records(&self, sketch: &mut canvas::Canvas) {
         let records = &self.world.records;
@@ -88,10 +146,13 @@ impl Scene {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::paint::Gallery, *};
+    use super::{
+        super::{paint::Gallery, tests::terrace, Press},
+        *,
+    };
+    use crate::{screen::Device, Action};
     use mur_glitch_core::{
         cat::Look,
-        catalog::Item,
         inventory::Stack,
         math::Vec2,
         skills::Skills,
@@ -130,8 +191,7 @@ mod tests {
             .contains("Мягкая посадка"));
     }
 
-    #[test]
-    fn plate_teaches_to_ride_and_names_the_champions() {
+    fn resort_scene(right: i32) -> Scene {
         let player = Player {
             hotbar: 10,
             skills: Skills::default(),
@@ -140,9 +200,81 @@ mod tests {
         let mut world = GameWorld::new(31337, Biome::Snow, player);
         let resort = world.land.resort.unwrap();
         world.bag.slots[0] = Stack::new(Item::SKIS, 1);
-        world.records.speed = (71, "Мурзик".into());
-        let place = Some((resort.x + 30, resort.floor - 1));
-        let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), place);
+        let place = Some((resort.x + right, resort.floor - 1));
+        Scene::new(Rc::new(Gallery::new()), world, Look(0), place)
+    }
+
+    #[test]
+    fn claim_the_resort_then_right_click_to_choose_and_use_to_rent() {
+        let mut scene = resort_scene(5);
+        let plate = |s: &Scene| s.plate().unwrap().1.join(" ");
+        assert_eq!(plate(&scene), "E - занять прокат: он ничей");
+        let cell = scene.target().unwrap().cell;
+        let (left, top) = scene.corner();
+        let at = (cell.x * 16 + 8 - left, cell.y * 16 + 8 - top);
+        let use_key = |scene: &mut Scene| scene.step(|a| a == Action::Use, Press::default());
+        use_key(&mut scene);
+        // Рядом висит длинная табличка курорта, поэтому сначала видна лишь первая строка.
+        assert!(scene
+            .lines
+            .lines
+            .iter()
+            .any(|line| line.text.starts_with("Прокат теперь твой")));
+        assert_eq!(scene.keys.assign(b'E', b'R'), None);
+        assert_eq!(plate(&scene), "R - санки бесплатно · ПКМ - выбрать");
+        assert!(!scene.click(at, true));
+        scene.step(
+            |_| false,
+            Press {
+                at,
+                second: true,
+                ..Press::default()
+            },
+        );
+        scene.play_with(Device::Gamepad);
+        assert_eq!(plate(&scene), "X - лыжи бесплатно · LT - выбрать");
+        use_key(&mut scene);
+        assert_eq!(scene.world.bag.selected_stack().item, Item::RENT_SKIS);
+        assert!(scene
+            .notes
+            .notes()
+            .iter()
+            .any(|n| n.original().starts_with("Прокат: лыжи на ")));
+    }
+
+    #[test]
+    fn hotbar_clock_fits_and_only_warns_on_the_rented_copy() {
+        let mut scene = terrace();
+        let clock = |scene: &Scene, item, side| {
+            let mut dots = vec![0; 48 * 48];
+            let mut canvas = Canvas::new(&mut dots, (48, 48));
+            scene.draw_rental_clock(&mut canvas, item, (3, 3, side));
+            for (p, &dot) in dots.iter().enumerate().filter(|(_, dot)| **dot != 0) {
+                let inside = 3..3 + side as usize;
+                assert!(
+                    inside.contains(&(p % 48)) && inside.contains(&(p / 48)),
+                    "{dot:x}"
+                );
+            }
+            dots
+        };
+        scene.world.set_rental_rules(1, 120);
+        scene.world.rent_take(Item::SKIS).unwrap();
+        assert!(clock(&scene, Item::SKIS, 27).iter().all(|&p| p == 0));
+        for side in [20, 27, 42] {
+            assert!(clock(&scene, Item::RENT_SKIS, side).contains(&0xffffd86e));
+        }
+        scene.world.tick_rent(119. * 60.);
+        assert!(clock(&scene, Item::RENT_SKIS, 27).contains(&0xffff8a6e));
+        scene.world.tick_rent(60.);
+        assert!(clock(&scene, Item::RENT_SKIS, 27).iter().all(|&p| p == 0));
+    }
+
+    #[test]
+    fn plate_teaches_to_ride_and_names_the_champions() {
+        let mut scene = resort_scene(30);
+        let resort = scene.world.land.resort.unwrap();
+        scene.world.records.speed = (71, "Мурзик".into());
         let plate = |scene: &Scene| scene.plate_words().unwrap().0;
         assert_eq!(plate(&scene), [words::find_snow(Item::SKIS)]);
         for _ in 0..30 {

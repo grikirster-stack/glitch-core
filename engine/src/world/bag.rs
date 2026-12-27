@@ -507,13 +507,8 @@ impl GameWorld {
         }
         // Прокат забирает все копии и закрывает срок.
         *stack = Stack::EMPTY;
-        self.bag.remove(item, self.bag.count_of(item));
         let gear = item.ski_gear().unwrap_or(item);
-        let hero = self.rest.get_mut("player");
-        if let Some(Variant::Array(terms)) = hero.and_then(|hero| hero.get_mut("rent")) {
-            let of = |term: &Variant| term.as_array()?.first()?.as_int();
-            terms.retain(|term| of(term) != Some(gear.0.into()));
-        }
+        self.return_gear(gear);
         Some(Notice::Returned(gear))
     }
 

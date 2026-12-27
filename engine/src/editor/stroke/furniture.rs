@@ -191,6 +191,7 @@ fn turn_denial(kind: Machine, why: Denial) -> &'static str {
 fn denial(kind: Machine, why: Denial) -> &'static str {
     match why {
         Denial::Busy => "Занято",
+        Denial::RentalLimit(cap) => crate::world::rental_limit_words(cap),
         Denial::Wet => "В воде и в лаве постройка не стоит: нужна сухая клетка.",
         Denial::Soil => "Росток света сажают на траву или землю",
         Denial::Cramped => match kind {

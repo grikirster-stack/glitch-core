@@ -215,11 +215,14 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка, о которой говорит плашка: под прицелом, а на телефоне ещё и та, что под E.
+    /// Постройка под прицелом. На телефоне и у проката подсказываем и про ближайшую под E.
     fn subject(&self) -> Option<usize> {
-        let near = || self.world.building_at(self.target()?.cell);
-        let near = || near().filter(|_| self.by_touch());
-        self.pointed().or_else(near)
+        self.pointed().or_else(|| {
+            let target = self
+                .target()
+                .filter(|t| self.by_touch() || t.deed == Deed::Rent)?;
+            self.world.building_at(target.cell)
+        })
     }
 
     /// Что заберёт кнопка «забрать»: постройка с плашки или могилка рядом. Ответ — куда тянется
@@ -258,9 +261,17 @@ impl Scene {
     /// На телефоне плашка сама — кнопка «забрать», и слово это стоит первым.
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
+        let target = self.target().filter(|target| target.cell == building.cell);
+        if target.is_some_and(|t| t.deed == Deed::Rent) {
+            // _touch_hint оставляет до « · » действие плашки. За снаряжением — кнопка E.
+            if self.by_touch() && self.is_takeable(i) {
+                return Some(vec!["Забрать прокат".into()]);
+            }
+            let hint = self.world.rental_hint(i, self.by_touch());
+            return Some(vec![hint.replace("[E] —", "E -").replace("ПКМ —", "ПКМ -")]);
+        }
         let name = self.world.catalog.item_name(building.kind.item()?);
         let status = words::status(&self.world, building.cell);
-        let target = self.target().filter(|target| target.cell == building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
         let keys = |words: Vec<Option<String>>, comma: &str| {
@@ -402,7 +413,7 @@ impl Scene {
             add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
-            add(words::denial(why).into());
+            add(words::denial(why, world.bag.selected_stack().item));
         }
         if world
             .drops
@@ -732,6 +743,7 @@ impl Scene {
             let size = side / 20 * SIZE;
             let at = (x + (side - size) / 2, y + (side - size) / 2);
             self.draw_item(canvas, stack, at, size);
+            self.draw_rental_clock(canvas, stack.item, (x, y, side));
         }
         if self.device == Device::Keys {
             let digit = ((number + 1) % 10).to_string();
