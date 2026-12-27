@@ -7,6 +7,7 @@ use mur_glitch_core::{
     terrain,
 };
 
+mod album;
 mod area;
 mod icons;
 mod ink;
@@ -27,6 +28,7 @@ pub(super) struct Editor {
     dirty: bool,
     stroke: Option<ink::Stroke>,
     area: area::Selection,
+    name: Option<album::Name>,
     fingers: Vec<(i32, Vec2)>,
     drag: Option<Drag>,
 }
@@ -156,6 +158,7 @@ impl Scene {
                 dirty: true,
                 stroke: None,
                 area: area::Selection::default(),
+                name: None,
                 fingers: Vec::with_capacity(2),
                 drag: None,
             });

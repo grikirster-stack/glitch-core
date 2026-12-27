@@ -53,6 +53,23 @@ impl Panel {
         }
     }
 
+    pub(super) fn update_album(&mut self, palette: Palette, icons: icons::Icons) {
+        // При вытеснении сорок первого наброска старую ячейку освобождаем.
+        let mut saved = mur_glitch_core::godot::Variant::Nil;
+        self.tools.write(&mut saved);
+        self.tools = Tools::open(&palette, &saved);
+        self.palette = palette;
+        self.icons = icons;
+        let tab = self
+            .palette
+            .tabs()
+            .iter()
+            .position(|tab| tab.id == "sketches")
+            .unwrap();
+        self.set_tab(tab);
+        self.open = true;
+    }
+
     pub(super) fn save(&self, world: &mut GameWorld) {
         world.save_editor_tools(&self.tools, &self.palette);
     }
@@ -601,9 +618,11 @@ impl Scene {
             "Крестовина  Выбор   LB/RB  Раздел   B  Назад"
         } else if p.tools.tool() == Tool::Area {
             match self.device {
-                Device::Gamepad if editor.area.ready() => "X  Залить   B  Снять   RS  Кисть",
+                Device::Gamepad if editor.area.ready() => "X  Залить   Y  В наброски   B  Снять",
                 Device::Gamepad => "RT  Выделить   LT  Очистить   RS  Кисть",
-                Device::Keys if editor.area.ready() => "Enter  Залить   Del  Очистить   Esc  Снять",
+                Device::Keys if editor.area.ready() => {
+                    "Enter  Залить   Del  Очистить   Ctrl C  В наброски   Esc  Снять"
+                }
                 Device::Keys => "ЛКМ  Выделить   ПКМ  Очистить",
                 Device::Touch => "Протяни рамку по карте",
             }
