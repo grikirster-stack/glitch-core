@@ -9330,6 +9330,11 @@ msgstr "Purr from Snow! Do you hear knocking under the ground: two short, one lo
 msgid "Мы звали его по-всякому, он молчит. Новому миру имя даёт тот, кто сам его строит. Это ты! Ждём тебя на краю карты."
 msgstr "We tried every name, but it stays silent. A new world is named by the one who builds it. That's you! We'll wait at the edge of the map."
 
+#. обычный сервер живёт в одном краю, и письмо приносит облёт планеты на котолёте. {край} — над каким краем пролетали: «Снег»; {роль} {имя} — кто написал письмо, род — {~he|she}. Не длиннее 140 знаков
+#: scripts/core/seven_letters.gd
+msgid "Над краем «{край}» в окно котолёта залетело письмо! Его написал{~|а} {роль} {имя}. Читай в журнале (J)"
+msgstr "Over “{край}”, a letter blew in through the catcopter's window! It's from our {роль} {имя}. Read it in your journal (J)"
+
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Наконец я {понял|поняла}: гость ищет дверь со своим именем. Табличку я {сделал|сделала}, а написать на ней нечего. Имени-то я не знаю!"
@@ -28103,6 +28108,11 @@ msgstr "{n} of 7 at roll call! Your journal shows who is silent: that letter isn
 #: scripts/world/roll_call.gd
 msgid "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"
 msgstr "All quiet for now. The First Seven's letters are in other lands: piece one together and its author will answer!"
+
+#. то же на сервере, который живёт в одном краю: письма приносит облёт планеты
+#: scripts/world/roll_call.gd
+msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
+msgstr "All quiet: the First Seven are far away. Fly the catcopter around the planet — their letter might blow in through the window!"
 
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
