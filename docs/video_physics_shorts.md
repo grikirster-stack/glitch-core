@@ -84,6 +84,7 @@
 | `tools/video/physics_shorts_folk.gd` | Реквизит опытов поверх `star_shorts_folk.gd`: ведро, вода, клубок на нитке, шёрстка дыбом, искра, гирлянда, магнит, пила, катушка, лампочка, провода. У котиков прямая лапка `arms 6`/`arms 7` |
 | `tools/video/physics_shorts_score.py` | Звук: голоса по меткам сценария, музыка серии и шумы на numpy. Сведение общее с `star_shorts_score.py`, −15 LUFS |
 | `tools/video/physics_shorts_motion.py` | Монтаж поверх `star_shorts_motion.py`: названия, обложки, надписи-звуки, деление длинных реплик, ролик, субтитры, описание, лист кадров и проверка |
+| `tools/video/shorts_captions.py` | Общее для шортсов физики и [информатики](video_informatics_shorts.md): переносы строк по-русски и длинные реплики частями |
 
 ```
 python3 tools/video/physics_shorts_voice.py                                  # голоса (ключ MiniMax, как у physics_tts)

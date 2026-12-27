@@ -493,8 +493,9 @@ func tags_state() -> Array:
 
 
 ## Табло: список {id, at: [x, y], cell: [w, h], head, side, title, cells, set, mark, row, col, strike, cross, dim,
-## ink, tone, font, grow} или false — убрать все. Запись с тем же id меняет табло, а не создаёт второе;
-## {"id": …, "remove": true} убирает одно, не трогая остальные.
+## ink, tone, font, grow, quick} или false — убрать все. Запись с тем же id меняет табло, а не создаёт второе;
+## {"id": …, "remove": true} убирает одно, не трогая остальные. quick — быстрый счётчик: клетки этой записи
+## меняются сразу, без «переворота» и вспышки (при смене чаще трёх раз в секунду их не прочитать).
 func set_boards(list) -> void:
 	if (list is bool and not list) or (list is Array and list.is_empty()):
 		boards.clear()
@@ -1150,6 +1151,8 @@ func _glyphs(font: Font, corner: Vector2, text: String, tints: Array, ink: Color
 	var base: float = corner.y + cell.y - 2.0 * zoom
 	# Крупный листинг рисуется шрифтом своего размера, а не растянутым мелким: знаки остаются чёткими.
 	var size: int = roundi(TAG_SIZE * zoom)
+	# Знак встаёт на целый пиксель мира, а в дробном масштабе — на четверть: иначе шаг букв скачет.
+	var snap: float = 1.0 if is_equal_approx(zoom, roundf(zoom)) else 0.25
 	for k in mini(text.length(), limit):
 		var ch: String = text[k]
 		if ch == " ":
@@ -1163,9 +1166,10 @@ func _glyphs(font: Font, corner: Vector2, text: String, tints: Array, ink: Color
 		if k < tints.size():
 			var tint: Color = tints[k]
 			color = Color(tint, ink.a)
-		draw_set_transform(Vector2(roundf(corner.x + (k + 0.5) * cell.x), base), 0.0,
+		draw_set_transform(Vector2(roundf((corner.x + (k + 0.5) * cell.x) / snap) * snap, base), 0.0,
 				Vector2(minf(1.0, cell.x / maxf(w, 1.0)), 1.0))
-		draw_string(font, Vector2(roundf(-w * 0.5), 0.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+		draw_string(font, Vector2(roundf(-w * 0.5 / snap) * snap, 0.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+				color)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -1867,6 +1871,7 @@ class Board:
 			tone = "screen" if String(e["tone"]) == "screen" else "paper"
 		if e.has("font"):
 			font_size = clampi(int(e["font"]), 6, 32)
+		var flip := not bool(e.get("quick", false))
 		var table = e.get("cells")
 		if table is Array:
 			# Новое табло проявляется целиком; в готовом вспыхивают только изменившиеся клетки.
@@ -1879,14 +1884,14 @@ class Board:
 				if r < rows.size():
 					rows[r].resize(mini(rows[r].size(), line.size()))
 				for c in line.size():
-					_put(r, c, _txt(line[c]), not fresh)
+					_put(r, c, _txt(line[c]), flip and not fresh)
 				if r >= rows.size():
 					rows.append([])
 		var edits = e.get("set")
 		if edits is Array:
 			for item in edits:
 				if item is Array and item.size() >= 3:
-					_put(int(item[0]), int(item[1]), _txt(item[2]), true)
+					_put(int(item[0]), int(item[1]), _txt(item[2]), flip)
 		if e.has("mark"):
 			mark = _cells(e["mark"])
 		if e.has("dim"):

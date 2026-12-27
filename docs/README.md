@@ -113,6 +113,7 @@
 | [video_physics/README.md](video_physics/README.md) | «Физика с котиками Мурры»: план серии из 62 коротких роликов · [карточки серий](video_physics/episodes.md) |
 | [video_physics_shorts.md](video_physics_shorts.md) | Шортсы «Физика с котиками Мурры»: шесть вертикальных опытов-шуток на 10–15 секунд, реплики, сборка и проверка |
 | [video_informatics/README.md](video_informatics/README.md) | «Информатика с котиками Мурры»: план на 51 серию и 12 длинных выпусков · [карточки серий](video_informatics/episodes.md) |
+| [video_informatics_shorts.md](video_informatics_shorts.md) | Шортсы «Информатика с котиками Мурры»: шесть вертикальных историй-шуток на 10–15 секунд, реплики, сборка и проверка |
 | [video_robotics/README.md](video_robotics/README.md) | «Робототехника с котиками»: план на 24 серии, сверка со снятым и пилот R01 |
 | [video_lets_play.md](video_lets_play.md) | Летсплей «Первый раз в Мур-Глитч — вдвоём по сети», серия 1 · [перемонтаж](video_lets_play_motion.md) |
 | [video_lets_play_2.md](video_lets_play_2.md) | Летсплей, серия 2: «Полёт на котолёте» |
