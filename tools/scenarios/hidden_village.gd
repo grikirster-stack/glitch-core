@@ -125,11 +125,13 @@ func _check(mode: int) -> void:
 			ok("за краями острова до травы свисают лианы", reach >= 2, "%d" % reach)
 		World.V_DEEP:
 			ok("пещера глубоко (≥ 30 клеток под травой)", vc.y - ground >= 30, "пол %d, трава %d" % [vc.y, ground])
-			var air: bool = true
+			# Фонарик улицы — тоже клетка (светокристалл на столбике), и на сиде 271828 он висит ровно посередине.
+			var stuck: Array = []
 			for y in range(vc.y - 12, vc.y):
-				if World.is_solid_cell(Vector2i(vc.x, y)):
-					air = false
-			ok("над улицей пещеры воздух на высоту дома", air)
+				var c := Vector2i(vc.x, y)
+				if World.is_solid_cell(c) and World.get_tile_v(c) != IDs.T.LIGHT_CRYSTAL:
+					stuck.append(c)
+			ok("над улицей пещеры воздух на высоту дома", stuck.is_empty(), str(stuck))
 			var lamps: int = 0
 			for x in range(vc.x - World.VILLAGE_HALF, vc.x + World.VILLAGE_HALF):
 				for y in range(vc.y - World.VILLAGE_CAVE_H - 1, vc.y - 8):
