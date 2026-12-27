@@ -30,6 +30,9 @@ const LANDS: Array[String] = [Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.
 		Biomes.BONES]
 # i18n: нет — ключи ролей лора (Lore.ROLES)
 const ROLES: Array[String] = ["фонарщик", "лекарь", "мастер", "летун", "звонарь", "вожак", "рудокоп"]
+## В этих письмах прямо сказано, кто стучит. Сложено любое — карточка «Сейчас» больше не зовёт спросить об этом
+## в Мурграде (Knock).
+const WHO_KNOCKS: Array[String] = [Biomes.FOREST, Biomes.BONES]
 
 # i18n: таблица
 # TRANSLATORS: название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»

@@ -133,6 +133,8 @@ pub(crate) struct Scene {
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
     editor: Option<editor::Editor>,
+    /// Мазки остаются при прогулке по этой карте до смены края или загрузки.
+    walking_history: Option<Box<mur_glitch_core::editor::stroke::History>>,
     pub(crate) sketches: mur_glitch_core::editor::sketches::Album,
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
@@ -283,6 +285,7 @@ impl Scene {
             gait: Gait::default(),
             camera: (0., 0.),
             editor: None,
+            walking_history: None,
             sketches: Default::default(),
             shape: STAGE,
             device: Device::Keys,
@@ -850,6 +853,7 @@ impl Scene {
         let (land, flew) = (self.world.land.seed, self.world.hero.flying);
         self.world.play(input);
         if self.world.land.seed != land {
+            self.walking_history = None;
             self.arrive();
         }
         self.step_room();

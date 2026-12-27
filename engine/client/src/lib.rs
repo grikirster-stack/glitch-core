@@ -422,6 +422,7 @@ impl App {
                 } else {
                     worlds::write(&self.file, &bytes)?;
                 }
+                scene.editor_saved();
                 self.leaving = false;
                 // Даже если кошелёк не записался, сам мир уже нужно оставить.
                 if let Some(start) = &mut scene.map_start {
@@ -530,6 +531,7 @@ impl App {
         // можно идти котиком или начать пробу у сохранённого флажка.
         if scene.world().is_workshop() {
             scene.toggle_editor();
+            scene.editor_saved();
         }
         self.scene = Some(Box::new(scene));
         self.change_screen();
@@ -1387,8 +1389,10 @@ impl App {
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
+            let mut autosave = false;
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
+                autosave |= scene.tick_editor_save();
                 let mut press = self.press();
                 if scene.is_steered() {
                     press.at = scene.pointed_at(); // Рамка ведёт окно вместо мыши.
@@ -1423,8 +1427,13 @@ impl App {
                 self.keep_colors();
             }
             self.keep_purse();
-            if dawned && self.store().is_err() {
-                self.scene.as_mut().unwrap().say("Мир не записался");
+            if dawned || autosave {
+                let saved = self.store().is_ok();
+                if saved && autosave {
+                    self.scene.as_mut().unwrap().say("Запись легла.");
+                } else if !saved && dawned {
+                    self.scene.as_mut().unwrap().say("Мир не записался");
+                }
             }
             self.meter.get_mut().stepped(elapsed_ms, start.elapsed());
             return;

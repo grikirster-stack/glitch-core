@@ -349,10 +349,11 @@ impl GameWorld {
     fn check_soil(&self, kind: PlantKind, cell: Cell, room: i32) -> Result<(), Barren> {
         let Cell { x, y } = cell;
         let empty = |y| self.cells.tile(x, y) == AIR;
-        let soil = self.cells.tile(x, y + 1);
         if super::inside(x.into(), y.into()).is_none() || !empty(y) {
-            Err(Barren::Filled)
-        } else if kind == PlantKind::Palm && soil != SAND {
+            return Err(Barren::Filled);
+        }
+        let soil = self.cells.tile(x, y + 1);
+        if kind == PlantKind::Palm && soil != SAND {
             Err(Barren::NoSand)
         } else if kind != PlantKind::Palm && !matches!(soil, GRASS | DIRT | MOSS) {
             Err(Barren::NoSoil)
