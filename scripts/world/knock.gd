@@ -515,8 +515,11 @@ func _petal_step(p, petal: int, masks: Array, done: int, words: Array, title: St
 	return {} if stored.is_empty() else _card("", IDs.I.NONE, Vector2.INF, done + 1, words[2], title).merged(stored, true)
 
 
+## Спросить у Бабушки Мурлыки, кто стучит. Письма семёрки уже сказали сами — спрашивать не о чем.
 func _ask_step() -> Dictionary:
-	if (told & (1 << Village.ELDER)) != 0 or World.village_npcs.size() <= Village.ELDER:
+	var known: bool = SevenLetters.WHO_KNOCKS.any(func(land: String) -> bool:
+		return Tech.letter_done(SevenLetters.index_of(land)))
+	if known or (told & (1 << Village.ELDER)) != 0 or World.village_npcs.size() <= Village.ELDER:
 		return {}
 	var elder = World.village_npcs[Village.ELDER]
 	if elder == null or not is_instance_valid(elder):
