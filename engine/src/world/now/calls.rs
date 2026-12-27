@@ -67,6 +67,13 @@ impl Default for Calls {
     }
 }
 
+impl Calls {
+    /// Сколько построек зовёт хозяина.
+    pub fn count(&self) -> usize {
+        self.board.calls().count()
+    }
+}
+
 /// Карточка о строке доски.
 fn card_of(way: &str, title: &str, row: &Row) -> Card {
     let icon = row.icon.unwrap_or(Item::NONE);
@@ -91,6 +98,9 @@ impl GameWorld {
         if self.calls.age >= if is_seen { SEEN } else { UNSEEN } {
             self.calls.age = 0.0;
             self.refresh_board();
+        }
+        if self.is_workshop() {
+            return false; // Там хозяйство никого не зовёт.
         }
         let (here, day) = (self.here(), self.clock.day);
         let calls = &mut self.calls;
