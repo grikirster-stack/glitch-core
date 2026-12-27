@@ -67,9 +67,6 @@ func _spend_nights(output: String, title: String, luck: int, more: Dictionary = 
 		_rng.seed = luck + i
 		seed(luck + i)   # этим случаем игра подбрасывает выпавшие вещи
 		var file := _build_base(SEEDS[i % SEEDS.size()], biomes[i % biomes.size()], i)
-		# Тень налёта ждёт в файле: она выйдет с тем же случаем, что и в ядре, а клетка под ней уже гудит.
-		_shades.dice.seed = _world.world_seed ^ _bits(_game.game_time).to_int()
-		_ears.forget()
 		if not _open(file):
 			return
 		var night := _dress(i)
