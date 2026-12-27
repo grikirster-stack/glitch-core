@@ -110,6 +110,13 @@ pub(super) fn closed(service: Service) -> &'static str {
     }
 }
 
+impl Parcel {
+    /// Кому посылка: «Снегу».
+    pub(in crate::world::work) fn receiver(&self) -> &'static str {
+        names(self.to)[0]
+    }
+}
+
 impl GameWorld {
     /// Что сказать хозяину на рассвете (`MailPad.dawn_text`).
     pub(super) fn dawn_words(&self, dawn: &Dawn) -> Option<String> {
@@ -123,8 +130,8 @@ impl GameWorld {
         }
         if !dawn.sent.is_empty() {
             let sent = dawn.sent.iter().map(|parcel| {
-                let [to, _] = names(parcel.to);
-                format!("{to} — {}", self.order_words(parcel.item, parcel.count))
+                let order = self.order_words(parcel.item, parcel.count);
+                format!("{} — {order}", parcel.receiver())
             });
             let sent: Vec<String> = sent.collect();
             let sent = sent.join(", ");
@@ -182,12 +189,7 @@ impl GameWorld {
     }
 
     fn tell_offer(&self, offer: &Offer) -> Vec<String> {
-        let Parcel {
-            to,
-            item,
-            count,
-            price,
-        } = offer.parcel;
+        let Parcel { item, count, .. } = offer.parcel;
         let place = if offer.is_ready {
             "уже лежит в сундуке рядом".into()
         } else if offer.is_stored {
@@ -197,8 +199,8 @@ impl GameWorld {
         } else {
             String::from("положи в сундук рядом")
         };
-        let ([to, _], order) = (names(to), self.order_words(item, count));
-        let pay = fishes(price);
+        let (to, order) = (offer.parcel.receiver(), self.order_words(item, count));
+        let pay = fishes(offer.parcel.price);
         let mut said = Vec::from([format!("{to} нужно: {order} — заплатят {pay}, {place}.")]);
         match offer.price {
             Ordering::Greater => said.push("Давно не возили — платят больше.".into()),

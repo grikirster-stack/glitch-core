@@ -50,6 +50,11 @@ impl GameWorld {
         }
     }
 
+    /// Кто взялся за заказ или на чём он встал.
+    pub(super) fn order_chain(&self, i: usize, item: Item) -> String {
+        self.order_link(i, item).1
+    }
+
     /// Постройка у ящика кладёт вещь сама: пресс — панели, грядка — волокно, печка — выпечку.
     fn fills_itself(&self, i: usize, item: Item) -> bool {
         let cell = self.buildings[i].cell;

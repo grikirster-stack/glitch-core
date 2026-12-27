@@ -1,0 +1,87 @@
+//! Доска хозяйства в проверках: `_read_board` из tools/work_reference.gd складывает её в такие же строки.
+
+use mur_glitch_core::{
+    godot::Variant,
+    math::Vec2,
+    world::{
+        work::{Deal, Entry, Mark, Row, Tone},
+        GameWorld,
+    },
+};
+use std::collections::BTreeMap;
+
+/// Сверить доску целиком: итог, разделы и строки.
+pub fn compare_board(when: &str, expected: &Variant, world: &GameWorld) -> usize {
+    let Some(Variant::PackedStringArray(godot)) = expected.get("board") else {
+        panic!("{when}: доски в выгрузке нет");
+    };
+    let rust = board_lines(world);
+    let pairs = godot.iter().zip(&rust);
+    let first = pairs.take_while(|(godot, rust)| godot == rust).count();
+    if first == godot.len() && first == rust.len() {
+        return 0;
+    }
+    let line = |lines: &[String]| lines.get(first).cloned().unwrap_or("нет строки".into());
+    let (godot, rust) = (line(godot), line(&rust));
+    eprintln!("{when}, доска, строка {first}\n  Godot {godot}\n  Rust  {rust}");
+    1
+}
+
+/// Посчитать строки доски по разделам и сколько из них зовут хозяина.
+pub fn count_rows(world: &GameWorld, rows: &mut BTreeMap<&'static str, usize>) {
+    let board = world.farm_board();
+    for section in &board.sections {
+        *rows.entry(section.title).or_default() += section.rows.len();
+    }
+    *rows.entry("зовут").or_default() += board.calls().count();
+}
+
+fn board_lines(world: &GameWorld) -> Vec<String> {
+    let board = world.farm_board();
+    let head = format!("звёзд {}, пусто {}", board.stars, u8::from(board.is_empty));
+    let summary = board.summary.iter().map(|(tone, words)| {
+        let tone = match tone {
+            Tone::Stars => "stars",
+            Tone::Plain => "plain",
+            Tone::Works => "ok",
+            Tone::Asks => "ask",
+            Tone::Dim => "dim",
+            Tone::Gold => "gold",
+        };
+        format!("{tone}: {words}")
+    });
+    let sections = board.sections.iter().flat_map(|section| {
+        let title = format!("{} · {}", section.title, section.note);
+        let rows = section.rows.iter().map(|row| row_line(world, row));
+        [title].into_iter().chain(rows)
+    });
+    [head].into_iter().chain(summary).chain(sections).collect()
+}
+
+fn row_line(world: &GameWorld, row: &Row) -> String {
+    let icon = row.icon.map_or(-1, |item| item.0.into());
+    let way = Some(row).filter(|row| row.mark == Mark::Asks);
+    let way = way.and_then(|row| world.call_way(row)).unwrap_or_default();
+    let deal = row.deal.map_or(String::new(), |deal| match deal {
+        Deal::Lesson { name, stars } => format!("teach {}", name | stars << 4),
+        Deal::Feast => "feast 1".into(),
+    });
+    let strip = row.strip.iter().map(|(entry, stamp)| match entry {
+        Entry::Ware(item) => format!("{}:{}", item.0, *stamp as u8),
+        Entry::Land(land) => format!("{}:{}", land.id(), *stamp as u8),
+    });
+    let strip = strip.collect::<Vec<_>>().join(" ");
+    let (mark, daily) = (row.mark as u8, u8::from(row.is_daily));
+    let (name, text, count) = (&row.name, &row.text, &row.count);
+    let (title, key) = (row.title(), row.call_key());
+    format!("  {icon} {mark} «{name}» {text} | {count} | {way} | {title} | {key} | {daily} {deal} {strip}")
+}
+
+/// Куда на этом кадре взлетели ракеты праздника и какие они.
+pub fn salutes(world: &GameWorld) -> impl Iterator<Item = Variant> + '_ {
+    let shot = |&(at, look): &(Vec2, i64)| {
+        let at = Variant::Vector2([at.x, at.y]);
+        [at, Variant::Int(look)].into_iter().collect()
+    };
+    world.rockets.iter().map(shot)
+}

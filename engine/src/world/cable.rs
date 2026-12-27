@@ -120,6 +120,15 @@ impl Cabin {
         line.contains(&self.span.0)
     }
 
+    /// Опора, к которой она едет или у которой стоит. Встала по пути — та, откуда ехала.
+    pub(super) fn heading(&self) -> Cell {
+        if self.is_moving {
+            self.goal
+        } else {
+            self.stop().unwrap_or(self.span.0)
+        }
+    }
+
     /// Опора, у которой она висит. `None` — между опорами.
     pub(super) fn stop(&self) -> Option<Cell> {
         match self.share {
@@ -380,6 +389,11 @@ impl Cableway {
     /// Опоры линии от конца до конца.
     pub(super) fn pylons(&self, pylon: Cell) -> Vec<Cell> {
         self.line(pylon).pylons
+    }
+
+    /// Опоры линии, на которой висит гондола.
+    pub(super) fn line_of(&self, cabin: &Cabin) -> Vec<Cell> {
+        self.pylons(cabin.span.0)
     }
 
     fn line(&self, pylon: Cell) -> Line {

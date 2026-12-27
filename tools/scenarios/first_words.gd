@@ -66,8 +66,19 @@ func run() -> void:
 	ok("домик выучил трёхсложное имя", song.shape_for(2) == 2
 			and StarEchoSong.title(song.tune(2)) == "На-лу-на")
 	ok("днём Гость не прилетает", echo._guest_time == 0.0 and song.dream == 0)
-	Game.time_of_day = 0.93
-	ok("ночью Гость сам зовёт первую рощу", await wait_until(func() -> bool:
+	Game.time_of_day = 0.75
+	var ninja: NinjaCat = NinjaCat.create(player.global_position + Vector2(140.0, -20.0), 5)
+	World.add_world_node(ninja)
+	await wait(2.5)
+	ok("рядом заколдованный ниндзя — Гость ждёт", echo._guest_time == 0.0 and song.dream == 0)
+	Game.time_of_day = 0.95
+	var late: bool = StarEcho._noisy(player)
+	Game.time_of_day = Balance.NIGHT_START + 0.005
+	var early: bool = StarEcho._noisy(player)
+	Game.time_of_day = 0.75
+	ok("под утро прилетит и при ниндзя, а в первые секунды ночи — нет: отряд ещё только идёт", early and not late)
+	ninja._free_cat(player)
+	ok("ниндзя расколдован — Гость сам зовёт первую рощу", await wait_until(func() -> bool:
 		return echo._guest_started and echo._guest_time > 0.0 and echo.voice_shape == 0, 9.0))
 	ok("только после песни помнит этот сон", await wait_until(func() -> bool: return song.dream == 3, 5.0))
 	ok("домик ответил роще своим именем", echo.voice_shape == 2 and echo._melody == song.tune(2))

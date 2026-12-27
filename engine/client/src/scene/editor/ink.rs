@@ -5,6 +5,7 @@ use mur_glitch_core::{
     body::TILE,
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
+    sparks::Sparks,
     world::GameWorld,
     worldgen::Cell,
 };
@@ -32,7 +33,18 @@ impl Editor {
         self.history.finish(world);
     }
 
-    fn ink_at(&mut self, world: &mut GameWorld, at: Vec2) -> Option<&'static str> {
+    fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
+        for (cell, kind) in self.history.take_fragments() {
+            sparks.wreck(world, cell, kind);
+        }
+    }
+
+    fn ink_at(
+        &mut self,
+        world: &mut GameWorld,
+        at: Vec2,
+        sparks: &mut Sparks,
+    ) -> Option<&'static str> {
         let stroke = self.stroke.as_mut()?;
         // У пальца первый мазок приходит с задержкой, иногда при отпускании.
         let fresh = std::mem::take(&mut stroke.fresh);
@@ -41,6 +53,7 @@ impl Editor {
         let denied =
             self.history
                 .stroke_to(world, &self.panel.tools, Cell { x, y }, stroke.erase, fresh);
+        self.fragments(world, sparks);
         match world.start_cell() {
             Some(cell) if Some(cell) != start => {
                 Some("Старт здесь: на этой карте котик начнёт игру отсюда.")
@@ -71,6 +84,8 @@ impl Scene {
             Command::Redo => {
                 if !e.history.redo(&mut self.world) {
                     self.say("Повторять нечего.");
+                } else {
+                    e.fragments(&self.world, &mut self.sparks);
                 }
             }
         }
@@ -123,7 +138,7 @@ impl Scene {
         if self.device == Device::Touch {
             return;
         }
-        if let Some(message) = e.ink_at(&mut self.world, at) {
+        if let Some(message) = e.ink_at(&mut self.world, at, &mut self.sparks) {
             self.say(message);
         }
     }
@@ -150,7 +165,7 @@ impl Scene {
             fresh: true,
         });
         let at = e.camera.size() * 0.5;
-        if let Some(message) = e.ink_at(&mut self.world, at) {
+        if let Some(message) = e.ink_at(&mut self.world, at, &mut self.sparks) {
             self.say(message);
         }
     }
@@ -185,7 +200,7 @@ impl Scene {
             }
         };
         let e = self.editor.as_mut().unwrap();
-        if let Some(message) = e.ink_at(&mut self.world, at) {
+        if let Some(message) = e.ink_at(&mut self.world, at, &mut self.sparks) {
             self.say(message);
         }
     }

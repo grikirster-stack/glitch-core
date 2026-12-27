@@ -367,17 +367,22 @@ impl GameWorld {
                 None => !self.is_treasure(cell),
             };
             kind != Kind::RequestBox
-                && (cell == self.camp_chest() || own && !building.permanent && !building.kept)
+                && (Some(cell) == self.camp_chest() || own && !building.permanent && !building.kept)
         })
     }
 
-    /// Сундук лагеря высадки.
-    pub(super) fn camp_chest(&self) -> Cell {
-        let land = self.rest.get("world");
-        let saved = land.and_then(|land| super::cell(land.get("camp_chest_cell")?));
+    /// В старой карте поле отсутствует, тогда сундук на обычном месте.
+    /// Явное (-1, -1) означает, что автор карты его убрал.
+    pub fn camp_chest(&self) -> Option<Cell> {
+        if let Some(saved) = self
+            .rest
+            .get("world")
+            .and_then(|w| w.get("camp_chest_cell"))
+        {
+            return super::cell(saved);
+        }
         let camp = self.land.camp;
-        let x = camp.x - 10;
-        saved.unwrap_or(Cell { x, ..camp })
+        super::inside(i64::from(camp.x) - 10, camp.y.into())
     }
 
     /// Тайник руины или небесный: что в нём, узнают, только открыв.
@@ -519,7 +524,7 @@ impl GameWorld {
             let owner = building.chest.as_ref().and_then(|chest| chest.owner);
             building.kind == Kind::Chest
                 && !building.permanent
-                && building.cell != self.camp_chest()
+                && Some(building.cell) != self.camp_chest()
                 && owner.unwrap_or(0) == 0
         })
     }

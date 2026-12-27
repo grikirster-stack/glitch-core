@@ -96,15 +96,20 @@ func _host_threat(ghost: Player) -> void:
 	if echo != null:
 		echo.alive = false
 		echo.queue_free()
-	var scrap0: int = lead.inv.count_of(IDs.I.SCRAP)
-	var ghost0: int = ghost.inv.count_of(IDs.I.SCRAP)
+	# Клиенты стоят рядом, и чей ближе к середине клетки, решают доли шага: награда — одному из двоих.
+	var scrap_of := func(hero: Player) -> int: return hero.inv.count_of(IDs.I.SCRAP)
+	var scrap0: Array = crew.map(scrap_of)
+	var ghost0: int = scrap_of.call(ghost)
 	var keep: Array = [Game.raid_phase, Game.raid_active, Game.raid_remain, Game.raid_reward_id, Game.raid_number, Game.raid_target]
 	Game.raid_number = Game.raid_reward_id + 1
 	Game.raid_target = World.world_to_cell(lead.global_position)
 	Threat._raid_finish(true)
-	ok("награда за отбитый налёт — игроку у цели, а не «серверу»", lead.inv.count_of(IDs.I.SCRAP) == scrap0 + 2
-			and ghost.inv.count_of(IDs.I.SCRAP) == ghost0, "лома %d → %d" % [scrap0, lead.inv.count_of(IDs.I.SCRAP)])
-	lead.inv.remove_id(IDs.I.SCRAP, 2)
+	var scrap1: Array = crew.map(scrap_of)
+	var got: Array = [scrap1[0] - scrap0[0], scrap1[1] - scrap0[1]]
+	ok("награда за отбитый налёт — игроку у цели, а не «серверу»", got.max() == Balance.RAID_SCRAP and got.min() == 0
+			and scrap_of.call(ghost) == ghost0, "лома %s → %s" % [str(scrap0), str(scrap1)])
+	for i in crew.size():
+		(crew[i] as Player).inv.remove_id(IDs.I.SCRAP, got[i])
 	Game.raid_phase = keep[0]
 	Game.raid_active = keep[1]
 	Game.raid_remain = keep[2]

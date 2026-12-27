@@ -132,8 +132,10 @@ func _hire() -> void:
 			Tr.shown(String(Workers.hire(player, basket.global_position)["text"])) == Workers.NOTE_NO_PLACE)
 	basket.owner_uid = uid0
 	var empty: Workplace = MachineBase.create("Basket") as Workplace
+	# В мире со спокойными ночами ниндзя не приходят, и котик приходит сам, на рассвете.
+	var how: String = "На рассвете придёт котик" if WorldPack.calm_nights() else "отбей звёздочку"
 	ok("свободное место говорит, как расколдовать: отбить звёздочку или ударить дважды",
-			empty.status_line().contains("свободно") and empty.status_line().contains("отбей звёздочку"),
+			empty.status_line().contains("свободно") and empty.status_line().contains(how),
 			empty.status_line())
 	empty.free()
 
@@ -166,6 +168,7 @@ func _basket() -> void:
 	var chest: Chest = _place("Chest", 5) as Chest
 	await wait(2.5)
 	ok("плодов рядом нет — ждёт, пока созреют", basket.why == Workplace.Why.NOTHING, basket.status_line())
+	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)   # в снегу и грибном краю яблонь нет
 	var tree: Plant = World.add_planted("apple", _bx + 9, _base, -1.0)
 	Game._ensure_flora()
 	var ti: int = World.plants.find(tree)
@@ -173,13 +176,13 @@ func _basket() -> void:
 	var went: bool = await wait_until(func() -> bool: return basket.state == Workplace.St.WORK, 4.0)
 	ok("яблоня с плодами в %d клетках — котик пошёл к ней" % Balance.BASKET_REACH, went
 			and basket.trip_cells.x == 5, str(basket.trip_cells))
-	var got: bool = await wait_until(func() -> bool: return chest_count(chest, IDs.I.APPLE) >= 2, Balance.BASKET_EVERY + 3.0)
+	var got: bool = await wait_until(func() -> bool: return chest_count(chest, fruit) >= 2, Balance.BASKET_EVERY + 3.0)
 	ok("плоды в сундуке, на дереве их меньше", got and int(Game.flora[ti]) == 2,
-			"в сундуке %d, на дереве %d" % [chest_count(chest, IDs.I.APPLE), int(Game.flora[ti])])
+			"в сундуке %d, на дереве %d" % [chest_count(chest, fruit), int(Game.flora[ti])])
 	ok("счёт за смену — в подсказке и в строке по E", basket.moved == 2 and basket.logic_hint().contains("за смену 2")
 			and basket.status_line().contains("За смену: 2"), basket.logic_hint())
-	var all: bool = await wait_until(func() -> bool: return chest_count(chest, IDs.I.APPLE) >= 4, Balance.BASKET_EVERY + 4.0)
-	ok("вторая ходка — остальные плоды", all and int(Game.flora[ti]) == 0, "%d" % chest_count(chest, IDs.I.APPLE))
+	var all: bool = await wait_until(func() -> bool: return chest_count(chest, fruit) >= 4, Balance.BASKET_EVERY + 4.0)
+	ok("вторая ходка — остальные плоды", all and int(Game.flora[ti]) == 0, "%d" % chest_count(chest, fruit))
 	# Дальнее дерево корзина не трогает.
 	var far: Plant = World.add_planted("apple", _bx + 4 + Balance.BASKET_REACH + 3, _base, -1.0)
 	Game._ensure_flora()

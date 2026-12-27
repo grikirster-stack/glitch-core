@@ -145,12 +145,18 @@ func _stay() -> void:
 	var hud: HUD = UI.hud
 	if hud != null:
 		hud._compute_tracker()
-	# Котолёт (docs/rocket.md): после сигнала большая цель — доска склада и полёт.
-	ok("после сигнала карточка зовёт к котолёту", hud != null and hud.card_text == "Собери брёвна для склада"
-			and hud.tracker_title.begins_with("Котолёт"), "«%s» «%s»" % [hud.card_text, hud.tracker_title])
-	# Лететь некуда (все биомы открыты) — карточка о делах этого мира, как раньше.
+	# Котолёт (docs/rocket.md): после сигнала большая цель — доска склада и полёт. В наших мирах склад уже стоит
+	# в порту: там карточка собирает груз или открывает маршрут.
+	var board: Vector2i = Game.voyage.board_cell
+	var pad: Vector2i = Game.voyage.rocket_cell
+	ok("после сигнала карточка зовёт к котолёту", hud != null and hud._voyage_card_active
+			and (board.x >= 0 or hud.card_text == "Собери брёвна для склада" and hud.tracker_title.begins_with("Котолёт")),
+			"«%s» «%s»" % [hud.card_text, hud.tracker_title])
+	# Лететь некуда (все биомы открыты, склада и котолёта нет) — карточка о делах этого мира, как раньше.
 	var visited0: PackedStringArray = Game.voyage.visited.duplicate()
 	Game.voyage.visited = PackedStringArray(Biomes.ORDER)
+	Game.voyage.board_cell = Vector2i(-1, -1)
+	Game.voyage.rocket_cell = Vector2i(-1, -1)
 	ok("все миры посещены, новый склад не требуется", Game.voyage.card(true).is_empty(),
 			"цель «%s», площадка %s, доска %s" % [Game.voyage.target, Game.voyage.rocket_cell, Game.voyage.board_cell])
 	if hud != null:
@@ -160,6 +166,8 @@ func _stay() -> void:
 			hud.tracker_title if hud != null else "нет HUD")
 	_card_after_signal(hud)
 	Game.voyage.visited = visited0
+	Game.voyage.board_cell = board
+	Game.voyage.rocket_cell = pad
 	var again: bool = Game.try_finish(player)
 	ok("повторный запуск ядра возможен", again and Game.relay_active,
 			"relay_active=%s" % str(Game.relay_active))

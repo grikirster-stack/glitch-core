@@ -6,7 +6,7 @@ use crate::{
     catalog::{
         balance::{
             BASKET_REACH, FISH_MIN, GUARD_EVERY, GUARD_RADIUS, LUMBER_REACH, POND_MIN_CELLS,
-            WORK_CHEST_CELLS,
+            WORKER_PAY, WORK_CHEST_CELLS,
         },
         Item, Machine as Kind,
     },
@@ -108,7 +108,7 @@ pub(super) fn job(kind: Kind) -> &'static str {
     }
 }
 
-fn capital(words: &str) -> String {
+pub(super) fn capital(words: &str) -> String {
     let mut letters = words.chars();
     let first = letters.next().into_iter().flat_map(char::to_uppercase);
     first.chain(letters).collect()
@@ -129,6 +129,20 @@ impl Worker {
     }
 }
 
+impl Workplace {
+    /// Сколько он сделал за смену. `None` — пока ничего.
+    pub(super) fn count_words(&self) -> Option<String> {
+        let what = match self.job {
+            Job::Box(_) => "принёс за смену",
+            Job::Guard(_) => "прогнал теней:",
+            Job::Lumber(_) => "брёвен за смену",
+            Job::Stall(_) => "продал за смену",
+            Job::Basket(_) | Job::Bench(_) | Job::Cart(_) | Job::Rod(_) => "за смену",
+        };
+        (self.moved > 0).then(|| format!("{what} {}", self.moved))
+    }
+}
+
 impl GameWorld {
     fn has_locked_chest(&self, i: usize) -> bool {
         let cell = self.buildings[i].cell;
@@ -140,7 +154,7 @@ impl GameWorld {
     }
 
     /// Чего месту не хватает, чтобы котик сразу взялся за дело. `None` — всё на месте.
-    fn setup_words(&self, i: usize) -> Option<&'static str> {
+    pub(super) fn setup_words(&self, i: usize) -> Option<&'static str> {
         match self.place(i).job {
             Job::Basket(_) | Job::Bench(_) | Job::Lumber(_) if self.own_chests(i).is_empty() => {
                 Some(self.chest_words(i))
@@ -166,7 +180,7 @@ impl GameWorld {
     }
 
     /// То же, а ещё красный луч и зона копилок.
-    fn missing_words(&self, i: usize) -> Option<&'static str> {
+    pub(super) fn missing_words(&self, i: usize) -> Option<&'static str> {
         if self.told_stop(i) {
             return Some("красный луч — стой");
         }
@@ -205,6 +219,8 @@ impl GameWorld {
             (Some(Why::Nothing), Job::Basket(_)) => "ждёт: плоды ещё зреют",
             (Some(Why::Nothing), Job::Lumber(_)) => "ждёт: деревья ещё растут",
             (Some(Why::Nothing), Job::Box(_)) => "ждёт: в зоне копилки этого нет",
+            (Some(Why::Nothing), Job::Stall(_)) => "ждёт покупателей",
+            (Some(Why::NoSource), Job::Stall(_)) => "ждёт: в сундуке нет товара",
             (Some(Why::NoTarget), Job::Bench(_)) => "ждёт: выбери образец — E у верстака",
             (Some(Why::Nothing), Job::Bench(bench)) if bench.missing != Item::NONE => {
                 return format!("ждёт: не хватает — {}", self.item_word(bench.missing));
@@ -231,6 +247,38 @@ impl GameWorld {
             Some(Why::Stop) => "стоит: красный луч",
             Some(Why::NoPay) | None => "работает",
         }
+    }
+
+    /// Возьмёт ли он рыбку за смену сам, когда снова заглянет в копилку.
+    pub(super) fn is_pay_ready(&self, i: usize) -> bool {
+        self.linked_pail(i).is_some() && self.treasury(self.place(i).owner) >= WORKER_PAY
+    }
+
+    /// Чем работник занят сейчас, без имени (`Workplace.state_text`).
+    pub(super) fn duty_words(&self, i: usize) -> String {
+        let place = self.place(i);
+        let words = match place.duty {
+            Duty::Sleeps => self.sleep_words(i),
+            Duty::Hungry if self.is_pay_ready(i) => "берёт рыбку за смену",
+            Duty::Hungry if self.is_zoneless(i) => "ждёт рыбку: вне зон копилок",
+            Duty::Hungry => "ждёт рыбку: наполни копилку",
+            Duty::Comes => "идёт сюда работать",
+            Duty::Idle | Duty::Vacant if place.why.is_some() => return self.why_words(i),
+            _ => match &place.job {
+                Job::Bench(bench) if bench.sample != Item::NONE => {
+                    return format!("делает: {}", self.item_word(bench.sample));
+                }
+                Job::Box(orders) if orders.errand.item != Item::NONE => {
+                    return format!("носит: {}", self.item_word(orders.errand.item));
+                }
+                Job::Box(_) => "носит заказ",
+                Job::Guard(_) => "сторожит",
+                Job::Lumber(_) => "рубит дерево",
+                Job::Stall(_) => "продаёт",
+                Job::Basket(_) | Job::Bench(_) | Job::Cart(_) | Job::Rod(_) => "работает",
+            },
+        };
+        words.into()
     }
 
     /// Подпись над именем котика: чего он ждёт, двумя-тремя словами. `None` — работает или спит.
@@ -293,7 +341,7 @@ impl GameWorld {
     }
 
     /// Все образцы очереди заказаны, и заказы набраны: делать пока нечего.
-    fn is_order_done(&self, bench: &Bench, i: usize) -> bool {
+    pub(super) fn is_order_done(&self, bench: &Bench, i: usize) -> bool {
         let done = |&item: &Item| self.orders_left(i, item) == Some(0);
         !bench.queue.is_empty() && bench.queue.iter().all(done)
     }
@@ -619,7 +667,7 @@ impl GameWorld {
     }
 
     /// Дело идёт, а толку мало — и что с этим сделать (`Workplace.advice`).
-    fn advice(&self, i: usize) -> Option<String> {
+    pub(super) fn advice(&self, i: usize) -> Option<String> {
         match self.place(i).job {
             Job::Basket(_) if self.is_grove_cut(i) => Some(format!(
                 "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше {LUMBER_REACH} клеток"
@@ -697,14 +745,19 @@ impl GameWorld {
         }
     }
 
-    /// Одна строка о копилке.
-    pub fn pail_hint(&self, i: usize) -> Option<String> {
-        let pail = self.pail(i)?;
-        let lasts = match self.shifts_left(i) {
+    /// На сколько смен хватит казны.
+    pub(super) fn lasts_words(&self, i: usize) -> String {
+        match self.shifts_left(i) {
             None => "работников нет".to_owned(),
             Some(0) => "на смену мало".to_owned(),
             Some(left) => format!("на {}", shifts(left)),
-        };
+        }
+    }
+
+    /// Одна строка о копилке.
+    pub fn pail_hint(&self, i: usize) -> Option<String> {
+        let pail = self.pail(i)?;
+        let lasts = self.lasts_words(i);
         let most = crate::catalog::balance::PAIL_CAP;
         Some(if self.bag.selected_stack().item == Item::FISH_PAIL {
             if pail.is_grown() {

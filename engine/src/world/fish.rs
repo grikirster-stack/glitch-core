@@ -109,26 +109,32 @@ pub fn bite_time(fish: f64, luck: f64) -> f64 {
     base * (0.7 + (1.3 - 0.7) * luck.clamp(0., 1.))
 }
 
-/// Сколько рыбок за смену ловит один рыбак, когда запас уже установился. Меньше двух не клюёт —
+/// Сколько рыбок за смену ловят столько рыбаков, когда запас уже установился. Меньше двух не клюёт —
 /// тогда ловится ровно прирост у этого порога.
-fn shift_catch(cap: i32) -> f64 {
-    if cap <= 0 {
+fn shift_catch(cap: i32, fishers: i32) -> f64 {
+    if cap <= 0 || fishers <= 0 {
         return 0.;
     }
-    let cap = f64::from(cap);
-    let stock = (cap * (1. - ROD_SHARE / FISH_GROWTH)).max(0.);
+    let (cap, fishers) = (f64::from(cap), f64::from(fishers));
+    let stock = (cap * (1. - ROD_SHARE * fishers / FISH_GROWTH)).max(0.);
     if stock < FISH_MIN {
         (FISH_GROWTH * FISH_MIN * (1. - FISH_MIN / cap)).max(0.)
     } else {
-        ROD_SHARE * stock
+        ROD_SHARE * fishers * stock
     }
 }
 
 /// Сколько вёдер воды долить в пруд, чтобы рыбак приносил рыбку сверх зарплаты. Ноль — хватает.
 pub fn buckets_short(cap: i32) -> i32 {
-    let feeds = |&cap: &i32| shift_catch(cap) >= f64::from(WORKER_PAY) + 0.999;
+    let feeds = |&cap: &i32| shift_catch(cap, 1) >= f64::from(WORKER_PAY) + 0.999;
     let need = (cap..FISH_POND_CAP).find(feeds);
     (need.unwrap_or(FISH_POND_CAP.max(cap)) - cap) * FISH_CELLS_PER
+}
+
+/// Лишний ли в воде последний рыбак: без него ловят почти столько же.
+pub(super) fn is_crowded(cap: i32, fishers: i32) -> bool {
+    let gain = shift_catch(cap, fishers) - shift_catch(cap, fishers - 1);
+    fishers > 1 && gain < f64::from(WORKER_PAY)
 }
 
 /// «рыбы 8 из 12».
@@ -355,7 +361,7 @@ impl GameWorld {
     }
 
     /// Озеро, в котором стоит клетка или до которого от неё не дальше `margin` клеток.
-    fn lake_at(&self, Cell { x, y }: Cell, margin: i32) -> Option<usize> {
+    pub(super) fn lake_at(&self, Cell { x, y }: Cell, margin: i32) -> Option<usize> {
         let mut lakes = 0..self.land.lakes.len();
         lakes.find(|&number| {
             let near = |zone: &Area| {
