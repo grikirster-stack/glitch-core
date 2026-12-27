@@ -1,13 +1,15 @@
 extends ScenarioBase
-## Сюжет подряд, одной игрой (ADR-039): от первого стука до «А кто восьмой?».
+## Сюжет подряд, одной игрой (ADR-039): от первого стука до «На этот раз стучу не я!».
 ##
 ## Каждую главу по отдельности проверяет свой сценарий (knock_prologue, star_echo, first_words, first_seven,
-## roll_call). Этот следит, что они складываются в одну историю и ничего не теряют по дороге:
+## roll_call, meeting_place). Этот следит, что они складываются в одну историю и ничего не теряют по дороге:
 ##  * первый вечер — стук, ответ, карточка ведёт к главе «Звоночки»; утром под колокольчиком росток;
 ##  * второй вечер — звёздочка; росток раскрылся — карточка ведёт к лепесткам и к озеру, роща «Лу-лу-лу»;
 ##  * семь краёв подряд, в каждом складывается письмо; роща видна отовсюду, а колокольчик ждёт дома;
 ##  * дома дела двора дают ещё шесть имён, ночью прилетает Гость;
 ##  * сигнал — отзываются семеро, котёнок поёт имя рощи сам, восьмой — котик игрока, на небе новый мир;
+##  * туда зовут и на прощание, и карточкой вечером; в телескопе — «Лететь», семеро у рощи, своё семечко, дуэт, и
+##    снизу стучит уже кто-то другой;
 ##  * записали и загрузили — всё на месте; хроника и дневник игры помнят путь, а карточка больше никуда из
 ##    истории не зовёт.
 ## Ускоряем только ожидание: рост цветка, смены и удержание сигнала. Мурград, куда история посылает спросить,
@@ -50,6 +52,7 @@ func run() -> void:
 	await _seven_lands()
 	await _more_names()
 	await _signal()
+	await _new_world()
 	await _saved()
 	_done()
 
@@ -290,6 +293,57 @@ func _signal() -> void:
 			"%s | %s" % [str(once), str(_diary.totals.get("story", {}))])
 
 
+# ---------------------------------------------------------------- НОВЫЙ МИР
+
+## Глава 5. Роща «Лу-лу-лу» — от красного голоса, а посадим песенку зелёного: её котёнок споёт у грядки.
+func _new_world() -> void:
+	ok("улетая, огоньки зовут к роще", note_has("Мы ждём тебя у рощи «Лу-лу-лу»! Ночью загляни в телескоп"), _notes())
+	Game.time_of_day = 0.3
+	ok("днём огоньков не видно — карточка к телескопу не торопит", _step() == "", _step())
+	var look: VillageHouse = World.house_of(Village.STARGAZER)
+	if look == null:
+		ok("в Мурграде есть обсерватория", false)
+		return
+	# Вернулись домой на котолёте, он стоит у лагеря: в его кабине — тот же вид.
+	Game.time_of_day = Balance.DUSK_START + 0.01
+	var cabin: Dictionary = Game.knock.step(player)
+	player.global_position = look.door_pos()
+	var star: Dictionary = Game.knock.step(player)
+	ok("вечером карточка ведёт к ближнему телескопу: дома — к карте в котолёте, в Мурграде — к Звёздочке",
+			cabin.get("text") == "Открой карту в котолёте" and cabin.get("at") == Game.voyage.rocket.door_pos()
+			and star.get("text") == "Загляни в телескоп Звёздочки" and star.get("at") == look.door_pos(), "%s | %s" % [cabin, star])
+	Game.time_of_day = Balance.NIGHT_START + 0.05
+	player.call("_enter_house", look)
+	await wait(0.3)
+	var view: TelescopeView = UI.telescope
+	var opened: bool = UI.open_telescope(player) and view.key(KEY_R) and view.answers != null and view.key(KEY_UP)
+	var place = view.meeting
+	ok("в телескопе: огоньки, ответить, лететь", opened and place != null)
+	if place == null:
+		view.close()
+		player.call("_leave_house")
+		return
+	place.tick(4.0)
+	for code in [KEY_2, KEY_ENTER, KEY_ENTER]:   # послушать лекаря, к грядке, посадить
+		view.key(code)
+		place.tick(4.0)
+	ok("в новом мире посажена песенка зелёного голоса", _song.gift == RollCall.mask_at(1), str(_song.gift))
+	view.key(KEY_ENTER)
+	for i in 45:
+		place.tick(0.1)
+	ok("спели вместе — и снизу стучит уже кто-то другой", place.knocks == 3
+			and String(place._line()).contains("На этот раз стучу не я"), "%d, %s" % [place.knocks, place._line()])
+	for i in 3:
+		view.key(KEY_ESCAPE)
+	player.call("_leave_house")
+	await wait(0.2)
+	ok("вернулись той же ночью в тот же двор, а карточка о новом мире молчит", not view.visible and Game.is_night()
+			and World.biome == Biomes.MEADOW and World.world_seed == _seed0 and _step() == "", _step())
+	ok("дневник игры помнит встречу и подарок", _told("meeting_place") == 1 and _told("meeting_gift") == 1,
+			str(_diary.totals.get("story", {})))
+	Game.time_of_day = 0.3
+
+
 # ---------------------------------------------------------------- ЗАПИСЬ
 
 func _saved() -> void:
@@ -301,12 +355,14 @@ func _saved() -> void:
 	Game.signal_sends = 0
 	ok("загрузка", Save.load_game(SLOT), Save.last_error)
 	await wait(0.4)
-	ok("после загрузки — письма, имена, стук и сигнал на месте, перекличка сама не начинается", _song.save_state() == names
+	ok("после загрузки — письма, имена, семечко, стук и сигнал на месте, перекличка сама не начинается", _song.save_state() == names
+			and _song.gift == RollCall.mask_at(1)
 			and Tech.letters_done() == 7 and Game.knock.state == Knock.St.DONE and RollCall.gathered() and not RollCallFx.playing(),
 			"писем %d, стук %d, сигналов %d" % [Tech.letters_done(), Game.knock.state, Game.signal_sends])
 	var world_log: String = " | ".join(Chronicle.lines())
 	# Новое — сверху.
-	ok("хроника дома: на стук ответили, потом выросла роща, потом ушёл сигнал", world_log.find("К звёздам ушёл сигнал") >= 0
+	ok("хроника дома: на стук ответили, потом выросла роща, потом ушёл сигнал, и в новом мире — семечко", world_log.find("К звёздам ушёл сигнал") >= 0
+			and world_log.contains("В новом мире посажено семечко — %s" % NICK)
 			and world_log.find("За озером выросла роща «Лу-лу-лу»") > world_log.find("К звёздам ушёл сигнал")
 			and world_log.find("На стук снизу ответили — %s" % NICK) > world_log.find("За озером выросла роща"), world_log)
 	ok("история никуда больше не торопит: кто стучит, уже сказали письма — в Мурград за этим не зовут", _step() == ""
