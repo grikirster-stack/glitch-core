@@ -34,10 +34,7 @@ pub(super) fn draw(pen: &mut Pen, beast: &Beast) {
     let skin = beast.tinted(SKIN);
     pen.dots(
         (0., foot),
-        &[
-            (-9., -4., 19., 4., DARK),
-            (-8., -3., 17., 2., skin),
-        ],
+        &[(-9., -4., 19., 4., DARK), (-8., -3., 17., 2., skin)],
     );
     if let Some(form) = beast.head {
         head::draw(pen, beast, form, (9., foot - 8.));

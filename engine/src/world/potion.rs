@@ -50,7 +50,9 @@ pub(super) fn read(saved: &Variant) -> Shape {
     };
     let head = usize::try_from(saved.int("mix", 0) - 1).ok();
     let head = head.and_then(|number| BEASTS.get(number)).map(|row| row.0);
-    let cure = CURES.iter().find(|item| i64::from(item.0) == saved.int("cure", 0));
+    let cure = CURES
+        .iter()
+        .find(|item| i64::from(item.0) == saved.int("cure", 0));
     let curse = is_cursed.then(|| cure.copied().unwrap_or(Item::STONE));
     Shape::restore(body, head, left, curse)
 }
@@ -65,7 +67,10 @@ pub(super) fn save(shape: &Shape, file: &mut Variant) {
         }
     }
     let number = |head| BEASTS.iter().position(|row| row.0 == head);
-    let head = shape.head.and_then(number).map_or(0, |number| number as i64 + 1);
+    let head = shape
+        .head
+        .and_then(number)
+        .map_or(0, |number| number as i64 + 1);
     file.set("mix", head);
     file.set("prank", shape.curse.is_some());
     file.set("cure", i64::from(shape.curse.unwrap_or(Item::NONE).0));
@@ -260,7 +265,10 @@ impl GameWorld {
         }
         let (fits, burns) = {
             let space = self.space();
-            (self.hero.fits_as_cat(&space), self.hero.touches_lava(&space))
+            (
+                self.hero.fits_as_cat(&space),
+                self.hero.touches_lava(&space),
+            )
         };
         // Новое тело — только где есть место, а в лаве одна из половин обязана быть саламандрой.
         let can = |&(body, head): &(Form, Form)| {

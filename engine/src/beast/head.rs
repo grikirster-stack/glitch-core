@@ -107,10 +107,7 @@ pub(super) fn draw(pen: &mut Pen, beast: &Beast, form: Form, (x, y): (f32, f32))
         // Круглая, как мяч, мордочка котика.
         Form::Ball => {
             for ear in [-5., 2.] {
-                own(&[
-                    (ear, -8., 3., 4., DARK),
-                    (ear + 1., -7., 1., 2., NOSE),
-                ]);
+                own(&[(ear, -8., 3., 4., DARK), (ear + 1., -7., 1., 2., NOSE)]);
             }
             let middle = Vec2 {
                 x: if pen.left { -x } else { x },

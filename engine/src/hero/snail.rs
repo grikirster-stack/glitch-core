@@ -39,7 +39,9 @@ impl Hero {
         } else if self.touches_ceiling(space) {
             Side::Ceiling
         } else {
-            let wall = [1, -1].into_iter().find(|&side| self.touches_wall(space, side));
+            let wall = [1, -1]
+                .into_iter()
+                .find(|&side| self.touches_wall(space, side));
             wall.map_or(Side::Floor, Side::Wall)
         }
     }

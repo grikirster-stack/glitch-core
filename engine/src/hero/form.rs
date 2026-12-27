@@ -46,12 +46,7 @@ pub struct Shape {
 impl Shape {
     /// Таким его записали: с головой второго зверя или без неё. Чары и чужая голова без срока не
     /// держатся.
-    pub(crate) fn restore(
-        body: Form,
-        head: Option<Form>,
-        left: f64,
-        curse: Option<Item>,
-    ) -> Self {
+    pub(crate) fn restore(body: Form, head: Option<Form>, left: f64, curse: Option<Item>) -> Self {
         Self {
             body: Some(body),
             head: head.filter(|&head| left > 0. && head != body),
@@ -160,7 +155,10 @@ impl Hero {
 
     /// Мышка, улитка или мячик.
     pub(super) fn has_no_paws(&self) -> bool {
-        matches!(self.shape.body, Some(Form::Mouse | Form::Snail | Form::Ball))
+        matches!(
+            self.shape.body,
+            Some(Form::Mouse | Form::Snail | Form::Ball)
+        )
     }
 
     /// На чём он едет по снегу. Мышке, улитке и мячику снаряжение не по лапам, а пингвин едет на пузе,
@@ -246,10 +244,7 @@ impl Hero {
 
     /// Хватит ли котику места там, где сейчас мышка.
     pub(crate) fn fits_as_cat(&self, space: &Space) -> bool {
-        let corner = Vec2::new(
-            self.position.x() - SIZE.x() * 0.5,
-            self.feet_y() - SIZE.y(),
-        );
+        let corner = Vec2::new(self.position.x() - SIZE.x() * 0.5, self.feet_y() - SIZE.y());
         !space.blocked_from(Walker::Hero, corner, SIZE)
     }
 

@@ -547,7 +547,10 @@ fn a_tap_drinks_the_potion_and_a_mouse_has_no_paw_buttons() {
     let mut scene = phone();
     scene.world.bag.slots[1] = Stack::new(Item::MOUSE_POTION, 2);
     scene.world.bag.slots[2] = Stack::new(Item::FIREWORK, 1);
-    scene.world.build(Machine::Chest, beside(&scene, 2, 0)).unwrap();
+    scene
+        .world
+        .build(Machine::Chest, beside(&scene, 2, 0))
+        .unwrap();
     live(&mut scene, 0.1);
     assert!(scene.has_key(Key::Take) && scene.has_key(Key::Rocket));
     let (wide, tall) = scene.shape.size;

@@ -397,7 +397,10 @@ fn meet_beast(
     if !same {
         eprintln!("{when}, зверь\n  Godot {beast:?}\n  Rust  {numbers:?}");
     }
-    let said = world.potions.iter().filter_map(|potion| potion.words(false));
+    let said = world
+        .potions
+        .iter()
+        .filter_map(|potion| potion.words(false));
     let said = said.collect::<Vec<_>>().join("\n");
     if words.and_then(Variant::as_str) != Some(&said) {
         eprintln!("{when}, о зелье\n  Godot {words:?}\n  Rust  {said:?}");

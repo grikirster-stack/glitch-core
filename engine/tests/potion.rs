@@ -169,10 +169,7 @@ fn one_press_drinks_one_potion() {
     assert_eq!(world.bag.count_of(Item::MOUSE_POTION), 4);
     // Отпустил и нажал снова: то же зелье уже действует и остаётся в рюкзаке.
     world.play(Input::default());
-    assert_eq!(
-        drink(&mut world, Form::Mouse),
-        [Potion::Same(Form::Mouse)]
-    );
+    assert_eq!(drink(&mut world, Form::Mouse), [Potion::Same(Form::Mouse)]);
     assert_eq!(world.bag.count_of(Item::MOUSE_POTION), 4);
 }
 
@@ -337,7 +334,10 @@ fn a_squirrel_climbs_a_fir_and_sees_its_cones() {
     live(&mut world, NOTHING, 0.3);
     drink(&mut world, Form::Squirrel);
     assert!(world.squirrel_marks().count() > 0, "ни одной метки");
-    let up = Keys { up: true, ..NOTHING };
+    let up = Keys {
+        up: true,
+        ..NOTHING
+    };
     live(&mut world, up, 0.5);
     assert!(world.hero.is_on_trunk());
     let climbed = root.y() - world.hero.position.y() - 12.;

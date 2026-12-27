@@ -25,10 +25,7 @@ pub(super) fn draw(pen: &mut Pen, beast: &Beast) {
     let top = FEET - 20.;
     pen.dots(
         (0., FEET),
-        &[
-            (-4., -2., 3., 2., BEAK),
-            (1., -2. - sway, 3., 2., BEAK),
-        ],
+        &[(-4., -2., 3., 2., BEAK), (1., -2. - sway, 3., 2., BEAK)],
     );
     pen.dots(
         (sway, top),

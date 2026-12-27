@@ -58,13 +58,21 @@ impl Scene {
         if hero.breathes_water() && swims {
             let is_over = left <= 0.;
             let stuck = || words::stuck(Form::Penguin).into();
-            return Some(if is_over { stuck() } else { self.beast_line(Form::Penguin) });
+            return Some(if is_over {
+                stuck()
+            } else {
+                self.beast_line(Form::Penguin)
+            });
         }
         if hero.is_fireproof() && hero.touches_lava(&space) {
             // С чужой головой превращение ждёт берега, а счёт стоит на последних секундах.
             let is_over = left <= MIX_LAVA_HOLD;
             let stuck = || words::stuck(Form::Salamander).into();
-            return Some(if is_over { stuck() } else { self.beast_line(Form::Salamander) });
+            return Some(if is_over {
+                stuck()
+            } else {
+                self.beast_line(Form::Salamander)
+            });
         }
         (hero.is(Form::Lizard) && hero.in_sand(&space)).then(|| {
             if left > 0. {
@@ -102,6 +110,10 @@ impl Scene {
         let Some(beast) = Beast::of(hero, &space, &self.gait) else {
             return false;
         };
+        let beast = Beast {
+            calm: self.less_glitch,
+            ..beast
+        };
         beast.draw_shadow(sketch, &space, hero);
         beast.draw(sketch, hero.position, self.look);
         true
@@ -138,7 +150,10 @@ impl Scene {
     /// Стрелка у края кадра к месту за ним, а перед стрелкой — значок.
     fn draw_arrow(&self, sketch: &mut Canvas, to: Vec2, food: Item, inner: Rect) {
         let half = Vec2::new(f64::from(inner.w) * 0.5, f64::from(inner.h) * 0.5);
-        let middle = Vec2 { x: inner.x, y: inner.y } + half;
+        let middle = Vec2 {
+            x: inner.x,
+            y: inner.y,
+        } + half;
         let way = (to - middle).normalized();
         let reach = |half: f32, way: f32| f64::from(half) / f64::from(way.abs()).max(0.001);
         let edge = middle + way * reach(half.x, way.x).min(reach(half.y, way.y));
@@ -268,7 +283,11 @@ mod tests {
         assert!(mouse.len() < cat.len() / 2);
         // Последние секунды рисунок мигает, а лапки котика стоят на том же полу.
         scene.world.hero.shape.left = 2.;
-        let floor = |list: &[Draw]| list.iter().map(|draw| draw.bounds().bottom()).fold(0., f32::max);
+        let floor = |list: &[Draw]| {
+            list.iter()
+                .map(|draw| draw.bounds().bottom())
+                .fold(0., f32::max)
+        };
         let (mut cats, mut mice) = (0, 0);
         for _ in 0..60 {
             scene.step(|_| false, Press::default());
@@ -298,7 +317,8 @@ mod tests {
         let marks = |scene: &Scene| {
             let mut sketch = Canvas::default();
             scene.draw_squirrel_marks(&mut sketch, scene.frame());
-            let count = |kind: fn(&Draw) -> bool| sketch.list.iter().filter(|draw| kind(draw)).count();
+            let count =
+                |kind: fn(&Draw) -> bool| sketch.list.iter().filter(|draw| kind(draw)).count();
             let icons = count(|draw| matches!(draw, Draw::Picture { .. }));
             (icons, count(|draw| matches!(draw, Draw::Triangle(..))))
         };
@@ -308,6 +328,9 @@ mod tests {
         let seen = scene.world.squirrel_marks().count();
         let (icons, arrows) = marks(&scene);
         assert!(icons > 0 && icons <= seen, "{icons} из {seen}");
-        assert!(arrows <= 2 && arrows < icons, "стрелка — не больше одной на плод");
+        assert!(
+            arrows <= 2 && arrows < icons,
+            "стрелка — не больше одной на плод"
+        );
     }
 }
