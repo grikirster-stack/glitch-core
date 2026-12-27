@@ -1,6 +1,9 @@
 extends RefCounted
 ## Глава 5. Встреча по ту сторону линзы. Семеро пришли из своих писем,
 ## каждый принёс по одному мотиву игрока. Сажаем только после подтверждения.
+##
+## По сети летит каждый у своей линзы, а семечко одно на всех: сажает хост (RollCall.plant), и цветок вырастает у
+## того, кто сейчас на поляне, и ждёт того, кто прилетит потом. Кто стоит рядом у той же линзы, идёт следом (mates).
 const Clearing = preload("res://scripts/ui/meeting_clearing.gd")
 const AnswerSky = preload("res://scripts/ui/answer_sky.gd")
 const LANDING := 2.2
@@ -31,6 +34,12 @@ var _notes: Array[int] = []
 var _beat := 0.0
 var _time := 0.0
 var _planted := false
+## Попросили хост посадить, а он ещё не ответил.
+var _asked := false
+## Друзья на поляне: котик → где он сейчас. Кто в какой комнате, игра и так знает (Player.guest_house).
+var mates: Dictionary = {}
+## В какой игре последние слова главы здесь уже слышали.
+static var _heard_in := ""
 var _duet := false
 var _since_song := 0.0
 var knocks := 0
@@ -40,6 +49,8 @@ var _answered := false
 func _init() -> void:
 	if Game.star_song.gift != 0:
 		bloom = 1.0
+		# Семечко посадил друг, а этот котик здесь впервые: «На этот раз стучу не я!» услышит и он.
+		_planted = Net.is_online() and _heard_in != Game.fish_run
 	if GlitchFx.calm:
 		landing = 0.25
 	Sfx.play("knock_ding", -7.0, 0.8)
@@ -84,6 +95,9 @@ func _sing(mask: int, together: bool = false) -> void:
 func tick(delta: float) -> void:
 	if not GlitchFx.calm:
 		_time += delta
+	if Game.star_song.gift != 0 and bloom == 0.0 and not _planted:
+		_sprout()   # посадил друг, пока мы здесь
+	_tick_mates(delta)
 	if landing > 0.0:
 		landing = maxf(0.0, landing - delta)
 		if landing == 0.0:
@@ -97,7 +111,7 @@ func tick(delta: float) -> void:
 			Sfx.play("knock_purr", -4.0)
 	clearing.reply = maxf(0.0, clearing.reply - delta)
 	clearing.voice = maxf(0.0, clearing.voice - delta)
-	if _notes.is_empty() and (_duet or _planted and not _answered and _arrived and spot == BED):
+	if landing == 0.0 and _notes.is_empty() and (_duet or _planted and not _answered and _arrived and spot == BED):
 		_listen(delta)
 	if not _notes.is_empty():
 		_beat -= delta
@@ -120,7 +134,9 @@ func _listen(delta: float) -> void:
 		return
 	var long_note: bool = KnockFx.CALL[knocks][2]
 	knocks += 1
-	_answered = _answered or knocks == KnockFx.CALL.size()
+	if knocks == KnockFx.CALL.size():
+		_answered = true
+		_heard_in = Game.fish_run
 	clearing.reply = KnockFx.FADE_LONG if long_note else KnockFx.FADE_SHORT
 	Sfx.play("knock_purr" if long_note else "knock_deep", -2.0)
 
@@ -134,11 +150,42 @@ func _act() -> void:
 		_sing(Game.star_song.gift, true)
 	elif chosen == BED:
 		_walk_to(Herbarium.ORDER.find(Game.star_song.color))
-	elif not Net.is_online() and RollCall.enabled() and RollCall.heard_song() and Game.star_song.plant(_mask()):
-		_planted = true
-		_sing(Game.star_song.gift)
+	elif Net.is_authority():
+		_sown(RollCall.plant(Game.local_player, _mask()))
+	elif not _asked:
+		_asked = true
+		InvOps.send(NetCodec.InvOp.NAME, {"shape": StarEchoSong.SEED, "color": _mask()},
+				func(done: bool, _why: String) -> void: _sown(done))
+
+
+## Хост ответил. Опоздали — на грядке уже цветок друга.
+func _sown(done: bool) -> void:
+	_asked = false
+	if done:
 		PlayDiary.act(Game.local_player, "story", "meeting_gift")
-		Chronicle.note("seed", Chronicle.nick_of(Game.local_player))   # хроника мира
+	if Game.star_song.gift != 0 and not _planted:
+		_sprout()
+
+
+## Семечко в земле, чьё бы оно ни было: цветок растёт и поёт, а потом снизу отвечают.
+func _sprout() -> void:
+	_planted = true
+	if _arrived and spot == BED and landing == 0.0:
+		_sing(Game.star_song.gift)
+
+
+## Кто стоит рядом у той же линзы — в обсерватории или в каюте котолёта, — тот идёт следом и на поляне.
+func _tick_mates(delta: float) -> void:
+	var me: Player = Game.local_player
+	var room: Node2D = me.guest_house() if Net.is_online() and is_instance_valid(me) else null
+	var now: Dictionary = {}
+	if room != null:
+		for h: Player in Knock.heroes():
+			if h == me or h.guest_house() != room or now.size() == Clearing.MATES:
+				continue
+			var goal := Clearing.mate_at(spot, now.size())
+			now[h] = move_toward(float(mates.get(h, goal)), goal, 174.0 * delta)
+	mates = now
 
 
 func key(code: int) -> bool:
@@ -201,6 +248,9 @@ func _line() -> String:
 			return tr("Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!")
 		if _planted:
 			return tr("Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?")
+		if Net.is_online():
+			# TRANSLATORS: по сети семечко одно на всех друзей: «ваше» — их общее
+			return tr("Ваше семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени.")
 		return tr("Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени.")
 	if chosen == BED:
 		return tr("Это я стучал! Теперь давай встретим кого-нибудь ещё. Выбери у друзей песенку для ростка.")
@@ -210,6 +260,8 @@ func _line() -> String:
 func _action() -> String:
 	if spot != BED:
 		return tr("К грядке")
+	if _asked:
+		return ""
 	if Game.star_song.gift != 0:
 		return tr("Спеть вместе")
 	return tr("К друзьям") if chosen == BED else tr("Посадить")
@@ -218,5 +270,5 @@ func _action() -> String:
 func draw(c: Control, room: Rect2, back: Rect2, shut: Rect2) -> void:
 	var mask := _mask()
 	var title := _title() + "  ·  " + StarEchoSong.title(Game.star_song.tune(mask))
-	clearing.draw(c, room, hero_x, spot, mask, landing / LANDING, bloom, _arrived, _time)
+	clearing.draw(c, room, hero_x, spot, mask, landing / LANDING, bloom, _arrived, _time, mates)
 	clearing.panel(c, room, back, shut, title, _line(), _action() if _arrived and landing == 0.0 else "", mask)

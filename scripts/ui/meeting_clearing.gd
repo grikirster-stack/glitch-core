@@ -11,6 +11,8 @@ const X := [-196, -142, -88, 55, 104, 153, 202]
 # Справа котёнок меньше ростом, ему можно встать чуть ближе.
 const FLOWER_X := 2.0
 const KITTEN_X := FLOWER_X + 16.0
+## Больше стольких друзей на поляне не помещается.
+const MATES := 3
 const GOLD := Ink.GOLD
 const PAPER := Ink.PAPER
 var _sky := MeetingSky.new()
@@ -23,6 +25,18 @@ static func stop_at(seat: int) -> float:
 	if seat < 0:
 		return FLOWER_X - 18.0
 	return X[seat] + (22.0 if seat < 3 else -22.0)
+
+
+## Где встанет друг i, пока котик у места seat: у грядки — за спиной, возле котолёта, в гостях — с другой стороны
+## того, с кем говорят. У крайних двоих и там за спиной: дальше поляна кончается.
+static func mate_at(seat: int, i: int) -> float:
+	var back := 11.0 * i
+	if seat < 0:
+		return stop_at(seat) - 17.0 - back
+	var side := -1.0 if seat < 3 else 1.0
+	if seat == 0 or seat == X.size() - 1:
+		return stop_at(seat) - side * (13.0 + back)
+	return X[seat] + side * (21.0 + back)
 
 
 static func _floor(room: Rect2) -> float:
@@ -65,7 +79,7 @@ static func arrow(room: Rect2, side: int) -> Rect2:
 
 
 func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float, bloom: float,
-		arrived: bool, t: float) -> void:
+		arrived: bool, t: float, mates: Dictionary = {}) -> void:
 	var z := _zoom(room)
 	var o := _origin(room, x)
 	var ground := o.y
@@ -101,6 +115,7 @@ func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float
 		mood = Mood.WOW
 	Cats.draw(c, -2, kitty, z, -1, false, spot == -1, t, Mood.SING if singing else mood)
 	if flight <= 0.0:
+		_draw_mates(c, o, z, spot, mates, t, Mood.SING if singing and duet else mood)
 		var hero := o + Vector2(x, 6.0) * z
 		_shadow(c, hero, z)
 		var face := 1 if stop_at(spot) > x else -1
@@ -110,6 +125,21 @@ func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float
 		if spot >= 0 or not arrived:
 			RollCallFx.star(c, hero - Vector2(0, 38.0 * z), GOLD, 3 * z)
 	_garden(c, o + Vector2(FLOWER_X, 8) * z, z, bloom, mask, t)
+
+
+## Друзья идут следом и смотрят туда же, куда котик.
+static func _draw_mates(c: Control, o: Vector2, z: float, spot: int, mates: Dictionary, t: float, mood: int) -> void:
+	var order: Array = mates.keys()
+	for i in range(order.size() - 1, -1, -1):   # ближний — поверх дальнего
+		var who := order[i] as Player
+		if not is_instance_valid(who):
+			continue
+		var x: float = mates[who]
+		var goal := mate_at(spot, i)
+		var look_at := goal if x != goal else (FLOWER_X if spot < 0 else float(X[spot]))
+		var feet := o + Vector2(x, 5.0 - i) * z
+		_shadow(c, feet, z)
+		Cats.draw(c, Cats.MATE - i, feet, z, 1 if look_at > x else -1, x != goal, false, t, mood, who)
 
 
 static func _shadow(c: Control, at: Vector2, z: float) -> void:

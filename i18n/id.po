@@ -21898,6 +21898,11 @@ msgstr "▶  Main: bab %d"
 msgid "▶  Новый мир"
 msgstr "▶  Dunia baru"
 
+#. по сети семечко одно на всех друзей: «ваше» — их общее
+#: scripts/ui/meeting_place.gd
+msgid "Ваше семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Benih kalian menunggu tamu. Kita nyanyi lagi? Di seberang danau masih ada dua tempat yang belum punya nama."
+
 #: scripts/ui/meeting_place.gd
 msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
 msgstr "Hutannya kelihatan! Tujuh cahaya kecil… Wah, ada ekornya!"
@@ -23851,6 +23856,10 @@ msgid "Бип! Новые огоньки в небе: {n} из 7. Первая �
 msgstr "Bip! Cahaya baru di langit: {n} dari 7. Tujuh Pertama menjawab."
 
 #: scripts/ui/telescope_view.gd
+msgid "Бип! Новый мир — на карте. Там растёт ваш цветок."
+msgstr "Bip! Dunia baru sudah ada di peta. Bunga kalian tumbuh di sana."
+
+#: scripts/ui/telescope_view.gd
 msgid "Бип! Новый мир — на карте. Там растёт твой цветок."
 msgstr "Bip! Dunia baru sudah ada di peta. Bungamu tumbuh di sana."
 
@@ -23934,6 +23943,10 @@ msgstr "Tujuan — keliling “%s”! %s"
 #: scripts/ui/telescope_view.gd
 msgid "ЛЕТИМ ТУДА!"
 msgstr "TERBANG KE SANA!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Мур! В новом мире зацвёл ваш цветок. Его видно даже отсюда!"
+msgstr "Mrr! Bunga kalian mekar di dunia baru. Dari sini pun kelihatan!"
 
 #: scripts/ui/telescope_view.gd
 msgid "Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!"
@@ -28322,6 +28335,11 @@ msgstr "kantongnya dekat kemah, di kedalaman %d–%d, kamu di %d"
 #: scripts/world/ore_goal.gd
 msgid "песок уже виден — иди по стрелке"
 msgstr "pasir sudah terlihat — ikuti panah"
+
+#. по сети: {who} — имя котика друга, {name} — имя рощи из слогов: «Лу-лу». Друг побывал в новом мире, зовёт и тебя
+#: scripts/world/roll_call.gd
+msgid "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."
+msgstr "{who} menanam benih di hutan “{name}”! Lihat lewat teleskop saat malam, sentuh cahayanya, lalu terbang ke sana juga."
 
 #. {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
 #: scripts/world/roll_call.gd

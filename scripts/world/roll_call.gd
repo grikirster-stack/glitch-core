@@ -12,7 +12,8 @@ extends RefCounted
 ## сам, запевает тот, кто до сих пор только повторял: имя твоей рощи. «А кто восьмой?» — имя твоего котика.
 ##
 ## Песню услышали — открыта дорога в новый мир (road_open): туда летят из телескопа (MeetingPlace, глава 5).
-## Зовут на прощание огоньки (invite_line), а вечером — карточка «Сейчас» (Knock).
+## Зовут на прощание огоньки (invite_line), а вечером — карточка «Сейчас» (Knock). По сети летит каждый у своей
+## линзы, а семечко там одно на всех (plant).
 ##
 ## Здесь правила и слова. Звук и рисунок у ядра — RollCallFx, огоньки на небе — телескоп (TelescopeView), у
 ## письма — журнал. Письма помнит Tech, имена — Game.star_song, ушёл ли сигнал — Game.signal_sends, а своё
@@ -35,6 +36,8 @@ const GREENY_SAYS: String = "Бип! Я понял, что передать: «�
 const INVITE: String = "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."   # i18n: таблица
 # TRANSLATORS: Первая семёрка зовёт в новый мир; {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
 const FLY: String = "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."   # i18n: таблица
+# TRANSLATORS: по сети: {who} — имя котика друга, {name} — имя рощи из слогов: «Лу-лу». Друг побывал в новом мире, зовёт и тебя
+const SEED: String = "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."   # i18n: таблица
 const NOBODY: String = "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"   # i18n: таблица
 # TRANSLATORS: то же на сервере, который живёт в одном краю: письма приносит облёт планеты
 const NOBODY_LAP: String = "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"   # i18n: таблица
@@ -145,9 +148,25 @@ static func heard_song() -> bool:
 	return (Game.signal_heard & (ALL | SANG)) == (ALL | SANG) and gathered()
 
 
-## Открыта ли дорога в новый мир (глава 5): его песню слышали. Пока туда летают только в одиночной игре.
+## Открыта ли дорога в новый мир (глава 5): его песню слышали.
 static func road_open() -> bool:
-	return not Net.is_online() and not Net.dedicated and enabled() and heard_song()
+	return enabled() and heard_song()
+
+
+## Семечко в новом мире (MeetingPlace): цвет песенки mask, один на всю игру. По сети сажает хост: клиент просит той
+## же командой, что и об имени за озером (InvOp.NAME, форма StarEchoSong.SEED), и кто первый, того и цветок.
+## Остальным — строка: цветок вырос и для них.
+static func plant(p, mask: int) -> bool:
+	if not road_open() or not Game.star_song.plant(mask):
+		return false
+	Chronicle.note("seed", Chronicle.nick_of(p))   # хроника мира
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.share()
+	var said: String = Tr.pack(SEED, {"who": Chronicle.nick_of(p), "name": StarEchoSong.packed(song())})
+	for h in Knock.heroes():
+		if h != p:
+			h.tell(said, LightBud.tone_of(mask))
+	return true
 
 
 # ------------------------------------------------------------------ КТО ОТЗОВЁТСЯ ВПЕРВЫЕ

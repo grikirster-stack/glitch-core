@@ -131,6 +131,17 @@ static func _sweep_files(slot: String) -> void:
 			dir.remove(f)
 
 
+## Те же имена, что дома (SONG), и остальные до семи, а в новом мире — семечко.
+static func _grown() -> Dictionary:
+	var song: StarEchoSong = StarEchoSong.new()
+	song.load_state(SONG.merged({"worked": StarEchoSong.ALL_WORK}, true), false)
+	for mask in range(1, 8):
+		if song.shape_for(mask) < 0:
+			song.learn(song.next_shape(), mask, StarEchoSong.compose(mask, song.color, 2))
+	song.plant(song.color)
+	return song.save_state()
+
+
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
@@ -193,6 +204,19 @@ func run_host() -> void:
 	Universe.keep_story(tale)
 	ok("кусочек письма, найденный в «Снегу», — и в журнале дома", await wait_until(func() -> bool:
 		return Tech.letter_parts(0) == 1, 5.0), str(Tech.read_chapters))
+	# Семечко нового мира (ADR-039, глава 5) посадили в другом краю — оно и дома; а файл без него дома его не отнимет.
+	var song: Dictionary = _grown()
+	tale = Universe.story()
+	tale["song"] = song
+	Universe.keep_story(tale)
+	ok("цветок, посаженный в другом краю, — и дома", await wait_until(func() -> bool:
+		return Game.star_song.gift == int(song["gift"]), 5.0), str(Game.star_song.save_state()))
+	tale = Universe.story()
+	(tale["song"] as Dictionary).erase("gift")
+	Universe.keep_story(tale)
+	ok("в файле цветка нет, а дома есть — он и в файле", await wait_until(func() -> bool:
+		return Universe.story().get("song", {}).get("gift", 0) == song["gift"], 5.0) and Game.star_song.gift == int(song["gift"]),
+			str(Universe.story().get("song")))
 	var kept_at: int = _story_writes()
 	await wait(2.5)
 	ok("рассказали всё — файл истории больше не переписывают", _story_writes() == kept_at, "%d и %d" % [kept_at, _story_writes()])
