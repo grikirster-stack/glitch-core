@@ -167,6 +167,11 @@ impl Hero {
         self.rider.climb_left = (self.rider.climb_left - dt).max(0.);
     }
 
+    /// Сошёл с санок: в полёте птичкой они ни при чём.
+    pub(super) fn step_off(&mut self) {
+        (self.gear, self.rider.soars) = (None, false);
+    }
+
     /// Трамплин подбросил вверх с такой скоростью.
     pub(super) fn launch(&mut self, up: f64) {
         self.velocity.y = self.velocity.y().min(-up) as f32;

@@ -1,10 +1,11 @@
 //! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
 //! (_physics_process и _integrate из scripts/entities/player.gd).
 //!
-//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки, лыжи, элитры и ход по комнате —
-//! в [`ledges`], [`liana`], [`ride`], [`ski`], [`glide`] и [`room`]. Превращения от зелий остаются
-//! в Godot.
+//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки, лыжи, элитры, перо и ход по
+//! комнате — в [`ledges`], [`liana`], [`ride`], [`ski`], [`glide`], [`bird`] и [`room`]. Превращения
+//! от зелий остаются в Godot.
 
+mod bird;
 mod fly;
 mod glide;
 mod ground;
@@ -14,6 +15,7 @@ mod ride;
 mod room;
 mod ski;
 
+pub use bird::Plume;
 pub use glide::Glide;
 pub use ground::Ground;
 pub use ledges::Footing;
@@ -204,6 +206,8 @@ pub struct Feats {
     /// Раскрыл крылья и сложил их.
     pub unfurled: bool,
     pub folded: bool,
+    /// Взмахнул пером или оно погасло.
+    pub plume: Option<Plume>,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -218,8 +222,12 @@ pub struct Hero {
     pub position: Vec2,
     pub velocity: Vec2,
     pub on_ground: bool,
-    /// Висит или летит в мастерской. После загрузки снова идёт пешком.
+    /// Висит или летит: в мастерской или птичкой. В мастерской после загрузки снова идёт пешком.
     pub flying: bool,
+    /// Сколько секунд он ещё птичка, 0 — котик.
+    pub bird: f64,
+    /// Перо погасло в небе: до земли котик опускается на пёрышке.
+    pub floats: bool,
     /// Планирует на элитрах. После загрузки они сложены.
     pub glide: Option<Glide>,
     /// Лезет по стене или держится за лиану.
@@ -289,6 +297,8 @@ impl Hero {
             velocity: Vec2::default(),
             on_ground: false,
             flying: false,
+            bird: 0.,
+            floats: false,
             glide: None,
             climbing: false,
             on_liana: false,
@@ -365,6 +375,7 @@ impl Hero {
         dt: f64,
     ) {
         self.recover(traits, dt);
+        self.hold_feather(space, dt);
         if !self.is_dead() {
             self.go(space, ground, traits, keys, dt);
             self.rustle(keys.sprint && !traits.exhausted, dt);
@@ -614,6 +625,9 @@ impl Hero {
         } else {
             let gravity = traits.world_gravity;
             down = (down + GRAVITY * gravity * dt).min(MAX_FALL * sqrt(gravity));
+            if self.floats {
+                down = down.min(FEATHER_FALL);
+            }
         }
         self.velocity.y = down as f32;
 

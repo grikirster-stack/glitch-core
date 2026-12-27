@@ -1,8 +1,8 @@
 extends SceneTree
-## Эталон рисунка котика целиком для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и
-## «z Z» спящего, а ещё санки, лыжи и доска под лапами, наклон на горке и крыше, сальто и элитры за
-## спиной, сложенные и раскрытые. Код — тот
-## же, что рисует игру: куски scripts/entities/player.gd, вокруг которых стоят заглушки. Сверяет
+## Эталон рисунка котика целиком для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и «z Z» спящего,
+## санки, лыжи и доска под лапами, наклон на горке и крыше, сальто, элитры за спиной, сложенные и раскрытые, сачок
+## в лапе и пёрышко над головой. За котиками — ночные птицы всех краёв. Код — тот же, что рисует игру: куски
+## scripts/entities/player.gd, вокруг которых стоят заглушки, и scripts/entities/bird.gd. Сверяет
 ## engine/examples/verify_nap.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/nap_reference.gd --quit-after 2
@@ -10,6 +10,7 @@ extends SceneTree
 const SEED := 31337
 const OUTPUT := "res://engine/target/nap.bin"
 const COUNT := 6000
+const BIRDS := 2000
 const PLAYER := "res://scripts/entities/player.gd"
 ## Рисунок ложится сюда, и от всего котика остаётся только то, что нужно лежащему и лыжнику.
 const STUB := """extends Node2D
@@ -32,6 +33,8 @@ var sink := 0.0
 var roof := 0.0
 var chest_light := 0
 var feather_fall := false
+var held := 0
+var slash_cd := 0.0
 var elytra := false
 var gliding := false
 var glide_pitch := 0.0
@@ -49,17 +52,17 @@ func foot_point() -> Vector2: return Vector2.ZERO
 func cast(_at: Vector2, _grounded: bool, wide: float) -> void: width = wide
 func has_elytra() -> bool: return elytra
 func holds_flashlight() -> bool: return false
-func _held_id() -> int: return 0
-func _draw_net_hold(_lay: Dictionary) -> void: pass
+func _held_id() -> int: return held
 func _draw_flashlight(_lay: Dictionary) -> void: pass
-func _draw_feather_hold() -> void: pass
 
 func paint() -> void:
 """
 ## Что из player.gd берётся целиком.
 const BORROWED: Array[String] = ["shadow_in_drawing", "shadow_width", "_draw_sleepy_eyes", "_draw_zzz", "_z_glyph", "tricking",
-	"ride_stance", "ride_lean", "slope_angle", "ride_xform", "_draw_ski_gear", "_draw_elytra"]
-const CONSTANTS: Array[String] = ["SKI_FLIP_TIME", "SKI_SPLIT_ANGLE", "RIDE_LEAN", "WING", "WING_FAR", "WING_EDGE"]
+	"ride_stance", "ride_lean", "slope_angle", "ride_xform", "_draw_ski_gear", "_draw_elytra", "_draw_net_hold",
+	"_draw_feather_hold"]
+const CONSTANTS: Array[String] = ["SKI_FLIP_TIME", "SKI_SPLIT_ANGLE", "RIDE_LEAN", "WING", "WING_FAR", "WING_EDGE", "NET_RING",
+	"FEATHER_ROWS", "FEATHER_COLOR"]
 
 var rng := RandomNumberGenerator.new()
 
@@ -102,6 +105,10 @@ func _run() -> void:
 			sleeper.sink = 0.0
 			sleeper.ski_trick = 0.0
 		sleeper.glide_pitch = rng.randf_range(-1.1, 1.2)
+		# С сачком в лапе не едут и не летят, а спускаются на пёрышке — в воздухе.
+		sleeper.held = IDs.I.NET if sleeper.gear == 0 and rng.randf() < 0.4 else 0
+		sleeper.slash_cd = maxf(0.0, rng.randf_range(-0.4, 0.45))
+		sleeper.feather_fall = rng.randf() < 0.3
 		var air: bool = sleeper.gliding or not sleeper.on_ground and rng.randf() < 0.7
 		var stance: int = sleeper.ride_stance(sleeper.gear) if sleeper.sleep_anim == 0.0 else 0
 		sleeper.layout = avatar.layout(sleeper.look, sleeper.facing, walk, sleeper._breath, speed, air, false, stance)
@@ -116,14 +123,51 @@ func _run() -> void:
 		canvas.out.put_double(sleeper.ski_trick / sleeper.SKI_FLIP_TIME if sleeper.tricking() else 0.0)
 		canvas.out.put_u8(int(sleeper.elytra) + int(sleeper.gliding))
 		canvas.out.put_double(sleeper.glide_pitch)
+		canvas.out.put_u16(sleeper.held)
+		canvas.out.put_double(sleeper.slash_cd)
+		canvas.out.put_u8(int(sleeper.feather_fall))
 		sleeper.width = 0.0   # тень на склоне рисует сам котик
 		sleeper.paint()
 		canvas.out.put_float(sleeper.width)
 		canvas.end_list()
 	sleeper.free()
+	_draw_birds(Recorder, canvas, avatar, biomes)
 	var ok: bool = canvas.save(OUTPUT)
-	print("Сонный котик и лыжник — %d рисунков" % COUNT)
+	print("Котик со всем, что при нём, — %d рисунков, птиц %d" % [COUNT, BIRDS])
 	quit(0 if ok else 1)
+
+
+## Птица каждого края: дикая, в окрасе котика и силуэтом, как в альбоме.
+func _draw_birds(Recorder: GDScript, canvas: RefCounted, avatar: GDScript, biomes: Array) -> void:
+	var bird: GDScript = Recorder.open("res://scripts/entities/bird.gd", {"static func paint(c: CanvasItem,": "static func paint(c,"})
+	canvas.out.put_u16(BIRDS)
+	for i in BIRDS:
+		var biome := rng.randi_range(0, biomes.size() - 1)
+		var style: Dictionary = BiomeStyle.bird(biomes[biome]).duplicate()
+		var kind := rng.randi_range(0, 2)
+		var look := rng.randi_range(0, 0xFFFF)
+		if kind == 1:
+			# То же, что `Player.bird_look`, а от темноты перья бережёт клиент.
+			style["body"] = avatar.cat_coat(look)["base"]
+			if not bool(style.get("horns", false)):
+				style["tufts"] = true
+		elif kind == 2:
+			for part: String in ["body", "edge", "tip", "eye", "beak"]:
+				style[part] = Color(0.0, 0.0, 0.0, 0.55)
+		var flap := rng.randf_range(0.0, 100.0)
+		var facing: int = [-1, 1][rng.randi_range(0, 1)]
+		var hurt := rng.randf() < 0.2
+		var swoop := rng.randf() < 0.2
+		var zoom := float(rng.randi_range(1, 2))
+		var at := Vector2(rng.randi_range(-20, 20), rng.randi_range(-20, 20))
+		for number: int in [biome, kind, int(facing > 0), int(hurt), int(swoop), int(zoom)]:
+			canvas.out.put_u8(number)
+		canvas.out.put_u16(look)
+		canvas.out.put_double(flap)
+		canvas.out.put_float(at.x)
+		canvas.out.put_float(at.y)
+		bird.paint(canvas, style, flap, facing, hurt, swoop, zoom, at)
+		canvas.end_list()
 
 
 ## Где котик стоит и на чём едет.
@@ -146,7 +190,10 @@ func _sleeper(Recorder: GDScript) -> GDScript:
 	for name: String in CONSTANTS:
 		from = source.find("\nconst %s: " % name)
 		assert(from > 0, "В player.gd нет " + name)
-		code = code.replace("extends Node2D\n", "extends Node2D\n" + source.substr(from + 1, source.find("\n", from + 1) - from))
+		to = source.find("\n", from + 1)
+		while source.substr(from, to - from).count("[") > source.substr(from, to - from).count("]"):
+			to = source.find("\n", to + 1)   # список на несколько строк
+		code = code.replace("extends Node2D\n", "extends Node2D\n" + source.substr(from + 1, to - from))
 	for name: String in BORROWED:
 		from = source.find("\nfunc %s(" % name)
 		assert(from > 0, "В player.gd нет " + name)
