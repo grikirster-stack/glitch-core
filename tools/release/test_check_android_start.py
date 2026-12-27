@@ -5,7 +5,8 @@ import unittest
 import zlib
 
 from check_android_start import (
-    CONTINUE_FRAME, EmulatorTrouble, Launch, PLAY_FRAME, Picture, parse_row, summary, troubles)
+    CONTINUE_FRAME, EmulatorTrouble, GameTrouble, Launch, PLAY_FRAME, Picture, parse_row, slow_phone,
+    summary, troubles)
 import check_android_start as phone_check
 
 
@@ -119,6 +120,14 @@ class Screen(unittest.TestCase):
         size = struct.unpack(">I", png[33:37])[0]
         lines = zlib.decompress(png[41:41 + size])
         self.assertEqual(lines, b"".join(b"\0" + pixels[at:at + 16] for at in (0, 16, 32)))
+
+
+class Load(unittest.TestCase):
+    def test_broken_check_leaves_no_load_behind(self):
+        with self.assertRaises(GameTrouble), slow_phone() as loops:
+            self.assertTrue(all(loop.poll() is None for loop in loops))
+            raise GameTrouble("экран пуст")
+        self.assertTrue(all(loop.poll() is not None for loop in loops))
 
 
 class Table(unittest.TestCase):
