@@ -234,8 +234,8 @@ impl Plant {
         self.cow.floats
     }
 
-    /// Накрывает ли растение под этим номером точку мира (`Plant.hit_rect`).
-    pub(super) fn covers(&self, number: usize, biome: Biome, seconds: f64, at: Vec2) -> bool {
+    /// Рамка растения под этим номером (`Plant.hit_rect`): левый верхний угол, ширина и высота.
+    fn bounds(&self, number: usize, biome: Biome, seconds: f64) -> (Vec2, f64, f64) {
         let (left, wide, tall) = match self.stage(seconds) {
             Stage::Sprout(growth) => (-7.0, 14.0, 10.0 + 22.0 * growth),
             Stage::Young(size) => {
@@ -248,6 +248,18 @@ impl Plant {
             Stage::Sprout(_) => Vec2::new(self.root.x() + left, self.root.y() - tall),
             _ => self.root.offset(left, -tall),
         };
+        (from, wide, tall)
+    }
+
+    /// Верхушка растения под этим номером.
+    pub(super) fn top(&self, number: usize, biome: Biome, seconds: f64) -> f64 {
+        let (from, ..) = self.bounds(number, biome, seconds);
+        from.y()
+    }
+
+    /// Накрывает ли растение под этим номером точку мира.
+    pub(super) fn covers(&self, number: usize, biome: Biome, seconds: f64, at: Vec2) -> bool {
+        let (from, wide, tall) = self.bounds(number, biome, seconds);
         let to = from.offset(wide, tall);
         (from.x..to.x).contains(&at.x) && (from.y..to.y).contains(&at.y)
     }

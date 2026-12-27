@@ -7,7 +7,6 @@ use super::{clock::STEP, work::Tone, Firework, GameWorld};
 use crate::{
     catalog::Item,
     godot::Variant,
-    hero::SIZE,
     houses::LEDGE_RISE,
     inventory::Stack,
     math::Vec2,
@@ -298,8 +297,8 @@ impl GameWorld {
         let Some((top, left, right)) = self.spire().filter(|_| !self.is_workshop()) else {
             return;
         };
-        let (at, wide) = (self.hero.position, SIZE.x());
-        let feet = at.y() + SIZE.y() * 0.5;
+        let (at, size) = (self.hero.position, self.hero.size());
+        let (feet, wide) = (at.y() + size.y() * 0.5, size.x());
         let above = feet <= top + 1.0 && (left - wide..=right + wide).contains(&at.x());
         if above && self.purse.find(&self.spire_key()) {
             self.hear(Sound::Pickup, -6.0, 1.6);

@@ -5,7 +5,7 @@ use super::{ninja::touches, GameWorld, Input, Ninja, Omen, STEP};
 use crate::{
     body::{cell_of, Ray},
     catalog::{balance::*, Item},
-    hero::Hurt,
+    hero::{Hurt, SIZE},
     inventory::Stack,
     math::Vec2,
     paws::REACH,
@@ -167,7 +167,7 @@ impl Star {
     /// Звёздочка героя попала в ниндзя, в тень или в птицу.
     fn hits_foe(&self, world: &mut GameWorld) -> bool {
         let (at, from) = (self.position, world.hero.position);
-        let target = |ninja: &Ninja| touches(ninja.position, 4.0, at);
+        let target = |ninja: &Ninja| touches((ninja.position, SIZE), 4.0, at);
         world.strike_ninja(target, STAR_THROW_DMG, from, true)
             || world.strike_shade(at, AIMED_HIT, STAR_THROW_DMG, from, None)
             || world.strike_bird(at)
@@ -194,7 +194,7 @@ impl Star {
 
     fn hits_hero(&self, world: &mut GameWorld) -> bool {
         let (at, hero) = (self.position, &mut world.hero);
-        if !hero.is_outside() || !touches(hero.position, 2.0, at) {
+        if !hero.is_outside() || !touches((hero.position, hero.size()), 2.0, at) {
             return false;
         }
         let push = self.velocity.normalized() * SHURIKEN_KNOCK;

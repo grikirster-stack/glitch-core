@@ -157,12 +157,13 @@ fn sign(x: f64) -> f64 {
     }
 }
 
-/// Задевает ли точка тело с серединой в `at`, раздавшееся во все стороны на столько пикселей.
-pub(super) fn touches(at: Vec2, margin: f64, Vec2 { x, y }: Vec2) -> bool {
-    let corner = at.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+/// Задевает ли точка тело такого размера с серединой в `at`, раздавшееся во все стороны на столько
+/// пикселей.
+pub(super) fn touches((at, size): (Vec2, Vec2), margin: f64, Vec2 { x, y }: Vec2) -> bool {
+    let corner = at.offset(-size.x() * 0.5, -size.y() * 0.5);
     let Vec2 { x: left, y: top } = corner.offset(-margin, -margin);
     let wider = margin as f32 * 2.0;
-    (left..left + (SIZE.x + wider)).contains(&x) && (top..top + (SIZE.y + wider)).contains(&y)
+    (left..left + (size.x + wider)).contains(&x) && (top..top + (size.y + wider)).contains(&y)
 }
 
 impl Ninja {
@@ -284,7 +285,8 @@ impl Ninja {
             return self.vanish(world);
         }
         self.shun_shades(world);
-        let way = if let Some(hero) = world.hero_near(self.position, NOTICE) {
+        let seen = world.hero_near(self.position, NOTICE);
+        let way = if let Some(hero) = seen.filter(|_| !world.hero.is_unseen()) {
             self.duel(world, hero, others)
         } else {
             self.up = false;

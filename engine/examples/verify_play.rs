@@ -22,8 +22,8 @@ use mur_glitch_core::{
     skis::Stand,
     terrain::Lands,
     world::{
-        Best, Cabin, GameWorld, Input, Lift, Picked, Plight, RainbowCat, RainbowEvent, Reply, Snag,
-        Tended,
+        Best, Cabin, GameWorld, Input, Lift, Picked, Plight, Potion, RainbowCat, RainbowEvent,
+        Reply, Snag, Tended,
     },
     worldgen::Cell,
 };
@@ -62,6 +62,7 @@ pub fn check(system: &str) {
     let (mut fired, mut board, mut deals) = (0, BTreeMap::new(), BTreeMap::new());
     let (mut rang, mut led) = (0, 0);
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
+    let mut brews = BTreeMap::new();
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -84,6 +85,7 @@ pub fn check(system: &str) {
                 [_, Variant::Int(arcs)] => world.rainbow.arcs = *arcs as u8,
                 [name, Variant::Float(seconds)] => match (name.as_str(), &mut world.rainbow.cat) {
                     (Some("charge"), _) => world.rainbow.charge = *seconds,
+                    (Some("left"), _) => world.hero.shape.left = *seconds,
                     (_, Some(cat)) => cat.age = *seconds,
                     (_, None) => panic!("кот не вылетал"),
                 },
@@ -91,6 +93,9 @@ pub fn check(system: &str) {
             }
             for act in expected.list("acts") {
                 happen(&mut world, act);
+            }
+            if let Some(way) = expected.get("mix_pick").and_then(Variant::as_int) {
+                world.rig_mix(Some(way as usize));
             }
             let watched = expected.get("spots").is_some();
             let mut spots = if watched {
@@ -184,6 +189,10 @@ pub fn check(system: &str) {
                         eprintln!("{when}, сказано\n  Godot {heard:?}\n  Rust  {said:?}");
                         same = false;
                     }
+                }
+                if let Some(beast) = expected.list("beasts").get(frame) {
+                    let words = expected.list("brews").get(frame);
+                    same &= meet_beast(&when, &world, beast, words, &mut brews);
                 }
                 if let Some(&hold) = held.get(frame) {
                     let done = world.key.progress();
@@ -331,6 +340,9 @@ pub fn check(system: &str) {
     if !sparkles.is_empty() {
         println!("Что было с Радужным ядром: {sparkles:?}");
     }
+    if !brews.is_empty() {
+        println!("Что было с зельями: {brews:?}");
+    }
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),
@@ -366,6 +378,40 @@ fn leave(world: &GameWorld, queue: &mut BTreeSet<(Cell, u8)>) -> Vec<String> {
     let left = left.map(|(_, guest)| format!("{:?}", guest.step)).collect();
     *queue = stay.into_iter().map(|(who, _)| who).collect();
     left
+}
+
+/// Зверь, которым бегает котик, его чутьё и слова о зелье. `brews` считает, что случалось.
+fn meet_beast(
+    when: &str,
+    world: &GameWorld,
+    beast: &Variant,
+    words: Option<&Variant>,
+    brews: &mut BTreeMap<String, u32>,
+) -> bool {
+    let numbers = world.potion_numbers();
+    let mut same = matches!(beast, Variant::PackedFloat64Array(godot) if *godot == numbers);
+    if !same {
+        eprintln!("{when}, зверь\n  Godot {beast:?}\n  Rust  {numbers:?}");
+    }
+    let said = world.potions.iter().filter_map(|potion| potion.words(false));
+    let said = said.collect::<Vec<_>>().join("\n");
+    if words.and_then(Variant::as_str) != Some(&said) {
+        eprintln!("{when}, о зелье\n  Godot {words:?}\n  Rust  {said:?}");
+        same = false;
+    }
+    for potion in &world.potions {
+        let name = match potion {
+            Potion::Found(form, _) => format!("Found({form:?})"),
+            Potion::Smelled(form, _) => format!("Smelled({form:?})"),
+            Potion::Mixed { .. } => "Mixed".into(),
+            potion => format!("{potion:?}"),
+        };
+        *brews.entry(name).or_insert(0) += 1;
+    }
+    if let Some(form) = world.hero.shape.body {
+        *brews.entry(format!("кадров {form:?}")).or_insert(0) += 1;
+    }
+    same
 }
 
 /// Начало строки без имени и чисел: по нему видно, какие строки прозвучали.

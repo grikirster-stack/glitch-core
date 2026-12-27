@@ -243,8 +243,9 @@ pub struct Hero {
     /// Через сколько секунд птичка снова уронит каплю и сколько ещё поджата после прошлой.
     pub reload: f64,
     pub tuck: f64,
-    /// Кто он от зелья.
+    /// Кто он от зелья и сколько секунд ещё рычит.
     pub shape: Shape,
+    pub roar: f64,
     /// Зелье кончилось на стене, на ели или в прыжке: котик сядет мягко.
     soft: bool,
     /// Планирует на элитрах. После загрузки они сложены.
@@ -321,6 +322,7 @@ impl Hero {
             reload: 0.,
             tuck: 0.,
             shape: Shape::default(),
+            roar: 0.,
             soft: false,
             glide: None,
             climbing: false,
@@ -419,6 +421,7 @@ impl Hero {
             &mut self.pulse,
             &mut self.reload,
             &mut self.tuck,
+            &mut self.roar,
         ] {
             *timer = (*timer - dt).max(0.);
         }

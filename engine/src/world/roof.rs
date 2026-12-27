@@ -2,7 +2,6 @@
 //! замечает его и говорит облачком. Наград и заданий тут нет.
 
 use super::{clock::STEP, GameWorld};
-use crate::hero::SIZE;
 use alloc::borrow::ToOwned;
 
 /// Хозяин замечает котика не чаще раза в столько секунд и не дальше стольких точек вбок от себя.
@@ -68,7 +67,7 @@ impl GameWorld {
 
     fn greet_on_roof(&mut self, house: usize) {
         let lot = &self.land.houses[house];
-        let feet = self.hero.position.y() + SIZE.y() * 0.5;
+        let feet = self.hero.position.y() + self.hero.size().y() * 0.5;
         let is_low = feet > lot.floor().y() - HIGH;
         let Some(owner) = lot.house.kind.owner().filter(|_| !is_low) else {
             return;

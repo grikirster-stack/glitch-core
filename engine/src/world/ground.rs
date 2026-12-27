@@ -34,6 +34,7 @@ impl GameWorld {
     /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает. Рекорды лыжника считает
     /// табло.
     pub(super) fn walk(&mut self, input: Input) {
+        self.hold_potion();
         self.hero.recover(&self.traits, STEP);
         let alive = !self.hero.is_dead();
         if alive {

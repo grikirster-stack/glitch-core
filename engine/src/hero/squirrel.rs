@@ -26,11 +26,11 @@ const DROP_TIME: f64 = 0.25;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Perch {
     /// Ель, за ствол которой она держится.
-    trunk: Option<usize>,
+    pub(super) trunk: Option<usize>,
     /// Ель, на лапе которой стоит.
-    bough: Option<usize>,
+    pub(super) bough: Option<usize>,
     /// Лапы на этой высоте и выше ещё столько секунд не ловят.
-    drop: (f64, f64),
+    pub(super) drop: (f64, f64),
 }
 
 impl Perch {

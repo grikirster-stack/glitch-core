@@ -18,6 +18,8 @@ use crate::{
 
 /// Мышка ниже котика.
 const MOUSE: Vec2 = Vec2 { x: 12., y: 10. };
+/// Столько секунд пасть тирекса открыта (`TrexRoar.TIME`).
+const ROAR: f64 = 0.9;
 /// Кадр зверя и кадр котика, когда зелье вот-вот кончится, секунды.
 const BLINK: f64 = 0.15;
 
@@ -28,6 +30,8 @@ pub struct Shape {
     pub body: Option<Form>,
     /// Чья голова: она досталась от второго зелья.
     pub head: Option<Form>,
+    /// Заколдован брызгами склянки. Снимет чары «Расколдунчик» из этой породы.
+    pub curse: Option<Item>,
     /// Сколько секунд осталось. Ноль — срок вышел, а котиком пока не стать: мышке тесно, саламандра в
     /// лаве, пингвин под водой, ящерица в песке.
     pub left: f64,
@@ -36,6 +40,25 @@ pub struct Shape {
     pub(super) perch: Perch,
     /// Ящерица уже плывёт в песке.
     pub(super) digs: bool,
+}
+
+impl Shape {
+    /// Таким его записали: с головой второго зверя или без неё. Чары и чужая голова без срока не
+    /// держатся.
+    pub(crate) fn restore(
+        body: Form,
+        head: Option<Form>,
+        left: f64,
+        curse: Option<Item>,
+    ) -> Self {
+        Self {
+            body: Some(body),
+            head: head.filter(|&head| left > 0. && head != body),
+            curse: curse.filter(|_| left > 0.),
+            left,
+            ..Self::default()
+        }
+    }
 }
 
 /// Чем кончилось зелье на этом шаге.
@@ -97,6 +120,36 @@ impl Hero {
         self.soft || self.has(Form::Snail) || self.has(Form::Ball) || self.is(Form::Squirrel)
     }
 
+    /// Зверь в числах, для сверки: срок, мягкость, хватка улитки, мячик, белка, ящерица и рык.
+    pub fn beast_numbers(&self) -> [f64; 13] {
+        let flag = |on: bool| f64::from(u8::from(on));
+        let Shape {
+            left,
+            grip,
+            bounce,
+            perch,
+            digs,
+            ..
+        } = self.shape;
+        let fir = |number: Option<usize>| number.map_or(-1., |number| number as f64);
+        let [trunk, bough] = [perch.trunk, perch.bough].map(fir);
+        [
+            left,
+            flag(self.soft),
+            grip.wall.into(),
+            flag(grip.ceiling),
+            bounce.squash,
+            bounce.roll,
+            flag(bounce.drops),
+            trunk,
+            bough,
+            perch.drop.1,
+            flag(digs),
+            self.roar,
+            flag(self.is_unseen()),
+        ]
+    }
+
     /// Кого рисовать вместо котика. Последние секунды рисунок мигает.
     pub fn looks_like(&self) -> Option<Form> {
         let Shape { left, .. } = self.shape;
@@ -153,29 +206,41 @@ impl Hero {
         self.fold_wings()
     }
 
-    /// Чужая голова с этого шага. Кончилось тело — кончается и она.
-    pub(crate) fn set_head(&mut self, head: Option<Form>) {
-        self.shape.head = head;
-    }
-
     /// Снова котик с любым зельем. Голова остаётся: её снимает [`Self::lose_head`].
     pub(crate) fn reset_shape(&mut self) {
         self.reshape(None);
         self.shape = Shape {
             head: self.shape.head,
+            curse: self.shape.curse,
             ..Shape::default()
         };
         self.soft = false;
     }
 
-    /// Превращение кончилось или осталось без срока — чужой головы больше нет.
+    /// Превращение кончилось или осталось без срока — чужой головы и чар больше нет.
     pub(crate) fn lose_head(&mut self, traits: &Traits) {
-        if self.shape.left <= 0. && self.shape.head.is_some() {
-            if self.shape.head == Some(Form::Penguin) {
-                self.air = MAX_AIR * traits.air;
-            }
-            self.shape.head = None;
+        if self.shape.left > 0. {
+            return;
         }
+        if self.shape.head == Some(Form::Penguin) {
+            self.air = MAX_AIR * traits.air;
+        }
+        (self.shape.head, self.shape.curse) = (None, None);
+    }
+
+    /// Сменил тело не на земле: сядет мягко.
+    pub(crate) fn soften_landing(&mut self) {
+        self.soft = !self.on_ground;
+    }
+
+    /// Песок в смеси — уже не ящерка, а тирекс: он рычит.
+    pub fn roars(&self) -> bool {
+        self.shape.head.is_some() && self.has(Form::Lizard)
+    }
+
+    /// Разинул пасть.
+    pub(crate) fn roar(&mut self) {
+        self.roar = ROAR;
     }
 
     /// Хватит ли котику места там, где сейчас мышка.

@@ -22,6 +22,7 @@ use crate::{
         Item, Machine as Kind, Tile,
     },
     godot::Variant,
+    hero::SIZE,
     inventory::Stack,
     math::Vec2,
     night::{self, Body, Event, Ground, Night, Shadow, Tonight},
@@ -683,7 +684,7 @@ impl GameWorld {
         if ready && self.parry(at) {
             return true;
         }
-        let ninja = |ninja: &Ninja| touches(ninja.position, SLASH_NINJA, at);
+        let ninja = |ninja: &Ninja| touches((ninja.position, SIZE), SLASH_NINJA, at);
         let mut spelled = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
         let mut pack = core::mem::take(&mut self.phantoms);
         let mut shades = pack.iter_mut();

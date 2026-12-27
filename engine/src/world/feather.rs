@@ -1,19 +1,33 @@
-//! Перо в лапах (`_wave_feather` и `_feather_dozen` из scripts/entities/player.gd, ADR-025): им
-//! взмахивают, куда бы ни смотрел курсор, и пока котик птичка, лапы у него заняты.
+//! Перо и зелье в лапах (`_wave_hand`, `_wave_feather` и `_feather_dozen` из
+//! scripts/entities/player.gd, ADR-025): пером взмахивают, а зелье пьют, куда бы ни смотрел курсор.
+//! Птичке, мышке, улитке и мячику держать лапами нечего.
 
-use super::{GameWorld, Input};
+use super::{GameWorld, Input, Potion};
 use crate::{
     catalog::{
         balance::{ELYTRA_FEATHERS, FEATHER_TIME},
-        Item,
+        Form, Item, Place as Use,
     },
     hero::Plume,
     sound::Sound,
 };
 
 impl GameWorld {
-    /// Взмахнуть пером из лапы.
-    pub(super) fn wave_feather(&mut self) {
+    /// Взмахнуть пером или выпить зелье из лапы.
+    pub(super) fn wave_held(&mut self) {
+        let held = self.catalog.item(self.bag.selected_stack().item).place;
+        match held {
+            Use::Wave(Form::Bird) => self.wave_feather(),
+            Use::Wave(form) => self.drink(form),
+            _ => {}
+        }
+    }
+
+    fn wave_feather(&mut self) {
+        if let Some(body) = self.hero.shape.body {
+            self.potions.push(Potion::Feather(body));
+            return;
+        }
         self.spend_placed();
         if self.hero.turn_bird(FEATHER_TIME) {
             self.ear.hear_wings(false);
@@ -23,16 +37,24 @@ impl GameWorld {
         self.hear(Sound::Pickup, -6.0, 1.9);
     }
 
-    /// У птички вместо лап крылья, зато на Q у неё «Плюх». Кнопки, зажатые с самого взмаха, потом не
-    /// считаются нажатыми заново: второе перо само не взмахнёт.
+    /// У птички вместо лап крылья, зато на Q у неё «Плюх». Мышка, улитка и мячик могут выпить ещё одно
+    /// зелье. Кнопки, зажатые с самого взмаха, потом не считаются нажатыми заново: второе перо само не
+    /// взмахнёт.
     pub(super) fn rest_paws(&mut self, input: Input) {
-        if input.pulse && !self.pulsing && self.hero.reload <= 0.0 && !input.busy {
+        let is_bird = self.hero.is_bird();
+        let splashes = is_bird && input.pulse && !self.pulsing && self.hero.reload <= 0.0;
+        if splashes && !input.busy {
             self.drop_splash();
         }
+        let drinks = input.hands.place && !self.paws.is_holding();
         self.paws.release();
         self.paws.hold(input.hands.place);
         self.key.wait(input.touch);
         (self.taking, self.pulsing) = (input.take, input.pulse);
+        let is_free = !is_bird && !input.busy && self.hero.ride.is_none() && !self.hero.indoors;
+        if drinks && is_free {
+            self.wave_held();
+        }
     }
 
     pub(super) fn feathers(&self) -> u32 {

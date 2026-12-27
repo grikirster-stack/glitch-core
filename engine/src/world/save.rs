@@ -4,7 +4,7 @@
 //! не перенесена, проходит через файл нетронутым, а сверка сравнивает дерево с настоящей игрой.
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
-use super::{refit, work::Household, GameWorld, Grave, Loot, CITY_LAYOUT};
+use super::{potion, refit, work::Household, GameWorld, Grave, Loot, CITY_LAYOUT};
 use crate::{
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
@@ -214,6 +214,7 @@ impl GameWorld {
         file.set("fatigue", hero.fatigue);
         file.set("bird", hero.bird);
         file.set("feather_fall", hero.floats);
+        potion::save(&hero.shape, &mut file);
         file.set("life_day", self.doze.life_day);
         self.gifts.save(&mut file);
         file.set("rent", self.rentals.save());

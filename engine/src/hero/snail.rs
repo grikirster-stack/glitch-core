@@ -17,8 +17,8 @@ const PRESS: f64 = 30.;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Grip {
     /// −1 — стена слева, 1 — справа, 0 — никакая.
-    wall: i32,
-    ceiling: bool,
+    pub(super) wall: i32,
+    pub(super) ceiling: bool,
 }
 
 /// К чему улитка прижата.

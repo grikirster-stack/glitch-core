@@ -28,7 +28,7 @@ pub struct Bounce {
     /// На сколько мордочка обежала круг, радианы.
     pub roll: f64,
     /// «Вниз» нажали в прыжке: уступ, на который он сядет, его не удержит.
-    drops: bool,
+    pub(super) drops: bool,
 }
 
 impl Hero {
