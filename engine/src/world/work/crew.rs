@@ -112,6 +112,10 @@ impl Crew {
     }
 }
 
+// Отказ кисти в истории мазка хранится как статическая строка.
+const FULL_CREW: &str = "В этом мире уже работают 60 котиков — новым места нет.";
+const _: () = assert!(WORKERS_PER_WORLD == 60);
+
 impl GameWorld {
     /// Все рабочие места мира.
     pub(super) fn places(&self) -> impl Iterator<Item = (usize, &Workplace)> {
@@ -417,6 +421,62 @@ impl GameWorld {
         best.map(|(_, _, i)| i)
     }
 
+    // У ящика заказа и прилавка есть работники, но сами постройки в Godot
+    // не Workplace. Кисть их не трогает, а в общий предел они входят.
+    fn worker_seat(&self, cell: Cell) -> Option<usize> {
+        let i = self.building_at(cell)?;
+        let place = self.workplace(i)?;
+        (!matches!(place.job, super::Job::Box(_) | super::Job::Stall(_))).then_some(i)
+    }
+
+    /// Слова у рамки кисти «Котик-работник» (MapEditor.click_word).
+    pub fn worker_click_word(&self, cell: Cell) -> &'static str {
+        match self.worker_seat(cell) {
+            None => "",
+            Some(i) if self.place(i).worker.is_some() => "отпустить работника",
+            Some(_) => "посадить работника",
+        }
+    }
+
+    fn full_crew(&self) -> bool {
+        self.places()
+            .filter(|(_, place)| place.worker.is_some())
+            .count()
+            >= WORKERS_PER_WORLD as usize
+    }
+
+    /// Кисть в мастерской действует точно в указанной клетке. Нет ни поиска
+    /// ближайшего места, ни предела на героя, ни расхода вещей из рюкзака.
+    pub(crate) fn paint_worker(&mut self, cell: Cell) -> Result<(), &'static str> {
+        let i = self.worker_seat(cell).ok_or(
+            "Котика-работника сажают на рабочее место: корзину, тележку, удочку, верстак.",
+        )?;
+        let place = self.place(i);
+        if place.worker.is_some() {
+            self.omens.push(Omen::Puff {
+                at: center((cell.x, cell.y)),
+            });
+            self.release(i);
+            return Ok(());
+        }
+        if !place.is_hiring() {
+            return Err("Это место сейчас работника не берёт.");
+        }
+        if self.full_crew() {
+            return Err(FULL_CREW);
+        }
+        let name = self.free_name(i64::from(cell.x) * 31 + i64::from(cell.y) * 17);
+        if place.owner.is_none() {
+            let uid = self.uid;
+            let nick = self.sower.nick.chars().take(super::NICK).collect();
+            let place = self.place_mut(i);
+            place.owner = Some(uid);
+            place.nick = nick;
+        }
+        self.employ(i, name);
+        Ok(())
+    }
+
     /// Котика расколдовали в точке `at`. Есть свободное место — он остаётся работать. Возвращает
     /// место и что сказать герою.
     pub fn hire(&mut self, at: Vec2) -> (Option<usize>, String) {
@@ -429,11 +489,8 @@ impl GameWorld {
         if own + self.crew.queue(self.uid).len() >= self.staff_limit() {
             return (None, self.note_limit());
         }
-        let all = self.places().map(|(_, place)| place).filter(staff).count();
-        if all >= WORKERS_PER_WORLD as usize {
-            let words =
-                format!("В этом мире уже работают {WORKERS_PER_WORLD} котиков — новым места нет.");
-            return (None, words);
+        if self.full_crew() {
+            return (None, FULL_CREW.into());
         }
         let (x, y) = cell_of(at);
         let seed = i64::from(x) * 31 + i64::from(y) * 17 + self.crew.freed;

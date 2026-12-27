@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 mod autosave;
 mod furniture;
+mod worker;
 
 fn toggle(app: &mut App) {
     app.key(Action::Editor, true);
