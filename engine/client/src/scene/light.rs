@@ -10,7 +10,7 @@ use mur_glitch_core::{
 use std::array::from_fn;
 use std::collections::HashMap;
 use std::ops::Range;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 /// Прозрачнее этого точка не светится.
 const DENSE: u8 = 250;
@@ -54,8 +54,10 @@ pub(super) type Tiles = HashMap<u16, Tile>;
 /// Большая картинка, крона или дом, по номерам своих цветов. Сменился свет — перекрашиваем
 /// сотни цветов, а не десятки тысяч точек.
 pub(super) struct Painted {
-    /// Держим при себе: пока картинка здесь, её адрес не займёт другая.
-    pub image: Rc<Image>,
+    /// Удерживаем адрес ключа, но даём освободить пиксели после вытеснения
+    /// кроны из Flora. У одной картинки могут быть разные материалы.
+    image: Weak<Image>,
+    pub size: (i32, i32),
     pub places: Vec<u16>,
     colors: Vec<[u8; 4]>,
     /// Те же цвета под светом, 0xAARRGGBB.
@@ -81,7 +83,8 @@ impl Painted {
             places.extend(last.1);
         }
         Some(Self {
-            image: image.clone(),
+            image: Rc::downgrade(image),
+            size: (image.width, image.height),
             places,
             lit: vec![0; colors.len()],
             colors,
@@ -123,6 +126,9 @@ impl Light {
 
     /// Свет сменился: старые картинки больше не годятся.
     pub fn turn(&mut self, ambient: Rgba, backs: &[Picture]) {
+        // Мастерская может менять растения и при остановленных часах.
+        self.pictures
+            .retain(|_, painted| painted.image.strong_count() != 0);
         let parts = [ambient.r, ambient.g, ambient.b]
             .map(|light| from_fn(|part| (part as f32 * light).round() as u8));
         if parts != self.parts {
@@ -208,6 +214,54 @@ impl Light {
 #[cfg(test)]
 mod tests {
     use super::{Material::*, *};
+
+    #[test]
+    fn discarded_crowns_leave_the_light_cache_even_with_frozen_time() {
+        use mur_glitch_core::{
+            art::Style,
+            canvas::{Canvas, Draw},
+            dna,
+            flora::{Flora, Plant},
+            terrain::Biome,
+            world::Stage,
+            worldgen::PlantKind,
+        };
+        let flora = Flora::new(&Atlas::new(&[Style::default(); 8]));
+        let mut light = Light::new();
+        let mut canvas = Canvas::default();
+        for i in (0u8..49).cycle().take(3 * 49) {
+            canvas.clear();
+            let tree = Plant {
+                kind: PlantKind::Apple,
+                number: 0,
+                biome: Biome::Meadow,
+                dna: dna::of(&[1 + i % 15; 56], i / 15),
+                stage: Stage::Grown,
+                fruit: 4,
+                ground: (-56., 56.),
+                sway: 0.,
+                floats: false,
+                time: 0.,
+            };
+            flora.draw(&mut canvas, &tree);
+            let crown = canvas
+                .list
+                .iter()
+                .find_map(|draw| match draw {
+                    Draw::Picture { image, .. } if draw.is_whole() => Some(image),
+                    _ => None,
+                })
+                .unwrap();
+            light.picture(crown, Glowing).unwrap();
+            light.turn(Rgba::WHITE, &[]);
+            assert!(light.pictures.len() <= 48);
+        }
+        assert_eq!(light.pictures.len(), 48);
+        canvas.clear();
+        drop(flora);
+        light.turn(Rgba::WHITE, &[]);
+        assert!(light.pictures.is_empty());
+    }
 
     #[test]
     fn night_dims_the_world_but_not_the_lava() {

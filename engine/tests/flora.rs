@@ -4,6 +4,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Draw},
     catalog::Catalog,
     cells::Cells,
+    dna,
     flora::{full, runs, Flora, Plant},
     math::Vec2,
     pixels::Image,
@@ -22,6 +23,7 @@ fn flora() -> Flora {
 fn plant(kind: PlantKind, number: usize, biome: Biome) -> Plant {
     Plant {
         kind,
+        dna: 0,
         number,
         biome,
         stage: Stage::Grown,
@@ -69,6 +71,62 @@ fn pictures_keep_the_bytes_checked_against_godot() {
 }
 
 const FINGERPRINT: (usize, u64) = (114, 0x07ba_c554_2f8f_18c4);
+
+#[test]
+fn patch_changes_the_crown_and_coat_changes_the_bark() {
+    let flora = flora();
+    let draw = |kind, dna| {
+        let mut canvas = Canvas::default();
+        flora.draw(
+            &mut canvas,
+            &Plant {
+                dna,
+                ..plant(kind, 0, Biome::Meadow)
+            },
+        );
+        pictures(&canvas)
+    };
+    let red = dna::of(&[4; 56], 0);
+    let white = dna::of(&[1; 56], 0);
+    let other_coat = dna::of(&[4; 56], 2);
+    let apple = draw(PlantKind::Apple, red);
+    let other = draw(PlantKind::Apple, other_coat);
+    assert!(apple[0] != other[0]);
+    assert!(apple.last() == other.last());
+    assert!(apple.last() != draw(PlantKind::Apple, white).last());
+    let palm = draw(PlantKind::Palm, red);
+    let pale = draw(PlantKind::Palm, white);
+    assert!(Rc::ptr_eq(&palm[0], &pale[0]));
+    assert!(palm[1] != pale[1]);
+    assert!(Rc::ptr_eq(&palm[1], &draw(PlantKind::Palm, other_coat)[1]));
+    assert!(draw(PlantKind::Apple, -1) == draw(PlantKind::Apple, 0));
+}
+
+#[test]
+fn planted_images_are_shared_then_evicted_in_drawing_order() {
+    let flora = flora();
+    let crown = |i: u8| {
+        let mut canvas = Canvas::default();
+        let patch = [1 + i % 15; 56];
+        let tree = Plant {
+            dna: dna::of(&patch, i / 15),
+            ..plant(PlantKind::Sakura, 0, Biome::Meadow)
+        };
+        flora.draw(&mut canvas, &tree);
+        pictures(&canvas).pop().unwrap()
+    };
+    let first = crown(0);
+    let second = crown(1);
+    for i in 2..48 {
+        crown(i);
+    }
+    assert!(Rc::ptr_eq(&first, &crown(0)));
+    crown(48);
+    assert!(Rc::ptr_eq(&second, &crown(1)));
+    let again = crown(0);
+    assert!(!Rc::ptr_eq(&first, &again));
+    assert!(first == again);
+}
 
 #[test]
 fn neighbours_differ_and_the_forest_has_its_own_firs() {
