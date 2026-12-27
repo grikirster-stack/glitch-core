@@ -1021,6 +1021,25 @@ impl App {
             .filter(|&key| self.menu.is_none() || key != b'M')
     }
 
+    /// Буквы получает табло, пока на экране открыто его окно.
+    pub fn writing_sign(&self) -> bool {
+        self.scene.as_ref().is_some_and(|s| s.writing_sign())
+    }
+
+    /// Знак из текущей раскладки клавиатуры.
+    pub fn type_sign(&mut self, ch: char) {
+        if let Some(scene) = &mut self.scene {
+            scene.type_sign(ch);
+        }
+    }
+
+    /// Шаг по табло вдоль строки или в соседний ряд.
+    pub fn sign_arrow(&mut self, dx: i32, dy: i32) {
+        if let Some(scene) = &mut self.scene {
+            scene.sign_arrow(dx, dy);
+        }
+    }
+
     pub fn key(&mut self, action: Action, down: bool) {
         if down {
             self.play_with(self.home);

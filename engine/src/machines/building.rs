@@ -281,8 +281,7 @@ impl Pen<'_> {
                 self.atom_bomb(saved.get("fuse").and_then(Variant::as_float));
             }
             (Machine::Screen, ..) => {
-                let dots = saved.list("dots");
-                let row = |y: usize| dots.get(y).and_then(Variant::as_int).unwrap_or(0) as u8;
+                let display = crate::world::Display::read(building.cell, saved);
                 let joined = [0, 1, 2, 3].map(|side: usize| {
                     let (dx, dy) = STEPS[side];
                     let cell = (building.cell.x + dx, building.cell.y + dy);
@@ -292,8 +291,8 @@ impl Pen<'_> {
                         .any(|other| other.kind == kind && (other.cell.x, other.cell.y) == cell)
                 });
                 let look = Screen {
-                    dots: [0, 1, 2, 3, 4, 5, 6, 7].map(row),
-                    color: (saved.int("color", 7) & 7) as u8,
+                    dots: display.dots,
+                    color: display.color,
                     joined,
                     first: 0,
                 };

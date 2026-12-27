@@ -2,6 +2,7 @@
 //! рисуют, и нажимают. Что из нажатия выходит — `engine/src/world/bag.rs`, как окно выглядит —
 //! в `bag/draw.rs`.
 mod board;
+mod display;
 mod draw;
 mod journal;
 mod neuron;
@@ -27,6 +28,7 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
+pub(super) use display::ScreenPanel;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
@@ -281,6 +283,7 @@ impl Scene {
         self.window.open
             || other
             || self.neuron.is_some()
+            || self.display.is_some()
             || self.journal.is_some()
             || self.is_paused()
     }
@@ -409,6 +412,7 @@ impl Scene {
         (self.sample, self.board, self.lookout) = (None, None, None);
         self.journal = None;
         self.neuron = None;
+        self.display = None;
         if std::mem::take(&mut self.window.open) {
             self.ask(Command::CloseBag);
         }
@@ -483,6 +487,10 @@ impl Scene {
         } else if self.neuron.is_some() {
             if !second {
                 self.press_neuron();
+            }
+        } else if self.display.is_some() {
+            if !second {
+                self.press_display();
             }
         } else if self.board.is_some() {
             self.press_board();
@@ -628,6 +636,7 @@ impl Scene {
     /// Мышь или палец едут, не отрываясь.
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
+        self.slide_display();
         self.slide_sample();
         self.slide_journal();
         let step = self.plan().step;
@@ -640,6 +649,7 @@ impl Scene {
 
     /// Палец отпустили. Если он не листал список, это нажатие на строку.
     pub fn release_window(&mut self) {
+        self.release_display();
         self.release_sample();
         self.release_journal();
         let Some((start, turned)) = self.window.drag.take() else {
