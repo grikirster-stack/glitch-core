@@ -478,8 +478,9 @@ fn fly_over(canvas: &mut Canvas, globe: Globe, (from, to): (Vec2, Vec2), time: f
     let share = 0.1 + 0.8 * (time * 0.25 % 1.0);
     let at = from.lerp(to, share) + out * sin(PI * share) * lift;
     let way = to - from + out * cos(PI * share) * PI * lift;
-    let turn = way.normalized().angle();
-    let (sin, cos) = (sin(turn) as f32, cos(turn) as f32);
+    // Оси крошечного корабля на сетке 1/1024, как в TelescopeView._draw_rocket.
+    // Держим касательную, чтобы не потерять точность на переходе через угол.
+    let Vec2 { x: cos, y: sin } = (way.normalized() * 1024.).rounded() / 1024.;
     let at = at.rounded();
     let mut part = |x: f32, y: f32, w: f32, h: f32, color: u32| {
         let turned = |x: f32, y: f32| Vec2 {
