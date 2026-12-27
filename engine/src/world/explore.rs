@@ -231,6 +231,11 @@ impl GameWorld {
         }
     }
 
+    /// Котик глубоко под землёй: дневной свет туда не доходит.
+    pub fn is_underground(&self) -> bool {
+        underground(&self.land.surface, cell_of(self.hero.position))
+    }
+
     pub fn sight(&self) -> i32 {
         radius_at(
             &self.land.surface,

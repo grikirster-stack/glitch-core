@@ -34,7 +34,8 @@ pub(super) struct Tile {
 }
 
 pub(super) struct Light {
-    /// Байт каждого канала после умножения на цвет неба.
+    /// Цвет неба и байт каждого канала после умножения на него.
+    ambient: Rgba,
     parts: [[u8; 256]; 3],
     glow: [Rgba; 17],
     /// Какие из них искать у точки, по старшим битам её цвета.
@@ -113,6 +114,7 @@ impl Light {
             (0..glow.len()).map(near).sum()
         };
         Self {
+            ambient: Rgba::WHITE,
             parts: [[0; 256]; 3],
             glow,
             near: (0..4096).map(mark).collect(),
@@ -129,6 +131,7 @@ impl Light {
         // Мастерская может менять растения и при остановленных часах.
         self.pictures
             .retain(|_, painted| painted.image.strong_count() != 0);
+        self.ambient = ambient;
         let parts = [ambient.r, ambient.g, ambient.b]
             .map(|light| from_fn(|part| (part as f32 * light).round() as u8));
         if parts != self.parts {
@@ -161,6 +164,20 @@ impl Light {
             blue[usize::from(b)],
             a,
         ]
+    }
+
+    /// То же до округления: у луча фонарика части цвета бывают ярче белого.
+    pub fn tint(&self, color: Rgba, material: Material) -> Rgba {
+        if material == Material::Lit {
+            return color;
+        }
+        let sky = self.ambient;
+        Rgba {
+            r: color.r * sky.r,
+            g: color.g * sky.g,
+            b: color.b * sky.b,
+            a: color.a,
+        }
     }
 
     fn glows(&self, color: [u8; 3]) -> bool {

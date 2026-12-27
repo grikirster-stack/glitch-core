@@ -1,6 +1,7 @@
 //! Котик целиком, со всем, что при нём (`_draw` из scripts/entities/player.gd). Хочет спать —
 //! прикрывает веки, а над головой плывут буквы «z». Спящий лежит на боку: это тот же рисунок,
-//! повёрнутый на четверть оборота (`_draw_sleepy_eyes` и `_draw_zzz`).
+//! повёрнутый на четверть оборота (`_draw_sleepy_eyes` и `_draw_zzz`). Под водой от мордочки идут
+//! пузырьки.
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -11,8 +12,9 @@ use crate::{
     },
     elytra::Elytra,
     hero::{Hero, Nap, SIZE},
-    math::{round, Vec2},
-    props::{draw_feather, Net},
+    math::{round, sin, Vec2},
+    props::{draw_feather, Held},
+    reactions::Reactions,
     shadow,
     skis::Ride,
     tilt::Tilt,
@@ -21,6 +23,7 @@ use core::f64::consts::FRAC_PI_2;
 
 const LASHES: Rgba = Rgba::opaque(0x2A1E24);
 const LETTER: Rgba = Rgba::rgb(0.88, 0.92, 1.0);
+const BUBBLE: Rgba = Rgba::rgb(0.75, 0.92, 1.0);
 /// Лёжа котик опускается к земле на столько точек.
 const SINKS: f64 = 5.0;
 
@@ -63,9 +66,13 @@ pub struct Kit {
     pub ride: Ride,
     /// Элитры за спиной.
     pub wings: Option<Elytra>,
-    pub net: Option<Net>,
+    pub held: Option<Held>,
     /// Опускается на пёрышке.
     pub floats: bool,
+    /// Голова под водой.
+    pub dives: bool,
+    /// Чем он отвечает на то, что случилось. `None` — игрок просил поменьше глитча.
+    pub reactions: Option<Reactions>,
 }
 
 impl From<Ride> for Kit {
@@ -73,8 +80,10 @@ impl From<Ride> for Kit {
         Self {
             ride,
             wings: None,
-            net: None,
+            held: None,
             floats: false,
+            dives: false,
+            reactions: None,
         }
     }
 }
@@ -93,18 +102,26 @@ pub fn draw(
     let lies = doze.lie > 0.0;
     let side = f64::from(pose.facing);
     canvas.move_to(Vec2::default());
+    // Верхом, со слипающимися глазками и во сне котику не до мимики.
+    let is_calm = lies || doze.sleeps || doze.tired || ride.has_gear();
+    let reactions = kit.reactions.filter(|_| !is_calm);
     if !lies {
         if let Some(wings) = kit.wings {
             wings.draw(canvas, look, pose);
         }
+        if let Some(reactions) = &reactions {
+            reactions.draw_behind(canvas, look, pose);
+        }
         ride.draw_shadow(canvas);
     }
     cat::draw(canvas, look, pose, mood, outfit);
-    if !lies {
+    if let Some(reactions) = &reactions {
+        reactions.draw_front(canvas, look, pose, (mood.hurt, outfit.respirator));
+    }
+    if ride.has_gear() && !lies {
         ride.draw_gear(canvas, side);
-        if let Some(net) = kit.net {
-            net.draw(canvas, pose);
-        }
+    } else if let Some(held) = kit.held.filter(|_| !lies) {
+        held.draw(canvas, pose);
     }
     if lies || doze.tired {
         draw_lids(canvas, look, pose, doze.lie > 0.5);
@@ -130,6 +147,21 @@ pub fn draw(
             let over = Vec2::new(side * 6.0, -18.0 - phase * 10.0);
             draw_letters(canvas, over, pose, 1.0 - phase * 1.4);
         }
+    }
+    if kit.dives {
+        draw_bubbles(canvas, pose);
+    }
+}
+
+/// Пузырьки от мордочки вверх, к поверхности бледнеют.
+fn draw_bubbles(canvas: &mut Canvas, pose: &Pose) {
+    for k in 0..3 {
+        let k = f64::from(k);
+        let phase = (pose.breath * 0.7 + k * 0.33) % 1.0;
+        let sway = f64::from(round(sin(phase * 9.0 + k) * 2.0));
+        let at = Vec2::new(f64::from(pose.facing) * 5.0 + sway, -12.0 - phase * 18.0);
+        let Vec2 { x, y } = at.rounded();
+        canvas.rect(Rect::new(x, y, 2.0, 2.0), BUBBLE.alpha(1.0 - phase));
     }
 }
 

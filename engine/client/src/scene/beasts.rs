@@ -119,6 +119,10 @@ impl Scene {
         };
         beast.draw_shadow(sketch, &space, hero.position, hero.on_ground);
         beast.draw(sketch, hero.position, self.look);
+        if let Some(paw) = beast.paw() {
+            // Лапы у зверя заняты, только если его заколдовали.
+            self.draw_dig(sketch, hero.position, paw);
+        }
         true
     }
 

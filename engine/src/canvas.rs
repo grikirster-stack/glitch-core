@@ -94,6 +94,9 @@ pub enum Draw {
     },
     /// `draw_colored_polygon` из трёх точек.
     Triangle([Vec2; 3], Rgba),
+    /// Конус света, `draw_polygon`: у первого угла цвет полный, к двум другим он гаснет. Части
+    /// цвета бывают больше единицы, чтобы ночь его не затемнила.
+    Cone([Vec2; 3], Rgba),
     /// Многоугольник, край которого сам себя не пересекает.
     Blob(Vec<Vec2>, Rgba),
     /// Кусок картинки `from`, повёрнутый на место: углы по часовой стрелке от левого верхнего.
@@ -127,7 +130,7 @@ impl Draw {
                 from, to, width, ..
             } => around(&[*from, *to], *width),
             Self::Circle { center, radius, .. } => around(&[*center], *radius),
-            Self::Triangle(corners, _) => around(corners, 0.),
+            Self::Triangle(corners, _) | Self::Cone(corners, _) => around(corners, 0.),
             Self::Blob(points, _) => around(points, 0.),
             Self::Turned { corners, .. } => around(corners, 0.),
         }
@@ -219,24 +222,37 @@ impl Draw {
                 let (dx, dy) = (x - center.x, y - center.y);
                 (dx * dx + dy * dy <= radius * radius).then_some(*color)
             }
-            Self::Triangle([a, b, c], color) => {
-                let turn =
-                    |a: &Vec2, b: &Vec2, x, y| (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
-                // Обходим по часовой стрелке: внутри всегда справа.
-                let (b, c) = if turn(a, b, c.x, c.y) < 0. {
-                    (c, b)
-                } else {
-                    (b, c)
-                };
-                let inside = [(a, b), (b, c), (c, a)].into_iter().all(|(a, b)| {
-                    let first = b.y < a.y || b.y == a.y && b.x > a.x;
-                    let side = turn(a, b, x, y);
-                    side > 0. || side == 0. && first
-                });
-                inside.then_some(*color)
-            }
+            Self::Triangle(corners, color) => covers(corners, x, y).then_some(*color),
+            Self::Cone(corners, color) => covers(corners, x, y).then(|| {
+                let [tip, a, b] = corners;
+                let share = turn(a, b, x, y) / turn(a, b, tip.x, tip.y);
+                Rgba {
+                    a: color.a * share,
+                    ..*color
+                }
+            }),
         }
     }
+}
+
+/// С какой стороны от прямой через две точки лежит третья и как далеко.
+fn turn(a: &Vec2, b: &Vec2, x: f32, y: f32) -> f32 {
+    (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)
+}
+
+/// Внутри ли треугольника точка.
+fn covers([a, b, c]: &[Vec2; 3], x: f32, y: f32) -> bool {
+    // Обходим по часовой стрелке: внутри всегда справа.
+    let (b, c) = if turn(a, b, c.x, c.y) < 0. {
+        (c, b)
+    } else {
+        (b, c)
+    };
+    [(a, b), (b, c), (c, a)].into_iter().all(|(a, b)| {
+        let first = b.y < a.y || b.y == a.y && b.x > a.x;
+        let side = turn(a, b, x, y);
+        side > 0. || side == 0. && first
+    })
 }
 
 fn tinted(image: &Image, (u, v): (f32, f32), tint: Rgba) -> Rgba {
@@ -332,6 +348,28 @@ impl Canvas {
     pub fn triangle(&mut self, corners: [Vec2; 3], color: Rgba) {
         let corners = corners.map(|corner| self.point(corner));
         self.list.push(Draw::Triangle(corners, color));
+    }
+
+    /// Свет от первого угла к двум другим.
+    pub fn cone(&mut self, corners: [Vec2; 3], color: Rgba) {
+        let corners = corners.map(|corner| self.point(corner));
+        self.list.push(Draw::Cone(corners, color));
+    }
+
+    /// Рамка `draw_rect(rect, color, false, width)`: линия идёт по самому краю, углы не темнее.
+    pub fn frame(&mut self, rect: Rect, width: f32, color: Rgba) {
+        let (outer, inner) = (rect.grow(width * 0.5), rect.grow(-width * 0.5));
+        let across = |y| Rect::new(outer.x, y, outer.w, width);
+        let down = |x| Rect::new(x, inner.y, width, inner.h);
+        let sides = [
+            across(outer.y),
+            across(inner.bottom()),
+            down(outer.x),
+            down(inner.right()),
+        ];
+        for side in sides {
+            self.rect(side, color);
+        }
     }
 
     /// Выпуклый многоугольник: треугольники веером от первого угла.
