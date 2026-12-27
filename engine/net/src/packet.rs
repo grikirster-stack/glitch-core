@@ -12,6 +12,8 @@ const MARK: [u8; 2] = *b"MG";
 /// Что за мир открыт друзьям.
 #[derive(Clone, Debug, PartialEq, State)]
 pub struct About {
+    /// Случайный номер: один мир могут услышать с нескольких адресов.
+    pub id: u32,
     pub title: String,
     /// Ник хозяина.
     pub host: String,

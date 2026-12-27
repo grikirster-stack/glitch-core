@@ -1,10 +1,16 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
 use super::*;
 use crate::{Action, App};
-use mur_glitch_core::{catalog::Tile, inventory::Stack, terrain::Biome, world::Slot};
+use mur_glitch_core::{
+    canvas::{Draw, Rect},
+    catalog::{Rgba, Tile},
+    inventory::Stack,
+    terrain::Biome,
+    world::Slot,
+};
 use mur_glitch_net::{
     ether::{Air, Ether},
-    PORT,
+    spell, PORT,
 };
 use std::{fs, path::PathBuf};
 
@@ -112,6 +118,9 @@ fn friends_meet_walk_and_part() {
         notes.iter().any(|note| note.text.contains(words))
     };
     assert!(said(&mut duo.host, "Пушок теперь играет с тобой"));
+    // В следующий раз адрес Муры набирать не придётся.
+    let address = spell(Ether::address(1));
+    assert_eq!(duo.guest.app.profile.recent_ips, [address]);
 
     // Пушок пошёл: у себя сразу, у Муры — когда придёт ход.
     let (start, seen) = (duo.guest.x(), duo.host.party().friends[0].hero.position.x());
@@ -126,8 +135,10 @@ fn friends_meet_walk_and_part() {
     let (end, seen) = (duo.guest.x(), duo.host.party().friends[0].hero.position.x());
     assert!(end > start + 60. && end == seen);
 
-    // Мира на паузе не бывает, пока играют друзья.
+    // Мир не ждёт, пока играют друзья: ни на паузе, ни за чужим окном.
     duo.host.scene().open_pause();
+    duo.host.app.lost_focus().unwrap();
+    assert!(duo.host.app.has_friends() && duo.guest.app.has_friends());
     let time = duo.guest.scene().world.clock.seconds;
     duo.live(30);
     assert!(duo.guest.scene().world.clock.seconds > time + 0.4);
@@ -209,7 +220,7 @@ fn a_guest_returns_after_a_break_and_learns_that_the_host_left() {
     // Мура закрыла мир, и дальше он снова её одной.
     duo.host.scene().part();
     duo.live(5);
-    assert!(duo.host.scene().party.is_none() && !duo.host.scene().world.is_open_to_friends());
+    assert!(!duo.host.app.has_friends() && !duo.host.scene().world.is_open_to_friends());
     assert!(duo.guest.app.scene.is_none() && duo.guest.app.in_menu());
     duo.guest.app.render(&mut pixels);
     let before = duo.host.scene().world.clock.seconds;
@@ -233,4 +244,18 @@ fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
     duo.host.party().friends.clear();
     let without = paint(&mut duo.host);
     assert!(with != without);
+
+    // Луч, которым он копает, видно и отсюда: полоса раскопанного в мире одна.
+    let digs = |player: &mut Player| {
+        player.scene().settle();
+        let list = &player.scene().sketch.list;
+        let gold = Rgba::rgb(1.0, 0.78, 0.28);
+        let bar = |draw: &&Draw| matches!(draw, Draw::Rect(Rect { h, .. }, color) if *h == 2.5 && *color == gold);
+        list.iter().filter(bar).count()
+    };
+    duo.live(1);
+    assert_eq!(digs(&mut duo.host), 0);
+    duo.guest.app.pointer(0, 330, 200, true);
+    duo.live(24);
+    assert_eq!((digs(&mut duo.host), digs(&mut duo.guest)), (1, 1));
 }

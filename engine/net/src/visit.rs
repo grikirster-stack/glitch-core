@@ -3,7 +3,7 @@
 use crate::{
     code::{Move, Past, Press},
     cushion::Cushion,
-    kind,
+    kind, lot,
     packet::{Packet, Refusal},
     pipe::Pipe,
     squeeze::unsqueeze,
@@ -12,11 +12,7 @@ use crate::{
     write, Next, BUILD, CHECK, SECOND,
 };
 use mur_glitch_core::world::{Command, GameWorld, Guest, Input};
-use std::{
-    collections::VecDeque,
-    hash::{BuildHasher, RandomState},
-    net::SocketAddr,
-};
+use std::{collections::VecDeque, net::SocketAddr};
 
 /// Стучимся раз в столько шагов и ждём ответа не дольше стольких.
 const KNOCK: u32 = 15;
@@ -87,11 +83,6 @@ pub struct Visit {
     eaten: Option<Vec<u64>>,
 }
 
-/// Случайность без чужих пакетов: ей стандартная библиотека солит свои словари.
-fn session() -> u32 {
-    RandomState::new().hash_one(()) as u32
-}
-
 impl Visit {
     /// Постучаться в мир по этому адресу.
     pub fn new(wire: Box<dyn Wire>, host: SocketAddr, me: Guest) -> Self {
@@ -99,7 +90,7 @@ impl Visit {
             post: Post::new(wire),
             host,
             me,
-            session: session(),
+            session: lot(),
             stage: Stage::Knocking,
             silence: 0,
             pipe: Pipe::default(),
@@ -116,7 +107,7 @@ impl Visit {
 
     /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
     pub fn again(&mut self, me: Guest) {
-        (self.me, self.session, self.stage) = (me, session(), Stage::Knocking);
+        (self.me, self.session, self.stage) = (me, lot(), Stage::Knocking);
         (self.silence, self.due, self.turn) = (0, 0, 0);
         (self.pipe, self.past, self.last) = Default::default();
         (self.ahead, self.line) = Default::default();

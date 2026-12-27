@@ -524,6 +524,37 @@ fn it_works_over_real_sockets() {
     assert!(agree(&host, &friend) >= 2);
 }
 
+/// Как у игроков: порт игры открыт всей сети, и мир находится сам. В Windows такой порт показал бы окно
+/// брандмауэра каждому, кто запускает тесты, поэтому проверяет это Linux.
+#[cfg(not(windows))]
+#[test]
+fn a_world_is_found_in_the_real_network() {
+    let mut host = Seat::host(Box::new(Udp::at_home().unwrap()));
+    let mut search = Search::new(Box::new(Udp::anywhere().unwrap()));
+    let rest = || std::thread::sleep(Duration::from_millis(1));
+    let found = (0..600).find_map(|_| {
+        host.play();
+        search.step();
+        rest();
+        let found = search.found();
+        let near = found.iter().find(|found| found.is_same);
+        near.map(|found| found.at)
+    });
+    let wire = Udp::anywhere().unwrap();
+    let visit = Visit::new(Box::new(wire), found.unwrap(), guest(77, "Пушок"));
+    let mut friend = Seat::new(Link::Visit(visit), 77);
+    for _ in 0..600 {
+        host.play();
+        friend.play();
+        rest();
+        if friend.turns > 250 {
+            break;
+        }
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert!(agree(&host, &friend) >= 2);
+}
+
 /// Четверо играют, не присаживаясь. Числа отсюда — в ADR-041.
 #[test]
 fn four_players_need_a_few_kilobytes_a_second() {

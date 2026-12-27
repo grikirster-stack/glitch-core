@@ -375,6 +375,12 @@ impl App {
         std::mem::take(&mut self.quitting)
     }
 
+    /// Открыт ли мир, где вместе с игроком могут быть друзья: такой никого не ждёт.
+    pub fn has_friends(&self) -> bool {
+        let scene = self.scene.as_ref();
+        scene.is_some_and(|scene| scene.is_shared())
+    }
+
     /// Играют ли геймпадом: курсор мыши тогда не нужен.
     pub fn hides_mouse(&self) -> bool {
         self.device == Device::Gamepad

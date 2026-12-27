@@ -30,6 +30,7 @@ pub use wire::{own_address, parse, spell, Traffic, Udp, Wire};
 
 // `#[derive(State)]` ищет его в корне крейта.
 use mur_glitch_core::state;
+use std::hash::{BuildHasher, RandomState};
 
 /// По этим портам ищут игру: на одном устройстве миров может быть несколько. У версии на Godot порты
 /// другие, и вместе они не мешаются.
@@ -59,6 +60,11 @@ mod kind {
     pub const DEED: u8 = 1;
     pub const DIGEST: u8 = 2;
     pub const HELLO: u8 = 3;
+}
+
+/// Случайное число без чужих пакетов: им стандартная библиотека солит свои словари.
+fn lot() -> u32 {
+    RandomState::new().hash_one(()) as u32
 }
 
 /// Байты целиком, и ни одного лишнего.

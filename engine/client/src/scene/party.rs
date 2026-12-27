@@ -100,6 +100,11 @@ impl Scene {
         }
     }
 
+    /// Открыт ли этот мир друзьям, даже если пока никто не пришёл.
+    pub(crate) fn is_shared(&self) -> bool {
+        self.party.is_some()
+    }
+
     /// Чужой ли это мир. Его хранит хозяин.
     pub(crate) fn is_visiting(&self) -> bool {
         let party = self.party.as_ref();

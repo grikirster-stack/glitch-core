@@ -2179,6 +2179,10 @@ while let Some(next) = link.due() {
 ```
 
 Своего котика клиент рисует там, куда приведёт ещё не дошедший ввод: `world.foresee(link.ahead())`.
+Так и играют [в клиенте](client/README.md#играть-вместе), код — в
+[scene/party.rs](client/src/scene/party.rs).
+
+![Четыре котика в одном лагере](../docs/img/shots/rust_together.png)
 
 | | Сколько |
 |---|---|

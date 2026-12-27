@@ -223,9 +223,13 @@ impl Scene {
             start.available = start.workshop.is_file();
         }
         // С друзьями мир без хозяина не растёт: он закрывается вместе с игрой.
-        let alone = self.party.is_none();
+        let promise = if self.party.is_none() {
+            self.world.away_promise()
+        } else {
+            String::new()
+        };
         self.pause = Some(Pause {
-            promise: alone.then(|| self.world.away_promise()).unwrap_or_default(),
+            promise,
             ..Pause::default()
         });
         self.chirp(1.1);
