@@ -3906,6 +3906,11 @@ msgstr "Gölge geri çekildi. Savunma dayanıyor!"
 msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
 msgstr "Yakında gölge var! Ona tıkla — patiyle vur. Darbe (Q) onu sersemletir."
 
+#. конец кампании; игрок выучил этот сигнал в первой главе; кто ответил снизу — загадка всей игры, её не раскрываем
+#: scripts/campaign/first_flight.gd
+msgid "Тс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?"
+msgstr "Şşş… Duyuyor musun? Tık, tık, tı-ı-ık! Biri sana aşağıdan, karın altından cevap verdi. Ama üçü de sobada ısınıyor… Kim bu?"
+
 #: scripts/campaign/first_flight.gd
 msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
 msgstr "Aynaya sağ tıkla — döner. Kırmızı ışın lambaya ulaşmalı."
@@ -15438,8 +15443,8 @@ msgid "Время главы: %d:%02d"
 msgstr "Bölüm süresi: %d:%02d"
 
 #: scripts/main.gd
-msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
-msgstr "Bütün bölümler tamam! Sırada serbest oyun: menüde."
+msgid "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!"
+msgstr "Bütün bölümler tamam! Sırada serbest oyun: aşağıdan kim tıklıyor, öğren!"
 
 #: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
@@ -27318,6 +27323,11 @@ msgstr "Orada bir şey parlıyor"
 #: scripts/world/knock.gd
 msgid "Топливо для горелки"
 msgstr "Yakıcı için yakıt"
+
+#. Уголёк говорит это игроку, который в кампании спас его в Снегу; «Снег» — край, название
+#: scripts/world/knock.gd
+msgid "Точка, точка, тире — так я мигал тебе из Снега, помнишь? А этот стучит глубже, чем я спускался. Ровно, как сердце."
+msgstr "Nokta, nokta, çizgi — Kar'dan sana böyle göz kırpmıştım, hatırladın mı? Ama bu, indiğim yerden daha derinden tıklıyor. Düzenli, kalp gibi."
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd

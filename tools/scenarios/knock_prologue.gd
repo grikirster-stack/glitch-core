@@ -8,7 +8,8 @@ extends ScenarioBase
 ##  * с первого стука над терминалом лагеря, где про него написано, прыгает конверт; снизу ответили — Пушок и
 ##    карточка посылают туда, а глава открывается на листке; прочли — карточка молчит, а конверты прыгают над
 ##    остальными терминалами, пока в журнале нет всех глав;
-##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание;
+##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание; кто прошёл
+##    кампанию, того Уголёк узнаёт: стучат тем же сигналом, каким он сам мигал из Снега;
 ##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
 ##  * карточка ведёт дальше: посади → горелка → уголь → поверни → росток растёт → спроси в Мурграде;
 ##    зовёт раз в день, а сделал шаг — следующий сразу;
@@ -23,6 +24,9 @@ extends ScenarioBase
 const LINES_MAX: int = 140
 ## Чего пролог не говорит: ответ — в письмах Семёрки (ADR-039); и чем не пугает.
 const SECRETS: Array[String] = ["котён", "кошк", "луминар", "погиб", "страш", "злой", "злая"]
+
+## Последняя строка кампании подводит к этой же загадке (first_flight.gd, outro).
+const Flight = preload("res://scripts/campaign/first_flight.gd")
 
 var _seed0: int = 0
 
@@ -134,7 +138,8 @@ func _diary_at() -> Vector2i:
 
 func _texts() -> void:
 	var all: Array = [Knock.FIRST, Knock.AGAIN, Knock.REPLIED, Knock.PUSHOK_CALL, Knock.PUSHOK_REPLY,
-			Knock.PUSHOK_DIARY, Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD, Knock.LAMP_SEEN]
+			Knock.PUSHOK_DIARY, Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD, Knock.LAMP_SEEN,
+			Knock.SCOUT_SAVED, Flight.ANSWER_BELOW]
 	all.append_array(Knock.THEORIES)
 	var long: Array = []
 	var told: Array = []
@@ -301,7 +306,19 @@ func _answer() -> void:
 
 # ---------------------------------------------------------------- ВЕРСИИ ЖИТЕЛЕЙ
 
+## Какие главы кампании прошёл игрок; ответ — что было. Профиль у сценариев одного процесса общий.
+func _flown(chapters: PackedStringArray) -> PackedStringArray:
+	var was: PackedStringArray = Profile.load_or_create().campaign_done
+	Profile.done_memory = PackedStringArray()
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, Profile.default_path())
+	cfg.set_value("campaign", "done", chapters)
+	Profile.store(cfg, Profile.default_path())
+	return was
+
+
 func _theories() -> void:
+	var chapters: PackedStringArray = _flown(PackedStringArray())
 	UI.hud.clear_notes()
 	# Рыжику принесли, что он просил: сначала задание, версия — следующим разговором.
 	var smith: Dictionary = Village.quest(Village.SMITH, 0)
@@ -321,6 +338,13 @@ func _theories() -> void:
 			" | ".join(PackedStringArray(wrong)))
 	ok("счёт версий в ленте, после шестой — «а кто же прав?»", note_has("Версий собрано: 5 из 6")
 			and note_has("А кто же прав?"), " | ".join(PackedStringArray(note_texts())))
+	# Кампанию прошли: в последней главе нашли Уголька, и он это помнит. Счёт версий от этого не меняется.
+	_flown(PackedStringArray(["post_snow"]))
+	Game.knock.told &= ~(1 << Village.SCOUT)
+	var saved: String = Game.village_talk(player, Village.SCOUT)
+	ok("кто прошёл кампанию, того Уголёк узнаёт: «так я мигал тебе из Снега»", saved == Knock.SCOUT_SAVED
+			and Game.knock.told_count() == Village.count(), saved)
+	_flown(chapters)
 
 
 # ---------------------------------------------------------------- УТРО

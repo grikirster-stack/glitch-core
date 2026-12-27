@@ -3904,6 +3904,11 @@ msgstr "Bayangan mundur. Pertahanan kuat!"
 msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
 msgstr "Ada bayangan dekat! Klik bayangannya untuk mencakar. Denyut (Q): ia jadi linglung."
 
+#. конец кампании; игрок выучил этот сигнал в первой главе; кто ответил снизу — загадка всей игры, её не раскрываем
+#: scripts/campaign/first_flight.gd
+msgid "Тс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?"
+msgstr "Ssst… Dengar? Tuk, tuk, tu-u-uk! Ada yang menjawabmu dari bawah salju. Padahal ketiganya sedang menghangatkan diri di tungku… Siapa itu, ya?"
+
 #: scripts/campaign/first_flight.gd
 msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
 msgstr "Klik kanan cermin untuk memutarnya. Sinar merah harus sampai ke lampu."
@@ -15421,8 +15426,8 @@ msgid "Время главы: %d:%02d"
 msgstr "Waktu bab: %d:%02d"
 
 #: scripts/main.gd
-msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
-msgstr "Semua bab selesai! Selanjutnya — permainan bebas: ada di menu."
+msgid "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!"
+msgstr "Semua bab selesai! Selanjutnya — permainan bebas: cari tahu siapa yang mengetuk dari bawah!"
 
 #: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
@@ -27295,6 +27300,11 @@ msgstr "Ada yang bersinar di sana"
 #: scripts/world/knock.gd
 msgid "Топливо для горелки"
 msgstr "Bahan bakar untuk pembakar"
+
+#. Уголёк говорит это игроку, который в кампании спас его в Снегу; «Снег» — край, название
+#: scripts/world/knock.gd
+msgid "Точка, точка, тире — так я мигал тебе из Снега, помнишь? А этот стучит глубже, чем я спускался. Ровно, как сердце."
+msgstr "Titik, titik, garis — begitu aku berkedip padamu dari Salju, ingat? Tapi yang ini mengetuk lebih dalam dari tempatku turun. Teratur, seperti jantung."
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd

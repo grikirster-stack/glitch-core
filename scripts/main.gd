@@ -540,6 +540,8 @@ func _show_mission_end() -> void:
 		end_screen.star_marks = m.star_marks()
 		end_screen.star_par = float(m.par_sec)
 		end_screen.star_record = bool(m.get("star_record"))
+		if m.id == "post_snow":
+			get_tree().create_timer(KNOCK_AFTER_STARS).timeout.connect(_knock_below)
 
 
 func _on_state_changed(s: int) -> void:
@@ -552,6 +554,23 @@ func _on_state_changed(s: int) -> void:
 		end_screen.show_end(EndScreen.REST_TITLE, Lore.epitaph(), EndScreen.REST_COLOR, _stats())
 
 
+## Последняя глава пройдена, звёзды упали — и снизу отвечают тем же сигналом, который игрок только
+## что послал с маяка: с этого стука начинается история свободной игры (docs/adr/0039-answer-me.md).
+## Слова об этом — в итоге главы (first_flight.gd, ANSWER_BELOW).
+const KNOCK_AFTER_STARS: float = 1.8
+
+
+func _knock_below() -> void:
+	if not Game.in_mission() or Net.no_view or not is_instance_valid(player):
+		return
+	var cell: Vector2i = World.world_to_cell(player.global_position)
+	var ground: int = World.surface[clampi(cell.x, 0, World.W - 1)] - 1
+	# Глава кончается на площадке маяка, в семи клетках над снегом: свет из глубины ушёл бы за край
+	# экрана. Чем выше стоит котик, тем ближе к снегу толкается свет.
+	var depth: int = maxi(1, KnockFx.UNDER - maxi(0, ground - cell.y))
+	KnockFx.below(World.cell_to_world(Vector2i(cell.x, maxi(cell.y, ground))), Callable(), depth)
+
+
 ## «Остаться на планете» — после последней главы «Первого рейса»: мир тот же, новой цели нет.
 func _stay_on_planet() -> void:
 	if Game.state != Game.State.WON or not Game.first_flight() or Game.mission.id != "post_snow" \
@@ -561,7 +580,7 @@ func _stay_on_planet() -> void:
 	end_screen.hide_end()
 	# Целей у главы больше нет: говорим, что дальше, — теми же словами, что главное меню (#1572).
 	# Карточка «Сейчас» с этого мига ведёт туда же (HUD.after_flight).
-	Game.notify("Все главы пройдены! Дальше — свободная игра: она в меню.", Color(0.75, 1.0, 0.8))
+	Game.notify("Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!", Color(0.75, 1.0, 0.8))
 
 
 func _stats() -> Array:

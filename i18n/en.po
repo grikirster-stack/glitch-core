@@ -3906,6 +3906,11 @@ msgstr "The shadow backed off. The defense holds!"
 msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
 msgstr "A shadow is near! Click on it to swat it. Pulse (Q) will stun it."
 
+#. конец кампании; игрок выучил этот сигнал в первой главе; кто ответил снизу — загадка всей игры, её не раскрываем
+#: scripts/campaign/first_flight.gd
+msgid "Тс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?"
+msgstr "Shh… Hear that? Tap, tap, ta-a-ap! Someone answered you from below, from under the snow. But all three are warming up by the stove… So who is it?"
+
 #: scripts/campaign/first_flight.gd
 msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
 msgstr "Right-click the mirror to turn it. The red beam must reach the lamp."
@@ -15438,8 +15443,8 @@ msgid "Время главы: %d:%02d"
 msgstr "Chapter time: %d:%02d"
 
 #: scripts/main.gd
-msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
-msgstr "All chapters complete! Next up — free play: it's in the menu."
+msgid "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!"
+msgstr "All chapters complete! Next up — free play: find out who's knocking from below!"
 
 #: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
@@ -27318,6 +27323,11 @@ msgstr "Something is glowing there"
 #: scripts/world/knock.gd
 msgid "Топливо для горелки"
 msgstr "Fuel for the burner"
+
+#. Уголёк говорит это игроку, который в кампании спас его в Снегу; «Снег» — край, название
+#: scripts/world/knock.gd
+msgid "Точка, точка, тире — так я мигал тебе из Снега, помнишь? А этот стучит глубже, чем я спускался. Ровно, как сердце."
+msgstr "Dot, dot, dash — that's how I blinked to you from Snow, remember? But this one knocks deeper than I ever went. Steady, like a heart."
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
