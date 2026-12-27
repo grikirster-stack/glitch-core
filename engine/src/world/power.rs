@@ -726,9 +726,13 @@ impl GameWorld {
     pub(super) fn receive_light(&mut self) {
         for i in 0..self.buildings.len() {
             let building = &mut self.buildings[i];
+            let is_soiled = self.splash.is_on(building.cell);
             match (&mut building.work, &self.beams.placed()[i].device) {
-                (Work::Lamp(color, light), Device::Eye(seen)) if *color != seen.last => {
-                    *color = seen.last;
+                // Под кляксой лампа не горит.
+                (Work::Lamp(color, light), Device::Eye(seen))
+                    if *color != if is_soiled { 0 } else { seen.last } =>
+                {
+                    *color = if is_soiled { 0 } else { seen.last };
                     if let Some(old) = light.take() {
                         self.lights.remove(old);
                     }

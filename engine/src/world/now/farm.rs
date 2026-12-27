@@ -2,7 +2,7 @@
 //! дальше, как нанять первого работника и на что потратить рыбок. Об одном карточка говорит не дольше
 //! [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело сдвинулось — счёт времени заново.
 //!
-//! Памятник, ярмарка соседей, схемы и история придут сюда со своими системами.
+//! Ярмарка соседей, схемы и история придут сюда со своими системами.
 
 mod build;
 mod pond;
@@ -28,11 +28,13 @@ use core::mem::{replace, take};
 
 /// Столько секунд карточка ведёт к одному шагу, если он стоит на месте.
 const KEEP: f64 = 300.0;
-/// На учёбу и к прилавку зовут и того, кто занят: через столько секунд, как нашёлся повод, и на столько
+/// На учёбу, к прилавку и к памятнику зовут и того, кто занят: через столько секунд и на столько
 /// же. Глубже стольких клеток не зовут.
 const WAITS: f64 = 60.0;
 const CALLS: f64 = 60.0;
 const DEEP: i32 = 6;
+/// Сколько раз с загрузки мира можно звать к памятнику вне очереди.
+const STATUE_TIMES: u8 = 3;
 /// Встречать ниндзя у рабочего места зовут не больше стольких вечеров, а ночью — пока он не дальше
 /// стольких точек.
 const EVENINGS: u32 = 3;
@@ -53,6 +55,7 @@ enum Call {
     School,
     /// Прилавок не видит урожая: перенести его.
     Shop,
+    Statue,
 }
 
 /// Чего не хватает и где.
@@ -106,6 +109,8 @@ pub(super) struct Memory {
     /// В какой день звали в прошлый раз.
     school: Option<i64>,
     shop: Option<i64>,
+    statue: Option<i64>,
+    statue_calls: u8,
     /// Где лежит урожай, которого не видит прилавок, и снят ли прилавок.
     crops: Option<Vec2>,
     is_taken: bool,
@@ -278,7 +283,8 @@ impl Memory {
         if let Some(call) = self.call {
             let shown = |since| (0.0..CALLS).contains(&(now - since));
             let is_shown = self.since.is_some_and(shown);
-            if is_shown && bound {
+            // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены.
+            if is_shown && bound && (call != Call::Statue || world.statue_step(false).is_some()) {
                 return None;
             }
             let step = is_shown.then(|| self.call_step(world, call)).flatten();
@@ -307,6 +313,10 @@ impl Memory {
         match call {
             Call::School => self.school = Some(day),
             Call::Shop => self.shop = Some(day),
+            Call::Statue => {
+                self.statue = Some(day);
+                self.statue_calls += 1;
+            }
         }
         let step = self.call_step(world, call)?;
         self.done = step.done;
@@ -319,6 +329,11 @@ impl Memory {
             Some(Call::Shop)
         } else if self.school != day && world.school_step().is_some() {
             Some(Call::School)
+        } else if self.statue != day
+            && self.statue_calls < STATUE_TIMES
+            && world.statue_step(true).is_some()
+        {
+            Some(Call::Statue)
         } else {
             None
         }
@@ -328,6 +343,7 @@ impl Memory {
         match call {
             Call::School => world.school_step(),
             Call::Shop => self.shop_step(world),
+            Call::Statue => world.statue_step(false),
         }
     }
 

@@ -273,6 +273,15 @@ func _check_far_paper() -> void:
 			"«%s», ещё %.1f с, в очереди %d" % [paper.title, paper.left, _marks._sheets.size()])
 	player.house = null
 	cabin.free()
+	var screen: Rect2 = Rect2(Vector2.ZERO, UI.hud.size)
+	var outside: Array = []
+	for x in range(0, int(screen.size.x) + 1, 20):
+		for y in range(40, int(screen.size.y), 40):
+			var place: Rect2 = paper.fit(UI.hud, Vector2(x, y))
+			if not screen.encloses(place):
+				outside.append([Vector2i(x, y), place])
+	ok("где бы ни стоял терминал на экране, листок весь на экране", outside.is_empty() and screen.has_area(),
+			"%d мест, первое %s" % [outside.size(), str(outside.slice(0, 1))])
 	Game.players.erase(friend)
 	friend.free()
 	player.global_position = here

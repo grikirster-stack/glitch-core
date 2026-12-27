@@ -10,7 +10,7 @@ use crate::{
     beams::{Device, BLUE, GREEN, RED},
     body::{cell_of, center},
     canvas::Rect,
-    catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
+    catalog::{balance::EMBER_FUEL_MAX, Bucket, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
     room::Thing,
@@ -395,10 +395,14 @@ impl GameWorld {
         let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
         let held = self.catalog.item(self.bag.selected_stack().item).place;
         let pylon = building.is_some_and(|i| self.buildings[i].kind == Kind::Pylon);
-        // Вещь в лапе сама знает, что с ней делать: звёздочку бросают, гондолу вешают.
+        // Вещь в лапе сама знает, что с ней делать: звёздочку бросают, гондолу вешают, ведром
+        // черпают воду и смывают кляксу.
+        let water = Tile(self.cells.tile(cell.x, cell.y)) == Tile::WATER;
         let own = match held {
             Place::Throw(_) => placing,
             Place::Gondola => placing && pylon,
+            Place::Bucket(Bucket::Water) if self.can_rinse(cell) => placing,
+            Place::Bucket(_) | Place::Flask => placing && water,
             _ => false,
         };
         if turns && (placing || mirror) {

@@ -69,6 +69,15 @@ impl Vec2 {
         Self::new(cos(angle), sin(angle))
     }
 
+    /// Повернуть вокруг начала координат, `Vector2.rotated`.
+    pub fn rotated(self, angle: f64) -> Self {
+        let Self { x: cos, y: sin } = Self::from_angle(angle);
+        Self {
+            x: self.x * cos - self.y * sin,
+            y: self.x * sin + self.y * cos,
+        }
+    }
+
     /// Направление длиной в единицу. У нулевого вектора его нет.
     pub fn normalized(self) -> Self {
         let length = self.span();

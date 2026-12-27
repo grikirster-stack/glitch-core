@@ -202,18 +202,27 @@ func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
 	_count += 1
 
 
-## Выпуклый многоугольник треугольниками от первого угла: так же его делит ядро.
+## Многоугольник треугольниками, как его делит ядро: выпуклый — от первого угла, звезду — от начала координат.
 func _fan(points: Array, color: Color) -> void:
 	var size := points.size()
 	var turns := range(size).map(func(i: int) -> float:
 		return (points[(i + 1) % size] - points[i]).cross(points[(i + 2) % size] - points[(i + 1) % size]))
-	assert(turns.min() >= 0.0 or turns.max() <= 0.0, "Вогнутый многоугольник запись не умеет")
-	for last in range(2, size):
-		_commands.put_u8(TRIANGLE)
-		for i: int in [0, last - 1, last]:
-			_point(_turn * (_origin + points[i]))
-		_color(color)
-		_count += 1
+	if turns.min() >= 0.0 or turns.max() <= 0.0:
+		for last in range(2, size):
+			_triangle([points[0], points[last - 1], points[last]], color)
+		return
+	for i in size:
+		var next: Vector2 = points[(i + 1) % size]
+		assert(points[i].cross(next) > 0.0, "Такой многоугольник запись не умеет")
+		_triangle([Vector2.ZERO, points[i], next], color)
+
+
+func _triangle(corners: Array, color: Color) -> void:
+	_commands.put_u8(TRIANGLE)
+	for corner: Vector2 in corners:
+		_point(_turn * (_origin + corner * _zoom))
+	_color(color)
+	_count += 1
 
 
 ## Строк ядро пока не рисует: своего шрифта у него нет.
@@ -236,12 +245,13 @@ func draw_set_transform(position: Vector2, rotation := 0.0, scale := Vector2.ONE
 	_origin = position
 	_zoom = scale
 	_turn = Transform2D.IDENTITY
-	if is_equal_approx(rotation, _quarter * PI * 0.5) and absi(_quarter) < 2:
+	var straight := is_equal_approx(rotation, _quarter * PI * 0.5) and absi(_quarter) < 2
+	if straight and (_quarter == 0 or scale == Vector2.ONE):
 		return
-	assert(scale == Vector2.ONE, "Поворот с растяжением запись ещё не умеет")
 	_quarter = 0
 	_origin = Vector2.ZERO
-	_turn = Transform2D(rotation, position)
+	_zoom = Vector2.ONE
+	_turn = Transform2D(rotation, scale, 0.0, position)   # сначала растянуть, потом повернуть
 
 
 func draw_set_transform_matrix(xf: Transform2D) -> void:
@@ -252,7 +262,6 @@ func draw_set_transform_matrix(xf: Transform2D) -> void:
 func _moved(rect: Rect2) -> Rect2:
 	if _quarter == 0:
 		return Rect2(_origin + rect.position * _zoom, rect.size * _zoom).abs()
-	assert(_zoom == Vector2.ONE, "Поворот с растяжением запись ещё не умеет")
 	var at := Vector2(-rect.end.y, rect.position.x) if _quarter > 0 else Vector2(rect.position.y, -rect.end.x)
 	return Rect2(_origin + at, Vector2(rect.size.y, rect.size.x))
 

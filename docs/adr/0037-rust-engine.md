@@ -186,7 +186,6 @@ Rust позволяет явно управлять размещением и в
 | Ящик просьб и поручение дня | `machines/request_box`, `world/daily_task` | 832 |
 | Облики и смеси зелий | `player.gd`, `entities/potion_mix`, `mix_sneeze`, `npc_spell`, `water_flask` | 830 |
 | Двор у Большого дерева | `entities/yard_*`, `world/pond_practice` | 654 |
-| «Плюх» птички | `entities/bird_splash` | 617 |
 | Снег на экране, глитч и «Меньше глитча и мерцания» | `ui/snow_fx`, `ui/glitch_fx`, `ui/glitch_calm` | 615 |
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира, оплата проката гостями и общий счётчик гостей у памятника | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |

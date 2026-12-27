@@ -33,6 +33,8 @@ pub struct Pail {
     robbed: (i32, i64),
     /// В какую смену тень таскала рыбок из-под замка: утром игра скажет, что он помог.
     held: i64,
+    /// В какую смену птичке сказали о «Плюхе».
+    told: i64,
 }
 
 /// Клетки, до которых от копилки можно дойти за столько шагов.
@@ -90,6 +92,7 @@ impl Pail {
             nick: nick_of(saved),
             robbed,
             held: -1,
+            told: -1,
         }
     }
 
@@ -430,7 +433,7 @@ impl GameWorld {
             return false;
         }
         let (day, locked) = (self.clock.day, self.is_pail_locked(i));
-        let cell = self.buildings[i].cell;
+        let (cell, is_bird) = (self.buildings[i].cell, self.hero.is_bird());
         let Some(pail) = self.pail_mut(i) else {
             return false;
         };
@@ -439,15 +442,22 @@ impl GameWorld {
         if locked {
             pail.held = day;
         }
+        // Птичкой хозяин мог стать и после первой кражи: ей говорим своё, раз за ночь.
+        let is_news = robbed == 0 || is_bird && pail.told != day;
+        if is_bird && is_news {
+            pail.told = day;
+        }
         pail.take(1);
         self.note_fish(Some(SELF), household::LOST, 1);
         self.hear_at(cell, Sound::Pickup, -10., 0.6);
-        if robbed == 0 {
-            self.said.push(
+        if is_news {
+            let words = if is_bird {
+                "Тень таскает рыбки из копилки! Плюхни на неё сверху — и она их бросит."
+            } else {
                 "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном \
                  сторожа, — и она их бросит."
-                    .to_owned(),
-            );
+            };
+            self.said.push(words.to_owned());
         }
         true
     }

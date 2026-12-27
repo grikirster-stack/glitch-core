@@ -68,6 +68,7 @@ impl Yard {
             turns: &|_, _| false,
             guarded: &|x, y| (x, y) == guarded,
             vent: &|_, _| false,
+            soiled: &|_, _| false,
         };
         let traits = Traits::default();
         let (hero, bag) = (&mut self.hero, &mut self.bag);

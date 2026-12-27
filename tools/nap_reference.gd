@@ -1,9 +1,9 @@
 extends SceneTree
 ## Эталон рисунка котика целиком для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и «z Z» спящего,
 ## санки, лыжи и доска под лапами, наклон на горке и крыше, сальто, элитры за спиной, сложенные и раскрытые, сачок
-## в лапе и пёрышко над головой. За котиками — ночные птицы всех краёв. Код — тот же, что рисует игру: куски
-## scripts/entities/player.gd, вокруг которых стоят заглушки, и scripts/entities/bird.gd. Сверяет
-## engine/examples/verify_nap.rs.
+## в лапе и пёрышко над головой. За котиками — ночные птицы всех краёв, а за ними капли и кляксы «Плюха». Код —
+## тот же, что рисует игру: куски scripts/entities/player.gd, вокруг которых стоят заглушки, и
+## scripts/entities/bird.gd, bird_splash.gd. Сверяет engine/examples/verify_nap.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/nap_reference.gd --quit-after 2
 
@@ -11,6 +11,7 @@ const SEED := 31337
 const OUTPUT := "res://engine/target/nap.bin"
 const COUNT := 6000
 const BIRDS := 2000
+const BLOTS := 1000
 const PLAYER := "res://scripts/entities/player.gd"
 ## Рисунок ложится сюда, и от всего котика остаётся только то, что нужно лежащему и лыжнику.
 const STUB := """extends Node2D
@@ -132,8 +133,9 @@ func _run() -> void:
 		canvas.end_list()
 	sleeper.free()
 	_draw_birds(Recorder, canvas, avatar, biomes)
+	_draw_blots(Recorder, canvas)
 	var ok: bool = canvas.save(OUTPUT)
-	print("Котик со всем, что при нём, — %d рисунков, птиц %d" % [COUNT, BIRDS])
+	print("Котик со всем, что при нём, — %d рисунков, птиц %d, клякс %d" % [COUNT, BIRDS, BLOTS])
 	quit(0 if ok else 1)
 
 
@@ -168,6 +170,42 @@ func _draw_birds(Recorder: GDScript, canvas: RefCounted, avatar: GDScript, biome
 		canvas.out.put_float(at.y)
 		bird.paint(canvas, style, flap, facing, hurt, swoop, zoom, at)
 		canvas.end_list()
+
+
+## Капля и клякса рядом: на земле, на стене, на скате и на котике, свежая и та, что вот-вот высохнет.
+func _draw_blots(Recorder: GDScript, canvas: RefCounted) -> void:
+	var script: GDScript = Recorder.open_node("res://scripts/entities/bird_splash.gd", {"PixelCanvas.can_draw()": "true"})
+	var splash: Node2D = script.new()
+	var cat := Node2D.new()
+	root.add_child(splash)
+	root.add_child(cat)
+	canvas.out.put_u16(BLOTS)
+	for i in BLOTS:
+		var drop: RefCounted = script.Drop.new()
+		drop.at = Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
+		var mark: RefCounted = script.Mark.new()
+		mark.attached = rng.randf() < 0.5
+		mark.target = cat
+		mark.at = Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
+		mark.local_at = mark.at
+		mark.splat_at = mark.at + Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+		mark.angle = [0.0, 0.0, PI * 0.5, PI * 0.25, -PI * 0.25, rng.randf_range(-1.2, 1.2)][rng.randi_range(0, 5)]
+		mark.size = [1.0, 0.66, 0.80][rng.randi_range(0, 2)]
+		mark.pattern = rng.randi_range(0, 400)
+		mark.age = [rng.randf_range(0.0, 0.4), rng.randf_range(0.4, 56.0), rng.randf_range(56.0, 60.0)][rng.randi_range(0, 2)]
+		canvas.out.put_u8(int(mark.attached))
+		canvas.out.put_u16(mark.pattern)
+		for value: float in [mark.angle, mark.size, mark.age]:
+			canvas.out.put_double(value)
+		for point: Vector2 in [drop.at, mark.at, mark.splat_at]:
+			canvas.out.put_float(point.x)
+			canvas.out.put_float(point.y)
+		splash.drops.assign([drop])
+		splash.marks.assign([mark])
+		splash._draw()
+		canvas.end_list()
+	splash.free()
+	cat.free()
 
 
 ## Где котик стоит и на чём едет.

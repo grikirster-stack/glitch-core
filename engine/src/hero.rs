@@ -229,6 +229,9 @@ pub struct Hero {
     pub bird: f64,
     /// Перо погасло в небе: до земли котик опускается на пёрышке.
     pub floats: bool,
+    /// Через сколько секунд птичка снова уронит каплю и сколько ещё поджата после прошлой.
+    pub reload: f64,
+    pub tuck: f64,
     /// Планирует на элитрах. После загрузки они сложены.
     pub glide: Option<Glide>,
     /// Лезет по стене или держится за лиану.
@@ -300,6 +303,8 @@ impl Hero {
             flying: false,
             bird: 0.,
             floats: false,
+            reload: 0.,
+            tuck: 0.,
             glide: None,
             climbing: false,
             on_liana: false,
@@ -394,6 +399,8 @@ impl Hero {
             &mut self.stun,
             &mut self.claws,
             &mut self.pulse,
+            &mut self.reload,
+            &mut self.tuck,
         ] {
             *timer = (*timer - dt).max(0.);
         }

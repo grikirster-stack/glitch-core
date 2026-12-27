@@ -282,6 +282,7 @@ impl GameWorld {
         let mut drop = Drop::new(Stack::new(first.item, 1), self.hero.position);
         drop.velocity = self.drops.leap();
         (drop.keeps, drop.delay) = (true, SACK_DELAY);
+        self.drops.enroll(&mut drop);
         self.loot.push(Loot {
             drop,
             bag,

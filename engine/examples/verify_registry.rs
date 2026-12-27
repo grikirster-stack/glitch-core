@@ -251,6 +251,7 @@ fn press(world: &mut GameWorld, place: Cell) -> Vec<String> {
         turns: &|x, y| at(x, y).is_some_and(|building| building.turns()),
         guarded: &|_, _| false,
         vent: &|_, _| false,
+        soiled: &|_, _| false,
     };
     let (hero, bag) = (&mut world.hero, &mut world.bag);
     paws.step(&mut land, hero, bag, &Traits::default(), hands, STEP);
