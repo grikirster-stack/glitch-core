@@ -1,13 +1,15 @@
 //! Ввод мастерской. Пока палец рисует, второй может отменить начало
 //! мазка и превратить жест в щипок.
-use super::{screen, toolbar::Command, Canvas, Device, Editor, Scene, MIDDLE, SECOND};
+use super::{
+    screen, toolbar::Command, words::blast, Canvas, Device, Editor, Scene, MIDDLE, SECOND,
+};
 use mur_glitch_core::{
     body::TILE,
     catalog::{Item, Machine},
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
     sparks::Sparks,
-    world::GameWorld,
+    world::{GameWorld, Reply},
     worldgen::Cell,
 };
 
@@ -157,8 +159,10 @@ impl Scene {
             _ if chest => (),
             Machine::Lever => self.world.flip(i),
             Machine::Button => self.world.press(i),
+            Machine::Dynamite => self.tend_charge(i),
             _ => return false,
         }
+        let e = self.editor.as_mut().unwrap();
         e.end_stroke(&self.world);
         e.dirty = true;
         if chest {
@@ -166,6 +170,15 @@ impl Scene {
             self.open_window(Some(cell));
         }
         true
+    }
+
+    /// Щелчок зажигает фитиль, второй его тушит.
+    fn tend_charge(&mut self, i: usize) {
+        match self.world.tend_fuse(i) {
+            Some(Reply::Fused(_)) => self.say(&blast::burning()),
+            Some(Reply::Snuffed(_)) => self.say(blast::SNUFFED),
+            _ => (),
+        }
     }
 
     fn apply_brush(&mut self, at: Vec2) {

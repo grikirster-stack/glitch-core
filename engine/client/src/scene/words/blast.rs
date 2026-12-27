@@ -38,6 +38,11 @@ pub(in crate::scene) fn lit() -> String {
     format!("Фитиль горит! Отбеги: взрыв через {DYNAMITE_FUSE} с")
 }
 
+/// Под редактором отбегать некому.
+pub(in crate::scene) fn burning() -> String {
+    format!("Фитиль горит! Взрыв через {DYNAMITE_FUSE} с")
+}
+
 pub(in crate::scene) fn refusal(haven: Haven) -> &'static str {
     match haven {
         Haven::Homes => "Здесь взрывать нельзя: рядом дома котиков",

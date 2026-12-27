@@ -275,7 +275,7 @@ impl Pen<'_> {
             }
             (_, Work::FlowerLamp(lamp), _) => self.flower_lamp(Glow::of(lamp.petal), true),
             (_, Work::Charge(charge), _) => {
-                self.dynamite(Some(charge.fuse).filter(|_| charge.burns()));
+                self.dynamite(charge.burns().then_some(charge.fuse));
             }
             (Machine::AtomBomb, ..) => {
                 self.atom_bomb(saved.get("fuse").and_then(Variant::as_float));

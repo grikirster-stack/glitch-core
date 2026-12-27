@@ -98,10 +98,17 @@ impl Draft {
                     camp: false,
                     saved: None,
                 });
-                if fresh && kind == Machine::LightBud {
-                    self.deny(
-                        "Посажено! Направь на росток луч: какого цвета луч — такого будет цветок.",
-                    );
+                let words = match kind {
+                    Machine::LightBud => {
+                        "Посажено! Направь на росток луч: какого цвета луч — такого будет цветок."
+                    }
+                    Machine::Dynamite => {
+                        "Заряд стоит. Нажми на него — загорится фитиль. Взрыв можно отменить."
+                    }
+                    _ => return true,
+                };
+                if fresh {
+                    self.deny(words);
                 }
                 true
             }
@@ -119,6 +126,9 @@ impl Step {
     /// Проверяем весь ряд до первого изменения: после прогулки на месте
     /// сундука может стоять чужая постройка. Её нельзя ни снимать, ни замещать.
     pub(super) fn fits(&self, world: &GameWorld, undo: bool) -> bool {
+        if let Some(blast) = &self.blast {
+            return blast.fits(world);
+        }
         if let Some(turn) = &self.turn {
             return world.building_at(turn.cell).is_some_and(|i| {
                 let b = &world.buildings[i];

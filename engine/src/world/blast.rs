@@ -192,6 +192,30 @@ impl GameWorld {
         self.charge_at(i).is_some_and(Charge::burns)
     }
 
+    /// Номера построек с зарядом.
+    pub(crate) fn charges(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.buildings.len()).filter(|&i| self.charge_at(i).is_some())
+    }
+
+    /// Догорит ли на следующем шаге хоть один фитиль.
+    pub(crate) fn blast_is_near(&self) -> bool {
+        let ends = |charge: &Charge| charge.burns() && charge.fuse <= STEP;
+        self.charges().any(|i| self.charge_at(i).is_some_and(ends))
+    }
+
+    pub(crate) fn cool_charge(&mut self, i: usize) {
+        if let Some(charge) = self.charge_at_mut(i) {
+            charge.snuff();
+        }
+    }
+
+    /// Запись заряда с погашенным фитилём.
+    pub(crate) fn cold_charge(&self, i: usize) -> Variant {
+        let mut saved = self.buildings[i].save(&self.beams.placed()[i], self.clock.day);
+        Charge::default().save(&mut saved);
+        saved
+    }
+
     /// Рядом с чем взорвался бы заряд такого радиуса. В мастерской взрывать можно везде.
     pub(super) fn haven(&self, at: Cell, radius: i32) -> Option<Haven> {
         if self.is_workshop() {
@@ -215,7 +239,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ФИТИЛЬ
 
     /// Клавиша E: поджечь фитиль, а горящий потушить.
-    pub(super) fn tend_fuse(&mut self, i: usize) -> Option<Reply> {
+    pub fn tend_fuse(&mut self, i: usize) -> Option<Reply> {
         let cell = self.buildings[i].cell;
         if self.is_fused(i) {
             self.charge_at_mut(i)?.snuff();
