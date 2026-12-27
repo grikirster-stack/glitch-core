@@ -536,6 +536,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
         self.draw_critters(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        let mut screens = None;
         for &i in &built {
             let (cell, at) = place(i);
             sketch.move_to(at);
@@ -553,7 +554,12 @@ impl Scene {
             // «Меньше глитча»: искра фитиля горит ровно.
             let steady = self.less_glitch && world.charge_at(i).is_some();
             let time = if steady { 0. } else { time };
-            Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+            Pen::new(&mut sketch, cell, time).building_on(
+                world,
+                i,
+                &self.gallery.album,
+                &mut screens,
+            );
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }

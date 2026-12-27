@@ -137,7 +137,7 @@ impl Scene {
                 Close => "×",
                 Draw(false) => "Буквы",
                 Draw(true) => "Точки",
-                Paint => "Всё этим цветом",
+                Paint => "Цвет табло",
                 Clear => "Стереть всё",
                 Alphabet if layout.abc == 0 => "Буквы: АБВ",
                 Alphabet => "Буквы: ABC",
@@ -166,12 +166,8 @@ impl Scene {
                     continue;
                 }
             };
-            let size = if text::width(title, 2) <= width - 10 {
-                2
-            } else {
-                1
-            };
-            center(c, area, title, size, TEXT);
+            debug_assert!(text::width(title, 2) <= width - 10);
+            center(c, area, title, 2, TEXT);
         }
         let hint = if panel.note > 0. {
             "Знака нет. Нарисуй его точками."
