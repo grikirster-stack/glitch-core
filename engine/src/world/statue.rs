@@ -98,7 +98,7 @@ impl Statue {
         }
     }
 
-    pub(super) fn tick(&mut self, dt: f64, look: u16) {
+    pub(super) fn tick(&mut self, dt: f64, look: Option<u16>) {
         self.cool = (self.cool - dt).max(0.);
         self.rub_wait = (self.rub_wait - dt).max(0.);
         self.flash = (self.flash - dt).max(0.);
@@ -106,7 +106,7 @@ impl Statue {
         if self.look_wait <= 0. {
             self.look_wait = LOOK_SEC;
             if self.level > 0 && self.mine() {
-                self.look = look;
+                self.look = look.unwrap_or(self.look);
             }
         }
     }
@@ -204,7 +204,7 @@ impl GameWorld {
             s.paid += need;
         }
         s.level += 1;
-        s.look = self.statue_look;
+        s.look = self.statue_look.unwrap_or(s.look);
         s.cool = COOL_SEC;
         s.flash = 0.4;
         let level = s.level;

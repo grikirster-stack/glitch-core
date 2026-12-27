@@ -485,7 +485,8 @@ impl GameWorld {
                 _ => {}
             }
             let mut work = core::mem::take(&mut self.buildings[i].work);
-            if work != Work::Idle {
+            // CatStatue остужает металл в _process. Счётчик работы станка при этом стоит.
+            if !matches!(work, Work::Idle | Work::Statue(_)) {
                 self.buildings[i].work_time += STEP;
             }
             match &mut work {

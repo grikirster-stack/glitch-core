@@ -391,8 +391,8 @@ pub struct GameWorld {
     chopped: i64,
     /// Кто сажает.
     pub sower: Sower,
-    /// Вид котика для отливки и переодевания его памятников.
-    pub statue_look: u16,
+    /// Пока профиль не подключён, памятник сохраняет окрас из файла мира.
+    pub statue_look: Option<u16>,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -669,7 +669,7 @@ impl GameWorld {
             chopping: None,
             chopped: 0,
             sower: Sower::default(),
-            statue_look: 0x0240,
+            statue_look: None,
             tended: None,
             ores: Ores::default(),
             regrowth: None,

@@ -10259,6 +10259,7 @@ msgid "{kitten} хочет домой — {owner} ждёт его у своег�
 msgstr "{kitten} ingin pulang — {owner} menunggunya di depan rumah"
 
 #: scripts/entities/kitten.gd
+#: scripts/ui/meeting_place.gd
 msgid "Котёнок"
 msgstr "Anak kucing"
 
@@ -16267,6 +16268,10 @@ msgid "К карте"
 msgstr "Ke peta"
 
 #: scripts/ui/answer_sky.gd
+msgid "Лететь"
+msgstr "Terbang"
+
+#: scripts/ui/answer_sky.gd
 msgid "Ответить"
 msgstr "Jawab"
 
@@ -21874,6 +21879,85 @@ msgstr "▶  Main: bab %d"
 #: scripts/ui/main_menu.gd
 msgid "▶  Новый мир"
 msgstr "▶  Dunia baru"
+
+#: scripts/ui/meeting_place.gd
+msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
+msgstr "Hutannya kelihatan! Tujuh cahaya kecil… Wah, ada ekornya!"
+
+#: scripts/ui/meeting_place.gd
+msgid "К грядке"
+msgstr "Ke bedeng"
+
+#: scripts/ui/meeting_place.gd
+msgid "К друзьям"
+msgstr "Ke teman-teman"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Копать больше не надо. Тот, кого мы искали под землёй, сидит у грядки. И лапки все в земле!"
+msgstr "Tak perlu menggali lagi. Yang kita cari di bawah tanah duduk di dekat bedeng. Kakinya penuh tanah!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Мне сверху всё видно. Когда ты поёшь, у Мурры во сне шевелится одно ухо."
+msgstr "Dari atas sini aku bisa lihat semuanya. Saat kamu bernyanyi, sebelah telinga Murra bergerak dalam tidurnya."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
+msgstr "Ingat ketukan dari bawah salju? Tok, tok, to-o-ok! Aku masih berkedip begitu saat menunggu teman."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадим эту песенку? Можно ещё послушать друзей."
+msgstr "Kita tanam lagu ini? Kita masih bisa mendengarkan teman-teman bernyanyi."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадить"
+msgstr "Tanam"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Приложи ухо к земле. Слышишь? Теперь у стука два сердца. Одно из них твоё."
+msgstr "Tempelkan telingamu ke tanah. Dengar? Kini ada dua jantung yang berdetak. Satunya jantungmu."
+
+#: scripts/ui/meeting_place.gd
+msgid "Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?"
+msgstr "Lihat, ada satu biji lagi! Kita tinggalkan di sini, ya. Siapa tahu ada yang mencari kita juga?"
+
+#: scripts/ui/meeting_place.gd
+msgid "Спеть вместе"
+msgstr "Nyanyi bersama"
+
+#: scripts/ui/meeting_place.gd
+msgid "Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Benihmu menunggu tamu. Kita nyanyi lagi? Di seberang danau masih ada dua tempat yang belum punya nama."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Тень снова пришла на чай. Впервые она не стала за мной повторять. Подвинула мне стул!"
+msgstr "Bayangan itu datang lagi untuk minum teh. Baru kali ini ia tak meniruku. Ia menarikkan kursi untukku!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Точка сбора"
+msgstr "Tempat bertemu"
+
+#: scripts/ui/meeting_place.gd
+msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
+msgstr "Tok, tok, to-o-ok… Kamu juga dengar? Kali ini bukan aku yang mengetuk!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."
+msgstr "Aku masih punya papan kosong. Sekarang aku tahu mau menulis apa. “Kami menunggumu.”"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Шестеро моих котят учились зевать. А этот научился у тебя растить целые миры!"
+msgstr "Enam anak kucingku belajar menguap. Yang ini belajar darimu cara menumbuhkan dunia seutuhnya!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Это я стучал! Теперь давай встретим кого-нибудь ещё. Выбери у друзей песенку для ростка."
+msgstr "Aku yang mengetuk! Yuk, kita temui yang lain. Pilih satu lagu dari teman-teman untuk si tunas."
 
 #: scripts/ui/neuron_panel.gd
 msgid "ВЫХОД"
