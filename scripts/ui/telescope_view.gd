@@ -14,7 +14,7 @@ extends Control
 ##   * ночью небо в звёздах и падают звёзды: первая за ночь — желание и рыбка. Слева — пустое
 ##     место, и семь звёзд вокруг него ждут: о нём гадает Звёздочка (Knock.THEORIES). Кто из Первой
 ##     семёрки отозвался на сигнал — горит своим цветом (RollCall.lit), а собрались все и котёнок
-##     запел сам — посередине светится новый мир, пока со знаком «?».
+##     запел сам — посередине светится новый мир, пока со знаком «?»; посадил там семечко — вместо «?» цветок.
 ## Своей логики полёта нет: всё из Game.voyage (у клиента — кадр ROCKET), выбор — команда.
 ## Открыт — забирает ввод у мира (UI.blocking), закрывается E, ESC или ×.
 
@@ -48,9 +48,16 @@ const GAP_AT: Vector2 = Vector2(-0.876, 0.123)
 const GAP_R: float = 0.075
 const GAP_STARS: int = 7
 ## Новый мир посередине: радиус в долях линзы и «?» из точек — буква в планетку не влезет, мельче
-## UI.FONT.small надписей не бывает.
+## UI.FONT.small надписей не бывает. Посадил там семечко (MeetingPlace) — вместо «?» тюльпан того же цвета:
+## ромашка на стебельке из таких точек выходила крестом.
 const NEW_WORLD_R: float = 0.035
 const ASK_DOTS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 1), Vector2i(1, 2), Vector2i(1, 4)]
+const PETAL_DOTS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(4, 0), Vector2i(0, 1), Vector2i(1, 1),
+		Vector2i(3, 1), Vector2i(4, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)]
+const HEART_DOTS: Array[Vector2i] = [Vector2i(2, 1)]
+const STEM_DOTS: Array[Vector2i] = [Vector2i(2, 3), Vector2i(3, 3), Vector2i(2, 4)]
+const C_STEM: Color = Color("#7ECB59")
+const C_HEART: Color = Color("#FFE7A0")
 ## Что письма рассказали о Мурре: край письма → слова Звёздочки и бортового компьютера.
 # i18n: таблица
 const NEWS: Dictionary = {
@@ -66,6 +73,10 @@ const LIT_NEWS: Array[String] = ["Вокруг пустого места гор�
 # i18n: таблица
 const GATHERED: Array[String] = ["Все семь огоньков! А посередине кто-то светится. Мур, да это же новый мир!",
 		"Бип! В пустом месте кто-то светится. На моей карте его ещё нет."]
+## Слетал туда и посадил семечко.
+# i18n: таблица
+const BLOOMS: Array[String] = ["Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!",
+		"Бип! Новый мир — на карте. Там растёт твой цветок."]
 
 var player = null
 ## Слушаем семёрку на своём экране. Полёт, выбранный край и общую песню это не меняет.
@@ -224,9 +235,10 @@ func _say_news() -> void:
 	if line == "" and night() and n > int(_told.get("lit", 0)):
 		_told["lit"] = n
 		line = Tr.pack(LIT_NEWS[1 if cabin else 0], {"n": n})
-	if line == "" and night() and RollCall.gathered() and not _told.has("all"):
-		_told["all"] = true
-		line = GATHERED[1 if cabin else 0]
+	var place: String = "all" if Game.star_song.gift == 0 else "bloom"
+	if line == "" and night() and RollCall.gathered() and not _told.has(place):
+		_told[place] = true
+		line = (GATHERED if place == "all" else BLOOMS)[1 if cabin else 0]
 	if line != "":
 		_say(line, 6.0)
 		_star_in = 6.5
@@ -630,7 +642,7 @@ func _draw_sky(c: Vector2, r: float, nt: bool) -> void:
 
 
 ## Семь звёзд вокруг пустого места. Кто отозвался на сигнал, горит цветом своего голоса; собрались все и
-## котёнок запел сам — посередине светится новый мир цвета рощи.
+## котёнок запел сам — посередине светится новый мир цвета рощи, а в нём — «?» или свой цветок.
 func _draw_seven(c: Vector2, r: float) -> void:
 	var bits: int = RollCall.lit()
 	for seat in GAP_STARS:
@@ -648,9 +660,19 @@ func _draw_seven(c: Vector2, r: float) -> void:
 	draw_circle(mid, ball + 3.0, Color(tone, 0.22))
 	draw_circle(mid, ball, tone.darkened(0.25))
 	var dot: float = floorf(ball / 4.0)
-	var corner: Vector2 = mid - (Vector2(1.5, 2.5) * dot).floor()
-	for spot in ASK_DOTS:
-		draw_rect(Rect2(corner + Vector2(spot) * dot, Vector2(dot, dot)), Color.WHITE)
+	if Game.star_song.gift == 0:
+		_draw_dots(ASK_DOTS, mid - (Vector2(1.5, 2.5) * dot).floor(), dot, Color.WHITE)
+		return
+	var corner: Vector2 = mid - (Vector2(2.5, 2.5) * dot).floor()
+	_draw_dots(STEM_DOTS, corner, dot, C_STEM)
+	_draw_dots(PETAL_DOTS, corner, dot, LightBud.tone_of(Game.star_song.gift).lightened(0.4))
+	_draw_dots(HEART_DOTS, corner, dot, C_HEART)
+
+
+## Рисунок точками по dot px от угла corner.
+func _draw_dots(spots: Array[Vector2i], corner: Vector2, dot: float, tint: Color) -> void:
+	for spot in spots:
+		draw_rect(Rect2(corner + Vector2(spot) * dot, Vector2(dot, dot)), tint)
 
 
 ## Мурра в линзе: картинка (MurraGlobe), а поверх — дыхание и огонёк. На вдохе верхняя половина

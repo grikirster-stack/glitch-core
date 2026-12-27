@@ -619,6 +619,7 @@ impl Scene {
         done(&sketch, Material::Plain);
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
+        self.draw_squirrel_marks(&mut shine, frame);
         done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
         for shade in world.phantoms.iter().filter(|shade| shade.stolen() > 0) {
@@ -696,8 +697,11 @@ impl Scene {
         let hero = &world.hero;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
         let pose = self.gait.pose(hero, ride.stance);
-        if !hero.is_dead() && self.editor_camera().is_none() && !self.is_plumed() {
-            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
+        let is_away = hero.is_dead() || self.editor_camera().is_some() || self.is_plumed();
+        if !is_away && !self.draw_beast(sketch) {
+            // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
+            let feet = hero.position.offset(0., hero.size().y() * 0.5);
+            let at = feet.offset(0., -hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
             if !ride.has_own_shadow() || self.doze.lie > 0. {
                 shadow::draw(sketch, &space, feet, hero.on_ground, wide);
@@ -711,7 +715,7 @@ impl Scene {
                 floats: hero.floats,
             };
             let body = (&self.doze, &kit);
-            nap::draw(sketch, hero.position, body, self.look, drawing);
+            nap::draw(sketch, at, body, self.look, drawing);
         }
         pose
     }

@@ -1,7 +1,7 @@
 //! Лучи, без которых дело стоит: дуги Радужного ядра (scripts/world/arc_goal.gd) и белый луч
 //! к споровой грядке (scripts/world/beam_goal.gd).
 
-use super::{apart, middle, Card};
+use super::{apart, cell_at, middle, Card};
 use crate::{
     beams::{Break, BLUE, GREEN, RED, STEPS, WHITE},
     catalog::{balance::BEAM_LEN_WHITE, Item, Machine as Kind, Tile},
@@ -182,6 +182,13 @@ impl GameWorld {
         };
         let &i = spare.iter().find(alien)?;
         Some(card("Выключи лишнюю горелку", Item::BURNER, i).told(switch))
+    }
+
+    /// Котик у ядра, и дело за горелкой: зарядить, включить, повернуть. Топлива в ней на считаные
+    /// секунды, и никуда больше его в это время не зовут.
+    pub(super) fn is_lighting(&self, core: Cell, card: &Card) -> bool {
+        let place = card.at.and_then(|at| self.building_at(cell_at(at)));
+        place.is_some_and(|i| self.burner(i).is_some()) && apart(self.here(), core) <= NEAR
     }
 
     /// Считать на карточке дуги.

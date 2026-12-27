@@ -1,7 +1,7 @@
 //! Вулкан Адского края: кому достаётся от извержения и что переживает загрузку.
 use mur_glitch_core::{
     body::center,
-    catalog::{Machine, Tile},
+    catalog::{Form, Machine, Tile},
     hero::{Hurt, Traits},
     legacy_save::LegacySave,
     math::Vec2,
@@ -64,6 +64,20 @@ fn fountain_obeys_hit_immunity_and_fireproof_whiskers() {
     w.step_volcano(0.61, false);
     assert_eq!(w.eruption.phase, VolcanoPhase::Erupt);
     assert_eq!(w.hero.hp, hp - 7.5);
+}
+
+#[test]
+fn the_fountain_spares_a_salamander_but_not_its_head_on_a_mouse() {
+    let mut w = erupting();
+    let x = w.land.volcano.unwrap().x;
+    w.hero.teleport(center((x, w.eruption.mouth_y - 4)));
+    let hp = w.hero.hp;
+    (w.hero.shape.body, w.hero.shape.left) = (Some(Form::Salamander), 30.);
+    w.step_volcano(0.01, false);
+    assert_eq!(w.hero.hp, hp, "саламандре поток не страшен");
+    (w.hero.shape.body, w.hero.shape.head) = (Some(Form::Mouse), Some(Form::Salamander));
+    w.step_volcano(0.01, false);
+    assert_eq!(w.hero.hp, hp - 5., "одной головы мало");
 }
 
 #[test]

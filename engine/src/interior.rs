@@ -6,6 +6,7 @@
 mod cards;
 mod live;
 mod things;
+mod trim;
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -21,6 +22,7 @@ use crate::{
 };
 use alloc::{rc::Rc, vec::Vec};
 use core::f64::consts::{PI, TAU};
+use trim::Trim;
 
 const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
@@ -77,6 +79,7 @@ pub struct Home {
     corner: Vec2,
     room: Room,
     look: Inside,
+    scenery: Vec<trim::Strip>,
     biome: Biome,
     /// Чей это дом: у Бабушки Мурлыки клубок красный.
     kind: Kind,
@@ -92,12 +95,14 @@ pub struct Home {
 impl Home {
     pub fn new(house: &House, biome: Biome, room: &Room) -> Self {
         let look = Inside::new(house, biome);
-        let Sheet { image, corner, .. } = bake(house, biome, room, &look);
+        let trim = Trim::new(&look);
+        let Sheet { image, corner, .. } = bake(house, biome, room, &look, &trim);
         Self {
             picture: Rc::new(image),
             corner: Vec2::new(corner.0.into(), corner.1.into()),
             room: room.clone(),
             look,
+            scenery: trim.view(biome),
             biome,
             kind: house.kind,
             time: 0.0,
@@ -179,7 +184,7 @@ fn answer(thing: Fixture) -> Option<(Answer, (f64, f64), f64)> {
 
 // ---------------------------------------------------------------------- СТЕНЫ
 
-fn bake(house: &House, biome: Biome, room: &Room, look: &Inside) -> Sheet {
+fn bake(house: &House, biome: Biome, room: &Room, look: &Inside, trim: &Trim) -> Sheet {
     let mut sheet = Sheet::new(Rect::new(
         -4.0,
         ((1 - room.rows) * SIDE - 4) as f32,
@@ -201,25 +206,55 @@ fn bake(house: &House, biome: Biome, room: &Room, look: &Inside) -> Sheet {
             let is_top = floor as usize == room.spans.len() - 1;
             wallpaper(&mut sheet, house, look, (floor, is_top), corner, wide);
         }
-        sheet.bars((corner.0, ground), &[(0, -4, wide, 4, WOOD_D)]);
+        for column in from..to {
+            trim.tile(&mut sheet, "[PANEL]", column * SIDE, corner.1);
+        }
+        let lamps = [from + 1, to - 2];
+        let count = if to - from < 6 { 1 } else { 2 };
+        for &column in &lamps[..count] {
+            if room.ladder == Some(column) || (floor == 0 && room.door == column) {
+                continue;
+            }
+            let x = (column * SIDE) as f32;
+            let window = room.windows.iter().any(|wr| {
+                wr.y == (corner.1 + 12) as f32
+                    && x + 1.0 < wr.right() + 4.0
+                    && x + 15.0 > wr.x - 4.0
+            });
+            if !window {
+                trim.tile(&mut sheet, "[LAMP]", column * SIDE + 3, corner.1);
+            }
+        }
     }
     if biome == Biome::Snow {
         fur_rug(&mut sheet, room.columns * SIDE / 2 - 18);
     }
-    masonry(&mut sheet, room, look);
+    masonry(&mut sheet, room, trim);
+    let window = if look.bar.is_some() {
+        "[ARCH_WINDOW]"
+    } else {
+        "[WINDOW]"
+    };
+    for wr in &room.windows {
+        trim.tile(&mut sheet, window, wr.x as i32 - 3, wr.y as i32 - 7);
+    }
     for (floor, &(from, to)) in (0..).zip(&room.spans) {
         let corner = (from * SIDE - 1, Room::slab(floor) * SIDE - HIGH - 1);
         border(&mut sheet, corner, ((to - from) * SIDE + 2, HIGH + 2), 2);
     }
     if let Some((from, to)) = room.store {
-        arch(&mut sheet, if from == 1 { to } else { from } * SIDE);
+        let x = if from == 1 { to } else { from } * SIDE;
+        arch(&mut sheet, x);
+        trim.tile(&mut sheet, "[ARCH]", x - 8, -HIGH);
     }
     if let Some(ladder) = room.ladder {
-        rungs(&mut sheet, ladder * SIDE, room.spans.len() as i32);
+        rungs(&mut sheet, ladder * SIDE, room.spans.len() as i32, trim);
     }
-    door(&mut sheet, room.door * SIDE - 3, look.door);
+    let door = room.door * SIDE;
+    trim.tile(&mut sheet, "[DOOR]", door - 7, -52);
+    trim.tile(&mut sheet, badge(house), door + 1, -HIGH);
     for thing in &room.things {
-        things::paint(&mut sheet, thing, room, look.roof);
+        things::paint(&mut sheet, thing, room, trim);
     }
     sheet
 }
@@ -325,9 +360,8 @@ fn fur_rug(sheet: &mut Sheet, x: i32) {
     sheet.bars((x, 0), &[5, 13, 21, 29].map(|x| (x, -3, 3, 1, c(0xB8B4B0))));
 }
 
-/// Наружные стены кирпичом, перекрытия и пол досками.
-fn masonry(sheet: &mut Sheet, room: &Room, look: &Inside) {
-    let (wall, line) = (look.wall.darkened(0.25), look.line.darkened(0.2));
+/// Крыша, столбы и основание снаружи, настил и балки внутри.
+fn masonry(sheet: &mut Sheet, room: &Room, trim: &Trim) {
     // У пустоты над крышей стена наружная, даже если она под комнатой башни.
     let outside = |column: i32, row: i32| {
         let mut around = (-1..=1).flat_map(|down| (-1..=1).map(move |right| (right, down)));
@@ -339,23 +373,26 @@ fn masonry(sheet: &mut Sheet, room: &Room, look: &Inside) {
                 continue;
             }
             let edge = row == 1 - room.rows || column == 0 || column == room.columns - 1;
-            let cell = (column * SIDE, row * SIDE);
-            if edge || outside(column, row) {
-                let bricks = [
-                    (0, 0, SIDE, SIDE, wall),
-                    (2, 4, 10, 1, line),
-                    (6, 11, 9, 1, line),
-                ];
-                sheet.bars(cell, &bricks);
+            let tile = if !edge && !outside(column, row) {
+                if column % 2 == 0 {
+                    "[FLOOR]"
+                } else {
+                    "[JOIST]"
+                }
+            } else if row == 1 - room.rows {
+                if column == 0 || room.spot(column - 1, row) == Spot::Void {
+                    "[LEFT_CAP]"
+                } else if column == room.columns - 1 || room.spot(column + 1, row) == Spot::Void {
+                    "[RIGHT_CAP]"
+                } else {
+                    "[ROOF]"
+                }
+            } else if row == 0 {
+                "[BASE]"
             } else {
-                let boards = [
-                    (0, 0, SIDE, SIDE, WOOD),
-                    (0, 5, SIDE, 1, WOOD_D),
-                    (0, 11, SIDE, 1, WOOD_D),
-                    (column * 7 % 13, 0, 1, 5, WOOD_D),
-                ];
-                sheet.bars(cell, &boards);
-            }
+                "[POST]"
+            };
+            trim.tile(sheet, tile, column * SIDE, row * SIDE);
         }
     }
 }
@@ -370,34 +407,34 @@ fn arch(sheet: &mut Sheet, x: i32) {
 }
 
 /// Лесенка: с каждого этажа, кроме верхнего, — ступеньки до люка над ним.
-fn rungs(sheet: &mut Sheet, x: i32, storeys: i32) {
+fn rungs(sheet: &mut Sheet, x: i32, storeys: i32, trim: &Trim) {
     for floor in 1..storeys {
         let top = Room::slab(floor) * SIDE;
-        let tall = STOREY * SIDE + 2;
-        let rails = [
-            (0, 0, SIDE, SIDE, c(0x3A2A30)),
-            (2, -2, 2, tall, OUT),
-            (12, -2, 2, tall, OUT),
-            (3, -2, 1, tall, WOOD),
-            (13, -2, 1, tall, WOOD),
-        ];
-        sheet.bars((x, top), &rails);
-        for up in (5..tall).step_by(6) {
-            sheet.bars((x, top + tall - 2), &[(3, -up, 10, 2, WOOD_D)]);
+        for k in 1..STOREY {
+            trim.tile(sheet, "[RUNG]", x, top + k * SIDE);
         }
+        trim.tile(sheet, "[HATCH]", x, top - 2);
     }
 }
 
-fn door(sheet: &mut Sheet, x: i32, color: Rgba) {
-    let door = [
-        (-2, -48, 26, 48, OUT),
-        (0, -46, 22, 46, color),
-        (4, -41, 14, 9, GLOW),
-        (10, -41, 2, 9, OUT),
-    ];
-    sheet.bars((x, 0), &door);
-    let spot = |right: f64, up: f64| Vec2::new(f64::from(x) + right, -up);
-    let nose = [spot(15.0, 24.0), spot(20.0, 24.0), spot(17.5, 20.0)];
-    sheet.polygon(&nose, Rgba::WHITE);
-    sheet.bars((x, 0), &[(-4, -2, 30, 2, c(0xD84A5A))]);
+/// Вывеска над дверью. В городе номер навеса соответствует VillageHouse.SHOP_TRADES.
+fn badge(house: &House) -> &'static str {
+    match house.kind {
+        Kind::Elder => "[ELDER]",
+        Kind::Smith => "[SMITH]",
+        Kind::Hero => "[HERO]",
+        Kind::Garden => "[GARDEN]",
+        Kind::Alien => "[ALIEN]",
+        Kind::Scout => "[SCOUT]",
+        Kind::Stars => "[STARS]",
+        Kind::Hall => "[HALL]",
+        Kind::Bakery => "[BAKERY]",
+        Kind::Town => match house.awning {
+            Some(0) => "[FISH]",
+            Some(1) => "[GREEN]",
+            Some(2) => "[BANK]",
+            Some(3) => "[TOYS]",
+            _ => "[HOME]",
+        },
+    }
 }

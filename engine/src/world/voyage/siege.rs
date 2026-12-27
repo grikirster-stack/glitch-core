@@ -176,6 +176,7 @@ impl GameWorld {
         let foes = self.raiders(NEAR).count() as u32;
         let arcs = if core { self.rainbow.lit() } else { 0 };
         let dark = self.clock.is_night();
+        let loaded = self.is_loaded();
 
         let voyage = &mut self.voyage;
         let (Some(rocket), siege) = (&mut voyage.rocket, &mut voyage.siege) else {
@@ -194,7 +195,8 @@ impl GameWorld {
         }
         let lit = core && arcs >= need;
         if !siege.fuels {
-            if lit && rocket.build >= 1.0 {
+            // Без груза никто не улетает: дуги зажгли ради сигнала.
+            if lit && rocket.build >= 1.0 && loaded {
                 self.begin_siege();
             }
             return;

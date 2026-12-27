@@ -150,8 +150,9 @@ impl GameWorld {
         }
         let (forward, up) = HAND;
         let hand = from.offset(if hero.x >= from.x { forward } else { -forward }, up);
-        let corner = hero.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
-        let middle = corner.offset(SIZE.x() * 0.5, SIZE.y() * 0.5);
+        let size = self.hero.size();
+        let corner = hero.offset(-size.x() * 0.5, -size.y() * 0.5);
+        let middle = corner.offset(size.x() * 0.5, size.y() * 0.5);
         let head = Vec2::new(middle.x(), corner.y() + HEAD);
         let mut aims = [middle, head].into_iter();
         aims.find(|&aim| self.is_clear(aim, hand))

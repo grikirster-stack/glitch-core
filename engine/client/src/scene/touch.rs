@@ -252,8 +252,8 @@ impl Scene {
             Key::Fly => self.world.is_workshop(),
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
-            // У птички вместо лап крылья.
-            Key::Rocket => self.can_launch() && !self.world.hero.is_bird(),
+            // Птичке, мышке, улитке и мячику пускать её нечем.
+            Key::Rocket => self.can_launch() && !self.world.hero.is_shaped(),
             _ => true,
         }
     }

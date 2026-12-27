@@ -1,7 +1,7 @@
 //! Гондола канатки: котик стоит на её полу, E выпускает его на остановке, а пробел — на ходу
 //! (`_ride_board`, `_ride_exit`, `_ride_catch` и `_integrate_ride` из scripts/entities/player.gd).
 
-use super::{Ground, Hero, Keys, JUMP, SIZE};
+use super::{Ground, Hero, Keys, JUMP};
 use crate::{
     body::{Space, Walker},
     catalog::balance::CABIN_SPEED,
@@ -37,13 +37,14 @@ impl Hero {
     pub(crate) fn alight(&mut self, space: &Space, floor: Vec2) {
         self.leave();
         self.velocity = Vec2::default();
-        let (aside, half) = (f64::from(self.facing) * ASIDE, SIZE * 0.5);
+        let size = self.size();
+        let (aside, half) = (f64::from(self.facing) * ASIDE, size * 0.5);
         let spots = [0., aside, -aside, FAR_ASIDE, -FAR_ASIDE];
         let spots = spots.map(|dx| floor.offset(dx, -half.y() - 0.5));
-        let sole = Vec2 { x: SIZE.x, y: 3. };
+        let sole = Vec2 { x: size.x, y: 3. };
         let stands = |spot: &Vec2| {
             let under = spot.offset(-half.x(), half.y());
-            !space.blocked_from(Walker::Hero, *spot - half, SIZE)
+            !space.blocked_from(Walker::Hero, *spot - half, size)
                 && space.blocked_from(Walker::Hero, under, sole)
         };
         self.position = spots.into_iter().find(stands).unwrap_or(self.position);

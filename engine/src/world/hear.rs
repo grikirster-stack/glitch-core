@@ -5,7 +5,7 @@ use super::{threat::MUZZLE, Building, GameWorld, Notice, Omen, Work, STEP};
 use crate::{
     beams::Device,
     body::center,
-    catalog::{Bucket, Machine as Kind, Place, Tile},
+    catalog::{Bucket, Form, Machine as Kind, Place, Tile},
     drops,
     hero::{Feats, Hero},
     inventory::Moved,
@@ -119,6 +119,9 @@ impl Ear {
             unfurled,
             folded,
             plume,
+            hopped,
+            bumped,
+            dived,
         } = hero.feats;
         if unfurled {
             self.hear_wings(true);
@@ -145,6 +148,15 @@ impl Ear {
         if sprang {
             self.hear(Sound::Step, -8.0, 1.6);
         }
+        if bumped {
+            self.hear(Sound::Boing, -13.0, 1.2);
+        }
+        if let Some(power) = hopped {
+            self.hear(Sound::Boing, -15.0 + 6.0 * power, 1.35 - 0.45 * power);
+        }
+        if dived {
+            self.hear(Sound::Mine, -12.0, 1.5);
+        }
         match fell {
             Some(true) => self.hear(Sound::Hit, -8.0, 0.8),
             Some(false) => self.hear(Sound::Hit, -4.0, 0.7),
@@ -168,8 +180,9 @@ impl Ear {
         let paw = |stride: f64| (stride / PI) as i64;
         let before = paw(self.stride);
         self.stride += speed * STEP * 0.08;
-        let flies = hero.flying || hero.glide.is_some();
-        if flies || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
+        // Мячик не топает — скачет.
+        let is_afoot = !hero.flying && hero.glide.is_none() && !hero.is(Form::Ball);
+        if !is_afoot || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
             return;
         }
         self.pause = STEP_GAP;

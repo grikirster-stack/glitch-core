@@ -7,9 +7,12 @@ mod rocks;
 use super::{clock::elapsed, work::SELF, GameWorld};
 use crate::{
     body::{cell_of, TILE},
-    catalog::balance::{
-        LAVA_BITE, VOLCANO_AT, VOLCANO_BLAST_WARN, VOLCANO_COOL, VOLCANO_ERUPT, VOLCANO_EVERY,
-        VOLCANO_REST, VOLCANO_WARN,
+    catalog::{
+        balance::{
+            LAVA_BITE, VOLCANO_AT, VOLCANO_BLAST_WARN, VOLCANO_COOL, VOLCANO_ERUPT, VOLCANO_EVERY,
+            VOLCANO_REST, VOLCANO_WARN,
+        },
+        Form,
     },
     godot::Variant,
     hash,
@@ -303,7 +306,8 @@ impl GameWorld {
             VolcanoPhase::Warn => {}
             VolcanoPhase::Erupt | VolcanoPhase::Cool => {
                 let (x, y) = cell_of(self.hero.position);
-                if self.volcano_hot(Cell { x, y }) {
+                let is_proof = self.hero.is(Form::Salamander);
+                if !is_proof && self.volcano_hot(Cell { x, y }) {
                     self.volcano_hit(LAVA_BITE * self.traits.lava, Vec2::default());
                 }
                 self.fly_rocks(v);

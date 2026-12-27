@@ -3,12 +3,12 @@
 use super::{Cabin, GameWorld, Input, STEP};
 use crate::{
     body::{Space, Walker},
-    flora,
+    flora::{self, Fir},
     hero::{self, Ground, Traits},
     houses::Ledges,
     math::Vec2,
     room::Room,
-    worldgen::{yard, Cell, Liana, Place},
+    worldgen::{yard, Cell, Liana, Place, PlantKind},
 };
 use alloc::vec::Vec;
 
@@ -34,6 +34,7 @@ impl GameWorld {
     /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает. Рекорды лыжника считает
     /// табло.
     pub(super) fn walk(&mut self, input: Input) {
+        self.hold_potion();
         self.hero.recover(&self.traits, STEP);
         let alive = !self.hero.is_dead();
         if alive {
@@ -125,6 +126,17 @@ impl Ground for GameWorld {
             let mut runs = self.liana_runs(number).into_iter();
             runs.any(|(from, len)| (from..from + len).contains(&row(&lianas[number])))
         })
+    }
+
+    fn firs(&self, x: f64, reach: f64) -> Vec<Fir> {
+        let (biome, seconds) = (self.land.biome, self.clock.seconds);
+        let plants = self.plants.iter().enumerate();
+        let firs = plants.filter(|(_, plant)| {
+            let is_near = (plant.root.x() - x).abs() <= reach;
+            is_near && plant.kind == PlantKind::Spruce && plant.is_grown(seconds)
+        });
+        firs.map(|(number, plant)| Fir::new(number, plant.root, biome))
+            .collect()
     }
 
     fn ledges(&self) -> &[Ledges] {

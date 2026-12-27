@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
+mod beasts;
 mod bell;
 mod birds;
 mod cable;
@@ -513,8 +514,11 @@ impl Scene {
         self.world.hero.nap.is_none() && !self.world.hero.is_dead()
     }
 
-    /// Кому достанется клавиша E.
+    /// Кому достанется клавиша E. Без лап её не нажать: птичке, мышке, улитке и мячику.
     fn target(&self) -> Option<Target> {
+        if self.world.hero.is_shaped() {
+            return None;
+        }
         self.world.target(self.world.aim_cell(self.aimed()))
     }
 

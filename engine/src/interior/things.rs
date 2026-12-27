@@ -1,127 +1,32 @@
 //! Мебель домика (`HouseInterior._item`). То, что на ней шевелится, — в [`live`](super::live).
 
-use super::{c, GLOW, OUT, SIDE, WOOD, WOOD_D, WOOD_DD};
+use super::{c, Trim, GLOW, OUT, SIDE, WOOD, WOOD_D, WOOD_DD};
 use crate::{
     catalog::Rgba,
     math::Vec2,
     pixels::{Grid, Sheet},
     room::{Fixture, Room, Shop, Thing},
 };
-use core::f64::consts::PI;
 
 /// Левый нижний угол клеток вещи.
 pub(super) fn corner(thing: &Thing) -> (i32, i32) {
     (thing.column * SIDE, Room::slab(thing.floor) * SIDE)
 }
 
-pub(super) fn paint(sheet: &mut Sheet, thing: &Thing, room: &Room, roof: Rgba) {
+pub(super) fn paint(sheet: &mut Sheet, thing: &Thing, room: &Room, trim: &Trim) {
     use Fixture::*;
     let at = corner(thing);
     let (x, y) = at;
     let spot = |right: f64, down: f64| Vec2::new(f64::from(x) + right, f64::from(y) + down);
     match thing.kind {
-        Bed => {
-            sheet.bars(
-                at,
-                &[
-                    (1, -12, 30, 12, OUT),
-                    (3, -10, 26, 8, roof),
-                    (3, -10, 26, 2, roof.lightened(0.3)),
-                    (4, -15, 10, 5, OUT),
-                    (5, -14, 8, 3, c(0xFFFCF6)),
-                ],
-            );
-        }
-        Bowl => {
-            sheet.bars(
-                at,
-                &[
-                    (2, -6, 12, 6, OUT),
-                    (3, -5, 10, 4, c(0x5CA8E8)),
-                    (5, -8, 6, 3, c(0xF09A4A)),
-                ],
-            );
-        }
-        Secret => {
-            sheet.bars(
-                at,
-                &[
-                    (1, -10, 14, 10, OUT),
-                    (2, -9, 12, 8, c(0xFFAEC9)),
-                    (2, -9, 12, 2, c(0xFFD0E4)),
-                ],
-            );
-        }
-        Shelf => {
-            sheet.bars(
-                at,
-                &[
-                    (1, -40, 14, 40, OUT),
-                    (2, -39, 12, 38, WOOD_D),
-                    (3, -37, 2, 9, c(0xD84A5A)),
-                    (6, -37, 2, 9, c(0x4A90E8)),
-                    (9, -37, 2, 9, c(0xFFD84A)),
-                    (12, -37, 2, 9, c(0x5CB88A)),
-                    (2, -28, 12, 2, WOOD_DD),
-                    (3, -25, 2, 9, c(0xFFD84A)),
-                    (6, -25, 2, 9, c(0x5CB88A)),
-                    (9, -25, 2, 9, c(0xB07AE0)),
-                    (12, -25, 2, 9, c(0xD84A5A)),
-                    (2, -16, 12, 2, WOOD_DD),
-                    (3, -13, 2, 9, c(0xB07AE0)),
-                    (6, -13, 2, 9, c(0xD84A5A)),
-                    (9, -13, 2, 9, c(0x4A90E8)),
-                    (12, -13, 2, 9, c(0xFFD84A)),
-                    (2, -4, 12, 2, WOOD_DD),
-                ],
-            );
-        }
-        Chair => {
-            sheet.bars(
-                at,
-                &[
-                    (2, -24, 4, 20, OUT),
-                    (3, -23, 2, 18, WOOD),
-                    (2, -12, 13, 4, OUT),
-                    (3, -11, 11, 2, c(0xD84A5A)),
-                ],
-            );
-            sheet.arc(spot(8., -12.), 9., (PI * 0.2, PI * 0.8), 8, WOOD_DD, 2);
-        }
-        Anvil => {
-            sheet.bars(
-                at,
-                &[
-                    (0, -13, 16, 6, OUT),
-                    (1, -12, 14, 4, c(0x7A8794)),
-                    (4, -8, 8, 8, OUT),
-                    (5, -8, 6, 7, c(0x5E6B78)),
-                ],
-            );
-        }
-        Forge => {
-            sheet.bars(
-                at,
-                &[
-                    (2, -22, 28, 22, OUT),
-                    (4, -20, 24, 20, c(0x8E4A3A)),
-                    (9, -12, 14, 9, c(0x3A2020)),
-                    (12, -40, 8, 18, OUT),
-                    (13, -40, 6, 18, c(0x6A3428)),
-                ],
-            );
-        }
-        Chest => {
-            sheet.bars(
-                at,
-                &[
-                    (0, -13, 16, 13, OUT),
-                    (1, -12, 14, 11, WOOD),
-                    (1, -8, 14, 1, WOOD_DD),
-                    (7, -9, 2, 3, c(0xE3B341)),
-                ],
-            );
-        }
+        Bed => trim.place(sheet, "[BED]", at),
+        Bowl => trim.place(sheet, "[BOWL]", at),
+        Secret => trim.place(sheet, "[SECRET]", at),
+        Shelf => trim.place(sheet, "[SHELF]", at),
+        Chair => trim.place(sheet, "[CHAIR]", at),
+        Anvil => trim.place(sheet, "[ANVIL]", at),
+        Forge => trim.place(sheet, "[FORGE]", at),
+        Chest => trim.place(sheet, "[CHEST]", at),
         Easel => {
             // Рисунок ребёнка: розовый домик с треугольной крышей и кустом.
             sheet.line(spot(3., 0.), spot(8., -30.), WOOD_D, 2);
@@ -141,67 +46,12 @@ pub(super) fn paint(sheet: &mut Sheet, thing: &Thing, room: &Room, roof: Rgba) {
                 ],
             );
         }
-        Pots => {
-            sheet.bars(
-                at,
-                &[
-                    (2, -9, 11, 9, OUT),
-                    (3, -8, 9, 8, c(0xB8705A)),
-                    (7, -15, 1, 6, c(0x3E8E3A)),
-                    (17, -9, 11, 9, OUT),
-                    (18, -8, 9, 8, c(0xB8705A)),
-                    (22, -15, 1, 6, c(0x3E8E3A)),
-                ],
-            );
-        }
-        Console => {
-            sheet.bars(
-                at,
-                &[
-                    (1, -16, 30, 16, OUT),
-                    (2, -15, 28, 14, c(0x22B14C)),
-                    (6, -30, 20, 13, OUT),
-                    (7, -29, 18, 11, c(0x103A20)),
-                ],
-            );
-        }
-        Chart => {
-            sheet.bars(
-                at,
-                &[(1, -46, 30, 20, WOOD_D), (3, -44, 26, 16, c(0xF2E6CC))],
-            );
-            sheet.line(spot(6., -32.), spot(14., -40.), c(0xD84A5A), 1);
-            sheet.line(spot(14., -40.), spot(24., -34.), c(0xD84A5A), 1);
-            sheet.bars(
-                at,
-                &[(23, -36, 3, 3, c(0xD84A5A)), (8, -42, 3, 3, c(0x5CB88A))],
-            );
-        }
-        Backpack => {
-            sheet.bars(
-                at,
-                &[
-                    (2, -14, 12, 14, OUT),
-                    (3, -13, 10, 12, WOOD_D),
-                    (3, -13, 10, 4, WOOD),
-                ],
-            );
-        }
-        Telescope => {
-            sheet.line(spot(8., 0.), spot(3., -14.), c(0x5E6B78), 2);
-            sheet.line(spot(8., 0.), spot(13., -14.), c(0x5E6B78), 2);
-            sheet.line(spot(2., -14.), spot(18., -28.), OUT, 6);
-            sheet.line(spot(2., -14.), spot(18., -28.), c(0xE3DDCD), 4);
-        }
-        Globe => {
-            sheet.bars(at, &[(6, -6, 4, 6, WOOD_D)]);
-            sheet.circle(spot(8., -14.), 7., OUT);
-            sheet.circle(spot(8., -14.), 6., c(0x4A90E8));
-            sheet.bars(
-                at,
-                &[(5, -17, 4, 3, c(0x5CB88A)), (9, -13, 3, 3, c(0x5CB88A))],
-            );
-        }
+        Pots => trim.place(sheet, "[POTS]", at),
+        Console => trim.place(sheet, "[CONSOLE]", at),
+        Chart => trim.tile(sheet, "[MAP]", x, y - 46),
+        Backpack => trim.place(sheet, "[BACKPACK]", at),
+        Telescope => trim.place(sheet, "[TELESCOPE]", at),
+        Globe => trim.place(sheet, "[GLOBE]", at),
         Stove => {
             // Чугунная печка с трубой в потолок.
             sheet.bars(
