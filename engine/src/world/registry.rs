@@ -57,6 +57,8 @@ pub enum Denial {
     Shared,
     /// Рабочее место с работником или копилка другого котика.
     Foreign,
+    /// В норе живёт червь с кличкой под этим номером ([`Worm::name_of`]).
+    Inhabited(u8),
     /// За этой постройкой стоит система, которой в ядре ещё нет.
     Unready,
     /// На лампе клякса. Сначала её отмывают.
@@ -126,7 +128,7 @@ impl GameWorld {
                 | Kind::Rod
                 | Kind::Stall
         );
-        let signed = farm || matches!(kind, Kind::SkiRental | Kind::Statue);
+        let signed = farm || matches!(kind, Kind::SkiRental | Kind::Statue | Kind::WormBurrow);
         let owned = signed
             || matches!(
                 kind,
@@ -143,6 +145,9 @@ impl GameWorld {
             let left = self.hero.position.x() < center((cell.x, cell.y)).x();
             own.push(("dir", Variant::Int(if left { 2 } else { 0 })));
             own.push(("look", self.statue_look.unwrap_or(0x0240).into()));
+        }
+        if kind == Kind::WormBurrow {
+            own.push(("coat", Variant::Int(self.sower.coat.into())));
         }
         let mut record = match kind {
             Kind::RainbowCore => rainbow::record(cell),
@@ -236,6 +241,9 @@ impl GameWorld {
             return Err(Denial::Cramped);
         }
         self.rotate(i);
+        if kind == Kind::RequestBox {
+            self.note_request_gear(i);
+        }
         Ok(())
     }
 
@@ -291,6 +299,8 @@ impl GameWorld {
                 .is_some_and(|s| s.owner_uid >= 0 && !s.is_of(self.uid))
         {
             return Err(Denial::Foreign);
+        } else if let Some(name) = self.lodger(i) {
+            return Err(Denial::Inhabited(name));
         } else if self.is_lamp_soiled(building.cell) {
             return Err(Denial::Soiled);
         } else if self.is_fused(i) {
@@ -381,6 +391,7 @@ impl GameWorld {
             || green
             || is_waiting(kind)
             || building.is_shared()
+            || self.lodger(i).is_some()
             || self.statue(i).is_some_and(|s| s.level > 0)
         {
             return false;
@@ -468,10 +479,10 @@ fn blast_radius(kind: Kind) -> Option<i32> {
     }
 }
 
-/// Жители, черви и праздники придут со своими системами. До тех пор их постройки не ставят и не
+/// Заводной котик и сосед по миру придут со своими системами. До тех пор их постройки не ставят и не
 /// трогают: иначе пропало бы то, что в них лежит.
 pub(super) fn is_waiting(kind: Kind) -> bool {
-    matches!(kind, Kind::Clockwork | Kind::KeeperPost | Kind::WormBurrow)
+    matches!(kind, Kind::Clockwork | Kind::KeeperPost)
 }
 
 impl Building {
@@ -519,11 +530,11 @@ impl Building {
                 let gifts = cauldron.pot.iter();
                 gifts.map(|&gift| over(Stack::new(gift, 1))).collect()
             }
-            (_, Kind::WormFeeder) => {
-                let treats = self.record.list("stock").iter();
-                let treats = treats.filter_map(Variant::as_int);
-                treats.map(|id| over(stack_of(id, 1, 0))).collect()
+            (Work::Feeder(feeder), _) => {
+                let treats = feeder.stock.iter();
+                treats.map(|&treat| over(Stack::new(treat, 1))).collect()
             }
+            (Work::Burrow(home), _) => vec![over(some(Item::WORM_SCALE, home.decor.into()))],
             _ => Vec::new(),
         }
     }

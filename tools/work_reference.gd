@@ -28,12 +28,14 @@ const ENDS: Array[String] = ["Chest", "Chest", "Chest", "OrderBox", "OrderBox", 
 	"RequestBox", "Barrel"]
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod", "Guard", "Stall"]
+## Лакомства ручного червя.
+const FEED: Array[int] = [IDs.I.APPLE, IDs.I.CHERRY, IDs.I.COCONUT, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE, IDs.I.PIE]
 const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.WORKBENCH, IDs.I.WORK_LUMBER, IDs.I.ORDER_BOX,
 	IDs.I.GLASS, IDs.I.COAL, IDs.I.CHERRY, IDs.I.NONE]
 ## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
 ## по вызовам: эти файлы, эти функции котика и итог смены на рассвете.
 const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "work_rod.gd", "workers.gd",
-	"fish_pail.gd", "stall.gd", "mail_pad.gd"]
+	"fish_pail.gd", "stall.gd", "mail_pad.gd", "worm_burrow.gd", "worm_feeder.gd"]
 const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input"]
 
 var _workers: GDScript
@@ -43,6 +45,7 @@ var _panel: GDScript
 var _board: GDScript
 var _tr: GDScript
 var _pylons: GDScript
+var _pets: GDScript
 var _ladder: GDScript
 var _yard := Rect2i()
 var _plan := ""
@@ -70,6 +73,7 @@ func _open_farm() -> void:
 	_board = load("res://scripts/world/farm_board.gd")
 	_tr = load("res://scripts/core/tr.gd")
 	_pylons = load("res://scripts/machines/pylon.gd")
+	_pets = load("res://scripts/world/worm_pets.gd")
 	_ladder = load("res://scripts/machines/machine_plates.gd")
 	_game.connect("notification", _hear)
 	_game.shift_in_scenario = true
@@ -117,6 +121,9 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 		_hero.inv.slots[2] = ItemStack.new(IDs.I.STALL, 4)
 	for id: int in [IDs.I.COPPER_INGOT, IDs.I.COPPER_ORE]:
 		_hero.inv.slots[_hero.inv.hotbar_size + id % 9] = ItemStack.new(id, _rng.randi_range(1, 9))
+	for m: Node2D in _world.machines.values():
+		if m.kind == "WormFeeder" and m.supplied_day >= 0:
+			m.supplied_day = _game.day_number - _rng.randi_range(0, 2)   # сундук кормит сегодня и вчера
 	_pack_bag()
 	return _save.encode(_save.gather())
 
@@ -200,7 +207,7 @@ func _place(kind: String, c: Vector2i) -> Node2D:
 	if m.can_turn:
 		m.dir = _rng.randi_range(0, m.turn_steps - 1)
 	if kind == "RequestBox":
-		m.asks = 1 << m.dir   # иначе игра поправит файл при загрузке, а червей в ядре ещё нет
+		m.asks = 1 << m.dir   # иначе игра поправит файл при загрузке
 	m.placed_by = 0
 	if "slots" in m:
 		m.owner_uid = [0, 0, 0, -1, 77][_rng.randi_range(0, 4)]
@@ -243,10 +250,72 @@ func _tune_target(m: Node2D) -> void:
 			m.queued = _rng.randi_range(0, 1)
 			m.batch = 2 if m.queued > 0 else 0
 		"WormFeeder":
-			for i in _rng.randi_range(0, 8):
-				m.stock.append(IDs.I.APPLE)
+			for i in [0, 1, 1, 3, 7, 8][_rng.randi_range(0, 5)]:
+				m.stock.append(_feed())
+			if _rng.randi_range(0, 3) == 0:
+				m.fed_from(m.cell + Vector2i(_rng.randi_range(-3, 3), 0))
+		"RequestBox":
+			for i in _pets.CARGO.size():
+				m.keeps[i] = m.KEEP_STEPS[[0, 0, 0, 1, 2, 3][_rng.randi_range(0, 5)]]
+				if _rng.randi_range(0, 2) == 0:
+					m.asks |= 1 << i
+			_fill_box(m)
 		"Oven":
 			_fill_oven(m)
+
+
+## Нора, а вокруг неё кормушки и ящики: рядом, на краю досягаемости и дальше. Бывает, что нор две.
+func _warren(c: Vector2i) -> void:
+	_burrow(c)
+	for i in _rng.randi_range(0, 2):
+		_place("WormFeeder", c + Vector2i(_rng.randi_range(-7, 7), _rng.randi_range(-2, 1)))
+	for i in _rng.randi_range(1, 2):
+		_place("RequestBox", c + Vector2i(_rng.randi_range(-7, 7), _rng.randi_range(-2, 1)))
+	if _rng.randi_range(0, 1) == 0:
+		_burrow(c + Vector2i([-4, -2, 2, 3, 5][_rng.randi_range(0, 4)], 0))
+
+
+## Нора и её жилец. Кто-то уже в рейсе и скоро вернётся, кому-то один рейс до роста или до чешуйки.
+func _burrow(c: Vector2i) -> void:
+	var m := _place("WormBurrow", c)
+	if m == null:
+		return
+	m.stamp(_hero)
+	m.owner_uid = [0, 0, 0, 0, 0, 0, -1, 77][_rng.randi_range(0, 7)]
+	if m.owner_uid != 0:
+		m.owner_nick = "Сосед" if _rng.randi_range(0, 1) == 0 else ""
+	m.coat = _rng.randi_range(0, 15)
+	m.decor = _rng.randi_range(0, 4)
+	if _rng.randi_range(0, 4) == 0:
+		return
+	m.has_worm = true
+	m.name_i = _rng.randi_range(0, 15)
+	m.trips = [0, 1, 11, 18, 19, 23, 58, 59, 80][_rng.randi_range(0, 8)]
+	m.gear = _rng.randi_range(0, m.level() - 1)
+	m.boost = [0, 0, 1, 3][_rng.randi_range(0, 3)]
+	m.state = _rng.randi_range(m.St.HOME, m.St.WAIT)
+	m.why = [0, 0, m.Why.HUNGRY, _rng.randi_range(m.Why.NO_FEEDER, m.Why.ENOUGH)][m.state - 1]
+	if m.state == m.St.AWAY:
+		m.trip_layer = _rng.randi_range(0, m.gear)
+		var goods: Array = _pets.CARGO.filter(func(row: Array) -> bool: return row[1] == m.trip_layer)
+		m.cargo_id = goods[_rng.randi_range(0, goods.size() - 1)][0]
+		m._trip = _pets.trip_time(m.trip_layer)
+		m._rich = m.boost > 0
+	m._timer = _rng.randf_range(0.0, 4.0)
+
+
+func _feed() -> int:
+	return FEED[_rng.randi_range(0, FEED.size() - 1)]
+
+
+## Груз в ящике: пусто, понемногу или так, что новому некуда лечь.
+func _fill_box(m: Node2D) -> void:
+	var full := _rng.randi_range(0, 3) == 0
+	for i in m.slots.size():
+		m.slots[i] = ItemStack.new()
+		if full or _rng.randi_range(0, 9) == 0:
+			var id: int = _pets.CARGO[_rng.randi_range(0, _pets.CARGO.size() - 1)][0]
+			m.slots[i] = ItemStack.new(id, _rng.randi_range(90, 99) if full else _rng.randi_range(1, 20))
 
 
 ## Что могут заказать в ящике: плод, груз, бревно или то, что делает мастер.
@@ -598,8 +667,6 @@ func _read_board() -> PackedStringArray:
 	for line: Array in board["summary"]:
 		out.append("%s: %s" % [line[1], line[0]])
 	for section: Dictionary in board["sections"]:
-		if section["title"] == "ЧЕРВИ":
-			continue   # червей в ядре ещё нет, и звать за ними рано
 		out.append("%s · %s" % [section["title"], section["note"]])
 		for row: Dictionary in section["rows"]:
 			var deal: Dictionary = row.get("action", {})
@@ -691,9 +758,7 @@ func _decide() -> void:
 					break
 	var pulse: bool = _plan_left % 12 < 3
 	_held[KEY_E] = _plan == "visit" and pulse and _is_visit()
-	# Ящик червя ждёт червей: ядро его в лапы пока не даёт.
-	var aimed: Node2D = _world.machines.get(_hero._aim_cell(_aim))
-	_held[KEY_X] = _plan == "take" and pulse and (aimed == null or aimed.kind != "RequestBox")
+	_held[KEY_X] = _plan == "take" and pulse
 	_buttons[MOUSE_BUTTON_RIGHT] = _plan == "build" and pulse \
 			or _plan == "turn" and pulse and is_instance_valid(_mark) and _mark.kind == "Cart"
 	# Кадры физики здесь стоят, а по ним постройки узнают новое нажатие.

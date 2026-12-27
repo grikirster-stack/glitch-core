@@ -1,9 +1,16 @@
 //! Наброски мастерской. На телефоне доступна только папка этой версии.
 use super::godot_folders;
-use mur_glitch_core::editor::sketches::Album;
+use mur_glitch_core::{
+    editor::sketches::Album,
+    godot::{ConfigFile, Variant},
+};
 #[cfg(windows)]
 use std::os::windows::fs::MetadataExt;
-use std::{fs::File, io::Read, path::Path};
+use std::{
+    fs::{self, File},
+    io::{self, Read, Write},
+    path::Path,
+};
 
 // Ограничиваем чтение с диска так же, как для файла мира (Save.BUNDLE_MAX_BYTES).
 const LIMIT: u64 = 64 * 1024 * 1024;
@@ -20,6 +27,10 @@ pub(crate) fn read_album(own: &Path, godot: Option<&Path>) -> Album {
 }
 
 fn read(path: &Path) -> Option<Album> {
+    Album::read(&read_bytes(path)?)
+}
+
+fn read_bytes(path: &Path) -> Option<Vec<u8>> {
     let info = path.symlink_metadata().ok()?;
     if !info.is_file() || info.len() > LIMIT {
         return None;
@@ -35,7 +46,62 @@ fn read(path: &Path) -> Option<Album> {
     if bytes.len() as u64 != info.len() {
         return None;
     }
-    Album::read(&bytes)
+    Some(bytes)
+}
+
+/// Пишем только в свою папку. Первое сохранение переносит весь прочитанный
+/// альбом из профиля Godot. Черновик Godot (.cfg.tmp) при этом не трогаем.
+pub(crate) fn write_album(own: &Path, previous: &Album, next: &Album) -> io::Result<()> {
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Альбом изменился или не читается",
+        )
+    };
+    let bytes = next.encode();
+    if bytes.len() as u64 > LIMIT || !Album::read(&bytes).is_some_and(|a| a.encode() == bytes) {
+        return Err(invalid());
+    }
+
+    fs::create_dir_all(own)?;
+    let path = own.join(FILE);
+    // Писатели одной и той же игры проверяют состояние после захвата файла.
+    let temp = own.join("sketches.cfg.new");
+    let mut file = File::create_new(&temp)?;
+    let result = (|| {
+        match path.symlink_metadata() {
+            Ok(_) => {
+                let raw = read_bytes(&path).ok_or_else(invalid)?;
+                let saved = Album::read(&raw).ok_or_else(invalid)?;
+                if saved.encode() != previous.encode() {
+                    return Err(invalid());
+                }
+                // Не затираем неизвестные разделы, дубликаты или наброски
+                // будущей версии, которые чтение для показа могло пропустить.
+                let config = ConfigFile::parse(&raw).map_err(|_| invalid())?;
+                let list = config
+                    .get("sketches", "list")
+                    .and_then(Variant::as_array)
+                    .ok_or_else(invalid)?;
+                if config.values.len() != 1 || list.len() != saved.entries().len() {
+                    return Err(invalid());
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e),
+        }
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        drop(file);
+        if read_bytes(&temp).as_ref() != Some(&bytes) {
+            return Err(invalid());
+        }
+        fs::rename(&temp, &path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -111,5 +177,45 @@ list=[{{"id":{id},"w":1,"h":1,"tiles":"{b}","fluid":"{b}","sheath":"{b}"}}]
             assert!(read(&path).is_none());
         }
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn copying_a_godot_album_only_updates_our_file_and_refuses_a_stale_writer() {
+        let home = std::env::temp_dir().join(format!("mur-album-save-{}", std::process::id()));
+        let own = home.join("worlds");
+        let godot = home.join(FOLDERS[0]);
+        fs::create_dir_all(&godot).unwrap();
+        fs::write(godot.join(FILE), sketch(7)).unwrap();
+        let base = read_album(&own, Some(&home));
+        let mut next = base.clone();
+        assert!(next.rename(7, "Свет"));
+        write_album(&own, &base, &next).unwrap();
+        assert_eq!(fs::read_to_string(godot.join(FILE)).unwrap(), sketch(7));
+        assert_eq!(
+            read_album(&own, None).find(7).unwrap().text("title", ""),
+            "Свет"
+        );
+        assert!(write_album(&own, &base, &base).is_err());
+        assert_eq!(fs::read(own.join(FILE)).unwrap(), next.encode());
+        assert!(!own.join("sketches.cfg.new").exists());
+        assert!(write_album(&own, &next, &base).is_ok());
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn unreadable_and_partly_readable_albums_survive_a_copy_attempt() {
+        let own = std::env::temp_dir().join(format!("mur-album-error-{}", std::process::id()));
+        fs::create_dir_all(&own).unwrap();
+        for broken in [
+            "[sketches]\nlist=[",
+            "[sketches]\nlist=[{}]",
+            "[future]\nversion=2",
+        ] {
+            fs::write(own.join(FILE), broken).unwrap();
+            let album = read_album(&own, None);
+            assert!(write_album(&own, &album, &album).is_err());
+            assert_eq!(fs::read_to_string(own.join(FILE)).unwrap(), broken);
+        }
+        fs::remove_dir_all(own).unwrap();
     }
 }

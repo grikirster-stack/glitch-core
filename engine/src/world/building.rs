@@ -138,7 +138,7 @@ impl Building {
 
     /// Запись для файла: прежняя, а поверх неё всё, что с тех пор изменилось. Её же прочтут
     /// [`Building::read`] и [`Building::device`].
-    pub(super) fn save(&self, placed: &Placed, day: i64) -> Variant {
+    pub(crate) fn save(&self, placed: &Placed, day: i64) -> Variant {
         let mut file = self.record.clone();
         file.set("dir", placed.dir);
         file.set("hp", self.hp);

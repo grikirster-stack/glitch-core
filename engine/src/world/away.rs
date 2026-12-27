@@ -49,7 +49,7 @@ pub struct Homecoming {
     pub fish: i32,
     /// В шахтах подрастает руда.
     pub ore: bool,
-    /// Что сделало хозяйство. `None` — работников нет.
+    /// Что сделало хозяйство. `None` — нет ни работников, ни червей.
     pub farm: Option<Yield>,
     /// Что с ростками света. `None` — светить на них нечем.
     pub light: Option<Blooms>,
@@ -102,24 +102,25 @@ impl GameWorld {
         let mut garden = Garden::open(self);
         for dawn in 0..dawns {
             if farm.is_idle() {
-                self.pass(DAY_LENGTH, &farm, &mut garden);
+                self.pass(DAY_LENGTH, &mut farm, &mut garden);
             } else {
                 farm.dawn();
                 let mut time = 0.;
                 while time < LIGHT - 0.001 {
                     let turn = TURN.min(LIGHT - time);
-                    self.pass(turn, &farm, &mut garden);
+                    self.pass(turn, &mut farm, &mut garden);
                     time += turn;
                     farm.work(self, time);
                 }
                 farm.dusk();
-                self.pass(DAY_LENGTH - LIGHT, &farm, &mut garden);
+                self.pass(DAY_LENGTH - LIGHT, &mut farm, &mut garden);
             }
             let planted = self.plants.len();
             self.sow_meadow(key + i64::from(dawn));
             farm.adopt(self, planted);
         }
-        self.pass(seconds - f64::from(dawns) * DAY_LENGTH, &farm, &mut garden);
+        let rest = seconds - f64::from(dawns) * DAY_LENGTH;
+        self.pass(rest, &mut farm, &mut garden);
         let done = farm.close(self);
         let light = garden.close(self);
         self.ripen_wild(seconds, start, &farm);
@@ -140,15 +141,25 @@ impl GameWorld {
         }
     }
 
-    /// Прошло столько секунд отдыха: зреют плоды у корзин, растут рыба и ростки света.
-    fn pass(&mut self, seconds: f64, farm: &Paper, garden: &mut Garden) {
+    /// Прошло столько секунд отдыха: зреют плоды у корзин, растут рыба и ростки света, черви ходят в рейсы.
+    fn pass(&mut self, seconds: f64, farm: &mut Paper, garden: &mut Garden) {
         if seconds <= 0. {
             return;
         }
         self.clock.seconds += seconds;
         farm.ripen(self, seconds);
         self.pass_waters(seconds);
-        garden.pass(self, seconds);
+        if !garden.grows(self) {
+            return farm.send_worms(self, seconds);
+        }
+        // Уголь, который принёс червь, горелка берёт вовремя.
+        let mut time = 0.;
+        while time < seconds - 0.0001 {
+            let step = light::STEP.min(seconds - time);
+            farm.send_worms(self, step);
+            garden.advance(self, step);
+            time += step;
+        }
     }
 
     /// Плоды вдали от хозяйства созрели за весь отдых разом. Часы мира вернутся к началу отдыха, поэтому

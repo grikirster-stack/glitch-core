@@ -1,7 +1,8 @@
 extends "res://tools/work_reference.gd"
 ## Эталон ADR-037: «Пока тебя не было». Двор тот же, что в work_reference.gd, а в нём ещё саженцы, бочки и ростки
 ## света под горелками: у одних топлива мало, другим уголь дают сундук вплотную или тележка, в третий луч
-## подмешан коллектор. Файл мира полежал от одиннадцати минут до четырёх часов, и настоящий `Away.welcome`
+## подмешан коллектор. В норах живут черви, кормушки у них пустые, полные и с сундуком, из которого их
+## кормили при хозяине. Файл мира полежал от одиннадцати минут до четырёх часов, и настоящий `Away.welcome`
 ## даёт миру прожить это время. Одни края ждали котика в своём слоте, пока он был в другом.
 ## В engine/target/away.bin — файлы, что пауза обещала до ухода, что игра сказала по возвращении, каким стал мир
 ## и сколько руды отросло за следующие секунды. То же самое повторяет engine/examples/verify_away.rs.
@@ -81,6 +82,23 @@ func _furnish(room: Rect2i, circuit: int) -> void:
 		_greenhouse()
 	for i in 6:
 		_seedling()
+	for i in 4:
+		_warren(_free())
+	for m: Node2D in _world.machines.values():
+		if m.kind == "WormFeeder" and _rng.randi_range(0, 1) == 0:
+			_supply(m)
+
+
+## Сундук с лакомствами, из которого кормушку наполнял раздатчик. Иногда его уже убрали.
+func _supply(feeder: Node2D) -> void:
+	var c: Vector2i = feeder.cell + Vector2i(_rng.randi_range(-4, 4), _rng.randi_range(-2, 2))
+	feeder.fed_from(c)
+	if _rng.randi_range(0, 5) == 0:
+		return
+	var chest := _place("Chest", c)
+	if chest != null and _rng.randi_range(0, 5) > 0:
+		chest.slots[_rng.randi_range(0, 23)] = ItemStack.new(_feed(), _rng.randi_range(1, 30))
+		chest.slots[_rng.randi_range(0, 23)] = ItemStack.new(_feed(), _rng.randi_range(1, 30))
 
 
 ## Росток света и горелка напротив, а бывает, и тележка с углём или коллектор на том же луче.
@@ -162,6 +180,8 @@ func _leave(file: PackedByteArray, number: int) -> Dictionary:
 		"numbers": _numbers_of(got),
 		"goods": _pairs(got["farm"].get("goods", {})),
 		"ripe": _pairs(got["ripe"]),
+		"worms": got["farm"].get("worms", []).map(func(w: Dictionary) -> Array:
+			return [w["name"], w["trips"], int(w["grew"]), w["why"]]),
 		"report": _away.report.duplicate(true),
 		"news": _away.farm_lines(got["farm"], got["dawns"]) + _away.light_lines(got["light"]) + _away.world_lines(got),
 		"timers": _game._flora_t.duplicate(),
@@ -189,7 +209,7 @@ func _numbers_of(got: Dictionary) -> Array:
 	return [got["grown"], got["water"], got["fish"], got["dawns"], int(got["ore"]), farm.get("crew", 0), farm.get("shifts", 0),
 			farm.get("idle", 0), farm.get("pay", 0), farm.get("caught", 0), int(farm.get("full", false)), int(farm.get("pail_full", false)),
 			int(farm.get("done", false)), farm.get("short", 0), light.get("opened", 0), light.get("starved", 0),
-			light.get("growing", 0)]
+			light.get("growing", 0), farm.get("worm_trips", 0)]
 
 
 func _pairs(counts: Dictionary) -> Array:

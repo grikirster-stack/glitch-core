@@ -165,7 +165,7 @@ fn a_command_to_a_missing_place_does_nothing() {
 /// По сети команду пришлёт кто угодно, и числа в ней могут быть любые (ADR-041).
 #[test]
 fn no_command_breaks_the_world() {
-    const MACHINES: [Machine; 9] = [
+    const MACHINES: [Machine; 11] = [
         Machine::Cart,
         Machine::Bench,
         Machine::Neuron,
@@ -175,6 +175,8 @@ fn no_command_breaks_the_world() {
         Machine::Cauldron,
         Machine::Counter,
         Machine::Guard,
+        Machine::WormBurrow,
+        Machine::WormFeeder,
     ];
     let mut world = yard();
     let mut spots = vec![at(1), at(3)];
