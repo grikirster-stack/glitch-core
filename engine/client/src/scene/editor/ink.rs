@@ -3,6 +3,7 @@
 use super::{screen, toolbar::Command, Canvas, Device, Editor, Scene, MIDDLE, SECOND};
 use mur_glitch_core::{
     body::TILE,
+    catalog::Item,
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
     sparks::Sparks,
@@ -19,12 +20,54 @@ enum Source {
     Trigger(usize),
 }
 
+fn machine(world: &GameWorld, brush: Option<Brush>) -> bool {
+    brush.is_some_and(|b| b != Brush::Item(Item::PYLON) && b.is_machine(&world.catalog))
+}
+
+#[derive(Clone, Copy)]
+enum Axis {
+    Waiting,
+    Horizontal,
+    Vertical,
+}
+
+#[derive(Clone, Copy)]
+struct Row {
+    from: Vec2,
+    end: Cell,
+    axis: Axis,
+}
+
+impl Row {
+    /// Пока рука дрожит, ставим только в клетку нажатия. Первое уверенное
+    /// движение задаёт направление ряда до отпускания (MapEditor._row_to).
+    fn extend(&mut self, way: Vec2, cell: Cell, zoom: f64) -> Cell {
+        if matches!(self.axis, Axis::Waiting) {
+            if way.length() < (TILE * zoom * 0.75).max(16.) {
+                return self.end;
+            }
+            self.axis = if way.x.abs() >= way.y.abs() {
+                Axis::Horizontal
+            } else {
+                Axis::Vertical
+            };
+        }
+        match self.axis {
+            Axis::Horizontal => self.end.x = cell.x,
+            Axis::Vertical => self.end.y = cell.y,
+            Axis::Waiting => (),
+        }
+        self.end
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Stroke {
     source: Source,
     erase: bool,
     age: u8,
     fresh: bool,
+    row: Option<Row>,
 }
 
 impl Editor {
@@ -49,10 +92,35 @@ impl Editor {
         // У пальца первый мазок приходит с задержкой, иногда при отпускании.
         let fresh = std::mem::take(&mut stroke.fresh);
         let (x, y) = self.camera.cell_at(at);
+        let mut cell = Cell { x, y };
+        let brush = self.panel.tools.brush();
+        if fresh
+            && !stroke.erase
+            && !matches!(brush, Some(Brush::Worker | Brush::Sketch(_)))
+            && self.history.turn(world, cell)
+        {
+            // Поворот — отдельный шаг. До отпускания вести кисть нельзя.
+            self.stroke = None;
+            self.dirty = true;
+            return self.history.take_turn_note();
+        }
+        if !stroke.erase && machine(world, brush) {
+            // У геймпада сам указатель неподвижен, движется центр камеры.
+            let (point, scale) = match stroke.source {
+                Source::Pointer(_) => (at, 1.),
+                Source::Trigger(_) => (self.camera.center(), self.camera.zoom()),
+            };
+            let row = stroke.row.get_or_insert(Row {
+                from: point,
+                end: cell,
+                axis: Axis::Waiting,
+            });
+            cell = row.extend((point - row.from) * scale, cell, self.camera.zoom());
+        }
         let start = world.start_cell();
-        let denied =
-            self.history
-                .stroke_to(world, &self.panel.tools, Cell { x, y }, stroke.erase, fresh);
+        let denied = self
+            .history
+            .stroke_to(world, &self.panel.tools, cell, stroke.erase, fresh);
         self.fragments(world, sparks);
         if self.history.take_dna_hint() {
             return Some("Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК.");
@@ -82,6 +150,7 @@ impl Scene {
             Command::Undo => {
                 if e.history.undo(&mut self.world) {
                     e.dirty = true;
+                    e.fragments(&self.world, &mut self.sparks);
                 } else {
                     self.say("Отменять нечего.");
                 }
@@ -138,6 +207,7 @@ impl Scene {
             erase: id == SECOND || tool == Tool::Eraser,
             age: 0,
             fresh: true,
+            row: None,
         });
         // Пока палец только лёг, ждём второй. Иначе при щипке вода
         // успеет растечься из случайно нарисованной клетки.
@@ -169,6 +239,7 @@ impl Scene {
             erase: side == 0,
             age: 0,
             fresh: true,
+            row: None,
         });
         let at = e.camera.size() * 0.5;
         if let Some(message) = e.ink_at(&mut self.world, at, &mut self.sparks) {
@@ -241,20 +312,25 @@ impl Scene {
         if !matches!(tools.tool(), Tool::Brush | Tool::Eraser) {
             return;
         }
-        let (x, y) = e.camera.cell_at(at);
         let erase = e.stroke.map_or(tools.tool() == Tool::Eraser, |s| s.erase);
         let flag = !erase && tools.brush() == Some(Brush::Start);
         let seed = tools.brush().and_then(Brush::seed_kind);
-        let half = if flag || !erase && seed.is_some() {
+        let building = !erase && machine(&self.world, tools.brush());
+        let row = e.stroke.and_then(|s| s.row).filter(|_| building);
+        let (x, y) = e.camera.cell_at(at);
+        let cell @ Cell { x, y } = row.map_or(Cell { x, y }, |row| row.end);
+        let half = if flag || building || !erase && seed.is_some() {
             0
         } else {
             (tools.size() / 2) as i32
         };
         let (left, top) = to(x - half, y - half);
         let (right, bottom) = to(x + half + 1, y + half + 1);
-        let cell = Cell { x, y };
+        // Пока ведут ряд, золотая рамка показывает последнюю клетку.
+        // Её занятость относится только к следующему нажатию.
         let edge = if erase
             || flag && !self.world.start_fits(cell)
+            || building && row.is_none() && !self.world.editor_machine_fits(cell)
             || seed.is_some_and(|kind| {
                 self.world.building_at(cell).is_some() || self.world.can_sow(kind, cell).is_err()
             }) {

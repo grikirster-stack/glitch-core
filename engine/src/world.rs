@@ -276,6 +276,9 @@ pub struct GameWorld {
     pub bests: Vec<Best>,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
+    /// Отличает новую постройку от снятой на прогулке в той же клетке.
+    /// История редактора и этот счётчик живут только до загрузки мира.
+    placement: u64,
     /// Что постройки сделали сами на последнем шаге.
     pub events: Vec<FarmEvent>,
     /// Сколько цветков света раскрылось в этом мире: первый растёт вдвое быстрее.
@@ -684,6 +687,7 @@ impl GameWorld {
             land,
             cells,
             buildings,
+            placement: 0,
             events: Vec::new(),
             crew: Crew::default(),
             farms: Vec::new(),

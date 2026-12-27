@@ -1,13 +1,13 @@
 //! Мазки и старт на карте (MapEditor, ADR-011). История принадлежит
 //! одному сеансу редактирования мира и в сохранение не попадает.
+mod furniture;
 mod geometry;
 mod plants;
 
 use super::palette::{Brush, Tools};
 use crate::{
     body::center,
-    catalog::{Machine, Tile},
-    godot::Variant,
+    catalog::{Machine, Place, Tile},
     paws,
     terrain::WIDTH,
     world::GameWorld,
@@ -17,6 +17,7 @@ use alloc::{
     collections::{BTreeSet, VecDeque},
     vec::Vec,
 };
+use furniture::{Furniture, Turn};
 
 const UNDO_MAX: usize = 40;
 const NO_CELL: Cell = Cell { x: -1, y: -1 };
@@ -29,6 +30,7 @@ pub struct History {
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     fragments: Vec<(Cell, Machine)>,
+    turn_note: Option<&'static str>,
     garden: plants::Garden,
     pub strokes: u64,
     pub painted: u64,
@@ -52,17 +54,12 @@ struct Step {
     tiles: Vec<Change<Layer>>,
     backs: Vec<Change<u8>>,
     terminals: Vec<Terminal>,
-    removed: Vec<Removed>,
+    removed: Vec<Furniture>,
+    added: Vec<Furniture>,
+    turn: Option<Turn>,
     planted: Vec<usize>,
     uprooted: Vec<usize>,
     start: Option<(Option<Cell>, Option<Cell>)>,
-}
-
-struct Removed {
-    cell: Cell,
-    kind: Machine,
-    camp: bool,
-    saved: Option<Variant>,
 }
 
 struct Change<T> {
@@ -100,7 +97,7 @@ impl Layer {
 }
 
 impl History {
-    /// Постройки, снятые последним вызовом stroke_to или redo. Клиент
+    /// Постройки, снятые мазком, отменой или повтором. Клиент
     /// показывает осколки, не вызывая тревогу и звук разрушения в игре.
     pub fn take_fragments(&mut self) -> impl Iterator<Item = (Cell, Machine)> + '_ {
         self.fragments.drain(..)
@@ -127,7 +124,6 @@ impl History {
         if !world.is_workshop() {
             return None;
         }
-        let before = self.active.step.removed.len();
         let prev = self.active.last.replace(at);
         let denied = self.active.denied;
         let seed = tools.brush().and_then(Brush::seed_kind);
@@ -135,7 +131,10 @@ impl History {
             let square = geometry::square(c, tools.size());
             if erase {
                 for p in square {
-                    if self.active.erase(world, p, &mut self.garden) {
+                    if self
+                        .active
+                        .erase(world, p, &mut self.garden, &mut self.fragments)
+                    {
                         self.erased += 1;
                     }
                 }
@@ -182,6 +181,15 @@ impl History {
                             }
                         }
                     }
+                    (Some(Brush::Item(item)), _) => {
+                        if let Place::Machine(kind) = world.catalog.item(item).place {
+                            if self.active.place(world, c, kind, fresh) {
+                                self.painted += 1;
+                            }
+                        } else {
+                            self.active.deny("Эту кисть ещё не перенесли.");
+                        }
+                    }
                     (None, _) => self.active.deny("Кисть пуста: выбери блок в палитре."),
                     (Some(_), _) => self.active.deny("Эту кисть ещё не перенесли."),
                 }
@@ -190,9 +198,6 @@ impl History {
         match prev {
             Some(from) if !fresh && from != NO_CELL => geometry::line(from, at, visit),
             _ => visit(at),
-        }
-        for b in &self.active.step.removed[before..] {
-            self.fragments.push((b.cell, b.kind));
         }
         if denied.is_none() {
             self.active.denied
@@ -209,13 +214,17 @@ impl History {
         let Some(step) = self.seal(world) else {
             return false;
         };
+        self.push(step);
+        self.strokes += 1;
+        true
+    }
+
+    fn push(&mut self, step: Step) {
         if self.undo.len() == UNDO_MAX {
             self.undo.pop_front();
         }
         self.undo.push_back(step);
         self.redo.clear();
-        self.strokes += 1;
-        true
     }
 
     /// Например, сразу после касания лёг второй палец для щипка.
@@ -239,15 +248,13 @@ impl History {
         };
         // Если мир изменился вне редактора, нельзя ни затереть новый
         // сундук, ни записать его в повтор вместо старого.
-        if step
-            .removed
-            .iter()
-            .any(|b| world.building_at(b.cell).is_some())
-        {
+        if !step.fits(world, true) {
             self.undo.push_back(step);
             return false;
         }
         step.apply(world, true, &mut self.garden);
+        self.fragments
+            .extend(step.added.iter().map(|b| (b.cell, b.kind)));
         self.redo.push(step);
         true
     }
@@ -261,12 +268,13 @@ impl History {
         let Some(mut step) = self.redo.pop() else {
             return false;
         };
-        step.apply(world, false, &mut self.garden);
-        for b in &step.removed {
-            if b.saved.is_some() {
-                self.fragments.push((b.cell, b.kind));
-            }
+        if !step.fits(world, false) {
+            self.redo.push(step);
+            return false;
         }
+        step.apply(world, false, &mut self.garden);
+        self.fragments
+            .extend(step.removed.iter().map(|b| (b.cell, b.kind)));
         self.undo.push_back(step);
         true
     }
@@ -279,6 +287,7 @@ impl History {
             || !step.backs.is_empty()
             || !step.terminals.is_empty()
             || !step.removed.is_empty()
+            || !step.added.is_empty()
             || !step.planted.is_empty()
             || !step.uprooted.is_empty()
             || step.start.is_some()
@@ -380,7 +389,13 @@ impl Draft {
         true
     }
 
-    fn erase(&mut self, world: &mut GameWorld, c: Cell, garden: &mut plants::Garden) -> bool {
+    fn erase(
+        &mut self,
+        world: &mut GameWorld,
+        c: Cell,
+        garden: &mut plants::Garden,
+        fragments: &mut Vec<(Cell, Machine)>,
+    ) -> bool {
         if !self.seen.insert(index(c)) {
             return false;
         }
@@ -391,15 +406,23 @@ impl Draft {
         }
         if let Some(i) = world.building_at(c) {
             let kind = world.buildings[i].kind;
+            let placement = world.buildings[i].placement;
             let camp = world.camp_chest() == Some(c);
             match world.erase_furniture(i) {
                 Ok(saved) => {
-                    self.step.removed.push(Removed {
-                        cell: c,
-                        kind,
-                        camp,
-                        saved: Some(saved),
-                    });
+                    fragments.push((c, kind));
+                    // Сменили кнопку внутри мазка и тут же стёрли свою постройку.
+                    if let Some(i) = self.step.added.iter().position(|b| b.cell == c) {
+                        self.step.added.remove(i);
+                    } else {
+                        self.step.removed.push(Furniture {
+                            cell: c,
+                            kind,
+                            placement,
+                            camp,
+                            saved: Some(saved),
+                        });
+                    }
                     return true;
                 }
                 Err(why) => self.deny(why),
@@ -441,14 +464,20 @@ impl Draft {
 
 impl Step {
     fn apply(&mut self, world: &mut GameWorld, undo: bool, garden: &mut plants::Garden) {
-        if !undo {
-            // С момента отмены игрок мог переложить вещи из сундука.
-            // Следующая отмена вернёт именно то, что лежало при повторе.
-            for entry in &mut self.removed {
-                if let Some(i) = world.building_at(entry.cell) {
-                    if world.buildings[i].kind == entry.kind {
-                        entry.saved = world.erase_furniture(i).ok();
-                    }
+        self.apply_turn(world, undo);
+        let (gone, born) = if undo {
+            (&mut self.added, &mut self.removed)
+        } else {
+            (&mut self.removed, &mut self.added)
+        };
+        // На прогулке игрок мог переложить вещи. Запоминаем состояние
+        // непосредственно перед снятием и при отмене, и при повторе.
+        for entry in gone {
+            if let Some(i) = world.building_at(entry.cell) {
+                if world.buildings[i].kind == entry.kind
+                    && world.buildings[i].placement == entry.placement
+                {
+                    entry.saved = world.erase_furniture(i).ok();
                 }
             }
         }
@@ -482,11 +511,9 @@ impl Step {
         for change in &self.backs {
             world.backs[change.index as usize] = if undo { change.before } else { change.after };
         }
-        if undo {
-            for entry in &mut self.removed {
-                if let Some(saved) = entry.saved.take() {
-                    world.restore_furniture(saved, entry.camp);
-                }
+        for entry in born {
+            if let Some(saved) = entry.saved.take() {
+                world.restore_furniture(saved, entry.camp, entry.placement);
             }
         }
         for &i in &self.planted {
