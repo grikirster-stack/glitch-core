@@ -125,7 +125,6 @@ enum Touch {
 /// Откуда началась игра на карте, только до ухода в атлас.
 pub(crate) struct MapStart {
     workshop: PathBuf,
-    editor: bool,
     original: Vec<u8>,
     last_write: worlds::MapFile,
     trial: bool,
@@ -502,6 +501,7 @@ impl App {
         self.file = worlds::target(&self.worlds, from, &world);
         self.first_write = from != Some(self.file.as_path());
         self.start_world(world, cell);
+        self.welcome_to_workshop();
     }
 
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
@@ -524,6 +524,11 @@ impl App {
         scene.fit(self.frame, self.home);
         scene.play_with(self.device);
         scene.obey(&self.profile);
+        // Как MapEditor._sync, открываем мастерскую в обзоре. Уже оттуда
+        // можно идти котиком или начать пробу у сохранённого флажка.
+        if scene.world().is_workshop() {
+            scene.toggle_editor();
+        }
         self.scene = Some(Box::new(scene));
         self.change_screen();
     }
@@ -582,9 +587,8 @@ impl App {
         };
         // Даже если открыли сохранение Godot и сразу нажали «Играть»,
         // в списке миров должна остаться своя копия мастерской.
-        let editor = scene.editing();
-        if editor {
-            // MapEditor.play(false) запускает пробу у лагеря.
+        if scene.editing() {
+            // MapEditor.play(false) запускает пробу у флажка или в лагере.
             let world = scene.map_to_save();
             world.walk_from_editor(world.spawn);
         }
@@ -609,7 +613,6 @@ impl App {
         if let Some(scene) = &mut self.scene {
             scene.map_start = Some(MapStart {
                 workshop,
-                editor,
                 original,
                 last_write,
                 trial: true,
@@ -656,9 +659,6 @@ impl App {
         self.first_write = false;
         self.start_world(workshop, None);
         if let Some(scene) = &mut self.scene {
-            if start.editor {
-                scene.toggle_editor();
-            }
             scene.say("Снова в мастерской.");
             scene.say(&words);
         }
