@@ -5,8 +5,8 @@ extends ScenarioBase
 ##    в лавках Города (#1323) — по-английски (причины «закрыт» и груз склада дают voyage.gd — это
 ##    часть Л1 про котолёт);
 ##  * надпись на могилке каждого вида места и каждой причины — по-английски, девятая жизнь тоже;
-##  * строки налёта: откуда и цель, не дошёл, отбит, сломал участок или устройство; сторона —
-##    русский ключ («востока»), показ переводит;
+##  * строки налёта: откуда и к какой постройке, не дошёл, отбит, сломал участок или постройку;
+##    сторона — русский ключ («востока»), показ переводит;
 ##  * снова по-русски — те же строки, что в начале.
 
 const EN: String = "en"
@@ -27,10 +27,12 @@ func run() -> void:
 	v.visited = PackedStringArray([Biomes.MEADOW])
 	v.target = ""
 	v._recount()
+	var target: Vector2i = Game.raid_target
+	Game.raid_target = Vector2i(-1, -1)
 	var ru: Dictionary = _lines()
 	ok("по-русски строки прежние: «%s», «%s»" % [ru.get("телескоп/мы здесь"), ru.get("налёт/откуда")],
 			String(ru.get("телескоп/мы здесь", "")).begins_with("Мы здесь — луга")
-			and String(ru.get("налёт/откуда", "")) == "Налёт с востока, цель — грядка")
+			and String(ru.get("налёт/откуда", "")) == "Налёт с востока, цель — споровая грядка")
 	Tr.set_language(EN, false)
 	var en: Dictionary = _lines()
 	_check(ru, en)
@@ -39,7 +41,9 @@ func run() -> void:
 	var back: Dictionary = _lines()
 	ok("снова по-русски — строки те же", back == ru, _diff(ru, back))
 	Threat.raid_side = ""
+	Threat.raid_broken = ""
 	Game.raid_damage = ""
+	Game.raid_target = target
 	finish()
 
 
@@ -71,14 +75,17 @@ func _lines() -> Dictionary:
 			out["могилка/%s/%s" % [Graves.KINDS[i], cause]] = "\n".join(Graves.epitaph(rec))
 	out["могилка/девятая жизнь"] = "\n".join(Graves.epitaph({"kind": "meadow", "cause": "", "nick": "Murzik", "day": 9,
 			"life": 9, "seed": 5}))
-	out["налёт/откуда"] = Threat._raid_line({"side": "востока", "kind": "bed"})
-	out["налёт/откуда, база"] = Threat._raid_line({"side": "севера", "kind": "base"})
-	out["налёт/сторона не ясна"] = Threat._raid_line({"side": "", "kind": "base"})
+	out["налёт/откуда"] = Threat._raid_line("востока", "SporeBed")
+	out["налёт/откуда, база"] = Threat._raid_line("севера", "")
+	out["налёт/сторона не ясна"] = Threat._raid_line("", "")
 	Threat.raid_side = "запада"
 	out["налёт/не дошёл"] = Threat._raid_result_line(false)
 	for damage in ["", "section", "device"]:
 		Game.raid_damage = damage
 		out["налёт/итог %s" % damage] = Threat._raid_result_line(true)
+	Threat.raid_broken = "Chest"
+	out["налёт/помят сундук"] = Threat._raid_result_line(true)
+	Threat.raid_broken = ""
 	Game.raid_damage = ""
 	Threat.raid_side = ""
 	out["налёт/итог, сторона не ясна"] = Threat._raid_result_line(true)
@@ -97,7 +104,8 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 	ok("надпись на могилке: «%s»" % String(en.get("могилка/lava/lava", "")).replace("\n", " / "),
 			String(en.get("могилка/девятая жизнь", "")).ends_with(
 			"That was the ninth life — kitties start counting again!") and String(en.get("могилка/cave/fall", "")).contains("12 squares underground"))
-	ok("налёт: «%s», «%s»" % [en.get("налёт/откуда"), en.get("налёт/итог device")], String(en.get("налёт/откуда", "")) == "Raid from the east, target — the garden bed"
+	ok("налёт: «%s», «%s»" % [en.get("налёт/откуда"), en.get("налёт/помят сундук")], String(en.get("налёт/откуда", "")) == "Raid from the east, target — spore bed"
+			and String(en.get("налёт/помят сундук", "")) == "Raid from the west. Fix: chest"
 			and String(en.get("налёт/итог device", "")) == "Raid from the west: repair with stone or scrap"
 			and String(en.get("налёт/итог, сторона не ясна", "")) == "The raid from the unknown side is beaten off")
 	ok("телескоп: «%s», «%s»" % [en.get("телескоп/мы здесь"), en.get("Звёздочка/днём")],

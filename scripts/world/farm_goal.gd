@@ -99,6 +99,10 @@ const SIGNAL: int = -11
 ## И письмо края (LetterGoal): день зова тоже свой. Идёшь к кусочку — карточка ведёт дальше минуты, до самого
 ## терминала. Котолёт готов, а письмо не сложено — зовём и тогда: вернуться за ним — целый рейс.
 const LETTER: int = -12
+## И помятое тенями (FarmBoard.dented): пока не починишь, постройка может стоять, а сундук ребёнка простоял
+## так двадцать три дня. Зовёт тоже early: раз в день и не больше MEND_TIMES раз, починил всё — счёт заново.
+const MEND: int = -13
+const MEND_TIMES: int = 3
 const FAIR_TIMES: int = 3
 ## К памятнику вне очереди (early) — раз в день и не больше стольких раз с загрузки мира, и только когда рыбок
 ## во столько раз больше цены ступени: последние на неё не просим.
@@ -170,6 +174,9 @@ static var _hire_calls: int = 0
 static var _knock_day: int = -1
 static var _signal_day: int = -1
 static var _letter_day: int = -1
+## День прошлого зова чинить и сколько раз звали.
+static var _mend_day: int = -1
+static var _mend_calls: int = 0
 static var _knock_calls: Dictionary = {}
 static var _tired: Array = []
 
@@ -197,6 +204,8 @@ static func reset() -> void:
 	_knock_day = -1
 	_signal_day = -1
 	_letter_day = -1
+	_mend_day = -1
+	_mend_calls = 0
 	_knock_calls.clear()
 	_tired.clear()
 	SchemeGoal.reset()
@@ -257,6 +266,9 @@ static func early(p, bound: bool = false) -> Dictionary:
 	elif what == LETTER:
 		_letter_day = Game.day_number
 		_part_called(LetterGoal.step(p))
+	elif what == MEND:
+		_mend_day = Game.day_number
+		_mend_calls += 1
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
 	elif what == IDs.I.STATUE:
@@ -282,6 +294,8 @@ static func _early_pick(p, bound: bool) -> int:
 		_tired = _knock_calls.keys().filter(func(part: String) -> bool: return int(_knock_calls[part]) >= KNOCK_TIMES)
 	if _part_turn(Game.knock.step(p, _tired), _knock_day):
 		return KNOCK
+	if _mend_turn(p):
+		return MEND
 	if _shop_day != Game.day_number and not _shop_step(p).is_empty():
 		return MOVE_SHOP
 	if _fair_turn(p):
@@ -309,6 +323,34 @@ static func _part_called(step: Dictionary) -> void:
 ## К какой части истории ведёт шаг: названа ("part") или по заголовку карточки.
 static func story_part(step: Dictionary) -> String:
 	return String(step.get("part", step.get("title", "")))
+
+
+static func _mend_turn(p) -> bool:
+	if FarmBoard.dented(p).is_empty():
+		_mend_calls = 0
+		return false
+	return _mend_day != Game.day_number and _mend_calls < MEND_TIMES
+
+
+## Помятое тенями: к ближней к дому постройке. Их несколько — починил одну, минута карточки идёт заново и
+## ведёт к следующей. {} — всё цело.
+static func _mend_step(p) -> Dictionary:
+	var broken: Array = FarmBoard.dented(p)
+	if broken.is_empty():
+		return {}
+	var home: Vector2i = Game.base_mark_cell()
+	var near = broken[0]
+	for m in broken:
+		if _steps(m.cell, home) < _steps(near.cell, home):
+			near = m
+	var item: int = MachineBase.machine_item_id(String(near.kind))
+	return {"item": IDs.I.NONE, "text": "Почини после налёта", "title": "Налёт теней", "icon": item,   # i18n: таблица
+			"at": World.cell_to_world(near.cell), "done": -broken.size(),
+			"detail": "%s · %s" % [Tr.s(DB.item_name(item)), Tr.s(HUD.MEND_WITH)]}
+
+
+static func _steps(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
 
 
 ## Приглашение уже ни к чему: на ярмарку вступили, на следующую ступень памятника рыбок нет.
@@ -514,6 +556,8 @@ static func _first_step(p, item: int) -> Dictionary:
 		return _read_step(item)
 	if item == SCHOOL:
 		return _school_step(p)
+	if item == MEND:
+		return _mend_step(p)
 	if item == MOVE_SHOP:
 		return _shop_step(p)
 	if item == KNOCK:

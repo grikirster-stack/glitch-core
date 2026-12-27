@@ -3290,6 +3290,10 @@ msgid "Налёт с %s, цель — %s"
 msgstr "Incursión desde el %s, objetivo — %s"
 
 #: scripts/autoload/threat.gd
+msgid "Налёт с %s. Почини: %s"
+msgstr "Incursión desde el %s. Arregla: %s"
+
+#: scripts/autoload/threat.gd
 msgid "Налёт с %s: участок встанет за сутки"
 msgstr "Incursión desde el %s: el tramo se repondrá en un día"
 
@@ -3323,10 +3327,6 @@ msgstr "a la mochila"
 msgid "востока"
 msgstr "este"
 
-#: scripts/autoload/threat.gd
-msgid "грядка"
-msgstr "el huerto"
-
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
 #: scripts/autoload/threat.gd
 msgid "запада"
@@ -3338,7 +3338,7 @@ msgstr "al suelo"
 
 #: scripts/autoload/threat.gd
 msgid "неясной стороны"
-msgstr "lado desconocido"
+msgstr "exterior"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с юга» — «Raid from the south»
 #: scripts/autoload/threat.gd
@@ -18175,6 +18175,10 @@ msgid "Возьми «Расколдунчик» в лапу и съешь! · {
 msgstr "¡Sostén la «Galleta antihechizo» y cómela! · {s} s"
 
 #: scripts/ui/hud.gd
+msgid "Возьми в лапу камень или хлам"
+msgstr "Toma una piedra o chatarra"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Hora del día [T]: avanza sola → mañana → día → noche"
 
@@ -18230,10 +18234,6 @@ msgstr "Después: cierra la habitación con una puerta. O pon un cofre en la sal
 #: scripts/ui/hud.gd
 msgid "Дальше: поставь грядку. Или закрой комнату."
 msgstr "Después: pon un lecho de esporas. O cierra la habitación."
-
-#: scripts/ui/hud.gd
-msgid "Дальше: чини камнем. Или поставь запасную горелку."
-msgstr "Después: arregla con piedra. O pon un quemador de repuesto."
 
 #: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
@@ -18767,6 +18767,10 @@ msgid "Показать"
 msgstr "Mostrar"
 
 #: scripts/ui/hud.gd
+msgid "Помято налётом: возьми в лапу камень"
+msgstr "Abollado en la incursión: toma una piedra"
+
+#: scripts/ui/hud.gd
 msgid "Посади семечко (ПКМ)"
 msgstr "Planta una semilla (clic derecho)"
 
@@ -18803,12 +18807,17 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Pon un farol · el gusano teme la luz"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Почини после налёта"
 msgstr "Arregla lo dañado en la incursión"
 
 #: scripts/ui/hud.gd
 msgid "Почини участок: дождись суток"
 msgstr "Arregla la zona: espera un día"
+
+#: scripts/ui/hud.gd
+msgid "Почини: %s"
+msgstr "Arregla: %s"
 
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
@@ -25790,6 +25799,10 @@ msgid "Отменить"
 msgstr "Cancelar"
 
 #: scripts/world/farm_board.gd
+msgid "ПОСЛЕ НАЛЁТА"
+msgstr "TRAS LA INCURSIÓN"
+
+#: scripts/world/farm_board.gd
 msgid "ПОЧТА"
 msgstr "CORREO"
 
@@ -26440,6 +26453,10 @@ msgid "положи в сундук"
 msgstr "ponlo en el cofre"
 
 #: scripts/world/farm_board.gd
+msgid "помяли тени: почини камнем"
+msgstr "abollado por las sombras: arréglalo con piedra"
+
+#: scripts/world/farm_board.gd
 msgid "поставь рядом сундук для посылок"
 msgstr "pon al lado un cofre para paquetes"
 
@@ -26683,6 +26700,10 @@ msgstr "Toca la tarjeta"
 #: scripts/world/farm_goal.gd
 msgid "Накопай камня"
 msgstr "Pica piedra"
+
+#: scripts/world/farm_goal.gd
+msgid "Налёт теней"
+msgstr "Incursión de sombras"
 
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"

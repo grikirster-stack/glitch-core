@@ -80,6 +80,9 @@ var last_raid_day: int = 0
 var raid_side: String = ""
 ## Тень этого налёта уже дошла и грызла: плашка зовёт отбить. Клиенту приходит в GLOBAL.
 var raid_gnaw_told: bool = false
+## Вид постройки, которую тени помяли в этом налёте (MachineBase.kind): итог называет её и тогда,
+## когда её уже унесли. Пусто — не помяли, либо игра загружена посреди итога.
+var raid_broken: String = ""
 ## Клиент: о чём плашка налёта уже сказала (фаза, номер, грызёт, поломка) — уведомление одно.
 var _raid_heard: Array = []
 ## Участок, который налёт повредил. Пусто — участка нет.
@@ -117,6 +120,7 @@ func reset() -> void:
 	last_raid_day = 0
 	raid_side = ""
 	raid_gnaw_told = false
+	raid_broken = ""
 	_raid_heard = []
 	raid_section = Vector2i(-1, -1)
 	raid_section_t = 0.0
@@ -1251,6 +1255,7 @@ func load_state(d: Dictionary) -> void:
 	last_raid_day = int(d.get("last_raid_day", night_day if Game.raid_phase != 0 else 0))
 	raid_side = String(d.get("raid_side", ""))
 	raid_gnaw_told = false   # тень на месте — скажет о себе снова (Phantom._gnaw)
+	raid_broken = ""
 	raid_section = d.get("raid_section", Vector2i(-1, -1))
 	raid_section_t = float(d.get("raid_section_t", 0.0))
 	if Net.is_authority() and Game.raid_phase == RAID_ON and raid_entrance.x >= 0:
@@ -1369,6 +1374,7 @@ func _raid_begin_warn() -> void:
 	Game.raid_active = false
 	_raid_stall_reset()
 	raid_gnaw_told = false
+	raid_broken = ""
 	_raid_aim(pick)
 	_raid_was_sync()
 	Game.notify(_raid_warning(), Color(1.0, 0.55, 0.35))
@@ -1562,6 +1568,7 @@ func _raid_clear() -> void:
 	raid_entrance = Vector2i(-1, -1)
 	raid_side = ""
 	raid_gnaw_told = false
+	raid_broken = ""
 	_raid_was_sync()
 	if UI.hud != null:
 		UI.hud.raid_line = ""
@@ -1602,6 +1609,7 @@ func raid_net_apply(bits: int) -> void:
 	raid_gnaw_told = (bits & 32) != 0
 	var damage: int = (bits >> 6) & 3
 	Game.raid_damage = RAID_DAMAGES[damage] if damage < RAID_DAMAGES.size() else ""
+	raid_broken = _raid_hit_kind() if Game.raid_damage == "device" else ""
 	var line: String = ""
 	var color: Color = Color(1.0, 0.55, 0.35)
 	match Game.raid_phase:
@@ -1622,14 +1630,34 @@ func raid_net_apply(bits: int) -> void:
 
 
 func _raid_warning() -> String:
-	var m = World.machines.get(Game.raid_target)
-	var bed: bool = is_instance_valid(m) and m is SporeBed
-	return _raid_line({"side": raid_side, "kind": "bed" if bed else "device"})
+	return _raid_line(raid_side, _raid_kind_at(Game.raid_target))
 
 
-func _raid_line(pick: Dictionary) -> String:
-	var what: String = tr("грядка") if String(pick["kind"]) == "bed" else tr("база")
-	return tr("Налёт с %s, цель — %s") % [_raid_from(String(pick["side"])), what]
+## Предупреждение называет постройку, к которой идёт тень: «цель — база» не говорило, куда бежать
+## (дневники ребёнка, декабрь 2026: 20 налётов — ни одного отбитого).
+func _raid_line(side: String, kind: String) -> String:
+	return tr("Налёт с %s, цель — %s") % [_raid_from(side), _raid_name(kind) if kind != "" else tr("база")]
+
+
+## Имя постройки посреди строки налёта — как в рюкзаке, но со строчной: «сундук», «споровая грядка».
+func _raid_name(kind: String) -> String:
+	return Tr.lower(tr(DB.item_name(MachineBase.machine_item_id(kind))))
+
+
+func _raid_kind_at(cell: Vector2i) -> String:
+	var m = World.machines.get(cell)
+	return String(m.kind) if is_instance_valid(m) and m is MachineBase else ""
+
+
+## Кого помяли: кого запомнили, иначе кто стоит на клетке цели (друг по сети, загрузка посреди итога).
+func _raid_hit_kind() -> String:
+	return raid_broken if raid_broken != "" else _raid_kind_at(Game.raid_target)
+
+
+## Что чинить после налёта: «сундук». Пусто — помятой постройки уже нет и вид её неизвестен.
+func raid_hit_name() -> String:
+	var kind: String = _raid_hit_kind()
+	return _raid_name(kind) if kind != "" else ""
 
 
 ## Сторона — ключ из сохранения («востока»): переводит показ. Пусто — подойти неоткуда.
@@ -1642,6 +1670,11 @@ func _raid_result_line(won: bool) -> String:
 	if Game.raid_damage == "section":
 		return tr("Налёт с %s: участок встанет за сутки") % side
 	if Game.raid_damage == "device":
+		# Что помяли — по имени: по вмятине на другом конце двора этого не видно. Чем чинить, скажут
+		# запись после налёта (HUD._note_raid) и плашка у самой постройки.
+		var what: String = raid_hit_name()
+		if what != "":
+			return tr("Налёт с %s. Почини: %s") % [side, what]
 		return tr("Налёт с %s: чини камнем или хламом") % side
 	if not won:
 		return tr("Налёт с %s не дошёл") % side
@@ -1757,15 +1790,17 @@ func raid_apply_hit(at: Vector2i) -> void:
 	var m = World.machines.get(at) if World.machines.has(at) else null
 	if m == null:
 		m = _raid_nearest_machine(at)
-	if m != null and m.has_method("raid_stop"):
-		m.raid_stop()
-		Game.raid_damage = "device"
-		_raid_finish(true)
-	elif m != null:
-		m.hp = minf(m.hp, 20.0)
-		m.set("raid_stopped", true)
-		Game.raid_damage = "device"
-		_raid_finish(true)
+	if m == null:
+		return
+	# Цель унесли, помята соседка: метка на карте и «Почини: …» — о ней, а не о пустой клетке.
+	if m.cell != Game.raid_target:
+		Game.raid_target = m.cell
+		if UI.hud != null:
+			UI.hud.raid_cell = m.cell
+	m.raid_stop()
+	raid_broken = String(m.kind)
+	Game.raid_damage = "device"
+	_raid_finish(true)
 
 
 func _raid_has_panels(at: Vector2i) -> bool:
