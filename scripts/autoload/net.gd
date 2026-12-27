@@ -1449,8 +1449,17 @@ func _join_patience(id: int) -> void:
 	_joining[id] = 0
 
 
+## Хост: котолёт прилетел, и новый край каждый строит у себя сам. Слабый телефон — дольше, чем хозяин: раньше
+## посадка у хозяина (patient_peers) возвращала обычный таймаут, и того, кто ещё строил мир, выбрасывало из игры.
+## Поэтому связь с каждым терпеливая, пока он не получит снимок края, — как при входе.
+func wait_travellers() -> void:
+	for id: int in peers:
+		if id != multiplayer.get_unique_id():
+			_join_patience(id)
+
+
 ## Вход позади: хост отдал снимок пиру peer, клиент разобрал снимок сервера (peer 1, NetWorld).
-## Через JOIN_GRACE_MS — обычный таймаут. Повторный снимок (перелёт, сверка) срок не продлевает.
+## Через JOIN_GRACE_MS — обычный таймаут. Повторный снимок (сверка) срок не продлевает.
 func join_settled(peer: int) -> void:
 	if _joining.has(peer) and int(_joining[peer]) == 0:
 		_joining[peer] = Time.get_ticks_msec() + JOIN_GRACE_MS
