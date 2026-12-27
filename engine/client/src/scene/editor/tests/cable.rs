@@ -2,7 +2,11 @@
 use super::*;
 use crate::{Button, Gamepad};
 use mur_glitch_core::{
-    catalog::Item, editor::palette::Brush, inventory::Stack, world::Lift, worldgen::Cell,
+    catalog::{Item, Machine},
+    editor::palette::Brush,
+    inventory::Stack,
+    world::Lift,
+    worldgen::Cell,
 };
 
 fn scene(app: &App) -> &Scene {
@@ -145,5 +149,57 @@ fn moving_the_stick_with_rt_held_places_one_pylon_and_dpad_restores_the_line() {
     assert!(w.cable.tied(a).is_empty() && w.cable.cabins.is_empty());
     assert_eq!(w.bag.slots, bag);
     assert!(w.drops.list.is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn cancelling_a_gesture_after_loading_freight_keeps_the_stroke_for_autosave() {
+    let (mut app, dir) = workshop("cable-cancel", Device::Touch);
+    let (a, b) = (cell(&app, 320, 150), cell(&app, 400, 150));
+    let world = &mut app.scene.as_mut().unwrap().world;
+    let stock = Cell { x: a.x - 3, ..a };
+    let order = Cell { x: b.x + 3, ..b };
+    for x in stock.x..=order.x {
+        world.set_tile(x, a.y + 1, Tile::STONE.0);
+    }
+    world.build(Machine::Chest, stock).unwrap();
+    world.build(Machine::OrderBox, order).unwrap();
+    let chest = world.building_at(stock).unwrap();
+    world.buildings[chest].chest.as_mut().unwrap().slots[0] = Stack::new(Item::COAL, 40);
+    world.choose_order(world.building_at(order).unwrap(), 0, Item::COAL);
+    pick(&mut app, Item::PYLON);
+    for x in [320, 400] {
+        app.pointer(0, x, 150, true);
+        app.pointer(0, x, 150, false);
+    }
+    pick(&mut app, Item::GONDOLA);
+    assert_eq!(scene(&app).world.cable.tied(a), &[b]);
+    // В первом жесте кабина пока пуста, её можно снять без следа.
+    for loaded in [false, true] {
+        app.pointer(1, 320, 150, true);
+        app.advance(100);
+        let world = &mut app.scene.as_mut().unwrap().world;
+        assert_eq!(world.cable.cabins.len(), 1, "{a:?} {b:?} {loaded}");
+        assert!(world.cable.cabins[0].stands_at(a));
+        if loaded {
+            assert_eq!(world.editor_call_pylon(b), Some(Lift::Called));
+            assert_eq!(world.cable.cabins[0].load(), 10);
+        }
+        assert!(!scene(&app).editor.as_ref().unwrap().dirty);
+        app.cancel_pointer(1);
+        let e = scene(&app).editor.as_ref().unwrap();
+        assert_eq!(e.dirty, loaded);
+        assert_eq!(e.history.strokes, if loaded { 3 } else { 2 });
+        assert_eq!(e.history.undo_len(), e.history.strokes as usize);
+        assert_eq!(scene(&app).world.cable.cabins.len(), usize::from(loaded));
+    }
+    let world = &scene(&app).world;
+    assert!(world.cable.cabins[0]
+        .cargo()
+        .eq([Stack::new(Item::COAL, 10)]));
+    assert_eq!(
+        world.buildings[chest].chest.as_ref().unwrap().slots[0],
+        Stack::new(Item::COAL, 30)
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }

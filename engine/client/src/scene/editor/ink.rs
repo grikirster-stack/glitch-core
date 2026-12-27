@@ -342,7 +342,7 @@ impl Scene {
         if let Some(editor) = &mut self.editor {
             editor.stroke = None;
             editor.area.cancel_drag();
-            editor.history.cancel(&mut self.world);
+            editor.dirty |= editor.history.cancel(&mut self.world);
         }
     }
 
@@ -352,7 +352,7 @@ impl Scene {
         if !e.fingers.is_empty() {
             if self.device == Device::Touch && e.fingers.len() == 1 {
                 if e.stroke.is_some_and(|s| s.age <= PINCH_UNDO) {
-                    e.history.cancel(&mut self.world);
+                    e.dirty |= e.history.cancel(&mut self.world);
                 }
                 e.end_stroke(&self.world);
                 e.press(id, at);

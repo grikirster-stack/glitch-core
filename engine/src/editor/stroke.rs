@@ -294,17 +294,23 @@ impl History {
     }
 
     /// Например, сразу после касания лёг второй палец для щипка.
-    pub fn cancel(&mut self, world: &mut GameWorld) {
+    /// Возвращает true, если живой мир уже не даёт откатить мазок.
+    /// Тогда он остаётся обычным шагом и должен попасть в автосохранение.
+    pub fn cancel(&mut self, world: &mut GameWorld) -> bool {
         self.fragments.clear();
-        if world.is_workshop() {
-            if let Some(mut step) = self.seal(world) {
-                if step.cable.as_ref().is_none_or(|edit| edit.fits(world)) {
-                    step.apply(world, true, &mut self.garden);
-                } else {
-                    self.push(step);
-                }
-            }
+        if !world.is_workshop() {
+            return false;
         }
+        let Some(mut step) = self.seal(world) else {
+            return false;
+        };
+        if step.cable.as_ref().is_some_and(|edit| !edit.fits(world)) {
+            self.push(step);
+            self.strokes += 1;
+            return true;
+        }
+        step.apply(world, true, &mut self.garden);
+        false
     }
 
     pub fn undo(&mut self, world: &mut GameWorld) -> bool {
