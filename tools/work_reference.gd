@@ -217,7 +217,7 @@ func _place(kind: String, c: Vector2i) -> Node2D:
 		for i in _rng.randi_range(0, 4):
 			queue.append(CRAFTS[_rng.randi_range(0, CRAFTS.size() - 1)])
 		m._set_queue(queue)
-	if kind in PLACES or kind == "Pail":
+	if kind in PLACES + ["Pail", "Mail"]:
 		m.stamp(_hero)
 		m.owner_uid = [0, 0, 0, 0, 0, 0, -1, 77][_rng.randi_range(0, 7)]
 		if m.owner_uid != 0:
@@ -585,7 +585,29 @@ func _queue(stall: Node2D) -> Array:
 
 func _noted() -> Dictionary:
 	return {"acts": _acts, "spots": _spots, "said": _words, "luck": _luck(), "talk": _talk(), "freight": _freight(),
-			"plates": _plates()}
+			"plates": _plates(), "board": _read_board()}
+
+
+## Доска хозяйства по строкам, как `board_lines` проверки: итог, разделы и всё, что есть в каждой строке.
+func _read_board() -> PackedStringArray:
+	# Доска перелистывает книгу рыбок, а ядро её только читает.
+	var farm: Dictionary = _game.farm.duplicate(true)
+	var board: Dictionary = _board.build(_hero)
+	_game.farm = farm
+	var out := PackedStringArray(["звёзд %d, пусто %d" % [board["stars"], int(board["empty"])]])
+	for line: Array in board["summary"]:
+		out.append("%s: %s" % [line[1], line[0]])
+	for section: Dictionary in board["sections"]:
+		if section["title"] == "ЧЕРВИ":
+			continue   # червей в ядре ещё нет, и звать за ними рано
+		out.append("%s · %s" % [section["title"], section["note"]])
+		for row: Dictionary in section["rows"]:
+			var deal: Dictionary = row.get("action", {})
+			var strip: Array = row.get("strip", []).map(func(mark: Array) -> String: return "%s:%d" % mark)
+			out.append("  %d %d «%s» %s | %s | %s | %s | %s | %d %s %s" % [row["icon"], row["mark"], row["name"], row["text"],
+					row["num"], row.get("where", ""), _board.place_title(row), _board.call_key(row), int(row.get("daily", false)),
+					" ".join(deal.keys().map(func(key: String) -> String: return "%s %d" % [key, deal[key]])), " ".join(strip)])
+	return out
 
 
 ## Что в лапах у лесорубов: второе семечко им даёт случай.

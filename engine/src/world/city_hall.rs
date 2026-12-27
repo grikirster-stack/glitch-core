@@ -240,8 +240,12 @@ impl GameWorld {
         let side = (f64::from(shot) / f64::from(SHOTS - 1) - 0.5) * 2.0;
         let at = door.offset(side * SPREAD, -LIFT);
         let look = self.land.seed + self.clock.day * 7 + i64::from(shot) * 3;
+        self.firework(at, look, 0.9 + 0.04 * f64::from(shot % 3));
+    }
+
+    /// Ракета салюта взлетает из точки `at`. Сид выбирает цвета и узор (`Game.firework`).
+    pub(super) fn firework(&mut self, at: Vec2, look: i64, pitch: f64) {
         self.rockets.push((at, look & 0xFF));
-        let pitch = 0.9 + 0.04 * f64::from(shot % 3);
         self.hear_from(at, Sound::FireworkWhoosh, -6.0, pitch);
     }
 

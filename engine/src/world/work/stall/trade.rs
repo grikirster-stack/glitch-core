@@ -105,7 +105,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПРОДАВЕЦ
 
     /// Продавец за прилавком или идёт к нему.
-    pub(super) fn has_seller(&self, i: usize) -> bool {
+    pub(in crate::world::work) fn has_seller(&self, i: usize) -> bool {
         let place = self.place(i);
         place.worker.is_some() && matches!(place.duty, Duty::Idle | Duty::Works | Duty::Comes)
     }

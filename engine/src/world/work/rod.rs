@@ -69,6 +69,8 @@ pub struct Rod {
     /// Сколько рыбы в водоёме и сколько её там живёт самое большее. Ноль — мелко.
     pub fish: i32,
     pub cap: i32,
+    /// Клетка, по которой узнают водоём: у двух удочек на одном берегу она одна.
+    pub(super) pond: Option<Cell>,
     /// Рыба сыта: растёт вдвое быстрее.
     pub is_fed: bool,
     /// Рыбка уже в лапках у рыбака.
@@ -206,11 +208,11 @@ impl GameWorld {
     fn look_at_water(&mut self, i: usize) {
         self.rod_mut(i).water = self.find_water(self.buildings[i].cell);
         let pond = self.rod_pond(i);
-        let seen = pond.map_or((0, 0, false), |pond| {
-            (pond.count(), pond.cap, pond.fed > 0.)
+        let seen = pond.map_or((0, 0, false, None), |pond| {
+            (pond.count(), pond.cap, pond.fed > 0., Some(pond.cell))
         });
         let rod = self.rod_mut(i);
-        (rod.fish, rod.cap, rod.is_fed) = seen;
+        (rod.fish, rod.cap, rod.is_fed, rod.pond) = seen;
     }
 
     // ------------------------------------------------------------------ РАБОТНИК
