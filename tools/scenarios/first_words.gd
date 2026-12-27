@@ -159,7 +159,7 @@ func _pad_reaches() -> void:
 	clear_input()
 	var seen: Dictionary = {}
 	for turn in 120:
-		for tilt in [0.45, 0.6, 0.75, 0.9, 1.0]:
+		for tilt in [0.32, 0.38, 0.45, 0.6, 0.75, 0.9, 1.0]:
 			_stick(Vector2.from_angle(TAU * float(turn) / 120.0) * float(tilt))
 			seen[echo._pointed(player)] = Vector2.from_angle(TAU * float(turn) / 120.0) * float(tilt)
 	var lost: Array = wanted.filter(func(voice) -> bool: return not seen.has(voice))
