@@ -1,7 +1,7 @@
 //! Рисунок теней: эхо, рой, тень, копатель и двойник (`_draw_*` из scripts/entities/phantom.gd).
 //! Двойник — тот же котик, что и герой, поэтому его рисует [`cat`].
 //!
-//! Шарф лазутчика и маска товарища по сети придут со своими системами.
+//! Шарф лазутчика придёт со своей системой.
 
 use crate::{
     art::pal::BEAM,
@@ -73,6 +73,8 @@ pub struct Shade {
     pub phase: f64,
     /// Доля сил, которая осталась.
     pub life: f64,
+    /// Идёт перекличка. Двойник на неё не отзовётся, и огонёк у него красный.
+    pub called: bool,
 }
 
 /// Кусочек края на тени: шапочка — прямоугольники от середины макушки — и цвет спор.
@@ -422,6 +424,9 @@ impl Brush<'_> {
         };
         let mut copy = Canvas::default();
         cat::draw(&mut copy, look, pose, &mood, outfit);
+        if self.shade.called {
+            cat::draw_lamp(&mut copy, pose, false);
+        }
         for part in copy.list {
             if let Draw::Rect(rect, color) = part {
                 self.rect(rect, color);

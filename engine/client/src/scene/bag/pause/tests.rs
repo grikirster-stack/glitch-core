@@ -441,7 +441,8 @@ fn clock_key_and_help_belong_to_the_workshop() {
     ];
     for (device, clock, gifts) in rows {
         for workshop in [false, true] {
-            let shown = |key| help::rows(device, true, workshop).any(|(label, _)| label == key);
+            let shown =
+                |key| help::rows(device, true, workshop, false).any(|(label, _)| label == key);
             assert_eq!((shown(clock), shown(gifts)), (workshop, !workshop));
         }
     }

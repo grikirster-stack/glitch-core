@@ -1,7 +1,8 @@
 extends "res://tools/ninja_reference.gd"
 ## Эталон ADR-041: двое котиков в одном мире. Ночи — как в tools/ninja_reference.gd, но рядом с котиком
 ## ходит, копает, бьёт теней и бросает звёздочки его друг. Кого ловить теням и ниндзя, кому достанутся
-## вещи с земли, на кого обернутся жители и сколько теней выйдет на двоих, решает игра.
+## вещи с земли, на кого обернутся жители и сколько теней выйдет на двоих, решает игра. Котики то и дело
+## зовут друг друга на перекличку, а кто замахнётся на друга, вреда ему не сделает.
 ## В engine/target/mates.bin — то же, что в ninja.bin, но ввод и ответы записаны у каждого котика свои, а
 ## в файле мира друг лежит в разделе players, как в сохранении сетевой игры. То же самое повторяет
 ## engine/examples/verify_mates.rs.
@@ -19,13 +20,18 @@ var _pal := {}
 ## Карту вокруг товарищей открывает он.
 var _net_world: Node
 var _chronicle: GDScript
+## Перекличка и удар по своему, как у хоста. Слать ему некому.
+var _net: Node
+var _team: Node
+var _team_words: Array[String] = []
 
 
 func _run() -> void:
 	_prepare()
 	_chronicle = load("res://scripts/world/chronicle.gd")
 	_chronicle.guests_offline = true   # записывает, кто играл, как в сетевой игре
-	root.get_node("Net").local_profile.erase("nick")   # котик без имени в неё не попадёт
+	_net = root.get_node("Net")
+	_net.local_profile.erase("nick")   # котик без имени в неё не попадёт
 	_spend_nights(MATES_OUTPUT, "Ночь на двоих", 9000)
 
 
@@ -42,16 +48,24 @@ func _enter() -> void:
 	if not _pal.is_empty():
 		_pal[&"_hero"].free()
 		_net_world.free()
+		_team.free()
 	super()
 	var friend: Node2D = load("res://scripts/entities/player.gd").new()
 	root.add_child(friend)
 	friend.set_physics_process(false)
 	friend.add_to_group("player")
 	friend.net_uid = PAL
+	friend.peer_id = 2
 	_game.players = [_hero, friend]
 	_pal = {&"_hero": friend, &"_held": {}, &"_buttons": {}, &"_aim": Vector2.ZERO, &"_drag": Vector2.ZERO, &"_aim_left": 0,
 			&"_style": Style.STANDS}
 	_net_world = load("res://scripts/net/net_world.gd").new()
+	var Team: GDScript = load("res://scripts/net/net_team.gd")
+	_team = Team.new()
+	Team.instance = _team
+	_team.main = current_scene
+	_team._begin()
+	_team._scan_t = INF   # маски двойников раздаёт сеть, а её здесь нет
 
 
 ## Друг стоит в нескольких шагах от хозяина.
@@ -117,8 +131,14 @@ func _take_over() -> void:
 	_swap()
 
 
-## Приказ касается то хозяина, то друга.
+## Приказ касается то хозяина, то друга. А иногда друг прибегает к хозяину.
 func _order() -> Array:
+	if _rng.randi_range(0, 11) == 0:
+		var friend: Node2D = _pal[&"_hero"]
+		friend.global_position = _hero.global_position + Vector2(_rng.randf_range(-24.0, 24.0), -4.0)
+		friend.vel = Vector2.ZERO
+		friend._fall_from = INF
+		return ["pal", ["move", friend.global_position]]
 	if _rng.randi_range(0, 1) == 0:
 		return super()
 	_swap()
@@ -155,6 +175,47 @@ func _move_folk() -> void:
 	ui.player = _hero
 	_world.water_life._process(FRAME)
 	ui.player = null
+
+
+## Зовут и отзываются котики невпопад, а рядом с другом то и дело замахиваются на него.
+func _prowl() -> void:
+	super()
+	_held[KEY_G] = _rng.randi_range(0, 240) == 0 or (_held.get(KEY_G, false) and _rng.randi_range(0, 5) > 0)
+	var friend: Node2D = _game.players[int(_hero == _game.players[0])]
+	if _rng.randi_range(0, 40) == 0 and friend.global_position.distance_to(_hero.global_position) < 70.0:
+		_aim = friend.global_position + Vector2(_rng.randf_range(-20.0, 20.0), _rng.randf_range(-20.0, 20.0))
+		_buttons[MOUSE_BUTTON_LEFT] = true
+		_aim_left = 20
+		_hero.test_input["mouse"] = _aim
+
+
+## Команда в кадре физики последняя: лапа, которая уже ударила тень, по другу не попадёт.
+func _haunt(stars: Array, flasks: Array) -> void:
+	super(stars, flasks)
+	_net.role = _net.Role.HOST
+	for cat: Node2D in _game.players:
+		_net.peers[cat.peer_id] = {"slot": cat.peer_id - 1, "nick": cat.nick if cat.nick != "" else "Котик"}
+	_team._physics_process(FRAME)
+	_net.peers = {}
+	_net.role = _net.Role.OFFLINE
+
+
+func _hear(text: String, color: Color) -> void:
+	super(text, color)
+	if text.contains("ерекличка") or text.begins_with("Свой: "):
+		_team_words.append(text)
+
+
+## Сколько секунд ещё ждут ответа, у каждого — сколько горит огонёк, скоро ли можно звать и какого он цвета, а в
+## конце — что об этом сказано.
+func _extra() -> Array:
+	var out: Array = [_team.window_left]
+	for cat: Node2D in _game.players:
+		out.append_array([cat.rollcall_t, _team.cooldown_left(cat), _team.lamp_state(cat)])
+	_team_words.sort()
+	out.append("\n".join(_team_words))
+	_team_words.clear()
+	return out
 
 
 func _report() -> Array:

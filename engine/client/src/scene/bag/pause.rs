@@ -49,7 +49,7 @@ pub(crate) enum Wish {
 
 /// Действия, которые переставляют: обычная клавиша и название (`KeyMap.NAMES`). У остальных ещё
 /// нет своих систем.
-const ACTIONS: [(u8, &str); 15] = [
+const ACTIONS: [(u8, &str); 16] = [
     (b'A', "Идти влево"),
     (b'D', "Идти вправо"),
     (b'W', "Вверх: прыжок, лиана"),
@@ -60,6 +60,7 @@ const ACTIONS: [(u8, &str); 15] = [
     (b'X', "Забрать постройку"),
     (b'Q', "Импульс"),
     (b'F', "Ракета"),
+    (b'G', "Перекличка"),
     (b'I', "Рюкзак"),
     (b'J', "Журнал"),
     (b'K', "Навыки котика"),
@@ -98,6 +99,8 @@ enum Button {
     Leave,
     Invite,
     Part,
+    /// Позвать друзей на перекличку.
+    Call,
     Quit,
     Sound,
     Fatigue,
@@ -333,6 +336,10 @@ impl Scene {
             Button::Leave => return Some(Wish::Leave),
             Button::Invite => return Some(Wish::Invite),
             Button::Part => return Some(Wish::Part),
+            Button::Call => {
+                self.resume(); // Огоньки видно только в мире.
+                self.call_friends();
+            }
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
@@ -589,6 +596,9 @@ impl Scene {
         } else {
             format!("Друг увидит твой мир в списке. Адрес: {address}")
         };
+        if self.has_company() {
+            list.push((Button::Call, "Перекличка".into()));
+        }
         if !self.is_visiting() {
             list.push((Button::Part, "Закрыть мир для друзей".into()));
         }
@@ -651,6 +661,7 @@ impl Scene {
             self.device,
             self.world.traits.auto_step,
             self.world.is_workshop(),
+            self.is_shared(),
         );
         let rows = rows.map(|(key, what)| {
             let [left, right] = sizes.letters;
@@ -726,7 +737,7 @@ impl Scene {
         // В мастерской нет ни рыбок, ни подарков, а в игре время идёт само.
         let workshop = self.world.is_workshop();
         let works = |key: u8| match key {
-            b'K' | b'P' => !workshop,
+            b'K' | b'P' | b'G' => !workshop,
             b'T' => workshop,
             _ => true,
         };

@@ -27,7 +27,7 @@ fn main() {
     for _ in 0..count {
         let biome = Biome::ALL[usize::from(recording.u8())];
         let kind = Shadow::ALL[usize::from(recording.u8())];
-        let [chases, right, stunned, frozen, grounded, steals, hero_right, air] =
+        let [chases, right, stunned, frozen, grounded, steals, hero_right, air, called] =
             std::array::from_fn(|_| recording.u8() == 1);
         let side = |right| if right { 1 } else { -1 };
         let look = Look(recording.u16());
@@ -46,6 +46,7 @@ fn main() {
             frozen,
             phase,
             life,
+            called,
         };
         let pose = Pose {
             facing: side(hero_right),
