@@ -62,6 +62,7 @@ mod statue;
 mod terminal;
 mod threat;
 mod touch;
+mod volcano;
 mod voyage;
 mod wings;
 pub mod work;
@@ -114,6 +115,7 @@ pub use star::Star;
 pub use statue::{Statue, StatueReply};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
+pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
@@ -282,6 +284,8 @@ pub struct GameWorld {
     /// переехали в поля ниже.
     pub land: World,
     pub cells: Cells,
+    /// Расписание, камни и потоки вулкана. В снимке живут, при загрузке карты начинаются заново.
+    pub eruption: Eruption,
     /// Фон клеток: обшивка, доски, дупло. Коды — `World.SHEATH_*`.
     pub backs: Box<[u8]>,
     /// Верх задней стены по столбцам: рельеф или срез горы, если он глубже.
@@ -501,6 +505,7 @@ impl GameWorld {
             ..Clock::default()
         };
         let mut world = Self::found(land, cells, clock, building::records(machines), player);
+        world.init_volcano();
         world.ores = ores;
         let terminals = world.land.terminals.len() as i64;
         world.set_game("tasks_total", terminals.into());
@@ -575,6 +580,7 @@ impl GameWorld {
         world.title = summary.title;
         world.ores = ores;
         world.restore_land(&file);
+        world.init_volcano();
         let cable = file.get("cable").unwrap_or(&Variant::Nil);
         world.cable = Cableway::read(cable);
         world.records = Records::read(cable, world.clock.seconds);
@@ -640,6 +646,7 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.restore_climbers();
         world.restore_night();
         world.receive_light();
         Ok(world)
@@ -709,6 +716,7 @@ impl GameWorld {
             splash: Splash::default(),
             night: Night::new(chance),
             raid: Raid::default(),
+            eruption: Eruption::default(),
             omens: Vec::new(),
             threat: Threat::new(chance),
             distracted: false,
@@ -905,7 +913,7 @@ impl GameWorld {
         self.hero.indoors = indoors;
         self.hear_loot();
         self.move_foes(flying, splashing);
-        self.live();
+        self.live(editing);
         self.wait_home();
     }
 
@@ -1080,12 +1088,12 @@ impl GameWorld {
         self.fireworks.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
-        self.live();
+        self.live(false);
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, ниндзя,
-    /// скелет, салют, рыба, склад, ночь, жители, растения, живность озёр, постройки.
-    fn live(&mut self) {
+    /// скелет, вулкан, салют, рыба, склад, ночь, жители, растения, живность озёр, постройки.
+    fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.explore();
         self.gnaw_grates();
@@ -1108,6 +1116,7 @@ impl GameWorld {
         self.call_birds();
         self.call_ninjas();
         self.find_skeleton();
+        self.step_volcano(STEP, editing);
         self.salute_hall();
         self.grow_fish();
         self.tend_signal();
@@ -1119,6 +1128,14 @@ impl GameWorld {
         self.regrow_ores();
         self.move_critters();
         self.work();
+        if !editing && self.land.volcano.is_some() {
+            for i in 0..self.omens.len() {
+                if let Omen::Blast { cell, radius } = self.omens[i] {
+                    let atomic = radius > crate::catalog::balance::DYNAMITE_RADIUS;
+                    self.volcano_blast(cell, radius, atomic);
+                }
+            }
+        }
         self.drop_rocket();
         self.fade_trail();
         self.light_column();

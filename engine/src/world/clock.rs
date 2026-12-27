@@ -165,7 +165,7 @@ impl Clock {
 }
 
 /// Сколько секунд прошло с рассвета (`Game.play_elapsed`).
-fn elapsed(t: f64) -> f64 {
+pub(super) fn elapsed(t: f64) -> f64 {
     if !(NIGHT_END..NIGHT_START).contains(&t) {
         PLAY_LIGHT + PLAY_NIGHT * turn(t - NIGHT_START) / (1.0 - NIGHT_START + NIGHT_END)
     } else if t >= DUSK_START {

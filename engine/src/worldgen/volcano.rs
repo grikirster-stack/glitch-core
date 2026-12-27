@@ -7,16 +7,16 @@ use crate::state::State;
 use crate::terrain::{tile::*, Biome};
 use alloc::vec::Vec;
 
-const SALT: i64 = 0x564f_4c43;
+pub(crate) const SALT: i64 = 0x564f_4c43;
 /// Полуширина горы, её высота и полуширина кромки кратера.
-const HALF: i32 = 34;
+pub(crate) const HALF: i32 = 34;
 const TALL: i32 = 24;
-const RIM: i32 = 7;
+pub(crate) const RIM: i32 = 7;
 /// Ниже этого гора не бывает: места в небе мало, и это уже холм.
 const TALL_MIN: i32 = 16;
 /// Полуширины рядов лавового озера сверху вниз. Верхний ряд на POOL_TOP ниже кромки.
-const POOL: [i32; 5] = [4, 4, 4, 3, 2];
-const POOL_TOP: i32 = 2;
+pub(crate) const POOL: [i32; 5] = [4, 4, 4, 3, 2];
+pub(crate) const POOL_TOP: i32 = 2;
 /// Столбцы за горой, где она спускается по клетке до природной земли.
 const FOOT: i32 = 14;
 const SPAN: i32 = HALF + FOOT;
@@ -60,6 +60,33 @@ impl Volcano {
         (peak + POOL_TOP..)
             .zip(POOL)
             .flat_map(move |(y, half)| (x - half..=x + half).map(move |x| Cell { x, y }))
+    }
+
+    /// Обшивка кратера в две клетки и кромка. Порядок как в Volcano.shell_cells,
+    /// чтобы после взрыва оповещать соседей проломов в той же очереди.
+    pub(crate) fn shell(&self) -> Vec<Cell> {
+        let pool: Vec<_> = self.pool().collect();
+        let mut cells = Vec::new();
+        let mut add = |c| {
+            if !pool.contains(&c) && !cells.contains(&c) {
+                cells.push(c);
+            }
+        };
+        for c in &pool {
+            for x in c.x - 2..=c.x + 2 {
+                for y in c.y..=c.y + 2 {
+                    add(Cell { x, y });
+                }
+            }
+        }
+        for dx in POOL[0] + 1..=RIM {
+            for x in [self.x - dx, self.x + dx] {
+                for y in self.top(x)..=self.peak + POOL_TOP {
+                    add(Cell { x, y });
+                }
+            }
+        }
+        cells
     }
 }
 
@@ -168,17 +195,8 @@ impl World {
             }
             self.surface[x as usize] = top as u8;
         }
-        for Cell { x, y } in volcano.pool() {
-            for y in y..=y + 2 {
-                for x in x - 2..=x + 2 {
-                    self.set(x, y, OBSIDIAN);
-                }
-            }
-        }
-        for x in (volcano.x - RIM..=volcano.x + RIM).filter(|x| (x - volcano.x).abs() > POOL[0]) {
-            for y in volcano.top(x)..=volcano.peak + POOL_TOP {
-                self.set(x, y, OBSIDIAN);
-            }
+        for Cell { x, y } in volcano.shell() {
+            self.set(x, y, OBSIDIAN);
         }
         for Cell { x, y } in volcano.pool() {
             self.set(x, y, LAVA);
