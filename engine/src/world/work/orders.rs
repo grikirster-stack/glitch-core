@@ -60,7 +60,7 @@ pub struct Orders {
     /// Что для ящика уже делают и несут. В файл не идёт.
     promised: Vec<Stack>,
     derive_wait: f64,
-    /// Из какого сундука носильщик несёт, что обещал и что уже у него в лапах.
+    /// Из какого сундука носильщик несёт, что и сколько обещал и что уже у него в лапах.
     source: Option<Cell>,
     pub errand: Stack,
     pub(super) cargo: Stack,
@@ -169,6 +169,13 @@ impl Orders {
             }
         }
         self.promised.retain(|known| known.count > 0);
+    }
+
+    /// Носильщик больше ничего не обещает. За чем он ходил, доска хозяйства говорит, пока он не принесёт
+    /// хоть что-то.
+    fn close_errand(&mut self) {
+        self.unpromise(self.errand);
+        self.errand.count = 0;
     }
 
     /// Дописанные строки — как в `need`: лишние уходят, новые встают в свободные ячейки.
@@ -442,17 +449,18 @@ impl GameWorld {
         }
         let orders = self.orders_mut(i);
         orders.unpromise(Stack::new(errand.item, errand.count - cargo.count));
-        (orders.errand, orders.cargo) = (cargo, cargo);
+        (orders.errand.count, orders.cargo) = (cargo.count, cargo);
     }
 
     /// Дома: в ящик — сколько он ещё ждёт, лишнее — в сундуки рядом или на землю.
     pub(super) fn deliver(&mut self, i: usize) {
         let orders = self.orders_mut(i);
-        let (errand, cargo) = (take(&mut orders.errand), take(&mut orders.cargo));
-        orders.unpromise(errand);
+        let cargo = take(&mut orders.cargo);
+        orders.close_errand();
         if cargo.is_empty() {
             return;
         }
+        orders.errand = Stack::EMPTY;
         let left = self.buildings[i].stow(&self.catalog, cargo);
         self.count_moved(i, cargo.count - left.count);
         let left = self.stow_into(self.stow_order(i), left);
@@ -463,8 +471,8 @@ impl GameWorld {
     /// Ходку прервали: обещание снято, а то, что в лапах, — на землю у ящика.
     pub(super) fn drop_errand(&mut self, i: usize, removed: bool) {
         let orders = self.orders_mut(i);
-        let (errand, cargo) = (take(&mut orders.errand), take(&mut orders.cargo));
-        orders.unpromise(errand);
+        let cargo = take(&mut orders.cargo);
+        orders.close_errand();
         self.put_out(i, cargo, removed);
     }
 

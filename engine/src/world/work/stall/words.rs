@@ -7,12 +7,12 @@ use super::{
         household::Sale,
         market::{self, Ware, STARS},
         words::plural,
-        Duty, GameWorld, Why, SELF,
+        Duty, GameWorld, SELF,
     },
     Guest, Trade,
 };
 use crate::catalog::{
-    balance::{STALL_STREAK, WORKER_PAY, WORK_CHEST_CELLS},
+    balance::{STALL_STREAK, WORK_CHEST_CELLS},
     Item,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -62,7 +62,7 @@ pub(super) fn first_day(is_night: bool) -> &'static str {
 }
 
 impl Guest {
-    fn name(&self) -> &'static str {
+    pub(in crate::world::work) fn name(&self) -> &'static str {
         GUESTS[usize::from(self.who)]
     }
 }
@@ -103,10 +103,15 @@ impl GameWorld {
         self.order_words(ware.item, ware.count)
     }
 
+    /// «Цветок × 6, Фонарь × 3»: первые из этих заказов.
+    pub(in crate::world::work) fn orders_words(&self, orders: &[Ware]) -> String {
+        let orders = orders.iter().take(NAMED).map(|ware| self.ware_words(ware));
+        orders.collect::<Vec<_>>().join(", ")
+    }
+
     /// Хозяин рядом, а оставшихся покупателей встречать некому. В первый раз — и что с этим делать.
     pub(super) fn call_words(&self, orders: &[Ware], is_taught: bool) -> String {
-        let orders = orders.iter().take(NAMED).map(|ware| self.ware_words(ware));
-        let orders = orders.collect::<Vec<_>>().join(", ");
+        let orders = self.orders_words(orders);
         if is_taught {
             format!("У прилавка ждут тебя: просят {orders}.")
         } else {
@@ -287,7 +292,7 @@ impl GameWorld {
                 "Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. {stars}"
             ),
             (_, Some(seller)) => {
-                let does = self.seller_words(i);
+                let does = self.duty_words(i);
                 format!("Прилавок открыт, за ним {seller}: {does}. {stars}")
             }
             _ => format!(
@@ -297,31 +302,11 @@ impl GameWorld {
         })
     }
 
-    /// Чем занят продавец.
-    fn seller_words(&self, i: usize) -> &'static str {
-        let place = self.place(i);
-        let is_rich = self.linked_pail(i).is_some() && self.treasury(place.owner) >= WORKER_PAY;
-        match (place.duty, place.why) {
-            (Duty::Sleeps, _) => "спит до рассвета",
-            (Duty::Hungry, _) if is_rich => "берёт рыбку за смену",
-            (Duty::Hungry, _) if self.is_zoneless(i) => "ждёт рыбку: вне зон копилок",
-            (Duty::Hungry, _) => "ждёт рыбку: наполни копилку",
-            (Duty::Comes, _) => "идёт сюда работать",
-            (Duty::Idle, Some(Why::Nothing)) => "ждёт покупателей",
-            (Duty::Idle, Some(Why::NoSource)) => "ждёт: в сундуке нет товара",
-            (Duty::Idle, Some(Why::Stop)) => "стоит: красный луч",
-            _ => "продаёт",
-        }
-    }
-
     /// «Завтра спросят: Яблоко, Уголь и Стекло.»
     fn forecast_words(&self, items: &[Item]) -> String {
-        let names = items.iter().map(|&item| self.catalog.item_name(item));
-        let names: Vec<&str> = names.collect();
-        match names.split_last() {
-            None => String::new(),
-            Some((last, [])) => format!("Завтра спросят: {last}."),
-            Some((last, rest)) => format!("Завтра спросят: {} и {last}.", rest.join(", ")),
+        if items.is_empty() {
+            return String::new();
         }
+        format!("Завтра спросят: {}.", self.item_titles(items))
     }
 }

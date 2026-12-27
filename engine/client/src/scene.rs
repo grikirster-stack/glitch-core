@@ -637,7 +637,7 @@ impl Scene {
             || world.drops.events.iter().any(taken)
     }
 
-    /// Запустить салют, если есть за что: сработала салютница, вышло зелье, собран гербарий или
+    /// Запустить салют, если есть за что: сработала салютница, идёт праздник двора, вышло зелье, собран гербарий или
     /// книга рецептов. `noted` — в книге новый край.
     fn salute(&mut self, noted: bool) {
         let middle = |Cell { x, y }: Cell| center((x, y));
@@ -651,6 +651,7 @@ impl Scene {
                     self.fireworks
                         .trail(at.offset(0., -6.), Vec2::new(0., -300.));
                 }
+                FarmEvent::Firework { cell, look } => self.fireworks.launch(middle(cell), look),
                 FarmEvent::Brewed(brewed) if brewed.land.is_some() => {
                     let look = self.fireworks.look();
                     self.fireworks

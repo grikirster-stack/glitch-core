@@ -54,7 +54,7 @@ pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use farm::{
-    flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
+    flower::{herbarium, petal, Bud, FlowerLamp, COLORS, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use fish::{Critter, Critters, Water, Waters};
@@ -97,7 +97,7 @@ use now::Focus;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
-use work::{Crew, Household};
+use work::{Crew, Feast, Household};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -266,6 +266,8 @@ pub struct GameWorld {
     pub crew: Crew,
     /// Хозяйства: номер хозяина и что у него с прилавком и рыбками.
     farms: Vec<(i64, Household)>,
+    /// Праздник двора, пока взлетают его ракеты.
+    feast: Option<Feast>,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -649,6 +651,7 @@ impl GameWorld {
             events: Vec::new(),
             crew: Crew::default(),
             farms: Vec::new(),
+            feast: None,
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
@@ -967,6 +970,7 @@ impl GameWorld {
         self.fade_trail();
         self.light_column();
         self.hear_omens();
+        self.run_feast();
     }
 
     /// Сменить клетку. Жидкости, свет, лучи и постройки под открытым небом узнают об этом сами.

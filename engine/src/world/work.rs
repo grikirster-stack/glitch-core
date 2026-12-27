@@ -4,6 +4,7 @@
 
 mod basket;
 mod bench;
+mod board;
 mod cart;
 mod chain;
 mod crew;
@@ -18,11 +19,13 @@ mod pail;
 mod path;
 mod rod;
 mod sample;
+mod school;
 mod stall;
 pub mod words;
 
 pub use basket::Basket;
 pub use bench::Bench;
+pub use board::{Board, Deal, Entry, Mark, Row, Section, Stamp, Tone};
 pub use cart::Cart;
 pub use crew::Crew;
 pub use guard::{Guard, RING};
@@ -33,6 +36,7 @@ pub use market::{halves, stars, Ware, STARS};
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
 pub use rod::{Cast, Rod, SPLASH};
+pub(super) use school::Feast;
 pub use stall::{Guest, Lane, Spot, Stall, Step, Trade, GUESTS};
 
 use super::{Building, Cell, GameWorld, Work, STEP};
@@ -49,7 +53,7 @@ use crate::{
     },
     godot::Variant,
     inventory::{self, Stack},
-    math::Vec2,
+    math::{round, Vec2},
     sound::Sound,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -69,6 +73,8 @@ const BY_BENCH: Vec2 = Vec2 { x: -15., y: 8. };
 const BODY: Rect = Rect::new(-8., -30., 16., 30.);
 /// Столько букв ника помнит постройка.
 const NICK: usize = 24;
+/// Пока работник не простоял на смене столько секунд, о простое судить рано.
+const SHIFT_MIN: f64 = 20.;
 
 /// Чем работник занят (`Workplace.St`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -195,6 +201,15 @@ pub struct Workplace {
     want_wait: f64,
     /// Почему ночью под белым лучом всё равно спят.
     night_why: Option<Why>,
+    shift: Shift,
+}
+
+/// Сколько секунд этой смены у места был работник и сколько из них он простоял без дела.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Shift {
+    day: i64,
+    awake: f64,
+    idle: f64,
 }
 
 /// Чего нет в чужом словаре, то ноль.
@@ -281,6 +296,7 @@ impl Workplace {
             want: 0.,
             want_wait: 0.,
             night_why: None,
+            shift: Shift::default(),
         };
         if place.has_catch() {
             place.timer = 1.;
@@ -389,6 +405,14 @@ impl Workplace {
             _ => self.worker.map_or(0, |worker| worker.stars),
         };
         1. + WORKER_SKILL_SPEED * f64::from(stars)
+    }
+
+    /// Сколько процентов смены работник простоял без дела. `None` — судить рано. О стороже, носильщике
+    /// и продавце так не судят: ждать — их работа.
+    fn idle_share(&self, day: i64) -> Option<i32> {
+        let Shift { awake, idle, .. } = self.shift;
+        let is_known = self.worker.is_some() && self.shift.day == day && awake >= SHIFT_MIN;
+        is_known.then(|| round(100. * idle / awake).clamp(0, 100))
     }
 
     /// Доля ходки.
@@ -711,6 +735,7 @@ impl GameWorld {
             }
             return self.turn_to(i, Duty::Sleeps, why);
         }
+        self.note_shift(i);
         if !self.is_paid(i) && !self.ask_pay(i) {
             return;
         }
@@ -745,6 +770,29 @@ impl GameWorld {
         } else if over {
             place.timer = 1.;
             self.look_for_work(i);
+        }
+    }
+
+    /// Время работника в счёт простоя. Ходка и дорога сюда — дело, а красный луч — воля хозяина.
+    fn note_shift(&mut self, i: usize) {
+        let day = self.clock.day;
+        let waits = matches!(
+            self.place(i).job,
+            Job::Box(_) | Job::Guard(_) | Job::Stall(_)
+        );
+        if waits || self.clock.is_night() || self.told_stop(i) {
+            return;
+        }
+        let place = self.place_mut(i);
+        if place.shift.day != day {
+            place.shift = Shift {
+                day,
+                ..Shift::default()
+            };
+        }
+        place.shift.awake += STEP;
+        if place.duty == Duty::Hungry || place.duty == Duty::Idle && place.why.is_some() {
+            place.shift.idle += STEP;
         }
     }
 
