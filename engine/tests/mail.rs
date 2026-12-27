@@ -102,9 +102,14 @@ fn the_rocket_carries_the_orders_and_brings_the_fish() {
     let mut world = yard();
     let board = &pad(&world).board;
     assert_eq!(board.len(), 3);
-    assert!(board.iter().all(|offer| offer.parcel.price == 4 && !offer.is_ready));
+    assert!(board
+        .iter()
+        .all(|offer| offer.parcel.price == 4 && !offer.is_ready));
     let said = press_e(&mut world);
-    assert!(said[0].ends_with("— заплатят 4 рыбки, положи в сундук рядом."), "{said:?}");
+    assert!(
+        said[0].ends_with("— заплатят 4 рыбки, положи в сундук рядом."),
+        "{said:?}"
+    );
 
     pack(&mut world, 5);
     live(&mut world, 0.6);
@@ -116,13 +121,27 @@ fn the_rocket_carries_the_orders_and_brings_the_fish() {
     let chest = world.building_at(at(4)).unwrap();
     let slots = &world.buildings[chest].chest.as_ref().unwrap().slots;
     let left: Vec<_> = slots.iter().filter(|slot| !slot.is_empty()).collect();
-    assert_eq!(left, [&Stack::new(Item::COAL, 3)], "два угля сгорели на старте");
+    assert_eq!(
+        left,
+        [&Stack::new(Item::COAL, 3)],
+        "два угля сгорели на старте"
+    );
 
     let said = dawn(&mut world);
-    assert!(said[0].starts_with("Почтовая ракета вернулась: 12 рыбок. Письмо из "), "{said:?}");
+    assert!(
+        said[0].starts_with("Почтовая ракета вернулась: 12 рыбок. Письмо из "),
+        "{said:?}"
+    );
     assert_eq!((pad(&world).away, pad(&world).till), (false, 12));
-    assert_eq!(press_e(&mut world), ["Из почтового ящика — в кошелёк: 12 рыбок."]);
-    assert_eq!(world.purse.fish, Some(3 + 2 * 3 + 12), "и по три за рассвет");
+    assert_eq!(
+        press_e(&mut world),
+        ["Из почтового ящика — в кошелёк: 12 рыбок."]
+    );
+    assert_eq!(
+        world.purse.fish,
+        Some(3 + 2 * 3 + 12),
+        "и по три за рассвет"
+    );
 
     // Сундук пуст: улететь нечему, и итог смены скажет почему.
     let said = dawn(&mut world);

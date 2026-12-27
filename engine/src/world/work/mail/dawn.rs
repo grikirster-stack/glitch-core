@@ -8,9 +8,7 @@ use super::{
 use crate::{
     brew,
     catalog::{
-        balance::{
-            MAIL_FUEL, MAIL_POTION_COUNT, MAIL_POTION_EVERY, MAIL_POTION_FISH, MAIL_TILL,
-        },
+        balance::{MAIL_FUEL, MAIL_POTION_COUNT, MAIL_POTION_EVERY, MAIL_POTION_FISH, MAIL_TILL},
         Item,
     },
     hash,
