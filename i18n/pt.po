@@ -8873,6 +8873,7 @@ msgid "Нет такого действия"
 msgstr "Essa ação não existe"
 
 #: scripts/core/key_map.gd
+#: scripts/ui/answer_back.gd
 msgid "Перекличка"
 msgstr "Chamada"
 
@@ -11826,6 +11827,10 @@ msgstr "Fofinho, o vizinho, voltou para a Grande Árvore!"
 #: scripts/entities/yard_neighbour.gd
 msgid "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся."
 msgstr "Fofinho, o vizinho, foi embora: quase nada sobrou da Grande Árvore. Reconstrua a árvore e ele volta."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!"
+msgstr "Vejo um coelhinho de luz e minhas patas pulam! Será que a pata grande do lago também sabe? Aponte um raio para a água perto dela!"
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
@@ -16204,6 +16209,83 @@ msgstr "perguntando…"
 #: scripts/world/biomes.gd
 msgid "столовые горы уступами и древние кости в обрывах"
 msgstr "mesas em degraus e ossos antigos nos barrancos"
+
+#: scripts/ui/answer_back.gd
+msgid "В краю «{land}» есть письмо. Собери его по кусочкам."
+msgstr "Tem uma carta em “{land}”. Junte os pedacinhos para montar a carta."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "В окошке горит свет. А на столе две чашки молока!"
+msgstr "Tem luz na janela. E duas canecas de leite na mesa!"
+
+#: scripts/ui/answer_back.gd
+msgid "Вижу твой огонёк! Смотри, я машу тебе лапой!"
+msgstr "Vejo sua luz! Olhe, estou acenando com a patinha!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Здесь за одну песенку дают целую корзину вишни!"
+msgstr "Aqui uma cantiga vale uma cesta cheia de cerejas!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Колесо крутится, а мука летит, как снег!"
+msgstr "A roda gira e a farinha voa como neve!"
+
+#: scripts/ui/answer_back.gd
+msgid "Коснись огонька. Я начну имя, а ты допой!"
+msgstr "Toque numa luz. Eu começo o nome e você canta o resto!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Между деревьями кто-то повесил качели. Попробуем вдвоём?"
+msgstr "Alguém pendurou um balanço entre as árvores. Vamos brincar juntos?"
+
+#: scripts/ui/answer_back.gd
+msgid "Мой цвет ждёт имени у озера."
+msgstr "Minha cor espera um nome à beira do lago."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "На вершине следы лап. А как сюда забрались без лестницы?"
+msgstr "Tem marcas de patinhas no topo. Como subiram aqui sem escada?"
+
+#: scripts/ui/answer_back.gd
+msgid "Письмо сложено. Пошли ещё один сигнал из ядра!"
+msgstr "A carta está completa. Mande outro sinal do Núcleo!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Свет маяка добрался до моего окошка!"
+msgstr "A luz do farol chegou à minha janela!"
+
+#: scripts/ui/answer_back.gd
+msgid "Твоя очередь! Нажми «{part}»."
+msgstr "Sua vez! Toque em “{part}”."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Тук-тук! Кто-то стучит с той стороны."
+msgstr "Toc, toc! Alguém está batendo do outro lado."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "У лодки два весла. Одно я берегу для тебя."
+msgstr "O barco tem dois remos. Guardei um para você."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Я иду с одного берега. С другого уже слышны шаги!"
+msgstr "Venho de uma margem. Já escuto passos na outra!"
+
+#: scripts/ui/answer_sky.gd
+msgid "К карте"
+msgstr "Voltar ao mapa"
+
+#: scripts/ui/answer_sky.gd
+msgid "Ответить"
+msgstr "Responder"
 
 #: scripts/ui/atelier_editor.gd
 msgid " · блестит"
@@ -28154,6 +28236,10 @@ msgstr "Silêncio por enquanto. As cartas dos Primeiros Sete estão em outras te
 msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
 msgstr "Silêncio por enquanto: os Primeiros Sete estão longe. Dê a volta ao planeta no gatocóptero — quem sabe a carta deles entra pela janela!"
 
+#: scripts/world/roll_call.gd
+msgid "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."
+msgstr "Sua vez! Olhe pelo telescópio à noite e toque nas nossas luzes."
+
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
 msgid "Это ты"
@@ -28405,6 +28491,10 @@ msgstr "O Sábio pergunta “Que voz se esconde nesta luz?” Uma dica — %s."
 #: scripts/world/star_echo_choir.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Deixe a vara pescar um peixe. Mostre outra pétala à pata e um lago vai surgir atrás do bosque."
+
+#: scripts/world/star_echo_glint.gd
+msgid "Лапа ловит солнечного зайчика! Подвинь луч — и он поскачет дальше."
+msgstr "A pata está caçando um coelhinho de luz! Mova o raio, e ele continua pulando."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"

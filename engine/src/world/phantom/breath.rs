@@ -200,11 +200,12 @@ impl Phantom {
         pace(mates).hold
     }
 
-    /// Сколько теней сейчас в кольце вместе с этой.
+    /// Сколько теней сейчас в кольце вместе с этой. Тень налёта не в счёт.
     fn count_mates(&mut self, world: &GameWorld, others: &mut Others) -> usize {
         let mut near = usize::from(self.touch_gap(world) <= RING);
         for other in others.iter_mut().flat_map(|part| part.iter_mut()) {
-            near += usize::from(other.alive && other.touch_gap(world) <= RING);
+            let counts = other.alive && !other.is_raider();
+            near += usize::from(counts && other.touch_gap(world) <= RING);
         }
         near.max(1)
     }

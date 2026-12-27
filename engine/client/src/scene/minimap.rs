@@ -85,6 +85,11 @@ pub(super) fn landscape(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, a
             canvas.rect(x - 2, y, 5, 1, hud::PLATE_HI);
         }
     }
+    if let Some(target) = world.raid.target {
+        // Сюда идёт налёт.
+        let (x, y) = center(target);
+        canvas.rect(x - 2, y - 2, 5, 5, hud::DANGER);
+    }
     if let Some(marker) = minimap::core_marker(world, (w, h)) {
         let [_, r, g, b] = BIO.to_be_bytes();
         canvas.fill(marker, [r, g, b, 255], (-left, -top));

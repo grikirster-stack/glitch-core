@@ -34,6 +34,9 @@ VERIFY = "verify_"
 # Инструмент, который оборвался до quit(), сам не закроется: столько кадров и секунд ему хватит.
 QUIT_AFTER = "600"
 TIMEOUT = 420
+# Тесты Cargo сперва собираются, а рядом собираются проверки: обычно это 260–370 с, но медленной
+# машине CI 27.12.2026 не хватило и 420 — при том, что все дошедшие тесты были зелёные.
+TESTS_TIMEOUT = 660
 IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 # Сколько систем сверять разом: Godot считает в один поток, и по очереди они идут девять минут.
 # В CI заняты все ядра, у себя — половина: рядом ещё работают.
@@ -50,7 +53,7 @@ def systems() -> dict[str, tuple[bool, bool]]:
     return {name: (name in asked, name in checked) for name in sorted(asked | checked)}
 
 
-def run(title: str, *command: str, data: str = "") -> str:
+def run(title: str, *command: str, data: str = "", limit: int = TIMEOUT) -> str:
     """Запустить команду из корня. Пустая строка — всё хорошо, иначе — что не так.
 
     Вывод печатается одним куском, когда команда закончилась: рядом идут другие, и строки
@@ -62,11 +65,11 @@ def run(title: str, *command: str, data: str = "") -> str:
     with tempfile.TemporaryFile() as journal:
         try:
             code = subprocess.run(
-                command, cwd=ROOT, timeout=TIMEOUT, env=env, stdout=journal, stderr=subprocess.STDOUT
+                command, cwd=ROOT, timeout=limit, env=env, stdout=journal, stderr=subprocess.STDOUT
             ).returncode
             trouble = f"{title} — код {code}" if code else ""
         except subprocess.TimeoutExpired:
-            trouble = f"{title} — не закончилось за {TIMEOUT} с"
+            trouble = f"{title} — не закончилось за {limit} с"
         except FileNotFoundError:
             trouble = f"{title} — не найдена команда {command[0]}"
         spent = time.monotonic() - started
@@ -130,7 +133,7 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, ThreadPoolExecutor(JOBS) as pool:
         jobs = []
         if not argv and part == 1:
-            jobs.append(pool.submit(run, "Тесты Cargo", *cargo("test", "--workspace")))
+            jobs.append(pool.submit(run, "Тесты Cargo", *cargo("test", "--workspace"), limit=TESTS_TIMEOUT))
         jobs += [pool.submit(check, name, *known[name], str(Path(data) / name)) for name in chosen]
         troubles = [trouble for trouble in (job.result() for job in jobs) if trouble]
     print()

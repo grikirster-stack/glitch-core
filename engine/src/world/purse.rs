@@ -3,7 +3,7 @@
 
 use super::GameWorld;
 use crate::{
-    catalog::balance::MURO_FISH,
+    catalog::balance::{MURO_FISH, RAID_FISH},
     godot::{Dictionary, Variant},
     worldgen::Cell,
 };
@@ -233,6 +233,12 @@ impl GameWorld {
     pub(super) fn pay_dawn(&mut self) {
         let key = format!("dawn_{}_{}", self.run(), super::work::SELF);
         self.purse.credit(key, self.clock.day, DAWN);
+    }
+
+    /// Котик отбил налёт с этим номером. Загрузка перед боем второй раз рыбок не даст.
+    pub(super) fn pay_raid(&mut self, number: i64) {
+        let key = format!("raid_{}_{}", self.run(), super::work::SELF);
+        self.purse.credit(key, number, RAID_FISH);
     }
 }
 

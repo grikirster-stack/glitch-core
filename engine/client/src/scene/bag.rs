@@ -84,6 +84,7 @@ struct Plan {
     put: Area,
     lock: Area,
     send: Area,
+    mark: Area,
     sort: Area,
     close: Area,
     /// У ящика заказа: первая строка, рассказ о выбранной и кнопки её числа.
@@ -121,6 +122,7 @@ static THUMBS: Plan = Plan {
     put: Area(470, 91, 162, 34),
     lock: Area(470, 128, 162, 34),
     send: Area(470, 165, 162, 34),
+    mark: Area(470, 202, 162, 34),
     sort: Area(8, 280, 220, 32),
     close: Area(542, 4, 90, 34),
     order: Area(240, 224, 35, 35),
@@ -150,10 +152,11 @@ static DESK: Plan = Plan {
         step: 23,
         columns: 8,
     },
-    take: Area(62, 116, 90, 15),
-    put: Area(154, 116, 90, 15),
-    lock: Area(62, 134, 90, 15),
-    send: Area(154, 134, 90, 15),
+    take: Area(62, 114, 90, 14),
+    put: Area(154, 114, 90, 14),
+    lock: Area(62, 129, 90, 14),
+    send: Area(154, 129, 90, 14),
+    mark: Area(62, 144, 182, 14),
     sort: Area(62, 265, 218, 15),
     close: Area(563, 14, 15, 15),
     order: Area(62, 135, 21, 21),
@@ -216,6 +219,8 @@ enum Spot {
     Lock,
     /// Груз котолёта уезжает на склад прямо из этого сундука.
     Send,
+    /// Сделать этот сундук меткой базы.
+    Mark,
     Sort,
     /// Строка заказа и кнопки её числа.
     Order(usize),
@@ -426,6 +431,9 @@ impl Scene {
             if window.sends {
                 spots.push((Spot::Send, plan.send));
             }
+            if world.marking().is_some() {
+                spots.push((Spot::Mark, plan.mark));
+            }
             if self.phone {
                 // Списку рядом с сундуком места нет.
                 spots.push((Spot::Shift, plan.shift));
@@ -538,6 +546,7 @@ impl Scene {
             Spot::Take => world.empty_chest(),
             Spot::Put => world.fill_chest(),
             Spot::Lock => world.switch_lock(),
+            Spot::Mark => world.mark_base(),
             Spot::Sort => Some(world.sort_bag()),
             Spot::Look | Spot::Outside => world.throw_hand(if second { 1 } else { u32::MAX }),
             Spot::Section(_)
@@ -555,8 +564,8 @@ impl Scene {
         let (bag, hand) = (self.world.bag.clone(), self.world.hand);
         let notice = deed(self);
         let world = &self.world;
-        let locked = matches!(notice, Some(Notice::Lock(_)));
-        self.touched |= locked || world.hand != hand || world.bag != bag;
+        let changed = matches!(notice, Some(Notice::Lock(_) | Notice::Marked));
+        self.touched |= changed || world.hand != hand || world.bag != bag;
         if let Some(notice) = notice {
             self.cues.extend(notice.cue());
             let mut words = notice.words(world);
@@ -680,5 +689,35 @@ impl Scene {
             *left -= STEP;
         }
         window.flash = window.flash.filter(|&(_, _, left)| left > 0.);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::tests::terrace;
+    use mur_glitch_core::{body::cell_of, catalog::Machine};
+
+    #[test]
+    fn a_button_makes_the_chest_the_base_mark() {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = terrace();
+            scene.fit(STAGE, device);
+            let (x, y) = cell_of(scene.world.hero.position);
+            let cell = Cell { x: x + 1, y };
+            scene.world.build(Machine::Chest, cell).unwrap();
+            scene.open_window(Some(cell));
+            let Area(x, y, wide, tall) = scene.plan().mark;
+            let (left, top) = scene.shape.stage();
+            let at = (left + x + wide / 2, top + y + tall / 2);
+            scene.touched = false;
+            scene.press_window(at, false, false);
+            assert_eq!(scene.world.marked_chest(), Some(cell));
+            assert!(scene.touched, "мир изменился, и его пора записать");
+            assert_eq!(scene.window.told.0, "Метка базы перенесена на этот сундук.");
+            // Теперь кнопка только объясняет, почему не нажимается.
+            scene.press_window(at, false, false);
+            assert_eq!(scene.window.told.0, "Это метка базы");
+        }
     }
 }

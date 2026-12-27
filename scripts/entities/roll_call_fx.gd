@@ -67,6 +67,7 @@ var struck: int = 0
 var rang: Array[int] = []
 var _t: float = 0.0
 var _seed: int = 0
+var _invite := false
 ## Когда каждое место отвечает: огонёк слетает к этому мигу.
 var _seat_at: Array[float] = []
 var _twin_at: float = -10.0
@@ -96,6 +97,9 @@ static func play(bits: int, p_tune: Array[int] = []) -> RollCallFx:
 	var fx: RollCallFx = RollCallFx.new()
 	fx.answers = bits
 	fx.tune = p_tune
+	# Knock отмечает голоса сразу после play. Приглашение даём в конце
+	# песни, только если в этом кругу кто-нибудь заговорил впервые.
+	fx._invite = bits != 0 and RollCall.fresh() != 0
 	for seat in RollCall.SEATS:
 		if (bits >> seat) & 1 and bool(Lore.letter_author(RollCall.land_at(seat))["impostor"]):
 			fx.twin = seat
@@ -278,6 +282,8 @@ func _strike(what: int, k: int) -> void:
 			_sound("fanfare", _middle(), -9.0)
 			PlayDiary.act(Game.local_player, "story", "eighth")
 		LEAVE:
+			if _invite:
+				_tell(RollCall.INVITE)
 			if not _light.is_empty():
 				_shine(LIGHT_POWER * 0.5)
 

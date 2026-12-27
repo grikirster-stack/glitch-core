@@ -43,6 +43,7 @@ mod plight;
 mod power;
 mod purse;
 mod quests;
+mod raid;
 mod rainbow;
 mod refit;
 mod registry;
@@ -61,7 +62,7 @@ mod wings;
 pub mod work;
 
 pub use aim::{Aim, Goal};
-pub use bag::{ChestPeek, Notice, Side, Slot};
+pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
@@ -95,6 +96,7 @@ pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
+pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
@@ -365,6 +367,8 @@ pub struct GameWorld {
     flock: Flock,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
+    /// Налёт на базу и её метка.
+    pub raid: Raid,
     /// Что случилось с тенями на последнем шаге.
     pub omens: Vec<Omen>,
     threat: Threat,
@@ -670,6 +674,7 @@ impl GameWorld {
             birds: Vec::new(),
             flock: Flock::default(),
             night: Night::new(chance),
+            raid: Raid::default(),
             omens: Vec::new(),
             threat: Threat::new(chance),
             distracted: false,

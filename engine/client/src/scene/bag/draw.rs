@@ -10,7 +10,7 @@ use mur_glitch_core::{
     catalog::{balance::BLUEPRINT_ORDER, Item, Machine, Section},
     craft::Line,
     inventory::Moved,
-    world::{work::Orders, Notice, Side, Slot},
+    world::{work::Orders, Marking, Notice, Side, Slot},
 };
 
 pub(super) const TITLE: u32 = 0xd9edff;
@@ -150,7 +150,7 @@ impl Scene {
             // У ящика заказа тут его строки.
             if !boxed {
                 let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
-                canvas.rows((x, 214), plan.big, &wrap(words, 32), DIM);
+                canvas.rows((x, 246), plan.big, &wrap(words, 32), DIM);
             }
             return;
         }
@@ -376,6 +376,10 @@ impl Scene {
         let locked = chest.is_some_and(|chest| chest.locked);
         let finger = self.window.finger;
         let (phone, order) = (self.phone, self.order(self.window.row));
+        let Area(x, y, wide, tall) = area;
+        let big = self.plan().big;
+        let fits = |words: &str, big: i32| text::width(words, big) <= wide - 4;
+        let marking = world.marking().unwrap_or(Marking::Camp);
         let (words, live) = match spot {
             Spot::Take => ("Забрать всё", stored),
             Spot::Put => ("Сложить всё", packed),
@@ -384,6 +388,10 @@ impl Scene {
             Spot::Lock if locked => ("Снять замочек", true),
             Spot::Lock => ("Замочек", true),
             Spot::Send => ("Груз на склад", self.closes_line().is_some()),
+            Spot::Mark if fits(marking.words(), big) => {
+                (marking.words(), marking == Marking::Ready)
+            }
+            Spot::Mark => (marking.brief(), marking == Marking::Ready),
             Spot::Less => ("-", order.is_some()),
             Spot::More => ("+", order.is_some_and(|order| order.count < Orders::MOST)),
             Spot::Shift => ("Переложить", finger == Finger::Move),
@@ -392,7 +400,6 @@ impl Scene {
             _ if phone => ("Закрыть", true),
             _ => ("×", true),
         };
-        let Area(x, y, wide, tall) = area;
         // Жёлтая — отсюда закрывается целая строка груза.
         let gold = spot == Spot::Send && self.closes_line() == Some(true);
         let paper = match (live, hot) {
@@ -410,7 +417,7 @@ impl Scene {
             blend(paper, if live { 0x73ccff } else { 0xffffff }, 100),
         );
         let color = if live { TEXT } else { DIM };
-        canvas.centred(area, self.plan().big, words, color);
+        canvas.centred(area, if fits(words, big) { big } else { 1 }, words, color);
     }
 
     /// Кнопка своего цвета: бумага и рамка. Под мышью она светлее, а мёртвая не отзывается.
@@ -631,6 +638,14 @@ impl Scene {
                 let words = "С замочком работники, прилавок и ракета этот сундук не трогают";
                 say(words, TEXT);
             }
+            Spot::Mark => {
+                let marking = world.marking().filter(|&marking| marking != Marking::Ready);
+                say(marking.map_or("", Marking::words), TEXT);
+                say(
+                    "Ночью тени идут в налёт на постройки у метки базы. Пока её нет, метка - лагерь",
+                    DIM,
+                );
+            }
             Spot::Order(row) => {
                 for (words, color) in self.order_tip(row) {
                     say(&words, color);
@@ -726,7 +741,7 @@ pub(super) fn tone(notice: Notice) -> u32 {
         _ => GOOD,
     };
     match notice {
-        Notice::Shut | Notice::Rented | Notice::Sorted(None) => WARN,
+        Notice::Shut | Notice::Rented | Notice::Sorted(None) | Notice::Unmarked(_) => WARN,
         Notice::Grabbed(_, 0) | Notice::Moved(_, 0, _) => BAD,
         Notice::Emptied(moved) | Notice::Filled(moved) => sum(moved),
         Notice::Sorted(Some(moved)) if moved.count > 0 => GOOD,

@@ -179,6 +179,14 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
             world.scare(Vec2 { x, y }, float(2), float(3));
         }
         "tile" => world.set_tile(int(1) as i32, int(2) as i32, int(3) as u8),
+        "mark" => {
+            let Variant::Vector2i([x, y]) = order[1] else {
+                panic!("сундук {:?}", order[1]);
+            };
+            world.open_bag(Some(Cell { x, y }));
+            world.mark_base();
+            world.close_bag();
+        }
         "squad" => world.send_squad(int(1)),
         "flock" => world.send_flock(int(1)),
         "feather" => world.hero.bird = float(1),
@@ -242,6 +250,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
             dig: on(6),
             place: on(8),
         },
+        take: on(11),
         pulse: on(7),
         touch: on(9),
         rocket: on(10),
