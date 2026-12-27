@@ -160,6 +160,7 @@ fn things(land: &World, signs: &[Sign]) -> Vec<(Thing, Vec2)> {
 pub struct Street {
     pub things: Vec<(Thing, Vec2)>,
     pub signs: Vec<Sign>,
+    pub volcano_sign: Option<usize>,
     pub boards: Vec<Board>,
     facades: Vec<Facade>,
     fountain: Fountain,
@@ -172,6 +173,10 @@ impl Street {
         let facade = |lot| Facade::new(lot, land.biome, atlas);
         Self {
             things: things(land, &signs),
+            // На улице перед дорожными табличками идут ещё и таблички руин.
+            volcano_sign: land
+                .volcano_sign
+                .map(|i| signs.len() - land.signs.len() + i),
             signs,
             boards: boards(land),
             facades: land.houses.iter().map(|lot| facade(&lot.house)).collect(),
@@ -224,8 +229,12 @@ impl Street {
         frame: Rect,
         moment: Moment,
         has_yard: bool,
+        hidden_sign: Option<usize>,
     ) {
         for (thing, at) in self.seen(layer, frame, has_yard) {
+            if matches!(thing, Thing::Sign(i) if Some(i) == hidden_sign) {
+                continue;
+            }
             canvas.move_to(at);
             match thing {
                 Thing::Bones => self.skeleton.draw_body(canvas),
