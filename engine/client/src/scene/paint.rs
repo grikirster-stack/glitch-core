@@ -536,6 +536,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
         self.draw_critters(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        let mut screens = None;
         for &i in &built {
             let (cell, at) = place(i);
             sketch.move_to(at);
@@ -553,7 +554,12 @@ impl Scene {
             // «Меньше глитча»: искра фитиля горит ровно.
             let steady = self.less_glitch && world.charge_at(i).is_some();
             let time = if steady { 0. } else { time };
-            Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+            Pen::new(&mut sketch, cell, time).building_on(
+                world,
+                i,
+                &self.gallery.album,
+                &mut screens,
+            );
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }
@@ -562,6 +568,7 @@ impl Scene {
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_neighbour(&mut sketch, frame);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -677,6 +684,7 @@ impl Scene {
         done(&sketch, Material::Glowing);
         self.draw_splash(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
+        self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         let mut flashes = std::mem::take(&mut self.flashes);

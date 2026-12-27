@@ -101,6 +101,21 @@ pub struct Delay {
     pub out: Option<Signal>,
 }
 
+/// У табло вход каждого экрана свой. Вспышки всей группы запоминает её
+/// первый экран. Эти данные переживают откат такта, но не загрузку мира из файла.
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
+pub struct Printer {
+    pub(crate) light: Seen,
+    pub(crate) top: Seen,
+    pub(crate) rebuilt: bool,
+    pub(crate) primed: bool,
+    pub(crate) hold: bool,
+    pub(crate) top_was: bool,
+    pub(crate) acc: u8,
+    pub(crate) first: u8,
+    pub(crate) until: i64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Device {
     /// Луч кончается, но постройка видит цвет сильного луча: маяк, ядро, сирена, грядка.
@@ -184,6 +199,7 @@ pub enum Device {
     /// зелёный — «сюда», сильный белый — ночная смена. Смеси проходят мимо. В маске приказы лежат
     /// битами [`RED`], [`GREEN`] и [`BLUE`].
     Order(Seen),
+    Screen(Printer),
 }
 
 impl Device {
@@ -425,6 +441,11 @@ impl Placed {
             Device::Latch { input, .. } | Device::Counter { input, .. } => input.next(),
             Device::Neuron { sides, .. } => sides.next(),
             Device::Eye(seen) | Device::Order(seen) => seen.next(),
+            Device::Screen(p) => {
+                p.light.next();
+                p.top.next();
+                p.rebuilt = true;
+            }
             _ => {}
         }
     }
@@ -494,6 +515,13 @@ impl Placed {
                 sides.now |= 1 << ((from + 2) & 3);
             }
             Device::Eye(seen) => seen.now |= color,
+            Device::Screen(p) => {
+                if from == 1 {
+                    p.top.now |= color;
+                } else {
+                    p.light.now |= color;
+                }
+            }
             Device::Order(seen) => {
                 seen.now |= match color {
                     RED | GREEN => color,

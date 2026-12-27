@@ -183,6 +183,7 @@ impl Scene {
         }
         let editor = self.editor.as_mut().unwrap();
         editor.dirty |= editor.history.live(&mut self.world, center);
+        self.sights.step_yard(&self.world, center, STEP);
         self.notice_glitch();
         self.cues.append(&mut self.world.ear.cues);
         self.sparks.step(&self.world, self.frame());

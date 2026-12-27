@@ -9,11 +9,14 @@ mod cableway;
 mod fountain;
 mod things;
 mod wreck;
+mod yard_bell;
+pub use yard_bell::{bell, Swing};
 
+pub use crate::yard_sign::Board;
 pub use bones::Skeleton;
 pub use cableway::{cabin, cabin_front, rope, CabinLook};
 pub use fountain::Fountain;
-pub use things::{Board, Street, Thing};
+pub use things::{Street, Thing};
 pub use wreck::Wreck;
 
 use crate::{
@@ -88,42 +91,6 @@ pub fn signpost(canvas: &mut Canvas, boards: &[Board]) {
         bars(canvas, &[(left, y, 13., 1., c(0xE2BC88))]);
         y += 9.;
     }
-}
-
-/// Колокольчик двора на перекладине столбика. Начало координат — настил под столбиком.
-pub fn bell(canvas: &mut Canvas) {
-    let picture = [
-        (-2., -17., 4., 17., OUT),
-        (-1., -16., 2., 16., POST),
-        (-1., -16., 1., 16., POST_LIGHT),
-        (-2., -19., 10., 3., OUT),
-        (-1., -18., 8., 1., POST_LIGHT),
-        // Шнурок.
-        (5., -16., 1., 2., OUT),
-    ];
-    bars(canvas, &picture);
-    // Купол рядами: левый край, верх и ширина. Сначала обводка целиком, последней — юбочка.
-    let dome = [
-        (4., -14., 3.),
-        (3., -13., 5.),
-        (2., -12., 7.),
-        (2., -11., 7.),
-        (1., -10., 9.),
-    ];
-    for (left, y, wide) in dome {
-        bars(canvas, &[(left - 1., y, wide + 2., 1., OUT)]);
-    }
-    bars(canvas, &[(0., -9., 11., 1., OUT)]);
-    let (brass, shine, hem) = (c(0xE8B84A), c(0xFFE08A), c(0xB0822E));
-    for ((left, y, wide), color) in dome.into_iter().zip([brass, brass, brass, brass, hem]) {
-        bars(canvas, &[(left, y, wide, 1., color)]);
-    }
-    let picture = [
-        (4., -13., 1., 2., shine),
-        (3., -11., 1., 1., shine),
-        (5., -8., 1., 2., OUT),
-    ];
-    bars(canvas, &picture);
 }
 
 /// Мачта городской канатки высотой `height`: решётчатый столб, кверху он сходится. Начало

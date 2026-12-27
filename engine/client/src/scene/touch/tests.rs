@@ -607,3 +607,39 @@ fn a_cursed_mouse_eats_the_cure_wherever_the_finger_lands() {
     assert!(!scene.world.hero.is_transformed());
     assert_eq!(scene.world.bag.count_of(Item::CURE_CANDY), 1);
 }
+
+#[test]
+fn the_bell_icon_rings_with_an_apple_but_leaves_the_space_for_a_block() {
+    use mur_glitch_core::{world::Deed, yard};
+    let mut scene = phone();
+    let camp = scene.world.land.camp;
+    let at = yard::bell_center(camp);
+    scene.world.hero.teleport(at.offset(0., -5.));
+    scene.camera = scene.aim();
+    live(&mut scene, 0.1);
+    let cell = Cell {
+        x: camp.x - 1,
+        y: camp.y,
+    };
+    let (x, y) = over(&scene, cell);
+    let key = (x, y - 15);
+    assert!(scene.on_key(key));
+    assert_eq!(scene.target().unwrap().deed, Deed::Bell);
+    let slot = scene.world.bag.selected;
+    let apples = Stack::new(Item::APPLE, 3);
+    scene.world.bag.slots[slot] = apples;
+    scene.tool = Tool::Build;
+    scene.fingers.rest = Some(at.offset(-80., 0.));
+    assert_eq!(plate(&scene), "Тапни — съесть");
+    scene.fingers.rest = Some(at);
+    assert!(plate(&scene).contains("позвонить"));
+    tap(&mut scene, key);
+    live(&mut scene, 0.12);
+    assert_eq!(scene.sights.neighbour.rings, 1);
+    assert_eq!(scene.world.bag.slots[slot], apples);
+    scene.world.bag.slots[slot] = Stack::new(Item::STONE, 1);
+    assert!(scene.use_thing(key).is_none());
+    tap(&mut scene, (x, y));
+    live(&mut scene, 0.12);
+    assert_eq!(scene.sights.neighbour.rings, 2);
+}

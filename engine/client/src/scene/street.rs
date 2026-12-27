@@ -7,16 +7,20 @@ use mur_glitch_core::{
     houses::Moment,
     math::Vec2,
     street::{self, Street, Thing, Wreck},
+    world::GameWorld,
     worldgen::World,
+    yard::{self, Neighbour},
+    yard_sign::{self, Fade},
 };
 
-/// С какого расстояния видно название таблички и надписи указателя.
+/// С какого расстояния видно название таблички.
 const READ: f64 = 160.;
-const READ_BOARDS: f64 = 140.;
 const WORDS: u32 = 0xfff2bf;
 
 pub(super) struct Sights {
     pub street: Street,
+    boards: Fade,
+    pub(super) neighbour: Neighbour,
     /// Подсказки каких табличек уже сказаны.
     told: Vec<bool>,
     wreck: Option<Wreck>,
@@ -31,6 +35,8 @@ impl Sights {
         Self {
             told: vec![false; street.signs.len()],
             street,
+            boards: Fade::default(),
+            neighbour: Neighbour::new(land.camp),
             wreck: land.sky_cache.as_ref().map(Wreck::new),
             is_at_wreck: false,
             has_told_wreck: false,
@@ -41,6 +47,19 @@ impl Sights {
     pub fn step(&mut self, hero: Vec2, dt: f64) {
         let wreck = self.wreck.as_mut();
         self.is_at_wreck = wreck.is_some_and(|wreck| wreck.step(hero, dt));
+    }
+
+    /// В мастерской смотрим из центра кадра, на прогулке — от котика (UI.eye).
+    pub(super) fn step_yard(&mut self, world: &GameWorld, eye: Vec2, dt: f64) {
+        let camp = world.land.camp;
+        let stands = yard::visible(world);
+        self.boards.step(dt, eye, yard_sign::position(camp), stands);
+        self.street.swing.step(dt);
+        self.neighbour.step(dt, world.hero.position, stands, || {
+            yard::perch(yard::home(camp), |cell| {
+                world.cells.solid(world.cells.tile(cell.x, cell.y))
+            })
+        });
     }
 
     /// Подсказка таблички или обломка, к которым котик подошёл впервые.
@@ -74,10 +93,6 @@ impl Scene {
         }
     }
 
-    fn has_yard(&self) -> bool {
-        self.world.land.has_yard && self.world.yard_stands()
-    }
-
     // В Godot visible скрывает дощечку и название. Первое сообщение RuinSign
     // всё равно приходит из _process, поэтому Sights::read читает все таблички.
     fn hidden_sign(&self) -> Option<usize> {
@@ -89,20 +104,43 @@ impl Scene {
 
     /// Один слой улицы. За клетками, в самом нижнем, стоят ещё и стойки курорта.
     pub(super) fn draw_street(&self, sketch: &mut canvas::Canvas, layer: i32, frame: Rect) {
+        let yard = yard_sign::visible(&self.world);
         let street = &self.sights.street;
         street.draw(
             sketch,
             layer,
             frame,
             self.moment(),
-            self.has_yard(),
+            yard,
             self.hidden_sign(),
         );
+        if layer == Thing::Signpost.layer() && yard && self.sights.boards.readable() {
+            self.draw_boards(sketch, frame);
+        }
         if let Some(resort) = self.world.land.resort.as_ref().filter(|_| layer < 0) {
             let (space, cells) = (self.space(), &self.world.cells);
             let solid = |x, y| space.def(x, y).solid;
             street::ski_posts(sketch, resort, frame, |x, y| cells.tile(x, y), solid);
         }
+    }
+
+    /// Текст и подложка в слое указателя масштабируются вместе с ним.
+    fn draw_boards(&self, sketch: &mut canvas::Canvas, frame: Rect) {
+        let post = yard_sign::position(self.world.land.camp);
+        let boards = &self.sights.street.boards;
+        let alpha = self.sights.boards.alpha();
+        sketch.move_to(post);
+        for (row, board) in boards.iter().enumerate() {
+            let width = text::width(&board.text, 1) as f32;
+            let (paper, bg, baseline, ink) =
+                yard_sign::board_label(row, boards.len(), width, alpha);
+            if paper.moved(post).intersects(frame) {
+                sketch.rect(paper, bg);
+                let top = (baseline.x as i32, baseline.y as i32 - 7);
+                text::write(sketch, top, &board.text, ink);
+            }
+        }
+        sketch.move_to(Vec2::default());
     }
 
     /// Окна, которые горят ночью.
@@ -126,7 +164,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
     }
 
-    /// Названия рядом с котиком: у табличек, у обломка и на дощечках указателя.
+    /// Названия рядом с котиком у табличек и обломка.
     pub(super) fn draw_titles(&self, canvas: &mut Canvas) {
         let hero = self.world.hero.position;
         let (left, top) = self.corner();
@@ -142,11 +180,6 @@ impl Scene {
             match thing {
                 Thing::Sign(number) if away < READ && Some(number) != self.hidden_sign() => {
                     title(at, 20, &street.signs[number].title);
-                }
-                Thing::Signpost if away < READ_BOARDS && self.has_yard() => {
-                    for (row, board) in (0..).zip(street.boards.iter().rev()) {
-                        title(at, 36 + row * 10, &board.text);
-                    }
                 }
                 _ => (),
             }
@@ -178,6 +211,107 @@ mod tests {
         let world = GameWorld::new(31337, biome, player);
         let cell = cell(&world.land);
         Scene::new(Rc::new(Gallery::new()), world, Look(0), Some(cell))
+    }
+
+    #[test]
+    fn yard_bell_wakes_the_neighbour_and_hides_with_the_tree() {
+        use crate::Action;
+        use mur_glitch_core::world::Reply;
+        let mut s = scene(Biome::Meadow, |land| (land.camp.x - 1, land.camp.y));
+        let at = yard::bell_center(s.world.land.camp);
+        s.world.hero.teleport(at.offset(0., -5.));
+        let tick = |s: &mut Scene, held| s.step(|a| held && a == Action::Use, Press::default());
+        let visible = |s: &Scene| {
+            let pos = s.sights.neighbour.pos;
+            let f = Rect::new(pos.x - 200., pos.y - 200., 400., 400.);
+            let mut sketch = canvas::Canvas::default();
+            s.draw_neighbour(&mut sketch, f);
+            let cat = !sketch.list.is_empty();
+            sketch.list.clear();
+            s.draw_neighbour_speech(&mut sketch, f);
+            (cat, !sketch.list.is_empty())
+        };
+        assert_eq!(visible(&s), (true, false));
+        assert!(!s.sights.neighbour.awake);
+        tick(&mut s, true);
+        assert_eq!(s.world.reply, Some(Reply::Rang));
+        assert!(s.sights.neighbour.awake);
+        assert_eq!(s.sights.neighbour.say, yard::BELL_WAKE);
+        assert_eq!(visible(&s), (true, true));
+        let first = s.sights.street.swing.remaining();
+        tick(&mut s, true);
+        assert!(s.sights.street.swing.remaining() < first);
+        tick(&mut s, false);
+        tick(&mut s, true);
+        assert_eq!(s.sights.street.swing.remaining(), first);
+        assert_eq!(s.sights.neighbour.rings, 2);
+        let left = s.sights.neighbour.say_t;
+        assert!(left < 8.);
+        s.world.land.has_yard = false;
+        tick(&mut s, false);
+        assert_eq!(visible(&s), (false, false));
+        assert_eq!(s.sights.neighbour.say_t, left);
+        assert!(s.sights.street.swing.remaining() < first);
+        s.world.land.has_yard = true;
+        tick(&mut s, false);
+        assert_eq!(visible(&s), (true, true));
+    }
+
+    #[test]
+    fn yard_boards_follow_the_eye_and_pause_without_the_tree() {
+        let player = Player {
+            hotbar: 10,
+            skills: Skills::default(),
+            auto_step: false,
+        };
+        let mut world = GameWorld::new_workshop(31337, Biome::Meadow, player, 1);
+        let post = yard_sign::position(world.land.camp);
+        let mut camera = world.open_editor_camera(Vec2::new(640., 360.)).unwrap();
+        camera.jump_to(post);
+        world.save_editor_camera(&camera);
+        let mut s = Scene::new(Rc::new(Gallery::new()), world, Look(0), None);
+        assert!(s.world.hero.position.distance_to(post) > 140.);
+        assert!(!s.sights.street.boards.is_empty());
+        assert!(s.toggle_editor());
+        let tick = |s: &mut Scene| s.step(|_| false, Press::default());
+        let painted = |s: &Scene| {
+            // В кадре только полоса текста над деревяшкой, сам столбик за нижним краем.
+            let mut sketch = canvas::Canvas::default();
+            let frame = Rect::new(post.x - 48., post.y - 47., 96., 22.);
+            s.draw_street(&mut sketch, 2, frame);
+            let ink = |d: &Draw| matches!(d,Draw::Rect(r,_) if r.h==9.);
+            sketch.list.iter().filter(|d| ink(d)).count()
+        };
+        s.sights
+            .street
+            .things
+            .retain(|&(t, _)| t == Thing::Signpost);
+        assert_eq!(painted(&s), 0);
+        tick(&mut s);
+        let first = s.sights.boards.alpha();
+        assert!((first - 0.05).abs() < 1e-8);
+        assert_eq!(painted(&s), s.sights.street.boards.len());
+        s.world.land.has_yard = false;
+        tick(&mut s);
+        assert_eq!(s.sights.boards.alpha(), first);
+        assert_eq!(painted(&s), 0);
+        s.world.land.has_yard = true;
+        for _ in 0..21 {
+            tick(&mut s);
+        }
+        assert_eq!(s.sights.boards.alpha(), 1.);
+        assert!(s.toggle_editor());
+        s.world.hero.teleport(post.offset(-224., 0.));
+        tick(&mut s);
+        assert!(s.sights.boards.alpha() < 1.);
+        assert!(painted(&s) > 0);
+        for _ in 0..21 {
+            tick(&mut s);
+        }
+        assert_eq!(painted(&s), 0);
+        s.world.hero.teleport(post.offset(0., -13.));
+        tick(&mut s);
+        assert_eq!(painted(&s), s.sights.street.boards.len());
     }
 
     #[test]
