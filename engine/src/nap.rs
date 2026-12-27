@@ -9,6 +9,7 @@ use crate::{
         balance::{FATIGUE_TIRED, SLEEP_TIP_TIME},
         Rgba,
     },
+    elytra::Elytra,
     hero::{Hero, Nap, SIZE},
     math::{round, Vec2},
     shadow,
@@ -54,12 +55,12 @@ impl Doze {
     }
 }
 
-/// Рисует котика вокруг точки `at` вместе с тем, на чём он едет. На ровном месте бодрый
-/// выходит таким же, как у [`cat::draw`].
+/// Рисует котика вокруг точки `at` вместе с тем, на чём он едет, и с элитрами за спиной. Лёжа он
+/// их не показывает. На ровном месте бодрый выходит таким же, как у [`cat::draw`].
 pub fn draw(
     canvas: &mut Canvas,
     at: Vec2,
-    (doze, ride): (&Doze, &Ride),
+    (doze, ride, wings): (&Doze, &Ride, Option<Elytra>),
     look: Look,
     (pose, mood, outfit): (&Pose, &Mood, &Outfit),
 ) {
@@ -68,6 +69,9 @@ pub fn draw(
     let side = f64::from(pose.facing);
     canvas.move_to(Vec2::default());
     if !lies {
+        if let Some(wings) = wings {
+            wings.draw(canvas, look, pose);
+        }
         ride.draw_shadow(canvas);
     }
     cat::draw(canvas, look, pose, mood, outfit);

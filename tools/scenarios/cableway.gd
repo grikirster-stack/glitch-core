@@ -124,6 +124,14 @@ func _ride() -> void:
 	await wait(1.0)
 	await _press(KEY_E)
 	ok("E в пути не выпускает", player.riding >= 0)
+	# Раньше ракета раскрывала крылья прямо в кабинке, и пламя за спиной горело до самого выхода.
+	var salutes: int = UI.fireworks.stat_launches
+	player.inv.add(IDs.I.ELYTRA, 1)
+	player.inv.add(IDs.I.FIREWORK, 1)
+	await _press(KEY_F)
+	ok("ракета в гондоле — салют, крылья сложены", UI.fireworks.stat_launches == salutes + 1 and not player.gliding,
+			"салютов %d, полёт %s" % [UI.fireworks.stat_launches - salutes, player.gliding])
+	player.inv.remove_id(IDs.I.ELYTRA, 1)
 	# B стоит на полу — остановка по пути (можно выйти), потом едет дальше сама.
 	var halted: bool = await wait_until(func() -> bool:
 		var c3: Dictionary = cw.cabin_by_id(player.riding)

@@ -3,7 +3,7 @@
 //! даёт взамен то, что в городе делают. Прочитать — у доски, сдать — у стола с печатью. Вечером того же
 //! дня над ратушей салют. А на карнизе её башни, куда можно только прилететь, спрятаны рыбки.
 
-use super::{clock::STEP, GameWorld};
+use super::{clock::STEP, Firework, GameWorld};
 use crate::{
     catalog::Item,
     godot::Variant,
@@ -245,7 +245,8 @@ impl GameWorld {
 
     /// Ракета салюта взлетает из точки `at`. Сид выбирает цвета и узор (`Game.firework`).
     pub(super) fn firework(&mut self, at: Vec2, look: i64, pitch: f64) {
-        self.rockets.push((at, look & 0xFF));
+        let look = Some(look & 0xFF);
+        self.fireworks.push(Firework::Salute { at, look });
         self.hear_from(at, Sound::FireworkWhoosh, -6.0, pitch);
     }
 

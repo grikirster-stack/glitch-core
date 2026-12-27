@@ -104,6 +104,15 @@ impl Tilt {
                 Draw::Triangle(corners, color) => {
                     canvas.triangle(corners.map(|Vec2 { x, y }| self.place(x, y)), color);
                 }
+                Draw::Line {
+                    from,
+                    to,
+                    width,
+                    color,
+                } => {
+                    let [from, to] = [from, to].map(|Vec2 { x, y }| self.place(x, y));
+                    canvas.stroke(from, to, width.into(), color);
+                }
                 // Из других фигур котика не складывают.
                 draw => canvas.list.push(draw),
             }

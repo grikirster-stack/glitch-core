@@ -8,6 +8,7 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
     hero::{Hero, SPEED},
+    math::Vec2,
     rng::Rng,
     terrain::{wave, Biome},
 };
@@ -300,6 +301,7 @@ pub struct Gait {
     crouch: f64,
     flash: f64,
     leaping: bool,
+    stands: bool,
     hp: f64,
 }
 
@@ -309,9 +311,12 @@ impl Gait {
         self.crouch = (self.crouch - dt).max(0.);
         self.flash = (self.flash - dt).max(0.);
         let leaping = !hero.flying && hero.velocity.y() < -LEAP;
-        if leaping && !self.leaping || hero.feats.launched {
+        // На крыльях вверх несёт и без толчка, а с земли котика поднимает ракета.
+        let pushes = hero.glide.is_none() || self.stands;
+        if leaping && !self.leaping && pushes || hero.feats.launched {
             self.crouch = CROUCH;
         }
+        self.stands = hero.on_ground;
         if hero.hp < self.hp {
             self.flash = FLASH;
         }
@@ -330,7 +335,9 @@ impl Gait {
             walk: self.walk,
             breath: self.breath,
             speed: hero.velocity.x().abs() / SPEED,
-            air: hero.flying || !hero.on_ground && hero.velocity.y().abs() > 40.,
+            air: hero.flying
+                || hero.glide.is_some()
+                || !hero.on_ground && hero.velocity.y().abs() > 40.,
             work: false,
             crouch: self.crouch > 0.,
             stance,
@@ -480,6 +487,23 @@ pub(crate) fn head(pose: &Pose) -> Rect {
     Rect::new(-7., Layout::new(pose).head + 1., 14., 9.)
 }
 
+/// Что у котика за спиной, лицом вправо: рюкзак, сумка у бедра, плащ или одна спина.
+fn back(pack: Pack, body: f32) -> Rect {
+    match pack {
+        Pack::Backpack => Rect::new(-7., body + 1., 3., 5.),
+        Pack::Satchel => Rect::new(-6., body + 5., 3., 3.),
+        Pack::Cape => Rect::new(-6., body, 3., 9.),
+        Pack::Nothing => Rect::new(-5., body + 1., 1., 4.),
+    }
+}
+
+/// Откуда у котика растут крылья: верх того, что у него за спиной.
+pub(crate) fn shoulders(look: Look, pose: &Pose) -> Vec2 {
+    let back = back(look.pack(), Layout::new(pose).body);
+    let middle = f64::from(back.x + back.w * 0.5);
+    Vec2::new(middle * f64::from(pose.facing), f64::from(back.y + 1.))
+}
+
 /// Лапка в этой позе.
 pub(crate) fn glove(pose: &Pose) -> Rect {
     let glove = Layout::new(pose).glove;
@@ -538,12 +562,10 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
     let (head, body) = (layout.head, layout.torso.y);
     let pack = look.pack();
 
+    let load = back(pack, layout.body);
     if pack == Pack::Cape {
-        let back = [
-            Rect::new(-6., layout.body, 3., 9.),
-            Rect::new(-7., layout.body + 3., 1., 6.),
-        ];
-        brush.part(&back, CAPE);
+        let hem = Rect::new(-7., layout.body + 3., 1., 6.);
+        brush.part(&[load, hem], CAPE);
     }
     let tail = layout.tail;
     brush.part(
@@ -568,9 +590,8 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
         }
     }
     if pack == Pack::Backpack {
-        let bag = Rect::new(-7., layout.body + 1., 3., 5.);
-        brush.part(&[bag], BAG);
-        brush.fill(&[top_row(bag)], BAG_FLAP);
+        brush.part(&[load], BAG);
+        brush.fill(&[top_row(load)], BAG_FLAP);
     }
     let paw = |brush: &mut Brush, paw: Rect, back: bool| {
         match pattern {
@@ -627,9 +648,8 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
     if pack == Pack::Satchel {
         let strap = [0., 1., 2., 3., 4., 5.].map(|i| dot(2. - i, body + i));
         brush.fill(&strap, BAG);
-        let bag = Rect::new(-6., layout.body + 5., 3., 3.);
-        brush.part(&[bag], BAG);
-        brush.fill(&[top_row(bag)], BAG_FLAP);
+        brush.part(&[load], BAG);
+        brush.fill(&[top_row(load)], BAG_FLAP);
     }
     brush.fill(&[dot(1., body)], BELL);
     if let Some(color) = outfit.apron {

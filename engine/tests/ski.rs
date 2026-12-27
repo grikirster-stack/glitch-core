@@ -401,7 +401,7 @@ fn board_turns_the_cat_head_over_heels() {
         let mut canvas = Canvas::default();
         let (mood, outfit) = (Mood::default(), Outfit::default());
         let drawing = (&pose(ride.stance), &mood, &outfit);
-        let body = (&Doze::default(), &ride);
+        let body = (&Doze::default(), &ride, None);
         nap::draw(&mut canvas, Vec2::default(), body, Look(0), drawing);
         // Самое высокое на рисунке: ушки или доска.
         let tops = canvas.list.iter().map(|draw| match draw {
