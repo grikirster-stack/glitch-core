@@ -26,6 +26,8 @@ pub enum Walker {
     Phantom,
     /// Герой ходит по поверхности горок.
     Hero,
+    /// Котик-ящерица плывёт сквозь песок и песчаник, а прочее для неё — как для героя.
+    Lizard,
 }
 
 /// Чем кончился ход.
@@ -57,6 +59,11 @@ pub fn cell_of(p: Vec2) -> (i32, i32) {
 /// Перекрываются ли прямоугольники: у каждого левый верхний угол и размер. Касание не в счёт.
 pub(crate) fn overlap((a, wide): (Vec2, Vec2), (b, side): (Vec2, Vec2)) -> bool {
     a.x < b.x + side.x && b.x < a.x + wide.x && a.y < b.y + side.y && b.y < a.y + wide.y
+}
+
+/// Сквозь что плывёт ящерица (`World.SAND_TILES`).
+pub(crate) fn is_sand(tile: Tile) -> bool {
+    matches!(tile, Tile::SAND | Tile::SANDSTONE)
 }
 
 /// Середина клетки в мире.
@@ -118,9 +125,11 @@ impl Space<'_> {
             covered(corner.x, size.x).any(|x| {
                 let tile = self.tile(x, y);
                 let def = self.catalog.tile(tile);
-                if who != Walker::Hero || def.slope == Slope::Full {
+                let climbs = matches!(who, Walker::Hero | Walker::Lizard);
+                if !climbs || def.slope == Slope::Full {
                     let airlock = matches!(tile, Tile::AIRLOCK | Tile::AIRLOCK_OPEN);
-                    return def.solid || who == Walker::Phantom && airlock;
+                    let is_open = who == Walker::Lizard && is_sand(tile);
+                    return def.solid && !is_open || who == Walker::Phantom && airlock;
                 }
                 // Горка держит героя самой высокой точкой под его телом.
                 let left = f64::from(x) * TILE;
@@ -130,6 +139,13 @@ impl Space<'_> {
                 end.y() > f64::from(y + 1) * TILE - top + GAP
             })
         })
+    }
+
+    /// Задевает ли тело с серединой в center хоть одну клетку песка или песчаника.
+    pub fn in_sand(&self, center: Vec2, size: Vec2) -> bool {
+        let corner = center.offset(-0.5 * size.x(), -0.5 * size.y());
+        covered(corner.y, size.y)
+            .any(|y| covered(corner.x, size.x).any(|x| is_sand(self.tile(x, y))))
     }
 
     /// Двигает тело по осям раздельно, сначала вбок, потом по высоте.

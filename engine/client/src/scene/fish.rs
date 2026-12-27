@@ -25,9 +25,10 @@ impl Scene {
         }
     }
 
-    /// Кого поймает клавиша E.
+    /// Кого поймает клавиша E. Без лап рыбку не поймать.
     pub(super) fn prey(&self) -> Option<usize> {
-        self.world.prey(self.world.aim_cell(self.aimed()))
+        let prey = self.world.prey(self.world.aim_cell(self.aimed()));
+        prey.filter(|_| !self.world.hero.is_shaped())
     }
 
     /// Рыбка или рачок у лапок. Постройка под прицелом говорит о себе.

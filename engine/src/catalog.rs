@@ -128,7 +128,7 @@ pub enum Bucket {
 }
 
 /// Кем герой становится от пера или зелья.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Form {
     Bird,
     Mouse,

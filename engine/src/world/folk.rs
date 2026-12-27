@@ -2,8 +2,8 @@
 //! (scripts/entities/city_cat.gd). Гуляют у своего места, замечают героя, здороваются.
 //!
 //! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом. Хозяин
-//! домика принимает гостя в своей комнате. Котята на крышах, мячик, мышка, чары и показ нарядов придут
-//! позже.
+//! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. Котята на
+//! крышах, мячик, чары и показ нарядов придут позже.
 
 use super::{
     clock::STEP,
@@ -12,6 +12,7 @@ use super::{
 };
 use crate::{
     cat::Look,
+    catalog::{balance::NPC_BALL_ZONE, Form},
     cells::Cells,
     math::{round, Vec2},
     rng::Rng,
@@ -43,6 +44,20 @@ pub const SAY: f64 = 7.0;
 const READING: f64 = 3.0;
 /// Как часто житель проверяет, что у героя в рюкзаке.
 const MARK_PERIOD: f64 = 0.25;
+
+/// За мышкой житель бежит с такой скоростью и ближе стольких пикселей её «догнал».
+const MOUSE_RUN: f64 = 80.0;
+const MOUSE_TOUCH: f64 = 12.0;
+/// Мышка выше или ниже него больше чем на столько — она не на его улице.
+const MOUSE_LEVEL: f64 = 28.0;
+/// Кричит он не чаще раза в столько секунд.
+const MOUSE_CRY: f64 = 9.0;
+const MOUSE_SEEN: [&str; 3] = ["Ой, мышка!", "Мышь! Лови её!", "Мяу?! Кто это тут бегает?"];
+/// Бубенчик его выдал.
+const MOUSE_CAUGHT: [&str; 2] = [
+    "Попалась! Ой… да это же ты!",
+    "Хвать! Постой, а бубенчик-то котика!",
+];
 
 const CITIZEN_SPEED: f64 = 22.0;
 const CITIZEN_NOTICE: f64 = 96.0;
@@ -140,6 +155,18 @@ impl Walker {
         })
     }
 
+    /// От места до места его пол ровный: ни ямы, ни стены.
+    fn is_clear(&self, cells: &Cells, from: f64, to: f64) -> bool {
+        let row = self.floor;
+        let firm = |x, y| cells.solid(cells.tile(x, y));
+        (column(from.min(to))..=column(from.max(to))).all(|x| {
+            super::inside(x.into(), row.into()).is_some()
+                && firm(x, row)
+                && !firm(x, row - 1)
+                && !firm(x, row - 2)
+        })
+    }
+
     /// Ближайшая целая клетка между краями прогулки.
     fn footing(&self, cells: &Cells, (left, right): (f64, f64)) -> Option<f64> {
         let here = column(self.at.x());
@@ -205,6 +232,20 @@ pub struct Villager {
     answers: bool,
     /// Он дома, у него гость.
     receives: bool,
+    chase: Chase,
+}
+
+/// Игра с котиком-мышкой (`VillageCat._mouse_play`).
+#[derive(State)]
+struct Chase {
+    /// Бежит к ней и уже догнал.
+    runs: bool,
+    met: bool,
+    /// Когда закричал в последний раз, по своему дыханию.
+    cried: f64,
+    /// Сколько раз кричал и сколько — догонял.
+    cries: usize,
+    catches: usize,
 }
 
 impl Villager {
@@ -235,6 +276,13 @@ impl Villager {
             mark_rest: 0.0,
             answers: false,
             receives: false,
+            chase: Chase {
+                runs: false,
+                met: false,
+                cried: -1.0e9,
+                cries: 0,
+                catches: 0,
+            },
         }
     }
 
@@ -260,8 +308,11 @@ impl Villager {
                 body.settle(x);
             }
         }
-        if self.receives || hero.distance_to(body.at) < NOTICE {
-            body.face(hero.x());
+        let is_near = hero.distance_to(body.at) < NOTICE;
+        if !self.receives && self.play_mouse(world, npc, is_near) {
+            // Мышка важнее всего остального.
+        } else if self.receives || is_near {
+            self.body.face(hero.x());
         } else {
             self.wander(&world.cells);
         }
@@ -270,6 +321,50 @@ impl Villager {
             self.mark_rest = MARK_PERIOD;
             self.mark = world.mark(npc);
         }
+    }
+
+    /// Котик-мышка рядом: житель подбегает посмотреть, но со своей улицы не уходит. `false` — мышки
+    /// здесь нет.
+    fn play_mouse(&mut self, world: &GameWorld, npc: usize, is_near: bool) -> bool {
+        let (hero, home) = (world.hero.position, self.home.x());
+        let is_level = (hero.y() - self.body.at.y()).abs() <= MOUSE_LEVEL;
+        let (body, chase) = (&mut self.body, &mut self.chase);
+        if !is_near || !world.hero.is(Form::Mouse) || !is_level {
+            if core::mem::take(&mut chase.runs) {
+                // Убежала или снова котик: постоит — и обратно к своему месту.
+                chase.met = false;
+                body.rest = 0.6;
+                body.goal = home + body.rng.between(-WANDER as f32, WANDER as f32);
+            }
+            return false;
+        }
+        chase.runs = true;
+        let here = body.at.x();
+        body.facing = if hero.x() >= here { 1 } else { -1 };
+        if (hero.x() - here).abs() <= MOUSE_TOUCH {
+            body.stride = 0.0;
+            if !core::mem::replace(&mut chase.met, true) {
+                let words = MOUSE_CAUGHT[chase.catches % MOUSE_CAUGHT.len()];
+                chase.catches += 1;
+                self.say(words.to_owned());
+            }
+            return true;
+        }
+        let (breath, is_silent) = (body.breath, body.speech.is_none());
+        if breath - chase.cried >= MOUSE_CRY && is_silent {
+            let words = MOUSE_SEEN[(npc + chase.cries) % MOUSE_SEEN.len()];
+            chase.cried = breath;
+            chase.cries += 1;
+            self.say(words.to_owned());
+        }
+        let goal = hero.x().clamp(home - NPC_BALL_ZONE, home + NPC_BALL_ZONE);
+        let (body, way) = (&mut self.body, goal - here);
+        if way.abs() < 1.0 || !body.is_clear(&world.cells, here, goal) {
+            body.stride = 0.0;
+        } else {
+            body.walk(way.signum() * way.abs().min(MOUSE_RUN * STEP));
+        }
+        true
     }
 
     fn wander(&mut self, cells: &Cells) {

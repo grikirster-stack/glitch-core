@@ -2,7 +2,7 @@
 //! спуск по ходу котик садится мягко (`_ski`, `_ski_launch`, `_soft_ski_landing`, `ski_pose`
 //! и `_tick_ski_records` из scripts/entities/player.gd).
 
-use super::{Hero, ACCEL, SIZE, SPEED};
+use super::{Hero, ACCEL, SPEED};
 use crate::{
     body::{cell_of, Space, TILE},
     catalog::{
@@ -54,7 +54,7 @@ impl Hero {
 
     /// Куда спускается горка под лапами: 1 — вправо, −1 — влево, 0 — под ними ровно.
     pub fn downhill(&self, space: &Space) -> i32 {
-        let foot = self.position.offset(0., SIZE.y() * 0.5);
+        let foot = self.position.offset(0., self.size().y() * 0.5);
         let under = [2., 7.].map(|dy| space.def_at(foot.offset(0., dy)));
         match under.iter().find(|def| def.solid).map(|def| def.slope) {
             Some(Slope::Right) => -1,
@@ -74,9 +74,9 @@ impl Hero {
     /// Снег под серединой или под краем ступни, которым тело держится за клетку, либо снежный скат
     /// крыши.
     fn is_on_snow(&self, space: &Space) -> bool {
-        let edge = SIZE.x() * 0.5 - 0.01;
+        let edge = self.size().x() * 0.5 - 0.01;
         let is_snowy = |dx: f64| {
-            let feet = SIZE.y() * 0.5 + 2.;
+            let feet = self.size().y() * 0.5 + 2.;
             let under = [0., 6.].map(|dy| space.tile_at(self.position.offset(dx, feet + dy)));
             let first = under.into_iter().find(|&tile| tile != Tile::AIR);
             first.is_some_and(|tile| space.catalog.snowy(tile))
@@ -212,7 +212,8 @@ impl Hero {
 
     /// Склон лесенкой из снежных клеток: по ходу ступень вот-вот кончится, а ниже — следующая.
     fn is_on_stairs(&self, space: &Space, side: i32) -> bool {
-        let (x, y) = cell_of(self.position.offset(0., SIZE.y() * 0.5).offset(0., 2.));
+        let foot = self.position.offset(0., self.size().y() * 0.5);
+        let (x, y) = cell_of(foot.offset(0., 2.));
         let is_step = |x: i32| space.def(x, y).solid && space.def(x, y).slope == Slope::Full;
         let mut ahead = (1..=SKI_STAIR_LOOK).map(|k| x + side * k);
         let end = ahead.find(|&x| !is_step(x));
@@ -257,7 +258,7 @@ impl Hero {
         let flies = self.flying || self.glide.is_some();
         let is_free = self.nap.is_none() && self.ride.is_none() && !flies;
         let gear = gear.filter(|_| is_free && !self.in_tile(space, Tile::WATER))?;
-        let foot = self.position.offset(0., SIZE.y() * 0.5);
+        let foot = self.position.offset(0., self.size().y() * 0.5);
         if self.is_on_snow(space) {
             self.rider.left_snow = true;
         } else if self.on_ground || space.tile_at(foot.offset(0., 3.)) != Tile::AIR {
