@@ -1,9 +1,12 @@
 //! Повтор игры из tools/play_reference.gd: тот же ввод в том же мире, кадр за кадром.
+#[path = "common/board.rs"]
+mod board;
 #[path = "common/world.rs"]
 mod look;
 #[path = "common/sounds.rs"]
 mod sounds;
 
+use board::{compare_board, count_rows, salutes};
 use look::{
     beckon, compare, compare_freight, compare_plates, compare_save, compare_talk, floats, graves,
     happen, hero, meet, meet_ninjas, meet_workers, numbers, player, relive, settle, share_luck,
@@ -56,6 +59,7 @@ pub fn check(system: &str) {
     let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
     let (mut speech, mut labor) = (BTreeMap::new(), BTreeMap::new());
     let mut guests = BTreeMap::new();
+    let (mut fired, mut board, mut deals) = (0, BTreeMap::new(), BTreeMap::new());
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
@@ -98,6 +102,7 @@ pub fn check(system: &str) {
             let mut shades = floats(expected, "shades");
             let mut ninjas = numbers(expected, "ninjas");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
+            let mut shots = Vec::new();
             for frame in 0..FRAMES {
                 let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
                 let start = Instant::now();
@@ -106,6 +111,7 @@ pub fn check(system: &str) {
                 spent += time;
                 slowest = slowest.max(time);
                 frames += 1;
+                shots.extend(salutes(&world));
                 sweep_wrecks(&mut world);
                 // Мешок ядро держит отдельно от вещей. Раздатчик бросает вещь сам и всегда
                 // одинаково, она ждёт меньше остальных.
@@ -206,7 +212,38 @@ pub fn check(system: &str) {
                     failures += compare_talk(&when, expected, &world);
                     failures += compare_freight(&when, expected, &world);
                     failures += compare_plates(&when, expected, &world);
+                    failures += compare_board(&when, expected, &world);
+                    count_rows(&world, &mut board);
+                    for act in expected.list("acts") {
+                        let (ok, deal) = match act.as_array() {
+                            Some([Variant::String(act), Variant::Int(ok), _]) if act == "feast" => {
+                                (ok, "праздник")
+                            }
+                            Some([Variant::String(act), _, Variant::Int(ok), _])
+                                if act == "teach" =>
+                            {
+                                (ok, "учёба")
+                            }
+                            _ => continue,
+                        };
+                        *deals
+                            .entry((
+                                deal,
+                                if *ok == 1 {
+                                    "удалась"
+                                } else {
+                                    "отказ"
+                                },
+                            ))
+                            .or_insert(0) += 1;
+                    }
                 }
+                if expected.get("shots").is_some() && expected.list("shots") != shots {
+                    let godot = expected.list("shots");
+                    eprintln!("{when}, салют\n  Godot {godot:?}\n  Rust  {shots:?}");
+                    failures += 1;
+                }
+                fired += shots.len();
                 failures += compare(&when, expected, state(&world));
             }
             if failures > before {
@@ -253,6 +290,12 @@ pub fn check(system: &str) {
         println!("Что сказано: {speech:?}");
         println!("Сколько сделано на местах: {labor:?}");
         println!("Как ушли покупатели: {guests:?}");
+    }
+    if !board.is_empty() {
+        println!("Строк на досках хозяйства: {board:?}");
+    }
+    if fired > 0 {
+        println!("Покупки на доске: {deals:?}, ракет праздника взлетело {fired}");
     }
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");
