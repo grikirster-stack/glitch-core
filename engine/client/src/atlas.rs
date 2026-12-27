@@ -1,4 +1,5 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
+mod chooser;
 pub(crate) mod marks;
 mod preview;
 pub(crate) mod workshop;
@@ -15,6 +16,7 @@ use preview::Preview;
 use std::path::PathBuf;
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
+pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
 const INK: u32 = 0x221b36;
 const IVORY: u32 = 0xfff4d0;
 const GOLD: u32 = 0xffc767;
@@ -71,7 +73,7 @@ impl Page {
         })
     }
 
-    fn map(&self) -> Result<&Terrain, &'static str> {
+    pub(crate) fn map(&self) -> Result<&Terrain, &'static str> {
         match self {
             Self::New(map, _) => Ok(map),
             Self::Own(own) => own.map.as_ref().map_err(|why| *why),
@@ -156,113 +158,7 @@ pub(crate) fn name(biome: Biome) -> &'static str {
     }
 }
 
-/// `count` — сколько у игрока своих миров, `refusal` — почему не открылся файл, который
-/// он принёс, `phone` — экран в руках, `gamepad` — листают геймпадом.
-pub(crate) fn draw(
-    c: &mut Canvas,
-    page: &Page,
-    count: usize,
-    refusal: Option<&str>,
-    (phone, gamepad): (bool, bool),
-) {
-    for y in 0..TOP {
-        let sky = blend(INK, 0x694e8d, (y * 256 / TOP) as i32);
-        c.rect(0, y as i32, WIDTH as i32, 1, sky);
-    }
-    for i in 0..53 {
-        let x = (i * 163 + 89) % 640;
-        let y = (i * i * 11 + i * 47 + 13) % 85;
-        c.rect(x, y, 1, 1, 0x966b9a);
-    }
-    for (x, y) in [(12, 24), (72, 70), (275, 20), (461, 51), (495, 14)] {
-        c.spark(x, y, 0xeaabd1);
-    }
-    let call = if gamepad {
-        "A - ИГРАТЬ"
-    } else {
-        "КОСНИСЬ КАРТЫ"
-    };
-    c.header(page, count, call);
-    c.rect(0, 270, 640, 90, INK);
-    c.rect(0, 270, 640, 2, 0x815b83);
-    match page.map() {
-        Ok(map) => c.map(map),
-        Err(why) => {
-            c.rect(
-                0,
-                TOP as i32,
-                WIDTH as i32,
-                terrain::HEIGHT as i32,
-                0x1d152c,
-            );
-            let x = (WIDTH as i32 - text::width(why, 2)) / 2;
-            c.label(x, HEIGHT as i32 / 2 - 7, 2, why, GOLD);
-        }
-    }
-    if let Page::New(map, Some(view)) = page {
-        view.draw(c, map);
-    } else {
-        legend(c);
-    }
-    if let Some(why) = refusal {
-        let middle = |words: &str| (WIDTH as i32 - text::width(words, 2)) / 2;
-        let x = middle(why).min(middle("ФАЙЛ НЕ ОТКРЫЛСЯ")) - 14;
-        c.panel(x, 152, WIDTH as i32 - 2 * x, 56, INK);
-        c.label(middle("ФАЙЛ НЕ ОТКРЫЛСЯ"), 162, 2, "ФАЙЛ НЕ ОТКРЫЛСЯ", GOLD);
-        c.label(middle(why), 184, 2, why, IVORY);
-    }
-    if phone {
-        // Стрелка в лоток: принять файл мира.
-        c.keycap(606, 240, GOLD);
-        c.symbol(596, 230, 3, &[28, 28, 127, 62, 28, 73, 127], 7, GOLD);
-    }
-
-    match page {
-        Page::New(..) => c.label(45, 279, 2, "БИОМ", MINT),
-        Page::Own(_) => c.label(51, 279, 2, "МИР", MINT),
-    }
-    c.label(525, 279, 2, "СИД", GOLD);
-    c.label(579, 279, 2, "ИГРА", IVORY);
-    for (x, color, symbol) in [
-        (38, MINT, [8, 24, 48, 127, 48, 24, 8]),
-        (98, MINT, [8, 12, 6, 127, 6, 12, 8]),
-        (542, GOLD, [62, 127, 93, 119, 93, 127, 62]),
-        (602, IVORY, [99, 119, 62, 28, 62, 119, 99]),
-    ] {
-        c.keycap(x, 325, color);
-        c.symbol(x - 10, 315, 3, &symbol, 7, color);
-    }
-    if gamepad {
-        // Какая кнопка геймпада здесь работает. Стрелки понятны и так.
-        let fog = matches!(page, Page::New(..)).then_some((488, 77, "X"));
-        for (x, y, key) in [(558, 341, "Y"), (618, 341, "B")].into_iter().chain(fog) {
-            c.panel(x - 8, y - 8, 17, 17, INK);
-            c.label(x - 4, y - 6, 2, key, IVORY);
-        }
-    }
-}
-
-fn legend(c: &mut Canvas<'_>) {
-    for (i, (id, label)) in [
-        (tile::COPPER_ORE, "МЕДЬ"),
-        (tile::IRON_ORE, "ЖЕЛЕЗО"),
-        (tile::COAL_ORE, "УГОЛЬ"),
-        (tile::WATER, "ВОДА"),
-        (tile::SCRAP_ORE, "ЛОМ"),
-        (tile::CRYSTAL_ORE, "КРИСТАЛЛ"),
-        (tile::SULFUR_ORE, "СЕРА"),
-        (tile::LAVA, "ЛАВА"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let x = [141, 220, 344, 435][i % 4];
-        let y = 291 + (i / 4) as i32 * 33;
-        c.rect(x - 1, y - 1, 14, 16, 0x735985);
-        c.rect(x, y, 12, 14, material(id).unwrap_or(INK));
-        c.label(x + 18, y, 2, label, IVORY);
-    }
-}
+pub(crate) use chooser::draw;
 
 fn material(id: u8) -> Option<u32> {
     Some(match id {
@@ -310,65 +206,6 @@ impl Canvas<'_> {
         }
     }
 
-    /// Значок края, название мира и число справа.
-    fn header(&mut self, page: &Page, count: usize, call: &str) {
-        marks::panel(self, workshop::OPEN, 0x735985, INK);
-        if let Ok(map) = page.map() {
-            let (_, accent) = look(map.biome);
-            for (r, color) in [(15i32, accent), (13, INK)] {
-                for dy in -r..=r {
-                    let w = (r * (r + 1) - dy * dy).isqrt() * 2;
-                    self.rect(46 - w, 37 + dy * 2, 2 * w + 2, 2, color);
-                }
-            }
-            self.emblem(29, 20, 5, map.biome);
-            match page {
-                Page::New(_, view) => preview::header(self, view.as_ref(), call),
-                Page::Own(_) => self.label(326, 16, 2, call, GOLD),
-            }
-        }
-        let (caption, name, label, number) = match page {
-            Page::New(map, _) => {
-                let seed = map.seed.unsigned_abs();
-                ("АТЛАС МИРОВ".to_owned(), look(map.biome).0, "СИД", seed)
-            }
-            Page::Own(own) => {
-                let whose = if own.godot {
-                    "ИЗ ИГРЫ"
-                } else {
-                    "МОЙ МИР"
-                };
-                let caption = format!("{whose} {} ИЗ {count}", own.number + 1);
-                (caption, own.name.as_str(), "ДЕНЬ", own.day.unsigned_abs())
-            }
-        };
-        self.label(94, 16, 2, &caption, MINT);
-        let digits = number.to_string();
-        let right = 624 - text::width(&digits, 4);
-        // Мир, который не открылся, своего дня не называет.
-        if number > 0 {
-            self.label(right + 4, 39, 4, &digits, IVORY);
-            self.label(626 - text::width(label, 2), 16, 2, label, GOLD);
-        }
-        // Между названием и числом теперь есть кнопка знаков.
-        let space = marks::LEFT - 6 - 94;
-        let mut short;
-        let name = if text::width(name, 1) > space {
-            short = name
-                .chars()
-                .flat_map(char::to_uppercase)
-                .take(text::fit(space) - 3)
-                .collect::<String>();
-            short.push_str("...");
-            &short
-        } else {
-            name
-        };
-        let fits = |&size: &i32| text::width(name, size) <= space;
-        let size = (1..=4).rev().find(fits).unwrap_or(1);
-        self.label(94, 39 + (4 - size) * 4, size, name, IVORY);
-    }
-
     fn map(&mut self, map: &Terrain) {
         let (_, accent) = look(map.biome);
         let horizon = match map.biome {
@@ -414,11 +251,5 @@ impl Canvas<'_> {
                 }
             }
         }
-    }
-
-    fn keycap(&mut self, x: i32, y: i32, color: u32) {
-        self.panel(x - 22, y - 22, 44, 44, 0x161328);
-        self.panel(x - 21, y - 21, 42, 42, blend(color, INK, 90));
-        self.panel(x - 19, y - 19, 38, 38, 0x443657);
     }
 }

@@ -171,7 +171,7 @@ fn the_world_waits_under_the_menu() {
     player.press(Action::Close);
     player.click("Выход из игры");
     assert!(player.app.asks_quit() && !player.app.asks_quit());
-    player.click("К мирам");
+    player.click("В меню");
     assert!(player.app.scene.is_none());
 }
 
@@ -639,7 +639,7 @@ fn play_map_keeps_the_workshop_and_opens_a_named_survival_game() {
         assert!(!menu.buttons.iter().any(|b| b.0 == Button::PlayMap));
         p.app.grant(Some(Wish::PlayMap));
         assert!(!p.app.worlds.join("s_Моя_карта_2.mgw").exists());
-        p.click("К мирам");
+        p.click("В меню");
         p.press(Action::Enter);
         assert_eq!(p.app.file, map);
         assert_eq!(std::fs::read(&original).unwrap(), before);
@@ -862,7 +862,7 @@ fn a_failed_write_leaves_the_trial_and_the_option_to_try_again() {
     p.click("Сохранить");
     assert!(p.told().contains("Ошибка записи"));
     assert!(p.scene().map_start.as_ref().unwrap().trial);
-    p.click("К мирам");
+    p.click("В меню");
     assert!(p.app.leaving);
     std::fs::remove_dir(&temp).unwrap();
     p.click("Сохранить");
@@ -872,7 +872,7 @@ fn a_failed_write_leaves_the_trial_and_the_option_to_try_again() {
     p.click("В мастерскую");
     assert!(p.told().contains("Ошибка записи"));
     assert_eq!(p.app.file, copy);
-    p.click("К мирам");
+    p.click("В меню");
     assert!(p.told().contains("ещё раз"));
     assert!(p.scene().is_paused());
     std::fs::remove_dir(&temp).unwrap();

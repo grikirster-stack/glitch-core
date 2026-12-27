@@ -12,6 +12,7 @@ mod render;
 mod scene;
 mod screen;
 mod text;
+mod title;
 mod worlds;
 
 use atlas::Page;
@@ -108,6 +109,8 @@ pub const BUTTONS: [(Action, i32, i32); 8] = [
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
+    Menu(title::Target),
+    EnterWorld,
     Button(Action),
     /// Мышь на мире, палец на карте.
     Field,
@@ -136,6 +139,8 @@ pub(crate) struct MapStart {
 
 pub struct App {
     world: World,
+    /// В обычной игре из атласа возвращаются в меню. У стенда со шлюзом его нет.
+    menu: Option<title::Menu>,
     /// Открытая страница атласа.
     page: Option<Page>,
     marks: atlas::marks::Card,
@@ -195,17 +200,30 @@ pub struct App {
 
 impl App {
     pub fn open(dir: &Path) -> io::Result<Self> {
+        Self::init(dir, true)
+    }
+
+    /// Обычная игра от файла испытательного шлюза не зависит.
+    pub fn game(dir: &Path) -> io::Result<Self> {
+        Self::init(dir, false)
+    }
+
+    fn init(dir: &Path, gate: bool) -> io::Result<Self> {
         fs::create_dir_all(dir)?;
         let slot = dir.join("episode.sav");
-        let world = match fs::read(&slot) {
-            Ok(data) => World::decode(&data).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "Файл эпизода повреждён или имеет другую версию",
-                )
-            })?,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => World::start(),
-            Err(e) => return Err(e),
+        let world = if !gate {
+            World::start()
+        } else {
+            match fs::read(&slot) {
+                Ok(data) => World::decode(&data).ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Файл эпизода повреждён или имеет другую версию",
+                    )
+                })?,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => World::start(),
+                Err(e) => return Err(e),
+            }
         };
         let home = if cfg!(target_os = "android") {
             Device::Touch
@@ -215,6 +233,7 @@ impl App {
         let worlds = dir.join("worlds");
         Ok(Self {
             world,
+            menu: None,
             page: None,
             marks: atlas::marks::Card::Hidden,
             workshop: None,
@@ -325,6 +344,9 @@ impl App {
     /// «Назад» телефона: закрыть окно, в мире — поставить паузу, из атласа — к игре. `false` —
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
+        if self.in_menu() {
+            return self.menu.as_mut().unwrap().cancel_name();
+        }
         if self.workshop.take().is_some() {
             return true;
         }
@@ -361,6 +383,9 @@ impl App {
     }
 
     fn save(&self) -> io::Result<()> {
+        if self.menu.is_some() {
+            return Ok(());
+        }
         let temp = self.slot.with_extension("tmp");
         let mut file = fs::File::create(&temp)?;
         file.write_all(&self.world.encode())?;
@@ -621,6 +646,12 @@ impl App {
             self.voice.hum(Vec::new());
         }
         self.change_screen();
+        if self.menu.is_some() {
+            self.find_worlds();
+            self.page = None;
+            self.refusal = None;
+            return;
+        }
         if !self.first_write && self.file.exists() {
             self.find_worlds();
             let number = self.own.iter().position(|path| *path == self.file);
@@ -815,6 +846,9 @@ impl App {
             return; // Открытый мир не записался, бросать его нельзя.
         }
         self.change_screen();
+        if let Some(menu) = &mut self.menu {
+            menu.cancel_name();
+        }
         self.find_worlds();
         let player = worlds::player(&self.profile, self.home);
         let received = worlds::receive(&self.worlds, file, name, player);
@@ -876,9 +910,15 @@ impl App {
     }
 
     fn trigger(&mut self, action: Action) {
+        if self.in_menu() {
+            self.menu_key(action);
+            return;
+        }
         if let Some(scene) = &mut self.scene {
             match action {
-                Action::Atlas => self.leave(),
+                // Шлюз и его быстрые переходы нужны только на испытательном стенде.
+                Action::Atlas if self.menu.is_none() => self.leave(),
+                Action::Atlas => (),
                 Action::Editor if !self.keys[Action::Control as usize] => {
                     if scene.toggle_editor() {
                         self.change_screen();
@@ -911,6 +951,7 @@ impl App {
                 }
             }
             match action {
+                Action::Close if self.menu.is_some() => self.toggle_atlas(),
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
@@ -972,7 +1013,12 @@ impl App {
 
     /// Обычная клавиша вместо нажатой: игрок мог их переставить. `None` — она теперь молчит.
     pub fn logical(&self, pressed: u8) -> Option<u8> {
-        self.profile.keys.logical(pressed)
+        // M могла быть назначена действию самим игроком. Отключаем старую
+        // команду только после применения его раскладки.
+        self.profile
+            .keys
+            .logical(pressed)
+            .filter(|&key| self.menu.is_none() || key != b'M')
     }
 
     pub fn key(&mut self, action: Action, down: bool) {
@@ -1029,6 +1075,9 @@ impl App {
     /// Мышь сдвинули или нажали.
     fn take_mouse(&mut self, at: (i32, i32)) {
         self.cursor = at;
+        if let Some(menu) = &mut self.menu {
+            menu.steered = false;
+        }
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
             scene.drop_steering();
@@ -1102,7 +1151,12 @@ impl App {
     fn push(&mut self, button: Button) {
         let Some(scene) = &mut self.scene else {
             let action = match button {
-                Button::A if self.page.is_some() => Action::Enter,
+                Button::X if self.naming() => Action::Take,
+                Button::Up if self.in_menu() => Action::Up,
+                Button::Down if self.in_menu() => Action::Down,
+                Button::B | Button::Back if self.in_menu() => Action::Close,
+                Button::Start if self.in_menu() => Action::Enter,
+                Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
                 Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
                 Button::A => Action::Jump,
@@ -1262,6 +1316,21 @@ impl App {
         }
         if !down {
             let touch = self.touches.remove(&id);
+            if touch == Some(Touch::EnterWorld) {
+                if self.can_enter_at(at) {
+                    self.enter(None);
+                }
+                return;
+            }
+            if let Some(Touch::Menu(target)) = touch {
+                self.cursor = if self.home == Device::Touch {
+                    (-1, -1)
+                } else {
+                    at
+                };
+                self.menu_release(target, at);
+                return;
+            }
             if let Some(scene) = &mut self.scene {
                 match touch {
                     Some(Touch::Window) => scene.release_window(),
@@ -1362,11 +1431,42 @@ impl App {
     }
 
     /// Палец или мышь на шлюзе и в атласе: они занимают середину широкого кадра.
+    fn can_enter_at(&self, at: (i32, i32)) -> bool {
+        let (left, top) = self.frame.stage();
+        let (x, y, w, h) = atlas::PLAY;
+        self.scene.is_none()
+            && self.workshop.is_none()
+            && !self.marks.open()
+            && self
+                .page
+                .as_ref()
+                .is_some_and(|p| !matches!(p, Page::New(_, Some(_))) && p.map().is_ok())
+            && (x..x + w).contains(&(at.0 - left))
+            && (y..y + h).contains(&(at.1 - top))
+    }
+
     fn point_at_stage(&mut self, id: i32, at: (i32, i32), touch: Option<Touch>) {
         let (left, top) = self.frame.stage();
         let (x, y) = (at.0 - left, at.1 - top);
         let in_view = STAGE.holds((x, y));
+        if self.in_menu() {
+            if touch.is_none() {
+                let target = self
+                    .menu_target(at)
+                    .filter(|_| id >= 0 && in_view && self.touches.is_empty());
+                self.touches
+                    .insert(id, target.map_or(Touch::Blocked, Touch::Menu));
+            }
+            return;
+        }
+        if touch == Some(Touch::EnterWorld) {
+            return;
+        }
         if self.page.is_some() {
+            if touch.is_none() && id >= 0 && self.can_enter_at(at) {
+                self.touches.insert(id, Touch::EnterWorld);
+                return;
+            }
             if !self.marks.open() && self.tap_workshop(x, y, touch.is_none() && id != SECOND) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
@@ -1457,6 +1557,10 @@ impl App {
     }
 
     pub fn advance(&mut self, elapsed_ms: u32) {
+        if self.in_menu() {
+            self.menu.as_mut().unwrap().advance(elapsed_ms);
+            return;
+        }
         if self.page.is_some() && self.scene.is_none() {
             return;
         }
@@ -1530,6 +1634,10 @@ impl App {
     /// Рисует кадр. Точек в нём столько, сколько ответил [`App::fit`].
     pub fn render(&self, pixels: &mut [u32]) {
         let mut canvas = Canvas::new(pixels, self.frame.size);
+        if self.in_menu() {
+            self.draw_menu(&mut canvas);
+            return;
+        }
         if let Some(scene) = &self.scene {
             let start = Instant::now();
             scene.draw(&mut canvas);
@@ -1546,8 +1654,14 @@ impl App {
         }
         let mut stage = canvas.part(self.frame.stage(), STAGE.size);
         if let Some(page) = &self.page {
-            let hands = (self.home == Device::Touch, self.hides_mouse());
-            atlas::draw(&mut stage, page, self.own.len(), self.refusal, hands);
+            atlas::draw(
+                &mut stage,
+                page,
+                self.own.len(),
+                self.refusal,
+                self.home == Device::Touch,
+                self.hides_mouse(),
+            );
             self.draw_marks(&mut stage);
             self.draw_workshop(&mut stage);
             return;
@@ -1560,6 +1674,9 @@ impl App {
     }
 
     pub fn summary(&self) -> String {
+        if self.in_menu() {
+            return format!("menu=1 worlds={}", self.own.len());
+        }
         if let Some(scene) = &self.scene {
             return scene.summary();
         }

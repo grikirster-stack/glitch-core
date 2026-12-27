@@ -189,7 +189,7 @@ Rust позволяет явно управлять размещением и в
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира, оплата проката гостями и общий счётчик гостей у памятника | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |
 | **Остальное, М5** | | |
-| Главное меню и загрузка | `ui/main_menu`, `ui/loading_screen` | 4 619 |
+| Остальные разделы главного меню и загрузка (выбор героя, новая игра и продолжение уже в клиенте) | `ui/main_menu`, `ui/loading_screen` | 4 619 |
 | Кампания и Первый рейс | `campaign/*` | 4 184 |
 | Сюжет «Кто стучит?» | `world/knock`, `world/star_echo*`, `world/roll_call`, `world/letter_marks` | 3 937 |
 | Ателье | `core/atelier`, `ui/atelier_editor` | 1 908 |
