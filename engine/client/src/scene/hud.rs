@@ -314,6 +314,9 @@ impl Scene {
             };
             return Some(vec![line]);
         }
+        if let Some(hint) = self.pet_words(i).filter(|_| target.is_some()) {
+            return Some(vec![hint]);
+        }
         if building.kind == Machine::RequestBox && target.is_some_and(|t| t.deed == Deed::Open) {
             let b = self.world.request_box(building.cell)?;
             let take = self.is_takeable(i);
@@ -363,6 +366,9 @@ impl Scene {
                 let turn = words::turn(&self.world, building.cell).map(str::to_owned);
                 let stays = building.permanent || self.world.is_lamp_soiled(building.cell);
                 let stays = stays || self.world.is_fused(i);
+                // Червя из дома не выгоняют.
+                let home = self.world.burrow(i);
+                let stays = stays || home.is_some_and(|home| home.worm.is_some());
                 let take = (!stays).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
             }
@@ -371,6 +377,23 @@ impl Scene {
             Some(status) => Some([status].into_iter().chain(keys).collect()),
             None => Some(vec![format!("{name}. {}", keys?)]),
         }
+    }
+
+    /// Нора и кормушка под клавишей E сами говорят, что она сделает.
+    fn pet_words(&self, i: usize) -> Option<String> {
+        let hint = self.world.pet_hint(i)?.replace("[E] —", "E -");
+        let what = if self.world.burrow(i).is_some() {
+            "нору"
+        } else {
+            "кормушку"
+        };
+        Some(if !self.is_takeable(i) {
+            hint
+        } else if self.by_touch() {
+            format!("Забрать {what} · {hint}")
+        } else {
+            format!("{hint} · X - забрать")
+        })
     }
 
     fn plant_words(&self) -> Option<String> {
@@ -706,7 +729,14 @@ impl Scene {
                 }
             }
         }
-        self.draw_key(canvas, place, "E");
+        // Сердечку и «ШШ!» над табличкой червя буква уступает место.
+        let home = self
+            .world
+            .building_at(cell)
+            .and_then(|i| self.world.burrow(i));
+        if !home.is_some_and(|home| home.hug.max(home.hiss) > 0.) {
+            self.draw_key(canvas, place, "E");
+        }
     }
 
     /// Палец на букве E или чуть мимо неё.

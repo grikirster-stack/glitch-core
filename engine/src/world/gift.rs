@@ -72,7 +72,7 @@ pub enum Unready {
     /// Сначала свои черви должны сделать столько рейсов.
     Trips {
         need: u32,
-        done: u32,
+        done: i64,
     },
     Poor {
         need: u32,
@@ -262,9 +262,9 @@ impl GameWorld {
         }
         let have = self.purse.skill_fish().ok_or(Unready::Workshop)?;
         let price = self.skills.price(skill).ok_or(Unready::Known)?;
-        // Ручных червей ещё нет, и рейсов они не делали.
-        let (need, done) = (skill.trips(self.skills.level(skill)), 0);
-        if done < need {
+        let need = skill.trips(self.skills.level(skill));
+        let done = self.worm_trips();
+        if done < i64::from(need) {
             return Err(Unready::Trips { need, done });
         }
         if have < i64::from(price) {

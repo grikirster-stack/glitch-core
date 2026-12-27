@@ -87,6 +87,11 @@ pub(super) struct Halt {
 }
 
 impl Cabin {
+    /// Опоры и доля пути от первой до второй для наброска канатки.
+    pub(crate) fn span(&self) -> (Cell, Cell, f64) {
+        (self.span.0, self.span.1, self.share)
+    }
+
     /// Середина пола, пиксели мира.
     pub fn floor(&self) -> Vec2 {
         let (from, to) = self.span;

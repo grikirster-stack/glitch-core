@@ -78,6 +78,7 @@ mod volcano;
 mod voyage;
 mod wings;
 pub mod work;
+pub mod worm;
 
 pub use aim::{Aim, Goal};
 pub use away::{Blooms, Homecoming, News};
@@ -145,6 +146,7 @@ pub use voyage::{
 };
 pub use wings::Firework;
 pub use work::{Pail, Workplace, Yield};
+pub use worm::{Burrow, Feeder, Worm};
 
 use birds::Flock;
 use city_hall::CityHall;

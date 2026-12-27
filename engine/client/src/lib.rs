@@ -350,6 +350,10 @@ impl App {
         if self.in_menu() {
             return self.menu.as_mut().unwrap().cancel_name();
         }
+        if self.sketch_dialog() {
+            self.finish_sketch_name(false);
+            return true;
+        }
         if self.workshop.take().is_some() {
             return true;
         }
@@ -1151,6 +1155,15 @@ impl App {
     /// Окно без мыши: стрелки ведут рамку, Enter нажимает, с Shift — перекладывает стопку.
     /// `false` — у окна для этой клавиши дела нет.
     fn drive_window(&mut self, action: Action) -> bool {
+        if self.sketch_dialog() {
+            match action {
+                Action::Enter => self.finish_sketch_name(true),
+                Action::Close => self.finish_sketch_name(false),
+                Action::Take => self.sketch_char('\u{8}'),
+                _ => (),
+            }
+            return true;
+        }
         let Some(scene) = self.scene.as_mut().filter(|scene| scene.has_window()) else {
             return false;
         };
@@ -1212,10 +1225,14 @@ impl App {
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
         let workshop = self.workshop.is_some();
+        let sketch = self.sketch_dialog();
         for button in pressed.into_iter().chain(leaned) {
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
-            if self.marks.open() != marks || self.workshop.is_some() != workshop {
+            if self.marks.open() != marks
+                || self.workshop.is_some() != workshop
+                || self.sketch_dialog() != sketch
+            {
                 break;
             }
         }
@@ -1259,6 +1276,11 @@ impl App {
 
     /// Нажали кнопку геймпада. Котика водят те, что держат: их спросит [`App::pressed`].
     fn push(&mut self, button: Button) {
+        if self.sketch_dialog() {
+            self.controller.mute(button);
+            self.sketch_pad(button);
+            return;
+        }
         let Some(scene) = &mut self.scene else {
             let action = match button {
                 Button::X if self.naming() => Action::Take,
@@ -1286,6 +1308,11 @@ impl App {
                 return self.trigger(Action::Editor);
             }
             if scene.editing() {
+                if button == Button::Y && scene.pad_can_copy() {
+                    self.controller.mute(button);
+                    self.copy_sketch();
+                    return;
+                }
                 if scene.editor_pad(button) {
                     self.controller.mute(button);
                     return;
@@ -1341,6 +1368,11 @@ impl App {
         {
             return false;
         }
+        if down && self.keys[Action::Control as usize] && vk == b'C' {
+            self.play_with(self.home);
+            self.copy_sketch();
+            return true;
+        }
         if down && self.keys[Action::Control as usize] && matches!(vk, b'Z' | b'Y') {
             self.play_with(self.home);
             let redo = vk == b'Y' || self.keys[Action::Shift as usize];
@@ -1390,6 +1422,9 @@ impl App {
 
     /// На точном колесе приходят и доли деления.
     pub fn wheel(&mut self, turns: f64) {
+        if self.sketch_dialog() {
+            return;
+        }
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
             if scene.editing() && !scene.has_window() {
@@ -1477,6 +1512,13 @@ impl App {
             self.point_at_stage(id, at, touch);
             return;
         };
+        if scene.naming_sketch() {
+            if touch.is_none() && in_view && id >= 0 {
+                self.touches.insert(id, Touch::Blocked);
+                self.sketch_press(at);
+            }
+            return;
+        }
         // Окно забирает все нажатия, миру они не достаются. Палец, который до него держал
         // кнопку, в окне ничего не нажмёт.
         if scene.has_window() {
@@ -1498,7 +1540,10 @@ impl App {
                 self.touches.insert(id, Touch::Blocked);
             }
             None if scene.editing() => {
-                if let Some(action) = scene.press_editor(id, at) {
+                if id >= 0 && scene.on_copy_button(at) {
+                    self.touches.insert(id, Touch::Blocked);
+                    self.copy_sketch();
+                } else if let Some(action) = scene.press_editor(id, at) {
                     self.touches.insert(id, Touch::Blocked);
                     self.trigger(action);
                 } else {

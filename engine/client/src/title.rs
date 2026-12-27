@@ -1,6 +1,6 @@
 //! Главное меню. Миры читаем только по выбору игрока, старый шлюз здесь не открывается.
 mod lobby;
-mod name;
+pub(crate) mod name;
 mod portrait;
 
 use crate::{
@@ -209,10 +209,13 @@ impl App {
         let types = |menu: &Menu| {
             menu.editor.is_some() || menu.lobby.as_ref().is_some_and(Lobby::is_typing)
         };
-        self.in_menu() && self.menu.as_ref().is_some_and(types)
+        self.sketch_dialog() || self.in_menu() && self.menu.as_ref().is_some_and(types)
     }
 
     pub fn type_name(&mut self, ch: char) {
+        if self.sketch_dialog() {
+            return self.sketch_char(ch);
+        }
         let Some(menu) = &mut self.menu else { return };
         if let Some(editor) = &mut menu.editor {
             let result = editor.type_char(ch);

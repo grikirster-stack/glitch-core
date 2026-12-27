@@ -39,7 +39,7 @@ pub use market::{halves, stars, Ware, STARS};
 pub(super) use needs::{Lack, Need};
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
-pub use paper::Yield;
+pub use paper::{Outing, Yield};
 pub(super) use paper::{Paper, TURN};
 pub use rod::{Cast, Rod, SPLASH};
 pub(super) use school::Feast;
@@ -655,7 +655,7 @@ impl GameWorld {
     }
 
     /// Сказать хозяину. Он не в игре — говорить некому.
-    fn tell(&mut self, owner: Option<i64>, words: String) {
+    pub(super) fn tell(&mut self, owner: Option<i64>, words: String) {
         if let Some(who) = owner.and_then(|uid| self.seat_of(uid)) {
             self.as_cat(who, |world| world.said.push(words));
         }
@@ -1255,7 +1255,7 @@ impl GameWorld {
     }
 
     /// Положить на землю у места. Место снимают — вещь ждёт хозяина без срока.
-    fn put_out(&mut self, i: usize, parcel: Stack, removed: bool) {
+    pub(super) fn put_out(&mut self, i: usize, parcel: Stack, removed: bool) {
         let Cell { x, y } = self.buildings[i].cell;
         self.spill(parcel, center((x, y)).offset(0., -6.), removed);
     }
