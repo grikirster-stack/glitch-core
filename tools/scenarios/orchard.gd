@@ -82,7 +82,7 @@ func run() -> void:
 			Game.load_state(saved)
 			ok("срубленное и посаженное переживают сохранение", young.alive and not apple.alive)
 	# --- Два растения рядом.
-	await _check_beside(_plant_spot(World.world_to_cell(apple.global_position).x + 12))
+	await _check_beside(_quiet_spot(World.world_to_cell(apple.global_position).x))
 	# --- Хитбокс — вся нарисованная крона.
 	_check_crowns()
 	# --- Телефон: тап по кроне — рубка.
@@ -228,6 +228,22 @@ func _plant_spot(from_x: int) -> Vector2i:
 			var x: int = from_x + dx * side
 			var c: Vector2i = Vector2i(x, World.surface[x] - 1)
 			if World.plant_denial("apple", c) == "" and absi(World.surface[x - 2] - World.surface[x]) <= 1:
+				return c
+	return Vector2i(-1, -1)
+
+
+## То же, но трава ровная, а рядом ни двери, ни жителя: E у них — в гости или поговорить (сид 4242 — у Бабушки).
+func _quiet_spot(from_x: int) -> Vector2i:
+	for dx in range(4, 140):
+		for side in [1, -1]:
+			var x: int = from_x + dx * side
+			if x < 8 or x > World.W - 9:
+				continue
+			var c: Vector2i = Vector2i(x, World.surface[x] - 1)
+			var at: Vector2 = World.cell_to_world(c)
+			if World.plant_denial("rubber", c) == "" and World.surface[x - 1] == World.surface[x] and World.surface[x + 1] == World.surface[x] \
+					and World.house_door_near(at, 96.0) == null and not World.village_npcs.any(func(n) -> bool:
+						return is_instance_valid(n) and (n as Node2D).global_position.distance_to(at) < 160.0):
 				return c
 	return Vector2i(-1, -1)
 

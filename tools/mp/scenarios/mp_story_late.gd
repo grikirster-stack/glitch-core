@@ -140,7 +140,7 @@ func _half_letter() -> void:
 		if Tech.letter_parts(0) < 2:
 			player._read_terminal(t)
 	ok("хост: в письме не хватает кусочка", Tech.letter_parts(0) == 2, str(Tech.read_chapters))
-	_share("left", World.terminals.size())
+	_share("unread", World.terminals.size())
 	if not await _comes(2):
 		return
 	await barrier("snow")
@@ -178,6 +178,7 @@ func _counting() -> void:
 	release(KEY_E)
 	if not await _comes(3, func() -> void: Game.relay_timer = maxf(Game.relay_timer, COUNT_HELD)):
 		return
+	_share("left", Game.relay_timer)
 	notes.clear()
 	await barrier("counting")
 	Game.relay_timer = minf(Game.relay_timer, 0.05)
@@ -241,7 +242,7 @@ func _late_grove() -> void:
 
 func _late_letter() -> void:
 	ok("Вера: в «Снегу», письмо на два кусочка, а конверты — только над непрочитанными", World.biome == Biomes.SNOW
-			and Tech.letter_parts(0) == 2 and World.terminals.size() == int(share_get("left")),
+			and Tech.letter_parts(0) == 2 and World.terminals.size() == int(share_get("unread")),
 			"%s, кусочков %d, терминалов %d" % [World.biome, Tech.letter_parts(0), World.terminals.size()])
 	await barrier("snow")
 	ok("Вера: третий кусочек — и письмо сложено", await wait_until(func() -> bool:
@@ -258,8 +259,9 @@ func _paper_shown() -> bool:
 
 
 func _late_count() -> void:
-	ok("Глаша: ядро считает и у неё", await wait_until(func() -> bool:
-		return Game.relay_active and Game.relay_timer > 0.0 and Game.relay_timer <= COUNT_HELD + 1.0, WAIT), "%.0f" % Game.relay_timer)
+	ok("Глаша: ядро считает и у неё — столько же", await wait_until(func() -> bool:
+		return Game.relay_active and share_get("left") is float and absf(Game.relay_timer - float(share_get("left"))) < 5.0, WAIT),
+			"%.0f, а у хозяина %s" % [Game.relay_timer, str(share_get("left"))])
 	notes.clear()
 	await barrier("counting")
 	var went: bool = await wait_until(func() -> bool: return RollCallFx.playing(), 20.0)
