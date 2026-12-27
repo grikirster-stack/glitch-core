@@ -252,7 +252,11 @@ func _save(names: Dictionary) -> void:
 	var expected := names.duplicate(true)
 	expected["gift"] = RollCall.mask_at(3)
 	ok("после прогулки к именам добавился только цвет", Game.star_song.save_state() == expected)
-	ok("цвет не меняет сетевой кадр песни", NetCodec.encode_coop_song(names) == NetCodec.encode_coop_song(expected))
+	var plain: PackedByteArray = NetCodec.encode_coop_song(names)
+	var grown: PackedByteArray = NetCodec.encode_coop_song(expected)
+	ok("по сети цвет семечка едет в свободных битах: кадр той же длины, а без цвета прежний", plain.size() == grown.size()
+			and not (NetCodec.decode_coop(plain)["song"] as Dictionary).has("gift")
+			and NetCodec.decode_coop(grown)["song"].get("gift") == RollCall.mask_at(3), "%s | %s" % [plain, grown])
 	var previous: String = Save.slot
 	var title: String = Save.title
 	var slot := "meeting_place_test_%d" % OS.get_process_id()
