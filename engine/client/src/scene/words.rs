@@ -184,6 +184,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             Some("поспать")
         }
         Deed::Open if world.neuron(target.cell).is_some() => Some("веса"),
+        Deed::Open if world.display(target.cell).is_some() => Some("написать"),
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
         Deed::Read => Some("прочитать (держи)"),
@@ -365,6 +366,7 @@ fn opens(world: &GameWorld, cell: Cell) -> bool {
         || takes_sample(world, cell)
         || board_at(world, cell)
         || world.neuron(cell).is_some()
+        || world.display(cell).is_some()
 }
 
 /// Стоит ли в клетке постройка с ячейками.
