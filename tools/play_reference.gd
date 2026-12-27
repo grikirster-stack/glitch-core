@@ -105,6 +105,14 @@ func _play_rooms(output: String, title: String) -> void:
 	_finish(output, {"rooms": rooms, "tires": _game.fatigue_on()})
 
 
+## За рюкзаком нового котика игра следит с первого же кадра: поднятая шкатулка теней открывается сразу.
+func _open(file: PackedByteArray) -> bool:
+	if not super(file):
+		return false
+	_threat._bind_inventory()
+	return true
+
+
 ## Записать что-то своё после кадра и отдать записанное в конце секунды.
 func _note_frame() -> void:
 	pass

@@ -117,7 +117,7 @@ impl GameWorld {
         }
         let mut best = None;
         let mut least = f64::from(left) * DIG;
-        for (y, row) in (0..).zip(self.cells.tiles().chunks_exact(WIDTH)) {
+        for (y, row) in (0..).zip(self.cells.tiles().as_chunks::<WIDTH>().0) {
             for (x, _) in (0..).zip(row).filter(|(_, &id)| id == tile.0) {
                 let cell = Cell { x, y };
                 let time = f64::from((x - at.x).abs()) * RUN

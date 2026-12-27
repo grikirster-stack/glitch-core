@@ -170,6 +170,26 @@ fn triggers_dig_and_build_where_the_stick_looks() {
 }
 
 #[test]
+fn a_terminal_is_read_while_the_button_or_the_trigger_is_held() {
+    use crate::scene::letters::tests::terminal;
+    let mut player = Player::start("terminal");
+    let look = [0.45, 0.];
+    for held in [buttons(&[Button::X]), aim(look, [1., 0.])] {
+        terminal(player.scene(), 2);
+        player.hold(aim(look, [0., 0.]), 0.1);
+        assert_eq!(player.plate(), "Терминал. X - прочитать (держи)");
+        player.hold(held, 1.8);
+        player.hold(aim(look, [0., 0.]), 0.1);
+        player.hold(held, 1.8);
+        let left = |player: &mut Player| player.scene().world.land.terminals.len();
+        assert_eq!(left(&mut player), 1, "отпустили — всё сначала");
+        player.hold(held, 0.6);
+        assert_eq!(left(&mut player), 0);
+        player.hold(Gamepad::default(), 0.2);
+    }
+}
+
+#[test]
 fn hints_name_the_buttons_of_the_thing_in_hand() {
     let mut player = Player::start("words");
     let cell = player.beside(2);

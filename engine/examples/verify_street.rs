@@ -1,6 +1,6 @@
 //! Сверка улицы и двора со свежей выгрузкой tools/street_reference.gd: таблички, указатель,
-//! колокольчик, мачты, скелет мурозавра, фонтан, канатка, стойки курорта и обломок в небе.
-//! И что где стоит в готовых мирах.
+//! колокольчик, мачты, скелет мурозавра, фонтан, канатка, стойки курорта, обломок в небе и конверт
+//! над терминалом. И что где стоит в готовых мирах.
 mod common;
 
 use common::Recording;
@@ -8,6 +8,7 @@ use mur_glitch_core::{
     art::{Atlas, Style},
     canvas::{Canvas, Rect},
     catalog::{Catalog, Item},
+    letters,
     machines::{Album, Plate},
     math::Vec2,
     skills::Skills,
@@ -44,6 +45,16 @@ fn main() {
         let mast = if is_lift { street::lift } else { street::mast };
         let name = format!("мачта {height}, лифт {is_lift}");
         check(&mut recording, &name, &|canvas| mast(canvas, height));
+    }
+    for _ in 0..60 {
+        let time = recording.f64();
+        check(
+            &mut recording,
+            &format!("конверт, {time} с"),
+            &|canvas| {
+                letters::envelope(canvas, time);
+            },
+        );
     }
     let bones = Skeleton::new();
     check(&mut recording, "скелет", &|canvas| {

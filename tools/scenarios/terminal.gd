@@ -54,7 +54,8 @@ func _on_sheets() -> void:
 			wrong.append("%d: листков %d" % [i + 1, lines.size()])
 	ok("каждая глава ложится на листки целиком и по порядку, предложения не рвутся", wrong.is_empty(), " | ".join(PackedStringArray(wrong)))
 	var sheets: Array = LetterMarks.chapter_sheets(0)
-	ok("глава раскрылась прямо над терминалом", paper != null and paper.visible and paper.title == "Глава 1. Первая лежанка"
+	ok("глава раскрылась прямо над терминалом", paper != null and paper.visible and paper.title == String(sheets[0][0])
+			and paper.title.begins_with("Глава 1. ")
 			and paper.text == HUD.device_words(String(sheets[0][1])), "" if paper == null else "%s: %s" % [paper.title, paper.text])
 	if paper == null or sheets.size() < 3:
 		return

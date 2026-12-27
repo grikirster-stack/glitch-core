@@ -15,6 +15,7 @@ mod city_hall;
 mod clock;
 mod cow;
 mod dawn;
+mod diary;
 mod editor;
 pub mod explore;
 mod farm;
@@ -45,6 +46,7 @@ pub mod save;
 mod shops;
 mod ski;
 mod star;
+mod terminal;
 mod threat;
 mod touch;
 mod voyage;
@@ -57,8 +59,9 @@ pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
+pub use diary::{Diary, Told};
 pub use farm::{
-    flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
+    flower::{herbarium, petal, Bud, FlowerLamp, COLORS, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use fish::{Critter, Critters, Water, Waters};
@@ -105,7 +108,7 @@ use roof::Roof;
 use save::save_stack;
 use threat::Threat;
 use wings::Fuse;
-use work::{Crew, Household};
+use work::{Crew, Feast, Household};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -276,6 +279,8 @@ pub struct GameWorld {
     pub crew: Crew,
     /// Хозяйства: номер хозяина и что у него с прилавком и рыбками.
     farms: Vec<(i64, Household)>,
+    /// Праздник двора, пока взлетают его ракеты.
+    feast: Option<Feast>,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -294,6 +299,8 @@ pub struct GameWorld {
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
+    pub diary: Diary,
     /// Что помнит карточка «Сейчас».
     focus: Focus,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
@@ -438,6 +445,8 @@ impl GameWorld {
         };
         let mut world = Self::found(land, cells, clock, building::records(machines), player);
         world.ores = ores;
+        let terminals = world.land.terminals.len() as i64;
+        world.set_game("tasks_total", terminals.into());
         world.reveal_start();
         world.receive_light();
         world
@@ -544,6 +553,7 @@ impl GameWorld {
         world.city = CityHall::read(&game);
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
+        world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
@@ -660,6 +670,7 @@ impl GameWorld {
             records: Records::default(),
             bests: Vec::new(),
             voyage: Voyage::new(land.biome),
+            diary: Diary::default(),
             focus: Focus::default(),
             land,
             cells,
@@ -667,6 +678,7 @@ impl GameWorld {
             events: Vec::new(),
             crew: Crew::default(),
             farms: Vec::new(),
+            feast: None,
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
@@ -717,15 +729,19 @@ impl GameWorld {
         self.spawn = point(file, "spawn_point").unwrap_or(self.spawn);
         land.camp = file.get("beacon_cell").and_then(cell).unwrap_or(land.camp);
         land.vents = file.list("vents").iter().filter_map(cell).collect();
-        let chapters = file
-            .get("terminal_chapters")
-            .and_then(Variant::as_dictionary);
-        let terminals = file.list("terminals").iter().filter_map(|place| {
-            let (_, chapter) = chapters?.0.iter().find(|(key, _)| key == place)?;
-            Some(Terminal {
-                cell: cell(place)?,
-                chapter: u8::try_from(chapter.as_int()?).ok()?,
-            })
+        let chapters = file.get("terminal_chapters");
+        if let Some(chapters) = chapters.and_then(Variant::as_dictionary) {
+            let chapters = chapters.0.iter().filter_map(|(place, chapter)| {
+                let chapter = u8::try_from(chapter.as_int()?).ok()?;
+                Some((cell(place)?, chapter))
+            });
+            land.chapters = chapters.collect();
+        }
+        let terminals = file.list("terminals").iter().filter_map(cell);
+        let chapter = |cell| land.chapters.iter().find(|(place, _)| *place == cell);
+        let terminals = terminals.map(|cell| Terminal {
+            cell,
+            chapter: chapter(cell).map(|&(_, chapter)| chapter),
         });
         land.terminals = terminals.collect();
         // Сундука в небе больше нет — обломку висеть не над чем.
@@ -792,6 +808,8 @@ impl GameWorld {
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
+        self.open_boxes();
+        self.find_sky_note();
         self.step_loot(sacks);
         self.hero.indoors = indoors;
         self.hear_loot();
@@ -999,6 +1017,7 @@ impl GameWorld {
         self.fade_trail();
         self.light_column();
         self.hear_omens();
+        self.run_feast();
     }
 
     /// Сменить клетку. Жидкости, свет, лучи и постройки под открытым небом узнают об этом сами.

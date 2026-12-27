@@ -1,8 +1,9 @@
 //! Прогулка котиком и возврат в редактор карты (MapEditor, Player.set_editing).
-use super::{cell, inside, point, Cell, GameWorld, Input};
+use super::{cell, index, inside, point, Building, Cell, GameWorld, Input};
 use crate::{
     body::{cell_of, center, Walker, TILE},
-    catalog::Slope,
+    catalog::{Machine, Slope},
+    godot::Variant,
     hero::{Hero, MAX_AIR, SIZE},
     math::Vec2,
     terrain::WIDTH,
@@ -12,6 +13,49 @@ use crate::{
 const GHOST_Y: f64 = -480.;
 
 impl GameWorld {
+    /// Как MapEditor._remove_machine. Сундук уходит с вещами, без
+    /// добычи и тревоги. Остальные постройки требуют своих правил сноса.
+    pub(crate) fn erase_furniture(&mut self, i: usize) -> Result<Variant, &'static str> {
+        let b = &self.buildings[i];
+        let camp = Some(b.cell) == self.camp_chest();
+        if b.permanent && !camp && b.kind != Machine::CatBed {
+            return Err("Эту постройку редактор не стирает: тайник или пост — часть мира.");
+        }
+        if !matches!(b.kind, Machine::Chest | Machine::CatBed) {
+            return Err("Из построек пока можно стереть только сундук или лежанку.");
+        }
+        let saved = b.save(&self.beams.placed()[i], self.clock.day);
+        let b = self.buildings.remove(i);
+        self.beams.remove(index(b.cell));
+        if camp {
+            self.mark_camp_chest(Cell { x: -1, y: -1 });
+        }
+        Ok(saved)
+    }
+
+    /// Восстанавливаем как запись из файла. Вода, натёкшая под сундук,
+    /// не мешает отмене. Чужую постройку на том же месте не заменяем.
+    pub(crate) fn restore_furniture(&mut self, saved: Variant, camp: bool) {
+        let Some(b) = Building::read(saved, |cell| self.is_open(cell)) else {
+            return;
+        };
+        if self.building_at(b.cell).is_some() {
+            return;
+        }
+        let sunny = self.clock.is_sunny() && self.is_open(b.cell);
+        self.beams.place(index(b.cell), b.dir(), b.device(sunny));
+        if camp {
+            self.mark_camp_chest(b.cell);
+        }
+        self.buildings.push(b);
+    }
+
+    fn mark_camp_chest(&mut self, at: Cell) {
+        let mut world = self.rest.take("world");
+        world.set("camp_chest_cell", at);
+        self.rest.set("world", world);
+    }
+
     /// Метка хранится отдельно от блоков, поэтому не мешает проходу.
     pub fn start_cell(&self) -> Option<Cell> {
         self.rest.get("world")?.get("start_cell").and_then(cell)

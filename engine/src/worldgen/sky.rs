@@ -115,6 +115,11 @@ impl World {
         self.sky_cache = Some(cache);
     }
 
+    /// Сид записки, которая лежит в тайнике.
+    pub(crate) fn sky_note_seed(&self) -> i64 {
+        sky_seed(self.seed, 2)
+    }
+
     /// Обломок висит над рельефом в стороне от лагеря, острова Мурграда и города.
     fn plan_sky_cache(&self) -> Option<SkyCache> {
         let mut rng = sky_rng(self.seed, 0);
@@ -245,6 +250,10 @@ impl World {
 
 /// У соседних сидов первые числа PCG почти одинаковы, поэтому Godot перемешивает сид,
 /// соль и номер потока через hash([seed, SALT, stream]).
+fn sky_seed(seed: i64, stream: i64) -> i64 {
+    hash::ints(&[seed, SALT, stream]).into()
+}
+
 fn sky_rng(seed: i64, stream: i64) -> Rng {
-    Rng::new(i64::from(hash::ints(&[seed, SALT, stream])))
+    Rng::new(sky_seed(seed, stream))
 }

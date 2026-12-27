@@ -48,7 +48,7 @@ fn total(cargo: &[(Stack, i64)]) -> u32 {
 
 impl GameWorld {
     /// Ящики заказа станции, ближние первыми.
-    fn boxes_at(&self, pylon: Cell) -> Vec<usize> {
+    pub(super) fn boxes_at(&self, pylon: Cell) -> Vec<usize> {
         let mut near = self.stores_near(pylon);
         near.retain(|&n| self.buildings[n].kind == Kind::OrderBox);
         near

@@ -5,20 +5,8 @@ use mur_glitch_core::{
         balance::{BARREL_CAP, SIREN_RECHARGE, SPORE_BED_TRAY},
         Item,
     },
-    world::{petal, GameWorld, PressState, Work, RAINBOW},
+    world::{petal, GameWorld, PressState, Work, COLORS, RAINBOW},
 };
-
-/// Под каким лучом растёт росток, по его цвету.
-const UNDER: [&str; 8] = [
-    "",
-    "красным",
-    "зелёным",
-    "жёлтым",
-    "синим",
-    "пурпурным",
-    "голубым",
-    "белым",
-];
 
 /// Как дела у постройки. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
@@ -48,7 +36,7 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
         Work::Siren(_) => "Сирене нужен луч".into(),
         Work::Bud(bud) if bud.bloom != 0 => format!("Раскрылся {} цветок", color(bud.bloom)),
         Work::Bud(bud) if bud.lit != 0 => {
-            let beam = UNDER[usize::from(bud.lit)];
+            let [_, beam] = COLORS[usize::from(bud.lit)];
             format!("Росток растёт под {beam} лучом: {percent} %")
         }
         Work::Bud(bud) if bud.grow > 0. => format!("Росток ждёт луч: {percent} %"),
@@ -100,9 +88,5 @@ pub(super) fn pressed(state: PressState) -> &'static str {
 }
 
 fn color(bloom: u8) -> &'static str {
-    if bloom == RAINBOW {
-        "радужный"
-    } else {
-        super::color(bloom)
-    }
+    COLORS[usize::from(bloom)][0]
 }

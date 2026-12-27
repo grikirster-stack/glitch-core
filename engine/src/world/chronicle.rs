@@ -1,6 +1,6 @@
 //! Хроника мира, страница «Мир» журнала (scripts/world/chronicle.gd). Живёт в файле мира. Пока
-//! ядро пишет в неё, кто нашёл секретный рецепт, кто поставил рекорд курорта и который сигнал ушёл
-//! к звёздам.
+//! ядро пишет в неё, кто нашёл секретный рецепт, кто поставил рекорд курорта, какое письмо сложили
+//! и который сигнал ушёл к звёздам.
 
 use super::GameWorld;
 use crate::godot::{Dictionary, Variant};
@@ -90,6 +90,11 @@ fn merge(pages: &mut Vec<Variant>, day: i64) {
 impl GameWorld {
     /// Записать событие этой смены.
     pub(super) fn note(&mut self, kind: &str, who: &str, count: i64) {
+        self.note_thing([kind, who, ""], count);
+    }
+
+    /// То же, когда надо назвать ещё и что: какое письмо сложили.
+    pub(super) fn note_thing(&mut self, [kind, who, what]: [&str; 3], count: i64) {
         let day = self.clock.day;
         let nothing = || Variant::Dictionary(Dictionary::default());
         let nobody = || Variant::Array(Vec::new());
@@ -105,7 +110,7 @@ impl GameWorld {
             }
             if let Some(page) = pages.last_mut() {
                 let mut events = list(page.take("ev"));
-                let event = [kind.into(), who.into(), "".into(), count.into()];
+                let event = [kind.into(), who.into(), what.into(), count.into()];
                 add(&mut events, event, EVENTS_MAX);
                 page.set("ev", events);
             }

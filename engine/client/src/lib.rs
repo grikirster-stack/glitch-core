@@ -77,6 +77,8 @@ pub enum Action {
     Pulse,
     /// Клавиша F: фейерверк. На элитрах он уносит вверх, без них — салют.
     Rocket,
+    /// Клавиша J: журнал.
+    Journal,
     /// Клавиши K и P: навыки котика и подарок рассвета.
     Skills,
     Gift,
@@ -881,6 +883,7 @@ impl App {
             | Action::Close
             | Action::Pulse
             | Action::Rocket
+            | Action::Journal
             | Action::Skills
             | Action::Gift
             | Action::WorkshopClock

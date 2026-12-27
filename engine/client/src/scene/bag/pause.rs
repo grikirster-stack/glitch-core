@@ -44,7 +44,7 @@ pub(crate) enum Wish {
 
 /// Действия, которые переставляют: обычная клавиша и название (`KeyMap.NAMES`). У остальных ещё
 /// нет своих систем.
-const ACTIONS: [(u8, &str); 14] = [
+const ACTIONS: [(u8, &str); 15] = [
     (b'A', "Идти влево"),
     (b'D', "Идти вправо"),
     (b'W', "Вверх: прыжок, лиана"),
@@ -56,6 +56,7 @@ const ACTIONS: [(u8, &str); 14] = [
     (b'Q', "Импульс"),
     (b'F', "Ракета"),
     (b'I', "Рюкзак"),
+    (b'J', "Журнал"),
     (b'K', "Навыки котика"),
     (b'P', "Подарок рассвета"),
     (b'T', "Часы мастерской"),
@@ -84,6 +85,7 @@ enum Button {
     Return,
     PlayMap,
     Turn(Page),
+    Journal,
     Leave,
     Quit,
     Sound,
@@ -298,6 +300,7 @@ impl Scene {
         match button {
             Button::Resume => self.resume(),
             Button::Turn(page) => self.turn_pause(page),
+            Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
@@ -441,13 +444,13 @@ impl Scene {
         half: Option<i32>,
     ) -> Sheet {
         let sizes = self.sizes();
-        let (across, down) = (
-            half.unwrap_or(sizes.wide) + sizes.gap,
-            sizes.tall + sizes.gap,
-        );
+        let across = half.unwrap_or(sizes.wide) + sizes.gap;
         let columns = if half.is_some() { 2 } else { 1 };
         let spare = list.len() as i32 % columns;
         let rows = (list.len() as i32 + spare) / columns;
+        // Длинный столбик стоит теснее: он не выше кадра.
+        let room = STAGE.size.1 - sizes.head() - SIDE + sizes.gap;
+        let down = (sizes.tall + sizes.gap).min(room / rows);
         let full = columns * across - sizes.gap;
         let (frame, top) = self.lay((full, rows * down - sizes.gap));
         let left = (STAGE.size.0 - full) / 2;
@@ -457,7 +460,7 @@ impl Scene {
                 _ => (i + spare, across - sizes.gap),
             };
             let (x, y) = (left + at % columns * across, top + at / columns * down);
-            Area(x, y, wide, sizes.tall)
+            Area(x, y, wide, down - sizes.gap)
         };
         let buttons = (0..).zip(list);
         let buttons = buttons.map(|(i, (button, words))| (button, place(i), words));
@@ -481,6 +484,7 @@ impl Scene {
             };
             list.push((Button::Turn(Page::Gift), words.into()));
         }
+        list.push((Button::Journal, "Журнал".into()));
         list.push((Button::Turn(Page::Help(0)), "Управление".into()));
         list.push((Button::Turn(Page::Settings), "Настройки".into()));
         if self.world.is_workshop() {

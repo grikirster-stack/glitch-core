@@ -31,12 +31,12 @@ const SHORT: usize = 2;
 
 /// Книга рыбок: сколько пришло и ушло сегодня и вчера и сколько унёс налёт.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Ledger {
+pub(super) struct Ledger {
     day: i64,
-    now: [i64; KEYS],
-    was: [i64; KEYS],
-    raid_now: i64,
-    raid_was: i64,
+    pub now: [i64; KEYS],
+    pub was: [i64; KEYS],
+    pub raid_now: i64,
+    pub raid_was: i64,
 }
 
 /// Чего не хватило: сколько рыбок за это заплатили бы и сколько покупателей ушли без покупки.
@@ -71,10 +71,13 @@ pub struct Household {
     goods: Vec<(Item, i64)>,
     missed: Vec<Missed>,
     /// Лучший итог за смену.
-    best: i64,
+    pub(super) best: i64,
     ledger: Ledger,
     pub(super) mail: Mail,
-    /// Ярмарка и праздники двора. Они лежат как в файле, пока не придут их системы.
+    /// Сколько было праздников двора и в какую смену последний.
+    pub(super) feasts: i64,
+    pub(super) feast_day: i64,
+    /// Ярмарка соседей. Она лежит как в файле, пока не придёт её система.
     rest: Variant,
 }
 
@@ -95,14 +98,12 @@ pub(super) fn table<const N: usize>(rows: [(&str, Variant); N]) -> Variant {
 
 pub(super) const NOWHERE: Variant = Variant::Vector2i([-1, -1]);
 
-/// Чего у нового хозяйства ещё не было: ярмарки и праздников.
+/// На ярмарку новое хозяйство ещё не звали.
 fn untouched() -> Variant {
     table([
         ("fair_told", false.into()),
         ("fair_cards", 0.into()),
         ("fair_card_day", 0.into()),
-        ("feasts", 0.into()),
-        ("feast_day", (-1).into()),
     ])
 }
 
@@ -249,6 +250,8 @@ impl Household {
                 Some(mail) => Mail::read(mail),
                 None => Mail::default(),
             },
+            feasts: saved.int("feasts", 0).clamp(0, MOST),
+            feast_day: saved.int("feast_day", -1).max(-1),
             rest: saved.clone(),
         }
     }
@@ -282,6 +285,8 @@ impl Household {
         file.set("best", self.best);
         file.set("led", self.ledger.save());
         file.set("mail", self.mail.save());
+        file.set("feasts", self.feasts);
+        file.set("feast_day", self.feast_day);
         file
     }
 
@@ -294,9 +299,18 @@ impl Household {
         self.goods.iter().any(|&(good, _)| good == item)
     }
 
-    /// Сколько было праздников двора.
-    pub(super) fn feasts(&self) -> i64 {
-        self.rest.int("feasts", 0)
+    /// Книга рыбок на эту смену.
+    pub(super) fn ledger_on(&self, day: i64) -> Ledger {
+        let mut ledger = self.ledger;
+        ledger.turn_page(day);
+        ledger
+    }
+
+    /// Праздник двора в эту смену. Возвращает, который он по счёту.
+    pub(super) fn celebrate(&mut self, day: i64) -> i64 {
+        self.feasts = (self.feasts + 1).min(MOST);
+        self.feast_day = day;
+        self.feasts
     }
 
     // ------------------------------------------------------------------ ДЕНЬ У ПРИЛАВКА

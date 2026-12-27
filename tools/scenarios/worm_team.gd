@@ -6,7 +6,9 @@ extends ScenarioBase
 ##  * груз в пути — в счёт числа «держать»: сосед уже несёт, сколько просили, — второй ждёт
 ##    («груза хватает»), а не идёт за тем же;
 ##  * очередь идёт по кругу: вернувшийся берёт груз, за которым никто не ушёл; этикетку ящика
-##    двигает тот, чей груз на ней.
+##    двигает тот, чей груз на ней;
+##  * новый червь — не тёзка ни второму, ни работнику, ни сопернице (ADR-039, правило 10);
+##    приручённый раньше Пончик остаётся Пончиком.
 
 var _base: int = 0
 var _row: int = 0
@@ -36,6 +38,7 @@ func run() -> void:
 	# Черви уходят в рейс сами раз в секунду: в сценарии зовём шаг руками и держим их дома.
 	home1._timer = 999.0
 	home2._timer = 999.0
+	_names(home1, home2)
 	ok("обе норы носят в один ящик", home1.linked_box() == box and home2.linked_box() == box
 			and home1.linked_feeder() == feeder and home2.linked_feeder() == feeder)
 	_alone(home1, home2, box)
@@ -85,6 +88,23 @@ func _back(home: WormBurrow) -> void:
 
 func _name(id: int) -> String:
 	return DB.item_name(id).to_lower()
+
+
+# ------------------------------------------------------------------ ИМЕНА
+
+func _names(home1: WormBurrow, home2: WormBurrow) -> void:
+	var given: Array = range(WormPets.NAMES.size()).map(func(seed) -> int: return WormPets.free_name(player, seed))
+	var busy: Array = given.filter(func(i) -> bool:
+		return i == home1.name_i or i == home2.name_i or WormPets.name_known(i))
+	ok("новый червь не тёзка ни второму, ни работнику, ни сопернице", busy.is_empty() and home1.name_i != home2.name_i
+			and not WormPets.name_known(home1.name_i), "%s и %s, занятых %s" % [home1.worm_name(), home2.worm_name(), str(busy)])
+	var name0: int = home1.name_i
+	home1.name_i = WormPets.NAMES.find("Пончик")
+	var loaded: WormBurrow = MachineBase.create("WormBurrow") as WormBurrow
+	loaded.load_state(home1.save_state())
+	ok("приручённый раньше остаётся при своём имени", loaded.worm_name() == "Пончик", loaded.worm_name())
+	loaded.free()
+	home1.name_i = name0
 
 
 # ------------------------------------------------------------------ ОДИН ЧЕРВЬ — ПО ОЧЕРЕДИ

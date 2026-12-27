@@ -1,0 +1,258 @@
+//! Журнал: полки на мониторе и на телефоне, рамка, колесо, палец и всё, чем его закрывают.
+use super::*;
+use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
+use mur_glitch_core::{
+    catalog::balance::BLUEPRINT_ORDER,
+    godot::{ConfigFile, Variant},
+    profile::Profile,
+    world::save::{decode, encode},
+};
+
+/// Котик с этими страницами и записками в журнале. Чертежей у него столько же, сколько страниц.
+fn reader(pages: &[Page], notes: i64, device: Device) -> Scene {
+    let mut scene = terrace();
+    let mut file = decode(&encode(&scene.world.save())).unwrap();
+    let tales = scene.world.tales();
+    let notes = (0..notes).map(|seed| Variant::from(tales.signed_note(seed).as_str()));
+    let pages: Vec<i64> = pages.iter().map(|page| page.number()).collect();
+    let plans = BLUEPRINT_ORDER.into_iter().take(pages.len());
+    let mut diary = Variant::Nil;
+    diary.set("read_chapters", Variant::from_iter(pages));
+    diary.set("fragments", notes.collect::<Variant>());
+    file.data.set("tech", diary);
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), device);
+    scene.world = GameWorld::open(file, player).unwrap();
+    for plan in plans {
+        scene.world.team.blueprints.insert(plan);
+    }
+    let screen = match device {
+        Device::Touch => Screen {
+            size: (2400, 1080),
+            dpi: 420,
+            insets: [96, 0, 0, 0],
+        },
+        _ => Screen::default(),
+    };
+    scene.fit(screen.frame(), device);
+    scene
+}
+
+fn journal(scene: &Scene) -> &Journal {
+    scene.journal.as_ref().unwrap()
+}
+
+/// Нажать посередине и отпустить.
+fn click(scene: &mut Scene, area: Area) {
+    let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
+    assert_eq!(scene.press_window((left + x, top + y), false, false), None);
+    scene.release_window();
+}
+
+fn place(scene: &Scene, wanted: Spot) -> Option<Area> {
+    let mut spots = scene.journal_spots(journal(scene)).into_iter();
+    spots
+        .find(|(spot, _)| *spot == wanted)
+        .map(|(_, area)| area)
+}
+
+/// Всё внутри окна, ничто ни на что не налезает, слова влезают в свои места.
+fn check(scene: &Scene) {
+    let (plan, journal) = (scene.shelves(), journal(scene));
+    let spots = scene.journal_spots(journal);
+    let Area(left, top, across, down) = plan.frame;
+    for (i, &(spot, Area(x, y, wide, tall))) in spots.iter().enumerate() {
+        let inside = x >= left && y >= top && x + wide <= left + across && y + tall <= top + down;
+        assert!(inside, "{spot:?}");
+        for &(other, Area(u, v, w, h)) in &spots[..i] {
+            let apart = x + wide <= u || u + w <= x || y + tall <= v || v + h <= y;
+            assert!(apart, "{spot:?} и {other:?}");
+        }
+    }
+    let known = |words: &str| {
+        let mut letters = words.chars().filter(|&letter| letter != ' ');
+        assert!(letters.all(text::knows), "{words}");
+    };
+    // Длинное имя обрывается между словами: целиком оно стоит на самой странице.
+    for (name, _) in scene.journal_rows(journal) {
+        let shown = text::cut(&name, plan.letters());
+        let rest = name.strip_prefix(shown.trim_end_matches('…')).unwrap();
+        assert!(rest.is_empty() || rest.starts_with(' '), "{shown}");
+        known(&shown);
+    }
+    let (Area(_, y, wide, tall), lines, shown) = scene.journal_page(journal);
+    for line in &lines {
+        let ink = text::width(&line.words, plan.big) - plan.big;
+        assert!(ink <= wide, "{}", line.words);
+        known(&line.words);
+    }
+    let turn = spots.iter().find(|(spot, _)| *spot == Spot::Turn);
+    let floor = turn.map_or(y + tall, |(_, area)| area.1);
+    let rows = shown.min(lines.len()) as i32;
+    assert!(y + rows * plan.line() - 4 <= floor);
+    assert_eq!(turn.is_some(), lines.len() > shown);
+}
+
+/// До каждого места можно дойти стрелками.
+fn reach(scene: &mut Scene) {
+    let spots = scene.journal_spots(journal(scene));
+    let mut seen = vec![spots[0]];
+    let mut i = 0;
+    while i < seen.len() {
+        for way in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+            scene.point_to(seen[i].1);
+            scene.steer(way);
+            let at = scene.cursor();
+            let next = spots.iter().find(|(_, area)| area.holds(at)).unwrap();
+            if !seen.contains(next) {
+                seen.push(*next);
+            }
+        }
+        i += 1;
+    }
+    let lost = spots.iter().filter(|spot| !seen.contains(spot));
+    assert_eq!(lost.collect::<Vec<_>>(), Vec::<&(Spot, Area)>::new());
+}
+
+#[test]
+fn every_shelf_fits_and_the_frame_walks_all_over_it() {
+    let few = [Page::Chapter(4), Page::Letter { land: 2, part: 1 }];
+    let all: Vec<Page> = Page::all().collect();
+    for device in [Device::Keys, Device::Touch] {
+        for (pages, notes) in [(&[][..], 0), (&few, 2), (&all, 40)] {
+            let mut scene = reader(pages, notes, device);
+            scene.choose(Action::Journal);
+            for _ in Shelf::ALL {
+                check(&scene);
+                reach(&mut scene);
+                for row in 0..scene.journal_rows(journal(&scene)).len() {
+                    if let Some(area) = place(&scene, Spot::Row(row)) {
+                        click(&mut scene, area);
+                        assert_eq!(journal(&scene).row, Some(row));
+                        check(&scene);
+                    }
+                }
+                scene.turn_section(1);
+            }
+            // Полки прошли по кругу.
+            let first = if pages.is_empty() {
+                Shelf::Diary
+            } else {
+                Shelf::Letters
+            };
+            assert_eq!(journal(&scene).shelf, first);
+        }
+    }
+}
+
+#[test]
+fn it_opens_on_the_last_page_and_any_way_closes_it() {
+    let letter = Page::Letter { land: 3, part: 0 };
+    let mut scene = reader(&[letter, Page::Chapter(2)], 0, Device::Keys);
+    scene.choose(Action::Journal);
+    assert_eq!(journal(&scene).shelf, Shelf::Diary);
+    assert_eq!(journal(&scene).row, Some(2));
+    // Непрочитанную главу не открыть, а на соседней полке ждёт письмо.
+    let locked = scene.shelves().row(0);
+    click(&mut scene, locked);
+    assert_eq!(journal(&scene).row, Some(2));
+    let letters = scene.shelves().tab(Shelf::Letters);
+    click(&mut scene, letters);
+    assert_eq!(journal(&scene).row, Some(3));
+
+    scene.choose(Action::Journal);
+    assert!(!scene.has_window());
+    for close in [Action::Close, Action::Bag] {
+        scene.choose(Action::Journal);
+        scene.choose(close);
+        assert!(!scene.has_window(), "{close:?}");
+    }
+    // Из рюкзака журнал открывается вместо него.
+    scene.choose(Action::Bag);
+    scene.choose(Action::Journal);
+    assert!(!scene.window.open && scene.journal.is_some());
+    let cross = scene.shelves().close;
+    click(&mut scene, cross);
+    assert!(!scene.has_window());
+    scene.choose(Action::Journal);
+    click(&mut scene, Area(0, 0, 9, 9));
+    assert!(!scene.has_window(), "щёлкнули мимо окна");
+
+    // На телефоне вокруг окна поля экрана: палец на них журнала не закрывает.
+    let mut scene = reader(&[letter], 0, Device::Touch);
+    scene.choose(Action::Journal);
+    assert_eq!(journal(&scene).shelf, Shelf::Letters);
+    click(&mut scene, Area(-60, 90, 9, 9));
+    assert!(scene.has_window());
+    let button = scene.shelves().close;
+    click(&mut scene, button);
+    assert!(!scene.has_window());
+}
+
+#[test]
+fn a_long_page_is_turned_with_the_button_the_wheel_and_the_finger() {
+    let mut scene = reader(&[], 40, Device::Touch);
+    scene.choose(Action::Journal);
+    let notes = scene.shelves().tab(Shelf::Notes);
+    click(&mut scene, notes);
+    let (page, lines, shown) = scene.journal_page(journal(&scene));
+    let last = lines.len() - shown;
+    let turn = place(&scene, Spot::Turn).unwrap();
+    // Кнопка листает по странице до самого конца, а с него — в начало.
+    let mut stops = vec![0];
+    while journal(&scene).first < last {
+        click(&mut scene, turn);
+        stops.push(journal(&scene).first);
+    }
+    let steps = stops.windows(2).map(|pair| pair[1] - pair[0]);
+    assert!(
+        steps.clone().all(|step| (1..shown).contains(&step)),
+        "{stops:?}"
+    );
+    assert_eq!(stops.len(), 1 + last.div_ceil(shown - 1));
+    click(&mut scene, turn);
+    assert_eq!(journal(&scene).first, 0);
+
+    scene.scroll_window(1);
+    assert_eq!(journal(&scene).first, 3);
+    scene.scroll_window(-9);
+    assert_eq!(journal(&scene).first, 0);
+
+    // Палец ведёт страницу за собой, а поднятый уже нет.
+    let line = scene.shelves().line();
+    let ((left, top), (x, y)) = (scene.shape.stage(), page.middle());
+    let at = |rows: i32| (left + x, top + y - rows * line);
+    assert_eq!(scene.press_window(at(0), false, false), None);
+    scene.slide_window((at(0).0, at(0).1 - SWIPE / 2));
+    assert_eq!(journal(&scene).first, 0, "палец дрогнул");
+    for (rows, first) in [(5, 5), (2, 2), (-3, 0)] {
+        scene.slide_window(at(rows));
+        assert_eq!(journal(&scene).first, first);
+    }
+    scene.release_window();
+    scene.slide_window(at(6));
+    assert_eq!(journal(&scene).first, 0);
+}
+
+#[test]
+fn a_letter_shows_its_parts_and_where_the_rest_is() {
+    let parts = [0, 2].map(|part| Page::Letter { land: 0, part });
+    let mut scene = reader(&parts, 0, Device::Keys);
+    scene.choose(Action::Journal);
+    let leaf = |scene: &Scene| scene.journal_leaf(journal(scene), 200);
+    let lines = leaf(&scene);
+    let sheet = |lines: &[Line]| lines.iter().filter(|line| line.is_sheet).count();
+    assert_eq!(sheet(&lines), 2);
+    let hint = "Этот кусочек — в терминале края «СНЕГ».";
+    let words: Vec<_> = lines.iter().map(|line| &line.words).collect();
+    assert!(words.contains(&&hint.to_string()), "{words:?}");
+
+    // Сложенное письмо подписано, а в шапке его считают.
+    let all = [0, 2, 1].map(|part| Page::Letter { land: 0, part });
+    let mut scene = reader(&all, 0, Device::Keys);
+    scene.choose(Action::Journal);
+    let lines = leaf(&scene);
+    assert_eq!(sheet(&lines), 3);
+    let tales = scene.world.tales();
+    assert!(lines.iter().any(|line| line.words == tales.letter_sign(0)));
+    assert_eq!(scene.journal_count(journal(&scene)), "Глав 0/9 · писем 1/7");
+}

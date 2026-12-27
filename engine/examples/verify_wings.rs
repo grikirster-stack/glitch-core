@@ -4,11 +4,7 @@
 #[path = "verify_phantom.rs"]
 mod night;
 
-use mur_glitch_core::{
-    catalog::Item,
-    godot::Variant,
-    world::{Firework, GameWorld},
-};
+use mur_glitch_core::{catalog::Item, godot::Variant, world::GameWorld};
 use std::collections::BTreeMap;
 
 fn main() {
@@ -21,17 +17,12 @@ fn wings(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
         *counts.entry(what.into()).or_insert(0) += times as u32;
     };
     let hero = &world.hero;
-    let salutes = world
-        .fireworks
-        .iter()
-        .filter_map(|firework| match firework {
-            // Ракета вылетает чуть выше лап.
-            Firework::Salute { at, .. } => Some(at.offset(0., -6.)),
-            Firework::Boost => None,
-        });
-    let salutes: Vec<_> = salutes
-        .map(|at| format!("{} {}", bits(at.x()), bits(at.y())))
-        .collect();
+    let salutes = world.fireworks.iter().filter_map(|firework| {
+        // Ракета вылетает чуть выше лап.
+        let at = firework.salute()?.0.offset(0., -6.);
+        Some(format!("{} {}", bits(at.x()), bits(at.y())))
+    });
+    let salutes: Vec<_> = salutes.collect();
     count("Кадров в полёте", usize::from(hero.glide.is_some()));
     count("Крылья раскрыты", usize::from(hero.feats.unfurled));
     count("Крылья сложены", usize::from(hero.feats.folded));

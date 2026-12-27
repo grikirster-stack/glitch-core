@@ -16,7 +16,7 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::WIDTH,
     world::{
-        work::{Cast, Job, Order},
+        work::{Cast, Deal, Job, Order},
         Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
@@ -251,6 +251,17 @@ fn answer(act: &[Variant], at: usize, said: &str) {
     assert_eq!(act[at].as_str(), Some(said), "ответ на {:?}", &act[..at]);
 }
 
+/// Нажать строку-кнопку доски. Что игра ответила, лежит с места `at`: вышло ли и какими словами.
+fn buy(world: &mut GameWorld, deal: Deal, act: &[Variant], at: usize) {
+    let (is_done, words) = match world.make_deal(deal) {
+        None => (false, String::new()),
+        Some(Ok(words)) => (true, words),
+        Some(Err(words)) => (false, words),
+    };
+    assert_eq!(act[at].as_int(), Some(is_done.into()), "{words}, {act:?}");
+    answer(act, at + 1, &words);
+}
+
 /// Из чего она предлагала выбрать.
 fn offer(act: &[Variant], at: usize, choices: &[Item]) {
     let godot = act[at].as_array().unwrap().iter();
@@ -426,6 +437,27 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             }
         }
         "press" => world.flip(number(1) as usize),
+        "fish" => {
+            let Work::Pail(pail) = &mut world.buildings[number(1) as usize].work else {
+                panic!("не копилка: {act:?}");
+            };
+            pail.fish = number(2) as i32;
+        }
+        "feast" => buy(world, Deal::Feast, act, 1),
+        "teach" => {
+            let [name, stars] = [number(1) & 15, number(1) >> 4].map(|part| part as u8);
+            buy(world, Deal::Lesson { name, stars }, act, 2);
+        }
+        "drop" => {
+            let (item, count) = (Item(number(1) as u16), number(2) as u32);
+            world.drops.toss(Stack::new(item, count), place(3));
+            world.drops.list.last_mut().unwrap().velocity = place(4);
+        }
+        "attic" => {
+            let caches = world.land.sky_cache.iter();
+            let chest = caches.map(|cache| cache.chest).next();
+            world.open_bag(chest);
+        }
         "break" => {
             let lying = world.drops.list.len();
             world.damage(number(1) as usize, 1e6, 1.0);
@@ -519,6 +551,14 @@ impl Gap<'_> {
                 (Some(godot), None) => !whole || machine && is_blank(godot),
                 // Сразу после загрузки игра до первого такта не знает, горел ли вход.
                 (None, Some(_)) => self.path.ends_with(".beam_memory"),
+                // Сид, от которого пошёл случай, игра не хранит, и в записке он лишний.
+                (Some(godot), Some(rust)) if self.path.starts_with(".tech.fragments") => {
+                    let note = |saved: &Variant| {
+                        let (words, luck) = saved.as_str()?.split_once('\u{6}')?;
+                        Some((words.to_owned(), luck.split_once(':')?.1.to_owned()))
+                    };
+                    note(godot).is_some() && note(godot) == note(rust)
+                }
                 _ => false,
             }
     }
@@ -817,7 +857,7 @@ fn places(world: &GameWorld) -> String {
         out.push(format!(
             "terminal {}, {}",
             cell(terminal.cell),
-            terminal.chapter
+            terminal.chapter.map_or(-1, i32::from)
         ));
     }
     out.extend(

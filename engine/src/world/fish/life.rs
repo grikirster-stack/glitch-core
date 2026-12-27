@@ -233,7 +233,7 @@ impl GameWorld {
         self.cells.solid(self.cells.tile(x, y))
     }
 
-    pub(super) fn is_puddle(&self, lake: usize) -> bool {
+    pub(in crate::world) fn is_puddle(&self, lake: usize) -> bool {
         let lake = self.land.lakes.get(lake);
         lake.is_some_and(|lake| lake.fish.is_some())
     }

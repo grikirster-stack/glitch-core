@@ -3,7 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    rainbow, registry::is_waiting, Building, Cabin, GameWorld, Picked, Taken, Talk, Work, STEP,
+    rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Picked, Taken, Talk, Told,
+    Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -61,6 +62,8 @@ pub enum Deed {
     Talk,
     /// Запустить сигнал Радужного ядра, если держать, а пока дуг не хватает — узнать, какую зажигать.
     Launch,
+    /// Прочесть терминал, если держать.
+    Read,
     /// Войти в домик или в котолёт и выйти из него. Это решает [`GameWorld::visit_room`].
     Enter,
     Leave,
@@ -127,6 +130,8 @@ pub enum Reply {
     Dim,
     /// Отсчёт до отправки сигнала уже идёт.
     Counting,
+    /// Терминал прочитан, вот что он рассказал.
+    Read(Cell, Told),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
 }
@@ -154,20 +159,21 @@ pub struct Key {
     target: Option<Cell>,
     time: f64,
     counts: bool,
-    /// Ядро, у которого держат E, и какая доля дела сделана.
-    core: Option<Cell>,
-    launch: f64,
+    /// Ядро или терминал, у которых держат E, и какая доля дела сделана.
+    task: Option<Cell>,
+    done: f64,
     /// Сколько ждать следующего камня.
     rest: f64,
 }
 
 impl Key {
-    /// Сколько уже продержали E над постройкой, которую разбирают, или над ядром. Единица — готово.
+    /// Сколько уже продержали E над постройкой, которую разбирают, над ядром или терминалом.
+    /// Единица — готово.
     pub fn progress(&self) -> f64 {
         if self.counts {
             self.time / HOLD
         } else {
-            self.launch
+            self.done
         }
     }
 
@@ -185,13 +191,13 @@ impl Key {
     pub(super) fn wait(&mut self, held: bool) {
         (self.held, self.counts, self.last) = (held, false, None);
         self.used &= held;
-        self.leave_core();
+        self.leave_task();
         self.rest = (self.rest - STEP).max(0.0);
     }
 
-    /// Котик отвлёкся от ядра: уснул, погиб, сел в гондолу.
-    pub(super) fn leave_core(&mut self) {
-        (self.core, self.launch) = (None, 0.0);
+    /// Котик отвлёкся от ядра или терминала: уснул, погиб, сел в гондолу.
+    pub(super) fn leave_task(&mut self) {
+        (self.task, self.done) = (None, 0.0);
     }
 }
 
@@ -223,6 +229,7 @@ impl GameWorld {
             let idle = || (away < REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
             self.deed(i, away).or_else(idle)
         });
+        let aimed = aimed.or(self.reaches_terminal(aim).then_some(Deed::Read));
         let aimed = aimed.or((self.is_door(aim) && away <= REACH).then_some(Deed::Door));
         if let Some(deed) = aimed {
             return Some(Target { cell: aim, deed });
@@ -233,6 +240,13 @@ impl GameWorld {
             return Some(Target { cell, deed });
         }
         let working = self.nearest(|i, away| self.deed(i, away));
+        // Терминал уступает только той постройке, что ближе него.
+        let terminal = self.terminal_at_hand().map(|(away, cell)| {
+            let deed = Deed::Read;
+            (away, Target { cell, deed })
+        });
+        let terminal = terminal.filter(|(away, _)| working.is_none_or(|(near, _)| *away <= near));
+        let working = terminal.or(working);
         let door = self.nearest_door().filter(|&(away, door)| {
             working.is_none_or(|(other, _)| away < other && !self.is_stuck_open(door))
         });
@@ -402,6 +416,7 @@ impl GameWorld {
                     | Deed::Load
                     | Deed::Use
                     | Deed::Launch
+                    | Deed::Read
             )
         };
         let free = match target.map(|target| target.deed) {
@@ -441,14 +456,14 @@ impl GameWorld {
         (key.held, key.counts) = (held, false);
         key.rest = (key.rest - STEP).max(0.0);
         if !held {
-            (key.used, key.time, key.launch) = (false, 0.0, 0.0);
+            (key.used, key.time, key.done) = (false, 0.0, 0.0);
             return None;
         }
         let target = self.target(aim);
-        let core = target.filter(|target| target.deed == Deed::Launch);
-        let core = core.map(|target| target.cell);
-        if core.is_none() || core != key.core {
-            (key.core, key.launch) = (core, 0.0);
+        let task = target.filter(|target| matches!(target.deed, Deed::Launch | Deed::Read));
+        let task = task.map(|target| target.cell);
+        if task.is_none() || task != key.task {
+            (key.task, key.done) = (task, 0.0);
         }
         let Some(Target { cell, deed }) = target else {
             key.time = 0.0;
@@ -485,12 +500,20 @@ impl GameWorld {
                     key.used = true;
                     return fresh.then_some(Reply::Dim);
                 }
-                key.launch += STEP / rainbow::LAUNCH;
-                if key.launch < 1.0 {
+                key.done += STEP / rainbow::LAUNCH;
+                if key.done < 1.0 {
                     return None;
                 }
-                key.launch = 0.0;
+                key.done = 0.0;
                 return self.launch();
+            }
+            (Deed::Read, _) => {
+                key.done += STEP / terminal::READ;
+                if key.done < 1.0 {
+                    return None;
+                }
+                (key.done, key.used) = (0.0, true);
+                return self.read_terminal(cell);
             }
             (Deed::Grave, _) => {
                 key.used = true;

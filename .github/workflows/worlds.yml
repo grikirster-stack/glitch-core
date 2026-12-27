@@ -1,0 +1,48 @@
+name: Наши миры
+
+# Все сетевые сценарии (tools/mp) в наших мирах созвездия, как на настоящем сервере: край, правила, мобы и
+# постройки — по файлу мира, --scenario-world=worlds/….json. На каждый PR это слишком долго, поэтому прогон
+# идёт, когда правят файл мира, раз в неделю и по кнопке. Сценарии, которым нужен свой край или обычный мир,
+# раннер ведёт в нём и здесь (MpRunner.HOME_ONLY, NIGHT_ONLY).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+  pull_request:
+    paths:
+      - "worlds/**"
+      - ".github/workflows/worlds.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worlds-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  mp:
+    name: ${{ matrix.world }} (часть ${{ matrix.shard }}/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 4   # остальным проверкам репозитория тоже нужны места
+      matrix:
+        world: [murgrad, kosmosklon, rubber_forest, clockwork_yard]
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Сеть в мире ${{ matrix.world }} (часть ${{ matrix.shard }}/7)
+        timeout-minutes: 15
+        run: >
+          godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7
+          --scenario-world=worlds/${{ matrix.world }}.json --seed=31337

@@ -1,5 +1,6 @@
 //! Пальцы на телефоне: джойстик, кнопки, копка, стройка и тап по вещам.
 use super::super::{
+    letters::tests::terminal,
     tests::{ambush, live, pier, terrace},
     *,
 };
@@ -369,6 +370,47 @@ fn a_finger_on_the_core_holds_the_key() {
     assert_eq!(scene.world.rainbow.hold, None);
     live(&mut scene, 0.2);
     assert!(scene.world.rainbow.hold.is_some());
+}
+
+#[test]
+fn a_terminal_is_read_by_a_finger_on_it_on_its_plate_and_on_the_key() {
+    let mut scene = phone();
+    let cell = terminal(&mut scene, 2);
+    assert_eq!(plate(&scene), "Терминал. E - прочитать (держи)");
+    let at = over(&scene, cell);
+    // Мало коснуться, и поднятый раньше времени палец начинает сначала.
+    tap(&mut scene, at);
+    live(&mut scene, 2.5);
+    for _ in 0..2 {
+        scene.put_finger(1, at);
+        live(&mut scene, 1.8);
+        scene.lift_finger(1);
+        live(&mut scene, 0.2);
+    }
+    assert_eq!(scene.world.land.terminals.len(), 1);
+    scene.put_finger(1, at);
+    live(&mut scene, 2.3);
+    scene.lift_finger(1);
+    assert!(scene.world.land.terminals.is_empty() && scene.paper.is_some());
+
+    let middle_of = |[x, y, wide, tall]: Area| (x + wide / 2, y + tall / 2);
+    for by_plate in [true, false] {
+        terminal(&mut scene, -2);
+        let at = if by_plate {
+            middle_of(scene.plate().unwrap().0)
+        } else {
+            middle(scene.pad.key(Key::Use))
+        };
+        scene.put_finger(1, at);
+        live(&mut scene, 2.3);
+        scene.lift_finger(1);
+        assert!(scene.world.land.terminals.is_empty(), "{by_plate}");
+        live(&mut scene, 0.2);
+    }
+
+    // Кнопка «журнал» открывает его на странице, которую только что прочли.
+    press(&mut scene, Key::Diary);
+    assert!(scene.has_window() && scene.journal.is_some());
 }
 
 #[test]

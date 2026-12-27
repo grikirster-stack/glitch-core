@@ -19,6 +19,16 @@ pub enum Firework {
     Boost,
 }
 
+impl Firework {
+    /// Откуда и какой салют взлетел.
+    pub fn salute(self) -> Option<(Vec2, Option<i64>)> {
+        match self {
+            Self::Salute { at, look } => Some((at, look)),
+            Self::Boost => None,
+        }
+    }
+}
+
 /// Что мир помнит о ракетах котика.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Fuse {

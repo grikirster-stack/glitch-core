@@ -150,7 +150,7 @@ impl World {
                 x: desk,
                 y: base - 1,
             },
-            chapter: 2 + i as u8,
+            chapter: Some(2 + i as u8),
         });
         for dx in scrap {
             let x = clamp(cx + dx, cx - half + 1, cx + half - 1);

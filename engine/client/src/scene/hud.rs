@@ -162,6 +162,7 @@ impl Scene {
             (None, Some(i)) => self.building_words(i),
             (None, None) => {
                 let words = self.plant_words().or_else(|| self.grave_words());
+                let words = words.or_else(|| self.terminal_words());
                 words.map(|words| vec![words])
             }
         };
@@ -306,7 +307,14 @@ impl Scene {
         })
     }
 
-    /// Палец на плашке постройки, жителя, растения или могилки. Остальные подсказки — не кнопки.
+    fn terminal_words(&self) -> Option<String> {
+        let target = self.target().filter(|target| target.deed == Deed::Read)?;
+        let deed = words::deed(&self.world, target)?;
+        Some(format!("Терминал. E - {deed}"))
+    }
+
+    /// Палец на плашке постройки, жителя, растения, могилки или терминала. Остальные подсказки —
+    /// не кнопки.
     pub(super) fn on_plate(&self, at: (i32, i32)) -> bool {
         let button = self.plate_words().is_some_and(|(_, button)| button);
         let plate = self.plate().filter(|_| button);
@@ -320,7 +328,7 @@ impl Scene {
             .any(|&area| holds(area, at))
     }
 
-    fn bars_area(&self) -> Area {
+    pub(super) fn bars_area(&self) -> Area {
         let [left, top, ..] = self.shape.insets;
         [left + 6, top + 6, 96, 58]
     }
@@ -462,6 +470,7 @@ impl Scene {
             }
         }
         self.draw_notes(canvas);
+        self.draw_paper(canvas);
         self.draw_discovery(canvas);
     }
 

@@ -513,7 +513,7 @@ func _fall() -> void:
 	_carve_box(x0 - 1, x0 + 1, _floor - 16, _floor)
 	_perks(0)
 	await _drop(x0, 9)
-	var want: float = (9.0 - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE
+	var want: float = (9.0 - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 	ok("без подарка с 9 клеток — ушибся", player.last_fall_damage == want and want > 0.0,
 			"клеток %.1f, урон %.0f" % [player.last_fall_tiles, player.last_fall_damage])
 	_only(Perks.PADS)
@@ -524,7 +524,7 @@ func _fall() -> void:
 	await _drop(x0, 4)
 	ok("с 4 клеток подушечки молчат: там и без них не больно", not note_has("Мягкие подушечки"), _notes())
 	await _drop(x0, 13)
-	var soft: float = (13.0 - Perks.FALL_SAFE) * Balance.FALL_DMG_PER_TILE
+	var soft: float = (13.0 - Perks.FALL_SAFE) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 	ok("с 13 клеток ушибается и с подушечками — но как без них с девяти", player.last_fall_damage == soft and soft == want,
 			"урон %.0f" % player.last_fall_damage)
 	_perks(0)
