@@ -1202,6 +1202,7 @@ func _frame() -> void:
 		_game._ninja_night = _game.day_number
 		if _game.ninjas_tonight():
 			_game.spawn_ninja_squad()
+	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)
 	_game._waters_t += FRAME
 	if _game._waters_t >= 2.0:

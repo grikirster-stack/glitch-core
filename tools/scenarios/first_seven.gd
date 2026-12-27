@@ -118,25 +118,36 @@ func _check_texts() -> void:
 			Lore.letter_part(0, 2))
 
 
-## Тёзок нет (ADR-039, правило 10): письма пишут те, кого ищут, — а не дровосек с пенька и не
-## покупатель у прилавка. У соседа, соперников, хранителей и котят имена тоже свои.
+## Тёзок нет (ADR-039, правило 10): письма пишут те, кого ищут, — а не дровосек с пенька, не
+## покупатель у прилавка и не червь из норы. У соседа, соперников, хранителей и котят имена тоже свои.
 func _check_names() -> void:
 	var own: Array = ["Пушок", "Снежок", "Ириска"] + Village.KITTENS.values()
-	var others: Array = own + Workers.NAMES + Farm.NAMES
-	for npc in Village.NPCS:
-		others.append(String(npc["name"]).get_slice("-", 0))
-	var same: Array = (Lore.NAMES_M + Lore.NAMES_F).filter(func(n) -> bool: return others.has(n))
-	ok("клички семёрки — только их: ни у котёнка, ни у соседа, ни у работника, ни у покупателя таких нет", same.is_empty(), str(same))
+	var keepers: Array = []
+	var same: Array = []
 	for file in DirAccess.get_files_at("res://worlds"):
 		if file.ends_with(".json"):
 			var pack: Dictionary = WorldPack.parse(WorldPack.read_file("res://worlds/" + file)).get("pack", {})
 			var keeper: String = String((pack.get("keeper", {}) as Dictionary).get("name", ""))
+			if keeper != "":
+				keepers.append(keeper)
 			if own.has(keeper) or (Farm.NAMES as Array).has(keeper):
 				same.append("%s: %s" % [file, keeper])
 	for n in own:
 		if own.count(n) > 1 or (Farm.NAMES as Array).has(n):
 			same.append(n)
-	ok("у соседа, соперников, хранителей наших миров и котят имена тоже свои", same.is_empty(), str(same))
+	ok("у соседа, соперников, хранителей наших миров и котят имена свои", same.is_empty() and keepers.size() > 3,
+			"%s, хранители %s" % [str(same), str(keepers)])
+	var others: Array = own + keepers + Workers.NAMES + Farm.NAMES
+	for npc in Village.NPCS:
+		others.append(String(npc["name"]).get_slice("-", 0))
+	# Имена червей только дописывают: занятое достаётся новому последним (WormPets.free_name).
+	var worms: Array = range(WormPets.NAMES.size()).filter(func(i) -> bool:
+		return others.has(WormPets.NAMES[i]) and not WormPets.name_known(i))
+	ok("новый червь тоже не тёзка: ни работника, ни соперника, ни хранителя, ни покупателя", worms.is_empty(), str(worms))
+	same = (Lore.NAMES_M + Lore.NAMES_F + Lore.CALLSIGNS).filter(func(n) -> bool:
+		return others.has(n) or WormPets.NAMES.has(n))
+	ok("клички и позывные семёрки — только их: ни у котёнка, ни у соседа, ни у работника, ни у покупателя, ни у червя,"
+			+ " ни у хранителя таких нет", same.is_empty(), str(same))
 	# Наши миры не стучат: имя у них уже есть, и дал его хранитель. Об этом — последняя строка приветствия.
 	var silent: Array = []
 	for file in OUR_WORLDS:
@@ -147,10 +158,11 @@ func _check_names() -> void:
 		if keeper == "" or not last.contains("стучал") or not last.contains("%s отозвался" % keeper):
 			silent.append("%s: %s" % [file, last])
 	ok("приветствие наших миров говорит, кто отозвался на стук и дал миру имя", silent.is_empty(), " | ".join(PackedStringArray(silent)))
-	_check_names_abroad(Village.KITTENS.values() + ["Снежок", "Ириска"] + Workers.NAMES + Farm.NAMES)
+	_check_names_abroad(Village.KITTENS.values() + ["Снежок", "Ириска"] + keepers + Workers.NAMES + Farm.NAMES)
 
 
-## В переводах тёзок тоже нет: по-турецки «Pamuk» звали и Пушка-соседа, и Тучку из семёрки.
+## В переводах тёзок тоже нет: по-турецки «Pamuk» звали и Пушка-соседа, и Тучку из семёрки, а «Zıpzıp» —
+## и хранителя Попрыгуна, и червя Пружинку.
 func _check_names_abroad(others: Array) -> void:
 	var same: Array = []
 	for code in Tr.languages():
@@ -162,11 +174,16 @@ func _check_names_abroad(others: Array) -> void:
 			# «Canelo, el herrero», «Demirci Sarman»: кличка — одно из слов.
 			for word in Tr.s(String(npc["name"])).replace(",", "").split(" "):
 				known[word] = npc["name"]
-		for n in Lore.NAMES_M + Lore.NAMES_F:
+		for n in WormPets.NAMES:
+			var shown: String = Tr.s(String(n))
+			if known.get(shown, n) != n:
+				same.append("%s: «%s» — червь %s и %s" % [code, shown, n, known[shown]])
+			known[shown] = n
+		for n in Lore.NAMES_M + Lore.NAMES_F + Lore.CALLSIGNS:
 			if known.has(Tr.s(String(n))):
 				same.append("%s: «%s» — %s и %s" % [code, Tr.s(String(n)), n, known[Tr.s(String(n))]])
 	Tr.set_language(Tr.SOURCE, false)
-	ok("в переводах у семёрки тёзок тоже нет (языков: %d)" % Tr.languages().size(),
+	ok("в переводах тёзок тоже нет ни у семёрки, ни у червей (языков: %d)" % Tr.languages().size(),
 			same.is_empty() and Tr.languages().size() > 5, " | ".join(PackedStringArray(same)))
 
 

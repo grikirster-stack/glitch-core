@@ -11,6 +11,7 @@ mod building;
 mod cable;
 mod canvas;
 mod chronicle;
+mod city_hall;
 mod clock;
 mod cow;
 mod dawn;
@@ -40,6 +41,7 @@ mod quests;
 mod rainbow;
 mod refit;
 mod registry;
+mod roof;
 pub mod save;
 mod shops;
 mod ski;
@@ -54,6 +56,7 @@ pub use aim::{Aim, Goal};
 pub use bag::{ChestPeek, Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
+pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use diary::{Diary, Told};
 pub use farm::{
@@ -93,11 +96,13 @@ pub use voyage::{
 };
 pub use work::{Pail, Workplace};
 
+use city_hall::CityHall;
 use dawn::{Ores, Regrowth};
 use indoors::Visit;
 use ninja::Squad;
 use now::Focus;
 use plight::Doze;
+use roof::Roof;
 use save::save_stack;
 use threat::Threat;
 use work::{Crew, Household};
@@ -278,6 +283,11 @@ pub struct GameWorld {
     pub said: Vec<String>,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
+    /// Поручения города и ракеты салюта, которые взлетели на этом шаге: откуда и какой узор.
+    city: CityHall,
+    pub rockets: Vec<(Vec2, i64)>,
+    /// Замечали ли хозяева котика на крыше.
+    roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
@@ -531,6 +541,7 @@ impl GameWorld {
         world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
+        world.city = CityHall::read(&game);
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
         world.diary = Diary::load(rest.get("tech"));
@@ -664,6 +675,9 @@ impl GameWorld {
             said: Vec::new(),
             blooms: 0,
             rainbow: Rainbow::default(),
+            city: CityHall::default(),
+            rockets: Vec::new(),
+            roof: Roof::default(),
             book: Book::default(),
             secret: Secret::default(),
             villagers,
@@ -746,6 +760,7 @@ impl GameWorld {
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
+        self.rockets.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
         self.distracted = input.busy;
@@ -754,7 +769,9 @@ impl GameWorld {
         let flying = self.stars.len();
         self.run_cabins();
         if !editing {
+            let was_up = self.rest_roofs();
             self.walk(input);
+            self.watch_roofs(was_up);
         }
         let (x, y) = cell_of(input.hands.at);
         if editing || self.hero.is_dead() {
@@ -940,13 +957,14 @@ impl GameWorld {
         self.said.clear();
         self.omens.clear();
         self.rainbow.events.clear();
+        self.rockets.clear();
         self.voyage.events.clear();
         self.gift_news.clear();
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, рыба,
-    /// склад, ночь, жители, растения, живность озёр, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, салют,
+    /// рыба, склад, ночь, жители, растения, живность озёр, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -968,6 +986,7 @@ impl GameWorld {
         }
         self.wake_cat();
         self.call_ninjas();
+        self.salute_hall();
         self.grow_fish();
         self.tend_signal();
         self.hold_signal();

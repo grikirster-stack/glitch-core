@@ -71,7 +71,10 @@ impl Scene {
             Indoors::Cabin(interior, flashes) => {
                 interior.draw(&mut sketch, &self.world.dials(), flashes);
             }
-            Indoors::Home(home) => home.draw(&mut sketch, &self.world.clock, &self.gallery.album),
+            Indoors::Home(home) => {
+                let (clock, errand) = (&self.world.clock, self.world.errand());
+                home.draw(&mut sketch, clock, errand, &self.gallery.album);
+            }
         }
         sketch.move_to(Vec2::default());
         let frame = self.frame();

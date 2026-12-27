@@ -37,6 +37,7 @@ func _run() -> void:
 		"PixelCanvas.draw_glyphs(self, ": "glyphs.draw_glyphs(Pen.pen, ",
 		"\tPen.pen.draw_rect(Rect2(-2400.0, -1800.0, 4800.0 + float(cols) * C, 3600.0), BACKDROP)\n": "",
 		"CityShop.sells(kind) and p != null": "CityShop.sells(kind)",
+		"CityBoard.active()": "true",   # поручение висит в каждой ратуше
 		"p.shop_buy(kind)": "pass",
 		"p.sleep_on_bed(spot)": "true",
 		'Profile.read_flag("secrets", key)': "false",
@@ -102,6 +103,12 @@ func _rooms(canvas, house: Node2D, rooms: Node2D, biome: int, style: int) -> voi
 	game.day_number = rng.randi_range(1, 60)
 	game.time_of_day = rng.randf()
 	rooms._t = rng.randf_range(0.0, 300.0)
+	var world: Node = root.get_node("World")
+	world.world_seed = rng.randi()
+	var done: bool = rng.randf() < 0.4
+	game.city_board_key = "%d:%d" % [world.world_seed, game.day_number] if done else ""
+	canvas.out.put_64(world.world_seed)
+	canvas.out.put_u8(int(done))
 	canvas.out.put_u8(game.day_number)
 	canvas.out.put_double(game.time_of_day)
 	canvas.out.put_double(rooms._t)
