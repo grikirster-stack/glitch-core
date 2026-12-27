@@ -294,6 +294,13 @@ impl Canvas {
         self.list.push(Draw::Triangle(corners, color));
     }
 
+    /// Выпуклый многоугольник: треугольники веером от первого угла.
+    pub fn fan(&mut self, corners: &[Vec2], color: Rgba) {
+        for edge in corners[1..].windows(2) {
+            self.triangle([corners[0], edge[0], edge[1]], color);
+        }
+    }
+
     /// Ореол света в рамке.
     pub fn glow(&mut self, rect: Rect, color: Rgba) {
         self.list.push(Draw::Glow(self.place(rect), color));

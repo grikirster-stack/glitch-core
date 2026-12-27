@@ -126,8 +126,8 @@ fn visit(walk: &Variant) -> bool {
                     .cloned(),
             );
             // Ракета появляется чуть выше места, откуда её пустили.
-            let shots = world.rockets.iter();
-            rockets.extend(shots.map(|&(at, look)| (at.offset(0.0, -6.0), look)));
+            let shots = world.fireworks.iter().filter_map(|shot| shot.salute());
+            rockets.extend(shots.map(|(at, look)| (at.offset(0.0, -6.0), look.unwrap())));
             let fanfares = world
                 .ear
                 .cues

@@ -45,10 +45,12 @@ pub(crate) enum Key {
     Menu,
     /// Взлететь или опуститься в мастерской.
     Fly,
+    /// Пустить фейерверк. Видна только с ним в рюкзаке.
+    Rocket,
 }
 
 impl Key {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Jump,
         Self::Run,
         Self::Use,
@@ -59,6 +61,7 @@ impl Key {
         Self::Diary,
         Self::Menu,
         Self::Fly,
+        Self::Rocket,
     ];
 }
 
@@ -138,6 +141,17 @@ impl Pad {
         // Рядом с кнопками боя места нет: «забрать» стоит над джойстиком.
         let clear = f64::from(stick.r) * STICK_GRAB + f64::from(small) * KEY_GRAB;
         let take = round(stick.x, stick.y - clear.ceil() as i32 - part(2.), small);
+        let pulse = round(bag.x, bag.y + step, small);
+        // В полёте большой палец у прыжка, и «ракета» стоит над ним. На низком экране там
+        // «импульс», тогда она встаёт с ним в ряд, а «полёт» отходит дальше.
+        let over = round(jump.x, jump.y - big - gap - small, small);
+        let is_crowded = over.y - small < pulse.y + small + gap / 2;
+        let rocket = if is_crowded {
+            round(pulse.x - step, pulse.y, small)
+        } else {
+            over
+        };
+        let row = if is_crowded { rocket.x } else { pulse.x };
         let keys = Key::ALL.map(|key| match key {
             Key::Jump => jump,
             Key::Run => run,
@@ -147,8 +161,9 @@ impl Pad {
             Key::Bag => bag,
             Key::Diary => round(bag.x - step, bag.y, small),
             Key::Menu => round(bag.x - 2 * step, bag.y, small),
-            Key::Pulse => round(bag.x, bag.y + step, small),
-            Key::Fly => round(bag.x - step, bag.y + step, small),
+            Key::Pulse => pulse,
+            Key::Rocket => rocket,
+            Key::Fly => round(row - step, pulse.y, small),
         });
         let from = stick.x + (f64::from(stick.r) * STICK_GRAB).ceil() as i32;
         let to = build.x - (f64::from(big) * KEY_GRAB).ceil() as i32;
@@ -356,6 +371,17 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
             ".#####.#####.",
             "...#######...",
             ".....###.....",
+        ],
+        // Ракета салюта и искры вокруг.
+        Key::Rocket => &[
+            "#....#....#",
+            "....###....",
+            ".#.#####.#.",
+            "....###....",
+            "....###....",
+            "....###....",
+            "#....#....#",
+            ".....#.....",
         ],
         // У них знак свой: буква и волны.
         Key::Use | Key::Pulse => &[],

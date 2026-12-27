@@ -191,7 +191,7 @@ fn spare_fish_buy_a_lesson_and_a_feast() {
     let mut rockets = 0;
     for _ in 0..240 {
         world.play(Input::default());
-        rockets += world.rockets.len();
+        rockets += world.fireworks.len();
     }
     assert_eq!(rockets, 5);
     assert!(world.make_deal(Deal::Feast).unwrap().is_err(), "раз в день");

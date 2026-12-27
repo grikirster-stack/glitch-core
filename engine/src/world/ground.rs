@@ -45,6 +45,7 @@ impl GameWorld {
             auto_step: self.traits.auto_step && !digs,
             lives: self.has_spare_life(),
             gear: self.bag.selected_stack().item.ski_gear(),
+            wings: self.has_wings(),
             ..self.traits
         };
         let mut hero = self.hero;

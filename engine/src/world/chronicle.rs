@@ -79,9 +79,14 @@ impl Event {
         words.chain([self.count.into()]).collect()
     }
 
-    /// Рекорд и номер сигнала остаются одни — последние, а у остального растёт счёт.
+    /// Рекорды, номер сигнала и номер шахты остаются одни — последние.
     fn is_record(&self) -> bool {
-        matches!(self.kind.as_str(), "jump" | "speed" | "signal")
+        matches!(self.kind.as_str(), "jump" | "speed" | "signal" | "mine")
+    }
+
+    /// Постройка соседа с названием записана один раз.
+    fn is_named(&self) -> bool {
+        self.kind == "lib" || self.kind == "own" && !self.who.is_empty()
     }
 
     /// Одной фразой. `None` — о таком ядро ещё не рассказывает.
@@ -161,24 +166,36 @@ impl Span {
         file
     }
 
-    /// Событий в отрезке остаётся не больше `most`.
+    /// Добавить событие, если их меньше `most`. У такого же растёт счёт.
     fn add(&mut self, event: Event, most: usize) {
-        let is_record = event.is_record();
         let is_same = |known: &Event| {
             let named = (&known.who, &known.what) == (&event.who, &event.what);
-            known.kind == event.kind && (is_record || named)
+            known.kind == event.kind && (event.is_record() || named)
         };
-        if let Some(i) = self.events.iter().position(is_same) {
-            if !is_record {
-                self.events[i].count += event.count;
-                return;
-            } else if event.count < self.events[i].count {
-                return;
+        let known = self.events.iter().position(is_same);
+        match known {
+            None if self.events.len() < most => self.events.push(event),
+            Some(i) if !event.is_record() => {
+                let more = if event.is_named() { 0 } else { event.count };
+                let count = &mut self.events[i].count;
+                *count = count.saturating_add(more);
             }
-            self.events.remove(i);
+            Some(i) if event.count >= self.events[i].count => {
+                self.events.remove(i);
+                self.events.push(event);
+            }
+            _ => (),
         }
-        if self.events.len() < most {
-            self.events.push(event);
+    }
+
+    /// Работа соседа за ещё одну смену.
+    fn add_work(&mut self, more: &Variant) {
+        let more = more.as_dictionary().into_iter().flat_map(|more| &more.0);
+        for (deed, count) in more {
+            if let (Some(deed), Some(count)) = (deed.as_str(), count.as_int()) {
+                let count = self.work.int(deed, 0).saturating_add(count);
+                self.work.set(deed, count);
+            }
         }
     }
 
@@ -262,6 +279,7 @@ impl Chronicle {
                 && before.cats.iter().all(|cat| now.cats.contains(cat));
             if is_next && is_short && is_same {
                 before.last = day;
+                before.add_work(&now.work);
                 for event in core::mem::take(&mut now.events) {
                     before.add(event, MERGED);
                 }

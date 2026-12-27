@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     body::center,
     catalog::balance::MURO_FISH,
+    godot::Variant,
     math::Vec2,
     skills::Skills,
     sound::Sound,
@@ -88,6 +89,34 @@ fn a_page_keeps_the_best_record_and_ten_events() {
 }
 
 #[test]
+fn the_neighbour_is_kept_though_the_page_is_silent_about_him() {
+    let day = |day: i64, fixed: i64| {
+        let mut page = Variant::Nil;
+        let mut work = Variant::Nil;
+        work.set("fix", fixed);
+        page.set("a", day);
+        page.set("b", day);
+        page.set("who", Variant::Array(Vec::new()));
+        page.set("n", work);
+        page.set("ev", Variant::Array(Vec::new()));
+        page
+    };
+    let mut file = Variant::Nil;
+    file.set("list", Variant::Array(vec![day(4, 3), day(5, 6)]));
+    let mut chronicle = Chronicle::read(Some(&file));
+    for _ in 0..2 {
+        chronicle.note(5, ["lib", "Мельница", ""], 1);
+    }
+    chronicle.close(5);
+    assert_eq!(pages(&chronicle), [("Дни 4–5".to_owned(), vec![])]);
+    let saved = chronicle.save();
+    let page = &saved.list("list")[0];
+    assert_eq!(page.get("n").unwrap().int("fix", 0), 9);
+    let built = page.list("ev")[0].as_array().unwrap();
+    assert_eq!(built[3].as_int(), Some(1), "постройку записали один раз");
+}
+
+#[test]
 fn dawn_turns_the_page_and_the_file_keeps_it() {
     let mut world = GameWorld::new(12345, Biome::Meadow, PLAYER);
     world.clock.day = 6;
@@ -160,7 +189,7 @@ fn the_skeleton_is_found_once() {
                     .filter(|words| words.contains("мурозавр"))
                     .cloned(),
             );
-            rockets += world.rockets.len();
+            rockets += world.fireworks.len();
             let cues = world.ear.cues.iter();
             fanfares += cues.filter(|cue| cue.sound == Sound::Fanfare).count();
         }

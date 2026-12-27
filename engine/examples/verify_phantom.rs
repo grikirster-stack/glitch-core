@@ -242,6 +242,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
         },
         pulse: on(7),
         touch: on(9),
+        rocket: on(10),
         ..Input::default()
     }
 }

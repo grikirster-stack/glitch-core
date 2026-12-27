@@ -120,9 +120,9 @@ impl GameWorld {
             self.pay_dawn();
             self.dawn_gift();
         }
+        self.chronicle.close(day - 1);
         self.said.extend(self.shop_news());
         self.close_farm_day();
-        self.chronicle.close(day - 1);
     }
 
     /// Не на глазах ли у котика этот столбец.

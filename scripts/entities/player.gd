@@ -417,9 +417,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 		_fly(dt, move_dir, sprint)
 		return
 
+	var folded: bool = false
 	if gliding:
 		if space_fresh or not _can_glide():
 			_close_wings()
+			folded = true
 		else:
 			_off_ledge()
 			_glide(dt, move_dir)
@@ -536,9 +538,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 		_ball_up(Balance.BALL_CAT_HOP * (Balance.BALL_CAT_HELD_K if jump_held else 1.0))
 		jumped = true
 
-	# Элитры: новое нажатие прыжка в воздухе раскрывает крылья (как в Minecraft).
+	# Элитры: новое нажатие прыжка в воздухе раскрывает крылья (как в Minecraft). То, которое их
+	# только что сложило, — нет: раньше пробел без зажатой W складывал и тут же раскрывал снова.
 	# На лиане W — лезть, а не крылья.
-	if jump_fresh and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
+	if jump_fresh and not folded and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
 			and not World.liana_at(global_position) and _can_glide() and has_elytra():
 		_open_wings()
 		_off_ledge()
@@ -4843,9 +4846,10 @@ func dig_k() -> float:
 	return fatigue_work_k() * Skills.dig_k(skills) * tool_k()
 
 
-## Можно ли держать крылья открытыми: не оглушён, не в воде и лаве.
+## Можно ли держать крылья открытыми: не оглушён, не в воде и лаве, не в гондоле. Раньше ракета в
+## гондоле раскрывала крылья прямо в кабинке, и пламя за спиной горело, пока котик не выйдет.
 func _can_glide() -> bool:
-	if _stun > 0.0 or dead or is_mouse() or is_snail() or is_ball():
+	if _stun > 0.0 or dead or riding >= 0 or net_ride or is_mouse() or is_snail() or is_ball():
 		return false
 	return not DB.is_liquid(World.get_tile_v(World.world_to_cell(global_position)))
 
@@ -4855,6 +4859,7 @@ func _open_wings() -> void:
 	gliding = true
 	climbing = false
 	_stalled = false
+	boost_t = 0.0   # дверь домика, гондола и гибель обрывают прежний рывок без _close_wings
 	_jump_buffer = 0.0
 	if absf(vel.x) > 1.0:
 		facing = 1 if vel.x > 0.0 else -1

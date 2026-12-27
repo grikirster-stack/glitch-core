@@ -148,7 +148,7 @@ fn the_city_thanks_with_a_salute_once() {
         for _ in 0..(4. / STEP) as usize {
             world.play(Input::default());
             said.append(&mut world.said);
-            rockets.append(&mut world.rockets);
+            rockets.append(&mut world.fireworks);
         }
         (
             said.iter().filter(|words| *words == thanks).count(),
@@ -159,7 +159,7 @@ fn the_city_thanks_with_a_salute_once() {
     assert_eq!((told, rockets.len()), (1, 7));
     // Взлетают веером: от края до края над дверью ратуши.
     let hall = door(&world, Kind::Hall).x();
-    let aside = |i: usize| (rockets[i].0.x() - hall).round();
+    let aside = |i: usize| (rockets[i].salute().unwrap().0.x() - hall).round();
     assert_eq!([0, 3, 6].map(aside), [-90., 0., 90.]);
     world.clock.time = 0.4;
     assert_eq!(evening(&mut world).0, 0, "за одно поручение — один салют");

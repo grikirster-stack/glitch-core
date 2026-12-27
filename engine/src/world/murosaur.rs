@@ -1,7 +1,7 @@
 //! Скелет мурозавра в пещере Костяного края (`Game._tick_murosaur`). Кто дошёл до него первым, того помнит
 //! хроника мира, а над рёбрами, что торчат из земли, взлетает салют.
 
-use super::{work::SELF, GameWorld};
+use super::{work::SELF, Firework, GameWorld};
 use crate::{
     body::{cell_of, TILE},
     godot::Variant,
@@ -69,8 +69,8 @@ impl GameWorld {
         self.note("muro", &nick, 1);
         for i in 0..3 {
             let at = corner(mark.x, mark.y).offset(f64::from(i - 1) * GAP, -LIFT);
-            let look = self.land.seed + i64::from(i) * 5;
-            self.rockets.push((at, look & 0xFF));
+            let look = Some((self.land.seed + i64::from(i) * 5) & 0xFF);
+            self.fireworks.push(Firework::Salute { at, look });
         }
         let floor = corner(cave.x + cave.w / 2, cave.y + cave.h);
         self.hear_from(floor, Sound::Fanfare, -6.0, 1.0);
