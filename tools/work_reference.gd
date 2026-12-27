@@ -217,7 +217,7 @@ func _place(kind: String, c: Vector2i) -> Node2D:
 		for i in _rng.randi_range(0, 4):
 			queue.append(CRAFTS[_rng.randi_range(0, CRAFTS.size() - 1)])
 		m._set_queue(queue)
-	if kind in PLACES or kind == "Pail":
+	if kind in PLACES + ["Pail", "Mail"]:
 		m.stamp(_hero)
 		m.owner_uid = [0, 0, 0, 0, 0, 0, -1, 77][_rng.randi_range(0, 7)]
 		if m.owner_uid != 0:
@@ -598,6 +598,8 @@ func _read_board() -> PackedStringArray:
 	for line: Array in board["summary"]:
 		out.append("%s: %s" % [line[1], line[0]])
 	for section: Dictionary in board["sections"]:
+		if section["title"] == "ЧЕРВИ":
+			continue   # червей в ядре ещё нет, и звать за ними рано
 		out.append("%s · %s" % [section["title"], section["note"]])
 		for row: Dictionary in section["rows"]:
 			var deal: Dictionary = row.get("action", {})
