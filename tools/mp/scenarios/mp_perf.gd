@@ -73,6 +73,9 @@ func run_host() -> void:
 	var n: int = await spawn_sixteen(all, hs[0])
 	for p in alive_phantoms():
 		(p as Phantom).alert = 30.0
+		# Застрявшая тень не перерождается: в «Космосклоне» ближняя вентиляция в сотне клеток, и двойник там таял
+		# посреди замера.
+		(p as Phantom)._reborn_n = Phantom.STUCK_REBORN
 	ok("16 фантомов", n == Balance.MAX_PHANTOMS, "%d" % n)
 	await wait(1.0)                    # объявления дошли, пути построены
 	var in_aoi: int = Balance.MAX_PHANTOMS
