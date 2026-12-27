@@ -57,6 +57,8 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
             None => "Бросает вещь по лучу".into(),
         },
         Work::Charge(charge) => super::blast::status(charge),
+        Work::Goal(score) => super::balls::goals(score),
+        Work::Hoop(score) => super::balls::hits(score),
         _ => return None,
     })
 }
@@ -76,6 +78,7 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
             _ => "повернуть",
         }),
         Work::Charge(charge) => Some(super::blast::deed(charge)),
+        Work::Goal(_) | Work::Hoop(_) => Some("обнулить счёт"),
         // Их включает луч или лапа сверху, а клавиша E с ними ничего не делает.
         Work::Lamp(..) | Work::Launcher(_) | Work::Plate(_) => None,
         _ => Some("нажать"),

@@ -87,8 +87,7 @@ impl Balls {
     fn near(&self, at: Vec2, reach: f64) -> Option<usize> {
         let away = self.list.iter().map(|ball| ball.position.distance_to(at));
         let near = away.enumerate().filter(|&(_, away)| away < reach);
-        near.min_by(|(_, a), (_, b)| a.total_cmp(b))
-            .map(|(i, _)| i)
+        near.min_by(|(_, a), (_, b)| a.total_cmp(b)).map(|(i, _)| i)
     }
 }
 
@@ -136,7 +135,11 @@ fn arc(from: Vec2, to: Vec2, gravity: f64) -> Vec2 {
 
 impl Ball {
     /// Мячик в числах: по ним его сверяют с игрой.
-    pub fn numbers(&self) -> [f64; 10] {
+    pub fn numbers(&self) -> [f64; 11] {
+        let paint = match self.skin {
+            Skin::Plain | Skin::Basket => 0,
+            Skin::Patch(first, second) => first | second << 4,
+        };
         [
             self.position.x(),
             self.position.y(),
@@ -147,7 +150,8 @@ impl Ball {
             u8::from(self.afloat).into(),
             self.juggles.into(),
             self.still,
-            f64::from(self.item().0),
+            self.item().0.into(),
+            paint.into(),
         ]
     }
 
@@ -257,7 +261,11 @@ impl Ball {
             let run = self.velocity.x();
             let side = if run > 0.0 { 1 } else { -1 };
             let is_rubber = world.space().rubber_beside(self.position, SIZE, (side, 0));
-            let bounce = if is_rubber { BALL_BOUNCE_RUBBER } else { BALL_WALL };
+            let bounce = if is_rubber {
+                BALL_BOUNCE_RUBBER
+            } else {
+                BALL_WALL
+            };
             self.thud(world, run.abs());
             self.velocity.x = (-run * bounce) as f32;
         }
@@ -267,7 +275,11 @@ impl Ball {
     /// выйдет.
     fn land(&mut self, world: &mut GameWorld, fall: f64) {
         let is_rubber = world.space().rubber_beside(self.position, SIZE, (0, 1));
-        let bounce = if is_rubber { BALL_BOUNCE_RUBBER } else { BALL_BOUNCE };
+        let bounce = if is_rubber {
+            BALL_BOUNCE_RUBBER
+        } else {
+            BALL_BOUNCE
+        };
         if fall * bounce < BALL_REST {
             self.velocity.y = 0.0;
             if !core::mem::replace(&mut self.grounded, true) {
@@ -297,7 +309,8 @@ impl Ball {
     fn has_floor(&self, world: &GameWorld) -> bool {
         let corner = self.position - SIZE * 0.5 + Vec2::new(0.0, 2.0);
         let on_ledge = || ledges::holds_ball(&world.ledges, RADIUS, self.position, LEDGE_HOLD);
-        world.space().blocked_from(Walker::Thing, corner, SIZE) || self.ledge.is_some() && on_ledge()
+        world.space().blocked_from(Walker::Thing, corner, SIZE)
+            || self.ledge.is_some() && on_ledge()
     }
 
     fn thud(&self, world: &mut GameWorld, speed: f64) {
@@ -417,7 +430,8 @@ impl GameWorld {
     ) {
         while self.balls.list.len() >= BALL_MAX as usize {
             let oldest = self.balls.list.remove(0);
-            self.drops.lay(Stack::new(oldest.item(), 1), oldest.position);
+            self.drops
+                .lay(Stack::new(oldest.item(), 1), oldest.position);
         }
         self.balls.born += 1;
         self.balls.list.push(Ball {

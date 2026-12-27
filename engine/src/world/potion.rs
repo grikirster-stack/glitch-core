@@ -265,11 +265,10 @@ impl GameWorld {
         self.remount();
     }
 
-    /// Пингвин на снегу тут же ложится на пузо, а кто им быть перестал — встаёт.
     fn remount(&mut self) {
         let mut hero = self.hero;
         let gear = hero.rides_on(self.bag.selected_stack().item.ski_gear());
-        hero.gear = hero.mount(&self.space(), gear);
+        hero.remount(&self.space(), gear);
         self.hero = hero;
     }
 

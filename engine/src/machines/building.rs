@@ -301,7 +301,7 @@ impl Pen<'_> {
                 self.rental(album.icon(RENT_ITEM[usize::from(dir % 3)].0));
             }
             (Machine::Goal, ..) => self.goal(dir == 1),
-            (Machine::Hoop, ..) => self.hoop(dir == 1, 0.),
+            (_, Work::Hoop(score), _) => self.hoop(dir == 1, score.swish),
             // Свет и работа этих видов всегда лежат на своих местах.
             _ => unreachable!("{kind:?} без своей записи"),
         }

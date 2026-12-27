@@ -587,6 +587,15 @@ impl GameWorld {
         }
         let building = self.building_at(cell);
         match (deed, building) {
+            (Deed::Repair, Some(i)) => {
+                if key.rest > 0.0 {
+                    return None;
+                }
+                (key.used, key.rest) = (true, REPAIR_PERIOD);
+                self.repair_held(i);
+                return Some(Reply::Repaired(cell));
+            }
+            _ if key.used => return None,
             (Deed::Bell, _) => {
                 key.used = true;
                 return fresh.then(|| {
@@ -599,15 +608,6 @@ impl GameWorld {
                 let ball = self.ball_beside().filter(|_| fresh)?;
                 return Some(Reply::Caught(self.take_ball(ball)));
             }
-            (Deed::Repair, Some(i)) => {
-                if key.rest > 0.0 {
-                    return None;
-                }
-                (key.used, key.rest) = (true, REPAIR_PERIOD);
-                self.repair_held(i);
-                return Some(Reply::Repaired(cell));
-            }
-            _ if key.used => return None,
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;
                 return None;

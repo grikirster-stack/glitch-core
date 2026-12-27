@@ -95,6 +95,11 @@ impl Score {
         file.set("score", self.count);
     }
 
+    /// Номер последнего попадания и сколько мячиков лежит в сетке: по ним счёт сверяют с игрой.
+    pub fn marks(&self) -> (u8, usize) {
+        (self.hits, self.held.len())
+    }
+
     /// Постройку повернули. Мячики в сетке отпущены: створ теперь с другой стороны.
     pub(in crate::world) fn turn(&mut self) {
         self.held.clear();
@@ -148,7 +153,12 @@ impl Work {
 /// Створ ворот: их клетка и две над ней.
 fn mouth(Cell { x, y }: Cell) -> Rect {
     let corner = |cell: i32| (cell * 16) as f32;
-    Rect::new(corner(x), corner(y + 1 - GOAL.tall), 16.0, corner(GOAL.tall))
+    Rect::new(
+        corner(x),
+        corner(y + 1 - GOAL.tall),
+        16.0,
+        corner(GOAL.tall),
+    )
 }
 
 impl GameWorld {
@@ -198,7 +208,10 @@ impl GameWorld {
     fn guard_goal(&mut self, i: usize, score: &mut Score, ball: &mut Ball) {
         let mouth = mouth(self.buildings[i].cell);
         let (from, at) = (score.follow(ball), ball.position);
-        let held = score.held.iter().position(|(number, _)| *number == ball.number);
+        let held = score
+            .held
+            .iter()
+            .position(|(number, _)| *number == ball.number);
         if let Some(place) = held {
             let left = &mut score.held[place].1;
             *left -= STEP;
@@ -269,7 +282,10 @@ impl GameWorld {
         const TOUCH: f64 = RADIUS - 0.01;
         let Cell { x, y } = self.buildings[i].cell;
         let (post, side) = (center((x, y)), self.side_of(i));
-        let (top, ring) = (post.y() + 8.0 - f64::from(HOOP.tall * 16), post.y() - RING_UP);
+        let (top, ring) = (
+            post.y() + 8.0 - f64::from(HOOP.tall * 16),
+            post.y() - RING_UP,
+        );
         let at = ball.position;
         if at.y() <= top - RADIUS || at.y() >= ring + 4.0 + RADIUS {
             return false;
@@ -369,8 +385,14 @@ impl GameWorld {
     /// Клавиша E: счёт с нуля.
     pub(in crate::world) fn clear_score(&mut self, i: usize) {
         let work = &mut self.buildings[i].work;
-        let rules = if matches!(work, Work::Hoop(_)) { HOOP } else { GOAL };
-        let count = work.score_mut().map(|score| core::mem::take(&mut score.count));
+        let rules = if matches!(work, Work::Hoop(_)) {
+            HOOP
+        } else {
+            GOAL
+        };
+        let count = work
+            .score_mut()
+            .map(|score| core::mem::take(&mut score.count));
         let [cleared, empty] = rules.cleared;
         let words = if count == Some(0) { empty } else { cleared };
         self.said.push(words.into());

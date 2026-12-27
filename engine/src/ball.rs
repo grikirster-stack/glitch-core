@@ -114,7 +114,10 @@ mod tests {
         let black = Skin::Patch(2, 2).colors();
         assert!(black[1].luminance() > black[0].luminance());
         // На белом и на жёлтом мячике полоса серая.
-        assert_eq!([Skin::Patch(1, 4), Skin::Patch(4, 6)].map(|skin| skin.colors()[2]), [GRAY; 2]);
+        assert_eq!(
+            [Skin::Patch(1, 4), Skin::Patch(4, 6)].map(|skin| skin.colors()[2]),
+            [GRAY; 2]
+        );
         assert_eq!(red[2], WHITE);
     }
 }

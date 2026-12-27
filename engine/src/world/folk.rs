@@ -157,6 +157,11 @@ impl Walker {
         self.chaser.swings()
     }
 
+    /// Его игра с мячиком в числах: по ним её сверяют с игрой.
+    pub fn ball_numbers(&self) -> [f64; 5] {
+        self.chaser.numbers()
+    }
+
     pub(super) fn face(&mut self, x: f64) {
         self.facing = if x >= self.at.x() { 1 } else { -1 };
         self.stride = 0.0;

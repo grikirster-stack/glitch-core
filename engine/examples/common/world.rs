@@ -950,6 +950,8 @@ fn building(world: &GameWorld, number: usize) -> String {
             .map(|order| (order & 1).into())
             .to_vec(),
         (_, Device::Order(seen)) => vec![seen.last.into(), seen.now.into()],
+        // Сколько света прошло сквозь них, игра не помнит.
+        (Machine::Goal | Machine::Hoop, Device::Gate { open, .. }) => vec![(*open).into(), 0, 0],
         (_, device) => state(device),
     };
     if !state.is_empty() {
@@ -984,6 +986,11 @@ fn work(m: &Building, device: &Device) -> Option<String> {
             format!("{gift} {empty} {locked} {waits} {flash}")
         }
         (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Goal(score) | Work::Hoop(score), _) => {
+            let (flash, swish) = (bits(score.flash), bits(score.swish));
+            let (hits, held) = score.marks();
+            format!("{} {flash} {swish} {hits} {held}", score.count)
+        }
         (Work::Oven(oven), _) => {
             let rows = |stock: &[Stack]| {
                 let rows = stock.iter().map(|s| format!("{}×{}", s.item.0, s.count));

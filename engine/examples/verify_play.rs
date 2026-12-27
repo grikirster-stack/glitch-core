@@ -23,7 +23,7 @@ use mur_glitch_core::{
     skis::Stand,
     terrain::Lands,
     world::{
-        Best, Cabin, Flask, GameWorld, Haven, Input, Lift, Omen, Picked, Plight, Potion,
+        Ball, Best, Cabin, Flask, GameWorld, Haven, Input, Lift, Omen, Picked, Plight, Potion,
         RainbowCat, RainbowEvent, Reply, Snag, Speech, Tended, Walker,
     },
     worldgen::Cell,
@@ -66,6 +66,7 @@ pub fn check(system: &str) {
     let mut booms = [0.0; 4];
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     let mut brews = BTreeMap::new();
+    let mut goals = BTreeMap::new();
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -218,6 +219,11 @@ pub fn check(system: &str) {
                     let flying = world.flasks.iter().flat_map(Flask::numbers);
                     same &= agree(&when, "склянки", flasks, flying)
                         & meet_magic(&when, &world, expected, frame, &mut brews);
+                }
+                if let Some(balls) = expected.list("balls").get(frame) {
+                    let rust = world.balls.list.iter().flat_map(Ball::numbers);
+                    same &= agree(&when, "мячики", balls, rust)
+                        & meet_players(&when, &world, expected, frame, &mut goals);
                 }
                 if let Some(godot) = bangs.get(frame) {
                     let rust = blasts(&world);
@@ -385,6 +391,9 @@ pub fn check(system: &str) {
     if !brews.is_empty() {
         println!("Что было с зельями: {brews:?}");
     }
+    if !goals.is_empty() {
+        println!("Что было с мячиками: {goals:?}");
+    }
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),
@@ -537,6 +546,74 @@ fn meet_magic(
         };
         *brews.entry(name).or_insert(0) += 1;
     }
+    same
+}
+
+/// Начало того, что игра говорит о мячике.
+const CHEERS: [&str; 5] = [
+    "Гол!",
+    "Попал!",
+    "Мячик подлетел",
+    "Счёт этих ворот",
+    "Счёт этого кольца",
+];
+
+/// Соседи, которые играют с мячиком, и что сказано о голах. `goals` считает, что случалось.
+fn meet_players(
+    when: &str,
+    world: &GameWorld,
+    expected: &Variant,
+    frame: usize,
+    goals: &mut BTreeMap<String, u32>,
+) -> bool {
+    let cats = folk(world).flat_map(|(_, cat)| {
+        let stands = [cat.at.x(), cat.facing.into(), cat.stride];
+        stands.into_iter().chain(cat.ball_numbers())
+    });
+    let mut same = agree(when, "соседи", &expected.list("folk")[frame], cats);
+    let is_cheer = |words: &&String| CHEERS.iter().any(|start| words.starts_with(start));
+    let said: Vec<&str> = world
+        .said
+        .iter()
+        .filter(is_cheer)
+        .map(|said| &**said)
+        .collect();
+    let godot = &expected.list("cheers")[frame];
+    if godot.as_str() != Some(&said.join("\n")) {
+        eprintln!("{when}, о мячике\n  Godot {godot:?}\n  Rust  {said:?}");
+        same = false;
+    }
+    let mut count = |what: &str, times: usize| {
+        if times > 0 {
+            *goals.entry(what.to_owned()).or_insert(0) += times as u32;
+        }
+    };
+    for words in said {
+        count(&first_words(words), 1);
+    }
+    let kicks = world.omens.iter();
+    let kicks = kicks.filter(|omen| matches!(omen, Omen::Kicked { .. }));
+    count("ударов лапой", kicks.count());
+    count(
+        "забрано",
+        usize::from(world.reply == Some(Reply::Caught(true))),
+    );
+    count(
+        "не влезло",
+        usize::from(world.reply == Some(Reply::Caught(false))),
+    );
+    count(
+        "кадров с мячиками",
+        usize::from(!world.balls.list.is_empty()),
+    );
+    count(
+        "кадров на плаву",
+        world.balls.list.iter().filter(|ball| ball.afloat).count(),
+    );
+    count(
+        "взмахов соседей",
+        folk(world).filter(|(_, cat)| cat.swings()).count(),
+    );
     same
 }
 

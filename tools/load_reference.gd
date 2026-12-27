@@ -38,7 +38,7 @@ const SECONDS := 8
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
 	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail", "Dynamite",
-	"AtomBomb"]
+	"AtomBomb", "Goal", "Hoop"]
 
 var _world: Node
 var _game: Node
@@ -739,6 +739,8 @@ func _tune(m: Node) -> void:
 			m.beam_on = _rng.randi_range(0, 1) == 0
 		"FlowerLamp":
 			m.petal = _rng.randi_range(0, 8)
+		"Goal", "Hoop":
+			m.score = [0, _rng.randi_range(0, 99), 98][_rng.randi_range(0, 2)]
 		"LightBud":
 			_grow_bud(m)
 		"Oven":
@@ -1536,6 +1538,10 @@ func _work(m: Node) -> String:
 			return "%s %s %s %d %s" % [m.gift, m._empty, m._locked, m._wait_id, _bits(m._flash)]
 		"FlowerLamp":
 			return str(m.petal)
+		"Goal":
+			return "%d %s %s %d %d" % [m.score, _bits(m._flash), _bits(0.0), m.goal_seq, m._held.size()]
+		"Hoop":
+			return "%d %s %s %d %d" % [m.score, _bits(m._flash), _bits(m._swish), m.hit_seq, 0]
 		"Launcher":
 			return _bits(m._cd)
 		"LightBud":
@@ -1692,7 +1698,7 @@ func _state(m: Node) -> PackedInt64Array:
 		"Piano":
 			return [1, m.lit, m._lit_now]
 		"Goal", "Hoop":
-			return [0, 0, 0]
+			return [int(m.pulsing()), 0, 0]   # сколько света прошло, они не помнят
 		"Basket", "Cart", "Rod", "Bench", "Lumber":
 			return [m.light_cmd, m._light_now]
 		"OrderBox":

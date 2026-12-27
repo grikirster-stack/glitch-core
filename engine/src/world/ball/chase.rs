@@ -233,12 +233,15 @@ impl GameWorld {
     /// Найти мячик, за которым сосед побежит.
     fn spot_ball<T: Neighbor>(&self, group: &mut [T], who: usize) -> bool {
         let mut balls = self.balls.list.iter();
-        let Some(ball) = balls.find(|ball| ball.is_resting() && self.wants(group, who, ball)) else {
+        let Some(ball) = balls.find(|ball| ball.is_resting() && self.wants(group, who, ball))
+        else {
             return false;
         };
         // Встаёт за мячиком, с той стороны, откуда бить.
         let at = ball.position;
-        let pass = self.choose_pass(group, who, at).map_or(at.x(), |pass| pass.to);
+        let pass = self
+            .choose_pass(group, who, at)
+            .map_or(at.x(), |pass| pass.to);
         let stand = at.x() - (pass - at.x()).signum() * STAND_OFF;
         let body = group[who].body_mut();
         body.chaser.play = Play::Chase {
@@ -271,7 +274,11 @@ impl GameWorld {
         let x = at.x();
         if let Some(hero) = self.playmate(at, NPC_BALL_PASS) {
             let is_aside = (hero.x() - x).abs() > OVER;
-            let home = if group[who].chaser().post >= x { ASIDE } else { -ASIDE };
+            let home = if group[who].chaser().post >= x {
+                ASIDE
+            } else {
+                -ASIDE
+            };
             return Some(Pass {
                 to: if is_aside { hero.x() } else { x + home },
                 is_hero: true,
