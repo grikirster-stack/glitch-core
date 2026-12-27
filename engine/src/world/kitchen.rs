@@ -18,6 +18,7 @@ use crate::{
     godot::{Dictionary, Variant},
     inventory::{Inventory, Stack},
     sound::Sound,
+    state::State,
     terrain::Biome,
     worldgen::Cell,
 };
@@ -27,7 +28,7 @@ use alloc::{vec, vec::Vec};
 const STOCK_MAX: i64 = 99;
 
 /// Что печёт печка. Порядок — номера из файла мира.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Bake {
     #[default]
     Pie,
@@ -139,7 +140,7 @@ impl Bake {
 }
 
 /// Печка. Припасы лежат в том порядке, в котором их положили.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Oven {
     pub stock: Vec<Stack>,
     /// Что она печёт и что сейчас в печи: сменили выпечку — начатое допекается прежним.

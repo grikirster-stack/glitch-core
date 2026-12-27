@@ -17,6 +17,7 @@ use crate::{
     inventory::Stack,
     math::Vec2,
     sound::Sound,
+    state::State,
     worldgen::{Cell, PlantKind},
 };
 use alloc::{vec, vec::Vec};
@@ -35,7 +36,7 @@ const OVER: Shift = (0.0, -4.0);
 type Shift = (f64, f64);
 
 /// Почему постройка или растение не даются. Слова для игрока подбирает клиент.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Denial {
     Busy,
     /// В воде и в лаве постройка не стоит.
@@ -67,7 +68,7 @@ pub enum Denial {
 }
 
 /// Что вышло, когда постройку забрали.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Taken {
     pub item: Item,
     /// Выросшая копилка возвращается вместе с копилками, которые в неё вложили.

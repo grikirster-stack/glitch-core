@@ -9,6 +9,7 @@ use crate::{
     },
     inventory::Stack,
     sound::Sound,
+    state::State,
     worldgen::PlantKind,
 };
 use alloc::vec::Vec;
@@ -18,7 +19,7 @@ const SHAKEN: u8 = 2;
 /// Столько секунд качается крона.
 const SWAY: f64 = 0.6;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Basket {
     /// К какому растению котик идёт и какое нашлось в последний раз.
     plant: usize,

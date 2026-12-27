@@ -26,6 +26,7 @@ use crate::{
     math::Vec2,
     rng::Rng,
     sound::Sound,
+    state::State,
     world::{power::tick, Plant, STEP},
     worldgen::PlantKind,
 };
@@ -45,7 +46,7 @@ const GROVE: usize = 2;
 const GROVE_REACH: i32 = 40;
 
 /// Приходят ли к прилавку сейчас (`Stall.Why`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub enum Trade {
     Open,
     Night,
@@ -63,7 +64,7 @@ pub enum Trade {
 }
 
 /// Чем занят покупатель (`Stall.Cs`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Step {
     Comes = 1,
     Waits,
@@ -74,7 +75,7 @@ pub enum Step {
 }
 
 /// Покупатель в очереди.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Guest {
     /// Номер имени и окраса.
     pub who: u8,
@@ -94,7 +95,7 @@ pub struct Guest {
     pub ready: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Stall {
     pub trade: Trade,
     /// С какой стороны очередь: −1 — слева, 1 — справа.

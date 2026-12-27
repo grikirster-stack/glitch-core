@@ -6,12 +6,13 @@ use crate::{
     glow,
     math::{sin, sqrt, Vec2},
     pixels::Image,
+    state::State,
 };
 use alloc::{rc::Rc, vec::Vec};
 use core::f64::consts::FRAC_PI_2;
 
 /// Rect2 из Godot.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Rect {
     pub x: f32,
     pub y: f32,

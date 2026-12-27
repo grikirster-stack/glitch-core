@@ -9,13 +9,14 @@ use crate::{
     catalog::balance::{GUARD_EVERY, GUARD_FLEE, GUARD_LIGHT, GUARD_RADIUS, GUARD_WALK},
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     sound::Sound,
+    state::State,
     world::{Cell, Work},
 };
 
 /// Столько секунд круг звона расходится до края поста.
 pub const RING: f64 = 0.7;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Guard {
     /// Последний обход — влево. Следующий — в другую сторону.
     goes_left: bool,

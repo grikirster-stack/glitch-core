@@ -1,6 +1,7 @@
 //! Двоичный Variant — то, что в Godot пишет `var_to_bytes` и читает `bytes_to_var`.
 //! Номера типов, флаги и выравнивание — `core/io/marshalls.cpp` Godot 4.7.2.
 
+use crate::state::State;
 use alloc::{string::String, vec::Vec};
 
 /// Число записано в восьми байтах вместо четырёх.
@@ -10,7 +11,7 @@ pub(super) const DEPTH_MAX: usize = 100;
 
 /// Значение Godot. Типов трёхмерной графики и ссылок на объекты в данных игры нет,
 /// их чтение заканчивается отказом.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub enum Variant {
     Nil,
     Bool(bool),
@@ -39,7 +40,7 @@ pub enum Variant {
 }
 
 /// Пары в том порядке, в котором их записала игра.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Dictionary(pub Vec<(Variant, Variant)>);
 
 impl Dictionary {

@@ -12,10 +12,11 @@ use crate::{
     inventory::Stack,
     math::ceil,
     sound::Sound,
+    state::State,
 };
 use alloc::{format, string::String, vec, vec::Vec};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Rental {
     Claimed,
     /// Обычный предмет, например лыжи. В рюкзаке — его прокатная копия.
@@ -27,6 +28,7 @@ pub enum Rental {
 }
 
 /// Одна запись на вид снаряжения. Отрицательный остаток — время докатиться.
+#[derive(State)]
 struct Term {
     gear: Item,
     left: f64,
@@ -34,6 +36,7 @@ struct Term {
     coasting: bool,
 }
 
+#[derive(State)]
 pub(super) struct Rentals {
     /// В порядке выдачи, чтобы совпадал порядок сообщений и записей в файле.
     terms: Vec<Term>,

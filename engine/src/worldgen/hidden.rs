@@ -2,6 +2,7 @@
 
 use super::{Cell, World, CAMP, H, SEA, W};
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::Biome;
 use alloc::vec::Vec;
 
@@ -17,7 +18,7 @@ const FAR: [i32; 10] = [110, 125, 140, 155, 170, 185, 200, 215, 230, 245];
 /// Пол пещеры под самой низкой травой. Сначала пробуем эти глубины, потом остальные.
 const DEPTHS: [i32; 6] = [36, 44, 52, 60, 30, 68];
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Place {
     Surface,
     Sky,

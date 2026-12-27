@@ -8,6 +8,7 @@ use crate::{
     cells::WATER_FULL,
     math::{floor, sin, Vec2},
     rng::Rng,
+    state::State,
     worldgen::{Area, Cell, World},
 };
 use alloc::{vec, vec::Vec};
@@ -39,7 +40,7 @@ const LAKES: i64 = 0x4c61_6b65;
 const PONDS: i64 = 0x506f_6e64;
 
 /// Рыбка или рачок.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Critter {
     pub is_crab: bool,
     pub at: Vec2,
@@ -58,7 +59,7 @@ pub struct Critter {
 }
 
 /// Табличка запаса над водой.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Label {
     /// Середина верхнего края плашки.
     pub at: Vec2,
@@ -69,7 +70,7 @@ pub struct Label {
 }
 
 /// Вся живность мира. В файл она не пишется.
-#[derive(Debug)]
+#[derive(Debug, State)]
 pub struct Critters {
     /// Сначала озёрные, за ними рыбки прудов.
     pub list: Vec<Critter>,

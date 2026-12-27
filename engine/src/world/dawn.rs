@@ -10,6 +10,7 @@ use crate::{
     },
     godot::{Dictionary, Variant},
     rng::Rng,
+    state::State,
     terrain::{
         tile::{AIR, COAL_ORE, COPPER_ORE, CRYSTAL_ORE, GRASS, IRON_ORE, STONE, SULFUR_ORE},
         HEIGHT, WIDTH,
@@ -40,7 +41,7 @@ const TREE_GAP: i32 = 6;
 const WHEAT_KEPT: usize = 4;
 
 /// Сколько клеток каждой руды положил в мир генератор и сколько рассветов её возвращали.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, State)]
 pub(super) struct Ores {
     initial: [i64; ORES.len()],
     dawns: i64,
@@ -91,6 +92,7 @@ fn amount(tiles: &[u8], ore: u8) -> i64 {
 }
 
 /// Работа рассвета: какую руду возвращаем и до какого ряда досмотрели.
+#[derive(State)]
 pub(super) struct Regrowth {
     rng: Rng,
     ore: usize,

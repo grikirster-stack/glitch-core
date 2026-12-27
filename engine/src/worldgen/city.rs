@@ -7,6 +7,7 @@ use super::village::Lot;
 use super::{clamp, Cell, Sign, World, CAMP, H, SEA, W};
 use crate::hash;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::{tile::*, Biome, WIDTH};
 use alloc::{string::ToString, vec, vec::Vec};
 
@@ -28,6 +29,7 @@ const BAKERY: u8 = 10;
 const CABLE: i32 = 22;
 const SPAN: i32 = 58;
 
+#[derive(State)]
 pub struct City {
     /// Столбцы мостовой, включая края.
     pub span: (i32, i32),
@@ -49,7 +51,7 @@ pub struct City {
 }
 
 /// Где гуляет горожанин: вдоль своего квартала или по балкончику.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Stroll {
     /// Которая это вещь на улицах города. От неё вид котика и его случай.
     pub number: i64,
@@ -61,7 +63,7 @@ pub struct Stroll {
 }
 
 /// План канатки. Построит её конец генерации, когда небо над городом готово.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, State)]
 pub struct Cable {
     /// Опоры по порядку от площади: на мостовой, под канатом, снова на мостовой.
     pub pylons: Vec<Cell>,

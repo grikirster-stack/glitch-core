@@ -7,6 +7,7 @@ use crate::{
     body::TILE,
     hero,
     math::{move_toward, Vec2},
+    state::State,
     world::{
         work::{path::Ground, GameWorld},
         STEP,
@@ -36,7 +37,7 @@ const HALF: f64 = hero::SIZE.x as f64 * 0.5;
 /// Дорожку смотрят заново раз в столько секунд: рядом копают.
 const LOOKS: f64 = 0.5;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Lane {
     /// Пол в клетках от прилавка, точек от середины его клетки вниз.
     pub feet: Vec<f64>,

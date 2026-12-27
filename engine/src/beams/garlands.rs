@@ -5,6 +5,7 @@
 use super::Light;
 use crate::{
     catalog::{balance::GARLAND_STEP_TICKS, Tile},
+    state::State,
     terrain::WIDTH,
 };
 use alloc::{collections::BTreeMap, vec, vec::Vec};
@@ -17,7 +18,7 @@ const LONGEST: usize = 96;
 const REFRESH: u32 = 10;
 
 /// Нитка в работе, фонарики по порядку от левого края.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub struct Garland {
     /// Цвет огоньков, которые бегут вправо и влево.
     right: Vec<u8>,
@@ -32,7 +33,7 @@ impl Garland {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, State)]
 pub(super) struct Garlands {
     /// По клетке левого фонарика.
     pub lines: BTreeMap<usize, Garland>,

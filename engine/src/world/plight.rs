@@ -11,6 +11,7 @@ use crate::{
     inventory::Stack,
     math::Vec2,
     sound::Sound,
+    state::State,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -29,7 +30,7 @@ const BEFORE_DAWN: f64 = 0.0005;
 const OVER_DAWN: f64 = 0.001;
 
 /// Что случилось с котиком на последнем шаге. Слова — дело клиента.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Plight {
     /// Устал и зевает.
     Tired,
@@ -60,7 +61,7 @@ pub enum Plight {
 }
 
 /// Память сна и гибели.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub(super) struct Doze {
     /// Сколько раз уже сказали об усталости: зевает, засыпает.
     told: u8,

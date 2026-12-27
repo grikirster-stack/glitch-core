@@ -12,6 +12,7 @@ pub use garlands::Garland;
 
 use crate::{
     catalog::{balance::LOGIC_HZ, Tile},
+    state::State,
     terrain::{HEIGHT, WIDTH},
 };
 use alloc::{collections::BTreeMap, vec, vec::Vec};
@@ -50,7 +51,7 @@ const CATCH_UP: usize = 3;
 pub type Cell = [i32; 2];
 
 /// Прямой участок луча от источника или постройки до следующей преграды.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Segment {
     pub from: Cell,
     /// Последняя освещённая клетка или стена, в которую луч упёрся.
@@ -72,7 +73,7 @@ impl Segment {
 }
 
 /// Где луч оборвался.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Break {
     pub cell: Cell,
     pub color: u8,
@@ -83,7 +84,7 @@ pub struct Break {
 }
 
 /// Цвет света в клетке.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Light {
     pub any: u8,
     /// Без ниточек огонька: только этот свет освещает мир.
@@ -92,7 +93,7 @@ pub struct Light {
 
 /// Встреча луча с постройкой или дверью. По ним видно, что схема ещё не успокоилась:
 /// у соседних построек отрезка между ними нет.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 struct Hit {
     cell: usize,
     dir: u8,
@@ -101,7 +102,7 @@ struct Hit {
 }
 
 /// Итог прохода по всем лучам.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 struct Pass {
     segments: Vec<Segment>,
     breaks: Vec<Break>,
@@ -178,7 +179,7 @@ struct Ray {
 }
 
 /// Лучи мира: постройки, через которые они идут, и последняя картина света.
-#[derive(Default)]
+#[derive(Default, State)]
 pub struct Beams {
     /// Порядок постройки: по нему идут источники.
     placed: Vec<Placed>,
@@ -190,7 +191,8 @@ pub struct Beams {
     late: bool,
     tick: Option<i64>,
     garlands: garlands::Garlands,
-    /// Номер постройки в клетке плюс один. Память живёт между перестроениями.
+    /// Номер постройки в клетке плюс один. Память живёт между перестроениями, и сейчас в ней пусто.
+    #[state(skip)]
     at: Vec<u32>,
 }
 

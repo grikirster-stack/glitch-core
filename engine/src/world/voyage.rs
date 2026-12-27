@@ -21,6 +21,7 @@ use crate::{
     inventory::{stow, Stack},
     math::Vec2,
     sound::Sound,
+    state::State,
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::Cell,
 };
@@ -45,7 +46,7 @@ const LOOK: f64 = 0.5;
 const GROUND: f64 = 0.5;
 
 /// Строка списка груза.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Line {
     pub item: Item,
     pub need: u32,
@@ -60,7 +61,7 @@ impl Line {
 }
 
 /// Что случилось со складом и котолётом.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum VoyageEvent {
     /// Груз собран: пора к доске. `true` — котолёт уже стоит, его только загрузить.
     Ready(bool),
@@ -144,7 +145,7 @@ pub enum Answer {
 }
 
 /// Котолёт на площадке.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Rocket {
     /// Клетка над серединой площадки, на ней стоит низ корпуса.
     pub cell: Cell,
@@ -183,7 +184,7 @@ impl Rocket {
 }
 
 /// Перелёты этой игры и склад этого мира.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, State)]
 pub struct Voyage {
     /// Где котики уже были: туда маршрут открыт.
     pub visited: Vec<Biome>,

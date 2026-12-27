@@ -4,6 +4,7 @@ use super::{
     work::{words::fishes, SELF},
     GameWorld, Work,
 };
+use crate::state::State;
 use crate::{catalog::balance::STATUE_COST, godot::Variant, sound::Sound, worldgen::Cell};
 use alloc::{format, string::String};
 
@@ -32,7 +33,7 @@ const RUB_LINES: [&str; 5] = [
     "Памятнику не щекотно. А тебе?",
 ];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Statue {
     /// 0 — пустой постамент, 1…4 — бронза, серебро, золото, радуга.
     pub level: u8,
@@ -49,7 +50,7 @@ pub struct Statue {
     look_wait: f64,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum StatueReply {
     Cast(u8),
     Rubbed(u8),

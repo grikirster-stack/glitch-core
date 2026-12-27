@@ -8,6 +8,7 @@ use crate::{
         ACCUMULATOR_CAP, BEAM_BLOCK_COST, BEAM_LEN, BEAM_LEN_EMBER, BEAM_LEN_WHITE, BLINK_TICKS,
         COUNTER_BASES, COUNTER_CARRY_TICKS, DELAY_TICKS,
     },
+    state::State,
     terrain::WIDTH,
 };
 use core::mem::take;
@@ -30,7 +31,7 @@ const MIRROR: [[u8; 8]; 8] = [
 
 /// Маска, собранная на прошлом проходе, и та, что собирается сейчас. Постройка решает
 /// по прошлой: в текущем проходе дошли ещё не все лучи.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Seen {
     pub last: u8,
     pub now: u8,
@@ -43,7 +44,7 @@ impl Seen {
 }
 
 /// Луч на входе или выходе постройки.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Signal {
     pub dir: u8,
     pub color: u8,
@@ -51,7 +52,7 @@ pub struct Signal {
 
 /// Вход, который ловит миг зажигания луча. Первое чтение после постройки или загрузки
 /// только запоминает, горел ли он: схема не должна сработать сама.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Pulse {
     pub last: Option<Signal>,
     pub now: Option<Signal>,
@@ -77,7 +78,7 @@ impl Pulse {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Accumulator {
     /// Секунды луча в запасе и его цвет.
     pub stored: f64,
@@ -90,7 +91,7 @@ pub struct Accumulator {
     pub fed: Seen,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Delay {
     /// Что вошло на последних тактах, по кругу.
     pub ring: [Option<Signal>; 32],
@@ -100,7 +101,7 @@ pub struct Delay {
     pub out: Option<Signal>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Device {
     /// Луч кончается, но постройка видит цвет сильного луча: маяк, ядро, сирена, грядка.
     /// Прочие постройки (сундук, верстак) ведут себя так же, их цвет никто не читает.
@@ -293,7 +294,7 @@ impl Device {
 }
 
 /// Постройка в клетке `y * WIDTH + x`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Placed {
     pub cell: usize,
     /// Положение. У задержки, мигалки и счётчика это настройка, а не сторона.

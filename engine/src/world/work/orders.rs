@@ -13,6 +13,7 @@ use crate::{
     },
     inventory::Stack,
     sound::Sound,
+    state::State,
     world::Building,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -46,7 +47,7 @@ const LINKS: usize = 2;
 const NO_ORDER: &str = "Такую вещь заказать нельзя.";
 
 /// Строка заказа: что держать и сколько.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Order {
     pub item: Item,
     pub count: u32,
@@ -54,7 +55,7 @@ pub struct Order {
     pub auto: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Orders {
     pub rows: [Option<Order>; Self::ROWS],
     /// Что для ящика уже делают и несут. В файл не идёт.

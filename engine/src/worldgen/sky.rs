@@ -6,6 +6,7 @@ use crate::catalog::{balance::SKY_LOOT, Item};
 use crate::hash;
 use crate::inventory::Stack;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::tile::*;
 use alloc::{
     format,
@@ -23,7 +24,7 @@ const PLACES: [&str; 4] = [
 ];
 
 /// Обломок воздушной почты над землёй. Нос слева открыт, к нему приходит лестница.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct SkyCache {
     pub left: i32,
     pub right: i32,

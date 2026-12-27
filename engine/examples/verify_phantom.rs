@@ -61,6 +61,10 @@ pub fn check(system: &str, extra: Extra) {
         };
         world.roll_shadows(first.int("dice", 0));
         for (second, expected) in seconds.iter().enumerate() {
+            if second % 5 == 2 {
+                // Дальше живёт мир из снимка, и разницы никто не заметит.
+                world = GameWorld::from_snapshot(&world.snapshot()).expect("снимок читается");
+            }
             world.said.clear();
             for order in expected.list("orders") {
                 obey(&mut world, order.as_array().unwrap());

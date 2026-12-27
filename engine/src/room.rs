@@ -10,6 +10,7 @@ use crate::{
     body::{Moved, TILE},
     canvas::Rect,
     math::{floor, Vec2},
+    state::State,
     worldgen::Cell,
 };
 use alloc::{vec, vec::Vec};
@@ -29,7 +30,7 @@ const GAP: f64 = 0.01;
 const HOLDS: f64 = 3.0;
 
 /// Клетка карты.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Spot {
     Air,
     Wall,
@@ -41,7 +42,7 @@ pub enum Spot {
 }
 
 /// Прилавок лавки.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Shop {
     Fish,
     Green,
@@ -54,7 +55,7 @@ pub enum Shop {
 }
 
 /// Вещь комнаты, у которой есть дело для E.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Fixture {
     // Кабина котолёта: кресло, карта Мурры, бак и красная кнопка.
     Seat,
@@ -106,7 +107,7 @@ pub enum Fixture {
 }
 
 /// Что и где стоит: левый столбец, ширина в клетках и этаж, считая с нуля.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Thing {
     pub kind: Fixture,
     pub column: i32,
@@ -125,7 +126,7 @@ const CABIN: [(Fixture, i32); 7] = [
     (Fixture::Button, 10),
 ];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, State)]
 pub struct Room {
     /// Левый край карты и пол первого этажа, пиксели мира. Под полом — ещё один ряд, это нижняя стена.
     pub corner: Vec2,

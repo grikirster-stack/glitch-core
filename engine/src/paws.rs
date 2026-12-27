@@ -10,6 +10,7 @@ use crate::cells::{Cells, WATER_FULL};
 use crate::hero::{Hero, Traits, SIZE};
 use crate::inventory::{Inventory, Stack};
 use crate::math::Vec2;
+use crate::state::State;
 use crate::terrain::{HEIGHT, WIDTH};
 use alloc::vec::Vec;
 
@@ -44,7 +45,7 @@ pub struct Hands {
 }
 
 /// Почему ничего не вышло. Слова для игрока подбирает клиент.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Refusal {
     Far,
     Busy,
@@ -70,7 +71,7 @@ pub enum Refusal {
 
 /// Что случилось за шаг. По событиям играют звук и искры, кладут вещи на землю
 /// и ведут счёт добычи.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Event {
     /// Клетка держится, от неё летит крошка.
     Struck {
@@ -179,7 +180,7 @@ impl Land<'_> {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub struct Paws {
     /// Что копнёт кнопка, если нажать её сейчас.
     pub aim: Option<Cell>,

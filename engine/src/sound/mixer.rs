@@ -5,6 +5,7 @@ use super::{Cue, Sound};
 use crate::{
     math::{exp, Vec2},
     rng::Rng,
+    state::State,
 };
 use alloc::{boxed::Box, collections::BTreeMap, vec::Vec};
 
@@ -26,7 +27,7 @@ const LEVELS: [Option<f32>; 4] = [None, Some(-18.0), Some(-8.0), Some(0.0)];
 const FRACTION: u32 = 16;
 
 /// Гул из вентиляции: кто-то идёт. Номер у каждого свой, по нему отличаются тон и начало петли.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Hum {
     pub id: u32,
     pub at: Vec2,

@@ -12,6 +12,7 @@ pub use plan::{budget, crowd_limit, interval, is_quiet, Shadow, Tonight};
 use crate::catalog::balance::*;
 use crate::math::Vec2;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::worldgen::Cell;
 use alloc::{collections::VecDeque, vec::Vec};
 use exit::{center, distance};
@@ -41,7 +42,7 @@ pub struct Hero {
 }
 
 /// Тень в мире глазами директора.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, State)]
 pub struct Body {
     pub kind: Shadow,
     /// Номер стаи, 0 — сама по себе.
@@ -96,7 +97,7 @@ pub enum Event {
 }
 
 /// Тень, которая вот-вот выйдет.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Pending {
     pub cell: Cell,
     pub kind: Shadow,
@@ -105,6 +106,7 @@ pub struct Pending {
     pub raid: bool,
 }
 
+#[derive(State)]
 pub struct Night {
     pub active: bool,
     /// Смена, в которую ночь началась.

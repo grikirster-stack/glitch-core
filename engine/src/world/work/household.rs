@@ -10,6 +10,7 @@ use super::{
 use crate::{
     catalog::{balance::STALL_LEFT_PENALTY, Item},
     godot::Dictionary,
+    state::State,
     world::{cell, item},
 };
 use alloc::{format, string::String, vec::Vec};
@@ -30,7 +31,7 @@ const BOOK: usize = 64;
 const SHORT: usize = 2;
 
 /// Книга рыбок: сколько пришло и ушло сегодня и вчера и сколько унёс налёт.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub(super) struct Ledger {
     day: i64,
     pub now: [i64; KEYS],
@@ -40,7 +41,7 @@ pub(super) struct Ledger {
 }
 
 /// Чего не хватило: сколько рыбок за это заплатили бы и сколько покупателей ушли без покупки.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub(super) struct Missed {
     pub item: Item,
     pub count: i64,
@@ -48,7 +49,7 @@ pub(super) struct Missed {
     pub guests: i64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Household {
     /// Сердечки покупателей. Из них складываются звёзды.
     pub hearts: i64,

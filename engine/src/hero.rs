@@ -26,6 +26,7 @@ use ski::Rider;
 use crate::body::{cell_of, overlap, Space, Walker, TILE};
 use crate::catalog::{balance::*, Item, Tile};
 use crate::math::{move_toward, round, sqrt, Vec2};
+use crate::state::State;
 
 /// Коробка тела. Середина коробки — положение героя.
 pub const SIZE: Vec2 = Vec2 { x: 12., y: 22. };
@@ -101,7 +102,7 @@ pub struct Keys {
 }
 
 /// Навыки, подарки и правила мира. Единица — обычный котик в обычном мире.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Traits {
     pub speed: f64,
     pub jump: f64,
@@ -170,7 +171,7 @@ impl Default for Traits {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Hurt {
     Fall,
     Drown,
@@ -182,7 +183,7 @@ pub enum Hurt {
 }
 
 /// Что случилось с телом за шаг: по этому играет звук и летят брызги.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Feats {
     /// Полез по стене.
     pub climbed: bool,
@@ -211,13 +212,13 @@ pub struct Feats {
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Nap {
     Bed,
     Floor,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Hero {
     pub position: Vec2,
     pub velocity: Vec2,

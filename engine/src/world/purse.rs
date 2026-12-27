@@ -5,6 +5,7 @@ use super::GameWorld;
 use crate::{
     catalog::balance::{MURO_FISH, RAID_FISH},
     godot::{Dictionary, Variant},
+    state::State,
     worldgen::Cell,
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
@@ -19,7 +20,7 @@ const LOCK: i32 = 12;
 /// Под подушкой в каждом домике.
 const SECRET: i32 = 2;
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, State)]
 pub struct Purse {
     /// `None` — рыбки тут даром, но и заработать их нельзя: так в мастерской.
     pub fish: Option<i64>,

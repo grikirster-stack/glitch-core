@@ -3,6 +3,7 @@
 //! scripts/autoload/lore.gd и scripts/core/seven_letters.gd, тексты — в [`pages`](super::pages).
 
 use super::{pages, pick_seven, Cat, Lore, ROLES, SALT};
+use crate::state::State;
 use crate::{rng::Rng, words::capital, world::work::words::plural};
 use alloc::{format, string::String, vec::Vec};
 
@@ -18,7 +19,7 @@ const CHAPTERS: u8 = pages::CHAPTERS.len() as u8;
 const SOURCE: char = '\u{6}';
 
 /// Страница журнала. Номера у глав и писем общие, под ними они лежат в файле.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Page {
     /// Глава дневника, считая с нуля.
     Chapter(u8),

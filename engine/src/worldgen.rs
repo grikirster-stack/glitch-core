@@ -35,6 +35,7 @@ pub use way::{Way, Well};
 use crate::inventory::Stack;
 use crate::lore::Lore;
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
@@ -49,13 +50,13 @@ const CAMP: i32 = W / 2;
 /// Ряд уровня моря.
 pub(crate) const SEA: i32 = 52;
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, State)]
 pub struct Cell {
     pub x: i32,
     pub y: i32,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Area {
     pub x: i32,
     pub y: i32,
@@ -77,7 +78,7 @@ impl Area {
 }
 
 /// Постройки, которые ставит генератор.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, State)]
 pub enum Machine {
     Chest {
         items: Vec<Stack>,
@@ -100,7 +101,7 @@ pub enum Machine {
 
 /// Табличка: название видно издалека, подсказка приходит при первом подходе.
 /// Тексты русские, они же ключи перевода.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, State)]
 pub struct Sign {
     pub cell: Cell,
     pub title: String,
@@ -108,13 +109,14 @@ pub struct Sign {
 }
 
 /// Терминал открывает главу журнала: две в лагере, дальше по одной на руину.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Terminal {
     pub cell: Cell,
     /// Нет её только у терминала, который поставили в редакторе карты.
     pub chapter: Option<u8>,
 }
 
+#[derive(State)]
 pub struct World {
     pub seed: i64,
     pub biome: Biome,
