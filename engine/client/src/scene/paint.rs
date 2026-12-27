@@ -680,6 +680,7 @@ impl Scene {
             self.draw_zones(&mut sketch);
         }
         done(&sketch, Material::Glowing);
+        self.atoms.draw(&mut sketch, frame, self.less_glitch);
         self.draw_splash(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
@@ -897,7 +898,9 @@ impl Scene {
         let atlas = &self.gallery.tiles;
         let world = &self.world;
         let (column, row) = (x as usize, y as usize);
-        let slot = self.view.slot(atlas, &world.cells, column, row);
+        // Клетку, до которой ещё не добежал фронт взрыва, показываем прежней.
+        let slot = self.atoms.slot(x, y);
+        let slot = slot.unwrap_or_else(|| self.view.slot(atlas, &world.cells, column, row));
         light.light_up(atlas, slot);
         let front = light.tiles.get(&slot);
         if has_back && !front.is_some_and(|tile| tile.solid) {
@@ -1051,6 +1054,9 @@ impl Canvas<'_> {
                     let color = light.tint(*color, material);
                     self.shape(&Draw::Cone(*corners, color), corner, bytes);
                 }
+                Draw::Blob(points, color) => {
+                    self.blob(points, light.on(bytes(*color), material), corner);
+                }
                 _ => self.shape(draw, corner, |color| light.on(bytes(color), material)),
             }
         }
@@ -1129,6 +1135,31 @@ impl Canvas<'_> {
             match draw {
                 Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), (0, 0)),
                 _ => self.shape(draw, (0, 0), bytes),
+            }
+        }
+    }
+
+    /// Многоугольник рядами: край пересекает ряд, и между парой пересечений — заливка.
+    fn blob(&mut self, points: &[Vec2], [r, g, b, a]: [u8; 4], (left, top): (i32, i32)) {
+        let ink = u32::from_be_bytes([0, r, g, b]);
+        let line = |y: f32| edge(y, top).clamp(0, self.size.1);
+        let heights = points.iter().map(|point| point.y);
+        let rows = line(heights.clone().fold(f32::INFINITY, f32::min))
+            ..line(heights.fold(f32::NEG_INFINITY, f32::max));
+        let next = points.iter().cycle().skip(1);
+        let sides: Vec<_> = points.iter().zip(next).collect();
+        let mut cuts = Vec::new();
+        for v in rows {
+            let y = (v + top) as f32 + 0.5;
+            let crossed = sides.iter().filter(|(a, b)| (a.y > y) != (b.y > y));
+            cuts.clear();
+            cuts.extend(crossed.map(|(a, b)| a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)));
+            cuts.sort_unstable_by(f32::total_cmp);
+            for cut in cuts.as_chunks::<2>().0 {
+                let [from, to] = cut.map(|x| edge(x, left).clamp(0, self.size.0) as usize);
+                for dot in &mut self.row(v)[from..to] {
+                    *dot = 0xff000000 | blend(*dot, ink, share(a));
+                }
             }
         }
     }

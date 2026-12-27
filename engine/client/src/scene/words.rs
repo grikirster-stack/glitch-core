@@ -204,7 +204,13 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
         // У растения, жителя, гондолы, проката и комнаты свои подсказки.
-        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Rent | Deed::Statue | Deed::Dismantle => None,
+        Deed::Pick
+        | Deed::Neighbour
+        | Deed::Talk
+        | Deed::Ride
+        | Deed::Rent
+        | Deed::Statue
+        | Deed::Dismantle => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
 }
@@ -335,7 +341,10 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Plucked(_, Some(count)) => format!("Новый цветок в гербарии: {count} из 8"),
         Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
         Reply::Tied(false) => "Цветок с раздатчика снят".into(),
-        Reply::Fused(_) => blast::lit(),
+        Reply::Fused(cell) => {
+            let charge = world.building_at(cell).and_then(|i| world.charge_at(i));
+            charge.map(blast::lit).unwrap_or_default()
+        }
         Reply::Snuffed(_) => blast::SNUFFED.into(),
         Reply::Unsafe(haven) => blast::refusal(haven).into(),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {
@@ -357,7 +366,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Statue(i, outcome) => world.statue_words(i, outcome),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
-        Reply::Read(..) | Reply::Rang => String::new(),
+        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

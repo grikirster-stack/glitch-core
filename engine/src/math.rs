@@ -210,12 +210,71 @@ pub fn sqrt(x: f64) -> f64 {
     rounded as f64 * f64::from_bits(((1023 + half - FRACTION as i32) as u64) << FRACTION)
 }
 
-/// Синус с ответами `sin()` из Godot.
+/// Синус. Последний бит может не совпасть с `sin()` из Godot, до него считает `fine_sin`.
 pub fn sin(angle: f64) -> f64 {
     if angle < 0. {
         -wave(-angle)
     } else {
         wave(angle)
+    }
+}
+
+/// Синус угла от нуля до π с ответами `sin()` из Godot. Он медленнее обычного и нужен там, где
+/// последний бит решает, наберётся ли целое.
+pub fn fine_sin(angle: f64) -> f64 {
+    let x = if angle > FRAC_PI_2 {
+        Fine::sum(PI - angle, PI_TAIL)
+    } else {
+        Fine(angle, 0.)
+    };
+    let square = x * x;
+    let mut sum = Fine(1., 0.);
+    for n in (1..=12).rev() {
+        let Fine(whole, rest) = square * sum / f64::from(2 * n * (2 * n + 1));
+        let Fine(one, left) = Fine::sum(1., -whole);
+        sum = Fine(one, left - rest);
+    }
+    (x * sum).0
+}
+
+/// Хвост числа π, который не поместился в f64.
+pub(crate) const PI_TAIL: f64 = 1.224_646_799_147_353_2e-16;
+
+/// Число из двух слагаемых: второе — то, что не поместилось в первое.
+#[derive(Clone, Copy)]
+struct Fine(f64, f64);
+
+impl Fine {
+    fn sum(a: f64, b: f64) -> Self {
+        let whole = a + b;
+        let part = whole - a;
+        Self(whole, (a - (whole - part)) + (b - part))
+    }
+}
+
+impl Mul for Fine {
+    type Output = Self;
+
+    fn mul(self, by: Self) -> Self {
+        // Половины мантисс перемножаются без округления.
+        let halves = |x: f64| {
+            let top = f64::from_bits(x.to_bits() & !0x07FF_FFFF);
+            (top, x - top)
+        };
+        let ((a, b), (c, d)) = (halves(self.0), halves(by.0));
+        let whole = self.0 * by.0;
+        let rest = (a * c - whole) + a * d + b * c + b * d;
+        Self::sum(whole, rest + (self.0 * by.1 + self.1 * by.0))
+    }
+}
+
+impl Div<f64> for Fine {
+    type Output = Self;
+
+    fn div(self, by: f64) -> Self {
+        let whole = self.0 / by;
+        let Self(back, rest) = Self(whole, 0.) * Self(by, 0.);
+        Self::sum(whole, (self.0 - back - rest + self.1) / by)
     }
 }
 
@@ -302,7 +361,13 @@ pub fn exp(x: f64) -> f64 {
     sum * f64::from_bits(((1023 + k) as u64) << 52)
 }
 
-/// Плавная ступень от нуля до единицы, `smoothstep` шейдеров.
+/// Плавная ступень от нуля до единицы, `smoothstep` из GDScript.
+pub fn smoothstep(from: f64, to: f64, value: f64) -> f64 {
+    let share = ((value - from) / (to - from)).clamp(0., 1.);
+    share * share * (3. - 2. * share)
+}
+
+/// То же для шейдеров.
 pub fn smooth(from: f32, to: f32, value: f32) -> f32 {
     let share = ((value - from) / (to - from)).clamp(0., 1.);
     share * share * (3. - 2. * share)
@@ -379,6 +444,28 @@ mod tests {
             [0., FRAC_PI_2, 0.]
         );
         assert_eq!(atan2(0., -1.), PI);
+    }
+
+    /// Биты посчитал сам Godot. Обычный синус на половине этих углов промахивается.
+    #[test]
+    fn fine_sine_matches_godot_to_the_last_bit() {
+        let godot = [
+            (1, 6, 0x3fdf_ffff_ffff_ffff),
+            (2, 6, 0x3feb_b67a_e858_4caa),
+            (3, 6, 0x3ff0_0000_0000_0000),
+            (4, 6, 0x3feb_b67a_e858_4cab),
+            (5, 6, 0x3fdf_ffff_ffff_ffff),
+            (7, 37, 0x3fe1_eb50_3e21_7547),
+            (9, 37, 0x3fe6_245c_fba2_df8f),
+            (14, 37, 0x3fed_b144_5451_c8c7),
+            (19, 37, 0x3fef_f89e_652a_20e7),
+            (21, 37, 0x3fef_4821_ecaa_0a78),
+            (34, 37, 0x3fd0_2068_973d_5994),
+        ];
+        for (part, whole, bits) in godot {
+            let angle = PI * f64::from(part) / f64::from(whole);
+            assert_eq!(fine_sin(angle).to_bits(), bits, "π · {part} / {whole}");
+        }
     }
 
     #[test]

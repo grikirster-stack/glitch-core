@@ -2,8 +2,8 @@
 //! маяка, крошка (scripts/ui/world_fx.gd) и дым ниндзя (`CatMob.Puff`). Здесь же решётки
 //! вентиляций и купол голубого маяка.
 //!
-//! Атомный гриб и пар над остывшей лавой придут со своими системами. Столб над Радужным ядром и след
-//! кота — в [`rainbow`].
+//! Атомный гриб — в [`mushroom`](crate::mushroom), столб над Радужным ядром и след кота — в [`rainbow`].
+//! Пар над остывшей лавой придёт со своей системой.
 
 use crate::{
     art::{
@@ -14,7 +14,7 @@ use crate::{
     body::{cell_of, center, TILE},
     canvas::{Canvas, Rect},
     catalog::{
-        balance::{PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
+        balance::{DYNAMITE_RADIUS, PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
         Form, Machine, Rgba,
     },
     drops, flask,
@@ -46,9 +46,11 @@ const RING: f64 = 0.7;
 const BOLT: f64 = 0.14;
 const CLOUD: f64 = 0.55;
 const BLAST: f64 = 0.55;
-/// Взрыв бросает столько искр и пускает столько клубов дыма.
-const BURST: usize = 18;
-const SMOKE: usize = 5;
+/// Взрыв бросает столько искр и пускает столько клубов дыма. У атомной бомбы их больше, и летят они от
+/// середины воронки, а не со всей волны.
+const BURST: [usize; 2] = [18, 40];
+const SMOKE: [usize; 2] = [5, 9];
+const MIDDLE: f64 = 160.;
 /// Вентиляция перед выходом тени пускает клуб раз в столько секунд, а в сумерках — реже.
 const PUFF_GAP: f64 = 0.07;
 const DUSK_GAP: f64 = 0.45;
@@ -269,18 +271,24 @@ impl Sparks {
         push(&mut self.clouds, CLOUDS, (at, 0.));
     }
 
-    /// Взрыв с таким кругом: волна, искры и дым.
-    pub fn blast(&mut self, at: Vec2, radius: f64) {
-        let blast = Mark {
-            shape: (at, radius),
-            color: FRONT,
-            age: 0.,
+    /// Взрыв с таким кругом: искры, дым и волна. Волну атомной бомбы рисует [`Mushroom`].
+    pub fn blast(&mut self, at: Vec2, radius: f64, is_atomic: bool) {
+        let radius = if is_atomic {
+            radius.min(MIDDLE)
+        } else {
+            let blast = Mark {
+                shape: (at, radius),
+                color: FRONT,
+                age: 0.,
+            };
+            push(&mut self.blasts, BLASTS, blast);
+            radius
         };
-        push(&mut self.blasts, BLASTS, blast);
-        for i in 0..BURST {
+        let burst = BURST[usize::from(is_atomic)];
+        for i in 0..burst {
             let mut dice = |from, to| self.dice.between(from, to);
             // `Vector2.from_angle` берёт угол в f32.
-            let turn = (TAU * i as f64 / BURST as f64 + dice(-0.2, 0.2)) as f32;
+            let turn = (TAU * i as f64 / burst as f64 + dice(-0.2, 0.2)) as f32;
             let turn = f64::from(turn);
             let way = Vec2::new(cos(turn), sin(turn)) * radius;
             let chip = Chip {
@@ -292,9 +300,10 @@ impl Sparks {
             };
             push(&mut self.chips, CHIPS, chip);
         }
-        for _ in 0..SMOKE {
+        let rise = if is_atomic { -0.2 } else { -0.5 };
+        for _ in 0..SMOKE[usize::from(is_atomic)] {
             let mut dice = |from, to| self.dice.between(from, to);
-            let aside = Vec2::new(dice(-0.6, 0.6), dice(-0.5, 0.1)) * radius;
+            let aside = Vec2::new(dice(-0.6, 0.6), dice(rise, 0.1)) * radius;
             self.puff(at + aside, 1.);
         }
     }
@@ -496,7 +505,8 @@ impl Sparks {
             }
             Omen::Blare { at } => self.ring(at, BLARE),
             Omen::Blast { cell, radius } => {
-                self.blast(middle(cell), (f64::from(radius) + 0.5) * TILE);
+                let is_atomic = radius > DYNAMITE_RADIUS;
+                self.blast(middle(cell), (f64::from(radius) + 0.5) * TILE, is_atomic);
             }
             Omen::Dug { cell, tile } => self.chip(cell, world.catalog.tile(tile).color),
             Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),

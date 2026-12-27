@@ -16,7 +16,9 @@ const PICTURE := 1
 const LINE := 2
 const CIRCLE := 3
 const TRIANGLE := 4
-const CONE := 5
+const BLOB := 5
+const TURNED := 6
+const CONE := 7
 
 var out := StreamPeerBuffer.new()
 var _commands := StreamPeerBuffer.new()
@@ -153,6 +155,15 @@ func draw_texture(texture: Texture2D, position: Vector2, modulate := Color.WHITE
 
 
 func draw_texture_rect_region(texture: Texture2D, rect: Rect2, src_rect: Rect2, modulate := Color.WHITE) -> void:
+	if _turn != Transform2D.IDENTITY:
+		_commands.put_u8(TURNED)
+		_commands.put_u16(_number(texture))
+		for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+			_point(_turn * corner)
+		_rect(src_rect)
+		_color(modulate)
+		_count += 1
+		return
 	_commands.put_u8(PICTURE)
 	_commands.put_u16(_number(texture))
 	_rect(_moved(rect))
@@ -243,6 +254,16 @@ func _triangle(corners: Array, color: Color) -> void:
 	_commands.put_u8(TRIANGLE)
 	for corner: Vector2 in corners:
 		_point(_turn * (_origin + corner * _zoom))
+	_color(color)
+	_count += 1
+
+
+## Многоугольник любой формы одним контуром. В игре такого нет, там это веер треугольников.
+func draw_blob(points: PackedVector2Array, color: Color) -> void:
+	_commands.put_u8(BLOB)
+	_commands.put_u16(points.size())
+	for point in points:
+		_point(_turn * point)
 	_color(color)
 	_count += 1
 

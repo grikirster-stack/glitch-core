@@ -146,6 +146,10 @@ impl GameWorld {
         let city = if land.city.is_some() { CITY_LAYOUT } else { 0 };
         let queue = self.cells.water_queue().iter().map(|&i| i as i32);
         let surface = land.surface.iter().map(|&row| row.into());
+        // Срез неба: столбцы, где стена начинается ниже земли.
+        let cut = self.walls.iter().zip(&land.surface).enumerate();
+        let cut = cut.filter(|(_, (wall, surface))| wall > surface);
+        let cut = cut.flat_map(|(x, (&wall, _))| [x as i32, wall.into()]);
         let chapters = land.chapters.iter();
         let chapters = chapters.map(|&(cell, chapter)| (cell.into(), chapter.into()));
         let chapters = chapters.collect();
@@ -162,6 +166,7 @@ impl GameWorld {
         file.set("explored", &*self.explored);
         file.set("sheath", self.save_backs());
         file.set("surface", surface.collect::<Vec<i32>>());
+        file.set("sky_cut", cut.collect::<Vec<i32>>());
         file.set("terminals", list(land.terminals.iter().map(|t| t.cell)));
         file.set(
             "terminal_chapters",
