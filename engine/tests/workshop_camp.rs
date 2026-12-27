@@ -75,7 +75,12 @@ fn a_replacement_chest_blocks_the_whole_undo_without_entering_redo() {
         .as_ref()
         .unwrap()
         .slots;
-    let term = *w.land.terminals.iter().find(|t| t.chapter == Some(1)).unwrap();
+    let term = *w
+        .land
+        .terminals
+        .iter()
+        .find(|t| t.chapter == Some(1))
+        .unwrap();
     for cell in [at, term.cell] {
         h.stroke_to(&mut w, &tools, cell, true, true);
     }
@@ -113,7 +118,12 @@ fn a_replacement_chest_blocks_the_whole_undo_without_entering_redo() {
 fn redo_captures_the_changed_inventory_alongside_the_terminal() {
     let (mut w, tools, mut h) = workshop();
     let at = w.camp_chest().unwrap();
-    let term = *w.land.terminals.iter().find(|t| t.chapter == Some(1)).unwrap();
+    let term = *w
+        .land
+        .terminals
+        .iter()
+        .find(|t| t.chapter == Some(1))
+        .unwrap();
     let slots = |w: &GameWorld| {
         let b = &w.buildings[w.building_at(at).unwrap()];
         assert!(b.permanent);
