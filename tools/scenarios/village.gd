@@ -106,7 +106,9 @@ func run() -> void:
 		player.global_position = smith_home.door_pos() + Vector2(0.0, 5.0)
 		player.vel = Vector2.ZERO
 		await wait(0.3)
-		ok("у двери подсказка — в гости", UI.hud.hint_text == HUD.HINT_HOUSE_IN % Village.npc_name(SMITH),
+		# В Снегу у кузнеца лавка (HouseInterior.HOME_SHOPS): подсказка говорит и о ней.
+		var visit: String = HUD.HINT_HOUSE_SHOP if HouseInterior.home_shop(smith_home) != "" else HUD.HINT_HOUSE_IN
+		ok("у двери подсказка — в гости", UI.hud.hint_text == visit % Village.npc_name(SMITH),
 				"«%s»" % UI.hud.hint_text)
 		await _press_e()
 		var it: HouseInterior = smith_home.interior
@@ -404,9 +406,13 @@ func _check_looks(street: Array) -> void:
 		woods[(vh.pal["wall"] as Color).to_html(false)] = true
 		roofs[(vh.pal["roof"] as Color).to_html(false)] = true
 		trims[vh.trim().to_html(false)] = true
-	ok("срубы улицы: у каждого свои брёвна, своя крыша и своя краска наличников",
-			cabins == 4 and woods.size() == cabins and roofs.size() == cabins and trims.size() == cabins,
-			"срубов %d: брёвен %d, крыш %d, красок %d" % [cabins, woods.size(), roofs.size(), trims.size()])
+	# В грибном, адском и костяном краю срубов нет; сам генератор проверяем на домах Мурграда.
+	var here: String = Village.biome
+	if here in VillageHouse.CABIN_BIOMES:
+		ok("срубы улицы: у каждого свои брёвна, своя крыша и своя краска наличников",
+				cabins == 4 and woods.size() == cabins and roofs.size() == cabins and trims.size() == cabins,
+				"срубов %d: брёвен %d, крыш %d, красок %d" % [cabins, woods.size(), roofs.size(), trims.size()])
+	Village.biome = Biomes.MEADOW
 	# Генератор: сто сидов на каждую профессию-сруб.
 	var lines: Dictionary = {}
 	var same_again: bool = true
@@ -480,3 +486,4 @@ func _check_looks(street: Array) -> void:
 	plain.free()
 	Village.biome = was
 	ok("облик: в грибном лесу срубов нет — наряд не трогает чужие дома", untouched)
+	Village.biome = here
