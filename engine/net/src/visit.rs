@@ -130,7 +130,7 @@ impl Visit {
         match self.stage {
             Stage::Over(_) => return,
             Stage::Knocking => {
-                if self.silence % KNOCK == 0 {
+                if self.silence.is_multiple_of(KNOCK) {
                     let (session, build) = (self.session, BUILD);
                     self.post.send(self.host, &Packet::Knock { session, build });
                 }
@@ -238,11 +238,11 @@ impl Visit {
         1 + match left {
             40.. => 7,
             6.. => 1,
-            _ => self.cushion.is_fat(left).into(),
+            _ => self.cushion.spare(left),
         }
     }
 
-    pub fn next(&mut self) -> Option<Next> {
+    pub fn due(&mut self) -> Option<Next> {
         if matches!(self.line.front()?, Arrival::Turn(_)) && self.due == 0 {
             return None;
         }
@@ -268,7 +268,7 @@ impl Visit {
         let eaten = seat.and_then(|seat| eaten.get(seat)).copied();
         let eaten = usize::try_from(eaten.unwrap_or(0)).unwrap_or(usize::MAX);
         self.ahead.drain(..eaten.min(self.ahead.len()));
-        if self.turn % CHECK == 0 {
+        if self.turn.is_multiple_of(CHECK) {
             world.share_turn();
             let check = (self.turn, world.digest());
             self.pipe.tell(kind::DIGEST, &write(&check));

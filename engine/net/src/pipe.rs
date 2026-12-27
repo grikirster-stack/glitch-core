@@ -70,7 +70,7 @@ impl Pipe {
     /// по нему видно, что связь есть.
     pub fn step(&mut self, mut post: impl FnMut(u64, u64, &[u8])) {
         self.tick = self.tick.wrapping_add(1);
-        let due = self.tick % PACE == 0;
+        let due = self.tick.is_multiple_of(PACE);
         let end = self.known + self.out.len() as u64;
         if self.out.len() <= PIECE {
             if due {
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn a_whole_world_fits_through_in_a_second() {
-        let world: Vec<u8> = (0..110_000_u32).map(|i| (i * i >> 7) as u8).collect();
+        let world: Vec<u8> = (0..110_000_u64).map(|i| ((i * i) >> 7) as u8).collect();
         for (loss, limit) in [(0, 60), (5, 180)] {
             let mut came = None;
             talk(loss, 400, |tick, [host, guest]| {

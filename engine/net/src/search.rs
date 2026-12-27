@@ -49,7 +49,7 @@ impl Search {
     /// Прошёл шаг.
     pub fn step(&mut self) {
         // Первый вопрос мог потеряться, поэтому второй идёт скоро.
-        if self.tick % AGAIN == 0 || self.tick == SECOND / 2 {
+        if self.tick.is_multiple_of(AGAIN) || self.tick == SECOND / 2 {
             for &target in &self.targets {
                 for port in PORT..PORT + PORTS {
                     self.post.send((target, port).into(), &Packet::Ask);

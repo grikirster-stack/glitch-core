@@ -98,7 +98,9 @@ impl Wire for End {
         let everyone = to.ip() == IpAddr::V4(Ipv4Addr::BROADCAST);
         let all = sky.boxes.keys().copied();
         let fits = |&at: &SocketAddr| at != self.own && at.port() == to.port();
-        let targets: Vec<_> = all.filter(|at| fits(at) && (everyone || *at == to)).collect();
+        let targets: Vec<_> = all
+            .filter(|at| fits(at) && (everyone || *at == to))
+            .collect();
         for to in targets {
             let is_lost = sky.roll(100) < sky.air.loss;
             let land = sky.tick + sky.air.delay + {

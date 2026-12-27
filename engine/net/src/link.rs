@@ -27,14 +27,14 @@ impl Link {
     }
 
     /// Что пора сыграть на этом шаге. Спрашивают, пока отвечает.
-    pub fn next(&mut self) -> Option<Next> {
+    pub fn due(&mut self) -> Option<Next> {
         match self {
-            Self::Host(host) => host.next(),
-            Self::Visit(visit) => visit.next(),
+            Self::Host(host) => host.due(),
+            Self::Visit(visit) => visit.due(),
         }
     }
 
-    /// Мир сделал то, что велел [`Link::next`].
+    /// Мир сделал то, что велел [`Link::due`].
     pub fn played(&mut self, world: &mut GameWorld) {
         match self {
             Self::Host(host) => host.played(world),

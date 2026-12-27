@@ -140,16 +140,22 @@ impl GameWorld {
             Command::BuyCargo(item) => Outcome::Store(self.buy_cargo(item)),
             Command::BuildRocket => Outcome::Store(self.build_rocket()),
             Command::ChooseOrder { chest, row, item } => {
-                self.ask_place(chest, |world, i| world.choose_order(i, row, item))
+                let order = self.order_box(chest, row);
+                let said = order.map(|i| self.choose_order(i, row, item));
+                Outcome::Words(said.unwrap_or_default())
             }
             Command::StepOrder { chest, row, more } => {
-                self.ask_place(chest, |world, i| world.step_order(i, row, more))
+                let order = self.order_box(chest, row);
+                let said = order.map(|i| self.step_order(i, row, more));
+                Outcome::Words(said.unwrap_or_default())
             }
             Command::ChooseSample { place, item } => {
-                self.ask_place(place, |world, i| world.choose_sample(i, item))
+                let place = self.workplace_at(place);
+                let said = place.map(|i| self.choose_sample(i, item));
+                Outcome::Words(said.unwrap_or_default())
             }
             Command::Greet(place) => {
-                if let Some(i) = self.building_at(place) {
+                if let Some(i) = self.workplace_at(place) {
                     self.greet(i);
                 }
                 Outcome::Done
@@ -169,9 +175,17 @@ impl GameWorld {
         }
     }
 
-    /// Спросить постройку в клетке, если она ещё стоит.
-    fn ask_place(&mut self, at: Cell, ask: impl FnOnce(&mut Self, usize) -> String) -> Outcome {
-        let place = self.building_at(at);
-        Outcome::Words(place.map_or_else(String::new, |i| ask(self, i)))
+    // Пока команда шла, постройку могли сменить. А по сети бывает и команда, какой окно не пошлёт.
+
+    /// Ящик заказа в клетке, если такая строка в нём есть.
+    fn order_box(&self, at: Cell, row: usize) -> Option<usize> {
+        let orders = |i: usize| self.buildings[i].orders();
+        let i = self.building_at(at)?;
+        (row < orders(i)?.rows.len()).then_some(i)
+    }
+
+    fn workplace_at(&self, at: Cell) -> Option<usize> {
+        self.building_at(at)
+            .filter(|&i| self.workplace(i).is_some())
     }
 }

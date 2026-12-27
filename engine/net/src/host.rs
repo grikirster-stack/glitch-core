@@ -88,7 +88,7 @@ impl Friend {
         let left = self.waiting.len();
         let extra = match left {
             PILE.. => left - 2,
-            _ => self.cushion.is_fat(left).into(),
+            _ => self.cushion.spare(left),
         };
         self.last = press;
         for next in self.waiting.drain(..extra) {
@@ -343,7 +343,7 @@ impl Host {
         self.ready = Some(turn);
     }
 
-    pub fn next(&mut self) -> Option<Next> {
+    pub fn due(&mut self) -> Option<Next> {
         self.ready.take().map(Next::Turn)
     }
 
@@ -367,7 +367,7 @@ impl Host {
                 friend.pipe.tell(kind::WORLD, &body);
             }
         }
-        if self.turn % CHECK == 0 && !self.friends.is_empty() {
+        if self.turn.is_multiple_of(CHECK) && !self.friends.is_empty() {
             world.share_turn();
             self.checks.push_back((self.turn, world.digest()));
             if self.checks.len() > 4 {

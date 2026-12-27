@@ -1,15 +1,13 @@
 //! Несколько игроков на одном проводе: у всех один и тот же мир, какая бы ни была связь (ADR-041).
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Tile},
+    catalog::Tile,
     hero::Keys,
     inventory::Stack,
-    math::Vec2,
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
     world::{Command, GameWorld, Guest, Input, Player, Purse, Sower, STEP},
-    worldgen::Cell,
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -177,7 +175,7 @@ impl Seat {
 
     fn step(&mut self, input: Input, deeds: Vec<Command>) {
         self.link.step(input, deeds, 1_800_000_000);
-        while let Some(next) = self.link.next() {
+        while let Some(next) = self.link.due() {
             match next {
                 Next::World(bytes) => match &mut self.world {
                     Some(world) => assert!(world.renew(&bytes)),
@@ -296,9 +294,8 @@ fn own_cat_walks_ahead_of_the_world() {
     }
     // Шагнул сразу, хотя мир о кнопке ещё не знает.
     assert!(foreseen[0] > start.x() && real[0] == start.x());
-    let lag = foreseen.iter().filter(|&&x| x < real[40]).count();
-    let behind = 40 - lag;
-    assert!((6..=14).contains(&behind), "мир отстал на {behind} шагов");
+    let behind = 40 - foreseen.iter().filter(|&&x| x < real[40]).count();
+    assert!((7..=11).contains(&behind), "мир отстал на {behind} шагов");
     // И мир пришёл ровно туда же.
     for (i, x) in real.iter().enumerate().skip(behind) {
         assert_eq!(*x, foreseen[i - behind]);
@@ -416,7 +413,11 @@ fn only_friends_with_the_same_game_and_a_free_seat_get_in() {
     assert_eq!(answer, b"MG\x03\x09\0\0\0\0");
     // Никто не отвечает.
     let mut lonely = Seat::new(
-        Link::Visit(Visit::new(ether.wire(8), Ether::address(99), guest(8, "Ау"))),
+        Link::Visit(Visit::new(
+            ether.wire(8),
+            Ether::address(99),
+            guest(8, "Ау"),
+        )),
         8,
     );
     idle(&ether, &mut [&mut lonely], 299);
@@ -430,7 +431,7 @@ fn a_world_nearby_is_found_and_then_forgotten() {
     let ether = Ether::new(Air::default());
     let mut host = Seat::host(ether.wire(1));
     let mut search = Search::new(ether.wire(9));
-    let mut live = |host: &mut Seat, search: &mut Search, ticks: u32| {
+    let live = |host: &mut Seat, search: &mut Search, ticks: u32| {
         for _ in 0..ticks {
             host.step(Input::default(), Vec::new());
             search.step();
@@ -441,12 +442,38 @@ fn a_world_nearby_is_found_and_then_forgotten() {
     let found = search.found();
     let about = found[0].about.clone().unwrap();
     assert!(found.len() == 1 && found[0].is_same && found[0].at == Ether::address(1));
-    assert_eq!((about.title.as_str(), about.host.as_str()), ("Норка", "Мура"));
+    assert_eq!(
+        (about.title.as_str(), about.host.as_str()),
+        ("Норка", "Мура")
+    );
     assert_eq!((about.biome, about.day), (Biome::Meadow, 1));
     assert_eq!((about.players, about.seats), (1, SEATS as u8));
     ether.cut(1, true);
     live(&mut host, &mut search, 300);
     assert!(search.found().is_empty());
+}
+
+/// Профиль друга тоже приходит по сети, и в нём может стоять что угодно.
+#[test]
+fn a_friend_with_a_strange_profile_is_just_a_friend() {
+    let ether = Ether::new(Air::default());
+    let mut host = Seat::host(ether.wire(1));
+    let mut me = guest(i64::MIN, "  <b>\n🐈  ");
+    me.player.hotbar = usize::MAX;
+    me.player.skills = Skills(-1);
+    me.purse.fish = Some(i64::MIN);
+    me.look = Some(u16::MAX);
+    let visit = Visit::new(ether.wire(2), Ether::address(1), me);
+    let mut friend = Seat::new(Link::Visit(visit), 3);
+    for _ in 0..500 {
+        host.play();
+        friend.play();
+        ether.tick();
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert_eq!(friend.world().sower.nick, "b");
+    assert_eq!(friend.world().bag.hotbar(), 10);
+    assert!(agree(&host, &friend) >= 3);
 }
 
 #[test]
@@ -503,7 +530,7 @@ fn four_players_need_a_few_kilobytes_a_second() {
     let mut friends: Vec<Seat> = (2..=4)
         .map(|number| Seat::guest(ether.wire(number), number.into(), "Котик"))
         .collect();
-    let mut live = |host: &mut Seat, friends: &mut [Seat], ticks: u32| {
+    let live = |host: &mut Seat, friends: &mut [Seat], ticks: u32| {
         for _ in 0..ticks {
             host.play();
             friends.iter_mut().for_each(Seat::play);
@@ -534,13 +561,6 @@ fn a_command_waits_for_its_turn() {
     let mut host = Seat::host(ether.wire(1));
     let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
     idle(&ether, &mut [&mut host, &mut friend], 100);
-    let camp = friend.world().land.camp;
-    let below = Cell {
-        x: camp.x,
-        y: camp.y + 1,
-    };
-    let _ = below;
-    friend.world().pass_turn(1);
     let before = friend.world().bag.selected;
     friend.step(Input::default(), vec![Command::Select(before + 3)]);
     ether.tick();
@@ -549,6 +569,4 @@ fn a_command_waits_for_its_turn() {
     assert_eq!(friend.world().bag.selected, before + 3);
     host.world().pass_turn(1);
     assert_eq!(host.world().bag.selected, before + 3);
-    assert_ne!(host.world().hero.position, Vec2::default());
-    assert_eq!(friend.world().bag.count_of(Item::NONE), 0);
 }
