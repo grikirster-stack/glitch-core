@@ -134,7 +134,7 @@ impl GameWorld {
         if kind == Kind::Statue {
             let left = self.hero.position.x() < center((cell.x, cell.y)).x();
             own.push(("dir", Variant::Int(if left { 2 } else { 0 })));
-            own.push(("look", self.statue_look.into()));
+            own.push(("look", self.statue_look.unwrap_or(0x0240).into()));
         }
         let record = match kind {
             Kind::RainbowCore => rainbow::record(cell),
