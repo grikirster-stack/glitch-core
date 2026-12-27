@@ -153,7 +153,13 @@ fn main() {
                     let taken = bag.slots[slot].take(stack.count);
                     assert_eq!(taken, stack, "из рюкзака");
                     drops.throw(&hero, stack);
-                    assert_eq!(drops.list.last(), Some(&drop), "бросок");
+                    // Номер вещи свой у каждого мира, его бросок ещё не знает.
+                    let flight = |drop: &Drop| {
+                        let place = (drop.position, drop.velocity, drop.keeps, drop.thrown);
+                        (drop.stack, place, drop.age, drop.delay)
+                    };
+                    let thrown = drops.list.last().map(flight);
+                    assert_eq!(thrown, Some(flight(&drop)), "бросок");
                     *done.entry("брошено").or_default() += 1;
                 } else {
                     drops.restore(drop);
