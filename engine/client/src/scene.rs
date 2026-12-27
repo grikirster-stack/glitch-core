@@ -226,6 +226,7 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    petals: Vec<mur_glitch_core::flora::Petals>,
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
@@ -340,6 +341,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            petals: Vec::new(),
             indoors: None,
             space: Stars::default(),
             steam: Steam::new(0),
