@@ -147,6 +147,7 @@ impl GameWorld {
         }
         let struck = spent % STRIKE < STEP;
         if struck {
+            plant.strikes = plant.strikes.wrapping_add(1);
             plant.shake = SWAY;
         }
         let done = spent >= need;

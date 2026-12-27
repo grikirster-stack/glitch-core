@@ -115,19 +115,41 @@ impl Tree {
     ];
 
     pub(super) fn of(plant: &Plant) -> Self {
-        let pick = |kinds: &[Self]| kinds[plant.number % kinds.len()];
-        match plant.kind {
+        Self::variant(plant.kind, plant.number, plant.biome)
+    }
+
+    pub(super) fn variant(kind: PlantKind, number: usize, biome: Biome) -> Self {
+        let pick = |kinds: &[Self]| kinds[number % kinds.len()];
+        match kind {
             PlantKind::Sakura => pick(&[Self::Sakura, Self::Sakura, Self::SakuraWind]),
             PlantKind::Apple => pick(&[Self::Apple, Self::AppleAutumn]),
             PlantKind::Mushroom => {
                 pick(&[Self::MushroomRed, Self::MushroomViolet, Self::MushroomAmber])
             }
-            PlantKind::Spruce if plant.biome == Biome::Forest => {
+            PlantKind::Spruce if biome == Biome::Forest => {
                 pick(&[Self::Fir, Self::FirTall, Self::FirLow])
             }
             PlantKind::Spruce => Self::Spruce,
             _ => Self::Rubber,
         }
+    }
+
+    /// У ели с ДНК по-прежнему осыпается снег или хвоя.
+    pub(super) fn petal(self, dna: i64, k: usize) -> Rgba {
+        use Tree::*;
+        let tones = match self {
+            Spruce => SNOW,
+            Fir | FirTall | FirLow => FIR,
+            _ if dna != 0 => return dna::petals(dna)[k % 6],
+            MushroomRed | MushroomViolet | MushroomAmber => {
+                return Rgba::opaque(if k % 3 == 0 { 0x7FE6D2 } else { 0xE6D6FF });
+            }
+            AppleAutumn => AUTUMN,
+            Apple => GREEN,
+            Rubber => RUBBER,
+            Sakura | SakuraWind => PINK,
+        };
+        tones[1 + k % 3]
     }
 
     pub(super) fn paint(self, dna: i64) -> Wood {
@@ -321,6 +343,7 @@ impl Tree {
         Wood {
             trunk: Rc::new(trunk),
             crown: Rc::new(crown),
+            middle,
             fruit: middle.offset(0., fruit),
         }
     }
