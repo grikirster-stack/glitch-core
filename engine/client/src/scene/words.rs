@@ -14,6 +14,7 @@ pub(super) mod wings;
 
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
+    body::center,
     catalog::{
         balance::{BLINK_TICKS, DELAY_TICKS, LIGHT_BUD_PETALS, LOGIC_HZ},
         Item, Machine,
@@ -29,9 +30,7 @@ use mur_glitch_core::{
 /// Садовница подарила росток света.
 const LIGHT_BUD: &str =
     "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок";
-/// Первое задание в этом мире выполнено.
 pub(super) const FAR_DOOR: &str = "Подойди к двери — и войдёшь";
-pub(super) const WELCOMED: &str = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка";
 
 /// Тень гонится за котиком: чем отбиться.
 pub(super) fn warning(touch: bool) -> &'static str {
@@ -261,10 +260,16 @@ pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
     (world.buildings[i].kind == Machine::Cart && is_free).then_some("ПКМ - повернуть")
 }
 
+/// Видно ли постройку отсюда. Когда играют вместе, строка о чужом станке за тридевять земель ни к чему.
+fn is_near(world: &GameWorld, Cell { x, y }: Cell) -> bool {
+    const REACH: f64 = 640.;
+    world.players() == 1 || center((x, y)).distance_to(world.hero.position) <= REACH
+}
+
 /// Что постройка сделала сама.
 pub(super) fn event(world: &GameWorld, event: FarmEvent) -> Option<String> {
     match event {
-        FarmEvent::Press(_, state) => Some(farm::pressed(state).into()),
+        FarmEvent::Press(cell, state) => is_near(world, cell).then(|| farm::pressed(state).into()),
         FarmEvent::Salute(_) => None,
         FarmEvent::Brewed(brewed) => kitchen::brewed(world, brewed),
     }

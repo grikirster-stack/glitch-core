@@ -30,7 +30,7 @@ impl GameWorld {
         }
         self.spend_placed();
         if self.hero.turn_bird(FEATHER_TIME) {
-            self.ear.hear_wings(false);
+            self.hear_wings(false);
         }
         self.hero.feats.plume = Some(Plume::Waved);
         self.note_bird();
@@ -57,15 +57,14 @@ impl GameWorld {
         }
     }
 
-    pub(super) fn feathers(&self) -> u32 {
-        self.bag.count_of(Item::FEATHER)
-    }
-
     /// Перьев набралась дюжина: из них можно сшить элитры. Говорим раз на набор и тому, у кого элитр
-    /// нет. `before` — сколько перьев было до этой находки.
-    pub(super) fn count_feathers(&mut self, before: u32) {
+    /// нет.
+    pub(super) fn count_feathers(&mut self) {
         let dozen = ELYTRA_FEATHERS as u32;
-        let gathered = before < dozen && self.feathers() >= dozen;
+        let found = self.picked().filter(|stack| stack.item == Item::FEATHER);
+        let found: u32 = found.map(|stack| stack.count).sum();
+        let feathers = self.bag.count_of(Item::FEATHER);
+        let gathered = feathers >= dozen && feathers - found < dozen;
         if gathered && !self.has_wings() && !self.is_workshop() {
             let words = "Дюжина перьев! Из них можно сшить элитры — открой рюкзак, рецепт уже там.";
             self.said.push(words.into());

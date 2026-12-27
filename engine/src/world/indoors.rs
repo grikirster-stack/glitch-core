@@ -53,6 +53,20 @@ impl Visit {
             pages: 0,
         }
     }
+
+    pub fn room(&self) -> &Room {
+        &self.room
+    }
+
+    /// Номер дома. `None` — это кабина котолёта.
+    pub fn house(&self) -> Option<usize> {
+        self.house
+    }
+
+    /// Друг в той же комнате.
+    pub fn is_shared(&self, other: Option<&Self>) -> bool {
+        other.is_some_and(|other| other.house == self.house)
+    }
 }
 
 impl GameWorld {
@@ -69,11 +83,6 @@ impl GameWorld {
     /// Сам этот дом.
     pub fn visited(&self) -> Option<&House> {
         Some(&self.land.houses[self.guest_of()?].house)
-    }
-
-    /// Он в кабине котолёта.
-    pub(super) fn is_aboard(&self) -> bool {
-        self.hero.indoors && self.guest_of().is_none()
     }
 
     /// Что показывают приборы кабины.
@@ -207,7 +216,11 @@ impl GameWorld {
 
     /// Крыльцо того дома или котолёта, в котором котик в гостях.
     pub(super) fn porch(&self) -> Option<Vec2> {
-        match self.visit.as_ref()?.house {
+        self.porch_of(self.visit.as_ref()?)
+    }
+
+    pub(super) fn porch_of(&self, visit: &Visit) -> Option<Vec2> {
+        match visit.house {
             Some(house) => Some(self.land.houses[house].door().offset(0.0, PORCH)),
             None => self.voyage.rocket.as_ref().map(Rocket::porch),
         }

@@ -11,7 +11,7 @@ use crate::{
     sound::{Cue, Sound},
     state::State,
 };
-use alloc::{string::String, vec};
+use alloc::{string::String, vec, vec::Vec};
 
 /// Столько миллисекунд после рекорда табло мигает.
 const FRESH: i64 = 8000;
@@ -174,12 +174,14 @@ impl GameWorld {
         };
         self.note(kind, nick, number.into());
         let boards = self.buildings.iter().filter(|b| b.kind == Kind::Scoreboard);
-        let cues = boards.map(|board| Cue {
-            sound: Sound::Fanfare,
-            at: Some(center((board.cell.x, board.cell.y)).offset(0., -24.)),
-            volume: -4.,
-            pitch: 1.0.into(),
-        });
-        self.ear.cues.extend(cues);
+        let cues: Vec<Cue> = boards
+            .map(|board| Cue {
+                sound: Sound::Fanfare,
+                at: Some(center((board.cell.x, board.cell.y)).offset(0., -24.)),
+                volume: -4.,
+                pitch: 1.0.into(),
+            })
+            .collect();
+        cues.into_iter().for_each(|cue| self.ring(cue));
     }
 }

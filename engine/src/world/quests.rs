@@ -287,6 +287,9 @@ pub struct Talk {
     pub welcomed: bool,
 }
 
+/// Первое задание в этом мире выполнено. Об этом слышат все: рецепт открылся каждому.
+pub const WELCOMED: &str = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка";
+
 /// Задание звездочёта: 0 — ещё не просил, 1 — просил, 2 — замок готов.
 const ASKED: i64 = 1;
 const LOCKED: i64 = 2;
@@ -369,8 +372,12 @@ impl GameWorld {
             self.plant_garden();
         }
         let lap = level / NPCS[npc].rewards.len() as i64;
-        self.pay_quest(npc, level + 1, lap);
+        self.pay_quest(npc, level + 1, Self::quest_price(lap));
+        self.share_quest(npc, level + 1);
         let welcomed = !core::mem::replace(&mut self.team.helped_village, true);
+        if welcomed {
+            self.tell_friends(WELCOMED);
+        }
         let talk = Talk {
             npc,
             gift,

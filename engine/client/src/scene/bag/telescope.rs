@@ -685,6 +685,7 @@ mod tests {
     fn words_of_every_land_fit_beside_the_lens() {
         let mut world = launchpad().world;
         let short = [Hitch::Covered, Hitch::Dry(0, 6), Hitch::Empty(Biome::City)];
+        let short = short.map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
         for sheet in [&THUMBS, &DESK] {
             let arrows = sheet.next.0 - sheet.back.0 - sheet.back.2;
             for (here, visited) in Biome::ALL
@@ -701,9 +702,7 @@ mod tests {
                         let says = [Guide::Computer, Guide::Stargazer];
                         let says = says.map(|guide| world.guide_words(guide, chosen));
                         let answer = world.set_course(land).words(&world);
-                        let hitches = short
-                            .map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
-                        for says in says.into_iter().chain([answer]).chain(hitches) {
+                        for says in says.into_iter().chain([answer]).chain(short.clone()) {
                             let page = sheet.page(sighting.clone(), &says);
                             let end = page.call.map_or_else(
                                 || page.under + page.cargo.len() as i32 * sheet.line(),

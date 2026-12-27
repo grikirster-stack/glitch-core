@@ -25,7 +25,7 @@ use crate::{
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::Cell,
 };
-use alloc::vec::Vec;
+use alloc::{format, vec::Vec};
 use siege::SHIELD;
 
 /// Склад — сундуки не дальше стольких клеток от доски.
@@ -65,8 +65,6 @@ impl Line {
 pub enum VoyageEvent {
     /// Груз собран: пора к доске. `true` — котолёт уже стоит, его только загрузить.
     Ready(bool),
-    /// Этой вещи вместе с рюкзаком хватит, и столько строк списка теперь закрыто.
-    Enough(Item, usize),
     /// Котолёт встал на площадку.
     Built,
     /// Груз ушёл в трюм, летим в этот край.
@@ -211,10 +209,14 @@ pub struct Voyage {
     pub(super) helped: i64,
     count: f64,
     look: f64,
-    /// Для какого списка и о каких вещах уже сказано, что их хватит.
+    pub events: Vec<VoyageEvent>,
+}
+
+/// Для какого списка и о каких вещах котику уже сказали, что их хватит.
+#[derive(Clone, Debug, Default, State)]
+pub(super) struct Covered {
     list: Vec<(Item, u32)>,
     told: Vec<Item>,
-    pub events: Vec<VoyageEvent>,
 }
 
 /// Следующий край по цепочке перелётов.
@@ -250,8 +252,6 @@ impl Voyage {
             helped: 0,
             count: 0.0,
             look: 0.0,
-            list: Vec::new(),
-            told: Vec::new(),
             events: Vec::new(),
         }
     }
@@ -329,7 +329,7 @@ impl GameWorld {
         self.voyage.look -= STEP;
         if self.voyage.look <= 0.0 {
             self.voyage.look = LOOK;
-            self.cheer_cargo();
+            self.each_cat(Self::cheer_cargo);
         }
         self.voyage.count -= STEP;
         if self.voyage.count <= 0.0 {
@@ -458,23 +458,27 @@ impl GameWorld {
         }
         let list = self.voyage.cargo.iter().map(|line| (line.item, line.need));
         let list: Vec<_> = list.collect();
-        let fresh = list != self.voyage.list;
+        let fresh = list != self.covered.list;
         if fresh {
-            self.voyage.list = list;
-            self.voyage.told.clear();
+            self.covered.list = list;
+            self.covered.told.clear();
         }
         let covered = |line: &&Line| line.have + self.bag.count_of(line.item) >= line.need;
         let lines: Vec<Line> = self.voyage.cargo.iter().filter(covered).copied().collect();
         for line in &lines {
-            if self.voyage.told.contains(&line.item) {
+            if self.covered.told.contains(&line.item) {
                 continue;
             }
-            self.voyage.told.push(line.item);
+            self.covered.told.push(line.item);
             if fresh || line.short() == 0 {
                 continue;
             }
-            let event = VoyageEvent::Enough(line.item, lines.len());
-            self.voyage.events.push(event);
+            let (name, done) = (self.catalog.item_name(line.item), lines.len());
+            let words = format!(
+                "{name} — на груз хватит! Собрано {done} из {}",
+                self.voyage.cargo.len()
+            );
+            self.said.push(words);
             self.hear(Sound::Pickup, -10.0, 1.3);
         }
     }
@@ -493,10 +497,8 @@ impl GameWorld {
             ref chest,
             ..
         } = self.buildings[i];
-        let own = chest.as_ref().is_some_and(|chest| {
-            // Хозяин ноль — тот, кто играет здесь один.
-            chest.owner == Some(0) && !chest.locked
-        });
+        let own = chest.as_ref();
+        let own = own.is_some_and(|chest| chest.owner == Some(self.uid) && !chest.locked);
         let far = |board: Cell| (cell.x - board.x).abs().max((cell.y - board.y).abs()) > STORE;
         kind == Kind::Chest
             && own

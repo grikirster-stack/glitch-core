@@ -341,8 +341,9 @@ impl Bird {
         self.anchor_left -= STEP;
         if self.anchor_left <= 0.0 {
             self.anchor_left = 1.0;
-            if !world.hero.is_dead() {
-                self.anchor = world.hero.position;
+            let near = world.cat_near(self.position, |hero| !hero.is_dead());
+            if let Some(who) = near {
+                self.anchor = world.cat(who).position;
             }
         }
         for timer in [&mut self.look_left, &mut self.way.time, &mut self.shut_left] {

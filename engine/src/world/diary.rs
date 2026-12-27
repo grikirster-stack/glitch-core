@@ -153,7 +153,7 @@ impl GameWorld {
         }
     }
 
-    /// Новая страница в журнале. О сложенном письме помнит и хроника мира.
+    /// Новая страница в журнале, он у друзей общий. О сложенном письме помнит и хроника мира.
     fn read_page(&mut self, page: Page) {
         self.diary.read.push(page.number());
         let words = match page {
@@ -171,7 +171,7 @@ impl GameWorld {
                 format!("{title}: кусочек {found} из {PARTS} (J)")
             }
         };
-        self.said.push(words);
+        self.tell_all(&words);
     }
 
     /// Шкатулки теней открываются сами, едва попадут в рюкзак: внутри кристаллы и записка.
@@ -198,6 +198,8 @@ impl GameWorld {
             self.said.push(format!(
                 "Шкатулка: +{count} кристалла ({place}). Записка: «{words}»"
             ));
+            // Журнал общий, поэтому о записке слышат все.
+            self.tell_friends(&format!("Шкатулка: +{count} кристалла. Записка: «{words}»"));
             self.diary.keep(note);
         }
     }

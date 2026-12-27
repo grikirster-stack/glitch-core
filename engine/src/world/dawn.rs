@@ -10,6 +10,7 @@ use crate::{
         ORE_REGROW_SEEDS, TREE_REGROW_HERO_GAP, TREE_REGROW_PER_DAWN,
     },
     godot::{Dictionary, Variant},
+    hero::Hero,
     rng::Rng,
     state::State,
     terrain::{
@@ -100,8 +101,8 @@ pub(super) struct Regrowth {
     row: i32,
     /// Камень у жил этой руды, который никто не видит.
     pool: Vec<usize>,
-    /// Где котик был на рассвете.
-    hero: (i32, i32),
+    /// Где котики были на рассвете.
+    cats: Vec<(i32, i32)>,
     /// Рассветы, которых он не видел.
     missed: Option<Missed>,
 }
@@ -121,7 +122,7 @@ impl GameWorld {
             ore: 0,
             row: 0,
             pool: Vec::new(),
-            hero: cell_of(self.hero.position),
+            cats: self.cats().map(|hero| cell_of(hero.position)).collect(),
             missed,
         });
     }
@@ -145,20 +146,26 @@ impl GameWorld {
         ores.any(|(&(ore, _), initial)| amount(self.cells.tiles(), ore) < initial)
     }
 
-    /// Рассвет. `met` — котик дожил до него на лапах, а не проспал остаток ночи после гибели.
+    /// Рассвет. `met` — его встретили на лапах, а не проспали остаток ночи после гибели.
     pub(super) fn dawn(&mut self, met: bool) {
         self.rainbow.rest();
         let day = self.clock.day;
         self.regrow(day, None);
         self.sow_meadow(day);
-        if met && !self.hero.is_dead() {
+        if met && self.cats().any(|hero| !hero.is_dead()) {
             self.count("nights_survived", 1);
-            self.pay_dawn();
-            self.dawn_gift();
+            self.each_cat(|world| {
+                if !world.hero.is_dead() {
+                    world.pay_dawn();
+                    world.dawn_gift();
+                }
+            });
         }
         self.chronicle.close(day - 1);
-        self.said.extend(self.shop_news());
-        self.close_farm_day();
+        self.each_cat(|world| {
+            world.said.extend(world.shop_news());
+            world.close_farm_day();
+        });
     }
 
     /// Всходы на лугах. `day` — номер рассвета.
@@ -167,9 +174,10 @@ impl GameWorld {
         self.sprout_wheat(day);
     }
 
-    /// Не на глазах ли у котика этот столбец.
+    /// Не на глазах ли у котиков этот столбец.
     fn is_far(&self, x: i32) -> bool {
-        (cell_of(self.hero.position).0 - x).abs() >= TREE_REGROW_HERO_GAP
+        let far = |hero: &Hero| (cell_of(hero.position).0 - x).abs() >= TREE_REGROW_HERO_GAP;
+        self.cats().all(far)
     }
 
     fn top(&self, x: i32) -> i32 {
@@ -276,7 +284,7 @@ impl GameWorld {
                 if self.cells.tile(x, y) == STONE
                     && y - self.top(x) > ORE_REGROW_MIN_DEPTH
                     && beside.any(|(x, y)| self.cells.tile(x, y) == ore)
-                    && self.is_unseen(x, y, work.hero)
+                    && self.is_unseen(x, y, &work.cats)
                 {
                     work.pool.push(super::index(Cell { x, y }));
                 }
@@ -300,14 +308,17 @@ impl GameWorld {
             let grown = ORES.iter().zip(missed.grown);
             let grown = grown.map(|(&(ore, _), count)| (ore, count));
             let words = self.grown_ore(grown.filter(|&(_, count)| count > 0));
-            self.said.extend(words);
+            if let Some(words) = words {
+                self.tell_all(&words);
+            }
         }
     }
 
-    /// Туман, или котик на рассвете был далеко.
-    fn is_unseen(&self, x: i32, y: i32, hero: (i32, i32)) -> bool {
+    /// Туман, или все котики на рассвете были далеко.
+    fn is_unseen(&self, x: i32, y: i32, cats: &[(i32, i32)]) -> bool {
         let far = |a: i32, b: i32| (a - b).abs() >= ORE_REGROW_HERO_GAP;
-        self.explored[super::index(Cell { x, y })] == 0 || far(hero.0, x) || far(hero.1, y)
+        let is_away = |&(column, row): &(i32, i32)| far(column, x) || far(row, y);
+        self.explored[super::index(Cell { x, y })] == 0 || cats.iter().all(is_away)
     }
 
     /// Часть нехватки ложится рядом с жилами. Где жилу выбрали целиком, закладываются новые. Возвращает,
@@ -355,7 +366,7 @@ impl GameWorld {
                 continue;
             }
             let y = work.rng.int(from, H - 4);
-            if self.cells.tile(x, y) == STONE && self.is_unseen(x, y, work.hero) {
+            if self.cells.tile(x, y) == STONE && self.is_unseen(x, y, &work.cats) {
                 return Some(Cell { x, y });
             }
         }

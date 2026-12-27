@@ -4,7 +4,7 @@
 
 pub(super) mod ground;
 
-use super::{phantom::Phantom, work::SELF, GameWorld, Work, STEP};
+use super::{phantom::Phantom, GameWorld, Work, STEP};
 use crate::{
     body::center,
     catalog::{
@@ -15,6 +15,7 @@ use crate::{
         Item, Machine as Kind, Tile,
     },
     godot::{Dictionary, Variant},
+    hero::Hero,
     inventory::Stack,
     math::Vec2,
     night::{is_quiet, Shadow},
@@ -325,7 +326,9 @@ impl GameWorld {
         raid.gnaws = false;
         raid.start_afresh();
         self.aim_raid(plan);
-        self.said.extend(self.raid_words());
+        if let Some(words) = self.raid_words() {
+            self.tell_all(&words);
+        }
     }
 
     fn aim_raid(&mut self, Plan { target, entrance }: Plan) {
@@ -403,7 +406,7 @@ impl GameWorld {
         if !resolved {
             self.phantoms.retain(|shade| !shade.is_raider());
             if let Some(place) = self.night.call_off_raid() {
-                self.ear.hush(place);
+                self.ears().for_each(|ear| ear.hush(place));
             }
         }
         // Прогнали, когда она уже грызла, — тоже отбили.
@@ -416,7 +419,7 @@ impl GameWorld {
         self.raid.advises = true;
         self.raid.left = SHOWN;
         self.raid.anchor = self.raid.mark;
-        self.said.push(self.raid_outcome());
+        self.tell_all(&self.raid_outcome());
         let kind = if self.raid.harm.is_some() {
             "hit"
         } else {
@@ -425,20 +428,25 @@ impl GameWorld {
         self.note(kind, "", 1);
     }
 
-    /// Награда тому, кто был у постройки. Двор отстоял себя сам — награды нет, но и чинить нечего.
+    /// Награда тому, кто ближе всех к постройке: он и отбивал. Двор отстоял себя сам — награды нет, но и
+    /// чинить нечего.
     fn reward_defender(&mut self) {
-        let near = f64::from(RAID_DEFENDER_R * 16);
-        let hero = self.hero.position;
-        let target = self.raid.target.map(middle);
-        if target.is_some_and(|at| hero.distance_to(at) <= near) {
+        let Some(at) = self.raid.target.map(middle) else {
+            return;
+        };
+        let who = self.cat_near(at, Hero::is_outside).unwrap_or(0);
+        if self.cat(who).position.distance_to(at) > f64::from(RAID_DEFENDER_R * 16) {
+            return;
+        }
+        self.as_cat(who, |world| {
             let scrap = Stack::new(Item::SCRAP, RAID_SCRAP as u32);
-            let left = self.bag.add(&self.catalog, scrap);
+            let left = world.bag.add(&world.catalog, scrap);
             if !left.is_empty() {
                 // Рюкзак полон — награда ждёт у лап.
-                self.drops.toss(left, hero);
+                world.drops.toss(left, world.hero.position);
             }
-            self.pay_raid(self.raid.number);
-        }
+            world.pay_raid(world.raid.number);
+        });
     }
 
     fn end_raid(&mut self) {
@@ -477,11 +485,12 @@ impl GameWorld {
         self.building_at(cell).is_some()
     }
 
-    /// Сосед по миру чинит своё сам: его табличку и сундук налёт не трогает.
+    /// Сосед по миру чинит своё сам, а постройку друга, который вышел из игры, отстоять некому: такие налёт не
+    /// трогает.
     fn is_off_limits(&self, cell: Cell) -> bool {
         self.building_at(cell).is_some_and(|i| {
             let building = &self.buildings[i];
-            building.kind == Kind::KeeperPost || self.is_neighbors(building)
+            building.kind == Kind::KeeperPost || self.is_neighbors(building) || self.is_deserted(i)
         })
     }
 
@@ -528,7 +537,7 @@ impl GameWorld {
     pub(super) fn hear_gnawing(&mut self) {
         if self.raid.stage == Stage::On {
             self.raid.gnaws = true;
-            self.said.push(GNAWS.into());
+            self.tell_all(GNAWS);
         }
     }
 
@@ -658,21 +667,10 @@ impl GameWorld {
         if self.raid.mark.is_some() || panels.clone().any(is_built) {
             return mark;
         }
-        let own = (0..self.buildings.len()).filter(|&i| self.is_signed(i));
+        let own = (0..self.buildings.len()).filter(|&i| self.owner(i) == Some(self.uid));
         let own: Vec<_> = own.map(|i| self.buildings[i].cell).collect();
         let home = panels.find(|&panel| own.iter().any(|&cell| beside(panel, cell)));
         home.unwrap_or(mark)
-    }
-
-    /// У постройки записан хозяин, и это игрок.
-    fn is_signed(&self, i: usize) -> bool {
-        let building = &self.buildings[i];
-        let chest = building.chest.as_ref().and_then(|chest| chest.owner);
-        let is_signed = match &building.work {
-            Work::Statue(statue) => statue.mine(),
-            _ => building.kind == Kind::SkiRental && building.record.int("owner_uid", -1) == SELF,
-        };
-        chest == Some(SELF) || is_signed || self.is_mine(i)
     }
 
     /// Что делать дальше: одно дело и одно на замену.
@@ -725,7 +723,7 @@ impl GameWorld {
         let is_old = unit.is_none() && self.night.strike_echo();
         if let Some(seconds) = number("delay").or(is_old.then_some(VENT_TELEGRAPH)) {
             self.night.warn_raid(entrance, seconds);
-            self.ear.warn(entrance);
+            self.ears().for_each(|ear| ear.warn(entrance));
         } else if let Some(at) = unit.and_then(|unit| super::point(unit, "pos")) {
             let mut shade = self.rouse_raider(at);
             shade.hp = number("hp").unwrap_or(shade.hp);

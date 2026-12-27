@@ -107,10 +107,7 @@ impl GameWorld {
                 return Some(card);
             }
         }
-        let voyage = &self.voyage;
-        let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
-        let is_free = to.is_none() || voyage.target.is_none() && voyage.board.is_none();
-        if let Some(further) = further.filter(|_| is_free) {
+        if let Some(further) = self.closed_land() {
             // Дальше пускают поручения жителей.
             let errand = self.next_errand()?;
             let done = self.voyage.helped as i32 * 1000 + errand.have as i32;
@@ -136,6 +133,27 @@ impl GameWorld {
     /// Работник нужен, пока ниндзя рядом, а на учёбу зовут раз в день: это не ждёт.
     fn home_card(&mut self) -> Option<Card> {
         self.hire_card().or_else(|| self.early_card(false))
+    }
+
+    /// Заняты ли котики котолётом, а не сигналом. Память экрана тут ни при чём: ответ у всех один.
+    pub(super) fn follows_voyage(&self) -> bool {
+        let voyage = &self.voyage;
+        if self.rainbow.hold.is_some() {
+            return false;
+        }
+        let is_due = |to| voyage.board.is_some() || self.is_store_due(to);
+        voyage.flight.is_some()
+            || self.is_loaded()
+            || self.closed_land().is_some()
+            || self.destination().is_some_and(is_due)
+    }
+
+    /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
+    fn closed_land(&self) -> Option<Biome> {
+        let voyage = &self.voyage;
+        let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
+        let is_free = voyage.target.is_none() && voyage.board.is_none();
+        further.filter(|_| is_free || self.destination().is_none())
     }
 
     /// Пора ли ставить доску склада. Старый мир, где собирали сигнал, сперва доводят до конца.
@@ -172,7 +190,7 @@ impl GameWorld {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
                 card.told("Убери блоки над носом котолёта")
-            } else if self.is_aboard() {
+            } else if self.is_aboard(self.seated()) {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
                 self.early_card(true); // Дома дел больше нет, и зов подождёт.

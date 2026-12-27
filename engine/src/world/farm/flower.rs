@@ -54,8 +54,6 @@ pub struct Bud {
     pub harvests: i64,
     /// Хозяин уже видел цветок.
     pub seen: bool,
-    /// Росток другого игрока, наш котик ему не хозяин.
-    foreign: bool,
     wait: f64,
     pub(in crate::world) light: Option<LightId>,
 }
@@ -100,7 +98,6 @@ impl Bud {
             bloom: saved.int("bloom", 0).clamp(0, RAINBOW.into()) as u8,
             harvests: saved.int("harvests", 0).max(0),
             seen: saved.flag("seen", false),
-            foreign: saved.int("owner_uid", -1) > 0,
             ..Self::default()
         }
     }
@@ -187,9 +184,13 @@ impl GameWorld {
                 self.hear_at(cell, Sound::Pickup, -8.0, 1.5);
             }
         } else if !bud.seen && tick(&mut bud.wait, GUEST_PERIOD) {
-            let (x, y) = cell_of(self.hero.position);
-            let away = (x - cell.x).abs().max((y - cell.y).abs());
-            bud.seen = !bud.foreign && away <= LIGHT_BUD_SEEN_CELLS;
+            let owner = self.owner(i);
+            bud.seen = (0..self.players()).any(|who| {
+                let (x, y) = cell_of(self.cat(who).position);
+                let away = (x - cell.x).abs().max((y - cell.y).abs());
+                let is_mine = owner.is_none_or(|uid| uid == self.uid_of(who));
+                is_mine && away <= LIGHT_BUD_SEEN_CELLS
+            });
         }
     }
 
@@ -243,7 +244,6 @@ impl GameWorld {
                 *bud = Bud {
                     harvests: bud.harvests + 1,
                     lit: bud.lit,
-                    foreign: bud.foreign,
                     light: bud.light.take(),
                     ..Bud::default()
                 };

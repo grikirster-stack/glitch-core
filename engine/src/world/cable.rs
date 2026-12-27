@@ -545,24 +545,19 @@ impl Cableway {
         Some(cabin.go(pylon))
     }
 
-    /// Шаг всех гондол: какие встали и какие тронулись. `lit` — опоры, в которые светит луч.
-    pub(super) fn step(&mut self, space: &Space, lit: &[Cell], rider: Option<i64>) -> Vec<Halt> {
+    /// Шаг всех гондол: какие встали и какие тронулись. `lit` — опоры, в которые светит луч, `riders` —
+    /// гондолы, где сидят котики.
+    pub(super) fn step(&mut self, space: &Space, lit: &[Cell], riders: &[i64]) -> Vec<Halt> {
         let mut cabins = core::mem::take(&mut self.cabins);
         let halts = cabins.iter_mut();
-        let halts = halts.filter_map(|cabin| self.run(cabin, space, lit, rider));
+        let halts = halts.filter_map(|cabin| self.run(cabin, space, lit, riders));
         let halts = halts.collect();
         self.cabins = cabins;
         halts
     }
 
     /// Гондола под лучом ходит сама, без него — только с седоком.
-    fn run(
-        &self,
-        cabin: &mut Cabin,
-        space: &Space,
-        lit: &[Cell],
-        rider: Option<i64>,
-    ) -> Option<Halt> {
+    fn run(&self, cabin: &mut Cabin, space: &Space, lit: &[Cell], riders: &[i64]) -> Option<Halt> {
         let line = self.line(cabin.span.0);
         if cabin.is_moving {
             return line.drive(cabin, space);
@@ -580,7 +575,7 @@ impl Cableway {
             return (cabin.wait >= CABIN_HALT_WAIT).then(|| leave(cabin, goal, None));
         }
         let is_auto = line.pylons.iter().any(|pylon| lit.contains(pylon));
-        if !is_auto && rider != Some(cabin.id) {
+        if !is_auto && !riders.contains(&cabin.id) {
             cabin.wait = 0.;
             return None;
         }

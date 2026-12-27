@@ -9,7 +9,7 @@ use crate::{
     world::work::{
         school::lesson_gain,
         words::{capital, fishes, place},
-        Duty, GameWorld, Job, Why, SELF,
+        Duty, GameWorld, Job, Why,
     },
 };
 use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
@@ -146,13 +146,16 @@ impl GameWorld {
     /// Учёба: кого научить следующим, а рыбок мало — сколько ещё нужно.
     fn school_row(&self) -> Option<Row> {
         let worker = self.pupil()?;
-        let pails = self.pails(Some(SELF)).count() as i32;
+        let pails = self.pails(Some(self.uid)).count() as i32;
         if pails == 0 {
             return None;
         }
         let (name, stars) = (worker.nick(), worker.stars + 1);
         let price = WORKER_SKILL_PRICE[usize::from(worker.stars)];
-        let (need, have) = (price + self.wages(Some(SELF)), self.treasury(Some(SELF)));
+        let (need, have) = (
+            price + self.wages(Some(self.uid)),
+            self.treasury(Some(self.uid)),
+        );
         let goal = format!("{name} → {}", "★".repeat(stars.into()));
         if have < need {
             let words = if pails * PAIL_CAP < need {
@@ -184,8 +187,8 @@ impl GameWorld {
             let words = format!("сегодня уже был, следующий — на рассвете · всего: {held}");
             return Some(Row::button("Праздник двора".to_owned(), words, None));
         }
-        let need = YARD_FEAST_PRICE + self.wages(Some(SELF));
-        (self.treasury(Some(SELF)) >= need).then(|| {
+        let need = YARD_FEAST_PRICE + self.wages(Some(self.uid));
+        (self.treasury(Some(self.uid)) >= need).then(|| {
             let price = fishes(YARD_FEAST_PRICE);
             let words = format!("{price} из копилок · салют над двором, раз в день");
             Row::button(

@@ -9,13 +9,13 @@ pub use cat::RainbowCat;
 use super::{building, clock::STEP, inside, GameWorld, Reply};
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
-    body::{center, Walker},
+    body::{center, Walker, TILE},
     catalog::{
-        balance::{CAT_RECHARGE, CORE_HP, RELAY_TIME},
+        balance::{CAT_RECHARGE, CORE_HP, MP_RELAY_HOLD_RADIUS_TILES, RELAY_TIME},
         Machine as Kind,
     },
     godot::Variant,
-    hero::SIZE,
+    hero::{Hero, SIZE},
     light::{Light, LightId},
     math::Vec2,
     sound::Sound,
@@ -64,6 +64,8 @@ pub struct Rainbow {
     pub cell: Option<Cell>,
     /// Сколько секунд ещё держать сигнал.
     pub hold: Option<f64>,
+    /// У ядра никого, и отсчёт стоит.
+    pub lonely: bool,
     /// Во сколько раз быстрее идёт отсчёт. В игре — ни во сколько.
     pace: f64,
     /// Сигнал уже уходил, и сколько раз.
@@ -75,6 +77,8 @@ pub struct Rainbow {
     /// Уже вылетал, пока держат этот сигнал и этой ночью.
     held: bool,
     tonight: bool,
+    /// Через сколько секунд снова посмотреть, до какого этапа дошли.
+    pub(super) look: f64,
     /// Свет столба.
     column: Vec<LightId>,
     pub events: Vec<RainbowEvent>,
@@ -86,6 +90,7 @@ impl Default for Rainbow {
             arcs: 0,
             cell: None,
             hold: None,
+            lonely: false,
             pace: 1.0,
             sent: false,
             sends: 0,
@@ -93,6 +98,7 @@ impl Default for Rainbow {
             charge: CAT_RECHARGE,
             held: false,
             tonight: false,
+            look: 0.0,
             column: Vec::new(),
             events: Vec::new(),
         }
@@ -218,7 +224,7 @@ impl GameWorld {
             return Some(Reply::Counting);
         }
         self.rainbow.hold = Some(RELAY_TIME);
-        self.rainbow.held = false;
+        (self.rainbow.held, self.rainbow.lonely) = (false, false);
         self.rainbow.events.push(RainbowEvent::Launched);
         self.hear(Sound::Power, -2.0, 1.0);
         self.advance_signal();
@@ -250,6 +256,9 @@ impl GameWorld {
             self.rainbow.held = true;
             self.hatch_cat();
         }
+        if !self.is_attended() {
+            return;
+        }
         let Rainbow {
             hold: Some(left),
             pace,
@@ -268,6 +277,25 @@ impl GameWorld {
         if now <= 0.0 {
             self.send_signal();
         }
+    }
+
+    /// Когда играют вместе, отсчёт идёт, только пока у ядра есть хоть один котик, а иначе стоит и ждёт.
+    fn is_attended(&mut self) -> bool {
+        if !self.is_open_to_friends() {
+            return true;
+        }
+        let Cell { x, y } = self.rainbow.cell.unwrap_or(self.land.camp);
+        let (core, reach) = (center((x, y)), MP_RELAY_HOLD_RADIUS_TILES * TILE);
+        let is_near = |hero: &Hero| hero.is_outside() && hero.position.distance_to(core) < reach;
+        let attended = self.cats().any(is_near);
+        if core::mem::replace(&mut self.rainbow.lonely, !attended) == attended {
+            self.tell_all(if attended {
+                "Сигнал снова под присмотром — отсчёт идёт."
+            } else {
+                "Сигнал без присмотра: у ядра никого — отсчёт стоит."
+            });
+        }
+        attended
     }
 
     fn send_signal(&mut self) {

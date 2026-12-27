@@ -63,7 +63,7 @@ impl GameWorld {
             self.score();
             let runs = input.keys.sprint && !self.traits.exhausted;
             self.hero.rustle(runs, STEP);
-            self.ear.follow(&self.hero, runs);
+            self.hear_steps(runs);
         }
     }
 

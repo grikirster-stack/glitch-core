@@ -27,18 +27,21 @@ impl Scene {
     pub(super) fn bird_news(&self) -> Vec<String> {
         let (world, touch) = (&self.world, self.by_touch());
         let mut news = Vec::new();
+        let mine = world.seated();
         for omen in &world.omens {
             let teaches = match *omen {
                 Omen::Flock => {
                     news.push(words::FLOCK.into());
                     false
                 }
-                Omen::Downed { elytra, teach, .. } => {
+                Omen::Downed {
+                    elytra, teach, by, ..
+                } if by == mine => {
                     let words = if elytra { words::WINGS } else { words::FEATHER };
                     news.push(words.into());
                     teach
                 }
-                Omen::Netted { teach, .. } => {
+                Omen::Netted { teach, by, .. } if by == mine => {
                     news.push(words::netted(world.land.biome));
                     teach
                 }

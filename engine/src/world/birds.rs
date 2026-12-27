@@ -6,7 +6,7 @@ mod bird;
 
 pub use bird::{Bird, Flight};
 
-use super::{GameWorld, Omen};
+use super::{mates::pick, GameWorld, Omen};
 use crate::{
     catalog::{balance::*, Item},
     inventory::Stack,
@@ -25,23 +25,10 @@ const STAR_HIT: f64 = 12.0;
 /// После взмаха сачком лапы отдыхают столько секунд.
 const NET_CD: f64 = 0.45;
 
-/// Что мир помнит о стаях.
+/// Ночь какой смены уже разыграна.
 #[derive(Clone, Copy, Debug, Default, State)]
 pub(super) struct Flock {
-    /// Ночь какой смены уже разыграна.
     night: Option<i64>,
-    /// Котику уже рассказали, что делать с пером.
-    told: bool,
-}
-
-impl Flock {
-    /// Котик улетел в новый край: стая туда ещё не прилетала.
-    pub fn move_on(self) -> Self {
-        Self {
-            night: None,
-            ..self
-        }
-    }
 }
 
 impl GameWorld {
@@ -64,12 +51,14 @@ impl GameWorld {
     /// Стая прилетает из-за края экрана, случай у неё свой (`Game.spawn_bird_flock`).
     pub fn send_flock(&mut self, seed: i64) {
         let mut rng = Rng::new(seed);
+        let guest = pick(&mut rng, &self.awake());
+        let above_all = self.cat(guest).position;
         let count = rng.int(BIRD_FLOCK_MIN, BIRD_FLOCK_MAX);
         let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
         for _ in 0..count {
             let aside = side * rng.between(380.0, 520.0);
             let above = -rng.between(140.0, 220.0);
-            let at = self.clear_air(self.hero.position.offset(aside, above));
+            let at = self.clear_air(above_all.offset(aside, above));
             self.birds.push(Bird::new(at, rng.word()));
         }
         self.omens.push(Omen::Flock);
@@ -132,8 +121,13 @@ impl GameWorld {
         }
         self.toss_feather(at);
         // Про элитры говорят вместо пера, и как им взмахнуть, расскажет следующая птица.
-        let teach = !elytra && !core::mem::replace(&mut self.flock.told, true);
-        self.omens.push(Omen::Downed { at, elytra, teach });
+        let teach = !elytra && !core::mem::replace(&mut self.lessons.feather, true);
+        self.omens.push(Omen::Downed {
+            by: self.seated(),
+            at,
+            elytra,
+            teach,
+        });
     }
 
     /// Птицу рассмотрели и отпустили. Она идёт в альбом того, кто поймал.
@@ -143,8 +137,13 @@ impl GameWorld {
         let at = bird.position;
         self.purse.earn(FISH);
         self.toss_feather(at);
-        let teach = !core::mem::replace(&mut self.flock.told, true);
-        self.omens.push(Omen::Netted { at, aim, teach });
+        let teach = !core::mem::replace(&mut self.lessons.feather, true);
+        self.omens.push(Omen::Netted {
+            by: self.seated(),
+            at,
+            aim,
+            teach,
+        });
         self.note_bird();
     }
 

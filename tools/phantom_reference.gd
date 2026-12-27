@@ -73,11 +73,16 @@ func _spend_nights(output: String, title: String, luck: int, more: Dictionary = 
 		night["file"] = file
 		night["skills"] = Skills.pack(_hero.skills)
 		night["seconds"] = _spend_night()
-		night["lived"] = var_to_bytes(_save.gather())
+		night["lived"] = var_to_bytes(_gather())
 		nights.append(night)
 		frames += _length * 60
 	print("%s — %d миров, %d кадров, кадр %d мкс" % [title, nights.size(), frames, _spent / frames])
 	_finish(output, {"nights": nights}.merged(more))
+
+
+## Мир, каким он стал.
+func _gather() -> Dictionary:
+	return _save.gather()
 
 
 # ------------------------------------------------------------------ БАЗА
@@ -203,13 +208,7 @@ func _spend_night() -> Array:
 	for m in _world.machines.values():
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
-	for key: Key in KEYS + [KEY_X, KEY_E, KEY_Q, KEY_F]:
-		_held[key] = false
-	_buttons = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
-	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
-	_aim_left = 0
-	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю ночь.
-	_hero._use_frame = Engine.get_physics_frames()
+	_take_over()
 	_shades.dice.seed = _rng.randi()
 	var out: Array = [{"dice": _shades.dice.seed}]
 	for second in _length:
@@ -228,23 +227,14 @@ func _spend_night() -> Array:
 		var ninjas := PackedFloat64Array()
 		var extras: Array = []
 		for frame in 60:
-			_prowl()
-			_spare()
-			var bits := 0
-			for i in KEYS.size():
-				bits |= int(_held[KEYS[i]]) << i
-			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8 \
-					| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10 | int(_held[KEY_X]) << 11
-			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
+			input.append_array(_steer())
 			_told = 0
 			var start := Time.get_ticks_usec()
 			var fresh := _whole_frame()
 			_spent += Time.get_ticks_usec() - start
 			for e: Node2D in fresh:
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
-			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
-					_hero.noise, _hero.slash_cd, _hero.emp_cd, _save._item_nodes().size(), _world.machines.size(),
-					_game.stats_kills, _world.vents_sealed.size(), _told])
+			frames.append_array(_report())
 			chances.append_array([_shades.dice.state, _threat._rng.state])
 			sounds.append(_ears.take())
 			hums.append(_ears.hums())
@@ -268,6 +258,37 @@ func _spend_night() -> Array:
 			"hero": _hero_line(),
 		})
 	return out
+
+
+## Котиком теперь управляет инструмент, клавиши пока отпущены.
+func _take_over() -> void:
+	_held = {}
+	for key: Key in KEYS + [KEY_X, KEY_E, KEY_Q, KEY_F]:
+		_held[key] = false
+	_buttons = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
+	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
+	_aim_left = 0
+	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю ночь.
+	_hero._use_frame = Engine.get_physics_frames()
+
+
+## Что котик нажмёт на этом кадре, что у него в лапе и сколько сил ему оставил инструмент.
+func _steer() -> Array:
+	_prowl()
+	_spare()
+	var bits := 0
+	for i in KEYS.size():
+		bits |= int(_held[KEYS[i]]) << i
+	bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8 \
+			| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10 | int(_held[KEY_X]) << 11
+	return [bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp]
+
+
+## Что вышло с котиком и с миром вокруг.
+func _report() -> Array:
+	return [_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp, _hero.noise,
+			_hero.slash_cd, _hero.emp_cd, _save._item_nodes().size(), _world.machines.size(), _game.stats_kills,
+			_world.vents_sealed.size(), _told]
 
 
 ## Что ещё записать о кадре. У обычной ночи — ничего, у котолёта есть бак и щит.

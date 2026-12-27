@@ -214,7 +214,7 @@ impl Phantom {
     /// Сколько пикселей до героя или до ближней постройки базы.
     pub(in crate::world) fn touch_gap(&mut self, world: &GameWorld) -> f64 {
         self.gather_base(world);
-        let hero = self.position.distance_to(world.hero.position);
+        let hero = self.position.distance_to(self.quarry(world).position);
         let base = self.breath.base.iter();
         base.map(|&cell| self.position.distance_to(middle(cell)))
             .fold(hero, f64::min)
@@ -223,7 +223,7 @@ impl Phantom {
     /// Место героя или ближней постройки базы: от него тень и отходит.
     pub(super) fn anchor(&mut self, world: &GameWorld) -> Vec2 {
         self.gather_base(world);
-        let mut best = world.hero.position;
+        let mut best = self.quarry(world).position;
         let mut near = self.position.distance_to(best);
         for &cell in &self.breath.base {
             let gap = self.position.distance_to(middle(cell));

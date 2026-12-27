@@ -82,7 +82,7 @@ use mur_glitch_core::{
     weather::Weather,
     world::{
         Command, Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental,
-        Reply, StatueReply, Tap, Target, STEP,
+        Reply, StatueReply, Tap, Target, STEP, WELCOMED,
     },
     worldgen::Cell,
 };
@@ -660,7 +660,7 @@ impl Scene {
                     | paws::Event::Refused { .. }
             )
         };
-        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(_));
+        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(..));
         let answered = |reply: Reply| {
             matches!(
                 reply,
@@ -673,7 +673,7 @@ impl Scene {
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
-                    | Reply::Rental(Rental::Taken(_) | Rental::Claimed)
+                    | Reply::Rental(Rental::Taken(_) | Rental::Paid(..) | Rental::Claimed)
                     | Reply::Statue(_, StatueReply::Cast(_) | StatueReply::Rubbed(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
@@ -685,9 +685,13 @@ impl Scene {
         let won = |omen: &Omen| {
             matches!(
                 omen,
-                Omen::Dispelled { credit: true, .. }
-                    | Omen::Freed { credit: true, .. }
-                    | Omen::Downed { .. }
+                Omen::Dispelled {
+                    credit: Some(_),
+                    ..
+                } | Omen::Freed {
+                    credit: Some(_),
+                    ..
+                } | Omen::Downed { .. }
                     | Omen::Netted { .. }
                     | Omen::Blast { .. }
             )
@@ -836,7 +840,7 @@ impl Scene {
         self.flash = (self.flash - 2. * STEP).max(0.);
         self.shake = (self.shake - STEP).max(0.);
         if !self.less_glitch && self.world.room().is_none() {
-            self.shake = self.shake.max(SHAKE * self.world.eruption.quake);
+            self.shake = self.shake.max(SHAKE * self.world.quake());
         }
         self.bitten = (self.bitten - STEP).max(0.);
         let hero = &self.world.hero;
@@ -961,7 +965,7 @@ impl Scene {
                 self.announce(epitaph[2..].join(" "));
             }
             Some(Reply::Talked(talk)) if talk.welcomed => {
-                self.announce(words::WELCOMED.into());
+                self.announce(WELCOMED.into());
             }
             _ => {}
         }

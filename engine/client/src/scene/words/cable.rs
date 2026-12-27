@@ -34,6 +34,7 @@ pub(in crate::scene) fn lift(lift: Lift, rides: bool) -> String {
         Lift::NoPylon => "Гондолу вешают у опоры с канатом",
         Lift::Far => "Далеко",
         Lift::Taken => "На этом канате уже есть гондола",
+        Lift::Ridden => "В гондоле кто-то едет",
     };
     words.into()
 }

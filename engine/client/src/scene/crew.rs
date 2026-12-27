@@ -190,7 +190,7 @@ impl Scene {
             let Work::Pail(pail) = &building.work else {
                 continue;
             };
-            if !(lit(building.cell) || held && pail.is_ours()) {
+            if !(lit(building.cell) || held && pail.is_ours(world.uid)) {
                 continue;
             }
             self.draw_zone(sketch, building.cell, pail.reach(), ZONE);

@@ -1,7 +1,7 @@
 //! Вещи на земле: падают, складываются в кучки, летят в лапы и со временем
 //! рассыпаются (scripts/entities/item_entity.gd).
 //!
-//! Вещи, которые ждут хозяина на сервере, остаются в Godot.
+//! Котиков может быть несколько: вещь тянется к ближайшему из тех, кому она пойдёт в лапы.
 
 use crate::body::{cell_of, center, Space, Walker, TILE};
 use crate::catalog::{balance::*, Catalog, Item};
@@ -37,6 +37,8 @@ const PINNED: f64 = 0.3;
 pub const KEEP_MAX: usize = 240;
 const GRAVITY: f64 = 900.;
 const BODY: Vec2 = Vec2 { x: 10., y: 10. };
+/// Кто выбросил вещь, файл не помнит: пока рядом хоть кто-то, она не идёт в лапы никому.
+pub(crate) const ANYONE: i64 = -1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Drop {
@@ -50,8 +52,9 @@ pub struct Drop {
     pub keeps: bool,
     /// Столько секунд вещь ещё не тянется к герою.
     pub delay: f64,
-    /// Её выбросил герой. Пока он не отойдёт, в лапы она не вернётся.
+    /// Её выбросил герой с таким номером профиля. Пока он не отойдёт, в лапы ему она не вернётся.
     pub thrown: bool,
+    pub(crate) thrower: i64,
     /// Клетка, в которую вещь воткнулась. Она торчит недолго и сама к герою не летит, а без
     /// клетки падает и лежит, как все.
     pub pin: Option<(i32, i32)>,
@@ -66,13 +69,23 @@ pub struct Drop {
     floor_seen: Option<u32>,
 }
 
+/// Что случилось с вещью. Первым — место того, кому она шла в лапы.
 #[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum Event {
-    Taken(Stack),
+    Taken(usize, Stack),
     /// Рюкзак полон, вещь осталась ждать.
-    Full(Stack),
+    Full(usize, Stack),
     /// Срок вышел.
     Crumbled(Vec2),
+}
+
+/// Кому вещи идут в лапы.
+pub struct Taker<'a> {
+    /// Номер его профиля.
+    pub uid: i64,
+    pub hero: &'a Hero,
+    pub bag: &'a mut Inventory,
+    pub traits: &'a Traits,
 }
 
 #[derive(State)]
@@ -136,8 +149,9 @@ impl Drops {
         }
     }
 
-    /// Герой бросает вещь вперёд, дальше, чем она притягивается: другу, а не себе.
-    pub fn throw(&mut self, hero: &Hero, stack: Stack) {
+    /// Герой бросает вещь вперёд, дальше, чем она притягивается: другу, а не себе. `uid` — номер его
+    /// профиля.
+    pub fn throw(&mut self, uid: i64, hero: &Hero, stack: Stack) {
         let (forward, up) = DROP_THROW;
         self.push(Drop {
             velocity: Vec2 {
@@ -146,6 +160,7 @@ impl Drops {
             },
             delay: DROP_PICKUP_DELAY,
             thrown: true,
+            thrower: uid,
             ..Drop::new(stack, hero.position.offset(0., -4.))
         });
     }
@@ -196,30 +211,22 @@ impl Drops {
         number
     }
 
-    /// Один шаг игры, после хода героя.
-    pub fn step(
-        &mut self,
-        catalog: &Catalog,
-        cells: &Cells,
-        hero: &Hero,
-        bag: &mut Inventory,
-        traits: &Traits,
-        dt: f64,
-    ) {
+    /// Один шаг игры, после хода героев.
+    pub fn step(&mut self, catalog: &Catalog, cells: &Cells, takers: &mut [Taker], dt: f64) {
         self.events.clear();
         let tiles = cells.tiles();
         let space = &Space { catalog, tiles };
         for i in 0..self.list.len() {
             let mut drop = self.list[i];
-            match drop.live(space, cells.revision(), hero, traits, dt) {
+            match drop.live(space, cells.revision(), takers, None, dt) {
                 Fate::Crumbled => {
                     self.events.push(Event::Crumbled(drop.position));
                     self.list[i].stack = Stack::EMPTY;
                 }
                 Fate::Landed => self.settle(i, drop),
-                Fate::Reached => {
+                Fate::Reached(who) => {
                     self.list[i] = drop;
-                    self.collect(i, catalog, bag);
+                    self.collect(i, catalog, who, takers[who].bag);
                 }
                 Fate::Goes => self.list[i] = drop,
             }
@@ -228,58 +235,60 @@ impl Drops {
     }
 
     /// Шаг мешка погибшего. Он падает и летит к котику, как вещь, но в кучки не ложится. Из него
-    /// берут всё, что влезет, остальное ждёт внутри.
+    /// берут всё, что влезет, остальное ждёт внутри. `owner` — номер того, кому он отдаст вещи, без него
+    /// берёт любой.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn step_sack(
         &mut self,
         drop: &mut Drop,
         sack: &mut Vec<Stack>,
+        owner: Option<i64>,
         catalog: &Catalog,
         cells: &Cells,
-        hero: &Hero,
-        bag: &mut Inventory,
-        traits: &Traits,
+        takers: &mut [Taker],
         dt: f64,
     ) {
         let tiles = cells.tiles();
         let space = &Space { catalog, tiles };
-        if drop.live(space, cells.revision(), hero, traits, dt) != Fate::Reached {
+        let Fate::Reached(who) = drop.live(space, cells.revision(), takers, owner, dt) else {
             return;
-        }
+        };
         for stack in sack.iter_mut() {
             let Stack { count, .. } = *stack;
-            let left = bag.add(catalog, *stack);
+            let left = takers[who].bag.add(catalog, *stack);
             if left.count < count {
                 let count = count - left.count;
-                self.events.push(Event::Taken(Stack { count, ..*stack }));
+                self.events
+                    .push(Event::Taken(who, Stack { count, ..*stack }));
             }
             *stack = left;
         }
         sack.retain(|stack| !stack.is_empty());
         if let Some(first) = sack.first() {
-            self.events.push(Event::Full(*first));
+            self.events.push(Event::Full(who, *first));
             drop.stack = Stack::new(first.item, 1);
             drop.wait();
         }
     }
 
-    fn collect(&mut self, i: usize, catalog: &Catalog, bag: &mut Inventory) {
+    fn collect(&mut self, i: usize, catalog: &Catalog, who: usize, bag: &mut Inventory) {
         let Stack { count, .. } = self.list[i].stack;
         let drop = &mut self.list[i];
         let left = bag.add(catalog, drop.stack);
         if left.count < count {
             let count = count - left.count;
-            self.events.push(Event::Taken(Stack {
+            let taken = Stack {
                 count,
                 ..drop.stack
-            }));
+            };
+            self.events.push(Event::Taken(who, taken));
         }
         drop.stack = left;
         if left.is_empty() {
             return;
         }
         // Герой хотел её взять — подождёт, пока он разгрузится.
-        self.events.push(Event::Full(left));
+        self.events.push(Event::Full(who, left));
         drop.wait();
         self.limit_kept(i);
     }
@@ -316,7 +325,9 @@ impl Drops {
                     pile.stack.count += drop.stack.count;
                     pile.age = pile.age.min(drop.age);
                     pile.keeps |= drop.keeps;
-                    pile.thrown |= drop.thrown;
+                    if drop.thrown {
+                        (pile.thrown, pile.thrower) = (true, drop.thrower);
+                    }
                     drop.stack = Stack::EMPTY;
                 }
                 None => drop.pile = Some((x, y)),
@@ -333,20 +344,20 @@ enum Fate {
     Crumbled,
     /// Легла на пол.
     Landed,
-    /// Долетела до лап.
-    Reached,
+    /// Долетела до лап того, кто на этом месте.
+    Reached(usize),
     /// Лежит или ещё летит.
     Goes,
 }
 
 impl Drop {
-    /// Один шаг: вещь стареет, тянется к герою или падает.
+    /// Один шаг: вещь стареет, тянется к герою или падает. `owner` — единственный, кому она достанется.
     fn live(
         &mut self,
         space: &Space,
         revision: u32,
-        hero: &Hero,
-        traits: &Traits,
+        takers: &[Taker],
+        owner: Option<i64>,
         dt: f64,
     ) -> Fate {
         self.age += dt;
@@ -355,32 +366,39 @@ impl Drop {
             return Fate::Crumbled;
         }
         let leave = f64::from(DROP_LEAVE_CELLS) * TILE;
-        self.thrown &= !hero.is_dead() && self.position.distance_to(hero.position) <= leave;
+        let still_near = takers.iter().any(|Taker { uid, hero, .. }| {
+            let near = self.position.distance_to(hero.position) <= leave;
+            self.shuns(*uid) && !hero.is_dead() && near
+        });
+        self.thrown &= still_near;
         self.check_floor(space, revision);
 
-        let away = self.position.distance_to(hero.position);
-        let wanted = hero.is_outside() && !self.thrown;
-        if self.pull.is_some() && !wanted {
+        let near = self.wanted_by(takers, owner);
+        if self.pull.is_some() && near.is_none() {
             self.pull = None;
             self.grounded = false;
         }
-        // За воткнувшейся вещью надо подойти.
-        let reach = match self.pin {
-            Some(_) => STAR_PICK_DIST,
-            None => MAGNET * traits.magnet,
-        };
-        if self.pull.is_none() && wanted && self.delay <= 0. && away < reach {
-            self.pull = Some(0.);
-            self.pin = None;
-            self.lift();
-        }
-        if self.pull.is_some() {
-            self.fly(hero, away, dt);
-            return if away < PICKUP {
-                Fate::Reached
-            } else {
-                Fate::Goes
+        if let Some(who) = near {
+            let Taker { hero, traits, .. } = &takers[who];
+            let away = self.position.distance_to(hero.position);
+            // За воткнувшейся вещью надо подойти.
+            let reach = match self.pin {
+                Some(_) => STAR_PICK_DIST,
+                None => MAGNET * traits.magnet,
             };
+            if self.pull.is_none() && self.delay <= 0. && away < reach {
+                self.pull = Some(0.);
+                self.pin = None;
+                self.lift();
+            }
+            if self.pull.is_some() {
+                self.fly(hero, away, dt);
+                return if away < PICKUP {
+                    Fate::Reached(who)
+                } else {
+                    Fate::Goes
+                };
+            }
         }
         if let Some((x, y)) = self.pin {
             self.pin = self.pin.filter(|_| space.def(x, y).solid);
@@ -391,6 +409,27 @@ impl Drop {
         }
         self.sway();
         Fate::Goes
+    }
+
+    /// Он её выбросил, и в лапы ему она пока не идёт.
+    fn shuns(&self, uid: i64) -> bool {
+        self.thrown && (self.thrower == ANYONE || self.thrower == uid)
+    }
+
+    /// К кому она тянется: к ближайшему из тех, кто её возьмёт. В дом и к погибшему вещи не летят.
+    fn wanted_by(&self, takers: &[Taker], owner: Option<i64>) -> Option<usize> {
+        let mut best: Option<(f64, usize)> = None;
+        for (who, Taker { uid, hero, .. }) in takers.iter().enumerate() {
+            let is_his = owner.is_none_or(|owner| owner == *uid);
+            if !is_his || !hero.is_outside() || self.shuns(*uid) {
+                continue;
+            }
+            let gap = self.position.distance_squared_to(hero.position);
+            if best.is_none_or(|(near, _)| gap < near) {
+                best = Some((gap, who));
+            }
+        }
+        best.map(|(_, who)| who)
     }
 
     /// Сколько секунд вещь живёт и сколько из них под конец мигает.

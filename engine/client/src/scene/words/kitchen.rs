@@ -194,7 +194,8 @@ pub(super) fn brewed(world: &GameWorld, brewed: Brewed) -> Option<String> {
     let potion = brewed
         .land
         .map(|land| world.catalog.item_name(brew::potion(land)));
-    Some(match (potion, brewed.own) {
+    let is_own = brewed.cook == Some(world.uid);
+    Some(match (potion, is_own) {
         (Some(potion), true) if brewed.first => format!("Рецепт края найден! Держи: {potion}"),
         (Some(_), false) if brewed.first => "Рецепт края найден! Его покажет котёл".into(),
         (Some(potion), true) => format!("Готово: {potion}"),

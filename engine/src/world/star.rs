@@ -52,29 +52,35 @@ pub struct Star {
     /// Часы вращения.
     pub spin: f64,
     thrower: Thrower,
-    /// Ниндзя, в которого она попадёт, расколдовал герой.
-    credit: bool,
+    /// Чья это заслуга, если она попадёт: номер игрока, который бросил её или отбил.
+    owner: Option<i64>,
     life: f64,
     bounces: i32,
 }
 
 impl Star {
-    fn new(thrower: Thrower, position: Vec2, velocity: Vec2, life: f64) -> Self {
-        let by_hero = thrower == Thrower::Hero;
+    fn new(
+        thrower: Thrower,
+        owner: Option<i64>,
+        position: Vec2,
+        velocity: Vec2,
+        life: f64,
+    ) -> Self {
         Self {
             position,
             velocity,
-            golden: by_hero,
+            golden: owner.is_some(),
             spin: 0.0,
             thrower,
-            credit: by_hero,
+            owner,
             life,
             bounces: 0,
         }
     }
 
     pub(super) fn of_ninja(number: u32, position: Vec2, velocity: Vec2) -> Self {
-        Self::new(Thrower::Ninja(number), position, velocity, SHURIKEN_LIFE)
+        let thrower = Thrower::Ninja(number);
+        Self::new(thrower, None, position, velocity, SHURIKEN_LIFE)
     }
 
     /// Звёздочка в числах: по ним её сверяют с игрой.
@@ -157,11 +163,14 @@ impl Star {
         world
             .drops
             .stick(Stack::new(Item::NINJA_STAR, 1), tip, cell_of(next));
-        let (at, squad) = (self.position, &world.squad);
+        let at = self.position;
         // Рассказываем один раз и тому, кто звёздочек ещё не держал.
-        let new = !squad.taught && !world.bag.seen.contains(Item::NINJA_STAR);
-        let teach = new && world.hero_near(at, TEACH).is_some();
-        world.squad.taught |= teach;
+        let teach = world.cat_within(at, TEACH).filter(|&who| {
+            world.as_cat(who, |world| {
+                let known = world.bag.seen.contains(Item::NINJA_STAR);
+                !known && !core::mem::replace(&mut world.lessons.star, true)
+            })
+        });
         world.omens.push(Omen::Stuck { at, teach });
     }
 
@@ -178,7 +187,12 @@ impl Star {
     fn frees(&self, world: &mut GameWorld) -> bool {
         let at = self.position;
         let target = |ninja: &Ninja| ninja.position.distance_to(at) < FREES;
-        world.strike_ninja(target, SHURIKEN_REFLECT_DMG, self.behind(), self.credit)
+        world.strike_ninja(
+            target,
+            SHURIKEN_REFLECT_DMG,
+            self.behind(),
+            self.owner.is_some(),
+        )
     }
 
     /// Тени и ниндзя не дружат: раненая тень идёт к тому, кто бросил, а не к герою.
@@ -194,16 +208,21 @@ impl Star {
     }
 
     fn hits_hero(&self, world: &mut GameWorld) -> bool {
-        let (at, hero) = (self.position, &mut world.hero);
-        if !hero.is_outside() || !touches((hero.position, hero.size()), 2.0, at) {
-            return false;
-        }
+        let at = self.position;
+        let mut cats = world.cats();
+        let hit = cats
+            .position(|hero| hero.is_outside() && touches((hero.position, hero.size()), 2.0, at));
+        drop(cats);
         let push = self.velocity.normalized() * SHURIKEN_KNOCK;
-        if hero.strike(SHURIKEN_DMG, push, Hurt::Ninja) {
-            world.omens.push(Omen::Pricked { at });
-            world.check_life();
+        if let Some(who) = hit {
+            world.as_cat(who, |world| {
+                if world.hero.strike(SHURIKEN_DMG, push, Hurt::Ninja) {
+                    world.omens.push(Omen::Pricked { at });
+                    world.check_life();
+                }
+            });
         }
-        true
+        hit.is_some()
     }
 }
 
@@ -215,11 +234,15 @@ impl GameWorld {
         wall.is_none()
     }
 
-    /// Летят первые `flying` звёздочек: остальные бросили на этом шаге.
+    /// Летят первые `flying` звёздочек: остальные бросили на этом шаге. Ту, что бросил или отбил котик,
+    /// мир видит его глазами.
     pub(super) fn move_stars(&mut self, flying: usize) {
         let mut stars = core::mem::take(&mut self.stars);
         let thrown = stars.split_off(flying);
-        stars.retain_mut(|star| star.step(self));
+        stars.retain_mut(|star| match star.owner.and_then(|uid| self.seat_of(uid)) {
+            Some(who) => self.as_cat(who, |world| star.step(world)),
+            None => star.step(self),
+        });
         stars.extend(thrown);
         self.stars = stars;
     }
@@ -288,7 +311,8 @@ impl GameWorld {
         hero.make_noise(THROW_NOISE);
         self.paws.throw = STAR_THROW_CD;
         self.bag.spend_held();
-        let star = Star::new(Thrower::Hero, hand, velocity, STAR_THROW_LIFE);
+        let owner = Some(self.uid);
+        let star = Star::new(Thrower::Hero, owner, hand, velocity, STAR_THROW_LIFE);
         self.stars.push(star);
         self.hear(Sound::Hit, -10.0, 2.6);
     }
@@ -322,7 +346,7 @@ impl GameWorld {
             None => star.velocity * -1.0,
         };
         star.velocity = way.normalized() * PARRY_SPEED;
-        (star.golden, star.credit, star.life) = (true, true, PARRY_LIFE);
+        (star.golden, star.owner, star.life) = (true, Some(self.uid), PARRY_LIFE);
         self.stars[i] = star;
         self.hero.claws = PARRY_CD;
         let at = star.position;
