@@ -3,14 +3,15 @@
 
 Автотесты идут на компьютере и не заметят сборку, которая на телефоне не открывается или теряет
 мир. Здесь с APK делают то же, что ребёнок: обновили игру поверх прежней, нажали «Продолжить»,
-свернули и вернулись, закрыли и открыли снова. Потом — самый первый запуск, где «Играть» нажато,
-пока игра ещё догружается.
+свернули и вернулись — не спеша, а потом сразу и на занятом телефоне, — закрыли и открыли снова.
+Потом — самый первый запуск, где «Играть» нажато, пока игра ещё догружается.
 
 Начинает прежний релиз: не открылся и он — дело в эмуляторе, а не в новой сборке.
 Код 1 — сломана сборка, код 2 — подвёл эмулятор, и задание стоит перезапустить.
 """
 
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
@@ -19,7 +20,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Callable, NamedTuple
+from typing import Callable, Iterator, NamedTuple
 import zlib
 
 
@@ -34,6 +35,9 @@ AWAKE = "МЕНЮ: игра догружена"
 WORLD = "[Мир] генерация"
 SAVED_WORLD = "сохранение «1»"
 REFUSED = "не загружено"
+# И калитка поверхности (android/SurfaceGate.java): стоит; придержала новую поверхность.
+GATE = "SurfaceGate: стоит"
+HELD = "SurfaceGate: поверхность отдана"
 
 # Рамка кнопки, на которой стоит фокус меню: у «Играть» белая, у остальных — MainMenu.ACCENT.
 PLAY_FRAME = (255, 255, 255)
@@ -44,10 +48,14 @@ EMULATOR_FLAGS = (
     "-no-window", "-no-audio", "-camera-back", "none",
 )
 JOURNAL_TAGS = (
-    "godot:V", "ActivityTaskManager:I", "ActivityManager:I", "AndroidRuntime:E", "libc:F", "*:S",
+    "godot:V", "MurGlitch:V", "GLThread:W", "GLSurfaceView:W", "ActivityTaskManager:I",
+    "ActivityManager:I", "AndroidRuntime:E", "libc:F", "*:S",
 )
 # Меню на эмуляторе открывается за 3–4 с (ADR-040, § 4). Вдвое дольше — лёгкий старт сломан.
 SLOW_MENU = 10.0
+# Столько секунд гостим на рабочем столе занятого телефона. Без калитки после половины таких
+# отлучек экран оставался чёрным, а двухсекундная ловила его семь раз из восьми (ADR-040, § 8).
+VISITS = (2.0, 1.0, 4.0, 2.0)
 
 ROW = re.compile(r"\s*(\d+\.\d+)\s+(\d+)\s+\d+\s+[VDIWEF]\s+(.*?)\s*: (.*)$")
 PROCESS = re.compile(r"Start proc (\d+):" + re.escape(PACKAGE) + "/")
@@ -210,6 +218,18 @@ def until(ready: Callable[[], bool], seconds: float) -> bool:
     return True
 
 
+@contextmanager
+def slow_phone() -> Iterator[list[subprocess.Popen]]:
+    """Телефон послабее: пустые циклы отбирают у эмулятора процессор, и кадры игры тянутся."""
+    loops = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(4)]
+    try:
+        yield loops
+    finally:
+        for loop in loops:
+            loop.kill()
+            loop.wait()
+
+
 class Phone:
     """Эмулятор с экраном 20:9, как у нынешних телефонов. Снимки и журнал — в папку out."""
 
@@ -342,6 +362,9 @@ class Launch:
                 raise self.fail(f"за {seconds:.0f} с в журнале нет «{words}», на экране {focus()}")
             time.sleep(0.1)
 
+    def count(self, words: str) -> int:
+        return sum(words in row.text for row in self.phone.rows[self.first:])
+
     def mark(self, words: str, seconds: float) -> Row:
         row = self.wait(words, seconds)
         self.seconds[words] = row.time - self.began
@@ -441,14 +464,37 @@ def leave_and_return(launch: Launch) -> None:
     launch.look("пауза")
 
 
+def hurry_back(launch: Launch) -> None:
+    """Свернули и сразу вернулись, а телефон занят: кадр игры длиннее всей отлучки (ADR-040, § 8)."""
+    was = pid()
+    with slow_phone():
+        for number, visit in enumerate(VISITS, 1):
+            key("BACK")   # закрыть паузу: сворачивают идущую игру, и мир она запишет ещё раз
+            time.sleep(1.5)
+            key("HOME")
+            until(lambda: PACKAGE not in focus(), 10)
+            time.sleep(visit)
+            shell("am start -n " + ACTIVITY)
+            if not until(lambda: PACKAGE in focus(), 30) or pid() != was:
+                raise launch.fail(f"сразу вернулись, а игра уже другая: {was} → {pid()}, {focus()}")
+            time.sleep(3)
+            launch.look(f"вернулись сразу, {number}")
+    print(
+        f"{launch.title}: сразу вернулись — {len(VISITS)}, калитка придержала поверхность —"
+        f" {launch.count(HELD)}", flush=True)
+
+
 def walk(phone: Phone) -> list[Launch]:
     """Весь путь: от мира ребёнка до самого первого запуска."""
     own = Launch(phone, "Продолжить")
     own.mark(MENU, 90)
+    if not own.count(GATE):
+        raise own.fail("в сборке нет калитки поверхности, из фона игра вернётся на чёрный экран (ADR-040, § 8)")
     own.mark(AWAKE, 90)
     own.press("Продолжить", CONTINUE_FRAME)
     own.enter(saved=True)
     leave_and_return(own)
+    hurry_back(own)
 
     again = Launch(phone, "Закрыли и открыли")
     again.mark(MENU, 90)
