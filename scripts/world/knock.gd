@@ -679,7 +679,8 @@ func _ask_step() -> Dictionary:
 
 
 ## Росток снизу: посадить, посветить на него и донести топлива до самого цветка. Горелка с углём — самый простой
-## луч: четыре камня, две глины. {} — растёт, и топлива хватит, или ростка больше нет.
+## луч: четыре камня, две глины. Убрал росток в сундук — взять оттуда; помял налёт — починить: помятый и под
+## лучом не растёт. {} — растёт, и топлива хватит, или ростка больше нет.
 func _light_step(p) -> Dictionary:
 	var own: Dictionary = _growers()
 	var bud: LightBud = _bud(p, own)
@@ -687,8 +688,14 @@ func _light_step(p) -> Dictionary:
 		if p.inv.count_of(IDs.I.LIGHT_BUD) > 0:
 			return _card("Посади росток света", IDs.I.LIGHT_BUD, Vector2.INF, 20,   # i18n: таблица
 					Tr.s("На траву или землю, над ростком — пустая клетка"))
-		var lost: Dictionary = FarmGoal._lost(p, IDs.I.LIGHT_BUD)
-		return {} if lost.is_empty() else _card("", IDs.I.LIGHT_BUD, Vector2.INF, 15, "").merged(lost, true)
+		var found: Dictionary = FarmGoal._lost(p, IDs.I.LIGHT_BUD)
+		if found.is_empty():
+			found = _stored([IDs.I.LIGHT_BUD])
+		return {} if found.is_empty() else _card("", IDs.I.LIGHT_BUD, Vector2.INF, 15,
+				Tr.s("Луч горелки растит росток света")).merged(found, true)
+	if bud.raid_stopped:
+		return _card("Почини росток света", IDs.I.LIGHT_BUD, bud.global_position, 25,   # i18n: таблица
+				Tr.s(MachineBase.REPAIR_AFTER_RAID)).merged({"part": "mend"})
 	if bud.lit != 0:
 		# Под коллектором, двумя горелками или другим цветом котик растит его по-своему — углём не помогаем. А гостю
 		# по сети не видно, сколько горит начатый уголёк: ему счёт покажем, когда росток останется в темноте.

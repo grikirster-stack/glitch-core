@@ -10,6 +10,8 @@ extends ScenarioBase
 ##  * первый цветок мира раскрывается вдвое быстрее;
 ##  * E — три лепестка его цвета, цветок снова бутон; сняли раскрывшийся — лепестки на земле;
 ##  * зов: «темно» и «раскрылся» — строки «?» доски хозяйства; хозяин подошёл — цветок не зовёт;
+##  * помял налёт — росток и под лучом стоит, плашка и доска говорят, чем чинить; починили — растёт дальше;
+##    помятый огонёк говорит, почему не горит;
 ##  * сохранение и загрузка, пакет сети; рецепт, раздел крафта, лепестки не продаются.
 
 ## Ряд стенда в небе: над ним пусто, под ним — полка травы.
@@ -33,6 +35,7 @@ func run() -> void:
 	await _sources()
 	_first_bloom()
 	await _calls()
+	await _dent()
 	await _save_load()
 	await _dropped_petals()
 	_data()
@@ -400,6 +403,57 @@ func _calls() -> void:
 	ok("чужой росток героя не зовёт и на его доске не стоит", _row().is_empty())
 	remove_machine(bud.cell)
 	_hud.reset_calls()
+	stand_at_cell(Vector2i(_x0, ROW))
+
+
+# ------------------------------------------------------------------ ПОМЯЛ НАЛЁТ
+
+## Плашка и доска говорили про помятый росток «растёт под красным лучом: N %», а он стоял на месте.
+func _dent() -> void:
+	Game.light_blooms = 1
+	var burner: Burner = put_machine("Burner", Vector2i(_x0 + 36, ROW), 0) as Burner
+	var bud: LightBud = _bud(39)
+	burner.add_fuel(IDs.I.COAL, 6)
+	_flush()
+	await wait(0.3)
+	_flush()
+	await wait(1.0)
+	bud.raid_stop()
+	var grow0: float = bud.grow
+	await wait(2.0)
+	ok("тени помяли росток — луч на нём, а рост стоит", bud.lit == Beams.R and grow0 > 0.0 and is_equal_approx(bud.grow, grow0),
+			"луч %d, рост %.5f → %.5f" % [bud.lit, grow0, bud.grow])
+	var row: Dictionary = _row()
+	var calls: Array = _called()
+	ok("доска зовёт чинить, а не говорит «растёт»", int(row.get("mark", -1)) == FarmBoard.Mark.ASK
+			and String(row.get("text", "")) == "помят налётом: почини камнем" and calls.size() == 1
+			and String(calls[0]["key"]).ends_with(LightBud.WHY_DENT), "%s · %s" % [str(row), str(calls)])
+	stand_at_cell(bud.cell + Vector2i(1, 0))
+	select_empty_slot()
+	aim(World.cell_to_world(bud.cell))
+	await wait(0.4)
+	ok("плашка говорит, что росток помят и чем чинить",
+			_hud.hint_text.begins_with("Росток помят: почини камнем или хламом"), "«%s»" % _hud.hint_text)
+	var paw: int = player.inv.selected
+	player.inv.slots[paw] = ItemStack.new(IDs.I.STONE, 5)
+	await wait(0.4)
+	ok("камень в лапе — починить", _hud.hint_text == HUD.HINT_REPAIR, "«%s»" % _hud.hint_text)
+	hold(KEY_E)
+	var fixed: bool = await wait_until(func() -> bool: return not bud.raid_stopped and bud.hp >= bud.max_hp, 5.0)
+	release(KEY_E)
+	await wait(1.0)
+	ok("починили камнем — растёт дальше с того же места", fixed and bud.lit == Beams.R and bud.grow > grow0
+			and String(_row().get("text", "")).begins_with("растёт под красным лучом") and _called().is_empty(),
+			"прочность %.0f, рост %.5f → %.5f" % [bud.hp, grow0, bud.grow])
+	player.inv.slots[paw] = ItemStack.new()
+	remove_machine(burner.cell)
+	remove_machine(bud.cell)
+	var ember: Ember = put_machine("Ember", Vector2i(_x0 + 36, ROW), 0) as Ember
+	ember.raid_stop()
+	ok("помятый огонёк не горит и говорит почему", not ember.lit()
+			and ember.logic_hint() == "Огонёк помят: почини камнем или хламом", ember.logic_hint())
+	remove_machine(ember.cell)
+	_flush()
 	stand_at_cell(Vector2i(_x0, ROW))
 
 

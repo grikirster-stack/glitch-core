@@ -1,6 +1,7 @@
 extends ScenarioBase
 ## Починка с телефона (#316): тап по виртуальной E, камень в руке.
 ## Клавиатурный hold(KEY_E) здесь не жмём. Плашка — «[E] — починить» или «Тап — починить».
+## Отдельно: «помят» и «починен» у построек всех видов доходят до друга по сети.
 
 
 var tc: TouchControls = null
@@ -8,6 +9,7 @@ var _down: Dictionary = {}
 
 
 func run() -> void:
+	_told_to_friend()
 	var origin: Vector2i = World.beacon_cell + Vector2i(4, -2)
 	for y in range(-1, 3):
 		for x in range(-1, 4):
@@ -74,6 +76,25 @@ func run() -> void:
 	ok("камень запустил устройство", not bed.raid_stopped and player.inv.count_of(IDs.I.STONE) < stone0,
 			"стоп %s, камень %d → %d" % [str(bed.raid_stopped), stone0, player.inv.count_of(IDs.I.STONE)])
 	finish()
+
+
+## Отметку налёта несёт общая запись постройки (MachineBase.NF_RAIDED). Без неё починенное хостом у
+## друга просило починить до конца игры, а помятое при нём не говорило, почему стоит.
+func _told_to_friend() -> void:
+	var deaf: Array = []
+	for kind in HintCatalog.KINDS:
+		var here: MachineBase = MachineBase.create(String(kind))
+		var there: MachineBase = MachineBase.create(String(kind))
+		here.raid_stopped = true
+		there.apply_net_state(here.net_state())
+		var dented: bool = there.raid_stopped
+		here.raid_stopped = false
+		there.apply_net_state(here.net_state())
+		if not dented or there.raid_stopped:
+			deaf.append(kind)
+		here.free()
+		there.free()
+	ok("«помят» и «починен» доходят до друга по сети — у построек всех видов", deaf.is_empty(), str(deaf))
 
 
 func _one() -> Node:
