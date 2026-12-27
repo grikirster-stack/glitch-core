@@ -1,7 +1,7 @@
 //! Склянки (scripts/entities/water_flask.gd): котик бросает их дугой туда, куда показывает. Вода из
 //! склянки гасит лаву издалека, а брызги зелья превращают котиков рядом (ADR-029 § 19).
 
-use super::{GameWorld, Input, Omen, STEP};
+use super::{potion::number_of, GameWorld, Input, Omen, STEP};
 use crate::{
     body::cell_of,
     catalog::{balance::*, Form, Place},
@@ -48,7 +48,7 @@ fn lob(from: Vec2, to: Vec2, gravity: f64) -> Vec2 {
 
 impl Flask {
     /// Склянка в числах: по ним её сверяют с игрой.
-    pub fn numbers(&self) -> [f64; 7] {
+    pub fn numbers(&self) -> [f64; 8] {
         [
             self.position.x(),
             self.position.y(),
@@ -57,6 +57,7 @@ impl Flask {
             self.life,
             self.spin,
             self.number.into(),
+            number_of(self.potion),
         ]
     }
 

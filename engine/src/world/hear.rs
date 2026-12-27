@@ -322,9 +322,7 @@ impl GameWorld {
                     };
                     (sound, Some(at), volume, pitch.into())
                 }
-                Omen::Shattered { at, .. } => {
-                    (Sound::Glass, Some(at), -4.0, (0.92..=1.08).into())
-                }
+                Omen::Shattered { at, .. } => (Sound::Glass, Some(at), -4.0, (0.92..=1.08).into()),
                 Omen::Dispelled { .. } => (Sound::Craft, None, -6.0, 0.8.into()),
                 Omen::Dug {
                     cell,

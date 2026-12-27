@@ -6,7 +6,7 @@
 use super::{
     folk::Walker,
     ninja::touches,
-    potion::{meow, ways, words::beast_name},
+    potion::{meow, number_of, ways, words::beast_name},
     GameWorld, Omen, STEP,
 };
 use crate::{
@@ -91,6 +91,19 @@ impl Spell {
             answer: None,
             said: 0,
         }
+    }
+
+    /// Чары в числах: по ним их сверяют с игрой. Чего уже не ждём, там −1.
+    pub fn numbers(&self) -> [f64; 7] {
+        [
+            number_of(Some(self.body)),
+            number_of(self.head),
+            self.left,
+            self.roar,
+            self.laugh.unwrap_or(-1.0),
+            self.answer.unwrap_or(-1.0),
+            self.said as f64,
+        ]
     }
 
     fn roars(&self) -> bool {

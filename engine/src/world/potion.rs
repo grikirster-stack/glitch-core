@@ -152,6 +152,12 @@ pub(super) fn ways(body: Form, head: Option<Form>, kind: Form) -> Vec<(Form, For
     }
 }
 
+/// Номер вида в `PotionMix`, ноль — никакого.
+pub(super) fn number_of(form: Option<Form>) -> f64 {
+    let place = BEASTS.iter().position(|row| Some(row.0) == form);
+    place.map_or(0.0, |place| place as f64 + 1.0)
+}
+
 /// Как громко и каким тоном мяукает смесь: тирекс — басом.
 pub(super) fn meow(is_trex: bool) -> (f64, f64) {
     if is_trex {
@@ -543,12 +549,8 @@ impl GameWorld {
 
     /// Зверь и его чутьё в числах, для сверки.
     pub fn potion_numbers(&self) -> Vec<f64> {
-        let number = |form: Option<Form>| {
-            let place = BEASTS.iter().position(|row| Some(row.0) == form);
-            place.map_or(0.0, |place| place as f64 + 1.0)
-        };
         let shape = &self.hero.shape;
-        let mut out: Vec<f64> = [number(shape.body), number(shape.head)].into();
+        let mut out: Vec<f64> = [number_of(shape.body), number_of(shape.head)].into();
         out.extend(self.hero.beast_numbers());
         let Nose {
             mole,

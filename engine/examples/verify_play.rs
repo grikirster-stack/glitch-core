@@ -8,11 +8,12 @@ mod sounds;
 
 use board::{compare_board, count_rows, listen, salutes};
 use look::{
-    beckon, compare, compare_freight, compare_plates, compare_save, compare_talk, floats, graves,
-    happen, hero, meet, meet_ninjas, meet_workers, numbers, player, relive, settle, share_luck,
-    sower, sweep_wrecks, things, trace, tree,
+    beckon, bits, compare, compare_freight, compare_plates, compare_save, compare_talk, floats,
+    graves, happen, hero, meet, meet_ninjas, meet_workers, numbers, player, relive, settle,
+    share_luck, sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
+    catalog::{Form, Item},
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
@@ -22,12 +23,13 @@ use mur_glitch_core::{
     skis::Stand,
     terrain::Lands,
     world::{
-        Best, Cabin, GameWorld, Input, Lift, Omen, Picked, Plight, Potion, RainbowCat,
-        RainbowEvent, Reply, Snag, Tended,
+        Best, Cabin, Flask, GameWorld, Haven, Input, Lift, Omen, Picked, Plight, Potion,
+        RainbowCat, RainbowEvent, Reply, Snag, Speech, Tended, Walker,
     },
     worldgen::Cell,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter::once;
 use std::mem::replace;
 use std::time::{Duration, Instant};
 
@@ -96,11 +98,19 @@ pub fn check(system: &str) {
                 },
                 call => beckon(&mut world, call),
             }
-            for act in expected.list("acts") {
-                happen(&mut world, act);
-            }
             if let Some(way) = expected.get("mix_pick").and_then(Variant::as_int) {
                 world.rig_mix(Some(way as usize));
+            }
+            for act in expected.list("acts") {
+                match act.as_array() {
+                    Some([Variant::String(name), about @ ..]) if name == "douse" => {
+                        failures += usize::from(!douse(&title, &mut world, about));
+                    }
+                    Some([Variant::String(name), about @ ..]) if name == "fade" => {
+                        fade(&mut world, about);
+                    }
+                    _ => happen(&mut world, act),
+                }
             }
             let watched = expected.get("spots").is_some();
             let mut spots = if watched {
@@ -203,6 +213,11 @@ pub fn check(system: &str) {
                 if let Some(beast) = expected.list("beasts").get(frame) {
                     let words = expected.list("brews").get(frame);
                     same &= meet_beast(&when, &world, beast, words, &mut brews);
+                }
+                if let Some(flasks) = expected.list("flasks").get(frame) {
+                    let flying = world.flasks.iter().flat_map(Flask::numbers);
+                    same &= agree(&when, "склянки", flasks, flying)
+                        & meet_magic(&when, &world, expected, frame, &mut brews);
                 }
                 if let Some(godot) = bangs.get(frame) {
                     let rust = blasts(&world);
@@ -460,6 +475,132 @@ fn meet_beast(
     same
 }
 
+/// Числа кадра те же, что в игре.
+fn agree(when: &str, what: &str, godot: &Variant, rust: impl Iterator<Item = f64>) -> bool {
+    let rust: Vec<f64> = rust.collect();
+    let same = matches!(godot, Variant::PackedFloat64Array(godot) if *godot == rust);
+    if !same {
+        eprintln!("{when}, {what}\n  Godot {godot:?}\n  Rust  {rust:?}");
+    }
+    same
+}
+
+/// Все, кого можно заколдовать: жители, потом горожане.
+fn folk(world: &GameWorld) -> impl Iterator<Item = (usize, &Walker)> + Clone {
+    let villagers = world.villagers.iter().map(|villager| &villager.body);
+    let citizens = world.citizens.iter().map(|citizen| &citizen.body);
+    villagers.chain(citizens).enumerate()
+}
+
+/// Чары на жителях, что они говорят и что вышло с фитилями, на которые чихнули.
+fn meet_magic(
+    when: &str,
+    world: &GameWorld,
+    expected: &Variant,
+    frame: usize,
+    brews: &mut BTreeMap<String, u32>,
+) -> bool {
+    let spells = folk(world).filter_map(|(i, cat)| {
+        let spell = cat.spell?.numbers();
+        Some(once(i as f64).chain(spell))
+    });
+    let godot = &expected.list("spells")[frame];
+    let mut same = agree(when, "чары", godot, spells.flatten());
+    let talks = folk(world).filter_map(|(i, cat)| {
+        let Speech { left, text, .. } = cat.speech.as_ref()?;
+        Some(format!("{i} {} {text}", bits(*left)))
+    });
+    let talks = talks.collect::<Vec<_>>().join("\n");
+    let godot = &expected.list("talks")[frame];
+    if godot.as_str() != Some(&talks) {
+        eprintln!("{when}, жители говорят\n  Godot {godot:?}\n  Rust  {talks:?}");
+        same = false;
+    }
+    let fused = match world.reply {
+        Some(Reply::Fused(_)) => 1,
+        Some(Reply::Snuffed(_)) => 2,
+        Some(Reply::Unsafe(Haven::Homes)) => 3,
+        Some(Reply::Unsafe(Haven::Tree)) => 4,
+        _ => 0,
+    };
+    let godot = expected.get("fused").and_then(Variant::as_bytes).unwrap()[frame];
+    if godot != fused {
+        eprintln!("{when}, фитили: Godot {godot}, Rust {fused}");
+        same = false;
+    }
+    for omen in &world.omens {
+        let name = match omen {
+            Omen::Voiced { voice, by_hero, .. } => format!("{voice:?}, котик: {by_hero}"),
+            Omen::Shattered { potion: None, .. } => "разбилась вода".into(),
+            Omen::Shattered { .. } => "разбилось зелье".into(),
+            _ => continue,
+        };
+        *brews.entry(name).or_insert(0) += 1;
+    }
+    same
+}
+
+/// Звери по номерам видов `PotionMix`, с единицы, и порода для «Расколдунчика».
+const BEASTS: [Form; 8] = [
+    Form::Mouse,
+    Form::Salamander,
+    Form::Penguin,
+    Form::Mole,
+    Form::Snail,
+    Form::Ball,
+    Form::Squirrel,
+    Form::Lizard,
+];
+const CURES: [Item; 4] = [Item::CLAY, Item::STONE, Item::SAND, Item::SNOW];
+
+/// Котика облили из склянки: удалось ли, что он услышал и из чего делать «Расколдунчик».
+fn douse(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
+    let [Variant::Int(kind), Variant::String(by), Variant::Bool(hit), Variant::String(said), noise, Variant::Int(cure), Variant::Array(pool)] =
+        act
+    else {
+        panic!("облили не так: {act:?}");
+    };
+    world.ear.cues.clear();
+    world.potions.clear();
+    let done = world.douse(BEASTS[*kind as usize - 1], by);
+    // Какую из пригодных пород взять, решает жребий, а он у игры и у ядра свой.
+    let cure = Item(*cure as u16);
+    let news = world.potions.iter().map(|news| match news {
+        Potion::Cursed(_) => Potion::Cursed(cure),
+        news => news.clone(),
+    });
+    let words = news.filter_map(|news| news.words(false));
+    let words = words.collect::<Vec<_>>().join("\n");
+    let noise = sounds::Heard::default().compare(&world.ear.cues, sounds::rows(noise));
+    let mut same = done == *hit && words == *said && noise.is_none();
+    let mut choices = Vec::new();
+    if cure != Item::NONE {
+        let fit = world.cure_choices();
+        let fit = CURES.into_iter().filter(|cure| fit.contains(cure));
+        choices.extend(fit.map(|cure| Variant::Int(cure.0.into())));
+        same &= choices == *pool;
+        world.hero.shape.curse = Some(cure);
+    }
+    if !same {
+        eprintln!("{room}, облили\n  Godot {act:?}\n  Rust  {done}, {words:?}, {noise:?}, {choices:?}");
+    }
+    same
+}
+
+/// Чары на котике под этим номером вот-вот пройдут.
+fn fade(world: &mut GameWorld, act: &[Variant]) {
+    let [Variant::Int(number), Variant::Float(left)] = act else {
+        panic!("чары не гаснут: {act:?}");
+    };
+    let number = *number as usize;
+    let count = world.villagers.len();
+    let body = match world.villagers.get_mut(number) {
+        Some(villager) => &mut villager.body,
+        None => &mut world.citizens[number - count].body,
+    };
+    body.spell.as_mut().expect("чар нет").left = *left;
+}
+
 /// Начало строки без имени и чисел: по нему видно, какие строки прозвучали.
 fn first_words(words: &str) -> String {
     let names = mur_glitch_core::world::work::words::NAMES;
@@ -499,6 +640,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
         },
         take: on(8),
         touch: on(9),
+        pulse: on(10),
         ..Input::default()
     }
 }

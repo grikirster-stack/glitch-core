@@ -393,7 +393,11 @@ fn two_potions_blend_and_a_third_changes_one_half() {
         drink(&mut world, Form::Lizard),
         mixed(Form::Lizard, Form::Penguin)
     );
-    assert_eq!(world.hero.voice(), Some(Voice::Roar), "песок в смеси — тирекс");
+    assert_eq!(
+        world.hero.voice(),
+        Some(Voice::Roar),
+        "песок в смеси — тирекс"
+    );
     assert_eq!(blend_name(Form::Lizard, Form::Penguin), "пингвинотирекс");
     assert_eq!(world.bag.count_of(Item::MOUSE_POTION), 3);
     let told = live(&mut world, NOTHING, POTION_TIME + 0.1);
