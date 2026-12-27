@@ -21914,7 +21914,7 @@ msgstr "Ver os amigos"
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
 msgid "Копать больше не надо. Тот, кого мы искали под землёй, сидит у грядки. И лапки все в земле!"
-msgstr "Chega de cavar! Quem a gente procurava debaixo da terra está ali no canteiro. E com as patinhas cheias de terra!"
+msgstr "Chega de cavar! Quem a gente procurava debaixo da terra está ali no canteiro, com as patinhas cheias de terra!"
 
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
