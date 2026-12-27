@@ -1,4 +1,4 @@
-//! Мазки по блокам и фону (MapEditor, ADR-011). История принадлежит
+//! Мазки и старт на карте (MapEditor, ADR-011). История принадлежит
 //! одному сеансу редактирования мира и в сохранение не попадает.
 mod geometry;
 
@@ -6,7 +6,6 @@ use super::palette::{Brush, Tools};
 use crate::{
     body::center,
     catalog::Tile,
-    godot::Variant,
     paws,
     terrain::WIDTH,
     world::GameWorld,
@@ -49,6 +48,7 @@ struct Step {
     tiles: Vec<Change<Layer>>,
     backs: Vec<Change<u8>>,
     terminals: Vec<Terminal>,
+    start: Option<(Option<Cell>, Option<Cell>)>,
 }
 
 struct Change<T> {
@@ -118,6 +118,16 @@ impl History {
                 }
             } else {
                 match tools.brush() {
+                    Some(Brush::Start) => {
+                        if fresh {
+                            if !world.start_fits(c) {
+                                self.active.deny("Старт ставят туда, где котик может стоять: в свободную клетку над полом.");
+                            } else if world.start_cell() != Some(c) {
+                                self.active.set_start(world, Some(c));
+                                self.painted += 1;
+                            }
+                        }
+                    }
                     Some(Brush::Tile(tile)) => {
                         for p in square {
                             if self.active.paint(world, p, tile) {
@@ -203,7 +213,11 @@ impl History {
 
     fn seal(&mut self, world: &GameWorld) -> Option<Step> {
         let mut step = core::mem::take(&mut self.active).step;
-        if step.tiles.is_empty() && step.backs.is_empty() && step.terminals.is_empty() {
+        if step.tiles.is_empty()
+            && step.backs.is_empty()
+            && step.terminals.is_empty()
+            && step.start.is_none()
+        {
             return None;
         }
         for change in &mut step.tiles {
@@ -217,6 +231,15 @@ impl History {
 }
 
 impl Draft {
+    fn set_start(&mut self, world: &mut GameWorld, at: Option<Cell>) {
+        let pair = self
+            .step
+            .start
+            .get_or_insert_with(|| (world.start_cell(), at));
+        pair.1 = at;
+        world.set_start(at);
+    }
+
     fn deny(&mut self, message: &'static str) {
         self.denied.get_or_insert(message);
     }
@@ -292,14 +315,14 @@ impl Draft {
             return false;
         }
         let Cell { x, y } = c;
+        if world.start_cell() == Some(c) {
+            self.set_start(world, None);
+            return true;
+        }
         // Эти объекты лежат выше блока. Пока не перенесено снятие каждого
         // из них с содержимым и откатом, нельзя протирать слой под ним.
-        let start = world.rest.get("world").and_then(|w| w.get("start_cell"));
-        if start == Some(&Variant::Vector2i([x, y]))
-            || world.building_at(c).is_some()
-            || world.cable.cabin_near(center((x, y)), 0.).is_some()
-        {
-            self.deny("Ластик пока снимает только блоки и фон.");
+        if world.building_at(c).is_some() || world.cable.cabin_near(center((x, y)), 0.).is_some() {
+            self.deny("Ластик пока не снимает постройки и гондолы.");
             return false;
         }
         let old = Layer::at(world, c);
@@ -357,6 +380,9 @@ impl Step {
             if undo {
                 world.land.terminals.push(terminal);
             }
+        }
+        if let Some((before, after)) = self.start {
+            world.set_start(if undo { before } else { after });
         }
     }
 }

@@ -534,9 +534,8 @@ fn play_map_keeps_the_workshop_and_opens_a_named_survival_game() {
         p.press(Action::WorkshopClock);
         p.press(Action::Use);
         p.press(Action::Enter);
-        for _ in 0..3 {
-            p.press(Action::WorkshopClock);
-        }
+        assert!(p.app.editing());
+        p.press(Action::WorkshopClock); // С постоянного дня на ночь.
         let original = p.app.file.clone();
         p.press(Action::Close);
         let sheet = p.scene().pause_sheet();
@@ -706,8 +705,6 @@ fn playing_map(name: &str, home: Device) -> Player {
         Action::WorkshopClock,
         Action::Use,
         Action::Enter,
-        Action::WorkshopClock,
-        Action::WorkshopClock,
         Action::WorkshopClock,
         Action::Close,
     ] {

@@ -17,8 +17,7 @@ impl GameWorld {
         if !(0..WIDTH as i32).contains(&x) || !(0..HEIGHT as i32).contains(&y) {
             return Ok(None);
         }
-        let start = self.rest.get("world").and_then(|w| w.get("start_cell"));
-        if start == Some(&Variant::Vector2i([x, y])) {
+        if self.start_cell() == Some(cell) {
             return Ok(Some(Brush::Start));
         }
         if let Some(i) = self.building_at(cell) {

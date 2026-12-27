@@ -1433,6 +1433,14 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 [Отдельные проверки](tests/workshop_strokes.rs) включают края карты,
 вентиляцию и вернувшийся после отмены терминал.
 
+[Флажок старта](src/world/editor.rs) задаёт точку появления в пробе из
+обзора. Котик должен помещаться целиком над ровным полом. Место лагеря
+хранится отдельно в `camp_spawn`. Ластик снимает флаг первым, возвращая
+прежнюю точку. Команда `python3 -B tools/engine_check.py editor_start`
+сверяет [95 действий](../tools/editor_start_reference.gd) с [результатом
+на Rust](examples/verify_editor_start.rs), включая причины отказа, пипетку,
+отмену и повтор. [Тесты](tests/workshop_flag.rs) проверяют запись мира.
+
 [Альбом мастерской](src/editor/sketches.rs) читает байты `sketches.cfg` через
 `Album::read`. При ошибке чтения самого ConfigFile он возвращает `None`,
 чтобы клиент мог проверить `sketches.cfg.tmp`. При ошибке одного наброска он
