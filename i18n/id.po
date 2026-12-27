@@ -21943,6 +21943,7 @@ msgid "Тень снова пришла на чай. Впервые она не 
 msgstr "Bayangan itu datang lagi untuk minum teh. Baru kali ini ia tak meniruku. Ia menarikkan kursi untukku!"
 
 #: scripts/ui/meeting_place.gd
+#: scripts/world/knock.gd
 msgid "Точка сбора"
 msgstr "Tempat bertemu"
 
@@ -24498,6 +24499,16 @@ msgstr "Paket tiba di gudang: %s. Muatan %d/%d."
 #: scripts/world/cargo_buy.gd
 msgid "Посылка пришла: %s. В сундуки влезло не всё — остальное у тебя"
 msgstr "Paket tiba: %s. Tidak semuanya muat di peti — sisanya ada padamu"
+
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко"
+msgstr "Sebuah benih ditanam di dunia baru"
+
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко — %s"
+msgstr "Sebuah benih ditanam di dunia baru — %s"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
@@ -27253,6 +27264,10 @@ msgid "Днём внизу спят. Позвони вечером — отзо�
 msgstr "Siang hari di bawah sana mereka tidur. Bunyikan sore nanti, pasti dijawab!"
 
 #: scripts/world/knock.gd
+msgid "Загляни в телескоп Звёздочки"
+msgstr "Lihat lewat teleskop Bintang Kecil"
+
+#: scripts/world/knock.gd
 msgid "Загляни под колокольчик"
 msgstr "Lihat ke bawah lonceng"
 
@@ -27268,6 +27283,11 @@ msgstr "Klang! Itu pipa bengkel tempa yang mendingin, percayalah pada ahlinya. T
 #: scripts/world/knock.gd
 msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
 msgstr "Lonceng di Pohon Besar berbunyi sendiri: dua kali pendek, sekali panjang. Ada yang mengetuk dari bawah!"
+
+#. карточка «Сейчас»: вокруг нового мира в телескопе горят семь огоньков; {name} — имя рощи: «Лу-лу»
+#: scripts/world/knock.gd
+msgid "Коснись огоньков и лети к роще «{name}»"
+msgstr "Sentuh cahayanya dan terbang ke hutan “{name}”"
 
 #: scripts/world/knock.gd
 msgid "Красный луч — будет красный цветок"
@@ -27319,6 +27339,10 @@ msgstr "Dia mendengarmu! Tanya di Murgrad siapa itu: para kucing sudah lama mene
 #: scripts/world/knock.gd
 msgid "Ответь на стук"
 msgstr "Jawab ketukannya"
+
+#: scripts/world/knock.gd
+msgid "Открой карту в котолёте"
+msgstr "Buka peta di kucingkopter"
 
 #: scripts/world/knock.gd
 msgid "Отнеси лепесток к озеру"
@@ -28292,6 +28316,11 @@ msgstr "Siapa yang akan menjawab?"
 #: scripts/world/roll_call.gd
 msgid "Мур, {who}!"
 msgstr "Mrr, {who}!"
+
+#. Первая семёрка зовёт в новый мир; {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
+#: scripts/world/roll_call.gd
+msgid "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."
+msgstr "Kami menunggumu di hutan “{name}”! Lihat lewat teleskop saat malam, sentuh cahaya kami, lalu terbanglah."
 
 #. {n} — сколько котиков Первой семёрки отозвалось на сигнал, от 1 до 6
 #: scripts/world/roll_call.gd
