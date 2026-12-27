@@ -213,18 +213,82 @@ fn petals_follow_frames_and_freeze_on_pause() {
     assert!(scene.petals.is_empty());
 }
 
+#[test]
+fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
+    use mur_glitch_core::worldgen::PlantKind;
+    let mut scene = super::tests::terrace();
+    scene.world.land.biome = Biome::Forest;
+    let root = scene.world.hero.position.offset(24., 11.);
+    let tree = &mut scene.world.plants[1];
+    tree.kind = PlantKind::Spruce;
+    tree.root = root;
+    tree.fruit = 0;
+    tree.alive = true;
+    tree.born = -1.;
+    let slot = scene.world.bag.selected;
+    scene.world.bag.slots[slot] = Stack::new(Item::SEED_SPRUCE, 1);
+    scene.step_plants(0.1);
+    let mut squirrel = flora::Squirrel::new(1);
+    squirrel.step(0.1, Some(scene.world.hero.position - root), true, 0.1);
+    let mut expected = canvas::Canvas::default();
+    expected.move_to(root);
+    squirrel.draw(&mut expected, 0.);
+    let drawn = |scene: &Scene| {
+        scene
+            .sketch
+            .list
+            .windows(expected.list.len())
+            .any(|part| part == expected.list)
+    };
+    scene.settle();
+    assert!(drawn(&scene));
+    scene.settle();
+    assert!(drawn(&scene));
+    scene.world.plants[1].alive = false;
+    scene.step_plants(0.1);
+    scene.settle();
+    assert!(!drawn(&scene));
+    // Отмена ластика. Без шишки в лапе белка побежит с ветки к макушке.
+    // Если забыть её место, она сразу окажется наверху.
+    scene.world.bag.slots[slot] = Stack::EMPTY;
+    scene.world.plants[1].alive = true;
+    scene.step_plants(0.1);
+    scene.settle();
+    squirrel.step(
+        scene.petals[1].time(),
+        Some(scene.world.hero.position - root),
+        false,
+        0.1,
+    );
+    expected.clear();
+    expected.move_to(root);
+    squirrel.draw(&mut expected, 0.);
+    assert!(scene
+        .sketch
+        .list
+        .windows(expected.list.len())
+        .any(|part| part == expected.list));
+    scene.arrive();
+    assert!(scene.squirrels.is_empty());
+}
+
 impl Scene {
     /// Как Plant._process, раз за кадр после физики. Перерисовка при смене
     /// размера окна сама по себе не должна двигать лепестки.
-    pub fn step_petals(&mut self, dt: f64) {
+    pub fn step_plants(&mut self, dt: f64) {
         let world = &self.world;
-        let eye = self
-            .editor_camera()
-            .map_or(world.hero.position, |camera| camera.center());
+        let camera = self.editor_camera();
+        let eye = camera.map_or(world.hero.position, |camera| camera.center());
+        // В обзоре котик спрятан над картой. Белка не пугается пролетающей камеры.
+        let hero = camera.is_none().then_some(world.hero.position);
+        let cone = world.offers_cone();
+        let view = self.frame().grow(64.); // OnScreen.MARGIN
+        let drawn = Rect::new(-160., -260., 320., 290.); // Plant.DRAWN
         self.petals.truncate(world.plants.len());
         self.petals
             .extend((self.petals.len()..world.plants.len()).map(flora::Petals::new));
-        for (petals, plant) in self.petals.iter_mut().zip(&world.plants) {
+        for (number, (petals, plant)) in self.petals.iter_mut().zip(&world.plants).enumerate() {
+            let before = petals.time();
             petals.step(
                 &self.gallery.flora,
                 plant,
@@ -233,6 +297,17 @@ impl Scene {
                 eye,
                 dt,
             );
+            // Лепестки продолжают падать за экраном, белка двигается только в _draw.
+            if before != petals.time()
+                && world.has_squirrel(number)
+                && view.intersects(drawn.moved(plant.root))
+            {
+                let squirrel = self
+                    .squirrels
+                    .entry(number)
+                    .or_insert_with(|| flora::Squirrel::new(number));
+                squirrel.step(petals.time(), hero.map(|at| at - plant.root), cone, dt);
+            }
         }
     }
 
@@ -300,6 +375,13 @@ impl Scene {
             };
             sketch.move_to(root);
             self.gallery.flora.draw(&mut sketch, &look);
+            if let Some(squirrel) = self
+                .squirrels
+                .get(&number)
+                .filter(|_| world.has_squirrel(number))
+            {
+                squirrel.draw(&mut sketch, look.sway);
+            }
             if let Some(petals) = petals.filter(|_| plant.is_grown(time)) {
                 petals.draw(&mut sketch);
             }
