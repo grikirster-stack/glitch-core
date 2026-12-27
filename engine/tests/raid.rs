@@ -374,3 +374,33 @@ fn a_raid_goes_on_after_loading() {
         (2, 1)
     );
 }
+
+/// Сундук меткой не сделан, и котик живёт далеко от лагеря: совет смотрит туда, где он строит.
+#[test]
+fn advice_looks_at_the_home_of_the_cat() {
+    let advice = |bed: Option<i32>| {
+        let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
+        for x in HOME - 60..=HOME + 60 {
+            for y in 0..FLOOR {
+                world.set_tile(x, y, Tile::AIR.0);
+            }
+            world.set_tile(x, FLOOR, Tile::STEEL.0);
+        }
+        world.hero.teleport(place(-55));
+        (world.clock.day, world.clock.time) = (3, 0.7);
+        chest(&mut world, 0);
+        house(&mut world, Tile::ROOM_PANEL, Tile::DOOR_OPEN);
+        if let Some(right) = bed {
+            world.build(Machine::SporeBed, at(right)).unwrap();
+        }
+        until(&mut world, |world| !world.phantoms.is_empty());
+        world.phantoms.clear();
+        assert!(over(&mut world).ends_with(" не дошёл"));
+        live(&mut world, 9.0);
+        world.raid_words().unwrap()
+    };
+    let room = "Дальше: закрой комнату дверью. Или поставь сундук у выхода.";
+    assert!(advice(Some(2)).ends_with(room));
+    assert!(advice(Some(55)).ends_with("Дальше: поставь грядку. Или закрой комнату."));
+    assert!(advice(None).ends_with("Дальше: поставь грядку. Или закрой комнату."));
+}
