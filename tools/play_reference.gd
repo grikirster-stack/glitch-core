@@ -278,7 +278,7 @@ func _play() -> Array:
 	_launches = 0
 	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю игру.
 	_hero._use_frame = Engine.get_physics_frames()
-	_ears.forget()
+	_ears.take()
 	_shades.dice.seed = 1
 	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []

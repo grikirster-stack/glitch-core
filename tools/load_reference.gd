@@ -177,6 +177,10 @@ func _open(file: PackedByteArray) -> bool:
 	_forget_ninjas()
 	_settle_cat()
 	_shades._shared_player_light_ms = -1000000
+	# Тень налёта, которая ждёт в файле, выйдет с тем же случаем, что и в ядре, а клетка под ней гудит уже
+	# сейчас.
+	_shades.dice.seed = int(data["seed"]) ^ _bits(float(data["game"]["game_time"])).to_int()
+	_ears.forget()
 	if _save.apply(data):
 		for cat in get_nodes_in_group("village_cat"):
 			if cat.is_queued_for_deletion():
