@@ -1594,9 +1594,11 @@ func _say_link_landing(title: String) -> void:
 
 # ------------------------------------------------------------------ ЗАПРАВКА И КРЕПОСТЬ
 
-## Бак (хост): ядро рядом и дуг хватает — заправка; она начинается «последней ночью»:
+## Бак (хост): груз в трюме, ядро рядом и дуг хватает — заправка; она начинается «последней ночью»:
 ## наступает ночь, к котолёту бегут тени и ниндзя (меньше — чем крепче крепость). Тени у
-## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
+## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт. Груза нет — никто не улетает: дуги
+## зажгли ради сигнала. Котолёт, который стоит с прошлого рейса, заправлялся и так: на третьей дуге полдень
+## сменялся ночью, тени бежали с «Не улетай!», а карточка звала за цветком.
 func _tick_fuel(delta: float) -> void:
 	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3 or biome == Biomes.SNOW): return
 	if port_mode():
@@ -1623,7 +1625,7 @@ func _tick_fuel(delta: float) -> void:
 		return
 	var ok_arcs: bool = core_near and arcs_have >= arcs_need
 	if not fueling:
-		if ok_arcs and rocket_build >= 1.0:
+		if ok_arcs and rocket_build >= 1.0 and is_loaded():
 			_start_fueling()
 		return
 	var was: bool = fuel_paused
