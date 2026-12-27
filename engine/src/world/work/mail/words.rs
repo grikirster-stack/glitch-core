@@ -164,7 +164,7 @@ impl GameWorld {
         let mut story: Vec<Vec<String>> = pad
             .board
             .iter()
-            .map(|offer| self.offer_words(offer))
+            .map(|offer| self.tell_offer(offer))
             .collect();
         if pad.service == Service::NoChest {
             let words = "Поставь рядом с площадкой сундук: ракета берёт посылки из него.";
@@ -181,7 +181,7 @@ impl GameWorld {
         story.swap_remove(turn % story.len())
     }
 
-    fn offer_words(&self, offer: &Offer) -> Vec<String> {
+    fn tell_offer(&self, offer: &Offer) -> Vec<String> {
         let Parcel {
             to,
             item,
