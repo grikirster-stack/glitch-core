@@ -167,24 +167,9 @@ impl Land<'_> {
 
     /// Роняет стебли и шляпки, оставшиеся без опоры. Возвращает клетки стеблей:
     /// в обычной игре каждая даёт бревно.
-    fn fell(&mut self, (x, y): Cell) -> Vec<Cell> {
-        let region = (x - 10..=x + 10).flat_map(|x| (y - 18..=y + 2).map(move |y| (x, y)));
-        let trees: Vec<Cell> = region
-            .filter(|&cell| inside(cell) && wooden(self.tile(cell)))
-            .collect();
-        let rooted = |&(x, y): &Cell| self.catalog.tile(self.tile((x, y + 1))).solid;
-        let mut held: Vec<Cell> = trees.iter().copied().filter(rooted).collect();
-        let mut next = 0;
-        while let Some(&(x, y)) = held.get(next) {
-            next += 1;
-            for side in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
-                if trees.contains(&side) && !held.contains(&side) {
-                    held.push(side);
-                }
-            }
-        }
+    fn fell(&mut self, cell: Cell, old: Tile) -> Vec<Cell> {
         let mut logs = Vec::new();
-        for cell in trees.into_iter().filter(|cell| !held.contains(cell)) {
+        for cell in floating_near(&self.space(), cell, old) {
             if !self.workshop && self.tile(cell) == Tile::TREE {
                 logs.push(cell);
             }
@@ -386,10 +371,8 @@ impl Paws {
     fn shatter(&mut self, land: &mut Land, cell: Cell, tile: Tile) {
         let loot = land.catalog.drop(tile);
         land.set(cell, Tile::AIR);
-        if wooden(tile) || wooden(land.tile((cell.0, cell.1 - 1))) {
-            for log in land.fell(cell) {
-                self.drop(Item::LOG, center(log));
-            }
+        for log in land.fell(cell, tile) {
+            self.drop(Item::LOG, center(log));
         }
         self.events.push(Event::Broken { cell, tile });
         if !land.workshop && loot != Item::NONE {
@@ -603,6 +586,31 @@ pub(crate) fn inside((x, y): Cell) -> bool {
 
 pub(crate) fn far(hero: &Hero, cell: Cell, reach: f64) -> bool {
     center(cell).distance_to(hero.position) > reach
+}
+
+/// Стволы и кроны, потерявшие опору. В игре они дают брёвна,
+/// в редакторе их клетки войдут в историю мазка.
+pub(crate) fn floating_near(space: &Space<'_>, (x, y): Cell, old: Tile) -> Vec<Cell> {
+    if !wooden(old) && !wooden(space.tile(x, y - 1)) {
+        return Vec::new();
+    }
+    let region = (x - 10..=x + 10).flat_map(|x| (y - 18..=y + 2).map(move |y| (x, y)));
+    let mut trees: Vec<Cell> = region
+        .filter(|&cell| inside(cell) && wooden(space.tile(cell.0, cell.1)))
+        .collect();
+    let rooted = |&(x, y): &Cell| space.def(x, y + 1).solid;
+    let mut held: Vec<Cell> = trees.iter().copied().filter(rooted).collect();
+    let mut next = 0;
+    while let Some(&(x, y)) = held.get(next) {
+        next += 1;
+        for side in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+            if trees.contains(&side) && !held.contains(&side) {
+                held.push(side);
+            }
+        }
+    }
+    trees.retain(|c| !held.contains(c));
+    trees
 }
 
 fn wooden(tile: Tile) -> bool {

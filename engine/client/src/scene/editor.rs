@@ -3,12 +3,14 @@ use super::{hud, minimap, words, Action, Device, Frame, Scene, Vec2, STEP};
 use crate::{pad::Key, render::Canvas, text, MIDDLE, SECOND};
 use mur_glitch_core::{
     body::TILE,
-    editor::{Camera, Drag},
+    editor::{stroke::History, Camera, Drag},
     terrain,
 };
 
 mod icons;
+mod ink;
 mod panel;
+mod toolbar;
 use panel::Panel;
 
 #[cfg(test)]
@@ -17,6 +19,8 @@ mod tests;
 pub(super) struct Editor {
     camera: Camera,
     panel: Panel,
+    history: History,
+    stroke: Option<ink::Stroke>,
     fingers: Vec<(i32, Vec2)>,
     drag: Option<Drag>,
 }
@@ -30,7 +34,8 @@ impl Editor {
         self.camera.resize(screen(shape.size));
     }
 
-    pub(super) fn release_all(&mut self) {
+    pub(super) fn release_all(&mut self, world: &mur_glitch_core::world::GameWorld) {
+        self.end_stroke(world);
         self.panel.cancel();
         self.fingers.clear();
         self.drag = None;
@@ -110,6 +115,8 @@ impl Scene {
             self.editor = Some(Editor {
                 camera,
                 panel: Panel::new(self),
+                history: History::default(),
+                stroke: None,
                 fingers: Vec::with_capacity(2),
                 drag: None,
             });
@@ -134,7 +141,11 @@ impl Scene {
             fast,
             busy || held(Action::Control) || self.device == Device::Gamepad && editor.panel.open,
         );
-        self.world.step_editing(editor.camera.center());
+        let center = editor.camera.center();
+        if !busy {
+            self.continue_stroke(true, false);
+        }
+        self.world.step_editing(center);
         self.cues.append(&mut self.world.ear.cues);
         self.sparks.step(&self.world, self.frame());
         self.minimap.step(&self.world);
@@ -169,12 +180,21 @@ impl Scene {
         }
         if let Some(editor) = &mut self.editor {
             editor.move_to(id, screen(at));
+            self.continue_stroke(false, false);
         }
     }
 
     pub fn lift_editor(&mut self, id: i32, at: (i32, i32)) {
         self.drag_panel(id, at);
         self.lift_panel(id);
+        if self
+            .editor
+            .as_ref()
+            .is_some_and(|e| e.stroke.is_some() && e.fingers.iter().any(|f| f.0 == id))
+        {
+            self.editor.as_mut().unwrap().move_to(id, screen(at));
+            self.continue_stroke(false, true);
+        }
         let mut sample = None;
         if let Some(editor) = &mut self.editor {
             if editor.fingers.iter().any(|f| f.0 == id) {
@@ -182,7 +202,7 @@ impl Scene {
                     sample = editor.drag.and_then(|drag| drag.released_at(screen(at)));
                 }
                 // Оставшийся после щипка палец ждёт нового касания.
-                editor.release_all();
+                editor.release_all(&self.world);
             }
         }
         if let Some(point) = sample {
@@ -197,6 +217,10 @@ impl Scene {
             return None;
         }
         if id != MIDDLE && id != SECOND {
+            if let Some(cmd) = self.toolbar_hit(point) {
+                self.editor_command(cmd);
+                return None;
+            }
             for (area, action) in self.editor_bar() {
                 if inside(area, point) {
                     return Some(action);
@@ -206,17 +230,13 @@ impl Scene {
             if inside(area, point) {
                 let x = f64::from(point.0 - x) * terrain::WIDTH as f64 * TILE / f64::from(w);
                 let y = f64::from(point.1 - y) * terrain::HEIGHT as f64 * TILE / f64::from(h);
-                self.editor
-                    .as_mut()
-                    .unwrap()
-                    .camera
-                    .jump_to(Vec2::new(x, y));
+                let e = self.editor.as_mut().unwrap();
+                e.end_stroke(&self.world);
+                e.camera.jump_to(Vec2::new(x, y));
                 return None;
             }
         }
-        if id != SECOND {
-            self.editor.as_mut().unwrap().press(id, screen(point));
-        }
+        self.press_canvas(id, point);
         None
     }
 
@@ -305,6 +325,7 @@ impl Scene {
         if self.has_window() {
             return;
         }
+        self.draw_brush_outline(canvas);
         let hour = words::hour(&self.world.clock);
         let walk = match self.device {
             Device::Keys => "C  Котик",
@@ -330,6 +351,7 @@ impl Scene {
         let (dy, height) = bounds(origin.y(), size.y(), terrain::HEIGHT, h);
         canvas.border(x + dx, y + dy, width, height, 0xffdb72);
         self.draw_palette(canvas);
+        self.draw_toolbar(canvas);
     }
 }
 

@@ -203,6 +203,18 @@ impl Cells {
     /// Меняет клетку и будит соседние жидкости. Твёрдый блок вытесняет воду
     /// к поверхности, новая вода и лава занимают клетку целиком.
     pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
+        self.set_tile_observed(x, y, tile, |_, _, _| {});
+    }
+
+    /// При вытеснении воды редактор запоминает каждую затронутую клетку
+    /// до изменения, даже если изменится один уровень без смены тайла.
+    pub(crate) fn set_tile_observed(
+        &mut self,
+        x: i32,
+        y: i32,
+        tile: u8,
+        pushed_to: impl FnMut(usize, u8, u8),
+    ) {
         let Some(i) = cell(x, y) else { return };
         let old = core::mem::replace(&mut self.tiles[i], tile);
         if old != tile {
@@ -224,7 +236,7 @@ impl Cells {
         if tile != WATER {
             let pushed = core::mem::take(&mut self.water[i]);
             if hard {
-                self.push_water_out(i, i32::from(pushed));
+                self.push_water_out(i, i32::from(pushed), pushed_to);
             }
         } else if self.water[i] < VISIBLE {
             self.water[i] = WATER_FULL;
