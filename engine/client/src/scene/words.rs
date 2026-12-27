@@ -251,7 +251,7 @@ pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
 pub(super) fn event(world: &GameWorld, event: FarmEvent) -> Option<String> {
     match event {
         FarmEvent::Press(_, state) => Some(farm::pressed(state).into()),
-        FarmEvent::Salute(_) | FarmEvent::Firework { .. } => None,
+        FarmEvent::Salute(_) => None,
         FarmEvent::Brewed(brewed) => kitchen::brewed(world, brewed),
     }
 }

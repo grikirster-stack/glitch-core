@@ -7,7 +7,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         work::{Board, Deal, Mark, Row, Tone},
-        FarmEvent, GameWorld, Input, Player, Purse, Work, STEP,
+        GameWorld, Input, Player, Purse, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -191,8 +191,7 @@ fn spare_fish_buy_a_lesson_and_a_feast() {
     let mut rockets = 0;
     for _ in 0..240 {
         world.play(Input::default());
-        let fired = |event: &&FarmEvent| matches!(event, FarmEvent::Firework { .. });
-        rockets += world.events.iter().filter(fired).count();
+        rockets += world.rockets.len();
     }
     assert_eq!(rockets, 5);
     assert!(world.make_deal(Deal::Feast).unwrap().is_err(), "раз в день");

@@ -104,7 +104,7 @@ jobs:
   # Частей две: систем 49, и на медленной машине одна джоба не укладывалась в девять минут
   # (26.12.2026: 5:43 в PR и обрыв на 9:00 на main с тем же кодом).
   engine:
-    name: Ядро на Rust — сверка с Godot (часть ${{ matrix.part }}/2)
+    name: Ядро на Rust — сверка с Godot (часть ${{ matrix.part }}/3)
     needs: changes
     if: needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-latest
@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -122,7 +122,7 @@ jobs:
 
       - name: Эталоны Godot, проверки Rust и тесты Cargo
         timeout-minutes: 9
-        run: python3 -B tools/engine_check.py --part ${{ matrix.part }}/2
+        run: python3 -B tools/engine_check.py --part ${{ matrix.part }}/3
 
   tests:
     name: Автотесты логики

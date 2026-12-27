@@ -13,7 +13,7 @@ use mur_glitch_core::{
     pixels::Image,
     room::{Fixture, Room, Shop, Spot, Thing},
     terrain::Biome,
-    world::Clock,
+    world::{Clock, Errand},
     worldgen::house::House,
 };
 use std::rc::Rc;
@@ -34,11 +34,15 @@ fn main() {
         same_plan(&name, &mut recording, &room);
         things += room.things.len();
 
+        let world = i64::from_le_bytes(recording.bytes());
+        let is_done = recording.u8() != 0;
         let clock = Clock {
             day: recording.u8().into(),
             time: recording.f64(),
             ..Clock::default()
         };
+        let mut errand = Errand::of(world, clock.day);
+        errand.is_done = is_done;
         let mut home = Home::new(&house, biome, &room);
         home.time = recording.f64();
         for _ in 0..recording.u8() {
@@ -50,7 +54,7 @@ fn main() {
             recording.text();
         }
         let mut canvas = Canvas::default();
-        home.draw(&mut canvas, &clock, &album);
+        home.draw(&mut canvas, &clock, Some(errand), &album);
         pin_badges(&mut canvas, &album);
         wrong += usize::from(!same_picture(&name, &recording.images, &mut canvas));
         commands += recording.check(&canvas, name);

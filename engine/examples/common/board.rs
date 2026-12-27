@@ -2,9 +2,10 @@
 
 use mur_glitch_core::{
     godot::Variant,
+    math::Vec2,
     world::{
         work::{Deal, Entry, Mark, Row, Tone},
-        FarmEvent, GameWorld,
+        GameWorld,
     },
 };
 use std::collections::BTreeMap;
@@ -78,15 +79,9 @@ fn row_line(world: &GameWorld, row: &Row) -> String {
 
 /// Куда на этом кадре взлетели ракеты праздника и какие они.
 pub fn salutes(world: &GameWorld) -> impl Iterator<Item = Variant> + '_ {
-    world.events.iter().filter_map(|event| match *event {
-        FarmEvent::Firework { cell, look } => {
-            let middle = [cell.x, cell.y].map(|side| side as f32 * 16. + 8.);
-            Some(
-                [Variant::Vector2(middle), Variant::Int(look)]
-                    .into_iter()
-                    .collect(),
-            )
-        }
-        _ => None,
-    })
+    let shot = |&(at, look): &(Vec2, i64)| {
+        let at = Variant::Vector2([at.x, at.y]);
+        [at, Variant::Int(look)].into_iter().collect()
+    };
+    world.rockets.iter().map(shot)
 }

@@ -3,11 +3,12 @@
 
 use super::{board::Deal, Cell, GameWorld, Worker, Workplace, SELF};
 use crate::{
+    body::center,
     catalog::balance::{WORKER_PAY, WORKER_SKILL_PRICE, WORKER_SKILL_SPEED, YARD_FEAST_PRICE},
     math::round,
     sort::sort_custom,
     sound::Sound,
-    world::{FarmEvent, STEP},
+    world::STEP,
 };
 use alloc::{format, string::String, vec::Vec};
 
@@ -249,11 +250,9 @@ impl GameWorld {
             return;
         }
         let shot = feast.shot;
-        let cell = self.buildings[places[shot as usize % places.len()]].cell;
-        let look = (self.clock.day * 7 + shot * 5) & 0xFF;
-        self.events.push(FarmEvent::Firework { cell, look });
-        let pitch = 0.9 + 0.04 * (shot % 5) as f64;
-        self.hear_at(cell, Sound::FireworkWhoosh, -6., pitch);
+        let Cell { x, y } = self.buildings[places[shot as usize % places.len()]].cell;
+        let look = self.clock.day * 7 + shot * 5;
+        self.firework(center((x, y)), look, 0.9 + 0.04 * (shot % 5) as f64);
         if shot % 3 != 0 {
             return;
         }

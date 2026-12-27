@@ -1,5 +1,6 @@
 //! Повтор tools/rooms_reference.gd: котик обходит домики, лезет по лесенке, трогает вещи, спит на лежанке,
-//! покупает товар дня и болтает с хозяевами. Миры записаны так же, как в `verify_phantom`.
+//! покупает товар дня, болтает с хозяевами, сдаёт поручение города и встаёт на крыши. Миры записаны так
+//! же, как в `verify_phantom`.
 #[allow(dead_code)]
 #[path = "verify_phantom.rs"]
 mod night;
@@ -41,7 +42,6 @@ fn rooms(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
     let folk = world.villagers.iter().enumerate().map(|(npc, cat)| {
         let body = &cat.body;
         let speech = body.speech.as_ref();
-        let speech = speech.filter(|_| world.host() == Some(npc));
         let speech = speech.map_or("", |speech| &speech.text);
         format!(
             "{} {} {} {} {} {speech}\n",
@@ -53,7 +53,28 @@ fn rooms(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
         )
     });
     let said = world.said.iter().cloned().chain(world.plight.map(words));
-    let said: Vec<_> = said.filter(|_| inside).collect();
+    // На улице игра говорит и о том, что сверяют другие системы.
+    let is_told = |words: &String| {
+        let heads = ["Салют над ратушей", "Секретик! На башне"];
+        inside || heads.iter().any(|head| words.starts_with(head))
+    };
+    let said: Vec<_> = said.filter(is_told).collect();
+    if hero.ledge.is_some() {
+        *counts.entry("На крыше, кадров".into()).or_insert(0) += 1;
+        let hosts = world.villagers.iter();
+        let spoken = hosts.filter(|host| {
+            host.body
+                .speech
+                .as_ref()
+                .is_some_and(|speech| speech.age < 0.02)
+        });
+        *counts.entry("Хозяин окликнул".into()).or_insert(0) += spoken.count() as u32;
+    }
+    let rockets = world.rockets.iter().map(|&(at, look)| {
+        let at = at.offset(0., -6.);
+        format!("{} {} {look}", bits(at.x()), bits(at.y()))
+    });
+    let rockets: Vec<_> = rockets.collect();
     vec![
         world.guest_of().map_or(-1, |house| house as i64).into(),
         Variant::String(hint.unwrap_or_default()),
@@ -66,6 +87,7 @@ fn rooms(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
         (world.explored.iter().filter(|&&open| open == 1).count() as i64).into(),
         Variant::String(folk.collect()),
         Variant::String(said.join("\n")),
+        Variant::String(rockets.join("\n")),
     ]
 }
 

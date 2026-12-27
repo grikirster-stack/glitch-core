@@ -1732,11 +1732,6 @@ msgstr "Loaf"
 msgid "Без {руда_р} тут не обойтись. Копать придётся много — {n} {#кусок|куска|кусков}, не меньше."
 msgstr "We can't do it without {руда_р}. We'll have to dig a lot: {n} {#piece|pieces|pieces} at least."
 
-#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#: scripts/autoload/lore.gd
-msgid "Белка"
-msgstr "Squirrel"
-
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
 msgid "Блик"
@@ -1762,13 +1757,6 @@ msgstr "Jingle"
 msgid "Бубенчик звякнул — и притих. Отдохнёт котик — и снова в строю."
 msgstr "The little bell jingled and went quiet. A little rest, and your kitty will be back on its paws."
 
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/worm_pets.gd
-msgid "Бублик"
-msgstr "Bagel"
-
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Булочка"
@@ -1783,13 +1771,6 @@ msgstr "Blizzard"
 #: scripts/autoload/lore.gd
 msgid "Бусинка"
 msgstr "Pearl"
-
-#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/worm_pets.gd
-msgid "Буся"
-msgstr "Boo"
 
 #. буква в номере места «Почта 3-Б» — по алфавиту языка: А — A, Б — B, В — C…
 #: scripts/autoload/lore.gd
@@ -1820,12 +1801,6 @@ msgstr "The vent breathes: in — out, exactly once every {n} {#second|seconds|s
 #: scripts/autoload/lore.gd
 msgid "Ветерок"
 msgstr "Breeze"
-
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#: scripts/autoload/lore.gd
-#: worlds/clockwork_yard.json
-msgid "Винтик"
-msgstr "Sprocket"
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
@@ -2089,6 +2064,11 @@ msgstr "By morning we knew the main thing: a light by the entrance, and the nigh
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
+msgid "Кактус"
+msgstr "Cactus"
+
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
 msgid "Карасик"
 msgstr "Minnow"
 
@@ -2111,13 +2091,6 @@ msgstr "Storeroom"
 #: scripts/autoload/lore.gd
 msgid "Клубков"
 msgstr "Yarnley"
-
-#. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
-msgid "Клубочек"
-msgstr "Yarn"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2148,6 +2121,11 @@ msgstr "Jam"
 #: scripts/autoload/lore.gd
 msgid "Копать тяжело — съешь вишню. Совсем тяжело — ложись спать: сонный котик копает медленно."
 msgstr "Tired of digging? Eat a cherry. Very tired? Go to sleep: a sleepy kitty digs slowly."
+
+#. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
+#: scripts/autoload/lore.gd
+msgid "Кораблик"
+msgstr "Sailboat"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2471,10 +2449,20 @@ msgstr "At night the shadows came all at once, but the light held: a red lightho
 msgid "Облачко"
 msgstr "Cloudlet"
 
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Огурчик"
+msgstr "Pickle"
+
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Ой-ой! Ничего: у котиков девять жизней."
 msgstr "Oh no! That's okay: kitties have nine lives."
+
+#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Оливка"
+msgstr "Olive"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2671,17 +2659,15 @@ msgstr "Fishley"
 msgid "Сад кормит червей, черви греют лагерь. Порвётся звено — встанет вся цепочка."
 msgstr "The garden feeds the worms, the worms warm the camp. Break one link, and the whole chain stops."
 
-#. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-msgid "Сверчок"
-msgstr "Cricket"
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Свет, друзья и тёплая лежанка — вот и весь секрет. Остальное — дело лап."
 msgstr "Light, friends and a warm cat bed — that's the whole secret. The rest is up to your paws."
+
+#. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
+#: scripts/autoload/lore.gd
+msgid "Свисток"
+msgstr "Whistle"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2921,6 +2907,11 @@ msgstr "Lanternby"
 #: scripts/autoload/lore.gd
 msgid "Фыркин"
 msgstr "Huffley"
+
+#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Халва"
+msgstr "Halva"
 
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
@@ -24814,6 +24805,11 @@ msgstr "Pencil"
 msgid "Кисточка"
 msgstr "Brushy"
 
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Клубочек"
+msgstr "Yarn"
+
 #: scripts/world/farm.gd
 msgid "Краям не хватило: %s."
 msgstr "Not enough for other lands: %s."
@@ -29496,6 +29492,11 @@ msgstr "Donut"
 msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
 msgstr "Place a basket, cart, fishing rod or workbench and the next freed kitty will stay to work."
 
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Сверчок"
+msgstr "Cricket"
+
 #: scripts/world/workers.gd
 msgid "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."
 msgstr "The free workplace is too far — free a kitty closer to it and he'll stay."
@@ -29612,6 +29613,16 @@ msgstr "%s crept up to the worm box, but your worm chased him off!"
 #: scripts/world/worm_pets.gd
 msgid "%s уполз от ящика червя."
 msgstr "%s crawled away from the worm box."
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Бублик"
+msgstr "Bagel"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Буся"
+msgstr "Boo"
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -29783,6 +29794,10 @@ msgstr "Basketball with Fireworks"
 #: worlds/clockwork_yard.json
 msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
 msgstr "In your backpack are your own console, ember and plate: build your own gadget nearby."
+
+#: worlds/clockwork_yard.json
+msgid "Винтик"
+msgstr "Sprocket"
 
 #: worlds/clockwork_yard.json
 msgid "Винтик любит всё, что ходит само. Заводному котику он пишет ленту из команд: шаг, кругом, жди. Луч огонька в пульт — это «пуск». Плитка под котиком пропускает луч, только пока он дома: поэтому, пока котик в пути, второй раз его не пустить."

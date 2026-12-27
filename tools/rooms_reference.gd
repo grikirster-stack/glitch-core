@@ -1,8 +1,10 @@
 extends "res://tools/phantom_reference.gd"
 ## Эталон ADR-037: котик в гостях. В каждом крае он обходит домики: входит, лезет по лесенке, трогает вещи,
-## спит на лежанке, покупает товар дня, болтает с хозяином и выходит, а по улице иногда бродят тени.
+## спит на лежанке, покупает товар дня, болтает с хозяином и выходит. В ратуше сдаёт поручение города,
+## а бывает, встаёт на крышу или на карниз её башни. По улице иногда бродят тени.
 ## В engine/target/rooms.bin — то же, что в phantom.bin, и после каждого кадра ещё дом, подсказка, жители,
-## слова игры и что сделал бы щелчок рядом. То же самое повторяет engine/examples/verify_rooms.rs.
+## слова игры, ракеты салюта и что сделал бы щелчок рядом. То же самое повторяет
+## engine/examples/verify_rooms.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/rooms_reference.gd --quit-after 2
 
@@ -39,33 +41,46 @@ var _curious := 0
 var _visits := 0
 ## Какие вещи он уже трогал: сначала он идёт к новым.
 var _touched := {}
+## Сколько приказов он ещё побудет на крыше.
+var _perch := 0
+var _fireworks: Node2D
 
 
 func _run() -> void:
-	_prepare()
-	_hud = load("res://scripts/ui/hud.gd")
-	_houses = load("res://scripts/entities/village_house.gd")
-	for npc: Dictionary in load("res://scripts/world/village.gd").NPCS:
-		_names.append(npc["name"] + ":")
-	# Секретики и рыбки лежат в профиле того, кто снимает эталон, а телескоп открыл бы окно.
-	_interiors = load("res://scripts/entities/house_interior.gd")
-	for pair: Array in [
-		["CityBoard.active()", "false"],   # поручений города в ядре ещё нет
-		['Profile.read_flag("secrets", key)', "found.has(key)"],
-		['Profile.write_flag("secrets", key)', "found[key] = true"],
+	# Секретики, рыбки и задание дня лежат в профиле того, кто снимает эталон, а телескоп открыл бы окно.
+	var secrets: Array = [
+		['Profile.read_flag("secrets", key)', 'Engine.get_meta("found").has(key)'],
+		['Profile.write_flag("secrets", key)', 'Engine.get_meta("found")[key] = true'],
+	]
+	_interiors = _rewrite("res://scripts/entities/house_interior.gd", secrets + [
 		["Game.wallet()", "0"],
 		["UI.open_telescope(p)", "true"],
 		['\t\t\t\tDailyTask.note("scope")', "\t\t\t\tpass"],
 		['\t\t\tDailyTask.note("secret")', "\t\t\tpass"],
-	]:
-		assert(_interiors.source_code.contains(pair[0]), pair[0])
-		_interiors.source_code = _interiors.source_code.replace(pair[0], pair[1])
-	_interiors.source_code += "\n\nstatic var found := {}\n"
-	if _interiors.reload() != OK:
-		printerr("Комнаты не собрались")
-		quit(1)
-		return
+	])
+	_rewrite("res://scripts/entities/player.gd", secrets)
+	_rewrite("res://scripts/world/city_board.gd", [['DailyTask.note("errand")', "pass"]])
+	_prepare()
+	_fireworks = load("res://scripts/ui/firework_fx.gd").new()
+	root.get_node("UI").fireworks = _fireworks
+	_hud = load("res://scripts/ui/hud.gd")
+	_houses = load("res://scripts/entities/village_house.gd")
+	for npc: Dictionary in load("res://scripts/world/village.gd").NPCS:
+		_names.append(npc["name"] + ":")
 	_spend_nights(ROOMS_OUTPUT, "В гостях", 11000)
+	_fireworks.free()
+
+
+## Скрипт игры с заменами в тексте. Каждая должна найтись.
+func _rewrite(path: String, swaps: Array) -> GDScript:
+	var script: GDScript = load(path)
+	for pair: Array in swaps:
+		assert(script.source_code.contains(pair[0]), pair[0])
+		script.source_code = script.source_code.replace(pair[0], pair[1])
+	if script.reload() != OK:
+		printerr("Не собрался ", path)
+		quit(1)
+	return script
 
 
 func _hear(text: String, color: Color) -> void:
@@ -94,12 +109,16 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	_game.day_number = DAYS[number]
 	_game.time_of_day = HOURS[_rng.randi_range(0, 3)]
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
-	_interiors.found = {}
+	Engine.set_meta("found", {})
 	_storey = -1
 	_rest = 0
 	_tap = 0
 	_curious = 4
 	_visits = 0
+	_perch = 0
+	_game.city_board_key = ""
+	_game.city_salute_key = ""
+	_game.city_board_done = 4   # пятое поручение приносит звание
 	_hero.vel = Vector2.ZERO
 	_hero.hp = 90.0
 	_hero.invuln = 0.0
@@ -136,13 +155,28 @@ func _next_house() -> Node2D:
 	return houses[_rng.randi_range(0, houses.size() - 1)]
 
 
-## Раз в секунду, и три раза подряд: котика на улице относит к другой двери, часы переводят, а к дому
-## приходят тени.
+## Над уступом дома, а в Городе — и над карнизом башни ратуши, куда котик обычно прилетает на крыльях.
+func _roof(house: Node2D) -> Vector2:
+	if _world.town_hall != null and _rng.randi_range(0, 1) == 0:
+		var tower: Vector3 = _world.town_hall.tower_ledge()
+		return Vector2(lerpf(tower.y, tower.z, _rng.randf()), tower.x - 24.0)
+	var lines: Array = house.ledges()
+	var line: PackedVector2Array = lines[_rng.randi_range(0, lines.size() - 1)]
+	return (line[0] + line[line.size() - 1]) * 0.5 + Vector2(_rng.randf_range(-8.0, 8.0), -24.0)
+
+
+## Раз в секунду, и три раза подряд: котика на улице относит к другой двери или на крышу, часы переводят,
+## а к дому приходят тени.
 func _order() -> Array:
 	var lost: bool = _world.house_door_near(_hero.global_position, _houses.DOOR_REACH) == null
-	if _hero.house == null and (_curious <= 0 or lost):
+	_perch -= 1
+	if _hero.house == null and _perch <= 0 and (_curious <= 0 or lost):
 		_curious = _rng.randi_range(5, 9)
-		var at: Vector2 = _porch(_next_house()) + Vector2(_rng.randf_range(-13.0, 13.0), 0.0)
+		var house := _next_house()
+		var at: Vector2 = _porch(house) + Vector2(_rng.randf_range(-13.0, 13.0), 0.0)
+		if _rng.randi_range(0, 3) == 0:
+			at = _roof(house)
+			_perch = 5
 		_hero.global_position = at
 		_hero.vel = Vector2.ZERO
 		_hero._fall_from = -INF
@@ -172,6 +206,7 @@ func _prowl() -> void:
 	if _hero.sleeping:
 		_held[KEY_D] = _rng.randi_range(0, 80) == 0
 		return
+	_held[KEY_W] = _perch > 0 and not _hero.on_ground   # уступ выше прежнего ловит только с «вверх»
 	_rest -= 1
 	if _rest > 0:
 		_held[KEY_SPACE] = _rng.randi_range(0, 60) == 0
@@ -257,16 +292,21 @@ func _extra() -> Array:
 	var tap := 0
 	if room != null or door != null:
 		tap = int(not _hero.use_target(at, number % 2 == 0).is_empty())
-	# На улице жители и вещи говорят ещё и о том, чего в ядре нет: о котике на крыше, о находках.
-	var owner: int = _hero.house.owner_index() if room != null else -1
 	var folk := ""
 	for cat: Node2D in _world.village_npcs:
 		folk += "%s %s %d %d %s\n" % [_point(cat.global_position), _bits(cat.walk_anim), cat.facing, int(cat.show_name),
-				cat.say_text if cat.say_t > 0.0 and cat.index == owner else ""]
+				cat.say_text if cat.say_t > 0.0 else ""]
 	var out: Array = [_world.village_houses.find(_hero.house), hint, tap, _hero.on_ground, _hero.climbing, _hero.facing,
-			_hero.invuln, _hero.sleeping, _world.explored.count(1), folk, "\n".join(_notes) if room != null else ""]
+			_hero.invuln, _hero.sleeping, _world.explored.count(1), folk, "\n".join(_notes.filter(_is_told.bind(room != null))),
+			"\n".join(_fireworks.rockets.map(func(r: Dictionary) -> String: return "%s %d" % [_point(r["p"]), r["seed"]]))]
 	_notes.clear()
+	_fireworks.rockets.clear()
 	return out
+
+
+## На улице вещи и жители говорят и о том, что сверяют другие системы.
+func _is_told(words: String, inside: bool) -> bool:
+	return inside or words.begins_with("Салют над ратушей") or words.begins_with("Секретик! На башне")
 
 
 ## Что плашка скажет у двери (HUD._hint_for).
@@ -274,8 +314,6 @@ func _door_hint(door: Node2D) -> String:
 	var owner: int = door.owner_index()
 	if owner == _houses.BAKERY:
 		return _hud.HINT_BAKERY
-	if door.trade() == "hall":
-		return "[E] — в ратушу: зал, кабинет и часы в башне"   # иначе здесь поручение города
 	if owner == _houses.TOWN:
 		return _hud.town_door_hint(door.trade())
 	if owner < 0:

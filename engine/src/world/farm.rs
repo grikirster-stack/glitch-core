@@ -40,8 +40,6 @@ pub enum FarmEvent {
     Press(Cell, PressState),
     /// Салютница выстрелила.
     Salute(Cell),
-    /// Праздник двора: ракета взлетела над рабочим местом. `look` выбирает цвета и узор.
-    Firework { cell: Cell, look: i64 },
     /// Котёл доварил.
     Brewed(Brewed),
 }

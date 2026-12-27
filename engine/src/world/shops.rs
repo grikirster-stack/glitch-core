@@ -153,9 +153,9 @@ fn price_words(price: i32) -> String {
 
 impl GameWorld {
     /// «шишка», «колоски ×3».
-    fn pack_words(&self, offer: Offer) -> String {
-        let name = self.catalog.item_name(offer.item).to_lowercase();
-        match offer.count {
+    pub(super) fn pack_words(&self, item: Item, count: u32) -> String {
+        let name = self.catalog.item_name(item).to_lowercase();
+        match count {
             0 | 1 => name,
             count => format!("{name} ×{count}"),
         }
@@ -164,7 +164,8 @@ impl GameWorld {
     /// Что сделает E у прилавка.
     pub(super) fn offer_words(&self, thing: Fixture) -> Option<String> {
         let offer = offer(thing, self.clock.day)?;
-        let (what, price) = (self.pack_words(offer), price_words(offer.price));
+        let what = self.pack_words(offer.item, offer.count);
+        let price = price_words(offer.price);
         let rare = if offer.is_rare {
             " редкость"
         } else {
@@ -187,7 +188,7 @@ impl GameWorld {
             ));
             return;
         }
-        let what = self.pack_words(offer);
+        let what = self.pack_words(offer.item, offer.count);
         self.said.push(if self.is_workshop() {
             format!("Куплено: {what} — бесплатно: это мастерская")
         } else {
@@ -210,7 +211,8 @@ impl GameWorld {
         let day = self.clock.day;
         match self.land.biome {
             Biome::City => rarity(day).map(|(_, offer, place)| {
-                format!("Сегодня {place} редкость: {}!", self.pack_words(*offer))
+                let what = self.pack_words(offer.item, offer.count);
+                format!("Сегодня {place} редкость: {what}!")
             }),
             Biome::Meadow => {
                 let houses = self.land.houses.iter().map(|lot| &lot.house);
@@ -221,7 +223,7 @@ impl GameWorld {
                 self.purse.fish.is_some_and(enough).then(|| {
                     format!(
                         "Лавка в Мурграде: сегодня {} за {}. Хозяин — {host}.",
-                        self.pack_words(offer),
+                        self.pack_words(offer.item, offer.count),
                         price_words(offer.price)
                     )
                 })
@@ -237,7 +239,7 @@ impl GameWorld {
         let Some(&(_, offer, place)) = rarity(next) else {
             return String::new();
         };
-        let what = self.pack_words(offer);
+        let what = self.pack_words(offer.item, offer.count);
         let when: String = match next - today {
             0 => return format!("Сегодня в Городе редкость: {what} — {place}!"),
             1 => "Завтра".into(),
