@@ -27743,6 +27743,11 @@ msgstr "Você saqueou: agora é a vez do vizinho. Dá para proibir os saques dep
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
 
+#. раунд вражды: очки поровну, и решило дело; {why} — «пруд побеждает прилавок»
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · очки {ours}–{theirs}, но {why} · победы {wins}–{losses}. Выбери дело на завтра в журнале."
+msgstr "Duelo · pontos {ours}–{theirs}, mas {why} · vitórias {wins}–{losses}. Escolha a atividade de amanhã no diário."
+
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Duelo · enquanto você esteve fora: vitórias %d–%d. Escolha a atividade de amanhã no diário."
@@ -27750,6 +27755,11 @@ msgstr "Duelo · enquanto você esteve fora: vitórias %d–%d. Escolha a ativid
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Duelo · você lidera! %s, último turno: %d pts; você já tem %d. Segure até o amanhecer."
+
+#. у тебя и у соперника за смену поровну, по {n} очков; {why} — что решило спор: «пруд побеждает прилавок»
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · ты впереди! Очков поровну, по {n}, но {why}. Удержи до рассвета."
+msgstr "Duelo · você lidera! Empate em {n} pts, mas {why}. Segure até o amanhecer."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
@@ -27994,6 +28004,18 @@ msgstr "A feira mudou. Confira o diário."
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "A feira é para sempre: não dá para sair e zerar a pontuação."
+
+#: scripts/world/neighbor_fair.gd
+msgid "почта побеждает пруд"
+msgstr "o correio vence o lago"
+
+#: scripts/world/neighbor_fair.gd
+msgid "прилавок побеждает почту"
+msgstr "a barraca vence o correio"
+
+#: scripts/world/neighbor_fair.gd
+msgid "пруд побеждает прилавок"
+msgstr "o lago vence a barraca"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"

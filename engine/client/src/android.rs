@@ -150,10 +150,15 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pointer(
     x: i32,
     y: i32,
     down: u8,
+    cancelled: u8,
 ) {
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
-            session.app.pointer(id, x, y, down != 0);
+            if cancelled != 0 {
+                session.app.cancel_pointer(id);
+            } else {
+                session.app.pointer(id, x, y, down != 0);
+            }
         }
     });
 }

@@ -1384,8 +1384,10 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 Команда `python3 -B tools/engine_check.py editor_palette` сверяет [вкладки
 и нажатия](examples/verify_editor_palette.rs) с [EditorPalette и MapEditor](../tools/editor_palette_reference.gd)
 во всех восьми краях. [Тесты](tests/workshop_palette.rs) проверяют также
-блоки из файла мира и сохранность камеры. Пока выбор кисти есть в ядре,
-панель и рисование в клиенте ещё предстоит подключить.
+блоки из файла мира и сохранность камеры. [Пипетка](src/editor/picker.rs)
+проверяет метку старта, постройку, блок и фон в таком порядке. В [панели
+мастерской](client/src/scene/editor/panel.rs) можно выбирать кисти и менять
+быстрый ряд. Рисование на карте ещё в работе.
 
 [Альбом мастерской](src/editor/sketches.rs) читает байты `sketches.cfg` через
 `Album::read`. При ошибке чтения самого ConfigFile он возвращает `None`,
@@ -1398,7 +1400,10 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 [содержимое и выбор кистей](examples/verify_editor_sketches.rs) с результатом
 чтения [шести файлов в Godot](../tools/editor_sketches_reference.gd).
 [Проверки повреждённых записей](tests/workshop_sketches.rs) работают в памяти.
-Ядро пока только читает альбом. Записи в профиль и вставки на карту здесь нет.
+[Клиент](client/src/worlds/album.rs) читает альбом до 64 МиБ и показывает его
+миниатюры. Если набросок отсутствует в текущем профиле, его номер хранится
+в файле мира до замены кисти в этой ячейке. Запись альбома и вставка
+набросков на карту ещё в работе.
 
 Для карты из мастерской `Game.fish_account` выбирает отдельный счёт
 `map_<fish_run>`. В локальном `purse.txt` первая строка по-прежнему хранит
