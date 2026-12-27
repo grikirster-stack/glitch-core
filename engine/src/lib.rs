@@ -67,6 +67,7 @@ pub mod interior;
 pub mod letters;
 pub mod machines;
 pub mod minimap;
+pub mod mushroom;
 pub mod nap;
 pub mod ninja;
 pub mod notes;

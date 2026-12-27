@@ -29,6 +29,11 @@ impl Garden {
         }
     }
 
+    /// Растение повалит взрыв, а он плодов не считает.
+    pub(super) fn remember(&mut self, i: usize, fruit: u8) {
+        self.fruit.insert(i, fruit);
+    }
+
     /// MapEditor._plant_alive. Во время прогулки котик мог собрать часть
     /// урожая. При каждом снятии запоминаем, сколько осталось на ветках.
     pub(super) fn set_alive(&mut self, world: &mut GameWorld, i: usize, alive: bool) {

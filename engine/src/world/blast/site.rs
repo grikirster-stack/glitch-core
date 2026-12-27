@@ -269,7 +269,9 @@ impl<'a> Site<'a> {
     /// Слой вокруг воды и лавы взрыв не трогает, даже если воды там невидимая плёнка.
     pub fn is_dry_around(&self, cell: Cell) -> bool {
         let sides = (-1..=1).flat_map(|down| (-1..=1).map(move |right| (right, down)));
-        sides.map(|way| beside(cell, way)).all(|cell| self.is_dry(cell))
+        sides
+            .map(|way| beside(cell, way))
+            .all(|cell| self.is_dry(cell))
     }
 
     /// Фундамент дома. В мастерской взрыв берёт и их.

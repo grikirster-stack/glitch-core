@@ -225,8 +225,8 @@ impl Plan<'_> {
                 let west = self.landing(cell.x - 1, cell.y);
                 let east = self.landing(cell.x + 1, cell.y);
                 let depth = |to: Option<Cell>| to.map_or(-1, |to| to.y);
-                let is_west = depth(west) > depth(east)
-                    || depth(west) == depth(east) && mix(cell) % 2 == 0;
+                let is_west =
+                    depth(west) > depth(east) || depth(west) == depth(east) && mix(cell) % 2 == 0;
                 if is_west {
                     west
                 } else {
@@ -246,7 +246,7 @@ impl Plan<'_> {
 
     /// Сдвинет ли последняя осыпь этот блок. Доски и стекло игрока стоят.
     fn slides(&self, cell: Cell, tile: Tile) -> bool {
-        let is_own = is_mixable(tile) || is_meltable(tile) || self.touched[index(cell)];
+        let is_own = is_mixable(tile) || is_meltable(tile) || self.is_touched(cell);
         (self.site.is_soft(tile) || is_loose(tile))
             && is_own
             && !self.site.guard.keeps(cell)

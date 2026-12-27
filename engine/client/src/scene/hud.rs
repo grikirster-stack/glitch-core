@@ -457,7 +457,7 @@ impl Scene {
                     ..
                 } => (world.denied.is_none()).then_some("Посажено! Направь на росток луч"),
                 paws::Event::Foreign {
-                    item: Item::DYNAMITE,
+                    item: Item::DYNAMITE | Item::ATOM_BOMB,
                     cell: (x, y),
                 } if world.denied.is_none() => {
                     let target = Target {

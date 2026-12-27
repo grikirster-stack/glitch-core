@@ -376,7 +376,8 @@ impl GameWorld {
             };
             let zones = self.lake_zones(lake);
             let was_there = zones.is_some_and(|zones| {
-                let holds = |&(Cell { x, y }, _): &(Cell, u8)| zones.iter().any(|z| z.contains(x, y));
+                let holds =
+                    |&(Cell { x, y }, _): &(Cell, u8)| zones.iter().any(|z| z.contains(x, y));
                 from.iter().any(holds)
             });
             if was_there {

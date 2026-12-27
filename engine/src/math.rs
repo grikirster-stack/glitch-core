@@ -361,7 +361,13 @@ pub fn exp(x: f64) -> f64 {
     sum * f64::from_bits(((1023 + k) as u64) << 52)
 }
 
-/// Плавная ступень от нуля до единицы, `smoothstep` шейдеров.
+/// Плавная ступень от нуля до единицы, `smoothstep` из GDScript.
+pub fn smoothstep(from: f64, to: f64, value: f64) -> f64 {
+    let share = ((value - from) / (to - from)).clamp(0., 1.);
+    share * share * (3. - 2. * share)
+}
+
+/// То же для шейдеров.
 pub fn smooth(from: f32, to: f32, value: f32) -> f32 {
     let share = ((value - from) / (to - from)).clamp(0., 1.);
     share * share * (3. - 2. * share)

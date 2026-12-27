@@ -46,23 +46,7 @@ func _run() -> void:
 	canvas = Recorder.new()
 	Recorder.pen = canvas
 	rng.seed = SEED
-	fx = Recorder.open_node("res://scripts/ui/world_fx.gd", {
-		"randf_range(": "_dice.randf_range(",
-		# Камеры без окна нет: кадр говорит сверка.
-		"get_viewport().get_camera_2d()": "null",
-		"if not Game.is_dusk() or cam == null or ": "if not Game.is_dusk() or ",
-		"	if cam == null:\n\t\treturn Rect2()\n\tvar vp": "\tif cam == null:\n\t\treturn _view\n\tvar vp",
-		# Рамку и ломаную запись не умеет: рисуем их по частям, как видеокарта.
-		"Pen.pen.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8), false, 1.0)":
-			"_border(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8))",
-		"Pen.pen.draw_rect(box, edge, false, 1.0)": "_border(box, edge)",
-		"draw_polyline(": "_polyline(",
-		"_add_fan(points, inks, _steam_fan, ": "Pen.pen.draw_circle(",
-		"RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), points, inks)": "pass",
-		"var _dusk_acc: float = 0.0": "var _dusk_acc: float = 0.0\n" + _HELPERS,
-		"float(Time.get_ticks_msec()) * 0.003": "_now * 3.0",
-		"_trail_node.draw_line(": "Pen.pen.draw_line(",
-	}).new()
+	fx = Recorder.open_node("res://scripts/ui/world_fx.gd", SWAPS).new()
 	var cat: Node2D = Recorder.open_node("res://scripts/entities/rainbow_cat.gd", {
 		"live = self": "pass",
 		"func _paint(c: CanvasItem)": "func _paint(c)",
@@ -161,6 +145,25 @@ func _polyline(points: PackedVector2Array, color: Color, width: float) -> void:
 	for i in points.size() - 1:
 		Pen.pen.draw_line(points[i], points[i + 1], color, width)
 """
+
+## Что в рисунке заменено, чтобы его можно было записать без окна.
+const SWAPS := {
+	"randf_range(": "_dice.randf_range(",
+	# Камеры без окна нет: кадр говорит сверка.
+	"get_viewport().get_camera_2d()": "null",
+	"if not Game.is_dusk() or cam == null or ": "if not Game.is_dusk() or ",
+	"	if cam == null:\n\t\treturn Rect2()\n\tvar vp": "\tif cam == null:\n\t\treturn _view\n\tvar vp",
+	# Рамку и ломаную запись не умеет: рисуем их по частям, как видеокарта.
+	"Pen.pen.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8), false, 1.0)":
+		"_border(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8))",
+	"Pen.pen.draw_rect(box, edge, false, 1.0)": "_border(box, edge)",
+	"draw_polyline(": "_polyline(",
+	"_add_fan(points, inks, _steam_fan, ": "Pen.pen.draw_circle(",
+	"RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), points, inks)": "pass",
+	"var _dusk_acc: float = 0.0": "var _dusk_acc: float = 0.0\n" + _HELPERS,
+	"float(Time.get_ticks_msec()) * 0.003": "_now * 3.0",
+	"_trail_node.draw_line(": "Pen.pen.draw_line(",
+}
 
 
 func _events(count: int) -> void:

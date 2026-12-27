@@ -8,9 +8,7 @@ use super::{
 use crate::{
     body::cell_of,
     catalog::{
-        balance::{
-            BOMB_CRYSTALS, BOMB_LAVA_CLEAR, BOMB_OBSIDIAN, BOMB_TROPHIES, BOMB_WIDE_GLASS,
-        },
+        balance::{BOMB_CRYSTALS, BOMB_LAVA_CLEAR, BOMB_OBSIDIAN, BOMB_TROPHIES, BOMB_WIDE_GLASS},
         Tile,
     },
     world::{index, inside},

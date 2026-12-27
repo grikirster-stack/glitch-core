@@ -3,12 +3,17 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare, compare_save, critters, describe, graves, numbers, player, settle, tree, waters};
+use look::{
+    compare, compare_save, critters, describe, graves, numbers, player, settle, tree, waters,
+};
 use mur_glitch_core::{
+    art::{Atlas, Style, VARIANTS},
+    body::center,
     godot::Variant,
     legacy_save::LegacySave,
     math::Vec2,
-    world::GameWorld,
+    view::View,
+    world::{GameWorld, Scenery},
     worldgen::Cell,
 };
 use std::time::{Duration, Instant};
@@ -25,6 +30,8 @@ fn main() {
     let (mut failures, mut blasts) = (0, 0);
     let (mut spent, mut longest) = (Duration::ZERO, Duration::ZERO);
     let mut sum = [0_i64; 19];
+    let atlas = Atlas::new(&[Style::default(); 8]);
+    let (mut shores, mut rocks) = (0, 0);
     for (number, case) in worlds.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -66,6 +73,13 @@ fn main() {
                 eprintln!("{title}, бросок {:?} и {toss:?}", numbers(blast, "toss"));
             }
             wrong += compare(&title, blast, ground(&world));
+            let mut view = View::new(world.land.biome, &world.land.surface, &world.cells);
+            if let Some(city) = &world.land.city {
+                view.pave(city.span);
+            }
+            let scenery = world.scenery.as_ref().expect("взрыв снят для экрана");
+            wrong += compare_scenery(&title, blast, scenery, &atlas, &view);
+            (shores, rocks) = (shores + scenery.shores.len(), rocks + scenery.rocks.len());
             if wrong > 0 {
                 break;
             }
@@ -96,7 +110,68 @@ fn main() {
         worlds.len(),
         spent / blasts
     );
-    println!("Числа взрывов вместе: {sum:?}");
+    println!("Числа взрывов вместе: {sum:?}, точек кромки {shores}, летящих блоков {rocks}");
+}
+
+/// То же, что `_scenery` в инструменте. Картинки блоков сверяем по местам в атласе.
+fn compare_scenery(
+    title: &str,
+    blast: &Variant,
+    ours: &Scenery,
+    atlas: &Atlas,
+    view: &View,
+) -> usize {
+    let place = |Cell { x, y }: Cell| {
+        let at = center((x, y));
+        [at.x(), at.y()]
+    };
+    let flag = |flag: bool| f64::from(u8::from(flag));
+    let shores = ours.shores.iter().flat_map(|shore| {
+        let marks = [flag(shore.is_wet), flag(shore.is_changed)];
+        [
+            shore.at.x(),
+            shore.at.y(),
+            shore.arrives,
+            marks[0],
+            marks[1],
+            shore.seed,
+        ]
+    });
+    let profile = ours.profile.iter().flat_map(|shore| {
+        let at = shore.map(|shore| shore.at);
+        at.map_or([-1., -1.], |at| [at.x(), at.y()])
+    });
+    let ways = ours.rocks.iter().flat_map(|rock| {
+        let ([from_x, from_y], [to_x, to_y]) = (place(rock.from), place(rock.to));
+        [from_x, from_y, to_x, to_y, rock.arrives, rock.seed]
+    });
+    let (theirs, _) = numbers(blast, "rocks").as_chunks::<7>();
+    let looks = theirs.iter().zip(&ours.rocks).filter(|([.., look], rock)| {
+        let (x, y) = (rock.from.x as usize, rock.from.y as usize);
+        let slot = *look as usize;
+        let theirs = atlas.slot((slot / VARIANTS) as u8, slot % VARIANTS);
+        theirs != view.block(atlas, rock.tile.0, rock.sides, x, y)
+    });
+    let wrong = [
+        (
+            "кромка",
+            shores.eq(numbers(blast, "shores").iter().copied()),
+        ),
+        (
+            "кромка по столбцам",
+            profile.eq(numbers(blast, "profile").iter().copied()),
+        ),
+        (
+            "пути блоков",
+            ways.eq(theirs.iter().flat_map(|rock| rock[..6].to_vec())),
+        ),
+        ("картинки блоков", looks.count() == 0),
+        ("небо", blast.flag("open", false) == ours.is_open),
+    ];
+    let wrong = wrong.iter().filter(|(_, is_same)| !is_same);
+    wrong
+        .inspect(|(part, _)| eprintln!("{title}, сцена: {part}"))
+        .count()
 }
 
 /// То же, что `_ground` в инструменте.

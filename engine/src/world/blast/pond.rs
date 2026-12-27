@@ -73,16 +73,18 @@ impl GameWorld {
                 }
             }
         }
-        queue.into_iter().map(|cell| (cell, self.level(cell))).collect()
+        queue
+            .into_iter()
+            .map(|cell| (cell, self.level(cell)))
+            .collect()
     }
 
     /// Можно ли поднять этот пруд. У заряда — всегда, поодаль — если рядом нет удочки или бочки.
     fn is_spare(&self, pond: &Pond, middle: Cell) -> bool {
         let has = |at: Cell| pond.iter().any(|&(cell, _)| cell == at);
         let is_own = has(middle) || SIDES.iter().any(|&way| has(beside(middle, way)));
-        let is_home = |&(Cell { x, y }, _): &(Cell, u8)| {
-            !self.is_workshop() && self.land.is_protected(x, y)
-        };
+        let is_home =
+            |&(Cell { x, y }, _): &(Cell, u8)| !self.is_workshop() && self.land.is_protected(x, y);
         let shores = |at: Cell| {
             pond.iter()
                 .any(|(cell, _)| (cell.x - at.x).abs() <= 3 && (cell.y - at.y).abs() <= 2)

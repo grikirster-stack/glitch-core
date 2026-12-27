@@ -67,7 +67,7 @@ fn main() {
                     sparks.bolt(from, to, recording.color());
                 }
                 4 => sparks.breathe(cell(&mut recording)),
-                5 => sparks.blast(point(&mut recording), recording.f32().into()),
+                5 => sparks.blast(point(&mut recording), recording.f32().into(), false),
                 kind => panic!("что за событие {kind}"),
             }
         }

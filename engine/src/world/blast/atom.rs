@@ -8,7 +8,7 @@ use crate::{
     world::{index, inside, place, GameWorld},
     worldgen::Cell,
 };
-use alloc::{vec, vec::Vec};
+use alloc::{boxed::Box, vec, vec::Vec};
 
 /// Блок перелетел из клетки в клетку.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -156,6 +156,11 @@ impl<'a> Plan<'a> {
         (self.tiles[i], self.touched[i]) = (tile.0, true);
     }
 
+    /// Менял ли план эту клетку.
+    pub fn is_touched(&self, cell: Cell) -> bool {
+        self.touched[index(cell)]
+    }
+
     fn changes(&self) -> Vec<(Cell, Tile)> {
         let touched = self.touched.iter().enumerate();
         let touched = touched.filter(|&(_, touched)| *touched);
@@ -206,9 +211,11 @@ impl GameWorld {
         let laid = bowl.cells.iter().chain(&cooled).map(|&(cell, _)| cell);
         plan.mix(laid.chain(pond.iter().map(|&(cell, _)| cell)));
         plan.tidy();
+        let scenery = plan.scenery(&bowl.moves, pond.iter().map(|&(cell, _)| cell));
         let (changes, mut tally) = (plan.changes(), plan.tally);
 
         self.lay(&changes);
+        self.scenery = Some(Box::new(scenery));
         tally.pond = pond.len() as i32;
         tally.lost = self.return_pond(&pond, &oval, force);
         tally.sky = self.cut_sky(&oval, force, &puddles);
@@ -283,7 +290,8 @@ impl GameWorld {
         let is_air = |x: i32, y: i32| Tile(cells.tile(x, y)) == Tile::AIR;
         let is_hard = |x: i32, y: i32| cells.solid(cells.tile(x, y));
         let mut open = vec![None; WIDTH];
-        let columns = (middle.x - oval.across).max(0)..=(middle.x + oval.across).min(WIDTH as i32 - 1);
+        let columns =
+            (middle.x - oval.across).max(0)..=(middle.x + oval.across).min(WIDTH as i32 - 1);
         for x in columns {
             let top = i32::from(self.walls[x as usize]);
             let is_core = (x - middle.x).abs() <= half;
@@ -304,16 +312,15 @@ impl GameWorld {
                     continue;
                 }
                 // Одинокий блок над пустотой небо не закрывает.
-                let is_alone = is_hard(x, y)
-                    && is_air(x, y + 1)
-                    && !is_hard(x - 1, y)
-                    && !is_hard(x + 1, y);
+                let is_alone =
+                    is_hard(x, y) && is_air(x, y + 1) && !is_hard(x - 1, y) && !is_hard(x + 1, y);
                 if !is_alone {
                     break;
                 }
             }
         }
-        let is_open = |x: i32| usize::try_from(x).is_ok_and(|x| open.get(x).is_some_and(Option::is_some));
+        let is_open =
+            |x: i32| usize::try_from(x).is_ok_and(|x| open.get(x).is_some_and(Option::is_some));
         // Разрыв в один столбец полосу не рвёт.
         let run = |from: usize, way: i32| {
             let mut x = from as i32;

@@ -8,11 +8,13 @@ mod hop;
 mod melt;
 mod pond;
 mod rift;
+mod scene;
 mod shake;
 mod site;
 
 pub use atom::Tally;
 pub(super) use hop::hop_point;
+pub use scene::{arrival, Rock, Scenery, Shore, WAVE};
 
 use super::{index, Building, GameWorld, Omen, Reply, Work, STEP};
 use crate::{
@@ -140,6 +142,11 @@ impl Charge {
     }
 }
 
+/// На сколько клеток взрыв достаёт вверх и вниз. Широкая волна сплющена.
+pub(crate) fn blast_depth(radius: i32) -> i32 {
+    Force::of(radius).depth
+}
+
 /// Докуда волна подбрасывает котика, пиксели.
 fn toss_reach(radius: i32) -> f64 {
     (f64::from(radius) + 0.5) * TILE * BLAST_TOSS_REACH
@@ -175,6 +182,15 @@ impl GameWorld {
     pub(crate) fn blast_is_near(&self) -> bool {
         let ends = |charge: &Charge| charge.burns() && charge.fuse <= STEP;
         self.charges().any(|i| self.charge_at(i).is_some_and(ends))
+    }
+
+    /// Атомная бомба, которая рванёт на следующем шаге: где стоит и докуда достанет волна.
+    pub fn next_bomb(&self) -> Option<(Cell, i32)> {
+        let ends = |charge: &&Charge| charge.is_atomic() && charge.burns() && charge.fuse <= STEP;
+        self.charges().find_map(|i| {
+            let charge = self.charge_at(i).filter(ends)?;
+            Some((self.buildings[i].cell, charge.radius))
+        })
     }
 
     pub(crate) fn cool_charge(&mut self, i: usize) {

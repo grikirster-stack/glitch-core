@@ -25,6 +25,10 @@ var _graves: GDScript
 func _run() -> void:
 	_prepare()
 	_graves = load("res://scripts/world/graves.gd")
+	# Экрана здесь нет, а сцену взрыва для него снимает сам WorldFX.
+	var fx: Node = load("res://scripts/ui/world_fx.gd").new()
+	root.add_child(fx)
+	root.get_node("UI").world_fx = fx
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	var worlds: Array = []
 	for i in WORLDS:
@@ -142,6 +146,7 @@ func _bomb(spot: Vector2i) -> Dictionary:
 		"tally": PackedInt32Array(TALLY.map(func(key: String) -> int: return int(out.get(key, 0)))),
 		"toss": PackedFloat64Array([_hero.vel.x, _hero.vel.y]),
 	}
+	blast.merge(_scenery())
 	blast.merge(_ground())
 	var tosses := PackedFloat64Array()
 	for frame in AFTER:
@@ -152,6 +157,22 @@ func _bomb(spot: Vector2i) -> Dictionary:
 	blast["tosses"] = tosses
 	blast["after"] = _ground()
 	return blast
+
+
+## Что взрыв отдал экрану: старую кромку земли и воды, она же по столбцам, и летящие блоки.
+func _scenery() -> Dictionary:
+	var shown: Dictionary = root.get_node("UI").world_fx.blasts.back()
+	var shores := PackedFloat64Array()
+	for s: Dictionary in shown["ground"]:
+		shores.append_array([s["pos"].x, s["pos"].y, s["arc"], float(s["wet"]), float(s["changed"]), s["seed"]])
+	var profile := PackedFloat64Array()
+	for s: Dictionary in shown["profile"]:
+		profile.append_array([-1.0, -1.0] if s.is_empty() else [s["pos"].x, s["pos"].y])
+	var rocks := PackedFloat64Array()
+	for r: Dictionary in shown["rocks"]:
+		rocks.append_array([r["from"].x, r["from"].y, r["to"].x, r["to"].y, r["arc"], r["seed"],
+				_world._atlas_var.find(r["atlas"])])
+	return {"shores": shores, "profile": profile, "rocks": rocks, "open": shown["sky"]}
 
 
 ## Подобранные вещи и коровки прошлых миров в игре исчезли бы к концу кадра, а кадров здесь нет.

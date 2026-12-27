@@ -141,9 +141,8 @@ impl Digger<'_> {
     fn throw_up(&self, side: i32, dug: usize) -> Vec<Cell> {
         let Self { oval, inner, .. } = self;
         let quota = f64::from(round(dug as f64 * BOMB_BOWL_RIM_SHARE));
-        let hump = |away: i32| {
-            fine_sin(PI * f64::from(away - inner) / f64::from(oval.across - inner + 1))
-        };
+        let hump =
+            |away: i32| fine_sin(PI * f64::from(away - inner) / f64::from(oval.across - inner + 1));
         let rim = inner + 1..=oval.across;
         let whole: f64 = rim.clone().map(hump).sum();
         let mut heaps = Vec::new();
