@@ -202,3 +202,37 @@ fn changing_the_day_breaks_the_schedule_but_not_a_blast() {
     w.step_volcano(8., false);
     assert_eq!(w.eruption.phase, VolcanoPhase::Erupt);
 }
+
+#[test]
+fn reaching_the_rim_pays_once_even_after_rolling_back_the_world() {
+    use mur_glitch_core::world::Purse;
+    let mut w = GameWorld::new(31337, Biome::Hell, PLAYER);
+    let v = w.land.volcano.unwrap();
+    let purse = Purse {
+        fish: Some(0),
+        ..Purse::default()
+    };
+    w.take_purse(purse, 87654);
+    let before = w.save();
+    w.hero.teleport(center((v.x + 10, v.peak)));
+    w.step_volcano(0.5, false);
+    w.hero.teleport(center((v.x + 9, v.peak - 10)));
+    w.step_volcano(1.0, true);
+    w.step_volcano(0.125, false);
+    assert!(!w.volcano_visited());
+    assert_eq!(w.purse.fish, Some(0));
+    w.step_volcano(0.375, false);
+    assert!(w.volcano_visited());
+    assert_eq!(w.purse.fish, Some(5));
+    let after = GameWorld::open(LegacySave { data: w.save() }, PLAYER).unwrap();
+    assert!(after.volcano_visited());
+
+    let mut old = GameWorld::open(LegacySave { data: before }, PLAYER).unwrap();
+    old.take_purse(w.purse, 123);
+    assert!(!old.volcano_visited());
+    old.hero.teleport(center((v.x - 9, v.peak + 2)));
+    old.step_volcano(0.5, false);
+    assert!(old.volcano_visited());
+    assert_eq!(old.purse.fish, Some(5));
+    assert_eq!(old.purse.paid.get("volcano_87654_0"), Some(&1));
+}

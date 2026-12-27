@@ -644,6 +644,7 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.restore_climbers();
         world.restore_night();
         world.receive_light();
         Ok(world)

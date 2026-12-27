@@ -4,20 +4,21 @@
 mod crater;
 mod rocks;
 
-use super::{clock::elapsed, GameWorld};
+use super::{clock::elapsed, work::SELF, GameWorld};
 use crate::{
     body::{cell_of, TILE},
     catalog::balance::{
         LAVA_BITE, VOLCANO_AT, VOLCANO_BLAST_WARN, VOLCANO_COOL, VOLCANO_ERUPT, VOLCANO_EVERY,
         VOLCANO_REST, VOLCANO_WARN,
     },
+    godot::Variant,
     hash,
     hero::Hurt,
     math::Vec2,
     sound::Sound,
     state::State,
     worldgen::{
-        volcano::{RIM, SALT},
+        volcano::{POOL_TOP, RIM, SALT},
         Cell, Volcano,
     },
 };
@@ -28,6 +29,8 @@ const QUAKE_REACH: f64 = 90.0;
 const FOUNTAIN_TALL: i32 = 9;
 /// Радиус зарева в клетках.
 pub const LIT: i32 = 40;
+/// Сколько героев запоминает Game.volcano_seen (Game.MURO_SEEN_MAX).
+const SEEN_MAX: usize = 256;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, State)]
 pub enum VolcanoPhase {
@@ -64,6 +67,8 @@ pub struct Eruption {
     check: f64,
     rest: f64,
     repair: bool,
+    visit_in: f64,
+    visited: bool,
 }
 
 impl Eruption {
@@ -135,7 +140,7 @@ impl Eruption {
 impl GameWorld {
     pub(super) fn init_volcano(&mut self) {
         if let Some(v) = self.land.volcano {
-            self.eruption.mouth_y = v.peak + crate::worldgen::volcano::POOL_TOP;
+            self.eruption.mouth_y = v.peak + POOL_TOP;
             self.check_volcano();
         }
     }
@@ -186,6 +191,77 @@ impl GameWorld {
         if core::mem::take(&mut self.eruption.repair) {
             self.mend(v);
         }
+        self.advance_eruption(v, dt);
+        self.eruption.visit_in -= dt;
+        if self.eruption.visit_in <= 0.0 {
+            self.eruption.visit_in = 0.5;
+            self.visit_crater(v);
+        }
+    }
+
+    fn climbers(&self) -> &[Variant] {
+        self.rest
+            .get("game")
+            .unwrap_or(&Variant::Nil)
+            .list("volcano_seen")
+    }
+
+    /// В старых мирах uid бывает дробным числом. Game.load_state приводит его
+    /// к целому и убирает повторы до проверки предела.
+    pub(super) fn restore_climbers(&mut self) {
+        let mut seen = Vec::new();
+        for id in self.climbers() {
+            let uid = match *id {
+                Variant::Int(n) => n,
+                Variant::Float(n) => n as i64,
+                _ => continue,
+            };
+            if !seen.contains(&Variant::Int(uid)) {
+                seen.push(Variant::Int(uid));
+                if seen.len() == SEEN_MAX {
+                    break;
+                }
+            }
+        }
+        if self.climbers() != seen {
+            self.set_game("volcano_seen", Variant::Array(seen));
+        }
+    }
+
+    fn climbed(&self) -> bool {
+        self.climbers().contains(&Variant::Int(SELF))
+    }
+
+    /// Карточка исчезает у кромки, даже если в списке уже нет места.
+    pub fn volcano_visited(&self) -> bool {
+        self.eruption.visited || self.climbed()
+    }
+
+    fn visit_crater(&mut self, v: Volcano) {
+        if !self.eruption.alive || self.is_workshop() {
+            return;
+        }
+        let (x, y) = cell_of(self.hero.position);
+        if x.abs_diff(v.x) > (RIM + 2) as u32 || !(v.peak - 10..=v.peak + POOL_TOP).contains(&y) {
+            return;
+        }
+        self.eruption.visited = true;
+        if self.hero.is_dead() || self.climbed() {
+            return;
+        }
+        let seen = self.climbers();
+        if seen.len() < SEEN_MAX {
+            let mut seen = seen.to_vec();
+            seen.push(SELF.into());
+            self.set_game("volcano_seen", Variant::Array(seen));
+        }
+        self.said.push(
+            "Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень.".into(),
+        );
+        self.pay_volcano();
+    }
+
+    fn advance_eruption(&mut self, v: Volcano, dt: f64) {
         let t = elapsed(self.clock.time) - VOLCANO_AT;
         let day = self.clock.day;
         if self.eruption.key == 0 {
