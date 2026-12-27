@@ -16,7 +16,7 @@ fn street(land: &World) -> Street {
 
 fn drawn(street: &Street, layer: i32, frame: Rect, has_yard: bool) -> Vec<Draw> {
     let mut canvas = Canvas::default();
-    street.draw(&mut canvas, layer, frame, Moment::default(), has_yard);
+    street.draw(&mut canvas, layer, frame, Moment::default(), has_yard, None);
     canvas.list
 }
 

@@ -78,10 +78,26 @@ impl Scene {
         self.world.land.has_yard && self.world.yard_stands()
     }
 
+    // В Godot visible скрывает дощечку и название. Первое сообщение RuinSign
+    // всё равно приходит из _process, поэтому Sights::read читает все таблички.
+    fn hidden_sign(&self) -> Option<usize> {
+        self.sights
+            .street
+            .volcano_sign
+            .filter(|_| !self.world.eruption.alive)
+    }
+
     /// Один слой улицы. За клетками, в самом нижнем, стоят ещё и стойки курорта.
     pub(super) fn draw_street(&self, sketch: &mut canvas::Canvas, layer: i32, frame: Rect) {
         let street = &self.sights.street;
-        street.draw(sketch, layer, frame, self.moment(), self.has_yard());
+        street.draw(
+            sketch,
+            layer,
+            frame,
+            self.moment(),
+            self.has_yard(),
+            self.hidden_sign(),
+        );
         if let Some(resort) = self.world.land.resort.as_ref().filter(|_| layer < 0) {
             let (space, cells) = (self.space(), &self.world.cells);
             let solid = |x, y| space.def(x, y).solid;
@@ -124,7 +140,9 @@ impl Scene {
         for &(thing, at) in &street.things {
             let away = at.distance_to(hero);
             match thing {
-                Thing::Sign(number) if away < READ => title(at, 20, &street.signs[number].title),
+                Thing::Sign(number) if away < READ && Some(number) != self.hidden_sign() => {
+                    title(at, 20, &street.signs[number].title);
+                }
                 Thing::Signpost if away < READ_BOARDS && self.has_yard() => {
                     for (row, board) in (0..).zip(street.boards.iter().rev()) {
                         title(at, 36 + row * 10, &board.text);
@@ -174,6 +192,61 @@ mod tests {
         let hook = station(from).offset(0., -44.);
         let starts = |draw: &Draw| matches!(draw, Draw::Line { from, .. } if *from == hook);
         assert!(scene.sketch.list.iter().any(starts));
+    }
+
+    #[test]
+    fn volcano_sign_tracks_the_mountain_even_after_loading() {
+        use mur_glitch_core::{catalog::Tile, legacy_save::LegacySave};
+
+        let player = Player {
+            hotbar: 10,
+            skills: Skills::default(),
+            auto_step: false,
+        };
+        let mut world = [31337, 4242, 12345]
+            .into_iter()
+            .map(|seed| GameWorld::new(seed, Biome::Hell, player))
+            .find(|w| w.land.volcano_sign.is_some())
+            .unwrap();
+        let v = world.land.volcano.unwrap();
+        let summit = |w: &mut GameWorld, tile: Tile| {
+            for x in v.x - 16..=v.x + 16 {
+                for y in v.peak..v.peak + 10 {
+                    w.set_tile(x, y, tile.0);
+                }
+            }
+        };
+        summit(&mut world, Tile::AIR);
+        let world = GameWorld::open(LegacySave { data: world.save() }, player).unwrap();
+        let sign = &world.land.signs[world.land.volcano_sign.unwrap()];
+        let cell = (sign.cell.x, sign.cell.y);
+        let notice = sign.notice.clone();
+        let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), Some(cell));
+        // Рядом могут быть и другие таблички. Оставим в кадре только эту.
+        let street = &mut scene.sights.street;
+        let n = street.volcano_sign.unwrap();
+        street.things.retain(|&(thing, _)| thing == Thing::Sign(n));
+        let at = street.things[0].1;
+        scene.world.hero.teleport(at);
+        scene.camera = scene.aim();
+        let check = |s: &Scene, visible: bool| {
+            let mut sketch = canvas::Canvas::default();
+            s.draw_street(&mut sketch, 2, Rect::new(at.x - 1., at.y - 1., 2., 2.));
+            assert_eq!(!sketch.list.is_empty(), visible);
+            let (w, h) = s.shape.size;
+            let mut dots = vec![0; (w * h) as usize];
+            s.draw_titles(&mut Canvas::new(&mut dots, (w, h)));
+            assert_eq!(dots.iter().any(|&px| px != 0), visible);
+        };
+        check(&scene, false);
+        assert_eq!(scene.sights.read(at), Some(notice));
+        summit(&mut scene.world, Tile::STONE);
+        scene.world.step_volcano(1., true);
+        check(&scene, true);
+        assert_eq!(scene.sights.read(at), None);
+        summit(&mut scene.world, Tile::AIR);
+        scene.world.step_volcano(1., true);
+        check(&scene, false);
     }
 
     #[test]
