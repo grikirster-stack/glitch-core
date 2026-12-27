@@ -588,6 +588,84 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn statue_card_leads_from_the_recipe_to_the_placed_pedestal() {
+        use mur_glitch_core::{body::center, world::Purse, worldgen::Cell};
+
+        let press = |scene: &mut Scene| {
+            let [x, y, w, h] = scene.card_area().unwrap();
+            assert!(scene.press_card((x + w / 2, y + h / 2)));
+        };
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = terrace();
+            scene.fit(scene.shape, device);
+            let world = &mut scene.world;
+            let purse = Purse {
+                fish: Some(80),
+                ..Purse::default()
+            };
+            world.take_purse(purse, 7);
+            world.clock.time = 0.3;
+            for (item, count) in [(Item::STONE, 8), (Item::COPPER_INGOT, 2)] {
+                world.bag.add(&world.catalog, Stack::new(item, count));
+            }
+            // Днём через минуту карточка сама предлагает потратить рыбок.
+            live(&mut scene, 0.3);
+            scene.world.clock.seconds += 61.;
+            live(&mut scene, 0.3);
+            assert_eq!(
+                scene.card_words().unwrap(),
+                ["Сделай памятник", "Рыбок хватает на памятник"]
+            );
+            assert_eq!(scene.goals(), [Item::STATUE]);
+            assert_eq!(scene.advice().unwrap(), "Открой рецепт на карточке");
+            scene.play_with(Device::Gamepad);
+            assert_eq!(scene.advice().unwrap(), "Back - открыть рецепт");
+            scene.play_with(device);
+            press(&mut scene);
+            assert!(scene.has_window());
+            assert_eq!(
+                scene.listed()[0].output(&scene.world.catalog).0,
+                Item::STATUE
+            );
+
+            // Точка первой строки в обоих окнах. Палец ещё может начать прокрутку.
+            let (left, top) = scene.shape.stage();
+            scene.press_window((left + 350, top + 92), false, false);
+            if scene.by_touch() {
+                assert_eq!(scene.world.bag.count_of(Item::STATUE), 0);
+                scene.release_window();
+            }
+            assert_eq!(scene.world.bag.count_of(Item::STATUE), 1);
+            scene.close_window();
+            live(&mut scene, 0.3);
+            assert_eq!(scene.card_words().unwrap()[0], "Поставь памятник у базы");
+            assert!(scene.goals().is_empty());
+
+            // Отошли от постамента. Стрелка ведёт к нему, не к базе и не к новому рецепту.
+            let cell = Cell { x: 102, y: 13 };
+            scene.world.bag.hold(Item::STATUE);
+            scene.world.build_held(cell).unwrap();
+            scene.world.hero.position = center((66, 13)).offset(0., -3.);
+            live(&mut scene, 1.);
+            let at = center((cell.x, cell.y));
+            assert_eq!(
+                scene.card_words().unwrap(),
+                ["Отлей памятник", "Памятник тебе"]
+            );
+            assert_eq!(scene.goal_icon(), Some(Item::STATUE));
+            assert_eq!(scene.goal(), Some(at));
+            assert!(scene.goals().is_empty());
+            assert!(scene.card_way().is_some());
+            press(&mut scene);
+            assert!(!scene.has_window());
+            assert_eq!(scene.focus(), at);
+            live(&mut scene, 1.);
+            assert!(scene.seen_at(at).is_some());
+            assert!(scene.card_way().is_none());
+        }
+    }
+
+    #[test]
     fn words_fit_whatever_is_in_the_paws() {
         let mut scene = terrace();
         let mut said = |device, words: &str| {

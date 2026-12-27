@@ -7,7 +7,6 @@ use crate::{
     math::{floor, Vec2},
     terrain::Biome,
     world::{
-        self,
         garden::CHOP_REACH,
         voyage::{flight::COUNTDOWN, next, siege::CORE, words::land, STORE},
         work::words::plural,
@@ -101,7 +100,7 @@ impl GameWorld {
             Some(board) => self.store_card(board, to),
             None if self.is_store_due(to) => {
                 let yard = self.yard_card();
-                yard.unwrap_or_else(|| self.station_card(Item::STORAGE, middle(self.base())))
+                yard.unwrap_or_else(|| self.station_card(Item::STORAGE, middle(self.base_mark())))
             }
             None => return None,
         };
@@ -118,18 +117,6 @@ impl GameWorld {
         // Новых краёв не осталось, а обратно не зовут.
         let back = !built && voyage.target.is_none() && voyage.visited.contains(&to);
         (begun || self.leads_voyage()) && !back
-    }
-
-    /// Где просят ставить: у сундука, который игрок назвал базой, а без него — у капсулы лагеря.
-    pub(super) fn base(&self) -> Cell {
-        let game = self.rest.get("game");
-        let game = game.filter(|game| game.flag("base_mark_set", false));
-        let mark = game.and_then(|game| world::cell(game.get("base_mark")?));
-        let stands = |&mark: &Cell| {
-            let building = self.building_at(mark);
-            building.is_some_and(|i| self.buildings[i].chest.is_some())
-        };
-        mark.filter(stands).unwrap_or(self.land.camp)
     }
 
     // ------------------------------------------------------------------ КОТОЛЁТ
