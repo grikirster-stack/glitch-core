@@ -1190,6 +1190,8 @@ func _move_folk() -> void:
 	ui.player = _hero
 	for cat: Node2D in _world.village_npcs + _citizens():
 		cat._process(FRAME)
+		if cat.spell != null:
+			cat.spell._process(FRAME)   # чары идут сразу за своим котиком
 	_world.water_life._process(FRAME)
 	ui.player = null
 

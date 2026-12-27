@@ -253,7 +253,7 @@ impl GameWorld {
     }
 
     /// Поджечь фитиль на столько секунд.
-    fn light_fuse(&mut self, i: usize, seconds: f64, by: i64) -> Result<(), Haven> {
+    pub(super) fn light_fuse(&mut self, i: usize, seconds: f64, by: i64) -> Result<(), Haven> {
         if let Some(haven) = self.haven(self.buildings[i].cell, DYNAMITE_RADIUS) {
             return Err(haven);
         }

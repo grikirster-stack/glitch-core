@@ -301,7 +301,7 @@ func _play() -> Array:
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
 			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 7 | int(_held[KEY_X]) << 8 \
-					| int(_held[KEY_E]) << 9
+					| int(_held[KEY_E]) << 9 | int(_held.get(KEY_Q, false)) << 10
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp, _hero.fatigue])
 			_told = 0
 			_sparkled = 0
@@ -452,6 +452,7 @@ func _whole_frame() -> Array:
 	before = before.filter(is_thing) + before.filter(is_sack)
 	var built: Array = _world.machines.values()
 	var stars := get_nodes_in_group("shuriken")
+	var flasks := get_nodes_in_group("water_flask")
 	var splash := get_first_node_in_group("bird_splash_fx")
 	_splashing = splash != null and splash.is_physics_processing()
 	_world.cableway._physics_process(FRAME)
@@ -460,7 +461,7 @@ func _whole_frame() -> Array:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)
 	var laid: Array = _save._item_nodes()
-	_haunt(stars)
+	_haunt(stars, flasks)
 	# Останется ли от постройки, которую сломала тень, предмет, решает общий случай игры. Правило
 	# сверено в registry, здесь такой вещи нет ни там, ни там.
 	for e: Node2D in _save._item_nodes():
@@ -470,7 +471,7 @@ func _whole_frame() -> Array:
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e) and not e.pinned)
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
 	var cats := get_nodes_in_group("rainbow_cat") + get_nodes_in_group("bird")
-	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars + cats:
+	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars + cats + flasks:
 		if node.is_queued_for_deletion():
 			node.free()
 	var count := current_scene.get_child_count()
@@ -484,13 +485,13 @@ func _move_hero() -> void:
 	_ride = _rides()
 
 
-## Ход теней, птиц, ниндзя, звёздочек и радужного кота, потом капель и клякс, а за ними красных маяков: у
-## маяков приоритет физики ниже.
-func _haunt(stars: Array) -> void:
+## Ход теней, птиц, ниндзя, звёздочек, радужного кота и склянок, потом капель и клякс, а за ними красных маяков:
+## у маяков приоритет физики ниже.
+func _haunt(stars: Array, flasks: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
 	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("cat_mob") + stars \
-			+ get_nodes_in_group("rainbow_cat"):
+			+ get_nodes_in_group("rainbow_cat") + flasks:
 		foe._physics_process(FRAME)
 	if _splashing:
 		get_first_node_in_group("bird_splash_fx")._physics_process(FRAME)

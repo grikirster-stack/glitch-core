@@ -14,6 +14,7 @@ mod deeds;
 mod discovery;
 mod editor;
 mod fish;
+mod flasks;
 mod flight;
 mod fly;
 mod folk;
@@ -215,8 +216,9 @@ pub(crate) struct Scene {
     heard: Heard,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
-    /// И уже черпал воду ведром.
+    /// И уже черпал воду ведром и склянкой.
     has_scooped: bool,
+    has_filled: bool,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -356,6 +358,7 @@ impl Scene {
             heard: Heard::default(),
             has_ridden: false,
             has_scooped: false,
+            has_filled: false,
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -850,7 +853,11 @@ impl Scene {
                 self.bitten = BITTEN;
             }
         }
-        if (hero.hp < hp || hero.feats.tossed) && !self.less_glitch {
+        if self.less_glitch {
+            return;
+        }
+        self.shake = self.shake.max(self.voice_shake());
+        if hero.hp < hp || hero.feats.tossed {
             self.shake = SHAKE;
         }
     }
@@ -950,6 +957,7 @@ impl Scene {
         }
         self.hear_lift();
         self.hear_bucket();
+        self.hear_flask();
         self.hear_crew();
         self.hear_gifts();
         self.watch_pails();

@@ -26,8 +26,11 @@ impl Scene {
         potions.filter_map(move |potion| potion.words(touch))
     }
 
-    /// В смеси плашка зовёт зверя по имени, а о теле молчит.
+    /// Заколдованному плашка говорит, как расколдоваться. Смесь она зовёт по имени, а о теле молчит.
     fn beast_line(&self, form: Form) -> String {
+        if let Some(words) = self.curse_words() {
+            return words;
+        }
         let shape = &self.world.hero.shape;
         match (shape.body, shape.head) {
             (Some(body), Some(head)) => words::blend(body, head, shape.left),
@@ -95,7 +98,7 @@ impl Scene {
     }
 
     /// В лапе зелье.
-    pub(super) fn flask_words(&self) -> Option<String> {
+    pub(super) fn drink_words(&self) -> Option<String> {
         let held = self.world.bag.selected_stack().item;
         match self.world.catalog.item(held).place {
             Place::Wave(form) if form != Form::Bird => Some(words::drink(form, self.by_touch())),
@@ -114,7 +117,7 @@ impl Scene {
             calm: self.less_glitch,
             ..beast
         };
-        beast.draw_shadow(sketch, &space, hero);
+        beast.draw_shadow(sketch, &space, hero.position, hero.on_ground);
         beast.draw(sketch, hero.position, self.look);
         true
     }

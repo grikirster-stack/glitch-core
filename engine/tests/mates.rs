@@ -16,8 +16,8 @@ use mur_glitch_core::{
     terrain::{Biome, Lands},
     world::{
         save::{decode, encode},
-        Command, GameWorld, Guest, Input, Omen, Player, Purse, RaidStage, Rental, Reply, Slot,
-        Sower, StatueReply, VoyageEvent, STEP,
+        Command, GameWorld, Guest, Input, Omen, Player, Potion, Purse, RaidStage, Rental, Reply,
+        Slot, Sower, StatueReply, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -120,6 +120,46 @@ fn press(world: &mut GameWorld, who: usize, cell: Cell) -> Option<Reply> {
     inputs[who].touch = true;
     world.play_turn(&inputs);
     as_cat(world, who, |world| world.reply)
+}
+
+#[test]
+fn a_flask_pranks_a_friend_and_spares_the_one_who_threw_it() {
+    let mut world = yard();
+    world.sower.nick = "Мура".into();
+    let throw = |world: &mut GameWorld, to: Vec2| {
+        world.bag.selected = 0;
+        world.bag.slots[0] = Stack::new(Item::FLASK_MOUSE, 1);
+        let hands = Hands {
+            at: to,
+            place: true,
+            ..Hands::default()
+        };
+        world.play_turn(&[Input {
+            hands,
+            ..Input::default()
+        }]);
+        let mut told = [Vec::new(), Vec::new()];
+        for _ in 0..60 {
+            world.play_turn(&[]);
+            let news = both(world, |world| world.potions.clone());
+            for (told, news) in told.iter_mut().zip(news) {
+                told.extend(news);
+            }
+        }
+        assert!(world.flasks.is_empty());
+        told
+    };
+    let own = throw(&mut world, spot(-5).offset(0., 30.));
+    assert!(own.iter().all(Vec::is_empty), "{own:?}");
+    let [own, friend] = throw(&mut world, spot(5));
+    let prank = Potion::Pranked {
+        body: Form::Mouse,
+        head: None,
+        by: "Мура".into(),
+    };
+    assert!(own.is_empty() && friend[0] == prank, "{friend:?}");
+    let curses = both(&mut world, |world| world.hero.shape.curse.is_some());
+    assert_eq!(curses, [false, true]);
 }
 
 fn perish(world: &mut GameWorld, who: usize) {

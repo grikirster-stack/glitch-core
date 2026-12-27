@@ -1,7 +1,10 @@
 //! Слова игры о зельях — те же, что в scripts/entities/player.gd и scripts/entities/potion_mix.gd.
 
 use super::Potion;
-use crate::catalog::Form;
+use crate::catalog::{
+    balance::{CURE_PARTS, PRANK_TIME},
+    Form, Item,
+};
 use alloc::{borrow::ToOwned, format, string::String};
 
 /// Половинки имени смеси: голова, если она этого зверя, и тело. Вместе — одно слово. В смеси песок —
@@ -24,6 +27,15 @@ fn halves(form: Form) -> (&'static str, &'static str) {
 pub fn blend_name(body: Form, head: Form) -> String {
     let ((head, _), (_, body)) = (halves(head), halves(body));
     format!("{head}{body}")
+}
+
+/// Кто он теперь: «мышка», а у смеси — «мышкопингвин».
+pub fn beast_name(body: Form, head: Option<Form>) -> String {
+    match head {
+        Some(head) => blend_name(body, head),
+        None if body == Form::Lizard => "ящерица".into(),
+        None => halves(body).1.into(),
+    }
 }
 
 /// Что даёт чужая голова. С телом тирекса она не чихает, а рычит.
@@ -89,15 +101,54 @@ fn stuck(form: Form) -> &'static str {
     }
 }
 
+/// Кем он стал и что теперь умеет: «ты мышкопингвин! Под водой…»
+fn mixed(body: Form, head: Form) -> String {
+    let (name, gift) = (blend_name(body, head), gift(body, head));
+    format!("ты {name}! {gift}")
+}
+
+fn pranked(body: Form, head: Option<Form>, by: &str) -> String {
+    match (head, by) {
+        (Some(head), "") => format!("Зелья смешались — {}", mixed(body, head)),
+        (Some(head), by) => {
+            format!("Розыгрыш от {by}: зелья смешались — {}", mixed(body, head))
+        }
+        (None, by) => {
+            let by = if by.is_empty() { "" } else { " от " }.to_owned() + by;
+            let name = beast_name(body, None);
+            format!("Розыгрыш{by}: брызги зелья — и ты {name}!")
+        }
+    }
+}
+
+/// Порода для «Расколдунчика» посреди фразы.
+pub fn cure_name(item: Item) -> &'static str {
+    match item {
+        Item::CLAY => "глина",
+        Item::SAND => "песок",
+        Item::SNOW => "снег",
+        _ => "камень",
+    }
+}
+
 impl Potion {
     /// Что сказать котику. `None` — об этом игра молчит. `touch` — он играет пальцем.
-    pub fn words(self, touch: bool) -> Option<String> {
-        let words = match self {
+    pub fn words(&self, touch: bool) -> Option<String> {
+        let words = match *self {
             Self::Drunk(form) => drunk(form, touch),
             Self::Mixed { body, head } => {
-                let (name, gift) = (blend_name(body, head), gift(body, head));
-                return Some(format!("Зелья смешались — ты {name}! {gift}"));
+                return Some(format!("Зелья смешались — {}", mixed(body, head)));
             }
+            Self::Pranked { body, head, ref by } => return Some(pranked(body, head, by)),
+            Self::Cursed(cure) => {
+                let what = cure_name(cure);
+                return Some(format!(
+                    "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} \
+                     ×{CURE_PARTS}. Само пройдёт через {PRANK_TIME} с"
+                ));
+            }
+            Self::Cured => "Ням! Чары рассеялись!",
+            Self::CureWaits => "Сначала выберись из лавы: котику в ней горячо!",
             Self::Same(_) => "Это зелье на тебе уже есть. Возьми другое — смешаются!",
             Self::Tight(_) => "Здесь зелья не смешать: выберись на простор.",
             Self::Feather(_) => "Перо с зельем не смешать: сначала стань котиком.",

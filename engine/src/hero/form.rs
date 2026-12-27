@@ -18,9 +18,7 @@ use crate::{
 };
 
 /// Мышка ниже котика.
-const MOUSE: Vec2 = Vec2 { x: 12., y: 10. };
-/// Столько секунд пасть тирекса открыта (`TrexRoar.TIME`).
-const ROAR: f64 = 0.9;
+pub(crate) const MOUSE: Vec2 = Vec2 { x: 12., y: 10. };
 /// Кадр зверя и кадр котика, когда зелье вот-вот кончится, секунды.
 const BLINK: f64 = 0.15;
 
@@ -53,6 +51,45 @@ impl Shape {
             curse: curse.filter(|_| left > 0.),
             left,
             ..Self::default()
+        }
+    }
+}
+
+/// Последние секунды зелья рисунок мигает: кадр зверь, кадр котик.
+pub(crate) fn blinks(left: f64) -> bool {
+    left > 0. && left <= POTION_WARN && left % (BLINK * 2.) < BLINK
+}
+
+/// Чем смесь отзывается на Q вместо импульса (`Player.mix_voice`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+pub enum Voice {
+    /// Рык тирекса.
+    Roar,
+    /// Чих саламандры и чих пингвина.
+    Fire,
+    Ice,
+}
+
+impl Voice {
+    /// Голос зверя с таким телом и такой головой. Песок в смеси — уже не ящерка, а тирекс, и он
+    /// громче всех, а из огня и льда чихает голова.
+    pub(crate) fn of(body: Form, head: Option<Form>) -> Option<Self> {
+        let halves = [head?, body];
+        if halves.contains(&Form::Lizard) {
+            return Some(Self::Roar);
+        }
+        halves.into_iter().find_map(|half| match half {
+            Form::Salamander => Some(Self::Fire),
+            Form::Penguin => Some(Self::Ice),
+            _ => None,
+        })
+    }
+
+    /// Сколько секунд пасть открыта.
+    pub fn seconds(self) -> f64 {
+        match self {
+            Self::Roar => 0.9,
+            Self::Fire | Self::Ice => 0.8,
         }
     }
 }
@@ -153,9 +190,7 @@ impl Hero {
 
     /// Кого рисовать вместо котика. Последние секунды рисунок мигает.
     pub fn looks_like(&self) -> Option<Form> {
-        let Shape { left, .. } = self.shape;
-        let blinks = left > 0. && left <= POTION_WARN && left % (BLINK * 2.) < BLINK;
-        self.shape.body.filter(|_| !blinks)
+        self.shape.body.filter(|_| !blinks(self.shape.left))
     }
 
     /// Мышка, улитка или мячик.
@@ -237,14 +272,19 @@ impl Hero {
         self.soft = !self.on_ground;
     }
 
-    /// Песок в смеси — уже не ящерка, а тирекс: он рычит.
-    pub fn roars(&self) -> bool {
-        self.shape.head.is_some() && self.has(Form::Lizard)
+    /// Чем он отзовётся на Q. `None` — обычный импульс.
+    pub fn voice(&self) -> Option<Voice> {
+        Voice::of(self.shape.body?, self.shape.head)
+    }
+
+    /// «Расколдунчик» действует, только пока котик заколдован: без чар это просто леденец.
+    pub fn is_cured_by(&self, item: Item) -> bool {
+        self.shape.curse.is_some() && item == Item::CURE_CANDY
     }
 
     /// Разинул пасть.
-    pub(crate) fn roar(&mut self) {
-        self.roar = ROAR;
+    pub(crate) fn open_mouth(&mut self, voice: Voice) {
+        self.roar = voice.seconds();
     }
 
     /// Хватит ли котику места там, где сейчас мышка.
@@ -292,10 +332,21 @@ impl Hero {
                 return None;
             }
         }
-        let is_stuck = self.is_stuck(form, space);
-        if !expires && is_stuck {
+        if !expires && self.is_stuck(form, space) {
             return None;
         }
+        self.end_shape(space, ground, traits)
+    }
+
+    /// Срок вышел или котик съел «Расколдунчик»: он снова котик, если ему ничего не мешает.
+    pub(crate) fn end_shape(
+        &mut self,
+        space: &Space,
+        ground: &impl Ground,
+        traits: &Traits,
+    ) -> Option<Ending> {
+        let form = self.shape.body?;
+        let is_stuck = self.is_stuck(form, space);
         self.shape.left = 0.;
         if form == Form::Penguin {
             self.air = MAX_AIR * traits.air;

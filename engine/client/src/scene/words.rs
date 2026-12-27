@@ -5,6 +5,7 @@ pub(super) mod blast;
 pub(super) mod cable;
 mod crew;
 mod farm;
+pub(super) mod flasks;
 mod kitchen;
 pub(super) mod potions;
 pub(super) mod rainbow;

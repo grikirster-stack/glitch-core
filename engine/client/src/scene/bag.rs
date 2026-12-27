@@ -329,13 +329,15 @@ impl Scene {
     }
 
     /// Вещи, которые карточка просит сделать: сначала та, что на ней, потом та, ради которой всё.
+    /// Заколдованному раньше всех нужен «Расколдунчик».
     pub(super) fn goals(&self) -> Vec<Item> {
-        let Some(card) = &self.now.card else {
-            return Vec::new();
-        };
-        let bag = &self.world.bag;
-        let aim = card.aim.filter(|&aim| bag.count_of(aim) == 0);
-        let mut goals: Vec<_> = card.make.into_iter().chain(aim).collect();
+        let curse = self.world.hero.shape.curse;
+        let mut goals: Vec<_> = curse.map(|_| Item::CURE_CANDY).into_iter().collect();
+        if let Some(card) = &self.now.card {
+            let bag = &self.world.bag;
+            let aim = card.aim.filter(|&aim| bag.count_of(aim) == 0);
+            goals.extend(card.make.into_iter().chain(aim));
+        }
         goals.dedup();
         goals
     }
