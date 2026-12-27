@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn sample_the_center_of_the_mosaic_at_fractional_zoom() {
-        let mut src: Vec<_> = (0..57 * 49).map(|p| 0xff000000 | p * 37).collect();
+        let mut src: Vec<_> = (0..57 * 49).map(|p| 0xff000000 | (p * 37)).collect();
         let original = src.clone();
         let fx = frame(Kind::RelayStart, false, 0.55);
         draw(&mut Canvas::new(&mut src, (57, 49)), fx);

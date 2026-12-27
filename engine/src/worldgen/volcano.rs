@@ -38,6 +38,15 @@ pub struct Volcano {
 }
 
 impl Volcano {
+    /// Цель у кромки, на один столбец внутрь от края со стороны лагеря.
+    pub fn rim(&self) -> Cell {
+        let side = if self.x < W / 2 { 1 } else { -1 };
+        Cell {
+            x: self.x + side * (RIM - 1),
+            y: self.peak - 1,
+        }
+    }
+
     /// Верхняя твёрдая клетка горы в столбце, в кратере — дно под лавой.
     pub fn top(&self, x: i32) -> i32 {
         let d = (x - self.x).abs();
@@ -257,11 +266,13 @@ impl World {
         } else {
             (CAMP - distance, "← Вулкан")
         };
+        let before = self.signs.len();
         self.place_way_sign(
             x,
             title,
             "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, \
              а в них обсидиан и сера",
         );
+        self.volcano_sign = (self.signs.len() > before).then_some(before);
     }
 }

@@ -2,7 +2,7 @@
 //! Прыжок в воздухе раскрывает крылья: в пике котик разгоняется, а запас скорости тратит на высоту.
 //! Ракета тащит его вверх сама.
 
-use super::{Hero, Keys, COYOTE_TIME, JUMP, NOISE_WALK, SIZE};
+use super::{Hero, Keys, COYOTE_TIME, JUMP, NOISE_WALK};
 use crate::{
     body::{Space, TILE},
     catalog::balance::{
@@ -44,10 +44,11 @@ impl Hero {
         self.glide.is_some_and(|glide| glide.boost > 0.)
     }
 
-    /// Крылья держатся, пока котика не ударили и он не в воде, не в лаве и не в гондоле.
+    /// Крылья держатся, пока котика не ударили и он не в воде, не в лаве и не в гондоле. Мышке, улитке и
+    /// мячику их не раскрыть.
     pub(crate) fn can_glide(&self, space: &Space) -> bool {
         let is_free = self.stun <= 0. && !self.is_dead() && self.ride.is_none();
-        is_free && !space.tile_at(self.position).is_liquid()
+        is_free && !self.has_no_paws() && !space.tile_at(self.position).is_liquid()
     }
 
     /// Скорость и наклон крылья берут из движения.
@@ -122,7 +123,7 @@ impl Hero {
         glide.hurry(pulls, dt);
         let ahead = Vec2::new(f64::from(self.facing) * cos(glide.pitch), sin(glide.pitch));
         self.velocity = ahead * glide.speed;
-        let moved = space.move_hero(self.position, self.velocity * dt, SIZE, false);
+        let moved = space.move_hero(self.position, self.velocity * dt, self.size(), false);
         self.position = moved.position;
         self.on_ground = moved.hit_y && self.velocity.y > 0.;
         if moved.hit_y {

@@ -158,12 +158,13 @@ fn sign(x: f64) -> f64 {
     }
 }
 
-/// Задевает ли точка тело с серединой в `at`, раздавшееся во все стороны на столько пикселей.
-pub(super) fn touches(at: Vec2, margin: f64, Vec2 { x, y }: Vec2) -> bool {
-    let corner = at.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+/// Задевает ли точка тело такого размера с серединой в `at`, раздавшееся во все стороны на столько
+/// пикселей.
+pub(super) fn touches((at, size): (Vec2, Vec2), margin: f64, Vec2 { x, y }: Vec2) -> bool {
+    let corner = at.offset(-size.x() * 0.5, -size.y() * 0.5);
     let Vec2 { x: left, y: top } = corner.offset(-margin, -margin);
     let wider = margin as f32 * 2.0;
-    (left..left + (SIZE.x + wider)).contains(&x) && (top..top + (SIZE.y + wider)).contains(&y)
+    (left..left + (size.x + wider)).contains(&x) && (top..top + (size.y + wider)).contains(&y)
 }
 
 impl Ninja {
@@ -285,7 +286,8 @@ impl Ninja {
             return self.vanish(world);
         }
         self.shun_shades(world);
-        let way = if let Some(hero) = world.hero_near(self.position, NOTICE) {
+        let seen = world.hero_near(self.position, NOTICE);
+        let way = if let Some(hero) = seen.filter(|_| !world.hero.is_unseen()) {
             self.duel(world, hero, others)
         } else {
             self.up = false;
@@ -373,7 +375,7 @@ impl Ninja {
         }
         self.up = to.y() < -ROOF_NEAR;
         if to.y() > ROOF_NEAR && self.ledge.is_some() {
-            self.climber.drop_from(self.position);
+            self.climber.drop_from(self.position, SIZE);
             (self.on_ground, self.ledge) = (false, None);
         }
         if !self.up {
@@ -435,6 +437,7 @@ impl Ninja {
         self.climber.wait(STEP);
         let stance = Stance {
             at: self.position,
+            size: SIZE,
             on_ground: self.on_ground,
             on_slope: self.ledge.is_some_and(|ledge| ledge.slope.is_some()),
         };
@@ -442,7 +445,8 @@ impl Ninja {
         let space = world.space();
         self.ledge = ledges::land(stance, &space, world.ledges(), motion, moved, catch);
         if moved.hit_y && self.velocity.y >= 0.0 {
-            self.climber.stand(moved.position, self.ledge);
+            let feet = moved.position.y() + SIZE.y() * 0.5;
+            self.climber.stand(feet, self.ledge);
         }
     }
 

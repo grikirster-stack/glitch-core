@@ -3,6 +3,7 @@
 //!
 //! Рисунок и цвет опадающих лепестков зависят от ДНК посадившего.
 
+mod fir;
 mod palm;
 mod petals;
 mod squirrel;
@@ -26,6 +27,7 @@ use crate::{
 use alloc::{collections::VecDeque, rc::Rc, vec::Vec};
 use core::cell::RefCell;
 
+pub use fir::Fir;
 pub use petals::Petals;
 pub use squirrel::Squirrel;
 pub use tree::Tree;

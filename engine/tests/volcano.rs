@@ -1,7 +1,7 @@
 //! Вулкан Адского края: кому достаётся от извержения и что переживает загрузку.
 use mur_glitch_core::{
     body::center,
-    catalog::{Machine, Tile},
+    catalog::{Form, Machine, Tile},
     hero::{Hurt, Traits},
     legacy_save::LegacySave,
     math::Vec2,
@@ -64,6 +64,20 @@ fn fountain_obeys_hit_immunity_and_fireproof_whiskers() {
     w.step_volcano(0.61, false);
     assert_eq!(w.eruption.phase, VolcanoPhase::Erupt);
     assert_eq!(w.hero.hp, hp - 7.5);
+}
+
+#[test]
+fn the_fountain_spares_a_salamander_but_not_its_head_on_a_mouse() {
+    let mut w = erupting();
+    let x = w.land.volcano.unwrap().x;
+    w.hero.teleport(center((x, w.eruption.mouth_y - 4)));
+    let hp = w.hero.hp;
+    (w.hero.shape.body, w.hero.shape.left) = (Some(Form::Salamander), 30.);
+    w.step_volcano(0.01, false);
+    assert_eq!(w.hero.hp, hp, "саламандре поток не страшен");
+    (w.hero.shape.body, w.hero.shape.head) = (Some(Form::Mouse), Some(Form::Salamander));
+    w.step_volcano(0.01, false);
+    assert_eq!(w.hero.hp, hp - 5., "одной головы мало");
 }
 
 #[test]
@@ -235,6 +249,63 @@ fn reaching_the_rim_pays_once_even_after_rolling_back_the_world() {
     assert!(old.volcano_visited());
     assert_eq!(old.purse.fish, Some(5));
     assert_eq!(old.purse.paid.get("volcano_87654_0"), Some(&1));
+}
+
+#[test]
+fn the_cat_can_climb_to_the_crater_by_running_and_jumping() {
+    use mur_glitch_core::{
+        body::cell_of,
+        world::{Input, Purse},
+    };
+
+    for seed in [31337, 4242, 12345] {
+        let mut w = GameWorld::new(seed, Biome::Hell, PLAYER);
+        w.give_kit();
+        let purse = Purse {
+            fish: Some(0),
+            ..Purse::default()
+        };
+        w.take_purse(purse, seed);
+        let v = w.land.volcano.unwrap();
+        let side = (w.land.camp.x - v.x).signum();
+        let goal = w.now(false).unwrap();
+        assert_eq!(goal.text, "Поднимись к вулкану", "Сид {seed}");
+        assert!(goal.at.is_some());
+        let rim = center((v.x + side * 6, v.peak - 1));
+        assert_eq!(w.volcano_card().unwrap().at, Some(rim));
+
+        // Как в tools/scenarios/volcano.gd, ставим котика у подножия со стороны лагеря.
+        // Отсюда до кратера он идёт сам, без полёта, копки и ступенек под лапы.
+        let foot = v.x + side * 36;
+        let y = i32::from(w.land.surface[foot as usize]);
+        w.hero.teleport(center((foot, y - 1)).offset(0., -3.));
+        w.hero.invuln = 1.0e9;
+        for _ in 0..24 {
+            w.play(Input::default());
+        }
+        assert!(!w.volcano_visited());
+        assert_eq!(w.purse.fish, Some(0));
+        let mut input = Input::default();
+        input.keys.left = side > 0;
+        input.keys.right = side < 0;
+        for frame in 0..40 * 60 {
+            // Держим прыжок 0,25 с, отпускаем на 0,1 с.
+            input.keys.jump = frame % 21 < 15;
+            w.play(input);
+            if w.volcano_visited() {
+                break;
+            }
+        }
+        let (x, y) = cell_of(w.hero.position);
+        assert!(
+            w.volcano_visited(),
+            "Сид {seed}, котик в ({x}, {y}), гора {v:?}"
+        );
+        assert!((x - v.x).abs() <= 9 && (v.peak - 10..=v.peak + 2).contains(&y));
+        assert_eq!((w.purse.earned, w.purse.fish), (5, Some(5)));
+        assert!(w.volcano_card().is_none());
+        assert_ne!(w.now(false).unwrap().text, goal.text);
+    }
 }
 
 #[test]

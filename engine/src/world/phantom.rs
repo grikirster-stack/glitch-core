@@ -383,8 +383,9 @@ impl Phantom {
         if self.stun <= 0.0 && !self.is_raider() {
             self.breathe(world, others);
         }
-        // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт.
-        let hidden = world.hero.indoors;
+        // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт. Мышку она тоже не
+        // замечает: ищет котиков.
+        let hidden = world.hero.indoors || world.hero.is_unseen();
         self.choose(world, if hidden { f64::INFINITY } else { gap }, light);
         let travels = self.aim(world);
         if self.kind == Shadow::Doppel {

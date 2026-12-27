@@ -43,6 +43,7 @@ mod phantom;
 mod plant;
 mod play_map;
 mod plight;
+mod potion;
 mod power;
 mod purse;
 mod quests;
@@ -102,6 +103,7 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
 pub use plight::Plight;
+pub use potion::{words::blend_name, Potion};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
@@ -129,6 +131,7 @@ use indoors::Visit;
 use ninja::Squad;
 use now::Focus;
 use plight::Doze;
+use potion::Nose;
 use roof::Roof;
 use save::save_stack;
 use splash::Splash;
@@ -143,7 +146,7 @@ use crate::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP, START_TIME,
         },
-        Catalog, Form, Item, Known, Place as Use, Throw, Tile,
+        Catalog, Item, Known, Place as Use, Throw, Tile,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -256,6 +259,9 @@ fn read_hero(saved: &Variant, spawn: Vec2, traits: &Traits) -> Hero {
         hero.turn_bird(bird);
     }
     hero.floats = saved.flag("feather_fall", false) && !hero.is_bird();
+    if !hero.is_bird() {
+        hero.shape = potion::read(saved);
+    }
     hero
 }
 
@@ -419,6 +425,10 @@ pub struct GameWorld {
     pub drops: Drops,
     pub loot: Vec<Loot>,
     pub hero: Hero,
+    /// Что на последнем шаге вышло с зельем, что чует зверь и какой исход смеси велено взять.
+    pub potions: Vec<Potion>,
+    nose: Nose,
+    mix_pick: Option<usize>,
     /// Навыки игрока и подарки рассвета. Всё, что они меняют в котике, — в `traits`.
     pub skills: Skills,
     pub gifts: Gifts,
@@ -728,6 +738,9 @@ impl GameWorld {
             graves: Vec::new(),
             grave_watch: None,
             hero,
+            potions: Vec::new(),
+            nose: Nose::default(),
+            mix_pick: None,
             skills: player.skills,
             gifts: Gifts::default(),
             gift_news: Vec::new(),
@@ -862,6 +875,7 @@ impl GameWorld {
         (self.reply, self.plight, self.lift) = (None, None, None);
         self.handled = None;
         self.omens.clear();
+        self.potions.clear();
         self.bests.clear();
         self.rainbow.events.clear();
         self.fireworks.clear();
@@ -884,7 +898,7 @@ impl GameWorld {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else if self.hero.is_bird() {
+        } else if self.hero.is_shaped() {
             self.rest_paws(input);
         } else {
             let is_away = self.ride(Cell { x, y }, input.touch) || self.visit_room(input);
@@ -996,8 +1010,8 @@ impl GameWorld {
                             self.throw_star(input);
                             return Ok(());
                         }
-                        Use::Wave(Form::Bird) => {
-                            self.wave_feather();
+                        Use::Wave(_) => {
+                            self.wave_held();
                             return Ok(());
                         }
                         _ => {}

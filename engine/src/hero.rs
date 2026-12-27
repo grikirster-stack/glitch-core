@@ -3,32 +3,39 @@
 //!
 //! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки, лыжи, элитры, перо и ход по
 //! комнате — в [`ledges`], [`liana`], [`ride`], [`ski`], [`glide`], [`bird`] и [`room`]. Превращения
-//! от зелий остаются в Godot.
+//! от зелий — в [`form`].
 
+pub mod ball;
 mod bird;
 mod fly;
+mod form;
 mod glide;
 mod ground;
 pub(crate) mod ledges;
 mod liana;
+mod lizard;
 mod ride;
 mod room;
 mod ski;
+mod snail;
+mod squirrel;
 
 pub use bird::Plume;
+pub use form::{Ending, Shape};
 pub use glide::Glide;
 pub use ground::Ground;
 pub use ledges::Footing;
+pub use snail::Side;
 
 use ledges::{Catch, Climber};
 use ski::Rider;
 
 use crate::body::{cell_of, overlap, Space, Walker, TILE};
-use crate::catalog::{balance::*, Item, Tile};
+use crate::catalog::{balance::*, Form, Item, Tile};
 use crate::math::{floor, move_toward, round, sqrt, Vec2};
 use crate::state::State;
 
-/// Коробка тела. Середина коробки — положение героя.
+/// Коробка тела котика. Середина коробки — положение героя. Мышка ниже: [`Hero::size`].
 pub const SIZE: Vec2 = Vec2 { x: 12., y: 22. };
 pub const SPEED: f64 = 168.;
 pub const SPRINT_SPEED: f64 = 248.;
@@ -214,6 +221,11 @@ pub struct Feats {
     pub folded: bool,
     /// Взмахнул пером или оно погасло.
     pub plume: Option<Plume>,
+    /// Мячик подпрыгнул с силой от нуля до единицы и ударился о стену или потолок.
+    pub hopped: Option<f64>,
+    pub bumped: bool,
+    /// Ящерица нырнула в песок.
+    pub dived: bool,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -237,6 +249,11 @@ pub struct Hero {
     /// Через сколько секунд птичка снова уронит каплю и сколько ещё поджата после прошлой.
     pub reload: f64,
     pub tuck: f64,
+    /// Кто он от зелья и сколько секунд ещё рычит.
+    pub shape: Shape,
+    pub roar: f64,
+    /// Зелье кончилось на стене, на ели или в прыжке: котик сядет мягко.
+    soft: bool,
     /// Планирует на элитрах. После загрузки они сложены.
     pub glide: Option<Glide>,
     /// Лезет по стене или держится за лиану.
@@ -312,6 +329,9 @@ impl Hero {
             floats: false,
             reload: 0.,
             tuck: 0.,
+            shape: Shape::default(),
+            roar: 0.,
+            soft: false,
             glide: None,
             climbing: false,
             on_liana: false,
@@ -375,8 +395,9 @@ impl Hero {
 
     /// Задевает ли тело квадрат со стороной side. corner — его левый верхний угол.
     pub fn touches(&self, corner: Vec2, side: f32) -> bool {
-        let body = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
-        overlap((body, SIZE), (corner, Vec2 { x: side, y: side }))
+        let size = self.size();
+        let body = self.position.offset(-size.x() * 0.5, -size.y() * 0.5);
+        overlap((body, size), (corner, Vec2 { x: side, y: side }))
     }
 
     /// Один шаг игры длиной dt секунд. ground отвечает за постройки, лианы и уступы домов.
@@ -410,6 +431,7 @@ impl Hero {
             &mut self.pulse,
             &mut self.reload,
             &mut self.tuck,
+            &mut self.roar,
         ] {
             *timer = (*timer - dt).max(0.);
         }
@@ -433,6 +455,10 @@ impl Hero {
         if self.is_dead() {
             return;
         }
+        let traits = &Traits {
+            gear: self.rides_on(traits.gear),
+            ..*traits
+        };
         let sprint = keys.sprint && !traits.exhausted;
         match (self.nap, ground.room(), self.ride) {
             (Some(nap), ..) => self.lie(space, ground, traits, nap, dt),
@@ -552,7 +578,7 @@ impl Hero {
         let down = self.velocity.y() + GRAVITY * traits.world_gravity * dt;
         self.velocity.y = down.min(MAX_FALL) as f32;
         let motion = self.velocity * dt;
-        let mut moved = space.move_hero(self.position, motion, SIZE, self.on_ground);
+        let mut moved = space.move_hero(self.position, motion, self.size(), self.on_ground);
         self.land_on_ledge(space, ground.ledges(), motion, &mut moved, Catch::ANY);
         self.position = moved.position;
         if moved.hit_y {
@@ -604,6 +630,12 @@ impl Hero {
         }
         let folds = self.fold_wings();
         self.feats.folded |= folds;
+        if self.burrows(space, way, keys.down) {
+            self.ledge = None;
+            self.swim_in_sand(space, keys, way, (held, fresh), dt);
+            return;
+        }
+        self.shape.digs = false;
         let swimming = self.in_tile(space, Tile::WATER);
         let in_lava = self.in_tile(space, Tile::LAVA);
 
@@ -628,14 +660,23 @@ impl Hero {
             0.
         };
         let jumps = free && (self.jump_buffer > 0. || hop > 0.);
-        let jumped = jumps && (self.on_ground || self.coyote > 0.);
+        let has_legs = !self.is(Form::Snail) && !self.is(Form::Ball);
+        let mut jumped = jumps && has_legs && (self.on_ground || self.coyote > 0.);
         if jumped {
             // С прыгучей шляпки гриба и с резины прыжок выше. Подарок «Пружинные
             // лапки» к ним не добавляется, иначе посадка рядом стала бы ушибом.
             let spring = self.spring(space);
             let gift = if spring <= 1. { traits.jump } else { 1. };
-            let up = JUMP * traits.world_jump * spring * gift;
-            self.velocity.y = -(if hop > 0. { hop } else { up }) as f32;
+            self.velocity.y = (-JUMP * traits.world_jump * spring * gift) as f32;
+            if self.is(Form::Squirrel) {
+                self.velocity.y = (self.velocity.y() * SQUIRREL_JUMP_K) as f32;
+            }
+            if self.shape.head == Some(Form::Ball) && spring <= 1. {
+                self.velocity.y = (self.velocity.y() * MIX_BALL_K) as f32;
+            }
+            if hop > 0. {
+                self.velocity.y = -hop as f32;
+            }
             if let Some(lip) = lip {
                 // Прыжок с горки вверх — ещё и подброс трамплина: выше, чем с места.
                 self.launch(lip + JUMP * 0.4);
@@ -644,6 +685,10 @@ impl Hero {
             self.coyote = 0.;
             self.jump_buffer = 0.;
             self.make_noise(NOISE_JUMP);
+        }
+        if self.is(Form::Ball) && self.on_ground && free && is_dry && !keys.down {
+            self.hop_off(held);
+            jumped = true;
         }
 
         // Нажатие, которое только что сложило крылья, их не раскроет, а на лиане «вверх» — это лезть.
@@ -656,13 +701,24 @@ impl Hero {
             return;
         }
 
-        let hangs = self.grab_liana(space, ground, keys, leap);
+        let on_liana = self.grab_liana(space, ground, keys, leap);
+        let trunk = if on_liana {
+            None
+        } else {
+            self.grab_trunk(space, ground, traits, keys, leap)
+        };
+        let hangs = on_liana || trunk.is_some();
         let mut down = self.velocity.y();
-        if hangs {
+        if let Some(fir) = &trunk {
+            self.climb_trunk(fir, keys, dt);
+            down = self.velocity.y();
+        } else if on_liana {
             self.climb_liana(space, ground, keys, dt);
             down = self.velocity.y();
         } else if swimming {
             down = self.swim(space, traits, held, fresh, keys.down, dt);
+        } else if in_lava && self.is_fireproof() {
+            down = self.swim_in_lava(space, held, fresh, keys.down, dt);
         } else if in_lava {
             // Лава вязкая: в ней медленно тонешь, а выбираешься прыжком.
             if fresh {
@@ -680,16 +736,19 @@ impl Hero {
         self.velocity.y = down as f32;
 
         // Присоски: в воздухе у стены с зажатым прыжком лезем вверх.
-        let is_free = !hangs && !swimming && !self.on_ground;
+        let is_free = !hangs && !swimming && !self.on_ground && !self.is(Form::Ball);
         let on_wall = is_free && held && way != 0 && self.touches_wall(space, way);
         if on_wall {
             self.velocity.y = self.velocity.y().min(-CLIMB_SPEED) as f32;
         }
-        self.feats.climbed = (hangs || on_wall) && !self.climbing;
-        self.climbing = hangs || on_wall;
+        let was_climbing = core::mem::replace(&mut self.climbing, hangs || on_wall);
+        if self.is(Form::Snail) && !on_liana && is_dry {
+            self.crawl(space, keys, way, held);
+        }
+        self.feats.climbed = self.climbing && !was_climbing;
 
         // На санках «вниз» — тормоз, с крыши съезжают со свеса.
-        self.drop_from_ledge(keys.down, jumped || gear.is_some(), dt);
+        self.drop_from_ledge(keys.down, jumped, gear.is_some(), dt);
         self.advance(space, ground, traits, keys, jumped, dt);
         if let Some(lip) = lip.filter(|_| had_ground && !self.on_ground && !jumped) {
             self.launch(lip);
@@ -724,22 +783,45 @@ impl Hero {
                 target /= sqrt(1. + slope * slope);
             }
         }
+        if self.is(Form::Mouse) && self.shape.left > 0. {
+            target *= POTION_SPEED_K;
+        }
         if swimming {
-            target *= (SWIM_SPEED_K * traits.swim).min(1.);
+            target *= if self.breathes_water() {
+                PENGUIN_SWIM_K
+            } else {
+                (SWIM_SPEED_K * traits.swim).min(1.)
+            };
         }
         if in_lava {
-            target *= 0.35;
+            // Саламандра в лаве почти не теряет шага.
+            target *= if self.is_fireproof() {
+                SALAMANDER_LAVA_K
+            } else {
+                0.35
+            };
+        }
+        if self.is(Form::Penguin) && !swimming && !in_lava {
+            target *= PENGUIN_WALK_K;
+        }
+        let bounces = self.is(Form::Ball);
+        if bounces {
+            target *= BALL_CAT_SPEED_K;
         }
         let ice = self.on_ground && space.def_at(self.feet(0.)).slippery;
         let grip = if ice { ICE_GRIP } else { 1. };
         let vx = self.velocity.x();
+        // Мячик в воздухе летит сам: трения нет, а руль разгон не гасит.
+        let sails = bounces && !self.on_ground;
         if self.wall_fly > 0. && way * self.wall_side >= 0 {
             // Летит от резиновой стены сам, руль обратно к ней не действует.
         } else if way != 0 {
-            let step = ACCEL * dt * grip.max(0.35);
-            self.velocity.x = move_toward(vx, f64::from(way) * target, step) as f32;
+            if !sails || vx * f64::from(way) <= target {
+                let step = ACCEL * dt * grip.max(0.35);
+                self.velocity.x = move_toward(vx, f64::from(way) * target, step) as f32;
+            }
             self.facing = way;
-        } else {
+        } else if !sails {
             self.velocity.x = move_toward(vx, 0., FRICTION * dt * grip) as f32;
         }
     }
@@ -755,39 +837,52 @@ impl Hero {
     ) {
         let (soft, held) = (keys.down, keys.jump || keys.up);
         let motion = self.velocity * dt;
-        let mut moved = space.move_hero(self.position, motion, SIZE, self.on_ground && !jumped);
-        let catch = self.climber.catch(keys.up && self.stun <= 0.);
+        let grounded = self.on_ground && !jumped;
+        let mut moved = space.move_hero(self.position, motion, self.size(), grounded);
+        // Мячик садится на любой уступ.
+        let catches_all = keys.up && self.stun <= 0. || self.is(Form::Ball);
+        let catch = self.climber.catch(catches_all);
         let ledge = self.land_on_ledge(space, ground.ledges(), motion, &mut moved, catch);
+        self.land_on_bough(space, ground, motion, &mut moved);
         self.position = moved.position;
         let impact = self.velocity.y();
         if moved.hit_y {
             self.on_ground |= impact > 0. || moved.on_ground;
             self.velocity.y = 0.;
-            if impact <= -RUBBER_CEIL_MIN && !moved.on_ground && self.under_rubber(space) {
+            if moved.on_ground {
+                // Под лапами пол, а не потолок над головой.
+            } else if impact <= -RUBBER_CEIL_MIN && self.under_rubber(space) {
                 self.velocity.y = (-impact * RUBBER_CEIL_K) as f32;
                 self.feats.off_ceiling = true;
+            } else {
+                self.bounce_off_roof(impact);
             }
         }
         if moved.hit_x {
             let vx = self.velocity.x();
             let side = if vx > 0. { 1 } else { -1 };
-            let head = self.position.offset(f64::from(side) * 8., -SIZE.y() * 0.4);
+            let up = self.size().y() * 0.4;
+            let head = self.position.offset(f64::from(side) * 8., -up);
             if vx.abs() >= RUBBER_WALL_MIN && self.wall_pause <= 0. && space.def_at(head).rubber {
                 self.bounce_off_wall(side, held && !soft);
-            } else {
+            } else if !self.bounce_off_side(side) {
                 self.velocity.x = 0.;
             }
         }
         if !moved.hit_y {
             self.on_ground = false;
-        } else if impact > 0. && self.on_ground && !soft {
-            self.bounce_up(space, traits, impact, held);
+        } else if impact > 0. && self.on_ground {
+            if self.is(Form::Ball) {
+                self.bounce_off_floor(impact, held, soft);
+            } else if !soft {
+                self.bounce_up(space, traits, impact, held);
+            }
         }
         self.stand_on(ledge);
     }
 
     fn feet(&self, dx: f64) -> Vec2 {
-        self.position.offset(dx, SIZE.y() * 0.5 + 2.)
+        self.position.offset(dx, self.size().y() * 0.5 + 2.)
     }
 
     /// Точки под серединой и под краями ступней.
@@ -801,13 +896,18 @@ impl Hero {
     }
 
     fn head_in_water(&self, space: &Space) -> bool {
-        space.tile_at(self.position.offset(0., -SIZE.y() * 0.4)) == Tile::WATER
+        self.head_in(space, Tile::WATER)
+    }
+
+    fn head_in(&self, space: &Space, tile: Tile) -> bool {
+        space.tile_at(self.position.offset(0., -self.size().y() * 0.4)) == tile
     }
 
     /// Стена вплотную сбоку, у головы или у самых ног.
     fn touches_wall(&self, space: &Space, side: i32) -> bool {
         let x = self.position.x() + f64::from(side) * (SIZE.x() * 0.5 + 1.);
-        [-SIZE.y() * 0.4, SIZE.y() * 0.5 - 1.]
+        let tall = self.size().y();
+        [-tall * 0.4, tall * 0.5 - 1.]
             .iter()
             .any(|dy| space.def_at(Vec2::new(x, self.position.y() + dy)).solid)
     }
@@ -827,7 +927,7 @@ impl Hero {
     }
 
     fn under_rubber(&self, space: &Space) -> bool {
-        let y = self.position.y() - SIZE.y() * 0.5 - 2.;
+        let y = self.position.y() - self.size().y() * 0.5 - 2.;
         let edge = SIZE.x() * 0.35;
         [0., -edge, edge]
             .iter()
@@ -858,14 +958,44 @@ impl Hero {
             // У поверхности — выпрыгнуть на берег.
             return -JUMP * 0.85;
         }
-        let target = if !dive && !down {
+        let quick = if self.breathes_water() {
+            PENGUIN_DIVE_K
+        } else {
+            traits.swim
+        };
+        let floats = self.is(Form::Penguin) && self.shape.left <= 0.;
+        let target = if floats {
+            // Срок вышел под водой: пингвин всплывает сам.
+            if dive {
+                -SWIM_UP * quick
+            } else {
+                0.
+            }
+        } else if !dive && !down {
             0.
         } else if up {
-            -SWIM_UP * traits.swim
+            -SWIM_UP * quick
         } else if down {
-            SWIM_DOWN * traits.swim
+            SWIM_DOWN * quick
         } else {
             SWIM_SINK
+        };
+        move_toward(self.velocity.y(), target, SWIM_ACCEL * dt)
+    }
+
+    /// Саламандра в лаве плывёт, как котик в воде, а когда срок вышел — всплывает сама.
+    fn swim_in_lava(&self, space: &Space, up: bool, fresh: bool, down: bool, dt: f64) -> f64 {
+        let dive = self.head_in(space, Tile::LAVA);
+        if up && !dive && fresh {
+            return -JUMP * 0.85;
+        }
+        let floats = self.is(Form::Salamander) && self.shape.left <= 0.;
+        let target = match dive {
+            true if floats || up => -SWIM_UP,
+            false if floats || !down => 0.,
+            _ if up => -SWIM_UP,
+            _ if down => SWIM_DOWN,
+            _ => SWIM_SINK,
         };
         move_toward(self.velocity.y(), target, SWIM_ACCEL * dt)
     }
@@ -878,9 +1008,9 @@ impl Hero {
         }
         // Меряем телом: на горку и полублок котик шагает сам, прыгать незачем.
         let blocked = |dx: f64, up: f64| {
-            let corner = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+            let corner = self.position - self.size() * 0.5;
             let moved = corner.offset(dx, 0.).offset(0., -up);
-            space.blocked_from(Walker::Hero, moved, SIZE)
+            space.blocked_from(Walker::Hero, moved, self.size())
         };
         let ahead = f64::from(way);
         let step = blocked(ahead, 0.) && blocked(ahead, SLOPE_STEP);
@@ -988,9 +1118,16 @@ impl Hero {
             return;
         }
         self.buried_check = BURIED_CHECK;
-        let core = Vec2::new(SIZE.x() - BURIED_INSET * 2., SIZE.y() - BURIED_INSET * 2.);
+        let size = self.size();
+        let core = Vec2::new(size.x() - BURIED_INSET * 2., size.y() - BURIED_INSET * 2.);
         let settled = self.nap.is_some() || self.ride.is_some() || self.indoors;
-        if settled || !space.blocked(Walker::Hero, self.position, core) {
+        // Песок ящерице не могила.
+        let walker = if self.is(Form::Lizard) {
+            Walker::Lizard
+        } else {
+            Walker::Hero
+        };
+        if settled || !space.blocked(walker, self.position, core) {
             self.buried = 0.;
             return;
         }
@@ -998,16 +1135,20 @@ impl Hero {
         if self.buried >= BURIED_WAIT {
             self.buried = 0.;
             let built = |x, y| ground.is_built(x, y);
-            if let Some(spot) = space.free_spot(self.position, SIZE, BURIED_RADIUS, built) {
+            if let Some(spot) = space.free_spot(self.position, size, BURIED_RADIUS, built) {
                 self.teleport(spot);
             }
         }
     }
 
     fn breathe(&mut self, space: &Space, traits: &Traits, dt: f64) {
+        let full = MAX_AIR * traits.air;
+        if self.breathes_water() {
+            (self.air, self.drown) = (full, 0.);
+            return;
+        }
         // Комната может стоять и над прудом, и над лавой.
         if self.indoors || !self.head_in_water(space) {
-            let full = MAX_AIR * traits.air;
             self.air = (self.air + AIR_REFILL * traits.air * dt).min(full);
             self.drown = 0.;
             return;
@@ -1027,7 +1168,7 @@ impl Hero {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
         let floats = self.flying || self.glide.is_some() || self.climbing || self.indoors;
-        if floats || self.in_tile(space, Tile::WATER) {
+        if floats || self.in_tile(space, Tile::WATER) || self.swims_in_sand(space) {
             self.fall_from = None;
         } else if self.on_ground {
             if let Some(from) = self.fall_from.take() {
@@ -1039,6 +1180,8 @@ impl Hero {
             // Скорость FALL_FREE_SPEED набирается за v² / 2g от вершины, их и добавляем.
             self.fall_from = Some(y - FALL_FREE_SPEED * FALL_FREE_SPEED / (2. * GRAVITY));
         }
+        // Сел без падения камнем — мягкость после зелья больше ни к чему.
+        self.soft &= !self.on_ground;
     }
 
     fn land(
@@ -1048,6 +1191,10 @@ impl Hero {
         traits: &Traits,
         height: f64,
     ) {
+        if self.lands_softly() {
+            self.soft = false;
+            return;
+        }
         let tiles = f64::from(round(height / TILE));
         if self.cushion > 0. {
             if tiles > floor(traits.safe_fall).into() && self.invuln <= 0. {
@@ -1078,7 +1225,8 @@ impl Hero {
     }
 
     fn touch_lava(&mut self, space: &Space, traits: &Traits, dt: f64) {
-        if self.is_dead() || self.indoors || !self.in_tile(space, Tile::LAVA) {
+        let is_safe = self.indoors || self.is_fireproof();
+        if self.is_dead() || is_safe || !self.in_tile(space, Tile::LAVA) {
             self.burn = LAVA_BITE_GAP;
             return;
         }

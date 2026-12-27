@@ -262,6 +262,7 @@ impl GameWorld {
             // Птичкой не погибают: перо гаснет вместе с котиком.
             self.hero.turn_cat();
         }
+        self.end_potion();
         self.paws.progress = 0.0;
         self.key.leave_task();
         self.doze.lost = Some((RESPAWN_DELAY, day));

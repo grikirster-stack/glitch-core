@@ -394,6 +394,16 @@ fn arrow_to_a_hidden_village_starts_at_its_liana() {
     let here = Biome::ALL.iter().position(|&land| land == world.land.biome);
     world.voyage.visited = Biome::ALL[..=here.unwrap()].to_vec();
     live(&mut world, 0.5);
+    // В Адском краю гора зовёт раньше жителей. Поднимемся и вернёмся в лагерь.
+    if let Some(volcano) = world.land.volcano {
+        assert_eq!(card(&mut world).text, "Поднимись к вулкану");
+        let camp = world.hero.position;
+        let Cell { x, y } = volcano.rim();
+        world.hero.teleport(center((x, y)));
+        world.step_volcano(0.5, false);
+        assert!(world.volcano_visited());
+        world.hero.teleport(camp);
+    }
     let ask = card(&mut world);
     give(&mut world, ask.icon, ask.need);
     let bring = card(&mut world);
