@@ -16,6 +16,7 @@ const PICTURE := 1
 const LINE := 2
 const CIRCLE := 3
 const TRIANGLE := 4
+const CONE := 5
 
 var out := StreamPeerBuffer.new()
 var _commands := StreamPeerBuffer.new()
@@ -126,7 +127,17 @@ static func _swapped(path: String, source: String, swaps: Dictionary) -> String:
 
 
 func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
-	assert(filled and width < 0.0 and not antialiased, "Рамку запись ещё не умеет")
+	assert(not antialiased, "Сглаженную рамку запись ещё не умеет")
+	if not filled:
+		# Линия идёт по самому краю и в углах не темнее: четыре полосы без наложения.
+		var outer := rect.grow(width * 0.5)
+		var inner := rect.grow(-width * 0.5)
+		for side: Rect2 in [Rect2(outer.position, Vector2(outer.size.x, width)),
+				Rect2(outer.position.x, inner.end.y, outer.size.x, width),
+				Rect2(outer.position.x, inner.position.y, width, inner.size.y),
+				Rect2(inner.end.x, inner.position.y, width, inner.size.y)]:
+			draw_rect(side, color)
+		return
 	if _turn != Transform2D.IDENTITY:
 		_fan([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)], color)
 		return
@@ -199,6 +210,17 @@ func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
 	for point in points:
 		_point(point)
 	_color(color)
+	_count += 1
+
+
+## Конус света: у первого угла цвет полный, а к двум другим он гаснет.
+func draw_polygon(points: PackedVector2Array, colors: PackedColorArray) -> void:
+	assert(points.size() == 3 and colors.size() == 3, "Такую заливку запись ещё не умеет")
+	assert(colors[1] == Color(colors[0], 0.0) and colors[2] == colors[1], "Свет гаснет только к дальним углам")
+	_commands.put_u8(CONE)
+	for point in points:
+		_point(_turn * (_origin + point * _zoom))
+	_color(colors[0])
 	_count += 1
 
 

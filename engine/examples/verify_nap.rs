@@ -7,13 +7,18 @@ use mur_glitch_core::{
     beast::{Beast, Stance},
     bird::{self, Plumage},
     canvas::Canvas,
-    cat::{Look, Mood, Outfit, Pose},
-    catalog::{balance::BALL_CAT_BOUNCE_MAX, Catalog, Form, Item, Rgba},
+    cat::{self, Look, Mood, Outfit, Pose},
+    catalog::{
+        balance::{BALL_CAT_BOUNCE_MAX, CLAW_PICKS},
+        Catalog, Form, Item, Rgba,
+    },
+    dig::Dig,
     elytra::Elytra,
-    hero::{ball::SQUASH, Hero, Side},
+    hero::{ball::SQUASH, Feats, Hero, Side},
     math::Vec2,
     nap::{self, Doze, Kit},
-    props::Net,
+    props::{Flashlight, Held, Net},
+    reactions::Reactions,
     skis::{Ride, Stand},
     splash::{draw_blob, Blot},
     terrain::Biome,
@@ -38,7 +43,8 @@ fn main() {
     recording.slack = SLACK;
     let mut canvas = Canvas::default();
     let catalog = Catalog::new(Biome::Snow);
-    let (mut commands, mut rides, mut flights) = (0, 0, 0);
+    let (mut commands, mut rides, mut flights, mut digs) = (0, 0, 0, 0);
+    let mut reactions = Reactions::default();
     let count = recording.u16();
     for _ in 0..count {
         let outfit = Outfit::of(Biome::ALL[usize::from(recording.u8())]);
@@ -59,7 +65,18 @@ fn main() {
         let held = Item(recording.u16());
         hero.claws = recording.f64();
         let net = Net::of(&hero, held);
-        let floats = recording.u8() == 1;
+        let [floats, work, crouch, deep, dives] = recording.bytes().map(|flag| flag == 1);
+        let daylight = if deep {
+            recording.f64();
+            0.0
+        } else {
+            recording.f64()
+        };
+        let light = Flashlight::of(&hero, held, daylight, recording.color());
+        let net = net.map(Held::Net);
+        live(&mut reactions, &mut recording);
+        let dig = read_dig(&mut recording, &catalog);
+        digs += usize::from(dig.is_some());
         let facing = if right { 1 } else { -1 };
         let stand = Stand {
             gear,
@@ -78,8 +95,8 @@ fn main() {
             breath,
             speed,
             air,
-            work: false,
-            crouch: false,
+            work,
+            crouch,
             stance: if lie > 0.0 {
                 Default::default()
             } else {
@@ -99,23 +116,59 @@ fn main() {
         let kit = Kit {
             ride,
             wings,
-            net,
+            held: net.or(light.map(Held::Flashlight)),
             floats,
+            dives,
+            reactions: Some(reactions),
         };
         nap::draw(&mut canvas, Vec2::default(), (&doze, &kit), look, drawing);
+        if let Some(dig) = dig {
+            let paw = cat::paw(&pose);
+            Dig { paw, ..dig }.draw(&mut canvas);
+        }
         commands += recording.check(&canvas, (doze, stand, kit, look, drawing));
     }
     let birds = check_birds(&mut recording);
     let blots = check_blots(&mut recording);
-    let beasts = check_beasts(&mut recording);
+    let beasts = check_beasts(&mut recording, &catalog);
     recording.finish();
     println!(
-        "Godot и Rust совпали. Котиков {count}, из них едут {rides}, с элитрами {flights}, птиц \
-         {birds}, клякс {blots}, зверей из котла {beasts}, команд рисования {commands}"
+        "Godot и Rust совпали. Котиков {count}, из них едут {rides}, с элитрами {flights}, копают \
+         {digs}, птиц {birds}, клякс {blots}, зверей из котла {beasts}, команд рисования {commands}"
     );
 }
 
-fn check_beasts(recording: &mut Recording) -> u16 {
+/// Такты из жизни котика: по ним отсчитываются реакции.
+fn live(reactions: &mut Reactions, recording: &mut Recording) {
+    let [swims, ticks] = recording.bytes();
+    let mut hero = Hero::new(Vec2::default());
+    for _ in 0..ticks {
+        let act = recording.u8();
+        hero.feats = Feats {
+            pulsed: act == 1,
+            struck: act == 2,
+            sang: act == 3,
+            fished: act == 4,
+            ..Feats::default()
+        };
+        reactions.step(&hero, swims == 1, false, recording.f64());
+    }
+}
+
+/// Клетка под лапой. Саму лапку знает поза.
+fn read_dig(recording: &mut Recording, catalog: &Catalog) -> Option<Dig> {
+    let done = recording.f64();
+    let tier = usize::from(recording.u8()).checked_sub(1);
+    let [x, y] = std::array::from_fn(|_| recording.f32());
+    (done > 0.).then(|| Dig {
+        paw: Vec2::default(),
+        cell: Vec2 { x, y },
+        done,
+        pick: tier.map(|i| catalog.item(CLAW_PICKS[i].0).color),
+    })
+}
+
+fn check_beasts(recording: &mut Recording, catalog: &Catalog) -> u16 {
     let count = recording.u16();
     let mut canvas = Canvas::default();
     for _ in 0..count {
@@ -164,11 +217,15 @@ fn check_beasts(recording: &mut Recording) -> u16 {
             calm,
             stance,
         };
+        let dig = read_dig(recording, catalog);
         let wide = beast.shadow().unwrap_or(0.);
         assert!((wide - recording.f64()).abs() < SLACK.into(), "{beast:?}");
         canvas.clear();
         beast.draw(&mut canvas, Vec2::default(), look);
-        recording.check(&canvas, (beast, look));
+        if let (Some(paw), Some(dig)) = (beast.paw(), dig) {
+            Dig { paw, ..dig }.draw(&mut canvas);
+        }
+        recording.check(&canvas, (beast, look, dig));
     }
     count
 }

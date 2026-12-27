@@ -7,7 +7,7 @@
 
 use crate::{
     art::{
-        pal::{BEAM, S_BASE},
+        pal::{BEAM, RUBBER_GLOSS, S_BASE},
         SIZE,
     },
     beams::{BLUE, GREEN, RED},
@@ -18,7 +18,7 @@ use crate::{
         Form, Machine, Rgba,
     },
     drops, flask,
-    hero::Voice,
+    hero::{Feats, Hero, Voice},
     math::{cos, sin, Vec2},
     night::Shadow,
     ninja, paws, rainbow,
@@ -451,6 +451,7 @@ impl Sparks {
         if let Some(Reply::Repaired(cell)) = world.reply {
             self.chip(cell, PATCH);
         }
+        self.rebound(&world.hero);
         self.drill(world);
         let dusk = world.clock.is_dusk() && world.danger() > 0.;
         self.smoke(dusk.then(|| world.open_vents()), view, STEP);
@@ -517,6 +518,28 @@ impl Sparks {
             | Omen::Stuck { .. }
             | Omen::Flock
             | Omen::Downed { .. } => (),
+        }
+    }
+
+    /// Брызги от резины летят туда, куда она отбросила котика (`Player._rubber_fx`).
+    fn rebound(&mut self, hero: &Hero) {
+        let Feats {
+            bounced,
+            off_wall,
+            off_ceiling,
+            ..
+        } = hero.feats;
+        let half = hero.size() * 0.5;
+        let away = if hero.velocity.x < 0. { -1. } else { 1. };
+        for (hit, (x, y), (dx, dy)) in [
+            (off_ceiling, (0., -half.y()), (0., 90.)),
+            (off_wall, (-away * half.x(), 0.), (away * 90., -27.)),
+            (bounced.is_some(), (0., half.y()), (0., -90.)),
+        ] {
+            if hit {
+                let at = hero.position.offset(x, y);
+                self.burst(at, RUBBER_GLOSS, Vec2::new(dx, dy));
+            }
         }
     }
 
@@ -615,19 +638,6 @@ impl Sparks {
     }
 }
 
-/// Рамка толщиной в точку по краю прямоугольника.
-fn frame(canvas: &mut Canvas, rect: Rect, color: Rgba) {
-    let Rect { x, y, w, h } = rect;
-    for side in [
-        Rect::new(x - 0.5, y - 0.5, w + 1., 1.),
-        Rect::new(x - 0.5, y + h - 0.5, w + 1., 1.),
-        Rect::new(x - 0.5, y + 0.5, 1., h - 1.),
-        Rect::new(x + w - 0.5, y + 0.5, 1., h - 1.),
-    ] {
-        canvas.rect(side, color);
-    }
-}
-
 /// Вентиляции кадра. Решётка лежит под ними.
 fn vents(canvas: &mut Canvas, vents: &[Cell], view: Rect) {
     const HALF: f32 = 6.;
@@ -636,7 +646,7 @@ fn vents(canvas: &mut Canvas, vents: &[Cell], view: Rect) {
     for at in seen.filter(|at| near.contains(at.x, at.y)) {
         let shaft = Rect::new(at.x - HALF, at.y - HALF, HALF * 2., HALF * 2.);
         canvas.rect(shaft, Rgba::rgb(0.18, 0.20, 0.24).alpha(0.9));
-        frame(canvas, shaft, Rgba::rgb(0.45, 0.55, 0.65).alpha(0.8));
+        canvas.frame(shaft, 1., Rgba::rgb(0.45, 0.55, 0.65).alpha(0.8));
         for i in 0..3 {
             let bar = at.offset(f64::from(i * 4 - 4), 0.);
             let (top, bottom) = (bar.offset(0., -4.), bar.offset(0., 4.));
@@ -697,7 +707,7 @@ fn domes(canvas: &mut Canvas, places: &[Cell], view: Rect) {
         let across = dome.x < near.right() && dome.right() > near.x;
         if across && dome.y < near.bottom() && dome.bottom() > near.y {
             canvas.rect(dome, color.alpha(0.16));
-            frame(canvas, dome, color.alpha(0.55));
+            canvas.frame(dome, 1., color.alpha(0.55));
         }
     }
 }

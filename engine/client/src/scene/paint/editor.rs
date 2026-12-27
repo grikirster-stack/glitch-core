@@ -31,7 +31,7 @@ pub(super) fn project(camera: &Camera, list: &mut [Draw]) {
                 *center = point(*center);
                 *radius *= scale;
             }
-            Draw::Triangle(points, _) => *points = points.map(point),
+            Draw::Triangle(points, _) | Draw::Cone(points, _) => *points = points.map(point),
         }
     }
 }

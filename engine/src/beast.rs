@@ -212,6 +212,26 @@ impl Beast {
         }
     }
 
+    /// Откуда у зверя растёт луч, которым он копает, от середины тела. Белка на стволе и в прыжке,
+    /// как и пингвин на пузе, копают без луча.
+    pub fn paw(&self) -> Option<Vec2> {
+        let step = f64::from(self.step());
+        let (ahead, down) = match (self.body, self.stance) {
+            (Form::Penguin, Stance::Slides) | (Form::Squirrel, Stance::Climbs | Stance::Leaps) => {
+                return None;
+            }
+            (Form::Ball, stance) => return Some(ball::Oval::of(stance).middle),
+            (Form::Mouse, _) => (4., 1. - step),
+            (Form::Salamander, _) => (6., -1.),
+            (Form::Lizard, _) if self.head.is_some() => (8., -step),
+            (Form::Lizard, _) => (10., 5.),
+            (Form::Penguin | Form::Mole, _) => (6., 2.),
+            (Form::Squirrel, _) => (6., 2. - step),
+            (Form::Snail | Form::Bird, _) => (0., 0.),
+        };
+        Some(Vec2::new(f64::from(self.facing) * ahead, down))
+    }
+
     /// На бегу лапы переставлены через раз.
     fn step(&self) -> f32 {
         self.walk

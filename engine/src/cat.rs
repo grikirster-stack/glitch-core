@@ -17,11 +17,11 @@ use crate::{
 /// Низ лапок от середины корпуса.
 const FEET: f32 = 11.;
 
-const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
-const EYE: Rgba = Rgba::opaque(0x141018);
+pub(crate) const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
+pub(crate) const EYE: Rgba = Rgba::opaque(0x141018);
 pub(crate) const PINK: Rgba = Rgba::opaque(0xFFAEC9);
 const BELL: Rgba = Rgba::opaque(0xE3B341);
-const HURT: Rgba = Rgba::rgb(1.0, 0.74, 0.64);
+pub(crate) const HURT: Rgba = Rgba::rgb(1.0, 0.74, 0.64);
 const HURT_LINE: Rgba = Rgba::rgb(1.0, 0.35, 0.32);
 /// Глаза двойника.
 const DANGER: Rgba = Rgba::opaque(0xF0306A);
@@ -476,11 +476,22 @@ pub fn frame(pose: &Pose) -> Rect {
 }
 
 /// Дальний глаз и ближний, лицом вправо. `head` — верх головы.
-fn eyes_under(head: f32) -> [Rect; 2] {
+pub(crate) fn eyes_under(head: f32) -> [Rect; 2] {
     [
         Rect::new(-2., head + 3., 2., 4.),
         Rect::new(2., head + 3., 3., 4.),
     ]
+}
+
+/// Рот под той же головой.
+pub(crate) fn mouth_under(head: f32) -> Rect {
+    dot(6., head + 8.)
+}
+
+/// Верх головы и верх тела в этой позе.
+pub(crate) fn tops(pose: &Pose) -> (f32, f32) {
+    let layout = Layout::new(pose);
+    (layout.head, layout.torso.y)
 }
 
 /// Голова котика в этой позе: на неё садится повязка ниндзя.
@@ -513,6 +524,12 @@ pub(crate) fn glove(pose: &Pose) -> Rect {
         x: if left { -glove.right() } else { glove.x },
         ..glove
     }
+}
+
+/// Её середина: из неё растут вещь, луч и кирка.
+pub fn paw(pose: &Pose) -> Vec2 {
+    let Rect { x, y, w, h } = glove(pose);
+    Vec2::new((x + w * 0.5).into(), (y + h * 0.5).into())
 }
 
 /// Глаза котика в этой позе.
@@ -734,7 +751,7 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
         brush.fill(&[dot(eye.x, eye.y)], Rgba::WHITE);
     }
     brush.fill(&[Rect::new(6., head + 6., 2., 1.)], PINK);
-    brush.fill(&[dot(6., head + 8.)], brush.outline);
+    brush.fill(&[mouth_under(head)], brush.outline);
 
     // Под шапкой края своего головного убора не видно, шарфик виден всегда.
     match look.wear() {
