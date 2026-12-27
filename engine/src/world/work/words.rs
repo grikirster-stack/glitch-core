@@ -575,6 +575,8 @@ impl GameWorld {
     pub(in crate::world) fn visit(&mut self, i: usize) -> Option<Reply> {
         if self.pail(i).is_some() {
             self.feed_pail(i);
+        } else if self.mail_pad(i).is_some() {
+            self.visit_pad(i);
         } else if self.asks_sample(i) {
             return Some(Reply::Foreign(self.buildings[i].cell));
         } else if self.rod(i).is_some() {

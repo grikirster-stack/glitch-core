@@ -1,11 +1,24 @@
-//! Что делает клавиша E у рабочего места и у копилки. О том, как у них дела, рассказывает само ядро.
+//! Что делает клавиша E у рабочего места, у копилки и у почты. О том, как у них дела, рассказывает само
+//! ядро.
 use mur_glitch_core::{
     catalog::{balance::FISH_MIN, Item},
     world::{
-        work::{Cast, Job, Rod},
+        work::{words::fishes, Cast, Job, Rod},
         GameWorld,
     },
 };
+
+/// Как дела у места, копилки или почты. Что отдадут и заберут, назовёт сама клавиша.
+pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
+    if let Some(order) = world.handout_words(i) {
+        return Some(format!("Просят: {order}"));
+    }
+    if let Some(pad) = world.mail_pad(i).filter(|pad| pad.has_fish()) {
+        return Some(format!("В почтовом ящике {}", fishes(pad.till)));
+    }
+    let hint = world.place_hint(i).or_else(|| world.pail_hint(i));
+    hint.or_else(|| world.pad_hint(i))
+}
 
 pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
     let held = world.bag.selected_stack().item;
@@ -17,6 +30,13 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
         } else {
             (pail.room() > 0).then_some("положить рыбки")
         };
+    }
+    if let Some(pad) = world.mail_pad(i) {
+        return Some(if pad.has_fish() {
+            "забрать рыбок"
+        } else {
+            "спросить"
+        });
     }
     let place = world.workplace(i)?;
     if let Job::Rod(rod) = &place.job {

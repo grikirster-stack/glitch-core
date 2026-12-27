@@ -1,5 +1,6 @@
 //! Палитра MapEditor. Ряд внизу, вкладки слева. Одни прямоугольники
 //! для рисунка и нажатий, включая поля экрана под вырезы.
+use super::toolbar::Command;
 use super::{
     button, hud, icons, inside, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT,
     SECOND,
@@ -17,7 +18,7 @@ const GOLD: u32 = 0xffdb72;
 
 pub(super) struct Panel {
     palette: Palette,
-    tools: Tools,
+    pub(super) tools: Tools,
     icons: icons::Icons,
     pub(super) open: bool,
     pub(super) sampling: bool,
@@ -198,6 +199,9 @@ impl Scene {
     pub(crate) fn panel_key(&mut self, key: u8, at: (i32, i32)) {
         let panel = &mut self.editor.as_mut().unwrap().panel;
         match key {
+            b'B' => self.editor_command(Command::Brush),
+            b'X' => self.editor_command(Command::Eraser),
+            b'H' => self.editor_command(Command::Hand),
             b'P' => {
                 panel.cancel();
                 panel.open = !panel.open;
@@ -213,9 +217,14 @@ impl Scene {
         }
     }
 
-    fn covered(&self, pt: (i32, i32)) -> bool {
+    pub(super) fn quick_top(&self) -> i32 {
+        Layout::new(self).quick[1]
+    }
+
+    pub(super) fn covered(&self, pt: (i32, i32)) -> bool {
         let layout = Layout::new(self);
         layout.on_row(pt)
+            || self.toolbar_hit(pt).is_some()
             || self.editor.as_ref().unwrap().panel.open && inside(layout.plate, pt)
             || inside(self.map_area(), pt)
             || self.editor_bar().iter().any(|&(r, _)| inside(r, pt))
@@ -356,6 +365,8 @@ impl Scene {
                 }
                 Button::Left => panel.shift(-1),
                 Button::Right => panel.shift(1),
+                Button::Up => self.undo_editor(false),
+                Button::Down => self.undo_editor(true),
                 _ => return false,
             }
             return true;
@@ -398,8 +409,9 @@ impl Scene {
             Some(Brush::Tile(t)) => t.0,
             _ => 0,
         };
-        format!("palette={} tab={} quick={} tile={tile} palette_x={px} palette_y={py} ore_x={tx} ore_y={ty} brush_x={cx} brush_y={cy} slot_x={qx} slot_y={qy}",
-            u8::from(p.open),p.tab,p.tools.selected())
+        let e = self.editor.as_ref().unwrap();
+        format!("palette={} tab={} quick={} tile={tile} palette_x={px} palette_y={py} ore_x={tx} ore_y={ty} brush_x={cx} brush_y={cy} slot_x={qx} slot_y={qy} tool={} undo={} redo={} {}",
+            u8::from(p.open),p.tab,p.tools.selected(),p.tools.tool() as i64,e.history.undo_len(),e.history.redo_len(),self.toolbar_summary())
     }
 
     fn caption(&self, brush: Brush) -> String {
@@ -415,6 +427,21 @@ impl Scene {
         }
         let p = &self.editor.as_ref().unwrap().panel;
         p.palette.name(&self.world.catalog, brush)
+    }
+
+    pub(super) fn draw_start_flag(&self, canvas: &mut Canvas, area @ [x, y, w, h]: Area) {
+        const START: u32 = 0xffd14d;
+        if x + w < 0 || y + h < 0 || x >= self.shape.size.0 || y >= self.shape.size.1 + 14 {
+            return;
+        }
+        let panel = &self.editor.as_ref().unwrap().panel;
+        icons::draw(canvas, self, &panel.icons, Brush::Start, area);
+        canvas.border(x - 1, y - 1, w + 2, h + 2, START);
+        let label = "Старт";
+        let width = text::width(label, 1);
+        let left = (x + w / 2 - width / 2).clamp(3, self.shape.size.0 - width - 4);
+        canvas.panel(left - 3, y - 15, width + 6, 12, hud::PLATE);
+        canvas.label(left, y - 13, 1, label, START);
     }
 
     pub(super) fn draw_palette(&self, canvas: &mut Canvas) {
@@ -511,9 +538,9 @@ impl Scene {
         } else if on_pad && p.open {
             "Крестовина  Выбор   LB/RB  Раздел   B  Назад"
         } else if on_pad {
-            "Стик  Вид    LB/RB  Масштаб"
+            "RT  Кисть   LT  Ластик   Вверх  Отмена"
         } else if keys {
-            "WASD  Вид   F5  Запись"
+            "WASD  Вид   Ctrl Z  Отмена   F5  Запись"
         } else {
             "Два пальца  Масштаб"
         };

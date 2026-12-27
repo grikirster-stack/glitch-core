@@ -73,7 +73,6 @@ impl App {
                 let index = card.selected;
                 let player = worlds::player(&self.profile, self.home);
                 let godot = self.saves.as_deref();
-                let new = card.slots[index].is_none();
                 let opened = match &card.slots[index] {
                     Some(path) => {
                         worlds::open_workshop(&self.worlds, godot, index + 1, path, player)
@@ -97,9 +96,7 @@ impl App {
                         self.file = path;
                         self.first_write = false;
                         self.start_world(world, None);
-                        if new {
-                            self.welcome_to_workshop();
-                        }
+                        self.welcome_to_workshop();
                     }
                     Err(why) => {
                         card.slots = worlds::workshop_slots(&self.worlds, godot);
@@ -111,26 +108,31 @@ impl App {
         }
     }
 
-    fn welcome_to_workshop(&mut self) {
-        let Some(scene) = self.scene.as_mut() else {
+    pub(crate) fn welcome_to_workshop(&mut self) {
+        let Some(scene) = self.scene.as_mut().filter(|s| s.editing()) else {
             return;
         };
-        scene.say("Мастерская: всё есть и ничего не грозит.");
-        scene.say("Открой рюкзак: там все вещи игры, бери даром.");
         match self.device {
             Device::Keys => {
-                scene.say("Прыжок дважды — полёт: W и S — вверх и вниз.");
-                scene.say("T — время суток: утро, день, ночь.");
+                scene.say("Редактор карты: выбери блок слева и рисуй.");
+                scene.say("Колесо — масштаб, W A S D — камера.");
             }
             Device::Touch => {
-                scene.say("Кнопка «полёт» — летать.");
-                scene.say("Кнопка «время» — день и ночь.");
+                scene.say("Редактор карты: выбери блок и рисуй.");
+                scene.say("Два пальца — двигать и масштаб.");
             }
             Device::Gamepad => {
-                scene.say("Нажми пробел дважды, чтобы летать.");
-                scene.say("Левый стик — вверх и вниз.");
+                scene.say("Редактор карты: A — палитра, RT — рисовать.");
+                scene.say("Левый стик — камера, LB и RB — масштаб.");
             }
         }
+        scene.say("«Играть» — обычная игра на этой карте.");
+        let land = &scene.world().land;
+        scene.say(&format!(
+            "Край: {} · мир № {}",
+            look(land.biome).0,
+            land.seed
+        ));
     }
 
     pub(crate) fn tap_workshop(&mut self, x: i32, y: i32, fresh: bool) -> bool {

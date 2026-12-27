@@ -111,6 +111,7 @@ impl GameWorld {
                 | Kind::Cart
                 | Kind::Guard
                 | Kind::Lumber
+                | Kind::Mail
                 | Kind::Pail
                 | Kind::Rod
                 | Kind::Stall
@@ -138,7 +139,7 @@ impl GameWorld {
         self.buildings.push(building);
         let i = self.buildings.len() - 1;
         match kind {
-            Kind::Pail => {}
+            Kind::Mail | Kind::Pail => {}
             Kind::Stall => self.open_stall(i),
             _ if farm => self.settle_waiting(i),
             _ => {}
@@ -375,6 +376,7 @@ impl GameWorld {
         match self.buildings[i].work {
             Work::Place(_) => self.clear_place(i),
             Work::Pail(_) => self.empty_pail(i),
+            Work::Mail(_) => self.close_pad(i),
             _ => {}
         }
         let mut building = self.buildings.remove(i);
@@ -421,7 +423,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Clockwork
             | Kind::Dynamite
             | Kind::KeeperPost
-            | Kind::Mail
             | Kind::RequestBox
             | Kind::SkiRental
             | Kind::Statue

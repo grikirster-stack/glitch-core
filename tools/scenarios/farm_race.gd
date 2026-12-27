@@ -7,12 +7,15 @@ extends ScenarioBase
 ##  * равные очки решает дело, как в раунде; без вражды — гонка за ближайшим двором таблицы;
 ##    первый в таблице — молчит; «ГОНКА» автоматикой (+3 очка) не считается;
 ##  * «Копилка полна», «Ночь под заказ» и «Соперник впереди» строятся по призраку и работают;
+##  * очки поровну — и обгон, и раунд называют дело, которое решило: «пруд побеждает прилавок»;
 ##  * строка обгона переведена и влезает на шести языках.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const FLOOR_W: int = 30
 const NOTE: String = "ты впереди"
 const LEAD: String = "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
+const LEAD_TIE: String = "Вражда · ты впереди! Очков поровну, по {n}, но {why}. Удержи до рассвета."
+const ROUND_TIE: String = "Вражда · очки {ours}–{theirs}, но {why} · победы {wins}–{losses}. Выбери дело на завтра в журнале."
 
 var _o: Vector2i = Vector2i.ZERO
 var _uid: int = 0
@@ -37,6 +40,7 @@ func run() -> void:
 	await _quiet()
 	ok("двор в ярмарке", Game.fair.command(player, Fair.Act.JOIN)["ok"])
 	await _feud()
+	_tie()
 	await _table()
 	await _schemes()
 	_fits()
@@ -126,8 +130,9 @@ func _feud() -> void:
 	UI.hud.clear_notes()
 	ok("вражда, двор ещё ничего не заработал — датчик светит, место зовёт", await _lit(true))
 	Game.fair.record(_uid, "fish", 6)
-	ok("очки равны, а пруд бьёт прилавок — луч погас, строка в ленте", Fair.points(y["cash"], 0) == 24
-			and await _lit(false) and note_has(NOTE), str(Fair.points(y["cash"], y["focus"])))
+	ok("очки равны, а пруд бьёт прилавок — луч погас, строка в ленте называет причину", Fair.points(y["cash"], 0) == 24
+			and await _lit(false) and note_has(NOTE) and note_has("Очков поровну, по 24, но пруд побеждает прилавок"),
+			" | ".join(PackedStringArray(note_texts())))
 	UI.hud.clear_notes()
 	Game.fair.record(_uid, "stall", 2)
 	ok("отрыв растёт — лента молчит", not note_has(NOTE))
@@ -148,6 +153,37 @@ func _feud() -> void:
 	Game.fair.record(_uid, "fish", 5)
 	ok("новая смена — новая строка", note_has(NOTE))
 	await wait(0.1)
+
+
+## Раунд при равных очках решает дело, и строка рассвета называет какое — победителю и проигравшему одно и то же.
+## Дела одинаковые или бонус не взят — ничья, строка обычная.
+func _tie() -> void:
+	var keep: Array = [_me().duplicate(true), _rival().duplicate(true)]
+	var wrong: PackedStringArray = []
+	for lane in 3:
+		var beaten: int = (lane + 1) % 3
+		for row in [[lane, beaten, "24–24, но %s · победы 1–0"], [beaten, lane, "24–24, но %s · победы 0–1"]]:
+			var told: String = _told_round(row[0], row[1])
+			if not told.contains(String(row[2]) % Fair.BEATS[lane]):
+				wrong.append(told)
+	ok("раунд при равных очках: сказано, какое дело победило, — и тому, кто выиграл, и тому, кто проиграл", wrong.is_empty(),
+			" | ".join(wrong))
+	ok("дела одинаковые или без бонуса — ничья, строка обычная", _told_round(0, 0).contains("очки 24–24 · победы 0–0")
+			and _told_round(3, 1).contains("очки 24–24 · победы 0–0"))
+	_me().merge(keep[0], true)
+	_rival().merge(keep[1], true)
+	UI.hud.clear_notes()
+
+
+## Строка о раунде 24–24, где у двора взял бонус дело mine, а у соперника — theirs.
+func _told_round(mine: int, theirs: int) -> String:
+	var y: Dictionary = _me()
+	y.merge({"phase": Fair.Phase.PLAY, "target": Fair.ANGLER, "rounds": 0, "wins": 0, "losses": 0, "history": [24],
+			"last_focus": mine}, true)
+	_rival().merge({"history": [24], "last_focus": theirs}, true)
+	UI.hud.clear_notes()
+	Game.fair._round(y)
+	return " | ".join(PackedStringArray(note_texts()))
 
 
 # ------------------------------------------------------------------ БЕЗ ВРАЖДЫ
@@ -260,15 +296,19 @@ func _schemes() -> void:
 func _fits() -> void:
 	var wide: PackedStringArray = []
 	var language: String = Tr.language()
-	for name in [Tr.word("Снежок"), "Котяра_Великий_1"]:
-		var said: String = Tr.pack(LEAD, [name, 60, 63])
+	var all: Array = [Tr.pack(LEAD, [Tr.word("Снежок"), 60, 63]), Tr.pack(LEAD, ["Котяра_Великий_1", 60, 63])]
+	for lane in 3:
+		var why: String = Tr.word(Fair.BEATS[lane])
+		all.append(Tr.pack(LEAD_TIE, {"n": 63, "why": why}))
+		all.append(Tr.pack(ROUND_TIE, {"ours": 63, "theirs": 63, "why": why, "wins": 1, "losses": 1}))
+	for said in all:
 		for lang in Tr.languages():
 			Tr.set_language(lang, false)
 			var shown: String = Tr.shown(said)
 			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown.replace("Котяра_Великий_1", ""))):
 				wide.append("%s: %s" % [lang, shown])
 	Tr.set_language(language, false)
-	ok("строка обгона переведена и влезает в ленту на шести языках", wide.is_empty(), " | ".join(wide))
+	ok("строки обгона и раунда поровну переведены и влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
 
 
 func _cleanup() -> void:

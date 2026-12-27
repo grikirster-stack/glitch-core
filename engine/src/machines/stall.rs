@@ -329,18 +329,11 @@ fn board(stall: &Stall) -> Rect {
     Rect::new(left, top as f32, wide, 20.)
 }
 
-/// Что висит над прилавком: звёзды, флажок и прогноз. Табличка продавца и клавиша E встают выше.
-pub fn stall_signs(place: &Workplace) -> impl Iterator<Item = Rect> {
-    let stall = match &place.job {
-        Job::Stall(stall) => Some(stall),
-        _ => None,
-    };
-    let signs = stall.map(|stall| {
-        let top = stars_top(work::stars(stall.hearts)) as f32;
-        let shows = stall.queue.is_empty() && !stall.forecast.is_empty();
-        let board = shows.then(|| board(stall).grow(1.));
-        let flag = flag(place, stall).map(|(area, _)| area);
-        [Some(Rect::new(-14., top, 29., 5.)), flag, board]
-    });
-    signs.into_iter().flatten().flatten()
+/// Что висит над прилавком: звёзды, флажок и прогноз.
+pub(super) fn signs(place: &Workplace, stall: &Stall) -> [Option<Rect>; 3] {
+    let top = stars_top(work::stars(stall.hearts)) as f32;
+    let shows = stall.queue.is_empty() && !stall.forecast.is_empty();
+    let board = shows.then(|| board(stall).grow(1.));
+    let flag = flag(place, stall).map(|(area, _)| area);
+    [Some(Rect::new(-14., top, 29., 5.)), flag, board]
 }

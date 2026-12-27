@@ -207,17 +207,23 @@ impl GameWorld {
         }
     }
 
-    /// Выдать рыбок из кассы мира — из копилки или с почты (`Game.cash_out`).
-    pub(super) fn cash_out(&mut self, source: &str, count: i32) {
+    /// Выдать рыбок из кассы мира — из копилки или с почты (`Game.cash_out`). `false` — кошелёк их не
+    /// взял, пусть лежат. В мастерской выплат нет, и касса просто пустеет.
+    pub(super) fn cash_out(&mut self, source: &str, count: i32) -> bool {
+        if self.purse.fish.is_none() {
+            return true;
+        }
         let game = self.rest.get("game");
         let draws = game.and_then(|game| game.get("fish_draws"));
         let mut draws = draws.cloned().unwrap_or(Variant::Nil);
         let serial = draws.int(source, 0) + i64::from(count);
         let key = format!("{}{source}", self.cash_prefix());
-        if self.purse.credit(key, serial, count) {
+        let is_paid = self.purse.credit(key, serial, count);
+        if is_paid {
             draws.set(source, serial);
             self.set_game("fish_draws", draws);
         }
+        is_paid
     }
 
     /// Живой котик встретил рассвет.

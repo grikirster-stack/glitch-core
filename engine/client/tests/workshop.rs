@@ -62,6 +62,10 @@ fn keyboard_creates_the_chosen_land_and_resumes_it_after_restart() {
     assert_eq!(saved.seed, 4242);
     assert_eq!(saved.biome, "snow");
     assert!(world_pack(&file).is_empty());
+    assert!(app.editing());
+    // В редакторе уже день. Ночь, часы пошли, утро.
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Atlas);
     check_clock(&file, 1, 0.10);
@@ -76,6 +80,7 @@ fn keyboard_creates_the_chosen_land_and_resumes_it_after_restart() {
     press(&mut app, Action::Use);
     tap(&mut app, 320, 166);
     assert!(app.summary().starts_with("world=4242 biome=1 "));
+    assert!(app.editing());
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Atlas);
     check_clock(&file, 2, 0.42);
@@ -110,6 +115,9 @@ fn flat_canvas_survives_restart_and_a_different_choice_for_new_worlds() {
     let file = worlds.join("s_Мастерская_1.mgw");
     let pack = world_pack(&file);
     assert_eq!(pack, GameWorld::flat_text(Biome::Snow));
+    assert!(app.editing());
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Atlas);
     drop(app);
@@ -174,6 +182,7 @@ fn gamepad_moves_between_slots_without_turning_atlas_pages() {
     push(&mut app, Button::X);
     push(&mut app, Button::A);
     assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(app.editing());
     let file = dir.join("worlds/s_Мастерская_1.mgw");
     assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
     fs::remove_dir_all(dir).unwrap();
@@ -264,7 +273,7 @@ fn damaged_ordinary_and_newly_occupied_slots_are_left_alone() {
     press(&mut other, Action::WorkshopClock);
     press(&mut other, Action::Atlas);
     let third = worlds.join("s_Мастерская_3.mgw");
-    check_clock(&third, 1, 0.10);
+    check_clock(&third, 3, 0.85);
     let before = fs::read(&third).unwrap();
     tap(&mut app, 500, 166);
     assert_eq!(app.summary(), page);
