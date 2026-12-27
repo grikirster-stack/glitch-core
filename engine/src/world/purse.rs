@@ -3,6 +3,7 @@
 
 use super::GameWorld;
 use crate::{
+    catalog::balance::MURO_FISH,
     godot::{Dictionary, Variant},
     worldgen::Cell,
 };
@@ -260,6 +261,12 @@ impl GameWorld {
     pub(super) fn pay_lock(&mut self) {
         let key = format!("lock_{}", self.run());
         self.purse.credit(key, 1, LOCK);
+    }
+
+    /// Котик дошёл до скелета мурозавра.
+    pub(super) fn pay_skeleton(&mut self) {
+        let key = format!("muro_{}_{}", self.run(), super::work::SELF);
+        self.purse.credit(key, 1, MURO_FISH);
     }
 }
 

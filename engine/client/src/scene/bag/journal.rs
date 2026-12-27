@@ -1,11 +1,12 @@
 //! Журнал (scripts/ui/journal_panel.gd): главы дневника Первой семёрки, её письма и кто есть кто,
-//! найденные записки, [«Находки»](finds) и [«Хозяйство»](farm). Слева список, справа — страница,
-//! которую в нём выбрали.
+//! найденные записки, [«Находки»](finds), [«Хозяйство»](farm) и [«Мир»](world). Слева список, справа —
+//! страница, которую в нём выбрали.
 //! Сами слова — engine/src/lore, а что уже прочитано — engine/src/world/diary.rs.
 pub(in crate::scene) mod farm;
 mod finds;
 #[cfg(test)]
 mod tests;
+mod world;
 
 use super::{
     draw::{CELL, DIM, EDGE, HELD, PAPER, TEXT},
@@ -53,15 +54,17 @@ pub(in crate::scene) enum Shelf {
     Notes,
     Finds,
     Farm,
+    World,
 }
 
 impl Shelf {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Diary,
         Self::Letters,
         Self::Notes,
         Self::Finds,
         Self::Farm,
+        Self::World,
     ];
 
     fn name(self) -> &'static str {
@@ -71,6 +74,7 @@ impl Shelf {
             Self::Notes => "Записки",
             Self::Finds => "Находки",
             Self::Farm => "Хозяйство",
+            Self::World => "Мир",
         }
     }
 }
@@ -212,7 +216,7 @@ static THUMBS: Plan = Plan {
     big: 2,
     frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
     close: Area(542, 4, 90, 34),
-    tabs: (8, 4, 34, 7),
+    tabs: (8, 4, 34, 6),
     row: Area(8, 46, 236, 33),
     step: 34,
     page: Area(256, 48, 376, 304),
@@ -280,6 +284,16 @@ impl Leaf {
 
     fn say(&mut self, words: &str, ink: u32) {
         self.add(words, ink, false);
+    }
+
+    /// То же с отступом.
+    fn inset(&mut self, words: &str, ink: u32) {
+        let rows = wrap(&self.labels.line(words), self.letters - 2).into_iter();
+        self.lines.extend(rows.map(|words| Line {
+            words: format!("  {words}"),
+            ink,
+            ..Line::default()
+        }));
     }
 
     fn gap(&mut self) {
@@ -362,8 +376,8 @@ impl Scene {
         self.resume();
         self.end_touch();
         self.journal = Some(Journal::new(&self.world));
-        // Находки и хозяйство открываются снова, а дневник — на том, что прочли последним.
-        if matches!(self.shelf, Shelf::Finds | Shelf::Farm) {
+        // Остальные полки открываются снова, а дневник — на том, что прочли последним.
+        if matches!(self.shelf, Shelf::Finds | Shelf::Farm | Shelf::World) {
             self.open_shelf(self.shelf);
         }
         self.chirp(1.1);
@@ -403,7 +417,7 @@ impl Scene {
                 });
                 lands.chain([("Кто есть кто".into(), true)]).collect()
             }
-            Shelf::Notes | Shelf::Finds | Shelf::Farm => Vec::new(),
+            Shelf::Notes | Shelf::Finds | Shelf::Farm | Shelf::World => Vec::new(),
         }
     }
 
@@ -455,6 +469,7 @@ impl Scene {
             }
             (Shelf::Finds, find) => self.lay_find(&mut leaf, find.unwrap_or(0)),
             (Shelf::Farm, _) => self.lay_farm(&mut leaf),
+            (Shelf::World, _) => self.lay_world(&mut leaf),
         }
         leaf.lines
     }
@@ -498,7 +513,7 @@ impl Scene {
                 let (Area(x, y, wide, tall), head) = (plan.card, self.find_head() + 6);
                 Area(x, y + head, wide, tall - head)
             }
-            shelf => plan.page(!matches!(shelf, Shelf::Notes | Shelf::Farm)),
+            shelf => plan.page(matches!(shelf, Shelf::Diary | Shelf::Letters)),
         };
         let Area(_, _, wide, tall) = area;
         let lines = self.journal_leaf(journal, text::fit(wide / plan.big));
@@ -714,6 +729,7 @@ impl Scene {
             let title = match journal.shelf {
                 Shelf::Finds => "Журнал котика",
                 Shelf::Farm => "Доска хозяйства",
+                Shelf::World => "Хроника мира",
                 _ => "Дневник Первой семёрки",
             };
             canvas.label(x + 8, y + 10, 1, title, GOLD);
@@ -803,8 +819,10 @@ impl Scene {
 
     /// Счёт в шапке: пока писем нет, вместо них записки.
     fn journal_count(&self, journal: &Journal) -> String {
-        if journal.shelf == Shelf::Finds {
-            return self.count_finds().join(" · ");
+        match journal.shelf {
+            Shelf::Finds => return self.count_finds().join(" · "),
+            Shelf::World => return format!("День {}", self.world.clock.day),
+            _ => (),
         }
         let diary = &self.world.diary;
         let chapters = diary.pages();
