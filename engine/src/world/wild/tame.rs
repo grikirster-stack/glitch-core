@@ -49,8 +49,7 @@ impl Wild {
         if !self.told_smell {
             self.told_smell = true;
             world.introduce_worm(who);
-            let words =
-                format!("{name} принюхивается к лакомству! Подойди и нажми E — угости.");
+            let words = format!("{name} принюхивается к лакомству! Подойди и нажми E — угости.");
             world.tell_cat(who, words);
         }
         if self.waits > PET_SNIFF {
@@ -149,7 +148,10 @@ impl GameWorld {
         let is_favourite = held == breed.treat;
         let gain = if is_favourite { 2 } else { 1 };
         if i32::from(worm.hearts) + gain >= PET_HEARTS {
-            let count = self.burrows().filter(|(_, home)| home.worm.is_some()).count();
+            let count = self
+                .burrows()
+                .filter(|(_, home)| home.worm.is_some())
+                .count();
             if count >= PET_WORLD_MAX as usize {
                 return "В этом мире уже слишком много ручных червей.".into();
             }
@@ -190,7 +192,9 @@ impl GameWorld {
             format!("У тебя уже {have} {worms} — больше не бывает.")
         } else if top <= 1 {
             let nick = self.own_worms().next().map_or("", |(_, worm)| worm.nick());
-            format!("У тебя уже есть ручной червь — {nick}. Второго разрешит навык «Мастер червей».")
+            format!(
+                "У тебя уже есть ручной червь — {nick}. Второго разрешит навык «Мастер червей»."
+            )
         } else {
             format!("У тебя уже {have} {worms}. Ещё одного разрешит следующий уровень «Мастера червей».")
         })
@@ -250,12 +254,12 @@ impl GameWorld {
         let is_hungry = |n: usize| self.feeder(n).is_some_and(|feeder| feeder.stock.is_empty());
         match (feeder, chest) {
             (None, None) => "Поставь рядом кормушку и ящик червя.".into(),
-            (None, _) => format!(
-                "Поставь рядом кормушку — не дальше {PET_LINK_CELLS} клеток от норы."
-            ),
-            (_, None) => format!(
-                "Поставь рядом ящик червя — не дальше {PET_LINK_CELLS} клеток от норы."
-            ),
+            (None, _) => {
+                format!("Поставь рядом кормушку — не дальше {PET_LINK_CELLS} клеток от норы.")
+            }
+            (_, None) => {
+                format!("Поставь рядом ящик червя — не дальше {PET_LINK_CELLS} клеток от норы.")
+            }
             (Some(n), _) if is_hungry(n) => {
                 "Положи лакомство в кормушку — и он пойдёт в рейс.".into()
             }

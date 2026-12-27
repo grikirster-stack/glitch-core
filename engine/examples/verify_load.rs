@@ -5,8 +5,8 @@ mod look;
 mod sounds;
 
 use look::{
-    cell, compare, compare_save, describe, differ, meet_ninjas, numbers, player, relive, settle,
-    sower, trace, tree,
+    cell, compare, compare_save, describe, differ, meet_ninjas, meet_wilds, numbers, player,
+    relive, settle, sower, trace, tree,
 };
 use mur_glitch_core::{
     catalog::{Item, Tile},
@@ -88,6 +88,8 @@ fn main() {
             failures += compare(&when, expected, parts);
             let mut ninjas = numbers(expected, "ninjas");
             failures += usize::from(!meet_ninjas(&when, &world, &mut ninjas));
+            let mut wilds = numbers(expected, "wilds");
+            failures += usize::from(!meet_wilds(&when, &world, &mut wilds));
         }
         let when = format!("{title}, прожит");
         failures += compare_save(&when, tree(case, "lived"), &world, whole);

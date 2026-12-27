@@ -1,13 +1,13 @@
-//! Повтор ночи из tools/phantom_reference.gd: те же миры и ввод, а тени и ниндзя сверяются шаг за
-//! шагом.
+//! Повтор ночи из tools/phantom_reference.gd: те же миры и ввод, а тени, ниндзя и дикие черви
+//! сверяются шаг за шагом.
 #[path = "common/world.rs"]
 mod look;
 #[path = "common/sounds.rs"]
 mod sounds;
 
 use look::{
-    beckon, compare, compare_save, floats, guest, hero, meet, meet_ninjas, numbers, player, relive,
-    settle, sower, sweep_wrecks, things, tree,
+    beckon, compare, compare_save, floats, guest, happen, hero, meet, meet_ninjas, meet_wilds,
+    numbers, player, relive, settle, sower, sweep_wrecks, things, tree,
 };
 use mur_glitch_core::{
     drops::Drop,
@@ -45,7 +45,7 @@ pub fn check(system: &str, extra: Extra) {
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let nights = dump.list("nights");
     let (mut failures, mut frames) = (0, 0);
-    let (mut moves, mut dances) = (0, 0);
+    let (mut moves, mut dances, mut crawls) = (0, 0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut omens = BTreeMap::new();
     let mut heard = sounds::Heard::default();
@@ -79,6 +79,7 @@ pub fn check(system: &str, extra: Extra) {
             let chances = ints(expected, "chances");
             let mut shades = floats(expected, "shades");
             let mut ninjas = numbers(expected, "ninjas");
+            let mut wilds = numbers(expected, "wilds");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             let extras = expected.list("extras");
             for frame in 0..FRAMES {
@@ -96,6 +97,7 @@ pub fn check(system: &str, extra: Extra) {
                 frames += 1;
                 moves += world.phantoms.len();
                 dances += world.ninjas.len();
+                crawls += world.wilds.len();
                 for omen in &world.omens {
                     *omens.entry(name(omen)).or_insert(0) += 1;
                 }
@@ -118,6 +120,7 @@ pub fn check(system: &str, extra: Extra) {
                     )
                     & meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
+                    & meet_wilds(&when, &world, &mut wilds)
                     & same(&when, "ещё", extras[frame].as_array().unwrap(), &more);
                 // Чужие звуки в игре приходят по сети, здесь её нет.
                 let noise = (cats == 1).then(|| heard.listen(&world.ear, expected, frame));
@@ -147,7 +150,7 @@ pub fn check(system: &str, extra: Extra) {
     assert_eq!(failures, 0, "Количество расхождений");
     println!(
         "Godot и Rust прожили одинаково {} ночей: кадров {frames}, ходов теней {moves}, ниндзя \
-         {dances}. {omens:?}",
+         {dances}, диких червей {crawls}. {omens:?}",
         nights.len()
     );
     println!(
@@ -203,6 +206,18 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         }
         "squad" => world.send_squad(int(1)),
         "flock" => world.send_flock(int(1)),
+        "wild" => _ = world.send_wild(world.seated(), Some(int(1))),
+        "raid" => {
+            let Variant::Vector2i([x, y]) = order[1] else {
+                panic!("ящик червя {:?}", order[1]);
+            };
+            world.raid_box(Cell { x, y }, float(2));
+        }
+        "wound" => {
+            let worm = &mut world.wilds[int(1) as usize];
+            (worm.hp, worm.hearts) = (float(2), int(3) as u8);
+        }
+        "chest" | "break" => happen(world, &Variant::Array(order.to_vec())),
         "feather" => world.hero.bird = float(1),
         "clock" => world.clock.time = float(1),
         "pal" => {

@@ -293,6 +293,7 @@ func _play() -> Array:
 		var hums: Array = []
 		var shades := PackedFloat32Array()
 		var ninjas := PackedFloat64Array()
+		var wilds := PackedFloat64Array()
 		for frame in 60:
 			_decide()
 			_let_go()
@@ -318,10 +319,12 @@ func _play() -> Array:
 			frames.append_array(Array(_trace()) + _cabins() + _ride + _rainbow())
 			shades.append_array(_all_shades())
 			ninjas.append_array(_all_ninjas())
+			wilds.append_array(_all_wilds())
 		out.append({
 			"calls": calls,
 			"shades": shades,
 			"ninjas": ninjas,
+			"wilds": wilds,
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
@@ -463,9 +466,10 @@ func _whole_frame() -> Array:
 	var laid: Array = _save._item_nodes()
 	_haunt(stars, flasks)
 	# Останется ли от постройки, которую сломала тень, предмет, решает общий случай игры. Правило
-	# сверено в registry, здесь такой вещи нет ни там, ни там.
+	# сверено в registry, здесь такой вещи нет ни там, ни там. Ящик, который опрокинул дикий червь, цел всегда.
 	for e: Node2D in _save._item_nodes():
-		if not laid.has(e) and e.bag.is_empty() and String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
+		if not laid.has(e) and e.despawn and e.bag.is_empty() \
+				and String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
 			e.free()
 	# Звёздочку, которая воткнулась в стену, случай не подбрасывает.
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e) and not e.pinned)
@@ -485,13 +489,13 @@ func _move_hero() -> void:
 	_ride = _rides()
 
 
-## Ход теней, птиц, ниндзя, звёздочек, радужного кота и склянок, потом капель и клякс, а за ними красных маяков:
-## у маяков приоритет физики ниже.
+## Ход теней, птиц, ниндзя, диких червей, звёздочек, радужного кота и склянок, потом капель и клякс, а за ними
+## красных маяков: у маяков приоритет физики ниже.
 func _haunt(stars: Array, flasks: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
-	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("cat_mob") + stars \
-			+ get_nodes_in_group("rainbow_cat") + flasks:
+	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("ninja") \
+			+ get_nodes_in_group("worm") + stars + get_nodes_in_group("rainbow_cat") + flasks:
 		foe._physics_process(FRAME)
 	if _splashing:
 		get_first_node_in_group("bird_splash_fx")._physics_process(FRAME)

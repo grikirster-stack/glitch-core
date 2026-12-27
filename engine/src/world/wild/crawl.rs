@@ -221,7 +221,10 @@ impl Wild {
             return;
         }
         self.trail.push(self.position);
-        let extra = self.trail.len().saturating_sub(WORM_SEGMENTS as usize * DOTS + 4);
+        let extra = self
+            .trail
+            .len()
+            .saturating_sub(WORM_SEGMENTS as usize * DOTS + 4);
         self.trail.drain(..extra);
     }
 }

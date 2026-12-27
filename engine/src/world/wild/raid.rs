@@ -34,6 +34,14 @@ pub(super) struct Raid {
     rumble: f64,
 }
 
+impl Raid {
+    pub fn numbers(&self) -> [f64; 5] {
+        let Cell { x, y } = self.cell;
+        let warned = u8::from(self.warned);
+        [x.into(), y.into(), self.left, warned.into(), self.rumble]
+    }
+}
+
 /// Червь вылез у ящика: чей груз он жуёт, сколько ему осталось и когда он снова оглядится.
 #[derive(Clone, Copy, Debug, PartialEq, State)]
 pub(super) struct Meal {

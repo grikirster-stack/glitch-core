@@ -73,32 +73,46 @@ pub fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
 
 /// Сверить всех ниндзя и звёздочки кадра (`_all_ninjas` в инструменте).
 pub fn meet_ninjas(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
-    let squad = world.ninjas.iter().map(|ninja| {
-        let mut numbers = ninja.numbers().to_vec();
-        numbers.push((ninja.rolls() & 0xFF_FFFF) as f64);
-        numbers
-    });
-    let stars = world.stars.iter().map(|star| star.numbers().to_vec());
-    let mut same = true;
-    let groups = [("ниндзя", squad.collect()), ("звёздочка", stars.collect())];
-    for (name, rust) in groups as [(&str, Vec<Vec<f64>>); 2] {
-        let width = if name == "ниндзя" { 19 } else { 9 };
-        let (count, rest) = saved.split_first().unwrap();
-        let (godot, rest) = rest.split_at(*count as usize * width);
-        *saved = rest;
-        let godot: Vec<_> = godot.chunks(width).collect();
-        if godot.len() != rust.len() {
-            eprintln!("{when}, {name}: {} и {}", godot.len(), rust.len());
-            same = false;
-        }
-        for (i, (godot, rust)) in godot.iter().zip(&rust).enumerate() {
-            if godot != rust {
-                eprintln!("{when}, {name} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
-                same = false;
-            }
-        }
+    let squad = world.ninjas.iter();
+    let squad = squad.map(|ninja| with_rolls(ninja.numbers(), ninja.rolls()));
+    let stars = world.stars.iter().map(|star| star.numbers());
+    meet_all::<19>(when, "ниндзя", squad, saved) & meet_all(when, "звёздочка", stars, saved)
+}
+
+/// Сверить всех диких червей кадра (`_all_wilds` в инструменте).
+pub fn meet_wilds(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
+    let wilds = world.wilds.iter();
+    let wilds = wilds.map(|worm| with_rolls(worm.numbers(), worm.rolls()));
+    meet_all::<28>(when, "дикий червь", wilds, saved)
+}
+
+/// Числа и младшие биты своего случая.
+fn with_rolls<const N: usize, const M: usize>(numbers: [f64; N], rolls: i64) -> [f64; M] {
+    const { assert!(M == N + 1) };
+    let last = (rolls & 0xFF_FFFF) as f64;
+    core::array::from_fn(|i| numbers.get(i).copied().unwrap_or(last))
+}
+
+/// Сверить всех таких жителей мира. Числа их идут подряд, сначала — сколько жителей.
+fn meet_all<const N: usize>(
+    when: &str,
+    name: &str,
+    rust: impl Iterator<Item = [f64; N]>,
+    saved: &mut &[f64],
+) -> bool {
+    let (count, rest) = saved.split_first().unwrap();
+    let (godot, rest) = rest.split_at(*count as usize * N);
+    *saved = rest;
+    let (godot, rust) = (godot.as_chunks::<N>().0, rust.collect::<Vec<_>>());
+    if godot.len() != rust.len() {
+        eprintln!("{when}, {name}: {} и {}", godot.len(), rust.len());
     }
-    same
+    let pairs = godot.iter().zip(&rust).enumerate();
+    let wrong = pairs.filter(|(_, (godot, rust))| godot != rust);
+    let wrong = wrong.inspect(|(i, (godot, rust))| {
+        eprintln!("{when}, {name} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+    });
+    wrong.count() == 0 && godot.len() == rust.len()
 }
 
 /// Позвать тень, как инструмент: место и номер вида.
@@ -559,7 +573,8 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
 }
 
 /// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
-/// предметы убирает, уберём и мы. Постройку из раздатчика, она ждёт меньше, он не трогает.
+/// предметы убирает, уберём и мы. Постройку из раздатчика, она ждёт меньше, и то, что ждёт хозяина без
+/// срока, он не трогает.
 pub fn sweep_wrecks(world: &mut GameWorld) {
     let wrecked = |omen: &Omen| matches!(omen, Omen::Wrecked { .. });
     if world.taken.is_none() && world.omens.iter().any(wrecked) {
@@ -571,7 +586,7 @@ pub fn sweep_wrecks(world: &mut GameWorld) {
             )
         };
         let drops = &mut world.drops.list;
-        drops.retain(|drop| drop.age > 0.0 || drop.delay <= 0.3 || !built(drop));
+        drops.retain(|drop| drop.age > 0.0 || drop.delay <= 0.3 || drop.keeps || !built(drop));
     }
 }
 

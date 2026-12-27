@@ -186,7 +186,7 @@ func _open(file: PackedByteArray) -> bool:
 	hud._guide_look_at = -INF
 	hud.raid_line = ""
 	_threat.reset()
-	_forget_ninjas()
+	_forget_mobs()
 	_settle_cat()
 	_shades._shared_player_light_ms = -1000000
 	# Тень налёта, которая ждёт в файле, выйдет с тем же случаем, что и в ядре, а клетка под ней гудит уже
@@ -220,14 +220,21 @@ func _share_dice() -> void:
 			m._rng.seed = _bits(m._next_t).to_int()
 
 
-## Ниндзя и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд и
-## прилетит ли стая.
-func _forget_ninjas() -> void:
+## Ниндзя, черви и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли
+## отряд, прилетит ли стая и будет ли набег.
+func _forget_mobs() -> void:
 	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken") + get_nodes_in_group("bird"):
 		node.free()
 	_game._ninja_night = -1
 	_game._ninja_came = -1
 	_game._bird_night = -1
+	_game._worm = null
+	_game._worm_met = null
+	_game._worm_rest_day = -1
+	_game._worm_alone_t = 0.0
+	_game._worm_check_t = 0.0
+	_game._worm_tries = 0
+	_game._raids = null
 	load("res://scripts/entities/cat_mob.gd")._next_id = 1
 	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
 	load("res://scripts/entities/shuriken.gd")._pick_told = {}
@@ -1160,6 +1167,7 @@ func _relive() -> Array:
 			"explored": _world.explored.duplicate(),
 			"plants": _all_plants(),
 			"ninjas": _all_ninjas(),
+			"wilds": _all_wilds(),
 			"waters": _all_waters(),
 			"critters": _all_critters(),
 		})
@@ -1251,7 +1259,8 @@ func _frame() -> void:
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
 	_game._tick_cat(FRAME)
 	_game._tick_birds()
-	# Из котиков-мобов в ядре пока только ниндзя, поэтому не весь `Game._tick_mobs`.
+	# Большого Мура в ядре ещё нет, поэтому не весь `Game._tick_mobs`.
+	_tend_wilds()
 	if _game.is_night() and _game._ninja_night != _game.day_number:
 		_game._ninja_night = _game.day_number
 		if _game.ninjas_tonight():
@@ -1297,6 +1306,18 @@ func _frame() -> void:
 			p.free()   # налёт не дошёл: его тень исчезает в конце кадра
 
 
+## Дикие черви: кто приползёт к котику в глубину и какие набеги будут этой ночью. Свои две секунды
+## `Game._tick_worm` отсчитывает кадрами дерева, а они здесь стоят.
+func _tend_wilds() -> void:
+	_game._worm_check_t -= FRAME
+	if _game._worm_check_t <= 0.0:
+		_game._tick_worm()
+	_game.raids().tick(FRAME)
+	for worm in get_nodes_in_group("worm"):
+		if worm.is_queued_for_deletion():
+			worm.free()
+
+
 ## Туман над широкой воронкой игра снимает порциями по кадрам, а они здесь стоят.
 func _unveil() -> void:
 	while not _blast._reveal_queue.is_empty():
@@ -1306,7 +1327,7 @@ func _unveil() -> void:
 ## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько
 ## их, а у ниндзя в конце ещё младшие биты его случая.
 func _all_ninjas() -> PackedFloat64Array:
-	var squad := get_nodes_in_group("cat_mob")
+	var squad := get_nodes_in_group("ninja")
 	var out := PackedFloat64Array([squad.size()])
 	for n: Node2D in squad:
 		var freed: bool = n.state == 2
@@ -1318,6 +1339,20 @@ func _all_ninjas() -> PackedFloat64Array:
 	for s: Node2D in stars:
 		out.append_array([s.global_position.x, s.global_position.y, s.vel.x, s.vel.y, s.life, s._spin, int(s.reflected),
 				int(s.thrown), s.bounces])
+	return out
+
+
+## Дикие черви в числах, как `Wild::numbers` ядра. Сначала — сколько их, а в конце у каждого младшие
+## биты его случая.
+func _all_wilds() -> PackedFloat64Array:
+	var worms := get_nodes_in_group("worm")
+	var out := PackedFloat64Array([worms.size()])
+	for w: Node2D in worms:
+		var goal: Vector2 = w.target_pos if w.target_pos.is_finite() else Vector2(-1.0, -1.0)
+		out.append_array([w.state, w.global_position.x, w.global_position.y, w.dir.x, w.dir.y, w.hp, int(not w.alive),
+				w._t, w._path[0].x, w._path[0].y, goal.x, goal.y, w._heard_t, w._route.size(), w._dig_t, w._stuck_t,
+				w._bite_cd, w._wander_t, w._shy_t, w._hits_taken, w._shield_t, w.hearts, w._calm_t, w._eat_t, w._sniff_t,
+				w._tease_t, w._raid_t if w.state == w.St.RAID else 0.0, w.rng.state & 0xFFFFFF])
 	return out
 
 

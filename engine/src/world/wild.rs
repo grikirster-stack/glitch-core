@@ -29,12 +29,10 @@ use raid::{Meal, Raid};
 const LEFT: Vec2 = Vec2 { x: -1.0, y: 0.0 };
 const RIGHT: Vec2 = Vec2 { x: 1.0, y: 0.0 };
 const DOWN: Vec2 = Vec2 { x: 0.0, y: 1.0 };
-/// Тело головы и сколько точек следа приходится на колечко. Точки следа не ближе стольких пикселей,
-/// а колечки — не ближе `RING`.
+/// Тело головы и сколько точек следа приходится на колечко. Точки следа не ближе стольких пикселей.
 const SIZE: Vec2 = Vec2 { x: 16.0, y: 16.0 };
 const DOTS: usize = 3;
 const DOT: f64 = 2.7;
-const RING: f64 = 8.0;
 /// Ближе он кусает, а стоит вплотную — ждёт следующего укуса. Спокойный останавливается раньше.
 const BITE_REACH: f64 = 18.0;
 const CLOSE: f64 = 12.0;
@@ -234,23 +232,9 @@ impl Wild {
         }
     }
 
-    /// Середины колечек, голова первая (`GiantWorm.segments`).
+    /// Середины колечек, голова первая.
     pub fn rings(&self) -> Vec<Vec2> {
-        let mut rings = Vec::with_capacity(WORM_SEGMENTS as usize);
-        rings.push(self.position);
-        let (mut gone, mut last) = (0.0, self.position);
-        for &dot in self.trail.iter().rev() {
-            if rings.len() >= WORM_SEGMENTS as usize {
-                break;
-            }
-            gone += dot.distance_to(last);
-            last = dot;
-            if gone >= RING {
-                gone = 0.0;
-                rings.push(dot);
-            }
-        }
-        rings
+        worm::rings(self.position, &self.trail)
     }
 
     /// Ближайшее к точке колечко, если до его края не дальше стольких пикселей.
@@ -268,7 +252,8 @@ impl Wild {
     /// Попал ли взмах в голову или в любое колечко.
     fn is_hit(&self, at: Vec2, reach: f64) -> bool {
         let half = reach * 0.5;
-        self.is_foe() && (touches((self.position, SIZE), half, at) || self.ring_near(at, half).is_some())
+        self.is_foe()
+            && (touches((self.position, SIZE), half, at) || self.ring_near(at, half).is_some())
     }
 
     /// Что у него видно в этом кадре.
@@ -379,9 +364,8 @@ impl Wild {
         }
         let at = |who: usize| world.cat(who).position;
         // К котику в свету он не тянется и из темноты.
-        let close = hero.filter(|&who| {
-            treat.is_none() && at(who).distance_to(self.position) < BITE_REACH
-        });
+        let close =
+            hero.filter(|&who| treat.is_none() && at(who).distance_to(self.position) < BITE_REACH);
         let is_lit = |at: Vec2| world.scares_worm(cell_of(at));
         if is_lit(self.position) || close.is_some_and(|who| is_lit(at(who))) {
             return self.shy_away(world, hero, &breed);
@@ -525,9 +509,8 @@ impl GameWorld {
         if worm.doing == Doing::Raids {
             // От ящика его прогонит и один взмах.
             self.hear_from(at, Sound::Hit, -4.0, 0.6);
-            self.said.push(
-                "Дикий червь удирает! Ящик цел. Фонарь у ящика — и он не придёт.".into(),
-            );
+            self.said
+                .push("Дикий червь удирает! Ящик цел. Фонарь у ящика — и он не придёт.".into());
             return worm.sink();
         }
         worm.hp -= damage;
@@ -621,7 +604,9 @@ impl GameWorld {
     fn deep_cat(&self) -> Option<usize> {
         let is_deep = |hero: &Hero| {
             let (x, y) = cell_of(hero.position);
-            let ground = usize::try_from(x).ok().and_then(|x| self.land.surface.get(x));
+            let ground = usize::try_from(x)
+                .ok()
+                .and_then(|x| self.land.surface.get(x));
             !hero.is_dead() && ground.is_some_and(|&ground| y - i32::from(ground) > WORM_DEPTH)
         };
         self.cats().position(is_deep)
@@ -653,7 +638,11 @@ impl GameWorld {
         worm.hp = WORM_HP * (1.0 + WORM_PARTY_HP * party.count() as f64);
         self.wilds.push(worm);
         let tip = Breed::of(self.land.biome).tip;
-        let side = if x > from.0 { "справа" } else { "слева" };
+        let side = if x > from.0 {
+            "справа"
+        } else {
+            "слева"
+        };
         self.tell_cat(who, format!("{tip} Шуршит {side}."));
         self.den.met = Some(self.uid_of(who));
         true
@@ -672,6 +661,22 @@ impl GameWorld {
         } else {
             light
         }
+    }
+
+    /// Что мир помнит о диких червях, в числах: по ним его сверяют с игрой.
+    pub fn den_numbers(&self) -> Vec<f64> {
+        let den = &self.den;
+        let mut numbers = alloc::vec![
+            den.watch,
+            den.alone,
+            den.rest_day as f64,
+            u8::from(den.met.is_some()).into(),
+            den.tries as f64,
+            den.night as f64,
+            den.raids.len() as f64,
+        ];
+        numbers.extend(den.raids.iter().flat_map(Raid::numbers));
+        numbers
     }
 
     /// Насколько близко червь, от которого пора спасаться. Кто стоит в свету или держит лакомство, тому он

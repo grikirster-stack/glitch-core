@@ -9,8 +9,9 @@ mod sounds;
 use board::{compare_board, count_rows, listen, salutes};
 use look::{
     beckon, bits, compare, compare_freight, compare_pets, compare_plates, compare_save,
-    compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas, meet_workers,
-    numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace, tree,
+    compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas, meet_wilds,
+    meet_workers, numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace,
+    tree,
 };
 use mur_glitch_core::{
     catalog::{Form, Item},
@@ -138,6 +139,7 @@ pub fn check(system: &str) {
             let answers = numbers(expected, "frames");
             let mut shades = floats(expected, "shades");
             let mut ninjas = numbers(expected, "ninjas");
+            let mut wilds = numbers(expected, "wilds");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             let mut shots = Vec::new();
             for frame in 0..FRAMES {
@@ -205,6 +207,7 @@ pub fn check(system: &str) {
                 }
                 let mut same = meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
+                    & meet_wilds(&when, &world, &mut wilds)
                     & (godot == rust);
                 if let Some(heard) = expected.list("said").get(frame) {
                     let said = world.said.join("\n");

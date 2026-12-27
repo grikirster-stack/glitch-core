@@ -225,6 +225,7 @@ func _spend_night() -> Array:
 		var sounds: Array = []
 		var hums: Array = []
 		var ninjas := PackedFloat64Array()
+		var wilds := PackedFloat64Array()
 		var extras: Array = []
 		for frame in 60:
 			input.append_array(_steer())
@@ -240,6 +241,7 @@ func _spend_night() -> Array:
 			hums.append(_ears.hums())
 			shades.append_array(_all_shades())
 			ninjas.append_array(_all_ninjas())
+			wilds.append_array(_all_wilds())
 			extras.append(_extra())
 		out.append({
 			"orders": orders,
@@ -248,6 +250,7 @@ func _spend_night() -> Array:
 			"frames": frames,
 			"shades": shades,
 			"ninjas": ninjas,
+			"wilds": wilds,
 			"extras": extras,
 			"chances": chances,
 			"sounds": sounds,

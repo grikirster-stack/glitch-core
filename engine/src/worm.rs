@@ -21,6 +21,8 @@ const TOOTH: Rgba = c(0xFFF6E8);
 /// Радиус головы и хвоста.
 const THICK: f64 = 7.0;
 const THIN: f64 = 4.0;
+/// Колечки лежат на следу головы не ближе стольких пикселей друг от друга.
+const GAP: f64 = 8.0;
 
 /// Чем украшены колечки.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -145,6 +147,25 @@ pub fn radius(ring: usize, shrink: f64) -> f64 {
     round((THICK + (THIN - THICK) * far) * (1.0 - shrink * 0.8)).into()
 }
 
+/// Середины колечек, голова первая (`GiantWorm.segments`). Новые точки следа — в конце.
+pub fn rings(head: Vec2, trail: &[Vec2]) -> Vec<Vec2> {
+    let mut rings = Vec::with_capacity(WORM_SEGMENTS as usize);
+    rings.push(head);
+    let (mut gone, mut last) = (0.0, head);
+    for &dot in trail.iter().rev() {
+        if rings.len() >= WORM_SEGMENTS as usize {
+            break;
+        }
+        gone += dot.distance_to(last);
+        last = dot;
+        if gone >= GAP {
+            gone = 0.0;
+            rings.push(dot);
+        }
+    }
+    rings
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Mouth {
     Shut,
@@ -264,7 +285,9 @@ fn dress(canvas: &mut Canvas, deco: Deco, at: Vec2, r: f32, k: usize) {
             }
         }
         Deco::Moss => {
-            bar(2.0 - r, -r, r * 2.0 - 4.0, 1.0, c(0x4E8A3E));
+            // Колечко сжалось, и края полоски поменялись местами.
+            let (left, right) = (2.0 - r, r - 2.0);
+            bar(left.min(right), -r, (right - left).abs(), 1.0, c(0x4E8A3E));
             bar(-1.0, -r - 1.0, 3.0, 1.0, c(0x86B65A));
             if k % 2 == 1 {
                 bar(1.0, r - 1.0, 1.0, 3.0, c(0x6A4E34));
