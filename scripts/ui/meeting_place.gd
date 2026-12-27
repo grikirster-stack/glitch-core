@@ -28,6 +28,9 @@ var _notes: Array[int] = []
 var _beat := 0.0
 var _time := 0.0
 var _planted := false
+var _duet := false
+var _since_song := 0.0
+var knocks := 0
 
 
 func _init() -> void:
@@ -40,6 +43,9 @@ func _init() -> void:
 
 func _walk_to(seat: int) -> void:
 	spot = seat
+	_duet = false
+	knocks = 0
+	clearing.reply = 0.0
 	_notes.clear()
 	_arrived = false
 	if seat != BED:
@@ -62,7 +68,10 @@ func _mask() -> int:
 	return Game.star_song.color if chosen == BED else RollCall.mask_at(chosen)
 
 
-func _sing(mask: int) -> void:
+func _sing(mask: int, together: bool = false) -> void:
+	_duet = together
+	knocks = 0
+	_since_song = -0.75
 	_notes = Game.star_song.tune(mask)
 	_beat = 0.0
 
@@ -81,6 +90,9 @@ func tick(delta: float) -> void:
 		bloom = minf(1.0, bloom + delta * 0.75)
 		if bloom == 1.0:
 			Sfx.play("knock_purr", -4.0)
+	clearing.reply = maxf(0.0, clearing.reply - delta)
+	if _duet and _notes.is_empty():
+		_listen(delta)
 	if not _notes.is_empty():
 		_beat -= delta
 		if _beat <= 0.0:
@@ -88,6 +100,20 @@ func tick(delta: float) -> void:
 			_beat = 0.38
 			Sfx.play("cat_meow" if spot == BED else "knock_ding", -6.0,
 					StarEchoSong.pitch(note) * (1.0 if spot == BED else RollCallFx.BELL_DO))
+			if _duet:
+				Sfx.play("knock_ding", -9.0, RollCallFx.BELL_DO * StarEchoSong.pitch(note))
+
+
+## Два коротких, один длинный, как под колокольчиком в начале игры.
+## Молчащие места отвечают светом и без звука. Для игры это не новый сигнал.
+func _listen(delta: float) -> void:
+	_since_song += delta
+	if knocks >= KnockFx.CALL.size() or _since_song < float(KnockFx.CALL[knocks][0]):
+		return
+	var long_note: bool = KnockFx.CALL[knocks][2]
+	knocks += 1
+	clearing.reply = KnockFx.FADE_LONG if long_note else KnockFx.FADE_SHORT
+	Sfx.play("knock_purr" if long_note else "knock_deep", -2.0)
 
 
 func _act() -> void:
@@ -96,7 +122,7 @@ func _act() -> void:
 	if spot != BED:
 		_walk_to(BED)
 	elif Game.star_song.gift != 0:
-		_sing(Game.star_song.gift)
+		_sing(Game.star_song.gift, true)
 	elif chosen == BED:
 		_walk_to(Herbarium.ORDER.find(Game.star_song.color))
 	elif not Net.is_online() and RollCall.enabled() and RollCall.heard_song() and Game.star_song.plant(_mask()):
@@ -105,9 +131,9 @@ func _act() -> void:
 		PlayDiary.act(Game.local_player, "story", "meeting_gift")
 
 
-func key(code: int) -> void:
+func key(code: int) -> bool:
 	if landing > 0.0:
-		return
+		return false
 	if code >= KEY_1 and code <= KEY_7:
 		_walk_to(code - KEY_1)
 	elif code in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
@@ -116,6 +142,9 @@ func key(code: int) -> void:
 		_walk_to(posmod(start + step, RollCall.SEATS))
 	elif code in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		_act()
+	else:
+		return false
+	return true
 
 
 func place_at(seat: int) -> Vector2:
@@ -158,6 +187,8 @@ func _line() -> String:
 	if spot != BED:
 		return Tr.s(LINES[RollCall.land_at(spot)])
 	if Game.star_song.gift != 0:
+		if knocks == KnockFx.CALL.size():
+			return tr("Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!")
 		if _planted:
 			return tr("Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?")
 		return tr("Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени.")

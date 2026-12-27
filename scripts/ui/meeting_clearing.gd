@@ -10,6 +10,7 @@ const GOLD := Ink.GOLD
 const PAPER := Ink.PAPER
 var _ship := Ship.new()
 var _sky := MeetingSky.new()
+var reply := 0.0
 
 
 static func stop_at(seat: int) -> float:
@@ -62,7 +63,7 @@ func draw(c: Control, room: Rect2, x: float, spot: int, mask: int, flight: float
 	var z := _zoom(room)
 	var o := _origin(room, x)
 	var ground := o.y
-	_sky.draw(c, room, ground, z, mask, t)
+	_sky.draw(c, room, ground, z, mask, t, reply)
 	var ship := o + Vector2(-43, -9) * z
 	if flight > 0.0:
 		ship.y -= (ground + 24) * flight * flight
@@ -136,8 +137,10 @@ static func _garden(c: Control, at: Vector2, z: float, bloom: float, mask: int, 
 func panel(c: Control, room: Rect2, back: Rect2, shut: Rect2, title: String, line: String, action: String, mask: int) -> void:
 	var ink := Color("#18142F")
 	var hue := LightBud.tone_of(mask).lightened(0.52)
-	var head := Rect2(back.end.x + 5, back.position.y, shut.position.x - back.end.x - 10, 44)
-	Ink._label(c, head, title, UI.FONT.title, hue)
+	var low := room.size.y < 380
+	var head := Rect2(back.position.x + 49, back.position.y, shut.position.x - back.position.x - 54, 28 if low else 44)
+	var font_size: int = UI.FONT.body if low else UI.FONT.title
+	Ink._label(c, head, title, font_size, hue)
 	Ink.button(c, Rect2(back.position, Vector2(44, 44)), false)
 	c.draw_rect(shut, ink)
 	c.draw_rect(shut, Ink.BRASS, false, 2)

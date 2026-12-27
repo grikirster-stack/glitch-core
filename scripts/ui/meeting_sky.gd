@@ -1,6 +1,7 @@
 extends RefCounted
 ## Небо над местом посадки. Реальные семь вещей видны со стороны нового
 ## берега. Две оставшиеся формы обводим по их собственным силуэтам.
+const EchoHorizon = preload("res://scripts/ui/echo_horizon.gd")
 const SKY := Color("#10102D")
 const PEACH := Color("#FFB779")
 const WATER := Color("#315890")
@@ -101,23 +102,29 @@ func _meadow() -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-func draw(c: Control, room: Rect2, ground: float, z: float, mask: int, t: float) -> void:
+func draw(c: Control, room: Rect2, ground: float, z: float, mask: int, t: float, reply: float) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), INK)
 	c.draw_texture_rect(_clouds, Rect2(0, 0, c.size.x, ground), false)
 	var grass_w := maxf(c.size.x, 512 * z)
 	c.draw_texture_rect(_grass, Rect2((c.size.x - grass_w) * 0.5, ground - 23 * z, grass_w, 96 * z), false)
 	var space := ground - room.position.y
-	var k := minf(room.size.x / 431.0, space / 160.0)
+	var low := room.size.y < 380
+	var k := minf(room.size.x / (618.0 if low else 431.0), space / (192.0 if low else 160.0))
 	var mid := room.get_center().x
 	for i in _islands.size():
 		var known := i < _colors.size()
 		var active := known and _colors[i] == mask
 		var ix := (1.0 if i % 2 == 0 else -1.0) * (1.0 + floorf((i - 1) / 2.0)) if i > 0 else 0.0
-		var px := mid + (ix * 45.0 + signf(ix) * 17.0) * k
+		var stride := 61.0 if low else 45.0
+		var px := mid + (ix * stride + signf(ix) * (44.0 if low else 17.0)) * k
 		var py := room.position.y + space * (0.32 if i == 0 else 0.41 - 0.11 * sin(i * 1.65))
+		if low:
+			py = room.position.y + space * (0.41 if i == 0 else 0.46 - 0.061 * sin(i * 1.65))
 		var at := Vector2(px, py + sin(t * 1.7 + i) * 1.6 * k).round()
-		if active:
-			var hue := LightBud.tone_of(mask).lightened(0.35)
+		if active or (not known and reply > 0.0):
+			var hue := LightBud.tone_of(mask).lightened(0.35) if known else Color("#FFDB96")
+			if not known:
+				RollCallFx.star(c, at, hue, k * (6.0 if GlitchFx.calm else 7 + 7 * reply))
 			for j in 6:
 				c.draw_circle(at, k * (37 - j * 4), Color(hue, 0.055))
 			for j in 6:

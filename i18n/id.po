@@ -21941,6 +21941,10 @@ msgstr "Bayangan itu datang lagi untuk minum teh. Baru kali ini ia tak meniruku.
 msgid "Точка сбора"
 msgstr "Tempat bertemu"
 
+#: scripts/ui/meeting_place.gd
+msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
+msgstr "Tok, tok, to-o-ok… Kamu juga dengar? Kali ini bukan aku yang mengetuk!"
+
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
 msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."

@@ -239,9 +239,8 @@ func key(code: int) -> bool:
 	if meeting != null:
 		if code in [KEY_ESCAPE, KEY_DOWN, KEY_R]:
 			_leave_meeting()
-		else:
-			meeting.key(code)
-		return true
+			return true
+		return meeting.key(code)
 	if answers != null:
 		if code == KEY_UP:
 			return open_meeting()
@@ -357,7 +356,7 @@ func click(pos: Vector2) -> void:
 		close()
 		return
 	if meeting != null:
-		if answers_rect().has_point(pos):
+		if Rect2(answers_rect().position, Vector2(44, 44)).has_point(pos):
 			_leave_meeting()
 		else:
 			meeting.click(pos)
@@ -365,10 +364,9 @@ func click(pos: Vector2) -> void:
 	if answers != null:
 		if answers_rect().has_point(pos):
 			_back_to_map()
-		elif AnswerBack.can_board() and answers.sky.board_rect().has_point(pos):
+		# В тесной линзе край огонька важнее угла площадки для посадки.
+		elif not answers.click(pos) and answers.sky.board_rect().has_point(pos):
 			open_meeting()
-		else:
-			answers.click(pos)
 		return
 	if _can_answer() and (answers_rect().has_point(pos) or (land_near(pos) < 0 and
 			pos.distance_to(lens_center() + GAP_AT * lens_r()) <= maxf(21.0, GAP_R * lens_r() + 6.0))):

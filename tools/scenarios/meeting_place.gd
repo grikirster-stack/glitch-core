@@ -152,6 +152,13 @@ func _keyboard() -> void:
 		return
 	m.tick(4.0)
 	ok("по прилёте цвет ещё не выбран", m.chosen == -1)
+	ok("прогулка не перехватывает сохранение", not view.key(KEY_F5))
+	var selected: int = player.inv.selected
+	var number := KEY_2 if selected == 0 else KEY_1
+	hold(number)
+	player.call("_handle_input", 1.0 / 60.0)
+	release(number)
+	ok("цифры не выбирают ячейку под поляной", player.inv.selected == selected)
 	for seat in RollCall.SEATS:
 		view.key(KEY_1 + seat)
 		m.tick(4.0)
@@ -162,6 +169,12 @@ func _keyboard() -> void:
 	view.key(KEY_ENTER)
 	m.tick(4.0)
 	ok("второе подтверждение оставляет цвет седьмого котика", Game.star_song.gift == RollCall.mask_at(6))
+	view.key(KEY_ENTER)
+	for i in 45:
+		m.tick(0.1)
+	ok("после дуэта два коротких и один длинный стук", m.knocks == 3 and Game.signal_sends == 1)
+	view.key(KEY_2)
+	ok("ответ затихает, как только подошли к другу", m.knocks == 0 and m.clearing.reply == 0.0)
 	view.key(KEY_ESCAPE)
 	ok("Esc возвращает к недопетому имени", view.meeting == null and view.answers == answers and answers.expected == 0)
 	if view.open_meeting():
@@ -189,6 +202,11 @@ func _phone(canvas: Vector2, insets: Vector4, names: Dictionary) -> void:
 	var room: Rect2 = view._room().grow(1.0)
 	var board: Rect2 = view.answers.sky.board_rect()
 	ok("кнопка полёта в безопасной области", board.has_area() and room.encloses(board), str([canvas, room, board]))
+	for seat in [1, 6]:
+		var aim: Vector2 = view.answers.seat_at(seat)
+		var radius: float = view.answers.sky.touch_radius()
+		view.click(aim.move_toward(board.get_center(), radius - 1))
+		ok("у края кнопки полёта звучит нужный голос", view.meeting == null and view.answers.selected == seat)
 	view.click(board.get_center())
 	var m = view.meeting
 	ok("тап по кнопке открывает прогулку", m != null, str(canvas))

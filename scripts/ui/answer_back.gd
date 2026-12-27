@@ -175,11 +175,12 @@ func key(code: int) -> bool:
 	return false
 
 
-func click(pos: Vector2) -> void:
+func click(pos: Vector2) -> bool:
 	for seat in RollCall.SEATS:
 		if pos.distance_to(seat_at(seat)) <= sky.touch_radius():
 			press(seat)
-			return
+			return true
+	return false
 
 
 func draw(c: Control, room: Rect2, back: Rect2, shut: Rect2) -> void:

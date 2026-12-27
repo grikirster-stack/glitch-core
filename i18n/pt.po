@@ -21960,6 +21960,10 @@ msgstr "A sombra voltou para tomar chá. Pela primeira vez, ela não me imitou. 
 msgid "Точка сбора"
 msgstr "Ponto de encontro"
 
+#: scripts/ui/meeting_place.gd
+msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
+msgstr "Toc, toc, to-o-oc… Você também ouviu? Desta vez não sou eu que estou batendo!"
+
 #. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
 #: scripts/ui/meeting_place.gd
 msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."
