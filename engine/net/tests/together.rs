@@ -1,0 +1,572 @@
+//! Несколько игроков на одном проводе: у всех один и тот же мир, какая бы ни была связь (ADR-041).
+use mur_glitch_core::{
+    body::center,
+    catalog::Tile,
+    hero::Keys,
+    inventory::Stack,
+    paws::Hands,
+    skills::Skills,
+    terrain::{Biome, Lands},
+    world::{Command, GameWorld, Guest, Input, Player, Purse, Sower, STEP},
+};
+use mur_glitch_net::{
+    ether::{Air, Ether},
+    End, Host, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD, SEATS,
+};
+use std::{collections::BTreeMap, net::Ipv4Addr, time::Duration};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+/// Обычный домашний Wi-Fi и очень плохой.
+const HOME: Air = Air {
+    delay: 1,
+    jitter: 1,
+    loss: 1,
+};
+const AWFUL: Air = Air {
+    delay: 3,
+    jitter: 6,
+    loss: 15,
+};
+
+fn guest(uid: i64, nick: &str) -> Guest {
+    Guest {
+        uid,
+        player: PLAYER,
+        purse: Purse {
+            fish: Some(100),
+            ..Purse::default()
+        },
+        book: Lands::default(),
+        album: Lands::default(),
+        sower: Sower {
+            nick: nick.into(),
+            ..Sower::default()
+        },
+        look: None,
+    }
+}
+
+/// Котик, который бегает, прыгает, копает, строит и жмёт на всё подряд.
+struct Paws {
+    dice: u32,
+    input: Input,
+    left: u32,
+}
+
+impl Paws {
+    fn new(seed: u32) -> Self {
+        Self {
+            dice: seed,
+            input: Input::default(),
+            left: 0,
+        }
+    }
+
+    fn roll(&mut self, sides: u32) -> u32 {
+        self.dice = self
+            .dice
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
+        (self.dice >> 16) % sides
+    }
+
+    fn act(&mut self, world: Option<&GameWorld>) -> (Input, Vec<Command>) {
+        let mut deeds = Vec::new();
+        if self.left == 0 {
+            self.left = 5 + self.roll(40);
+            let mut on = |of: u32| self.roll(of) == 0;
+            let keys = Keys {
+                left: on(3),
+                right: on(3),
+                jump: on(3),
+                up: on(8),
+                down: on(8),
+                sprint: on(3),
+            };
+            self.input = Input {
+                keys,
+                hands: Hands {
+                    dig: on(2),
+                    place: on(4),
+                    ..Hands::default()
+                },
+                touch: on(6),
+                take: on(12),
+                pulse: on(12),
+                ..Input::default()
+            };
+            match self.roll(6) {
+                0 => deeds.push(Command::Select(self.roll(10) as usize)),
+                1 => deeds.push(Command::SortBag),
+                2 => deeds.push(Command::OpenBag(None)),
+                3 => deeds.push(Command::CloseBag),
+                _ => {}
+            }
+        }
+        self.left -= 1;
+        if let Some(world) = world {
+            // Мышь дрожит у лап.
+            let reach = |roll: u32| f64::from(roll) / 10. - 40.;
+            let (x, y) = (reach(self.roll(800)), reach(self.roll(800)));
+            if self.left % 4 == 0 {
+                self.input.hands.at = world.hero.position.offset(x, y);
+            }
+        }
+        (self.input, deeds)
+    }
+}
+
+/// Игрок со своим миром.
+struct Seat {
+    link: Link,
+    world: Option<GameWorld>,
+    paws: Paws,
+    /// Число мира на некоторых ходах, по часам мира.
+    digests: BTreeMap<u64, u64>,
+    turns: u32,
+}
+
+impl Seat {
+    /// Хозяин в новом мире.
+    fn host(wire: Box<dyn Wire>) -> Self {
+        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        world.give_kit();
+        world.open_to_friends();
+        world.sower.nick = "Мура".into();
+        Self {
+            world: Some(world),
+            ..Self::new(Link::Host(Host::new(wire, "Норка", "Мура")), 1)
+        }
+    }
+
+    fn guest(wire: Box<dyn Wire>, uid: i64, nick: &str) -> Self {
+        let visit = Visit::new(wire, Ether::address(1), guest(uid, nick));
+        Self::new(Link::Visit(visit), uid as u32)
+    }
+
+    fn new(link: Link, seed: u32) -> Self {
+        Self {
+            link,
+            world: None,
+            paws: Paws::new(seed),
+            digests: BTreeMap::new(),
+            turns: 0,
+        }
+    }
+
+    fn world(&mut self) -> &mut GameWorld {
+        self.world.as_mut().expect("мир уже пришёл")
+    }
+
+    fn visit(&self) -> &Visit {
+        match &self.link {
+            Link::Visit(visit) => visit,
+            Link::Host(_) => panic!("это хозяин"),
+        }
+    }
+
+    fn status(&self) -> Status {
+        self.visit().status()
+    }
+
+    fn step(&mut self, input: Input, deeds: Vec<Command>) {
+        self.link.step(input, deeds, 1_800_000_000);
+        while let Some(next) = self.link.due() {
+            match next {
+                Next::World(bytes) => match &mut self.world {
+                    Some(world) => assert!(world.renew(&bytes)),
+                    None => self.world = GameWorld::from_snapshot(&bytes),
+                },
+                Next::Turn(turn) => {
+                    let world = self.world.as_mut().unwrap();
+                    world.take_turn(&turn);
+                    self.turns += 1;
+                    let time = (world.clock.seconds / STEP).round() as u64;
+                    if time.is_multiple_of(100) {
+                        world.share_turn();
+                        self.digests.insert(time, world.digest());
+                    }
+                }
+            }
+            self.link.played(self.world.as_mut().unwrap());
+            let uid = self.link.uid();
+            let world = self.world();
+            if let Some(seat) = world.seat_of(uid) {
+                world.pass_turn(seat);
+            }
+        }
+    }
+
+    fn play(&mut self) {
+        let (input, deeds) = self.paws.act(self.world.as_ref());
+        self.step(input, deeds);
+    }
+}
+
+fn idle(ether: &Ether, seats: &mut [&mut Seat], ticks: u32) {
+    for _ in 0..ticks {
+        for seat in seats.iter_mut() {
+            seat.step(Input::default(), Vec::new());
+        }
+        ether.tick();
+    }
+}
+
+/// Сколько раз миры этих двоих сверились. Разошлись — тест падает.
+fn agree(one: &Seat, other: &Seat) -> usize {
+    let both = one.digests.iter().filter_map(|(time, digest)| {
+        let there = other.digests.get(time)?;
+        assert_eq!(digest, there, "миры разошлись на шаге {time}");
+        Some(())
+    });
+    both.count()
+}
+
+#[test]
+fn everyone_plays_in_the_same_world() {
+    for air in [HOME, AWFUL] {
+        let ether = Ether::new(air);
+        let mut host = Seat::host(ether.wire(1));
+        let mut early = Seat::guest(ether.wire(2), 77, "Пушок");
+        let mut late = Seat::guest(ether.wire(3), 78, "мура");
+        for tick in 0..1500 {
+            host.play();
+            early.play();
+            if tick >= 500 {
+                late.play();
+            }
+            ether.tick();
+        }
+        assert_eq!(host.turns, 1500);
+        assert!(early.turns > 1300 && late.turns > 800, "{air:?}");
+        assert!(agree(&host, &early) >= 13 && agree(&host, &late) >= 8);
+        // У хозяина такой ник уже есть.
+        let nicks = |seat: &mut Seat| seat.world().sower.nick.clone();
+        assert_eq!(nicks(&mut late), "мура 2");
+        for seat in [&mut host, &mut early, &mut late] {
+            assert_eq!(seat.world().players(), 3);
+        }
+        let Link::Host(host) = &host.link else {
+            unreachable!()
+        };
+        assert_eq!(host.repairs(), 0);
+    }
+}
+
+#[test]
+fn own_cat_walks_ahead_of_the_world() {
+    let ether = Ether::new(Air {
+        delay: 3,
+        jitter: 0,
+        loss: 0,
+    });
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    for x in 300..=340 {
+        for y in 0..20 {
+            host.world().set_tile(x, y, Tile::AIR.0);
+        }
+        host.world().set_tile(x, 20, Tile::STEEL.0);
+    }
+    host.world().spawn = center((305, 18));
+    idle(&ether, &mut [&mut host, &mut friend], 200);
+    let start = friend.world().hero.position;
+    let walk = Input {
+        keys: Keys {
+            right: true,
+            ..Keys::default()
+        },
+        ..Input::default()
+    };
+    let shown = |friend: &Seat| friend.world.as_ref().unwrap().foresee(friend.link.ahead());
+    let mut foreseen = Vec::new();
+    let mut real = Vec::new();
+    for _ in 0..60 {
+        host.step(Input::default(), Vec::new());
+        friend.step(walk, Vec::new());
+        ether.tick();
+        foreseen.push(shown(&friend).position.x());
+        real.push(friend.world().hero.position.x());
+    }
+    // Шагнул сразу, хотя мир о кнопке ещё не знает.
+    assert!(foreseen[0] > start.x() && real[0] == start.x());
+    let behind = 40 - foreseen.iter().filter(|&&x| x < real[40]).count();
+    assert!((7..=11).contains(&behind), "мир отстал на {behind} шагов");
+    // И мир пришёл ровно туда же.
+    for (i, x) in real.iter().enumerate().skip(behind) {
+        assert_eq!(*x, foreseen[i - behind]);
+    }
+    idle(&ether, &mut [&mut host, &mut friend], 60);
+    assert_eq!(shown(&friend).position, friend.world().hero.position);
+    assert_eq!(friend.link.ahead().count(), behind);
+}
+
+#[test]
+fn a_split_world_heals_itself() {
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    idle(&ether, &mut [&mut host, &mut friend], 100);
+    friend.world().set_tile(5, 170, Tile::STONE.0);
+    friend.world().set_tile(5, 171, Tile::AIR.0);
+    idle(&ether, &mut [&mut host, &mut friend], 700);
+    let Link::Host(link) = &host.link else {
+        unreachable!()
+    };
+    assert_eq!(link.repairs(), 1);
+    friend.digests.clear();
+    idle(&ether, &mut [&mut host, &mut friend], 210);
+    assert!(agree(&host, &friend) >= 2);
+}
+
+#[test]
+fn a_friend_leaves_and_comes_back_to_his_things() {
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    idle(&ether, &mut [&mut host, &mut friend], 100);
+    assert_eq!(host.world().players(), 2);
+    // Бросил всё из первой ячейки: с таким рюкзаком он уже не новичок.
+    let slot = mur_glitch_core::world::Slot::Bag(0);
+    friend.step(Input::default(), vec![Command::ThrowFrom(slot, 1000)]);
+    ether.tick();
+    idle(&ether, &mut [&mut host, &mut friend], 60);
+    let bag = friend.world().bag.clone();
+    assert_eq!(bag.slots[0], Stack::EMPTY);
+    friend.link.leave();
+    assert_eq!(friend.status(), Status::Over(End::Closed));
+    idle(&ether, &mut [&mut host], 10);
+    assert_eq!(host.world().players(), 1);
+
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    idle(&ether, &mut [&mut host, &mut friend], 100);
+    assert_eq!(friend.world().bag, bag);
+
+    // Связь пропала: секунду котик ещё идёт, а через десять выходит из игры.
+    ether.cut(2, true);
+    idle(&ether, &mut [&mut host, &mut friend], 400);
+    assert!(matches!(friend.status(), Status::Waiting(gone) if gone > 6.));
+    assert!(friend.link.ahead().count() <= 30);
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    assert_eq!(friend.status(), Status::Over(End::Silent));
+    assert_eq!(host.world().players(), 1);
+    ether.cut(2, false);
+    let me = friend.world().guest();
+    assert_eq!((me.uid, me.sower.nick.as_str()), (77, "Пушок"));
+    let Link::Visit(visit) = friend.link else {
+        unreachable!()
+    };
+    friend.link = Link::Visit(visit.again(me));
+    friend.digests.clear();
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    assert_eq!(friend.status(), Status::Playing);
+    assert_eq!(friend.world().bag, bag);
+    assert!(agree(&host, &friend) >= 2);
+
+    // Хозяин закрыл мир.
+    host.link.leave();
+    idle(&ether, &mut [&mut friend], 5);
+    assert_eq!(friend.status(), Status::Over(End::Closed));
+}
+
+#[test]
+fn only_friends_with_the_same_game_and_a_free_seat_get_in() {
+    let ether = Ether::new(Air::default());
+    let mut host = Seat::host(ether.wire(1));
+    let mut friends: Vec<Seat> = (2..=5)
+        .map(|number| Seat::guest(ether.wire(number), number.into(), "Котик"))
+        .collect();
+    let mut twin = Seat::guest(ether.wire(6), 2, "Котик");
+    for _ in 0..60 {
+        host.step(Input::default(), Vec::new());
+        for friend in &mut friends {
+            friend.step(Input::default(), Vec::new());
+        }
+        ether.tick();
+    }
+    let playing = |seat: &&Seat| seat.status() == Status::Playing;
+    assert_eq!(friends.iter().filter(playing).count(), SEATS - 1);
+    let full = Status::Over(End::Refused(Refusal::Full));
+    assert_eq!(friends[3].status(), full);
+    // Место освободилось, но этот котик уже играет.
+    friends[2].link.leave();
+    for _ in 0..60 {
+        host.step(Input::default(), Vec::new());
+        friends[0].step(Input::default(), Vec::new());
+        twin.step(Input::default(), Vec::new());
+        ether.tick();
+    }
+    let same = Status::Over(End::Refused(Refusal::Same));
+    assert_eq!(twin.status(), same);
+
+    // Чужая сборка: стучится пакетом «2» и слышит «3», своим номером и причиной ноль.
+    let mut stranger = ether.wire(7);
+    let mut knock = b"MG\x02\x09\0\0\0".to_vec();
+    knock.extend((BUILD ^ 1).to_le_bytes());
+    stranger.send(Ether::address(1), &knock);
+    host.step(Input::default(), Vec::new());
+    let (_, answer) = stranger.receive().unwrap();
+    assert_eq!(answer, b"MG\x03\x09\0\0\0\0");
+    // Никто не отвечает.
+    let mut lonely = Seat::new(
+        Link::Visit(Visit::new(
+            ether.wire(8),
+            Ether::address(99),
+            guest(8, "Ау"),
+        )),
+        8,
+    );
+    idle(&ether, &mut [&mut lonely], 299);
+    assert_eq!(lonely.status(), Status::Knocking);
+    idle(&ether, &mut [&mut lonely], 2);
+    assert_eq!(lonely.status(), Status::Over(End::Silent));
+}
+
+#[test]
+fn a_world_nearby_is_found_and_then_forgotten() {
+    let ether = Ether::new(Air::default());
+    let mut host = Seat::host(ether.wire(1));
+    let mut search = Search::new(ether.wire(9));
+    let live = |host: &mut Seat, search: &mut Search, ticks: u32| {
+        for _ in 0..ticks {
+            host.step(Input::default(), Vec::new());
+            search.step();
+            ether.tick();
+        }
+    };
+    live(&mut host, &mut search, 40);
+    let found = search.found();
+    let about = found[0].about.clone().unwrap();
+    assert!(found.len() == 1 && found[0].is_same && found[0].at == Ether::address(1));
+    assert_eq!(
+        (about.title.as_str(), about.host.as_str()),
+        ("Норка", "Мура")
+    );
+    assert_eq!((about.biome, about.day), (Biome::Meadow, 1));
+    assert_eq!((about.players, about.seats), (1, SEATS as u8));
+    ether.cut(1, true);
+    live(&mut host, &mut search, 300);
+    assert!(search.found().is_empty());
+}
+
+/// Профиль друга тоже приходит по сети, и в нём может стоять что угодно.
+#[test]
+fn a_friend_with_a_strange_profile_is_just_a_friend() {
+    let ether = Ether::new(Air::default());
+    let mut host = Seat::host(ether.wire(1));
+    let mut me = guest(i64::MIN, "  <b>\n🐈  ");
+    me.player.hotbar = usize::MAX;
+    me.player.skills = Skills(-1);
+    me.purse.fish = Some(i64::MIN);
+    me.look = Some(u16::MAX);
+    let visit = Visit::new(ether.wire(2), Ether::address(1), me);
+    let mut friend = Seat::new(Link::Visit(visit), 3);
+    for _ in 0..500 {
+        host.play();
+        friend.play();
+        ether.tick();
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert_eq!(friend.world().sower.nick, "b");
+    assert_eq!(friend.world().bag.hotbar(), 10);
+    assert!(agree(&host, &friend) >= 3);
+}
+
+#[test]
+fn rubbish_from_the_net_changes_nothing() {
+    let ether = Ether::new(Air::default());
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    let mut stranger = ether.wire(3);
+    let mut dice = Paws::new(5);
+    for tick in 0..400_u32 {
+        host.play();
+        friend.play();
+        for _ in 0..4 {
+            let mut packet: Vec<u8> = (0..dice.roll(40)).map(|_| dice.roll(256) as u8).collect();
+            if dice.roll(3) > 0 {
+                // Похоже на настоящий.
+                packet = [b"MG", &[dice.roll(6) as u8][..], &packet].concat();
+            }
+            stranger.send(Ether::address(1 + (tick % 2) as u8), &packet);
+        }
+        ether.tick();
+    }
+    assert_eq!(host.world().players(), 2);
+    assert!(agree(&host, &friend) >= 3);
+}
+
+#[test]
+fn it_works_over_real_sockets() {
+    const LOCAL: Ipv4Addr = Ipv4Addr::LOCALHOST;
+    let wire = Udp::bind(LOCAL, 0).unwrap();
+    let port = wire.port();
+    let mut host = Seat::host(Box::new(wire));
+    let wire = Udp::bind(LOCAL, 0).unwrap();
+    let visit = Visit::new(Box::new(wire), (LOCAL, port).into(), guest(77, "Пушок"));
+    let mut friend = Seat::new(Link::Visit(visit), 77);
+    for _ in 0..600 {
+        host.play();
+        friend.play();
+        std::thread::sleep(Duration::from_millis(1));
+        if friend.turns > 250 {
+            break;
+        }
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert!(agree(&host, &friend) >= 2);
+}
+
+/// Четверо играют, не присаживаясь. Числа отсюда — в ADR-041.
+#[test]
+fn four_players_need_a_few_kilobytes_a_second() {
+    const SECONDS: u32 = 15;
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friends: Vec<Seat> = (2..=4)
+        .map(|number| Seat::guest(ether.wire(number), number.into(), "Котик"))
+        .collect();
+    let live = |host: &mut Seat, friends: &mut [Seat], ticks: u32| {
+        for _ in 0..ticks {
+            host.play();
+            friends.iter_mut().for_each(Seat::play);
+            ether.tick();
+        }
+    };
+    live(&mut host, &mut friends, 120);
+    let joined = friends[0].link.traffic().received;
+    let before: Vec<_> = friends.iter().map(|seat| seat.link.traffic()).collect();
+    live(&mut host, &mut friends, SECONDS * 60);
+    for (seat, before) in friends.iter().zip(before) {
+        let now = seat.link.traffic();
+        let rate = |now: u64, before: u64| (now - before) as f64 / 1024. / f64::from(SECONDS);
+        let (down, up) = (
+            rate(now.received, before.received),
+            rate(now.sent, before.sent),
+        );
+        println!("вход {joined} байт, к гостю {down:.1} КБ/с, от него {up:.1} КБ/с");
+        assert!(down < 8. && up < 4., "{down} {up}");
+        assert_eq!(seat.status(), Status::Playing);
+    }
+    assert!(joined < 200_000);
+}
+
+#[test]
+fn a_command_waits_for_its_turn() {
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Пушок");
+    idle(&ether, &mut [&mut host, &mut friend], 100);
+    let before = friend.world().bag.selected;
+    friend.step(Input::default(), vec![Command::Select(before + 3)]);
+    ether.tick();
+    assert_eq!(friend.world().bag.selected, before);
+    idle(&ether, &mut [&mut host, &mut friend], 30);
+    assert_eq!(friend.world().bag.selected, before + 3);
+    host.world().pass_turn(1);
+    assert_eq!(host.world().bag.selected, before + 3);
+}
