@@ -1,0 +1,437 @@
+//! Хозяйство на карточке «Сейчас» (scripts/world/farm_goal.gd): чего не хватает двору, что в нём построить
+//! дальше, как нанять первого работника и на что потратить рыбок. Об одном карточка говорит не дольше
+//! [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело сдвинулось — счёт времени заново.
+//!
+//! Памятник, ярмарка соседей, схемы и история придут сюда со своими системами.
+
+mod build;
+mod pond;
+
+use super::{apart, middle, Card};
+use crate::{
+    body::TILE,
+    catalog::{
+        balance::{WORKER_HIRE_CELLS, WORK_CHEST_CELLS},
+        Item,
+    },
+    math::Vec2,
+    terrain::Biome,
+    world::{
+        work::{words::plural, Lack, Need},
+        GameWorld,
+    },
+    worldgen::Cell,
+};
+use alloc::{format, string::String, vec::Vec};
+use build::Offer;
+use core::mem::{replace, take};
+
+/// Столько секунд карточка ведёт к одному шагу, если он стоит на месте.
+const KEEP: f64 = 300.0;
+/// На учёбу и к прилавку зовут и того, кто занят: через столько секунд, как нашёлся повод, и на столько
+/// же. Глубже стольких клеток не зовут.
+const WAITS: f64 = 60.0;
+const CALLS: f64 = 60.0;
+const DEEP: i32 = 6;
+/// Встречать ниндзя у рабочего места зовут не больше стольких вечеров, а ночью — пока он не дальше
+/// стольких точек.
+const EVENINGS: u32 = 3;
+const NEAR: f64 = 60.0 * TILE;
+
+/// Дело, рядом с которым карточка ведёт хозяйство.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Main {
+    /// Поручения: за ними откроется этот край.
+    Errands(Biome),
+    /// Груз на рейс туда.
+    Cargo(Biome),
+}
+
+/// К чему зовут вне очереди.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Call {
+    School,
+    /// Прилавок не видит урожая: перенести его.
+    Shop,
+}
+
+/// Чего не хватает и где.
+type Key = (Cell, Lack);
+
+/// Шаг дела. `done` — сколько в нём уже сделано: растёт — дело идёт.
+struct Step {
+    card: Card,
+    done: i32,
+}
+
+/// Давно ли дело стоит на месте: с какого времени игры и сколько тогда было сделано.
+#[derive(Clone, Copy, Debug, Default)]
+struct Wait(Option<(f64, i32)>);
+
+impl Wait {
+    /// Стоит ли оно уже [`KEEP`] секунд. Помнит лучший счёт, а не последний: строитель то рубит, то
+    /// тратит те же брёвна, и это не шаг вперёд.
+    fn is_over(&mut self, now: f64, done: i32) -> bool {
+        match self.0 {
+            Some((since, best)) if done <= best && now >= since => now - since >= KEEP,
+            _ => {
+                self.0 = Some((now, done));
+                false
+            }
+        }
+    }
+}
+
+/// Что карточка помнит о хозяйстве.
+#[derive(Debug, Default)]
+pub(super) struct Memory {
+    /// Чего не хватало двору, когда на него смотрели в последний раз.
+    shown: Vec<(Key, Wait)>,
+    /// Давно ли стоит склад, до доски которого дело не дошло.
+    store: Wait,
+    /// Что предложено построить, давно ли и с какого места очереди искать следующее.
+    offer: Option<Offer>,
+    offered: Wait,
+    turn: usize,
+    /// Рядом с каким делом ведут хозяйство, давно ли оно стоит, дошла ли очередь до двора и чего ему не
+    /// хватает.
+    main: Option<Main>,
+    stuck: Wait,
+    is_yard: bool,
+    lack: Option<Key>,
+    /// Зов вне очереди, с какого времени он ждёт или стоит и сколько в нём сделано.
+    call: Option<Call>,
+    since: Option<f64>,
+    done: i32,
+    /// В какой день звали в прошлый раз.
+    school: Option<i64>,
+    shop: Option<i64>,
+    /// Где лежит урожай, которого не видит прилавок, и снят ли прилавок.
+    crops: Option<Vec2>,
+    is_taken: bool,
+    /// В какой день ниндзя ждали в прошлый раз и сколько вечеров.
+    evening: Option<i64>,
+    evenings: u32,
+}
+
+impl Step {
+    fn new(card: Card, done: i32) -> Self {
+        Self { card, done }
+    }
+
+    /// Всё это ради такой вещи.
+    fn toward(self, item: Item, title: &str) -> Self {
+        let card = Card {
+            aim: Some(item),
+            ..self.card.titled(title)
+        };
+        Self { card, ..self }
+    }
+}
+
+impl Memory {
+    // ------------------------------------------------------------------ НАЧАТЫЙ ДВОР
+
+    /// Чего не хватает двору: первое, о чём карточка ещё не наговорилась. `only` — спросить лишь об этом,
+    /// `hired` — лишь о том, без чего стоит нанятый работник.
+    fn yard_step(
+        &mut self,
+        world: &GameWorld,
+        only: Option<Key>,
+        hired: bool,
+    ) -> Option<(Key, Card)> {
+        let key = |need: &Need| (world.buildings[need.place].cell, need.lack);
+        let shown = &self.shown;
+        let is_led = |cell| shown.iter().any(|(known, _)| *known == (cell, Lack::Fry));
+        let needs = world.farm_needs(is_led);
+        // Сундук поставили или место сняли: понадобится снова — это новый шаг, со своим временем.
+        self.shown
+            .retain(|(known, _)| needs.iter().any(|need| key(need) == *known));
+        // О чём карточка наговорилась, то не вернётся ради другой вещи: и на сундук, и на копилку нужна
+        // одна и та же медная руда.
+        let mut stale: Vec<String> = Vec::new();
+        for need in &needs {
+            let key = key(need);
+            if only.is_some_and(|only| only != key) || hired && !need.is_hired {
+                continue;
+            }
+            let Some(Step { card, done }) = world.need_step(need) else {
+                continue;
+            };
+            if stale.contains(&card.text) {
+                continue;
+            } else if !self.is_told(key, world.clock.seconds, done) {
+                return Some((key, card));
+            }
+            stale.push(card.text);
+        }
+        None
+    }
+
+    /// Наговорилась ли карточка об этом. Слитки ушли на другое — новая руда после этого снова шаг вперёд.
+    fn is_told(&mut self, key: Key, now: f64, done: i32) -> bool {
+        let known = self.shown.iter().position(|(known, _)| *known == key);
+        let i = known.unwrap_or(self.shown.len());
+        if known.is_none() {
+            self.shown.push((key, Wait::default()));
+        }
+        let wait = &mut self.shown[i].1;
+        let is_told = wait.is_over(now, done);
+        if let Some((_, last)) = &mut wait.0 {
+            *last = done;
+        }
+        is_told
+    }
+
+    // ------------------------------------------------------------------ СЛЕДУЮЩАЯ ПОСТРОЙКА
+
+    /// Шаг к предложенной постройке. Поставил или не заинтересовало — карточка вернётся к своему делу, а
+    /// в следующий раз предложит другую.
+    fn offer_card(&mut self, world: &GameWorld) -> Option<Card> {
+        let offer = self.offer?;
+        let step = self.offer_step(world, offer);
+        let step = step.filter(|step| !self.offered.is_over(world.clock.seconds, step.done));
+        if step.is_none() {
+            self.turn = offer.place() + 1;
+            self.offer = None;
+        }
+        step.map(|step| step.card)
+    }
+
+    fn make_offer(&mut self, world: &GameWorld) {
+        self.offer = self.pick_offer(world);
+        self.offered = Wait::default();
+    }
+
+    /// Шаг к доске склада стоит: предложить постройку, которой во дворе ещё нет.
+    fn first(&mut self, world: &GameWorld) -> Option<Card> {
+        let (now, item) = (world.clock.seconds, Item::STORAGE);
+        // Доска уже сделана — остаётся поставить.
+        if world.bag.count_of(item) > 0 {
+            self.offer = None;
+            return None;
+        }
+        let done = world.gathered(item);
+        // Брёвна и медь нужны и удочке, и складу: пока карточка ведёт к удочке, их прибавка — её шаг, а не
+        // повод звать назад.
+        if self.offer.is_none() {
+            if !self.store.is_over(now, done) {
+                return None;
+            }
+            self.make_offer(world);
+        }
+        let card = self.offer_card(world);
+        if card.is_none() {
+            self.store = Wait(Some((now, done)));
+        }
+        card
+    }
+
+    /// Груз или поручения `main` идут, а рядом карточка ведёт двор. Нанятый работник стоит без сундука или
+    /// копилки — сразу: его только что позвали. Остальное — когда дело встало: чего не хватает двору или
+    /// следующая постройка, и снова дело. `done` — сколько в нём сделано.
+    fn beside(&mut self, world: &GameWorld, main: Main, done: i32) -> Option<Card> {
+        let now = world.clock.seconds;
+        if self.main != Some(main) {
+            self.main = Some(main);
+            self.leave_yard();
+        }
+        if let Some((_, card)) = self.yard_step(world, None, true) {
+            return Some(card);
+        }
+        if !self.is_yard {
+            if !self.stuck.is_over(now, done) {
+                return None;
+            }
+            (self.is_yard, self.lack, self.offer) = (true, None, None);
+        }
+        let mut card = None;
+        if self.offer.is_none() {
+            let step = self.yard_step(world, self.lack, false);
+            if let Some((key, step)) = step {
+                (self.lack, card) = (Some(key), Some(step));
+            } else if self.lack.is_none() {
+                self.make_offer(world);
+            }
+        }
+        if self.offer.is_some() {
+            card = self.offer_card(world);
+        }
+        if card.is_none() {
+            self.leave_yard();
+            self.stuck = Wait(Some((now, done)));
+        }
+        card
+    }
+
+    fn leave_yard(&mut self) {
+        (self.stuck, self.is_yard, self.lack) = (Wait::default(), false, None);
+    }
+
+    // ------------------------------------------------------------------ ВНЕ ОЧЕРЕДИ
+
+    /// Позвать на учёбу или к прилавку, который не видит урожая, не дожидаясь, пока дело встанет: у
+    /// занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и не под землёй. `bound` —
+    /// котолёт готов и ждёт: дома дел больше нет.
+    fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
+        let (now, day) = (world.clock.seconds, world.clock.day);
+        if let Some(call) = self.call {
+            let shown = |since| (0.0..CALLS).contains(&(now - since));
+            let is_shown = self.since.is_some_and(shown);
+            if is_shown && bound {
+                return None;
+            }
+            let step = is_shown.then(|| self.call_step(world, call)).flatten();
+            match &step {
+                None => (self.call, self.since) = (None, None),
+                Some(Step { done, .. }) if *done > self.done => {
+                    (self.done, self.since) = (*done, Some(now));
+                }
+                Some(_) => {}
+            }
+            return step.map(|step| step.card);
+        }
+        let call = if bound { None } else { self.pick_call(world) };
+        let Some(call) = call else {
+            self.since = None;
+            return None;
+        };
+        let since = self.since.filter(|&since| since <= now).unwrap_or(now);
+        self.since = Some(since);
+        let Cell { x, y } = world.here();
+        let is_deep = y - world.land.grass(x) > DEEP;
+        if now - since < WAITS || world.clock.is_night() || is_deep {
+            return None;
+        }
+        (self.call, self.since) = (Some(call), Some(now));
+        match call {
+            Call::School => self.school = Some(day),
+            Call::Shop => self.shop = Some(day),
+        }
+        let step = self.call_step(world, call)?;
+        self.done = step.done;
+        Some(step.card)
+    }
+
+    fn pick_call(&mut self, world: &GameWorld) -> Option<Call> {
+        let day = Some(world.clock.day);
+        if self.shop != day && self.shop_step(world).is_some() {
+            Some(Call::Shop)
+        } else if self.school != day && world.school_step().is_some() {
+            Some(Call::School)
+        } else {
+            None
+        }
+    }
+
+    fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
+        match call {
+            Call::School => world.school_step(),
+            Call::Shop => self.shop_step(world),
+        }
+    }
+
+    /// Снять прилавок, который далеко от урожая, и поставить его у ящика.
+    fn shop_step(&mut self, world: &GameWorld) -> Option<Step> {
+        let item = Item::STALL;
+        let step = |text, at, detail: String, done| {
+            let card = Card::new(text, item, Some(at)).told(detail);
+            Some(Step::new(card.titled("Прилавок не видит урожай"), done))
+        };
+        if let Some((shop, chest)) = world.open_shop() {
+            let cell = |i: usize| world.buildings[i].cell;
+            self.is_taken = false;
+            self.crops = chest.map(|chest| middle(cell(chest)));
+            let away = apart(cell(shop), cell(chest?));
+            let cells = plural(away.into(), ["клетка", "клетки", "клеток"]);
+            let detail = format!(
+                "До урожая {away} {cells}, а прилавок достаёт на {WORK_CHEST_CELLS}. Перенеси его к ящику"
+            );
+            return step("Сними прилавок", middle(cell(shop)), detail, 0);
+        }
+        let carries = self.call == Some(Call::Shop) && world.bag.count_of(item) > 0;
+        let at = self.crops.filter(|_| carries)?;
+        if !replace(&mut self.is_taken, true) {
+            self.since = Some(world.clock.seconds); // Снял — минута заново.
+        }
+        let detail =
+            format!("Не дальше {WORK_CHEST_CELLS} клеток от ящика — и покупатели спросят плоды");
+        step("Поставь прилавок у урожая", at, detail, 1)
+    }
+
+    /// Место ждёт первого работника. Вечером, если ночью придут ниндзя, карточка зовёт к месту, а ночью
+    /// ведёт к ближайшему ниндзя. Он идёт за котиком, а расколдованный далеко от места не останется.
+    fn hire(&mut self, world: &GameWorld) -> Option<Card> {
+        let (clock, hero) = (&world.clock, world.hero.position);
+        let is_dusk = clock.is_dusk();
+        if !(is_dusk || clock.is_night()) || !world.waits_first() {
+            return None;
+        }
+        let card = |text, at, detail: String| {
+            let card = Card::new(text, Item::NINJA_STAR, Some(at)).told(detail);
+            Some(card.titled("Место ждёт работника"))
+        };
+        if is_dusk {
+            if !world.awaits_ninjas() {
+                return None;
+            } else if self.evening != Some(clock.day) {
+                if self.evenings >= EVENINGS {
+                    return None;
+                }
+                self.evening = Some(clock.day);
+                self.evenings += 1;
+            }
+            let detail = "Ночью придут котики-ниндзя. Расколдуешь — котик останется работать";
+            let at = world.vacancy(hero)?;
+            return card("Жди ниндзя у рабочего места", at, detail.into());
+        }
+        let away = |at: &Vec2| at.distance_to(hero);
+        let spelled = world.ninjas.iter().filter(|ninja| ninja.is_spelled());
+        let near = spelled
+            .map(|ninja| ninja.position)
+            .filter(|at| away(at) < NEAR);
+        let ninja = near.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+        let place = world.vacancy(ninja)?;
+        if place.distance_to(ninja) > f64::from(WORKER_HIRE_CELLS) * TILE {
+            let detail = format!(
+                "Он идёт за тобой. Расколдуй его не дальше {WORKER_HIRE_CELLS} клеток от места"
+            );
+            return card("Веди ниндзя к рабочему месту", place, detail);
+        }
+        let detail = "Отбей звёздочку или ударь дважды — котик останется работать";
+        card("Расколдуй котика-ниндзя", ninja, detail.into())
+    }
+}
+
+impl GameWorld {
+    fn ask_farm(&mut self, ask: impl FnOnce(&mut Memory, &Self) -> Option<Card>) -> Option<Card> {
+        self.settle_waters();
+        let mut memory = take(&mut self.focus.farm);
+        let card = ask(&mut memory, self);
+        self.focus.farm = memory;
+        card
+    }
+
+    /// Как нанять первого работника, пока ниндзя рядом или вот-вот придут.
+    pub(super) fn hire_card(&mut self) -> Option<Card> {
+        self.ask_farm(Memory::hire)
+    }
+
+    /// Зов на минуту раз в день, чем бы котик ни был занят. `bound` — котолёт готов и ждёт его.
+    pub(super) fn early_card(&mut self, bound: bool) -> Option<Card> {
+        self.ask_farm(|memory, world| memory.early(world, bound))
+    }
+
+    /// Двор рядом с делом `main`, в котором уже сделано `done`.
+    pub(super) fn beside_card(&mut self, main: Main, done: i32) -> Option<Card> {
+        self.ask_farm(|memory, world| memory.beside(world, main, done))
+    }
+
+    /// Двор, пока до склада дело не дошло.
+    pub(super) fn yard_card(&mut self) -> Option<Card> {
+        self.ask_farm(|memory, world| {
+            let step = memory.yard_step(world, None, false);
+            step.map(|(_, card)| card).or_else(|| memory.first(world))
+        })
+    }
+}

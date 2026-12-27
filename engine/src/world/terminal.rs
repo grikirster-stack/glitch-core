@@ -118,7 +118,7 @@ impl GameWorld {
     }
 
     /// Чертёж, который даст следующий терминал. `None` — розданы все.
-    fn next_plan(&self) -> Option<Item> {
+    pub(super) fn next_plan(&self) -> Option<Item> {
         let mut plans = BLUEPRINT_ORDER.into_iter();
         plans.find(|&plan| !self.team.blueprints.contains(plan))
     }

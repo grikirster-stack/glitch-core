@@ -389,8 +389,11 @@ impl Scene {
     }
 
     pub(in crate::scene) fn toggle_journal(&mut self) {
+        let card = self.now.card.as_ref();
         if self.journal.is_some() {
             self.close_window();
+        } else if card.is_some_and(|card| card.lesson) {
+            self.open_lesson(); // Карточка зовёт сюда учить работника.
         } else {
             self.open_journal();
         }

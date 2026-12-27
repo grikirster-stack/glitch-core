@@ -19,7 +19,7 @@ const GUESTS: i64 = 4;
 
 impl GameWorld {
     /// Ближний ящик своих корзин, где копится такой урожай. `None` — всё в порядке.
-    pub(super) fn far_harvest(&self, i: usize) -> Option<usize> {
+    pub(in crate::world::work) fn far_harvest(&self, i: usize) -> Option<usize> {
         let stall = self.stall(i)?;
         let owner = self.place(i).owner.filter(|_| stall.is_hiring())?;
         let biome = self.land.biome;
