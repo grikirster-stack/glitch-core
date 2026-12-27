@@ -71,7 +71,7 @@ impl GameWorld {
 
     /// Он в кабине котолёта.
     pub(super) fn is_aboard(&self) -> bool {
-        self.visit.is_some() && self.visited().is_none()
+        self.hero.indoors && self.guest_of().is_none()
     }
 
     /// Что показывают приборы кабины.
@@ -278,7 +278,7 @@ impl GameWorld {
     fn handle(&mut self, thing: Thing) {
         let secrets = self.purse.paid.len();
         let words = match thing.kind {
-            Fixture::Seat => "Ремни пристёгнуты! Все на борт — жми красную кнопку!".into(),
+            Fixture::Seat => "Ремни пристёгнуты! Все на борту — жми красную кнопку!".into(),
             Fixture::Gauge => self.gauge_words(),
             Fixture::Button => self.press_button().map_or_else(String::new, Hitch::words),
             // Карта Мурры и телескоп открывают линзу.

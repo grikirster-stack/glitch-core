@@ -433,7 +433,7 @@ impl Home {
                 for k in (0..2).map(f64::from) {
                     let radius = (1.4 - left) * 18.0 - k * 8.0;
                     if radius > 2.0 {
-                        canvas.arc(at, radius, (0.0, TAU), 20, 1.0, STAR);
+                        Grid::arc(canvas, at, radius, (0.0, TAU), 20, STAR, 1);
                     }
                 }
             }

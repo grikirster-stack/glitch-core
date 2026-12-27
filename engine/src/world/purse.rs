@@ -239,6 +239,12 @@ impl GameWorld {
         self.purse.credit(key, self.clock.day, 1)
     }
 
+    /// Сегодня желание уже загадано.
+    pub(super) fn has_wished(&self) -> bool {
+        let last = self.purse.paid.get(&format!("star_{}", self.run()));
+        last.is_some_and(|&day| day >= self.clock.day)
+    }
+
     /// Звездочёт принял замок.
     pub(super) fn pay_lock(&mut self) {
         let key = format!("lock_{}", self.run());

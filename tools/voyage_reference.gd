@@ -5,12 +5,14 @@ extends "res://tools/load_reference.gd"
 ## строит и грузит котолёт, подкапывает под ним землю, забирает доску. После каждого дела мир живёт
 ## ещё несколько кадров.
 ## В engine/target/voyage.bin — файлы, дела, ответы доски, слова её окна и то, что написано под линзой
-## телескопа в кабине. То же самое повторяет engine/examples/verify_voyage.rs.
+## телескопа. То же самое повторяет engine/examples/verify_voyage.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/voyage_reference.gd --quit-after 2
 
 const VOYAGE_OUTPUT := "res://engine/target/voyage.bin"
 const DEEDS := 260
+## Час, когда Звёздочка смотрит на звёзды.
+const NIGHT := 0.8
 ## Сколько кадров проходит после дела.
 const WAITS: Array[int] = [0, 0, 1, 2, 7, 14, 15, 16, 31]
 ## Начало или середина того, что говорит сам склад. Остальное скажут другие системы.
@@ -324,16 +326,25 @@ func _window() -> Array:
 			prices, wallet, _words.shown(_shop.denial(_voyage, wallet, sum)) if sum > 0 else ""]
 
 
-## Что написано под линзой телескопа, если из кабины навести её на любой край: как он называется, можно
-## ли его разглядеть, рассказ о нём, груз, зовёт ли кнопка «Летим туда!» и слова бортового компьютера.
-## И о чём рассказали письма Первой семёрки, кто из неё отозвался и светится ли новый мир.
+## Что написано под линзой телескопа, если навести её на любой край: как он называется, можно ли его
+## разглядеть, рассказ о нём, груз, зовёт ли кнопка «Летим туда!», слова бортового компьютера в кабине
+## и Звёздочки в обсерватории, сейчас и ночью. И о чём рассказали письма Первой семёрки, кто из неё
+## отозвался и светится ли новый мир.
 func _lens() -> Array:
 	var number: int = _rng.randi_range(0, 7)
 	var land: String = _biomes.ORDER[number]
 	_scope.sel = number
 	var known: bool = _scope.known(number)
+	var advice: Array = []
+	var hour: float = _game.time_of_day
+	_scope.cabin = false
+	for time: float in [hour, NIGHT]:
+		_game.time_of_day = time
+		advice.append(_scope.plate_line())
+	_game.time_of_day = hour
+	_scope.cabin = true
 	return [number, _biomes.name_of(land) if known else "Далёкий край", known, _scope.status_line(land),
-			_scope.cargo_line(land), _scope._fly_shown(), _scope.plate_line(),
+			_scope.cargo_line(land), _scope._fly_shown(), _scope.plate_line(), advice[0], advice[1],
 			["mountains", "hell", "bones"].map(func(name: String) -> bool: return _scope.told(name)),
 			_call.lit(), _game.star_song.color if _call.gathered() else 0]
 

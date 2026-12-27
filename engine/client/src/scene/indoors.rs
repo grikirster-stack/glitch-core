@@ -104,16 +104,45 @@ impl Scene {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         super::{
-            rocket::tests::{launchpad, live},
+            rocket::tests::{launchpad, live, PLAYER},
             Press,
         },
         *,
     };
-    use crate::{render::Canvas, screen::Device, Action};
-    use mur_glitch_core::terrain::Biome;
+    use crate::{render::Canvas, scene::paint::Gallery, screen::Device, Action};
+    use mur_glitch_core::{
+        cat::Look,
+        catalog::Item,
+        room::{Fixture, Shop},
+        terrain::Biome,
+        worldgen::house::Kind,
+    };
+    use std::rc::Rc;
+
+    /// Котик на улице у двери такого дома.
+    pub(in crate::scene) fn by_the_door(biome: Biome, kind: Kind) -> Scene {
+        let world = GameWorld::new(31337, biome, PLAYER);
+        let mut houses = world.land.houses.iter();
+        let lot = houses.find(|lot| lot.house.kind == kind).unwrap();
+        let door = f64::from(lot.cell.x * 16) + lot.house.door + 11.;
+        let place = (door as i32 / 16, lot.cell.y - 1);
+        let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), Some(place));
+        scene.world.hero.position.x = door as f32;
+        scene.world.clock.time = 0.4;
+        live(&mut scene, 0.3);
+        scene
+    }
+
+    /// Котик в комнате подошёл к вещи.
+    pub(in crate::scene) fn approach(scene: &mut Scene, kind: Fixture) {
+        let room = scene.world.room().unwrap();
+        let thing = room.things.iter().find(|thing| thing.kind == kind);
+        scene.world.hero.position = room.corner + room.middle(thing.unwrap());
+        live(scene, 0.1);
+    }
 
     /// Заправленный котолёт, котик у дверцы, и ночь ему не грозит.
     fn beside_the_hatch() -> Scene {
@@ -191,6 +220,55 @@ mod tests {
         assert!(landed);
         assert_eq!(plate(&scene), "E — сесть в котолёт");
         assert_ne!(edge(&frame(&mut scene)), inside);
+    }
+
+    #[test]
+    fn a_guest_buys_the_ware_of_the_day() {
+        let mut scene = by_the_door(Biome::Meadow, Kind::Scout);
+        let host = "E — в гости: Уголёк-разведчик, у него лавка";
+        assert_eq!(plate(&scene), host);
+        let street = frame(&mut scene);
+        press(&mut scene, Action::Use, 0.05);
+        assert_eq!(plate(&scene), "E — выйти из домика");
+        assert_ne!(frame(&mut scene), street);
+
+        approach(&mut scene, Fixture::Counter(Shop::Home));
+        let ball = "баскетбольный мяч за 3 рыбки";
+        assert_eq!(plate(&scene), format!("E — купить: {ball}"));
+        scene.world.purse.fish = Some(3);
+        scene.touched = false;
+        press(&mut scene, Action::Use, 0.05);
+        assert!(scene.touched, "покупку пора записать");
+        assert_eq!(scene.world.bag.count_of(Item::BASKETBALL), 1);
+        let mut said = scene.notes.notes().iter().map(|note| note.original());
+        assert!(said.any(|words| words == format!("Куплено: {ball}")));
+
+        // Хозяин ближе прилавка — E говорит с ним.
+        let host = scene.world.host().unwrap();
+        scene.world.hero.position.x = scene.world.villagers[host].body.at.x;
+        live(&mut scene, 0.1);
+        assert_eq!(plate(&scene), "Уголёк-разведчик. E - поговорить");
+        press(&mut scene, Action::Use, 0.05);
+        assert!(scene.world.villagers[host].body.speech.is_some());
+    }
+
+    #[test]
+    fn a_thumb_climbs_to_the_top_floor() {
+        let mut scene = by_the_door(Biome::City, Kind::Town);
+        scene.fit(scene.shape, Device::Touch);
+        press(&mut scene, Action::Use, 0.05);
+        let room = scene.world.room().unwrap();
+        let (low, floors) = (scene.world.hero.position.y(), room.spans.len());
+        let ladder = room.corner.x() + (f64::from(room.ladder.unwrap()) + 0.5) * 16.;
+        scene.world.hero.position.x = ladder as f32;
+        live(&mut scene, 0.1);
+        assert_eq!(plate(&scene), "Джойстик вверх и вниз — лезть по лесенке");
+        press(&mut scene, Action::Up, 1.5 * floors as f64);
+        live(&mut scene, 0.5);
+        let hero = &scene.world.hero;
+        assert!(hero.on_ground && !hero.climbing);
+        let risen = (low - hero.position.y()) / ((floors - 1) as f64);
+        assert!((risen - 80.).abs() < 0.1, "{risen}");
     }
 
     #[test]

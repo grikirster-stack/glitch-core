@@ -122,18 +122,28 @@ fn above(is_named: bool) -> i32 {
 }
 
 fn draw_cat(sketch: &mut Canvas, walker: &Walker, outfit: &Outfit) {
-    let pose = Pose {
-        facing: walker.facing,
-        walk: walker.stride,
-        breath: walker.breath,
-        speed: if walker.stride > 0. { 1. } else { 0. },
+    sketch.move_to(walker.at);
+    let pose = pose(walker.facing, walker.stride, walker.breath);
+    cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
+}
+
+/// Житель в плашке окна: стоит там, куда поставили холст, и дышит.
+pub(super) fn draw_portrait(sketch: &mut Canvas, villager: &Villager, time: f64) {
+    let (look, pose) = (villager.body.look, pose(1, 0., time));
+    cat::draw(sketch, look, &pose, &Mood::default(), &Outfit::default());
+}
+
+fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
+    Pose {
+        facing,
+        walk,
+        breath,
+        speed: if walk > 0. { 1. } else { 0. },
         air: false,
         work: false,
         crouch: false,
         stance: Stance::Free,
-    };
-    sketch.move_to(walker.at);
-    cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
+    }
 }
 
 fn draw_name(sketch: &mut Canvas, name: &str) {

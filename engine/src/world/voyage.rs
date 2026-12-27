@@ -11,7 +11,7 @@ pub(super) mod words;
 
 pub use flight::{Hitch, FLIGHT};
 pub use siege::{Siege, Watch};
-pub use sights::Sighting;
+pub use sights::{Guide, Sighting};
 
 use super::{cell, Building, GameWorld, STEP};
 use crate::{
