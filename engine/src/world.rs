@@ -1128,6 +1128,14 @@ impl GameWorld {
         self.regrow_ores();
         self.move_critters();
         self.work();
+        if !editing && self.land.volcano.is_some() {
+            for i in 0..self.omens.len() {
+                if let Omen::Blast { cell, radius } = self.omens[i] {
+                    let atomic = radius > crate::catalog::balance::DYNAMITE_RADIUS;
+                    self.volcano_blast(cell, radius, atomic);
+                }
+            }
+        }
         self.drop_rocket();
         self.fade_trail();
         self.light_column();

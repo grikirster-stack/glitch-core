@@ -1,7 +1,6 @@
 //! Кратер и склоны (scripts/world/volcano.gd). Форма горы известна с рождения мира,
 //! а всё, что мешает лаве и камням, проверяем по нынешним клеткам.
 use crate::{
-    body::cell_of,
     catalog::balance::VOLCANO_CRUST,
     hash,
     terrain::{
@@ -11,7 +10,7 @@ use crate::{
     world::GameWorld,
     worldgen::{
         volcano::{HALF, POOL, POOL_TOP, RIM},
-        Cell, Volcano,
+        Area, Cell, Volcano,
     },
 };
 
@@ -122,6 +121,12 @@ impl GameWorld {
         if self.is_workshop() {
             return;
         }
+        let guard = self.guard(Area {
+            x: v.x - HALF,
+            y: v.peak + 8 - HALF,
+            w: HALF * 2 + 1,
+            h: HALF * 2 + 1,
+        });
         for (i, side) in [1, -1].into_iter().enumerate() {
             let mut left = VOLCANO_CRUST;
             for k in 0..self.eruption.flows[i].len() {
@@ -130,7 +135,7 @@ impl GameWorld {
                 if !matches!(self.cells.tile(x, y), GRASS | DIRT | STONE | SAND)
                     || y < i32::from(self.land.surface[x as usize])
                     || self.land.is_protected(x, y)
-                    || self.guards_crust(v, Cell { x, y })
+                    || guard.keeps(Cell { x, y })
                 {
                     continue;
                 }
@@ -141,20 +146,5 @@ impl GameWorld {
                 }
             }
         }
-    }
-
-    /// Опоры в квадрате Blast.guard_cells. У коровки бережём и прежнее место,
-    /// и землю, на которой она стоит сейчас.
-    fn guards_crust(&self, v: Volcano, cell @ Cell { x, y }: Cell) -> bool {
-        if (x - v.x).abs() > HALF || (y - (v.peak + 8)).abs() > HALF {
-            return false;
-        }
-        let above = Cell { x, y: y - 1 };
-        self.building_at(above).is_some()
-            || self.graves.iter().any(|g| !g.carried && g.cell == above)
-            || self
-                .plants
-                .iter()
-                .any(|p| p.alive && (p.ground == cell || cell_of(p.root) == (x, y)))
     }
 }

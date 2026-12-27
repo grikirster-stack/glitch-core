@@ -236,3 +236,39 @@ fn reaching_the_rim_pays_once_even_after_rolling_back_the_world() {
     assert_eq!(old.purse.fish, Some(5));
     assert_eq!(old.purse.paid.get("volcano_87654_0"), Some(&1));
 }
+
+#[test]
+fn a_fuse_in_the_crater_wakes_the_volcano_except_in_the_editor() {
+    use mur_glitch_core::{editor::stroke::History, world::Reply};
+
+    for (workshop, editing) in [(false, false), (true, false), (true, true)] {
+        let mut w = if workshop {
+            GameWorld::new_workshop(31337, Biome::Hell, PLAYER, 1)
+        } else {
+            GameWorld::new(31337, Biome::Hell, PLAYER)
+        };
+        let v = w.land.volcano.unwrap();
+        let cell = Cell {
+            x: v.x + 6,
+            y: v.peak - 1,
+        };
+        w.build(Machine::Dynamite, cell).unwrap();
+        let i = w.building_at(cell).unwrap();
+        assert_eq!(w.tend_fuse(i), Some(Reply::Fused(cell)));
+        let mut history = History::default();
+        let view = center((cell.x, cell.y));
+        for frame in 0..190 {
+            if editing {
+                history.live(&mut w, view);
+            } else {
+                w.play(Default::default());
+            }
+            if frame < 175 {
+                assert_eq!(w.eruption.key, 0);
+            }
+        }
+        assert!(w.building_at(cell).is_none());
+        assert_eq!(w.eruption.by_blast, !editing);
+        assert_eq!(w.eruption.phase == VolcanoPhase::Warn, !editing);
+    }
+}
