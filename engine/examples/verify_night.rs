@@ -218,6 +218,7 @@ impl Log {
                 at,
                 pack,
                 seek,
+                ..
             } => self.arrivals.push((
                 frame,
                 kind.id().to_string(),

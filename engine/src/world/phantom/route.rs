@@ -7,7 +7,7 @@ use crate::{
     night::Shadow,
     path::Paths,
     terrain::{HEIGHT, WIDTH},
-    world::GameWorld,
+    world::{raid::ground::is_near, GameWorld},
     worldgen::Cell,
 };
 use alloc::{collections::VecDeque, vec, vec::Vec};
@@ -35,6 +35,8 @@ const WALK_STEPS: usize = 2400;
 
 #[derive(Clone, Debug)]
 pub(super) struct Route {
+    /// Клетка, где тень стояла, когда искала дорогу, и все остальные.
+    start: Cell,
     cells: Vec<Cell>,
     next: usize,
     /// Через сколько секунд можно искать снова.
@@ -53,6 +55,7 @@ pub(super) struct Route {
 impl Default for Route {
     fn default() -> Self {
         Self {
+            start: Cell { x: 0, y: 0 },
             cells: Vec::new(),
             next: 0,
             wait: 0.0,
@@ -77,6 +80,13 @@ impl Route {
     /// Сколько клеток ещё идти.
     pub fn ahead(&self) -> usize {
         self.cells.len() - self.next
+    }
+
+    /// Следующий шаг: откуда и куда.
+    pub fn step(&self) -> Option<(Cell, Cell)> {
+        let to = *self.cells.get(self.next)?;
+        let before = self.next.checked_sub(1);
+        Some((before.map_or(self.start, |i| self.cells[i]), to))
     }
 
     /// Клетка после следующей.
@@ -234,7 +244,7 @@ impl Phantom {
             let away = route.is_done() && self.position.distance_to(self.goal) > GOAL_GAP;
             let moved = route.target.distance_to(self.goal) > SHIFT;
             if moved || away || route.lost || route.stuck > STUCK {
-                self.find_route(&mut world.paths);
+                self.find_route(world);
             }
         }
         if let Some(&next) = self.route.cells.get(self.route.next) {
@@ -267,7 +277,8 @@ impl Phantom {
 
     fn follow(&mut self, world: &GameWorld, next: Cell) -> Vec2 {
         let here = spot(self.position);
-        if !self.flies() && self.on_ground && !can_step(&world.paths, here, next) {
+        let walks = !self.flies() && self.on_ground && !self.takes_last_leap();
+        if walks && !can_step(&world.paths, here, next) {
             // Под ногами не то, что было, когда дорогу искали.
             self.route.clear();
             self.route.lost = true;
@@ -298,7 +309,7 @@ impl Phantom {
         (side.normalized() * self.flank + ahead.normalized() * 0.35).normalized()
     }
 
-    fn find_route(&mut self, paths: &mut Paths) {
+    fn find_route(&mut self, world: &mut GameWorld) {
         let goal = self.goal;
         self.route.reset();
         self.route.end = goal;
@@ -307,6 +318,7 @@ impl Phantom {
             self.route.lost = true;
             return;
         }
+        let paths = &mut world.paths;
         let free = |paths: &Paths, cell| match paths.is_solid(cell) {
             true => free_near(paths, cell),
             false => Some(cell),
@@ -318,6 +330,12 @@ impl Phantom {
         if open != to {
             self.route.end = middle(open);
         }
+        if self.is_on_raid() && is_near(from, open) {
+            // Общий поиск на две клетки не запрыгивает, а налёт идёт той дорогой, по которой выбран
+            // вход. Дороги нет — тень идёт к стене дома, а не обыскивает весь мир.
+            let cells = world.raid_ground().route(from, open);
+            return self.take_route(cells);
+        }
         let mut cells = Vec::new();
         if !self.flies() {
             cells = walk(paths, from, open);
@@ -328,11 +346,15 @@ impl Phantom {
         if !self.flies() && cells.len() > 1 && !can_step(paths, cells[0], cells[1]) {
             cells = detour(paths, from, open).unwrap_or(cells);
         }
+        self.take_route(cells);
+    }
+
+    fn take_route(&mut self, mut cells: Vec<Cell>) {
         self.route.lost = cells.is_empty();
         if !cells.is_empty() {
-            self.route.target = goal;
+            self.route.target = self.goal;
             cells.truncate(LONGEST);
-            cells.remove(0);
+            self.route.start = cells.remove(0);
             self.route.cells = cells;
         }
     }
@@ -341,6 +363,7 @@ impl Phantom {
     pub(super) fn can_climb(&self, world: &GameWorld) -> bool {
         let next = self.route.cells.get(self.route.next);
         let floor = |&Cell { x, y }: &Cell| world.space().def(x, y + 1).solid;
-        next.is_some_and(floor) || self.kind == Shadow::Shade
+        let hangs = self.kind == Shadow::Shade || self.takes_last_leap();
+        next.is_some_and(floor) || hangs
     }
 }

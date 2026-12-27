@@ -1,5 +1,6 @@
 //! Директор ночи из scripts/autoload/threat.gd: какие тени выйдут, когда и откуда.
-//! Теней он не водит, а только сообщает о них событиями. Налёты на базу сюда не входят.
+//! Теней он не водит, а только сообщает о них событиями. Тень налёта выходит вместе со всеми, а когда
+//! и к чему она идёт, решает сам налёт.
 
 mod exit;
 mod plan;
@@ -85,6 +86,8 @@ pub enum Event {
         pack: u32,
         /// Столько секунд идёт к герою сквозь свет.
         seek: Option<f64>,
+        /// Это тень налёта, она идёт к постройке.
+        raid: bool,
     },
     /// Волна кончилась, все отходят от базы на столько секунд.
     Retreat { seconds: f64 },
@@ -98,6 +101,8 @@ pub struct Pending {
     pub cell: Cell,
     pub kind: Shadow,
     pub seconds: f64,
+    /// Тень налёта.
+    pub raid: bool,
 }
 
 pub struct Night {
@@ -170,10 +175,20 @@ impl Night {
 
     /// Один шаг длиной dt секунд. События дописываются в events по порядку.
     pub fn step(&mut self, dt: f64, scene: &Scene, ground: &mut Ground, events: &mut Vec<Event>) {
-        let tonight = &scene.tonight;
-        self.bodies.clear();
-        self.bodies.extend_from_slice(scene.bodies);
         self.release(dt, scene, ground, events);
+        self.lead(dt, scene, ground, events);
+    }
+
+    /// Вторая половина шага: ночь начинается и кончается, тени отходят волнами и зовут следующих.
+    /// Между половинами идёт налёт.
+    pub(crate) fn lead(
+        &mut self,
+        dt: f64,
+        scene: &Scene,
+        ground: &mut Ground,
+        events: &mut Vec<Event>,
+    ) {
+        let tonight = &scene.tonight;
         if scene.scripted {
             return;
         }
@@ -278,8 +293,33 @@ impl Night {
             cell,
             kind,
             seconds: VENT_TELEGRAPH,
+            raid: false,
         });
         events.push(Event::Warning { cell, kind });
+    }
+
+    /// Через столько секунд отсюда выйдет тень налёта.
+    pub(crate) fn warn_raid(&mut self, cell: Cell, seconds: f64) {
+        self.pending.push(Pending {
+            cell,
+            kind: Shadow::Echo,
+            seconds,
+            raid: true,
+        });
+    }
+
+    /// Налёт кончился, а тень до постройки не дошла: в счёт ночи она больше не идёт. Возвращает место
+    /// в очереди, если она ещё и не вышла.
+    pub(crate) fn call_off_raid(&mut self) -> Option<usize> {
+        self.bodies.retain(|body| !body.on_duty);
+        let place = self.pending.iter().position(|exit| exit.raid)?;
+        self.pending.remove(place);
+        Some(place)
+    }
+
+    /// Выйдет ли ещё тень налёта.
+    pub(crate) fn awaits_raider(&self) -> bool {
+        self.pending.iter().any(|exit| exit.raid)
     }
 
     fn begin(&mut self, scene: &Scene) {
@@ -375,8 +415,16 @@ impl Night {
         }
     }
 
-    /// Выходят те, чей телеграф кончился.
-    fn release(&mut self, dt: f64, scene: &Scene, ground: &mut Ground, events: &mut Vec<Event>) {
+    /// Первая половина шага: выходят те, чей телеграф кончился.
+    pub(crate) fn release(
+        &mut self,
+        dt: f64,
+        scene: &Scene,
+        ground: &mut Ground,
+        events: &mut Vec<Event>,
+    ) {
+        self.bodies.clear();
+        self.bodies.extend_from_slice(scene.bodies);
         // Волну отзывают ещё раз: эти тени в момент первого отзыва только выходили.
         if core::mem::take(&mut self.retreat_due) {
             events.push(Event::Retreat { seconds: WAVE });
@@ -386,7 +434,14 @@ impl Night {
             if exit.seconds > 0. {
                 self.pending.push(exit);
             } else {
-                self.arrive(exit.kind, center(exit.cell), scene, ground, events);
+                self.arrive(
+                    exit.kind,
+                    center(exit.cell),
+                    exit.raid,
+                    scene,
+                    ground,
+                    events,
+                );
             }
         }
     }
@@ -412,7 +467,7 @@ impl Night {
         }
         let cave = ground.cave(&mut self.rng, hero);
         if let Some(cave) = cave {
-            self.arrive(kind, center(cave), scene, ground, events);
+            self.arrive(kind, center(cave), false, scene, ground, events);
         }
         cave.is_some()
     }
@@ -421,13 +476,14 @@ impl Night {
         &mut self,
         kind: Shadow,
         mut at: Vec2,
+        raid: bool,
         scene: &Scene,
         ground: &mut Ground,
         events: &mut Vec<Event>,
     ) {
         let hero = nearest(scene.heroes, at);
         let mut seek = None;
-        if let Some(hero) = hero.filter(|_| kind.seeks()) {
+        if let Some(hero) = hero.filter(|_| kind.seeks() && !raid) {
             at = ground.recheck(at, hero);
             let quiet = scene.scripted || is_quiet(self.day, scene.tonight.relay);
             seek = Some(if quiet { QUIET_SEEK } else { WAVE });
@@ -461,7 +517,7 @@ impl Night {
                 pack,
                 gap,
                 resting: false,
-                on_duty: false,
+                on_duty: raid,
                 spy: false,
             });
             events.push(Event::Arrival {
@@ -469,6 +525,7 @@ impl Night {
                 at,
                 pack,
                 seek,
+                raid,
             });
         }
     }

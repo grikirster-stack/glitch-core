@@ -424,10 +424,13 @@ impl Scene {
         };
         let mut built: Vec<usize> = (0..world.buildings.len()).filter(is_seen).collect();
         built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
+        let shiver = self.shiver();
         let place = |i: usize| {
             let cell = world.buildings[i].cell;
-            let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
-            ((cell.x, cell.y), at)
+            let cell = (cell.x, cell.y);
+            let at = Vec2::new(middle(cell.0).into(), middle(cell.1).into());
+            let aside = shiver.filter(|&(gnawed, _)| gnawed == cell);
+            (cell, at.offset(aside.map_or(0., |(_, aside)| aside), 0.))
         };
         sketch.move_to(Vec2::default());
         self.draw_critters(&mut sketch, frame);
@@ -442,6 +445,7 @@ impl Scene {
         }
         done(&sketch, Material::Glowing);
         self.draw_overhead(&mut sketch, frame);
+        self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
@@ -927,13 +931,17 @@ impl Canvas<'_> {
 
     /// Штрих поверх мира в координатах кадра, без освещения и тумана.
     pub(super) fn hud_line(&mut self, from: (i32, i32), to: (i32, i32), width: f32, color: Rgba) {
-        let line = Draw::Line {
+        self.over(&Draw::Line {
             from: Vec2::new(from.0.into(), from.1.into()),
             to: Vec2::new(to.0.into(), to.1.into()),
             width,
             color,
-        };
-        self.shape(&line, (0, 0), bytes);
+        });
+    }
+
+    /// Фигура поверх мира, тоже в координатах кадра.
+    pub(super) fn over(&mut self, shape: &Draw) {
+        self.shape(shape, (0, 0), bytes);
     }
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.

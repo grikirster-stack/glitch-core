@@ -1211,13 +1211,10 @@ func _frame() -> void:
 	_world.tick_dawn_regrow()
 	_game._tick_objective(FRAME)
 	_game.voyage._process(FRAME)
-	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
-	var raid: int = _threat.last_raid_day
-	_threat.last_raid_day = _game.day_number
 	_game.scenario_mode = false   # в сценариях вентиляции в сумерках молчат
 	_threat.tick(FRAME)
 	_game.scenario_mode = true
-	_threat.last_raid_day = raid
+	root.get_node("UI").hud._note_raid()   # итог налёта помнит игра, а пишет его экран
 	_move_folk()
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
@@ -1232,6 +1229,9 @@ func _frame() -> void:
 	if _game.voyage.rocket != null:
 		_game.voyage.rocket._process(FRAME)
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
+	for p: Node2D in get_nodes_in_group("phantom"):
+		if p.is_queued_for_deletion():
+			p.free()   # налёт не дошёл: его тень исчезает в конце кадра
 
 
 ## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько

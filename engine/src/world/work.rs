@@ -1197,7 +1197,7 @@ impl GameWorld {
     }
 
     /// Сундук соседа по миру: он стоит справа от его таблички.
-    fn is_neighbors(&self, building: &Building) -> bool {
+    pub(super) fn is_neighbors(&self, building: &Building) -> bool {
         let Cell { x, y } = building.cell;
         let post = self.building_at(Cell { x: x - 1, y });
         building.permanent && post.is_some_and(|i| self.buildings[i].kind == Kind::KeeperPost)

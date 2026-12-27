@@ -243,7 +243,7 @@ impl Scene {
     }
 
     /// Где в кадре клетка с этой точкой мира. `None` — она у самого края, за ним или под вырезом.
-    fn seen_at(&self, at: Vec2) -> Option<(i32, i32)> {
+    pub(super) fn seen_at(&self, at: Vec2) -> Option<(i32, i32)> {
         let ((x, y), (left, top)) = (cell_of(at), self.corner());
         let (x, y) = (x * SIZE - left, y * SIZE - top);
         let (wide, tall) = self.shape.size;
@@ -269,6 +269,27 @@ impl Scene {
     }
 
     fn way(&self, at: Vec2) -> Option<Way> {
+        let (from, to) = (cell_of(self.world.hero.position), cell_of(at));
+        let steps = ((from.0 - to.0).abs() + (from.1 - to.1).abs()).to_string();
+        let across = text::width(&steps, 1) + if self.goal_icon().is_some() { 26 } else { 8 };
+        let (area, side) = self.sign_place(at, (across, SIGN), None)?;
+        Some(Way { area, side, steps })
+    }
+
+    /// Где стоит стрелка карточки, если она сейчас видна.
+    pub(super) fn card_way(&self) -> Option<Area> {
+        let at = self.goal().filter(|&at| self.seen_at(at).is_none())?;
+        self.way(at).map(|way| way.area)
+    }
+
+    /// Место для стрелки у края кадра в той стороне, где эта точка мира, и сама сторона. Плашек,
+    /// кнопок и занятого места `taken` стрелка не закрывает.
+    pub(super) fn sign_place(
+        &self,
+        at: Vec2,
+        (across, down): (i32, i32),
+        taken: Option<Area>,
+    ) -> Option<(Area, Vec2)> {
         let (wide, tall) = self.shape.size;
         let middle = Vec2::new((wide / 2).into(), (tall / 2).into());
         let (left, top) = self.corner();
@@ -281,27 +302,25 @@ impl Scene {
         let reach = |half: f64, part: f64| (half - f64::from(EDGE)) / part.abs().max(0.001);
         let reach = reach(middle.x(), side.x()).min(reach(middle.y(), side.y()));
         let tip = middle + side * reach;
-        let (from, to) = (cell_of(self.world.hero.position), cell_of(at));
-        let steps = ((from.0 - to.0).abs() + (from.1 - to.1).abs()).to_string();
-        let across = text::width(&steps, 1) + if self.goal_icon().is_some() { 26 } else { 8 };
         let [low_x, low_y, high_x, high_y] = self.shape.insets;
         let fit = |at: f64, size: i32, low: i32, high: i32| {
             (at.round() as i32 - size / 2).clamp(low + 4, high - 4 - size)
         };
         let area = [
             fit(tip.x(), across, low_x, wide - high_x),
-            fit(tip.y(), SIGN, low_y, tall - high_y),
+            fit(tip.y(), down, low_y, tall - high_y),
             across,
-            SIGN,
+            down,
         ];
-        let panels = self.panels();
+        let mut panels = self.panels();
+        panels.extend(taken);
         let busy = |area: Area| {
             let near = grow(area, 2);
             let clear = !panels.iter().any(|&panel| crosses(near, panel));
             !clear || self.by_touch() && !self.pad.leaves(near, |key| self.has_key(key))
         };
         let area = settle(area, side, self.shape.insets, self.shape.size, busy);
-        Some(Way { area, side, steps })
+        Some((area, side))
     }
 
     fn goal_icon(&self) -> Option<Item> {
