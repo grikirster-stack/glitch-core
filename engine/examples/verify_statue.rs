@@ -27,7 +27,7 @@ fn main() {
     let seed = data.get("seed").unwrap().as_int().unwrap();
     let mut world = GameWorld::new(seed, Biome::Meadow, PLAYER);
     world.sower.nick = data.text("nick", "").into();
-    world.statue_look = u16::try_from(data.int("look", -1)).unwrap();
+    world.statue_look = Some(u16::try_from(data.int("look", -1)).unwrap());
     world.bag = Inventory::new(6);
     let purse = Purse {
         fish: Some(0),
@@ -69,7 +69,7 @@ fn main() {
                 assert_eq!(placed, expected, "{title}");
             }
             ("wallet", [Int(fish)]) => world.purse.fish = Some(*fish),
-            ("wear", [Int(look)]) => world.statue_look = u16::try_from(*look).unwrap(),
+            ("wear", [Int(look)]) => world.statue_look = Some(u16::try_from(*look).unwrap()),
             ("tick", [Float(dt)]) => world.tick_statues(*dt),
             ("use", []) => {
                 let target = Target {

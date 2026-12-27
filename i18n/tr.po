@@ -10272,6 +10272,7 @@ msgid "{kitten} хочет домой — {owner} ждёт его у своег�
 msgstr "{kitten} eve gitmek istiyor — {owner} onu evinin önünde bekliyor"
 
 #: scripts/entities/kitten.gd
+#: scripts/ui/meeting_place.gd
 msgid "Котёнок"
 msgstr "Yavru kedi"
 
@@ -16289,6 +16290,10 @@ msgid "К карте"
 msgstr "Haritaya"
 
 #: scripts/ui/answer_sky.gd
+msgid "Лететь"
+msgstr "Uç"
+
+#: scripts/ui/answer_sky.gd
 msgid "Ответить"
 msgstr "Yanıtla"
 
@@ -21898,6 +21903,85 @@ msgstr "▶  Oyna: bölüm %d"
 #: scripts/ui/main_menu.gd
 msgid "▶  Новый мир"
 msgstr "▶  Yeni dünya"
+
+#: scripts/ui/meeting_place.gd
+msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
+msgstr "Koruyu görüyorum! Yedi minik ışık… Aa, kuyrukları var!"
+
+#: scripts/ui/meeting_place.gd
+msgid "К грядке"
+msgstr "Tarha git"
+
+#: scripts/ui/meeting_place.gd
+msgid "К друзьям"
+msgstr "Arkadaşlara git"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Копать больше не надо. Тот, кого мы искали под землёй, сидит у грядки. И лапки все в земле!"
+msgstr "Artık kazmaya gerek yok. Yer altında aradığımız yavru tarhın yanında oturuyor. Patileri de toprak içinde!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Мне сверху всё видно. Когда ты поёшь, у Мурры во сне шевелится одно ухо."
+msgstr "Yukarıdan her şeyi görüyorum. Sen şarkı söyleyince Murra'nın uykusunda bir kulağı kıpırdıyor."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Помнишь стук из-под снега? Тук, тук, ту-у-ук! Я до сих пор так мигаю, когда жду друзей."
+msgstr "Karın altından gelen sesi hatırladın mı? Tık, tık, tı-ı-ık! Arkadaşlarımı beklerken hâlâ böyle göz kırpıyorum."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадим эту песенку? Можно ещё послушать друзей."
+msgstr "Bu şarkıyı ekelim mi? Arkadaşlarımızı biraz daha dinleyebiliriz."
+
+#: scripts/ui/meeting_place.gd
+msgid "Посадить"
+msgstr "Ek"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Приложи ухо к земле. Слышишь? Теперь у стука два сердца. Одно из них твоё."
+msgstr "Kulağını yere daya. Duyuyor musun? Şimdi o tıkırtıda iki kalp atıyor. Biri seninki."
+
+#: scripts/ui/meeting_place.gd
+msgid "Смотри, ещё семечко! Оставим его тут. Вдруг кто-то тоже ищет нас?"
+msgstr "Bak, bir tohum daha! Burada bırakalım. Ya biri de bizi arıyorsa?"
+
+#: scripts/ui/meeting_place.gd
+msgid "Спеть вместе"
+msgstr "Birlikte söyle"
+
+#: scripts/ui/meeting_place.gd
+msgid "Твоё семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Tohumun bir misafir bekliyor. Bir daha söyleyelim mi? Gölün öbür yanında iki yerin hâlâ adı yok."
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Тень снова пришла на чай. Впервые она не стала за мной повторять. Подвинула мне стул!"
+msgstr "Gölge yine çaya geldi. İlk kez beni taklit etmedi. Bana bir sandalye çekti!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Точка сбора"
+msgstr "Buluşma yeri"
+
+#: scripts/ui/meeting_place.gd
+msgid "Тук, тук, ту-у-ук… Ты тоже слышишь? На этот раз стучу не я!"
+msgstr "Tık, tık, tı-ı-ık… Sen de duyuyor musun? Bu sefer kapıyı çalan ben değilim!"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "У меня ещё есть пустая табличка. Теперь я знаю, что на ней написать. «Мы тебя ждали»."
+msgstr "Bir boş tabelam daha var. Artık ne yazacağımı biliyorum. “Seni bekliyorduk.”"
+
+#. Первая семёрка у рощи. Реплики продолжают семь писем, порядок SevenLetters.LANDS.
+#: scripts/ui/meeting_place.gd
+msgid "Шестеро моих котят учились зевать. А этот научился у тебя растить целые миры!"
+msgstr "Altı yavrum esnemeyi öğreniyordu. Bu da senden koca koca dünyalar yetiştirmeyi öğrendi!"
+
+#: scripts/ui/meeting_place.gd
+msgid "Это я стучал! Теперь давай встретим кого-нибудь ещё. Выбери у друзей песенку для ростка."
+msgstr "Tık tık yapan bendim! Hadi bir başkasıyla tanışalım. Filiz için arkadaşlarımızın şarkılarından birini seç."
 
 #: scripts/ui/neuron_panel.gd
 msgid "ВЫХОД"
