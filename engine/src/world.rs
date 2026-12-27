@@ -8,6 +8,7 @@
 mod aim;
 mod away;
 mod bag;
+mod ball;
 mod birds;
 mod blast;
 mod building;
@@ -83,6 +84,7 @@ pub mod worm;
 pub use aim::{Aim, Goal};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
+pub use ball::{Ball, Balls, Score};
 pub use birds::{Bird, Flight};
 pub(crate) use blast::blast_depth;
 pub use blast::{arrival, Charge, Flung, Haven, Scenery, Shore, Tally, WAVE};
@@ -441,6 +443,8 @@ pub struct GameWorld {
     /// Склянки в полёте и номер последней.
     pub flasks: Vec<Flask>,
     thrown: u32,
+    /// Мячики, с которыми здесь играют. В файл они идут вещами на земле.
+    pub balls: Balls,
     gossip: Gossip,
     /// Ночные птицы. В файл их тоже не пишут.
     pub birds: Vec<Bird>,
@@ -794,6 +798,7 @@ impl GameWorld {
             stars: Vec::new(),
             squad: Squad::default(),
             flasks: Vec::new(),
+            balls: Balls::default(),
             thrown: 0,
             gossip: Gossip::default(),
             birds: Vec::new(),
@@ -955,8 +960,8 @@ impl GameWorld {
     }
 
     /// Шаг игры вместе с игроками: едут гондолы, котики по очереди идут и работают лапами, вещи падают
-    /// и летят к ним, ходят тени, птицы и ниндзя, потом живёт мир. В Godot это тоже две половины
-    /// кадра — физика и всё остальное. `inputs` — что сделал каждый, по местам.
+    /// и летят к ним, ходят тени, птицы и ниндзя, скачут мячики, потом живёт мир. В Godot это тоже две
+    /// половины кадра — физика и всё остальное. `inputs` — что сделал каждый, по местам.
     pub fn play_turn(&mut self, inputs: &[Input]) {
         self.play_step(inputs, false);
     }
@@ -979,16 +984,28 @@ impl GameWorld {
             flasks: self.flasks.len(),
             splash: !self.splash.is_idle(),
         };
+        let balls = self.balls.born;
         self.run_cabins();
+        self.watch_goals();
         for who in 0..self.players() {
             self.pass_turn(who);
             self.act(inputs.get(who).copied().unwrap_or_default(), editing);
         }
         self.share_turn();
-        self.move_things(lying, sacks, editing);
+        self.offstage(editing, |world| world.move_things(lying, sacks));
         self.move_foes(flying);
+        self.offstage(editing, |world| world.move_balls(balls));
         self.live(editing);
         self.wait_home();
+    }
+
+    /// Пока котик рисует мир, на карте его нет. Вещи теряют его из виду, как при входе в дом: иначе уже
+    /// притянутые улетели бы за ним за верхнюю границу. Мячик его не задевает, и соседи не зовут играть.
+    fn offstage(&mut self, editing: bool, act: impl FnOnce(&mut Self)) {
+        let indoors = self.hero.indoors;
+        self.hero.indoors |= editing;
+        act(self);
+        self.hero.indoors = indoors;
     }
 
     /// Ход котика, которому достались поля мира.
@@ -1020,12 +1037,8 @@ impl GameWorld {
 
     /// Вещи падают и летят к котикам. Двигаются только первые `lying` вещей и `sacks` мешков, остальное
     /// выпало на этом шаге.
-    fn move_things(&mut self, lying: usize, sacks: usize, editing: bool) {
+    fn move_things(&mut self, lying: usize, sacks: usize) {
         let fresh = self.drops.list.split_off(lying);
-        // Пока героя нет на карте, вещи теряют его из виду, как при входе в дом.
-        // Иначе уже притянутые улетят за ним за верхнюю границу.
-        let indoors = self.hero.indoors;
-        self.hero.indoors |= editing;
         let Self {
             drops,
             catalog,
@@ -1050,7 +1063,6 @@ impl GameWorld {
             world.find_sky_note();
         });
         self.step_loot(sacks);
-        self.hero.indoors = indoors;
         self.each_cat(|world| {
             world.count_feathers();
             world.hear_loot();
@@ -1126,7 +1138,7 @@ impl GameWorld {
     }
 
     /// Лапы нажали на постройку, которая крутится, или держат то, что применяет не их клетка: постройку,
-    /// семечко, зелье, звёздочку или склянку.
+    /// семечко, зелье, звёздочку, склянку или мячик.
     fn use_held(&mut self, input: Input) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
@@ -1147,6 +1159,10 @@ impl GameWorld {
                         }
                         Use::Throw(Throw::Flask) => {
                             self.throw_flask(input);
+                            return Ok(());
+                        }
+                        Use::Throw(Throw::Ball) => {
+                            self.throw_ball(input);
                             return Ok(());
                         }
                         Use::Wave(_) => {
@@ -1286,7 +1302,7 @@ impl GameWorld {
         self.hold_signal();
         self.tend_voyage();
         self.watch_night();
-        self.move_folk();
+        self.offstage(editing, Self::move_folk);
         self.move_neighbour();
         self.tend_plants();
         self.regrow_ores();

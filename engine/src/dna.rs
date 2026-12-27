@@ -6,6 +6,7 @@ mod appearance;
 pub use appearance::{
     bark, bloom, bloom_density, color, crown_scale, holes, leaf, lean_px, petals, PALETTE,
 };
+pub(crate) use appearance::{thread, tones};
 
 use crate::{hash, math::round, rng::Rng};
 

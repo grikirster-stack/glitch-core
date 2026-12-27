@@ -5,7 +5,7 @@ mod glitch;
 mod statue;
 
 use super::{
-    crew,
+    balls, crew,
     indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
@@ -579,6 +579,7 @@ impl Scene {
                 &self.gallery.album,
                 &mut screens,
             );
+            balls::draw_score(&mut sketch, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }
@@ -647,6 +648,7 @@ impl Scene {
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
         self.draw_flasks(&mut sketch, frame);
+        self.draw_balls(&mut sketch, frame);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_birds(&mut sketch, frame);

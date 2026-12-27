@@ -17,14 +17,14 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Item, Machine, Place, Throw,
+        Item, Machine, Place,
     },
     hero::MAX_AIR,
     inventory::Stack,
     math::Vec2,
     night::Shadow,
     paws,
-    world::{Deed, Omen, Pace, Phantom, Target},
+    world::{Deed, Denial, Omen, Pace, Phantom, Target},
     worldgen::{Cell, PlantKind},
 };
 
@@ -192,8 +192,9 @@ impl Scene {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
             (None, None) => {
-                let words = self.plant_words().or_else(|| self.grave_words());
+                let words = self.take_ball_words().or_else(|| self.plant_words());
                 let words = words
+                    .or_else(|| self.grave_words())
                     .or_else(|| self.terminal_words())
                     .or_else(|| self.bell_words());
                 words.map(|words| vec![words])
@@ -209,7 +210,8 @@ impl Scene {
                 // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);
-                let held = || self.throw_words().or_else(|| self.plumage_words());
+                let held = || self.throw_words().or_else(|| self.throw_ball_words());
+                let held = || held().or_else(|| self.plumage_words());
                 let held = || held().or_else(|| self.bucket_words());
                 if let Some(words) = climb.or_else(held) {
                     return hint(words);
@@ -520,9 +522,13 @@ impl Scene {
             add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
-            let statue = self.pointed().and_then(|i| world.statue(i));
-            if let (mur_glitch_core::world::Denial::Foreign, Some(s)) = (why, statue) {
+            let pointed = self.pointed();
+            let statue = pointed.and_then(|i| world.statue(i));
+            let is_hoop = pointed.is_some_and(|i| world.buildings[i].kind == Machine::Hoop);
+            if let (Denial::Foreign, Some(s)) = (why, statue) {
                 add(format!("Это памятник котика {}", s.name()));
+            } else if is_hoop && why == Denial::Cramped {
+                add(words::balls::STUCK.into());
             } else {
                 add(words::denial(why, world.bag.selected_stack().item));
             }
@@ -572,7 +578,7 @@ impl Scene {
                         Place::Bucket(_)
                             | Place::Gondola
                             | Place::Machine(_)
-                            | Place::Throw(Throw::Star | Throw::Flask)
+                            | Place::Throw(_)
                             | Place::Wave(_)
                     );
                     let works = works || item == Item::CURE_CANDY;
@@ -698,6 +704,10 @@ impl Scene {
         let place = if target.deed == Deed::Neighbour {
             let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
+        } else if let Some(ball) = self.near_ball() {
+            // Мячик катится, и буква едет над ним.
+            let at = self.world.balls.list[ball].position.rounded();
+            (at.x as i32 - SIZE / 2 - left, at.y as i32 - 24 - top)
         } else if let Some(npc) = self.companion() {
             // Над головой у жителя имя и метка, буква встаёт под лапками.
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
@@ -720,7 +730,7 @@ impl Scene {
         let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
-        if !matches!(deed, Deed::Talk | Deed::Neighbour) {
+        if !matches!(deed, Deed::Talk | Deed::Neighbour | Deed::Ball) {
             let y = cell.y - i32::from(deed == Deed::Pick);
             let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
             if deed == Deed::Open && !self.has_window() {

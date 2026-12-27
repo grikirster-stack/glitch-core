@@ -111,6 +111,15 @@ impl GameWorld {
             file.set_or_drop("bird_splash", self.save_splash_on(drop.number()));
             file
         });
+        // Мячик ложится вещью туда же, где скакал: подобрал — и бросай снова.
+        let balls = self.balls.list.iter().map(|ball| {
+            let mut drop = Drop::new(Stack::new(ball.item(), 1), ball.position);
+            (drop.keeps, drop.delay) = (true, 0.0);
+            let mut file = save_drop(&drop);
+            file.set_or_drop("bird_splash", self.save_splash_on_ball(ball.number));
+            file
+        });
+        let items = items.chain(balls);
         tree.set("items", list(items));
         let section = |key| self.rest.get(key).cloned().unwrap_or(Variant::Nil);
         tree.set("world", self.save_land(section("world")));

@@ -266,4 +266,12 @@ impl Hero {
         }
         self.rider.left_snow.then_some(gear)
     }
+
+    /// Зелье сменило лапы посреди шага: пингвин на снегу тут же ложится на пузо, а кто им быть перестал —
+    /// встаёт. Чем кончился прыжок со снега, решит конец шага.
+    pub(crate) fn remount(&mut self, space: &Space, gear: Option<Item>) {
+        let left_snow = self.rider.left_snow;
+        self.gear = self.mount(space, gear);
+        self.rider.left_snow |= left_snow;
+    }
 }
