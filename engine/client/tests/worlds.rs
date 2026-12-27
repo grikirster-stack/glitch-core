@@ -209,13 +209,15 @@ fn workshop_slot_opens_a_godot_world_then_keeps_using_its_local_copy() {
     let old = "save_s_Мастерская_1.sav";
     write(&folder, old, &original, 5);
     let copy = dir.join("worlds/s_Мастерская_1.mgw");
-    for mode in [1, 2] {
+    // Свежий редактор останавливает часы днём. После ночи включаем ход часов.
+    for mode in [3, 0] {
         let mut app = App::open(&dir).unwrap().with_saves(saves.clone());
         press(&mut app, Action::Atlas);
         press(&mut app, Action::WorkshopClock);
         press(&mut app, Action::Enter);
         assert!(app.summary().starts_with("world="));
         assert!(copy.is_file());
+        assert!(app.editing());
         press(&mut app, Action::WorkshopClock);
         press(&mut app, Action::Atlas);
         let saved = decode(&fs::read(&copy).unwrap()).unwrap();
@@ -234,13 +236,14 @@ fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
     let original = godot_workshop();
     write(&folder, "save_s_Часы.sav", &original, 5);
 
-    // Сначала открывается слот Godot, после перезапуска первой идёт его копия с утром.
+    // Сначала открывается слот Godot, после перезапуска первой идёт его копия с ночью.
     let copy = dir.join("worlds").join("s_Часы.mgw");
-    for (mode, time) in [(1, 0.10), (2, 0.42)] {
+    for mode in [3, 0] {
         let mut app = App::open(&dir).unwrap().with_saves(saves.clone());
         press(&mut app, Action::Atlas);
         press(&mut app, Action::Enter);
         assert!(app.summary().starts_with("world="));
+        assert!(app.editing());
         press(&mut app, Action::WorkshopClock);
         press(&mut app, Action::Atlas);
 
@@ -248,7 +251,7 @@ fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
         assert!(saved.summary().creative);
         let game = saved.data.get("game").unwrap();
         assert_eq!(game.int("clock_mode", -1), mode);
-        assert_eq!(game.float("time_of_day", -1.0), time);
+        assert_eq!(game.float("time_of_day", -1.0), 0.85);
         assert!(fs::read(folder.join("save_s_Часы.sav")).unwrap() == original);
     }
     fs::remove_dir_all(dir).unwrap();

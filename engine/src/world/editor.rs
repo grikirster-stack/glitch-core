@@ -1,5 +1,5 @@
 //! Прогулка котиком и возврат в редактор карты (MapEditor, Player.set_editing).
-use super::{inside, GameWorld, Input};
+use super::{cell, inside, point, Cell, GameWorld, Input};
 use crate::{
     body::{cell_of, center, Walker, TILE},
     catalog::Slope,
@@ -12,6 +12,42 @@ use crate::{
 const GHOST_Y: f64 = -480.;
 
 impl GameWorld {
+    /// Метка хранится отдельно от блоков, поэтому не мешает проходу.
+    pub fn start_cell(&self) -> Option<Cell> {
+        self.rest.get("world")?.get("start_cell").and_then(cell)
+    }
+
+    /// В старых мирах без метки исходная точка записана только в spawn_point.
+    pub fn camp_spawn(&self) -> Vec2 {
+        self.rest
+            .get("world")
+            .and_then(|w| point(w, "camp_spawn"))
+            .unwrap_or(self.spawn)
+    }
+
+    /// Game._stand_free проверяет тело целиком. Под лапами нужна
+    /// полноценная опора, без ската и полублока.
+    pub fn start_fits(&self, at: Cell) -> bool {
+        if inside(at.x.into(), at.y.into()).is_none() || self.building_at(at).is_some() {
+            return false;
+        }
+        let space = self.space();
+        let floor = space.def(at.x, at.y + 1);
+        floor.solid
+            && floor.slope == Slope::Full
+            && !space.blocked(Walker::Thing, standing(at), SIZE)
+    }
+
+    /// При отмене флаг возвращается и тогда, когда вокруг уже появился блок.
+    pub(crate) fn set_start(&mut self, at: Option<Cell>) {
+        let camp = self.camp_spawn();
+        let mut world = self.rest.take("world");
+        world.set("camp_spawn", camp);
+        world.set("start_cell", at.unwrap_or(Cell { x: -1, y: -1 }));
+        self.rest.set("world", world);
+        self.spawn = at.map(standing).unwrap_or(camp);
+    }
+
     /// Как MapEditor.stand_near: первое кольцо с полом, шаг по высоте стоит двух
     /// по горизонтали. Если пола нет, годится первая свободная клетка, даже в воде.
     pub fn stand_near(&self, point: Vec2) -> Vec2 {
@@ -28,7 +64,7 @@ impl GameWorld {
                     let Some(cell) = inside(i64::from(cx) + i64::from(dx), y) else {
                         continue;
                     };
-                    let at = center((cell.x, cell.y)).offset(0., -4.);
+                    let at = standing(cell);
                     if self.building_at(cell).is_some() || space.blocked(Walker::Thing, at, SIZE) {
                         continue;
                     }
@@ -106,4 +142,8 @@ impl GameWorld {
         self.lift = None;
         self.plight = None;
     }
+}
+
+fn standing(c: Cell) -> Vec2 {
+    center((c.x, c.y)).offset(0., -4.)
 }
