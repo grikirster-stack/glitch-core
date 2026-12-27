@@ -15,7 +15,7 @@ mod ski;
 mod sky;
 mod vents;
 mod village;
-mod volcano;
+pub(crate) mod volcano;
 mod way;
 pub(crate) mod yard;
 

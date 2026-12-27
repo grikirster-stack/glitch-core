@@ -3,7 +3,7 @@
 
 use super::GameWorld;
 use crate::{
-    catalog::balance::{MURO_FISH, RAID_FISH},
+    catalog::balance::{MURO_FISH, RAID_FISH, VOLCANO_FISH},
     godot::{Dictionary, Variant},
     state::State,
     worldgen::Cell,
@@ -276,6 +276,12 @@ impl GameWorld {
     pub(super) fn pay_skeleton(&mut self) {
         let key = format!("muro_{}_{}", self.run(), super::work::SELF);
         self.purse.credit(key, 1, MURO_FISH);
+    }
+
+    /// Расписка переживает откат мира к записи до первого подъёма.
+    pub(super) fn pay_volcano(&mut self) {
+        let key = format!("volcano_{}_{}", self.run(), super::work::SELF);
+        self.purse.credit(key, 1, VOLCANO_FISH);
     }
 }
 

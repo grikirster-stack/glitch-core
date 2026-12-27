@@ -218,6 +218,22 @@ impl Sparks {
         }
     }
 
+    /// Брызги от удара (WorldFx.spawn_burst). Положение и скорость случайны
+    /// только у зрителя, на траектории других камней это не сказывается.
+    fn burst(&mut self, at: Vec2, color: Rgba, velocity: Vec2) {
+        for _ in 0..5 {
+            let mut dice = |from, to| self.dice.between(from, to);
+            let chip = Chip {
+                at: at.offset(dice(-4., 4.), dice(-1.5, 1.5)),
+                speed: velocity.offset(dice(-55., 55.), dice(-40., 20.)),
+                left: dice(0.2, 0.42),
+                size: dice(1.5, 2.5),
+                color,
+            };
+            push(&mut self.chips, CHIPS, chip);
+        }
+    }
+
     /// Кольцо, которое разбегается из точки.
     pub fn ring(&mut self, at: Vec2, color: Rgba) {
         let ring = Mark {
@@ -386,6 +402,18 @@ impl Sparks {
             if let Potion::Smelled(form, cell) = *potion {
                 self.chip(cell, scent(form));
             }
+        }
+        for &at in &world.eruption.impacts {
+            self.burst(
+                at.offset(0., -6.),
+                Rgba::opaque(0xFF8A34),
+                Vec2::new(0., -60.),
+            );
+            self.burst(
+                at.offset(0., -4.),
+                Rgba::opaque(0x5A4A50),
+                Vec2::new(0., -30.),
+            );
         }
         for event in &world.paws.events {
             if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event

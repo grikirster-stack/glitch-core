@@ -833,6 +833,9 @@ impl Scene {
     fn feel(&mut self, hp: f64) {
         self.flash = (self.flash - 2. * STEP).max(0.);
         self.shake = (self.shake - STEP).max(0.);
+        if !self.less_glitch && self.world.room().is_none() {
+            self.shake = self.shake.max(SHAKE * self.world.eruption.quake);
+        }
         self.bitten = (self.bitten - STEP).max(0.);
         let hero = &self.world.hero;
         if hero.hp < hp {
