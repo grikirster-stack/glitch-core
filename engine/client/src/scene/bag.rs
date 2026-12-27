@@ -572,20 +572,30 @@ impl Scene {
         self.discover(bag.seen);
     }
 
-    /// Дописать в список и назвать рецепты, которые открыли вещи не из `seen`.
+    /// Рассказать о вещах не из `seen`: что это и зачем, а потом — какие рецепты они открыли.
+    /// Рецепты сразу встают в список.
     pub(super) fn discover(&mut self, seen: ItemSet) {
-        let world = &self.world;
+        let (world, catalog) = (&self.world, &self.world.catalog);
         let known = world.known();
         if known.seen == seen || world.is_workshop() {
             return;
         }
         if self.window.open {
-            self.window.book.refresh(&world.catalog, &known);
+            self.window.book.refresh(catalog, &known);
         }
         let fresh = known.seen.iter().filter(|&item| !seen.contains(item));
-        let opened = fresh.flat_map(|item| world.catalog.opened_by(item, &known));
-        if let Some(names) = world.unlock_names(opened) {
-            self.announce(format!("Теперь можно сделать: {names}"));
+        let fresh: Vec<Item> = fresh.collect();
+        // Шкатулка тут же открывается и говорит сама.
+        let new = fresh.iter().filter(|&&item| item != Item::BLACK_BOX);
+        let new = new.map(|&item| catalog.first_line(item));
+        let mut news: Vec<String> = new.filter(|line| !line.is_empty()).collect();
+        let opened = fresh
+            .iter()
+            .flat_map(|&item| catalog.opened_by(item, &known));
+        let names = world.unlock_names(opened);
+        news.extend(names.map(|names| format!("Теперь можно сделать: {names}")));
+        for line in news {
+            self.announce(line);
         }
     }
 

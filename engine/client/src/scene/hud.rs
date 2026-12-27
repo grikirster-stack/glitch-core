@@ -722,11 +722,26 @@ impl Scene {
         }
     }
 
-    pub(super) fn draw_icon(&self, canvas: &mut Canvas, item: Item, (x, y): (i32, i32), size: i32) {
+    pub(super) fn draw_icon(&self, canvas: &mut Canvas, item: Item, at: (i32, i32), size: i32) {
+        self.draw_thing(canvas, item, at, size, None);
+    }
+
+    /// Значок вещи, а с цветом — только её силуэт.
+    pub(super) fn draw_thing(
+        &self,
+        canvas: &mut Canvas,
+        item: Item,
+        (x, y): (i32, i32),
+        size: i32,
+        shade: Option<u32>,
+    ) {
         let to = Rect::new(x as f32, y as f32, size as f32, size as f32);
         let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
         let icon = self.gallery.album.icon(item);
-        canvas.picture(icon, to, whole, [255; 4], (0, 0));
+        match shade {
+            Some(color) => canvas.silhouette(icon, to, whole, color),
+            None => canvas.picture(icon, to, whole, [255; 4], (0, 0)),
+        }
     }
 
     /// Значок вещи и сколько её.

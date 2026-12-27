@@ -3,7 +3,7 @@
 //! scripts/autoload/lore.gd и scripts/core/seven_letters.gd, тексты — в [`pages`](super::pages).
 
 use super::{pages, pick_seven, Cat, Lore, ROLES, SALT};
-use crate::{rng::Rng, world::work::words::plural};
+use crate::{rng::Rng, words::capital, world::work::words::plural};
 use alloc::{format, string::String, vec::Vec};
 
 /// Терминалов лагеря: первые главы читают там, остальные — в мастерских.
@@ -129,12 +129,6 @@ impl Voice<'_> {
             other => format!("{{{other}}}"),
         }
     }
-}
-
-fn capital(word: &str) -> String {
-    let mut letters = word.chars();
-    let first = letters.next().into_iter().flat_map(char::to_uppercase);
-    first.chain(letters).collect()
 }
 
 impl Lore {

@@ -5,6 +5,7 @@
 #[allow(clippy::approx_constant)]
 #[rustfmt::skip]
 pub mod balance;
+mod guide;
 #[rustfmt::skip]
 mod ids;
 #[rustfmt::skip]
@@ -16,7 +17,7 @@ mod tables;
 pub use ids::Machine;
 
 use crate::terrain::Biome;
-use alloc::{format, string::String, vec::Vec};
+use alloc::{string::String, vec::Vec};
 
 /// Клетка мира. Номер из IDs.T лежит в массиве мира и в сохранении.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -265,6 +266,10 @@ pub struct Note {
     pub source: &'static str,
     /// Где искать руду.
     vein: &'static str,
+    /// Что откроет рецепт, если одного сырья мало.
+    hint: &'static str,
+    /// Как пользоваться, по шагам.
+    pub steps: &'static [&'static str],
 }
 
 /// Множество предметов — находки героя, чертежи команды.
@@ -466,50 +471,6 @@ impl Catalog {
         own.clone().find(open).or_else(|| own.next_back())
     }
 
-    /// Одна строка о том, как добыть вещь: повелительно и со строчной буквы. Пусто — сказать
-    /// нечего (`ItemNotes.how_to_get`).
-    pub fn how_to_get(&self, item: Item, known: &Known) -> String {
-        if let Some(recipe) = self.recipe_of(item, known) {
-            if !known.has_blueprint(item) {
-                return "нужен чертёж: чертежи дают терминалы".into();
-            }
-            let inputs = recipe.inputs().iter().map(|&(input, count)| {
-                let name = self.item_name(input).to_lowercase();
-                match count {
-                    1 => name,
-                    _ => format!("{name} ×{count}"),
-                }
-            });
-            return format!("сделай лапками: {}", inputs.collect::<Vec<_>>().join(", "));
-        }
-        let Note { source, vein, .. } = *item.note();
-        let blocks = self.dug_from(item);
-        if !vein.is_empty() || blocks.is_empty() {
-            return [vein, source][usize::from(vein.is_empty())].into();
-        }
-        format!("копай: {}", blocks.join(", ").to_lowercase())
-    }
-
-    /// Из каких блоков вещь выкапывают. Блок, который ставят ею же, не в счёт.
-    fn dug_from(&self, item: Item) -> Vec<&'static str> {
-        let mut names = Vec::new();
-        for tile in (1..Tile::COUNT as u8).map(Tile) {
-            let block = match tile {
-                Tile::DOOR_OPEN => Tile::DOOR,
-                Tile::LIGHT_DOOR_OPEN => Tile::LIGHT_DOOR,
-                _ => tile,
-            };
-            let placed = self.item(item).place == Place::Tile(block);
-            let known = !placed || notes::NATURAL_TILES.contains(&block);
-            let name = self.tile(tile).name;
-            let fresh = !notes::OLD_TILES.contains(&tile) && !names.contains(&name);
-            if self.drop(tile) == item && known && fresh {
-                names.push(name);
-            }
-        }
-        names
-    }
-
     /// Виден ли рецепт герою (DB.recipe_unlocked).
     pub fn unlocked(&self, recipe: &Recipe, known: &Known) -> bool {
         let seen = |item| known.seen.contains(item);
@@ -637,12 +598,6 @@ impl Item {
 
     pub fn is_potion(self) -> bool {
         self.flask().is_some()
-    }
-
-    /// Что рассказать об этом предмете.
-    pub fn note(self) -> &'static Note {
-        let known = notes::NOTES.get(usize::from(self.0));
-        known.unwrap_or(&notes::NOTES[0])
     }
 }
 
