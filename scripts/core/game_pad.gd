@@ -293,8 +293,9 @@ static func mute_held() -> void:
 		mute(b)
 
 
-## Точка прицела в мире для котика в точке from, смотрящего в facing (±1).
-static func aim(from: Vector2, facing: int) -> Vector2:
+## Точка прицела в мире для котика в точке from, смотрящего в facing (±1). far — куда достаёт стик до упора:
+## обычно это край досягаемости, а голоса над лапой в озере висят шире (StarEcho.pad_far).
+static func aim(from: Vector2, facing: int, far: float = AIM_FAR) -> Vector2:
 	var s: Vector2 = right_stick()
 	var point: Vector2
 	var dir: Vector2
@@ -304,7 +305,7 @@ static func aim(from: Vector2, facing: int) -> Vector2:
 	else:
 		var tilt: float = clampf((s.length() - DEAD) / (1.0 - DEAD), 0.0, 1.0)
 		dir = s.normalized()
-		point = from + dir * lerpf(AIM_NEAR, AIM_FAR, tilt)
+		point = from + dir * lerpf(AIM_NEAR, far, tilt)
 	if mouse(MOUSE_BUTTON_LEFT):
 		var foe: Vector2 = _assist(from, dir)
 		if foe.is_finite():
