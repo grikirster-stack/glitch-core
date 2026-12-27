@@ -67,7 +67,7 @@ pub fn check(system: &str, extra: Extra) {
         for (second, expected) in seconds.iter().enumerate() {
             if second % 5 == 2 {
                 // Дальше живёт мир из снимка, и разницы никто не заметит.
-                world = GameWorld::from_snapshot(&world.snapshot()).expect("снимок читается");
+                assert!(world.renew(&world.snapshot()), "снимок не читается");
             }
             world.said.clear();
             for order in expected.list("orders") {

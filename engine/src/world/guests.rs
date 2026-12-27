@@ -137,15 +137,19 @@ impl GameWorld {
         (!players.is_empty()).then(|| Variant::Dictionary(Dictionary(players)))
     }
 
-    /// Хроника помнит, кто тут играл. Кто заглянул на минутку, не в счёт.
+    /// Хроника то и дело смотрит, кто играет.
     pub(super) fn note_guests(&mut self) {
+        if self.is_open_to_friends() && self.chronicle.looks() {
+            self.meet_guests();
+        }
+    }
+
+    /// Кто сейчас играет, тот гость этой смены. Кто заглянул на минутку, не в счёт.
+    pub(super) fn meet_guests(&mut self) {
         if !self.is_open_to_friends() {
             return;
         }
-        let Some(now) = self.chronicle.look() else {
-            return;
-        };
-        let day = self.clock.day;
+        let (day, now) = (self.clock.day, self.chronicle.watched());
         self.each_cat(|world| {
             let since = *world.since.get_or_insert(now);
             if now - since >= STAYS {

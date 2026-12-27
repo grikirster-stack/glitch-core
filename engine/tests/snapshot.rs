@@ -68,13 +68,19 @@ fn a_guest_joins_at_night_and_lives_the_same_life() {
 
 #[test]
 fn torn_bytes_do_not_open() {
-    let world = night(4242, Biome::Meadow);
+    let mut world = night(4242, Biome::Meadow);
     let bytes = world.snapshot();
     for size in [0, 1, 1000, bytes.len() / 2, bytes.len() - 1] {
         assert!(GameWorld::from_snapshot(&bytes[..size]).is_none(), "{size}");
     }
     let longer = [&bytes[..], &[0]].concat();
     assert!(GameWorld::from_snapshot(&longer).is_none());
+
+    // Мир, который уже идёт, рваный снимок не портит, а целый возвращает его назад.
+    live(&mut world, 0..60);
+    let later = world.digest();
+    assert!(!world.renew(&bytes[..1000]) && world.digest() == later);
+    assert!(world.renew(&bytes) && world.snapshot() == bytes);
 }
 
 #[test]
