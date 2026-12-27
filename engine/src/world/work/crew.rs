@@ -2,15 +2,15 @@
 //! делать нечего, и как нанимается расколдованный котик.
 
 use super::{
-    walk, words, Cell, Duty, GameWorld, Household, Variant, Worker, Workplace, NAMES, SELF,
+    school::Tip, walk, words, Cell, Duty, GameWorld, Household, Variant, Worker, Workplace, NAMES,
+    SELF,
 };
 use crate::{
     body::{cell_of, center, TILE},
     catalog::{
         balance::{
-            WORKERS_PER_HERO, WORKERS_PER_WORLD, WORKER_FAIR_WAIT, WORKER_HIRE_CELLS, WORKER_PAY,
-            WORKER_SKILL_PRICE, WORKER_SWITCH_CELLS, WORKER_WALK_WEIGHT, WORKER_WATCH,
-            YARD_FEAST_PRICE,
+            WORKERS_PER_HERO, WORKERS_PER_WORLD, WORKER_FAIR_WAIT, WORKER_HIRE_CELLS,
+            WORKER_SWITCH_CELLS, WORKER_WALK_WEIGHT, WORKER_WATCH,
         },
         Machine as Kind,
     },
@@ -21,8 +21,6 @@ use crate::{
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
-/// Сколько раз за игру напомнить, что рыбок хватает на учёбу и на праздник двора.
-const TIPS: u8 = 3;
 /// Не дальше этого места от себя работник не ищет: важнее нехватки дела только расстояние.
 const NO_WORK: i32 = 1000;
 
@@ -38,28 +36,11 @@ pub struct Crew {
     pub(super) taught_stall: bool,
     pub(super) taught_wait: bool,
     pub(super) taught_till: bool,
-    school: Tip,
-    feast: Tip,
+    /// Напоминания об учёбе и о празднике двора.
+    pub(super) school: Tip,
+    pub(super) feast: Tip,
     /// Сколько котиков расколдовано за эту игру.
     pub freed: i64,
-}
-
-/// Напоминание: сколько раз прозвучало и в какую смену в последний раз.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Tip {
-    said: u8,
-    day: Option<i64>,
-}
-
-impl Tip {
-    fn is_over(&self, day: i64) -> bool {
-        self.said >= TIPS || self.day == Some(day)
-    }
-
-    fn say(&mut self, day: i64) {
-        self.said += 1;
-        self.day = Some(day);
-    }
 }
 
 impl Crew {
@@ -509,7 +490,7 @@ impl GameWorld {
     }
 
     /// Сколько работников можно держать: четверых и по одному за каждую звезду прилавка со второй.
-    fn staff_limit(&self) -> usize {
+    pub(super) fn staff_limit(&self) -> usize {
         WORKERS_PER_HERO as usize + self.stall_stars(SELF).saturating_sub(1)
     }
 
@@ -544,58 +525,8 @@ impl GameWorld {
         }
     }
 
-    // ------------------------------------------------------------------ УЧЁБА И ПРАЗДНИК
-
-    /// Рыбок на рассвете: по одной каждому работнику хозяина, и сторожам тоже.
-    fn wages(&self, owner: Option<i64>) -> i32 {
-        let hired =
-            |(_, place): &(usize, &Workplace)| place.worker.is_some() && place.owner == owner;
-        self.places().filter(hired).count() as i32 * WORKER_PAY
-    }
-
-    /// Работник взял рыбку, а в копилках ещё много: сказать хозяину, на что их потратить.
-    pub(super) fn tip_school(&mut self, i: usize) {
-        let owner = self.place(i).owner;
-        if owner != Some(SELF) {
-            return;
-        }
-        let day = self.clock.day;
-        let ours = self.places().filter(|(_, place)| place.owner == owner);
-        let ours: Vec<_> = ours
-            .filter_map(|(i, place)| Some((i, place.worker?)))
-            .collect();
-        let have = self.treasury(owner);
-        let spare = self.wages(owner) * 3;
-        let taught = ours.iter().any(|(_, worker)| worker.stars > 0);
-        let pupil = |&(i, worker): &(usize, Worker)| !worker.is_master() && self.joins_pool(i);
-        let ready = ours.iter().any(pupil);
-        if taught {
-            if self.crew.feast.is_over(day)
-                || self.feasts(SELF) > 0
-                || have < YARD_FEAST_PRICE + spare
-            {
-                return;
-            }
-            self.crew.feast.say(day);
-            self.said.push(format!(
-                "В копилках накопилось рыбок: {have}. Устрой праздник двора — журнал, вкладка \
-                 «Хозяйство»."
-            ));
-        } else if ready && !self.crew.school.is_over(day) && have >= WORKER_SKILL_PRICE[0] + spare {
-            self.crew.school.say(day);
-            self.said.push(format!(
-                "В копилках накопилось рыбок: {have}. Научи работника — журнал, вкладка \
-                 «Хозяйство»."
-            ));
-        }
-    }
-
     /// Сколько звёзд у прилавка хозяина. Нет хозяйства — одна.
     pub fn stall_stars(&self, owner: i64) -> usize {
         self.household(owner).map_or(1, Household::stars)
-    }
-
-    fn feasts(&self, owner: i64) -> i64 {
-        self.household(owner).map_or(0, Household::feasts)
     }
 }
