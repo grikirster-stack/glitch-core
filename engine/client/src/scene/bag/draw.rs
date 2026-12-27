@@ -89,6 +89,12 @@ impl Scene {
         canvas.border(x, y, wide, tall, EDGE);
         canvas.label(x + 8, y + 10, plan.big, "Рюкзак и крафт", TITLE);
         self.draw_captions(canvas);
+        let request = self
+            .opened_request()
+            .and_then(|b| self.world.request_box(b.cell));
+        if let Some(b) = request {
+            self.draw_request_caption(canvas, b);
+        }
         let mouse = self.cursor();
         for (spot, area) in self.spots() {
             let hot = self.is_hot() && area.holds(mouse);
@@ -101,6 +107,11 @@ impl Scene {
                 }
                 Spot::Section(section) => self.draw_section(canvas, section, area, hot),
                 Spot::Order(row) => self.draw_order(canvas, row, area, hot),
+                Spot::Cargo(k) => {
+                    if let Some(b) = request {
+                        self.draw_request_cargo(canvas, b, k, area, hot)
+                    }
+                }
                 _ => self.draw_button(canvas, spot, area, hot),
             }
             if hot && self.window.steered {
@@ -156,7 +167,7 @@ impl Scene {
         let Area(x, y, ..) = plan.line;
         if phone && opened.is_some() {
             // У ящика заказа тут его строки.
-            if !boxed {
+            if !boxed && self.opened_request().is_none() {
                 let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
                 canvas.rows((x, 246), plan.big, &wrap(words, 32), DIM);
             }
@@ -400,8 +411,11 @@ impl Scene {
                 (marking.words(), marking == Marking::Ready)
             }
             Spot::Mark => (marking.brief(), marking == Marking::Ready),
-            Spot::Less => ("-", order.is_some()),
-            Spot::More => ("+", order.is_some_and(|order| order.count < Orders::MOST)),
+            Spot::Less => ("-", order.is_some() || self.can_step_keep(false)),
+            Spot::More => (
+                "+",
+                order.is_some_and(|order| order.count < Orders::MOST) || self.can_step_keep(true),
+            ),
             Spot::Shift => ("Переложить", finger == Finger::Move),
             Spot::Look if !world.hand.is_empty() => ("Бросить", true),
             Spot::Look => ("Осмотр", finger == Finger::Look),
@@ -653,6 +667,11 @@ impl Scene {
                     "Ночью тени идут в налёт на постройки у метки базы. Пока её нет, метка - лагерь",
                     DIM,
                 );
+            }
+            Spot::Cargo(k) => {
+                for (words, color) in self.cargo_tip(k) {
+                    say(&words, color);
+                }
             }
             Spot::Order(row) => {
                 for (words, color) in self.order_tip(row) {

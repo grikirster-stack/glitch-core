@@ -260,6 +260,9 @@ impl GameWorld {
         let positions = self.buildings[i].positions();
         if let Some(placed) = self.beams.at_mut(index(cell)) {
             placed.turn(positions);
+            if kind == Kind::RequestBox {
+                self.buildings[i].record.set("asks", 1u8 << placed.dir);
+            }
             if kind == Kind::Sensor && placed.dir == RACE {
                 placed.turn(positions);
             }
@@ -464,7 +467,7 @@ fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
 pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
-        Kind::AtomBomb | Kind::Clockwork | Kind::KeeperPost | Kind::RequestBox | Kind::WormBurrow
+        Kind::AtomBomb | Kind::Clockwork | Kind::KeeperPost | Kind::WormBurrow
     )
 }
 
@@ -492,7 +495,7 @@ impl Building {
             (Work::Burner(burner), _) => burner.fuel.iter().copied().map(over).collect(),
             (Work::Ember(ember), _) => vec![over(some(Item::COAL, ember.coal.into()))],
             (Work::Pharos(pharos), _) => vec![(some(Item::LENS, pharos.lens.into()), (0.0, -6.0))],
-            (_, Kind::Chest | Kind::OrderBox) => {
+            (_, Kind::Chest | Kind::OrderBox | Kind::RequestBox) => {
                 let slots = self.chest.iter().flat_map(|chest| chest.slots);
                 // Семечко из разбитого сундука забывает своё дерево: так и в игре.
                 let slots = slots.map(|slot| Stack::new(slot.item, slot.count));

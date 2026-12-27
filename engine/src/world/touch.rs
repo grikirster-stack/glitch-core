@@ -322,6 +322,7 @@ impl GameWorld {
                 | Kind::Chest
                 | Kind::Neuron
                 | Kind::OrderBox
+                | Kind::RequestBox
                 | Kind::Screen
                 | Kind::Storage,
                 _,
@@ -572,7 +573,7 @@ impl GameWorld {
             }
             (Deed::Open, Some(i)) => {
                 key.used = true;
-                let chest = self.buildings[i].kind == Kind::Chest;
+                let chest = self.buildings[i].chest.is_some();
                 return (fresh || chest).then_some(Reply::Foreign(cell));
             }
             _ => {}
