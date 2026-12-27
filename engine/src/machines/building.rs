@@ -3,25 +3,13 @@
 use super::*;
 use crate::{
     art::{icon, Atlas},
-    beams::{Device, STEPS},
+    beams::Device,
     brew::GIFTS,
     catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM},
     godot::Variant,
-    world::{GameWorld, PressState, Work, ARCS},
+    world::{GameWorld, PressState, RequestBox, Work, ARCS},
 };
 use alloc::vec::Vec;
-
-/// Груз, который ящик червя просит принести (`WormPets.CARGO`).
-const CARGO: [Item; 8] = [
-    Item::COAL,
-    Item::COPPER_ORE,
-    Item::STONE,
-    Item::CLAY,
-    Item::SAND,
-    Item::IRON_ORE,
-    Item::CRYSTAL,
-    Item::SULFUR,
-];
 
 /// Картинки, которые вклеены в рисунки: значки предметов и погасшая матрица экрана.
 pub struct Album {
@@ -53,6 +41,17 @@ impl Pen<'_> {
     /// Постройка мира под номером `i`. Общее о ней лежит в `buildings`, свет — в `beams`,
     /// а у видов, чья система ещё не перенесена, остальное — в записи из файла.
     pub fn building(&mut self, world: &GameWorld, i: usize, album: &Album) {
+        self.building_on(world, i, album, &mut None);
+    }
+
+    /// Для нескольких построек одного кадра индекс световых экранов нужен только один.
+    pub fn building_on(
+        &mut self,
+        world: &GameWorld,
+        i: usize,
+        album: &Album,
+        screens: &mut Option<crate::world::ScreenWall>,
+    ) {
         let building = &world.buildings[i];
         let placed = &world.beams.placed()[i];
         let (kind, dir, saved) = (building.kind, placed.dir, &building.record);
@@ -227,7 +226,7 @@ impl Pen<'_> {
             }
             (_, Work::Barrel(barrel), _) => self.barrel(barrel.buckets() as usize),
             (Machine::RequestBox, ..) => {
-                let cargo = album.icon(CARGO[usize::from(dir & 7)]);
+                let cargo = album.icon(RequestBox::CARGO[usize::from(dir & 7)]);
                 let asks = saved.int("asks", 1) & 0xff;
                 self.request_box(cargo, asks.count_ones() > 1, false);
             }
@@ -284,19 +283,12 @@ impl Pen<'_> {
             }
             (Machine::Screen, ..) => {
                 let display = crate::world::Display::read(building.cell, saved);
-                let joined = [0, 1, 2, 3].map(|side: usize| {
-                    let (dx, dy) = STEPS[side];
-                    let cell = (building.cell.x + dx, building.cell.y + dy);
-                    world
-                        .buildings
-                        .iter()
-                        .any(|other| other.kind == kind && (other.cell.x, other.cell.y) == cell)
-                });
+                let wall = screens.get_or_insert_with(|| world.screen_wall());
                 let look = Screen {
                     dots: display.dots,
                     color: display.color,
-                    joined,
-                    first: 0,
+                    joined: wall.joined(building.cell),
+                    first: wall.bar(world, i),
                 };
                 self.screen(&album.screen, &look);
             }

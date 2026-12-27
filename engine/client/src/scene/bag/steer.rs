@@ -222,7 +222,12 @@ mod tests {
             ..Screen::default()
         };
         for (screen, device) in [(Screen::default(), Device::Keys), (phone, Device::Touch)] {
-            for kind in [None, Some(Machine::Chest), Some(Machine::OrderBox)] {
+            for kind in [
+                None,
+                Some(Machine::Chest),
+                Some(Machine::OrderBox),
+                Some(Machine::RequestBox),
+            ] {
                 let mut scene = terrace();
                 scene.fit(screen.frame(), device);
                 let (x, y) = cell_of(scene.world.hero.position);

@@ -92,6 +92,8 @@ pub mod view;
 pub mod volcanic;
 pub mod weather;
 pub mod worker;
+pub mod yard;
+pub mod yard_sign;
 
 // Звук.
 pub mod sound;

@@ -9,6 +9,7 @@ mod neuron;
 mod orders;
 mod pause;
 mod progress;
+mod request;
 mod sample;
 mod steer;
 mod telescope;
@@ -228,6 +229,8 @@ enum Spot {
     Sort,
     /// Строка заказа и кнопки её числа.
     Order(usize),
+    /// Один из восьми грузов червя.
+    Cargo(usize),
     Less,
     More,
     Shift,
@@ -254,6 +257,8 @@ pub(super) struct Window {
     book: Book,
     /// Выбранная строка заказа.
     row: usize,
+    /// Груз, который выбрали явно. Иначе выделен груз следующего рейса.
+    cargo: Option<usize>,
     /// Раздел и прокрутку окно помнит, пока мир открыт.
     section: Option<Section>,
     first: usize,
@@ -440,6 +445,8 @@ impl Scene {
             }
             if self.opened_box().is_some() {
                 spots.extend(self.order_spots());
+            } else if self.opened_request().is_some() {
+                spots.extend(self.request_spots());
             }
             if window.sends {
                 spots.push((Spot::Send, plan.send));
@@ -518,6 +525,10 @@ impl Scene {
             Some(Spot::Look) if self.world.hand.is_empty() => self.point(Finger::Look),
             Some(Spot::Shift) => self.point(Finger::Move),
             Some(Spot::Order(row)) => self.press_order(row),
+            Some(Spot::Cargo(k)) => self.press_cargo(k),
+            Some(spot @ (Spot::Less | Spot::More)) if self.opened_request().is_some() => {
+                self.step_keep(spot == Spot::More)
+            }
             Some(spot @ (Spot::Less | Spot::More)) => self.step_order(spot == Spot::More),
             Some(spot) => self.press_spot(spot, second, quick),
             None => {}
@@ -568,6 +579,7 @@ impl Scene {
             Spot::Look | Spot::Outside => Command::ThrowHand(if second { 1 } else { u32::MAX }),
             Spot::Section(_)
             | Spot::Order(_)
+            | Spot::Cargo(_)
             | Spot::Less
             | Spot::More
             | Spot::Shift

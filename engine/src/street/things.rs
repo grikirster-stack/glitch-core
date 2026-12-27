@@ -1,14 +1,16 @@
 //! Что где стоит и в каком слое, как узлы в сцене игры.
 
-use super::{bell, lift, mast, sign, signpost, Fountain, Skeleton};
+use super::{lift, mast, sign, signpost, Fountain, Skeleton, Swing};
 use crate::{
     art::{Atlas, SIZE},
     canvas::{Canvas, Rect},
     houses::{lamp_post, well_lid, Facade, Moment},
     math::Vec2,
-    worldgen::{Cell, Place, Sign, World},
+    worldgen::{Cell, Sign, World},
+    yard::bell_pos,
+    yard_sign::{boards, position, Board},
 };
-use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, format, vec::Vec};
 
 /// Номер дома и таблички — их место в списках улицы.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,45 +45,6 @@ impl Thing {
     }
 }
 
-/// Дощечка указателя двора: надпись со стрелкой и куда она смотрит.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Board {
-    pub text: String,
-    pub to_right: bool,
-}
-
-impl Board {
-    fn new(name: &str, to_right: bool) -> Self {
-        let text = if to_right {
-            format!("{name} →")
-        } else {
-            format!("← {name}")
-        };
-        Self { text, to_right }
-    }
-}
-
-/// Дощечки сверху вниз: Мурград и ближнее озеро.
-fn boards(land: &World) -> Vec<Board> {
-    let post = land.camp.x + SIGNPOST;
-    let village = land.village.as_ref().map(|village| {
-        // Спрятанную деревню ищут в небе или под землёй.
-        let name = match village.place {
-            Place::Surface => "Мурград",
-            Place::Sky => "Мурград ↑",
-            Place::Deep => "Мурград ↓",
-        };
-        Board::new(name, village.cell.x > post)
-    });
-    // Лужа двора у самого лагеря, к ней указатель не нужен.
-    let lakes = land.lakes.iter().filter(|lake| lake.fish.is_none());
-    let lake = lakes
-        .map(|lake| lake.x + lake.w / 2)
-        .min_by_key(|middle| (middle - post).abs())
-        .map(|lake| Board::new("Озеро", lake > post));
-    village.into_iter().chain(lake).collect()
-}
-
 /// Таблички руин, за ними — деревни, лавок и дорог.
 fn signs(land: &World) -> Vec<Sign> {
     let ruins = land.ruins.iter().zip(&land.lore.ruins);
@@ -92,10 +55,6 @@ fn signs(land: &World) -> Vec<Sign> {
     });
     ruins.chain(land.signs.iter().cloned()).collect()
 }
-
-/// Колокольчик и указатель стоят в стольких столбцах от лагеря.
-const BELL: i32 = -1;
-const SIGNPOST: i32 = 14;
 
 /// Левый верхний угол клетки.
 fn corner(cell: Cell) -> Vec2 {
@@ -149,9 +108,8 @@ fn things(land: &World, signs: &[Sign]) -> Vec<(Thing, Vec2)> {
         list.push((Thing::Sign(number), corner(sign.cell).offset(half, half)));
     }
     if land.has_yard {
-        let place = |dx: i32| stand(land.camp.x + dx, land.camp.y + 1);
-        list.push((Thing::Signpost, place(SIGNPOST)));
-        list.push((Thing::Bell, place(BELL)));
+        list.push((Thing::Signpost, position(land.camp)));
+        list.push((Thing::Bell, bell_pos(land.camp)));
     }
     list
 }
@@ -162,6 +120,7 @@ pub struct Street {
     pub signs: Vec<Sign>,
     pub volcano_sign: Option<usize>,
     pub boards: Vec<Board>,
+    pub swing: Swing,
     facades: Vec<Facade>,
     fountain: Fountain,
     skeleton: Skeleton,
@@ -179,6 +138,7 @@ impl Street {
                 .map(|i| signs.len() - land.signs.len() + i),
             signs,
             boards: boards(land),
+            swing: Swing::default(),
             facades: land.houses.iter().map(|lot| facade(&lot.house)).collect(),
             fountain: Fountain::new(),
             skeleton: Skeleton::new(),
@@ -201,7 +161,7 @@ impl Street {
             Thing::Sign(_) => Rect::new(-7., -9., 14., 17.),
             Thing::Fountain => tower(24., 50.),
             Thing::Signpost => tower(15., 23.),
-            Thing::Bell => tower(11., 18.),
+            Thing::Bell => tower(14., 18.),
         }
     }
 
@@ -248,7 +208,7 @@ impl Street {
                 // Цветы загаданных желаний придут вместе с желаниями.
                 Thing::Fountain => self.fountain.draw(canvas, moment.time, 0),
                 Thing::Signpost => signpost(canvas, &self.boards),
-                Thing::Bell => bell(canvas),
+                Thing::Bell => self.swing.draw(canvas),
             }
         }
         canvas.move_to(Vec2::default());

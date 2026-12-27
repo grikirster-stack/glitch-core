@@ -145,7 +145,7 @@ fn lying(lie: f64, side: f64) -> Tilt {
 }
 
 /// Спит — глаза закрыты: шерсть и тёмная чёрточка. Устал — веки опущены наполовину.
-fn draw_lids(canvas: &mut Canvas, look: Look, pose: &Pose, closed: bool) {
+pub fn draw_lids(canvas: &mut Canvas, look: Look, pose: &Pose, closed: bool) {
     for eye in cat::eyes(pose) {
         let lid = if closed { eye.h } else { eye.h * 0.5 };
         let lash = if closed { lid - 1.0 } else { lid };
@@ -165,7 +165,7 @@ fn draw_letters(canvas: &mut Canvas, at: Vec2, pose: &Pose, alpha: f64) {
     }
 }
 
-fn draw_letter(canvas: &mut Canvas, at: Vec2, side: i32, color: Rgba) {
+pub fn draw_letter(canvas: &mut Canvas, at: Vec2, side: i32, color: Rgba) {
     let Vec2 { x, y } = at.rounded();
     let mut dots = |right: i32, down: i32, wide: i32| {
         let dots = Rect::new(x + right as f32, y + down as f32, wide as f32, 1.0);

@@ -23,6 +23,8 @@ pub(super) struct Turn {
     placement: u64,
     from: u8,
     to: u8,
+    /// Поворот у ящика червя заменяет весь набор грузов одним образцом.
+    asks: Option<u8>,
 }
 
 impl History {
@@ -39,6 +41,7 @@ impl History {
         self.finish(world);
         let kind = world.buildings[i].kind;
         let from = world.beams.placed()[i].dir;
+        let asks = world.request_at(i).map(|b| b.asks);
         if let Err(why) = world.turn(i) {
             self.turn_note = Some(turn_denial(kind, why));
         }
@@ -51,6 +54,7 @@ impl History {
                     placement: world.buildings[i].placement,
                     from,
                     to,
+                    asks,
                 }),
                 ..Step::default()
             });
@@ -134,6 +138,11 @@ impl Step {
                 let b = &world.buildings[i];
                 b.kind == turn.kind
                     && b.placement == turn.placement
+                    // Выбранный на прогулке другой набор не стираем.
+                    && turn.asks.is_none_or(|asks| {
+                        let expected = if undo {1u8 << turn.to} else {asks};
+                        world.request_at(i).is_some_and(|b| b.asks == expected)
+                    })
                     && world.can_turn_back(i, if undo { turn.from } else { turn.to })
             });
         }
@@ -185,6 +194,11 @@ impl Step {
                     && world.buildings[i].placement == turn.placement
                 {
                     world.turn_back(i, if undo { turn.from } else { turn.to });
+                    if let Some(asks) = turn.asks {
+                        // Никаких копий сундука: пределы и привезённые вещи остаются на месте.
+                        let restored = if undo { asks } else { 1u8 << turn.to };
+                        world.buildings[i].record.set("asks", restored);
+                    }
                 }
             }
         }

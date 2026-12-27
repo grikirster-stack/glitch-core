@@ -5,7 +5,7 @@ mod device;
 mod doors;
 mod garlands;
 
-pub use device::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal};
+pub use device::{Accumulator, Delay, Device, Placed, Printer, Pulse, Seen, Signal};
 pub(crate) use doors::leaf;
 pub use doors::Doors;
 pub use garlands::Garland;
@@ -314,12 +314,21 @@ impl Beams {
     /// Довести логику до времени забега. Первый вызов, загрузка и большой скачок ставят
     /// часы сразу. Небольшой шаг назад (поправка по сети) просто ждём. `true` — был такт.
     pub fn clock(&mut self, seconds: f64, tiles: &[u8]) -> bool {
+        self.ticks(seconds, tiles).is_some()
+    }
+
+    /// От первого до последнего выполненного такта. Пропущенные при скачке времени не входят.
+    pub(crate) fn ticks(
+        &mut self,
+        seconds: f64,
+        tiles: &[u8],
+    ) -> Option<core::ops::RangeInclusive<i64>> {
         // Округление вниз без libm.
         let ticks = seconds * f64::from(LOGIC_HZ);
         let want = ticks as i64 - i64::from(ticks as i64 as f64 > ticks);
         let Some(mut tick) = self.tick.filter(|now| (now - 2..=now + 40).contains(&want)) else {
             self.tick = Some(want);
-            return false;
+            return None;
         };
         let before = tick;
         for _ in 0..CATCH_UP {
@@ -333,7 +342,7 @@ impl Beams {
             self.garlands.step(tick, &self.light, self.changed, tiles);
         }
         self.tick = Some(tick.max(want));
-        tick > before
+        (tick > before).then(|| before + 1..=tick)
     }
 
     /// Время построек, которые копят свет.

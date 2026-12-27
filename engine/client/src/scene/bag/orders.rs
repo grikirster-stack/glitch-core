@@ -117,12 +117,12 @@ impl Scene {
         }
     }
 
-    /// Ящик ответил. Получилось, если ответ о заказе.
-    pub(in crate::scene) fn tell_order(&mut self, said: String) {
+    /// Ящик ответил. Начало успешной строки своё у каждого ряда (InventoryPanel._row_said).
+    pub(in crate::scene) fn tell_row(&mut self, said: String, prefix: &str) {
         if said.is_empty() {
             return;
         }
-        let done = said.starts_with("Заказ");
+        let done = said.starts_with(prefix);
         let (sound, volume, pitch) = if done {
             (Sound::Pickup, -12., 1.)
         } else {
@@ -255,6 +255,9 @@ impl Scene {
 
     /// Подсказка кнопок числа.
     pub(super) fn step_tip(&self, more: bool) -> Vec<(String, u32)> {
+        if let Some(b) = self.opened_request() {
+            return self.keep_tip(b, more);
+        }
         let Some(order) = self.order(self.window.row) else {
             let words = "Сначала положи в ячейку ряда вещь из рюкзака";
             return vec![(words.into(), TEXT)];
