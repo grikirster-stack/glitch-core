@@ -25,7 +25,7 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     paws,
-    world::{Deed, Omen, Pace, Phantom, Target},
+    world::{work::Pad, Deed, Omen, Pace, Phantom, Target},
     worldgen::Cell,
 };
 
@@ -234,14 +234,15 @@ impl Scene {
         (!words::has_flower(world)).then_some(at)
     }
 
-    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят, у прилавка ждёт покупатель:
-    /// кнопка «забрать» их не снимет.
+    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят, у прилавка ждёт покупатель,
+    /// а с почты забирают рыбок: кнопка «забрать» их не снимет.
     fn is_takeable(&self, i: usize) -> bool {
         let rainbow = &self.world.rainbow;
         let core = self.world.buildings[i].kind == Machine::RainbowCore;
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
         let stall = self.world.stall(i);
-        let serves = stall.is_some_and(|stall| stall.waiting().is_some());
+        let serves = stall.is_some_and(|stall| stall.waiting().is_some())
+            || self.world.mail_pad(i).is_some_and(Pad::has_fish);
         self.world.can_take(i) && !launches && !serves && self.cast(i).is_none()
     }
 
@@ -508,7 +509,7 @@ impl Scene {
     }
 
     /// Над чем стоит буква E: цель и место буквы в кадре.
-    fn marked(&self) -> Option<(Target, (i32, i32))> {
+    pub(super) fn marked(&self) -> Option<(Target, (i32, i32))> {
         if self.probe().is_some() || self.catch_words().is_some() {
             return None;
         }
@@ -530,7 +531,7 @@ impl Scene {
             let up = i32::from(target.deed == Deed::Pick);
             let (x, y) = (x * SIZE, (y - up) * SIZE - 15);
             let key = Rect::new((x + 3) as f32, (y + 3) as f32, 11., 11.);
-            let lift = crew::lift(key, &self.tags) as i32;
+            let lift = crew::lift(key, &self.tags, f32::MAX) as i32;
             (x - left, y - top - lift)
         };
         Some((target, place))

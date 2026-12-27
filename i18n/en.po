@@ -27739,6 +27739,11 @@ msgstr "You raided — now it’s your neighbor’s turn. You can forbid raids a
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s job in the journal."
 
+#. раунд вражды: очки поровну, и решило дело; {why} — «пруд побеждает прилавок»
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · очки {ours}–{theirs}, но {why} · победы {wins}–{losses}. Выбери дело на завтра в журнале."
+msgstr "Feud · points {ours}–{theirs}, but {why} · wins {wins}–{losses}. Pick tomorrow’s job in the journal."
+
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Feud · while you were away: wins %d–%d. Pick tomorrow’s job in the journal."
@@ -27746,6 +27751,11 @@ msgstr "Feud · while you were away: wins %d–%d. Pick tomorrow’s job in the 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Feud · you’re ahead! %s, last shift: %d pts, you already have %d. Hold on till dawn."
+
+#. у тебя и у соперника за смену поровну, по {n} очков; {why} — что решило спор: «пруд побеждает прилавок»
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · ты впереди! Очков поровну, по {n}, но {why}. Удержи до рассвета."
+msgstr "Feud · you’re ahead! It’s a tie at {n} pts, but {why}. Hold on till dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
@@ -27990,6 +28000,18 @@ msgstr "The fair has changed. Check your journal."
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "The fair is for good: you can’t leave and start the score over."
+
+#: scripts/world/neighbor_fair.gd
+msgid "почта побеждает пруд"
+msgstr "mail beats pond"
+
+#: scripts/world/neighbor_fair.gd
+msgid "прилавок побеждает почту"
+msgstr "stall beats mail"
+
+#: scripts/world/neighbor_fair.gd
+msgid "пруд побеждает прилавок"
+msgstr "pond beats stall"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"

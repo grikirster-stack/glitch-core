@@ -52,7 +52,7 @@ impl GameWorld {
         (stall.hearts, stall.streak) = (hearts, streak);
         let mut left = sale.fish;
         if by_seller {
-            left = self.bank(self.linked_pail(i), Some(owner), left);
+            left = self.bank(self.linked_pail(i), Some(owner), left, false);
             let is_told = left == sale.fish || owner != SELF;
             if !is_told && !core::mem::replace(&mut self.crew.taught_till, true) {
                 self.said.push(words::TILL.into());

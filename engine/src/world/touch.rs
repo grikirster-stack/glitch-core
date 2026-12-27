@@ -44,8 +44,8 @@ pub enum Deed {
     Use,
     /// Открыть сундук, лечь спать. Такую постройку E не разбирает.
     Open,
-    /// Погладить работника и узнать, чем он занят, положить рыбок в копилку. Такую постройку E
-    /// тоже не разбирает: работник не съедет случайно.
+    /// Погладить работника и узнать, чем он занят, положить рыбок в копилку, забрать их с почты. Такую
+    /// постройку E тоже не разбирает: работник не съедет случайно.
     Visit,
     /// Забрать волокно с грядки, панели с пресса.
     Collect,
@@ -300,7 +300,7 @@ impl GameWorld {
                 _,
             ) => Deed::Open,
             (kind, _) if is_waiting(kind) => Deed::Open,
-            (_, Work::Place(_) | Work::Pail(_)) => Deed::Visit,
+            (_, Work::Place(_) | Work::Pail(_) | Work::Mail(_)) => Deed::Visit,
             (Kind::RainbowCore, _) => return (away < rainbow::REACH).then_some(Deed::Launch),
             (_, Work::SporeBed(bed)) if bed.tray > 0 => Deed::Collect,
             (_, Work::Press(press)) if press.panels > 0 && away < REACH => Deed::Collect,

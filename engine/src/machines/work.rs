@@ -1,4 +1,4 @@
-//! Места работников, почта и копилка. Котика рисует его место, как и в игре.
+//! Места работников и копилка. Котика рисует его место, как и в игре.
 
 use super::{plates, Pen, LAMP_OFF};
 use crate::{
@@ -52,7 +52,7 @@ const APPLE_HI: Rgba = Rgba::opaque(0xFF8A7A);
 pub(super) const OAK: Rgba = Rgba::opaque(0xB07A48);
 pub(super) const OAK_D: Rgba = Rgba::opaque(0x7A5230);
 pub(super) const OAK_HI: Rgba = Rgba::opaque(0xD8A66C);
-const IRON: Rgba = Rgba::opaque(0x6B7486);
+pub(super) const IRON: Rgba = Rgba::opaque(0x6B7486);
 const STEEL: Rgba = Rgba::opaque(0x9AA4B4);
 pub(super) const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
 pub(super) const RED: Rgba = Rgba::opaque(0xE0483E);
@@ -67,8 +67,8 @@ const LINE: Rgba = Rgba {
 /// Груз тележки, о котором ничего не известно.
 const LOAD: Rgba = Rgba::opaque(0x8E9AA8);
 /// Белая эмаль ракеты и копилки.
-const HULL: Rgba = Rgba::opaque(0xF4EEE6);
-const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
+pub(super) const HULL: Rgba = Rgba::opaque(0xF4EEE6);
+pub(super) const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
 
 /// Работник, каким он стоит у места или идёт по дороге.
 pub(super) fn figure(place: &Workplace) -> Option<Worker> {
@@ -467,32 +467,6 @@ impl Pen<'_> {
             (LINE, [tip, -7, 1, 5]),
             (RED, [tip - 1, -2, 2, 2]),
             (Rgba::opaque(0xFFF4EA), [tip - 1, 0, 2, 1]),
-        ]);
-    }
-
-    /// Площадка почтовой ракеты. `away` — ракета в пути.
-    pub fn mail(&mut self, away: bool) {
-        const PAD: Rgba = Rgba::opaque(0x4A5262);
-        self.parts(&[(PAD, [-8, 4, 16, 4]), (IRON, [-8, 4, 16, 1])]);
-        for x in [-7, -3, 1, 5] {
-            self.part([x, 6, 2, 1], GOLD);
-        }
-        if away {
-            return;
-        }
-        self.parts(&[
-            (OUTLINE, [-4, -13, 8, 17]),
-            (HULL, [-3, -12, 6, 15]),
-            (HULL_D, [1, -12, 2, 15]),
-            (OUTLINE, [-3, -16, 6, 4]),
-            (RED, [-2, -15, 4, 3]),
-            (RED, [-1, -17, 2, 2]),
-            (OUTLINE, [-2, -8, 4, 4]),
-            (FISH, [-1, -7, 2, 2]),
-            (RED, [-6, -1, 3, 5]),
-            (RED, [3, -1, 3, 5]),
-            (Rgba::opaque(0xF4EAD8), [-2, -2, 4, 3]),
-            (RED, [-1, -1, 2, 1]),
         ]);
     }
 

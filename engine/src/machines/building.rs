@@ -249,7 +249,7 @@ impl Pen<'_> {
                 self.pail(pail.level, pail.fish as usize, order.last & 1 != 0, 0);
             }
             (Machine::Stall, Work::Place(place), _) => self.shop(world, album, i, place),
-            (Machine::Mail, ..) => self.mail(false),
+            (_, Work::Mail(pad), _) => self.postal(world, album, i, pad),
             (Machine::KeeperPost, ..) => self.keeper_post(),
             (Machine::Clockwork, ..) => {
                 let left = dir == 1;

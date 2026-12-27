@@ -5,6 +5,7 @@
 pub mod palette;
 mod picker;
 pub mod sketches;
+pub mod stroke;
 
 use crate::{
     body::{cell_of, TILE},

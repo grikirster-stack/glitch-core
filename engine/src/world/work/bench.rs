@@ -142,20 +142,14 @@ impl GameWorld {
     }
 
     /// Хранилища, откуда мастер берёт припасы: сундуки рядом, ящики заказа и ящики червя.
-    fn stores(&self, i: usize) -> impl Iterator<Item = usize> + '_ {
+    fn stores(&self, i: usize) -> Vec<usize> {
         let owner = self.place(i).owner.unwrap_or(SELF);
-        let near = self.stores_near(self.buildings[i].cell).into_iter();
-        near.filter(move |&n| {
-            let building = &self.buildings[n];
-            let chest = building.chest.as_ref();
-            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
-        })
+        self.open_stores(self.buildings[i].cell, owner)
     }
 
     /// Сколько такого припаса у мастера под рукой.
     pub(super) fn supply_near(&self, i: usize, item: Item) -> u32 {
-        let near = self.stores(i);
-        near.map(|n| self.buildings[n].count_of(item)).sum()
+        self.count_in(&self.stores(i), item) as u32
     }
 
     /// Дело есть, когда в очереди есть образец, на который хватает припасов, а готовому есть место.
@@ -289,12 +283,7 @@ impl GameWorld {
 
     /// Взять припас из хранилищ рядом, ближние первыми.
     fn take_near(&mut self, i: usize, need: Stack) -> Stack {
-        let near: Vec<usize> = self.stores(i).collect();
-        let mut left = need.count;
-        for n in near {
-            let part = Stack::new(need.item, left);
-            left -= self.buildings[n].take_out(part).count;
-        }
+        self.draw_from(&self.stores(i), need.item, need.count);
         need
     }
 

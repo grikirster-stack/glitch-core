@@ -33,7 +33,7 @@ const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, I
 ## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
 ## по вызовам: эти файлы, эти функции котика и итог смены на рассвете.
 const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "work_rod.gd", "workers.gd",
-	"fish_pail.gd", "stall.gd"]
+	"fish_pail.gd", "stall.gd", "mail_pad.gd"]
 const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input"]
 
 var _workers: GDScript
@@ -117,7 +117,13 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 		_hero.inv.slots[2] = ItemStack.new(IDs.I.STALL, 4)
 	for id: int in [IDs.I.COPPER_INGOT, IDs.I.COPPER_ORE]:
 		_hero.inv.slots[_hero.inv.hotbar_size + id % 9] = ItemStack.new(id, _rng.randi_range(1, 9))
+	_pack_bag()
 	return _save.encode(_save.gather())
+
+
+## Что ещё котик берёт с собой.
+func _pack_bag() -> void:
+	pass
 
 
 ## Два этажа с проёмами, стенки с дверями и без, пруд. На траве — сад, вокруг него корзины, повсюду
@@ -544,6 +550,8 @@ func _note_frame() -> void:
 		var m := _post(building)
 		if building.kind == "Pail":
 			_spots.append(building.fish + building.level * 100 + int(building.locked) * 1000 + building._robbed_now() * 10000)
+		elif building.kind == "Mail":
+			_spots.append_array([building.why * 1000 + int(building.away) * 500 + building.till, building._fly_t])
 		elif m != null:
 			var spot: Dictionary = m.worker_spot() if m.worker > 0 else {"at": Vector2.ZERO, "face": 0, "walk": false, "smoke": false,
 					"climb": false}
@@ -595,6 +603,8 @@ func _talk() -> Array:
 	var out: Array = []
 	for building: Node2D in _world.machines.values():
 		var m := _post(building)
+		if building.kind == "Mail":
+			out.append([_tr.cap(building.logic_hint().trim_prefix("[E] — "))])
 		if m == null:
 			continue
 		var row: Array = [(building if building.kind == "Stall" else m).status_line(), m.why_short()]
@@ -679,5 +689,5 @@ func _is_visit() -> bool:
 	var target: Dictionary = _hero.interact_target()
 	var kind: String = target.get("kind", "")
 	return kind in ["pail", "gondola"] or kind == "logic" and target["node"].kind == "Pylon" \
-			or kind == "stall" and target["node"].kind == "Stall" \
+			or kind == "stall" and target["node"].kind in ["Stall", "Mail"] \
 			or kind == "workplace" and not _panel.wants(target["node"], _hero)

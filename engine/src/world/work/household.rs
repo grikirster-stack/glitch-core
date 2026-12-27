@@ -3,6 +3,7 @@
 //! начала не идут.
 
 use super::{
+    mail::Mail,
     market::{self, top_items, Ware, MOST_HEARTS},
     words, Cell, GameWorld, Variant, SELF,
 };
@@ -15,6 +16,7 @@ use alloc::{format, string::String, vec::Vec};
 
 /// Места чисел в книге рыбок: прилавок, почта, рыбалка, зарплата и то, что унесли тени.
 pub(super) const TRADE: usize = 0;
+pub(super) const MAIL: usize = 1;
 pub(super) const CATCH: usize = 2;
 pub(super) const PAY: usize = 3;
 pub(super) const LOST: usize = 4;
@@ -37,13 +39,13 @@ struct Ledger {
     raid_was: i64,
 }
 
-/// Чего ждали те, кто ушёл без покупки, сколько рыбок они заплатили бы и сколько их было.
+/// Чего не хватило: сколько рыбок за это заплатили бы и сколько покупателей ушли без покупки.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Missed {
-    item: Item,
-    count: i64,
-    fish: i64,
-    guests: i64,
+pub(super) struct Missed {
+    pub item: Item,
+    pub count: i64,
+    pub fish: i64,
+    pub guests: i64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,7 +73,8 @@ pub struct Household {
     /// Лучший итог за смену.
     best: i64,
     ledger: Ledger,
-    /// Почта, ярмарка и праздники двора. Они лежат как в файле, пока не придут их системы.
+    pub(super) mail: Mail,
+    /// Ярмарка и праздники двора. Они лежат как в файле, пока не придут их системы.
     rest: Variant,
 }
 
@@ -85,40 +88,16 @@ pub(super) struct Sale {
     pub is_first: bool,
 }
 
-fn table<const N: usize>(rows: [(&str, Variant); N]) -> Variant {
+pub(super) fn table<const N: usize>(rows: [(&str, Variant); N]) -> Variant {
     let rows = rows.map(|(key, value)| (key.into(), value));
     Variant::Dictionary(Dictionary(rows.into()))
 }
 
-fn nobody() -> Variant {
-    Variant::Array(Vec::new())
-}
+pub(super) const NOWHERE: Variant = Variant::Vector2i([-1, -1]);
 
-const NOWHERE: Variant = Variant::Vector2i([-1, -1]);
-
-/// Чего у нового хозяйства ещё не было: почты, ярмарки, праздников.
+/// Чего у нового хозяйства ещё не было: ярмарки и праздников.
 fn untouched() -> Variant {
-    let nothing = || Variant::Dictionary(Dictionary::default());
-    let mail = table([
-        ("day", (-1).into()),
-        ("orders", nobody()),
-        ("away", false.into()),
-        ("due", 0.into()),
-        ("from", nobody()),
-        ("till", 0.into()),
-        ("waiting", 0.into()),
-        ("barter_waiting", 0.into()),
-        ("demand", nothing()),
-        ("trust", nothing()),
-        ("cell", NOWHERE),
-        ("sent", 0.into()),
-        ("inbox", nobody()),
-        ("news", nobody()),
-        ("potion", (-1).into()),
-        ("brewed", false.into()),
-    ]);
     table([
-        ("mail", mail),
         ("fair_told", false.into()),
         ("fair_cards", 0.into()),
         ("fair_card_day", 0.into()),
@@ -266,6 +245,10 @@ impl Household {
             missed: missed.take(ORDERS).collect(),
             best: saved.int("best", 0).clamp(0, MOST),
             ledger: Ledger::read(saved.get("led").unwrap_or(&Variant::Nil)),
+            mail: match saved.get("mail") {
+                Some(mail) => Mail::read(mail),
+                None => Mail::default(),
+            },
             rest: saved.clone(),
         }
     }
@@ -298,6 +281,7 @@ impl Household {
         file.set("gone", missed.collect::<Vec<_>>());
         file.set("best", self.best);
         file.set("led", self.ledger.save());
+        file.set("mail", self.mail.save());
         file
     }
 
@@ -435,19 +419,6 @@ impl GameWorld {
         ledger.now[key] = (ledger.now[key] + i64::from(count)).clamp(0, MOST);
     }
 
-    /// Рыбки с почты уже в кошельке: убрать их из ящика, из полёта и из долга.
-    pub(super) fn drain_rocket(&mut self, owner: i64, mut count: i32) {
-        let rest = &mut self.household_mut(owner).rest;
-        let mut mail = rest.take("mail");
-        for part in ["till", "waiting", "barter_waiting", "due"] {
-            let lies = mail.int(part, 0);
-            let used = lies.min(count.into());
-            mail.set(part, lies - used);
-            count -= used as i32;
-        }
-        rest.set("mail", mail);
-    }
-
     /// Рассвет: вчерашняя смена хозяйства закрыта, рекорд запомнен, а хозяин слышит итог
     /// (`Farm.close_day`, `Farm.shift_line`).
     pub(in crate::world) fn close_farm_day(&mut self) {
@@ -468,7 +439,8 @@ impl GameWorld {
             Vec::new()
         };
         let ledger = farm.ledger;
-        let words = self.shift_line(day - 1, &ledger, best, &missed);
+        let short = self.mail_shortage(SELF);
+        let words = self.shift_line(day - 1, &ledger, best, &missed, &short);
         self.said.extend(words.filter(|_| !self.is_workshop()));
     }
 
@@ -480,6 +452,7 @@ impl GameWorld {
         ledger: &Ledger,
         best: i64,
         missed: &[Missed],
+        short: &[Missed],
     ) -> Option<String> {
         let ([stall, mail, fish, pay, lost], raid) = (ledger.was, ledger.raid_was);
         let is_idle = ledger.was.iter().all(|&count| count <= 0) && raid <= 0;
@@ -516,24 +489,25 @@ impl GameWorld {
         } else if best > 0 {
             words += &format!(" Рекорд — +{best}.");
         }
-        if !missed.is_empty() {
-            words += &format!(" {}", self.missed_words(missed));
+        // Причина одна — та, что стоила дороже. Заказ края крупнее, поэтому поровну — о нём.
+        let cost = |rows: &[Missed]| rows.iter().map(|row| row.fish).sum::<i64>();
+        if !short.is_empty() && cost(short) >= cost(missed) {
+            words += &format!(" Краям не хватило: {}.", self.missed_words(short));
+        } else if !missed.is_empty() {
+            let guests: i64 = missed.iter().map(|row| row.guests).sum();
+            let who = words::plural(guests, ["покупатель", "покупателя", "покупателей"]);
+            let lacks = self.missed_words(missed);
+            words += &format!(" Ушли без покупки: {guests} {who} — ждали {lacks}.");
         }
         Some(words)
     }
 
-    /// «Ушли без покупки: 3 покупателя — ждали Бревно × 12, Стекло × 5.»: дорогое первым.
+    /// «Бревно × 12, Стекло × 5»: дорогое первым.
     fn missed_words(&self, missed: &[Missed]) -> String {
-        let guests: i64 = missed.iter().map(|row| row.guests).sum();
-        let who = words::plural(guests, ["покупатель", "покупателя", "покупателей"]);
         let mut rows = missed.to_vec();
         rows.sort_by_key(|row| core::cmp::Reverse((row.fish, row.count)));
         let rows = rows.iter().take(SHORT);
         let rows = rows.map(|row| self.order_words(row.item, row.count as u32));
-        let rows: Vec<String> = rows.collect();
-        format!(
-            "Ушли без покупки: {guests} {who} — ждали {}.",
-            rows.join(", ")
-        )
+        rows.collect::<Vec<_>>().join(", ")
     }
 }
