@@ -148,7 +148,8 @@ fn describe(world: &World) -> String {
     }
     for terminal in &world.terminals {
         let place = cell(terminal.cell);
-        out.push(format!("terminal {place}, {}", terminal.chapter));
+        let chapter = terminal.chapter.map_or(-1, i32::from);
+        out.push(format!("terminal {place}, {chapter}"));
     }
     for (at, m) in &world.machines {
         out.push(format!("machine {}, {}", cell(*at), machine(m)));

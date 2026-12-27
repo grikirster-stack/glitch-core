@@ -48,6 +48,15 @@ pub(crate) fn wrap(text: &str, letters: usize) -> Vec<String> {
     lines
 }
 
+/// Строка не длиннее стольких букв. Не влезло — в конце многоточие.
+pub(crate) fn cut(text: &str, letters: usize) -> String {
+    if text.chars().count() <= letters {
+        return text.into();
+    }
+    let head: String = text.chars().take(letters.saturating_sub(1)).collect();
+    format!("{}…", head.trim_end())
+}
+
 impl Canvas<'_> {
     /// Рисунок по битам: `rows` — строки сверху вниз, по `w` клеток, клетка — `n` точек.
     pub fn symbol(&mut self, x: i32, y: i32, n: i32, rows: &[u8], w: i32, color: u32) {

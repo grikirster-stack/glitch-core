@@ -150,7 +150,7 @@ impl Feed {
 
 /// Границы предложений в HUD. Не режем внутри кавычек, после сокращения перед
 /// строчной буквой и перед тире в прямой речи.
-fn sentences(text: &str) -> Vec<&str> {
+pub(crate) fn sentences(text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let (mut start, mut quotes, mut ended) = (0, 0usize, false);
     for (i, ch) in text.char_indices() {

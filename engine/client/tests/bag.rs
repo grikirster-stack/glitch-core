@@ -178,6 +178,12 @@ fn stack_in_the_paw_is_never_lost() {
 #[test]
 fn open_window_keeps_mouse_and_keys_from_the_world() {
     let mut player = Player::start("focus");
+    // Игра начинается у терминала, а у него E держат. Уходим через фонарь справа.
+    for is_down in [true, false] {
+        player.app.key(Action::Jump, is_down);
+        player.app.key(Action::Right, is_down);
+        (0..10).for_each(|_| player.app.advance(50));
+    }
     // Под курсором небо, рядом с котиком трогать нечего: E открывает рюкзак. Пока её держат, окно
     // стоит, а нажатая снова — закрывает его.
     player.app.hover(320, 60);

@@ -51,6 +51,10 @@ impl Scene {
             self.draw_telescope(&mut stage, light, lookout);
             return;
         }
+        if let Some(journal) = &self.journal {
+            self.draw_journal(&mut stage, journal);
+            return;
+        }
         if self.is_paused() {
             self.draw_pause(&mut stage);
             return;

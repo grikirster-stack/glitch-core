@@ -188,6 +188,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         }
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
+        Deed::Read => Some("прочитать (держи)"),
         Deed::Launch => rainbow::deed(world),
         Deed::Collect => Some("собрать"),
         Deed::Load | Deed::Use => {
@@ -207,6 +208,11 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
+}
+
+/// Держат ли у этой вещи E, а не нажимают разок.
+pub(super) fn is_held(deed: Deed) -> bool {
+    matches!(deed, Deed::Launch | Deed::Read)
 }
 
 /// Цветок в лапе: у могилки его кладут, а не читают надпись.
@@ -341,8 +347,9 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             }
             Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
         },
-        // Ответ жителя — в облачке над ним.
+        // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
+        Reply::Read(..) => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

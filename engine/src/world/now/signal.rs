@@ -52,7 +52,7 @@ fn is_burner(building: &Building) -> bool {
 
 impl GameWorld {
     /// Счётчик из раздела игры, у которого в ядре нет своего поля.
-    fn tally(&self, key: &str) -> i64 {
+    pub(in crate::world) fn tally(&self, key: &str) -> i64 {
         let game = self.rest.get("game");
         game.map_or(0, |game| game.int(key, 0))
     }
@@ -132,9 +132,12 @@ impl GameWorld {
         } else if let Some(card) = self.build_card() {
             return card;
         }
-        let camp = Some(middle(self.camp_chest()));
+        // До первой ночи без сундука ведём к маяку. После неё
+        // пропавший сундук не должен оставлять ложную метку цели.
+        let chest = self.camp_chest();
+        let camp = Some(middle(chest.unwrap_or(self.land.camp)));
         let arcs = |text| {
-            let at = self.rainbow.cell.map(middle).or(camp);
+            let at = self.rainbow.cell.or(chest).map(middle);
             Card::new(text, core, at).counted(self.rainbow.lit(), ARCS.len() as u32)
         };
         match self.tally("objective_stage") {
@@ -145,7 +148,11 @@ impl GameWorld {
                 let card = Card::new("Накопай руды", Item::COAL, Some(middle(Cell { x, y })));
                 card.counted(self.tally("stats_ore") as u32, FREE_ORE_NEED as u32)
             }
-            3 => Card::new("Переживи ночь", Item::LAMP, camp),
+            3 => {
+                let (need, been) = (FREE_NIGHTS_NEED, self.tally("nights_survived"));
+                let card = Card::new("Переживи ночь", Item::LAMP, camp);
+                card.counted(been.min(need.into()) as u32, need as u32)
+            }
             4 => arcs("Зажги шесть дуг"),
             _ => arcs("Пошли сигнал"),
         }
@@ -176,8 +183,11 @@ impl GameWorld {
             return Some(if self.bag.count_of(item) > 0 {
                 Card::new("Поставь Радужное ядро", item, None)
             } else {
-                let chest = middle(self.camp_chest());
-                Card::new("Возьми ядро из сундука", item, Some(chest))
+                Card::new(
+                    "Возьми ядро из сундука",
+                    item,
+                    self.camp_chest().map(middle),
+                )
             });
         };
         let card = Card {
@@ -234,9 +244,18 @@ impl GameWorld {
         Card::new(text, item, None)
     }
 
-    /// Сигнал ушёл: зажечь маяк цветом, которого ещё не было, а были все — дожить до рассвета.
-    /// К терминалам карточка не зовёт: читать их здесь ещё нельзя.
+    /// Сигнал ушёл: прочесть терминалы, потом зажечь маяк цветом, которого ещё не было, а были
+    /// все — дожить до рассвета.
     fn beacon_card(&mut self) -> Card {
+        let away = |at: &Vec2| at.distance_squared_to(self.hero.position);
+        let terminals = self.land.terminals.iter();
+        let terminals = terminals.map(|terminal| middle(terminal.cell));
+        if let Some(at) = terminals.min_by(|a, b| away(a).total_cmp(&away(b))) {
+            let done = self.tally("tasks_done").max(0) as u32;
+            let all = done + self.land.terminals.len() as u32;
+            let card = Card::new("Прочитай терминал", Item::NONE, Some(at));
+            return card.counted(done, all);
+        }
         let mut beacons: Vec<Vec2> = Vec::new();
         for building in &self.buildings {
             if let Work::Pharos(pharos) = &building.work {

@@ -15,6 +15,7 @@ mod fly;
 mod folk;
 mod hud;
 mod indoors;
+mod letters;
 mod light;
 mod minimap;
 mod ninja;
@@ -41,10 +42,11 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Lookout, Pause, Sample, Surprise, Window};
+use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
+use letters::Paper;
 use mur_glitch_core::{
     art::{pal, SIZE},
     body::{center, Space},
@@ -163,6 +165,9 @@ pub(crate) struct Scene {
     sample: Option<Sample>,
     board: Option<Board>,
     lookout: Option<Lookout>,
+    journal: Option<Journal>,
+    /// Листок над терминалом, который только что прочли.
+    paper: Option<Paper>,
     pause: Option<Pause>,
     surprise: Surprise,
     /// Какие зоны копилок сейчас видны.
@@ -296,6 +301,8 @@ impl Scene {
             sample: None,
             board: None,
             lookout: None,
+            journal: None,
+            paper: None,
             pause: None,
             surprise: Surprise::default(),
             zones: Zones::default(),
@@ -504,6 +511,7 @@ impl Scene {
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
             Action::Jump if self.lookout.is_some() => self.fly_there(),
+            Action::Journal => self.toggle_journal(),
             Action::Skills => self.open_skills(),
             Action::Gift => self.open_gift(),
             Action::Dig => self.tool = Tool::Dig,
@@ -514,10 +522,10 @@ impl Scene {
         }
     }
 
-    /// Нажали на ядро: его E держат, пока не отпустят палец или кнопку мыши.
+    /// Нажали на терминал или ядро: E у них держат, пока не отпустят палец или кнопку мыши.
     pub fn is_holding(&self) -> bool {
         let target = self.world.target(self.world.aim_cell(self.tapped.0));
-        self.tapped.1 > 0 && target.is_some_and(|target| target.deed == Deed::Launch)
+        self.tapped.1 > 0 && target.is_some_and(|target| words::is_held(target.deed))
     }
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
@@ -621,6 +629,7 @@ impl Scene {
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
+                    | Reply::Read(..)
             )
         };
         let won = |omen: &Omen| {
@@ -877,6 +886,7 @@ impl Scene {
         self.hear_core();
         self.hear_store();
         self.step_rocket();
+        self.step_paper();
         self.step_now();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {

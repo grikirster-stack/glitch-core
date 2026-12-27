@@ -100,6 +100,7 @@ impl Client {
             b'C' => Action::Editor,
             b'X' => Action::Take,
             b'I' | b'\t' => Action::Bag,
+            b'J' => Action::Journal,
             b'K' => Action::Skills,
             b'P' => Action::Gift,
             0x1b => Action::Close,

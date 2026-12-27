@@ -141,7 +141,7 @@ pub fn ruins(world: &GameWorld) -> impl Iterator<Item = Cell> + '_ {
         .land
         .terminals
         .iter()
-        .filter(|t| t.chapter >= BASE_TERMINALS && visible(world, t.cell))
+        .filter(|t| t.chapter >= Some(BASE_TERMINALS) && visible(world, t.cell))
         .map(|t| t.cell)
 }
 

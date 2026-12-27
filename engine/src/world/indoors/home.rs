@@ -7,7 +7,6 @@ use crate::{
     brew,
     catalog::{balance::FLOUR_WHEAT, Item},
     hero::SIZE,
-    lore::Lore,
     math::Vec2,
     room::{home_shop, Fixture, Thing, Trade},
     sound::Sound,
@@ -357,10 +356,10 @@ impl GameWorld {
 
     /// Книжка с полки открылась на случайной записке Первой семёрки.
     fn open_book(&mut self) -> String {
-        let lore = Lore::generate(self.home, self.home);
+        let tales = self.tales();
         let Some(visit) = &mut self.visit else {
             return String::new();
         };
-        format!("Книжка: «{}»", lore.note(&mut visit.dice))
+        format!("Книжка: «{}»", tales.note(&mut visit.dice))
     }
 }

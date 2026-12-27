@@ -3,9 +3,9 @@
 #[cfg(test)]
 mod tests;
 
-use super::{words, Scene, Tool, STEP};
+use super::{now::Area, words, Scene, Tool, STEP};
 use crate::{
-    pad::{self, Key, Look, Spot},
+    pad::{self, Key, Look, Round, Spot},
     render::Canvas,
     screen::Device,
     Action, TAP,
@@ -17,7 +17,7 @@ use mur_glitch_core::{
     hero::Keys,
     math::Vec2,
     paws::{Hands, REACH},
-    world::{Aim, Deed, Goal, Tap},
+    world::{Aim, Goal, Tap},
     worldgen::{Cell, PlantKind},
 };
 use std::collections::BTreeMap;
@@ -39,7 +39,7 @@ enum Hold {
     Stick,
     Key(Key),
     World,
-    /// Радужное ядро: пока палец на нём, клавиша E зажата.
+    /// Терминал или Радужное ядро: пока палец на нём, клавиша E зажата.
     Thing,
     /// Один из двух пальцев щипка.
     Pinch,
@@ -158,7 +158,12 @@ impl Scene {
             _ => (),
         }
         if self.press_plate(at) || self.pick_slot(at) || self.covers(at) {
-            return Hold::Nothing;
+            // Терминал читают и с его плашки: палец на ней держит E.
+            return if self.is_holding() {
+                Hold::Thing
+            } else {
+                Hold::Nothing
+            };
         }
         if self.fingers.paw.is_down {
             // Второй палец на мире: это щипок, а не копка. Начатое отменяется.
@@ -262,6 +267,7 @@ impl Scene {
             }
             Key::Take => self.taking = self.takeable(),
             Key::Bag => self.choose(Action::Bag),
+            Key::Diary => self.toggle_journal(),
             Key::Menu => self.open_pause(),
             Key::Fly => self.toggle_flight(),
             Key::Jump | Key::Use | Key::Pulse => self.fingers.pulses[key as usize] = TAP,
@@ -482,6 +488,17 @@ impl Scene {
         Some((now + 1) % self.world.buildings[i].positions())
     }
 
+    /// Места джойстика и кнопок, которые сейчас на экране.
+    pub(super) fn pad_areas(&self) -> Vec<Area> {
+        if !self.by_touch() {
+            return Vec::new();
+        }
+        let keys = Key::ALL.into_iter().filter(|&key| self.has_key(key));
+        let rounds = keys.map(|key| self.pad.key(key)).chain([self.pad.stick]);
+        let areas = rounds.map(|Round { x, y, r }| [x - r, y - r, 2 * r, 2 * r]);
+        areas.collect()
+    }
+
     pub(super) fn draw_pad(&self, canvas: &mut Canvas) {
         let alpha = self.fingers.shown() as f32;
         if alpha <= 0. || self.world.hero.is_dead() {
@@ -502,7 +519,7 @@ impl Scene {
         let held = self.world.key.progress();
         let holds = self
             .target()
-            .is_some_and(|target| target.deed == Deed::Launch);
+            .is_some_and(|target| words::is_held(target.deed));
         let words = match key {
             Key::Jump => "прыжок",
             Key::Run => "бег",
@@ -522,6 +539,7 @@ impl Scene {
             Key::Take => "забрать",
             Key::Pulse => "импульс",
             Key::Bag => "рюкзак",
+            Key::Diary => "журнал",
             Key::Menu => "меню",
             Key::Fly => "полёт",
         };

@@ -241,6 +241,11 @@ impl Night {
         self.rng.state()
     }
 
+    /// Случай ночи. Из него же берут записку, которую уронила тень.
+    pub(crate) fn rng(&mut self) -> &mut Rng {
+        &mut self.rng
+    }
+
     /// Днём без дела: никто не выходит и отзывать некого.
     pub fn is_idle(&self) -> bool {
         !self.active && self.pending.is_empty() && !self.retreat_due

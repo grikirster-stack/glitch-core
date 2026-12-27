@@ -566,6 +566,12 @@ impl Known {
         row.map(|&(_, item)| item)
     }
 
+    /// Имя, под которым чертёж этой вещи лежит в сохранении.
+    pub fn blueprint_name(item: Item) -> Option<&'static str> {
+        let row = tables::BLUEPRINTS.iter().find(|&&(_, known)| known == item);
+        row.map(|&(key, _)| key)
+    }
+
     /// Есть ли чертёж. Вещам не из списка чертежей он не нужен.
     pub fn has_blueprint(&self, item: Item) -> bool {
         !balance::BLUEPRINT_ORDER.contains(&item) || self.blueprints.contains(item)

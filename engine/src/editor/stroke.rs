@@ -5,7 +5,8 @@ mod geometry;
 use super::palette::{Brush, Tools};
 use crate::{
     body::center,
-    catalog::Tile,
+    catalog::{Machine, Tile},
+    godot::Variant,
     paws,
     terrain::WIDTH,
     world::GameWorld,
@@ -26,6 +27,7 @@ pub struct History {
     active: Draft,
     undo: VecDeque<Step>,
     redo: Vec<Step>,
+    fragments: Vec<(Cell, Machine)>,
     pub strokes: u64,
     pub painted: u64,
     pub erased: u64,
@@ -48,7 +50,15 @@ struct Step {
     tiles: Vec<Change<Layer>>,
     backs: Vec<Change<u8>>,
     terminals: Vec<Terminal>,
+    removed: Vec<Removed>,
     start: Option<(Option<Cell>, Option<Cell>)>,
+}
+
+struct Removed {
+    cell: Cell,
+    kind: Machine,
+    camp: bool,
+    saved: Option<Variant>,
 }
 
 struct Change<T> {
@@ -86,6 +96,12 @@ impl Layer {
 }
 
 impl History {
+    /// Постройки, снятые последним вызовом stroke_to или redo. Клиент
+    /// показывает осколки, не вызывая тревогу и звук разрушения в игре.
+    pub fn take_fragments(&mut self) -> impl Iterator<Item = (Cell, Machine)> + '_ {
+        self.fragments.drain(..)
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -103,9 +119,11 @@ impl History {
         erase: bool,
         fresh: bool,
     ) -> Option<&'static str> {
+        self.fragments.clear();
         if !world.is_workshop() {
             return None;
         }
+        let before = self.active.step.removed.len();
         let prev = self.active.last.replace(at);
         let denied = self.active.denied;
         let mut visit = |c| {
@@ -152,6 +170,9 @@ impl History {
             Some(from) if !fresh && from != NO_CELL => geometry::line(from, at, visit),
             _ => visit(at),
         }
+        for b in &self.active.step.removed[before..] {
+            self.fragments.push((b.cell, b.kind));
+        }
         if denied.is_none() {
             self.active.denied
         } else {
@@ -178,35 +199,53 @@ impl History {
 
     /// Например, сразу после касания лёг второй палец для щипка.
     pub fn cancel(&mut self, world: &mut GameWorld) {
+        self.fragments.clear();
         if world.is_workshop() {
-            if let Some(step) = self.seal(world) {
+            if let Some(mut step) = self.seal(world) {
                 step.apply(world, true);
             }
         }
     }
 
     pub fn undo(&mut self, world: &mut GameWorld) -> bool {
+        self.fragments.clear();
         if !world.is_workshop() {
             return false;
         }
         self.finish(world);
-        let Some(step) = self.undo.pop_back() else {
+        let Some(mut step) = self.undo.pop_back() else {
             return false;
         };
+        // Если мир изменился вне редактора, нельзя ни затереть новый
+        // сундук, ни записать его в повтор вместо старого.
+        if step
+            .removed
+            .iter()
+            .any(|b| world.building_at(b.cell).is_some())
+        {
+            self.undo.push_back(step);
+            return false;
+        }
         step.apply(world, true);
         self.redo.push(step);
         true
     }
 
     pub fn redo(&mut self, world: &mut GameWorld) -> bool {
+        self.fragments.clear();
         if !world.is_workshop() {
             return false;
         }
         self.finish(world);
-        let Some(step) = self.redo.pop() else {
+        let Some(mut step) = self.redo.pop() else {
             return false;
         };
         step.apply(world, false);
+        for b in &step.removed {
+            if b.saved.is_some() {
+                self.fragments.push((b.cell, b.kind));
+            }
+        }
         self.undo.push_back(step);
         true
     }
@@ -216,6 +255,7 @@ impl History {
         if step.tiles.is_empty()
             && step.backs.is_empty()
             && step.terminals.is_empty()
+            && step.removed.is_empty()
             && step.start.is_none()
         {
             return None;
@@ -277,10 +317,6 @@ impl Draft {
 
     fn drop_terminal(&mut self, world: &mut GameWorld, c: Cell) {
         if let Some(i) = world.land.terminals.iter().position(|t| t.cell == c) {
-            let mut file = world.rest.take("world");
-            let chapters = world.terminal_chapters(&mut file);
-            file.set("terminal_chapters", chapters);
-            world.rest.set("world", file);
             self.step.terminals.push(world.land.terminals.remove(i));
         }
     }
@@ -323,10 +359,25 @@ impl Draft {
             self.set_start(world, None);
             return true;
         }
-        // Эти объекты лежат выше блока. Пока не перенесено снятие каждого
-        // из них с содержимым и откатом, нельзя протирать слой под ним.
-        if world.building_at(c).is_some() || world.cable.cabin_near(center((x, y)), 0.).is_some() {
-            self.deny("Ластик пока не снимает постройки и гондолы.");
+        if let Some(i) = world.building_at(c) {
+            let kind = world.buildings[i].kind;
+            let camp = world.camp_chest() == Some(c);
+            match world.erase_furniture(i) {
+                Ok(saved) => {
+                    self.step.removed.push(Removed {
+                        cell: c,
+                        kind,
+                        camp,
+                        saved: Some(saved),
+                    });
+                    return true;
+                }
+                Err(why) => self.deny(why),
+            }
+            return false;
+        }
+        if world.cable.cabin_near(center((x, y)), 0.).is_some() {
+            self.deny("Ластик пока не снимает гондолы.");
             return false;
         }
         let old = Layer::at(world, c);
@@ -348,7 +399,18 @@ impl Draft {
 }
 
 impl Step {
-    fn apply(&self, world: &mut GameWorld, undo: bool) {
+    fn apply(&mut self, world: &mut GameWorld, undo: bool) {
+        if !undo {
+            // С момента отмены игрок мог переложить вещи из сундука.
+            // Следующая отмена вернёт именно то, что лежало при повторе.
+            for entry in &mut self.removed {
+                if let Some(i) = world.building_at(entry.cell) {
+                    if world.buildings[i].kind == entry.kind {
+                        entry.saved = world.erase_furniture(i).ok();
+                    }
+                }
+            }
+        }
         // Порядок первой записи важен при вытеснении воды из соседних клеток.
         for change in &self.tiles {
             let Cell { x, y } = cell(change.index);
@@ -378,6 +440,13 @@ impl Step {
         }
         for change in &self.backs {
             world.backs[change.index as usize] = if undo { change.before } else { change.after };
+        }
+        if undo {
+            for entry in &mut self.removed {
+                if let Some(saved) = entry.saved.take() {
+                    world.restore_furniture(saved, entry.camp);
+                }
+            }
         }
         for &terminal in &self.terminals {
             world.land.terminals.retain(|t| t.cell != terminal.cell);

@@ -138,7 +138,7 @@ def test(adb):
 
     def leave():
         """«К мирам» в открытом меню паузы."""
-        return press(476, y=277)
+        return press(476, y=292)
 
     offset = len(events())
     first = start()
@@ -213,7 +213,7 @@ def test(adb):
     time.sleep(1)
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
-    check(press(164, y=263) == paused, "Запись из паузы изменила мир")
+    check(press(164, y=292) == paused, "Запись из паузы изменила мир")
     check("mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split(),
           "Кнопка «Сохранить» не записала мир Гор")
     saved = home()
