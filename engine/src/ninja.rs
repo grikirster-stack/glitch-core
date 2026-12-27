@@ -170,7 +170,7 @@ pub fn draw(canvas: &mut Canvas, figure: &Figure, clan: &Clan) {
     if let Some(name) = figure.hired {
         worker::cat(canvas, &pose, name, clan);
         if let Spell::Broken(ago) = figure.spell {
-            heart(canvas, round(-26.0 - ago * 10.0) as f32);
+            heart(canvas, (-2.0, round(-26.0 - ago * 10.0) as f32));
         }
         return;
     }
@@ -181,7 +181,7 @@ pub fn draw(canvas: &mut Canvas, figure: &Figure, clan: &Clan) {
     cat::draw(canvas, clan.look, &pose, &mood, &clan.outfit);
     let sparks = match figure.spell {
         Spell::Holds(sparks) => sparks,
-        Spell::Broken(ago) => return heart(canvas, round(-26.0 - ago * 10.0) as f32),
+        Spell::Broken(ago) => return heart(canvas, (-2.0, round(-26.0 - ago * 10.0) as f32)),
     };
     for eye in cat::eyes(&pose) {
         let slit = Rect::new(eye.x, eye.y + 1.0, eye.w, eye.h - 1.0);
@@ -234,9 +234,8 @@ fn spell(canvas: &mut Canvas, head: Rect, breath: f64, sparks: u8) {
     }
 }
 
-/// Сердечко над расколдованным, `y` — его верх (`CatMob._heart`).
-fn heart(canvas: &mut Canvas, y: f32) {
-    const X: f32 = -2.0;
+/// Сердечко с верхним левым углом в этой точке (`CatMob._heart`).
+pub(crate) fn heart(canvas: &mut Canvas, (left, top): (f32, f32)) {
     for (x, down, w, h) in [
         (0.0, 0.0, 2.0, 1.0),
         (3.0, 0.0, 2.0, 1.0),
@@ -245,7 +244,7 @@ fn heart(canvas: &mut Canvas, y: f32) {
         (1.0, 4.0, 3.0, 1.0),
         (2.0, 5.0, 1.0, 1.0),
     ] {
-        canvas.rect(Rect::new(X + x, y + down, w, h), HEART);
+        canvas.rect(Rect::new(left + x, top + down, w, h), HEART);
     }
 }
 

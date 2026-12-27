@@ -31,6 +31,7 @@ pub mod fish;
 mod flask;
 mod folk;
 mod garden;
+mod giant;
 mod gift;
 mod grave;
 mod ground;
@@ -41,6 +42,7 @@ mod indoors;
 mod kitchen;
 mod lift;
 mod mates;
+mod mob;
 mod murosaur;
 mod neighbour;
 mod neuron;
@@ -104,6 +106,7 @@ pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
@@ -440,6 +443,9 @@ pub struct GameWorld {
     pub ninjas: Vec<Ninja>,
     pub stars: Vec<Star>,
     squad: Squad,
+    /// Большой Мур. Место для дома он ищет один раз: звали ли его, помнит второе поле.
+    pub giant: Option<Giant>,
+    is_giant_called: bool,
     /// Склянки в полёте и номер последней.
     pub flasks: Vec<Flask>,
     thrown: u32,
@@ -797,6 +803,8 @@ impl GameWorld {
             ninjas: Vec::new(),
             stars: Vec::new(),
             squad: Squad::default(),
+            giant: None,
+            is_giant_called: false,
             flasks: Vec::new(),
             balls: Balls::default(),
             thrown: 0,
@@ -993,7 +1001,7 @@ impl GameWorld {
         }
         self.share_turn();
         self.offstage(editing, |world| world.move_things(lying, sacks));
-        self.move_foes(flying);
+        self.move_foes(flying, editing);
         self.offstage(editing, |world| world.move_balls(balls));
         self.live(editing);
         self.wait_home();
@@ -1271,8 +1279,9 @@ impl GameWorld {
         });
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, ниндзя,
-    /// скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность озёр, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
+    /// Мур, ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность озёр,
+    /// постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1292,6 +1301,7 @@ impl GameWorld {
         }
         self.wake_cat();
         self.call_birds();
+        self.call_giant();
         self.call_ninjas();
         self.each_cat(Self::find_skeleton);
         self.step_volcano(STEP, editing);

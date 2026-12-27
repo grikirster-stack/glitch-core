@@ -1,15 +1,19 @@
-//! Сверка рисунка ниндзя, звёздочек и дыма с Godot по свежей выгрузке tools/clans_reference.gd.
+//! Сверка рисунка ниндзя, звёздочек, дыма и Большого Мура с Godot по свежей выгрузке
+//! tools/clans_reference.gd.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
     body::Space,
     canvas::Canvas,
+    cat::Outfit,
     catalog::Catalog,
+    giant,
     math::Vec2,
     ninja::{self, Clan, Figure, Spell},
     shadow,
     terrain::{Biome, HEIGHT, WIDTH},
+    worldgen::Cell,
 };
 
 fn main() {
@@ -76,9 +80,45 @@ fn main() {
         ninja::puff(&mut canvas, share);
         commands += recording.check(&canvas, share);
     }
+    let giants = recording.u16();
+    for _ in 0..giants {
+        let biome = Biome::ALL[usize::from(recording.u8())];
+        let state = recording.u8();
+        let [right, aims, hurt] = std::array::from_fn(|_| recording.u8() == 1);
+        let at = Vec2 {
+            x: recording.f32(),
+            y: recording.f32(),
+        };
+        let speed = recording.f32().into();
+        let [breath, stride, hearts] = std::array::from_fn(|_| recording.f64());
+        let cracks = (0..recording.u8()).map(|_| {
+            let [x, y] = std::array::from_fn(|_| recording.u16().into());
+            (Cell { x, y }, 2.0)
+        });
+        let cracks: Vec<_> = cracks.collect();
+        let figure = giant::Figure {
+            at,
+            facing: if right { 1 } else { -1 },
+            stride,
+            breath,
+            speed,
+            naps: state == 1,
+            is_angry: state == 2,
+            aims,
+            hurt,
+            hisses: false,
+            bangs: false,
+            hearts: (hearts >= 0.0).then_some(hearts),
+            cracks: &cracks,
+        };
+        canvas.clear();
+        giant::draw(&mut canvas, &figure, &Outfit::of(biome));
+        giant::hearts(&mut canvas, &figure);
+        commands += recording.check(&canvas, (biome, figure));
+    }
     recording.finish();
     println!(
-        "Godot и Rust совпали. Ниндзя {cats}, звёздочек {stars}, облачков {puffs}, команд \
-         рисования {commands}"
+        "Godot и Rust совпали. Ниндзя {cats}, звёздочек {stars}, облачков {puffs}, Большого Мура {giants}, \
+         команд рисования {commands}"
     );
 }

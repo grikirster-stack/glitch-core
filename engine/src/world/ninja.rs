@@ -7,27 +7,25 @@
 
 mod spot;
 
-use super::{clock::STEP, mates::pick, GameWorld, Omen, Star};
+use super::{
+    clock::STEP,
+    mates::pick,
+    mob::{sign, Body, Grip},
+    GameWorld, Omen, Star,
+};
 use crate::{
-    body::{center, Moved, Walker},
+    body::center,
     catalog::{balance::*, Item},
-    hero::{
-        ledges::{self, Climber, Stance},
-        Footing, Ground, Hero, SIZE,
-    },
-    math::{move_toward, sin, Vec2},
+    hero::{ledges, Ground, Hero, SIZE},
+    math::{sin, Vec2},
     ninja::{Clan, Figure, Spell},
     rng::Rng,
     state::State,
-    terrain::WIDTH,
     worldgen::Cell,
 };
 use alloc::{borrow::ToOwned, format};
 use spot::Others;
 
-const ACCEL: f64 = 900.0;
-const GRAVITY: f64 = 900.0;
-const MAX_FALL: f64 = 600.0;
 /// Дальше стольких пикселей ниндзя о герое не знает, а ближе уходит от него дымом.
 const NOTICE: f64 = 1100.0;
 const CLOSE: f64 = 48.0;
@@ -99,11 +97,9 @@ pub struct Ninja {
     last_x: f64,
     /// Нашёл место, откуда видно, и стоит на нём.
     perch: bool,
-    /// Клан Крыш: знает уступы домов. `up` — лезет вверх, и ловит его любой уступ.
+    /// Клан Крыш: знает уступы домов.
     roofs: bool,
-    up: bool,
-    ledge: Option<Footing>,
-    climber: Climber,
+    grip: Grip,
     rng: Rng,
     gone: bool,
     /// Нанялся: номер имени и столбец места, пиксели.
@@ -140,15 +136,6 @@ impl Squad {
     }
 }
 
-/// signf: у нуля знака нет.
-fn sign(x: f64) -> f64 {
-    if x == 0.0 {
-        0.0
-    } else {
-        x.signum()
-    }
-}
-
 /// Задевает ли точка тело такого размера с серединой в `at`, раздавшееся во все стороны на столько
 /// пикселей.
 pub(super) fn touches((at, size): (Vec2, Vec2), margin: f64, Vec2 { x, y }: Vec2) -> bool {
@@ -182,9 +169,7 @@ impl Ninja {
             last_x: f64::NEG_INFINITY,
             perch: false,
             roofs,
-            up: false,
-            ledge: None,
-            climber: Climber::new(),
+            grip: Grip::new(),
             rng,
             gone: false,
             hired: None,
@@ -237,7 +222,7 @@ impl Ninja {
             u8::from(self.seen).into(),
             self.blind,
             u8::from(self.perch).into(),
-            u8::from(self.ledge.is_some()).into(),
+            u8::from(self.grip.ledge.is_some()).into(),
         ]
     }
 
@@ -285,7 +270,7 @@ impl Ninja {
         let way = if let Some(who) = near.filter(is_seen) {
             world.as_cat(who, |world| self.duel(world, world.hero.position, others))
         } else {
-            self.up = false;
+            self.grip.up = false;
             0.0
         };
         self.walk(world, way);
@@ -366,14 +351,14 @@ impl Ninja {
     fn chase_roofs(&mut self, world: &GameWorld, to: Vec2, way: f64) -> f64 {
         if !self.on_ground {
             // В полёте решение не меняется: из-под уступа, на который прыгнул, ниндзя не уходит.
-            return if self.up { 0.0 } else { way };
+            return if self.grip.up { 0.0 } else { way };
         }
-        self.up = to.y() < -ROOF_NEAR;
-        if to.y() > ROOF_NEAR && self.ledge.is_some() {
-            self.climber.drop_from(self.position, SIZE);
-            (self.on_ground, self.ledge) = (false, None);
+        self.grip.up = to.y() < -ROOF_NEAR;
+        if to.y() > ROOF_NEAR && self.grip.ledge.is_some() {
+            self.grip.climber.drop_from(self.position, SIZE);
+            (self.on_ground, self.grip.ledge) = (false, None);
         }
-        if !self.up {
+        if !self.grip.up {
             return way;
         }
         if ledges::is_above(world.ledges(), self.position, ROOF_REACH) {
@@ -393,56 +378,17 @@ impl Ninja {
         self.on_ground = false;
     }
 
-    /// Ходьба: разгон, тяжесть и прыжок на ступеньку (`CatMob._walk`).
     fn walk(&mut self, world: &GameWorld, way: f64) {
-        self.velocity.x = move_toward(self.velocity.x(), way, ACCEL * STEP) as f32;
-        self.velocity.y = (self.velocity.y() + GRAVITY * STEP).min(MAX_FALL) as f32;
-        let motion = self.velocity * STEP;
-        let space = world.space();
-        let mut moved = space.move_body(Walker::Thing, self.position, motion, SIZE);
-        if self.roofs {
-            self.walk_ledges(world, motion, &mut moved);
-        }
-        self.position = moved.position;
-        let fall = self.velocity.y();
-        if moved.hit_y {
-            if fall >= RUBBER_THING_MIN && space.rubber_beside(self.position, SIZE, (0, 1)) {
-                self.velocity.y = (-fall * RUBBER_THING_K) as f32;
-                self.on_ground = false;
-            } else {
-                self.on_ground |= fall > 0.0;
-                self.velocity.y = 0.0;
-            }
-        } else if fall.abs() > 1.0 {
-            self.on_ground = false;
-        }
-        if moved.hit_x {
-            if self.on_ground && way.abs() > 1.0 {
-                self.jump();
-            } else {
-                self.velocity.x = 0.0;
-            }
-        }
-        let edge = (WIDTH * 16) as f64 - 8.0;
-        self.position.x = self.position.x().clamp(8.0, edge) as f32;
-        self.stride += self.velocity.x().abs() * STEP * 0.08;
-    }
-
-    fn walk_ledges(&mut self, world: &GameWorld, motion: Vec2, moved: &mut Moved) {
-        self.climber.wait(STEP);
-        let stance = Stance {
-            at: self.position,
-            size: SIZE,
+        let mut body = Body {
+            position: self.position,
+            velocity: self.velocity,
             on_ground: self.on_ground,
-            on_slope: self.ledge.is_some_and(|ledge| ledge.slope.is_some()),
+            stride: self.stride,
         };
-        let catch = self.climber.catch(self.up);
-        let space = world.space();
-        self.ledge = ledges::land(stance, &space, world.ledges(), motion, moved, catch);
-        if moved.hit_y && self.velocity.y >= 0.0 {
-            let feet = moved.position.y() + SIZE.y() * 0.5;
-            self.climber.stand(feet, self.ledge);
-        }
+        let grip = self.roofs.then_some(&mut self.grip);
+        body.walk(world, SIZE, way, NINJA_JUMP, grip);
+        (self.position, self.velocity) = (body.position, body.velocity);
+        (self.on_ground, self.stride) = (body.on_ground, body.stride);
     }
 
     /// Бросает звёздочку в героя, а с пятой смены — веер из трёх.
@@ -594,7 +540,7 @@ impl GameWorld {
             return;
         }
         ninja.act = Act::Freed;
-        (ninja.time, ninja.up) = (0.0, false);
+        (ninja.time, ninja.grip.up) = (0.0, false);
         let credit = if by_hero {
             Some(self.seated())
         } else {
