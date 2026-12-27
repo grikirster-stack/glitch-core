@@ -116,7 +116,7 @@ pub(super) struct Squad {
     /// Ночь какой смены уже разыграна и в какую отряд приходил в последний раз.
     night: i64,
     came: i64,
-    /// Номер следующего ниндзя.
+    /// Номер следующего ниндзя или червя.
     next: u32,
 }
 
@@ -137,6 +137,13 @@ impl Squad {
             next: self.next,
             ..Self::default()
         }
+    }
+
+    /// Номер новому ниндзя или дикому червю: у игры они общие.
+    pub fn count_in(&mut self) -> u32 {
+        let number = self.next;
+        self.next = self.next % 0xFFFF + 1;
+        number
     }
 }
 
@@ -556,9 +563,7 @@ impl GameWorld {
     }
 
     fn enlist(&mut self, seed: u32, roofs: bool) -> Ninja {
-        let ninja = Ninja::new(self.squad.next, seed, roofs);
-        self.squad.next = self.squad.next % 0xFFFF + 1;
-        ninja
+        Ninja::new(self.squad.count_in(), seed, roofs)
     }
 
     /// Ниндзя встаёт на землю в столбце `x` возле высоты `y`, если там есть где встать.

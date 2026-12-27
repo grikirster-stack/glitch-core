@@ -66,6 +66,8 @@ pub enum Deed {
     Grave,
     /// Поговорить с жителем, отдать то, что он просил.
     Talk,
+    /// Угостить дикого червя лакомством из лапы.
+    Treat,
     /// Запустить сигнал Радужного ядра, если держать, а пока дуг не хватает — узнать, какую зажигать.
     Launch,
     /// Прочесть терминал, если держать.
@@ -281,6 +283,11 @@ impl GameWorld {
         if let Some(npc) = npc {
             let (x, y) = cell_of(self.villagers[npc].body.at);
             let (cell, deed) = (Cell { x, y }, Deed::Talk);
+            return Some(Target { cell, deed });
+        }
+        if let Some(i) = self.wild_at_hand() {
+            let (x, y) = cell_of(self.wilds[i].position);
+            let (cell, deed) = (Cell { x, y }, Deed::Treat);
             return Some(Target { cell, deed });
         }
         let working = self.nearest(|i, away| self.deed(i, away));
@@ -524,6 +531,7 @@ impl GameWorld {
             Some(Deed::Bell) => Some(yard::bell_center(self.land.camp)),
             Some(Deed::Neighbour) => Some(self.neighbour.pos),
             Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
+            Some(Deed::Treat) => Some(self.wilds[self.wild_at_hand()?].position),
             Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
             _ => None,
         };
@@ -620,6 +628,12 @@ impl GameWorld {
                 key.used = true;
                 let npc = self.talker().filter(|_| fresh)?;
                 return self.talk_to(npc);
+            }
+            (Deed::Treat, _) => {
+                key.used = true;
+                let worm = self.wild_at_hand().filter(|_| fresh)?;
+                self.treat_wild(worm);
+                return None;
             }
             (Deed::Launch, _) => {
                 if self.rainbow.hold.is_none() && self.rainbow.next_arc().is_some() {

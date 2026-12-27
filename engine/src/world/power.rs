@@ -953,6 +953,7 @@ impl GameWorld {
                 let mut spelled = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
                 self.phantoms.iter().any(|shade| near(shade.position))
                     || spelled.any(|ninja| near(ninja.position))
+                    || self.wilds.iter().any(|worm| near(worm.position))
             }
             3 => beside.any(|n| self.is_full(n)),
             5 => beside.any(|n| self.is_low(n)),

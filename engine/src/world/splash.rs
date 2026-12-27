@@ -54,14 +54,15 @@ struct Blob {
     look: f64,
 }
 
-/// На ком клякса. Жителей и растения узнаём по номеру в списке, он не меняется, теней, ниндзя и
-/// вещи — по их собственному.
+/// На ком клякса. Жителей и растения узнаём по номеру в списке, он не меняется, теней, ниндзя, червей
+/// и вещи — по их собственному.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Target {
     Building(Cell),
     Villager(usize),
     Citizen(usize),
     Ninja(u32),
+    Wild(u32),
     Cow(usize),
     Thing(u32),
     Shade(i64),

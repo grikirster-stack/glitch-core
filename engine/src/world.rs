@@ -76,6 +76,7 @@ mod turn;
 mod voice;
 mod volcano;
 mod voyage;
+pub mod wild;
 mod wings;
 pub mod work;
 pub mod worm;
@@ -144,6 +145,7 @@ pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
+pub use wild::Wild;
 pub use wings::Firework;
 pub use work::{Pail, Workplace, Yield};
 pub use worm::{Burrow, Feeder, Worm};
@@ -166,6 +168,7 @@ use spell::Gossip;
 use splash::Splash;
 use threat::{Flying, Threat};
 use voyage::Covered;
+use wild::Den;
 use wings::Fuse;
 use work::{Crew, Feast, Household};
 
@@ -438,6 +441,9 @@ pub struct GameWorld {
     pub ninjas: Vec<Ninja>,
     pub stars: Vec<Star>,
     squad: Squad,
+    /// Дикие черви. В файл они тоже не пишутся.
+    pub wilds: Vec<Wild>,
+    den: Den,
     /// Склянки в полёте и номер последней.
     pub flasks: Vec<Flask>,
     thrown: u32,
@@ -793,6 +799,8 @@ impl GameWorld {
             ninjas: Vec::new(),
             stars: Vec::new(),
             squad: Squad::default(),
+            wilds: Vec::new(),
+            den: Den::default(),
             flasks: Vec::new(),
             thrown: 0,
             gossip: Gossip::default(),
@@ -1255,8 +1263,8 @@ impl GameWorld {
         });
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, ниндзя,
-    /// скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность озёр, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, дикие черви,
+    /// ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1276,6 +1284,7 @@ impl GameWorld {
         }
         self.wake_cat();
         self.call_birds();
+        self.tend_wilds();
         self.call_ninjas();
         self.each_cat(Self::find_skeleton);
         self.step_volcano(STEP, editing);

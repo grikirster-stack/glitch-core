@@ -98,6 +98,8 @@ macro_rules! own {
             ninjas: _,
             stars: _,
             squad: _,
+            wilds: _,
+            den: _,
             birds: _,
             flock: _,
             splash: _,

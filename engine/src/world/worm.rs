@@ -24,7 +24,7 @@ use crate::{
 use alloc::string::String;
 
 /// Клички. В файле лежит номер, поэтому новые — только в конец.
-const NAMES: [&str; 16] = [
+pub(super) const NAMES: [&str; 16] = [
     "Буся",
     "Шнурок",
     "Бублик",
@@ -57,7 +57,7 @@ const COATS: i64 = 16;
 /// Рейса дольше в файле не бывает.
 const LONGEST: f64 = 600.0;
 /// Столько секунд видно сердечко, когда червь доволен.
-const HUG: f64 = 1.6;
+pub(super) const HUG: f64 = 1.6;
 
 /// Чем занят червь.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -349,7 +349,7 @@ impl GameWorld {
         }
     }
 
-    fn burrow_mut(&mut self, i: usize) -> Option<&mut Burrow> {
+    pub(super) fn burrow_mut(&mut self, i: usize) -> Option<&mut Burrow> {
         match &mut self.buildings[i].work {
             Work::Burrow(burrow) => Some(burrow),
             _ => None,
