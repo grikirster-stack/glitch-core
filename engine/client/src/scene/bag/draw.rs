@@ -38,6 +38,10 @@ impl Scene {
         } else {
             canvas.veil(DUSK);
         }
+        if self.display.is_some() {
+            self.draw_display(canvas);
+            return;
+        }
         if let Some(panel) = &self.neuron {
             self.draw_neuron(canvas, panel);
             return;

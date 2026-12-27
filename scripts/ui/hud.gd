@@ -956,7 +956,7 @@ func _process(delta: float) -> void:
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	hurt_t = maxf(0.0, hurt_t - delta)
-	if not feed_under_paper():
+	if not feed_under_paper() and not feed_under_stars():
 		_age_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам. При выходе в меню мир
 	# уходит со сцены на кадр раньше, чем меню встаёт: по герою вне дерева считать нечего.
@@ -7347,6 +7347,12 @@ func _feed_on() -> bool:
 ## Лента под листком письма: её не рисуем, и время строк не идёт.
 func feed_under_paper() -> bool:
 	return paper_rect.has_area() and _lay.has("notes") and paper_rect.intersects(_lay["notes"])
+
+
+## Лента за звёздами: экран полёта котолёта лежит поверх HUD. Посреди полёта вместе с новым краем приходят строки
+## «пока тебя не было» — о дворе, ярмарке и вражде, — и раньше они сгорали там непрочитанными. Ждут посадки.
+func feed_under_stars() -> bool:
+	return UI.flight != null and UI.flight.in_flight()
 
 
 ## Раскладка пересчитана: у каждого оповещения — в ленте ли оно сейчас, и целиком ли ("on").

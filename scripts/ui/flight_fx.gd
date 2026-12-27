@@ -16,6 +16,9 @@ const C_STAR: Color = Color("#FFF2C8")
 var _stars: Array = []
 var _go_t: float = 0.0
 var _was_cd: bool = false
+## Сколько уже летим, с: по этим часам бегут звёзды и огонь из сопла. Часы самого полёта у гостя стоят, пока хозяин
+## строит новый край (Voyage._awaits_world), — и звёзды замерли бы вместе с ними.
+var _sky_t: float = 0.0
 
 
 func _ready() -> void:
@@ -42,6 +45,7 @@ func _process(delta: float) -> void:
 		_go_t = 1.2
 	_was_cd = cd
 	_go_t = maxf(0.0, _go_t - delta)
+	_sky_t = _sky_t + delta if in_flight() else 0.0
 	visible = cd or in_flight() or _go_t > 0.0
 	if visible:
 		queue_redraw()
@@ -87,15 +91,16 @@ func _draw_flight(t: float, sz: Vector2, font: Font, v) -> void:
 	draw_rect(Rect2(Vector2.ZERO, sz), space)
 	if a <= 0.02:
 		return
+	var sky: float = maxf(t, _sky_t)
 	# Звёзды летят вниз — котолёт мчится вверх.
 	for st in _stars:
 		var s3: Vector3 = st
-		var y: float = fmod(s3.y * sz.y + t * 420.0 * s3.z, sz.y)
+		var y: float = fmod(s3.y * sz.y + sky * 420.0 * s3.z, sz.y)
 		var c: Color = C_STAR
 		c.a = a * s3.z
 		draw_rect(Rect2(s3.x * sz.x, y, 2.0, 2.0 + 10.0 * s3.z), c)
 	# Газовый гигант сбоку.
-	var pc: Vector2 = Vector2(sz.x * 0.82, sz.y * 0.3 + t * 18.0)
+	var pc: Vector2 = Vector2(sz.x * 0.82, sz.y * 0.3 + sky * 18.0)
 	var pr: float = minf(sz.x, sz.y) * 0.16
 	draw_circle(pc, pr, Color(0.85, 0.55, 0.9, a))
 	for k in 3:
@@ -103,7 +108,7 @@ func _draw_flight(t: float, sz: Vector2, font: Font, v) -> void:
 				Color(0.95, 0.75, 0.95, a * 0.8))
 	# Целый масштаб оставляет место для огня и строки с названием края.
 	var sc := maxf(1.0, floorf(minf(sz.x, sz.y) / 160.0))
-	var feet := Vector2(roundf(sz.x * 0.5), roundf(sz.y * 0.54 + sin(t * 6.0) * 3.0))
-	Art.fly(self, feet, sc, t, a)
+	var feet := Vector2(roundf(sz.x * 0.5), roundf(sz.y * 0.54 + sin(sky * 6.0) * 3.0))
+	Art.fly(self, feet, sc, sky, a)
 	draw_string(font, Vector2(0, sz.y * 0.85), String(v.flight_line(t)), HORIZONTAL_ALIGNMENT_CENTER, sz.x,
 			UI.FONT["title"], Color(1, 1, 1, a))

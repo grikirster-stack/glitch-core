@@ -20,7 +20,8 @@ extends ScenarioBase
 ##    прежних слов в ленте нет, сколько бы частей ни было;
 ##  * ПК: вся пачка видна сразу и гаснет вместе, как раньше;
 ##  * ленте нет места (окно проверки) или HUD спрятан (редактор карты) — строки гаснут за
-##    NOTE_TTL секунд, как раньше.
+##    NOTE_TTL секунд, как раньше;
+##  * экран полёта котолёта закрывает ленту — время строк не идёт: сказанное посреди полёта читают после посадки.
 ## Время ленты идёт шагами STEP через HUD._age_notes — тем же, чем его двигает кадр игры; в конце
 ## пачка на экране телефона живёт настоящими кадрами.
 
@@ -93,6 +94,7 @@ func run() -> void:
 	_desk()
 	_no_room()
 	_hidden()
+	await _behind_stars()
 	await _phone_frames()
 	# Экран — как был.
 	hud.clear_notes()
@@ -363,6 +365,26 @@ func _hidden() -> void:
 	ok("HUD спрятан (редактор карты): строки не ждут показа — гаснут за %.0f с, как раньше" % HUD.NOTE_TTL,
 			first.size() >= 1 and first.size() < 6 and left.is_empty(),
 			"до того в ленте %d из 6, осталось: %s" % [first.size(), str(left)])
+
+
+## Экран полёта котолёта лежит поверх HUD: время ленты стоит, а сел — строки на месте, и читать их ещё столько же.
+func _behind_stars() -> void:
+	_screen(DESK, 1.0, false)
+	var said: Array = _say_all(SHORTS.slice(0, 3))
+	var t0: float = now_proc()
+	var hidden: bool = true
+	while now_proc() - t0 < HUD.NOTE_TTL + 1.0:
+		Game.voyage.flight = 1.0   # до смены мира не долетит
+		hidden = hidden and hud.feed_under_stars()
+		await get_tree().process_frame
+	var kept: int = said.filter(func(text: String) -> bool: return note_texts().has(text)).size()
+	Game.voyage.flight = -1.0
+	t0 = now_proc()
+	while _any_left(said) and now_proc() - t0 < HUD.NOTE_TTL * 3.0:
+		await get_tree().process_frame
+	var read: float = now_proc() - t0
+	ok("звёзды полёта закрыли ленту дольше, чем живёт строка, — после посадки все три на месте и висят своё время",
+			hidden and kept == 3 and read >= HUD.NOTE_TTL - 0.3, "осталось %d из 3, после посадки висели %.1f с" % [kept, read])
 
 
 ## Настоящие кадры игры на экране телефона: время ленты двигает сама игра (HUD._process).

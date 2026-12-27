@@ -87,6 +87,9 @@ impl Scene {
         if self.neuron.is_some() {
             return self.steer_neuron(way);
         }
+        if self.display.is_some() {
+            return self.steer_display(way);
+        }
         if self.board.is_some() {
             return self.steer_board(way);
         }
