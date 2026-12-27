@@ -1,10 +1,11 @@
 //! Сверка следов и искр с Godot по свежей выгрузке tools/sparks_reference.gd: те же события, и
 //! следы живут кадр за кадром. Поверх — Радужное ядро, его столб, кот и след за ним. Отдельно — склянка в
-//! полёте.
+//! полёте и мячики всех цветов.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
+    ball::{self, Skin},
     canvas::{Canvas, Rect},
     catalog::{
         balance::{CAT_TRAIL_LIFE, CAT_TRAIL_POINTS},
@@ -135,6 +136,13 @@ fn main() {
             let liquid = flask::liquid(&catalog, liquid);
             flask::draw(&mut canvas, Vec2::default(), f64::from(frame) * 0.2, liquid);
             commands += recording.check(&canvas, format!("склянка, кадр {frame}"));
+            canvas.clear();
+            let skin = match u8::try_from(frame / DRAW_EVERY) {
+                Ok(paint) => Skin::Patch(paint & 15, paint >> 4),
+                Err(_) => Skin::Basket,
+            };
+            ball::draw(&mut canvas, Vec2::default(), f64::from(frame) * 0.2, skin);
+            commands += recording.check(&canvas, format!("мячик, кадр {frame}"));
         }
     }
     recording.finish();

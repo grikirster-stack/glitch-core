@@ -45,11 +45,12 @@ impl Skin {
 
     /// Тело, бок и полоса (`ToyBall.colors`).
     fn colors(self) -> [Rgba; 3] {
-        let Self::Patch(first, second) = self else {
-            return [RED, BLUE, WHITE];
+        let (first, second) = match self {
+            Self::Patch(first, second) if first > 0 => (first, second),
+            _ => return [RED, BLUE, WHITE],
         };
         let body = PALETTE[usize::from(first)];
-        let side = if first == second {
+        let side = if second == 0 || second == first {
             dna::tones(body)[if body.luminance() < DARK { 1 } else { 4 }]
         } else {
             PALETTE[usize::from(second)]

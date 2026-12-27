@@ -3,6 +3,9 @@
 //! engine/src/world/ball/score.rs.
 use mur_glitch_core::world::Score;
 
+/// Кольцо хотели повернуть на другую сторону щита.
+pub(in crate::scene) const STUCK: &str = "Кольцу некуда повернуться: с той стороны наверху занято";
+
 /// Мячик в лапе. Баскетбольный летит дугой.
 pub(in crate::scene) fn throw(is_basket: bool, touch: bool) -> &'static str {
     match (is_basket, touch) {

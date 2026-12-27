@@ -24,7 +24,7 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     paws,
-    world::{Deed, Omen, Pace, Phantom, Target},
+    world::{Deed, Denial, Omen, Pace, Phantom, Target},
     worldgen::{Cell, PlantKind},
 };
 
@@ -499,9 +499,13 @@ impl Scene {
             add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
-            let statue = self.pointed().and_then(|i| world.statue(i));
-            if let (mur_glitch_core::world::Denial::Foreign, Some(s)) = (why, statue) {
+            let pointed = self.pointed();
+            let statue = pointed.and_then(|i| world.statue(i));
+            let is_hoop = pointed.is_some_and(|i| world.buildings[i].kind == Machine::Hoop);
+            if let (Denial::Foreign, Some(s)) = (why, statue) {
                 add(format!("Это памятник котика {}", s.name()));
+            } else if is_hoop && why == Denial::Cramped {
+                add(words::balls::STUCK.into());
             } else {
                 add(words::denial(why, world.bag.selected_stack().item));
             }

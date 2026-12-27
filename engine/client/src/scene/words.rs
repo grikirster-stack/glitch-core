@@ -108,6 +108,12 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         Denial::Cramped if held == Item::STATUE => {
             "Памятнику нужно место: клетка и ещё три над ней — пустые"
         }
+        Denial::Cramped if held == Item::GOAL => {
+            "Воротам нужно место: клетка и ещё две над ней — пустые"
+        }
+        Denial::Cramped if held == Item::HOOP => {
+            "Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно"
+        }
         Denial::Cramped if matches!(held, Item::SKI_RENTAL | Item::SCOREBOARD) => {
             "Тут тесно: нужна клетка и пустое место над ней"
         }

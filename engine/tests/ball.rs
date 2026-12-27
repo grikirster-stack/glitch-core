@@ -375,7 +375,7 @@ fn a_blot_rolls_with_the_ball_it_fell_on() {
     };
     assert!(place(&world) < RADIUS + 3.);
     // Птичка задела его на лету, и он покатился.
-    world.hero.teleport(at.offset(-20., -2.));
+    world.hero.teleport(at.offset(-20., -7.));
     live(&mut world, RIGHT, 0.7);
     assert!(ball(&world).position.x() > at.x() + 40.);
     assert!(place(&world) < RADIUS + 3.);
