@@ -151,11 +151,11 @@ static func _coat_of(hero) -> int:
 	return clampi(Avatar.resolve(int(hero.get("look")), Profile.Look.COLOR), 0, Avatar.CAT_COATS.size() - 1)
 
 
-## Приручённый червь заселяется (хост): хозяин — hero, имя — по seed.
+## Приручённый червь заселяется (хост): хозяин — hero, имя — по seed из свободных.
 func adopt(hero, seed: int) -> void:
 	stamp(hero)
+	name_i = WormPets.free_name(hero, seed)
 	has_worm = true
-	name_i = posmod(seed, WormPets.NAMES.size())
 	trips = 0
 	gear = 0
 	boost = 0

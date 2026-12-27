@@ -37,7 +37,7 @@ const CARGO: Array = [
 	[IDs.I.SULFUR, 2, 2, 2, 3],
 ]
 ## Имена: номер имени ходит по сети и лежит в сохранении — только дописывать в конец. Имя
-## переводит показ (worm_name).
+## переводит показ (worm_name). Какое достанется новому червю — free_name.
 # i18n: таблица
 # TRANSLATORS: клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 const NAMES: Array = ["Буся", "Шнурок", "Бублик", "Пончик", "Макарон", "Шуршик", "Копуша", "Крендель",
@@ -89,6 +89,31 @@ static func worm_name(i: int) -> String:
 ## Кличка словом для Tr.pack: её переведёт тот, кому строку покажут.
 static func worm_word(i: int) -> String:
 	return Tr.word(String(NAMES[posmod(i, NAMES.size())]))
+
+
+## Номер имени новому червю: по seed, но не тот, что уже носит червь этого хозяина. Последними
+## достаются имена чужих червей этого мира и те, что в игре есть у кого-то ещё (name_known).
+## Приручённые раньше остаются при своих.
+static func free_name(hero, seed: int) -> int:
+	var own: Array = []
+	var others: Array = []
+	for b in burrows():
+		if b.has_worm:
+			(own if b.mine(hero) else others).append(b.name_i)
+	var n: int = NAMES.size()
+	for with_known in [false, true]:
+		for k in n:
+			var i: int = posmod(seed + k, n)
+			if not own.has(i) and (with_known or not (others.has(i) or name_known(i))):
+				return i
+	return posmod(seed, n)
+
+
+## Так зовут не только червя: Ириска — соперница и таскает рыбку из копилки, Пончик и Кексик
+## приходят на работу, а Пончик ещё и хранит Мурград (ADR-039, правило 10).
+static func name_known(i: int) -> bool:
+	var name: String = String(NAMES[posmod(i, NAMES.size())])
+	return Workers.NAMES.has(name) or Phantom.SPY_NAMES.has(name)
 
 
 ## Уровень червя по числу рейсов: 1, 2 (PET_LEVEL_TRIPS[0]) или 3 (PET_LEVEL_TRIPS[1]).
