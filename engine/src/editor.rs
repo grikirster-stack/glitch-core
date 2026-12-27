@@ -1,6 +1,10 @@
-//! Свободная камера мастерской (scripts/world/map_editor.gd, ADR-011).
+//! Редактор мастерской (scripts/world/map_editor.gd, ADR-011).
 //! Центр и якоря — координаты Vector2, масштаб и время — числа GDScript.
 //! Размер окна и все события указателя задаются в одних экранных координатах.
+
+pub mod palette;
+mod picker;
+pub mod sketches;
 
 use crate::{
     body::{cell_of, TILE},
@@ -224,6 +228,12 @@ impl Drag {
     /// Пипетка или действие в исходной точке, если перетаскивание не началось.
     pub fn click(self) -> Option<Vec2> {
         (!self.moved).then_some(self.start)
+    }
+
+    /// Пипетка берёт клетку под кнопкой в момент отпускания. Система
+    /// может объединить последнее движение с отпусканием.
+    pub fn released_at(self, at: Vec2) -> Option<Vec2> {
+        (!self.moved && at.distance_to(self.start) <= DRAG_PX).then_some(at)
     }
 }
 

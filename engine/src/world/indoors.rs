@@ -1,6 +1,9 @@
-//! Котик в гостях: входит, трогает вещи и выходит. Пока комната одна — кабина котолёта. Правила —
+//! Котик в гостях: входит в домик или в котолёт, трогает вещи, говорит с хозяином и выходит. Правила —
 //! `_enter_house`, `_leave_house`, `rocket_entry` и `_local_interaction_input` из
-//! scripts/entities/player.gd, вещи кабины — scripts/entities/rocket_cabin.gd.
+//! scripts/entities/player.gd. Что бывает от вещей домика, — в [`home`], а вещи кабины — из
+//! scripts/entities/rocket_cabin.gd.
+
+mod home;
 
 use super::{touch::BOX, Deed, GameWorld, Hitch, Input, Rocket, Tap, Target};
 use crate::{
@@ -9,23 +12,66 @@ use crate::{
     canvas::Rect,
     catalog::Machine as Kind,
     math::Vec2,
-    room::{Fixture, Room},
+    rng::Rng,
+    room::{Fixture, Room, Thing},
     sound::Sound,
     terrain::Biome,
-    worldgen::Cell,
+    worldgen::{house::House, Cell},
 };
 use alloc::string::String;
 
-/// Дверца котолёта: E достаёт до неё с такого расстояния, а сам проём — вот такой.
+/// До двери домика и до дверцы котолёта E достаёт с такого расстояния, а сам проём — вот такой.
+const DOOR_REACH: f64 = 20.0;
 const HATCH_REACH: f64 = 22.0;
-const HATCH: Rect = Rect::new(-11.0, -30.0, 22.0, 46.0);
+const DOORWAY: Rect = Rect::new(-11.0, -30.0, 22.0, 46.0);
+/// На крыльце котик стоит на столько ниже середины проёма.
+const PORCH: f64 = 4.0;
 /// Палец и курсор могут промахнуться мимо вещи на столько.
 const SLOP: f64 = 6.0;
+
+/// У кого котик в гостях и что там уже было.
+pub(super) struct Visit {
+    room: Room,
+    /// Номер дома. `None` — это кабина котолёта.
+    house: Option<usize>,
+    /// Случай этого дома: по нему открываются книжки на полке.
+    dice: Rng,
+    /// Сколько раз спрашивали вещи хозяина и сколько листков прочли на доске ратуши.
+    tales: usize,
+    pages: usize,
+}
+
+impl Visit {
+    fn new(room: Room, house: Option<usize>, dice: Rng) -> Self {
+        Self {
+            room,
+            house,
+            dice,
+            tales: 0,
+            pages: 0,
+        }
+    }
+}
 
 impl GameWorld {
     /// Комната, в которой сейчас котик.
     pub fn room(&self) -> Option<&Room> {
-        self.room.as_ref()
+        self.visit.as_ref().map(|visit| &visit.room)
+    }
+
+    /// Номер дома, в котором он в гостях. В кабине котолёта — `None`.
+    pub fn guest_of(&self) -> Option<usize> {
+        self.visit.as_ref()?.house
+    }
+
+    /// Сам этот дом.
+    pub fn visited(&self) -> Option<&House> {
+        Some(&self.land.houses[self.guest_of()?].house)
+    }
+
+    /// Он в кабине котолёта.
+    pub(super) fn is_aboard(&self) -> bool {
+        self.hero.indoors && self.guest_of().is_none()
     }
 
     /// Что показывают приборы кабины.
@@ -44,7 +90,16 @@ impl GameWorld {
         }
     }
 
-    /// Дверца котолёта, у которой стоит котик. Собранного и на земле.
+    // ------------------------------------------------------------------ ДВЕРИ
+
+    /// Дом, у двери которого стоит котик.
+    pub(super) fn house_near(&self) -> Option<usize> {
+        let hero = self.hero.position;
+        let mut lots = self.land.houses.iter();
+        lots.position(|lot| lot.door().distance_to(hero) < DOOR_REACH)
+    }
+
+    /// Дверца котолёта, у которой он стоит. Собранного и на земле.
     fn hatch_near(&self) -> Option<Vec2> {
         let rocket = self.voyage.rocket.as_ref()?;
         let ready = rocket.build >= 1.0 && self.voyage.flight.is_none();
@@ -55,7 +110,7 @@ impl GameWorld {
 
     /// Дверца, которой достанется E. Доске склада и сундуку рядом она уступает: E у того, на что
     /// показали, а иначе — у того, кто ближе. `thing` — кому E досталась бы без дверцы.
-    pub(super) fn hatch(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
+    fn hatch(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
         let hatch = self.hatch_near()?;
         let is_store = |target: &Target| {
             let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
@@ -68,25 +123,123 @@ impl GameWorld {
         let middle = |Cell { x, y }: Cell| center((x, y));
         let shown = middle(aim) - hatch;
         let away = |at: Vec2| at.distance_to(self.hero.position);
-        let aside = || HATCH.contains(shown.x, shown.y) || away(middle(cell)) >= away(hatch);
+        let aside = || DOORWAY.contains(shown.x, shown.y) || away(middle(cell)) >= away(hatch);
         (aim != cell && aside()).then_some(hatch)
     }
 
-    /// Показали на дверцу или чуть мимо неё.
-    pub(super) fn shows_hatch(&self, at: Vec2) -> bool {
-        self.hatch_near().is_some_and(|hatch| {
-            let spot = at - hatch;
+    /// Дверь, в которую войдёт E: у домика она важнее всего вокруг, а дверца котолёта — после доски
+    /// склада. `thing` — кому E досталась бы без двери.
+    pub(super) fn entrance(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
+        let house = self
+            .house_near()
+            .map(|house| self.land.houses[house].door());
+        house.or_else(|| self.hatch(aim, thing))
+    }
+
+    /// Показали на дверь, у которой стоит котик, или чуть мимо неё.
+    pub(super) fn shows_door(&self, at: Vec2) -> bool {
+        let house = self
+            .house_near()
+            .map(|house| self.land.houses[house].door());
+        house.or_else(|| self.hatch_near()).is_some_and(|door| {
+            let spot = at - door;
             BOX.contains(spot.x, spot.y)
         })
     }
 
-    /// Что E сделает в комнате.
+    /// Показали на дверь домика, до которой ещё надо дойти.
+    pub(super) fn shows_far_door(&self, at: Vec2) -> bool {
+        let mut lots = self.land.houses.iter();
+        lots.any(|lot| {
+            let spot = at - lot.door();
+            DOORWAY.contains(spot.x, spot.y)
+        })
+    }
+
+    /// E у двери — войти, в комнате — тронуть вещь, поговорить с хозяином или выйти. `true` — котик
+    /// внутри, и до мира лапы не достают.
+    pub(super) fn visit_room(&mut self, input: Input) -> bool {
+        if self.key.is_fresh(input.touch) {
+            let target = self.target(self.aim_cell(input.hands.at));
+            match target.map(|target| target.deed) {
+                Some(Deed::Enter) => match self.house_near() {
+                    Some(house) => self.enter_house(house),
+                    None => self.enter_rocket(),
+                },
+                Some(Deed::Leave) => self.leave_room(),
+                Some(Deed::Handle(thing)) => self.handle(thing),
+                Some(Deed::Talk) if self.visit.is_some() => {
+                    self.reply = self.talker().and_then(|npc| self.talk_to(npc));
+                    self.key.spend();
+                }
+                _ => {}
+            }
+        }
+        let inside = self.visit.is_some();
+        if inside {
+            self.key.wait(input.touch);
+            self.paws.release();
+        }
+        inside
+    }
+
+    fn enter(&mut self, visit: Visit) {
+        self.hero.cross(visit.room.threshold(), true);
+        self.visit = Some(visit);
+        self.key.spend();
+        self.hear(Sound::Place, -12.0, 1.4);
+    }
+
+    fn enter_rocket(&mut self) {
+        if let Some(rocket) = &self.voyage.rocket {
+            let room = Room::cabin(rocket.cell);
+            self.enter(Visit::new(room, None, Rng::new(0)));
+        }
+    }
+
+    fn enter_house(&mut self, number: usize) {
+        let lot = &self.land.houses[number];
+        let (room, dice) = Room::furnished(&lot.house, self.land.biome, lot.floor());
+        self.enter(Visit::new(room, Some(number), dice));
+    }
+
+    /// Крыльцо того дома или котолёта, в котором котик в гостях.
+    pub(super) fn porch(&self) -> Option<Vec2> {
+        match self.visit.as_ref()?.house {
+            Some(house) => Some(self.land.houses[house].door().offset(0.0, PORCH)),
+            None => self.voyage.rocket.as_ref().map(Rocket::porch),
+        }
+    }
+
+    /// Выйти на улицу к той же двери.
+    pub(super) fn leave_room(&mut self) {
+        let porch = self.porch().unwrap_or(self.hero.position);
+        self.hero.cross(porch, false);
+        self.visit = None;
+        self.key.spend();
+        self.hear(Sound::Place, -12.0, 1.2);
+    }
+
+    /// Котолёт съехал вниз, и кабина вместе с ним.
+    pub(super) fn drop_cabin(&mut self) {
+        let mut cabin = self.visit.as_mut().filter(|visit| visit.house.is_none());
+        if let Some(cabin) = &mut cabin {
+            cabin.room.corner.y += TILE as f32;
+        }
+    }
+
+    // ------------------------------------------------------------------ ВЕЩИ
+
+    /// Что E сделает в комнате: дверь, а потом вещь или хозяин — кто из них ближе.
     pub(super) fn room_target(&self, room: &Room) -> Option<Target> {
         let at = self.hero.position;
+        let thing = room.thing_near(at);
         let (deed, place) = if room.leads_out(at) {
             (Deed::Leave, room.threshold())
+        } else if let Some(host) = self.host_first(thing.map(|(_, place)| place)) {
+            (Deed::Talk, host)
         } else {
-            let (thing, place) = room.thing_near(at)?;
+            let (thing, place) = thing?;
             (Deed::Handle(thing), place)
         };
         let (x, y) = cell_of(place);
@@ -98,68 +251,46 @@ impl GameWorld {
     /// что она тронет.
     pub(super) fn tap_in_room(&self, room: &Room, at: Vec2) -> Option<Tap> {
         let hero = self.hero.position;
-        let (area, place) = if room.leads_out(hero) {
-            (BOX, room.threshold())
-        } else {
-            // У вещи рамка шириной с неё саму.
-            let half = (TILE * 0.5 + SLOP) as f32;
-            let area = Rect::new(-half, BOX.y, half * 2.0, BOX.h);
-            (area, room.thing_near(hero)?.1)
+        let (area, place) = match self.room_target(room)?.deed {
+            Deed::Leave => (BOX, room.threshold()),
+            Deed::Talk => (BOX, self.villagers[self.talker()?].body.at),
+            _ => {
+                // У вещи рамка шириной с неё саму.
+                let (thing, place) = room.thing_near(hero)?;
+                let half = (f64::from(thing.width) * TILE * 0.5 + SLOP) as f32;
+                (Rect::new(-half, BOX.y, half * 2.0, BOX.h), place)
+            }
         };
         let spot = at - place;
         area.contains(spot.x, spot.y).then_some(Tap::Use)
     }
 
-    /// E у дверцы — войти, в комнате — тронуть вещь или выйти. `true` — котик внутри, и до мира
-    /// лапы не достают.
-    pub(super) fn visit_room(&mut self, input: Input) -> bool {
-        if self.key.is_fresh(input.touch) {
-            let target = self.target(self.aim_cell(input.hands.at));
-            match target.map(|target| target.deed) {
-                Some(Deed::Enter) => self.enter_rocket(),
-                Some(Deed::Leave) => self.leave_room(),
-                Some(Deed::Handle(thing)) => self.handle(thing),
-                _ => {}
-            }
+    /// Что сделает E или лесенка в комнате. Хозяин и пустое место молчат: о разговоре скажет сам
+    /// клиент.
+    pub fn room_words(&self) -> Option<String> {
+        match self.visit.as_ref()?.house {
+            Some(_) => self.home_words(),
+            None => self.cabin_words(),
         }
-        let inside = self.room.is_some();
-        if inside {
-            self.key.wait(input.touch);
-            self.paws.release();
-        }
-        inside
     }
 
-    fn enter_rocket(&mut self) {
-        let Some(rocket) = &self.voyage.rocket else {
-            return;
-        };
-        let room = Room::cabin(rocket.cell);
-        self.hero.cross(room.threshold(), true);
-        self.room = Some(room);
-        self.key.spend();
-        self.hear(Sound::Place, -12.0, 1.4);
-    }
-
-    /// Выйти на улицу к той же дверце.
-    pub(super) fn leave_room(&mut self) {
-        let porch = self.voyage.rocket.as_ref().map(Rocket::porch);
-        self.hero.cross(porch.unwrap_or(self.hero.position), false);
-        self.room = None;
-        self.key.spend();
-        self.hear(Sound::Place, -12.0, 1.2);
-    }
-
-    /// Тронуть вещь кабины. Что из этого вышло, говорит сама игра.
-    fn handle(&mut self, thing: Fixture) {
-        let words = match thing {
+    /// Тронуть вещь. Что из этого вышло, говорит сама игра, а окна открывает клиент.
+    fn handle(&mut self, thing: Thing) {
+        let secrets = self.purse.paid.len();
+        let words = match thing.kind {
             Fixture::Seat => "Ремни пристёгнуты! Все на борту — жми красную кнопку!".into(),
-            // Карта Мурры открывает вид телескопа, это дело клиента.
-            Fixture::Map => String::new(),
             Fixture::Gauge => self.gauge_words(),
             Fixture::Button => self.press_button().map_or_else(String::new, Hitch::words),
+            // Карта Мурры и телескоп открывают линзу.
+            Fixture::Map | Fixture::Telescope => String::new(),
+            _ => self.handle_home(thing),
         };
-        self.handled = Some(thing);
+        let works = match thing.kind {
+            Fixture::Bed => self.hero.nap.is_some(),
+            Fixture::Secret => self.purse.paid.len() > secrets,
+            _ => true,
+        };
+        self.handled = Some((thing, works));
         if !words.is_empty() {
             self.said.push(words);
         }

@@ -20,33 +20,53 @@ const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
 }
 
-/// Краски профессии: стены, дверь и крыши на выбор (`STYLES`).
+/// Краски профессии: стены, швы кирпича, дверь и крыши на выбор (`STYLES`).
 struct Paint {
     wall: Rgba,
+    line: Rgba,
     door: Rgba,
     roofs: &'static [u32],
 }
 
-const fn paint(wall: u32, door: u32, roofs: &'static [u32]) -> Paint {
+const fn paint([wall, line, door]: [u32; 3], roofs: &'static [u32]) -> Paint {
     Paint {
         wall: c(wall),
+        line: c(line),
         door: c(door),
         roofs,
     }
 }
 
 const PAINTS: [Paint; 11] = [
-    paint(0xDCCDEA, 0xB89CD8, &[0xA88CCB, 0x8E9AD8, 0xC78CB8]),
-    paint(0xE3A07E, 0x7A4A34, &[0x8E4A3A, 0x5E5A66, 0xA0603A]),
-    paint(0xE6CCDA, 0xF7B8D6, &[0xFBC4DE]),
-    paint(0xD6F0E2, 0x5CB88A, &[0x6CC494, 0xE8A050, 0xD86A5A]),
-    paint(0xB5E61D, 0x22B14C, &[0x8CF0E0, 0xB8A0F8]),
-    paint(0x8A7E8E, 0x6A4A3A, &[0x5D4A68]),
-    paint(0x56669A, 0x2A365C, &[0x8A9AD0, 0xB0A0E0]),
-    paint(0xF2E2C4, 0x4A6EA0, &[0x5E8EC8, 0xD86A5A, 0x6CC494]),
-    paint(0xC8E0F0, 0xC07A30, &[0xE8A050, 0xA88CCB, 0x8E4A3A]),
-    paint(0xF4C8C8, 0x6A3E5A, &[0x8E5A7A, 0x5E6B78, 0x6CC494]),
-    paint(0xF6E6C0, 0x8E5A34, &[0xC0603A]),
+    paint(
+        [0xDCCDEA, 0xB89CD8, 0xB89CD8],
+        &[0xA88CCB, 0x8E9AD8, 0xC78CB8],
+    ),
+    paint(
+        [0xE3A07E, 0xB8634A, 0x7A4A34],
+        &[0x8E4A3A, 0x5E5A66, 0xA0603A],
+    ),
+    paint([0xE6CCDA, 0xF2A7C8, 0xF7B8D6], &[0xFBC4DE]),
+    paint(
+        [0xD6F0E2, 0x9ED8BC, 0x5CB88A],
+        &[0x6CC494, 0xE8A050, 0xD86A5A],
+    ),
+    paint([0xB5E61D, 0x22B14C, 0x22B14C], &[0x8CF0E0, 0xB8A0F8]),
+    paint([0x8A7E8E, 0x6A5E6E, 0x6A4A3A], &[0x5D4A68]),
+    paint([0x56669A, 0x3A4A7A, 0x2A365C], &[0x8A9AD0, 0xB0A0E0]),
+    paint(
+        [0xF2E2C4, 0xD8B88E, 0x4A6EA0],
+        &[0x5E8EC8, 0xD86A5A, 0x6CC494],
+    ),
+    paint(
+        [0xC8E0F0, 0x94B8D4, 0xC07A30],
+        &[0xE8A050, 0xA88CCB, 0x8E4A3A],
+    ),
+    paint(
+        [0xF4C8C8, 0xD89A9A, 0x6A3E5A],
+        &[0x8E5A7A, 0x5E6B78, 0x6CC494],
+    ),
+    paint([0xF6E6C0, 0xD8B878, 0x8E5A34], &[0xC0603A]),
 ];
 
 /// Из каких цветов выбирают крышу дома этого стиля в этом краю.
@@ -243,9 +263,35 @@ fn habit(kind: Kind) -> Habit {
     }
 }
 
+/// Краски дома, которые видно и изнутри.
+pub(crate) struct Inside {
+    pub wall: Rgba,
+    /// Швы кирпича.
+    pub line: Rgba,
+    pub roof: Rgba,
+    pub door: Rgba,
+    /// Рамы сруба. У прочих домов они тёмные, и сами стены не из брёвен.
+    pub bar: Option<Rgba>,
+}
+
+impl Inside {
+    pub fn new(house: &House, biome: Biome) -> Self {
+        let look = Look::new(house, biome);
+        Self {
+            wall: look.wall,
+            line: look.line,
+            roof: look.roof,
+            door: look.door,
+            bar: look.cabin.as_ref().map(Cabin::bar),
+        }
+    }
+}
+
 pub(super) struct Look {
     pub biome: Biome,
     pub wall: Rgba,
+    /// Швы кирпича. Снаружи их рисует фактура, а внутри они видны.
+    line: Rgba,
     pub fabric: Fabric,
     pub roof: Rgba,
     pub door: Rgba,
@@ -303,6 +349,7 @@ impl Look {
         let mut look = Self {
             biome,
             wall: paint.wall,
+            line: paint.line,
             fabric: match house.kind {
                 Kind::Garden => Fabric::Plank,
                 Kind::Alien | Kind::Stars => Fabric::Panel,
@@ -354,6 +401,7 @@ impl Look {
             share
         };
         self.wall = self.wall.lerp(c(tint), share);
+        self.line = self.line.lerp(c(tint).darkened(0.2), share);
     }
 
     /// Наряд сруба: краски, крыльцо, балкон, флюгер, ставни и вещи у стены.
@@ -361,6 +409,7 @@ impl Look {
         let habit = habit(house.kind);
         let mut rng = dice(house.seed, 0);
         self.wall = c(choose(&mut rng, habit.woods));
+        self.line = self.wall.darkened(0.3);
         self.fabric = Fabric::Logs;
         if !habit.roofs.is_empty() {
             self.roof = c(choose(&mut rng, habit.roofs));

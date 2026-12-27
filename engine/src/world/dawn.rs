@@ -120,6 +120,7 @@ impl GameWorld {
             self.pay_dawn();
             self.dawn_gift();
         }
+        self.said.extend(self.shop_news());
         self.close_farm_day();
     }
 

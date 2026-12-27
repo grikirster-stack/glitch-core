@@ -61,9 +61,10 @@ fn cabin(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
     let rocket = voyage.rocket.as_ref();
     let id = |land: Option<Biome>| land.map_or("", Biome::id);
     let visited: Vec<_> = voyage.visited.iter().map(|land| land.id()).collect();
-    // Никуда не показывают: E у дверцы или у сундука рядом.
+    // Никуда не показывают: E у дверцы или у сундука рядом. Двери домиков сверяет rooms.
     let enters = world.target(Cell { x: -1, y: -1 });
     let enters = enters.is_some_and(|target| target.deed == Deed::Enter);
+    let enters = enters && world.door_words() == "[E] — сесть в котолёт";
     vec![
         world.land.biome.id().into(),
         world.land.seed.into(),

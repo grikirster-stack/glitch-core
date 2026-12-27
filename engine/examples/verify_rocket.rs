@@ -74,9 +74,8 @@ fn cabins(recording: &mut Recording) -> (u16, usize) {
     for number in 0..pictures {
         let mut flashes = Vec::new();
         for _ in 0..recording.u8() {
-            let (thing, column) = room.things[usize::from(recording.u8())];
-            let place = Vec2::new((f64::from(column) + 0.5) * 16., -11.);
-            flashes.extend(Flash::new(thing, place));
+            let thing = &room.things[usize::from(recording.u8())];
+            flashes.extend(Flash::new(&room, thing));
             for _ in 0..recording.u8() {
                 flashes.retain_mut(Flash::step);
             }

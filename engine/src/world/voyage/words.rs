@@ -129,7 +129,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ КАБИНА И ПОЛЁТ
 
     /// Что сделает E в кабине (`RocketCabin.hint_at`).
-    pub fn room_words(&self) -> Option<String> {
+    pub(in crate::world) fn cabin_words(&self) -> Option<String> {
         let room = self.room()?;
         let at = self.hero.position;
         let left = self.voyage.countdown;
@@ -141,7 +141,7 @@ impl GameWorld {
             return Some(words.into());
         }
         let to = self.destination().map(|to| land(to)[0]);
-        Some(match room.thing_near(at)?.0 {
+        Some(match room.thing_near(at)?.0.kind {
             Fixture::Seat => "[E] — сесть в кресло".into(),
             Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),
             Fixture::Map => match to {
@@ -158,6 +158,7 @@ impl GameWorld {
                     )
                 }
             },
+            _ => return None,
         })
     }
 

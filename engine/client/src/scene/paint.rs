@@ -3,8 +3,8 @@
 mod editor;
 
 use super::{
-    cabin::BACKDROP,
     crew,
+    indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     Scene,
@@ -97,7 +97,7 @@ impl Stones {
 
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
-    tiles: Atlas,
+    pub(super) tiles: Atlas,
     /// С какого номера в атласе за тайлами лежат картинки декора.
     decor: u16,
     /// Фоны клеток по их кодам: обшивка, дощатая стенка, дупло.
