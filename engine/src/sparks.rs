@@ -478,9 +478,10 @@ impl Sparks {
     fn heed(&mut self, world: &GameWorld, omen: &Omen) {
         match *omen {
             Omen::Steam { cell, .. } => self.breathe(cell),
-            Omen::Slash { at } | Omen::Parried { at } | Omen::Netted { aim: at, .. } => {
-                self.slash(at);
-            }
+            Omen::Slash { at }
+            | Omen::Kicked { at }
+            | Omen::Parried { at }
+            | Omen::Netted { aim: at, .. } => self.slash(at),
             Omen::Puff { at } => self.cloud(at),
             Omen::Smoke { from, to } => [from, to].into_iter().for_each(|at| self.cloud(at)),
             Omen::Pulse { at } => self.ring(at, WAVE),

@@ -277,7 +277,7 @@ impl Grid for Sheet {
 
 /// Перекрашивает фактуру тайла в цвет `tint`, светотень остаётся (`PixelCanvas.material`).
 pub fn material(tile: &Image, tint: Rgba) -> Image {
-    let light = |color: Rgba| f64::from(0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b);
+    let light = |color: Rgba| f64::from(color.luminance());
     let colors = tile.pixels.iter().map(|&bytes| Rgba::from_bytes(bytes));
     let solid = || colors.clone().filter(|color| color.a > 0.5);
     let mean = solid().map(light).sum::<f64>() / solid().count().max(1) as f64;

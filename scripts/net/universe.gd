@@ -340,6 +340,7 @@ func _merge_song(theirs: Dictionary) -> Dictionary:
 	best["worked"] = int(theirs.get("worked", 0)) | int(mine.get("worked", 0))
 	for key in ["fallen", "awake"]:
 		best[key] = bool(theirs.get(key, false)) or bool(mine.get(key, false))
+	best["gift"] = maxi(int(theirs.get("gift", 0)), int(mine.get("gift", 0)))   # цветок не теряется, где бы его ни посадили
 	var whole: StarEchoSong = StarEchoSong.new()   # разбор тот же, что у сохранения: битый файл имён не даёт
 	whole.load_state(best, false)
 	best = whole.save_state()

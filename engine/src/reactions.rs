@@ -257,8 +257,7 @@ fn draw_face(canvas: &mut Canvas, face: Face, pose: &Pose, fur: Rgba, masked: bo
         canvas.rect(Rect::new(x, y, w, h), color);
     };
     // У чёрных котиков сомкнутые веки видны светлой кромкой.
-    let light = 0.2126 * fur.r + 0.7152 * fur.g + 0.0722 * fur.b;
-    let lid = if light < 0.1 {
+    let lid = if fur.luminance() < 0.1 {
         fur.lightened(0.65)
     } else {
         EYE

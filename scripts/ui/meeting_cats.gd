@@ -5,12 +5,14 @@ extends RefCounted
 const Mood = preload("res://scripts/core/cat_mood.gd")
 const COATS: Array[int] = [2, 10, 4, 13, 8, 5, 9]
 const KITTEN_SCALE := 0.68
+## Друзья по сети — после котёнка (-2) и своего котика (-1): -3, -4, …
+const MATE := -3
 
 
 ## У Avatar начало в центре тела, у острова — под лапками. Взрослый
 ## помещается в 24 × 39 px с поднятой лапой и колпачком Ёлочного леса.
 static func draw(c: Control, seat: int, feet: Vector2, scale_px: float, facing: int,
-		walking: bool, wave: bool, t: float, expression: int = Mood.NONE) -> void:
+		walking: bool, wave: bool, t: float, expression: int = Mood.NONE, mate: Player = null) -> void:
 	var look: int = Profile.DEFAULT_LOOK
 	var zoom := scale_px
 	var state := {"shadow": false}
@@ -18,8 +20,8 @@ static func draw(c: Control, seat: int, feet: Vector2, scale_px: float, facing: 
 		# Маленький, с ночной шёрсткой в золотых крапинках, без рюкзака.
 		look = Profile.Look.pack(PackedInt32Array([12, Avatar.CAT_HEAD0, 2, 3]))
 		zoom *= KITTEN_SCALE
-	elif seat == -1:
-		var hero := Game.local_player as Player
+	elif seat < 0:
+		var hero := (Game.local_player if mate == null else mate) as Player
 		if is_instance_valid(hero):
 			look = hero.look
 			state["stitch"] = hero._chest_runs
@@ -35,7 +37,7 @@ static func draw(c: Control, seat: int, feet: Vector2, scale_px: float, facing: 
 		state["outfit"] = BiomeStyle.outfit(SevenLetters.LANDS[land])
 		state["tint"] = RollCall.tone(seat)
 		state["tint_k"] = 0.15
-	var phase := float(seat + 2) * 1.7
+	var phase := float(posmod(seat + 2, 13)) * 1.7
 	var breath := 0.0 if GlitchFx.calm else t + phase
 	var moving := walking and not GlitchFx.calm
 	var step := t * (16.0 if seat == -2 else 11.0) + phase if moving else 0.0

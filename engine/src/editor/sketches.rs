@@ -4,6 +4,8 @@
 
 mod capture;
 mod deflate;
+mod mirror;
+pub use mirror::mirror;
 mod store;
 
 use super::palette::Sketch;
@@ -16,7 +18,7 @@ use alloc::{string::String, vec, vec::Vec};
 
 const VERSION: i64 = 1;
 const MAX: usize = 40;
-const MAX_CELLS: usize = 12_000;
+pub(super) const MAX_CELLS: usize = 12_000;
 const TITLE_MAX: usize = 40;
 const DROP_KEYS: &[&str] = &[
     "permanent",

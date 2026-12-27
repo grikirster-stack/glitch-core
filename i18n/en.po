@@ -21917,6 +21917,11 @@ msgstr "▶  Play: chapter %d"
 msgid "▶  Новый мир"
 msgstr "▶  New world"
 
+#. по сети семечко одно на всех друзей: «ваше» — их общее
+#: scripts/ui/meeting_place.gd
+msgid "Ваше семечко ждёт гостя. Споём ещё раз? Вон там, за озером, два места пока без имени."
+msgstr "Your team's seed is waiting for a visitor. Sing again? Across the lake, two places still need names."
+
 #: scripts/ui/meeting_place.gd
 msgid "Вижу рощу! Семь огоньков… Ой, у них хвосты!"
 msgstr "I see the grove! Seven little lights… Oh, they have tails!"
@@ -23871,6 +23876,10 @@ msgid "Бип! Новые огоньки в небе: {n} из 7. Первая �
 msgstr "Beep! New lights in the sky: {n} of 7. The First Seven are answering."
 
 #: scripts/ui/telescope_view.gd
+msgid "Бип! Новый мир — на карте. Там растёт ваш цветок."
+msgstr "Beep! The new world is on the map. Your team's flower is growing there."
+
+#: scripts/ui/telescope_view.gd
 msgid "Бип! Новый мир — на карте. Там растёт твой цветок."
 msgstr "Beep! The new world is on the map. Your flower is growing there."
 
@@ -23954,6 +23963,10 @@ msgstr "Course — around “%s”! %s"
 #: scripts/ui/telescope_view.gd
 msgid "ЛЕТИМ ТУДА!"
 msgstr "FLY THERE!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Мур! В новом мире зацвёл ваш цветок. Его видно даже отсюда!"
+msgstr "Purr! Your team's flower has bloomed in the new world. You can see it even from here!"
 
 #: scripts/ui/telescope_view.gd
 msgid "Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!"
@@ -28345,6 +28358,11 @@ msgstr "pockets are near camp, at depth %d–%d, you are at %d"
 #: scripts/world/ore_goal.gd
 msgid "песок уже виден — иди по стрелке"
 msgstr "sand already spotted — follow the arrow"
+
+#. по сети: {who} — имя котика друга, {name} — имя рощи из слогов: «Лу-лу». Друг побывал в новом мире, зовёт и тебя
+#: scripts/world/roll_call.gd
+msgid "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."
+msgstr "{who} planted a seed at the “{name}” grove! Look through the telescope at night, tap the lights and fly there too."
 
 #. {name} — имя рощи из слогов, которое придумал игрок: «Лу-лу»
 #: scripts/world/roll_call.gd
