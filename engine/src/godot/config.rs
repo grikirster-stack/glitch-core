@@ -78,6 +78,16 @@ impl ConfigFile {
     /// Файл, каким его записал бы Godot. Умеет то, из чего состоят настройки: числа, «да»
     /// и «нет», строки и словари. Поле другого вида при чтении пропадёт.
     pub fn text(&self) -> String {
+        self.write_text(false)
+    }
+
+    /// В альбоме схемы значений известны. Разрешаем координаты и массивы,
+    /// а в настройках по-прежнему отказываемся переписывать незнакомые поля.
+    pub(crate) fn album_text(&self) -> String {
+        self.write_text(true)
+    }
+
+    fn write_text(&self, album: bool) -> String {
         let mut text = String::new();
         let mut written: Vec<&str> = Vec::new();
         for (section, ..) in &self.values {
@@ -87,7 +97,7 @@ impl ConfigFile {
             let gap = if written.is_empty() { "" } else { "\n" };
             text += &format!("{gap}[{section}]\n\n");
             for (_, key, value) in self.values.iter().filter(|v| v.0 == *section) {
-                text += &format!("{key}={}\n", literal(value));
+                text += &format!("{key}={}\n", literal(value, album));
             }
             written.push(section);
         }
@@ -95,24 +105,70 @@ impl ConfigFile {
     }
 }
 
-fn literal(value: &Variant) -> String {
+fn quoted(text: &str) -> String {
+    let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{text}\"")
+}
+
+fn numbers<T: core::fmt::Debug>(name: &str, values: &[T]) -> String {
+    use core::fmt::Write;
+    let mut out = format!("{name}(");
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        write!(out, "{value:?}").unwrap();
+    }
+    out.push(')');
+    out
+}
+
+fn literal(value: &Variant, album: bool) -> String {
     match value {
         Variant::Bool(value) => format!("{value}"),
         Variant::Int(value) => format!("{value}"),
+        Variant::Float(value) if value.is_nan() => "nan".into(),
         Variant::Float(value) => format!("{value:?}"),
-        Variant::String(text) => {
-            let text = text.replace('\\', "\\\\").replace('"', "\\\"");
-            format!("\"{text}\"")
-        }
+        Variant::String(text) => quoted(text),
+        _ if !album && !matches!(value, Variant::Dictionary(_)) => "null".into(),
+        Variant::StringName(text) => format!("&{}", quoted(text)),
+        Variant::Array(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(|item| literal(item, album))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Variant::Vector2i(v) => numbers("Vector2i", v),
+        Variant::Vector2(v) => numbers("Vector2", v),
+        Variant::Vector3i(v) => numbers("Vector3i", v),
+        Variant::Rect2(v) => numbers("Rect2", v),
+        Variant::Rect2i(v) => numbers("Rect2i", v),
+        Variant::Color(v) => numbers("Color", v),
+        Variant::PackedByteArray(v) => numbers("PackedByteArray", v),
+        Variant::PackedInt32Array(v) => numbers("PackedInt32Array", v),
+        Variant::PackedInt64Array(v) => numbers("PackedInt64Array", v),
+        Variant::PackedFloat32Array(v) => numbers("PackedFloat32Array", v),
+        Variant::PackedFloat64Array(v) => numbers("PackedFloat64Array", v),
+        Variant::PackedVector2Array(v) => numbers("PackedVector2Array", v.as_flattened()),
+        Variant::PackedColorArray(v) => numbers("PackedColorArray", v.as_flattened()),
+        Variant::PackedStringArray(v) => format!(
+            "PackedStringArray({})",
+            v.iter().map(|s| quoted(s)).collect::<Vec<_>>().join(", ")
+        ),
         Variant::Dictionary(Dictionary(fields)) if fields.is_empty() => "{}".into(),
         Variant::Dictionary(Dictionary(fields)) => {
             let fields = fields.iter();
-            let fields = fields.map(|(key, value)| format!("{}: {}", literal(key), literal(value)));
+            let fields = fields
+                .map(|(key, value)| format!("{}: {}", literal(key, album), literal(value, album)));
             let mut fields: Vec<_> = fields.collect();
-            fields.sort();
+            if !album {
+                fields.sort();
+            }
             format!("{{\n{}\n}}", fields.join(",\n"))
         }
-        _ => "null".into(),
+        Variant::Nil => "null".into(),
     }
 }
 
@@ -358,4 +414,40 @@ fn int(value: Variant) -> i64 {
 
 fn float(value: Variant) -> f64 {
     value.as_float().unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec;
+
+    #[test]
+    fn config_keeps_typed_fields_inside_machine_arrays() {
+        let data = Variant::Array(vec![
+            Variant::StringName("Карта".into()),
+            Variant::Vector2i([4, -2]),
+            Variant::Vector2([0.0, -0.5]),
+            Variant::Rect2i([1, 2, 3, 4]),
+            Variant::Rect2([0.5, 0.0, 0.0, 1.0]),
+            Variant::Vector3i([-4, 3, 0]),
+            Variant::Color([0.4, 1.0, 0.0, 0.6]),
+            Variant::PackedByteArray(vec![1, 255, 0]),
+            Variant::PackedInt32Array(vec![-1, 0, 1]),
+            Variant::PackedInt64Array(vec![i64::MAX, i64::MIN]),
+            Variant::PackedFloat32Array(vec![0.01, -2.0]),
+            Variant::PackedFloat64Array(vec![0.0, -0.01, 3.125]),
+            Variant::PackedStringArray(vec!["Кот".into(), "Усы".into()]),
+            Variant::PackedVector2Array(vec![[1.5, -1.0], [0.0, 0.5]]),
+            Variant::PackedColorArray(vec![[0.0, 1.0, 0.2, 0.7]]),
+            Variant::Array(Vec::new()),
+        ]);
+        let mut machine = Variant::Nil;
+        machine.set("fields", data);
+        let mut file = ConfigFile::default();
+        file.set("sketches", "list", Variant::Array(vec![machine]));
+        assert_eq!(
+            ConfigFile::parse(file.album_text().as_bytes()).unwrap(),
+            file
+        );
+    }
 }

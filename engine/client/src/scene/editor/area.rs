@@ -20,6 +20,7 @@ const LABEL_HEIGHT: i32 = 3 + 13;
 pub(super) enum Choice {
     Fill,
     Clear,
+    Copy,
     Drop,
     Gap,
 }
@@ -39,8 +40,12 @@ pub(super) struct Selection {
 }
 
 impl Selection {
+    pub(super) fn rect(&self) -> Option<[i32; 4]> {
+        self.cells.filter(|_| self.drag.is_none())
+    }
+
     pub(super) fn ready(&self) -> bool {
-        self.cells.is_some() && self.drag.is_none()
+        self.rect().is_some()
     }
 
     pub(super) fn dragging(&self) -> bool {
@@ -133,7 +138,7 @@ impl Scene {
     }
 
     pub(super) fn area_action(&mut self, choice: Choice) {
-        if choice == Choice::Gap {
+        if matches!(choice, Choice::Gap | Choice::Copy) {
             return;
         }
         let touch = self.by_touch();

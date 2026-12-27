@@ -40,6 +40,7 @@ fn find(app: &App, choice: Choice) -> Option<(i32, i32)> {
         Choice::Fill => "fill",
         Choice::Clear => "clear",
         Choice::Drop => "drop",
+        Choice::Copy => "copy",
         Choice::Gap => return None,
     };
     if !app.summary().contains(&format!("{name}_x=")) {
@@ -198,7 +199,7 @@ fn all_actions_stay_reachable_on_both_sides_of_a_rotation() {
     ] {
         app.fit(Screen { size, dpi, insets });
         for _ in 0..2 {
-            for choice in [Choice::Fill, Choice::Clear, Choice::Drop] {
+            for choice in [Choice::Fill, Choice::Clear, Choice::Copy, Choice::Drop] {
                 let p = find(&app, choice).expect("видна кнопка рамки");
                 let s = app.scene.as_ref().unwrap();
                 assert!(s.toolbar_hit(p).is_none());
@@ -253,5 +254,97 @@ fn the_right_trigger_selects_along_the_camera_path_and_the_left_one_clears() {
     assert_eq!(tile(&app, start), Tile::STONE);
     assert_eq!(tile(&app, end), Tile::AIR);
     assert_eq!(panel_value(&app, "undo"), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn copy_then_rename_keeps_the_selection_and_survives_reopening_the_album() {
+    let (mut app, dir) = workshop("area-name", Device::Keys);
+    key(&mut app, b'G');
+    drag(&mut app, 0);
+    key(&mut app, 0x0d);
+    let before = app.scene.as_ref().unwrap().world.digest();
+    app.key(Action::Control, true);
+    key(&mut app, b'C');
+    app.key(Action::Control, false);
+    assert!(app.naming());
+    assert!(!app.editing());
+    assert_eq!(
+        crate::worlds::read_album(&app.worlds, None).entries().len(),
+        1
+    );
+    for c in " Мой  дом ".chars() {
+        app.type_name(c);
+    }
+    app.type_name('\r');
+    assert!(!app.naming());
+    assert!(app.editing());
+    assert_eq!(before, app.scene.as_ref().unwrap().world.digest());
+    expect_frame(&app, Tile::STONE, 1);
+    let album = crate::worlds::read_album(&app.worlds, None);
+    assert_eq!(album.entries()[0].text("title", ""), "Мой дом");
+    assert!(album.entries()[0]
+        .get("tiles")
+        .unwrap()
+        .as_bytes()
+        .unwrap()
+        .iter()
+        .all(|&t| t == Tile::STONE.0));
+    assert!(find(&app, Choice::Copy).is_some());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn an_empty_selection_or_failed_save_does_not_change_the_album_or_history() {
+    let (mut app, dir) = workshop("copy-touch", Device::Touch);
+    tap(&mut app, "area");
+    drag(&mut app, 0);
+    press(&mut app, Choice::Copy);
+    assert!(!app.naming());
+    assert!(!app.worlds.join("sketches.cfg").exists());
+    press(&mut app, Choice::Fill);
+    let blocked = app.worlds.join("sketches.cfg.new");
+    std::fs::create_dir_all(&blocked).unwrap();
+    press(&mut app, Choice::Copy);
+    assert!(!app.naming());
+    assert!(app.scene.as_ref().unwrap().sketches.entries().is_empty());
+    assert!(!app.worlds.join("sketches.cfg").exists());
+    std::fs::remove_dir(&blocked).unwrap();
+    press(&mut app, Choice::Copy);
+    assert!(app.naming());
+    app.type_name('Я');
+    assert!(app.back());
+    assert!(app.editing());
+    let album = crate::worlds::read_album(&app.worlds, None);
+    assert_eq!(album.entries()[0].text("title", ""), "Набросок 1");
+    expect_frame(&app, Tile::STONE, 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn y_copies_the_pad_selection_and_b_cancels_only_the_rename() {
+    let (mut app, dir) = workshop("copy-gamepad", Device::Gamepad);
+    let push = |app: &mut App, b: Button| {
+        app.gamepad(Gamepad {
+            buttons: b.bit(),
+            ..Gamepad::default()
+        });
+        app.gamepad(Gamepad::default());
+    };
+    push(&mut app, Button::RightStick);
+    app.gamepad(Gamepad {
+        triggers: [0., 1.],
+        ..Gamepad::default()
+    });
+    app.gamepad(Gamepad::default());
+    push(&mut app, Button::X);
+    push(&mut app, Button::Y);
+    assert!(app.naming());
+    push(&mut app, Button::A);
+    push(&mut app, Button::B);
+    assert!(app.editing());
+    let album = crate::worlds::read_album(&app.worlds, None);
+    assert_eq!(album.entries()[0].text("title", ""), "Набросок 1");
+    assert_eq!(panel_value(&app, "undo"), 1);
     std::fs::remove_dir_all(dir).unwrap();
 }

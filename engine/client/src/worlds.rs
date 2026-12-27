@@ -4,7 +4,7 @@
 mod album;
 mod trial;
 mod workshop;
-pub(crate) use album::read_album;
+pub(crate) use album::{read_album, write_album};
 pub(crate) use trial::MapFile;
 pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
 

@@ -6,11 +6,11 @@ use mur_glitch_core::editor::stroke::area::fill_denial;
 
 const GAP: i32 = 4;
 const PAD: i32 = 6;
-const ACTIONS: [Choice; 3] = [Choice::Fill, Choice::Clear, Choice::Drop];
-const LABELS: [&str; 3] = ["Залить", "Очистить", "×"];
+const ACTIONS: [Choice; 4] = [Choice::Fill, Choice::Clear, Choice::Copy, Choice::Drop];
+const LABELS: [&str; 4] = ["Залить", "Очистить", "В наброски", "×"];
 
 struct Strip {
-    buttons: [Area; 3],
+    buttons: [Area; 4],
     scale: i32,
 }
 
@@ -21,8 +21,13 @@ fn fit(room: Area, selection: Area, side: i32, scale: i32) -> Option<Strip> {
     let [x, y, w, h] = selection;
     let middle = x + w / 2;
     let button_width = |label| text::width(label, scale) + side + PAD;
-    let widths = [button_width(LABELS[0]), button_width(LABELS[1]), side];
-    let mut buttons = [[0; 4]; 3];
+    let widths = [
+        button_width(LABELS[0]),
+        button_width(LABELS[1]),
+        text::width(LABELS[2], scale) + 2 * PAD,
+        side,
+    ];
+    let mut buttons = [[0; 4]; 4];
     let mut first = 0;
     let mut dy = 0;
     while first < widths.len() {
@@ -108,7 +113,7 @@ impl Scene {
                 });
                 let best = choices.min_by_key(|s| {
                     let [u, v, _, _] = s.buttons[0];
-                    let [a, z, width, _] = s.buttons[2];
+                    let [a, z, width, _] = s.buttons[3];
                     let overlaps = v < y1 && z + side > y;
                     let dx = ((u + a + width) - (x + x1)).abs();
                     (overlaps, z - v, v >= y, dx)
@@ -125,9 +130,9 @@ impl Scene {
         let Some(strip) = self.area_strip() else {
             return String::new();
         };
-        let [[fx, fy], [cx, cy], [dx, dy]] =
+        let [[fx, fy], [cx, cy], [sx, sy], [dx, dy]] =
             strip.buttons.map(|[x, y, w, h]| [x + w / 2, y + h / 2]);
-        format!(" fill_x={fx} fill_y={fy} clear_x={cx} clear_y={cy} drop_x={dx} drop_y={dy}")
+        format!(" fill_x={fx} fill_y={fy} clear_x={cx} clear_y={cy} copy_x={sx} copy_y={sy} drop_x={dx} drop_y={dy}")
     }
 
     pub(in crate::scene::editor) fn area_button(&self, point: (i32, i32)) -> Option<Choice> {
@@ -154,7 +159,7 @@ impl Scene {
         let brush = panel.tools.brush();
         let denied = !self.world.is_workshop() || fill_denial(brush, self.by_touch()).is_some();
         for (i, area @ [x, y, w, h]) in buttons.into_iter().enumerate() {
-            if matches!(ACTIONS[i], Choice::Drop) {
+            if matches!(ACTIONS[i], Choice::Copy | Choice::Drop) {
                 button(canvas, area, LABELS[i]);
                 continue;
             }
@@ -191,12 +196,12 @@ mod tests {
         let below = fit(room, [259, 46, 42, 16], 30, 1).unwrap().buttons;
         assert_eq!(above[0][1] + 30 + PAD, 126);
         assert_eq!(below[0][1], 46 + 16 + 3 + 13 + PAD);
-        assert_eq!(above[0][0] + above[2][0] + above[2][2], 2 * 280);
+        assert_eq!(above[0][0] + above[3][0] + above[3][2], 2 * 280);
     }
 
     #[test]
     fn narrow_rooms_wrap_whole_buttons_or_hide_the_strip() {
-        let room = [210, 64, 160, 176];
+        let room = [210, 64, 160, 224];
         let selection = [0, 0, 640, 360];
         let buttons = fit(room, selection, 48, 1).unwrap().buttons;
         assert!(buttons[0][1] < buttons[1][1]);
