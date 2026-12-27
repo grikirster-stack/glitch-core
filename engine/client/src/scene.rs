@@ -77,8 +77,8 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     view::View,
     world::{
-        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental, Reply, Tap,
-        Target, STEP,
+        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental, Reply,
+        StatueReply, Tap, Target, STEP,
     },
     worldgen::Cell,
 };
@@ -190,6 +190,8 @@ pub(crate) struct Scene {
     /// Подсказка появляется только при первом взлёте.
     fly_told: bool,
     color_marks: bool,
+    statue_calm: bool,
+    statue_chest: Option<mur_glitch_core::dna::Patch>,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -273,10 +275,11 @@ impl Scene {
     /// Показывает мир. С клеткой котик переходит к ней, без неё стоит, где стоял.
     pub fn new(
         gallery: Rc<Gallery>,
-        world: GameWorld,
+        mut world: GameWorld,
         look: Look,
         cell: Option<(i32, i32)>,
     ) -> Self {
+        world.statue_look = look.0;
         let land = &world.land;
         let view = look_over(&world);
         let sky = Sky::new(land.biome, STAGE.size, &world.clock);
@@ -327,6 +330,8 @@ impl Scene {
             discovery: Discovery::default(),
             fly_told: false,
             color_marks: false,
+            statue_calm: false,
+            statue_chest: None,
             beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -647,6 +652,7 @@ impl Scene {
                     | Reply::Repaired(_)
                     | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
                     | Reply::Rental(Rental::Taken(_) | Rental::Claimed)
+                    | Reply::Statue(_, StatueReply::Cast(_) | StatueReply::Rubbed(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)

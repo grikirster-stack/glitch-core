@@ -232,6 +232,7 @@ impl GameWorld {
         core::mem::swap(&mut self.bag, &mut old.bag);
         self.rentals = core::mem::take(&mut old.rentals);
         self.sower = core::mem::take(&mut old.sower);
+        self.statue_look = old.statue_look;
         (self.book, self.album) = (old.book, old.album);
         self.crew.remember(&old.crew);
         self.waters.keep_pace(&old.waters);

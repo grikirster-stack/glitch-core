@@ -215,12 +215,12 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка под прицелом. На телефоне и у проката подсказываем и про ближайшую под E.
+    /// Постройка под прицелом. Для проката и памятника ещё показываем, что сделает E рядом.
     fn subject(&self) -> Option<usize> {
         self.pointed().or_else(|| {
             let target = self
                 .target()
-                .filter(|t| self.by_touch() || t.deed == Deed::Rent)?;
+                .filter(|t| self.by_touch() || matches!(t.deed, Deed::Rent | Deed::Statue))?;
             self.world.building_at(target.cell)
         })
     }
@@ -262,6 +262,17 @@ impl Scene {
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
         let target = self.target().filter(|target| target.cell == building.cell);
+        if target.is_some_and(|t| t.deed == Deed::Statue) {
+            let hint = self.world.statue_hint(i).replace("[E] —", "E -");
+            let line = if !self.is_takeable(i) {
+                hint
+            } else if self.by_touch() {
+                format!("Забрать памятник · {hint}")
+            } else {
+                format!("{hint} · X - забрать")
+            };
+            return Some(vec![line]);
+        }
         if target.is_some_and(|t| t.deed == Deed::Rent) {
             // _touch_hint оставляет до « · » действие плашки. За снаряжением — кнопка E.
             if self.by_touch() && self.is_takeable(i) {
@@ -413,7 +424,12 @@ impl Scene {
             add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
-            add(words::denial(why, world.bag.selected_stack().item));
+            let statue = self.pointed().and_then(|i| world.statue(i));
+            if let (mur_glitch_core::world::Denial::Foreign, Some(s)) = (why, statue) {
+                add(format!("Это памятник котика {}", s.name()));
+            } else {
+                add(words::denial(why, world.bag.selected_stack().item));
+            }
         }
         if world
             .drops
