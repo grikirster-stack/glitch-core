@@ -8,6 +8,7 @@ pub(super) enum Command {
     Brush,
     Eraser,
     Hand,
+    Frame,
     Smaller,
     Larger,
     Undo,
@@ -15,7 +16,7 @@ pub(super) enum Command {
 }
 
 impl Scene {
-    fn toolbar(&self) -> Option<[(Command, Area); 7]> {
+    pub(super) fn toolbar(&self) -> Option<[(Command, Area); 8]> {
         use Command::*;
         if self.device == Device::Gamepad || self.editor.is_none() || self.has_window() {
             return None;
@@ -44,9 +45,10 @@ impl Scene {
             [right - width + a, top + row * height, b - a, height]
         };
         Some([
-            (Brush, cell(0, 0, 3)),
-            (Eraser, cell(0, 1, 3)),
-            (Hand, cell(0, 2, 3)),
+            (Brush, cell(0, 0, 4)),
+            (Eraser, cell(0, 1, 4)),
+            (Hand, cell(0, 2, 4)),
+            (Frame, cell(0, 3, 4)),
             (Smaller, cell(1, 0, 4)),
             (Larger, cell(1, 1, 4)),
             (Undo, cell(1, 2, 4)),
@@ -71,7 +73,10 @@ impl Scene {
         for (command, area) in buttons {
             let active = matches!(
                 (command, tools.tool()),
-                (Brush, Tool::Brush) | (Eraser, Tool::Eraser) | (Hand, Tool::Hand)
+                (Brush, Tool::Brush)
+                    | (Eraser, Tool::Eraser)
+                    | (Hand, Tool::Hand)
+                    | (Frame, Tool::Area)
             );
             let off = match command {
                 Smaller => tools.size() == 1,
@@ -101,15 +106,18 @@ impl Scene {
     }
 
     pub(super) fn toolbar_summary(&self) -> String {
-        let Some([(_, paint), _, (_, hand), _, _, (_, undo), (_, redo)]) = self.toolbar() else {
+        let Some([(_, paint), _, (_, hand), (_, area), _, _, (_, undo), (_, redo)]) =
+            self.toolbar()
+        else {
             return String::new();
         };
         let center = |[x, y, w, h]: Area| (x + w / 2, y + h / 2);
         let (hx, hy) = center(hand);
+        let (ax, ay) = center(area);
         let (px, py) = center(paint);
         let (ux, uy) = center(undo);
         let (rx, ry) = center(redo);
-        format!("hand_x={hx} hand_y={hy} paint_x={px} paint_y={py} undo_x={ux} undo_y={uy} redo_x={rx} redo_y={ry}")
+        format!("hand_x={hx} hand_y={hy} paint_x={px} paint_y={py} undo_x={ux} undo_y={uy} redo_x={rx} redo_y={ry} area_x={ax} area_y={ay}{}", self.area_summary())
     }
 }
 
@@ -134,10 +142,19 @@ impl Command {
                 if keys { "H Рука" } else { "Рука" },
                 [0x14, 0x55, 0x55, 0x55, 0x7f, 0xff, 0x7f, 0x3e],
             ),
+            Frame => (
+                if keys { "G Рамка" } else { "Рамка" },
+                [0xdb, 0x81, 0x00, 0x81, 0x81, 0x00, 0x81, 0xdb],
+            ),
             Smaller => ("Меньше", [0, 0, 0, 0x7e, 0x7e, 0, 0, 0]),
             Larger => ("Больше", [0, 0x18, 0x18, 0x7e, 0x7e, 0x18, 0x18, 0]),
             Undo => ("Отмена", arrow),
             Redo => ("Повтор", arrow.map(u8::reverse_bits)),
+        };
+        let name = if keys && text::width(name, 1) > w - 6 {
+            name.split_once(' ').map_or(name, |(key, _)| key)
+        } else {
+            name
         };
         let label = text::width(name, 1);
         let caption = h >= 30 && label <= w - 6;
