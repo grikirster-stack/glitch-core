@@ -1,11 +1,14 @@
 //! Главное меню. Миры читаем только по выбору игрока, старый шлюз здесь не открывается.
+mod lobby;
 pub(crate) mod name;
 mod portrait;
 
 use crate::{
     atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
 };
+use lobby::{Lobby, Plea};
 use mur_glitch_core::{godot::Variant, profile::DEFAULT_NICK};
+use mur_glitch_net::End;
 
 pub(crate) const MINT: u32 = 0x61f5d2;
 pub(crate) const INK: u32 = 0x172135;
@@ -57,6 +60,7 @@ pub(super) enum Pick {
     Resume,
     Worlds,
     Workshop,
+    Together,
     Quit,
     Name,
     Random,
@@ -65,12 +69,13 @@ pub(super) enum Pick {
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 12] = [
+const ITEMS: [(Pick, Rect); 13] = [
     (Play, (337, 150, 180, 34)),
     (Resume, (337, 215, 180, 27)),
     (Worlds, (337, 246, 106, 28)),
     (Workshop, (447, 246, 70, 28)),
-    (Quit, (337, 303, 180, 28)),
+    (Together, (337, 278, 180, 27)),
+    (Quit, (337, 309, 180, 26)),
     (Name, (337, 106, 180, 26)),
     (Random, (123, 182, 88, 26)),
     (Reset, (215, 182, 89, 26)),
@@ -85,6 +90,7 @@ const ITEMS: [(Pick, Rect); 12] = [
 pub(super) enum Target {
     Item(Pick, i32),
     Letter(usize, usize),
+    Lobby(lobby::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -115,14 +121,17 @@ pub(crate) struct Menu {
     elapsed: u64,
     warning: Option<&'static str>,
     editor: Option<name::Editor>,
+    /// Открытая страница «Играть вместе».
+    lobby: Option<Lobby>,
 }
 
 impl Menu {
     pub fn advance(&mut self, ms: u32) {
         self.elapsed += u64::from(ms.min(250));
     }
+    /// Закрыть то, что открыто поверх меню.
     pub fn cancel_name(&mut self) -> bool {
-        self.editor.take().is_some()
+        self.editor.take().is_some() || self.lobby.take().is_some()
     }
 }
 
@@ -186,6 +195,7 @@ impl App {
             elapsed: 0,
             warning: None,
             editor: None,
+            lobby: None,
         });
         self
     }
@@ -194,18 +204,25 @@ impl App {
         self.menu.is_some() && self.scene.is_none() && self.page.is_none()
     }
 
+    /// Набирают ли имя или адрес друга.
     pub fn naming(&self) -> bool {
-        self.sketch_dialog()
-            || self.in_menu() && self.menu.as_ref().is_some_and(|menu| menu.editor.is_some())
+        let types = |menu: &Menu| {
+            menu.editor.is_some() || menu.lobby.as_ref().is_some_and(Lobby::is_typing)
+        };
+        self.sketch_dialog() || self.in_menu() && self.menu.as_ref().is_some_and(types)
     }
 
     pub fn type_name(&mut self, ch: char) {
         if self.sketch_dialog() {
             return self.sketch_char(ch);
         }
-        if let Some(editor) = self.menu.as_mut().and_then(|menu| menu.editor.as_mut()) {
+        let Some(menu) = &mut self.menu else { return };
+        if let Some(editor) = &mut menu.editor {
             let result = editor.type_char(ch);
             self.edit_name(result);
+        } else if let Some(lobby) = &mut menu.lobby {
+            let plea = lobby.type_char(ch);
+            self.heed_lobby(plea);
         }
     }
 
@@ -215,6 +232,10 @@ impl App {
         if let Some(editor) = &mut menu.editor {
             let result = editor.key(a);
             return self.edit_name(result);
+        }
+        if let Some(lobby) = &mut menu.lobby {
+            let plea = lobby.key(a);
+            return self.heed_lobby(plea);
         }
 
         let pick = menu.focus;
@@ -243,8 +264,12 @@ impl App {
     pub(super) fn menu_target(&self, (x, y): (i32, i32)) -> Option<Target> {
         let (left, top) = self.frame.stage();
         let (x, y) = (x - left, y - top);
-        if let Some(editor) = &self.menu.as_ref()?.editor {
+        let menu = self.menu.as_ref()?;
+        if let Some(editor) = &menu.editor {
             return editor.hit(x, y).map(|(row, col)| Target::Letter(row, col));
+        }
+        if let Some(lobby) = &menu.lobby {
+            return lobby.hit(x, y).map(Target::Lobby);
         }
         hit(x, y)
     }
@@ -260,6 +285,65 @@ impl App {
                 let result = editor.tap(row, col);
                 self.edit_name(result);
             }
+            Target::Lobby(spot) => {
+                let lobby = self.menu.as_mut().unwrap().lobby.as_mut().unwrap();
+                let plea = lobby.press(spot);
+                self.heed_lobby(plea);
+            }
+        }
+    }
+
+    /// Открыть «Играть вместе». С `end` — рассказать, чем кончилась прошлая игра.
+    pub(super) fn open_lobby(&mut self, end: Option<End>) {
+        let recent = self.profile.recent_ips.first().cloned();
+        if let Some(menu) = &mut self.menu {
+            (menu.lobby, menu.warning) = (Some(Lobby::open(end, recent)), None);
+        }
+    }
+
+    /// Сделать то, о чём просит эта страница.
+    fn heed_lobby(&mut self, plea: Option<Plea>) {
+        let menu = self.menu.as_mut().unwrap();
+        match plea {
+            None => {}
+            Some(Plea::Close) => menu.lobby = None,
+            Some(Plea::Host) => {
+                menu.lobby = None;
+                let has_world = self.first_playable().is_some();
+                self.menu_pick(if has_world { Resume } else { Play }, 1);
+                self.invite();
+            }
+            Some(Plea::Knock(at)) => {
+                let me = self.me();
+                let menu = self.menu.as_mut().unwrap();
+                if let Some(lobby) = &mut menu.lobby {
+                    lobby.knock(at, me);
+                }
+            }
+        }
+    }
+
+    /// Постучаться к другу по этому проводу.
+    #[cfg(test)]
+    pub(super) fn knock_over(
+        &mut self,
+        wire: Box<dyn mur_glitch_net::Wire>,
+        at: std::net::SocketAddr,
+    ) {
+        let me = self.me();
+        let mut lobby = Lobby::default();
+        lobby.knock_over(wire, at, me);
+        self.menu.as_mut().unwrap().lobby = Some(lobby);
+    }
+
+    /// В меню прошло столько миллисекунд.
+    pub(super) fn advance_menu(&mut self, ms: u32) {
+        let menu = self.menu.as_mut().unwrap();
+        menu.advance(ms);
+        let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
+        if let Some((world, visit)) = came {
+            menu.lobby = None;
+            self.visit(world, visit);
         }
     }
 
@@ -323,6 +407,7 @@ impl App {
                     self.enter(None);
                 }
             }
+            Together => self.open_lobby(None),
             Quit => self.quitting = true,
             Name => {
                 menu.editor = Some(name::Editor::new(
@@ -396,6 +481,14 @@ impl App {
             };
             return editor.draw(c, menu.steered, at, held.is_some());
         }
+        if let Some(lobby) = &menu.lobby {
+            let at = match pointed {
+                Some(Target::Lobby(spot)) => Some(spot),
+                _ => None,
+            };
+            c.rect(0, 0, 640, 360, 0x0b121e);
+            return lobby.draw(c, menu.steered, at, held.is_some());
+        }
         let look = Look(self.profile.look);
         portrait::cat(c, (213, 128), &look, tick);
         c.label(337, 92, 1, "Как тебя зовут?", MINT);
@@ -467,6 +560,7 @@ impl App {
                 ),
                 Worlds => button(c, rect, "Выбрать мир", selected, shade(selected)),
                 Workshop => button(c, rect, "Мастерская", selected, shade(selected)),
+                Together => button(c, rect, "Играть вместе", selected, shade(selected)),
                 Quit => button(c, rect, "Выход", selected, shade(selected)),
                 Random => button(c, rect, "Случайно", selected, shade(selected)),
                 Reset => button(c, rect, "Сбросить", selected, shade(selected)),
@@ -492,7 +586,7 @@ impl App {
             }
         }
         if let Some(why) = menu.warning {
-            centered(c, 427, 284, 1, why, GOLD);
+            centered(c, 427, 204, 1, why, GOLD);
         }
         c.label(123, 336, 1, &format!("Рыбки: {}", self.profile.fish), GOLD);
     }

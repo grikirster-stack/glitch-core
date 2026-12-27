@@ -488,7 +488,7 @@ impl GameWorld {
     }
 
     /// Как его зовут. Без имени — пусто.
-    pub(super) fn nick_of(&self, who: usize) -> &str {
+    pub fn nick_of(&self, who: usize) -> &str {
         if who == self.seated() {
             &self.sower.nick
         } else {
@@ -588,7 +588,7 @@ impl GameWorld {
         (0..self.players()).find(|&who| self.uid_of(who) == uid)
     }
 
-    pub(super) fn uid_of(&self, who: usize) -> i64 {
+    pub fn uid_of(&self, who: usize) -> i64 {
         if who == self.seated() {
             self.uid
         } else {

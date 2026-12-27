@@ -6,6 +6,7 @@ use crate::{
     screen::Frame,
 };
 use mur_glitch_core::{
+    math::Vec2,
     minimap::{self, Minimap, HEIGHT as ROWS, WIDTH as COLS},
     terrain,
     world::{GameWorld, Pace},
@@ -27,10 +28,21 @@ pub(super) fn area(shape: Frame, phone: bool) -> [i32; 4] {
     [shape.size.0 - right - wide - 8, top + 6, wide, tall]
 }
 
-pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: [i32; 4]) {
+pub(super) fn draw(
+    canvas: &mut Canvas,
+    world: &GameWorld,
+    map: &Minimap,
+    friends: &[(Vec2, u32)],
+    area: [i32; 4],
+) {
     landscape(canvas, world, map, area);
     let [left, top, w, h] = area;
-    let (dx, dy) = minimap::player_marker(world, (w, h));
+    for &(at, color) in friends {
+        let (dx, dy) = minimap::marker(at, (w, h));
+        canvas.rect(left + dx - 2, top + dy - 2, 5, 5, hud::PLATE);
+        canvas.rect(left + dx - 1, top + dy - 1, 3, 3, color);
+    }
+    let (dx, dy) = minimap::marker(world.hero.position, (w, h));
     let (x, y) = (left + dx, top + dy);
     canvas.rect(x - 3, y - 3, 6, 6, hud::LINE);
     canvas.rect(x - 2, y - 2, 4, 4, hud::HEALTH);
@@ -110,16 +122,24 @@ fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
     world.hero.position = center((320, 90));
     let map = Minimap::new(&world);
     let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+    let friend = [(center((160, 90)), 0x61f5d2)];
     for phone in [false, true] {
         let area @ [left, top, w, h] = area(STAGE, phone);
         let at = |x: i32, y: i32| (top + y) as usize * crate::WIDTH + (left + x) as usize;
         let show = |pixels: &mut [u32], world: &GameWorld| {
-            draw(&mut Canvas::new(pixels, STAGE.size), world, &map, area);
+            draw(
+                &mut Canvas::new(pixels, STAGE.size),
+                world,
+                &map,
+                &friend,
+                area,
+            );
         };
         pixels.fill(0);
         world.clock.pace = Pace::Game;
         show(&mut pixels, &world);
         assert_eq!(pixels[at(w / 2, h / 2)], 0xff000000 | hud::HEALTH);
+        assert_eq!(pixels[at(w / 4, h / 2)], 0xff000000 | friend[0].1);
         assert_eq!(pixels[at(20, h - 4)], 0xff000000 | hud::PLATE);
         assert_eq!(pixels.iter().filter(|&&p| p != 0).count() as i32, w * h);
         for pace in [Pace::Workshop, Pace::from_file(true, 3)] {
@@ -158,7 +178,7 @@ fn both_sizes_show_the_core_above_fog_and_below_the_hero() {
         let at = |x: usize, y: usize| (top as usize + y) * WIDTH + left as usize + x;
         let mut pixels = vec![0; WIDTH * crate::HEIGHT];
         let render = |world: &GameWorld, pixels: &mut [u32]| {
-            draw(&mut Canvas::new(pixels, STAGE.size), world, &map, area);
+            draw(&mut Canvas::new(pixels, STAGE.size), world, &map, &[], area);
             pixels.iter().filter(|&&p| p == (0xff000000 | BIO)).count()
         };
         world.hero.position = center((320, 90));

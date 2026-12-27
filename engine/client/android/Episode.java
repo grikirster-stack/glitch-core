@@ -2,6 +2,7 @@ package com.glitchcore.episode;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -13,6 +14,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
@@ -71,6 +73,9 @@ public final class Episode extends Activity {
 
     private GameView game;
     private Speaker speaker;
+    // «Кто рядом играет?» друг спрашивает у всей сети сразу. Без этого разрешения часть телефонов
+    // такие вопросы до игры не пускает, и мир на телефоне друзьям не виден.
+    private WifiManager.MulticastLock hearing;
     // Что нажато на геймпаде. Крестовина у одних — кнопки, у других — ось.
     private int pressed, hat;
     private final float[] sticks = new float[6];
@@ -89,6 +94,12 @@ public final class Episode extends Activity {
             window.layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(window);
+        }
+        WifiManager wifi =
+                (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wifi != null) {
+            hearing = wifi.createMulticastLock(TAG);
+            hearing.setReferenceCounted(false);
         }
         game = new GameView();
         setContentView(game);
@@ -224,6 +235,7 @@ public final class Episode extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (hearing != null) hearing.acquire();
         if (game != null) {
             game.last = 0;
             game.running = true;
@@ -234,6 +246,7 @@ public final class Episode extends Activity {
     }
 
     @Override protected void onPause() {
+        if (hearing != null) hearing.release();
         if (speaker != null) {
             speaker.on = false;
             speaker = null;

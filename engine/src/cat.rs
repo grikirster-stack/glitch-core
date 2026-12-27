@@ -174,6 +174,18 @@ impl Look {
         self.coat().base
     }
 
+    /// Цвет подписей и метки на карте. Тёмный окрас светлеет, иначе на карте его не видно
+    /// (`Avatar.tag_color`).
+    pub fn tag(self) -> Rgba {
+        let fur = self.fur();
+        let bright = 0.2126 * fur.r + 0.7152 * fur.g + 0.0722 * fur.b;
+        if bright < 0.35 {
+            fur.lightened(0.4)
+        } else {
+            fur
+        }
+    }
+
     fn head(self) -> Head {
         use Head::*;
         // Первые четыре номера — шлемы скафандра, теперь это те же головы котика.

@@ -166,15 +166,17 @@ struct Frame {
 
 /// Нарисовать кадр под окно этого размера.
 fn draw(client: &mut Client, size: (i32, i32)) {
-    let screen = Screen {
+    // У свёрнутого окна размера нет, и кадр остаётся прежним.
+    if size.0 <= 0 || size.1 <= 0 {
+        return;
+    }
+    let size = client.app.fit(Screen {
         size,
         ..Screen::default()
-    };
-    // У свёрнутого окна размера нет, кадр остаётся прежним.
-    let frame = (size.0 > 0 && size.1 > 0).then(|| client.app.fit(screen));
+    });
     FRAME.with_borrow_mut(|shown| {
-        shown.size = frame.unwrap_or(shown.size);
-        shown.pixels.resize(shown.size.0 * shown.size.1, 0);
+        shown.size = size;
+        shown.pixels.resize(size.0 * size.1, 0);
         client.app.render(&mut shown.pixels);
     });
 }
@@ -253,6 +255,8 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
     let mut msg: Message = std::mem::zeroed();
     let mut pads = Pads::new();
     let mut hidden = false;
+    // Слушается игрока только окно впереди.
+    let mut focused = client.last.is_some();
     loop {
         match GetMessageW(&mut msg, null_mut(), 0, 0) {
             -1 => return Err(io::Error::last_os_error()),
@@ -269,15 +273,22 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 if std::mem::take(&mut hidden) {
                     ShowCursor(1);
                 }
+                focused = false;
+                // Мир с друзьями живёт и за чужим окном.
+                client.last = client.last.filter(|_| client.app.has_friends());
                 // Не записалось — игра всё равно цела в памяти, запишем при следующем случае.
-                client.last = None;
                 if let Err(error) = client.app.lost_focus() {
                     show_error(&error);
                 }
             }
-            FOCUS_CHANGED => client.last = Some(Instant::now()),
+            FOCUS_CHANGED => {
+                focused = true;
+                client.last = Some(Instant::now());
+            }
             WM_TIMER if msg.key == 1 && client.last.is_some() => {
-                client.app.gamepad(pads.read());
+                if focused {
+                    client.app.gamepad(pads.read());
+                }
                 client.tick(Instant::now());
                 // С геймпадом курсор только мешает: целится крестик у котика.
                 if client.app.hides_mouse() != hidden {
@@ -325,13 +336,11 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
             WM_KEYDOWN | WM_KEYUP => {
                 let down = msg.id == WM_KEYDOWN;
                 // Бит 30 отличает автоповтор от первого нажатия.
-                if client.last.is_some() && (!down || msg.param & (1 << 30) == 0) {
+                if focused && (!down || msg.param & (1 << 30) == 0) {
                     client.key(msg.key as u8, GetKeyState(0x10) < 0, down);
                 }
             }
-            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN
-                if client.last.is_some() =>
-            {
+            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN if focused => {
                 let r = client_size(msg.window);
                 let x = msg.param as i16 as i32;
                 let y = (msg.param >> 16) as i16 as i32;
@@ -371,7 +380,7 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     ReleaseCapture();
                 }
             }
-            WM_MOUSEWHEEL if client.last.is_some() => {
+            WM_MOUSEWHEEL if focused => {
                 // Колесо от себя — к предыдущей ячейке.
                 let mut point = [msg.param as i16 as i32, (msg.param >> 16) as i16 as i32];
                 if client.app.editing() && ScreenToClient(msg.window, &mut point) != 0 {
