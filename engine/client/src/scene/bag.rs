@@ -26,7 +26,7 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
-pub(super) use journal::Journal;
+pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
@@ -666,6 +666,9 @@ impl Scene {
 
     /// Прошёл шаг мира: строки и вспышки гаснут.
     pub(super) fn step_window(&mut self) {
+        if let Some(journal) = &mut self.journal {
+            journal.step(STEP);
+        }
         let sends = self.has_cargo();
         let window = &mut self.window;
         window.sends |= sends;

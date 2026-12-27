@@ -188,7 +188,7 @@ impl App {
         }
         panel(c, [32, 22, 576, 316], 0x9675a3, INK);
         centered(c, 320, 40, 3, "Мастерская", IVORY);
-        let (name, tint, _) = look(card.biome);
+        let (name, tint) = look(card.biome);
         let label = format!("{}   Сид {}", name, card.seed);
         if card.can_create() {
             let terrain = if card.flat {

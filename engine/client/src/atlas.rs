@@ -137,10 +137,9 @@ pub(crate) fn row_at(y: i32) -> Option<i32> {
     (0..terrain::HEIGHT as i32).contains(&row).then_some(row)
 }
 
-/// Название, цвет и значок края с карты котолёта.
-fn look(biome: Biome) -> (&'static str, u32, &'static str) {
-    let (color, mark) = emblem(biome);
-    (name(biome), color, mark)
+/// Название и цвет края с карты котолёта.
+fn look(biome: Biome) -> (&'static str, u32) {
+    (name(biome), emblem(biome).0)
 }
 
 /// Название края.
@@ -295,28 +294,34 @@ fn ink(color: Rgba) -> u32 {
 }
 
 impl Canvas<'_> {
+    /// Значок края, 7 × 7 клеток по `n` точек.
+    pub(crate) fn emblem(&mut self, x: i32, y: i32, n: i32, land: Biome) {
+        let (color, mark) = emblem(land);
+        for (j, row) in (0..).zip(mark.split(' ')) {
+            for (i, ch) in (0..).zip(row.bytes()) {
+                let color = match ch {
+                    b'#' => color,
+                    b'+' => blend(color, INK, 96),
+                    b'*' => IVORY,
+                    _ => continue,
+                };
+                self.rect(x + i * n, y + j * n, n, n, color);
+            }
+        }
+    }
+
     /// Значок края, название мира и число справа.
     fn header(&mut self, page: &Page, count: usize, call: &str) {
         marks::panel(self, workshop::OPEN, 0x735985, INK);
         if let Ok(map) = page.map() {
-            let (_, accent, mark) = look(map.biome);
+            let (_, accent) = look(map.biome);
             for (r, color) in [(15i32, accent), (13, INK)] {
                 for dy in -r..=r {
                     let w = (r * (r + 1) - dy * dy).isqrt() * 2;
                     self.rect(46 - w, 37 + dy * 2, 2 * w + 2, 2, color);
                 }
             }
-            for (j, row) in mark.split(' ').enumerate() {
-                for (i, ch) in row.bytes().enumerate() {
-                    let color = match ch {
-                        b'#' => accent,
-                        b'+' => blend(accent, INK, 96),
-                        b'*' => IVORY,
-                        _ => continue,
-                    };
-                    self.rect(29 + i as i32 * 5, 20 + j as i32 * 5, 5, 5, color);
-                }
-            }
+            self.emblem(29, 20, 5, map.biome);
             match page {
                 Page::New(_, view) => preview::header(self, view.as_ref(), call),
                 Page::Own(_) => self.label(326, 16, 2, call, GOLD),
@@ -365,7 +370,7 @@ impl Canvas<'_> {
     }
 
     fn map(&mut self, map: &Terrain) {
-        let (_, accent, _) = look(map.biome);
+        let (_, accent) = look(map.biome);
         let horizon = match map.biome {
             Biome::Snow | Biome::Mountains => 0xc3e6ff,
             Biome::Mushroom | Biome::City => 0xffa4c9,

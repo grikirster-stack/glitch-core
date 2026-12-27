@@ -7,6 +7,7 @@ use mur_glitch_core::{
     art::{block_icon, SIZE},
     canvas::Rect,
     catalog::{Catalog, Rgba, Tile},
+    dna,
     editor::{palette::Brush, sketches::Album},
     godot::Variant,
     pixels::Image,
@@ -88,11 +89,6 @@ pub(super) fn draw(
 }
 
 fn dna_badge(canvas: &mut Canvas, dna: i64, x: i32, y: i32, side: i32) {
-    // Нити из Atelier. Младшие две цифры ДНК — основной цвет и акцент.
-    const THREADS: [u32; 16] = [
-        0, 0xf4f0e6, 0x1e1a22, 0x8c8794, 0xe0483e, 0xf08a2e, 0xf2d03b, 0x8ed443, 0x3e9e55,
-        0x2fb5a8, 0x5cc3f0, 0x3e6fd8, 0x7b4bc8, 0xf07ab0, 0x8e623e, 0xf4c89a,
-    ];
     if side < 3 {
         return;
     }
@@ -105,23 +101,16 @@ fn dna_badge(canvas: &mut Canvas, dna: i64, x: i32, y: i32, side: i32) {
         bytes(Rgba::rgb(0.08, 0.08, 0.1).alpha(0.95)),
         (0, 0),
     );
-    let main = if dna == 0 {
-        0xffffff
-    } else {
-        THREADS[dna as usize & 15]
-    };
+    // Те же нити, что на цветках куста. Без нашивки в углу белый квадрат.
+    let thread = |k| u32::from_be_bytes(bytes(dna::color(dna, k))) >> 8;
+    let main = if dna == 0 { 0xffffff } else { thread(0) };
     // Нулевая нить прозрачная, сквозь неё видна подложка.
     if main != 0 {
         canvas.rect(x, y, n, n, main);
     }
-    if (dna >> 4) & 15 != 0 {
-        canvas.rect(
-            x + n / 2,
-            y,
-            n - n / 2,
-            n / 2,
-            THREADS[(dna >> 4) as usize & 15],
-        );
+    let accent = thread(1);
+    if accent != 0 {
+        canvas.rect(x + n / 2, y, n - n / 2, n / 2, accent);
     }
 }
 
