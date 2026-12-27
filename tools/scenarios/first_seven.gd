@@ -59,6 +59,7 @@ func run() -> void:
 					else "дальше об этом не повторяют"], way.contains("прилетел следом") == (land == 0) and way.length() <= 140, way)
 		if land == 0:
 			await _read_by_hand()
+			_check_far_paper()
 			await _check_save(v)
 		_read_letter(land)
 
@@ -243,6 +244,40 @@ func _read_by_hand() -> void:
 	ok("над терминалом листок с этим кусочком", paper.visible and paper.title == "Письмо из Снега · 1/3"
 			and paper.text == HUD.device_words(Lore.letter_part(0, 0)), paper.text)
 	ok("конвертов стало на один меньше", _marks.cells.size() == World.terminals.size() and not _marks.cells.has(t))
+
+
+## Терминал у края экрана прочёл друг, а с облёта планеты письмо привёз экипаж: листок — над своим котиком, и
+## кусочки ждут очереди. Раньше он вставал к терминалу друга, тут же решал, что от него ушли, и пропадал вместе с
+## остальными (сид 5150: в кабине показали один кусочек из трёх). Всё за один кадр: экран прежний.
+func _check_far_paper() -> void:
+	var paper: LetterMarks.Paper = _marks.paper
+	var spot: Vector2 = _marks._paper_at
+	var here: Vector2 = player.global_position
+	var friend: Node2D = Node2D.new()
+	friend.position = spot
+	Game.players.append(friend)
+	player.global_position.x += LetterMarks.PAPER_FAR + 20.0
+	_marks._on_page(SevenLetters.page(0, 1))
+	_marks._tend_paper(0.1)
+	ok("письмо у края экрана читает друг — листок над своим котиком и не гаснет", OnScreen.view(_marks).has_point(spot)
+			and not _marks._paper_at.is_finite() and paper.title == "Письмо из Снега · 2/3" and paper.left > 3.0,
+			"%s, «%s», ещё %.1f с" % [str(_marks._paper_at), paper.title, paper.left])
+	var cabin: Rocket = Rocket.new()
+	player.house = cabin
+	paper.close()
+	for part in SevenLetters.PARTS:
+		_marks._on_page(SevenLetters.page(1, part))
+	_marks._tend_paper(0.1)
+	ok("письмо с облёта экипаж читает целиком, хоть у терминала рядом и стоит друг", paper.left > 3.0
+			and paper.title == "%s · 1/3" % Lore.letter_title(1) and _marks._sheets.size() == SevenLetters.PARTS - 1,
+			"«%s», ещё %.1f с, в очереди %d" % [paper.title, paper.left, _marks._sheets.size()])
+	player.house = null
+	cabin.free()
+	Game.players.erase(friend)
+	friend.free()
+	player.global_position = here
+	_marks._sheets.clear()
+	paper.close()
 
 
 ## Сохранить и загрузить в «Снегу», начав с другого сида дома: семёрка вернётся из файла.

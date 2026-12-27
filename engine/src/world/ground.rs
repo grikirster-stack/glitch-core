@@ -39,6 +39,7 @@ impl GameWorld {
         if alive {
             self.gifts.step();
             self.tire(input.keys.sprint);
+            self.tick_rent(STEP);
         }
         let digs = input.hands.dig || self.paws.progress > 0.;
         let traits = Traits {

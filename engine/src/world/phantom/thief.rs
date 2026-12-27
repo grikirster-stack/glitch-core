@@ -61,7 +61,7 @@ impl Phantom {
     /// Гуляет с добычей посуху: у пруда и у ямы без выхода поворачивает.
     pub(super) fn keep_dry(&mut self, world: &GameWorld, way: Vec2) -> Vec2 {
         let walks = self.mood == Mood::Roam && self.catch.fish > 0 && way.x().abs() > 0.01;
-        if !walks || world.runway(self.foot(world), super::sign(way.x())) > 0 {
+        if !walks || world.runway(self.foot(world), super::sign(way.x()), self.tall()) > 0 {
             return way;
         }
         self.wander = self.wander.min(0.3);

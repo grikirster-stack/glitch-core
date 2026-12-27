@@ -215,11 +215,14 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка, о которой говорит плашка: под прицелом, а на телефоне ещё и та, что под E.
+    /// Постройка под прицелом. Для проката и памятника ещё показываем, что сделает E рядом.
     fn subject(&self) -> Option<usize> {
-        let near = || self.world.building_at(self.target()?.cell);
-        let near = || near().filter(|_| self.by_touch());
-        self.pointed().or_else(near)
+        self.pointed().or_else(|| {
+            let target = self
+                .target()
+                .filter(|t| self.by_touch() || matches!(t.deed, Deed::Rent | Deed::Statue))?;
+            self.world.building_at(target.cell)
+        })
     }
 
     /// Что заберёт кнопка «забрать»: постройка с плашки или могилка рядом. Ответ — куда тянется
@@ -258,9 +261,28 @@ impl Scene {
     /// На телефоне плашка сама — кнопка «забрать», и слово это стоит первым.
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
+        let target = self.target().filter(|target| target.cell == building.cell);
+        if target.is_some_and(|t| t.deed == Deed::Statue) {
+            let hint = self.world.statue_hint(i).replace("[E] —", "E -");
+            let line = if !self.is_takeable(i) {
+                hint
+            } else if self.by_touch() {
+                format!("Забрать памятник · {hint}")
+            } else {
+                format!("{hint} · X - забрать")
+            };
+            return Some(vec![line]);
+        }
+        if target.is_some_and(|t| t.deed == Deed::Rent) {
+            // _touch_hint оставляет до « · » действие плашки. За снаряжением — кнопка E.
+            if self.by_touch() && self.is_takeable(i) {
+                return Some(vec!["Забрать прокат".into()]);
+            }
+            let hint = self.world.rental_hint(i, self.by_touch());
+            return Some(vec![hint.replace("[E] —", "E -").replace("ПКМ —", "ПКМ -")]);
+        }
         let name = self.world.catalog.item_name(building.kind.item()?);
         let status = words::status(&self.world, building.cell);
-        let target = self.target().filter(|target| target.cell == building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
         let keys = |words: Vec<Option<String>>, comma: &str| {
@@ -357,8 +379,9 @@ impl Scene {
             panels.push(under(132, 44, 21));
         }
         let gifts = self.gift_strip().map(|(x, y, wide)| [x, y, wide, 22]);
-        let plate = self.plate().map(|(area, _)| area);
-        panels.extend(self.card_area().into_iter().chain(gifts).chain(plate));
+        let [plate, raid] = [self.plate(), self.raid_plate()].map(|plate| Some(plate?.0));
+        panels.extend(self.card_area().into_iter().chain(gifts));
+        panels.extend(plate.into_iter().chain(raid));
         let (left, low, side) = self.slot(0);
         panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
         for (up, line) in (1..).zip(&self.lines.lines) {
@@ -401,7 +424,12 @@ impl Scene {
             add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
-            add(words::denial(why).into());
+            let statue = self.pointed().and_then(|i| world.statue(i));
+            if let (mur_glitch_core::world::Denial::Foreign, Some(s)) = (why, statue) {
+                add(format!("Это памятник котика {}", s.name()));
+            } else {
+                add(words::denial(why, world.bag.selected_stack().item));
+            }
         }
         if world
             .drops
@@ -469,6 +497,7 @@ impl Scene {
         self.draw_countdown(canvas);
         self.draw_now(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
+        self.draw_raid(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
@@ -730,6 +759,7 @@ impl Scene {
             let size = side / 20 * SIZE;
             let at = (x + (side - size) / 2, y + (side - size) / 2);
             self.draw_item(canvas, stack, at, size);
+            self.draw_rental_clock(canvas, stack.item, (x, y, side));
         }
         if self.device == Device::Keys {
             let digit = ((number + 1) % 10).to_string();

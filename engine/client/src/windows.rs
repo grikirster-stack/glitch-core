@@ -378,14 +378,19 @@ pub fn show_error(error: &io::Error) {
 }
 
 /// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.
-pub fn run(file: Option<PathBuf>, device: Device) -> io::Result<()> {
+pub fn run(
+    file: Option<PathBuf>,
+    device: Device,
+    limit: Option<i32>,
+    minutes: Option<i32>,
+) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
     let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?.with_device(device);
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }
-    app = app.at_last_world();
+    app = app.with_rentals(limit, minutes).at_last_world();
     if let Some(path) = file {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         app.receive(&std::fs::read(&path)?, &name);

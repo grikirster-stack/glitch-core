@@ -151,9 +151,25 @@ class Runner extends Node:
 		var first: bool = bool(sfx.play("doppel_whisper", -40.0))
 		var second: bool = bool(sfx.play("doppel_whisper", -40.0))
 		_ok("doppel_whisper: повтор раньше GAP_MS не звучит", first and not second)
+		_check_notes(lp)
 		sfx.enabled = false
 		_ok("enabled = false: тишина", not bool(sfx.play("swarm")) and not bool(sfx.play_at("swarm", lp)))
 		sfx.enabled = en0
+
+
+	## «Мяу» — ещё и нота (docs/logic.md): аккорд из трёх пианино звучит весь, та же нота в тот
+	## же миг — один раз, а мелодия, где между нотами такт логики, ничего не теряет.
+	func _check_notes(lp: Vector2) -> void:
+		var gap: int = int(sfx.GAP_MS["cat_meow"])
+		sfx._last_ms.clear()
+		var chord: int = 0
+		for semitones in [0, 4, 7]:
+			chord += int(bool(sfx.play_at("cat_meow", lp, -40.0, pow(2.0, float(semitones) / 12.0))))
+		_ok("cat_meow: аккорд из трёх нот звучит весь", chord == 3, "прозвучало %d" % chord)
+		_ok("cat_meow: та же нота в тот же миг — один раз", not bool(sfx.play_at("cat_meow", lp, -40.0, 1.0)))
+		_ok("cat_meow: промежуток короче такта логики (100 мс)", gap > 0 and gap < 100, "%d мс" % gap)
+		OS.delay_msec(gap)
+		_ok("cat_meow: через промежуток та же нота звучит снова", bool(sfx.play_at("cat_meow", lp, -40.0, 1.0)))
 
 
 	func _check_loops() -> void:

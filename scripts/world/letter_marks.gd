@@ -11,8 +11,8 @@ extends Node2D
 ##     (записи игры, 19–26.12.2026), и без листка глава была бы для них строкой в ленте.
 ##
 ## Узел только показывает: что осталось найти, знает Tech. Страница приходит клиенту событием TECH, на его
-## языке. Листок письма видит каждый в команде; терминала на экране нет — он над своим котиком. Главу —
-## те, у кого её терминал на экране: остальным хватит строки в ленте.
+## языке. Листок письма видит каждый в команде; терминал не рядом (_spot) — он над своим котиком. Главу —
+## те, у кого её терминал рядом: остальным хватит строки в ленте.
 
 ## Раз в столько секунд сверяемся, над чем висеть конвертам.
 const POLL: float = 0.25
@@ -122,7 +122,7 @@ func _on_page(i: int) -> void:
 		_sheets.append_array(sheets)
 		return
 	_sheets = sheets
-	_paper_at = _spot()
+	_paper_at = Vector2.INF if far else _spot()
 	_next_sheet()
 
 
@@ -152,9 +152,10 @@ static func chapter_sheets(i: int) -> Array:
 	return out
 
 
-## Где терминал, который только что прочли: ближайший к кому-нибудь из котиков. За краем экрана или
-## далеко — INF: листок над своим котиком. Прочитанный хозяин мира вычёркивает из списка раньше, чем
-## откроет страницу, — его клетку помнит terminal_chapters.
+## Где терминал, который только что прочли: ближайший к кому-нибудь из котиков. За краем экрана или дальше
+## PAPER_FAR от своего котика — INF: листок над ним самим. Экран шире: у края, где читает друг, листок сразу
+## считал, что от него ушли, и терял остальные кусочки (сид 5150). Прочитанный хозяин мира вычёркивает из
+## списка раньше, чем откроет страницу, — его клетку помнит terminal_chapters.
 func _spot() -> Vector2:
 	var best: Vector2 = Vector2.INF
 	var near: float = READ_REACH
@@ -166,7 +167,14 @@ func _spot() -> Vector2:
 				best = at
 	if not best.is_finite() or not OnScreen.view(self).has_point(best):
 		return Vector2.INF
-	return best - Vector2(0.0, LIFT_PAPER)
+	best.y -= LIFT_PAPER
+	return best if not _left_behind(best) else Vector2.INF
+
+
+## Ушёл ли свой котик от листка, который висит в точке at.
+static func _left_behind(at: Vector2) -> bool:
+	var me = Game.local_player
+	return me != null and is_instance_valid(me) and at.distance_to(me.global_position) > PAPER_FAR
 
 
 func _next_sheet() -> void:
@@ -185,7 +193,7 @@ func _tend_paper(delta: float) -> void:
 	if not UI.blocking():
 		paper.left -= delta
 		paper.age += delta
-	if _paper_at.is_finite() and alive and _paper_at.distance_to(me.global_position) > PAPER_FAR:
+	if _paper_at.is_finite() and _left_behind(_paper_at):
 		_sheets.clear()   # ушёл — остальное ждёт в журнале
 		paper.left = minf(paper.left, SpeechBubble.FADE)
 	if paper.left <= 0.0:

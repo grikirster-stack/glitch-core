@@ -31,6 +31,7 @@ fn profile_written_by_godot_opens_completely() {
         wheel_zoom: true,
         color_marks: true,
         playtest: true,
+        rentals: 1,
         keys: Keymap::default(),
         language: "pt_BR".into(),
         zoom: 1.25,
@@ -56,6 +57,20 @@ fn profile_written_by_godot_opens_completely() {
         schemes[0].get("name").and_then(Variant::as_str),
         Some("Двор")
     );
+}
+
+#[test]
+fn rental_choice_only_accepts_whole_numbers_from_the_settings_menu() {
+    let read = |value: &str| {
+        let text = format!("[world]\nrentals={value}\n");
+        Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap()).rentals
+    };
+    for n in [1, 2, 3, 5] {
+        assert_eq!(read(&n.to_string()), n);
+    }
+    for other in ["4", "0", "2.0", "\"3\"", "-1", "4294967298"] {
+        assert_eq!(read(other), 1);
+    }
 }
 
 #[test]

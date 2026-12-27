@@ -135,6 +135,46 @@ pub enum Notice {
     Lack(usize),
     /// Замочек повесили или сняли.
     Lock(bool),
+    /// Сундук стал меткой базы.
+    Marked,
+    /// А этот не станет.
+    Unmarked(Marking),
+}
+
+/// Станет ли сундук меткой базы. От неё считают, какие постройки база: туда и идёт налёт теней.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Marking {
+    Ready,
+    /// Уже она.
+    Here,
+    /// Лагерь и так метка, пока другой нет.
+    Camp,
+    /// Запас соседа по миру тени не трогают.
+    Neighbor,
+    Foreign,
+}
+
+impl Marking {
+    /// Подпись кнопки.
+    pub const fn words(self) -> &'static str {
+        match self {
+            Self::Ready => "Сделать меткой базы",
+            Self::Here => "Это метка базы",
+            Self::Camp => "Сундук лагеря меткой не становится",
+            Self::Neighbor => "Сундук соседа меткой не становится",
+            Self::Foreign => "Чужой — метку ставит хозяин",
+        }
+    }
+
+    /// То же коротко: для кнопки, куда вся подпись не входит.
+    pub const fn brief(self) -> &'static str {
+        match self {
+            Self::Ready => "Метка базы",
+            Self::Here => "Это метка",
+            Self::Camp | Self::Neighbor => "Меткой не станет",
+            Self::Foreign => "Метку ставит хозяин",
+        }
+    }
 }
 
 /// Что команда знает по записи мира: чертежи, помощь деревне и порода для «Расколдунчика».
@@ -467,13 +507,8 @@ impl GameWorld {
         }
         // Прокат забирает все копии и закрывает срок.
         *stack = Stack::EMPTY;
-        self.bag.remove(item, self.bag.count_of(item));
         let gear = item.ski_gear().unwrap_or(item);
-        let hero = self.rest.get_mut("player");
-        if let Some(Variant::Array(terms)) = hero.and_then(|hero| hero.get_mut("rent")) {
-            let of = |term: &Variant| term.as_array()?.first()?.as_int();
-            terms.retain(|term| of(term) != Some(gear.0.into()));
-        }
+        self.return_gear(gear);
         Some(Notice::Returned(gear))
     }
 
@@ -535,6 +570,37 @@ impl GameWorld {
         let chest = self.buildings[i].chest.as_mut()?;
         chest.locked = !chest.locked;
         Some(Notice::Lock(chest.locked))
+    }
+
+    /// Станет ли меткой базы открытый сундук. У ящиков заказа и червя такой кнопки нет.
+    pub fn marking(&self) -> Option<Marking> {
+        let building = &self.buildings[self.opened()?];
+        let chest = building.chest.as_ref()?;
+        if building.kind != Kind::Chest {
+            return None;
+        }
+        Some(if self.marked_chest() == Some(building.cell) {
+            Marking::Here
+        } else if Some(building.cell) == self.camp_chest() {
+            Marking::Camp
+        } else if self.is_neighbors(building) {
+            Marking::Neighbor
+        } else if chest.owner.unwrap_or(0) != 0 {
+            Marking::Foreign
+        } else {
+            Marking::Ready
+        })
+    }
+
+    /// Сделать открытый сундук меткой базы.
+    pub fn mark_base(&mut self) -> Option<Notice> {
+        let marking = self.marking()?;
+        if marking != Marking::Ready {
+            return Some(Notice::Unmarked(marking));
+        }
+        let cell = self.buildings[self.opened()?].cell;
+        self.move_mark(cell);
+        Some(Notice::Marked)
     }
 }
 

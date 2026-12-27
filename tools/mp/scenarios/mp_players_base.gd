@@ -124,6 +124,11 @@ func _cats_near(x: int, g: int) -> bool:
 ## падал на «ровная площадка есть» или ошибкой на World.machines[c]. Первый столбец в 40–120 клетках
 ## от маяка, где рядом нет воды, лавы и построек: 11 столбцов на высоте его земли, небо над ними,
 ## земля под ними. На сидах CI ровное место находится и так — сюда не доходит.
+## World.surface о насыпи не знает (там прежняя трава), поэтому высоту помним сами (_pads): surface_stand
+## ставил героя клиента под площадку (сид 2026, mp_team_ghost).
+var _pads: Dictionary = {}
+
+
 func _make_flat() -> Vector2i:
 	var bx: int = World.beacon_cell.x
 	for dx in range(40, 120, 4):
@@ -135,6 +140,7 @@ func _make_flat() -> Vector2i:
 			if g > World.SEA_LEVEL - 2 or not _clear_around(x, g) or _cats_near(x, g):
 				continue
 			for cc in range(x - 3, x + 8):
+				_pads[cc] = g
 				for y in range(g - 10, g):
 					World.set_tile(cc, y, IDs.T.AIR)
 				for y in range(g, g + 4):
@@ -181,7 +187,7 @@ func walk_to(x: float, near: float = 5.0) -> bool:
 func surface_stand(x: int) -> Vector2:
 	for dx in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
 		var cx: int = clampi(x + int(dx), 2, World.W - 3)
-		var p: Vector2 = Vector2(float(cx * World.TILE) + 8.0, float(World.surface[cx] * World.TILE) - 11.0)
+		var p: Vector2 = Vector2(float(cx * World.TILE) + 8.0, float(int(_pads.get(cx, World.surface[cx])) * World.TILE) - 11.0)
 		if not World.rect_solid(Rect2(p - Player.SIZE * 0.5, Player.SIZE)):
 			return p
 	return World.spawn_point

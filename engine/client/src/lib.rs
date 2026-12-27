@@ -146,9 +146,13 @@ pub struct App {
     /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
     profile: Profile,
+    rental_limit: Option<i32>,
+    rental_minutes: i32,
     voice: Voice,
-    /// Остаток в игре и на навыки. На рукотворной карте это разные кошельки.
+    /// Последний замеченный остаток в игре и на навыки. У карты это разные кошельки.
     fish: (Option<i64>, Option<i64>),
+    /// Не удалось записать новый остаток. Повторяем при следующем изменении и при записи мира.
+    purse_pending: bool,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     /// Мир, открытый с карты атласа.
@@ -214,11 +218,14 @@ impl App {
             marks: atlas::marks::Card::Hidden,
             workshop: None,
             profile: worlds::profile(&worlds, None),
+            rental_limit: None,
+            rental_minutes: mur_glitch_core::catalog::balance::RENT_MINUTES,
             worlds,
             saves: None,
             own: Vec::new(),
             voice: Voice::default(),
             fish: (None, None),
+            purse_pending: false,
             pending_colors: None,
             scene: None,
             file: PathBuf::new(),
@@ -251,6 +258,15 @@ impl App {
             saves: Some(folder),
             ..self
         }
+    }
+
+    /// Правила на один запуск. Без флагов число домиков берём из профиля.
+    pub fn with_rentals(mut self, limit: Option<i32>, minutes: Option<i32>) -> Self {
+        self.rental_limit = limit;
+        if let Some(value) = minutes {
+            self.rental_minutes = value;
+        }
+        self
     }
 
     /// Играть на этом устройстве, а не на том, что обычно для этой системы.
@@ -393,7 +409,18 @@ impl App {
                 scene.wake_home();
                 scene.store_view();
                 let purse = &scene.world().purse;
+                let balance = (purse.fish, purse.skill_fish());
                 let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
+                // Снятый памятник и расписку о возврате нельзя сохранять,
+                // пока кошелёк на диске не получил рыбки. Для отливки — так же.
+                if self.purse_pending || self.fish != balance {
+                    if let Err(error) = wallet {
+                        self.purse_pending = true;
+                        return Err(error);
+                    }
+                    self.purse_pending = false;
+                    self.fish = balance;
+                }
                 // Даже после F5 в другом окне могут продолжить играть с того же места.
                 let replaced = scene
                     .map_start
@@ -422,7 +449,7 @@ impl App {
                 }
                 scene.editor_saved();
                 self.leaving = false;
-                // Даже если кошелёк не записался, сам мир уже нужно оставить.
+                // После успешной записи мира проба становится отдельной картой.
                 if let Some(start) = &mut scene.map_start {
                     start.trial = false;
                     start.last_write = worlds::MapFile::new(&self.file, bytes);
@@ -454,7 +481,8 @@ impl App {
             return;
         }
         self.fish = balance;
-        if worlds::write_purse(&self.worlds, &self.profile, purse).is_err() {
+        self.purse_pending = worlds::write_purse(&self.worlds, &self.profile, purse).is_err();
+        if self.purse_pending {
             scene.say("Кошелёк не записался");
         }
     }
@@ -537,12 +565,17 @@ impl App {
         self.leaving = false;
         world.unix = worlds::unix_now();
         world.sower = worlds::sower(&self.profile);
+        world.set_rental_rules(
+            self.rental_limit.unwrap_or(self.profile.rentals),
+            self.rental_minutes,
+        );
         (world.book, world.album) = (self.profile.book, self.profile.album);
         self.voice.set_level(self.profile.sound);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
         self.fish = (world.purse.fish, world.purse.skill_fish());
+        self.purse_pending = false;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);

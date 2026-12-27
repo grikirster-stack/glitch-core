@@ -95,6 +95,8 @@ impl Notice {
             Self::Lock(false) => {
                 "Замочек снят: хозяйство снова берёт из сундука и кладёт в него".into()
             }
+            Self::Marked => "Метка базы перенесена на этот сундук.".into(),
+            Self::Unmarked(marking) => marking.words().into(),
         }
     }
 }

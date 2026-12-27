@@ -29,7 +29,8 @@ func run_host() -> void:
 	smith.global_position = smith.home + Vector2(-64.0, 0.0)
 	var q: Dictionary = Village.quest(SMITH, 0)
 	p0.inv.add(int(q["item"]), int(q["need"]))
-	var stand: Vector2 = surface_stand(World.world_to_cell(smith.home).x + 1)
+	# Рядом с домом Рыжика, а не на траве под ним: Мурград бывает и в небе (сид 5150).
+	var stand: Vector2 = smith.home + Vector2(World.TILE, 0.0)
 	ok("клиент 0 у Рыжика", await teleport_proxy(p0, stand, 6.0),
 			"%.0f px" % p0.global_position.distance_to(stand))
 	await barrier("ready")

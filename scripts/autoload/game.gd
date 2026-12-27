@@ -1690,7 +1690,9 @@ func neighbour_talk(p) -> String:
 			neighbour_state = YardNeighbour.St.DONE
 			give_fish(p, Balance.NEIGHBOUR_FISH, "neighbour_" + fish_run, 1, "neighbour")
 			return Tr.pack(YardNeighbour.THANKS, [YardNeighbour.way_pack()])
-	var tips: Array = YardNeighbour.TIPS
+	var tips: Array = YardNeighbour.TIPS.duplicate()
+	if is_instance_valid(star_echo) and star_echo.waits():
+		tips.append(YardNeighbour.TIP_GLINT)
 	var i: int = _neighbour_tip % (tips.size() + 1)
 	_neighbour_tip += 1
 	if i == tips.size():

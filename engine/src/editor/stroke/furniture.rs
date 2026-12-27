@@ -191,10 +191,12 @@ fn turn_denial(kind: Machine, why: Denial) -> &'static str {
 fn denial(kind: Machine, why: Denial) -> &'static str {
     match why {
         Denial::Busy => "Занято",
+        Denial::RentalLimit(cap) => crate::world::rental_limit_words(cap),
         Denial::Wet => "В воде и в лаве постройка не стоит: нужна сухая клетка.",
         Denial::Soil => "Росток света сажают на траву или землю",
         Denial::Cramped => match kind {
             Machine::Goal => "Воротам нужно место: клетка и ещё две над ней — пустые",
+            Machine::Statue => "Памятнику нужно место: клетка и ещё три над ней — пустые",
             Machine::Hoop => {
                 "Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно"
             }

@@ -44,14 +44,17 @@ mod plight;
 mod power;
 mod purse;
 mod quests;
+mod raid;
 mod rainbow;
 mod refit;
 mod registry;
+mod rental;
 mod roof;
 pub mod save;
 mod shops;
 mod ski;
 mod star;
+mod statue;
 mod terminal;
 mod threat;
 mod touch;
@@ -61,7 +64,7 @@ pub mod work;
 
 pub use aim::{Aim, Goal};
 pub use away::{Blooms, Homecoming, News};
-pub use bag::{ChestPeek, Notice, Side, Slot};
+pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
@@ -95,11 +98,14 @@ pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
+pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
+pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
+pub use statue::{Statue, StatueReply};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{
@@ -285,6 +291,8 @@ pub struct GameWorld {
     /// Что помнит табло курорта и какие рекорды поставлены на последнем шаге.
     pub records: Records,
     pub bests: Vec<Best>,
+    /// Сроки выданного снаряжения и правила проката.
+    rentals: rental::Rentals,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Отличает новую постройку от снятой на прогулке в той же клетке.
@@ -361,6 +369,8 @@ pub struct GameWorld {
     flock: Flock,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
+    /// Налёт на базу и её метка.
+    pub raid: Raid,
     /// Что случилось с тенями на последнем шаге.
     pub omens: Vec<Omen>,
     threat: Threat,
@@ -381,6 +391,8 @@ pub struct GameWorld {
     chopped: i64,
     /// Кто сажает.
     pub sower: Sower,
+    /// Вид котика для отливки и переодевания его памятников.
+    pub statue_look: u16,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -568,6 +580,7 @@ impl GameWorld {
         }
         let hero = rest.get("player").unwrap_or(&Variant::Nil);
         world.gifts = Gifts::read(hero);
+        world.rentals = rental::Rentals::read(hero);
         world.traits = Traits {
             auto_step: player.auto_step,
             ..Traits::of(player.skills, world.gifts.worn)
@@ -656,6 +669,7 @@ impl GameWorld {
             chopping: None,
             chopped: 0,
             sower: Sower::default(),
+            statue_look: 0x0240,
             tended: None,
             ores: Ores::default(),
             regrowth: None,
@@ -669,6 +683,7 @@ impl GameWorld {
             birds: Vec::new(),
             flock: Flock::default(),
             night: Night::new(chance),
+            raid: Raid::default(),
             omens: Vec::new(),
             threat: Threat::new(chance),
             distracted: false,
@@ -708,6 +723,7 @@ impl GameWorld {
             lift: None,
             records: Records::default(),
             bests: Vec::new(),
+            rentals: rental::Rentals::default(),
             voyage: Voyage::new(land.biome),
             diary: Diary::default(),
             focus: Focus::default(),

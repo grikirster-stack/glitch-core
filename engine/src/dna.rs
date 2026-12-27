@@ -4,7 +4,7 @@
 mod appearance;
 
 pub use appearance::{
-    bark, bloom, bloom_density, color, crown_scale, holes, leaf, lean_px, petals,
+    bark, bloom, bloom_density, color, crown_scale, holes, leaf, lean_px, petals, PALETTE,
 };
 
 use crate::{hash, math::round, rng::Rng};

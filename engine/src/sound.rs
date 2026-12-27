@@ -138,17 +138,23 @@ impl Sound {
         self == Self::VentHum
     }
 
+    /// Звук — нота мяу-пианино. Промежуток у каждой высоты свой, и аккорд звучит весь.
+    pub fn is_tuned(self) -> bool {
+        self == Self::CatMeow
+    }
+
     /// Раньше чем через столько миллисекунд звук не повторяют: стая теней не забивает голоса.
+    /// У мяу это короче такта логики: пианино с задержкой в один такт поют все.
     pub fn gap(self) -> u64 {
         match self {
             Self::DoppelWhisper => 1500,
-            Self::CatMeow | Self::GondolaBell => 400,
+            Self::GondolaBell => 400,
             Self::TrexRoar | Self::MixSneeze => 250,
             Self::Fuse => 200,
             Self::AtomRumble => 140,
             Self::Swarm => 120,
             Self::SkiSwish => 110,
-            Self::FireworkPop | Self::KnockDing | Self::LavaHiss => 90,
+            Self::CatMeow | Self::FireworkPop | Self::KnockDing | Self::LavaHiss => 90,
             Self::Boing => 70,
             Self::Blast => 60,
             _ => 0,

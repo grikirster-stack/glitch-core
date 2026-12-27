@@ -80,6 +80,11 @@ impl Ear {
         self.warned.push(hum);
     }
 
+    /// Тень, которая ждала своей очереди на этом месте, уже не выйдет.
+    pub(super) fn hush(&mut self, place: usize) {
+        self.warned.remove(place);
+    }
+
     /// Замолчать вентиляциям, откуда тени уже вышли. Ждут ещё `left`, и выходят они по очереди.
     pub(super) fn quiet(&mut self, left: usize) {
         let gone = self.warned.len() - left;
@@ -433,6 +438,7 @@ impl Notice {
             Self::Returned(_) | Self::Lock(_) => (Sound::Pickup, -12.0),
             Self::Made(..) | Self::Given { .. } => (Sound::Craft, -6.0),
             Self::Shut | Self::Rented | Self::Sorted(None) | Self::Lack(_) => return None,
+            Self::Marked | Self::Unmarked(_) => return None,
         };
         Some(Cue {
             sound,

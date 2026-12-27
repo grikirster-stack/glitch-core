@@ -40,17 +40,10 @@ impl GameWorld {
         world.tires = self.tires;
         world.give_starter_items();
 
-        // Threat.reset оставляет счёт стай и ГСЧ. В остатке раздела мог лежать налёт.
+        // Threat.reset оставляет счёт стай и ГСЧ.
         world.night = world.night.forget();
         world.threat.spawned = 0;
-        let mut raid = Variant::Nil;
-        raid.set("raid_entrance", Variant::Vector2i([-1, -1]));
-        raid.set("raid_section", Variant::Vector2i([-1, -1]));
-        raid.set("raid_unit", Variant::Dictionary(Default::default()));
-        raid.set("last_raid_day", 0);
-        raid.set("raid_side", "");
-        raid.set("raid_section_t", 0.0);
-        world.rest.set("threat", raid);
+        world.raid.forget_night();
         Ok(world)
     }
 }

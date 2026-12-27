@@ -48,6 +48,10 @@ pub enum Deed {
     /// Погладить работника и узнать, чем он занят, положить рыбок в копилку, забрать их с почты. Такую
     /// постройку E тоже не разбирает: работник не съедет случайно.
     Visit,
+    /// Занять свободный прокат или взять снаряжение.
+    Rent,
+    /// Отлить следующую ступень или потереть нос фигуре.
+    Statue,
     /// Забрать волокно с грядки, панели с пресса.
     Collect,
     /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк, припас в печку.
@@ -113,6 +117,8 @@ pub enum Reply {
     Taken(Taken),
     /// Вид нужен даже после сбора: гриб с дерева и из грибницы — один предмет.
     Picked(PlantKind, Picked),
+    Rental(super::Rental),
+    Statue(usize, super::StatueReply),
     /// Могилка по её номеру в [`GameWorld::graves`]: прочли надпись, положили цветок, цветов
     /// уже не прибавить.
     Epitaph(usize),
@@ -292,7 +298,7 @@ impl GameWorld {
         })
     }
 
-    fn away(&self, Cell { x, y }: Cell) -> f64 {
+    pub(super) fn away(&self, Cell { x, y }: Cell) -> f64 {
         center((x, y)).distance_to(self.hero.position)
     }
 
@@ -315,6 +321,10 @@ impl GameWorld {
                 _,
             ) => Deed::Open,
             (kind, _) if is_waiting(kind) => Deed::Open,
+            (Kind::Statue, _) => Deed::Statue,
+            (Kind::SkiRental, _) => {
+                return (away < crate::catalog::balance::RENT_REACH).then_some(Deed::Rent)
+            }
             (_, Work::Place(_) | Work::Pail(_) | Work::Mail(_)) => Deed::Visit,
             (Kind::RainbowCore, _) => return (away < rainbow::REACH).then_some(Deed::Launch),
             (_, Work::SporeBed(bed)) if bed.tray > 0 => Deed::Collect,
@@ -413,6 +423,8 @@ impl GameWorld {
                 Deed::Door
                     | Deed::Open
                     | Deed::Visit
+                    | Deed::Rent
+                    | Deed::Statue
                     | Deed::Collect
                     | Deed::Load
                     | Deed::Use
@@ -536,6 +548,14 @@ impl GameWorld {
             (Deed::Visit, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| self.visit(i)).flatten();
+            }
+            (Deed::Rent, Some(i)) => {
+                key.used = true;
+                return fresh.then(|| Reply::Rental(self.rent(i)));
+            }
+            (Deed::Statue, Some(i)) => {
+                key.used = true;
+                return fresh.then(|| Reply::Statue(i, self.use_statue(i)));
             }
             (Deed::Open, Some(i)) => {
                 key.used = true;
