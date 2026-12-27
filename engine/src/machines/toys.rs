@@ -32,6 +32,9 @@ const STONE_HI: Rgba = Rgba::opaque(0xB9B5C4);
 const GOLD: Rgba = Rgba::opaque(0xE0A020);
 const GOLD_D: Rgba = Rgba::opaque(0x8A5A10);
 
+/// Табличка с отсчётом над горящим зарядом.
+pub(super) const COUNTDOWN: Rect = Rect::new(-5., -25., 10., 14.);
+
 fn lerp(from: f64, to: f64, share: f64) -> f64 {
     from + (to - from) * share
 }
@@ -276,7 +279,8 @@ impl Pen<'_> {
         self.fuse(-4, fuse.map(|left| (left, left / BOMB_FUSE)));
     }
 
-    /// Фитиль от точки `(0, y)`. У горящего — секунды до взрыва и доля остатка.
+    /// Фитиль от точки `(0, y)`. У горящего — секунды до взрыва, они на табличке [`COUNTDOWN`], и доля
+    /// остатка.
     fn fuse(&mut self, y: i8, burning: Option<(f64, f64)>) {
         const CORD: [(i8, i8); 5] = [(0, -1), (0, -2), (1, -3), (2, -4), (3, -4)];
         const SPARK: Rgba = Rgba::opaque(0xFFD23F);
@@ -301,7 +305,7 @@ impl Pen<'_> {
             (SPARK_HI, [x - 1, y - 1, 1, 1]),
         ]);
         // Отсчёт крупно на тёмной табличке.
-        self.part([-5, -25, 10, 14], SOOT.alpha(0.85));
+        self.canvas.rect(COUNTDOWN, SOOT.alpha(0.85));
         let digit = up(seconds).clamp(0, 9) as usize;
         self.digit(
             &super::logic::DIGITS[digit],

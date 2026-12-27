@@ -25,7 +25,7 @@ use ski::Rider;
 
 use crate::body::{cell_of, overlap, Space, Walker, TILE};
 use crate::catalog::{balance::*, Item, Tile};
-use crate::math::{move_toward, round, sqrt, Vec2};
+use crate::math::{floor, move_toward, round, sqrt, Vec2};
 use crate::state::State;
 
 /// Коробка тела. Середина коробки — положение героя.
@@ -50,6 +50,8 @@ const JUMP_BUFFER: f64 = 0.12;
 /// Сколько после удара герой не слушается.
 const HIT_STUN: f64 = 0.12;
 const HIT_INVULN: f64 = 0.6;
+/// Столько секунд после взрыва котик летит сам: ни трение, ни руль назад его не гасят.
+const BLAST_FLY: f64 = 0.3;
 /// Столько секунд неуязвим тот, кто проснулся дома после гибели.
 const HOME_INVULN: f64 = 2.;
 /// Дальше стольких пикселей за шаг герой не падал, а переместился.
@@ -200,6 +202,9 @@ pub struct Feats {
     pub launched: bool,
     /// Сел на склон по ходу и не ушибся, хотя упал с такой высоты, клетки.
     pub eased: Option<i32>,
+    /// Его подбросил взрыв, а потом волна опустила мягко с такой высоты.
+    pub tossed: bool,
+    pub cushioned: Option<i32>,
     /// Прыжок лыжника кончился: сколько клеток он пролетел и разбился ли.
     pub leapt: Option<(f64, bool)>,
     /// Заезд кончился: лучшая скорость, пиксели в секунду.
@@ -286,6 +291,8 @@ pub struct Hero {
     wall_fly: f64,
     wall_side: i32,
     wall_pause: f64,
+    /// Столько секунд после взрыва он садится мягко с любой высоты.
+    cushion: f64,
     /// Высота, с которой герой падает камнем.
     fall_from: Option<f64>,
     drown: f64,
@@ -339,6 +346,7 @@ impl Hero {
             wall_fly: 0.,
             wall_side: 0,
             wall_pause: 0.,
+            cushion: 0.,
             fall_from: None,
             drown: 0.,
             // Лава обжигает сразу, как в неё ступил.
@@ -396,6 +404,7 @@ impl Hero {
         }
         for timer in [
             &mut self.invuln,
+            &mut self.cushion,
             &mut self.stun,
             &mut self.claws,
             &mut self.pulse,
@@ -480,6 +489,37 @@ impl Hero {
         self.velocity = self.velocity + push;
         self.hit(amount, cause);
         true
+    }
+
+    /// Взрыв в точке `at` достаёт на `reach` пикселей: ближе котик садится мягко.
+    pub(crate) fn soften(&mut self, at: Vec2, reach: f64, seconds: f64) {
+        if !self.is_dead() && self.position.distance_to(at) <= reach {
+            self.cushion = seconds;
+        }
+    }
+
+    /// Та же волна подбрасывает вверх и прочь от взрыва, у самого центра сильнее. В полёте, в гондоле
+    /// и в гостях она не сбивает.
+    pub(crate) fn toss(&mut self, at: Vec2, reach: f64, power: f64) {
+        let holds = self.flying || self.ride.is_some() || self.indoors || self.nap.is_some();
+        let way = self.position - at;
+        let far = way.length();
+        if holds || self.is_dead() || far > reach {
+            return;
+        }
+        let away = if far > 1. {
+            way / far
+        } else {
+            Vec2::new(0., -1.)
+        };
+        let up = away.y().min(0.) * 0.6 - 0.8;
+        let share = 0.4 + 0.6 * (1. - far / reach);
+        let push = Vec2::new(away.x() * 0.8, up).normalized() * power * share;
+        self.velocity = self.velocity + push;
+        (self.on_ground, self.coyote) = (false, 0.);
+        self.wall_fly = BLAST_FLY;
+        self.wall_side = if away.x() > 0. { -1 } else { 1 };
+        self.feats.tossed = true;
     }
 
     /// Оказался в другом месте и стоит. Это не падение.
@@ -1009,6 +1049,12 @@ impl Hero {
         height: f64,
     ) {
         let tiles = f64::from(round(height / TILE));
+        if self.cushion > 0. {
+            if tiles > floor(traits.safe_fall).into() && self.invuln <= 0. {
+                self.feats.cushioned = Some(tiles as i32);
+            }
+            return;
+        }
         let layers = self.rubber_layers(space);
         let (safe, softness) = if layers > 0 {
             let soft = RUBBER_SAFE_TILES[layers - 1].max(traits.safe_fall);
