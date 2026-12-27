@@ -70,6 +70,8 @@ pub enum Command {
     Trade(Deal),
     /// Загадать желание на упавшую звезду.
     Wish,
+    /// Позвать друзей на перекличку или отозваться на неё.
+    RollCall,
     /// Кнопка полёта в мастерской.
     Fly(bool),
     /// Урок, сброс или ручная настройка в окне нейрона.
@@ -164,6 +166,10 @@ impl GameWorld {
             Command::TakeGift(perk) => Outcome::Gift(self.take_gift(perk)),
             Command::Trade(deal) => Outcome::Trade(self.make_deal(deal)),
             Command::Wish => Outcome::Is(self.wish()),
+            Command::RollCall => {
+                self.answer_roll_call();
+                Outcome::Done
+            }
             Command::Fly(on) => Outcome::Is(self.set_flying(on)),
             Command::Neuron { cell, op } => {
                 Outcome::Words(self.adjust_neuron(cell, op).unwrap_or_default())

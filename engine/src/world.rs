@@ -41,6 +41,7 @@ mod kitchen;
 mod lift;
 mod mates;
 mod murosaur;
+mod muster;
 mod neighbour;
 mod neuron;
 mod ninja;
@@ -374,12 +375,15 @@ pub struct GameWorld {
     lessons: Lessons,
     effort: Effort,
     covered: Covered,
+    answer: muster::Answer,
     /// Когда хроника впервые увидела его в игре с друзьями, по её часам.
     since: Option<f64>,
     /// Запись друга, с которой он пришёл: чего ядро в ней не знает, вернётся в файл как было.
     entry: Variant,
     /// Сколько раз он погиб в этой игре.
     deaths: i64,
+    /// Сколько секунд друзья ещё могут отозваться на перекличку.
+    pub roll_call: f64,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
     /// Поручения города.
@@ -869,9 +873,11 @@ impl GameWorld {
             lessons: Lessons::default(),
             effort: Effort::default(),
             covered: Covered::default(),
+            answer: Default::default(),
             since: None,
             entry: Variant::Nil,
             deaths: 0,
+            roll_call: 0.0,
             blooms: 0,
             rainbow: Rainbow::default(),
             city: CityHall::default(),
@@ -985,6 +991,7 @@ impl GameWorld {
         self.share_turn();
         self.move_things(lying, sacks, editing);
         self.move_foes(flying);
+        self.mind_friends(inputs);
         self.live(editing);
         self.wait_home();
     }

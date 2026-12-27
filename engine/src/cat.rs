@@ -23,8 +23,9 @@ pub(crate) const PINK: Rgba = Rgba::opaque(0xFFAEC9);
 const BELL: Rgba = Rgba::opaque(0xE3B341);
 pub(crate) const HURT: Rgba = Rgba::rgb(1.0, 0.74, 0.64);
 const HURT_LINE: Rgba = Rgba::rgb(1.0, 0.35, 0.32);
-/// Глаза двойника.
+/// Глаза двойника и огонёк того, кто на перекличке молчит.
 const DANGER: Rgba = Rgba::opaque(0xF0306A);
+const ANSWERED: Rgba = Rgba::opaque(0x5CF08C);
 const ANTENNA_TIP: Rgba = Rgba::opaque(0x7AD85A);
 const ANTENNA_OFF: Rgba = Rgba::rgb(0.22, 0.18, 0.20);
 
@@ -551,6 +552,16 @@ pub(crate) fn eyes(pose: &Pose) -> [Rect; 2] {
         x: if left { -eye.right() } else { eye.x },
         ..eye
     })
+}
+
+/// Огонёк переклички на макушке, чуть за её серединой: зелёный — отозвался, красный — молчит
+/// (`Avatar.draw_rollcall`).
+pub(crate) fn draw_lamp(canvas: &mut Canvas, pose: &Pose, answered: bool) {
+    let color = if answered { ANSWERED } else { DANGER };
+    let back = if pose.facing < 0 { 0. } else { -2. };
+    let lamp = Rect::new(back, Layout::new(pose).head - 2., 2., 2.);
+    canvas.rect(lamp.grow(1.), color.alpha(0.28));
+    canvas.rect(lamp, color);
 }
 
 /// Рисует котика вокруг начала координат, лапками на высоте 11.
