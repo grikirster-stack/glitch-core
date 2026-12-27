@@ -10286,15 +10286,15 @@ msgid "Котик-ниндзя вспомнил своё имя! %s"
 msgstr "O gatinho ninja lembrou o próprio nome! %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
 msgstr "Gatinho ninja: “Miau, obrigado! Lembrei meu nome!”"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
 msgstr "Gatinho ninja: “Miau, obrigado! Lembrei meu nome!” %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
 msgstr "Gatinho ninja: “Miau, obrigado! Lembrei meu nome!” A cesta e o carrinho apareceram nas receitas: ponha um — e o próximo gatinho fica para trabalhar."
 
 #: scripts/entities/ninja_cat.gd

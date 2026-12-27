@@ -10278,15 +10278,15 @@ msgid "Котик-ниндзя вспомнил своё имя! %s"
 msgstr "Kucing ninja ingat namanya! %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!»"
 msgstr "Kucing ninja: “Meong, terima kasih! Aku ingat namaku!”"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» %s"
 msgstr "Kucing ninja: “Meong, terima kasih! Aku ingat namaku!” %s"
 
 #: scripts/entities/ninja_cat.gd
-msgid "Котик-ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
+msgid "Ниндзя: «Мяу, спасибо! Я вспомнил своё имя!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
 msgstr "Kucing ninja: “Meong, terima kasih! Aku ingat namaku!” Keranjang dan gerobak muncul di resep: pasang satu, dan kucing berikutnya akan tinggal untuk bekerja."
 
 #: scripts/entities/ninja_cat.gd
