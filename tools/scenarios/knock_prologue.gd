@@ -435,6 +435,14 @@ func _to_the_flower() -> void:
 	ok("не в один ряд — «Переставь горелку»", _step_text() == "Переставь горелку", _step_text())
 	Game.light_blooms = 1
 	ok("первый цветок раскрылся — о ростке карточка молчит", _step_text() == "Спроси, кто стучит", _step_text())
+	var pages: Array = Tech.read_chapters.duplicate()
+	for land in SevenLetters.WHO_KNOCKS:
+		for part in SevenLetters.PARTS:
+			Tech.read_chapters.append(SevenLetters.page(SevenLetters.index_of(land), part))
+		var known: String = _step_text()
+		Tech.read_chapters = pages.duplicate()
+		ok("письмо сказало, кто стучит, — к Бабушке больше не зовём: %s" % Biomes.name_of(land), known == ""
+				and _step_text() == "Спроси, кто стучит", "«%s», потом «%s»" % [known, _step_text()])
 	remove_machine(askew.cell)
 	remove_machine(spot)
 	# Раз в день: минута вышла, а шаг не сделан — до завтра не зовём.
