@@ -13,11 +13,11 @@ use crate::{
     body::{cell_of, center},
     catalog::{
         balance::{
-            BLACK_BOX_CHANCE, BURROWER_DROP_IRON, CLAW_CD, CLAW_DMG, GRATE_BREAK_TIME, GRATE_HP,
-            GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL, LENS_RANGE_TILES, MAX_PHANTOMS,
-            PHANTOM_FISH, PHAROS_BLUE_SLOW, PHAROS_BLUE_STUN, PHAROS_LURE_PX, PHAROS_RANGE_TILES,
-            PHAROS_RED_DAMAGE, PHAROS_RED_PERIOD, SHADE_DROP_COAL, SWARM_DROP_COPPER,
-            TURRET_PRIORITY, TURRET_SCAN_PERIOD,
+            BIRD_SPLASH_COOLDOWN, BLACK_BOX_CHANCE, BURROWER_DROP_IRON, CLAW_CD, CLAW_DMG,
+            GRATE_BREAK_TIME, GRATE_HP, GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL,
+            LENS_RANGE_TILES, MAX_PHANTOMS, PHANTOM_FISH, PHAROS_BLUE_SLOW, PHAROS_BLUE_STUN,
+            PHAROS_LURE_PX, PHAROS_RANGE_TILES, PHAROS_RED_DAMAGE, PHAROS_RED_PERIOD,
+            SHADE_DROP_COAL, SWARM_DROP_COPPER, TURRET_PRIORITY, TURRET_SCAN_PERIOD,
         },
         Item, Machine as Kind, Tile,
     },
@@ -223,8 +223,9 @@ fn apart(pack: &mut [Phantom], i: usize) -> (&mut Phantom, Others<'_>) {
 
 impl GameWorld {
     /// Ход теней, ниндзя и первых `flying` звёздочек: в кадре Godot это физика, она идёт сразу
-    /// после котика и вещей. Красные маяки стреляют последними.
-    pub(super) fn move_foes(&mut self, flying: usize) {
+    /// после котика и вещей. Капли и кляксы (`splashing` — они были и до этого шага) идут за ними,
+    /// красные маяки стреляют последними.
+    pub(super) fn move_foes(&mut self, flying: usize, splashing: bool) {
         self.threat.steps += 1;
         let mut pack = core::mem::take(&mut self.phantoms);
         for i in 0..pack.len() {
@@ -238,6 +239,9 @@ impl GameWorld {
         self.move_ninjas();
         self.move_stars(flying);
         self.move_cat();
+        if splashing {
+            self.move_splash();
+        }
         let mut pack = core::mem::take(&mut self.phantoms);
         self.fire_red(&mut pack);
         pack.retain(|phantom| phantom.alive);
@@ -678,8 +682,11 @@ impl GameWorld {
         busy
     }
 
-    /// Насколько заряжен импульс: 1 — готов.
+    /// Насколько заряжен импульс, а у птички — «Плюх»: 1 — готов.
     pub fn charge(&self) -> f64 {
+        if self.hero.is_bird() {
+            return 1.0 - self.hero.reload / BIRD_SPLASH_COOLDOWN;
+        }
         1.0 - self.hero.pulse / (PULSE_PERIOD * self.traits.pulse)
     }
 

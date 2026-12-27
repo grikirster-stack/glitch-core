@@ -56,6 +56,8 @@ pub enum Denial {
     Foreign,
     /// За этой постройкой стоит система, которой в ядре ещё нет.
     Unready,
+    /// На лампе клякса. Сначала её отмывают.
+    Soiled,
     /// Семечко здесь не прорастёт.
     Barren(Barren),
     /// Дерево держит лиану, его не рубят.
@@ -258,6 +260,8 @@ impl GameWorld {
             return Err(Denial::Shared);
         } else if self.is_strangers(i) {
             return Err(Denial::Foreign);
+        } else if self.is_lamp_soiled(building.cell) {
+            return Err(Denial::Soiled);
         }
         Ok(item)
     }

@@ -54,7 +54,7 @@ pub struct Drop {
     /// Клетка, в которую вещь воткнулась. Она торчит недолго и сама к герою не летит, а без
     /// клетки падает и лежит, как все.
     pub pin: Option<(i32, i32)>,
-    /// Номер вещи, которую бросила постройка. У остальных 0.
+    /// Которой по счёту появилась в этом мире.
     number: u32,
     /// Сколько секунд вещь уже летит к герою.
     pull: Option<f64>,
@@ -79,8 +79,8 @@ pub struct Drops {
     /// События последнего шага.
     pub events: Vec<Event>,
     rng: Rng,
-    /// Сколько вещей уже бросили постройки.
-    launched: u32,
+    /// Сколько вещей уже появилось.
+    born: u32,
 }
 
 impl Drops {
@@ -89,7 +89,7 @@ impl Drops {
             list: Vec::new(),
             events: Vec::new(),
             rng: Rng::new(seed),
-            launched: 0,
+            born: 0,
         }
     }
 
@@ -97,10 +97,23 @@ impl Drops {
     /// кладите после step — двигаться оно начнёт на следующем.
     pub fn toss(&mut self, stack: Stack, at: Vec2) {
         let velocity = self.leap();
-        self.list.push(Drop {
+        self.push(Drop {
             velocity,
             ..Drop::new(stack, at)
         });
+    }
+
+    /// Кладёт вещь в мир и возвращает её номер для [`Drops::find`].
+    fn push(&mut self, mut drop: Drop) -> u32 {
+        self.enroll(&mut drop);
+        self.list.push(drop);
+        drop.number
+    }
+
+    /// Даёт номер вещи, которую мир держит не в этом списке, например мешку.
+    pub(crate) fn enroll(&mut self, drop: &mut Drop) {
+        self.born += 1;
+        drop.number = self.born;
     }
 
     /// Скорость, с которой подпрыгивает новая вещь.
@@ -124,7 +137,7 @@ impl Drops {
     /// Герой бросает вещь вперёд, дальше, чем она притягивается: другу, а не себе.
     pub fn throw(&mut self, hero: &Hero, stack: Stack) {
         let (forward, up) = DROP_THROW;
-        self.list.push(Drop {
+        self.push(Drop {
             velocity: Vec2 {
                 x: hero.facing as f32 * forward,
                 y: up,
@@ -137,14 +150,11 @@ impl Drops {
 
     /// Постройка бросает вещь с такой скоростью. Возвращает номер для [`Drops::find`].
     pub(crate) fn launch(&mut self, stack: Stack, at: Vec2, velocity: Vec2) -> u32 {
-        self.launched += 1;
-        self.list.push(Drop {
+        self.push(Drop {
             velocity,
             delay: LAUNCHED,
-            number: self.launched,
             ..Drop::new(stack, at)
-        });
-        self.launched
+        })
     }
 
     /// Звёздочка воткнулась в клетку. Торчит их немного: лишняя, самая старая, рассыпается.
@@ -155,7 +165,7 @@ impl Drops {
             let oldest = self.list.remove(oldest.expect("звёздочка торчит"));
             self.events.push(Event::Crumbled(oldest.position));
         }
-        self.list.push(Drop {
+        self.push(Drop {
             delay: PINNED,
             pin: Some(cell),
             ..Drop::new(stack, at)
@@ -175,11 +185,13 @@ impl Drops {
     }
 
     /// Возвращает вещь из сохранения. Лежащая сразу складывается с такой же рядом.
-    pub fn restore(&mut self, drop: Drop) {
-        self.list.push(drop);
+    pub fn restore(&mut self, drop: Drop) -> u32 {
+        let number = self.push(drop);
         if drop.grounded {
-            self.settle(self.list.len() - 1, drop);
+            let last = self.list.len() - 1;
+            self.settle(last, self.list[last]);
         }
+        number
     }
 
     /// Один шаг игры, после хода героя.
@@ -404,6 +416,10 @@ impl Drop {
             delay: FRESH,
             ..Self::default()
         }
+    }
+
+    pub(crate) fn number(&self) -> u32 {
+        self.number
     }
 
     /// Место без покачивания: так вещь пишется в сохранение.

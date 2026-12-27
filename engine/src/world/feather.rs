@@ -23,9 +23,12 @@ impl GameWorld {
         self.hear(Sound::Pickup, -6.0, 1.9);
     }
 
-    /// У птички вместо лап крылья. Кнопки, зажатые с самого взмаха, потом не считаются нажатыми
-    /// заново: второе перо само не взмахнёт.
+    /// У птички вместо лап крылья, зато на Q у неё «Плюх». Кнопки, зажатые с самого взмаха, потом не
+    /// считаются нажатыми заново: второе перо само не взмахнёт.
     pub(super) fn rest_paws(&mut self, input: Input) {
+        if input.pulse && !self.pulsing && self.hero.reload <= 0.0 && !input.busy {
+            self.drop_splash();
+        }
         self.paws.release();
         self.paws.hold(input.hands.place);
         self.key.wait(input.touch);

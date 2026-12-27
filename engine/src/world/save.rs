@@ -79,12 +79,22 @@ impl GameWorld {
         let buildings = self.buildings.iter().zip(self.beams.placed());
         tree.set(
             "machines",
-            list(buildings.map(|(b, placed)| b.save(placed, self.clock.day))),
+            list(buildings.map(|(building, placed)| {
+                let mut file = building.save(placed, self.clock.day);
+                file.set_or_drop("bird_splash", self.save_splash(building.cell));
+                file
+            })),
         );
         // Влившаяся в соседнюю кучку вещь ещё шаг числится в списке пустой.
         let items = self.drops.list.iter();
-        let items = items.filter(|drop| !drop.stack.is_empty()).map(save_drop);
-        tree.set("items", list(items.chain(self.loot.iter().map(Loot::save))));
+        let items = items.filter(|drop| !drop.stack.is_empty());
+        let items = items.map(|drop| (drop, save_drop(drop)));
+        let sacks = self.loot.iter().map(|loot| (&loot.drop, loot.save()));
+        let items = items.chain(sacks).map(|(drop, mut file)| {
+            file.set_or_drop("bird_splash", self.save_splash_on(drop.number()));
+            file
+        });
+        tree.set("items", list(items));
         let section = |key| self.rest.get(key).cloned().unwrap_or(Variant::Nil);
         tree.set("world", self.save_land(section("world")));
         tree.set("game", self.save_game(section("game")));

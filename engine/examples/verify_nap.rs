@@ -1,5 +1,5 @@
-//! Сверка рисунка котика со всем, что при нём, и ночных птиц с Godot по свежей выгрузке
-//! tools/nap_reference.gd.
+//! Сверка рисунка котика со всем, что при нём, ночных птиц и клякс «Плюха» с Godot по свежей
+//! выгрузке tools/nap_reference.gd.
 mod common;
 
 use common::Recording;
@@ -14,6 +14,7 @@ use mur_glitch_core::{
     nap::{self, Doze, Kit},
     props::Net,
     skis::{Ride, Stand},
+    splash::{draw_blob, Blot},
     terrain::Biome,
 };
 
@@ -93,10 +94,11 @@ fn main() {
         commands += recording.check(&canvas, (doze, stand, kit, look, drawing));
     }
     let birds = check_birds(&mut recording);
+    let blots = check_blots(&mut recording);
     recording.finish();
     println!(
         "Godot и Rust совпали. Котиков {count}, из них едут {rides}, с элитрами {flights}, птиц \
-         {birds}, команд рисования {commands}"
+         {birds}, клякс {blots}, команд рисования {commands}"
     );
 }
 
@@ -121,6 +123,34 @@ fn check_birds(recording: &mut Recording) -> u16 {
         canvas.clear();
         plumage.draw(&mut canvas, Vec2 { x, y }, &pose, zoom.into());
         recording.check(&canvas, (land, plumage, pose, zoom));
+    }
+    count
+}
+
+fn check_blots(recording: &mut Recording) -> u16 {
+    let count = recording.u16();
+    let mut canvas = Canvas::default();
+    for _ in 0..count {
+        let on_ground = recording.u8() == 0;
+        let number = recording.u16().into();
+        let [angle, size, age] = std::array::from_fn(|_| recording.f64());
+        let [drop, at, hit] = std::array::from_fn(|_| {
+            let [x, y] = std::array::from_fn(|_| recording.f32());
+            Vec2 { x, y }
+        });
+        let blot = Blot {
+            at,
+            angle,
+            size,
+            number,
+            age,
+            on_ground,
+            hit,
+        };
+        canvas.clear();
+        draw_blob(&mut canvas, drop);
+        blot.draw(&mut canvas);
+        recording.check(&canvas, blot);
     }
     count
 }

@@ -78,6 +78,7 @@ pub mod skis;
 pub mod sky;
 pub mod space;
 pub mod sparks;
+pub mod splash;
 pub mod street;
 pub mod telescope;
 mod tilt;

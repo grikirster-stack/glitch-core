@@ -9,6 +9,10 @@ pub(in crate::scene) const FEATHER: &str = "С птицы упало перо!";
 pub(in crate::scene) const ALBUM: &str =
     "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!";
 
+/// Клякса «Плюха» (`SignalLamp.SPLASH_HINT` и `Player._use_bucket`).
+pub(in crate::scene) const SOILED: &str = "Плюх на лампе — смой его водой из ведра";
+pub(in crate::scene) const RINSED: &str = "Вода смыла плюх!";
+
 /// Как взмахнуть пером, которое лежит в рюкзаке.
 pub(in crate::scene) fn how(touch: bool) -> &'static str {
     if touch {

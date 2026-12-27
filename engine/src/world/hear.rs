@@ -251,6 +251,10 @@ impl GameWorld {
                     }
                     continue;
                 }
+                Event::Rinsed { .. } => {
+                    self.hear(Sound::Place, -10.0, 0.85);
+                    continue;
+                }
                 Event::Used { item, .. } => self.catalog.item(item),
                 Event::Dropped { .. }
                 | Event::Foreign { .. }

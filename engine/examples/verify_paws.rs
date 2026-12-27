@@ -224,6 +224,7 @@ fn main() {
                 turns: &|_, _| false,
                 guarded: &guarded,
                 vent: &vent,
+                soiled: &|_, _| false,
             };
             let dt = 1. / 60.;
             let start = Instant::now();
@@ -266,9 +267,10 @@ fn main() {
                         place => format!("{place:?}"),
                     },
                     Event::Stripped { .. } => "обшивка снята".into(),
-                    Event::Foreign { .. } | Event::Turned { .. } | Event::Clicked { .. } => {
-                        panic!("Лапы не применяют {event:?}")
-                    }
+                    Event::Foreign { .. }
+                    | Event::Turned { .. }
+                    | Event::Clicked { .. }
+                    | Event::Rinsed { .. } => panic!("Лапы не применяют {event:?}"),
                     Event::Refused { why, .. } => {
                         if why == Refusal::Blocked {
                             blocked = true;

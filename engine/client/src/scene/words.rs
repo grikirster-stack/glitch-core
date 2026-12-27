@@ -109,6 +109,7 @@ pub(super) fn denial(why: Denial) -> &'static str {
         Denial::Shared => "Доска порта общая, её не забрать",
         Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Unready => "Эта постройка пока не работает",
+        Denial::Soiled => birds::SOILED,
         Denial::Barren(why) => barren(why),
         Denial::Anchor => "Дерево держит лиану, его не рубят",
         Denial::Fixed(PlantKind::Cow) => "Коровку не обижают: подои её",

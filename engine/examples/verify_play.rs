@@ -585,6 +585,6 @@ fn kind(event: &Event, denied: bool) -> Option<usize> {
         Event::Refused { .. } => 4,
         Event::Foreign { .. } => 5,
         Event::Turned { .. } => 6,
-        Event::Stripped { .. } | Event::Clicked { .. } => return None,
+        Event::Stripped { .. } | Event::Clicked { .. } | Event::Rinsed { .. } => return None,
     })
 }

@@ -280,7 +280,8 @@ impl Scene {
             }
             Device::Keys | Device::Gamepad => {
                 let turn = words::turn(&self.world, building.cell).map(str::to_owned);
-                let take = (!building.permanent).then(|| "X - забрать".to_owned());
+                let stays = building.permanent || self.world.is_lamp_soiled(building.cell);
+                let take = (!stays).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
             }
         };
@@ -417,6 +418,7 @@ impl Scene {
         for event in &world.paws.events {
             let words = match *event {
                 paws::Event::Refused { why, .. } => Some(words::refusal(why)),
+                paws::Event::Rinsed { .. } => Some(words::birds::RINSED),
                 paws::Event::Foreign { item, .. } if item == Item::LIGHT_BUD => {
                     Some("Посажено! Направь на росток луч")
                 }
@@ -640,9 +642,14 @@ impl Scene {
         let charged = part(self.world.charge(), 1.) as f32;
         let bar = Rect::new(x as f32, (y + 16) as f32, charged, 9.);
         canvas.fill(bar, CHARGE, (0, 0));
+        let pulse = if hero.is_bird() {
+            "плюх"
+        } else {
+            "импульс"
+        };
         let pulse = match self.device {
-            Device::Touch => "Импульс".to_owned(),
-            _ => self.labels().line("Q - импульс"),
+            Device::Touch => pulse.to_owned(),
+            _ => self.labels().line(&format!("Q - {pulse}")),
         };
         canvas.outlined(middle(&pulse), y + 17, &pulse, LINE);
         let mut low = y + 28;

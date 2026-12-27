@@ -70,6 +70,8 @@ var _launches := 0
 var _ride: Array = []
 ## Что игра в этом кадре сказала о ядре, по биту на каждое слово.
 var _sparkled := 0
+## Были ли капли и кляксы «Плюха» к началу кадра: новая капля полетит со следующего.
+var _splashing := false
 ## Сколько секунд живёт каждая комната.
 var _seconds := 24
 ## Следы на экране: радужный след кота и столб над ядром светят, и тени их видят. Здесь их нет.
@@ -450,6 +452,8 @@ func _whole_frame() -> Array:
 	before = before.filter(is_thing) + before.filter(is_sack)
 	var built: Array = _world.machines.values()
 	var stars := get_nodes_in_group("shuriken")
+	var splash := get_first_node_in_group("bird_splash_fx")
+	_splashing = splash != null and splash.is_physics_processing()
 	_world.cableway._physics_process(FRAME)
 	_hero._physics_process(FRAME)
 	_ride = _rides()
@@ -475,14 +479,16 @@ func _whole_frame() -> Array:
 	return fresh.filter(is_sack) + fresh.filter(is_thing) + _fallen(count)
 
 
-## Ход теней, птиц, ниндзя, звёздочек и радужного кота, а за ними красных маяков: у маяков приоритет
-## физики ниже.
+## Ход теней, птиц, ниндзя, звёздочек и радужного кота, потом капель и клякс, а за ними красных маяков: у
+## маяков приоритет физики ниже.
 func _haunt(stars: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
 	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("cat_mob") + stars \
 			+ get_nodes_in_group("rainbow_cat"):
 		foe._physics_process(FRAME)
+	if _splashing:
+		get_first_node_in_group("bird_splash_fx")._physics_process(FRAME)
 	for m: Node2D in _world.machines.values():
 		if m.kind == "Pharos":
 			m._physics_process(FRAME)
