@@ -247,16 +247,15 @@ def test(adb):
     press(300, y=120)
     time.sleep(1)
 
-    # Мастерская. На месте импульса теперь карандаш, палец перемещает только вид.
+    # Мастерская сразу открывается в обзоре. На прогулке обзор заменит импульс.
     back()
     leave()
     press(542)
     press(47, y=40)
     press(410, y=287)
-    workshop = press(320, y=166)
-    check(workshop.get("world") == 31337, "Не открылась мастерская")
-    view = pad("pulse")
-    check("view_x" in view, "Кнопка обзора не включила камеру")
+    view = press(320, y=166)
+    check(view.get("world") == 31337, "Не открылась мастерская")
+    check("view_x" in view and view["undo"] == 0, "Ожидается редактор без случайного мазка")
     hand = touch((view["hand_x"], view["hand_y"]))
     check(hand["tool"] == 4, "Не выбрана рука для перемещения камеры")
     moved = touch((360, 180), 450, (260, 180))

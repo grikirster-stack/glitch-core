@@ -429,6 +429,21 @@ impl Scene {
         p.palette.name(&self.world.catalog, brush)
     }
 
+    pub(super) fn draw_start_flag(&self, canvas: &mut Canvas, area @ [x, y, w, h]: Area) {
+        const START: u32 = 0xffd14d;
+        if x + w < 0 || y + h < 0 || x >= self.shape.size.0 || y >= self.shape.size.1 + 14 {
+            return;
+        }
+        let panel = &self.editor.as_ref().unwrap().panel;
+        icons::draw(canvas, self, &panel.icons, Brush::Start, area);
+        canvas.border(x - 1, y - 1, w + 2, h + 2, START);
+        let label = "Старт";
+        let width = text::width(label, 1);
+        let left = (x + w / 2 - width / 2).clamp(3, self.shape.size.0 - width - 4);
+        canvas.panel(left - 3, y - 15, width + 6, 12, hud::PLATE);
+        canvas.label(left, y - 13, 1, label, START);
+    }
+
     pub(super) fn draw_palette(&self, canvas: &mut Canvas) {
         let editor = self.editor.as_ref().unwrap();
         let p = &editor.panel;

@@ -53,12 +53,7 @@ fn keyboard_and_mouse_pick_a_brush_and_f5_keeps_it_after_restart() {
     use mur_glitch_core::{editor::palette::Brush, world::save};
     let dir = std::env::temp_dir().join(format!("mur-palette-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap().with_device(Device::Keys);
-    for action in [
-        Action::Atlas,
-        Action::WorkshopClock,
-        Action::Enter,
-        Action::Editor,
-    ] {
+    for action in [Action::Atlas, Action::WorkshopClock, Action::Enter] {
         app.key(action, true);
         app.key(action, false);
     }
@@ -94,7 +89,7 @@ fn keyboard_and_mouse_pick_a_brush_and_f5_keeps_it_after_restart() {
     let mut app = App::open(&dir).unwrap().at_last_world();
     app.key(Action::Enter, true);
     app.key(Action::Enter, false);
-    toggle(&mut app);
+    assert!(app.editing());
     assert_eq!(panel_value(&app, "quick"), 1);
     assert_eq!(panel_value(&app, "tile"), i32::from(Tile::COPPER_ORE.0));
     std::fs::remove_dir_all(dir).unwrap();
@@ -442,6 +437,116 @@ fn render_both_zoom_limits_with_most_of_the_frame_outside_the_map() {
 }
 
 #[test]
+fn start_flag_from_a_tap_or_drag_sets_the_trial_spawn_and_survives_reload() {
+    use mur_glitch_core::{
+        body::{cell_of, center},
+        world::save,
+        worldgen::Cell,
+    };
+    for device in [Device::Keys, Device::Touch] {
+        let dir = std::env::temp_dir().join(format!("mur-start-{device:?}-{}", std::process::id()));
+        let mut app = App::open(&dir).unwrap().with_device(device);
+        for action in [
+            Action::Atlas,
+            Action::WorkshopClock,
+            Action::Use,
+            Action::Enter,
+        ] {
+            app.key(action, true);
+            app.key(action, false);
+        }
+        let source = app.file.clone();
+        let camp = app.scene.as_ref().unwrap().world.spawn;
+        let (x, y) = camera(&app).cell_at(screen((321, 157)));
+        let at = Cell { x, y };
+        let scene = app.scene.as_mut().unwrap();
+        for col in x..=x + 6 {
+            for row in [y - 1, y] {
+                scene.world.set_tile(col, row, Tile::AIR.0);
+            }
+            scene.world.set_tile(col, y + 1, Tile::STONE.0);
+        }
+        assert!(scene.world.start_fits(at));
+        // На первом экране палитры флаг последний. На телефоне долистаем вниз.
+        if device == Device::Touch {
+            tap(&mut app, "palette");
+        }
+        let (bx, by) = point(&app, "brush");
+        let (side, row) = if device == Device::Touch {
+            app.pointer(7, bx, by, true);
+            app.pointer(7, bx, by - 132, true);
+            app.pointer(7, bx, by - 132, false);
+            (44, 1)
+        } else {
+            (34, 4)
+        };
+        for down in [true, false] {
+            app.pointer(7, bx + side, by + side * row, down);
+        }
+        app.pointer(4, 321, 157, true);
+        if device == Device::Keys {
+            app.pointer(4, 374, 157, true);
+            app.pointer(4, 374, 157, false);
+        } else {
+            // Короткое касание завершается до TOUCH_WAIT.
+            app.pointer(4, 321, 157, false);
+        }
+        let expected = center((x, y)).offset(0., -4.);
+        let w = &app.scene.as_ref().unwrap().world;
+        assert_eq!(w.start_cell(), Some(at));
+        assert_eq!(w.spawn, expected);
+        assert_eq!(w.camp_spawn(), camp);
+        app.quick_save();
+        drop(app);
+        let mut app = App::open(&dir).unwrap().with_device(device).at_last_world();
+        app.key(Action::Enter, true);
+        app.key(Action::Enter, false);
+        assert!(app.editing());
+        assert_ne!(
+            cell_of(app.scene.as_ref().unwrap().world.hero.position),
+            (x, y)
+        );
+        let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+        app.render(&mut pixels);
+        assert!(app.back());
+        app.play_map().unwrap();
+        assert_eq!(
+            cell_of(app.scene.as_ref().unwrap().world.hero.position),
+            (x, y)
+        );
+        app.return_to_workshop().unwrap();
+        assert_eq!(app.scene.as_ref().unwrap().world.start_cell(), Some(at));
+        let disk = save::decode(&std::fs::read(&source).unwrap()).unwrap();
+        let world = disk.data.get("world").unwrap();
+        assert_eq!(world.get("camp_spawn"), Some(&camp.into()));
+        assert_eq!(world.get("spawn_point"), Some(&expected.into()));
+        // Стирание поверх записанного старта возвращает именно прежний лагерь.
+        app.editor_key(b'X', true);
+        app.editor_key(b'X', false);
+        app.editor_key(0xdb, true);
+        app.editor_key(0xdb, false);
+        for down in [true, false] {
+            app.pointer(5, 321, 157, down);
+        }
+        let w = &app.scene.as_ref().unwrap().world;
+        assert_eq!(w.start_cell(), None);
+        assert_eq!(w.spawn, camp);
+        tap(&mut app, "undo");
+        assert_eq!(app.scene.as_ref().unwrap().world.spawn, expected);
+        // Если выбрали прогулку, запускаем с места котика, даже при флаге.
+        toggle(&mut app);
+        let here = app.scene.as_ref().unwrap().world.hero.position;
+        assert_ne!(here, expected);
+        assert!(app.back());
+        app.play_map().unwrap();
+        assert_eq!(app.scene.as_ref().unwrap().world.hero.position, here);
+        app.return_to_workshop().unwrap();
+        assert!(app.editing());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
 fn editor_survives_saving_and_a_trip_to_the_trial_map() {
     use mur_glitch_core::world::save;
     let (mut app, dir) = workshop("trial-editor", Device::Keys);
@@ -451,7 +556,6 @@ fn editor_survives_saving_and_a_trip_to_the_trial_map() {
         Action::WorkshopClock,
         Action::Use,
         Action::Enter,
-        Action::Editor,
     ] {
         app.key(action, true);
         app.key(action, false);

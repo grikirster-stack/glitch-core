@@ -3,7 +3,7 @@
 use super::{screen, toolbar::Command, Canvas, Device, Editor, Scene, MIDDLE, SECOND};
 use mur_glitch_core::{
     body::TILE,
-    editor::palette::Tool,
+    editor::palette::{Brush, Tool},
     math::{round, Vec2},
     world::GameWorld,
     worldgen::Cell,
@@ -23,6 +23,7 @@ pub(super) struct Stroke {
     source: Source,
     erase: bool,
     age: u8,
+    fresh: bool,
 }
 
 impl Editor {
@@ -31,11 +32,22 @@ impl Editor {
         self.history.finish(world);
     }
 
-    fn ink_at(&mut self, world: &mut GameWorld, at: Vec2, fresh: bool) -> Option<&'static str> {
-        let stroke = self.stroke?;
+    fn ink_at(&mut self, world: &mut GameWorld, at: Vec2) -> Option<&'static str> {
+        let stroke = self.stroke.as_mut()?;
+        // У пальца первый мазок приходит с задержкой, иногда при отпускании.
+        let fresh = std::mem::take(&mut stroke.fresh);
         let (x, y) = self.camera.cell_at(at);
-        self.history
-            .stroke_to(world, &self.panel.tools, Cell { x, y }, stroke.erase, fresh)
+        let start = world.start_cell();
+        let denied =
+            self.history
+                .stroke_to(world, &self.panel.tools, Cell { x, y }, stroke.erase, fresh);
+        match world.start_cell() {
+            Some(cell) if Some(cell) != start => {
+                Some("Старт здесь: на этой карте котик начнёт игру отсюда.")
+            }
+            None if start.is_some() => Some("Старт убран: котик начнёт игру у лагеря."),
+            _ => denied,
+        }
     }
 }
 
@@ -104,13 +116,14 @@ impl Scene {
             source: Source::Pointer(id),
             erase: id == SECOND || tool == Tool::Eraser,
             age: 0,
+            fresh: true,
         });
         // Пока палец только лёг, ждём второй. Иначе при щипке вода
         // успеет растечься из случайно нарисованной клетки.
         if self.device == Device::Touch {
             return;
         }
-        if let Some(message) = e.ink_at(&mut self.world, at, true) {
+        if let Some(message) = e.ink_at(&mut self.world, at) {
             self.say(message);
         }
     }
@@ -134,9 +147,10 @@ impl Scene {
             source: Source::Trigger(side),
             erase: side == 0,
             age: 0,
+            fresh: true,
         });
         let at = e.camera.size() * 0.5;
-        if let Some(message) = e.ink_at(&mut self.world, at, true) {
+        if let Some(message) = e.ink_at(&mut self.world, at) {
             self.say(message);
         }
     }
@@ -171,13 +185,25 @@ impl Scene {
             }
         };
         let e = self.editor.as_mut().unwrap();
-        if let Some(message) = e.ink_at(&mut self.world, at, false) {
+        if let Some(message) = e.ink_at(&mut self.world, at) {
             self.say(message);
         }
     }
 
     pub(super) fn draw_brush_outline(&self, canvas: &mut Canvas) {
         let e = self.editor.as_ref().unwrap();
+        let to = |cx: i32, cy: i32| {
+            let p = e
+                .camera
+                .world_to_screen(Vec2::new(f64::from(cx) * TILE, f64::from(cy) * TILE))
+                * 0.5;
+            (round(p.x()), round(p.y()))
+        };
+        if let Some(Cell { x, y }) = self.world.start_cell() {
+            let (left, top) = to(x, y);
+            let (right, bottom) = to(x + 1, y + 1);
+            self.draw_start_flag(canvas, [left, top, right - left, bottom - top]);
+        }
         if e.panel.sampling || e.fingers.len() > 1 {
             return;
         }
@@ -195,18 +221,16 @@ impl Scene {
             return;
         }
         let (x, y) = e.camera.cell_at(at);
-        let half = (tools.size() / 2) as i32;
-        let to = |cx: i32, cy: i32| {
-            let p = e
-                .camera
-                .world_to_screen(Vec2::new(f64::from(cx) * TILE, f64::from(cy) * TILE))
-                * 0.5;
-            (round(p.x()), round(p.y()))
-        };
+        let erase = e.stroke.map_or(tools.tool() == Tool::Eraser, |s| s.erase);
+        let flag = !erase && tools.brush() == Some(Brush::Start);
+        let half = if flag { 0 } else { (tools.size() / 2) as i32 };
         let (left, top) = to(x - half, y - half);
         let (right, bottom) = to(x + half + 1, y + half + 1);
-        let erase = e.stroke.map_or(tools.tool() == Tool::Eraser, |s| s.erase);
-        let edge = if erase { 0xff775c } else { 0xffdb72 };
+        let edge = if erase || flag && !self.world.start_fits(Cell { x, y }) {
+            0xff775c
+        } else {
+            0xffdb72
+        };
         canvas.border(
             left - 1,
             top - 1,
