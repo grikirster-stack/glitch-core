@@ -2,13 +2,14 @@
 //! (scripts/entities/city_cat.gd). Гуляют у своего места, замечают героя, здороваются.
 //!
 //! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом. Хозяин
-//! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. Котята на
-//! крышах, мячик, чары и показ нарядов придут позже.
+//! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. Чары — в
+//! [`super::spell`]. Котята на крышах, мячик и показ нарядов придут позже.
 
 use super::{
     clock::STEP,
     quests::{Mark, NPCS},
-    GameWorld, Reply,
+    spell::Cat,
+    GameWorld, Reply, Spell,
 };
 use crate::{
     cat::Look,
@@ -119,6 +120,8 @@ pub struct Walker {
     pub stride: f64,
     pub breath: f64,
     pub speech: Option<Speech>,
+    /// Склянка зелья превратила его в зверя.
+    pub spell: Option<Spell>,
     /// Куда идёт и сколько ещё постоит.
     goal: f64,
     rest: f64,
@@ -266,6 +269,7 @@ impl Villager {
                 stride: 0.0,
                 breath: npc as f64 * 1.7,
                 speech: None,
+                spell: None,
                 goal: home.x(),
                 rest: 0.0,
                 floor: y,
@@ -387,6 +391,11 @@ impl Villager {
         }
     }
 
+    /// Принимает героя у себя дома.
+    pub(super) fn receives(&self) -> bool {
+        self.receives
+    }
+
     /// Сказать что-то самому.
     pub(super) fn say(&mut self, words: String) {
         self.body.speech = Some(Speech::new(words, SAY));
@@ -439,6 +448,7 @@ impl Citizen {
                 stride: 0.0,
                 breath: number as f64 * 1.3,
                 speech: None,
+                spell: None,
                 goal: x.into(),
                 rest: rng.between(0.0, 3.0),
                 floor: round((y + FEET) / 16.0),
@@ -478,9 +488,13 @@ impl Citizen {
                 &HELLOS
             };
             let line = lines[body.rng.int(0, lines.len() as i32 - 1) as usize];
-            body.speech = Some(Speech::new(line.to_owned(), CITIZEN_SAY));
+            self.say(line.to_owned());
             self.hello_rest = HELLO_REST;
         }
+    }
+
+    pub(super) fn say(&mut self, words: String) {
+        self.body.speech = Some(Speech::new(words, CITIZEN_SAY));
     }
 
     /// Мостовую под ним выкопали или застроили — перебирается на целое место, а если такого
@@ -547,20 +561,22 @@ pub(super) fn settle(land: &World) -> (Vec<Villager>, Vec<Citizen>) {
 }
 
 impl GameWorld {
-    /// Шаг всех, кто на улице.
+    /// Шаг всех, кто на улице. Чары каждого — сразу за ним: они смотрят, кто рядом молчит.
     pub fn move_folk(&mut self) {
         let host = self.host();
-        let mut villagers = core::mem::take(&mut self.villagers);
-        for (npc, villager) in villagers.iter_mut().enumerate() {
+        for npc in 0..self.villagers.len() {
+            let mut villagers = core::mem::take(&mut self.villagers);
             let room = self.room().filter(|_| host == Some(npc));
-            villager.step(self, npc, room);
+            villagers[npc].step(self, npc, room);
+            self.villagers = villagers;
+            self.tend_spell(Cat::Villager(npc));
         }
-        self.villagers = villagers;
-        let mut citizens = core::mem::take(&mut self.citizens);
-        for citizen in &mut citizens {
-            citizen.step(self);
+        for number in 0..self.citizens.len() {
+            let mut citizens = core::mem::take(&mut self.citizens);
+            citizens[number].step(self);
+            self.citizens = citizens;
+            self.tend_spell(Cat::Citizen(number));
         }
-        self.citizens = citizens;
     }
 
     /// Ближайший к герою житель не дальше `reach`.

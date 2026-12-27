@@ -254,7 +254,6 @@ impl GameWorld {
         self.waters.keep_pace(&old.waters);
         self.team = Known {
             blueprints: old.team.blueprints,
-            cure: old.team.cure,
             ..self.team
         };
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);

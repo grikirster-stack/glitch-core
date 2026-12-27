@@ -7,7 +7,7 @@ use crate::{
     body::center,
     catalog::{Bucket, Form, Machine as Kind, Place, Tile},
     drops,
-    hero::{Feats, Hero},
+    hero::{Feats, Hero, Voice},
     inventory::Moved,
     math::Vec2,
     night::vents_near,
@@ -311,6 +311,20 @@ impl GameWorld {
                 Omen::Buzz { at, pitch } => (Sound::Swarm, Some(at), -10.0, pitch.into()),
                 Omen::Slash { .. } => (Sound::Hit, None, -6.0, 1.4.into()),
                 Omen::Pulse { .. } => (Sound::Power, None, -8.0, 1.0.into()),
+                Omen::Voiced {
+                    at, voice, by_hero, ..
+                } => {
+                    let (sound, volume, pitch) = match voice {
+                        Voice::Roar if by_hero => (Sound::TrexRoar, -3.0, 1.0),
+                        Voice::Roar => (Sound::TrexRoar, -5.0, 1.25),
+                        Voice::Fire => (Sound::MixSneeze, -3.0, 0.95),
+                        Voice::Ice => (Sound::MixSneeze, -3.0, 1.2),
+                    };
+                    (sound, Some(at), volume, pitch.into())
+                }
+                Omen::Shattered { at, .. } => {
+                    (Sound::Glass, Some(at), -4.0, (0.92..=1.08).into())
+                }
                 Omen::Dispelled { .. } => (Sound::Craft, None, -6.0, 0.8.into()),
                 Omen::Dug {
                     cell,

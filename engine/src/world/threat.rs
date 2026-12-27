@@ -6,7 +6,7 @@ use super::{
     ninja::touches,
     phantom::{Glimpse, Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
-    Building, GameWorld, Input, Ninja, Raid,
+    Building, GameWorld, Input, Ninja, Raid, Reply,
 };
 use crate::{
     beams::{Device, BLUE, RED},
@@ -16,13 +16,13 @@ use crate::{
             BIRD_SPLASH_COOLDOWN, BLACK_BOX_CHANCE, BURROWER_DROP_IRON, CLAW_CD, CLAW_DMG,
             GRATE_BREAK_TIME, GRATE_HP, GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL,
             LENS_RANGE_TILES, MAX_PHANTOMS, PHANTOM_FISH, PHAROS_BLUE_SLOW, PHAROS_BLUE_STUN,
-            PHAROS_LURE_PX, PHAROS_RANGE_TILES, PHAROS_RED_DAMAGE, PHAROS_RED_PERIOD,
-            SHADE_DROP_COAL, SWARM_DROP_COPPER, TURRET_PRIORITY, TURRET_SCAN_PERIOD,
+            PHAROS_LURE_PX, PHAROS_RANGE_TILES, PHAROS_RED_DAMAGE, PHAROS_RED_PERIOD, ROAR_R,
+            ROAR_TIME, SHADE_DROP_COAL, SWARM_DROP_COPPER, TURRET_PRIORITY, TURRET_SCAN_PERIOD,
         },
-        Item, Machine as Kind, Tile,
+        Form, Item, Machine as Kind, Tile,
     },
     godot::Variant,
-    hero::SIZE,
+    hero::{Voice, SIZE},
     inventory::Stack,
     math::Vec2,
     night::{self, Body, Event, Ground, Night, Shadow, Tonight},
@@ -91,6 +91,18 @@ pub enum Omen {
     Pulse {
         at: Vec2,
     },
+    /// Смесь зелий рычит или чихает: котик вместо импульса, а житель-тирекс — ему в ответ.
+    Voiced {
+        at: Vec2,
+        facing: i32,
+        voice: Voice,
+        by_hero: bool,
+    },
+    /// Разбилась склянка. Внутри было чьё-то зелье, а то и вода.
+    Shattered {
+        at: Vec2,
+        potion: Option<Form>,
+    },
     /// Копатель вырыл клетку или прогрыз решётку.
     Dug {
         cell: Cell,
@@ -127,7 +139,7 @@ pub enum Omen {
     },
     /// Пришёл отряд ниндзя.
     Ambush,
-    /// Облачко дыма: ниндзя появился, ушёл или расколдован.
+    /// Облачко дыма: ниндзя появился, ушёл или расколдован, а с жителя спали чары.
     Puff {
         at: Vec2,
     },
@@ -188,6 +200,15 @@ pub enum Omen {
     },
 }
 
+/// Что летело в начале шага: брошенное на нём самом двинется со следующего.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Flying {
+    pub stars: usize,
+    pub flasks: usize,
+    /// Были ли капли и кляксы.
+    pub splash: bool,
+}
+
 /// Память ночи, которой нет у директора.
 #[derive(State)]
 pub(super) struct Threat {
@@ -230,10 +251,9 @@ fn apart(pack: &mut [Phantom], i: usize) -> (&mut Phantom, Others<'_>) {
 }
 
 impl GameWorld {
-    /// Ход теней, ниндзя и первых `flying` звёздочек: в кадре Godot это физика, она идёт сразу
-    /// после котика и вещей. Капли и кляксы (`splashing` — они были и до этого шага) идут за ними,
-    /// красные маяки стреляют последними.
-    pub(super) fn move_foes(&mut self, flying: usize, splashing: bool) {
+    /// Ход теней, ниндзя и всего, что летело до этого шага: в кадре Godot это физика, она идёт сразу
+    /// после котика и вещей. Капли и кляксы идут за склянками, красные маяки стреляют последними.
+    pub(super) fn move_foes(&mut self, flying: Flying) {
         self.threat.steps += 1;
         let mut pack = core::mem::take(&mut self.phantoms);
         for i in 0..pack.len() {
@@ -245,9 +265,10 @@ impl GameWorld {
         self.phantoms = pack;
         self.move_birds();
         self.move_ninjas();
-        self.move_stars(flying);
+        self.move_stars(flying.stars);
         self.move_cat();
-        if splashing {
+        self.move_flasks(flying.flasks);
+        if flying.splash {
             self.move_splash();
         }
         let mut pack = core::mem::take(&mut self.phantoms);
@@ -720,20 +741,38 @@ impl GameWorld {
         1.0 - self.hero.pulse / (PULSE_PERIOD * self.traits.pulse)
     }
 
-    /// Импульс оглушает и чуть ранит всех теней рядом, а ниндзя достаётся сильнее.
-    pub(super) fn pulse(&mut self) {
+    /// Импульс оглушает и чуть ранит всех теней рядом, а ниндзя достаётся сильнее. У смеси зелий вместо
+    /// него голос ([`Voice`]): от рыка тени бегут, только налёт идёт своим курсом. Возвращает, что вышло
+    /// с фитилями.
+    pub(super) fn pulse(&mut self) -> Option<Reply> {
         if self.hero.is_dead() || self.hero.pulse > 0.0 {
-            return;
+            return None;
         }
         self.hero.pulse = PULSE_PERIOD * self.traits.pulse;
         let at = self.hero.position;
-        self.omens.push(Omen::Pulse { at });
+        let voice = self.hero.voice();
+        let reply = match voice {
+            Some(voice) => self.speak_up(voice),
+            None => {
+                self.omens.push(Omen::Pulse { at });
+                None
+            }
+        };
+        let roars = voice == Some(Voice::Roar);
         let mut pack = core::mem::take(&mut self.phantoms);
         for phantom in &mut pack {
-            if phantom.position.distance_to(at) < PULSE_RADIUS {
-                phantom.drop_fish(self);
-                phantom.daze(PULSE_STUN);
+            let away = phantom.position.distance_to(at);
+            let flees = roars && !phantom.is_raider();
+            if away < PULSE_RADIUS {
+                if !flees {
+                    phantom.drop_fish(self);
+                    phantom.daze(PULSE_STUN);
+                }
                 self.hurt_phantom(phantom, PULSE_DAMAGE, at, false);
+            }
+            if flees && away < ROAR_R && phantom.alive {
+                phantom.drop_fish(self);
+                phantom.scare(ROAR_TIME, at);
             }
         }
         self.phantoms = pack;
@@ -744,6 +783,7 @@ impl GameWorld {
             }
         }
         self.ninjas = squad;
+        reply
     }
 
     /// Позвать тень: из этой клетки пойдёт пар, а потом она выйдет.

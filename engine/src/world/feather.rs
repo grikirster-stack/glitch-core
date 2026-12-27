@@ -38,21 +38,32 @@ impl GameWorld {
     }
 
     /// У птички вместо лап крылья, зато на Q у неё «Плюх». Мышка, улитка и мячик могут выпить ещё одно
-    /// зелье. Кнопки, зажатые с самого взмаха, потом не считаются нажатыми заново: второе перо само не
-    /// взмахнёт.
+    /// зелье, а с чужой головой — рычать и чихать. Заколдованные склянкой копают и бросают: иначе
+    /// «Расколдунчик» им не собрать. Кнопки, зажатые с самого взмаха, потом не считаются нажатыми
+    /// заново: второе перо само не взмахнёт.
     pub(super) fn rest_paws(&mut self, input: Input) {
         let is_bird = self.hero.is_bird();
-        let splashes = is_bird && input.pulse && !self.pulsing && self.hero.reload <= 0.0;
-        if splashes && !input.busy {
-            self.drop_splash();
+        if is_bird {
+            let presses = input.pulse && !core::mem::replace(&mut self.pulsing, input.pulse);
+            if presses && !input.busy && self.hero.reload <= 0.0 {
+                self.drop_splash();
+            }
         }
-        let drinks = input.hands.place && !self.paws.is_holding();
-        self.paws.release();
-        self.paws.hold(input.hands.place);
-        self.key.wait(input.touch);
-        (self.taking, self.pulsing) = (input.take, input.pulse);
         let is_free = !is_bird && !input.busy && self.hero.ride.is_none() && !self.hero.indoors;
-        if drinks && is_free {
+        let works = is_free && self.hero.shape.curse.is_some();
+        let drinks = input.hands.place && !self.paws.is_holding();
+        if works {
+            self.use_hands(input);
+        } else {
+            self.paws.release();
+            self.paws.hold(input.hands.place);
+        }
+        self.key.wait(input.touch);
+        self.taking = input.take;
+        if is_free && input.pulse && self.hero.voice().is_some() {
+            self.reply = self.pulse();
+        }
+        if drinks && is_free && !works {
             self.wave_held();
         }
     }

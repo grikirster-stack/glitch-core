@@ -1,7 +1,8 @@
 //! Зелья котла (ADR-029): котик пьёт их из лапы и на полминуты становится зверем, а второе зелье
 //! достаётся телу или голове (`_drink_potion`, `_drink_mix`, `mix_in` и `_prank_tick` из
-//! scripts/entities/player.gd). Как зверь ходит — в [`crate::hero`], а здесь ещё и его чутьё:
-//! крот чует руду, ящерица — кости, белка — шишки и грибы.
+//! scripts/entities/player.gd). Облитый из склянки заколдован, и лечит его «Расколдунчик». Как зверь
+//! ходит — в [`crate::hero`], а здесь ещё и его чутьё: крот чует руду, ящерица — кости, белка — шишки
+//! и грибы.
 
 pub mod words;
 
@@ -10,13 +11,13 @@ use crate::{
     body::cell_of,
     catalog::{balance::*, Form, Item, Tile},
     godot::Variant,
-    hero::{Ending, Shape},
+    hero::{Ending, Shape, Voice},
     math::Vec2,
     sound::Sound,
     state::State,
     worldgen::{Cell, PlantKind},
 };
-use alloc::vec::Vec;
+use alloc::{string::String, vec::Vec};
 
 /// Искорки вспыхивают над столькими находками, а не над каждой.
 const SPARKS: usize = 4;
@@ -77,7 +78,7 @@ pub(super) fn save(shape: &Shape, file: &mut Variant) {
 }
 
 /// Что вышло с зельем на последнем шаге.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+#[derive(Clone, Debug, Eq, PartialEq, State)]
 pub enum Potion {
     /// Выпил и стал этим зверем.
     Drunk(Form),
@@ -97,6 +98,18 @@ pub enum Potion {
     Found(Form, u32),
     /// Над этой клеткой вспыхнули искорки: зверь её только что учуял.
     Smelled(Form, Cell),
+    /// Брызги склянки его заколдовали: кем он стал и как зовут того, кто её бросил. Пусто — неизвестно.
+    Pranked {
+        body: Form,
+        head: Option<Form>,
+        by: String,
+    },
+    /// «Расколдунчик» ему сделают из этой породы.
+    Cursed(Item),
+    /// Съел его — чары рассеялись.
+    Cured,
+    /// Посреди лавы его не съесть: она не жжётся, только пока у котика чужая голова.
+    CureWaits,
 }
 
 /// Когда зверь снова принюхается и сколько он уже нашёл.
@@ -130,12 +143,21 @@ impl Nose {
 
 /// Кем станет котик с таким телом и такой головой от второго зелья (`PotionMix.ways`). Оно достаётся
 /// телу или голове, а знакомое меняет их местами. Пусто — это зелье уже действует.
-fn ways(body: Form, head: Option<Form>, kind: Form) -> Vec<(Form, Form)> {
+pub(super) fn ways(body: Form, head: Option<Form>, kind: Form) -> Vec<(Form, Form)> {
     match head {
         None if kind == body => Vec::new(),
         None => [(body, kind), (kind, body)].into(),
         Some(head) if kind == body || kind == head => [(head, body)].into(),
         Some(head) => [(body, kind), (kind, head)].into(),
+    }
+}
+
+/// Как громко и каким тоном мяукает смесь: тирекс — басом.
+pub(super) fn meow(is_trex: bool) -> (f64, f64) {
+    if is_trex {
+        (-3.0, 0.5)
+    } else {
+        (-8.0, 1.7)
     }
 }
 
@@ -165,6 +187,17 @@ impl GameWorld {
         let mut hero = self.hero;
         let ending = hero.hold_shape(&self.space(), self, &self.traits, STEP);
         self.hero = hero;
+        self.note_ending(ending);
+        if self.hero.shape.left > 0.0 {
+            if let Some(head) = self.hero.shape.head {
+                self.sniff(head);
+            }
+        }
+        self.settle_beast();
+    }
+
+    /// Рассказать, чем кончилось зелье и сколько зверь за него нашёл.
+    fn note_ending(&mut self, ending: Option<Ending>) {
         match ending {
             None => {}
             Some(Ending::Stuck(form)) => self.potions.push(Potion::Stuck(form)),
@@ -177,12 +210,6 @@ impl GameWorld {
                 }
             }
         }
-        if self.hero.shape.left > 0.0 {
-            if let Some(head) = self.hero.shape.head {
-                self.sniff(head);
-            }
-        }
-        self.settle_beast();
     }
 
     /// Погиб или попал в редактор — и сразу снова котик.
@@ -219,7 +246,7 @@ impl GameWorld {
         }
     }
 
-    /// Выпить зелье из лапы. Пингвин на снегу тут же ложится на пузо, а кто им быть перестал — встаёт.
+    /// Выпить зелье из лапы.
     pub(super) fn drink(&mut self, form: Form) {
         if self.hero.is_bird() {
             return;
@@ -229,6 +256,11 @@ impl GameWorld {
         } else {
             self.brew_up(form);
         }
+        self.remount();
+    }
+
+    /// Пингвин на снегу тут же ложится на пузо, а кто им быть перестал — встаёт.
+    fn remount(&mut self) {
         let mut hero = self.hero;
         let gear = hero.rides_on(self.bag.selected_stack().item.ski_gear());
         hero.gear = hero.mount(&self.space(), gear);
@@ -258,11 +290,26 @@ impl GameWorld {
     fn blend(&mut self, kind: Form) {
         let shape = self.hero.shape;
         let Some(was) = shape.body else { return };
-        let ways = ways(was, shape.head, kind);
-        if ways.is_empty() {
+        if ways(was, shape.head, kind).is_empty() {
             self.potions.push(Potion::Same(kind));
             return;
         }
+        let is_cursed = shape.curse.is_some();
+        let seconds = if is_cursed { PRANK_TIME } else { POTION_TIME };
+        let Some((body, head)) = self.mix_in(kind, seconds) else {
+            self.potions.push(Potion::Tight(kind));
+            return;
+        };
+        self.spend_placed();
+        self.hear_blend();
+        self.potions.push(Potion::Mixed { body, head });
+    }
+
+    /// Второе зелье достаётся телу или голове, как решит случай (`Player.mix_in`). `None` — такое на
+    /// нём уже действует, или здесь негде.
+    fn mix_in(&mut self, kind: Form, seconds: f64) -> Option<(Form, Form)> {
+        let shape = self.hero.shape;
+        let was = shape.body?;
         let (fits, burns) = {
             let space = self.space();
             (
@@ -275,12 +322,10 @@ impl GameWorld {
             let is_fire = [body, head].contains(&Form::Salamander);
             (body == was || fits) && (!burns || is_fire)
         };
+        let ways = ways(was, shape.head, kind);
         let ways: Vec<_> = ways.into_iter().filter(can).collect();
-        if ways.is_empty() {
-            self.potions.push(Potion::Tight(kind));
-            return;
-        }
         let pick = match self.mix_pick {
+            _ if ways.is_empty() => return None,
             Some(pick) => pick.min(ways.len() - 1),
             None => self.rng.pick(ways.len()),
         };
@@ -294,21 +339,103 @@ impl GameWorld {
             self.nose.squirrel.wait = 0.0;
         }
         self.hero.shape.head = Some(head);
-        let is_cursed = shape.curse.is_some();
-        self.turn_beast(body, if is_cursed { PRANK_TIME } else { POTION_TIME });
+        self.turn_beast(body, seconds);
         if body != was {
             // Улитка на стене или мячик в прыжке сменили тело — сядут мягко.
             self.hero.soften_landing();
         }
         self.settle_beast();
-        self.spend_placed();
-        if self.hero.roars() {
-            self.hero.roar();
-            self.hear(Sound::CatMeow, -3.0, 0.5);
-        } else {
-            self.hear(Sound::CatMeow, -8.0, 1.7);
+        Some((body, head))
+    }
+
+    /// Смесь слышно: тирекс рычит басом, остальные мяукают чужим голосом.
+    fn hear_blend(&mut self) {
+        let is_trex = self.hero.voice() == Some(Voice::Roar);
+        if is_trex {
+            self.hero.open_mouth(Voice::Roar);
         }
-        self.potions.push(Potion::Mixed { body, head });
+        let (volume, pitch) = meow(is_trex);
+        self.hear(Sound::CatMeow, volume, pitch);
+    }
+
+    // ------------------------------------------------------------------ РОЗЫГРЫШ
+
+    /// Брызги склянки задели котика: он заколдован, пока не съест «Расколдунчик» или не выйдет срок
+    /// (`Player.splashed`). Птичку, спящего, едущего и гостя они не берут. `by` — как зовут того, кто
+    /// её бросил. `false` — ничего не вышло.
+    pub fn douse(&mut self, form: Form, by: &str) -> bool {
+        let hero = &self.hero;
+        let is_away = hero.nap.is_some() || hero.ride.is_some() || hero.indoors;
+        if is_away || hero.is_dead() || hero.is_bird() {
+            return false;
+        }
+        let is_fresh = hero.shape.curse.is_none();
+        let (body, head) = if hero.shape.body.is_none() {
+            self.turn_beast(form, PRANK_TIME);
+            (form, None)
+        } else if let Some((body, head)) = self.mix_in(form, PRANK_TIME) {
+            self.hear_blend();
+            (body, Some(head))
+        } else {
+            return false;
+        };
+        let by = by.into();
+        self.potions.push(Potion::Pranked { body, head, by });
+        if is_fresh {
+            let choices = self.cure_choices();
+            let cure = choices[self.rng.pick(choices.len())];
+            self.hero.shape.curse = Some(cure);
+            self.potions.push(Potion::Cursed(cure));
+        }
+        self.remount();
+        true
+    }
+
+    /// Из чего заколдованному сделать «Расколдунчик» (`Player._pick_cure`): порода, которая лежит рядом
+    /// и которой в рюкзаке не хватает, — сбегать и накопать. Нет такой — любая рядом, нет и её — та, что
+    /// уже есть, а то и камень.
+    pub fn cure_choices(&self) -> Vec<Item> {
+        let (x, y) = cell_of(self.hero.position);
+        let mut found = [0; CURES.len()];
+        for y in y - CURE_REACH..=y + CURE_REACH {
+            for x in x - CURE_REACH..=x + CURE_REACH {
+                let item = self.catalog.drop(self.space().tile(x, y));
+                let Some(cure) = CURES.iter().position(|&cure| cure == item) else {
+                    continue;
+                };
+                if self.is_uncovered(Cell { x, y }) && !self.land.is_protected(x, y) {
+                    found[cure] += 1;
+                }
+            }
+        }
+        let has = |item: &Item| self.bag.count_of(*item) >= CURE_PARTS as u32;
+        let near = CURES.into_iter().zip(found);
+        let near = near.filter(|&(_, count)| count >= CURE_PARTS);
+        let near: Vec<Item> = near.map(|(item, _)| item).collect();
+        let lacking = near.iter().copied().filter(|item| !has(item)).collect();
+        let bagged = CURES.into_iter().filter(has).collect();
+        let mut groups = [lacking, near, bagged].into_iter();
+        let some = groups.find(|group: &Vec<Item>| !group.is_empty());
+        some.unwrap_or_else(|| [Item::STONE].into())
+    }
+
+    /// Съесть «Расколдунчик»: чары спадают сразу, даже если котик сыт.
+    pub(super) fn eat_cure(&mut self) {
+        let by_head = self.hero.is_fireproof() && !self.hero.is(Form::Salamander);
+        if by_head && self.hero.touches_lava(&self.space()) {
+            // Без чужой головы котик очутился бы в лаве.
+            self.potions.push(Potion::CureWaits);
+            return;
+        }
+        self.bag.spend_held();
+        self.hear(Sound::Pickup, -6.0, 1.5);
+        self.potions.push(Potion::Cured);
+        let mut hero = self.hero;
+        let ending = hero.end_shape(&self.space(), self, &self.traits);
+        self.hero = hero;
+        self.note_ending(ending);
+        self.settle_beast();
+        self.remount();
     }
 
     // ------------------------------------------------------------------ ЧУТЬЁ
