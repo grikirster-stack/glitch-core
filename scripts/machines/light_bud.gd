@@ -12,8 +12,9 @@ extends MachineBase
 ##     места; росток не вянет.
 ##   * Цвет цветка — тот, под которым он вырос больше (share).
 ##   * Раскрылся — светится и ждёт: E — лепестки его цвета, и снова бутон.
-##   * Зовёт (доска хозяйства, FarmBoard): «темно» — луч погас посреди роста; «раскрылся» —
-##     пока хозяин не подошёл. Дальше цветок просто светит.
+##   * Зовёт (доска хозяйства, FarmBoard): «темно» — луч погас посреди роста; «помят» — налёт
+##     помял росток, и он не растёт и под лучом; «раскрылся» — пока хозяин не подошёл. Дальше
+##     цветок просто светит.
 ## Считает хост; клиенту — хвост net_state.
 
 const STAGE_SPROUT: int = 0   ## росток: первая треть первого роста
@@ -37,6 +38,7 @@ const BLOOM: Array[String] = ["", "красный", "зелёный", "жёлт�
 ## Ключи зова на доске хозяйства (FarmBoard.call_key): от счёта процентов они не зависят.
 const WHY_OPEN: String = "раскрылся"   # i18n: нет — ключ зова
 const WHY_DARK: String = "темно"   # i18n: нет — ключ зова
+const WHY_DENT: String = "помят"   # i18n: нет — ключ зова
 
 const C_STEM: Color = Color("#4E9A4A")
 const C_STEM_D: Color = Color("#356E3A")
@@ -386,6 +388,8 @@ func status_pack() -> String:
 func logic_hint() -> String:
 	if bloom != 0:
 		return Tr.s("[E] — сорвать лепестки: %s") % Tr.s(BLOOM[bloom])
+	if raid_stopped:
+		return Tr.s("Росток помят: почини камнем или хламом")
 	if lit != 0:
 		return Tr.f("Росток растёт {beam}: {pct} %", {"beam": Tr.s(UNDER[lit]), "pct": percent()})
 	if grow > 0.0:
@@ -400,6 +404,8 @@ func board_row() -> Dictionary:
 			return {"text": Tr.s("цветёт и светит: %s") % Tr.s(BLOOM[bloom]), "ask": false, "why": "", "ok": true}
 		return {"text": Tr.s("раскрылся (%s): сорви лепестки") % Tr.s(BLOOM[bloom]), "ask": true, "why": WHY_OPEN,
 				"ok": false}
+	if raid_stopped:
+		return {"text": Tr.s("помят налётом: почини камнем"), "ask": true, "why": WHY_DENT, "ok": false}
 	if lit != 0:
 		return {"text": Tr.f("растёт {beam}: {pct} %", {"beam": Tr.s(UNDER[lit]), "pct": percent()}), "ask": false,
 				"why": "", "ok": true}
@@ -462,8 +468,8 @@ func _draw() -> void:
 		draw_rect(Rect2(1.0, -1.0, 3.0, 1.0), C_LEAF)
 		draw_rect(Rect2(-4.0, 0.0, 3.0, 1.0), C_LEAF.darkened(0.12))
 	var head: Vector2 = Vector2(0.0, top - 4.0) if st == STAGE_OPEN else Vector2(0.0, top - 1.0)
-	# Луч лёг на росток — он светится цветом луча: отклик сразу, а не через минуты.
-	if lit != 0 and bloom == 0 and not icon:
+	# Луч лёг на росток — он светится цветом луча: отклик сразу, а не через минуты. Помятый не отзывается.
+	if lit != 0 and bloom == 0 and not icon and not raid_stopped:
 		var pulse: float = 0.18 + 0.07 * sin(_t * 4.0)
 		draw_circle(head, 8.0, Color(Beams.COLOR[lit], pulse))
 	match st:

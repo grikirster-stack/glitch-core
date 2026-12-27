@@ -1866,8 +1866,7 @@ func _can_show_pickup(m) -> bool:
 	return true
 
 
-## Постройку помяли тени. В сети отметка налёта к клиенту не едет, а прочность едет: налёт
-## оставляет её не больше пятой части.
+## Постройку помяли тени: остановил налёт или обгрызли до пятой части прочности.
 func _dented(m) -> bool:
 	return m is MachineBase and (bool(m.raid_stopped) or float(m.hp) <= float(m.max_hp) * 0.21)
 

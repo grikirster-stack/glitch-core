@@ -268,7 +268,8 @@ impl Pen<'_> {
                     picked: bud.harvests > 0,
                     tint: Glow::of(tint),
                     open,
-                    lit: bud.lit,
+                    // Помятый налётом на луч не отзывается.
+                    lit: if building.broken { 0 } else { bud.lit },
                 };
                 self.light_bud(&look, false);
             }
