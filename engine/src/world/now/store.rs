@@ -10,7 +10,7 @@ use crate::{
         garden::CHOP_REACH,
         voyage::{flight::COUNTDOWN, next, siege::CORE, words::land, STORE},
         work::words::plural,
-        GameWorld, Line, Rocket,
+        GameWorld, Line, Rocket, VolcanoPhase,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -60,6 +60,23 @@ impl Default for Memory {
 }
 
 impl GameWorld {
+    /// Первое знакомство с кратером. Карточка остаётся при извержении, но
+    /// до конца фонтана советует переждать внизу.
+    pub fn volcano_card(&self) -> Option<Card> {
+        let v = self.land.volcano?;
+        if !self.eruption.alive || self.is_workshop() || self.volcano_visited() {
+            return None;
+        }
+        let detail = match self.eruption.phase {
+            VolcanoPhase::Warn | VolcanoPhase::Erupt => {
+                "извержение! подожди внизу, пока гора не затихнет"
+            }
+            _ => "лава в кратере жжётся — стой на краю",
+        };
+        let card = Card::new("Поднимись к вулкану", Item::OBSIDIAN, Some(middle(v.rim())));
+        Some(card.titled("Адский край").told(detail))
+    }
+
     /// Дело ради перелёта. `None` — перелёт ещё не начат или лететь некуда.
     pub(super) fn voyage_card(&mut self) -> Option<Card> {
         if self.rainbow.hold.is_some() {
@@ -84,6 +101,11 @@ impl GameWorld {
         }
         if let Some(card) = self.home_card() {
             return Some(card);
+        }
+        if self.voyage.helped == 0 {
+            if let Some(card) = self.volcano_card() {
+                return Some(card);
+            }
         }
         let voyage = &self.voyage;
         let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
