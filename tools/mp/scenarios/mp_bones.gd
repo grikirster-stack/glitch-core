@@ -19,13 +19,14 @@ func _skip(bars: Array) -> void:
 		await barrier(String(b))
 
 
-## Отпечаток костей края: сколько окаменелостей и где — по столбцам вокруг лагеря.
-func _fossil_print() -> int:
+## Отпечаток костей края: сколько окаменелостей и где — по столбцам вокруг лагеря. Клетка but не в счёт: кость туда
+## ставит хост, и на склоне (сид 65537) она попадала в отпечаток, а клиенту её дельта ещё шла.
+func _fossil_print(but: Vector2i) -> int:
 	var mid: int = World.W / 2
 	var rows: PackedStringArray = PackedStringArray()
 	for x in range(maxi(1, mid - 120), mini(World.W - 1, mid + 120)):
 		for y in range(World.surface[x], mini(World.H - 4, World.surface[x] + 40)):
-			if World.get_tile(x, y) == IDs.T.FOSSIL:
+			if World.get_tile(x, y) == IDs.T.FOSSIL and Vector2i(x, y) != but:
 				rows.append("%d:%d" % [x, y])
 	return hash(";".join(rows))
 
@@ -57,7 +58,7 @@ func run_host() -> void:
 	var feet: Vector2i = World.world_to_cell(p0.global_position)
 	var cell: Vector2i = feet + Vector2i(1, 0)
 	World.set_tile(cell.x, cell.y, IDs.T.FOSSIL)
-	share_put("plan", {"print": _fossil_print(), "cell": [cell.x, cell.y]})
+	share_put("plan", {"print": _fossil_print(cell), "cell": [cell.x, cell.y]})
 	await barrier("plan")
 	await barrier("dug", -1, 40.0)
 	ok("хост: клиент выкопал окаменелость — клетка воздух, кость у героя клиента",
@@ -92,8 +93,8 @@ func run_client(i: int) -> void:
 		await _skip(BARS.slice(1))
 		finish()
 		return
-	ok("c%d: окаменелые кости — там же, где у хоста" % i, _fossil_print() == int(plan["print"]))
 	var cell: Vector2i = Vector2i(int(plan["cell"][0]), int(plan["cell"][1]))
+	ok("c%d: окаменелые кости — там же, где у хоста" % i, _fossil_print(cell) == int(plan["print"]))
 	var seen: bool = await wait_until(func() -> bool: return World.get_tile_v(cell) == IDs.T.FOSSIL, WAIT)
 	for k in range(player.inv.hotbar_size - 1, -1, -1):
 		if player.inv.slots[k].is_empty():
