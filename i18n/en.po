@@ -22315,6 +22315,11 @@ msgstr "+ Save my blueprint"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "0,5 с"
+msgstr "0.5 s"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "1 с"
 msgstr "1 s"
 
@@ -22557,6 +22562,11 @@ msgstr "Two doors stacked up make one door."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Две мигалки подряд светят, только когда горят обе: слева «коротко, коротко», справа «длинно»."
+msgstr "Two blinkers in a row shine only when both are on: “short, short” on the left, “long” on the right."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Дверь открывается, только когда включены ОБА рычага."
 msgstr "The door opens only when BOTH levers are on."
 
@@ -22633,6 +22643,11 @@ msgstr "Clockwork guard"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Clockwork miner"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Задержка 2 с ставит длинный луч в паузу после коротких, а лампа складывает оба луча."
+msgstr "The 2 s delay puts the long beam into the pause after the short ones, and the lamp adds both beams together."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22817,6 +22832,11 @@ msgstr "The spy reached into the bank — and the lock snapped shut behind it."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лампа и пианино зовут: коротко, коротко, длинно."
+msgstr "The lamp and pianos call: short, short, long."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "The lamp blinks by itself: the beam is on, then off."
 
@@ -22863,6 +22883,11 @@ msgstr "A blinker at the start — the tune plays by itself. A button instead �
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "The blinker winds the kitty up again and again while the sensor sees the box is empty."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огоньки уголь. Мигать можно и самому: огонёк, рычаг и лампа."
+msgstr "Put coal in the embers for the night. You can also blink it yourself: an ember, a lever and a lamp."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23007,6 +23032,11 @@ msgstr "One treat is one trip for ore. Put coal in the Ember for the night."
 #: scripts/ui/scheme_book.gd
 msgid "Он дойдёт до конца поводка: двенадцать клеток вниз. Сундук полон — встанет."
 msgstr "It will reach the end of its leash: twelve cells down. If the chest is full, it stops."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Отзовись!"
+msgstr "Answer me!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23323,6 +23353,11 @@ msgstr "Call to a basket, stump or cart the same way: a sensor by a chest waits 
 #: scripts/ui/scheme_book.gd
 msgid "Так же следи за сундуком или бочкой: датчик рядом скажет, что полно."
 msgstr "Watch a chest or a barrel the same way: a sensor beside it tells you it’s full."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Так мигал маяк Первой семёрки. Где снизу стучат в колокольчик, вечером ответят и лампе."
+msgstr "The First Seven's lighthouse blinked like this. Where the bell rings from below, a lamp gets an answer at dusk too."
 
 #: scripts/ui/scheme_book.gd
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
@@ -27098,6 +27133,11 @@ msgstr "Who's knocking? Theories collected: %d of %d."
 msgid "Кто там, в озере?"
 msgstr "Who's there in the lake?"
 
+#. лампа игрока мигнула две короткие и одну длинную — тот же стук, что и снизу
+#: scripts/world/knock.gd
+msgid "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!"
+msgstr "The lamp blinked — and someone answered from below: tap, tap, ta-a-ap. They can see your light down there!"
+
 #: scripts/world/knock.gd
 msgid "Луч горелки растит росток света"
 msgstr "A burner beam grows the light sprout"
@@ -28161,6 +28201,10 @@ msgstr "This blueprint helps: “%s” — %s"
 #: scripts/world/scheme_advice.gd
 msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
 msgstr "Few fish in the pond: %d of %d. Let them grow."
+
+#: scripts/world/scheme_advice.gd
+msgid "Снизу слышат стук. А видят ли они свет? Мигни лампой!"
+msgstr "Down below they hear knocking. But can they see light? Blink a lamp!"
 
 #: scripts/world/scheme_advice.gd
 msgid "Ты глубоко: тут много руды, и котик накопает её сам."

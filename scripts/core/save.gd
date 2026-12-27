@@ -793,6 +793,7 @@ static func gather_join(peer: int = 0) -> Dictionary:
 	(d["game"] as Dictionary).erase("network_fair")   # участники, пары и дневные кассы остаются у хоста
 	(d["game"] as Dictionary).erase("fish_draws")   # история касс и uid нужны только хосту
 	((d["game"] as Dictionary).get("star_echo", {}) as Dictionary).erase("dream")   # Гостя во сне каждый увидит сам
+	((d["game"] as Dictionary).get("knock", {}) as Dictionary).erase("lamp")   # и первый ответ своей лампе — тоже
 	# Личная таблица едет в том же снимке, что и мир. Отдельный FAIR мог
 	# прийти раньше и потеряться при Game.load_state(). Общий снимок её не содержит.
 	var personal: Dictionary = Game.fair.view_for_peer(peer)
@@ -836,9 +837,11 @@ static func apply_join(d: Dictionary) -> bool:
 	j.erase("player")
 	j.erase("players")
 	var dream: int = Game.star_song.dream
+	var lamp: int = Game.knock.lamp
 	if not apply(j):
 		return false
 	Game.star_song.dream = dream   # к этому котику Гость уже приходил: снимок после перелёта сна не повторит
+	Game.knock.lamp = lamp   # и о лампе ему уже сказали
 	if Net.is_client() and d.get("fair_view") is Dictionary:
 		Game.fair.apply_view(d["fair_view"])
 	return true

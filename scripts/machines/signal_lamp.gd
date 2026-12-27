@@ -4,6 +4,9 @@ extends MachineBase
 ## (и тонкого луча огонька). Выход схемы: «горит / не горит» видно издалека. Светит
 ## слабо (SIGNAL_LAMP_LIGHT): ночную оборону не заменяет. Луч каждый считает сам —
 ## лампа у всех в сети горит одинаково, без пакетов.
+##
+## Лампой можно и позвать: две короткие вспышки, одна длинная (LightCall) — вечером снизу ответят
+## (Knock.lamp_called).
 
 ## Цвет луча (маска Beams, 0 — не горит) на последнем перестроении.
 var lit_color: int = 0
@@ -12,6 +15,7 @@ var _beam_color: int = 0
 var splash_dirty: bool = false
 var _light: Dictionary = {}
 var _lit_on_tick: bool = false
+var _light_call: LightCall = LightCall.new()
 
 
 func _init() -> void:
@@ -50,9 +54,12 @@ func beam_pass(_in_dir: int, color: int) -> Array:
 
 ## Только настоящий такт: проверка кодового замка временно переключает рычаги.
 func logic_step(_tick: int) -> void:
-	if lit_color != 0 and not _lit_on_tick and is_instance_valid(Game.star_echo):
+	var lit: bool = lit_color != 0
+	if lit and not _lit_on_tick and is_instance_valid(Game.star_echo):
 		Game.star_echo.worked(self)
-	_lit_on_tick = lit_color != 0
+	_lit_on_tick = lit
+	if _light_call.hear(lit):
+		Game.knock.lamp_called(global_position)
 
 
 func _relight() -> void:

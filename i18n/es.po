@@ -22315,6 +22315,11 @@ msgstr "+ Guardar mi plano"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "0,5 с"
+msgstr "0,5 s"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "1 с"
 msgstr "1 s"
 
@@ -22557,6 +22562,11 @@ msgstr "Dos puertas una encima de otra forman una sola hoja."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Две мигалки подряд светят, только когда горят обе: слева «коротко, коротко», справа «длинно»."
+msgstr "Dos intermitentes seguidos brillan solo si lucen los dos: a la izquierda «corto, corto», a la derecha «largo»."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Дверь открывается, только когда включены ОБА рычага."
 msgstr "La puerta se abre solo cuando las DOS palancas están encendidas."
 
@@ -22633,6 +22643,11 @@ msgstr "Guardia de cuerda"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Minero de cuerda"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Задержка 2 с ставит длинный луч в паузу после коротких, а лампа складывает оба луча."
+msgstr "El retardo de 2 s pone el rayo largo en la pausa tras los cortos, y la lámpara suma los dos rayos."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22817,6 +22832,11 @@ msgstr "El espía metió la pata en la alcancía y el candado se cerró a su esp
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лампа и пианино зовут: коротко, коротко, длинно."
+msgstr "La lámpara y los pianos llaman: corto, corto, largo."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "La lámpara parpadea sola: el rayo está y no está."
 
@@ -22863,6 +22883,11 @@ msgstr "Un intermitente al principio: la melodía suena sola. Un botón en su lu
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "El intermitente da cuerda al gatito una y otra vez mientras el sensor ve la caja vacía."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огоньки уголь. Мигать можно и самому: огонёк, рычаг и лампа."
+msgstr "Para la noche, pon carbón en las brasas. También puedes hacer la señal tú: una brasa, una palanca y una lámpara."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23007,6 +23032,11 @@ msgstr "Una golosina, un viaje a por mineral. Para la noche, pon carbón en la B
 #: scripts/ui/scheme_book.gd
 msgid "Он дойдёт до конца поводка: двенадцать клеток вниз. Сундук полон — встанет."
 msgstr "Llegará al final de la correa: doce casillas abajo. Si el cofre se llena, se para."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Отзовись!"
+msgstr "¡Respóndeme!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23323,6 +23353,11 @@ msgstr "Así también se llama a la cesta, el tocón y el carrito: el sensor jun
 #: scripts/ui/scheme_book.gd
 msgid "Так же следи за сундуком или бочкой: датчик рядом скажет, что полно."
 msgstr "Vigila igual un cofre o un barril: el sensor al lado avisa de que está lleno."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Так мигал маяк Первой семёрки. Где снизу стучат в колокольчик, вечером ответят и лампе."
+msgstr "Así parpadeaba el faro de los Primeros Siete. Si desde abajo tocan la campanita, al anochecer responden a la lámpara."
 
 #: scripts/ui/scheme_book.gd
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
@@ -27098,6 +27133,11 @@ msgstr "¿Quién llama? Teorías reunidas: %d de %d."
 msgid "Кто там, в озере?"
 msgstr "¿Quién hay en el lago?"
 
+#. лампа игрока мигнула две короткие и одну длинную — тот же стук, что и снизу
+#: scripts/world/knock.gd
+msgid "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!"
+msgstr "La lámpara parpadeó y desde abajo respondieron: toc, toc, to-o-oc. ¡Allí ven tu luz!"
+
 #: scripts/world/knock.gd
 msgid "Луч горелки растит росток света"
 msgstr "El rayo del quemador hace crecer el brote de luz"
@@ -28161,6 +28201,10 @@ msgstr "Te ayuda el plano «%s»: %s"
 #: scripts/world/scheme_advice.gd
 msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
 msgstr "Pocos peces en el estanque: %d de %d. Déjalos crecer."
+
+#: scripts/world/scheme_advice.gd
+msgid "Снизу слышат стук. А видят ли они свет? Мигни лампой!"
+msgstr "Abajo oyen los golpes. ¿Y verán la luz? ¡Haz parpadear una lámpara!"
 
 #: scripts/world/scheme_advice.gd
 msgid "Ты глубоко: тут много руды, и котик накопает её сам."
