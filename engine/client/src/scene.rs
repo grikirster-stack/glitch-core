@@ -34,6 +34,7 @@ mod peek;
 mod probe;
 mod raid;
 mod rainbow;
+mod react;
 mod rest;
 mod rocket;
 mod ski;
@@ -80,6 +81,7 @@ use mur_glitch_core::{
     nap::Doze,
     notes::{Feed, Layout},
     paws::{self, Hands, REACH},
+    reactions::Reactions,
     rocket::Steam,
     sky::Sky,
     sound::{Cue, Sound},
@@ -220,6 +222,8 @@ pub(crate) struct Scene {
     bitten: f64,
     /// Как котик лежит и слипаются ли у него глазки.
     doze: Doze,
+    /// Чем он отвечает на удар, купание, рыбку и музыку.
+    reactions: Reactions,
     /// Что ему скажут, когда он выбьется из сил, и экран с этими словами.
     comfort: Comfort,
     respite: Option<Respite>,
@@ -392,6 +396,7 @@ impl Scene {
             shake: 0.,
             bitten: 0.,
             doze: Doze::default(),
+            reactions: Reactions::default(),
             comfort,
             respite: None,
             told_night: false,
@@ -1054,6 +1059,7 @@ impl Scene {
                 ));
             }
         }
+        self.react();
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
             self.arrange_notes();

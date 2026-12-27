@@ -214,6 +214,12 @@ impl Paws {
         (self.denied_left > 0. && cell.0 >= 0).then_some((cell, self.denied_left))
     }
 
+    /// Клетка, которую сейчас копают, и её раскопанная доля.
+    pub fn digs(&self) -> Option<(Cell, f64)> {
+        let cell = self.target.filter(|_| self.progress > 0.)?;
+        Some((cell, self.progress))
+    }
+
     /// В Player._pointer_actions отсчёт идёт и при ударе или рубке вместо копки.
     fn point(&mut self, land: &Land, hero: &Hero, at: Vec2, dt: f64) {
         self.events.clear();

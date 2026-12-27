@@ -9,6 +9,7 @@ use super::{
     indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
+    react::{draw_dig, Gear},
     Scene,
 };
 use crate::render::{blend, Canvas, DIGITS};
@@ -21,20 +22,19 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{Gait, Look, Outfit, Pose},
+    cat::{self, Gait, Look, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
-    elytra::Elytra,
     flora::{self, Flora},
     fog, glow, graves,
     hero::{self, Hero},
     inventory::Stack,
     machines::{self, marks, Album, Pen},
     math::Vec2,
-    nap::{self, Doze, Kit},
+    nap::{self, Doze},
     night::Shadow,
     pixels::Image,
-    props::Net,
+    reactions::Reactions,
     shades, shadow,
     skis::{Ride, Stand},
     sky::Hour,
@@ -88,10 +88,9 @@ pub(super) struct Shown<'a> {
     pub hero: &'a Hero,
     pub gait: &'a Gait,
     pub doze: &'a Doze,
+    pub reactions: &'a Reactions,
     pub look: Look,
-    /// Вещь в лапе и есть ли в рюкзаке элитры.
-    pub held: Item,
-    pub wings: bool,
+    pub gear: Gear,
 }
 
 impl Shown<'_> {
@@ -734,9 +733,9 @@ impl Scene {
             hero: &self.world.hero,
             gait: &self.gait,
             doze: &self.doze,
+            reactions: &self.reactions,
             look: self.look,
-            held: self.world.bag.selected_stack().item,
-            wings: self.world.has_wings(),
+            gear: Gear::of(&self.world),
         }
     }
 
@@ -753,7 +752,10 @@ impl Scene {
         let (world, space) = (&self.world, self.space());
         let Shown { hero, doze, .. } = cat;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = cat.gait.pose(hero, ride.stance);
+        let pose = Pose {
+            work: cat.gear.works,
+            ..cat.gait.pose(hero, ride.stance)
+        };
         if hero.is_dead() || cat.is_plumed() || self.draw_beast(sketch, cat) {
             return pose;
         }
@@ -764,13 +766,9 @@ impl Scene {
             shadow::draw(sketch, &space, feet, hero.on_ground, doze.shadow());
         }
         let (mood, outfit) = (cat.gait.mood(), Outfit::of(world.land.biome));
-        let kit = Kit {
-            ride,
-            wings: Elytra::of(hero, cat.wings),
-            net: Net::of(hero, cat.held),
-            floats: hero.floats,
-        };
-        nap::draw(sketch, at, (doze, &kit), cat.look, (&pose, &mood, &outfit));
+        let body = (*doze, &self.kit(cat, ride));
+        nap::draw(sketch, at, body, cat.look, (&pose, &mood, &outfit));
+        draw_dig(sketch, &cat.gear, at, cat::paw(&pose));
         pose
     }
 
@@ -1097,6 +1095,10 @@ impl Canvas<'_> {
                     self.fill(rect, light.on(bytes(*color), material), corner);
                 }
                 Draw::Glow(rect, color) => self.halo(*rect, *color, corner, light),
+                Draw::Cone(corners, color) => {
+                    let color = light.tint(*color, material);
+                    self.shape(&Draw::Cone(*corners, color), corner, bytes);
+                }
                 Draw::Blob(points, color) => {
                     self.blob(points, light.on(bytes(*color), material), corner);
                 }

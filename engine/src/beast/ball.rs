@@ -28,7 +28,7 @@ pub(super) fn rolls(hero: &Hero) -> Stance {
 
 /// Овал мячика: низ его стоит на ступнях.
 pub(super) struct Oval {
-    middle: Vec2,
+    pub middle: Vec2,
     /// Полуоси.
     pub wide: f64,
     tall: f64,

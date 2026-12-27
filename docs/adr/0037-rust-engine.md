@@ -180,7 +180,6 @@ Rust позволяет явно управлять размещением и в
 | Большой червь, свои черви и их рейсы | `entities/giant_worm`, `machines/worm_*`, `world/worm_*` | 2 918 |
 | Большой Мур, странные котики, котята и козы | `entities/giant_cat`, `strange_folk`, `kitten`, `mountain_goats` | 2 337 |
 | Мячик, ворота и кольцо | `entities/toy_ball`, `entities/ball_chaser`, `machines/toy_*` | 1 697 |
-| Реакции котика, луч копки и кирка-коготь в лапе | `core/cat_reactions`, `cat_static`, `cat_mood`, `player.gd` | 407 |
 | Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |

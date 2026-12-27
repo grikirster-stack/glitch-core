@@ -575,7 +575,7 @@ func letter_pieces(land: int, w: float) -> Array:
 			out.append(_piece("piece", Lore.letter_part(land, part), w - 2.0 * PIECE_PAD, 2.0 * PIECE_PAD, 0.0 if done else PIECE_GAP))
 			continue
 		var place: String = Tr.s(Biomes.name_of(SevenLetters.LANDS[land]))
-		out.append(_piece("hole", LOCKED if told else tr("Этот кусочек — в терминале края «%s».") % place,
+		out.append(_piece("hole", LOCKED if told else tr("Этот кусочек — в терминале края «%s»: у лагеря или в старой мастерской под землёй.") % place,
 				w - 2.0 * PIECE_PAD, 2.0 * PIECE_PAD, PIECE_GAP))
 		told = true
 	if done:

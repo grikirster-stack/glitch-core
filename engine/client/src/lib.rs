@@ -359,7 +359,11 @@ impl App {
         }
         match &mut self.scene {
             Some(scene) if scene.has_window() => scene.step_back(),
-            Some(scene) => scene.open_pause(),
+            Some(scene) => {
+                if !scene.area_key(0x1b) {
+                    scene.open_pause();
+                }
+            }
             None if self.page.is_some() => self.toggle_atlas(),
             None => return false,
         }
@@ -1337,13 +1341,20 @@ impl App {
             self.scene.as_mut().unwrap().undo_editor(redo);
             return true;
         }
+        if down
+            && (vk == 0x1b || !self.keys[Action::Control as usize])
+            && self.scene.as_mut().unwrap().area_key(vk)
+        {
+            self.play_with(self.home);
+            return true;
+        }
         if down && !self.keys[Action::Control as usize] {
             match vk {
                 b'1'..=b'9' => {
                     self.play_with(self.home);
                     self.select(usize::from(vk - b'1'));
                 }
-                b'P' | b'Q' | b'B' | b'X' | b'H' | b'R' | b'E' | 0xdb | 0xdd => {
+                b'P' | b'Q' | b'B' | b'X' | b'H' | b'G' | b'R' | b'E' | 0xdb | 0xdd => {
                     self.play_with(self.home);
                     self.scene.as_mut().unwrap().panel_key(vk, self.cursor);
                 }

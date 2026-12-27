@@ -379,9 +379,17 @@ impl GameWorld {
     /// То же для мира, который сажает сам: до соседа не меньше трёх клеток на любой высоте
     /// (`World.plant_denial`).
     pub(super) fn check_meadow(&self, kind: PlantKind, cell: Cell) -> Result<(), Barren> {
+        self.check_grove(kind, cell, 0)
+    }
+
+    /// При заливке высокая роща не мешает посадке на другом ярусе.
+    pub(crate) fn check_grove(&self, kind: PlantKind, cell: Cell, tier: i32) -> Result<(), Barren> {
         self.check_soil(kind, cell, 3)?;
         let mut alive = self.plants.iter().filter(|plant| plant.alive);
-        if alive.any(|plant| (plant.stands().0 - cell.x).abs() < 3) {
+        if alive.any(|plant| {
+            let (x, y) = plant.stands();
+            (x - cell.x).abs() < 3 && (tier <= 0 || (y - cell.y - 1).abs() < tier)
+        }) {
             return Err(Barren::Close);
         }
         self.check_fountain(cell)

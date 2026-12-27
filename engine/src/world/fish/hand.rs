@@ -81,6 +81,7 @@ impl GameWorld {
         let left = stock(water.count(), water.cap);
         self.purse.earn(1);
         self.hide_critter(i);
+        self.hero.feats.fished = true;
         let who = if self.critters.list[i].is_crab {
             "Рачок пойман!"
         } else {

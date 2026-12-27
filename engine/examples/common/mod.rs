@@ -145,6 +145,7 @@ impl Recording {
                         tint: self.color(),
                     }
                 }
+                7 => Draw::Cone(std::array::from_fn(|_| self.point()), self.color()),
                 other => panic!("незнакомая команда {other}"),
             });
             let ours = actual.list.get(i);
@@ -154,7 +155,8 @@ impl Recording {
                 theirs.len() == ours.len() && gaps.all(|gap| gap <= slack)
             };
             let is_near = match (&expected, ours) {
-                (Some(Draw::Triangle(theirs, ink)), Some(Draw::Triangle(ours, color))) => {
+                (Some(Draw::Triangle(theirs, ink)), Some(Draw::Triangle(ours, color)))
+                | (Some(Draw::Cone(theirs, ink)), Some(Draw::Cone(ours, color))) => {
                     ink == color && are_near(theirs, ours)
                 }
                 (Some(Draw::Blob(theirs, ink)), Some(Draw::Blob(ours, color))) => {

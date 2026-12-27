@@ -3,16 +3,18 @@
 use super::{
     hud,
     paint::{bytes, Shown, SHADE},
+    react::Gear,
     Scene,
 };
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
-    catalog::{Item, Rgba},
+    catalog::Rgba,
     hero::Hero,
     math::Vec2,
     nap::Doze,
+    reactions::Reactions,
     world::{GameWorld, Phantom, STEP},
 };
 
@@ -26,12 +28,12 @@ pub(super) struct Friend {
     pub nick: String,
     pub look: Look,
     pub hero: Hero,
-    held: Item,
-    wings: bool,
+    gear: Gear,
     /// Комната, в которой он сейчас. Чужую не видно.
     place: Place,
     gait: Gait,
     doze: Doze,
+    reactions: Reactions,
 }
 
 /// В комнате ли котик и чей это дом.
@@ -48,24 +50,25 @@ impl Friend {
             nick: String::new(),
             look: Look(0),
             hero: Hero::new(Vec2::default()),
-            held: Item::NONE,
-            wings: false,
+            gear: Gear::default(),
             place: (false, None),
             gait: Gait::default(),
             doze: Doze::default(),
+            reactions: Reactions::default(),
         }
     }
 
-    /// Запомнить котика, которому сейчас достались поля мира.
-    fn watch(&mut self, world: &GameWorld) {
+    /// Запомнить котика, которому сейчас достались поля мира. `calm` — игрок просил поменьше глитча.
+    fn watch(&mut self, world: &GameWorld, calm: bool) {
         self.nick = world.sower.nick.clone();
         self.look = Look(world.statue_look.unwrap_or(0));
         self.hero = world.hero;
-        self.held = world.bag.selected_stack().item;
-        self.wings = world.has_wings();
+        self.gear = Gear::of(world);
         self.place = place(world);
         self.gait.step(&self.hero, STEP);
         self.doze.step(&self.hero, STEP);
+        let swims = !self.place.0 && self.hero.is_in_water(&world.space());
+        self.reactions.step(&self.hero, swims, calm, STEP);
     }
 
     fn shown(&self) -> Shown<'_> {
@@ -73,9 +76,9 @@ impl Friend {
             hero: &self.hero,
             gait: &self.gait,
             doze: &self.doze,
+            reactions: &self.reactions,
             look: self.look,
-            held: self.held,
-            wings: self.wings,
+            gear: self.gear,
         }
     }
 }
@@ -89,7 +92,7 @@ fn draw_nick(sketch: &mut Canvas, at: Vec2, nick: &str, look: Look) {
 }
 
 impl Scene {
-    /// Посмотреть, что делают друзья. Свой котик после этого снова в полях мира.
+    /// Мир прожил ход: посмотреть, что делают друзья. Свой котик после этого снова в полях мира.
     pub(super) fn meet_friends(&mut self) {
         let Some(party) = &mut self.party else { return };
         let world = &mut self.world;
@@ -100,7 +103,7 @@ impl Scene {
             let uid = world.uid_of(who);
             let old = known.iter().position(|friend| friend.uid == uid);
             let mut friend = old.map_or_else(|| Friend::new(uid), |old| known.swap_remove(old));
-            friend.watch(world);
+            friend.watch(world, self.less_glitch);
             party.friends.push(friend);
         }
         world.pass_turn(own);

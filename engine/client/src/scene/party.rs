@@ -147,15 +147,12 @@ impl Scene {
         };
         let deeds = std::mem::take(&mut party.deeds);
         party.link.step(input, deeds, party.unix);
-        let (mut opened, mut lived) = (false, false);
+        let mut opened = false;
         while let Some(next) = self.party.as_mut().and_then(|party| party.link.due()) {
             match next {
                 Next::World(bytes) => self.renew(&bytes),
                 Next::Turn(turn) => opened |= self.take_turn(&turn, busy),
             }
-            lived = true;
-        }
-        if lived {
             self.meet_friends();
         }
         self.keep_in_touch();

@@ -96,6 +96,9 @@ const KNOCK_TIMES: int = 5
 ## И сигнал (RollCall.call_card): ядро горит, а отзовётся кто-то новый. Зовёт тоже early и по тем же правилам,
 ## но день зова свой: история его не задерживает, и он её тоже.
 const SIGNAL: int = -11
+## И письмо края (LetterGoal): день зова тоже свой. Идёшь к кусочку — карточка ведёт дальше минуты, до самого
+## терминала. Котолёт готов, а письмо не сложено — зовём и тогда: вернуться за ним — целый рейс.
+const LETTER: int = -12
 const FAIR_TIMES: int = 3
 ## К памятнику вне очереди (early) — раз в день и не больше стольких раз с загрузки мира, и только когда рыбок
 ## во столько раз больше цены ступени: последние на неё не просим.
@@ -166,6 +169,7 @@ static var _hire_calls: int = 0
 ## истории, к которым звали уже KNOCK_TIMES раз: назавтра очередь за теми, что после них.
 static var _knock_day: int = -1
 static var _signal_day: int = -1
+static var _letter_day: int = -1
 static var _knock_calls: Dictionary = {}
 static var _tired: Array = []
 
@@ -192,6 +196,7 @@ static func reset() -> void:
 	_hire_calls = 0
 	_knock_day = -1
 	_signal_day = -1
+	_letter_day = -1
 	_knock_calls.clear()
 	_tired.clear()
 	SchemeGoal.reset()
@@ -208,7 +213,7 @@ static func _side_reset() -> void:
 ## ребёнка 25.12.2026: двор девятнадцать дней приносил рыбки, в копилках лежало 58, а карточка не позвала
 ## ни разу — он всё время что-нибудь собирал, и пять минут без прибавки груза не набирались. Ночью и под
 ## землёй молчит. bound — котолёт готов и ждёт героя: дома дел больше нет, зовём только к стуку, который
-## слышно этим вечером, и к сигналу. {} — звать не с чем.
+## слышно этим вечером, к сигналу и к письму, которое ещё не сложено. {} — звать не с чем.
 static func early(p, bound: bool = false) -> Dictionary:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
@@ -219,7 +224,7 @@ static func early(p, bound: bool = false) -> Dictionary:
 	var now: float = Game.game_time
 	if _early != IDs.I.NONE:
 		if now >= _early_from and now - _early_from < EARLY_SEC and not _has_early(p, _early):
-			if bound and _early != SIGNAL:
+			if bound and _early != SIGNAL and _early != LETTER:
 				return {}
 			var step: Dictionary = _first_step(p, _early)
 			if not step.is_empty():
@@ -249,6 +254,9 @@ static func early(p, bound: bool = false) -> Dictionary:
 	elif what == SIGNAL:
 		_signal_day = Game.day_number
 		_part_called(RollCall.call_card())
+	elif what == LETTER:
+		_letter_day = Game.day_number
+		_part_called(LetterGoal.step(p))
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
 	elif what == IDs.I.STATUE:
@@ -262,9 +270,12 @@ static func early(p, bound: bool = false) -> Dictionary:
 
 
 ## Куда позвать вне очереди (NONE — некуда). Сигнал — первым: отзовётся кто-то новый, а ядро горит не всегда.
+## Письмо — следом: ради него и летели.
 static func _early_pick(p, bound: bool) -> int:
 	if _part_turn(RollCall.call_card(), _signal_day):
 		return SIGNAL
+	if _part_turn(LetterGoal.step(p), _letter_day):
+		return LETTER
 	if bound:
 		return IDs.I.NONE
 	if _knock_day != Game.day_number:   # посреди дня список не меняем: карточка не перескочит во время зова
@@ -509,6 +520,8 @@ static func _first_step(p, item: int) -> Dictionary:
 		return Game.knock.step(p, _tired)
 	if item == SIGNAL:
 		return RollCall.call_card()
+	if item == LETTER:
+		return LetterGoal.step(p)
 	if item == FAIR:
 		return {"item": IDs.I.NONE, "text": "Соседи зовут на ярмарку", "title": "Ярмарка соседей", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
 				"at": Vector2.INF, "done": 0, "board": "fair",

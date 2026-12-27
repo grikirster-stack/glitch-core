@@ -1,6 +1,6 @@
 //! Звери из котла на экране: что о них говорят лента и плашка, метки белки и рисунок вместо котика.
 //! Правила — engine/src/world/potion.rs и engine/src/hero/form.rs, сам рисунок — engine/src/beast.rs.
-use super::{paint::Shown, words::potions as words, Scene, SIZE};
+use super::{paint::Shown, react::draw_dig, words::potions as words, Scene, SIZE};
 use mur_glitch_core::{
     beast::Beast,
     canvas::{Canvas, Rect},
@@ -119,6 +119,10 @@ impl Scene {
         };
         beast.draw_shadow(sketch, &space, hero.position, hero.on_ground);
         beast.draw(sketch, hero.position, cat.look);
+        if let Some(paw) = beast.paw() {
+            // Лапы у зверя заняты, только если его заколдовали.
+            draw_dig(sketch, &cat.gear, hero.position, paw);
+        }
         true
     }
 

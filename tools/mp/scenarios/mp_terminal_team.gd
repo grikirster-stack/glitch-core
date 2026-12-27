@@ -2,7 +2,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## mp_terminal_team (ADR-002 § 4.7; MP-I, #94): терминал — команде.
 ##
 ## Хост и Аня у терминала лагеря, оба держат E одновременно: задание и чертёж — один раз
-## на команду, всем — кто прочёл.
+## на команду, всем — кто прочёл. И у Ани прочитанный терминал больше не ждёт: до 27.12.2026 он оставался в списке до
+## нового снимка мира, и E, миникарта и карточка «Прочитай терминал» звали её туда снова.
 ##
 ## Раньше сценарий звался mp_vent_one и сперва проверял «одна вентиляция — один герой».
 ## Укрытие в вентиляции снято (#705), половина про терминал осталась.
@@ -23,6 +24,7 @@ func run_host() -> void:
 	if p0 == null or term.x < 0:
 		await barrier("term")
 		await barrier("read")
+		await barrier("seen")
 		finish()
 		return
 	var tp: Vector2 = World.cell_to_world(term)
@@ -35,6 +37,7 @@ func run_host() -> void:
 	var done0: int = Game.tasks_done
 	var bp0: int = Game.blueprints.size()
 	notes.clear()
+	share_put("term", term)
 	await barrier("term")
 	hold(KEY_E)
 	await wait_until(func() -> bool: return Game.tasks_done > done0, 8.0)
@@ -46,6 +49,8 @@ func run_host() -> void:
 	ok("терминал отработал", not World.terminals.has(term))
 	ok("хост: всем — кто прочёл", notes_with("прочитан") == 1, str(notes))
 	await barrier("read")
+	await barrier("seen")
+	share_clear(["term"])
 	finish()
 
 
@@ -79,4 +84,9 @@ func run_client(_i: int) -> void:
 			"%d → %d" % [done0, Game.tasks_done])
 	ok("c0: всем — кто прочёл терминал", await wait_until(func() -> bool:
 		return notes_with("прочитан") == 1, WAIT), str(notes))
+	var term = share_get("term")
+	ok("c0: прочитанный терминал больше не ждёт и гостя — E к нему не зовёт", term is Vector2i and await wait_until(func() -> bool:
+		return not World.terminals.has(term) and player.interact_target().get("kind", "") != Player.ET_TERMINAL, WAIT),
+			"%s, E: %s" % [str(term), player.interact_target().get("kind", "")])
+	await barrier("seen")
 	finish()
