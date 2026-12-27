@@ -10,10 +10,11 @@ mod fountain;
 mod things;
 mod wreck;
 
+pub use crate::yard_sign::Board;
 pub use bones::Skeleton;
 pub use cableway::{cabin, cabin_front, rope, CabinLook};
 pub use fountain::Fountain;
-pub use things::{Board, Street, Thing};
+pub use things::{Street, Thing};
 pub use wreck::Wreck;
 
 use crate::{
