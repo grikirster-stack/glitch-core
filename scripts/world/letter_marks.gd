@@ -307,7 +307,9 @@ class Paper extends Control:
 			queue_redraw()
 		hud.paper_rect = get_rect() if visible else Rect2()
 
-	## Место листка над точкой at: между плашками и кнопками, что стоят в тех же строках экрана.
+	## Место листка над точкой at: между плашками и кнопками, что стоят в тех же строках экрана. Точка у края,
+	## под картой или списком команды (терминал читает друг), — плашку не обойти: лучше закрыть её, чем уйти за
+	## край экрана.
 	func fit(hud: HUD, at: Vector2) -> Rect2:
 		var blocks: Array = hud._touch_rects().values()
 		for key in ["hp", "emp", "rest", "gifts", "card", "day", "countdown", "map", "team"]:
@@ -328,6 +330,7 @@ class Paper extends Control:
 					to = minf(to, b.position.x - GAP)
 			w = clampf(to - from, WIDTH_MIN, w)
 			r.position.x = clampf(r.position.x, from, maxf(from, to - r.size.x))
+		r.position.x = clampf(r.position.x, GAP, maxf(GAP, hud.size.x - GAP - r.size.x))
 		return Rect2(r.position.floor(), r.size.ceil())
 
 	func _draw() -> void:
