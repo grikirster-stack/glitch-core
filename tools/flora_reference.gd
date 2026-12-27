@@ -13,6 +13,16 @@ const VINES := 400
 ## Порядок — engine/src/worldgen/plants.rs, PlantKind.
 const KINDS: Array[String] = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest", "cow",
 		"boletus"]
+## Вид, номер и край задают ветку Plant.variant(). Сдвиг номера на шесть её сохраняет.
+const FORMS := [
+	["sakura", 0, "meadow"], ["sakura", 2, "meadow"],
+	["apple", 0, "city"], ["apple", 1, "meadow"],
+	["spruce", 0, "snow"], ["spruce", 0, "forest"], ["spruce", 1, "forest"], ["spruce", 2, "forest"],
+	["mushroom", 0, "mushroom"], ["mushroom", 1, "mushroom"], ["mushroom", 2, "mushroom"],
+	["rubber", 1, "meadow"], ["palm", 2, "meadow"], ["bush", 0, "forest"],
+]
+## Росток, два размера юного дерева, взрослое без плодов и с полным урожаем.
+const GROWTH := [0.35, 0.65, 0.85, 1.0, 1.0]
 
 var rng := RandomNumberGenerator.new()
 
@@ -27,15 +37,15 @@ func _run() -> void:
 	var canvas = Recorder.new()
 	Recorder.pen = canvas
 	rng.seed = SEED
-	_plants(Recorder, canvas)
+	var with_dna := _plants(Recorder, canvas)
 	_vines(Recorder, canvas)
 	_world(canvas)
 	var ok: bool = canvas.save(OUTPUT)
-	print("Растения — %d, лианы — %d, картинок %d" % [PLANTS, VINES, canvas._images.size()])
+	print("Растения — %d обычных, %d с ДНК, лианы — %d, картинок %d" % [PLANTS, with_dna, VINES, canvas._images.size()])
 	quit(0 if ok else 1)
 
 
-func _plants(Recorder: GDScript, canvas) -> void:
+func _plants(Recorder: GDScript, canvas) -> int:
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
 	game.game_time = 1000.0
@@ -52,7 +62,9 @@ func _plants(Recorder: GDScript, canvas) -> void:
 	})
 	for kind in KINDS:
 		canvas.out.put_u8(int(script.info(kind)["max"]))
+	var with_dna := FORMS.size() * 3 * GROWTH.size()
 	canvas.out.put_u16(PLANTS)
+	canvas.out.put_u16(with_dna)
 	for i in PLANTS:
 		var plant: Node2D = script.new()
 		plant.live = pixels.live
@@ -70,17 +82,67 @@ func _plants(Recorder: GDScript, canvas) -> void:
 		plant._span = _ground()
 		plant.born = -1.0 if rng.randf() < 0.6 else game.game_time - rng.randf_range(0.0, plant.info(plant.kind)["grow"])
 		plant.floating = plant.kind == "cow" and rng.randf() < 0.5
-		for value in [biome, kind, plant.index, plant.fruit]:
-			canvas.out.put_u8(value)
-		canvas.out.put_float(plant._span.x)
-		canvas.out.put_float(plant._span.y)
-		canvas.out.put_double(plant._t)
-		canvas.out.put_double(roundf(sin(plant._t * 30.0) * plant._shake * 3.0))
-		canvas.out.put_double(plant.growth())
-		canvas.out.put_u8(int(plant.floating))
-		plant._draw()
-		canvas.end_list()
+		_record(canvas, plant, biome, kind)
 		plant.free()
+	# Обходимся без rng, чтобы и лианы, и мир после этой серии остались прежними.
+	var atelier: GDScript = load("res://scripts/core/atelier.gd")
+	var dna: GDScript = load("res://scripts/core/dna.gd")
+	var coats: int = load("res://scripts/core/avatar.gd").CAT_COATS.size()
+	var left: PackedByteArray = atelier.blank()
+	var right: PackedByteArray = atelier.blank()
+	var sparse: PackedByteArray = atelier.blank()
+	var full: PackedByteArray = atelier.blank()
+	left[0] = 2
+	right[atelier.CELLS - 1] = 1
+	sparse[0] = 11
+	sparse[atelier.CELLS - 1] = 4
+	full.fill(15)
+	var edges := [left, right, sparse, full]
+	for i in FORMS.size():
+		var form: Array = FORMS[i]
+		var patch: int = dna.from_patch(atelier.guide_cells(i % atelier.guide_count()))
+		var genes := [patch, dna.with_coat(patch, (i * 5) % coats), dna.from_patch(edges[i % edges.size()])]
+		for j in genes.size():
+			var plant: Node2D = script.new()
+			plant.live = pixels.live
+			plant.flower = flora.draw_flower
+			plant.kind = form[0]
+			plant.index = int(form[1]) + 6 * j
+			plant.dna = genes[j]
+			plant._seen = true
+			plant._span_rev = world.solid_rev
+			plant._span = [Vector2(-56, 56), Vector2(-8, 24), Vector2.ZERO][j]
+			world.biome = ["forest", "snow", "hell"][j] if plant.kind == "bush" else form[2]
+			for k in GROWTH.size():
+				plant._t = 0.25 + float(k)
+				plant._shake = 0.6
+				plant.born = game.game_time - GROWTH[k] * plant.info(plant.kind)["grow"]
+				plant.fruit = plant.info(plant.kind)["max"] if k == GROWTH.size() - 1 else 0
+				_record(canvas, plant, biomes.find(world.biome), KINDS.find(plant.kind))
+			plant.free()
+	return with_dna
+
+
+func _record(canvas, plant: Node2D, biome: int, kind: int) -> void:
+	if plant.dna != 0:
+		canvas.out.put_64(plant.dna)
+		canvas.out.put_utf8_string(plant.variant())
+	for value in [biome, kind, plant.index, plant.fruit]:
+		canvas.out.put_u8(value)
+	canvas.out.put_float(plant._span.x)
+	canvas.out.put_float(plant._span.y)
+	canvas.out.put_double(plant._t)
+	canvas.out.put_double(roundf(sin(plant._t * 30.0) * plant._shake * 3.0))
+	canvas.out.put_double(plant.growth())
+	canvas.out.put_u8(int(plant.floating))
+	plant._draw()
+	# На первой юной стадии ствол и крона уже целиком в записи. Для диагностики
+	# пикселей достаточно двух номеров, без второй копии картинок.
+	if plant.dna != 0 and plant.young_scale() == 0.5:
+		var tex: Dictionary = plant._baked_for("palm", plant.dna) if plant.kind == "palm" else plant._tex
+		canvas.out.put_u16(canvas._number(tex["body"]))
+		canvas.out.put_u16(canvas._number(tex["crown"]))
+	canvas.end_list()
 
 
 ## Чаще всего земля вокруг ровная, иногда корень стоит у обрыва или на одной клетке.

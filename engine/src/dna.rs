@@ -1,6 +1,12 @@
 //! ДНК котика одним числом: цвета и рамка нашивки, окрас (scripts/core/dna.gd).
 //! Дерево берёт её у того, кто его посадил, и растёт по ней.
 
+mod appearance;
+
+pub use appearance::{
+    bark, bloom, bloom_density, color, crown_scale, holes, leaf, lean_px, petals,
+};
+
 use crate::{hash, math::round, rng::Rng};
 
 /// Грудка из ателье: номер нитки в каждой клетке, 0 — пусто. Восемь клеток в ряду, семь рядов.
