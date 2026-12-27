@@ -53,6 +53,8 @@ func run_host() -> void:
 		MachineBase.place_machine("Basket", spot)
 		basket = World.machines.get(spot) as Workplace
 		basket.stamp(p0)
+		# О постройке дальше Net.AOI_HALF клиент узнает, когда подойдёт: ровное место бывает и дальше.
+		ok("клиент у своей корзины", await teleport_proxy(p0, World.cell_to_world(spot + Vector2i(2, 0))))
 		share_put("basket", [spot.x, spot.y])
 	await barrier("plan", 1, 40.0)
 	if basket != null:
