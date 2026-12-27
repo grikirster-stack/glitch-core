@@ -107,6 +107,10 @@ pub enum Event {
     Clicked {
         cell: Cell,
     },
+    /// Вода из ведра смыла здесь кляксу.
+    Rinsed {
+        cell: Cell,
+    },
     Refused {
         cell: Cell,
         why: Refusal,
@@ -128,6 +132,8 @@ pub struct Land<'a> {
     /// Нельзя ли здесь копать.
     pub guarded: &'a dyn Fn(i32, i32) -> bool,
     pub vent: &'a dyn Fn(i32, i32) -> bool,
+    /// Ждёт ли здесь воды клякса.
+    pub soiled: &'a dyn Fn(i32, i32) -> bool,
 }
 
 impl Land<'_> {
@@ -459,6 +465,10 @@ impl Paws {
             Place::Bucket(Bucket::Water) => {
                 if far(hero, cell, WATER_REACH) {
                     return Err(Refusal::Far);
+                } else if (land.soiled)(cell.0, cell.1) && is_open(&land.space(), hero, cell) {
+                    self.swap_held(land, hero, bag, Item::BUCKET);
+                    self.events.push(Event::Rinsed { cell });
+                    return Ok(());
                 }
                 let (x, y) = pour_cell(land.cells, cell, land.built).ok_or(Refusal::NoRoom)?;
                 land.cells.pour(x, y, WATER_FULL.into());
@@ -587,6 +597,12 @@ pub(crate) fn pour_cell(
 
 pub(crate) fn inside((x, y): Cell) -> bool {
     (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y)
+}
+
+/// Нет ли между котиком и клеткой стены: сквозь неё воду не вылить.
+pub(crate) fn is_open(space: &Space, hero: &Hero, cell: Cell) -> bool {
+    let wall = space.first_on_ray(Ray::Sight, hero.position, center(cell), |_, _| false);
+    wall.is_none_or(|wall| wall == cell)
 }
 
 pub(crate) fn far(hero: &Hero, cell: Cell, reach: f64) -> bool {

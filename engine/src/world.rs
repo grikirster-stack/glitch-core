@@ -53,6 +53,7 @@ mod roof;
 pub mod save;
 mod shops;
 mod ski;
+mod splash;
 mod star;
 mod statue;
 mod terminal;
@@ -123,6 +124,7 @@ use now::Focus;
 use plight::Doze;
 use roof::Roof;
 use save::save_stack;
+use splash::Splash;
 use threat::Threat;
 use wings::Fuse;
 use work::{Crew, Feast, Household};
@@ -367,6 +369,7 @@ pub struct GameWorld {
     /// Ночные птицы. В файл их тоже не пишут.
     pub birds: Vec<Bird>,
     flock: Flock,
+    splash: Splash,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
     /// Налёт на базу и её метка.
@@ -571,12 +574,23 @@ impl GameWorld {
         world.grates = read_grates(&file);
         world.graves = file.list("graves").iter().filter_map(Grave::read).collect();
         world.restore_plants(&game, &headroom);
-        for thing in rest.list("items").iter().map(Loot::read) {
-            if thing.bag.is_empty() && thing.kept_for == 0 {
-                world.drops.restore(thing.drop);
+        for i in 0..world.buildings.len() {
+            let Building { cell, record, .. } = &mut world.buildings[i];
+            let (cell, saved) = (*cell, record.get("bird_splash").cloned());
+            record.set_or_drop("bird_splash", None::<Vec2>);
+            world.restore_splash(cell, saved.as_ref());
+        }
+        for saved in rest.list("items") {
+            let mut thing = Loot::read(saved);
+            let number = if thing.bag.is_empty() && thing.kept_for == 0 {
+                world.drops.restore(thing.drop)
             } else {
+                world.drops.enroll(&mut thing.drop);
+                let number = thing.drop.number();
                 world.loot.push(thing);
-            }
+                number
+            };
+            world.restore_splash_on(number, saved.get("bird_splash"));
         }
         let hero = rest.get("player").unwrap_or(&Variant::Nil);
         world.gifts = Gifts::read(hero);
@@ -682,6 +696,7 @@ impl GameWorld {
             squad: Squad::default(),
             birds: Vec::new(),
             flock: Flock::default(),
+            splash: Splash::default(),
             night: Night::new(chance),
             raid: Raid::default(),
             omens: Vec::new(),
@@ -838,6 +853,7 @@ impl GameWorld {
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         let flying = self.stars.len();
+        let splashing = !self.splash.is_idle();
         self.run_cabins();
         if !editing {
             let was_up = self.rest_roofs();
@@ -878,7 +894,7 @@ impl GameWorld {
         self.count_feathers(feathers);
         self.hero.indoors = indoors;
         self.hear_loot();
-        self.move_foes(flying);
+        self.move_foes(flying, splashing);
         self.live();
         self.wait_home();
     }
@@ -947,6 +963,10 @@ impl GameWorld {
     fn use_held(&mut self, input: Input) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
+                Event::Rinsed { cell: (x, y) } => {
+                    self.rinse(Cell { x, y });
+                    return Ok(());
+                }
                 Event::Turned { cell: (x, y) } => {
                     let building = self.building_at(Cell { x, y });
                     return building.map_or(Ok(()), |i| self.turn(i));
@@ -1023,6 +1043,7 @@ impl GameWorld {
         act: impl FnOnce(&mut Land, &mut Hero, &mut Inventory, &mut Paws, &Traits) -> T,
     ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
+        let soiled = self.rinse_cells();
         let mut land = Land {
             workshop: self.is_workshop(),
             catalog: &self.catalog,
@@ -1032,6 +1053,7 @@ impl GameWorld {
             turns: &|x, y| building(x, y).is_some_and(Building::turns),
             guarded: &|x, y| self.land.is_protected(x, y),
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
+            soiled: &|x, y| soiled.contains(&Cell { x, y }),
         };
         let (hero, bag, paws) = (&mut self.hero, &mut self.bag, &mut self.paws);
         let done = act(&mut land, hero, bag, paws, &self.traits);

@@ -8,7 +8,7 @@ use crate::{
     catalog::{Bucket, Place, Tile},
     hero,
     math::Vec2,
-    paws::{breaks, far, first_hit, inside, pour_cell, vacant, REACH, WATER_REACH},
+    paws::{breaks, far, first_hit, inside, is_open, pour_cell, vacant, REACH, WATER_REACH},
     worldgen::Cell,
 };
 
@@ -107,8 +107,8 @@ impl GameWorld {
                 let snowy = self.catalog.shape_next(tile).is_some();
                 near && inside((x, y)) && snowy && !self.is_built(x, y)
             }
-            Place::Bucket(bucket) => self.is_wet_enough(here, bucket == Bucket::Empty),
-            Place::Flask => self.is_wet_enough(here, true),
+            Place::Bucket(bucket) => self.takes_bucket(here, bucket),
+            Place::Flask => self.takes_bucket(here, Bucket::Empty),
             Place::Gondola => near,
             _ => {
                 let turns = self.building_at(here).map(|i| &self.buildings[i]);
@@ -188,15 +188,23 @@ impl GameWorld {
         found.map(|(at, _)| at)
     }
 
-    /// Пустым ведром черпают воду, полным льют туда, где для неё есть место.
-    fn is_wet_enough(&self, Cell { x, y }: Cell, scoops: bool) -> bool {
+    /// Пустым ведром черпают воду, полным смывают кляксу или льют туда, где для воды есть место.
+    fn takes_bucket(&self, cell: Cell, bucket: Bucket) -> bool {
+        let Cell { x, y } = cell;
         if !inside((x, y)) || far(&self.hero, (x, y), WATER_REACH) {
-            false
-        } else if scoops {
-            self.cells.tile(x, y) == Tile::WATER.0
-        } else {
-            pour_cell(&self.cells, (x, y), |x, y| self.is_built(x, y)).is_some()
+            return false;
         }
+        match bucket {
+            Bucket::Empty => self.cells.tile(x, y) == Tile::WATER.0,
+            Bucket::Water if self.can_rinse(cell) => true,
+            _ => pour_cell(&self.cells, (x, y), |x, y| self.is_built(x, y)).is_some(),
+        }
+    }
+
+    /// Смоет ли полное ведро кляксу, если вылить его сюда.
+    pub(super) fn can_rinse(&self, cell: Cell) -> bool {
+        let soiled = self.rinse_cells().contains(&cell);
+        soiled && is_open(&self.aim_space(), &self.hero, (cell.x, cell.y))
     }
 
     /// Последняя свободная клетка на пути лапы к пальцу, до первой преграды.

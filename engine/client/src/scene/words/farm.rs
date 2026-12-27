@@ -45,6 +45,7 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
             format!("Фонарик светит: {}", color(lamp.petal))
         }
         Work::FlowerLamp(_) => "Фонарик пуст: вложи лепесток".into(),
+        Work::Lamp(..) if world.is_lamp_soiled(building.cell) => super::birds::SOILED.into(),
         Work::Dispenser(dispenser) if dispenser.locked => "Сундук рядом чужой".into(),
         Work::Dispenser(dispenser) if dispenser.empty => "Сундук рядом пуст".into(),
         Work::Dispenser(dispenser) => match dispenser.waits {
@@ -73,6 +74,8 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
             (Item::FLOWER, false) => "повязать цветок",
             _ => "повернуть",
         }),
+        // Их включает луч или лапа сверху, а клавиша E с ними ничего не делает.
+        Work::Lamp(..) | Work::Launcher(_) | Work::Plate(_) => None,
         _ => Some("нажать"),
     }
 }

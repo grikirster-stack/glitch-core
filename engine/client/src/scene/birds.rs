@@ -8,7 +8,7 @@ use mur_glitch_core::{
     catalog::{Form, Item, Place, Rgba},
     hero,
     math::{round, sin, Vec2},
-    shadow,
+    shadow, splash,
     terrain::{Biome, Lands},
     world::{Flight, Omen},
 };
@@ -17,6 +17,8 @@ use mur_glitch_core::{
 const WINGS: f32 = 12.;
 /// Котик-птичка вдвое крупнее ночной птицы — ростом с себя (`BIRD_ZOOM`).
 const ZOOM: f64 = 2.;
+/// Клякса с брызгами не выходит дальше за свою точку.
+const SPLAT: f32 = 32.;
 /// Взмахов в секунду, в радианах.
 const BEAT: f64 = 12.;
 
@@ -97,6 +99,18 @@ impl Scene {
         }
     }
 
+    /// «Плюх»: капли и кляксы. Они поверх котиков, построек и лучей, и темнота их не гасит.
+    pub(super) fn draw_splash(&self, sketch: &mut canvas::Canvas, frame: Rect) {
+        let near = frame.grow(SPLAT);
+        let is_near = |at: Vec2| near.contains(at.x, at.y);
+        for at in self.world.blobs().filter(|&at| is_near(at)) {
+            splash::draw_blob(sketch, at);
+        }
+        for blot in self.world.blots().filter(|blot| is_near(blot.at)) {
+            blot.draw(sketch);
+        }
+    }
+
     /// Рисуют ли сейчас птичку вместо котика. Перед концом рисунок мигает.
     pub(super) fn is_plumed(&self) -> bool {
         let hero = &self.world.hero;
@@ -121,7 +135,7 @@ impl Scene {
         let pose = bird::Pose {
             facing: hero.facing,
             flap,
-            dives: false,
+            dives: hero.tuck > 0.,
             hurt: self.gait.mood().hurt > 0.,
         };
         let at = hero.position.offset(0., hover);
@@ -171,9 +185,11 @@ mod tests {
     use crate::{
         pad::Key,
         screen::{Device, Screen},
-        App, Press,
+        Action, App, Press,
     };
-    use mur_glitch_core::{inventory::Stack, world::Goal};
+    use mur_glitch_core::{
+        art::SIZE, body::center, catalog::Machine, inventory::Stack, world::Goal, worldgen::Cell,
+    };
     use std::rc::Rc;
 
     const PHONE: Screen = Screen {
@@ -230,7 +246,44 @@ mod tests {
         assert_eq!(plate(&scene), words::wave(true));
         assert!(scene.has_key(Key::Pulse) && scene.has_key(Key::Rocket));
         scene.world.hero.bird = 5.;
-        assert!(!scene.has_key(Key::Pulse) && !scene.has_key(Key::Rocket));
+        assert!(scene.has_key(Key::Pulse) && !scene.has_key(Key::Rocket));
+    }
+
+    #[test]
+    fn a_plumed_cat_soils_a_lamp_and_the_plate_tells_to_wash_it() {
+        let mut scene = terrace();
+        let lamp = Cell { x: 102, y: 13 };
+        scene.world.build(Machine::SignalLamp, lamp).unwrap();
+        hold(&mut scene, Item::FEATHER, 1);
+        wave(&mut scene);
+        let above = center((lamp.x, lamp.y)).offset(5., -44.);
+        scene.world.hero.teleport(above);
+        assert_eq!(scene.world.charge(), 1.);
+        scene.step(|key| key == Action::Pulse, Press::default());
+        assert!(scene.world.blobs().count() == 1 && scene.world.charge() < 0.1);
+        live(&mut scene, 0.6);
+        assert!(scene.world.is_lamp_soiled(lamp));
+        scene.world.hero.bird = 0.01;
+        scene.world.hero.teleport(center((lamp.x - 1, lamp.y)));
+        live(&mut scene, 0.2);
+        let (left, top) = scene.corner();
+        let at = (lamp.x * SIZE + 8 - left, lamp.y * SIZE + 8 - top);
+        let look = Press {
+            at,
+            ..Press::default()
+        };
+        scene.step(|_| false, look);
+        assert_eq!(plate(&scene), words::SOILED);
+        hold(&mut scene, Item::BUCKET_WATER, 1);
+        let pour = Press {
+            second: true,
+            ..look
+        };
+        scene.step(|_| false, pour);
+        let said = scene.notes.notes();
+        assert!(said.iter().any(|note| note.text == words::RINSED));
+        scene.step(|_| false, look);
+        assert!(plate(&scene).ends_with("X - забрать"), "{}", plate(&scene));
     }
 
     #[test]

@@ -561,6 +561,7 @@ impl Scene {
             self.draw_zones(&mut sketch);
         }
         done(&sketch, Material::Glowing);
+        self.draw_splash(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);

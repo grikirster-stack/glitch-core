@@ -250,11 +250,10 @@ impl Scene {
     pub(super) fn has_key(&self, key: Key) -> bool {
         match key {
             Key::Fly => self.world.is_workshop(),
-            // У птички вместо лап крылья.
-            Key::Pulse | Key::Rocket if self.world.hero.is_bird() => false,
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
-            Key::Rocket => self.can_launch(),
+            // У птички вместо лап крылья.
+            Key::Rocket => self.can_launch() && !self.world.hero.is_bird(),
             _ => true,
         }
     }
@@ -549,6 +548,7 @@ impl Scene {
                 _ => "строить",
             },
             Key::Take => "забрать",
+            Key::Pulse if self.world.hero.is_bird() => "плюх",
             Key::Pulse => "импульс",
             Key::Bag => "рюкзак",
             Key::Diary => "журнал",
