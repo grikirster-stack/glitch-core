@@ -13,7 +13,7 @@ extends ScenarioBase
 ##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
 ##  * карточка ведёт дальше: посади → горелка → три угля → поверни → ещё восемь, чтобы хватило до цветка →
 ##    спроси в Мурграде; зовёт раз в день, а сделал шаг — следующий сразу; рядом ядро — у ростка и у дуг
-##    горелки разные;
+##    горелки разные; росток лежит в сундуке — взять оттуда, помял налёт — починить;
 ##  * мимо зов не проходит: у игры никого — стук ждёт, пока вернутся; не ответил вечером — раз в день
 ##    зовёт карточка, и не больше FarmGoal.KNOCK_TIMES раз; живёт далеко от двора — свет толкается прямо
 ##    под ним и мигают его фонари, а ответил — дальше только у двора;
@@ -409,6 +409,15 @@ func _to_the_flower() -> void:
 	var base: int = stand_in_corridor(2)
 	var spot: Vector2i = Vector2i(World.beacon_cell.x + 13, base - 1)
 	clear_cells(spot + Vector2i(-8, -3), spot + Vector2i(1, 0))
+	# Росток убрали в сундук — карточка его не забывает.
+	var shelf: Chest = put_machine("Chest", spot, 0) as Chest
+	shelf.receive_item(IDs.I.LIGHT_BUD, 1)
+	_drop_all(IDs.I.LIGHT_BUD)
+	var away: Dictionary = Game.knock.step(player)
+	ok("росток лежит в сундуке — «Возьми из сундука · Росток света», и стрелка к сундуку", away.get("text", "")
+			== "%s · %s" % [tr("Возьми из сундука"), tr(DB.item_name(IDs.I.LIGHT_BUD))]
+			and Vector2(away.get("at", Vector2.INF)) == World.cell_to_world(spot), str(away))
+	remove_machine(spot)
 	World.set_tile(_diary_at().x, _diary_at().y, IDs.T.TERMINAL)   # терминал лагеря стоял на этой же площадке
 	World.set_tile(spot.x, base, IDs.T.GRASS)
 	var bud: LightBud = put_machine("LightBud", spot, 0) as LightBud
@@ -456,6 +465,17 @@ func _to_the_flower() -> void:
 	fuel = Game.knock.step(player)
 	ok("луч на ростке, а трёх углей не хватит — сказано сразу, сколько ещё", lit and get_coal.has(fuel.get("text", ""))
 			and fuel.get("have", -1) == 3 and fuel.get("need", -1) == 8, str(fuel))
+	# Помятый налётом росток и под лучом не растёт: уголь подождёт.
+	bud.raid_stop()
+	var dent: Dictionary = Game.knock.step(player)
+	ok("налёт помял росток — «Почини росток света», стрелка к нему и чем чинить", dent.get("text", "") == "Почини росток света"
+			and Vector2(dent.get("at", Vector2.INF)) == bud.global_position
+			and dent.get("detail", "") == tr(MachineBase.REPAIR_AFTER_RAID), str(dent))
+	ok("к ростку звали уже сколько можно, а про помятый скажут всё равно",
+			Game.knock.step(player, [Knock.TITLE]).get("text", "") == "Почини росток света",
+			str(Game.knock.step(player, [Knock.TITLE])))
+	bud.raid_restart()
+	bud.hp = bud.max_hp
 	player.inv.add(IDs.I.COAL, 5)
 	fuel = Game.knock.step(player)
 	ok("набрал восемь — «Положи уголь в горелку»: этого хватит до самого цветка", fuel.get("text", "") == "Положи уголь в горелку"

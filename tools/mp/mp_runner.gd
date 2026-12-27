@@ -38,7 +38,8 @@ const HOME_ONLY: Array = [
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
 	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
 	"mp_yard_neighbour", "mp_yard_play", "mp_knock", "mp_knock_server", "mp_roll_call", "mp_roll_call_server",
-	"mp_paw", "mp_paw_server", "mp_home_grove", "mp_story", "mp_story_server", "mp_slow_flight", "mp_fair_away"]
+	"mp_paw", "mp_paw_server", "mp_home_grove", "mp_story", "mp_story_server", "mp_slow_flight", "mp_fair_away",
+	"mp_join_flight", "mp_story_late"]
 ## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
 const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]
 
@@ -61,6 +62,8 @@ const MP_REGISTRY: Dictionary = {
 	"mp_dedicated": {"file": "mp_dedicated.gd", "title": "сеть: выделенный сервер", "clients": 2,
 		"dedicated": true,
 		"desc": "хост --server без своего героя: у клиентов нет его марионетки и строки в лобби, он не цель фантомам и не занимает места; директор теней считает от игрока, а не от него: эхо выходит у клиента и идёт к клиенту, путь к клетке над миром не ищется, награду за налёт получает игрок; оба клиента видят друг друга; котолёт летает только над своей планетой: один в кабине видит звёзды и получает рыбок, второй остаётся на земле, мир и площадка те же"},
+	"mp_join_flight": {"file": "mp_join_flight.gd", "title": "сеть: вход в игру посреди полёта", "clients": 1, "timeout_ms": 240000,
+		"desc": "друга приняли, он строит прежний край, а котолёт меняет мир — друг оказывается в новом краю у котолёта, и мир у него тот же, что у хозяина; второй вход — под самый конец полёта"},
 	"mp_fair_away": {"file": "mp_fair_away.gd", "title": "сеть: вражда двух друзей и котолёт", "clients": 1, "timeout_ms": 240000,
 		"desc": "друзья вызвали друг друга и улетели посреди раунда: в «Снегу» ярмарки нет, а дома раунд сыгран у обоих одинаково, следующие смены ждут хозяев; гостю сказали о вражде то же, что хозяину, и после посадки; дома вражду доиграли — флажок у победителя"},
 	"mp_slow_flight": {"file": "mp_slow_flight.gd", "title": "сеть: перелёт со слабого устройства", "clients": 1, "timeout_ms": 240000,
@@ -167,6 +170,8 @@ const MP_REGISTRY: Dictionary = {
 	"mp_story_server": {"file": "mp_story.gd", "title": "сеть: сюжет подряд на выделенном сервере — двое гостей", "clients": 2,
 		"dedicated": true, "timeout_ms": 420000,
 		"desc": "то же без хозяина мира: всё делают двое гостей, а письма приносят облёты планеты — семь облётов, семь писем, восьмой нового не приносит"},
+	"mp_story_late": {"file": "mp_story_late.gd", "title": "сеть: друга позвали посреди истории", "clients": 1, "timeout_ms": 420000,
+		"desc": "хозяин проходит историю один, а в пяти местах входит новый друг: на стуке — и отвечает на него, после первого имени — и даёт второе, в «Снегу» на письме без кусочка — и читает его, на отсчёте сигнала — и слышит перекличку, после песни — и к прошлому его не зовут; между делом игру записали и подняли из файла; история у вошедшего с порога та же, что у хозяина"},
 	"mp_yard_neighbour": {"file": "mp_yard_neighbour.gd", "title": "сеть: Пушок-сосед и колокольчик — задание мира считает хост", "clients": 1, "timeout_ms": 120000,
 		"desc": "Пушок и колокольчик у клиента там же; E клиента у Пушка (InvOp.TALK, номер соседа) — у хоста задание «попросил яблочко», у клиента облачко и строка с его именем, метка — из пакета GLOBAL; яблоко в рюкзаке героя клиента — «?»; E — яблоко уходит, рыбки в кошелёк клиента, задание выполнено и у клиента; E у колокольчика — качается у клиента и у хоста, Пушок зовёт к себе"},
 	"mp_yard_play": {"file": "mp_yard_play.gd", "title": "сеть: двор у Большого дерева — батут, лужа и яблоня у клиента те же, рыбку и яблоки считает хост", "clients": 1, "timeout_ms": 120000,
@@ -459,6 +464,7 @@ const MP_SECONDS: Dictionary = {
 	"mp_slow_join": 60,
 	"mp_slow_flight": 75,
 	"mp_fair_away": 35,
+	"mp_join_flight": 40,
 	"mp_keeper": 47,
 	"mp_workshop": 45,
 	"mp_lapse": 44,
@@ -480,6 +486,7 @@ const MP_SECONDS: Dictionary = {
 	"mp_paw_server": 35,
 	"mp_story": 110,
 	"mp_story_server": 80,
+	"mp_story_late": 100,
 	"mp_cauldron": 30,
 	"mp_clockwork": 30,
 	"mp_death": 30,

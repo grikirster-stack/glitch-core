@@ -58,6 +58,7 @@ func _furnish(room: Rect2i, circuit: int) -> void:
 		var bud := _place("LightBud", c)
 		if bud != null:
 			_grow_bud(bud)
+			bud.raid_stopped = (c.x + c.y) % 5 == 0   # по клетке, не жребием: лишнее число сдвинуло бы все комнаты
 			_order_light(c)
 	for m: Node2D in _world.machines.values():
 		if m.kind == "Pail" and _yard.has_point(m.cell):

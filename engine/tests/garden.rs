@@ -203,6 +203,34 @@ fn e_shakes_the_tree_before_taking_a_building_apart() {
 }
 
 #[test]
+fn e_goes_to_the_plant_with_something_to_give_then_to_the_shown_one() {
+    let mut world = island(Biome::Meadow);
+    sow(&mut world, Item::SEED_RUBBER, BED);
+    let beside = Cell {
+        x: BED.x + 1,
+        ..BED
+    };
+    sow(&mut world, Item::WHEAT, beside);
+    let near = world.plants.len() - 1;
+    let far = near - 1;
+    let kinds = [far, near].map(|plant| world.plants[plant].kind);
+    assert_eq!(kinds, [PlantKind::Rubber, PlantKind::Wheat]);
+    let away = Cell { x: 5, y: 5 };
+    let mut ask = |sap, ears, aim| {
+        world.plants[far].fruit = sap;
+        world.plants[near].fruit = ears;
+        world.plant_for(aim)
+    };
+    assert_eq!(ask(2, 3, away), Some(near));
+    assert_eq!(ask(2, 3, BED), Some(far));
+    // Колоски ближе, и показали на них, но срезать пока нечего.
+    assert_eq!(ask(2, 0, away), Some(far));
+    assert_eq!(ask(2, 0, beside), Some(far));
+    assert_eq!(ask(0, 0, away), Some(near));
+    assert_eq!(ask(0, 0, BED), Some(far));
+}
+
+#[test]
 fn tree_remembers_who_planted_it_and_grows_native_to_its_land() {
     let mut world = island(Biome::Snow);
     let patch = dna::patch(&format!("{:0>56}", "4456")).unwrap();

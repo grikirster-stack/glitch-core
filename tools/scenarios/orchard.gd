@@ -1,6 +1,7 @@
 extends ScenarioBase
 ## Сад Мурры (хотелки ребёнка, ноябрь 2026): деревья, семечки, пальмы, лианы, вода.
 ##  * яблоню трясут (E) — падают яблоки;
+##  * два растения рядом: E — тому, с которого есть что взять; полны оба — тому, на которое показали, иначе ближнему;
 ##  * яблоню рубят (ЛКМ) — брёвна и 1–2 семечка, дерево исчезает;
 ##  * семечко сажают (ПКМ) — росток, через время роста — взрослое дерево с плодами;
 ##  * срубленное и посаженное переживает сохранение и загрузку;
@@ -80,6 +81,8 @@ func run() -> void:
 			apple.alive = true
 			Game.load_state(saved)
 			ok("срубленное и посаженное переживают сохранение", young.alive and not apple.alive)
+	# --- Два растения рядом.
+	await _check_beside(_quiet_spot(World.world_to_cell(apple.global_position).x))
 	# --- Хитбокс — вся нарисованная крона.
 	_check_crowns()
 	# --- Телефон: тап по кроне — рубка.
@@ -96,6 +99,40 @@ func run() -> void:
 	_check_displace()
 	clear_input()
 	finish()
+
+
+## Каучуковое дерево, где сок ещё набегает, а в шаге от него цветочный куст (Player.plant_for_e). Раньше E доставалось
+## тому, что ближе, — и у коровки с молоком игра отвечала про сок дерева.
+func _check_beside(spot: Vector2i) -> void:
+	ok("есть место для двух растений", spot.x >= 0, str(spot))
+	if spot.x < 0:
+		return
+	var near: Plant = World._add_plant("rubber", spot.x, spot.y + 1)
+	var far: Plant = World._add_plant("bush", spot.x + 1, spot.y + 1)
+	Game._ensure_flora()
+	player.inv.selected = maxi(0, empty_slot())
+	player.global_position = near.reach_point() + Vector2(3.0, -1.0)
+	player.vel = Vector2.ZERO
+	var aside: Vector2 = player.global_position + Vector2(-70.0, -70.0)
+	Game.flora[near.index] = 0
+	ok("сок ещё набегает — E кусту: на нём цветы", await _e_goes(far, aside) and UI.hud.hint_text.begins_with(tr(HUD.HINT_PICK)),
+			UI.hud.hint_text)
+	Game.flora[near.index] = 3
+	ok("взять есть что с обоих — E ближнему", await _e_goes(near, aside), UI.hud.hint_text)
+	ok("показали на куст — E ему", await _e_goes(far, far.reach_point()), UI.hud.hint_text)
+	Game.flora[near.index] = 0
+	Game.flora[far.index] = 0
+	ok("взять нечего — E ближнему, и он говорит почему", await _e_goes(near, aside)
+			and UI.hud.hint_text.contains("сок ещё набегает"), UI.hud.hint_text)
+	near.alive = false
+	far.alive = false
+
+
+## Курсор в точке at: достанется ли E растению plant.
+func _e_goes(plant: Plant, at: Vector2) -> bool:
+	aim(at)
+	await wait(0.2)
+	return player.interact_target().get("node") == plant
 
 
 ## Край кроны (там, где нарисованы листья) — это дерево: раньше хитбокс был уже кроны
@@ -191,6 +228,22 @@ func _plant_spot(from_x: int) -> Vector2i:
 			var x: int = from_x + dx * side
 			var c: Vector2i = Vector2i(x, World.surface[x] - 1)
 			if World.plant_denial("apple", c) == "" and absi(World.surface[x - 2] - World.surface[x]) <= 1:
+				return c
+	return Vector2i(-1, -1)
+
+
+## То же, но трава ровная, а рядом ни двери, ни жителя: E у них — в гости или поговорить (сид 4242 — у Бабушки).
+func _quiet_spot(from_x: int) -> Vector2i:
+	for dx in range(4, 140):
+		for side in [1, -1]:
+			var x: int = from_x + dx * side
+			if x < 8 or x > World.W - 9:
+				continue
+			var c: Vector2i = Vector2i(x, World.surface[x] - 1)
+			var at: Vector2 = World.cell_to_world(c)
+			if World.plant_denial("rubber", c) == "" and World.surface[x - 1] == World.surface[x] and World.surface[x + 1] == World.surface[x] \
+					and World.house_door_near(at, 96.0) == null and not World.village_npcs.any(func(n) -> bool:
+						return is_instance_valid(n) and (n as Node2D).global_position.distance_to(at) < 160.0):
 				return c
 	return Vector2i(-1, -1)
 

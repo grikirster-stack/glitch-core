@@ -826,6 +826,11 @@ static func load_counts(v) -> Dictionary:
 
 const NET_BASE_BYTES: int = 4
 const NF_DIR_SHIFT: int = 4   ## dir 0..3 — биты 4–5 байта флагов
+## Помята налётом и ждёт починки (raid_stopped) — старший бит байта флагов: бит 6 занял сундук
+## (Chest.NF_GUARD). Раньше отметка ехала к клиенту только вместе с постройкой: помятая при нём
+## не говорила, почему стоит, а починенная просила починить до конца игры. Старая сборка бит не
+## читает: длина записи и PROTO прежние.
+const NF_RAIDED: int = 128
 ## Восемь положений в эти два бита не влезают (биты 2–3 — рубильник генератора).
 ## Горелка кладёт dir в свободные биты своего байта пламени, зеркало — в свой
 ## байт. База по-прежнему пишет только 0..3, длина пакетов других машин та же.
@@ -836,6 +841,8 @@ func net_state() -> PackedByteArray:
 	b.resize(NET_BASE_BYTES)
 	b[0] = net_u8(hp / maxf(max_hp, 0.001))
 	b[1] = (dir & 3) << NF_DIR_SHIFT   ## 0..3; диагональ 4..7 дописывает наследник
+	if raid_stopped:
+		b[1] |= NF_RAIDED
 	b[2] = 0                           ## байт efficiency снят (#170), длина та же
 	b[3] = net_u8(progress)
 	return b
@@ -846,6 +853,11 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if b.size() < NET_BASE_BYTES:
 		return -1
 	hp = float(b[0]) / 255.0 * max_hp
+	var dented: bool = (int(b[1]) & NF_RAIDED) != 0
+	if dented != raid_stopped:
+		raid_stopped = dented
+		anim = 1.0   # вздрагивает и у гостя, как у хоста в raid_stop и raid_restart
+		queue_redraw()
 	# Восемь положений базу не касаются: два бита здесь — только 0..3.
 	# Горелка и зеркало дочитывают dir сами, иначе диагональ затиралась бы.
 	if turn_steps <= 4:
