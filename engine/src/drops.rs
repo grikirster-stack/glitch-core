@@ -149,6 +149,11 @@ impl Drops {
         }
     }
 
+    /// Кладёт вещь, не подбрасывая: она просто упадёт.
+    pub(crate) fn lay(&mut self, stack: Stack, at: Vec2) {
+        self.push(Drop::new(stack, at));
+    }
+
     /// Герой бросает вещь вперёд, дальше, чем она притягивается: другу, а не себе. `uid` — номер его
     /// профиля.
     pub fn throw(&mut self, uid: i64, hero: &Hero, stack: Stack) {

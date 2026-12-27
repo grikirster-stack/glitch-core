@@ -54,8 +54,8 @@ struct Blob {
     look: f64,
 }
 
-/// На ком клякса. Жителей и растения узнаём по номеру в списке, он не меняется, теней, ниндзя и
-/// вещи — по их собственному.
+/// На ком клякса. Жителей и растения узнаём по номеру в списке, он не меняется, теней, ниндзя, вещи и
+/// мячики — по их собственному.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Target {
     Building(Cell),
@@ -64,6 +64,7 @@ enum Target {
     Ninja(u32),
     Cow(usize),
     Thing(u32),
+    Ball(u32),
     Shade(i64),
 }
 
@@ -116,10 +117,10 @@ impl Stain {
     }
 }
 
-/// Клякса на вещи и постройке меньше, чем на котике.
+/// Клякса на вещи, мячике и постройке меньше, чем на котике.
 fn size_on(target: Target) -> f64 {
     match target {
-        Target::Building(_) | Target::Thing(_) => 0.66,
+        Target::Building(_) | Target::Thing(_) | Target::Ball(_) => 0.66,
         _ => 0.80,
     }
 }
@@ -398,6 +399,11 @@ impl GameWorld {
     /// Клякса на вещи под этим номером для файла.
     pub(super) fn save_splash_on(&self, thing: u32) -> Option<Vec2> {
         self.shift_on(Target::Thing(thing))
+    }
+
+    /// Клякса на мячике под этим номером для файла.
+    pub(super) fn save_splash_on_ball(&self, ball: u32) -> Option<Vec2> {
+        self.shift_on(Target::Ball(ball))
     }
 
     fn shift_on(&self, target: Target) -> Option<Vec2> {

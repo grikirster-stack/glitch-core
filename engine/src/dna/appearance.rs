@@ -23,9 +23,14 @@ pub const PALETTE: [Rgba; THREADS] = [
     Rgba::opaque(0xF4C89A),
 ];
 
-/// Цвет нашивки по частоте. Нулевой — главный, второй и дальше — третий цвет.
+/// Нитка нашивки по частоте. Нулевая — главный цвет, вторая и дальше — третий.
+pub(crate) fn thread(dna: i64, k: usize) -> u8 {
+    read(dna, COLORS[k.min(2)]) as u8
+}
+
+/// Цвет этой нитки.
 pub fn color(dna: i64, k: usize) -> Rgba {
-    PALETTE[read(dna, COLORS[k.min(2)]) as usize]
+    PALETTE[usize::from(thread(dna, k))]
 }
 
 /// К светлой коре примешивается цвет шёрстки, к тёмной — цвет её рисунка.
@@ -81,7 +86,8 @@ fn hsv(h: f64, s: f64, v: f32) -> Rgba {
     }
 }
 
-fn tones(base: Rgba) -> [Rgba; 6] {
+/// Тона цвета от блика до холодной тени.
+pub(crate) fn tones(base: Rgba) -> [Rgba; 6] {
     let (h, s) = hue_saturation(base);
     let shade = hsv((h + 0.06) % 1., (s * 0.8 + 0.25).min(1.), 0.13);
     let light = hsv(h, s * 0.25, 1.);
@@ -95,7 +101,7 @@ fn tones(base: Rgba) -> [Rgba; 6] {
     ]
 }
 
-/// Тона листвы от блика до холодной тени.
+/// Тона листвы.
 pub fn leaf(dna: i64) -> [Rgba; 6] {
     tones(color(dna, 0))
 }

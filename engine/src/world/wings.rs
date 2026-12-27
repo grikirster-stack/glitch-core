@@ -16,6 +16,8 @@ use crate::{
 pub enum Firework {
     /// Салют из этой точки. Узор выбирает город, а у ракеты из лап он случайный.
     Salute { at: Vec2, look: Option<i64> },
+    /// Хлопок прямо здесь, без ракеты: над воротами и кольцом.
+    Burst { at: Vec2, look: i64 },
     /// Ракета за спиной у котика на этом месте.
     Boost(usize),
 }
@@ -25,7 +27,7 @@ impl Firework {
     pub fn salute(self) -> Option<(Vec2, Option<i64>)> {
         match self {
             Self::Salute { at, look } => Some((at, look)),
-            Self::Boost(_) => None,
+            Self::Burst { .. } | Self::Boost(_) => None,
         }
     }
 }

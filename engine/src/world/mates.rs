@@ -102,6 +102,7 @@ macro_rules! own {
             splash: _,
             flasks: _,
             thrown: _,
+            balls: _,
             gossip: _,
             night: _,
             raid: _,

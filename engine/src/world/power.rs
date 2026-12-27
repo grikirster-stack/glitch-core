@@ -91,6 +91,8 @@ pub enum Work {
     Mail(Pad),
     Statue(super::Statue),
     Charge(super::Charge),
+    Goal(super::Score),
+    Hoop(super::Score),
 }
 
 #[derive(Clone, Debug, PartialEq, State)]
@@ -227,6 +229,8 @@ impl Work {
             Kind::Mail => Self::Mail(Pad::read(saved)),
             Kind::Statue => Self::Statue(super::Statue::read(saved)),
             Kind::Dynamite => Self::Charge(super::Charge::read(saved)),
+            Kind::Goal => Self::Goal(super::Score::read(saved)),
+            Kind::Hoop => Self::Hoop(super::Score::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -288,6 +292,7 @@ impl Work {
             Self::Mail(pad) => pad.save(file),
             Self::Statue(s) => s.save(file),
             Self::Charge(charge) => charge.save(file),
+            Self::Goal(score) | Self::Hoop(score) => score.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -533,6 +538,12 @@ impl GameWorld {
             Work::Oven(oven) => self.run_oven(i, oven),
             Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
             Work::Pail(pail) => self.run_pail(pail),
+            Work::Goal(score) | Work::Hoop(score) => {
+                // «ГОЛ!» погас, и луч снова гаснет в сетке.
+                if score.fade() {
+                    self.open_gate(i, false);
+                }
+            }
             farm => self.run_farm(i, farm),
         }
         self.buildings[i].work = work;
@@ -874,7 +885,7 @@ impl GameWorld {
         )
     }
 
-    fn open_gate(&mut self, i: usize, now: bool) {
+    pub(super) fn open_gate(&mut self, i: usize, now: bool) {
         self.beams.tune(i, |device| match device {
             Device::Gate { open, .. } => core::mem::replace(open, now) != now,
             _ => false,
@@ -911,7 +922,7 @@ impl GameWorld {
         (0..y).all(|y| !self.cells.solid(self.cells.tile(x, y)))
     }
 
-    /// Стоит ли на плитке живой котик, житель, тень или ниндзя. Мячик придёт со своей системой.
+    /// Стоит ли на плитке живой котик, житель, тень или ниндзя, лежит ли на ней мячик.
     fn is_pressed(&self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
         let corner = |inset: i32| Vec2::new(f64::from(x * 16 + inset), f64::from(y * 16 + inset));
@@ -921,8 +932,10 @@ impl GameWorld {
         };
         let mut cats = self.cats();
         let stands = cats.any(|hero| !hero.is_dead() && hero.touches(corner(2), 12.0));
-        let mut villagers = self.villagers.iter().map(|villager| villager.body.at);
-        stands || villagers.any(covers) || self.foes().any(covers)
+        let villagers = self.villagers.iter().map(|villager| villager.body.at);
+        let balls = self.balls.list.iter().map(|ball| ball.position);
+        let mut others = villagers.chain(self.foes()).chain(balls);
+        stands || others.any(covers)
     }
 
     /// Условие датчика. Чужака и гонку ярмарки увидит, когда они появятся в ядре.

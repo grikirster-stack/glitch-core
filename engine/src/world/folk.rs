@@ -2,10 +2,18 @@
 //! (scripts/entities/city_cat.gd). Гуляют у своего места, замечают героя, здороваются.
 //!
 //! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом. Хозяин
-//! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. Чары — в
-//! [`super::spell`]. Котята на крышах, мячик и показ нарядов придут позже.
+//! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. С мячиком
+//! играют все, правила — в [`super::ball::chase`], чары — в [`super::spell`]. Котята на крышах и показ
+//! нарядов придут позже.
 
-use super::{clock::STEP, power::tick, quests::NPCS, spell::Cat, GameWorld, Reply, Spell};
+use super::{
+    ball::chase::{Chaser, Neighbor},
+    clock::STEP,
+    power::tick,
+    quests::NPCS,
+    spell::Cat,
+    GameWorld, Reply, Spell,
+};
 use crate::{
     cat::Look,
     catalog::{balance::NPC_BALL_ZONE, Form},
@@ -118,6 +126,7 @@ pub struct Walker {
     pub speech: Option<Speech>,
     /// Склянка зелья превратила его в зверя.
     pub spell: Option<Spell>,
+    pub(super) chaser: Chaser,
     /// Куда идёт и сколько ещё постоит.
     goal: f64,
     rest: f64,
@@ -127,6 +136,13 @@ pub struct Walker {
 }
 
 impl Walker {
+    /// Облачко повисит только столько секунд.
+    fn hurry(&mut self, seconds: f64) {
+        if let Some(speech) = &mut self.speech {
+            (speech.age, speech.left) = (speech.left - seconds, seconds);
+        }
+    }
+
     fn breathe(&mut self) {
         self.breath += STEP;
         if let Some(speech) = &mut self.speech {
@@ -136,7 +152,12 @@ impl Walker {
         self.speech.take_if(|speech| speech.left <= 0.0);
     }
 
-    fn face(&mut self, x: f64) {
+    /// Машет лапой по мячику: у рисунка лапа вперёд и подскок.
+    pub fn swings(&self) -> bool {
+        self.chaser.swings()
+    }
+
+    pub(super) fn face(&mut self, x: f64) {
         self.facing = if x >= self.at.x() { 1 } else { -1 };
         self.stride = 0.0;
     }
@@ -155,7 +176,7 @@ impl Walker {
     }
 
     /// От места до места его пол ровный: ни ямы, ни стены.
-    fn is_clear(&self, cells: &Cells, from: f64, to: f64) -> bool {
+    pub(super) fn is_clear(&self, cells: &Cells, from: f64, to: f64) -> bool {
         let row = self.floor;
         let firm = |x, y| cells.solid(cells.tile(x, y));
         (column(from.min(to))..=column(from.max(to))).all(|x| {
@@ -201,7 +222,7 @@ impl Walker {
         Move::Step(way.signum() * way.abs().min(speed * STEP))
     }
 
-    fn walk(&mut self, step: f64) {
+    pub(super) fn walk(&mut self, step: f64) {
         self.at.x = (self.at.x() + step) as f32;
         self.stride += step.abs() * GAIT;
     }
@@ -256,6 +277,7 @@ impl Villager {
             _ => look,
         };
         let home = Vec2::new(f64::from(x * 16 + 8), f64::from(y * 16) - FEET);
+        let around = |reach: f64| (home.x() - reach, home.x() + reach);
         Self {
             body: Walker {
                 look: Look(look),
@@ -265,6 +287,13 @@ impl Villager {
                 breath: npc as f64 * 1.7,
                 speech: None,
                 spell: None,
+                chaser: Chaser::new(
+                    home.x(),
+                    home.y() + FEET,
+                    around(NPC_BALL_ZONE),
+                    around(WANDER),
+                    true,
+                ),
                 goal: home.x(),
                 rest: 0.0,
                 floor: y,
@@ -288,14 +317,14 @@ impl Villager {
         (self.home.x() - WANDER, self.home.x() + WANDER)
     }
 
-    /// `guest` — где котик, которого он принимает, и комната.
-    fn step(&mut self, world: &GameWorld, npc: usize, guest: Option<(Vec2, &Room)>) {
+    /// Где он на этом шаге. `host_place` — его место в комнате, где он принимает гостя.
+    fn settle_in(&mut self, world: &GameWorld, host_place: Option<Vec2>) {
         let borders = self.borders();
         let body = &mut self.body;
         body.breathe();
-        let was_home = core::mem::replace(&mut self.receives, guest.is_some());
-        if let Some((_, room)) = guest {
-            body.at = room.host_place();
+        let was_home = core::mem::replace(&mut self.receives, host_place.is_some());
+        if let Some(place) = host_place {
+            body.at = place;
         } else if was_home {
             (body.at, body.goal) = (self.home, self.home.x());
         }
@@ -305,12 +334,12 @@ impl Villager {
                 body.settle(x);
             }
         }
-        if !self.receives && self.play_mouse(world, npc) {
-            // Мышка важнее всего остального.
-            return;
-        }
+    }
+
+    /// Смотрит на котика рядом, а нет его — гуляет. `guest` — где котик, которого он принимает.
+    fn look_around(&mut self, world: &GameWorld, guest: Option<Vec2>) {
         let at = self.body.at;
-        let cat = guest.map_or_else(|| world.cat_beside(at), |(at, _)| at);
+        let cat = guest.unwrap_or_else(|| world.cat_beside(at));
         if self.receives || cat.distance_to(at) < NOTICE {
             self.body.face(cat.x());
         } else {
@@ -357,7 +386,8 @@ impl Villager {
             chase.cries += 1;
             self.say(words.to_owned());
         }
-        let goal = hero.x().clamp(home - NPC_BALL_ZONE, home + NPC_BALL_ZONE);
+        let (left, right) = self.body.chaser.zone;
+        let goal = hero.x().clamp(left, right);
         let (body, way) = (&mut self.body, goal - here);
         if way.abs() < 1.0 || !body.is_clear(&world.cells, here, goal) {
             body.stride = 0.0;
@@ -410,6 +440,21 @@ impl Villager {
     }
 }
 
+impl Neighbor for Villager {
+    fn body(&self) -> &Walker {
+        &self.body
+    }
+
+    fn body_mut(&mut self) -> &mut Walker {
+        &mut self.body
+    }
+
+    fn call(&mut self, words: String, seconds: f64) {
+        self.say(words);
+        self.body.hurry(seconds);
+    }
+}
+
 /// Горожанин. Заданий не даёт, ночью он дома.
 #[derive(State)]
 pub struct Citizen {
@@ -445,6 +490,8 @@ impl Citizen {
                 breath: number as f64 * 1.3,
                 speech: None,
                 spell: None,
+                // Его место — середина улицы, а мячик — его дело на всей улице.
+                chaser: Chaser::new((walk.0 + walk.1) * 0.5, y + FEET, walk, walk, false),
                 goal: x.into(),
                 rest: rng.between(0.0, 3.0),
                 floor: round((y + FEET) / 16.0),
@@ -458,15 +505,20 @@ impl Citizen {
         }
     }
 
-    fn step(&mut self, world: &GameWorld) {
+    /// На улице ли он сейчас. Ночью и пока там негде встать — дома.
+    fn come_out(&mut self, world: &GameWorld) {
         let day = !world.clock.is_night();
         if day {
             self.keep_footing(&world.cells);
         }
         self.outside = day && self.evicted.is_none();
+    }
+
+    /// Здоровается с котиком рядом, а нет его — гуляет. Когда все далеко, стоит: его не видно.
+    fn look_around(&mut self, world: &GameWorld) {
         let body = &mut self.body;
         let hero = world.cat_beside(body.at);
-        if !self.outside || (hero.x() - body.at.x()).abs() > AWAKE {
+        if (hero.x() - body.at.x()).abs() > AWAKE {
             return;
         }
         body.breathe();
@@ -546,6 +598,21 @@ impl Citizen {
     }
 }
 
+impl Neighbor for Citizen {
+    fn body(&self) -> &Walker {
+        &self.body
+    }
+
+    fn body_mut(&mut self) -> &mut Walker {
+        &mut self.body
+    }
+
+    fn call(&mut self, words: String, seconds: f64) {
+        self.say(words);
+        self.body.hurry(seconds);
+    }
+}
+
 /// Кто живёт на улицах этого мира.
 pub(super) fn settle(land: &World) -> (Vec<Villager>, Vec<Citizen>) {
     let homes = land.village.iter().flat_map(|village| village.homes);
@@ -561,9 +628,8 @@ impl GameWorld {
     pub fn move_folk(&mut self) {
         for npc in 0..self.villagers.len() {
             let mut villagers = core::mem::take(&mut self.villagers);
-            let villager = &mut villagers[npc];
-            villager.step(self, npc, self.guest_at(npc));
-            if tick(&mut villager.mark_rest, MARK_PERIOD) {
+            self.step_villager(&mut villagers, npc);
+            if tick(&mut villagers[npc].mark_rest, MARK_PERIOD) {
                 self.each_cat(|world| world.marks[npc] = world.mark(npc));
             }
             self.villagers = villagers;
@@ -571,9 +637,37 @@ impl GameWorld {
         }
         for number in 0..self.citizens.len() {
             let mut citizens = core::mem::take(&mut self.citizens);
-            citizens[number].step(self);
+            self.step_citizen(&mut citizens, number);
             self.citizens = citizens;
             self.tend_spell(Cat::Citizen(number));
+        }
+    }
+
+    fn step_villager(&mut self, villagers: &mut [Villager], npc: usize) {
+        let guest = self.guest_at(npc).map(|(at, room)| (at, room.host_place()));
+        let villager = &mut villagers[npc];
+        villager.settle_in(self, guest.map(|(_, place)| place));
+        // Гость и мышка важнее мячика, а мячик — котика, который просто рядом.
+        let is_with_mouse = guest.is_none() && villager.play_mouse(self, npc);
+        if is_with_mouse || guest.is_some() {
+            villager.body.chaser.stop();
+        }
+        if !is_with_mouse && (guest.is_some() || !self.play_ball(villagers, npc)) {
+            villagers[npc].look_around(self, guest.map(|(at, _)| at));
+        }
+    }
+
+    fn step_citizen(&mut self, citizens: &mut [Citizen], number: usize) {
+        let citizen = &mut citizens[number];
+        citizen.come_out(self);
+        if !citizen.outside {
+            citizen.body.chaser.stop();
+        } else if citizen.balcony.is_none() && self.play_ball(citizens, number) {
+            // За мячиком он бежит, даже когда котик далеко: пас отдают и другому горожанину. А с балкончика
+            // за ним не прыгают.
+            citizens[number].body.breathe();
+        } else {
+            citizens[number].look_around(self);
         }
     }
 

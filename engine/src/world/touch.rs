@@ -79,6 +79,8 @@ pub enum Deed {
     Dismantle,
     /// Позвонить в колокольчик двора.
     Bell,
+    /// Забрать мячик.
+    Ball,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -152,6 +154,8 @@ pub enum Reply {
     Foreign(Cell),
     /// Во дворе зазвонил колокольчик.
     Rang,
+    /// Мячик снова в рюкзаке. `false` — места там нет, и он остался лежать.
+    Caught(bool),
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -292,6 +296,12 @@ impl GameWorld {
             )
         });
         let best = door.or(working);
+        // Мячик у дерева лежит не случайно: он раньше плодов.
+        if let Some(ball) = self.ball_beside().filter(|_| best.is_none()) {
+            let (x, y) = cell_of(self.balls.list[ball].position);
+            let (cell, deed) = (Cell { x, y }, Deed::Ball);
+            return Some(Target { cell, deed });
+        }
         // Колокольчик уступает Радужному ядру и любой равноудалённой постройке.
         if let Some((distance, target)) = bell {
             if best.is_none_or(|(away, other)| {
@@ -571,6 +581,11 @@ impl GameWorld {
                     Reply::Rang
                 });
             }
+            (Deed::Ball, _) => {
+                key.used = true;
+                let ball = self.ball_beside().filter(|_| fresh)?;
+                return Some(Reply::Caught(self.take_ball(ball)));
+            }
             (Deed::Repair, Some(i)) => {
                 if key.rest > 0.0 {
                     return None;
@@ -739,6 +754,10 @@ impl GameWorld {
                 self.play_note(i);
                 self.hero.feats.sang = true;
                 return Some(Reply::Switched(cell));
+            }
+            Kind::Goal | Kind::Hoop => {
+                self.clear_score(i);
+                return None;
             }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}

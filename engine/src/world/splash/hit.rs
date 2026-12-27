@@ -180,7 +180,7 @@ impl GameWorld {
             }
     }
 
-    /// Кто сейчас под каплей: жители, ниндзя, коровки, вещи и тени.
+    /// Кто сейчас под каплей: жители, ниндзя, коровки, вещи, мячики и тени.
     pub(super) fn targets_near(&self, at: Vec2) -> Vec<Target> {
         let window = Rect::new(-80.0, -62.0, 160.0, 210.0).moved(at);
         let cows = self.plants.iter().enumerate();
@@ -193,6 +193,7 @@ impl GameWorld {
             .chain(self.ninjas.iter().map(|ninja| Target::Ninja(ninja.number)))
             .chain(cows.map(|(i, _)| Target::Cow(i)))
             .chain(things.map(|thing| Target::Thing(thing.number())))
+            .chain(self.balls.list.iter().map(|ball| Target::Ball(ball.number)))
             .chain(
                 self.phantoms
                     .iter()
@@ -243,6 +244,7 @@ impl GameWorld {
                 let is_it = |thing: &&Drop| thing.number() == number && !thing.stack.is_empty();
                 Spot::around(things.find(is_it)?.position, 12.0, 12.0)
             }
+            Target::Ball(number) => Spot::around(self.balls.find(number)?.position, 10.0, 10.0),
             Target::Shade(number) => {
                 let mut pack = self.phantoms.iter();
                 let shade = pack.find(|shade| shade.number == number && shade.alive)?;
