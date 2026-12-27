@@ -1,5 +1,7 @@
 //! Экран 8×8. Соседи по стороне составляют одно табло, буква занимает целую клетку.
 
+mod print;
+
 use super::GameWorld;
 use crate::{
     beams::{STEPS, WHITE},
@@ -8,7 +10,7 @@ use crate::{
     state::State,
     worldgen::Cell,
 };
-use alloc::{vec, vec::Vec};
+use alloc::{collections::BTreeMap, vec, vec::Vec};
 
 const GROUP_MAX: usize = 128;
 
@@ -142,7 +144,89 @@ impl Display {
     }
 }
 
+/// Соседи экранов на один такт или кадр. Подчёркивание ищем один раз на табло,
+/// даже когда в кадр вошли все 128 матриц. При перестройке стены индекс не хранится.
+#[derive(Default)]
+pub struct ScreenWall {
+    at: BTreeMap<(i32, i32), usize>,
+    active: bool,
+    bars: BTreeMap<usize, u8>,
+}
+
+impl ScreenWall {
+    pub(crate) fn joined(&self, cell: Cell) -> [bool; 4] {
+        [0, 1, 2, 3].map(|d: usize| {
+            let (dx, dy) = STEPS[d];
+            self.at.contains_key(&(cell.x + dx, cell.y + dy))
+        })
+    }
+
+    /// Обход от выбранной клетки в порядке Beams.DIR, затем чтение по строкам.
+    /// На стене длиннее 128 клеток состав группы зависит от места старта.
+    fn group(&self, world: &GameWorld, start: usize) -> (Vec<usize>, bool) {
+        let mut group = vec![start];
+        let mut next = 0;
+        let mut whole = true;
+        'search: while next < group.len() {
+            let Cell { x, y } = world.buildings[group[next]].cell;
+            next += 1;
+            for &(dx, dy) in &STEPS[..4] {
+                let Some(&i) = self.at.get(&(x + dx, y + dy)) else {
+                    continue;
+                };
+                if !group.contains(&i) {
+                    if group.len() == GROUP_MAX {
+                        whole = false;
+                        break 'search;
+                    }
+                    group.push(i);
+                }
+            }
+        }
+        group.sort_unstable_by_key(|&i| {
+            let Cell { x, y } = world.buildings[i].cell;
+            (y, x)
+        });
+        (group, whole)
+    }
+
+    pub(crate) fn bar(&mut self, world: &GameWorld, i: usize) -> u8 {
+        if !self.active {
+            return 0;
+        }
+        if let Some(&color) = self.bars.get(&i) {
+            return color;
+        }
+        let (group, whole) = self.group(world, i);
+        let head = world.display_at_index(group[0]);
+        let cursor = group[head.cursor.min(group.len() - 1)];
+        let color = world.screen_first(head.cell);
+        if whole {
+            for n in group {
+                self.bars.insert(n, if n == cursor { color } else { 0 });
+            }
+        }
+        if i == cursor {
+            color
+        } else {
+            0
+        }
+    }
+}
+
 impl GameWorld {
+    pub(crate) fn screen_wall(&self) -> ScreenWall {
+        let mut wall = ScreenWall::default();
+        for (i, b) in self.beams.placed().iter().enumerate() {
+            if let crate::beams::Device::Screen(p) = &b.device {
+                let Cell { x, y } = self.buildings[i].cell;
+                wall.at.insert((x, y), i);
+                wall.active |= p.first != 0;
+            }
+        }
+        wall
+    }
+
     fn screen_index(&self, cell: Cell) -> Option<usize> {
         self.building_at(cell)
             .filter(|&i| self.buildings[i].kind == Machine::Screen)
@@ -157,35 +241,8 @@ impl GameWorld {
         self.screen_index(cell).map(|i| self.display_at_index(i))
     }
 
-    /// На стене длиннее 128 клеток состав табло зависит от того, откуда начали обход.
-    /// Сначала берём ближайших соседей в порядке Beams.DIR, потом сортируем для чтения.
     fn screen_group(&self, start: usize) -> Vec<usize> {
-        let mut group = vec![start];
-        let mut next = 0;
-        while next < group.len() && group.len() < GROUP_MAX {
-            let Cell { x, y } = self.buildings[group[next]].cell;
-            next += 1;
-            for &(dx, dy) in &STEPS[..4] {
-                let cell = Cell {
-                    x: x + dx,
-                    y: y + dy,
-                };
-                let Some(i) = self.screen_index(cell) else {
-                    continue;
-                };
-                if !group.contains(&i) {
-                    group.push(i);
-                    if group.len() == GROUP_MAX {
-                        break;
-                    }
-                }
-            }
-        }
-        group.sort_unstable_by_key(|&i| {
-            let Cell { x, y } = self.buildings[i].cell;
-            (y, x)
-        });
-        group
+        self.screen_wall().group(self, start).0
     }
 
     pub fn displays(&self, cell: Cell) -> Vec<Display> {
@@ -254,6 +311,12 @@ impl GameWorld {
             Clear(false) => self.change_screen(i, |s| s.dots = [0; 8]),
             Clear(true) => {
                 let group = self.screen_group(i);
+                self.beams.tune(group[0], |device| {
+                    if let crate::beams::Device::Screen(p) = device {
+                        p.first = 0;
+                    }
+                    false
+                });
                 for &n in &group {
                     self.change_screen(n, |s| {
                         s.dots = [0; 8];

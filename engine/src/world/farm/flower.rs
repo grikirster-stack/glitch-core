@@ -75,7 +75,7 @@ pub fn petal(color: u8) -> Item {
 }
 
 /// Чей это лепесток. 0 — не лепесток.
-fn color_of(item: Item) -> u8 {
+pub(in crate::world) fn color_of(item: Item) -> u8 {
     let mut colors = 1..=RAINBOW;
     colors.find(|&color| petal(color) == item).unwrap_or(0)
 }
