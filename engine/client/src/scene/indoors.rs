@@ -69,7 +69,11 @@ impl Scene {
         sketch.move_to(room.corner);
         match indoors {
             Indoors::Cabin(interior, flashes) => {
-                interior.draw(&mut sketch, &self.world.dials(), flashes);
+                let mut dials = self.world.dials();
+                if self.less_glitch {
+                    dials.time = 0.;
+                }
+                interior.draw(&mut sketch, &dials, flashes);
             }
             Indoors::Home(home) => {
                 let (clock, errand) = (&self.world.clock, self.world.errand());

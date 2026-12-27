@@ -163,8 +163,20 @@ pub fn ground(canvas: &mut Canvas, space: &Space, kind: Shadow, at: Vec2, ground
 
 /// Рисует тень вокруг начала координат. `hero` — вид и поза героя, под него маскируется двойник.
 pub fn draw(canvas: &mut Canvas, shade: &Shade, biome: Biome, hero: (Look, &Pose)) {
+    draw_with_calm(canvas, shade, biome, hero, false);
+}
+
+/// В спокойном режиме расслоение силуэта стоит на месте, как в Phantom._split_d.
+pub fn draw_with_calm(
+    canvas: &mut Canvas,
+    shade: &Shade,
+    biome: Biome,
+    hero: (Look, &Pose),
+    calm: bool,
+) {
     let mut brush = Brush {
         canvas,
+        calm,
         left: shade.facing < 0,
         shade,
         style: style(biome),
@@ -194,6 +206,7 @@ pub fn catch(canvas: &mut Canvas, phase: f64) {
 /// Части рисуются лицом вправо, влево тень отражается целиком.
 struct Brush<'a> {
     canvas: &'a mut Canvas,
+    calm: bool,
     left: bool,
     shade: &'a Shade,
     style: (&'static [([f32; 4], u32)], Rgba),
@@ -211,7 +224,7 @@ impl Brush<'_> {
 
     /// Прямоугольник дважды: красным, сдвинутым назад, и голубым — вперёд. Копии дрожат.
     fn split(&mut self, parts: &[[f32; 4]], rate: f64, colors: [Rgba; 2]) {
-        let shift = if sin(self.shade.phase * rate) > 0.0 {
+        let shift = if self.calm || sin(self.shade.phase * rate) > 0.0 {
             1.0
         } else {
             -1.0

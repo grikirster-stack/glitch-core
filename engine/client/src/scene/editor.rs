@@ -182,6 +182,7 @@ impl Scene {
             self.continue_stroke(true, false);
         }
         self.world.step_editing(center);
+        self.notice_glitch();
         self.cues.append(&mut self.world.ear.cues);
         self.sparks.step(&self.world, self.frame());
         self.minimap.step(&self.world);

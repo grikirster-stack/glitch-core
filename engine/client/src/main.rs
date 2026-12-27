@@ -270,10 +270,11 @@ fn main() -> io::Result<()> {
     };
     #[cfg(windows)]
     {
+        let less_glitch = flag("--less-glitch");
         let limit = number_flag(&mut arguments, "--rentals=");
         let minutes = number_flag(&mut arguments, "--rent-time=");
         let file = arguments.into_iter().next().map(Into::into);
-        windows::run(file, device, limit, minutes).inspect_err(windows::show_error)
+        windows::run(file, device, limit, minutes, less_glitch).inspect_err(windows::show_error)
     }
     #[cfg(not(windows))]
     {

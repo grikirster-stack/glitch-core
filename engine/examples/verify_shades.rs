@@ -57,11 +57,13 @@ fn main() {
             crouch: false,
             stance: Stance::Free,
         };
-        canvas.clear();
-        shades::ground(&mut canvas, &space, kind, at, grounded);
-        canvas.move_to(Vec2::default());
-        shades::draw(&mut canvas, &shade, biome, (look, &pose));
-        commands += recording.check(&canvas, (shade, biome, look, pose));
+        for calm in [false, true] {
+            canvas.clear();
+            shades::ground(&mut canvas, &space, kind, at, grounded);
+            canvas.move_to(Vec2::default());
+            shades::draw_with_calm(&mut canvas, &shade, biome, (look, &pose), calm);
+            commands += recording.check(&canvas, (shade, biome, look, pose, calm));
+        }
         if steals {
             canvas.clear();
             shades::catch(&mut canvas, phase);
@@ -69,5 +71,5 @@ fn main() {
         }
     }
     recording.finish();
-    println!("Godot и Rust совпали. Теней {count}, команд рисования {commands}");
+    println!("Godot и Rust совпали. Теней {count} в двух режимах, команд рисования {commands}");
 }
