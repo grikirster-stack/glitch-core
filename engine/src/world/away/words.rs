@@ -244,7 +244,9 @@ impl GameWorld {
             let ask = "Копилка пуста: положи рыбок — и котики будут работать без тебя.";
             lines.push(ask.into());
         } else if let Some(nick) = sleeper {
-            lines.push(format!("Кормушка пуста: положи лакомства — и {nick} будет ходить в рейсы без тебя."));
+            lines.push(format!(
+                "Кормушка пуста: положи лакомства — и {nick} будет ходить в рейсы без тебя."
+            ));
         } else if !is_lit && self.closed_buds().any(is_dark) {
             let ask =
                 "Росток света в темноте: посвети на него горелкой — и он будет расти без тебя.";

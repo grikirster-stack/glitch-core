@@ -493,7 +493,11 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             let Work::Feeder(feeder) = &mut world.buildings[number(1) as usize].work else {
                 panic!("не кормушка: {act:?}");
             };
-            let treats = act[2].as_array().unwrap().iter().filter_map(Variant::as_int);
+            let treats = act[2]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Variant::as_int);
             feeder.stock = treats.map(|id| Item(id as u16)).collect();
         }
         "ask" | "keep" => {

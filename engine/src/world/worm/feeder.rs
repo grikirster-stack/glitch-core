@@ -146,7 +146,9 @@ impl GameWorld {
     /// Сундук, из которого её кормят без хозяина: сегодня или вчера, и он ещё на месте.
     fn supply_chest(&self, i: usize) -> Option<usize> {
         let (cell, day) = self.feeder(i)?.supplier?;
-        let n = self.building_at(cell).filter(|_| day >= self.clock.day - 1)?;
+        let n = self
+            .building_at(cell)
+            .filter(|_| day >= self.clock.day - 1)?;
         let (feeder, source) = (&self.buildings[i], &self.buildings[n]);
         let gives = source.chest.as_ref()?.gives_to(feeder.builder);
         (gives && (feeder.kept || !self.is_neighbors(source))).then_some(n)
@@ -173,7 +175,9 @@ impl GameWorld {
                 return;
             };
             let treats = Stack::new(chest.slots[k].item, chest.slots[k].count.min(most));
-            let taken = self.feeder_mut(i).map_or(0, |feeder| feeder.receive(treats));
+            let taken = self
+                .feeder_mut(i)
+                .map_or(0, |feeder| feeder.receive(treats));
             if let Some(chest) = &mut self.buildings[n].chest {
                 chest.slots[k].take(taken);
             }

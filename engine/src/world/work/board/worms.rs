@@ -51,7 +51,12 @@ impl GameWorld {
         };
         Row {
             count: format!("рейсов {}", worm.trips),
-            ..Row::new(Item::WORM_BURROW, format!("{} · червь", worm.nick()), words, mark)
+            ..Row::new(
+                Item::WORM_BURROW,
+                format!("{} · червь", worm.nick()),
+                words,
+                mark,
+            )
         }
     }
 }

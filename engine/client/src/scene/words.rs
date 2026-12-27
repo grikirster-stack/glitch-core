@@ -119,7 +119,9 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Inhabited(name) => {
             let name = Worm::name_of(name);
-            return format!("В норе живёт {name}. Позови его в другую нору — тогда эту можно забрать");
+            return format!(
+                "В норе живёт {name}. Позови его в другую нору — тогда эту можно забрать"
+            );
         }
         Denial::Unready => "Эта постройка пока не работает",
         Denial::Soiled => birds::SOILED,

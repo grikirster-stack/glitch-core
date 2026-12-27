@@ -722,7 +722,10 @@ impl Scene {
             }
         }
         // Сердечку и «ШШ!» над табличкой червя буква уступает место.
-        let home = self.world.building_at(cell).and_then(|i| self.world.burrow(i));
+        let home = self
+            .world
+            .building_at(cell)
+            .and_then(|i| self.world.burrow(i));
         if !home.is_some_and(|home| home.hug.max(home.hiss) > 0.) {
             self.draw_key(canvas, place, "E");
         }

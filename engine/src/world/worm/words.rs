@@ -20,12 +20,8 @@ use alloc::{
 };
 
 /// Украшения норы по порядку.
-pub(super) const DECOR: [&str; PET_DECOR_MAX as usize] = [
-    "цветы у входа",
-    "фонарик",
-    "флажок",
-    "табличка с сердечком",
-];
+pub(super) const DECOR: [&str; PET_DECOR_MAX as usize] =
+    ["цветы у входа", "фонарик", "флажок", "табличка с сердечком"];
 
 fn lower(catalog: &Catalog, item: Item) -> String {
     catalog.item_name(item).to_lowercase()
@@ -149,9 +145,7 @@ impl GameWorld {
     /// Почему пуста кормушка, мимо которой ездит тележка. `None` — мимо не ездит никто.
     pub fn bypass_words(&self, feeder: usize) -> Option<String> {
         let taker = self.taker_name(self.cart_bypass(feeder)?);
-        Some(format!(
-            "плоды тележки забирает {taker} перед кормушкой"
-        ))
+        Some(format!("плоды тележки забирает {taker} перед кормушкой"))
     }
 
     /// Как дела у норы и кормушки, если смотреть издалека.

@@ -4,8 +4,8 @@
 use super::{
     clock::STEP,
     work::{Job, Pad, Rod},
-    Barrel, Bud, Building, Burrow, Cauldron, Dispenser, Feeder, FlowerLamp, GameWorld, Launcher, Oven,
-    Pail, Piano, Press, Siren, SporeBed, Workplace,
+    Barrel, Bud, Building, Burrow, Cauldron, Dispenser, Feeder, FlowerLamp, GameWorld, Launcher,
+    Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},

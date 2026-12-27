@@ -248,7 +248,11 @@ fn the_feeder_picks_treats_beside_it() {
     let feeder = world.feeder(find(&world, FEEDER)).unwrap();
     assert_eq!(feeder.stock[6..], [Item::CHERRY; 2]);
     let left = world.drops.list.iter().map(|drop| drop.stack.count);
-    assert_eq!(left.collect::<Vec<_>>(), [3, 5, 5], "остальное не влезло или далеко");
+    assert_eq!(
+        left.collect::<Vec<_>>(),
+        [3, 5, 5],
+        "остальное не влезло или далеко"
+    );
 }
 
 #[test]
@@ -301,7 +305,10 @@ fn the_file_and_the_snapshot_remember_the_trip() {
     let i = find(&world, 0);
     let file = save::encode(&world.save());
     let again = GameWorld::open(save::decode(&file).unwrap(), PLAYER).unwrap();
-    assert_eq!(again.burrow(i).unwrap().numbers(), world.burrow(i).unwrap().numbers());
+    assert_eq!(
+        again.burrow(i).unwrap().numbers(),
+        world.burrow(i).unwrap().numbers()
+    );
     assert_eq!(again.feeder(i + 1).unwrap().stock, [Item::MUSHROOM]);
     let mut again = GameWorld::from_snapshot(&world.snapshot()).unwrap();
     live(&mut world, PET_TRIPS[0]);

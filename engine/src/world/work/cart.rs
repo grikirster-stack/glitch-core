@@ -126,11 +126,7 @@ impl GameWorld {
             let building = &self.buildings[n];
             let works = matches!(
                 building.work,
-                Work::Burner(_)
-                    | Work::Ember(_)
-                    | Work::Press(_)
-                    | Work::Oven(_)
-                    | Work::Feeder(_)
+                Work::Burner(_) | Work::Ember(_) | Work::Press(_) | Work::Oven(_) | Work::Feeder(_)
             );
             works || building.chest.is_some()
         })

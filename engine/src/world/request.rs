@@ -328,7 +328,10 @@ impl RequestBox<'_> {
         }
         let note = if let Some(worm) = self.worm {
             let load = worm.load_of(self.wanted(), false);
-            format!("Ящик червя: {name}. {} принесёт за рейс {load}.", worm.nick())
+            format!(
+                "Ящик червя: {name}. {} принесёт за рейс {load}.",
+                worm.nick()
+            )
         } else {
             format!("Ящик червя: {name}. Червь из норы рядом будет носить этот груз сюда.")
         };

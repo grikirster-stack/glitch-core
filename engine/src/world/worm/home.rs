@@ -85,7 +85,10 @@ impl GameWorld {
             let nick = self.own_worms().next().map(|(_, worm)| worm.nick());
             let words = match nick {
                 Some(nick) => format!("{nick} в рейсе. Позови его, когда вернётся."),
-                None => "Нора пуста. Найди червя в глубине и угости его три раза — он поселится здесь.".into(),
+                None => {
+                    "Нора пуста. Найди червя в глубине и угости его три раза — он поселится здесь."
+                        .into()
+                }
             };
             return self.said.push(words);
         };

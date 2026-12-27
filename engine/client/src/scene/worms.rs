@@ -33,7 +33,12 @@ fn plate(worm: &Worm) -> Rect {
     let wide = text::width(worm.nick(), 1);
     let stars = if worm.level() > 1 { 4 } else { 0 };
     let (left, top) = (-wide / 2 - 3, -27 - rise(worm));
-    Rect::new(left as f32, top as f32, (wide + 5) as f32, (11 + stars) as f32)
+    Rect::new(
+        left as f32,
+        top as f32,
+        (wide + 5) as f32,
+        (11 + stars) as f32,
+    )
 }
 
 impl Scene {
@@ -93,7 +98,12 @@ fn draw_plate(sketch: &mut Canvas, area: Rect, home: &Burrow, worm: &Worm) {
     if home.hiss > 0. {
         let words = "ШШ!";
         let wide = text::width(words, 1);
-        let cloud = Rect::new((-wide / 2 - 3) as f32, (top - 13) as f32, (wide + 5) as f32, 11.);
+        let cloud = Rect::new(
+            (-wide / 2 - 3) as f32,
+            (top - 13) as f32,
+            (wide + 5) as f32,
+            11.,
+        );
         sketch.rect(cloud, CLOUD);
         text::write(sketch, (-wide / 2, top - 11), words, HISS);
     }
@@ -203,7 +213,10 @@ mod tests {
         }
         let mut scene = homes(&[(5, 5, 0, Mood::Home)]);
         look(&mut scene, 5, 0.1, &[]);
-        assert_eq!(words(&scene), ["Мур! Шуршик доволен. Рейсов: 0, до роста: 20."]);
+        assert_eq!(
+            words(&scene),
+            ["Мур! Шуршик доволен. Рейсов: 0, до роста: 20."]
+        );
     }
 
     #[test]

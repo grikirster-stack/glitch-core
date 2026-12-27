@@ -5,8 +5,10 @@ use super::{Lack, Mood, Worm, HUG};
 use crate::{
     body::center,
     catalog::{
-        balance::{PET_LINK_CELLS, PET_PIE_K, PET_PIE_TRIPS, PET_SCALE_EVERY, PET_SCARE_CD,
-            PET_SCARE_R, PET_SCARE_TIME, PET_TRIPS},
+        balance::{
+            PET_LINK_CELLS, PET_PIE_K, PET_PIE_TRIPS, PET_SCALE_EVERY, PET_SCARE_CD, PET_SCARE_R,
+            PET_SCARE_TIME, PET_TRIPS,
+        },
         Item, Machine as Kind,
     },
     inventory::Stack,
@@ -132,7 +134,10 @@ impl GameWorld {
             }
         }
         self.phantoms = pack;
-        let Some(home) = self.burrow_mut(i).filter(|home| is_any && home.quiet <= 0.0) else {
+        let Some(home) = self
+            .burrow_mut(i)
+            .filter(|home| is_any && home.quiet <= 0.0)
+        else {
             return;
         };
         (home.quiet, home.hiss) = (PET_SCARE_CD, HUG);
@@ -248,9 +253,9 @@ impl GameWorld {
                     Some(miss) => format!(
                         "{nick} проголодался и уснул: {miss}. Поставь кормушку ближе к тележке."
                     ),
-                    None => format!(
-                        "{nick} проголодался и уснул. Положи лакомство в кормушку у норы."
-                    ),
+                    None => {
+                        format!("{nick} проголодался и уснул. Положи лакомство в кормушку у норы.")
+                    }
                 };
                 self.tell_worm_owner(i, words);
             }
