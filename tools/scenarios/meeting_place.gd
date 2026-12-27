@@ -213,6 +213,7 @@ func _phone(canvas: Vector2, insets: Vector4, names: Dictionary) -> void:
 	if m == null:
 		return
 	m.tick(4.0)
+	var start_x: float = m.hero_x
 	var cat: Vector2 = m.place_at(3)
 	ok("четвёртый котик виден", room.has_point(cat), str([canvas, room, cat]))
 	view.click(cat)
@@ -224,6 +225,14 @@ func _phone(canvas: Vector2, insets: Vector4, names: Dictionary) -> void:
 		view.click(action.get_center())
 		m.tick(4.0)
 		ok("тап %d у грядки" % (step + 1), Game.star_song.gift == (0 if step == 0 else RollCall.mask_at(3)))
+	ok("после посадки семечка герой стоит там же, где встретил котёнка", m.hero_x == start_x)
+	var area: Rect2 = view._room()
+	var origin: Vector2 = m.clearing._origin(area, m.hero_x)
+	var zoom: float = m.clearing._zoom(area)
+	for x: float in [m.hero_x, m.clearing.KITTEN_X]:
+		var face := origin + Vector2(x, -14) * zoom
+		ok("у цветка обе мордочки видны и попадают в область касания грядки", area.has_point(face)
+				and m.clearing.near(area, face, m.hero_x) == m.BED, str([canvas, face]))
 	view.click(view.close_rect().get_center())
 	ok("крестик закрывает и прогулку, и телескоп", not view.visible and view.meeting == null and view.answers == null)
 

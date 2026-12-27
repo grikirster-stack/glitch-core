@@ -98,7 +98,7 @@ func _store(path: String, text: String) -> void:
 # ---------------------------------------------------------------- НОМЕРА
 
 func _ids() -> String:
-	var out := HEAD + "use super::{Item, Tile};\n"
+	var out := HEAD + "use super::{Item, Tile};\nuse crate::state::State;\n"
 	for table: Array in [["Tile", IDs.T, _db.tile_defs], ["Item", IDs.I, _db.item_defs]]:
 		var ids: Dictionary = IDs.numbers(table[1])
 		out += "\nimpl %s {\n" % table[0]
@@ -116,7 +116,7 @@ func _ids() -> String:
 			kinds.append(place.trim_prefix("machine:"))
 	kinds.append_array(PackedStringArray(WORLD_MACHINES))
 	out += "\n/// Виды построек. Имя варианта — ключ в сохранении Godot и в файле мира.\n"
-	out += "#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]\npub enum Machine {\n"
+	out += "#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, State)]\npub enum Machine {\n"
 	for kind in kinds:
 		out += "    %s,\n" % kind
 	out += "}\n\npub(super) const MACHINES: [(Machine, &str); %d] = [\n" % kinds.size()
