@@ -8873,6 +8873,7 @@ msgid "Нет такого действия"
 msgstr "No such action"
 
 #: scripts/core/key_map.gd
+#: scripts/ui/answer_back.gd
 msgid "Перекличка"
 msgstr "Roll call"
 
@@ -16204,6 +16205,83 @@ msgstr "asking…"
 #: scripts/world/biomes.gd
 msgid "столовые горы уступами и древние кости в обрывах"
 msgstr "stepped mesas and ancient bones in the cliffs"
+
+#: scripts/ui/answer_back.gd
+msgid "В краю «{land}» есть письмо. Собери его по кусочкам."
+msgstr "There's a letter in “{land}”. Find the pieces and put it together."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "В окошке горит свет. А на столе две чашки молока!"
+msgstr "There's a light in the window. And two cups of milk on the table!"
+
+#: scripts/ui/answer_back.gd
+msgid "Вижу твой огонёк! Смотри, я машу тебе лапой!"
+msgstr "I see your light! Look, I'm waving my paw at you!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Здесь за одну песенку дают целую корзину вишни!"
+msgstr "Sing one little song here and you get a whole basket of cherries!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Колесо крутится, а мука летит, как снег!"
+msgstr "The wheel spins and flour flies like snow!"
+
+#: scripts/ui/answer_back.gd
+msgid "Коснись огонька. Я начну имя, а ты допой!"
+msgstr "Tap a light. I'll start the name. You sing the rest!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Между деревьями кто-то повесил качели. Попробуем вдвоём?"
+msgstr "Someone hung a swing between the trees. Want to try it together?"
+
+#: scripts/ui/answer_back.gd
+msgid "Мой цвет ждёт имени у озера."
+msgstr "My color is waiting for a name by the lake."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "На вершине следы лап. А как сюда забрались без лестницы?"
+msgstr "Paw prints at the top! How did they get up here without a ladder?"
+
+#: scripts/ui/answer_back.gd
+msgid "Письмо сложено. Пошли ещё один сигнал из ядра!"
+msgstr "The letter is complete. Send another signal from the Core!"
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Свет маяка добрался до моего окошка!"
+msgstr "The lighthouse beam reached my window!"
+
+#: scripts/ui/answer_back.gd
+msgid "Твоя очередь! Нажми «{part}»."
+msgstr "Your turn! Tap “{part}”."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Тук-тук! Кто-то стучит с той стороны."
+msgstr "Knock, knock! Someone's on the other side."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "У лодки два весла. Одно я берегу для тебя."
+msgstr "The boat has two oars. I'm saving one for you."
+
+#. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
+#: scripts/ui/answer_back.gd
+msgid "Я иду с одного берега. С другого уже слышны шаги!"
+msgstr "I'm crossing from one side. I hear footsteps on the other!"
+
+#: scripts/ui/answer_sky.gd
+msgid "К карте"
+msgstr "Back to map"
+
+#: scripts/ui/answer_sky.gd
+msgid "Ответить"
+msgstr "Answer"
 
 #: scripts/ui/atelier_editor.gd
 msgid " · блестит"
@@ -28153,6 +28231,10 @@ msgstr "All quiet for now. The First Seven's letters are in other lands: piece o
 #: scripts/world/roll_call.gd
 msgid "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!"
 msgstr "All quiet: the First Seven are far away. Fly the catcopter around the planet — their letter might blow in through the window!"
+
+#: scripts/world/roll_call.gd
+msgid "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."
+msgstr "Your turn! Look through the telescope at night and tap our lights."
 
 #. ответ на «А кто восьмой?», когда игрок не назвал своего котика
 #: scripts/world/roll_call.gd
