@@ -40,7 +40,7 @@ pub struct Aim {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Goal {
     Cell,
-    /// Тень или ниндзя.
+    /// Тень, птица или ниндзя.
     Foe,
     /// Растение под этим номером.
     Plant(usize),
@@ -174,9 +174,11 @@ impl GameWorld {
         self.building_at(Cell { x, y }).is_some()
     }
 
-    /// Враг у пальца, до которого котик достанет. Ниндзя выше тени, его берут издалека.
+    /// Враг или птица у пальца, до которых котик достанет. Ниндзя выше тени, его берут издалека.
     fn foe_near(&self, tap: Vec2) -> Option<Vec2> {
-        let shades = self.phantoms.iter().map(|shade| (shade.position, GRAB));
+        let shades = self.phantoms.iter().map(|shade| shade.position);
+        let birds = self.birds.iter().map(|bird| bird.position);
+        let shades = shades.chain(birds).map(|at| (at, GRAB));
         let tall = GRAB + hero::SIZE.y() * 0.5;
         let ninjas = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
         let mut foes = shades.chain(ninjas.map(|ninja| (ninja.position, tall)));

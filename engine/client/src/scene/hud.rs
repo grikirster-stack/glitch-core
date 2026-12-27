@@ -17,7 +17,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Item, Machine, Place, Throw,
+        Form, Item, Machine, Place, Throw,
     },
     drops,
     hero::MAX_AIR,
@@ -122,6 +122,9 @@ impl Scene {
             return Some((vec![super::probe::hint(light)], false));
         }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
+        if let Some(words) = self.feather_words() {
+            return hint(&words);
+        }
         if let Some(words) = self.catch_words() {
             return Some((vec![words.to_owned()], true));
         }
@@ -177,7 +180,8 @@ impl Scene {
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                let held = || self.throw_words().or_else(|| self.bucket_words());
+                let held = || self.throw_words().or_else(|| self.plumage_words());
+                let held = || held().or_else(|| self.bucket_words());
                 let words = climb.or_else(held).or(tired);
                 let words = words.or_else(|| self.ride_words(false));
                 words.and_then(hint).or_else(advice)
@@ -374,6 +378,9 @@ impl Scene {
         if let Some(words) = self.ninja_news() {
             add(words);
         }
+        for words in self.bird_news() {
+            add(words);
+        }
         if world
             .omens
             .iter()
@@ -418,6 +425,7 @@ impl Scene {
                             | Place::Gondola
                             | Place::Machine(_)
                             | Place::Throw(Throw::Star)
+                            | Place::Wave(Form::Bird)
                     );
                     (!works).then_some("Это пока не работает")
                 }

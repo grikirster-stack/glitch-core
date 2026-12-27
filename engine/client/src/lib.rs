@@ -147,8 +147,6 @@ pub struct App {
     own: Vec<PathBuf>,
     profile: Profile,
     voice: Voice,
-    /// Рецепты, которые открыли, пока программа запущена: в чужой профиль их не пишем.
-    book: Book,
     /// Остаток в игре и на навыки. На рукотворной карте это разные кошельки.
     fish: (Option<i64>, Option<i64>),
     /// Открытия цветов, которые ещё не удалось записать.
@@ -220,7 +218,6 @@ impl App {
             saves: None,
             own: Vec::new(),
             voice: Voice::default(),
-            book: Book::default(),
             fish: (None, None),
             pending_colors: None,
             scene: None,
@@ -462,6 +459,29 @@ impl App {
         }
     }
 
+    /// Новый край в книге рецептов и новая птица в альбоме записываются сразу. Профиль версии на
+    /// Godot мы не трогаем, они лежат рядом с настройками этой.
+    fn keep_albums(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let (book, album) = (scene.world().book, scene.world().album);
+        let mut is_kept = true;
+        for (section, lands, known) in [
+            ("brews", book, &mut self.profile.book),
+            ("birds", album, &mut self.profile.album),
+        ] {
+            for land in Biome::ALL.into_iter().filter(|&land| lands.has(land)) {
+                if !known.has(land) {
+                    known.note(land);
+                    let written = worlds::set(&self.worlds, section, land.id(), true.into());
+                    is_kept &= written.is_ok();
+                }
+            }
+        }
+        if !is_kept {
+            scene.say("Альбом не записался");
+        }
+    }
+
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
@@ -511,7 +531,7 @@ impl App {
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
         self.leaving = false;
         world.sower = worlds::sower(&self.profile);
-        world.book = Book(self.profile.book.0 | self.book.0);
+        (world.book, world.album) = (self.profile.book, self.profile.album);
         self.voice.set_level(self.profile.sound);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
@@ -546,8 +566,7 @@ impl App {
             self.leaving = true;
             return;
         }
-        if let Some(scene) = self.scene.take() {
-            self.book = scene.world().book;
+        if self.scene.take().is_some() {
             self.voice.hum(Vec::new());
         }
         self.change_screen();
@@ -611,7 +630,6 @@ impl App {
             .map_err(|_| "Карта не открылась")?;
         let (file, last_write) =
             worlds::create_map(&self.worlds, self.saves.as_deref(), &mut game)?;
-        self.book = scene.world().book;
         let workshop = std::mem::replace(&mut self.file, file);
         self.first_write = false;
         self.start_world(game, None);
@@ -659,7 +677,6 @@ impl App {
         } else {
             "Файл пробы не изменён.".into()
         };
-        self.book = scene.world().book;
         self.file = start.workshop;
         self.first_write = false;
         self.start_world(workshop, None);
@@ -696,6 +713,7 @@ impl App {
                 let before = std::mem::replace(&mut self.profile, profile);
                 (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
                 self.profile.maps = before.maps;
+                (self.profile.book, self.profile.album) = (before.book, before.album);
                 // Рыбок за навык возьмём, только когда он уже записан.
                 self.keep_purse();
                 self.voice.set_level(self.profile.sound);
@@ -1429,6 +1447,7 @@ impl App {
                 self.keep_colors();
             }
             self.keep_purse();
+            self.keep_albums();
             if dawned || autosave {
                 let saved = self.store().is_ok();
                 if saved && autosave {
