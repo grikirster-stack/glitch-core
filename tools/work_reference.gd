@@ -80,8 +80,8 @@ func _hear(text: String, _color: Color) -> void:
 	# О новой вещи рассказывает клиент.
 	if get_stack().any(func(call: Dictionary) -> bool: return call["function"] == "_say_find"):
 		return
-	# Рассвет в Городе: какая сегодня в лавках редкость.
-	if text.begins_with("Сегодня в "):
+	# Рассвет в Городе: какая сегодня в лавках редкость. И налёт, он приходит во двор.
+	if text.begins_with("Сегодня в ") or text.begins_with("Налёт с ") or text == _threat.RAID_GNAW_LINE:
 		_heard.append(text)
 		return
 	for call: Dictionary in get_stack():
