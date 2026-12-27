@@ -7,13 +7,19 @@ on:
       - tools/episode_reference.gd
       - .github/workflows/episode.yml
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: "Опубликовать на GitHub тестовый релиз Rust (только main)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: episode-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Повторный запуск проверки PR заменяет старый. Ручной выпуск доводим до конца.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   desktop:
@@ -125,3 +131,44 @@ jobs:
           name: mur-episode-screen
           path: engine/target/android/episode.png
           if-no-files-found: warn
+
+  preview:
+    name: Тестовый релиз Rust
+    needs: [desktop, android]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: engine/client/PREVIEW.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mur-episode-windows
+          path: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: mur-episode-android
+          path: android
+      - name: Опубликовать проверенную пару из этого запуска
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="rust-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:8}"
+          test -s windows/mur-episode.exe
+          test -s windows/THIRD_PARTY.txt
+          test -s android/mur-episode-debug.apk
+          zip -j "$tag-windows.zip" windows/mur-episode.exe windows/THIRD_PARTY.txt
+          cp android/mur-episode-debug.apk "$tag-android-debug.apk"
+          sha256sum "$tag-windows.zip" "$tag-android-debug.apk" > SHA256SUMS.txt
+          cp engine/client/PREVIEW.md notes.md
+          echo >> notes.md
+          echo "[Управление]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/engine/client/README.md) · [Проверки]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)" >> notes.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Мур-Глитч на Rust · тестовая сборка №$GITHUB_RUN_NUMBER" --notes-file notes.md \
+            "$tag-windows.zip" "$tag-android-debug.apk" SHA256SUMS.txt
