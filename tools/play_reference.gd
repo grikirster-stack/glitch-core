@@ -494,8 +494,8 @@ func _move_hero() -> void:
 func _haunt(stars: Array, flasks: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
-	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("ninja") \
-			+ get_nodes_in_group("worm") + stars + get_nodes_in_group("rainbow_cat") + flasks:
+	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + _ninjas() + get_nodes_in_group("worm") \
+			+ stars + get_nodes_in_group("rainbow_cat") + flasks:
 		foe._physics_process(FRAME)
 	if _splashing:
 		get_first_node_in_group("bird_splash_fx")._physics_process(FRAME)
