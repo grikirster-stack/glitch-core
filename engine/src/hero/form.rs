@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// Мышка ниже котика.
-const MOUSE: Vec2 = Vec2 { x: 12., y: 10. };
+pub(crate) const MOUSE: Vec2 = Vec2 { x: 12., y: 10. };
 /// Кадр зверя и кадр котика, когда зелье вот-вот кончится, секунды.
 const BLINK: f64 = 0.15;
 
@@ -53,6 +53,11 @@ impl Shape {
             ..Self::default()
         }
     }
+}
+
+/// Последние секунды зелья рисунок мигает: кадр зверь, кадр котик.
+pub(crate) fn blinks(left: f64) -> bool {
+    left > 0. && left <= POTION_WARN && left % (BLINK * 2.) < BLINK
 }
 
 /// Чем смесь отзывается на Q вместо импульса (`Player.mix_voice`).
@@ -180,9 +185,7 @@ impl Hero {
 
     /// Кого рисовать вместо котика. Последние секунды рисунок мигает.
     pub fn looks_like(&self) -> Option<Form> {
-        let Shape { left, .. } = self.shape;
-        let blinks = left > 0. && left <= POTION_WARN && left % (BLINK * 2.) < BLINK;
-        self.shape.body.filter(|_| !blinks)
+        self.shape.body.filter(|_| !blinks(self.shape.left))
     }
 
     /// Мышка, улитка или мячик.

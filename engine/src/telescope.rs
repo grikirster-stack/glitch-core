@@ -37,9 +37,26 @@ const GAP: Vec2 = Vec2 {
 };
 const GAP_RADIUS: f64 = 0.075;
 const VOICES: [usize; 7] = [1, 2, 4, 3, 6, 5, 7];
-/// Новый мир в пустом месте: радиус в радиусах линзы и знак вопроса из точек.
+/// Новый мир в пустом месте: радиус в радиусах линзы и знак вопроса из точек. Посадили там семечко —
+/// вместо знака тюльпан.
 const NEWBORN: f64 = 0.035;
 const ASK: [(f64, f64); 5] = [(0.0, 0.0), (1.0, 0.0), (2.0, 1.0), (1.0, 2.0), (1.0, 4.0)];
+const STEM: [(f64, f64); 3] = [(2.0, 3.0), (3.0, 3.0), (2.0, 4.0)];
+const PETALS: [(f64, f64); 10] = [
+    (0.0, 0.0),
+    (2.0, 0.0),
+    (4.0, 0.0),
+    (0.0, 1.0),
+    (1.0, 1.0),
+    (3.0, 1.0),
+    (4.0, 1.0),
+    (1.0, 2.0),
+    (2.0, 2.0),
+    (3.0, 2.0),
+];
+const HEART: [(f64, f64); 1] = [(2.0, 1.0)];
+const STEM_TONE: Rgba = Rgba::opaque(0x7ECB59);
+const HEART_TONE: Rgba = Rgba::opaque(0xFFE7A0);
 /// Ободок звёздочки (`StarEchoArt.INK`).
 const INK: Rgba = Rgba::opaque(0x1E2440);
 /// Огонёк в серединке стучит: когда вспыхивает, на сколько секунд, и через сколько всё сначала.
@@ -130,6 +147,8 @@ pub struct Choir {
     pub voices: u8,
     /// Отозвались все, и котёнок запел сам: каким светом горит его голос.
     pub newborn: Option<u8>,
+    /// В новом мире посадили семечко: каким светом горит цветок.
+    pub planted: Option<u8>,
 }
 
 /// Что видно в линзе. Списки — по порядку [`Biome::ALL`].
@@ -367,12 +386,21 @@ fn choir(canvas: &mut Canvas, center: Vec2, radius: f64, view: &View) {
     canvas.disk(middle, ball + 3.0, tone.alpha(0.22));
     canvas.disk(middle, ball, tone.darkened(0.25));
     let dot = f64::from(floor(ball / 4.0));
-    let corner = [1.5, 2.5].map(|side| f64::from(floor(side * dot)));
-    let corner = middle.offset(-corner[0], -corner[1]);
-    for (x, y) in ASK {
-        let at = corner.offset(x * dot, y * dot);
-        canvas.rect(Rect::new(at.x, at.y, dot as f32, dot as f32), Rgba::WHITE);
-    }
+    let side = |cells: f64| f64::from(floor(cells * dot));
+    let mut dots = |spots: &[(f64, f64)], wide: f64, tone: Rgba| {
+        let corner = middle.offset(-side(wide), -side(2.5));
+        for (x, y) in spots {
+            let at = corner.offset(x * dot, y * dot);
+            canvas.rect(Rect::new(at.x, at.y, dot as f32, dot as f32), tone);
+        }
+    };
+    let Some(flower) = view.choir.planted else {
+        dots(&ASK, 1.5, Rgba::WHITE);
+        return;
+    };
+    dots(&STEM, 2.5, STEM_TONE);
+    dots(&PETALS, 2.5, BEAM[usize::from(flower)].lightened(0.4));
+    dots(&HEART, 2.5, HEART_TONE);
 }
 
 /// Звёздочка с четырьмя лучами такой длины (`RollCallFx.star`).

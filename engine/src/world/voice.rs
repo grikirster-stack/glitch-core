@@ -88,9 +88,9 @@ impl GameWorld {
         for ahead in 1..=SNEEZE_CELLS {
             let x = x + ahead * facing;
             if voice == Voice::Fire {
-                self.melt(x, row);
+                self.melt_column(x, row);
             } else {
-                self.freeze(x, row);
+                self.freeze_column(x, row);
             }
             let is_wall = |y| self.space().def(x, y).solid;
             if is_wall(row) && is_wall(row - 1) {
@@ -100,7 +100,7 @@ impl GameWorld {
     }
 
     /// Лёд столбца тает: стенка — на две клетки в рост котика, пол — верхняя клетка.
-    fn melt(&mut self, x: i32, row: i32) {
+    fn melt_column(&mut self, x: i32, row: i32) {
         for y in row - 1..row + 3 {
             if !self.space().def(x, y).solid {
                 continue;
@@ -116,7 +116,7 @@ impl GameWorld {
     }
 
     /// Верх воды замерзает, верх лавы каменеет. Под твёрдым верхом чиху делать нечего.
-    fn freeze(&mut self, x: i32, row: i32) {
+    fn freeze_column(&mut self, x: i32, row: i32) {
         for y in row - 2..row + 4 {
             let cell = Cell { x, y };
             let tile = self.space().tile(x, y);

@@ -101,7 +101,7 @@ impl Charge {
 }
 
 /// Клетки, которые взрыв не трогает, в рамке вокруг него.
-struct Guard {
+pub(super) struct Guard {
     area: Area,
     kept: Vec<bool>,
 }
@@ -126,7 +126,7 @@ impl Guard {
         }
     }
 
-    fn keeps(&self, cell: Cell) -> bool {
+    pub(super) fn keeps(&self, cell: Cell) -> bool {
         self.place(cell).is_some_and(|place| self.kept[place])
     }
 }
@@ -356,7 +356,7 @@ impl GameWorld {
 
     /// Клетки, которые взрыв обходит, что бы в них ни стояло: опоры построек, земля под растениями и
     /// могилками.
-    fn guard(&self, area: Area) -> Guard {
+    pub(super) fn guard(&self, area: Area) -> Guard {
         let mut guard = Guard::new(area);
         let under = |Cell { x, y }: Cell| Cell { x, y: y + 1 };
         for building in &self.buildings {

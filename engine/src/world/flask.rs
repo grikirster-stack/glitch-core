@@ -1,7 +1,7 @@
 //! Склянки (scripts/entities/water_flask.gd): котик бросает их дугой туда, куда показывает. Вода из
 //! склянки гасит лаву издалека, а брызги зелья превращают котиков рядом (ADR-029 § 19).
 
-use super::{ninja::touches, spell::BOX, GameWorld, Input, Omen, STEP};
+use super::{GameWorld, Input, Omen, STEP};
 use crate::{
     body::cell_of,
     catalog::{balance::*, Form, Place},

@@ -17,11 +17,13 @@ use crate::{
         balance::{PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
         Form, Machine, Rgba,
     },
-    drops,
+    drops, flask,
+    hero::Voice,
     math::{cos, sin, Vec2},
     night::Shadow,
     ninja, paws, rainbow,
     rng::Rng,
+    shout::{self, Shout},
     world::{Building, GameWorld, Mood, Omen, Potion, RainbowEvent, Reply, Work, ARCS, STEP},
     worldgen::Cell,
 };
@@ -139,6 +141,8 @@ pub struct Sparks {
     puffs: VecDeque<Puff>,
     /// Облачка дыма: где и сколько уже секунд.
     clouds: VecDeque<(Vec2, f64)>,
+    /// Рык и чих.
+    pub shouts: Vec<Shout>,
     /// Взрывы: середина и радиус круга.
     blasts: VecDeque<Mark<(Vec2, f64)>>,
     /// Сколько секунд вентиляции в сумерках не дымили.
@@ -195,6 +199,7 @@ impl Sparks {
             breaths: VecDeque::new(),
             puffs: VecDeque::new(),
             clouds: VecDeque::new(),
+            shouts: Vec::new(),
             blasts: VecDeque::new(),
             calm: 0.,
             dim: false,
@@ -212,6 +217,28 @@ impl Sparks {
                 speed: Vec2::new(dice(-70., 70.), dice(-140., -50.)),
                 left: dice(0.25, 0.55),
                 size: dice(1.5, 3.),
+                color,
+            };
+            push(&mut self.chips, CHIPS, chip);
+        }
+    }
+
+    /// Рык или чих из этой точки.
+    pub fn shout(&mut self, at: Vec2, facing: i32, voice: Voice) {
+        let shout = Shout::new(at, facing, voice, &mut self.dice);
+        self.shouts.push(shout);
+    }
+
+    /// Брызги от удара (WorldFx.spawn_burst). Положение и скорость случайны
+    /// только у зрителя, на траектории других камней это не сказывается.
+    pub fn burst(&mut self, at: Vec2, color: Rgba, velocity: Vec2) {
+        for _ in 0..5 {
+            let mut dice = |from, to| self.dice.between(from, to);
+            let chip = Chip {
+                at: at.offset(dice(-4., 4.), dice(-1.5, 1.5)),
+                speed: velocity.offset(dice(-55., 55.), dice(-40., 20.)),
+                left: dice(0.2, 0.42),
+                size: dice(1.5, 2.5),
                 color,
             };
             push(&mut self.chips, CHIPS, chip);
@@ -374,6 +401,8 @@ impl Sparks {
         age(&mut self.bolts, BOLT, dt);
         self.clouds.iter_mut().for_each(|(_, age)| *age += dt);
         self.clouds.retain(|&(_, age)| age <= CLOUD);
+        self.shouts.iter_mut().for_each(|shout| shout.left -= dt);
+        self.shouts.retain(|shout| shout.left > 0.);
     }
 
     /// Замечает, что случилось в мире на прошедшем шаге, и проживает этот шаг. `view` — кадр в
@@ -386,6 +415,18 @@ impl Sparks {
             if let Potion::Smelled(form, cell) = *potion {
                 self.chip(cell, scent(form));
             }
+        }
+        for &at in &world.eruption.impacts {
+            self.burst(
+                at.offset(0., -6.),
+                Rgba::opaque(0xFF8A34),
+                Vec2::new(0., -60.),
+            );
+            self.burst(
+                at.offset(0., -4.),
+                Rgba::opaque(0x5A4A50),
+                Vec2::new(0., -30.),
+            );
         }
         for event in &world.paws.events {
             if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event
@@ -433,6 +474,25 @@ impl Sparks {
             Omen::Puff { at } => self.cloud(at),
             Omen::Smoke { from, to } => [from, to].into_iter().for_each(|at| self.cloud(at)),
             Omen::Pulse { at } => self.ring(at, WAVE),
+            Omen::Voiced {
+                at,
+                facing,
+                voice,
+                by_hero,
+            } => {
+                if by_hero {
+                    let is_warm = voice != Voice::Ice;
+                    self.ring(at, if is_warm { shout::WAVE } else { WAVE });
+                }
+                self.shout(at, facing, voice);
+            }
+            Omen::Shattered { at, potion } => {
+                let liquid = potion.map(|form| world.catalog.item(form.potion()).color);
+                let liquid = liquid.unwrap_or(flask::WATER);
+                for (white, up) in [(0.3, -60.), (0.8, -30.)] {
+                    self.burst(at, liquid.lerp(Rgba::WHITE, white), Vec2::new(0., up));
+                }
+            }
             Omen::Blare { at } => self.ring(at, BLARE),
             Omen::Blast { cell, radius } => {
                 self.blast(middle(cell), (f64::from(radius) + 0.5) * TILE);
@@ -502,6 +562,10 @@ impl Sparks {
         for &(at, age) in &self.clouds {
             canvas.move_to(at);
             ninja::puff(canvas, age / CLOUD);
+        }
+        for shout in &self.shouts {
+            canvas.move_to(shout.at);
+            shout.draw(canvas);
         }
         canvas.move_to(Vec2::default());
         for chip in &self.chips {

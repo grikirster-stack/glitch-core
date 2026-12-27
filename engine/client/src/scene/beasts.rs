@@ -114,7 +114,7 @@ impl Scene {
             calm: self.less_glitch,
             ..beast
         };
-        beast.draw_shadow(sketch, &space, hero);
+        beast.draw_shadow(sketch, &space, hero.position, hero.on_ground);
         beast.draw(sketch, hero.position, self.look);
         true
     }

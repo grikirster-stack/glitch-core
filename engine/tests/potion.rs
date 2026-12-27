@@ -8,7 +8,7 @@ use mur_glitch_core::{
         balance::{POTION_TIME, SQUIRREL_CLIMB},
         Form, Item, Tile,
     },
-    hero::{Keys, Side},
+    hero::{Keys, Side, Voice},
     inventory::Stack,
     math::Vec2,
     paws::Hands,
@@ -393,7 +393,7 @@ fn two_potions_blend_and_a_third_changes_one_half() {
         drink(&mut world, Form::Lizard),
         mixed(Form::Lizard, Form::Penguin)
     );
-    assert!(world.hero.roars(), "песок в смеси — тирекс");
+    assert_eq!(world.hero.voice(), Some(Voice::Roar), "песок в смеси — тирекс");
     assert_eq!(blend_name(Form::Lizard, Form::Penguin), "пингвинотирекс");
     assert_eq!(world.bag.count_of(Item::MOUSE_POTION), 3);
     let told = live(&mut world, NOTHING, POTION_TIME + 0.1);
