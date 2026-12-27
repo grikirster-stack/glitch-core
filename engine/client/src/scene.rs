@@ -643,7 +643,7 @@ impl Scene {
                     | Reply::Plucked(..)
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
-                    | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
+                    | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)
