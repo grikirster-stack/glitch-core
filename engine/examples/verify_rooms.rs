@@ -8,7 +8,7 @@ mod night;
 use mur_glitch_core::{
     godot::Variant,
     math::Vec2,
-    world::{Deed, GameWorld, Plight, Tap},
+    world::{Deed, Firework, GameWorld, Plight, Tap},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -70,9 +70,12 @@ fn rooms(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
         });
         *counts.entry("Хозяин окликнул".into()).or_insert(0) += spoken.count() as u32;
     }
-    let rockets = world.rockets.iter().map(|&(at, look)| {
+    let rockets = world.fireworks.iter().filter_map(|firework| {
+        let Firework::Salute { at, look } = *firework else {
+            return None;
+        };
         let at = at.offset(0., -6.);
-        format!("{} {} {look}", bits(at.x()), bits(at.y()))
+        Some(format!("{} {} {}", bits(at.x()), bits(at.y()), look?))
     });
     let rockets: Vec<_> = rockets.collect();
     vec![

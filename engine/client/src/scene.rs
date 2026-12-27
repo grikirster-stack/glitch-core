@@ -30,6 +30,7 @@ mod street;
 #[cfg(test)]
 mod tests;
 mod touch;
+mod wings;
 mod words;
 pub(crate) use words::color;
 
@@ -228,6 +229,8 @@ pub(crate) struct Scene {
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
     fireworks: Fireworks,
     flashes: Canvas,
+    /// Сколько секунд копится следующая вспышка пламени за спиной.
+    flame: f64,
     fog: Fog,
     minimap: Minimap,
     sky: Sky,
@@ -332,6 +335,7 @@ impl Scene {
             now: Now::default(),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
+            flame: 0.,
             flashes: Canvas::default(),
             fog: Fog::default(),
             sky,
@@ -664,9 +668,7 @@ impl Scene {
                 _ => (),
             }
         }
-        for &(at, look) in &self.world.rockets {
-            self.fireworks.launch(at, look);
-        }
+        self.fire();
         let known = Biome::ALL
             .into_iter()
             .filter(|&land| self.world.book.has(land));
@@ -763,6 +765,7 @@ impl Scene {
             take: held(Action::Take) || taking.is_some(),
             touch: tapped || self.using,
             pulse: pulse || held(Action::Pulse),
+            rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
         }
     }

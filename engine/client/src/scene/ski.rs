@@ -26,7 +26,7 @@ pub(super) struct Skis {
 
 impl Skis {
     /// Что сказать о прошедшем шаге.
-    fn watch(&mut self, hero: &Hero, touch: bool) -> Option<String> {
+    fn watch(&mut self, hero: &Hero, has_wings: bool, touch: bool) -> Option<String> {
         self.launched = (self.launched - STEP).max(0.);
         let feats = hero.feats;
         if let Some(tiles) = feats.eased {
@@ -34,7 +34,7 @@ impl Skis {
         }
         if feats.launched && self.launched == 0. {
             self.launched = REMIND;
-            return Some(words::launched(hero.gear));
+            return Some(words::launched(hero.gear, has_wings, touch));
         }
         let on_roof = hero.gear.is_some() && hero.snowy_roof().is_some();
         let is_new = on_roof && !std::mem::replace(&mut self.has_ridden_roof, true);
@@ -45,7 +45,8 @@ impl Skis {
 impl Scene {
     /// Трамплин, мягкая посадка и рекорды.
     pub(super) fn cheer(&mut self) {
-        if let Some(words) = self.skis.watch(&self.world.hero, self.by_touch()) {
+        let (world, touch) = (&self.world, self.by_touch());
+        if let Some(words) = self.skis.watch(&world.hero, world.has_wings(), touch) {
             self.say(&words);
         }
         for best in self.world.bests.clone() {
@@ -114,16 +115,19 @@ mod tests {
         let mut skis = Skis::default();
         let mut hero = Hero::new(Vec2::default());
         (hero.gear, hero.feats.launched) = (Some(Item::SNOWBOARD), true);
-        assert!(skis.watch(&hero, false).unwrap().contains("сальто"));
-        assert_eq!(skis.watch(&hero, false), None);
+        assert!(skis.watch(&hero, false, false).unwrap().contains("сальто"));
+        assert_eq!(skis.watch(&hero, false, false), None);
         hero.feats.launched = false;
         for _ in 0..(REMIND / STEP) as i32 {
-            assert_eq!(skis.watch(&hero, false), None);
+            assert_eq!(skis.watch(&hero, false, false), None);
         }
         (hero.gear, hero.feats.launched) = (Some(Item::SLED), true);
-        assert!(!skis.watch(&hero, false).unwrap().contains("сальто"));
+        assert!(!skis.watch(&hero, false, false).unwrap().contains("сальто"));
         hero.feats.eased = Some(9);
-        assert!(skis.watch(&hero, false).unwrap().contains("Мягкая посадка"));
+        assert!(skis
+            .watch(&hero, false, false)
+            .unwrap()
+            .contains("Мягкая посадка"));
     }
 
     #[test]

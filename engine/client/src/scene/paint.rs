@@ -22,6 +22,7 @@ use mur_glitch_core::{
     cat::{Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
+    elytra::Elytra,
     flora::{self, Flora},
     fog, glow, graves, hero,
     inventory::Stack,
@@ -408,7 +409,8 @@ impl Scene {
             }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
             let drawing = (&pose, &mood, &outfit);
-            let body = (&self.doze, &ride);
+            let wings = Elytra::of(hero, world.has_wings());
+            let body = (&self.doze, &ride, wings);
             nap::draw(sketch, hero.position, body, self.look, drawing);
         }
         pose

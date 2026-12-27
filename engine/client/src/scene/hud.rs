@@ -125,6 +125,9 @@ impl Scene {
         if let Some(words) = self.catch_words() {
             return Some((vec![words.to_owned()], true));
         }
+        if let Some(words) = self.wing_words() {
+            return hint(words);
+        }
         if let Some(words) = self.warning() {
             return hint(&words);
         }

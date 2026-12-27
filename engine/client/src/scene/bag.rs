@@ -578,8 +578,14 @@ impl Scene {
             self.window.book.refresh(&world.catalog, &known);
         }
         let fresh = known.seen.iter().filter(|&item| !seen.contains(item));
-        let opened = fresh.flat_map(|item| world.catalog.opened_by(item, &known));
-        if let Some(names) = world.unlock_names(opened) {
+        let fresh: Vec<_> = fresh.collect();
+        let opened = fresh.iter();
+        let opened = opened.flat_map(|&item| world.catalog.opened_by(item, &known));
+        let names = world.unlock_names(opened);
+        for item in fresh {
+            self.teach_wings(item);
+        }
+        if let Some(names) = names {
             self.announce(format!("Теперь можно сделать: {names}"));
         }
     }
