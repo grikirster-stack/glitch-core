@@ -14,10 +14,6 @@ const H_TILES: int = 7
 const C: float = 16.0
 const DOOR_REACH: float = 22.0
 
-const BODY: Color = Color("#F2994A")
-const BODY_D: Color = Color("#D0763A")
-const BODY_HI: Color = Color("#FFC27A")
-const RIVET: Color = Color("#B85E2C")
 const NOSE: Color = Color("#E8483A")
 const STRIPE: Color = Color("#FFF2D6")
 const DOOR: Color = Color("#C25A3A")

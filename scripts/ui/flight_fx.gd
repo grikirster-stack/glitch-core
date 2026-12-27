@@ -1,7 +1,7 @@
 class_name FlightFx
 extends Control
 ## Отсчёт и полёт котолёта поверх игры (docs/rocket.md).
-##   * отсчёт — крупные цифры «10… 9…» вверху экрана и «Поехали!» на нуле;
+##   * отсчёт — крупные цифры «10… 9…» и «Поехали!» на нуле;
 ##   * полёт (Voyage.FLIGHT_TIME с) — экран темнеет в космос: звёзды летят вниз,
 ##     сбоку — газовый гигант, в центре — котолёт с огнём из сопла; подпись «Летим
 ##     в …». Пока экран в звёздах, хост меняет мир (Voyage.SWAP_AT); в конце экран
@@ -57,13 +57,17 @@ func _draw() -> void:
 		_draw_flight(float(v.flight), sz, font, v)
 	if float(v.countdown) >= 0.0:
 		var s: int = int(ceil(float(v.countdown)))
-		var big: int = UI.FONT["title"] * 3
+		# В широком кадре над пилотом заняты и окна, и световая полоса.
+		# Под полом остаётся место до подсказки E даже на ближнем зуме.
+		var below := sz.x >= sz.y and is_instance_valid(v.rocket) and bool(v.rocket.inside)
+		var base := sz.y * (0.76 if below else 0.28)
+		var big: int = UI.FONT["title"] * (2 if below else 3)
 		var pulse: float = 1.0 - fmod(float(v.countdown), 1.0)
 		var col: Color = Color(1.0, 0.85, 0.35, 0.6 + 0.4 * pulse)
-		draw_string_outline(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, 8,
+		draw_string_outline(font, Vector2(0, base), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, 8,
 				Color(0.15, 0.08, 0.05, 0.9))
-		draw_string(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, col)
-		draw_string(font, Vector2(0, sz.y * 0.28 + 40.0), tr("Облёт планеты!") if bool(v.planet_locked())
+		draw_string(font, Vector2(0, base), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, col)
+		draw_string(font, Vector2(0, base + (30.0 if below else 40.0)), tr("Облёт планеты!") if bool(v.planet_locked())
 				else tr("Летим в «%s»!") % tr(v.dest_name(v.target_biome())),
 				HORIZONTAL_ALIGNMENT_CENTER, sz.x, UI.FONT["body"], Color(1, 1, 1, 0.9))
 	elif _go_t > 0.0:

@@ -12,14 +12,6 @@ use crate::{
 use alloc::{rc::Rc, vec::Vec};
 use core::{cell::OnceCell, f32::consts::PI};
 
-// Эмаль и заклёпки в кабине (cabin.rs).
-pub(crate) const BODY: Rgba = Rgba::opaque(0xF2994A);
-pub(crate) const BODY_D: Rgba = Rgba::opaque(0xD0763A);
-pub(crate) const BODY_HI: Rgba = Rgba::opaque(0xFFC27A);
-pub(crate) const RIVET: Rgba = Rgba::opaque(0xB85E2C);
-pub(crate) const NOSE: Rgba = Rgba::opaque(0xE8483A);
-pub(crate) const STRIPE: Rgba = Rgba::opaque(0xFFF2D6);
-pub(crate) const DOOR: Rgba = Rgba::opaque(0xC25A3A);
 const STEAM: Rgba = Rgba::WHITE.alpha(0.7);
 /// Высота, до которой поднимается пар при сборке.
 const TOP: f64 = -112.0;
@@ -106,11 +98,38 @@ impl Steam {
     }
 }
 
-/// Таблица цветов и рисунки общие с Godot. У ряда из точек прозрачный фон.
+/// Таблица цветов и рисунки общие с Godot. Разделы отделены пустой строкой.
 fn rows(section: &str) -> impl Iterator<Item = &'static str> {
     let mut lines = include_str!("../../assets/rocket.txt").lines();
     assert!(lines.any(|line| line == section), "Нет раздела {section}");
     lines.take_while(|line| !line.is_empty())
+}
+
+/// Палитра корпуса и кабины. В рисунке цвет задаёт один знак ASCII.
+pub(crate) struct Palette([Option<Rgba>; 128]);
+
+impl Palette {
+    pub(crate) fn new() -> Self {
+        let mut palette = [None; 128];
+        for line in rows("[PALETTE]") {
+            let (mark, hex) = line.split_at(1);
+            let rgb = u32::from_str_radix(hex, 16).expect("Цвет котолёта");
+            palette[mark.as_bytes()[0] as usize] = Some(Rgba::opaque(rgb));
+        }
+        Self(palette)
+    }
+
+    /// Наложить рисунок из раздела. Сквозь точки виден предыдущий слой.
+    pub(crate) fn paint(&self, image: &mut Image, section: &str, x: i32, y: i32) {
+        for (dy, row) in rows(section).enumerate() {
+            for (dx, mark) in row.bytes().enumerate() {
+                if mark != b'.' {
+                    let ink = self.0[mark as usize].expect("Нет цвета в палитре котолёта");
+                    image.set(x + dx as i32, y + dy as i32, ink);
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -122,30 +141,15 @@ pub(crate) struct Ship {
 
 impl Ship {
     pub(crate) fn bake() -> Self {
-        let mut palette = [None; 128];
-        for line in rows("[PALETTE]") {
-            let (mark, hex) = line.split_at(1);
-            let rgb = u32::from_str_radix(hex, 16).expect("Цвет котолёта");
-            palette[mark.as_bytes()[0] as usize] = Some(Rgba::opaque(rgb));
-        }
-        let paint = |image: &mut Image, section: &str, x: i32, y: i32| {
-            for (dy, row) in rows(section).enumerate() {
-                for (dx, mark) in row.bytes().enumerate() {
-                    if mark != b'.' {
-                        let ink = palette[mark as usize].expect("Нет цвета в палитре котолёта");
-                        image.set(x + dx as i32, y + dy as i32, ink);
-                    }
-                }
-            }
-        };
+        let palette = Palette::new();
         let mut landed = Image::new(WIDTH, HEIGHT);
-        paint(&mut landed, "[HULL]", 0, 0);
+        palette.paint(&mut landed, "[HULL]", 0, 0);
         let mut airborne = landed.clone();
-        paint(&mut landed, "[LANDED]", 0, 38);
-        paint(&mut airborne, "[AIRBORNE]", 0, 38);
-        paint(&mut airborne, "[PILOT]", 15, 19);
+        palette.paint(&mut landed, "[LANDED]", 0, 38);
+        palette.paint(&mut airborne, "[AIRBORNE]", 0, 38);
+        palette.paint(&mut airborne, "[PILOT]", 15, 19);
         let mut flame = Image::new(16, 20);
-        paint(&mut flame, "[FLAME]", 0, 0);
+        palette.paint(&mut flame, "[FLAME]", 0, 0);
         Self {
             landed: Rc::new(landed),
             airborne: Rc::new(airborne),

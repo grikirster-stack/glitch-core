@@ -10,39 +10,57 @@ const PAD_SCALE := 2.0
 enum { LANDED, AIRBORNE, CARGO }
 static var _hulls: Array[ImageTexture] = []
 static var _fire: ImageTexture
+static var _cabin: ImageTexture
+static var _layers := {}
+static var _colors := {}
 
 
-static func _paint(img: Image, rows: PackedStringArray, at: Vector2i, colors: Dictionary) -> void:
+static func _paint(img: Image, rows: PackedStringArray, at: Vector2i) -> void:
 	for y in rows.size():
 		var row := rows[y]
 		for x in row.length():
 			var mark := row[x]
 			if mark != ".":
-				img.set_pixel(at.x + x, at.y + y, colors[mark])
+				img.set_pixel(at.x + x, at.y + y, _colors[mark])
+
+
+static func _load_art() -> void:
+	if not _layers.is_empty():
+		return
+	for block in FileAccess.get_file_as_string(SOURCE).replace("\r", "").split("\n\n", false):
+		var rows := block.strip_edges().split("\n")
+		_layers[rows[0]] = rows.slice(1)
+	for key: String in _layers["[PALETTE]"]:
+		_colors[key[0]] = Color.html(key.substr(1))
+
+
+static func _texture(section: String) -> ImageTexture:
+	var rows: PackedStringArray = _layers[section]
+	var img := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	_paint(img, rows, Vector2i.ZERO)
+	return ImageTexture.create_from_image(img)
+
+
+static func cabin() -> ImageTexture:
+	if _cabin == null:
+		_load_art()
+		_cabin = _texture("[CABIN]")
+	return _cabin
 
 
 static func _bake() -> void:
-	var layers := {}
-	for block in FileAccess.get_file_as_string(SOURCE).replace("\r", "").split("\n\n", false):
-		var rows := block.strip_edges().split("\n")
-		layers[rows[0]] = rows.slice(1)
-	var colors := {}
-	for key: String in layers["[PALETTE]"]:
-		colors[key[0]] = Color.html(key.substr(1))
-	var head: PackedStringArray = layers["[HULL]"]
+	_load_art()
+	var head: PackedStringArray = _layers["[HULL]"]
 	var img := Image.create_empty(WIDTH, HEIGHT, false, Image.FORMAT_RGBA8)
 	for part in ["[LANDED]", "[AIRBORNE]", "[CARGO]"]:
 		img.fill(Color(0, 0, 0, 0))
-		_paint(img, head, Vector2i.ZERO, colors)
-		_paint(img, layers[part], Vector2i(0, head.size()), colors)
+		_paint(img, head, Vector2i.ZERO)
+		_paint(img, _layers[part], Vector2i(0, head.size()))
 		if part == "[AIRBORNE]":
-			_paint(img, layers["[PILOT]"], Vector2i(15, 19), colors)
+			_paint(img, _layers["[PILOT]"], Vector2i(15, 19))
 		_hulls.append(ImageTexture.create_from_image(img))
-	var flame: PackedStringArray = layers["[FLAME]"]
-	var fire := Image.create_empty(flame[0].length(), flame.size(), false, Image.FORMAT_RGBA8)
-	fire.fill(Color(0, 0, 0, 0))
-	_paint(fire, flame, Vector2i.ZERO, colors)
-	_fire = ImageTexture.create_from_image(fire)
+	_fire = _texture("[FLAME]")
 
 
 ## Низ опор в feet. Высота сборки отсчитывается от корабля, чтобы при
