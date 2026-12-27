@@ -32,7 +32,12 @@ fn outline(app: &App, at: Cell, color: u32) {
     assert_eq!(dots[(a.y as i32 * w + a.x as i32) as usize], color);
     let sides = b - a;
     assert_eq!(
-        dots.iter().filter(|&&c| c == color).count(),
+        // Над сундуком есть подпись того же цвета. Измеряем всю полосу
+        // высотой в одну клетку, включая оба края рамки.
+        dots[(a.y as i32 * w) as usize..(b.y as i32 * w) as usize]
+            .iter()
+            .filter(|&&c| c == color)
+            .count(),
         2 * (sides.x + sides.y) as usize - 4
     );
 }
@@ -52,13 +57,13 @@ fn a_wide_brush_lays_one_straight_row_of_chests_in_one_step() {
     let world = &mut app.scene.as_mut().unwrap().world;
     let before = world.buildings.len();
     world.set_tile(first.x, first.y, Tile::WATER.0);
-    outline(&app, first, 0xffff775c);
+    outline(&app, first, 0xffff7366);
     app.scene
         .as_mut()
         .unwrap()
         .world
         .set_tile(first.x, first.y, Tile::AIR.0);
-    outline(&app, first, 0xffffdb72);
+    outline(&app, first, 0xff73ff99);
 
     app.pointer(0, 320, y, true);
     assert!(chest(&app, first));
@@ -66,11 +71,11 @@ fn a_wide_brush_lays_one_straight_row_of_chests_in_one_step() {
     app.pointer(0, 320, y + 1, true);
     app.pointer(0, 380, y + 20, true);
     app.pointer(0, 380, y - 70, true);
-    outline(&app, last, 0xffffdb72);
+    outline(&app, last, 0xff73ff99);
     app.pointer(0, 380, y - 70, false);
     app.hover(380, y);
     app.advance(17);
-    outline(&app, last, 0xffff775c);
+    outline(&app, last, 0xffff7366);
     let row = |app: &App| {
         assert_eq!(
             app.scene.as_ref().unwrap().world.buildings.len(),

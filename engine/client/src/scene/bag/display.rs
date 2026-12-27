@@ -14,7 +14,7 @@ use mur_glitch_core::{
 };
 
 pub(in crate::scene) struct ScreenPanel {
-    /// Где открыли окно. Котик должен оставаться рядом с этим экраном.
+    /// Где открыли окно. На прогулке котик должен оставаться у этого экрана.
     origin: Cell,
     place: usize,
     pen: u8,
@@ -30,6 +30,9 @@ impl Scene {
             return;
         };
         self.end_touch();
+        if self.editor.is_some() {
+            self.chirp_at(-12., 1.2);
+        }
         self.display = Some(ScreenPanel {
             origin: cell,
             place,
@@ -46,7 +49,7 @@ impl Scene {
         };
         panel.note = (panel.note - mur_glitch_core::world::STEP).max(0.);
         let Cell { x, y } = panel.origin;
-        if center((x, y)).distance_to(self.world.hero.position) > 90.
+        if self.editor.is_none() && center((x, y)).distance_to(self.world.hero.position) > 90.
             || self.world.display(panel.origin).is_none()
         {
             self.display = None;

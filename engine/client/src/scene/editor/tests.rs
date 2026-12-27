@@ -8,8 +8,11 @@ mod area;
 mod autosave;
 mod cable;
 mod furniture;
+mod hover;
 mod paste;
 mod seed;
+mod switch_ui;
+mod use_ui;
 mod worker;
 
 fn toggle(app: &mut App) {
