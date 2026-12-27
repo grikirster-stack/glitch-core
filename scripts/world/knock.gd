@@ -239,6 +239,18 @@ func takes_bell() -> bool:
 			or (state > St.CALLED and _awake()))
 
 
+## История ждёт лапу у самого колокольчика: на стук ещё не ответили, звучит первый ответ или под ним подарок.
+## Тогда E там — ему, что бы ни стояло рядом (Player.interact_target): сундук вплотную к столбику забирал E,
+## и ответить на стук было нельзя.
+func wants_bell() -> bool:
+	return enabled() and (state == St.CALLED or state == St.GIFT or _first_reply())
+
+
+## Снизу отвечают в первый раз: дослушаем.
+func _first_reply() -> bool:
+	return _replying and KnockFx.playing()
+
+
 ## Внизу не спят: сумерки и ночь.
 static func _awake() -> bool:
 	return Game.is_dusk() or Game.is_night()
@@ -508,7 +520,7 @@ func told_count() -> int:
 func call_card(p) -> Dictionary:
 	if not enabled() or _deep(p) or not World.yard_stands():
 		return {}
-	if (state == St.CALLED and said == Game.day_number) or (_replying and KnockFx.playing()):
+	if (state == St.CALLED and said == Game.day_number) or _first_reply():
 		return _answer_step()
 	return _diary_step() if state == St.ANSWERED and answered == Game.day_number and _awake() else {}
 
