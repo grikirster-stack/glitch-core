@@ -215,7 +215,7 @@ fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
         float(p.zoom),
     );
     let progress = format!(
-        "Array[{}, {}, {}, {{{}}}, {}, {}, {}, {{{}}}]",
+        "Array[{}, {}, {}, {{{}}}, {}, {}, {}, {}, {{{}}}]",
         p.fish,
         p.skills,
         strings(&p.owned),
@@ -223,6 +223,7 @@ fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
         p.jump_best,
         p.colors_seen,
         p.book.0,
+        p.album.0,
         list(&Vec::from_iter(&p.paid), |(key, total)| format!(
             "\"{key}\": {total}"
         )),

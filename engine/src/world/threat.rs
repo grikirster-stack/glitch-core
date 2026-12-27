@@ -164,6 +164,21 @@ pub enum Omen {
         at: Vec2,
         teach: bool,
     },
+    /// Прилетела стая ночных птиц.
+    Flock,
+    /// Котик сбил птицу. Упало перо, а с `elytra` — ещё и элитры. `teach` — пора рассказать, что с
+    /// пером делать.
+    Downed {
+        at: Vec2,
+        elytra: bool,
+        teach: bool,
+    },
+    /// Поймал её сачком, махнув им в точку `aim`.
+    Netted {
+        at: Vec2,
+        aim: Vec2,
+        teach: bool,
+    },
 }
 
 /// Память ночи, которой нет у директора.
@@ -219,6 +234,7 @@ impl GameWorld {
             }
         }
         self.phantoms = pack;
+        self.move_birds();
         self.move_ninjas();
         self.move_stars(flying);
         self.move_cat();
@@ -629,8 +645,8 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КОТИК
 
-    /// Взмах когтями: отбить звёздочку, ударить под курсором тень, а нет её — ниндзя. `true` —
-    /// нажатие занято ударом, копать им не выйдет.
+    /// Взмах когтями: отбить звёздочку, ударить под курсором тень, а нет её — птицу или ниндзя.
+    /// `true` — нажатие занято ударом, копать им не выйдет.
     pub(super) fn slash(&mut self, input: Input) -> bool {
         let at = input.hands.at;
         let from = self.hero.position;
@@ -646,8 +662,11 @@ impl GameWorld {
         let mut pack = core::mem::take(&mut self.phantoms);
         let mut shades = pack.iter_mut();
         let shade = shades.find(|shade| shade.position.distance_to(at) < SLASH);
-        let busy = shade.is_some() || spelled.any(ninja);
-        if busy && ready {
+        let bird = self.bird_at_hand(at).filter(|_| shade.is_none());
+        let busy = shade.is_some() || bird.is_some() || spelled.any(ninja);
+        if let Some(bird) = bird.filter(|_| ready) {
+            self.swing_at_bird(bird, at);
+        } else if busy && ready {
             self.hero.claws = CLAW_CD;
             self.omens.push(Omen::Slash { at });
             match shade {

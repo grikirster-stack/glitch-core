@@ -91,6 +91,36 @@ impl Biome {
     }
 }
 
+/// Набор краёв. По биту на край, в порядке [`Biome::ALL`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Lands(pub u8);
+
+impl Lands {
+    pub fn has(self, biome: Biome) -> bool {
+        self.0 & 1 << biome as u8 != 0
+    }
+
+    pub fn note(&mut self, biome: Biome) {
+        self.0 |= 1 << biome as u8;
+    }
+
+    pub fn count(self) -> usize {
+        self.0.count_ones() as usize
+    }
+
+    pub fn is_full(self) -> bool {
+        self.count() == Biome::ALL.len()
+    }
+}
+
+impl FromIterator<Biome> for Lands {
+    fn from_iter<T: IntoIterator<Item = Biome>>(biomes: T) -> Self {
+        let mut lands = Self::default();
+        biomes.into_iter().for_each(|biome| lands.note(biome));
+        lands
+    }
+}
+
 pub struct Terrain {
     pub seed: i64,
     pub biome: Biome,

@@ -1,6 +1,6 @@
-//! Как котик выглядит, когда хочет спать и когда спит: веки, буквы «z» над головой, а лежит он
-//! на боку, тем же рисунком, повёрнутым на четверть оборота (`_draw`, `_draw_sleepy_eyes`
-//! и `_draw_zzz` из scripts/entities/player.gd).
+//! Котик целиком, со всем, что при нём (`_draw` из scripts/entities/player.gd). Хочет спать —
+//! прикрывает веки, а над головой плывут буквы «z». Спящий лежит на боку: это тот же рисунок,
+//! повёрнутый на четверть оборота (`_draw_sleepy_eyes` и `_draw_zzz`).
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -12,6 +12,7 @@ use crate::{
     elytra::Elytra,
     hero::{Hero, Nap, SIZE},
     math::{round, Vec2},
+    props::{draw_feather, Net},
     shadow,
     skis::Ride,
     tilt::Tilt,
@@ -55,21 +56,45 @@ impl Doze {
     }
 }
 
-/// Рисует котика вокруг точки `at` вместе с тем, на чём он едет, и с элитрами за спиной. Лёжа он
-/// их не показывает. На ровном месте бодрый выходит таким же, как у [`cat::draw`].
+/// Что при котике.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Kit {
+    /// На чём он едет и как наклонён.
+    pub ride: Ride,
+    /// Элитры за спиной.
+    pub wings: Option<Elytra>,
+    pub net: Option<Net>,
+    /// Опускается на пёрышке.
+    pub floats: bool,
+}
+
+impl From<Ride> for Kit {
+    fn from(ride: Ride) -> Self {
+        Self {
+            ride,
+            wings: None,
+            net: None,
+            floats: false,
+        }
+    }
+}
+
+/// Рисует котика вокруг точки `at` вместе с тем, что при нём. Лёжа он ни санок, ни крыльев не
+/// показывает. На ровном месте бодрый и с пустыми лапами выходит таким же, как у [`cat::draw`].
 pub fn draw(
     canvas: &mut Canvas,
     at: Vec2,
-    (doze, ride, wings): (&Doze, &Ride, Option<Elytra>),
+    (doze, kit): (&Doze, &Kit),
     look: Look,
     (pose, mood, outfit): (&Pose, &Mood, &Outfit),
 ) {
+    let ride = &kit.ride;
     let first = canvas.list.len();
     let lies = doze.lie > 0.0;
     let side = f64::from(pose.facing);
     canvas.move_to(Vec2::default());
     if !lies {
-        if let Some(wings) = wings {
+        if let Some(wings) = kit.wings {
             wings.draw(canvas, look, pose);
         }
         ride.draw_shadow(canvas);
@@ -77,9 +102,15 @@ pub fn draw(
     cat::draw(canvas, look, pose, mood, outfit);
     if !lies {
         ride.draw_gear(canvas, side);
+        if let Some(net) = kit.net {
+            net.draw(canvas, pose);
+        }
     }
     if lies || doze.tired {
         draw_lids(canvas, look, pose, doze.lie > 0.5);
+    }
+    if kit.floats {
+        draw_feather(canvas, pose);
     }
     canvas.move_to(at);
     let tilt = if lies {

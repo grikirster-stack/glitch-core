@@ -22,13 +22,7 @@ var _course := 0
 
 
 func _run() -> void:
-	# Табло помнит, когда поставили рекорд. Секундомер у каждого запуска свой, а часы мира — одни. Канатка
-	# уже стоит, и на другой код она переходит только заново.
-	var world := root.get_node("World")
-	world.cableway.free()
-	world.cableway = _rewrite("res://scripts/world/cableway.gd",
-			[["Time.get_ticks_msec()", "int(Game.game_time * 1000.0)"]]).new()
-	world.add_child(world.cableway)
+	_tame_scoreboard()
 	_prepare()
 	_fireworks = load("res://scripts/ui/firework_fx.gd").new()
 	root.get_node("UI").fireworks = _fireworks

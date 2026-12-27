@@ -259,6 +259,10 @@ impl GameWorld {
         self.hero.hp = 0.0;
         self.hero.velocity = Vec2::default();
         (self.hero.ride, self.hero.glide) = (None, None);
+        if self.hero.is_bird() {
+            // Птичкой не погибают: перо гаснет вместе с котиком.
+            self.hero.turn_cat();
+        }
         self.paws.progress = 0.0;
         self.key.leave_task();
         self.doze.lost = Some((RESPAWN_DELAY, day));
