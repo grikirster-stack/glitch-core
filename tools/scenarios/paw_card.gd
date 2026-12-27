@@ -3,6 +3,7 @@ extends ScenarioBase
 ## дальше, к остальным голосам (Knock._names_step, глава 3).
 ##  * цветок раскрылся — «Сорви лепестки» у цветка; сорвал — «Отнеси лепесток к озеру» у воды;
 ##  * лепесток в сундуке у дома — «Возьми из сундука»;
+##  * рюкзак полон, и лепестки упали под лапы — «Освободи место в рюкзаке», освободил — «Подбери вещь с земли»;
 ##  * зовёт и того, кто на стук не ответил; пока растёт росток, о лапе молчит;
 ##  * свой счёт зовов: на пролог сегодня уже звали и все его зовы вышли — к лапе всё равно зовут; вышли
 ##    зовы к лапе — назавтра карточка ведёт дальше по истории, к колокольчику;
@@ -49,6 +50,7 @@ func run() -> void:
 	ok("сорвал — «Отнеси лепесток к озеру», стрелка — к берегу", player.inv.count_of(petal) == Balance.LIGHT_BUD_PETALS
 			and String(carry.get("text", "")) == "Отнеси лепесток к озеру" and int(carry["icon"]) == petal
 			and Vector2(carry["at"]) == World.cell_to_world(echo.bank) and int(carry["done"]) > int(pick["done"]), str(carry))
+	await _full_bag(bud, petal)
 	# Лепестки лежат в сундуке у дома.
 	var box: Chest = put_machine("Chest", spot + Vector2i(-3, 0), 0) as Chest
 	remove_machine(spot)
@@ -96,6 +98,37 @@ func run() -> void:
 	Knock.staged = false
 	Game.reset_run()
 	finish()
+
+
+## Рюкзак забит, и сорванные лепестки не влезли: они лежат под лапами, а карточка о них раньше молчала — так вышло
+## в копии мира ребёнка на 26-м дне.
+func _full_bag(bud: LightBud, petal: int) -> void:
+	_drop_all(petal)
+	var cobble: Array[int] = []   # ячейки, которые занял сценарий
+	for i in player.inv.open:
+		if player.inv.get_slot(i).is_empty():
+			player.inv.slots[i] = ItemStack.new(IDs.I.STONE, 99)
+			cobble.append(i)
+	player.global_position = bud.global_position
+	bud.bloom = RED
+	bud.interact(player)
+	await wait(0.4)
+	var full: Dictionary = Game.knock.step(player)
+	ok("рюкзак полон, лепестки под лапами — «Освободи место в рюкзаке», на карточке лепесток", player.inv.count_of(petal) == 0
+			and String(full.get("text", "")) == "Освободи место в рюкзаке" and int(full["icon"]) == petal
+			and String(full["title"]) == Knock.PAW_TITLE and Vector2(full["at"]).distance_to(player.global_position) < 64.0, str(full))
+	# Отошёл и освободил место: лепестки ждут у цветка, а не пропали.
+	player.global_position += Vector2(-8.0 * World.TILE, 0.0)
+	for i in cobble:
+		player.inv.slots[i] = ItemStack.new()
+	var free: Dictionary = Game.knock.step(player)
+	ok("место есть — «Подбери вещь с земли», стрелка к лепесткам", String(free.get("text", "")) == "Подбери вещь с земли"
+			and int(free["icon"]) == petal and String(free["detail"]) == tr("Из воды тянется лапа: покажи ей цвет")
+			and Vector2(free["at"]).distance_to(bud.global_position) < 64.0, str(free))
+	player.global_position = bud.global_position
+	var taken: bool = await wait_until(func() -> bool: return player.inv.count_of(petal) == Balance.LIGHT_BUD_PETALS, 4.0)
+	ok("подобрал — снова к озеру", taken and String(Game.knock.step(player).get("text", "")) == "Отнеси лепесток к озеру",
+			str(Game.knock.step(player)))
 
 
 ## Стучат, а лепестки у котика ждут: пять раз звали к лапе — он не пошёл. Раньше она заслоняла собой всё
