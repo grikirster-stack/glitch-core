@@ -133,6 +133,7 @@ func _act() -> void:
 		_planted = true
 		_sing(Game.star_song.gift)
 		PlayDiary.act(Game.local_player, "story", "meeting_gift")
+		Chronicle.note("seed", Chronicle.nick_of(Game.local_player))   # хроника мира
 
 
 func key(code: int) -> bool:

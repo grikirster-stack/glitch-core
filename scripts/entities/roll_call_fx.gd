@@ -283,7 +283,7 @@ func _strike(what: int, k: int) -> void:
 			PlayDiary.act(Game.local_player, "story", "eighth")
 		LEAVE:
 			if _invite:
-				_tell(RollCall.INVITE)
+				_tell(RollCall.invite_line(tune))
 			if not _light.is_empty():
 				_shine(LIGHT_POWER * 0.5)
 

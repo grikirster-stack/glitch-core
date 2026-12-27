@@ -10,6 +10,8 @@ extends ScenarioBase
 ##  * отзовётся кто-то новый, а ядро горит — карточка «Сейчас» через минуту зовёт к нему и говорит, кто; на
 ##    день — один раз; послушали — молчит; семь имён за озером — зовёт ещё раз; ночью, под землёй и когда
 ##    сигнал не послать, не зовёт; котолёт ждёт — зовёт, а о прочих делах молчит;
+##  * котёнок спел — на прощание зовут к роще, а под вечер карточка ведёт к ближнему телескопу: к Звёздочке или к
+##    карте в котолёте; посадил там семечко — молчит;
 ##  * телескоп ночью и журнал показывают, кто отозвался; говорят об этом один раз; чем позвать, сказано в
 ##    подписи под письмом;
 ##  * где переклички нет: проверки, мастерская, игра не из Мурграда; мир сменился — она прервалась; загрузка и
@@ -21,6 +23,9 @@ const SLOT: String = "roll_call_scn"
 const LINES_MAX: int = 140
 ## Чего нельзя сказать, пока письма не сложены (ADR-039, правило 6).
 const SECRETS: Array[String] = ["котён", "кошк", "луминар", "погиб", "страш", "злой", "злая"]
+## Карточка к телескопу: у Звёздочки и в кабине котолёта.
+const LOOK: String = "Загляни в телескоп Звёздочки"
+const MAP: String = "Открой карту в котолёте"
 
 var _slot0: String = ""
 var _nick0: String = ""
@@ -138,6 +143,7 @@ func _texts() -> void:
 		var early: Array = [Village.note_pack(Village.GREENIE, RollCall.GREENY_SAYS), RollCall.NOBODY, RollCall.NOBODY_LAP, RollCall.INVITE,
 				Tr.pack(RollCall.SOME, {"n": 6})]
 		var late: Array = [RollCall.SEVEN, RollCall.SEVEN_LAKE, RollCall.sings_line([1, 1, 1] as Array[int]),
+				Tr.pack(RollCall.FLY, {"name": StarEchoSong.packed([6, 6, 6] as Array[int])}),
 				Tr.pack(RollCall.EIGHTH, {"who": Tr.join(wide)})]
 		for text in early + late:
 			var shown: String = Tr.shown(String(text))
@@ -149,9 +155,10 @@ func _texts() -> void:
 				if lang == Tr.SOURCE and early.has(text) and shown.to_lower().contains(word):   # i18n: регистр — ищем по русским словам
 					told.append(shown)
 		for text in [RollCall.CARD_TITLE, RollCall.CARD, HUD.HINT_BEACON, Tr.f(RollCall.CARD_ONE, {"name": ""}),
-				Tr.f(RollCall.CARD_MANY, {"n": 7}), Tr.s(RollCall.CARD_SONG)]:
+				Tr.f(RollCall.CARD_MANY, {"n": 7}), Tr.s(RollCall.CARD_SONG), Knock.MEET_TITLE, LOOK, MAP]:
 			var shown: String = Tr.s(text)
-			if text in [RollCall.CARD_TITLE, RollCall.CARD] and shown.split(" ", false).size() > HUD.CARD_WORDS:
+			if text in [RollCall.CARD_TITLE, RollCall.CARD, Knock.MEET_TITLE, LOOK, MAP] \
+					and shown.split(" ", false).size() > HUD.CARD_WORDS:
 				long.append("%s, карточка: %s" % [lang, shown])
 			if lang != Tr.SOURCE and has_cyrillic(shown):
 				long.append("%s, без перевода: %s" % [lang, shown])
@@ -351,6 +358,8 @@ func _kitten_sings() -> void:
 	ok("огоньки светят, как лампа, и уносят свет с собой", glows and not lamp.is_empty()
 			and not World._extra_lights.any(func(e: Dictionary) -> bool: return is_same(e, lamp)))
 	ok("вся сцена — меньше минуты", most < 40.0 and not RollCallFx.playing(), "%.1f с" % most)
+	ok("на прощание зовут к роще, а не просто к телескопу", RollCall.road_open() and note_has("Мы ждём тебя у рощи «Лу-лу»!")
+			and not note_has(RollCall.INVITE), _notes())
 	player.nick = Profile.DEFAULT_NICK
 	ok("имени котику не дали — «Это ты»", RollCall.names() == [Tr.word(RollCall.YOU)]
 			and Tr.shown(RollCall.eighth_line()).ends_with("Это ты!") and Tr.shown(RollCall.greeting()) == "Мур, это ты!",
@@ -435,6 +444,48 @@ func _card_song() -> void:
 	_spin()
 	Game.day_number += 1
 	ok("спел — больше не зовёт", RollCall.fresh() == 0 and _called().is_empty())
+	_card_road()
+
+
+## Дорога в новый мир открыта: под вечер карточка ведёт к телескопу, который ближе, пока там не посажено семечко.
+func _card_road() -> void:
+	var look: VillageHouse = World.house_of(Village.STARGAZER)
+	ok("дорога открыта, а телескоп есть у Звёздочки", RollCall.road_open() and look != null)
+	if look == null:
+		return
+	Game.time_of_day = 0.55
+	var near_night: float = Game.seconds_to_night()
+	var step: Dictionary = _called()
+	ok("под вечер — к телескопу Звёздочки, а в подсказке роща", near_night > 0.0 and near_night < Knock.MEET_SOON
+			and step.get("text") == LOOK and step.get("at") == look.door_pos() and step.get("title") == Knock.MEET_TITLE
+			and String(step.get("detail", "")).contains("лети к роще «Лу-лу»"), "до ночи %.0f с: %s" % [near_night, step])
+	ok("на день — один раз", _called().is_empty())
+	Game.voyage._land_rocket()
+	Game.day_number += 1
+	player.global_position = Game.voyage.rocket.door_pos()
+	step = _called()
+	ok("котолёт на площадке ближе — к карте в его кабине", step.get("text") == MAP and step.get("at") == Game.voyage.rocket.door_pos(), str(step))
+	UI.hud._compute_tracker()
+	ok("на карточке — те же слова и стрелка к котолёту", UI.hud.card_text == MAP and UI.hud.card_at == Game.voyage.rocket.door_pos()
+			and UI.hud.tracker_title == "Точка сбора" and UI.hud.tracker_detail.contains("Коснись огоньков"), "%s | %s | %s" % [
+			UI.hud.card_text, UI.hud.tracker_title, UI.hud.tracker_detail])
+	Game.day_number += 1
+	player.global_position = look.door_pos()
+	step = _called()
+	ok("в гостях у Звёздочки — к её телескопу", step.get("text") == LOOK, str(step))
+	Game.day_number += 1
+	Game.time_of_day = Balance.NIGHT_START + 0.05
+	var night: Dictionary = _called()
+	Game.time_of_day = 0.55
+	var waits: bool = _called().get("text") == LOOK
+	Game.day_number += 1
+	var planted: bool = Game.star_song.plant(Beams.R)
+	ok("ночью не начинает, посадил семечко — больше не зовёт", night.is_empty() and waits and planted and _called().is_empty(), str(night))
+	Game.star_song.gift = 0
+	Game.voyage.rocket_cell = Vector2i(-1, -1)
+	Game.voyage._sync_rocket_node()
+	stand_in_corridor(4)
+	Game.time_of_day = 0.3
 
 
 ## Когда к сигналу не зовут: послать его сейчас нельзя или не время.
