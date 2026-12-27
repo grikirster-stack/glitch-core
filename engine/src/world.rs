@@ -82,7 +82,8 @@ pub use aim::{Aim, Goal};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
-pub use blast::{Charge, Haven};
+pub(crate) use blast::blast_depth;
+pub use blast::{arrival, Charge, Flung, Haven, Scenery, Shore, Tally, WAVE};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;
@@ -447,6 +448,9 @@ pub struct GameWorld {
     pub raid: Raid,
     /// Что случилось с тенями на последнем шаге.
     pub omens: Vec<Omen>,
+    /// Что покажет экран, если на последнем шаге рванула атомная бомба.
+    #[state(skip)]
+    pub scenery: Option<Box<Scenery>>,
     threat: Threat,
     /// Котик занят окном и по сторонам не смотрит. Свет у него, каким его видят тени.
     distracted: bool,
@@ -795,6 +799,7 @@ impl GameWorld {
             raid: Raid::default(),
             eruption: Eruption::default(),
             omens: Vec::new(),
+            scenery: None,
             threat: Threat::new(chance),
             distracted: false,
             hero_light: Glimpse::default(),
@@ -1235,6 +1240,7 @@ impl GameWorld {
     /// Новости прошлого шага уже рассказаны.
     fn forget_news(&mut self) {
         self.omens.clear();
+        self.scenery = None;
         self.rainbow.events.clear();
         self.fireworks.clear();
         self.voyage.events.clear();

@@ -159,7 +159,7 @@ impl Scene {
             _ if chest => (),
             Machine::Lever => self.world.flip(i),
             Machine::Button => self.world.press(i),
-            Machine::Dynamite => self.tend_charge(i),
+            Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
             _ => return false,
         }
         let e = self.editor.as_mut().unwrap();
@@ -175,7 +175,10 @@ impl Scene {
     /// Щелчок зажигает фитиль, второй его тушит.
     fn tend_charge(&mut self, i: usize) {
         match self.world.tend_fuse(i) {
-            Some(Reply::Fused(_)) => self.say(&blast::burning()),
+            Some(Reply::Fused(_)) => {
+                let words = self.world.charge_at(i).map(blast::burning);
+                self.say(&words.unwrap_or_default());
+            }
             Some(Reply::Snuffed(_)) => self.say(blast::SNUFFED),
             _ => (),
         }

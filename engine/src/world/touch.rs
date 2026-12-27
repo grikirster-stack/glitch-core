@@ -739,7 +739,7 @@ impl GameWorld {
             Kind::Siren => return Some(self.sound_siren(i)),
             Kind::LightBud => return Some(self.pluck(i)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
-            Kind::Dynamite => return self.tend_fuse(i),
+            Kind::Dynamite | Kind::AtomBomb => return self.tend_fuse(i),
             Kind::Oven => return Some(self.stock_oven(i)),
             Kind::Cauldron => return Some(self.tend_cauldron(i)),
             Kind::Pylon => {

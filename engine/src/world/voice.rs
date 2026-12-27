@@ -7,7 +7,7 @@ use super::{GameWorld, Omen, Reply};
 use crate::{
     body::{cell_of, center, TILE},
     catalog::{
-        balance::{DYNAMITE_FUSE, SNEEZE_CELLS, SNEEZE_R},
+        balance::{SNEEZE_CELLS, SNEEZE_R},
         Tile,
     },
     cells::WATER_FULL,
@@ -65,7 +65,7 @@ impl GameWorld {
         for i in charges {
             let cell = self.buildings[i].cell;
             match (voice, self.is_fused(i)) {
-                (Voice::Fire, false) => match self.light_fuse(i, DYNAMITE_FUSE, 0) {
+                (Voice::Fire, false) => match self.light_fuse(i, self.uid) {
                     Ok(()) => reply = Some(Reply::Fused(cell)),
                     Err(_) if matches!(reply, Some(Reply::Fused(_))) => {}
                     Err(haven) => reply = Some(Reply::Unsafe(haven)),

@@ -341,7 +341,10 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Plucked(_, Some(count)) => format!("Новый цветок в гербарии: {count} из 8"),
         Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
         Reply::Tied(false) => "Цветок с раздатчика снят".into(),
-        Reply::Fused(_) => blast::lit(),
+        Reply::Fused(cell) => {
+            let charge = world.building_at(cell).and_then(|i| world.charge_at(i));
+            charge.map(blast::lit).unwrap_or_default()
+        }
         Reply::Snuffed(_) => blast::SNUFFED.into(),
         Reply::Unsafe(haven) => blast::refusal(haven).into(),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {

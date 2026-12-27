@@ -2,6 +2,7 @@
 //! в `paint.rs`, что нарисовано поверх — в `hud.rs`, окно рюкзака — в `bag.rs`, куда мир
 //! пишется — в `worlds.rs`.
 mod aim;
+mod atom;
 mod bag;
 mod beasts;
 mod bell;
@@ -249,6 +250,8 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    /// Атомные взрывы: гриб, карта за фронтом волны и взгляд камеры.
+    atoms: atom::Atoms,
     weather: Weather,
     petals: Vec<mur_glitch_core::flora::Petals>,
     /// Ластик лишь скрывает ель. Белка помнит своё место до смены мира.
@@ -378,6 +381,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            atoms: atom::Atoms::default(),
             weather: Weather::default(),
             petals: Vec::new(),
             squirrels: BTreeMap::new(),
@@ -497,9 +501,12 @@ impl Scene {
         let (left, t) = (self.shake / SHAKE, SHAKE - self.shake);
         let wave = [(83. * t).sin(), (71. * t).cos()];
         let ripple = [(131. * t).sin(), (157. * t).sin()];
+        // Под дрожью — взгляд на атомный взрыв.
+        let glance = self.atoms.shift(self.world.hero.position, self.half());
+        let glance = [glance.x(), glance.y()];
         let axis = |i: usize, place: f64, (low, high): (i32, i32)| {
             let shift = (wave[i] + 0.5 * ripple[i]) * SHAKE_FAR * left * left / 1.5;
-            ((place + shift).round() as i32).clamp(low, high)
+            ((place + glance[i] + shift).round() as i32).clamp(low, high)
         };
         let edge = self.edge();
         (
@@ -936,6 +943,7 @@ impl Scene {
         let before = village(&self.world);
         let (land, hero) = (self.world.land.seed, &self.world.hero);
         let (flew, was_bird) = (hero.flying, hero.is_bird());
+        let sweep = self.foresee_blast();
         self.world.play(input);
         if self.world.land.seed != land {
             self.walking_history = None;
@@ -953,6 +961,7 @@ impl Scene {
         self.feel(hp);
         self.notice_glitch();
         self.sparks.step(&self.world, self.frame());
+        self.step_blasts(sweep);
         self.notice_color();
         self.fog.step(&self.world, STEP);
         self.minimap.step(&self.world);

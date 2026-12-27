@@ -108,6 +108,7 @@ macro_rules! own {
             raid: _,
             eruption: _,
             omens: _,
+            scenery: _,
             threat: _,
             on_paper: _,
             grates: _,

@@ -293,7 +293,7 @@ impl Plant {
 }
 
 /// Середина верхней грани клетки земли.
-fn foot(Cell { x, y }: Cell) -> Vec2 {
+pub(super) fn foot(Cell { x, y }: Cell) -> Vec2 {
     Vec2::new(f64::from(x * 16 + 8), f64::from(y * 16))
 }
 

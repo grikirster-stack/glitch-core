@@ -10,7 +10,7 @@ use crate::{
     beams::GREEN,
     body::center,
     catalog::{
-        balance::{DYNAMITE_RADIUS, LIGHT_BUD_PETALS, REPAIR_PER_SCRAP},
+        balance::{BOMB_WIDE_RADIUS, DYNAMITE_RADIUS, LIGHT_BUD_PETALS, REPAIR_PER_SCRAP},
         Item, Machine as Kind, Place, Tile,
     },
     godot::Variant,
@@ -203,10 +203,7 @@ impl GameWorld {
             Err(Denial::Cramped)
         } else if kind == Kind::SkiRental {
             self.check_rental_limit()
-        } else if let Some(haven) = self
-            .haven(at, DYNAMITE_RADIUS)
-            .filter(|_| kind == Kind::Dynamite)
-        {
+        } else if let Some(haven) = blast_radius(kind).and_then(|radius| self.haven(at, radius)) {
             Err(Denial::Blast(haven))
         } else if wet {
             Err(Denial::Wet)
@@ -462,13 +459,19 @@ fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
     center((x, y)).offset(right, down)
 }
 
-/// Жители, черви, атомная бомба и праздники придут со своими системами. До тех пор их постройки
-/// не ставят и не трогают: иначе пропало бы то, что в них лежит.
+/// Какой взрыв устроит эта постройка.
+fn blast_radius(kind: Kind) -> Option<i32> {
+    match kind {
+        Kind::Dynamite => Some(DYNAMITE_RADIUS),
+        Kind::AtomBomb => Some(BOMB_WIDE_RADIUS),
+        _ => None,
+    }
+}
+
+/// Жители, черви и праздники придут со своими системами. До тех пор их постройки не ставят и не
+/// трогают: иначе пропало бы то, что в них лежит.
 pub(super) fn is_waiting(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::AtomBomb | Kind::Clockwork | Kind::KeeperPost | Kind::WormBurrow
-    )
+    matches!(kind, Kind::Clockwork | Kind::KeeperPost | Kind::WormBurrow)
 }
 
 impl Building {
