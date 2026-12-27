@@ -51,13 +51,14 @@ func _ball() -> ToyBall:
 
 
 ## Где начать дорожку: в стороне от лагеря и так, чтобы на ней не было домиков Мурграда —
-## у двери E зовёт в гости, а не к мячику.
+## у двери E зовёт в гости, а не к мячику, — и воды: озеро затекло бы на дорожку, и мячик плавал бы, а не
+## катился (сид 5150).
 func _lane_start() -> int:
-	for dx in [-110, 40, -200, 130]:
+	for dx in [-110, 40, -200, 130, -150, 85, 180, -240]:
 		var bx: int = World.beacon_cell.x + int(dx)
 		if bx - LANE_LEFT < 4 or bx + LANE_RIGHT > World.W - 4:
 			continue
-		var clear: bool = true
+		var clear: bool = not _wet(bx)
 		for h in World.village_houses:
 			var hx: float = (h as VillageHouse).door_pos().x / float(World.TILE)
 			if hx > float(bx - LANE_LEFT - 6) and hx < float(bx + LANE_RIGHT + 6):
@@ -66,6 +67,15 @@ func _lane_start() -> int:
 		if clear:
 			return bx
 	return World.beacon_cell.x - 110
+
+
+func _wet(bx: int) -> bool:
+	var ground: int = World.surface[bx]
+	for x in range(bx - LANE_LEFT - 4, bx + LANE_RIGHT + 4):
+		for y in range(ground - 10, ground + 1):
+			if World.get_tile(x, y) == IDs.T.WATER:
+				return true
+	return false
 
 
 # ------------------------------------------------------------------ ХОСТ
