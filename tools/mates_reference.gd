@@ -131,8 +131,14 @@ func _take_over() -> void:
 	_swap()
 
 
-## Приказ касается то хозяина, то друга.
+## Приказ касается то хозяина, то друга. А иногда друг прибегает к хозяину.
 func _order() -> Array:
+	if _rng.randi_range(0, 11) == 0:
+		var friend: Node2D = _pal[&"_hero"]
+		friend.global_position = _hero.global_position + Vector2(_rng.randf_range(-24.0, 24.0), -4.0)
+		friend.vel = Vector2.ZERO
+		friend._fall_from = INF
+		return ["pal", ["move", friend.global_position]]
 	if _rng.randi_range(0, 1) == 0:
 		return super()
 	_swap()
@@ -171,10 +177,16 @@ func _move_folk() -> void:
 	ui.player = null
 
 
-## Зовут и отзываются котики невпопад.
+## Зовут и отзываются котики невпопад, а рядом с другом то и дело замахиваются на него.
 func _prowl() -> void:
 	super()
 	_held[KEY_G] = _rng.randi_range(0, 240) == 0 or (_held.get(KEY_G, false) and _rng.randi_range(0, 5) > 0)
+	var friend: Node2D = _game.players[int(_hero == _game.players[0])]
+	if _rng.randi_range(0, 40) == 0 and friend.global_position.distance_to(_hero.global_position) < 70.0:
+		_aim = friend.global_position + Vector2(_rng.randf_range(-20.0, 20.0), _rng.randf_range(-20.0, 20.0))
+		_buttons[MOUSE_BUTTON_LEFT] = true
+		_aim_left = 20
+		_hero.test_input["mouse"] = _aim
 
 
 ## Команда в кадре физики последняя: лапа, которая уже ударила тень, по другу не попадёт.

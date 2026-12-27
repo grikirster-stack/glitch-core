@@ -35,7 +35,8 @@ use mur_glitch_core::{
     night::Shadow,
     pixels::Image,
     reactions::Reactions,
-    shades, shadow,
+    shades::{self, Shade},
+    shadow,
     skis::{Ride, Stand},
     sky::Hour,
     street::Street,
@@ -627,9 +628,13 @@ impl Scene {
                 shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
                 sketch.move_to(at);
                 let mask = self.masked(shade);
+                let shown = Shade {
+                    called: world.roll_call > 0.,
+                    ..shade.shade()
+                };
                 shades::draw_with_calm(
                     &mut sketch,
-                    &shade.shade(),
+                    &shown,
                     biome,
                     (mask.map_or(self.look, |(_, look)| look), &pose),
                     self.less_glitch,
@@ -756,19 +761,24 @@ impl Scene {
             work: cat.gear.works,
             ..cat.gait.pose(hero, ride.stance)
         };
-        if hero.is_dead() || cat.is_plumed() || self.draw_beast(sketch, cat) {
+        if hero.is_dead() {
             return pose;
         }
         // Котик, который вот-вот вырастет из мышки, стоит на том же полу.
         let feet = hero.position.offset(0., hero.size().y() * 0.5);
         let at = feet.offset(0., -hero::SIZE.y() * 0.5);
-        if !ride.has_own_shadow() || doze.lie > 0. {
-            shadow::draw(sketch, &space, feet, hero.on_ground, doze.shadow());
+        if !cat.is_plumed() && !self.draw_beast(sketch, cat) {
+            if !ride.has_own_shadow() || doze.lie > 0. {
+                shadow::draw(sketch, &space, feet, hero.on_ground, doze.shadow());
+            }
+            let (mood, outfit) = (cat.gait.mood(), Outfit::of(world.land.biome));
+            let body = (*doze, &self.kit(cat, ride));
+            nap::draw(sketch, at, body, cat.look, (&pose, &mood, &outfit));
+            draw_dig(sketch, &cat.gear, at, cat::paw(&pose));
         }
-        let (mood, outfit) = (cat.gait.mood(), Outfit::of(world.land.biome));
-        let body = (*doze, &self.kit(cat, ride));
-        nap::draw(sketch, at, body, cat.look, (&pose, &mood, &outfit));
-        draw_dig(sketch, &cat.gear, at, cat::paw(&pose));
+        if let Some(answered) = cat.gear.lamp {
+            nap::draw_lamp(sketch, at, (*doze, &ride), &pose, answered);
+        }
         pose
     }
 

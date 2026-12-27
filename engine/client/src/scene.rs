@@ -39,6 +39,7 @@ mod rest;
 mod rocket;
 mod ski;
 mod street;
+mod team;
 #[cfg(test)]
 mod tests;
 mod touch;
@@ -435,9 +436,8 @@ impl Scene {
             let middle = |cell: i32| f64::from(cell * SIZE + SIZE / 2);
             let near = Vec2::new(middle(x), middle(y));
             let radius = terrain::HEIGHT as i32;
-            let buildings = &scene.world.buildings;
-            let built = |x, y| buildings.iter().any(|b| b.cell == Cell { x, y });
-            let free = scene.space().free_spot(near, hero::SIZE, radius, built);
+            let taken = |x, y| scene.world.is_occupied(x, y);
+            let free = scene.space().free_spot(near, hero::SIZE, radius, taken);
             scene.world.hero.position = free.unwrap_or(scene.world.spawn);
         }
         scene.camera = scene.aim();
@@ -618,6 +618,7 @@ impl Scene {
             Action::Journal => self.toggle_journal(),
             Action::Skills => self.open_skills(),
             Action::Gift => self.open_gift(),
+            Action::RollCall if !self.has_window() => self.call_friends(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
             Action::WorkshopClock if !self.has_window() => self.cycle_clock(),

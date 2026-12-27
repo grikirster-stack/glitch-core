@@ -90,8 +90,13 @@ const PAD: &[Row] = &[
     ("Start", "пауза, журнал и это окно"),
 ];
 
-/// Строки для того, чем сейчас играют.
-pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iterator<Item = Row> {
+/// Строки для того, чем сейчас играют. `shared` — мир открыт друзьям.
+pub(super) fn rows(
+    device: Device,
+    auto_step: bool,
+    workshop: bool,
+    shared: bool,
+) -> impl Iterator<Item = Row> {
     let table = match device {
         Device::Keys => KEYS,
         Device::Touch => TOUCH,
@@ -116,10 +121,16 @@ pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iter
         Device::Touch => ("«полёт»", "взлететь или упасть, джойстик — выше и ниже"),
         Device::Gamepad => ("Дважды A", "взлететь или упасть, левый стик — выше и ниже"),
     };
+    let call = match device {
+        Device::Keys => ("G", "перекличка: где друзья"),
+        Device::Touch => ("Кнопка G", "перекличка: где друзья"),
+        Device::Gamepad => ("Пауза → «Друзья»", "перекличка; отозваться — Back"),
+    };
     table
         .iter()
         .copied()
         .filter(move |(key, _)| !workshop || ![GIFTS, BOX, CARD, GOAL].contains(key))
+        .chain(shared.then_some(call))
         .chain(clock)
         .chain(workshop.then_some(flight))
         .filter(move |(key, _)| !workshop || *key != "«импульс»")

@@ -250,6 +250,7 @@ impl Scene {
     pub(super) fn has_key(&self, key: Key) -> bool {
         match key {
             Key::Fly => self.world.is_workshop(),
+            Key::Call => self.has_company(),
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
             // Птичке, мышке, улитке и мячику пускать её нечем.
@@ -272,6 +273,7 @@ impl Scene {
             Key::Diary => self.press_diary(),
             Key::Menu => self.open_pause(),
             Key::Fly => self.toggle_flight(),
+            Key::Call => self.call_friends(),
             Key::Jump | Key::Use | Key::Pulse | Key::Rocket => {
                 self.fingers.pulses[key as usize] = TAP;
             }
@@ -546,12 +548,15 @@ impl Scene {
             Key::Menu => "меню",
             Key::Fly => "полёт",
             Key::Rocket => "ракета",
+            Key::Call if self.is_called() => "я тут!",
+            Key::Call => "где вы?",
         };
         Look {
             on: match key {
                 Key::Run => self.fingers.runs,
                 Key::Fly => self.world.hero.flying,
                 Key::Build => builds,
+                Key::Call => self.is_called(),
                 _ => self.fingers.presses(key),
             },
             words,

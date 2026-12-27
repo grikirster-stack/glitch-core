@@ -128,7 +128,13 @@ fn main() {
             Dig { paw, ..dig }.draw(&mut canvas);
         }
         if lamp > 0 {
-            nap::draw_lamp(&mut canvas, Vec2::default(), (&doze, &ride), &pose, lamp == 2);
+            nap::draw_lamp(
+                &mut canvas,
+                Vec2::default(),
+                (&doze, &ride),
+                &pose,
+                lamp == 2,
+            );
         }
         commands += recording.check(&canvas, (doze, stand, kit, look, drawing));
     }

@@ -71,7 +71,7 @@ impl Ground for Built<'_> {
         self.workshop
     }
 
-    fn is_built(&self, x: i32, y: i32) -> bool {
+    fn is_occupied(&self, x: i32, y: i32) -> bool {
         self.machines.contains(&index(x, y))
     }
 }
@@ -174,7 +174,7 @@ fn main() {
             machines: &machines,
             workshop,
         };
-        let built = |x: i32, y: i32| ground.is_built(x, y);
+        let built = |x: i32, y: i32| ground.is_occupied(x, y);
         let vent = |x: i32, y: i32| vents.contains(&index(x, y));
         let guarded = |x: i32, y: i32| {
             let mut areas = areas.iter();
