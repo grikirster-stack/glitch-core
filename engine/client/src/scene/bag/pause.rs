@@ -409,6 +409,7 @@ impl Scene {
         self.sound = profile.sound;
         self.color_marks = profile.color_marks;
         self.statue_calm = profile.less_glitch;
+        self.sparks.dim = profile.less_glitch;
         self.statue_chest = profile.chest;
         self.world.tires = profile.fatigue;
         self.world.traits.auto_step = self.phone && profile.auto_step;

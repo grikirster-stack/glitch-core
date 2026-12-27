@@ -56,6 +56,7 @@ pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
             None if dispenser.gift => "Дарит вещь любому".into(),
             None => "Бросает вещь по лучу".into(),
         },
+        Work::Charge(charge) => super::blast::status(charge),
         _ => return None,
     })
 }
@@ -74,6 +75,7 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
             (Item::FLOWER, false) => "повязать цветок",
             _ => "повернуть",
         }),
+        Work::Charge(charge) => Some(super::blast::deed(charge)),
         // Их включает луч или лапа сверху, а клавиша E с ними ничего не делает.
         Work::Lamp(..) | Work::Launcher(_) | Work::Plate(_) => None,
         _ => Some("нажать"),

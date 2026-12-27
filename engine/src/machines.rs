@@ -144,6 +144,7 @@ pub fn signs(world: &GameWorld, i: usize) -> impl Iterator<Item = Rect> {
             _ => [None; 3],
         },
         Work::Mail(pad) => mail::signs(world, i, pad),
+        Work::Charge(charge) if charge.burns() => [Some(toys::COUNTDOWN), None, None],
         _ => [None; 3],
     };
     signs.into_iter().flatten()

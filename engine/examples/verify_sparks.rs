@@ -41,6 +41,7 @@ fn places(recording: &mut Recording) -> Vec<(Cell, bool)> {
 
 fn main() {
     let mut recording = Recording::open();
+    recording.slack = 1e-3;
     let mut canvas = Canvas::default();
     let mut sparks = Sparks::new(SEED);
     let vents = places(&mut recording);
@@ -66,6 +67,7 @@ fn main() {
                     sparks.bolt(from, to, recording.color());
                 }
                 4 => sparks.breathe(cell(&mut recording)),
+                5 => sparks.blast(point(&mut recording), recording.f32().into()),
                 kind => panic!("что за событие {kind}"),
             }
         }

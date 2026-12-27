@@ -69,6 +69,16 @@ fn drawing(camp: Cell) -> impl Iterator<Item = (Cell, u8)> {
     })
 }
 
+/// Рамка всего рисунка (`HomeYard.rect`).
+pub(crate) fn area(camp: Cell) -> Area {
+    Area {
+        x: camp.x - 15,
+        y: camp.y - (HEIGHT - 1),
+        w: ROWS[0].len() as i32,
+        h: HEIGHT,
+    }
+}
+
 /// Макушка: где стоит герой на верху ствола, и клетка над ним (`HomeYard.top_rect`).
 pub(crate) fn top(camp: Cell) -> Area {
     Area {

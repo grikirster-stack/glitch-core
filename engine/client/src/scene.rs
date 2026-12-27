@@ -661,6 +661,8 @@ impl Scene {
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)
+                    | Reply::Fused(_)
+                    | Reply::Snuffed(_)
             )
         };
         let won = |omen: &Omen| {
@@ -670,6 +672,7 @@ impl Scene {
                     | Omen::Freed { credit: true, .. }
                     | Omen::Downed { .. }
                     | Omen::Netted { .. }
+                    | Omen::Blast { .. }
             )
         };
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
@@ -822,6 +825,9 @@ impl Scene {
             if hero.hurt == Some(Hurt::Shadow) {
                 self.bitten = BITTEN;
             }
+        }
+        if hero.feats.tossed {
+            self.shake = SHAKE;
         }
     }
 

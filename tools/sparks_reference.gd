@@ -1,6 +1,6 @@
 extends SceneTree
-## Эталон следов и искр для ядра на Rust (ADR-037): крошка, кольца, взмахи, молнии, пар, решётки
-## вентиляций, купола маяков, кольцо и столб Радужного ядра и след кота из scripts/ui/world_fx.gd,
+## Эталон следов и искр для ядра на Rust (ADR-037): крошка, кольца, взмахи, молнии, взрывы, пар,
+## решётки вентиляций, купола маяков, кольцо и столб Радужного ядра и след кота из scripts/ui/world_fx.gd,
 ## а с ними и сам кот из scripts/entities/rainbow_cat.gd. События случайные, следы живут кадр за
 ## кадром. Сверяет engine/examples/verify_sparks.rs.
 ##
@@ -17,7 +17,7 @@ const VIEW := Vector2(640, 360)
 const CORNER := Vector2i(180, 60)
 const AREA := Vector2i(44, 26)
 ## Коды событий, их читает проверка.
-enum {CHIP, RING, SLASH, BOLT, BREATH}
+enum {CHIP, RING, SLASH, BOLT, BREATH, BLAST}
 ## Раз в столько кадров событий столько, что старые следы не помещаются в свои пределы.
 const STORM := 400
 
@@ -166,7 +166,7 @@ func _polyline(points: PackedVector2Array, color: Color, width: float) -> void:
 func _events(count: int) -> void:
 	canvas.out.put_16(count)
 	for i in count:
-		var kind := rng.randi_range(CHIP, BREATH)
+		var kind := rng.randi_range(CHIP, BLAST)
 		canvas.out.put_u8(kind)
 		var cell := _cell()
 		var at := Vector2(cell * 16) + Vector2(rng.randf_range(0.0, 16.0), rng.randf_range(0.0, 16.0))
@@ -193,6 +193,11 @@ func _events(count: int) -> void:
 			BREATH:
 				_put_cell(cell)
 				fx.spawn_vent_steam(cell)
+			BLAST:
+				var radius := rng.randf_range(20.0, 90.0)
+				_put_point(at)
+				canvas.out.put_float(radius)
+				fx.spawn_blast(at, radius, false)
 
 
 func _cell() -> Vector2i:

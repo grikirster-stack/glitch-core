@@ -560,7 +560,7 @@ impl GameWorld {
     }
 
     /// Упирается ли в постройку луч.
-    fn is_lit(&self, i: usize) -> bool {
+    pub(super) fn is_lit(&self, i: usize) -> bool {
         matches!(self.beams.placed()[i].device, Device::Eye(seen) if seen.last != 0)
     }
 

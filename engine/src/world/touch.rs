@@ -3,8 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Picked, Taken, Talk, Told,
-    Work, STEP,
+    rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked, Taken,
+    Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -140,6 +140,11 @@ pub enum Reply {
     Counting,
     /// Терминал прочитан, вот что он рассказал.
     Read(Cell, Told),
+    /// Фитиль заряда загорелся или погас.
+    Fused(Cell),
+    Snuffed(Cell),
+    /// Здесь взрывать нельзя.
+    Unsafe(Haven),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
 }
@@ -646,6 +651,7 @@ impl GameWorld {
             Kind::Siren => return Some(self.sound_siren(i)),
             Kind::LightBud => return Some(self.pluck(i)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
+            Kind::Dynamite => return self.tend_fuse(i),
             Kind::Oven => return Some(self.stock_oven(i)),
             Kind::Cauldron => return Some(self.tend_cauldron(i)),
             Kind::Pylon => {

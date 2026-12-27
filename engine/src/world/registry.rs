@@ -3,14 +3,14 @@
 //! `destroy` и `dismantle` из scripts/machines.
 
 use super::{
-    building, index, petal, rainbow, stack_of, work::SELF, Barren, Building, GameWorld, Omen,
-    Pharos, Work,
+    building, index, petal, rainbow, stack_of, work::SELF, Barren, Building, GameWorld, Haven,
+    Omen, Pharos, Work,
 };
 use crate::{
     beams::GREEN,
     body::center,
     catalog::{
-        balance::{LIGHT_BUD_PETALS, REPAIR_PER_SCRAP},
+        balance::{DYNAMITE_RADIUS, LIGHT_BUD_PETALS, REPAIR_PER_SCRAP},
         Item, Machine as Kind, Place, Tile,
     },
     godot::Variant,
@@ -61,6 +61,10 @@ pub enum Denial {
     Unready,
     /// На лампе клякса. Сначала её отмывают.
     Soiled,
+    /// Здесь взрывать нельзя, поэтому заряд и не ставят.
+    Blast(Haven),
+    /// Фитиль горит. Сначала его тушат.
+    Fused,
     /// Семечко здесь не прорастёт.
     Barren(Barren),
     /// Дерево держит лиану, его не рубят.
@@ -196,6 +200,11 @@ impl GameWorld {
             Err(Denial::Cramped)
         } else if kind == Kind::SkiRental {
             self.check_rental_limit()
+        } else if let Some(haven) = self
+            .haven(at, DYNAMITE_RADIUS)
+            .filter(|_| kind == Kind::Dynamite)
+        {
+            Err(Denial::Blast(haven))
         } else if wet {
             Err(Denial::Wet)
         } else {
@@ -281,6 +290,8 @@ impl GameWorld {
             return Err(Denial::Foreign);
         } else if self.is_lamp_soiled(building.cell) {
             return Err(Denial::Soiled);
+        } else if self.is_fused(i) {
+            return Err(Denial::Fused);
         }
         Ok(item)
     }
@@ -445,17 +456,12 @@ fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
     center((x, y)).offset(right, down)
 }
 
-/// Жители, черви, взрывы и праздники придут со своими системами. До тех пор их постройки
+/// Жители, черви, атомная бомба и праздники придут со своими системами. До тех пор их постройки
 /// не ставят и не трогают: иначе пропало бы то, что в них лежит.
 pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
-        Kind::AtomBomb
-            | Kind::Clockwork
-            | Kind::Dynamite
-            | Kind::KeeperPost
-            | Kind::RequestBox
-            | Kind::WormBurrow
+        Kind::AtomBomb | Kind::Clockwork | Kind::KeeperPost | Kind::RequestBox | Kind::WormBurrow
     )
 }
 

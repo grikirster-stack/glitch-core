@@ -278,6 +278,9 @@ impl Building {
                     memory.set("lit", true);
                 }
             }
+            Device::Eye(seen) if self.kind == Kind::Dynamite => {
+                file.set_or_drop("beam", (seen.last != 0).then_some(true));
+            }
             // Счёт «пока тебя не было» идёт раньше первого перестроения лучей: приказ помнит файл.
             Device::Order(seen) if !self.forgets_order() => {
                 file.set_or_drop("light", Some(seen.last).filter(|&order| order != 0));
