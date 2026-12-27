@@ -48,7 +48,7 @@ public final class Episode extends Activity {
     private static native String pad();
     private static native void frame(int elapsedMs, int[] pixels);
     private static native void sound(short[] samples);
-    private static native void pointer(int id, int x, int y, boolean down);
+    private static native void pointer(int id, int x, int y, boolean down, boolean cancelled);
     private static native boolean back();
     private static native void gamepad(float leftX, float leftY, float rightX, float rightY,
             float leftTrigger, float rightTrigger, int buttons);
@@ -390,7 +390,7 @@ public final class Episode extends Activity {
                 float v = (event.getY(i) - area.top) / area.height();
                 int x = (int) Math.floor(u * image.getWidth());
                 int y = (int) Math.floor(v * image.getHeight());
-                pointer(event.getPointerId(i), x, y, down);
+                pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
             }
             if (asksFile()) pickFile();
             if (action == MotionEvent.ACTION_UP) Log.i(TAG, "RELEASE " + summary());

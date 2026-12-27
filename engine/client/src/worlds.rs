@@ -1,8 +1,10 @@
 //! Миры игрока на диске и его профиль. Файлы версии на Godot только читаем, играют в них
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
+mod album;
 mod trial;
 mod workshop;
+pub(crate) use album::read_album;
 pub(crate) use trial::MapFile;
 pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
 

@@ -13,7 +13,7 @@ use crate::{
     catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
-    room::Fixture,
+    room::Thing,
     sound::Sound,
     worldgen::Cell,
 };
@@ -64,11 +64,11 @@ pub enum Deed {
     Launch,
     /// Прочесть терминал, если держать.
     Read,
-    /// Войти в котолёт и выйти из него. Это решает [`GameWorld::visit_room`].
+    /// Войти в домик или в котолёт и выйти из него. Это решает [`GameWorld::visit_room`].
     Enter,
     Leave,
     /// Тронуть вещь в комнате.
-    Handle(Fixture),
+    Handle(Thing),
     /// Разобрать, если держать.
     Dismantle,
 }
@@ -143,6 +143,8 @@ pub enum Tap {
     Use,
     /// Сначала надо подойти.
     Far,
+    /// Это дверь домика, и до неё надо дойти.
+    FarDoor,
 }
 
 /// Клавиша E от нажатия до отпускания.
@@ -200,10 +202,10 @@ impl Key {
 }
 
 impl GameWorld {
-    /// Кому достанется E: гондоле рядом, дверце котолёта, потом тому, на что показывает `aim`, а
-    /// если там ничего нет — ближайшему. В комнате — её двери и вещам.
+    /// Кому достанется E: гондоле рядом, двери домика или котолёта, потом тому, на что показывает
+    /// `aim`, а если там ничего нет — ближайшему. В комнате — её двери, вещам и хозяину.
     pub fn target(&self, aim: Cell) -> Option<Target> {
-        if let Some(room) = &self.room {
+        if let Some(room) = self.room() {
             return self.room_target(room);
         }
         if let Some(cabin) = self.cabin_at_hand() {
@@ -212,15 +214,15 @@ impl GameWorld {
             return Some(Target { cell, deed });
         }
         let thing = self.thing_at_hand(aim);
-        let Some(hatch) = self.hatch(aim, thing) else {
+        let Some(door) = self.entrance(aim, thing) else {
             return thing;
         };
-        let (x, y) = cell_of(hatch);
+        let (x, y) = cell_of(door);
         let (cell, deed) = (Cell { x, y }, Deed::Enter);
         Some(Target { cell, deed })
     }
 
-    /// Кому досталась бы E, не будь рядом ни гондолы, ни дверцы.
+    /// Кому досталась бы E, не будь рядом ни гондолы, ни двери.
     pub(super) fn thing_at_hand(&self, aim: Cell) -> Option<Target> {
         let away = self.away(aim);
         let aimed = self.building_at(aim).and_then(|i| {
@@ -369,7 +371,7 @@ impl GameWorld {
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
     /// зеркала.
     pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
-        if let Some(room) = &self.room {
+        if let Some(room) = self.room() {
             return self.tap_in_room(room, at);
         }
         if self.hero.ride.is_some() {
@@ -387,7 +389,14 @@ impl GameWorld {
             Place::Gondola => placing && pylon,
             _ => false,
         };
-        if own || turns && (placing || mirror) {
+        if turns && (placing || mirror) {
+            return None;
+        }
+        let target = self.target(cell);
+        let enters = target.is_some_and(|target| target.deed == Deed::Enter);
+        if enters && self.shows_door(at) {
+            return Some(Tap::Use);
+        } else if own {
             return None;
         }
         let points = |cabin: &Cabin| {
@@ -410,23 +419,22 @@ impl GameWorld {
                     | Deed::Read
             )
         };
-        let target = self.target(cell);
-        let enters = target.is_some_and(|target| target.deed == Deed::Enter);
-        if enters && self.shows_hatch(at) {
-            return Some(Tap::Use);
-        }
         let free = match target.map(|target| target.deed) {
             Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
             Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
             _ => None,
         };
-        if let Some(place) = free {
-            let spot = at - place;
-            return BOX.contains(spot.x, spot.y).then_some(Tap::Use);
-        }
-        let target = target.filter(|target| target.cell == cell);
-        if target.is_some_and(|target| acts(&target.deed)) {
+        let shown = match free {
+            Some(place) => {
+                let spot = at - place;
+                BOX.contains(spot.x, spot.y)
+            }
+            None => target.is_some_and(|target| target.cell == cell && acts(&target.deed)),
+        };
+        if shown {
             return Some(Tap::Use);
+        } else if !enters && self.shows_far_door(at) {
+            return Some(Tap::FarDoor);
         }
         // Издалека игра молчит только о ядре.
         let deed = self.deed(building.filter(|_| !turns)?, 0.0);

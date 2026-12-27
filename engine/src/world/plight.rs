@@ -2,8 +2,7 @@
 //! `sleep_on_bed`, `_die`, `respawn_at` из scripts/entities/player.gd, `_respawn` из
 //! scripts/main.gd).
 //!
-//! Лежанки в домиках, могилка, прокатные санки и ядро, у которого просыпаются вместо лагеря,
-//! придут со своими системами.
+//! Прокатные санки и ядро, у которого просыпаются вместо лагеря, придут со своими системами.
 
 use super::{clock::STEP, GameWorld, Loot, Pace};
 use crate::{
@@ -198,13 +197,17 @@ impl GameWorld {
 
     /// Лечь на лежанку в этой клетке.
     pub(super) fn go_to_bed(&mut self, cell: Cell) {
+        // Подушка на точку выше пола.
+        self.lie_down(center((cell.x, cell.y)).offset(0.0, 7.0 - SIZE.y() * 0.5));
+    }
+
+    /// Лечь спать на эту подушку, если котик устал или ушибся.
+    pub(super) fn lie_down(&mut self, pillow: Vec2) {
         let hero = &mut self.hero;
         if hero.fatigue < SLEEP_MIN && hero.hp >= self.traits.max_hp {
             self.plight = Some(Plight::Fresh);
             return;
         }
-        // Подушка на точку выше пола.
-        let pillow = center((cell.x, cell.y)).offset(0.0, 7.0 - SIZE.y() * 0.5);
         hero.position = pillow;
         self.fall_asleep(Nap::Bed);
         self.plight = Some(Plight::Slept);

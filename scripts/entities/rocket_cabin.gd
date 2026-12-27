@@ -83,7 +83,7 @@ func _hold_on() -> bool:
 	return Game.voyage != null and bool(Game.voyage.hold_on())
 
 
-func hint_at(gpos: Vector2) -> String:
+func hint_at(gpos: Vector2, _host: Vector2 = Vector2.INF) -> String:
 	if door_first(gpos):
 		var v = Game.voyage
 		if v != null and float(v.countdown) >= 0.0:

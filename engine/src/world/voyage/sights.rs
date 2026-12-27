@@ -23,6 +23,13 @@ const NAMES: usize = 6;
 /// При таком свете звёзды уже видно.
 const DUSK: f64 = 0.35;
 
+/// Кто подсказывает у линзы: в кабине котолёта — бортовой компьютер, а в обсерватории — Звёздочка.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Guide {
+    Computer,
+    Stargazer,
+}
+
 /// Что написано под линзой о крае, который разглядывают.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sighting {
@@ -78,12 +85,16 @@ impl GameWorld {
         }
     }
 
+    /// Уже темно, и в небе звёзды.
+    fn has_stars(&self) -> bool {
+        self.clock.is_night() || self.clock.daylight() < DUSK
+    }
+
     /// Что покажет линза, если навести её на этот край. `time` — часы рисунка.
     pub fn view(&self, chosen: Biome, time: f64, shot: Option<Shot>) -> View {
-        let clock = &self.clock;
         View {
             time,
-            is_night: clock.is_night() || clock.daylight() < DUSK,
+            is_night: self.has_stars(),
             here: self.land.biome,
             target: self.destination(),
             chosen,
@@ -155,14 +166,48 @@ impl GameWorld {
         format!("Груз для котолёта: {list}")
     }
 
-    /// Бортовой компьютер котолёта: куда летим и что держит старт. Пока разглядывают Город, важнее
-    /// редкость в его лавках.
-    pub fn computer_words(&self, chosen: Biome) -> String {
-        let to = self.destination();
-        if chosen == Biome::City && self.is_sighted(chosen) && to != Some(chosen) {
+    /// Что скажут у линзы. Пока разглядывают Город, важнее редкость в его лавках, но если курс уже на
+    /// него, компьютер говорит о старте.
+    pub fn guide_words(&self, guide: Guide, chosen: Biome) -> String {
+        let is_bound = guide == Guide::Computer && self.destination() == Some(chosen);
+        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound {
             return self.rarity_words();
         }
-        let Some(to) = to else {
+        match guide {
+            Guide::Computer => self.computer_words(),
+            Guide::Stargazer => self.stargazer_words(chosen),
+        }
+    }
+
+    /// Звёздочка: что делать дальше, чтобы котолёт полетел. Днём она зовёт прийти ночью, пока
+    /// желания сегодня не было.
+    fn stargazer_words(&self, chosen: Biome) -> String {
+        let voyage = &self.voyage;
+        let words = if !self.has_stars() && !self.has_wished() {
+            "Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!"
+        } else if voyage.board.is_none() {
+            let [name, _] = land(self.destination().unwrap_or(chosen));
+            return format!(
+                "Котолёт полетит в «{name}», если собрать груз. Поставь доску склада и сундуки рядом!"
+            );
+        } else if self.is_loaded() {
+            "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
+        } else if voyage.ready {
+            "Груз собран! Беги к доске склада — строй котолёт!"
+        } else if next(voyage.frontier()).is_some_and(|further| !self.can_fly(further)) {
+            let done = voyage.helped.min(TASKS);
+            return format!(
+                "Новый край откроется, когда поможешь котикам: заданий {done} из {TASKS}."
+            );
+        } else {
+            "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
+        };
+        words.into()
+    }
+
+    /// Бортовой компьютер котолёта: куда летим и что держит старт.
+    fn computer_words(&self) -> String {
+        let Some(to) = self.destination() else {
             let why = self.shut_words(next(self.land.biome));
             return format!("Бип! Лететь пока некуда: {why}");
         };

@@ -1,13 +1,16 @@
-//! Окно телескопа: в круглой линзе Мурра, справа рассказ о крае, на который смотрят, и бортовой
-//! компьютер котолёта (scripts/ui/telescope_view.gd). Линзу рисует engine/src/telescope.rs, слова —
-//! engine/src/world/voyage/sights.rs.
+//! Окно телескопа: в круглой линзе Мурра, справа рассказ о крае, на который смотрят, а под ним
+//! подсказывает Звёздочка или бортовой компьютер котолёта (scripts/ui/telescope_view.gd). Линзу рисует
+//! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
 use super::{
     draw::{DIM, PAPER, TEXT},
     Area, Scene,
 };
 use crate::{
     render::Canvas,
-    scene::light::{Light, Material},
+    scene::{
+        folk::draw_portrait,
+        light::{Light, Material},
+    },
     screen::STAGE,
     text::{self, wrap},
 };
@@ -19,7 +22,7 @@ use mur_glitch_core::{
     room::Fixture,
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
     terrain::Biome,
-    world::{Answer, GameWorld, Sighting, STEP},
+    world::{Answer, GameWorld, Guide, Sighting, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
@@ -34,16 +37,18 @@ const CALL: u32 = 0xd9523d;
 const NOTE: u32 = 0xffc773;
 /// Небо под линзой, ночное и дневное: полосы самой линзы у края оставляют щёлки.
 const SKY: [Rgba; 2] = [Rgba::opaque(0x171b41), Rgba::opaque(0x9fc7ec)];
-/// Плашка бортового компьютера и он сам: корпус, экран, строки на нём и лампочка.
+/// Плашка подсказки и бортовой компьютер: корпус, экран, строки на нём и лампочка.
 const PLATE: u32 = 0x1a1724;
 const CASE: u32 = 0x2a1e24;
 const SCREEN: u32 = 0x1e2a3a;
 const GREEN: u32 = 0x73f299;
 const LAMP: u32 = 0xe8483a;
-/// Поля плашки, столько слева отдано компьютеру, и ниже она не бывает: он в ней стоит.
+/// Поля плашки, столько слева отдано тому, кто говорит, и ниже она не бывает: он в ней стоит.
 const PAD: i32 = 7;
 const SIDE: i32 = 52;
 const LOW: i32 = 46;
+/// Котик ниже своей середины.
+const PAWS: i32 = 11;
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине.
 struct Sheet {
@@ -56,7 +61,7 @@ struct Sheet {
     /// Стрелки, имя края между ними.
     back: Area,
     next: Area,
-    /// Столбец справа: рассказ, груз и кнопка, а внизу плашка компьютера.
+    /// Столбец справа: рассказ, груз и кнопка, а внизу плашка подсказки.
     column: Area,
     call: (i32, i32),
 }
@@ -95,7 +100,7 @@ struct Page {
     call: Option<Area>,
     plate: Area,
     says: Vec<String>,
-    /// Хватило ли на плашке места имени компьютера.
+    /// Хватило ли на плашке места имени того, кто говорит.
     is_signed: bool,
 }
 
@@ -131,7 +136,7 @@ impl Sheet {
             end += thick + 8;
             area
         });
-        // Плашке достаётся то, что осталось внизу. Имя компьютера — если хватает места.
+        // Плашке достаётся то, что осталось внизу. Имя того, кто говорит, — если хватает места.
         let room = y + tall - end;
         let mut says = self.rows(says, wide - SIDE - PAD);
         says.truncate(((room - 2 * PAD + 4) / self.line()) as usize);
@@ -154,14 +159,16 @@ impl Sheet {
 
 /// Окно, пока оно открыто.
 pub(in crate::scene) struct Lookout {
+    guide: Guide,
     chosen: Biome,
     telescope: Telescope,
     falls: Falls,
     /// Сколько секунд сюда смотрят.
     time: f64,
     told: (String, f64),
-    /// Линза этого кадра.
+    /// Линза этого кадра и Звёздочка рядом с ней.
     sketch: canvas::Canvas,
+    portrait: canvas::Canvas,
 }
 
 impl Lookout {
@@ -179,7 +186,7 @@ impl Lookout {
     }
 }
 
-/// О чём компьютер уже рассказал: о каждой новости раз за игру.
+/// О чём у линзы уже рассказали: о каждой новости раз за игру.
 #[derive(Clone, Copy, Default)]
 pub(in crate::scene) struct Heard {
     letters: News,
@@ -190,36 +197,48 @@ pub(in crate::scene) struct Heard {
 
 impl Heard {
     /// Что переменилось на рисунке. Письма важнее огоньков, а сами огоньки видно только ночью.
-    fn news(&mut self, view: &View) -> Option<String> {
+    fn news(&mut self, view: &View, guide: Guide) -> Option<String> {
+        let said = |stargazer: &str, computer: &str| {
+            let words = match guide {
+                Guide::Stargazer => stargazer,
+                Guide::Computer => computer,
+            };
+            Some(words.to_owned())
+        };
         let (now, told) = (view.news, std::mem::replace(&mut self.letters, view.news));
-        let letters = [
-            (
-                now.is_cat && !told.is_cat,
+        if now.is_cat && !told.is_cat {
+            return said(
+                "Ушки… хвостик… Мурра — кошка! Спит клубком. Тс-с!",
                 "Бип! У планеты ушки и хвост. Я не сломан: это кошка!",
-            ),
-            (
-                now.knocks && !told.knocks,
+            );
+        } else if now.knocks && !told.knocks {
+            return said(
+                "Видишь огонёк в серединке? Две короткие, одна длинная…",
                 "Бип! Внутри планеты огонёк: две короткие, одна длинная.",
-            ),
-            (
-                now.breathes && !told.breathes,
+            );
+        } else if now.breathes && !told.breathes {
+            return said(
+                "Мур! Смотри: Мурра дышит. Вверх-вниз, вверх-вниз…",
                 "Бип! Планета дышит. Проверил дважды: дышит.",
-            ),
-        ];
-        if let Some((_, words)) = letters.into_iter().find(|(is_fresh, _)| *is_fresh) {
-            return Some(words.into());
+            );
         }
         let Choir { voices, newborn } = view.choir;
         let voices = voices.count_ones();
         if view.is_night && voices > self.voices {
             self.voices = voices;
-            let count = format!("Бип! Новые огоньки в небе: {voices} из 7.");
-            return Some(count + " Первая семёрка на связи.");
+            return said(
+                &format!(
+                    "Вокруг пустого места горят огоньки: {voices} из 7. Это семёрка тебе отвечает!"
+                ),
+                &format!("Бип! Новые огоньки в небе: {voices} из 7. Первая семёрка на связи."),
+            );
         }
         if view.is_night && newborn.is_some() && !self.newborn {
             self.newborn = true;
-            let words = "Бип! В пустом месте кто-то светится. На моей карте его ещё нет.";
-            return Some(words.into());
+            return said(
+                "Все семь огоньков! А посередине кто-то светится. Мур, да это же новый мир!",
+                "Бип! В пустом месте кто-то светится. На моей карте его ещё нет.",
+            );
         }
         None
     }
@@ -238,24 +257,27 @@ impl Scene {
         let sighting = self.world.sighting(lookout.chosen);
         let says = match lookout.told() {
             Some(told) => told.to_owned(),
-            None => self.world.computer_words(lookout.chosen),
+            None => self.world.guide_words(lookout.guide, lookout.chosen),
         };
         self.tube().page(sighting, &says)
     }
 
-    /// Карту в кабине тронули: линза смотрит туда, куда летим, а если некуда — на этот край.
-    fn open_telescope(&mut self) {
+    /// Тронули карту в кабине или телескоп Звёздочки: линза смотрит туда, куда летим, а если некуда —
+    /// на этот край.
+    fn open_telescope(&mut self, guide: Guide) {
         self.end_touch();
         let world = &self.world;
         let mut lookout = Lookout {
+            guide,
             chosen: world.destination().unwrap_or(world.land.biome),
             telescope: Telescope::default(),
             falls: Falls::new((world.clock.seconds / STEP) as i64),
             time: 0.,
             told: Default::default(),
             sketch: Default::default(),
+            portrait: Default::default(),
         };
-        if let Some(words) = self.heard.news(&lookout.view(world)) {
+        if let Some(words) = self.heard.news(&lookout.view(world), guide) {
             lookout.tell(words, NEWS);
             lookout.falls.hold(HUSH);
         }
@@ -264,8 +286,10 @@ impl Scene {
 
     /// Прошёл шаг мира. Ночью падают звёзды, и на первую загадывают желание.
     pub(in crate::scene) fn step_telescope(&mut self) {
-        if self.world.handled == Some(Fixture::Map) {
-            self.open_telescope();
+        match self.world.handled.map(|(thing, _)| thing.kind) {
+            Some(Fixture::Map) => self.open_telescope(Guide::Computer),
+            Some(Fixture::Telescope) => self.open_telescope(Guide::Stargazer),
+            _ => {}
         }
         let Some(lookout) = self.lookout.as_mut().filter(|_| self.indoors.is_some()) else {
             self.lookout = None;
@@ -334,10 +358,15 @@ impl Scene {
 
     // ---------------------------------------------------------------- РИСУНОК
 
-    /// Готовит линзу к кадру.
+    /// Готовит линзу и Звёздочку к кадру.
     pub(in crate::scene) fn settle_telescope(&mut self) {
         let lens = self.tube().lens();
+        let host = self.world.host().map(|host| &self.world.villagers[host]);
         if let Some(lookout) = &mut self.lookout {
+            lookout.portrait.clear();
+            if let Some(host) = host.filter(|_| lookout.guide == Guide::Stargazer) {
+                draw_portrait(&mut lookout.portrait, host, lookout.time);
+            }
             let view = lookout.view(&self.world);
             let sky = SKY[usize::from(!view.is_night)];
             lookout.sketch.clear();
@@ -373,35 +402,49 @@ impl Scene {
         let Area(left, top, ..) = sheet.column;
         canvas.rows((left, top), sheet.big, &page.story, TEXT);
         canvas.rows((left, page.under), sheet.big, &page.cargo, DIM);
-        self.draw_computer(canvas, lookout, &page);
+        self.draw_guide(canvas, light, lookout, &page);
         if !self.phone {
             let way = "A/D - края. Пробел - летим туда. E - закрыть";
             canvas.label(left, y + tall - 13, 1, &self.labels().line(way), DIM);
         }
     }
 
-    /// Плашка внизу: бортовой компьютер мигает лампочкой и говорит, что держит старт.
-    fn draw_computer(&self, canvas: &mut Canvas, lookout: &Lookout, page: &Page) {
+    /// Плашка внизу: Звёздочка подсказывает, что делать дальше, а бортовой компьютер — что держит старт.
+    fn draw_guide(&self, canvas: &mut Canvas, light: &mut Light, lookout: &Lookout, page: &Page) {
         let sheet = self.tube();
         let Area(x, y, wide, tall) = page.plate;
         canvas.rect(x, y, wide, tall, PLATE);
         canvas.border(x, y, wide, tall, BRASS);
-        let (left, top) = (x + PAD + 2, y + PAD + 2);
-        canvas.rect(left - 2, top - 2, 40, 32, CASE);
-        canvas.rect(left, top, 36, 28, SCREEN);
-        for (row, long) in (0..).zip([24, 16, 20]) {
-            canvas.rect(left + 5, top + 6 + row * 7, long, 3, GREEN);
-        }
-        if lookout.time % 1. < 0.5 {
-            canvas.rect(left + 28, top + 20, 4, 4, LAMP);
-        }
+        let name = match lookout.guide {
+            Guide::Stargazer => {
+                let corner = (-x - SIDE / 2, -y - tall + PAD + PAWS);
+                canvas.play(&lookout.portrait.list, corner, light, Material::Lit);
+                "Звёздочка:"
+            }
+            Guide::Computer => {
+                draw_computer(canvas, (x + PAD + 2, y + PAD + 2), lookout.time);
+                "Бортовой компьютер:"
+            }
+        };
         let mut under = y + PAD;
         if page.is_signed {
-            canvas.label(x + SIDE, under, sheet.big, "Бортовой компьютер:", SHINE);
+            canvas.label(x + SIDE, under, sheet.big, name, SHINE);
             under += sheet.line();
         }
         let ink = if lookout.told().is_some() { NOTE } else { TEXT };
         canvas.rows((x + SIDE, under), sheet.big, &page.says, ink);
+    }
+}
+
+/// Компьютер мигает лампочкой.
+fn draw_computer(canvas: &mut Canvas, (left, top): (i32, i32), time: f64) {
+    canvas.rect(left - 2, top - 2, 40, 32, CASE);
+    canvas.rect(left, top, 36, 28, SCREEN);
+    for (row, long) in (0..).zip([24, 16, 20]) {
+        canvas.rect(left + 5, top + 6 + row * 7, long, 3, GREEN);
+    }
+    if time % 1. < 0.5 {
+        canvas.rect(left + 28, top + 20, 4, 4, LAMP);
     }
 }
 
@@ -410,13 +453,14 @@ mod tests {
     use super::*;
     use crate::{
         scene::{
+            indoors::tests::{approach, by_the_door},
             rocket::tests::{launchpad, live},
             Press,
         },
         screen::Device,
         Action,
     };
-    use mur_glitch_core::{room::Room, world::Hitch};
+    use mur_glitch_core::{room::Room, world::Hitch, worldgen::house::Kind};
 
     fn press(scene: &mut Scene, key: Action) {
         scene.step(|action| action == key, Press::default());
@@ -542,26 +586,62 @@ mod tests {
     }
 
     #[test]
+    fn the_stargazer_speaks_at_her_own_telescope() {
+        let mut scene = by_the_door(Biome::Meadow, Kind::Stars);
+        press(&mut scene, Action::Use);
+        approach(&mut scene, Fixture::Telescope);
+        press(&mut scene, Action::Use);
+        let says = |scene: &Scene| {
+            let page = scene.page(scene.lookout.as_ref().unwrap());
+            assert!(page.is_signed);
+            page.says.join(" ")
+        };
+        let call =
+            "Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!";
+        assert_eq!(says(&scene), call);
+        scene.settle();
+        let is_drawn = |scene: &Scene| !scene.lookout.as_ref().unwrap().portrait.list.is_empty();
+        assert!(is_drawn(&scene));
+        scene.world.clock.time = 0.85;
+        let advice =
+            "Котолёт полетит в «Снег», если собрать груз. Поставь доску склада и сундуки рядом!";
+        assert_eq!(says(&scene), advice);
+
+        // В кабине говорит компьютер, и котика на плашке нет.
+        let mut scene = by_the_map(0.4);
+        press(&mut scene, Action::Use);
+        scene.settle();
+        assert!(says(&scene).starts_with("Курс на «Снег»."));
+        assert!(!is_drawn(&scene));
+    }
+
+    #[test]
     fn news_of_the_planet_are_told_once() {
         let world = launchpad().world;
         let mut view = world.view(Biome::Meadow, 0., None);
         let mut heard = Heard::default();
-        assert_eq!(heard.news(&view), None);
+        assert_eq!(heard.news(&view, Guide::Computer), None);
         view.news.breathes = true;
         view.choir.voices = 0b100;
-        assert!(heard.news(&view).unwrap().contains("дышит"));
+        assert!(heard
+            .news(&view, Guide::Computer)
+            .unwrap()
+            .contains("дышит"));
         // Днём огонька не видно, и о нём молчат.
         view.is_night = false;
-        assert_eq!(heard.news(&view), None);
+        assert_eq!(heard.news(&view, Guide::Computer), None);
         view.is_night = true;
-        assert!(heard.news(&view).unwrap().contains("1 из 7"));
-        assert_eq!(heard.news(&view), None);
+        assert!(heard
+            .news(&view, Guide::Computer)
+            .unwrap()
+            .contains("1 из 7"));
+        assert_eq!(heard.news(&view, Guide::Computer), None);
         view.choir = Choir {
             voices: 0x7F,
             newborn: Some(2),
         };
         view.news.is_cat = true;
-        let told: Vec<String> = std::iter::from_fn(|| heard.news(&view)).collect();
+        let told: Vec<String> = std::iter::from_fn(|| heard.news(&view, Guide::Computer)).collect();
         let parts = ["это кошка", "7 из 7", "кто-то светится"];
         assert_eq!(told.len(), 3);
         assert!(told
@@ -588,11 +668,12 @@ mod tests {
                     for chosen in Biome::ALL {
                         let sighting = world.sighting(chosen);
                         assert!(text::width(sighting.name, 2) - 2 <= arrows);
-                        let says = world.computer_words(chosen);
+                        let says = [Guide::Computer, Guide::Stargazer];
+                        let says = says.map(|guide| world.guide_words(guide, chosen));
                         let answer = world.set_course(land).words(&world);
                         let hitches = short
                             .map(|hitch| format!("Курс на «Город котиков». {}", hitch.words()));
-                        for says in [says, answer].into_iter().chain(hitches) {
+                        for says in says.into_iter().chain([answer]).chain(hitches) {
                             let page = sheet.page(sighting.clone(), &says);
                             let end = page.call.map_or_else(
                                 || page.under + page.cargo.len() as i32 * sheet.line(),

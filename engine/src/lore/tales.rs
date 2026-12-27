@@ -216,8 +216,8 @@ impl Tales {
         &self.home.crew
     }
 
-    /// Записка из этих чисел.
-    fn note(&self, rng: &mut Rng) -> String {
+    /// Записка из этих чисел, без них самих (`Lore.fragment`).
+    pub(crate) fn note(&self, rng: &mut Rng) -> String {
         let home = &self.home;
         let template = pages::NOTES[rng.pick(pages::NOTES.len())];
         // Выбирают среди шести: кроме котика с двойником, а потом — кроме автора.

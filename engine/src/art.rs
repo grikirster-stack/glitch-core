@@ -23,7 +23,7 @@ use alloc::{boxed::Box, vec, vec::Vec};
 pub use built::{hollow, plank_wall, Pattern, Style};
 pub use decor::decor;
 pub(crate) use flora::LANTERN;
-pub use items::icon;
+pub use items::{block as block_icon, icon};
 
 /// Сторона тайла в пикселях.
 pub const SIZE: i32 = 16;

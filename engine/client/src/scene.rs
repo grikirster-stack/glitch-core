@@ -3,7 +3,6 @@
 //! пишется — в `worlds.rs`.
 mod aim;
 mod bag;
-mod cabin;
 mod cable;
 mod climb;
 mod clock;
@@ -15,6 +14,7 @@ mod flight;
 mod fly;
 mod folk;
 mod hud;
+mod indoors;
 mod letters;
 mod light;
 mod minimap;
@@ -43,9 +43,9 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Surprise, Window};
-use cabin::Indoors;
 use climb::Climb;
 use crew::Zones;
+use indoors::Indoors;
 use letters::Paper;
 use mur_glitch_core::{
     art::{pal, SIZE},
@@ -132,6 +132,7 @@ pub(crate) struct Scene {
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
     editor: Option<editor::Editor>,
+    pub(crate) sketches: mur_glitch_core::editor::sketches::Album,
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
@@ -279,6 +280,7 @@ impl Scene {
             gait: Gait::default(),
             camera: (0., 0.),
             editor: None,
+            sketches: Default::default(),
             shape: STAGE,
             device: Device::Keys,
             keys: Keymap::default(),
@@ -490,7 +492,7 @@ impl Scene {
     /// Житель, с которым заговорит клавиша E.
     fn companion(&self) -> Option<usize> {
         let talks = self.target()?.deed == Deed::Talk;
-        self.world.named_villager().filter(|_| talks)
+        self.world.talker().filter(|_| talks)
     }
 
     /// Кнопка, которую нажали один раз.
@@ -529,6 +531,9 @@ impl Scene {
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
         if self.editor.is_some() {
+            if !self.has_window() {
+                self.select_brush(slot);
+            }
             return;
         }
         let bag = &mut self.world.bag;
@@ -573,6 +578,7 @@ impl Scene {
         match self.world.tap(at, true) {
             Some(Tap::Use) => self.tapped = (at, TAP),
             Some(Tap::Far) => self.say("Подойди ближе"),
+            Some(Tap::FarDoor) => self.say(words::FAR_DOOR),
             None => return false,
         }
         true
@@ -934,11 +940,12 @@ impl Scene {
             // Как и у пульта, положение кнопки зависит от вырезов экрана.
             let ([x, y, w, h], _) = self.editor_bar()[0];
             return format!(
-                "{state} view_x={} view_y={} walk_x={} walk_y={}",
+                "{state} view_x={} view_y={} walk_x={} walk_y={} {}",
                 at.x as i32,
                 at.y as i32,
                 x + w / 2,
-                y + h / 2
+                y + h / 2,
+                self.panel_summary()
             );
         }
         state

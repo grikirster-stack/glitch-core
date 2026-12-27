@@ -83,16 +83,18 @@ pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
+pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{
-    Answer, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
+    Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
 pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
+use indoors::Visit;
 use ninja::Squad;
 use now::Focus;
 use plight::Doze;
@@ -123,7 +125,7 @@ use crate::{
     path::Paths,
     paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
-    room::{Fixture, Room},
+    room::Thing,
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, Place, PlantKind, Terminal, World},
@@ -347,10 +349,11 @@ pub struct GameWorld {
     /// Что с подарками случилось на последнем шаге.
     pub gift_news: Vec<GiftNews>,
     pub traits: Traits,
-    /// Комната, в которой котик в гостях.
-    room: Option<Room>,
-    /// Какую её вещь он тронул на последнем шаге.
-    pub handled: Option<Fixture>,
+    /// У кого котик в гостях.
+    visit: Option<Visit>,
+    /// Какую вещь в комнате он тронул на последнем шаге и вышло ли: уснул ли он на лежанке, нашлись ли
+    /// под подушкой рыбки.
+    pub handled: Option<(Thing, bool)>,
     /// Могилки, старые первыми.
     pub graves: Vec<Grave>,
     /// При каком номере клеток могилки смотрели, есть ли под ними земля.
@@ -623,7 +626,7 @@ impl GameWorld {
             gifts: Gifts::default(),
             gift_news: Vec::new(),
             traits,
-            room: None,
+            visit: None,
             handled: None,
             tires: false,
             doze: Doze::default(),

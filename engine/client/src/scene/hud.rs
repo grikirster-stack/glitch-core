@@ -115,8 +115,8 @@ impl Scene {
         }
         let advice = || Some((vec![self.advice()?], false));
         if self.indoors.is_some() {
-            let words = self.room_words().map(|words| (vec![words], true));
-            return words.or_else(advice);
+            let words = self.room_words().or_else(|| self.talk_words());
+            return words.map(|words| (vec![words], true)).or_else(advice);
         }
         if let Some(light) = self.probe() {
             return Some((vec![super::probe::hint(light)], false));
@@ -472,9 +472,13 @@ impl Scene {
 
     pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
         let (_, top, _) = self.slot(0);
+        self.draw_notes_at(canvas, self.belt_middle(), top);
+    }
+
+    pub(super) fn draw_notes_at(&self, canvas: &mut Canvas, middle: i32, top: i32) {
         for (up, line) in (1..).zip(&self.lines.lines) {
             let width = text::width(&line.text, 1);
-            let (x, y) = (self.belt_middle() - width / 2, top - 1 - LINE_TALL * up);
+            let (x, y) = (middle - width / 2, top - 1 - LINE_TALL * up);
             let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
             let step = self.notes.notes()[line.source].fade();
             let alpha = step * (255 / mur_glitch_core::notes::FADE_STEPS);

@@ -518,6 +518,9 @@ impl App {
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);
+        if scene.world().is_workshop() {
+            scene.sketches = worlds::read_album(&self.worlds, self.saves.as_deref());
+        }
         let seen = worlds::colors_seen(&self.worlds, &self.profile);
         scene.discovery = Discovery::new(seen | self.pending_colors.unwrap_or(0));
         scene.fit(self.frame, self.home);
@@ -987,7 +990,13 @@ impl App {
     fn pull(&mut self, side: usize, down: bool) {
         let id = if side == 0 { SECOND } else { 0 };
         if !down {
-            self.touches.remove(&id);
+            // Курок не захватывает указатель в окне и редакторе.
+            if matches!(
+                self.touches.get(&id),
+                Some(Touch::Field | Touch::Hold | Touch::Blocked)
+            ) {
+                self.touches.remove(&id);
+            }
             return;
         }
         let Some(scene) = self
@@ -1032,6 +1041,10 @@ impl App {
                 return self.trigger(Action::Editor);
             }
             if scene.editing() {
+                if scene.editor_pad(button) {
+                    self.controller.mute(button);
+                    return;
+                }
                 match button {
                     Button::LeftShoulder => return scene.choose(Action::ZoomOut),
                     Button::RightShoulder => return scene.choose(Action::ZoomIn),
@@ -1083,6 +1096,24 @@ impl App {
         {
             return false;
         }
+        if down && !self.keys[Action::Control as usize] {
+            match vk {
+                b'1'..=b'9' => {
+                    self.play_with(self.home);
+                    self.select(usize::from(vk - b'1'));
+                }
+                b'P' | b'Q' | 0xdb | 0xdd => {
+                    self.play_with(self.home);
+                    self.scene.as_mut().unwrap().panel_key(vk, self.cursor);
+                }
+                _ => return self.editor_motion(vk, down),
+            }
+            return true;
+        }
+        self.editor_motion(vk, down)
+    }
+
+    fn editor_motion(&mut self, vk: u8, down: bool) -> bool {
         let key = match vk {
             b'A' | 0x25 => Action::Left,
             b'D' | 0x27 => Action::Right,
@@ -1104,7 +1135,7 @@ impl App {
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
             if scene.editing() && !scene.has_window() {
-                scene.zoom_at(turns, Some(self.cursor));
+                scene.editor_wheel(turns, self.cursor, self.keys[Action::Control as usize]);
             } else if turns.abs() >= 1. {
                 scene.scroll(-turns as i32);
             }
@@ -1123,6 +1154,18 @@ impl App {
         }
     }
 
+    /// При потере захвата или системной отмене жеста выбор кисти не подтверждаем.
+    pub fn cancel_pointer(&mut self, id: i32) {
+        if self.touches.get(&id) == Some(&Touch::Editor) {
+            self.touches.remove(&id);
+            if let Some(scene) = &mut self.scene {
+                scene.drop_fingers();
+            }
+        } else {
+            self.pointer(id, 0, 0, false);
+        }
+    }
+
     /// Мышь или палец `id` в точке кадра. `down` — ещё держат.
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
         let at = (x, y);
@@ -1135,7 +1178,7 @@ impl App {
                 match touch {
                     Some(Touch::Window) => scene.release_window(),
                     Some(Touch::World) => scene.lift_finger(id),
-                    Some(Touch::Editor) => scene.lift_editor(id),
+                    Some(Touch::Editor) => scene.lift_editor(id, at),
                     _ => (),
                 }
             }

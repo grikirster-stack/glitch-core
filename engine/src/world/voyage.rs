@@ -11,7 +11,7 @@ pub(super) mod words;
 
 pub use flight::{Hitch, FLIGHT};
 pub use siege::{Siege, Watch};
-pub use sights::Sighting;
+pub use sights::{Guide, Sighting};
 
 use super::{cell, Building, GameWorld, STEP};
 use crate::{
@@ -357,10 +357,7 @@ impl GameWorld {
         let stands = |x: i32| self.catalog.tile(Tile(self.cells.tile(x, under))).solid;
         if under < HEIGHT as i32 - 1 && !(x - 1..=x + 1).any(stands) {
             rocket.cell.y += 1;
-            if let Some(room) = &mut self.room {
-                // Кабина съезжает вместе с ним.
-                room.corner.y += TILE as f32;
-            }
+            self.drop_cabin();
         }
     }
 
