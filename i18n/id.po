@@ -28318,6 +28318,11 @@ msgstr "Kaki itu tidak mendengarmu. Mendekatlah ke tepi air sambil membawa kelop
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "Ada bekas kelopak di telapak kaki itu. Arahkan sinar ke tunas dan bawa kelopaknya ke sini."
 
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Lihat ke cakrawala: hutanmu “{name}” kelihatan dari sini juga!"
+
 #: scripts/world/star_echo_choir.gd
 msgid "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."
 msgstr "Ada kelopak baru di ranselmu! Pegang lalu tunjukkan ke telapak kaki itu."

@@ -38,7 +38,7 @@ const HOME_ONLY: Array = [
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
 	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
 	"mp_yard_neighbour", "mp_yard_play", "mp_knock", "mp_knock_server", "mp_roll_call", "mp_roll_call_server",
-	"mp_paw", "mp_paw_server"]
+	"mp_paw", "mp_paw_server", "mp_home_grove"]
 ## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
 const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]
 
@@ -148,6 +148,9 @@ const MP_REGISTRY: Dictionary = {
 		"desc": "то же без героя у хоста: строки приходят с сервера, восьмой — гость"},
 	"mp_paw": {"file": "mp_paw.gd", "title": "сеть: лапа у озера — имена за озером одни на всех", "clients": 1, "timeout_ms": 180000,
 		"desc": "считает хост: имена приходят в снимке входа; звёздочка летит и лапа зовёт у обоих; клиент спел — роща у обоих, у хоста строка, кто дал имя; печь клиента открыла форму всем; занятый голос и имя издалека хост не принимает; пианино клиента зовёт рощу; Гость во сне — к каждому"},
+	"mp_home_grove": {"file": "mp_home_grove.gd", "title": "сеть: своя роща видна на горизонте и в нашем мире", "clients": 1,
+		"timeout_ms": 150000,
+		"desc": "«Космосклон», а дома у клиента названы роща и две вещи — они на горизонте и здесь, лапы нет; в первый раз роща отзывается сама и лента говорит о ней, потом молчит; три ноты на мяу-пианино — роща отвечает; у хоста этих имён нет, в запись мира они не идут"},
 	"mp_paw_server": {"file": "mp_paw.gd", "title": "сеть: лапа у озера на выделенном сервере", "clients": 1,
 		"dedicated": true, "timeout_ms": 180000,
 		"desc": "то же без героя у хоста: звёздочка падает, пока на улице есть хоть кто-то, оба имени даёт клиент"},

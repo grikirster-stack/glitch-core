@@ -839,6 +839,8 @@ static func apply_join(d: Dictionary) -> bool:
 	if not apply(j):
 		return false
 	Game.star_song.dream = dream   # к этому котику Гость уже приходил: снимок после перелёта сна не повторит
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.visit()   # в нашем мире на горизонте — роща из своего
 	if Net.is_client() and d.get("fair_view") is Dictionary:
 		Game.fair.apply_view(d["fair_view"])
 	return true

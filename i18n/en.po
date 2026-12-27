@@ -28341,6 +28341,11 @@ msgstr "The paw didn't hear you. Come right up to the water with a petal!"
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "There's a petal mark on the paw. Shine a beam on a sprout and bring a petal here."
 
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Look at the horizon: your grove “{name}” can be seen from here too!"
+
 #: scripts/world/star_echo_choir.gd
 msgid "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."
 msgstr "There's a new petal in your backpack! Hold it and show it to the paw."
