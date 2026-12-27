@@ -158,7 +158,7 @@ fn a_trunk_under_the_pointer_does_not_move_the_dig_frame() {
     let (width, height) = scene.shape.size;
     let mut pixels = vec![0; (width * height) as usize];
     scene.draw_aim(&mut Paper::new(&mut pixels, scene.shape.size));
-    let row = ((13 * SIZE - top + 1) * width) as usize;
+    let row = ((13 * SIZE - top) * width) as usize;
     assert_eq!(pixels[row + (102 * SIZE - left + 1) as usize], 0xffe3b341);
     assert_eq!(pixels[row + (104 * SIZE - left + 1) as usize], 0);
 }
