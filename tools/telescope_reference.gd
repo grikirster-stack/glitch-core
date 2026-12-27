@@ -20,6 +20,7 @@ static var letters: Array = []
 static var spark: GDScript = null
 var voices := 0
 var newborn := 0
+var planted := 0
 """
 
 
@@ -62,6 +63,7 @@ func _run() -> void:
 		"RollCall.lit()": "voices",
 		"RollCall.gathered()": "newborn > 0",
 		"Game.star_song.color": "newborn",
+		"Game.star_song.gift": "planted",
 		"RollCallFx.star(self, ": "spark.star(Pen.pen, ",
 		'return _lay()["c"]': "return lens_c",
 		'return float(_lay()["r"])': "return lens_radius",
@@ -96,6 +98,7 @@ func _run() -> void:
 		script.letters = _chosen(["mountains", "hell", "bones"], news)
 		view.voices = [0, rng.randi_range(0, 127), 127][rng.randi_range(0, 2)]
 		view.newborn = rng.randi_range(1, 7) if rng.randf() < 0.4 else 0
+		view.planted = rng.randi_range(1, 7) if view.newborn > 0 and rng.randf() < 0.5 else 0
 		view._shoot = {}
 		if rng.randf() < 0.5:
 			var from := Vector2(rng.randf_range(-0.7, 0.2), rng.randf_range(-0.8, -0.4))
@@ -109,7 +112,7 @@ func _run() -> void:
 		for i in lands.size():
 			known |= int(view.known(i)) << i
 		for value: int in [int(view.dark), int(view.calm), view.sel, lands.find(plan.biome), target + 1, visited, open, known,
-				news, view.voices, view.newborn, int(not view._shoot.is_empty())]:
+				news, view.voices, view.newborn, view.planted, int(not view._shoot.is_empty())]:
 			canvas.out.put_u8(value)
 		if not view._shoot.is_empty():
 			for point: Vector2 in [view._shoot["from"], view._shoot["to"]]:
