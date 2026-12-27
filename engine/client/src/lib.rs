@@ -1134,7 +1134,7 @@ impl App {
                     self.play_with(self.home);
                     self.select(usize::from(vk - b'1'));
                 }
-                b'P' | b'Q' | b'B' | b'X' | b'H' | 0xdb | 0xdd => {
+                b'P' | b'Q' | b'B' | b'X' | b'H' | b'R' | b'E' | 0xdb | 0xdd => {
                     self.play_with(self.home);
                     self.scene.as_mut().unwrap().panel_key(vk, self.cursor);
                 }

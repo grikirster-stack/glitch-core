@@ -132,7 +132,11 @@ impl GameWorld {
             Kind::RainbowCore => rainbow::record(cell),
             _ => building::record(kind, cell, own),
         };
-        let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        if self.is_workshop() {
+            self.placement += 1;
+            building.placement = self.placement;
+        }
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
         self.beams.place(index(cell), building.dir(), device);
@@ -195,7 +199,7 @@ impl GameWorld {
     }
 
     /// Повиснет ли кольцо с этой стороны стойки.
-    fn ring_fits(&self, at: Cell, side: i32) -> bool {
+    pub(super) fn ring_fits(&self, at: Cell, side: i32) -> bool {
         (2..=3).all(|up| self.is_free(at, (side, -up)))
     }
 
