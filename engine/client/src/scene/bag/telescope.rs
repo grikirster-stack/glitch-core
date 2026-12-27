@@ -190,9 +190,10 @@ impl Lookout {
 #[derive(Clone, Copy, Default)]
 pub(in crate::scene) struct Heard {
     letters: News,
-    /// Сколько огоньков семёрки горело и светился ли среди них новый мир.
+    /// Сколько огоньков семёрки горело, светился ли среди них новый мир и цвёл ли в нём цветок.
     voices: u32,
     newborn: bool,
+    planted: bool,
 }
 
 impl Heard {
@@ -222,7 +223,11 @@ impl Heard {
                 "Бип! Планета дышит. Проверил дважды: дышит.",
             );
         }
-        let Choir { voices, newborn } = view.choir;
+        let Choir {
+            voices,
+            newborn,
+            planted,
+        } = view.choir;
         let voices = voices.count_ones();
         if view.is_night && voices > self.voices {
             self.voices = voices;
@@ -233,7 +238,14 @@ impl Heard {
                 &format!("Бип! Новые огоньки в небе: {voices} из 7. Первая семёрка на связи."),
             );
         }
-        if view.is_night && newborn.is_some() && !self.newborn {
+        if view.is_night && planted.is_some() && !self.planted {
+            self.planted = true;
+            return said(
+                "Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!",
+                "Бип! Новый мир — на карте. Там растёт твой цветок.",
+            );
+        }
+        if view.is_night && newborn.is_some() && planted.is_none() && !self.newborn {
             self.newborn = true;
             return said(
                 "Все семь огоньков! А посередине кто-то светится. Мур, да это же новый мир!",
@@ -652,6 +664,7 @@ mod tests {
         view.choir = Choir {
             voices: 0x7F,
             newborn: Some(2),
+            planted: None,
         };
         view.news.is_cat = true;
         let told: Vec<String> = std::iter::from_fn(|| heard.news(&view, Guide::Computer)).collect();
@@ -661,6 +674,10 @@ mod tests {
             .iter()
             .zip(parts)
             .all(|(words, part)| words.contains(part)));
+        // Посадили семечко — о цветке тоже один раз.
+        view.choir.planted = Some(3);
+        let told: Vec<String> = std::iter::from_fn(|| heard.news(&view, Guide::Computer)).collect();
+        assert_eq!(told, ["Бип! Новый мир — на карте. Там растёт твой цветок."]);
     }
 
     /// Имя края, рассказ, груз, кнопка и плашка не налезают друг на друга, что бы ни стояло на складе.

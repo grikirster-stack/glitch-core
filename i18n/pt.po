@@ -23858,6 +23858,10 @@ msgid "Бип! Новые огоньки в небе: {n} из 7. Первая �
 msgstr "Bip! Luzinhas novas no céu: {n} de 7. Os Primeiros Sete estão respondendo."
 
 #: scripts/ui/telescope_view.gd
+msgid "Бип! Новый мир — на карте. Там растёт твой цветок."
+msgstr "Bip! O mundo novo já está no mapa. A sua flor cresce lá."
+
+#: scripts/ui/telescope_view.gd
 msgid "Бип! Планета дышит. Проверил дважды: дышит."
 msgstr "Bip! O planeta respira. Conferi duas vezes: respira."
 
@@ -23937,6 +23941,10 @@ msgstr "Rumo — em volta de “%s”! %s"
 #: scripts/ui/telescope_view.gd
 msgid "ЛЕТИМ ТУДА!"
 msgstr "VOAR PARA LÁ!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Мур! В новом мире зацвёл твой цветок. Его видно даже отсюда!"
+msgstr "Mrr! A sua flor abriu no mundo novo. Dá para ver até daqui!"
 
 #: scripts/ui/telescope_view.gd
 msgid "Мур! Смотри: Мурра дышит. Вверх-вниз, вверх-вниз…"
