@@ -106,7 +106,7 @@ impl Draft {
                     Machine::LightBud => {
                         "Посажено! Направь на росток луч: какого цвета луч — такого будет цветок."
                     }
-                    Machine::Dynamite => {
+                    Machine::Dynamite | Machine::AtomBomb => {
                         "Заряд стоит. Нажми на него — загорится фитиль. Взрыв можно отменить."
                     }
                     _ => return true,

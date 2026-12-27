@@ -94,6 +94,15 @@ pub enum Draw {
     },
     /// `draw_colored_polygon` из трёх точек.
     Triangle([Vec2; 3], Rgba),
+    /// Многоугольник, край которого сам себя не пересекает.
+    Blob(Vec<Vec2>, Rgba),
+    /// Кусок картинки `from`, повёрнутый на место: углы по часовой стрелке от левого верхнего.
+    Turned {
+        image: Rc<Image>,
+        corners: [Vec2; 4],
+        from: Rect,
+        tint: Rgba,
+    },
     /// Ореол света: тёплая картинка [`fade`](crate::glow::fade), растянутая на рамку
     /// и умноженная на цвет.
     Glow(Rect, Rgba),
@@ -119,6 +128,8 @@ impl Draw {
             } => around(&[*from, *to], *width),
             Self::Circle { center, radius, .. } => around(&[*center], *radius),
             Self::Triangle(corners, _) => around(corners, 0.),
+            Self::Blob(points, _) => around(points, 0.),
+            Self::Turned { corners, .. } => around(corners, 0.),
         }
     }
 
@@ -156,14 +167,32 @@ impl Draw {
             } => to.contains(x, y).then(|| {
                 let u = from.x + (x - to.x) * (from.w / to.w);
                 let v = from.y + (y - to.y) * (from.h / to.h);
-                let texel = image.get(u as i32, v as i32);
-                Rgba {
-                    r: texel.r * tint.r,
-                    g: texel.g * tint.g,
-                    b: texel.b * tint.b,
-                    a: texel.a * tint.a,
-                }
+                tinted(image, (u, v), *tint)
             }),
+            Self::Turned {
+                image,
+                corners: [corner, right, _, below],
+                from,
+                tint,
+            } => {
+                // Доля стороны, на которой лежит точка.
+                let along = |side: &Vec2| {
+                    let (dx, dy) = (side.x - corner.x, side.y - corner.y);
+                    ((x - corner.x) * dx + (y - corner.y) * dy) / (dx * dx + dy * dy)
+                };
+                let (u, v) = (along(right), along(below));
+                let inside = (0. ..1.).contains(&u) && (0. ..1.).contains(&v);
+                let texel = (from.x + u * from.w, from.y + v * from.h);
+                inside.then(|| tinted(image, texel, *tint))
+            }
+            Self::Blob(points, color) => {
+                let next = points.iter().cycle().skip(1);
+                let is_right = |(a, b): (&Vec2, &Vec2)| {
+                    (a.y > y) != (b.y > y) && x < a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)
+                };
+                let cuts = points.iter().zip(next).filter(|&edge| is_right(edge));
+                (cuts.count() % 2 == 1).then_some(*color)
+            }
             Self::Line {
                 from,
                 to,
@@ -207,6 +236,16 @@ impl Draw {
                 inside.then_some(*color)
             }
         }
+    }
+}
+
+fn tinted(image: &Image, (u, v): (f32, f32), tint: Rgba) -> Rgba {
+    let texel = image.get(u as i32, v as i32);
+    Rgba {
+        r: texel.r * tint.r,
+        g: texel.g * tint.g,
+        b: texel.b * tint.b,
+        a: texel.a * tint.a,
     }
 }
 
@@ -300,6 +339,24 @@ impl Canvas {
         for edge in corners[1..].windows(2) {
             self.triangle([corners[0], edge[0], edge[1]], color);
         }
+    }
+
+    /// Многоугольник любой формы, лишь бы край не пересекал сам себя.
+    pub fn blob(&mut self, mut points: Vec<Vec2>, color: Rgba) {
+        for point in &mut points {
+            *point = self.point(*point);
+        }
+        self.list.push(Draw::Blob(points, color));
+    }
+
+    /// Кусок картинки `from`, повёрнутый на место: углы по часовой стрелке от левого верхнего.
+    pub fn turned(&mut self, image: &Rc<Image>, corners: [Vec2; 4], from: Rect, tint: Rgba) {
+        self.list.push(Draw::Turned {
+            image: image.clone(),
+            corners: corners.map(|corner| self.point(corner)),
+            from,
+            tint,
+        });
     }
 
     /// Ореол света в рамке.

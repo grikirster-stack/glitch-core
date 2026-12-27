@@ -37,6 +37,7 @@ impl Scene {
         self.now = Default::default();
         self.paper = None;
         self.sparks = Sparks::new(0);
+        self.atoms = Default::default();
         self.petals.clear();
         self.squirrels.clear();
         self.fireworks = Fireworks::new(0);

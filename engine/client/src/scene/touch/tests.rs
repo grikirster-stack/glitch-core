@@ -635,11 +635,44 @@ fn the_bell_icon_rings_with_an_apple_but_leaves_the_space_for_a_block() {
     assert!(plate(&scene).contains("позвонить"));
     tap(&mut scene, key);
     live(&mut scene, 0.12);
-    assert_eq!(scene.sights.neighbour.rings, 1);
+    assert_eq!(scene.world.neighbour.rings, 1);
     assert_eq!(scene.world.bag.slots[slot], apples);
     scene.world.bag.slots[slot] = Stack::new(Item::STONE, 1);
     assert!(scene.use_thing(key).is_none());
     tap(&mut scene, (x, y));
     live(&mut scene, 0.12);
-    assert_eq!(scene.sights.neighbour.rings, 2);
+    assert_eq!(scene.world.neighbour.rings, 2);
+}
+
+#[test]
+fn the_neighbour_asks_on_a_tap_and_accepts_one_apple_on_the_action_button() {
+    use mur_glitch_core::yard;
+    let mut scene = phone();
+    let seat = yard::home(scene.world.land.camp);
+    let at = scene.world.neighbour.pos;
+    scene.world.hero.teleport(at.offset(-16., 0.));
+    scene.camera = scene.aim();
+    scene.world.purse.fish = Some(0);
+    scene.world.bag.slots[2] = Stack::new(Item::APPLE, 2);
+    live(&mut scene, 0.3);
+    assert_eq!(scene.sights.marker, "!");
+    assert!(plate(&scene).contains(yard::NAME));
+    let point = over(&scene, seat);
+    tap(&mut scene, point);
+    live(&mut scene, 0.35);
+    assert_eq!(scene.sights.marker, "?");
+    assert_eq!(scene.world.neighbour_state(), 1);
+    assert_eq!(scene.world.bag.count_of(Item::APPLE), 2);
+    assert_eq!(scene.world.purse.fish, Some(0));
+    press(&mut scene, Key::Use);
+    live(&mut scene, 0.35);
+    assert_eq!(scene.sights.marker, "");
+    assert_eq!(scene.world.neighbour_state(), 2);
+    assert_eq!(scene.world.bag.count_of(Item::APPLE), 1);
+    assert_eq!(scene.world.purse.fish, Some(3));
+    tap(&mut scene, point);
+    live(&mut scene, 0.15);
+    assert!(scene.world.neighbour.say.starts_with("Ням!"));
+    assert_eq!(scene.world.bag.count_of(Item::APPLE), 1);
+    assert_eq!(scene.world.purse.fish, Some(3));
 }

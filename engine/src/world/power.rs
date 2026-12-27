@@ -226,7 +226,7 @@ impl Work {
             Kind::Pail => Self::Pail(Pail::read(saved)),
             Kind::Mail => Self::Mail(Pad::read(saved)),
             Kind::Statue => Self::Statue(super::Statue::read(saved)),
-            Kind::Dynamite => Self::Charge(super::Charge::read(saved)),
+            Kind::Dynamite | Kind::AtomBomb => Self::Charge(super::Charge::read(kind, saved)),
             _ => Self::Idle,
         }
     }
@@ -486,9 +486,8 @@ impl GameWorld {
                 }
                 Work::Charge(_) => {
                     self.buildings[i].work_time += STEP;
-                    if self.run_charge(i, &mut turns) {
-                        continue;
-                    }
+                    i = self.run_charge(i, &mut turns);
+                    continue;
                 }
                 // Металл остывает, а счётчик работы станка при этом стоит.
                 Work::Statue(_) => {

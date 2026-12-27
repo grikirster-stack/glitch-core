@@ -1,12 +1,12 @@
 //! Взрыв под редактором — шаг отмены (`MapEditor.note_blast`, `_swap_blast`): карту строят часами, поэтому
-//! «Отменить» возвращает породу, воду и сам заряд с погашенным фитилём.
+//! «Отменить» возвращает породу, воду, поваленные деревья, небо и сам заряд с погашенным фитилём.
 use super::{cell, index, plants::Garden, relay, Change, History, Layer, Step};
 use crate::{
     catalog::Tile,
     godot::Variant,
     math::Vec2,
     terrain::{HEIGHT, WIDTH},
-    world::{GameWorld, Omen, STEP},
+    world::{blast_depth, GameWorld, Omen, STEP},
     worldgen::{Area, Cell},
 };
 use alloc::{boxed::Box, collections::BTreeMap, vec, vec::Vec};
@@ -40,6 +40,8 @@ struct Map {
     water: Vec<u8>,
     lava: Vec<u8>,
     alive: Vec<bool>,
+    /// С какой строки в каждом столбце начинается задняя стена.
+    walls: [u8; WIDTH],
 }
 
 impl Map {
@@ -49,6 +51,7 @@ impl Map {
             water: world.cells.water().to_vec(),
             lava: world.cells.lava().to_vec(),
             alive: world.plants.iter().map(|plant| plant.alive).collect(),
+            walls: world.walls,
         }
     }
 
@@ -78,12 +81,12 @@ fn cold(world: &GameWorld, i: usize) -> Cold {
 
 /// Где взрыв с таким кругом мог изменить карту.
 fn reach(Cell { x, y }: Cell, radius: i32) -> Area {
-    let (side, up) = (radius + MARGIN, radius + ABOVE);
+    let (side, depth) = (radius + MARGIN, blast_depth(radius));
     Area {
         x: x - side,
-        y: y - up,
+        y: y - depth - ABOVE,
         w: side * 2 + 1,
-        h: up + side + 1,
+        h: depth * 2 + ABOVE + MARGIN + 1,
     }
 }
 
@@ -102,6 +105,9 @@ impl History {
             .charges()
             .map(|i| (world.buildings[i].cell, cold(world, i)))
             .collect();
+        let alive = world.plants.iter().enumerate();
+        let alive = alive.filter(|(_, plant)| plant.alive);
+        let fruit: Vec<_> = alive.map(|(i, plant)| (i, plant.fruit)).collect();
         world.step_editing(center);
         let areas: Vec<_> = world
             .omens
@@ -113,6 +119,9 @@ impl History {
             .collect();
         if areas.is_empty() {
             return false;
+        }
+        for (i, fruit) in fruit {
+            self.garden.remember(i, fruit);
         }
         let is_fresh = |step: &Step| {
             let last = step.blast.as_ref().map(|blast| blast.at);
@@ -208,6 +217,7 @@ impl Blast {
                 garden.set_alive(world, i, alive);
             }
         }
+        world.walls = self.map.walls;
         self.map = now;
         // Следующий взрыв — уже новый шаг.
         self.at = f64::NEG_INFINITY;

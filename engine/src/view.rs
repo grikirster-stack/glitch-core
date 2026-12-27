@@ -38,6 +38,23 @@ fn row(surface: &[u8; WIDTH], x: usize, share: f64, shift: u32) -> i32 {
     top + (span * share) as i32 + jitter as i32 - 1
 }
 
+/// С каких сторон блок, стоящий в этой клетке, виден.
+pub(crate) fn open_sides(cells: &Cells, tile: u8, x: i32, y: i32) -> u8 {
+    let open = |dx: i32, dy: i32| {
+        let beside = cells.tile(x + dx, y + dy);
+        match (tile, beside) {
+            // Листва и гирлянда — одна крона. Фонарику вне кроны открыты все стороны.
+            (id::GARLAND, _) => !matches!(beside, id::FOLIAGE | id::GARLAND),
+            (id::FOLIAGE, id::GARLAND) => false,
+            _ => beside != tile && !cells.solid(beside),
+        }
+    };
+    [(0, -1, TOP), (1, 0, RIGHT), (0, 1, BOTTOM), (-1, 0, LEFT)]
+        .into_iter()
+        .filter(|&(dx, dy, _)| open(dx, dy))
+        .fold(0, |mask, (_, _, side)| mask | side)
+}
+
 impl View {
     pub fn new(biome: Biome, surface: &[u8; WIDTH], cells: &Cells) -> Self {
         let ground = match biome {
@@ -126,23 +143,15 @@ impl View {
         if tile == 0 {
             return NONE;
         }
-        let (column, line) = (x as i32, y as i32);
-        let open = |dx: i32, dy: i32| {
-            let beside = cells.tile(column + dx, line + dy);
-            match (tile, beside) {
-                // Листва и гирлянда — одна крона. Фонарику вне кроны открыты все стороны.
-                (id::GARLAND, _) => !matches!(beside, id::FOLIAGE | id::GARLAND),
-                (id::FOLIAGE, id::GARLAND) => false,
-                _ => beside != tile && !cells.solid(beside),
-            }
-        };
-        let mask = [(0, -1, TOP), (1, 0, RIGHT), (0, 1, BOTTOM), (-1, 0, LEFT)]
-            .into_iter()
-            .filter(|&(dx, dy, _)| open(dx, dy))
-            .fold(0, |mask, (_, _, side)| mask | side);
+        let sides = open_sides(cells, tile, x as i32, y as i32);
+        self.block(atlas, tile, sides, x, y)
+    }
+
+    /// Картинка блока, который лежал в этой клетке с такими открытыми сторонами.
+    pub fn block(&self, atlas: &Atlas, tile: u8, sides: u8, x: usize, y: usize) -> u16 {
         let hash = (x as i64 * 374_761_393 + y as i64 * 668_265_263) >> 15;
         let texture = hash as usize & (TEXTURES - 1);
-        atlas.slot(tile, variant(self.ground_at(x, y), texture, mask))
+        atlas.slot(tile, variant(self.ground_at(x, y), texture, sides))
     }
 
     /// Какая порода на этой глубине: поверхности, средних пещер или у лавы.

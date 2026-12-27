@@ -8,8 +8,8 @@ use mur_glitch_core::{
     godot::Variant,
     math::Vec2,
     skills::Skills,
-    terrain::Biome,
-    world::{GameWorld, Player, Reply, STEP},
+    terrain::{Biome, WIDTH},
+    world::{GameWorld, Plant, Player, Reply, STEP},
     worldgen::Cell,
 };
 
@@ -64,12 +64,15 @@ struct Map {
     tiles: Vec<u8>,
     water: Vec<u8>,
     charges: Vec<(Cell, bool)>,
+    walls: [u8; WIDTH],
+    plants: Vec<(bool, u8)>,
 }
 
-/// Порода, вода и заряды: где стоят и горят ли.
+/// Порода, вода, небо, растения с плодами и заряды: где стоят и горят ли.
 fn map(world: &GameWorld) -> Map {
     let charges = world.buildings.iter().enumerate();
-    let charges = charges.filter(|(_, building)| building.kind == Machine::Dynamite);
+    let is_charge = |kind| matches!(kind, Machine::Dynamite | Machine::AtomBomb);
+    let charges = charges.filter(|(_, building)| is_charge(building.kind));
     let mut charges: Vec<_> = charges
         .map(|(i, building)| (building.cell, world.is_fused(i)))
         .collect();
@@ -78,6 +81,8 @@ fn map(world: &GameWorld) -> Map {
         tiles: world.cells.tiles().to_vec(),
         water: world.cells.water().to_vec(),
         charges,
+        walls: world.walls,
+        plants: world.plants.iter().map(|p| (p.alive, p.fruit)).collect(),
     }
 }
 
@@ -86,6 +91,8 @@ fn check(world: &GameWorld, map_before: &Map, when: &str) {
     let now = map(world);
     let differs = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(a, b)| a != b).count();
     assert_eq!(now.charges, map_before.charges, "{when}, заряды");
+    assert_eq!(now.plants, map_before.plants, "{when}, растения");
+    assert_eq!(differs(&now.walls, &map_before.walls), 0, "{when}, небо");
     assert_eq!(differs(&now.tiles, &map_before.tiles), 0, "{when}, порода");
     assert_eq!(differs(&now.water, &map_before.water), 0, "{when}, вода");
 }
@@ -119,6 +126,37 @@ fn undo_brings_back_the_rock_the_water_and_a_cold_charge() {
     assert!(history.undo(&mut world) && history.undo(&mut world));
     assert!(world.building_at(at(0, 3)).is_none());
     assert_eq!((history.undo_len(), history.redo_len()), (0, 2));
+}
+
+/// Бомба валит деревья и открывает небо над воронкой. Отмена возвращает и то и другое, с плодами.
+#[test]
+fn undo_brings_back_the_trees_and_the_sky_over_a_crater() {
+    let (mut world, _, mut history) = island();
+    let has_fruit = |plant: &&Plant| plant.alive && plant.fruit > 0 && plant.ground.x > 200;
+    let tree = world.plants.iter().find(has_fruit).unwrap().ground;
+    let x = tree.x + 5;
+    let bomb = Cell {
+        x,
+        y: i32::from(world.land.surface[x as usize]) - 1,
+    };
+    world.set_tile(bomb.x, bomb.y, Tile::AIR.0);
+    world.build(Machine::AtomBomb, bomb).unwrap();
+    live(&mut world, &mut history, 0.5);
+    let before = map(&world);
+    light(&mut world, bomb);
+    while world.building_at(bomb).is_some() {
+        live(&mut world, &mut history, 0.02);
+    }
+    let after = map(&world);
+    let fell = before.plants.iter().zip(&after.plants);
+    assert!(fell.filter(|(before, after)| before.0 && !after.0).count() > 0);
+    assert!(before.walls != after.walls, "небо открылось");
+    for _ in 0..2 {
+        assert!(history.undo(&mut world));
+        check(&world, &before, "отмена");
+        assert!(history.redo(&mut world));
+        check(&world, &after, "повтор");
+    }
 }
 
 #[test]

@@ -87,7 +87,7 @@ fn main() {
                     sparks.bolt(from, to, recording.color());
                 }
                 4 => sparks.breathe(cell(&mut recording)),
-                5 => sparks.blast(point(&mut recording), recording.f32().into()),
+                5 => sparks.blast(point(&mut recording), recording.f32().into(), false),
                 6 => {
                     let (at, color) = (point(&mut recording), recording.color());
                     sparks.burst(at, color, point(&mut recording));
