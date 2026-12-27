@@ -3,6 +3,7 @@
 //! Размер окна и все события указателя задаются в одних экранных координатах.
 
 pub mod palette;
+pub mod sketches;
 
 use crate::{
     body::{cell_of, TILE},
