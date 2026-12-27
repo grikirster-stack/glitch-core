@@ -1,5 +1,7 @@
 //! Прогулка котиком и возврат в редактор карты (MapEditor, Player.set_editing).
-use super::{cell, index, inside, point, Building, Cell, GameWorld, Input};
+use super::{
+    cell, index, inside, point, Barren, Building, Cell, GameWorld, Input, Plant, PlantKind, GROWN,
+};
 use crate::{
     body::{cell_of, center, Walker, TILE},
     catalog::{Machine, Slope},
@@ -13,6 +15,36 @@ use crate::{
 const GHOST_Y: f64 = -480.;
 
 impl GameWorld {
+    /// MapEditor.plant. Проверяем место для семечка до замены вида
+    /// по биому. На карте сразу стоит взрослое растение с плодами.
+    pub(crate) fn paint_plant(
+        &mut self,
+        c: Cell,
+        kind: PlantKind,
+        signed: bool,
+    ) -> Result<usize, Barren> {
+        self.can_sow(kind, c)?;
+        let mut plant = Plant::new(kind.native(self.land.biome), Cell { y: c.y + 1, ..c });
+        plant.born = GROWN;
+        if signed && plant.kind.takes_dna() {
+            plant.dna = self.sower.dna;
+            plant.by.clone_from(&self.sower.nick);
+        }
+        let index = self.plants.len();
+        self.plants.push(plant);
+        Ok(index)
+    }
+
+    /// В таблице MapEditor._plant_at за обеими клетками ствола закреплён
+    /// последний номер даже после отмены повторной посадки на том же месте.
+    pub(crate) fn editor_trunk(&self, c: Cell) -> Option<usize> {
+        let i = self.plants.iter().rposition(|p| {
+            let (x, y) = p.stands();
+            x == c.x && matches!(y - c.y, 1 | 2)
+        })?;
+        self.plants[i].alive.then_some(i)
+    }
+
     /// Как MapEditor._remove_machine. Сундук уходит с вещами, без
     /// добычи и тревоги. Остальные постройки требуют своих правил сноса.
     pub(crate) fn erase_furniture(&mut self, i: usize) -> Result<Variant, &'static str> {

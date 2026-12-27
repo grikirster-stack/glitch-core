@@ -1512,6 +1512,15 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 [Тесты лагеря](tests/workshop_camp.rs) проверяют также маркер цели,
 замок и повторное открытие карты без лагерного сундука.
 
+Кисть семян ставит по одному взрослому растению на клетку линии.
+Место проверяем до замены вида по биому. [История плодоношения](src/editor/stroke/plants.rs)
+помнит остаток урожая при каждом стирании. Команда
+`python3 -B tools/engine_check.py editor_plants` повторяет
+[посадки в Godot](../tools/editor_plants_reference.gd) и [сравнивает](examples/verify_editor_plants.rs)
+растения, плоды, ДНК, подписи, объяснения отказов и историю мазков.
+[Тесты](tests/workshop_plants.rs) проверяют также сохранение, пробу карты
+и защиту опор лиан.
+
 [Альбом мастерской](src/editor/sketches.rs) читает байты `sketches.cfg` через
 `Album::read`. При ошибке чтения самого ConfigFile он возвращает `None`,
 чтобы клиент мог проверить `sketches.cfg.tmp`. При ошибке одного наброска он

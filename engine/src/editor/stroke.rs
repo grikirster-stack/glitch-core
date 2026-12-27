@@ -1,6 +1,7 @@
 //! Мазки и старт на карте (MapEditor, ADR-011). История принадлежит
 //! одному сеансу редактирования мира и в сохранение не попадает.
 mod geometry;
+mod plants;
 
 use super::palette::{Brush, Tools};
 use crate::{
@@ -28,6 +29,7 @@ pub struct History {
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     fragments: Vec<(Cell, Machine)>,
+    garden: plants::Garden,
     pub strokes: u64,
     pub painted: u64,
     pub erased: u64,
@@ -51,6 +53,8 @@ struct Step {
     backs: Vec<Change<u8>>,
     terminals: Vec<Terminal>,
     removed: Vec<Removed>,
+    planted: Vec<usize>,
+    uprooted: Vec<usize>,
     start: Option<(Option<Cell>, Option<Cell>)>,
 }
 
@@ -126,17 +130,18 @@ impl History {
         let before = self.active.step.removed.len();
         let prev = self.active.last.replace(at);
         let denied = self.active.denied;
+        let seed = tools.brush().and_then(Brush::seed_kind);
         let mut visit = |c| {
             let square = geometry::square(c, tools.size());
             if erase {
                 for p in square {
-                    if self.active.erase(world, p) {
+                    if self.active.erase(world, p, &mut self.garden) {
                         self.erased += 1;
                     }
                 }
             } else {
-                match tools.brush() {
-                    Some(Brush::Start) => {
+                match (tools.brush(), seed) {
+                    (Some(Brush::Start), _) => {
                         if fresh {
                             if !world.start_fits(c) {
                                 self.active.deny("Старт ставят туда, где котик может стоять: в свободную клетку над полом.");
@@ -146,14 +151,30 @@ impl History {
                             }
                         }
                     }
-                    Some(Brush::Tile(tile)) => {
+                    (Some(Brush::Tile(tile)), _) => {
                         for p in square {
                             if self.active.paint(world, p, tile) {
                                 self.painted += 1;
                             }
                         }
                     }
-                    Some(b) if b.sheath(&world.catalog) != 0 => {
+                    (Some(b), Some(kind)) => {
+                        if world.building_at(c).is_none() {
+                            let signed = matches!(b, Brush::SeedDna(_));
+                            match world.paint_plant(c, kind, signed) {
+                                Ok(i) => {
+                                    self.active.step.planted.push(i);
+                                    self.painted += 1;
+                                    if fresh && signed && world.sower.dna == 0 {
+                                        self.garden.hint();
+                                    }
+                                }
+                                Err(why) if fresh => self.active.deny(plants::denial(why)),
+                                Err(_) => (),
+                            }
+                        }
+                    }
+                    (Some(b), _) if b.sheath(&world.catalog) != 0 => {
                         let code = b.sheath(&world.catalog);
                         for p in square {
                             if self.active.sheath(world, p, code) {
@@ -161,8 +182,8 @@ impl History {
                             }
                         }
                     }
-                    None => self.active.deny("Кисть пуста: выбери блок в палитре."),
-                    Some(_) => self.active.deny("Эту кисть ещё не перенесли."),
+                    (None, _) => self.active.deny("Кисть пуста: выбери блок в палитре."),
+                    (Some(_), _) => self.active.deny("Эту кисть ещё не перенесли."),
                 }
             }
         };
@@ -202,7 +223,7 @@ impl History {
         self.fragments.clear();
         if world.is_workshop() {
             if let Some(mut step) = self.seal(world) {
-                step.apply(world, true);
+                step.apply(world, true, &mut self.garden);
             }
         }
     }
@@ -226,7 +247,7 @@ impl History {
             self.undo.push_back(step);
             return false;
         }
-        step.apply(world, true);
+        step.apply(world, true, &mut self.garden);
         self.redo.push(step);
         true
     }
@@ -240,7 +261,7 @@ impl History {
         let Some(mut step) = self.redo.pop() else {
             return false;
         };
-        step.apply(world, false);
+        step.apply(world, false, &mut self.garden);
         for b in &step.removed {
             if b.saved.is_some() {
                 self.fragments.push((b.cell, b.kind));
@@ -258,6 +279,8 @@ impl History {
             || !step.backs.is_empty()
             || !step.terminals.is_empty()
             || !step.removed.is_empty()
+            || !step.planted.is_empty()
+            || !step.uprooted.is_empty()
             || step.start.is_some()
     }
 
@@ -357,7 +380,7 @@ impl Draft {
         true
     }
 
-    fn erase(&mut self, world: &mut GameWorld, c: Cell) -> bool {
+    fn erase(&mut self, world: &mut GameWorld, c: Cell, garden: &mut plants::Garden) -> bool {
         if !self.seen.insert(index(c)) {
             return false;
         }
@@ -399,14 +422,25 @@ impl Draft {
             self.note(index(c), old);
             world.cells.set_water(x, y, 0);
             true
-        } else {
+        } else if world.backs[index(c) as usize] != 0 {
             self.sheath(world, c, 0)
+        } else if let Some(i) = world.editor_trunk(c) {
+            let p = &world.plants[i];
+            if p.anchor || p.kind.is_fixed() {
+                self.deny(plants::protected(p.kind, world.land.biome));
+                return false;
+            }
+            garden.set_alive(world, i, false);
+            self.step.uprooted.push(i);
+            true
+        } else {
+            false
         }
     }
 }
 
 impl Step {
-    fn apply(&mut self, world: &mut GameWorld, undo: bool) {
+    fn apply(&mut self, world: &mut GameWorld, undo: bool, garden: &mut plants::Garden) {
         if !undo {
             // С момента отмены игрок мог переложить вещи из сундука.
             // Следующая отмена вернёт именно то, что лежало при повторе.
@@ -454,6 +488,12 @@ impl Step {
                     world.restore_furniture(saved, entry.camp);
                 }
             }
+        }
+        for &i in &self.planted {
+            garden.set_alive(world, i, !undo);
+        }
+        for &i in &self.uprooted {
+            garden.set_alive(world, i, undo);
         }
         for &terminal in &self.terminals {
             world.land.terminals.retain(|t| t.cell != terminal.cell);
