@@ -213,15 +213,24 @@ impl GameWorld {
         }
     }
 
-    /// Выпить зелье из лапы.
+    /// Выпить зелье из лапы. Пингвин на снегу тут же ложится на пузо, а кто им быть перестал — встаёт.
     pub(super) fn drink(&mut self, form: Form) {
         if self.hero.is_bird() {
             return;
         }
         if self.hero.shape.body.is_some() {
             self.blend(form);
-            return;
+        } else {
+            self.brew_up(form);
         }
+        let mut hero = self.hero;
+        let gear = hero.rides_on(self.bag.selected_stack().item.ski_gear());
+        hero.gear = hero.mount(&self.space(), gear);
+        self.hero = hero;
+    }
+
+    /// Котик становится зверем.
+    fn brew_up(&mut self, form: Form) {
         self.spend_placed();
         self.turn_beast(form, POTION_TIME);
         let (sound, volume, pitch) = match form {

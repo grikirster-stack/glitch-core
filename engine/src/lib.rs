@@ -45,6 +45,7 @@ pub mod world;
 
 // Картинка.
 pub mod art;
+pub mod beast;
 pub mod bird;
 pub mod cabin;
 pub mod canvas;

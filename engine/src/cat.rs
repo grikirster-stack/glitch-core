@@ -18,7 +18,7 @@ const FEET: f32 = 11.;
 
 const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
 const EYE: Rgba = Rgba::opaque(0x141018);
-const PINK: Rgba = Rgba::opaque(0xFFAEC9);
+pub(crate) const PINK: Rgba = Rgba::opaque(0xFFAEC9);
 const BELL: Rgba = Rgba::opaque(0xE3B341);
 const HURT: Rgba = Rgba::rgb(1.0, 0.74, 0.64);
 const HURT_LINE: Rgba = Rgba::rgb(1.0, 0.35, 0.32);
