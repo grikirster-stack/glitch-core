@@ -327,7 +327,13 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     WM_MBUTTONUP => MIDDLE,
                     _ => SECOND,
                 };
-                client.app.pointer(id, 0, 0, false);
+                let x = msg.param as i16 as i32;
+                let y = (msg.param >> 16) as i16 as i32;
+                if let Some((x, y)) = view(&client_size(msg.window)).point(x, y) {
+                    client.app.pointer(id, x, y, false);
+                } else {
+                    client.app.cancel_pointer(id);
+                }
                 if msg.key & 0x13 == 0 {
                     ReleaseCapture();
                 }
@@ -343,9 +349,9 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 client.app.wheel(f64::from((msg.key >> 16) as i16) / 120.);
             }
             CAPTURE_LOST if GetCapture() != window => {
-                client.app.pointer(0, 0, 0, false);
-                client.app.pointer(SECOND, 0, 0, false);
-                client.app.pointer(MIDDLE, 0, 0, false);
+                for id in [0, SECOND, MIDDLE] {
+                    client.app.cancel_pointer(id);
+                }
             }
             _ => {
                 DispatchMessageW(&msg);
