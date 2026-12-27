@@ -20,13 +20,13 @@ fn ten(item: Item) -> Option<u32> {
         Item::LOG | Item::SPORE_FIBER => 6,
         Item::FLOWER | Item::SEED_BUSH => 7,
         Item::COAL
-        | Item::COPPER_ORE
         | Item::GLASS
         | Item::APPLE
         | Item::CHERRY
         | Item::COCONUT
         | Item::SEED_SPRUCE
         | Item::MUSHROOM => 8,
+        Item::COPPER_ORE => 9,
         Item::IRON_ORE => 12,
         Item::CRYSTAL => 18,
         Item::COPPER_INGOT => 20,
