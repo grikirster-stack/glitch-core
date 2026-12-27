@@ -1,6 +1,9 @@
-//! Свободная камера мастерской (scripts/world/map_editor.gd, ADR-011).
+//! Редактор мастерской (scripts/world/map_editor.gd, ADR-011).
 //! Центр и якоря — координаты Vector2, масштаб и время — числа GDScript.
 //! Размер окна и все события указателя задаются в одних экранных координатах.
+
+pub mod palette;
+pub mod sketches;
 
 use crate::{
     body::{cell_of, TILE},

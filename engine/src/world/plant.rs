@@ -129,6 +129,11 @@ const BREEDS: [Breed; 11] = [
 ];
 
 impl PlantKind {
+    /// Имя вида в файле мира и в альбоме мастерской.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        BREEDS.iter().find(|b| b.name == name).map(|b| b.kind)
+    }
+
     pub fn breed(self) -> &'static Breed {
         &BREEDS[self as usize]
     }
@@ -341,10 +346,8 @@ fn restore(plants: &mut Vec<Plant>, specs: &[Variant], fruit: &[Variant]) -> Vec
         let Some([name, x, y, born, alive, rest @ ..]) = spec.as_array() else {
             continue;
         };
-        let breed = BREEDS
-            .iter()
-            .find(|breed| name.as_str() == Some(breed.name));
-        let (Some(&Breed { kind, .. }), Some(ground)) = (breed, place(x, y)) else {
+        let kind = name.as_str().and_then(PlantKind::from_name);
+        let (Some(kind), Some(ground)) = (kind, place(x, y)) else {
             continue;
         };
         // Номер сходится, пока в генераторе те же растения. Иначе ищем по виду и клетке.
