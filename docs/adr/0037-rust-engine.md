@@ -178,7 +178,6 @@ Rust позволяет явно управлять размещением и в
 | Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
 | Большой червь, свои черви и их рейсы | `entities/giant_worm`, `machines/worm_*`, `world/worm_*` | 2 918 |
-| Атомная бомба | `world/blast`, `machines/atom_bomb` | 2 350 |
 | Большой Мур, странные котики, котята и козы | `entities/giant_cat`, `strange_folk`, `kitten`, `mountain_goats` | 2 337 |
 | Мячик, ворота и кольцо | `entities/toy_ball`, `entities/ball_chaser`, `machines/toy_*` | 1 697 |
 | Окно светового экрана, картинки на экране | `ui/screen_panel`, `machines/light_screen` | 1 105 |

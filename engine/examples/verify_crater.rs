@@ -31,7 +31,7 @@ fn main() {
     let (mut spent, mut longest) = (Duration::ZERO, Duration::ZERO);
     let mut sum = [0_i64; 19];
     let atlas = Atlas::new(&[Style::default(); 8]);
-    let (mut shores, mut rocks) = (0, 0);
+    let (mut shores, mut rocks, mut eruptions) = (0, 0, 0);
     for (number, case) in worlds.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -59,7 +59,9 @@ fn main() {
             (spent, longest) = (spent + took, longest.max(took));
             blasts += 1;
             // В шаге мира гору будит он сам, а здесь взрыв прошёл между шагами.
+            let slept = world.eruption.key == 0;
             world.volcano_blast(at, radius, true);
+            eruptions += i32::from(slept && world.eruption.key != 0);
             let Some(Variant::PackedInt32Array(godot)) = blast.get("tally") else {
                 panic!("нет чисел взрыва");
             };
@@ -114,6 +116,7 @@ fn main() {
         spent / blasts
     );
     println!("Числа взрывов вместе: {sum:?}, точек кромки {shores}, летящих блоков {rocks}");
+    println!("Разбуженных вулканов {eruptions}");
 }
 
 /// То же, что `_scenery` в инструменте. Картинки блоков сверяем по местам в атласе.
@@ -186,7 +189,14 @@ fn ground(world: &GameWorld) -> Vec<(&'static str, Variant)> {
             "tiles" | "fluid" | "lava" | "explored" | "walls" | "buildings" | "plants" | "loot"
         )
     });
+    let volcano = &world.eruption;
+    let volcano = [
+        f64::from(volcano.key),
+        volcano.age,
+        f64::from(volcano.phase as u8),
+    ];
     parts.extend([
+        ("volcano", Variant::PackedFloat64Array(volcano.to_vec())),
         ("graves", graves(world)),
         ("waters", waters(world)),
         ("critters", critters(world)),

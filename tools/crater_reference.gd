@@ -36,6 +36,8 @@ func _run() -> void:
 		_live(SEEDS[(i + i / biomes.size() * 2) % SEEDS.size()], biomes[i % biomes.size()], -1)
 		_world.graves.clear()
 		var spots := [_meadow(), _cave(), _beside(IDs.T.WATER), _beside(IDs.T.LAVA)]
+		if is_instance_valid(_world.volcano):
+			spots[1] = _world.world_to_cell(_world.volcano.rim_at())   # на кромке кратера: взрыв будит вулкан
 		for spot: Vector2i in spots:
 			_settle(spot)
 		var file: PackedByteArray = _save.encode(_save.gather())
@@ -200,4 +202,13 @@ func _ground() -> Dictionary:
 		"loot": _things(),
 		"waters": _all_waters(),
 		"critters": _all_critters(),
+		"volcano": _eruption(),
 	}
+
+
+## Разбудил ли взрыв вулкан: номер извержения, его время и фаза.
+func _eruption() -> PackedFloat64Array:
+	var volcano: Node = _world.volcano
+	if not is_instance_valid(volcano):
+		return PackedFloat64Array([0.0, 0.0, 0.0])
+	return PackedFloat64Array([volcano.key, volcano.age, volcano.phase])
