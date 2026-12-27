@@ -35,6 +35,8 @@ var world_file: String = ""
 var often: bool = false
 ## Клиент чужого мира (сценарий mp_monkey): вещи, время, двор и место котика раздаёт хост.
 var online: bool = false
+## Что проба обещает в конце; наследник (monkey_story) дописывает своё.
+var labels: Array = ["пауза без окна", "окно закрывается", "котик на месте", "котик идёт", "рюкзак цел", "сохранение цело"]
 
 
 func run() -> void:
@@ -67,6 +69,7 @@ func run() -> void:
 	if world_file == "":
 		_yard()
 	Game.mobs_in_scenario = true
+	_prepare()
 	await wait(0.3)
 	for step in steps:
 		var what: String = await _one_step()
@@ -83,7 +86,7 @@ func run() -> void:
 					int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 					int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 	await _can_play()
-	for label in ["пауза без окна", "окно закрывается", "котик на месте", "котик идёт", "рюкзак цел", "сохранение цело"]:
+	for label in labels:
 		ok("за %d шагов: %s" % [steps, label], not bad.has(label), str(bad.get(label, "")))
 	print("  действий по видам: %s" % str(done_kinds))
 	UI.force_canvas = Vector2.ZERO
@@ -91,8 +94,22 @@ func run() -> void:
 	release_keys()
 	clear_input()
 	Save.remove(SLOT)
+	_tidy()
 	randomize()
 	finish()
+
+
+## Своё у наследника (monkey_story): подготовить мир, сделать шаг вместо обычного ("" — обычный), убрать за собой.
+func _prepare() -> void:
+	pass
+
+
+func _own_step() -> String:
+	return ""
+
+
+func _tidy() -> void:
+	pass
 
 
 ## Двор: по одной постройке каждого вида, рядами в стороне от площадки, где котик проверяет ноги.
@@ -134,6 +151,9 @@ func _one_step() -> String:
 		if r < 0.94:
 			return await _tap_key()
 		return await _type_text()
+	var own: String = await _own_step()
+	if own != "":
+		return own
 	if r < 0.22:
 		return await _tap_key()
 	if r < 0.40:
@@ -328,7 +348,8 @@ func _save_and_load() -> String:
 			var lost: Array = []
 			_differs("", whole, Save.gather(), lost)
 			if not lost.is_empty():
-				_mark("сохранение цело", "%d мест, первое %s: было %s, стало %s" % [lost.size(), lost[0][0], lost[0][1], lost[0][2]])
+				_mark("сохранение цело", "%d мест, первое %s: было %s, стало %s; все: %s" % [lost.size(), lost[0][0], lost[0][1],
+						lost[0][2], ", ".join(PackedStringArray(lost.slice(0, 12).map(func(place: Array) -> String: return place[0])))])
 		if loaded and after != before:
 			for key in before:
 				if after.get(key) != before[key]:
@@ -342,7 +363,8 @@ func _save_and_load() -> String:
 
 ## Где два слепка мира (Save.gather) расходятся: [путь, было, стало]. Память лучей (beam_memory) не
 ## сверяем: защёлка прочтёт вход заново на первом такте (за ней следит logic_reload). Табличка
-## рекорда канатки (rt) гаснет по настоящим часам — тоже мимо.
+## рекорда канатки (rt) гаснет по настоящим часам — тоже мимо. Смотритель после загрузки начинает от своего
+## поста: доля пути — мимо; нуль в счёте соседа (chronicle/base) — то же, что нет строки.
 func _differs(path: String, a: Variant, b: Variant, out: Array) -> void:
 	if out.size() >= 60:
 		return
@@ -350,7 +372,9 @@ func _differs(path: String, a: Variant, b: Variant, out: Array) -> void:
 		out.append([path, str(a).left(200), str(b).left(200)])
 	elif a is Dictionary:
 		for k in a:
-			if str(k) == "beam_memory" or (path == "/world/cable" and str(k) == "rt"):
+			if str(k) == "beam_memory" or (path == "/world/cable" and str(k) == "rt") \
+					or (path.ends_with("KeeperPost") and str(k) == "progress") \
+					or (path == "/game/chronicle/base" and int(a[k]) == int(b.get(k, 0))):
 				continue
 			if not b.has(k):
 				out.append(["%s/%s" % [path, k], str(a[k]).left(200), "нет"])
