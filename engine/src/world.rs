@@ -21,6 +21,7 @@ mod editor;
 pub mod explore;
 mod farm;
 mod feather;
+mod finds;
 pub mod fish;
 mod folk;
 mod garden;
@@ -67,6 +68,7 @@ pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, COLORS, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
+pub use finds::{FindLine, FindTone};
 pub use fish::{Critter, Critters, Water, Waters};
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};

@@ -30,7 +30,7 @@ pub(super) struct Stroke {
 impl Editor {
     pub(super) fn end_stroke(&mut self, world: &GameWorld) {
         self.stroke = None;
-        self.history.finish(world);
+        self.dirty |= self.history.finish(world);
     }
 
     fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
@@ -54,6 +54,9 @@ impl Editor {
             self.history
                 .stroke_to(world, &self.panel.tools, Cell { x, y }, stroke.erase, fresh);
         self.fragments(world, sparks);
+        if self.history.take_dna_hint() {
+            return Some("Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК.");
+        }
         match world.start_cell() {
             Some(cell) if Some(cell) != start => {
                 Some("Старт здесь: на этой карте котик начнёт игру отсюда.")
@@ -77,15 +80,18 @@ impl Scene {
             Command::Smaller => tools.step_size(-1),
             Command::Larger => tools.step_size(1),
             Command::Undo => {
-                if !e.history.undo(&mut self.world) {
+                if e.history.undo(&mut self.world) {
+                    e.dirty = true;
+                } else {
                     self.say("Отменять нечего.");
                 }
             }
             Command::Redo => {
-                if !e.history.redo(&mut self.world) {
-                    self.say("Повторять нечего.");
-                } else {
+                if e.history.redo(&mut self.world) {
+                    e.dirty = true;
                     e.fragments(&self.world, &mut self.sparks);
+                } else {
+                    self.say("Повторять нечего.");
                 }
             }
         }
@@ -238,10 +244,20 @@ impl Scene {
         let (x, y) = e.camera.cell_at(at);
         let erase = e.stroke.map_or(tools.tool() == Tool::Eraser, |s| s.erase);
         let flag = !erase && tools.brush() == Some(Brush::Start);
-        let half = if flag { 0 } else { (tools.size() / 2) as i32 };
+        let seed = tools.brush().and_then(Brush::seed_kind);
+        let half = if flag || !erase && seed.is_some() {
+            0
+        } else {
+            (tools.size() / 2) as i32
+        };
         let (left, top) = to(x - half, y - half);
         let (right, bottom) = to(x + half + 1, y + half + 1);
-        let edge = if erase || flag && !self.world.start_fits(Cell { x, y }) {
+        let cell = Cell { x, y };
+        let edge = if erase
+            || flag && !self.world.start_fits(cell)
+            || seed.is_some_and(|kind| {
+                self.world.building_at(cell).is_some() || self.world.can_sow(kind, cell).is_err()
+            }) {
             0xff775c
         } else {
             0xffdb72

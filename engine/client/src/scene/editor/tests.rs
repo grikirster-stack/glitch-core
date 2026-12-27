@@ -3,6 +3,8 @@ use crate::{scene::tests::terrace, Action, App, Device, Screen};
 use mur_glitch_core::{body::TILE, catalog::Tile, terrain, world::Pace};
 use std::path::PathBuf;
 
+mod autosave;
+
 fn toggle(app: &mut App) {
     app.key(Action::Editor, true);
     app.key(Action::Editor, false);
@@ -199,6 +201,43 @@ fn controller_browses_ore_without_zooming_then_switches_quick_slots() {
 fn tile_under(app: &App, x: i32, y: i32) -> Tile {
     let (tx, ty) = camera(app).cell_at(screen((x, y)));
     Tile(app.scene.as_ref().unwrap().world.cells.tile(tx, ty))
+}
+
+#[test]
+fn a_walk_keeps_the_undo_stack_and_apples_picked_from_a_painted_tree() {
+    use mur_glitch_core::{
+        catalog::Item,
+        editor::palette::{Brush, Palette},
+    };
+    let (mut app, dir) = workshop("plants", Device::Keys);
+    let (x, y) = camera(&app).cell_at(screen((320, 150)));
+    let scene = app.scene.as_mut().unwrap();
+    scene.world.set_tile(x, y + 1, Tile::GRASS.0);
+    let n = scene.world.plants.len();
+    let palette = Palette::new(&scene.world.catalog, vec![]);
+    let tools = &mut scene.editor.as_mut().unwrap().panel.tools;
+    tools.pick(&palette, Brush::Item(Item::SEED_APPLE));
+    for down in [true, false] {
+        app.pointer(0, 320, 150, down);
+    }
+    assert_eq!(panel_value(&app, "undo"), 1);
+    toggle(&mut app);
+    assert!(!app.editing());
+    let world = &mut app.scene.as_mut().unwrap().world;
+    assert_eq!(world.plants[n].fruit, 4);
+    world.pick_plant(n);
+    assert_eq!(world.plants[n].fruit, 2);
+    toggle(&mut app);
+    tap(&mut app, "undo");
+    assert!(!app.scene.as_ref().unwrap().world.plants[n].alive);
+    toggle(&mut app);
+    toggle(&mut app);
+    assert_eq!(panel_value(&app, "redo"), 1);
+    tap(&mut app, "redo");
+    let tree = &app.scene.as_ref().unwrap().world.plants[n];
+    assert!(tree.alive);
+    assert_eq!(tree.fruit, 2);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

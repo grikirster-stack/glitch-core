@@ -5,10 +5,12 @@ use crate::{
     art::{pal::id, variant, Atlas},
     canvas::{Canvas, Rect},
     catalog::Rgba,
+    dna,
     math::{sqrt, Vec2},
     pixels::{edge, material, Grid, Image, Sheet},
 };
 use alloc::rc::Rc;
+use core::cell::OnceCell;
 
 const TRUNK: Rgba = Rgba::opaque(0xC8A06A);
 const LEAF: Rgba = Rgba::opaque(0x7CC08A);
@@ -21,7 +23,9 @@ const AREA: Rect = Rect::new(-52., -136., 104., 142.);
 
 pub(super) struct Palm {
     trunk: Rc<Image>,
-    crown: Rc<Image>,
+    leaves: Image,
+    // У пальмы от ДНК зависит только главный цвет нашивки. Ноль — обычная крона.
+    crowns: [OnceCell<Rc<Image>>; 16],
 }
 
 /// Точка ствола на доле высоты `t`, он чуть изогнут вправо.
@@ -31,25 +35,36 @@ fn bend(t: f64) -> Vec2 {
 
 impl Palm {
     pub fn new(atlas: &Atlas) -> Self {
-        let fabric = |tile: u8, tint: Rgba| {
+        let tile = |tile: u8| {
             let slot = atlas.slot(tile, variant(0, 1, 0));
-            material(&Image::from(&atlas.tiles[usize::from(slot)]), tint)
+            Image::from(&atlas.tiles[usize::from(slot)])
         };
         Self {
-            trunk: Rc::new(trunk(fabric(id::TREE, TRUNK))),
-            crown: Rc::new(crown(fabric(id::LEAVES, LEAF))),
+            trunk: Rc::new(trunk(material(&tile(id::TREE), TRUNK))),
+            leaves: tile(id::LEAVES),
+            crowns: Default::default(),
         }
     }
 
     /// Угол картинок от корня, ствол и крона.
-    pub fn parts(&self) -> (Vec2, &Rc<Image>, &Rc<Image>) {
+    pub fn parts(&self, dna: i64) -> (Vec2, &Rc<Image>, &Rc<Image>) {
         let corner = Vec2::new(AREA.x.into(), AREA.y.into());
-        (corner, &self.trunk, &self.crown)
+        let color = (dna & 15) as usize;
+        let image = self.crowns[color].get_or_init(|| {
+            let (leaf, vein) = if color == 0 {
+                (LEAF, VEIN)
+            } else {
+                let tones = dna::leaf(dna);
+                (tones[2], tones[4])
+            };
+            Rc::new(crown(material(&self.leaves, leaf), leaf, vein))
+        });
+        (corner, &self.trunk, image)
     }
 
     pub fn draw(&self, canvas: &mut Canvas, plant: &Plant) {
         shadow(canvas, plant, 40.);
-        let (corner, trunk, crown) = self.parts();
+        let (corner, trunk, crown) = self.parts(plant.dna);
         canvas.picture(trunk, corner, Rgba::WHITE);
         canvas.picture(crown, corner.offset(plant.sway, 0.), Rgba::WHITE);
         let top = Vec2::new(plant.sway, CROWN).offset(bend(1.).x(), 6.);
@@ -91,7 +106,7 @@ fn trunk(fabric: Image) -> Image {
     sheet.image
 }
 
-fn crown(fabric: Image) -> Image {
+fn crown(fabric: Image, leaf: Rgba, vein: Rgba) -> Image {
     let top = Vec2::new(0., CROWN).offset(bend(1.).x(), 0.);
     // Перо: основание, два бока и кончик. Vector2 в игре считает в f32.
     let fronds = [
@@ -125,16 +140,16 @@ fn crown(fabric: Image) -> Image {
     let mut sheet = Sheet::new(AREA);
     for frond in &fronds {
         for (k, &from) in frond.iter().enumerate() {
-            sheet.line(from, frond[(k + 1) % 4], edge(LEAF), 2);
+            sheet.line(from, frond[(k + 1) % 4], edge(leaf), 2);
         }
     }
     sheet.fabric = Some(fabric);
     for frond in &fronds {
-        sheet.polygon(frond, LEAF);
+        sheet.polygon(frond, leaf);
     }
     sheet.fabric = None;
     for frond in &fronds {
-        sheet.line(frond[0], frond[2], VEIN, 1);
+        sheet.line(frond[0], frond[2], vein, 1);
     }
     sheet.image
 }

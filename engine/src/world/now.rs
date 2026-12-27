@@ -366,17 +366,3 @@ fn middle(Cell { x, y }: Cell) -> Vec2 {
 fn apart(a: Cell, b: Cell) -> i32 {
     (a.x - b.x).abs().max((a.y - b.y).abs())
 }
-
-/// «Уголь» — «уголь»: слова встали в середину строки.
-fn lower(words: &str) -> String {
-    let mut letters = words.chars();
-    let first = letters.next().into_iter().flat_map(char::to_lowercase);
-    first.chain(letters).collect()
-}
-
-/// «копай жилы» — «Копай жилы»: слова встали в начало строки.
-fn upper(words: &str) -> String {
-    let mut letters = words.chars();
-    let first = letters.next().into_iter().flat_map(char::to_uppercase);
-    first.chain(letters).collect()
-}

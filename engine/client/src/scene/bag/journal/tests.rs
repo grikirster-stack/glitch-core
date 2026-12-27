@@ -4,6 +4,7 @@ use crate::{scene::tests::terrace, screen::Screen, worlds, Action};
 use mur_glitch_core::{
     catalog::balance::BLUEPRINT_ORDER,
     godot::{ConfigFile, Variant},
+    inventory::Stack,
     profile::Profile,
     world::save::{decode, encode},
 };
@@ -85,6 +86,16 @@ fn check(scene: &Scene) {
         assert!(ink <= wide, "{}", line.words);
         known(&line.words);
     }
+    if let (Shelf::Finds, Some(find)) = (journal.shelf, journal.row) {
+        // Имя и как вещь ставят стоят сбоку от значка.
+        let room = plan.card.2 - scene.find_head() - 8;
+        let name = scene.find_name(Item::collection()[find], room);
+        assert!(name.len() as i32 * plan.line() <= scene.find_head() + 4);
+        for (words, _) in name {
+            assert!(text::width(&words, plan.big) - plan.big <= room, "{words}");
+            known(&words);
+        }
+    }
     let turn = spots.iter().find(|(spot, _)| *spot == Spot::Turn);
     let floor = turn.map_or(y + tall, |(_, area)| area.1);
     let rows = shown.min(lines.len()) as i32;
@@ -121,7 +132,11 @@ fn every_shelf_fits_and_the_frame_walks_all_over_it() {
         for (pages, notes) in [(&[][..], 0), (&few, 2), (&all, 40)] {
             let mut scene = reader(pages, notes, device);
             scene.choose(Action::Journal);
-            for _ in Shelf::ALL {
+            for shelf in Shelf::ALL
+                .into_iter()
+                .filter(|&shelf| shelf != Shelf::Finds)
+            {
+                scene.open_shelf(shelf);
                 check(&scene);
                 reach(&mut scene);
                 for row in 0..scene.journal_rows(journal(&scene)).len() {
@@ -131,17 +146,143 @@ fn every_shelf_fits_and_the_frame_walks_all_over_it() {
                         check(&scene);
                     }
                 }
+            }
+            // LB и RB перебирают полки по кругу.
+            let shelf = journal(&scene).shelf;
+            for _ in Shelf::ALL {
                 scene.turn_section(1);
             }
-            // Полки прошли по кругу.
-            let first = if pages.is_empty() {
-                Shelf::Diary
-            } else {
-                Shelf::Letters
-            };
-            assert_eq!(journal(&scene).shelf, first);
+            assert_eq!(journal(&scene).shelf, shelf);
+            scene.turn_section(1);
+            assert_eq!(journal(&scene).shelf, Shelf::Finds);
         }
     }
+}
+
+/// Котик, который держал в лапах каждую `step`-ю вещь.
+fn finder(step: usize, device: Device) -> Scene {
+    let mut scene = reader(&[], 0, device);
+    for &item in Item::collection().iter().step_by(step) {
+        scene.world.bag.seen.insert(item);
+    }
+    scene.choose(Action::Journal);
+    scene.open_shelf(Shelf::Finds);
+    scene
+}
+
+#[test]
+fn every_find_has_a_card_and_the_frame_walks_over_them_all() {
+    let count = Item::collection().len();
+    for device in [Device::Keys, Device::Touch] {
+        for step in [1, 3] {
+            let mut scene = finder(step, device);
+            let mut seen = vec![0];
+            let mut others = Vec::new();
+            let mut i = 0;
+            while i < seen.len() {
+                scene.choose_find(seen[i]);
+                check(&scene);
+                for way in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+                    scene.choose_find(seen[i]);
+                    scene.point_to_find();
+                    scene.steer(way);
+                    match scene.journal_spot(journal(&scene)).unwrap() {
+                        // Рамка на вещи — и карточка о ней же.
+                        Spot::Row(find) => {
+                            assert_eq!(journal(&scene).row, Some(find));
+                            if !seen.contains(&find) {
+                                seen.push(find);
+                            }
+                        }
+                        other if !others.contains(&other) => others.push(other),
+                        _ => (),
+                    }
+                }
+                i += 1;
+            }
+            assert_eq!(seen.len(), count);
+            let to_shelves = others.iter().any(|spot| matches!(spot, Spot::Shelf(_)));
+            // На мониторе карточки влезают целиком, и листать нечего.
+            let to_turn = others.contains(&Spot::Turn) || device == Device::Keys;
+            assert!(to_shelves && to_turn, "{others:?}");
+        }
+    }
+}
+
+#[test]
+fn finds_open_on_the_thing_in_the_paw_and_hide_what_is_not_known() {
+    let mut scene = finder(3, Device::Keys);
+    let place = |item: Item| Item::collection().iter().position(|&other| other == item);
+    assert_eq!(journal(&scene).row, Some(0), "в лапе пусто");
+    let held = Item::LAMP;
+    scene.world.bag.slots[0] = Stack::new(held, 3);
+    scene.world.bag.seen.insert(held);
+    scene.open_shelf(Shelf::Finds);
+    assert_eq!(journal(&scene).row, place(held));
+    assert_eq!(scene.find_name(held, 300)[0].0, "Фонарь");
+
+    // Не видел — не назовём, а прочитал чертёж — уже можно.
+    let maker = Item::PHAROS;
+    scene.world.bag.seen = [held].into_iter().collect();
+    assert_eq!(scene.find_name(maker, 300)[0].0, LOCKED);
+    let words = |scene: &Scene| scene.journal_leaf(journal(scene), 200)[0].words.clone();
+    scene.choose_find(place(maker).unwrap());
+    assert_eq!(words(&scene), "Ещё не найдено. Подсказка — ниже.");
+    scene.world.team.blueprints.insert(maker);
+    assert_eq!(scene.find_name(maker, 300)[0].0, "Маяк");
+    assert_eq!(words(&scene), maker.note().about);
+    let all = Item::collection().len();
+    let plans = BLUEPRINT_ORDER.len();
+    assert_eq!(
+        scene.journal_count(journal(&scene)),
+        format!("Найдено 1 из {all} · чертежей 1 из {plans}")
+    );
+}
+
+#[test]
+fn a_finger_leafs_through_the_finds_and_a_tap_chooses_one() {
+    let mut scene = finder(1, Device::Touch);
+    let step = scene.shelves().cells.step;
+    let cell = scene.find_cells(journal(&scene))[9].1;
+    let ((left, top), (x, y)) = (scene.shape.stage(), cell.middle());
+    let at = |rows: i32| (left + x, top + y - rows * step);
+    assert_eq!(scene.press_window(at(0), false, false), None);
+    for (rows, first) in [(3, 3), (1, 1), (-2, 0), (2, 4)] {
+        scene.slide_window(at(rows));
+        assert_eq!(journal(&scene).top, first);
+    }
+    scene.release_window();
+    assert_eq!(journal(&scene).row, Some(0), "листали, а не выбирали");
+    click(&mut scene, cell);
+    assert_eq!(journal(&scene).row, Some(4 * 7 + 9));
+
+    // Колесо листает то, над чем стоит мышь.
+    let mut scene = finder(1, Device::Keys);
+    scene.choose_find(
+        Item::collection()
+            .iter()
+            .position(|&item| item == Item::BURNER)
+            .unwrap(),
+    );
+    for (area, moved) in [(scene.find_grid(), (2, 0)), (scene.shelves().card, (2, 0))] {
+        let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
+        scene.pointer = (left + x, top + y);
+        scene.scroll_window(2);
+        let journal = journal(&scene);
+        assert_eq!(
+            (journal.top, journal.first),
+            moved,
+            "карточка горелки влезла целиком"
+        );
+    }
+    scene.scroll_window(99);
+    scene.pointer = (0, 0);
+    let grid = scene.find_grid();
+    let ((left, top), (x, y)) = (scene.shape.stage(), grid.middle());
+    scene.pointer = (left + x, top + y);
+    scene.scroll_window(99);
+    let cells = scene.find_cells(journal(&scene));
+    assert_eq!(cells.last().unwrap().0, Item::collection().len() - 1);
 }
 
 #[test]
