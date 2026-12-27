@@ -9,6 +9,8 @@ pub(super) enum Command {
     Eraser,
     Hand,
     Frame,
+    Flip,
+    Latest,
     Smaller,
     Larger,
     Undo,
@@ -44,13 +46,14 @@ impl Scene {
             let b = width * (col + 1) / count;
             [right - width + a, top + row * height, b - a, height]
         };
+        let sketch = self.editor.as_ref()?.panel.sketch_id().is_some();
         Some([
             (Brush, cell(0, 0, 4)),
             (Eraser, cell(0, 1, 4)),
             (Hand, cell(0, 2, 4)),
             (Frame, cell(0, 3, 4)),
-            (Smaller, cell(1, 0, 4)),
-            (Larger, cell(1, 1, 4)),
+            (if sketch { Flip } else { Smaller }, cell(1, 0, 4)),
+            (if sketch { Latest } else { Larger }, cell(1, 1, 4)),
             (Undo, cell(1, 2, 4)),
             (Redo, cell(1, 3, 4)),
         ])
@@ -77,7 +80,7 @@ impl Scene {
                     | (Eraser, Tool::Eraser)
                     | (Hand, Tool::Hand)
                     | (Frame, Tool::Area)
-            );
+            ) || command == Flip && editor.panel.sketch.flipped;
             let off = match command {
                 Smaller => tools.size() == 1,
                 Larger => tools.size() == 9,
@@ -106,7 +109,7 @@ impl Scene {
     }
 
     pub(super) fn toolbar_summary(&self) -> String {
-        let Some([(_, paint), _, (_, hand), (_, area), _, _, (_, undo), (_, redo)]) =
+        let Some([(_, paint), _, (_, hand), (_, area), (cmd, mirror), _, (_, undo), (_, redo)]) =
             self.toolbar()
         else {
             return String::new();
@@ -117,7 +120,13 @@ impl Scene {
         let (px, py) = center(paint);
         let (ux, uy) = center(undo);
         let (rx, ry) = center(redo);
-        format!("hand_x={hx} hand_y={hy} paint_x={px} paint_y={py} undo_x={ux} undo_y={uy} redo_x={rx} redo_y={ry} area_x={ax} area_y={ay}{}", self.area_summary())
+        let flip = if cmd == Command::Flip {
+            let (fx, fy) = center(mirror);
+            format!(" flip_x={fx} flip_y={fy}")
+        } else {
+            String::new()
+        };
+        format!("hand_x={hx} hand_y={hy} paint_x={px} paint_y={py} undo_x={ux} undo_y={uy} redo_x={rx} redo_y={ry} area_x={ax} area_y={ay}{flip}{}", self.area_summary())
     }
 }
 
@@ -145,6 +154,18 @@ impl Command {
             Frame => (
                 if keys { "G Рамка" } else { "Рамка" },
                 [0xdb, 0x81, 0x00, 0x81, 0x81, 0x00, 0x81, 0xdb],
+            ),
+            Flip => (
+                if keys {
+                    "F Отразить"
+                } else {
+                    "Отразить"
+                },
+                [0x00, 0x04, 0xfe, 0x04, 0x20, 0x7f, 0x20, 0x00],
+            ),
+            Latest => (
+                if keys { "Ctrl V" } else { "Свежий" },
+                [0x78, 0x48, 0x7f, 0x51, 0x71, 0x11, 0x11, 0x1f],
             ),
             Smaller => ("Меньше", [0, 0, 0, 0x7e, 0x7e, 0, 0, 0]),
             Larger => ("Больше", [0, 0x18, 0x18, 0x7e, 0x7e, 0x18, 0x18, 0]),

@@ -1368,6 +1368,11 @@ impl App {
         {
             return false;
         }
+        if down && self.keys[Action::Control as usize] && vk == b'V' {
+            self.play_with(self.home);
+            self.scene.as_mut().unwrap().pick_last_sketch();
+            return true;
+        }
         if down && self.keys[Action::Control as usize] && vk == b'C' {
             self.play_with(self.home);
             self.copy_sketch();
@@ -1392,7 +1397,7 @@ impl App {
                     self.play_with(self.home);
                     self.select(usize::from(vk - b'1'));
                 }
-                b'P' | b'Q' | b'B' | b'X' | b'H' | b'G' | b'R' | b'E' | 0xdb | 0xdd => {
+                b'F' | b'P' | b'Q' | b'B' | b'X' | b'H' | b'G' | b'R' | b'E' | 0xdb | 0xdd => {
                     self.play_with(self.home);
                     self.scene.as_mut().unwrap().panel_key(vk, self.cursor);
                 }
