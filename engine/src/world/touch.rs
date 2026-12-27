@@ -50,6 +50,8 @@ pub enum Deed {
     Visit,
     /// Занять свободный прокат или взять снаряжение.
     Rent,
+    /// Отлить следующую ступень или потереть нос фигуре.
+    Statue,
     /// Забрать волокно с грядки, панели с пресса.
     Collect,
     /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк, припас в печку.
@@ -116,6 +118,7 @@ pub enum Reply {
     /// Вид нужен даже после сбора: гриб с дерева и из грибницы — один предмет.
     Picked(PlantKind, Picked),
     Rental(super::Rental),
+    Statue(usize, super::StatueReply),
     /// Могилка по её номеру в [`GameWorld::graves`]: прочли надпись, положили цветок, цветов
     /// уже не прибавить.
     Epitaph(usize),
@@ -318,6 +321,7 @@ impl GameWorld {
                 _,
             ) => Deed::Open,
             (kind, _) if is_waiting(kind) => Deed::Open,
+            (Kind::Statue, _) => Deed::Statue,
             (Kind::SkiRental, _) => {
                 return (away < crate::catalog::balance::RENT_REACH).then_some(Deed::Rent)
             }
@@ -420,6 +424,7 @@ impl GameWorld {
                     | Deed::Open
                     | Deed::Visit
                     | Deed::Rent
+                    | Deed::Statue
                     | Deed::Collect
                     | Deed::Load
                     | Deed::Use
@@ -547,6 +552,10 @@ impl GameWorld {
             (Deed::Rent, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| Reply::Rental(self.rent(i)));
+            }
+            (Deed::Statue, Some(i)) => {
+                key.used = true;
+                return fresh.then(|| Reply::Statue(i, self.use_statue(i)));
             }
             (Deed::Open, Some(i)) => {
                 key.used = true;

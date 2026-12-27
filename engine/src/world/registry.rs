@@ -118,7 +118,7 @@ impl GameWorld {
                 | Kind::Rod
                 | Kind::Stall
         );
-        let signed = farm || kind == Kind::SkiRental;
+        let signed = farm || matches!(kind, Kind::SkiRental | Kind::Statue);
         let owned = signed
             || matches!(
                 kind,
@@ -130,6 +130,11 @@ impl GameWorld {
         }
         if signed {
             own.push(("owner_nick", self.sower.nick.as_str().into()));
+        }
+        if kind == Kind::Statue {
+            let left = self.hero.position.x() < center((cell.x, cell.y)).x();
+            own.push(("dir", Variant::Int(if left { 2 } else { 0 })));
+            own.push(("look", self.statue_look.into()));
         }
         let record = match kind {
             Kind::RainbowCore => rainbow::record(cell),
@@ -171,7 +176,7 @@ impl GameWorld {
         let rooted = matches!(tile(1), Tile::GRASS | Tile::DIRT | Tile::MOSS);
         let fits = match kind {
             Kind::Goal | Kind::Pylon | Kind::SkiRental => tall(3),
-            Kind::Scoreboard => tall(4),
+            Kind::Scoreboard | Kind::Statue => tall(4),
             Kind::Hoop => tall(4) && self.ring_fits(at, 1),
             // Цветок вырастет выше клетки.
             Kind::LightBud => at.y == 0 || self.is_free(at, (0, -1)),
@@ -265,7 +270,11 @@ impl GameWorld {
             return Err(Denial::NotEmpty);
         } else if building.is_shared() {
             return Err(Denial::Shared);
-        } else if self.is_strangers(i) {
+        } else if self.is_strangers(i)
+            || self
+                .statue(i)
+                .is_some_and(|s| s.owner_uid >= 0 && !s.mine())
+        {
             return Err(Denial::Foreign);
         }
         Ok(item)
@@ -285,6 +294,9 @@ impl GameWorld {
         };
         let count = self.pail(i).map_or(1, |pail| pail.level.into());
         self.loot_pail(i);
+        if item == Item::STATUE {
+            self.melt_statue(i);
+        }
         self.remove(i, false);
         let dropped = !self.hand_over(Stack::new(item, count));
         if !dropped {
@@ -346,7 +358,12 @@ impl GameWorld {
         let building = &self.buildings[i];
         let (kind, cell) = (building.kind, building.cell);
         let green = matches!(&building.work, Work::Pharos(pharos) if pharos.color == GREEN);
-        if amount <= 0.0 || green || is_waiting(kind) || building.is_shared() {
+        if amount <= 0.0
+            || green
+            || is_waiting(kind)
+            || building.is_shared()
+            || self.statue(i).is_some_and(|s| s.level > 0)
+        {
             return false;
         }
         if let Some(pharos) = self.dome_over(cell) {
@@ -433,7 +450,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Dynamite
             | Kind::KeeperPost
             | Kind::RequestBox
-            | Kind::Statue
             | Kind::WormBurrow
     )
 }

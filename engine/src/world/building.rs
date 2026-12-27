@@ -327,6 +327,10 @@ impl Building {
 
     /// Положение из файла.
     pub(super) fn dir(&self) -> u8 {
+        // Постамент нельзя повернуть рукой. Лицом к хозяину он встаёт при установке.
+        if self.kind == Kind::Statue {
+            return if self.record.int("dir", 0) == 2 { 2 } else { 0 };
+        }
         let positions = self.positions().into();
         self.record.int("dir", 0).rem_euclid(positions) as u8
     }

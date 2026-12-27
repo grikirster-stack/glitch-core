@@ -1,6 +1,7 @@
 //! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
 //! котик, лучи и кнопки.
 mod editor;
+mod statue;
 
 use super::{
     crew,
@@ -436,6 +437,17 @@ impl Scene {
         for &i in &built {
             let (cell, at) = place(i);
             sketch.move_to(at);
+            if let Some(statue) = world.statue(i) {
+                if statue.level > 0 {
+                    // Свой свет есть только у фигуры. Плита закрывает край лапок.
+                    done(&sketch, Material::Glowing);
+                    let left = world.beams.placed()[i].dir == 2;
+                    self.draw_statue(&mut sketch, at, statue, left, ambient);
+                    done(&sketch, Material::Lit);
+                }
+                Pen::new(&mut sketch, cell, time).statue(statue.level);
+                continue;
+            }
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
@@ -514,6 +526,15 @@ impl Scene {
         let tile = |x: i32, y: i32| world.cells.tile(x, y);
         glow::glows(&mut sketch, &world.lights, tile, night, frame);
         self.sparks.draw(&mut sketch, world, frame);
+        for &i in &built {
+            if let Some(statue) = world.statue(i).filter(|s| s.flash > 0.) {
+                let (cell, at) = place(i);
+                let left = world.beams.placed()[i].dir == 2;
+                sketch.aside(at, |sketch| {
+                    Pen::new(sketch, cell, time).statue_sparkles(statue.level, left, statue.flash);
+                });
+            }
+        }
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view =
             [(left, top), (right, bottom)].map(|(x, y)| [x.div_euclid(SIZE), y.div_euclid(SIZE)]);

@@ -183,6 +183,8 @@ impl GameWorld {
         }
         if let Some(cell) = source.strip_prefix("pail_").and_then(cell) {
             self.drain_pail(cell, count);
+        } else if let Some(cell) = source.strip_prefix("statue_").and_then(cell) {
+            self.drain_statue(cell, count);
         } else if let Some(Ok(owner)) = source.strip_prefix("mail_").map(str::parse) {
             self.drain_mail(owner, count);
         }

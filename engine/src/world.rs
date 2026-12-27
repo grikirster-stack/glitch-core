@@ -52,6 +52,7 @@ pub mod save;
 mod shops;
 mod ski;
 mod star;
+mod statue;
 mod terminal;
 mod threat;
 mod touch;
@@ -100,6 +101,7 @@ pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
+pub use statue::{Statue, StatueReply};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{
@@ -381,6 +383,8 @@ pub struct GameWorld {
     chopped: i64,
     /// Кто сажает.
     pub sower: Sower,
+    /// Вид котика для отливки и переодевания его памятников.
+    pub statue_look: u16,
     /// Что на последнем шаге срубили или посадили.
     pub tended: Option<Tended>,
     ores: Ores,
@@ -652,6 +656,7 @@ impl GameWorld {
             chopping: None,
             chopped: 0,
             sower: Sower::default(),
+            statue_look: 0x0240,
             tended: None,
             ores: Ores::default(),
             regrowth: None,
