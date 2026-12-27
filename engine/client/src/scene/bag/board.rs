@@ -585,14 +585,18 @@ mod tests {
             let built = "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним.";
             scene.check_news(ready, built);
 
-            // Котолёт стоит на площадке, и вместе с ним кадр длиннее.
-            let commands = |scene: &mut Scene| {
+            // На площадке видны уже собранные ряды корпуса.
+            let on_pad = |scene: &mut Scene| {
+                use mur_glitch_core::canvas::Draw;
                 scene.settle();
-                scene.sketch.list.len()
+                scene.sketch.list.iter().any(|d| {
+                    matches!(d, Draw::Picture { image, from, .. }
+                        if image.width == 42 && image.height == 58 && from.h > 0.)
+                })
             };
-            let whole = commands(&mut scene);
+            assert!(on_pad(&mut scene), "котолёт не нарисован");
             let rocket = scene.world.voyage.rocket.take();
-            assert!(commands(&mut scene) + 40 < whole, "котолёт не нарисован");
+            assert!(!on_pad(&mut scene), "на пустой площадке остался котолёт");
             scene.world.voyage.rocket = rocket;
             scene.open_board();
             click(&mut scene, button);
