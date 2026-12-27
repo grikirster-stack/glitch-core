@@ -14,10 +14,13 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     terrain::Biome,
-    world::{GameWorld, Sighting, Voyage},
+    world::{GameWorld, Guide, Sighting, Voyage},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
+
+/// Ночной час, как в инструменте.
+const NIGHT: f64 = 0.8;
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/voyage.bin");
@@ -63,7 +66,7 @@ fn main() {
             parts.push(("window", window(&mut world, &yard, chest, wallet)));
             parts.push(("slots", slots(&world, &yard)));
             let land = step.list("lens")[0].as_int().unwrap();
-            parts.push(("lens", lens(&world, land)));
+            parts.push(("lens", lens(&mut world, land)));
             failures += compare(&when, step, parts);
             for noise in noises.into_iter().flatten() {
                 eprintln!("{when}, {noise}");
@@ -272,9 +275,14 @@ fn window(world: &mut GameWorld, yard: &[Cell], chest: i64, wallet: i64) -> Vari
     ])
 }
 
-/// Что написано под линзой телескопа об этом краю, слова бортового компьютера и новости из писем.
-fn lens(world: &GameWorld, number: i64) -> Variant {
+/// Что написано под линзой телескопа об этом краю, слова бортового компьютера и Звёздочки, днём и
+/// ночью, и новости из писем.
+fn lens(world: &mut GameWorld, number: i64) -> Variant {
     let land = Biome::ALL[number as usize];
+    let by_day = world.guide_words(Guide::Stargazer, land);
+    let hour = std::mem::replace(&mut world.clock.time, NIGHT);
+    let by_night = world.guide_words(Guide::Stargazer, land);
+    world.clock.time = hour;
     let Sighting {
         name,
         is_known,
@@ -292,7 +300,9 @@ fn lens(world: &GameWorld, number: i64) -> Variant {
         text(story),
         text(cargo),
         Variant::Bool(calls),
-        text(world.computer_words(land)),
+        text(world.guide_words(Guide::Computer, land)),
+        text(by_day),
+        text(by_night),
         Variant::Array(news.to_vec()),
         Variant::Int(choir.voices.into()),
         Variant::Int(choir.newborn.unwrap_or(0).into()),

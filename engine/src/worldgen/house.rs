@@ -28,6 +28,21 @@ pub enum Kind {
     Bakery,
 }
 
+impl Kind {
+    /// Номер жителя, чей это дом.
+    pub(crate) fn owner(self) -> Option<usize> {
+        match self {
+            Self::Elder => Some(0),
+            Self::Smith => Some(1),
+            Self::Scout => Some(2),
+            Self::Garden => Some(3),
+            Self::Stars => Some(4),
+            Self::Alien => Some(5),
+            Self::Hero | Self::Town | Self::Hall | Self::Bakery => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Roof {
     Gable,
@@ -242,8 +257,9 @@ impl House {
         .unwrap_or(&self.blocks[0])
     }
 
-    /// Чертёж городского дома строкой (`VillageHouse.signature`).
-    pub(super) fn signature(&self) -> String {
+    /// Отпечаток чертежа (`VillageHouse.signature`): в городе двух одинаковых домов рядом не бывает, а
+    /// внутри по нему расставлены вещи.
+    pub(crate) fn signature(&self) -> String {
         let mut out = String::new();
         for block in &self.blocks {
             let roof = match block.roof {
@@ -253,13 +269,23 @@ impl House {
                 Roof::ShedRight => "shed_r",
                 Roof::Flat => "flat",
                 Roof::Ledge => "ledge",
-                Roof::Dome | Roof::Observatory | Roof::None => "",
+                Roof::Dome => "dome",
+                Roof::Observatory => "obs",
+                Roof::None => "none",
             };
             let ((left, right), (low, high)) = (block.cols, block.rows);
             out += &format!("{left}-{right}/{low}-{high}:{roof} ");
         }
         let (windows, door, chimney) = (self.windows.len(), self.door, self.chimney.is_some());
-        out + &format!("w{windows} d{door:.0} c{chimney} g- t")
+        let garden = self
+            .garden
+            .map_or("-".into(), |garden| format!("{}", garden.cols.1));
+        let tree = match self.garden.and_then(|garden| garden.tree) {
+            Some((PlantKind::Apple, _)) => "apple",
+            Some(_) => "sakura",
+            None => "",
+        };
+        out + &format!("w{windows} d{door:.0} c{chimney} g{garden} t{tree}")
     }
 
     /// Столбцы, которые занимает дом: свес крыши, садик, куст и место хозяина справа.

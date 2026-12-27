@@ -24,7 +24,7 @@ const AWNINGS: [Rgba; 4] = [c(0x4A8EC8), c(0x3E9E6A), c(0xE0A030), c(0x9A6AC8)];
 const CLOCK: f64 = 11.;
 
 /// Арка: полукруг сверху и прямоугольник под ним, шире на `grow`.
-pub(super) fn draw_arch(grid: &mut impl Grid, frame: Rect, color: Rgba, grow: f64) {
+pub(crate) fn draw_arch(grid: &mut impl Grid, frame: Rect, color: Rgba, grow: f64) {
     let radius = f64::from(frame.w) * 0.5;
     let (x, y) = (f64::from(frame.x), f64::from(frame.y) + radius);
     grid.circle(Vec2::new(x + radius, y), radius + grow, color);

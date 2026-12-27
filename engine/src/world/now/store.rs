@@ -142,7 +142,7 @@ impl GameWorld {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
                 card.told("Убери блоки над носом котолёта")
-            } else if self.hero.indoors {
+            } else if self.is_aboard() {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
                 card("Садись в котолёт", "Войди через дверцу котолёта")

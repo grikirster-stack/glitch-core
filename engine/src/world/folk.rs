@@ -1,8 +1,9 @@
 //! Котики на улицах: жители Мурграда (scripts/entities/village_cat.gd) и горожане Города котиков
 //! (scripts/entities/city_cat.gd). Гуляют у своего места, замечают героя, здороваются.
 //!
-//! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом.
-//! Комнаты домиков, котята на крышах, мячик, мышка, чары и показ нарядов придут позже.
+//! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом. Хозяин
+//! домика принимает гостя в своей комнате. Котята на крышах, мячик, мышка, чары и показ нарядов придут
+//! позже.
 
 use super::{
     clock::STEP,
@@ -14,6 +15,7 @@ use crate::{
     cells::Cells,
     math::{round, Vec2},
     rng::Rng,
+    room::Room,
     sound::Sound,
     terrain::Biome,
     worldgen::{Cell, Stroll, World},
@@ -35,7 +37,6 @@ const NOTICE: f64 = 120.0;
 const NAMED: f64 = 64.0;
 /// До жителя достаёт клавиша E. У двери домика она — двери.
 const TALK: f64 = 46.0;
-const DOOR: f64 = 20.0;
 /// Сколько секунд висит облачко и сколько из них его не сменит новое нажатие.
 pub const SAY: f64 = 7.0;
 const READING: f64 = 3.0;
@@ -199,6 +200,8 @@ pub struct Villager {
     mark_rest: f64,
     /// Герой говорил с ним последним, и облачко — ответ.
     answers: bool,
+    /// Он дома, у него гость.
+    receives: bool,
 }
 
 impl Villager {
@@ -228,6 +231,7 @@ impl Villager {
             mark: Mark::default(),
             mark_rest: 0.0,
             answers: false,
+            receives: false,
         }
     }
 
@@ -235,18 +239,25 @@ impl Villager {
         (self.home.x() - WANDER, self.home.x() + WANDER)
     }
 
-    fn step(&mut self, world: &GameWorld, npc: usize) {
+    /// `room` — комната, в которой он принимает котика.
+    fn step(&mut self, world: &GameWorld, npc: usize, room: Option<&Room>) {
         let hero = world.hero.position;
         let borders = self.borders();
         let body = &mut self.body;
         body.breathe();
-        if !body.stands(&world.cells, body.at.x()) {
+        let was_home = core::mem::replace(&mut self.receives, room.is_some());
+        if let Some(room) = room {
+            body.at = room.host_place();
+        } else if was_home {
+            (body.at, body.goal) = (self.home, self.home.x());
+        }
+        if !self.receives && !body.stands(&world.cells, body.at.x()) {
             // Рядом с крыльцом целой земли нет — остаётся: он даёт задания, пропадать ему нельзя.
             if let Some(x) = body.footing(&world.cells, borders) {
                 body.settle(x);
             }
         }
-        if hero.distance_to(body.at) < NOTICE {
+        if self.receives || hero.distance_to(body.at) < NOTICE {
             body.face(hero.x());
         } else {
             self.wander(&world.cells);
@@ -433,9 +444,11 @@ pub(super) fn settle(land: &World) -> (Vec<Villager>, Vec<Citizen>) {
 impl GameWorld {
     /// Шаг всех, кто на улице.
     pub fn move_folk(&mut self) {
+        let host = self.host();
         let mut villagers = core::mem::take(&mut self.villagers);
         for (npc, villager) in villagers.iter_mut().enumerate() {
-            villager.step(self, npc);
+            let room = self.room().filter(|_| host == Some(npc));
+            villager.step(self, npc, room);
         }
         self.villagers = villagers;
         let mut citizens = core::mem::take(&mut self.citizens);
@@ -460,16 +473,15 @@ impl GameWorld {
         self.nearest_villager(NAMED)
     }
 
-    /// С кем заговорит клавиша E. У двери домика она — двери.
-    pub(super) fn talker(&self) -> Option<usize> {
-        let hero = self.hero.position;
-        let at_door = self.land.houses.iter().any(|lot| {
-            let door = lot.house.door + 11.0;
-            let left = f64::from(lot.cell.x * 16);
-            let door = Vec2::new(left + door, f64::from(lot.cell.y * 16 - 16));
-            door.distance_to(hero) < DOOR
-        });
-        self.nearest_villager(TALK).filter(|_| !at_door)
+    /// С кем заговорит клавиша E. У двери домика она — двери, а в комнате слышно только хозяина.
+    pub fn talker(&self) -> Option<usize> {
+        if self.hero.indoors {
+            let host = self.host()?;
+            let away = self.villagers[host].body.at.distance_to(self.hero.position);
+            return (away < TALK).then_some(host);
+        }
+        self.nearest_villager(TALK)
+            .filter(|_| self.house_near().is_none())
     }
 
     /// Заговорить с жителем. `None` — он только что ответил, и ответ ещё читают.
