@@ -6,6 +6,7 @@
 use super::{Cell, World, CAMP, SEA, W};
 use crate::rng::Rng;
 use crate::sort::sort_custom;
+use crate::state::State;
 use crate::terrain::{tile::*, Biome};
 use alloc::vec::Vec;
 
@@ -20,7 +21,7 @@ const TIGHT_GAP: i32 = 6;
 /// Насколько за полосой у лагеря ищем место, если в ней его нет.
 const FAR: i32 = 60;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum PlantKind {
     Sakura,
     Apple,
@@ -36,7 +37,7 @@ pub enum PlantKind {
 }
 use PlantKind::*;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Plant {
     pub kind: PlantKind,
     /// Клетка земли под стволом.

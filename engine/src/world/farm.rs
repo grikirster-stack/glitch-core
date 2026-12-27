@@ -20,6 +20,7 @@ use crate::{
     inventory::Stack,
     math::{floor, pow, Vec2},
     sound::Sound,
+    state::State,
     terrain::Biome,
     worldgen::Cell,
 };
@@ -34,7 +35,7 @@ const WAIT_ASIDE: i32 = 2;
 const NOTES: [f64; 8] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0];
 
 /// Что постройка сделала сама, без игрока. Слова, звук и искры — дело клиента.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum FarmEvent {
     /// Пресс встал, и вот почему.
     Press(Cell, PressState),
@@ -45,7 +46,7 @@ pub enum FarmEvent {
 }
 
 /// Грядка: под белым лучом растёт волокно, готовое ждёт в лотке.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct SporeBed {
     pub tray: i32,
     /// Сколько секунд белого луча накопило следующее волокно.
@@ -55,7 +56,7 @@ pub struct SporeBed {
 }
 
 /// Чем занят пресс.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum PressState {
     /// Ждёт волокно.
     Idle,
@@ -67,7 +68,7 @@ pub enum PressState {
 }
 
 /// Пресс: два волокна — четыре панели. Берёт там, куда смотрит, отдаёт за спину.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Press {
     /// Волокно в работе и сколько таких же порций ждёт.
     pub batch: i32,
@@ -85,7 +86,7 @@ pub struct Press {
 }
 
 /// Бочка под открытым небом копит дождь.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Barrel {
     /// Вёдра воды, копятся дробно.
     pub water: f64,
@@ -95,7 +96,7 @@ pub struct Barrel {
 }
 
 /// Раздатчик: луч зажёгся — одна вещь из сундука рядом летит вперёд.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Dispenser {
     /// На нём цветок: брошенное берёт любой.
     pub gift: bool,
@@ -114,7 +115,7 @@ pub struct Dispenser {
 }
 
 /// Салютница: луч зажёгся — салют.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Launcher {
     /// Сколько секунд она перезаряжается.
     pub rest: f64,
@@ -122,7 +123,7 @@ pub struct Launcher {
 }
 
 /// Пианино: луч зажёгся — на ближайшем такте логики котик мяукает своей нотой.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Piano {
     /// Вспышка клавиши, 1 → 0.
     pub flash: f64,
@@ -130,7 +131,7 @@ pub struct Piano {
 }
 
 /// Сирена копит заряд под лучом, полный гонит теней.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Siren {
     pub charge: f64,
     pub charging: bool,

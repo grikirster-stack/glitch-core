@@ -3,6 +3,7 @@
 
 use crate::catalog::{balance::FALL_SAFE_TILES, Item};
 use crate::hero::{Traits, MAX_HP};
+use crate::state::State;
 use alloc::{format, string::String};
 
 /// Навыки по порядку Skills.LIST.
@@ -121,7 +122,7 @@ impl Skill {
 
 /// Уровни навыков от 0 до 3, по два бита на навык (`Skills.pack`). Лежат в профиле, поэтому
 /// у игрока одни на все миры.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Skills(pub i64);
 
 impl Skills {
@@ -157,7 +158,7 @@ impl Skills {
 }
 
 /// Подарки рассвета по порядку Perks.LIST.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Perk {
     /// «Пружинные лапки»: прыжок выше.
     Spring,
@@ -233,7 +234,7 @@ impl Perk {
 }
 
 /// Подарки, которые котик сейчас носит, по биту на подарок. Лежат в мире.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
 pub struct Perks(pub i64);
 
 impl Perks {

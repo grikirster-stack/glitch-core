@@ -7,6 +7,7 @@ mod water;
 
 use crate::{
     catalog::{Catalog, Tile},
+    state::State,
     terrain::{tile::*, HEIGHT, WIDTH},
 };
 use alloc::{boxed::Box, vec, vec::Vec};
@@ -26,7 +27,7 @@ const LEFT: Dir = (-1, 0);
 const RIGHT: Dir = (1, 0);
 
 /// Счётчики мира, по которым игра и сценарии судят о ходе симуляции.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, State)]
 pub struct Stats {
     /// `fluid_ticks`: пересчётов воды с непустой очередью.
     pub water_ticks: u32,
@@ -42,6 +43,7 @@ pub struct Stats {
     pub boiled: u32,
 }
 
+#[derive(State)]
 pub struct Cells {
     tiles: Box<[u8]>,
     water: Box<[u8]>,
@@ -56,6 +58,7 @@ pub struct Cells {
     // Буферы пересчёта живут вместе с миром, чтобы шаг не выделял память.
     moved: Vec<u32>,
     front: Vec<u32>,
+    #[state(skip)]
     seen: Marks,
     /// Сколько раз клетка становилась твёрдой или переставала ею быть (`solid_rev`).
     revision: u32,
@@ -132,7 +135,7 @@ impl Cells {
             lava_wait: 0,
             moved: Vec::new(),
             front: Vec::new(),
-            seen: Marks::new(),
+            seen: Marks::default(),
             revision: 0,
             stirred: [false; HEIGHT],
             changed: Vec::new(),
@@ -252,6 +255,7 @@ impl Cells {
 }
 
 /// Клетки, ждущие пересчёта, по порядку и без повторов.
+#[derive(State)]
 struct Queue {
     cells: Vec<u32>,
     waiting: Box<[bool]>,
@@ -298,14 +302,16 @@ struct Marks {
     now: u32,
 }
 
-impl Marks {
-    fn new() -> Self {
+impl Default for Marks {
+    fn default() -> Self {
         Self {
             stamps: vec![0; AREA].into_boxed_slice(),
             now: 0,
         }
     }
+}
 
+impl Marks {
     fn start(&mut self) {
         self.now = self.now.wrapping_add(1);
         if self.now == 0 {

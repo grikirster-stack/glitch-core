@@ -3,7 +3,8 @@
 
 use super::{middle, spot, Others, Phantom, STEP};
 use crate::{
-    catalog::Machine as Kind, math::Vec2, night::Shadow, world::GameWorld, worldgen::Cell,
+    catalog::Machine as Kind, math::Vec2, night::Shadow, state::State, world::GameWorld,
+    worldgen::Cell,
 };
 use alloc::vec::Vec;
 
@@ -57,7 +58,7 @@ fn pace(mates: usize) -> Pace {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub(super) struct Breath {
     /// Сколько секунд подряд стоит в кольце.
     pub touch: f64,

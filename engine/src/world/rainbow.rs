@@ -19,6 +19,7 @@ use crate::{
     light::{Light, LightId},
     math::Vec2,
     sound::Sound,
+    state::State,
     worldgen::Cell,
 };
 use alloc::{vec, vec::Vec};
@@ -39,7 +40,7 @@ const AROUND: i32 = 7;
 const COLUMN: (f64, f64) = (24.0, 1.5);
 
 /// Что случилось с ядром на последнем шаге.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub enum RainbowEvent {
     /// Зажглась дуга этого цвета, всего их теперь столько.
     Lit(u8, u32),
@@ -55,7 +56,7 @@ pub enum RainbowEvent {
 }
 
 /// Ядро, сигнал и кот одного мира.
-#[derive(Debug)]
+#[derive(Debug, State)]
 pub struct Rainbow {
     /// Бит на дугу. Горят они в мире, а не в самом ядре: снять его и перенести можно.
     pub arcs: u8,

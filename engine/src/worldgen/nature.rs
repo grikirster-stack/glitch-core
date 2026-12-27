@@ -5,6 +5,7 @@ use super::hidden::HALF;
 use super::way::rock;
 use super::{Area, Cell, World, CAMP, H, W};
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::{tile::*, wave, Biome};
 use alloc::vec::Vec;
 use core::f64::consts::PI;
@@ -17,7 +18,7 @@ const CLOSE_SAND_SALT: i64 = 0x434c_4f53;
 const CAVE: (i32, i32) = (28, 9);
 
 /// Скелет в пещере, над ней из земли торчат рёбра-примета.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Murosaur {
     pub cave: Area,
     /// Середина рёбер и ряд самой низкой земли под ними.

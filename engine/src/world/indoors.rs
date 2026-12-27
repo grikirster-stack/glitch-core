@@ -15,6 +15,7 @@ use crate::{
     rng::Rng,
     room::{Fixture, Room, Thing},
     sound::Sound,
+    state::State,
     terrain::Biome,
     worldgen::{house::House, Cell},
 };
@@ -30,6 +31,7 @@ const PORCH: f64 = 4.0;
 const SLOP: f64 = 6.0;
 
 /// У кого котик в гостях и что там уже было.
+#[derive(State)]
 pub(super) struct Visit {
     room: Room,
     /// Номер дома. `None` — это кабина котолёта.

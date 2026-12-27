@@ -3,6 +3,7 @@
 use super::hidden::{Place, HALF as VILLAGE};
 use super::{Area, Cell, World, CAMP, SEA, W};
 use crate::hash;
+use crate::state::State;
 use crate::terrain::{tile::*, Biome};
 use alloc::vec::Vec;
 
@@ -26,7 +27,7 @@ const TO: i32 = 270;
 /// у лагеря, и бомба стала бы выгоднее копания.
 const SULFUR_SPOTS: i32 = 3;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Volcano {
     /// Середина горы.
     pub x: i32,

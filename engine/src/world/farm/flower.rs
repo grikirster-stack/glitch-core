@@ -16,6 +16,7 @@ use crate::{
     light::LightId,
     math::floor,
     sound::Sound,
+    state::State,
 };
 
 /// Радужный цветок: номер следом за семью цветами луча.
@@ -40,7 +41,7 @@ const GUEST_PERIOD: f64 = 0.5;
 const SLACK: f64 = 0.00001;
 
 /// Росток растёт под лучом и берёт его цвет.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Bud {
     pub grow: f64,
     /// Сколько он вырос под каждым цветом луча.
@@ -60,7 +61,7 @@ pub struct Bud {
 }
 
 /// Фонарик светит цветом лепестка внутри.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct FlowerLamp {
     /// Как `bloom` у ростка. 0 — фонарик пуст.
     pub petal: u8,

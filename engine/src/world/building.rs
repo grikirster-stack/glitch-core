@@ -10,6 +10,7 @@ use crate::{
     },
     godot::{Dictionary, Variant},
     inventory::{stow, Stack},
+    state::State,
     worldgen::{self, Cell},
 };
 use alloc::{vec, vec::Vec};
@@ -22,7 +23,7 @@ pub(super) fn is_fair_neighbor(owner: i64) -> bool {
     YARDS.contains(&owner)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Chest {
     pub slots: [Stack; Self::SIZE],
     /// Хозяин. `None` — сундук ничей.
@@ -66,7 +67,7 @@ impl Chest {
 
 /// Постройка мира. Куда она повёрнута и что делает с лучом, хранят [`Beams`](crate::beams::Beams):
 /// у каждой постройки там запись с тем же номером.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Building {
     pub kind: Kind,
     pub cell: Cell,

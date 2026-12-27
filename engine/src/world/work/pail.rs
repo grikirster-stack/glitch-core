@@ -9,6 +9,7 @@ use crate::{
         Item, Tile,
     },
     sound::Sound,
+    state::State,
     world::{phantom::Catch, purse::pail_source, Work},
 };
 use alloc::{borrow::ToOwned, collections::VecDeque, format, string::String, vec, vec::Vec};
@@ -19,7 +20,7 @@ const LEVELS: u8 = PAIL_REACH.len() as u8;
 const EMPTY: i32 = 100_000;
 const OUTSIDE: u8 = u8::MAX;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Pail {
     pub fish: i32,
     /// Часть остатка пришла с почты: выдачи из неё считают отдельно.

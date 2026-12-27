@@ -20,6 +20,7 @@ use crate::{
     math::{floor, move_toward, Vec2},
     sort::sort_custom,
     sound::{Cue, Sound},
+    state::State,
     terrain::WIDTH,
     worldgen::{Cell, World},
 };
@@ -46,7 +47,7 @@ pub fn station(pylon: Cell) -> Vec2 {
 }
 
 /// Почему канат между опорами не натянуть.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Snag {
     /// Эти опоры уже связаны.
     Tied,
@@ -59,7 +60,7 @@ pub enum Snag {
     Blocked,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Cabin {
     pub id: i64,
     /// Опоры, между которыми она висит, и пройденная доля пути от первой.
@@ -302,7 +303,7 @@ impl Line {
 }
 
 /// Канаты и гондолы мира.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Cableway {
     /// Опоры с канатами и их соседи. Порядок — как у словаря игры: новая опора встаёт последней.
     links: Vec<(Cell, Vec<Cell>)>,

@@ -9,6 +9,7 @@
 
 use crate::catalog::{Catalog, Tile};
 use crate::sort::{pop, raise};
+use crate::state::State;
 use crate::terrain::{HEIGHT, WIDTH};
 use crate::worldgen::Cell;
 use alloc::{boxed::Box, vec, vec::Vec};
@@ -42,16 +43,33 @@ pub struct Paths {
     zones: Vec<u32>,
 }
 
+/// В снимок идут только стены: память поиска каждый поиск начинает заново.
+impl State for Paths {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.walls.write(out);
+        self.solid.write(out);
+    }
+
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        Some(Self::among(State::read(input)?, State::read(input)?))
+    }
+}
+
 impl Paths {
     pub fn new(catalog: &Catalog, tiles: &[u8]) -> Self {
         let walls = core::array::from_fn(|id| {
             let tile = Tile(id as u8);
             catalog.tile(tile).solid || matches!(tile, Tile::AIRLOCK | Tile::AIRLOCK_OPEN)
         });
+        let solid = tiles.iter().map(|&id| walls[usize::from(id)]).collect();
+        Self::among(walls, solid)
+    }
+
+    fn among(walls: [bool; 256], solid: Box<[bool]>) -> Self {
         Self {
             walls,
-            solid: tiles.iter().map(|&id| walls[usize::from(id)]).collect(),
-            nodes: vec![Node::default(); tiles.len()].into_boxed_slice(),
+            nodes: vec![Node::default(); solid.len()].into_boxed_slice(),
+            solid,
             heap: Vec::new(),
             search: 0,
             zones: Vec::new(),
