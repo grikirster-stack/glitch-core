@@ -186,3 +186,150 @@ fn the_128th_panel_depends_on_the_start_and_direction_of_the_search() {
     assert_eq!(w.display(at(-63)).unwrap().cursor, 128);
     assert_eq!(w.display(at(-64)).unwrap().cursor, 0);
 }
+
+// Огонёк слева от табло. Смену луча и такт разделяем, как в живом мире.
+fn shine(w: &mut GameWorld, color: u8, tick: i64) {
+    use mur_glitch_core::{beams::Device, catalog::balance::LOGIC_HZ, terrain::WIDTH};
+    let from = MID.y as usize * WIDTH + MID.x as usize - 1;
+    let source = w.beams.at_mut(from).unwrap();
+    source.dir = 0;
+    source.device = Device::Ember {
+        color: color.max(1),
+        on: color != 0,
+    };
+    w.settle_beams();
+    w.clock_beams((tick as f64 + 0.01) / f64::from(LOGIC_HZ));
+}
+
+fn printer() -> GameWorld {
+    let mut w = wall(&[MID, RIGHT]);
+    w.build(Machine::Ember, LEFT).unwrap();
+    shine(&mut w, 0, 0);
+    shine(&mut w, 0, 1);
+    w
+}
+
+#[test]
+fn pulse_survives_rollback_but_not_loading_a_world_file() {
+    let mut w = printer();
+    shine(&mut w, 2, 2);
+    shine(&mut w, 0, 3);
+    assert_eq!(w.screen_bar(MID), 2);
+    assert_eq!(w.screen_bar(RIGHT), 0);
+    assert!(press(&mut w, RIGHT, Cursor));
+    assert_eq!(w.screen_bar(RIGHT), 2);
+    let reopened = reopen(&w.save());
+    assert_eq!(reopened.screen_first(MID), 0);
+    assert_eq!(reopened.screen_bar(RIGHT), 0);
+
+    let mut back = GameWorld::from_snapshot(&w.snapshot()).unwrap();
+    assert_eq!(back.screen_bar(RIGHT), 2);
+    for game in [&mut w, &mut back] {
+        shine(game, 1, 4);
+        shine(game, 0, 5);
+        assert_eq!(game.screen_first(MID), 0);
+        assert_eq!(game.display(RIGHT).unwrap().letter(), Some('Ж'));
+    }
+    assert_eq!(w.digest(), back.digest());
+}
+
+#[test]
+fn two_color_pulses_address_every_key_in_both_alphabets() {
+    let mut w = printer();
+    let mut tick = 1;
+    for (abc, table) in Display::TABLES.into_iter().enumerate() {
+        assert!(press(&mut w, MID, Alphabet(abc as u8)));
+        for (i, ch) in table.chars().enumerate() {
+            assert!(press(&mut w, MID, Cursor));
+            for color in [i as u8 / 7 + 1, i as u8 % 7 + 1] {
+                shine(&mut w, color, tick + 1);
+                shine(&mut w, 0, tick + 2);
+                tick += 2;
+            }
+            assert_eq!(
+                w.display(MID).unwrap().dots,
+                Display::glyph(Display::index_of(ch).unwrap()),
+                "{ch}"
+            );
+            assert_eq!(w.display(MID).unwrap().cursor, 1);
+            assert_eq!(w.screen_first(MID), 0);
+        }
+    }
+}
+
+// Та же схема из четырёх огоньков, что в сценарии Godot light_screen.
+// Входы переключаем только рычагами. Всё остальное делает обычный ход игры.
+#[test]
+fn the_cat_can_print_scroll_and_clear_with_levers_alone() {
+    use mur_glitch_core::world::Input;
+    let cells = [99, 100, 101, 102, 103, 104].map(|x| Cell { x, y: 9 });
+    let mut w = wall(&cells);
+    let mut lamps = Vec::new();
+    for (x, y, dir, ink) in [
+        (96, 9, 0, 1),
+        (100, 12, 3, 2),
+        (102, 12, 3, 4),
+        (101, 6, 1, 2),
+    ] {
+        let lamp = Cell { x, y };
+        let (dx, dy) = mur_glitch_core::beams::STEPS[dir];
+        let gate = Cell {
+            x: x + dx,
+            y: y + dy,
+        };
+        w.build(Machine::Ember, lamp).unwrap();
+        w.build(Machine::Lever, gate).unwrap();
+        lamps.push((lamp, gate, dir, ink));
+    }
+    let mut saved = w.save();
+    let Variant::Array(rows) = saved.get_mut("machines").unwrap() else {
+        panic!()
+    };
+    for &(lamp, _, dir, ink) in &lamps {
+        let record = &mut rows[w.building_at(lamp).unwrap()];
+        record.set("dir", dir as i64);
+        record.set("color", ink);
+        record.set("coal", 3);
+    }
+    let mut w = reopen(&saved);
+    let wait = |w: &mut GameWorld, frames: usize| {
+        for _ in 0..frames {
+            w.play(Input::default());
+        }
+    };
+    let change = |w: &mut GameWorld, bits: u8| {
+        for (i, &(_, cell, _, _)) in lamps.iter().enumerate() {
+            if bits & (1 << i) != 0 {
+                w.flip(w.building_at(cell).unwrap());
+            }
+        }
+        wait(w, 24);
+    };
+    let pulse = |w: &mut GameWorld, bits| {
+        change(w, bits);
+        change(w, bits);
+    };
+    let line = |w: &GameWorld| {
+        w.displays(LEFT)
+            .into_iter()
+            .map(|d| d.letter().unwrap())
+            .collect::<String>()
+    };
+    wait(&mut w, 36);
+    for (text, expected) in [("МИР!", "МИР!  "), ("123", "ИР!123")] {
+        for ch in text.chars() {
+            let i = Display::TABLES[0].chars().position(|k| k == ch).unwrap() as u8;
+            pulse(&mut w, i / 7 + 1);
+            pulse(&mut w, i % 7 + 1);
+        }
+        assert_eq!(line(&w), expected);
+    }
+    pulse(&mut w, 1);
+    assert_eq!(w.screen_bar(cells[5]), 1);
+    wait(&mut w, 360);
+    assert_eq!(w.screen_first(LEFT), 0);
+    assert_eq!(line(&w), "ИР!123");
+    pulse(&mut w, 8);
+    assert_eq!(line(&w), "      ");
+    assert_eq!(w.display(LEFT).unwrap().cursor, 0);
+}

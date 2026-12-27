@@ -18,7 +18,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::{Hands, REACH},
     world::{Aim, Goal, Tap},
-    worldgen::{Cell, PlantKind},
+    worldgen::Cell,
 };
 use std::collections::BTreeMap;
 
@@ -296,7 +296,7 @@ impl Scene {
             return false;
         };
         self.select(slot);
-        self.tool = if self.can_apply() {
+        self.tool = if self.world.can_apply() {
             Tool::Build
         } else {
             Tool::Dig
@@ -304,18 +304,13 @@ impl Scene {
         true
     }
 
-    /// Ставят ли, едят, сажают или бросают то, что в лапе.
-    fn can_apply(&self) -> bool {
-        let held = self.world.bag.selected_stack();
-        let item = self.world.catalog.item(held.item);
-        let works = item.place != Place::None || item.food > 0.;
-        !held.is_empty() && (works || PlantKind::from_seed(held.item).is_some())
-    }
-
     /// Тап по вещи, у которой есть дело для E, или по букве над ней.
     fn use_thing(&mut self, at: (i32, i32)) -> Option<Hold> {
         let point = self.under(at);
         let builds = self.tool == Tool::Build;
+        let hand = self.world.bag.selected_stack();
+        let building =
+            builds && !hand.is_empty() && self.world.catalog.item(hand.item).place != Place::None;
         let point = match self.world.tap(point, builds) {
             Some(Tap::Use) => point,
             Some(far @ (Tap::Far | Tap::FarDoor)) => {
@@ -327,8 +322,8 @@ impl Scene {
                 });
                 return Some(Hold::Nothing);
             }
-            // С вещью в лапе клетка над целью нужна стройке, а не букве.
-            None if self.on_key(at) && !(builds && self.can_apply()) => self.aimed(),
+            // С блоком в лапе клетка над целью нужна стройке. С едой буква всё ещё работает.
+            None if self.on_key(at) && !building => self.aimed(),
             None => return None,
         };
         self.fingers.rest = Some(point);

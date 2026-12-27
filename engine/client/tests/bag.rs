@@ -184,6 +184,11 @@ fn open_window_keeps_mouse_and_keys_from_the_world() {
         player.app.key(Action::Right, is_down);
         (0..10).for_each(|_| player.app.advance(50));
     }
+    // Сразу за фонарём до колокольчика ещё 19 пикселей. Проходим дальше его радиуса (28).
+    player.app.key(Action::Right, true);
+    player.app.advance(150);
+    player.app.key(Action::Right, false);
+    player.app.advance(250);
     // Под курсором небо, рядом с котиком трогать нечего: E открывает рюкзак. Пока её держат, окно
     // стоит, а нажатая снова — закрывает его.
     player.app.hover(320, 60);

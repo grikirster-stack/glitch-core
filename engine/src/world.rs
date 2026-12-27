@@ -57,6 +57,7 @@ mod rainbow;
 mod refit;
 mod registry;
 mod rental;
+mod request;
 mod roof;
 pub mod save;
 mod screen;
@@ -125,7 +126,8 @@ pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
-pub use screen::{Display, ScreenOp};
+pub use request::{RequestBox, RequestOp};
+pub use screen::{Display, ScreenOp, ScreenWall};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
 pub use spell::Spell;
@@ -1250,9 +1252,7 @@ impl GameWorld {
                 self.move_doors();
             }
         }
-        if self.beams.clock(self.clock.seconds, self.cells.tiles()) {
-            self.strike_pianos();
-        }
+        self.clock_beams(self.clock.seconds);
         self.settle_beams();
         self.cells.step();
         self.notice();
@@ -1322,6 +1322,16 @@ impl GameWorld {
         }
         for i in self.cells.take_cooled() {
             self.hear_lava(place(i as usize));
+        }
+    }
+
+    /// Такты лучей и связанных с ними построек до указанной секунды мира.
+    pub fn clock_beams(&mut self, seconds: f64) {
+        if let Some(ticks) = self.beams.ticks(seconds, self.cells.tiles()) {
+            self.strike_pianos();
+            for tick in ticks {
+                self.print_screens(tick);
+            }
         }
     }
 

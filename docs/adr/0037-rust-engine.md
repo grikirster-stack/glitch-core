@@ -181,10 +181,9 @@ Rust позволяет явно управлять размещением и в
 | Атомная бомба | `world/blast`, `machines/atom_bomb` | 2 350 |
 | Большой Мур, странные котики, котята и козы | `entities/giant_cat`, `strange_folk`, `kitten`, `mountain_goats` | 2 337 |
 | Мячик, ворота и кольцо | `entities/toy_ball`, `entities/ball_chaser`, `machines/toy_*` | 1 697 |
-| Печать букв и стирание лучами на световом экране | `machines/light_screen` | 631 |
-| Ящик просьб и поручение дня | `machines/request_box`, `world/daily_task` | 832 |
 | Двор у Большого дерева | `entities/yard_*`, `world/pond_practice` | 654 |
 | Реакции котика, луч копки и кирка-коготь в лапе | `core/cat_reactions`, `cat_static`, `cat_mood`, `player.gd` | 407 |
+| Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |
 | **Остальное, М5** | | |
