@@ -10,6 +10,7 @@ use crate::{
     inventory::Stack,
     sound::Sound,
     state::State,
+    world::plant::Plant,
     worldgen::PlantKind,
 };
 use alloc::vec::Vec;
@@ -74,13 +75,18 @@ impl GameWorld {
         }
     }
 
-    /// Есть ли в досягаемости растение, хотя бы и пенёк: плоды на нём могут ещё зреть.
-    pub(super) fn has_grove(&self, i: usize) -> bool {
+    /// Растения, до которых дотянется корзина, даже срубленные.
+    pub(super) fn plants_near(&self, i: usize) -> impl Iterator<Item = &Plant> {
         let cell = self.buildings[i].cell;
-        self.plants.iter().any(|plant| {
+        self.plants.iter().filter(move |plant| {
             let (x, y) = plant.stands();
             (x - cell.x).abs() <= BASKET_REACH && (y - cell.y).abs() <= BASKET_REACH
         })
+    }
+
+    /// Есть ли в досягаемости растение, хотя бы и пенёк: плоды на нём могут ещё зреть.
+    pub(super) fn has_grove(&self, i: usize) -> bool {
+        self.plants_near(i).next().is_some()
     }
 
     /// Дело есть, когда рядом сундук с местом под плод и дерево или куст с плодами.
@@ -152,7 +158,9 @@ impl GameWorld {
             return;
         }
         plant.fruit -= count;
-        plant.shake = SWAY;
+        if !self.on_paper {
+            plant.shake = SWAY;
+        }
         let cargo = Stack::new(plant.kind.breed().fruit, count.into());
         self.basket(i).cargo = cargo;
         self.hear_place(i, Sound::Pickup, -14., 1.3);

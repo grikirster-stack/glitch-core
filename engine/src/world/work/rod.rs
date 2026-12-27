@@ -206,7 +206,7 @@ impl GameWorld {
     }
 
     /// Где вода и сколько в ней рыбы.
-    fn look_at_water(&mut self, i: usize) {
+    pub(super) fn look_at_water(&mut self, i: usize) {
         self.rod_mut(i).water = self.find_water(self.buildings[i].cell);
         let pond = self.rod_pond(i);
         let seen = pond.map_or((0, 0, false, None), |pond| {
@@ -251,7 +251,7 @@ impl GameWorld {
         self.feed_from_chest(i);
         let fish = self.rod_pond(i).map_or(0., |pond| pond.fish);
         let mut seconds = worker_trip(fish);
-        if self.clock.pace == Pace::Game {
+        if self.clock.pace == Pace::Game && !self.on_paper {
             seconds *= PLAY_LIGHT / (DAY_LENGTH * (NIGHT_START - NIGHT_END));
         }
         let water = self.rod_mut(i).water;
@@ -303,14 +303,14 @@ impl GameWorld {
     }
 
     /// Рыбак сам кормит рыбу плодом из сундука рядом, пока ей есть куда расти. Последний плод не
-    /// трогает. У соседей по ярмарке пруд растёт по своим правилам.
+    /// трогает. У соседей по ярмарке пруд растёт по своим правилам, а без хозяина рыбак не кормит.
     fn feed_from_chest(&mut self, i: usize) {
         let owner = self.place(i).owner;
         let is_neighbor = owner.is_some_and(is_fair_neighbor);
         let hungry = |pond: &mut Water| {
             pond.cap > 0 && pond.fed <= 0. && pond.fish < f64::from(pond.cap) * 0.9
         };
-        if is_neighbor || !self.rod_pond(i).is_some_and(hungry) {
+        if self.on_paper || is_neighbor || !self.rod_pond(i).is_some_and(hungry) {
             return;
         }
         let near = self.own_chests(i).into_iter();
@@ -331,24 +331,23 @@ impl GameWorld {
     }
 
     /// Датчик «ПУСТО» вплотную: по его лучу удочка ждёт, пока рыба подрастёт.
-    fn has_low_sensor(&self, i: usize) -> bool {
+    pub(super) fn low_sensor(&self, i: usize) -> Option<usize> {
         let Cell { x, y } = self.buildings[i].cell;
-        let mut around = [(1, 0), (0, 1), (-1, 0), (0, -1)].into_iter();
-        around.any(|(dx, dy)| {
-            let beside = self.building_at(Cell {
+        let around = [(1, 0), (0, 1), (-1, 0), (0, -1)].into_iter();
+        let mut beside = around.filter_map(|(dx, dy)| {
+            self.building_at(Cell {
                 x: x + dx,
                 y: y + dy,
-            });
-            beside.is_some_and(|n| {
-                self.buildings[n].kind == Kind::Sensor && self.beams.placed()[n].dir == LOW
             })
-        })
+        });
+        beside
+            .find(|&n| self.buildings[n].kind == Kind::Sensor && self.beams.placed()[n].dir == LOW)
     }
 
     /// Рыбы осталась треть, и схема её не бережёт.
     pub(super) fn is_overfished(&self, i: usize) -> bool {
         let scarce = |rod: &Rod| rod.has_pond() && rod.fish >= 1 && rod.fish * 3 <= rod.cap;
-        self.rod(i).is_some_and(scarce) && !self.told_stop(i) && !self.has_low_sensor(i)
+        self.rod(i).is_some_and(scarce) && !self.told_stop(i) && self.low_sensor(i).is_none()
     }
 
     // ------------------------------------------------------------------ ГЕРОЙ

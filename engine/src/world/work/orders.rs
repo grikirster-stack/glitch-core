@@ -293,24 +293,42 @@ impl GameWorld {
     /// Раз в секунду ящик дописывает строки на припасы, которых не хватает мастерам рядом.
     pub(super) fn run_box(&mut self, i: usize) {
         if tick(&mut self.orders_mut(i).derive_wait, DERIVE) {
-            let need = self.derive_orders(i);
-            self.orders_mut(i).place_auto(need);
+            self.derive_box(i);
+        }
+    }
+
+    fn derive_box(&mut self, i: usize) {
+        let need = self.derive_orders(i);
+        self.orders_mut(i).place_auto(need);
+    }
+
+    /// То же все ящики разом: хозяйство на бумаге спрашивает их перед каждым своим шагом.
+    pub(super) fn derive_boxes(&mut self) {
+        for i in 0..self.buildings.len() {
+            if self.buildings[i].orders().is_some() {
+                self.derive_box(i);
+            }
         }
     }
 
     /// Верстаки, которые берут припасы и из этого ящика, ряд за рядом.
     fn benches_near(&self, i: usize) -> Vec<usize> {
-        const REACH: i32 = WORK_CHEST_CELLS;
-        let Cell { x, y } = self.buildings[i].cell;
-        let around = (y - REACH..=y + REACH)
-            .flat_map(|y| (x - REACH..=x + REACH).map(move |x| Cell { x, y }));
-        let built = around.filter_map(|cell| self.building_at(cell));
-        let works = |&n: &usize| {
-            let bench = self.bench(n);
-            let has_queue = bench.is_some_and(|bench| !bench.queue.is_empty());
-            has_queue && self.own_chests(n).contains(&i)
+        let from = self.buildings[i].cell;
+        let works = |(n, building): (usize, &Building)| {
+            let cell = building.cell;
+            let near = super::gap(cell, from) <= WORK_CHEST_CELLS;
+            let has_queue = |n| self.bench(n).is_some_and(|bench| !bench.queue.is_empty());
+            let works = near && has_queue(n) && self.own_chests(n).contains(&i);
+            works.then_some((cell.y, cell.x, n))
         };
-        built.filter(works).collect()
+        let mut found: Vec<_> = self
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(works)
+            .collect();
+        found.sort_unstable();
+        found.into_iter().map(|(.., n)| n).collect()
     }
 
     /// Каких припасов не хватает на заказы хозяина и сколько держать в ящике. Сначала припасы

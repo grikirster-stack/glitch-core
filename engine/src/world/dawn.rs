@@ -1,5 +1,6 @@
 //! Рассвет: на лугах всходят деревья и колоски, в глубине отрастает руда
-//! (`World.start_dawn_regrow`, `tick_dawn_regrow`). На глазах у котика ничего не прорастает.
+//! (`World.start_dawn_regrow`, `tick_dawn_regrow`). На глазах у котика ничего не прорастает. Рассветы,
+//! которых он не видел, возвращают руду разом (`World.queue_rest_regrow`).
 
 use super::{place, GameWorld};
 use crate::{
@@ -101,22 +102,55 @@ pub(super) struct Regrowth {
     pool: Vec<usize>,
     /// Где котик был на рассвете.
     hero: (i32, i32),
+    /// Рассветы, которых он не видел.
+    missed: Option<Missed>,
+}
+
+/// Столько рассветов прошло без котика и столько клеток каждой руды за них вернулось.
+#[derive(State)]
+struct Missed {
+    dawns: i64,
+    grown: [i64; ORES.len()],
 }
 
 impl GameWorld {
-    /// Рассвет. `met` — котик дожил до него на лапах, а не проспал остаток ночи после гибели.
-    pub(super) fn dawn(&mut self, met: bool) {
-        self.rainbow.rest();
-        let day = self.clock.day;
+    /// Начать возвращать руду. `key` — номер рассвета, от него случай.
+    fn regrow(&mut self, key: i64, missed: Option<Missed>) {
         self.regrowth = Some(Regrowth {
-            rng: Rng::new(self.land.seed.wrapping_add(day.wrapping_mul(100_003))),
+            rng: Rng::new(self.land.seed.wrapping_add(key.wrapping_mul(100_003))),
             ore: 0,
             row: 0,
             pool: Vec::new(),
             hero: cell_of(self.hero.position),
+            missed,
         });
-        self.sprout_trees(day);
-        self.sprout_wheat(day);
+    }
+
+    /// Котика не было столько рассветов: руда возвращается за все сразу. `false` — возвращать нечего.
+    pub(super) fn regrow_missed(&mut self, dawns: i32, key: i64) -> bool {
+        let is_due = dawns > 0 && self.lacks_ore();
+        if is_due {
+            let missed = Missed {
+                dawns: dawns.into(),
+                grown: [0; ORES.len()],
+            };
+            self.regrow(key, Some(missed));
+        }
+        is_due
+    }
+
+    /// Какой-нибудь руды в мире меньше, чем положил генератор.
+    pub(super) fn lacks_ore(&self) -> bool {
+        let mut ores = ORES.iter().zip(self.ores.initial);
+        ores.any(|(&(ore, _), initial)| amount(self.cells.tiles(), ore) < initial)
+    }
+
+    /// Рассвет. `met` — котик дожил до него на лапах, а не проспал остаток ночи после гибели.
+    pub(super) fn dawn(&mut self, met: bool) {
+        self.rainbow.rest();
+        let day = self.clock.day;
+        self.regrow(day, None);
+        self.sow_meadow(day);
         if met && !self.hero.is_dead() {
             self.count("nights_survived", 1);
             self.pay_dawn();
@@ -125,6 +159,12 @@ impl GameWorld {
         self.chronicle.close(day - 1);
         self.said.extend(self.shop_news());
         self.close_farm_day();
+    }
+
+    /// Всходы на лугах. `day` — номер рассвета.
+    pub(super) fn sow_meadow(&mut self, day: i64) {
+        self.sprout_trees(day);
+        self.sprout_wheat(day);
     }
 
     /// Не на глазах ли у котика этот столбец.
@@ -243,15 +283,24 @@ impl GameWorld {
             }
         }
         if work.row == H - 3 {
-            self.return_ore(&mut work);
+            let grown = self.return_ore(&mut work);
+            if let Some(missed) = &mut work.missed {
+                missed.grown[work.ore] = grown;
+            }
             work.pool.clear();
             work.row = 0;
             work.ore += 1;
         }
         if work.ore < ORES.len() {
             self.regrowth = Some(work);
-        } else {
-            self.ores.dawns += 1;
+            return;
+        }
+        self.ores.dawns += work.missed.as_ref().map_or(1, |missed| missed.dawns);
+        if let Some(missed) = work.missed {
+            let grown = ORES.iter().zip(missed.grown);
+            let grown = grown.map(|(&(ore, _), count)| (ore, count));
+            let words = self.grown_ore(grown.filter(|&(_, count)| count > 0));
+            self.said.extend(words);
         }
     }
 
@@ -261,28 +310,38 @@ impl GameWorld {
         self.explored[super::index(Cell { x, y })] == 0 || far(hero.0, x) || far(hero.1, y)
     }
 
-    /// Часть нехватки ложится рядом с жилами. Где жилу выбрали целиком, закладываются новые.
-    fn return_ore(&mut self, work: &mut Regrowth) {
+    /// Часть нехватки ложится рядом с жилами. Где жилу выбрали целиком, закладываются новые. Возвращает,
+    /// сколько клеток стало рудой.
+    fn return_ore(&mut self, work: &mut Regrowth) -> i64 {
         let (ore, depth) = ORES[work.ore];
         let initial = self.ores.initial[work.ore];
-        let lack = (initial - amount(self.cells.tiles(), ore)).max(0);
-        let share = (ORE_REGROW_RATE * initial as f64).max(ORE_REGROW_DEFICIT * lack as f64);
-        let want = ceil(share).min(lack) as usize;
+        let dawns = work.missed.as_ref().map_or(1, |missed| missed.dawns);
+        // Каждый рассвет считает от того, что уже выросло.
+        let mut lack = (initial - amount(self.cells.tiles(), ore)).max(0);
+        let mut want = 0;
+        for _ in 0..dawns {
+            let share = (ORE_REGROW_RATE * initial as f64).max(ORE_REGROW_DEFICIT * lack as f64);
+            let more = ceil(share).min(lack);
+            (lack, want) = (lack - more, want + more);
+        }
         if want == 0 {
-            return;
+            return 0;
         }
         work.rng.shuffle(&mut work.pool);
-        let beside = work.pool.len().min(want);
+        let beside = work.pool.len().min(want as usize);
         for &i in &work.pool[..beside] {
             let Cell { x, y } = place(i);
             self.set_tile(x, y, ore);
         }
-        for _ in 0..(want - beside).min(ORE_REGROW_SEEDS as usize) {
+        let mut grown = beside as i64;
+        for _ in 0..(want - grown).min(i64::from(ORE_REGROW_SEEDS) * dawns) {
             let Some(Cell { x, y }) = self.find_vein(depth, work) else {
                 break;
             };
             self.set_tile(x, y, ore);
+            grown += 1;
         }
+        grown
     }
 
     /// Случайный камень на глубине этой руды.

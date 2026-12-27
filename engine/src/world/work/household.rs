@@ -421,12 +421,13 @@ impl GameWorld {
         &mut self.farms[known].1
     }
 
-    /// Записать рыбок в книгу. Отрицательное число убавляет запись. Ничьи постройки книгу не ведут.
+    /// Записать рыбок в книгу. Отрицательное число убавляет запись. Ничьи постройки книгу не ведут, а
+    /// смены, которые прошли без игрока, — не смены игры.
     pub(super) fn note_fish(&mut self, owner: Option<i64>, key: usize, count: i32) {
         let (Some(owner), day) = (owner, self.clock.day) else {
             return;
         };
-        if count == 0 {
+        if count == 0 || self.on_paper {
             return;
         }
         let ledger = &mut self.household_mut(owner).ledger;

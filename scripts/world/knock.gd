@@ -86,6 +86,9 @@ const THEORIES: Array[String] = [
 	"В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир.",
 	"Бип! Когда я летел один, я стучал так же: вдруг кто-нибудь отзовётся. Ему просто нужен друг.",
 ]
+## Уголёк — тому, кто нашёл его в последней главе кампании: там он мигал тем же сигналом. Примета та же.
+# TRANSLATORS: Уголёк говорит это игроку, который в кампании спас его в Снегу; «Снег» — край, название
+const SCOUT_SAVED: String = "Точка, точка, тире — так я мигал тебе из Снега, помнишь? А этот стучит глубже, чем я спускался. Ровно, как сердце."   # i18n: таблица
 # TRANSLATORS: сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
 const TOLD: String = "Кто стучит? Версий собрано: %d из %d."   # i18n: таблица
 const ALL_TOLD: String = "Шесть котиков — шесть ответов. А кто же прав?"   # i18n: таблица
@@ -478,6 +481,9 @@ func theory(p, i: int) -> String:
 		h.tell(ALL_TOLD if n == THEORIES.size() else Tr.pack(TOLD, [n, THEORIES.size()]), COLOR)
 	if fresh and i == Village.ELDER:
 		_show(Show.STATE)
+	# Что котик прошёл в кампании, знает только его компьютер: по сети Уголёк узнаёт хозяина мира.
+	if i == Village.SCOUT and p == Game.local_player and Profile.load_or_create().campaign_done.has("post_snow"):
+		return SCOUT_SAVED
 	return THEORIES[i]
 
 

@@ -554,6 +554,81 @@ impl GameWorld {
         self.show_flame(i, burner.flame());
     }
 
+    /// Каким цветом горелка светит без хозяина. 0 — не горит: погасла, выключена, остановлена налётом или
+    /// огоньком (`Burner.burning`).
+    pub(super) fn paper_flame(&self, i: usize) -> u8 {
+        let device = &self.beams.placed()[i].device;
+        let stopped = matches!(device, Device::Burner { stopped: true, .. });
+        match &self.buildings[i].work {
+            Work::Burner(burner) if !stopped => burner.flame(),
+            _ => 0,
+        }
+    }
+
+    /// Погасшая горелка берёт следующую единицу топлива, а топку пополняет из сундука вплотную
+    /// (`Burner.paper_ignite`). Возвращает её цвет.
+    pub(super) fn refuel(&mut self, i: usize) -> u8 {
+        let is_broken = self.buildings[i].broken;
+        let device = &self.beams.placed()[i].device;
+        let stopped = matches!(device, Device::Burner { stopped: true, .. });
+        let mut work = core::mem::take(&mut self.buildings[i].work);
+        if let Work::Burner(burner) = &mut work {
+            if burner.enabled && !is_broken && !stopped && burner.left <= 0.0 {
+                for _ in 0..2 {
+                    let before = burner.units();
+                    if before >= 2 {
+                        break;
+                    }
+                    let found = self.take_beside(i, |item| flame(item) != 0);
+                    burner.add(found);
+                    if burner.units() == before {
+                        break;
+                    }
+                }
+                burner.ignite();
+            }
+        }
+        self.buildings[i].work = work;
+        if is_broken {
+            0
+        } else {
+            self.paper_flame(i)
+        }
+    }
+
+    /// Сколько секунд ещё горит начатая единица топлива.
+    pub(super) fn burns_for(&self, i: usize) -> f64 {
+        match &self.buildings[i].work {
+            Work::Burner(burner) => burner.left,
+            _ => 0.0,
+        }
+    }
+
+    /// Горелка прогорела столько секунд. `true` — единица топлива кончилась.
+    pub(super) fn burn(&mut self, i: usize, seconds: f64) -> bool {
+        let Work::Burner(burner) = &mut self.buildings[i].work else {
+            return false;
+        };
+        burner.left = (burner.left - seconds).max(0.0);
+        let is_out = burner.left <= 0.0001;
+        if is_out {
+            burner.left = 0.0;
+        }
+        is_out
+    }
+
+    /// Сложить лучи на бумаге: двери и свет в клетках о них узнают на первом шаге игры.
+    pub(super) fn trace_on_paper(&mut self) {
+        for i in 0..self.buildings.len() {
+            if let Work::Burner(burner) = &self.buildings[i].work {
+                let now = burner.flame();
+                self.show_flame(i, now);
+            }
+        }
+        self.beams.rebuild(self.cells.tiles(), self.cells.solids());
+        self.receive_light();
+    }
+
     fn show_flame(&mut self, i: usize, now: u8) {
         self.beams.tune(i, |device| match device {
             Device::Burner { flame, .. } => core::mem::replace(flame, now) != now,
@@ -772,7 +847,8 @@ impl GameWorld {
         }
     }
 
-    fn gate(&self, i: usize) -> bool {
+    /// Открыт ли рычаг, горит ли датчик.
+    pub(super) fn gate(&self, i: usize) -> bool {
         matches!(
             self.beams.placed()[i].device,
             Device::Gate { open: true, .. }

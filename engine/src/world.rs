@@ -6,6 +6,7 @@
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
 mod aim;
+mod away;
 mod bag;
 mod birds;
 mod building;
@@ -63,6 +64,7 @@ mod wings;
 pub mod work;
 
 pub use aim::{Aim, Goal};
+pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
 pub use building::{Building, Chest};
@@ -111,7 +113,7 @@ pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
 pub use wings::Firework;
-pub use work::{Pail, Workplace};
+pub use work::{Pail, Workplace, Yield};
 
 use birds::Flock;
 use city_hall::CityHall;
@@ -380,6 +382,8 @@ pub struct GameWorld {
     threat: Threat,
     /// Котик занят окном и по сторонам не смотрит.
     distracted: bool,
+    /// Мир проживает время без котика: молчит, а книга хозяйства стоит.
+    on_paper: bool,
     /// Решётки на вентиляции и их прочность. Пока решётка цела, оттуда никто не выйдет.
     pub grates: Vec<(Cell, f64)>,
     /// Сколько секунд копатели грызли решётки, не считая прошлого раза.
@@ -444,6 +448,9 @@ pub struct GameWorld {
     /// Что знает команда. Находки героя — в `bag.seen`.
     pub team: Known,
     pub clock: Clock,
+    /// Который час у игрока, секунды Unix. Своих часов у ядра нет, их сверяет тот, кто открыл мир. По ним
+    /// край узнаёт, сколько он ждал котика. Ноль — неизвестно.
+    pub unix: i64,
     /// Что слышно на последнем шаге.
     pub ear: Ear,
     /// Случай, от которого зависят правила.
@@ -514,6 +521,8 @@ impl GameWorld {
         self.bag.set_open(Inventory::SIZE);
     }
 
+    /// Сколько мир пролежал в файле, знает тот, кто его открыл: пусть скажет об этом
+    /// [`GameWorld::come_back`].
     pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
         let mut world = Self::restore(save, player)?;
         world.settle_beams();
@@ -684,6 +693,7 @@ impl GameWorld {
             omens: Vec::new(),
             threat: Threat::new(chance),
             distracted: false,
+            on_paper: false,
             grates: Vec::new(),
             gnawed: 0.0,
             ear: Ear::default(),
@@ -757,6 +767,7 @@ impl GameWorld {
             lights,
             beam_lights: Vec::new(),
             clock,
+            unix: 0,
             rest: Variant::Nil,
         }
     }

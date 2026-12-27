@@ -281,7 +281,7 @@ impl GameWorld {
             self.with_orders(cell, |orders| orders.promise(making));
         }
         self.set_out(i, (0, 0));
-        self.leave(i, BENCH_EVERY);
+        self.leave(i, self.long_job(BENCH_EVERY));
     }
 
     /// Взять припас из хранилищ рядом, ближние первыми.

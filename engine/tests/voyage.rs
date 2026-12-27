@@ -454,15 +454,20 @@ fn tap(world: &mut GameWorld) {
     }
 }
 
-/// Войти, подойти к красной кнопке, нажать её и долететь.
-fn fly(world: &mut GameWorld) {
+/// Войти, подойти к красной кнопке, нажать её и долететь. Возвращает, что игра сказала в пути.
+fn fly(world: &mut GameWorld) -> Vec<String> {
     tap(world);
     let corner = world.room().expect("котик в кабине").corner;
     world.hero.position = corner.offset(10.5 * 16.0, -11.0);
     tap(world);
     assert!(world.voyage.countdown.is_some());
-    live(world, 16.5);
+    let mut told = Vec::new();
+    for _ in 0..990 {
+        live(world, STEP);
+        told.append(&mut world.said);
+    }
     assert!(world.voyage.flight.is_none() && world.room().is_none());
+    told
 }
 
 #[test]
@@ -495,6 +500,29 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+#[test]
+fn a_land_grows_while_the_cat_is_in_another() {
+    const NOON: i64 = 1_798_000_000;
+    const RESTED: &str = "Пока тебя не было, этот край отдохнул. Дней прошло: ";
+    let mut world = ready_rocket();
+    world.unix = NOON;
+    let is_rest = |line: &String| line.starts_with(RESTED);
+    assert!(!fly(&mut world).iter().any(is_rest), "в Снегу ещё не были");
+
+    // Игру закрыли в Снегу и открыли через час. Дом всё это время ждал, а со Снегом расстались только что.
+    let file = encode(&world.save());
+    let mut world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    world.unix = NOON + 3600;
+    world.set_course(Biome::Meadow);
+    beside_the_hatch(&mut world);
+    let told = fly(&mut world);
+    let rested: Vec<_> = told.iter().filter(|line| is_rest(line)).collect();
+    assert_eq!(rested, [&format!("{RESTED}12.")]);
+
+    let snow = world.rest.get("parked").unwrap().int("snow", 0);
+    assert_eq!(snow, NOON + 3600, "край помнит, когда из него улетели");
 }
 
 #[test]

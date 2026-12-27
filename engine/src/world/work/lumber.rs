@@ -148,7 +148,7 @@ impl GameWorld {
         let trip = self.trip_to_plant(i, plant);
         let road = self.set_out(i, trip);
         // В обход стены дольше.
-        self.leave(i, (walk(road as i32) * 2.).max(LUMBER_EVERY));
+        self.leave(i, (walk(road as i32) * 2.).max(self.long_job(LUMBER_EVERY)));
     }
 
     /// У дерева: срубить и посадить семечко (`Game.plant_fell`). Дерево успел срубить герой или
@@ -171,7 +171,9 @@ impl GameWorld {
         }
         plant.born = seconds;
         (plant.fruit, plant.ripe) = (0, 0.);
-        plant.shake = SWAY;
+        if !self.on_paper {
+            plant.shake = SWAY;
+        }
         self.lumber(i).cargo = cargo;
         self.hear_place(i, Sound::Mine, -10., 0.75);
     }

@@ -14,7 +14,7 @@ use crate::{
             PRESS_PANEL_OUT, PRESS_QUEUE, PRESS_SECONDS, SIREN_RADIUS_TILES, SIREN_RECHARGE,
             SIREN_TIME, SPORE_BED_SECONDS, SPORE_BED_TRAY,
         },
-        Item,
+        Item, Machine as Kind,
     },
     godot::Variant,
     inventory::Stack,
@@ -333,6 +333,10 @@ impl Barrel {
     pub fn buckets(&self) -> i32 {
         floor(self.water + 0.0001)
     }
+
+    fn fill(&mut self, water: f64) {
+        self.water = (self.water + water).min(BARREL_CAP.into());
+    }
 }
 
 impl Dispenser {
@@ -507,17 +511,43 @@ impl GameWorld {
     fn run_barrel(&mut self, i: usize, barrel: &mut Barrel) {
         let cell = self.buildings[i].cell;
         if tick(&mut barrel.wait, RAIN_PERIOD) {
-            let clear = |up: i32| up > cell.y || self.is_free(cell, (0, -up));
-            barrel.open = (1..=BARREL_SKY_CELLS).all(clear);
+            barrel.open = self.sees_rain(cell);
         }
         if barrel.open {
             let day = match self.clock.pace {
                 Pace::Game => PLAY_CYCLE,
                 _ => DAY_LENGTH,
             };
-            let water = barrel.water + self.rain() * STEP / day;
-            barrel.water = water.min(BARREL_CAP.into());
+            barrel.fill(self.rain() * STEP / day);
         }
+    }
+
+    /// Есть ли дождю куда падать: над бочкой пусто.
+    fn sees_rain(&self, cell: Cell) -> bool {
+        let clear = |up: i32| up > cell.y || self.is_free(cell, (0, -up));
+        (1..=BARREL_SKY_CELLS).all(clear)
+    }
+
+    /// Дождь лил столько секунд подряд (`RainBarrel.rest`). Возвращает, сколько вёдер набралось во всех
+    /// бочках.
+    pub(super) fn rain_on_barrels(&mut self, seconds: f64) -> i32 {
+        let water = self.rain() * seconds / DAY_LENGTH;
+        let mut buckets = 0;
+        for i in 0..self.buildings.len() {
+            if self.buildings[i].kind != Kind::Barrel {
+                continue;
+            }
+            let is_open = self.sees_rain(self.buildings[i].cell);
+            if let Work::Barrel(barrel) = &mut self.buildings[i].work {
+                barrel.open = is_open;
+                if is_open {
+                    let before = barrel.buckets();
+                    barrel.fill(water);
+                    buckets += barrel.buckets() - before;
+                }
+            }
+        }
+        buckets
     }
 
     /// Сколько вёдер дождя выпадает за сутки: в снегу вдвое, в Адском краю ни капли.
