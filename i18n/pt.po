@@ -3906,6 +3906,11 @@ msgstr "A sombra recuou. A defesa está aguentando!"
 msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
 msgstr "Tem uma sombra perto! Clique nela para dar uma patada. Pulso (Q): ela fica atordoada."
 
+#. конец кампании; игрок выучил этот сигнал в первой главе; кто ответил снизу — загадка всей игры, её не раскрываем
+#: scripts/campaign/first_flight.gd
+msgid "Тс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?"
+msgstr "Psiu… Está ouvindo? Toc, toc, to-o-oc! Alguém respondeu lá de baixo, debaixo da neve. Mas os três estão se aquecendo perto do fogão… Quem será?"
+
 #: scripts/campaign/first_flight.gd
 msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
 msgstr "Clique com o botão direito no espelho para girá-lo. O raio vermelho tem que chegar até a lâmpada."
@@ -15439,8 +15444,8 @@ msgid "Время главы: %d:%02d"
 msgstr "Tempo do capítulo: %d:%02d"
 
 #: scripts/main.gd
-msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
-msgstr "Todos os capítulos concluídos! Agora — jogo livre: está no menu."
+msgid "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!"
+msgstr "Todos os capítulos concluídos! Agora — jogo livre: descubra quem está batendo lá embaixo!"
 
 #: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
@@ -27402,6 +27407,11 @@ msgstr "Tem algo brilhando ali"
 #: scripts/world/knock.gd
 msgid "Топливо для горелки"
 msgstr "Combustível para o queimador"
+
+#. Уголёк говорит это игроку, который в кампании спас его в Снегу; «Снег» — край, название
+#: scripts/world/knock.gd
+msgid "Точка, точка, тире — так я мигал тебе из Снега, помнишь? А этот стучит глубже, чем я спускался. Ровно, как сердце."
+msgstr "Ponto, ponto, traço — era assim que eu piscava para você de Neve, lembra? Mas este bate mais fundo do que eu desci. Certinho, como um coração."
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd

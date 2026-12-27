@@ -33,6 +33,8 @@ const SEA: i32 = 64;
 const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 /// Рыба подрастает раз в столько секунд.
 const GROWS: f64 = 2.;
+/// Пока котика не было, она растёт шагами не длиннее стольких секунд.
+const LEAP: f64 = 30.;
 /// Больше водоёмов файл не помнит.
 const MOST: usize = 256;
 
@@ -332,6 +334,22 @@ impl GameWorld {
         self.waters
             .list
             .retain_mut(|water| water.grow(lakes, seconds));
+    }
+
+    /// Котика не было столько секунд, а рыба росла. Прирост тем меньше, чем её больше, поэтому шаги тут
+    /// короткие (`Away._pass`).
+    pub(super) fn pass_waters(&mut self, seconds: f64) {
+        let steps = -floor(-seconds / LEAP).min(-1);
+        let lakes = &self.land.lakes;
+        for _ in 0..steps {
+            let grows = |water: &mut Water| water.grow(lakes, seconds / f64::from(steps));
+            self.waters.list.retain_mut(grows);
+        }
+    }
+
+    /// Сколько рыбы во всех водоёмах.
+    pub(super) fn count_fish(&self) -> f64 {
+        self.waters.list.iter().map(|water| water.fish).sum()
     }
 
     pub(super) fn is_water(&self, Cell { x, y }: Cell) -> bool {

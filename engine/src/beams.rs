@@ -277,6 +277,12 @@ impl Beams {
         &self.light
     }
 
+    /// Номера источников, чей сильный луч кончается в глухой постройке этой клетки.
+    pub(crate) fn sources_of(&self, cell: usize) -> &[usize] {
+        let wall = self.picture.walls.get(&cell);
+        wall.map_or(&[], |(_, sources)| sources)
+    }
+
     /// Клетки глухих построек, в которых кончается сильный луч, и номера его источников.
     pub fn sources(&self) -> impl Iterator<Item = (usize, &[usize])> {
         self.picture

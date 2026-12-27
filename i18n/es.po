@@ -3906,6 +3906,11 @@ msgstr "La sombra retrocedió. ¡La defensa aguanta!"
 msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
 msgstr "¡Hay una sombra cerca! Haz clic en ella para darle un zarpazo. Pulso (Q): la aturde."
 
+#. конец кампании; игрок выучил этот сигнал в первой главе; кто ответил снизу — загадка всей игры, её не раскрываем
+#: scripts/campaign/first_flight.gd
+msgid "Тс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?"
+msgstr "Chis… ¿Oyes? ¡Toc, toc, to-o-oc! Alguien te respondió desde abajo, bajo la nieve. Pero los tres se calientan junto a la estufa… ¿Quién será?"
+
 #: scripts/campaign/first_flight.gd
 msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
 msgstr "Haz clic derecho en el espejo para girarlo. El rayo rojo debe llegar al farol."
@@ -15439,8 +15444,8 @@ msgid "Время главы: %d:%02d"
 msgstr "Tiempo del capítulo: %d:%02d"
 
 #: scripts/main.gd
-msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
-msgstr "¡Todos los capítulos superados! Ahora: juego libre, en el menú."
+msgid "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!"
+msgstr "¡Todos los capítulos superados! Ahora, juego libre: ¡descubre quién llama desde abajo!"
 
 #: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
@@ -27402,6 +27407,11 @@ msgstr "Algo brilla ahí"
 #: scripts/world/knock.gd
 msgid "Топливо для горелки"
 msgstr "Combustible para el quemador"
+
+#. Уголёк говорит это игроку, который в кампании спас его в Снегу; «Снег» — край, название
+#: scripts/world/knock.gd
+msgid "Точка, точка, тире — так я мигал тебе из Снега, помнишь? А этот стучит глубже, чем я спускался. Ровно, как сердце."
+msgstr "Punto, punto, raya: así te hacía señas desde Nieve, ¿recuerdas? Pero este llama más hondo de lo que yo bajé. Parejito, como un corazón."
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
