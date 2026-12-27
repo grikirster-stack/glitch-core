@@ -133,6 +133,8 @@ pub struct Raid {
     /// Итог с советом и до какой секунды игры он на плашке.
     note: String,
     note_till: f64,
+    /// Итог ещё на плашке, и совет меняется вместе с базой. Прочитанный из файла остаётся как был.
+    advises: bool,
 }
 
 impl Raid {
@@ -173,6 +175,7 @@ impl Raid {
             anchor: cell(game, "base_mark_wave"),
             note: game.text("raid_note", "").into(),
             note_till: 0.0,
+            advises: false,
         }
     }
 
@@ -406,6 +409,7 @@ impl GameWorld {
             self.reward_defender();
         }
         self.raid.stage = Stage::Over;
+        self.raid.advises = true;
         self.raid.left = SHOWN;
         self.raid.anchor = self.raid.mark;
         self.said.push(self.raid_outcome());
@@ -433,7 +437,7 @@ impl GameWorld {
         let note = self.raid_note();
         let raid = &mut self.raid;
         raid.stage = Stage::Quiet;
-        raid.gnaws = false;
+        (raid.advises, raid.gnaws) = (false, false);
         (raid.note, raid.note_till) = (note, self.clock.seconds + SHOWN);
         (raid.target, raid.entrance) = (None, None);
         (raid.side, raid.harm) = (None, None);
@@ -585,7 +589,7 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ СЛОВА
 
-    /// Строка о налёте для нижней плашки: откуда ждать, что делать и чем кончилось.
+    /// Строка о налёте для плашки: откуда ждать, что делать и чем кончилось.
     pub fn raid_words(&self) -> Option<String> {
         let raid = &self.raid;
         match raid.stage {
@@ -624,9 +628,10 @@ impl GameWorld {
 
     /// Итог последнего налёта с советом.
     fn raid_note(&self) -> String {
-        match self.raid.stage {
-            Stage::Over => format!("{}. {}", self.raid_outcome(), self.raid_advice()),
-            _ => self.raid.note.clone(),
+        if self.raid.advises {
+            format!("{}. {}", self.raid_outcome(), self.raid_advice())
+        } else {
+            self.raid.note.clone()
         }
     }
 

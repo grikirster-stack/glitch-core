@@ -85,6 +85,7 @@ fn live(world: &mut GameWorld, seconds: f64) -> Vec<String> {
         world.play(Input::default());
         world.phantoms.retain(|shade| shade.is_raider());
         world.ninjas.clear();
+        world.birds.clear();
         said.append(&mut world.said);
     }
     said
@@ -346,6 +347,19 @@ fn a_raid_goes_on_after_loading() {
     assert!(!is_broken(&world, 0));
     live(&mut world, 0.2);
     assert!(is_broken(&world, 0));
+
+    // Итог с советом в файле уже готов, и заново его не составляют.
+    let note = |file: &Variant| file.get("game").unwrap().text("raid_note", "").to_owned();
+    let mut file = world.save();
+    let told = note(&file);
+    assert!(told.ends_with("Дальше: чини камнем. Или поставь запасную горелку."));
+    file.get_mut("threat").unwrap().set("raid_side", "");
+    let mut world = GameWorld::open(LegacySave { data: file }, PLAYER).unwrap();
+    live(&mut world, 9.0);
+    assert_eq!(
+        (world.raid.stage, note(&world.save())),
+        (RaidStage::Quiet, told)
+    );
 
     // В прежних файлах тень налёта стояла в общем составе ночи.
     let mut world = yard();
