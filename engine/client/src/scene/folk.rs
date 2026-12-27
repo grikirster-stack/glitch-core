@@ -133,6 +133,9 @@ impl Scene {
 
     /// Плашка: с кем поговорит клавиша E.
     pub(super) fn talk_words(&self) -> Option<String> {
+        if self.target()?.deed == mur_glitch_core::world::Deed::Neighbour {
+            return Some(words::talk(mur_glitch_core::yard::NAME));
+        }
         let name = NPCS[self.companion()?].name;
         Some(words::talk(name))
     }

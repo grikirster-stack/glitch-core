@@ -83,6 +83,7 @@ macro_rules! own {
             home: _,
             secret: _,
             villagers: _,
+            neighbour: _,
             favors: _,
             lock_quest: _,
             cheered: _,

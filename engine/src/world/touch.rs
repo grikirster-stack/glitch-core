@@ -79,6 +79,8 @@ pub enum Deed {
     Dismantle,
     /// Позвонить в колокольчик двора.
     Bell,
+    /// Заговорить с Пушком у Большого дерева.
+    Neighbour,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -151,7 +153,9 @@ pub enum Reply {
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
     /// Во дворе зазвонил колокольчик.
-    Rang,
+    Rang(bool),
+    /// Пушок ответил. Слова хранятся в его облачке.
+    Neighbour,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -256,7 +260,15 @@ impl GameWorld {
         if let Some((_, target)) = bell.filter(|(_, t)| t.cell == aim) {
             return Some(target);
         }
-        if let Some(npc) = self.talker() {
+        let npc = self.talker();
+        if self.closer_neighbour(npc) {
+            let (x, y) = cell_of(self.neighbour.pos);
+            return Some(Target {
+                cell: Cell { x, y },
+                deed: Deed::Neighbour,
+            });
+        }
+        if let Some(npc) = npc {
             let (x, y) = cell_of(self.villagers[npc].body.at);
             let (cell, deed) = (Cell { x, y }, Deed::Talk);
             return Some(Target { cell, deed });
@@ -500,6 +512,7 @@ impl GameWorld {
         }
         let free = match target.map(|target| target.deed) {
             Some(Deed::Bell) => Some(yard::bell_center(self.land.camp)),
+            Some(Deed::Neighbour) => Some(self.neighbour.pos),
             Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
             Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
             _ => None,
@@ -558,7 +571,7 @@ impl GameWorld {
                 key.used = true;
                 return fresh.then(|| {
                     self.hear(Sound::GondolaBell, -6.0, 1.05..=1.2);
-                    Reply::Rang
+                    Reply::Rang(self.neighbour.ring(true))
                 });
             }
             (Deed::Repair, Some(i)) => {
@@ -580,6 +593,14 @@ impl GameWorld {
                 self.hear_pick(plant);
                 let kind = self.plants[plant].kind;
                 return Some(Reply::Picked(kind, self.pick_plant(plant)));
+            }
+            (Deed::Neighbour, _) => {
+                key.used = true;
+                return if fresh {
+                    self.press_neighbour().map(|_| Reply::Neighbour)
+                } else {
+                    None
+                };
             }
             (Deed::Talk, _) => {
                 key.used = true;
