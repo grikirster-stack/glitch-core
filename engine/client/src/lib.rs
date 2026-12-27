@@ -296,7 +296,10 @@ impl App {
 
     /// Подогнать кадр под экран или окно. Ответ — ширина и высота кадра.
     pub fn fit(&mut self, screen: Screen) -> (usize, usize) {
-        let frame = screen.frame();
+        let mut frame = screen.frame();
+        if self.profile.ui_scale > 0. {
+            frame.ui_scale = screen.ui_scale(self.profile.ui_scale);
+        }
         if std::mem::replace(&mut self.frame, frame) != frame {
             if let Some(scene) = &mut self.scene {
                 scene.fit(frame, self.home);
@@ -1463,7 +1466,7 @@ impl App {
                 self.controller.step();
             }
             if frame_ms != 0 && !scene.is_paused() {
-                scene.step_plants(f64::from(frame_ms) / 1000.);
+                scene.step_effects(f64::from(frame_ms) / 1000.);
             }
             scene.settle();
             if scene.has_window() && !busy {
