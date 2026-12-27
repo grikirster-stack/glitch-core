@@ -1,6 +1,6 @@
 //! Туман войны, как `FogLayer` из scripts/ui/fog_layer.gd: неразведанное чёрное, разведанное
 //! вне круга обзора притушено. Дом на виду всегда, фонарик раздвигает туман впереди.
-//! Зарево вулкана придёт вместе с извержениями.
+//! Во время извержения зарево раздвигает полутень над склонами.
 
 use crate::{
     catalog::balance::{FLASHLIGHT_HALF_ANGLE, FLASHLIGHT_REACH, FOG_DIM, FOG_EDGE},
@@ -22,6 +22,8 @@ const EDGE: f32 = FOG_EDGE as f32 * SIDE;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Fog {
     hero: Vec2,
+    /// Жерло, радиус и сила зарева. На неразведанные клетки не влияет.
+    fire: Option<(Vec2, f32, f32)>,
     /// Радиус круга обзора сейчас, пиксели.
     pub radius: f64,
     /// Рамка дома: левый, верхний, правый и нижний края.
@@ -34,6 +36,7 @@ impl Fog {
     pub fn step(&mut self, world: &GameWorld, seconds: f64) {
         self.hero = world.hero.position;
         self.beam = world.flashlight();
+        self.fire = world.eruption.light(world.land.volcano);
         self.home = world.home().map(|home| {
             [home.x, home.y, home.x + home.w, home.y + home.h].map(|side| (side * TILE) as f32)
         });
@@ -134,7 +137,14 @@ impl Fog {
             // Конус чуть шире половины прямого угла, запас — на его мягкий край.
             ahead > 0. && near[1] <= ahead && square(near) < beam_length() * beam_length()
         });
-        if by_home || in_beam {
+        let by_fire = self.fire.is_some_and(|(at, radius, _)| {
+            let near = [0, 1].map(|i| {
+                let p = [at.x, at.y][i];
+                (corner[i] - p).max(p - corner[i] - SIDE).max(0.)
+            });
+            square(near) < radius * radius
+        });
+        if by_home || in_beam || by_fire {
             Zone::Mixed
         } else if square(near) >= radius * radius {
             Zone::Even(1. - FOG_DIM as f32)
@@ -190,6 +200,10 @@ impl Fog {
             let dx = (from - x).max(x - to).max(0.);
             let dy = (high - y).max(y - low).max(0.);
             shade *= smooth(0., EDGE, root(dx * dx + dy * dy));
+        }
+        if let Some((at, radius, power)) = self.fire {
+            let (dx, dy) = (x - at.x, y - at.y);
+            shade *= 1. - power * (1. - smooth(0.6 * radius, radius, root(dx * dx + dy * dy)));
         }
         shade
     }
