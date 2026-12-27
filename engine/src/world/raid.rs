@@ -432,7 +432,11 @@ impl GameWorld {
         let target = self.raid.target.map(middle);
         if target.is_some_and(|at| hero.distance_to(at) <= near) {
             let scrap = Stack::new(Item::SCRAP, RAID_SCRAP as u32);
-            self.bag.add(&self.catalog, scrap);
+            let left = self.bag.add(&self.catalog, scrap);
+            if !left.is_empty() {
+                // Рюкзак полон — награда ждёт у лап.
+                self.drops.toss(left, hero);
+            }
             self.pay_raid(self.raid.number);
         }
     }

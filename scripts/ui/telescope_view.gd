@@ -746,15 +746,46 @@ func _fly_over(from: Vector2, to: Vector2) -> void:
 	_draw_rocket(from.lerp(to, k) + out * sin(PI * k) * lift, (to - from + out * cos(PI * k) * PI * lift).normalized())
 
 
-## Маленький котолёт: рыжий бак, красный нос, огонёк из сопла.
+## Котолёт маршрута, 16×6. Палитра assets/rocket.txt, нос направлен вдоль +X.
 func _draw_rocket(at: Vector2, dir: Vector2) -> void:
-	var a: float = dir.angle()
-	draw_set_transform(at.round(), a, Vector2.ONE)
-	draw_rect(Rect2(-6, -3, 10, 6), Color("#F09A4A"))
-	draw_rect(Rect2(4, -2, 3, 4), Color("#E8483A"))
-	draw_rect(Rect2(-1, -1, 2, 2), Color("#8EC8F0"))
-	draw_rect(Rect2(-9, -2, 3, 4), Color("#FFD86E") if fmod(_t * 8.0, 1.0) < 0.5 else Color("#FF7A2E"))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Поворачиваем вдоль касательной без повторного вычисления угла и синуса.
+	# Шаг оси 1/1024 даёт одинаковые вершины на всех платформах.
+	var axis := (dir * 1024.0).round() / 1024.0
+	var pose := Transform2D(axis, Vector2(-axis.y, axis.x), at.round())
+	var flame: Color = Color("#FFD24A") if fmod(_t * 8.0, 1.0) < 0.5 else Color("#FF7A2A")
+	_ship_part(pose, Rect2(-9, -1, 3, 2), flame)
+	_ship_part(pose, Rect2(-8, -2, 2, 4), flame)
+	_ship_part(pose, Rect2(-8, -1, 2, 2), Color("#FFF2D6"))
+	# Корпус с поясом и соплом.
+	_ship_part(pose, Rect2(-6, -2, 11, 4), Color("#4A3A44"))
+	_ship_part(pose, Rect2(-5, -3, 10, 6), Color("#4A3A44"))
+	_ship_part(pose, Rect2(-6, -1, 1, 2), Color("#5E5A66"))
+	_ship_part(pose, Rect2(-5, -2, 9, 4), Color("#F2994A"))
+	_ship_part(pose, Rect2(-5, -2, 9, 1), Color("#FFC27A"))
+	_ship_part(pose, Rect2(-5, 1, 9, 1), Color("#D0763A"))
+	_ship_part(pose, Rect2(-2, -2, 1, 4), Color("#FFF2D6"))
+	# Стабилизаторы.
+	_ship_part(pose, Rect2(-6, -3, 2, 1), Color("#E8483A"))
+	_ship_part(pose, Rect2(-5, -2, 2, 1), Color("#FF8563"))
+	_ship_part(pose, Rect2(-6, 2, 2, 1), Color("#B8302A"))
+	_ship_part(pose, Rect2(-5, 1, 2, 1), Color("#E8483A"))
+	# Иллюминатор в тёмной раме.
+	_ship_part(pose, Rect2(-1, -1, 4, 2), Color("#4A3A44"))
+	_ship_part(pose, Rect2(0, -2, 2, 4), Color("#4A3A44"))
+	_ship_part(pose, Rect2(0, -1, 2, 2), Color("#408AB3"))
+	_ship_part(pose, Rect2(0, -1, 2, 1), Color("#9EDCF2"))
+	_ship_part(pose, Rect2(0, -1, 1, 1), Color("#FFF2D6"))
+	# Красный нос и два ушка.
+	_ship_part(pose, Rect2(3, -2, 2, 4), Color("#E8483A"))
+	_ship_part(pose, Rect2(4, -3, 3, 1), Color("#E8483A"))
+	_ship_part(pose, Rect2(4, 2, 3, 1), Color("#B8302A"))
+	_ship_part(pose, Rect2(5, -3, 1, 2), Color("#FFAEC9"))
+	_ship_part(pose, Rect2(5, 1, 1, 2), Color("#FFAEC9"))
+
+
+func _ship_part(pose: Transform2D, r: Rect2, color: Color) -> void:
+	draw_colored_polygon(pose * PackedVector2Array([r.position, Vector2(r.end.x, r.position.y),
+			r.end, Vector2(r.position.x, r.end.y)]), color)
 
 
 ## Труба телескопа: латунное кольцо вокруг линзы и чернота за ним.

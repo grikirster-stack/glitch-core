@@ -9,6 +9,7 @@ mod cable;
 mod climb;
 mod clock;
 mod crew;
+mod deeds;
 mod discovery;
 mod editor;
 mod fish;
@@ -79,8 +80,8 @@ use mur_glitch_core::{
     view::View,
     weather::Weather,
     world::{
-        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental, Reply,
-        StatueReply, Tap, Target, STEP,
+        Command, Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental,
+        Reply, StatueReply, Tap, Target, STEP,
     },
     worldgen::Cell,
 };
@@ -220,6 +221,8 @@ pub(crate) struct Scene {
     pub cues: Vec<Cue>,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
+    /// Навык только что выучен, и его пора записать в настройки.
+    learnt: Option<Wish>,
     /// Только у игры, начатой из мастерской в этом сеансе.
     pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
@@ -292,6 +295,7 @@ impl Scene {
         let mut scene = Self {
             gallery,
             touched: false,
+            learnt: None,
             map_start: None,
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
@@ -567,12 +571,12 @@ impl Scene {
             }
             return;
         }
-        let bag = &mut self.world.bag;
+        let bag = &self.world.bag;
         if slot >= bag.hotbar() {
             return;
         }
-        bag.selected = slot;
-        let held = bag.selected_stack();
+        let held = bag.slots[slot];
+        self.ask(Command::Select(slot));
         if !held.is_empty() {
             let name = self.world.catalog.item_name(held.item).to_owned();
             self.say(&name);

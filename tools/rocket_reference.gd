@@ -85,7 +85,7 @@ func _run() -> void:
 	var canvas = Recorder.new()
 	Recorder.pen = canvas
 	var script: GDScript = Recorder.open_node("res://scripts/entities/rocket.gd", {
-		"paint_hull(self, o, cut)": "paint_hull(Pen.pen, o, cut)",
+		"Art.draw(self,": "Art.draw(Pen.pen,",
 		"cab.build_cabin(self)": "pass",
 		"randf_range(": "_dice.randf_range(",
 		"randf()": "_dice.randf()",
@@ -181,7 +181,9 @@ func _draw_cabins(Recorder: GDScript, canvas) -> void:
 
 ## Экран полёта: на окнах разного размера и в разные секунды, и пока темнеет, и когда светлеет.
 func _draw_space(Recorder: GDScript, canvas) -> void:
-	var screen: Control = Recorder.open_node("res://scripts/ui/flight_fx.gd").new()
+	var screen: Control = Recorder.open_node("res://scripts/ui/flight_fx.gd", {
+		"Art.fly(self,": "Art.fly(Pen.pen,",
+	}).new()
 	screen._ready()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED

@@ -15,6 +15,7 @@ use super::{
     words::{fishes, plural, shifts, steps},
     Cell, GameWorld, Stall, Work, SELF,
 };
+use crate::state::State;
 use crate::{body::cell_of, catalog::Item, terrain::Biome};
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
@@ -40,7 +41,7 @@ pub enum Mark {
 }
 
 /// Что покупают рыбками из копилок, нажав строку-кнопку.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Deal {
     /// Научить работника с таким именем до такой звезды. По имени, а не по месту: он мог перейти.
     Lesson { name: u8, stars: u8 },

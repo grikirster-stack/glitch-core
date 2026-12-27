@@ -50,7 +50,6 @@ impl Scene {
     pub(super) fn draw_voyage(&self, canvas: &mut Canvas, light: &mut Light) {
         let voyage = &self.world.voyage;
         let (wide, tall) = canvas.size;
-        // На этой строке стоят и цифры, и «Поехали!».
         let base = tall * 28 / 100;
         if let Some(time) = voyage.flight {
             let mut sketch = canvas::Canvas::default();
@@ -70,10 +69,17 @@ impl Scene {
         let Some(left) = voyage.countdown else {
             return;
         };
+        // В широкой кабине полоса и окна над головой. Секунды и курс ставим под полом.
+        let below = wide >= tall && self.indoors.is_some();
+        let (base, scale) = if below {
+            (tall * 76 / 100, 4)
+        } else {
+            (base, 6)
+        };
         // Каждая секунда разгорается заново.
         let glow = 0.6 + 0.4 * (1. - left % 1.);
         let ink = blend(DARK, GOLD, (glow * 256.) as i32);
-        canvas.headline(base - 42, 6, &left.ceil().to_string(), ink);
+        canvas.headline(base - 7 * scale, scale, &left.ceil().to_string(), ink);
         let [course, _] = self.world.course_words();
         canvas.headline(base + 10, 2, &format!("{course}!"), LINE);
     }

@@ -1,13 +1,14 @@
 class_name FlightFx
 extends Control
 ## Отсчёт и полёт котолёта поверх игры (docs/rocket.md).
-##   * отсчёт — крупные цифры «10… 9…» вверху экрана и «Поехали!» на нуле;
+##   * отсчёт — крупные цифры «10… 9…» и «Поехали!» на нуле;
 ##   * полёт (Voyage.FLIGHT_TIME с) — экран темнеет в космос: звёзды летят вниз,
 ##     сбоку — газовый гигант, в центре — котолёт с огнём из сопла; подпись «Летим
 ##     в …». Пока экран в звёздах, хост меняет мир (Voyage.SWAP_AT); в конце экран
 ##     светлеет — котолёт уже на новой площадке.
 ## Рисует по Game.voyage (у клиента — кадр ROCKET). Ввод не забирает.
 
+const Art = preload("res://scripts/core/rocket_art.gd")
 const FADE: float = 0.8
 const C_SPACE: Color = Color("#0B0E24")
 const C_STAR: Color = Color("#FFF2C8")
@@ -20,6 +21,7 @@ var _was_cd: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = 99
 	for i in 90:
@@ -55,13 +57,17 @@ func _draw() -> void:
 		_draw_flight(float(v.flight), sz, font, v)
 	if float(v.countdown) >= 0.0:
 		var s: int = int(ceil(float(v.countdown)))
-		var big: int = UI.FONT["title"] * 3
+		# В широком кадре над пилотом заняты и окна, и световая полоса.
+		# Под полом остаётся место до подсказки E даже на ближнем зуме.
+		var below := sz.x >= sz.y and is_instance_valid(v.rocket) and bool(v.rocket.inside)
+		var base := sz.y * (0.76 if below else 0.28)
+		var big: int = UI.FONT["title"] * (2 if below else 3)
 		var pulse: float = 1.0 - fmod(float(v.countdown), 1.0)
 		var col: Color = Color(1.0, 0.85, 0.35, 0.6 + 0.4 * pulse)
-		draw_string_outline(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, 8,
+		draw_string_outline(font, Vector2(0, base), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, 8,
 				Color(0.15, 0.08, 0.05, 0.9))
-		draw_string(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, col)
-		draw_string(font, Vector2(0, sz.y * 0.28 + 40.0), tr("Облёт планеты!") if bool(v.planet_locked())
+		draw_string(font, Vector2(0, base), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, col)
+		draw_string(font, Vector2(0, base + (30.0 if below else 40.0)), tr("Облёт планеты!") if bool(v.planet_locked())
 				else tr("Летим в «%s»!") % tr(v.dest_name(v.target_biome())),
 				HORIZONTAL_ALIGNMENT_CENTER, sz.x, UI.FONT["body"], Color(1, 1, 1, 0.9))
 	elif _go_t > 0.0:
@@ -95,33 +101,9 @@ func _draw_flight(t: float, sz: Vector2, font: Font, v) -> void:
 	for k in 3:
 		draw_rect(Rect2(pc.x - pr * 0.9, pc.y - pr * 0.5 + float(k) * pr * 0.35, pr * 1.8, pr * 0.12),
 				Color(0.95, 0.75, 0.95, a * 0.8))
-	# Котолёт по центру: корпус, нос, окно, огонь.
-	var sc: float = maxf(3.0, floorf(minf(sz.x, sz.y) / 120.0))
-	var c0: Vector2 = Vector2(sz.x * 0.5, sz.y * 0.55 + sin(t * 6.0) * 3.0)
-	_px(c0 + Vector2(-5, -18) * sc, Vector2(10, 22) * sc, Rocket.BODY, a)
-	_px(c0 + Vector2(-3, -24) * sc, Vector2(6, 6) * sc, Rocket.NOSE, a)
-	_px(c0 + Vector2(-1, -27) * sc, Vector2(2, 3) * sc, Rocket.NOSE, a)
-	_px(c0 + Vector2(-2, -14) * sc, Vector2(4, 4) * sc, Rocket.GLASS, a)
-	# В иллюминаторе — котик: ушки и мордочка.
-	_px(c0 + Vector2(-1.5, -12.5) * sc, Vector2(3, 2.5) * sc, Color("#F4EAD2"), a)
-	_px(c0 + Vector2(-1.5, -13.5) * sc, Vector2(1, 1) * sc, Color("#F4EAD2"), a)
-	_px(c0 + Vector2(0.5, -13.5) * sc, Vector2(1, 1) * sc, Color("#F4EAD2"), a)
-	_px(c0 + Vector2(-1, -12) * sc, Vector2(0.6, 0.6) * sc, Color("#2A2030"), a)
-	_px(c0 + Vector2(0.4, -12) * sc, Vector2(0.6, 0.6) * sc, Color("#2A2030"), a)
-	for i in 4:
-		_px(c0 + Vector2(-4.5, -16 + i * 5) * sc, Vector2(0.6, 0.6) * sc, Rocket.RIVET, a)
-		_px(c0 + Vector2(3.9, -16 + i * 5) * sc, Vector2(0.6, 0.6) * sc, Rocket.RIVET, a)
-	_px(c0 + Vector2(-5, -6) * sc, Vector2(10, 1) * sc, Rocket.STRIPE, a)
-	_px(c0 + Vector2(-8, 0) * sc, Vector2(3, 4) * sc, Rocket.NOSE, a)
-	_px(c0 + Vector2(5, 0) * sc, Vector2(3, 4) * sc, Rocket.NOSE, a)
-	var fl: float = 6.0 + sin(t * 30.0) * 2.0
-	_px(c0 + Vector2(-3, 4) * sc, Vector2(6, fl) * sc, Rocket.FLAME_HOT, a)
-	_px(c0 + Vector2(-1.5, 4) * sc, Vector2(3, fl * 0.7) * sc, Rocket.FLAME, a)
+	# Целый масштаб оставляет место для огня и строки с названием края.
+	var sc := maxf(1.0, floorf(minf(sz.x, sz.y) / 160.0))
+	var feet := Vector2(roundf(sz.x * 0.5), roundf(sz.y * 0.54 + sin(t * 6.0) * 3.0))
+	Art.fly(self, feet, sc, t, a)
 	draw_string(font, Vector2(0, sz.y * 0.85), String(v.flight_line(t)), HORIZONTAL_ALIGNMENT_CENTER, sz.x,
 			UI.FONT["title"], Color(1, 1, 1, a))
-
-
-func _px(p: Vector2, s: Vector2, c: Color, a: float) -> void:
-	var col: Color = c
-	col.a = a
-	draw_rect(Rect2(p.round(), s.round()), col)
