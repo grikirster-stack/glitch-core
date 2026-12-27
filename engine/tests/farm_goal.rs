@@ -1,0 +1,329 @@
+//! Хозяйство на карточке «Сейчас» глазами игрока: чего ждёт двор, что в нём построить дальше, кого нанять
+//! и на что потратить рыбок. Слово в слово её сверяет examples/verify_farm_goal.rs.
+use mur_glitch_core::{
+    body::center,
+    catalog::{Item, Machine, Tile},
+    inventory::Stack,
+    skills::Skills,
+    terrain::Biome,
+    world::{work::Deal, Card, GameWorld, Input, Player, Purse, Work, STEP},
+    worldgen::Cell,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const FLOOR: i32 = 40;
+const HOME: i32 = 100;
+/// Столько секунд дело стоит, прежде чем карточка сменит его.
+const STUCK: f64 = 301.0;
+
+/// Ровный двор вдали от лагеря: доска склада, сундук рядом с ней и котик с пустым рюкзаком и кошельком.
+fn yard() -> GameWorld {
+    let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
+    world.give_kit();
+    for x in HOME - 70..=HOME + 90 {
+        for y in 0..FLOOR {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        for y in FLOOR..FLOOR + 5 {
+            world.set_tile(x, y, Tile::DIRT.0);
+        }
+    }
+    build(&mut world, Machine::Storage, HOME);
+    build(&mut world, Machine::Chest, HOME + 1);
+    world.bag.slots.fill(Stack::EMPTY);
+    world.take_purse(Purse::default(), 7);
+    world.purse.fish = Some(0);
+    (world.clock.day, world.clock.time) = (2, 0.3);
+    stand(&mut world, HOME - 20);
+    live(&mut world, 0.5);
+    world
+}
+
+/// Построить на полу двора. Возвращает номер постройки.
+fn build(world: &mut GameWorld, kind: Machine, x: i32) -> usize {
+    let cell = Cell { x, y: FLOOR - 1 };
+    world.build(kind, cell).unwrap();
+    world.building_at(cell).unwrap()
+}
+
+fn floor(x: i32) -> mur_glitch_core::math::Vec2 {
+    center((x, FLOOR - 1))
+}
+
+fn stand(world: &mut GameWorld, x: i32) {
+    world.hero.position = floor(x).offset(0., -3.);
+}
+
+fn give(world: &mut GameWorld, item: Item, count: u32) {
+    let left = world.bag.add(&world.catalog, Stack::new(item, count));
+    assert!(left.is_empty());
+}
+
+fn live(world: &mut GameWorld, seconds: f64) {
+    for _ in 0..(seconds / STEP).round() as usize {
+        world.hero.hp = world.traits.max_hp;
+        world.play(Input::default());
+    }
+}
+
+/// Прошло столько секунд, а котик ничего не делал.
+fn idle(world: &mut GameWorld, seconds: f64) {
+    world.clock.seconds += seconds;
+}
+
+fn card(world: &mut GameWorld) -> Card {
+    world.now(false).unwrap()
+}
+
+/// Ради чего дело, оно само и счёт.
+fn told(world: &mut GameWorld) -> String {
+    let card = card(world);
+    format!("{}: {} {}/{}", card.title, card.text, card.have, card.need)
+}
+
+const CARGO: &str = "Котолёт → «Снег»: Собери груз · Бревно 0/30";
+
+#[test]
+fn a_hired_cat_gets_its_chest_before_the_cargo() {
+    let mut world = yard();
+    assert_eq!(told(&mut world), CARGO);
+    build(&mut world, Machine::Basket, HOME + 20);
+    assert_eq!(told(&mut world), CARGO, "место пока ничьё не ждёт");
+    world.hire(floor(HOME + 20)).0.unwrap();
+    let title = "Корзина ждёт сундук";
+    let ore = card(&mut world);
+    assert_eq!(told(&mut world), format!("{title}: Добудь медную руду 0/6"));
+    assert_eq!((ore.aim, ore.make), (Some(Item::CHEST), None));
+
+    give(&mut world, Item::COPPER_ORE, 2);
+    let ingot = card(&mut world);
+    assert_eq!(ingot.text, "Сделай медный слиток");
+    assert_eq!(ingot.make, Some(Item::COPPER_INGOT));
+    give(&mut world, Item::COPPER_INGOT, 3);
+    assert_eq!(card(&mut world).make, Some(Item::CHEST));
+    give(&mut world, Item::CHEST, 1);
+    let put = card(&mut world);
+    assert_eq!(put.text, "Поставь сундук у корзины");
+    assert_eq!(put.at, Some(floor(HOME + 20)));
+    build(&mut world, Machine::Chest, HOME + 22);
+
+    // Дальше — копилка: платить работнику нечем. Не заинтересовало — карточка о другом, а груз всё это
+    // время тоже стоял.
+    world.bag.slots.fill(Stack::EMPTY);
+    let pail = "Работники ждут копилку: Добудь медную руду 0/4";
+    assert_eq!(told(&mut world), pail);
+    idle(&mut world, STUCK);
+    assert_eq!(card(&mut world).title, "Хозяйство");
+    give(&mut world, Item::COPPER_ORE, 1);
+    assert_eq!(
+        card(&mut world).title,
+        "Работники ждут копилку",
+        "дело пошло"
+    );
+}
+
+#[test]
+fn a_still_cargo_gives_way_to_the_next_building() {
+    let mut world = yard();
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, STUCK);
+    // С удочки у озера хозяйство и начинается.
+    let rod = card(&mut world);
+    assert_eq!(told(&mut world), "Хозяйство: Собери брёвна 0/3");
+    assert_eq!(rod.aim, Some(Item::WORK_ROD));
+    give(&mut world, Item::WORK_ROD, 1);
+    let lake = card(&mut world);
+    assert_eq!(lake.text, "Поставь удочку у озера");
+    let mut waters = world.waters.list.iter();
+    assert!(waters.any(|water| lake.at == Some(center((water.cell.x, water.cell.y)))));
+
+    // И на неё пять минут, потом снова груз, а за ним — следующее в очереди: терминал лагеря.
+    idle(&mut world, STUCK);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, STUCK);
+    let terminal = card(&mut world);
+    assert_eq!(terminal.text, "Прочитай терминал");
+    assert!(
+        terminal.detail.starts_with("Чертёж «"),
+        "{}",
+        terminal.detail
+    );
+    // Груз сдвинулся, пока карточка вела к терминалу: она всё равно договорит.
+    give(&mut world, Item::LOG, 1);
+    assert_eq!(card(&mut world).text, "Прочитай терминал");
+    idle(&mut world, STUCK);
+    assert_eq!(told(&mut world), CARGO.replace("0/30", "1/30"));
+
+    // Прилавок откроет первое поручение жителя.
+    idle(&mut world, STUCK);
+    let meet = card(&mut world);
+    assert_eq!(meet.title, "Жители ждут помощи");
+    assert!(
+        meet.detail.ends_with("Откроет рецепт прилавка"),
+        "{}",
+        meet.detail
+    );
+}
+
+#[test]
+fn spare_fish_call_for_a_lesson_once_a_day() {
+    let mut world = yard();
+    build(&mut world, Machine::Basket, HOME + 20);
+    build(&mut world, Machine::Chest, HOME + 22);
+    let pail = build(&mut world, Machine::Pail, HOME + 18);
+    world.hire(floor(HOME + 20)).0.unwrap();
+    let fill = |world: &mut GameWorld, fish| {
+        let Work::Pail(pail) = &mut world.buildings[pail].work else {
+            panic!("это копилка")
+        };
+        pail.fish = fish;
+    };
+    fill(&mut world, 8);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    assert_eq!(told(&mut world), CARGO, "на рассвет рыбки не останется");
+    fill(&mut world, 9);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    let lesson = card(&mut world);
+    assert_eq!(
+        told(&mut world),
+        "Рыбок хватает на учёбу: Научи работника 0/1"
+    );
+    assert!(lesson.lesson && lesson.at.is_none());
+    assert!(lesson
+        .detail
+        .ends_with(" станет быстрее: 8 рыбок из копилок"));
+
+    // Минута прошла — до завтра карточка о другом. Под землёй и ночью она не зовёт.
+    idle(&mut world, 61.0);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    assert_eq!(told(&mut world), CARGO);
+    world.clock.day += 1;
+    give(&mut world, Item::LOG, 1); // Груз идёт: иначе учёбу предложат вместо него.
+    assert!(!card(&mut world).lesson);
+    idle(&mut world, 61.0);
+    let grass = i32::from(world.land.surface[HOME as usize]);
+    world.hero.position = center((HOME, grass + 7));
+    assert!(!card(&mut world).lesson);
+    stand(&mut world, HOME - 20);
+    assert!(card(&mut world).lesson);
+    let board = world.farm_board();
+    let rows = board.sections.iter().flat_map(|section| &section.rows);
+    let deal = rows.filter_map(|row| row.deal).next().unwrap();
+    assert!(matches!(deal, Deal::Lesson { stars: 1, .. }));
+    world.make_deal(deal).unwrap().unwrap();
+    assert_eq!(
+        card(&mut world).have,
+        1,
+        "первый уже учён, и карточка снова о брёвнах"
+    );
+}
+
+#[test]
+fn a_stall_moves_to_its_crops() {
+    let mut world = yard();
+    let stall = build(&mut world, Machine::Stall, HOME + 20);
+    build(&mut world, Machine::Basket, HOME + 40);
+    build(&mut world, Machine::Pail, HOME + 38);
+    let store = build(&mut world, Machine::Chest, HOME + 43);
+    world.hire(floor(HOME + 40)).0.unwrap();
+    let chest = world.buildings[store].chest.as_mut().unwrap();
+    chest.slots[0] = Stack::new(Item::CHERRY, 80);
+    // Прилавок осматривается раз в две секунды.
+    live(&mut world, 2.5);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    let take = card(&mut world);
+    assert_eq!(
+        told(&mut world),
+        "Прилавок не видит урожай: Сними прилавок 0/1"
+    );
+    assert_eq!(take.at, Some(floor(HOME + 20)));
+    let words = "До урожая 23 клетки, а прилавок достаёт на 6. Перенеси его к ящику";
+    assert_eq!(take.detail, words);
+
+    world.pick_up(stall).unwrap();
+    let put = card(&mut world);
+    assert_eq!(put.text, "Поставь прилавок у урожая");
+    assert_eq!(put.at, Some(floor(HOME + 43)));
+    build(&mut world, Machine::Stall, HOME + 45);
+    assert_eq!(told(&mut world), CARGO);
+}
+
+#[test]
+fn the_first_worker_is_met_at_a_free_place() {
+    let mut world = yard();
+    build(&mut world, Machine::Basket, HOME + 20);
+    world.clock.time = 0.62;
+    let wait = card(&mut world);
+    assert_eq!(
+        told(&mut world),
+        "Место ждёт работника: Жди ниндзя у рабочего места 0/1"
+    );
+    assert_eq!(wait.at, Some(floor(HOME + 20)));
+
+    world.clock.time = 0.7;
+    live(&mut world, 0.1);
+    assert!(!world.ninjas.is_empty(), "место свободно, и отряд пришёл");
+    let ninja = card(&mut world);
+    assert_eq!(ninja.text, "Расколдуй котика-ниндзя");
+    assert!(world
+        .ninjas
+        .iter()
+        .any(|cat| ninja.at == Some(cat.position)));
+    // До места дальше восьмидесяти клеток: расколдованный так далеко не остался бы.
+    let far = world.building_at(Cell {
+        x: HOME + 20,
+        y: FLOOR - 1,
+    });
+    world.pick_up(far.unwrap()).unwrap();
+    build(&mut world, Machine::Basket, HOME + 85);
+    assert_eq!(card(&mut world).text, "Веди ниндзя к рабочему месту");
+
+    world.hire(floor(HOME + 85)).0.unwrap();
+    assert_ne!(card(&mut world).title, "Место ждёт работника");
+}
+
+#[test]
+fn an_empty_pond_gets_its_two_fish() {
+    let mut world = yard();
+    for x in HOME + 30..HOME + 36 {
+        for y in FLOOR..FLOOR + 3 {
+            world.set_tile(x, y, Tile::WATER.0);
+        }
+    }
+    build(&mut world, Machine::Rod, HOME + 29);
+    live(&mut world, 2.5);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, STUCK);
+    assert_eq!(
+        told(&mut world),
+        "Пруд ждёт мальков: Добудь медную руду 0/4"
+    );
+    give(&mut world, Item::BUCKET, 1);
+    assert_eq!(card(&mut world).text, "Зачерпни ведро воды");
+    world.bag.remove(Item::BUCKET, 1);
+    give(&mut world, Item::BUCKET_WATER, 1);
+    assert_eq!(told(&mut world), "Пруд ждёт мальков: Собери брёвна 0/3");
+    give(&mut world, Item::WORK_ROD, 1);
+    assert_eq!(card(&mut world).text, "Поставь удочку у озера");
+    world.bag.remove(Item::BUCKET_WATER, 1);
+    give(&mut world, Item::BUCKET_FISH, 1);
+    let release = card(&mut world);
+    assert_eq!(
+        told(&mut world),
+        "Пруд ждёт мальков: Выпусти рыбку в пруд 0/2"
+    );
+    assert_eq!(release.at, Some(center((HOME + 30, FLOOR))));
+
+    // Две рыбки в кошельке — ведро ни к чему.
+    world.bag.remove(Item::BUCKET_FISH, 1);
+    world.purse.fish = Some(2);
+    assert_eq!(card(&mut world).text, "Выпусти двух рыбок у удочки");
+}

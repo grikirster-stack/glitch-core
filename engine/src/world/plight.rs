@@ -1,8 +1,6 @@
 //! Что бывает с самим котиком: устаёт, спит, гибнет и просыпается дома (`_tick_fatigue`,
 //! `sleep_on_bed`, `_die`, `respawn_at` из scripts/entities/player.gd, `_respawn` из
 //! scripts/main.gd).
-//!
-//! Прокатные санки и ядро, у которого просыпаются вместо лагеря, придут со своими системами.
 
 use super::{clock::STEP, GameWorld, Loot, Pace};
 use crate::{
@@ -268,6 +266,7 @@ impl GameWorld {
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);
         self.mark_fall();
+        self.release_rentals();
         self.drop_sack();
         self.bury();
         self.plight = Some(Plight::Fell);

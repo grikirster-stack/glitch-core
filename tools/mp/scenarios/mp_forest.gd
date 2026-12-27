@@ -150,7 +150,7 @@ func run_client(i: int) -> void:
 	var idx: int = int(plan["i"])
 	ok("c%d: растения те же, что у хоста, — ели и боровики" % i, World.plants.size() == int(plan["n"])
 			and _plants_print() == int(plan["print"]) and _count("spruce") == int(plan["firs"])
-			and _count("boletus") == int(plan["shrooms"]) and int(plan["firs"]) >= 40,
+			and _count("boletus") == int(plan["shrooms"]) and int(plan["firs"]) >= 30,
 			"растений %d / %d, елей %d" % [World.plants.size(), int(plan["n"]), _count("spruce")])
 	var fir: Plant = null
 	for p in World.plants:

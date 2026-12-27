@@ -232,10 +232,14 @@ impl Scene {
             self.continue_stroke(false, true);
         }
         let mut sample = None;
+        let mut use_at = None;
         if let Some(editor) = &mut self.editor {
             if editor.fingers.iter().any(|f| f.0 == id) {
                 if id == MIDDLE || editor.panel.sampling {
                     sample = editor.drag.and_then(|drag| drag.released_at(screen(at)));
+                } else if editor.panel.tools.tool() == mur_glitch_core::editor::palette::Tool::Hand
+                {
+                    use_at = editor.drag.and_then(|drag| drag.released_at(screen(at)));
                 }
                 // Оставшийся после щипка палец ждёт нового касания.
                 editor.release_all(&self.world);
@@ -243,6 +247,8 @@ impl Scene {
         }
         if let Some(point) = sample {
             self.sample_brush(point);
+        } else if let Some(point) = use_at {
+            self.use_furniture(point, true);
         }
     }
 

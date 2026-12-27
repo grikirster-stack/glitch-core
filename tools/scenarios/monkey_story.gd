@@ -12,7 +12,7 @@ extends "res://tools/scenarios/monkey_play.gd"
 ## Долгая проба руками:
 ##   godot --headless --fixed-fps 60 --path . -- --scenario=monkey_story --seed=7 --fuzz-ops=2000 [--fuzz-often]
 ##   … --touch --fuzz-canvas=1600x720 — телефон лёжа;
-##   … --scenario-world=worlds/murgrad.json — наш мир: лапы и стука там нет, а письма, сигнал и ярмарка есть.
+##   … --scenario-world=worlds/murgrad.json — наш мир: стука, лапы и писем там нет, а сигнал и ярмарка есть.
 ## По сети то же делают двое — mp_monkey_story.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")

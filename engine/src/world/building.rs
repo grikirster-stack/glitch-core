@@ -70,6 +70,8 @@ impl Chest {
 pub struct Building {
     pub kind: Kind,
     pub cell: Cell,
+    /// Номер установки в сеансе мастерской. У исходных построек ноль.
+    pub(crate) placement: u64,
     pub hp: f64,
     pub max_hp: f64,
     /// Доля готовности.
@@ -114,6 +116,7 @@ impl Building {
         Some(Self {
             kind,
             cell,
+            placement: 0,
             hp,
             max_hp,
             progress: progress.unwrap_or_else(|| record.float("progress", 0.0)),

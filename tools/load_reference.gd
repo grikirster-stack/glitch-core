@@ -201,6 +201,7 @@ func _forget_ninjas() -> void:
 	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken") + get_nodes_in_group("bird"):
 		node.free()
 	_game._ninja_night = -1
+	_game._ninja_came = -1
 	_game._bird_night = -1
 	load("res://scripts/entities/cat_mob.gd")._next_id = 1
 	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
@@ -1205,6 +1206,7 @@ func _frame() -> void:
 	if _game.is_night() and _game._ninja_night != _game.day_number:
 		_game._ninja_night = _game.day_number
 		if _game.ninjas_tonight():
+			_game._ninja_came = _game.day_number
 			_game.spawn_ninja_squad()
 	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)

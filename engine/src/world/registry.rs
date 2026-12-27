@@ -42,6 +42,8 @@ pub enum Denial {
     Wet,
     /// Наверху или сбоку занято, а постройка выше клетки.
     Cramped,
+    /// Сколько домиков проката разрешено на карте.
+    RentalLimit(i32),
     /// Росток света сажают на траву или землю.
     Soil,
     /// Постройка базы или главы.
@@ -105,7 +107,7 @@ impl GameWorld {
     /// Поставить новую постройку героя.
     pub fn build(&mut self, kind: Kind, cell: Cell) -> Result<(), Denial> {
         self.check_site(kind, cell)?;
-        // Хозяина помнят не все (`Player._stamp_placed`), а его ник — только хозяйство.
+        // Хозяина помнят не все (`Player._stamp_placed`).
         let farm = matches!(
             kind,
             Kind::Basket
@@ -118,7 +120,8 @@ impl GameWorld {
                 | Kind::Rod
                 | Kind::Stall
         );
-        let owned = farm
+        let signed = farm || kind == Kind::SkiRental;
+        let owned = signed
             || matches!(
                 kind,
                 Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
@@ -127,14 +130,18 @@ impl GameWorld {
         if owned {
             own.push(("owner_uid", Variant::Int(SELF)));
         }
-        if farm {
+        if signed {
             own.push(("owner_nick", self.sower.nick.as_str().into()));
         }
         let record = match kind {
             Kind::RainbowCore => rainbow::record(cell),
             _ => building::record(kind, cell, own),
         };
-        let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        if self.is_workshop() {
+            self.placement += 1;
+            building.placement = self.placement;
+        }
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
         self.beams.place(index(cell), building.dir(), device);
@@ -165,7 +172,7 @@ impl GameWorld {
         let tall = |height| (0..height).all(|up| self.is_free(at, (0, -up)));
         let rooted = matches!(tile(1), Tile::GRASS | Tile::DIRT | Tile::MOSS);
         let fits = match kind {
-            Kind::Goal | Kind::Pylon => tall(3),
+            Kind::Goal | Kind::Pylon | Kind::SkiRental => tall(3),
             Kind::Scoreboard => tall(4),
             Kind::Hoop => tall(4) && self.ring_fits(at, 1),
             // Цветок вырастет выше клетки.
@@ -181,6 +188,8 @@ impl GameWorld {
             Err(Denial::Soil)
         } else if !fits {
             Err(Denial::Cramped)
+        } else if kind == Kind::SkiRental {
+            self.check_rental_limit()
         } else if wet {
             Err(Denial::Wet)
         } else {
@@ -197,7 +206,7 @@ impl GameWorld {
     }
 
     /// Повиснет ли кольцо с этой стороны стойки.
-    fn ring_fits(&self, at: Cell, side: i32) -> bool {
+    pub(super) fn ring_fits(&self, at: Cell, side: i32) -> bool {
         (2..=3).all(|up| self.is_free(at, (side, -up)))
     }
 
@@ -428,7 +437,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Dynamite
             | Kind::KeeperPost
             | Kind::RequestBox
-            | Kind::SkiRental
             | Kind::Statue
             | Kind::WormBurrow
     )

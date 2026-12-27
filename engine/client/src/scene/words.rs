@@ -18,8 +18,8 @@ use mur_glitch_core::{
     },
     paws::Refusal,
     world::{
-        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Plight, Reply, Taken, Target, Tended,
-        Work,
+        rental_limit_words, Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Plight, Reply,
+        Taken, Target, Tended, Work,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -97,10 +97,14 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
 }
 
 /// Почему постройка или растение не дались в лапы.
-pub(super) fn denial(why: Denial) -> &'static str {
+pub(super) fn denial(why: Denial, held: Item) -> String {
     match why {
         Denial::Busy => "Сюда нельзя поставить",
         Denial::Wet => "В воде и в лаве постройка не стоит",
+        Denial::RentalLimit(cap) => rental_limit_words(cap),
+        Denial::Cramped if matches!(held, Item::SKI_RENTAL | Item::SCOREBOARD) => {
+            "Тут тесно: нужна клетка и пустое место над ней"
+        }
         Denial::Cramped => "Тут тесно: нужно пустое место",
         Denial::Soil => "Росток света сажают на траву или землю",
         Denial::Permanent => "Это постройка базы, её не трогают",
@@ -116,6 +120,7 @@ pub(super) fn denial(why: Denial) -> &'static str {
         Denial::Fixed(PlantKind::Boletus) => "Грибницу не рубят: собери боровики",
         Denial::Fixed(_) => "Гнездо не трогают: возьми яйца",
     }
+    .into()
 }
 
 /// Почему семечко здесь не посадить.
@@ -188,9 +193,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, жителя, гондолы и комнаты свои слова: `plant`, `talk`, `Scene::cabin_words` и
-        // `Scene::room_words`.
-        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
+        // У растения, жителя, гондолы, проката и комнаты свои подсказки.
+        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Rent | Deed::Dismantle => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
 }
@@ -319,6 +323,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
+        Reply::Rental(outcome) => world.rental_words(outcome),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
         Reply::Read(..) => String::new(),
