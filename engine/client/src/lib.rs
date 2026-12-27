@@ -85,6 +85,8 @@ pub enum Action {
     /// Клавиши K и P: навыки котика и подарок рассвета.
     Skills,
     Gift,
+    /// Клавиша G: перекличка с друзьями.
+    RollCall,
     /// Клавиша T меняет время суток в мастерской.
     WorkshopClock,
     Editor,
@@ -1096,6 +1098,7 @@ impl App {
             | Action::Journal
             | Action::Skills
             | Action::Gift
+            | Action::RollCall
             | Action::WorkshopClock
             | Action::Editor
             | Action::ZoomIn
@@ -1331,6 +1334,7 @@ impl App {
             match button {
                 Button::Y => scene.choose(Action::Bag),
                 Button::Start => scene.open_pause(),
+                Button::Back if scene.is_called() => scene.call_friends(),
                 Button::Back => scene.follow_card(),
                 Button::LeftShoulder => scene.scroll(-1),
                 Button::RightShoulder => scene.scroll(1),
@@ -1402,7 +1406,8 @@ impl App {
                     self.play_with(self.home);
                     self.select(usize::from(vk - b'1'));
                 }
-                b'F' | b'P' | b'Q' | b'B' | b'X' | b'H' | b'G' | b'R' | b'E' | 0xdb | 0xdd => {
+                b'V' | b'F' | b'P' | b'Q' | b'B' | b'X' | b'H' | b'G' | b'R' | b'E' | 0xdb
+                | 0xdd => {
                     self.play_with(self.home);
                     self.scene.as_mut().unwrap().panel_key(vk, self.cursor);
                 }

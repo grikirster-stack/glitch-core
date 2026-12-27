@@ -1,6 +1,9 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
 use super::*;
-use crate::{Action, App};
+use crate::{
+    pad::{Key, Round},
+    Action, App, Button, Device,
+};
 use mur_glitch_core::{
     canvas::{Draw, Rect},
     catalog::{Rgba, Tile},
@@ -108,15 +111,16 @@ impl Duo {
     }
 }
 
+fn said(player: &mut Player, words: &str) -> bool {
+    let notes = player.scene().notes.notes();
+    notes.iter().any(|note| note.text.contains(words))
+}
+
 #[test]
 fn friends_meet_walk_and_part() {
     let mut duo = Duo::new("meet");
     assert_eq!(duo.host.friends(), ["Пушок"]);
     assert_eq!(duo.guest.friends(), ["Мура"]);
-    let said = |player: &mut Player, words: &str| {
-        let notes = player.scene().notes.notes();
-        notes.iter().any(|note| note.text.contains(words))
-    };
     assert!(said(&mut duo.host, "Пушок теперь играет с тобой"));
     // В следующий раз адрес Муры набирать не придётся.
     let address = spell(Ether::address(1));
@@ -227,6 +231,51 @@ fn a_guest_returns_after_a_break_and_learns_that_the_host_left() {
     duo.host.scene().open_pause();
     duo.live(10);
     assert_eq!(duo.host.scene().world.clock.seconds, before);
+}
+
+#[test]
+fn a_roll_call_is_answered_from_any_device() {
+    let mut duo = Duo::new("call");
+    let lamp = |player: &mut Player| player.party().friends[0].gear.lamp;
+    let mut pixels = vec![0; 640 * 360];
+    duo.guest.hold(Action::RollCall, true);
+    duo.guest.hold(Action::RollCall, false);
+    duo.live(24);
+    assert!(said(&mut duo.host, "Пушок: перекличка! G - ответить"));
+    assert_eq!(
+        (lamp(&mut duo.host), lamp(&mut duo.guest)),
+        (Some(true), Some(false))
+    );
+    assert!(duo.host.scene().is_called() && !duo.guest.scene().is_called());
+    duo.host.app.render(&mut pixels);
+
+    // На телефоне вместо плашки кнопка, и она зовёт отозваться.
+    let host = duo.host.scene();
+    assert!(host.team_area().is_some());
+    host.play_with(Device::Touch);
+    assert!(host.team_area().is_none() && host.has_key(Key::Call));
+    let Round { x, y, .. } = host.pad.key(Key::Call);
+    host.play_with(Device::Gamepad);
+    // На геймпаде отзывается Back: он ведёт по карточке, пока никто не зовёт.
+    duo.host.app.push(Button::Back);
+    duo.live(24);
+    assert!(!duo.host.scene().is_called());
+    assert_eq!(lamp(&mut duo.guest), Some(true));
+
+    // Мура ещё не звала, и палец на той же кнопке зовёт сам.
+    duo.live(6 * 60);
+    let host = duo.host.scene();
+    host.play_with(Device::Touch);
+    host.put_finger(0, (x, y));
+    host.lift_finger(0);
+    duo.live(24);
+    assert!(said(&mut duo.guest, "Мура: перекличка!"));
+    duo.guest.app.render(&mut pixels);
+
+    // Один в мире — и звать некого.
+    duo.guest.app.leave();
+    duo.live(5);
+    assert!(!duo.host.scene().has_key(Key::Call) && duo.host.scene().team_area().is_none());
 }
 
 #[test]

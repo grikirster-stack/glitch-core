@@ -1,6 +1,6 @@
 extends SceneTree
 ## Эталон рисунка теней для ядра на Rust (ADR-037): что рисует Phantom._draw во всех краях — эхо, рой,
-## тень, копатель и двойник, в погоне, раненые, оглушённые, под взглядом — и куда ложится их тень.
+## тень, копатель и двойник, в погоне, раненые, оглушённые, под взглядом, на перекличке — и куда ложится их тень.
 ## Сверяет engine/examples/verify_shades.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/shades_reference.gd --quit-after 2
@@ -45,11 +45,12 @@ func _run() -> void:
 	var script: GDScript = Recorder.open_node("res://scripts/entities/phantom.gd", {
 		"GroundShadow.draw(self,": "ground.call(Pen.pen,",
 		"Avatar.draw(self,": "cat.call(Pen.pen,",
-		"if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:": "if false:",
+		"if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:": "if called:",
+		"Avatar.draw_rollcall(self,": "lamp.call(Pen.pen,",
 		"NetTeam.doppel_revealed(self)": "pass",
 		"spy.caught(self,": "spy.caught(null,",
 		"_signs.draw_rect(": "Pen.pen.draw_rect(",
-		"var _land: Dictionary = {}": "var _land: Dictionary = {}\nvar ground: Callable\nvar cat: Callable",
+		"var _land: Dictionary = {}": "var _land: Dictionary = {}\nvar ground: Callable\nvar cat: Callable\nvar lamp: Callable\nvar called := false",
 	})
 	world.blind = true
 	world.biome = "meadow"
@@ -65,6 +66,7 @@ func _run() -> void:
 		shade.kind = KINDS[i % KINDS.size()]
 		shade.ground = shadow.draw
 		shade.cat = avatar.draw
+		shade.lamp = avatar.draw_rollcall
 		root.add_child(shade)   # _ready: край, силы, часы рисунка
 		shade.remove_from_group("phantom")
 		shade.set_physics_process(false)
@@ -76,6 +78,7 @@ func _run() -> void:
 		shade.stun = rng.randf_range(0.1, 3.0) if rng.randi_range(0, 4) == 0 else 0.0
 		shade.hp = shade.max_hp * ([1.0, rng.randf()][rng.randi_range(0, 1)])
 		shade.frozen = shade.kind == "doppel" and rng.randi_range(0, 2) == 0
+		shade.called = rng.randi_range(0, 2) == 0
 		shade.jitter = rng.randf_range(0.0, 400.0)
 		shade.on_ground = rng.randf() < 0.5
 		shade.loot_fish = rng.randi_range(1, 3) if shade.kind == "shade" and rng.randi_range(0, 1) == 0 else 0
@@ -92,7 +95,8 @@ func _run() -> void:
 		hero.layout = avatar.layout(hero.look, hero.facing, walk, breath, speed, air, false)
 
 		for value: int in [biome, i % KINDS.size(), int(shade.state == 2), int(shade.facing > 0), int(shade.stun > 0.0),
-				int(shade.frozen), int(shade.on_ground), int(shade.loot_fish > 0), int(hero.facing > 0), int(air)]:
+				int(shade.frozen), int(shade.on_ground), int(shade.loot_fish > 0), int(hero.facing > 0), int(air),
+				int(shade.called)]:
 			canvas.out.put_u8(value)
 		canvas.out.put_u16(hero.look)
 		for value: float in [shade.global_position.x, shade.global_position.y, shade.vel.x]:

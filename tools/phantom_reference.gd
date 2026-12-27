@@ -283,7 +283,7 @@ func _steer() -> Array:
 	for i in KEYS.size():
 		bits |= int(_held[KEYS[i]]) << i
 	bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8 \
-			| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10 | int(_held[KEY_X]) << 11
+			| int(_held[KEY_E]) << 9 | int(_held[KEY_F]) << 10 | int(_held[KEY_X]) << 11 | int(_held.get(KEY_G, false)) << 12
 	return [bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp]
 
 

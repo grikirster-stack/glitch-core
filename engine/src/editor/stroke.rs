@@ -5,8 +5,10 @@ mod blast;
 mod furniture;
 mod geometry;
 mod paste;
-pub use paste::sketch_rect;
 mod plants;
+mod seed;
+pub use paste::sketch_rect;
+pub use seed::sow_cells;
 
 use super::palette::{Brush, Tools};
 use crate::{
@@ -43,6 +45,8 @@ pub struct History {
     pub strokes: u64,
     pub painted: u64,
     pub erased: u64,
+    pub seeded: u64,
+    seed_rng: Option<crate::rng::Rng>,
     pub sketches_placed: u64,
     sketch_notes: Vec<&'static str>,
 }

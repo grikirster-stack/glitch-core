@@ -26,6 +26,8 @@ fn button(key: &str) -> Option<&'static str> {
         "ЛКМ" => "RT",
         "ПКМ" => "LT",
         "Shift+ЛКМ" => "Y",
+        // Отозваться на перекличку. Зовут на неё с паузы.
+        "G" => "Back",
         _ => return None,
     })
 }

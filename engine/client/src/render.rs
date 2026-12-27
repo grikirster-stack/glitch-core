@@ -599,6 +599,7 @@ impl Canvas<'_> {
             | Action::Journal
             | Action::Skills
             | Action::Gift
+            | Action::RollCall
             | Action::Sprint
             | Action::Shift
             | Action::Use

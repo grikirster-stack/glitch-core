@@ -17,7 +17,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::Hands,
     terrain::Biome,
-    world::{GameWorld, Input, Omen, Rocket},
+    world::{Command, GameWorld, Input, Omen, Rocket},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -64,6 +64,7 @@ pub fn check(system: &str, extra: Extra) {
             panic!("ночь пуста");
         };
         world.roll_shadows(first.int("dice", 0));
+        let mut calling = vec![false; cats];
         for (second, expected) in seconds.iter().enumerate() {
             if second % 5 == 2 {
                 // Дальше живёт мир из снимка, и разницы никто не заметит.
@@ -92,6 +93,15 @@ pub fn check(system: &str, extra: Extra) {
                 let start = Instant::now();
                 world.play_turn(&asked);
                 let time = start.elapsed();
+                for (row, was) in rows.clone().zip(&mut calling) {
+                    let calls = input[row * ASKED] as u32 >> 12 & 1 == 1;
+                    if calls && !std::mem::replace(was, calls) {
+                        world.pass_turn(row - rows.start);
+                        world.fulfil(Command::RollCall);
+                    }
+                    *was = calls;
+                }
+                world.share_turn();
                 spent += time;
                 slowest = slowest.max(time);
                 frames += 1;

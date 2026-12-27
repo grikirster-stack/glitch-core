@@ -29,6 +29,8 @@ pub(super) struct Gear {
     /// Клетка под лучом, сколько в ней раскопано, и цвет кирки.
     digs: Option<(Cell, f64)>,
     pick: Option<Rgba>,
+    /// Огонёк переклички: отозвался он или молчит.
+    pub lamp: Option<bool>,
 }
 
 impl Gear {
@@ -42,6 +44,7 @@ impl Gear {
             works: world.works_ahead(),
             digs: world.paws.digs(),
             pick: pick.map(|i| world.catalog.item(CLAW_PICKS[i].0).color),
+            lamp: world.lamp(),
         }
     }
 }

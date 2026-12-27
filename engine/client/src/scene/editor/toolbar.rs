@@ -9,6 +9,7 @@ pub(super) enum Command {
     Eraser,
     Hand,
     Frame,
+    Seed,
     Flip,
     Latest,
     Smaller,
@@ -18,7 +19,7 @@ pub(super) enum Command {
 }
 
 impl Scene {
-    pub(super) fn toolbar(&self) -> Option<[(Command, Area); 8]> {
+    pub(super) fn toolbar(&self) -> Option<[(Command, Area); 9]> {
         use Command::*;
         if self.device == Device::Gamepad || self.editor.is_none() || self.has_window() {
             return None;
@@ -29,33 +30,30 @@ impl Scene {
         let right = x + w;
         // На телефоне ширина растёт под палец, но середина карты остаётся свободной.
         let thumb = (48. * self.shape.thumb).round() as i32;
-        let width = if self.by_touch() { 4 * thumb } else { w };
-        let width = width.min(right - self.shape.size.0 / 2 - 64);
-        // Над быстрым рядом — строка состояния и три строки уведомлений.
-        let height = if self.by_touch() {
-            thumb.min(width / 4)
+        let side = if self.by_touch() {
+            thumb
         } else {
-            32
+            (w / 4).max(38)
         };
+        let side = side.min((right - self.shape.size.0 / 2 - 24) / 5);
+        // Пятая кнопка добавляется только сверху. Под ней можно начать щипок.
+        let height = if self.by_touch() { side } else { 32 };
         let height = height.min((self.quick_top() - 68 - top) / 2);
-        if width < 128 || height < 22 {
+        if side < 26 || height < 22 {
             return None;
         }
-        let cell = |row, col, count| {
-            let a = width * col / count;
-            let b = width * (col + 1) / count;
-            [right - width + a, top + row * height, b - a, height]
-        };
+        let cell = |row, col| [right - (4 - col) * side, top + row * height, side, height];
         let sketch = self.editor.as_ref()?.panel.sketch_id().is_some();
         Some([
-            (Brush, cell(0, 0, 4)),
-            (Eraser, cell(0, 1, 4)),
-            (Hand, cell(0, 2, 4)),
-            (Frame, cell(0, 3, 4)),
-            (if sketch { Flip } else { Smaller }, cell(1, 0, 4)),
-            (if sketch { Latest } else { Larger }, cell(1, 1, 4)),
-            (Undo, cell(1, 2, 4)),
-            (Redo, cell(1, 3, 4)),
+            (Brush, cell(0, 0)),
+            (Eraser, cell(0, 1)),
+            (Hand, cell(0, 2)),
+            (Frame, cell(0, 3)),
+            (Seed, cell(0, -1)),
+            (if sketch { Flip } else { Smaller }, cell(1, 0)),
+            (if sketch { Latest } else { Larger }, cell(1, 1)),
+            (Undo, cell(1, 2)),
+            (Redo, cell(1, 3)),
         ])
     }
 
@@ -80,6 +78,7 @@ impl Scene {
                     | (Eraser, Tool::Eraser)
                     | (Hand, Tool::Hand)
                     | (Frame, Tool::Area)
+                    | (Seed, Tool::Seed)
             ) || command == Flip && editor.panel.sketch.flipped;
             let off = match command {
                 Smaller => tools.size() == 1,
@@ -104,19 +103,21 @@ impl Scene {
             if active {
                 canvas.border(x + 2, y + 2, w - 4, h - 4, edge);
             }
-            command.glyph(canvas, area, keys, ink);
+            command.glyph(canvas, area, keys, ink, tools.density());
         }
     }
 
     pub(super) fn toolbar_summary(&self) -> String {
-        let Some([(_, paint), _, (_, hand), (_, area), (cmd, mirror), _, (_, undo), (_, redo)]) =
-            self.toolbar()
+        let Some(
+            [(_, paint), _, (_, hand), (_, area), (_, seed), (cmd, mirror), _, (_, undo), (_, redo)],
+        ) = self.toolbar()
         else {
             return String::new();
         };
         let center = |[x, y, w, h]: Area| (x + w / 2, y + h / 2);
         let (hx, hy) = center(hand);
         let (ax, ay) = center(area);
+        let (sx, sy) = center(seed);
         let (px, py) = center(paint);
         let (ux, uy) = center(undo);
         let (rx, ry) = center(redo);
@@ -126,12 +127,12 @@ impl Scene {
         } else {
             String::new()
         };
-        format!("hand_x={hx} hand_y={hy} paint_x={px} paint_y={py} undo_x={ux} undo_y={uy} redo_x={rx} redo_y={ry} area_x={ax} area_y={ay}{flip}{}", self.area_summary())
+        format!("hand_x={hx} hand_y={hy} paint_x={px} paint_y={py} undo_x={ux} undo_y={uy} redo_x={rx} redo_y={ry} area_x={ax} area_y={ay} seed_x={sx} seed_y={sy}{flip}{}", self.area_summary())
     }
 }
 
 impl Command {
-    fn glyph(self, canvas: &mut Canvas, [x, y, w, h]: Area, keys: bool, ink: u32) {
+    fn glyph(self, canvas: &mut Canvas, [x, y, w, h]: Area, keys: bool, ink: u32, density: usize) {
         use Command::*;
         let arrow: [u8; 8] = [0, 0x20, 0x60, 0xfe, 0x63, 0x23, 0x06, 0x1c];
         let (name, rows) = match self {
@@ -154,6 +155,18 @@ impl Command {
             Frame => (
                 if keys { "G Рамка" } else { "Рамка" },
                 [0xdb, 0x81, 0x00, 0x81, 0x81, 0x00, 0x81, 0xdb],
+            ),
+            Seed => (
+                if keys {
+                    "V Сеятель"
+                } else {
+                    "Сеятель"
+                },
+                match density {
+                    0 => [0xc0, 0xc0, 0, 0x03, 0x03, 0, 0x18, 0x18],
+                    1 => [0xc3, 0xc3, 0, 0xd8, 0xd8, 0, 0x1b, 0x1b],
+                    _ => [0xdb, 0xdb, 0, 0xdb, 0xdb, 0, 0xdb, 0xdb],
+                },
             ),
             Flip => (
                 if keys {

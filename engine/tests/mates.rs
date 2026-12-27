@@ -162,6 +162,76 @@ fn a_flask_pranks_a_friend_and_spares_the_one_who_threw_it() {
     assert_eq!(curses, [false, true]);
 }
 
+#[test]
+fn a_roll_call_lights_a_lamp_on_everyone_who_answers() {
+    let mut world = yard();
+    world.sower.nick = "Мура".into();
+    let call = |world: &mut GameWorld, who| {
+        as_cat(world, who, |world| world.fulfil(Command::RollCall));
+        both(world, |world| world.said.join("; "))
+    };
+    let lamps = |world: &mut GameWorld| both(world, |world| world.lamp());
+    assert_eq!(lamps(&mut world), [None, None]);
+    let words = "Мура: перекличка! G - ответить";
+    assert_eq!(call(&mut world, 0), [words, words]);
+    assert_eq!(lamps(&mut world), [Some(true), Some(false)]);
+    live(&mut world, &[], 2.0);
+    assert_eq!(call(&mut world, 1), ["", ""]);
+    assert_eq!(lamps(&mut world), [Some(true), Some(true)]);
+    // Перекличка кончилась, а огонёк Пушка погаснет через шесть секунд после ответа.
+    live(&mut world, &[], 4.1);
+    assert_eq!(lamps(&mut world), [None, Some(true)]);
+    // Муре звать ещё рано, а Пушок пока не звал.
+    assert_eq!(call(&mut world, 0), ["Перекличка — через 14 с", ""]);
+    live(&mut world, &[], 0.1);
+    assert!(call(&mut world, 1)[0].starts_with("Пушок: перекличка!"));
+    assert_eq!(lamps(&mut world), [Some(false), Some(true)]);
+    perish(&mut world, 0);
+    call(&mut world, 0);
+    assert_eq!(lamps(&mut world), [None, Some(true)]);
+
+    let mut alone = GameWorld::new(4242, Biome::Meadow, PLAYER);
+    alone.fulfil(Command::RollCall);
+    assert!(alone.said.is_empty() && alone.lamp().is_none());
+}
+
+#[test]
+fn a_swipe_at_a_friend_only_costs_time() {
+    let mut world = yard();
+    as_cat(&mut world, 1, |world| world.hero.teleport(spot(-3)));
+    live(&mut world, &[], 0.1);
+    let health = world.cat(1).hp;
+    let hands = Hands {
+        at: world.cat(1).position.offset(8.0, -10.0),
+        dig: true,
+        ..Hands::default()
+    };
+    let swipe = Input {
+        hands,
+        ..Input::default()
+    };
+    let mut said = 0;
+    for _ in 0..(2.5 / STEP) as usize {
+        world.play_turn(&[swipe]);
+        said += world
+            .said
+            .iter()
+            .filter(|words| *words == "Свой: Пушок")
+            .count();
+    }
+    // Лапа отдыхает по секунде.
+    assert_eq!((said, world.cat(1).hp), (3, health));
+    // Не дотянулся — и бить некого.
+    as_cat(&mut world, 1, |world| world.hero.teleport(spot(9)));
+    live(&mut world, &[], 1.1);
+    let hands = Hands {
+        at: spot(9),
+        ..hands
+    };
+    world.play_turn(&[Input { hands, ..swipe }]);
+    assert!(world.said.is_empty() && world.hero.claws == 0.0);
+}
+
 fn perish(world: &mut GameWorld, who: usize) {
     as_cat(world, who, |world| {
         world.hero.invuln = 0.0;

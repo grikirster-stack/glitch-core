@@ -57,6 +57,15 @@ impl Doze {
         let wide = shadow::CAT + (SIZE.y() + 2.0 - shadow::CAT) * self.lie;
         f64::from(round(wide * 0.5)) * 2.0
     }
+
+    /// Как повёрнут рисунок: лежит он на боку, а едет — по склону.
+    fn tilt(&self, ride: &Ride, pose: &Pose) -> Tilt {
+        if self.lie > 0.0 {
+            lying(self.lie, pose.facing.into())
+        } else {
+            ride.tilt
+        }
+    }
 }
 
 /// Что при котике.
@@ -130,12 +139,7 @@ pub fn draw(
         draw_feather(canvas, pose);
     }
     canvas.move_to(at);
-    let tilt = if lies {
-        lying(doze.lie, side)
-    } else {
-        ride.tilt
-    };
-    tilt.apply(canvas, first);
+    doze.tilt(ride, pose).apply(canvas, first);
     if lies {
         if doze.sleeps && doze.lie >= 1.0 {
             draw_letters(canvas, Vec2::new(-side * 4.0, -2.0), pose, 1.0);
@@ -151,6 +155,22 @@ pub fn draw(
     if kit.dives {
         draw_bubbles(canvas, pose);
     }
+}
+
+/// Огонёк переклички поверх котика (`NetTeam.RollcallLamp`): зелёный — отозвался. На горке и на боку он
+/// остаётся на макушке.
+pub fn draw_lamp(
+    canvas: &mut Canvas,
+    at: Vec2,
+    (doze, ride): (&Doze, &Ride),
+    pose: &Pose,
+    answered: bool,
+) {
+    let first = canvas.list.len();
+    canvas.move_to(Vec2::default());
+    cat::draw_lamp(canvas, pose, answered);
+    canvas.move_to(at);
+    doze.tilt(ride, pose).apply(canvas, first);
 }
 
 /// Пузырьки от мордочки вверх, к поверхности бледнеют.

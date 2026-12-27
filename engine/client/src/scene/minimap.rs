@@ -13,7 +13,7 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
-const BIO: u32 = 0x7fe6d2;
+pub(super) const BIO: u32 = 0x7fe6d2;
 const VILLAGE: u32 = 0xf2b8a0;
 const GRATE: u32 = 0x5e6b78;
 
