@@ -197,11 +197,20 @@ func _open(file: PackedByteArray) -> bool:
 		for cat in get_nodes_in_group("village_cat"):
 			if cat.is_queued_for_deletion():
 				cat.remove_from_group("village_cat")   # в игре житель прошлого мира плитку уже не нажмёт
+		_forget_cows()
 		_share_dice()
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
 	return false
+
+
+## Коровки, которых в мире уже нет: в игре они исчезли бы к концу кадра, а кадров здесь нет, и взрыв
+## искал бы место и для них.
+func _forget_cows() -> void:
+	for cow in get_nodes_in_group("bird_splash_cow"):
+		if cow.is_queued_for_deletion():
+			cow.remove_from_group("bird_splash_cow")
 
 
 ## Кто придёт к прилавку после загрузки, в игре решает случай этого запуска. Здесь он с ядром один.

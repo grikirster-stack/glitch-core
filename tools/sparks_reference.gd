@@ -38,6 +38,8 @@ var fx: Node2D
 var canvas
 var Roar: GDScript
 var Sneeze: GDScript
+## Смеси зелий. По имени класса сюда нельзя: ему нужен `World`, а инструмент собирают раньше автозагрузок.
+var Mix: GDScript
 ## Рык и чих, пока их видно.
 var shouts: Array[Node2D] = []
 
@@ -69,6 +71,7 @@ func _run() -> void:
 		"randi() %": "dice.randi() %",
 		"var _puffs: Array = []": "var _puffs: Array = []\nvar dice: RandomNumberGenerator",
 	})
+	Mix = load("res://scripts/entities/potion_mix.gd")
 	var flask: Node2D = Recorder.open_node("res://scripts/entities/water_flask.gd").new()
 	var potions: Array = [0] + load("res://scripts/core/brew.gd").FLASK_POTIONS
 	var world: Node = root.get_node("World")
@@ -244,7 +247,7 @@ func _events(count: int) -> void:
 				canvas.out.put_u8(int(shout.side > 0.0))
 				if kind == SNEEZE:
 					var is_ice := rng.randi_range(0, 1) == 0
-					shout.kind = PotionMix.ICE if is_ice else PotionMix.FIRE
+					shout.kind = Mix.ICE if is_ice else Mix.FIRE
 					shout.dice = fx._dice
 					canvas.out.put_u8(int(is_ice))
 				shout._ready()

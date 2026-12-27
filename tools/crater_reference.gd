@@ -175,14 +175,12 @@ func _scenery() -> Dictionary:
 	return {"shores": shores, "profile": profile, "rocks": rocks, "open": shown["sky"]}
 
 
-## Подобранные вещи и коровки прошлых миров в игре исчезли бы к концу кадра, а кадров здесь нет.
+## Подобранные вещи и ушедшие коровки в игре исчезли бы к концу кадра, а кадров здесь нет.
 func _sweep() -> void:
 	for node in current_scene.get_children():
 		if node.is_queued_for_deletion():
 			current_scene.remove_child(node)
-	for cow in get_nodes_in_group("bird_splash_cow"):
-		if cow.is_queued_for_deletion():
-			cow.remove_from_group("bird_splash_cow")
+	_forget_cows()
 
 
 ## Земля, вода и всё, что взрыв мог сдвинуть.
