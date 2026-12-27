@@ -5,7 +5,7 @@
 use super::{
     mail::Mail,
     market::{self, top_items, Ware, MOST_HEARTS},
-    words, Cell, GameWorld, Variant, SELF,
+    words, Cell, GameWorld, Variant,
 };
 use crate::{
     catalog::{balance::STALL_LEFT_PENALTY, Item},
@@ -439,10 +439,10 @@ impl GameWorld {
     /// (`Farm.close_day`, `Farm.shift_line`).
     pub(in crate::world) fn close_farm_day(&mut self) {
         let day = self.clock.day;
-        if self.household(SELF).is_none() {
+        if self.household(self.uid).is_none() {
             return;
         }
-        let farm = self.household_mut(SELF);
+        let farm = self.household_mut(self.uid);
         farm.ledger.turn_page(day);
         let (net, best) = (farm.ledger.yesterday(), farm.best);
         if net > best {
@@ -455,7 +455,7 @@ impl GameWorld {
             Vec::new()
         };
         let ledger = farm.ledger;
-        let short = self.mail_shortage(SELF);
+        let short = self.mail_shortage(self.uid);
         let words = self.shift_line(day - 1, &ledger, best, &missed, &short);
         self.said.extend(words.filter(|_| !self.is_workshop()));
     }

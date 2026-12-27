@@ -280,7 +280,7 @@ fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
             world.loot.push(Loot {
                 drop,
                 bag,
-                bag_owner: 0,
+                bag_owner: None,
                 kept_for: 0,
             });
         }

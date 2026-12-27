@@ -1,5 +1,5 @@
 //! Проба тумана на рельефе нового края. Карту игрока и её сохранение не меняет.
-use super::{blend, Canvas, Page, Terrain, GOLD, INK, IVORY, MINT, TOP};
+use super::{blend, Canvas, Page, Terrain, GOLD, IVORY, MINT, TOP};
 use mur_glitch_core::{
     fog::Fog,
     terrain::{HEIGHT, WIDTH},
@@ -32,31 +32,6 @@ impl Page {
                 *view = Some(start);
             }
         }
-    }
-}
-
-pub(super) fn header(c: &mut Canvas<'_>, view: Option<&Preview>, call: &str) {
-    let active = view.is_some();
-    c.panel(X, Y, W, H, if active { MINT } else { 0x735985 });
-    c.panel(
-        X + 2,
-        Y + 2,
-        W - 4,
-        H - 4,
-        if active { 0x22525b } else { INK },
-    );
-    c.label(
-        X + 13,
-        Y + 16,
-        2,
-        "ТУМАН",
-        if active { MINT } else { IVORY },
-    );
-    if let Some(view) = view {
-        c.label(238, 16, 2, "ОТКРЫТО", IVORY);
-        c.label(334, 16, 2, &view.survey.total().to_string(), GOLD);
-    } else {
-        c.label(242, 16, 2, call, GOLD);
     }
 }
 

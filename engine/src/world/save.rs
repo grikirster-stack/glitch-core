@@ -4,11 +4,14 @@
 //! не перенесена, проходит через файл нетронутым, а сверка сравнивает дерево с настоящей игрой.
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
-use super::{refit, work::Household, GameWorld, Grave, Loot, CITY_LAYOUT};
+use super::{
+    potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot, CITY_LAYOUT,
+};
 use crate::{
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
-    inventory::Stack,
+    hero::Hero,
+    inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave, VERSION as TREE},
     math::Vec2,
     terrain::{HEIGHT, WIDTH},
@@ -67,6 +70,20 @@ fn checksum(data: &[u8]) -> u32 {
     })
 }
 
+/// Котик из полей мира или с места друга.
+macro_rules! packed {
+    ($cat:expr) => {
+        Packed {
+            hero: &$cat.hero,
+            bag: &$cat.bag,
+            gifts: &$cat.gifts,
+            rentals: &$cat.rentals,
+            life_day: $cat.doze.life_day,
+            chopped: $cat.chopped,
+        }
+    };
+}
+
 impl GameWorld {
     /// Дерево разделов. Его читает [`GameWorld::open`].
     pub fn save(&self) -> Variant {
@@ -102,6 +119,7 @@ impl GameWorld {
         self.save_raid(&mut game, &mut night);
         tree.set("game", game);
         tree.set("player", self.save_hero(section("player")));
+        tree.set_or_drop("players", self.save_players());
         tree.set("threat", night);
         let mut voyage = section("voyage");
         self.voyage.save(&mut voyage, self.land.biome, self.home);
@@ -202,11 +220,58 @@ impl GameWorld {
         file
     }
 
-    fn save_hero(&self, mut file: Variant) -> Variant {
-        let (hero, bag) = (&self.hero, &self.bag);
+    fn save_hero(&self, file: Variant) -> Variant {
         // Комната домика лежит поверх улицы: там, где в ней стоит котик, бывает и стена соседей.
         let porch = self.visited().and_then(|_| self.porch());
-        file.set("pos", porch.unwrap_or(hero.position));
+        let at = porch.unwrap_or(self.hero.position);
+        packed!(self).save(file, at)
+    }
+
+    /// Запись друга на этом месте (`Save.hero_entry`). Из гостей и из котолёта он выходит к двери.
+    pub(super) fn save_guest(&self, who: usize) -> Variant {
+        let porch = self.visit_of(who).and_then(|visit| self.porch_of(visit));
+        let at = porch.unwrap_or(self.cat(who).position);
+        let (cat, look, entry, deaths) = if who == self.seated() {
+            (packed!(self), self.statue_look, &self.entry, self.deaths)
+        } else {
+            let mate = &self.mates[who];
+            (packed!(mate), mate.statue_look, &mate.entry, mate.deaths)
+        };
+        let mut entry = entry.clone();
+        let state = cat.save(entry.take("state"), at);
+        let mut stats = entry.take("stats");
+        stats.set("deaths", deaths);
+        entry.set("nick", self.nick_of(who));
+        entry.set("look", look.unwrap_or(0));
+        entry.set("state", state);
+        entry.set("stats", stats);
+        entry.set("dead", self.cat(who).is_dead());
+        entry
+    }
+}
+
+/// Всё, что файл мира помнит о котике.
+struct Packed<'a> {
+    hero: &'a Hero,
+    bag: &'a Inventory,
+    gifts: &'a Gifts,
+    rentals: &'a Rentals,
+    life_day: i64,
+    chopped: i64,
+}
+
+impl Packed<'_> {
+    /// `at` — где котик встанет, когда мир откроют.
+    fn save(&self, mut file: Variant, at: Vec2) -> Variant {
+        let Self {
+            hero,
+            bag,
+            gifts,
+            rentals,
+            life_day,
+            chopped,
+        } = *self;
+        file.set("pos", at);
         file.set("vel", hero.velocity);
         file.set("on_ground", hero.on_ground);
         file.set("facing", hero.facing);
@@ -219,13 +284,14 @@ impl GameWorld {
         file.set("fatigue", hero.fatigue);
         file.set("bird", hero.bird);
         file.set("feather_fall", hero.floats);
-        file.set("life_day", self.doze.life_day);
-        self.gifts.save(&mut file);
-        file.set("rent", self.rentals.save());
+        potion::save(&hero.shape, &mut file);
+        file.set("life_day", life_day);
+        gifts.save(&mut file);
+        file.set("rent", rentals.save());
         file.set("inv", list(bag.slots.iter().map(save_stack)));
         file.set("selected", bag.selected as i64);
         file.set("seen", list(bag.seen.iter().map(|item| item.0)));
-        file.set("chopped", self.chopped);
+        file.set("chopped", chopped);
         // В вентиляции котик больше не прячется.
         file.set_or_drop("hiding", None::<bool>);
         file
@@ -236,10 +302,7 @@ impl Loot {
     fn save(&self) -> Variant {
         let mut file = save_drop(&self.drop);
         file.set("bag", list(self.bag.iter().map(save_stack)));
-        file.set_or_drop(
-            "bag_owner",
-            Some(self.bag_owner).filter(|&owner| owner != 0),
-        );
+        file.set_or_drop("bag_owner", self.bag_owner.filter(|&owner| owner != 0));
         file.set_or_drop("kept_for", Some(self.kept_for).filter(|&owner| owner != 0));
         file
     }

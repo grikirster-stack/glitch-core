@@ -41,8 +41,6 @@ func _run() -> void:
 		var file: PackedByteArray = _save.encode(_save.gather())
 		if not _open(file):
 			return
-		if is_instance_valid(_world.volcano):
-			_world.volcano.alive = false   # взрыв в кратере будит вулкан, а в ядре его пока нет
 		_world._lava_timer = 0.0
 		_world.lava_ticks = 0
 		for m in _world.machines.values():

@@ -4,7 +4,7 @@
 use super::{
     clock::STEP,
     ninja::touches,
-    phantom::{Glimpse, Others, Phantom, RING},
+    phantom::{Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
     Building, GameWorld, Input, Ninja, Raid,
 };
@@ -22,6 +22,7 @@ use crate::{
         Item, Machine as Kind, Tile,
     },
     godot::Variant,
+    hero::{Hero, SIZE},
     inventory::Stack,
     math::Vec2,
     night::{self, Body, Event, Ground, Night, Shadow, Tonight},
@@ -31,7 +32,7 @@ use crate::{
     state::State,
     worldgen::Cell,
 };
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 
 /// Дальше стольких клеток от лагеря топливо тени не чуют.
 const FUEL_REACH: i32 = 24;
@@ -117,11 +118,12 @@ pub enum Omen {
     Frost {
         cell: Cell,
     },
-    /// Тень рассеялась. `credit` — заслуга котика, `star` — звёздочки ниндзя.
+    /// Тень рассеялась. `credit` — чья это заслуга, `star` — звёздочки ниндзя. Здесь и дальше котика
+    /// называет его место среди игроков.
     Dispelled {
         kind: Shadow,
         at: Vec2,
-        credit: bool,
+        credit: Option<usize>,
         star: bool,
     },
     /// Пришёл отряд ниндзя.
@@ -142,15 +144,15 @@ pub enum Omen {
     Threw {
         at: Vec2,
     },
-    /// Первый удар по ниндзя: чары треснули. `tell` — об этом пора сказать.
+    /// Первый удар по ниндзя: чары треснули. `tell` — кому пора об этом сказать.
     Cracked {
         at: Vec2,
-        tell: bool,
+        tell: Option<usize>,
     },
-    /// Ниндзя расколдован. `credit` — заслуга котика.
+    /// Ниндзя расколдован. `credit` — чья это заслуга.
     Freed {
         at: Vec2,
-        credit: bool,
+        credit: Option<usize>,
     },
     /// Звёздочку отбили, она отскочила от резины, задела тень, ранила котика.
     Parried {
@@ -165,22 +167,24 @@ pub enum Omen {
     Pricked {
         at: Vec2,
     },
-    /// Воткнулась в стену. `teach` — пора рассказать, что её можно забрать.
+    /// Воткнулась в стену. `teach` — кому пора рассказать, что её можно забрать.
     Stuck {
         at: Vec2,
-        teach: bool,
+        teach: Option<usize>,
     },
     /// Прилетела стая ночных птиц.
     Flock,
-    /// Котик сбил птицу. Упало перо, а с `elytra` — ещё и элитры. `teach` — пора рассказать, что с
+    /// Котик `by` сбил птицу. Упало перо, а с `elytra` — ещё и элитры. `teach` — пора рассказать, что с
     /// пером делать.
     Downed {
+        by: usize,
         at: Vec2,
         elytra: bool,
         teach: bool,
     },
     /// Поймал её сачком, махнув им в точку `aim`.
     Netted {
+        by: usize,
         at: Vec2,
         aim: Vec2,
         teach: bool,
@@ -192,8 +196,6 @@ pub enum Omen {
 pub(super) struct Threat {
     /// Шаги теней. По ним стареет то, что они запомнили.
     pub steps: u64,
-    /// Свет у героя, один на всех теней.
-    pub hero_light: Glimpse,
     /// Случай теней. Он свой, чтобы добыча и растения от ночи не зависели.
     pub dice: Rng,
     /// Сколько теней вышло за игру.
@@ -206,17 +208,15 @@ impl Threat {
     pub fn new(seed: i64) -> Self {
         Self {
             steps: 0,
-            hero_light: Glimpse::default(),
             dice: Rng::new(seed),
             spawned: 0,
             gone: Vec::new(),
         }
     }
 
-    /// Котик улетел, и тени остались там. Их часы, случай и то, что они помнят о свете у него, у
-    /// игры одни на все края.
+    /// Котик улетел, и тени остались там. Их часы и случай у игры одни на все края.
     pub(super) fn follow(&mut self, old: &mut Self) {
-        (self.steps, self.hero_light) = (old.steps, old.hero_light);
+        self.steps = old.steps;
         core::mem::swap(&mut self.dice, &mut old.dice);
     }
 }
@@ -241,6 +241,7 @@ impl GameWorld {
                 phantom.step(self, &mut others);
             }
         }
+        self.share_turn();
         self.phantoms = pack;
         self.move_birds();
         self.move_ninjas();
@@ -293,7 +294,7 @@ impl GameWorld {
     /// Шаг директора: кто выходит, кому пора отойти. Посередине его идёт налёт.
     pub(super) fn watch_night(&mut self) {
         self.forget_gone();
-        self.hear_dusk();
+        self.each_cat(Self::hear_dusk);
         let dark = self.clock.is_night();
         let tonight = self.tonight();
         let restless = dark || tonight.relay;
@@ -309,15 +310,13 @@ impl GameWorld {
         let bodies: Vec<Body> = pack.iter().map(Phantom::body).collect();
         let base: Vec<Vec2> = self.base_cells().map(|c| center((c.x, c.y))).collect();
         let was_active = self.night.active;
+        let heroes = self.quarries(&pack);
         let scene = night::Scene {
             tonight,
             dark,
             scripted: false,
             danger: self.danger(),
-            heroes: &[night::Hero {
-                at: self.hero.position,
-                chased: pack.len(),
-            }],
+            heroes: &heroes,
             home: self.spawn,
             bodies: &bodies,
             base: &base,
@@ -327,9 +326,16 @@ impl GameWorld {
         for event in events.drain(..) {
             self.obey(event, &mut pack, dark);
         }
-        self.ear.quiet(self.night.pending.len());
+        let left = self.night.pending.len();
+        self.ears().for_each(|ear| ear.quiet(left));
         self.phantoms = pack;
         self.run_raid();
+        // Кто только что вышел, уже за кем-то гонится.
+        let heroes = self.quarries(&self.phantoms);
+        let scene = night::Scene {
+            heroes: &heroes,
+            ..scene
+        };
         self.ask_night(|night, ground| night.lead(STEP, &scene, ground, &mut events));
         if self.night.active && !was_active {
             self.count("wave", 1);
@@ -339,6 +345,26 @@ impl GameWorld {
             self.obey(event, &mut pack, dark);
         }
         self.phantoms = pack;
+    }
+
+    /// За кем тени могут прийти и сколько уже гонится за каждым. Все в гостях — остаётся хозяин мира.
+    fn quarries(&self, pack: &[Phantom]) -> Vec<night::Hero> {
+        let chased = |who: usize| pack.iter().filter(|p| p.quarry_seat(self) == who).count();
+        let quarry = |who: usize| night::Hero {
+            at: self.cat(who).position,
+            chased: chased(who),
+        };
+        if self.players() == 1 {
+            return vec![quarry(0)];
+        }
+        let outside = |&who: &usize| self.cat(who).is_outside();
+        let seats = (0..self.players()).filter(outside);
+        let heroes: Vec<_> = seats.map(quarry).collect();
+        if heroes.is_empty() {
+            vec![quarry(0)]
+        } else {
+            heroes
+        }
     }
 
     /// Спросить директора и показать ему, где тени могут выйти.
@@ -359,7 +385,7 @@ impl GameWorld {
     /// Отсюда скоро выйдет тень: клетка парит и гудит.
     pub(super) fn steam(&mut self, cell: Cell, kind: Shadow) {
         self.omens.push(Omen::Steam { cell, kind });
-        self.ear.warn(cell);
+        self.ears().for_each(|ear| ear.warn(cell));
     }
 
     fn obey(&mut self, event: Event, pack: &mut Vec<Phantom>, dark: bool) {
@@ -378,7 +404,8 @@ impl GameWorld {
                     self.rouse(kind, at, number)
                 };
                 if let Some(seconds) = seek {
-                    phantom.call(seconds, self.hero.position, true);
+                    let near = self.cat_near(at, Hero::is_outside);
+                    phantom.call(seconds, self.cat(near.unwrap_or(0)).position, true);
                 }
                 if dark || self.rainbow.hold.is_some() {
                     phantom.gap = phantom.touch_gap(self);
@@ -432,7 +459,7 @@ impl GameWorld {
             day: self.clock.day as i32,
             signal_sent: self.rainbow.sent,
             relay: self.rainbow.hold.is_some(),
-            players: 1,
+            players: self.players() as i32,
             burning: burning.count() as i32,
             // В игре маяки ночь не утяжеляют: у них нет `lit()`, которого ждёт `Threat`.
             lit_pharos: 0,
@@ -690,7 +717,7 @@ impl GameWorld {
         if ready && self.parry(at) {
             return true;
         }
-        let ninja = |ninja: &Ninja| touches(ninja.position, SLASH_NINJA, at);
+        let ninja = |ninja: &Ninja| touches((ninja.position, SIZE), SLASH_NINJA, at);
         let mut spelled = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
         let mut pack = core::mem::take(&mut self.phantoms);
         let mut shades = pack.iter_mut();
@@ -701,6 +728,7 @@ impl GameWorld {
             self.swing_at_bird(bird, at);
         } else if busy && ready {
             self.hero.claws = CLAW_CD;
+            self.note_effort();
             self.omens.push(Omen::Slash { at });
             match shade {
                 Some(shade) => self.hurt_phantom(shade, CLAW_DMG, from, false),
@@ -806,16 +834,19 @@ impl GameWorld {
         if !star {
             self.count("stats_kills", 1);
         }
-        let credit = !star && self.hero.position.distance_to(from) < CREDIT;
+        let near = |hero: &Hero| hero.position.distance_to(from) < CREDIT;
+        let hunter = self.cats().position(near).filter(|_| !star);
         self.omens.push(Omen::Dispelled {
             kind,
             at,
-            credit,
+            credit: hunter,
             star,
         });
-        if credit {
+        if let Some(who) = hunter {
             let fish = PHANTOM_FISH.iter().find(|(id, _)| *id == kind.id());
-            self.purse.earn(fish.map_or(0, |&(_, fish)| fish));
+            self.as_cat(who, |world| {
+                world.purse.earn(fish.map_or(0, |&(_, fish)| fish))
+            });
         }
         phantom.drop_fish(self);
         let loot = match kind {

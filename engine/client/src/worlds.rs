@@ -278,6 +278,15 @@ pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static st
     open_checked(path, player, None)
 }
 
+impl crate::App {
+    /// Для «Продолжить» нужен мир, в который можно войти. Даже целый файл
+    /// может требовать серверных правил. В атласе оставляем все страницы.
+    pub(crate) fn first_playable(&self) -> Option<usize> {
+        let player = player(&self.profile, self.home);
+        self.own.iter().position(|path| open(path, player).is_ok())
+    }
+}
+
 pub(crate) fn open_checked(
     path: &Path,
     player: Player,

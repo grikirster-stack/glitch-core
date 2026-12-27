@@ -2,7 +2,7 @@
 //! (`_integrate_house` из scripts/entities/player.gd).
 
 use super::{
-    Hero, Keys, ACCEL, CLIMB_SPEED, FRICTION, GRAVITY, JUMP, MAX_FALL, SIZE, SPEED, SPRINT_SPEED,
+    Hero, Keys, ACCEL, CLIMB_SPEED, FRICTION, GRAVITY, JUMP, MAX_FALL, SPEED, SPRINT_SPEED,
 };
 use crate::{
     math::{move_toward, Vec2},
@@ -54,7 +54,7 @@ impl Hero {
             self.velocity.y = (self.velocity.y() + GRAVITY * dt).min(MAX_FALL) as f32;
         }
         let through = self.climbing || keys.down;
-        let moved = room.move_body(self.position, self.velocity * dt, SIZE, through);
+        let moved = room.move_body(self.position, self.velocity * dt, self.size(), through);
         self.position = moved.position;
         if moved.hit_y {
             self.on_ground |= self.velocity.y > 0.;
@@ -71,18 +71,19 @@ impl Hero {
     /// Лесенка сквозь этажи: «вверх» и «вниз» — лезть, без них котик на ней висит. `false` — он не на
     /// лесенке.
     fn climb_ladder(&mut self, room: &Room, keys: Keys, dt: f64) -> bool {
-        let ladder = room.ladder_at(self.position, SIZE.y());
+        let tall = self.size().y();
+        let ladder = room.ladder_at(self.position, tall);
         let ladder = ladder.filter(|x| (self.position.x() - x).abs() < GRIP);
         let (mut up, down) = (keys.up, keys.down);
         let holds = up || down || self.climbing && !self.on_ground;
         // Отпустил клавиши над самым полом — встаёт на него, а в верхней половине люка долезает сам.
         let idle = !up && !down;
-        let stands = idle && room.over_floor(self.position, SIZE.y());
+        let stands = idle && room.over_floor(self.position, tall);
         self.climbing = holds && !stands && ladder.is_some();
         let Some(ladder) = ladder.filter(|_| self.climbing) else {
             return false;
         };
-        up |= idle && room.in_hatch(self.position, SIZE.y());
+        up |= idle && room.in_hatch(self.position, tall);
         self.velocity.x = (self.velocity.x() * DRAGS) as f32;
         self.position.x = move_toward(self.position.x(), ladder, CENTERS * dt) as f32;
         self.velocity.y = match (up, down) {

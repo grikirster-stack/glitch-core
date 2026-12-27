@@ -2,17 +2,15 @@
 //! (scripts/entities/city_cat.gd). Гуляют у своего места, замечают героя, здороваются.
 //!
 //! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом. Хозяин
-//! домика принимает гостя в своей комнате. Котята на крышах, мячик, мышка, чары и показ нарядов придут
-//! позже.
+//! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. Котята на
+//! крышах, мячик, чары и показ нарядов придут позже.
 
-use super::{
-    clock::STEP,
-    quests::{Mark, NPCS},
-    GameWorld, Reply,
-};
+use super::{clock::STEP, power::tick, quests::NPCS, GameWorld, Reply};
 use crate::{
     cat::Look,
+    catalog::{balance::NPC_BALL_ZONE, Form},
     cells::Cells,
+    hero::Hero,
     math::{round, Vec2},
     rng::Rng,
     room::Room,
@@ -43,6 +41,20 @@ pub const SAY: f64 = 7.0;
 const READING: f64 = 3.0;
 /// Как часто житель проверяет, что у героя в рюкзаке.
 const MARK_PERIOD: f64 = 0.25;
+
+/// За мышкой житель бежит с такой скоростью и ближе стольких пикселей её «догнал».
+const MOUSE_RUN: f64 = 80.0;
+const MOUSE_TOUCH: f64 = 12.0;
+/// Мышка выше или ниже него больше чем на столько — она не на его улице.
+const MOUSE_LEVEL: f64 = 28.0;
+/// Кричит он не чаще раза в столько секунд.
+const MOUSE_CRY: f64 = 9.0;
+const MOUSE_SEEN: [&str; 3] = ["Ой, мышка!", "Мышь! Лови её!", "Мяу?! Кто это тут бегает?"];
+/// Бубенчик его выдал.
+const MOUSE_CAUGHT: [&str; 2] = [
+    "Попалась! Ой… да это же ты!",
+    "Хвать! Постой, а бубенчик-то котика!",
+];
 
 const CITIZEN_SPEED: f64 = 22.0;
 const CITIZEN_NOTICE: f64 = 96.0;
@@ -140,6 +152,18 @@ impl Walker {
         })
     }
 
+    /// От места до места его пол ровный: ни ямы, ни стены.
+    fn is_clear(&self, cells: &Cells, from: f64, to: f64) -> bool {
+        let row = self.floor;
+        let firm = |x, y| cells.solid(cells.tile(x, y));
+        (column(from.min(to))..=column(from.max(to))).all(|x| {
+            super::inside(x.into(), row.into()).is_some()
+                && firm(x, row)
+                && !firm(x, row - 1)
+                && !firm(x, row - 2)
+        })
+    }
+
     /// Ближайшая целая клетка между краями прогулки.
     fn footing(&self, cells: &Cells, (left, right): (f64, f64)) -> Option<f64> {
         let here = column(self.at.x());
@@ -198,13 +222,26 @@ fn column(x: f64) -> i32 {
 pub struct Villager {
     pub body: Walker,
     pub home: Vec2,
-    /// Метка о задании над головой.
-    pub mark: Mark,
+    /// Через сколько секунд снова посмотреть, у кого из котиков есть то, о чём он просит.
     mark_rest: f64,
-    /// Герой говорил с ним последним, и облачко — ответ.
-    answers: bool,
+    /// Чей котик говорил с ним последним: облачко — ответ ему.
+    answers: Option<i64>,
     /// Он дома, у него гость.
     receives: bool,
+    chase: Chase,
+}
+
+/// Игра с котиком-мышкой (`VillageCat._mouse_play`).
+#[derive(State)]
+struct Chase {
+    /// Бежит к ней и уже догнал.
+    runs: bool,
+    met: bool,
+    /// Когда закричал в последний раз, по своему дыханию.
+    cried: f64,
+    /// Сколько раз кричал и сколько — догонял.
+    cries: usize,
+    catches: usize,
 }
 
 impl Villager {
@@ -231,10 +268,16 @@ impl Villager {
                 rng: Rng::new(7919 * (npc as i64 + 1)),
             },
             home,
-            mark: Mark::default(),
             mark_rest: 0.0,
-            answers: false,
+            answers: None,
             receives: false,
+            chase: Chase {
+                runs: false,
+                met: false,
+                cried: -1.0e9,
+                cries: 0,
+                catches: 0,
+            },
         }
     }
 
@@ -242,14 +285,13 @@ impl Villager {
         (self.home.x() - WANDER, self.home.x() + WANDER)
     }
 
-    /// `room` — комната, в которой он принимает котика.
-    fn step(&mut self, world: &GameWorld, npc: usize, room: Option<&Room>) {
-        let hero = world.hero.position;
+    /// `guest` — где котик, которого он принимает, и комната.
+    fn step(&mut self, world: &GameWorld, npc: usize, guest: Option<(Vec2, &Room)>) {
         let borders = self.borders();
         let body = &mut self.body;
         body.breathe();
-        let was_home = core::mem::replace(&mut self.receives, room.is_some());
-        if let Some(room) = room {
+        let was_home = core::mem::replace(&mut self.receives, guest.is_some());
+        if let Some((_, room)) = guest {
             body.at = room.host_place();
         } else if was_home {
             (body.at, body.goal) = (self.home, self.home.x());
@@ -260,16 +302,66 @@ impl Villager {
                 body.settle(x);
             }
         }
-        if self.receives || hero.distance_to(body.at) < NOTICE {
-            body.face(hero.x());
+        if !self.receives && self.play_mouse(world, npc) {
+            // Мышка важнее всего остального.
+            return;
+        }
+        let at = self.body.at;
+        let cat = guest.map_or_else(|| world.cat_beside(at), |(at, _)| at);
+        if self.receives || cat.distance_to(at) < NOTICE {
+            self.body.face(cat.x());
         } else {
             self.wander(&world.cells);
         }
-        self.mark_rest -= STEP;
-        if self.mark_rest <= 0.0 {
-            self.mark_rest = MARK_PERIOD;
-            self.mark = world.mark(npc);
+    }
+
+    /// Котик-мышка рядом: житель подбегает посмотреть, но со своей улицы не уходит. `false` — мышки
+    /// здесь нет.
+    fn play_mouse(&mut self, world: &GameWorld, npc: usize) -> bool {
+        let (at, home) = (self.body.at, self.home.x());
+        let is_here = |hero: &Hero| {
+            hero.is(Form::Mouse)
+                && hero.position.distance_to(at) < NOTICE
+                && (hero.position.y() - at.y()).abs() <= MOUSE_LEVEL
+        };
+        let mouse = world.cat_near(at, is_here);
+        let (body, chase) = (&mut self.body, &mut self.chase);
+        let Some(who) = mouse else {
+            if core::mem::take(&mut chase.runs) {
+                // Убежала или снова котик: постоит — и обратно к своему месту.
+                chase.met = false;
+                body.rest = 0.6;
+                body.goal = home + body.rng.between(-WANDER as f32, WANDER as f32);
+            }
+            return false;
+        };
+        chase.runs = true;
+        let (hero, here) = (world.cat(who).position, at.x());
+        body.facing = if hero.x() >= here { 1 } else { -1 };
+        if (hero.x() - here).abs() <= MOUSE_TOUCH {
+            body.stride = 0.0;
+            if !core::mem::replace(&mut chase.met, true) {
+                let words = MOUSE_CAUGHT[chase.catches % MOUSE_CAUGHT.len()];
+                chase.catches += 1;
+                self.say(words.to_owned());
+            }
+            return true;
         }
+        let (breath, is_silent) = (body.breath, body.speech.is_none());
+        if breath - chase.cried >= MOUSE_CRY && is_silent {
+            let words = MOUSE_SEEN[(npc + chase.cries) % MOUSE_SEEN.len()];
+            chase.cried = breath;
+            chase.cries += 1;
+            self.say(words.to_owned());
+        }
+        let goal = hero.x().clamp(home - NPC_BALL_ZONE, home + NPC_BALL_ZONE);
+        let (body, way) = (&mut self.body, goal - here);
+        if way.abs() < 1.0 || !body.is_clear(&world.cells, here, goal) {
+            body.stride = 0.0;
+        } else {
+            body.walk(way.signum() * way.abs().min(MOUSE_RUN * STEP));
+        }
+        true
     }
 
     fn wander(&mut self, cells: &Cells) {
@@ -295,18 +387,18 @@ impl Villager {
     /// Сказать что-то самому.
     pub(super) fn say(&mut self, words: String) {
         self.body.speech = Some(Speech::new(words, SAY));
-        self.answers = false;
+        self.answers = None;
     }
 
-    fn answer(&mut self, words: String) {
+    fn answer(&mut self, words: String, uid: i64) {
         self.say(words);
-        self.answers = true;
+        self.answers = Some(uid);
     }
 
-    /// Он только что ответил, и герой ещё читает.
-    fn is_read(&self) -> bool {
+    /// Он только что ответил этому котику, и тот ещё читает.
+    fn is_read(&self, uid: i64) -> bool {
         let fresh = |speech: &Speech| SAY - speech.left < READING;
-        self.answers && self.body.speech.as_ref().is_some_and(fresh)
+        self.answers == Some(uid) && self.body.speech.as_ref().is_some_and(fresh)
     }
 }
 
@@ -363,8 +455,8 @@ impl Citizen {
             self.keep_footing(&world.cells);
         }
         self.outside = day && self.evicted.is_none();
-        let hero = world.hero.position;
         let body = &mut self.body;
+        let hero = world.cat_beside(body.at);
         if !self.outside || (hero.x() - body.at.x()).abs() > AWAKE {
             return;
         }
@@ -454,11 +546,12 @@ pub(super) fn settle(land: &World) -> (Vec<Villager>, Vec<Citizen>) {
 impl GameWorld {
     /// Шаг всех, кто на улице.
     pub fn move_folk(&mut self) {
-        let host = self.host();
         let mut villagers = core::mem::take(&mut self.villagers);
         for (npc, villager) in villagers.iter_mut().enumerate() {
-            let room = self.room().filter(|_| host == Some(npc));
-            villager.step(self, npc, room);
+            villager.step(self, npc, self.guest_at(npc));
+            if tick(&mut villager.mark_rest, MARK_PERIOD) {
+                self.each_cat(|world| world.marks[npc] = world.mark(npc));
+            }
         }
         self.villagers = villagers;
         let mut citizens = core::mem::take(&mut self.citizens);
@@ -466,6 +559,16 @@ impl GameWorld {
             citizen.step(self);
         }
         self.citizens = citizens;
+    }
+
+    /// Котик, который сейчас в гостях у этого жителя.
+    fn guest_at(&self, npc: usize) -> Option<(Vec2, &Room)> {
+        let guest = |who| {
+            let visit = self.visit_of(who)?;
+            let owner = self.land.houses[visit.house()?].house.kind.owner();
+            (owner == Some(npc)).then(|| (self.cat(who).position, visit.room()))
+        };
+        (0..self.players()).find_map(guest)
     }
 
     /// Ближайший к герою житель не дальше `reach`.
@@ -496,16 +599,17 @@ impl GameWorld {
 
     /// Заговорить с жителем. `None` — он только что ответил, и ответ ещё читают.
     pub fn talk_to(&mut self, npc: usize) -> Option<Reply> {
-        let waits = self.villagers[npc].is_read() && !self.brings(npc);
+        let me = self.uid;
+        let waits = self.villagers[npc].is_read(me) && !self.brings(npc);
         self.hear(Sound::CatMeow, -10.0, 1.1..=1.35);
         if waits {
             return None;
         }
         let (words, talk) = self.hear_out(npc);
         for villager in &mut self.villagers {
-            villager.answers = false;
+            villager.answers = villager.answers.filter(|&uid| uid != me);
         }
-        self.villagers[npc].answer(words);
+        self.villagers[npc].answer(words, me);
         Some(Reply::Talked(talk))
     }
 }

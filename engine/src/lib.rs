@@ -46,6 +46,7 @@ pub mod world;
 
 // Картинка.
 pub mod art;
+pub mod beast;
 pub mod bird;
 pub mod cabin;
 pub mod canvas;
@@ -86,6 +87,7 @@ pub mod street;
 pub mod telescope;
 mod tilt;
 pub mod view;
+pub mod volcanic;
 pub mod weather;
 pub mod worker;
 

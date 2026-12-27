@@ -33,7 +33,7 @@ extends Node
 ## пакетов состояния нет дольше Net.LINK_WARN — уведомление; марионетки
 ## экстраполируются не дальше Net.EXTRAP_MAX и стоят. Оба срока — по времени, когда
 ## процесс работал: своя заминка в тишину не идёт (STALL_MS), а пока клиент входит
-## и мир хоста не получен, уведомления нет.
+## и мир хоста не получен, уведомления нет. Нет его и в полёте: хозяин строит новый край.
 
 const LINK_LOST: float = 1.0          ## ввода нет дольше — прокси «без связи», с
 const POS_FACTOR: float = 1.5         ## запас проверки позиции по скорости (§ 4.2.3)
@@ -704,8 +704,9 @@ func _client_tick() -> void:
 			"vel": own.vel, "flags": flags}))
 		_seq = (_seq + 1) & 0xFFFF
 		stats["tx"] = int(stats.get("tx", 0)) + 1
-	# Пока мир хоста не получен, идёт вход — предупреждать не о чем; тишину считаем со снимка.
-	if Game.net_world == null or not Game.net_world.is_joined:
+	# Пока мир хоста не получен, идёт вход, а в полёте хозяин строит новый край и молчит — предупреждать не о чем;
+	# тишину считаем со снимка и с посадки.
+	if Game.net_world == null or not Game.net_world.is_joined or (Game.voyage != null and Game.voyage.flight >= 0.0):
 		_last_state_ms = Time.get_ticks_msec()
 	elif not _link_warned and Time.get_ticks_msec() - _last_state_ms > int(Net.LINK_WARN * 1000.0):
 		_link_warned = true

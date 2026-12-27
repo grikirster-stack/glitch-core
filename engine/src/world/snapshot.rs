@@ -7,8 +7,10 @@ use crate::state::State;
 use alloc::vec::Vec;
 
 impl GameWorld {
-    /// Мир байтами. Прочтёт их только та же сборка игры.
+    /// Мир байтами. Прочтёт их только та же сборка игры. Снимают его в общий ход: иначе у каждого игрока
+    /// он был бы свой.
     pub fn snapshot(&self) -> Vec<u8> {
+        debug_assert!(self.turn.is_none(), "сначала share_turn");
         let mut out = Vec::new();
         self.write(&mut out);
         out

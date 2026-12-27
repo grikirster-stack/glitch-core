@@ -241,6 +241,9 @@ def check_boards(camera):
     assert board["strike"] == [1] and board["dim"] == [[1, 3]] and board["cells"][1] == ["", "", "", "13"], board
     # Перечёркнутый столбец; у второго табло их нет.
     assert board["cross"] == [2] and state["truth"]["cross"] == [], state
+    # Быстрый счётчик: с quick клетка меняется сразу и не вспыхивает.
+    board = frame([{"id": "bits", "set": [[0, 3, 0]], "quick": True}], 0.1)["bits"]
+    assert board["cells"][0] == ["1", "1", "0", "0"] and [0, 3] not in board["changed"], board
     state = frame([{"id": "bits", "remove": True}], 0.6)
     assert "bits" not in state and state["truth"]["shown"] == 4, state
     # Клетка с текстом бывает широкой: ширина — до 160 px, высота — до 64.

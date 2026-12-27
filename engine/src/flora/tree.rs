@@ -80,14 +80,14 @@ pub enum Tree {
 /// Ярусы ели: видно ствола, их число, шаг, высота, полуширина нижнего и сужение.
 pub(super) struct Tiers {
     pub(super) trunk: i32,
-    count: i32,
+    pub(super) count: i32,
     pub(super) step: i32,
-    height: i32,
+    pub(super) height: i32,
     pub(super) half: f64,
     pub(super) taper: f64,
 }
 
-const SPRUCE_TIERS: Tiers = Tiers {
+pub(super) const SPRUCE_TIERS: Tiers = Tiers {
     trunk: 16,
     count: 4,
     step: 17,

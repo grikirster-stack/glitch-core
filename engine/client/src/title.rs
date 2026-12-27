@@ -1,0 +1,495 @@
+//! Главное меню. Миры читаем только по выбору игрока, старый шлюз здесь не открывается.
+mod name;
+mod portrait;
+
+use crate::{
+    atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
+};
+use mur_glitch_core::{godot::Variant, profile::DEFAULT_NICK};
+
+pub(crate) const MINT: u32 = 0x61f5d2;
+pub(crate) const INK: u32 = 0x172135;
+pub(crate) const BORDER: u32 = 0x405472;
+pub(crate) const TEXT: u32 = 0xedf2ff;
+pub(crate) const LIGHT: u32 = 0xb7c9e2;
+pub(crate) const GOLD: u32 = 0xffd278;
+
+type Rect = (i32, i32, i32, i32);
+
+const PARTS: [&[&str]; 4] = [
+    &[
+        "Пятныш",
+        "Зелёнчик",
+        "Рыжик",
+        "Уголёк",
+        "Дымок",
+        "Снежок",
+        "Трёшка",
+        "Сиамка",
+        "Полосатик",
+        "Лаванда",
+        "Мятка",
+        "Персик",
+        "Звёздочка",
+        "Розочка",
+        "Карамелька",
+        "Глитч",
+    ],
+    &[
+        "Котик: ушки",
+        "Котик: усики",
+        "Котик: кисточки",
+        "Котик: вислоушки",
+    ],
+    &[
+        "Шарфик",
+        "Бантик",
+        "Без одёжки",
+        "Очки-гогглы",
+        "Грибная шляпка",
+    ],
+    &["Рюкзачок", "Сумка", "Плащ", "Ничего"],
+];
+
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub(super) enum Pick {
+    Play,
+    Resume,
+    Worlds,
+    Workshop,
+    Quit,
+    Name,
+    Random,
+    Reset,
+    Part(usize),
+}
+use Pick::*;
+
+const ITEMS: [(Pick, Rect); 12] = [
+    (Play, (337, 150, 180, 34)),
+    (Resume, (337, 215, 180, 27)),
+    (Worlds, (337, 246, 106, 28)),
+    (Workshop, (447, 246, 70, 28)),
+    (Quit, (337, 303, 180, 28)),
+    (Name, (337, 106, 180, 26)),
+    (Random, (123, 182, 88, 26)),
+    (Reset, (215, 182, 89, 26)),
+    (Part(0), (123, 212, 181, 26)),
+    (Part(1), (123, 242, 181, 26)),
+    (Part(2), (123, 272, 181, 26)),
+    (Part(3), (123, 302, 181, 26)),
+];
+
+/// Только видимые кнопки. Подпись между стрелками не меняет облик.
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub(super) enum Target {
+    Item(Pick, i32),
+    Letter(usize, usize),
+}
+
+fn hit(x: i32, y: i32) -> Option<Target> {
+    for (pick, (l, t, w, h)) in ITEMS {
+        if !(l..l + w).contains(&x) || !(t..t + h).contains(&y) {
+            continue;
+        }
+        let side = if matches!(pick, Part(_)) {
+            if x < l + 26 {
+                -1
+            } else if x >= l + w - 26 {
+                1
+            } else {
+                return None;
+            }
+        } else {
+            0
+        };
+        return Some(Target::Item(pick, side));
+    }
+    None
+}
+
+pub(crate) struct Menu {
+    focus: Pick,
+    pub(super) steered: bool,
+    biome: Biome,
+    elapsed: u64,
+    warning: Option<&'static str>,
+    editor: Option<name::Editor>,
+}
+
+impl Menu {
+    pub fn advance(&mut self, ms: u32) {
+        self.elapsed += u64::from(ms.min(250));
+    }
+    pub fn cancel_name(&mut self) -> bool {
+        self.editor.take().is_some()
+    }
+}
+
+fn part(look: u16, i: usize) -> usize {
+    let n = usize::from((look >> (4 * i)) & 15);
+    if i == 1 {
+        n % 4
+    } else if n < PARTS[i].len() {
+        n
+    } else {
+        0
+    }
+}
+fn dress(look: u16, i: usize, n: usize) -> u16 {
+    (look & !(15 << (4 * i))) | (((n + if i == 1 { 4 } else { 0 }) as u16) << (4 * i))
+}
+
+pub(crate) fn sky(c: &mut Canvas<'_>) {
+    portrait::sky(c, STAGE.size, 0);
+}
+
+fn box_color(c: &mut Canvas<'_>, (x, y, w, h): Rect, color: u32) {
+    c.rect(x + 2, y, w - 4, h, color);
+    c.rect(x + 1, y + 1, w - 2, h - 2, color);
+    c.rect(x, y + 2, w, h - 4, color);
+}
+
+pub(crate) fn panel(c: &mut Canvas<'_>, rect: Rect, border: u32, fill: u32) {
+    let (x, y, w, h) = rect;
+    box_color(c, rect, border);
+    box_color(c, (x + 1, y + 1, w - 2, h - 2), fill);
+}
+
+pub(crate) fn centered(
+    c: &mut Canvas<'_>,
+    center: i32,
+    y: i32,
+    size: i32,
+    label: &str,
+    color: u32,
+) {
+    c.label(center - text::width(label, size) / 2, y, size, label, color);
+}
+
+fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, selected: bool, fill: u32) {
+    panel(c, rect, if selected { MINT } else { BORDER }, fill);
+    let (x, y, w, h) = rect;
+    centered(c, x + w / 2, y + (h - 7) / 2, 1, label, TEXT);
+}
+
+impl App {
+    /// Интерактивная игра. Даже если последний файл от сервера или повреждён,
+    /// «Играть» сразу ведёт в лагерь нового мира.
+    pub fn at_menu(mut self) -> Self {
+        self.find_worlds();
+        self.page = None;
+        self.menu = Some(Menu {
+            focus: Play,
+            steered: false,
+            biome: Biome::Meadow,
+            elapsed: 0,
+            warning: None,
+            editor: None,
+        });
+        self
+    }
+
+    pub(super) fn in_menu(&self) -> bool {
+        self.menu.is_some() && self.scene.is_none() && self.page.is_none()
+    }
+
+    pub fn naming(&self) -> bool {
+        self.in_menu() && self.menu.as_ref().is_some_and(|menu| menu.editor.is_some())
+    }
+
+    pub fn type_name(&mut self, ch: char) {
+        if let Some(editor) = self.menu.as_mut().and_then(|menu| menu.editor.as_mut()) {
+            let result = editor.type_char(ch);
+            self.edit_name(result);
+        }
+    }
+
+    pub(super) fn menu_key(&mut self, a: Action) {
+        let menu = self.menu.as_mut().unwrap();
+        menu.steered = true;
+        if let Some(editor) = &mut menu.editor {
+            let result = editor.key(a);
+            return self.edit_name(result);
+        }
+
+        let pick = menu.focus;
+        match a {
+            Action::Up | Action::Down | Action::Save => {
+                let i = ITEMS.iter().position(|v| v.0 == pick).unwrap();
+                let step = if a == Action::Up { ITEMS.len() - 1 } else { 1 };
+                menu.focus = ITEMS[(i + step) % ITEMS.len()].0;
+            }
+            Action::Left | Action::Right if matches!(pick, Part(_)) => {
+                self.menu_pick(pick, if a == Action::Left { -1 } else { 1 })
+            }
+            Action::Left | Action::Right => {
+                let all = Biome::ALL;
+                let step = if a == Action::Left { all.len() - 1 } else { 1 };
+                menu.biome = all[(menu.biome as usize + step) % all.len()];
+                menu.focus = Play;
+                menu.warning = None;
+            }
+            Action::Enter | Action::Jump | Action::Use => self.menu_pick(pick, 1),
+            Action::Close => menu.focus = Quit,
+            _ => (),
+        }
+    }
+
+    pub(super) fn menu_target(&self, (x, y): (i32, i32)) -> Option<Target> {
+        let (left, top) = self.frame.stage();
+        let (x, y) = (x - left, y - top);
+        if let Some(editor) = &self.menu.as_ref()?.editor {
+            return editor.hit(x, y).map(|(row, col)| Target::Letter(row, col));
+        }
+        hit(x, y)
+    }
+
+    pub(super) fn menu_release(&mut self, target: Target, at: (i32, i32)) {
+        if !self.in_menu() || self.menu_target(at) != Some(target) {
+            return;
+        }
+        match target {
+            Target::Item(pick, side) => self.menu_pick(pick, side),
+            Target::Letter(row, col) => {
+                let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
+                let result = editor.tap(row, col);
+                self.edit_name(result);
+            }
+        }
+    }
+
+    fn edit_name(&mut self, result: name::Result) {
+        let menu = self.menu.as_mut().unwrap();
+        match result {
+            name::Result::Stay => return,
+            name::Result::Cancel => (),
+            name::Result::Save(nick) => {
+                if worlds::set(
+                    &self.worlds,
+                    "profile",
+                    "nick",
+                    Variant::String(nick.clone()),
+                )
+                .is_err()
+                {
+                    menu.warning = Some("Не удалось записать имя");
+                } else {
+                    self.profile.nick = Some(nick);
+                }
+            }
+        }
+        menu.editor = None;
+        menu.focus = Play;
+    }
+
+    fn menu_pick(&mut self, pick: Pick, delta: i32) {
+        let menu = self.menu.as_mut().unwrap();
+        menu.warning = None;
+        menu.focus = Play;
+        match pick {
+            Resume if self.own.is_empty() => {
+                let all = Biome::ALL;
+                menu.biome = all[(menu.biome as usize + 1) % all.len()];
+            }
+            Play => {
+                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.enter(None);
+            }
+            Workshop => {
+                self.page = Some(Page::new(SEEDS[0], menu.biome));
+                self.change_screen();
+                self.choose_workshop(Action::WorkshopClock);
+            }
+            Resume | Worlds => {
+                let biome = menu.biome;
+                self.find_worlds();
+                let last = self.first_playable();
+                if pick == Resume && last.is_none() && !self.own.is_empty() {
+                    self.menu.as_mut().unwrap().warning = Some("Нет доступных одиночных миров");
+                    return;
+                }
+                self.change_screen();
+                self.refusal = None;
+                self.page = Some(match last {
+                    Some(i) => self.own_page(i),
+                    None => Page::new(SEEDS[0], biome),
+                });
+                if pick == Resume && last.is_some() {
+                    self.enter(None);
+                }
+            }
+            Quit => self.quitting = true,
+            Name => {
+                menu.editor = Some(name::Editor::new(
+                    self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
+                ));
+            }
+            Random | Reset | Part(_) => {
+                let mut look = self.profile.look;
+                match pick {
+                    Reset => look = 0x0240,
+                    Random => {
+                        let mut n = menu.elapsed.wrapping_mul(2654435761) ^ u64::from(look);
+                        for (i, names) in PARTS.iter().enumerate() {
+                            look = dress(look, i, (n % names.len() as u64) as usize);
+                            n = n.rotate_right(11).wrapping_add(17);
+                        }
+                    }
+                    Part(i) => {
+                        let pos = (part(look, i) as i32 + delta).rem_euclid(PARTS[i].len() as i32);
+                        look = dress(look, i, pos as usize);
+                        menu.focus = pick;
+                    }
+                    _ => unreachable!(),
+                }
+                if worlds::set(
+                    &self.worlds,
+                    "profile",
+                    "look",
+                    Variant::Int(i64::from(look)),
+                )
+                .is_ok()
+                {
+                    self.profile.look = look;
+                } else {
+                    menu.warning = Some("Не удалось записать облик");
+                }
+            }
+        }
+    }
+
+    pub(super) fn draw_menu(&self, canvas: &mut Canvas<'_>) {
+        let menu = self.menu.as_ref().unwrap();
+        let tick = if self.calm_at_start || self.profile.less_glitch {
+            0
+        } else {
+            menu.elapsed * 60 / 1000
+        };
+        portrait::sky(canvas, self.frame.size, tick);
+        let (left, top) = self.frame.stage();
+        let c = &mut canvas.part((left, top), STAGE.size);
+        centered(c, 320, 20, 3, "МУР-ГЛИТЧ", MINT);
+        centered(
+            c,
+            320,
+            55,
+            1,
+            "Мурра — планета котиков. Копай, строй и помогай Мурграду!",
+            LIGHT,
+        );
+        let held = self.touches.values().find_map(|touch| match touch {
+            crate::Touch::Menu(target) => Some(*target),
+            _ => None,
+        });
+        let pointed = self
+            .menu_target(self.cursor)
+            .filter(|target| !menu.steered && held.is_none_or(|pressed| pressed == *target));
+        if let Some(editor) = &menu.editor {
+            let at = match pointed {
+                Some(Target::Letter(row, col)) => Some((row, col)),
+                _ => None,
+            };
+            return editor.draw(c, menu.steered, at, held.is_some());
+        }
+        let look = Look(self.profile.look);
+        portrait::cat(c, (213, 128), &look, tick);
+        c.label(337, 92, 1, "Как тебя зовут?", MINT);
+        for (pick, rect) in ITEMS {
+            let active = |side| {
+                if menu.steered {
+                    menu.focus == pick
+                } else {
+                    pointed == Some(Target::Item(pick, side))
+                }
+            };
+            let selected = active(0);
+            let pressed = selected && held.is_some();
+            let shade = |on: bool| {
+                if on && held.is_some() {
+                    0x0d393e
+                } else if on {
+                    0x25445b
+                } else {
+                    INK
+                }
+            };
+            let (x, y, w, h) = rect;
+            match pick {
+                Name => {
+                    panel(c, rect, if selected { MINT } else { BORDER }, 0x0b121e);
+                    let nick = self
+                        .profile
+                        .nick
+                        .as_deref()
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(DEFAULT_NICK);
+                    c.label(x + 9, y + 9, 1, &text::cut(nick, 23), TEXT);
+                    c.symbol(x + w - 16, y + 9, 1, &[3, 5, 10, 20, 40, 48, 0], 6, LIGHT);
+                }
+                Play => {
+                    let fill = if pressed {
+                        0x0e504b
+                    } else if selected {
+                        0x208771
+                    } else {
+                        0x176858
+                    };
+                    panel(c, rect, MINT, fill);
+                    if selected {
+                        panel(c, (x + 1, y + 1, w - 2, h - 2), MINT, fill);
+                    }
+                    c.symbol(x + 41, y + 10, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
+                    centered(c, 436, y + 10, 2, "Играть", TEXT);
+                    centered(
+                        c,
+                        427,
+                        193,
+                        1,
+                        &format!("Свободная игра · {}", atlas::name(menu.biome)),
+                        LIGHT,
+                    );
+                }
+                Resume => button(
+                    c,
+                    rect,
+                    if self.own.is_empty() {
+                        "Сменить край"
+                    } else {
+                        "Продолжить"
+                    },
+                    selected,
+                    shade(selected),
+                ),
+                Worlds => button(c, rect, "Выбрать мир", selected, shade(selected)),
+                Workshop => button(c, rect, "Мастерская", selected, shade(selected)),
+                Quit => button(c, rect, "Выход", selected, shade(selected)),
+                Random => button(c, rect, "Случайно", selected, shade(selected)),
+                Reset => button(c, rect, "Сбросить", selected, shade(selected)),
+                Part(i) => {
+                    let choices = PARTS[i];
+                    let pos = part(look.0, i);
+                    button(c, (x, y, 26, h), "←", active(-1), shade(active(-1)));
+                    button(c, (x + w - 26, y, 26, h), "→", active(1), shade(active(1)));
+                    let label = format!("{}  {}/{}", choices[pos], pos + 1, choices.len());
+                    centered(c, 213, y + 9, 1, &label, TEXT);
+                    if i == 0 {
+                        let fur = look.fur();
+                        let byte = |f: f32| (f * 255.).round() as u32;
+                        c.rect(
+                            x + 31,
+                            y + 8,
+                            9,
+                            10,
+                            (byte(fur.r) << 16) | (byte(fur.g) << 8) | byte(fur.b),
+                        );
+                    }
+                }
+            }
+        }
+        if let Some(why) = menu.warning {
+            centered(c, 427, 284, 1, why, GOLD);
+        }
+        c.label(123, 336, 1, &format!("Рыбки: {}", self.profile.fish), GOLD);
+    }
+}

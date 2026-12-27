@@ -222,7 +222,7 @@ impl GameWorld {
         Some(match pad.service {
             Service::Nobody => "Площадка ничья: сними и поставь заново".into(),
             Service::Spare => "Площадка закрыта: работает другая твоя".into(),
-            _ if pad.has_fish() => format!("Забрать рыбки из ящика: {}", pad.till),
+            _ if pad.has_fish(self.uid) => format!("Забрать рыбки из ящика: {}", pad.till),
             Service::NoChest => "Поставь рядом сундук для посылок".into(),
             Service::Works if pad.away => "Ракета в пути, вернётся на рассвете".into(),
             Service::Works => "Почта: что просят другие края".into(),

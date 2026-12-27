@@ -1,0 +1,80 @@
+//! Ночное небо и живое превью героя из scripts/ui/main_menu.gd.
+
+use crate::render::{blend, Canvas};
+use mur_glitch_core::{
+    canvas::{self, Draw},
+    cat::{self, Look, Mood, Outfit, Pose, Stance},
+    math::sin,
+};
+
+pub(super) fn sky(canvas: &mut Canvas<'_>, (w, h): (i32, i32), tick: u64) {
+    if w <= 0 || h <= 0 {
+        return;
+    }
+    let blue = |y| blend(0x080a14, 0x12212e, y * 256 / h);
+    for y in 0..h {
+        canvas.rect(0, y, w, 1, blue(y));
+    }
+
+    // Звёзды остаются на своих местах при каждом кадре и повороте экрана.
+    let mut seed = 9u32;
+    for i in 0..140 {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        let x = (seed >> 16) as i32 * w / 65536;
+        let y = (seed & 0xffff) as i32 * h / 81920;
+        let phase = f64::from(i) * 2.4 + tick as f64 / (30. + f64::from(i % 23));
+        let light = 64 + (i * 37 % 11) * 128 / 10 + (18. * sin(phase)) as i32;
+        canvas.rect(x, y, 1, 1, blend(blue(y), 0xcce6ff, light));
+    }
+
+    // Те же 32 склона, высоты вдвое меньше, чем на холсте Godot 1280 × 720.
+    let ridge = |i: i32| {
+        let t = f64::from(i);
+        23. + 9. * sin(t * 0.9) + 5. * sin(t * 2.3)
+    };
+    for i in 0..32 {
+        let (left, right) = (w * i / 32, w * (i + 1) / 32);
+        let (a, b) = (ridge(i), ridge(i + 1));
+        for x in left..right {
+            let t = f64::from(x - left) / f64::from(right - left);
+            let height = (a + (b - a) * t).round() as i32;
+            canvas.rect(x, h - height, 1, height, 0x0f141a);
+        }
+    }
+}
+
+pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), look: &Look, tick: u64) {
+    let pose = Pose {
+        facing: if tick % 240 < 120 { 1 } else { -1 },
+        walk: 0.,
+        breath: tick as f64 / 60.,
+        speed: 0.,
+        air: false,
+        work: false,
+        crouch: false,
+        stance: Stance::Free,
+    };
+    let mut sketch = canvas::Canvas::default();
+    cat::draw(
+        &mut sketch,
+        *look,
+        &pose,
+        &Mood::default(),
+        &Outfit::default(),
+    );
+
+    // С контуром и кисточками стоящий котик занимает от −22 до +12 по Y.
+    // Начало координат неподвижно, чтобы при вдохе лапки оставались на месте.
+    for command in sketch.list {
+        if let Draw::Rect(rect, color) = command {
+            let [r, g, b] = [color.r, color.g, color.b].map(|v| (v * 255.).round() as u8);
+            canvas.rect(
+                cx + rect.x as i32 * 3,
+                cy + (rect.y as i32 + 5) * 3,
+                rect.w as i32 * 3,
+                rect.h as i32 * 3,
+                u32::from_be_bytes([0, r, g, b]),
+            );
+        }
+    }
+}

@@ -1,7 +1,7 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{power::Work, save_stack, stack};
+use super::{power::Work, save_stack, stack, work::owner_of};
 use crate::{
     beams::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
@@ -268,6 +268,9 @@ impl Building {
                 let weights = weights.map(i32::from);
                 file.set("weights", Variant::from_iter(weights));
                 file.set("threshold", i32::from(*threshold));
+                for name in ["lessons", "mistakes"] {
+                    file.set(name, self.record.int(name, 0).max(0));
+                }
                 if sides.last != 0 || *firing {
                     memory.set("in", sides.last);
                     memory.set("fire", *firing);
@@ -438,7 +441,9 @@ impl Building {
             }
             Kind::Neuron => {
                 let weights = saved.list("weights");
-                let weight = |side| weights.get(side).and_then(Variant::as_int).unwrap_or(0);
+                // Neuron.load_state принимает только целую четвёрку.
+                let weights: Option<&[Variant; 4]> = weights.try_into().ok();
+                let weight = |side: usize| weights.and_then(|w| w[side].as_int()).unwrap_or(0);
                 let lit = (memory.int("in", 0) & 15) as u8;
                 Device::Neuron {
                     weights: [0, 1, 2, 3].map(|side| weight(side).clamp(-5, 5) as i8),
@@ -525,7 +530,7 @@ fn chest(kind: Kind, record: &Variant) -> Chest {
     for (slot, saved) in slots.iter_mut().zip(record.list("slots")) {
         *slot = stack(saved);
     }
-    let owner = Some(record.int("owner_uid", -1)).filter(|&owner| owner >= 0);
+    let owner = owner_of(record);
     // Сколько плодов принёс сборщик, помнит только собственный сундук хозяйства.
     let own = kind == Kind::Chest
         && owner.is_some()

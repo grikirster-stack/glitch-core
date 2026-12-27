@@ -3,7 +3,7 @@
 
 use super::GameWorld;
 use crate::{
-    catalog::balance::{MURO_FISH, RAID_FISH},
+    catalog::balance::{MURO_FISH, RAID_FISH, VOLCANO_FISH},
     godot::{Dictionary, Variant},
     state::State,
     worldgen::Cell,
@@ -134,9 +134,8 @@ impl GameWorld {
     /// Дать миру кошелёк. `run` — случайное число: по нему расписки нового мира отличаются от
     /// расписок другого мира с тем же сидом. Мир из файла свой номер уже знает. Рыбок, которые
     /// кошелёк уже получил, старая запись мира лишается (`Game.restore_cash`).
-    pub fn take_purse(&mut self, mut purse: Purse, run: i64) {
+    pub fn take_purse(&mut self, purse: Purse, run: i64) {
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
-        let map = game.flag("handmade", false) && !self.is_workshop();
         let run = if self.rest.get("world").is_none() && game.get("fish_run").is_none() {
             format!("{run}")
         } else {
@@ -144,32 +143,77 @@ impl GameWorld {
         };
         // Запомним и номер старой игры до перелёта, пока сид края ещё не сменился.
         self.set_game("fish_run", run.as_str().into());
-        purse.select(map.then(|| format!("map_{run}")));
-        self.open_purse(purse);
+        self.purse = purse;
+        self.pick_account();
+        self.open_purses();
     }
 
-    /// Кошелёк лёг рядом с кассами мира, который уже знает свой номер.
-    pub(super) fn open_purse(&mut self, purse: Purse) {
-        self.purse = purse;
+    /// У карты из мастерской свой счёт, а в самой мастерской рыбки ни к чему.
+    fn pick_account(&mut self) {
+        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
+        let map = game.flag("handmade", false) && !self.is_workshop();
+        let key = map.then(|| format!("map_{}", self.run()));
+        self.purse.select(key);
         if self.is_workshop() {
             self.purse.fish = None;
         }
-        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
-        let before = game.get("fish_draws").cloned().unwrap_or(Variant::Nil);
+    }
+
+    /// Кошельки легли рядом с кассами мира, который уже знает свой номер.
+    pub(super) fn open_purses(&mut self) {
+        let before = self.draws();
         let mut draws = Variant::Dictionary(Dictionary::default());
-        if self.purse.fish.is_some() {
-            let prefix = self.cash_prefix();
-            let receipts = self.purse.paid.iter();
-            let receipts = receipts.filter_map(|(key, &total)| {
-                let source = key.strip_prefix(&prefix)?;
-                (total >= 0).then(|| (source.to_owned(), total))
-            });
-            for (source, total) in receipts.collect::<Vec<_>>() {
-                self.settle_cash(&source, total - before.int(&source, 0).max(0));
-                draws.set(&source, total);
+        for (source, total) in before.as_dictionary().map_or(&[][..], |known| &known.0) {
+            // Кассы друзей, которых ещё нет, ждут их кошельков.
+            let source = source.as_str().unwrap_or_default();
+            if self.cash_owner(source).is_some_and(|uid| uid > 0) {
+                draws.set(source, total.clone());
             }
         }
         self.set_game("fish_draws", draws);
+        self.each_cat(|world| world.settle_receipts(&before));
+    }
+
+    /// Друг пришёл со своим кошельком.
+    pub(super) fn open_guest_purse(&mut self) {
+        self.pick_account();
+        self.settle_receipts(&self.draws());
+    }
+
+    /// Сколько рыбок уже выдала каждая касса этого мира.
+    fn draws(&self) -> Variant {
+        let game = self.rest.get("game");
+        let draws = game.and_then(|game| game.get("fish_draws"));
+        draws.cloned().unwrap_or(Variant::Nil)
+    }
+
+    /// Рыбок, которые кошелёк уже получил, старая запись мира лишается. `before` — сколько она выдала сама.
+    fn settle_receipts(&mut self, before: &Variant) {
+        if self.purse.fish.is_none() {
+            return;
+        }
+        let prefix = self.cash_prefix();
+        let receipts = self.purse.paid.iter();
+        let receipts = receipts.filter_map(|(key, &total)| {
+            let source = key.strip_prefix(&prefix)?;
+            (total >= 0).then(|| (source.to_owned(), total))
+        });
+        let mut draws = self.draws();
+        for (source, total) in receipts.collect::<Vec<_>>() {
+            self.settle_cash(&source, total - before.int(&source, 0).max(0));
+            draws.set(&source, total);
+        }
+        self.set_game("fish_draws", draws);
+    }
+
+    /// Чья это касса.
+    fn cash_owner(&self, source: &str) -> Option<i64> {
+        let (kind, number) = source.split_once('_')?;
+        let number: i64 = number.parse().ok()?;
+        match kind {
+            "mail" => Some(number),
+            _ => self.owner(self.building_at(super::place(usize::try_from(number).ok()?))?),
+        }
     }
 
     /// Убрать из кассы рыбок, которые из неё уже забрали.
@@ -232,24 +276,27 @@ impl GameWorld {
 
     /// Живой котик встретил рассвет.
     pub(super) fn pay_dawn(&mut self) {
-        let key = format!("dawn_{}_{}", self.run(), super::work::SELF);
+        let key = format!("dawn_{}_{}", self.run(), self.uid);
         self.purse.credit(key, self.clock.day, DAWN);
     }
 
     /// Котик отбил налёт с этим номером. Загрузка перед боем второй раз рыбок не даст.
     pub(super) fn pay_raid(&mut self, number: i64) {
-        let key = format!("raid_{}_{}", self.run(), super::work::SELF);
+        let key = format!("raid_{}_{}", self.run(), self.uid);
         self.purse.credit(key, number, RAID_FISH);
     }
 }
 
 impl GameWorld {
-    /// Житель принял задание. `done` — сколько их он уже принял вместе с этим, `lap` — какой это
-    /// круг, считая с нуля.
-    pub(super) fn pay_quest(&mut self, npc: usize, done: i64, lap: i64) {
+    /// Сколько рыбок стоит задание. `lap` — какой это круг заданий жителя, считая с нуля.
+    pub(super) fn quest_price(lap: i64) -> i32 {
+        QUEST + QUEST_LAP * i32::try_from(lap).unwrap_or(0)
+    }
+
+    /// Житель принял задание. `done` — сколько их он уже принял вместе с этим.
+    pub(super) fn pay_quest(&mut self, npc: usize, done: i64, count: i32) {
         let (run, seed) = (self.run(), self.land.seed);
-        let key = format!("quest_{run}_{seed}_{npc}_{}", super::work::SELF);
-        let count = QUEST + QUEST_LAP * i32::try_from(lap).unwrap_or(0);
+        let key = format!("quest_{run}_{seed}_{npc}_{}", self.uid);
         self.purse.credit(key, done, count);
     }
 
@@ -274,8 +321,14 @@ impl GameWorld {
 
     /// Котик дошёл до скелета мурозавра.
     pub(super) fn pay_skeleton(&mut self) {
-        let key = format!("muro_{}_{}", self.run(), super::work::SELF);
+        let key = format!("muro_{}_{}", self.run(), self.uid);
         self.purse.credit(key, 1, MURO_FISH);
+    }
+
+    /// Расписка переживает откат мира к записи до первого подъёма.
+    pub(super) fn pay_volcano(&mut self) {
+        let key = format!("volcano_{}_{}", self.run(), self.uid);
+        self.purse.credit(key, 1, VOLCANO_FISH);
     }
 }
 

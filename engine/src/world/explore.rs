@@ -250,6 +250,11 @@ impl GameWorld {
         )
     }
 
+    /// Открыть одну клетку. `false` — она уже видна.
+    pub(super) fn uncover(&mut self, Cell { x, y }: Cell) -> bool {
+        reveal(&mut self.explored, x, y).is_some()
+    }
+
     pub(super) fn reveal_around(&mut self, x: i32, y: i32, radius: i32) {
         circle((x, y), radius, |x, y| {
             reveal(&mut self.explored, x, y);

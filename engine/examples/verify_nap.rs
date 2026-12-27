@@ -1,15 +1,16 @@
-//! Сверка рисунка котика со всем, что при нём, ночных птиц и клякс «Плюха» с Godot по свежей
-//! выгрузке tools/nap_reference.gd.
+//! Сверка рисунка котика со всем, что при нём, ночных птиц, клякс «Плюха» и зверей из котла с Godot по
+//! свежей выгрузке tools/nap_reference.gd.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
+    beast::{Beast, Stance},
     bird::{self, Plumage},
     canvas::Canvas,
     cat::{Look, Mood, Outfit, Pose},
-    catalog::{Catalog, Item, Rgba},
+    catalog::{balance::BALL_CAT_BOUNCE_MAX, Catalog, Form, Item, Rgba},
     elytra::Elytra,
-    hero::Hero,
+    hero::{ball::SQUASH, Hero, Side},
     math::Vec2,
     nap::{self, Doze, Kit},
     props::Net,
@@ -20,6 +21,17 @@ use mur_glitch_core::{
 
 /// Углы повёрнутого рисунка считаются с точностью f32.
 const SLACK: f32 = 0.0001;
+/// Звери в порядке `PotionMix`.
+const FORMS: [Form; 8] = [
+    Form::Mouse,
+    Form::Salamander,
+    Form::Penguin,
+    Form::Mole,
+    Form::Snail,
+    Form::Ball,
+    Form::Squirrel,
+    Form::Lizard,
+];
 
 fn main() {
     let mut recording = Recording::open();
@@ -95,11 +107,70 @@ fn main() {
     }
     let birds = check_birds(&mut recording);
     let blots = check_blots(&mut recording);
+    let beasts = check_beasts(&mut recording);
     recording.finish();
     println!(
         "Godot и Rust совпали. Котиков {count}, из них едут {rides}, с элитрами {flights}, птиц \
-         {birds}, клякс {blots}, команд рисования {commands}"
+         {birds}, клякс {blots}, зверей из котла {beasts}, команд рисования {commands}"
     );
+}
+
+fn check_beasts(recording: &mut Recording) -> u16 {
+    let count = recording.u16();
+    let mut canvas = Canvas::default();
+    for _ in 0..count {
+        let [kind, head, side] = recording.bytes();
+        let look = Look(recording.u16());
+        let [right, on_ground, hurt, calm, rides, wet, clings, sunk] =
+            recording.bytes().map(|flag| flag == 1);
+        let [across, rise, walk, breath, roar, squash, turn] =
+            std::array::from_fn(|_| recording.f64());
+        let body = FORMS[usize::from(kind) - 1];
+        let speed = across.abs();
+        let stance = match body {
+            Form::Penguin if rides || wet && speed > 30. => Stance::Slides,
+            Form::Lizard if sunk => Stance::Sinks,
+            Form::Squirrel if clings => Stance::Climbs,
+            Form::Squirrel if !on_ground => Stance::Leaps,
+            Form::Snail => match i32::from(side) - 1 {
+                0 => Stance::Stands,
+                2 => Stance::Clings(Side::Ceiling, rise <= 0.),
+                wall => Stance::Clings(Side::Wall(wall), rise <= 0.),
+            },
+            Form::Ball => Stance::Rolls {
+                squash: squash / SQUASH,
+                stretch: if on_ground {
+                    0.
+                } else {
+                    (rise.abs() / BALL_CAT_BOUNCE_MAX).min(1.)
+                },
+                turn,
+            },
+            _ => Stance::Stands,
+        };
+        let speed = if stance == Stance::Sinks {
+            Vec2::new(across, rise).length()
+        } else {
+            speed
+        };
+        let beast = Beast {
+            body,
+            head: (head > 0).then(|| FORMS[usize::from(head) - 1]),
+            facing: if right { 1 } else { -1 },
+            walk: (speed > 12.).then_some(walk),
+            breath,
+            hurt,
+            roar,
+            calm,
+            stance,
+        };
+        let wide = beast.shadow().unwrap_or(0.);
+        assert!((wide - recording.f64()).abs() < SLACK.into(), "{beast:?}");
+        canvas.clear();
+        beast.draw(&mut canvas, Vec2::default(), look);
+        recording.check(&canvas, (beast, look));
+    }
+    count
 }
 
 fn check_birds(recording: &mut Recording) -> u16 {

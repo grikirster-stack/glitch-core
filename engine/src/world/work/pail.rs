@@ -2,7 +2,7 @@
 //! стоит в её зоне, берёт рыбку за смену. Копилки одного хозяина — общая казна. Зона течёт по
 //! клеткам: шаг за шагом от копилки, сквозь двери, но не сквозь твёрдое.
 
-use super::{household, nick_of, owner_of, save_owner, Cell, GameWorld, Variant, RED, SELF};
+use super::{household, nick_of, owner_of, save_owner, Cell, GameWorld, Variant, RED};
 use crate::{
     catalog::{
         balance::{PAIL_CAP, PAIL_LOCK_LOSS, PAIL_NIGHT_LOSS, PAIL_REACH, PAIL_STEP, WORKER_PAY},
@@ -124,9 +124,9 @@ impl Pail {
         PAIL_REACH[usize::from(self.level) - 1]
     }
 
-    /// Кладёт ли в неё рыбок игрок: своя или ничья.
-    pub fn is_ours(&self) -> bool {
-        self.owner.is_none_or(|owner| owner == SELF)
+    /// Кладёт ли в неё рыбок игрок с этим номером: своя или ничья.
+    pub fn is_ours(&self, uid: i64) -> bool {
+        self.owner.is_none_or(|owner| owner == uid)
     }
 
     pub fn is_grown(&self) -> bool {
@@ -344,7 +344,7 @@ impl GameWorld {
         let Some(pail) = self.pail(i) else {
             return String::new();
         };
-        if !pail.is_ours() {
+        if !pail.is_ours(self.uid) {
             let nick = super::words::stranger(&pail.nick);
             return format!("Это копилка котика {nick} — свою поставь рядом со своими работниками");
         } else if pail.room() == 0 {
@@ -381,7 +381,7 @@ impl GameWorld {
             return String::new();
         };
         let steps = |reach| super::words::steps(reach);
-        if !pail.is_ours() {
+        if !pail.is_ours(self.uid) {
             let nick = super::words::stranger(&pail.nick);
             return format!("Это копилка котика {nick} — вырастить можно только свою");
         } else if pail.is_grown() {
@@ -410,8 +410,8 @@ impl GameWorld {
         self.order(i) & RED != 0
     }
 
-    /// Есть ли тени что тащить: ночь, рыбки лежат и ночной предел ещё не выбран. Чужую и ничью
-    /// копилку она не трогает: защитить их некому.
+    /// Есть ли тени что тащить: ночь, рыбки лежат и ночной предел ещё не выбран. Ничью копилку и ту, чей
+    /// хозяин не в игре, она не трогает: защитить их некому.
     pub(in crate::world) fn can_rob(&self, i: usize) -> bool {
         let Some(pail) = self.pail(i) else {
             return false;
@@ -424,14 +424,16 @@ impl GameWorld {
         pail.fish > 0
             && self.clock.is_night()
             && pail.robbed_tonight(self.clock.day) < most
-            && pail.owner == Some(SELF)
+            && pail.owner.is_some_and(|uid| self.seat_of(uid).is_some())
     }
 
     /// Тень вытащила рыбку. `false` — тащить нечего.
     pub(in crate::world) fn rob_pail(&mut self, i: usize) -> bool {
-        if !self.can_rob(i) {
-            return false;
-        }
+        self.can_rob(i) && self.as_owner(i, |world| world.lose_fish(i))
+    }
+
+    /// Рыбку вытащили у котика, чей ход.
+    fn lose_fish(&mut self, i: usize) -> bool {
         let (day, locked) = (self.clock.day, self.is_pail_locked(i));
         let (cell, is_bird) = (self.buildings[i].cell, self.hero.is_bird());
         let Some(pail) = self.pail_mut(i) else {
@@ -448,7 +450,7 @@ impl GameWorld {
             pail.told = day;
         }
         pail.take(1);
-        self.note_fish(Some(SELF), household::LOST, 1);
+        self.note_fish(Some(self.uid), household::LOST, 1);
         self.hear_at(cell, Sound::Pickup, -10., 0.6);
         if is_news {
             let words = if is_bird {
@@ -464,12 +466,19 @@ impl GameWorld {
 
     /// Тень бросила рыбок. Они возвращаются в копилку, а чему там нет места — в кошелёк хозяина.
     pub(in crate::world) fn give_back(&mut self, catch: Catch) {
+        match catch.owner.and_then(|uid| self.seat_of(uid)) {
+            Some(who) => self.as_cat(who, |world| world.take_back(catch)),
+            None => self.take_back(catch),
+        }
+    }
+
+    fn take_back(&mut self, catch: Catch) {
         let Catch { fish, pail, owner } = catch;
         let day = self.clock.day;
         let cell = pail;
         let pail = cell.and_then(|cell| self.building_at(cell));
         let Some(pail) = pail.and_then(|i| self.pail_mut(i)) else {
-            if owner == Some(SELF) {
+            if owner == Some(self.uid) {
                 self.purse.earn(fish);
                 self.note_fish(owner, household::LOST, -fish);
                 self.tell_returned(fish, "тебе в кошелёк");
@@ -524,7 +533,10 @@ impl GameWorld {
 
     /// Копилки больше нет: рыбки — хозяину в кошелёк.
     pub(in crate::world) fn empty_pail(&mut self, i: usize) {
-        if self.pail(i).is_some_and(|pail| pail.owner == Some(SELF)) {
+        if self
+            .pail(i)
+            .is_some_and(|pail| pail.owner == Some(self.uid))
+        {
             self.return_fish(i);
         }
     }

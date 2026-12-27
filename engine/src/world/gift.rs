@@ -2,7 +2,7 @@
 //! (scripts/core/skills.gd). Котик пережил ночь — и берёт один подарок из трёх, на девять рассветов.
 //! Навыки учат насовсем, они у игрока одни на все миры, поэтому лежат в его профиле, а не здесь.
 
-use super::{clock::STEP, work::SELF, GameWorld};
+use super::{clock::STEP, GameWorld};
 use crate::{
     godot::Variant,
     hero::{Traits, MAX_AIR},
@@ -162,7 +162,7 @@ impl GameWorld {
         const SALT: i64 = 0x4749_4654;
         let worn = self.gifts.worn;
         let mix = self.land.seed.wrapping_mul(73_856_093)
-            ^ SELF.wrapping_mul(19_349_663)
+            ^ self.uid.wrapping_mul(19_349_663)
             ^ (worn.0 + 1).wrapping_mul(83_492_791)
             ^ SALT;
         let mut free = Perk::ALL.to_vec();

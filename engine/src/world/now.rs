@@ -16,7 +16,7 @@ mod store;
 
 pub use calls::Calls;
 
-use super::{Chest, GameWorld};
+use super::{voyage::siege::Foe, Chest, GameWorld};
 use crate::{
     body::{cell_of, center},
     catalog::{Item, Machine as Kind},
@@ -136,13 +136,8 @@ pub(super) struct Focus {
     cargo: store::Memory,
     farm: farm::Memory,
     signal: signal::Memory,
-}
-
-impl Focus {
-    /// Перелетели. О новом крае карточка ничего не знает, а на этапы сигнала смотрят, как смотрели.
-    pub(super) fn keep_pace(&mut self, old: &Self) {
-        self.signal.wait = old.signal.wait;
-    }
+    /// За каким врагом у котолёта котика послали в прошлый раз.
+    pub(super) chased: Option<Foe>,
 }
 
 impl GameWorld {
@@ -236,7 +231,8 @@ impl GameWorld {
         let mut least = FAR * FAR;
         for loot in self.loot.iter().filter(|_| known) {
             let away = spot.distance_squared_to(loot.drop.position);
-            if !loot.bag.is_empty() && loot.bag_owner == 0 && away <= least {
+            let is_mine = loot.bag_owner.is_none_or(|owner| owner == self.uid);
+            if !loot.bag.is_empty() && is_mine && away <= least {
                 (best, least) = (Some(loot), away);
             }
         }
@@ -317,7 +313,7 @@ impl GameWorld {
     fn calls_to(&self, i: usize) -> Option<&Chest> {
         let building = &self.buildings[i];
         let chest = building.chest.as_ref()?;
-        let own = chest.owner.is_none_or(|owner| owner == 0);
+        let own = chest.owner.is_none_or(|owner| owner == self.uid);
         let calls = building.kind == Kind::Chest && own && !self.is_treasure(building.cell);
         calls.then_some(chest)
     }

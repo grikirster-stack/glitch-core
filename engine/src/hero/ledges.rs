@@ -74,15 +74,14 @@ impl Climber {
         self.drop_left = (self.drop_left - dt).max(0.);
     }
 
-    /// Спрыгивает с уступа, на котором стоит тело с серединой в `at`.
-    pub fn drop_from(&mut self, at: Vec2) {
+    /// Спрыгивает с уступа, на котором стоит тело такого размера с серединой в `at`.
+    pub fn drop_from(&mut self, at: Vec2, size: Vec2) {
         self.drop_left = DROP_TIME;
-        self.drop = at.offset(0., SIZE.y() * 0.5 + 1.);
+        self.drop = at.offset(0., size.y() * 0.5 + 1.);
     }
 
-    /// Встал: с этой высоты он дальше прыгнет или сойдёт.
-    pub fn stand(&mut self, at: Vec2, ledge: Option<Footing>) {
-        let feet = at.y() + SIZE.y() * 0.5;
+    /// Встал ступнями на эту высоту: с неё он дальше прыгнет или сойдёт.
+    pub fn stand(&mut self, feet: f64, ledge: Option<Footing>) {
         self.from = ledge.map_or(feet, |ledge| ledge.top.min(feet));
     }
 }
@@ -91,6 +90,7 @@ impl Climber {
 #[derive(Clone, Copy)]
 pub(crate) struct Stance {
     pub at: Vec2,
+    pub size: Vec2,
     pub on_ground: bool,
     /// Стоит на скате: пойдёт по нему, не отрываясь.
     pub on_slope: bool,
@@ -239,7 +239,7 @@ pub(crate) fn land(
     moved: &mut Moved,
     catch: Catch,
 ) -> Option<Footing> {
-    let half = SIZE.y() * 0.5;
+    let half = stance.size.y() * 0.5;
     let (from, to) = (stance.at, moved.position);
     let feet = (from.y() + half, to.y() + half);
     // Клетки подняли героя на горку — уступ тут ни при чём.
@@ -258,7 +258,8 @@ pub(crate) fn land(
     })?;
     let stand = Vec2::new(to.x(), hit.y - half - 0.01);
     // На уступе стоит блок мира: встать некуда.
-    if (stand.y() - to.y()).abs() > 0.001 && space.blocked(Walker::Hero, stand, SIZE) {
+    let is_far = (stand.y() - to.y()).abs() > 0.001;
+    if is_far && space.blocked(Walker::Hero, stand, stance.size) {
         return None;
     }
     *moved = Moved {
@@ -282,15 +283,19 @@ impl Hero {
         self.climber.drop_left == DROP_TIME
     }
 
-    /// «Вниз» на уступе — спрыгнуть на тот, что ниже.
-    pub(super) fn drop_from_ledge(&mut self, down: bool, jumped: bool, dt: f64) {
+    /// «Вниз» на уступе или на лапе ели — спрыгнуть на тот, что ниже. На санках это тормоз.
+    pub(super) fn drop_from_ledge(&mut self, down: bool, jumped: bool, rides: bool, dt: f64) {
         let fresh = down && !self.climber.was_down;
         self.climber.was_down = down;
         self.climber.wait(dt);
-        if self.ledge.is_some() && self.on_ground && fresh && !jumped && self.stun <= 0. {
-            self.climber.drop_from(self.position);
+        let drops = self.falls_through(fresh, down) || fresh;
+        let stands = self.ledge.is_some() && self.on_ground && !jumped && !rides;
+        if stands && drops && self.stun <= 0. {
+            self.climber.drop_from(self.position, self.size());
             self.on_ground = false;
+            self.stop_falling_through();
         }
+        self.drop_from_bough(fresh, jumped);
     }
 
     pub(super) fn land_on_ledge(
@@ -303,6 +308,7 @@ impl Hero {
     ) -> Option<Footing> {
         let stance = Stance {
             at: self.position,
+            size: self.size(),
             on_ground: self.on_ground,
             on_slope: self.ledge.is_some_and(|ledge| ledge.slope.is_some()),
         };
@@ -313,7 +319,10 @@ impl Hero {
     pub(super) fn stand_on(&mut self, ledge: Option<Footing>) {
         self.ledge = ledge.filter(|_| self.on_ground);
         if self.on_ground {
-            self.climber.stand(self.position, ledge);
+            self.climber.stand(self.feet_y(), ledge);
+            if ledge.is_none() {
+                self.stop_falling_through();
+            }
         }
     }
 }

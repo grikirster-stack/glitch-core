@@ -78,6 +78,8 @@ func _prepare() -> void:
 	_game.mobs_in_scenario = true
 	_game.birds_in_scenario = true
 	_game.gifts_in_scenario = true
+	var volcano: GDScript = load("res://scripts/world/volcano.gd")
+	volcano.in_scenario = true
 	_tame_shades()
 	# Экрана здесь нет, и на могилки смотрит котик: дальше от него их не видно и не слышно.
 	var grave: GDScript = load("res://scripts/entities/grave.gd")
@@ -347,6 +349,13 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 			_world.beams.rebuild()
 			_world.update_light_doors()
 	_save.title = ["", "Замок у синего озера"][_rng.randi_range(0, 1)]
+	if biome == "hell" and shift == -1:
+		# На второй день до фонтана полсекунды. За восемь секунд проверки
+		# успеем услышать гул, увидеть зарево и дождаться первых камней.
+		_threat.reset()
+		_game.day_number = Balance.VOLCANO_EVERY
+		_game.time_of_day = _game.play_phase(Balance.VOLCANO_AT - 0.5)
+		_hero.global_position = _world.volcano.rim_at() + Vector2(0, -176)
 	var data: Dictionary = _save.gather()
 	if shift >= 0:
 		_age(data["world"], data["game"])
@@ -1196,10 +1205,15 @@ func _citizens() -> Array:
 	return _world.village_decor.filter(func(thing: Node) -> bool: return thing.is_in_group("city_cat"))
 
 
+## Котик открывает карту вокруг себя.
+func _look_around() -> void:
+	_world._explore_tick()
+
+
 ## Кадр игры: World, Game, Threat, потом жители, растения и постройки по порядку.
 func _frame() -> void:
 	_tend_graves()
-	_world._explore_tick()
+	_look_around()
 	_world._defense_tick(FRAME)
 	if _world._light_door_wait > 0.0:
 		_world._light_door_wait -= FRAME
@@ -1227,8 +1241,14 @@ func _frame() -> void:
 		if _game.ninjas_tonight():
 			_game._ninja_came = _game.day_number
 			_game.spawn_ninja_squad()
+	if _world.volcano != null:
+		var ui: Node = root.get_node("UI")
+		ui.player = _hero
+		_world.volcano._process(FRAME)
+		ui.player = null
 	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)
+	load("res://scripts/world/chronicle.gd").tick(FRAME)
 	_game._waters_t += FRAME
 	if _game._waters_t >= 2.0:
 		_fishery.tick(_game._waters_t * _game.DAY_LENGTH / Balance.PLAY_CYCLE if _game.play_clock() else _game._waters_t)

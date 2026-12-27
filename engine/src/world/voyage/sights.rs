@@ -76,12 +76,15 @@ impl GameWorld {
         let voices = voices.sum();
         let song = self.rest.get("game").and_then(|game| game.get("star_echo"));
         let song = song.filter(|song| song.list("words").len() >= NAMES);
-        let light = song.map_or(0, |song| song.int("color", 0));
         let all = voices == (1 << SEATS.len()) - 1;
-        let newborn = u8::try_from(light).ok();
+        let light = |key: &str| {
+            let light = u8::try_from(song.filter(|_| all)?.int(key, 0)).ok()?;
+            (1..=7).contains(&light).then_some(light)
+        };
         Choir {
             voices,
-            newborn: newborn.filter(|light| all && (1..=7).contains(light)),
+            newborn: light("color"),
+            planted: light("gift"),
         }
     }
 

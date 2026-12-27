@@ -2,7 +2,7 @@
 //! (scripts/machines/work_seller.gd).
 
 use super::{
-    super::{household::TRADE, Duty, GameWorld, Why, SELF},
+    super::{household::TRADE, Duty, GameWorld, Why},
     words::{self, FAR},
     Guest, Step, MEETS,
 };
@@ -11,6 +11,7 @@ use crate::{
     sound::Sound,
 };
 use alloc::format;
+use core::mem::replace;
 
 /// Из чьих лап товар.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -53,12 +54,12 @@ impl GameWorld {
         let mut left = sale.fish;
         if by_seller {
             left = self.bank(self.linked_pail(i), Some(owner), left, false);
-            let is_told = left == sale.fish || owner != SELF;
-            if !is_told && !core::mem::replace(&mut self.crew.taught_till, true) {
+            let is_told = left == sale.fish || owner != self.uid;
+            if !is_told && !replace(&mut self.lessons.farm.till, true) {
                 self.said.push(words::TILL.into());
             }
         }
-        let is_ours = owner == SELF;
+        let is_ours = owner == self.uid;
         if is_ours || hands == Hands::Hero {
             self.purse.earn(left);
         }
@@ -87,7 +88,7 @@ impl GameWorld {
         self.greet(i);
         let status = self.stall_status(i);
         self.said.extend(status);
-        let is_ours = self.place(i).owner == Some(SELF);
+        let is_ours = self.place(i).owner == Some(self.uid);
         if is_ours && self.far_harvest(i).is_some() {
             self.said.push(format!("Совет: {FAR}."));
         }
@@ -155,7 +156,7 @@ impl GameWorld {
             return;
         };
         let ware = stall.queue[n].ware;
-        if owner != SELF && !self.has_till(i, owner, ware.price) {
+        if owner != self.uid && !self.has_till(i, owner, ware.price) {
             return self.stall_mut(i).queue[n].leave(Step::Upset);
         }
         if self.take_goods(i, &ware) {

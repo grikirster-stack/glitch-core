@@ -14,7 +14,7 @@ mod site;
 
 pub use atom::Tally;
 pub(super) use hop::hop_point;
-pub use scene::{arrival, Rock, Scenery, Shore, WAVE};
+pub use scene::{arrival, Flung, Scenery, Shore, WAVE};
 
 use super::{index, Building, GameWorld, Omen, Reply, Work, STEP};
 use crate::{
@@ -65,7 +65,7 @@ pub struct Charge {
     pub radius: i32,
     /// Сколько секунд осталось до взрыва. Ноль — фитиль не горит.
     pub fuse: f64,
-    /// Кто поджёг, номер игрока. Дома он ноль.
+    /// Кто поджёг, номер игрока.
     lit_by: i64,
     /// Фитиль поджёг луч, а не лапа.
     by_beam: bool,
@@ -237,7 +237,7 @@ impl GameWorld {
             return Some(Reply::Snuffed(cell));
         }
         let full = self.charge_at(i)?.full();
-        Some(match self.light_fuse(i, full, 0) {
+        Some(match self.light_fuse(i, full, self.uid) {
             Ok(()) => Reply::Fused(cell),
             Err(haven) => Reply::Unsafe(haven),
         })
@@ -477,22 +477,25 @@ impl GameWorld {
         }
     }
 
-    /// Котика рядом подбрасывает, и садится он мягко, а тени разбегаются от грохота.
+    /// Котиков рядом подбрасывает, и садятся они мягко, а тени разбегаются от грохота.
     fn spread_wave(&mut self, cell: Cell, radius: i32) {
         let at = center((cell.x, cell.y));
         let reach = toss_reach(radius);
         let is_atomic = radius > DYNAMITE_RADIUS;
-        let hits = self.wave_hits(at, radius);
-        if hits {
-            self.hero.soften(at, reach, BLAST_SOFT_TIME);
-        }
+        self.each_cat(|world| {
+            if world.wave_hits(at, radius) {
+                world.hero.soften(at, reach, BLAST_SOFT_TIME);
+            }
+        });
         let flee = f64::from(radius.min(BOMB_RADIUS)) * TILE * BLAST_FLEE_REACH;
         self.scare(at, flee, BLAST_FLEE_TIME);
         self.omens.push(Omen::Blast { cell, radius });
-        if hits {
-            let power = if is_atomic { BOMB_TOSS } else { DYNAMITE_TOSS };
-            self.hero.toss(at, reach, power);
-        }
+        let power = if is_atomic { BOMB_TOSS } else { DYNAMITE_TOSS };
+        self.each_cat(|world| {
+            if world.wave_hits(at, radius) {
+                world.hero.toss(at, reach, power);
+            }
+        });
         let (volume, pitch) = if is_atomic { (2.0, 0.62) } else { (-2.0, 1.0) };
         self.hear_from(at, Sound::Blast, volume, pitch);
     }

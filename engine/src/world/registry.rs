@@ -3,8 +3,8 @@
 //! `destroy` и `dismantle` из scripts/machines.
 
 use super::{
-    building, index, petal, rainbow, stack_of, work::SELF, Barren, Building, GameWorld, Haven,
-    Omen, Pharos, Work,
+    building, index, petal, rainbow, stack_of, Barren, Building, GameWorld, Haven, Omen, Pharos,
+    Work,
 };
 use crate::{
     beams::GREEN,
@@ -98,6 +98,7 @@ impl GameWorld {
         let held = self.bag.selected_stack().item;
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
+            self.note_effort();
             self.spend_placed();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);
             match kind {
@@ -133,7 +134,7 @@ impl GameWorld {
             );
         let mut own = Vec::new();
         if owned {
-            own.push(("owner_uid", Variant::Int(SELF)));
+            own.push(("owner_uid", Variant::Int(self.uid)));
         }
         if signed {
             own.push(("owner_nick", self.sower.nick.as_str().into()));
@@ -143,10 +144,12 @@ impl GameWorld {
             own.push(("dir", Variant::Int(if left { 2 } else { 0 })));
             own.push(("look", self.statue_look.unwrap_or(0x0240).into()));
         }
-        let record = match kind {
+        let mut record = match kind {
             Kind::RainbowCore => rainbow::record(cell),
             _ => building::record(kind, cell, own),
         };
+        // Чья это работа, помнит любая постройка, но хозяина мира в файле не подписывают.
+        record.set_or_drop("by", (self.uid > 0).then_some(self.uid));
         let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
         if self.is_workshop() {
             self.placement += 1;
@@ -282,7 +285,7 @@ impl GameWorld {
         } else if self.is_strangers(i)
             || self
                 .statue(i)
-                .is_some_and(|s| s.owner_uid >= 0 && !s.mine())
+                .is_some_and(|s| s.owner_uid >= 0 && !s.is_of(self.uid))
         {
             return Err(Denial::Foreign);
         } else if self.is_lamp_soiled(building.cell) {
@@ -412,12 +415,12 @@ impl GameWorld {
 
     /// Убрать постройку из мира и высыпать то, что в ней лежало.
     fn remove(&mut self, i: usize, broken: bool) {
-        match self.buildings[i].work {
-            Work::Place(_) => self.clear_place(i),
-            Work::Pail(_) => self.empty_pail(i),
-            Work::Mail(_) => self.close_pad(i),
+        self.as_owner(i, |world| match world.buildings[i].work {
+            Work::Place(_) => world.clear_place(i),
+            Work::Pail(_) => world.empty_pail(i),
+            Work::Mail(_) => world.close_pad(i),
             _ => {}
-        }
+        });
         let mut building = self.buildings.remove(i);
         let Building { kind, cell, .. } = building;
         self.omens.push(Omen::Wrecked { cell, kind });

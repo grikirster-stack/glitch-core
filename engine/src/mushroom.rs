@@ -8,7 +8,7 @@ use crate::{
     math::{sin, smoothstep, Vec2},
     pixels::Image,
     sound::{Cue, Sound},
-    world::{arrival, Rock, Scenery, Shore, WAVE},
+    world::{arrival, Flung, Scenery, Shore, WAVE},
     worldgen::Cell,
 };
 use alloc::{rc::Rc, vec::Vec};
@@ -44,7 +44,7 @@ pub enum Block<'a> {
     /// Каким он стоял на карте до взрыва.
     Standing(Cell),
     /// Каким вылетел.
-    Flying(&'a Rock),
+    Flying(&'a Flung),
 }
 
 /// Кромка и картинка её блока.
@@ -54,7 +54,7 @@ struct Spot {
 }
 
 struct Flight {
-    rock: Rock,
+    flung: Flung,
     from: Vec2,
     to: Vec2,
     color: Rgba,
@@ -105,7 +105,7 @@ fn disc(canvas: &mut Canvas, at: Vec2, radius: f64, ink: Rgba) {
 fn dust(canvas: &mut Canvas, flight: &Flight, share: f64) {
     for i in 0..3 {
         let i = f64::from(i);
-        let up = share * (8. + 9. * flight.rock.seed);
+        let up = share * (8. + 9. * flight.flung.seed);
         let aside = Vec2::new((i - 1.) * (6. + 18. * share), -up);
         let size = (6. + share * 11.) * (1. - 0.16 * i);
         let ink = flight.color.lightened(0.25).alpha((1. - share) * 0.35);
@@ -148,12 +148,12 @@ impl Mushroom {
                 .then(|| look(Block::Standing(shore.cell)))
                 .flatten(),
         });
-        let flights = scenery.rocks.iter().map(|&rock| Flight {
-            rock,
-            from: place(rock.from),
-            to: place(rock.to),
-            color: catalog.tile(rock.tile).color,
-            look: look(Block::Flying(&rock)),
+        let flights = scenery.flung.iter().map(|&flung| Flight {
+            flung,
+            from: place(flung.from),
+            to: place(flung.to),
+            color: catalog.tile(flung.tile).color,
+            look: look(Block::Flying(&flung)),
         });
         Self {
             cell: scenery.cell,
@@ -428,8 +428,8 @@ impl Mushroom {
         let mut flying = Vec::new();
         let mut landed = Vec::new();
         for flight in &self.flights {
-            let (from, to, seed) = (flight.from, flight.to, flight.rock.seed);
-            let age = self.age - flight.rock.arrives;
+            let (from, to, seed) = (flight.from, flight.to, flight.flung.seed);
+            let age = self.age - flight.flung.arrives;
             let whole = mix(0.54, FLIGHT, seed);
             if !(0. ..whole + SETTLE).contains(&age) {
                 continue;

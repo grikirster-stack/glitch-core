@@ -11,7 +11,7 @@ use mur_glitch_core::{
     sound::Sound,
     sparks::Sparks,
     terrain::Biome,
-    world::{Rock, Scenery, Shore, STEP},
+    world::{Flung, Scenery, Shore, STEP},
     worldgen::Cell,
 };
 
@@ -77,7 +77,7 @@ fn main() {
         }
         // Номер картинки летящего блока едет вместо его открытых сторон.
         let count = recording.u16();
-        let rock = |_| Rock {
+        let flung = |_| Flung {
             from: cell(&mut recording),
             to: cell(&mut recording),
             tile: Tile(recording.u8()),
@@ -85,20 +85,20 @@ fn main() {
             arrives: recording.f64(),
             seed: recording.f64(),
         };
-        let rocks = (0..count).map(rock).collect();
+        let flung = (0..count).map(flung).collect();
         let scenery = Scenery {
             cell: middle,
             radius,
             depth,
             shores,
             profile,
-            rocks,
+            flung,
             is_open: recording.u8() == 1,
         };
         let mut mushroom = Mushroom::new(&scenery, &catalog, ear, |block| {
             let number = match block {
                 Block::Standing(cell) => looks.iter().find(|(at, _)| *at == cell).unwrap().1,
-                Block::Flying(rock) => rock.sides.into(),
+                Block::Flying(flung) => flung.sides.into(),
             };
             recording.images.get(number).cloned()
         });

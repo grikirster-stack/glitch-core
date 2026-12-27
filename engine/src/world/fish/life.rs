@@ -291,7 +291,7 @@ impl GameWorld {
             return;
         }
         let (mut facing, mut speed) = (critter.facing, critter.speed);
-        let hero = self.hero.position;
+        let hero = self.cat_beside(at);
         if hero.distance_to(at) < SCARED {
             facing = if at.x > hero.x { 1 } else { -1 };
             speed *= 2.2;

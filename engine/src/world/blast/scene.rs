@@ -42,7 +42,7 @@ pub struct Shore {
 
 /// Блок, который летит в завал или на вал.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Rock {
+pub struct Flung {
     pub from: Cell,
     pub to: Cell,
     pub tile: Tile,
@@ -62,7 +62,7 @@ pub struct Scenery {
     pub shores: Vec<Shore>,
     /// По одной кромке на столбец: та, до которой фронт дойдёт раньше.
     pub profile: Vec<Option<Shore>>,
-    pub rocks: Vec<Rock>,
+    pub flung: Vec<Flung>,
     /// Над бомбой открытое небо.
     pub is_open: bool,
 }
@@ -116,7 +116,7 @@ impl Plan<'_> {
             depth: self.oval.down,
             shores,
             profile,
-            rocks: self.rocks(rim),
+            flung: self.flung(rim),
             is_open: !roof.any(|y| cells.solid(cells.tile(middle.x, y))),
         }
     }
@@ -170,7 +170,7 @@ impl Plan<'_> {
 
     /// Летит только то, что вылетело из пустой теперь клетки и легло на твёрдое. Половина блоков — вал,
     /// половина — пролом.
-    fn rocks(&self, rim: &[Move]) -> Vec<Rock> {
+    fn flung(&self, rim: &[Move]) -> Vec<Flung> {
         let lies = |rock: &&Move| self.is_solid(rock.to);
         let left = |rock: &&Move| self.is_touched(rock.from) && self.tile(rock.from) == Tile::AIR;
         let torn: Vec<Move> = self
@@ -189,7 +189,7 @@ impl Plan<'_> {
         let place = |Cell { x, y }: Cell| center((x, y));
         let origin = place(self.oval.middle);
         let radius = f64::from(self.oval.across) * TILE;
-        let rock = |Move { from, to, tile }: Move| Rock {
+        let flung = |Move { from, to, tile }: Move| Flung {
             from,
             to,
             tile,
@@ -197,6 +197,6 @@ impl Plan<'_> {
             arrives: arrival(place(from) - origin, radius, self.aspect()),
             seed: f64::from(mix(from) % 113) / 113.,
         };
-        flying.map(rock).collect()
+        flying.map(flung).collect()
     }
 }

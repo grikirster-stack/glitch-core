@@ -280,6 +280,43 @@ fn hints_name_the_keys_where_the_player_moved_them() {
 }
 
 #[test]
+fn the_crater_rumbles_and_marks_where_the_rocks_will_land_even_in_calm_mode() {
+    use mur_glitch_core::{volcanic, world::VolcanoPhase};
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
+    for calm in [false, true] {
+        let mut world = GameWorld::new(31337, Biome::Hell, player);
+        let v = world.land.volcano.unwrap();
+        world
+            .hero
+            .teleport(center((v.x - 6, v.peak - 1)).offset(0., -3.));
+        let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), None);
+        scene.less_glitch = calm;
+        scene
+            .world
+            .volcano_blast(Cell { x: v.x, y: v.peak }, 4, false);
+        scene.step(|_| false, Press::default());
+        assert_eq!(scene.world.eruption.phase, VolcanoPhase::Warn);
+        assert!(scene.cues.iter().any(|cue| cue.sound == Sound::AtomRumble));
+        assert_eq!(scene.shake > 0., !calm);
+        let launch = scene.world.eruption.rocks[0].t;
+        scene.world.step_volcano(8. + launch + 0.1, false);
+        assert_eq!(scene.world.eruption.phase, VolcanoPhase::Erupt);
+        let rock = scene.world.eruption.rocks[0];
+        assert!(!rock.down && rock.y >= 0);
+        let mut marks = Canvas::default();
+        volcanic::fire(&mut marks, &scene.world, calm);
+        assert!(!marks.list.is_empty());
+        let first = scene.shot();
+        assert!(scene
+            .sketch
+            .list
+            .windows(marks.list.len())
+            .any(|part| part == marks.list));
+        assert!(first == scene.shot());
+    }
+}
+
+#[test]
 fn a_bite_reddens_and_shakes_the_screen_for_a_moment() {
     let mut scene = terrace();
     live(&mut scene, 0.1);
@@ -428,14 +465,14 @@ fn a_win_and_a_full_bag_on_the_same_step_both_reach_the_feed() {
     scene.world.omens.push(Omen::Dispelled {
         kind: Shadow::Burrower,
         at: scene.world.hero.position,
-        credit: true,
+        credit: Some(0),
         star: false,
     });
     scene
         .world
         .drops
         .events
-        .push(drops::Event::Full(Stack::new(Item::STONE, 2)));
+        .push(drops::Event::Full(0, Stack::new(Item::STONE, 2)));
     assert_eq!(
         scene.news(),
         ["Тень рассеяна! Хорошая работа", "Рюкзак полон"]

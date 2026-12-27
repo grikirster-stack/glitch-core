@@ -162,7 +162,7 @@ impl Oval {
 
 /// Клетки, которые взрыв не трогает, что бы в них ни стояло: опоры построек, земля под растениями и
 /// могилками.
-pub(super) struct Guard {
+pub(in crate::world) struct Guard {
     area: Area,
     kept: Vec<bool>,
     pub list: Vec<Cell>,
@@ -191,7 +191,7 @@ impl Guard {
         }
     }
 
-    pub fn keeps(&self, cell: Cell) -> bool {
+    pub(in crate::world) fn keeps(&self, cell: Cell) -> bool {
         inside(cell.x.into(), cell.y.into()).is_some_and(|cell| self.kept[index(cell)])
     }
 }
@@ -311,15 +311,15 @@ impl<'a> Site<'a> {
 }
 
 impl GameWorld {
-    /// Котик, тени и ниндзя: левый верхний угол и размер.
+    /// Котики, тени и ниндзя: левый верхний угол и размер.
     pub(super) fn bodies(&self) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
-        let cat = (!self.hero.is_dead()).then(|| (self.hero.position - CAT * 0.5, CAT));
-        cat.into_iter()
+        let cats = self.cats().filter(|cat| !cat.is_dead());
+        cats.map(|cat| (cat.position - CAT * 0.5, CAT))
             .chain(self.foes().map(|at| (at - FOE * 0.5, FOE)))
     }
 
     /// Что взрыв обходит в такой рамке.
-    pub(super) fn guard(&self, area: Area) -> Guard {
+    pub(in crate::world) fn guard(&self, area: Area) -> Guard {
         let mut guard = Guard::new(area);
         let under = |cell| beside(cell, (0, 1));
         for building in &self.buildings {

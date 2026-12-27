@@ -57,7 +57,7 @@ impl Stand {
 
 /// Насколько глубже ступней лежит снег (`World.slope_sink`), целыми точками.
 fn sink(hero: &Hero, space: &Space) -> f64 {
-    let foot = hero.position.offset(0., FEET);
+    let foot = hero.position.offset(0., hero.size().y() * 0.5);
     let mut under = [1., 7.].map(|dy| cell_of(foot.offset(0., dy))).into_iter();
     let Some((x, y)) = under.find(|&(x, y)| space.def(x, y).solid) else {
         return 0.;

@@ -15,7 +15,7 @@ mod ski;
 mod sky;
 mod vents;
 mod village;
-mod volcano;
+pub(crate) mod volcano;
 mod way;
 pub(crate) mod yard;
 
@@ -155,6 +155,8 @@ pub struct World {
     /// Фундаменты: эти клетки нельзя выкопать.
     pub protected: Vec<Area>,
     pub signs: Vec<Sign>,
+    /// Номер таблички к вулкану, если для неё нашлось место на дороге.
+    pub volcano_sign: Option<usize>,
     /// Последней идёт лужа двора, если он есть.
     pub lakes: Vec<Lake>,
     pub resort: Option<Resort>,
@@ -244,6 +246,7 @@ impl World {
             way: Way::default(),
             protected: Vec::new(),
             signs: Vec::new(),
+            volcano_sign: None,
             lakes: Vec::new(),
             resort: None,
             has_yard: false,

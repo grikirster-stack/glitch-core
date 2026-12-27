@@ -246,7 +246,7 @@ impl GameWorld {
         // радужные, не предлагаем второй памятник и не ведём к чужому.
         let mut finished = false;
         for (i, building) in self.buildings.iter().enumerate() {
-            let Some(s) = self.statue(i).filter(|s| s.mine()) else {
+            let Some(s) = self.statue(i).filter(|s| s.is_of(self.uid)) else {
                 continue;
             };
             let level = usize::from(s.level);

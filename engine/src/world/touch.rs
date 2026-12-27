@@ -492,6 +492,9 @@ impl GameWorld {
             key.time = 0.0;
             return None;
         };
+        if fresh {
+            self.note_effort();
+        }
         let building = self.building_at(cell);
         match (deed, building) {
             (Deed::Repair, Some(i)) => {

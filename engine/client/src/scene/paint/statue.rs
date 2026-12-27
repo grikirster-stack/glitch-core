@@ -112,7 +112,7 @@ impl Scene {
         let Some(palette) = Pen::statue_metal(statue.level) else {
             return;
         };
-        let (look, patch) = if statue.mine() {
+        let (look, patch) = if statue.is_of(self.world.uid) {
             (self.look, self.statue_chest.as_ref())
         } else {
             (Look(statue.look), None)

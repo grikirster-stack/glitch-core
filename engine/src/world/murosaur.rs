@@ -1,7 +1,7 @@
 //! Скелет мурозавра в пещере Костяного края (`Game._tick_murosaur`). Кто дошёл до него первым, того помнит
 //! хроника мира, а над рёбрами, что торчат из земли, взлетает салют.
 
-use super::{work::SELF, Firework, GameWorld};
+use super::{Firework, GameWorld};
 use crate::{
     body::{cell_of, TILE},
     godot::Variant,
@@ -14,6 +14,10 @@ use alloc::{format, string::String};
 /// Ракеты взлетают на столько точек выше рёбер и в стольких точках друг от друга.
 const LIFT: f64 = 24.0;
 const GAP: f64 = 40.0;
+/// Что услышат друзья того, кто нашёл его первым.
+const SKELETON: &str =
+    "скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что \
+     торчат из земли.";
 
 /// Левый верхний угол клетки.
 fn corner(x: i32, y: i32) -> Vec2 {
@@ -37,11 +41,11 @@ impl GameWorld {
         let (x, y) = cell_of(self.hero.position);
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let seen = game.list("muro_seen");
-        if !room.contains(x, y) || seen.iter().any(|cat| cat.as_int() == Some(SELF)) {
+        if !room.contains(x, y) || seen.iter().any(|cat| cat.as_int() == Some(self.uid)) {
             return;
         }
         let mut seen = seen.to_vec();
-        seen.push(SELF.into());
+        seen.push(self.uid.into());
         let is_first = !game.flag("muro_found", false);
         let words: String = match game.text("muro_by", "") {
             _ if is_first => {
@@ -58,6 +62,10 @@ impl GameWorld {
         self.set_game("muro_seen", Variant::Array(seen));
         if is_first {
             self.celebrate(murosaur);
+            self.tell_friends(&match self.sower.nick.as_str() {
+                "" => format!("Найден {SKELETON}"),
+                nick => format!("Котик {nick} нашёл {SKELETON}"),
+            });
         }
         self.pay_skeleton();
     }

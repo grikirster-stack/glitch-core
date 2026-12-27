@@ -3,7 +3,7 @@ extends ScenarioBase
 ## десять рабочих мест и семь копилок, а не нанят никто — карточка о найме молчала.
 ##  * место ждёт первого работника — ниндзя приходят не реже чем через ночь; нанят хоть один, места нет или
 ##    смена первая — решает только жребий;
-##  * вечером, если ниндзя придут, карточка зовёт к месту — не больше трёх вечеров;
+##  * вечером, если ниндзя придут, карточка зовёт к месту — не больше трёх вечеров, и пока котолёт ждёт дуг тоже;
 ##  * ночью ведёт к ближайшему ниндзя; далеко от места — сначала к месту;
 ##  * расколдовал — котик нанят, карточка о своём деле; мастерская — молчит; слова на шести языках.
 
@@ -79,6 +79,15 @@ func _evening() -> void:
 	UI.hud._compute_tracker()
 	ok("вечером — «Жди ниндзя у рабочего места», стрелка к нему", UI.hud.card_text == "Жди ниндзя у рабочего места"
 			and FarmGoal.hire(player)["at"] == _place.global_position, "%s · %s" % [UI.hud.card_text, UI.hud.tracker_detail])
+	var v: Voyage = Game.voyage
+	v._land_rocket()
+	v.loaded_for = v.target_biome()
+	var waits: String = String(v.card().get("text", ""))
+	v.fueling = true
+	var fuels: String = String(v.card().get("text", ""))
+	v.reset()
+	ok("котолёт ждёт ядра и дуг — о работнике карточка не забывает, а пока бак заправляется — о котолёте",
+			waits == "Жди ниндзя у рабочего места" and fuels != waits, "%s / %s" % [waits, fuels])
 	Game.creative = true
 	ok("в мастерской молчит", FarmGoal.hire(player).is_empty())
 	Game.creative = false

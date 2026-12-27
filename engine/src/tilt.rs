@@ -16,6 +16,8 @@ pub(crate) struct Tilt {
 
 impl Tilt {
     pub const NONE: Self = Self::exact(0., 1.);
+    /// Вверх ногами.
+    pub const OVER: Self = Self::exact(0., -1.);
 
     const fn exact(sin: f64, cos: f64) -> Self {
         Self {
@@ -84,7 +86,12 @@ impl Tilt {
         for draw in canvas.list.split_off(first) {
             match draw {
                 Draw::Rect(rect, color) if self.sin == 0. => {
-                    canvas.rect(rect.moved(self.shift), color);
+                    let turned = if self.cos < 0. {
+                        Rect::new(-rect.right(), -rect.bottom(), rect.w, rect.h)
+                    } else {
+                        rect
+                    };
+                    canvas.rect(turned.moved(self.shift), color);
                 }
                 Draw::Rect(Rect { x, y, w, h }, color) if self.cos == 0. => {
                     let (x, y) = if self.sin > 0. {

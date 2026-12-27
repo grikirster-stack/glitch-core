@@ -571,6 +571,11 @@ func _sky_and_journal() -> void:
 			and look.call() == "")
 	_names(6)
 	ok("котёнок запел сам — посередине новый мир", RollCall.gathered() and String(look.call()).contains("новый мир") and look.call() == "")
+	var planted: bool = Game.star_song.plant(Beams.G)
+	var bloom: String = look.call()
+	ok("посадил там семечко — виден цветок, и о нём тоже один раз", planted and bloom.contains("зацвёл твой цветок")
+			and look.call() == "", bloom)
+	Game.star_song.gift = 0
 	view._told = known.duplicate()
 	view.closed_ms = -100000
 	view.open(player, true)

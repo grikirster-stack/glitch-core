@@ -10,7 +10,7 @@ use crate::{
         garden::CHOP_REACH,
         voyage::{flight::COUNTDOWN, next, siege::CORE, words::land, STORE},
         work::words::plural,
-        GameWorld, Line, Rocket,
+        GameWorld, Line, Rocket, VolcanoPhase,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -60,6 +60,23 @@ impl Default for Memory {
 }
 
 impl GameWorld {
+    /// Первое знакомство с кратером. Карточка остаётся при извержении, но
+    /// до конца фонтана советует переждать внизу.
+    pub fn volcano_card(&self) -> Option<Card> {
+        let v = self.land.volcano?;
+        if !self.eruption.alive || self.is_workshop() || self.volcano_visited() {
+            return None;
+        }
+        let detail = match self.eruption.phase {
+            VolcanoPhase::Warn | VolcanoPhase::Erupt => {
+                "извержение! подожди внизу, пока гора не затихнет"
+            }
+            _ => "лава в кратере жжётся — стой на краю",
+        };
+        let card = Card::new("Поднимись к вулкану", Item::OBSIDIAN, Some(middle(v.rim())));
+        Some(card.titled("Адский край").told(detail))
+    }
+
     /// Дело ради перелёта. `None` — перелёт ещё не начат или лететь некуда.
     pub(super) fn voyage_card(&mut self) -> Option<Card> {
         if self.rainbow.hold.is_some() {
@@ -74,17 +91,23 @@ impl GameWorld {
             let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
             return Some(card.told("Дождись посадки").titled(&title));
         }
+        // У некоторых дел название своё.
+        let name = |card: Card| match card.title.as_str() {
+            "" => card.titled(&title),
+            _ => card,
+        };
         if self.is_loaded() {
-            return Some(self.rocket_card().titled(&title));
+            return Some(name(self.rocket_card()));
         }
-        // Работник нужен, пока ниндзя рядом, а на учёбу зовут раз в день: это не ждёт.
-        if let Some(card) = self.hire_card().or_else(|| self.early_card(false)) {
+        if let Some(card) = self.home_card() {
             return Some(card);
         }
-        let voyage = &self.voyage;
-        let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
-        let is_free = to.is_none() || voyage.target.is_none() && voyage.board.is_none();
-        if let Some(further) = further.filter(|_| is_free) {
+        if self.voyage.helped == 0 {
+            if let Some(card) = self.volcano_card() {
+                return Some(card);
+            }
+        }
+        if let Some(further) = self.closed_land() {
             // Дальше пускают поручения жителей.
             let errand = self.next_errand()?;
             let done = self.voyage.helped as i32 * 1000 + errand.have as i32;
@@ -104,9 +127,33 @@ impl GameWorld {
             }
             None => return None,
         };
-        // У некоторых дел название своё.
-        let own = !card.title.is_empty();
-        Some(if own { card } else { card.titled(&title) })
+        Some(name(card))
+    }
+
+    /// Работник нужен, пока ниндзя рядом, а на учёбу зовут раз в день: это не ждёт.
+    fn home_card(&mut self) -> Option<Card> {
+        self.hire_card().or_else(|| self.early_card(false))
+    }
+
+    /// Заняты ли котики котолётом, а не сигналом. Память экрана тут ни при чём: ответ у всех один.
+    pub(super) fn follows_voyage(&self) -> bool {
+        let voyage = &self.voyage;
+        if self.rainbow.hold.is_some() {
+            return false;
+        }
+        let is_due = |to| voyage.board.is_some() || self.is_store_due(to);
+        voyage.flight.is_some()
+            || self.is_loaded()
+            || self.closed_land().is_some()
+            || self.destination().is_some_and(is_due)
+    }
+
+    /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
+    fn closed_land(&self) -> Option<Biome> {
+        let voyage = &self.voyage;
+        let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
+        let is_free = voyage.target.is_none() && voyage.board.is_none();
+        further.filter(|_| is_free || self.destination().is_none())
     }
 
     /// Пора ли ставить доску склада. Старый мир, где собирали сигнал, сперва доводят до конца.
@@ -143,28 +190,42 @@ impl GameWorld {
             return if !self.has_sky(place) {
                 let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
                 card.told("Убери блоки над носом котолёта")
-            } else if self.is_aboard() {
+            } else if self.is_aboard(self.seated()) {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
                 self.early_card(true); // Дома дел больше нет, и зов подождёт.
                 card("Садись в котолёт", "Войди через дверцу котолёта")
             };
         }
+        let near = self.rainbow.cell.filter(|_| self.voyage.siege.core);
+        let arc = self.rainbow.next_arc();
+        let step = near
+            .zip(arc)
+            .and_then(|(core, arc)| self.arc_card(core, arc));
+        // Бак пуст, и никто не нападает: за кристаллом для дуг копают не один день, а дома это время
+        // ждут первый работник и учёба. Зовём к ним так же, как у склада, — но не посреди дуги.
+        let step_near = near.zip(step.as_ref());
+        let is_busy = step_near.is_some_and(|(core, step)| self.is_lighting(core, step));
+        if !self.voyage.siege.fuels && !is_busy {
+            if let Some(card) = self.home_card() {
+                return card;
+            }
+        }
         let siege = &self.voyage.siege;
         let (have, need) = (siege.arcs, siege.need);
-        let Some(cell) = self.rainbow.cell.filter(|_| siege.core) else {
+        let Some(cell) = near else {
             return self.core_card(door);
         };
         let card = |text, detail: String| {
             let card = Card::new(text, core, Some(middle(cell))).told(detail);
             card.counted(have, need)
         };
-        let Some(arc) = self.rainbow.next_arc() else {
+        let Some(arc) = arc else {
             let fort = self.voyage.fort_words();
             let detail = format!("дуг {have}/{need} · потом последняя ночь · {fort}");
             return card("Зажги дуги — заправка".into(), detail);
         };
-        self.arc_card(cell, arc).unwrap_or_else(|| {
+        step.unwrap_or_else(|| {
             let [name, how] = arc_words(arc);
             let detail = if siege.fuels {
                 let tank = (fuel * 100.0) as i32;

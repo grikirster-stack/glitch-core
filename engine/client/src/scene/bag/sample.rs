@@ -263,7 +263,7 @@ impl Scene {
         let lives = |i: &usize| {
             let lives = |place: &Workplace| match place.job {
                 Job::Box(_) => world.opened() == Some(*i),
-                Job::Cart(_) | Job::Bench(_) => near && place.is_ours(),
+                Job::Cart(_) | Job::Bench(_) => near && place.is_ours(self.world.uid),
                 _ => false,
             };
             world.workplace(*i).is_some_and(lives)

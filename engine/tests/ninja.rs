@@ -161,7 +161,13 @@ fn a_parried_star_frees_the_ninja_at_once() {
     assert!(world.stars[0].golden && world.hero.hp == 100.);
     assert!(!world.bag.seen.contains(Item::WORK_BASKET));
     until(&mut world, idle, |omen| {
-        matches!(omen, Omen::Freed { credit: true, .. })
+        matches!(
+            omen,
+            Omen::Freed {
+                credit: Some(0),
+                ..
+            }
+        )
     });
     assert!(world.said[0].contains("В рецептах появились корзина и тележка"));
     assert!(world.bag.seen.contains(Item::WORK_BASKET) && world.stars.is_empty());
@@ -215,7 +221,7 @@ fn two_slashes_break_the_spell() {
         (figure.spell, figure.hurt)
     };
     assert_eq!(looks(&world), (Spell::Holds(2), false));
-    until(&mut world, hit, cracked(true));
+    until(&mut world, hit, cracked(Some(0)));
     assert_eq!(world.ninjas[0].hp, 22.);
     assert_eq!(looks(&world), (Spell::Holds(1), true));
     // Нажатие занято ударом, а раненый уже шагнул дымом в сторону.
@@ -258,7 +264,8 @@ fn the_game_explains_spells_and_stars_only_when_it_helps() {
         };
         world.omens.iter().find_map(told).expect("чары треснули")
     };
-    assert_eq!([0., 19.8, 0.3].map(&mut crack), [true, false, true]);
+    let tells = [0., 19.8, 0.3].map(&mut crack);
+    assert_eq!(tells, [Some(0), None, Some(0)]);
 
     // О звёздочке в стене — один раз, рядом с котиком и пока он сам её не держал.
     let teaches = |right: i32, tries: usize, seen: bool| {
@@ -275,7 +282,7 @@ fn the_game_explains_spells_and_stars_only_when_it_helps() {
             world.play(Input::default());
             let aim = |world: &GameWorld| press(world.hero.position.offset(90., -4.), false);
             until(&mut world, aim, |omen| matches!(omen, Omen::Stuck { .. }));
-            let taught_now = |omen: &Omen| matches!(omen, Omen::Stuck { teach: true, .. });
+            let taught_now = |omen: &Omen| matches!(omen, Omen::Stuck { teach: Some(0), .. });
             taught += usize::from(world.omens.iter().any(taught_now));
         }
         taught

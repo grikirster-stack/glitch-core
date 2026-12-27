@@ -25,11 +25,11 @@ impl Plan<'_> {
     pub fn melt(&mut self) {
         let middle = self.oval.middle;
         let goal = beside(middle, (0, self.oval.down.min(POCKETS)));
-        let hero = self.hero_column();
+        let cats = self.cat_columns();
         // Волна толкает котика прочь от заряда, поэтому лава — только по другую сторону и поодаль.
         let is_clear = |x: i32| {
-            hero.is_none_or(|hero| {
-                (x - hero).abs() >= BOMB_LAVA_CLEAR && (x - middle.x) * (hero - middle.x) < 0
+            cats.iter().all(|&cat| {
+                (x - cat).abs() >= BOMB_LAVA_CLEAR && (x - middle.x) * (cat - middle.x) < 0
             })
         };
         let below = self.moves.iter().map(|moved| beside(moved.from, (0, 1)));
@@ -60,12 +60,14 @@ impl Plan<'_> {
         }
     }
 
-    /// Столбец котика, если он в зоне волны.
-    fn hero_column(&self) -> Option<i32> {
-        let hero = &self.site.world.hero;
-        let (x, y) = cell_of(hero.position);
+    /// Столбцы котиков, которые стоят в зоне волны.
+    fn cat_columns(&self) -> Vec<i32> {
         let area = self.oval.area(2);
-        (!hero.is_dead() && area.contains(x, y)).then_some(x)
+        let cats = self.site.world.cats().filter(|cat| !cat.is_dead());
+        cats.map(|cat| cell_of(cat.position))
+            .filter(|&(x, y)| area.contains(x, y))
+            .map(|(x, _)| x)
+            .collect()
     }
 
     /// Находки остаются на видном краю пролома, запасное место — кольцо вокруг волны.

@@ -46,8 +46,8 @@ const FUEL_MAX: u32 = 12;
 /// Соседи по порядку, в котором у них ищут топливо.
 const SIDES: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
-/// Руда, которую белый маяк показывает сквозь породу.
-const ORES: [Tile; 7] = [
+/// Руда, которую белый маяк показывает сквозь породу, а крот чует.
+pub(super) const ORES: [Tile; 7] = [
     Tile::COAL_ORE,
     Tile::COPPER_ORE,
     Tile::IRON_ORE,
@@ -478,16 +478,21 @@ impl GameWorld {
         while i < self.buildings.len() {
             match self.buildings[i].work {
                 // Работник ходит по чужим постройкам и меняется местами с соседом.
-                Work::Place(_) => self.run_place(i),
+                Work::Place(_) => self.as_owner(i, |world| world.run_place(i)),
                 // А ракета берёт из чужих сундуков.
                 Work::Mail(_) => {
                     self.buildings[i].work_time += STEP;
-                    self.run_pad(i);
+                    self.as_owner(i, |world| world.run_pad(i));
                 }
                 Work::Charge(_) => {
                     self.buildings[i].work_time += STEP;
                     i = self.run_charge(i, &mut turns);
                     continue;
+                }
+                // Металл остывает, а счётчик работы станка при этом стоит.
+                Work::Statue(_) => {
+                    self.tick_statue(i, STEP);
+                    self.kindle(i);
                 }
                 _ => self.run_work(i),
             }
@@ -500,8 +505,7 @@ impl GameWorld {
     /// Шаг постройки, которой хватает своего состояния и лучей.
     fn run_work(&mut self, i: usize) {
         let mut work = core::mem::take(&mut self.buildings[i].work);
-        // CatStatue остужает металл в _process. Счётчик работы станка при этом стоит.
-        if !matches!(work, Work::Idle | Work::Statue(_)) {
+        if !matches!(work, Work::Idle) {
             self.buildings[i].work_time += STEP;
         }
         match &mut work {
@@ -528,7 +532,6 @@ impl GameWorld {
             Work::Oven(oven) => self.run_oven(i, oven),
             Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
             Work::Pail(pail) => self.run_pail(pail),
-            Work::Statue(s) => s.tick(STEP, self.statue_look),
             farm => self.run_farm(i, farm),
         }
         self.buildings[i].work = work;
@@ -915,7 +918,8 @@ impl GameWorld {
         let covers = |Vec2 { x, y }: Vec2| {
             (from.x..from.x + 24.0).contains(&x) && (from.y..from.y + 24.0).contains(&y)
         };
-        let stands = !self.hero.is_dead() && self.hero.touches(corner(2), 12.0);
+        let mut cats = self.cats();
+        let stands = cats.any(|hero| !hero.is_dead() && hero.touches(corner(2), 12.0));
         let mut villagers = self.villagers.iter().map(|villager| villager.body.at);
         stands || villagers.any(covers) || self.foes().any(covers)
     }

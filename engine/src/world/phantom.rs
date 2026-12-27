@@ -5,6 +5,7 @@
 
 mod breath;
 mod flight;
+mod quarry;
 mod raider;
 mod route;
 mod thief;
@@ -29,6 +30,7 @@ use crate::{
 };
 use breath::Breath;
 use flight::Fear;
+use quarry::Quarry;
 use raider::Raider;
 use route::Route;
 use work::Work;
@@ -111,6 +113,8 @@ pub struct Phantom {
     /// Куда идёт.
     goal: Vec2,
     before: Mood,
+    /// Котик, за которым охотится.
+    quarry: Quarry,
     /// Постройка, ради которой забыла о герое.
     prey: Option<Cell>,
     /// Рыбки из копилки.
@@ -210,6 +214,7 @@ impl Phantom {
             wander: 0.0,
             goal: Vec2::default(),
             before: Mood::Still,
+            quarry: Quarry::default(),
             prey: None,
             catch: Catch::default(),
             approach: 0.0,
@@ -347,6 +352,7 @@ impl Phantom {
             return false;
         }
         self.hp -= amount;
+        self.shake_mask();
         if self.kind == Shadow::Swarm {
             // Мотылёк рассыпается от одного удара.
             self.hp = 0.0;
@@ -362,6 +368,7 @@ impl Phantom {
         !self.alive
     }
 
+    /// Ход тени. Мир на это время — глазами котика, за которым она охотится.
     pub(super) fn step(&mut self, world: &mut GameWorld, others: &mut Others) {
         self.phase += STEP;
         self.age += STEP;
@@ -372,6 +379,7 @@ impl Phantom {
             self.flank_wait = FLIP;
             self.flank = -self.flank;
         }
+        self.face_quarry(world);
         let gap = self.position.distance_to(world.hero.position);
         self.arrive(world, others);
         if !self.stays(world, gap) {
@@ -383,12 +391,13 @@ impl Phantom {
         if self.stun <= 0.0 && !self.is_raider() {
             self.breathe(world, others);
         }
-        // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт.
-        let hidden = world.hero.indoors;
+        // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт. Мышку она тоже не
+        // замечает: ищет котиков.
+        let hidden = world.hero.indoors || world.hero.is_unseen();
         self.choose(world, if hidden { f64::INFINITY } else { gap }, light);
         let travels = self.aim(world);
         if self.kind == Shadow::Doppel {
-            let frozen = self.stun <= 0.0 && !self.fear.wave && self.is_watched(world, gap);
+            let frozen = self.stun <= 0.0 && !self.fear.wave && self.is_watched(world);
             if frozen && !self.frozen {
                 world.omens.push(Omen::Whisper { at: self.position });
             }
@@ -473,7 +482,7 @@ impl Phantom {
             .light
             .look(&world.lights, self.position, now, LIGHT_STEPS);
         let hero = world.hero.position;
-        let glimpse = &mut world.threat.hero_light;
+        let glimpse = &mut world.hero_light;
         (
             here,
             glimpse.look(&world.lights, hero, now, HERO_LIGHT_STEPS),
@@ -634,12 +643,22 @@ impl Phantom {
         }
     }
 
-    /// Смотрит ли герой на двойника. Кто копает или открыл окно, тот не смотрит.
-    fn is_watched(&mut self, world: &GameWorld, gap: f64) -> bool {
-        let aside = self.position.x() - world.hero.position.x();
-        let turned = aside.abs() > 4.0 && sign(aside) != world.hero.facing;
-        let busy = world.paws.target.is_some() || world.distracted;
-        gap < DOPPEL_GAZE_PX && !turned && !busy && self.sees_hero(world)
+    /// Смотрит ли на двойника хоть один герой. Кто копает или открыл окно, тот не смотрит.
+    fn is_watched(&mut self, world: &GameWorld) -> bool {
+        let alone = world.players() == 1;
+        (0..world.players()).any(|who| {
+            let hero = world.cat(who);
+            let near = self.position.distance_to(hero.position) < DOPPEL_GAZE_PX;
+            let aside = self.position.x() - hero.position.x();
+            let turned = aside.abs() > 4.0 && sign(aside) != hero.facing;
+            if !near || turned || world.is_engrossed(who) || hero.is_dead() && !alone {
+                false
+            } else if who == world.seated() {
+                self.sees_hero(world)
+            } else {
+                world.in_sight(cell_of(self.position), cell_of(hero.position))
+            }
+        })
     }
 
     fn sees_hero(&mut self, world: &GameWorld) -> bool {

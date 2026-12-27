@@ -15,14 +15,14 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::{
         balance::{DYNAMITE_RADIUS, PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
-        Machine, Rgba,
+        Form, Machine, Rgba,
     },
     drops,
     math::{cos, sin, Vec2},
     night::Shadow,
     ninja, paws, rainbow,
     rng::Rng,
-    world::{Building, GameWorld, Mood, Omen, RainbowEvent, Reply, Work, ARCS, STEP},
+    world::{Building, GameWorld, Mood, Omen, Potion, RainbowEvent, Reply, Work, ARCS, STEP},
     worldgen::Cell,
 };
 use alloc::{collections::VecDeque, vec::Vec};
@@ -174,6 +174,15 @@ fn spot(at: Vec2) -> Cell {
     Cell { x, y }
 }
 
+/// Каким цветом искрится то, что зверь учуял.
+fn scent(form: Form) -> Rgba {
+    match form {
+        Form::Mole => Rgba::rgb(0.86, 0.7, 0.45),
+        Form::Squirrel => Rgba::rgb(0.86, 0.52, 0.26),
+        _ => Rgba::rgb(0.89, 0.72, 0.4),
+    }
+}
+
 fn fade(color: Rgba, alpha: f64) -> Rgba {
     color.alpha(alpha)
 }
@@ -205,6 +214,22 @@ impl Sparks {
                 speed: Vec2::new(dice(-70., 70.), dice(-140., -50.)),
                 left: dice(0.25, 0.55),
                 size: dice(1.5, 3.),
+                color,
+            };
+            push(&mut self.chips, CHIPS, chip);
+        }
+    }
+
+    /// Брызги от удара (WorldFx.spawn_burst). Положение и скорость случайны
+    /// только у зрителя, на траектории других камней это не сказывается.
+    fn burst(&mut self, at: Vec2, color: Rgba, velocity: Vec2) {
+        for _ in 0..5 {
+            let mut dice = |from, to| self.dice.between(from, to);
+            let chip = Chip {
+                at: at.offset(dice(-4., 4.), dice(-1.5, 1.5)),
+                speed: velocity.offset(dice(-55., 55.), dice(-40., 20.)),
+                left: dice(0.2, 0.42),
+                size: dice(1.5, 2.5),
                 color,
             };
             push(&mut self.chips, CHIPS, chip);
@@ -381,6 +406,23 @@ impl Sparks {
     pub fn step(&mut self, world: &GameWorld, view: Rect) {
         for omen in &world.omens {
             self.heed(world, omen);
+        }
+        for potion in &world.potions {
+            if let Potion::Smelled(form, cell) = *potion {
+                self.chip(cell, scent(form));
+            }
+        }
+        for &at in &world.eruption.impacts {
+            self.burst(
+                at.offset(0., -6.),
+                Rgba::opaque(0xFF8A34),
+                Vec2::new(0., -60.),
+            );
+            self.burst(
+                at.offset(0., -4.),
+                Rgba::opaque(0x5A4A50),
+                Vec2::new(0., -30.),
+            );
         }
         for event in &world.paws.events {
             if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event

@@ -4,6 +4,7 @@
 mod aim;
 mod atom;
 mod bag;
+mod beasts;
 mod bell;
 mod birds;
 mod cable;
@@ -49,7 +50,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Heard, Journal, Lookout, Pause, Sample, Shelf, Surprise, Window};
+use bag::{Board, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, Shelf, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use indoors::Indoors;
@@ -82,7 +83,7 @@ use mur_glitch_core::{
     weather::Weather,
     world::{
         Command, Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Rental,
-        Reply, StatueReply, Tap, Target, STEP,
+        Reply, StatueReply, Tap, Target, STEP, WELCOMED,
     },
     worldgen::Cell,
 };
@@ -174,6 +175,7 @@ pub(crate) struct Scene {
     window: Window,
     /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
+    neuron: Option<NeuronPanel>,
     board: Option<Board>,
     lookout: Option<Lookout>,
     journal: Option<Journal>,
@@ -328,6 +330,7 @@ impl Scene {
             muted: false,
             window: Window::default(),
             sample: None,
+            neuron: None,
             board: None,
             lookout: None,
             journal: None,
@@ -520,8 +523,11 @@ impl Scene {
         self.world.hero.nap.is_none() && !self.world.hero.is_dead()
     }
 
-    /// Кому достанется клавиша E.
+    /// Кому достанется клавиша E. Без лап её не нажать: птичке, мышке, улитке и мячику.
     fn target(&self) -> Option<Target> {
+        if self.world.hero.is_shaped() {
+            return None;
+        }
         self.world.target(self.world.aim_cell(self.aimed()))
     }
 
@@ -661,7 +667,7 @@ impl Scene {
                     | paws::Event::Refused { .. }
             )
         };
-        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(_));
+        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(..));
         let answered = |reply: Reply| {
             matches!(
                 reply,
@@ -674,7 +680,7 @@ impl Scene {
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
-                    | Reply::Rental(Rental::Taken(_) | Rental::Claimed)
+                    | Reply::Rental(Rental::Taken(_) | Rental::Paid(..) | Rental::Claimed)
                     | Reply::Statue(_, StatueReply::Cast(_) | StatueReply::Rubbed(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
@@ -686,9 +692,13 @@ impl Scene {
         let won = |omen: &Omen| {
             matches!(
                 omen,
-                Omen::Dispelled { credit: true, .. }
-                    | Omen::Freed { credit: true, .. }
-                    | Omen::Downed { .. }
+                Omen::Dispelled {
+                    credit: Some(_),
+                    ..
+                } | Omen::Freed {
+                    credit: Some(_),
+                    ..
+                } | Omen::Downed { .. }
                     | Omen::Netted { .. }
                     | Omen::Blast { .. }
             )
@@ -836,6 +846,9 @@ impl Scene {
     fn feel(&mut self, hp: f64) {
         self.flash = (self.flash - 2. * STEP).max(0.);
         self.shake = (self.shake - STEP).max(0.);
+        if !self.less_glitch && self.world.room().is_none() {
+            self.shake = self.shake.max(SHAKE * self.world.quake());
+        }
         self.bitten = (self.bitten - STEP).max(0.);
         let hero = &self.world.hero;
         if hero.hp < hp {
@@ -961,7 +974,7 @@ impl Scene {
                 self.announce(epitaph[2..].join(" "));
             }
             Some(Reply::Talked(talk)) if talk.welcomed => {
-                self.announce(words::WELCOMED.into());
+                self.announce(WELCOMED.into());
             }
             _ => {}
         }
@@ -977,10 +990,14 @@ impl Scene {
                 self.open_sample(cell);
             }
             Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
+            Some(Reply::Foreign(cell)) if self.world.neuron(cell).is_some() => {
+                self.open_neuron(cell);
+            }
             _ if idle => self.open_window(None),
             _ => self.step_window(),
         }
         self.step_sample();
+        self.step_neuron();
         self.step_board();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

@@ -252,6 +252,16 @@ var _await_snapshot: bool = false
 var _last_cd_sec: int = -1
 ## Этот полёт начал хост (мы клиент): мир меняет только кадр TRAVEL.
 var _client_flight: bool = false
+## Клиент: полёт идёт, а кадра TRAVEL ещё нет — новый край хозяин строит сам, и на слабом устройстве это дольше, чем
+## летит котолёт. Ждём среди звёзд: раньше друг «садился» в прежнем краю, и связь с хозяином рвалась.
+var _awaits_world: bool = false
+## Клиент: котолёт улетел без этого котика (вселенная, облёт). Экрана полёта он не видит, о посадке не слышит.
+var _left_behind: bool = false
+## Клиент: который полёт уже идёт или был (state_dict, "fn") — тот же второй раз не начинаем. И сколько в нём пролетели:
+## снимок нового края несёт котолёт из файла и полёт стирает (load_state), а долететь надо (_on_snapshot_after_travel).
+## Раньше гость сидел среди звёзд дважды, и второй раз экран звал не туда: «Летим в «Мурград»…» по дороге в «Снег».
+var _flight_no: int = -1
+var _flown: float = 0.0
 
 
 func _ready() -> void:
@@ -347,6 +357,8 @@ func reset_world() -> void:
 	_link_title = ""
 	_swapped = false
 	_await_snapshot = false
+	_awaits_world = false
+	_left_behind = false
 	_sync_rocket_node()
 	changed.emit()
 
@@ -427,7 +439,10 @@ func _client_process(delta: float) -> void:
 		_beep_second()
 	if flight >= 0.0:
 		flight += delta
-		if flight >= FLIGHT_TIME and not _await_snapshot:
+		_flown = flight
+		if _awaits_world:
+			flight = minf(flight, SWAP_AT - 0.01)   # чуть раньше смены мира: строка ещё называет край, куда летим
+		elif flight >= FLIGHT_TIME and not _await_snapshot:
 			flight = -1.0
 			_landed()
 
@@ -1490,6 +1505,10 @@ func _landed() -> void:
 	var p = Game.player
 	if p != null and is_instance_valid(p):
 		p.invuln = maxf(float(p.invuln), 3.0)
+	if _left_behind:
+		_left_behind = false
+		changed.emit()
+		return
 	if planet_locked():
 		# Облёт: тот же край и та же площадка — про новый мир и одёжку говорить нечего.
 		if rides_local():
@@ -1546,7 +1565,7 @@ func rides_local() -> bool:
 ## Виден ли своему игроку экран полёта: в перелёте — всем, на облёте и в рейсе созвездия —
 ## только экипажу (он в кабине, а после кадра TRAVEL — в пути к серверу соседнего мира).
 func sees_flight() -> bool:
-	if flight < 0.0:
+	if flight < 0.0 or _left_behind:
 		return false
 	if links_mode() or _link_title != "":
 		return rides_local() or not _hop.is_empty() or _await_snapshot
@@ -1594,9 +1613,11 @@ func _say_link_landing(title: String) -> void:
 
 # ------------------------------------------------------------------ ЗАПРАВКА И КРЕПОСТЬ
 
-## Бак (хост): ядро рядом и дуг хватает — заправка; она начинается «последней ночью»:
+## Бак (хост): груз в трюме, ядро рядом и дуг хватает — заправка; она начинается «последней ночью»:
 ## наступает ночь, к котолёту бегут тени и ниндзя (меньше — чем крепче крепость). Тени у
-## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
+## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт. Груза нет — никто не улетает: дуги
+## зажгли ради сигнала. Котолёт, который стоит с прошлого рейса, заправлялся и так: на третьей дуге полдень
+## сменялся ночью, тени бежали с «Не улетай!», а карточка звала за цветком.
 func _tick_fuel(delta: float) -> void:
 	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3 or biome == Biomes.SNOW): return
 	if port_mode():
@@ -1623,7 +1644,7 @@ func _tick_fuel(delta: float) -> void:
 		return
 	var ok_arcs: bool = core_near and arcs_have >= arcs_need
 	if not fueling:
-		if ok_arcs and rocket_build >= 1.0:
+		if ok_arcs and rocket_build >= 1.0 and is_loaded():
 			_start_fueling()
 		return
 	var was: bool = fuel_paused
@@ -1893,6 +1914,7 @@ func travel(to: String) -> bool:
 		Net.session["seed"] = World.world_seed
 		Net.session["biome"] = to
 		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(World.world_seed, to))
+		Net.wait_travellers()   # кто строит край дольше нас, того дождёмся
 	print("КОТОЛЁТ: %s → %s, сид %d, %s" % [from, to, World.world_seed, "из слота" if loaded else "новый мир"])
 	changed.emit()
 	return true
@@ -2091,18 +2113,23 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 					"at": door, "title": title, "detail": tank % [int(fuel * 100.0), fort_text()]}
 		if fuel < 1.0:
+			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла только счёт, и
+			# откуда берётся цвет, было не понять. Что для неё сделать прямо сейчас — горелка, топливо,
+			# поворот — говорит ArcGoal.
+			var arc: int = Game.core_next_arc()
+			var step: Dictionary = ArcGoal.step(Game.player, arc) if core_near else {}
+			# Бак пуст, и никто не нападает: за кристаллом для дуг копают не один день, а дома это время ждут
+			# первый работник, призрак схемы и история. Зовём к ним так же, как у склада, — но не посреди дуги.
+			var home: Dictionary = {} if fueling or ArcGoal.at_work(Game.player, step) else _home_call()
+			if not home.is_empty():
+				return home
 			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
 			if not core_near:
 				return _core_card(door, title)
-			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла
-			# только счёт, и откуда берётся цвет, было не понять.
-			var arc: int = Game.core_next_arc()
 			if arc < 0:
 				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 						"at": core_at, "title": title, "detail": Tr.s("дуг %d/%d · потом последняя ночь · %s") % [arcs_have,
 						arcs_need, fort_text()]}
-			# Что для неё сделать прямо сейчас: горелка, топливо, поворот (ArcGoal).
-			var step: Dictionary = ArcGoal.step(Game.player, arc)
 			if not step.is_empty():
 				return {"title": title, "have": arcs_have, "need": arcs_need}.merged(step, true)
 			return {"text": Tr.s("Зажги %s дугу") % Tr.s(Game.ARC_TITLE_ACC[arc]), "have": arcs_have, "need": arcs_need,
@@ -2118,10 +2145,11 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,   # i18n: таблица
 					"detail": Tr.s("мир «%s» сейчас %s · выбери другой на доске склада") % [dest_shown(tb), Tr.s(link_block(tb))]}
 		if not me_in:
-			# Котолёт готов и подождёт, а ядро улетевшие оставят: раз в день на минуту зовём сперва к сигналу.
-			var signal_first: Dictionary = FarmGoal.early(Game.player, true)
-			if not signal_first.is_empty():
-				return signal_first
+			# Котолёт готов и подождёт, а колокольчик и ядро улетевшие оставят: снизу стучат этим вечером — сперва
+			# ответить, а отзовётся на сигнал кто-то новый — раз в день на минуту зовём к ядру.
+			var before: Dictionary = FarmGoal.early(Game.player, true)
+			if not before.is_empty():
+				return before
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 					"at": door, "title": title, "detail": Tr.s("Войди через дверцу котолёта")}
 		if aboard_n < alive_n and not _riders_only():
@@ -2129,20 +2157,8 @@ func card(always: bool = false) -> Dictionary:
 					"at": door, "title": title, "detail": Tr.s("ждём: %s") % waiting_shown()}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 				"at": door, "title": title, "detail": Tr.s("все на борту")}
-	# Место ждёт первого работника, а ниндзя рядом или вот-вот придут: до рассвета — об этом.
-	var first_hand: Dictionary = FarmGoal.hire(Game.player)
-	if not first_hand.is_empty():
-		return first_hand
-	# Игрок поставил призрак схемы: карточка ведёт за её деталями.
-	var scheme: Dictionary = SchemeGoal.build(Game.player)
-	if not scheme.is_empty():
-		store_step = int(scheme["item"])
-		return scheme
-	# Двор зарабатывает, рыбки копятся: на ярмарку, на учёбу и к памятнику зовут на минуту раз в день, чем
-	# бы ни был занят хозяин.
-	var call: Dictionary = FarmGoal.early(Game.player)
+	var call: Dictionary = _home_call()
 	if not call.is_empty():
-		store_step = int(call["item"])
 		return call
 	# Адский край встречает вулканом, а не поручением: сперва «Поднимись к вулкану».
 	if village_done == 0:
@@ -2211,6 +2227,22 @@ func card(always: bool = false) -> Dictionary:
 		store_step = int(first["item"])
 		return first
 	return _store_item_card(IDs.I.STORAGE, World.cell_to_world(Game.base_mark_cell()), title)
+
+
+## Куда позвать, чем бы ни был занят хозяин: и у склада, и пока котолёт ждёт ядра и дуг. {} — некуда.
+func _home_call() -> Dictionary:
+	# Место ждёт первого работника, а ниндзя рядом или вот-вот придут: до рассвета — об этом.
+	var hand: Dictionary = FarmGoal.hire(Game.player)
+	if not hand.is_empty():
+		return hand
+	# Игрок поставил призрак схемы: карточка ведёт за её деталями.
+	var step: Dictionary = SchemeGoal.build(Game.player)
+	if step.is_empty():
+		# Стук и история, а двор зарабатывает и рыбки копятся — ярмарка, учёба и памятник: на минуту раз в день.
+		step = FarmGoal.early(Game.player)
+	if not step.is_empty():
+		store_step = int(step["item"])
+	return step
 
 
 ## Рядом с грузом и поручениями карточка ведёт и хозяйство (FarmGoal.beside); {} — остаётся им.
@@ -3020,6 +3052,8 @@ func _begin_hop() -> void:
 	if flight < 0.0:
 		flight = SWAP_AT
 	_await_snapshot = true
+	_awaits_world = false
+	_left_behind = false
 	_take_heroes_out()
 	Save.close_windows()
 	Net.hopping = true
@@ -3114,6 +3148,7 @@ func _on_session_started() -> void:
 		visited.append(to)
 	reset_world_keep_global()
 	flight = maxf(fl_keep, SWAP_AT)
+	_flown = flight
 	_client_flight = true
 	_await_snapshot = true
 	Net.patient_peers(true)
@@ -3283,10 +3318,17 @@ func apply_state(d: Dictionary) -> void:
 	port = bool(d.get("pt", false))
 	hold.mine_from(d.get("hd", {}))
 	var fl: bool = bool(d.get("fl", false))
-	if fl and flight < 0.0:
+	var no: int = int(d.get("fn", 0))
+	if not fl:
+		_awaits_world = false
+	elif flight < 0.0 and no != _flight_no:
+		_flight_no = no
 		flight = 0.0
+		_flown = 0.0
 		countdown = -1.0
 		_client_flight = true
+		_awaits_world = not bool(d.get("lk", false)) and not links_mode()   # облёт и рейс к соседу мир не меняют
+		_left_behind = not rides_local()
 		_link_title = dest_name(target_biome()) if is_link(target_biome()) else ""
 		Net.patient_peers(true)
 	aboard_n = int(d.get("ab", 0))
@@ -3346,6 +3388,7 @@ func _on_travel(sender: int, payload: PackedByteArray) -> void:
 		visited.append(to)
 	reset_world_keep_global()
 	flight = maxf(fl_keep, SWAP_AT)
+	_flown = flight
 	Net.session["seed"] = sd
 	Net.session["biome"] = to
 	_await_snapshot = true
@@ -3363,6 +3406,8 @@ func _on_snapshot_after_travel() -> void:
 		p.global_position = rocket.door_pos() + Vector2(0.0, 4.0)
 		p.vel = Vector2.ZERO
 	if _arrive.is_empty():
+		_client_flight = true
+		flight = maxf(_flown, SWAP_AT)   # мир новый — осталось сесть
 		return
 	# Рейс созвездия: снимок мира соседа получен — это и есть посадка (полёт в том мире не идёт).
 	var a: Dictionary = _arrive

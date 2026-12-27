@@ -7,7 +7,7 @@ use super::{
         household::Sale,
         market::{self, Ware, STARS},
         words::plural,
-        Duty, GameWorld, SELF,
+        Duty, GameWorld,
     },
     Guest, Trade,
 };
@@ -229,7 +229,9 @@ impl GameWorld {
     /// Прилавок открыт, и у него пока никого.
     fn open_hint(&self, i: usize) -> String {
         let place = self.place(i);
-        let far = self.far_harvest(i).filter(|_| place.owner == Some(SELF));
+        let far = self
+            .far_harvest(i)
+            .filter(|_| place.owner == Some(self.uid));
         if let Some(n) = far {
             let away = gap(self.buildings[i].cell, self.buildings[n].cell);
             let cells = plural(away.into(), ["клетка", "клетки", "клеток"]);

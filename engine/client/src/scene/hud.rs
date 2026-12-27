@@ -17,15 +17,14 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Form, Item, Machine, Place, Throw,
+        Item, Machine, Place, Throw,
     },
-    drops,
     hero::MAX_AIR,
     inventory::Stack,
     math::Vec2,
     night::Shadow,
     paws,
-    world::{work::Pad, Deed, Omen, Pace, Phantom, Target},
+    world::{Deed, Omen, Pace, Phantom, Target},
     worldgen::Cell,
 };
 
@@ -122,11 +121,14 @@ impl Scene {
             return Some((vec![super::probe::hint(light)], false));
         }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
-        if let Some(words) = self.feather_words() {
+        if let Some(words) = self.feather_words().or_else(|| self.pawless_words()) {
             return hint(&words);
         }
         if let Some(words) = self.catch_words() {
             return Some((vec![words.to_owned()], true));
+        }
+        if let Some(words) = self.dive_words() {
+            return hint(&words);
         }
         if let Some(words) = self.wing_words() {
             return hint(words);
@@ -179,11 +181,17 @@ impl Scene {
                 // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);
-                let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
                 let held = || self.throw_words().or_else(|| self.plumage_words());
                 let held = || held().or_else(|| self.bucket_words());
-                let words = climb.or_else(held).or(tired);
-                let words = words.or_else(|| self.ride_words(false));
+                if let Some(words) = climb.or_else(held) {
+                    return hint(words);
+                }
+                let flask = self.flask_words().or_else(|| self.beast_words());
+                if let Some(words) = flask {
+                    return hint(&words);
+                }
+                let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
+                let words = tired.or_else(|| self.ride_words(false));
                 words.and_then(hint).or_else(advice)
             }
         }
@@ -231,6 +239,7 @@ impl Scene {
     pub(super) fn takeable(&self) -> Option<Vec2> {
         let world = &self.world;
         let is_busy = world.hero.ride.is_some() || world.carried_grave().is_some();
+        let is_busy = is_busy || world.hero.is_shaped();
         if !self.is_up() || is_busy || self.catch_words().is_some() {
             return None;
         }
@@ -254,7 +263,10 @@ impl Scene {
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
         let stall = self.world.stall(i);
         let serves = stall.is_some_and(|stall| stall.waiting().is_some())
-            || self.world.mail_pad(i).is_some_and(Pad::has_fish);
+            || self
+                .world
+                .mail_pad(i)
+                .is_some_and(|pad| pad.has_fish(self.world.uid));
         self.world.can_take(i) && !launches && !serves && self.cast(i).is_none()
     }
 
@@ -410,10 +422,13 @@ impl Scene {
         for words in self.bird_news() {
             add(words);
         }
+        for words in self.potion_news() {
+            add(words);
+        }
         if world
             .omens
             .iter()
-            .any(|e| matches!(e, Omen::Dispelled { credit: true, .. }))
+            .any(|e| matches!(*e, Omen::Dispelled { credit, .. } if world.is_own(credit)))
         {
             add("Тень рассеяна! Хорошая работа".into());
         }
@@ -437,12 +452,7 @@ impl Scene {
                 add(words::denial(why, world.bag.selected_stack().item));
             }
         }
-        if world
-            .drops
-            .events
-            .iter()
-            .any(|e| matches!(e, drops::Event::Full(_)))
-        {
+        if world.is_crammed() {
             add("Рюкзак полон".into());
         }
         for words in world.events.iter().filter_map(|&e| words::event(world, e)) {
@@ -475,7 +485,7 @@ impl Scene {
                             | Place::Gondola
                             | Place::Machine(_)
                             | Place::Throw(Throw::Star)
-                            | Place::Wave(Form::Bird)
+                            | Place::Wave(_)
                     );
                     (!works).then_some("Это пока не работает")
                 }

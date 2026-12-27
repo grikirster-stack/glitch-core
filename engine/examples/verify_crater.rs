@@ -53,10 +53,13 @@ fn main() {
             };
             world.hero.velocity = Vec2::default();
             let start = Instant::now();
-            let tally = world.detonate(Cell { x, y }, radius, 0).numbers();
+            let at = Cell { x, y };
+            let tally = world.detonate(at, radius, 0).numbers();
             let took = start.elapsed();
             (spent, longest) = (spent + took, longest.max(took));
             blasts += 1;
+            // В шаге мира гору будит он сам, а здесь взрыв прошёл между шагами.
+            world.volcano_blast(at, radius, true);
             let Some(Variant::PackedInt32Array(godot)) = blast.get("tally") else {
                 panic!("нет чисел взрыва");
             };
@@ -79,7 +82,7 @@ fn main() {
             }
             let scenery = world.scenery.as_ref().expect("взрыв снят для экрана");
             wrong += compare_scenery(&title, blast, scenery, &atlas, &view);
-            (shores, rocks) = (shores + scenery.shores.len(), rocks + scenery.rocks.len());
+            (shores, rocks) = (shores + scenery.shores.len(), rocks + scenery.flung.len());
             if wrong > 0 {
                 break;
             }
@@ -141,12 +144,12 @@ fn compare_scenery(
         let at = shore.map(|shore| shore.at);
         at.map_or([-1., -1.], |at| [at.x(), at.y()])
     });
-    let ways = ours.rocks.iter().flat_map(|rock| {
+    let ways = ours.flung.iter().flat_map(|rock| {
         let ([from_x, from_y], [to_x, to_y]) = (place(rock.from), place(rock.to));
         [from_x, from_y, to_x, to_y, rock.arrives, rock.seed]
     });
     let (theirs, _) = numbers(blast, "rocks").as_chunks::<7>();
-    let looks = theirs.iter().zip(&ours.rocks).filter(|([.., look], rock)| {
+    let looks = theirs.iter().zip(&ours.flung).filter(|([.., look], rock)| {
         let (x, y) = (rock.from.x as usize, rock.from.y as usize);
         let slot = *look as usize;
         let theirs = atlas.slot((slot / VARIANTS) as u8, slot % VARIANTS);

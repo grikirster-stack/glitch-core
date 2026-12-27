@@ -244,6 +244,7 @@ impl GameWorld {
     /// Выходим из кабины и гондолы, заканчиваем сон, полёт и движение. Положение
     /// на улице остаётся у героя: в файл должно попасть именно оно.
     pub fn begin_editing(&mut self) {
+        self.end_potion();
         if self.room().is_some() {
             self.leave_room();
         }
@@ -275,7 +276,7 @@ impl GameWorld {
             busy: true,
             ..Input::default()
         };
-        self.play_step(input, true);
+        self.play_step(&[input], true);
         self.hero.position = home;
     }
 

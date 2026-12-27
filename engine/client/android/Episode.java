@@ -56,6 +56,7 @@ public final class Episode extends Activity {
     private static native String summary();
     private static native void receive(byte[] file, byte[] name);
     private static native boolean asksFile();
+    private static native boolean asksQuit();
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -100,7 +101,7 @@ public final class Episode extends Activity {
         accept(intent);
     }
 
-    // «Назад» закрывает окно, потом мир, потом атлас. Дальше игра сворачивается.
+    // «Назад» закрывает окно, в игре открывает паузу, в главном меню сворачивает игру.
     @Override public void onBackPressed() {
         if (game == null) super.onBackPressed();
         else if (back()) Log.i(TAG, "BACK " + summary());
@@ -368,6 +369,10 @@ public final class Episode extends Activity {
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
             frame((int) Math.min(elapsed, 250), pixels);
+            if (asksQuit()) {
+                finish();
+                return;
+            }
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);

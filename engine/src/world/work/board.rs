@@ -13,7 +13,7 @@ use super::{
     household::Ledger,
     market::{self, hearts_left},
     words::{fishes, plural, shifts, steps},
-    Cell, GameWorld, Stall, Work, SELF,
+    Cell, GameWorld, Stall, Work,
 };
 use crate::state::State;
 use crate::{body::cell_of, catalog::Item, terrain::Biome};
@@ -239,15 +239,12 @@ fn fish_line([stall, mail, catch, pay, lost]: [i64; 5], raid: i64) -> String {
 
 impl GameWorld {
     pub(in crate::world) fn is_mine(&self, i: usize) -> bool {
-        let building = &self.buildings[i];
-        let owner = match &building.work {
-            Work::Place(place) => place.owner,
-            Work::Pail(pail) => pail.owner,
-            Work::Mail(pad) => pad.owner,
-            Work::Bud(_) => super::owner_of(&building.record),
-            _ => None,
-        };
-        owner == Some(SELF)
+        let work = &self.buildings[i].work;
+        let is_farm = matches!(
+            work,
+            Work::Place(_) | Work::Pail(_) | Work::Mail(_) | Work::Bud(_)
+        );
+        is_farm && self.owner(i) == Some(self.uid)
     }
 
     /// Всё, что котик построил для хозяйства (`FarmBoard.own`).
@@ -347,7 +344,7 @@ impl GameWorld {
             );
             out.push((Tone::Stars, words));
         }
-        let farm = self.household(SELF);
+        let farm = self.household(self.uid);
         let ledger = farm.map_or(Ledger::default(), |farm| farm.ledger_on(self.clock.day));
         let today = fish_line(ledger.now, ledger.raid_now);
         out.push((Tone::Plain, format!("Сегодня: {today}")));
