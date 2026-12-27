@@ -11816,6 +11816,10 @@ msgid "Пушок-сосед ушёл: от Большого дерева поч
 msgstr "Bulu si tetangga pergi: Pohon Besar hampir habis. Bangun lagi pohonnya — dia akan kembali."
 
 #: scripts/entities/yard_neighbour.gd
+msgid "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!"
+msgstr "Kalau melihat kelinci cahaya, kakiku melompat sendiri! Telapak kaki besar di danau bisa juga? Sorotkan sinar ke air di dekatnya!"
+
+#: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
 msgstr "Apel! Goyangkan pohon apel di dekat kemah [E] — atau lihat peti di rumah kecilku."
 
@@ -28382,6 +28386,10 @@ msgstr "Sang Bijak bertanya, “Suara siapa di dalam cahaya ini?” Petunjuknya 
 #: scripts/world/star_echo_choir.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Biarkan pancing menangkap ikan. Tunjukkan kelopak baru dan danau akan muncul di balik pepohonan."
+
+#: scripts/world/star_echo_glint.gd
+msgid "Лапа ловит солнечного зайчика! Подвинь луч — и он поскачет дальше."
+msgstr "Telapak kaki itu menangkap kelinci cahaya! Geser sinarnya, dan ia melompat lagi."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"

@@ -5932,12 +5932,15 @@ func _note_beam_breaks() -> void:
 	for p in beams.break_points:
 		if not MachineBase.said_near(cell_to_world(p["cell"])):
 			continue   # общий мир: луч соседа упёрся в стену у него, а не у тебя
+		var near: String = _beam_sink_near(p["cell"])
 		if str(p.get("reason", "")) == "wall":
+			if near == "" and _beam_through_water(p["cell"]):
+				continue   # светили в воду: стены там нет, луч кончился на дне
 			wall = true
 		else:
 			budget = true
 		if sink == "":
-			sink = _beam_sink_near(p["cell"])
+			sink = near
 	var text: String = ""
 	var color: Color = Color(1.0, 0.78, 0.45)
 	if wall:
@@ -5970,6 +5973,14 @@ func _beam_break_signature() -> int:
 		h = (h * 33) ^ (c.x * 73856093) ^ (c.y * 19349663) ^ int(p["color"])
 		h ^= 1 if str(p["reason"]) == "budget" else 2
 	return h
+
+
+## Луч пришёл в эту клетку по воде.
+func _beam_through_water(cell: Vector2i) -> bool:
+	for d: Vector2i in Beams.DIR:
+		if beams.cells.has(cell - d) and DB.is_liquid(get_tile_v(cell - d)):
+			return true
+	return false
 
 
 ## Приёмник в клетке обрыва или в соседней: он и есть тот, кто теряет свет.
