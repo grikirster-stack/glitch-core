@@ -37,7 +37,8 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail", "Dynamite"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail", "Dynamite",
+	"AtomBomb"]
 
 var _world: Node
 var _game: Node
@@ -175,6 +176,11 @@ func _open(file: PackedByteArray) -> bool:
 	_game.voyage._fort_t = 0.0
 	_game._objective_t = 0.0
 	_game._waters_t = 0.0
+	# То же с экраном: комната хозяина и строка налёта остались от прошлого мира.
+	var hud: Node = root.get_node("UI").hud
+	hud._guide_site = Vector2i(-1, -1)
+	hud._guide_look_at = -INF
+	hud.raid_line = ""
 	_threat.reset()
 	_forget_ninjas()
 	_settle_cat()
@@ -321,6 +327,7 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_game.game_time = _rng.randf_range(0.0, 40000.0)
 	_evening()
 	_game.light_blooms = _rng.randi_range(0, 1)
+	_game.star_song.load_state({}, false)   # роща за озером в прошлом мире могла и проснуться
 	_game.brew_state = _rng.randi_range(0, 3)
 	_game.voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
 	_terrain()
@@ -701,9 +708,9 @@ func _tune(m: Node) -> void:
 			_fill_pot(m)
 		"Dispenser":
 			m.gift = _rng.randf() < 0.3
-		"Dynamite":
+		"Dynamite", "AtomBomb":
 			if _rng.randi_range(0, 1) == 0:
-				m.fuse_left = _rng.randf_range(0.1, 3.0)
+				m.fuse_left = _rng.randf_range(0.1, m.fuse_time())
 				m.lit_by = _rng.randi_range(0, 1)
 				m.by_beam = _rng.randi_range(0, 1) == 0
 			m.beam_on = _rng.randi_range(0, 1) == 0
@@ -1247,10 +1254,17 @@ func _frame() -> void:
 			m.seller._process(FRAME)
 	if _game.voyage.rocket != null:
 		_game.voyage.rocket._process(FRAME)
+	_unveil()
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
 	for p: Node2D in get_nodes_in_group("phantom"):
 		if p.is_queued_for_deletion():
 			p.free()   # налёт не дошёл: его тень исчезает в конце кадра
+
+
+## Туман над широкой воронкой игра снимает порциями по кадрам, а они здесь стоят.
+func _unveil() -> void:
+	while not _blast._reveal_queue.is_empty():
+		_blast._reveal_part()
 
 
 ## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько

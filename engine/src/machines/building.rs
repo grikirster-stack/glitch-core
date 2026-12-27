@@ -275,10 +275,12 @@ impl Pen<'_> {
             }
             (_, Work::FlowerLamp(lamp), _) => self.flower_lamp(Glow::of(lamp.petal), true),
             (_, Work::Charge(charge), _) => {
-                self.dynamite(charge.burns().then_some(charge.fuse));
-            }
-            (Machine::AtomBomb, ..) => {
-                self.atom_bomb(saved.get("fuse").and_then(Variant::as_float));
+                let fuse = charge.burns().then_some(charge.fuse);
+                if charge.is_atomic() {
+                    self.atom_bomb(fuse);
+                } else {
+                    self.dynamite(fuse);
+                }
             }
             (Machine::Screen, ..) => {
                 let dots = saved.list("dots");

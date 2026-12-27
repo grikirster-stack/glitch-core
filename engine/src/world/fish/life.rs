@@ -186,6 +186,17 @@ impl Critters {
         }
     }
 
+    /// Живность озера переплывает туда, куда взрыв перелил его воду (`WaterLife.follow`).
+    pub(in crate::world) fn follow(&mut self, lake: usize, water: &[Cell]) {
+        const SPREAD: usize = 8;
+        let count = water.len();
+        let at_home = |critter: &&mut Critter| critter.lake == Some(lake) && critter.gone <= 0.;
+        for (k, critter) in self.list.iter_mut().filter(at_home).enumerate() {
+            let Cell { x, y } = water[k * count / SPREAD % count];
+            (critter.at, critter.falls) = (center((x, y)), 0.);
+        }
+    }
+
     /// Таблички, которые видно котику: вбок считаем от края воды, по высоте — от таблички.
     pub fn labels_near(&self, hero: Vec2) -> impl Iterator<Item = &Label> {
         self.labels.iter().filter(move |label| {

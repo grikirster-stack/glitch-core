@@ -70,7 +70,7 @@ pub use aim::{Aim, Goal};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use birds::{Bird, Flight};
-pub use blast::{Charge, Haven};
+pub use blast::{Charge, Haven, Tally};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;

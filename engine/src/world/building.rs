@@ -278,7 +278,7 @@ impl Building {
                     memory.set("lit", true);
                 }
             }
-            Device::Eye(seen) if self.kind == Kind::Dynamite => {
+            Device::Eye(seen) if matches!(self.kind, Kind::Dynamite | Kind::AtomBomb) => {
                 file.set_or_drop("beam", (seen.last != 0).then_some(true));
             }
             // Счёт «пока тебя не было» идёт раньше первого перестроения лучей: приказ помнит файл.
@@ -455,6 +455,7 @@ impl Building {
             | Kind::Launcher
             | Kind::Pylon
             | Kind::Dynamite
+            | Kind::AtomBomb
             | Kind::Screen
             | Kind::Clockwork => Device::Eye(Seen::default()),
             Kind::Basket

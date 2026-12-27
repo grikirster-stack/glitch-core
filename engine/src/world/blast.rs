@@ -2,28 +2,40 @@
 //! scripts/world/blast.gd. Он никого не ранит и построек не ломает: динамит выбивает мягкие блоки в
 //! круге, котика подбрасывает и мягко опускает, тени разгоняет, а соседним зарядам поджигает фитили.
 
+mod atom;
+mod bowl;
+mod hop;
+mod melt;
+mod pond;
+mod rift;
+mod shake;
+mod site;
+
+pub use atom::Tally;
+pub(super) use hop::hop_point;
+
 use super::{index, Building, GameWorld, Omen, Reply, Work, STEP};
 use crate::{
     body::{center, TILE},
     catalog::{
         balance::{
-            BLAST_CHAIN_FUSE, BLAST_FLEE_REACH, BLAST_FLEE_TIME, BLAST_GUARD, BLAST_HARD_MAX,
-            BLAST_SOFT_TIME, BLAST_TOSS_REACH, DYNAMITE_DROP_EVERY, DYNAMITE_FUSE, DYNAMITE_RADIUS,
-            DYNAMITE_TOSS,
+            BLAST_CHAIN_BOMBS, BLAST_CHAIN_FUSE, BLAST_FLEE_REACH, BLAST_FLEE_TIME, BLAST_GUARD,
+            BLAST_SOFT_TIME, BLAST_TOSS_REACH, BOMB_FUSE, BOMB_RADIUS, BOMB_TOSS, BOMB_WIDE_RADIUS,
+            DYNAMITE_DROP_EVERY, DYNAMITE_FUSE, DYNAMITE_RADIUS, DYNAMITE_TOSS,
         },
-        Item, Tile,
+        Item, Machine, Tile,
     },
     godot::Variant,
-    hash,
     inventory::Stack,
-    math::{floor, sqrt},
+    math::Vec2,
     paws,
     sound::Sound,
     state::State,
-    terrain::Biome,
-    worldgen::{yard, Area, Cell},
+    terrain::{Biome, HEIGHT},
+    worldgen::{yard, Cell},
 };
-use alloc::{vec, vec::Vec};
+use alloc::vec::Vec;
+use site::{mix, nearness, Force, Oval, Puddles, Site};
 
 /// Горящий фитиль шипит раз в столько секунд.
 const HISS: f64 = 0.45;
@@ -34,8 +46,6 @@ const SMOULDER: f64 = 0.001;
 const SETTLE: f64 = 1.0;
 /// Длиннее фитиля в файле не бывает.
 const LONGEST: f64 = 25.5;
-/// Соль порядка клеток, «BLST».
-const SALT: i64 = 0x424C_5354;
 
 /// Рядом с чем не взрывают.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -49,12 +59,16 @@ pub enum Haven {
 /// Заряд: пока фитиль горит, его можно потушить.
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Charge {
+    /// Радиус взрыва в клетках.
+    pub radius: i32,
     /// Сколько секунд осталось до взрыва. Ноль — фитиль не горит.
     pub fuse: f64,
     /// Кто поджёг, номер игрока. Дома он ноль.
     lit_by: i64,
     /// Фитиль поджёг луч, а не лапа.
     by_beam: bool,
+    /// Фитиль поджёг взрыв соседа.
+    by_chain: bool,
     /// Светил ли в заряд луч на прошлом шаге: фитиль поджигает тот, который только что зажёгся.
     was_lit: bool,
     settle: f64,
@@ -62,10 +76,17 @@ pub struct Charge {
 }
 
 impl Charge {
-    pub(super) fn read(saved: &Variant) -> Self {
+    pub(super) fn read(kind: Machine, saved: &Variant) -> Self {
         let fuse = saved.float("fuse", 0.0).clamp(0.0, LONGEST);
         let burns = fuse > 0.0;
+        let radius = match kind {
+            // Бомба из старого файла горит с прежней, малой волной.
+            Machine::AtomBomb if burns && !saved.flag("wide_fuse", false) => BOMB_RADIUS,
+            Machine::AtomBomb => BOMB_WIDE_RADIUS,
+            _ => DYNAMITE_RADIUS,
+        };
         Self {
+            radius,
             fuse,
             lit_by: if burns { saved.int("lit_by", 0) } else { 0 },
             by_beam: burns && saved.flag("by_beam", false),
@@ -80,9 +101,11 @@ impl Charge {
 
     pub(super) fn save(&self, file: &mut Variant) {
         let burns = self.burns();
+        let is_wide = burns && self.radius == BOMB_WIDE_RADIUS;
         file.set_or_drop("fuse", burns.then_some(self.fuse));
         file.set_or_drop("lit_by", burns.then_some(self.lit_by));
         file.set_or_drop("by_beam", (burns && self.by_beam).then_some(true));
+        file.set_or_drop("wide_fuse", is_wide.then_some(true));
     }
 
     /// Горит ли фитиль.
@@ -90,80 +113,31 @@ impl Charge {
         self.fuse > 0.0
     }
 
+    /// Атомная ли это бомба.
+    pub fn is_atomic(&self) -> bool {
+        self.radius > DYNAMITE_RADIUS
+    }
+
+    /// Сколько секунд горит весь фитиль.
+    pub fn full(&self) -> f64 {
+        if self.is_atomic() {
+            BOMB_FUSE
+        } else {
+            DYNAMITE_FUSE
+        }
+    }
+
     fn ignite(&mut self, seconds: f64, by: i64) {
-        (self.fuse, self.lit_by) = (seconds, by);
-        (self.by_beam, self.hiss) = (false, 0.0);
+        (self.fuse, self.lit_by, self.hiss) = (seconds, by, 0.0);
+        (self.by_beam, self.by_chain) = (false, false);
     }
 
     fn snuff(&mut self) {
         (self.fuse, self.lit_by, self.by_beam) = (0.0, 0, false);
-    }
-}
-
-/// Клетки, которые взрыв не трогает, в рамке вокруг него.
-struct Guard {
-    area: Area,
-    kept: Vec<bool>,
-}
-
-impl Guard {
-    fn new(area: Area) -> Self {
-        let kept = vec![false; (area.w * area.h) as usize];
-        Self { area, kept }
-    }
-
-    fn place(&self, Cell { x, y }: Cell) -> Option<usize> {
-        let Area {
-            x: left, y: top, w, ..
-        } = self.area;
-        let inside = self.area.contains(x, y);
-        inside.then(|| ((y - top) * w + x - left) as usize)
-    }
-
-    fn keep(&mut self, cell: Cell) {
-        if let Some(place) = self.place(cell) {
-            self.kept[place] = true;
+        if self.is_atomic() {
+            self.radius = BOMB_WIDE_RADIUS;
         }
     }
-
-    fn keeps(&self, cell: Cell) -> bool {
-        self.place(cell).is_some_and(|place| self.kept[place])
-    }
-}
-
-/// Рамка на столько клеток во все стороны.
-fn around(Cell { x, y }: Cell, reach: i32) -> Area {
-    let side = reach * 2 + 1;
-    Area {
-        x: x - reach,
-        y: y - reach,
-        w: side,
-        h: side,
-    }
-}
-
-/// Круг без шипов по осям: строки сверху вниз, в строке слева направо.
-fn disc(Cell { x, y }: Cell, radius: i32) -> impl Iterator<Item = Cell> {
-    let square = radius * (radius + 1);
-    (-radius..=radius).flat_map(move |down| {
-        let half = floor(sqrt(f64::from(square - down * down))).min(radius);
-        (-half..=half).map(move |right| Cell {
-            x: x + right,
-            y: y + down,
-        })
-    })
-}
-
-fn is_inside(Cell { x, y }: Cell, middle: Cell, radius: i32) -> bool {
-    let (right, down) = (x - middle.x, y - middle.y);
-    right.abs() <= radius
-        && down.abs() <= radius
-        && right * right + down * down <= radius * (radius + 1)
-}
-
-/// Порядок находок: число своё у каждой клетки, а клетки с одинаковым идут по столбцам.
-fn mix(Cell { x, y }: Cell) -> (u32, i32, i32) {
-    (hash::vector3i(x, y, SALT) % 1_000_003, x, y)
 }
 
 /// Докуда волна подбрасывает котика, пиксели.
@@ -221,7 +195,7 @@ impl GameWorld {
         if self.is_workshop() {
             return None;
         }
-        let near = around(at, radius + 1 + BLAST_GUARD);
+        let near = Oval::new(at, radius).area(1 + BLAST_GUARD);
         if self
             .land
             .protected
@@ -246,7 +220,8 @@ impl GameWorld {
             self.hear_at(cell, Sound::Place, -10.0, 0.7);
             return Some(Reply::Snuffed(cell));
         }
-        Some(match self.light_fuse(i, DYNAMITE_FUSE, 0) {
+        let full = self.charge_at(i)?.full();
+        Some(match self.light_fuse(i, full, 0) {
             Ok(()) => Reply::Fused(cell),
             Err(haven) => Reply::Unsafe(haven),
         })
@@ -254,7 +229,9 @@ impl GameWorld {
 
     /// Поджечь фитиль на столько секунд.
     fn light_fuse(&mut self, i: usize, seconds: f64, by: i64) -> Result<(), Haven> {
-        if let Some(haven) = self.haven(self.buildings[i].cell, DYNAMITE_RADIUS) {
+        let cell = self.buildings[i].cell;
+        let radius = self.charge_at(i).map_or(0, |charge| charge.radius);
+        if let Some(haven) = self.haven(cell, radius) {
             return Err(haven);
         }
         if let Some(charge) = self.charge_at_mut(i) {
@@ -263,13 +240,14 @@ impl GameWorld {
         Ok(())
     }
 
-    /// Шаг заряда. `turns` — скольким ещё можно взорваться на этом шаге. `true` — взорвался этот, и
-    /// под его номером уже следующая постройка.
-    pub(super) fn run_charge(&mut self, i: usize, turns: &mut i32) -> bool {
+    /// Шаг заряда. `turns` — скольким динамитам ещё можно взорваться на этом шаге. Возвращает, чья теперь
+    /// очередь: от взрыва построек становится меньше.
+    pub(super) fn run_charge(&mut self, i: usize, turns: &mut i32) -> usize {
+        let next = i + 1;
         let lit = self.is_lit(i);
         let Building { cell, builder, .. } = self.buildings[i];
         let Some(charge) = self.charge_at_mut(i) else {
-            return false;
+            return next;
         };
         let mut hisses = false;
         if charge.burns() {
@@ -287,102 +265,135 @@ impl GameWorld {
         }
         let was_lit = core::mem::replace(&mut charge.was_lit, lit);
         let catches = lit && !was_lit && !charge.burns();
+        let full = charge.full();
         if hisses {
             self.hear_at(cell, Sound::Fuse, -12.0, 0.92..=1.1);
         }
         // За луч отвечает тот, кто поставил заряд.
-        let caught = catches && self.light_fuse(i, DYNAMITE_FUSE, builder).is_ok();
+        let caught = catches && self.light_fuse(i, full, builder).is_ok();
         let Some(charge) = self.charge_at_mut(i) else {
-            return false;
+            return next;
         };
         charge.by_beam |= caught;
         if !charge.burns() {
-            return false;
+            return next;
         }
         charge.fuse -= STEP;
         if charge.burns() {
-            return false;
+            return next;
         }
-        if *turns == 0 {
-            charge.fuse = SMOULDER;
-            return false;
+        if !charge.is_atomic() {
+            if *turns == 0 {
+                charge.fuse = SMOULDER;
+                return next;
+            }
+            *turns -= 1;
         }
-        *turns -= 1;
         self.explode(i)
     }
 
     /// Фитиль догорел. Пока он горел, рядом могли поставить дом, тогда он просто гаснет.
-    fn explode(&mut self, i: usize) -> bool {
+    fn explode(&mut self, i: usize) -> usize {
         let cell = self.buildings[i].cell;
         let Some(charge) = self.charge_at_mut(i) else {
-            return false;
+            return i + 1;
         };
-        let by = charge.lit_by;
+        let Charge {
+            radius,
+            lit_by,
+            by_chain,
+            ..
+        } = *charge;
         charge.snuff();
-        if self.haven(cell, DYNAMITE_RADIUS).is_some() {
-            return false;
+        if self.haven(cell, radius).is_some() {
+            return i + 1;
         }
+        let falls = by_chain && radius > DYNAMITE_RADIUS;
+        let middle = if falls {
+            self.crater_floor(cell, radius)
+        } else {
+            cell
+        };
         // Заряд уходит раньше взрыва: клетка под ним — такая же порода, как остальные.
-        self.buildings.remove(i);
+        self.remove_charge(i);
+        let (_, burnt) = self.boom(middle, cell, radius, lit_by);
+        i - burnt.into_iter().filter(|&burnt| burnt < i).count()
+    }
+
+    fn remove_charge(&mut self, i: usize) {
+        let cell = self.buildings.remove(i).cell;
         self.beams.remove(index(cell));
         self.threat.gone.push(cell);
-        self.blast(cell, DYNAMITE_RADIUS, by);
-        true
+    }
+
+    /// Где рванёт бомба, которую зажёг взрыв соседа: она падает на дно его воронки (`Blast.chain_floor`).
+    fn crater_floor(&self, from: Cell, radius: i32) -> Cell {
+        let deep = Force::of(radius).depth;
+        let lowest = (from.y + deep).min(HEIGHT as i32 - 1);
+        let falls = |&y: &i32| self.cells.solid(self.cells.tile(from.x, y + 1));
+        let y = (from.y..lowest).find(falls).unwrap_or(lowest);
+        let floor = Cell { y, ..from };
+        let is_safe = floor == from || self.haven(floor, radius).is_none();
+        if is_safe {
+            floor
+        } else {
+            from
+        }
     }
 
     // ------------------------------------------------------------------ ВЗРЫВ
 
+    /// Взорвать заряд с такой волной прямо здесь. `by` — кто поджёг.
+    pub fn detonate(&mut self, at: Cell, radius: i32, by: i64) -> Tally {
+        self.boom(at, at, radius, by).0
+    }
+
+    /// `stood` — где заряд стоял, оттуда он зажигает соседей. Возвращает ещё номера бомб, которые сгорели
+    /// без взрыва.
+    fn boom(&mut self, at: Cell, stood: Cell, radius: i32, by: i64) -> (Tally, Vec<usize>) {
+        let is_atomic = radius > DYNAMITE_RADIUS;
+        let tally = if is_atomic {
+            self.crater(at, radius)
+        } else {
+            self.blow_out(at, radius);
+            Tally::default()
+        };
+        if radius == BOMB_WIDE_RADIUS {
+            // Широкая воронка видна вся, туман над ней уходит.
+            for Cell { x, y } in Oval::new(at, radius).cells() {
+                if let Some(cell) = super::inside(x.into(), y.into()) {
+                    self.explored[index(cell)] = 1;
+                }
+            }
+        }
+        let burnt = self.light_fuses(Oval::new(stood, radius), by);
+        if is_atomic {
+            self.space_out();
+        }
+        self.spread_wave(at, radius);
+        (tally, burnt)
+    }
+
     /// Мягкое в круге выбито, и с каждой третьей клетки падает вещь.
-    fn blast(&mut self, at: Cell, radius: i32, by: i64) {
-        let guard = self.guard(around(at, radius + 2));
-        let hit = disc(at, radius).filter(|&cell| self.blasts(cell, &guard));
-        let tile = |cell: Cell| Tile(self.cells.tile(cell.x, cell.y));
-        let mut hit: Vec<_> = hit.map(|cell| (cell, tile(cell))).collect();
+    fn blow_out(&mut self, at: Cell, radius: i32) {
+        let oval = Oval::new(at, radius);
+        let guard = self.guard(oval.area(2));
+        let puddles = Puddles::new(&self.cells, &oval);
+        let site = Site::new(self, &guard, &puddles);
+        let hit = oval.cells().filter(|&cell| site.breaks(cell));
+        let mut hit: Vec<_> = hit.map(|cell| (cell, site.tile(cell))).collect();
         for &(Cell { x, y }, _) in &hit {
             self.cells.set_tile(x, y, Tile::AIR.0);
         }
         self.notice();
         if !self.is_workshop() {
-            hit.sort_unstable_by_key(|&(cell, _)| mix(cell));
+            hit.sort_unstable_by_key(|&(cell, _)| (mix(cell), cell.x, cell.y));
             self.drop_rubble(at, &hit);
         }
         for (x, y) in paws::floating(&self.space(), (at.x, at.y)) {
             self.cells.set_tile(x, y, Tile::AIR.0);
         }
         self.notice();
-        self.light_fuses(at, radius, by);
-        self.spread_wave(at, radius);
-    }
-
-    /// Клетки, которые взрыв обходит, что бы в них ни стояло: опоры построек, земля под растениями и
-    /// могилками.
-    fn guard(&self, area: Area) -> Guard {
-        let mut guard = Guard::new(area);
-        let under = |Cell { x, y }: Cell| Cell { x, y: y + 1 };
-        for building in &self.buildings {
-            guard.keep(under(building.cell));
-        }
-        for plant in self.plants.iter().filter(|plant| plant.alive) {
-            // Коровка со своей клетки может уйти.
-            let (x, y) = plant.stands();
-            guard.keep(plant.ground);
-            guard.keep(Cell { x, y });
-        }
-        for grave in self.graves.iter().filter(|grave| !grave.carried) {
-            guard.keep(under(grave.cell));
-        }
-        guard
-    }
-
-    /// Выбьет ли взрыв эту клетку. Фундаменты домов он обходит, а в мастерской берёт и их.
-    fn blasts(&self, cell @ Cell { x, y }: Cell, guard: &Guard) -> bool {
-        let is_soft = |tile: Tile| {
-            tile != Tile::AIR && !tile.is_liquid() && self.catalog.tile(tile).hard < BLAST_HARD_MAX
-        };
-        super::inside(x.into(), y.into()).is_some()
-            && !guard.keeps(cell)
-            && is_soft(Tile(self.cells.tile(x, y)))
-            && (self.is_workshop() || !self.land.is_protected(x, y))
     }
 
     /// Одинаковые находки складываются в стопку на месте заряда.
@@ -405,16 +416,47 @@ impl GameWorld {
     }
 
     /// Заряды в круге загораются коротким фитилём, а горящие догорают быстрее: ряд хлопает по очереди.
-    fn light_fuses(&mut self, at: Cell, radius: i32, by: i64) {
+    /// Большой склад бомб взрывается не весь: лишние сгорают без взрыва, и он возвращает их номера.
+    fn light_fuses(&mut self, oval: Oval, by: i64) -> Vec<usize> {
+        let mut bombs = Vec::new();
         for i in 0..self.buildings.len() {
-            if !is_inside(self.buildings[i].cell, at, radius) {
+            let cell = self.buildings[i].cell;
+            if !oval.covers(cell) || self.charge_at(i).is_none() {
                 continue;
             }
-            match self.charge_at_mut(i) {
-                Some(charge) if charge.burns() => charge.fuse = charge.fuse.min(BLAST_CHAIN_FUSE),
+            if !self.is_fused(i) {
                 // Рядом с домами он не загорится.
-                Some(_) => drop(self.light_fuse(i, BLAST_CHAIN_FUSE, by)),
-                None => {}
+                let _ = self.light_fuse(i, BLAST_CHAIN_FUSE, by);
+            }
+            if let Some(charge) = self.charge_at_mut(i).filter(|charge| charge.burns()) {
+                charge.fuse = charge.fuse.min(BLAST_CHAIN_FUSE);
+                charge.by_chain = true;
+                if charge.is_atomic() {
+                    bombs.push((i, cell));
+                }
+            }
+        }
+        // Оставшиеся стоят через равные промежутки: склад рвёт землю по всей своей длине.
+        const MOST: usize = BLAST_CHAIN_BOMBS as usize;
+        bombs.sort_by_key(|&(_, cell)| nearness(cell, oval.middle));
+        let count = bombs.len();
+        let stays = |k: usize| (k + 1) * MOST / count > k * MOST / count;
+        let extra = bombs.iter().enumerate();
+        let extra = extra.filter(|&(k, _)| count > MOST && !stays(k));
+        let mut burnt: Vec<usize> = extra.map(|(_, &(i, _))| i).collect();
+        burnt.sort_unstable();
+        for &i in burnt.iter().rev() {
+            self.remove_charge(i);
+        }
+        burnt
+    }
+
+    /// Бомба взорвалась: остальные горящие догорят не раньше чем через паузу, и вспышки не сливаются.
+    fn space_out(&mut self) {
+        for i in 0..self.buildings.len() {
+            let charge = self.charge_at_mut(i);
+            if let Some(charge) = charge.filter(|charge| charge.burns() && charge.is_atomic()) {
+                charge.fuse = charge.fuse.max(BLAST_CHAIN_FUSE);
             }
         }
     }
@@ -422,11 +464,29 @@ impl GameWorld {
     /// Котика рядом подбрасывает, и садится он мягко, а тени разбегаются от грохота.
     fn spread_wave(&mut self, cell: Cell, radius: i32) {
         let at = center((cell.x, cell.y));
-        self.hero.soften(at, toss_reach(radius), BLAST_SOFT_TIME);
-        let flee = f64::from(radius) * TILE * BLAST_FLEE_REACH;
+        let reach = toss_reach(radius);
+        let is_atomic = radius > DYNAMITE_RADIUS;
+        let hits = self.wave_hits(at, radius);
+        if hits {
+            self.hero.soften(at, reach, BLAST_SOFT_TIME);
+        }
+        let flee = f64::from(radius.min(BOMB_RADIUS)) * TILE * BLAST_FLEE_REACH;
         self.scare(at, flee, BLAST_FLEE_TIME);
         self.omens.push(Omen::Blast { cell, radius });
-        self.hero.toss(at, toss_reach(radius), DYNAMITE_TOSS);
-        self.hear_from(at, Sound::Blast, -2.0, 1.0);
+        if hits {
+            let power = if is_atomic { BOMB_TOSS } else { DYNAMITE_TOSS };
+            self.hero.toss(at, reach, power);
+        }
+        let (volume, pitch) = if is_atomic { (2.0, 0.62) } else { (-2.0, 1.0) };
+        self.hear_from(at, Sound::Blast, volume, pitch);
+    }
+
+    /// Достаёт ли волна до котика: широкая сплющена по вертикали.
+    fn wave_hits(&self, at: Vec2, radius: i32) -> bool {
+        let way = self.hero.position - at;
+        let aspect = f64::from(radius) / f64::from(Force::of(radius).depth);
+        let way = Vec2::new(way.x(), way.y() * aspect);
+        let reach = toss_reach(radius);
+        radius != BOMB_WIDE_RADIUS || way.distance_squared_to(Vec2::default()) <= reach * reach
     }
 }
