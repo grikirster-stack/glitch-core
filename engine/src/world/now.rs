@@ -1,15 +1,18 @@
-//! Карточка «Сейчас»: что делать дальше, зачем и куда идти. Дело на ней одно. Сперва мешок
-//! погибшего котика, потом склад и котолёт, а если лететь некуда — сигнал Радужного ядра
+//! Карточка «Сейчас»: что делать дальше, зачем и куда идти. Дело на ней одно. Сперва [зов](calls)
+//! хозяйства, мешок погибшего котика, потом склад и котолёт, а если лететь некуда — сигнал Радужного ядра
 //! (`HUD._compute_tracker` из scripts/ui/hud.gd, `Voyage.card` из scripts/world/voyage.gd).
 //!
 //! О работниках, ярмарке, схемах и вулкане карточка пока молчит: их ещё переносят.
 
+mod calls;
 mod errand;
 mod light;
 mod make;
 mod ore;
 mod signal;
 mod store;
+
+pub use calls::Calls;
 
 use super::{Chest, GameWorld};
 use crate::{
@@ -144,7 +147,7 @@ impl GameWorld {
             return None;
         }
         self.focus.touch = touch;
-        let card = match self.sack_card() {
+        let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
             None => match self.voyage_card() {
                 Some(card) => Card {
