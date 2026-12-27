@@ -5,7 +5,7 @@ extends "res://tools/load_reference.gd"
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
-## О памятнике, ярмарке, схемах, вулкане и стуке здесь молчат: их карточки в ядро ещё не перенесены.
+## О ярмарке, схемах, вулкане и стуке здесь молчат: их карточки в ядро ещё не перенесены.
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -53,10 +53,12 @@ func _prepare_card() -> void:
 	_biomes = load("res://scripts/world/biomes.gd")
 	_village = load("res://scripts/world/village.gd")
 	_game.fair_rule = 2
-	_rewrite("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ", "IDs.I.STALL, IDs.I.STATUE, ": "IDs.I.STALL, ",
+	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
+	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
+	_rewrite("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
 			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "Game.knock.call_card(p) if not bound else {}": "{}",
 			"_part_turn(RollCall.call_card(), _signal_day)": "false", "_part_turn(Game.knock.step(p, _tired), _knock_day)": "false",
-			"IDs.I.STATUE if _statue_turn(p) else IDs.I.NONE": "IDs.I.NONE"})
+			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"})
 	_replace("res://scripts/world/volcano.gd", {"card": "() -> Dictionary:\n\treturn {}"})
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})
