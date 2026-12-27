@@ -956,6 +956,7 @@ impl Scene {
         }
         let hero = self.world.hero.position;
         self.sights.step(hero, STEP);
+        self.sights.step_boards(&self.world, hero, STEP);
         self.gait.step(&self.world.hero, STEP);
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
