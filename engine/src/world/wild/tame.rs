@@ -109,7 +109,7 @@ impl GameWorld {
     }
 
     /// Червь, которого котик угостит: в лапе лакомство, а голова или колечко рядом (`Player._worm_target`).
-    pub(in crate::world) fn wild_at_hand(&self) -> Option<usize> {
+    pub fn wild_at_hand(&self) -> Option<usize> {
         if !self.holds_bait() {
             return None;
         }

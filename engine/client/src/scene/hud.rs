@@ -159,6 +159,9 @@ impl Scene {
         if let Some(words) = self.ride_words(true) {
             return hint(words);
         }
+        if let Some(words) = self.escape_words() {
+            return hint(words);
+        }
         // Своя постройка и дверь под E важнее ниндзя, а растение подождёт.
         let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
         let spelled = self.parry_words().filter(|_| idle);
@@ -188,7 +191,8 @@ impl Scene {
                 });
             }
         }
-        let lines = match (self.talk_words(), self.subject()) {
+        let talk = self.talk_words().or_else(|| self.treat_words());
+        let lines = match (talk, self.subject()) {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
             (None, None) => {

@@ -587,7 +587,10 @@ impl Scene {
                 self.gallery.draw_sack(&mut sketch, item);
             }
         }
-        sketch.move_to(Vec2::default());
+        self.draw_wilds(&mut sketch, frame);
+        done(&sketch, Material::Lit);
+        self.draw_wild_spots(&mut sketch, frame);
+        done(&sketch, Material::Glowing);
         if self.is_plumed() {
             done(&sketch, Material::Plain);
             self.draw_plumed_hero(&mut sketch);

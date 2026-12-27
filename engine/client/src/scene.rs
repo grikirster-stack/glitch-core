@@ -40,6 +40,7 @@ mod street;
 #[cfg(test)]
 mod tests;
 mod touch;
+mod wilds;
 mod wings;
 mod words;
 mod worms;

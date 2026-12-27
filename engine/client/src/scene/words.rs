@@ -209,10 +209,11 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, жителя, гондолы, проката и комнаты свои подсказки.
+        // У растения, жителя, червя, гондолы, проката и комнаты свои подсказки.
         Deed::Pick
         | Deed::Neighbour
         | Deed::Talk
+        | Deed::Treat
         | Deed::Ride
         | Deed::Rent
         | Deed::Statue
