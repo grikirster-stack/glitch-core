@@ -132,9 +132,12 @@ impl GameWorld {
         } else if let Some(card) = self.build_card() {
             return card;
         }
-        let camp = Some(middle(self.camp_chest()));
+        // До первой ночи без сундука ведём к маяку. После неё
+        // пропавший сундук не должен оставлять ложную метку цели.
+        let chest = self.camp_chest();
+        let camp = Some(middle(chest.unwrap_or(self.land.camp)));
         let arcs = |text| {
-            let at = self.rainbow.cell.map(middle).or(camp);
+            let at = self.rainbow.cell.or(chest).map(middle);
             Card::new(text, core, at).counted(self.rainbow.lit(), ARCS.len() as u32)
         };
         match self.tally("objective_stage") {
@@ -180,8 +183,11 @@ impl GameWorld {
             return Some(if self.bag.count_of(item) > 0 {
                 Card::new("Поставь Радужное ядро", item, None)
             } else {
-                let chest = middle(self.camp_chest());
-                Card::new("Возьми ядро из сундука", item, Some(chest))
+                Card::new(
+                    "Возьми ядро из сундука",
+                    item,
+                    self.camp_chest().map(middle),
+                )
             });
         };
         let card = Card {

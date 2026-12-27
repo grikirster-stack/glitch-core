@@ -118,11 +118,13 @@ fn grate_only_fits_a_vent_and_undo_reopens_it() {
 }
 
 #[test]
-fn building_protects_its_back_and_the_game_ignores_the_editor() {
+fn permanent_cache_protects_its_back_and_the_game_ignores_the_editor() {
     let (mut w, tools, mut h) = workshop();
     let i = AT.y as usize * WIDTH + AT.x as usize;
     w.backs[i] = 2;
     w.build(Machine::Chest, AT).unwrap();
+    let chest = w.building_at(AT).unwrap();
+    w.buildings[chest].permanent = true;
     assert!(h.stroke_to(&mut w, &tools, AT, true, true).is_some());
     assert!(!h.finish(&w));
     assert_eq!(w.backs[i], 2);

@@ -15,7 +15,7 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::{
         balance::{PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
-        Rgba,
+        Machine, Rgba,
     },
     drops,
     math::{sin, Vec2},
@@ -352,6 +352,14 @@ impl Sparks {
         self.advance(STEP);
     }
 
+    /// Столько же осколков от ластика в редакторе, сколько при обычном сносе.
+    pub fn wreck(&mut self, world: &GameWorld, cell: Cell, kind: Machine) {
+        let color = kind.item().map(|item| world.catalog.item(item).color);
+        for _ in 0..WRECK {
+            self.chip(cell, color.unwrap_or(SCRAP));
+        }
+    }
+
     fn heed(&mut self, world: &GameWorld, omen: &Omen) {
         match *omen {
             Omen::Steam { cell, .. } => self.breathe(cell),
@@ -363,12 +371,7 @@ impl Sparks {
             Omen::Dug { cell, tile } => self.chip(cell, world.catalog.tile(tile).color),
             Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),
             Omen::Frost { cell } => self.chip(cell, BEAM[usize::from(BLUE)]),
-            Omen::Wrecked { cell, kind } => {
-                let color = kind.item().map(|item| world.catalog.item(item).color);
-                for _ in 0..WRECK {
-                    self.chip(cell, color.unwrap_or(SCRAP));
-                }
-            }
+            Omen::Wrecked { cell, kind } => self.wreck(world, cell, kind),
             Omen::Arrived { .. }
             | Omen::Reborn { .. }
             | Omen::Whisper { .. }

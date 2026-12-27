@@ -1454,6 +1454,15 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 на Rust](examples/verify_editor_start.rs), включая причины отказа, пипетку,
 отмену и повтор. [Тесты](tests/workshop_flag.rs) проверяют запись мира.
 
+Ластик снимает сундуки и лежанки вместе с содержимым. Постоянные тайники
+и посты остаются на месте. Повторное стирание [запоминает](src/editor/stroke.rs)
+вещи, которые лежат в сундуке в этот момент. Команда
+`python3 -B tools/engine_check.py editor_camp` воспроизводит
+[30 действий редактора](../tools/editor_camp_reference.gd) и сверяет
+[записи построек и историю](examples/verify_editor_camp.rs).
+[Тесты лагеря](tests/workshop_camp.rs) проверяют также маркер цели,
+замок и повторное открытие карты без лагерного сундука.
+
 [Альбом мастерской](src/editor/sketches.rs) читает байты `sketches.cfg` через
 `Album::read`. При ошибке чтения самого ConfigFile он возвращает `None`,
 чтобы клиент мог проверить `sketches.cfg.tmp`. При ошибке одного наброска он
