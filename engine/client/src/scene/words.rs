@@ -16,6 +16,7 @@ use mur_glitch_core::{
         Item, Machine,
     },
     paws::Refusal,
+    terrain::Biome,
     world::{
         Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Picked, Plight, Reply, Taken, Target,
         Tended, Work,
@@ -143,6 +144,7 @@ pub(super) fn plant(world: &GameWorld, number: usize) -> (&'static str, &'static
         Apple => ("Яблоня", "потрясти"),
         Bush => ("Цветочный куст", "сорвать цветы"),
         Palm => ("Пальма", "потрясти"),
+        Spruce if world.land.biome == Biome::Forest => ("Ель", "потрясти"),
         Spruce => ("Ёлочка", "потрясти"),
         Mushroom => ("Гигантский гриб", "потрясти"),
         Rubber => ("Каучуковое дерево", "собрать сок"),
@@ -336,17 +338,9 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Taken(_) => String::new(),
         Reply::Picked(picked) => match picked {
             Picked::Unripe => "Ещё зреет".into(),
-            Picked::Fruit(stack) | Picked::Treat(stack) => {
-                let name = world.catalog.item_name(stack.item);
-                let treat = matches!(picked, Picked::Treat(_));
-                let words = if treat {
-                    "Белка угощает"
-                } else {
-                    "Собрано"
-                };
-                format!("{words}: {name}")
-            }
-            Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
+            Picked::Fruit(stack) => format!("Собрано: {}", world.catalog.item_name(stack.item)),
+            Picked::Treat(_) => "Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!".into(),
+            Picked::Busy => "Белка ещё грызёт прошлую шишку — загляни попозже".into(),
         },
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
