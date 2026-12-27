@@ -1,4 +1,5 @@
 //! Ночные птицы и перо (`Bird.FEATHER_DROP`, `Player.FEATHER_GO`, `HUD.HINT_BIRD` и соседние строки).
+use crate::screen::Device;
 use mur_glitch_core::{bird, hero::Plume, terrain::Biome};
 
 pub(in crate::scene) const FLOCK: &str =
@@ -22,10 +23,13 @@ pub(in crate::scene) fn netted(land: Biome) -> String {
     format!("В сачке — {name}! Посмотрели и отпустили: на память осталось перо")
 }
 
-pub(in crate::scene) fn plume(plume: Plume, touch: bool) -> &'static str {
+pub(in crate::scene) fn plume(plume: Plume, device: Device) -> &'static str {
     match plume {
-        Plume::Waved if touch => "Ты птичка! Лети джойстиком, пока перо светится",
-        Plume::Waved => "Ты птичка! Лети, пока перо светится: W, A, S, D",
+        Plume::Waved => match device {
+            Device::Touch => "Ты птичка! Лети джойстиком, пока перо светится",
+            Device::Keys => "Ты птичка! Лети, пока перо светится: WASD",
+            Device::Gamepad => "Ты птичка! Лети стиком, пока перо светится",
+        },
         Plume::Spent => "Перо погасло — ты снова котик",
         Plume::Floats => "Перо погасло — ты снова котик. Пёрышко опустит мягко",
     }

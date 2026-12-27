@@ -45,7 +45,7 @@ impl Scene {
             news.extend(teaches.then(|| words::how(touch).into()));
         }
         let plume = world.hero.feats.plume;
-        news.extend(plume.map(|plume| words::plume(plume, touch).into()));
+        news.extend(plume.map(|plume| words::plume(plume, self.device).into()));
         news
     }
 
