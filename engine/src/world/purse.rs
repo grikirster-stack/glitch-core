@@ -3,7 +3,7 @@
 
 use super::GameWorld;
 use crate::{
-    catalog::balance::{MURO_FISH, RAID_FISH, VOLCANO_FISH},
+    catalog::balance::{MURO_FISH, NEIGHBOUR_FISH, RAID_FISH, VOLCANO_FISH},
     godot::{Dictionary, Variant},
     state::State,
     worldgen::Cell,
@@ -317,6 +317,12 @@ impl GameWorld {
     pub(super) fn pay_lock(&mut self) {
         let key = format!("lock_{}", self.run());
         self.purse.credit(key, 1, LOCK);
+    }
+
+    /// Пушок платит один раз за мир, даже при откате к записи до угощения.
+    pub(super) fn pay_neighbour(&mut self) {
+        let key = format!("neighbour_{}", self.run());
+        self.purse.credit(key, 1, NEIGHBOUR_FISH);
     }
 
     /// Котик дошёл до скелета мурозавра.

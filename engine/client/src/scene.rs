@@ -404,6 +404,7 @@ impl Scene {
         }
         scene.camera = scene.aim();
         scene.fog.step(&scene.world, 0.);
+        scene.world.step_neighbour(0.);
         scene
             .sights
             .step_yard(&scene.world, scene.world.hero.position, 0.);
@@ -961,12 +962,20 @@ impl Scene {
         let hero = self.world.hero.position;
         self.sights.step(hero, STEP);
         self.sights.step_yard(&self.world, hero, STEP);
-        if matches!(self.world.reply, Some(Reply::Rang)) {
-            use mur_glitch_core::yard;
-            self.sights.street.swing.sway();
-            if self.sights.neighbour.ring(yard::visible(&self.world)) {
-                self.announce(format!("{}: {}", yard::NAME, yard::BELL_WAKE));
+        match self.world.reply {
+            Some(Reply::Rang(answered)) => {
+                self.sights.street.swing.sway();
+                if answered {
+                    self.announce(mur_glitch_core::yard::note(
+                        mur_glitch_core::yard::BELL_WAKE,
+                    ));
+                }
             }
+            Some(Reply::Neighbour) => {
+                self.touched = true;
+                self.announce(mur_glitch_core::yard::note(&self.world.neighbour.say));
+            }
+            _ => {}
         }
         self.gait.step(&self.world.hero, STEP);
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
