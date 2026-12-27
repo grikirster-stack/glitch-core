@@ -45,13 +45,13 @@ pub struct Shout {
     puffs: Vec<Puff>,
 }
 
-/// Слово над головой: «РРРЫ!» или «АПЧХИ!».
+/// Слово над головой: «РРРЫ!» или «АПЧХИ!». В игре буквы ещё и вырастают, а наши пиксельные — одного
+/// размера.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Word {
     pub text: &'static str,
-    /// Насколько строка поднялась над серединой тела и насколько выросла, от нуля до единицы.
+    /// Насколько низ букв поднялся над серединой тела.
     pub up: f64,
-    pub grown: f64,
     pub color: Rgba,
     pub edge: Rgba,
 }
@@ -126,19 +126,17 @@ impl Shout {
         }
     }
 
-    /// Слово над головой вырастает и держится, пока звучит голос, потом гаснет.
+    /// Слово над головой всплывает и держится, пока звучит голос, потом гаснет.
     pub fn word(&self) -> Word {
-        let share = self.share();
-        let (text, rate, color, edge) = match self.voice {
-            Voice::Roar => ("РРРЫ!", 5., c(0xFFF3C4), c(0x4A2410)),
-            Voice::Fire => ("АПЧХИ!", 6., SPARKS[0], c(0x5A1D0E)),
-            Voice::Ice => ("АПЧХИ!", 6., FLAKES[0], c(0x1E3A66)),
+        let (text, color, edge) = match self.voice {
+            Voice::Roar => ("РРРЫ!", c(0xFFF3C4), c(0x4A2410)),
+            Voice::Fire => ("АПЧХИ!", SPARKS[0], c(0x5A1D0E)),
+            Voice::Ice => ("АПЧХИ!", FLAKES[0], c(0x1E3A66)),
         };
         let alpha = (self.left / FADE).clamp(0., 1.);
         Word {
             text,
-            up: 26. + 5. * share,
-            grown: (share * rate).min(1.),
+            up: 26. + 5. * self.share(),
             color: color.alpha(alpha),
             edge: edge.alpha(alpha),
         }

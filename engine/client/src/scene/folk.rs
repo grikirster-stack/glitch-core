@@ -4,10 +4,13 @@
 use super::{words, Scene};
 use crate::text;
 use mur_glitch_core::{
+    beast::Beast,
     canvas::{Canvas, Rect},
     cat::{self, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
+    hero,
     math::Vec2,
+    shadow,
     world::{Citizen, Mark, Speech, Villager, Walker, NPCS},
 };
 
@@ -60,10 +63,10 @@ impl Scene {
         let villagers = villagers.filter(|(_, villager)| seen(&villager.body));
         let citizens = self.citizens().filter(|citizen| seen(&citizen.body));
         for (_, villager) in villagers.clone() {
-            draw_cat(sketch, &villager.body, &outfit);
+            self.draw_cat(sketch, &villager.body, &outfit);
         }
         for citizen in citizens {
-            draw_cat(sketch, &citizen.body, &outfit);
+            self.draw_cat(sketch, &citizen.body, &outfit);
             if let Some((house, (x, y))) = citizen.balcony {
                 // Перила — перед котиком, лапки видно сквозь них.
                 let cell = world.land.houses[house].cell;
@@ -83,6 +86,28 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Котик, а вместо заколдованного — зверь. Под конец чар рисунок мигает котиком, и тень под ним
+    /// остаётся: она есть только у заколдованных.
+    fn draw_cat(&self, sketch: &mut Canvas, walker: &Walker, outfit: &Outfit) {
+        let space = self.space();
+        sketch.move_to(Vec2::default());
+        if let Some((beast, at)) = Beast::of_walker(walker) {
+            let beast = Beast {
+                calm: self.less_glitch,
+                ..beast
+            };
+            beast.draw_shadow(sketch, &space, at, at.y >= walker.at.y);
+            return beast.draw(sketch, at, walker.look);
+        }
+        if walker.spell.is_some() {
+            let feet = walker.at.offset(0., hero::SIZE.y() * 0.5);
+            shadow::draw(sketch, &space, feet, true, shadow::CAT);
+        }
+        sketch.move_to(walker.at);
+        let pose = pose(walker.facing, walker.stride, walker.breath);
+        cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
     }
 
     /// Облачка с репликами. В игре те же слова повторяет лента, а здесь прочесть их больше негде,
@@ -119,12 +144,6 @@ fn above(is_named: bool) -> i32 {
     } else {
         NAME
     }
-}
-
-fn draw_cat(sketch: &mut Canvas, walker: &Walker, outfit: &Outfit) {
-    sketch.move_to(walker.at);
-    let pose = pose(walker.facing, walker.stride, walker.breath);
-    cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
 }
 
 /// Житель в плашке окна: стоит там, куда поставили холст, и дышит.
@@ -299,6 +318,41 @@ mod tests {
         );
         live(&mut scene, 7.);
         assert_eq!(bubble(&mut scene), None);
+    }
+
+    #[test]
+    fn a_flask_turns_the_villager_under_the_pointer_into_a_beast() {
+        let mut scene = visit(ELDER);
+        scene.world.bag.selected = 1;
+        scene.world.bag.slots[1] = Stack::new(Item::FLASK_MOUSE, 2);
+        let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+        let talks = Some("Бабушка Мурлыка. E - поговорить");
+        assert_eq!(plate(&scene).as_deref(), talks);
+        let ((left, top), at) = (scene.corner(), scene.world.villagers[ELDER].body.at);
+        scene.pointer = (at.x as i32 - left, at.y as i32 - top);
+        let throws = Some("ПКМ — бросить склянку: облить друга или жителя");
+        assert_eq!(plate(&scene).as_deref(), throws);
+        assert!(!scene.click(scene.pointer, true), "правая кнопка бросает");
+        let drawn = |scene: &Scene| {
+            let mut sketch = Canvas::default();
+            scene.draw_cat(
+                &mut sketch,
+                &scene.world.villagers[ELDER].body,
+                &Outfit::default(),
+            );
+            sketch.list.len()
+        };
+        let cat = drawn(&scene);
+        let press = Press {
+            at: scene.pointer,
+            second: true,
+            ..Press::default()
+        };
+        scene.step(|_| false, press);
+        live(&mut scene, 1.);
+        assert!(scene.world.villagers[ELDER].body.spell.is_some());
+        assert!(drawn(&scene) < cat / 2, "{} и {cat}", drawn(&scene));
+        assert!(scene.touched);
     }
 
     #[test]

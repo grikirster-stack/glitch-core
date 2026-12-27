@@ -487,8 +487,7 @@ impl Sparks {
                 self.shout(at, facing, voice);
             }
             Omen::Shattered { at, potion } => {
-                let liquid = potion.map(|form| world.catalog.item(form.potion()).color);
-                let liquid = liquid.unwrap_or(flask::WATER);
+                let liquid = flask::liquid(&world.catalog, potion);
                 for (white, up) in [(0.3, -60.), (0.8, -30.)] {
                     self.burst(at, liquid.lerp(Rgba::WHITE, white), Vec2::new(0., up));
                 }
@@ -555,6 +554,11 @@ impl Sparks {
         domes: &[Cell],
         view: Rect,
     ) {
+        for shout in &self.shouts {
+            canvas.move_to(shout.at);
+            shout.draw(canvas);
+        }
+        canvas.move_to(Vec2::default());
         self::vents(canvas, vents, view);
         if let Some(beacon) = beacon {
             self::beacon(canvas, beacon, view);
@@ -562,10 +566,6 @@ impl Sparks {
         for &(at, age) in &self.clouds {
             canvas.move_to(at);
             ninja::puff(canvas, age / CLOUD);
-        }
-        for shout in &self.shouts {
-            canvas.move_to(shout.at);
-            shout.draw(canvas);
         }
         canvas.move_to(Vec2::default());
         for chip in &self.chips {

@@ -64,8 +64,11 @@ func _hear(text: String, color: Color) -> void:
 			_answer = i + 1
 
 
-## Счёт склянок и реплик у Godot общий на весь запуск, а в ядре — у каждого мира свой. Пушка на крыльце в ядре нет.
+## Счёт склянок и реплик у Godot общий на весь запуск, а в ядре — у каждого мира свой. Склянка, которую бросили под
+## конец прошлой комнаты, в этой уже не летит. Пушка на крыльце в ядре нет.
 func _dress(number: int) -> Dictionary:
+	for flask in get_nodes_in_group("water_flask"):
+		flask.free()
 	Flask._next_id = 1
 	for count: String in ["turns", "laughs", "heard", "blessed"]:
 		Magic.set(count, 0)

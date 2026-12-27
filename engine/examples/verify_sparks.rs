@@ -1,14 +1,21 @@
 //! Сверка следов и искр с Godot по свежей выгрузке tools/sparks_reference.gd: те же события, и
-//! следы живут кадр за кадром. Поверх — Радужное ядро, его столб, кот и след за ним.
+//! следы живут кадр за кадром. Поверх — Радужное ядро, его столб, кот и след за ним. Отдельно — склянка в
+//! полёте.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    catalog::balance::{CAT_TRAIL_LIFE, CAT_TRAIL_POINTS},
+    catalog::{
+        balance::{CAT_TRAIL_LIFE, CAT_TRAIL_POINTS},
+        Catalog, Form,
+    },
+    flask,
+    hero::Voice,
     math::Vec2,
     rainbow,
     sparks::{Beacon, Sparks},
+    terrain::Biome,
     world::STEP,
     worldgen::Cell,
 };
@@ -17,6 +24,18 @@ use std::collections::VecDeque;
 const SEED: i64 = 31337;
 const DRAW_EVERY: u16 = 7;
 const VIEW: (f32, f32) = (640., 360.);
+/// Что в склянке: вода, а за ней зелья по порядку `Brew.FLASK_POTIONS`.
+const LIQUIDS: [Option<Form>; 9] = [
+    None,
+    Some(Form::Mouse),
+    Some(Form::Salamander),
+    Some(Form::Penguin),
+    Some(Form::Mole),
+    Some(Form::Snail),
+    Some(Form::Ball),
+    Some(Form::Squirrel),
+    Some(Form::Lizard),
+];
 
 fn point(recording: &mut Recording) -> Vec2 {
     Vec2 {
@@ -44,6 +63,7 @@ fn main() {
     recording.slack = 1e-3;
     let mut canvas = Canvas::default();
     let mut sparks = Sparks::new(SEED);
+    let catalog = Catalog::new(Biome::Meadow);
     let vents = places(&mut recording);
     let every: Vec<Cell> = vents.iter().map(|&(vent, _)| vent).collect();
     let domes = places(&mut recording).into_iter();
@@ -68,6 +88,20 @@ fn main() {
                 }
                 4 => sparks.breathe(cell(&mut recording)),
                 5 => sparks.blast(point(&mut recording), recording.f32().into()),
+                6 => {
+                    let (at, color) = (point(&mut recording), recording.color());
+                    sparks.burst(at, color, point(&mut recording));
+                }
+                kind @ (7 | 8) => {
+                    let at = point(&mut recording);
+                    let facing = if recording.u8() == 1 { 1 } else { -1 };
+                    let voice = match kind {
+                        7 => Voice::Roar,
+                        _ if recording.u8() == 1 => Voice::Ice,
+                        _ => Voice::Fire,
+                    };
+                    sparks.shout(at, facing, voice);
+                }
                 kind => panic!("что за событие {kind}"),
             }
         }
@@ -96,6 +130,11 @@ fn main() {
             let facing = if frame % 90 < 40 { 1 } else { -1 };
             rainbow::cat(&mut canvas, facing, f64::from(frame) / 60.);
             commands += recording.check(&canvas, format!("кадр {frame}"));
+            canvas.clear();
+            let liquid = LIQUIDS[usize::from(frame) % LIQUIDS.len()];
+            let liquid = flask::liquid(&catalog, liquid);
+            flask::draw(&mut canvas, Vec2::default(), f64::from(frame) * 0.2, liquid);
+            commands += recording.check(&canvas, format!("склянка, кадр {frame}"));
         }
     }
     recording.finish();

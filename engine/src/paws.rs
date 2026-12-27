@@ -254,12 +254,12 @@ impl Paws {
         let fresh = self.pause == 0.;
         let item = bag.selected_stack().item;
         let def = land.catalog.item(item);
-        let cures = item == Item::CURE_CANDY && hero.shape.curse.is_some();
-        let anywhere = cures || matches!(def.place, Place::Throw(_) | Place::Wave(_));
+        let anywhere = matches!(def.place, Place::Throw(_) | Place::Wave(_));
+        let anywhere = anywhere || hero.is_cured_by(item);
         let bites = def.food > 0.;
         self.pause -= dt;
         if anywhere {
-            // Бросок и зелье клетки не ждут. Одно нажатие — одна вещь.
+            // Бросок, зелье и «Расколдунчик» клетки не ждут. Одно нажатие — одна вещь.
             self.pause = PLACE_GAP;
             if fresh {
                 self.events.push(Event::Foreign { cell, item });

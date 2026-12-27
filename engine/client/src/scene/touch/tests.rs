@@ -589,3 +589,21 @@ fn a_tap_drinks_the_potion_and_a_mouse_has_no_paw_buttons() {
     assert_eq!(plate(&scene), "Ты мышка — беги! Ещё 30 с");
     assert!(!scene.has_key(Key::Take) && !scene.has_key(Key::Rocket));
 }
+
+#[test]
+fn a_cursed_mouse_eats_the_cure_wherever_the_finger_lands() {
+    let mut scene = phone();
+    scene.world.bag.slots[0] = Stack::new(Item::CURE_CANDY, 2);
+    scene.world.bag.selected = 0;
+    scene.tool = Tool::Build;
+    live(&mut scene, 0.1);
+    assert_eq!(scene.look(Key::Build).words, "строить");
+    assert!(scene.world.douse(Form::Mouse, "Пушок"));
+    assert_eq!(scene.look(Key::Build).words, "съесть");
+    assert_eq!(plate(&scene), "Тапни — съесть «Расколдунчик»");
+    let at = over(&scene, beside(&scene, -6, -3));
+    tap(&mut scene, at);
+    live(&mut scene, 0.2);
+    assert!(!scene.world.hero.is_transformed());
+    assert_eq!(scene.world.bag.count_of(Item::CURE_CANDY), 1);
+}

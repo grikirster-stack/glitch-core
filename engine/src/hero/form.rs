@@ -272,6 +272,11 @@ impl Hero {
         Voice::of(self.shape.body?, self.shape.head)
     }
 
+    /// «Расколдунчик» действует, только пока котик заколдован: без чар это просто леденец.
+    pub fn is_cured_by(&self, item: Item) -> bool {
+        self.shape.curse.is_some() && item == Item::CURE_CANDY
+    }
+
     /// Разинул пасть.
     pub(crate) fn open_mouth(&mut self, voice: Voice) {
         self.roar = voice.seconds();
