@@ -229,7 +229,7 @@ fn reach(soil: &Soil, window: Window) -> Vec<Option<bool>> {
     let mut seen = vec![false; window.len()];
     seen[start] = true;
     let mut queue = vec![start];
-    let (mut lit, mut later) = (BTreeMap::new(), Vec::new());
+    let (mut lit, mut later) = (BTreeMap::<Cell, bool>::new(), Vec::new());
     let (mut head, mut is_dark) = (0, true);
     while head < REACH_MAX {
         let Some(&here) = queue.get(head) else {
