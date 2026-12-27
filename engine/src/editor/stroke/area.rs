@@ -10,7 +10,7 @@ use alloc::{format, string::String};
 
 const AREA_MAX: i32 = 12_000;
 const FILL_ITEMS_MAX: usize = 200;
-const PLANT_TIER: i32 = 10;
+pub(super) const PLANT_TIER: i32 = 10;
 
 /// `[x, y, ширина, высота]`. Входят обе крайние клетки. Когда рамка слишком
 /// велика, отрезаем лишние ряды с дальнего от начала жеста края.
