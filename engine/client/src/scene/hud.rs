@@ -234,13 +234,15 @@ impl Scene {
         (!words::has_flower(world)).then_some(at)
     }
 
-    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят: кнопка «забрать» их не
-    /// снимет.
+    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят, у прилавка ждёт покупатель:
+    /// кнопка «забрать» их не снимет.
     fn is_takeable(&self, i: usize) -> bool {
         let rainbow = &self.world.rainbow;
         let core = self.world.buildings[i].kind == Machine::RainbowCore;
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
-        self.world.can_take(i) && !launches && self.cast(i).is_none()
+        let stall = self.world.stall(i);
+        let serves = stall.is_some_and(|stall| stall.waiting().is_some());
+        self.world.can_take(i) && !launches && !serves && self.cast(i).is_none()
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.

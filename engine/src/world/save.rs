@@ -4,7 +4,7 @@
 //! не перенесена, проходит через файл нетронутым, а сверка сравнивает дерево с настоящей игрой.
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
-use super::{refit, GameWorld, Grave, Loot, CITY_LAYOUT};
+use super::{refit, work::Household, GameWorld, Grave, Loot, CITY_LAYOUT};
 use crate::{
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
@@ -172,6 +172,7 @@ impl GameWorld {
         self.rainbow.save(&mut file);
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
+        file.set("farm", Household::save_all(&self.farms));
         self.waters.save(&mut file);
         let favors = self.favors.iter();
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));

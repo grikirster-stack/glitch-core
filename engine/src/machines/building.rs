@@ -56,7 +56,6 @@ impl Pen<'_> {
         let building = &world.buildings[i];
         let placed = &world.beams.placed()[i];
         let (kind, dir, saved) = (building.kind, placed.dir, &building.record);
-        let game = world.rest.get("game").unwrap_or(&Variant::Nil);
         // Открыт ли проход и прошёл ли сквозь постройку луч.
         let (open, passed) = match placed.device {
             Device::Gate { open, passed } | Device::Blinker { open, passed } => {
@@ -249,17 +248,7 @@ impl Pen<'_> {
             (_, Work::Pail(pail), Device::Order(order)) => {
                 self.pail(pail.level, pail.fish as usize, order.last & 1 != 0, 0);
             }
-            (Machine::Stall, ..) => {
-                let owner = saved.int("owner_uid", -1);
-                let farms = game.get("farm").and_then(Variant::as_dictionary);
-                let own = farms.and_then(|farms| {
-                    let mut farms = farms.0.iter();
-                    farms.find(|(uid, _)| uid.as_int() == Some(owner))
-                });
-                let hearts = own.map_or(0, |(_, farm)| farm.int("hearts", 0));
-                let stars = [0, 4, 12, 24, 40].iter().filter(|&&need| hearts >= need);
-                self.stall(stars.count().max(1) as u8, false, false);
-            }
+            (Machine::Stall, Work::Place(place), _) => self.shop(world, album, i, place),
             (Machine::Mail, ..) => self.mail(false),
             (Machine::KeeperPost, ..) => self.keeper_post(),
             (Machine::Clockwork, ..) => {

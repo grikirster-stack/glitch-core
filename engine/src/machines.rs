@@ -10,6 +10,7 @@ mod logic;
 pub mod marks;
 mod plates;
 mod rays;
+mod stall;
 mod toys;
 mod work;
 
@@ -21,6 +22,7 @@ pub(crate) use logic::DIGITS;
 pub use logic::{Dispenser, Neuron};
 pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};
+pub use stall::stall_signs;
 pub use work::{order, Cart, Clockwork};
 
 use crate::{

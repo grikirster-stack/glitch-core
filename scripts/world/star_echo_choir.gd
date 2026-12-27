@@ -5,6 +5,11 @@ extends RefCounted
 const ICON := Vector2(-51, -42)
 const CHANGE := -1
 const NONE := 0
+## Чего лапе не хватает для следующего имени: лепестка в лапке у котика или нового дела двора. «Мне» здесь не
+## скажешь: своих слов у того, кто за лапой, ещё нет, он только повторяет.
+const TAKE_PETAL := "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."   # i18n: таблица
+const NEED_FISH := "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."   # i18n: таблица
+const NEED_WORK := "Лапа ждёт новое дело двора! Подойдут выпечка, продажа, рейс червя, тележка или свет."   # i18n: таблица
 
 var shape: int = 0
 var second: int = 0
@@ -101,8 +106,16 @@ func draw(c: Node2D, preview: int, voice: int, pulse: float) -> void:
 		StarEchoArt.singer(c, at, LightBud.tone_of(mask), Game.game_time + i * 0.4, sound)
 
 
-## У загадки несколько решений. Предлагаем один ещё не спетый цвет.
-func clue() -> String:
+## Новый лепесток есть, а новой формы нет: какое дело двора её откроет.
+static func wants() -> String:
+	return NEED_WORK if Game.star_song.worked & (1 << 1) else NEED_FISH
+
+
+## Котик позвал рощу с пустыми лапками. Новый лепесток уже в рюкзаке — сказать, что с ним делать: загадка
+## отправила бы растить его ещё раз. У загадки несколько решений. Предлагаем один ещё не спетый цвет.
+func clue(inv) -> String:
+	if Game.star_song.new_petal(inv) != 0:
+		return TAKE_PETAL if Game.star_song.next_shape() != 0 else wants()
 	for mask in Herbarium.ORDER:
 		if mask < 8 and Game.star_song.shape_for(mask) < 0:
 			return tr("Мудрец: какой голос прячется в этом свете? Подсказка — %s.") % Tr.s(Herbarium.HOW[mask])
