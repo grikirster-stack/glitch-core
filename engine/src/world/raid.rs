@@ -4,7 +4,7 @@
 
 pub(super) mod ground;
 
-use super::{phantom::Phantom, GameWorld, Work, STEP};
+use super::{phantom::Phantom, work::SELF, GameWorld, Work, STEP};
 use crate::{
     body::center,
     catalog::{
@@ -19,6 +19,7 @@ use crate::{
     math::Vec2,
     night::{is_quiet, Shadow},
     sound::Sound,
+    terrain::WIDTH,
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -32,8 +33,10 @@ const COVER: (i32, i32) = (8, 6);
 const SHOWN: f64 = 8.0;
 /// На столько пикселей тень должна подойти, чтобы не считалась застрявшей.
 const PROGRESS: f64 = 8.0;
-/// Совету после налёта хватит грядки не дальше стольких клеток от метки.
+/// Совету после налёта хватит грядки ближе стольких клеток от дома хозяина.
 const GARDEN: i32 = 48;
+/// Панель не дальше стольких клеток от постройки хозяина — это его комната.
+const YARD: i32 = 18;
 const GNAWS: &str = "Тень грызёт постройку — прогони её!";
 const NOWHERE: Cell = Cell { x: -1, y: -1 };
 
@@ -635,10 +638,42 @@ impl GameWorld {
         }
     }
 
+    /// Где хозяин живёт: у метки базы. Сундук он не отметил, а в лагере стен нет — у первой панели рядом
+    /// с его постройкой (`HUD._guide_home`).
+    fn raid_home(&self) -> Cell {
+        let mark = self.base_mark();
+        let panels = self.cells.tiles().iter().enumerate();
+        let panels = panels.filter(|&(_, &tile)| tile == Tile::ROOM_PANEL.0);
+        let mut panels = panels.map(|(i, _)| Cell {
+            x: (i % WIDTH) as i32,
+            y: (i / WIDTH) as i32,
+        });
+        let beside = |a: Cell, b: Cell| (a.x - b.x).abs().max((a.y - b.y).abs()) <= YARD;
+        let is_built = |panel| beside(panel, mark) && away(panel, mark) < 2 * YARD;
+        if self.raid.mark.is_some() || panels.clone().any(is_built) {
+            return mark;
+        }
+        let own = (0..self.buildings.len()).filter(|&i| self.is_signed(i));
+        let own: Vec<_> = own.map(|i| self.buildings[i].cell).collect();
+        let home = panels.find(|&panel| own.iter().any(|&cell| beside(panel, cell)));
+        home.unwrap_or(mark)
+    }
+
+    /// У постройки записан хозяин, и это игрок.
+    fn is_signed(&self, i: usize) -> bool {
+        let building = &self.buildings[i];
+        let chest = building.chest.as_ref().and_then(|chest| chest.owner);
+        let is_signed = match &building.work {
+            Work::Statue(statue) => statue.mine(),
+            _ => building.kind == Kind::SkiRental && building.record.int("owner_uid", -1) == SELF,
+        };
+        chest == Some(SELF) || is_signed || self.is_mine(i)
+    }
+
     /// Что делать дальше: одно дело и одно на замену.
     fn raid_advice(&self) -> &'static str {
-        let mark = self.base_mark();
-        let is_bed = |kind, cell| kind == Kind::SporeBed && away(cell, mark) < GARDEN;
+        let home = self.raid_home();
+        let is_bed = |kind, cell| kind == Kind::SporeBed && away(cell, home) < GARDEN;
         match self.raid.harm {
             Some(Harm::Section) => "Дальше: дождись суток. Или закрой вторую дверь.",
             Some(Harm::Device) => "Дальше: чини камнем. Или поставь запасную горелку.",

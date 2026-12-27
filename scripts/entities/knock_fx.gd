@@ -106,12 +106,14 @@ static func busy() -> bool:
 	return playing() and not listening() and live.struck < live.score.size()
 
 
-## Снизу отвечают лампе в точке at (Knock.lamp_called): тот же позывной, но под самой лампой.
-static func below(at: Vector2, p_done: Callable = Callable()) -> void:
+## Снизу отвечают тому, кто позвал из точки at, — лампе (Knock.lamp_called) или котику на маяке в
+## конце кампании (main._knock_below): тот же позывной, но прямо под ним. Свет — на depth клеток
+## ниже земли.
+static func below(at: Vector2, p_done: Callable = Callable(), depth: int = UNDER) -> void:
 	var answer: Array = CALL.map(func(hit: Array) -> Array: return [ECHO_WAIT + float(hit[0]), BELOW, hit[2]])
 	var fx: KnockFx = play(answer, false, p_done)
 	fx._for_lamp = true
-	fx._pool_at = _floor_under(World.world_to_cell(at))
+	fx._pool_at = _floor_under(World.world_to_cell(at), depth)
 
 
 func _ready() -> void:
@@ -142,11 +144,11 @@ func _come_to(hero) -> void:
 
 
 ## Где под землёй толкнётся свет для того, кто в клетке at: под ближней твердью, хоть он на башне.
-static func _floor_under(at: Vector2i) -> Vector2:
+static func _floor_under(at: Vector2i, depth: int = UNDER) -> Vector2:
 	var deepest: int = at.y + AROUND.y
 	while at.y < deepest and not World.is_solid_cell(at + Vector2i(0, 1)):
 		at.y += 1
-	return World.cell_to_world(at + Vector2i(0, UNDER))
+	return World.cell_to_world(at + Vector2i(0, depth))
 
 
 ## Середины фонариков в клетках area, px мира: снятый фонарик не мигает.

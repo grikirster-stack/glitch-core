@@ -24,6 +24,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 /// Папки данных игры: нынешняя и та, из которой она переезжает (`DataMove.OLD_NAMES`).
@@ -248,6 +249,30 @@ pub(crate) fn name(path: &Path) -> String {
     slot.strip_prefix("s_").unwrap_or(slot).replace('_', " ")
 }
 
+fn unix(time: SystemTime) -> i64 {
+    let since = time.duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| since.as_secs() as i64)
+}
+
+/// Который час, секунды Unix.
+pub(crate) fn unix_now() -> i64 {
+    unix(SystemTime::now())
+}
+
+/// Когда записан файл (`Away.stamp_of`). Ноль — неизвестно.
+fn written(path: &Path) -> i64 {
+    let file = path.metadata().and_then(|file| file.modified());
+    file.map_or(0, unix)
+}
+
+/// Сколько секунд мир пролежал в файле. Ноль — неизвестно или часы перевели назад.
+pub(crate) fn waited(path: &Path) -> f64 {
+    match written(path) {
+        0 => 0.,
+        then => (unix_now() - then).max(0) as f64,
+    }
+}
+
 /// Открыть мир. Вместо ошибки — слова для экрана.
 pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static str> {
     open_checked(path, player, None)
@@ -271,25 +296,41 @@ pub(crate) fn open_checked(
     world.map_err(refusal)
 }
 
-/// Края, из которых улетел котолёт. Игра на Godot держит их рядом, в слотах `<слот>@<край>`.
-fn neighbours(path: &Path) -> Vec<(Biome, Vec<u8>)> {
+/// Край, из которого улетел котолёт: его файл и когда тот записан.
+struct Park {
+    land: Biome,
+    file: Vec<u8>,
+    written: i64,
+}
+
+/// Игра на Godot держит такие края рядом с миром, в слотах `<слот>@<край>`.
+fn neighbours(path: &Path) -> Vec<Park> {
     let files = slot(path).into_iter().flat_map(|slot| {
         Biome::ALL.into_iter().filter_map(move |land| {
-            let name = format!("save_{slot}@{}.sav", land.id());
-            Some((land, fs::read(path.with_file_name(name)).ok()?))
+            let path = path.with_file_name(format!("save_{slot}@{}.sav", land.id()));
+            Some(Park {
+                land,
+                file: fs::read(&path).ok()?,
+                written: written(&path),
+            })
         })
     });
     files.collect()
 }
 
-/// Мир и края, которые ждут котолёт обратно.
-fn with_parks(mut save: LegacySave, parks: Vec<(Biome, Vec<u8>)>) -> LegacySave {
-    if !parks.is_empty() {
-        let parks = parks.into_iter();
-        let parks = parks.map(|(land, file)| (land.id().into(), file.into()));
-        let parks = Variant::Dictionary(Dictionary(parks.collect()));
-        save.data.set("parks", parks);
+/// Мир и края, которые ждут котолёт обратно. Пока ждут, они растут, поэтому помним, с каких пор.
+fn with_parks(mut save: LegacySave, parks: Vec<Park>) -> LegacySave {
+    if parks.is_empty() {
+        return save;
     }
+    let times = parks.iter();
+    let times = times.map(|park| (park.land.id().into(), park.written.into()));
+    let times = Variant::Dictionary(Dictionary(times.collect()));
+    let files = parks.into_iter();
+    let files = files.map(|park| (park.land.id().into(), park.file.into()));
+    let files = Variant::Dictionary(Dictionary(files.collect()));
+    save.data.set("parks", files);
+    save.data.set("parked", times);
     save
 }
 
@@ -319,7 +360,14 @@ pub(crate) fn receive(
         Error::Foreign => "Это не файл мира",
         error => refusal(error),
     })?;
-    let mut save = with_parks(save, parks);
+    // Края из посылки приехали только что.
+    let written = unix_now();
+    let parks = parks.into_iter().map(|(land, file)| Park {
+        land,
+        file,
+        written,
+    });
+    let mut save = with_parks(save, parks.collect());
     let named = save.summary().title;
     let stem = Path::new(name).file_stem().unwrap_or_default();
     for title in [&title, &named, &*stem.to_string_lossy(), "Мир друга"] {

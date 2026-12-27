@@ -137,12 +137,18 @@ impl Bud {
         self.share.iter().filter(enough).count() as i32
     }
 
-    /// Шаг под лучом, `haste` — во сколько раз быстрее обычного. `true` — раскрылся.
-    fn shine(&mut self, haste: f64) -> bool {
-        let Some(parts) = (self.lit.count_ones() as usize).checked_sub(1) else {
+    /// Сколько секунд такого луча нужно ростку, чтобы раскрыться. `None` — темно.
+    fn needs(&self) -> Option<f64> {
+        let parts = (self.lit.count_ones() as usize).checked_sub(1)?;
+        Some(LIGHT_BUD_SECONDS[parts])
+    }
+
+    /// Прожить столько секунд под лучом, `haste` — во сколько раз быстрее обычного. `true` — раскрылся.
+    fn shine(&mut self, seconds: f64, haste: f64) -> bool {
+        let Some(needs) = self.needs() else {
             return false;
         };
-        let add = (STEP * haste / LIGHT_BUD_SECONDS[parts]).min(1.0 - self.grow);
+        let add = (seconds * haste / needs).min(1.0 - self.grow);
         let share = &mut self.share[usize::from(self.lit)];
         *share = (f64::from(*share) + add) as f32;
         self.grow += add;
@@ -176,22 +182,54 @@ impl GameWorld {
             return;
         }
         if bud.bloom == 0 {
-            // Первый цветок мира растёт вдвое быстрее.
-            let haste = if self.blooms > 0 {
-                1.0
-            } else {
-                LIGHT_BUD_FIRST_K
-            };
-            if bud.shine(haste) {
-                self.blooms += 1;
+            if self.shine_on(i, bud, STEP) {
                 self.hear_at(cell, Sound::Pickup, -8.0, 1.5);
             }
-            self.buildings[i].progress = bud.grow;
         } else if !bud.seen && tick(&mut bud.wait, GUEST_PERIOD) {
             let (x, y) = cell_of(self.hero.position);
             let away = (x - cell.x).abs().max((y - cell.y).abs());
             bud.seen = !bud.foreign && away <= LIGHT_BUD_SEEN_CELLS;
         }
+    }
+
+    /// Первый цветок мира растёт вдвое быстрее.
+    fn bud_haste(&self) -> f64 {
+        if self.blooms > 0 {
+            1.0
+        } else {
+            LIGHT_BUD_FIRST_K
+        }
+    }
+
+    /// Росток прожил столько секунд под нынешним лучом. `true` — раскрылся.
+    fn shine_on(&mut self, i: usize, bud: &mut Bud, seconds: f64) -> bool {
+        let is_open = bud.shine(seconds, self.bud_haste());
+        self.blooms += i64::from(is_open);
+        self.buildings[i].progress = bud.grow;
+        is_open
+    }
+
+    /// То же без хозяина: луч светил столько секунд подряд.
+    pub(in crate::world) fn grow_bud(&mut self, i: usize, seconds: f64) -> bool {
+        let mut work = core::mem::take(&mut self.buildings[i].work);
+        let is_open = match &mut work {
+            Work::Bud(bud) => self.shine_on(i, bud, seconds),
+            _ => false,
+        };
+        self.buildings[i].work = work;
+        if is_open {
+            self.relight(i);
+        }
+        is_open
+    }
+
+    /// Сколько секунд нынешнего луча осталось ростку до цветка. `None` — темно, или он уже раскрылся.
+    pub(in crate::world) fn bud_needs(&self, i: usize) -> Option<f64> {
+        let Work::Bud(bud) = &self.buildings[i].work else {
+            return None;
+        };
+        let needs = bud.needs().filter(|_| bud.bloom == 0)?;
+        Some((1.0 - bud.grow) * needs / self.bud_haste())
     }
 
     /// Сорвать лепестки раскрытого цветка, он снова станет бутоном. Росток расскажет о себе.

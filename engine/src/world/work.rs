@@ -17,6 +17,7 @@ mod market;
 mod needs;
 mod orders;
 mod pail;
+mod paper;
 mod path;
 mod rod;
 mod sample;
@@ -37,6 +38,8 @@ pub use market::{halves, stars, Ware, STARS};
 pub(super) use needs::{Lack, Need};
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
+pub use paper::Yield;
+pub(super) use paper::{Paper, TURN};
 pub use rod::{Cast, Rod, SPLASH};
 pub(super) use school::Feast;
 pub use stall::{Guest, Lane, Spot, Stall, Step, Trade, GUESTS};
@@ -49,7 +52,7 @@ use crate::{
     catalog::{
         balance::{
             WORKER_NIGHT_PAY, WORKER_PAY, WORKER_PAY_CHECK, WORKER_SKILL_PRICE, WORKER_SKILL_SPEED,
-            WORKER_STEP, WORKER_SWITCH_WAIT, WORK_CHEST_CELLS,
+            WORKER_STEP, WORKER_SWITCH_WAIT, WORK_CHEST_CELLS, WORK_SHORT_JOB,
         },
         Item, Machine as Kind,
     },
@@ -879,6 +882,16 @@ impl GameWorld {
         place.trip = trip;
         place.road = road;
         place.road.len().saturating_sub(1)
+    }
+
+    /// Сколько длится дело, которое при игроке идёт столько секунд. Без него смена короче, а наработать
+    /// котики должны не меньше.
+    fn long_job(&self, seconds: f64) -> f64 {
+        if self.on_paper {
+            WORK_SHORT_JOB
+        } else {
+            seconds
+        }
     }
 
     /// Ходка займёт столько секунд, у учёного — меньше.
