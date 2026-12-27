@@ -107,12 +107,11 @@ mod tests {
         let (wide, tall) = scene.shape.size;
         let mut pixels = vec![0; (wide * tall) as usize];
         scene.draw_aim(&mut Paper::new(&mut pixels, (wide, tall)));
-        let frame = pixels.iter().filter(|&&dot| dot == 0xffe3_b341).count();
-        assert_eq!(
-            frame,
-            4 * 13 + 4 * 11,
-            "от прицела осталась одна рамка в две точки"
-        );
+        let (left, top) = scene.corner();
+        let dot =
+            |x: i32, y: i32| pixels[((13 * 16 - top + y) * wide + 102 * 16 - left + x) as usize];
+        assert_eq!(dot(0, 0), 0xffe3_b341, "рамка прицела на месте");
+        assert_eq!(dot(4, 11), 0, "а полоса одна, в мире");
         scene.step(|_| false, Press::default());
         assert_eq!(count(&mut scene, bar), 0);
     }

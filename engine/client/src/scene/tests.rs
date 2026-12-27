@@ -108,10 +108,9 @@ fn dig_frame_and_denied_cross_follow_different_cells() {
     let (left, top) = scene.corner();
     let pixel = |x: i32, y: i32| pixels[(y * width + x) as usize];
     let (x, y) = (102 * SIZE - left, 13 * SIZE - top);
-    assert_eq!(pixel(x, y), 0);
-    assert_eq!(pixel(x + 1, y + 1), 0xffe3b341);
-    assert_eq!(pixel(x + 2, y + 2), 0xffe3b341);
-    assert_eq!(pixel(x + 3, y + 3), 0);
+    assert_eq!(pixel(x - 1, y - 1), 0);
+    assert_eq!(pixel(x, y), 0xffe3b341);
+    assert_eq!(pixel(x + 1, y + 1), 0);
     assert_eq!(pixel(x + 2 * SIZE + 8, y + 8), 0xff000000 | hud::DANGER);
 
     // Уводим мышь. Крест остаётся на камне, а четыре штриха следуют за мышью.

@@ -184,7 +184,6 @@ Rust позволяет явно управлять размещением и в
 | Печать букв и стирание лучами на световом экране | `machines/light_screen` | 631 |
 | Ящик просьб и поручение дня | `machines/request_box`, `world/daily_task` | 832 |
 | Двор у Большого дерева | `entities/yard_*`, `world/pond_practice` | 654 |
-| Реакции котика, луч копки и кирка-коготь в лапе | `core/cat_reactions`, `cat_static`, `cat_mood`, `player.gd` | 407 |
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |
 | **Остальное, М5** | | |

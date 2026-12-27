@@ -593,11 +593,10 @@ impl Scene {
             self.progress(canvas, (x, y - 1), paws.progress, 2);
         }
         if let Some(cell) = paws.aim {
-            // _draw_cross_layer: отступ в одну точку, толщина в две. Сколько раскопано, видно в
-            // самом мире, по полосе под лучом.
+            // В `_draw_cross_layer` рамка в две точки экрана, а в кадре это одна. Сколько раскопано,
+            // видно в самом мире, по полосе под лучом.
             let (x, y) = self.place_of(cell);
-            canvas.frame(x + 1, y + 1, SIZE - 2, HAZARD);
-            canvas.frame(x + 2, y + 2, SIZE - 4, HAZARD);
+            canvas.frame(x, y, SIZE, HAZARD);
         }
         self.draw_cross(canvas);
     }
