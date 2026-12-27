@@ -76,6 +76,13 @@ static func step(p, arc: int) -> Dictionary:
 	return {}
 
 
+## Котик у ядра, и дело за горелкой: зарядить, включить, повернуть. Топлива в ней на считаные секунды, поэтому
+## в это время карточка никуда больше не зовёт (Voyage.card).
+static func at_work(p, step: Dictionary) -> bool:
+	return step.has("at") and World.machines.get(World.world_to_cell(step["at"])) is Burner \
+			and _far(World.world_to_cell(p.global_position)) <= NEAR
+
+
 ## Чем горит или заряжена горелка (маска Beams; 0 — пустая).
 static func color_in(b: Burner) -> int:
 	if b.burn_left > 0.0 and b.color != 0:

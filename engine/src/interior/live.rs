@@ -19,7 +19,6 @@ use crate::{
 };
 use core::f64::consts::{FRAC_PI_2, PI, TAU};
 
-const SNOW: Rgba = c(0xF6FAFF);
 /// Лава и её искры.
 const LAVA: Rgba = c(0xFF7A2E);
 const EMBER: Rgba = c(0xFFD86E);
@@ -104,10 +103,8 @@ impl Home {
         if is_night {
             bar(canvas, 5.0, 4.0, 1.0, 1.0, STAR);
             bar(canvas, 17.0, 9.0, 1.0, 1.0, STAR);
-        } else if self.biome == Biome::Meadow {
-            bar(canvas, 3.0, 13.0, 8.0, 3.0, Rgba::WHITE);
         }
-        self.view(canvas, frame);
+        self.view(canvas, frame, is_night);
         let cross = self.look.bar.unwrap_or(OUT);
         bar(canvas, w * 0.5 - 1.0, 0.0, 2.0, h, cross);
         bar(canvas, 0.0, h * 0.5 - 1.0, w, 2.0, cross);
@@ -126,68 +123,70 @@ impl Home {
     }
 
     /// Что видно за стеклом в этом краю.
-    fn view(&self, canvas: &mut Canvas, frame: Rect) {
-        let time = self.time;
-        let [left, top, right, bottom] =
-            [frame.x, frame.y, frame.right(), frame.bottom()].map(f64::from);
-        let (wide, tall) = (f64::from(frame.w), f64::from(frame.h));
-        // Отсчёт — от левого нижнего угла стекла.
-        let spot = |x: f64, up: f64| Vec2::new(left + x, bottom - up);
+    fn view(&self, canvas: &mut Canvas, frame: Rect, night: bool) {
+        let left = f64::from(frame.x);
+        let top = f64::from(frame.y);
+        let bottom = f64::from(frame.bottom());
+        let tall = f64::from(frame.h);
+        // Полосы из rooms.txt в соседнем окне развёрнуты. Солнце одно на этаж.
+        let second = self
+            .room
+            .windows
+            .iter()
+            .any(|w| w.bottom() == frame.bottom() && w.x < frame.x);
+        if self.biome != Biome::Hell {
+            let at = (round(left), round(top));
+            if second {
+                if !night {
+                    canvas.bars(at, &[(3, 6, 8, 2, c(0xFFF6E7)), (5, 4, 4, 2, c(0xFFF6E7))]);
+                }
+            } else if night {
+                canvas.bars(at, &[(7, 3, 1, 3, c(0xFFF1BB)), (8, 5, 2, 1, c(0xFFF1BB))]);
+            } else {
+                canvas.bars(at, &[(5, 4, 4, 2, c(0xFFDB70)), (6, 3, 2, 4, c(0xFFF0A3))]);
+                if self.biome == Biome::Meadow {
+                    canvas.bars(
+                        at,
+                        &[(14, 7, 8, 2, Rgba::WHITE), (16, 5, 4, 2, Rgba::WHITE)],
+                    );
+                }
+            }
+        }
+        let base = (round(left), round(bottom));
+        for &(x, y, w, h, sun, dark) in &self.scenery {
+            let x = if second { frame.w as i32 - x - w } else { x };
+            let color = if night { dark } else { sun };
+            canvas.bars(base, &[(x, y, w, h, color)]);
+        }
         match self.biome {
             Biome::Snow => {
                 for k in (0..4).map(f64::from) {
-                    let fall = (time * 6.0 + k * 5.5) % tall;
-                    let y = round(top + fall);
-                    canvas.bar(left + 3.0 + k * 5.0, y.into(), 1.0, 1.0, Rgba::WHITE);
+                    let fall = (self.time * 6.0 + k * 5.5) % tall;
+                    let y = f64::from(round(top + fall));
+                    if y < bottom - 3.0 && (tall <= 22.0 || y >= top + 4.0) {
+                        canvas.bar(left + 3.0 + k * 5.0, y, 1.0, 1.0, Rgba::WHITE);
+                    }
                 }
-                canvas.bar(left, bottom - 3.0, wide, 3.0, SNOW);
-            }
-            Biome::Mountains => {
-                let peaks = [
-                    spot(0.0, 0.0),
-                    spot(8.0, 12.0),
-                    spot(14.0, 6.0),
-                    spot(19.0, 14.0),
-                    Vec2::new(right, bottom - 8.0),
-                    Vec2::new(right, bottom),
-                ];
-                canvas.polygon(&peaks, c(0x7E7C88));
-                canvas.bar(left + 18.0, bottom - 14.0, 2.0, 1.0, SNOW);
             }
             Biome::Hell => {
-                canvas.bar(left, bottom - 4.0, wide, 4.0, LAVA);
+                canvas.bars(
+                    base,
+                    &[
+                        (0, -4, 24, 4, LAVA),
+                        (0, -4, 24, 1, EMBER),
+                        (14, -2, 6, 1, EMBER),
+                        (3, -1, 4, 1, EMBER),
+                        (0, -3, 3, 3, c(0x59293B)),
+                        (21, -2, 3, 2, c(0x59293B)),
+                    ],
+                );
                 for k in (0..3).map(f64::from) {
-                    let up = (time * 9.0 + k * 6.0) % (tall - 4.0);
+                    let up = (self.time * 9.0 + k * 6.0) % (tall - 4.0);
                     let y = round(bottom - 4.0 - up);
                     canvas.bar(left + 4.0 + k * 7.0, y.into(), 1.0, 1.0, EMBER);
                 }
             }
-            Biome::Mushroom => {
-                canvas.bar(left + 4.0, bottom - 9.0, 2.0, 9.0, c(0xF4EBCF));
-                canvas.bar(left + 1.0, bottom - 12.0, 8.0, 3.0, c(0xE0483E));
-            }
-            Biome::Bones => {
-                // Столовая гора.
-                let mesa = [
-                    spot(0.0, 0.0),
-                    spot(4.0, 10.0),
-                    Vec2::new(right - 6.0, bottom - 10.0),
-                    Vec2::new(right - 2.0, bottom),
-                ];
-                canvas.polygon(&mesa, c(0xB07A4A));
-            }
-            Biome::Forest => {
-                for (x, tall) in [(5.0, 12.0), (17.0, 15.0)] {
-                    let spruce = [spot(x - 5.0, 0.0), spot(x, tall), spot(x + 5.0, 0.0)];
-                    canvas.polygon(&spruce, c(0x2F744C));
-                }
-            }
-            Biome::City => {
-                canvas.bar(left, bottom - 7.0, 9.0, 7.0, c(0x8E5A7A));
-                canvas.bar(left + 12.0, bottom - 10.0, 12.0, 10.0, c(0x5E8EC8));
-                canvas.bar(left + 15.0, bottom - 8.0, 2.0, 2.0, c(0xFFE9A0));
-            }
-            Biome::Meadow => {}
+            _ => {}
         }
     }
 

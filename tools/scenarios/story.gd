@@ -268,6 +268,10 @@ func _signal() -> void:
 	put_machine("RainbowCore", cell, 0)
 	for color in [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.M]:
 		Game.core_feed(color)
+	await wait(0.5)
+	var v: Voyage = Game.voyage
+	ok("котолёт стоит дома без груза — дуги зажжены для сигнала, и последней ночи нет", v.rocket != null and v.core_near
+			and not v.is_loaded() and not v.fueling and not Game.is_night(), "дуг %d, бак %.2f" % [v.arcs_have, v.fuel])
 	UI.hud.clear_notes()
 	var call: Dictionary = RollCall.call_card()
 	ok("дуги горят, все в сборе — карточка зовёт послать сигнал и послушать", call.get("text") == RollCall.CARD
