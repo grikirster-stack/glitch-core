@@ -1,0 +1,155 @@
+//! Дела, которые котик делает не кнопками, а в окнах: рюкзак, рецепты, склад, заказы, подарки. По сети
+//! они идут вместе с кнопками (ADR-041), поэтому и в одиночной игре окно меняет мир только через них.
+//!
+//! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
+
+use super::{Answer, GameWorld, NoCard, Notice, Slot, Unready};
+use crate::{
+    catalog::Item,
+    craft::Line,
+    skills::{Perk, Skill},
+    state::State,
+    terrain::Biome,
+    world::work::Deal,
+    worldgen::Cell,
+};
+use alloc::string::String;
+
+#[derive(Clone, Copy, Debug, PartialEq, State)]
+pub enum Command {
+    /// Взять в лапу вещь из ячейки быстрого ряда.
+    Select(usize),
+    /// Открыть рюкзак, а с клеткой — и сундук в ней.
+    OpenBag(Option<Cell>),
+    CloseBag,
+    /// Нажать на ячейку, `second` — правой кнопкой.
+    Click {
+        slot: Slot,
+        second: bool,
+    },
+    /// Отправить стопку в другую половину окна.
+    Quick(Slot),
+    EmptyChest,
+    FillChest,
+    SwitchLock,
+    MarkBase,
+    SortBag,
+    /// Бросить столько штук из лапы или прямо из ячейки.
+    ThrowHand(u32),
+    ThrowFrom(Slot, u32),
+    Craft(Line),
+    /// Склад и котолёт: куда летим, сложить груз (`sent` — отправить из своего сундука), докупить,
+    /// построить.
+    SetCourse(Biome),
+    StoreCargo {
+        sent: bool,
+    },
+    BuyCargo(Item),
+    BuildRocket,
+    /// Строка ящика заказа: какую вещь держать, больше её или меньше.
+    ChooseOrder {
+        chest: Cell,
+        row: usize,
+        item: Item,
+    },
+    StepOrder {
+        chest: Cell,
+        row: usize,
+        more: bool,
+    },
+    /// Что возит тележка или мастерит верстак в этой клетке.
+    ChooseSample {
+        place: Cell,
+        item: Item,
+    },
+    /// Погладить того, кто работает в этой клетке.
+    Greet(Cell),
+    Learn(Skill),
+    TakeGift(Perk),
+    /// Купить строку доски хозяйства.
+    Trade(Deal),
+    /// Загадать желание на упавшую звезду.
+    Wish,
+    /// Кнопка полёта в мастерской.
+    Fly(bool),
+}
+
+/// Чем дело кончилось. Слова подбирает клиент.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    /// Сказать нечего.
+    Done,
+    Notice(Option<Notice>),
+    /// Ответ склада. `None` — вышло без слов.
+    Store(Option<Answer>),
+    /// Готовые слова ящика заказа или рабочего места. Пусто — его уже нет.
+    Words(String),
+    Learnt(Result<(), Unready>),
+    /// Какой подарок уступил место новому.
+    Gift(Result<Option<Perk>, NoCard>),
+    Trade(Option<Result<String, String>>),
+    /// Загадал ли, взлетел ли.
+    Is(bool),
+}
+
+impl GameWorld {
+    /// Сделать дело сразу, не дожидаясь шага.
+    pub fn fulfil(&mut self, command: Command) -> Outcome {
+        match command {
+            Command::Select(slot) => {
+                if slot < self.bag.hotbar() {
+                    self.bag.selected = slot;
+                }
+                Outcome::Done
+            }
+            Command::OpenBag(chest) => {
+                self.open_bag(chest);
+                Outcome::Done
+            }
+            Command::CloseBag => {
+                self.close_bag();
+                Outcome::Done
+            }
+            Command::Click { slot, second } => Outcome::Notice(self.click(slot, second)),
+            Command::Quick(slot) => Outcome::Notice(self.quick(slot)),
+            Command::EmptyChest => Outcome::Notice(self.empty_chest()),
+            Command::FillChest => Outcome::Notice(self.fill_chest()),
+            Command::SwitchLock => Outcome::Notice(self.switch_lock()),
+            Command::MarkBase => Outcome::Notice(self.mark_base()),
+            Command::SortBag => Outcome::Notice(Some(self.sort_bag())),
+            Command::ThrowHand(count) => Outcome::Notice(self.throw_hand(count)),
+            Command::ThrowFrom(slot, count) => Outcome::Notice(self.throw_from(slot, count)),
+            Command::Craft(line) => Outcome::Notice(self.craft(line)),
+            Command::SetCourse(to) => Outcome::Store(Some(self.set_course(to))),
+            Command::StoreCargo { sent } => Outcome::Store(self.store_cargo(sent)),
+            Command::BuyCargo(item) => Outcome::Store(self.buy_cargo(item)),
+            Command::BuildRocket => Outcome::Store(self.build_rocket()),
+            Command::ChooseOrder { chest, row, item } => {
+                self.ask_place(chest, |world, i| world.choose_order(i, row, item))
+            }
+            Command::StepOrder { chest, row, more } => {
+                self.ask_place(chest, |world, i| world.step_order(i, row, more))
+            }
+            Command::ChooseSample { place, item } => {
+                self.ask_place(place, |world, i| world.choose_sample(i, item))
+            }
+            Command::Greet(place) => {
+                if let Some(i) = self.building_at(place) {
+                    self.greet(i);
+                }
+                Outcome::Done
+            }
+            Command::Learn(skill) => Outcome::Learnt(self.learn(skill)),
+            Command::TakeGift(perk) => Outcome::Gift(self.take_gift(perk)),
+            Command::Trade(deal) => Outcome::Trade(self.make_deal(deal)),
+            Command::Wish => Outcome::Is(self.wish()),
+            Command::Fly(on) => Outcome::Is(self.set_flying(on)),
+        }
+    }
+
+    /// Спросить постройку в клетке, если она ещё стоит.
+    fn ask_place(&mut self, at: Cell, ask: impl FnOnce(&mut Self, usize) -> String) -> Outcome {
+        let place = self.building_at(at);
+        Outcome::Words(place.map_or_else(String::new, |i| ask(self, i)))
+    }
+}

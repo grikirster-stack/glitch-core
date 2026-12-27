@@ -10,7 +10,10 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     canvas::Rect,
-    world::work::{Deal, Entry, Mark, Row, Stamp, Tone, STARS},
+    world::{
+        work::{Deal, Entry, Mark, Row, Stamp, Tone, STARS},
+        Command,
+    },
 };
 use std::ops::Range;
 
@@ -260,7 +263,15 @@ impl Scene {
             }
             return;
         };
-        let answer = self.world.make_deal(deal);
+        self.ask(Command::Trade(deal));
+    }
+
+    /// Доска ответила, вышла ли покупка. `None` — такой строки уже нет.
+    pub(in crate::scene) fn tell_trade(
+        &mut self,
+        deal: Deal,
+        answer: Option<Result<String, String>>,
+    ) {
         self.cues.append(&mut self.world.ear.cues);
         self.world.refresh_board();
         let Some(answer) = answer else {

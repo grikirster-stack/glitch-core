@@ -19,6 +19,7 @@ use crate::{
     inventory::{stow, transfer, CraftCheck, Moved, Stack},
     math::Vec2,
     sort::sort_custom,
+    state::State,
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
@@ -86,7 +87,7 @@ const PACKED: [(Item, i32); 3] = [
 const PLANS: [Item; 2] = [Item::COLLECTOR, Item::SPORE_BED];
 
 /// Ячейка окна.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Slot {
     Bag(usize),
     /// Ячейка открытого сундука.
