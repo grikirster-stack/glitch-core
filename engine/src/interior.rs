@@ -16,7 +16,7 @@ use crate::{
     pixels::{Grid, Image, Sheet},
     room::{Fixture, Room, Shop, Spot, Thing, STOREY},
     terrain::Biome,
-    world::{Clock, STEP},
+    world::{Clock, Errand, STEP},
     worldgen::house::{House, Kind},
 };
 use alloc::{rc::Rc, vec::Vec};
@@ -132,11 +132,14 @@ impl Home {
         }
     }
 
-    /// Начало координат холста — угол комнаты.
-    pub fn draw(&self, canvas: &mut Canvas, clock: &Clock, album: &Album) {
+    /// Начало координат холста — угол комнаты. `errand` — о чём сегодня просит город.
+    pub fn draw(&self, canvas: &mut Canvas, clock: &Clock, errand: Option<Errand>, album: &Album) {
         canvas.picture(&self.picture, self.corner, Rgba::WHITE);
         self.draw_live(canvas, clock);
         self.draw_cards(canvas, clock.day, album);
+        if let Some(errand) = errand {
+            self.draw_errand(canvas, errand, album);
+        }
     }
 }
 

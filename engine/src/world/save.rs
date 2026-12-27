@@ -182,6 +182,7 @@ impl GameWorld {
         file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
         file.set("light_blooms", self.blooms);
         self.rainbow.save(&mut file);
+        self.city.save(&mut file);
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
         file.set("farm", Household::save_all(&self.farms));

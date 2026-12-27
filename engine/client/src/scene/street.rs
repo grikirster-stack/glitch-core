@@ -70,8 +70,7 @@ impl Scene {
         Moment {
             time: self.world.clock.seconds,
             day: self.world.clock.time,
-            // Секретики придут вместе с профилем игрока.
-            has_secret: false,
+            has_secret: self.world.spire_shines(),
         }
     }
 

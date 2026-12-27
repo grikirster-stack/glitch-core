@@ -23,6 +23,8 @@ const DROP_TIME: f64 = 0.25;
 /// Уступ, на котором стоит герой.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Footing {
+    /// Номер дома.
+    pub house: usize,
     /// На сколько точек скат опускается за точку хода вправо. У ровного уступа — `None`.
     pub slope: Option<f64>,
     /// На скате снег: по нему едут санки и лыжи.
@@ -104,10 +106,11 @@ impl Catch {
     };
 }
 
-/// Уступ под серединой тела и его высота там.
+/// Уступ под серединой тела, его высота там и чей он.
 struct Hit<'a> {
     y: f64,
     ledge: &'a Ledge,
+    house: usize,
 }
 
 impl Hit<'_> {
@@ -121,6 +124,7 @@ impl Hit<'_> {
         let (from, to) = (line[part], line[part + 1]);
         let slope = (to.y() - from.y()) / (to.x() - from.x()).max(0.001);
         Footing {
+            house: self.house,
             slope: (!is_flat).then_some(slope),
             is_snowy: self.ledge.snowy && !is_flat,
             top: line.iter().map(|p| p.y()).fold(f64::INFINITY, f64::min),
@@ -137,18 +141,19 @@ fn height(ledge: &Ledge, x: f64) -> Option<f64> {
     is_above.then(|| ledge_height(line, x))
 }
 
-fn near(houses: &[Ledges], x: f64) -> impl Iterator<Item = &Ledge> {
+/// Уступы домов, под которыми или на которых стоит тело, вместе с номером дома.
+fn near(houses: &[Ledges], x: f64) -> impl Iterator<Item = (usize, &Ledge)> {
     let (left, right) = (x - REACH, x + REACH);
+    let houses = houses.iter().enumerate();
     let houses = houses
-        .iter()
-        .filter(move |house| right >= house.span.0.into() && left <= house.span.1.into());
-    houses.flat_map(|house| &house.list)
+        .filter(move |(_, house)| right >= house.span.0.into() && left <= house.span.1.into());
+    houses.flat_map(|(number, house)| house.list.iter().map(move |ledge| (number, ledge)))
 }
 
 /// Скат, по которому герой идёт дальше, а кончился — ровный уступ рядом (`World.ledge_along`).
 fn along(houses: &[Ledges], feet: f64, x: f64, step: f64) -> Option<Hit<'_>> {
     let mut best: Option<(bool, Hit)> = None;
-    for ledge in near(houses, x) {
+    for (house, ledge) in near(houses, x) {
         let Some(y) = height(ledge, x).filter(|y| (feet - step..=feet + step).contains(y)) else {
             continue;
         };
@@ -160,7 +165,7 @@ fn along(houses: &[Ledges], feet: f64, x: f64, step: f64) -> Option<Hit<'_>> {
             None => true,
         };
         if is_better {
-            best = Some((is_sloped, Hit { y, ledge }));
+            best = Some((is_sloped, Hit { y, ledge, house }));
         }
     }
     best.map(|(_, hit)| hit)
@@ -171,13 +176,13 @@ fn along(houses: &[Ledges], feet: f64, x: f64, step: f64) -> Option<Hit<'_>> {
 pub(crate) fn is_above(houses: &[Ledges], at: Vec2, reach: f64) -> bool {
     let (x, feet) = (at.x(), at.y() + SIZE.y() * 0.5);
     let is_near = |y: f64| y < feet - 1. && y >= feet - reach;
-    near(houses, x).any(|ledge| height(ledge, x).is_some_and(is_near))
+    near(houses, x).any(|(_, ledge)| height(ledge, x).is_some_and(is_near))
 }
 
 /// Ближайший по высоте уступ в столбце `x`, не дальше `reach` от ступней (`World.ledge_near`).
 pub(crate) fn nearest(houses: &[Ledges], x: f64, feet: f64, reach: f64) -> Option<f64> {
     let away = |y: &f64| (y - feet).abs();
-    let found = near(houses, x).filter_map(|ledge| height(ledge, x));
+    let found = near(houses, x).filter_map(|(_, ledge)| height(ledge, x));
     let found = found.filter(|y| away(y) <= reach);
     found.min_by(|a, b| away(a).total_cmp(&away(b)))
 }
@@ -201,7 +206,7 @@ fn crossed<'a>(houses: &'a [Ledges], fall: &Fall, catch: Catch, in_air: bool) ->
             .is_some_and(|at| height(ledge, at.x()).is_some_and(|y| y <= at.y()))
     };
     let mut best: Option<Hit> = None;
-    for ledge in near(houses, fall.x.1) {
+    for (house, ledge) in near(houses, fall.x.1) {
         let Some(y) = height(ledge, fall.x.1) else {
             continue;
         };
@@ -212,7 +217,7 @@ fn crossed<'a>(houses: &'a [Ledges], fall: &Fall, catch: Catch, in_air: bool) ->
         // До хода котик был на уступе или над ним: скат над головой не ловит.
         let was_below = fall.feet.0 > ledge_height(&ledge.line, fall.x.0) + GRIP + mantle;
         if !was_below && y >= catch.from - 1. && !left(ledge) {
-            best = Some(Hit { y, ledge });
+            best = Some(Hit { y, ledge, house });
         }
     }
     best

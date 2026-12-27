@@ -69,7 +69,7 @@ impl Ledges {
 }
 
 /// Верх стены: по верхней кромке карниза.
-const RISE: f64 = 3.;
+pub(crate) const RISE: f64 = 3.;
 
 /// Стоит на земле, заходит на стену. Ступеньки — такие же уступы.
 pub(super) struct Ladder {
