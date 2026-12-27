@@ -116,3 +116,51 @@ fn refusal_before_removing_the_old_chest_preserves_the_map_and_redo() {
         Machine::Chest
     );
 }
+
+#[test]
+fn an_empty_burrow_can_be_pasted_but_a_lodger_prevents_erasing_or_copying_it() {
+    use mur_glitch_core::{
+        catalog::Machine,
+        editor::stroke::History,
+        skills::Skills,
+        terrain::Biome,
+        world::{GameWorld, Player, Work, Worm},
+        worldgen::Cell,
+    };
+
+    let player = Player {
+        hotbar: 6,
+        skills: Skills(0),
+        auto_step: false,
+    };
+    let mut w = GameWorld::new_workshop(4242, Biome::Meadow, player, 1);
+    let at = Cell { x: 200, y: 12 };
+    let to = Cell { x: 210, ..at };
+    w.build(Machine::WormBurrow, at).unwrap();
+    let empty = w.capture_sketch([at.x, at.y, 1, 1]).unwrap();
+    let mut history = History::default();
+    assert_eq!(history.place_sketch(&mut w, &empty, to), Ok(1));
+    assert!(history.undo(&mut w));
+    assert!(history.redo(&mut w));
+    let i = w.building_at(to).unwrap();
+    let Work::Burrow(home) = &mut w.buildings[i].work else {
+        panic!()
+    };
+    home.worm = Some(Worm::new(4));
+    let before = w.save();
+    let full = w.capture_sketch([to.x, to.y, 1, 1]).unwrap();
+    // Не выбрасываем жильца при вставке и отмене. Запись старой
+    // норы с червём не должна создавать второй экземпляр питомца.
+    assert!(history.place_sketch(&mut w, &empty, to).is_err());
+    assert!(history.place_sketch(&mut w, &full, at).is_err());
+    assert!(!history.undo(&mut w));
+    assert_eq!(history.undo_len(), 1);
+    assert_eq!(history.redo_len(), 0);
+    assert!(before == w.save());
+    let Work::Burrow(home) = &mut w.buildings[i].work else {
+        panic!()
+    };
+    home.worm = None;
+    assert!(history.undo(&mut w));
+    assert!(w.building_at(to).is_none());
+}

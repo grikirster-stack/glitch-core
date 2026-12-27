@@ -126,6 +126,13 @@ impl History {
                 continue;
             }
             let kind = Machine::from_key(data.text("kind", "")).ok_or(UNREADY)?;
+            // Питомца нельзя снять при отмене. Старые альбомы Godot
+            // могут содержать и самого червя вместе с его грузом.
+            if kind == Machine::WormBurrow
+                && data.get("worm").and_then(Variant::as_dictionary).is_some()
+            {
+                return Err("В наброске есть нора с червём. Скопируй нору без жильца.");
+            }
             if !GameWorld::sketch_machine(kind) {
                 return Err(UNREADY);
             }
