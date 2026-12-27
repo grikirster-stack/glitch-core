@@ -3,7 +3,7 @@
 //! даёт взамен то, что в городе делают. Прочитать — у доски, сдать — у стола с печатью. Вечером того же
 //! дня над ратушей салют. А на карнизе её башни, куда можно только прилететь, спрятаны рыбки.
 
-use super::{clock::STEP, GameWorld};
+use super::{clock::STEP, work::Tone, GameWorld};
 use crate::{
     catalog::Item,
     godot::Variant,
@@ -14,7 +14,7 @@ use crate::{
     sound::Sound,
     worldgen::{house::Kind, Lot},
 };
-use alloc::{borrow::ToOwned, format, string::String};
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
 /// Поручение города на сегодня.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -154,6 +154,27 @@ impl GameWorld {
     pub(super) fn wanted(&self) -> Option<String> {
         let (item, count) = self.errand().filter(|errand| !errand.is_done)?.ask;
         Some(self.pack_words(item, count))
+    }
+
+    /// О поручениях в карточке мира: что просит город и сколько для него уже сделали.
+    pub(super) fn city_card(&self) -> Vec<(Tone, String)> {
+        if self.errand().is_none() {
+            return Vec::new();
+        }
+        let today = match self.wanted() {
+            Some(ask) => {
+                let words = format!("Поручение города: {ask} — к столу с печатью в ратуше");
+                (Tone::Gold, words)
+            }
+            None => (Tone::Works, "Поручение города выполнено".into()),
+        };
+        let count = self.city.count;
+        let rank = RANKS.iter().rfind(|(from, _)| *from <= count);
+        let done = rank.map(|(_, rank)| {
+            let words = format!("Поручений города выполнено: {count} — {rank}");
+            (Tone::Works, words)
+        });
+        [today].into_iter().chain(done).collect()
     }
 
     /// Листок с поручением на доске.
