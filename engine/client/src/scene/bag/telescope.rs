@@ -379,7 +379,8 @@ impl Scene {
             if let Some(host) = host.filter(|_| lookout.guide == Guide::Stargazer) {
                 draw_portrait(&mut lookout.portrait, host, lookout.time);
             }
-            let view = lookout.view(&self.world);
+            let mut view = lookout.view(&self.world);
+            view.is_calm = self.less_glitch;
             let sky = SKY[usize::from(!view.is_night)];
             lookout.sketch.clear();
             lookout.sketch.disk(lens.center, lens.radius, sky);

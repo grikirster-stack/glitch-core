@@ -58,6 +58,9 @@ const TICK: float = 0.5
 ## увидеть ответ. Замолчала она дольше чем на LAMP_GAP секунд — следующему зову ответят сразу.
 const LAMP_NEAR: int = 34
 const LAMP_GAP: float = 5.0
+## К телескопу (_meet_step) зовём под вечер: огоньки семёрки видно только ночью. За столько секунд до неё, чтобы
+## после минуты ожидания (FarmGoal.EARLY_WAIT) осталось время дойти.
+const MEET_SOON: float = 80.0
 const COLOR: Color = Color(1.0, 0.86, 0.55)
 const COLOR_CAT: Color = Color(1.0, 0.92, 0.75)
 
@@ -93,10 +96,12 @@ const SCOUT_SAVED: String = "Точка, точка, тире — так я ми
 # TRANSLATORS: сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
 const TOLD: String = "Кто стучит? Версий собрано: %d из %d."   # i18n: таблица
 const ALL_TOLD: String = "Шесть котиков — шесть ответов. А кто же прав?"   # i18n: таблица
-## Подзаголовок карточки «Сейчас»: дома — про стук, у воды — про лапу, а запела роща — про остальные голоса.
+## Подзаголовок карточки «Сейчас»: дома — про стук, у воды — про лапу, запела роща — про остальные голоса, а
+## запел котёнок — про новый мир.
 const TITLE: String = "Кто стучит?"   # i18n: таблица
 const PAW_TITLE: String = "Кто там, в озере?"   # i18n: таблица
 const VOICES_TITLE: String = "Голоса за озером"   # i18n: таблица
+const MEET_TITLE: String = "Точка сбора"   # i18n: таблица
 ## Плашка у колокольчика (HUD): что сделает E. Пока снизу отвечают, E не звонит — слушаем.
 const HINT_ANSWER: String = "[E] — ответить на стук"   # i18n: таблица
 const HINT_MORE: String = "[E] — стучи ещё, в любом ритме!"   # i18n: таблица
@@ -545,13 +550,13 @@ func _diary_step() -> Dictionary:
 ## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Ответить на стук →
 ## прочитать дневник → подарок → росток посажен → на него светит горелка → пока он растёт — спросить в
 ## Мурграде → раскрылся — лепесток к лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок
-## вырастил, и в любом краю, где есть озеро: двора и колокольчика там нет) → роща запела — к остальным именам.
-## {} — всё сделано.
+## вырастил, и в любом краю, где есть озеро: двора и колокольчика там нет) → роща запела — к остальным именам →
+## запел котёнок — под вечер к телескопу, в новый мир: остальное подождёт до утра. {} — всё сделано.
 ## tired — части, к которым звали уже сколько можно (FarmGoal): мимо них — к следующей.
 func step(p, tired: Array = []) -> Dictionary:
-	var ways: Array[Callable] = [_paw_step.bind(p)]
+	var ways: Array[Callable] = [_meet_step.bind(p), _paw_step.bind(p)]
 	if state >= St.CALLED and enabled() and World.yard_stands():
-		ways.push_front(_gift_step.bind(p))
+		ways.insert(1, _gift_step.bind(p))
 		match state:
 			St.CALLED:
 				ways.append(_answer_step)
@@ -610,6 +615,34 @@ func _names_step(p) -> Dictionary:
 		_names_from = today
 		return {}
 	return next
+
+
+## Котёнок спел, и дорога в новый мир открыта (RollCall.road_open): под вечер — к ближнему телескопу. Оставил там
+## семечко (MeetingPlace) — больше не зовём.
+func _meet_step(p) -> Dictionary:
+	if Game.seconds_to_night() > MEET_SOON or Game.star_song.gift != 0 or not RollCall.road_open() or RollCallFx.playing():
+		return {}
+	var scope: Array = _scope(p)
+	if scope.is_empty():
+		return {}
+	# TRANSLATORS: карточка «Сейчас»: вокруг нового мира в телескопе горят семь огоньков; {name} — имя рощи: «Лу-лу»
+	return _card(scope[1], IDs.I.LENS, scope[0], 130,
+			Tr.f("Коснись огоньков и лети к роще «{name}»", {"name": StarEchoSong.title(RollCall.song())}), MEET_TITLE)
+
+
+## Телескоп, до которого котику p ближе: [место, что сделать]. Он у Звёздочки, а пока котолёт на площадке, тот же
+## вид открывает карта в его кабине.
+static func _scope(p) -> Array:
+	var found: Array = []
+	var house: VillageHouse = World.house_of(Village.STARGAZER)
+	if house != null:
+		found.append([house.door_pos(), "Загляни в телескоп Звёздочки"])   # i18n: таблица
+	var rocket: Rocket = Game.voyage.rocket
+	if rocket != null and is_instance_valid(rocket) and Game.voyage.rocket_build >= 1.0:
+		found.append([rocket.door_pos(), "Открой карту в котолёте"])   # i18n: таблица
+	found.sort_custom(func(a: Array, b: Array) -> bool:
+		return p.global_position.distance_to(a[0]) < p.global_position.distance_to(b[0]))
+	return found[0] if not found.is_empty() else []
 
 
 ## Дорога лепестка к лапе: petal уже в рюкзаке — к озеру; сорвал, а рюкзак полон — лепестки лежат под лапами:
