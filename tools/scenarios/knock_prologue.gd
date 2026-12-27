@@ -16,7 +16,8 @@ extends ScenarioBase
 ##  * мимо зов не проходит: у игры никого — стук ждёт, пока вернутся; не ответил вечером — раз в день
 ##    зовёт карточка, и не больше FarmGoal.KNOCK_TIMES раз; живёт далеко от двора — свет толкается прямо
 ##    под ним и мигают его фонари, а ответил — дальше только у двора;
-##  * не ответил — три вечера словами, четвёртый только звон; вечером на звон отзываются снова;
+##  * не ответил — три вечера словами, четвёртый только звон, а вернулся в мир — ещё один вечер словами;
+##    вечером на звон отзываются снова;
 ##  * сохранение; файл до пролога и мусор в нём; где пролога нет — мастерская, карта из мастерской,
 ##    другой край, проверки;
 ##  * реплики не длиннее 140 знаков, влезают в ленту и не выдают, кто стучит.
@@ -656,6 +657,7 @@ func _three_evenings() -> void:
 		await _rung()
 	ok("не ответил — зовут три вечера, четвёртый колокольчик только звенит", rung == [true, true, true, true]
 			and words == [[true, false, true], [false, true, true], [false, true, true], [false, false, false]], str(words))
+	await _back_to_the_world()
 	_to_bell()
 	await wait(0.2)
 	await _press_e()
@@ -664,6 +666,24 @@ func _three_evenings() -> void:
 	await _rung()
 	ok("дневник уже прочитан — Пушок зовёт спросить в Мурграде, карточка вернулась к своему делу",
 			note_has("Спроси в Мурграде") and Game.knock.call_card(player).is_empty(), " | ".join(PackedStringArray(note_texts())))
+
+
+## Мир ребёнка от 26.12.2026: день двадцать шестой, все три вечера словами прошли без него. Вернулся — первый
+## вечер снова зовёт словами, второй уже только звенит; в файле при этом всё то же.
+func _back_to_the_world() -> void:
+	var file: Dictionary = Game.knock.save_state()
+	Game.knock.load_state(file)
+	var same: bool = Game.knock.save_state() == file and Game.knock.calls == Knock.CALLS
+	var words: Array = []
+	for evening in 2:
+		_next_day()
+		UI.hud.clear_notes()
+		_dusk()
+		var rung: bool = await wait_until(func() -> bool: return KnockFx.playing(), 3.0)
+		words.append([rung, note_has("Снизу опять стучат"), String(_card().get("text", "")) == "Ответь на стук"])
+		await _rung()
+	ok("вернулся в мир, где на стук не ответили, — первый вечер снова зовут словами, второй только звенит", same
+			and words == [[true, true, true], [true, false, false]] and Game.knock.calls == Knock.CALLS, str(words))
 
 
 # ---------------------------------------------------------------- ГДЕ ПРОЛОГА НЕТ
