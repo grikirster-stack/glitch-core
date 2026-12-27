@@ -561,7 +561,8 @@ impl Scene {
     /// Растение рядом с котиком, которому достанется клавиша E.
     fn pickable(&self) -> Option<usize> {
         let picks = self.target()?.deed == Deed::Pick;
-        self.world.plant_near().filter(|_| picks)
+        let aim = self.world.aim_cell(self.aimed());
+        self.world.plant_for(aim).filter(|_| picks)
     }
 
     /// Житель, с которым заговорит клавиша E.

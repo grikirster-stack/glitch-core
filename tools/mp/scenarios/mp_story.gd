@@ -222,23 +222,27 @@ func _morning() -> void:
 	await _written("morning")
 
 
-func _first_name() -> void:
-	var song: StarEchoSong = Game.star_song
-	_set_day(2, _dusk())
-	ok("хост: второй вечер — в озеро падает звёздочка", await wait_until(func() -> bool: return song.fallen, 4.0) and not song.awake)
-	_set_day(3, 0.3)
-	# Росток Ани раскрылся красным, лепестки рвёт она сама.
-	var anya: Player = hero_of(0)
-	anya.inv.remove_id(IDs.I.LIGHT_BUD, 1)
+## Росток котика who раскрылся красным, и лепестки он сорвал сам.
+func _blooms(who: Player) -> void:
+	who.inv.remove_id(IDs.I.LIGHT_BUD, 1)
 	var cell := Vector2i(World.beacon_cell.x + 40, 30)
 	for dx in 2:
 		World.set_tile(cell.x - dx, cell.y + 1, IDs.T.GRASS)
 	var bud: LightBud = put_machine("LightBud", cell, 0) as LightBud
 	if bud != null:
-		bud.stamp(anya)
+		bud.stamp(who)
 		bud.lit = Beams.R
 		bud.shine(LightBud.seconds_for(Beams.R))
-		bud.interact(anya)
+		bud.interact(who)
+
+
+func _first_name() -> void:
+	var song: StarEchoSong = Game.star_song
+	_set_day(2, _dusk())
+	ok("хост: второй вечер — в озеро падает звёздочка", await wait_until(func() -> bool: return song.fallen, 4.0) and not song.awake)
+	_set_day(3, 0.3)
+	var anya: Player = hero_of(0)
+	_blooms(anya)
 	ok("хост: её цветок раскрылся — из озера тянется лапа", await wait_until(func() -> bool:
 		return song.awake and Game.star_echo.bank != StarEcho.NO_BANK, 5.0)
 			and anya.inv.count_of(Herbarium.petal(Beams.R)) == Balance.LIGHT_BUD_PETALS)

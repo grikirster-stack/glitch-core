@@ -1,0 +1,74 @@
+//! Сеть «Мур-Глитч» (ADR-041). По ней ходят только кнопки и дела из окон, а мир каждый считает сам: ядро
+//! от одинакового ввода даёт одинаковый мир до бита.
+//!
+//! [`Host`] собирает ход из того, что прислали игроки, и рассылает его. [`Visit`] — друг в этом мире: шлёт
+//! свой ввод, получает ходы по порядку, а при входе — снимок. Обоих клиент видит через [`Link`]. Своих часов
+//! у сети нет: клиент зовёт её раз в шаг мира, 60 раз в секунду.
+
+#![forbid(unsafe_code)]
+
+extern crate alloc;
+
+mod code;
+mod cushion;
+pub mod ether;
+mod host;
+mod link;
+mod packet;
+mod pipe;
+mod search;
+mod squeeze;
+mod visit;
+mod wire;
+
+pub use host::Host;
+pub use link::{Link, Next};
+pub use packet::{About, Refusal};
+pub use search::{Found, Search};
+pub use visit::{End, Status, Visit};
+pub use wire::{own_address, Traffic, Udp, Wire};
+
+// `#[derive(State)]` ищет его в корне крейта.
+use mur_glitch_core::state;
+
+/// По этим портам ищут игру: на одном устройстве миров может быть несколько. У версии на Godot порты
+/// другие, и вместе они не мешаются.
+pub const PORT: u16 = 24662;
+pub const PORTS: u16 = 4;
+
+/// Сколько котиков помещается в открытый мир вместе с хозяином (`Balance.MP_MAX_PLAYERS`).
+pub const SEATS: usize = 4;
+
+/// Номер сборки: отпечаток ядра и сети. С другим номером миры разошлись бы, поэтому и не играем.
+pub const BUILD: u32 = match u32::from_str_radix(env!("MUR_BUILD"), 10) {
+    Ok(build) => build,
+    Err(_) => panic!("build.rs пишет число"),
+};
+
+/// Шагов мира в секунде.
+const SECOND: u32 = 60;
+/// Раз в столько ходов миры сверяются.
+const CHECK: u64 = 600;
+
+/// Виды сообщений от хозяина и от гостя.
+mod kind {
+    pub const TURN: u8 = 0;
+    pub const WORLD: u8 = 1;
+
+    pub const INPUT: u8 = 0;
+    pub const DEED: u8 = 1;
+    pub const DIGEST: u8 = 2;
+    pub const HELLO: u8 = 3;
+}
+
+/// Байты целиком, и ни одного лишнего.
+fn read<T: state::State>(mut bytes: &[u8]) -> Option<T> {
+    let value = T::read(&mut bytes)?;
+    bytes.is_empty().then_some(value)
+}
+
+fn write<T: state::State>(value: &T) -> Vec<u8> {
+    let mut out = Vec::new();
+    value.write(&mut out);
+    out
+}

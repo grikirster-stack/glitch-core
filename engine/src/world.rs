@@ -73,6 +73,7 @@ mod statue;
 mod terminal;
 mod threat;
 mod touch;
+mod turn;
 mod voice;
 mod volcano;
 mod voyage;
@@ -139,6 +140,7 @@ pub use star::Star;
 pub use statue::{Statue, StatueReply};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
+pub use turn::{Crossing, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,

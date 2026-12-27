@@ -25,8 +25,20 @@ use alloc::{string::String, vec::Vec};
 pub struct Tile(pub u8);
 
 /// Предмет. Номер из IDs.I лежит в рюкзаках, сундуках и сохранении.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, State)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Item(pub u16);
+
+impl State for Item {
+    fn write(&self, out: &mut Vec<u8>) {
+        self.0.write(out);
+    }
+
+    /// Байты приходят и по сети, а в каталоге ищут прямо по номеру.
+    fn read(input: &mut &[u8]) -> Option<Self> {
+        let item = u16::read(input)?;
+        (usize::from(item) < Self::COUNT).then_some(Self(item))
+    }
+}
 
 /// Цвет с точностью Color из Godot.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

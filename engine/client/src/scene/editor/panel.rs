@@ -7,7 +7,7 @@ use super::{
 };
 use crate::Button;
 use mur_glitch_core::{
-    editor::palette::{Brush, Palette, Tools},
+    editor::palette::{Brush, Palette, Tool, Tools},
     world::GameWorld,
     worldgen::Cell,
 };
@@ -19,7 +19,7 @@ const GOLD: u32 = 0xffdb72;
 pub(super) struct Panel {
     palette: Palette,
     pub(super) tools: Tools,
-    icons: icons::Icons,
+    pub(super) icons: icons::Icons,
     pub(super) open: bool,
     pub(super) sampling: bool,
     tab: usize,
@@ -92,11 +92,11 @@ impl Panel {
     }
 }
 
-struct Layout {
+pub(super) struct Layout {
     quick: Area,
     show: Area,
     pipette: Area,
-    plate: Area,
+    pub(super) plate: Area,
     side: i32,
     tab_side: i32,
     grid: i32,
@@ -106,7 +106,7 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(scene: &Scene) -> Self {
+    pub(super) fn new(scene: &Scene) -> Self {
         let panel = &scene.editor.as_ref().unwrap().panel;
         let [left, _, right, bottom] = scene.shape.insets;
         let (w, h) = scene.shape.size;
@@ -205,6 +205,7 @@ impl Scene {
             b'B' => self.editor_command(Command::Brush),
             b'X' => self.editor_command(Command::Eraser),
             b'H' => self.editor_command(Command::Hand),
+            b'G' => self.editor_command(Command::Frame),
             b'P' => {
                 panel.cancel();
                 panel.open = !panel.open;
@@ -230,6 +231,7 @@ impl Scene {
         let layout = Layout::new(self);
         layout.on_row(pt)
             || self.toolbar_hit(pt).is_some()
+            || self.area_button(pt).is_some()
             || self.editor.as_ref().unwrap().panel.open && inside(layout.plate, pt)
             || inside(self.map_area(), pt)
             || self.editor_bar().iter().any(|&(r, _)| inside(r, pt))
@@ -356,6 +358,22 @@ impl Scene {
         let layout = Layout::new(self);
         let editor = self.editor.as_mut().unwrap();
         let panel = &mut editor.panel;
+        if !panel.open {
+            let frame = panel.tools.tool() == Tool::Area;
+            match button {
+                Button::RightStick => {
+                    self.editor_command(if frame {
+                        Command::Brush
+                    } else {
+                        Command::Frame
+                    });
+                    return true;
+                }
+                Button::X if frame && editor.area.ready() => return self.area_key(0x0d),
+                Button::B if frame => return self.area_key(0x1b),
+                _ => (),
+            }
+        }
         // До геймпада палитру могли прокрутить пальцем или мышью.
         let visible = layout.visible(panel);
         if !visible.contains(&panel.focus) {
@@ -434,6 +452,43 @@ impl Scene {
         p.palette.name(&self.world.catalog, brush)
     }
 
+    /// Указатель работника, как в MapEditor._draw. На свободной клетке
+    /// картинка бледнее, а подпись есть только у рабочего места.
+    pub(super) fn draw_worker_brush(
+        &self,
+        canvas: &mut Canvas,
+        [x, y, w, h]: Area,
+        word: &str,
+        color: u32,
+    ) {
+        use mur_glitch_core::canvas::Rect;
+        let worker = &self.editor.as_ref().unwrap().panel.icons.worker;
+        let from = Rect::new(0., 0., worker.width as f32, worker.height as f32);
+        let to = Rect::new(x as f32, y as f32, w as f32, h as f32);
+        let alpha = if word.is_empty() { 77 } else { 128 };
+        canvas.picture(worker, to, from, [255, 255, 255, alpha], (0, 0));
+        if word.is_empty() {
+            return;
+        }
+        let [left, top, right, bottom] = self.shape.insets;
+        let width = text::width(word, 1);
+        let max_x = self.shape.size.0 - right - width - 4;
+        let tx = x.clamp(left + 3, max_x.max(left + 3));
+        // Над корзиной уже есть работник и его имя. Сначала пробуем
+        // показать действие под клеткой, у быстрого ряда переносим наверх.
+        let below = y + h + 3;
+        let ceiling = top + 1;
+        let floor = (self.quick_top() - 23).min(self.shape.size.1 - bottom - 12);
+        let ty = if below <= floor {
+            below
+        } else {
+            y - 15 - 2 * h
+        };
+        let ty = ty.clamp(ceiling, floor.max(ceiling));
+        canvas.panel(tx - 3, ty, width + 6, 12, hud::PLATE);
+        canvas.label(tx, ty + 2, 1, word, color);
+    }
+
     pub(super) fn draw_start_flag(&self, canvas: &mut Canvas, area @ [x, y, w, h]: Area) {
         const START: u32 = 0xffd14d;
         if x + w < 0 || y + h < 0 || x >= self.shape.size.0 || y >= self.shape.size.1 + 14 {
@@ -469,6 +524,8 @@ impl Scene {
         };
         let take = if keys {
             "Q Пипетка"
+        } else if on_pad && p.tools.tool() == Tool::Area && editor.area.ready() {
+            "X Залить"
         } else if on_pad {
             "X Пипетка"
         } else {
@@ -542,19 +599,31 @@ impl Scene {
             "Коснись блока на карте"
         } else if on_pad && p.open {
             "Крестовина  Выбор   LB/RB  Раздел   B  Назад"
+        } else if p.tools.tool() == Tool::Area {
+            match self.device {
+                Device::Gamepad if editor.area.ready() => "X  Залить   B  Снять   RS  Кисть",
+                Device::Gamepad => "RT  Выделить   LT  Очистить   RS  Кисть",
+                Device::Keys if editor.area.ready() => "Enter  Залить   Del  Очистить   Esc  Снять",
+                Device::Keys => "ЛКМ  Выделить   ПКМ  Очистить",
+                Device::Touch => "Протяни рамку по карте",
+            }
         } else if on_pad {
-            "RT  Кисть   LT  Ластик   Вверх  Отмена"
+            "RT  Кисть   LT  Ластик   RS  Рамка   Вверх  Отмена"
         } else if keys {
             "WASD  Вид   Ctrl Z  Отмена   F5  Запись"
         } else {
             "Два пальца  Масштаб"
         };
-        let details = format!(
-            "{} {}x{}  ",
-            p.tools.tool().name(),
-            p.tools.size(),
-            p.tools.size()
-        );
+        let details = if p.tools.tool() == Tool::Area {
+            "Рамка  ".to_string()
+        } else {
+            format!(
+                "{} {}x{}  ",
+                p.tools.tool().name(),
+                p.tools.size(),
+                p.tools.size()
+            )
+        };
         let end = format!("   {:.2}x   {hint}", editor.camera.zoom());
         let wide = self.shape.size.0 - self.shape.insets[0] - self.shape.insets[2] - 32;
         let room = wide - text::width(&details, 1) - text::width(&end, 1);

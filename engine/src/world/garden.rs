@@ -3,9 +3,11 @@
 
 use super::{
     plant::{self, Plant, Stage},
+    touch::BOX,
     Denial, GameWorld, STEP,
 };
 use crate::{
+    body::center,
     catalog::{
         balance::{CREATIVE_CHOP, SQUIRREL_GIFT, SQUIRREL_REST},
         Item,
@@ -111,7 +113,31 @@ impl GameWorld {
         here.min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 
-    /// Растение, до которого котик дотянется клавишей E: ближайшее.
+    /// Растение, которому достанется клавиша E (`Player.plant_for_e`): сначала то, с которого есть
+    /// что взять, из таких — то, на которое показывает `aim`, и только потом ближнее к лапе.
+    pub fn plant_for(&self, aim: Cell) -> Option<usize> {
+        let shown = (aim.x >= 0).then(|| center((aim.x, aim.y)));
+        let cone = self.offers_cone();
+        let rank = |(number, plant): (usize, &Plant)| {
+            let trunk = plant.root.offset(0.0, -10.0);
+            let away = trunk.distance_to(self.hero.position);
+            if !plant.alive || away >= PICK_REACH {
+                return None;
+            }
+            let pointed = shown.filter(|&at| {
+                let spot = at - plant.root;
+                BOX.contains(spot.x, spot.y)
+            });
+            let empty = plant.fruit == 0 && !(cone && self.has_squirrel(number));
+            let away = pointed.map_or(away, |at| trunk.distance_to(at));
+            Some((number, (empty, pointed.is_none()), away))
+        };
+        let ranked = self.plants.iter().enumerate().filter_map(rank);
+        let best = ranked.min_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)));
+        best.map(|(number, ..)| number)
+    }
+
+    /// Ближайшее к котику растение, до которого дотянется лапа.
     pub fn plant_near(&self) -> Option<usize> {
         let alive = self.plants.iter().enumerate();
         let alive = alive.filter(|(_, plant)| plant.alive);
@@ -353,9 +379,17 @@ impl GameWorld {
     /// То же для мира, который сажает сам: до соседа не меньше трёх клеток на любой высоте
     /// (`World.plant_denial`).
     pub(super) fn check_meadow(&self, kind: PlantKind, cell: Cell) -> Result<(), Barren> {
+        self.check_grove(kind, cell, 0)
+    }
+
+    /// При заливке высокая роща не мешает посадке на другом ярусе.
+    pub(crate) fn check_grove(&self, kind: PlantKind, cell: Cell, tier: i32) -> Result<(), Barren> {
         self.check_soil(kind, cell, 3)?;
         let mut alive = self.plants.iter().filter(|plant| plant.alive);
-        if alive.any(|plant| (plant.stands().0 - cell.x).abs() < 3) {
+        if alive.any(|plant| {
+            let (x, y) = plant.stands();
+            (x - cell.x).abs() < 3 && (tier <= 0 || (y - cell.y - 1).abs() < tier)
+        }) {
             return Err(Barren::Close);
         }
         self.check_fountain(cell)

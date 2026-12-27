@@ -17,7 +17,7 @@ use mur_glitch_core::{
 pub(super) struct Icons {
     tiles: Vec<Image>,
     start: Image,
-    worker: Image,
+    pub(super) worker: Image,
     book: Image,
     sketches: Vec<(i64, Image)>,
 }

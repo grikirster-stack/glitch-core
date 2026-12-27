@@ -91,7 +91,6 @@ func _poll() -> void:
 	if Tech.next_letter_page() < 0 and not Game.knock.diary_goes_on():
 		return
 	for c in World.terminals:
-		# У клиента прочитанный терминал остаётся в списке до снимка — верим клетке.
 		if World.get_tile_v(c) == IDs.T.TERMINAL:
 			cells.append(c)
 
@@ -224,15 +223,34 @@ static func hop(t: float) -> float:
 	return 0.0
 
 
-## Конверт 13×9 px, низ посередине — в точке at: бумага, клапан уголком и красная печать.
+## Конверт, левый верхний угол бумаги (0, 0): [рамка, цвет] по порядку — край, бумага 13×9, клапан уголком, печать.
+static func _envelope() -> Array:
+	var out: Array = [[Rect2i(-1, -1, 15, 11), C_EDGE], [Rect2i(0, 0, 13, 9), C_PAPER]]
+	for k in 5:
+		out.append([Rect2i(k, k, 1, 1), C_FOLD])
+		out.append([Rect2i(12 - k, k, 1, 1), C_FOLD])
+	out.append([Rect2i(5, 4, 3, 3), C_SEAL])
+	return out
+
+
+## Конверт низом посередине в точке at.
 func _draw_envelope(at: Vector2) -> void:
 	var o: Vector2 = (at - Vector2(6.0, 9.0)).floor()
-	draw_rect(Rect2(o - Vector2.ONE, Vector2(15.0, 11.0)), C_EDGE)
-	draw_rect(Rect2(o, Vector2(13.0, 9.0)), C_PAPER)
-	for k in 5:
-		draw_rect(Rect2(o + Vector2(float(k), float(k)), Vector2(1.0, 1.0)), C_FOLD)
-		draw_rect(Rect2(o + Vector2(12.0 - float(k), float(k)), Vector2(1.0, 1.0)), C_FOLD)
-	draw_rect(Rect2(o + Vector2(5.0, 4.0), Vector2(3.0, 3.0)), C_SEAL)
+	for part in _envelope():
+		draw_rect(Rect2(o + Vector2(part[0].position), Vector2(part[0].size)), part[1])
+
+
+static var _picture: ImageTexture = null
+
+
+## Тот же конверт картинкой 16×16 — для карточки «Сейчас» и стрелки к нему (HUD.ICON_LETTER).
+static func picture() -> ImageTexture:
+	if _picture == null:
+		var img: Image = Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+		for part in _envelope():
+			img.fill_rect(Rect2i(part[0].position + Vector2i(1, 3), part[0].size), part[1])
+		_picture = ImageTexture.create_from_image(img)
+	return _picture
 
 
 ## Листок с кусочком письма — поверх HUD: буквы мира на телефоне мелкие, а письмо — то, ради чего летели.

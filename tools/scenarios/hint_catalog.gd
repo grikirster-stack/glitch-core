@@ -99,7 +99,7 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				out.append(m.logic_hint())
 		"LightBud":
 			# Ждёт луч (с процентами и без), растёт под каждым цветом с самым широким числом,
-			# раскрылся каждым цветом.
+			# раскрылся каждым цветом, помят налётом.
 			var bud: LightBud = m as LightBud
 			bud.grow = 0.99
 			out.append(bud.logic_hint())
@@ -111,6 +111,9 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				bud.bloom = c
 				out.append(bud.logic_hint())
 			bud.bloom = LightBud.RAINBOW
+			out.append(bud.logic_hint())
+			bud.bloom = 0
+			bud.raid_stopped = true
 			out.append(bud.logic_hint())
 		"FlowerLamp":
 			# Пуст и светит каждым цветом, радужным тоже.
@@ -131,6 +134,8 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 					for sun in [false, true]:
 						for paw in [false, true]:
 							out.append(Ember.hint_for(int(c), coal, sun, paw))
+			m.raid_stopped = true
+			out.append(m.logic_hint())
 		"Dispenser":
 			out.append(Dispenser.hint_for(true, false, IDs.I.NONE))
 			out.append(Dispenser.hint_for(true, false, IDs.I.NONE, true))

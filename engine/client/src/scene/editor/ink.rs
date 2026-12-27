@@ -9,15 +9,15 @@ use mur_glitch_core::{
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
     sparks::Sparks,
-    world::{GameWorld, Reply},
+    world::{GameWorld, Omen, Reply},
     worldgen::Cell,
 };
 
-const TOUCH_WAIT: u8 = 3;
+pub(super) const TOUCH_WAIT: u8 = 3;
 const PINCH_UNDO: u8 = 18;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Source {
+pub(super) enum Source {
     Pointer(i32),
     Trigger(usize),
 }
@@ -75,10 +75,11 @@ pub(super) struct Stroke {
 impl Editor {
     pub(super) fn end_stroke(&mut self, world: &GameWorld) {
         self.stroke = None;
+        self.area.cancel_drag();
         self.dirty |= self.history.finish(world);
     }
 
-    fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
+    pub(super) fn fragments(&mut self, world: &GameWorld, sparks: &mut Sparks) {
         for (cell, kind) in self.history.take_fragments() {
             sparks.wreck(world, cell, kind);
         }
@@ -195,7 +196,22 @@ impl Scene {
             return;
         }
         let e = self.editor.as_mut().unwrap();
-        if let Some(message) = e.ink_at(&mut self.world, at, &mut self.sparks) {
+        let worker = click && e.panel.tools.brush() == Some(Brush::Worker);
+        let painted = e.history.painted;
+        let (omens, cues) = (self.world.omens.len(), self.world.ear.cues.len());
+        let message = e.ink_at(&mut self.world, at, &mut self.sparks);
+        if worker && e.history.painted != painted {
+            // Следующий шаг мира очистит события. Показываем только новые,
+            // а сохранить место надо и без шага истории.
+            e.dirty = true;
+            for omen in &self.world.omens[omens..] {
+                if let Omen::Puff { at } = *omen {
+                    self.sparks.cloud(at);
+                }
+            }
+            self.cues.extend(self.world.ear.cues.drain(cues..));
+        }
+        if let Some(message) = message {
             self.say(message);
         }
     }
@@ -205,7 +221,13 @@ impl Scene {
         e.end_stroke(&self.world);
         e.panel.cancel();
         let tools = &mut e.panel.tools;
+        if tools.tool() != Tool::Area
+            || matches!(cmd, Command::Brush | Command::Eraser | Command::Hand)
+        {
+            e.area = Default::default();
+        }
         match cmd {
+            Command::Frame => tools.set_tool(Tool::Area as i64),
             Command::Brush => tools.set_tool(Tool::Brush as i64),
             Command::Eraser => tools.set_tool(Tool::Eraser as i64),
             Command::Hand => tools.set_tool(Tool::Hand as i64),
@@ -241,6 +263,7 @@ impl Scene {
     pub(crate) fn cancel_editor_stroke(&mut self) {
         if let Some(editor) = &mut self.editor {
             editor.stroke = None;
+            editor.area.cancel_drag();
             editor.history.cancel(&mut self.world);
         }
     }
@@ -267,6 +290,19 @@ impl Scene {
             }
             return;
         }
+        if tool == Tool::Area {
+            if e.area.dragging() {
+                return;
+            }
+            e.fingers.push((id, at));
+            e.begin_area(
+                Source::Pointer(id),
+                at,
+                id == SECOND,
+                self.device == Device::Touch,
+            );
+            return;
+        }
         if !matches!(tool, Tool::Brush | Tool::Eraser) {
             self.say("Выбери кисть, ластик или руку.");
             return;
@@ -291,12 +327,28 @@ impl Scene {
     pub(crate) fn editor_trigger(&mut self, side: usize, down: bool) {
         let e = self.editor.as_mut().unwrap();
         if !down {
+            let at = e.camera.size() * 0.5;
+            if e.area.dragging() {
+                self.finish_area(Source::Trigger(side), at);
+                return;
+            }
             if e.stroke.is_some_and(|s| s.source == Source::Trigger(side)) {
                 e.end_stroke(&self.world);
             }
             return;
         }
         if e.panel.open || e.stroke.is_some() || !e.fingers.is_empty() {
+            return;
+        }
+        if e.panel.tools.tool() == Tool::Area {
+            if !e.area.dragging() {
+                e.begin_area(
+                    Source::Trigger(side),
+                    e.camera.size() * 0.5,
+                    side == 0,
+                    false,
+                );
+            }
             return;
         }
         if side != 0 || e.panel.tools.tool() != Tool::Eraser {
@@ -376,13 +428,14 @@ impl Scene {
             return;
         }
         let erase = e.stroke.map_or(tools.tool() == Tool::Eraser, |s| s.erase);
+        let worker = !erase && tools.brush() == Some(Brush::Worker);
         let flag = !erase && tools.brush() == Some(Brush::Start);
         let seed = tools.brush().and_then(Brush::seed_kind);
         let building = !erase && machine(&self.world, tools.brush());
         let row = e.stroke.and_then(|s| s.row).filter(|_| building);
         let (x, y) = e.camera.cell_at(at);
         let cell @ Cell { x, y } = row.map_or(Cell { x, y }, |row| row.end);
-        let half = if flag || building || !erase && seed.is_some() {
+        let half = if worker || flag || building || !erase && seed.is_some() {
             0
         } else {
             (tools.size() / 2) as i32
@@ -391,7 +444,9 @@ impl Scene {
         let (right, bottom) = to(x + half + 1, y + half + 1);
         // Пока ведут ряд, золотая рамка показывает последнюю клетку.
         // Её занятость относится только к следующему нажатию.
+        let word = worker.then(|| self.world.worker_click_word(cell));
         let edge = if erase
+            || word == Some("")
             || flag && !self.world.start_fits(cell)
             || building && row.is_none() && !self.world.editor_machine_fits(cell)
             || seed.is_some_and(|kind| {
@@ -401,6 +456,9 @@ impl Scene {
         } else {
             0xffdb72
         };
+        if let Some(word) = word {
+            self.draw_worker_brush(canvas, [left, top, right - left, bottom - top], word, edge);
+        }
         canvas.border(
             left - 1,
             top - 1,

@@ -12843,6 +12843,10 @@ msgid "[E] — цвет: %s · ПКМ — повернуть · %s"
 msgstr "[E] — color: %s · clic derecho — girar · %s"
 
 #: scripts/machines/ember.gd
+msgid "Огонёк помят: почини камнем или хламом"
+msgstr "Brasa abollada: arréglala con piedra o chatarra"
+
+#: scripts/machines/ember.gd
 msgid "Огонёк: %s луч"
 msgstr "Brasa: rayo %s"
 
@@ -13183,6 +13187,10 @@ msgid "Росток помят после налёта. Почини камне�
 msgstr "El brote quedó pisoteado en la incursión. Arréglalo con piedra o chatarra."
 
 #: scripts/machines/light_bud.gd
+msgid "Росток помят: почини камнем или хламом"
+msgstr "Brote pisoteado: arréglalo con piedra o chatarra"
+
+#: scripts/machines/light_bud.gd
 msgid "Росток растёт {beam}: {pct} %"
 msgstr "El brote crece {beam}: {pct} %"
 
@@ -13253,6 +13261,10 @@ msgstr "bajo un rayo magenta"
 #: scripts/machines/light_bud.gd
 msgid "под синим лучом"
 msgstr "bajo un rayo azul"
+
+#: scripts/machines/light_bud.gd
+msgid "помят налётом: почини камнем"
+msgstr "pisoteado en la incursión: arréglalo con piedra"
 
 #: scripts/machines/light_bud.gd
 msgid "пурпурный"
@@ -18785,6 +18797,7 @@ msgstr "Espacio — saltar fuera"
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
 #: scripts/world/knock.gd
+#: scripts/world/letter_goal.gd
 msgid "Прочитай терминал"
 msgstr "Lee un terminal"
 
@@ -20616,8 +20629,8 @@ msgid "Это отправляют почтовой ракетой: заказ �
 msgstr "Envíalo con el cohete del correo: el pedido del mundo aparecerá en su tablón."
 
 #: scripts/ui/journal_panel.gd
-msgid "Этот кусочек — в терминале края «%s»."
-msgstr "Este trozo está en un terminal de «%s»."
+msgid "Этот кусочек — в терминале края «%s»: у лагеря или в старой мастерской под землёй."
+msgstr "Este trozo está en un terminal de «%s»: junto al campamento o en un viejo taller bajo tierra."
 
 #: scripts/ui/journal_panel.gd
 msgid "Яблоко отложено. Забери за %d колоска без ремонта."
@@ -27417,6 +27430,10 @@ msgid "Поставь горелку у ростка"
 msgstr "Pon el quemador junto al brote"
 
 #: scripts/world/knock.gd
+msgid "Почини росток света"
+msgstr "Arregla el brote de luz"
+
+#: scripts/world/knock.gd
 msgid "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!"
 msgstr "Vuelven a llamar desde abajo: dos cortos y uno largo. ¡Responde: toca la campanita del Gran Árbol!"
 
@@ -27491,6 +27508,20 @@ msgstr "¡No he sido yo, de verdad! Alguien llama desde abajo. ¡Contéstale con
 #: scripts/world/knock.gd
 msgid "новое за рощей: {what}"
 msgstr "nuevo tras la arboleda: {what}"
+
+#: scripts/world/letter_goal.gd
+msgid "Найди кусочек письма"
+msgstr "Busca un trozo de la carta"
+
+#. карточкой, в одну плашку: лучше не длиннее 58 знаков
+#: scripts/world/letter_goal.gd
+msgid "Письмо Первой семёрки · над терминалом — конверт"
+msgstr "Carta de los Primeros Siete · hay un sobre encima"
+
+#. то же, но терминал под землёй, в старой мастерской; {n} — сколько клеток вглубь
+#: scripts/world/letter_goal.gd
+msgid "Старая мастерская под землёй, глубина {n} · ищи конверт"
+msgstr "Viejo taller bajo tierra, profundidad {n} · busca el sobre"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."

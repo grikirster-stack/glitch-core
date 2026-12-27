@@ -1,5 +1,6 @@
 //! Мазки и старт на карте (MapEditor, ADR-011). История принадлежит
 //! одному сеансу редактирования мира и в сохранение не попадает.
+pub mod area;
 mod blast;
 mod furniture;
 mod geometry;
@@ -146,6 +147,15 @@ impl History {
                 }
             } else {
                 match (tools.brush(), seed) {
+                    (Some(Brush::Worker), _) => {
+                        // Наём и отпуск сразу меняют хозяйство, без шага истории.
+                        if fresh {
+                            match world.paint_worker(c) {
+                                Ok(()) => self.painted += 1,
+                                Err(why) => self.active.deny(why),
+                            }
+                        }
+                    }
                     (Some(Brush::Start), _) => {
                         if fresh {
                             if !world.start_fits(c) {

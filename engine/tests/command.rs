@@ -162,6 +162,77 @@ fn a_command_to_a_missing_place_does_nothing() {
     assert_eq!(world.digest(), before);
 }
 
+/// По сети команду пришлёт кто угодно, и числа в ней могут быть любые (ADR-041).
+#[test]
+fn no_command_breaks_the_world() {
+    const MACHINES: [Machine; 9] = [
+        Machine::Cart,
+        Machine::Bench,
+        Machine::Neuron,
+        Machine::Screen,
+        Machine::RequestBox,
+        Machine::Storage,
+        Machine::Cauldron,
+        Machine::Counter,
+        Machine::Guard,
+    ];
+    let mut world = yard();
+    let mut spots = vec![at(1), at(3)];
+    for (i, machine) in MACHINES.into_iter().enumerate() {
+        let spot = at(5 + 2 * i as i32);
+        world.hero.teleport(center((spot.x - 1, spot.y)));
+        if world.build(machine, spot).is_ok() {
+            spots.push(spot);
+        }
+    }
+    assert!(spots.len() > 6);
+    world.hero.teleport(center((HOME + 6, FLOOR - 1)));
+    world.purse.fish = Some(1_000_000);
+
+    let mut dice = 9_u32;
+    let mut roll = |sides: u32| {
+        dice = dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (dice >> 16) % sides
+    };
+    let mut done = [0; 256];
+    for step in 0..30_000 {
+        let mut bytes = vec![roll(40) as u8];
+        while bytes.len() < 40 {
+            let spot = spots[roll(spots.len() as u32) as usize];
+            match roll(12) {
+                0..=4 => bytes.push(roll(4) as u8),
+                5 => bytes.push(roll(256) as u8),
+                6 => bytes.extend(u64::from(roll(50)).to_le_bytes()),
+                7 => bytes.extend(i32::MIN.to_le_bytes()),
+                8 => bytes.extend(u64::MAX.to_le_bytes()),
+                _ => {
+                    bytes.extend(spot.x.to_le_bytes());
+                    bytes.extend(spot.y.to_le_bytes());
+                }
+            }
+        }
+        if let Some(command) = Command::read(&mut &bytes[..]) {
+            done[usize::from(bytes[0])] += 1;
+            world.fulfil(command);
+        }
+        if step % 20 == 0 {
+            // Прицел доезжает целым числом четвертей точки, и число тоже может быть любым.
+            const FAR: f64 = i32::MAX as f64 / 4.;
+            let mut far = || [0., 20., -30., FAR, -FAR][roll(5) as usize];
+            let mut input = Input::default();
+            input.hands.at = world.hero.position.offset(far(), far());
+            let mut on = || roll(3) == 0;
+            (input.hands.dig, input.hands.place) = (on(), on());
+            (input.touch, input.take, input.pulse) = (on(), on(), on());
+            world.play(input);
+        }
+    }
+    let known = done.iter().take_while(|&&count| count > 0).count();
+    assert!(known >= 26 && done.iter().sum::<i32>() > 10_000, "{done:?}");
+    let again = GameWorld::from_snapshot(&world.snapshot()).unwrap();
+    assert_eq!(again.digest(), world.digest());
+}
+
 #[test]
 fn commands_travel_as_bytes() {
     let sent = [

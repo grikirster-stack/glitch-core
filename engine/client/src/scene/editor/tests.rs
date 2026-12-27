@@ -3,8 +3,10 @@ use crate::{scene::tests::terrace, Action, App, Device, Screen};
 use mur_glitch_core::{body::TILE, catalog::Tile, terrain, world::Pace};
 use std::path::PathBuf;
 
+mod area;
 mod autosave;
 mod furniture;
+mod worker;
 
 fn toggle(app: &mut App) {
     app.key(Action::Editor, true);

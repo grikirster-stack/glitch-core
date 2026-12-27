@@ -60,6 +60,19 @@ impl GameWorld {
         who
     }
 
+    /// С чем котик, чей ход, пришёл бы сюда снова.
+    pub fn guest(&self) -> Guest {
+        Guest {
+            uid: self.uid,
+            player: self.player(),
+            purse: self.purse.clone(),
+            book: self.book,
+            album: self.album,
+            sower: self.sower.clone(),
+            look: self.statue_look,
+        }
+    }
+
     fn step_in(&mut self, known: Option<Variant>) {
         match known {
             Some(entry) => {
