@@ -263,7 +263,18 @@ def test(adb):
     walk = touch((moved["walk_x"], moved["walk_y"]))
     check("view_x" not in walk and walk["x"] > view["x"] + 30,
           "Котик не вышел на прогулку возле центра вида")
-    check(pad("pulse")["view_x"] == moved["view_x"], "Потерян вид после прогулки")
+    restored = pad("pulse")
+    check(restored["view_x"] == moved["view_x"], "Потерян вид после прогулки")
+    selected = touch((restored["slot_x"], restored["slot_y"]))
+    check(selected["quick"] == 1 and selected["tile"] == 2, "Не выбрана земля")
+    opened = touch((selected["palette_x"], selected["palette_y"]))
+    check(opened["palette"] == 1, "Не открылась палитра")
+    ore = touch((opened["ore_x"], opened["ore_y"]))
+    check(ore["tab"] == 1, "Не открылись руды")
+    coal = touch((ore["brush_x"], ore["brush_y"]))
+    check(coal["quick"] == 4 and coal["tile"] == 11 and coal["palette"] == 0,
+          "Не выбрана ячейка угля или палитра осталась открыта")
+    check(coal["view_x"] == moved["view_x"], "При выборе кисти сдвинулась карта")
     time.sleep(1)
 
 

@@ -13,6 +13,9 @@ name: Релиз
 #                             (их гоняет ci.yml) и без релиза. Только когда PR трогает
 #                             экспорт — чтобы не тормозить каждый PR скачиванием шаблонов.
 #
+# Готовый APK проходит путь игрока на эмуляторе Android (job phone); сломан путь — релиза нет.
+# Написано «Подвёл эмулятор» — «Re-run failed jobs». Не поднимается вовсе — skip_phone=true.
+#
 # Версия: последний тег vX.Y.Z (нет тегов → v0.1.0); auto = minor, если у PR с прошлого
 # тега (или у закрытых ими issue) есть метка gameplay/enhancement, иначе patch — см.
 # tools/release/plan.py. Версия прописывается в project.godot и export_presets.cfg
@@ -55,6 +58,10 @@ on:
         description: "Сборки для магазинов через пробел: getapps rustore gplay (пусто — не собирать)"
         type: string
         default: ""
+      skip_phone:
+        description: "Без проверки на телефоне: эмулятор не поднимается"
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
     paths:
@@ -63,6 +70,12 @@ on:
       - .github/workflows/release.yml
       - tools/release/**
       - assets/NotificationSchedulerPlugin/**
+      # Лёгкий старт (ADR-040): автотесты открывают игру только на компьютере.
+      - scripts/core/late.gd
+      - scripts/core/start_tree.gd
+      - scripts/autoload/*_light.gd
+      - scripts/autoload/asleep.gd
+      - scripts/autoload/quick_start.gd
 
 # Настоящие релизы идут строго по одному (версия считается от последнего тега).
 # Проверки PR и dry run — в своей группе на ветку, их можно отменять.
@@ -572,11 +585,88 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Готовый APK на эмуляторе Android (ADR-040, § 5): обновили игру поверх прежнего релиза, нажали
+  # «Продолжить», свернули и вернулись, закрыли и открыли, потом — самый первый запуск.
+  phone:
+    name: Телефон (эмулятор Android)
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.skip_phone }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: glitch-core-${{ env.TAG }}
+          path: new
+
+      - name: Прежний релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*-android.apk' --dir previous
+
+      - name: Эмулятор Android
+        run: |
+          set -euo pipefail
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "$image" > /dev/null
+          # Новые версии avdmanager и emulator выбирают разные каталоги по умолчанию.
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n phone -k "$image" --device pixel_5
+          if [[ ! -f "$ANDROID_AVD_HOME/phone.ini" ]]; then
+            config=$(find "$HOME" "$RUNNER_TEMP" -name phone.ini -print -quit)
+            test -n "$config"
+            export ANDROID_AVD_HOME="$(dirname "$config")"
+          fi
+          {
+            echo "ANDROID_USER_HOME=$ANDROID_USER_HOME"
+            echo "ANDROID_EMULATOR_HOME=$ANDROID_EMULATOR_HOME"
+            echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME"
+          } >> "$GITHUB_ENV"
+          sudo chown "$USER" /dev/kvm
+          adb start-server
+
+      - name: Путь игрока
+        run: |
+          set -euo pipefail
+          # Сборку с разовым ключом телефон поверх прежнего релиза не поставит.
+          key=()
+          if grep -q '^signing=debug' new/signing.txt; then key=(--debug-key); fi
+          python3 -B tools/release/check_android_start.py "new/glitch-core-$TAG-android.apk" \
+            --previous previous/*-android.apk --save tools/fixtures/saves/v0.93.4.sav --out phone "${key[@]}"
+
+      # Снимки экрана и журнал — и удачной проверки: видно, что увидит игрок.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone
+          path: phone
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true   # «Re-run failed jobs» кладёт снимки под тем же именем
+
   release:
     name: Тег и GitHub Release
-    needs: [plan, tests, build]
-    # Только настоящий релиз и только если тесты на этом коммите прошли.
-    if: ${{ !cancelled() && needs.plan.outputs.publish == 'true' && needs.tests.result == 'success' && needs.build.result == 'success' }}
+    needs: [plan, tests, build, phone]
+    # Только настоящий релиз и только если на этом коммите прошли тесты и телефон.
+    if: ${{ !cancelled() && needs.plan.outputs.publish == 'true' && needs.tests.result == 'success' && needs.build.result == 'success' && (needs.phone.result == 'success' || inputs.skip_phone) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

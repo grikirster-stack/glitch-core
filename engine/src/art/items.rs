@@ -45,7 +45,7 @@ pub fn icon(atlas: &Atlas, catalog: &Catalog, item: Item) -> Option<Picture> {
 }
 
 /// Блок такой же, как в мире, с кромкой. У стекла она есть всегда.
-fn block(atlas: &Atlas, tile: u8) -> Picture {
+pub fn block(atlas: &Atlas, tile: u8) -> Picture {
     let mask = match (tile, kind(tile)) {
         (id::GARLAND, _) => 15,
         (id::SAND | id::GRASS, _) | (_, Kind::Topped) => TOP,

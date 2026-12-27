@@ -7,11 +7,16 @@ use mur_glitch_core::{
     terrain,
 };
 
+mod icons;
+mod panel;
+use panel::Panel;
+
 #[cfg(test)]
 mod tests;
 
 pub(super) struct Editor {
     camera: Camera,
+    panel: Panel,
     fingers: Vec<(i32, Vec2)>,
     drag: Option<Drag>,
 }
@@ -26,6 +31,7 @@ impl Editor {
     }
 
     pub(super) fn release_all(&mut self) {
+        self.panel.cancel();
         self.fingers.clear();
         self.drag = None;
         self.camera.end_pinch();
@@ -68,6 +74,7 @@ impl Scene {
     pub fn store_view(&mut self) {
         if let Some(editor) = &self.editor {
             self.world.save_editor_camera(&editor.camera);
+            editor.panel.save(&mut self.world);
         }
     }
 
@@ -90,6 +97,7 @@ impl Scene {
         self.shake = 0.;
         if let Some(editor) = self.editor.take() {
             self.world.save_editor_camera(&editor.camera);
+            editor.panel.save(&mut self.world);
             self.world.walk_from_editor(editor.camera.center());
             self.camera = self.aim();
         } else {
@@ -101,6 +109,7 @@ impl Scene {
             };
             self.editor = Some(Editor {
                 camera,
+                panel: Panel::new(self),
                 fingers: Vec::with_capacity(2),
                 drag: None,
             });
@@ -123,7 +132,7 @@ impl Scene {
             STEP,
             Vec2::new(right.into(), down.into()),
             fast,
-            busy || held(Action::Control),
+            busy || held(Action::Control) || self.device == Device::Gamepad && editor.panel.open,
         );
         self.world.step_editing(editor.camera.center());
         self.cues.append(&mut self.world.ear.cues);
@@ -155,23 +164,38 @@ impl Scene {
     }
 
     pub fn drag_editor(&mut self, id: i32, at: (i32, i32)) {
+        if self.drag_panel(id, at) {
+            return;
+        }
         if let Some(editor) = &mut self.editor {
             editor.move_to(id, screen(at));
         }
     }
 
-    pub fn lift_editor(&mut self, id: i32) {
+    pub fn lift_editor(&mut self, id: i32, at: (i32, i32)) {
+        self.drag_panel(id, at);
+        self.lift_panel(id);
+        let mut sample = None;
         if let Some(editor) = &mut self.editor {
             if editor.fingers.iter().any(|f| f.0 == id) {
+                if id == MIDDLE || editor.panel.sampling {
+                    sample = editor.drag.and_then(|drag| drag.released_at(screen(at)));
+                }
                 // Оставшийся после щипка палец ждёт нового касания.
                 editor.release_all();
             }
+        }
+        if let Some(point) = sample {
+            self.sample_brush(point);
         }
     }
 
     /// Панель и миникарта забирают нажатие до отпускания. Середина карты
     /// в экранных координатах соответствует середине мира.
     pub fn press_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
+        if self.press_panel(id, point) {
+            return None;
+        }
         if id != MIDDLE && id != SECOND {
             for (area, action) in self.editor_bar() {
                 if inside(area, point) {
@@ -305,18 +329,7 @@ impl Scene {
         let (dx, width) = bounds(origin.x(), size.x(), terrain::WIDTH, w);
         let (dy, height) = bounds(origin.y(), size.y(), terrain::HEIGHT, h);
         canvas.border(x + dx, y + dy, width, height, 0xffdb72);
-        let hint = match self.device {
-            Device::Keys => "WASD  Движение    Shift  Быстрее    Колесо  Масштаб    F5  Запись",
-            Device::Touch => "Двигай карту пальцем, двумя меняй масштаб",
-            Device::Gamepad => "Стик  Движение    LB / RB  Масштаб",
-        };
-        let line = format!("Обзор  {:.2}x    {}", camera.zoom(), hint);
-        let width = text::width(&line, 1);
-        let x = (self.shape.size.0 - width) / 2;
-        let y = self.shape.size.1 - self.shape.insets[3] - 20;
-        canvas.panel(x - 6, y - 4, width + 12, 15, hud::PLATE);
-        canvas.label(x, y, 1, &line, hud::LINE);
-        self.draw_notes(canvas);
+        self.draw_palette(canvas);
     }
 }
 
