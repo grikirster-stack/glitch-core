@@ -46,6 +46,7 @@ mod quests;
 mod rainbow;
 mod refit;
 mod registry;
+mod rental;
 mod roof;
 pub mod save;
 mod shops;
@@ -95,6 +96,7 @@ pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
+pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
@@ -283,6 +285,8 @@ pub struct GameWorld {
     /// Что помнит табло курорта и какие рекорды поставлены на последнем шаге.
     pub records: Records,
     pub bests: Vec<Best>,
+    /// Сроки выданного снаряжения и правила проката.
+    rentals: rental::Rentals,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Отличает новую постройку от снятой на прогулке в той же клетке.
@@ -559,6 +563,7 @@ impl GameWorld {
         }
         let hero = rest.get("player").unwrap_or(&Variant::Nil);
         world.gifts = Gifts::read(hero);
+        world.rentals = rental::Rentals::read(hero);
         world.traits = Traits {
             auto_step: player.auto_step,
             ..Traits::of(player.skills, world.gifts.worn)
@@ -698,6 +703,7 @@ impl GameWorld {
             lift: None,
             records: Records::default(),
             bests: Vec::new(),
+            rentals: rental::Rentals::default(),
             voyage: Voyage::new(land.biome),
             diary: Diary::default(),
             focus: Focus::default(),

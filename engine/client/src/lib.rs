@@ -146,6 +146,8 @@ pub struct App {
     /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
     profile: Profile,
+    rental_limit: Option<i32>,
+    rental_minutes: i32,
     voice: Voice,
     /// Остаток в игре и на навыки. На рукотворной карте это разные кошельки.
     fish: (Option<i64>, Option<i64>),
@@ -214,6 +216,8 @@ impl App {
             marks: atlas::marks::Card::Hidden,
             workshop: None,
             profile: worlds::profile(&worlds, None),
+            rental_limit: None,
+            rental_minutes: mur_glitch_core::catalog::balance::RENT_MINUTES,
             worlds,
             saves: None,
             own: Vec::new(),
@@ -251,6 +255,15 @@ impl App {
             saves: Some(folder),
             ..self
         }
+    }
+
+    /// Правила на один запуск. Без флагов число домиков берём из профиля.
+    pub fn with_rentals(mut self, limit: Option<i32>, minutes: Option<i32>) -> Self {
+        self.rental_limit = limit;
+        if let Some(value) = minutes {
+            self.rental_minutes = value;
+        }
+        self
     }
 
     /// Играть на этом устройстве, а не на том, что обычно для этой системы.
@@ -531,6 +544,10 @@ impl App {
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
         self.leaving = false;
         world.sower = worlds::sower(&self.profile);
+        world.set_rental_rules(
+            self.rental_limit.unwrap_or(self.profile.rentals),
+            self.rental_minutes,
+        );
         (world.book, world.album) = (self.profile.book, self.profile.album);
         self.voice.set_level(self.profile.sound);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
