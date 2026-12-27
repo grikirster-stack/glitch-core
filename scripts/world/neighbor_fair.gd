@@ -401,8 +401,15 @@ func _tell_lead(id: int) -> void:
 	if first_run() != First.NONE:   # раунд решит первый итог, а не сегодняшняя книга
 		return
 	_led[id] = true
+	var theirs: int = _yards[int(y["target"])]["history"].back()
+	var ours: int = points(y["cash"], y["focus"])
+	if ours == theirs:   # «впереди» при равных очках без причины читается как ошибка
+		# TRANSLATORS: у тебя и у соперника за смену поровну, по {n} очков; {why} — что решило спор: «пруд побеждает прилавок»
+		_notify(id, Tr.pack("Вражда · ты впереди! Очков поровну, по {n}, но {why}. Удержи до рассвета.",
+				{"n": ours, "why": Tr.word(BEATS[y["focus"]])}))
+		return
 	_notify(id, Tr.pack("Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета.",
-			[_rival_name(int(y["target"])), _yards[int(y["target"])]["history"].back(), points(y["cash"], y["focus"])]))
+			[_rival_name(int(y["target"])), theirs, ours]))
 
 
 ## Старт, возврат и изменение места в ящике могут изменить совет без новых очков.
@@ -1207,6 +1214,11 @@ static func compare(ours: int, theirs: int, focus: int, rival: int) -> int:
 	return 1 if (focus + 1) % 3 == rival else -1
 
 
+## Чем решён спор при равных очках (compare) — по делу победителя: пруд, прилавок, почта.
+# i18n: таблица
+const BEATS: Array[String] = ["пруд побеждает прилавок", "прилавок побеждает почту", "почта побеждает пруд"]
+
+
 func _round(y: Dictionary) -> void:
 	var other: Dictionary = _yards[y["target"]]
 	var ours: int = y["history"].back()
@@ -1235,9 +1247,10 @@ func _round(y: Dictionary) -> void:
 	if int(y["rounds"]) < WINDOW and maxi(y["wins"], y["losses"]) < 2:
 		if _catching:   # одна строка за все пропущенные смены (catch_up)
 			return
-		_round_note(y, ours, theirs)
+		var lane: int = 3 if ours != theirs or result == 0 else int((y if result > 0 else other)["last_focus"])
+		_round_note(y, ours, theirs, lane)
 		if human:
-			_round_note(other, theirs, ours)
+			_round_note(other, theirs, ours, lane)
 		return
 	var diff: int = int(y["wins"]) - int(y["losses"])
 	var by_sum: bool = diff == 0 and by_sum_wins(y) != 0
@@ -1266,7 +1279,13 @@ static func by_sum_wins(y: Dictionary) -> int:
 	return signi(int(total[0]) - int(total[1]))
 
 
-func _round_note(y: Dictionary, ours: int, theirs: int) -> void:
+## lane — дело, которое взяло раунд при равных очках (BEATS); 3 — решили очки или ничья.
+func _round_note(y: Dictionary, ours: int, theirs: int, lane: int) -> void:
+	if lane < 3:
+		# TRANSLATORS: раунд вражды: очки поровну, и решило дело; {why} — «пруд побеждает прилавок»
+		_notify(y["id"], Tr.pack("Вражда · очки {ours}–{theirs}, но {why} · победы {wins}–{losses}. Выбери дело на завтра в журнале.",
+				{"ours": ours, "theirs": theirs, "why": Tr.word(BEATS[lane]), "wins": y["wins"], "losses": y["losses"]}))
+		return
 	_notify(y["id"], Tr.pack("Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале.",
 			[ours, theirs, y["wins"], y["losses"]]))
 
