@@ -712,6 +712,8 @@ impl Scene {
             // Мячик катится, и буква едет над ним.
             let at = self.world.balls.list[ball].position.rounded();
             (at.x as i32 - SIZE / 2 - left, at.y as i32 - 24 - top)
+        } else if let Some((at, up)) = self.over_guest() {
+            (at.x as i32 - SIZE / 2 - left, at.y as i32 - up - top)
         } else if let Some(npc) = self.companion() {
             // Над головой у жителя имя и метка, буква встаёт под лапками.
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
@@ -734,7 +736,10 @@ impl Scene {
         let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
-        if !matches!(deed, Deed::Talk | Deed::Neighbour | Deed::Ball) {
+        if !matches!(
+            deed,
+            Deed::Talk | Deed::Neighbour | Deed::Ball | Deed::Treat
+        ) {
             let y = cell.y - i32::from(deed == Deed::Pick);
             let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
             if deed == Deed::Open && !self.has_window() {
