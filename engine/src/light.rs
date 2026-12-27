@@ -3,6 +3,7 @@
 //! и темноту на экране рисует клиент.
 
 use crate::catalog::{Catalog, Tile};
+use crate::state::State;
 use crate::terrain::{HEIGHT, WIDTH};
 use crate::worldgen::Cell;
 use alloc::vec::Vec;
@@ -21,7 +22,7 @@ const VENT: (f64, f64) = (26., 0.35);
 const TERMINAL: (f64, f64) = (40., 0.4);
 
 /// Источник света, положение и радиус в пикселях мира.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Light {
     pub x: f32,
     pub y: f32,
@@ -30,20 +31,21 @@ pub struct Light {
 }
 
 /// Ручка источника, по ней машина гасит свой свет.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct LightId {
     number: u32,
     /// None — источник дальнобойный.
     chunk: Option<usize>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, State)]
 enum Owner {
     Cell { index: usize, tile: u8 },
     Fixed,
     Machine(u32),
 }
 
+#[derive(State)]
 struct Source {
     light: Light,
     owner: Owner,
@@ -70,6 +72,7 @@ impl Source {
     }
 }
 
+#[derive(State)]
 pub struct Lights {
     /// Сила света клеток по номеру IDs.T.
     glow: [f32; 256],

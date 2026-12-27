@@ -15,6 +15,7 @@ use crate::{
     inventory::Stack,
     math::floor,
     sound::Sound,
+    state::State,
     world::{
         building::is_fair_neighbor,
         fish::{bite_time, stock, worker_trip, Water},
@@ -50,7 +51,7 @@ const FEED: [Item; 5] = [
 const LOW: u8 = 5;
 
 /// Заброс героя.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub enum Cast {
     /// Леска смотана.
     #[default]
@@ -61,7 +62,7 @@ pub enum Cast {
     Bites(f64),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Rod {
     pub cast: Cast,
     /// Где поплавок, в клетках от удочки. Ноль — воды рядом нет.

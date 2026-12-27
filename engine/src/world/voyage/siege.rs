@@ -10,6 +10,7 @@ use crate::{
     night::Shadow,
     rng::Rng,
     sound::Sound,
+    state::State,
     terrain::{HEIGHT, WIDTH},
     world::{clock::STEP, ARCS},
     worldgen::Cell,
@@ -82,7 +83,7 @@ pub(super) const RANKS: [Rank; 4] = {
 };
 
 /// Часть отряда, которая придёт, когда бак дойдёт до этой доли.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 struct Wave {
     at: f64,
     ninjas: u32,
@@ -90,14 +91,14 @@ struct Wave {
 }
 
 /// Враг у котолёта и его номер.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Foe {
     Ninja(u32),
     Shade(i64),
 }
 
 /// Заправка и всё, что ей мешает.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub struct Siege {
     /// Бак наполняется, и стоит ли он сейчас.
     pub fuels: bool,

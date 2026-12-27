@@ -1,4 +1,5 @@
 // Выгружено из игры: tools/catalog_reference.gd -- --write. Руками не править.
+use crate::state::State;
 use super::{Item, Tile};
 
 impl Tile {
@@ -274,7 +275,7 @@ impl Item {
 }
 
 /// Виды построек. Имя варианта — ключ в сохранении Godot и в файле мира.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, State)]
 pub enum Machine {
     Chest,
     Burner,

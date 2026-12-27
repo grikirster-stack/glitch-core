@@ -3,6 +3,7 @@
 use super::hidden::HALF;
 use super::{Area, World, CAMP, H, SEA, W};
 use crate::rng::Rng;
+use crate::state::State;
 use crate::terrain::{tile::*, wave, Biome};
 use core::f64::consts::PI;
 
@@ -11,7 +12,7 @@ const SALT: i64 = 0x4c61_6b65;
 const DEEPEST: i32 = 5;
 
 /// Вода от столбца x шириной w, верхний ряд y.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub struct Lake {
     pub x: i32,
     pub w: i32,

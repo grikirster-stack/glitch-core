@@ -3,12 +3,13 @@
 use super::{DOOR, DOOR_OPEN};
 use crate::{
     catalog::balance::LIGHT_DOOR_GROUP_MAX,
+    state::State,
     terrain::{HEIGHT, WIDTH},
 };
 use alloc::{vec, vec::Vec};
 
 /// Двери, которые открыл луч.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, State)]
 pub struct Doors {
     /// Клетки в том порядке, в каком открылись: так игра их и закрывает.
     open: Vec<usize>,

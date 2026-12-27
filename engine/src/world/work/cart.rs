@@ -12,6 +12,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     sound::Sound,
+    state::State,
     world::{Building, Work},
 };
 
@@ -25,7 +26,7 @@ const FEED: [Item; 6] = [
     Item::PIE,
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Cart {
     /// Возит только эту вещь. [`Item::NONE`] — всё подряд.
     pub only: Item,

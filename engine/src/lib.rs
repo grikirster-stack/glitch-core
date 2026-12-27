@@ -40,7 +40,8 @@ pub mod paws;
 pub mod room;
 pub mod skills;
 
-// Мир, в котором играют: всё это вместе.
+// Мир, в котором играют: всё это вместе. И он же байтами.
+pub mod state;
 pub mod world;
 
 // Картинка.

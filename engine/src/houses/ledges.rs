@@ -6,6 +6,7 @@ use crate::{
     art::SIZE,
     canvas::Rect,
     math::{floor, round, sin, Vec2},
+    state::State,
     worldgen::{
         house::{Block, House, Kind, Roof},
         Cell, World,
@@ -15,7 +16,7 @@ use alloc::{vec, vec::Vec};
 use core::f64::consts::{FRAC_PI_2, PI};
 
 /// Уступ — ломаная слева направо, считая от левого нижнего угла дома.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Ledge {
     pub line: Vec<Vec2>,
     /// Под снегом едут санки и лыжи.
@@ -23,6 +24,7 @@ pub struct Ledge {
 }
 
 /// Уступы одного дома, поставленного в мир.
+#[derive(State)]
 pub struct Ledges {
     pub list: Vec<Ledge>,
     /// Левый край самого левого уступа и правый край самого правого.

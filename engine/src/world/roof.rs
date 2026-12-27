@@ -3,6 +3,7 @@
 
 use super::{clock::STEP, GameWorld};
 use crate::hero::SIZE;
+use crate::state::State;
 use alloc::borrow::ToOwned;
 
 /// Хозяин замечает котика не чаще раза в столько секунд и не дальше стольких точек вбок от себя.
@@ -39,7 +40,7 @@ fn lines(npc: usize) -> Option<[&'static str; 2]> {
 }
 
 /// Сколько хозяевам ещё молчать и сколько раз они уже замечали котика.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Roof {
     rest: f64,
     greets: usize,

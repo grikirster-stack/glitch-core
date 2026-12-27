@@ -15,6 +15,7 @@ use crate::{
     math::Vec2,
     profile::DEFAULT_NICK,
     sound::{Cue, Sound},
+    state::State,
     terrain::{Biome, HEIGHT, WIDTH},
     view::deep_row,
     worldgen::Cell,
@@ -38,7 +39,7 @@ pub(crate) const DUST: f64 = 0.4;
 const SEEN: f64 = 900.0;
 
 /// Где стоит могилка. От этого её вид и строка надписи.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Spot {
     Meadow,
     Snow,
@@ -155,7 +156,7 @@ fn cause(hurt: Option<Hurt>) -> &'static str {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Grave {
     pub cell: Cell,
     pub spot: Spot,

@@ -16,6 +16,7 @@ use crate::{
         mixer::{Hum, HEARING},
         Cue, Pitch, Sound,
     },
+    state::State,
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -35,7 +36,7 @@ const WARNING: f32 = -14.0;
 const DUSK: f32 = -20.0;
 
 /// Звуки последнего шага и то, что для них надо помнить.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub struct Ear {
     pub cues: Vec<Cue>,
     /// Фаза шага, как у рисунка котика, и сколько секунд лапам ещё молчать.

@@ -12,3 +12,10 @@ dependencies = [
 [[package]]
 name = "mur-glitch-core"
 version = "0.1.0"
+dependencies = [
+ "mur-glitch-derive",
+]
+
+[[package]]
+name = "mur-glitch-derive"
+version = "0.1.0"

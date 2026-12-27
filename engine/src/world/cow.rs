@@ -5,6 +5,7 @@ use crate::{
     body::nearly,
     cells::{Cells, WATER_FULL},
     math::{floor, move_toward, Vec2},
+    state::State,
     terrain::HEIGHT,
 };
 
@@ -16,7 +17,7 @@ const RISE: f64 = 70.0;
 /// Раз в столько секунд коровка смотрит, где ей быть.
 const LOOK: f64 = 0.2;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub(super) struct Cow {
     /// На какой высоте ей место. Пока не знает — встанет туда сразу.
     goal: Option<f64>,

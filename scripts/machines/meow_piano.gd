@@ -67,6 +67,8 @@ func play() -> void:
 ## E: сыграть самому. Хост — ещё и всем по сети (у прокси E считает хост).
 func interact(p) -> void:
 	play()
+	if p is Player:
+		p.reactions.sing()
 	if is_instance_valid(Game.star_echo):
 		Game.star_echo.piano_note(self, p)
 	if Net.is_host():

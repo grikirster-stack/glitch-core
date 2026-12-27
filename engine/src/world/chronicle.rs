@@ -6,6 +6,7 @@ use super::{voyage::words::land, work::Tone, GameWorld};
 use crate::{
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
+    state::State,
     words::capital,
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
@@ -21,7 +22,7 @@ const MERGED: usize = 6;
 const VOICES: [&str; 7] = ["лу", "на", "ра", "ми", "ля", "мур", "ви"];
 
 /// Что случилось: вид, как его называет файл, кто, что и сколько.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 struct Event {
     kind: String,
     who: String,
@@ -30,7 +31,7 @@ struct Event {
 }
 
 /// Смены подряд, в которые в мире играли одни и те же котики.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 struct Span {
     first: i64,
     last: i64,
@@ -42,7 +43,7 @@ struct Span {
 }
 
 /// Хроника мира, старые смены первыми.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub struct Chronicle {
     spans: Vec<Span>,
     /// Сколько всего сосед сделал к прошлому рассвету, как в файле.

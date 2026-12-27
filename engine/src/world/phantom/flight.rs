@@ -1,6 +1,7 @@
 //! Бегство: от света, от испуга и отход волны.
 
 use super::{breath::AWAY, middle, spot, Phantom, STEP};
+use crate::state::State;
 use crate::{math::Vec2, night::Shadow, path::Paths, world::GameWorld, worldgen::Cell};
 
 /// Беглец, над которым навис тот, от кого он бежит, стороны не меняет.
@@ -25,7 +26,7 @@ const DARK_REACH: i32 = 18;
 const DOWN: Cell = Cell { x: 0, y: 1 };
 const UP: Cell = Cell { x: 0, y: -1 };
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub(super) struct Fear {
     /// Сколько ещё бежать, что бы ни было вокруг, и от какой точки.
     pub left: f64,
@@ -65,7 +66,7 @@ impl Fear {
 
 /// Бег по земле без дороги: беглец держит сторону, перепрыгивает ступеньки, а у стены, глубокой
 /// воды и ямы разворачивается и пробегает мимо того, от кого бежит.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, State)]
 pub(super) struct Run {
     /// Куда: −1 — влево, 1 — вправо, 0 — не бежит.
     side: i32,

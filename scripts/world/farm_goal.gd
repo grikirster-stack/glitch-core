@@ -889,12 +889,17 @@ static func _fish_lake(from: Vector2i) -> Vector2i:
 
 ## Рюкзак полон — сделанное падает под ноги: забрать его, а не плавить на второе ({} — не лежит).
 static func _lost(p, item: int) -> Dictionary:
-	var lost: ItemEntity = ItemEntity.near(p, item, GROUND_CELLS)
+	return pick_up(p, ItemEntity.near(p, item, GROUND_CELLS))
+
+
+## Вещь lost лежит на земле: подобрать её, а рюкзак полон — сначала освободить место. why — зачем она,
+## если это не «готовое» из печи или верстака.
+static func pick_up(p, lost: ItemEntity, why: String = "") -> Dictionary:
 	if lost == null:
 		return {}
 	if not p.inv.is_full():
 		return {"text": "Подбери вещь с земли", "at": lost.global_position,   # i18n: таблица
-				"detail": Tr.s("Готовое лежит на земле — забери его")}
+				"detail": why if why != "" else Tr.s("Готовое лежит на земле — забери его")}
 	# Сундука у новичка в рейсе ещё нет, складывать некуда — сказать, как бросить лишнее.
 	return {"text": "Освободи место в рюкзаке", "at": lost.global_position,   # i18n: таблица
 			"detail": Tr.s("Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»") if UI.touch_on

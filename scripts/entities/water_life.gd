@@ -239,18 +239,23 @@ func catch(i: int, hero = null) -> String:
 	if i < 0 or i >= critters.size() or float(critters[i]["gone"]) > 0.0:
 		return ""
 	var is_fish: bool = String(critters[i]["kind"]) == "fish"
+	var catcher = hero if hero != null else Game.player
 	if Net.is_client():
 		InvOps.send(NetCodec.InvOp.FISH, {}, func(ok: bool, text: String) -> void:
 			if ok and i < critters.size():
 				critters[i]["gone"] = RESPAWN
+				if is_instance_valid(catcher) and catcher is Player:
+					catcher.reactions.catch_fish()
 			if text != "":
 				Game.notify(_caught(is_fish, text) if ok else text, Color(0.7, 0.9, 1.0)))
 		return ""
 	# Ответ Fishery — ключ или Tr.pack (его хост шлёт и клиенту): здесь — на языке игрока.
-	var res: Dictionary = Fishery.catch_by_hand(hero if hero != null else Game.player)
+	var res: Dictionary = Fishery.catch_by_hand(catcher)
 	if not bool(res["ok"]):
 		return Tr.shown(String(res["text"]))
 	critters[i]["gone"] = RESPAWN
+	if catcher is Player:
+		catcher.reactions.catch_fish()
 	return _caught(is_fish, Tr.shown(String(res["text"])))
 
 

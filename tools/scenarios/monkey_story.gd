@@ -49,8 +49,9 @@ func _prepare() -> void:
 	if Game.day_number > 1:
 		Game.star_song.fallen = true
 		Game.star_song.awake = rng.randf() < 0.7
-		if rng.randf() < 0.6:
-			_go_on(rng.randf_range(0.4, 1.0))
+		var how: float = rng.randf()
+		if how < 0.7:   # половина таких — всё собрано: огоньки ответили, котёнок спел, ждёт Точка сбора
+			_go_on(1.0 if how < 0.35 else rng.randf_range(0.4, 1.0))
 	if rng.randf() < 0.7:
 		Game.fair.command(player, Fair.Act.JOIN)
 	print("  сюжет: день %d, лапа %s, писем %d, имён %d, сигналов %d, на ярмарке %s" % [Game.day_number,
@@ -73,7 +74,7 @@ func _go_on(part: float) -> void:
 			song.learn(song.next_shape(), mask, StarEchoSong.compose(mask, song.color, rng.randi_range(2, 3)))
 	if rng.randf() < part:
 		Game.signal_sends = 1
-		Game.signal_heard = rng.randi_range(0, 255)
+		Game.signal_heard = RollCall.ALL | RollCall.SANG if part >= 1.0 else rng.randi_range(0, 255)
 
 
 ## Стук, письма и перекличка в проверках молчат, пока их не попросили.
@@ -180,8 +181,8 @@ func _hour() -> String:
 	return _did("час %.2f, день %d" % [Game.time_of_day, Game.day_number], "час истории")
 
 
-## Телескоп Звёздочки: карта краёв, а после сигнала — огоньки семёрки. Любые кнопки и щелчки; закрыть забыли —
-## закроет следующий шаг.
+## Телескоп Звёздочки: карта краёв, после сигнала — огоньки семёрки, а когда все в сборе — полянка у рощи (Точка
+## сбора). Любые кнопки и щелчки, а иногда — запись и загрузка посреди песни. Закрыть забыли — закроет следующий шаг.
 func _sky() -> String:
 	var home: VillageHouse = World.house_of(TelescopeView.STARGAZER)
 	if home == null:
@@ -192,15 +193,32 @@ func _sky() -> String:
 	player._enter_house(home)
 	await wait(0.3)
 	var opened: bool = UI.telescope.open(player)
+	if rng.randf() < 0.7:   # сразу к огонькам, а если уже зовут — и на полянку
+		for code in [KEY_R, KEY_UP]:
+			await _key(code)
+			await wait(rng.randf_range(0.0, 2.6))
 	for i in rng.randi_range(2, 12):
 		if not UI.telescope.visible:
 			break
-		if rng.randf() < 0.7:
+		var r: float = rng.randf()
+		if r < 0.7:
 			await _key(int(SKY_KEYS[rng.randi_range(0, SKY_KEYS.size() - 1)]))
-		else:
+		elif r < 0.9:
 			await _window_click()
-		await wait(rng.randf_range(0.0, 0.5))
-	return _did("телескоп %s, огоньков %d" % [str(opened), RollCall.count(RollCall.lit())], "телескоп")
+		else:
+			_did("запись посреди: %s" % _where())
+			await _save_and_load()
+		await wait(rng.randf_range(0.0, 0.8))
+	return _did("телескоп %s, %s, огоньков %d, семечко %d" % [str(opened), _where(), RollCall.count(RollCall.lit()),
+			Game.star_song.gift], "телескоп: %s" % _where())
+
+
+func _where() -> String:
+	if not UI.telescope.visible:
+		return "закрыт"
+	if UI.telescope.meeting != null:
+		return "полянка"
+	return "карта" if UI.telescope.answers == null else "огоньки"
 
 
 func _letter() -> String:
