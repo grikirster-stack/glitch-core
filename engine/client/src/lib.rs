@@ -1308,6 +1308,11 @@ impl App {
                 return self.trigger(Action::Editor);
             }
             if scene.editing() {
+                if let Some(action) = scene.album_pad(button) {
+                    self.controller.mute(button);
+                    self.album_action(action);
+                    return;
+                }
                 if button == Button::Y && scene.pad_can_copy() {
                     self.controller.mute(button);
                     self.copy_sketch();
@@ -1545,7 +1550,14 @@ impl App {
                 self.touches.insert(id, Touch::Blocked);
             }
             None if scene.editing() => {
-                if id >= 0 && scene.on_copy_button(at) {
+                if let Some(action) = scene.album_button(at).filter(|_| id >= 0) {
+                    // Два пальца на кнопке не должны подтвердить удаление.
+                    let first = self.touches.is_empty();
+                    self.touches.insert(id, Touch::Blocked);
+                    if first {
+                        self.album_action(action);
+                    }
+                } else if id >= 0 && scene.on_copy_button(at) {
                     self.touches.insert(id, Touch::Blocked);
                     self.copy_sketch();
                 } else if let Some(action) = scene.press_editor(id, at) {
