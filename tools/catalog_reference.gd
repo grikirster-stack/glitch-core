@@ -177,13 +177,18 @@ func _sections() -> String:
 	return out + "pub(super) const ALSO: [(Item, Section); %d] = [%s];\n" % [also.size(), ", ".join(also)]
 
 
-## Заметки ItemNotes: что это за вещь и где её взять.
+## Заметки ItemNotes: что это за вещь, где её взять, что откроет её рецепт и как ей пользоваться.
 func _remarks() -> String:
 	var out := HEAD + "use super::{Item, Note, Tile};\n\npub(super) const NOTES: [Note; Item::COUNT] = [\n"
 	for id in _db.item_defs.size():
-		out += "    // %s\n    Note { about: %s, source: %s, vein: %s },\n" % [IDs.I.find_key(id), _text(_notes.about(id)),
-				_text(_notes.source(id)), _text(_notes.VEINS.get(id, ""))]
-	out += "];\n\n/// Блоки, которые мир кладёт сам.\n"
+		var steps := "".join(Array(_notes.howto(id)).map(func(step: String) -> String: return "\n        %s," % _text(step)))
+		out += "    // %s\n    Note { about: %s, source: %s, vein: %s, hint: %s, steps: &[%s] },\n" % [IDs.I.find_key(id),
+				_text(_notes.about(id)), _text(_notes.source(id)), _text(_notes.VEINS.get(id, "")),
+				_text(_notes.REVEAL_HOW.get(_notes.recipe_of(id).get("reveal", ""), "")),
+				steps + "\n    " if steps != "" else ""]
+	out += "];\n\n/// Вещи «Находок» в том порядке, в каком они там стоят.\n"
+	out += "pub(super) const COLLECTION: &[Item] = %s;\n" % _items(_notes.collection())
+	out += "/// Блоки, которые мир кладёт сам.\n"
 	out += "pub(super) const NATURAL_TILES: &[Tile] = %s;\n" % _tile_list(_notes.NATURAL_TILES)
 	out += "/// Блоки только из старых сохранений.\n"
 	return out + "pub(super) const OLD_TILES: &[Tile] = %s;\n" % _tile_list(_notes.OLD_TILES)
@@ -530,19 +535,29 @@ func _recipe_answers() -> PackedStringArray:
 	return rows
 
 
-## Как добыть каждую вещь: в крае со снегом и без него, с чертежами и без, заколдованному и нет.
+## Как добыть каждую вещь: в крае со снегом и без него, с чертежами и без, заколдованному и нет. Ничего ещё
+## не нашёл, кое-что или всё. И что рассказать о ней самой: строка первой находки, во что она идёт и как ей
+## пользоваться.
 func _ways() -> PackedStringArray:
 	var rows := PackedStringArray()
 	var hero := Hero.new()
+	var finds := _find_sets()
 	_game.local_player = hero
+	_game.village = [[0, 0], [0, 0]]
 	for biome: String in [_biomes.MEADOW, _biomes.SNOW]:
 		for blueprints: bool in [false, true]:
 			for rock: int in [IDs.I.NONE, _mix.CURES[1]]:
 				_world.biome = biome
 				_game.blueprints = _game.blueprint_order().duplicate() if blueprints else PackedStringArray()
 				hero.cure_item = rock
-				for id in range(1, _db.item_defs.size()):
-					rows.append("\t".join(["how", biome, int(blueprints), 0, 0, rock, "", id, _notes.how_to_get(id)].map(str)))
+				for seen: Dictionary in [finds[0], finds[-20], finds[-1]]:
+					hero.inv.seen_items = seen
+					for id in range(1, _db.item_defs.size()):
+						var known: Array = [biome, int(blueprints), 0, 0, rock, _seen(seen), id]
+						rows.append("\t".join((["how"] + known + [_notes.how_to_get(id)]).map(str)))
+						rows.append("\t".join((["where"] + known + ["|".join(_notes.where_lines(id, hero))]).map(str)))
+	for id in range(1, _db.item_defs.size()):
+		rows.append("\t".join(["note", id, _notes.first_line(id), _notes.used_for(id), "|".join(_notes.howto(id))].map(str)))
 	_game.local_player = null
 	hero.free()
 	return rows

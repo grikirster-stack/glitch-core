@@ -43,17 +43,14 @@ impl Scene {
         (!is_near).then_some(words)
     }
 
-    /// Первые элитры и первый фейерверк: что с ними делать.
-    pub(super) fn teach_wings(&mut self, item: Item) {
+    /// Первые элитры и первый фейерверк: что с ними делать. Об остальных вещах говорит справочник.
+    pub(super) fn wing_lesson(&self, item: Item) -> Option<Vec<String>> {
         let touch = self.by_touch();
-        let lines = match item {
-            Item::ELYTRA => vec![words::first_wings(touch), words::RECIPE],
-            Item::FIREWORK => vec![words::first_rocket(self.world.has_wings(), touch)],
-            _ => return,
-        };
-        for line in lines {
-            self.announce(line.into());
-        }
+        Some(match item {
+            Item::ELYTRA => vec![words::first_wings(touch).into(), words::RECIPE.into()],
+            Item::FIREWORK => vec![words::first_rocket(self.world.has_wings(), touch).into()],
+            _ => return None,
+        })
     }
 
     /// Фейерверки этого шага: салют взлетает сам, а ракета за спиной вспыхивает и потом горит.

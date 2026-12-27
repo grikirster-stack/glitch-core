@@ -38,6 +38,8 @@ IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 # Сколько систем сверять разом: Godot считает в один поток, и по очереди они идут девять минут.
 # В CI заняты все ядра, у себя — половина: рядом ещё работают.
 JOBS = max(1, (os.cpu_count() or 1) // (1 if IN_CI else 2))
+# Тесты Cargo идут вместе с первой частью и стоят столько же, сколько столько систем.
+TESTS = 10
 PRINTING = threading.Lock()
 
 
@@ -107,6 +109,13 @@ def check(name: str, asked: bool, checked: bool, data: str) -> str:
     return ""
 
 
+def share(names: list[str], part: int, parts: int) -> list[str]:
+    """Системы этой части. Первой достались тесты Cargo, поэтому начало списка делят остальные."""
+    ahead = TESTS * (parts - 1)
+    first, rest = names[:ahead], names[ahead:]
+    return (first[part - 2 :: parts - 1] if part > 1 else []) + rest[part - 1 :: parts]
+
+
 def main(argv: list[str]) -> int:
     known = systems()
     part, parts = 1, 1
@@ -117,7 +126,7 @@ def main(argv: list[str]) -> int:
     if unknown:
         print(f"Нет такой системы: {', '.join(unknown)}. Есть: {', '.join(known)}")
         return 2
-    chosen = (argv or list(known))[part - 1 :: parts]
+    chosen = argv or share(list(known), part, parts)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, ThreadPoolExecutor(JOBS) as pool:
         jobs = []
         if not argv and part == 1:

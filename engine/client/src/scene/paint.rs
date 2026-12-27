@@ -225,6 +225,7 @@ impl Scene {
                 .map_or((0., 0.), |(start, end)| (from(start), from(end)));
             let look = flora::Plant {
                 kind: plant.kind,
+                dna: plant.dna,
                 number,
                 biome,
                 stage: plant.stage(time),
@@ -655,7 +656,7 @@ impl Canvas<'_> {
 
     /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
     fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
-        let (width, height) = (picture.image.width, picture.image.height);
+        let (width, height) = picture.size;
         let across = x.max(0)..(x + width).min(self.size.0);
         if across.is_empty() {
             return;
@@ -830,6 +831,12 @@ impl Canvas<'_> {
         corner: (i32, i32),
     ) {
         self.stamp(image, to, from, corner, |dot| tinted(dot, tint));
+    }
+
+    /// Кусок картинки одним цветом: силуэт.
+    pub(super) fn silhouette(&mut self, image: &Image, to: Rect, from: Rect, color: u32) {
+        let [_, r, g, b] = color.to_be_bytes();
+        self.stamp(image, to, from, (0, 0), |dot| [r, g, b, dot[3]]);
     }
 
     /// Кусок картинки, каждую точку которого перекрашивает `ink`.

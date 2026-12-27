@@ -89,7 +89,14 @@ impl Brush {
     }
 
     pub fn is_seed(self) -> bool {
-        matches!(self, Self::Item(i) | Self::SeedDna(i) if PlantKind::from_seed(i).is_some())
+        self.seed_kind().is_some()
+    }
+
+    pub fn seed_kind(self) -> Option<PlantKind> {
+        match self {
+            Self::Item(item) | Self::SeedDna(item) => PlantKind::from_seed(item),
+            _ => None,
+        }
     }
 
     pub fn sheath(self, catalog: &Catalog) -> u8 {
