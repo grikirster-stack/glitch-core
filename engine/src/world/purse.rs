@@ -93,6 +93,11 @@ impl Purse {
         fresh
     }
 
+    /// Рыбок в этом месте уже нашли.
+    pub(super) fn has_found(&self, place: &str) -> bool {
+        self.paid.contains_key(&format!("secret_{place}"))
+    }
+
     /// Потратить столько рыбок. `false` — столько нет.
     pub(super) fn spend(&mut self, count: i32) -> bool {
         let count = i64::from(count);

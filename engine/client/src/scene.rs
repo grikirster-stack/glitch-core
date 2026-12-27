@@ -637,8 +637,8 @@ impl Scene {
             || world.drops.events.iter().any(taken)
     }
 
-    /// Запустить салют, если есть за что: сработала салютница, вышло зелье, собран гербарий или
-    /// книга рецептов. `noted` — в книге новый край.
+    /// Запустить салют, если есть за что: сработала салютница, вышло зелье, город благодарит за
+    /// поручение, собран гербарий или книга рецептов. `noted` — в книге новый край.
     fn salute(&mut self, noted: bool) {
         let middle = |Cell { x, y }: Cell| center((x, y));
         for event in &self.world.events {
@@ -658,6 +658,9 @@ impl Scene {
                 }
                 _ => (),
             }
+        }
+        for &(at, look) in &self.world.rockets {
+            self.fireworks.launch(at, look);
         }
         let known = Biome::ALL
             .into_iter()

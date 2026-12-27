@@ -289,8 +289,14 @@ impl Villager {
         }
     }
 
-    fn answer(&mut self, words: String) {
+    /// Сказать что-то самому.
+    pub(super) fn say(&mut self, words: String) {
         self.body.speech = Some(Speech::new(words, SAY));
+        self.answers = false;
+    }
+
+    fn answer(&mut self, words: String) {
+        self.say(words);
         self.answers = true;
     }
 
