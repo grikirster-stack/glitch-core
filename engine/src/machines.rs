@@ -7,6 +7,7 @@ mod building;
 mod home;
 mod light;
 mod logic;
+mod mail;
 pub mod marks;
 mod plates;
 mod rays;
@@ -20,9 +21,9 @@ pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub(crate) use logic::DIGITS;
 pub use logic::{Dispenser, Neuron};
+pub use mail::land_mark;
 pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};
-pub use stall::stall_signs;
 pub use work::{order, Cart, Clockwork};
 
 use crate::{
@@ -36,6 +37,7 @@ use crate::{
     catalog::{Catalog, Item, Machine, Rgba},
     hash,
     pixels::Image,
+    world::{work::Job, GameWorld, Work},
 };
 use alloc::rc::Rc;
 
@@ -131,6 +133,20 @@ pub fn layer(kind: Machine) -> u8 {
         Machine::CatBed | Machine::Scoreboard | Machine::SkiRental => 2,
         _ => 3,
     }
+}
+
+/// Что висит над постройкой: звёзды прилавка, доска и ящик почты. Таблички и клавиша E встают выше.
+/// Начало координат — середина клетки.
+pub fn signs(world: &GameWorld, i: usize) -> impl Iterator<Item = Rect> {
+    let signs = match &world.buildings[i].work {
+        Work::Place(place) => match &place.job {
+            Job::Stall(stall) => stall::signs(place, stall),
+            _ => [None; 3],
+        },
+        Work::Mail(pad) => mail::signs(world, i, pad),
+        _ => [None; 3],
+    };
+    signs.into_iter().flatten()
 }
 
 /// Что игра рисует на значке постройки: её саму в покое, а высокие — уменьшенными в клетку.

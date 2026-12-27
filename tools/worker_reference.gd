@@ -2,7 +2,8 @@ extends "res://tools/machines_reference.gd"
 ## Эталон рисунка работников для ядра на Rust (ADR-037): корзина, тележка, верстак, пенёк, ящик заказа,
 ## удочка, пост и прилавок с котиком — у места, в ходке, на стене, в камне, спит, ждёт рыбку, несёт груз,
 ## стучит молотком, рыбачит, обходит дозором, продаёт, — очередь у прилавка, знаки приказов света и
-## таблички. А ещё рыбки, рачки и табличка запаса над водой. Где котик и что он делает, выбирает случай.
+## таблички. А ещё рыбки, рачки, табличка запаса над водой и почта: ракета, ящик с рыбками и доска заказов.
+## Где котик и что он делает, выбирает случай.
 ## Сверяет engine/examples/verify_worker.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/worker_reference.gd --quit-after 2
@@ -11,6 +12,7 @@ const CREW_OUTPUT := "res://engine/target/worker.bin"
 const VIEWS := 2500
 const HIRED := 400
 const CRITTERS := 400
+const PADS := 400
 const CATS: Array[String] = ["res://scripts/core/avatar.gd", "res://scripts/entities/cat_mob.gd", "res://scripts/entities/ninja_cat.gd",
 	"res://scripts/world/workers.gd", "res://scripts/entities/water_life.gd"]
 ## Порядок — `PLACES` в verify_worker.rs. Носильщик работает при ящике, продавец — при прилавке, своей
@@ -21,6 +23,9 @@ const HANDS := {"order_box": "work_carrier", "stall": "work_seller"}
 ## Что просят у прилавка.
 const WARES: Array[int] = [IDs.I.APPLE, IDs.I.CHERRY, IDs.I.FLOWER, IDs.I.LOG, IDs.I.COAL, IDs.I.STONE, IDs.I.GLASS,
 	IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.CRYSTAL, IDs.I.PIE, IDs.I.BREAD, IDs.I.COOKIE, IDs.I.SULFUR, IDs.I.LATEX]
+## Что просят края.
+const PARCELS: Array[int] = [IDs.I.CRYSTAL, IDs.I.IRON_INGOT, IDs.I.GLASS, IDs.I.LOG, IDs.I.COAL, IDs.I.APPLE, IDs.I.STONE,
+	IDs.I.COPPER_INGOT, IDs.I.LAMP, IDs.I.CHERRY, IDs.I.FLOWER, IDs.I.MOUSE_POTION]
 ## Что на табличках: образцы и заказы. Построек тут нет: без экрана их значки не сняты.
 const GOODS: Array[int] = [IDs.I.NONE, IDs.I.GLASS, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.DOOR, IDs.I.STEEL_WALL]
 const PAINT := {
@@ -69,6 +74,14 @@ const PAINT := {
 		"\tcarrier.box = self\n": "",
 		"var carrier: WorkCarrier = null": 'var carrier: WorkCarrier = null\nstatic var glyphs = Pen.open("res://scripts/core/pixel_canvas.gd")',
 		"PixelCanvas.draw_glyphs(": "glyphs.draw_glyphs(",
+	},
+	"mail_pad": {
+		"func _board_shown() -> bool:": "var near := false\nfunc _board_shown() -> bool:\n\treturn near and not orders.is_empty()\n\n\n"
+				+ "func _seen() -> bool:",
+		"PixelCanvas.draw_glyphs(": "glyphs.draw_glyphs(",
+		"Biomes.draw_mark(": "lands.draw_mark(",
+		"var away: bool = false": 'var away: bool = false\nstatic var glyphs = Pen.open("res://scripts/core/pixel_canvas.gd")\n'
+				+ 'static var lands = Pen.open("res://scripts/world/biomes.gd")',
 	},
 	"cat_mob": {
 		"World.add_world_node(p)": "pass",
@@ -151,10 +164,39 @@ func _run() -> void:
 	canvas.out.put_u16(CRITTERS)
 	for i in CRITTERS:
 		_swim()
+	canvas.out.put_u16(PADS)
+	for i in PADS:
+		_fly()
 	var ok: bool = canvas.save(CREW_OUTPUT)
 	Recorder.pen = null
-	print("Работники — %d рисунков, нанятых ниндзя %d, живности %d" % [VIEWS, HIRED, CRITTERS])
+	print("Работники — %d рисунков, нанятых ниндзя %d, живности %d, площадок %d" % [VIEWS, HIRED, CRITTERS, PADS])
 	quit(0 if ok else 1)
+
+
+## Почтовая площадка: ракета дома, в пути, взлетает или садится, в ящике рыбки, вблизи — доска.
+func _fly() -> void:
+	_open("mail_pad")
+	_give("_t", rng.randf_range(0.0, 300.0))
+	_give("away", rng.randi_range(0, 1) == 0)
+	_give("_fly_t", rng.randf() if rng.randi_range(0, 2) == 0 else 0.0)
+	_give("_fly_up", rng.randi_range(0, 1) == 0)
+	_give("till", maxi(0, rng.randi_range(-60, 99)))
+	_give("near", rng.randi_range(0, 3) > 0)
+	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
+	node.orders = []
+	var count := rng.randi_range(0, 3)
+	_put(count)
+	for i in count:
+		var land := rng.randi_range(0, lands.size() - 1)
+		var offer: Array = [PARCELS[rng.randi_range(0, PARCELS.size() - 1)], rng.randi_range(1, 57), rng.randi_range(1, 9),
+				[0, 1, 8][rng.randi_range(0, 2)] | [0, 2, 4][rng.randi_range(0, 2)]]
+		node.orders.append([lands[land]] + offer + [lands[land]])
+		_put(land)
+		for value: int in offer:
+			_put(value)
+	node._draw()
+	canvas.end_list()
+	node.free()
 
 
 ## Рыбка или рачок, а рядом табличка запаса.
