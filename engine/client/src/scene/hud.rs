@@ -25,7 +25,7 @@ use mur_glitch_core::{
     night::Shadow,
     paws,
     world::{Deed, Omen, Pace, Phantom, Target},
-    worldgen::Cell,
+    worldgen::{Cell, PlantKind},
 };
 
 pub(super) const PLATE: u32 = 0x221a20;
@@ -170,12 +170,32 @@ impl Scene {
         if let Some(words) = curse {
             return hint(&words);
         }
+        // В стороне от колокольчика плашка подсказывает действие предмета в лапе.
+        if self.target().is_some_and(|t| t.deed == Deed::Bell) && !self.points_at_target() {
+            let hand = self.world.bag.selected_stack();
+            if !hand.is_empty() && self.world.catalog.item(hand.item).food > 0. {
+                return hint(if self.by_touch() {
+                    "Тапни — съесть"
+                } else {
+                    "ПКМ — съесть"
+                });
+            }
+            if !hand.is_empty() && PlantKind::from_seed(hand.item).is_some() {
+                return hint(if self.by_touch() {
+                    "Тапни по земле — посадить семечко"
+                } else {
+                    "ПКМ — посадить семечко (трава, земля; пальма — песок)"
+                });
+            }
+        }
         let lines = match (self.talk_words(), self.subject()) {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
             (None, None) => {
                 let words = self.plant_words().or_else(|| self.grave_words());
-                let words = words.or_else(|| self.terminal_words());
+                let words = words
+                    .or_else(|| self.terminal_words())
+                    .or_else(|| self.bell_words());
                 words.map(|words| vec![words])
             }
         };
@@ -368,6 +388,12 @@ impl Scene {
             Device::Touch => format!("Забрать: могилка {nick}. E - {deed}"),
             _ => format!("Могилка {nick}. E - {deed}, X - перенести"),
         })
+    }
+
+    fn bell_words(&self) -> Option<String> {
+        let target = self.target().filter(|target| target.deed == Deed::Bell)?;
+        let deed = words::deed(&self.world, target)?;
+        Some(format!("E - {deed}"))
     }
 
     fn terminal_words(&self) -> Option<String> {

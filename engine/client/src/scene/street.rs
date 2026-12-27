@@ -9,6 +9,7 @@ use mur_glitch_core::{
     street::{self, Street, Thing, Wreck},
     world::GameWorld,
     worldgen::World,
+    yard::{self, Neighbour},
     yard_sign::{self, Fade},
 };
 
@@ -19,6 +20,7 @@ const WORDS: u32 = 0xfff2bf;
 pub(super) struct Sights {
     pub street: Street,
     boards: Fade,
+    pub(super) neighbour: Neighbour,
     /// Подсказки каких табличек уже сказаны.
     told: Vec<bool>,
     wreck: Option<Wreck>,
@@ -34,6 +36,7 @@ impl Sights {
             told: vec![false; street.signs.len()],
             street,
             boards: Fade::default(),
+            neighbour: Neighbour::new(land.camp),
             wreck: land.sky_cache.as_ref().map(Wreck::new),
             is_at_wreck: false,
             has_told_wreck: false,
@@ -47,13 +50,16 @@ impl Sights {
     }
 
     /// В мастерской смотрим из центра кадра, на прогулке — от котика (UI.eye).
-    pub(super) fn step_boards(&mut self, world: &GameWorld, eye: Vec2, dt: f64) {
-        self.boards.step(
-            dt,
-            eye,
-            yard_sign::position(world.land.camp),
-            yard_sign::visible(world),
-        );
+    pub(super) fn step_yard(&mut self, world: &GameWorld, eye: Vec2, dt: f64) {
+        let camp = world.land.camp;
+        let stands = yard::visible(world);
+        self.boards.step(dt, eye, yard_sign::position(camp), stands);
+        self.street.swing.step(dt);
+        self.neighbour.step(dt, world.hero.position, stands, || {
+            yard::perch(yard::home(camp), |cell| {
+                world.cells.solid(world.cells.tile(cell.x, cell.y))
+            })
+        });
     }
 
     /// Подсказка таблички или обломка, к которым котик подошёл впервые.
@@ -205,6 +211,50 @@ mod tests {
         let world = GameWorld::new(31337, biome, player);
         let cell = cell(&world.land);
         Scene::new(Rc::new(Gallery::new()), world, Look(0), Some(cell))
+    }
+
+    #[test]
+    fn yard_bell_wakes_the_neighbour_and_hides_with_the_tree() {
+        use crate::Action;
+        use mur_glitch_core::world::Reply;
+        let mut s = scene(Biome::Meadow, |land| (land.camp.x - 1, land.camp.y));
+        let at = yard::bell_center(s.world.land.camp);
+        s.world.hero.teleport(at.offset(0., -5.));
+        let tick = |s: &mut Scene, held| s.step(|a| held && a == Action::Use, Press::default());
+        let visible = |s: &Scene| {
+            let pos = s.sights.neighbour.pos;
+            let f = Rect::new(pos.x - 200., pos.y - 200., 400., 400.);
+            let mut sketch = canvas::Canvas::default();
+            s.draw_neighbour(&mut sketch, f);
+            let cat = !sketch.list.is_empty();
+            sketch.list.clear();
+            s.draw_neighbour_speech(&mut sketch, f);
+            (cat, !sketch.list.is_empty())
+        };
+        assert_eq!(visible(&s), (true, false));
+        assert!(!s.sights.neighbour.awake);
+        tick(&mut s, true);
+        assert_eq!(s.world.reply, Some(Reply::Rang));
+        assert!(s.sights.neighbour.awake);
+        assert_eq!(s.sights.neighbour.say, yard::BELL_WAKE);
+        assert_eq!(visible(&s), (true, true));
+        let first = s.sights.street.swing.remaining();
+        tick(&mut s, true);
+        assert!(s.sights.street.swing.remaining() < first);
+        tick(&mut s, false);
+        tick(&mut s, true);
+        assert_eq!(s.sights.street.swing.remaining(), first);
+        assert_eq!(s.sights.neighbour.rings, 2);
+        let left = s.sights.neighbour.say_t;
+        assert!(left < 8.);
+        s.world.land.has_yard = false;
+        tick(&mut s, false);
+        assert_eq!(visible(&s), (false, false));
+        assert_eq!(s.sights.neighbour.say_t, left);
+        assert!(s.sights.street.swing.remaining() < first);
+        s.world.land.has_yard = true;
+        tick(&mut s, false);
+        assert_eq!(visible(&s), (true, true));
     }
 
     #[test]

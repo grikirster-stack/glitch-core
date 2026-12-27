@@ -153,7 +153,7 @@ pub(super) fn draw_portrait(sketch: &mut Canvas, villager: &Villager, time: f64)
     cat::draw(sketch, look, &pose, &Mood::default(), &Outfit::default());
 }
 
-fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
+pub(super) fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
     Pose {
         facing,
         walk,
@@ -166,7 +166,7 @@ fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
     }
 }
 
-fn draw_name(sketch: &mut Canvas, name: &str) {
+pub(super) fn draw_name(sketch: &mut Canvas, name: &str) {
     let wide = text::width(name, 1);
     let left = -wide / 2;
     let plate = Rect::new((left - 2) as f32, (NAME - 9) as f32, (wide + 3) as f32, 11.);
@@ -176,7 +176,7 @@ fn draw_name(sketch: &mut Canvas, name: &str) {
 
 /// Метка о задании: «!» — есть задание, «?» — хватит, чтобы сдать, «…» — часть уже принесли.
 /// Точка рисунка — две точки мира, тёмная кайма видна и на светлом небе.
-fn draw_mark(sketch: &mut Canvas, mark: Mark, low: i32, breath: f64) {
+pub(super) fn draw_mark(sketch: &mut Canvas, mark: Mark, low: i32, breath: f64) {
     const SIDE: i32 = 5;
     let (color, rows): (_, [u8; SIDE as usize]) = match mark {
         Mark::Asks => (QUEST, [4, 4, 4, 0, 4]),
@@ -200,7 +200,7 @@ fn draw_mark(sketch: &mut Canvas, mark: Mark, low: i32, breath: f64) {
 }
 
 /// Облачко реплики: светлая плашка с хвостиком вниз, к говорящему.
-struct Bubble {
+pub(super) struct Bubble {
     lines: Vec<String>,
     /// Низ плашки.
     low: i32,
@@ -212,7 +212,7 @@ struct Bubble {
 impl Bubble {
     const ROW: i32 = 9;
 
-    fn new(speech: &Speech, columns: usize, low: i32) -> Self {
+    pub(super) fn new(speech: &Speech, columns: usize, low: i32) -> Self {
         Self {
             lines: text::wrap(&speech.text, columns),
             low,
@@ -222,7 +222,7 @@ impl Bubble {
     }
 
     /// Рисует облачко над котиком в `at`. У края кадра оно сдвигается внутрь, а хвостик остаётся.
-    fn draw(&self, sketch: &mut Canvas, at: Vec2, frame: Rect) {
+    pub(super) fn draw(&self, sketch: &mut Canvas, at: Vec2, frame: Rect) {
         let longest = self.lines.iter().map(|line| text::width(line, 1)).max();
         let wide = (longest.unwrap_or(0) + 5) as f32;
         let tall = (Self::ROW * self.lines.len() as i32 + 4) as f32;

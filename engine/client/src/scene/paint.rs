@@ -568,6 +568,7 @@ impl Scene {
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_neighbour(&mut sketch, frame);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -683,6 +684,7 @@ impl Scene {
         done(&sketch, Material::Glowing);
         self.draw_splash(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
+        self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         let mut flashes = std::mem::take(&mut self.flashes);

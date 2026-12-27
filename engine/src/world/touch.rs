@@ -17,6 +17,7 @@ use crate::{
     sound::Sound,
     state::State,
     worldgen::{Cell, PlantKind},
+    yard,
 };
 
 const YELLOW: u8 = RED | GREEN;
@@ -76,6 +77,8 @@ pub enum Deed {
     Handle(Thing),
     /// Разобрать, если держать.
     Dismantle,
+    /// Позвонить в колокольчик двора.
+    Bell,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -147,6 +150,8 @@ pub enum Reply {
     Unsafe(Haven),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
+    /// Во дворе зазвонил колокольчик.
+    Rang,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -247,6 +252,10 @@ impl GameWorld {
         if let Some(deed) = aimed {
             return Some(Target { cell: aim, deed });
         }
+        let bell = self.bell_at_hand();
+        if let Some((_, target)) = bell.filter(|(_, t)| t.cell == aim) {
+            return Some(target);
+        }
         if let Some(npc) = self.talker() {
             let (x, y) = cell_of(self.villagers[npc].body.at);
             let (cell, deed) = (Cell { x, y }, Deed::Talk);
@@ -263,11 +272,25 @@ impl GameWorld {
         let door = self.nearest_door().filter(|&(away, door)| {
             working.is_none_or(|(other, _)| away < other && !self.is_stuck_open(door))
         });
-        if let Some((_, cell)) = door {
-            let deed = Deed::Door;
-            return Some(Target { cell, deed });
+        let door = door.map(|(away, cell)| {
+            (
+                away,
+                Target {
+                    cell,
+                    deed: Deed::Door,
+                },
+            )
+        });
+        let best = door.or(working);
+        // Колокольчик уступает Радужному ядру и любой равноудалённой постройке.
+        if let Some((distance, target)) = bell {
+            if best.is_none_or(|(away, other)| {
+                distance < away && Some(other.cell) != self.rainbow.cell
+            }) {
+                return Some(target);
+            }
         }
-        let working = working.map(|(_, target)| target);
+        let working = best.map(|(_, target)| target);
         let ripe = || {
             let (x, y) = self.plants[self.plant_near()?].stands();
             let (cell, deed) = (Cell { x, y }, Deed::Pick);
@@ -282,6 +305,22 @@ impl GameWorld {
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
         working.or_else(ripe).or_else(grave).or_else(idle)
+    }
+
+    fn bell_at_hand(&self) -> Option<(f64, Target)> {
+        let camp = self.land.camp;
+        let pos = self.hero.position;
+        // Опоры двора достаточно проверять только рядом с колокольчиком.
+        if !yard::near(camp, pos, self.land.has_yard) || !self.yard_stands() {
+            return None;
+        }
+        let center = yard::bell_center(camp);
+        let (x, y) = cell_of(center);
+        let target = Target {
+            cell: Cell { x, y },
+            deed: Deed::Bell,
+        };
+        Some((pos.distance_to(center), target))
     }
 
     /// Ближайшая к герою постройка, у которой нашлось дело, и расстояние до неё.
@@ -385,6 +424,17 @@ impl GameWorld {
         doors.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
+    /// Есть ли у предмета в лапе своё действие на правую кнопку или тап.
+    pub fn can_apply(&self) -> bool {
+        let held = self.bag.selected_stack();
+        let item = self.catalog.item(held.item);
+        let works = item.place != Place::None || item.food > 0.;
+        !held.is_empty()
+            && (works
+                || PlantKind::from_seed(held.item).is_some()
+                || super::farm::flower::color_of(held.item) != 0)
+    }
+
     /// Что значит правая кнопка или палец в этой точке. `None` — решают лапы. Постройку, которая
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
     /// зеркала.
@@ -443,7 +493,13 @@ impl GameWorld {
                     | Deed::Read
             )
         };
+        if let Some(bell) = target.filter(|t| t.deed == Deed::Bell) {
+            if placing && self.can_apply() && cell != bell.cell {
+                return None;
+            }
+        }
         let free = match target.map(|target| target.deed) {
+            Some(Deed::Bell) => Some(yard::bell_center(self.land.camp)),
             Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
             Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
             _ => None,
@@ -498,6 +554,13 @@ impl GameWorld {
         }
         let building = self.building_at(cell);
         match (deed, building) {
+            (Deed::Bell, _) => {
+                key.used = true;
+                return fresh.then(|| {
+                    self.hear(Sound::GondolaBell, -6.0, 1.05..=1.2);
+                    Reply::Rang
+                });
+            }
             (Deed::Repair, Some(i)) => {
                 if key.rest > 0.0 {
                     return None;
