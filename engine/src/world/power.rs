@@ -4,8 +4,8 @@
 use super::{
     clock::STEP,
     work::{Job, Pad, Rod},
-    Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven, Pail, Piano,
-    Press, Siren, SporeBed, Workplace,
+    Barrel, Bud, Building, Burrow, Cauldron, Dispenser, Feeder, FlowerLamp, GameWorld, Launcher,
+    Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -93,6 +93,8 @@ pub enum Work {
     Charge(super::Charge),
     Goal(super::Score),
     Hoop(super::Score),
+    Burrow(Box<Burrow>),
+    Feeder(Feeder),
 }
 
 #[derive(Clone, Debug, PartialEq, State)]
@@ -231,6 +233,8 @@ impl Work {
             Kind::Dynamite | Kind::AtomBomb => Self::Charge(super::Charge::read(kind, saved)),
             Kind::Goal => Self::Goal(super::Score::read(saved)),
             Kind::Hoop => Self::Hoop(super::Score::read(saved)),
+            Kind::WormBurrow => Self::Burrow(Box::new(Burrow::read(saved))),
+            Kind::WormFeeder => Self::Feeder(Feeder::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -293,6 +297,8 @@ impl Work {
             Self::Statue(s) => s.save(file),
             Self::Charge(charge) => charge.save(file),
             Self::Goal(score) | Self::Hoop(score) => score.save(file),
+            Self::Burrow(home) => home.save(file),
+            Self::Feeder(feeder) => feeder.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -493,6 +499,15 @@ impl GameWorld {
                     self.buildings[i].work_time += STEP;
                     i = self.run_charge(i, &mut turns);
                     continue;
+                }
+                // Червь берёт лакомство из кормушки и несёт груз в ящик.
+                Work::Burrow(_) => {
+                    self.buildings[i].work_time += STEP;
+                    self.run_burrow(i);
+                }
+                Work::Feeder(_) => {
+                    self.buildings[i].work_time += STEP;
+                    self.run_feeder(i);
                 }
                 // Металл остывает, а счётчик работы станка при этом стоит.
                 Work::Statue(_) => {
@@ -968,6 +983,7 @@ impl GameWorld {
             (Work::Ember(ember), _) => ember.coal >= EMBER_FUEL_MAX,
             (Work::Barrel(barrel), _) => barrel.buckets() >= BARREL_CAP,
             (Work::Pail(pail), _) => pail.room() == 0,
+            (Work::Feeder(feeder), _) => feeder.is_full(),
             (Work::Place(_), _) if self.rod(i).is_some_and(Rod::is_full) => true,
             (Work::Place(_), _) => self.buildings[i].is_filled(),
             (_, Device::Accumulator(store)) => store.stored >= ACCUMULATOR_CAP * 0.98,
@@ -991,6 +1007,7 @@ impl GameWorld {
             (Work::Ember(ember), _) => ember.coal == 0,
             (Work::Barrel(barrel), _) => barrel.buckets() <= 0,
             (Work::Pail(_), _) => self.is_pail_low(i),
+            (Work::Feeder(feeder), _) => feeder.stock.is_empty(),
             (Work::Place(_), _) if self.rod(i).is_some_and(Rod::is_low) => true,
             (Work::Place(_), _) if self.is_stall_low(i) => true,
             (Work::Place(_), _) => self.buildings[i].is_short(),

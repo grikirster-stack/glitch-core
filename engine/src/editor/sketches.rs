@@ -1,8 +1,10 @@
-//! Чтение альбома мастерской (scripts/core/sketches.gd, Sketches._read и unpack).
+//! Альбом мастерской (scripts/core/sketches.gd).
 //! В файле Godot три слоя клеток сжаты по отдельности. В памяти, как в Sketches,
 //! остаются байты слоёв и состояния построек с координатами от угла рамки.
 
+mod capture;
 mod deflate;
+mod store;
 
 use super::palette::Sketch;
 use crate::{
@@ -28,7 +30,7 @@ const DROP_KEYS: &[&str] = &[
     "bird_splash",
 ];
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone)]
 pub struct Album {
     entries: Vec<Variant>,
 }

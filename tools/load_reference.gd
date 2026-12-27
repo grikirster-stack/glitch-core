@@ -38,7 +38,7 @@ const SECONDS := 8
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
 	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail", "Dynamite",
-	"AtomBomb", "Goal", "Hoop"]
+	"AtomBomb", "WormBurrow", "WormFeeder", "Goal", "Hoop"]
 
 var _world: Node
 var _game: Node

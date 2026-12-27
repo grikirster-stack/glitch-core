@@ -11,6 +11,7 @@ use crate::inventory::{Inventory, Stack};
 use crate::math::{floor, Vec2};
 use crate::rng::Rng;
 use crate::state::State;
+use crate::worldgen::Cell;
 use alloc::vec::Vec;
 use core::f64::consts::TAU;
 
@@ -58,6 +59,8 @@ pub struct Drop {
     /// Клетка, в которую вещь воткнулась. Она торчит недолго и сама к герою не летит, а без
     /// клетки падает и лежит, как все.
     pub pin: Option<(i32, i32)>,
+    /// Сундук, из которого её взял раздатчик: так кормушка узнаёт, кто её кормит. Файл этого не помнит.
+    pub(crate) chest: Option<Cell>,
     /// Которой по счёту появилась в этом мире.
     number: u32,
     /// Сколько секунд вещь уже летит к герою.
@@ -170,11 +173,12 @@ impl Drops {
         });
     }
 
-    /// Постройка бросает вещь с такой скоростью. Возвращает номер для [`Drops::find`].
-    pub(crate) fn launch(&mut self, stack: Stack, at: Vec2, velocity: Vec2) -> u32 {
+    /// Раздатчик бросает вещь из этого сундука. Возвращает номер для [`Drops::find`].
+    pub(crate) fn launch(&mut self, stack: Stack, at: Vec2, velocity: Vec2, chest: Cell) -> u32 {
         self.push(Drop {
             velocity,
             delay: LAUNCHED,
+            chest: Some(chest),
             ..Drop::new(stack, at)
         })
     }
@@ -204,6 +208,25 @@ impl Drops {
     pub(crate) fn lies(&self, item: Item, fits: impl Fn(i32, i32) -> bool) -> bool {
         let mut piles = self.list.iter().filter(|drop| drop.stack.item == item);
         piles.any(|drop| drop.pile.is_some_and(|(x, y)| fits(x, y)))
+    }
+
+    /// Место в списке у кучки таких вещей в этой клетке.
+    pub(crate) fn pile(&self, item: Item, cell: (i32, i32)) -> Option<usize> {
+        let mut drops = self.list.iter();
+        drops.position(|drop| drop.stack.item == item && drop.pile == Some(cell))
+    }
+
+    /// Забрать столько вещей из кучки с этим местом. Пустая исчезает.
+    pub(crate) fn take_from(&mut self, place: usize, count: u32) {
+        self.list[place].stack.take(count);
+        if self.list[place].stack.is_empty() {
+            self.list.remove(place);
+        }
+    }
+
+    /// Сколько вещей появилось в мире: у следующей номер больше.
+    pub fn born(&self) -> u32 {
+        self.born
     }
 
     /// Возвращает вещь из сохранения. Лежащая сразу складывается с такой же рядом.
@@ -464,7 +487,7 @@ impl Drop {
         }
     }
 
-    pub(crate) fn number(&self) -> u32 {
+    pub fn number(&self) -> u32 {
         self.number
     }
 

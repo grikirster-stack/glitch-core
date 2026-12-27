@@ -5,9 +5,9 @@ use crate::{
     art::{icon, Atlas},
     beams::Device,
     brew::GIFTS,
-    catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM},
-    godot::Variant,
-    world::{GameWorld, PressState, RequestBox, Work, ARCS},
+    catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, RENT_ITEM},
+    terrain::Biome,
+    world::{worm::Mood, Burrow, GameWorld, PressState, RequestBox, Work, ARCS},
 };
 use alloc::vec::Vec;
 
@@ -231,13 +231,11 @@ impl Pen<'_> {
                 self.request_box(cargo, asks.count_ones() > 1, false);
             }
             (Machine::OrderBox, Work::Place(place), _) => self.porter(world, i, place),
-            (Machine::WormFeeder, ..) => {
-                let stock = saved.list("stock").iter();
-                let pie = i64::from(Item::PIE.0);
-                let pies: Vec<bool> = stock.map(|item| item.as_int() == Some(pie)).collect();
-                self.feeder(&pies);
+            (_, Work::Feeder(feeder), _) => {
+                let pies = feeder.stock.iter().map(|&treat| treat == Item::PIE);
+                self.feeder(&pies.collect::<Vec<bool>>());
             }
-            (Machine::WormBurrow, ..) => self.saved_burrow(world.land.biome, saved),
+            (_, Work::Burrow(home), _) => self.lodge(world.land.biome, home, building.progress),
             (Machine::Basket, Work::Place(place), _) => self.picker(world, i, place),
             (Machine::Lumber, Work::Place(place), _) => self.feller(world, i, place),
             (Machine::Cart, Work::Place(place), _) => self.hauler(world, i, place),
@@ -308,28 +306,23 @@ impl Pen<'_> {
         }
     }
 
-    fn saved_burrow(&mut self, biome: crate::terrain::Biome, saved: &Variant) {
-        let bow = cat::Look(saved.int("coat", 0).clamp(0, 15) as u16).fur();
-        let decor = saved.int("decor", 0).clamp(0, 4) as u8;
-        let Some(home) = saved.get("worm") else {
-            self.burrow(biome, bow, decor, None, None);
-            return;
+    /// Нора и её жилец. `progress` — какую часть рейса он прошёл.
+    fn lodge(&mut self, biome: Biome, home: &Burrow, progress: f64) {
+        let bow = cat::Look(home.coat.into()).fur();
+        let Some(worm) = &home.worm else {
+            return self.burrow(biome, bow, home.decor, None, None);
         };
-        if home.int("state", 1) == 2 {
-            let way = home.float("timer", 0.) / home.float("trip", 1.).max(1.);
-            self.burrow(biome, bow, decor, None, Some(way.clamp(0., 1.)));
-            return;
+        if worm.is_away() {
+            return self.burrow(biome, bow, home.decor, None, Some(progress));
         }
-        let trips = home.int("trips", 0);
-        let grown = PET_LEVEL_TRIPS.iter().filter(|&&need| trips >= need.into());
-        let worm = Worm {
-            level: 1 + grown.count() as u8,
-            gear: home.int("gear", 0).clamp(0, 2) as u8,
-            asleep: home.int("state", 1) == 3,
-            hissing: false,
-            fed: home.int("boost", 0) > 0,
+        let look = Worm {
+            level: worm.level(),
+            gear: worm.gear,
+            asleep: worm.mood == Mood::Sleeps,
+            hissing: home.hiss > 0.,
+            fed: worm.boost > 0,
         };
-        self.burrow(biome, bow, decor, Some(&worm), None);
+        self.burrow(biome, bow, home.decor, Some(&look), None);
     }
 }
 

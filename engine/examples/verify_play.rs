@@ -8,9 +8,9 @@ mod sounds;
 
 use board::{compare_board, count_rows, listen, salutes};
 use look::{
-    beckon, bits, compare, compare_freight, compare_plates, compare_save, compare_talk, floats,
-    graves, happen, hero, meet, meet_ninjas, meet_workers, numbers, player, relive, settle,
-    share_luck, sower, sweep_wrecks, things, trace, tree,
+    beckon, bits, compare, compare_freight, compare_pets, compare_plates, compare_save,
+    compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas, meet_workers,
+    numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
     catalog::{Form, Item},
@@ -116,6 +116,12 @@ pub fn check(system: &str) {
             let watched = expected.get("spots").is_some();
             let mut spots = if watched {
                 numbers(expected, "spots")
+            } else {
+                &[]
+            };
+            let has_homes = expected.get("homes").is_some();
+            let mut homes = if has_homes {
+                numbers(expected, "homes")
             } else {
                 &[]
             };
@@ -257,6 +263,9 @@ pub fn check(system: &str) {
                     let taken = cargo.saturating_sub(replace(&mut hauled, cargo));
                     *labor.entry("Gondola").or_insert(0) += i64::from(taken);
                 }
+                if has_homes {
+                    same &= meet_homes(&when, &world, &mut homes);
+                }
                 if let Some(bell) = expected.list("bells").get(frame) {
                     let heard = listen(&mut world, expected.flag("is_seen", false));
                     let parts: Vec<_> = heard.split(" | ").collect();
@@ -290,6 +299,9 @@ pub fn check(system: &str) {
                     failures += compare_freight(&when, expected, &world);
                     failures += compare_plates(&when, expected, &world);
                     failures += compare_board(&when, expected, &world);
+                    if has_homes {
+                        failures += compare_pets(&when, expected, &world);
+                    }
                     count_rows(&world, &mut board);
                     for act in expected.list("acts") {
                         let (ok, deal) = match act.as_array() {

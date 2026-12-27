@@ -785,7 +785,9 @@ impl Scene {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }
-        if self.has_window() {
+        if self.naming_sketch() {
+            self.draw_sketch_name(canvas);
+        } else if self.has_window() {
             self.draw_window(canvas, &mut light);
         } else if editor.is_none() {
             if self.device == Device::Touch {

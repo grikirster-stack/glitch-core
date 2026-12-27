@@ -52,7 +52,7 @@ pub(super) fn decompress(bytes: &[u8], size: usize) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn adler32(data: &[u8]) -> u32 {
+pub(super) fn adler32(data: &[u8]) -> u32 {
     let (mut a, mut b) = (1u32, 0u32);
     for &byte in data {
         a = (a + u32::from(byte)) % 65521;

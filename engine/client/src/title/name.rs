@@ -4,7 +4,7 @@ use crate::{render::Canvas, text, Action};
 
 const LIMIT: usize = 16;
 const BACK: u32 = 0x0b121e;
-const ROWS: [[&str; 4]; 2] = [
+pub(crate) const ROWS: [[&str; 4]; 2] = [
     ["1234567890-._", "ЁЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮ"],
     ["1234567890-._", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"],
 ];
