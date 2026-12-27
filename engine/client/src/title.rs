@@ -1,5 +1,5 @@
 //! Главное меню. Миры читаем только по выбору игрока, старый шлюз здесь не открывается.
-mod name;
+pub(crate) mod name;
 mod portrait;
 
 use crate::{
@@ -195,10 +195,14 @@ impl App {
     }
 
     pub fn naming(&self) -> bool {
-        self.in_menu() && self.menu.as_ref().is_some_and(|menu| menu.editor.is_some())
+        self.sketch_dialog()
+            || self.in_menu() && self.menu.as_ref().is_some_and(|menu| menu.editor.is_some())
     }
 
     pub fn type_name(&mut self, ch: char) {
+        if self.sketch_dialog() {
+            return self.sketch_char(ch);
+        }
         if let Some(editor) = self.menu.as_mut().and_then(|menu| menu.editor.as_mut()) {
             let result = editor.type_char(ch);
             self.edit_name(result);

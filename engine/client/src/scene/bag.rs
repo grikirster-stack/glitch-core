@@ -286,6 +286,7 @@ impl Scene {
     pub fn has_window(&self) -> bool {
         let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
         self.window.open
+            || self.naming_sketch()
             || other
             || self.neuron.is_some()
             || self.display.is_some()
