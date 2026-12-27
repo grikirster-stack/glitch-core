@@ -832,7 +832,8 @@ func operate(hero, key: String, button: int, rev: int, at_stage: int) -> void:
 			if key != "@cargo":
 				found[key] = true
 				_told(key)
-			if key == "glass": hero.inv.add(IDs.I.GLASS,1)
+			if key == "glass" and hero.inv.add(IDs.I.GLASS,1) > 0:
+				ItemEntity.drop(IDs.I.GLASS,1,hero.global_position)   # рюкзак полон — стекло у лап
 			_effect(key)
 		controls.erase(key)
 		ack[int(hero.peer_id)] = [key,revision]

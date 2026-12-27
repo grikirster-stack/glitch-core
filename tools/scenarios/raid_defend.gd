@@ -31,6 +31,7 @@ func run() -> void:
 	await _fights()
 	await _scared()
 	await _siren()
+	_full_bag()
 	await _saved()
 	Game.fish_in_scenario = false
 	clear_input()
@@ -136,6 +137,26 @@ func _siren() -> void:
 	ok("прогнал сиреной — отбит, награда та же, что за взмахи", Game.raid_phase == 3 and Game.raid_damage == ""
 			and _purse() == [before[0] + Balance.RAID_SCRAP, before[1] + Balance.RAID_FISH],
 			"%s → %s, %.1f с" % [str(before), str(_purse()), took])
+
+
+## Рюкзак полон, хламу лечь некуда: награда за отбитый налёт лежит у лап, а раньше пропадала молча.
+func _full_bag() -> void:
+	player.inv.remove_id(IDs.I.SCRAP, player.inv.count_of(IDs.I.SCRAP))
+	var stone: Array[int] = []   # ячейки, которые занял сценарий
+	for i in player.inv.open:
+		if player.inv.get_slot(i).is_empty():
+			player.inv.slots[i] = ItemStack.new(IDs.I.STONE, 99)
+			stone.append(i)
+	Game.raid_reward_id -= 1
+	Threat._raid_finish(true)
+	var heap: ItemEntity = ItemEntity.near(player, IDs.I.SCRAP, 3)
+	ok("рюкзак полон — хлам за отбитый налёт ждёт у лап", player.inv.count_of(IDs.I.SCRAP) == 0
+			and heap != null and heap.count == Balance.RAID_SCRAP, "занято сценарием %d, у лап %s" % [stone.size(),
+			str(heap.count) if heap != null else "пусто"])
+	if heap != null:
+		heap.queue_free()
+	for i in stone:
+		player.inv.slots[i] = ItemStack.new()
 
 
 ## Хлам в рюкзаке и рыбки за смену.
