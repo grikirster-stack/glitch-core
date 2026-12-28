@@ -32,6 +32,9 @@ const RECENT_IPS_MAX: usize = 8;
 pub struct Profile {
     /// Случайный номер игрока. Ноль — его ещё нет, нужно создать и записать.
     pub uid: i64,
+    /// Тайна профиля для игры по сети: по ней хозяин мира узнаёт, что котик с этим номером — наш. Номер видят
+    /// все, а тайну никто. Ноль — её ещё нет. У версии на Godot её нет вовсе.
+    pub secret: i64,
     /// Ник без пробелов по краям. Правила и фильтр слов проверяет тот, кто его показывает.
     pub nick: Option<String>,
     /// Вид котика — окрас, голова, одёжка и рюкзак по четыре бита.
@@ -207,6 +210,7 @@ impl Profile {
         };
         Self {
             uid: int("profile", "uid").unwrap_or(0),
+            secret: int("profile", "secret").unwrap_or(0),
             nick: text("profile", "nick").map(|nick| nick.trim_matches(|c| c <= ' ').to_owned()),
             look: if cats.unwrap_or(0) != 0 {
                 look

@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 #[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Hit {
     pub at: f64,
-    /// Звенит ли колокольчик и стучат ли снизу. Бывает и то и другое разом.
+    /// Звенит ли колокольчик (или бьёт по земле лапа) и стучат ли снизу. Бывает и то и другое разом.
     pub rings: bool,
     pub knocks: bool,
     pub is_long: bool,
@@ -52,6 +52,17 @@ const RING: f64 = 118.0;
 const RING_TIME: f64 = 0.9;
 const DOTS: i32 = 28;
 const LAMP: f64 = 26.0;
+/// Место, где в ответ стучат лапой: радиус света, его яркость между толчками и сколько секунд от зова до зова.
+const SPOT: f64 = 30.0;
+const GLOW: f64 = 0.45;
+const REST: f64 = 4.0;
+/// След лапы на земле: подушечка и три пальца.
+const PRINT: [[f32; 4]; 4] = [
+    [-3.0, 0.0, 6.0, 4.0],
+    [-5.0, -3.0, 2.0, 2.0],
+    [-1.0, -5.0, 2.0, 2.0],
+    [3.0, -3.0, 2.0, 2.0],
+];
 const WARM: Rgba = Rgba::rgb(1.0, 0.82, 0.5);
 const DEEP: Rgba = Rgba::rgb(1.0, 0.62, 0.5);
 
@@ -69,7 +80,7 @@ impl Flash {
         if self.since.is_some_and(|since| now - since < FLASH_GAP) {
             return;
         }
-        let whole = if is_long { FADE.1 } else { FADE.0 };
+        let whole = fade(is_long);
         (self.left, self.whole, self.since) = (whole, whole, Some(now));
     }
 
@@ -78,14 +89,33 @@ impl Flash {
     }
 }
 
+const fn fade(is_long: bool) -> f64 {
+    if is_long {
+        FADE.1
+    } else {
+        FADE.0
+    }
+}
+
+/// Кому отвечают снизу.
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
+pub enum Caller {
+    /// Колокольчику двора: он звонит сам или от лапы.
+    #[default]
+    Bell,
+    /// Лампе в этой точке.
+    Lamp(Vec2),
+    /// Лапе, которая стучит здесь по земле.
+    Paw(Vec2),
+}
+
 /// Звон, пока он не отзвучал.
 #[derive(Clone, Debug, Default, PartialEq, State)]
 pub struct Chime {
     score: Vec<Hit>,
     /// Звонят тихо.
     pub is_soft: bool,
-    /// Отвечают не двору, а лампе в этой точке.
-    pub lamp: Option<Vec2>,
+    pub caller: Caller,
     /// Сколько ударов уже прозвучало.
     struck: usize,
     /// Когда ударил котик, от начала партитуры.
@@ -110,7 +140,7 @@ impl Chime {
         }
     }
 
-    /// Котик ударил в колокольчик и начал фразу. `signs` — снизу ответят ещё и по-своему.
+    /// Котик ударил и начал фразу. `signs` — снизу ответят ещё и по-своему.
     pub fn phrase(signs: bool) -> Self {
         let mut chime = Self {
             signs,
@@ -129,7 +159,7 @@ impl Chime {
         });
         Self {
             score: answer.to_vec(),
-            lamp: Some(at),
+            caller: Caller::Lamp(at),
             ..Self::default()
         }
     }
@@ -251,6 +281,38 @@ impl Chime {
     }
 }
 
+/// Здесь снизу услышат и лапу: земля в точке `at` светится, а под ней виден след. Раз в [`REST`] секунд свет
+/// толкается позывным. `is_even` — горит ровно.
+pub fn draw_spot(canvas: &mut Canvas, at: Vec2, time: f64, is_even: bool) {
+    let now = time % REST;
+    let push = CALL.iter().map(|hit| {
+        let left = 1.0 - (now - hit.at) / fade(hit.is_long);
+        if left > 1.0 {
+            0.0
+        } else {
+            ease_out(left)
+        }
+    });
+    let push = if is_even {
+        0.3
+    } else {
+        push.fold(0.0, f64::max)
+    };
+    let level = GLOW + (1.0 - GLOW) * push;
+    halo(canvas, at, SPOT, DEEP.alpha(0.8 * level));
+    halo(canvas, at, SPOT * 0.5, WARM.alpha(0.7 * level));
+    let below = at.offset(0.0, 8.0);
+    for [x, y, w, h] in PRINT {
+        let toe = Rect::new(below.x + x, below.y + y, w, h);
+        canvas.rect(toe, WARM.alpha(level));
+    }
+    let age = (now - CALL[2].at) / RING_TIME;
+    if !is_even && (0.0..1.0).contains(&age) {
+        let radius = 8.0 + (SPOT - 8.0) * ease_out(age);
+        ring(canvas, at, radius, WARM.alpha(0.6 * (1.0 - age)));
+    }
+}
+
 pub(crate) fn halo(canvas: &mut Canvas, at: Vec2, radius: f64, color: Rgba) {
     let r = radius as f32;
     canvas.glow(Rect::new(at.x - r, at.y - r, r * 2.0, r * 2.0), color);
@@ -309,6 +371,7 @@ impl Blinks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::canvas::Draw;
 
     const DT: f64 = 1.0 / 60.0;
 
@@ -360,6 +423,29 @@ mod tests {
             chime.step(DT);
         }
         assert!(!chime.listens() && chime.is_busy());
+    }
+
+    #[test]
+    fn the_glowing_ground_beckons_with_the_same_knock() {
+        let draw = |time: f64, is_even: bool| {
+            let mut canvas = Canvas::default();
+            draw_spot(&mut canvas, Vec2::new(100.0, 50.0), time, is_even);
+            let Draw::Glow(_, color) = canvas.list[0] else {
+                panic!("сперва рисуется свет");
+            };
+            (color.a, canvas.list.len())
+        };
+        for hit in CALL {
+            let [before, after] = [-0.02, 0.02].map(|dt| draw(REST + hit.at + dt, false).0);
+            assert!(before < after, "толкается на каждый удар");
+        }
+        let (quiet, shapes) = draw(REST - 0.1, false);
+        let last = CALL[2].at + 0.3;
+        assert_eq!(draw(last, false).1, shapes + DOTS as usize);
+        // Ровный свет не толкается и кругов не пускает, но виден не хуже.
+        let even = [0.0, last, REST - 0.1].map(|time| draw(time, true));
+        assert_eq!(even, [even[0]; 3]);
+        assert!(even[0].0 > quiet && even[0].1 == shapes);
     }
 
     #[test]

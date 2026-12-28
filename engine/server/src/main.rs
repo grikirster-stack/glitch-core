@@ -6,7 +6,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    moderation, signals, Bans, Flags, Hall, Moderation, News, Pulse, Sight, Vault, HELP,
+    locks, moderation, signals, Bans, Flags, Hall, Moderation, News, Pulse, Sight, Vault, HELP,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -143,6 +143,11 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let host = Host::serve(Box::new(wire), &flags.title, flags.room);
     let room = host.room();
     let mut hall = Hall::new(world, host, since);
+    // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.
+    let locks_path = locks::path(vault.path());
+    let known =
+        locks::read(&locks_path).map_err(|why| format!("{}: {why}", locks_path.display()))?;
+    hall.set_locks(known);
     // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY.
     if !vault.path().exists() {
         let first = vault.save(hall.save(), unix(started));
@@ -232,6 +237,7 @@ fn live(
     let mut due = Instant::now();
     let mut leaves: Option<Instant> = None;
     let mut checked = Instant::now();
+    let locks_path = locks::path(vault.path());
     let mut ticks: u32 = 0;
     loop {
         let began = Instant::now();
@@ -287,6 +293,11 @@ fn live(
                 .into_iter()
                 .for_each(|crossing| hall.cross(crossing));
             deeds.said.iter().for_each(|line| println!("{line}"));
+        }
+        if let Some(locks) = hall.take_locks() {
+            if let Err(error) = locks::write(&locks_path, &locks) {
+                println!("СЕРВЕР: замки котиков не записались: {error}");
+            }
         }
         if checked.elapsed() >= BANS {
             checked = Instant::now();

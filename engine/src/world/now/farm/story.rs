@@ -77,8 +77,8 @@ fn step(text: &str, icon: Item, at: Option<Vec2>, done: i32, detail: impl Into<S
 }
 
 impl GameWorld {
-    /// Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику, а ответил — к терминалу, где про этот
-    /// стук написано.
+    /// Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику, а котика вдали от двора — туда, где
+    /// светится земля. Ответил — к терминалу, где про этот стук написано.
     pub(super) fn knock_card(&self) -> Option<Card> {
         let (knock, day) = (&self.knock, self.clock.day);
         if !self.has_prologue() || self.is_far_below(&self.hero) || !self.yard_stands() {
@@ -193,9 +193,12 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПРОЛОГ
 
     fn answer_step(&self) -> Step {
-        let bell = Some(yard::bell_center(self.land.camp));
-        let detail = "Позвони в колокольчик под Большим деревом";
-        step("Ответь на стук", Item::GARLAND, bell, 0, detail)
+        let bell = yard::bell_center(self.land.camp);
+        let (at, detail) = match self.knock_spot() {
+            Some(spot) => (middle(spot), "Постучи лапой там, где светится земля"),
+            None => (bell, "Позвони в колокольчик под Большим деревом"),
+        };
+        step("Ответь на стук", Item::GARLAND, Some(at), 0, detail)
     }
 
     fn diary_step(&self) -> Option<Step> {

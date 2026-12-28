@@ -168,7 +168,12 @@ impl Seat {
     }
 
     fn guest(wire: Box<dyn Wire>, uid: i64, nick: &str) -> Self {
-        let visit = Visit::new(wire, Ether::address(1), guest(uid, nick));
+        Self::keyed(wire, uid, nick, 0)
+    }
+
+    /// Гость, у профиля которого есть тайна.
+    fn keyed(wire: Box<dyn Wire>, uid: i64, nick: &str, secret: u64) -> Self {
+        let visit = Visit::new(wire, Ether::address(1), guest(uid, nick)).with_secret(secret);
         Self::new(Link::Visit(visit), uid as u32)
     }
 
@@ -940,4 +945,45 @@ fn the_owner_bars_a_guest_who_is_told_why_and_cannot_come_back() {
     assert!(host.hosting().bar(|_| true).is_empty());
     idle(&ether, &mut [&mut host, &mut friend], 100);
     assert_eq!(friend.status(), Status::Playing);
+}
+
+#[test]
+fn a_known_number_without_its_secret_does_not_open_someone_elses_cat() {
+    let ether = Ether::new(AWFUL);
+    let mut server = Seat::server(ether.wire(1), 8);
+    let mut mura = Seat::keyed(ether.wire(2), 77, "Мура", 0x5eed);
+    idle(&ether, &mut [&mut server, &mut mura], 400);
+    assert_eq!(mura.status(), Status::Playing);
+    let locks = server
+        .hosting()
+        .take_locks()
+        .expect("первый вход ставит замок");
+    assert_eq!(locks.len(), 1);
+    assert_ne!(locks[&77], 0x5eed, "в замке отпечаток, а не сама тайна");
+    assert!(server.hosting().take_locks().is_none());
+
+    // Номер Муры видят все. С ним, но без её тайны, не пускают, и Мура играет дальше.
+    let stranger = Status::Over(End::Refused(Refusal::Stranger));
+    for secret in [0, 0xbad] {
+        let mut thief = Seat::keyed(ether.wire(3), 77, "Мура", secret);
+        idle(&ether, &mut [&mut server, &mut mura, &mut thief], 300);
+        assert_eq!(thief.status(), stranger);
+        assert_eq!(mura.status(), Status::Playing);
+    }
+    // Мура вышла и вернулась со своей тайной — это её котик. После перезапуска сервера замки из файла те же.
+    mura.link.leave();
+    idle(&ether, &mut [&mut server], 60);
+    let ether = Ether::new(AWFUL);
+    let mut again = Seat::server(ether.wire(1), 8);
+    again.hosting().set_locks(locks);
+    let mut thief = Seat::keyed(ether.wire(3), 77, "Мура", 0xbad);
+    let mut mura = Seat::keyed(ether.wire(2), 77, "Мура", 0x5eed);
+    idle(&ether, &mut [&mut again, &mut thief, &mut mura], 400);
+    assert_eq!(thief.status(), stranger);
+    assert_eq!(mura.status(), Status::Playing);
+    // Профиль без тайны открывает только котика без замка.
+    let mut pushok = Seat::guest(ether.wire(4), 78, "Пушок");
+    idle(&ether, &mut [&mut again, &mut mura, &mut pushok], 400);
+    assert_eq!(pushok.status(), Status::Playing);
+    assert!(again.hosting().take_locks().is_none());
 }

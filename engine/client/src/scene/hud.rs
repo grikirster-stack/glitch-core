@@ -180,9 +180,8 @@ impl Scene {
         if let Some(words) = curse {
             return hint(&words);
         }
-        // Снизу стучат и ждут ответа или под колокольчиком подарок: E сейчас его, что бы ни лежало в лапе и ни
-        // стояло рядом.
-        if let Some((words, is_button)) = self.knock_words().filter(|_| self.world.wants_bell()) {
+        // Снизу стучат и ждут ответа или под колокольчиком подарок: E сейчас истории, что бы ни лежало в лапе.
+        if let Some((words, is_button)) = self.knock_words().filter(|_| self.world.knock_waits()) {
             return Some((vec![words], is_button));
         }
         // В стороне от колокольчика плашка подсказывает действие предмета в лапе.
@@ -246,6 +245,10 @@ impl Scene {
                 }
                 if let Some(words) = self.thread_hint() {
                     return hint(&words);
+                }
+                // На стук уже ответили, а земля светится до рассвета там, где котик живёт: о ней — после дел.
+                if let Some((words, is_button)) = self.knock_words() {
+                    return Some((vec![words], is_button));
                 }
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
                 let words = tired.or_else(|| self.ride_words(false));
@@ -477,10 +480,10 @@ impl Scene {
     }
 
     fn bell_words(&self) -> Option<String> {
+        let target = self.target().filter(|target| target.deed == Deed::Bell)?;
         if let Some((words, _)) = self.knock_words() {
             return Some(words);
         }
-        let target = self.target().filter(|target| target.deed == Deed::Bell)?;
         let deed = words::deed(&self.world, target)?;
         Some(format!("E - {deed}"))
     }

@@ -1027,6 +1027,14 @@ impl App {
                 self.refusal = Some("Профиль не записался");
             }
         }
+        if self.profile.secret == 0 {
+            // Тайна профиля: по ней сервер узнает, что котик с этим номером наш. Её никому не показывают.
+            let secret = (RandomState::new().hash_one(self.profile.uid) as i64 & i64::MAX).max(1);
+            self.profile.secret = secret;
+            if worlds::set(&self.worlds, "profile", "secret", secret.into()).is_err() {
+                self.refusal = Some("Профиль не записался");
+            }
+        }
         Guest {
             uid: self.profile.uid,
             player: worlds::player(&self.profile, self.home),

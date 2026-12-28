@@ -20,7 +20,7 @@ use mur_glitch_core::{
     world::{Command, Crossing, GameWorld, Guest, Input, Turn},
 };
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     mem::take,
     net::{Ipv4Addr, SocketAddr},
 };
@@ -37,6 +37,13 @@ const POST: usize = 256;
 const DEEDS: usize = 16;
 /// Больше стольких дел в очереди не бывает у честной игры.
 const QUEUE: usize = 1024;
+/// Ключ отпечатка тайны. Он открыт: прячет тайну сам хэш, а в файле сервера лежит отпечаток, не тайна.
+const LOCK: [u64; 2] = [0x6d75_722d_6c6f_636b, 0x6b6f_7469_6b2d_6b65];
+
+fn print(secret: u64) -> u64 {
+    crate::sip(LOCK, &secret.to_le_bytes())
+}
+
 /// Жалоб от одного гостя за шаг, и столько на гостя ждут сервер.
 const REPORTS: usize = 4;
 /// Длиннее этого друг ничего не присылает. Самое длинное — расписки из его кошелька.
@@ -150,7 +157,8 @@ impl Friend {
 
 #[derive(Default)]
 struct Heard {
-    hello: Option<Guest>,
+    /// Кто он и тайна его профиля.
+    hello: Option<(Guest, u64)>,
     /// Его мир разошёлся с этим.
     is_astray: bool,
     reports: Vec<Report>,
@@ -187,6 +195,11 @@ pub struct Host {
     barred: Box<dyn Fn(i64) -> bool + Send>,
     /// Встречи, которым вход закрыли: пакет «нельзя» мог потеряться, и на их стук отвечаем тем же.
     shut: VecDeque<u32>,
+    /// Замки котиков: номер профиля → отпечаток тайны того, кто первым пришёл с этим номером. Номер видят все, а
+    /// тайну знает только его профиль, поэтому чужой номер не откроет чужого котика.
+    locks: BTreeMap<i64, u64>,
+    /// Замков прибавилось: серверу пора их записать.
+    is_relocked: bool,
 }
 
 impl Host {
@@ -221,6 +234,8 @@ impl Host {
             reports: Vec::new(),
             barred: Box::new(|_| false),
             shut: VecDeque::new(),
+            locks: BTreeMap::new(),
+            is_relocked: false,
         }
     }
 
@@ -487,26 +502,31 @@ impl Host {
                     .saturating_sub(REPORTS * crate::SERVER_SEATS);
                 self.reports.drain(..extra);
             }
-            hellos.extend(news.hello.map(|guest| (friend.session, guest)));
+            hellos.extend(
+                news.hello
+                    .map(|(guest, secret)| (friend.session, guest, secret)),
+            );
         }
         // Место достаётся тому, кто постучался раньше.
-        for (session, guest) in hellos.into_iter().rev() {
+        for (session, guest, secret) in hellos.into_iter().rev() {
             let mut friends = self.friends.iter();
             if let Some(i) = friends.position(|friend| friend.session == session) {
-                self.welcome(i, guest);
+                self.welcome(i, guest, secret);
             }
         }
     }
 
     /// Друг представился: он войдёт с этим ходом.
-    fn welcome(&mut self, i: usize, mut guest: Guest) {
+    fn welcome(&mut self, i: usize, mut guest: Guest, secret: u64) {
         let uid = guest.uid;
         let mut friends = self.friends.iter();
         let why = match friends.position(|friend| uid != 0 && friend.uid == uid) {
+            // Замок проверяем первым: чужой не оборвёт и прежнюю связь хозяина котика.
+            _ if !self.opens(uid, secret) => Refusal::Stranger,
             // Он же вернулся после обрыва, а прежняя связь ещё не остыла.
             Some(twin) if self.friends[twin].silence > HUSH => {
                 self.dismiss(twin);
-                return self.welcome(i - usize::from(twin < i), guest);
+                return self.welcome(i - usize::from(twin < i), guest, secret);
             }
             Some(_) => Refusal::Same,
             // Нулевой номер у хозяина мира.
@@ -515,6 +535,10 @@ impl Host {
             // Пока он представлялся, место занял другой.
             None if self.seated() >= self.room => Refusal::Full,
             None => {
+                if secret != 0 && !self.locks.contains_key(&uid) {
+                    self.locks.insert(uid, print(secret));
+                    self.is_relocked = true;
+                }
                 let own = [self.about.host.as_str()].into_iter();
                 let friends = self.friends.iter().map(|friend| friend.nick.as_str());
                 let nick = polite(&guest.sower.nick, &own.chain(friends).collect::<Vec<_>>());
@@ -531,6 +555,22 @@ impl Host {
             Refusal::Barred => self.shut_out(session, at),
             why => self.post.send(at, &Packet::No { session, why }),
         }
+    }
+
+    /// Открывает ли эта тайна котика с этим номером. Котика без замка открывает любой: первым пришёл — его и котик.
+    fn opens(&self, uid: i64, secret: u64) -> bool {
+        let lock = self.locks.get(&uid);
+        lock.is_none_or(|&lock| secret != 0 && lock == print(secret))
+    }
+
+    /// Замки для записи рядом с миром, если с прошлого раза их прибавилось.
+    pub fn take_locks(&mut self) -> Option<BTreeMap<i64, u64>> {
+        std::mem::take(&mut self.is_relocked).then(|| self.locks.clone())
+    }
+
+    /// Замки, записанные раньше. Без них котика откроет тот, кто первым придёт с его номером.
+    pub fn set_locks(&mut self, locks: BTreeMap<i64, u64>) {
+        self.locks = locks;
     }
 
     /// Сказать, что вход закрыт, и запомнить эту встречу.
