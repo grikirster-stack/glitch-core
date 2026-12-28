@@ -1,6 +1,6 @@
 //! SketchNameBox. Набросок уже сохранён, «Как есть» оставляет его имя.
 use crate::{
-    scene::editor::{button, hud, inside, Area, Canvas, Device, Frame, Scene, MINT},
+    scene::editor::{inside, Area, Canvas, Device, Frame, Scene},
     text,
     title::{self, name::ROWS},
     Button,
@@ -8,7 +8,6 @@ use crate::{
 
 const LIMIT: usize = 40;
 const FOOT: usize = 4;
-const EDGE: u32 = 0xbfae73;
 
 pub(in crate::scene) struct Name {
     pub id: i64,
@@ -213,8 +212,7 @@ impl Name {
         let layout = Layout::new(scene.shape, scene.device);
         let [x, y, w, h] = layout.plate;
         canvas.veil([0, 0, 0, 89]);
-        canvas.rect(x, y, w, h, hud::PLATE);
-        canvas.border(x, y, w, h, EDGE);
+        title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
         let heading = if self.fresh {
             "Набросок в альбоме. Как его назвать?"
         } else {
@@ -234,21 +232,20 @@ impl Name {
         } else {
             1
         };
-        canvas.label(u, y + (v - y - 7 * n) / 2, n, heading, hud::LINE);
-        canvas.rect(u, v, wide, tall, title::INK);
-        canvas.border(u, v, wide, tall, EDGE);
+        canvas.label(u, y + (v - y - 7 * n) / 2, n, heading, title::MINT);
+        title::panel(canvas, (u, v, wide, tall), title::BORDER, title::INK);
         let (size, left, cursor) = self.line(layout.field);
         let mut line = canvas.part((u + 1, v + 1), (wide - 2, tall - 2));
         let top = (tall - 7 * size) / 2 - 1;
         if self.selected && !self.text.is_empty() {
             line.rect(left - 3, top - 2, cursor - left + 4, 7 * size + 4, 0x31516a);
         } else {
-            line.rect(cursor - 1, top - 2, 2, 7 * size + 4, MINT);
+            line.rect(cursor - 1, top - 2, 2, 7 * size + 4, title::MINT);
         }
         if self.text.is_empty() {
             line.label(9, top, size, "Имя наброска", title::LIGHT);
         } else {
-            line.label(left - 1, top, size, &self.text, hud::LINE);
+            line.label(left - 1, top, size, &self.text, title::TEXT);
         }
         let switch = if self.latin { "АБВ" } else { "ABC" };
         let labels = if layout.keyboard && wide < 260 {
@@ -262,25 +259,32 @@ impl Name {
                 Device::Keys => inside(area, scene.pointer),
                 Device::Touch => false,
             };
+            title::control(canvas, (x, y, w, h), hot);
             if row == FOOT {
-                button(canvas, area, labels[col]);
+                let size = if h >= 24 && text::width(labels[col], 2) <= w - 6 {
+                    2
+                } else {
+                    1
+                };
+                title::centered(
+                    canvas,
+                    x + w / 2,
+                    y + (h - 7 * size) / 2,
+                    size,
+                    labels[col],
+                    title::TEXT,
+                );
             } else {
                 let ch = ROWS[self.latin as usize][row].chars().nth(col).unwrap();
                 let n = (w.min(h) / 10).clamp(1, 3);
-                title::panel(canvas, (x, y, w, h), title::BORDER, hud::PLATE_HI);
                 title::centered(
                     canvas,
                     x + w / 2,
                     y + (h - 7 * n) / 2,
                     n,
                     ch.encode_utf8(&mut [0; 4]),
-                    hud::LINE,
+                    title::TEXT,
                 );
-            }
-            if hot || (row, col) == (FOOT, 4) {
-                let color = if hot { title::GOLD } else { MINT };
-                canvas.border(x, y, w, h, color);
-                canvas.border(x + 1, y + 1, w - 2, h - 2, color);
             }
         }
     }

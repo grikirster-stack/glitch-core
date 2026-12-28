@@ -3,7 +3,7 @@
 use super::{marks, name, workshop, Canvas, Page, PLAY, TOP};
 use crate::{
     text,
-    title::{centered, panel, sky, BORDER, GOLD, INK, LIGHT, MINT, TEXT},
+    title::{centered, panel, shade, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
 };
 
 pub(crate) fn draw(
@@ -34,7 +34,7 @@ pub(crate) fn draw(
                     Page::New(..) => "Играть",
                     Page::Own(_) => "Продолжить",
                 };
-                panel(c, PLAY, MINT, 0x176858);
+                panel(c, PLAY, MINT, PLAY_FILL);
                 let left = 329 - text::width(play, 2) / 2;
                 c.symbol(left - 20, 312, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
                 c.label(left, 312, 2, play, TEXT);
@@ -100,7 +100,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize) {
         Page::New(map, view) => {
             c.label(102, 15, 2, "Новый мир", MINT);
             let (edge, fill) = if view.is_some() {
-                (MINT, 0x22525b)
+                (MINT, shade(true, false))
             } else {
                 (BORDER, INK)
             };

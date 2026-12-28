@@ -878,7 +878,7 @@ impl Scene {
         self.say_with_ink(text, None);
     }
 
-    fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+    pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
         let text = self.labels().line(text);
         self.notes
             .notify_with_ink(&text, self.letters(), FULL_ROWS, ink);

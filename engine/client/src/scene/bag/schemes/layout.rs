@@ -2,7 +2,6 @@
 //! Чертежу достаётся всё, что осталось от шагов и кнопок.
 use super::super::{
     draw::{DIM, GOOD},
-    journal::GOLD,
     Area,
 };
 use crate::{
@@ -177,7 +176,7 @@ impl Sheet {
         for (number, rows) in (1..).zip(steps) {
             self.say((x, y), big, &format!("{number}."), STAR);
             let left = x + text::width("О", big) * NUMBER as i32;
-            let words = Words::new((left, y), big, rows, GOLD);
+            let words = Words::new((left, y), big, rows, crate::title::MINT);
             y += words.tall() + STEP_GAP;
             self.words.push(words);
         }
@@ -230,7 +229,7 @@ impl Sheet {
 
         let (x, wide) = (x + 208, wide - 216);
         let mut y = y + 28;
-        let title = Words::fitted((x, y), wide, 1, &leaf.title, GOLD);
+        let title = Words::fitted((x, y), wide, 1, &leaf.title, crate::title::MINT);
         y += 20;
         let line = Words::new((x, y), 1, wrap(&leaf.line, letters(wide, 1)), DIM);
         y += line.tall() + 2;
@@ -286,7 +285,7 @@ impl Sheet {
         let start = x + list + 10 + if is_page { 92 } else { 0 };
         let room = x + wide - 52 - start;
         let title = text::cut(title, letters(room, 2));
-        sheet.say((start, y + 10), 2, &title, GOLD);
+        sheet.say((start, y + 10), 2, &title, crate::title::MINT);
         (sheet, area)
     }
 
