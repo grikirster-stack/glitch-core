@@ -225,6 +225,60 @@ fn spare_fish_call_for_a_lesson_once_a_day() {
     );
 }
 
+/// Помятое тенями карточка зовёт починить минуту в день: сперва то, что ближе к метке базы.
+#[test]
+fn ruins_call_to_be_mended_once_a_day() {
+    let mut world = yard();
+    let far = build(&mut world, Machine::Burner, HOME + 14);
+    let near = build(&mut world, Machine::Press, HOME - 6);
+    world.open_bag(Some(Cell {
+        x: HOME + 1,
+        y: FLOOR - 1,
+    }));
+    world.mark_base().unwrap();
+    world.close_bag();
+    world.halt(far);
+    world.halt(near);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    let mend = card(&mut world);
+    assert_eq!(
+        told(&mut world),
+        "Налёт теней: Почини после налёта 0/1",
+        "собирал груз, а о помятом никто не сказал"
+    );
+    assert_eq!(mend.detail, "Пресс · Возьми в лапу камень или хлам");
+    assert_eq!((mend.icon, mend.at), (Item::PRESS, Some(floor(HOME - 6))));
+
+    // Починил — карточка ведёт к следующему, и минута идёт заново.
+    idle(&mut world, 50.0);
+    give(&mut world, Item::STONE, 1);
+    assert!(world.repair_held(near));
+    assert_eq!(card(&mut world).at, Some(floor(HOME + 14)));
+    idle(&mut world, 50.0);
+    assert_eq!(card(&mut world).title, "Налёт теней");
+    idle(&mut world, 11.0);
+    assert_eq!(told(&mut world), CARGO);
+
+    // Не до того — три дня напомнит и отстанет, пока не помнут что-то ещё.
+    let calls = |world: &mut GameWorld| {
+        world.clock.day += 1;
+        give(world, Item::LOG, 1); // Груз идёт: иначе карточка сменила бы его сама.
+        card(world);
+        idle(world, 61.0);
+        let calls = card(world).title == "Налёт теней";
+        idle(world, 61.0);
+        assert_ne!(card(world).title, "Налёт теней");
+        calls
+    };
+    let days: Vec<_> = (0..3).map(|_| calls(&mut world)).collect();
+    assert_eq!(days, [true, true, false]);
+    world.buildings[far].broken = false;
+    card(&mut world);
+    world.halt(near);
+    assert!(calls(&mut world));
+}
+
 #[test]
 fn a_stall_moves_to_its_crops() {
     let mut world = yard();

@@ -6,6 +6,7 @@
 
 mod crew;
 mod goods;
+mod raid;
 mod trade;
 mod water;
 mod worms;
@@ -292,7 +293,7 @@ impl GameWorld {
 
     /// Доска хозяйства такой, какая она сейчас.
     pub fn farm_board(&self) -> Board {
-        let yard = self.yard();
+        let (yard, ruins) = (self.yard(), self.ruins_section());
         if yard.is_empty() {
             let start = [
                 ("РАБОТНИКИ", crew::HOW),
@@ -301,15 +302,17 @@ impl GameWorld {
                 ("РЫБА", FISHING),
                 ("ЧЕРВИ", worms::HOW),
             ];
-            let sections = start.map(|(title, how)| Section::new(title, "", vec![Row::tip(how)]));
+            let tips = start.map(|(title, how)| Section::new(title, "", vec![Row::tip(how)]));
+            let ruins = Some(ruins).filter(|ruins| !ruins.rows.is_empty());
             return Board {
                 is_empty: true,
                 stars: 0,
                 summary: vec![(Tone::Dim, START.to_owned())],
-                sections: sections.into(),
+                sections: ruins.into_iter().chain(tips).collect(),
             };
         }
         let sections = [
+            Some(ruins),
             Some(self.crew_section(&yard)),
             (!yard.boxes.is_empty()).then(|| self.orders_section(&yard.boxes)),
             Some(self.cabins_section(&yard.boxes)),

@@ -341,16 +341,12 @@ static func _mend_step(p) -> Dictionary:
 	var home: Vector2i = Game.base_mark_cell()
 	var near = broken[0]
 	for m in broken:
-		if _steps(m.cell, home) < _steps(near.cell, home):
+		if m.cell.distance_squared_to(home) < near.cell.distance_squared_to(home):
 			near = m
 	var item: int = MachineBase.machine_item_id(String(near.kind))
 	return {"item": IDs.I.NONE, "text": "Почини после налёта", "title": "Налёт теней", "icon": item,   # i18n: таблица
 			"at": World.cell_to_world(near.cell), "done": -broken.size(),
 			"detail": "%s · %s" % [Tr.s(DB.item_name(item)), Tr.s(HUD.MEND_WITH)]}
-
-
-static func _steps(a: Vector2i, b: Vector2i) -> int:
-	return absi(a.x - b.x) + absi(a.y - b.y)
 
 
 ## Приглашение уже ни к чему: на ярмарку вступили, на следующую ступень памятника рыбок нет.
