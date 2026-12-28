@@ -164,8 +164,9 @@ fn the_hand_and_e_switch_the_door_but_only_painting_it_enters_history() {
 }
 
 #[test]
-fn the_editor_ignores_distance_only_while_the_screen_or_neuron_is_still_there() {
+fn the_editor_ignores_distance_only_while_the_machine_is_still_there() {
     for (name, kind) in [
+        ("storage-gone", Machine::Storage),
         ("screen-gone", Machine::Screen),
         ("neuron-gone", Machine::Neuron),
     ] {
@@ -180,4 +181,100 @@ fn the_editor_ignores_distance_only_while_the_screen_or_neuron_is_still_there() 
         assert!(app.editing() && !scene(&app).has_window());
         std::fs::remove_dir_all(dir).unwrap();
     }
+}
+
+#[test]
+fn the_storage_panel_uses_the_clicked_board_while_the_hero_stays_home() {
+    use mur_glitch_core::{catalog::Item, inventory::Stack, world::Answer};
+    for (device, name, button) in [
+        (Device::Keys, "storage-e", (460, 284)),
+        (Device::Touch, "storage-hand", (480, 321)),
+    ] {
+        let (mut app, dir) = far(name, device);
+        let s = app.scene.as_mut().unwrap();
+        s.fit(crate::screen::STAGE, device);
+        let world = &mut s.world;
+        let home = world.hero.position;
+        assert!(home.distance_to(center((AT.x, AT.y))) > 130.);
+        let chest = Cell { x: AT.x + 2, ..AT };
+        world.build(Machine::Storage, AT).unwrap();
+        world.build(Machine::Chest, chest).unwrap();
+        world.bag.slots.fill(Stack::EMPTY);
+        world.bag.slots[2] = Stack::new(Item::LOG, 31);
+        world.bag.selected = 2;
+        if device == Device::Keys {
+            press_e(&mut app);
+        } else {
+            open_with_hand(&mut app);
+        }
+        let s = scene(&app);
+        assert!(s.board.is_some());
+        assert_eq!(s.world.voyage.board, Some(AT));
+        assert_eq!(s.world.bag.slots[2].count, 31);
+        app.advance(100);
+        assert!(scene(&app).board.is_some());
+        click(&mut app, button.0, button.1);
+        let s = scene(&app);
+        assert_eq!(s.world.bag.slots[2], Stack::new(Item::LOG, 1), "{name}");
+        assert_eq!(s.world.bag.selected, 2);
+        assert_eq!(s.world.hero.position, home);
+        let cargo = s.world.buildings[s.world.building_at(chest).unwrap()]
+            .chest
+            .as_ref()
+            .unwrap();
+        assert_eq!(cargo.slots[0], Stack::new(Item::LOG, 30));
+        assert_eq!(s.editor.as_ref().unwrap().history.undo_len(), 0);
+        assert!(app.back());
+        assert!(app.editing() && !scene(&app).has_window());
+        let w = &mut app.scene.as_mut().unwrap().world;
+        assert!(matches!(w.store_cargo(false), Some(Answer::Far)));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
+fn opening_a_second_distant_board_does_not_move_the_store() {
+    let (mut app, dir) = far("storage-other", Device::Keys);
+    let primary = Cell { x: AT.x - 12, ..AT };
+    let w = &mut app.scene.as_mut().unwrap().world;
+    w.build(Machine::Storage, primary).unwrap();
+    w.build(Machine::Storage, AT).unwrap();
+    press_e(&mut app);
+    assert!(scene(&app).board.is_some());
+    app.advance(100);
+    assert_eq!(scene(&app).world.voyage.board, Some(primary));
+    assert!(!scene(&app).has_window());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_storage_button_waits_before_building_the_rocket_in_the_editor() {
+    use mur_glitch_core::inventory::Stack;
+    let (mut app, dir) = far("storage-rocket", Device::Keys);
+    let world = &mut app.scene.as_mut().unwrap().world;
+    let home = world.hero.position;
+    world.build(Machine::Storage, AT).unwrap();
+    world
+        .build(Machine::Chest, Cell { x: AT.x - 1, ..AT })
+        .unwrap();
+    world.count_cargo();
+    world.bag.slots.fill(Stack::EMPTY);
+    for line in &world.voyage.cargo {
+        let stack = Stack::new(line.item, line.need);
+        assert!(world.bag.add(&world.catalog, stack).is_empty());
+    }
+    press_e(&mut app);
+    click(&mut app, 460, 284);
+    assert!(scene(&app).world.voyage.ready);
+    click(&mut app, 460, 284);
+    assert!(scene(&app).board.is_some());
+    assert!(scene(&app).world.voyage.rocket.is_none());
+    for _ in 0..42 {
+        app.scene.as_mut().unwrap().step_board();
+    }
+    click(&mut app, 460, 284);
+    assert!(!scene(&app).has_window());
+    assert!(scene(&app).world.is_loaded());
+    assert_eq!(scene(&app).world.hero.position, home);
+    std::fs::remove_dir_all(dir).unwrap();
 }

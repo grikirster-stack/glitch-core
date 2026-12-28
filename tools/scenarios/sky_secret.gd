@@ -75,6 +75,7 @@ func run() -> void:
 
 	# Лестница: блок справа на уровень выше ног, прыжок на него; на высоте пола — мостик.
 	var placed: int = 0
+	var found: int = 0   # готовых ступенек рельефа: блок на них не нужен
 	var steps: int = 0
 	var why: String = ""
 	var t_build: int = Time.get_ticks_msec()
@@ -90,13 +91,16 @@ func run() -> void:
 				why = "блок не встал в %s (герой x=%.1f)" % [str(target), player.global_position.x]
 				break
 			placed += 1
+		else:
+			found += 1
 		if not await _step_to(px + 1, up):
 			why = "шаг на колонку %d не удался (герой %s)" % [px + 1, str(player.global_position)]
 			break
 		steps += 1
 	var on_wreck: bool = player.on_ground and _feet_row() == fy \
 			and floori(player.global_position.x / World.TILE) >= x0
-	ok("бот достроился до обломка лестницей из блоков", on_wreck and placed >= int(sc["clearance"]),
+	# Просвет меряют под обломком, а лестница начинается рядом: на холме она короче (сид 161803).
+	ok("бот достроился до обломка лестницей из блоков", on_wreck and placed + found >= mini(int(sc["clearance"]), b0 - fy),
 			"блоков %d, шагов %d, %.1f с %s" % [placed, steps,
 			float(Time.get_ticks_msec() - t_build) / 1000.0, why])
 	for npc in held:

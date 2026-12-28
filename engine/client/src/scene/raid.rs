@@ -183,12 +183,16 @@ mod tests {
 
     #[test]
     fn plate_stands_under_the_clock_and_covers_nothing() {
-        let longest = "Налёт с неясной стороны: чини камнем или хламом. Дальше: чини камнем. Или \
-                       поставь запасную горелку.";
+        let advice = [
+            "Дальше: закрой комнату дверью. Или поставь сундук у выхода.",
+            "Почини: почтовая площадка. Возьми в лапу камень или хлам",
+        ];
+        let longest = advice.into_iter().max_by_key(|line| text::width(line, 1));
+        let longest = longest.unwrap();
         for scene in screens() {
             let (mut scene, _) = raided(scene, 10);
             let (_, lines) = scene.raid_plate().unwrap();
-            assert!(lines.join(" ").ends_with(", цель — база"));
+            assert!(lines.join(" ").ends_with(", цель — сундук"));
             scene.world.gifts.waits = true;
             let mut wide = scene.now.card.clone().unwrap();
             wide.text = "Очень длинное дело, которому на карточке не хватает места".into();

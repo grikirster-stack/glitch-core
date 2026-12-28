@@ -94,6 +94,37 @@ fn an_empty_board_tells_how_to_start() {
     assert_eq!(basket.mark, Mark::Waits, "без работника ничего не стоит");
 }
 
+/// Помятое тенями стоит на доске первым и зовёт, пока его не починят, даже если хозяйства ещё нет.
+#[test]
+fn what_the_shades_broke_comes_first() {
+    const RUINS: &str = "ПОСЛЕ НАЛЁТА";
+    let mut world = yard();
+    let chest = build(&mut world, Machine::Chest, 6);
+    assert!(rows(&world.farm_board(), RUINS).is_empty());
+    world.halt(chest);
+    let board = world.farm_board();
+    assert!(board.is_empty && board.sections[0].title == RUINS);
+    let words = ["Сундук: помяли тени: почини камнем"];
+    assert_eq!(calls(&board), words);
+    let row = &rows(&board, RUINS)[0];
+    assert_eq!(row.call_key(), "106,13|Сундук|помят");
+    assert_eq!(world.call_way(row).as_deref(), Some("→ 6 шагов"));
+
+    // Росток света говорит о себе в своём разделе.
+    world.set_tile(HOME + 9, FLOOR, Tile::DIRT.0);
+    let bud = build(&mut world, Machine::LightBud, 9);
+    build(&mut world, Machine::Basket, -6);
+    world.halt(bud);
+    let board = world.farm_board();
+    assert!(!board.is_empty && board.sections[0].title == RUINS);
+    assert_eq!(rows(&board, RUINS).len(), 1);
+
+    let paw = world.bag.selected;
+    world.bag.slots[paw] = Stack::new(Item::SCRAP, 1);
+    assert!(world.repair_held(chest));
+    assert!(rows(&world.farm_board(), RUINS).is_empty());
+}
+
 /// Где затор, доска говорит сама: чего не хватает, в какой стороне и сколько до него шагов.
 #[test]
 fn the_board_calls_the_cat_where_work_stands() {

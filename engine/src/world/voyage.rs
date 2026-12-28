@@ -394,7 +394,7 @@ impl GameWorld {
     }
 
     /// Пересчитать склад: доска, список и сколько лежит.
-    fn count_cargo(&mut self) {
+    pub fn count_cargo(&mut self) {
         let boards = self.buildings.iter();
         let boards = boards.filter(|building| building.kind == Kind::Storage);
         let boards: Vec<Cell> = boards.map(|building| building.cell).collect();

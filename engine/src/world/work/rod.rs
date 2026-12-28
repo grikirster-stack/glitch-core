@@ -391,14 +391,13 @@ impl GameWorld {
 
     /// E у удочки: покормить рыбу плодом из лапы, погладить рыбака, а у свободной — закинуть и
     /// тянуть.
-    pub(super) fn visit_rod(&mut self, i: usize) {
-        let held = self.bag.selected_stack().item;
+    pub(super) fn visit_rod(&mut self, i: usize, held: Item) {
         if self.rod(i).is_some_and(|rod| rod.eats(held)) {
             let words = self.feed_fish(i, held);
             return self.said.push(words);
         }
         if self.place(i).worker.is_some() {
-            self.visit_place(i);
+            self.visit_place(i, held);
             self.look_at_water(i);
             // Рыбак у пустой воды ждал бы вечно.
             if self
@@ -411,11 +410,11 @@ impl GameWorld {
             return;
         }
         self.look_at_water(i);
-        let words = self.use_rod(i);
+        let words = self.use_rod(i, held);
         self.said.extend(words);
     }
 
-    fn use_rod(&mut self, i: usize) -> Option<String> {
+    fn use_rod(&mut self, i: usize, held: Item) -> Option<String> {
         let rod = *self.rod(i)?;
         if rod.water == (0, 0) {
             return Some(format!(
@@ -441,7 +440,7 @@ impl GameWorld {
                 let is_caught = self.rod_pond(i).is_some_and(Water::catch);
                 self.look_at_water(i);
                 Some(if is_caught {
-                    self.land_fish(i)
+                    self.land_fish(i, held)
                 } else {
                     "Сорвалась!".into()
                 })
@@ -464,10 +463,10 @@ impl GameWorld {
     }
 
     /// Рыбка на берегу: в кошелёк, а с ведром воды в лапе — живой в него.
-    fn land_fish(&mut self, i: usize) -> String {
+    fn land_fish(&mut self, i: usize, held: Item) -> String {
         self.rod_mut(i).splash = SPLASH;
         self.hear_place(i, Sound::Coin, -8., 1.2);
-        if self.bag.selected_stack().item == Item::BUCKET_WATER {
+        if held == Item::BUCKET_WATER {
             self.bag.spend_held();
             self.hand_over(Stack::new(Item::BUCKET_FISH, 1));
             return "Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил."

@@ -152,6 +152,36 @@ fn a_hero_casts_waits_and_pulls() {
     assert_eq!(cast(&world, rod), Cast::Idle, "ушёл — леска смотана");
 }
 
+/// В обзоре удочкой пользуются пустой лапой, даже когда в поясе выбрано ведро.
+#[test]
+fn the_workshop_hand_lands_a_fish_without_touching_the_selected_bucket() {
+    let (mut world, rod) = shore(6, 3);
+    assert!(!world.editor_visit_place(rod));
+    world.clock.pace = mur_glitch_core::world::Pace::Workshop;
+    world.take_purse(Purse::default(), 7);
+    pond(&mut world).fish = 4.;
+    live(&mut world, 2.1);
+    hold(&mut world, Item::BUCKET_WATER, 1);
+    assert!(world.editor_visit_place(rod));
+    for _ in 0..1200 {
+        if matches!(cast(&world, rod), Cast::Bites(_)) {
+            break;
+        }
+        live(&mut world, 0.05);
+    }
+    assert!(matches!(cast(&world, rod), Cast::Bites(_)));
+    world.begin_editing();
+    assert!(world.editor_visit_place(rod));
+    assert_eq!(cast(&world, rod), Cast::Idle);
+    assert_eq!(world.rod(rod).unwrap().fish, 3);
+    assert_eq!(
+        world.bag.selected_stack(),
+        Stack::new(Item::BUCKET_WATER, 1)
+    );
+    assert_eq!(world.bag.count_of(Item::BUCKET_FISH), 0);
+    assert_eq!(world.purse.fish, None);
+}
+
 /// Рыбку вытащили в ведро с водой и выпустили в свой пруд. Последнюю не поймать, а пустой пруд
 /// заводят рыбками из кошелька.
 #[test]

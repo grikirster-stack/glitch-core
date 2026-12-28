@@ -195,6 +195,8 @@ func run_host() -> void:
 	ok("процесс «Снега» поднят", await wait_until(func() -> bool: return Universe.is_alive(Biomes.SNOW), 15.0))
 	ok("маршрут в «Снег» открыт во вселенной", Universe.routes().has(Biomes.SNOW))
 	ok("клиент ушёл с сервера Мурграда", await wait_until(func() -> bool: return Net.peers.size() <= 1, 15.0))
+	ok("дома сказали, что Аня летит в «Снег», а не «выходит из игры»", notes_with("Аня летит в «Снег».") == 1
+			and notes_with("выходит из игры") == 0, str(notes))
 	ok("котолёт улетел из Мурграда", v.rocket_cell.x < 0)
 	ok("клиент закончил в «Снеге»", await wait_exit([0], HOP_WAIT + 30.0))
 
@@ -246,6 +248,7 @@ func run_host() -> void:
 			"меток %d из %d" % [_count_in((asleep as Dictionary).get("state"), MARK) if asleep is Dictionary else -1, int(_bag[0])])
 
 	# --- Клиент входит в дом напрямую: рюкзака ему дом не даёт, будит «Снег» и шлёт следом.
+	notes.clear()
 	Game.player_joined.connect(_on_guest)
 	relaunch(0)
 	var came: bool = await wait_until(func() -> bool: return not _guest.is_empty(), JOIN_WAIT)
@@ -257,6 +260,8 @@ func run_host() -> void:
 		var again: int = int(Universe.spawned.get(Biomes.SNOW, -1))
 		return again > 0 and again != pid and Universe.is_alive(Biomes.SNOW), 20.0))
 	ok("клиент ушёл из дома следом за героем", await wait_until(func() -> bool: return Net.peers.size() <= 1, 30.0))
+	ok("о том, кто здесь и не играл, дома не говорят ни «входит», ни «выходит»", notes_with("из игры") == 0
+			and notes_with("в игру") == 0, str(notes))
 	ok("дом: что гость подобрал, пока ждал, осталось на земле", await wait_until(func() -> bool:
 		return _on_ground(FOUND) == 2, 3.0), "на земле %d" % _on_ground(FOUND))
 	kept = Net.parked.get(uid, {})

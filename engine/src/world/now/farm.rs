@@ -1,6 +1,7 @@
 //! Хозяйство на карточке «Сейчас» (scripts/world/farm_goal.gd): чего не хватает двору, что в нём построить
-//! дальше, как нанять первого работника и на что потратить рыбок. Об одном карточка говорит не дольше
-//! [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело сдвинулось — счёт времени заново.
+//! дальше, что починить после налёта, как нанять первого работника и на что потратить рыбок. Об одном
+//! карточка говорит не дольше [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело
+//! сдвинулось — счёт времени заново.
 //!
 //! Ярмарка соседей, схемы и история придут сюда со своими системами.
 
@@ -35,6 +36,8 @@ const CALLS: f64 = 60.0;
 const DEEP: i32 = 6;
 /// Сколько раз с загрузки мира можно звать к памятнику вне очереди.
 const STATUE_TIMES: u8 = 3;
+/// И сколько — чинить помятое. Починил всё — счёт заново.
+const MEND_TIMES: u8 = 3;
 /// Встречать ниндзя у рабочего места зовут не больше стольких вечеров, а ночью — пока он не дальше
 /// стольких точек.
 const EVENINGS: u32 = 3;
@@ -52,6 +55,8 @@ pub(super) enum Main {
 /// К чему зовут вне очереди.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Call {
+    /// Починить то, что помяли тени.
+    Mend,
     School,
     /// Прилавок не видит урожая: перенести его.
     Shop,
@@ -107,6 +112,8 @@ pub(super) struct Memory {
     since: Option<f64>,
     done: i32,
     /// В какой день звали в прошлый раз.
+    mend: Option<i64>,
+    mend_calls: u8,
     school: Option<i64>,
     shop: Option<i64>,
     statue: Option<i64>,
@@ -275,9 +282,9 @@ impl Memory {
 
     // ------------------------------------------------------------------ ВНЕ ОЧЕРЕДИ
 
-    /// Позвать на учёбу или к прилавку, который не видит урожая, не дожидаясь, пока дело встанет: у
-    /// занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и не под землёй. `bound` —
-    /// котолёт готов и ждёт: дома дел больше нет.
+    /// Позвать чинить помятое, на учёбу или к прилавку, который не видит урожая, не дожидаясь, пока дело
+    /// встанет: у занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и не под землёй.
+    /// `bound` — котолёт готов и ждёт: дома дел больше нет.
     fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
         let (now, day) = (world.clock.seconds, world.clock.day);
         if let Some(call) = self.call {
@@ -311,6 +318,10 @@ impl Memory {
         }
         (self.call, self.since) = (Some(call), Some(now));
         match call {
+            Call::Mend => {
+                self.mend = Some(day);
+                self.mend_calls += 1;
+            }
             Call::School => self.school = Some(day),
             Call::Shop => self.shop = Some(day),
             Call::Statue => {
@@ -325,7 +336,13 @@ impl Memory {
 
     fn pick_call(&mut self, world: &GameWorld) -> Option<Call> {
         let day = Some(world.clock.day);
-        if self.shop != day && self.shop_step(world).is_some() {
+        let is_whole = world.ruins().is_empty();
+        if is_whole {
+            self.mend_calls = 0;
+        }
+        if !is_whole && self.mend != day && self.mend_calls < MEND_TIMES {
+            Some(Call::Mend)
+        } else if self.shop != day && self.shop_step(world).is_some() {
             Some(Call::Shop)
         } else if self.school != day && world.school_step().is_some() {
             Some(Call::School)
@@ -341,6 +358,7 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
+            Call::Mend => world.mend_step(),
             Call::School => world.school_step(),
             Call::Shop => self.shop_step(world),
             Call::Statue => world.statue_step(false),

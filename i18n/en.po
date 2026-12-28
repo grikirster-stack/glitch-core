@@ -1105,10 +1105,6 @@ msgid "Котики Мурграда живут на острове в небе:
 msgstr "The kitties of Murgrad live on an island in the sky: go %s along the signs, and at the last one climb up the vine ↑"
 
 #: scripts/autoload/game.gd
-msgid "Котиков на связи: %d — ядру нужно деталей ×%.2f."
-msgstr "Kitties online: %d — the core needs ×%.2f parts."
-
-#: scripts/autoload/game.gd
 msgid "Красная"
 msgstr "Red"
 
@@ -3157,7 +3153,6 @@ msgid "Друзья из интернета: «По IP» → %s"
 msgstr "Friends from the internet: “By IP” → %s"
 
 #: scripts/autoload/net.gd
-#: scripts/net/net_players.gd
 msgid "Игрок"
 msgstr "Player"
 
@@ -3290,6 +3285,10 @@ msgid "Налёт с %s, цель — %s"
 msgstr "Raid from the %s, target — %s"
 
 #: scripts/autoload/threat.gd
+msgid "Налёт с %s. Почини: %s"
+msgstr "Raid from the %s. Fix: %s"
+
+#: scripts/autoload/threat.gd
 msgid "Налёт с %s: участок встанет за сутки"
 msgstr "Raid from the %s: the section will be back up in a day"
 
@@ -3322,10 +3321,6 @@ msgstr "to backpack"
 #: scripts/autoload/threat.gd
 msgid "востока"
 msgstr "east"
-
-#: scripts/autoload/threat.gd
-msgid "грядка"
-msgstr "the garden bed"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
 #: scripts/autoload/threat.gd
@@ -10818,6 +10813,7 @@ msgstr "This fish bank is already the biggest: zone — %s."
 #: scripts/entities/player.gd
 #: scripts/machines/ski_rental.gd
 #: scripts/net/links.gd
+#: scripts/net/net_coop.gd
 #: scripts/ui/journal_panel.gd
 msgid "Котик"
 msgstr "Kitty"
@@ -15888,6 +15884,25 @@ msgstr "Chat with friends: T or Enter key"
 msgid "Чат с друзьями: кнопка «чат»"
 msgstr "Chat with friends: the “chat” button"
 
+#. в игру по сети вошёл друг; его ник
+#: scripts/net/net_coop.gd
+msgid "%s входит в игру."
+msgstr "%s is joining the game."
+
+#: scripts/net/net_coop.gd
+msgid "%s выходит из игры."
+msgstr "%s is leaving the game."
+
+#. друг улетел на котолёте в другой край планеты: ник и название края («Снег»)
+#: scripts/net/net_coop.gd
+msgid "%s летит в «%s»."
+msgstr "%s is flying to “%s”."
+
+#. друг улетел на котолёте в мир соседа: ник и название мира
+#: scripts/net/net_coop.gd
+msgid "%s летит в мир «%s»."
+msgstr "%s is flying to the world “%s”."
+
 #: scripts/net/net_coop.gd
 msgid "%s: передышек %d"
 msgstr "%s: rests %d"
@@ -16079,10 +16094,6 @@ msgstr "shared in {n} {days}"
 #: scripts/net/net_lobby.gd
 msgid "поиск в сети недоступен: порт %d занят (%s)"
 msgstr "network search is unavailable: port %d is busy (%s)"
-
-#: scripts/net/net_players.gd
-msgid "%s выходит из игры."
-msgstr "%s is leaving the game."
 
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
@@ -18175,6 +18186,10 @@ msgid "Возьми «Расколдунчик» в лапу и съешь! · {
 msgstr "Hold the “Uncurse cookie” and eat it! · {s} s"
 
 #: scripts/ui/hud.gd
+msgid "Возьми в лапу камень или хлам"
+msgstr "Hold a stone or some scrap"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Time of day [T]: runs by itself → morning → day → night"
 
@@ -18230,10 +18245,6 @@ msgstr "Next: close the room with a door. Or put a chest at the output."
 #: scripts/ui/hud.gd
 msgid "Дальше: поставь грядку. Или закрой комнату."
 msgstr "Next: place a spore bed. Or close the room."
-
-#: scripts/ui/hud.gd
-msgid "Дальше: чини камнем. Или поставь запасную горелку."
-msgstr "Next: fix with stone. Or place a spare burner."
 
 #: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
@@ -18767,6 +18778,10 @@ msgid "Показать"
 msgstr "Show"
 
 #: scripts/ui/hud.gd
+msgid "Помято налётом: возьми в лапу камень"
+msgstr "Dented in the raid: hold a stone to fix it"
+
+#: scripts/ui/hud.gd
 msgid "Посади семечко (ПКМ)"
 msgstr "Plant a seed (right click)"
 
@@ -18803,12 +18818,17 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Place a lamp · the worm fears light"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Почини после налёта"
 msgstr "Fix up after the raid"
 
 #: scripts/ui/hud.gd
 msgid "Почини участок: дождись суток"
 msgstr "Fix the section: wait a day"
+
+#: scripts/ui/hud.gd
+msgid "Почини: %s"
+msgstr "Fix: %s"
 
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
@@ -25790,6 +25810,10 @@ msgid "Отменить"
 msgstr "Cancel"
 
 #: scripts/world/farm_board.gd
+msgid "ПОСЛЕ НАЛЁТА"
+msgstr "AFTER THE RAID"
+
+#: scripts/world/farm_board.gd
 msgid "ПОЧТА"
 msgstr "MAIL"
 
@@ -26440,6 +26464,10 @@ msgid "положи в сундук"
 msgstr "put it in the chest"
 
 #: scripts/world/farm_board.gd
+msgid "помяли тени: почини камнем"
+msgstr "dented by shadows: fix it with stone"
+
+#: scripts/world/farm_board.gd
 msgid "поставь рядом сундук для посылок"
 msgstr "place a chest for parcels nearby"
 
@@ -26683,6 +26711,10 @@ msgstr "Tap the card"
 #: scripts/world/farm_goal.gd
 msgid "Накопай камня"
 msgstr "Dig some stone"
+
+#: scripts/world/farm_goal.gd
+msgid "Налёт теней"
+msgstr "Shadow raid"
 
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"

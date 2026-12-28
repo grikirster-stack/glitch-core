@@ -204,6 +204,7 @@ impl Scene {
         self.step_window();
         self.step_neuron();
         self.step_display();
+        self.step_board();
     }
 
     pub(super) fn choose_editor(&mut self, action: Action) {

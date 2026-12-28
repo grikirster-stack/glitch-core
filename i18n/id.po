@@ -1105,10 +1105,6 @@ msgid "Котики Мурграда живут на острове в небе:
 msgstr "Kucing-kucing Murgrad tinggal di pulau di langit: pergi %s mengikuti papan petunjuk, di papan terakhir panjat sulur ke atas ↑"
 
 #: scripts/autoload/game.gd
-msgid "Котиков на связи: %d — ядру нужно деталей ×%.2f."
-msgstr "Kucing online: %d — inti butuh komponen ×%.2f."
-
-#: scripts/autoload/game.gd
 msgid "Красная"
 msgstr "Merah"
 
@@ -3156,7 +3152,6 @@ msgid "Друзья из интернета: «По IP» → %s"
 msgstr "Teman dari internet: “Lewat IP” → %s"
 
 #: scripts/autoload/net.gd
-#: scripts/net/net_players.gd
 msgid "Игрок"
 msgstr "Pemain"
 
@@ -3289,6 +3284,10 @@ msgid "Налёт с %s, цель — %s"
 msgstr "Serbuan dari %s, sasaran — %s"
 
 #: scripts/autoload/threat.gd
+msgid "Налёт с %s. Почини: %s"
+msgstr "Serbuan dari %s. Perbaiki: %s"
+
+#: scripts/autoload/threat.gd
 msgid "Налёт с %s: участок встанет за сутки"
 msgstr "Serbuan dari %s: bagian itu pulih dalam sehari"
 
@@ -3321,10 +3320,6 @@ msgstr "ke ransel"
 #: scripts/autoload/threat.gd
 msgid "востока"
 msgstr "timur"
-
-#: scripts/autoload/threat.gd
-msgid "грядка"
-msgstr "bedeng"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
 #: scripts/autoload/threat.gd
@@ -10810,6 +10805,7 @@ msgstr "Celengan ini sudah paling besar: zona — %s."
 #: scripts/entities/player.gd
 #: scripts/machines/ski_rental.gd
 #: scripts/net/links.gd
+#: scripts/net/net_coop.gd
 #: scripts/ui/journal_panel.gd
 msgid "Котик"
 msgstr "Kucing"
@@ -15871,6 +15867,25 @@ msgstr "Obrolan dengan teman: tombol T atau Enter"
 msgid "Чат с друзьями: кнопка «чат»"
 msgstr "Obrolan dengan teman: tombol “obrolan”"
 
+#. в игру по сети вошёл друг; его ник
+#: scripts/net/net_coop.gd
+msgid "%s входит в игру."
+msgstr "%s masuk ke permainan."
+
+#: scripts/net/net_coop.gd
+msgid "%s выходит из игры."
+msgstr "%s keluar dari permainan."
+
+#. друг улетел на котолёте в другой край планеты: ник и название края («Снег»)
+#: scripts/net/net_coop.gd
+msgid "%s летит в «%s»."
+msgstr "%s terbang ke “%s”."
+
+#. друг улетел на котолёте в мир соседа: ник и название мира
+#: scripts/net/net_coop.gd
+msgid "%s летит в мир «%s»."
+msgstr "%s terbang ke dunia “%s”."
+
 #: scripts/net/net_coop.gd
 msgid "%s: передышек %d"
 msgstr "%s: istirahat %d"
@@ -16062,10 +16077,6 @@ msgstr "jadi milik bersama dalam {n} {days}"
 #: scripts/net/net_lobby.gd
 msgid "поиск в сети недоступен: порт %d занят (%s)"
 msgstr "pencarian jaringan tak tersedia: port %d dipakai (%s)"
-
-#: scripts/net/net_players.gd
-msgid "%s выходит из игры."
-msgstr "%s keluar dari permainan."
 
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
@@ -18158,6 +18169,10 @@ msgid "Возьми «Расколдунчик» в лапу и съешь! · {
 msgstr "Pegang “Kue penawar” lalu makan! · {s} dtk"
 
 #: scripts/ui/hud.gd
+msgid "Возьми в лапу камень или хлам"
+msgstr "Pegang batu atau rongsokan"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Waktu [T]: berjalan sendiri → pagi → siang → malam"
 
@@ -18213,10 +18228,6 @@ msgstr "Berikutnya: tutup ruangan dengan pintu. Atau pasang peti di keluaran."
 #: scripts/ui/hud.gd
 msgid "Дальше: поставь грядку. Или закрой комнату."
 msgstr "Berikutnya: pasang bedeng. Atau tutup ruangan."
-
-#: scripts/ui/hud.gd
-msgid "Дальше: чини камнем. Или поставь запасную горелку."
-msgstr "Berikutnya: perbaiki dengan batu. Atau pasang pembakar cadangan."
 
 #: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
@@ -18750,6 +18761,10 @@ msgid "Показать"
 msgstr "Tampilkan"
 
 #: scripts/ui/hud.gd
+msgid "Помято налётом: возьми в лапу камень"
+msgstr "Penyok saat serbuan: pegang batu"
+
+#: scripts/ui/hud.gd
 msgid "Посади семечко (ПКМ)"
 msgstr "Tanam biji (klik kanan)"
 
@@ -18786,12 +18801,17 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Pasang lentera · cacing takut cahaya"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Почини после налёта"
 msgstr "Perbaiki setelah serbuan"
 
 #: scripts/ui/hud.gd
 msgid "Почини участок: дождись суток"
 msgstr "Perbaiki bagian: tunggu sehari"
+
+#: scripts/ui/hud.gd
+msgid "Почини: %s"
+msgstr "Perbaiki: %s"
 
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
@@ -25769,6 +25789,10 @@ msgid "Отменить"
 msgstr "Batal"
 
 #: scripts/world/farm_board.gd
+msgid "ПОСЛЕ НАЛЁТА"
+msgstr "SETELAH SERBUAN"
+
+#: scripts/world/farm_board.gd
 msgid "ПОЧТА"
 msgstr "POS"
 
@@ -26419,6 +26443,10 @@ msgid "положи в сундук"
 msgstr "taruh di peti"
 
 #: scripts/world/farm_board.gd
+msgid "помяли тени: почини камнем"
+msgstr "penyok oleh bayangan: perbaiki dengan batu"
+
+#: scripts/world/farm_board.gd
 msgid "поставь рядом сундук для посылок"
 msgstr "pasang peti paket di dekatnya"
 
@@ -26661,6 +26689,10 @@ msgstr "Ketuk kartunya"
 #: scripts/world/farm_goal.gd
 msgid "Накопай камня"
 msgstr "Gali batu"
+
+#: scripts/world/farm_goal.gd
+msgid "Налёт теней"
+msgstr "Serbuan bayangan"
 
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"

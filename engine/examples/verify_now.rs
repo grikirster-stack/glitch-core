@@ -339,6 +339,10 @@ fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
             fresh.for_each(|drop| settle(drop, tosses.next()));
             assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
         }
+        "mend" => {
+            let i = world.building_at(cell(&deed[1])).unwrap();
+            world.buildings[i].broken = false;
+        }
         "rest" => (),
         other => panic!("{other} неизвестно"),
     }

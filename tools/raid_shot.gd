@@ -104,7 +104,7 @@ func _run() -> void:
 			game.set("raid_phase", 1)
 			game.set("raid_target", inside)
 			game.set("raid_remain", 25.0)
-			hud.raid_line = String(threat.call("_raid_line", {"side": "востока", "kind": "bed"}))
+			hud.raid_line = String(threat.call("_raid_line", "востока", "SporeBed"))
 			hud.raid_cell = inside
 	await _frames(6)
 	var plate: String = hud.plate_text() if hud.has_method("plate_text") else ""

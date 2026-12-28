@@ -4,7 +4,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##
 ##  * N = 2: дуги хоста видны Ане (COOP CORE), требование ×1.25 всё ещё считается;
 ##  * пять дуг — запуск отказывает; шестая — ядро запущено; белый не седьмая;
-##  * Аня вышла и вернулась — дуги на месте (не гаснут), команде — уведомление о N.
+##  * Аня вышла и вернулась — дуги на месте (не гаснут); хозяину о ней сказали по имени и ни слова о деталях:
+##    свободное ядро зажигают дугами, а «ядру нужно деталей ×1.25» встречало каждого гостя.
 ## Отсчёты — по игровым часам (wait_until), не по кадрам.
 
 const WAIT: float = 8.0
@@ -60,13 +61,15 @@ func run_host() -> void:
 	ok("N = 1: требование одиночное",
 			await wait_until(func() -> bool: return Game.relay_req == req1, WAIT), str(Game.relay_req))
 	ok("N = 1: дуги целы", Game.core_arcs == int(share_get("arcs")), str(Game.core_arcs))
-	# Запуск выше шлёт «СИГНАЛ УШЁЛ» через тот же Game.notification, что и состав.
-	ok("уведомление команде: котиков 1, ×1", notes_with("Котиков на связи: 1") >= 1, str(notes))
+	ok("о выходе сказали по имени и без счёта деталей", notes_with("Аня выходит из игры.") == 1 and notes_with("детал") == 0,
+			str(notes))
 
 	# --- Аня вернулась: N = 2.
 	share_put("req", req2)
+	notes.clear()
 	relaunch(0)
 	ok("Аня вошла снова", await wait_players(2, 45.0))
+	ok("о входе — тоже", notes_with("Аня входит в игру.") == 1 and notes_with("детал") == 0, str(notes))
 	ok("N = 2 снова: требование хоста ×1.25", await wait_until(func() -> bool: return Game.relay_req == req2, WAIT),
 			str(Game.relay_req))
 	ok("N = 2 снова: дуги те же", Game.core_arcs == int(share_get("arcs")))

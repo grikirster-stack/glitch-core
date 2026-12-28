@@ -66,6 +66,8 @@ pub enum Deed {
     Grave,
     /// Поговорить с жителем, отдать то, что он просил.
     Talk,
+    /// Угостить дикого червя лакомством из лапы.
+    Treat,
     /// Запустить сигнал Радужного ядра, если держать, а пока дуг не хватает — узнать, какую зажигать.
     Launch,
     /// Прочесть терминал, если держать.
@@ -296,6 +298,11 @@ impl GameWorld {
         });
         if let Some((_, target)) = giant.filter(|(is_wanted, _)| *is_wanted) {
             return Some(target);
+        }
+        if let Some(i) = self.wild_at_hand() {
+            let (x, y) = cell_of(self.wilds[i].position);
+            let (cell, deed) = (Cell { x, y }, Deed::Treat);
+            return Some(Target { cell, deed });
         }
         let working = self.nearest(|i, away| self.deed(i, away));
         // Терминал уступает только той постройке, что ближе него.
@@ -549,6 +556,7 @@ impl GameWorld {
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
+            Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
             Some(Deed::Grave) => Some((self.graves[self.grave_near(self.hero.position)?].at, BOX)),
             _ => None,
         };
@@ -658,6 +666,12 @@ impl GameWorld {
                 let npc = self.talker().filter(|_| fresh)?;
                 return self.talk_to(npc);
             }
+            (Deed::Treat, _) => {
+                key.used = true;
+                let worm = self.wild_at_hand().filter(|_| fresh)?;
+                self.treat_wild(worm);
+                return None;
+            }
             (Deed::Launch, _) => {
                 if self.rainbow.hold.is_none() && self.rainbow.next_arc().is_some() {
                     key.used = true;
@@ -692,7 +706,7 @@ impl GameWorld {
             }
             (Deed::Collect, Some(i)) => {
                 key.used = true;
-                return fresh.then(|| self.collect(i)).flatten();
+                return fresh.then(|| self.collect(i, self.hero.position)).flatten();
             }
             (Deed::Visit, Some(i)) => {
                 key.used = true;
@@ -832,6 +846,7 @@ impl GameWorld {
         }
         let i = self.building_at(cell)?;
         let reply = match &self.buildings[i].work {
+            Work::SporeBed(_) | Work::Press(_) => self.collect(i, center((cell.x, cell.y)))?,
             Work::Burner(_) => self.stoke(i, Stack::EMPTY),
             Work::Pharos(pharos) if pharos.color == YELLOW => {
                 self.tend_lighthouse(i, Stack::EMPTY.item)

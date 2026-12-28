@@ -81,6 +81,7 @@ mod turn;
 mod voice;
 mod volcano;
 mod voyage;
+pub mod wild;
 mod wings;
 pub mod work;
 pub mod worm;
@@ -151,6 +152,7 @@ pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
+pub use wild::Wild;
 pub use wings::Firework;
 pub use work::{Pail, Workplace, Yield};
 pub use worm::{Burrow, Feeder, Worm};
@@ -173,6 +175,7 @@ use spell::Gossip;
 use splash::Splash;
 use threat::{Flying, Threat};
 use voyage::Covered;
+use wild::Den;
 use wings::Fuse;
 use work::{Crew, Feast, Household};
 
@@ -452,6 +455,9 @@ pub struct GameWorld {
     /// Большой Мур. Место для дома он ищет один раз: звали ли его, помнит второе поле.
     pub giant: Option<Giant>,
     is_giant_called: bool,
+    /// Дикие черви. В файл они тоже не пишутся.
+    pub wilds: Vec<Wild>,
+    den: Den,
     /// Склянки в полёте и номер последней.
     pub flasks: Vec<Flask>,
     thrown: u32,
@@ -811,6 +817,8 @@ impl GameWorld {
             squad: Squad::default(),
             giant: None,
             is_giant_called: false,
+            wilds: Vec::new(),
+            den: Den::default(),
             flasks: Vec::new(),
             balls: Balls::default(),
             thrown: 0,
@@ -1290,8 +1298,8 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность озёр,
-    /// постройки.
+    /// Мур, дикие черви, ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
+    /// живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1312,6 +1320,7 @@ impl GameWorld {
         self.wake_cat();
         self.call_birds();
         self.call_giant();
+        self.tend_wilds();
         self.call_ninjas();
         self.each_cat(Self::find_skeleton);
         self.step_volcano(STEP, editing);

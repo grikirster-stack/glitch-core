@@ -612,6 +612,10 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+        self.draw_wilds(&mut sketch, frame);
+        done(&sketch, Material::Lit);
+        self.draw_wild_spots(&mut sketch, frame);
+        done(&sketch, Material::Glowing);
         let plumed = self.plumed();
         if !plumed.is_empty() {
             done(&sketch, Material::Plain);

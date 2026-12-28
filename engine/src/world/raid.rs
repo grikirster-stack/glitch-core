@@ -4,7 +4,7 @@
 
 pub(super) mod ground;
 
-use super::{phantom::Phantom, GameWorld, Work, STEP};
+use super::{phantom::Phantom, Building, GameWorld, Work, STEP};
 use crate::{
     body::center,
     catalog::{
@@ -40,6 +40,8 @@ const GARDEN: i32 = 48;
 /// Панель не дальше стольких клеток от постройки хозяина — это его комната.
 const YARD: i32 = 18;
 const GNAWS: &str = "Тень грызёт постройку — прогони её!";
+/// Чем чинят помятое. Так же говорит карточка «Сейчас».
+pub(super) const MEND_WITH: &str = "Возьми в лапу камень или хлам";
 const NOWHERE: Cell = Cell { x: -1, y: -1 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
@@ -126,6 +128,8 @@ pub struct Raid {
     /// Тень дошла и грызёт.
     gnaws: bool,
     harm: Option<Harm>,
+    /// Помятая постройка: где и какая. Итог зовёт её по имени, даже если её уже унесли.
+    broke: Option<(Cell, Kind)>,
     /// Участок стены, который встанет сам, и через сколько секунд.
     section: Option<(Cell, f64)>,
     /// Сколько секунд тень не подходит ближе и сколько пикселей ей оставалось.
@@ -135,7 +139,7 @@ pub struct Raid {
     mark: Option<Cell>,
     /// Метка, с которой налёт начался: перенос посреди него тень не сбивает.
     anchor: Option<Cell>,
-    /// Итог с советом и до какой секунды игры он на плашке.
+    /// Совет после итога и до какой секунды игры он на плашке.
     note: String,
     note_till: f64,
     /// Итог ещё на плашке, и совет меняется вместе с базой. Прочитанный из файла остаётся как был.
@@ -173,6 +177,7 @@ impl Raid {
             left: game.float("raid_remain", 0.0),
             gnaws: false,
             harm: Harm::ALL.into_iter().find(|known| known.id() == harm),
+            broke: None,
             section: section.filter(|&(_, left)| left > 0.0),
             stall: 0.0,
             best: None,
@@ -209,7 +214,7 @@ impl Raid {
     /// Ночи сброшены (`Threat.reset`), а счёт налётов и метка базы остаются.
     pub(super) fn forget_night(&mut self) {
         self.last = 0;
-        self.gnaws = false;
+        (self.gnaws, self.broke) = (false, None);
         (self.entrance, self.side, self.section) = (None, None, None);
         self.start_afresh();
     }
@@ -322,7 +327,7 @@ impl GameWorld {
         raid.last = day;
         raid.number += 1;
         raid.left = RAID_WARN_LEAD;
-        raid.harm = None;
+        (raid.harm, raid.broke) = (None, None);
         raid.gnaws = false;
         raid.start_afresh();
         self.aim_raid(plan);
@@ -487,7 +492,7 @@ impl GameWorld {
 
     /// Сосед по миру чинит своё сам, а постройку друга, который вышел из игры, отстоять некому: такие налёт не
     /// трогает.
-    fn is_off_limits(&self, cell: Cell) -> bool {
+    pub(super) fn is_off_limits(&self, cell: Cell) -> bool {
         self.building_at(cell).is_some_and(|i| {
             let building = &self.buildings[i];
             building.kind == Kind::KeeperPost || self.is_neighbors(building) || self.is_deserted(i)
@@ -563,6 +568,9 @@ impl GameWorld {
             self.raid.harm = Some(Harm::Section);
         } else if let Some(i) = self.building_at(at).or_else(|| self.prey_beside(at)) {
             self.halt(i);
+            // Цель унесли, помята соседка: и метка на карте, и слова теперь о ней.
+            let Building { kind, cell, .. } = self.buildings[i];
+            (self.raid.target, self.raid.broke) = (Some(cell), Some((cell, kind)));
             self.raid.harm = Some(Harm::Device);
         } else {
             return;
@@ -606,17 +614,17 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ СЛОВА
 
-    /// Строка о налёте для плашки: откуда ждать, что делать и чем кончилось.
+    /// Строка о налёте для плашки: откуда ждать, что делать и чем кончилось. Помятое починили или
+    /// унесли — она молчит.
     pub fn raid_words(&self) -> Option<String> {
         let raid = &self.raid;
         match raid.stage {
             Stage::On if raid.gnaws => Some(GNAWS.into()),
             Stage::Warned | Stage::On => {
-                let target = raid.target.and_then(|cell| self.building_at(cell));
-                let bed = target.is_some_and(|i| self.buildings[i].kind == Kind::SporeBed);
-                let what = if bed { "грядка" } else { "база" };
-                Some(format!("{}, цель — {what}", self.raid_side()))
+                let prey = self.prey_name().unwrap_or_else(|| "база".into());
+                Some(format!("{}, цель — {prey}", self.raid_side()))
             }
+            _ if self.is_raid_mended() => None,
             Stage::Over => Some(self.raid_outcome()),
             Stage::Quiet => (self.clock.seconds < raid.note_till).then(|| raid.note.clone()),
         }
@@ -627,26 +635,48 @@ impl GameWorld {
         format!("Налёт с {side}")
     }
 
-    fn raid_outcome(&self) -> String {
-        let Raid {
-            harm,
-            number,
-            rewarded,
-            ..
-        } = self.raid;
-        let words = match harm {
-            Some(Harm::Section) => ": участок встанет за сутки",
-            Some(Harm::Device) => ": чини камнем или хламом",
-            None if rewarded == number => " отбит",
-            None => " не дошёл",
-        };
-        self.raid_side() + words
+    /// Имя постройки посреди строки: «сундук», «споровая грядка».
+    fn name_of(&self, kind: Kind) -> Option<String> {
+        Some(self.catalog.item_name(kind.item()?).to_lowercase())
     }
 
-    /// Итог последнего налёта с советом.
+    /// К какой постройке идёт тень. `None` — её уже унесли.
+    fn prey_name(&self) -> Option<String> {
+        let prey = self.building_at(self.raid.target?)?;
+        self.name_of(self.buildings[prey].kind)
+    }
+
+    /// Что помято. В файле этого нет: после загрузки имя подскажет то, что стоит на месте цели.
+    fn broken_name(&self) -> Option<String> {
+        let known = self.raid.broke.and_then(|(_, kind)| self.name_of(kind));
+        known.or_else(|| self.prey_name())
+    }
+
+    /// Помятое этим налётом уже починили или унесли.
+    fn is_raid_mended(&self) -> bool {
+        self.raid.broke.is_some_and(|(cell, _)| {
+            let ruin = self.building_at(cell);
+            ruin.is_none_or(|i| !self.buildings[i].broken)
+        })
+    }
+
+    fn raid_outcome(&self) -> String {
+        let (raid, side) = (&self.raid, self.raid_side());
+        match raid.harm {
+            Some(Harm::Section) => side + ": участок встанет за сутки",
+            Some(Harm::Device) => match self.broken_name() {
+                Some(name) => format!("{side}. Почини: {name}"),
+                None => side + ": чини камнем или хламом",
+            },
+            None if raid.rewarded == raid.number => side + " отбит",
+            None => side + " не дошёл",
+        }
+    }
+
+    /// Что на плашке после итога: сам он там уже был, остаётся совет.
     fn raid_note(&self) -> String {
         if self.raid.advises {
-            format!("{}. {}", self.raid_outcome(), self.raid_advice())
+            self.raid_advice()
         } else {
             self.raid.note.clone()
         }
@@ -673,18 +703,22 @@ impl GameWorld {
         home.unwrap_or(mark)
     }
 
-    /// Что делать дальше: одно дело и одно на замену.
-    fn raid_advice(&self) -> &'static str {
+    /// Что делать дальше: починить помятое, а если всё цело — одно дело и одно на замену.
+    fn raid_advice(&self) -> String {
         let home = self.raid_home();
         let is_bed = |kind, cell| kind == Kind::SporeBed && away(cell, home) < GARDEN;
-        match self.raid.harm {
+        let words = match self.raid.harm {
+            Some(Harm::Device) => match self.broken_name() {
+                Some(name) => return format!("Почини: {name}. {MEND_WITH}"),
+                None => MEND_WITH,
+            },
             Some(Harm::Section) => "Дальше: дождись суток. Или закрой вторую дверь.",
-            Some(Harm::Device) => "Дальше: чини камнем. Или поставь запасную горелку.",
             None if self.buildings.iter().any(|b| is_bed(b.kind, b.cell)) => {
                 "Дальше: закрой комнату дверью. Или поставь сундук у выхода."
             }
             None => "Дальше: поставь грядку. Или закрой комнату.",
-        }
+        };
+        words.into()
     }
 
     // ------------------------------------------------------------------ ФАЙЛ
