@@ -131,6 +131,7 @@ impl Scene {
         if layer == Thing::Signpost.layer() && yard && self.sights.boards.readable() {
             self.draw_boards(sketch, frame);
         }
+        self.draw_knock_gift(sketch, layer);
         if let Some(resort) = self.world.land.resort.as_ref().filter(|_| layer < 0) {
             let (space, cells) = (self.space(), &self.world.cells);
             let solid = |x, y| space.def(x, y).solid;

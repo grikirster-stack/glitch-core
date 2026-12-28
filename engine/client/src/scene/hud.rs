@@ -177,6 +177,11 @@ impl Scene {
         if let Some(words) = curse {
             return hint(&words);
         }
+        // Снизу стучат и ждут ответа или под колокольчиком подарок: E сейчас его, что бы ни лежало в лапе и ни
+        // стояло рядом.
+        if let Some((words, is_button)) = self.knock_words().filter(|_| self.world.wants_bell()) {
+            return Some((vec![words], is_button));
+        }
         // В стороне от колокольчика плашка подсказывает действие предмета в лапе.
         if self.target().is_some_and(|t| t.deed == Deed::Bell) && !self.points_at_target() {
             let hand = self.world.bag.selected_stack();
@@ -445,6 +450,9 @@ impl Scene {
     }
 
     fn bell_words(&self) -> Option<String> {
+        if let Some((words, _)) = self.knock_words() {
+            return Some(words);
+        }
         let target = self.target().filter(|target| target.deed == Deed::Bell)?;
         let deed = words::deed(&self.world, target)?;
         Some(format!("E - {deed}"))

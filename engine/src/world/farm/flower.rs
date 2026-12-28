@@ -239,6 +239,11 @@ impl GameWorld {
         Some((1.0 - bud.grow) * needs / self.bud_haste())
     }
 
+    /// Сколько секунд красного луча нужно ростку до цветка, хоть сейчас и темно (`LightBud.seconds_under`).
+    pub(in crate::world) fn red_needs(&self, bud: &Bud) -> f64 {
+        (1.0 - bud.grow) * LIGHT_BUD_SECONDS[0] / self.bud_haste()
+    }
+
     /// Сорвать лепестки раскрытого цветка, он снова станет бутоном. Росток расскажет о себе.
     pub(in crate::world) fn pluck(&mut self, i: usize, at: Vec2) -> Reply {
         let building = &mut self.buildings[i];

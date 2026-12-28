@@ -54,6 +54,7 @@ impl From<&Input> for Press {
             hands,
             take,
             touch,
+            points,
             pulse,
             rocket,
             busy,
@@ -73,6 +74,7 @@ impl From<&Input> for Press {
             pulse,
             rocket,
             busy,
+            points,
         ];
         let held = buttons.iter().rev();
         let quarters = |points: f64| (points * 4.).round() as i32;
@@ -87,7 +89,7 @@ impl From<&Input> for Press {
 impl From<Press> for Input {
     fn from(press: Press) -> Self {
         let on = |button: u32| press.held >> button & 1 != 0;
-        let points = |quarters: i32| f64::from(quarters) / 4.;
+        let pixels = |quarters: i32| f64::from(quarters) / 4.;
         Self {
             keys: Keys {
                 left: on(0),
@@ -98,7 +100,7 @@ impl From<Press> for Input {
                 sprint: on(6),
             },
             hands: Hands {
-                at: Vec2::new(points(press.x), points(press.y)),
+                at: Vec2::new(pixels(press.x), pixels(press.y)),
                 dig: on(3),
                 place: on(7),
             },
@@ -107,6 +109,7 @@ impl From<Press> for Input {
             pulse: on(10),
             rocket: on(11),
             busy: on(12),
+            points: on(13),
         }
     }
 }

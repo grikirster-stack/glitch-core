@@ -1,18 +1,23 @@
-//! SketchNameBox. Набросок уже сохранён, «Как есть» оставляет его имя.
+//! Окошко имени: наброску в альбоме (SketchNameBox) и своей схеме в тетради. С клавиатурой буквы приходят с неё, а
+//! пальцу и геймпаду клавиши рисуем. «Как есть» оставляет прежнее имя.
+use super::{
+    editor::{inside, Area},
+    Device, Frame, Scene,
+};
 use crate::{
-    scene::editor::{inside, Area, Canvas, Device, Frame, Scene},
+    render::Canvas,
     text,
     title::{self, name::ROWS},
-    Button,
+    App, Button,
 };
 
 const LIMIT: usize = 40;
 const FOOT: usize = 4;
 
-pub(in crate::scene) struct Name {
-    pub id: i64,
+pub(super) struct Name {
     pub text: String,
-    pub fresh: bool,
+    /// О чём окошко спрашивает и как это назвать на узком экране.
+    ask: [&'static str; 2],
     selected: bool,
     cursor: usize,
     latin: bool,
@@ -74,13 +79,12 @@ impl Layout {
 }
 
 impl Name {
-    pub fn new(id: i64, title: &str) -> Self {
+    pub fn new(title: &str, ask: [&'static str; 2]) -> Self {
         let text: String = title.chars().take(LIMIT).collect();
         Self {
-            id,
             cursor: text.len(),
             text,
-            fresh: true,
+            ask,
             selected: true,
             latin: false,
             focus: (2, 3), // А
@@ -213,11 +217,7 @@ impl Name {
         let [x, y, w, h] = layout.plate;
         canvas.veil([0, 0, 0, 89]);
         title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
-        let heading = if self.fresh {
-            "Набросок в альбоме. Как его назвать?"
-        } else {
-            "Новое имя наброска"
-        };
+        let [heading, short] = self.ask;
         let [u, v, wide, tall] = layout.field;
         if wide < 10 || tall < 6 {
             return;
@@ -225,7 +225,7 @@ impl Name {
         let heading = if text::width(heading, 1) <= wide {
             heading
         } else {
-            "Имя наброска"
+            short
         };
         let n = if text::width(heading, 2) <= wide && v - y >= 20 {
             2
@@ -243,7 +243,7 @@ impl Name {
             line.rect(cursor - 1, top - 2, 2, 7 * size + 4, title::MINT);
         }
         if self.text.is_empty() {
-            line.label(9, top, size, "Имя наброска", title::LIGHT);
+            line.label(9, top, size, short, title::LIGHT);
         } else {
             line.label(left - 1, top, size, &self.text, title::TEXT);
         }
@@ -290,6 +290,83 @@ impl Name {
     }
 }
 
+impl Scene {
+    /// Открытое окошко: у тетради схем или у редактора карты.
+    fn name(&self) -> Option<&Name> {
+        match &self.schemes {
+            Some(book) => book.name.as_ref(),
+            None => self.sketch_name(),
+        }
+    }
+
+    fn name_mut(&mut self) -> Option<&mut Name> {
+        if self.schemes.is_none() {
+            return self.sketch_name_mut();
+        }
+        self.schemes.as_mut()?.name.as_mut()
+    }
+
+    /// Пишут ли сейчас имя: буквы идут ему, а не котику.
+    pub(crate) fn is_naming(&self) -> bool {
+        self.name().is_some()
+    }
+
+    pub(super) fn draw_name(&self, canvas: &mut Canvas) {
+        if let Some(name) = self.name() {
+            name.draw(self, canvas);
+        }
+    }
+}
+
+impl App {
+    pub(crate) fn has_name_box(&self) -> bool {
+        self.scene.as_ref().is_some_and(|scene| scene.is_naming())
+    }
+
+    /// Знак с клавиатуры. Enter — «Готово», Esc — «Как есть».
+    pub(crate) fn name_char(&mut self, ch: char) {
+        match ch {
+            '\r' | '\n' => return self.close_name_box(true),
+            '\u{1b}' => return self.close_name_box(false),
+            _ => (),
+        }
+        let scene = self.scene.as_mut();
+        let Some(name) = scene.and_then(|scene| scene.name_mut()) else {
+            return;
+        };
+        if ch == '\u{8}' {
+            name.erase();
+        } else {
+            name.text(ch);
+        }
+    }
+
+    pub(crate) fn name_press(&mut self, at: (i32, i32)) {
+        let Some(scene) = &mut self.scene else { return };
+        let (shape, device) = (scene.shape, scene.device);
+        let done = scene
+            .name_mut()
+            .and_then(|name| name.press(shape, device, at));
+        if let Some(save) = done {
+            self.close_name_box(save);
+        }
+    }
+
+    pub(crate) fn name_pad(&mut self, button: Button) {
+        let scene = self.scene.as_mut();
+        if let Some(save) = scene.and_then(|scene| scene.name_mut()?.pad(button)) {
+            self.close_name_box(save);
+        }
+    }
+
+    pub(crate) fn close_name_box(&mut self, save: bool) {
+        match &mut self.scene {
+            Some(scene) if scene.schemes.is_some() => scene.finish_scheme_name(save),
+            _ => self.finish_sketch_name(save),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -297,7 +374,7 @@ mod tests {
 
     #[test]
     fn typing_replaces_the_selection_and_counts_letters() {
-        let mut name = Name::new(7, "Набросок 7");
+        let mut name = Name::new("Набросок 7", ["Имя наброска"; 2]);
         assert_eq!(name.pad(Button::A), None);
         assert_eq!(name.text, "А");
         for _ in 0..50 {
@@ -316,7 +393,7 @@ mod tests {
             insets: [24, 8, 12, 14],
             ..STAGE
         };
-        let mut name = Name::new(3, "Дом");
+        let mut name = Name::new("Дом", ["Имя наброска"; 2]);
         let layout = Layout::new(shape, Device::Touch);
         let mut tap = |row, col| {
             let [x, y, w, h] = layout.key(row, col, name.count(row)).unwrap();

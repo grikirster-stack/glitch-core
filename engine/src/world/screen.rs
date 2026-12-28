@@ -1,6 +1,9 @@
 //! Экран 8×8. Соседи по стороне составляют одно табло, буква занимает целую клетку.
 
 mod print;
+mod tame;
+
+pub(crate) use tame::is_decent;
 
 use super::GameWorld;
 use crate::{
@@ -14,6 +17,7 @@ use crate::{
 use alloc::{collections::BTreeMap, vec, vec::Vec};
 
 const GROUP_MAX: usize = 128;
+const NO_TEXT: &str = "Здесь в чате только готовые фразы — букв на экране нет. Рисуй точками!";
 
 /// Шрифт LightScreen: семь строк по пять точек, записанных цифрами от 0 до V.
 const FONT: &str = concat!(
@@ -108,9 +112,12 @@ impl Display {
         GLYPHS[i.min(COUNT - 1)]
     }
 
-    /// Подчёркивание не мешает чтению. У одинаковых рисунков побеждает первый знак шрифта.
     pub fn letter(&self) -> Option<char> {
-        let mut dots = self.dots;
+        Self::letter_of(self.dots)
+    }
+
+    /// Какой знак нарисован. Подчёркивание не мешает чтению. У одинаковых рисунков побеждает первый знак шрифта.
+    pub fn letter_of(mut dots: [u8; 8]) -> Option<char> {
         dots[7] = 0;
         let i = GLYPHS.iter().position(|glyph| *glyph == dots)?;
         Self::CHARS.chars().nth(i)
@@ -238,8 +245,18 @@ impl GameWorld {
         Display::read(b.cell, &b.record)
     }
 
+    /// Что на экране видно. Там, где говорят только готовыми фразами, букв на нём нет, а рисунки остаются.
+    pub(crate) fn shown_display(&self, i: usize) -> Display {
+        let mut display = self.display_at_index(i);
+        let is_word = display.letter().is_some_and(char::is_alphabetic);
+        if is_word && !self.has_free_text() {
+            display.dots = [0; 8];
+        }
+        display
+    }
+
     pub fn display(&self, cell: Cell) -> Option<Display> {
-        self.screen_index(cell).map(|i| self.display_at_index(i))
+        self.screen_index(cell).map(|i| self.shown_display(i))
     }
 
     fn screen_group(&self, start: usize) -> Vec<usize> {
@@ -252,7 +269,7 @@ impl GameWorld {
         };
         self.screen_group(i)
             .into_iter()
-            .map(|n| self.display_at_index(n))
+            .map(|n| self.shown_display(n))
             .collect()
     }
 
@@ -271,6 +288,7 @@ impl GameWorld {
             self.change_screen(i, |screen| {
                 (screen.dots, screen.color, screen.abc) = (dots, color, abc);
             });
+            self.tame_screen(i);
         }
     }
 
@@ -282,6 +300,10 @@ impl GameWorld {
         };
         match op {
             Character(ch) if ch >= COUNT => return false,
+            Character(ch) if !self.has_free_text() && is_letter(ch) => {
+                self.said.push(NO_TEXT.into());
+                return false;
+            }
             Row(y, _) if y >= 8 => return false,
             Character(_) | Cursor => {
                 let group = self.screen_group(i);
@@ -337,6 +359,15 @@ impl GameWorld {
                 }
             }
         }
+        if matches!(op, Character(_) | Dot { .. } | Row(..)) {
+            self.tame_screen(i);
+        }
         true
     }
+}
+
+/// Буква ли этот знак шрифта: цифры и знаки — не слова.
+fn is_letter(ch: usize) -> bool {
+    let ch = Display::CHARS.chars().nth(ch);
+    ch.is_some_and(char::is_alphabetic)
 }

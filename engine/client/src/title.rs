@@ -352,7 +352,7 @@ impl App {
             menu.editor.is_some() || menu.lobby.as_ref().is_some_and(Lobby::is_typing)
         };
         self.workshop_typing()
-            || self.sketch_dialog()
+            || self.has_name_box()
             || self.in_menu() && self.menu.as_ref().is_some_and(types)
     }
 
@@ -360,8 +360,8 @@ impl App {
         if self.workshop_char(ch) {
             return;
         }
-        if self.sketch_dialog() {
-            return self.sketch_char(ch);
+        if self.has_name_box() {
+            return self.name_char(ch);
         }
         let Some(menu) = &mut self.menu else { return };
         if let Some(editor) = &mut menu.editor {

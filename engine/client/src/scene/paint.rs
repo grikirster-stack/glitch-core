@@ -925,10 +925,11 @@ impl Scene {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }
-        if self.naming_sketch() {
-            self.draw_sketch_name(canvas);
-        } else if self.has_window() {
+        if self.schemes.is_some() || self.has_window() && !self.is_naming() {
             self.draw_window(canvas, &mut light);
+        }
+        if self.has_window() {
+            self.draw_name(canvas);
         } else if editor.is_none() {
             if self.device == Device::Touch {
                 self.draw_pad(canvas);

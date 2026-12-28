@@ -43,7 +43,7 @@ pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
-pub(super) use schemes::SchemeBook;
+pub(super) use schemes::{Page as SchemePage, SchemeBook};
 pub(super) use station::Station;
 pub(super) use telescope::{Heard, Lookout};
 
@@ -297,7 +297,7 @@ impl Scene {
         let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
         let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
-            || self.naming_sketch()
+            || self.is_naming()
             || other
             || story
             || self.neuron.is_some()
@@ -544,7 +544,7 @@ impl Scene {
         } else if self.journal.is_some() {
             self.press_journal();
         } else if self.schemes.is_some() {
-            self.press_schemes();
+            return self.press_schemes();
         } else {
             self.press_bag(at, second, quick);
         }
@@ -708,21 +708,21 @@ impl Scene {
         }
     }
 
-    /// Палец отпустили. Если он не листал список, это нажатие на строку.
-    pub fn release_window(&mut self) {
+    /// Палец отпустили. Если он не листал список, это нажатие на строку. Ответ — просьба окна.
+    pub fn release_window(&mut self) -> Option<Wish> {
         self.release_display();
         self.release_sample();
         self.release_journal();
         self.release_logbook();
-        self.release_schemes();
-        let Some((start, turned)) = self.window.drag.take() else {
-            return;
-        };
-        if turned == 0 && (start - self.pointer.1).abs() < SWIPE {
-            if let Some(spot) = self.spot() {
+        let wish = self.release_schemes();
+        if let Some((start, turned)) = self.window.drag.take() {
+            let spot = self.spot();
+            let is_tap = turned == 0 && (start - self.pointer.1).abs() < SWIPE;
+            if let Some(spot) = spot.filter(|_| is_tap) {
                 self.press_spot(spot, false, false);
             }
         }
+        wish
     }
 
     pub(super) fn scroll_window(&mut self, rows: i32) {
@@ -776,6 +776,7 @@ impl Scene {
         }
         if let Some(book) = &mut self.schemes {
             book.step(STEP);
+            self.follow_scheme();
         }
         let sends = self.has_cargo();
         let window = &mut self.window;

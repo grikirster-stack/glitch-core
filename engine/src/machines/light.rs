@@ -96,11 +96,11 @@ const NOZZLES: [Place; 8] = [
 const GLASS: Rgba = Rgba::rgb(0.78, 0.90, 0.96);
 const DARK_GLASS: Rgba = Rgba::opaque(0x3A4658);
 const BRASS: Rgba = Rgba::opaque(0xC8743A);
-const STEM: Rgba = Rgba::opaque(0x4E9A4A);
-const STEM_D: Rgba = Rgba::opaque(0x356E3A);
-const LEAF: Rgba = Rgba::opaque(0x7ACB3A);
+pub(crate) const STEM: Rgba = Rgba::opaque(0x4E9A4A);
+pub(crate) const STEM_D: Rgba = Rgba::opaque(0x356E3A);
+pub(crate) const LEAF: Rgba = Rgba::opaque(0x7ACB3A);
 const SOIL: Rgba = Rgba::opaque(0x6A4A36);
-const PALE: Rgba = Rgba::opaque(0xFFF3B0);
+pub(crate) const PALE: Rgba = Rgba::opaque(0xFFF3B0);
 
 fn beam(color: u8) -> Rgba {
     BEAM[usize::from(color & 7)]

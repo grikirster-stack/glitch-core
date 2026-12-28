@@ -29,7 +29,7 @@ use mur_glitch_core::{
     lore::Comfort,
     math::Vec2,
     paws::{Event, Hands},
-    scheme::PAGES,
+    scheme::{Draft, Scheme, PAGES},
     skis::Stand,
     terrain::Lands,
     world::{
@@ -127,6 +127,9 @@ pub fn check(system: &str) {
                     }
                     Some([Variant::String(name), about @ ..]) if name.ends_with("scheme") => {
                         failures += usize::from(!press_book(&title, &mut world, about));
+                    }
+                    Some([Variant::String(name), about @ ..]) if name == "remember" => {
+                        failures += usize::from(!remember(&title, &world, about));
                     }
                     Some([Variant::String(name), ..]) if name == "console" => {
                         let heard = world.ear.cues.len();
@@ -333,7 +336,7 @@ pub fn check(system: &str) {
                     failures += compare_talk(&when, expected, &world);
                     failures += compare_freight(&when, expected, &world);
                     failures += compare_plates(&when, expected, &world);
-                    failures += compare_board(&when, expected, &world);
+                    failures += compare_board(&when, expected, &mut world);
                     failures += fairground.compare(&when, &world, expected);
                     if has_homes {
                         failures += compare_pets(&when, expected, &world);
@@ -774,7 +777,7 @@ fn press_book(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
                 eprintln!("{room}, страница {page}\n  Godot {tip}\n  Rust  {ours}");
                 return false;
             }
-            (Command::StartGhost(page), said)
+            (Command::StartGhost(Draft::Page(page)), said)
         }
         [said] => (Command::DropGhost, said),
         _ => panic!("не о тетради: {act:?}"),
@@ -796,6 +799,22 @@ fn press_book(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
     let same = stands && said.as_array() == Some(&*words);
     if !same {
         eprintln!("{room}, тетрадь\n  Godot {act:?}\n  Rust  {words:?}, {spots:?}");
+    }
+    same
+}
+
+/// Котик запомнил схему вокруг этой клетки. Сошлись ли её блоки, их настройки, подписи и лучи.
+fn remember(room: &str, world: &GameWorld, act: &[Variant]) -> bool {
+    let [Variant::Int(x), Variant::Int(y), Variant::String(by), godot] = act else {
+        panic!("запомнили не так: {act:?}");
+    };
+    let (x, y) = (*x as i32, *y as i32);
+    let rust = world.capture_scheme(Cell { x, y }, by);
+    let empty = Variant::Dictionary(Default::default());
+    let rust = rust.as_ref().map_or(empty, Scheme::save).sorted();
+    let same = rust == godot.clone().sorted();
+    if !same {
+        eprintln!("{room}, схема у клетки {x} {y}\n  Godot {godot:?}\n  Rust  {rust:?}");
     }
     same
 }

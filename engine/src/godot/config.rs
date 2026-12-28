@@ -105,7 +105,17 @@ impl ConfigFile {
     }
 }
 
-fn quoted(text: &str) -> String {
+impl Variant {
+    /// Значение из JSON: в ConfigFile оно записано так же.
+    pub fn from_json(text: &str) -> Option<Self> {
+        let mut parser = Parser(text.as_bytes());
+        let value = parser.value(0)?;
+        parser.0.iter().all(|&c| c <= b' ').then_some(value)
+    }
+}
+
+/// Строка в кавычках, как её пишут и ConfigFile, и JSON.
+pub(crate) fn quoted(text: &str) -> String {
     let text = text.replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{text}\"")
 }
@@ -220,7 +230,7 @@ impl Parser<'_> {
     fn string(&mut self) -> Option<String> {
         let mut bytes = Vec::new();
         loop {
-            bytes.push(match self.byte()? {
+            let byte = match self.byte()? {
                 b'"' => return Some(String::from_utf8_lossy(&bytes).into_owned()),
                 b'\\' => match self.byte()? {
                     b'b' => 8,
@@ -228,13 +238,37 @@ impl Parser<'_> {
                     b'n' => b'\n',
                     b'f' => 12,
                     b'r' => b'\r',
-                    // Коды символов Godot при записи не использует.
-                    b'u' | b'U' => return None,
+                    // Сам Godot кодов символов не пишет, но в JSON от другой программы они бывают.
+                    b'u' => {
+                        let mut room = [0; 4];
+                        bytes.extend(self.unicode()?.encode_utf8(&mut room).bytes());
+                        continue;
+                    }
+                    b'U' => return None,
                     c => c,
                 },
                 c => c,
-            });
+            };
+            bytes.push(byte);
         }
+    }
+
+    /// Четыре шестнадцатеричные цифры после `\u`.
+    fn half(&mut self) -> Option<u16> {
+        let (digits, rest) = self.0.split_first_chunk::<4>()?;
+        self.0 = rest;
+        u16::from_str_radix(core::str::from_utf8(digits).ok()?, 16).ok()
+    }
+
+    /// Символ по коду. Из двух половин он состоит, если в шестнадцать бит не влез.
+    fn unicode(&mut self) -> Option<char> {
+        let first = self.half()?;
+        if !(0xD800..0xDC00).contains(&first) {
+            return char::from_u32(first.into());
+        }
+        self.0 = self.0.strip_prefix(b"\\u")?;
+        let pair = [first, self.half()?];
+        char::decode_utf16(pair).next()?.ok()
     }
 
     fn token(&mut self) -> Option<Token> {
@@ -451,5 +485,18 @@ mod tests {
             ConfigFile::parse(file.album_text().as_bytes()).unwrap(),
             file
         );
+    }
+    #[test]
+    fn json_is_read_like_a_config_value() {
+        let text = r#" {"t":"Дверь \"раз\" \u043c\u044f\u0443 \ud83d\ude3a","c":[[0,-1,1.5],[]],"b":true,"n":null} "#;
+        let json = Variant::from_json(text).unwrap();
+        assert_eq!(json.text("t", ""), "Дверь \"раз\" мяу 😺");
+        let numbers = Variant::Array(vec![0.into(), (-1).into(), 1.5.into()]);
+        assert_eq!(json.list("c"), [numbers, Variant::Array(Vec::new())]);
+        assert!(json.flag("b", false) && json.get("n") == Some(&Variant::Nil));
+        let deep = "[".repeat(1 << 16);
+        for bad in ["", "{", "[1,2] 3", r#""\ud83d""#, r#""\u12""#, &deep] {
+            assert_eq!(Variant::from_json(bad), None, "{bad:.9}");
+        }
     }
 }

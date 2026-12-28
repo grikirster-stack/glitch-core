@@ -3,7 +3,6 @@
 //! остаются байты слоёв и состояния построек с координатами от угла рамки.
 
 mod capture;
-mod deflate;
 mod mirror;
 pub use mirror::mirror;
 mod store;
@@ -11,6 +10,7 @@ mod store;
 use super::palette::Sketch;
 use crate::{
     catalog::Tile,
+    deflate,
     godot::{ConfigFile, Variant},
     worldgen::PlantKind,
 };

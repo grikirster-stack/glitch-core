@@ -63,7 +63,7 @@ impl GameWorld {
 
     /// День, чей это мир. Его начали кнопкой «Мир дня»: у мира, набранного по номеру, другое название, и
     /// задания в нём нет.
-    fn daily_date(&self) -> Option<Date> {
+    pub(super) fn daily_date(&self) -> Option<Date> {
         let date = Date::of_world(self.home)?;
         (self.title == date.title() && !self.is_drawn()).then_some(date)
     }

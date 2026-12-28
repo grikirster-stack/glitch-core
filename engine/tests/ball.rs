@@ -44,6 +44,7 @@ const RIGHT: Input = Input {
     },
     take: false,
     touch: false,
+    points: false,
     pulse: false,
     rocket: false,
     busy: false,
@@ -286,7 +287,7 @@ fn a_beam_passes_through_the_goal_while_it_celebrates() {
     wait(&mut world, 1.);
     let shines = |world: &GameWorld| {
         let i = world.building_at(lamp).unwrap();
-        matches!(world.buildings[i].work, Work::Lamp(color, _) if color != 0)
+        matches!(world.buildings[i].work, Work::Lamp(color, ..) if color != 0)
     };
     assert!(!shines(&world), "сетка луч не пускает");
     throw(&mut world, Item::BALL, middle(goal));

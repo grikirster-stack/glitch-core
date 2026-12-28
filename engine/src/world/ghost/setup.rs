@@ -59,7 +59,7 @@ impl GameWorld {
     }
 
     /// Положение постройки, каким его пишут в схему. `-1` — её не крутят.
-    pub(super) fn dir_of(&self, i: usize) -> i64 {
+    pub fn dir_of(&self, i: usize) -> i64 {
         let building = &self.buildings[i];
         match self.display(building.cell) {
             Some(screen) => pack_screen(screen.dots, screen.color, screen.abc).0,

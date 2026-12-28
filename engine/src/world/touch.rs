@@ -259,6 +259,11 @@ impl GameWorld {
     /// Кому достанется E: гондоле рядом, станции главы, двери домика или котолёта, потом тому, на что
     /// показывает `aim`, а если там ничего нет — ближайшему. В комнате — её двери, вещам и хозяину.
     pub fn target(&self, aim: Cell) -> Option<Target> {
+        self.find_target(aim, false)
+    }
+
+    /// То же, когда на клетку показали щелчком или пальцем (`points`), а не просто навели.
+    pub(super) fn find_target(&self, aim: Cell, points: bool) -> Option<Target> {
         if let Some(room) = self.room() {
             return self.room_target(room);
         }
@@ -272,7 +277,7 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Operate(stop));
             return Some(Target { cell, deed });
         }
-        let thing = self.thing_at_hand(aim);
+        let thing = self.find_thing(aim, points);
         let Some(door) = self.entrance(aim, thing) else {
             return thing;
         };
@@ -283,6 +288,17 @@ impl GameWorld {
 
     /// Кому досталась бы E, не будь рядом ни гондолы, ни двери.
     pub(super) fn thing_at_hand(&self, aim: Cell) -> Option<Target> {
+        self.find_thing(aim, false)
+    }
+
+    fn find_thing(&self, aim: Cell, points: bool) -> Option<Target> {
+        let bell = self.bell_at_hand();
+        // Снизу стучат и ждут ответа: сундук вплотную к столбику E не отбирает, пока на него не показали.
+        let called = bell.filter(|&(away, _)| self.wants_bell() && !self.is_core_nearer(away));
+        let called = called.map(|(_, target)| target);
+        if called.is_some() && !points {
+            return called;
+        }
         let away = self.away(aim);
         let aimed = self.building_at(aim).and_then(|i| {
             let idle = || (away < REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
@@ -293,7 +309,6 @@ impl GameWorld {
         if let Some(deed) = aimed {
             return Some(Target { cell: aim, deed });
         }
-        let bell = self.bell_at_hand();
         if let Some((_, target)) = bell.filter(|(_, t)| t.cell == aim) {
             return Some(target);
         }
@@ -343,6 +358,9 @@ impl GameWorld {
                 },
             )
         });
+        if called.is_some() {
+            return called;
+        }
         let best = door.or(working);
         // Спокойный Мур уселся у грядки — E сначала достаётся ей.
         if let Some((_, target)) = giant.filter(|_| best.is_none()) {
@@ -393,6 +411,15 @@ impl GameWorld {
             deed: Deed::Bell,
         };
         Some((pos.distance_to(center), target))
+    }
+
+    /// Ядро, которому нужна E, ближе к котику, чем колокольчик: оно стоит в арке рядом с ним.
+    fn is_core_nearer(&self, bell: f64) -> bool {
+        let core = self.rainbow.cell.and_then(|cell| self.building_at(cell));
+        core.is_some_and(|i| {
+            let away = self.away(self.buildings[i].cell);
+            away < bell && self.deed(i, away).is_some()
+        })
     }
 
     /// Ближайшая к герою постройка, у которой нашлось дело, и расстояние до неё.
@@ -584,7 +611,7 @@ impl GameWorld {
         if turns && (placing || mirror) && self.neighbor_scheme(cell).is_none() {
             return None;
         }
-        let target = self.target(cell);
+        let target = self.find_target(cell, true);
         let enters = target.is_some_and(|target| target.deed == Deed::Enter);
         if enters && self.shows_door(at) {
             return Some(Tap::Use);
@@ -652,13 +679,18 @@ impl GameWorld {
 
     /// Шаг с клавишей E: `aim` — клетка под курсором, `held` — клавиша зажата.
     pub fn touch(&mut self, aim: Cell, held: bool) -> Option<Reply> {
+        self.press_key(aim, held, false)
+    }
+
+    /// `points` — нажали не клавишу, а показали на вещь в клетке `aim`.
+    pub(super) fn press_key(&mut self, aim: Cell, held: bool, points: bool) -> Option<Reply> {
         let mut key = self.key;
-        let reply = self.advance_key(&mut key, aim, held);
+        let reply = self.advance_key(&mut key, aim, held, points);
         self.key = key;
         reply
     }
 
-    fn advance_key(&mut self, key: &mut Key, aim: Cell, held: bool) -> Option<Reply> {
+    fn advance_key(&mut self, key: &mut Key, aim: Cell, held: bool, points: bool) -> Option<Reply> {
         let fresh = held && !key.held;
         let last = key.last.take();
         (key.held, key.counts) = (held, false);
@@ -667,7 +699,7 @@ impl GameWorld {
             (key.used, key.time, key.done) = (false, 0.0, 0.0);
             return None;
         }
-        let target = self.target(aim);
+        let target = self.find_target(aim, points);
         let task = target.filter(|target| matches!(target.deed, Deed::Launch | Deed::Read));
         let task = task.map(|target| target.cell);
         if task.is_none() || task != key.task {
@@ -698,10 +730,7 @@ impl GameWorld {
             }
             (Deed::Bell, _) => {
                 key.used = true;
-                return fresh.then(|| {
-                    self.hear(Sound::GondolaBell, -6.0, 1.05..=1.2);
-                    Reply::Rang(self.neighbour.ring(true))
-                });
+                return if fresh { self.touch_bell() } else { None };
             }
             (Deed::Ball, _) => {
                 key.used = true;
