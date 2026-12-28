@@ -47,11 +47,13 @@ impl Scene {
             return Some((layout.pipette, "Взять кисть с карты (Q)"));
         }
         if let Some([name, remove]) = layout.actions {
+            // Под этими кнопками стоит имя выбранного наброска.
+            // Оставляем его видимым и при подтверждении удаления.
             if hot(name) {
-                return Some((name, "Дать наброску другое имя"));
+                return Some((layout.plate, "Дать наброску другое имя"));
             }
             if hot(remove) {
-                return Some((remove, "Убрать набросок из альбома"));
+                return Some((layout.plate, "Убрать набросок из альбома"));
             }
         }
         let tips = [
