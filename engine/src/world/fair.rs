@@ -8,13 +8,16 @@ mod first;
 mod grow;
 mod heist;
 mod light;
+mod raids;
 mod sites;
 mod spy;
+mod traps;
 mod words;
 
 pub use first::{FirstRun, FirstRuns};
 pub(super) use heist::Pick;
 pub use sites::Bot;
+pub(super) use traps::{SEEN_SLACK, STRANGER};
 
 use super::{GameWorld, Work};
 use crate::{
@@ -27,6 +30,8 @@ use crate::{
 };
 use alloc::{string::String, vec::Vec};
 use core::cmp::Ordering;
+
+const CHANGED: &str = "Ярмарка изменилась. Загляни в журнал.";
 
 /// Есть ли в мире ярмарка. Решают один раз, когда мир создают.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -52,6 +57,10 @@ pub enum FairAct {
     Peace(Id),
     /// Две пшеницы на яблоко, раз за смену.
     Trade,
+    /// Ночью у копилки другого игрока. Адрес и сумму решает мир, а не приславший команду.
+    Raid(Id),
+    /// Разрешить со следующего сыгранного рассвета или запретить сразу.
+    AllowRaids(bool),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, State)]
@@ -68,6 +77,9 @@ pub struct Fair {
     kitted: Vec<i64>,
     invited: Vec<i64>,
     raided: Vec<i64>,
+    /// Налёты между игроками этой ночи и ловушки, что их срывают.
+    raids: raids::Raids,
+    traps: traps::Traps,
     /// Кому за эту смену уже сказали, что он впереди.
     led: Vec<Id>,
     /// Клетки копилок Снежка и Ириски.
@@ -138,6 +150,7 @@ impl Fair {
             raided: marked(marks, "raided"),
             ..Self::default()
         };
+        fair.read_traps(marks);
         for uid in marked(saved, "spy_held") {
             if fair.id_of(uid).is_some() {
                 fair.spies.owe(uid);
@@ -225,6 +238,7 @@ impl Fair {
         file.set("traded", list(&self.traded));
         file.set("invited", list(&self.invited));
         file.set("next", i64::from(self.next));
+        self.save_traps(&mut file);
         let some = |uids: &[i64]| (!uids.is_empty()).then(|| list(uids));
         file.set_or_drop("kitted", some(&self.kitted));
         file.set_or_drop("spy_held", some(&self.spies.held()));
@@ -300,6 +314,8 @@ impl Fair {
         self.kitted.clear();
         self.invited.clear();
         self.raided.clear();
+        self.raids = raids::Raids::default();
+        self.traps.dawn();
         self.led.clear();
     }
 
@@ -314,8 +330,10 @@ impl GameWorld {
     /// Шаг ярмарки (`NeighborFair.tick`).
     pub(super) fn tend_fair(&mut self) {
         self.age_trips();
+        self.watch_traps();
         self.run_spies();
         self.run_heists();
+        self.run_raids();
     }
 
     /// Ночь вражды в числах, лазутчики и вылазки: по ним её сверяют с игрой.
@@ -459,8 +477,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ВСТУПИТЬ И ВЫЗВАТЬ
 
     /// Дело на ярмарке. Отказ — словами для котика (`command`).
-    pub(super) fn attend_fair(&mut self, act: FairAct) -> Result<(), &'static str> {
-        const CHANGED: &str = "Ярмарка изменилась. Загляни в журнал.";
+    pub(super) fn attend_fair(&mut self, act: FairAct) -> Result<&'static str, &'static str> {
         if !self.has_fair() || self.hero.is_dead() {
             return Err(CHANGED);
         }
@@ -472,7 +489,7 @@ impl GameWorld {
                         return Err("Для двух дворов нет свободного места над землёй.");
                     }
                     self.enter_fair();
-                    Ok(())
+                    Ok("")
                 }
                 _ => Err(CHANGED),
             };
@@ -486,6 +503,8 @@ impl GameWorld {
                     return Err(CHANGED);
                 }
             }
+            FairAct::AllowRaids(allow) => self.allow_raids(id, allow)?,
+            FairAct::Raid(target) => return self.start_raid(id, target),
             FairAct::Trade => {
                 if feud.phase >= Phase::Ready || self.fair.traded.contains(&uid) {
                     return Err(CHANGED);
@@ -537,6 +556,7 @@ impl GameWorld {
                 if feud.phase == Phase::Free || feud.rival != rival {
                     return Err(CHANGED);
                 }
+                self.fair.cancel_raids(id);
                 if feud.forfeits() {
                     self.surrender(id, false);
                 } else {
@@ -546,7 +566,7 @@ impl GameWorld {
                 }
             }
         }
-        Ok(())
+        Ok("")
     }
 
     /// Мест [`MOST_YARDS`], а выйти с ярмарки нельзя: полна — место уступает двор, хозяина которого нет дольше
@@ -561,6 +581,7 @@ impl GameWorld {
         let Some(id) = oldest.map(|yard| yard.id) else {
             return false;
         };
+        self.fair.cancel_raids(id);
         self.tell_parted(id, true);
         self.end_pair(id, None);
         self.fair.yards.retain(|yard| yard.id != id);

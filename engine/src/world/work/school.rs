@@ -124,13 +124,13 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПОКУПКА
 
     /// Нажали строку-кнопку доски. Возвращает, вышло ли и что сказать: о делах ярмарки, когда всё вышло, говорит
-    /// сама доска. `None` — такого работника уже нет или эта звезда у него есть.
+    /// сама доска, только при налёте нужно ещё сказать, сколько ждать. `None` — такого работника уже нет или эта звезда у него есть.
     pub fn make_deal(&mut self, deal: Deal) -> Option<Result<String, String>> {
         match deal {
             Deal::Lesson { name, stars } => self.teach(name, stars),
             Deal::Feast => self.hold_feast(),
             Deal::Fair(act) => {
-                let done = self.attend_fair(act).map(|()| String::new());
+                let done = self.attend_fair(act).map(String::from);
                 Some(done.map_err(Into::into))
             }
         }

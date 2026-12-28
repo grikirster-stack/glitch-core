@@ -107,6 +107,8 @@ pub fn act_number(act: FairAct) -> (i64, i64) {
         FairAct::Accept(id) => (5, id.into()),
         FairAct::Peace(id) => (6, id.into()),
         FairAct::Trade => (7, 0),
+        FairAct::Raid(id) => (8, id.into()),
+        FairAct::AllowRaids(allow) => (9, allow.into()),
     }
 }
 

@@ -577,6 +577,8 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
                 5 => FairAct::Accept(id),
                 6 => FairAct::Peace(id),
                 7 => FairAct::Trade,
+                8 => FairAct::Raid(id),
+                9 => FairAct::AllowRaids(target == 1),
                 other => panic!("дела {other} на ярмарке нет"),
             };
             buy(world, Deal::Fair(deed), act, 3);

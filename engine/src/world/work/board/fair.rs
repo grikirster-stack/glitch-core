@@ -9,8 +9,8 @@ use crate::{
     },
     fair::{
         self, best_shift, is_drill, rating, shift_goal, with_shift, Cash, Feud, Id, Lane, Outcome,
-        Phase, Plan, Shift, Tally, ALL_LANES, FOCUS_MIN, FOCUS_POINTS, INCOME_CAP, LIGHT_NEED,
-        LIGHT_POINTS, MERCHANT, POINTS_PER_FISH, WINDOW,
+        Phase, Plan, RaidMode, Shift, Tally, ALL_LANES, FOCUS_MIN, FOCUS_POINTS, INCOME_CAP,
+        LIGHT_NEED, LIGHT_POINTS, MERCHANT, POINTS_PER_FISH, RAID_MOST, WINDOW,
     },
     world::{
         work::{
@@ -246,6 +246,9 @@ impl GameWorld {
         };
         if me.is_ready && hint.is_empty() && first.is_none() {
             rows.extend(self.rank_hint(me, &ranks, yard).map(Row::tip));
+        }
+        if self.is_open_to_friends() {
+            rows.extend(self.raid_rows(me));
         }
         rows.extend(raid_words(&me.raid).into_iter().map(Row::tip));
         let is_at_war = feud.phase == Phase::Play;
@@ -773,12 +776,21 @@ impl GameWorld {
             None if rank.is_away => rank.name.clone() + " (нет в сети)",
             None => rank.name.clone(),
         };
-        match bot.and_then(|bot| self.yard_cell(bot)) {
+        // К соседу ведёт строка до его двора, а к игроку — до копилки, если на него можно пойти в налёт.
+        let cell = match bot {
+            Some(bot) => self.yard_cell(bot),
+            None => self.raid_target(rank.id),
+        };
+        match cell {
             Some(cell) => rows.push(Row {
                 icon: None,
                 ..Row::new(Item::NONE, name, detail, Mark::Tells).at(cell)
             }),
             None => rows.push(Row::tip(format!("{name} · {detail}"))),
+        }
+        if bot.is_none() && cell.is_some() && rank.is_away {
+            let words = format!("Ночью у копилки котика {} · 7 с · вражда", rank.name);
+            rows.push(action("Налёт", words, FairAct::Raid(rank.id)));
         }
         let is_open = me.feud.phase == Phase::Free && !self.fair.has_invited(self.uid);
         if rank.is_own || rank.is_away || rank.is_busy || !is_open {
@@ -986,6 +998,49 @@ impl GameWorld {
                 deal: (!is_chosen).then_some(Deal::Fair(FairAct::Focus(lane))),
                 ..Row::new(lane.icon(), lane.title(), words, mark)
             });
+        }
+        rows
+    }
+}
+
+impl GameWorld {
+    /// Разрешить или запретить налёты, и как от них защититься (`_fair_raid_option`).
+    fn raid_rows(&self, me: &fair::Yard) -> Vec<Row> {
+        let mode = me.raid.mode;
+        let switch = |allow: bool| FairAct::AllowRaids(allow);
+        let option = if mode != RaidMode::Safe && me.raid.is_bound(self.clock.day) {
+            Row::tip("Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет.")
+        } else {
+            match mode {
+                RaidMode::Queued => action(
+                    "Отменить",
+                    "Налёты включатся после сыгранного рассвета.",
+                    switch(false),
+                ),
+                RaidMode::On => action(
+                    "Запретить налёты",
+                    "Запрет действует сразу и не завершает вражду. Оплаченный сторож защищает копилку.",
+                    switch(false),
+                ),
+                RaidMode::Safe => action(
+                    "Разрешить налёты",
+                    format!(
+                        "Сейчас выключены. По согласию обеих сторон: до {RAID_MOST} рыбок ночью, пока хозяина нет."
+                    ),
+                    switch(true),
+                ),
+            }
+        };
+        let mut rows = vec![option];
+        if mode == RaidMode::On {
+            rows.extend([
+                Row::tip("Для налёта нужна своя копилка со свободным местом."),
+                // Ловушка: заряд у копилки теперь защита, а не только хлопок.
+                Row::tip(
+                    "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета.",
+                ),
+                Row::tip("Красный луч на копилке — замок: налётчик унесёт одну рыбку, а не три."),
+            ]);
         }
         rows
     }

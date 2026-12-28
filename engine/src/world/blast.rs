@@ -16,7 +16,7 @@ pub use atom::Tally;
 pub(super) use hop::hop_point;
 pub use scene::{arrival, Flung, Scenery, Shore, WAVE};
 
-use super::{index, Building, GameWorld, Omen, Reply, Work, STEP};
+use super::{fair::SEEN_SLACK, index, Building, GameWorld, Omen, Reply, Work, STEP};
 use crate::{
     body::{center, TILE},
     catalog::{
@@ -71,6 +71,9 @@ pub struct Charge {
     lit_by: i64,
     /// Фитиль поджёг луч, а не лапа.
     by_beam: bool,
+    /// Когда его поджёг луч, по часам мира: с этой секунды датчики хозяина видели тех, кого спугнёт ловушка. В файл
+    /// не пишут, как и в игре.
+    beam_at: f64,
     /// Фитиль поджёг взрыв соседа.
     by_chain: bool,
     /// Светил ли в заряд луч на прошлом шаге: фитиль поджигает тот, который только что зажёгся.
@@ -298,10 +301,14 @@ impl GameWorld {
         }
         // За луч отвечает тот, кто поставил заряд.
         let caught = catches && self.light_fuse(i, builder).is_ok();
+        let now = self.clock.seconds;
         let Some(charge) = self.charge_at_mut(i) else {
             return next;
         };
         charge.by_beam |= caught;
+        if caught {
+            charge.beam_at = now;
+        }
         if !charge.burns() {
             return next;
         }
@@ -321,13 +328,15 @@ impl GameWorld {
 
     /// Фитиль догорел. Пока он горел, рядом могли поставить дом, тогда он просто гаснет.
     fn explode(&mut self, i: usize) -> usize {
-        let cell = self.buildings[i].cell;
+        let Building { cell, builder, .. } = self.buildings[i];
         let Some(charge) = self.charge_at_mut(i) else {
             return i + 1;
         };
         let Charge {
             radius,
             lit_by,
+            by_beam,
+            beam_at,
             by_chain,
             ..
         } = *charge;
@@ -343,6 +352,11 @@ impl GameWorld {
         };
         // Заряд уходит раньше взрыва: клетка под ним — такая же порода, как остальные.
         self.remove_charge(i);
+        // Ловушка у копилки: кого датчик «ЧУЖОЙ» хозяина видел, пока горел фитиль от луча, тому двор закрыт до
+        // рассвета, достанет его волна или нет.
+        if by_beam {
+            self.trap_fired(builder, cell, beam_at - SEEN_SLACK);
+        }
         let (_, burnt) = self.boom(middle, cell, radius, lit_by);
         i - burnt.into_iter().filter(|&burnt| burnt < i).count()
     }

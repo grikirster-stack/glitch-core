@@ -174,7 +174,6 @@ Rust позволяет явно управлять размещением и в
 | Что | Где в `scripts/` | Строк |
 |---|---|---:|
 | **Мир** | | |
-| Налёты игроков друг на друга и ловушки на ярмарке | часть `world/neighbor_fair` | 340 |
 | Детали схемы за рыбки и советы двору | `world/scheme_kit`, `world/scheme_advice`, `world/scheme_goal` | 776 |
 | **Сеть, М4** | | |
 | «Наши миры» и проба сервера, вселенная и созвездие, дневник сервера, модератор чата, хранитель мира, «пока тебя не было» и заброшенные фермы в сетевом мире, коды друга ([чего не переносим](0041-rust-net.md#4-чего-не-переносим)) | `net/server_probe`, `net/server_diary`, `net/universe`, `net/links`, `net/world_list`, `net/net_lapse`, `net/net_away`, `net/chat_watch`, `net/share_codes`, `machines/keeper_post`, `world/keeper_*` | 9 292 |
