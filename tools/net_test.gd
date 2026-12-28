@@ -2215,6 +2215,7 @@ func _chat_filter() -> bool:
 	ok("слов столько же, сколько было; знак в конце остаётся; соседние слова звучат по-разному",
 			ChatFilter.purr("уходи, с тобой никто не играет!") == "мур мрр фыр мяф мяу мур!"
 			and ChatFilter.purr("а ты в каком городе живёшь?").split(" ").size() == 6 and ChatFilter.purr("привет") == "мур"
+			and ChatFilter.purr("НЕ ИГРАЙ С НИМ").split(" ").size() == 4
 			and ChatFilter.purr("") == "" and ChatFilter.purr("  \n ") == "" and ChatFilter.purr("!!!") == "фыр!",
 			"%s | %s | %s" % [ChatFilter.purr("уходи, с тобой никто не играет!"), ChatFilter.purr("привет"), ChatFilter.purr("!!!")])
 	return true

@@ -73,6 +73,7 @@ impl GameWorld {
         if !self.is_open_to_friends() {
             return;
         }
+        self.talk.time += STEP;
         let wait = |left: &mut f64| *left = (*left - STEP).max(0.0);
         wait(&mut self.roll_call);
         self.each_cat(|world| {

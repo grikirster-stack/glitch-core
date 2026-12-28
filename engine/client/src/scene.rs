@@ -41,6 +41,7 @@ mod rest;
 mod rocket;
 mod ski;
 mod street;
+mod talk;
 mod team;
 #[cfg(test)]
 mod tests;
@@ -61,8 +62,8 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Board, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, ScreenPanel, Shelf, Surprise,
-    Window,
+    Board, ChatPanel, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, ScreenPanel, Shelf,
+    Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -194,6 +195,7 @@ pub(crate) struct Scene {
     sample: Option<Sample>,
     neuron: Option<NeuronPanel>,
     display: Option<ScreenPanel>,
+    chat_panel: Option<ChatPanel>,
     /// Последний режим табло помним и после закрытия окна.
     display_dots: bool,
     board: Option<Board>,
@@ -217,6 +219,11 @@ pub(crate) struct Scene {
     fly_told: bool,
     color_marks: bool,
     less_glitch: bool,
+    /// «Чат» в настройках этого устройства и кого игрок не слушает: номер профиля и ник.
+    chat: mur_glitch_core::chat::Mode,
+    unheard: BTreeMap<i64, String>,
+    /// Правила игры по сети он уже прочёл.
+    knows_rules: bool,
     interference: interference::Signals,
     statue_chest: Option<mur_glitch_core::dna::Patch>,
     beads: paint::Beads,
@@ -378,6 +385,7 @@ impl Scene {
             sample: None,
             neuron: None,
             display: None,
+            chat_panel: None,
             display_dots: false,
             board: None,
             lookout: None,
@@ -393,6 +401,9 @@ impl Scene {
             fly_told: false,
             color_marks: false,
             less_glitch: false,
+            chat: mur_glitch_core::chat::Mode::Text,
+            unheard: BTreeMap::new(),
+            knows_rules: false,
             interference: interference::Signals::default(),
             statue_chest: None,
             beads: paint::Beads::default(),
@@ -614,6 +625,9 @@ impl Scene {
             }
             Action::Place if self.has_window() => self.throw_from_window(),
             Action::Close if !self.has_window() => self.open_pause(),
+            // Сказать друзьям можно и пока котик приходит в себя.
+            Action::Chat | Action::Enter if !self.has_window() => self.open_chat(),
+            Action::Close if self.is_chatting() => self.step_back(),
             _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
@@ -991,6 +1005,7 @@ impl Scene {
         self.step_sample();
         self.step_neuron();
         self.step_display();
+        self.step_chat();
         self.step_board();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

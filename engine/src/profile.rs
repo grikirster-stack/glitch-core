@@ -1,11 +1,12 @@
 //! Профиль игрока из версии на Godot: `profile.cfg`, правила `scripts/core/profile.gd`.
 //! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (наряды
-//! ателье, схемы, перфокарты, «не слушать»), доступны через [`ConfigFile::get`].
+//! ателье, схемы, перфокарты), доступны через [`ConfigFile::get`].
 
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
     catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
+    chat::Mode,
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
     keymap::Keymap,
@@ -32,6 +33,13 @@ pub struct Profile {
     pub chest: Option<Patch>,
     pub recent_ips: Vec<String>,
     pub port: u16,
+    /// «Прежде чем играть по сети» игрок уже прочёл.
+    pub knows_rules: bool,
+    /// Чем говорить в игре по сети и что в ней видеть.
+    pub chat: Mode,
+    /// Кого не слушаем: номер профиля и ник, под которым перестали. Игра на Godot помнит вместо номера
+    /// метку от сервера, такие записи остаются ей.
+    pub muted: BTreeMap<i64, String>,
 
     /// «Меньше глитча и мерцания».
     pub less_glitch: bool,
@@ -113,6 +121,7 @@ impl Profile {
         let stars = config
             .get("campaign", "stars")
             .and_then(Variant::as_dictionary);
+        let muted = config.get("chat", "muted").and_then(Variant::as_dictionary);
         let lands = |section| {
             let known = |land: &Biome| config.get(section, land.id()).is_some_and(is_true);
             Biome::ALL.into_iter().filter(known).collect::<Lands>()
@@ -131,6 +140,17 @@ impl Profile {
                 .and_then(|port| u16::try_from(port).ok())
                 .filter(|&port| port > 0)
                 .unwrap_or(DEFAULT_PORT),
+            knows_rules: flag("net", "rules_seen", false),
+            chat: text("access", "chat")
+                .and_then(Mode::from_key)
+                .unwrap_or(Mode::Text),
+            muted: muted.map_or_else(BTreeMap::new, |muted| {
+                let known = muted.0.iter().filter_map(|(uid, nick)| match (uid, nick) {
+                    (Variant::Int(uid), Variant::String(nick)) => Some((*uid, nick.clone())),
+                    _ => None,
+                });
+                known.collect()
+            }),
 
             less_glitch: flag("access", "less_glitch", false),
             ui_scale: number("access", "ui_scale").unwrap_or(0.0).max(0.0),

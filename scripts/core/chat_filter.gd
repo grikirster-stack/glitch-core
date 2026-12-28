@@ -302,10 +302,11 @@ static func purr(raw: String) -> String:
 	var txt: String = tidy(raw)
 	if txt == "":
 		return ""
+	var low: String = _lower(txt)      # «НЕ ИГРАЙ С НИМ» — тоже четыре слова
 	var words: int = 0
 	var inside: bool = false
-	for i in txt.length():
-		var word: bool = _is_word(txt.unicode_at(i))
+	for i in low.length():
+		var word: bool = _is_word(low.unicode_at(i))
 		if word and not inside:
 			words += 1
 		inside = word
