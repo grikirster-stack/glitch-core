@@ -8,12 +8,21 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    (UNLOCK), сундук и постройка далеко (TAKE_ALL, NEURON) — у клиента по-английски (Л3е, Л3з);
 ##  * хост говорит герою клиента ключом и Tr.pack (tell) и всей команде (team_notify): у клиента —
 ##    по-английски, у хоста та же строка команды — по-русски (Л3б, Л3г);
+##  * строки, которые хост складывает из кусочков сам, — первая находка вещи, плоды и срубленное дерево,
+##    терминал с названием места, гербарий света, посаженное семечко — у клиента по-английски, до
+##    последнего слова (Л3к);
 ##  * вся лента клиента за сценарий — без кириллицы (ники и название мира — как есть).
 
 const SMITH: int = 1
 const NICK: String = "Íñigo"
 ## Клетка, где ни сундука, ни постройки нет: ответ «далеко».
 const FAR: Vector2i = Vector2i(3, 3)
+## С чего у клиента начинаются строки, которые хост сложил из кусочков (_tell_pieces).
+const PIECES: Array[String] = ["Prism — ", "Terminal “", "Gift: ", "A new flower in the light herbarium: red.",
+		"Planted! The sprout took your DNA — ", "Chopped: "]
+
+## Что лента показала клиенту за весь сценарий: сами строки гаснут через несколько секунд.
+var _heard: PackedStringArray = PackedStringArray()
 
 
 func client_args(_i: int) -> PackedStringArray:
@@ -47,13 +56,42 @@ func run_host() -> void:
 	NetCoop.team_notify(Tr.pack("Задание выполнено! (%d/%d)", [1, 3]), Color(0.4, 0.95, 0.6))
 	ok("у хоста та же строка команды — по-русски", note_has("Задание выполнено! (1/3)"))
 	await barrier("told")
+	_tell_pieces(p0)
+	await barrier("pieces")
 	await barrier("done")
 	finish()
+
+
+## Строки, которые хост складывает из кусочков за героя клиента. До 28.12 он складывал их на своём
+## языке, и друг за границей читал свои находки по-русски.
+func _tell_pieces(hero: Player) -> void:
+	hero.inv.add(IDs.I.PRISM, 1)   # первая находка: строка идёт от item_first_seen
+	hero._announce_terminal(0, Tech.Page.CHAPTER, -1, World.terminal_gift(0))
+	hero.inv.add(IDs.I.PETAL_R, 1)
+	hero.tell(Herbarium.news(hero.inv, 1, false))
+	var own: int = hero.dna
+	hero.dna = Dna.from_patch(Atelier.guide_cells(0))
+	hero.tell(hero._seed_note("apple"))
+	hero.dna = own
+	var tree: int = _tree()
+	ok("в мире есть взрослое дерево", tree >= 0)
+	hero.tell(Game.plant_pick(hero, tree))
+	hero.tell(Game.chop_plant(hero, tree))
+
+
+## Взрослое дерево, которое можно срубить: номер в World.plants (−1 — нет).
+func _tree() -> int:
+	for i in World.plants.size():
+		var plant: Plant = World.plants[i] as Plant
+		if is_instance_valid(plant) and plant.alive and plant.kind == "apple" and plant.grown() and not plant.no_chop:
+			return i
+	return -1
 
 
 # ------------------------------------------------------------------ КЛИЕНТ
 
 func run_client(_i: int) -> void:
+	Game.notification.connect(func(line: String, _color: Color) -> void: _heard.append(line))
 	ok("c0: язык клиента — английский", Tr.language() == "en", Tr.language())
 	await barrier("in")
 	if World.village_npcs.size() > SMITH:
@@ -100,14 +138,30 @@ func run_client(_i: int) -> void:
 		return note_has("Task complete! (1/3)") and _note_from("A pie needs: ") != "" and not _english_notes().is_empty(), 5.0),
 			" | ".join(_notes()))
 	await barrier("told")
+	await wait_until(func() -> bool: return _missing_pieces().is_empty(), 6.0)
+	ok("c0: находка, терминал, подарок, гербарий, семечко и дерево — по-английски", _missing_pieces().is_empty(),
+			"нет: %s; было: %s" % [" | ".join(_missing_pieces()), " | ".join(_heard)])
+	await barrier("pieces")
 	var cyr: PackedStringArray = PackedStringArray()
-	for line in _notes():
+	for line in _heard:
 		if has_cyrillic(_without_names(line)):
 			cyr.append(line)
-	ok("c0: вся лента клиента за сценарий — без кириллицы (%d строк)" % _notes().size(), cyr.is_empty() and _notes().size() >= 4,
+	ok("c0: вся лента клиента за сценарий — без кириллицы (%d строк)" % _heard.size(), cyr.is_empty() and _heard.size() >= 10,
 			" | ".join(cyr))
 	await barrier("done")
 	finish()
+
+
+## Каких строк из PIECES клиент ещё не видел.
+func _missing_pieces() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for head in PIECES:
+		var seen: bool = false
+		for line in _heard:
+			seen = seen or line.begins_with(head)
+		if not seen:
+			out.append(head)
+	return out
 
 
 ## Строки ленты HUD.
