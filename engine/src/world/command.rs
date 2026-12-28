@@ -122,6 +122,8 @@ pub enum Command {
     OrderKit(Draft),
     /// Положить схему в тетрадь этого мира.
     ShareScheme(Scheme),
+    /// Первое подтверждённое семечко на поляне у телескопа; цвет — голос выбранного автора.
+    PlantMeetingSeed(u8),
 }
 
 impl Command {
@@ -232,6 +234,7 @@ impl GameWorld {
                 Outcome::Done
             }
             Command::Wish => Outcome::Is(self.wish()),
+            Command::PlantMeetingSeed(mask) => Outcome::Is(self.plant_meeting_seed(mask)),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

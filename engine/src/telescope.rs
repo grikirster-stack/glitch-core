@@ -4,6 +4,8 @@
 
 pub mod answer;
 pub mod answer_sky;
+pub mod clearing;
+pub mod meeting;
 
 use crate::{
     art::pal::BEAM,

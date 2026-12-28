@@ -2227,7 +2227,7 @@ python3 -B tools/engine_check.py paw_art paw
 [Партитура](src/seven.rs) фиксирует голоса и мелодию в момент отправки. Обычный файл помнит услышанные голоса
 в `game.signal_heard`; входящему посреди песни другу сетевой снимок даёт также позицию в партитуре. Пройденное
 едет с котиком в другой край, а концерт остаётся у ядра. После него ночью можно [ответить авторам писем через телескоп](#ответ-семёрке).
-Полёт и посадка семечка ещё не перенесены. Те же огоньки горят в журнале у писем: цвет даёт
+После позывного котёнка посреди круга появляется **«Лететь»**. [На поляне](src/telescope/meeting.rs) можно выслушать каждого автора и вместе с котёнком выбрать песню для ростка. Прогулка личная; подтверждённый цветок — один на весь мир, остаётся при загрузке. Те же огоньки горят в журнале у писем: цвет даёт
 [`letter_star`](src/world/voyage/sights.rs). Вечерний колокольчик и ответ лампе [ждут](src/world/knock.rs),
 пока у ядра не допоют.
 
@@ -2239,6 +2239,8 @@ python3 -B tools/engine_check.py paw_art paw
 python3 -B tools/engine_check.py seven rainbow now
 cargo test --manifest-path engine/Cargo.toml --locked --offline -p mur-glitch-core --test seven
 cargo test --manifest-path engine/Cargo.toml --locked --offline -p mur-episode --lib scene::seven
+python3 -B tools/engine_check.py meeting
+cargo test --manifest-path engine/Cargo.toml --locked --offline -p mur-episode --lib telescope::meeting
 ```
 
 ## Ответ семёрке

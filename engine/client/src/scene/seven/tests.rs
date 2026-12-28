@@ -178,7 +178,7 @@ fn translated_call_signs_and_notes_are_not_player_names_or_gamepad_buttons() {
         .seven_advice("Держи E у Радужного ядра — новых голосов будет 2!")
         .contains("Hold X"));
     let invitation = scene.seven_news("Мы ждём тебя у рощи «На-на-на»! Ночью загляни в телескоп, коснись наших огоньков и лети.").unwrap();
-    assert!(invitation.contains("telescope") && !invitation.contains("fly"));
+    assert!(invitation.contains("telescope") && invitation.contains("fly"));
     scene.device = Device::Touch;
     assert!(scene
         .seven_advice("Держи E у Радужного ядра — новых голосов будет 2!")

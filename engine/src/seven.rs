@@ -2,11 +2,22 @@
 //! Семь мест по гамме: нет письма — слышна пауза. Восьмой сначала только повторяет позывной.
 
 mod art;
-use crate::{knock::CALL, math::Vec2, state::State};
+use crate::{knock::CALL, math::Vec2, state::State, terrain::Biome};
 use alloc::{string::String, vec::Vec};
 
 /// Высота нижнего «до» у колокольчика.
 pub const BELL_DO: f64 = 0.66742;
+/// Край автора на каждом месте круга, по гамме, а не по порядку полётов.
+pub const LANDS: [Biome; 7] = [
+    Biome::Hell,
+    Biome::Mushroom,
+    Biome::Bones,
+    Biome::City,
+    Biome::Mountains,
+    Biome::Forest,
+    Biome::Snow,
+];
+
 pub const ALL: u8 = 0x7f;
 pub const SANG: u8 = 0x80;
 pub(crate) const SING_BEAT: f64 = 0.62;

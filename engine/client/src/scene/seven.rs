@@ -132,9 +132,21 @@ impl Scene {
     /// Только строки этой главы. Они не содержат клавиш: даже ник «E» должен остаться «E» на геймпаде.
     pub(super) fn seven_news(&self, line: &str) -> Option<String> {
         let lang = self.lang;
-        // Ответить уже можно, лететь — в следующей главе. Не обещаем недоступную кнопку посадки.
-        if field(line, "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети.", "{name}").is_some() {
-            return Some(lang.text("Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков.").into());
+        const FLY: &str = "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети.";
+        if let Some(name) = field(line, FLY, "{name}") {
+            return Some(lang.fill(FLY, &[("name", &song(lang, name)?)]));
+        }
+        const ROAD: &str = "Коснись огоньков и лети к роще «{name}»";
+        if let Some(name) = field(line, ROAD, "{name}") {
+            return Some(lang.fill(ROAD, &[("name", &song(lang, name)?)]));
+        }
+        // Сначала отделить конец с заданным именем рощи, затем ник: он может содержать даже кавычки.
+        const GIFT: &str = "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же.";
+        let (_, tail) = GIFT.split_once("{who}")?;
+        let (middle, end) = tail.split_once("{name}")?;
+        if let Some((who, name)) = line.strip_suffix(end).and_then(|s| s.rsplit_once(middle)) {
+            let translated = song(lang, name)?;
+            return Some(lang.fill(GIFT, &[("who", who), ("name", &translated)]));
         }
         const EIGHTH: &str = "«А кто восьмой?» — спрашивает семёрка. {who}!";
         if let Some(who) = field(line, EIGHTH, "{who}") {

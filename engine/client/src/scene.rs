@@ -694,6 +694,7 @@ impl Scene {
             return self.choose_editor(action);
         }
         match action {
+            Action::Use if self.at_meeting() && !self.is_paused() => self.confirm_meeting(),
             Action::Use if self.lookout.is_some() && !self.is_paused() => {
                 self.close_window();
                 self.muted = true;
