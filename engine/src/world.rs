@@ -81,6 +81,7 @@ mod turn;
 mod voice;
 mod volcano;
 mod voyage;
+pub mod wild;
 mod wings;
 pub mod work;
 pub mod worm;
@@ -152,6 +153,7 @@ pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
     Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
 };
+pub use wild::Wild;
 pub use wings::Firework;
 pub use work::{Pail, Workplace, Yield};
 pub use worm::{Burrow, Feeder, Worm};
@@ -174,6 +176,7 @@ use spell::Gossip;
 use splash::Splash;
 use threat::{Flying, Threat};
 use voyage::Covered;
+use wild::Den;
 use wings::Fuse;
 use work::{Crew, Feast, Household};
 
@@ -455,6 +458,9 @@ pub struct GameWorld {
     /// Котёнок на крыше и смена, в которую его уже сняли или он слез сам.
     pub kitten: Option<Kitten>,
     kitten_day: Option<i64>,
+    /// Дикие черви. В файл они тоже не пишутся.
+    pub wilds: Vec<Wild>,
+    den: Den,
     /// Склянки в полёте и номер последней.
     pub flasks: Vec<Flask>,
     thrown: u32,
@@ -817,6 +823,8 @@ impl GameWorld {
             is_giant_called: false,
             kitten: None,
             kitten_day: None,
+            wilds: Vec::new(),
+            den: Den::default(),
             flasks: Vec::new(),
             balls: Balls::default(),
             thrown: 0,
@@ -1295,8 +1303,8 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность
-    /// озёр, постройки.
+    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
+    /// живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1317,6 +1325,7 @@ impl GameWorld {
         self.wake_cat();
         self.call_birds();
         self.call_giant();
+        self.tend_wilds();
         self.call_ninjas();
         self.call_kitten();
         self.each_cat(Self::find_skeleton);

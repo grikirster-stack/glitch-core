@@ -96,6 +96,7 @@ pub mod view;
 pub mod volcanic;
 pub mod weather;
 pub mod worker;
+pub mod worm;
 pub mod yard;
 pub mod yard_sign;
 

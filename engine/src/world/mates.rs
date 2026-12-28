@@ -104,6 +104,8 @@ macro_rules! own {
             is_giant_called: _,
             kitten: _,
             kitten_day: _,
+            wilds: _,
+            den: _,
             birds: _,
             flock: _,
             splash: _,

@@ -1,7 +1,7 @@
 //! Окно доски склада: сколько груза собрано, куда летим и большая кнопка
 //! (scripts/ui/storage_panel.gd). Правила и слова — engine/src/world/voyage.rs.
 use super::{
-    super::words::rocket as words,
+    super::words::{board_at, rocket as words},
     draw::{self, DIM, PAPER, TEXT, WARN},
     steer::nearest,
     Area, Scene,
@@ -115,6 +115,8 @@ impl Sheet {
 /// Окно, пока оно открыто.
 #[derive(Default)]
 pub(in crate::scene) struct Board {
+    /// В обзоре скрытый котик у выбранной доски (Player.edit_use).
+    editor_at: Option<Cell>,
     told: (String, f64),
     pause: f64,
     /// Какую вещь и за сколько рыбок уже спросили.
@@ -136,19 +138,37 @@ impl Scene {
         self.chirp(1.1);
     }
 
+    pub(in crate::scene) fn open_editor_board(&mut self, cell: Cell) {
+        self.end_touch();
+        // Доску могли только что поставить, до очередного пересчёта склада.
+        self.world.count_cargo();
+        self.board = Some(Board {
+            editor_at: Some(cell),
+            ..Board::default()
+        });
+        self.chirp(1.2);
+    }
+
     /// Прошёл шаг мира. Отошёл от доски или её забрали — окно закрывается само.
     pub(in crate::scene) fn step_board(&mut self) {
-        let hero = self.world.hero.position;
+        let Some(board) = &mut self.board else {
+            return;
+        };
+        let hero = if let Some(Cell { x, y }) = board.editor_at {
+            center((x, y))
+        } else {
+            self.world.hero.position
+        };
         let near = |Cell { x, y }: Cell| center((x, y)).distance_to(hero) <= REACH;
-        if !self.world.voyage.board.is_some_and(near) {
+        let active = self.world.voyage.board.filter(|&at| near(at));
+        if !active.is_some_and(|at| board_at(&self.world, at)) {
             self.board = None;
+            return;
         }
-        if let Some(board) = &mut self.board {
-            board.told.1 -= STEP;
-            board.pause -= STEP;
-            if board.told.1 <= 0. {
-                board.asked = None;
-            }
+        board.told.1 -= STEP;
+        board.pause -= STEP;
+        if board.told.1 <= 0. {
+            board.asked = None;
         }
     }
 
@@ -233,7 +253,14 @@ impl Scene {
         if self.world.packed_words(None).is_empty() {
             self.ask(Command::BuildRocket);
         } else {
+            // Как в step_editing, подменяем положение только на время дела.
+            // Прогулка и сдача из сундука проверяют настоящую дальность.
+            let home = self.world.hero.position;
+            if let Some(Cell { x, y }) = self.board.as_ref().and_then(|b| b.editor_at) {
+                self.world.hero.position = center((x, y));
+            }
             self.ask(Command::StoreCargo { sent: false });
+            self.world.hero.position = home;
             if let Some(board) = &mut self.board {
                 board.pause = PAUSE;
             }

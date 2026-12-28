@@ -262,7 +262,9 @@ func _extra() -> Array:
 		1, 2:
 			line = _threat.RAID_GNAW_LINE if _threat.raid_gnaw_told and _game.raid_phase == 2 else _threat._raid_warning()
 		3:
-			line = _threat._raid_result_line(_game.raid_reward_id == _game.raid_number)
+			# Помятое починили или унесли — о налёте ни слова, и решает это экран.
+			if not root.get_node("UI").hud._raid_answered():
+				line = _threat._raid_result_line(_game.raid_reward_id == _game.raid_number)
 	out.append_array([line, "\n".join(_notes)])
 	_notes.clear()
 	return out

@@ -13,7 +13,7 @@ extends PlaytestFiles
 ##     висела каждая;
 ##   * простой: ни одного нажатия ≥ IDLE_SEC при живой игре — «скучал или потерялся»;
 ##   * гибель, итог главы и звёзды, перезапуск главы;
-##   * свободная игра: первое волокно, налёты (фаза 1–3) и что сломано;
+##   * свободная игра: первое волокно, налёты (фаза 1–3), что помято и чинил ли это игрок;
 ##   * только при запуске взрослым с --playtest: после второго налёта помощь по мастерской
 ##     прячется на HIDE_SEC (протокол #318), и пишется, что ребёнок сам построил за это время.
 ##     Запись, включённая настройкой, в игру не вмешивается — только смотрит (#1516).
@@ -83,6 +83,10 @@ var _result: int = -1
 var _flight_stage: int = -1
 var _raid_phase: int = 0
 var _raid_seen: int = 0
+## Что помял последний налёт и ещё не починено: вид («» — нечего ждать), клетка и мир, где она стоит.
+var _dent_kind: String = ""
+var _dent: Vector2i = Vector2i(-1, -1)
+var _dent_world: int = 0
 var _hide_until: float = -1.0
 ## Прятать ли помощь после второго налёта: прогон ведёт взрослый (--playtest). В игре ребёнка
 ## 21.12.2026 её прятала и настройка «Запись прогона», а сохранение в эти минуты теряло её насовсем.
@@ -361,6 +365,8 @@ func _watch_clock() -> void:
 	_last_time = t
 	if step > JUMP_SEC or step < 0.0:
 		_t0 += step
+		if step > JUMP_SEC or not Net.is_client():
+			_dent_kind = ""   # мир загрузили: про вмятину в нём запись ничего не знает
 	else:
 		hold_card(step)
 
@@ -453,6 +459,7 @@ func _watch_free() -> void:
 				_event("налёт %d: идёт" % _raid_seen)
 			3:
 				_event("налёт %d: итог — %s" % [_raid_seen, damage_words(String(Game.raid_damage))])
+				_note_dent()
 				if hides_help and _raid_seen == 2 and _hide_until < 0.0:
 					_hide_until = _now() + HIDE_SEC
 					if not bool(Game.help_hidden):
@@ -460,12 +467,36 @@ func _watch_free() -> void:
 						Game.help_borrowed = true
 					_snapshot_machines()
 					_event("помощь скрыта на %d с (протокол #318) — что ребёнок строит сам:" % int(HIDE_SEC))
+	_watch_dent()
 	if _hide_until > 0.0:
 		_note_builds()
 		if _now() >= _hide_until:
 			_hide_until = 0.0
 			_give_help_back()
 			_event("помощь снова видна")
+
+
+## Какую постройку помяли тени — по имени. «Тени сломали постройку» стояло в девятнадцати итогах из
+## двадцати в записях ребёнка (декабрь 2026), а что именно и чинил ли он это, по ним было не узнать.
+func _note_dent() -> void:
+	_dent_kind = Threat._raid_hit_kind() if String(Game.raid_damage) == "device" else ""
+	if _dent_kind == "":
+		return
+	_dent = Game.raid_target
+	_dent_world = World.world_seed
+	_event("— помято: %s" % machine_words(_dent_kind))
+
+
+## Починил или убрал — строка. Улетел в другой край — постройка ждёт дома, и запись ждёт вместе с ней.
+func _watch_dent() -> void:
+	if _dent_kind == "" or World.world_seed != _dent_world:
+		return
+	var m = World.machines.get(_dent)
+	var here: bool = is_instance_valid(m) and String(m.get("kind")) == _dent_kind
+	if here and bool(m.get("raid_stopped")):
+		return
+	_event(("— починено после налёта: %s" if here else "— помятое налётом убрано: %s") % machine_words(_dent_kind))
+	_dent_kind = ""
 
 
 ## Вернуть помощь, которую спрятала запись. Загрузили мир или игрок сам нажал «?» или «Скрыть» —

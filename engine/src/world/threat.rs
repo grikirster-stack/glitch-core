@@ -40,11 +40,12 @@ const FUEL_REACH: i32 = 24;
 /// или не дальше стольких пикселей.
 const SLASH: f64 = 20.0;
 const SLASH_NINJA: f64 = 8.0;
+const SLASH_WORM: f64 = 16.0;
 /// Импульс: радиус, оглушение, урон тени и ниндзя и секунды до следующего.
 const PULSE_RADIUS: f64 = 130.0;
 const PULSE_STUN: f64 = 3.0;
 const PULSE_DAMAGE: f64 = 10.0;
-const PULSE_NINJA: f64 = 30.0;
+const PULSE_MOB: f64 = 30.0;
 const PULSE_PERIOD: f64 = 8.0;
 /// Рыбка за тень — герою не дальше стольких пикселей от точки удара.
 const CREDIT: f64 = 40.0;
@@ -108,6 +109,11 @@ pub enum Omen {
     },
     /// Копатель вырыл клетку или прогрыз решётку.
     Dug {
+        cell: Cell,
+        tile: Tile,
+    },
+    /// Земля дрожит: под ящик лезет дикий червь, и из клетки сыплется крошка.
+    Rumble {
         cell: Cell,
         tile: Tile,
     },
@@ -276,6 +282,7 @@ impl GameWorld {
         self.offstage(editing, Self::move_giant);
         self.move_kitten();
         self.move_ninjas();
+        self.move_wilds();
         self.move_stars(flying.stars);
         self.move_cat();
         self.move_flasks(flying.flasks);
@@ -289,13 +296,15 @@ impl GameWorld {
         self.forget_gone();
     }
 
-    /// Где стоят тени, ниндзя, Большой Мур и котёнок: для плиток и дверей они такие же живые, как котик.
+    /// Где тени, ниндзя, дикие черви, Большой Мур и котёнок: для плиток и дверей они такие же живые, как
+    /// котик.
     pub(super) fn foes(&self) -> impl Iterator<Item = Vec2> + '_ {
         let shades = self.phantoms.iter().map(|shade| shade.position);
         let ninjas = self.ninjas.iter().map(|ninja| ninja.position);
+        let worms = self.wilds.iter().map(|worm| worm.position);
         let giant = self.giant.iter().map(|giant| giant.body.position);
         let kitten = self.kitten.iter().map(|kitten| kitten.body.position);
-        shades.chain(ninjas).chain(giant).chain(kitten)
+        shades.chain(ninjas).chain(worms).chain(giant).chain(kitten)
     }
 
     /// Рассказать теням, каких построек больше нет.
@@ -740,8 +749,9 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КОТИК
 
-    /// Взмах когтями: отбить звёздочку, ударить под курсором тень, а нет её — птицу, ниндзя, Большого Мура
-    /// или мячик. `true` — нажатие занято ударом, копать им не выйдет.
+    /// Взмах когтями: отбить звёздочку, ударить под курсором тень, а нет её — птицу, ниндзя, дикого
+    /// червя, Большого Мура или мячик. С лакомством в лапе червя не бьют: его угощают. `true` — нажатие
+    /// занято ударом, копать им не выйдет.
     pub(super) fn slash(&mut self, input: Input) -> bool {
         let at = input.hands.at;
         let from = self.hero.position;
@@ -759,7 +769,8 @@ impl GameWorld {
         let shade = shades.find(|shade| shade.position.distance_to(at) < SLASH);
         let bird = self.bird_at_hand(at).filter(|_| shade.is_none());
         let is_armed = shade.is_some() || bird.is_some() || spelled.any(ninja);
-        let busy = is_armed || self.is_giant_aimed(at);
+        let worm = !is_armed && !self.holds_bait() && self.wild_at(at, SLASH_WORM);
+        let busy = is_armed || worm || self.is_giant_aimed(at);
         if let Some(bird) = bird.filter(|_| ready) {
             self.swing_at_bird(bird, at);
         } else if busy && ready {
@@ -769,6 +780,7 @@ impl GameWorld {
             match shade {
                 Some(shade) => self.hurt_phantom(shade, CLAW_DMG, from, false),
                 None if self.strike_ninja(ninja, CLAW_DMG, from, true) => {}
+                None if worm => _ = self.strike_wild(at, SLASH_WORM, CLAW_DMG),
                 None => self.provoke_giant(),
             }
         }
@@ -788,9 +800,9 @@ impl GameWorld {
         1.0 - self.hero.pulse / (PULSE_PERIOD * self.traits.pulse)
     }
 
-    /// Импульс оглушает и чуть ранит всех теней рядом, ниндзя достаётся сильнее, а Большой Мур обижается. У
-    /// смеси зелий вместо него голос ([`Voice`]): от рыка тени бегут, только налёт идёт своим курсом.
-    /// Возвращает, что вышло с фитилями.
+    /// Импульс оглушает и чуть ранит всех теней рядом, ниндзя и дикому червю достаётся сильнее, а Большой
+    /// Мур обижается. У смеси зелий вместо него голос ([`Voice`]): от рыка тени бегут, только налёт идёт
+    /// своим курсом. Возвращает, что вышло с фитилями.
     pub(super) fn pulse(&mut self) -> Option<Reply> {
         if self.hero.is_dead() || self.hero.pulse > 0.0 {
             return None;
@@ -827,10 +839,11 @@ impl GameWorld {
         let mut squad = core::mem::take(&mut self.ninjas);
         for ninja in &mut squad {
             if ninja.position.distance_to(at) < PULSE_RADIUS {
-                self.hurt_ninja(ninja, PULSE_NINJA, at, true);
+                self.hurt_ninja(ninja, PULSE_MOB, at, true);
             }
         }
         self.ninjas = squad;
+        self.shock_wilds(PULSE_RADIUS, PULSE_MOB);
         // Рык Мура не трогает: он сам так шипит на теней.
         if !roars && self.is_giant_near(at, PULSE_RADIUS) {
             self.provoke_giant();

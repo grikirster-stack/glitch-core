@@ -412,6 +412,7 @@ impl GameWorld {
                     tile: Tile::VENT_GRATE,
                 } => (Sound::Break, middle(cell), -8.0, 0.7.into()),
                 Omen::Dug { cell, .. } => (Sound::Mine, middle(cell), -12.0, 0.6.into()),
+                Omen::Rumble { cell, .. } => (Sound::Break, middle(cell), -10.0, 0.5.into()),
                 Omen::Zap { from, .. } => {
                     let pharos = from.offset(0.0, MUZZLE);
                     (Sound::TurretZap, Some(pharos), -8.0, (0.92..=1.08).into())

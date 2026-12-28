@@ -3290,6 +3290,10 @@ msgid "Налёт с %s, цель — %s"
 msgstr "Baskın (%s yönünden), hedef — %s"
 
 #: scripts/autoload/threat.gd
+msgid "Налёт с %s. Почини: %s"
+msgstr "Baskın (%s yönünden). Onar: %s"
+
+#: scripts/autoload/threat.gd
 msgid "Налёт с %s: участок встанет за сутки"
 msgstr "Baskın (%s yönünden): bölüm bir günde düzelir"
 
@@ -3322,10 +3326,6 @@ msgstr "çantaya"
 #: scripts/autoload/threat.gd
 msgid "востока"
 msgstr "doğu"
-
-#: scripts/autoload/threat.gd
-msgid "грядка"
-msgstr "tarh"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
 #: scripts/autoload/threat.gd
@@ -18175,6 +18175,10 @@ msgid "Возьми «Расколдунчик» в лапу и съешь! · {
 msgstr "“Büyü bozan kurabiye”yi eline al ve ye! · {s} sn"
 
 #: scripts/ui/hud.gd
+msgid "Возьми в лапу камень или хлам"
+msgstr "Patine taş ya da hurda al"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Günün saati [T]: kendi akar → sabah → gündüz → gece"
 
@@ -18230,10 +18234,6 @@ msgstr "Sonra: odayı kapıyla kapat. Ya da çıkışa sandık koy."
 #: scripts/ui/hud.gd
 msgid "Дальше: поставь грядку. Или закрой комнату."
 msgstr "Sonra: tarh koy. Ya da odayı kapat."
-
-#: scripts/ui/hud.gd
-msgid "Дальше: чини камнем. Или поставь запасную горелку."
-msgstr "Sonra: taşla onar. Ya da yedek yakıcı koy."
 
 #: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
@@ -18767,6 +18767,10 @@ msgid "Показать"
 msgstr "Göster"
 
 #: scripts/ui/hud.gd
+msgid "Помято налётом: возьми в лапу камень"
+msgstr "Baskında ezildi: patine taş al"
+
+#: scripts/ui/hud.gd
 msgid "Посади семечко (ПКМ)"
 msgstr "Tohum ek (sağ tık)"
 
@@ -18803,12 +18807,17 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Fener koy · solucan ışıktan korkar"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Почини после налёта"
 msgstr "Baskından sonra onar"
 
 #: scripts/ui/hud.gd
 msgid "Почини участок: дождись суток"
 msgstr "Bölümü onar: bir gün bekle"
+
+#: scripts/ui/hud.gd
+msgid "Почини: %s"
+msgstr "Onar: %s"
 
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
@@ -25790,6 +25799,10 @@ msgid "Отменить"
 msgstr "İptal"
 
 #: scripts/world/farm_board.gd
+msgid "ПОСЛЕ НАЛЁТА"
+msgstr "BASKINDAN SONRA"
+
+#: scripts/world/farm_board.gd
 msgid "ПОЧТА"
 msgstr "POSTA"
 
@@ -26440,6 +26453,10 @@ msgid "положи в сундук"
 msgstr "sandığa koy"
 
 #: scripts/world/farm_board.gd
+msgid "помяли тени: почини камнем"
+msgstr "gölgeler ezdi: taşla onar"
+
+#: scripts/world/farm_board.gd
 msgid "поставь рядом сундук для посылок"
 msgstr "yanına paketler için sandık koy"
 
@@ -26683,6 +26700,10 @@ msgstr "Karta dokun"
 #: scripts/world/farm_goal.gd
 msgid "Накопай камня"
 msgstr "Taş kaz"
+
+#: scripts/world/farm_goal.gd
+msgid "Налёт теней"
+msgstr "Gölge baskını"
 
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"

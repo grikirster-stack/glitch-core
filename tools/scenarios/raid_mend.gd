@@ -1,0 +1,250 @@
+extends ScenarioBase
+## Помятое тенями названо по имени, и о нём напоминают, пока не починят (ADR-006 § 4). В записях
+## ребёнка (декабрь 2026) девятнадцать налётов из двадцати кончились поломкой, а что сломано, игра не
+## говорила: лагерный сундук простоял помятым двадцать три дня — и всё это время тени не приходили.
+##  * предупреждение и итог называют постройку; цель унесли — помята соседка, метка на карте у неё;
+##  * доска хозяйства зовёт разделом «После налёта», карточка «Сейчас» — раз в день, не больше трёх;
+##    починили — молчат, новая вмятина считается заново;
+##  * горелка, коллектор, пресс и грядка сами говорят, чем их чинить, — на ПК и на телефоне;
+##  * другу по сети имя приходит с итогом и остаётся, когда постройку уже убрали;
+##  * запись прогона (PlaytestLog) помнит, что помято и чинил ли это игрок;
+##  * строки влезают в плашку ПК у построек всех видов на шести языках.
+
+const CARD: String = "Почини после налёта"
+const SECTION: String = "ПОСЛЕ НАЛЁТА"
+## Ширина текста в плашке ПК — как в hint_fit.
+const PLATE_W: float = 584.0
+
+var _hud: HUD = null
+var _home: Vector2i = Vector2i.ZERO
+var _chest: MachineBase = null
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	Game.time_of_day = 0.3
+	_hud = UI.hud
+	var touch: bool = UI.touch_on
+	UI.touch_on = false
+	RaidCommon.clear_yard()
+	_home = Vector2i(World.beacon_cell.x + 12, stand_in_corridor(1) - 1)
+	select_empty_slot()
+	_chest = put_machine("Chest", _home, 0)
+	ok("сундук у метки базы — единственная цель", _chest != null and Threat._raid_goals() == [_home], str(Threat._raid_goals()))
+	_named()
+	_moved()
+	_board()
+	_card()
+	_plates()
+	_friend()
+	await _record()
+	_fits()
+	Threat._raid_clear()
+	Game.raid_note = ""
+	FarmGoal.reset()
+	remove_machine(_home)
+	UI.touch_on = touch
+	clear_input()
+	finish()
+
+
+func _named() -> void:
+	var warned: String = _raid()
+	ok("предупреждение — к чему идёт тень", warned.ends_with(", цель — сундук"), "«%s»" % warned)
+	ok("итог — что помято, метка на карте у него же", RaidCommon.plate().ends_with(". Почини: сундук")
+			and _chest.raid_stopped and _hud.raid_cell == _home, "«%s», %s" % [RaidCommon.plate(), str(_hud.raid_cell)])
+
+
+## Сундук унесли перед самым ударом — достаётся соседке.
+func _moved() -> void:
+	_chest.raid_restart()
+	var spare: MachineBase = put_machine("Burner", _home + Vector2i(3, 0), 0)
+	_raid(true)
+	ok("цель унесли — помята горелка, о ней строка и метка", spare.raid_stopped and _hud.raid_cell == spare.cell
+			and _hud.raid_line.ends_with(". Почини: горелка"), "«%s», %s" % [_hud.raid_line, str(_hud.raid_cell)])
+	remove_machine(spare.cell)
+	_chest = put_machine("Chest", _home, 0)
+
+
+func _board() -> void:
+	_raid()
+	Threat._raid_clear()
+	var board: Dictionary = FarmBoard.build(player)
+	var first: Dictionary = board["sections"][0]
+	var row: Dictionary = first["rows"][0]
+	ok("доска: раздел «После налёта» — первым", first["title"] == SECTION and (first["rows"] as Array).size() == 1
+			and row["name"] == "Сундук" and row["text"] == "помяли тени: почини камнем" and row["cell"] == _home, str(first))
+	var calls: Array = board["calls"].filter(func(c: Dictionary) -> bool: return c["cell"] == _home)
+	ok("и зовёт к нему стрелкой", calls.size() == 1 and String(calls[0]["key"]).ends_with(LightBud.WHY_DENT), str(calls))
+	_chest.raid_restart()
+	ok("починили — раздела нет", FarmBoard.build(player)["sections"][0]["title"] != SECTION and FarmBoard.dented(player).is_empty())
+
+
+func _card() -> void:
+	_chest.raid_stop()
+	FarmGoal.reset()
+	ok("пришёл в мир — минуту не торопит", FarmGoal.early(player).is_empty())
+	ok("потом карточка зовёт чинить", _called(), str(FarmGoal.early(player)))
+	_hud._compute_tracker()
+	ok("на ней — что помято, чем чинят и дорога", _hud.card_text == CARD and _hud.tracker_title == "Налёт теней"
+			and _hud.tracker_detail == "Сундук · Возьми в лапу камень или хлам" and _hud.card_icon == IDs.I.CHEST
+			and World.world_to_cell(_hud.card_at) == _home, "%s · %s · %s · %s" % [_hud.card_text, _hud.tracker_title,
+			_hud.tracker_detail, str(_hud.card_at)])
+	# Помято двое: починил ближнюю — минута заново, и карточка ведёт к следующей.
+	var spare: MachineBase = put_machine("Burner", _home + Vector2i(3, 0), 0)
+	spare.raid_stop()
+	Game.game_time += FarmGoal.EARLY_SEC + 1.0
+	FarmGoal.early(player)
+	Game.day_number += 1
+	ok("назавтра зовёт к ближней к дому", _called() and _leads() == _home, str(_leads()))
+	Game.game_time += FarmGoal.EARLY_SEC - 5.0
+	_chest.raid_restart()
+	ok("починил — ведёт к следующей", _leads() == spare.cell, str(_leads()))
+	Game.game_time += FarmGoal.EARLY_SEC - 5.0
+	ok("и минута на неё своя", _leads() == spare.cell, str(_leads()))
+	Game.game_time += 10.0
+	ok("не чинит — карточка о своём", FarmGoal.early(player).is_empty())
+	ok("в тот же день больше не зовёт", not _called())
+	var days: int = 0
+	for _i in 5:
+		Game.day_number += 1
+		days += int(_called())
+		Game.game_time += FarmGoal.EARLY_SEC + 1.0
+		FarmGoal.early(player)
+	ok("звала %d раза — и хватит" % FarmGoal.MEND_TIMES, days + 2 == FarmGoal.MEND_TIMES, str(days + 2))
+	remove_machine(spare.cell)
+	ok("починено всё — звать не с чем", not _called())
+	Game.day_number += 1
+	_chest.raid_stop()
+	ok("новая вмятина — счёт заново", _called())
+	_chest.raid_restart()
+	ok("починили посреди зова — карточка гаснет сразу", FarmGoal.early(player).is_empty())
+
+
+## Помятые, они стоят, а плашка раньше звала включить их или забрать.
+func _plates() -> void:
+	remove_machine(_home)
+	var paw: int = player.inv.selected
+	for kind: String in ["Burner", "Collector", "Press", "SporeBed"]:
+		var m: MachineBase = put_machine(kind, _home, 0)
+		m.raid_stop()
+		stand_at_cell(_home + Vector2i.LEFT)
+		aim(m.global_position)
+		var line: String = _hud._hint_for(player.global_position)
+		UI.touch_on = true
+		var phone: String = _hud._hint_for(player.global_position)
+		UI.touch_on = false
+		player.inv.slots[paw] = ItemStack.new(IDs.I.STONE, 2)
+		var armed: String = _hud._hint_for(player.global_position)
+		player.inv.slots[paw] = ItemStack.new()
+		m.raid_restart()
+		var healthy: String = _hud._hint_for(player.global_position)
+		ok("%s: помята — чем чинить, с камнем — «починить», цела — своё" % kind, line == HUD.HINT_DENTED
+				and phone.ends_with(HUD.HINT_DENTED) and armed == HUD.HINT_REPAIR and not healthy.contains("Помято"),
+				"«%s» · «%s» · «%s» · «%s»" % [line, phone, armed, healthy])
+		remove_machine(_home)
+	_chest = put_machine("Chest", _home, 0)
+
+
+## Пакет GLOBAL несёт «сломана постройка» и клетку, а вид друг берёт у постройки — пока она на месте.
+func _friend() -> void:
+	_raid()
+	var bits: int = Threat.raid_net_bits()
+	Threat.raid_broken = ""
+	Threat.raid_net_apply(bits)
+	var heard: String = _hud.raid_line
+	remove_machine(_home)
+	Threat.raid_net_apply(bits)
+	ok("друг по сети читает имя — и после того, как сундук убрали", heard.ends_with(". Почини: сундук")
+			and _hud.raid_line == heard, "«%s» → «%s»" % [heard, _hud.raid_line])
+	Threat._raid_clear()
+	_chest = put_machine("Chest", _home, 0)
+
+
+func _record() -> void:
+	var log: PlaytestLog = playtest_log()
+	scene.add_child(log)
+	await wait(0.2)
+	_raid()
+	await wait(0.2)
+	Threat._raid_clear()
+	_chest.raid_restart()
+	await wait(0.2)
+	_raid()
+	await wait(0.2)
+	Threat._raid_clear()
+	remove_machine(_home)
+	await wait(0.2)
+	var path: String = log.path
+	log.queue_free()
+	await wait(0.2)
+	var text: String = FileAccess.get_file_as_string(path)
+	DirAccess.remove_absolute(path)
+	ok("запись: что помято, что починено и что убрано", text.count("— помято: Сундук") == 2
+			and text.count("— починено после налёта: Сундук") == 1 and text.count("— помятое налётом убрано: Сундук") == 1,
+			text.right(600))
+	_chest = put_machine("Chest", _home, 0)
+
+
+## Строки налёта — в одну строку плашки ПК, как бы ни звали постройку и откуда бы ни пришла тень.
+func _fits() -> void:
+	var previous: String = Tr.language()
+	var target: Vector2i = Game.raid_target
+	var cut: PackedStringArray = []
+	var seen: int = 0
+	Game.raid_target = Vector2i(-1, -1)
+	for language in Tr.languages():
+		Tr.set_language(language, false)
+		var lines: PackedStringArray = [Tr.s(HUD.HINT_DENTED), Tr.s(HUD.MEND_WITH), Tr.s(Threat.RAID_GNAW_LINE)]
+		for side: String in Threat.RAID_SIDES + [""]:
+			Threat.raid_side = side
+			for damage: String in ["section", ""]:
+				Game.raid_damage = damage
+				lines.append(Threat._raid_result_line(true))
+				lines.append(Threat._raid_result_line(false))
+				lines.append(_hud._raid_next_line())
+			Game.raid_damage = "device"
+			for kind: String in HintCatalog.KINDS:
+				Threat.raid_broken = kind
+				lines.append(Threat._raid_line(side, kind))
+				lines.append(Threat._raid_result_line(false))
+				lines.append(_hud._raid_next_line())
+			Threat.raid_broken = ""
+			lines.append(Threat._raid_line(side, ""))
+			lines.append(Threat._raid_result_line(false))
+		seen += lines.size()
+		for line in lines:
+			if language != Tr.SOURCE and has_cyrillic(line):
+				cut.append("%s: русские буквы «%s»" % [language, line])
+			elif _hud._fit_text(line, UI.FONT["body"], PLATE_W) != line:
+				cut.append("%s: «%s» — %d px" % [language, line, int(_hud._tw(line, UI.FONT["body"]))])
+	Tr.set_language(previous, false)
+	Game.raid_target = target
+	Game.raid_damage = ""
+	Threat.raid_side = ""
+	ok("строки налёта (%d) влезают в плашку ПК на всех языках" % seen, cut.is_empty() and seen > 5000,
+			"%d: %s" % [cut.size(), " | ".join(cut.slice(0, 12))])
+
+
+## Налёт без теней: предупреждение — и сразу удар. gone — сундук перед ударом унесли. Отдаёт строку
+## предупреждения.
+func _raid(gone: bool = false) -> String:
+	Threat._raid_clear()
+	Threat._raid_begin_warn()
+	var warned: String = RaidCommon.plate()
+	Game.raid_phase = 2
+	if gone:
+		remove_machine(_home)
+	Threat.raid_apply_hit(Game.raid_target)
+	return warned
+
+
+## Минута на траве — и карточка зовёт чинить.
+func _called() -> bool:
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	return String(FarmGoal.early(player).get("text", "")) == CARD
+
+
+func _leads() -> Vector2i:
+	return World.world_to_cell(FarmGoal.early(player).get("at", Vector2.INF))

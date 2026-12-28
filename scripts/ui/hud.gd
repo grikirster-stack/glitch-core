@@ -119,6 +119,12 @@ const HINT_CHEST: String = "[E] — открыть сундук"   # i18n: та�
 const HINT_CHEST_CARGO: String = "[E] — открыть сундук: груз на склад"   # i18n: таблица
 ## Сундук, который помяли тени: чем его чинят. Камень в лапе — и та же плашка зовёт «починить».
 const HINT_CHEST_DENTED: String = "Сундук помят: возьми в лапу камень · [E] — открыть"   # i18n: таблица
+## То же у горелки, коллектора, пресса и грядки: помятые тенями они стоят, а плашка звала включить их
+## или забрать, и почему они молчат, было не узнать. Котёл, огонёк, росток, печка и фонарик говорят
+## о вмятине сами (logic_hint), остальные постройки работают и помятыми.
+const HINT_DENTED: String = "Помято налётом: возьми в лапу камень"   # i18n: таблица
+## Чем чинят — одними словами и в записи после налёта (_note_raid), и на карточке (FarmGoal).
+const MEND_WITH: String = "Возьми в лапу камень или хлам"   # i18n: таблица
 ## Дверь — цель E (Player.ET_DOOR): раньше подсказки у неё не было, и что дверь открывается
 ## клавишей E, было не узнать.
 const HINT_DOOR_OPEN: String = "[E] — открыть дверь"   # i18n: таблица
@@ -724,6 +730,8 @@ var guide_line: String = ""
 var guide_plate: String = ""
 var guide_pause: String = ""
 var _raid_note_until: float = 0.0
+## Постройка, которую помял последний налёт: починена — запись о ней уступает место подсказке.
+var _raid_dent: Vector2i = Vector2i(-1, -1)
 ## Кнопки карточки. Не TouchControls: раскладка боя их не знает.
 var _guide_hide: Control = null
 var _guide_help: Control = null
@@ -1075,7 +1083,7 @@ func _fill_key() -> void:
 	_key[1] = int(size.y)
 	_key[2] = _note_serial
 	_key[3] = notes.size()
-	_key[4] = _hint_hash if Game.raid_phase == 0 or _heist_hint() else raid_line.hash()
+	_key[4] = _hint_hash if Game.raid_phase == 0 or _heist_hint() or _raid_answered() else raid_line.hash()
 	_key[5] = Game.tasks_done
 	_key[6] = Game.tasks_total
 	_key[7] = Game.blueprints.size()
@@ -1646,6 +1654,8 @@ func _hint_for(_pos: Vector2) -> String:
 		_hint_lift = float(lifted.mark_lift())
 	if kind == player.ET_CHEST and tg["node"] is Chest:
 		_hint_peek = tg["node"].peek_for(player)
+	if (kind == player.ET_BURNER or kind == player.ET_DISMANTLE) and _stands_dented(tg["node"]):
+		return _dented_line(tg["node"])
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
 	if kind == player.ET_SCHEME:
@@ -1871,6 +1881,19 @@ func _can_show_pickup(m) -> bool:
 ## Постройку помяли тени: остановил налёт или обгрызли до пятой части прочности.
 func _dented(m) -> bool:
 	return m is MachineBase and (bool(m.raid_stopped) or float(m.hp) <= float(m.max_hp) * 0.21)
+
+
+## Тени помяли — и постройка стоит, а сама об этом не говорит (HINT_DENTED).
+func _stands_dented(m) -> bool:
+	return (m is Burner or m is Collector or m is Press or m is SporeBed) and bool(m.raid_stopped)
+
+
+## Телефон: плашка — ещё и кнопка «Забрать», она остаётся первой.
+func _dented_line(m) -> String:
+	if not UI.touch_on or not _can_show_pickup(m):
+		return tr(HINT_DENTED)
+	var name: String = tr(DB.item_name(MachineBase.machine_item_id(String(m.kind))))
+	return tr(HINT_PICKUP) % name + " · " + tr(HINT_DENTED)
 
 
 ## Сундук, который можно будет забрать, как только он опустеет (не тайник, не чужое).
@@ -2158,6 +2181,7 @@ func _update_state(delta: float) -> void:
 	if Game.game_time < _last_game_time:
 		tutorial_step = Tut.DIG
 		_raid_note_until = 0.0
+		_raid_dent = Vector2i(-1, -1)
 		_intro_done = false
 		_state_t = 0.0
 		_pharos_seen = 0
@@ -2515,22 +2539,38 @@ func _guide_plate_wins(hint: String) -> bool:
 
 ## Снять итог налёта, пока фаза 3. Threat строку и урон потом стирает сам.
 func _note_raid() -> void:
+	if Game.raid_phase == 1 or Game.raid_phase == 2:
+		_raid_dent = Vector2i(-1, -1)   # новый налёт: прошлая вмятина ни при чём
 	if Game.raid_phase != 3:
 		return
-	var line: String = raid_line.strip_edges()
-	if line == "":
+	if raid_line.strip_edges() == "":
 		return
-	var next: String = _raid_next_line()
-	Game.raid_note = line if next == "" else "%s. %s" % [line, next]
 	_raid_note_until = Game.game_time + 8.0
+	_raid_dent = Game.raid_target if Game.raid_damage == "device" else Vector2i(-1, -1)
+	# Итог уже провисел на плашке восемь секунд: дальше — только совет. Вместе они были вдвое длиннее
+	# плашки, и на ПК совет обрывался на полуслове.
+	Game.raid_note = _raid_next_line()
 
 
-## Один следующий проект и одна альтернатива. Не модалка: дерево не стоит.
+## Итог налёта сказал своё и уступает плашку обычной подсказке: игрок уже чинит (камень в лапе у
+## помятой постройки) или то, что помяли, починено либо убрано. Раньше строка налёта ещё 16 секунд
+## закрывала «Удерживай [E] с камнем или хламом» — ровно тогда, когда игрок прибежал чинить.
+func _raid_answered() -> bool:
+	if _raid_dent.x < 0 or (Game.raid_phase != 0 and Game.raid_phase != 3):
+		return false
+	if hint_text != "" and hint_text == tr(HINT_REPAIR):
+		return true
+	var m = World.machines.get(_raid_dent)
+	return not is_instance_valid(m) or not (m is MachineBase) or not bool(m.raid_stopped)
+
+
+## Один следующий проект и одна альтернатива; помята постройка — что чинить и чем. Не модалка: дерево не стоит.
 func _raid_next_line() -> String:
 	if Game.raid_damage == "section":
 		return tr("Дальше: дождись суток. Или закрой вторую дверь.")
 	if Game.raid_damage == "device":
-		return tr("Дальше: чини камнем. Или поставь запасную горелку.")
+		var broken: String = Threat.raid_hit_name()
+		return tr(MEND_WITH) if broken == "" else "%s. %s" % [tr("Почини: %s") % broken, tr(MEND_WITH)]
 	if _guide_bed() == null:
 		return tr("Дальше: поставь грядку. Или закрой комнату.")
 	return tr("Дальше: закрой комнату дверью. Или поставь сундук у выхода.")
@@ -4613,11 +4653,11 @@ func _plate_text() -> String:
 	# рыбки. Сторону налёта игрок прочтёт, как только отойдёт от копилки соседа.
 	if _heist_hint():
 		return _touch_hint(hint_text) if UI.touch_on else hint_text
-	if raid_show != "":
+	if raid_show != "" and not _raid_answered():
 		return raid_show
-	# После налёта — итог и один следующий проект. Пока фаза не 0, строка налёта
-	# выше: её равенство проверяют сценарии налёта.
-	if Game.raid_phase == 0 and Game.raid_note != "" and Game.game_time < _raid_note_until:
+	# После налёта — один совет: итог уже провисел восемь секунд последней фазы. Пока
+	# фаза не 0, строка налёта выше: её равенство проверяют сценарии налёта.
+	if Game.raid_phase == 0 and Game.raid_note != "" and Game.game_time < _raid_note_until and not _raid_answered():
 		return Game.raid_note
 	if not UI.touch_on:
 		# Чужое действие под прицелом важнее шага. Пустой прицел — шаг цепочки.

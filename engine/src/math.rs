@@ -78,6 +78,11 @@ impl Vec2 {
         }
     }
 
+    /// Скалярное произведение, `Vector2.dot`.
+    pub fn dot(self, other: Self) -> f64 {
+        (self.x * other.x + self.y * other.y).into()
+    }
+
     /// Направление длиной в единицу. У нулевого вектора его нет.
     pub fn normalized(self) -> Self {
         let length = self.span();

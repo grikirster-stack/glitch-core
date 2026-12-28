@@ -16,6 +16,8 @@ use crate::{
 const SLOP: f64 = 12.0;
 /// Врага не дальше стольких точек от пальца бьют, а не копают за ним (`PHANTOM_GRAB`).
 const GRAB: f64 = 26.0;
+/// До середины колечка червя палец не достаёт ещё на столько.
+const WORM_HALF: f64 = 8.0;
 /// Шаг луча, которым ищут место для вещи из лапы (`RAY_STEP`).
 const RAY_STEP: f64 = 3.0;
 /// Мёртвая зона стика и где стоит прицел: чуть наклонил — соседняя клетка, до упора — край
@@ -40,7 +42,7 @@ pub struct Aim {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Goal {
     Cell,
-    /// Тень, птица, ниндзя или сердитый Большой Мур.
+    /// Тень, птица, ниндзя, дикий червь или сердитый Большой Мур.
     Foe,
     /// Растение под этим номером.
     Plant(usize),
@@ -67,6 +69,10 @@ impl GameWorld {
     pub fn aim_to_dig(&self, tap: Vec2, loose: bool) -> Option<Aim> {
         if let Some(foe) = self.foe_near(tap) {
             return Some(Aim::point(foe, Goal::Foe));
+        }
+        if let Some(ring) = self.wild_near(tap) {
+            // С лакомством в лапе червя не бьют: его угостит клавиша E.
+            return (!self.holds_bait()).then(|| Aim::point(ring, Goal::Foe));
         }
         if let Some(plant) = self.chop_target(tap) {
             return Some(Aim::point(tap, Goal::Plant(plant)));
@@ -192,6 +198,16 @@ impl GameWorld {
             at.distance_to(tap) <= grab && at.distance_to(self.hero.position) <= REACH
         });
         found.map(|(at, _)| at)
+    }
+
+    /// Колечко дикого червя у пальца, до которого котик достанет.
+    fn wild_near(&self, tap: Vec2) -> Option<Vec2> {
+        let worms = self.wilds.iter().filter(|worm| worm.is_foe());
+        let mut rings = worms.filter_map(|worm| worm.ring_near(tap, GRAB));
+        rings.find(|ring| {
+            let is_near = ring.distance_to(tap) <= GRAB + WORM_HALF;
+            is_near && ring.distance_to(self.hero.position) <= REACH
+        })
     }
 
     /// Пустым ведром черпают воду, полным смывают кляксу или льют туда, где для воды есть место.

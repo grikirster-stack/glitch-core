@@ -14,6 +14,7 @@ use crate::{
     math::{round, sin},
     pixels::Image,
     terrain::Biome,
+    worm::Breed,
 };
 use alloc::rc::Rc;
 
@@ -623,7 +624,7 @@ impl Pen<'_> {
             if worm.hissing {
                 rise += 3;
             }
-            let skin = worm_skin(biome);
+            let skin = Breed::of(biome).skin;
             if rise > 0 {
                 // Подросший червь высовывается выше: видно ещё колечко.
                 let y = bob - 1;
@@ -674,7 +675,8 @@ impl Pen<'_> {
             fed: false,
         };
         self.hole();
-        self.worm_head(-2, worm_skin(Biome::Meadow), bow, false, &worm);
+        let skin = Breed::of(Biome::Meadow).skin;
+        self.worm_head(-2, skin, bow, false, &worm);
         self.mound();
     }
 
@@ -754,18 +756,3 @@ impl Pen<'_> {
 
 const RIM: Rgba = Rgba::opaque(0xC08A58);
 const RIM_D: Rgba = Rgba::opaque(0x8E5E36);
-
-/// Тело, тень, брюшко и пятна червя края (`BiomeStyle.WORMS`).
-fn worm_skin(biome: Biome) -> [Rgba; 4] {
-    match biome {
-        Biome::Meadow => [0xC9779E, 0x8E4A72, 0xE8A7C2, 0x7FE6D2],
-        Biome::Snow => [0xBFDDF2, 0x7EA6CC, 0xF2FAFF, 0x8CF0FF],
-        Biome::Mushroom => [0x9A72D0, 0x6A4AA8, 0xCDB6E6, 0xB5FF6A],
-        Biome::City => [0xA08C78, 0x6A5A4C, 0xCDBFA8, 0xFFE27A],
-        Biome::Mountains => [0x8E929C, 0x5C6068, 0xB8BCC4, 0x7FE6D2],
-        Biome::Hell => [0xC4482E, 0x7A2418, 0xFF9A5C, 0xFFE27A],
-        Biome::Forest => [0x9A7650, 0x6A4E34, 0xC8A880, 0x86B65A],
-        Biome::Bones => [0xE2D2AE, 0xA8906A, 0xF4EAD2, 0xF2B84A],
-    }
-    .map(Rgba::opaque)
-}
