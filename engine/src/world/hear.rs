@@ -167,7 +167,7 @@ impl Ear {
         if sprang {
             self.hear(Sound::Step, -8.0, 1.6);
         }
-        if bumped {
+        for _ in 0..bumped {
             self.hear(Sound::Boing, -13.0, 1.2);
         }
         if let Some(power) = hopped {

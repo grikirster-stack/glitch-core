@@ -101,7 +101,7 @@ fn refusal_before_removing_the_old_chest_preserves_the_map_and_redo() {
     let before = w.save();
 
     let mut machine = piece.list("machines")[0].clone();
-    machine.set("kind", "Clockwork");
+    machine.set("kind", Machine::KeeperPost.key());
     piece.set("machines", vec![machine]);
     assert!(h.place_sketch(&mut w, &piece, at).is_err());
     piece.set("tiles", vec![Tile::AIR.0; 2]);

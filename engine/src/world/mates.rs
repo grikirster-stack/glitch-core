@@ -24,6 +24,7 @@ use super::{
 };
 use crate::{
     campaign::Chapter,
+    clockwork::tasks::Solved,
     drops::{Event, Taker},
     godot::Variant,
     hero::{Hero, Traits},
@@ -79,6 +80,7 @@ macro_rules! own {
             waters: _,
             critters: _,
             rainbow: _,
+            cards: _,
             city: _,
             chronicle: _,
             fireworks: _,
@@ -187,6 +189,7 @@ own! {
     vista: bool,
     lift: Option<Lift>,
     bests: Vec<Best>,
+    solved: Solved,
     rentals: Rentals,
     fuse: Fuse,
     roof: Roof,
@@ -296,6 +299,7 @@ impl Mate {
             vista: false,
             lift: None,
             bests: Vec::new(),
+            solved: Solved::default(),
             rentals: Rentals::default(),
             fuse: Fuse::default(),
             roof: Roof::default(),

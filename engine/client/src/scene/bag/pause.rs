@@ -477,6 +477,7 @@ impl Scene {
 
     /// Лёг ли код в буфер обмена.
     pub(crate) fn shared(&mut self, done: bool) {
+        self.card_shared(done);
         if let Some(pause) = &mut self.pause {
             let words = if done {
                 "Скопировано. Вставь это в письмо другу"
@@ -515,7 +516,10 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.chest_patch = profile.chest;
+        self.hat_patch = profile.hat;
         self.shiny_threads = profile.shiny_threads;
+        self.cards.clone_from(&profile.cards);
+        self.solved = profile.solved;
         self.light_threads = profile.light_threads;
         (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
         self.unheard.clone_from(&profile.muted);
@@ -768,6 +772,7 @@ impl Scene {
 
     /// Вот что игрок скопировал.
     pub(crate) fn paste(&mut self, text: &str) {
+        self.paste_card(text);
         if self.pause.as_ref().map(|pause| pause.page) != Some(Page::Manual) {
             return;
         }

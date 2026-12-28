@@ -64,6 +64,15 @@ impl Cart {
     }
 }
 
+/// Возят ли в эту постройку груз. По этому же списку кладёт его заводной котик.
+pub(in crate::world) fn takes_cargo(building: &Building) -> bool {
+    building.chest.is_some()
+        || matches!(
+            building.work,
+            Work::Burner(_) | Work::Ember(_) | Work::Press(_) | Work::Oven(_) | Work::Feeder(_)
+        )
+}
+
 impl GameWorld {
     fn cart(&mut self, i: usize) -> &mut Cart {
         match &mut self.place_mut(i).job {
@@ -122,14 +131,7 @@ impl GameWorld {
     pub(super) fn cart_target(&self, i: usize) -> Option<usize> {
         let ahead = (1..=CART_REACH).filter_map(|k| self.building_at(self.along(i, k)));
         let mut ahead = ahead.filter(|&n| Self::stops_at(&self.buildings[n]));
-        ahead.find(|&n| {
-            let building = &self.buildings[n];
-            let works = matches!(
-                building.work,
-                Work::Burner(_) | Work::Ember(_) | Work::Press(_) | Work::Oven(_) | Work::Feeder(_)
-            );
-            works || building.chest.is_some()
-        })
+        ahead.find(|&n| takes_cargo(&self.buildings[n]))
     }
 
     /// Сундук, который забирает плоды раньше кормушки: тележка везёт в её сторону, но кладёт груз в первую
@@ -255,7 +257,7 @@ impl GameWorld {
     }
 
     /// Сколько штук взяла постройка (`receive_item`).
-    fn receive_cargo(&mut self, n: usize, cargo: Stack) -> u32 {
+    pub(in crate::world) fn receive_cargo(&mut self, n: usize, cargo: Stack) -> u32 {
         let biome = self.land.biome;
         let building = &mut self.buildings[n];
         if building.chest.is_some() {

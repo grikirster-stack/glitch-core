@@ -175,7 +175,6 @@ Rust позволяет явно управлять размещением и в
 |---|---|---:|
 | **Мир** | | |
 | Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
-| Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
 | **Сеть, М4** | | |
 | Сервер, вселенная и «Наши миры», модератор чата, хранитель мира ([чего не переносим](0041-rust-net.md#4-чего-не-переносим)) | `net/server_*`, `net/universe`, `net/links`, `net/world_list`, `net/net_lapse`, `net/net_away`, `net/chat_watch`, `net/share_codes`, `machines/keeper_post`, `world/keeper_*` | 9 967 |

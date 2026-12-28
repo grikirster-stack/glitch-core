@@ -195,6 +195,11 @@ pub enum Device {
     },
     /// Лампа, раздатчик, динамит, опора канатки: луч гаснет, постройка видит его цвет.
     Eye(Seen),
+    /// Пульт заводного котика: луч гаснет, а зажёгся — `rang` держится, пока мир не пустит котика.
+    Start {
+        input: Pulse,
+        rang: bool,
+    },
     /// Рабочее место и копилка читают в луче приказ: чистый красный — «стой» и замок, чистый
     /// зелёный — «сюда», сильный белый — ночная смена. Смеси проходят мимо. В маске приказы лежат
     /// битами [`RED`], [`GREEN`] и [`BLUE`].
@@ -256,6 +261,13 @@ impl Device {
             on: false,
             out: Signal { dir: 0, color: RED },
             input: Pulse::default(),
+        }
+    }
+
+    pub fn start() -> Self {
+        Self::Start {
+            input: Pulse::default(),
+            rang: false,
         }
     }
 
@@ -438,7 +450,9 @@ impl Placed {
                 store.emitting = store.wants_out();
             }
             Device::Delay(delay) => delay.last = delay.now.take(),
-            Device::Latch { input, .. } | Device::Counter { input, .. } => input.next(),
+            Device::Latch { input, .. }
+            | Device::Counter { input, .. }
+            | Device::Start { input, .. } => input.next(),
             Device::Neuron { sides, .. } => sides.next(),
             Device::Eye(seen) | Device::Order(seen) => seen.next(),
             Device::Screen(p) => {
@@ -508,7 +522,9 @@ impl Placed {
                     color: mixed,
                 });
             }
-            Device::Latch { input, .. } | Device::Counter { input, .. } => {
+            Device::Latch { input, .. }
+            | Device::Counter { input, .. }
+            | Device::Start { input, .. } => {
                 input.now.get_or_insert(Signal { dir: from, color });
             }
             Device::Neuron { sides, .. } if from < 4 && !into_nose => {
@@ -621,6 +637,10 @@ impl Placed {
                 let sum = super::neuron_sum(weights.map(i32::from), lit);
                 let next = sum >= i32::from(*threshold);
                 core::mem::replace(firing, next) != next
+            }
+            Device::Start { input, rang } => {
+                *rang |= input.step().is_some();
+                false
             }
             _ => false,
         }

@@ -5,6 +5,7 @@ use mur_glitch_core::{
     canvas::{self, Draw},
     cat::{self, Look, Mood, Outfit, Pose, Stance},
     math::sin,
+    profile::Profile,
 };
 
 pub(super) fn sky(canvas: &mut Canvas<'_>, (w, h): (i32, i32), tick: u64) {
@@ -43,7 +44,7 @@ pub(super) fn sky(canvas: &mut Canvas<'_>, (w, h): (i32, i32), tick: u64) {
     }
 }
 
-pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), look: &Look, tick: u64) {
+pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), profile: &Profile, tick: u64) {
     let pose = Pose {
         facing: if tick % 240 < 120 { 1 } else { -1 },
         walk: 0.,
@@ -55,12 +56,19 @@ pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), look: &Look, ti
         stance: Stance::Free,
     };
     let mut sketch = canvas::Canvas::default();
-    cat::draw(
+    let stitch = Some(cat::patch::Embroidery {
+        chest: profile.chest.as_ref(),
+        hat: profile.hat.as_ref(),
+        light: profile.light_threads,
+        shine: profile.shiny_threads,
+    });
+    cat::draw_stitched(
         &mut sketch,
-        *look,
+        Look(profile.look),
         &pose,
         &Mood::default(),
         &Outfit::default(),
+        stitch,
     );
 
     // С контуром и кисточками стоящий котик занимает от −22 до +12 по Y.
@@ -75,6 +83,46 @@ pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), look: &Look, ti
                 rect.h as i32 * 3,
                 u32::from_be_bytes([0, r, g, b]),
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mur_glitch_core::godot::ConfigFile;
+
+    #[test]
+    fn portrait_uses_the_same_patch_and_threads_as_the_hero() {
+        let mut profile = Profile::read(&ConfigFile::default());
+        let draw = |profile: &Profile, tick| {
+            let mut pixels = vec![0; 128 * 128];
+            cat(
+                &mut Canvas::new(&mut pixels, (128, 128)),
+                (64, 64),
+                profile,
+                tick,
+            );
+            pixels
+        };
+        let mut chest = [0; 56];
+        chest[0] = 4;
+        for tick in [17, 137] {
+            profile.chest = None;
+            profile.hat = None;
+            profile.light_threads = 0;
+            let plain = draw(&profile, tick);
+            profile.chest = Some(chest);
+            let red = draw(&profile, tick);
+            profile.light_threads = 1;
+            let glowing = draw(&profile, tick);
+            let diff = |a: &[u32], b: &[u32]| a.iter().zip(b).filter(|(p, q)| p != q).count();
+            assert_eq!(diff(&plain, &red), 9);
+            assert_eq!(diff(&red, &glowing), 9);
+            let mut hat = [0; 32];
+            hat[4] = 4;
+            profile.hat = Some(hat);
+            assert!(diff(&glowing, &draw(&profile, tick)) >= 9);
         }
     }
 }

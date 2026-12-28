@@ -49,6 +49,7 @@ mod talk;
 mod team;
 #[cfg(test)]
 mod tests;
+mod thread;
 mod touch;
 mod wilds;
 mod wings;
@@ -66,8 +67,8 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Board, ChatPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample, ScreenPanel,
-    Shelf, Station, Surprise, Window,
+    Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample,
+    ScreenPanel, Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -80,6 +81,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
+    clockwork::{cards::Card, tasks::Solved},
     discovery::{Discovery, Mode},
     drops,
     firework::Fireworks,
@@ -200,6 +202,10 @@ pub(crate) struct Scene {
     /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
     neuron: Option<NeuronPanel>,
+    clockwork: Option<ClockworkPanel>,
+    /// Свои перфокарты и решённые задачки заводного котика. В профиль их записывает [`App`](crate::App).
+    pub(crate) cards: Vec<Card>,
+    pub(crate) solved: Solved,
     display: Option<ScreenPanel>,
     chat_panel: Option<ChatPanel>,
     /// Последний режим табло помним и после закрытия окна.
@@ -236,8 +242,10 @@ pub(crate) struct Scene {
     knows_rules: bool,
     interference: interference::Signals,
     chest_patch: Option<mur_glitch_core::dna::Patch>,
+    hat_patch: Option<mur_glitch_core::dna::HatPatch>,
     shiny_threads: u8,
-    light_threads: u8,
+    pub(crate) light_threads: u8,
+    sewing: mur_glitch_core::world::Sewing,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -400,6 +408,9 @@ impl Scene {
             window: Window::default(),
             sample: None,
             neuron: None,
+            clockwork: None,
+            cards: Vec::new(),
+            solved: Solved::default(),
             display: None,
             chat_panel: None,
             display_dots: false,
@@ -425,8 +436,10 @@ impl Scene {
             knows_rules: false,
             interference: interference::Signals::default(),
             chest_patch: None,
+            hat_patch: None,
             shiny_threads: 0,
             light_threads: 0,
+            sewing: Default::default(),
             beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -1004,7 +1017,17 @@ impl Scene {
         }
     }
 
+    #[cfg(test)]
     pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
+        self.step_game(held, press, |_| Err(std::io::ErrorKind::NotFound.into()));
+    }
+
+    pub(crate) fn step_game(
+        &mut self,
+        held: impl Fn(Action) -> bool,
+        press: Press,
+        save_thread: impl FnOnce(u8) -> std::io::Result<u8>,
+    ) {
         self.pointer = press.at;
         (self.gaze, self.strikes) = (press.gaze, press.main);
         let pressed = held(Action::Use);
@@ -1039,7 +1062,7 @@ impl Scene {
             self.play_together(input, busy)
         } else {
             let before = self.look_back();
-            self.world.play(input);
+            self.play_solo(input, save_thread);
             self.hear_world(before, busy)
         };
         self.gait.step(&self.world.hero, STEP);
@@ -1052,6 +1075,7 @@ impl Scene {
         self.step_station();
         self.step_logbook();
         self.step_neuron();
+        self.step_clockwork();
         self.step_display();
         self.step_chat();
         self.step_board();
@@ -1149,6 +1173,7 @@ impl Scene {
         self.hear_bucket();
         self.hear_flask();
         self.hear_crew();
+        self.hear_clockwork(self.world.solved);
         self.hear_gifts();
         self.watch_pails();
         self.cheer();
@@ -1187,6 +1212,9 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
             Some(Reply::Foreign(cell)) if self.world.neuron(cell).is_some() => {
                 self.open_neuron(cell);
+            }
+            Some(Reply::Foreign(cell)) if words::console(&self.world, cell).is_some() => {
+                self.open_clockwork(cell);
             }
             Some(Reply::Foreign(cell)) if self.world.display(cell).is_some() => {
                 self.open_display(cell);

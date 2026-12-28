@@ -105,7 +105,7 @@ impl Hero {
 
     fn bump(&mut self) {
         self.shape.bounce.squash = SQUASH;
-        self.feats.bumped = true;
+        self.feats.bumped += 1;
     }
 
     /// На уступе мячик не стоит: «вниз», нажатое в прыжке, роняет его сквозь следующий. `true` — он

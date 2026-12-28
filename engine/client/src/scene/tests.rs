@@ -3,6 +3,7 @@
 mod blast;
 mod gamepad;
 mod statue;
+mod thread;
 
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
@@ -68,6 +69,10 @@ fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
     patch[0..4].fill(4);
     patch[4..8].fill(2);
     scene.chest_patch = Some(patch);
+    let mut hat = [0; 32];
+    hat[4..8].fill(4);
+    hat[8..12].fill(2);
+    scene.hat_patch = Some(hat);
     scene.light_threads = 1;
     for side in [1, -1] {
         scene.world.hero.facing = side;
@@ -76,19 +81,22 @@ fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
             let mut canvas = Canvas::default();
             let mut seams = Vec::new();
             scene.draw_hero(&mut canvas, |s, layer| seams.push((s.list.len(), layer)));
-            let [(from, Material::Plain), (to, Material::Lit)] = seams[..] else {
-                panic!("Границы света")
-            };
-            assert_eq!(to - from, if lie == 0.5 { 2 } else { 1 });
-            assert!(from > 0 && to < canvas.list.len());
-            let color = |d: &Draw| match d {
-                Draw::Rect(_, c) | Draw::Triangle(_, c) => *c,
-                _ => panic!(),
-            };
-            for draw in &canvas.list[from..to] {
-                assert!(color(draw).r >= PALETTE[4].r);
+            assert_eq!(seams.len(), 4);
+            for pair in seams.chunks_exact(2) {
+                let [(from, Material::Plain), (to, Material::Lit)] = *pair else {
+                    panic!("Границы света")
+                };
+                assert_eq!(to - from, if lie == 0.5 { 2 } else { 1 });
+                assert!(from > 0 && to < canvas.list.len());
+                let color = |d: &Draw| match d {
+                    Draw::Rect(_, c) | Draw::Triangle(_, c) => *c,
+                    _ => panic!(),
+                };
+                for draw in &canvas.list[from..to] {
+                    assert!(color(draw).r >= PALETTE[4].r);
+                }
+                assert_eq!(color(&canvas.list[to]), PALETTE[2]);
             }
-            assert_eq!(color(&canvas.list[to]), PALETTE[2]);
         }
     }
     scene.light_threads = 0;

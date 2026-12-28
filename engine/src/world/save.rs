@@ -8,6 +8,7 @@ use super::{
     potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot, CITY_LAYOUT,
 };
 use crate::{
+    clockwork::cards::Card,
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
     hero::Hero,
@@ -218,6 +219,7 @@ impl GameWorld {
         file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
         file.set("light_blooms", self.blooms);
         self.rainbow.save(&mut file);
+        file.set("world_cards", list(self.cards.iter().map(Card::save)));
         self.city.save(&mut file);
         file.set("chronicle", self.chronicle.save());
         file.set("brew_state", self.secret.bits());

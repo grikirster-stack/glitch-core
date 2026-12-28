@@ -550,7 +550,7 @@ impl App {
             return lobby.draw(c, menu.steered, at, held.is_some());
         }
         let look = Look(self.profile.look);
-        portrait::cat(c, (213, 128), &look, tick);
+        portrait::cat(c, (213, 128), &self.profile, tick);
         c.label(337, 87, 1, "Как тебя зовут?", MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {

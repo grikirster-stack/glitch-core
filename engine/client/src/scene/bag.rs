@@ -3,6 +3,7 @@
 //! в `bag/draw.rs`.
 mod board;
 mod chat;
+mod clockwork;
 mod display;
 mod draw;
 mod journal;
@@ -33,6 +34,7 @@ use mur_glitch_core::{
 
 pub(super) use board::Board;
 pub(super) use chat::ChatPanel;
+pub(super) use clockwork::ClockworkPanel;
 pub(super) use display::ScreenPanel;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(super) use logbook::Logbook;
@@ -297,6 +299,7 @@ impl Scene {
             || other
             || story
             || self.neuron.is_some()
+            || self.clockwork.is_some()
             || self.display.is_some()
             || self.is_chatting()
             || self.journal.is_some()
@@ -413,14 +416,17 @@ impl Scene {
         }
     }
 
-    /// Закрыть верхнее окно: у списка вещей для заказа внизу остаётся окно ящика, а у страницы
-    /// паузы — меню.
+    /// Закрыть верхнее окно: у списка вещей для заказа внизу остаётся окно ящика, у карт и вещей
+    /// пульта — его лента, а у страницы паузы — меню.
     pub fn step_back(&mut self) {
         if self.is_paused() {
             return self.turn_back();
         }
         if self.has_finale() {
             return; // Куда дальше, решают кнопками итога.
+        }
+        if self.fold_clockwork() {
+            return;
         }
         let list = self.sample.take_if(|sample| sample.is_over_box());
         if list.is_none() {
@@ -432,7 +438,7 @@ impl Scene {
         (self.sample, self.board, self.lookout) = (None, None, None);
         (self.station, self.logbook) = (None, None);
         self.journal = None;
-        self.neuron = None;
+        (self.neuron, self.clockwork) = (None, None);
         self.display = None;
         self.chat_panel = None;
         if std::mem::take(&mut self.window.open) {
@@ -522,6 +528,8 @@ impl Scene {
             if !second {
                 self.press_neuron();
             }
+        } else if self.clockwork.is_some() {
+            return self.press_clockwork(second);
         } else if self.display.is_some() {
             if !second {
                 self.press_display();

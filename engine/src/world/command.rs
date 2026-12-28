@@ -4,7 +4,8 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Stop, Unready,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Stop,
+    Unready,
 };
 use crate::{
     catalog::Item,
@@ -101,6 +102,11 @@ pub enum Command {
         button: usize,
         version: u32,
         stage: usize,
+    },
+    /// Лента и котик в окне пульта.
+    Console {
+        cell: Cell,
+        op: ConsoleOp,
     },
 }
 
@@ -200,6 +206,9 @@ impl GameWorld {
                 version,
                 stage,
             } => Outcome::Is(self.press_dial(stop, button, version, stage)),
+            Command::Console { cell, op } => {
+                Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
+            }
         }
     }
 

@@ -24,7 +24,11 @@ impl Recording {
     /// Файл — первый аргумент проверки.
     pub fn open() -> Self {
         let path = std::env::args_os().nth(1).expect("Укажите файл эталона");
-        let data = std::fs::read(path).expect("Не удалось прочитать эталон");
+        Self::read(std::fs::read(path).expect("Не удалось прочитать эталон"))
+    }
+
+    /// Запись внутри другой выгрузки (`pack` в инструменте).
+    pub fn read(data: Vec<u8>) -> Self {
         let mut recording = Self {
             data,
             at: 0,

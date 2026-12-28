@@ -1,7 +1,7 @@
 //! Карточка вещи в «Находках» журнала (`JournalPanel.find_lines` из scripts/ui/journal_panel.gd): что
 //! это и зачем, как пользоваться, где взять и для чего нужна. У цветка света ещё и гербарий, у пера и
-//! сачка — птичий альбом, у котла и зелий — книга рецептов. О вещи, которой котик не видел, сказано
-//! только, где её искать.
+//! сачка — птичий альбом, у котла и зелий — книга рецептов, у пульта заводного котика — задачки. О вещи,
+//! которой котик не видел, сказано только, где её искать.
 
 use super::{
     farm::flower::{herbarium, petal, RAINBOW},
@@ -11,6 +11,7 @@ use super::{
 use crate::{
     bird, brew,
     catalog::{Item, Place},
+    clockwork::tasks::{Solved, Task, ALL_SOLVED},
     terrain::{Biome, Lands},
     words::capital,
 };
@@ -62,9 +63,29 @@ fn say(tone: FindTone, words: impl Into<String>) -> FindLine {
     FindLine::Words(tone, words.into())
 }
 
+/// Задачки: решённые — одной строкой, у остальных — что попробовать.
+fn tell_of_tasks(solved: Solved, rows: &mut Vec<FindLine>) {
+    let (count, all) = (solved.count(), Task::ALL.len());
+    rows.push(say(
+        FindTone::Head,
+        format!("Задачки котика: {count} из {all}"),
+    ));
+    if solved.is_full() {
+        rows.push(say(FindTone::Done, ALL_SOLVED));
+    }
+    for task in Task::ALL {
+        let title = task.title();
+        rows.push(if solved.has(task) {
+            say(FindTone::Done, format!("{title} — решена"))
+        } else {
+            say(FindTone::Fact, format!("{title}. {}", task.hint()))
+        });
+    }
+}
+
 impl GameWorld {
-    /// Карточка вещи. `is_open` — котик знает, что это.
-    pub fn find_card(&self, item: Item, is_open: bool) -> Vec<FindLine> {
+    /// Карточка вещи. `is_open` — котик знает, что это, `solved` — какие задачки заводного котика он решил.
+    pub fn find_card(&self, item: Item, is_open: bool, solved: Solved) -> Vec<FindLine> {
         let note = item.note();
         let mut rows = if is_open {
             vec![say(FindTone::About, note.about)]
@@ -85,6 +106,9 @@ impl GameWorld {
         if is_open && !uses.is_empty() {
             rows.push(say(FindTone::Head, "Нужен для"));
             rows.push(say(FindTone::Fact, capital(&uses)));
+        }
+        if item == Item::CLOCKWORK && self.bag.seen.contains(item) {
+            tell_of_tasks(solved, &mut rows);
         }
         if item == Item::LIGHT_BUD || (1..=RAINBOW).any(|color| petal(color) == item) {
             self.tell_of_flowers(&mut rows);

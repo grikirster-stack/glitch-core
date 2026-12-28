@@ -193,6 +193,9 @@ impl Scene {
                     "ПКМ — посадить семечко (трава, земля; пальма — песок)"
                 });
             }
+            if let Some(words) = self.thread_hint() {
+                return hint(&words);
+            }
         }
         let talk = self.talk_words().or_else(|| self.treat_words());
         let lines = match (talk, self.subject()) {
@@ -226,6 +229,9 @@ impl Scene {
                 }
                 let potion = || self.drink_words().or_else(|| self.beast_words());
                 if let Some(words) = self.flask_words().or_else(potion) {
+                    return hint(&words);
+                }
+                if let Some(words) = self.thread_hint() {
                     return hint(&words);
                 }
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
@@ -600,6 +606,9 @@ impl Scene {
                             | Place::Wave(_)
                     );
                     let works = works || item == Item::CURE_CANDY;
+                    let works = works
+                        || self.party.is_none()
+                            && mur_glitch_core::world::LightThread::from_petal(item).is_some();
                     (!works).then_some("Это пока не работает")
                 }
                 _ => None,

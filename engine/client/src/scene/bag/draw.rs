@@ -50,6 +50,10 @@ impl Scene {
             self.draw_neuron(canvas, panel);
             return;
         }
+        if let Some(panel) = &self.clockwork {
+            self.draw_clockwork(canvas, panel);
+            return;
+        }
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(panel) = &self.chat_panel {
             return self.draw_chat(&mut stage, panel);

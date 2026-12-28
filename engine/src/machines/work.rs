@@ -1,8 +1,8 @@
 //! Места работников и копилка. Котика рисует его место, как и в игре.
 
-use super::{plates, Pen, LAMP_OFF};
+use super::{plates, Pen};
 use crate::{
-    art::pal::{BEAM, BIO, FRAME, HAZARD, METAL, METAL_D, METAL_HI, SCREEN, WOOD, WOOD_D, WOOD_HI},
+    art::pal::{BEAM, WOOD, WOOD_D, WOOD_HI},
     beams::{self, STEPS},
     canvas::{Canvas, Rect},
     catalog::{balance::GUARD_RADIUS, Item, Machine, Rgba},
@@ -17,17 +17,6 @@ use crate::{
     },
 };
 use core::f64::consts::TAU;
-
-/// Чем занят заводной котик.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clockwork {
-    Idle,
-    Running,
-    /// Лента дошла до конца.
-    Done,
-    /// Упёрся и ждёт помощи.
-    Stuck,
-}
 
 /// Стоянка тележки и сама тележка.
 #[derive(Clone, Copy, Debug)]
@@ -545,91 +534,6 @@ impl Pen<'_> {
             (POLE, [2, -5, 2, 2]),
         ]);
     }
-
-    /// Пульт заводного котика. `left` — котик живёт слева от него.
-    pub fn clockwork(&mut self, left: bool, state: Clockwork) {
-        let light = match state {
-            Clockwork::Idle => FRAME,
-            Clockwork::Running => BIO,
-            Clockwork::Done => HAZARD,
-            Clockwork::Stuck => LAMP_OFF,
-        };
-        self.body([-5, -8, 10, 16], true, false);
-        self.parts(&[
-            (SCREEN, [-3, -6, 6, 5]),
-            (light, [-1, -5, 2, 3]),
-            (FRAME, [-3, 1, 6, 2]),
-            (INK, [-2, 2, 4, 1]),
-            (METAL_D, [-3, 5, 6, 1]),
-        ]);
-        // Ключик — с той стороны, где котика нет.
-        let x = if left { 5 } else { -7 };
-        if state == Clockwork::Running && self.time % 0.4 < 0.2 {
-            self.part([x, -1, 2, 2], HAZARD);
-        } else {
-            self.part([x, -2, 2, 4], HAZARD);
-        }
-    }
-
-    /// Заводной котик, `(x, y)` — где он стоит. `wound` — заведён: ключик крутится.
-    pub fn clockwork_cat(&mut self, (x, y): (f64, f64), left: bool, wound: bool) {
-        let bob = if wound && self.time % 0.25 < 0.125 {
-            1.
-        } else {
-            0.
-        };
-        let turned = wound && self.time % 0.4 < 0.2;
-        for (row, line) in CAT.iter().enumerate() {
-            let line = match row {
-                4..=6 if turned => KEY_TURNED[row - 4],
-                _ => line,
-            };
-            for (column, letter) in line.bytes().enumerate() {
-                let color = match letter {
-                    b'o' => FRAME,
-                    b'b' => METAL,
-                    b'h' => METAL_HI,
-                    b'd' => METAL_D,
-                    b'e' | b'w' => SCREEN,
-                    b'n' => Rgba::opaque(0xF2B8A0),
-                    b'k' => HAZARD,
-                    _ => continue,
-                };
-                let column = if left { 11 - column } else { column };
-                let (x, y) = (x - 6. + column as f64, y - 12. - bob + row as f64);
-                self.rect(x, y, 1., 1., color);
-            }
-        }
-    }
-
-    pub(super) fn clockwork_icon(&mut self) {
-        self.body([-8, -8, 6, 16], true, false);
-        self.parts(&[
-            (SCREEN, [-7, -6, 4, 4]),
-            (BIO, [-6, -5, 2, 2]),
-            (INK, [-7, 1, 4, 1]),
-        ]);
-        self.clockwork_cat((3., 8.), false, false);
-    }
 }
 
 const POLE: Rgba = Rgba::opaque(0x8E623E);
-const INK: Rgba = Rgba::opaque(0xFFE7A0);
-
-/// Заводной котик 12 × 12, смотрит вправо: рама, эмаль, блик, тень, глаз, нос, ключик, колёса.
-const CAT: [&str; 12] = [
-    "....o.....o.",
-    "...obo...obo",
-    "...obboooobo",
-    "...obhhhhbbo",
-    "k..obebbbebo",
-    "kk.obbbnbbbo",
-    "koooobbbbbo.",
-    ".obhhbooooo.",
-    ".obbbbbbbdo.",
-    ".obbbbbbbdo.",
-    "..owwoowwo..",
-    "...ww..ww...",
-];
-/// Ряды 4–6, когда ключик повернулся.
-const KEY_TURNED: [&str; 3] = ["...obebbbebo", "kkkobbbnbbbo", ".oooobbbbbo."];

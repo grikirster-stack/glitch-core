@@ -28,6 +28,7 @@ pub mod words;
 pub use basket::Basket;
 pub use bench::Bench;
 pub use board::{Board, Deal, Entry, Mark, Row, Section, Stamp, Tone};
+pub(super) use cart::takes_cargo;
 pub use cart::Cart;
 pub use crew::Crew;
 pub(super) use crew::Taught;
@@ -37,10 +38,12 @@ pub use lumber::Lumber;
 pub use mail::{Offer, Pad, Parcel, Service};
 pub use market::{halves, stars, Ware, STARS};
 pub(super) use needs::{Lack, Need};
+pub(super) use orders::can_order;
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
 pub use paper::{Outing, Yield};
 pub(super) use paper::{Paper, TURN};
+pub(super) use path::Ground;
 pub use rod::{Cast, Rod, SPLASH};
 pub(super) use school::Feast;
 pub use stall::{Guest, Lane, Spot, Stall, Step, Trade, GUESTS};
@@ -65,7 +68,6 @@ use crate::{
 };
 use alloc::{format, string::String, vec::Vec};
 use core::mem::replace;
-use path::Ground;
 
 /// Имён у работников столько.
 const NAMES: usize = words::NAMES.len();
@@ -1228,7 +1230,7 @@ impl GameWorld {
     }
 
     /// Есть ли в сундуке место под вещь. Ящик заказа берёт только заказанное и пока его мало.
-    fn takes_item(&self, n: usize, item: Item) -> bool {
+    pub(super) fn takes_item(&self, n: usize, item: Item) -> bool {
         let building = &self.buildings[n];
         if building.kind == Kind::OrderBox && building.wanted(item) == 0 {
             return false;
@@ -1247,7 +1249,7 @@ impl GameWorld {
     }
 
     /// Вернуть в сундук то, что из него взяли, — хотя бы и в ящик заказа сверх числа.
-    fn put_back(&mut self, n: usize, parcel: Stack) -> Stack {
+    pub(super) fn put_back(&mut self, n: usize, parcel: Stack) -> Stack {
         let chest = self.buildings[n].chest.as_mut();
         chest.map_or(parcel, |chest| {
             inventory::stow(&self.catalog, &mut chest.slots, parcel)
