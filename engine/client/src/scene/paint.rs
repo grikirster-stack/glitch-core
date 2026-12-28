@@ -136,7 +136,7 @@ pub(crate) struct Gallery {
     /// Звёздочки, что торчат из стен.
     pins: Pins,
     /// Лапа из озера и всё, что видно рядом с ней.
-    echo: echo::Art,
+    pub(super) echo: echo::Art,
 }
 
 impl Gallery {

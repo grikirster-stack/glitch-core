@@ -1,6 +1,8 @@
 //! Окно телескопа: в круглой линзе Мурра, справа рассказ о крае, на который смотрят, а под ним
 //! подсказывает Звёздочка или бортовой компьютер котолёта (scripts/ui/telescope_view.gd). Линзу рисует
 //! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
+mod answers;
+
 use super::{
     draw::{DIM, TEXT},
     Area, Scene,
@@ -157,6 +159,7 @@ impl Sheet {
 pub(in crate::scene) struct Lookout {
     guide: Guide,
     chosen: Biome,
+    answers: Option<answers::Panel>,
     telescope: Telescope,
     falls: Falls,
     /// Сколько секунд сюда смотрят.
@@ -168,6 +171,10 @@ pub(in crate::scene) struct Lookout {
 }
 
 impl Lookout {
+    pub(super) fn is_answering(&self) -> bool {
+        self.answers.is_some()
+    }
+
     fn tell(&mut self, words: String, seconds: f64) {
         self.told = (words, seconds);
     }
@@ -278,6 +285,7 @@ impl Scene {
         let mut lookout = Lookout {
             guide,
             chosen: world.destination().unwrap_or(world.land.biome),
+            answers: None,
             telescope: Telescope::default(),
             falls: Falls::new((world.clock.seconds / STEP) as i64),
             time: 0.,
@@ -305,6 +313,11 @@ impl Scene {
         };
         lookout.time += STEP;
         lookout.told.1 -= STEP;
+        if let Some(panel) = &mut lookout.answers {
+            panel.time += STEP;
+            self.cues.extend(panel.song.tick(STEP));
+            return; // Имя не обрывается на рассвете, а падающие звёзды ждут у карты.
+        }
         let is_night = lookout.view(&self.world).is_night;
         if lookout.falls.step(STEP, is_night) {
             self.ask(Command::Wish);
@@ -361,12 +374,21 @@ impl Scene {
         let Some(lookout) = &self.lookout else {
             return;
         };
+        if lookout.answers.is_some() {
+            return self.press_answer_panel();
+        }
         let turns = [(sheet.back, -1), (sheet.next, 1)];
         let turn = turns.into_iter().find(|(area, _)| area.holds(at));
         let outside = !self.phone && !sheet.frame.holds(at);
         let point = Vec2::new(at.0.into(), at.1.into());
         if sheet.close.holds(at) || outside {
             self.lookout = None;
+        } else if self.world.answer_gate() != mur_glitch_core::telescope::answer::Gate::Closed
+            && (self.answer_entry().holds(at)
+                || (mur_glitch_core::telescope::in_choir(sheet.lens(), point)
+                    && land_near(sheet.lens(), &lookout.view(&self.world), point).is_none()))
+        {
+            self.try_answers(false);
         } else if let Some((_, step)) = turn {
             self.turn_telescope(step);
         } else if self.page(lookout).call.is_some_and(|area| area.holds(at)) {
@@ -383,6 +405,18 @@ impl Scene {
         let lens = self.tube().lens();
         let host = self.world.host().map(|host| &self.world.villagers[host]);
         if let Some(lookout) = &mut self.lookout {
+            if let Some(panel) = &lookout.answers {
+                lookout.sketch.clear();
+                Self::answer_sketch(
+                    self.shape,
+                    &mut lookout.sketch,
+                    panel,
+                    self.world.heard_voices(),
+                    &self.gallery.echo,
+                    self.less_glitch,
+                );
+                return;
+            }
             lookout.portrait.clear();
             if let Some(host) = host.filter(|_| lookout.guide == Guide::Stargazer) {
                 draw_portrait(&mut lookout.portrait, host, lookout.time);
@@ -402,6 +436,9 @@ impl Scene {
         title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         canvas.play(&lookout.sketch.list, (0, 0), light, Material::Lit);
 
+        if self.world.answer_gate() != mur_glitch_core::telescope::answer::Gate::Closed {
+            self.draw_answer_entry(canvas);
+        }
         let page = self.page(lookout);
         let close = if self.phone { "Закрыть" } else { "×" };
         let colors = (title::INK, title::BORDER);
@@ -487,7 +524,7 @@ mod tests {
     }
 
     /// Котик в кабине у карты. `time` — доля суток.
-    fn by_the_map(time: f64) -> Scene {
+    pub(super) fn by_the_map(time: f64) -> Scene {
         let mut scene = launchpad();
         let rocket = scene.world.voyage.rocket.as_ref().unwrap();
         scene.world.hero.position = Room::cabin(rocket.cell).threshold();

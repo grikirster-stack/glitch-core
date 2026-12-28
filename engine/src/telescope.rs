@@ -2,6 +2,9 @@
 //! (scripts/ui/telescope_view.gd). Планету печёт [`crate::globe`], а где стоит линза и что под ней
 //! написано, решает клиент.
 
+pub mod answer;
+pub mod answer_sky;
+
 use crate::{
     art::pal::BEAM,
     canvas::{Canvas, Rect},
@@ -102,6 +105,11 @@ impl Falls {
     /// Первая звезда подождёт столько секунд.
     pub fn hold(&mut self, seconds: f64) {
         self.wait = seconds;
+    }
+
+    /// Реплика в линзе не ускоряет уже запланированную звезду.
+    pub fn wait_at_least(&mut self, seconds: f64) {
+        self.wait = self.wait.max(seconds);
     }
 
     /// Звезда, которая сейчас летит.
@@ -236,8 +244,13 @@ fn number(land: Biome) -> usize {
 }
 
 /// Где в кругу стоит это место.
-pub(crate) fn seat(i: usize) -> Vec2 {
+pub fn seat(i: usize) -> Vec2 {
     Vec2::from_angle(TAU * i as f64 / VOICES.len() as f64 - PI * 0.5)
+}
+
+/// Круг семерых слева от Мурры можно коснуться, если под ним нет другого края.
+pub fn in_choir(lens: Lens, at: Vec2) -> bool {
+    at.distance_to(lens.center + GAP * lens.radius) <= (GAP_RADIUS * lens.radius + 6.).max(21.)
 }
 
 /// Прямоугольник из чисел GDScript.

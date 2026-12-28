@@ -116,7 +116,7 @@ impl Scene {
             return self.steer_board(way);
         }
         if self.lookout.is_some() {
-            return self.turn_telescope(way.0);
+            return self.steer_telescope(way);
         }
         if self.journal.is_some() {
             return self.steer_journal(way);
@@ -188,8 +188,7 @@ impl Scene {
         } else if self.station.is_some() {
             self.press_station_steered(second, quick);
         } else if self.lookout.is_some() {
-            // Рамки тут нет: кнопка одна, а край выбирают стрелками.
-            self.fly_there();
+            self.confirm_telescope();
         } else if !self.window.steered {
             self.steer((0, 1));
         } else if !quick || self.world.hand.is_empty() {
