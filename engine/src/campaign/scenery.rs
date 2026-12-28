@@ -244,7 +244,11 @@ impl Site<'_> {
             pen.line((x, eave), (x, floor), 2.0, RIB);
             x += 12.0;
         }
-        let gable = [(left - EAVE, eave), (left + wide * 0.5, ridge), (right + EAVE, eave)];
+        let gable = [
+            (left - EAVE, eave),
+            (left + wide * 0.5, ridge),
+            (right + EAVE, eave),
+        ];
         pen.shape(&gable, RED_ROOF);
         pen.rect((left - 4.0, eave - 2.0, wide + 8.0, 6.0), BEAM);
         pen.rect((left, eave, 8.0, floor - eave), BEAM);
@@ -279,7 +283,12 @@ impl Site<'_> {
     fn post_place(&self) -> Option<Area> {
         let [home, stove] = [self.cell(Station::Home)?, self.cell(Station::Stove)?];
         let pipe = self.cell(Station::Pipe).map_or(stove.x + 3, |pipe| pipe.x);
-        let rocket = self.world.voyage.rocket.as_ref().map(|rocket| rocket.cell.x);
+        let rocket = self
+            .world
+            .voyage
+            .rocket
+            .as_ref()
+            .map(|rocket| rocket.cell.x);
         let near = rocket.filter(|x| (x - home.x).abs() <= ROCKET_HALF * 4);
         let left = near.map_or(home.x, |x| home.x.max(x + ROCKET_HALF + 1));
         let right = pipe.max(stove.x + 2) + 1;
@@ -301,7 +310,12 @@ impl Site<'_> {
         }
         let top = high - ROOF;
         let ridge = (left + wide * 0.18, right - wide * 0.18);
-        let roof = [(left - EAVE, high), (ridge.0, top), (ridge.1, top), (right + EAVE, high)];
+        let roof = [
+            (left - EAVE, high),
+            (ridge.0, top),
+            (ridge.1, top),
+            (right + EAVE, high),
+        ];
         pen.shape(&roof, SLATE);
         pen.rect((ridge.0, top - 4.0, ridge.1 - ridge.0, 5.0), SNOW);
         pen.line(roof[0], roof[1], 3.0, SNOW);
@@ -377,14 +391,22 @@ impl Site<'_> {
     fn lantern(&self, pen: &mut Pen, (middle, floor): (f64, f64), is_lit: bool) {
         let (wide, tall) = LANTERN;
         let (left, high) = (middle - wide * 0.5, floor - tall);
-        let glass = if is_lit { WARM.alpha(0.35) } else { COLD.alpha(0.6) };
+        let glass = if is_lit {
+            WARM.alpha(0.35)
+        } else {
+            COLD.alpha(0.6)
+        };
         pen.rect((left, high, wide, tall), glass);
         for bar in 0..4 {
             let x = left + wide * f64::from(bar) / 3.0;
             pen.line((x, high), (x, floor), 2.0, FRAME);
         }
         pen.frame((left, high, wide, tall), 2.0, FRAME);
-        let dome = [(left - 4.0, high), (middle, high - 16.0), (left + wide + 4.0, high)];
+        let dome = [
+            (left - 4.0, high),
+            (middle, high - 16.0),
+            (left + wide + 4.0, high),
+        ];
         pen.shape(&dome, TOWER_RED);
         pen.line((middle, high - 16.0), (middle, high - 24.0), 2.0, FRAME);
         pen.disk((middle, high - 25.0), 2.0, FRAME);
@@ -393,7 +415,11 @@ impl Site<'_> {
             self.sweep(pen, lamp);
             pen.disk(lamp, 11.0, Rgba::rgb(1.0, 0.9, 0.5).alpha(0.35));
         }
-        pen.disk(lamp, 5.0, Rgba::opaque(if is_lit { 0xFFE08A } else { 0x4A4F5C }));
+        pen.disk(
+            lamp,
+            5.0,
+            Rgba::opaque(if is_lit { 0xFFE08A } else { 0x4A4F5C }),
+        );
     }
 
     /// Два конуса света ходят по горизонту. Там, где луч уходит в склон, его закрывают клетки мира.
@@ -403,10 +429,18 @@ impl Site<'_> {
             let angle = self.age * 0.9 + turn;
             let way = Vec2::new(cos(angle), sin(angle) * 0.3).normalized();
             let edge = |far: f64, half: f64| {
-                let (dx, dy) = (way.x() * far - way.y() * half, way.y() * far + way.x() * half);
+                let (dx, dy) = (
+                    way.x() * far - way.y() * half,
+                    way.y() * far + way.x() * half,
+                );
                 (x + dx, y + dy)
             };
-            let cone = [edge(0.0, 3.0), edge(RAY, 40.0), edge(RAY, -40.0), edge(0.0, -3.0)];
+            let cone = [
+                edge(0.0, 3.0),
+                edge(RAY, 40.0),
+                edge(RAY, -40.0),
+                edge(0.0, -3.0),
+            ];
             pen.shape(&cone, light);
         }
     }
@@ -454,7 +488,12 @@ fn workshop_wall(pen: &mut Pen, (left, high, wide, tall): Area) {
     pen.rect((left + 18.0, shelf, 40.0, 3.0), SHELF);
     pen.rect((left + 24.0, shelf - 9.0, 3.0, 9.0), SHELF);
     pen.rect((left + 21.0, shelf - 11.0, 9.0, 4.0), FRAME);
-    pen.line((left + 42.0, shelf - 1.0), (left + 50.0, shelf - 10.0), 2.0, FRAME);
+    pen.line(
+        (left + 42.0, shelf - 1.0),
+        (left + 50.0, shelf - 10.0),
+        2.0,
+        FRAME,
+    );
     pen.disk((left + 51.0, shelf - 11.0), 3.0, FRAME);
 }
 

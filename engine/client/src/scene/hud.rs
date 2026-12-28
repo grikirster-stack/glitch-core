@@ -24,7 +24,7 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     paws,
-    world::{Deed, Denial, Omen, Pace, Phantom, Reply, Target},
+    world::{Deed, Denial, Omen, Phantom, Reply, Target},
     worldgen::{Cell, PlantKind},
 };
 

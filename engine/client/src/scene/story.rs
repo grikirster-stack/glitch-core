@@ -223,7 +223,11 @@ impl Scene {
     /// Первые слова главы: что сказал рассказчик, а в самой первой — ещё и чем управляют.
     pub fn begin_story(&mut self, said: Vec<String>) {
         let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
-        let is_new = self.world.mission.as_ref().is_some_and(|m| m.found.is_empty());
+        let is_new = self
+            .world
+            .mission
+            .as_ref()
+            .is_some_and(|m| m.found.is_empty());
         if chapter == Some(Chapter::Postcard) && is_new {
             self.say(match self.device {
                 Device::Touch => {

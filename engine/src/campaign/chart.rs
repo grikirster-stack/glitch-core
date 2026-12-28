@@ -10,8 +10,20 @@ use crate::{
 use alloc::{format, string::String, vec::Vec};
 use core::f64::consts::PI;
 
-pub(super) const SURVEY: [&str; 5] = ["←  Влево", "↑  Вверх", "↓  Вниз", "→  Вправо", "Посмотреть отсюда"];
-pub(super) const YARD: [&str; 5] = ["←  Влево", "↑  Вверх", "↓  Вниз", "→  Вправо", "Начать заново"];
+pub(super) const SURVEY: [&str; 5] = [
+    "←  Влево",
+    "↑  Вверх",
+    "↓  Вниз",
+    "→  Вправо",
+    "Посмотреть отсюда",
+];
+pub(super) const YARD: [&str; 5] = [
+    "←  Влево",
+    "↑  Вверх",
+    "↓  Вниз",
+    "→  Вправо",
+    "Начать заново",
+];
 const WAYS: [(i32, i32); 4] = [(-1, 0), (0, -1), (0, 1), (1, 0)];
 
 /// Стена `#`, кольцо `.`, ящик `$`, тележка `@`.
@@ -88,7 +100,9 @@ pub fn size(device: Device) -> (i32, i32) {
 }
 
 fn sign(device: Device, cell: Cell) -> u8 {
-    let row = usize::try_from(cell.y).ok().and_then(|y| rows(device).get(y));
+    let row = usize::try_from(cell.y)
+        .ok()
+        .and_then(|y| rows(device).get(y));
     let sign = row.and_then(|row| row.as_bytes().get(usize::try_from(cell.x).ok()?));
     sign.copied().unwrap_or(b'#')
 }
@@ -107,7 +121,11 @@ pub fn ground(device: Device, cell: Cell) -> Ground {
 pub fn initial(device: Device) -> Walk {
     let (wide, tall) = size(device);
     let cells = (0..tall).flat_map(|y| (0..wide).map(move |x| Cell { x, y }));
-    let of = |wanted: u8| cells.clone().filter(move |&cell| sign(device, cell) == wanted);
+    let of = |wanted: u8| {
+        cells
+            .clone()
+            .filter(move |&cell| sign(device, cell) == wanted)
+    };
     Walk {
         at: of(b'@').next().expect("на карте есть, откуда начать"),
         boxes: of(b'$').collect(),

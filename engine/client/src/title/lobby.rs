@@ -111,7 +111,7 @@ fn tell(c: &mut Canvas<'_>, y: i32, words: &str, ink: u32) {
 }
 
 /// Кнопка. Надпись тоже крупная, если влезает.
-fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
+pub(super) fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
     panel(c, rect, if chosen { MINT } else { BORDER }, fill);
     let (x, y, wide, tall) = rect;
     let size = if text::width(label, 2) < wide - 6 {
@@ -130,7 +130,7 @@ fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) 
 }
 
 /// Цвет кнопки под рамкой и под пальцем.
-fn shade(on: bool, held: bool) -> u32 {
+pub(super) fn shade(on: bool, held: bool) -> u32 {
     match (on, held) {
         (true, true) => 0x0d393e,
         (true, false) => 0x25445b,

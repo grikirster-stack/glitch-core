@@ -213,7 +213,8 @@ impl GameWorld {
         let Some(mission) = &self.mission else {
             return;
         };
-        let due = |station: &Station| mission.is_open(*station) && !mission.stairs.contains(station);
+        let due =
+            |station: &Station| mission.is_open(*station) && !mission.stairs.contains(station);
         let due: Vec<Station> = LATE.into_iter().filter(due).collect();
         for station in due {
             let Some(mission) = &mut self.mission else {
@@ -439,7 +440,9 @@ impl GameWorld {
             w: 14,
             h: 13,
         };
-        self.land.vents.retain(|vent| !hangar.contains(vent.x, vent.y));
+        self.land
+            .vents
+            .retain(|vent| !hangar.contains(vent.x, vent.y));
     }
 
     /// Стартовая площадка: котолёт с грузом, ядро, три горелки и смеситель.
@@ -491,7 +494,11 @@ impl GameWorld {
                 let rise = f64::from(east - west) * f64::from(i + 3) / 6.0;
                 let row = round(f64::from(west) + rise);
                 let is_lamp = below && i.abs() == 3;
-                let tile = if is_lamp { Tile::LIGHT_CRYSTAL } else { Tile::PANEL };
+                let tile = if is_lamp {
+                    Tile::LIGHT_CRYSTAL
+                } else {
+                    Tile::PANEL
+                };
                 self.pave((x + i, row - 3), (x + i, row - 1), Tile::AIR);
                 self.put(x + i, row, tile);
             }

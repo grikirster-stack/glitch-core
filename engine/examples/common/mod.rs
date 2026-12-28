@@ -195,11 +195,24 @@ impl Recording {
                     *theirs == moved
                 }
                 (
-                    Some(theirs @ Draw::Line { from, to, width: thick, .. }),
+                    Some(
+                        theirs @ Draw::Line {
+                            from,
+                            to,
+                            width: thick,
+                            ..
+                        },
+                    ),
                     Some(ours @ Draw::Line { .. }),
                 ) => {
                     let mut moved = ours.clone();
-                    if let Draw::Line { from: a, to: b, width, .. } = &mut moved {
+                    if let Draw::Line {
+                        from: a,
+                        to: b,
+                        width,
+                        ..
+                    } = &mut moved
+                    {
                         let is_close = a.distance_to(*from).max(b.distance_to(*to)) <= slack;
                         if is_close && (*width - thick).abs() <= self.slack {
                             (*a, *b, *width) = (*from, *to, *thick);
@@ -208,8 +221,16 @@ impl Recording {
                     *theirs == moved
                 }
                 (
-                    Some(Draw::Circle { center, radius, color }),
-                    Some(Draw::Circle { center: at, radius: r, color: ink }),
+                    Some(Draw::Circle {
+                        center,
+                        radius,
+                        color,
+                    }),
+                    Some(Draw::Circle {
+                        center: at,
+                        radius: r,
+                        color: ink,
+                    }),
                 ) => {
                     let is_near = center.distance_to(*at) <= slack;
                     color == ink && is_near && (radius - r).abs() <= self.slack

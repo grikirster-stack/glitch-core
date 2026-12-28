@@ -241,7 +241,9 @@ impl Scene {
         let now = choices.iter().position(|&(_, area)| holds(area, at));
         let now = now.filter(|_| self.is_steered());
         let step = if way.0 + way.1 > 0 { 1 } else { -1 };
-        let next = now.map_or(0, |now| (now as i32 + step).rem_euclid(choices.len() as i32));
+        let next = now.map_or(0, |now| {
+            (now as i32 + step).rem_euclid(choices.len() as i32)
+        });
         let (_, [x, y, wide, tall]) = choices[next as usize];
         self.point_at_stage((x + wide / 2, y + tall / 2));
     }
@@ -266,7 +268,10 @@ impl Scene {
             let middle = Vec2::new(x, high);
             let grown = ((*shown - FIRST - NEXT * i as f64) / GROWS).clamp(0., 1.);
             let hollow = Rgba::opaque(0x59627a);
-            stars.blob(star(middle, STAR + 2.), if got { Rgba::opaque(0xb38a1f) } else { hollow });
+            stars.blob(
+                star(middle, STAR + 2.),
+                if got { Rgba::opaque(0xb38a1f) } else { hollow },
+            );
             stars.blob(star(middle, STAR), Rgba::opaque(0x1b2130));
             if got && grown > 0. {
                 let pop = 1. + 0.35 * (grown * PI).sin();
@@ -300,10 +305,23 @@ impl Scene {
         let canvas = &mut stage;
         let middle = STAGE.size.0 / 2;
         let center = |canvas: &mut Canvas, x: i32, y: i32, size: i32, words: &str, ink: u32| {
-            canvas.label(x - (text::width(words, size) - size) / 2, y, size, words, ink);
+            canvas.label(
+                x - (text::width(words, size) - size) / 2,
+                y,
+                size,
+                words,
+                ink,
+            );
         };
         let number = chapter.number();
-        center(canvas, middle, 8, 3, &format!("Глава {number} пройдена"), WIN);
+        center(
+            canvas,
+            middle,
+            8,
+            3,
+            &format!("Глава {number} пройдена"),
+            WIN,
+        );
         let name = chapter.book().title;
         center(canvas, middle, 36, 2, &format!("«{name}»"), SOFT);
         canvas.play(&finale.stars.list, (0, 0), light, Material::Lit);
@@ -342,17 +360,33 @@ impl Scene {
             };
             let is_main = matches!(choice, Choice::Next(_) | Choice::Stay);
             let (paper, edge) = if is_main { MAIN } else { OTHER };
-            let is_hot = holds(area, at) && !self.by_touch() || self.is_steered() && holds(area, at);
+            let is_hot =
+                holds(area, at) && !self.by_touch() || self.is_steered() && holds(area, at);
             let paper = blend(paper, 0xffffff, if is_hot { 40 } else { 0 });
-            let paper = if *shown < GUARD { blend(PLATE, paper, 128) } else { paper };
+            let paper = if *shown < GUARD {
+                blend(PLATE, paper, 128)
+            } else {
+                paper
+            };
             let [x, y, wide, tall] = area;
             canvas.rect(x, y, wide, tall, paper);
             canvas.border(x, y, wide, tall, edge);
             if is_hot {
                 canvas.border(x - 1, y - 1, wide + 2, tall + 2, edge);
             }
-            let size = if text::width(&words, 2) <= wide - 6 { 2 } else { 1 };
-            center(canvas, x + wide / 2, y + (tall - 7 * size) / 2, size, &words, LINE);
+            let size = if text::width(&words, 2) <= wide - 6 {
+                2
+            } else {
+                1
+            };
+            center(
+                canvas,
+                x + wide / 2,
+                y + (tall - 7 * size) / 2,
+                size,
+                &words,
+                LINE,
+            );
         }
     }
 }

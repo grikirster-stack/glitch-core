@@ -124,7 +124,9 @@ impl Picture<'_> {
         let device = self.device;
         let (columns, rows) = chart::size(device);
         let (columns, rows) = (f64::from(columns), f64::from(rows));
-        let unit = (size.y() / (rows + 0.3)).min(size.x() / (columns + 0.3)).min(CELL);
+        let unit = (size.y() / (rows + 0.3))
+            .min(size.x() / (columns + 0.3))
+            .min(CELL);
         let corner = (size - Vec2::new(columns, rows) * unit) * 0.5;
         let initial;
         let walk = match self.hands {
@@ -139,7 +141,10 @@ impl Picture<'_> {
             for x in 0..columns as i32 {
                 let cell = Cell { x, y };
                 let ground = chart::ground(device, cell);
-                let (left, top) = (corner.x() + f64::from(x) * unit, corner.y() + f64::from(y) * unit);
+                let (left, top) = (
+                    corner.x() + f64::from(x) * unit,
+                    corner.y() + f64::from(y) * unit,
+                );
                 let side = unit - 1.0;
                 let middle = (left + side * 0.5, top + side * 0.5);
                 let ink = match ground {
@@ -158,7 +163,10 @@ impl Picture<'_> {
                     Ground::Floor | Ground::Wall => {}
                 }
                 if walk.boxes.contains(&cell) {
-                    pen.rect((left + 2.0, top + 2.0, side - 4.0, side - 4.0), Rgba::opaque(0xBB895B));
+                    pen.rect(
+                        (left + 2.0, top + 2.0, side - 4.0, side - 4.0),
+                        Rgba::opaque(0xBB895B),
+                    );
                     let strap = (left + unit * 0.42, top + 2.0, unit * 0.16, unit - 5.0);
                     pen.rect(strap, AMBER);
                 }
@@ -171,7 +179,14 @@ impl Picture<'_> {
                         pen.disk(middle, unit * 0.1, SIGHTS[usize::from(!seen[0])]);
                     }
                     if seen[0] && seen[1] {
-                        pen.arc(middle, unit * 0.42, (0.0, TAU), 20, bold, Rgba::opaque(0xFFE394));
+                        pen.arc(
+                            middle,
+                            unit * 0.42,
+                            (0.0, TAU),
+                            20,
+                            bold,
+                            Rgba::opaque(0xFFE394),
+                        );
                     }
                 }
             }
@@ -211,7 +226,14 @@ impl Picture<'_> {
                 ink: CREAM,
             });
         }
-        pen.arc(place(device.outlet()), step * 0.34, (0.0, TAU), 24, 3.0, AQUA);
+        pen.arc(
+            place(device.outlet()),
+            step * 0.34,
+            (0.0, TAU),
+            24,
+            3.0,
+            AQUA,
+        );
     }
 
     /// Небо другого края в окуляре.
@@ -223,7 +245,10 @@ impl Picture<'_> {
         let scale = [0.8, 1.5, 2.4][usize::from(zoom)] * grow;
         let middle = size * 0.5;
         let aim = Vec2::new(at.0.into(), at.1.into());
-        pen.rect((0.0, 0.0, size.x(), size.y()), Rgba::opaque(SKIES[usize::from(land)]));
+        pen.rect(
+            (0.0, 0.0, size.x(), size.y()),
+            Rgba::opaque(SKIES[usize::from(land)]),
+        );
         for i in 0..25 {
             let star = Vec2::new(f64::from(i * 71 % 420 - 210), f64::from(i * 39 % 100 - 50));
             let at = middle + (star - aim * 6.0) * scale;
@@ -324,7 +349,10 @@ fn far_house(pen: &mut Pen, chimneys: usize, is_snowy: bool, is_lit: bool) {
         pen.rect((x, -9.0, 2.0, 6.0), Rgba::opaque(0x403F47));
     }
     let roof = if is_snowy { 0xE0E5DF } else { 0xBE8878 };
-    pen.shape(&[(-10.0, -2.0), (0.0, -7.0), (10.0, -2.0)], Rgba::opaque(roof));
+    pen.shape(
+        &[(-10.0, -2.0), (0.0, -7.0), (10.0, -2.0)],
+        Rgba::opaque(roof),
+    );
     let window = if is_lit { 0xFFF6BB } else { 0x515968 };
     pen.rect((-1.0, 0.0, 3.0, 3.0), Rgba::opaque(window));
 }
@@ -346,20 +374,35 @@ fn bridge(pen: &mut Pen, device: Device, hands: &Hands) {
         } else {
             for i in 0..3 {
                 let low = y + 6.0 + f64::from(i) * 8.0;
-                pen.line((x + 2.0, low), (x + 5.0, low + 3.0), 2.0, Rgba::opaque(0x7E6968));
+                pen.line(
+                    (x + 2.0, low),
+                    (x + 5.0, low + 3.0),
+                    2.0,
+                    Rgba::opaque(0x7E6968),
+                );
             }
         }
         if n == left || n == right {
             pen.line((x + 3.0, y - 11.0), (x + 3.0, y + 3.0), 5.0, MINT);
         }
-        pen.line((x + 2.0, y - 20.0), (x + 2.0, y - 17.0), 1.0, Rgba::opaque(0x88939E));
+        pen.line(
+            (x + 2.0, y - 20.0),
+            (x + 2.0, y - 17.0),
+            1.0,
+            Rgba::opaque(0x88939E),
+        );
     }
     let first = if bridge.swapped { 4 } else { 2 };
     let high = y - 13.0;
     pen.line((x + 2.0, high), (post(first) + 2.0, high), 4.0, GOLD);
     let back = x + 192.0 - f64::from(6 - first) * 19.0;
     pen.line((x + 192.0, high), (back, high), 4.0, GOLD);
-    pen.line((post(left) + 2.0, y - 8.0), (post(right) + 2.0, y - 8.0), 3.0, MINT);
+    pen.line(
+        (post(left) + 2.0, y - 8.0),
+        (post(right) + 2.0, y - 8.0),
+        3.0,
+        MINT,
+    );
 }
 
 /// Тёмный ход сверху: докуда достаёт свет, где фонари и где сейчас стоят.
@@ -394,7 +437,11 @@ fn puddle(pen: &mut Pen, lit: bool) {
     pen.rect((-56.0, -20.0, 112.0, 50.0), WATER);
     pen.line((-40.0, 14.0), (-12.0, 14.0), 2.0, GLINT);
     pen.line((14.0, -8.0), (44.0, -8.0), 2.0, GLINT);
-    let spark = if lit { Rgba::WHITE } else { Rgba::opaque(0x35596B) };
+    let spark = if lit {
+        Rgba::WHITE
+    } else {
+        Rgba::opaque(0x35596B)
+    };
     pen.rect((-16.0, -3.0, 32.0, 7.0), spark);
 }
 
@@ -492,7 +539,10 @@ fn parcels(pen: &mut Pen) {
                 pen.line((u, v), (u - 1.0, v - 6.0), 2.0, INK);
             }
         } else if x == 0.0 {
-            pen.shape(&[(x - 9.0, y - 13.0), (x + 9.0, y - 13.0), (x, y + 1.0)], GLASS);
+            pen.shape(
+                &[(x - 9.0, y - 13.0), (x + 9.0, y - 13.0), (x, y + 1.0)],
+                GLASS,
+            );
             pen.line((x, y + 1.0), (x, y + 11.0), 2.0, INK);
             pen.line((x - 6.0, y + 12.0), (x + 6.0, y + 12.0), 2.0, INK);
         } else {
@@ -624,7 +674,11 @@ fn sled_at(pen: &mut Pen, (x, y): (f64, f64), s: f64, braked: bool) {
     pen.rect(deck, WOOD);
     pen.frame(deck, 2.0, INK);
     pen.line(at(66.0, 6.0), at(92.0, -14.0), 2.0 * s, WOOD_DARK);
-    let handle = if braked { at(-80.0, 28.0) } else { at(-70.0, -18.0) };
+    let handle = if braked {
+        at(-80.0, 28.0)
+    } else {
+        at(-70.0, -18.0)
+    };
     pen.line(at(-62.0, 4.0), handle, 4.0 * s, AMBER);
 }
 
@@ -648,7 +702,10 @@ fn arrow(pen: &mut Pen, from: (f64, f64), to: (f64, f64)) {
     }
     let side = Vec2::new(-way.y(), way.x());
     let back = b - way * 12.0;
-    pen.shape(&[to, point(back + side * 7.0), point(back - side * 7.0)], AMBER);
+    pen.shape(
+        &[to, point(back + side * 7.0), point(back - side * 7.0)],
+        AMBER,
+    );
 }
 
 /// Груз у метки и сани рядом, а у ангара наоборот — с саней в ангар.
@@ -657,7 +714,10 @@ fn load(pen: &mut Pen, station: Option<Station>) {
     if station == Some(Station::Unload) {
         let hall = 62.0;
         pen.rect((hall - 56.0, -28.0, 112.0, 62.0), Rgba::opaque(0x4C5A6B));
-        pen.shape(&[(hall - 64.0, -26.0), (hall, -48.0), (hall + 64.0, -26.0)], ROOF);
+        pen.shape(
+            &[(hall - 64.0, -26.0), (hall, -48.0), (hall + 64.0, -26.0)],
+            ROOF,
+        );
         pen.rect((hall - 30.0, -10.0, 60.0, 44.0), Rgba::opaque(0x2B3340));
         for x in [hall - 10.0, hall + 10.0] {
             pen.line((x, -10.0), (x, 34.0), 2.0, Rgba::opaque(0x3E4A5A));
@@ -747,13 +807,26 @@ fn manifest(pen: &mut Pen) {
     pen.disk((x - 19.0, 4.0), 7.0, GLASS);
     pen.arc((x - 19.0, 4.0), 7.0, (0.0, TAU), 16, 1.5, INK);
     pen.line((x - 6.0, 4.0), (x + 24.0, 4.0), 2.0, INK);
-    pen.line((x - 24.0, 28.0), (x + 24.0, 28.0), 2.0, Rgba::opaque(0x9E8F7A));
+    pen.line(
+        (x - 24.0, 28.0),
+        (x + 24.0, 28.0),
+        2.0,
+        Rgba::opaque(0x9E8F7A),
+    );
     let (x, y) = (68.0, 6.0);
-    pen.shape(&[(x - 46.0, y - 22.0), (x, y - 48.0), (x + 46.0, y - 22.0)], ROOF);
+    pen.shape(
+        &[(x - 46.0, y - 22.0), (x, y - 48.0), (x + 46.0, y - 22.0)],
+        ROOF,
+    );
     pen.rect((x - 40.0, y - 22.0, 80.0, 50.0), WOOD);
     pen.rect((x - 16.0, y - 2.0, 32.0, 30.0), WOOD_DARK);
     for dx in [-8.0, 0.0, 8.0] {
-        pen.line((x + dx, y - 2.0), (x + dx, y + 28.0), 1.0, Rgba::opaque(0x5E4234));
+        pen.line(
+            (x + dx, y - 2.0),
+            (x + dx, y + 28.0),
+            1.0,
+            Rgba::opaque(0x5E4234),
+        );
     }
     arrow(pen, (-24.0, 0.0), (18.0, 0.0));
 }
@@ -763,7 +836,12 @@ fn timber(pen: &mut Pen) {
     pen.line((-124.0, 38.0), (124.0, 38.0), 3.0, SOIL);
     pen.line((-84.0, 38.0), (-84.0, -27.0), 5.0, WOOD_DARK);
     pen.line((84.0, 38.0), (84.0, -19.0), 5.0, WOOD_DARK);
-    let roof = [(-104.0, -38.0), (104.0, -28.0), (104.0, -18.0), (-104.0, -28.0)];
+    let roof = [
+        (-104.0, -38.0),
+        (104.0, -28.0),
+        (104.0, -18.0),
+        (-104.0, -28.0),
+    ];
     pen.shape(&roof, Rgba::opaque(0x6A4F3F));
     for row in 0..2 {
         let i = f64::from(row);
@@ -821,7 +899,12 @@ fn tracks(pen: &mut Pen) {
 
 /// Узкий проход понизу: под скалой ползёт тень. Её остановит стена.
 fn west(pen: &mut Pen, age: f64) {
-    let rock = [(-124.0, -46.0), (124.0, -46.0), (124.0, -4.0), (-124.0, 4.0)];
+    let rock = [
+        (-124.0, -46.0),
+        (124.0, -46.0),
+        (124.0, -4.0),
+        (-124.0, 4.0),
+    ];
     pen.shape(&rock, ROCK);
     pen.rect((-124.0, 34.0, 248.0, 12.0), SOIL);
     shade(pen, (-50.0 + sin(age * 2.0) * 6.0, 22.0), 0.6);
@@ -835,7 +918,10 @@ fn west(pen: &mut Pen, age: f64) {
 /// Уступ над площадкой: фонарь светит, и тень улетает от света.
 fn east(pen: &mut Pen, age: f64) {
     pen.line((-124.0, 40.0), (60.0, 40.0), 3.0, SOIL);
-    pen.shape(&[(40.0, -6.0), (124.0, -6.0), (124.0, 46.0), (60.0, 46.0)], ROCK);
+    pen.shape(
+        &[(40.0, -6.0), (124.0, -6.0), (124.0, 46.0), (60.0, 46.0)],
+        ROCK,
+    );
     let beam = [(66.0, -24.0), (-60.0, -46.0), (-60.0, 6.0), (66.0, -10.0)];
     pen.shape(&beam, AMBER.alpha(0.22));
     pen.rect((72.0, -28.0, 20.0, 22.0), STONE_DARK);
@@ -880,7 +966,13 @@ fn stove(pen: &mut Pen) {
         let i = f64::from(flake);
         pen.disk((x - 48.0 + i * 5.0, y - 40.0 + i * 8.0), 2.5, FROST);
     }
-    for lump in [(56.0, 27.0), (68.0, 27.0), (62.0, 19.0), (80.0, 28.0), (74.0, 20.0)] {
+    for lump in [
+        (56.0, 27.0),
+        (68.0, 27.0),
+        (62.0, 19.0),
+        (80.0, 28.0),
+        (74.0, 20.0),
+    ] {
         pen.disk(lump, 6.0, COAL);
     }
     arrow(pen, (46.0, 8.0), (14.0, 8.0));
@@ -906,7 +998,12 @@ fn climb(pen: &mut Pen, is_rocky: bool) {
         }
     }
     let x = 84.0;
-    let tower = [(x - 14.0, 40.0), (x + 14.0, 40.0), (x + 9.0, -14.0), (x - 9.0, -14.0)];
+    let tower = [
+        (x - 14.0, 40.0),
+        (x + 14.0, 40.0),
+        (x + 9.0, -14.0),
+        (x - 9.0, -14.0),
+    ];
     pen.shape(&tower, Rgba::opaque(0xC9C2B8));
     pen.rect((x - 12.0, 4.0, 24.0, 5.0), RED);
     pen.rect((x - 10.0, 20.0, 20.0, 5.0), RED);

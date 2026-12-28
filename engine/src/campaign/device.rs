@@ -175,7 +175,9 @@ impl Device {
         let sign = |lamp, on: &'static str, off: &'static str| if is_on(lamp) { on } else { off };
         match self {
             Self::Bearing | Self::Trail | Self::Stow => chart::readout(self, hands),
-            Self::Deck | Self::DeckFar | Self::Tunnel | Self::TunnelFar => crossing::readout(hands, self),
+            Self::Deck | Self::DeckFar | Self::Tunnel | Self::TunnelFar => {
+                crossing::readout(hands, self)
+            }
             Self::Scope => scope::readout(hands),
             _ if self.is_ray() => {
                 "Линия идёт слева. Поворачивай уголки 1–4, пока она не дойдёт до кольца.".into()
@@ -284,7 +286,8 @@ impl Dial {
                     _ => {
                         self.hands = Hands::Tape(Vec::new());
                         return Err(
-                            "Не тот рисунок. Посмотри ещё раз: сколько коротких и сколько длинных?".into(),
+                            "Не тот рисунок. Посмотри ещё раз: сколько коротких и сколько длинных?"
+                                .into(),
                         );
                     }
                 }

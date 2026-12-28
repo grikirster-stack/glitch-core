@@ -54,7 +54,10 @@ fn is_yard(chapter: Chapter, station: Station) -> bool {
 
 /// Идёт ли глава и видны ли её метки: в «Снегу» четвёртой главы их нет.
 fn stage(world: &GameWorld) -> Option<&Mission> {
-    let mission = world.mission.as_ref().filter(|mission| mission.is_running())?;
+    let mission = world
+        .mission
+        .as_ref()
+        .filter(|mission| mission.is_running())?;
     let has_landed = mission.chapter == Chapter::Launch && world.land.biome == Biome::Snow;
     (!has_landed).then_some(mission)
 }
@@ -78,7 +81,11 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
         let follows = TRIO.contains(&station) && !mission.party.is_empty();
         if spot.device == Device::Cat && !follows && !world.is_played(station) {
             let is_led = false;
-            cats.push(Extra { station, at, is_led });
+            cats.push(Extra {
+                station,
+                at,
+                is_led,
+            });
         }
         let prop = Prop {
             chapter,
@@ -89,7 +96,10 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
         };
         canvas.aside(at, |canvas| prop.draw(canvas));
     }
-    if let Some(at) = world.stop_place(Stop::Crate).filter(|_| world.can_swap_crate()) {
+    if let Some(at) = world
+        .stop_place(Stop::Crate)
+        .filter(|_| world.can_swap_crate())
+    {
         canvas.aside(at, |canvas| crate_at(&mut Pen(canvas), (0.0, 0.0)));
     }
     if chapter == Chapter::Cargo {
@@ -100,13 +110,20 @@ pub fn draw(canvas: &mut Canvas, world: &GameWorld, age: f64) -> Vec<Extra> {
     }
     let party = TRIO.into_iter().zip(&mission.party);
     let is_led = true;
-    cats.extend(party.map(|(station, &at)| Extra { station, at, is_led }));
+    cats.extend(party.map(|(station, &at)| Extra {
+        station,
+        at,
+        is_led,
+    }));
     cats
 }
 
 /// Последняя глава пройдена: все трое греются у печки.
 fn at_home(world: &GameWorld) -> Vec<Extra> {
-    let mission = world.mission.as_ref().filter(|mission| !mission.is_running());
+    let mission = world
+        .mission
+        .as_ref()
+        .filter(|mission| !mission.is_running());
     let snowy = mission.filter(|mission| mission.chapter == Chapter::Snow);
     let Some(stove) = snowy.and_then(|mission| mission.place(Station::Stove)) else {
         return Vec::new();
@@ -131,7 +148,11 @@ pub fn pins(world: &GameWorld) -> Vec<(Vec2, f64)> {
     let stations = spots.map(|spot| spot.station);
     let stations = stations.filter(|&station| waits(station) && !is_bare(station));
     let pins = stations.filter_map(|station| {
-        let tip = if is_yard(mission.chapter, station) { HIGH_TIP } else { TIP };
+        let tip = if is_yard(mission.chapter, station) {
+            HIGH_TIP
+        } else {
+            TIP
+        };
         Some((mission.place(station)?, tip))
     });
     pins.collect()
@@ -318,7 +339,11 @@ fn stove(pen: &mut Pen, is_lit: bool, age: f64) {
     pen.rect((-9.0, -6.0, 18.0, 14.0), INK);
     pen.rect((-10.0, -8.0, 20.0, 3.0), IRON);
     pen.rect((-4.0, -22.0, 5.0, 15.0), IRON);
-    let door = if is_lit { AMBER } else { Rgba::opaque(0x2A262E) };
+    let door = if is_lit {
+        AMBER
+    } else {
+        Rgba::opaque(0x2A262E)
+    };
     pen.rect((-5.0, -2.0, 10.0, 7.0), door);
     if is_lit {
         let glow = 6.0 * (1.0 + 0.25 * sin(age * 9.0));

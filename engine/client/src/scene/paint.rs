@@ -43,7 +43,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     volcanic,
     weather::{self, Mode},
-    world::{Grave, Pace, Spot, Work},
+    world::{Grave, Spot, Work},
     worldgen::World,
 };
 use std::ops::Range;
@@ -307,7 +307,7 @@ fn weather_changes_on_arrival_and_follows_the_editor_camera() {
     assert_eq!(scene.weather.fade(), 0.375);
 
     // В обзоре видна поверхность, хотя сам котик на восемь клеток ниже неё.
-    scene.world.clock.pace = Pace::Workshop;
+    scene.world.clock.pace = mur_glitch_core::world::Pace::Workshop;
     assert!(scene.toggle_editor());
     let underground =
         mur_glitch_core::body::center((100, i32::from(scene.world.land.surface[100]) + 8));

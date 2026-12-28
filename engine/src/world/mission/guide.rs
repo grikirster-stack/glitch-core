@@ -29,15 +29,27 @@ const ARC_NAMES: [&str; ARCS.len()] = [
 const FLAMES: [(u8, [&str; 3]); 3] = [
     (
         RED,
-        ["включи красную", "положи уголь в пустую горелку", "выключи красную"],
+        [
+            "включи красную",
+            "положи уголь в пустую горелку",
+            "выключи красную",
+        ],
     ),
     (
         GREEN,
-        ["включи зелёную", "положи медь в пустую горелку", "выключи зелёную"],
+        [
+            "включи зелёную",
+            "положи медь в пустую горелку",
+            "выключи зелёную",
+        ],
     ),
     (
         BLUE,
-        ["включи синюю", "положи кристалл в пустую горелку", "выключи синюю"],
+        [
+            "включи синюю",
+            "положи кристалл в пустую горелку",
+            "выключи синюю",
+        ],
     ),
 ];
 /// Столько делений у бака на карточке: секунды заправки.
@@ -94,7 +106,12 @@ impl Mission {
     fn help(&self, task: &[Station]) -> &'static str {
         let route = crate::campaign::book::route(task).map(|(_, help)| help);
         let station = task[0];
-        let text = || self.chapter.book().spot(station).map_or("", |spot| spot.text);
+        let text = || {
+            self.chapter
+                .book()
+                .spot(station)
+                .map_or("", |spot| spot.text)
+        };
         route.unwrap_or_else(|| match station.help() {
             "" => text(),
             help => help,
@@ -128,9 +145,7 @@ impl Mission {
             return String::new();
         };
         let tail = match (spot.device, self.cargo) {
-            (Device::Cross, Cargo::Bridge) => {
-                " У тебя складной мост: поставь опоры и балки."
-            }
+            (Device::Cross, Cargo::Bridge) => " У тебя складной мост: поставь опоры и балки.",
             (Device::Cross, Cargo::Light) => {
                 " У тебя фонари: впереди тёмный ход, освети его повороты."
             }
@@ -225,7 +240,11 @@ impl GameWorld {
             let spot = mission.chapter.book().spot(task[0])?;
             Some(Task {
                 text: route.unwrap_or(spot.label),
-                have: if is_latched { need } else { have.clamp(0, need) },
+                have: if is_latched {
+                    need
+                } else {
+                    have.clamp(0, need)
+                },
                 need,
                 icon: icon(spot.station, spot.device),
                 at: self.way_to(mission, task),
@@ -248,9 +267,8 @@ impl GameWorld {
         let here = self.hero.position;
         if task == [Home] {
             let home = mission.place(Home)?;
-            let is_late = |at: &&Vec2| {
-                at.distance_to(home) > HOME && at.distance_to(here) > PARTY_REACH
-            };
+            let is_late =
+                |at: &&Vec2| at.distance_to(home) > HOME && at.distance_to(here) > PARTY_REACH;
             if let Some(&late) = mission.party.iter().find(is_late) {
                 return Some(late);
             }
@@ -263,7 +281,9 @@ impl GameWorld {
             (mission.chapter, task, &mission.party[..])
         {
             let loads = mission.device(Stop::Station(station)) == Device::Load;
-            let is_far = mission.place(station).is_some_and(|at| sled.distance_to(at) > REACH);
+            let is_far = mission
+                .place(station)
+                .is_some_and(|at| sled.distance_to(at) > REACH);
             if loads && is_far && mission.is_open(station) && self.is_party_lost(mission) {
                 return Some(*sled);
             }
@@ -284,7 +304,11 @@ impl GameWorld {
         let before = || {
             let needs = task.iter().flat_map(|&station| mission.needs(station));
             let needs = needs.filter(|need| !mission.is_done(need));
-            nearest(needs.filter_map(|need| self.way_to(mission, need)).collect())
+            nearest(
+                needs
+                    .filter_map(|need| self.way_to(mission, need))
+                    .collect(),
+            )
         };
         open.or_else(before).or_else(|| mission.place(task[0]))
     }
@@ -302,7 +326,8 @@ impl GameWorld {
         }
         let mut tasks = episode.tasks.iter().enumerate();
         let next = tasks.find(|(i, _)| mission.latched >> i & 1 == 0);
-        next.map_or(episode.line, |(_, task)| mission.help(task)).into()
+        next.map_or(episode.line, |(_, task)| mission.help(task))
+            .into()
     }
 
     /// Путевой журнал этой главы. `None` — идёт обычная игра.
@@ -373,7 +398,9 @@ impl GameWorld {
             return [Eaves, Workshop].iter().any(is_near).then_some(TURN);
         }
         let is_time = mission.has(Forge) && !mission.has(Receive);
-        let socket = mission.cell_of(Receive).filter(|_| is_time && is_near(&Receive))?;
+        let socket = mission
+            .cell_of(Receive)
+            .filter(|_| is_time && is_near(&Receive))?;
         Some(if self.building_at(socket).is_some() {
             TURN
         } else {
@@ -419,7 +446,11 @@ impl GameWorld {
         if steps.is_empty() {
             return Some(format!("{name}: свет уже идёт к ядру!"));
         }
-        let how = if switches { " (E пустой лапой)" } else { "" };
+        let how = if switches {
+            " (E пустой лапой)"
+        } else {
+            ""
+        };
         Some(format!("{name}: {}{how}.", steps.join(", ")))
     }
 }

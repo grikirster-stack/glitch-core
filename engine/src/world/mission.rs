@@ -99,9 +99,7 @@ impl Alarm {
     pub fn words(self) -> &'static str {
         match self {
             Self::Trial => "Тень идёт слева! Свет её гонит. Удар лапой — тоже.",
-            Self::Ninja => {
-                "Он забыл своё имя и бросает звёздочки. Отбей звёздочку взмахом лапы!"
-            }
+            Self::Ninja => "Он забыл своё имя и бросает звёздочки. Отбей звёздочку взмахом лапы!",
             Self::Both => "Тень и ниндзя у двери котолёта!",
         }
     }
@@ -348,7 +346,11 @@ impl Mission {
 
     /// Что сказать тому, кто пришёл посреди главы: которая она и что сейчас делают.
     pub fn greeting(&self) -> Vec<String> {
-        let head = format!("Глава {}. {}", self.chapter.number(), self.chapter.book().title);
+        let head = format!(
+            "Глава {}. {}",
+            self.chapter.number(),
+            self.chapter.book().title
+        );
         let line = self.episode().map(|episode| episode.line.into());
         [head].into_iter().chain(line).collect()
     }
@@ -421,8 +423,13 @@ impl GameWorld {
     pub fn is_played(&self, station: Station) -> bool {
         let part = CAST.iter().find(|(own, ..)| *own == station);
         let actor = part.and_then(|&(_, npc, _)| self.villagers.get(npc));
-        let place = self.mission.as_ref().and_then(|mission| mission.place(station));
-        let away = actor.zip(place).map(|(actor, at)| actor.body.at.distance_to(at));
+        let place = self
+            .mission
+            .as_ref()
+            .and_then(|mission| mission.place(station));
+        let away = actor
+            .zip(place)
+            .map(|(actor, at)| actor.body.at.distance_to(at));
         away.is_some_and(|away| away < BESIDE)
     }
 
@@ -434,9 +441,9 @@ impl GameWorld {
     /// Глава дошла до заправки котолёта.
     pub(super) fn is_launch_night(&self) -> bool {
         self.land.biome == Biome::Meadow
-            && self.running().is_some_and(|mission| {
-                mission.chapter == Chapter::Launch && mission.stage == 3
-            })
+            && self
+                .running()
+                .is_some_and(|mission| mission.chapter == Chapter::Launch && mission.stage == 3)
     }
 
     fn running(&self) -> Option<&Mission> {
@@ -529,11 +536,17 @@ impl GameWorld {
             }
         }
         for (station, yard) in yards {
-            let is_open = self.running().is_some_and(|mission| mission.is_open(station));
+            let is_open = self
+                .running()
+                .is_some_and(|mission| mission.is_open(station));
             let Some(Cell { x, y }) = yard.map(base::lamp).filter(|_| is_open) else {
                 continue;
             };
-            if self.beams.light().contains_key(&super::index(Cell { x, y })) {
+            if self
+                .beams
+                .light()
+                .contains_key(&super::index(Cell { x, y }))
+            {
                 self.complete(station);
             }
         }
@@ -541,7 +554,8 @@ impl GameWorld {
 
     /// Есть ли эта вещь хоть у одного живого котика.
     fn crew_has(&self, item: Item) -> bool {
-        (0..self.players()).any(|who| !self.cat(who).is_dead() && self.bag_of(who).count_of(item) > 0)
+        (0..self.players())
+            .any(|who| !self.cat(who).is_dead() && self.bag_of(who).count_of(item) > 0)
     }
 
     /// Стоит ли у котолёта стальная стена или фонарь.
@@ -634,12 +648,19 @@ impl GameWorld {
 
     /// Пробную тень прогнали, или она ушла сама.
     fn watch_trial(&mut self) {
-        let Some(trial) = self.mission.as_mut().and_then(|mission| mission.trial.as_mut()) else {
+        let Some(trial) = self
+            .mission
+            .as_mut()
+            .and_then(|mission| mission.trial.as_mut())
+        else {
             return;
         };
         trial.left -= STEP;
         let Trial { shade, left } = *trial;
-        let shade = self.phantoms.iter().position(|phantom| phantom.number() == shade);
+        let shade = self
+            .phantoms
+            .iter()
+            .position(|phantom| phantom.number() == shade);
         if shade.is_some() && left > 0.0 {
             return;
         }
@@ -660,13 +681,19 @@ impl GameWorld {
             return;
         };
         let is_time = mission.chapter == Chapter::Launch && mission.stage == 3;
-        let mark = RAIDS.get(mission.raids).filter(|_| is_time && here != Biome::Snow);
+        let mark = RAIDS
+            .get(mission.raids)
+            .filter(|_| is_time && here != Biome::Snow);
         if mark.is_none_or(|&mark| fuel < mark) {
             return;
         }
         mission.raids += 1;
         let is_first = mission.raids == 1;
-        let from = if is_first { Station::East } else { Station::Land };
+        let from = if is_first {
+            Station::East
+        } else {
+            Station::Land
+        };
         let Some(at) = mission.place(from) else {
             return;
         };
@@ -802,7 +829,9 @@ impl GameWorld {
             if !mission.is_open(station) || mission.is_open_air(station) {
                 continue;
             }
-            let away = mission.place(station).map_or(REACH, |at| here.distance_to(at));
+            let away = mission
+                .place(station)
+                .map_or(REACH, |at| here.distance_to(at));
             if away < nearest.0 {
                 nearest = (away, Some(Stop::Station(station)));
             }
@@ -890,7 +919,10 @@ impl GameWorld {
             Station::Cross1 => self.span(0..1, below),
             Station::Cross2 => self.span(1..2, below),
             Station::Hull => {
-                let hull = self.mission.as_ref().and_then(|mission| mission.cell_of(station));
+                let hull = self
+                    .mission
+                    .as_ref()
+                    .and_then(|mission| mission.cell_of(station));
                 if let Some(hull) = hull {
                     self.park_rocket(hull, Some(Biome::Snow));
                 }
@@ -911,7 +943,10 @@ impl GameWorld {
 
     /// Пробная тень выходит на площадке слева от котика и сразу идёт к нему.
     fn call_trial(&mut self) {
-        let pad = self.mission.as_ref().and_then(|mission| mission.cell_of(Station::Arcs));
+        let pad = self
+            .mission
+            .as_ref()
+            .and_then(|mission| mission.cell_of(Station::Arcs));
         let Some(pad) = pad else {
             return;
         };
@@ -926,7 +961,6 @@ impl GameWorld {
         }
         self.warn(Alarm::Trial, at);
     }
-
 }
 
 impl Mission {
@@ -950,4 +984,3 @@ impl Mission {
         self.party.iter().filter(is_home).count()
     }
 }
-

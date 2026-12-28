@@ -136,7 +136,8 @@ impl Scene {
 
     pub(super) fn slide_logbook(&mut self) {
         let (at, line) = (self.cursor(), self.paper_sheet().line());
-        let Some((start, turned)) = self.logbook.as_mut().and_then(|open| open.drag.as_mut()) else {
+        let Some((start, turned)) = self.logbook.as_mut().and_then(|open| open.drag.as_mut())
+        else {
             return;
         };
         let rows = (*start - at.1) / line;

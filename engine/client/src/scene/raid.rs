@@ -112,7 +112,11 @@ impl Scene {
     /// или её видно в кадре.
     fn raid_way(&self) -> Option<(Area, Vec2)> {
         let shown = self.indoors.is_none() && !self.has_window();
-        let target = self.world.raid.target.map(|target| center((target.x, target.y)));
+        let target = self
+            .world
+            .raid
+            .target
+            .map(|target| center((target.x, target.y)));
         let at = target.or_else(|| self.alarm_at()).filter(|_| shown)?;
         if self.seen_at(at).is_some() {
             return None;

@@ -198,7 +198,12 @@ impl Check {
             panic!("в книге четыре части");
         };
         let names = texts(names.as_array().unwrap());
-        self.same("Книга", "главы", names, Chapter::ALL.map(Chapter::id).to_vec());
+        self.same(
+            "Книга",
+            "главы",
+            names,
+            Chapter::ALL.map(Chapter::id).to_vec(),
+        );
         let routes = &routes.as_dictionary().unwrap().0;
         let help = help.as_dictionary().unwrap();
         for (chapter, saved) in Chapter::ALL.into_iter().zip(chapters.as_array().unwrap()) {
@@ -206,7 +211,12 @@ impl Check {
             let about = ["title", "brief", "teaches", "outro"].map(|key| saved.text(key, "-"));
             let words = [book.title, book.brief, book.teaches, book.outro];
             self.same(&when, "слова", about, words);
-            self.same(&when, "минуты", saved.int("minutes", 0), book.minutes.into());
+            self.same(
+                &when,
+                "минуты",
+                saved.int("minutes", 0),
+                book.minutes.into(),
+            );
             let spots = saved.list("spots");
             self.same(&when, "станций", spots.len(), book.spots.len());
             for (saved, spot) in spots.iter().zip(book.spots) {
@@ -285,7 +295,8 @@ impl Check {
         let chapter = Chapter::ALL.into_iter().find(|chapter| chapter.id() == id);
         let chapter = chapter.expect("глава известна");
         let cargo = Cargo::from_id(saved.text("cargo", ""));
-        let mut world = GameWorld::begin_chapter(chapter, PLAYER, cargo, saved.flag("again", false));
+        let mut world =
+            GameWorld::begin_chapter(chapter, PLAYER, cargo, saved.flag("again", false));
         let when = format!("{id} ({})", saved.text("cargo", ""));
         self.start(&when, saved.get("start").unwrap(), &mut world, cargo);
         let mut frames = 0;
@@ -358,7 +369,12 @@ impl Check {
             }
             self.state(&when, state, &world, true);
         }
-        self.same(&when, "чем кончилась", saved.text("outro", ""), &mission(&world).outro());
+        self.same(
+            &when,
+            "чем кончилась",
+            saved.text("outro", ""),
+            &mission(&world).outro(),
+        );
         let marks = saved.list("marks").iter();
         let marks: Vec<bool> = marks.map(|mark| *mark == Variant::Bool(true)).collect();
         self.same(&when, "звёзды", marks, world.star_marks().to_vec());
@@ -385,7 +401,12 @@ impl Check {
         self.same(when, "ответ", text(&action[5]), &dial.note);
         // Глава, набор или прибор после дела уже другие: смотрим на тот, что нажимали.
         if is_taken && mission(world).device(stop) == device {
-            self.same(when, "что видно", text(&action[6]), &device.readout(&dial.hands));
+            self.same(
+                when,
+                "что видно",
+                text(&action[6]),
+                &device.readout(&dial.hands),
+            );
         }
     }
 
@@ -398,7 +419,12 @@ impl Check {
         self.same(&when, "котик", hero, world.hero.position);
         let vents: Vec<Cell> = saved.list("vents").iter().map(cell).collect();
         self.same(&when, "вентиляции", vents, world.land.vents.clone());
-        self.same(&when, "растений", saved.int("plants", 0), world.plants.len() as i64);
+        self.same(
+            &when,
+            "растений",
+            saved.int("plants", 0),
+            world.plants.len() as i64,
+        );
         for (name, place) in &saved.get("places").unwrap().as_dictionary().unwrap().0 {
             let at = mission(world).place(station(text(name)));
             let at = at.map(|at| cell_of(at));
@@ -443,7 +469,12 @@ impl Check {
         let open = spots.filter(|spot| mission.is_open(spot.station));
         let open = open.map(|spot| spot.station.name()).collect();
         self.same(when, "открыты", texts(saved.list("open")), open);
-        self.same(when, "подсказка", saved.text("hint", "-"), &world.story_hint());
+        self.same(
+            when,
+            "подсказка",
+            saved.text("hint", "-"),
+            &world.story_hint(),
+        );
         let goals = saved.list("goals").iter().map(|goal| {
             let goal = goal.as_array().unwrap();
             let [have, need, icon] = [1, 2, 3].map(|i| whole(&goal[i]));
@@ -452,7 +483,13 @@ impl Check {
         let tasks = world.tasks();
         let tasks = tasks.iter().map(|task: &Task| {
             let at = task.at.expect("у задачи есть место");
-            (task.text, task.have.into(), task.need.into(), task.icon.0.into(), at)
+            (
+                task.text,
+                task.have.into(),
+                task.need.into(),
+                task.icon.0.into(),
+                at,
+            )
         });
         self.same(when, "задачи", goals.collect::<Vec<_>>(), tasks.collect());
         let near = saved.list("near");
@@ -464,7 +501,12 @@ impl Check {
         self.same(when, "остановка", near, at_hand);
         self.same(when, "ящик", saved.text("cargo", ""), mission.cargo.id());
         self.same(when, "тормоз", saved.flag("brake", false), mission.braked);
-        self.same(when, "пройдена", saved.flag("won", false), !mission.is_running());
+        self.same(
+            when,
+            "пройдена",
+            saved.flag("won", false),
+            !mission.is_running(),
+        );
         if let Some(log) = saved.get("log") {
             let known = world.logbook().unwrap();
             let known = [known.title, known.now, known.lines.join("\n\n")];
@@ -473,7 +515,10 @@ impl Check {
         }
         if let Some(tiles) = saved.get("tiles").and_then(Variant::as_bytes) {
             let ours = world.cells.tiles();
-            let wrong = tiles.iter().zip(ours).position(|(godot, rust)| godot != rust);
+            let wrong = tiles
+                .iter()
+                .zip(ours)
+                .position(|(godot, rust)| godot != rust);
             let place = |i: usize| {
                 let wide = mur_glitch_core::terrain::WIDTH;
                 (i % wide, i / wide, tiles[i], ours[i])
@@ -483,7 +528,12 @@ impl Check {
         if !exact {
             return;
         }
-        self.same(when, "сани и котики", points(saved.list("party")), mission.party.clone());
+        self.same(
+            when,
+            "сани и котики",
+            points(saved.list("party")),
+            mission.party.clone(),
+        );
         let clock = [world.clock.time, world.clock.seconds].map(bits);
         let clock = format!("{} {}", clock[0], clock[1]);
         self.same(when, "часы", saved.text("clock", ""), &clock);
@@ -493,7 +543,11 @@ impl Check {
         self.same(when, "дуги", arcs, world.rainbow.arcs);
         let machines = (0..world.buildings.len()).map(|i| building(world, i));
         let machines: Vec<String> = machines.collect();
-        let known = saved.text("machines", "").lines().map(String::from).collect();
+        let known = saved
+            .text("machines", "")
+            .lines()
+            .map(String::from)
+            .collect();
         self.same(when, "постройки", known, machines);
         let foes = world.phantoms.iter().map(|shade| shade.position).collect();
         self.same(when, "тени", points(saved.list("foes")), foes);

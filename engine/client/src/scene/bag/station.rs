@@ -144,7 +144,12 @@ impl Sheet {
             let below = (others as i32 + 1) / 2;
             let (tall, across) = (high(2 + below), (wide - 2 * GAP) / 3);
             let place = |column: i32, row: i32| {
-                Area(left + column * (across + GAP), top + row * (tall + GAP), across, tall)
+                Area(
+                    left + column * (across + GAP),
+                    top + row * (tall + GAP),
+                    across,
+                    tall,
+                )
             };
             let arrows = [place(0, 1), place(1, 0), place(1, 1), place(2, 1)];
             buttons.extend(arrows.into_iter().enumerate());
@@ -307,7 +312,10 @@ impl Scene {
             self.station = None;
             return;
         }
-        let places = self.station.as_ref().and_then(|open| self.station_places(open));
+        let places = self
+            .station
+            .as_ref()
+            .and_then(|open| self.station_places(open));
         let buttons = places.map_or(Vec::new(), |places| places.buttons);
         let button = buttons.into_iter().find(|(_, area)| area.holds(at));
         if let Some((button, _)) = button {
@@ -320,7 +328,10 @@ impl Scene {
         let Some((_, device, _)) = self.dial() else {
             return;
         };
-        let places = self.station.as_ref().and_then(|open| self.station_places(open));
+        let places = self
+            .station
+            .as_ref()
+            .and_then(|open| self.station_places(open));
         let first = if is_tunnel(device) { 2 } else { 0 };
         let button = places.and_then(|places| places.buttons.get(first).copied());
         if let Some((_, area)) = button.filter(|_| !is_map(device)) {
@@ -346,7 +357,10 @@ impl Scene {
         if is_tunnel(device) && way.0 != 0 {
             return self.operate(usize::from(way.0 > 0));
         }
-        let places = self.station.as_ref().and_then(|open| self.station_places(open));
+        let places = self
+            .station
+            .as_ref()
+            .and_then(|open| self.station_places(open));
         let mut buttons = places.map_or(Vec::new(), |places| places.buttons);
         if is_tunnel(device) {
             buttons.drain(..2); // Их нажимают стрелки.

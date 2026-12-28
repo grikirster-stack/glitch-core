@@ -182,7 +182,10 @@ impl GameWorld {
             return Some(card.titled("Все главы пройдены!"));
         }
         let tasks = self.tasks();
-        let task = tasks.iter().find(|task| !task.is_done()).or(tasks.first())?;
+        let task = tasks
+            .iter()
+            .find(|task| !task.is_done())
+            .or(tasks.first())?;
         let stages = mission.chapter.book().episodes.len();
         let title = format!("Шаг {} из {stages}", mission.stage + 1);
         let card = Card::new(task.text, task.icon, task.at).titled(&title);

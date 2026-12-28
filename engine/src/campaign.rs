@@ -219,7 +219,9 @@ impl Station {
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
-        let mut spots = Chapter::ALL.into_iter().flat_map(|chapter| chapter.book().spots);
+        let mut spots = Chapter::ALL
+            .into_iter()
+            .flat_map(|chapter| chapter.book().spots);
         let spot = spots.find(|spot| spot.station.name() == name);
         spot.map(|spot| spot.station)
     }

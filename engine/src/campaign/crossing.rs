@@ -11,7 +11,12 @@ pub(super) const BRIDGE: [&str; 4] = [
     "Поменять балки местами",
     "Проверить мост",
 ];
-pub(super) const TUNNEL: [&str; 4] = ["←  Назад", "Вперёд  →", "Поставить / убрать фонарь", "Проверить"];
+pub(super) const TUNNEL: [&str; 4] = [
+    "←  Назад",
+    "Вперёд  →",
+    "Поставить / убрать фонарь",
+    "Проверить",
+];
 
 /// Ходы с поворотами, по клеткам.
 const NEAR: [(i32, i32); 9] = [
@@ -109,7 +114,11 @@ pub(super) fn readout(hands: &Hands, device: Device) -> String {
     if matches!(device, Device::Tunnel | Device::TunnelFar) {
         return "Свет идёт только прямо. Поставь фонарь на каждом повороте — и светлая дорожка дойдёт до конца. Белое колечко — где ты сейчас.".into();
     }
-    let (left, right) = if bridge(hands).swapped { (4, 2) } else { (2, 4) };
+    let (left, right) = if bridge(hands).swapped {
+        (4, 2)
+    } else {
+        (2, 4)
+    };
     format!("Серый столбик — крепкий камень, штрихи — рыхлая земля. Голубые опоры должны стоять на камне, а жёлтые балки — доставать до них. Слева балка в {left} шага, справа — в {right}.")
 }
 
