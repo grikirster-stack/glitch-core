@@ -300,10 +300,10 @@ func stamp(hero) -> void:
 static func soil_denial(c: Vector2i) -> String:
 	var soil: int = World.get_tile(c.x, c.y + 1)
 	if soil != IDs.T.GRASS and soil != IDs.T.DIRT and soil != IDs.T.MOSS:
-		return Tr.s("Росток света сажают на траву или землю")
+		return "Росток света сажают на траву или землю"   # i18n: таблица
 	var above: Vector2i = c + Vector2i(0, -1)
 	if above.y >= 0 and (World.get_tile_v(above) != IDs.T.AIR or World.machines.has(above)):
-		return Tr.s("Над ростком света нужна пустая клетка: цветок вырастет выше")
+		return "Над ростком света нужна пустая клетка: цветок вырастет выше"   # i18n: таблица
 	return ""
 
 

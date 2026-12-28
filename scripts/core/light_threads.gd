@@ -56,26 +56,36 @@ static func _of_petals(kind: int) -> String:
 
 ## Почему герою с нитками owned и have лепестками нитку kind не вшить ("" — можно).
 static func denial(kind: int, owned: int, have: int, creative: bool = false) -> String:
+	return Tr.shown(denial_pack(kind, owned, have, creative))
+
+
+## То же для Tr.pack: лепестки друга считает хост, а читает друг на своём языке.
+static func denial_pack(kind: int, owned: int, have: int, creative: bool = false) -> String:
 	if Atelier.light_bit(kind) == 0:
-		return Tr.s("Из этого нитку света не сделать.")
+		return Tr.word("Из этого нитку света не сделать.")
 	if creative:
-		return Tr.s("Нитки света вшивают в настоящей игре: мастерская нашивку не трогает.")
+		return Tr.word("Нитки света вшивают в настоящей игре: мастерская нашивку не трогает.")
 	if Atelier.light_has(owned, kind):
-		return Tr.f("{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок.",
-				{"name": _cap(Atelier.light_name(kind))})
+		return Tr.pack("{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок.",
+				{"name": Tr.word(Atelier.LIGHT_NAMES[kind], false, true)})
 	if have < price(kind):
-		return Tr.f("На {which} нитку света нужно {n} {petals} лепестков, а у тебя {have}. Лепестки растут на цветке света.",
-				{"which": _which(kind), "n": price(kind), "petals": _of_petals(kind), "have": have})
+		return Tr.pack("На {which} нитку света нужно {n} {petals} лепестков, а у тебя {have}. Лепестки растут на цветке света.",
+				{"which": Tr.word(WHICH[kind]), "n": price(kind), "petals": Tr.word(OF_PETALS[kind]), "have": have})
 	return ""
 
 
 ## Вопрос перед тем, как лепестки уйдут: первое нажатие спрашивает, второе вшивает.
 static func ask_text(kind: int) -> String:
+	return Tr.shown(ask_pack(kind))
+
+
+## То же для Tr.pack.
+static func ask_pack(kind: int) -> String:
 	if kind == Atelier.LIGHT_RAINBOW:
-		return Tr.f("Вшить в нашивку радужную нитку света? Уйдут {n} радужных лепестков. С ней весь рисунок светится в темноте и переливается. Повтори — и нитка твоя.",
+		return Tr.pack("Вшить в нашивку радужную нитку света? Уйдут {n} радужных лепестков. С ней весь рисунок светится в темноте и переливается. Повтори — и нитка твоя.",
 				{"n": price(kind)})
-	return Tr.f("Вшить в нашивку {which} нитку света? Уйдут {n} {petals} лепестков. Что вышито такой ниткой ({colors}), светится в темноте. Повтори — и нитка твоя.",
-			{"which": _which(kind), "n": price(kind), "petals": _of_petals(kind), "colors": Atelier.light_colors_text(kind)})
+	return Tr.pack("Вшить в нашивку {which} нитку света? Уйдут {n} {petals} лепестков. Что вышито такой ниткой ({colors}), светится в темноте. Повтори — и нитка твоя.",
+			{"which": Tr.word(WHICH[kind]), "n": price(kind), "petals": Tr.word(OF_PETALS[kind]), "colors": Atelier.light_colors_pack(kind)})
 
 
 ## Слова хозяину новой нитки kind: у него теперь нитки owned, нашивка — cells (клетки холста

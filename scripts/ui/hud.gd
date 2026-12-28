@@ -3082,7 +3082,7 @@ func _mission_help() -> String:
 	var raw: String = String(Game.mission.hint)
 	if UI.touch_on and raw.contains("забери и поставь"):   # i18n: нет — сверка с ключом
 		return tr("Забери горелку и поставь на метку")
-	return _one_hint(device_words(tr(raw)))
+	return _one_hint(device_words(Tr.shown(raw)))
 
 
 ## Шаг обучения: самый дальний выполненный признак (вперёд — сразу, назад — никогда).

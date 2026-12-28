@@ -4566,9 +4566,9 @@ func _grave_interact(i: int) -> void:
 		else:
 			_notify(Tr.pack("На могилке %s уже полно цветов.", [String(rec["nick"])]), Color(1.0, 0.85, 0.75))
 		return
-	var lines: PackedStringArray = Graves.epitaph(rec)
-	_notify("%s. %s" % [lines[0], lines[1]], Color(0.9, 0.88, 1.0))
-	_notify(" ".join(lines.slice(2)), Color(0.8, 0.8, 0.95))
+	var lines: Array = Graves.epitaph_pack(rec)
+	_notify(Tr.join(lines.slice(0, 2), ". "), Color(0.9, 0.88, 1.0))
+	_notify(Tr.join(lines.slice(2), " "), Color(0.8, 0.8, 0.95))
 
 
 ## Столько секунд свежая реплика жителя держится под быстрыми нажатиями E: ребёнок жал шесть
@@ -7145,7 +7145,7 @@ func _pylon_placed(c: Vector2i) -> void:
 	cw.link(c, to)
 	inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(c).distance_to(Cableway.station(to)) / float(World.TILE))
-	_notify(Tr.pack("Канат натянут сам: %s (трос из рюкзака)", [Graves.cells(tiles)]), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+	_notify(Tr.pack("Канат натянут сам: %s (трос из рюкзака)", [Graves.cells_word(tiles)]), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
 
 
 ## Повесить гондолу на канат опоры у курсора (клетка опоры или её мачта).
@@ -11596,7 +11596,7 @@ func _thread_press() -> void:
 	var kind: int = LightThreads.kind_of(item)
 	if kind == 0:
 		return
-	var why: String = LightThreads.denial(kind, threads, inv.count_of(item), Game.creative)
+	var why: String = LightThreads.denial_pack(kind, threads, inv.count_of(item), Game.creative)
 	if why != "":
 		_thread_ask = 0
 		_notify(why, Color(1.0, 0.75, 0.55), item)
@@ -11604,7 +11604,7 @@ func _thread_press() -> void:
 	if _thread_ask != kind or Game.game_time > _thread_ask_until:
 		_thread_ask = kind
 		_thread_ask_until = Game.game_time + Balance.LIGHT_THREAD_CONFIRM
-		_notify(LightThreads.ask_text(kind), Color(1.0, 0.9, 0.6), item)
+		_notify(LightThreads.ask_pack(kind), Color(1.0, 0.9, 0.6), item)
 		return
 	_thread_ask = 0
 	if not inv.remove_id(item, LightThreads.price(kind)):

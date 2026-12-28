@@ -182,13 +182,13 @@ func _tell_goal(by: Node2D) -> void:
 	var who: String = ""
 	if by != null and is_instance_valid(by):
 		if by is GiantCat:
-			who = Tr.s("Большой Мур")   # отбил мячик лапой — и в ворота (ADR-022, § 9)
+			who = Tr.word("Большой Мур")   # отбил мячик лапой — и в ворота (ADR-022, § 9)
 		elif by is ClockworkConsole:
-			who = Tr.s("заводной котик")   # «пни» на ленте пульта (ADR-008, этап 7)
+			who = Tr.word("заводной котик")   # «пни» на ленте пульта (ADR-008, этап 7)
 		else:
 			who = String(by.get("nick")) if by.get("nick") != null else ""
-	var line: String = Tr.f("Гол! Удар — {who}. В этих воротах уже {n}.", {"who": who, "n": score}) if who != "" \
-			else Tr.f("Гол! В этих воротах уже {n}.", {"n": score})
+	var line: String = Tr.pack("Гол! Удар — {who}. В этих воротах уже {n}.", {"who": who, "n": score}) if who != "" \
+			else Tr.pack("Гол! В этих воротах уже {n}.", {"n": score})
 	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
 	for h in heroes:
 		if h == null or not is_instance_valid(h) or not h.has_method("tell"):

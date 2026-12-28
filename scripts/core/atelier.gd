@@ -500,13 +500,18 @@ static func light_of_color(color: int) -> int:
 
 ## Какие цвета зажигает нитка kind, словами: «красный и оранжевый». Радужная — весь рисунок.
 static func light_colors_text(kind: int) -> String:
+	return Tr.shown(light_colors_pack(kind))
+
+
+## То же для Tr.pack: про нитку говорит хост, а цвета назовёт тот, кто читает.
+static func light_colors_pack(kind: int) -> String:
 	if kind == LIGHT_RAINBOW:
-		return Tr.s("весь рисунок")
-	var names: PackedStringArray = PackedStringArray()
+		return Tr.word("весь рисунок")
+	var names: Array = []
 	for c in (LIGHT_COLORS[kind] as Array if kind >= 1 and kind < LIGHT_KINDS else []):
-		names.append(Tr.s(PALETTE_NAMES[int(c)]))
+		names.append(Tr.word(PALETTE_NAMES[int(c)]))
 	if names.size() == 2:
-		return Tr.f("{a} и {b}", {"a": names[0], "b": names[1]})
+		return Tr.pack("{a} и {b}", {"a": names[0], "b": names[1]})
 	return names[0] if names.size() == 1 else ""
 
 
