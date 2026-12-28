@@ -198,6 +198,11 @@ impl Default for Household {
 }
 
 impl Household {
+    /// Итог хозяйства за смену, которую уже закрыли на рассвете.
+    pub fn yesterday(&self) -> i64 {
+        self.ledger.yesterday()
+    }
+
     /// Все хозяйства мира: номер хозяина и его дела.
     pub(in crate::world) fn read_all(saved: &Variant) -> Vec<(i64, Self)> {
         let farms = saved.as_dictionary().map(|farms| &farms.0[..]);
