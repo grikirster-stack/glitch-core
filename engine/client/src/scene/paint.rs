@@ -613,9 +613,9 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         self.draw_wilds(&mut sketch, frame);
-        done(&sketch, Material::Lit);
+        done(&sketch, Material::Plain);
         self.draw_wild_spots(&mut sketch, frame);
-        done(&sketch, Material::Glowing);
+        done(&sketch, Material::Lit);
         let plumed = self.plumed();
         if !plumed.is_empty() {
             done(&sketch, Material::Plain);
@@ -626,7 +626,7 @@ impl Scene {
         }
         self.draw_kitten(&mut sketch, frame, true);
         self.draw_friends(&mut sketch, frame);
-        let pose = self.draw_hero(&mut sketch);
+        let pose = self.draw_hero(&mut sketch, &mut done);
         self.draw_kitten(&mut sketch, frame, false);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
@@ -663,6 +663,7 @@ impl Scene {
         self.draw_balls(&mut sketch, frame);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        self.draw_dents(&mut sketch, &tags);
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         self.draw_squirrel_marks(&mut shine, frame);
@@ -739,7 +740,7 @@ impl Scene {
             }
         }
         self.flashes = flashes;
-        (self.sketch, self.seams, self.tags) = (sketch, seams, tags);
+        (self.sketch, self.seams, self.tags) = (sketch, seams, tags.placed);
         (self.behind, self.shine) = (behind, shine);
         self.stones = stones;
     }
@@ -757,15 +758,36 @@ impl Scene {
     }
 
     /// Котик с тенью и тем, на чём едет. Его позу повторяет двойник.
-    pub(super) fn draw_hero(&self, sketch: &mut canvas::Canvas) -> Pose {
+    pub(super) fn draw_hero(
+        &self,
+        sketch: &mut canvas::Canvas,
+        done: impl FnMut(&canvas::Canvas, Material),
+    ) -> Pose {
         let own = self.own_cat();
         if self.editor_camera().is_some() {
             return own.gait.pose(own.hero, Default::default());
         }
-        self.draw_player(sketch, &own)
+        // Пока участники не передают вышивку и согласие на её показ,
+        // в общей игре у всех остаётся обычный окрас.
+        let stitch = self
+            .chest_patch
+            .as_ref()
+            .filter(|_| self.party.is_none())
+            .map(|cells| cat::patch::Stitch {
+                cells,
+                light: self.light_threads,
+                shine: self.shiny_threads,
+            });
+        self.draw_player(sketch, &own, stitch, done)
     }
 
-    pub(super) fn draw_player(&self, sketch: &mut canvas::Canvas, cat: &Shown) -> Pose {
+    pub(super) fn draw_player(
+        &self,
+        sketch: &mut canvas::Canvas,
+        cat: &Shown,
+        stitch: Option<cat::patch::Stitch<'_>>,
+        mut done: impl FnMut(&canvas::Canvas, Material),
+    ) -> Pose {
         let (world, space) = (&self.world, self.space());
         let Shown { hero, doze, .. } = cat;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
@@ -785,7 +807,15 @@ impl Scene {
             }
             let (mood, outfit) = (cat.gait.mood(), Outfit::of(world.land.biome));
             let body = (*doze, &self.kit(cat, ride));
-            nap::draw(sketch, at, body, cat.look, (&pose, &mood, &outfit));
+            nap::draw_stitched(
+                sketch,
+                at,
+                body,
+                cat.look,
+                (&pose, &mood, &outfit),
+                stitch,
+                |canvas, lit| done(canvas, if lit { Material::Lit } else { Material::Plain }),
+            );
             draw_dig(sketch, &cat.gear, at, cat::paw(&pose));
         }
         if let Some(answered) = cat.gear.lamp {

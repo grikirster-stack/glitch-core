@@ -102,9 +102,23 @@ impl From<Ride> for Kit {
 pub fn draw(
     canvas: &mut Canvas,
     at: Vec2,
+    body: (&Doze, &Kit),
+    look: Look,
+    drawing: (&Pose, &Mood, &Outfit),
+) {
+    draw_stitched(canvas, at, body, look, drawing, None, |_, _| {});
+}
+
+/// При смене освещения завершаем предыдущий участок уже повёрнутого рисунка.
+/// true — участок, который не темнеет ночью.
+pub fn draw_stitched(
+    canvas: &mut Canvas,
+    at: Vec2,
     (doze, kit): (&Doze, &Kit),
     look: Look,
     (pose, mood, outfit): (&Pose, &Mood, &Outfit),
+    stitch: Option<cat::patch::Stitch<'_>>,
+    mut finish: impl FnMut(&Canvas, bool),
 ) {
     let ride = &kit.ride;
     let first = canvas.list.len();
@@ -123,7 +137,7 @@ pub fn draw(
         }
         ride.draw_shadow(canvas);
     }
-    cat::draw(canvas, look, pose, mood, outfit);
+    let highlights = cat::draw_stitched(canvas, look, pose, mood, outfit, stitch);
     if let Some(reactions) = &reactions {
         reactions.draw_front(canvas, look, pose, (mood.hurt, outfit.respirator));
     }
@@ -139,7 +153,22 @@ pub fn draw(
         draw_feather(canvas, pose);
     }
     canvas.move_to(at);
-    doze.tilt(ride, pose).apply(canvas, first);
+    let tilt = doze.tilt(ride, pose);
+    if highlights.is_empty() {
+        tilt.apply(canvas, first);
+    } else {
+        let mut lit = false;
+        tilt.apply_with(canvas, first, |canvas, i| {
+            let next = highlights.contains(i);
+            if next != lit {
+                finish(canvas, lit);
+                lit = next;
+            }
+        });
+        if lit {
+            finish(canvas, true);
+        }
+    }
     if lies {
         if doze.sleeps && doze.lie >= 1.0 {
             draw_letters(canvas, Vec2::new(-side * 4.0, -2.0), pose, 1.0);

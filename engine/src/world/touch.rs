@@ -4,7 +4,7 @@
 
 use super::{
     giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
-    Taken, Talk, Told, Work, STEP,
+    PickedFlower, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -109,8 +109,8 @@ pub enum Reply {
     Loaded(Cell),
     /// Забрали готовое.
     Collected(Stack),
-    /// Сорвали лепестки цветка света. Новый цветок попал в гербарий, и там их теперь столько.
-    Plucked(Item, Option<usize>),
+    /// Сорвали лепестки цветка света.
+    Plucked(PickedFlower),
     /// Цветок на раздатчике повязали или сняли.
     Tied(bool),
     /// Топка или печка полна.

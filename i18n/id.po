@@ -15749,6 +15749,11 @@ msgstr "%d j"
 msgid "%s за это время — %s."
 msgstr "%s selama kamu pergi — %s."
 
+#. {title} — «Кто стучит?», {tale} — одно-два предложения о том, что уже случилось
+#: scripts/net/net_away.gd
+msgid "{title} {tale} Всё записано в журнале (J)."
+msgstr "{title} {tale} Semuanya tercatat di jurnal (J)."
+
 #: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Ikan di celengan: tadinya %d, sekarang %d."
@@ -15768,6 +15773,10 @@ msgstr "Kucing dan ranselmu aman. Bangun yang baru — dan itu jadi milikmu lagi
 #: scripts/world/chronicle.gd
 msgid "За озером выросла роща «%s»"
 msgstr "Di seberang danau tumbuh hutan “%s”"
+
+#: scripts/net/net_away.gd
+msgid "За озером растёт роща «%s»."
+msgstr "Di seberang danau tumbuh hutan “%s”."
 
 #: scripts/net/net_away.gd
 msgid "Заходили: %s."
@@ -15810,6 +15819,11 @@ msgstr "Bangunan-bangunan baru"
 msgid "Новых имён за озером: %d"
 msgstr "Nama baru di seberang danau: %d"
 
+#. новичку в сетевой игре: сколько писем из семи друзья уже собрали по кусочкам
+#: scripts/net/net_away.gd
+msgid "Писем Первой семёрки сложено: %d из %d."
+msgstr "Surat Tujuh Pertama yang lengkap: %d dari %d."
+
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
@@ -15838,6 +15852,10 @@ msgstr "Surat lengkap: %d"
 #: scripts/world/chronicle.gd
 msgid "Сложено: %s"
 msgstr "Lengkap: %s"
+
+#: scripts/net/net_away.gd
+msgid "Снизу стучали, и твои друзья ответили."
+msgstr "Ada yang mengetuk dari bawah, dan teman-temanmu menjawab."
 
 #: scripts/net/net_away.gd
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
@@ -28286,10 +28304,6 @@ msgstr "Kebunmu menghasilkan sendiri dan sudah ikut bazar! Tetangga dan poin ada
 #: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Kebunmu menghasilkan sendiri! Bertanding dengan tetangga (J → “Kebun” → “Ikut bazar”)."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "Ada tantangan untukmu di bazar! Jawab lewat jurnal kebun sebelum fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."

@@ -26,7 +26,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{Item, ItemSet, Section},
     craft::{Book, Line},
-    world::{Chest, Command, GameWorld, Notice, Slot, STEP},
+    world::{Chest, Command, GameWorld, Notice, Reply, Slot, STEP},
     worldgen::Cell,
 };
 
@@ -647,7 +647,14 @@ impl Scene {
         let fresh = known.seen.iter().filter(|&item| !seen.contains(item));
         let fresh: Vec<Item> = fresh.collect();
         // Шкатулка тут же открывается и говорит сама.
-        let new = fresh.iter().filter(|&&item| item != Item::BLACK_BOX);
+        let new = fresh.iter().filter(|&&item| {
+            // LightBud.interact сообщает о первой находке прямо во время сбора.
+            // Новые рецепты всё равно нужны.
+            let reported = matches!(world.reply, Some(Reply::Plucked(flower))
+                if (item == flower.item && flower.found.is_some())
+                || (item == Item::FIREWORK && flower.first_rocket));
+            item != Item::BLACK_BOX && !reported
+        });
         let new = new.flat_map(|&item| {
             let lesson = self.wing_lesson(item);
             lesson.unwrap_or_else(|| vec![catalog.first_line(item)])

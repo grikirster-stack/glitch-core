@@ -12212,15 +12212,16 @@ var net_uid: int = 0
 var net_stats: Dictionary = {"deaths": 0}
 
 
-## Терминал прочитан (хост): всем — кто прочёл и где. Глава или письмо, чертёж и подарок —
-## один раз на команду: терминал ушёл из World.terminals, второй его уже не найдёт.
+## Терминал прочитан (хост): остальным — кто прочёл и где. Глава или письмо, чертёж и подарок —
+## один раз на команду: терминал ушёл из World.terminals, второй его уже не найдёт. Сам читатель свою
+## строку уже видел («Терминал «…»: …»): вторая, о нём же в третьем лице, вытесняла из ленты историю.
 ## Сам чертёж клиенту ещё не уходит (маска в global ждёт очереди PROTO, #182).
 func _net_terminal_read(chapter: int, said: int, blueprint_id: int) -> void:
 	if not Net.is_host():
 		return
 	var place: String = Lore.terminal_place(chapter)
 	var what: String = Tr.pack("терминал «%s»", [place]) if place != "" else Tr.word("терминал")
-	NetCoop.team_notify(Tr.pack("%s: %s прочитан — %s.", [nick, what, _terminal_got(said, blueprint_id)]),
+	NetCoop.tell_others(self, Tr.pack("%s: %s прочитан — %s.", [nick, what, _terminal_got(said, blueprint_id)]),
 			Color(0.4, 0.95, 0.6))
 
 

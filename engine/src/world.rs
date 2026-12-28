@@ -104,7 +104,7 @@ pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
 pub use farm::{
-    flower::{herbarium, petal, Bud, FlowerLamp, COLORS, RAINBOW},
+    flower::{herbarium, petal, Bud, FlowerLamp, PickedFlower, COLORS, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use finds::{FindLine, FindTone};

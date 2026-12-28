@@ -6,6 +6,7 @@ extends ScenarioBase
 ##  * доска хозяйства зовёт разделом «После налёта», карточка «Сейчас» — раз в день, не больше трёх;
 ##    починили — молчат, новая вмятина считается заново;
 ##  * горелка, коллектор, пресс и грядка сами говорят, чем их чинить, — на ПК и на телефоне;
+##  * над помятой висит облачко «камень и молоток» — вместо своей таблички, а клавиша «E» над ним;
 ##  * другу по сети имя приходит с итогом и остаётся, когда постройку уже убрали;
 ##  * запись прогона (PlaytestLog) помнит, что помято и чинил ли это игрок;
 ##  * строки влезают в плашку ПК у построек всех видов на шести языках.
@@ -36,6 +37,7 @@ func run() -> void:
 	_board()
 	_card()
 	_plates()
+	await _cloud()
 	_friend()
 	await _record()
 	_fits()
@@ -143,6 +145,43 @@ func _plates() -> void:
 				and phone.ends_with(HUD.HINT_DENTED) and armed == HUD.HINT_REPAIR and not healthy.contains("Помято"),
 				"«%s» · «%s» · «%s» · «%s»" % [line, phone, armed, healthy])
 		remove_machine(_home)
+	_chest = put_machine("Chest", _home, 0)
+
+
+## Облачко видно издали, без слов и без карточки: его рисует сама постройка, пока её не починят.
+func _cloud() -> void:
+	_chest.raid_stop()
+	await wait(MachineBase.PLATES_EVERY + 0.2)
+	var hung: bool = _chest._plate_shown and _chest._plate_mends
+	stand_at_cell(_home + Vector2i.LEFT)
+	aim(_chest.global_position)
+	_hud._hint_for(player.global_position)
+	ok("помятый сундук — под облачком, клавиша «E» над ним", hung and _chest.plate_now() == MachineBase.MEND_PLATE
+			and _hud._hint_lift == _chest.mend_lift() and _chest.mend_lift() >= 22.0,
+			"%s, клавиша выше на %.0f" % [str(hung), _hud._hint_lift])
+	_chest.raid_restart()
+	await wait(MachineBase.PLATES_EVERY + 0.2)
+	_hud._hint_for(player.global_position)
+	ok("починили — облачка нет, клавиша на месте", not _chest._plate_shown and not _chest.plate_now().has_area()
+			and _hud._hint_lift == 0.0, "клавиша выше на %.0f" % _hud._hint_lift)
+	remove_machine(_home)
+	var box: OrderBox = put_machine("OrderBox", _home, 0) as OrderBox
+	box.want_id[0] = IDs.I.COAL
+	box.want_n[0] = 30
+	var count: Rect2 = box.plate_now()
+	box.raid_stop()
+	await wait(MachineBase.PLATES_EVERY + 0.2)
+	ok("помятый ящик заказа — облачко вместо счёта", count.has_area() and box._plate_mends
+			and box.plate_now() == MachineBase.MEND_PLATE, "%s → %s" % [str(count), str(box.plate_now())])
+	box.raid_restart()
+	await wait(MachineBase.PLATES_EVERY + 0.2)
+	ok("починили — счёт снова на месте", box._plate_shown and not box._plate_mends and box.plate_now() == count, str(box.plate_now()))
+	remove_machine(_home)
+	var icon: MachineBase = MachineBase.create("Chest")
+	icon.set_meta("icon", true)
+	icon.raid_stopped = true
+	ok("на значке в рюкзаке облачка нет", not icon.plate_now().has_area())
+	icon.free()
 	_chest = put_machine("Chest", _home, 0)
 
 

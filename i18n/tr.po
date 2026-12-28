@@ -15766,6 +15766,11 @@ msgstr "%d sa"
 msgid "%s за это время — %s."
 msgstr "Sen yokken %s — %s."
 
+#. {title} — «Кто стучит?», {tale} — одно-два предложения о том, что уже случилось
+#: scripts/net/net_away.gd
+msgid "{title} {tale} Всё записано в журнале (J)."
+msgstr "{title} {tale} Hepsi defterde yazılı (J)."
+
 #: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Kumbaralardaki balık: %d idi, şimdi %d."
@@ -15785,6 +15790,10 @@ msgstr "Kahramanın ve çantan yerinde. Yeni bir şey kurarsan yine senin olur."
 #: scripts/world/chronicle.gd
 msgid "За озером выросла роща «%s»"
 msgstr "Gölün öbür yanında “%s” korusu büyüdü"
+
+#: scripts/net/net_away.gd
+msgid "За озером растёт роща «%s»."
+msgstr "Gölün öbür yanında “%s” korusu büyüyor."
 
 #: scripts/net/net_away.gd
 msgid "Заходили: %s."
@@ -15827,6 +15836,11 @@ msgstr "Yeni yapılar"
 msgid "Новых имён за озером: %d"
 msgstr "Gölün öbür yanında yeni ad: %d"
 
+#. новичку в сетевой игре: сколько писем из семи друзья уже собрали по кусочкам
+#: scripts/net/net_away.gd
+msgid "Писем Первой семёрки сложено: %d из %d."
+msgstr "İlk Yedi'nin tamamlanan mektupları: %d / %d."
+
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
@@ -15855,6 +15869,10 @@ msgstr "Tamamlanan mektup: %d"
 #: scripts/world/chronicle.gd
 msgid "Сложено: %s"
 msgstr "Tamamlandı: %s"
+
+#: scripts/net/net_away.gd
+msgid "Снизу стучали, и твои друзья ответили."
+msgstr "Aşağıdan biri tıkladı, arkadaşların da cevap verdi."
 
 #: scripts/net/net_away.gd
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
@@ -28309,10 +28327,6 @@ msgstr "Çiftliğin kendi kendine kazanıyor ve panayıra katıldı! Komşular v
 #: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Çiftliğin kendi kendine kazanıyor! Komşularınla yarış (J → “Çiftlik” → “Panayıra katıl”)."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "Panayırda sana meydan okundu! Şafaktan önce çiftlik defterinden yanıt ver."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
