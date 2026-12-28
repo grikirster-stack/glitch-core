@@ -368,7 +368,10 @@ impl Scene {
             _ => party.adrift + 1,
         };
         match visit.status() {
-            Status::Over(end @ (End::Closed | End::Refused(Refusal::Build | Refusal::Full))) => {
+            Status::Over(
+                end
+                @ (End::Closed | End::Refused(Refusal::Build | Refusal::Full | Refusal::Barred)),
+            ) => {
                 party.over = Some(end);
             }
             Status::Over(_) if party.adrift < PATIENCE => visit.again(self.world.guest()),

@@ -34,6 +34,7 @@ pub const HELP: &str = "\
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
 
+Закрыть игроку вход: его метку из записей жалоб — в moderation/bans.json в папке миров (constellation.py ban).
 Остановить с сохранением: Ctrl+C, systemctl stop или свежий файл server_stop в папке миров.";
 
 #[derive(Clone, Debug, PartialEq)]

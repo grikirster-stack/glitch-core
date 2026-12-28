@@ -5,7 +5,9 @@ use mur_glitch_core::{
     world::{GameWorld, Player, Purse},
 };
 use mur_glitch_net::{Host, Udp};
-use mur_server::{moderation, signals, Flags, Hall, Moderation, News, Pulse, Sight, Vault, HELP};
+use mur_server::{
+    moderation, signals, Bans, Flags, Hall, Moderation, News, Pulse, Sight, Vault, HELP,
+};
 use std::{
     hash::{BuildHasher, RandomState},
     path::{Path, PathBuf},
@@ -26,6 +28,8 @@ const NAP: Duration = Duration::from_millis(50);
 const LATE: Duration = Duration::from_millis(250);
 /// Столько игроки читают, что сервер выключают.
 const NOTICE: Duration = Duration::from_secs(3);
+/// Так часто смотрим, не закрыл ли владелец кому-нибудь вход.
+const BANS: Duration = Duration::from_secs(5);
 const STOP: &str = "server_stop";
 
 fn unix(time: SystemTime) -> i64 {
@@ -167,6 +171,16 @@ fn run(args: Vec<String>) -> Result<(), String> {
         );
         watch = Some(opened);
     }
+    // Запрет входа — решение владельца, и чат тут ни при чём: он действует в любом мире.
+    let mut bans =
+        Bans::open(&flags.folder).map_err(|error| format!("список запретов входа: {error}"))?;
+    bans.reload(unix(started));
+    hall.bar(bans.door());
+    println!(
+        "СЕРВЕР: запреты входа — {} (действует {})",
+        bans.path().display(),
+        bans.len()
+    );
     signals::watch();
     let stop = flags.folder.join(STOP);
     println!("СЕРВЕР: мир — {}", vault.path().display());
@@ -183,6 +197,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         &mut hall,
         &mut vault,
         watch.as_mut(),
+        &mut bans,
         room,
         &stop,
         started,
@@ -206,6 +221,7 @@ fn live(
     hall: &mut Hall,
     vault: &mut Vault,
     mut watch: Option<&mut Moderation>,
+    bans: &mut Bans,
     room: usize,
     stop: &Path,
     started: SystemTime,
@@ -215,6 +231,7 @@ fn live(
     let mut last = Instant::now();
     let mut due = Instant::now();
     let mut leaves: Option<Instant> = None;
+    let mut checked = Instant::now();
     let mut ticks: u32 = 0;
     loop {
         let began = Instant::now();
@@ -270,6 +287,16 @@ fn live(
                 .into_iter()
                 .for_each(|crossing| hall.cross(crossing));
             deeds.said.iter().for_each(|line| println!("{line}"));
+        }
+        if checked.elapsed() >= BANS {
+            checked = Instant::now();
+            if bans.reload(now) {
+                println!("СЕРВЕР: запретов входа теперь {}", bans.len());
+                for (uid, nick) in hall.bar(bans.door()) {
+                    let tag = bans.tag(uid);
+                    println!("МОДЕРАЦИЯ: вход закрыт владельцем сервера — игрок {nick} (метка {tag}) отключён");
+                }
+            }
         }
         if hall.is_asleep() {
             pulse.rest(hall.traffic().sent);

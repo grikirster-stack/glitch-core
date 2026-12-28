@@ -183,6 +183,10 @@ pub struct Host {
     repairs: u32,
     /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
     reports: Vec<(i64, Report)>,
+    /// Кого владелец сервера не пускает, по номеру профиля. Решает человек, а не игра.
+    barred: Box<dyn Fn(i64) -> bool + Send>,
+    /// Встречи, которым вход закрыли: пакет «нельзя» мог потеряться, и на их стук отвечаем тем же.
+    shut: VecDeque<u32>,
 }
 
 impl Host {
@@ -215,6 +219,8 @@ impl Host {
             astray: Vec::new(),
             repairs: 0,
             reports: Vec::new(),
+            barred: Box::new(|_| false),
+            shut: VecDeque::new(),
         }
     }
 
@@ -258,6 +264,26 @@ impl Host {
     /// Жалобы, пришедшие с прошлого раза: номер профиля того, кто жалуется, и сама жалоба.
     pub fn take_reports(&mut self) -> Vec<(i64, Report)> {
         core::mem::take(&mut self.reports)
+    }
+
+    /// Владелец сервера решил, кому вход закрыт. Кто из них уже играет, того отключаем сразу, и он узнаёт
+    /// почему. В ответе — их номера профилей и ники.
+    pub fn bar(&mut self, barred: impl Fn(i64) -> bool + Send + 'static) -> Vec<(i64, String)> {
+        self.barred = Box::new(barred);
+        let mut gone = Vec::new();
+        let mut i = 0;
+        while i < self.friends.len() {
+            let friend = &self.friends[i];
+            if !self.is_public || friend.uid == 0 || !(self.barred)(friend.uid) {
+                i += 1;
+                continue;
+            }
+            let (session, at) = (friend.session, friend.at);
+            gone.push((friend.uid, friend.nick.clone()));
+            self.shut_out(session, at);
+            self.dismiss(i);
+        }
+        gone
     }
 
     /// Событие сервера в ближайший ход: решение модератора, слова одному котику. Пока все спят, ходов нет.
@@ -404,7 +430,10 @@ impl Host {
                 } => {
                     let Some(i) = known(session) else {
                         if is_trusted {
-                            let why = Refusal::Gone;
+                            let why = match self.shut.contains(&session) {
+                                true => Refusal::Barred,
+                                false => Refusal::Gone,
+                            };
                             self.post.send(from, &Packet::No { session, why });
                         }
                         continue;
@@ -482,6 +511,7 @@ impl Host {
             Some(_) => Refusal::Same,
             // Нулевой номер у хозяина мира.
             None if uid == 0 || self.is_public && uid < 0 => Refusal::Gone,
+            None if self.is_public && (self.barred)(uid) => Refusal::Barred,
             // Пока он представлялся, место занял другой.
             None if self.seated() >= self.room => Refusal::Full,
             None => {
@@ -497,7 +527,22 @@ impl Host {
             }
         };
         let Friend { session, at, .. } = self.friends.remove(i);
+        match why {
+            Refusal::Barred => self.shut_out(session, at),
+            why => self.post.send(at, &Packet::No { session, why }),
+        }
+    }
+
+    /// Сказать, что вход закрыт, и запомнить эту встречу.
+    fn shut_out(&mut self, session: u32, at: SocketAddr) {
+        /// Столько последних встреч помним.
+        const SHUT: usize = 64;
+        let why = Refusal::Barred;
         self.post.send(at, &Packet::No { session, why });
+        if self.shut.len() >= SHUT {
+            self.shut.pop_front();
+        }
+        self.shut.push_back(session);
     }
 
     /// Друг вышел или пропал.
