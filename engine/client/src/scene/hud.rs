@@ -387,6 +387,16 @@ impl Scene {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let status = words::status(&self.world, building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
+        if self.by_touch()
+            && target.is_some_and(|t| t.deed == Deed::Launch)
+            && self.world.rainbow.hold.is_none()
+            && self.world.rainbow.next_arc().is_none()
+        {
+            return Some(vec![
+                self.lang.text("Радужное ядро: горят все дуги").into(),
+                self.lang.text("Держи палец на ядре 3 с").into(),
+            ]);
+        }
         let deed = deed.map(|deed| format!("E - {deed}"));
         // Пока её чинят, забирать и крутить незачем: палец на плашке держит E.
         let mends = target.is_some_and(|target| target.deed == Deed::Repair);

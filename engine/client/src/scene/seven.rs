@@ -1,0 +1,183 @@
+//! Та же перекличка на каждом экране: огоньки, облачко над ядром и подсказка для устройства.
+#[cfg(test)]
+mod tests;
+
+use super::{folk::Bubble, Scene};
+use crate::tr::Lang;
+use mur_glitch_core::{
+    canvas::{Canvas, Rect},
+    echo::song::SYLLABLES,
+    hero,
+    world::Speech,
+};
+
+const ONE: &str = "Держи E у Радужного ядра — отзовётся «{name}»!";
+const MANY: &str = "Держи E у Радужного ядра — новых голосов будет {n}!";
+const SONG: &str = "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!";
+const FINGER_ONE: &str = "Держи палец на ядре — отзовётся «{name}»!";
+const FINGER_MANY: &str = "Держи палец на ядре — новых голосов будет {n}!";
+const FINGER_SONG: &str = "Семь голосов! Держи палец на ядре и слушай.";
+
+/// Единственная вставка в целом предложении. Позывной может быть словом каталога, ник — никогда.
+fn field<'a>(line: &'a str, key: &str, token: &str) -> Option<&'a str> {
+    let (before, after) = key.split_once(token)?;
+    line.strip_prefix(before)?.strip_suffix(after)
+}
+
+fn song(lang: Lang, name: &str) -> Option<String> {
+    let mut notes = Vec::new();
+    for part in name.split('-') {
+        let syllable = SYLLABLES
+            .iter()
+            .find(|syllable| syllable.to_lowercase() == part.to_lowercase())?;
+        let word = lang.text(syllable);
+        notes.push(if notes.is_empty() {
+            word.to_owned()
+        } else {
+            lang.lower_first(word)
+        });
+    }
+    Some(notes.join("-"))
+}
+
+impl Scene {
+    pub(super) fn draw_seven(&self, sketch: &mut Canvas, shine: &mut Canvas, frame: Rect) {
+        let world = &self.world;
+        let Some(show) = &world.rainbow.concert else {
+            return;
+        };
+        let heads = world.cats().enumerate().map(|(i, hero)| {
+            let over = if i == world.seated() { 16. } else { 26. };
+            hero.position.offset(0., -hero::SIZE.y() * 0.5 - over)
+        });
+        show.draw(sketch, shine, self.less_glitch, heads);
+        if let Some((words, at, age, left)) = show.speech() {
+            let speech = Speech {
+                text: self.seven_bubble(words),
+                age,
+                left,
+            };
+            let width = if show.is_solo_voice() { 24 } else { 12 };
+            let bubble = Bubble::new(&speech, width, 0);
+            sketch.aside(at, |sketch| bubble.draw(sketch, at, frame));
+        }
+    }
+
+    /// Сначала надпись и клавиша, потом позывной: позывной не может превратиться в кнопку стика.
+    pub(super) fn seven_advice(&self, line: &str) -> String {
+        let (way, detail) = line
+            .rsplit_once(" · ")
+            .map_or((None, line), |(a, b)| (Some(a), b));
+        let lang = self.lang;
+        let button = |key, touch| {
+            if self.by_touch() {
+                lang.text(touch).to_owned()
+            } else {
+                self.labels().line_in(lang, key, lang.text(key))
+            }
+        };
+        let mut hint = if let Some(name) = field(detail, ONE, "{name}") {
+            button(ONE, FINGER_ONE).replace("{name}", lang.text(name))
+        } else if let Some(n) = field(detail, MANY, "{n}") {
+            button(MANY, FINGER_MANY).replace("{n}", n)
+        } else if detail == SONG {
+            button(SONG, FINGER_SONG)
+        } else {
+            return self.tell(line);
+        };
+        if let Some(way) = way {
+            hint = format!("{} · {hint}", self.tell(way));
+        }
+        hint
+    }
+
+    fn seven_bubble(&self, line: &str) -> String {
+        let lang = self.lang;
+        if lang == Lang::default() {
+            return line.into();
+        }
+        if let Some(name) = field(line, "Я — {name}!", "{name}") {
+            return lang.fill("Я — {name}!", &[("name", lang.text(name))]);
+        }
+        if let Some(name) = line
+            .strip_prefix('…')
+            .and_then(|name| name.strip_suffix('…'))
+        {
+            return format!("…{}…", lang.text(name));
+        }
+        if let Some(who) = field(line, "Мур, {who}!", "{who}") {
+            let fallback;
+            let who = if who == "это ты" && !self.named_eighth() {
+                fallback = lang.lower_first(lang.text("Это ты"));
+                &fallback
+            } else {
+                who
+            };
+            return lang.fill("Мур, {who}!", &[("who", who)]);
+        }
+        for end in ['!', '…'] {
+            if let Some(sung) = line.strip_suffix(end).and_then(|name| song(lang, name)) {
+                return format!("{sung}{end}");
+            }
+        }
+        lang.text(line).into()
+    }
+
+    fn named_eighth(&self) -> bool {
+        (0..self.world.players())
+            .map(|i| self.world.nick_of(i))
+            .any(|nick| !nick.is_empty() && nick != mur_glitch_core::profile::DEFAULT_NICK)
+    }
+
+    /// Только строки этой главы. Они не содержат клавиш: даже ник «E» должен остаться «E» на геймпаде.
+    pub(super) fn seven_news(&self, line: &str) -> Option<String> {
+        let lang = self.lang;
+        // Линза уже показывает звёзды, но разговор и полёт — следующая глава. Мир хранит исходную
+        // реплику и услышанную песню; экран пока приглашает только к доступному действию.
+        if line == "Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков."
+        {
+            return Some(
+                lang.text("Ночью посмотри в телескоп: там горят наши огоньки.")
+                    .into(),
+            );
+        }
+        if field(line, "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети.", "{name}").is_some() {
+            return Some(lang.text("Ночью посмотри в телескоп: в середине круга засиял новый мир.").into());
+        }
+        const EIGHTH: &str = "«А кто восьмой?» — спрашивает семёрка. {who}!";
+        if let Some(who) = field(line, EIGHTH, "{who}") {
+            let who = if who == "Это ты" && !self.named_eighth() {
+                lang.text("Это ты")
+            } else {
+                who
+            };
+            return Some(lang.fill(EIGHTH, &[("who", who)]));
+        }
+        if lang == Lang::default() {
+            return None;
+        }
+        if let Some(n) = field(
+            line,
+            "На перекличке {n} из 7! Кто молчит, видно в журнале: его письмо ещё не сложено.",
+            "{n}",
+        ) {
+            return Some(lang.fill(
+                "На перекличке {n} из 7! Кто молчит, видно в журнале: его письмо ещё не сложено.",
+                &[("n", n)],
+            ));
+        }
+        let key = "«{name}!» Котёнок запел первым, сам! Это имя твоей рощи.";
+        if let Some(name) = field(line, key, "{name}") {
+            return Some(lang.fill(key, &[("name", &song(lang, name)?)]));
+        }
+        if line == "Зелёнчик: Бип! Я понял, что передать: «Я здесь, отзовись!»"
+        {
+            return Some(format!(
+                "{}: {}",
+                lang.text("Зелёнчик"),
+                lang.text("Бип! Я понял, что передать: «Я здесь, отзовись!»")
+            ));
+        }
+        None
+    }
+}

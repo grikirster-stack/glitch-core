@@ -786,6 +786,7 @@ impl Scene {
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
+        self.draw_seven(&mut sketch, &mut shine, frame);
         self.draw_letters(&mut sketch, frame);
         if self.editor_camera().is_none() {
             self.draw_links(&mut sketch);

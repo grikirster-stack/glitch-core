@@ -6,7 +6,7 @@ mod cargo;
 pub(super) mod flight;
 mod shop;
 pub(super) mod siege;
-mod sights;
+pub(super) mod sights;
 pub(super) mod words;
 
 pub use flight::{Hitch, FLIGHT};

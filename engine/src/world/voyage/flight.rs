@@ -64,12 +64,11 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 19] = [
+const LUGGAGE: [&str; 18] = [
     "fish_run",
     "handmade",
     "blueprints",
     "objective_stage",
-    "signal_heard",
     "stats_mined",
     "stats_ore",
     "nights_survived",
@@ -381,6 +380,7 @@ impl GameWorld {
             ..self.team
         };
         (self.rainbow.sent, self.rainbow.sends) = (old.rainbow.sent, old.rainbow.sends);
+        self.rainbow.heard = old.rainbow.heard;
         self.rainbow.look = old.rainbow.look;
         self.echo.follow(&mut old.echo, self.blooms > 0);
 

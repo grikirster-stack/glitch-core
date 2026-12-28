@@ -231,6 +231,17 @@ impl GameWorld {
         (song.color != 0 && self.has_saga()).then_some(song)
     }
 
+    /// Голос у ядра — островок этого цвета на горизонте подмигивает каждому котику.
+    pub(super) fn flash_island(&mut self, mask: u8) {
+        let Some(shape) = self.far_grove().and_then(|song| song.shape_of(mask)) else {
+            return;
+        };
+        for singer in self.singers_mut() {
+            singer.chant.shape = shape;
+            singer.chant.echo = 1.0;
+        }
+    }
+
     /// Лапа проснулась и тянется из озера.
     pub(super) fn has_paw(&self) -> bool {
         self.echo.song.awake && self.echo.shore.is_some() && self.has_saga()
@@ -848,7 +859,8 @@ impl GameWorld {
         let is_quiet = self.singer.chant.is_silent() && self.singer.piano.is_none();
         let is_near = self.hero.position.distance_to(paw) < HEARD;
         let is_heard = is_quiet && is_near && !self.knock.is_ringing();
-        self.singer.is_loud = is_heard && self.singer.glint.sings();
+        self.singer.is_loud =
+            is_heard && self.rainbow.concert.is_none() && self.singer.glint.sings();
         if self.singer.is_loud {
             let at = paw.offset(self.singer.glint.spot.x(), 0.0);
             self.overhear(at, Sound::BirdSplash, -14.0, 1.3);

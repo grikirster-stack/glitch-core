@@ -501,7 +501,7 @@ fn a_finger_on_the_core_holds_the_key() {
     assert!(scene.has_key(Key::Take));
     scene.world.rainbow.arcs = (1 << ARCS.len()) - 1;
     assert!(!scene.has_key(Key::Take), "готовое ядро кнопка не снимет");
-    assert!(plate(&scene).contains("E - держать"));
+    assert!(plate(&scene).contains("Держи палец на ядре 3 с"));
     let at = over(&scene, cell);
     scene.put_finger(1, at);
     live(&mut scene, 2.9);
