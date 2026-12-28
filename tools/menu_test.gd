@@ -779,6 +779,8 @@ class Runner extends Node:
 				lang_menu.show_workshop()     # строки слотов и главы пишет показ экрана
 				lang_menu.show_campaign()
 				lang_menu.show_host_form()
+				for system in UpdateCheck.FILE_ENDS:
+					lang_menu.show_update_steps(system)   # собирается по нажатию «Обновить до X»
 				lang_menu.show_screen("main")
 				var left: PackedStringArray = PackedStringArray()
 				_russian_left(lang_menu, left)
@@ -972,14 +974,15 @@ class Runner extends Node:
 			],
 		})
 		var got: Dictionary = UpdateCheck.parse_release(body)
-		_ok("релиз с тремя ассетами: тег, страница, APK",
-				got == {"tag": "0.6.5", "html_url": html, "apk_url": apk}, str(got))
+		var files: Dictionary = {"Android": apk, "Linux": linux_url, "Windows": win_url}
+		_ok("релиз с тремя ассетами: тег, страница и файл для каждой системы",
+				got == {"tag": "0.6.5", "html_url": html, "files": files}, str(got))
 		var no_apk: Dictionary = UpdateCheck.parse_release(JSON.stringify({
 			"tag_name": "v0.6.5", "html_url": html, "draft": false, "prerelease": false,
 			"assets": [{"name": "notes.txt", "browser_download_url": linux_url}],
 		}))
-		_ok("без APK ссылка на пакет пустая, страница остаётся",
-				no_apk == {"tag": "0.6.5", "html_url": html, "apk_url": ""}, str(no_apk))
+		_ok("в релизе одни заметки: файлов игры нет, страница остаётся",
+				no_apk == {"tag": "0.6.5", "html_url": html, "files": {}}, str(no_apk))
 		var rejected: bool = true
 		var cases: Array = [
 			{"tag_name": "v0.6.5", "html_url": html, "draft": true, "prerelease": false, "assets": []},
@@ -1004,7 +1007,7 @@ class Runner extends Node:
 			"assets": [{"name": "glitch-core-v0.6.5-android.apk",
 					"browser_download_url": "https://evil.example/glitch-core.apk"}],
 		}))
-		_ok("APK с чужого хоста не берём", apk_alien.get("apk_url", "x") == "", str(apk_alien))
+		_ok("APK с чужого хоста не берём", apk_alien.get("files", {"x": "x"}) == {}, str(apk_alien))
 		_ok("версия: равно и старше — не новее, 0.6.10 новее 0.6.9, «dev» — нет",
 				not UpdateCheck.is_newer("0.6.5", "0.6.5")
 				and not UpdateCheck.is_newer("0.6.5", "0.6.4")
@@ -1027,8 +1030,8 @@ class Runner extends Node:
 		var before: String = String(menu.version_label.text)
 		_ok("без обновления кнопки «Обновить» нет", menu.update_button != null and not menu.update_button.visible
 				and before.contains(Profile.build_version()))
-		menu._apply_update({"tag": "0.6.5", "html_url": html, "apk_url": apk})
-		var want_url: String = apk if OS.get_name() == "Android" else html
+		menu._apply_update({"tag": "0.6.5", "html_url": html, "files": files})
+		var want_url: String = String(files.get(OS.get_name(), html))
 		_ok("найденное обновление: кнопка «Обновить до 0.6.5» высотой под палец, ссылка сохранена",
 				String(menu.version_label.text) == "версия %s · вышла 0.6.5" % Profile.build_version()
 				and menu._update_targets == PackedStringArray([want_url]) and menu.update_tag == "0.6.5"
@@ -1042,10 +1045,11 @@ class Runner extends Node:
 		var newer_html: String = "https://github.com/grikirster-stack/glitch-core/releases/tag/v0.6.7"
 		var newer: String = JSON.stringify({"tag_name": "v0.6.7", "html_url": newer_html, "assets": []})
 		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), newer.to_utf8_buffer())
-		_ok("перед скачиванием нашлась версия свежее — открываем её",
+		_ok("перед скачиванием нашлась версия свежее — открываем её; файлов в релизе нет — ведём на его страницу",
 				menu.update_tag == "0.6.7" and menu.update_opened == newer_html
-				and String(menu.update_button.text) == "Обновить до 0.6.7" and not menu.update_button.disabled,
-				"%s → %s" % [menu.update_tag, menu.update_opened])
+				and String(menu.update_button.text) == "Обновить до 0.6.7" and not menu.update_button.disabled
+				and menu.current_screen == "main" and not menu.screens.has("update"),
+				"%s → %s, экран %s" % [menu.update_tag, menu.update_opened, menu.current_screen])
 		# Ответ — версия старее показанной или сети нет: остаётся та, о которой знаем.
 		menu.update_opened = ""
 		var older: String = JSON.stringify({"tag_name": "v0.6.6",
@@ -1056,6 +1060,7 @@ class Runner extends Node:
 		menu._on_recheck_completed(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
 		_ok("ответ старее или сети нет — открываем ту версию, о которой знаем",
 				kept and menu.update_tag == "0.6.7" and menu.update_opened == newer_html)
+		_check_update_steps(menu, files)
 		# Проверка идёт и с окном (godot --path . -- --test), но браузер и магазин не трогает.
 		_ok("в проверке «Обновить» ссылку только запоминает: наружу не открыто ничего",
 				TestEnv.active() and not menu.links_outside() and menu.links_opened == 0, "открыто %d" % menu.links_opened)
@@ -1063,6 +1068,56 @@ class Runner extends Node:
 		_check_store_update(body)
 		_check_channel_worlds()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+
+	## Файл игры качается в браузере, а открыть его надо самому: после «Обновить» меню показывает, что
+	## делать, по шагам — на каждой системе свои.
+	func _check_update_steps(menu, files: Dictionary) -> void:
+		var wants: Dictionary = {
+			"Windows": [3, "«Извлечь все»", "запусти glitch-core.exe"],
+			"Linux": [3, "Распакуй", "запусти glitch-core.x86_64"],
+			"Android": [2, "Открой скачанный файл", "«Обновить»"],
+		}
+		for system in wants:
+			var link: String = String(files[system])
+			menu._update_targets = PackedStringArray([link])
+			menu.show_screen("main")
+			menu.update_button.pressed.emit()
+			var page: Control = menu.screens.get("update")
+			_ok("«Обновить» на %s: открыт файл своей системы, меню — на экране «Новая версия»" % system,
+					menu.update_opened == link and menu.current_screen == "update" and page != null and page.visible,
+					"%s, экран %s" % [menu.update_opened, menu.current_screen])
+			if page == null:
+				continue
+			var said: PackedStringArray = PackedStringArray()
+			for l in page.find_children("*", "Label", true, false):
+				(l as Label).size.x = (l as Label).custom_minimum_size.x   # высота строк — уже с переносами
+				said.append(String((l as Label).text))
+			var steps: PackedStringArray = PackedStringArray()
+			for text in said:
+				if text.length() > 2 and text.substr(1, 2) == ". ":
+					steps.append(text)
+			var told: String = "\n".join(steps)
+			_ok("…%s: версия в заголовке, шаги по порядку, миры и котик останутся; помещается в 720" % system,
+					said.size() > 0 and said[0] == "Новая версия %s" % menu.update_tag and steps.size() == int(wants[system][0])
+					and told.contains(String(wants[system][1])) and told.contains(String(wants[system][2]))
+					and told.contains("Твои миры и котик останутся") and page.get_combined_minimum_size().y <= 700.0,
+					"%.0f px: %s" % [page.get_combined_minimum_size().y, told])
+			var names: PackedStringArray = PackedStringArray()
+			for b in page.find_children("*", "Button", true, false):
+				names.append(String((b as Button).text))
+			# Пока старая игра открыта, её папку не удалить: на ПК рядом «Выход». Телефон ставит поверх.
+			_ok("…%s: «Назад», «Скачать ещё раз»%s" % [system, "" if system == "Android" else " и «Выход»"],
+					names.has("Назад") and names.has("Скачать ещё раз") and names.has("Выход") == (system != "Android"),
+					", ".join(names))
+			menu.update_opened = ""
+			_press(page, "Скачать ещё раз")
+			var fresh: Control = menu.screens.get("update")
+			_ok("…%s: «Скачать ещё раз» открывает тот же файл, страница собрана заново и одна" % system,
+					menu.update_opened == link and fresh != page and fresh.visible and not page.visible)
+			_press(fresh, "Назад")
+			_ok("…%s: «Назад» — на главный экран, кнопка обновления на месте" % system,
+					menu.current_screen == "main" and not fresh.visible and menu.update_button.visible)
 
 
 	## Сборка для магазина (Store, ADR-015, этап В3): про версию спрашивает файл канала, за
@@ -1096,11 +1151,15 @@ class Runner extends Node:
 				and menu.update_source() == UpdateCheck.RELEASES_URL and Store.links().is_empty()
 				and menu.update_found(channel).is_empty() and not menu.update_found(release_body).is_empty())
 		var release: Dictionary = menu.update_found(release_body)
-		_ok("сборка с GitHub: Android выбирает APK, ПК — страницу релиза; без APK и Android ведёт на страницу",
-				menu.update_targets(release, true) == PackedStringArray([release["apk_url"]])
-				and menu.update_targets(release, false) == PackedStringArray([release["html_url"]])
-				and menu.update_targets({"html_url": release["html_url"]}, true)
-						== PackedStringArray([release["html_url"]]))
+		var each_own: bool = true
+		for system in UpdateCheck.FILE_ENDS:
+			var link: String = String(menu.update_targets(release, system)[0])
+			each_own = each_own and link.ends_with(String(UpdateCheck.FILE_ENDS[system])) and UpdateCheck.system_of(link) == system
+		_ok("сборка с GitHub: у Android, Windows и Linux — файл своей системы", each_own, str(release))
+		_ok("нет файла или система другая — страница релиза, и файлом игры она не считается",
+				menu.update_targets(release, "macOS") == PackedStringArray([release["html_url"]])
+				and menu.update_targets({"html_url": release["html_url"]}, "Windows") == PackedStringArray([release["html_url"]])
+				and UpdateCheck.system_of(String(release["html_url"])) == "")
 		# Сборки для магазинов.
 		var want: Dictionary = {
 			"getapps": ["mimarket://details?id=com.glitchcore.game", "https://global.app.mi.com/details?id=com.glitchcore.game"],
@@ -1110,8 +1169,8 @@ class Runner extends Node:
 		var linked: bool = Store.IDS.size() == want.size()
 		for store in want:
 			Store.test_id = store
-			if Store.id() != store or Array(menu.update_targets({}, true)) != want[store] \
-					or Array(menu.update_targets({}, false)) != [want[store][1]]:
+			if Store.id() != store or Array(menu.update_targets({}, "Android")) != want[store] \
+					or Array(menu.update_targets({}, "Windows")) != [want[store][1]]:
 				linked = false
 		_ok("у каждого магазина на Android две ссылки, на ПК только веб-страница", linked, str(Store.IDS))
 		Store.test_id = "appstore"
@@ -1122,7 +1181,7 @@ class Runner extends Node:
 		var found: Dictionary = menu.update_found(channel)
 		_ok("сборка для магазина: про версию спрашивает файл канала; ответ релизов GitHub ей не годится",
 				menu.update_source() == UpdateCheck.CHANNEL_URL and menu.update_found(release_body).is_empty()
-				and found == {"tag": "0.70.0", "html_url": want["getapps"][1], "apk_url": ""}, str(found))
+				and found == {"tag": "0.70.0", "html_url": want["getapps"][1], "files": {}}, str(found))
 		var version_key: String = "application/config/version"
 		var saved_version: Variant = ProjectSettings.get_setting(version_key, null)
 		ProjectSettings.set_setting(version_key, "0.70.0")
@@ -1136,13 +1195,14 @@ class Runner extends Node:
 		_ok("GetApps: нет кнопки при той же или старой версии, неответе и чужом формате",
 				not menu.update_button.visible and menu._update_targets.is_empty() and menu.update_tag == "")
 		menu._on_update_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), next.to_utf8_buffer())
-		var expected: PackedStringArray = menu.update_targets(found, OS.get_name() == "Android")
+		var expected: PackedStringArray = menu.update_targets(found, OS.get_name())
 		_ok("GetApps: ответ с новой версией показывает кнопку своего магазина",
 				menu.update_button.visible and String(menu.update_button.text) == "Обновить до 0.71.0"
 				and menu._update_targets == expected, str(menu._update_targets))
 		menu.update_button.pressed.emit()
-		_ok("GetApps: нажатие открывает первый адрес для этой платформы",
-				menu.update_opened == expected[0] and not menu.update_button.disabled, menu.update_opened)
+		_ok("GetApps: нажатие открывает первый адрес для этой платформы; про архив не рассказывает — ставит магазин",
+				menu.update_opened == expected[0] and not menu.update_button.disabled
+				and not menu.screens.has("update"), menu.update_opened)
 		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), release_body.to_utf8_buffer())
 		_ok("нажатие: ответ релизов GitHub ничего не меняет — открыт магазин",
 				menu.update_tag == "0.71.0" and menu.update_opened == expected[0], menu.update_opened)
@@ -1161,8 +1221,8 @@ class Runner extends Node:
 	## Подставляем ответ ОС, чтобы пройти оба пути и не открывать чужих окон.
 	func _check_store_launch(menu, found: Dictionary, links: Array) -> void:
 		var tried: Array[String] = []
-		var android: PackedStringArray = menu.update_targets(found, true)
-		var desktop: PackedStringArray = menu.update_targets(found, false)
+		var android: PackedStringArray = menu.update_targets(found, "Android")
+		var desktop: PackedStringArray = menu.update_targets(found, "Windows")
 		var ok_open: Callable = func(url: String) -> int:
 			tried.append(url)
 			return OK

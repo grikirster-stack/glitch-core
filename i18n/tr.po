@@ -21403,6 +21403,14 @@ msgid "Не готов"
 msgstr "Hazır değil"
 
 #: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого."
+msgstr "Olmuyorsa bir büyüğünü çağır."
+
+#: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого. Вместе удалите и папку старой игры."
+msgstr "Olmuyorsa bir büyüğünü çağır. Eski oyunun klasörünü de birlikte silin."
+
+#: scripts/ui/main_menu.gd
 msgid "Не удалось создать игру: "
 msgstr "Oyun kurulamadı: "
 
@@ -21425,6 +21433,14 @@ msgstr "Tanımadığın biriyle oyundan hiçbir yere gitme ve büyüklerden bir 
 #: scripts/ui/main_menu.gd
 msgid "Нитки: свободно %d из %d"
 msgstr "İplik: boşta %d / %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая версия %s"
+msgstr "Yeni sürüm %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая игра уже качается в браузере. Подожди, пока докачается."
+msgstr "Yeni oyun tarayıcıda iniyor. İnmesi bitene kadar bekle."
 
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
@@ -21485,6 +21501,14 @@ msgstr "Tek can: günün dünyası baştan başlar ve kaydedilmez."
 #: scripts/ui/main_menu.gd
 msgid "Одна жизнь: нет"
 msgstr "Tek can: hayır"
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe."
+msgstr "İndirilen arşivi aç, “Tümünü ayıkla” düğmesine tıkla ve yeni klasörde glitch-core.exe dosyasını çalıştır."
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный файл и нажми «Обновить» или «Установить». Твои миры и котик останутся."
+msgstr "İndirilen dosyayı aç ve “Güncelle” ya da “Yükle” düğmesine dokun. Dünyaların ve kedin kalır."
 
 #: scripts/ui/main_menu.gd
 msgid "Открыть папку записей"
@@ -21617,6 +21641,10 @@ msgid "Размер надписей: %d %%"
 msgstr "Yazı boyutu: %%%d"
 
 #: scripts/ui/main_menu.gd
+msgid "Распакуй скачанный архив и в новой папке запусти glitch-core.x86_64."
+msgstr "İndirilen arşivi ayıkla ve yeni klasörde glitch-core.x86_64 dosyasını çalıştır."
+
+#: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."
 msgstr "Söküldü: bütün iplikler yine boşta."
 
@@ -21689,6 +21717,10 @@ msgid "Сеть: "
 msgstr "Ağ: "
 
 #: scripts/ui/main_menu.gd
+msgid "Скачать ещё раз"
+msgstr "Tekrar indir"
+
+#: scripts/ui/main_menu.gd
 msgid "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер."
 msgstr "Kendi oyununda kaç tatil köyü kiralaması kurulabilir. Kiralamanın tek sahibi olur — ilk devralan balıkları alır. Sunucuda sunucu karar verir."
 
@@ -21739,6 +21771,10 @@ msgstr "Kayıt yok — arkadaşından dünya dosyası alabilirsin"
 #: scripts/ui/main_menu.gd
 msgid "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
 msgstr "Kayıt yok. Oyunda: duraklat — “Kaydet”. Arkadaştan dünya — “Dosya al”."
+
+#: scripts/ui/main_menu.gd
+msgid "Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно."
+msgstr "Eski oyunu kapat ve bir daha açma. Dünyaların ve kedin kalır: ayrı yerde saklanırlar."
 
 #: scripts/ui/main_menu.gd
 msgid "Схема «%s» вышита!"

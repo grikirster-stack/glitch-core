@@ -630,8 +630,8 @@ static func update_source() -> String:
 	return UpdateCheck.CHANNEL_URL if Store.is_store() else UPDATE_URL
 
 
-## Ответ на вопрос о версии → {tag, html_url, apk_url} или {}. В сборке для магазина ссылки
-## ведут в него: html_url — страница игры в браузере, APK с GitHub не предлагается.
+## Ответ на вопрос о версии → {tag, html_url, files} или {}. В сборке для магазина ссылки
+## ведут в него: html_url — страница игры в браузере, файлы с GitHub не предлагаются.
 static func update_found(body: String) -> Dictionary:
 	if not Store.is_store():
 		return UpdateCheck.parse_release(body)
@@ -639,7 +639,7 @@ static func update_found(body: String) -> Dictionary:
 	var links: PackedStringArray = Store.links()
 	if channel.is_empty() or links.size() < 2:
 		return {}
-	return {"tag": String(channel["tag"]), "html_url": links[1], "apk_url": ""}
+	return {"tag": String(channel["tag"]), "html_url": links[1], "files": {}}
 
 
 func _on_update_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -668,15 +668,15 @@ func channel_worlds(body: String) -> bool:
 
 
 ## На Android пробуем сначала приложение магазина; вне Android — только его веб-страницу.
-static func update_targets(found: Dictionary, android: bool) -> PackedStringArray:
+## Сборка с GitHub ведёт прямо к файлу своей системы (OS.get_name()), а нет его — на страницу
+## релиза: она по-английски, и нужный файл там под «Assets».
+static func update_targets(found: Dictionary, system: String) -> PackedStringArray:
 	var store_links: PackedStringArray = Store.links()
 	if store_links.size() >= 2:
-		return store_links if android else PackedStringArray([store_links[1]])
-	var html_url: String = String(found.get("html_url", ""))
-	var apk_url: String = String(found.get("apk_url", ""))
-	if android and apk_url != "":
-		return PackedStringArray([apk_url])
-	return PackedStringArray([html_url]) if html_url != "" else PackedStringArray()
+		return store_links if system == "Android" else PackedStringArray([store_links[1]])
+	var files: Dictionary = found.get("files", {})
+	var link: String = String(files.get(system, found.get("html_url", "")))
+	return PackedStringArray([link]) if link != "" else PackedStringArray()
 
 
 ## Найденная версия: появляется кнопка «Обновить до X».
@@ -685,7 +685,7 @@ func _apply_update(found: Dictionary) -> void:
 	if tag == "" or str(found.get("html_url", "")) == "":
 		return
 	update_tag = tag
-	_update_targets = update_targets(found, OS.get_name() == "Android")
+	_update_targets = update_targets(found, OS.get_name())
 	version_label.text = tr("версия %s · вышла %s") % [Profile.build_version(), tag]
 	_refresh_update_button()
 
@@ -749,6 +749,56 @@ func _launch_update() -> void:
 	update_opened = _update_targets[0]
 	if links_outside():
 		update_opened = open_update_targets(_update_targets, _open_external_link)
+	var system: String = UpdateCheck.system_of(update_opened)
+	if system != "":
+		show_update_steps(system)
+
+
+## Что делать со скачанным файлом, по шагам. Архив сам себя не ставит: 27.12.2026 новая версия так и
+## осталась лежать в «Загрузках» нераспакованной, а рядом ждала старая папка с игрой.
+static func update_steps(system: String) -> PackedStringArray:
+	var steps: PackedStringArray = PackedStringArray([
+		Tr.s("Новая игра уже качается в браузере. Подожди, пока докачается."),
+	])
+	if system == "Android":
+		steps.append(Tr.s("Открой скачанный файл и нажми «Обновить» или «Установить». Твои миры и котик останутся."))
+		return steps
+	if system == "Windows":
+		steps.append(Tr.s("Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe."))
+	else:
+		steps.append(Tr.s("Распакуй скачанный архив и в новой папке запусти glitch-core.x86_64."))
+	steps.append(Tr.s("Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно."))
+	return steps
+
+
+## Экран «Новая версия»: файл уже качается в браузере, здесь — что с ним сделать. Собирается по
+## нажатию: пока меню строится, он никому не нужен, а версия в заголовке могла смениться.
+func show_update_steps(system: String) -> void:
+	if screens.has("update"):
+		var before: Control = screens["update"]
+		before.hide()   # уберётся в конце кадра, а страницы стоят на одном месте
+		before.queue_free()
+	var page: VBoxContainer = _net_page(tr("Новая версия %s") % update_tag)
+	screens["update"] = page
+	var steps: PackedStringArray = update_steps(system)
+	for i in steps.size():
+		_page_line(page, "%d. %s" % [i + 1, steps[i]])
+	var again: Button = _button("Скачать ещё раз")
+	again.pressed.connect(func() -> void:
+		again.disabled = true   # до ответа о версии: страница потом соберётся заново
+		_open_update())
+	var row: Array = [_back_button(), again]
+	if system == "Android":
+		_dim_note(page, "Не получается — позови взрослого.")
+	else:
+		# Удалять папки ребёнка одного не зовём, а пока старая игра открыта, её папку и не удалить.
+		_dim_note(page, "Не получается — позови взрослого. Вместе удалите и папку старой игры.")
+		var quit_b: Button = _button("Выход")
+		_style_primary(quit_b)
+		quit_b.pressed.connect(func() -> void: get_tree().quit())
+		row.append(quit_b)
+	_buttons_row(page, row)
+	show_screen("update")
 
 
 func _refresh_ui_scale_button() -> void:
