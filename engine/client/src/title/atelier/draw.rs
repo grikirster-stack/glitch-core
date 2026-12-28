@@ -41,6 +41,7 @@ pub(super) fn rect(spot: Spot) -> Rect {
         Swatch(i) => grid(312, 84, i32::from(i), 4, 38),
         Tab(Chest) => (136, 16, 78, 35),
         Tab(Hat) => (218, 16, 78, 35),
+        Guide => (478, 16, 138, 35),
         Wear(i) => (490 + i as i32 * 40, 218, 36, 36),
         Spool => (306, 267, 164, 34),
         Shine => (478, 267, 138, 34),
@@ -71,20 +72,20 @@ impl Editor {
         let (free, total) = (self.state.free(), self.state.threads());
         let count = format!("Нитки: {free} из {total}");
         let ink = if free == 0 { GOLD } else { MINT };
-        centered(c, 388, 24, 1, &text::cut(&count, 26), ink);
+        centered(c, 388, 17, 1, &text::cut(&count, 26), ink);
         centered(
             c,
-            548,
-            24,
+            388,
+            32,
             1,
-            &text::cut(&format!("Рыбки: {}", self.fish), 22),
+            &text::cut(&format!("Рыбки: {}", self.fish), 26),
             GOLD,
         );
-        c.rect(306, 40, 310, 4, BORDER);
+        c.rect(306, 47, 164, 4, BORDER);
         c.rect(
             306,
-            40,
-            (310. * free as f64 / total as f64).round() as i32,
+            47,
+            (164. * free as f64 / total as f64).round() as i32,
             4,
             ink,
         );
@@ -112,7 +113,19 @@ impl Editor {
         };
         button(c, Tab(Chest), "Грудка", self.canvas == Chest, INK);
         button(c, Tab(Hat), "Шапка", self.canvas == Hat, INK);
+        if let Some((name, _)) = &self.guide {
+            button(
+                c,
+                Guide,
+                &text::cut(&format!("Схема: {name}"), 21),
+                true,
+                INK,
+            );
+        } else {
+            button(c, Guide, "Вышить по схеме", false, 0x244057);
+        }
         let cells = self.state.cells(self.canvas);
+        let guide = self.guide.as_ref().filter(|(_, g)| g.len() == cells.len());
         for (i, &color) in cells.iter().enumerate() {
             let (x, y, s, _) = rect(Cell(i));
             let edge = if pointed == Some(Cell(i)) {
@@ -126,6 +139,19 @@ impl Editor {
                 c.rect(x + s / 2 - 1, y + s / 2 - 1, 2, 2, BORDER);
             } else {
                 stitch(c, profile, Cell(i), color);
+            }
+            // На пустой ткани полупрозрачная точка. Ошибку отмечаем яркой точкой в рамке.
+            let want = guide.map_or(0, |(_, g)| g[i]);
+            if want != 0 && want != color {
+                let side = s * 3 / 10;
+                let d = (s - side) / 2;
+                let mut ink = rgb(want);
+                if color == 0 {
+                    ink = blend(CLOTH, ink, 159);
+                } else {
+                    c.rect(x + d - 2, y + d - 2, side + 4, side + 4, 0x0d0d14);
+                }
+                c.rect(x + d, y + d, side, side, ink);
             }
         }
         if self.canvas == Hat {
@@ -218,11 +244,15 @@ impl Editor {
             if self.confirm { 0x713240 } else { INK },
         );
         button(c, Back, "Готово", false, 0x176858);
+        let progress;
         let (note, color) = if self.failed {
             ("Не записано. «Готово» — повторить", 0xff9a94)
         } else if self.note.is_empty() {
+            progress = self.guide_note();
             (
-                "Одна клетка — одна нитка. Перекрашивай даром. Крестик вернёт нитку.",
+                progress.as_deref().unwrap_or(
+                    "Одна клетка — одна нитка. Перекрашивай даром. Крестик вернёт нитку.",
+                ),
                 LIGHT,
             )
         } else {
@@ -237,15 +267,18 @@ impl Editor {
     }
 }
 
+fn rgb(color: u8) -> u32 {
+    let shade = PALETTE[color as usize];
+    let [r, g, b] = [shade.r, shade.g, shade.b].map(|v| (v * 255.).round() as u8);
+    u32::from_be_bytes([0, r, g, b])
+}
+
 /// Как у котика, у одного цвета могут быть и искра света, и блик блестящей нитки.
 fn stitch(c: &mut Canvas<'_>, profile: &Profile, spot: Spot, color: u8) {
     let (x, y, w, _) = rect(spot);
     let big = matches!(spot, Swatch(_));
     let pad = if big { 4 } else { 2 };
-    let shade = PALETTE[color as usize];
-    let [r, g, b] = [shade.r, shade.g, shade.b].map(|v| (v * 255.).round() as u8);
-    let ink = u32::from_be_bytes([0, r, g, b]);
-    c.rect(x + pad, y + pad, w - 2 * pad, w - 2 * pad, ink);
+    c.rect(x + pad, y + pad, w - 2 * pad, w - 2 * pad, rgb(color));
     let sample = Stitch {
         cells: &[color],
         light: profile.light_threads,

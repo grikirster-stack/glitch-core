@@ -670,6 +670,8 @@ python3 -B tools/engine_check.py climb
 Сверить с Godot можно командами `python3 -B tools/engine_check.py atelier_edit`,
 `python3 -B tools/engine_check.py atelier_patch` и `python3 -B tools/engine_check.py atelier_hat`.
 [Цены и покупки](src/atelier/shop.rs) сверяются через `python3 -B tools/engine_check.py atelier_shop`.
+[Схемы вышивки](src/atelier/guides.rs), их порядок в меню и оставшиеся клетки сверяются через
+`python3 -B tools/engine_check.py atelier_guides`.
 
 ```sh
 python3 -B tools/engine_check.py cat

@@ -1,7 +1,11 @@
 //! Вышивка этой версии. Профиль Godot и общие настройки только читаем.
 use super::{godot_folders, purse::Orders, settings, Wallet};
-use mur_glitch_core::{atelier::shop::Purchase, godot::Variant, profile::Profile};
 use mur_glitch_core::{atelier::Atelier, godot::ConfigFile};
+use mur_glitch_core::{
+    atelier::{guides::WorldGuides, shop::Purchase},
+    godot::Variant,
+    profile::Profile,
+};
 use std::{
     fs::{self, File},
     hash::{BuildHasher, RandomState},
@@ -73,6 +77,11 @@ pub(super) fn cover(own: &Path, config: &mut ConfigFile) -> io::Result<()> {
 
 pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
     Ok(Atelier::read(&load_config(own, godot)?))
+}
+
+pub(crate) fn for_editor(own: &Path, godot: Option<&Path>) -> io::Result<(Atelier, WorldGuides)> {
+    let config = load_config(own, godot)?;
+    Ok((Atelier::read(&config), WorldGuides::read(&config)))
 }
 
 fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {

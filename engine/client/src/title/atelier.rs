@@ -7,6 +7,7 @@ use super::{Action, App, Pick};
 use crate::worlds::atelier;
 use mur_glitch_core::{
     atelier::{
+        guides::{guide_left, WorldGuides},
         shop::{self, Purchase},
         Atelier,
         Canvas::{self, Chest, Hat},
@@ -19,6 +20,7 @@ use std::io;
 pub(crate) enum Spot {
     Cell(usize),
     Swatch(u8),
+    Guide,
     Spool,
     Shine,
     Tab(Canvas),
@@ -32,6 +34,9 @@ pub(super) struct Editor {
     saved: Atelier,
     state: Atelier,
     canvas: Canvas,
+    guides: WorldGuides,
+    guide: Option<(&'static str, Vec<u8>)>,
+    next_guide: usize,
     color: u8,
     stroke: Option<u8>,
     last: Option<usize>,
@@ -45,11 +50,14 @@ pub(super) struct Editor {
 }
 
 impl Editor {
-    fn new(state: Atelier, profile: &Profile) -> Self {
+    fn new(state: Atelier, profile: &Profile, guides: WorldGuides) -> Self {
         let mut editor = Self {
             saved: state.clone(),
             state,
             canvas: Chest,
+            guides,
+            guide: None,
+            next_guide: 0,
             color: 4,
             stroke: None,
             last: None,
@@ -65,6 +73,16 @@ impl Editor {
         editor
     }
 
+    fn guide_note(&self) -> Option<String> {
+        let (name, guide) = self.guide.as_ref()?;
+        let left = guide_left(self.state.cells(self.canvas), guide);
+        Some(if left > 0 {
+            format!("Вышивай по точкам: осталось {left}.")
+        } else {
+            format!("Схема «{name}» вышита!")
+        })
+    }
+
     fn refresh(&mut self) {
         let chest = self.state.chest();
         let hat = self.state.hat();
@@ -74,7 +92,7 @@ impl Editor {
 
     fn spots(&self) -> impl Iterator<Item = Spot> {
         let n = self.state.outfits();
-        [Tab(Chest), Tab(Hat), Clear, Back, Shine]
+        [Tab(Chest), Tab(Hat), Clear, Back, Shine, Guide]
             .into_iter()
             .chain((0..self.state.cells(self.canvas).len()).map(Cell))
             .chain((0..16).map(Swatch))
@@ -154,14 +172,14 @@ fn line(from: usize, to: usize, mut sew: impl FnMut(usize)) {
 impl App {
     pub(super) fn open_atelier(&mut self) {
         let menu = self.menu.as_mut().unwrap();
-        match atelier::load(&self.worlds, self.saves.as_deref()) {
-            Ok(state) => {
+        match atelier::for_editor(&self.worlds, self.saves.as_deref()) {
+            Ok((state, guides)) => {
                 self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
                 menu.fish = crate::worlds::Wallet::default()
                     .open(&self.worlds, &self.profile)
                     .fish
                     .unwrap_or(0);
-                let mut editor = Editor::new(state, &self.profile);
+                let mut editor = Editor::new(state, &self.profile, guides);
                 editor.fish = menu.fish;
                 menu.atelier = Some(Box::new(editor));
                 self.change_screen();
@@ -341,7 +359,26 @@ impl App {
                 ed.color = color;
                 return;
             }
-            Tab(canvas) => ed.canvas = canvas,
+            Guide => {
+                // На последнем шаге убираем только точки. Схема никогда не меняет профиль.
+                ed.guide = ed
+                    .guides
+                    .get(ed.canvas, ed.next_guide)
+                    .map(|guide| (guide.name, guide.cells()));
+                ed.next_guide = if ed.guide.is_some() {
+                    ed.next_guide + 1
+                } else {
+                    0
+                };
+                return;
+            }
+            Tab(canvas) => {
+                if canvas != ed.canvas {
+                    ed.canvas = canvas;
+                    ed.guide = None;
+                    ed.next_guide = 0;
+                }
+            }
             Wear(k) => {
                 ed.state.wear(k);
             }

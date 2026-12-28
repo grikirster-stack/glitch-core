@@ -182,7 +182,7 @@ Rust позволяет явно управлять размещением и в
 | Остальные разделы главного меню и загрузка (выбор героя, новая игра и продолжение уже в клиенте) | `ui/main_menu`, `ui/loading_screen` | 4 619 |
 | Кампания и Первый рейс | `campaign/*` | 4 184 |
 | Сюжет «Кто стучит?» | `world/knock`, `world/star_echo*`, `world/roll_call`, `world/letter_marks` | 3 937 |
-| Ателье (остались схемы, показ и наряд хозяйства) | `core/atelier`, `ui/atelier_editor` | 1 908 |
+| Ателье (остались показ и наряд хозяйства) | `core/atelier`, `ui/atelier_editor` | 1 908 |
 | Готовые миры | `world/world_pack`, `world/pack_report` | 1 610 |
 | Перевод | `core/tr` | 444 |
 

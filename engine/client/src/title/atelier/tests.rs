@@ -129,7 +129,11 @@ fn failed_save_keeps_the_stroke_and_never_replaces_another_windows_work() {
 #[test]
 fn every_spot_is_reachable_with_the_d_pad() {
     let profile = Profile::read(&Default::default());
-    let mut ed = Editor::new(Atelier::read(&Default::default()), &profile);
+    let mut ed = Editor::new(
+        Atelier::read(&Default::default()),
+        &profile,
+        WorldGuides::default(),
+    );
     for canvas in [Chest, Hat] {
         ed.canvas = canvas;
         let mut found = vec![Cell(0)];
@@ -217,4 +221,64 @@ fn the_next_world_uses_the_balance_read_at_checkout() {
     assert_eq!(ed(&app).fish, 10);
     tap(&mut app, Back);
     assert_eq!(crate::worlds::purse(&own, &app.profile).fish, Some(10));
+}
+
+#[test]
+fn guides_are_hints_not_drawings() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    let text = "[atelier]\nspools=1\nworld_guides=[\"bones\", \"meadow\", \"bones\"]\n";
+    fs::write(own.join("settings.cfg"), text).unwrap();
+    let mut app = run.enter();
+    let guide = |app: &App| ed(app).guide.as_ref().map(|(name, _)| *name);
+    assert_eq!(guide(&app), None);
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), Some("сердечко"));
+    assert_eq!(
+        ed(&app).guide_note().as_deref(),
+        Some("Вышивай по точкам: осталось 32.")
+    );
+    tap(&mut app, Tab(Chest));
+    assert_eq!(guide(&app), Some("сердечко"));
+    for _ in 0..9 {
+        tap(&mut app, Guide);
+    }
+    assert_eq!(guide(&app), Some("домик"));
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), Some("косточка"));
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), None);
+    tap(&mut app, Guide);
+    tap(&mut app, Tab(Hat));
+    assert_eq!(guide(&app), None);
+    for name in ["корона", "бантик", "колпак", "цветочек"] {
+        tap(&mut app, Guide);
+        assert_eq!(guide(&app), Some(name));
+    }
+    assert_eq!(ed(&app).state.free(), 16);
+    assert!(!own.join("atelier.cfg").exists());
+    assert!(!own.join("purse.txt").exists());
+    let cells = ed(&app).guide.as_ref().unwrap().1.clone();
+    tap(&mut app, Cell(3));
+    assert_eq!(
+        ed(&app).guide_note().as_deref(),
+        Some("Вышивай по точкам: осталось 10.")
+    );
+    for (i, &color) in cells.iter().enumerate().filter(|(_, c)| **c > 0) {
+        tap(&mut app, Swatch(color));
+        tap(&mut app, Cell(i));
+    }
+    assert_eq!(
+        ed(&app).guide_note().as_deref(),
+        Some("Схема «цветочек» вышита!")
+    );
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), None);
+    tap(&mut app, Guide);
+    tap(&mut app, Back);
+    let reopened = run.enter();
+    assert_eq!(guide(&reopened), None);
+    assert_eq!(ed(&reopened).state.hat().as_slice(), cells);
+    assert_eq!(fs::read_to_string(own.join("settings.cfg")).unwrap(), text);
 }
