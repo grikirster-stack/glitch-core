@@ -15,7 +15,7 @@ use crate::{
 use mur_glitch_core::{
     art::{pal, SIZE},
     catalog::{Item, Rgba},
-    scheme::{unpack_screen, Part, Scheme},
+    scheme::{unpack_screen, Part, Scheme, PAGES},
 };
 
 /// Чертёж: его бумага и подложка под значком.
@@ -84,7 +84,10 @@ impl Scene {
         let big = if self.phone { 2 } else { 1 };
         let is_hot = self.is_hot() && area.holds(self.pointer);
         let words = match key {
-            Key::Page(page) => return self.draw_scheme_row(canvas, page, area),
+            Key::Page(page) => return self.draw_scheme_row(canvas, page, area, false),
+            Key::Advice(page) => {
+                return self.draw_scheme_row(canvas, Page::Ready(page), area, true)
+            }
             Key::Capture | Key::Paste => return self.draw_scheme_more(canvas, key, area),
             Key::Rename => return self.draw_scheme_pencil(canvas, area),
             Key::Close => "×",
@@ -149,13 +152,17 @@ impl Scene {
         }
     }
 
-    fn draw_scheme_row(&self, canvas: &mut Canvas, page: Page, area: Area) {
+    /// Строка страницы в списке. Совет — без номера и цветом совета.
+    fn draw_scheme_row(&self, canvas: &mut Canvas, page: Page, area: Area, is_advice: bool) {
         let big = if self.phone { 2 } else { 1 };
         let Area(x, y, wide, tall) = area;
         let is_hot = self.is_hot() && area.holds(self.pointer);
         self.draw_list_row(canvas, area, page == self.scheme_page, is_hot);
-        let title = self.scheme_title(page);
-        let ink = if title.ends_with('★') {
+        let title = match page {
+            Page::Ready(i) if is_advice => PAGES[i].title.to_owned(),
+            _ => self.scheme_title(page),
+        };
+        let ink = if is_advice || title.ends_with('★') {
             STAR
         } else {
             title::TEXT

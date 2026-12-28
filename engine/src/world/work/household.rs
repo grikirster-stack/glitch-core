@@ -460,6 +460,19 @@ impl GameWorld {
         ledger.raid_now = (ledger.raid_now + i64::from(amount)).min(MOST);
     }
 
+    /// Сколько рыбок пропало из копилок хозяина за эту смену и за прошлую: тени и налёты (`Farm.led_losses`).
+    pub(in crate::world) fn pail_losses(&self, owner: i64) -> [i64; 2] {
+        let ledger = self
+            .household(owner)
+            .map(|farm| farm.ledger_on(self.clock.day));
+        ledger.map_or([0; 2], |ledger| {
+            [
+                ledger.now[LOST] + ledger.raid_now,
+                ledger.was[LOST] + ledger.raid_was,
+            ]
+        })
+    }
+
     /// Рыбку из копилки унесли, а меньше нуля — вернули.
     pub(in crate::world) fn note_theft(&mut self, owner: i64, count: i32) {
         self.note_fish(Some(owner), LOST, count);
