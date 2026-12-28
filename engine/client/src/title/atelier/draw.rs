@@ -116,8 +116,12 @@ impl Editor {
                 if on { GOLD } else { TEXT },
             );
         };
-        button(c, Tab(Chest), "Грудка", self.canvas == Chest, INK);
-        button(c, Tab(Hat), "Шапка", self.canvas == Hat, INK);
+        for (tab, label) in [(Chest, "Грудка"), (Hat, "Шапка")] {
+            let spot = Tab(tab);
+            let area @ (x, y, w, h) = rect(spot);
+            crate::title::toggle(c, area, self.canvas == tab, pointed == Some(spot));
+            centered(c, x + w / 2, y + (h - 7) / 2, 1, label, TEXT);
+        }
         if let Some((name, _)) = &self.guide {
             button(
                 c,
@@ -324,4 +328,29 @@ fn stitch(c: &mut Canvas<'_>, profile: &Profile, spot: Spot, color: u8) {
             }
         }
     }
+}
+
+#[test]
+fn the_atelier_keeps_the_chosen_stripe_when_the_other_tab_is_hovered() {
+    use crate::{App, HEIGHT, WIDTH};
+
+    let dir = std::env::temp_dir().join(format!("mur-atelier-tabs-{}", std::process::id()));
+    let mut app = App::game(&dir).unwrap().at_menu();
+    app.open_atelier();
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    let mut stripe = |app: &App, tab| {
+        app.render(&mut pixels);
+        let (x, y, w, h) = rect(Tab(tab));
+        pixels[(y + h - 2) as usize * WIDTH + (x + w / 2) as usize] == 0xff000000 | MINT
+    };
+    let (x, y, w, h) = rect(Tab(Hat));
+    let (x, y) = (x + w / 2, y + h / 2);
+    app.hover(x, y);
+    assert!(stripe(&app, Chest));
+    assert!(!stripe(&app, Hat));
+    app.pointer(0, x, y, true);
+    app.pointer(0, x, y, false);
+    assert!(!stripe(&app, Chest));
+    assert!(stripe(&app, Hat));
+    std::fs::remove_dir_all(dir).unwrap();
 }
