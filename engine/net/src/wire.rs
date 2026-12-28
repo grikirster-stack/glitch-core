@@ -54,10 +54,14 @@ pub fn spell(at: SocketAddr) -> String {
     }
 }
 
-/// Адрес, который набрал друг: с портом или без него.
-pub fn parse(typed: &str) -> Option<SocketAddr> {
-    let home = typed.parse().map(|ip: Ipv4Addr| (ip, PORT).into());
-    home.or_else(|_| typed.parse().map(SocketAddr::V4)).ok()
+/// Дома ли этот адрес: в своей сети, на этом же устройстве или рядом через виртуальную сеть (Tailscale,
+/// Hamachi, Radmin VPN).
+pub(crate) fn is_home(ip: IpAddr) -> bool {
+    let IpAddr::V4(ip) = ip else {
+        return ip.is_loopback();
+    };
+    let own = ip.is_private() || ip.is_loopback() || ip.is_link_local();
+    own || matches!(ip.octets(), [100, 64..128, ..] | [25 | 26, ..])
 }
 
 /// Адрес этого устройства в домашней сети. Туда ничего не шлём: система сама скажет, с какого адреса пошёл

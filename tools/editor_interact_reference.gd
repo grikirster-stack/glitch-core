@@ -98,8 +98,6 @@ func _run() -> void:
 
 
 func _pack() -> void:
-	# Новость гербария и подсказка о нитке остаются, общую строку «Находок» пропускаем.
-	_hero.quiet_finds = true
 	_hero.threads = 1  # Красная нитка уже вшита, вторая подсказка о ней не нужна.
 	var db := root.get_node("DB")
 	for i in _hero.inv.slots.size():

@@ -853,7 +853,7 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				else:
 					_offer(y, target, Phase.SENT)
 					_offer(other, id, Phase.OFFER)
-					_notify(target, Tr.word("Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."))
+					_notify(target, Tr.pack("%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета.", [_rival_name(id)]))
 			Act.ACCEPT:
 				if phase != Phase.OFFER or int(y["target"]) != target or not _yards.has(target):
 					return denied
