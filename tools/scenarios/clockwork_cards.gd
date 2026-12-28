@@ -227,6 +227,9 @@ func _window() -> void:
 		w.press("cards:save")
 	ok("своих карт не больше %d: самая старая уходит, окно говорит об этом" % ClockworkCards.MINE_MAX,
 			ClockworkCards.mine().size() == ClockworkCards.MINE_MAX and w.note.contains("Самая старая"), w.note)
+	w.press("cards:save")
+	ok("та же лента ещё раз — карта переехала в конец, никто не ушёл, и окно об этом не говорит",
+			ClockworkCards.mine().size() == ClockworkCards.MINE_MAX and w.note.contains("записана") and not w.note.contains("Самая старая"), w.note)
 	var grid_ok: bool = w.buttons().has("card:%d" % (ClockworkCards.MINE_MAX - 1)) and not w.buttons().has("card:%d" % ClockworkCards.MINE_MAX)
 	m.set_tape("повтори 2 шаг")
 	w.press("cards:save")
