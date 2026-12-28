@@ -4,6 +4,7 @@
 use super::GameWorld;
 use crate::{
     body::cell_of,
+    canvas::Rect,
     catalog::{Item, Machine as Kind},
     cells::WATER_FULL,
     fair::{Id, ANGLER, MERCHANT},
@@ -77,6 +78,15 @@ impl Bot {
     pub(in crate::world) fn of_owner(uid: i64) -> Option<Self> {
         Self::ALL.into_iter().find(|bot| bot.owner() == uid)
     }
+
+    /// Доска его вывески, считая от середины копилки: у Снежка она слева, у Ириски справа (`draw_sign`).
+    pub fn sign(self) -> Rect {
+        let side = match self {
+            Self::Angler => -36.0,
+            Self::Merchant => 36.0,
+        };
+        Rect::new(side - 43.0, -83.0, 86.0, 26.0)
+    }
 }
 
 /// Клетки дворов: сами настилы с тем, что над ними и под ними, и ступеньки, пока они целы.
@@ -119,6 +129,12 @@ impl GameWorld {
     /// Копилка соседа — под его вывеской. `None` — двора ещё нет.
     pub fn yard_cell(&self, bot: Bot) -> Option<Cell> {
         self.fair.lots.map(|lots| lots[bot as usize])
+    }
+
+    /// Чья вывеска висит над копилкой в этой клетке (`has_sign`).
+    pub fn sign_at(&self, cell: Cell) -> Option<Bot> {
+        let hangs = |bot: &Bot| self.yard_cell(*bot) == Some(cell);
+        Bot::ALL.into_iter().find(hangs)
     }
 
     /// Чей это двор. Его клетки взрывы и лапы не трогают (`site_at`).
