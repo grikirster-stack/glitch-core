@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     catalog::balance::{MAIL_FLY_TIME, MAIL_STOCK_CELLS, MAIL_TILL},
+    fair::Lane,
     sound::Sound,
     state::State,
     world::{
@@ -190,7 +191,7 @@ impl GameWorld {
                 if self.mail_mut(owner).till > 0 {
                     self.empty_till(i, owner);
                 }
-                let dawn = self.send_rocket(owner, &chests);
+                let dawn = self.send_rocket(owner, self.clock.day, &chests);
                 self.greet_rocket(i, owner, &dawn);
                 self.pad_mut(i).banks = 0;
             }
@@ -283,12 +284,17 @@ impl GameWorld {
     pub(super) fn fill_till(&mut self, owner: i64) {
         let mail = self.mail_mut(owner);
         let room = MAIL_TILL - mail.till;
-        let earned = room.min(mail.waiting);
+        let mut earned = room.min(mail.waiting);
+        if is_fair_neighbor(owner) {
+            earned = earned.min(mail.drip);
+            mail.drip -= earned;
+        }
         let bartered = (room - earned).min(mail.bartered);
         mail.waiting -= earned;
         mail.bartered -= bartered;
         mail.till += earned + bartered;
         self.note_fish(Some(owner), MAIL, earned);
+        self.note_income(Some(owner), Lane::Mail, earned);
     }
 
     // ------------------------------------------------------------------ ИГРОК

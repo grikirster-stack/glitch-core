@@ -152,7 +152,7 @@ impl GameWorld {
         (dx + dy, dx.max(dy))
     }
 
-    fn is_near(&self, a: usize, b: usize) -> bool {
+    pub(super) fn is_near(&self, a: usize, b: usize) -> bool {
         self.gap(a, b).1 <= WORKER_SWITCH_CELLS
     }
 

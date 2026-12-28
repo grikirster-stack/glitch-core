@@ -22,6 +22,7 @@ use mur_glitch_core::{
         Item, Machine,
     },
     paws::Refusal,
+    scheme::PAGES,
     world::{
         rental_limit_words, Barren, Clock, Console, Deed, Denial, FarmEvent, GameWorld, Plight,
         Reply, Taken, Target, Tended, Work, Worm,
@@ -88,6 +89,7 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
         Refusal::Busy => "Занято",
         Refusal::Hero => "Пересекается с героем",
         Refusal::Guarded => "Это фундамент Мурграда, копать нельзя",
+        Refusal::Yard => "Здесь хозяйство соседа по ярмарке",
         Refusal::NoVent => "Решётку ставят на вентиляцию",
         Refusal::NotSnow => "Шейпер лепит только снег",
         Refusal::NotWater => "Наведи на воду",
@@ -136,6 +138,7 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         Denial::Fused => blast::BURNS,
         Denial::Barren(why) => barren(why),
         Denial::Anchor => "Дерево держит лиану, его не рубят",
+        Denial::Orchard => "Это сад соседей по ярмарке",
         Denial::Fixed(PlantKind::Cow) => "Коровку не обижают: подои её",
         Denial::Fixed(PlantKind::Boletus) => "Грибницу не рубят: собери боровики",
         Denial::Fixed(_) => "Гнездо не трогают: возьми яйца",
@@ -230,6 +233,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Rent
         | Deed::Statue
         | Deed::Dismantle => None,
+        // Дела во дворе соседа по ярмарке: про них говорит `neighbor_words`.
+        Deed::Heist | Deed::Scheme => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
 }
@@ -253,9 +258,25 @@ pub(super) fn carried(touch: bool) -> &'static str {
     }
 }
 
+/// Что котику делать у постройки соседа по ярмарке: снять рыбку с копилки или подсмотреть схему.
+pub(super) fn neighbor_words(world: &GameWorld, target: Target) -> Option<String> {
+    match target.deed {
+        Deed::Heist if world.is_heist_red(target.cell) => Some("Замок горит — замри!".into()),
+        Deed::Heist => Some("E - снять рыбку, пока замок погас".into()),
+        Deed::Scheme => {
+            let title = PAGES[world.neighbor_scheme(target.cell)?].title;
+            Some(format!("E - подсмотреть схему «{title}»"))
+        }
+        _ => None,
+    }
+}
+
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
+    if world.is_foreign_chest(i) {
+        return Some("Заперт: чужой сундук".into());
+    }
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),
         Machine::Neuron => {
@@ -395,6 +416,7 @@ fn opens(world: &GameWorld, cell: Cell) -> bool {
         || world.neuron(cell).is_some()
         || world.display(cell).is_some()
         || console(world, cell).is_some()
+        || world.neighbor_scheme(cell).is_some()
 }
 
 /// Пульт заводного котика в этой клетке.

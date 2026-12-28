@@ -22,8 +22,8 @@ use crate::{
     catalog::{
         balance::{
             BLAST_CHAIN_BOMBS, BLAST_CHAIN_FUSE, BLAST_FLEE_REACH, BLAST_FLEE_TIME, BLAST_GUARD,
-            BLAST_SOFT_TIME, BLAST_TOSS_REACH, BOMB_FUSE, BOMB_RADIUS, BOMB_TOSS, BOMB_WIDE_RADIUS,
-            DYNAMITE_DROP_EVERY, DYNAMITE_FUSE, DYNAMITE_RADIUS, DYNAMITE_TOSS,
+            BLAST_LOT_GUARD, BLAST_SOFT_TIME, BLAST_TOSS_REACH, BOMB_FUSE, BOMB_RADIUS, BOMB_TOSS,
+            BOMB_WIDE_RADIUS, DYNAMITE_DROP_EVERY, DYNAMITE_FUSE, DYNAMITE_RADIUS, DYNAMITE_TOSS,
         },
         Item, Machine, Tile,
     },
@@ -56,6 +56,8 @@ pub enum Haven {
     Homes,
     /// Большое дерево.
     Tree,
+    /// Двор соседа по ярмарке.
+    Yard,
 }
 
 /// Заряд: пока фитиль горит, его можно потушить.
@@ -211,7 +213,12 @@ impl GameWorld {
         if self.is_workshop() {
             return None;
         }
-        let near = Oval::new(at, radius).area(1 + BLAST_GUARD);
+        let oval = Oval::new(at, radius);
+        // Клетки двора взрыв и так не трогает, поэтому запас у него меньше.
+        if self.lots_touch(&oval.area(1 + BLAST_LOT_GUARD)) {
+            return Some(Haven::Yard);
+        }
+        let near = oval.area(1 + BLAST_GUARD);
         if self
             .land
             .protected

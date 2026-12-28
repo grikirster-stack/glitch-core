@@ -162,6 +162,21 @@ impl Draw {
         }
     }
 
+    /// Цвет фигуры, а у картинки — оттенок.
+    fn color(&mut self) -> &mut Rgba {
+        match self {
+            Self::Rect(_, color)
+            | Self::Glow(_, color)
+            | Self::Picture { tint: color, .. }
+            | Self::Line { color, .. }
+            | Self::Circle { color, .. }
+            | Self::Triangle(_, color)
+            | Self::Cone(_, color)
+            | Self::Turned { tint: color, .. }
+            | Self::Blob(_, color) => color,
+        }
+    }
+
     /// Картинка целиком и точка в точку: без растяжения.
     pub fn is_whole(&self) -> bool {
         match self {
@@ -328,6 +343,18 @@ impl Canvas {
         };
         for draw in &mut self.list[first..] {
             draw.carry(place, scale);
+        }
+    }
+
+    /// Нарисовать что-то бледнее: единица — как есть, ноль — не видно совсем (`modulate.a`).
+    pub fn faded(&mut self, share: f64, draw: impl FnOnce(&mut Self)) {
+        let first = self.list.len();
+        draw(self);
+        if share >= 1.0 {
+            return;
+        }
+        for draw in &mut self.list[first..] {
+            draw.color().a *= share as f32;
         }
     }
 

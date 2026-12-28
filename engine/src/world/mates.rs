@@ -76,6 +76,7 @@ macro_rules! own {
             crew: _,
             farms: _,
             feast: _,
+            fair: _,
             roll_call: _,
             talk: _,
             waters: _,

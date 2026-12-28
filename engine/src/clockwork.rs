@@ -387,6 +387,11 @@ impl Tape {
         bytes
     }
 
+    /// Байты команд, как их хранит постройка в файле мира.
+    pub fn numbers(&self) -> impl Iterator<Item = i64> + '_ {
+        self.0.iter().map(|cmd| cmd.byte().into())
+    }
+
     pub fn cmds(&self) -> &[Cmd] {
         &self.0
     }

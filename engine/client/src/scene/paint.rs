@@ -5,7 +5,7 @@ mod glitch;
 mod statue;
 
 use super::{
-    balls, crew,
+    balls, crew, fair,
     indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
@@ -43,7 +43,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     volcanic,
     weather::{self, Mode},
-    world::{Grave, Pace, Spot, Work},
+    world::{Grave, Pace, Phantom, Spot, Work},
     worldgen::World,
 };
 use std::ops::Range;
@@ -75,6 +75,8 @@ impl Beads {
 const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
+/// То же для копилки соседа по ярмарке: над ней вывеска двора с флажками.
+const SIGN: (i32, i32) = (80, 104);
 /// Тень со всем, что над ней нарисовано, и могилка не выходят дальше за свою точку.
 pub(super) const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
@@ -560,8 +562,11 @@ impl Scene {
             if let Work::Place(_) | Work::Mail(_) | Work::Console(_) = building.work {
                 return around.contains(x as f32, y as f32);
             }
-            (left - TALL.0..right + TALL.0).contains(&x)
-                && (top - SIZE..bottom + TALL.1).contains(&y)
+            let (wide, tall) = match world.sign_at(building.cell) {
+                Some(_) => SIGN,
+                None => TALL,
+            };
+            (left - wide..right + wide).contains(&x) && (top - SIZE..bottom + tall).contains(&y)
         };
         let mut built: Vec<usize> = (0..world.buildings.len()).filter(is_seen).collect();
         built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
@@ -608,6 +613,7 @@ impl Scene {
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }
+            fair::draw_words(&mut sketch, world, i);
         }
         done(&sketch, Material::Glowing);
         self.draw_overhead(&mut sketch, frame);
@@ -665,13 +671,11 @@ impl Scene {
                     called: world.roll_call > 0.,
                     ..shade.shade()
                 };
-                shades::draw_with_calm(
-                    &mut sketch,
-                    &shown,
-                    biome,
-                    (mask.map_or(self.look, |(_, look)| look), &pose),
-                    self.less_glitch,
-                );
+                let look = mask.map_or(self.look, |(_, look)| look);
+                sketch.faded(shade.haze(), |sketch| {
+                    let hero = (look, &pose);
+                    shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
+                });
                 if mask.is_none() && shade.kind == Shadow::Doppel {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
@@ -692,14 +696,15 @@ impl Scene {
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         self.draw_squirrel_marks(&mut shine, frame);
-        done(&sketch, Material::Lit);
-        self.draw_ninja_eyes(&mut sketch, frame);
-        for shade in world.phantoms.iter().filter(|shade| shade.stolen() > 0) {
+        let marked = |shade: &&Phantom| shade.stolen() > 0 || shade.is_spy();
+        for shade in world.phantoms.iter().filter(marked) {
             if near.contains(shade.position.x, shade.position.y) {
                 sketch.move_to(shade.position);
-                shades::catch(&mut sketch, shade.shade().phase);
+                sketch.faded(shade.haze(), |sketch| fair::draw_signs(sketch, shade));
             }
         }
+        done(&sketch, Material::Lit);
+        self.draw_ninja_eyes(&mut sketch, frame);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);

@@ -61,6 +61,7 @@ fn profile_written_by_godot_opens_completely() {
         album: Lands(0b1000001),
         cards: Vec::new(),
         solved: Solved::default(),
+        shifts: Default::default(),
     };
     assert_eq!(Profile::read(&config), expected);
 

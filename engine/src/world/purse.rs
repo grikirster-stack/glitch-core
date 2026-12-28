@@ -243,7 +243,7 @@ impl GameWorld {
     }
 
     /// Номер игры. Копии старого мира, который своего номера не знает, считаются одним миром.
-    fn run(&self) -> String {
+    pub(super) fn run(&self) -> String {
         let saved = self.rest.get("game").and_then(|game| game.get("fish_run"));
         if let Some(Variant::Int(number)) = saved {
             return format!("{number}");

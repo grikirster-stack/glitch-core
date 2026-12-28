@@ -134,7 +134,7 @@ impl GameWorld {
                 let y = self.eruption.flows[i][k];
                 if !matches!(self.cells.tile(x, y), GRASS | DIRT | STONE | SAND)
                     || y < i32::from(self.land.surface[x as usize])
-                    || self.land.is_protected(x, y)
+                    || self.is_protected(x, y)
                     || guard.keeps(Cell { x, y })
                 {
                     continue;

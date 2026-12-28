@@ -397,7 +397,8 @@ impl GameWorld {
 
     /// За кем тени могут прийти и сколько уже гонится за каждым. Все в гостях — остаётся хозяин мира.
     fn quarries(&self, pack: &[Phantom]) -> Vec<night::Hero> {
-        let chased = |who: usize| pack.iter().filter(|p| p.quarry_seat(self) == who).count();
+        let hunts = |p: &&Phantom, who| !p.is_spy() && p.quarry_seat(self) == who;
+        let chased = |who: usize| pack.iter().filter(|p| hunts(p, who)).count();
         let quarry = |who: usize| night::Hero {
             at: self.cat(who).position,
             chased: chased(who),
@@ -465,17 +466,17 @@ impl GameWorld {
                 pack.push(phantom);
                 self.omens.push(Omen::Arrived { kind, at });
             }
-            // У налёта свой курс, отзывать его некому.
+            // У налёта и лазутчика свой курс, отзывать их некому.
             Event::Retreat { seconds } => {
                 let Cell { x, y } = self.land.camp;
-                for phantom in pack.iter_mut().filter(|phantom| !phantom.is_raider()) {
+                for phantom in pack.iter_mut().filter(|phantom| !phantom.is_small()) {
                     phantom.retreat(seconds, center((x, y)));
                 }
             }
             Event::Breath { rest, pause } => {
                 for i in 0..pack.len() {
                     let (phantom, mut others) = apart(pack, i);
-                    if phantom.gap <= RING && !phantom.is_raider() {
+                    if phantom.gap <= RING && !phantom.is_small() {
                         phantom.exhale_together(self, &mut others, rest, pause);
                     }
                 }
@@ -566,12 +567,13 @@ impl GameWorld {
     }
 
     /// Раздел ночи для файла. Вернувшиеся в состав тени выйдут и посчитаются заново. Тень налёта
-    /// останется там, где была, о ней пишет сам налёт.
+    /// останется там, где была, о ней пишет сам налёт. Лазутчик не из ночной стаи, его в файле нет.
     pub(super) fn save_night(&self, mut file: Variant) -> Variant {
-        let alive = self.phantoms.iter().filter(|phantom| !phantom.is_raider());
+        let pack = self.phantoms.iter().filter(|phantom| !phantom.is_spy());
+        let alive = pack.clone().filter(|phantom| !phantom.is_raider());
         self.night
             .save(&mut file, alive.map(|phantom| (phantom.kind, phantom.pack)));
-        let spawned = self.threat.spawned - self.phantoms.len() as i64;
+        let spawned = self.threat.spawned - pack.count() as i64;
         file.set("spawned_total", spawned.max(0));
         file
     }
@@ -826,7 +828,7 @@ impl GameWorld {
         let mut pack = core::mem::take(&mut self.phantoms);
         for phantom in &mut pack {
             let away = phantom.position.distance_to(at);
-            let flees = roars && !phantom.is_raider();
+            let flees = roars && !phantom.is_small();
             if away < PULSE_RADIUS {
                 if !flees {
                     phantom.drop_fish(self);
@@ -897,8 +899,8 @@ impl GameWorld {
         count
     }
 
-    /// Удар по тени из точки `from`. Рассеявшаяся роняет добычу и, если повезёт, шкатулку.
-    /// `star` — её задела звёздочка ниндзя, это не заслуга котика.
+    /// Удар по тени из точки `from`. Рассеявшаяся роняет добычу и, если повезёт, шкатулку. Лазутчика
+    /// соседа удар ловит. `star` — её задела звёздочка ниндзя, это не заслуга котика.
     pub(super) fn hurt_phantom(
         &mut self,
         phantom: &mut Phantom,
@@ -906,7 +908,9 @@ impl GameWorld {
         from: Vec2,
         star: bool,
     ) {
-        if !phantom.hurt(damage, from) {
+        if phantom.is_spy() {
+            return self.catch_spy(phantom, from);
+        } else if !phantom.hurt(damage, from) {
             return;
         }
         if phantom.is_raider() {

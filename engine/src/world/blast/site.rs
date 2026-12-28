@@ -276,7 +276,7 @@ impl<'a> Site<'a> {
 
     /// Фундамент дома. В мастерской взрыв берёт и их.
     pub fn is_fenced(&self, Cell { x, y }: Cell) -> bool {
-        !self.world.is_workshop() && self.world.land.is_protected(x, y)
+        !self.world.is_workshop() && self.world.is_protected(x, y)
     }
 
     pub fn is_soft(&self, tile: Tile) -> bool {

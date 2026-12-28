@@ -62,6 +62,15 @@ pub fn fishes(count: i32) -> String {
 }
 
 /// На столько смен.
+/// Число со знаком: «+3», «−1», а ноль — без него.
+pub(super) fn signed(count: i32) -> String {
+    match count {
+        1.. => format!("+{count}"),
+        0 => "0".into(),
+        _ => format!("−{}", count.unsigned_abs()),
+    }
+}
+
 pub(super) fn shifts(count: i32) -> String {
     many(count, ["смену", "смены", "смен"])
 }

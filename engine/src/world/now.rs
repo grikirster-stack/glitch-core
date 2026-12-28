@@ -66,8 +66,17 @@ pub struct Card {
     pub send: bool,
     /// Ради какой постройки всё это: её рецепт рюкзак тоже покажет первым.
     pub aim: Option<Item>,
-    /// Нажатие на карточку открывает доску хозяйства на строке учёбы.
-    pub lesson: bool,
+    /// Нажатие на карточку открывает доску хозяйства на этой строке.
+    pub desk: Option<Desk>,
+}
+
+/// Куда на доске хозяйства ведёт карточка.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Desk {
+    /// К строке «Научить».
+    Lesson,
+    /// К кнопке «Включить ярмарку».
+    Fair,
 }
 
 impl Card {
@@ -84,7 +93,7 @@ impl Card {
             make: None,
             send: false,
             aim: None,
-            lesson: false,
+            desk: None,
         }
     }
 

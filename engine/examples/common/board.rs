@@ -4,8 +4,8 @@ use mur_glitch_core::{
     catalog::Item,
     godot::Variant,
     world::{
-        work::{Deal, Entry, Mark, Row, Tone},
-        Card, GameWorld,
+        work::{Deal, Entry, Row, Tone},
+        Card, FairAct, GameWorld,
     },
 };
 use std::collections::BTreeMap;
@@ -60,11 +60,15 @@ fn board_lines(world: &GameWorld) -> Vec<String> {
 
 fn row_line(world: &GameWorld, row: &Row) -> String {
     let icon = row.icon.map_or(-1, |item| item.0.into());
-    let way = Some(row).filter(|row| row.mark == Mark::Asks);
+    let way = Some(row).filter(|row| row.shows_way());
     let way = way.and_then(|row| world.call_way(row)).unwrap_or_default();
     let deal = row.deal.map_or(String::new(), |deal| match deal {
         Deal::Lesson { name, stars } => format!("teach {}", name | stars << 4),
         Deal::Feast => "feast 1".into(),
+        Deal::Fair(act) => {
+            let (act, target) = act_number(act);
+            format!("act {act} target {target}")
+        }
     });
     let strip = row.strip.iter().map(|(entry, stamp)| match entry {
         Entry::Ware(item) => format!("{}:{}", item.0, *stamp as u8),
@@ -75,6 +79,18 @@ fn row_line(world: &GameWorld, row: &Row) -> String {
     let (name, text, count) = (&row.name, &row.text, &row.count);
     let (title, key) = (row.title(), row.call_key());
     format!("  {icon} {mark} «{name}» {text} | {count} | {way} | {title} | {key} | {daily} {deal} {strip}")
+}
+
+/// Дело на ярмарке числами игры: `Act` и его цель.
+pub fn act_number(act: FairAct) -> (i64, i64) {
+    match act {
+        FairAct::Join => (1, 0),
+        FairAct::Focus(lane) => (3, lane as i64),
+        FairAct::Invite(id) => (4, id.into()),
+        FairAct::Accept(id) => (5, id.into()),
+        FairAct::Peace(id) => (6, id.into()),
+        FairAct::Trade => (7, 0),
+    }
 }
 
 /// Сколько зовут, звенит ли колокольчик и карточки дороги и ближайшего зова (`_listen` в инструменте).

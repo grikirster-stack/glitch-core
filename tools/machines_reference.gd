@@ -89,6 +89,23 @@ class Flight:
 		return share
 
 
+## Копилка соседа по ярмарке: на ней держится вывеска его двора.
+class Bank:
+	var yard := 0
+	var wins := 0
+	var pen
+	var pail: GDScript
+
+	func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0) -> void:
+		pen.draw_rect(rect, color, filled, width)
+
+	func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
+		pen.draw_colored_polygon(points, color)
+
+	func draw_string(_font: Font, _at: Vector2, _text: String, _align: int, _width: float, _size: int, _color: Color) -> void:
+		pass
+
+
 var rng := RandomNumberGenerator.new()
 var canvas
 var scripts: Dictionary
@@ -142,10 +159,29 @@ func _run() -> void:
 			node._draw_front()
 		canvas.end_list()
 		node.free()
+	_draw_signs(Recorder)
 	var ok: bool = canvas.save(OUTPUT)
 	Recorder.pen = null
 	print("Постройки — %d видов по %d состояний" % [kinds.size(), LOOKS])
 	quit(0 if ok else 1)
+
+
+## Вывески дворов Снежка и Ириски с флажками побед. Шестой флажок игра пишет числом, а шрифт у клиента свой.
+func _draw_signs(Recorder: GDScript) -> void:
+	var yards: RefCounted = Recorder.open("res://scripts/world/fair_yards.gd", {
+		"func draw_sign(bank: FishPail) -> void:": "func draw_sign(bank) -> void:",
+		"lots.find_key(bank.cell) if lots.values().has(bank.cell) else 0": "bank.yard",
+		"FishPail.draw_wins(bank,": "bank.pail.draw_wins(bank.pen,",
+	}).new()
+	var bank := Bank.new()
+	bank.pen = canvas
+	bank.pail = scripts["fish_pail"]
+	for yard in [1, 2]:
+		for wins in 6:
+			bank.yard = yard
+			bank.wins = wins
+			yards.draw_sign(bank)
+			canvas.end_list()
 
 
 ## Вид постройки → файл её скрипта, по MachineBase.create.

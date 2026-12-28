@@ -222,6 +222,8 @@ impl GameWorld {
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
         file.set("farm", Household::save_all(&self.farms));
+        file.set_or_drop("fair_sites", self.save_lots());
+        file.set_or_drop("neighbor_fair", self.fair.save());
         self.waters.save(&mut file);
         let favors = self.favors.iter();
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));

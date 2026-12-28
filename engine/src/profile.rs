@@ -15,6 +15,7 @@ use crate::{
     godot::{ConfigFile, Variant},
     keymap::Keymap,
     terrain::{Biome, Lands},
+    world::FirstRuns,
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
 
@@ -99,6 +100,8 @@ pub struct Profile {
     /// Свои перфокарты заводного котика и решённые задачки: они одни на все миры.
     pub cards: Vec<Card>,
     pub solved: Solved,
+    /// Чем закрывались смены ярмарки в последних мирах.
+    pub shifts: FirstRuns,
 }
 
 impl Profile {
@@ -248,6 +251,7 @@ impl Profile {
             album: lands("birds"),
             cards: cards.take(MINE).collect(),
             solved,
+            shifts: FirstRuns::read(config.get("fair", "first"), config.get("fair", "recent")),
         }
     }
 }

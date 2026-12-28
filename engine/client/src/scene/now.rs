@@ -11,7 +11,12 @@ use crate::{
     text, title,
 };
 use mur_glitch_core::{
-    art::SIZE, body::cell_of, canvas::Rect, catalog::Item, math::Vec2, world::Card,
+    art::SIZE,
+    body::cell_of,
+    canvas::Rect,
+    catalog::Item,
+    math::Vec2,
+    world::{Card, Command},
 };
 
 /// Карточка смотрит, что изменилось, раз в столько секунд.
@@ -32,8 +37,8 @@ const BARS: i32 = 10;
 /// Столько точек от края кадра до середины стрелки и сколько у неё в высоту.
 const EDGE: i32 = 18;
 const SIGN: i32 = 20;
-/// Под карточкой об учёбе вместо цели — как открыть доску хозяйства.
-const LESSON: &str = "Нажми [J] или на карточку";
+/// Под карточкой, которая зовёт на доску хозяйства, вместо цели — как её открыть.
+const DESK: &str = "Нажми [J] или на карточку";
 /// Рамка на цели стоит, пока клетка не ближе стольких точек к краю.
 const INSIDE: i32 = 8;
 /// Занято — стрелка отходит на столько точек и пробует столько раз.
@@ -109,6 +114,9 @@ impl Scene {
                 self.cues.append(&mut self.world.ear.cues);
             }
             self.now.card = self.world.now(self.by_touch());
+            if self.world.take_fair_call() {
+                self.ask(Command::HearFair { read: false });
+            }
         }
         // Окно и ушиб возвращают камеру к котику.
         let calm = !self.has_window() && self.flash < 1.;
@@ -166,8 +174,8 @@ impl Scene {
     pub(super) fn card_words(&self) -> Option<[String; 2]> {
         let card = self.now.card.as_ref()?;
         let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON;
-        let caption = if card.lesson {
-            self.retell(LESSON)
+        let caption = if card.desk.is_some() {
+            self.retell(DESK)
         } else {
             caption(card)
         };
@@ -229,15 +237,15 @@ impl Scene {
         hit
     }
 
-    /// Показать, что нужно карточке: рецепт в рюкзаке, учёбу на доске хозяйства или место, куда идти.
+    /// Показать, что нужно карточке: рецепт в рюкзаке, строку на доске хозяйства или место, куда идти.
     pub fn follow_card(&mut self) {
         let Some(card) = self.now.card.as_ref().filter(|_| self.is_up()) else {
             return;
         };
         if let Some(item) = card.make {
             self.open_recipe(item);
-        } else if card.lesson {
-            self.open_lesson();
+        } else if let Some(desk) = card.desk {
+            self.open_desk(desk);
         } else if let Some(at) = card.at.filter(|_| self.indoors.is_none()) {
             self.now.look = Some((at, LOOK));
         }
@@ -435,7 +443,7 @@ pub(super) mod tests {
             make: None,
             send: false,
             aim: None,
-            lesson: false,
+            desk: None,
         }
     }
 

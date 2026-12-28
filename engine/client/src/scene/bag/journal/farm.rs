@@ -1,6 +1,7 @@
 //! Полка «Хозяйство»: доска двора (`JournalPanel._draw_farm` из scripts/ui/journal_panel.gd). Сверху итог
-//! смены, под ним разделы. К постройке с её строки ведёт карточка «Сейчас», а строка-кнопка учит
-//! работника или устраивает праздник. Что на доске, решает engine/src/world/work/board.rs.
+//! смены и места дворов на ярмарке, под ними разделы. К постройке с её строки ведёт карточка «Сейчас», а
+//! строка-кнопка учит работника, устраивает праздник или решает дела ярмарки. Что на доске, решает
+//! engine/src/world/work/board.rs.
 use super::{Journal, Leaf, Line, CELL, DIM, FRAME, GOLD, HEAD, TEXT, TOLD};
 use crate::{
     render::{blend, Canvas},
@@ -10,9 +11,10 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     canvas::Rect,
+    fair::MAX_POINTS,
     world::{
-        work::{Deal, Entry, Mark, Row, Stamp, Tone, STARS},
-        Command,
+        work::{Deal, Entry, Mark, Rank, Row, Stamp, Tone, STARS},
+        Command, Desk, FairAct,
     },
 };
 use std::ops::Range;
@@ -28,6 +30,12 @@ const FINE: u32 = 0xbddbc7;
 const COUNT: u32 = 0xc7bd99;
 /// Строка-кнопка.
 const DEAL: u32 = 0x61bda8;
+/// Чужой двор в полоске ярмарки, её бумага и пустая часть счёта.
+const RIVAL: u32 = 0x91abc7;
+const STRIP: u32 = 0x212936;
+const EMPTY: u32 = 0x475261;
+/// Столько мест видно в полоске.
+const SEATS: usize = 3;
 /// Слова строки начинаются с этой буквы: левее стоят значок состояния и вещь.
 pub(super) const INDENT: usize = 6;
 /// Что значат значки. На телефоне они ложатся в две строки.
@@ -45,6 +53,8 @@ pub(super) enum Part {
     Stars(usize),
     /// Значки с этого и столько их.
     Legend(usize, usize),
+    /// Места на ярмарке.
+    Ranks,
     /// Название раздела — столько первых букв, остальное — сведения.
     Head(usize),
     /// Ряд строки доски: её номер, который он в ней по счёту и с какого знака на нём книга товаров.
@@ -111,15 +121,19 @@ pub(super) fn ink(tone: Tone) -> u32 {
 }
 
 impl Scene {
-    /// Строка доски с этим номером, считая через все разделы.
+    /// Строка доски с этим номером, считая через все разделы. Первая — кнопка ярмарки, если она есть.
     pub(super) fn farm_row(&self, number: usize) -> Option<&Row> {
-        let sections = self.world.calls.board.sections.iter();
-        sections.flat_map(|section| &section.rows).nth(number)
+        let board = &self.world.calls.board;
+        let rows = board.sections.iter().flat_map(|section| &section.rows);
+        board.door.iter().chain(rows).nth(number)
     }
 
-    /// Доска на строке, где учат работника: на телефоне она под краем.
-    pub(in crate::scene) fn open_lesson(&mut self) {
+    /// Доска на той строке, куда зовёт карточка: на телефоне она бывает под краем.
+    pub(in crate::scene) fn open_desk(&mut self, desk: Desk) {
         self.open_farm();
+        if desk == Desk::Fair {
+            return self.ask(Command::HearFair { read: true }); // Кнопка ярмарки — над разделами.
+        }
         let Some(mut journal) = self.journal.take() else {
             return;
         };
@@ -164,6 +178,20 @@ impl Scene {
             }
         }
         let mut number = 0;
+        if let Some(door) = &board.door {
+            leaf.gap();
+            self.lay_row(leaf, number, door);
+            number += 1;
+        }
+        if self.world.has_fair() && self.world.my_yard().is_some() {
+            leaf.gap();
+            // Полоска вдвое выше строки.
+            leaf.lines.push(Line {
+                part: Some(Part::Ranks),
+                ..Line::default()
+            });
+            leaf.gap();
+        }
         for section in &board.sections {
             leaf.gap();
             leaf.lines.push(Line {
@@ -185,7 +213,7 @@ impl Scene {
             return leaf.say(&row.text, DIM);
         }
         let letters = leaf.letters - INDENT;
-        let words = match self.world.call_way(row).filter(|_| row.mark == Mark::Asks) {
+        let words = match self.world.call_way(row).filter(|_| row.shows_way()) {
             Some(way) => format!("{} · {way}", row.text),
             None => row.text.clone(),
         };
@@ -280,12 +308,20 @@ impl Scene {
         let is_done = answer.is_ok();
         self.touched |= is_done;
         let (Ok(words) | Err(words)) = answer;
-        self.say(&words);
-        if is_done && deal == Deal::Feast {
-            self.close_window(); // Салют — над двором.
-        } else if let Some(journal) = &mut self.journal {
-            journal.told = Some((words, TOLD));
+        if !words.is_empty() {
+            self.say(&words);
         }
+        if is_done && deal == Deal::Feast {
+            return self.close_window(); // Салют — над двором.
+        }
+        let Some(journal) = &mut self.journal else {
+            return;
+        };
+        if is_done && deal == Deal::Fair(FairAct::Join) {
+            journal.first = 0; // Раздел ярмарки — наверху.
+        }
+        // Дела ярмарки видно по самой доске, и слов об успехе у них нет.
+        journal.told = (!words.is_empty()).then_some((words, TOLD));
     }
 
     /// Счёт в шапке и его цвет.
@@ -376,6 +412,7 @@ impl Scene {
                 two(canvas, count, HEAD);
                 canvas.rect(x, y + tall - 3, wide, 1, blend(CELL, FRAME, 150));
             }
+            Part::Ranks => self.draw_ranks(canvas, Area(x, y, wide, tall)),
             Part::Legend(from, count) => {
                 let mut left = x;
                 for &(mark, words) in LEGEND[from..].iter().take(count) {
@@ -398,6 +435,57 @@ impl Scene {
                 }
             }
         }
+    }
+
+    /// Места на ярмарке, первые три слева направо. Свой двор ниже — он занимает последнее из них
+    /// (`rivalry_cards` и `_draw_rivalry_strip`).
+    fn draw_ranks(&self, canvas: &mut Canvas, Area(x, y, wide, tall): Area) {
+        const GAP: i32 = 6;
+        let mut ranks = self.world.fair_ranks();
+        let own = ranks.iter().position(|rank| rank.is_own);
+        if let Some(own) = own.filter(|&own| own >= SEATS) {
+            ranks.swap(SEATS - 1, own);
+        }
+        ranks.truncate(SEATS);
+        let across = (wide + GAP) / SEATS as i32 - GAP;
+        for (i, rank) in (0..).zip(&ranks) {
+            let area = Area(x + i * (across + GAP), y - 2, across, 2 * tall);
+            self.draw_rank(canvas, area, rank);
+        }
+    }
+
+    /// Место, имя и счёт двора, под ними полоска: какая это доля самого большого счёта.
+    fn draw_rank(&self, canvas: &mut Canvas, Area(x, y, wide, tall): Area, rank: &Rank) {
+        let big = self.shelves().big;
+        let ink = if rank.is_own { GOLD } else { RIVAL };
+        canvas.rect(x, y, wide, tall, STRIP);
+        if rank.is_own {
+            canvas.border(x, y, wide, tall, blend(STRIP, ink, 150));
+        }
+        let letter = text::width(" ", big);
+        let badge = letter + 4 * big;
+        let place = match rank.place {
+            0 => "–".to_owned(),
+            place => place.to_string(),
+        };
+        let side = Area(x + 4, y + 3, badge, tall - 6);
+        canvas.rect(side.0, side.1, side.2, side.3, ink);
+        canvas.centred(side, big, &place, CELL);
+        let (left, right) = (x + 4 + badge + 2 * big, x + wide - 4);
+        let score = if rank.history.is_empty() {
+            "–".to_owned()
+        } else {
+            rank.score.to_string()
+        };
+        let room = text::width(&score, big);
+        canvas.label(right - room, y + 3, big, &score, ink);
+        let letters = (right - room - left) / letter - 1;
+        let name = text::cut(&rank.name, letters.max(1) as usize);
+        canvas.label(left, y + 3, big, &name, ink);
+        let bar = y + 3 + 9 * big;
+        canvas.rect(left, bar, right - left, 2 * big, EMPTY);
+        let share = rank.score.clamp(0, MAX_POINTS) * (right - left) / MAX_POINTS;
+        canvas.rect(left, bar, share, 2 * big, ink);
     }
 
     /// Знак в книге товаров: что уже брали — во весь цвет, чего ещё нет — бледный, а что откроется со

@@ -84,7 +84,7 @@ impl GameWorld {
         let has = |at: Cell| pond.iter().any(|&(cell, _)| cell == at);
         let is_own = has(middle) || SIDES.iter().any(|&way| has(beside(middle, way)));
         let is_home =
-            |&(Cell { x, y }, _): &(Cell, u8)| !self.is_workshop() && self.land.is_protected(x, y);
+            |&(Cell { x, y }, _): &(Cell, u8)| !self.is_workshop() && self.is_protected(x, y);
         let shores = |at: Cell| {
             pond.iter()
                 .any(|(cell, _)| (cell.x - at.x).abs() <= 3 && (cell.y - at.y).abs() <= 2)

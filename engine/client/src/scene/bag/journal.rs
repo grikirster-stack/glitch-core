@@ -405,8 +405,8 @@ impl Scene {
         let card = self.now.card.as_ref();
         if self.journal.is_some() {
             self.close_window();
-        } else if card.is_some_and(|card| card.lesson) {
-            self.open_lesson(); // Карточка зовёт сюда учить работника.
+        } else if let Some(desk) = card.and_then(|card| card.desk) {
+            self.open_desk(desk); // Карточка зовёт сюда: учить работника или на ярмарку.
         } else {
             self.open_journal();
         }

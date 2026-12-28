@@ -11,6 +11,7 @@ use mur_glitch_core::{
     night::Shadow,
     shades::{self, Shade},
     terrain::{Biome, HEIGHT, WIDTH},
+    world::Bot,
 };
 
 fn main() {
@@ -29,6 +30,7 @@ fn main() {
         let kind = Shadow::ALL[usize::from(recording.u8())];
         let [chases, right, stunned, frozen, grounded, steals, hero_right, air, called] =
             std::array::from_fn(|_| recording.u8() == 1);
+        let spy = usize::from(recording.u8());
         let side = |right| if right { 1 } else { -1 };
         let look = Look(recording.u16());
         let at = Vec2 {
@@ -47,6 +49,7 @@ fn main() {
             phase,
             life,
             called,
+            scarf: spy.checked_sub(1).map(|spy| Bot::ALL[spy].scarf()),
         };
         let pose = Pose {
             facing: side(hero_right),
@@ -65,10 +68,10 @@ fn main() {
             shades::draw_with_calm(&mut canvas, &shade, biome, (look, &pose), calm);
             commands += recording.check(&canvas, (shade, biome, look, pose, calm));
         }
-        if steals {
+        if steals || shade.scarf.is_some() {
             canvas.clear();
-            shades::catch(&mut canvas, phase);
-            commands += recording.check(&canvas, ("рыбка в лапах", phase));
+            shades::signs(&mut canvas, &shade, steals);
+            commands += recording.check(&canvas, ("рыбка в лапах и шарф", shade, steals));
         }
     }
     recording.finish();

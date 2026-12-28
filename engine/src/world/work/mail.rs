@@ -29,7 +29,7 @@ use crate::{
     rng::Rng,
     state::State,
     terrain::Biome,
-    world::quests::local,
+    world::{building::is_fair_neighbor, quests::local},
 };
 use alloc::{string::String, vec::Vec};
 
@@ -81,6 +81,8 @@ pub(super) struct Mail {
     till: i32,
     waiting: i32,
     bartered: i32,
+    /// Почта соседа по ярмарке зачисляет заработанное не разом: столько ещё можно в эту смену.
+    drip: i32,
     /// Во сколько раз дороже или дешевле обычного платят за каждую вещь.
     demand: Vec<(Item, f64)>,
     /// Сколько заказов края уже улетело. По именам из файла: там бывают и миры созвездия.
@@ -180,6 +182,7 @@ impl Mail {
             till: number("till", MAIL_TILL),
             waiting: number("waiting", i32::MAX),
             bartered: number("barter_waiting", i32::MAX),
+            drip: number("drip_left", 999),
             demand: demand.collect(),
             trust: trust.collect(),
             cell: saved.get("cell").and_then(super::super::cell),
@@ -210,12 +213,27 @@ impl Mail {
         file.set("till", self.till);
         file.set("waiting", self.waiting);
         file.set("barter_waiting", self.bartered);
+        file.set_or_drop("drip_left", Some(self.drip).filter(|&drip| drip > 0));
         file.set("demand", Variant::Dictionary(Dictionary(demand.collect())));
         file.set("trust", Variant::Dictionary(Dictionary(trust.collect())));
         file.set("cell", self.cell.map_or(NOWHERE, Into::into));
         file.set("sent", self.flights);
         file.set("potion", self.potion);
         file
+    }
+
+    /// Сколько рыбок уже привезли рейсы и ждёт места в ящике, до одного зачёта (`mail_waiting`).
+    pub(super) fn waits(&self) -> i32 {
+        self.waiting
+    }
+
+    /// Ракета вернётся на рассвете: сколько рыбок и сколько их войдёт в ящик, если его не трогать
+    /// (`scheduled_return`).
+    pub(super) fn returns(&self, day: i64) -> Option<[i32; 2]> {
+        let room = (MAIL_TILL - self.till - self.waiting).max(0);
+        let room = (room - self.bartered).max(0);
+        let is_due = self.away && self.day == day && self.due > 0;
+        is_due.then(|| [self.due, self.due.min(room)])
     }
 
     /// Рыбки уже в кошельке: убрать их из ящика, из долга и из полёта.
@@ -352,8 +370,26 @@ fn launch_fuel() -> Shelf {
     shelf
 }
 
+/// Какую часть заработка почта соседа по ярмарке зачисляет за рассвет: половину, а нечётную рыбку — сразу.
+fn drip_share(total: i32) -> i32 {
+    (total.max(0) + 1) / 2
+}
+
 impl GameWorld {
     fn mail_mut(&mut self, owner: i64) -> &mut Mail {
         &mut self.household_mut(owner).mail
+    }
+
+    /// Сколько рыбок почта этого двора принесёт в новую смену: рейс вернётся, а в ящик войдёт, сколько есть места
+    /// (`expected_route_payment`).
+    pub(in crate::world) fn expected_fare(&self, owner: i64) -> i32 {
+        let Some(mail) = self.household(owner).map(|farm| &farm.mail) else {
+            return 0;
+        };
+        let mut fare = mail.waiting + if mail.away { mail.due } else { 0 };
+        if is_fair_neighbor(owner) {
+            fare = drip_share(fare);
+        }
+        fare.min(MAIL_TILL - mail.till)
     }
 }
