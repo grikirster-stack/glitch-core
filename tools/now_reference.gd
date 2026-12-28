@@ -55,7 +55,7 @@ func _prepare_card() -> void:
 	_game.fair_rule = 2
 	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
-	_rewrite("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
+	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
 			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "= Game.knock.call_card(p)": "= {}",
 			"_part_turn(RollCall.call_card(), _signal_day)": "false", "_part_turn(Game.knock.step(p, _tired), _knock_day)": "false",
 			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"})
@@ -66,7 +66,7 @@ func _prepare_card() -> void:
 	_buy.source_code = _buy.source_code.replace("Game.wallet()", "fish").replace("not Game.fish_in_scenario", "false") \
 			+ "\n\nstatic var fish: int = 0\n"
 	_buy.reload()
-	_rewrite("res://scripts/machines/work_rod.gd", {"(Game.creative or true)":
+	_reword("res://scripts/machines/work_rod.gd", {"(Game.creative or true)":
 			"int(load(\"res://scripts/world/cargo_buy.gd\").fish) >= Balance.FISH_RESTOCK"})
 
 
@@ -120,7 +120,7 @@ func _wait_after(deed: Array) -> int:
 
 
 ## Поправить слова скрипта: каждые встречаются в нём ровно раз. Не нашлись — эталона не будет (_finish).
-func _rewrite(path: String, swaps: Dictionary) -> void:
+func _reword(path: String, swaps: Dictionary) -> void:
 	var script: GDScript = load(path)
 	for words: String in swaps:
 		if script.source_code.count(words) != 1:
