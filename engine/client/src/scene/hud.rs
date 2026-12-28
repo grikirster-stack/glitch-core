@@ -677,6 +677,7 @@ impl Scene {
         self.draw_waiting(canvas);
         self.draw_paper(canvas);
         self.draw_discovery(canvas);
+        self.draw_recap(canvas);
     }
 
     pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
