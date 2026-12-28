@@ -21,6 +21,7 @@ fn profile_written_by_godot_opens_completely() {
         nick: Some("Мурзик 7".into()),
         look: 0x1347,
         chest: None,
+        hat: None,
         light_threads: 0,
         shiny_threads: 0,
         recent_ips: strings(&["10.0.0.7", "192.168.1.5:24643"]),
@@ -193,4 +194,24 @@ fn a_chat_is_cut_down_and_the_muted_are_remembered_by_number() {
     assert_eq!(quiet.muted, [(7, "Борис".into())].into());
     let odd = read("[access]\nchat=\"громко\"\n");
     assert!(!odd.knows_rules && odd.chat == Mode::Text && odd.muted.is_empty());
+}
+
+#[test]
+fn the_embroidered_hat_has_four_rows_and_an_empty_one_does_not_hide_the_ears() {
+    let hat = |value: &str| {
+        let cfg = ConfigFile::parse(format!("[atelier]\nhat={value}\n").as_bytes()).unwrap();
+        Profile::read(&cfg).hat
+    };
+    for bad in [
+        "1234",
+        "\"\"",
+        "\"00000000000000000000000000000000\"",
+        "\"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFG\"",
+        "\"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF\"",
+        "\"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF\"",
+    ] {
+        assert_eq!(hat(bad), None);
+    }
+    let cells = hat("\"000000000000000000000000000000Af\"").unwrap();
+    assert_eq!(&cells[30..], &[10, 15]);
 }

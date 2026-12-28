@@ -1,4 +1,4 @@
-//! Полоски вышивки на грудке (Atelier.runs и Atelier.draw).
+//! Вышивка на грудке и шапке (Atelier.runs, Atelier.draw и Atelier.draw_hat).
 use crate::{
     canvas::Rect,
     catalog::Rgba,
@@ -12,8 +12,26 @@ const SHINE: [u8; 16] = [0, 2, 2, 2, 3, 1, 1, 4, 4, 4, 5, 5, 5, 3, 1, 3];
 const TINT: [u32; 6] = [0xffffff, 0xfff0b0, 0xffffff, 0xffd2de, 0xd2ffe0, 0xd6e6ff];
 
 #[derive(Clone, Copy)]
-pub struct Stitch<'a> {
-    pub cells: &'a Patch,
+pub struct Embroidery<'a> {
+    pub chest: Option<&'a Patch>,
+    pub hat: Option<&'a dna::HatPatch>,
+    pub light: u8,
+    pub shine: u8,
+}
+
+impl<'a> Embroidery<'a> {
+    pub(super) fn stitch<const N: usize>(self, cells: &'a [u8; N]) -> Stitch<'a, N> {
+        Stitch {
+            cells,
+            light: self.light,
+            shine: self.shine,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Stitch<'a, const N: usize = 56> {
+    pub cells: &'a [u8; N],
     pub light: u8,
     pub shine: u8,
 }
@@ -39,7 +57,7 @@ fn owns(bits: u8, thread: u8) -> bool {
     thread != 0 && bits & (1 << (thread - 1)) != 0
 }
 
-impl<'a> Stitch<'a> {
+impl<'a, const N: usize> Stitch<'a, N> {
     /// Клетки одного цвета в одном ряду дышат вместе.
     pub fn runs(self) -> impl Iterator<Item = Run> + 'a {
         let mut i = 0;
@@ -51,7 +69,7 @@ impl<'a> Stitch<'a> {
                 if color == 0 {
                     continue;
                 }
-                while i % 8 != 0 && self.cells[i] == color {
+                while i < N && i % 8 != 0 && self.cells[i] == color {
                     i += 1;
                 }
                 let glow = if owns(self.light, 8) {
@@ -92,15 +110,10 @@ impl<'a> Stitch<'a> {
             }
         };
         for r in self.runs() {
-            let y = torso.y + 2. + f32::from(r.y);
+            let Rect { x, y, .. } = r.rect(torso, left);
             if y + 1. > torso.bottom() - 1. + 0.01 {
                 break;
             }
-            let x = if left {
-                torso.right() - f32::from(r.x + r.len)
-            } else {
-                torso.x + f32::from(r.x)
-            };
             let lit = r.glow != Glow::None;
             let mut color = PALETTE[usize::from(r.color)];
             if r.glow == Glow::Lit {
@@ -126,6 +139,17 @@ impl<'a> Stitch<'a> {
                 fill(Rect::new(x + f32::from(i), y, 1., 1.), hurt(c), lit);
             }
         }
+    }
+}
+
+impl Run {
+    pub(super) fn rect(self, torso: Rect, left: bool) -> Rect {
+        let x = if left {
+            torso.right() - f32::from(self.x + self.len)
+        } else {
+            torso.x + f32::from(self.x)
+        };
+        Rect::new(x, torso.y + 2. + f32::from(self.y), f32::from(self.len), 1.)
     }
 }
 

@@ -10,7 +10,7 @@ fn main() {
     let (mut runs, mut draws, mut bright) = (0, 0, 0);
     let mut peak = 0f32;
     for (n, step) in steps.iter().enumerate() {
-        let patch = Stitch {
+        let patch: Stitch<'_> = Stitch {
             cells: step
                 .get("cells")
                 .unwrap()

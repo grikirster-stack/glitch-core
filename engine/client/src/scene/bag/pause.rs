@@ -515,6 +515,7 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.chest_patch = profile.chest;
+        self.hat_patch = profile.hat;
         self.shiny_threads = profile.shiny_threads;
         self.light_threads = profile.light_threads;
         (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
