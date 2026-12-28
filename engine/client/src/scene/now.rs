@@ -157,38 +157,10 @@ impl Scene {
         told.fold(line, |line, (mouse, own)| line.replace(mouse, own))
     }
 
-    /// Строка мира на языке игрока: целиком или по шаблону, по которому её собрало ядро. `None` — игрок
-    /// говорит по-русски или перевода нет.
+    /// Строка мира на языке игрока: целиком, по шаблону, по которому её собрало ядро, или по
+    /// предложениям. `None` — игрок говорит по-русски или перевода нет.
     pub(super) fn translated(&self, words: &str) -> Option<String> {
-        let lang = self.lang;
-        if lang == Default::default() {
-            return None;
-        }
-        let whole = lang.text(words);
-        if whole != words {
-            return Some(whole.into());
-        }
-        let parts = |rest: &str, sign: &str| {
-            let (number, tail) = rest.split_once(sign)?;
-            let is_number = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
-            is_number.then(|| (number.to_owned(), tail.to_owned()))
-        };
-        if let Some((number, title)) = words
-            .strip_prefix("Глава ")
-            .and_then(|rest| parts(rest, ". "))
-        {
-            let head = lang.text("Глава %d. %s").replacen("%d", &number, 1);
-            return Some(head.replacen("%s", lang.text(&title), 1));
-        }
-        if let Some((number, all)) = words
-            .strip_prefix("Шаг ")
-            .and_then(|rest| parts(rest, " из "))
-        {
-            return Some(lang.fill("Шаг {n} из {all}", &[("n", &number), ("all", &all)]));
-        }
-        let number = words.strip_prefix("Дальше — глава ")?;
-        let is_number = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
-        is_number.then(|| lang.fill("Дальше — глава {n}", &[("n", number)]))
+        self.lang.say(words)
     }
 
     /// Слова игры на языке игрока и с подписями его кнопок. Чего нет в словаре — по-русски, как было.

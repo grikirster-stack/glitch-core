@@ -311,21 +311,29 @@ impl Scene {
             );
         };
         let number = chapter.number();
-        center(
-            canvas,
-            middle,
-            8,
-            3,
-            &format!("Глава {number} пройдена"),
-            MINT,
-        );
-        let name = chapter.book().title;
-        center(canvas, middle, 36, 2, &format!("«{name}»"), LIGHT);
+        let lang = self.lang;
+        let is_russian = lang == Default::default();
+        // Время в строке словаря записано как «%d:%02d»: минуты и секунды.
+        let timed = |key: &str, seconds: f64| lang.text(key).replace("%d:%02d", &clock(seconds));
+        let head = if is_russian {
+            format!("Глава {number} пройдена")
+        } else {
+            lang.text("ГЛАВА %d ПРОЙДЕНА")
+                .replace("%d", &number.to_string())
+        };
+        center(canvas, middle, 8, 3, &head, MINT);
+        let name = lang.text(chapter.book().title);
+        let name = lang.fill("«{title}»", &[("title", name)]);
+        center(canvas, middle, 36, 2, &name, LIGHT);
         canvas.play(&finale.stars.list, (0, 0), light, Material::Lit);
         let labels = [
-            "пройдена".to_owned(),
-            "без передышек".to_owned(),
-            format!("быстрее {}", clock(*par)),
+            lang.text("пройдена").to_owned(),
+            lang.text("без передышек").to_owned(),
+            if is_russian {
+                format!("быстрее {}", clock(*par))
+            } else {
+                timed("быстрее %d:%02d", *par)
+            },
         ];
         for (i, (label, got)) in (0..).zip(labels.iter().zip(marks)) {
             let ink = if *got { 0xffeb99 } else { DIM };
@@ -333,27 +341,44 @@ impl Scene {
         }
         let mut y = 118;
         if *fresh > 0 && *shown > 1.6 {
-            let words = format!("Новый рекорд звёзд! Рыбок: +{}", i32::from(*fresh) * 5);
+            let fish = i32::from(*fresh) * 5;
+            let words = if is_russian {
+                format!("Новый рекорд звёзд! Рыбок: +{fish}")
+            } else {
+                let more = lang.text("Рыбки: %d").replace("%d", &format!("+{fish}"));
+                format!("{} {more}", lang.text("Новый рекорд звёзд!"))
+            };
             center(canvas, middle, y, 1, &words, GOLD);
         }
         y += 14;
         let letters = text::fit(600 / big);
         for part in outro.split('\n') {
-            for row in wrap(part, letters) {
+            let part = self.translated(part).unwrap_or_else(|| part.to_owned());
+            for row in wrap(&part, letters) {
                 center(canvas, middle, y, big, &row, TEXT);
                 y += line;
             }
             y += 3;
         }
-        let stats = format!("Время главы: {}   Передышек: {deaths}", clock(*took));
+        let stats = if is_russian {
+            format!("Время главы: {}   Передышек: {deaths}", clock(*took))
+        } else {
+            let rests = lang
+                .text("Передышек: %d")
+                .replace("%d", &deaths.to_string());
+            format!("{}   {rests}", timed("Время главы: %d:%02d", *took))
+        };
         center(canvas, middle, y + 5, big, &stats, LIGHT);
         let at = self.finale_cursor();
         for (choice, area) in self.choices(finale) {
             let words = match choice {
-                Choice::Next(next) => format!("Дальше: глава {}", next.number()),
-                Choice::Again => "Ещё раз".into(),
-                Choice::Stay => "Остаться на планете".into(),
-                Choice::Leave => "В меню".into(),
+                Choice::Next(next) => {
+                    let n = next.number().to_string();
+                    lang.fill("Дальше: глава {n}", &[("n", &n)])
+                }
+                Choice::Again => lang.text("Ещё раз").into(),
+                Choice::Stay => lang.text("Остаться на планете").into(),
+                Choice::Leave => lang.text("В меню").into(),
             };
             let is_main = matches!(choice, Choice::Next(_) | Choice::Stay);
             let is_hot = holds(area, at) && (!self.by_touch() || self.is_steered());

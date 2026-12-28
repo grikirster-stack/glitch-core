@@ -5,6 +5,136 @@ use std::{collections::HashMap, sync::OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/lexicon.rs"));
 
+/// Вставка в строке словаря: число, слова по порядку или слова с именем.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Slot {
+    Number,
+    Words,
+    Named(&'static str),
+}
+
+/// Строка словаря со вставками: «Глава %d. %s», «Шаг {n} из {all}».
+struct Template {
+    key: &'static str,
+    /// Слова вокруг вставок, на одно больше, чем вставок.
+    parts: Vec<&'static str>,
+    slots: Vec<Slot>,
+}
+
+impl Template {
+    fn parse(key: &'static str) -> Option<Self> {
+        let (mut parts, mut slots, mut start, mut at) = (Vec::new(), Vec::new(), 0, 0);
+        let bytes = key.as_bytes();
+        while at < bytes.len() {
+            let slot = match bytes[at] {
+                b'%' => match bytes.get(at + 1)? {
+                    b's' => (Slot::Words, at + 2),
+                    b'd' => (Slot::Number, at + 2),
+                    // «%%», «%02d» и прочее — не для узнавания.
+                    _ => return None,
+                },
+                b'{' => {
+                    let end = at + key[at..].find('}')?;
+                    let name = &key[at + 1..end];
+                    let is_name = !name.is_empty()
+                        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+                    if !is_name {
+                        return None;
+                    }
+                    (Slot::Named(name), end + 1)
+                }
+                _ => {
+                    at += 1;
+                    continue;
+                }
+            };
+            parts.push(&key[start..at]);
+            slots.push(slot.0);
+            (start, at) = (slot.1, slot.1);
+        }
+        parts.push(&key[start..]);
+        if slots.is_empty() {
+            return None;
+        }
+        let letters = parts
+            .iter()
+            .flat_map(|part| part.chars())
+            .filter(|c| c.is_alphabetic());
+        // «%s: %s» узнаётся где угодно, а вставки без слова между ними не разделить.
+        let is_clear = parts[1..parts.len() - 1]
+            .iter()
+            .all(|part| !part.is_empty());
+        (letters.count() >= 3 && is_clear).then_some(Self { key, parts, slots })
+    }
+
+    /// Что стоит на местах вставок, если строку собрали по этому шаблону.
+    fn fit<'t>(&self, text: &'t str) -> Option<Vec<&'t str>> {
+        let (first, last) = (self.parts[0], self.parts[self.parts.len() - 1]);
+        if text.len() < first.len() + last.len()
+            || !text.starts_with(first)
+            || !text.ends_with(last)
+        {
+            return None;
+        }
+        let (mut at, end) = (first.len(), text.len() - last.len());
+        let mut values = Vec::new();
+        for part in &self.parts[1..self.parts.len() - 1] {
+            let found = at + text.get(at..end)?.find(part)?;
+            values.push(&text[at..found]);
+            at = found + part.len();
+        }
+        values.push(text.get(at..end)?);
+        let fits = values
+            .iter()
+            .zip(&self.slots)
+            .all(|(value, slot)| match slot {
+                Slot::Number => !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()),
+                _ => !value.trim().is_empty(),
+            });
+        fits.then_some(values)
+    }
+
+    /// Перевод шаблона с переведёнными вставками. `None` — переводчик потерял вставку.
+    fn fill(&self, words: &str, values: &[String]) -> Option<String> {
+        let mut out = String::new();
+        let mut rest = words;
+        let mut order = 0;
+        while let Some(at) = rest.find(['%', '{']) {
+            out += &rest[..at];
+            let tail = &rest[at..];
+            let (value, used) =
+                if let Some(name) = tail.strip_prefix('{').and_then(|t| t.split_once('}')) {
+                    let named = |slot: &Slot| matches!(slot, Slot::Named(own) if *own == name.0);
+                    let i = self.slots.iter().position(named)?;
+                    (&values[i], name.0.len() + 2)
+                } else if tail.starts_with("%s") || tail.starts_with("%d") {
+                    order += 1;
+                    (values.get(order - 1)?, 2)
+                } else {
+                    out += &tail[..1];
+                    rest = &tail[1..];
+                    continue;
+                };
+            out += value;
+            rest = &tail[used..];
+        }
+        Some(out + rest)
+    }
+}
+
+fn is_russian(text: &str) -> bool {
+    text.chars()
+        .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+}
+
+thread_local! {
+    /// Уже узнанные строки: карточку и ленту рисуют каждый кадр.
+    static SAID: std::cell::RefCell<HashMap<(usize, String), Option<String>>> = Default::default();
+}
+
+/// Глубже этого вставки в вставках не разбираем.
+const DEPTH: usize = 3;
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Lang(usize);
 
@@ -73,6 +203,103 @@ impl Lang {
         out + rest
     }
 
+    /// Строка мира, которую ядро собрало из ключа словаря: целиком, по шаблону («Глава %d. %s») или
+    /// по предложениям. `None` — по-русски или перевода нет; тогда её показывают как есть.
+    pub fn say(self, text: &str) -> Option<String> {
+        if self.0 == 0 || !is_russian(text) {
+            return None;
+        }
+        let key = (self.0, text.to_owned());
+        if let Some(said) = SAID.with_borrow(|said| said.get(&key).cloned()) {
+            return said;
+        }
+        let said = self.say_at(text, 0);
+        SAID.with_borrow_mut(|known| {
+            if known.len() > 4096 {
+                known.clear();
+            }
+            known.insert(key, said.clone());
+        });
+        said
+    }
+
+    fn say_at(self, text: &str, depth: usize) -> Option<String> {
+        if !is_russian(text) {
+            return Some(text.into());
+        }
+        let whole = self.text(text);
+        if whole != text {
+            return Some(whole.into());
+        }
+        if depth >= DEPTH {
+            return None;
+        }
+        static TEMPLATES: OnceLock<Vec<Template>> = OnceLock::new();
+        let templates = TEMPLATES.get_or_init(|| {
+            let keys = COLUMNS[0].1.split('\0');
+            keys.filter_map(Template::parse).collect()
+        });
+        for template in templates {
+            let words = self.text(template.key);
+            let Some(values) = template.fit(text).filter(|_| words != template.key) else {
+                continue;
+            };
+            let values: Option<Vec<String>> = values
+                .iter()
+                .map(|value| self.say_at(value, depth + 1))
+                .collect();
+            if let Some(said) = values.and_then(|values| template.fill(words, &values)) {
+                return Some(said);
+            }
+        }
+        self.sentences(text, depth)
+    }
+
+    /// Строку склеили из предложений словаря: «Вот первая ленточка Ивы. … У тебя складной мост: …».
+    fn sentences(self, text: &str, depth: usize) -> Option<String> {
+        let mut starts = vec![0];
+        for (at, sign) in text.match_indices(['.', '!', '?', '…']) {
+            let after = at + sign.len();
+            if text[after..].starts_with(' ') {
+                starts.push(after + 1);
+            }
+        }
+        if starts.len() < 2 {
+            return None;
+        }
+        let end = |i: usize| starts.get(i).map_or(text.len(), |&next| next - 1);
+        let mut said = Vec::new();
+        let mut i = 0;
+        while i < starts.len() {
+            // Самый длинный кусок из целых предложений, который есть в словаре.
+            let chunk = (i + 1..=starts.len()).rev().find_map(|j| {
+                let piece = &text[starts[i]..end(j)];
+                let shown = if j == i + 1 {
+                    self.say_at(piece, depth + 1)
+                } else {
+                    None
+                };
+                // Хвост, который ядро приклеивает к фразе, лежит в словаре с пробелом впереди.
+                let glued = format!(" {piece}");
+                let shown = shown
+                    .or_else(|| {
+                        Some(self.text(piece))
+                            .filter(|s| *s != piece)
+                            .map(Into::into)
+                    })
+                    .or_else(|| {
+                        let tail = self.text(&glued);
+                        (tail != glued).then(|| tail.trim_start().to_owned())
+                    });
+                shown.map(|shown| (j, shown))
+            });
+            let (next, shown) = chunk?;
+            said.push(shown);
+            i = next;
+        }
+        Some(said.join(" "))
+    }
+
     /// Первая буква строчная, как посреди фразы: «E - поговори…». По-турецки у I и İ свои строчные.
     pub fn lower_first(self, text: &str) -> String {
         let mut letters = text.chars();
@@ -123,6 +350,32 @@ mod tests {
         let date = english.fill("{day} {month}", &[("day", "28"), ("month", "December")]);
         assert_eq!(date, "December 28");
         assert_eq!(Lang::from_code("xx"), Lang::default());
+    }
+
+    #[test]
+    fn a_line_built_by_a_template_or_from_sentences_is_found() {
+        let english = Lang::from_code("en");
+        let head = english.say("Глава 2. Слышно в обе стороны");
+        assert_eq!(head.as_deref(), Some("Chapter 2. Heard Both Ways"));
+        let probe = "Питание: горит   ·   Луч «туда»: ?   ·   Луч «обратно»: сломан!";
+        let probe = english.say(probe);
+        assert_eq!(
+            probe.as_deref(),
+            Some("Power: on   ·   “Out” beam: ?   ·   “Back” beam: broken!")
+        );
+        let ribbon = "Вот первая ленточка Ивы. Отсюда начинается переход через трещину. \
+                      У тебя складной мост: поставь опоры и балки.";
+        assert_eq!(
+            english.say(ribbon).as_deref(),
+            Some(
+                "Here is Willow's first ribbon. The crossing over the crack starts here. \
+                 You have the folding bridge: set up the posts and planks."
+            )
+        );
+        // Вставку не узнали — вся строка остаётся русской, а не наполовину переведённой.
+        assert_eq!(english.say("Глава 2. Чего нет в словаре"), None);
+        assert_eq!(Lang::default().say("Глава 2. Слышно в обе стороны"), None);
+        assert_eq!(english.say("1:05"), None);
     }
 
     #[test]

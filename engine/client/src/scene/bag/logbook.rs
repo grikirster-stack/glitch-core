@@ -65,7 +65,7 @@ impl Scene {
     fn log_lines(&self, pages: &Pages) -> Vec<(String, u32)> {
         let sheet = self.paper_sheet();
         let letters = text::fit(sheet.list.2 / sheet.big);
-        let retold = |words: &str| self.retell(words);
+        let retold = |words: &str| self.tell(words);
         let parts = [(&pages.now, title::GOLD)].into_iter();
         let parts = parts.chain(pages.lines.iter().map(|line| (line, TEXT)));
         let mut lines = Vec::new();
@@ -152,8 +152,10 @@ impl Scene {
         let (big, line, shown) = (sheet.big, sheet.line(), sheet.rows());
         let Area(x, y, wide, tall) = sheet.frame;
         title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
-        canvas.label(sheet.head.0, sheet.head.1, 2, &open.pages.title, TITLE);
-        let close = if self.phone { "Закрыть" } else { "×" };
+        let title = self.translated(&open.pages.title);
+        let title = title.as_deref().unwrap_or(&open.pages.title);
+        canvas.label(sheet.head.0, sheet.head.1, 2, title, TITLE);
+        let close = self.lang.text(if self.phone { "Закрыть" } else { "×" });
         self.draw_push(canvas, (sheet.close, big), close, (CELL, EDGE), true);
         let Area(left, top, across, high) = sheet.list;
         let rows = open.lines.iter().skip(open.first).take(shown);
@@ -170,7 +172,11 @@ impl Scene {
         }
         if !self.phone {
             let way = "Колесо или стрелки - листать. E или Esc - закрыть";
-            canvas.label(x + 12, y + tall - 13, 1, &self.labels().line(way), DIM);
+            let way = match self.translated(way) {
+                Some(shown) => self.labels().line_in(self.lang, way, &shown),
+                None => self.labels().line(way),
+            };
+            canvas.label(x + 12, y + tall - 13, 1, &way, DIM);
         }
     }
 }
