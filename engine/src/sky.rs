@@ -122,8 +122,9 @@ impl Sky {
     }
 
     /// Что выросло за озером и чей голос сейчас отзывается. Роща летит с котиком из края в край. Зовём раз на кадр.
-    pub fn grow(&mut self, world: &GameWorld) {
-        self.grove = Grove::of(world, self.grove.take());
+    /// `own` — своя роща гостя: её видно из мира на сервере, у которого своей рощи нет.
+    pub fn grow(&mut self, world: &GameWorld, own: Option<&crate::echo::song::Song>) {
+        self.grove = Grove::of(world, own, self.grove.take());
     }
 
     pub fn hour(&self) -> &Hour {

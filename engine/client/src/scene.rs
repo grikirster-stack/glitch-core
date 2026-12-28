@@ -27,6 +27,7 @@ mod folk;
 mod friends;
 mod ghost;
 mod giant;
+mod grove;
 mod hud;
 mod indoors;
 mod interference;
@@ -269,6 +270,13 @@ pub(crate) struct Scene {
     unheard: BTreeMap<i64, String>,
     /// Правила игры по сети он уже прочёл.
     knows_rules: bool,
+    /// Своя роща из профиля и из своего ли она мира ([`grove`]).
+    own_grove: mur_glitch_core::echo::song::Song,
+    own_grove_home: bool,
+    /// Новые имена своей рощи для профиля: их записывает игра.
+    pub(crate) grove_news: Option<mur_glitch_core::godot::Variant>,
+    /// Через сколько секунд в гостях сказать о своей роще. `None` — уже сказали или не в гостях.
+    grove_hello: Option<f64>,
     interference: interference::Signals,
     chest_patch: Option<mur_glitch_core::dna::Patch>,
     crew_patch: Option<mur_glitch_core::dna::Patch>,
@@ -474,6 +482,10 @@ impl Scene {
             chat: mur_glitch_core::chat::Mode::Text,
             unheard: BTreeMap::new(),
             knows_rules: false,
+            own_grove: Default::default(),
+            own_grove_home: false,
+            grove_news: None,
+            grove_hello: None,
             interference: interference::Signals::default(),
             chest_patch: None,
             crew_patch: None,
@@ -1116,6 +1128,7 @@ impl Scene {
         if self.is_still() {
             return;
         }
+        self.step_grove();
         if self.editor.is_some() {
             return self.step_editor(held);
         }

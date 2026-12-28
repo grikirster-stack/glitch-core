@@ -13,6 +13,7 @@ use crate::{
         tasks::{Solved, Task},
     },
     dna::{self, Patch},
+    echo::song::Song,
     godot::{ConfigFile, Variant},
     keymap::Keymap,
     scheme::{self, Scheme},
@@ -111,6 +112,10 @@ pub struct Profile {
     pub schemes: Vec<Scheme>,
     /// Чем закрывались смены ярмарки в последних мирах.
     pub shifts: FirstRuns,
+    /// Своя роща: имена, которые лапа из озера спела в своём мире (`story/grove`). Её видно и из миров на сервере.
+    pub grove: Song,
+    /// Роща из своего мира. Рощу друга, у которого котик был в гостях, помним, только пока своей нет.
+    pub grove_home: bool,
 }
 
 impl Profile {
@@ -314,6 +319,10 @@ impl Profile {
                 .take(scheme::mine::MINE)
                 .collect(),
             shifts: FirstRuns::read(config.get("fair", "first"), config.get("fair", "recent")),
+            grove: Song::read(config.get("story", "grove"), false),
+            grove_home: config
+                .get("story", "grove")
+                .is_some_and(|grove| grove.flag("home", false)),
         }
     }
 }
