@@ -50,7 +50,10 @@ func _run() -> void:
 	_calm = load("res://scripts/ui/glitch_fx.gd")
 	var Recorder: GDScript = load("res://engine/tools/draw_recorder.gd")
 	Recorder.pen = _pen
-	_picture = Recorder.open_node("res://scripts/entities/knock_fx.gd", {"not PixelCanvas.can_draw()": "false"}).new()
+	_picture = Recorder.open_node("res://scripts/entities/knock_fx.gd", {
+		"not PixelCanvas.can_draw()": "false",
+		"dots(self, ": "dots(Pen.pen, ",
+	}).new()
 	_ask_worlds(KNOCK_OUTPUT, "История «Кто стучит?»", 160, 8)
 
 
@@ -83,9 +86,7 @@ func _settle(number: int) -> PackedByteArray:
 		_tech.read_chapters = Array([], TYPE_INT, "", null) if number % 8 == 7 else Array([9], TYPE_INT, "", null)
 	elif _rng.randi_range(0, 3) == 0:
 		_tech.read_chapters = Array([1], TYPE_INT, "", null)
-	var file := super(number)
-	# Терминалы лагеря на месте: в одном из них — глава об этом стуке.
-	return file
+	return super(number)
 
 
 func _yard() -> void:
@@ -163,10 +164,14 @@ func _obey() -> Array:
 			_hero.inv.add(item, 1)
 			return ["craft", item]
 		"Переставь горелку":
-			if _world.machines.has(c) and _hero.inv.add(IDs.I.BURNER, 1) == 0:
-				_world.machines[c].fuel = []
-				_machines.remove_machine(c)
-				return ["shift", c]
+			if _world.machines.has(c):
+				var m: Node = _world.machines[c]
+				var before: Array = _save._item_nodes()
+				m.fuel = []
+				_hero._try_pickup(c)
+				if m.is_queued_for_deletion():
+					m.free()
+				return ["shift", c, _tosses(before)]
 		"Поверни горелку к ростку":
 			for i in _burners.size():
 				if _burners[i] == c:
@@ -211,8 +216,11 @@ func _put(kind: String, item: int, near: Vector2i, down: int) -> Array:
 		var c := near + Vector2i(_rng.randi_range(-3, 3) if i > 0 else 0, -_rng.randi_range(0, 3) if down == 0 and i > 0 else 0)
 		if down > 0:
 			c = _ground(c.x)
+		if kind == "LightBud" and load("res://scripts/machines/light_bud.gd").soil_denial(c) != "":
+			continue
 		if not _place(kind, c):
 			continue
+		_hero.nick = "Игрок"
 		_hero._stamp_placed(kind, c)
 		_hero.inv.remove_id(item, 1)
 		if kind == "Burner":
@@ -225,11 +233,16 @@ func _read(c: Vector2i) -> Array:
 	var before: Array = _save._item_nodes()
 	_hero.global_position = _world.cell_to_world(c)
 	_hero._read_terminal(c)
+	return ["study", c, _hero.global_position, _tosses(before)]
+
+
+## Что выпало из полного рюкзака и как подпрыгнуло: это случай.
+func _tosses(before: Array) -> PackedFloat64Array:
 	var tosses := PackedFloat64Array()
 	for e: Node2D in _save._item_nodes():
 		if not before.has(e):
 			tosses.append_array([e.vel.x, e.vel.y, e.count])
-	return ["study", c, _hero.global_position, tosses]
+	return tosses
 
 
 ## Котик у колокольчика нажимает E.
@@ -237,9 +250,10 @@ func _ring() -> Array:
 	var bell: Node2D = _world.yard_bell
 	if bell == null or not _world.yard_stands():
 		return ["rest"]
+	var before: Array = _save._item_nodes()
 	_hero.global_position = _home()
 	_hero._ring_bell(bell)
-	return ["ring", _hero.global_position]
+	return ["ring", _hero.global_position, _tosses(before)]
 
 
 func _home() -> Vector2:
@@ -277,7 +291,7 @@ func _go(at: Vector2) -> Array:
 
 ## Помигать лампой: рычаг щёлкает через столько кадров.
 func _blink() -> Array:
-	if not _world.machines.has(_switch) or not _world.machines.has(_burners[0]):
+	if _switch.x < 0 or not _world.machines.has(_switch) or not _world.machines.has(_burners[0]):
 		return ["rest"]
 	var fuel := _stoke_as(0, [[IDs.I.COAL, 12]], 20.0, 1, true, 0)
 	if _rng.randi_range(0, 4) > 0:
@@ -320,6 +334,7 @@ func _grow(share: float) -> Array:
 		return ["rest"]
 	var bud: Node = buds[_rng.randi_range(0, buds.size() - 1)]
 	bud.grow = share
+	bud.progress = share
 	return ["grow", bud.cell, share]
 
 
@@ -328,6 +343,8 @@ func _grow(share: float) -> Array:
 func _frame() -> void:
 	_ears.take()
 	super()
+	if _world.yard_neighbour != null:
+		_world.yard_neighbour._process(FRAME)   # облачко над крыльцом гаснет само
 	var heard: PackedFloat64Array = _ears.take()
 	for i in range(0, heard.size(), 5):
 		var id: String = _ears.names[int(heard[i])]
@@ -345,8 +362,11 @@ func _story() -> Array:
 	var near: Node2D = _world.yard_neighbour
 	var said: String = near.say_text if near != null and near.say_t > 0.0 else ""
 	_calm.calm = _rng.randi_range(0, 3) == 0
+	var is_calm: bool = _calm.calm
+	var light := _light()
+	_calm.calm = false
 	var out := [knock.save_state(), _lines.duplicate(), _knocks.duplicate(), knock.bell_hint(),
-			knock.gift_waits() and _world.yard_stands(), knock.diary_cell(), knock.diary_goes_on(), said, _calm.calm, _light()]
+			knock.gift_waits() and _world.yard_stands(), knock.diary_cell(), knock.diary_goes_on(), said, is_calm, light]
 	_lines.clear()
 	_knocks.clear()
 	return out
@@ -357,5 +377,8 @@ func _light() -> Array:
 	if _chimes.playing():
 		for field in ["soft", "_lamps", "_pool_at", "_lamp", "_pool", "_rings"]:
 			_picture.set(field, _chimes.live.get(field))
+		if _calm.calm:   # с «Меньше глитча» кругов не заводят, а здесь её включили только сейчас
+			var none: Array[float] = []
+			_picture._rings = none
 		_picture._draw()
 	return _pen.list

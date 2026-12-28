@@ -128,12 +128,12 @@ impl GameWorld {
                 | Kind::Rod
                 | Kind::Stall
         );
-        let signed = farm || matches!(kind, Kind::SkiRental | Kind::Statue | Kind::WormBurrow);
-        let owned = signed
+        let signed = farm
             || matches!(
                 kind,
-                Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
+                Kind::LightBud | Kind::SkiRental | Kind::Statue | Kind::WormBurrow
             );
+        let owned = signed || matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
         let mut own = Vec::new();
         if owned {
             own.push(("owner_uid", Variant::Int(self.uid)));

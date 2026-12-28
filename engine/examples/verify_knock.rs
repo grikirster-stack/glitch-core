@@ -8,9 +8,10 @@ use mur_glitch_core::{
     canvas::{Canvas, Draw, Rect},
     godot::Variant,
     math::Vec2,
+    profile::DEFAULT_NICK,
     sound::Sound,
     street,
-    world::{GameWorld, Work, STEP},
+    world::{GameWorld, Reply, Work, STEP},
     worldgen::Cell,
     yard,
 };
@@ -44,14 +45,7 @@ struct Heard {
 
 impl Heard {
     fn listen(&mut self, world: &mut GameWorld) {
-        let own = |line: &String| {
-            LINES
-                .iter()
-                .chain([&ALL_TOLD])
-                .any(|&start| line.starts_with(start))
-        };
-        let lines = world.said.drain(..).filter(own);
-        self.lines.extend(lines.map(Variant::String));
+        self.lines.extend(world.said.drain(..).map(Variant::String));
         for cue in world.ear.cues.drain(..) {
             let Some((_, name)) = SOUNDS.iter().find(|(sound, _)| *sound == cue.sound) else {
                 continue;
@@ -59,7 +53,7 @@ impl Heard {
             let at = cue.at.unwrap_or(Vec2::new(-1., -1.));
             let volume = f64::from(cue.volume);
             assert_eq!(cue.pitch, 1.0.into());
-            let knock = [(*name).into(), at.into(), volume.into(), 1.0.into()];
+            let knock: [Variant; 4] = [(*name).into(), at.into(), volume.into(), 1.0.into()];
             self.knocks.push(knock.into_iter().collect());
         }
     }
@@ -85,7 +79,7 @@ impl Heard {
         };
         let story = vec![
             known,
-            core::mem::take(&mut self.lines).into_iter().collect(),
+            own(&core::mem::take(&mut self.lines)),
             core::mem::take(&mut self.knocks).into_iter().collect(),
             world.bell_hint().unwrap_or("").into(),
             world.has_knock_gift().into(),
@@ -104,6 +98,7 @@ fn main() {
     let mut told: BTreeMap<String, u32> = BTreeMap::new();
     for (number, case) in dump.list("worlds").iter().enumerate() {
         let mut world = now::open(case);
+        world.sower.nick = DEFAULT_NICK.into();
         let title = format!("Мир {number}, {}", world.land.biome.id());
         let before = failures;
         let mut heard = Heard::default();
@@ -134,6 +129,8 @@ fn main() {
             }
             let (light, godot) = story.as_array().unwrap().split_last().unwrap();
             let is_calm = godot.last().unwrap();
+            let mut godot = godot.to_vec();
+            godot[1] = own(godot[1].as_array().unwrap());
             let rust = heard.story(&world, is_calm);
             for (godot, rust) in godot
                 .iter()
@@ -179,6 +176,16 @@ fn main() {
     }
 }
 
+/// Слова игры об этой истории. Об остальном она говорит своим чередом.
+fn own(lines: &[Variant]) -> Variant {
+    let is_own = |line: &&Variant| {
+        let mut starts = LINES.iter().chain([&ALL_TOLD]);
+        let line = line.as_str().unwrap();
+        starts.any(|&start| line.starts_with(start))
+    };
+    lines.iter().filter(is_own).cloned().collect()
+}
+
 fn godot_words(card: &Variant) -> String {
     let words = card.as_array().unwrap()[0].as_str().unwrap();
     words.split(" · ").next().unwrap().to_owned()
@@ -191,11 +198,16 @@ fn live(world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Hea
         "ring" => {
             now::leave(world);
             world.hero.position = place(&deed[1]);
+            let lying = world.drops.list.len();
             let at = yard::bell_center(world.land.camp);
             let bell = world.aim_cell(at);
             for held in [false, true, false] {
-                world.touch(bell, held);
+                // Обычный звон будит Пушка, и отвечает он тому, кто звонил.
+                if world.touch(bell, held) == Some(Reply::Rang(true)) {
+                    world.said.push(yard::note(yard::BELL_WAKE));
+                }
             }
+            settle(world, lying, &deed[2]);
         }
         "talk" => {
             let npc = deed[1].as_int().unwrap() as usize;
@@ -211,13 +223,7 @@ fn live(world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Hea
             let read = (0..200).find_map(|_| world.touch(desk, true));
             assert!(read.is_some(), "терминал не прочитан");
             world.touch(desk, false);
-            let Variant::PackedFloat64Array(tosses) = &deed[3] else {
-                panic!("куда подпрыгнуло, не записано");
-            };
-            let mut tosses = tosses.as_chunks().0.iter();
-            let fresh = world.drops.list[lying..].iter_mut();
-            fresh.for_each(|drop| now::look::settle(drop, tosses.next()));
-            assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
+            settle(world, lying, &deed[3]);
         }
         "morning" => {
             world.clock.day = deed[1].as_int().unwrap();
@@ -244,17 +250,31 @@ fn live(world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Hea
                 panic!("здесь не росток");
             };
             bud.grow = deed[2].as_float().unwrap();
+            world.buildings[i].progress = bud.grow;
         }
         "shift" => {
             let i = building(world, 1);
+            let lying = world.drops.list.len();
             if let Work::Burner(burner) = &mut world.buildings[i].work {
                 burner.fuel.clear();
             }
             world.pick_up(i).expect("горелку забирают");
+            settle(world, lying, &deed[2]);
         }
         _ => act(world, case, deed),
     }
     heard.listen(world);
+}
+
+/// Из полного рюкзака вещи выпадают и подпрыгивают случайно: повторяем, как вышло в игре.
+fn settle(world: &mut GameWorld, lying: usize, tosses: &Variant) {
+    let Variant::PackedFloat64Array(tosses) = tosses else {
+        panic!("куда подпрыгнуло, не записано");
+    };
+    let mut tosses = tosses.as_chunks().0.iter();
+    let fresh = world.drops.list[lying..].iter_mut();
+    fresh.for_each(|drop| now::look::settle(drop, tosses.next()));
+    assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
 }
 
 /// Первое расхождение рисунков: ореолы и точки по порядку.
