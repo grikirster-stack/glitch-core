@@ -8,7 +8,6 @@ use crate::{
 
 /// Номер нитки для каждого цвета палитры. Нуль означает «нет своей нитки».
 const LIGHT: [u8; 16] = [0, 7, 0, 7, 1, 1, 3, 2, 2, 6, 6, 4, 5, 5, 0, 3];
-const SHINE: [u8; 16] = [0, 2, 2, 2, 3, 1, 1, 4, 4, 4, 5, 5, 5, 3, 1, 3];
 const TINT: [u32; 6] = [0xffffff, 0xfff0b0, 0xffffff, 0xffd2de, 0xd2ffe0, 0xd6e6ff];
 
 #[derive(Clone, Copy)]
@@ -79,7 +78,7 @@ impl<'a, const N: usize> Stitch<'a, N> {
                 } else {
                     Glow::None
                 };
-                let thread = SHINE[usize::from(color)];
+                let thread = crate::atelier::shop::shine_of_color(color);
                 return Some(Run {
                     x: (start % 8) as u8,
                     y: (start / 8) as u8,

@@ -1,5 +1,6 @@
 //! Вышивка этой версии. Профиль Godot и общие настройки только читаем.
-use super::{godot_folders, settings};
+use super::{godot_folders, purse::Orders, settings, Wallet};
+use mur_glitch_core::{atelier::shop::Purchase, godot::Variant, profile::Profile};
 use mur_glitch_core::{atelier::Atelier, godot::ConfigFile};
 use std::{
     fs::{self, File},
@@ -35,7 +36,7 @@ fn read(path: &Path, local: bool) -> io::Result<Option<ConfigFile>> {
     Ok(Some(config))
 }
 
-fn original(godot: Option<&Path>) -> io::Result<ConfigFile> {
+pub(super) fn original(godot: Option<&Path>) -> io::Result<ConfigFile> {
     for folder in godot_folders(godot) {
         // Как Profile.fetch, при обрыве записи в Godot смотрим соседний .tmp.
         let main = match read(&folder.join("profile.cfg"), false) {
@@ -50,18 +51,31 @@ fn original(godot: Option<&Path>) -> io::Result<ConfigFile> {
     Ok(ConfigFile::default())
 }
 
-/// В профиль попадают только рисунки, гардероб и катушки. Нитки света,
-/// блеск и фартук работников остаются из исходных разделов.
+/// Купленное в кошельке действует и без файла рисунков. Нитки света и фартук остаются прежними.
 pub(super) fn cover(own: &Path, config: &mut ConfigFile) -> io::Result<()> {
     if let Some(saved) = read(&own.join(FILE), true)? {
         let mut local = Atelier::read(&saved);
         local.keep_unlocks(&Atelier::read(config));
         local.write(config);
     }
+    let orders = Orders::read(own).unwrap_or_default();
+    if orders.outfits > 0 || orders.spools > 0 {
+        let mut state = Atelier::read(config);
+        state.unlock(orders.spools, orders.outfits);
+        state.write(config);
+    }
+    if orders.shine != 0 {
+        let shine = Profile::read(config).shiny_threads | orders.shine;
+        config.set("atelier", "shine", Variant::Int(i64::from(shine)));
+    }
     Ok(())
 }
 
 pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
+    Ok(Atelier::read(&load_config(own, godot)?))
+}
+
+fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
     let mut config = original(godot)?;
     let legacy = Atelier::read(&config);
     config.cover(parse(&settings(own)?)?);
@@ -69,7 +83,7 @@ pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
     base.keep_unlocks(&legacy);
     base.write(&mut config);
     cover(own, &mut config)?;
-    Ok(Atelier::read(&config))
+    Ok(config)
 }
 
 pub(crate) fn save(
@@ -78,6 +92,11 @@ pub(crate) fn save(
     before: &Atelier,
     after: &Atelier,
 ) -> io::Result<()> {
+    let _guard = lock(own)?;
+    save_locked(own, godot, before, after)
+}
+
+fn lock(own: &Path) -> io::Result<File> {
     fs::create_dir_all(own)?;
     let lock = File::options()
         .create(true)
@@ -86,7 +105,63 @@ pub(crate) fn save(
         .write(true)
         .open(own.join(LOCK))?;
     lock.try_lock()?;
+    Ok(lock)
+}
 
+pub(crate) struct Deal {
+    pub profile: Profile,
+    pub state: Atelier,
+    pub shine: u8,
+    pub fish: i64,
+}
+
+/// Цена относится к конкретному наряду или нитке. Новое предложение требует нового нажатия.
+pub(crate) fn buy(
+    own: &Path,
+    godot: Option<&Path>,
+    before: &Atelier,
+    shine: u8,
+    what: Purchase,
+) -> Result<Deal, String> {
+    let fail = || String::from("Покупка не записалась. Попробуй ещё раз.");
+    let price = before.price(what, shine)?;
+    let _guard = lock(own).map_err(|_| fail())?;
+    let config = load_config(own, godot).map_err(|_| fail())?;
+    let profile = Profile::read(&config);
+    let mut wallet = Wallet::default();
+    let mut purse = wallet.open(own, &profile);
+    let mut orders = Orders::read(own).map_err(|_| fail())?;
+    let mut next = Atelier::read(&config);
+    let mut actual = profile.shiny_threads;
+    if &next != before || actual != shine || next.price(what, actual)? != price {
+        return Err("Покупки изменились. Открой ателье ещё раз.".into());
+    }
+    let fish = purse.fish.as_mut().ok_or_else(fail)?;
+    next.buy(what, &mut actual, fish)?;
+    let fish = *fish;
+    match what {
+        Purchase::Spool => orders.spools = next.spools(),
+        Purchase::Outfit => orders.outfits = next.outfits(),
+        Purchase::Shine(kind) => orders.shine |= 1 << (kind - 1),
+    }
+    // Одно переименование подтверждает и оплату, и выдачу.
+    wallet
+        .write(own, &profile, &purse, orders)
+        .map_err(|_| fail())?;
+    Ok(Deal {
+        profile,
+        state: next,
+        shine: actual,
+        fish,
+    })
+}
+
+fn save_locked(
+    own: &Path,
+    godot: Option<&Path>,
+    before: &Atelier,
+    after: &Atelier,
+) -> io::Result<()> {
     // Пока рисовали, в Godot могли купить катушку или открыть новый наряд.
     // Изменение уже открытого рисунка в другом окне требует перечитать его.
     let current = load(own, godot)?;
@@ -126,6 +201,63 @@ mod tests {
     fn folder() -> PathBuf {
         let id = RandomState::new().hash_one(std::process::id());
         std::env::temp_dir().join(format!("mur-atelier-{id:016x}"))
+    }
+
+    #[test]
+    fn one_write_buys_and_keeps_items_even_before_the_first_drawing() {
+        let own = folder();
+        fs::create_dir_all(&own).unwrap();
+        let data = "[wallet]\nfish=160\nmap_23=60\n[atelier]\nlight=3\n";
+        let cfg = own.join(crate::worlds::SETTINGS);
+        fs::write(&cfg, data).unwrap();
+        let start = load(&own, None).unwrap();
+        let grab = |state: &Atelier, what| buy(&own, None, state, 0, what);
+        let temp = own.join("purse.tmp");
+        fs::create_dir(&temp).unwrap();
+        assert!(grab(&start, Purchase::Spool).is_err());
+        assert_eq!(load(&own, None).unwrap(), start);
+        fs::remove_dir(temp).unwrap();
+        let one = grab(&start, Purchase::Spool).unwrap();
+        assert_eq!((one.fish, one.state.threads()), (150, 16));
+        assert!(grab(&start, Purchase::Spool).is_err());
+        let next = grab(&one.state, Purchase::Outfit).unwrap();
+        assert_eq!((next.fish, next.state.outfits()), (50, 2));
+        let done = grab(&next.state, Purchase::Shine(3)).unwrap();
+        assert_eq!((done.fish, done.shine), (0, 4));
+        assert!(!own.join(FILE).exists());
+        assert_eq!(load(&own, None).unwrap(), done.state);
+        let profile = crate::worlds::profile(&own, None);
+        assert_eq!((profile.shiny_threads, profile.light_threads), (4, 3));
+        let mut wallet = Wallet::default();
+        let mut purse = wallet.open(&own, &profile);
+        assert!(purse.paid.is_empty());
+        assert_eq!((purse.fish, purse.maps["map_23"]), (Some(0), 60));
+        purse.fish = Some(7);
+        wallet.save(&own, &profile, &purse).unwrap();
+        assert_eq!(load(&own, None).unwrap(), done.state);
+        assert_eq!(crate::worlds::profile(&own, None).shiny_threads, 4);
+        assert_eq!(fs::read_to_string(cfg).unwrap(), data);
+        fs::remove_dir_all(own).unwrap();
+    }
+
+    #[test]
+    fn balance_and_shine_follow_the_same_recovered_profile_as_the_drawing() {
+        let root = folder();
+        let own = root.join("worlds");
+        let folder = root.join(crate::worlds::FOLDERS[0]);
+        fs::create_dir_all(&folder).unwrap();
+        let backup = folder.join("profile.cfg.tmp");
+        let text = "[atelier]\nshine=1\nspools=1\n[wallet]\nfish=60\n";
+        fs::write(&backup, text).unwrap();
+        let profile = crate::worlds::profile(&own, Some(&root));
+        assert_eq!((profile.shiny_threads, profile.fish), (1, 60));
+        let state = load(&own, Some(&root)).unwrap();
+        assert_eq!(state.spools(), 1);
+        assert!(buy(&own, Some(&root), &state, 1, Purchase::Shine(1)).is_err());
+        let next = buy(&own, Some(&root), &state, 1, Purchase::Spool).unwrap();
+        assert_eq!((next.fish, next.shine), (45, 1));
+        assert_eq!(fs::read_to_string(backup).unwrap(), text);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

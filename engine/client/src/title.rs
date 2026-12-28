@@ -142,6 +142,7 @@ pub(crate) struct Menu {
     atelier: Option<Box<atelier::Editor>>,
     /// Что сегодня за мир дня.
     daily: daily::Card,
+    pub(super) fish: i64,
 }
 
 impl Menu {
@@ -218,6 +219,10 @@ impl App {
             lobby: None,
             atelier: None,
             daily: daily::Card::new(self.today(), &self.own),
+            fish: worlds::Wallet::default()
+                .open(&self.worlds, &self.profile)
+                .fish
+                .unwrap_or(0),
         });
         self
     }
@@ -678,6 +683,6 @@ impl App {
                 }
             }
         }
-        c.label(123, 336, 1, &format!("Рыбки: {}", self.profile.fish), GOLD);
+        c.label(123, 336, 1, &format!("Рыбки: {}", menu.fish), GOLD);
     }
 }

@@ -33,6 +33,40 @@ fn snapshot(own: &Path) -> io::Result<String> {
     Ok(file)
 }
 
+/// Чек ателье хранится рядом со списанием. В кошелёк гостя и в мир он не попадает.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Orders {
+    pub spools: i64,
+    pub outfits: usize,
+    pub shine: u8,
+}
+
+const SHOP: &str = "@atelier/";
+
+impl Orders {
+    pub(super) fn read(own: &Path) -> io::Result<Self> {
+        Self::parse(&snapshot(own)?)
+    }
+
+    fn parse(file: &str) -> io::Result<Self> {
+        let mut orders = Self::default();
+        for row in file.lines().filter_map(|s| s.strip_prefix(SHOP)) {
+            let bad = || io::Error::other("Не удалось прочитать покупки ателье");
+            let (item, n) = row.split_once(' ').ok_or_else(bad)?;
+            match item {
+                "spools" => orders.spools = n.parse().map_err(|_| bad())?,
+                "outfits" => orders.outfits = n.parse().map_err(|_| bad())?,
+                "shine" => orders.shine = n.parse().map_err(|_| bad())?,
+                _ => return Err(bad()),
+            }
+            if !(0..=24).contains(&orders.spools) || orders.outfits > 3 || orders.shine > 31 {
+                return Err(bad());
+            }
+        }
+        Ok(orders)
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Wallet {
     last: String,
@@ -46,6 +80,66 @@ impl Wallet {
 
     /// Записать кошелёк. В мастерской рыбок не считают, и писать там нечего.
     pub(crate) fn save(&mut self, own: &Path, profile: &Profile, purse: &Purse) -> io::Result<()> {
+        if purse.fish.is_none() {
+            return Ok(());
+        }
+        let orders = Orders::parse(&self.last)?;
+        self.write(own, profile, purse, orders)
+    }
+
+    /// В другом окне купили вещь, пока здесь играли. Если расписки и счета карт
+    /// не менялись, можно вычесть стоимость из общего остатка без потери прогресса.
+    pub(crate) fn save_scene(
+        &mut self,
+        own: &Path,
+        profile: &Profile,
+        purse: &mut Purse,
+    ) -> io::Result<()> {
+        let conflict = match self.save(own, profile, purse) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => e,
+            other => return other,
+        };
+        let latest = snapshot(own)?;
+        let old = Orders::parse(&self.last)?;
+        let new = Orders::parse(&latest)?;
+        if old == new
+            || old.spools > new.spools
+            || old.outfits > new.outfits
+            || old.shine & !new.shine != 0
+        {
+            return Err(conflict);
+        }
+        let before = decode(&self.last, profile);
+        let after = decode(&latest, profile);
+        if before.paid != after.paid || before.maps != after.maps || before.fish <= after.fish {
+            return Err(conflict);
+        }
+        let cost = before.fish.unwrap() - after.fish.unwrap();
+        let mut next = purse.clone();
+        let shared = match &mut next.map {
+            Some((_, balance)) => balance,
+            None => next.fish.as_mut().unwrap(),
+        };
+        if *shared < cost {
+            return Err(conflict);
+        }
+        *shared -= cost;
+        // Повторная сверка под блокировкой. Если что-то снова поменялось,
+        // оставляем исходный кошелёк и в памяти, и на диске.
+        let mut wallet = Wallet { last: latest };
+        wallet.save(own, profile, &next)?;
+        *self = wallet;
+        *purse = next;
+        Ok(())
+    }
+
+    pub(super) fn write(
+        &mut self,
+        own: &Path,
+        profile: &Profile,
+        purse: &Purse,
+        orders: Orders,
+    ) -> io::Result<()> {
         let Some(fish) = purse.fish else {
             return Ok(());
         };
@@ -68,10 +162,23 @@ impl Wallet {
         }
         for (key, total) in &purse.paid {
             if profile.paid.get(key) != Some(total) {
-                if key.is_empty() || key.contains(['\n', '\r']) || key.starts_with("@map_") {
+                if key.is_empty()
+                    || key.contains(['\n', '\r'])
+                    || key.starts_with("@map_")
+                    || key.starts_with(SHOP)
+                {
                     return Err(io::Error::other("Неверная расписка"));
                 }
                 file += &format!("{key} {total}\n");
+            }
+        }
+        for (item, n) in [
+            ("spools", orders.spools),
+            ("outfits", orders.outfits as i64),
+            ("shine", i64::from(orders.shine)),
+        ] {
+            if n > 0 {
+                file += &format!("{SHOP}{item} {n}\n");
             }
         }
         if file == self.last {
@@ -86,7 +193,10 @@ impl Wallet {
             .open(own.join("purse.lock"))?;
         guard.try_lock()?;
         if snapshot(own)? != self.last {
-            return Err(io::Error::other("Кошелёк изменился в другом окне"));
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Кошелёк изменился в другом окне",
+            ));
         }
         super::write_local(own, PURSE, &file)?;
         self.last = file;
@@ -107,6 +217,9 @@ fn decode(file: &str, profile: &Profile) -> Purse {
     let mut paid = profile.paid.clone();
     let mut maps = profile.maps.clone();
     for line in lines {
+        if line.starts_with(SHOP) {
+            continue;
+        }
         let receipt = line.rsplit_once(' ');
         let receipt = receipt.and_then(|(key, total)| Some((key, total.parse().ok()?)));
         if let Some((key, total)) = receipt {
@@ -169,6 +282,60 @@ mod tests {
         let back = purse(&root, &profile);
         assert_eq!((back.fish, back.maps["map_7"]), (Some(50), 31));
         assert_eq!(back.paid, spent.paid);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn earnings_after_a_purchase_in_a_second_window() {
+        let root = folder();
+        let mut profile = Profile::read(&Default::default());
+        profile.fish = 100;
+        let mut world = Wallet::default();
+        let mut purse = world.open(&root, &profile);
+        let file = root.join(PURSE);
+        fs::write(&file, "-10\n@atelier/spools 1\n").unwrap();
+        purse.fish = Some(105);
+        purse.paid.insert("за рассвет".into(), 5);
+        world.save_scene(&root, &profile, &mut purse).unwrap();
+        assert_eq!(purse.fish, Some(95));
+        world.save_scene(&root, &profile, &mut purse).unwrap();
+        assert_eq!(decode(&snapshot(&root).unwrap(), &profile), purse);
+        assert_eq!(Orders::read(&root).unwrap().spools, 1);
+
+        // На карте прибавка идёт на свой счёт, а покупка за общие рыбки.
+        purse.map = Some(("map_1".into(), 95));
+        purse.fish = Some(7);
+        fs::write(&file, "-20\nза рассвет 5\n@atelier/spools 2\n").unwrap();
+        world.save_scene(&root, &profile, &mut purse).unwrap();
+        assert_eq!((purse.fish, purse.skill_fish()), (Some(7), Some(80)));
+        let record = "-70\n@map_1 7\nза рассвет 5\n@atelier/spools 2\n@atelier/shine 1\n";
+        fs::write(&file, record).unwrap();
+        purse.map.as_mut().unwrap().1 = 10;
+        assert!(world.save_scene(&root, &profile, &mut purse).is_err());
+        assert_eq!(purse.skill_fish(), Some(10));
+        assert_eq!(snapshot(&root).unwrap(), record);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_bad_order_cannot_block_a_free_workshop_or_lose_an_unlock() {
+        let root = folder();
+        let profile = Profile::read(&Default::default());
+        for rows in [
+            "@atelier/shine 32\n",
+            "@atelier/shine 7\n@atelier/shine 1\n",
+        ] {
+            let text = format!("100\n{rows}");
+            fs::write(root.join(PURSE), &text).unwrap();
+            let mut wallet = Wallet::default();
+            let mut purse = wallet.open(&root, &profile);
+            assert!(Orders::read(&root).is_err());
+            purse.fish = Some(40);
+            assert!(wallet.save_scene(&root, &profile, &mut purse).is_err());
+            purse.fish = None;
+            wallet.save_scene(&root, &profile, &mut purse).unwrap();
+            assert_eq!(fs::read_to_string(root.join(PURSE)).unwrap(), text);
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

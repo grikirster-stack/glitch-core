@@ -69,11 +69,11 @@ pub(crate) fn list(own: &Path, godot: Option<&Path>) -> Vec<PathBuf> {
 /// Профиль: вид котика, навыки и настройки. `godot` — где Godot держит данные всех проектов.
 /// Что выбрали в этой версии, ложится поверх.
 pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
-    let mut profiles = FOLDERS.iter().filter_map(|folder| {
-        let path = godot?.join(folder).join("profile.cfg");
-        fs::read(path).ok()
+    // Если основная запись оборвалась, у рисунка, блеска и рыбок одна резервная копия.
+    let mut config = atelier::original(godot).unwrap_or_else(|_| {
+        let bytes = godot_folders(godot).find_map(|dir| fs::read(dir.join("profile.cfg")).ok());
+        parse(&bytes.unwrap_or_default())
     });
-    let mut config = parse(&profiles.next().unwrap_or_default());
     let legacy = Profile::read(&config);
     let learnt = Skills(legacy.skills);
     config.cover(parse(&settings(own).unwrap_or_default()));
