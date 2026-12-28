@@ -178,7 +178,7 @@ impl Scene {
         let kind = self.world.buildings[i].kind;
         match kind {
             _ if chest => (),
-            Machine::Neuron | Machine::Screen => (),
+            Machine::Neuron | Machine::Screen | Machine::Storage => (),
             Machine::Pylon => {
                 // Кисть с гондолой вешает её на опору. Рука и E всегда зовут.
                 if !hand && e.panel.tools.brush() == Some(Brush::Item(Item::GONDOLA)) {
@@ -214,11 +214,12 @@ impl Scene {
         let e = self.editor.as_mut().unwrap();
         e.end_stroke(&self.world);
         e.dirty = true;
-        if chest || matches!(kind, Machine::Neuron | Machine::Screen) {
+        if chest || matches!(kind, Machine::Neuron | Machine::Screen | Machine::Storage) {
             e.release_all(&self.world);
             match kind {
                 Machine::Neuron => self.open_neuron(cell),
                 Machine::Screen => self.open_display(cell),
+                Machine::Storage => self.open_editor_board(cell),
                 _ => self.open_window(Some(cell)),
             }
         }

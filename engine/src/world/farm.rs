@@ -646,11 +646,13 @@ impl GameWorld {
     }
 
     /// Забрать волокно с грядки или панели с пресса.
-    pub(super) fn collect(&mut self, i: usize) -> Option<Reply> {
+    pub(super) fn collect(&mut self, i: usize, at: Vec2) -> Option<Reply> {
         let building = &mut self.buildings[i];
         let (item, count) = match &mut building.work {
-            Work::SporeBed(bed) => (Item::SPORE_FIBER, core::mem::take(&mut bed.tray)),
-            Work::Press(press) => {
+            Work::SporeBed(bed) if bed.tray > 0 => {
+                (Item::SPORE_FIBER, core::mem::take(&mut bed.tray))
+            }
+            Work::Press(press) if press.panels > 0 => {
                 let panels = press.panels;
                 press.release(panels);
                 (Item::PANEL, panels)
@@ -658,8 +660,8 @@ impl GameWorld {
             _ => return None,
         };
         building.progress = building.work.progress().unwrap_or(building.progress);
-        let parcel = Stack::new(item, count.max(0) as u32);
-        self.hand_over(parcel);
+        let parcel = Stack::new(item, count as u32);
+        self.hand_over_at(parcel, at);
         Some(Reply::Collected(parcel))
     }
 

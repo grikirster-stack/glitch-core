@@ -32,6 +32,7 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
     let mut machines = std::collections::BTreeSet::new();
     let mut kinds = std::collections::BTreeSet::new();
     let mut sounds = 0;
+    let first_drop = world.drops.list.len();
     for (n, step) in steps.iter().enumerate() {
         let kind = step.text("kind", "");
         let title = format!("Шаг {n}, {kind}");
@@ -55,7 +56,9 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
             step.flag("used", false),
             "{title}, сработало"
         );
-        if let Some(reply) = reply {
+        if example == "editor_output" {
+            check_output(&world, step, first_drop, reply, &title);
+        } else if let Some(reply) = reply {
             assert!(
                 matches!(reply, Reply::Switched(c) | Reply::Status(c) if c==cell),
                 "{title}, {reply:?}"
@@ -87,7 +90,7 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
         if example == "editor_switch" {
             assert_eq!(emitting, step.flag("emitting", !emitting), "{title}, свет");
             assert_eq!(carry, step.flag("carry", !carry), "{title}, перенос");
-        } else {
+        } else if example == "editor_controls" {
             let plays = world
                 .ear
                 .cues
@@ -126,4 +129,38 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
         kinds.len(),
         sounds
     );
+}
+
+/// При полном рюкзаке часть остаётся под машиной. Пока мир не тикает,
+/// сравниваем координаты выдачи, а не случайную скорость подброса.
+fn check_output(
+    world: &GameWorld,
+    step: &Variant,
+    first: usize,
+    reply: Option<Reply>,
+    title: &str,
+) {
+    let notes = step.list("notes");
+    if let Some(reply) = reply {
+        let Reply::Collected(stack) = reply else {
+            panic!("{title} {reply:?}")
+        };
+        let item = world.catalog.item_name(stack.item);
+        let said = format!("Забрано: {item} ×{}", stack.count);
+        assert_eq!(notes.len(), 1, "{title}");
+        assert_eq!(notes[0].as_str(), Some(said.as_str()), "{title}");
+    } else {
+        assert!(notes.is_empty(), "{title}");
+    }
+    let drops = step.list("drops");
+    let actual = &world.drops.list[first..];
+    assert_eq!(actual.len(), drops.len(), "{title}");
+    for (drop, row) in actual.iter().zip(drops) {
+        let [item, count, position] = row.as_array().unwrap() else {
+            panic!("{title}")
+        };
+        assert_eq!(Some(i64::from(drop.stack.item.0)), item.as_int(), "{title}");
+        assert_eq!(Some(i64::from(drop.stack.count)), count.as_int(), "{title}");
+        assert_eq!(Variant::from(drop.position), *position, "{title}");
+    }
 }
