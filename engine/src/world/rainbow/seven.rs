@@ -7,17 +7,15 @@ use crate::{
     light::Light,
     math::Vec2,
     profile::DEFAULT_NICK,
-    seven::{Beat, Concert, ALL, SANG},
+    seven::{Beat, Concert, ALL, BELL_DO, SANG},
     sound::{mixer::HEARING, Sound},
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
 
-const BELL_DO: f64 = 0.66742;
-
 impl GameWorld {
     /// Перекликается только свободный мир, начатый в Мурграде. Прилетевший из него в другой край не теряет историю.
-    fn has_seven(&self) -> bool {
+    pub(in crate::world) fn has_seven(&self) -> bool {
         self.has_saga() && self.voyage.visited.contains(&Biome::Meadow)
     }
 
@@ -252,7 +250,7 @@ impl GameWorld {
         }
     }
 
-    fn eighth_names(&self) -> String {
+    pub fn eighth_names(&self) -> String {
         let nicks = (0..self.players()).map(|who| self.nick_of(who));
         let mut named = nicks.filter(|&nick| !nick.is_empty() && nick != DEFAULT_NICK);
         let mut names: Vec<_> = named.by_ref().take(4).collect();

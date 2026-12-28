@@ -688,10 +688,15 @@ impl Scene {
             return self.choose_editor(action);
         }
         match action {
+            Action::Use if self.lookout.is_some() && !self.is_paused() => {
+                self.close_window();
+                self.muted = true;
+            }
             Action::Use if self.has_window() => {
                 self.step_back();
                 self.muted = true;
             }
+            Action::Place if self.lens_layer() == Some(true) => (),
             Action::Place if self.has_window() => self.throw_from_window(),
             Action::Close if !self.has_window() => self.open_pause(),
             // Сказать друзьям можно и пока котик приходит в себя.
@@ -700,7 +705,8 @@ impl Scene {
             _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
-            Action::Jump if self.lookout.is_some() => self.fly_there(),
+            Action::Jump if self.lookout.is_some() => self.confirm_telescope(),
+            _ if self.lens_layer() == Some(true) => (), // Остальные игровые клавиши не проходят сквозь разговор.
             Action::Journal => self.toggle_journal(),
             Action::Schemes => self.toggle_schemes(),
             Action::Skills => self.open_skills(),
@@ -716,6 +722,10 @@ impl Scene {
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
+        if self.lookout.is_some() {
+            self.pick_voice_in_lens(slot);
+            return; // Цифры в линзе не меняют предмет под окном.
+        }
         if self.editor.is_some() {
             if !self.has_window() {
                 self.select_brush(slot);

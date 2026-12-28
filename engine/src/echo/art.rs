@@ -196,6 +196,11 @@ impl Default for Art {
 }
 
 impl Art {
+    /// Та же ладошка в середине переклички через телескоп. Фактура общая с берегом.
+    pub(crate) fn palm(&self) -> &Rc<Image> {
+        &self.paw
+    }
+
     /// Что вырастет за озером, если назвать его этим лепестком.
     pub fn icon(&self, shape: Shape, color: u8) -> &Rc<Image> {
         let color = color.clamp(1, 7);

@@ -428,7 +428,7 @@ impl Scene {
         if self.has_finale() {
             return; // Куда дальше, решают кнопками итога.
         }
-        if self.fold_clockwork() || self.fold_schemes() {
+        if self.fold_answers() || self.fold_clockwork() || self.fold_schemes() {
             return;
         }
         let list = self.sample.take_if(|sample| sample.is_over_box());
@@ -540,7 +540,9 @@ impl Scene {
         } else if self.board.is_some() {
             self.press_board();
         } else if self.lookout.is_some() {
-            self.press_telescope();
+            if !second {
+                self.press_telescope();
+            }
         } else if self.journal.is_some() {
             self.press_journal();
         } else if self.schemes.is_some() {
