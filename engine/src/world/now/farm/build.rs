@@ -19,7 +19,7 @@ use crate::{
     },
     worldgen::{Cell, Terminal},
 };
-use alloc::format;
+use alloc::{format, string::String};
 
 /// Вещь уже в рюкзаке или под лапами, а раньше — лежит в своём сундуке. Сырья на неё всегда меньше.
 pub(super) const READY: i32 = 1000;
@@ -100,6 +100,13 @@ fn make_words(item: Item) -> [&'static str; 2] {
         Item::WORK_BASKET => ["Сделай корзину", about],
         _ => ["Сделай почтовую площадку", about],
     }
+}
+
+/// Прилавку место у ящика, где копится урожай.
+pub(super) const TO_CROPS: &str = "Поставь прилавок у урожая";
+
+pub(super) fn near_crops() -> String {
+    format!("Не дальше {WORK_CHEST_CELLS} клеток от ящика — и покупатели спросят плоды")
 }
 
 fn put_words(item: Item) -> &'static str {
@@ -319,8 +326,14 @@ impl GameWorld {
             _ => middle(self.base_mark()),
         };
         let step = if self.bag.count_of(item) > 0 {
-            let card = Card::new(put_words(item), item, Some(at));
-            Step::new(card.told(item.note().about), READY)
+            let card = match self.idle_harvest().filter(|_| item == Item::STALL) {
+                Some(chest) => {
+                    let at = middle(self.buildings[chest].cell);
+                    Card::new(TO_CROPS, item, Some(at)).told(near_crops())
+                }
+                None => Card::new(put_words(item), item, Some(at)).told(item.note().about),
+            };
+            Step::new(card, READY)
         } else if let Some(lost) = self.lost(item) {
             Step::new(lost, READY)
         } else {

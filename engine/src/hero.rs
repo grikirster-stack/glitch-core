@@ -238,6 +238,12 @@ pub struct Feats {
     pub struck: bool,
     pub fished: bool,
     pub sang: bool,
+    /// Тронул вещь или поставил блок: где они от середины тела. Туда тянется лапка.
+    pub reached: Option<Vec2>,
+    /// Вышло, чего он добивался: поручение сдано, котёнок дома, мячик в воротах, схема собрана, сигнал ушёл.
+    pub cheered: bool,
+    /// Вздрогнул: к копилке крадётся лазутчик.
+    pub startled: bool,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -421,6 +427,7 @@ impl Hero {
         keys: Keys,
         dt: f64,
     ) {
+        self.feats = Feats::default();
         self.recover(traits, dt);
         self.hold_feather(space, dt);
         if !self.is_dead() {
@@ -429,9 +436,9 @@ impl Hero {
         }
     }
 
-    /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт.
+    /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт. Что с ним
+    /// было на прошлом шаге, забывает мир, ещё до ворот и гондол: гол радует котика раньше его хода.
     pub fn recover(&mut self, traits: &Traits, dt: f64) {
-        self.feats = Feats::default();
         if self.is_dead() {
             return;
         }

@@ -484,6 +484,7 @@ fn a_task_is_one_for_everyone() {
         let praises = world.said.iter();
         let praises = praises.filter(|line| line.starts_with("Задание дня выполнено: "));
         assert_eq!(praises.count(), 1, "котик {who}");
+        assert!(world.hero.feats.cheered);
         let head = world.hero.position.offset(0.0, -64.0);
         world.share_turn();
         Some(head)

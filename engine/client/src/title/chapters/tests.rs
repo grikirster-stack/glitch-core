@@ -88,6 +88,41 @@ fn the_journal_keeps_every_deed_and_is_not_a_world() {
 }
 
 #[test]
+fn two_windows_do_not_replace_a_journal_or_add_it_to_world_history() {
+    let mut trip = Trip::new("two-journals", Device::Keys);
+    trip.press(Action::Enter);
+    let mut second = App::game(&trip.folder).unwrap().at_menu();
+    second.begin_flight(Chapter::Postcard);
+    meet_grandma(&mut trip);
+    let own = trip.app.worlds.clone();
+    let journal = flights::path(&own, Chapter::Postcard);
+    let original = std::fs::read(&journal).unwrap();
+    second.scene.as_mut().unwrap().touched = true;
+    assert!(second.store().is_err());
+    assert!(std::fs::read(&journal).unwrap() == original);
+
+    second.begin_flight(Chapter::Postcard);
+    assert!(second.summary().ends_with(" chapter=1 stage=0 found=1"));
+    let mut menu = App::game(&trip.folder).unwrap().at_menu();
+    menu.open_chapters();
+    menu.heed_chapters(Some(Plea::Confirm(Chapter::Postcard)));
+    second.scene.as_mut().unwrap().map_to_save().clock.day += 1;
+    second.advance(100);
+    let new = std::fs::read(&journal).unwrap();
+    assert!(new != original);
+    assert!(trip.app.store().is_err());
+    trip.app
+        .grant(Some(crate::Wish::Restart(Chapter::Postcard)));
+    assert!(trip.has(Station::Table));
+    assert!(std::fs::read(&journal).unwrap() == new);
+    menu.heed_chapters(Some(Plea::Restart(Chapter::Postcard)));
+    assert!(menu.in_menu());
+    assert!(std::fs::read(&journal).unwrap() == new);
+    assert!(!own.join("history").exists());
+    assert!(trip.app.own.is_empty());
+}
+
+#[test]
 fn the_page_chooses_continues_and_starts_over() {
     let mut trip = Trip::new("page", Device::Keys);
     let own = trip.app.worlds.clone();

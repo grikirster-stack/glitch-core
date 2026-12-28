@@ -6,11 +6,6 @@ use mur_glitch_core::{
     world::explore::{radius_at, Survey},
 };
 
-const X: i32 = 414;
-const Y: i32 = 36;
-const W: i32 = 84;
-const H: i32 = 46;
-
 #[derive(Default)]
 pub(crate) struct Preview {
     survey: Survey,
@@ -20,7 +15,10 @@ pub(crate) struct Preview {
 
 impl Page {
     pub fn fog_button(&self, x: i32, y: i32) -> bool {
-        matches!(self, Self::New(..)) && (X..X + W).contains(&x) && (Y..Y + H).contains(&y)
+        let [left, top, w, h] = super::FOG_OR_COPIES;
+        matches!(self, Self::New(..))
+            && (left..left + w).contains(&x)
+            && (top..top + h).contains(&y)
     }
 
     pub fn toggle_fog(&mut self) {

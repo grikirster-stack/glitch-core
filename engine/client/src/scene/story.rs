@@ -8,6 +8,7 @@ use super::{
     finale::Finale,
     folk::{draw_name, pose},
     hud::{DANGER, LINE, PLATE, VEIL},
+    knock::Answer,
     now::Area,
     Scene, STEP,
 };
@@ -20,7 +21,6 @@ use mur_glitch_core::{
     campaign::{props, scenery, Chapter, Station},
     canvas::{self, Rect},
     cat::{self, Mood, Outfit},
-    catalog::Rgba,
     math::Vec2,
     rocket::Hold,
     worker,
@@ -36,10 +36,6 @@ const PIN: Rect = Rect::new(-7., -10., 14., 14.);
 /// Высота строк плашки о врагах.
 const TITLE: i32 = 18;
 const ROW: i32 = 11;
-/// На столько пикселей ниже котика светит тот, кто стучит снизу, и радиус пятна.
-const UNDER: f64 = 80.;
-const POOL: f64 = 104.;
-const WARM: Rgba = Rgba::rgb(1., 0.62, 0.5);
 
 /// Всё, что помнит экран главы.
 #[derive(Default)]
@@ -48,8 +44,7 @@ pub(super) struct Story {
     pub age: f64,
     hold: Hold,
     pub finale: Option<Finale>,
-    /// Свет под снегом, когда снизу стучат, от 1 до 0.
-    pub glow: f64,
+    pub answer: Option<Answer>,
     /// Где котики в пути были шаг назад, куда смотрят и как переставляют лапки.
     party: Vec<(f64, i32, f64)>,
 }
@@ -64,11 +59,8 @@ fn name(station: Station) -> &'static str {
 
 impl Scene {
     pub(super) fn step_story(&mut self) {
-        let Story {
-            age, glow, party, ..
-        } = &mut self.story;
+        let Story { age, party, .. } = &mut self.story;
         *age += STEP;
-        *glow = (*glow - STEP / 1.1).max(0.);
         let Some(mission) = &self.world.mission else {
             return;
         };
@@ -143,25 +135,6 @@ impl Scene {
         }
     }
 
-    /// Снизу ответили: под снегом толкается тёплый свет.
-    pub(super) fn draw_knock(&self, shine: &mut canvas::Canvas) {
-        let glow = self.story.glow;
-        if glow <= 0. {
-            return;
-        }
-        let at = self.world.hero.position.offset(0., UNDER);
-        let calm = if self.less_glitch { 0.5 } else { 1. };
-        for ring in 1..=4 {
-            let share = f64::from(ring) / 4.;
-            shine.disk(at, POOL * share, WARM.alpha(0.11 * glow * calm));
-        }
-        if !self.less_glitch {
-            let wide = POOL * (1.2 - glow);
-            let sweep = (0., std::f64::consts::TAU);
-            shine.arc(at, wide.max(2.), sweep, 28, 2., WARM.alpha(0.5 * glow));
-        }
-    }
-
     /// Что сделает E у станции: надпись на плашке.
     pub(super) fn stop_words(&self) -> Option<String> {
         let Deed::Operate(stop) = self.target()?.deed else {
@@ -202,8 +175,12 @@ impl Scene {
         };
         let plate = Rect::new(x as f32, y as f32, wide as f32, tall as f32);
         canvas.fill(plate, VEIL, (0, 0));
-        // Рамка бьётся, как тревога.
-        let beat = 0.75 + 0.25 * (self.story.age * 10.).sin();
+        // Рамка бьётся, как тревога, а с «Меньше глитча» просто горит.
+        let beat = if self.less_glitch {
+            1.
+        } else {
+            0.75 + 0.25 * (self.story.age * 10.).sin()
+        };
         let edge = blend(PLATE, DANGER, (beat * 256.) as i32);
         canvas.border(x, y, wide, tall, edge);
         canvas.border(x + 1, y + 1, wide - 2, tall - 2, edge);

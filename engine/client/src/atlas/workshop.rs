@@ -252,7 +252,7 @@ impl App {
                 let godot = self.saves.as_deref();
                 let opened = match &card.slots[index] {
                     Some(path) => {
-                        worlds::open_workshop(&self.worlds, godot, index + 1, path, player)
+                        worlds::open_workshop(&self.worlds, godot, index + 1, path, player, !play)
                     }
                     None => {
                         let world = if card.flat {
@@ -261,7 +261,7 @@ impl App {
                             GameWorld::new_workshop(card.seed, card.biome, player, index + 1)
                         };
                         worlds::create_workshop(&self.worlds, godot, index + 1, &world)
-                            .map(|path| (path, world))
+                            .map(|file| (file, world))
                             .map_err(|e| match e.kind() {
                                 std::io::ErrorKind::AlreadyExists => "Место уже занято",
                                 _ => "Мир не записался",
@@ -269,8 +269,9 @@ impl App {
                     }
                 };
                 match opened {
-                    Ok((path, world)) => {
-                        self.file = path;
+                    Ok((file, world)) => {
+                        self.file = file.path().to_owned();
+                        self.version = Some(file);
                         self.first_write = false;
                         self.start_world(world, None);
                         if play {
@@ -388,17 +389,13 @@ impl App {
             }
             return;
         };
-        let (left, top) = self.frame.stage();
-        let pointer =
-            (self.device == Device::Keys).then_some((self.cursor.0 - left, self.cursor.1 - top));
+        let pointer = self.atlas_pointer();
         if let Some(entry) = &card.entry {
-            let at = pointer.and_then(|(x, y)| entry.hit(x, y));
+            let at = pointer.0.and_then(|(x, y)| entry.hit(x, y));
             entry.draw(c, at.is_none() && self.device != Device::Touch, at, false);
             return;
         }
-        let over = |[x, y, w, h]: [i32; 4]| {
-            pointer.is_some_and(|(u, v)| (x..x + w).contains(&u) && (y..y + h).contains(&v))
-        };
+        let over = |[x, y, w, h]: [i32; 4]| pointer.over((x, y, w, h));
         page(c, "Мастерская", 3);
         centered(
             c,
@@ -412,12 +409,7 @@ impl App {
             let area = card.slot_area(i);
             let [x, y, w, _] = area;
             let selected = card.selected == i;
-            panel(
-                c,
-                area.into(),
-                if selected { MINT } else { BORDER },
-                shade(selected || over(area), false),
-            );
+            crate::title::toggle(c, area.into(), selected, over(area));
             if card.slots[i].is_some() {
                 let title = format!("Мастерская {}", i + 1);
                 c.label(x + 12, y + 7, 2, &title, TEXT);
@@ -522,17 +514,11 @@ impl App {
                 let on = over(area);
                 let field = area == NUMBER;
                 let [x, y, w, _] = area;
-                let active = on || (area == CANVAS && card.flat);
-                panel(
-                    c,
-                    area.into(),
-                    if active { MINT } else { BORDER },
-                    if field {
-                        BACKGROUND
-                    } else {
-                        shade(active, false)
-                    },
-                );
+                if field {
+                    panel(c, area.into(), if on { MINT } else { BORDER }, BACKGROUND);
+                } else {
+                    crate::title::toggle(c, area.into(), area == CANVAS && card.flat, on);
+                }
                 centered(c, x + w / 2, y + 7, 1, &caption(key, label), LIGHT);
                 let scale = if text::width(value, 2) <= w - 8 { 2 } else { 1 };
                 centered(

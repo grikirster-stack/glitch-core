@@ -34,15 +34,26 @@ VERIFY = "verify_"
 # Инструмент, который оборвался до quit(), сам не закроется: столько кадров и секунд ему хватит.
 QUIT_AFTER = "600"
 TIMEOUT = 420
-# Тесты Cargo сперва собираются, а рядом собираются проверки: обычно это 260–370 с, но медленной
-# машине CI 27.12.2026 не хватило и 420 — при том, что все дошедшие тесты были зелёные.
+# Тесты Cargo сперва собираются, а рядом собираются проверки. Медленной машине CI не хватало то 420 с
+# (27.12.2026), то 660 (28.12.2026) — при том, что все дошедшие тесты были зелёные.
 TESTS_TIMEOUT = 660
 IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 # Сколько систем сверять разом: Godot считает в один поток, и по очереди они идут девять минут.
 # В CI заняты все ядра, у себя — половина: рядом ещё работают.
 JOBS = max(1, (os.cpu_count() or 1) // (1 if IN_CI else 2))
-# Тесты Cargo идут вместе с первой частью и стоят столько же, сколько столько систем.
-TESTS = 10
+# Сколько секунд идёт система в CI вместе со своей проверкой (замер 28.12.2026). Если делить не по
+# времени, а по списку, долгие попадают в одну часть — и как раз туда, где идут тесты Cargo.
+SECONDS = {
+    130: "phantom raid fair load",
+    105: "mates rooms mail fish farm_board flask rest",
+    80: "potion blast kitten toy worm clockwork farm_goal splash cabin",
+    68: "folk birds paws siege crater mur graves rainbow stall ninja play wild",
+    50: "wings scheme ski terminal work cable now hero knock voyage registry climb strange away",
+}
+# Остальные — короткие.
+USUAL = 16
+# Тесты Cargo идут в первой части и занимают все ядра сразу: рядом с ними — только короткие системы.
+TESTS = 1200
 PRINTING = threading.Lock()
 
 
@@ -113,10 +124,16 @@ def check(name: str, asked: bool, checked: bool, data: str) -> str:
 
 
 def share(names: list[str], part: int, parts: int) -> list[str]:
-    """Системы этой части. Первой достались тесты Cargo, поэтому начало списка делят остальные."""
-    ahead = TESTS * (parts - 1)
-    first, rest = names[:ahead], names[ahead:]
-    return (first[part - 2 :: parts - 1] if part > 1 else []) + rest[part - 1 :: parts]
+    """Системы этой части: каждая, начиная с долгих, идёт туда, где пока меньше всего работы."""
+    seconds = {name: spent for spent, group in SECONDS.items() for name in group.split()}
+    loads = [TESTS] + [0] * (parts - 1)
+    mine = []
+    for name in sorted(names, key=lambda name: -seconds.get(name, USUAL)):
+        lightest = loads.index(min(loads))
+        loads[lightest] += seconds.get(name, USUAL)
+        if lightest == part - 1:
+            mine.append(name)
+    return mine
 
 
 def main(argv: list[str]) -> int:
@@ -133,7 +150,9 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, ThreadPoolExecutor(JOBS) as pool:
         jobs = []
         if not argv and part == 1:
-            jobs.append(pool.submit(run, "Тесты Cargo", *cargo("test", "--workspace"), limit=TESTS_TIMEOUT))
+            # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки, а не первую.
+            tests = cargo("test", "--workspace", "--no-fail-fast")
+            jobs.append(pool.submit(run, "Тесты Cargo", *tests, limit=TESTS_TIMEOUT))
         jobs += [pool.submit(check, name, *known[name], str(Path(data) / name)) for name in chosen]
         troubles = [trouble for trouble in (job.result() for job in jobs) if trouble]
     print()

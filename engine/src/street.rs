@@ -10,7 +10,7 @@ mod fountain;
 mod things;
 mod wreck;
 mod yard_bell;
-pub use yard_bell::{bell, Swing};
+pub use yard_bell::{bell, gift, Swing};
 
 pub use crate::yard_sign::Board;
 pub use bones::Skeleton;

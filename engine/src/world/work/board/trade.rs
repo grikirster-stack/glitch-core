@@ -3,7 +3,7 @@
 use super::{Entry, Mark, Row, Section, Stamp, Yard};
 use crate::{
     catalog::{
-        balance::{MAIL_FUEL, MAIL_TILL},
+        balance::{MAIL_FUEL, MAIL_TILL, WORK_CHEST_CELLS},
         Item,
     },
     terrain::Biome,
@@ -22,8 +22,7 @@ use crate::{
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 use core::cmp::Ordering;
 
-pub(super) const STALL_HOW: &str =
-    "Выполни задание жителя Мурграда — откроется рецепт прилавка, и \
+const STALL_HOW: &str = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и \
                                     горожане придут за покупками.";
 pub(super) const MAIL_HOW: &str =
     "С прилавком откроется почтовая площадка: ракета возит товары другим \
@@ -50,7 +49,7 @@ impl GameWorld {
     pub(super) fn stall_section(&self, stall: Option<usize>) -> Section {
         let found = stall.and_then(|i| Some((i, self.stall(i)?)));
         let Some((i, stall)) = found else {
-            return Section::new("ПРИЛАВОК", "", vec![Row::tip(STALL_HOW)]);
+            return Section::new("ПРИЛАВОК", "", vec![self.missing_stall()]);
         };
         let cell = self.buildings[i].cell;
         let place = || Some(self.item_title(Item::STALL));
@@ -78,6 +77,33 @@ impl GameWorld {
             _ => String::new(),
         };
         Section::new("ПРИЛАВОК", note, rows)
+    }
+
+    /// Прилавка во дворе нет. Лежит в рюкзаке, пока копится урожай, — продаст его только лапа хозяина.
+    fn missing_stall(&self) -> Row {
+        let is_carried = self.bag.count_of(Item::STALL) > 0;
+        let Some(chest) = self.idle_harvest().filter(|_| is_carried) else {
+            return Row::tip(self.stall_how());
+        };
+        let words = "лежит в рюкзаке, а урожай копится — поставь его у этого ящика";
+        Row {
+            is_daily: true,
+            ..Row::new(Item::STALL, "Прилавок", words, Mark::Asks).at(self.buildings[chest].cell)
+        }
+    }
+
+    /// Откуда берётся прилавок и куда его ставят.
+    pub(super) fn stall_how(&self) -> String {
+        let put = if self.bag.count_of(Item::STALL) > 0 {
+            "Прилавок у тебя в рюкзаке: поставь его"
+        } else if self.makes(Item::STALL) {
+            "Рецепт прилавка уже открыт: сделай прилавок и поставь"
+        } else {
+            return STALL_HOW.to_owned();
+        };
+        format!(
+            "{put} не дальше {WORK_CHEST_CELLS} клеток от сундука с товаром — и горожане придут за покупками."
+        )
     }
 
     /// Кто у прилавка ждёт. Первым — тот, чьего заказа в сундуках нет: ему нужна лапа хозяина.

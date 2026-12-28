@@ -137,7 +137,7 @@ impl Pen<'_> {
                 });
             }
             (_, Work::Pharos(pharos), _) => self.pharos(pharos.color, pharos.lens, false),
-            (_, &Work::Lamp(color, _), _) => self.signal_lamp(color, true),
+            (_, &Work::Lamp(color, ..), _) => self.signal_lamp(color, true),
             (Machine::Lever, ..) => self.lever(open, passed),
             (Machine::Button, ..) => self.button(open),
             (Machine::Plate, ..) => self.plate(open),

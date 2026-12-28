@@ -119,7 +119,7 @@ impl GameWorld {
     }
 
     /// Письмо этого края, считая от Снега. `None` — писем тут нет, и дома тоже.
-    fn letter_land(&self) -> Option<u8> {
+    pub(super) fn letter_land(&self) -> Option<u8> {
         let land = (self.land.biome as u8).checked_sub(1)?;
         (self.has_mail() && land < LETTER_COUNT).then_some(land)
     }

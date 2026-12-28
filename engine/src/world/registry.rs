@@ -103,6 +103,7 @@ impl GameWorld {
             self.build(kind, cell)?;
             self.recap.placed += 1;
             self.note_effort();
+            self.reach_for(cell);
             self.spend_placed();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);
             match kind {
@@ -130,12 +131,12 @@ impl GameWorld {
                 | Kind::Rod
                 | Kind::Stall
         );
-        let signed = farm || matches!(kind, Kind::SkiRental | Kind::Statue | Kind::WormBurrow);
-        let owned = signed
+        let signed = farm
             || matches!(
                 kind,
-                Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
+                Kind::LightBud | Kind::SkiRental | Kind::Statue | Kind::WormBurrow
             );
+        let owned = signed || matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
         let mut own = Vec::new();
         if owned {
             own.push(("owner_uid", Variant::Int(self.uid)));

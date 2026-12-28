@@ -43,8 +43,11 @@ fn atlas_pauses_game_and_isolates_touches_until_release() {
         &meadow[90 * WIDTH..270 * WIDTH]
     );
     app.key(Action::Right, true);
+    // Вернули край, но подсветка ушла за вторым касанием. Для сравнения
+    // всего кадра вернём мышь на прежнюю стрелку.
+    app.hover(98, 325);
     app.render(&mut pixels);
-    assert_eq!(pixels, meadow);
+    assert!(pixels == meadow);
     for seed in [4242, 12345, 31337] {
         app.pointer(3, 542, 325, true);
         app.pointer(3, 542, 325, true);
@@ -214,7 +217,9 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
         .unwrap()
         .map(|file| file.unwrap().path())
         .collect();
-    assert_eq!(files.len(), 3, "мир, кошелёк и его блокировка");
+    assert!(worlds.join("history").is_dir());
+    assert!(worlds.join("worlds.lock").is_file());
+    assert_eq!(files.len(), 5, "мир, история, кошелёк и две блокировки");
     assert!(files
         .iter()
         .any(|p| p.extension().is_some_and(|ext| ext == "mgw")));

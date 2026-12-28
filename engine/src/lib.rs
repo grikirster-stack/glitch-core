@@ -80,6 +80,7 @@ pub mod graves;
 pub mod houses;
 pub mod interior;
 pub mod kitten;
+pub mod knock;
 pub mod letters;
 pub mod machines;
 pub mod minimap;

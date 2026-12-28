@@ -4,7 +4,7 @@
 
 use super::{Command, GameWorld, Guest, Input, Outcome, STEP};
 use crate::{
-    hero::{Hero, Traits},
+    hero::{Feats, Hero, Traits},
     math::Vec2,
     paws,
     state::State,
@@ -78,6 +78,7 @@ impl GameWorld {
         };
         for input in inputs {
             let hero = &mut seen.hero;
+            hero.feats = Feats::default();
             hero.recover(&self.traits, STEP);
             self.stride(hero, input);
             let is_idle = input.busy || hero.is_dead() || hero.is_shaped() || hero.nap.is_some();

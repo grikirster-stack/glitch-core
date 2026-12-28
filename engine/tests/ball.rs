@@ -44,6 +44,7 @@ const RIGHT: Input = Input {
     },
     take: false,
     touch: false,
+    points: false,
     pulse: false,
     rocket: false,
     busy: false,
@@ -239,13 +240,14 @@ fn a_goal_counts_from_the_front_and_rolls_the_ball_back() {
     let goal = above(-6);
     world.build(Machine::Goal, goal).unwrap();
     throw(&mut world, Item::BALL, middle(goal));
-    let (mut shots, mut said) = (Vec::new(), Vec::new());
+    let (mut shots, mut said, mut cheers) = (Vec::new(), Vec::new(), 0);
     for _ in 0..90 {
         world.play(Input::default());
         shots.extend(world.fireworks.iter().copied());
         said.append(&mut world.said.clone());
+        cheers += usize::from(world.hero.feats.cheered);
     }
-    assert_eq!((count(&world, goal), shots.len()), (1, 1));
+    assert_eq!((count(&world, goal), shots.len(), cheers), (1, 1, 1));
     assert!(matches!(shots[0], Firework::Burst { at, .. } if at.y() < middle(goal).y() - 60.));
     assert!(
         said[0].starts_with("Гол!") && said[0].ends_with("В этих воротах уже 1."),
@@ -285,7 +287,7 @@ fn a_beam_passes_through_the_goal_while_it_celebrates() {
     wait(&mut world, 1.);
     let shines = |world: &GameWorld| {
         let i = world.building_at(lamp).unwrap();
-        matches!(world.buildings[i].work, Work::Lamp(color, _) if color != 0)
+        matches!(world.buildings[i].work, Work::Lamp(color, ..) if color != 0)
     };
     assert!(!shines(&world), "сетка луч не пускает");
     throw(&mut world, Item::BALL, middle(goal));

@@ -5,7 +5,7 @@ extends "res://tools/load_reference.gd"
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
-## Вулкан работает как в игре. Карточек ярмарки, схем и стука в ядре пока нет.
+## Вулкан и стук снизу работают как в игре. Карточек ярмарки и схем в ядре пока нет.
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -56,8 +56,7 @@ func _prepare_card() -> void:
 	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
-			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "= Game.knock.call_card(p)": "= {}",
-			"_part_turn(RollCall.call_card(), _signal_day)": "false", "_part_turn(Game.knock.step(p, _tired), _knock_day)": "false",
+			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "_part_turn(RollCall.call_card(), _signal_day)": "false",
 			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"})
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})
@@ -71,11 +70,11 @@ func _prepare_card() -> void:
 
 
 ## Построить миры, в каждом спросить карточку после каждого из стольких дел и записать всё в файл.
-func _ask_worlds(path: String, title: String, count: int) -> void:
+func _ask_worlds(path: String, title: String, count: int, worlds := WORLDS) -> void:
 	var cases: Array = []
 	var frames := 0
 	var thought := 0
-	for number in WORLDS:
+	for number in worlds:
 		_rng.seed = 7000 + number
 		seed(7000 + number)
 		var file := _settle(number)
@@ -150,7 +149,7 @@ func _replace(path: String, bodies: Dictionary) -> void:
 # ------------------------------------------------------------------ ДВОР
 
 func _settle(number: int) -> PackedByteArray:
-	var biome: String = _biomes.ORDER[number % _biomes.ORDER.size()]
+	var biome := _land(number)
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.village_force = [-1, 1, 2][_rng.randi_range(0, 2)]
@@ -194,6 +193,10 @@ func _settle(number: int) -> PackedByteArray:
 	_hero.vel = Vector2.ZERO
 	_save.title = ""
 	return _save.encode(_save.gather())
+
+
+func _land(number: int) -> String:
+	return _biomes.ORDER[number % _biomes.ORDER.size()]
 
 
 func _yard() -> void:
@@ -431,7 +434,9 @@ func _deed() -> Array:
 		15, 16, 17:
 			if not _burners.is_empty():
 				var number: int = _rng.randi_range(0, _burners.size() - 1)
-				var m: Node = _world.machines[_burners[number]]
+				var m: Node = _world.machines.get(_burners[number])
+				if m == null or m.kind != "Burner":
+					return ["rest"]   # её переставили
 				_stoke(m)
 				m._lit = m.burning()   # иначе горелка решит, что её луч прежний
 				m._lit_color = m.color if m._lit else 0

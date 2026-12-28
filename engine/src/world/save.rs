@@ -236,6 +236,7 @@ impl GameWorld {
         file.set("village", list(favors));
         file.set("lock_quest", self.lock_quest);
         file.set("signal_told", self.cheered);
+        self.knock.save(&mut file);
         self.save_kitten_day(&mut file);
         file
     }

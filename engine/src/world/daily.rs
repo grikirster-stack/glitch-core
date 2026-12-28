@@ -63,7 +63,7 @@ impl GameWorld {
 
     /// День, чей это мир. Его начали кнопкой «Мир дня»: у мира, набранного по номеру, другое название, и
     /// задания в нём нет.
-    fn daily_date(&self) -> Option<Date> {
+    pub(super) fn daily_date(&self) -> Option<Date> {
         let date = Date::of_world(self.home)?;
         (self.title == date.title() && !self.is_drawn()).then_some(date)
     }
@@ -181,6 +181,7 @@ impl GameWorld {
             let at = world.hero.position.offset(0.0, -OVER);
             world.fireworks.push(Firework::Burst { at, look });
             world.hear(Sound::FireworkWhoosh, -6.0, 1.2);
+            world.hero.feats.cheered = true;
         });
     }
 

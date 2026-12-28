@@ -3,7 +3,7 @@
 
 use crate::{
     canvas::{Canvas, Rect},
-    cat::{self, patch::Stitch, Look, Mood, Outfit, Pose, Stance},
+    cat::{self, patch::Stitch, Gesture, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
     dna::PALETTE,
     hero,
@@ -99,7 +99,8 @@ pub fn cat_stitched(
         hurt: flash,
         ..Mood::default()
     };
-    cat::draw_clothed(canvas, LOOK, pose, &mood, &outfit, None, cloth);
+    let sewn = (None, cloth);
+    cat::draw_clothed(canvas, LOOK, pose, &mood, &outfit, sewn, Gesture::None);
     if let Some(clan) = clan {
         clan.tie(canvas, pose);
     }

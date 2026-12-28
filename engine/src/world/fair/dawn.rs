@@ -44,7 +44,12 @@ impl GameWorld {
         self.close_fair_shift_of(self.clock.day, is_whole, None);
     }
 
-    fn close_fair_shift_of(&mut self, day: i64, is_whole: bool, guess: Option<&Guess>) -> Vec<Closed> {
+    fn close_fair_shift_of(
+        &mut self,
+        day: i64,
+        is_whole: bool,
+        guess: Option<&Guess>,
+    ) -> Vec<Closed> {
         if self.on_paper || day <= self.fair.day {
             return Vec::new();
         }

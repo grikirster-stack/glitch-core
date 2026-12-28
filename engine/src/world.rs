@@ -45,6 +45,7 @@ mod hear;
 mod indoors;
 mod kitchen;
 mod kitten;
+mod knock;
 mod lift;
 mod mates;
 mod mission;
@@ -134,6 +135,7 @@ pub use kitchen::{
     Bake, Oven, Part,
 };
 pub use kitten::{Kitten, Trouble};
+pub use knock::{Knock, Stage as KnockStage};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
@@ -212,7 +214,7 @@ use crate::{
     clockwork::{cards, tasks::Solved},
     drops::{Drop, Drops, Taker, ANYONE},
     godot::Variant,
-    hero::{Hero, Keys, Traits, MAX_AIR},
+    hero::{Feats, Hero, Keys, Traits, MAX_AIR},
     houses::Ledges,
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
@@ -258,6 +260,8 @@ pub struct Input {
     pub take: bool,
     /// Клавиша E — открыть дверь, переключить постройку, починить её или разобрать.
     pub touch: bool,
+    /// Вместо клавиши E на вещь показали щелчком или пальцем: дело достанется ей.
+    pub points: bool,
     /// Клавиша Q — импульс.
     pub pulse: bool,
     /// Клавиша F — фейерверк.
@@ -472,6 +476,11 @@ pub struct GameWorld {
     pub lock_quest: i64,
     /// Кто из жителей уже порадовался сигналу: бит — номер жителя.
     pub cheered: i64,
+    /// «Кто стучит?» — история, которая начинается у колокольчика двора.
+    pub knock: Knock,
+    /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
+    #[state(skip)]
+    pub is_idle: bool,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
     pub beams: Beams,
@@ -774,6 +783,7 @@ impl GameWorld {
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
         world.cheered = game.int("signal_told", 0).max(0);
+        world.knock = Knock::read(&game);
         world.kitten_day = kitten::read_day(&game, world.land.seed);
         // Из этих разделов взято не всё.
         for (key, section) in [("world", file), ("game", game)] {
@@ -986,6 +996,8 @@ impl GameWorld {
             favors: [Favor::default(); NPCS.len()],
             lock_quest: 0,
             cheered: 0,
+            knock: Knock::default(),
+            is_idle: false,
             citizens,
             beams,
             doors: Doors::default(),
@@ -1196,7 +1208,8 @@ impl GameWorld {
         };
         let aim = self.aim_cell(input.hands.at);
         self.catch_critter(aim, input.touch);
-        self.reply = self.touch(aim, input.touch).or(taken).or(sneezed);
+        let reply = self.press_key(aim, input.touch, input.points);
+        self.reply = reply.or(taken).or(sneezed);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
@@ -1376,13 +1389,14 @@ impl GameWorld {
         self.voyage.events.clear();
         self.each_cat(|world| {
             world.hush();
+            world.hero.feats = Feats::default();
             world.said.clear();
             world.gift_news.clear();
         });
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, ярмарка, рыба, склад, ночь, жители,
+    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, стук снизу, хроника, ярмарка, рыба, склад, ночь, жители,
     /// растения, задание дня, живность озёр, постройки, призраки схем, глава кампании.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
@@ -1413,6 +1427,7 @@ impl GameWorld {
         }
         self.step_volcano(STEP, editing);
         self.salute_hall();
+        self.tend_knock();
         self.note_guests();
         self.tend_fair();
         self.grow_fish();
@@ -1483,6 +1498,7 @@ impl GameWorld {
         if let Some(ticks) = self.beams.ticks(seconds, self.cells.tiles()) {
             self.strike_pianos();
             for tick in ticks {
+                self.watch_lamps();
                 self.print_screens(tick);
             }
             self.start_consoles();

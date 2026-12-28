@@ -30,6 +30,7 @@ mod hud;
 mod indoors;
 mod interference;
 mod kitten;
+mod knock;
 mod letters;
 mod light;
 mod minimap;
@@ -769,6 +770,22 @@ impl Scene {
         }
     }
 
+    /// У перелёта, сетевой игры и пробуждения после гибели нет местной копии рассвета.
+    pub(crate) fn history_day(&self) -> Option<i64> {
+        let world = self.world();
+        (world.clock.day > self.day.1
+            && world.land.seed == self.day.0
+            && !world.is_story()
+            && !self.is_shared()
+            && !world.hero.is_dead())
+        .then_some(world.clock.day)
+    }
+
+    /// У игры давно никого: то, что показывают один раз, подождёт.
+    pub fn tell_idle(&mut self, is_idle: bool) {
+        self.world.is_idle = is_idle;
+    }
+
     /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
     /// делает игра.
     pub fn dawned(&mut self) -> bool {
@@ -986,6 +1003,7 @@ impl Scene {
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped.is_some() || self.using,
+            points: tapped.is_some(),
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
@@ -1055,6 +1073,7 @@ impl Scene {
         self.wait_pause();
         self.step_story();
         self.step_finale();
+        self.step_answer();
         if self.is_still() {
             return;
         }
@@ -1173,6 +1192,7 @@ impl Scene {
                 ));
             }
         }
+        self.hear_knock();
         self.react();
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
