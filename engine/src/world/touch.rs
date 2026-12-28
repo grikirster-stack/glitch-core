@@ -711,6 +711,7 @@ impl GameWorld {
         };
         if fresh {
             self.note_effort();
+            self.reach_for(cell);
         }
         let building = self.building_at(cell);
         match (deed, building) {
