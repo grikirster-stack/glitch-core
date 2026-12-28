@@ -207,8 +207,17 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     assert_eq!(app.summary(), "seed=31337 biome=0");
     tap(&mut app, (602, 325));
     assert_eq!(app.world(), &game);
-    let files = fs::read_dir(dir.join("worlds")).unwrap().count();
-    assert_eq!(files, 2, "мир и кошелёк");
+    let worlds = dir.join("worlds");
+    assert!(worlds.join("purse.txt").is_file());
+    assert!(worlds.join("purse.lock").is_file());
+    let files: Vec<_> = fs::read_dir(&worlds)
+        .unwrap()
+        .map(|file| file.unwrap().path())
+        .collect();
+    assert_eq!(files.len(), 3, "мир, кошелёк и его блокировка");
+    assert!(files
+        .iter()
+        .any(|p| p.extension().is_some_and(|ext| ext == "mgw")));
     fs::remove_dir_all(dir).unwrap();
 }
 

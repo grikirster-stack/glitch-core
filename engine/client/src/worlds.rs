@@ -3,10 +3,14 @@
 
 mod album;
 pub(crate) mod atelier;
+mod purse;
 mod threads;
 mod trial;
 mod workshop;
 pub(crate) use album::{read_album, write_album};
+#[cfg(test)]
+pub(crate) use purse::purse;
+pub(crate) use purse::Wallet;
 pub(crate) use threads::grant_thread;
 pub(crate) use trial::MapFile;
 pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
@@ -20,7 +24,7 @@ use mur_glitch_core::{
     profile::{Profile, DEFAULT_NICK},
     skills::Skills,
     terrain::Biome,
-    world::{save, GameWorld, Player, Purse, Sower},
+    world::{save, GameWorld, Player, Sower},
 };
 use std::{
     cmp::Reverse,
@@ -34,8 +38,6 @@ use std::{
 const FOLDERS: [&str; 2] = ["Мур-Глитч", "ГЛИТЧ-КОРЕ"];
 /// Расширение миров, в которые играли здесь.
 const OWN: &str = "mgw";
-/// Кошелёк рыбок этой версии, рядом с её мирами.
-const PURSE: &str = "purse.txt";
 const COLORS: &str = "colors.txt";
 /// Настройки, которые выбрали здесь. Профиль версии на Godot мы только читаем.
 const SETTINGS: &str = "settings.cfg";
@@ -67,11 +69,11 @@ pub(crate) fn list(own: &Path, godot: Option<&Path>) -> Vec<PathBuf> {
 /// Профиль: вид котика, навыки и настройки. `godot` — где Godot держит данные всех проектов.
 /// Что выбрали в этой версии, ложится поверх.
 pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
-    let mut profiles = FOLDERS.iter().filter_map(|folder| {
-        let path = godot?.join(folder).join("profile.cfg");
-        fs::read(path).ok()
+    // Если основная запись оборвалась, у рисунка, блеска и рыбок одна резервная копия.
+    let mut config = atelier::original(godot).unwrap_or_else(|_| {
+        let bytes = godot_folders(godot).find_map(|dir| fs::read(dir.join("profile.cfg")).ok());
+        parse(&bytes.unwrap_or_default())
     });
-    let mut config = parse(&profiles.next().unwrap_or_default());
     let legacy = Profile::read(&config);
     let learnt = Skills(legacy.skills);
     config.cover(parse(&settings(own).unwrap_or_default()));
@@ -139,63 +141,6 @@ pub(crate) fn write_colors(own: &Path, seen: u8) -> io::Result<()> {
     // который не удалось прочитать, оставляем для восстановления.
     let seen = seen | local_colors(own)?;
     write_local(own, COLORS, &format!("{seen}\n"))
-}
-
-/// Профиль Godot только читаем. Первая строка — изменение общих рыбок,
-/// строки с @map_ — изменения отдельных карт. Остальные строки — общие расписки.
-pub(crate) fn purse(own: &Path, profile: &Profile) -> Purse {
-    let file = fs::read_to_string(own.join(PURSE)).unwrap_or_default();
-    let mut lines = file.lines();
-    let change = lines.next().and_then(|line| line.parse::<i64>().ok());
-    let mut paid = profile.paid.clone();
-    let mut maps = profile.maps.clone();
-    for line in lines {
-        let receipt = line.rsplit_once(' ');
-        let receipt = receipt.and_then(|(key, total)| Some((key, total.parse().ok()?)));
-        if let Some((key, total)) = receipt {
-            if let Some(account) = key.strip_prefix('@').filter(|key| key.starts_with("map_")) {
-                let base = profile.maps.get(account).copied().unwrap_or(0);
-                maps.insert(account.to_owned(), base.saturating_add(total).max(0));
-                continue;
-            }
-            let known = paid.entry(key.to_owned()).or_insert(total);
-            *known = total.max(*known);
-        }
-    }
-    let fish = profile.fish.saturating_add(change.unwrap_or(0));
-    Purse {
-        fish: Some(fish.max(0)),
-        maps,
-        paid,
-        ..Purse::default()
-    }
-}
-
-/// Записать кошелёк. В мастерской рыбок не считают, и писать там нечего.
-pub(crate) fn write_purse(own: &Path, profile: &Profile, purse: &Purse) -> io::Result<()> {
-    let Some(fish) = purse.fish else {
-        return Ok(());
-    };
-    let mut maps = purse.maps.clone();
-    let shared = if let Some((account, shared)) = &purse.map {
-        maps.insert(account.clone(), fish);
-        *shared
-    } else {
-        fish
-    };
-    let mut file = format!("{}\n", shared - profile.fish);
-    for (account, total) in maps {
-        let diff = total - profile.maps.get(&account).copied().unwrap_or(0);
-        if diff != 0 {
-            file += &format!("@{account} {diff}\n");
-        }
-    }
-    for (key, total) in &purse.paid {
-        if profile.paid.get(key) != Some(total) {
-            file += &format!("{key} {total}\n");
-        }
-    }
-    write_local(own, PURSE, &file)
 }
 
 fn write_local(own: &Path, name: &str, file: &str) -> io::Result<()> {
@@ -569,12 +514,13 @@ mod tests {
         let own = std::env::temp_dir().join(format!("mur-receipts-{}", std::process::id()));
         let config = ConfigFile::parse(b"[wallet]\nfish=10\n[paid]\nhome=7\n").unwrap();
         let mut profile = Profile::read(&config);
-        let mut spent = purse(&own, &profile);
+        let mut wallet = Wallet::default();
+        let mut spent = wallet.open(&own, &profile);
         assert_eq!((spent.fish, spent.paid["home"]), (Some(10), 7));
         spent.fish = Some(4);
         spent.paid.insert("home".into(), 9);
         spent.paid.insert("сад у озера".into(), 2);
-        write_purse(&own, &profile, &spent).unwrap();
+        wallet.save(&own, &profile, &spent).unwrap();
 
         profile.fish += 5;
         let kept = purse(&own, &profile);
