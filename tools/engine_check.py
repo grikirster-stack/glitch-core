@@ -3,7 +3,7 @@
 
     python3 -B tools/engine_check.py              # все системы и тесты Cargo
     python3 -B tools/engine_check.py terrain      # одна система, без тестов Cargo
-    python3 -B tools/engine_check.py --part 1/4   # первая четверть, с тестами Cargo (так в CI)
+    python3 -B tools/engine_check.py --part 1/5   # одна часть (так в CI): первая — это тесты Cargo
 
 Новую систему дописывать сюда не надо: её находят по именам файлов.
 
@@ -34,15 +34,15 @@ VERIFY = "verify_"
 # Инструмент, который оборвался до quit(), сам не закроется: столько кадров и секунд ему хватит.
 QUIT_AFTER = "600"
 TIMEOUT = 420
-# Тесты Cargo сперва собираются, а рядом собираются проверки. Медленной машине CI не хватало то 420 с
-# (27.12.2026), то 660 (28.12.2026) — при том, что все дошедшие тесты были зелёные.
+# Тесты Cargo сперва собираются. Медленной машине CI не хватало то 420 с (27.12.2026), то 660
+# (28.12.2026) — при том, что все дошедшие тесты были зелёные: рядом с ними сверялись системы.
 TESTS_TIMEOUT = 660
 IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 # Сколько систем сверять разом: Godot считает в один поток, и по очереди они идут девять минут.
 # В CI заняты все ядра, у себя — половина: рядом ещё работают.
 JOBS = max(1, (os.cpu_count() or 1) // (1 if IN_CI else 2))
 # Сколько секунд идёт система в CI вместе со своей проверкой (замер 28.12.2026). Если делить не по
-# времени, а по списку, долгие попадают в одну часть — и как раз туда, где идут тесты Cargo.
+# времени, а по списку, долгие попадают в одну часть.
 SECONDS = {
     130: "phantom raid fair load",
     105: "mates rooms mail fish farm_board flask rest",
@@ -52,8 +52,6 @@ SECONDS = {
 }
 # Остальные — короткие.
 USUAL = 16
-# Тесты Cargo идут в первой части и занимают все ядра сразу: рядом с ними — только короткие системы.
-TESTS = 1200
 PRINTING = threading.Lock()
 
 
@@ -124,14 +122,19 @@ def check(name: str, asked: bool, checked: bool, data: str) -> str:
 
 
 def share(names: list[str], part: int, parts: int) -> list[str]:
-    """Системы этой части: каждая, начиная с долгих, идёт туда, где пока меньше всего работы."""
+    """Системы этой части: каждая, начиная с долгих, идёт туда, где пока меньше всего работы.
+
+    Первой части систем не достаётся: тесты Cargo занимают все ядра сами.
+    """
+    if parts == 1:
+        return names
     seconds = {name: spent for spent, group in SECONDS.items() for name in group.split()}
-    loads = [TESTS] + [0] * (parts - 1)
+    loads = [0] * (parts - 1)
     mine = []
     for name in sorted(names, key=lambda name: -seconds.get(name, USUAL)):
         lightest = loads.index(min(loads))
         loads[lightest] += seconds.get(name, USUAL)
-        if lightest == part - 1:
+        if lightest == part - 2:
             mine.append(name)
     return mine
 
