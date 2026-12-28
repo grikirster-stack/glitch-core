@@ -21,8 +21,11 @@ use crate::{
 };
 use farm::Part;
 use mur_glitch_core::{
+    canvas,
     catalog::Item,
     lore::{letter_title, Page, Tales, LETTER_COUNT, PARTS, ROLES},
+    math::Vec2,
+    telescope,
     terrain::{Biome, Lands},
     world::{work::Deal, GameWorld},
 };
@@ -41,6 +44,8 @@ const FACT: u32 = 0xccd6e6;
 const DONE: u32 = GOLD;
 /// Чего котик ещё не читал.
 const LOCKED: &str = "???";
+/// Звёздочка ответившего автора: на сколько её середина отступает от правого края строки, и луч.
+const STAR: (i32, i32) = (9, 4);
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 
@@ -431,6 +436,8 @@ impl Scene {
                     let place = letter_land(land);
                     match diary.parts(land) {
                         0 => (format!("{place} · {LOCKED}"), false),
+                        // Автор уже отозвался у ядра: вместо счёта — его звёздочка.
+                        _ if self.world.letter_star(land).is_some() => (place.into(), true),
                         found => (format!("{place} · {found}/{PARTS}"), true),
                     }
                 });
@@ -799,6 +806,7 @@ impl Scene {
             );
         }
         match journal.shelf {
+            Shelf::Letters => self.draw_stars(canvas),
             Shelf::Finds => self.draw_finds(canvas, journal),
             Shelf::Farm => self.draw_farm(canvas, journal),
             _ => (),
@@ -837,6 +845,21 @@ impl Scene {
             }
         }
         self.draw_told(canvas, journal);
+    }
+
+    /// Кто из семёрки отозвался на сигнал ядра, видно в списке писем: у строки горит его звёздочка.
+    fn draw_stars(&self, canvas: &mut Canvas) {
+        let plan = self.shelves();
+        let mut sketch = canvas::Canvas::default();
+        for land in 0..LETTER_COUNT {
+            if let Some(tone) = self.world.letter_star(land) {
+                let Area(x, y, wide, tall) = plan.row(land.into());
+                let (right, arm) = (STAR.0 * plan.big, STAR.1 * plan.big);
+                let at = Vec2::new((x + wide - right).into(), (y + tall / 2).into());
+                telescope::star(&mut sketch, at, tone, arm.into(), 1.);
+            }
+        }
+        canvas.sketch(&sketch.list);
     }
 
     /// Счёт в шапке: пока писем нет, вместо них записки.

@@ -2,6 +2,7 @@
 use super::super::{voyage::sights::SEATS, GameWorld, STEP};
 use crate::{
     body::{center, TILE},
+    catalog::Rgba,
     echo::song::{pitch, title, SCALE},
     knock::UNDER,
     light::Light,
@@ -14,6 +15,23 @@ use crate::{
 use alloc::{format, string::String, vec::Vec};
 
 const BELL_DO: f64 = 0.66742;
+/// Цвет слов о перекличке (`RollCall.COLOR`), чем они начинаются и что поёт котёнок.
+const INK: Rgba = Rgba::rgb(1.0, 0.92, 0.62);
+const STARTS: [&str; 6] = [
+    "Пока тихо",
+    "На перекличке ",
+    "Вся Первая семёрка на связи!",
+    "«А кто восьмой?»",
+    "Теперь твоя очередь!",
+    "Мы ждём тебя у рощи «",
+];
+const SOLO: &str = "Котёнок запел первым, сам!";
+
+/// Каким цветом говорят о перекличке в ленте. `None` — эти слова не о ней.
+pub(in crate::world) fn ink(words: &str) -> Option<Rgba> {
+    let is_ours = STARTS.iter().any(|start| words.starts_with(start)) || words.contains(SOLO);
+    is_ours.then_some(INK)
+}
 
 impl GameWorld {
     /// Перекликается только свободный мир, начатый в Мурграде. Прилетевший из него в другой край не теряет историю.
@@ -220,7 +238,7 @@ impl GameWorld {
                     }
                 } else {
                     let name = title(&show.tune);
-                    format!("«{name}!» Котёнок запел первым, сам! Это имя твоей рощи.")
+                    format!("«{name}!» {SOLO} Это имя твоей рощи.")
                 };
                 self.tell_all(&words);
             }

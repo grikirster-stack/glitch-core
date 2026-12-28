@@ -165,6 +165,44 @@ fn every_shelf_fits_and_the_frame_walks_all_over_it() {
     }
 }
 
+#[test]
+fn whoever_answered_the_core_has_a_star_in_the_list_of_letters() {
+    // Письмо из Леса ещё не сложено, поэтому лётчица молчит.
+    let found = Page::all().filter(|&page| {
+        let is_lost = page == Page::Letter { land: 0, part: 2 };
+        matches!(page, Page::Letter { .. }) && !is_lost
+    });
+    let pages: Vec<Page> = found.collect();
+    for device in [Device::Keys, Device::Touch] {
+        let mut scene = reader(&pages, 0, device);
+        scene.choose(Action::Journal);
+        scene.open_shelf(Shelf::Letters);
+        let words = |scene: &Scene, row: usize| scene.journal_rows(journal(scene))[row].0.clone();
+        assert_eq!(words(&scene, 6), format!("{} · 3/3", letter_land(6)));
+        let before = scene.shot();
+        scene.world.rainbow.sends = 1;
+        let after = scene.shot();
+        check(&scene);
+        reach(&mut scene);
+        assert_eq!(words(&scene, 0), format!("{} · 2/3", letter_land(0)));
+        let (plan, (left, top)) = (scene.shelves(), scene.shape.stage());
+        for row in 0..CREW {
+            let Area(x, y, wide, tall) = plan.row(row);
+            let middle = (x + wide - STAR.0 * plan.big, y + tall / 2);
+            let dot = ((top + middle.1) * scene.shape.size.0 + left + middle.0) as usize;
+            let is_lit = row > 0;
+            assert_eq!(after[dot] == 0xffffffff, is_lit, "{device:?}: строка {row}");
+            assert_eq!(before[dot] == after[dot], !is_lit);
+            if is_lit {
+                let name = words(&scene, row);
+                assert_eq!(name, letter_land(row as u8));
+                let star = middle.0 - (STAR.1 + 1) * plan.big;
+                assert!(x + 6 + text::width(&name, plan.big) <= star, "{name}");
+            }
+        }
+    }
+}
+
 /// Котик, который держал в лапах каждую `step`-ю вещь.
 fn finder(step: usize, device: Device) -> Scene {
     let mut scene = reader(&[], 0, device);

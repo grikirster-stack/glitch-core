@@ -3,7 +3,7 @@
 //! `core_*`, `respawn_point`, `_tick_relay` и `_tick_cat` из scripts/autoload/game.gd.
 
 mod cat;
-mod seven;
+pub(super) mod seven;
 
 pub use cat::RainbowCat;
 
