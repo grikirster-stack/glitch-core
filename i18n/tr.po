@@ -28303,10 +28303,6 @@ msgid "Твой двор зарабатывает сам! Посоревнуйс
 msgstr "Çiftliğin kendi kendine kazanıyor! Komşularınla yarış (J → “Çiftlik” → “Panayıra katıl”)."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "Panayırda sana meydan okundu! Şafaktan önce çiftlik defterinden yanıt ver."
-
-#: scripts/world/neighbor_fair.gd
 msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
 msgstr "Antrenmanı kazandın: puan %d–%d, galibiyet %d–%d. Bayrak yok: rakibin çok daha zayıf."
 

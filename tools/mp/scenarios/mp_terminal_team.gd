@@ -2,7 +2,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## mp_terminal_team (ADR-002 § 4.7; MP-I, #94): терминал — команде.
 ##
 ## Хост и Аня у терминала лагеря, оба держат E одновременно: задание и чертёж — один раз
-## на команду, всем — кто прочёл. И у Ани прочитанный терминал больше не ждёт: до 27.12.2026 он оставался в списке до
+## на команду. Кто прочёл — видит, что в нём было; второму — кто это сделал. Обе строки сразу не видит никто: о
+## самом читателе «Аня: терминал «…» прочитан» было лишним. И у Ани прочитанный терминал больше не ждёт: до 27.12.2026 он оставался в списке до
 ## нового снимка мира, и E, миникарта и карточка «Прочитай терминал» звали её туда снова.
 ##
 ## Раньше сценарий звался mp_vent_one и сперва проверял «одна вентиляция — один герой».
@@ -47,11 +48,22 @@ func run_host() -> void:
 			Game.tasks_done == done0 + 1 and Game.blueprints.size() == bp0 + 1,
 			"задания %d → %d, чертежи %s" % [done0, Game.tasks_done, str(Game.blueprints)])
 	ok("терминал отработал", not World.terminals.has(term))
-	ok("хост: всем — кто прочёл", notes_with("прочитан") == 1, str(notes))
+	ok("хост: прочёл сам — что в нём было, прочла Аня — что это она", _told_once(), str(notes))
+	share_put("host_read", _read_it())
 	await barrier("read")
 	await barrier("seen")
-	share_clear(["term"])
+	share_clear(["term", "host_read"])
 	finish()
+
+
+## Этот игрок прочёл терминал сам: он видит, что в нём было.
+func _read_it() -> bool:
+	return notes_with("Терминал «") == 1
+
+
+## О терминале — ровно одна строка: своя или о том, кто его прочёл.
+func _told_once() -> bool:
+	return notes_with("Терминал «") + notes_with("прочитан") == 1
 
 
 func _terminal() -> Vector2i:
@@ -82,8 +94,8 @@ func run_client(_i: int) -> void:
 	await barrier("read")
 	ok("c0: задание засчитано один раз (глобальный пакет)", Game.tasks_done == done0 + 1,
 			"%d → %d" % [done0, Game.tasks_done])
-	ok("c0: всем — кто прочёл терминал", await wait_until(func() -> bool:
-		return notes_with("прочитан") == 1, WAIT), str(notes))
+	ok("c0: прочла сама — что в нём было, прочёл хозяин — что это он", await wait_until(_told_once, WAIT)
+			and _read_it() != bool(share_get("host_read")), str(notes))
 	var term = share_get("term")
 	ok("c0: прочитанный терминал больше не ждёт и гостя — E к нему не зовёт", term is Vector2i and await wait_until(func() -> bool:
 		return not World.terminals.has(term) and player.interact_target().get("kind", "") != Player.ET_TERMINAL, WAIT),
