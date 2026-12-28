@@ -186,3 +186,80 @@ fn the_workshop_sensor_can_turn_to_race_with_both_tools() {
     assert_eq!(placed(&app, i).dir, 6);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_hand_takes_finished_panels_but_does_not_feed_the_press() {
+    use mur_glitch_core::world::Work;
+    for (device, name) in [(Device::Keys, "take-panels"), (Device::Touch, "take-touch")] {
+        let (mut app, dir) = workshop(name, device);
+        if device == Device::Touch {
+            tap(&mut app, "hand");
+        }
+        let i = place(&mut app, Machine::Press, 121);
+        let s = app.scene.as_mut().unwrap();
+        let w = &mut s.world;
+        let home = w.hero.position;
+        let Work::Press(press) = &mut w.buildings[i].work else {
+            panic!()
+        };
+        press.batch = 2;
+        press.queued = 1;
+        press.job = 0.75;
+        press.panels = 4;
+        w.bag.slots.fill(Stack::new(Item::STONE, 1));
+        w.bag.selected = 0;
+        w.bag.slots[0] = Stack::new(Item::SPORE_FIBER, 8);
+        let before = w.bag.slots.clone();
+        let drops = w.drops.list.len();
+        let take = |app: &mut App| {
+            if device == Device::Keys {
+                press_e(app)
+            } else {
+                click(app)
+            }
+        };
+        take(&mut app);
+        take(&mut app);
+        let s = scene(&app);
+        let w = &s.world;
+        assert_eq!(w.bag.slots, before);
+        assert_eq!(w.hero.position, home);
+        let Work::Press(press) = &w.buildings[i].work else {
+            panic!()
+        };
+        assert_eq!(
+            (press.batch, press.queued, press.job, press.panels),
+            (2, 1, 0.75, 0)
+        );
+        assert_eq!(w.drops.list.len(), drops + 1);
+        let drop = &w.drops.list[drops];
+        assert_eq!(drop.stack, Stack::new(Item::PANEL, 4));
+        assert_eq!(drop.position, center((121, 10)));
+        assert_eq!(s.editor.as_ref().unwrap().history.undo_len(), 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
+fn a_brush_turns_the_bed_and_undo_does_not_restock_collected_fiber() {
+    use mur_glitch_core::world::Work;
+    let (mut app, dir) = workshop("take-fiber", Device::Keys);
+    let i = place(&mut app, Machine::SporeBed, 121);
+    let w = &mut app.scene.as_mut().unwrap().world;
+    let Work::SporeBed(bed) = &mut w.buildings[i].work else {
+        panic!()
+    };
+    bed.tray = 3;
+    w.bag.slots.fill(Stack::EMPTY);
+    let before = placed(&app, i).dir;
+    click(&mut app);
+    assert_ne!(placed(&app, i).dir, before);
+    assert_eq!(scene(&app).world.bag.count_of(Item::SPORE_FIBER), 0);
+    press_e(&mut app);
+    assert_eq!(scene(&app).world.bag.count_of(Item::SPORE_FIBER), 3);
+    tap(&mut app, "undo");
+    assert_eq!(placed(&app, i).dir, before);
+    press_e(&mut app);
+    assert_eq!(scene(&app).world.bag.count_of(Item::SPORE_FIBER), 3);
+    std::fs::remove_dir_all(dir).unwrap();
+}

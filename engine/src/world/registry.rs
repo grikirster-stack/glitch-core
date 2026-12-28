@@ -348,8 +348,13 @@ impl GameWorld {
 
     /// Положить вещи в рюкзак, а чему нет места — под ноги. `true` — влезли все.
     pub(super) fn hand_over(&mut self, parcel: Stack) -> bool {
+        self.hand_over_at(parcel, self.hero.position)
+    }
+
+    /// В обзоре лишнее выпадает у постройки, на прогулке — у котика.
+    pub(super) fn hand_over_at(&mut self, parcel: Stack, at: Vec2) -> bool {
         let left = self.bag.add(&self.catalog, parcel);
-        self.spill(left, self.hero.position, false);
+        self.spill(left, at, false);
         left.is_empty()
     }
 

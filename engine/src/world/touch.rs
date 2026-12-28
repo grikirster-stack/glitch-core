@@ -670,7 +670,7 @@ impl GameWorld {
             }
             (Deed::Collect, Some(i)) => {
                 key.used = true;
-                return fresh.then(|| self.collect(i)).flatten();
+                return fresh.then(|| self.collect(i, self.hero.position)).flatten();
             }
             (Deed::Visit, Some(i)) => {
                 key.used = true;
@@ -810,6 +810,7 @@ impl GameWorld {
         }
         let i = self.building_at(cell)?;
         let reply = match &self.buildings[i].work {
+            Work::SporeBed(_) | Work::Press(_) => self.collect(i, center((cell.x, cell.y)))?,
             Work::Burner(_) => self.stoke(i, Stack::EMPTY),
             Work::Pharos(pharos) if pharos.color == YELLOW => {
                 self.tend_lighthouse(i, Stack::EMPTY.item)
