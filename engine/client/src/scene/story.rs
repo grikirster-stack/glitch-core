@@ -233,12 +233,8 @@ impl Scene {
             .is_some_and(|m| m.found.is_empty());
         if chapter == Some(Chapter::Postcard) && is_new {
             self.say(match self.device {
-                Device::Touch => {
-                    "Джойстик ведёт котика, «прыжок» — справа. У метки нажми на букву E или на плашку"
-                }
-                Device::Keys | Device::Gamepad => {
-                    "A и D - идти, пробел - прыжок. У метки нажми E"
-                }
+                Device::Touch => "Джойстик — идти. У метки нажми на букву E",
+                Device::Keys | Device::Gamepad => "A и D - идти, пробел - прыжок, E у метки",
             });
         }
         for line in said {
