@@ -52,7 +52,8 @@ jobs:
   android:
     name: Сборка APK и запуск на Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Обычно 15 минут, а на медленной машине уже и 21 (28.12.2026).
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
