@@ -721,7 +721,7 @@ func _plates() -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	_ladder._frame = -1   # ступеньки игра помнит весь кадр, а кадры здесь стоят
 	for m: Node2D in _world.machines.values():
-		var r: Rect2 = m.plate_rect()
+		var r: Rect2 = m.plate_now()
 		if r.has_area():
 			out.append_array([r.position.x, r.position.y, r.size.x, _ladder.lift(m)])
 	return out

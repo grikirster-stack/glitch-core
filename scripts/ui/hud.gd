@@ -1650,8 +1650,11 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(HINT_GONDOLA_WAIT if bool(tg.get("moving", false)) else HINT_GONDOLA_IN)
 	_hint_target = _cell_rect(tg["cell"])
 	var lifted = tg.get("node")
-	if lifted != null and is_instance_valid(lifted) and lifted.has_method("mark_lift"):
-		_hint_lift = float(lifted.mark_lift())
+	if lifted != null and is_instance_valid(lifted):
+		if lifted.has_method("mark_lift"):
+			_hint_lift = float(lifted.mark_lift())
+		if lifted is MachineBase:
+			_hint_lift = maxf(_hint_lift, (lifted as MachineBase).mend_lift())
 	if kind == player.ET_CHEST and tg["node"] is Chest:
 		_hint_peek = tg["node"].peek_for(player)
 	if (kind == player.ET_BURNER or kind == player.ET_DISMANTLE) and _stands_dented(tg["node"]):

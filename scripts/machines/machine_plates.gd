@@ -49,7 +49,7 @@ static func level(m) -> int:
 	if _levels.has(id):
 		return int(_levels[id])
 	_levels[id] = 0   # страховка от круга: соседи слева и сверху о нас не спрашивают
-	var mine: Rect2 = (m as MachineBase).plate_rect()
+	var mine: Rect2 = (m as MachineBase).plate_now()
 	if not mine.has_area():
 		return 0
 	var taken: Array = _obstacles(m as MachineBase)
@@ -79,7 +79,7 @@ static func step(r: Rect2) -> float:
 static func lift(m) -> float:
 	if m == null or not is_instance_valid(m) or not (m is MachineBase):
 		return 0.0
-	return step((m as MachineBase).plate_rect()) * float(level(m))
+	return step((m as MachineBase).plate_now()) * float(level(m))
 
 
 ## Что мешает табличке постройки m, в px от её середины: [[рамка, вес], …] — таблички соседей
@@ -102,7 +102,7 @@ static func _obstacles(m: MachineBase) -> Array:
 			var off: Vector2 = (n as Node2D).global_position - at
 			if dy > 0:
 				out.append([Rect2(BODY.position + off, BODY.size).grow(GAP), 1])
-			var r: Rect2 = (n as MachineBase).plate_rect()
+			var r: Rect2 = (n as MachineBase).plate_now()
 			if r.has_area():
 				out.append([Rect2(r.position + off - Vector2(0.0, lift(n)), r.size).grow(GAP), PLATE_WEIGHT])
 	return out
