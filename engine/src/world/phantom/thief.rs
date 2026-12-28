@@ -69,8 +69,12 @@ impl Phantom {
         Vec2::default()
     }
 
-    /// Бросить рыбок: её прогнали или рассеяли.
+    /// Бросить рыбок: её прогнали или рассеяли. Лазутчика этим ловят.
     pub(in crate::world) fn drop_fish(&mut self, world: &mut GameWorld) {
+        if self.is_spy() {
+            let from = self.quarry(world).position;
+            return world.catch_spy(self, from);
+        }
         let catch = core::mem::take(&mut self.catch);
         if catch.fish > 0 {
             world.give_back(catch);

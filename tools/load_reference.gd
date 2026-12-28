@@ -77,6 +77,7 @@ func _prepare() -> void:
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
+	_game.shift_in_scenario = true   # на рассвете двору говорят о ярмарке
 	_game.mobs_in_scenario = true
 	_game.birds_in_scenario = true
 	_game.gifts_in_scenario = true
@@ -1349,6 +1350,7 @@ func _frame() -> void:
 	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)
 	load("res://scripts/world/chronicle.gd").tick(FRAME)
+	_game.fair.tick(FRAME)
 	_game._waters_t += FRAME
 	if _game._waters_t >= 2.0:
 		_fishery.tick(_game._waters_t * _game.DAY_LENGTH / Balance.PLAY_CYCLE if _game.play_clock() else _game._waters_t)

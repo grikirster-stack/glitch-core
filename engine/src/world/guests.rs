@@ -73,6 +73,7 @@ impl GameWorld {
             purse: self.purse.clone(),
             book: self.book,
             album: self.album,
+            laurels: self.laurels,
             sower: self.sower.clone(),
             look: self.statue_look,
         }
@@ -95,6 +96,7 @@ impl GameWorld {
             self.prepare_workshop();
         }
         self.open_guest_purse();
+        self.return_to_yard();
     }
 
     /// Друг вышел. Его постройки стоят как стояли, а котик ждёт здесь со всеми вещами.
@@ -105,6 +107,7 @@ impl GameWorld {
         let entry = self.as_cat(who, |world| {
             world.close_bag();
             world.drop_grave();
+            world.leave_yard();
             (!world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
@@ -125,7 +128,7 @@ impl GameWorld {
     fn is_untouched(&self) -> bool {
         let at_home = self.hero.position.distance_to(self.spawn) <= IDLE;
         let bare = self.gifts.worn == Perks::default();
-        self.deaths == 0 && at_home && bare && self.has_only_kit()
+        self.deaths == 0 && at_home && bare && !self.is_story() && self.has_only_kit()
     }
 
     /// Забрать котика, который ждал своего игрока.
@@ -157,7 +160,7 @@ impl GameWorld {
 
     /// Хроника то и дело смотрит, кто играет.
     pub(super) fn note_guests(&mut self) {
-        if self.is_open_to_friends() && self.chronicle.looks() {
+        if self.is_open_to_friends() && !self.is_story() && self.chronicle.looks() {
             self.meet_guests();
         }
     }

@@ -71,7 +71,7 @@ impl GameWorld {
         cells.find(|&cell| {
             let is_ground = inside(cell.x.into(), cell.y.into()).is_some()
                 && self.cells.solid(self.cells.tile(cell.x, cell.y))
-                && !self.land.is_protected(cell.x, cell.y);
+                && !self.is_protected(cell.x, cell.y);
             let mut points = (0..=POINTS).map(|i| f64::from(i) / f64::from(POINTS));
             is_ground
                 && points.all(|share| {
@@ -86,6 +86,6 @@ impl GameWorld {
             && self.cells.water_at(x, y) == 0
             && self.cells.lava_at(x, y) == 0
             && self.building_at(cell).is_none()
-            && !self.land.is_protected(x, y)
+            && !self.is_protected(x, y)
     }
 }

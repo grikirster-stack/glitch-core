@@ -47,6 +47,7 @@ fn with_friend(right: f64, other: f64) -> GameWorld {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
+        laurels: [0; 5],
         sower: Sower::default(),
         look: None,
     };

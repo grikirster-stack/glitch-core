@@ -111,10 +111,10 @@ impl GameWorld {
         Tales::new(self.home)
     }
 
-    /// Письмо этого края, считая от Снега. `None` — писем тут нет: дома, в мастерской, на чужой
-    /// карте и в игре, которая началась не в Мурграде.
+    /// Письмо этого края, считая от Снега. `None` — писем тут нет: дома, в мастерской, в главе кампании,
+    /// на чужой карте и в игре, которая началась не в Мурграде.
     fn letter_land(&self) -> Option<u8> {
-        let own = !self.is_flat() && !self.is_workshop();
+        let own = !self.is_flat() && !self.is_workshop() && !self.is_story();
         let from_home = self.voyage.visited.contains(&Biome::Meadow);
         let land = (self.land.biome as u8).checked_sub(1)?;
         (own && from_home && land < LETTER_COUNT).then_some(land)

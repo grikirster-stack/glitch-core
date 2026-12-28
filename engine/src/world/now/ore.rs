@@ -71,7 +71,7 @@ impl GameWorld {
 
     /// Открытая туманом жила, до которой можно докопаться.
     fn is_vein(&self, cell: Cell) -> bool {
-        self.explored[index(cell)] != 0 && !self.land.is_protected(cell.x, cell.y)
+        self.explored[index(cell)] != 0 && !self.is_protected(cell.x, cell.y)
     }
 
     /// Ближайшая виденная жила рядом. Та, к которой мешает фундамент Мурграда, не в счёт.
@@ -153,10 +153,11 @@ impl GameWorld {
             .any(|area| area.intersects(&line))
     }
 
-    /// Отсюда вниз до глубины руды фундамента нет.
+    /// Отсюда вниз до глубины руды нет ни фундамента, ни двора ярмарки.
     fn is_free_down(&self, Cell { x, y }: Cell, item: Item) -> bool {
-        let deep = self.land.grass(x) + self.ore_depth(item, x);
-        self.is_unwalled(x, y, (deep - y).max(1))
+        let top = self.land.grass(x);
+        let deep = top + self.ore_depth(item, x);
+        self.is_unwalled(x, y, (deep - y).max(1)) && self.yard_at(Cell { x, y: top }).is_none()
     }
 
     /// В столбце можно копать от травы, а из-под земли — от этой высоты, и он сухой.

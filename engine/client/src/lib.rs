@@ -20,6 +20,7 @@ use audio::{Speaker, Voice};
 use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
 use meter::Meter;
+use mur_glitch_core::campaign::Chapter;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::clockwork::{cards::Card, tasks::Task};
 use mur_glitch_core::discovery::Discovery;
@@ -28,7 +29,7 @@ use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::scheme::Scheme;
 use mur_glitch_core::terrain::Biome;
-use mur_glitch_core::world::{save, GameWorld, Guest};
+use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission};
 use mur_glitch_net::{Door, Udp, Visit};
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
@@ -42,6 +43,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use worlds::flights;
 
 /// Обычный кадр. Под экран другой формы он шире или выше.
 pub const WIDTH: usize = 640;
@@ -156,6 +158,8 @@ pub struct App {
     menu: Option<title::Menu>,
     /// Открытая страница атласа.
     page: Option<Page>,
+    /// Будет ли в новом мире ярмарка соседей. Потом этого не поменять.
+    fair: bool,
     marks: atlas::marks::Card,
     workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
@@ -183,6 +187,8 @@ pub struct App {
     file: PathBuf,
     /// Для нового мира и копии из Godot пока лишь выбрали свободное имя.
     first_write: bool,
+    /// Докуда дошла открытая глава, когда её записали последний раз.
+    flight: Option<flights::Mark>,
     /// Мир не записался, а игрок хотел уйти. Второй раз не держим.
     leaving: bool,
     /// Игрок просит выбрать файл мира.
@@ -256,6 +262,7 @@ impl App {
             world,
             menu: None,
             page: None,
+            fair: true,
             marks: atlas::marks::Card::Hidden,
             workshop: None,
             profile: worlds::profile(&worlds, None),
@@ -274,6 +281,7 @@ impl App {
             scene: None,
             file: PathBuf::new(),
             first_write: false,
+            flight: None,
             leaving: false,
             asking: false,
             quitting: false,
@@ -504,8 +512,9 @@ impl App {
         self.keep_colors();
         self.retry_show();
         match &mut self.scene {
-            // Мир друга хранит он сам, а рыбки и навыки у каждого свои.
-            Some(scene) if scene.is_visiting() => {
+            // Мир друга хранит он сам, а рыбки и навыки у каждого свои. От пройденной главы остаются
+            // звёзды, они уже в профиле.
+            Some(scene) if scene.is_visiting() || scene.is_story_over() => {
                 let purse = &mut scene.map_to_save().purse;
                 self.wallet
                     .save_scene(&self.worlds, &self.profile, purse)
@@ -578,6 +587,46 @@ impl App {
             }
             _ => Ok(None),
         }
+    }
+
+    /// В главе сделано ещё одно дело: путевой журнал помнит его сразу. А пройденная глава
+    /// ложится в профиль, и журнал ей больше не нужен.
+    fn keep_flight(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let mark = flights::mark(scene.world());
+        if mark == self.flight {
+            return;
+        }
+        self.flight = mark;
+        scene.touched = true;
+        let is_kept = if scene.is_story_over() {
+            self.pass_chapter().is_ok()
+        } else {
+            self.store().is_ok()
+        };
+        if let Some(scene) = self.scene.as_mut().filter(|_| !is_kept) {
+            scene.say("Путевой журнал не записался");
+        }
+    }
+
+    fn pass_chapter(&mut self) -> io::Result<()> {
+        let Some(scene) = &self.scene else {
+            return Ok(());
+        };
+        let world = scene.world();
+        let Some(mission) = &world.mission else {
+            return Ok(());
+        };
+        let (chapter, stars) = (mission.chapter, world.laurels[mission.chapter as usize]);
+        // Третий ящик выбирают в главах 3 и 4, а пригодится он в «Снегу».
+        let is_packed = matches!(chapter, Chapter::Cargo | Chapter::Launch);
+        let cargo = is_packed.then_some(mission.cargo);
+        self.profile.pass(chapter, stars);
+        self.profile.cargo = cargo.unwrap_or(self.profile.cargo);
+        if !scene.is_visiting() {
+            flights::discard(&self.worlds, chapter);
+        }
+        flights::pass(&self.worlds, chapter, stars, cargo)
     }
 
     fn keep_colors(&mut self) {
@@ -660,6 +709,22 @@ impl App {
         }
     }
 
+    /// Чем закрылась смена ярмарки, профиль помнит с первого рассвета: загрузка её не переиграет.
+    fn keep_shifts(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let shifts = &mut scene.map_to_save().fair.first;
+        if !std::mem::take(&mut shifts.is_new) {
+            return;
+        }
+        self.profile.shifts.clone_from(shifts);
+        let [first, recent] = shifts.save();
+        let written = worlds::set(&self.worlds, "fair", "first", first);
+        let written = written.and_then(|_| worlds::set(&self.worlds, "fair", "recent", recent));
+        if written.is_err() {
+            scene.say("Смена ярмарки не записалась");
+        }
+    }
+
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
@@ -699,11 +764,33 @@ impl App {
     /// Начать новый мир.
     fn begin(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
         world.give_kit();
+        world.set_fair_rule(if self.fair {
+            FairRule::Fair
+        } else {
+            FairRule::Off
+        });
         self.file = worlds::target(&self.worlds, None, &world);
         self.first_write = true;
         self.start_world(world, cell);
         if let Some(scene) = &mut self.scene {
             scene.introduce(scene.world().daily_start());
+        }
+    }
+
+    /// Открыть главу кампании: с того места, которое помнит путевой журнал, или с начала.
+    fn begin_flight(&mut self, chapter: Chapter) {
+        let player = worlds::player(&self.profile, self.home);
+        let kept = flights::resume(&self.worlds, chapter, player);
+        let mut world = kept.unwrap_or_else(|| {
+            let again = self.profile.has_passed(chapter);
+            GameWorld::begin_chapter(chapter, player, self.profile.cargo, again)
+        });
+        let said = std::mem::take(&mut world.said);
+        self.file = flights::path(&self.worlds, chapter);
+        self.first_write = false;
+        self.start_world(world, None);
+        if let Some(scene) = &mut self.scene {
+            scene.begin_story(said);
         }
     }
 
@@ -736,6 +823,8 @@ impl App {
             self.rental_minutes,
         );
         (world.book, world.album) = (self.profile.book, self.profile.album);
+        world.laurels = self.profile.laurels();
+        world.fair.first.clone_from(&self.profile.shifts);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(self.wallet.open(&self.worlds, &self.profile), run);
@@ -758,6 +847,7 @@ impl App {
             purse: self.wallet.open(&self.worlds, &self.profile),
             book: self.profile.book,
             album: self.profile.album,
+            laurels: self.profile.laurels(),
             sower: worlds::sower(&self.profile),
             look: Some(self.profile.look),
         }
@@ -776,7 +866,10 @@ impl App {
         self.show_world(world, None);
         if let Some(scene) = &mut self.scene {
             scene.join(visit);
-            scene.introduce(scene.world().daily_hello());
+            match scene.world().mission.as_ref().map(Mission::greeting) {
+                Some(said) => scene.begin_story(said),
+                None => scene.introduce(scene.world().daily_hello()),
+            }
         }
     }
 
@@ -796,6 +889,7 @@ impl App {
 
     fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>) {
         self.leaving = false;
+        self.flight = flights::mark(&world);
         self.voice.set_level(self.profile.sound);
         self.fish = (world.purse.fish, world.purse.skill_fish());
         self.purse_pending = false;
@@ -987,6 +1081,11 @@ impl App {
         match wish {
             None => (),
             Some(Wish::Leave) => self.leave(),
+            Some(Wish::Fly(chapter)) => self.begin_flight(chapter),
+            Some(Wish::Restart(chapter)) => {
+                flights::discard(&self.worlds, chapter);
+                self.begin_flight(chapter);
+            }
             Some(Wish::Save) => self.save_world(),
             Some(action @ (Wish::PlayMap | Wish::Return)) => {
                 let result = if action == Wish::Return {
@@ -1023,6 +1122,7 @@ impl App {
                 // Кошелёк открытого мира посчитан от прежних рыбок профиля.
                 let profile = worlds::profile(&self.worlds, self.saves.as_deref());
                 let before = std::mem::replace(&mut self.profile, profile);
+                self.profile.add_chapters(&before);
                 self.profile.less_glitch |= self.calm_at_start;
                 (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
                 self.profile.maps = before.maps;
@@ -1191,6 +1291,7 @@ impl App {
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
+                Action::Journal if self.offers_fair() => self.fair = !self.fair,
                 Action::Use => {
                     if let Some(page) = &mut self.page {
                         page.toggle_fog();
@@ -1463,6 +1564,7 @@ impl App {
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
                 Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
+                Button::Back if self.offers_fair() => Action::Journal,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
                 Button::Y => Action::Place,
@@ -1807,6 +1909,13 @@ impl App {
             && (y..y + h).contains(&(at.1 - top))
     }
 
+    /// Спрашивает ли сейчас атлас, будет ли в новом мире ярмарка. Лупа тумана занимает место этой кнопки.
+    fn offers_fair(&self) -> bool {
+        self.workshop.is_none()
+            && !self.marks.open()
+            && matches!(self.page, Some(Page::New(_, None)))
+    }
+
     fn point_at_stage(&mut self, id: i32, at: (i32, i32), touch: Option<Touch>) {
         let (left, top) = self.frame.stage();
         let (x, y) = (at.0 - left, at.1 - top);
@@ -1837,6 +1946,11 @@ impl App {
             }
             // Второй палец не должен подтверждать «Заново», пока первый ещё на экране.
             let fresh = touch.is_none() && id != SECOND && self.touches.is_empty();
+            if fresh && self.offers_fair() && atlas::on_fair(x, y) {
+                self.touches.insert(id, Touch::Blocked);
+                self.trigger(Action::Journal);
+                return;
+            }
             if !self.marks.open() && self.tap_workshop(x, y, fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
@@ -1990,6 +2104,8 @@ impl App {
             self.keep_purse();
             self.keep_albums();
             self.keep_cards();
+            self.keep_flight();
+            self.keep_shifts();
             if dawned || autosave {
                 let saved = self.store().is_ok();
                 if saved && autosave {
@@ -2040,6 +2156,9 @@ impl App {
                 self.home == Device::Touch,
                 self.hides_mouse(),
             );
+            if self.offers_fair() {
+                atlas::draw_fair(&mut stage, self.fair, self.hides_mouse());
+            }
             self.draw_marks(&mut stage);
             self.draw_workshop(&mut stage);
             return;

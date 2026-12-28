@@ -1,16 +1,18 @@
 //! Доска хозяйства (`FarmBoard.build` из scripts/world/farm_board.gd): кто работает, кто стоит и почему,
 //! чего ждут покупатели и другие края, сколько рыбок пришло за смену. Строки «?» зовут хозяина: без его лап
-//! там дело не сдвинется. Сама доска ничего не считает, она читает постройки котика и его книгу рыбок.
-//!
-//! Ярмарки соседей на ней пока нет: её система в ядро не перенесена.
+//! там дело не сдвинется. Сама доска ничего не считает, она читает постройки котика, его книгу рыбок и книгу
+//! ярмарки.
 
 mod clockwork;
 mod crew;
+mod fair;
 mod goods;
 mod raid;
 mod trade;
 mod water;
 mod worms;
+
+pub use fair::Rank;
 
 use super::{
     household::Ledger,
@@ -18,8 +20,7 @@ use super::{
     words::{fishes, plural, shifts, steps},
     Cell, GameWorld, Stall, Work,
 };
-use crate::state::State;
-use crate::{body::cell_of, catalog::Item, terrain::Biome};
+use crate::{body::cell_of, catalog::Item, state::State, terrain::Biome, world::FairAct};
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
 const START: &str = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или \
@@ -43,13 +44,17 @@ pub enum Mark {
     Tells,
 }
 
-/// Что покупают рыбками из копилок, нажав строку-кнопку.
+/// Что делает строка-кнопка: покупает за рыбок из копилок или решает дела ярмарки.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Deal {
     /// Научить работника с таким именем до такой звезды. По имени, а не по месту: он мог перейти.
-    Lesson { name: u8, stars: u8 },
+    Lesson {
+        name: u8,
+        stars: u8,
+    },
     /// Праздник двора.
     Feast,
+    Fair(FairAct),
 }
 
 /// Что знаком в книге товаров: товар или край.
@@ -117,6 +122,8 @@ pub struct Board {
     /// Звёзд у прилавка. Ноль — прилавка нет.
     pub stars: usize,
     pub summary: Vec<(Tone, String)>,
+    /// Кнопка над разделами: вступить в ярмарку. `None` — двор уже на ней, или ярмарки тут не бывает.
+    pub door: Option<Row>,
     pub sections: Vec<Section>,
 }
 
@@ -177,6 +184,11 @@ impl Row {
             cell: Some(cell),
             ..self
         }
+    }
+
+    /// Говорит ли строка, в какой это стороне: так находят зовущего и двор соседа по ярмарке.
+    pub fn shows_way(&self) -> bool {
+        self.mark == Mark::Asks || self.icon.is_none() && self.cell.is_some()
     }
 
     /// Как назвать дорогу к ней: «Уголёк · корзина» — «Уголёк», «Горам» на почте — «Ракета».
@@ -298,6 +310,7 @@ impl GameWorld {
     /// Доска хозяйства такой, какая она сейчас.
     pub fn farm_board(&self) -> Board {
         let (yard, ruins) = (self.yard(), self.ruins_section());
+        let fair = self.fair_section(&yard);
         if yard.is_empty() {
             let start = [
                 ("РАБОТНИКИ", crew::HOW),
@@ -312,10 +325,12 @@ impl GameWorld {
                 is_empty: true,
                 stars: 0,
                 summary: vec![(Tone::Dim, START.to_owned())],
-                sections: ruins.into_iter().chain(tips).collect(),
+                door: self.fair_door(),
+                sections: fair.into_iter().chain(ruins).chain(tips).collect(),
             };
         }
         let sections = [
+            fair,
             Some(ruins),
             Some(self.crew_section(&yard)),
             (!yard.boxes.is_empty()).then(|| self.orders_section(&yard.boxes)),
@@ -341,6 +356,7 @@ impl GameWorld {
                 .and_then(|i| self.stall(i))
                 .map_or(0, |stall| market::stars(stall.hearts)),
             summary: Vec::new(),
+            door: self.fair_door(),
             sections,
         };
         board.summary = self.farm_summary(&yard, &board);

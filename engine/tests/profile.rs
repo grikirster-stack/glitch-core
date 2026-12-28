@@ -56,6 +56,7 @@ fn profile_written_by_godot_opens_completely() {
         owned: strings(&["1:3", "2:4"]),
         campaign_done: strings(&["shaft", "city"]),
         stars: vec![("city".into(), 3), ("shaft".into(), 2)],
+        cargo: Default::default(),
         jump_best: 77,
         colors_seen: 0b1011010,
         book: Lands(0b100010),
@@ -64,6 +65,7 @@ fn profile_written_by_godot_opens_completely() {
         solved: Solved::default(),
         // В примере у схемы клетка не такая, какую пишет тетрадь.
         schemes: Vec::new(),
+        shifts: Default::default(),
     };
     assert_eq!(Profile::read(&config), expected);
 }

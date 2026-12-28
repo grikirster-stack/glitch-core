@@ -26,6 +26,7 @@ mod diary;
 mod editor;
 mod effort;
 pub mod explore;
+mod fair;
 mod farm;
 mod feather;
 mod finds;
@@ -46,6 +47,7 @@ mod kitchen;
 mod kitten;
 mod lift;
 mod mates;
+mod mission;
 mod mob;
 mod murosaur;
 mod muster;
@@ -108,6 +110,7 @@ pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
+pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
 pub use farm::{
     flower::{
         herbarium, petal, Bud, FlowerLamp, LightThread, PickedFlower, Sewing, ThreadAnswer, COLORS,
@@ -133,9 +136,10 @@ pub use kitchen::{
 pub use kitten::{Kitten, Trouble};
 pub use lift::Lift;
 pub use mates::Guest;
+pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card};
+pub use now::{Calls, Card, Desk};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -196,6 +200,7 @@ use work::{Crew, Feast, Household};
 use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
+    campaign::Chapter,
     catalog::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP,
@@ -222,7 +227,7 @@ use crate::{
     skills::{Perks, Skills},
     state::State,
     terrain::{Biome, Lands, HEIGHT, WIDTH},
-    worldgen::{Cell, Place, PlantKind, Terminal, World},
+    worldgen::{Cell, Place, Plan, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
 
@@ -392,6 +397,8 @@ pub struct GameWorld {
     farms: Vec<(i64, Household)>,
     /// Праздник двора, пока взлетают его ракеты.
     feast: Option<Feast>,
+    /// Ярмарка соседей.
+    pub fair: Fair,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -411,7 +418,7 @@ pub struct GameWorld {
     /// Запись друга, с которой он пришёл: чего ядро в ней не знает, вернётся в файл как было.
     entry: Variant,
     /// Сколько раз он погиб в этой игре.
-    deaths: i64,
+    pub deaths: i64,
     /// Сколько секунд друзья ещё могут отозваться на перекличку.
     pub roll_call: f64,
     talk: talk::Talk,
@@ -432,6 +439,10 @@ pub struct GameWorld {
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Глава кампании. `None` — обычная игра.
+    pub mission: Option<Mission>,
+    /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
+    pub laurels: [u8; Chapter::ALL.len()],
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
     pub diary: Diary,
     /// Что помнит карточка «Сейчас» и кого зовёт хозяйство. Это память экрана: в снимок не идёт, а мир от
@@ -616,7 +627,7 @@ impl GameWorld {
         if pack.is_empty() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        let land = World::flat_at(self.home, seed, biome, Place::Surface);
+        let land = World::planned(Plan::Flat, self.home, seed, biome, Place::Surface);
         let mut next = Self::start(land, player);
         next.rest.set("world_pack", pack);
         next
@@ -664,6 +675,7 @@ impl GameWorld {
     /// [`GameWorld::come_back`].
     pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
         let mut world = Self::restore(save, player)?;
+        world.note_absent();
         world.settle_beams();
         Ok(world)
     }
@@ -673,17 +685,19 @@ impl GameWorld {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
+        let story = mission::Log::take(&mut rest);
         let flat = canvas::profile(&rest)?.is_some();
         let biome = Biome::ALL.into_iter().find(|b| summary.biome == b.id());
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let generator = if flat {
-            World::flat_at
-        } else {
-            World::visit_at
+        let plan = match story {
+            Some(_) => Plan::Story,
+            None if flat => Plan::Flat,
+            None => Plan::Full,
         };
-        let land = generator(summary.home_seed, summary.seed, biome, refuge(&file)?);
+        let refuge = refuge(&file)?;
+        let land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
@@ -745,6 +759,7 @@ impl GameWorld {
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
         world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
+        world.fair = Fair::read(&game, world.clock.day);
         world.rainbow = Rainbow::read(&game);
         world.cards = cards::read_shared(game.list("world_cards"));
         world.schemes = schemes::read(game.list("world_schemes"));
@@ -765,12 +780,16 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.open_fair();
         world.start_day_recap();
         world.choose_task();
         world.step_neighbour(0.);
         world.restore_climbers();
         world.restore_night();
         world.receive_light();
+        if let Some(story) = story {
+            world.resume_chapter(story);
+        }
         Ok(world)
     }
 
@@ -916,6 +935,8 @@ impl GameWorld {
             rentals: rental::Rentals::default(),
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
+            mission: None,
+            laurels: Default::default(),
             diary: Diary::default(),
             focus: Focus::default(),
             recap: recap::Log::default(),
@@ -928,6 +949,7 @@ impl GameWorld {
             crew: Crew::default(),
             farms: Vec::new(),
             feast: None,
+            fair: Fair::default(),
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
@@ -1315,6 +1337,8 @@ impl GameWorld {
     ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let soiled = self.rinse_cells();
+        let yards = self.yards();
+        let yard = |x, y| yards.owner(Cell { x, y }).is_some();
         let mut land = Land {
             workshop: self.is_workshop(),
             catalog: &self.catalog,
@@ -1322,7 +1346,8 @@ impl GameWorld {
             sheath: &mut self.backs,
             built: &|x, y| building(x, y).is_some(),
             turns: &|x, y| building(x, y).is_some_and(Building::turns),
-            guarded: &|x, y| self.land.is_protected(x, y),
+            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y),
+            yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),
         };
@@ -1354,8 +1379,8 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
-    /// задание дня, живность озёр, постройки, призраки схем.
+    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, ярмарка, рыба, склад, ночь, жители,
+    /// растения, задание дня, живность озёр, постройки, призраки схем, глава кампании.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1374,15 +1399,19 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        self.call_birds();
-        self.call_giant();
-        self.tend_wilds();
-        self.call_ninjas();
-        self.call_kitten();
-        self.each_cat(Self::find_skeleton);
+        // В главе кампании никто не приходит сам.
+        if !self.is_story() {
+            self.call_birds();
+            self.call_giant();
+            self.tend_wilds();
+            self.call_ninjas();
+            self.call_kitten();
+            self.each_cat(Self::find_skeleton);
+        }
         self.step_volcano(STEP, editing);
         self.salute_hall();
         self.note_guests();
+        self.tend_fair();
         self.grow_fish();
         self.tend_signal();
         self.hold_signal();
@@ -1406,6 +1435,7 @@ impl GameWorld {
         }
         self.drop_rocket();
         self.fade_trail();
+        self.tend_mission();
         self.light_column();
         self.hear_omens();
         self.run_feast();
@@ -1464,6 +1494,7 @@ impl GameWorld {
         }
         let before = self.beams.changed();
         self.beams.rebuild(self.cells.tiles(), self.cells.solids());
+        self.note_orders();
         if self.beams.changed() != before {
             self.light_beams();
             self.feed_cores();

@@ -54,9 +54,10 @@ fn continue_enters_the_newest_world_that_can_be_opened() {
     write(&dir.join("worlds"), "older.mgw", &encode(&older.data), 5);
 
     let mut app = App::open(&dir).unwrap().with_saves(saves).at_menu();
-    // «Продолжить» идёт за «Играть» и миром дня.
-    press(&mut app, Action::Down);
-    press(&mut app, Action::Down);
+    // «Продолжить» идёт за «Играть», миром дня и свободной игрой.
+    for _ in 0..3 {
+        press(&mut app, Action::Down);
+    }
     press(&mut app, Action::Enter);
     let state = app.summary();
     assert!(state.starts_with(&format!("world={seed} ")), "{state}");

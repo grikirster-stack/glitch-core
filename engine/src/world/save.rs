@@ -136,6 +136,9 @@ impl GameWorld {
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);
         tree.set("tech", self.diary.save());
+        if let Some(mission) = self.mission.as_ref().filter(|mission| mission.is_running()) {
+            mission.save(&mut tree, self.clock.seconds, self.deaths);
+        }
         tree
     }
 
@@ -224,6 +227,8 @@ impl GameWorld {
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
         file.set("farm", Household::save_all(&self.farms));
+        file.set_or_drop("fair_sites", self.save_lots());
+        file.set_or_drop("neighbor_fair", self.fair.save());
         self.waters.save(&mut file);
         let favors = self.favors.iter();
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));

@@ -5,6 +5,7 @@
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
+    campaign::{Cargo, Chapter},
     catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
     chat::Mode,
     clockwork::{
@@ -16,6 +17,7 @@ use crate::{
     keymap::Keymap,
     scheme::{self, Scheme},
     terrain::{Biome, Lands},
+    world::FirstRuns,
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
 
@@ -90,6 +92,8 @@ pub struct Profile {
     pub campaign_done: Vec<String>,
     /// Лучший результат главы, от 0 до 3 звёзд.
     pub stars: Vec<(String, u8)>,
+    /// Третий ящик котолёта: с ним котик прилетит в «Снег».
+    pub cargo: Cargo,
     pub jump_best: u16,
     /// Найденные цвета луча, бит `1 << маска`.
     pub colors_seen: i64,
@@ -102,6 +106,8 @@ pub struct Profile {
     pub solved: Solved,
     /// Свои схемы из тетради, тоже одни на все миры.
     pub schemes: Vec<Scheme>,
+    /// Чем закрывались смены ярмарки в последних мирах.
+    pub shifts: FirstRuns,
 }
 
 impl Profile {
@@ -110,6 +116,49 @@ impl Profile {
         self.recent_ips.retain(|old| *old != address);
         self.recent_ips.insert(0, address);
         self.recent_ips.truncate(RECENT_IPS_MAX);
+    }
+
+    /// Пройдена ли эта глава.
+    pub fn has_passed(&self, chapter: Chapter) -> bool {
+        self.campaign_done.iter().any(|id| id == chapter.id())
+    }
+
+    /// Глава, до которой дошло дело. `None` — пройдены все.
+    pub fn next_chapter(&self) -> Option<Chapter> {
+        let mut chapters = Chapter::ALL.into_iter();
+        chapters.find(|&next| next.is_open(&self.campaign_done) && !self.has_passed(next))
+    }
+
+    /// Лучший результат каждой главы.
+    pub fn laurels(&self) -> [u8; 5] {
+        Chapter::ALL.map(|chapter| {
+            let mut known = self.stars.iter().filter(|(id, _)| id == chapter.id());
+            known.next().map_or(0, |&(_, stars)| stars)
+        })
+    }
+
+    /// Глава пройдена. Результат хуже прежнего ничего не меняет.
+    pub fn pass(&mut self, chapter: Chapter, stars: u8) {
+        if !self.has_passed(chapter) {
+            self.campaign_done.push(chapter.id().into());
+        }
+        self.shine(chapter.id(), stars);
+    }
+
+    /// Добавить главы, пройденные в другой версии игры.
+    pub fn add_chapters(&mut self, other: &Self) {
+        self.campaign_done.extend_from_slice(&other.campaign_done);
+        self.campaign_done = unique(core::mem::take(&mut self.campaign_done));
+        for (id, stars) in &other.stars {
+            self.shine(id, *stars);
+        }
+    }
+
+    fn shine(&mut self, id: &str, stars: u8) {
+        match self.stars.iter_mut().find(|(known, _)| known == id) {
+            Some((_, best)) => *best = stars.max(*best),
+            None => self.stars.push((id.into(), stars)),
+        }
     }
 
     /// Файл мог оборваться посреди записи. Тогда игра сначала пробует соседний
@@ -249,6 +298,7 @@ impl Profile {
                     });
                 known.collect()
             }),
+            cargo: Cargo::from_id(text("post_route", "cargo").unwrap_or("")),
             jump_best: int("play", "trampoline_best").unwrap_or(0).clamp(0, 999) as u16,
             colors_seen: int("play", "colors_seen").unwrap_or(0),
             book: lands("brews"),
@@ -259,6 +309,7 @@ impl Profile {
                 .filter_map(Scheme::read)
                 .take(scheme::mine::MINE)
                 .collect(),
+            shifts: FirstRuns::read(config.get("fair", "first"), config.get("fair", "recent")),
         }
     }
 }

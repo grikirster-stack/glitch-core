@@ -27,13 +27,14 @@ func _skip(bars: Array) -> void:
 
 
 ## Где начать дорожку: в стороне от лагеря и так, чтобы на ней не было домиков Мурграда — у
-## двери E зовёт в гости, а мячику нужен простор.
+## двери E зовёт в гости, а мячику нужен простор, — и воды: на сиде 1618033 туда натекло озеро, а в
+## воде мячик не скачет.
 func _lane_start() -> int:
-	for dx in [-110, 40, -200, 130]:
+	for dx in [-110, 40, -200, 130, -160, 90, 180]:
 		var bx: int = World.beacon_cell.x + int(dx)
 		if bx - LANE_LEFT < 4 or bx + LANE_RIGHT > World.W - 4:
 			continue
-		var clear: bool = true
+		var clear: bool = _dry(bx)
 		for h in World.village_houses:
 			var hx: float = (h as VillageHouse).door_pos().x / float(World.TILE)
 			if hx > float(bx - LANE_LEFT - 6) and hx < float(bx + LANE_RIGHT + 6):
@@ -42,6 +43,16 @@ func _lane_start() -> int:
 		if clear:
 			return bx
 	return World.beacon_cell.x - 110
+
+
+## Рядом с будущей дорожкой нет воды, которая натекла бы на неё.
+func _dry(bx: int) -> bool:
+	var ground: int = World.surface[bx]
+	for x in range(maxi(0, bx - LANE_LEFT - 4), mini(World.W, bx + LANE_RIGHT + 5)):
+		for y in range(ground - 12, ground + 2):
+			if World.get_tile(x, y) == IDs.T.WATER:
+				return false
+	return true
 
 
 ## Лапа своего героя пустая: взмах — удар, а не постройка.
