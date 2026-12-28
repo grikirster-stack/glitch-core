@@ -3,7 +3,7 @@ extends "res://tools/now_reference.gd"
 ## колокольчик звонит сам, он отвечает — сразу, невпопад или лампой, — расспрашивает жителей, читает дневник, берёт
 ## росток света, сажает его и светит горелкой. То он слушается карточки «Сейчас», то делает своё: уходит в шахту и
 ## далеко от двора, крутит горелку, заставляет её луч, мнёт росток и чинит его. В каждом четвёртом мире — Снег: там
-## стучать некому, а лампе отвечают, если котик читал письмо фонарщика.
+## стучать некому, лампе отвечают, если котик читал письмо фонарщика, а карточка ведёт к кусочкам этого письма.
 ## В engine/target/knock.bin — то же, что в now.bin, а у каждого дела ещё история: докуда она дошла, что сказала
 ## игра, какие удары прозвучали, что написано у колокольчика и какой свет видно. Повторяет это
 ## engine/examples/verify_knock.rs.
@@ -38,15 +38,19 @@ var _calm: GDScript
 var _switch := Vector2i(-1, -1)
 var _lines: Array = []
 var _knocks: Array = []
+## Какие звуки записывать.
+var _heeds := SPECTACLE
 
 
 func _run() -> void:
+	_prepare_story()
+	_ask_worlds(KNOCK_OUTPUT, "История «Кто стучит?»", 160, 8)
+
+
+func _prepare_story() -> void:
 	_prepare_card()
 	_tech = root.get_node("Tech")
 	_game.connect("notification", func(text: String, _color: Color) -> void: _lines.append(text))
-	# Перекличку и письма край знает, а карточка о них в ядре ещё молчит.
-	load("res://scripts/world/roll_call.gd").staged = true
-	_reword("res://scripts/world/farm_goal.gd", {"_part_turn(LetterGoal.step(p), _letter_day)": "false"})
 	_calm = load("res://scripts/ui/glitch_fx.gd")
 	var Recorder: GDScript = load("res://engine/tools/draw_recorder.gd")
 	Recorder.pen = _pen
@@ -54,7 +58,6 @@ func _run() -> void:
 		"not PixelCanvas.can_draw()": "false",
 		"dots(self, ": "dots(Pen.pen, ",
 	}).new()
-	_ask_worlds(KNOCK_OUTPUT, "История «Кто стучит?»", 160, 8)
 
 
 func _finish(path: String, data: Dictionary) -> void:
@@ -149,7 +152,7 @@ func _obey() -> Array:
 			return _ring()
 		"Спроси, кто стучит":
 			return _talk(ELDER)
-		"Прочитай терминал":
+		"Прочитай терминал", "Найди кусочек письма":
 			if _world.terminals.has(c):
 				return _read(c)
 		"Посади росток света":
@@ -345,10 +348,14 @@ func _frame() -> void:
 	super()
 	if _world.yard_neighbour != null:
 		_world.yard_neighbour._process(FRAME)   # облачко над крыльцом гаснет само
+	_listen()
+
+
+func _listen() -> void:
 	var heard: PackedFloat64Array = _ears.take()
 	for i in range(0, heard.size(), 5):
 		var id: String = _ears.names[int(heard[i])]
-		if SPECTACLE.has(id):
+		if _heeds.has(id):
 			_knocks.append([id, Vector2(heard[i + 1], heard[i + 2]) if is_finite(heard[i + 1]) else NEVER, heard[i + 3], heard[i + 4]])
 
 

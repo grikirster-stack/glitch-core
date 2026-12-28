@@ -37,7 +37,7 @@ const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, I
 ## Кто сказал, видно по вызовам: эти файлы, эти функции и итог смены на рассвете.
 const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "work_rod.gd", "workers.gd",
 	"fish_pail.gd", "stall.gd", "mail_pad.gd", "worm_burrow.gd", "worm_feeder.gd", "worm_raids.gd", "giant_worm.gd",
-	"knock.gd"]
+	"knock.gd", "star_echo.gd"]
 const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input", "spawn_worm_near", "kitten_heard",
 	"kitten_picked", "kitten_saved", "_free_cat"]
 

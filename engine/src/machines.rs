@@ -296,6 +296,7 @@ pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
                 tint: Glow::None,
                 open: false,
                 lit: 0,
+                voice: None,
             };
             pen.light_bud(&look, true);
         }

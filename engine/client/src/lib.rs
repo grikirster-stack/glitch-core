@@ -14,6 +14,7 @@ mod scene;
 mod screen;
 mod text;
 mod title;
+mod tr;
 mod worlds;
 
 use atlas::Page;
@@ -171,6 +172,7 @@ pub struct App {
     saves: Option<PathBuf>,
     /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
+    order: atlas::Order,
     profile: Profile,
     calm_at_start: bool,
     rental_limit: Option<i32>,
@@ -283,6 +285,7 @@ impl App {
             worlds,
             saves: None,
             own: Vec::new(),
+            order: atlas::Order::default(),
             voice: Voice::default(),
             fish: (None, None),
             purse_pending: false,
@@ -364,10 +367,10 @@ impl App {
         }
     }
 
-    /// Начать с атласа, с последнего мира игрока. Пока миров нет, игра начинается со шлюза.
+    /// Начать с первой страницы атласа. Пока миров нет, игра начинается со шлюза.
     pub fn at_last_world(mut self) -> Self {
         self.find_worlds();
-        self.page = (!self.own.is_empty()).then(|| self.own_page(0));
+        self.page = (!self.own.is_empty()).then(|| self.first_page());
         self
     }
 
@@ -406,7 +409,8 @@ impl App {
             self.choose_workshop(Action::Close);
             return true;
         }
-        if self.history.take().is_some() {
+        if self.history.is_some() {
+            self.choose_copy(Action::Close);
             return true;
         }
         if self.marks.open() {
@@ -1429,6 +1433,7 @@ impl App {
     fn find_worlds(&mut self) {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
+        self.order = atlas::Order::new(&self.worlds, saves, &self.own);
         self.profile = worlds::profile(&self.worlds, saves);
         if let Some(menu) = &mut self.menu {
             menu.fish = worlds::Wallet::default()
@@ -1439,17 +1444,22 @@ impl App {
         self.refresh_daily();
     }
 
-    /// Атлас открывается на последнем мире игрока, а когда их нет — на первом крае.
+    /// Сначала избранное и свежие миры, а когда их нет — первый край.
     fn first_page(&self) -> Page {
         if self.own.is_empty() {
             Page::new(SEEDS[0], Biome::Meadow)
         } else {
-            self.own_page(0)
+            self.own_page(self.order.at(0))
         }
     }
 
     fn own_page(&self, number: usize) -> Page {
-        Page::own(&self.own, number, worlds::player(&self.profile, self.home))
+        Page::own(
+            &self.own,
+            &self.order,
+            number,
+            worlds::player(&self.profile, self.home),
+        )
     }
 
     /// Стрелки листают края этого сида или миры игрока, «Сид» — сиды, а за последним свои миры.
@@ -1463,13 +1473,13 @@ impl App {
         let turn = |at: usize, count: usize| (at as i32 + step).rem_euclid(count as i32) as usize;
         Some(match (self.page.as_ref()?, step) {
             (Page::Own(_), 0) => Page::new(SEEDS[0], Biome::Meadow),
-            (Page::Own(own), _) => self.own_page(turn(own.number, self.own.len())),
+            (Page::Own(own), _) => self.own_page(self.order.at(turn(own.place, self.own.len()))),
             (Page::New(map, _), 0) => {
                 let next = SEEDS.iter().skip_while(|&&seed| seed != map.seed).nth(1);
                 match next {
                     Some(&seed) => Page::new(seed, map.biome),
                     None if self.own.is_empty() => Page::new(SEEDS[0], map.biome),
-                    None => self.own_page(0),
+                    None => self.first_page(),
                 }
             }
             (Page::New(map, _), _) => {
@@ -1552,6 +1562,7 @@ impl App {
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
                 Action::Journal if self.offers_fair() => self.fair = !self.fair,
+                Action::Journal if self.offers_favorite() => self.toggle_favorite(),
                 Action::Use => {
                     if let Some(page) = &mut self.page {
                         page.toggle_fog();
@@ -1846,7 +1857,7 @@ impl App {
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
                 Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
-                Button::Back if self.offers_fair() => Action::Journal,
+                Button::Back if self.offers_fair() || self.offers_favorite() => Action::Journal,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
                 Button::Y => Action::Place,
@@ -2246,7 +2257,7 @@ impl App {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
-            if fresh && self.offers_fair() && atlas::on_fair(x, y) {
+            if fresh && (self.offers_fair() || self.offers_favorite()) && atlas::on_choice(x, y) {
                 self.touches.insert(id, Touch::Blocked);
                 self.trigger(Action::Journal);
                 return;
@@ -2464,6 +2475,7 @@ impl App {
     /// Рисует кадр. Точек в нём столько, сколько ответил [`App::fit`].
     pub fn render(&self, pixels: &mut [u32]) {
         let mut canvas = Canvas::new(pixels, self.frame.size);
+        canvas.lang = tr::Lang::from_code(&self.profile.language);
         if self.in_menu() {
             self.draw_menu(&mut canvas);
             return;
@@ -2504,6 +2516,8 @@ impl App {
                     self.hides_mouse(),
                     self.atlas_pointer(),
                 );
+            } else if self.offers_favorite() {
+                self.draw_favorite(&mut stage);
             }
             if self.draw_copies(&mut stage) {
                 return;

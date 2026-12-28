@@ -238,33 +238,49 @@ impl Editor {
             matches!(self.armed, Some(Purchase::Shine(_))),
             INK,
         );
-        let clear = match (self.failed, self.confirm) {
-            (true, true) => "Точно выйти?",
-            (true, false) => "Без сохранения",
-            (false, true) => "Точно распороть?",
-            (false, false) if self.canvas == Hat => "Распороть шапку",
-            _ => "Распороть всё",
-        };
-        button(
-            c,
-            Clear,
-            clear,
-            self.confirm,
-            if self.confirm {
-                crate::title::CONFIRM
+        let lang = c.lang;
+        if self.confirm {
+            crate::title::wide_button(
+                c,
+                rect(Clear),
+                lang.text("Точно?"),
+                pointed == Some(Clear),
+                crate::title::CONFIRM,
+            );
+        } else {
+            let clear = if self.failed {
+                "Без сохранения"
+            } else if self.canvas == Hat {
+                "Распороть шапку"
             } else {
-                INK
-            },
-        );
+                "Распороть всё"
+            };
+            button(c, Clear, clear, false, INK);
+        }
         let crew = if self.crew == 0 {
             "Хозяйству: нет".into()
         } else {
             format!("Хозяйству: {}", self.crew)
         };
         button(c, Crew, &crew, self.crew != 0, INK);
-        button(c, Back, "Готово", false, crate::title::PLAY_FILL);
+        crate::title::wide_button(
+            c,
+            rect(Back),
+            lang.text("Готово"),
+            true,
+            crate::title::primary(pointed == Some(Back), false),
+        );
         let progress;
-        let (note, color) = if self.failed {
+        let (note, color) = if self.confirm {
+            let warning = if self.failed {
+                "Выйти без сохранения? «Готово» повторит запись"
+            } else if self.canvas == Hat {
+                "Рисунок на шапке исчезнет. Нитки вернутся"
+            } else {
+                "Рисунок на грудке исчезнет. Нитки вернутся"
+            };
+            (c.lang.text(warning), GOLD)
+        } else if self.failed {
             ("Не записано. «Готово» — повторить", 0xff9a94)
         } else if self.note.is_empty() {
             progress = self.guide_note().or_else(|| {

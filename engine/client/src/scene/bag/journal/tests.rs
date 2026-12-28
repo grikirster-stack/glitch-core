@@ -461,3 +461,30 @@ fn a_letter_shows_its_parts_and_where_the_rest_is() {
     assert!(lines.iter().any(|line| line.words == tales.letter_sign(0)));
     assert_eq!(scene.journal_count(journal(&scene)), "Глав 0/9 · писем 1/7");
 }
+
+#[test]
+fn the_selected_letter_has_the_same_mint_marker_with_a_mouse_and_a_finger() {
+    for device in [Device::Keys, Device::Touch] {
+        let letter = Page::Letter { land: 3, part: 0 };
+        let mut scene = reader(&[letter], 0, device);
+        scene.choose(Action::Journal);
+        let letters = place(&scene, Spot::Shelf(Shelf::Letters)).unwrap();
+        click(&mut scene, letters);
+        let crew = scene.shelves().row(CREW);
+        click(&mut scene, crew);
+        assert_eq!(journal(&scene).row, Some(CREW));
+
+        let mut pixels = vec![0; 640 * 360];
+        let mut canvas = Canvas::new(&mut pixels, (640, 360));
+        scene.draw_journal(&mut canvas, journal(&scene));
+        let color = |Area(x, y, ..): Area, offset| pixels[(y * 640 + x + offset) as usize];
+        let size = scene.shelves().big;
+        let mint = 0xff000000 | crate::title::MINT;
+        assert_eq!(color(crew, 2 * size - 1), mint);
+        assert_eq!(
+            color(crew, 2 * size),
+            0xff000000 | crate::title::shade(true, true)
+        );
+        assert_ne!(color(scene.shelves().row(3), 0), mint);
+    }
+}

@@ -94,6 +94,9 @@ impl App {
         let index = card.selected;
         let number = card.number;
         match action {
+            Action::Close | Action::Atlas | Action::Jump | Action::Use if card.armed => {
+                card.armed = false;
+            }
             Action::Close | Action::Atlas | Action::Jump | Action::Use => return,
             Action::Left | Action::Up => card.shift(-1),
             Action::Right | Action::Down | Action::Save => card.shift(1),

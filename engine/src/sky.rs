@@ -2,9 +2,11 @@
 //! рисует небо [`Sky::draw`] из paint.rs, силуэты далей — в far.rs.
 
 mod far;
+mod grove;
 mod paint;
 
 pub use far::Mask;
+use grove::Grove;
 
 use crate::{
     art::pal,
@@ -14,7 +16,7 @@ use crate::{
     },
     math::{floor, sin},
     terrain::Biome,
-    world::Clock,
+    world::{Clock, GameWorld},
 };
 use alloc::vec::Vec;
 use core::{array::from_fn, f64::consts::PI};
@@ -57,6 +59,8 @@ pub struct Sky {
     moon: (Vec<(usize, Vec<u32>)>, Phase),
     /// Оттенки задней стены на каждой глубине.
     shades: [[[u32; 2]; 256]; 3],
+    /// Роща за озером. `None` — имени у неё ещё нет.
+    grove: Option<Grove>,
 }
 
 /// Свет в этот час.
@@ -85,6 +89,7 @@ impl Sky {
             hour: Hour::default(),
             moon: Default::default(),
             shades: [[[0; 2]; 256]; 3],
+            grove: None,
         };
         sky.turn(clock);
         sky
@@ -114,6 +119,11 @@ impl Sky {
         if self.hour.ambient != was {
             self.shades = self.wall_shades();
         }
+    }
+
+    /// Что выросло за озером и чей голос сейчас отзывается. Роща летит с котиком из края в край. Зовём раз на кадр.
+    pub fn grow(&mut self, world: &GameWorld) {
+        self.grove = Grove::of(world, self.grove.take());
     }
 
     pub fn hour(&self) -> &Hour {

@@ -345,7 +345,8 @@ impl Scene {
     fn use_thing(&mut self, at: (i32, i32)) -> Option<Hold> {
         let builds = self.tool == Tool::Build;
         let used = self.use_at(self.under(at), builds);
-        self.fingers.rest = Some(used.or_else(|| self.use_key(at))?);
+        let used = used.or_else(|| self.use_key(at))?;
+        self.fingers.rest = Some(self.after_choir_tap(used));
         Some(if self.is_holding() {
             Hold::Thing
         } else {

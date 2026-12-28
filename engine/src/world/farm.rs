@@ -16,6 +16,7 @@ use crate::{
         },
         Item, Machine as Kind,
     },
+    echo::song::SEMITONES,
     godot::Variant,
     inventory::Stack,
     math::{floor, pow, Vec2},
@@ -31,8 +32,6 @@ const WAIT_PERIOD: f64 = 0.5;
 /// Где раздатчик ищет то, что уже бросил: столько клеток вперёд и столько вбок.
 const WAIT_AHEAD: i32 = 4;
 const WAIT_ASIDE: i32 = 2;
-/// Ноты пианино в полутонах: от «до» до «до».
-const NOTES: [f64; 8] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0];
 
 /// Что постройка сделала сама, без игрока. Слова, звук и искры — дело клиента.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -359,6 +358,11 @@ impl Launcher {
 }
 
 impl Siren {
+    /// Гудела ли она хоть раз.
+    pub(super) fn has_sounded(&self) -> bool {
+        self.blasts > 0
+    }
+
     pub(super) fn read(saved: &Variant) -> Self {
         Self {
             charge: saved.float("charge", 0.0).clamp(0.0, SIREN_RECHARGE),
@@ -706,6 +710,7 @@ impl GameWorld {
             }
             _ => return Reply::Status(cell),
         }
+        self.credit_deed(i);
         let at = center((cell.x, cell.y));
         self.scare(at, SIREN_RADIUS_TILES * TILE, SIREN_TIME);
         self.omens.push(Omen::Blare { at });
@@ -733,8 +738,8 @@ impl GameWorld {
             piano.flash = 1.0;
         }
         let cell = building.cell;
-        let note = usize::from(self.beams.placed()[i].dir) % NOTES.len();
-        self.hear_at(cell, Sound::CatMeow, -4.0, pow(2.0, NOTES[note] / 12.0));
+        let note = usize::from(self.beams.placed()[i].dir) % SEMITONES.len();
+        self.hear_at(cell, Sound::CatMeow, -4.0, pow(2.0, SEMITONES[note] / 12.0));
     }
 
     /// Повязать на раздатчик цветок из лапы, а если он там уже есть — снять.

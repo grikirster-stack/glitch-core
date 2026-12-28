@@ -96,6 +96,8 @@ pub enum Deed {
     Ball,
     /// Погладить Большого Мура, а сердитого угостить.
     Giant,
+    /// Показать лепесток лапе из озера, выбрать голос, спеть имя.
+    Paw,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -316,6 +318,13 @@ impl GameWorld {
         if let Some((_, target)) = bell.filter(|(_, t)| t.cell == aim) {
             return Some(target);
         }
+        // Показали на саму лапу или на поющую голову. Без прицела она уступает удочкам и другим постройкам
+        // на берегу, а рыбке рядом — всегда.
+        let paw = self.paw_at_hand();
+        if paw.is_some() && self.points_at_paw(center((aim.x, aim.y))) {
+            return paw;
+        }
+        let paw = paw.filter(|_| self.critter_near().is_none());
         let npc = self.talker();
         if self.closer_neighbour(npc) {
             let (x, y) = cell_of(self.neighbour.pos);
@@ -404,10 +413,17 @@ impl GameWorld {
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
         working
+            .or(paw)
             .or_else(ripe)
             .or_else(grave)
             .or_else(fountain)
             .or_else(idle)
+    }
+
+    fn paw_at_hand(&self) -> Option<Target> {
+        let shore = self.echo.shore.filter(|_| self.reaches_paw())?;
+        let (cell, deed) = (shore.palm, Deed::Paw);
+        Some(Target { cell, deed })
     }
 
     fn bell_at_hand(&self) -> Option<(f64, Target)> {
@@ -661,6 +677,9 @@ impl GameWorld {
                 return None;
             }
         }
+        if target.is_some_and(|target| target.deed == Deed::Paw) {
+            return self.points_at_paw(at).then_some(Tap::Use);
+        }
         let free = match target.map(|target| target.deed) {
             Some(Deed::Operate(stop)) => Some((self.stop_place(stop)?, BOX)),
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
@@ -693,6 +712,7 @@ impl GameWorld {
 
     /// Шаг с клавишей E: `aim` — клетка под курсором, `held` — клавиша зажата.
     pub fn touch(&mut self, aim: Cell, held: bool) -> Option<Reply> {
+        self.singer.pointer = center((aim.x, aim.y));
         self.press_key(aim, held, false)
     }
 
@@ -755,6 +775,13 @@ impl GameWorld {
                 key.used = true;
                 if fresh {
                     self.pet_giant();
+                }
+                return None;
+            }
+            (Deed::Paw, _) => {
+                key.used = true;
+                if fresh {
+                    self.press_paw();
                 }
                 return None;
             }
@@ -1002,6 +1029,7 @@ impl GameWorld {
             Kind::Siren => return Some(self.sound_siren(i)),
             Kind::Piano => {
                 self.play_note(i);
+                self.answer_piano(i);
                 self.hero.feats.sang = true;
                 return Some(Reply::Switched(cell));
             }

@@ -47,7 +47,7 @@ impl GameWorld {
         let Some(target) = self.target(aim) else {
             return false;
         };
-        if target.deed == Deed::Scheme {
+        if matches!(target.deed, Deed::Scheme | Deed::Paw) {
             return true;
         }
         let building = self.building_at(target.cell);

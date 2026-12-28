@@ -3,6 +3,8 @@
 
 mod album;
 pub(crate) mod atelier;
+mod favorites;
+pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
 pub(crate) mod history;
 mod purse;

@@ -33,6 +33,13 @@ const FLOWERS: [(u8, &str, &str); 8] = [
     ),
 ];
 
+/// Каким лучом растёт цветок этого цвета.
+pub(super) fn how_to_grow(color: u8) -> Option<&'static str> {
+    let mut flowers = FLOWERS.iter();
+    let flower = flowers.find(|(flower, ..)| *flower == color);
+    flower.map(|&(_, _, how)| how)
+}
+
 /// О чём строка карточки: от этого её цвет.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FindTone {
