@@ -82,7 +82,7 @@ impl Scene {
             if named == Some(npc) {
                 draw_name(sketch, NPCS[npc].name);
             }
-            if body.speech.is_none() {
+            if self.show.speech(npc, body).is_none() {
                 draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);
             }
         }
@@ -125,15 +125,27 @@ impl Scene {
         let named = self.world.named_villager();
         let villagers = self.villagers().map(|(npc, villager)| {
             let low = above(named == Some(npc)) - 2;
-            (&villager.body, COLUMNS, low)
+            (
+                villager.body.at,
+                self.show.speech(npc, &villager.body),
+                COLUMNS,
+                low,
+            )
         });
         let citizens = self.citizens();
-        let citizens = citizens.map(|citizen| (&citizen.body, CITY_COLUMNS, PASSERBY));
-        for (Walker { at, speech, .. }, columns, low) in villagers.chain(citizens) {
+        let citizens = citizens.map(|citizen| {
+            (
+                citizen.body.at,
+                citizen.body.speech.as_ref(),
+                CITY_COLUMNS,
+                PASSERBY,
+            )
+        });
+        for (at, speech, columns, low) in villagers.chain(citizens) {
             let Some(speech) = speech else { continue };
-            if REACH.moved(*at).intersects(frame) {
-                sketch.move_to(*at);
-                Bubble::new(speech, columns, low).draw(sketch, *at, frame);
+            if REACH.moved(at).intersects(frame) {
+                sketch.move_to(at);
+                Bubble::new(speech, columns, low).draw(sketch, at, frame);
             }
         }
         sketch.move_to(Vec2::default());

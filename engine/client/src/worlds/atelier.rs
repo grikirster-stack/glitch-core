@@ -2,7 +2,7 @@
 use super::{godot_folders, purse::Orders, settings, Wallet};
 use mur_glitch_core::{atelier::Atelier, godot::ConfigFile};
 use mur_glitch_core::{
-    atelier::{guides::WorldGuides, shop::Purchase},
+    atelier::{shop::Purchase, show::Score},
     godot::Variant,
     profile::Profile,
 };
@@ -79,17 +79,14 @@ pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
     Ok(Atelier::read(&load_config(own, godot)?))
 }
 
-pub(crate) fn for_editor(
-    own: &Path,
-    godot: Option<&Path>,
-) -> io::Result<(Atelier, WorldGuides, usize)> {
+pub(crate) fn for_editor(own: &Path, godot: Option<&Path>) -> io::Result<(Atelier, Score, usize)> {
     let config = load_config(own, godot)?;
     let state = Atelier::read(&config);
     let crew = state.crew(&config);
-    Ok((state, WorldGuides::read(&config), crew))
+    Ok((state, super::show::total(own, &config), crew))
 }
 
-fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
+pub(super) fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
     let mut config = original(godot)?;
     let legacy = Atelier::read(&config);
     config.cover(parse(&settings(own)?)?);
@@ -128,7 +125,7 @@ pub(crate) fn next_crew(
     Ok(next)
 }
 
-fn lock(own: &Path) -> io::Result<File> {
+pub(super) fn lock(own: &Path) -> io::Result<File> {
     fs::create_dir_all(own)?;
     let lock = File::options()
         .create(true)

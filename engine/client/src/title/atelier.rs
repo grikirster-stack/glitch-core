@@ -38,6 +38,7 @@ pub(super) struct Editor {
     guides: WorldGuides,
     guide: Option<(&'static str, Vec<u8>)>,
     next_guide: usize,
+    thanks: i64,
     crew: usize,
     color: u8,
     stroke: Option<u8>,
@@ -60,6 +61,7 @@ impl Editor {
             guides,
             guide: None,
             next_guide: 0,
+            thanks: 0,
             crew,
             color: 4,
             stroke: None,
@@ -175,15 +177,17 @@ fn line(from: usize, to: usize, mut sew: impl FnMut(usize)) {
 
 impl App {
     pub(super) fn open_atelier(&mut self) {
+        self.retry_show();
         let menu = self.menu.as_mut().unwrap();
         match atelier::for_editor(&self.worlds, self.saves.as_deref()) {
-            Ok((state, guides, crew)) => {
+            Ok((state, score, crew)) => {
                 self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
                 menu.fish = crate::worlds::Wallet::default()
                     .open(&self.worlds, &self.profile)
                     .fish
                     .unwrap_or(0);
-                let mut editor = Editor::new(state, &self.profile, guides, crew);
+                let mut editor = Editor::new(state, &self.profile, score.guides, crew);
+                editor.thanks = score.thanks;
                 editor.fish = menu.fish;
                 menu.atelier = Some(Box::new(editor));
                 self.change_screen();

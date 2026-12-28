@@ -255,7 +255,15 @@ impl Editor {
         let (note, color) = if self.failed {
             ("Не записано. «Готово» — повторить", 0xff9a94)
         } else if self.note.is_empty() {
-            progress = self.guide_note();
+            progress = self.guide_note().or_else(|| {
+                if self.state.threads() < self.state.cap() && self.fish < self.state.spool_price() {
+                    Some("Рыбки дают за задания котиков, птиц и ночи.".into())
+                } else if self.thanks > 0 {
+                    Some(format!("«Спасибо» за показы в Мурграде: {}", self.thanks))
+                } else {
+                    None
+                }
+            });
             (
                 progress.as_deref().unwrap_or(
                     "Одна клетка — одна нитка. Перекрашивай даром. Крестик вернёт нитку.",

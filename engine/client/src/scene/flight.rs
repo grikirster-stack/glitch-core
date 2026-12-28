@@ -24,6 +24,7 @@ impl Scene {
     pub(super) fn arrive(&mut self) {
         self.close_window();
         self.fingers.drop_all();
+        self.show.arrive();
         let (world, gallery) = (&self.world, &self.gallery);
         self.view = look_over(world);
         self.minimap = Minimap::new(world);

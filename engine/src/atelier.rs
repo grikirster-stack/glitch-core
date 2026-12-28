@@ -1,6 +1,7 @@
 //! Вышивка из scripts/core/atelier.gd. Запас ниток один на все наряды и шапку.
 pub mod guides;
 pub mod shop;
+pub mod show;
 
 use crate::{
     cat::patch::Stitch,

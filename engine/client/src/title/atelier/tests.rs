@@ -315,3 +315,25 @@ fn the_crew_keeps_its_own_outfit_while_the_player_changes_clothes() {
     assert!(!own.join("purse.txt").exists());
     assert_eq!(ed(&run.enter()).crew, 0);
 }
+
+#[test]
+fn the_atelier_reads_the_viewer_count_and_the_new_pattern_together() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(
+        own.join("settings.cfg"),
+        "[wallet]\nfish=80\n[atelier]\nthanks=2\n",
+    )
+    .unwrap();
+    let mut gain = mur_glitch_core::atelier::show::Score::default();
+    gain.add(6);
+    gain.award("forest");
+    crate::worlds::show::record(&own, None, gain).unwrap();
+    let mut app = run.enter();
+    assert_eq!(ed(&app).thanks, 8);
+    for _ in 0..10 {
+        tap(&mut app, Guide);
+    }
+    assert_eq!(ed(&app).guide.as_ref().unwrap().0, "ёлочка");
+}
