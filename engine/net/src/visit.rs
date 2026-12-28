@@ -6,6 +6,7 @@ use crate::{
     kind, lot,
     packet::{Packet, Refusal},
     pipe::Pipe,
+    report::Report,
     squeeze::unsqueeze,
     state::State,
     wire::{Post, Traffic, Wire},
@@ -235,6 +236,13 @@ impl Visit {
         }
         self.last = press;
         self.ahead.push_back(press.into());
+    }
+
+    /// Пожаловаться серверу. Пока мира нет, жаловаться не на что.
+    pub fn report(&mut self, report: &Report) {
+        if self.stage == Stage::Playing {
+            self.pipe.tell(kind::REPORT, &write(report));
+        }
     }
 
     /// Сколько ходов сыграть сейчас. Обычно один, а отстал — догоняем.

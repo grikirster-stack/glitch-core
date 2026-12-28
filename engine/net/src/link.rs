@@ -60,6 +60,13 @@ impl Link {
         }
     }
 
+    /// Пожаловаться серверу. У хозяина мира жалобу некому передать: дома взрослый рядом.
+    pub fn report(&mut self, report: &crate::Report) {
+        if let Self::Visit(visit) = self {
+            visit.report(report);
+        }
+    }
+
     /// Попрощаться: остальные узнают сразу, а не через десять секунд тишины.
     pub fn leave(&mut self) {
         match self {

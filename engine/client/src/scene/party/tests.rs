@@ -133,6 +133,65 @@ impl Duo {
     }
 }
 
+/// Мир на сервере: хозяина в нём нет, Мура и Пушок пришли в гости.
+pub(in crate::scene) struct Served {
+    ether: Ether,
+    world: GameWorld,
+    pub host: Host,
+    pub cats: Vec<Player>,
+}
+
+impl Served {
+    pub fn new(name: &str) -> Self {
+        use mur_glitch_core::{chat::Mode, skills::Skills, world::Purse};
+        let warden = mur_glitch_core::world::Player {
+            hotbar: 10,
+            skills: Skills(0),
+            auto_step: false,
+        };
+        let mut world = GameWorld::new(31337, Biome::Meadow, warden);
+        world.take_purse(Purse::default(), 7);
+        world.open_to_guests(Mode::Text);
+        let ether = Ether::new(Air {
+            delay: 1,
+            jitter: 1,
+            loss: 2,
+        });
+        let mut host = Host::serve(ether.wire(1), "Мурград", 8);
+        host.describe(&world);
+        let mut served = Self {
+            ether,
+            world,
+            host,
+            cats: Vec::new(),
+        };
+        for (wire, nick) in [(2, "Мура"), (3, "Пушок")] {
+            let mut cat = Player::new(&format!("{name}-{wire}"), nick);
+            cat.app
+                .knock_over(served.ether.wire(wire), Ether::address(1));
+            served.cats.push(cat);
+            served.live(90);
+        }
+        served
+    }
+
+    /// Сервер играет ходы, как `mur-server`, а котики — свои шаги.
+    pub fn live(&mut self, steps: u32) {
+        for _ in 0..steps {
+            self.host.step(Input::default(), Vec::new(), 0);
+            while let Some(Next::Turn(turn)) = self.host.due() {
+                self.world.take_turn(&turn);
+                self.world.share_turn();
+                self.host.played(&mut self.world);
+            }
+            for cat in &mut self.cats {
+                cat.app.advance(17);
+            }
+            self.ether.tick();
+        }
+    }
+}
+
 pub(in crate::scene) fn said(player: &mut Player, words: &str) -> bool {
     let notes = player.scene().notes.notes();
     notes.iter().any(|note| note.text.contains(words))

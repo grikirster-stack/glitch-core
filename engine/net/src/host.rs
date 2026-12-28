@@ -9,6 +9,7 @@ use crate::{
     packet::{About, Packet, Refusal},
     pipe::Pipe,
     read,
+    report::Report,
     squeeze::squeeze,
     wire::{is_home, Post, Traffic, Wire},
     write, Next, BUILD, CHECK, SEATS, SECOND,
@@ -36,6 +37,8 @@ const POST: usize = 256;
 const DEEDS: usize = 16;
 /// Больше стольких дел в очереди не бывает у честной игры.
 const QUEUE: usize = 1024;
+/// Жалоб от одного гостя за шаг, и столько на гостя ждут сервер.
+const REPORTS: usize = 4;
 /// Длиннее этого друг ничего не присылает. Самое длинное — расписки из его кошелька.
 const LONGEST: usize = 1 << 18;
 /// Ник не длиннее (`Net.NICK_MAX`).
@@ -131,6 +134,13 @@ impl Friend {
                     let (turn, digest) = read::<(u64, u64)>(&body)?;
                     news.is_astray |= checks.iter().any(|&(at, own)| at == turn && own != digest);
                 }
+                // Жалоб за раз немного. Лишние не слушаем, но и не гоним: ребёнок мог нажать несколько раз.
+                kind::REPORT => {
+                    let report = read(&body)?;
+                    if news.reports.len() < REPORTS {
+                        news.reports.push(report);
+                    }
+                }
                 _ => return None,
             }
         }
@@ -143,6 +153,7 @@ struct Heard {
     hello: Option<Guest>,
     /// Его мир разошёлся с этим.
     is_astray: bool,
+    reports: Vec<Report>,
 }
 
 pub struct Host {
@@ -170,6 +181,8 @@ pub struct Host {
     /// Кому послать мир заново.
     astray: Vec<u32>,
     repairs: u32,
+    /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
+    reports: Vec<(i64, Report)>,
 }
 
 impl Host {
@@ -201,6 +214,7 @@ impl Host {
             checks: VecDeque::new(),
             astray: Vec::new(),
             repairs: 0,
+            reports: Vec::new(),
         }
     }
 
@@ -239,6 +253,11 @@ impl Host {
         if !self.is_asleep() {
             self.crossings.push(Crossing::Notice(words.into()));
         }
+    }
+
+    /// Жалобы, пришедшие с прошлого раза: номер профиля того, кто жалуется, и сама жалоба.
+    pub fn take_reports(&mut self) -> Vec<(i64, Report)> {
+        core::mem::take(&mut self.reports)
     }
 
     /// Событие сервера в ближайший ход: решение модератора, слова одному котику. Пока все спят, ходов нет.
@@ -428,6 +447,16 @@ impl Host {
             if news.is_astray {
                 self.astray.push(friend.session);
                 self.repairs += 1;
+            }
+            if self.is_public {
+                let uid = friend.uid;
+                self.reports
+                    .extend(news.reports.into_iter().map(|report| (uid, report)));
+                let extra = self
+                    .reports
+                    .len()
+                    .saturating_sub(REPORTS * crate::SERVER_SEATS);
+                self.reports.drain(..extra);
             }
             hellos.extend(news.hello.map(|guest| (friend.session, guest)));
         }
