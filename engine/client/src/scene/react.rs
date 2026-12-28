@@ -75,6 +75,7 @@ impl Scene {
             floats: hero.floats,
             dives: self.indoors.is_none() && hero.head_in_water(&self.space()),
             reactions: (!self.less_glitch).then_some(*cat.reactions),
+            digs: gear.digs.is_some(),
         }
     }
 }

@@ -103,6 +103,7 @@ impl GameWorld {
             self.build(kind, cell)?;
             self.recap.placed += 1;
             self.note_effort();
+            self.reach_for(cell);
             self.spend_placed();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);
             match kind {

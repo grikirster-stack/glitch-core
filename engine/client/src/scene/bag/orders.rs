@@ -1,13 +1,14 @@
 //! Ряд «что держать» в окне ящика заказа (scripts/ui/inventory_panel.gd): ячейки заказов, число
 //! выбранного и кнопки, которые его меняют.
 use super::{
-    draw::{CELL, CHEST, DIM, GOOD, HEAD, STORY, TEXT, WARN},
+    draw::{CHEST, DIM, GOOD, HEAD, STORY, TEXT, WARN},
     Area, Finger, Plan, Scene, Spot, TOLD,
 };
 use crate::{
-    render::{blend, Canvas},
+    render::Canvas,
     screen::Device,
     text::{self, wrap},
+    title,
 };
 use mur_glitch_core::{
     catalog::Item,
@@ -18,9 +19,7 @@ use mur_glitch_core::{
     },
 };
 
-/// Своя строка заказа, пустая и та, которую ящик дописал сам, с её числом.
-const ON: u32 = 0x332b14;
-const OFF: u32 = 0x14171f;
+/// Цвета заказа, который ящик дописал сам.
 const AUTO: u32 = 0x122636;
 const AUTO_INK: u32 = 0x8fd6ff;
 
@@ -179,25 +178,28 @@ impl Scene {
 
     pub(super) fn draw_order(&self, canvas: &mut Canvas, row: usize, area: Area, hot: bool) {
         let Area(x, y, wide, tall) = area;
-        let order = self.order(row);
-        let paper = match order {
-            Some(Order { auto: true, .. }) => AUTO,
-            Some(_) => ON,
-            None => OFF,
-        };
-        canvas.rect(x, y, wide, tall, paper);
-        let edge = match order {
-            Some(_) if row == self.window.row => CHEST,
-            _ => blend(CELL, 0xffffff, if hot { 115 } else { 41 }),
-        };
-        canvas.border(x, y, wide, tall, edge);
-        let Some(order) = order else {
+        let rect = (x, y, wide, tall);
+        let Some(order) = self.order(row) else {
+            title::control(canvas, rect, hot);
             // Плюсик: сюда кладут образец.
             let (u, v) = (x + wide / 2, y + tall / 2);
             canvas.rect(u - 3, v, 7, 1, DIM);
             canvas.rect(u, v - 3, 1, 7, DIM);
             return;
         };
+        let paper = if order.auto {
+            AUTO
+        } else {
+            title::shade(true, true)
+        };
+        let edge = if row == self.window.row {
+            CHEST
+        } else if hot {
+            title::MINT
+        } else {
+            title::BORDER
+        };
+        title::panel(canvas, rect, edge, paper);
         let icon = self.plan().icon();
         let at = (x + (wide - icon) / 2, y + (tall - icon) / 2);
         self.draw_icon(canvas, order.item, at, icon);

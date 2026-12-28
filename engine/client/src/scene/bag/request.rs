@@ -3,11 +3,7 @@ use super::{
     draw::{CHEST, GOOD, HEAD, STORY, TEXT, WARN},
     Area, Finger, Scene, Spot, TOLD,
 };
-use crate::{
-    render::{blend, Canvas},
-    screen::Device,
-    text,
-};
+use crate::{render::Canvas, screen::Device, text, title};
 use mur_glitch_core::{
     sound::{Cue, Sound},
     world::{Command, RequestBox, RequestOp},
@@ -142,18 +138,7 @@ impl Scene {
     ) {
         let Area(x, y, w, h) = area;
         let on = b.asked(k);
-        let paper = if on { 0x332b14 } else { 0x14171f };
-        canvas.rect(
-            x,
-            y,
-            w,
-            h,
-            if hot {
-                blend(paper, 0xffffff, 32)
-            } else {
-                paper
-            },
-        );
+        title::toggle(canvas, (x, y, w, h), on, hot);
         let icon = self.plan().icon();
         self.draw_icon(
             canvas,
@@ -162,20 +147,16 @@ impl Scene {
             icon,
         );
         if !on && b.gear_missing_for(k) > 0 {
-            canvas.fill(area.rect(), [0x09, 0x0b, 0x11, 160], (0, 0));
+            canvas.fill(
+                Area(x + 1, y + 1, w - 2, h - 2).rect(),
+                [0x09, 0x0b, 0x11, 160],
+                (0, 0),
+            );
             let (u, v) = (x + w - 10, y + h - 8);
             canvas.border(u + 1, v - 4, 5, 6, WARN);
             canvas.rect(u, v, 7, 5, WARN);
-            canvas.rect(u + 3, v + 1, 1, 3, paper);
+            canvas.rect(u + 3, v + 1, 1, 3, title::BACKGROUND);
         }
-        let edge = if on {
-            CHEST
-        } else if hot {
-            TEXT
-        } else {
-            0x41444b
-        };
-        canvas.border(x, y, w, h, edge);
         if !on {
             return;
         }
@@ -199,7 +180,7 @@ impl Scene {
                 y + h - 8
             },
         );
-        canvas.rect(u, v, 8, 7, 0x0d0f14);
+        canvas.rect(u, v, 8, 7, title::BACKGROUND);
         for (dx, dy) in [(1, 3), (3, 4), (4, 2), (5, 1)] {
             canvas.rect(u + dx, v + dy, 2, 2, GOOD);
         }

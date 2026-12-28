@@ -43,8 +43,11 @@ fn atlas_pauses_game_and_isolates_touches_until_release() {
         &meadow[90 * WIDTH..270 * WIDTH]
     );
     app.key(Action::Right, true);
+    // Вернули край, но подсветка ушла за вторым касанием. Для сравнения
+    // всего кадра вернём мышь на прежнюю стрелку.
+    app.hover(98, 325);
     app.render(&mut pixels);
-    assert_eq!(pixels, meadow);
+    assert!(pixels == meadow);
     for seed in [4242, 12345, 31337] {
         app.pointer(3, 542, 325, true);
         app.pointer(3, 542, 325, true);

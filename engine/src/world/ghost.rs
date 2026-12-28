@@ -326,6 +326,7 @@ impl GameWorld {
         };
         let Cell { x, y } = first.cell;
         ghost.done = Some(0.0);
+        self.hero.feats.cheered = true;
         let title = &ghost.title;
         self.said
             .push(format!("Схема «{title}» собрана! Включай и пробуй."));

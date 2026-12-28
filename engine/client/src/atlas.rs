@@ -1,5 +1,6 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
 mod chooser;
+pub(crate) mod history;
 pub(crate) mod marks;
 mod preview;
 pub(crate) mod workshop;
@@ -23,9 +24,43 @@ pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
 /// Кнопка «Ярмарка с соседями»: правило нового мира выбирают до первого шага.
 const FAIR: (i32, i32, i32, i32) = (418, 297, 98, 44);
 
+pub(super) fn key_area(x: i32, y: i32) -> crate::title::Rect {
+    (x - 22, y - 22, 44, 44)
+}
+
+pub(super) fn on_key(x: i32, y: i32, bx: i32, by: i32) -> bool {
+    Pointer(Some((x, y))).over(key_area(bx, by))
+}
+
 pub(crate) fn on_fair(x: i32, y: i32) -> bool {
     let (left, top, wide, tall) = FAIR;
     (left..left + wide).contains(&x) && (top..top + tall).contains(&y)
+}
+
+/// Действие рядом со «Знаками» зависит от страницы атласа.
+const FOG_OR_COPIES: [i32; 4] = [414, 36, 84, 46];
+
+/// Мышь в координатах страницы. На телефоне и с геймпадом
+/// подсветка не остаётся на месте последнего касания.
+#[derive(Clone, Copy)]
+pub(crate) struct Pointer(Option<(i32, i32)>);
+
+impl Pointer {
+    pub(crate) fn over(self, rect: impl Into<crate::title::Rect>) -> bool {
+        let (x, y, w, h) = rect.into();
+        self.0
+            .is_some_and(|(u, v)| (x..x + w).contains(&u) && (y..y + h).contains(&v))
+    }
+}
+
+impl crate::App {
+    pub(crate) fn atlas_pointer(&self) -> Pointer {
+        let (left, top) = self.frame.stage();
+        Pointer(
+            (self.device == crate::Device::Keys)
+                .then_some((self.cursor.0 - left, self.cursor.1 - top)),
+        )
+    }
 }
 
 /// Отметки на карте мира игрока: неразведанная клетка, постройка и сам герой.
@@ -45,6 +80,7 @@ pub(crate) struct Own {
     pub number: usize,
     name: String,
     day: i64,
+    copies: usize,
     /// Сохранение версии на Godot, в эту ещё не играли.
     godot: bool,
     /// Карта или почему мир не открылся.
@@ -66,6 +102,7 @@ impl Page {
                     title => title.to_owned(),
                 },
                 day: world.clock.day,
+                copies: worlds::history::count(&files[number]),
                 godot: !worlds::is_own(&files[number]),
                 map: Ok(sketch(&world)),
             },
@@ -73,6 +110,7 @@ impl Page {
                 number,
                 name: worlds::name(&files[number]),
                 day: 0,
+                copies: 0,
                 godot: !worlds::is_own(&files[number]),
                 map: Err(why),
             },

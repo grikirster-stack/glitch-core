@@ -387,6 +387,7 @@ impl GameWorld {
         self.each_cat(|world| {
             if world.hero.position.distance_to(at) <= GOAL_TELL {
                 world.said.push(words.clone());
+                world.hero.feats.cheered = true;
             }
         });
         // Мячик мог докатиться и после конца ленты: пинок был программы.

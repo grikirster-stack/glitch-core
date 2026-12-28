@@ -3,7 +3,7 @@
 use super::{marks, name, workshop, Canvas, Page, FAIR, PLAY, TOP};
 use crate::{
     text,
-    title::{centered, panel, shade, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
+    title::{centered, panel, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
 };
 
 pub(crate) fn draw(
@@ -13,9 +13,10 @@ pub(crate) fn draw(
     refusal: Option<&str>,
     phone: bool,
     gamepad: bool,
+    pointer: super::Pointer,
 ) {
     sky(c);
-    header(c, page, count);
+    header(c, page, count, pointer);
     c.rect(0, TOP as i32 - 1, 640, 1, BORDER);
     c.rect(0, 360 - TOP as i32, 640, 1, BORDER);
     match page.map() {
@@ -34,7 +35,16 @@ pub(crate) fn draw(
                     Page::New(..) => "Играть",
                     Page::Own(_) => "Продолжить",
                 };
-                panel(c, PLAY, MINT, PLAY_FILL);
+                panel(
+                    c,
+                    PLAY,
+                    MINT,
+                    if pointer.over(PLAY) {
+                        crate::title::PLAY_HOVER
+                    } else {
+                        PLAY_FILL
+                    },
+                );
                 let left = 329 - text::width(play, 2) / 2;
                 c.symbol(left - 20, 312, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
                 c.label(left, 312, 2, play, TEXT);
@@ -56,7 +66,7 @@ pub(crate) fn draw(
     }
     if phone {
         // Импорт остаётся поверх карты, в том числе в режиме тумана.
-        key(c, 606, 240, GOLD, &[28, 28, 127, 62, 28, 73, 127]);
+        key(c, pointer, 606, 240, GOLD, &[28, 28, 127, 62, 28, 73, 127]);
     }
     let (arrows, dice) = match page {
         Page::New(..) => ("Край", "Номер"),
@@ -65,10 +75,10 @@ pub(crate) fn draw(
     centered(c, 68, 282, 1, arrows, LIGHT);
     centered(c, 542, 282, 1, dice, GOLD);
     centered(c, 602, 282, 1, "Меню", LIGHT);
-    key(c, 38, 325, MINT, &[8, 24, 48, 127, 48, 24, 8]);
-    key(c, 98, 325, MINT, &[8, 12, 6, 127, 6, 12, 8]);
-    key(c, 542, 325, GOLD, &[62, 127, 93, 119, 93, 127, 62]);
-    key(c, 602, 325, TEXT, &[99, 119, 62, 28, 62, 119, 99]);
+    key(c, pointer, 38, 325, MINT, &[8, 24, 48, 127, 48, 24, 8]);
+    key(c, pointer, 98, 325, MINT, &[8, 12, 6, 127, 6, 12, 8]);
+    key(c, pointer, 542, 325, GOLD, &[62, 127, 93, 119, 93, 127, 62]);
+    key(c, pointer, 602, 325, TEXT, &[99, 119, 62, 28, 62, 119, 99]);
     if gamepad {
         let fog = matches!(page, Page::New(..)).then_some((488, 77, "X"));
         for (x, y, label) in [(558, 341, "Y"), (618, 341, "B")].into_iter().chain(fog) {
@@ -79,14 +89,14 @@ pub(crate) fn draw(
 }
 
 /// «Ярмарка с соседями: да» рядом с «Играть» (`_fair_button` из scripts/ui/main_menu.gd).
-pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool) {
+pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool, pointer: super::Pointer) {
     let (x, y, wide, _) = FAIR;
-    let (edge, ink, choice) = if is_on {
-        (MINT, TEXT, "с соседями: да")
+    let (ink, choice) = if is_on {
+        (TEXT, "с соседями: да")
     } else {
-        (BORDER, LIGHT, "с соседями: нет")
+        (LIGHT, "с соседями: нет")
     };
-    panel(c, FAIR, edge, shade(is_on, false));
+    crate::title::toggle(c, FAIR, is_on, pointer.over(FAIR));
     let middle = x + wide / 2;
     centered(c, middle, y + 10, 1, "Ярмарка", GOLD);
     centered(c, middle, y + 24, 1, choice, ink);
@@ -104,9 +114,9 @@ fn reason(why: &str) -> &str {
     }
 }
 
-fn header(c: &mut Canvas<'_>, page: &Page, count: usize) {
+fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer) {
     let [x, y, w, h] = workshop::OPEN;
-    panel(c, (x, y, w, h), BORDER, INK);
+    crate::title::control(c, (x, y, w, h), pointer.over(workshop::OPEN));
     if let Ok(map) = page.map() {
         c.emblem(29, 20, 5, map.biome);
     } else {
@@ -116,13 +126,9 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize) {
     let title = match page {
         Page::New(map, view) => {
             c.label(102, 15, 2, "Новый мир", MINT);
-            let (edge, fill) = if view.is_some() {
-                (MINT, shade(true, false))
-            } else {
-                (BORDER, INK)
-            };
-            panel(c, (414, 36, 84, 46), edge, fill);
-            centered(c, 456, 52, 2, "Туман", TEXT);
+            let fog = super::FOG_OR_COPIES;
+            crate::title::toggle(c, fog.into(), view.is_some(), pointer.over(fog));
+            centered(c, fog[0] + fog[2] / 2, 52, 2, "Туман", TEXT);
             centered(c, 569, 19, 1, "Номер", LIGHT);
             let seed = map.seed.to_string();
             let scale = if text::width(&seed, 2) <= 126 { 2 } else { 1 };
@@ -136,7 +142,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize) {
             c.label(marks::LEFT, 15, 1, &place, LIGHT);
             if own.map.is_ok() {
                 let day = format!("День {}", own.day);
-                let scale = if text::width(&day, 2) <= 200 { 2 } else { 1 };
+                let scale = if text::width(&day, 2) <= 112 { 2 } else { 1 };
                 c.label(618 - text::width(&day, scale), 52, scale, &day, GOLD);
             }
             own.name.as_str()
@@ -151,7 +157,8 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize) {
     c.label(102, 59 - 7 * scale / 2, scale, &title, TEXT);
 }
 
-fn key(c: &mut Canvas<'_>, x: i32, y: i32, color: u32, symbol: &[u8; 7]) {
-    panel(c, (x - 22, y - 22, 44, 44), BORDER, INK);
+fn key(c: &mut Canvas<'_>, pointer: super::Pointer, x: i32, y: i32, color: u32, symbol: &[u8; 7]) {
+    let area = super::key_area(x, y);
+    crate::title::control(c, area, pointer.over(area));
     c.symbol(x - 10, y - 10, 3, symbol, 7, color);
 }
