@@ -1,5 +1,5 @@
 //! «Кто стучит?» глазами игрока: сумерки, колокольчик, ответ снизу и росток света. Дословно историю сверяет
-//! examples/verify_knock.rs.
+//! examples/verify_knock.rs. Отвечать лапой вдали от двора умеет только эта версия игры.
 use mur_glitch_core::{
     body::center,
     campaign::Chapter,
@@ -17,7 +17,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     terrain::{Biome, Lands},
     world::{
-        Deed, GameWorld, Guest, Input, KnockStage as Stage, Player, Purse, Reply, Sower, STEP,
+        Deed, GameWorld, Guest, Input, KnockStage as Stage, Player, Purse, Reply, Sower, Tap, STEP,
     },
     worldgen::Cell,
     yard,
@@ -31,12 +31,17 @@ const PLAYER: Player = Player {
 const FRIEND: i64 = 77;
 const ELDER: usize = 0;
 const SCOUT: usize = 2;
+/// Столько клеток от лагеря: оттуда колокольчик слышно глухо и ниоткуда.
+const FAR: i32 = 130;
+/// Клетка, в которой ничего нет.
+const NOWHERE: Cell = Cell { x: 0, y: 0 };
 
-/// Мир и всё, что котику в нём сказали и что он слышал от стука.
+/// Мир и всё, что котику в нём сказали, что он слышал от стука и сколько раз качнулся колокольчик.
 struct Evening {
     world: GameWorld,
     said: Vec<String>,
     heard: Vec<Cue>,
+    sways: usize,
 }
 
 impl Evening {
@@ -50,6 +55,7 @@ impl Evening {
             world,
             said: Vec::new(),
             heard: Vec::new(),
+            sways: 0,
         };
         evening.come_to_bell();
         evening
@@ -60,8 +66,28 @@ impl Evening {
         self.world.hero.teleport(bell.offset(-6., 0.));
     }
 
+    /// На землю вдали от двора.
+    fn go_far(&mut self) -> Vec2 {
+        let x = self.world.land.camp.x - FAR;
+        let ground = f64::from(self.world.land.surface[x as usize]) * 16.;
+        let far = Vec2::new(f64::from(x * 16 + 8), ground - 11.);
+        self.world.hero.teleport(far);
+        far
+    }
+
+    /// В комнатку под землёй, на столько клеток левее лагеря.
+    fn go_down(&mut self, left: i32) {
+        let x = self.world.land.camp.x - left;
+        let floor = i32::from(self.world.land.surface[x as usize]) + 12;
+        for (right, up) in (-1..=1).flat_map(|right| (0..3).map(move |up| (right, up))) {
+            self.world.set_tile(x + right, floor - up, Tile::AIR.0);
+        }
+        self.world.hero.teleport(center((x, floor)));
+    }
+
     fn play(&mut self, input: Input) {
         self.world.play(input);
+        self.sways += usize::from(self.world.knock.rings_bell());
         self.said.append(&mut self.world.said);
         let knocks = |cue: &Cue| {
             use Sound::{KnockDeep, KnockDing, KnockDong, KnockPurr};
@@ -104,10 +130,16 @@ impl Evening {
     fn forget(&mut self) {
         self.said.clear();
         self.heard.clear();
+        self.sways = 0;
+    }
+
+    fn times(&self, words: &str) -> usize {
+        let lines = self.said.iter();
+        lines.filter(|line| line.contains(words)).count()
     }
 
     fn has(&self, words: &str) -> bool {
-        self.said.iter().any(|line| line.contains(words))
+        self.times(words) > 0
     }
 
     fn count(&self, sound: Sound) -> usize {
@@ -116,6 +148,28 @@ impl Evening {
 
     fn hint(&self) -> &'static str {
         self.world.bell_hint().unwrap_or("")
+    }
+
+    /// В гости приходит друг.
+    fn invite(&mut self) -> usize {
+        self.world.join(Guest {
+            uid: FRIEND,
+            player: PLAYER,
+            purse: Purse::default(),
+            book: Lands::default(),
+            album: Lands::default(),
+            laurels: [0; 5],
+            sower: Sower {
+                nick: "Пушок".into(),
+                ..Sower::default()
+            },
+            look: None,
+        })
+    }
+
+    /// Кому достанется E, если показать на эту клетку.
+    fn deed(&self, aim: Cell) -> Option<Deed> {
+        self.world.target(aim).map(|target| target.deed)
     }
 
     /// Что скажет житель.
@@ -193,12 +247,7 @@ fn somebody_below_knocks_answers_and_leaves_a_gift() {
 fn the_call_waits_until_somebody_can_hear_it() {
     let mut evening = Evening::new();
     let home = evening.world.hero.position;
-    let x = evening.world.land.camp.x - 30;
-    let floor = i32::from(evening.world.land.surface[x as usize]) + 12;
-    for (right, up) in (-1..=1).flat_map(|right| (0..3).map(move |up| (right, up))) {
-        evening.world.set_tile(x + right, floor - up, Tile::AIR.0);
-    }
-    evening.world.hero.teleport(center((x, floor)));
+    evening.go_down(30);
     evening.live(3.);
     assert!(evening.heard.is_empty(), "котик в шахте");
     evening.world.hero.teleport(home);
@@ -244,10 +293,7 @@ fn it_calls_with_words_three_evenings_and_once_more_after_loading() {
 fn a_cat_far_from_home_hears_the_knock_under_its_paws() {
     let mut evening = Evening::new();
     let camp = evening.world.land.camp;
-    let x = camp.x - 130;
-    let ground = f64::from(evening.world.land.surface[x as usize]) * 16.;
-    let far = Vec2::new(f64::from(x * 16 + 8), ground - 11.);
-    evening.world.hero.teleport(far);
+    let far = evening.go_far();
     evening.live(3.);
     let mut below = evening.heard.iter().filter_map(|cue| cue.at);
     let at = below.next().unwrap();
@@ -258,6 +304,142 @@ fn a_cat_far_from_home_hears_the_knock_under_its_paws() {
     );
     assert!((far.x() - at.x()).abs() < 16. && at.y > far.y);
     assert!(at.distance_to(yard::bell_center(camp)) > 1000.);
+}
+
+/// До колокольчика полмира, а стучат прямо под лапами: в ответ можно постучать здесь же.
+#[test]
+fn far_from_home_a_paw_answers_where_the_ground_glows() {
+    let mut evening = Evening::new();
+    evening.go_far();
+    evening.live(6.);
+    let spot = evening.world.knock_spot().unwrap();
+    assert_eq!(evening.deed(spot), Some(Deed::Knock));
+    assert_eq!(evening.world.spot_hint(), "[E] — постучать в ответ");
+    let card = evening.world.now(false).unwrap();
+    let words = [card.text.as_str(), card.detail.as_str()];
+    let place = "Постучи лапой там, где светится земля";
+    assert_eq!(words, ["Ответь на стук", place]);
+    assert_eq!(card.at, Some(center((spot.x, spot.y))));
+
+    // Дальше всё как у колокольчика, а сам он молчит.
+    evening.forget();
+    let rings = evening.world.neighbour.rings;
+    for _ in 0..3 {
+        assert_eq!(evening.press(), None);
+        let more = "[E] — стучи ещё, в любом ритме!";
+        assert_eq!(evening.world.spot_hint(), more);
+        evening.live(0.4);
+    }
+    assert_eq!(evening.world.knock.stage, Stage::Answered);
+    evening.live(1.);
+    assert_eq!(evening.world.spot_hint(), "Тс-с… слушай!");
+    evening.press();
+    evening.live(6.);
+    let sounds = [Sound::KnockDing, Sound::KnockDeep, Sound::KnockPurr];
+    let counts = sounds.map(|sound| evening.count(sound));
+    assert_eq!(counts, [0, 3 + 2 + 2, 1 + 1], "лапа и два ответа");
+    assert_eq!((evening.sways, evening.world.neighbour.rings), (0, rings));
+    assert!(evening.has("Тебя услышали!"));
+    let mut pages = evening.world.chronicle.pages();
+    assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Мура"]));
+    drop(pages);
+
+    // До рассвета там же повторят любой ритм, а утром подарок ждёт под колокольчиком.
+    assert_eq!(evening.world.knock_spot(), Some(spot));
+    assert_eq!(evening.world.spot_hint(), "[E] — постучать: снизу повторят");
+    evening.forget();
+    evening.press();
+    evening.live(5.);
+    assert_eq!(evening.count(Sound::KnockPurr), 1);
+    evening.dawn();
+    assert_eq!(evening.world.knock_spot(), None);
+    assert!(evening.world.has_knock_gift() && evening.has("что-то светится"));
+}
+
+/// Земля светится только вечером, на поверхности и там, где колокольчик не слышно. Словами туда зовут один
+/// раз за вечер и не дольше, чем к колокольчику.
+#[test]
+fn the_ground_glows_only_where_the_bell_is_too_far() {
+    let invites = "Постучи лапой там, где светится земля";
+    let mut evening = Evening::new();
+    evening.go_far();
+    evening.live(0.1);
+    assert_eq!(evening.world.knock_spot(), None, "ещё не стучали");
+    evening.come_to_bell();
+    evening.live(6.);
+    assert_eq!(evening.world.knock.stage, Stage::Called);
+    assert_eq!(evening.world.knock_spot(), None, "колокольчик рядом");
+    evening.go_down(FAR);
+    evening.live(2.);
+    assert_eq!(evening.world.knock_spot(), None, "котик в шахте");
+    assert_eq!(evening.times(invites), 0);
+
+    evening.go_far();
+    evening.live(6.);
+    let spot = evening.world.knock_spot().unwrap();
+    assert_eq!(evening.times(invites), 1);
+    // Спустился в шахту или отошёл недалеко — место ждёт там же.
+    evening.go_down(FAR);
+    evening.live(1.);
+    assert_eq!(evening.world.knock_spot(), Some(spot));
+    for is_spoken in [true, true, false] {
+        evening.go_far();
+        evening.next_evening();
+        evening.live(3.);
+        assert_eq!(evening.times(invites), usize::from(is_spoken));
+        assert!(evening.world.knock_spot().is_some());
+    }
+
+    // После загрузки земля светится снова.
+    let data = evening.world.save();
+    evening.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+    assert_eq!(evening.world.knock_spot(), None);
+    evening.go_far();
+    evening.live(1.);
+    assert_eq!(evening.world.knock_spot(), Some(spot));
+}
+
+/// Рядом свой дом: сундук, житель, грядка. Пока ждут ответа, E достаётся тому, что ближе, а потом — сперва
+/// всему остальному.
+#[test]
+fn the_glowing_ground_shares_the_key_with_things_around() {
+    let mut evening = Evening::new();
+    evening.go_far();
+    evening.live(6.);
+    let chest = evening.world.knock_spot().unwrap();
+    evening.world.build(Machine::Chest, chest).unwrap();
+    assert_eq!(evening.world.knock_spot(), None, "на этом месте сундук");
+    evening.live(1.);
+    let spot = evening.world.knock_spot().unwrap();
+    assert!(spot != chest && (spot.x - chest.x).abs() <= 3 && spot.y == chest.y);
+
+    let [by_chest, by_spot] = [chest, spot].map(|cell| center((cell.x, cell.y)));
+    evening.world.hero.teleport(by_chest);
+    assert_eq!(evening.deed(NOWHERE), Some(Deed::Open));
+    evening.world.hero.teleport(by_spot);
+    let deeds = [NOWHERE, spot, chest].map(|aim| evening.deed(aim));
+    assert_eq!(deeds, [Deed::Knock, Deed::Knock, Deed::Open].map(Some));
+    // Щелчок по светящейся земле стучит, а рядом с ней говорит с жителем.
+    let floor = by_spot.offset(0., 8.);
+    let guest = by_spot.offset(0., -60.);
+    assert_eq!(evening.world.tap(floor, false), Some(Tap::Use));
+    assert_eq!(evening.world.tap(guest, false), None);
+    let home = evening.world.villagers[ELDER].body.at;
+    evening.world.villagers[ELDER].body.at = guest;
+    evening.world.hero.teleport(by_spot.offset(0., -30.));
+    assert_eq!(evening.world.tap(guest, false), Some(Tap::Use));
+    evening.world.villagers[ELDER].body.at = home;
+
+    evening.world.hero.teleport(by_spot);
+    evening.press();
+    evening.live(8.);
+    assert_eq!(evening.world.knock.stage, Stage::Answered);
+    evening.world.hero.teleport(by_spot);
+    assert_eq!(evening.deed(NOWHERE), Some(Deed::Open));
+    assert_eq!(evening.world.tap(floor, false), None, "здесь копают");
+    let i = evening.world.building_at(chest).unwrap();
+    evening.world.buildings.remove(i);
+    assert_eq!(evening.deed(NOWHERE), Some(Deed::Knock));
 }
 
 #[test]
@@ -390,19 +572,7 @@ fn a_lamp_can_answer_instead_of_the_bell() {
 fn friends_hear_one_story_and_everyone_gets_a_light_bud() {
     let mut evening = Evening::new();
     let bell = evening.world.hero.position;
-    let friend = evening.world.join(Guest {
-        uid: FRIEND,
-        player: PLAYER,
-        purse: Purse::default(),
-        book: Lands::default(),
-        album: Lands::default(),
-        laurels: [0; 5],
-        sower: Sower {
-            nick: "Пушок".into(),
-            ..Sower::default()
-        },
-        look: None,
-    });
+    let friend = evening.invite();
     evening.world.pass_turn(friend);
     evening.world.hero.teleport(bell);
     evening.world.share_turn();
@@ -439,6 +609,35 @@ fn friends_hear_one_story_and_everyone_gets_a_light_bud() {
         assert_eq!(evening.said.last().unwrap(), told);
     }
     evening.world.share_turn();
+}
+
+/// Друг живёт далеко от двора: земля светится у него, и отвечает он оттуда. Лапу слышно только рядом, а
+/// что снизу отозвались, узнают все.
+#[test]
+fn a_friend_far_away_answers_from_his_own_place() {
+    let mut evening = Evening::new();
+    let friend = evening.invite();
+    evening.world.pass_turn(friend);
+    evening.go_far();
+    evening.world.share_turn();
+    evening.live(6.);
+    assert_eq!(evening.world.knock_spot(), None, "хозяин у колокольчика");
+    evening.world.pass_turn(friend);
+    let spot = evening.world.knock_spot().unwrap();
+    assert_eq!(evening.deed(spot), Some(Deed::Knock));
+    evening.world.share_turn();
+
+    evening.forget();
+    let knock = Input {
+        touch: true,
+        ..Input::default()
+    };
+    evening.world.play_turn(&[Input::default(), knock]);
+    assert_eq!(evening.world.knock.stage, Stage::Answered);
+    evening.live(6.);
+    assert!(evening.heard.is_empty() && evening.has("Тебя услышали!"));
+    let mut pages = evening.world.chronicle.pages();
+    assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Пушок"]));
 }
 
 #[test]

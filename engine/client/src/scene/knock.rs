@@ -1,5 +1,6 @@
 //! «Кто стучит?» на экране (scripts/entities/knock_fx.gd, yard_bell.gd, hud.gd): колокольчик качается в такт,
 //! под лапами толкается тёплый свет, под колокольчиком светится подарок, а плашка говорит, чего там ждут.
+//! Далеко от двора светится и земля рядом с котиком: в ответ стучат прямо по ней.
 #[cfg(test)]
 mod tests;
 
@@ -28,7 +29,7 @@ pub(super) struct Answer {
 impl Scene {
     /// Колокольчик двора качается от каждого своего удара, и от лапы, и сам.
     pub(super) fn hear_knock(&mut self) {
-        if self.world.knock.strikes.iter().any(|hit| hit.rings) {
+        if self.world.knock.rings_bell() {
             self.sights.street.swing.sway();
         }
     }
@@ -67,8 +68,9 @@ impl Scene {
         }
     }
 
-    /// Свет стука: под двором, под лапами или под снегом у маяка.
+    /// Свет стука: под двором, под лапами или под снегом у маяка. И место, где ждут ответа лапой.
     pub(super) fn draw_knock(&self, shine: &mut Canvas) {
+        self.world.draw_knock_spot(shine, self.less_glitch);
         self.world.draw_knock(shine, self.less_glitch);
         if let Some(answer) = &self.story.answer {
             answer.chime.draw(shine, &[], answer.pool, self.less_glitch);
@@ -84,10 +86,13 @@ impl Scene {
         }
     }
 
-    /// Чего история ждёт у колокольчика. `true` — котик у него, и можно нажать E.
+    /// Чего история ждёт у колокольчика и там, где светится земля. `true` — котик у цели, и можно нажать E.
     pub(super) fn knock_words(&self) -> Option<(String, bool)> {
-        self.target().filter(|target| target.deed == Deed::Bell)?;
-        let words = self.world.bell_hint()?;
+        let words = match self.target()?.deed {
+            Deed::Bell => self.world.bell_hint()?,
+            Deed::Knock => self.world.spot_hint(),
+            _ => return None,
+        };
         let is_button = words.starts_with("[E]");
         Some((words.replace("[E] —", "E -"), is_button))
     }
