@@ -1,4 +1,5 @@
 fn main() {
+    lexicon();
     // cdylib нужен для JNI на Android. В Windows программа использует rlib.
     // Без явных экспортов MinGW пытается экспортировать все символы Rust
     // и в отладочной сборке выходит за пределы таблицы имён DLL.
@@ -7,4 +8,116 @@ fn main() {
     {
         println!("cargo:rustc-cdylib-link-arg=-Wl,--exclude-all-symbols");
     }
+}
+
+/// Для экрана берём только обычные строки gettext. Контексты и формы числа не подменяют
+/// одноимённую надпись. Пустой или черновой перевод означает «показать исходный текст».
+fn po(source: &str) -> impl Iterator<Item = (String, String)> + '_ {
+    source.split("\n\n").filter_map(|entry| {
+        let mut key = String::new();
+        let mut value = String::new();
+        let mut part = None;
+        for line in entry.lines() {
+            if line.starts_with("msgctxt ")
+                || line.starts_with("msgid_plural ")
+                || line
+                    .strip_prefix("#,")
+                    .is_some_and(|flags| flags.split(',').any(|s| s.trim() == "fuzzy"))
+            {
+                return None;
+            }
+            let quoted = if let Some(s) = line.strip_prefix("msgid ") {
+                part = Some(false);
+                s
+            } else if let Some(s) = line.strip_prefix("msgstr ") {
+                part = Some(true);
+                s
+            } else if line.starts_with('"') {
+                line
+            } else {
+                continue;
+            };
+            let body = quoted.strip_prefix('"')?.strip_suffix('"')?;
+            let out = if part? { &mut value } else { &mut key };
+            let mut chars = body.chars();
+            while let Some(ch) = chars.next() {
+                out.push(if ch == '\\' {
+                    match chars.next()? {
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        '"' => '"',
+                        '\\' => '\\',
+                        other => panic!("Неизвестная подстановка PO: \\{other}"),
+                    }
+                } else {
+                    ch
+                });
+            }
+        }
+        (!key.is_empty() && !value.is_empty()).then_some((key, value))
+    })
+}
+
+/// Одна таблица ключей, по столбцу на язык, без комментариев и путей из PO. В игру не нужно
+/// устанавливать ни gettext, ни Python. `menu.tsv` — короткие строки, которых нет в старом меню.
+fn lexicon() {
+    use std::{collections::BTreeMap, env, fs, path::PathBuf};
+    let file = "i18n/menu.tsv";
+    println!("cargo:rerun-if-changed={file}");
+    let supplement = fs::read_to_string(file).unwrap();
+    let mut extra = supplement
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    let codes: Vec<_> = extra.next().unwrap().split('\t').collect();
+    assert_eq!(codes.first(), Some(&"ru"));
+    let mut table = BTreeMap::<String, Vec<String>>::new();
+    for (i, code) in codes[1..].iter().enumerate() {
+        let path = format!("../../i18n/{code}.po");
+        println!("cargo:rerun-if-changed={path}");
+        let source = fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        for (key, words) in po(&source) {
+            let row = table
+                .entry(key)
+                .or_insert_with(|| vec![String::new(); codes.len() - 1]);
+            row[i] = words;
+        }
+    }
+    for line in extra {
+        let cells: Vec<_> = line.split('\t').collect();
+        assert_eq!(cells.len(), codes.len(), "Число языков: {line}");
+        let row = table
+            .entry(cells[0].into())
+            .or_insert_with(|| vec![String::new(); codes.len() - 1]);
+        for (old, new) in row.iter_mut().zip(&cells[1..]) {
+            if !new.is_empty() {
+                *old = (*new).into();
+            }
+        }
+    }
+    let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    // Нуль не встречается в показанном тексте. По нему отделяем соседние строки, в том числе пустые.
+    for (i, code) in codes.iter().enumerate() {
+        let cells: Vec<_> = table
+            .iter()
+            .map(|(key, words)| {
+                if i == 0 {
+                    key.as_str()
+                } else {
+                    words[i - 1].as_str()
+                }
+            })
+            .collect();
+        assert!(cells.iter().all(|s| !s.contains('\0')));
+        fs::write(dir.join(format!("{code}.strings")), cells.join("\0")).unwrap();
+    }
+    let mut generated = String::from("const COLUMNS: &[(&str, &str)] = &[\n");
+    for code in codes {
+        assert!(code.bytes().all(|c| c.is_ascii_lowercase()));
+        generated += &format!(
+            "({code:?}, include_str!(concat!(env!(\"OUT_DIR\"), \"/{code}.strings\"))),\n"
+        );
+    }
+    generated += "];\n";
+    fs::write(dir.join("lexicon.rs"), generated).unwrap();
 }

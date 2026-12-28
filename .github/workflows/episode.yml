@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - engine/**
+      - i18n/*.po
+      - i18n/languages.json
       - tools/episode_reference.gd
       - .github/workflows/episode.yml
   workflow_dispatch:

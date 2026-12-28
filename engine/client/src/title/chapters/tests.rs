@@ -233,3 +233,32 @@ fn a_frame_reaches_every_button_of_the_menu() {
     assert!(down(Pick::Free) == Pick::Resume);
     assert!(beside(Pick::Resume, (1, 0)) == Pick::Chapters);
 }
+
+#[test]
+fn every_chapter_reads_and_fits_in_every_language() {
+    use crate::title::languages::{drawn, russian, LANGUAGES};
+    for code in LANGUAGES {
+        let mut trip = Trip::new(&format!("chapters-{code}"), Device::Keys);
+        trip.app.profile.language = code.into();
+        trip.app.open_chapters();
+        let lang = crate::tr::Lang::from_code(code);
+        for chapter in Chapter::ALL {
+            let list = trip.app.menu.as_mut().unwrap().chapters.as_mut().unwrap();
+            list.chosen = chapter;
+            list.told = "Журнал недоступен".into();
+            let lines = drawn(&trip.app);
+            let left: Vec<_> = lines.iter().filter(|line| russian(line)).collect();
+            assert!(left.is_empty(), "{code} {chapter:?}: {left:?}");
+            assert!(
+                lines.iter().all(|line| text::width(line, 1) <= 600),
+                "{code}"
+            );
+            // Описание и «чему учит» кончаются над строкой ответа.
+            let book = chapter.book();
+            let teaches = lang.fill("Чему учит: {skill}", &[("skill", lang.text(book.teaches))]);
+            let (big, brief, teaches) = about(lang.text(book.brief), &teaches);
+            let under = ABOUT.0 + brief.len() as i32 * (7 * big + 4) + 3 + teaches.len() as i32 * 9;
+            assert!(under <= ABOUT.1, "{code} {chapter:?}: {under}");
+        }
+    }
+}

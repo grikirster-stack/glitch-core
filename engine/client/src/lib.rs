@@ -13,6 +13,7 @@ mod scene;
 mod screen;
 mod text;
 mod title;
+mod tr;
 mod worlds;
 
 use atlas::Page;
@@ -2288,6 +2289,7 @@ impl App {
     /// Рисует кадр. Точек в нём столько, сколько ответил [`App::fit`].
     pub fn render(&self, pixels: &mut [u32]) {
         let mut canvas = Canvas::new(pixels, self.frame.size);
+        canvas.lang = tr::Lang::from_code(&self.profile.language);
         if self.in_menu() {
             self.draw_menu(&mut canvas);
             return;
