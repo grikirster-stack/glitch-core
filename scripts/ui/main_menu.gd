@@ -693,11 +693,16 @@ func _apply_update(found: Dictionary) -> void:
 func _refresh_update_button() -> void:
 	if update_button == null:
 		return
-	update_button.visible = not _update_targets.is_empty()
+	update_button.visible = _update_in_corner()
 	update_button.disabled = _update_busy
 	update_button.text = tr("Проверяю версию…") if _update_busy else tr("Обновить до %s") % update_tag
 	if compact == 1:
 		_fit_menu.call_deferred()   # кнопка появилась — страница могла подрасти
+
+
+## На экране «Новая версия» есть своя «Скачать ещё раз»: вторая такая же кнопка только сбивает.
+func _update_in_corner() -> bool:
+	return not _update_targets.is_empty() and current_screen != "update"
 
 
 ## «Обновить»: меню могло простоять открытым долго — сначала спрашиваем, не вышла ли версия
@@ -750,7 +755,8 @@ func _launch_update() -> void:
 	if links_outside():
 		update_opened = open_update_targets(_update_targets, _open_external_link)
 	var system: String = UpdateCheck.system_of(update_opened)
-	if system != "":
+	# Из лобби не уводим: там уже собирается игра с другом, а файл и так качается.
+	if system != "" and not current_screen in ["connecting", "lobby"]:
 		show_update_steps(system)
 
 
@@ -2701,6 +2707,8 @@ func show_screen(screen: String) -> void:
 	if current_screen == "worlds" and screen != "worlds":
 		_stop_world_probes()
 	current_screen = screen
+	if update_button != null:
+		update_button.visible = _update_in_corner()
 	if screen == "free":
 		refresh_daily()   # ADR-023: день мог смениться, мир дня — появиться или уйти из слота
 	if screen == "about":

@@ -1084,8 +1084,9 @@ class Runner extends Node:
 			menu.show_screen("main")
 			menu.update_button.pressed.emit()
 			var page: Control = menu.screens.get("update")
-			_ok("«Обновить» на %s: открыт файл своей системы, меню — на экране «Новая версия»" % system,
-					menu.update_opened == link and menu.current_screen == "update" and page != null and page.visible,
+			_ok("«Обновить» на %s: открыт файл своей системы, меню — на экране «Новая версия», второй кнопки в углу нет" % system,
+					menu.update_opened == link and menu.current_screen == "update" and page != null and page.visible
+					and not menu.update_button.visible,
 					"%s, экран %s" % [menu.update_opened, menu.current_screen])
 			if page == null:
 				continue
@@ -1118,6 +1119,15 @@ class Runner extends Node:
 			_press(fresh, "Назад")
 			_ok("…%s: «Назад» — на главный экран, кнопка обновления на месте" % system,
 					menu.current_screen == "main" and not fresh.visible and menu.update_button.visible)
+		# Кнопка в углу видна и в лобби: файл качается, но от друзей, которые там собрались, не уводим.
+		for busy in ["connecting", "lobby"]:
+			menu.show_screen(busy)
+			menu.update_opened = ""
+			menu.update_button.pressed.emit()
+			_ok("«Обновить» с экрана %s: файл открыт, экран прежний" % busy,
+					menu.update_opened == String(files["Android"]) and menu.current_screen == busy
+					and (menu.screens[busy] as Control).visible, "%s, экран %s" % [menu.update_opened, menu.current_screen])
+		menu.show_screen("main")
 
 
 	## Сборка для магазина (Store, ADR-015, этап В3): про версию спрашивает файл канала, за
