@@ -2,6 +2,7 @@
 //! рисунок, экран передышки и сон.
 mod blast;
 mod gamepad;
+mod recap;
 mod show;
 mod statue;
 mod thread;
@@ -747,7 +748,15 @@ fn a_tap_on_the_clock_shows_how_long_a_frame_takes() {
         app.advance(17);
         app.render(&mut pixels);
         app.pointer(0, x, y, false);
-        pixels[64 * crate::WIDTH + 6] == 0xff22_1a20
+        // У общей панели срезаны углы. Проверяем верхнюю рамку, фон под
+        // ней и буквы первой строки, а не пиксель мира за левым углом.
+        let edge = 64 * crate::WIDTH + 10;
+        pixels[edge] == 0xff00_0000 | crate::title::BORDER
+            && pixels[edge + crate::WIDTH] == 0xff00_0000 | crate::title::BACKGROUND
+            && (67..74).any(|y| {
+                let start = y * crate::WIDTH + 10;
+                pixels[start..start + 90].contains(&(0xff00_0000 | crate::title::TEXT))
+            })
     };
     assert_eq!([tap(), tap(), tap()], [true, false, true]);
     std::fs::remove_dir_all(dir).unwrap();

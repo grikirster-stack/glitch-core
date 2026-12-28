@@ -808,7 +808,7 @@ impl Scene {
             let words = match spot {
                 Spot::Shelf(shelf) => {
                     let on = shelf == journal.shelf;
-                    crate::title::control(canvas, (x, y, wide, tall), on || is_hot(area));
+                    crate::title::toggle(canvas, (x, y, wide, tall), on, is_hot(area));
                     canvas.centred(area, plan.big, shelf.name(), TEXT);
                     if shelf == Shelf::Farm && !on && self.world.calls.count() > 0 {
                         let dot = 3 * plan.big;

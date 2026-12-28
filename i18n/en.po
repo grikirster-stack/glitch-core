@@ -21403,6 +21403,14 @@ msgid "Не готов"
 msgstr "Not ready"
 
 #: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого."
+msgstr "If it doesn't work, ask a grown-up."
+
+#: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого. Вместе удалите и папку старой игры."
+msgstr "If it doesn't work, ask a grown-up. Delete the old game's folder together, too."
+
+#: scripts/ui/main_menu.gd
 msgid "Не удалось создать игру: "
 msgstr "Could not create the game: "
 
@@ -21425,6 +21433,14 @@ msgstr "Never leave the game with someone you don't know, and don't keep secrets
 #: scripts/ui/main_menu.gd
 msgid "Нитки: свободно %d из %d"
 msgstr "Thread: %d of %d free"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая версия %s"
+msgstr "New version %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая игра уже качается в браузере. Подожди, пока докачается."
+msgstr "The new game is already downloading in your browser. Wait until it finishes."
 
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
@@ -21485,6 +21501,14 @@ msgstr "One life: the daily world starts from the beginning and is not saved."
 #: scripts/ui/main_menu.gd
 msgid "Одна жизнь: нет"
 msgstr "One life: no"
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe."
+msgstr "Open the downloaded archive, click “Extract all” and run glitch-core.exe in the new folder."
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный файл и нажми «Обновить» или «Установить». Твои миры и котик останутся."
+msgstr "Open the downloaded file and tap “Update” or “Install”. Your worlds and your kitty will stay."
 
 #: scripts/ui/main_menu.gd
 msgid "Открыть папку записей"
@@ -21617,6 +21641,10 @@ msgid "Размер надписей: %d %%"
 msgstr "Text size: %d%%"
 
 #: scripts/ui/main_menu.gd
+msgid "Распакуй скачанный архив и в новой папке запусти glitch-core.x86_64."
+msgstr "Unpack the downloaded archive and run glitch-core.x86_64 in the new folder."
+
+#: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."
 msgstr "Unpicked: all the threads are free again."
 
@@ -21689,6 +21717,10 @@ msgid "Сеть: "
 msgstr "Network: "
 
 #: scripts/ui/main_menu.gd
+msgid "Скачать ещё раз"
+msgstr "Download again"
+
+#: scripts/ui/main_menu.gd
 msgid "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер."
 msgstr "How many resort rental stands can be placed in your own game. A stand has one owner — whoever takes it first gets the fish. On a server, the server decides."
 
@@ -21739,6 +21771,10 @@ msgstr "No saves — you can import a world file from a friend"
 #: scripts/ui/main_menu.gd
 msgid "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
 msgstr "No saves. In the game: pause — “Save”. A world from a friend — “Import file”."
+
+#: scripts/ui/main_menu.gd
+msgid "Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно."
+msgstr "Close the old game and don't open it again. Your worlds and your kitty will stay: they are kept separately."
 
 #: scripts/ui/main_menu.gd
 msgid "Схема «%s» вышита!"

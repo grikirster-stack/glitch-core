@@ -1,11 +1,8 @@
 //! Палитра MapEditor. Ряд внизу, вкладки слева. Одни прямоугольники
 //! для рисунка и нажатий, включая поля экрана под вырезы.
 use super::{album::AlbumAction, toolbar::Command};
-use super::{
-    button, hud, icons, inside, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT,
-    SECOND,
-};
-use crate::Button;
+use super::{icons, inside, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT, SECOND};
+use crate::{title, Button};
 use mur_glitch_core::{
     editor::palette::{Brush, Palette, Tool, Tools},
     world::GameWorld,
@@ -15,7 +12,7 @@ use std::time::{Duration, Instant};
 
 const COLS: usize = 4;
 const TABS: usize = 6;
-const GOLD: u32 = 0xffdb72;
+use title::GOLD;
 
 pub(super) struct Panel {
     palette: Palette,
@@ -633,7 +630,12 @@ impl Scene {
             above - 2 * h
         };
         let ty = ty.clamp(ceiling, floor.max(ceiling));
-        canvas.panel(tx - 3, ty, width + 6, 12, hud::PLATE);
+        title::panel(
+            canvas,
+            (tx - 3, ty, width + 6, 12),
+            title::BORDER,
+            title::BACKGROUND,
+        );
         canvas.label(tx, ty + 2, 1, word, color);
     }
 
@@ -648,7 +650,12 @@ impl Scene {
         let label = "Старт";
         let width = text::width(label, 1);
         let left = (x + w / 2 - width / 2).clamp(3, self.shape.size.0 - width - 4);
-        canvas.panel(left - 3, y - 15, width + 6, 12, hud::PLATE);
+        title::panel(
+            canvas,
+            (left - 3, y - 15, width + 6, 12),
+            title::BORDER,
+            title::BACKGROUND,
+        );
         canvas.label(left, y - 13, 1, label, START);
     }
 
@@ -682,12 +689,7 @@ impl Scene {
             "Пипетка"
         };
         for (area, label, active) in [(l.show, on, p.open), (l.pipette, take, p.sampling)] {
-            button(canvas, area, label);
-            if active {
-                let [x, y, w, h] = area;
-                canvas.border(x, y, w, h, GOLD);
-                canvas.border(x + 1, y + 1, w - 2, h - 2, GOLD);
-            }
+            self.editor_key(canvas, area, label, active);
         }
         let mut hover = None;
         for (i, &brush) in p.tools.quick().iter().enumerate() {
@@ -698,14 +700,13 @@ impl Scene {
             }
             self.paint_slot(canvas, r, brush, p.tools.selected() == i, hot);
             if keys {
-                canvas.rect(x + 1, y + 1, 8, 9, hud::PLATE);
-                canvas.label(x + 2, y + 2, 1, &(i + 1).to_string(), hud::LINE);
+                canvas.rect(x + 1, y + 1, 8, 9, title::BACKGROUND);
+                canvas.label(x + 2, y + 2, 1, &(i + 1).to_string(), title::TEXT);
             }
         }
         if p.open {
             let [x, y, w, h] = l.plate;
-            canvas.panel(x, y, w, h, hud::PLATE);
-            canvas.border(x, y, w, h, 0x806668);
+            title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
             let mut title = p.palette.tabs()[p.tab].name;
             for (i, tab) in p.palette.tabs().iter().enumerate() {
                 let r = l.tab(i);
@@ -729,27 +730,26 @@ impl Scene {
                 let track = l.rows as i32 * l.side;
                 let bar = track * l.rows as i32 / (l.rows + l.max_row) as i32;
                 let dy = (track - bar) * l.first as i32 / l.max_row as i32;
-                canvas.rect(x + w - 4, l.grid, 2, track, 0x56434b);
+                canvas.rect(x + w - 4, l.grid, 2, track, title::BORDER);
                 canvas.rect(x + w - 4, l.grid + dy, 2, bar, MINT);
             }
             if p.brushes().is_empty() {
-                canvas.label(x + 9, l.grid + 10, 1, "Альбом пуст", hud::LINE);
+                canvas.label(x + 9, l.grid + 10, 1, "Альбом пуст", title::TEXT);
             }
             if let (Some([name, delete]), Some(id)) = (l.actions, p.album_selection()) {
                 let armed = p.armed(id);
-                button(canvas, name, if on_pad { "Y Имя" } else { "Имя" });
+                self.editor_key(canvas, name, if on_pad { "Y Имя" } else { "Имя" }, false);
                 let word = match (on_pad, armed) {
                     (true, true) => "X Ещё раз",
                     (true, false) => "X Удалить",
                     (_, true) => "Ещё раз",
                     _ => "Удалить",
                 };
-                button(canvas, delete, word);
                 if armed {
                     let [x, y, w, h] = delete;
-                    for n in 0..2 {
-                        canvas.border(x + n, y + n, w - 2 * n, h - 2 * n, 0xff715d);
-                    }
+                    title::wide_button(canvas, (x, y, w, h), word, false, title::CONFIRM);
+                } else {
+                    self.editor_key(canvas, delete, word, false);
                 }
             }
             let line = p
@@ -837,8 +837,13 @@ impl Scene {
         let line = format!("{details}{}{end}", short(chosen, room));
         let line = short(&line, wide);
         let half = text::width(&line, 1) / 2;
-        canvas.panel(middle - half - 6, y - 20, 2 * half + 12, 15, hud::PLATE);
-        canvas.label(middle - half, y - 16, 1, &line, hud::LINE);
+        title::panel(
+            canvas,
+            (middle - half - 6, y - 20, 2 * half + 12, 15),
+            title::BORDER,
+            title::BACKGROUND,
+        );
+        canvas.label(middle - half, y - 16, 1, &line, title::TEXT);
         if on_pad && !p.open {
             let (w, h) = self.shape.size;
             canvas.border(w / 2 - 4, h / 2 - 4, 9, 9, GOLD);
@@ -854,14 +859,7 @@ impl Scene {
         hot: bool,
     ) {
         let panel = &self.editor.as_ref().unwrap().panel;
-        let color = if hot {
-            0x654e50
-        } else if selected {
-            0x27524e
-        } else {
-            hud::PLATE_HI
-        };
-        canvas.rect(x, y, w - 1, h - 1, color);
+        title::toggle(canvas, (x, y, w - 1, h - 1), selected, hot);
         if let Some(b) = brush {
             let pad = if w <= 24 { 2 } else { 4 };
             icons::draw(
@@ -871,17 +869,6 @@ impl Scene {
                 b,
                 [x + pad, y + pad, w - 2 * pad, h - 2 * pad],
             );
-        }
-        let edge = if hot {
-            hud::LINE
-        } else if selected {
-            GOLD
-        } else {
-            0x604c51
-        };
-        canvas.border(x, y, w - 1, h - 1, edge);
-        if selected || hot {
-            canvas.border(x + 1, y + 1, w - 3, h - 3, edge);
         }
     }
 }

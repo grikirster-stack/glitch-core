@@ -1,6 +1,6 @@
 //! Кнопки у рамки. Рисунок и нажатие используют одни и те же клетки экрана.
-use super::super::{hud, icons, panel::Layout, MINT};
-use super::{button, inside, Area, Canvas, Choice, Device, Scene};
+use super::super::{icons, panel::Layout, tool_control};
+use super::{inside, Area, Canvas, Choice, Device, Scene};
 use crate::text;
 use mur_glitch_core::editor::stroke::area::fill_denial;
 
@@ -162,17 +162,15 @@ impl Scene {
         let panel = &self.editor.as_ref().unwrap().panel;
         let brush = panel.tools.brush();
         let denied = !self.world.is_workshop() || fill_denial(brush, self.by_touch()).is_some();
-        for (i, area @ [x, y, w, h]) in buttons.into_iter().enumerate() {
+        for (i, area @ [x, y, _, h]) in buttons.into_iter().enumerate() {
             if matches!(ACTIONS[i], Choice::Copy | Choice::Drop) {
-                button(canvas, area, LABELS[i]);
+                self.editor_key(canvas, area, LABELS[i], false);
                 continue;
             }
             let fill = matches!(ACTIONS[i], Choice::Fill);
             let off = fill && denied;
             let hot = !off && self.device == Device::Keys && inside(area, self.pointer);
-            let ink = if off { 0x998e91 } else { hud::LINE };
-            canvas.panel(x, y, w, h, if hot { 0x654e50 } else { hud::PLATE });
-            canvas.border(x, y, w, h, if off { 0x604c51 } else { MINT });
+            let ink = tool_control(canvas, area, false, hot, off);
             if fill {
                 if let Some(brush) = brush {
                     let square = [x + PAD, y + PAD, h - 2 * PAD, h - 2 * PAD];

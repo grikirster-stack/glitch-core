@@ -362,20 +362,7 @@ impl Scene {
     fn draw_section(&self, canvas: &mut Canvas, section: Option<Section>, area: Area, hot: bool) {
         let Area(x, y, wide, tall) = area;
         let on = self.window.section == section;
-        let paper = if on { 0x293d57 } else { 0x1a1f29 };
-        canvas.rect(
-            x,
-            y,
-            wide,
-            tall,
-            blend(paper, 0xffffff, if hot { 15 } else { 0 }),
-        );
-        let edge = if on {
-            0x66ccff
-        } else {
-            blend(paper, 0xffffff, 51)
-        };
-        canvas.border(x, y, wide, tall, edge);
+        title::toggle(canvas, (x, y, wide, tall), on, hot);
         match section {
             Some(section) => {
                 let icon = self.plan().icon();
@@ -723,8 +710,7 @@ impl Scene {
         let x = (u + 10).min(canvas.size.0 - wide - 3).max(3);
         let under = v + 12 + tall < canvas.size.1;
         let y = if under { v + 12 } else { v - tall - 6 }.max(3);
-        canvas.rect(x, y, wide, tall, 0x0a0d14);
-        canvas.border(x, y, wide, tall, 0x5ba3c9);
+        title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         for (i, (row, color)) in rows.iter().enumerate() {
             canvas.label(x + 5, y + 4 + i as i32 * step, plan.big, row, *color);
         }
