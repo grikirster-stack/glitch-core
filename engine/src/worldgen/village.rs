@@ -1,7 +1,7 @@
 //! Мурград, деревня котиков: улица, нора разведчика и островок звездочёта.
 
 use super::hidden::{Place, CAVE, HALF, ISLAND};
-use super::house::House;
+use super::house::{House, Kind};
 use super::{Area, Cell, Sign, World, H, W};
 use crate::math::Vec2;
 use crate::rng::Rng;
@@ -64,6 +64,13 @@ impl Lot {
         let left = f64::from(self.cell.x * 16);
         let middle = left + (self.house.door + 11.0);
         Vec2::new(middle, f64::from(self.cell.y * 16 - 16))
+    }
+
+    /// Шапка трубы: выше неё на дом не залезть. У норы дом под землёй, и трубы там нет.
+    pub(crate) fn chimney_top(&self) -> Option<f64> {
+        let chimney = self.house.chimney.as_ref();
+        let chimney = chimney.filter(|_| self.house.kind != Kind::Scout)?;
+        Some(self.floor().y() + chimney.top - 5.0)
     }
 }
 

@@ -27,22 +27,37 @@ fn a_quote_and_an_abbreviation_do_not_split_a_story() {
 }
 
 #[test]
-fn short_lines_wait_when_truncated_and_newest_are_at_the_bottom() {
+fn short_lines_wait_for_a_row_and_newest_are_at_the_bottom() {
     let mut feed = Feed::default();
-    feed.notify("Старая строка", 10, 2);
+    feed.notify("Мяу", 10, 2);
     feed.notify("Пора домой", 10, 2);
-    let layout = feed.layout(10, 2, 2);
+    let layout = feed.layout(10, 1, 1);
     assert_eq!(layout.lines[0].text, "Пора домой");
-    assert_eq!(layout.lines[1].text, "Старая ст…");
     assert_eq!(layout.shown, 0b10);
     feed.age(4., true, layout.shown);
     assert_eq!(feed.notes()[0].ttl, 5.);
     assert_eq!(feed.notes()[0].wait, 4.);
     assert!(feed.age(1., true, layout.shown));
-    let next = feed.layout(10, 2, 2);
-    assert_eq!(next.shown, 1);
-    assert_eq!(next.lines[0].text, "строка");
-    assert_eq!(next.lines[1].text, "Старая");
+    let next = feed.layout(10, 1, 1);
+    assert_eq!((&*next.lines[0].text, next.shown), ("Мяу", 1));
+}
+
+/// Строка ленты бывает короче, чем в игре на Godot. Слова за её краем не пропадают.
+#[test]
+fn what_does_not_fit_the_row_is_unfolded_first() {
+    let mut feed = Feed::default();
+    feed.notify("Мир дня сегодня у всех", 12, 3);
+    feed.notify("Пора домой", 12, 3);
+    let layout = feed.layout(12, 4, 3);
+    let lines = layout.lines.iter().map(|line| &*line.text);
+    let lines: Vec<_> = lines.collect();
+    assert_eq!(lines, ["Пора домой", "всех", "сегодня у", "Мир дня"]);
+    assert_eq!(layout.shown, 0b11);
+    // Прочли — разворачивается следующая.
+    assert!(!feed.age(2., true, layout.shown));
+    assert_eq!(feed.featured(), Some(0));
+    assert!(feed.age(1., true, layout.shown));
+    assert_eq!(feed.featured(), Some(1));
 }
 
 #[test]
