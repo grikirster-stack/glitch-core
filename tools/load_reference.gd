@@ -318,8 +318,10 @@ func _finish(path: String, data: Dictionary) -> void:
 		return
 	# Перед выходом игра проживёт ещё кадр сама, а мира у части эталонов и не было: стучать некуда.
 	load("res://scripts/world/knock.gd").staged = false
-	_seven.staged = false
-	_roll_fx.stop()
+	# Не все эталоны строят мир: тетрадь схем сразу пишет ответ, минуя _prepare.
+	if _seven != null:
+		_seven.staged = false
+		_roll_fx.stop()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var out := FileAccess.open(path, FileAccess.WRITE)
 	if out == null:
