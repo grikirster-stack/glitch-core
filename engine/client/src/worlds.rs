@@ -3,6 +3,8 @@
 
 mod album;
 pub(crate) mod atelier;
+pub(crate) mod flights;
+pub(crate) mod history;
 mod purse;
 pub(crate) mod show;
 mod threads;
@@ -32,7 +34,7 @@ use std::{
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 /// Папки данных игры: нынешняя и та, из которой она переезжает (`DataMove.OLD_NAMES`).
@@ -42,6 +44,31 @@ const OWN: &str = "mgw";
 const COLORS: &str = "colors.txt";
 /// Настройки, которые выбрали здесь. Профиль версии на Godot мы только читаем.
 const SETTINGS: &str = "settings.cfg";
+
+/// Один замок на каталог, поскольку «Заново» перемещает и мир, и его историю.
+/// Файл замка не удаляем: все окна должны открывать один и тот же файл.
+fn lock(own: &Path) -> io::Result<File> {
+    fs::create_dir_all(own)?;
+    let path = own.join("worlds.lock");
+    history::checked(own, fs::Metadata::is_dir)?;
+    history::checked(&path, fs::Metadata::is_file)?;
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)?;
+    let start = Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(fs::TryLockError::WouldBlock) if start.elapsed() < Duration::from_secs(1) => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+}
 
 fn godot_folders(godot: Option<&Path>) -> impl Iterator<Item = PathBuf> + '_ {
     godot
@@ -83,6 +110,7 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
     // Навыки могли учить в обеих версиях, и купленное не пропадает.
     profile.skills = learnt.best(Skills(profile.skills)).0;
     profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
+    profile.add_chapters(&legacy);
     profile
 }
 
@@ -100,6 +128,13 @@ fn settings(own: &Path) -> io::Result<Vec<u8>> {
 
 /// Запомнить настройку. Раздел и поле — как в `profile.cfg`, чтобы её прочёл [`Profile::read`].
 pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::Result<()> {
+    set_fields(own, [(section, key, value)])
+}
+
+fn set_fields<'a>(
+    own: &Path,
+    fields: impl IntoIterator<Item = (&'a str, &'a str, Variant)>,
+) -> io::Result<()> {
     // Другое окно игры могло записать своё, а файл, который не читается, оставляем как есть.
     let invalid = || {
         io::Error::new(
@@ -108,7 +143,9 @@ pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::R
         )
     };
     let mut settings = ConfigFile::parse(&settings(own)?).map_err(|_| invalid())?;
-    settings.set(section, key, value.sorted());
+    for (section, key, value) in fields {
+        settings.set(section, key, value.sorted());
+    }
     // У новой версии игры могут быть поля, которые эта ещё не умеет писать.
     // Перед заменой сверяем все значения, порядок разделов роли не играет.
     let text = settings.text();
@@ -272,6 +309,15 @@ pub(crate) fn open_checked(
     player: Player,
     original: Option<&[u8]>,
 ) -> Result<GameWorld, &'static str> {
+    open_file(path, player, original).map(|(world, _)| world)
+}
+
+/// История получает ровно те байты, которые разбирала игра.
+pub(crate) fn open_file(
+    path: &Path,
+    player: Player,
+    original: Option<&[u8]>,
+) -> Result<(GameWorld, MapFile), &'static str> {
     let file = fs::read(path).map_err(|_| "Файл не читается")?;
     if original.is_some_and(|bytes| file != bytes) {
         return Err("Мастерская изменилась. Игра продолжится");
@@ -281,9 +327,10 @@ pub(crate) fn open_checked(
     } else {
         neighbours(path)
     };
-    let save = read(path, &file).map(|save| with_parks(save, parks));
+    let file = MapFile::new(path, file);
+    let save = read(path, file.bytes()).map(|save| with_parks(save, parks));
     let world = save.and_then(|save| GameWorld::open(save, player));
-    world.map_err(refusal)
+    world.map(|world| (world, file)).map_err(refusal)
 }
 
 /// Сведения под кнопкой слота без генерации карты и входа в мир.
@@ -384,7 +431,9 @@ pub(crate) fn receive(
     }
     let world = GameWorld::open(save, player).map_err(refusal)?;
     let path = free(own, &title_slot(&world.title));
-    create_copy(&path, &save::encode(&world.save())).map_err(|_| "Мир не записался")
+    create_copy(&path, save::encode(&world.save()))
+        .map(|file| file.path().to_owned())
+        .map_err(|_| "Мир не записался")
 }
 
 /// Куда писать мир. Открытый из файла этой версии пишется в него же, а мир из Godot и новый
@@ -416,18 +465,15 @@ fn free(own: &Path, name: &str) -> PathBuf {
 
 /// Между выбором имени и записью могли занять слот. Выбираем следующий
 /// с тем же основанием. Обе копии останутся в атласе.
-pub(crate) fn create_copy(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
-    // AlreadyExists от папки означает, что на её месте файл. Только коллизия
-    // имени самого мира даёт повод искать следующий номер.
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
+pub(crate) fn create_copy(path: &Path, bytes: Vec<u8>) -> io::Result<MapFile> {
+    let own = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let _guard = lock(own)?;
     let stem = slot(path).ok_or(io::ErrorKind::InvalidInput)?;
     let mut next = path.to_owned();
     let mut number = 1;
     loop {
-        match create(&next, bytes) {
-            Ok(()) => return Ok(next),
+        match create_slot(&next, &bytes) {
+            Ok(()) => return Ok(MapFile::new(&next, bytes)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 number += 1;
                 next.set_file_name(format!("{stem}_{number}.{OWN}"));
@@ -435,6 +481,15 @@ pub(crate) fn create_copy(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Имя с оставшейся историей занято, даже если основной файл уже убрали.
+/// Проверяем и занимаем имя под одним замком.
+fn create_slot(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    if history::reserved(path)? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    create(path, bytes)
 }
 
 /// Первую запись проверяем как обычную, но файл могло успеть занять другое окно.
@@ -447,14 +502,42 @@ fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// Записать мир во временный файл, перечитать его и только тогда подменить прежний.
-pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
+/// Версия проверяется до расчётов с кошельком. Другое окно не сможет
+/// подменить карту между списанием рыбок и записью купленной вещи.
+pub(crate) struct Update<'a> {
+    path: &'a Path,
+    _guard: File,
+}
+
+impl MapFile {
+    pub(crate) fn update<'a>(&self, own: &Path, path: &'a Path) -> io::Result<Option<Update<'a>>> {
+        let guard = lock(own)?;
+        Ok(
+            ((path.parent() == Some(own) || flights::is_journal(own, path))
+                && self.unchanged(path))
+            .then_some(Update {
+                path,
+                _guard: guard,
+            }),
+        )
     }
-    let temp = path.with_extension("tmp");
-    write_checked(&temp, File::create(&temp)?, bytes)?;
-    fs::rename(temp, path)
+}
+
+impl Update<'_> {
+    pub(crate) fn replace(self, bytes: Vec<u8>) -> io::Result<MapFile> {
+        let path = self.path;
+        // Не затираем временный файл после прерванной записи.
+        let mut temp = path.with_extension("tmp");
+        if history::checked(&temp, fs::Metadata::is_file)?.is_some() {
+            temp = path.with_extension(format!("{}.tmp", std::process::id()));
+        }
+        create(&temp, &bytes)?;
+        let result = fs::rename(&temp, path);
+        if result.is_err() {
+            let _ = fs::remove_file(temp);
+        }
+        result.map(|_| MapFile::new(path, bytes))
+    }
 }
 
 fn write_checked(path: &Path, mut file: File, bytes: &[u8]) -> io::Result<()> {

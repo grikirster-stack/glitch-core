@@ -106,6 +106,7 @@ impl GameWorld {
             }
             if let Some(key) = change.letter {
                 self.print_letter(&group, key);
+                self.tame_screen(i);
             }
             self.beams.tune(i, |device| {
                 *device = Device::Screen(p);

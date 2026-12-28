@@ -194,22 +194,55 @@ impl Recording {
                     }
                     *theirs == moved
                 }
-                (Some(theirs @ Draw::Line { from, to, .. }), Some(ours @ Draw::Line { .. })) => {
+                (
+                    Some(
+                        theirs @ Draw::Line {
+                            from,
+                            to,
+                            width: thick,
+                            ..
+                        },
+                    ),
+                    Some(ours @ Draw::Line { .. }),
+                ) => {
                     let mut moved = ours.clone();
-                    if let Draw::Line { from: a, to: b, .. } = &mut moved {
+                    if let Draw::Line {
+                        from: a,
+                        to: b,
+                        width,
+                        ..
+                    } = &mut moved
+                    {
                         let is_close = a.distance_to(*from).max(b.distance_to(*to)) <= slack;
-                        if is_close {
-                            (*a, *b) = (*from, *to);
+                        if is_close && (*width - thick).abs() <= self.slack {
+                            (*a, *b, *width) = (*from, *to, *thick);
                         }
                     }
                     *theirs == moved
+                }
+                (
+                    Some(Draw::Circle {
+                        center,
+                        radius,
+                        color,
+                    }),
+                    Some(Draw::Circle {
+                        center: at,
+                        radius: r,
+                        color: ink,
+                    }),
+                ) => {
+                    let is_near = center.distance_to(*at) <= slack;
+                    color == ink && is_near && (radius - r).abs() <= self.slack
                 }
                 (Some(Draw::Rect(theirs, ink)), Some(Draw::Rect(ours, color))) => {
                     let corner = |rect: &Rect| Vec2 {
                         x: rect.x,
                         y: rect.y,
                     };
-                    let is_same = (ours.w, ours.h, color) == (theirs.w, theirs.h, ink);
+                    let is_near = |a: f32, b: f32| (a - b).abs() <= self.slack;
+                    let is_same = is_near(ours.w, theirs.w) && is_near(ours.h, theirs.h);
+                    let is_same = is_same && color == ink;
                     is_same && corner(theirs).distance_to(corner(ours)) <= slack
                 }
                 _ => false,
@@ -235,6 +268,11 @@ impl Recording {
             }
         }
         count
+    }
+
+    /// Всё ли уже прочитали.
+    pub fn is_over(&self) -> bool {
+        self.at == self.data.len()
     }
 
     pub fn finish(self) {

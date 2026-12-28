@@ -5078,12 +5078,12 @@ msgid "Поставь защиту у котолёта"
 msgstr "Kedikopterin yanına savunma kur"
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь стену или прожектор и проверь защиту на одной тени."
-msgstr "Bir duvar ya da projektör koy ve savunmayı tek bir gölgede dene."
+msgid "Поставь стену или фонарь и проверь защиту на одной тени."
+msgstr "Bir duvar ya da fener koy ve savunmayı tek bir gölgede dene."
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь у котолёта стальную стену или прожектор. Они лежат у тебя в рюкзаке."
-msgstr "Kedikopterin yanına çelik duvar ya da projektör koy. Çantanda var."
+msgid "Поставь у котолёта стальную стену или фонарь. Они лежат у тебя в рюкзаке."
+msgstr "Kedikopterin yanına çelik duvar ya da fener koy. Çantanda var."
 
 #: scripts/campaign/flight_script.gd
 msgid "Построй мост через ямы"
@@ -5178,16 +5178,16 @@ msgid "С вышки видно далеко. Найди на карте мес�
 msgstr "Kuleden uzak görünüyor. Haritada ışığın yanıp söndüğü yeri bul."
 
 #: scripts/campaign/flight_script.gd
-msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит прожектор."
-msgstr "Bu çıkıntıdan bütün pist görünüyor. Gölgeler ışıktan korkar — projektör onları kovar."
+msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит фонарь."
+msgstr "Bu çıkıntıdan bütün pist görünüyor. Gölgeler ışıktan korkar — fener onları kovar."
 
 #: scripts/campaign/flight_script.gd
 msgid "Садись в котолёт и взлетай"
 msgstr "Kedikoptere bin ve havalan"
 
 #: scripts/campaign/flight_script.gd
-msgid "Сверху тени отгонит прожектор."
-msgstr "Yukarıdan gelen gölgeleri projektör kovar."
+msgid "Сверху тени отгонит фонарь."
+msgstr "Yukarıdan gelen gölgeleri fener kovar."
 
 #: scripts/campaign/flight_script.gd
 msgid "Сделай зеркало"
@@ -8909,6 +8909,38 @@ msgstr "Çevrimiçi sohbet"
 #: scripts/core/key_map.gd
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "Bu tuş kullanılamaz: duraklatma, pencereler ya da hızlı çubuk onda"
+
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Yavru kedileri uyandırıyoruz"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Işıkları yakıyoruz"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Kedikoptere yakıt dolduruyoruz"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Panayırı açıyoruz"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Mektupları diziyoruz"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Ağaç dikiyoruz"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Çantayı hazırlıyoruz"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Evcikler kuruyoruz"
 
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
@@ -21171,10 +21203,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "Çiftliğin sensiz durunca oyun bildirimle çağırır: günde bir kez, okuldan sonra ve akşama kadar."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "Oyun uyanıyor…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "Oyun Godot motoruyla yapıldı — ücretsiz ve açık bir motor. Aşağıda motorun ve parçalarının lisansları var: bunların oyunla birlikte gösterilmesi gerekir."
 
@@ -24227,6 +24255,14 @@ msgstr "sohbet"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "hapşır"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "Oyun uyanıyor…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Dünyayı kuruyoruz…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

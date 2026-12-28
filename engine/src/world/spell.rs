@@ -4,7 +4,7 @@
 //! прежними, в файл мира чары не идут.
 
 use super::{
-    folk::Walker,
+    folk::{Villager, Walker},
     ninja::touches,
     potion::{meow, number_of, ways, words::beast_name},
     GameWorld, Omen, STEP,
@@ -157,7 +157,8 @@ impl GameWorld {
     /// себя дома, — нет.
     fn street_cats(&self) -> impl Iterator<Item = Cat> + '_ {
         let villagers = self.villagers.iter().enumerate();
-        let villagers = villagers.filter(|(_, villager)| !villager.receives());
+        let is_here = |villager: &Villager| !villager.receives() && !villager.is_gone;
+        let villagers = villagers.filter(move |(_, villager)| is_here(villager));
         let citizens = self.citizens.iter().enumerate();
         let citizens = citizens.filter(|(_, citizen)| citizen.outside);
         let villagers = villagers.map(|(i, _)| Cat::Villager(i));

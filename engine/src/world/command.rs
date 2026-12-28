@@ -4,13 +4,14 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Stop,
+    Unready,
 };
 use crate::{
     catalog::Item,
     chat::Words,
     craft::Line,
-    scheme::{Page, PAGES},
+    scheme::{Draft, Page, Scheme, PAGES},
     skills::{Perk, Skill},
     state::State,
     terrain::Biome,
@@ -101,14 +102,24 @@ pub enum Command {
         cell: Cell,
         op: RequestOp,
     },
+    /// Кнопка прибора на станции главы. `version` и `stage` — каким котик его видел: пока команда шла,
+    /// прибор мог тронуть друг.
+    Operate {
+        stop: Stop,
+        button: usize,
+        version: u32,
+        stage: usize,
+    },
     /// Лента и котик в окне пульта.
     Console {
         cell: Cell,
         op: ConsoleOp,
     },
-    /// Поставить призрак схемы с этой страницы тетради или убрать свой.
-    StartGhost(usize),
+    /// Поставить призрак схемы или убрать свой.
+    StartGhost(Draft),
     DropGhost,
+    /// Положить схему в тетрадь этого мира.
+    ShareScheme(Scheme),
 }
 
 impl Command {
@@ -141,7 +152,7 @@ pub enum Outcome {
     /// Какой подарок уступил место новому.
     Gift(Result<Option<Perk>, NoCard>),
     Trade(Option<Result<String, String>>),
-    /// Загадал ли, взлетел ли, принял ли экран команду.
+    /// Загадал ли, взлетел ли, принял ли экран команду, сработал ли прибор на станции.
     Is(bool),
     /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
     Heard(Option<String>),
@@ -232,15 +243,32 @@ impl GameWorld {
             Command::Request { cell, op } => {
                 Outcome::Words(self.edit_request(cell, op).unwrap_or_default())
             }
+            Command::Operate {
+                stop,
+                button,
+                version,
+                stage,
+            } => Outcome::Is(self.press_dial(stop, button, version, stage)),
             Command::Console { cell, op } => {
                 Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
             }
-            Command::StartGhost(page) => {
-                let scheme = PAGES.get(page).map(Page::scheme);
+            Command::StartGhost(draft) => {
+                let scheme = match draft {
+                    Draft::Page(page) => PAGES.get(page).map(Page::scheme),
+                    // Название над призраком прочтут и друзья.
+                    Draft::Own(scheme) => {
+                        let scheme = scheme.within();
+                        scheme.map(|scheme| scheme.tamed(self.has_free_text()))
+                    }
+                };
                 let said = scheme.map(|scheme| self.start_ghost(&scheme));
                 Outcome::Told(said.unwrap_or_default())
             }
             Command::DropGhost => Outcome::Told(self.drop_ghost()),
+            Command::ShareScheme(scheme) => {
+                self.share_scheme(scheme);
+                Outcome::Done
+            }
         }
     }
 

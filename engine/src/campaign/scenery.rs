@@ -1,0 +1,513 @@
+//! Здания глав за клетками мира: вышка и ива в первой, почта и мастерская во второй, ангар в третьей, почта
+//! Снега и маяк в пятой (scripts/campaign/flight_backdrop.gd). Это фон: котик ходит перед ними, и они ему не
+//! мешают.
+
+use super::{
+    sketch::{Pen, ROOF as RED_ROOF, WOOD_DARK as TIMBER},
+    Chapter, Station,
+};
+use crate::{
+    body::TILE,
+    canvas::Canvas,
+    catalog::Rgba,
+    math::{cos, sin, Vec2},
+    rocket::Hold,
+    terrain::HEIGHT,
+    world::{GameWorld, Mission},
+    worldgen::Cell,
+};
+use core::f64::consts::PI;
+
+const WALL: Rgba = Rgba::opaque(0x8A5A44);
+const SEAM: Rgba = Rgba::opaque(0x6B4434);
+const SNOW: Rgba = Rgba::opaque(0xEEF3F7);
+const FRAME: Rgba = Rgba::opaque(0x2E2A33);
+const COLD: Rgba = Rgba::opaque(0x3D4F66);
+const WARM: Rgba = Rgba::opaque(0xFFCF6E);
+const BEAM: Rgba = Rgba::opaque(0x5A4F56);
+const TOWER_RED: Rgba = Rgba::opaque(0xC4453C);
+/// Стёкла мастерской и приёмника.
+const PANE: Rgba = Rgba::rgb(0.55, 0.75, 0.85).alpha(0.9);
+
+/// Стены почты и крыша с выносом.
+const POST_TALL: f64 = 72.0;
+const ROOF: f64 = 30.0;
+const EAVE: f64 = 10.0;
+/// Почта начинается не ближе стольких клеток от середины котолёта, если он сел у её двери.
+const ROCKET_HALF: i32 = 2;
+/// Башня маяка: ширина у фонаря и у земли, высота полос. И сам фонарь.
+const TOWER: (f64, f64) = (36.0, 52.0);
+const BAND: f64 = 14.0;
+const LANTERN: (f64, f64) = (44.0, 40.0);
+const RAY: f64 = 420.0;
+/// Рядов у стен ангара и у его крыши.
+const HANGAR: (i32, i32) = (8, 3);
+/// Крыша вышки над площадкой.
+const SHELTER: f64 = 44.0;
+/// Двор луча: столько клеток влево от станции, всего в ширину и вверх от пола.
+const YARD: (i32, i32, i32) = (3, 9, 5);
+
+/// Левый верхний угол, ширина и высота в пикселях мира.
+type Area = (f64, f64, f64, f64);
+
+fn side(cells: i32) -> f64 {
+    f64::from(cells) * TILE
+}
+
+fn grow((x, y, wide, tall): Area, by: f64) -> Area {
+    (x - by, y - by, wide + 2.0 * by, tall + 2.0 * by)
+}
+
+fn lerp(from: f64, to: f64, share: f64) -> f64 {
+    from + (to - from) * share
+}
+
+struct Site<'a> {
+    world: &'a GameWorld,
+    mission: &'a Mission,
+    age: f64,
+}
+
+/// Здания этой главы в мировых координатах. `hold` — котолёт с открытым трюмом для ангара.
+pub fn draw(canvas: &mut Canvas, world: &GameWorld, hold: &Hold, age: f64) {
+    let Some(mission) = &world.mission else {
+        return;
+    };
+    let site = Site {
+        world,
+        mission,
+        age,
+    };
+    match mission.chapter {
+        Chapter::Postcard => site.village(canvas),
+        Chapter::Radio => site.mail(canvas),
+        Chapter::Cargo => site.hangar(canvas, hold),
+        Chapter::Launch => {}
+        Chapter::Snow => site.snowy_post(canvas),
+    }
+}
+
+impl Site<'_> {
+    fn cell(&self, station: Station) -> Option<Cell> {
+        self.mission.cell_of(station)
+    }
+
+    fn is_done(&self, station: Station) -> bool {
+        self.mission.has(station) || !self.mission.is_running()
+    }
+
+    /// Первая твёрдая клетка столбца, начиная с этого ряда.
+    fn ground_below(&self, x: i32, y: i32) -> i32 {
+        let last = HEIGHT as i32 - 1;
+        let space = self.world.space();
+        let mut rows = y..last;
+        rows.find(|&row| space.def(x, row).solid).unwrap_or(last)
+    }
+
+    // ------------------------------------------------------------------ ГЛАВА 1
+
+    fn village(&self, canvas: &mut Canvas) {
+        let mut pen = Pen(canvas);
+        if let Some(roof) = self.cell(Station::Roof) {
+            self.watchtower(&mut pen, roof);
+        }
+        if let Some(creek) = self.cell(Station::Creek) {
+            self.willow(&mut pen, creek);
+        }
+    }
+
+    /// Вышка: ноги чуть врастопырку, между ними раскосы, а над площадкой крыша.
+    fn watchtower(&self, pen: &mut Pen, Cell { x, y }: Cell) {
+        let floor = side(y + 1);
+        let low = side(self.ground_below(x, y + 2) + 1);
+        let under = floor + TILE;
+        let (left, right) = (side(x - 1) + 4.0, side(x + 2) - 4.0);
+        let feet = (left - 6.0, right + 6.0);
+        pen.line((left, under), (feet.0, low), 4.0, TIMBER);
+        pen.line((right, under), (feet.1, low), 4.0, TIMBER);
+        let mut y = under;
+        while y + 28.0 < low {
+            let next = y + 28.0;
+            let share = |y: f64| (y - under) / (low - under).max(1.0);
+            let leg = |y: f64| {
+                let share = share(y);
+                (lerp(left, feet.0, share), lerp(right, feet.1, share))
+            };
+            let ((l0, r0), (l1, r1)) = (leg(y), leg(next));
+            pen.line((l0, y), (r1, next), 2.0, TIMBER);
+            pen.line((r0, y), (l1, next), 2.0, TIMBER);
+            pen.line((l1, next), (r1, next), 2.0, TIMBER);
+            y = next;
+        }
+        let eave = floor - SHELTER;
+        pen.line((left, floor), (left, eave), 3.0, TIMBER);
+        pen.line((right, floor), (right, eave), 3.0, TIMBER);
+        let (from, to) = ((left - 10.0, eave + 2.0), (right + 10.0, eave + 2.0));
+        pen.shape(&[from, ((left + right) * 0.5, eave - 14.0), to], RED_ROOF);
+        pen.line(from, to, 2.0, TIMBER);
+        // Перила с дальней стороны площадки.
+        pen.line((left, floor - 12.0), (right, floor - 12.0), 2.0, TIMBER);
+    }
+
+    /// Ива у заводи: ветки свисают над станцией и качаются.
+    fn willow(&self, pen: &mut Pen, Cell { x, y }: Cell) {
+        const BARK: Rgba = Rgba::opaque(0x6B4F3F);
+        const LEAF: Rgba = Rgba::opaque(0x8FBF6A);
+        const DARK: Rgba = Rgba::opaque(0x6F9E52);
+        let foot = (side(x) + TILE * 0.5, side(y + 1));
+        let (left, top, wide, tall) = (foot.0 - 62.0, foot.1 - 96.0, 92.0, 60.0);
+        let trunk = left + 18.0;
+        let bark = [
+            (trunk - 6.0, foot.1),
+            (trunk + 6.0, foot.1),
+            (trunk + 10.0, top + 12.0),
+            (trunk, top + 10.0),
+        ];
+        pen.shape(&bark, BARK);
+        pen.disk((trunk + 6.0, top + 6.0), 22.0, DARK);
+        pen.disk((trunk + 34.0, top + 10.0), 22.0, LEAF);
+        pen.disk((trunk + 58.0, top + 14.0), 18.0, DARK);
+        for i in 0..15 {
+            let x = left + 2.0 + f64::from(i) * 6.0;
+            if x >= left + wide - 4.0 {
+                break;
+            }
+            let sway = sin(self.age * 1.3 + f64::from(i) * 0.7) * 2.0;
+            let long = tall - 8.0 - f64::from(i * 7 % 18);
+            let ink = if i % 2 == 0 { LEAF } else { DARK };
+            pen.line((x, top + 10.0), (x + sway, top + 10.0 + long), 3.0, ink);
+        }
+    }
+
+    // ------------------------------------------------------------------ ГЛАВА 2
+
+    fn mail(&self, canvas: &mut Canvas) {
+        let mut pen = Pen(canvas);
+        if let Some(eaves) = self.cell(Station::Eaves) {
+            self.post_office(&mut pen, eaves);
+        }
+        if let Some(workshop) = self.cell(Station::Workshop) {
+            workshop_wall(&mut pen, yard(workshop));
+        }
+        if let Some(receive) = self.cell(Station::Receive) {
+            receiver_wall(&mut pen, yard(receive));
+        }
+    }
+
+    /// Почта Мурграда: двор «вывески» — её плоская крыша, а под ним дом до самой низкой земли.
+    fn post_office(&self, pen: &mut Pen, Cell { x, y }: Cell) {
+        let (before, wide, _) = YARD;
+        let columns = x - before..x - before + wide;
+        let deepest = columns.map(|x| self.ground_below(x, y + 2)).max();
+        let low = side(deepest.unwrap_or(y + 2).max(y + 2) + 1);
+        let (left, top, wide) = (side(x - before), side(y + 2), side(wide));
+        pen.rect((left, top, wide, low - top), WALL);
+        let mut plank = top + 9.0;
+        while plank < low {
+            pen.line((left, plank), (left + wide, plank), 1.0, SEAM);
+            plank += 9.0;
+        }
+        pen.rect((left - 4.0, top, wide + 8.0, 5.0), BEAM);
+        let middle = left + wide * 0.5;
+        let step = side(self.ground_below(x - before + YARD.1 / 2, y + 2));
+        let (door, high) = (middle - 9.0, step - 30.0);
+        mail_door(pen, (door, high));
+        for side in [-1.0, 1.0] {
+            let window = (middle + side * 40.0 - 10.0, high + 4.0, 20.0, 16.0);
+            pen.rect(grow(window, 3.0), Rgba::rgb(1.0, 0.8, 0.4).alpha(0.18));
+            pen.rect(window, WARM);
+            pen.frame(window, 2.0, FRAME);
+            let (x, y, wide, tall) = window;
+            pen.line((x + wide * 0.5, y), (x + wide * 0.5, y + tall), 1.0, FRAME);
+        }
+    }
+
+    // ------------------------------------------------------------------ ГЛАВА 3
+
+    /// Ангар, а в нём котолёт с открытым трюмом, пока его грузят.
+    fn hangar(&self, canvas: &mut Canvas, hold: &Hold) {
+        const PANEL: Rgba = Rgba::opaque(0x4C5A6B);
+        const RIB: Rgba = Rgba::opaque(0x3E4A5A);
+        let Some(pad) = self.cell(Station::Hull) else {
+            return;
+        };
+        let (walls, roof) = HANGAR;
+        let floor = side(pad.y + 1);
+        let (left, wide) = (side(pad.x - 5), side(14));
+        let right = left + wide;
+        let eave = floor - side(walls);
+        let ridge = eave - side(roof);
+        let mut pen = Pen(canvas);
+        pen.rect((left, eave, wide, floor - eave), PANEL);
+        let mut x = left + 6.0;
+        while x < right {
+            pen.line((x, eave), (x, floor), 2.0, RIB);
+            x += 12.0;
+        }
+        let gable = [
+            (left - EAVE, eave),
+            (left + wide * 0.5, ridge),
+            (right + EAVE, eave),
+        ];
+        pen.shape(&gable, RED_ROOF);
+        pen.rect((left - 4.0, eave - 2.0, wide + 8.0, 6.0), BEAM);
+        pen.rect((left, eave, 8.0, floor - eave), BEAM);
+        pen.rect((right - 8.0, eave, 8.0, floor - eave), BEAM);
+        for share in [0.25, 0.75] {
+            let lamp = (left + wide * share, eave + 10.0);
+            pen.line((lamp.0, eave + 4.0), lamp, 1.0, FRAME);
+            let glow = Rgba::rgb(1.0, 0.85, 0.5).alpha(0.12);
+            pen.disk((lamp.0, lamp.1 + 14.0), 16.0, glow);
+            pen.disk(lamp, 3.0, WARM);
+        }
+        let rocket = self.world.voyage.rocket.as_ref();
+        let stands = rocket.is_some_and(|rocket| rocket.cell == pad && rocket.build >= 1.0);
+        if !self.mission.has(Station::Hull) && !stands {
+            hold.draw(canvas, Vec2::new(side(pad.x) + TILE * 0.5, floor));
+        }
+    }
+
+    // ------------------------------------------------------------------ ГЛАВА 5
+
+    fn snowy_post(&self, canvas: &mut Canvas) {
+        let mut pen = Pen(canvas);
+        if let Some(beacon) = self.cell(Station::Beacon) {
+            self.beacon(&mut pen, beacon);
+        }
+        if let Some(place) = self.post_place() {
+            self.post(&mut pen, place);
+        }
+    }
+
+    /// Стены почты: от двери, а если у неё сел котолёт — правее его крыла, до трубы под крыльцом.
+    fn post_place(&self) -> Option<Area> {
+        let [home, stove] = [self.cell(Station::Home)?, self.cell(Station::Stove)?];
+        let pipe = self.cell(Station::Pipe).map_or(stove.x + 3, |pipe| pipe.x);
+        let rocket = self
+            .world
+            .voyage
+            .rocket
+            .as_ref()
+            .map(|rocket| rocket.cell.x);
+        let near = rocket.filter(|x| (x - home.x).abs() <= ROCKET_HALF * 4);
+        let left = near.map_or(home.x, |x| home.x.max(x + ROCKET_HALF + 1));
+        let right = pipe.max(stove.x + 2) + 1;
+        let floor = side(stove.y + 1);
+        Some((side(left), floor - POST_TALL, side(right - left), POST_TALL))
+    }
+
+    /// Дом с двумя трубами и тремя окнами, как на открытке. Разожгли печку — окна светятся, из труб дым.
+    fn post(&self, pen: &mut Pen, (left, high, wide, tall): Area) {
+        const SLATE: Rgba = Rgba::opaque(0x5B3A4A);
+        const BRICK: Rgba = Rgba::opaque(0x9C4F3F);
+        let is_lit = self.is_done(Station::Stove);
+        let (right, low) = (left + wide, high + tall);
+        pen.rect((left, high, wide, tall), WALL);
+        let mut plank = high + 9.0;
+        while plank < low {
+            pen.line((left, plank), (right, plank), 1.0, SEAM);
+            plank += 9.0;
+        }
+        let top = high - ROOF;
+        let ridge = (left + wide * 0.18, right - wide * 0.18);
+        let roof = [
+            (left - EAVE, high),
+            (ridge.0, top),
+            (ridge.1, top),
+            (right + EAVE, high),
+        ];
+        pen.shape(&roof, SLATE);
+        pen.rect((ridge.0, top - 4.0, ridge.1 - ridge.0, 5.0), SNOW);
+        pen.line(roof[0], roof[1], 3.0, SNOW);
+        pen.line(roof[2], roof[3], 3.0, SNOW);
+        for (share, phase) in [(0.32, 0.0), (0.68, 0.37)] {
+            let x = left + wide * share;
+            pen.rect((x - 6.0, top - 18.0, 12.0, 20.0), BRICK);
+            pen.rect((x - 8.0, top - 21.0, 16.0, 4.0), SNOW);
+            if is_lit {
+                self.smoke(pen, (x, top - 22.0), phase);
+            }
+        }
+        mail_door(pen, (left + 8.0, low - 30.0));
+        let span = wide - 44.0;
+        for i in 0..3 {
+            let middle = left + 40.0 + span * (f64::from(i) + 0.5) / 3.0;
+            let window = (middle - 10.0, high + 14.0, 20.0, 18.0);
+            if is_lit {
+                pen.rect(grow(window, 4.0), Rgba::rgb(1.0, 0.8, 0.4).alpha(0.22));
+            }
+            pen.rect(window, if is_lit { WARM } else { COLD });
+            pen.frame(window, 2.0, FRAME);
+            let (x, y, wide, tall) = window;
+            pen.line((middle, y), (middle, y + tall), 1.0, FRAME);
+            pen.line((x, y + tall * 0.5), (x + wide, y + tall * 0.5), 1.0, FRAME);
+            pen.rect((x - 2.0, y + tall, wide + 4.0, 3.0), SNOW);
+        }
+    }
+
+    /// Дым из трубы: клубы поднимаются, растут и тают.
+    fn smoke(&self, pen: &mut Pen, (x, y): (f64, f64), phase: f64) {
+        const SMOKE: Rgba = Rgba::rgb(0.86, 0.88, 0.92).alpha(0.6);
+        for i in 0..4 {
+            let share = (self.age * 0.5 + phase + f64::from(i) * 0.25) % 1.0;
+            let drift = sin((share + phase) * 6.0) * 3.0 + share * 12.0;
+            let ink = SMOKE.alpha(f64::from(SMOKE.a) * (1.0 - share));
+            pen.disk((x + drift, y - share * 48.0), 3.0 + share * 6.0, ink);
+        }
+    }
+
+    /// Маяк: башня полосами, книзу шире, над площадкой фонарь. Починили — лампа горит и метёт лучом.
+    fn beacon(&self, pen: &mut Pen, Cell { x, y }: Cell) {
+        const WHITE: Rgba = Rgba::opaque(0xE8E4DC);
+        let is_lit = self.is_done(Station::Beacon);
+        let middle = side(x) + TILE * 0.5;
+        let high = side(y + 2);
+        let low = side(self.ground_below(x, y + 2) + 1);
+        let half = |at: f64| {
+            let share = ((at - high) / (low - high).max(1.0)).clamp(0.0, 1.0);
+            lerp(TOWER.0, TOWER.1, share) * 0.5
+        };
+        let (mut at, mut band) = (high, 0);
+        while at < low {
+            let next = (at + BAND).min(low);
+            let (above, below) = (half(at), half(next));
+            let ring = [
+                (middle - above, at),
+                (middle + above, at),
+                (middle + below, next),
+                (middle - below, next),
+            ];
+            pen.shape(&ring, if band % 2 == 1 { TOWER_RED } else { WHITE });
+            (at, band) = (next, band + 1);
+        }
+        let slot = (middle - 5.0, high + BAND * 1.5, 10.0, 12.0);
+        if slot.1 + slot.3 < low - 4.0 {
+            pen.rect(slot, if is_lit { WARM } else { COLD });
+            pen.frame(slot, 1.0, FRAME);
+        }
+        self.lantern(pen, (middle, side(y + 1)), is_lit);
+    }
+
+    fn lantern(&self, pen: &mut Pen, (middle, floor): (f64, f64), is_lit: bool) {
+        let (wide, tall) = LANTERN;
+        let (left, high) = (middle - wide * 0.5, floor - tall);
+        let glass = if is_lit {
+            WARM.alpha(0.35)
+        } else {
+            COLD.alpha(0.6)
+        };
+        pen.rect((left, high, wide, tall), glass);
+        for bar in 0..4 {
+            let x = left + wide * f64::from(bar) / 3.0;
+            pen.line((x, high), (x, floor), 2.0, FRAME);
+        }
+        pen.frame((left, high, wide, tall), 2.0, FRAME);
+        let dome = [
+            (left - 4.0, high),
+            (middle, high - 16.0),
+            (left + wide + 4.0, high),
+        ];
+        pen.shape(&dome, TOWER_RED);
+        pen.line((middle, high - 16.0), (middle, high - 24.0), 2.0, FRAME);
+        pen.disk((middle, high - 25.0), 2.0, FRAME);
+        let lamp = (middle, high + 11.0);
+        if is_lit {
+            self.sweep(pen, lamp);
+            pen.disk(lamp, 11.0, Rgba::rgb(1.0, 0.9, 0.5).alpha(0.35));
+        }
+        pen.disk(
+            lamp,
+            5.0,
+            Rgba::opaque(if is_lit { 0xFFE08A } else { 0x4A4F5C }),
+        );
+    }
+
+    /// Два конуса света ходят по горизонту. Там, где луч уходит в склон, его закрывают клетки мира.
+    fn sweep(&self, pen: &mut Pen, (x, y): (f64, f64)) {
+        let light = Rgba::rgb(1.0, 0.92, 0.55).alpha(0.2);
+        for turn in [0.0, PI] {
+            let angle = self.age * 0.9 + turn;
+            let way = Vec2::new(cos(angle), sin(angle) * 0.3).normalized();
+            let edge = |far: f64, half: f64| {
+                let (dx, dy) = (
+                    way.x() * far - way.y() * half,
+                    way.y() * far + way.x() * half,
+                );
+                (x + dx, y + dy)
+            };
+            let cone = [
+                edge(0.0, 3.0),
+                edge(RAY, 40.0),
+                edge(RAY, -40.0),
+                edge(0.0, -3.0),
+            ];
+            pen.shape(&cone, light);
+        }
+    }
+}
+
+/// Стена за двором на земле: весь его воздух над полом.
+fn yard(Cell { x, y }: Cell) -> Area {
+    let (before, wide, rows) = YARD;
+    (side(x - before), side(y + 1 - rows), side(wide), side(rows))
+}
+
+/// Дверь почты, над ней табличка с конвертом.
+fn mail_door(pen: &mut Pen, (x, y): (f64, f64)) {
+    pen.rect((x, y, 18.0, 30.0), SEAM);
+    pen.frame((x, y, 18.0, 30.0), 2.0, FRAME);
+    pen.disk((x + 14.0, y + 16.0), 1.5, WARM);
+    let (x, y) = (x - 2.0, y - 14.0);
+    pen.rect((x, y, 22.0, 11.0), SNOW);
+    pen.rect((x + 5.0, y + 2.0, 12.0, 7.0), Rgba::opaque(0xD9A441));
+    pen.line((x + 5.0, y + 2.0), (x + 11.0, y + 6.0), 1.0, FRAME);
+    pen.line((x + 17.0, y + 2.0), (x + 11.0, y + 6.0), 1.0, FRAME);
+}
+
+/// Кирпичная стена мастерской: окно, под ним полка с молотком и ключом.
+fn workshop_wall(pen: &mut Pen, (left, high, wide, tall): Area) {
+    const BRICK: Rgba = Rgba::opaque(0x7C4D43);
+    const JOINT: Rgba = Rgba::opaque(0x5E3832);
+    const SHELF: Rgba = Rgba::opaque(0xA0764F);
+    let (right, low) = (left + wide, high + tall);
+    pen.rect((left, high, wide, tall), BRICK);
+    let (mut y, mut row) = (high, 0);
+    while y < low {
+        pen.line((left, y), (right, y), 1.0, JOINT);
+        let mut x = left + if row % 2 == 1 { 8.0 } else { 0.0 };
+        while x < right {
+            pen.line((x, y), (x, (y + 8.0).min(low)), 1.0, JOINT);
+            x += 16.0;
+        }
+        (y, row) = (y + 8.0, row + 1);
+    }
+    let window = (left + wide * 0.5 - 14.0, high + 10.0, 28.0, 18.0);
+    pen.rect(window, PANE);
+    pen.frame(window, 2.0, FRAME);
+    let shelf = high + 40.0;
+    pen.rect((left + 18.0, shelf, 40.0, 3.0), SHELF);
+    pen.rect((left + 24.0, shelf - 9.0, 3.0, 9.0), SHELF);
+    pen.rect((left + 21.0, shelf - 11.0, 9.0, 4.0), FRAME);
+    pen.line(
+        (left + 42.0, shelf - 1.0),
+        (left + 50.0, shelf - 10.0),
+        2.0,
+        FRAME,
+    );
+    pen.disk((left + 51.0, shelf - 11.0), 3.0, FRAME);
+}
+
+/// Дощатая стена приёмника и круглое окошко в ней.
+fn receiver_wall(pen: &mut Pen, (left, high, wide, tall): Area) {
+    pen.rect((left, high, wide, tall), WALL);
+    let mut x = left + 8.0;
+    while x < left + wide {
+        pen.line((x, high), (x, high + tall), 1.0, SEAM);
+        x += 12.0;
+    }
+    let (x, y) = (left + wide * 0.5, high + 22.0);
+    pen.disk((x, y), 13.0, FRAME);
+    pen.disk((x, y), 10.0, PANE);
+    pen.line((x - 10.0, y), (x + 10.0, y), 1.0, FRAME);
+    pen.line((x, y - 10.0), (x, y + 10.0), 1.0, FRAME);
+}

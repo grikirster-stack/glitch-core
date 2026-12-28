@@ -44,6 +44,7 @@ pub mod scheme;
 pub mod skills;
 
 // Мир, в котором играют: всё это вместе. И он же байтами.
+pub mod campaign;
 pub mod chat;
 pub mod state;
 pub mod world;
@@ -79,6 +80,7 @@ pub mod graves;
 pub mod houses;
 pub mod interior;
 pub mod kitten;
+pub mod knock;
 pub mod letters;
 pub mod machines;
 pub mod minimap;
@@ -115,6 +117,7 @@ pub mod yard_sign;
 pub mod sound;
 
 // Миры и профиль из версии на Godot.
+mod deflate;
 pub mod godot;
 pub mod keymap;
 pub mod legacy_save;

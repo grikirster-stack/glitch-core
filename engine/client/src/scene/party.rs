@@ -181,14 +181,18 @@ impl Scene {
         self.party.as_ref()?.over
     }
 
-    /// Мир для файла, пока играют друзья. Перед записью закрывают окна и будят погибших, а трогать
-    /// настоящий мир нельзя: у остальных он остался бы прежним. `None` — игра одиночная.
+    /// Мир для файла, пока играют друзья или идёт глава. Перед записью закрывают окна и будят погибших, а
+    /// трогать настоящий мир нельзя: у остальных он остался бы прежним, а главу записывают посреди дела.
+    /// `None` — игра обычная.
     pub(crate) fn copy_to_save(&mut self) -> Option<GameWorld> {
-        self.party.as_ref()?;
+        if self.party.is_none() && !self.world.is_story() {
+            return None;
+        }
         self.recall();
         self.world.share_turn();
-        let mut copy = GameWorld::from_snapshot(&self.world.snapshot())?;
+        let copy = GameWorld::from_snapshot(&self.world.snapshot());
         self.take_seat();
+        let mut copy = copy?;
         // Друзья из копии уходят со всем, что держат. Иначе стопка у них под курсором в файл не попала бы.
         copy.close_to_friends();
         copy.close_bag();
@@ -318,11 +322,12 @@ impl Scene {
 
     /// Хозяин прислал мир заново: после обрыва или потому, что миры разошлись.
     fn renew(&mut self, bytes: &[u8]) {
-        let land = self.world.land.seed;
+        let (land, best) = (self.world.land.seed, self.running_best());
         if !self.world.renew(bytes) {
             return;
         }
         self.take_seat();
+        self.meet_win(best);
         if self.world.land.seed != land {
             return self.arrive();
         }

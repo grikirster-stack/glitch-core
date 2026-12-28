@@ -356,7 +356,8 @@ impl GameWorld {
 
     /// Бывает ли здесь ярмарка (`NeighborFair.available`).
     pub fn has_fair(&self) -> bool {
-        self.fair_rule() != FairRule::Off && !self.is_workshop() && !self.on_paper
+        let is_free = !self.is_workshop() && !self.is_story() && !self.on_paper;
+        self.fair_rule() != FairRule::Off && is_free
     }
 
     /// Книга двора этого котика. `None` — он ещё не вступал.

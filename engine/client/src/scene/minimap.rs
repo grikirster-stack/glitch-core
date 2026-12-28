@@ -9,7 +9,7 @@ use mur_glitch_core::{
     math::Vec2,
     minimap::{self, Minimap, HEIGHT as ROWS, WIDTH as COLS},
     terrain,
-    world::{GameWorld, Pace},
+    world::GameWorld,
     worldgen::Cell,
 };
 
@@ -57,7 +57,7 @@ pub(super) fn draw(
 
 pub(super) fn landscape(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: [i32; 4]) {
     let [left, top, w, h] = area;
-    let fog = world.clock.pace == Pace::Game;
+    let fog = !world.clock.pace.is_workshop();
     let pixels = &map.image().pixels;
     for y in 0..h {
         let py = (2 * y + 1) as usize * ROWS / (2 * h as usize);
@@ -111,7 +111,12 @@ pub(super) fn landscape(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, a
 #[test]
 fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
     use crate::screen::STAGE;
-    use mur_glitch_core::{body::center, skills::Skills, terrain::Biome, world::Player};
+    use mur_glitch_core::{
+        body::center,
+        skills::Skills,
+        terrain::Biome,
+        world::{Pace, Player},
+    };
     let player = Player {
         hotbar: 6,
         skills: Skills::default(),
@@ -158,7 +163,7 @@ fn both_sizes_show_the_core_above_fog_and_below_the_hero() {
         catalog::{Machine, Tile},
         skills::Skills,
         terrain::Biome,
-        world::Player,
+        world::{Pace, Player},
     };
     let player = Player {
         hotbar: 6,

@@ -309,8 +309,11 @@ fn cells(count: i64) -> String {
 }
 
 impl GameWorld {
-    /// Котик погиб здесь. Поставить могилку некуда — не будет и её.
+    /// Котик погиб здесь. Поставить могилку некуда — не будет и её. В главе кампании их не ставят.
     pub fn bury(&mut self) {
+        if self.is_story() {
+            return;
+        }
         self.drop_grave();
         let Some(grave) = self.raise_grave(self.hero.position, cause(self.hero.hurt)) else {
             return;

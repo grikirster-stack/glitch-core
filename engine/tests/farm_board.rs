@@ -353,6 +353,48 @@ fn a_full_chest_rings_once_a_day() {
     assert_eq!(blink(&mut world), 1);
 }
 
+/// Прилавка во дворе нет: доска говорит, откуда он берётся и куда его ставят. Лежит в рюкзаке, пока копится
+/// урожай, — зовёт к ящику.
+#[test]
+fn a_carried_stall_is_called_to_the_crops() {
+    const STALL: &str = "ПРИЛАВОК";
+    let mut world = yard();
+    let tip = |world: &GameWorld| rows(&world.farm_board(), STALL)[0].text.clone();
+    assert!(tip(&world).starts_with("Выполни задание жителя Мурграда"));
+    world.team.helped_village = true;
+    let near = "не дальше 6 клеток от сундука с товаром — и горожане придут за покупками.";
+    let words = format!("Рецепт прилавка уже открыт: сделай прилавок и поставь {near}");
+    assert_eq!(tip(&world), words);
+    let left = world.bag.add(&world.catalog, Stack::new(Item::STALL, 1));
+    assert!(left.is_empty());
+    let words = format!("Прилавок у тебя в рюкзаке: поставь его {near}");
+    assert_eq!(tip(&world), words, "двор ещё пустой");
+
+    build(&mut world, Machine::Basket, -20);
+    bank(&mut world, -18, 20);
+    let chest = build(&mut world, Machine::Chest, -23);
+    world.hire(world.hero.position).0.unwrap();
+    live(&mut world, 1.5);
+    assert_eq!(listen(&mut world, 10.0), 0);
+    assert_eq!(tip(&world), words, "продавать пока нечего");
+
+    let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+    slots[0] = Stack::new(Item::CHERRY, 80);
+    assert_eq!(listen(&mut world, 3.0), 1);
+    assert_eq!(told(&mut world), "Зовёт: Прилавок");
+    let board = world.farm_board();
+    let call = "Прилавок: лежит в рюкзаке, а урожай копится — поставь его у этого ящика";
+    assert_eq!(calls(&board), [call]);
+    assert_eq!(rows(&board, STALL)[0].cell, Some(at(-23)));
+    let mut summary = board.summary.iter();
+    assert!(summary.any(|line| line.1 == "Нужна твоя лапа: 1"));
+
+    build(&mut world, Machine::Stall, -25);
+    let board = world.farm_board();
+    assert_eq!(rows(&board, STALL)[0].name, "Покупатели");
+    assert!(!calls(&board).contains(&call.into()));
+}
+
 /// Строка доски ведёт к своей постройке, что бы с ней ни случилось, пока её не снимут.
 #[test]
 fn a_board_row_leads_to_its_building() {

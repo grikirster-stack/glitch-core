@@ -45,8 +45,10 @@ mod hear;
 mod indoors;
 mod kitchen;
 mod kitten;
+mod knock;
 mod lift;
 mod mates;
+mod mission;
 mod mob;
 mod murosaur;
 mod muster;
@@ -71,6 +73,7 @@ mod rental;
 mod request;
 mod roof;
 pub mod save;
+mod schemes;
 mod screen;
 mod shops;
 mod ski;
@@ -132,8 +135,10 @@ pub use kitchen::{
     Bake, Oven, Part,
 };
 pub use kitten::{Kitten, Trouble};
+pub use knock::{Knock, Stage as KnockStage};
 pub use lift::Lift;
 pub use mates::Guest;
+pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk};
@@ -153,6 +158,7 @@ pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use request::{RequestBox, RequestOp};
+pub(crate) use screen::is_decent;
 pub use screen::{Display, ScreenOp, ScreenWall};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
@@ -196,6 +202,7 @@ use work::{Crew, Feast, Household};
 use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
+    campaign::Chapter,
     catalog::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP,
@@ -218,10 +225,11 @@ use crate::{
     paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
     room::Thing,
+    scheme::Scheme,
     skills::{Perks, Skills},
     state::State,
     terrain::{Biome, Lands, HEIGHT, WIDTH},
-    worldgen::{Cell, Place, PlantKind, Terminal, World},
+    worldgen::{Cell, Place, Plan, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
 
@@ -252,6 +260,8 @@ pub struct Input {
     pub take: bool,
     /// Клавиша E — открыть дверь, переключить постройку, починить её или разобрать.
     pub touch: bool,
+    /// Вместо клавиши E на вещь показали щелчком или пальцем: дело достанется ей.
+    pub points: bool,
     /// Клавиша Q — импульс.
     pub pulse: bool,
     /// Клавиша F — фейерверк.
@@ -412,14 +422,15 @@ pub struct GameWorld {
     /// Запись друга, с которой он пришёл: чего ядро в ней не знает, вернётся в файл как было.
     entry: Variant,
     /// Сколько раз он погиб в этой игре.
-    deaths: i64,
+    pub deaths: i64,
     /// Сколько секунд друзья ещё могут отозваться на перекличку.
     pub roll_call: f64,
     talk: talk::Talk,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
-    /// Перфокарты этого мира: их показали игроки.
+    /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
     pub cards: Vec<cards::Card>,
+    pub schemes: Vec<Scheme>,
     /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
     pub solved: Solved,
     /// Поручения города.
@@ -432,6 +443,10 @@ pub struct GameWorld {
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Глава кампании. `None` — обычная игра.
+    pub mission: Option<Mission>,
+    /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
+    pub laurels: [u8; Chapter::ALL.len()],
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
     pub diary: Diary,
     /// Что помнит карточка «Сейчас» и кого зовёт хозяйство. Это память экрана: в снимок не идёт, а мир от
@@ -461,6 +476,11 @@ pub struct GameWorld {
     pub lock_quest: i64,
     /// Кто из жителей уже порадовался сигналу: бит — номер жителя.
     pub cheered: i64,
+    /// «Кто стучит?» — история, которая начинается у колокольчика двора.
+    pub knock: Knock,
+    /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
+    #[state(skip)]
+    pub is_idle: bool,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
     pub beams: Beams,
@@ -616,7 +636,7 @@ impl GameWorld {
         if pack.is_empty() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        let land = World::flat_at(self.home, seed, biome, Place::Surface);
+        let land = World::planned(Plan::Flat, self.home, seed, biome, Place::Surface);
         let mut next = Self::start(land, player);
         next.rest.set("world_pack", pack);
         next
@@ -674,17 +694,19 @@ impl GameWorld {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
+        let story = mission::Log::take(&mut rest);
         let flat = canvas::profile(&rest)?.is_some();
         let biome = Biome::ALL.into_iter().find(|b| summary.biome == b.id());
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let generator = if flat {
-            World::flat_at
-        } else {
-            World::visit_at
+        let plan = match story {
+            Some(_) => Plan::Story,
+            None if flat => Plan::Flat,
+            None => Plan::Full,
         };
-        let land = generator(summary.home_seed, summary.seed, biome, refuge(&file)?);
+        let refuge = refuge(&file)?;
+        let land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
@@ -749,6 +771,7 @@ impl GameWorld {
         world.fair = Fair::read(&game, world.clock.day);
         world.rainbow = Rainbow::read(&game);
         world.cards = cards::read_shared(game.list("world_cards"));
+        world.schemes = schemes::read(game.list("world_schemes"));
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
@@ -758,6 +781,7 @@ impl GameWorld {
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
         world.cheered = game.int("signal_told", 0).max(0);
+        world.knock = Knock::read(&game);
         world.kitten_day = kitten::read_day(&game, world.land.seed);
         // Из этих разделов взято не всё.
         for (key, section) in [("world", file), ("game", game)] {
@@ -773,6 +797,9 @@ impl GameWorld {
         world.restore_climbers();
         world.restore_night();
         world.receive_light();
+        if let Some(story) = story {
+            world.resume_chapter(story);
+        }
         Ok(world)
     }
 
@@ -918,6 +945,8 @@ impl GameWorld {
             rentals: rental::Rentals::default(),
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
+            mission: None,
+            laurels: Default::default(),
             diary: Diary::default(),
             focus: Focus::default(),
             recap: recap::Log::default(),
@@ -949,6 +978,7 @@ impl GameWorld {
             blooms: 0,
             rainbow: Rainbow::default(),
             cards: Vec::new(),
+            schemes: Vec::new(),
             solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),
@@ -963,6 +993,8 @@ impl GameWorld {
             favors: [Favor::default(); NPCS.len()],
             lock_quest: 0,
             cheered: 0,
+            knock: Knock::default(),
+            is_idle: false,
             citizens,
             beams,
             doors: Doors::default(),
@@ -1173,7 +1205,8 @@ impl GameWorld {
         };
         let aim = self.aim_cell(input.hands.at);
         self.catch_critter(aim, input.touch);
-        self.reply = self.touch(aim, input.touch).or(taken).or(sneezed);
+        let reply = self.press_key(aim, input.touch, input.points);
+        self.reply = reply.or(taken).or(sneezed);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
@@ -1359,8 +1392,8 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, ярмарка, рыба, склад, ночь, жители,
-    /// растения, задание дня, живность озёр, постройки, призраки схем.
+    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, стук снизу, хроника, ярмарка, рыба, склад, ночь, жители,
+    /// растения, задание дня, живность озёр, постройки, призраки схем, глава кампании.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1379,14 +1412,18 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        self.call_birds();
-        self.call_giant();
-        self.tend_wilds();
-        self.call_ninjas();
-        self.call_kitten();
-        self.each_cat(Self::find_skeleton);
+        // В главе кампании никто не приходит сам.
+        if !self.is_story() {
+            self.call_birds();
+            self.call_giant();
+            self.tend_wilds();
+            self.call_ninjas();
+            self.call_kitten();
+            self.each_cat(Self::find_skeleton);
+        }
         self.step_volcano(STEP, editing);
         self.salute_hall();
+        self.tend_knock();
         self.note_guests();
         self.tend_fair();
         self.grow_fish();
@@ -1412,6 +1449,7 @@ impl GameWorld {
         }
         self.drop_rocket();
         self.fade_trail();
+        self.tend_mission();
         self.light_column();
         self.hear_omens();
         self.run_feast();
@@ -1456,6 +1494,7 @@ impl GameWorld {
         if let Some(ticks) = self.beams.ticks(seconds, self.cells.tiles()) {
             self.strike_pianos();
             for tick in ticks {
+                self.watch_lamps();
                 self.print_screens(tick);
             }
             self.start_consoles();

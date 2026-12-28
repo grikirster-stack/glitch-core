@@ -1,7 +1,7 @@
 //! Ярмарка соседей на доске: как идёт смена, чего не хватает до обгона или до раунда, вражда, дело на завтра и
 //! таблица дворов (`_fair_section` из scripts/world/farm_board.gd).
 
-use super::{trade, Deal, Mark, Row, Section, Yard};
+use super::{Deal, Mark, Row, Section, Yard};
 use crate::{
     catalog::{
         balance::{FISH_MIN, WORKER_PAY},
@@ -443,7 +443,7 @@ impl GameWorld {
         if stall > 0 {
             rows.push(match shop {
                 Some(shop) => self.shop_row(shop, chance.sells, chance.is_open),
-                None => Row::tip(trade::STALL_HOW),
+                None => Row::tip(self.stall_how()),
             });
         } else if on_paper && chance.is_open && !chance.sells && me.cash.income[1] < INCOME_CAP {
             // Цель на бумаге могла выбрать пруд: чего не хватает прилавку, тоже видно.

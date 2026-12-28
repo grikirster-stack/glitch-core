@@ -11,7 +11,8 @@ extends ScenarioBase
 ##  * номера предметов и тайлов — не именованные перечисления: у именованного движок копирует
 ##    весь список имён на каждом упоминании, и старт снова стал бы на треть длиннее;
 ##  * картинки блоков нарезаны рабочим потоком и к первому миру стоят на месте все до одной;
-##  * словари чужих языков не читаются, пока язык не выбрали.
+##  * словари чужих языков не читаются, пока язык не выбрали;
+##  * дела экрана ожидания (Late.STEPS) — настоящие файлы игры, а котик на нём с каждым делом бодрее.
 
 const PATH: String = "res://scripts/autoload/quick_start.gd"
 
@@ -51,6 +52,7 @@ func run() -> void:
 	_numbers()
 	_tiles()
 	_catalogs()
+	await _waiting()
 	finish()
 
 
@@ -80,6 +82,39 @@ func _tiles() -> void:
 	var source: TileSetAtlasSource = tiles.get_source(0) as TileSetAtlasSource
 	var cut: int = source.get_tiles_count() if source != null else 0
 	ok("нарезаны все клетки атласа", cut == DB.atlas_cells.size() and source.use_texture_padding, "%d из %d" % [cut, DB.atlas_cells.size()])
+
+
+## Экран ожидания: скрипт переименовали — его дело не сделалось бы никогда, а следа лапки не хватало бы.
+func _waiting() -> void:
+	var lost: Array[String] = []
+	for path in Late.STEPS:
+		if not ResourceLoader.exists(path):
+			lost.append(path)
+	ok("дела экрана ожидания — файлы игры, все на месте", lost.is_empty() and Late.STEPS.size() >= 6, ", ".join(lost))
+	ok("игра собрана — сделаны все дела", Late.steps_done() == Late.STEPS.size() and Late.step_now() == "",
+			"%d из %d" % [Late.steps_done(), Late.STEPS.size()])
+	var cover: WaitCover = WaitCover.new()
+	UI.add_child(cover)
+	cover.cat.look = Avatar.random_cat_look(RandomNumberGenerator.new())
+	cover.show_loading()
+	var poses: Array[Rect2] = []
+	for share: float in [0.1, 0.5, 0.7, 1.0]:
+		cover.cat.aim = share
+		cover.cat.wake = share
+		await wait(0.1)
+		var lay: Dictionary = cover.cat.pose()
+		poses.append(lay["torso"])
+	ok("котик спит лёжа, а проснувшись — стоит", poses[0].size.x > poses[0].size.y and poses[1].size.x > poses[1].size.y
+			and poses[2].size.y >= poses[2].size.x and poses[3].size.y >= poses[3].size.x, str(poses))
+	var calm: bool = GlitchCalm.calm
+	GlitchCalm.calm = true
+	var highest: float = 0.0
+	for i in 20:
+		await wait(0.05)
+		highest = maxf(highest, cover.cat.hop())
+	GlitchCalm.calm = calm
+	ok("«Меньше глитча» — котик на экране ожидания не скачет", highest == 0.0, "%.1f" % highest)
+	cover.queue_free()
 
 
 ## Разбираем языки ещё раз, как на старте: прошлые сценарии могли их уже менять.

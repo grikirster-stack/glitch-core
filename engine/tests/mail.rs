@@ -31,6 +31,7 @@ fn at(right: i32) -> Cell {
 /// Площадка с сундуком на чистом дворе. Утро второго дня, в кошельке три рыбки.
 fn yard() -> GameWorld {
     let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
+    world.is_idle = true; // На рассвете слушаем почту, звонок пролога подождёт.
     for x in HOME - 20..=HOME + 20 {
         for y in 0..FLOOR {
             world.set_tile(x, y, Tile::AIR.0);

@@ -1,6 +1,7 @@
 //! Главное меню. Сам по себе здесь читается только мир дня, сегодняшний и вчерашний, а остальные — по выбору
 //! игрока. Старый шлюз не открывается.
 mod atelier;
+mod chapters;
 mod daily;
 mod lobby;
 pub(crate) mod name;
@@ -10,7 +11,7 @@ use crate::{
     atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
 };
 use lobby::{Lobby, Plea};
-use mur_glitch_core::{godot::Variant, profile::DEFAULT_NICK};
+use mur_glitch_core::{campaign::Chapter, godot::Variant, profile::DEFAULT_NICK};
 use mur_glitch_net::End;
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
@@ -71,12 +72,17 @@ const PARTS: [&[&str]; 4] = [
 
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub(super) enum Pick {
+    /// Глава, до которой дошло дело. Когда пройдены все — свободная игра.
     Play,
     Daily,
+    /// Новый мир и его край.
+    Free,
+    Land,
     Resume,
+    Chapters,
     Worlds,
-    Workshop,
     Together,
+    Workshop,
     Quit,
     Name,
     Random,
@@ -86,15 +92,18 @@ pub(super) enum Pick {
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 15] = [
-    (Play, (337, 130, 180, 32)),
-    (Daily, (337, 180, 180, 26)),
-    (Resume, (337, 253, 180, 25)),
-    (Worlds, (337, 282, 106, 24)),
-    (Workshop, (447, 282, 70, 24)),
-    (Together, (337, 310, 106, 24)),
-    (Quit, (447, 310, 70, 24)),
-    (Name, (337, 98, 180, 26)),
+const ITEMS: [(Pick, Rect); 18] = [
+    (Play, (325, 130, 292, 32)),
+    (Daily, (325, 180, 292, 26)),
+    (Free, (325, 254, 118, 28)),
+    (Land, (447, 254, 170, 28)),
+    (Resume, (325, 286, 94, 28)),
+    (Chapters, (423, 286, 92, 28)),
+    (Worlds, (519, 286, 98, 28)),
+    (Together, (325, 318, 94, 28)),
+    (Workshop, (423, 318, 92, 28)),
+    (Quit, (519, 318, 98, 28)),
+    (Name, (325, 98, 292, 26)),
     (Random, (123, 182, 88, 26)),
     (Reset, (215, 182, 89, 26)),
     (Part(0), (123, 212, 181, 26)),
@@ -104,6 +113,33 @@ const ITEMS: [(Pick, Rect); 15] = [
     (Sew, (116, 113, 62, 30)),
 ];
 
+impl Pick {
+    /// Листают ли эту строку стрелками.
+    fn turns(self) -> bool {
+        matches!(self, Land | Part(_))
+    }
+}
+
+/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней.
+fn beside(from: Pick, (right, down): (i32, i32)) -> Pick {
+    let gap =
+        |(a, wide): (i32, i32), (b, other): (i32, i32)| (b - a - wide).max(a - b - other).max(0);
+    let (_, (x, y, wide, tall)) = ITEMS[ITEMS.iter().position(|item| item.0 == from).unwrap_or(0)];
+    let ways = ITEMS.into_iter().filter_map(|(pick, (left, top, w, h))| {
+        let (across, along) = (2 * (left - x) + w - wide, 2 * (top - y) + h - tall);
+        let ahead = across * right + along * down;
+        let aside = if right != 0 {
+            gap((y, tall), (top, h))
+        } else {
+            gap((x, wide), (left, w))
+        };
+        // Соседняя кнопка впереди, если её середина уже за краем этой.
+        let edge = if right != 0 { wide } else { tall };
+        (ahead >= edge).then_some((ahead + 8 * aside, pick))
+    });
+    ways.min_by_key(|way| way.0).map_or(from, |way| way.1)
+}
+
 /// Только видимые кнопки. Подпись между стрелками не меняет облик.
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub(super) enum Target {
@@ -111,6 +147,7 @@ pub(super) enum Target {
     Letter(usize, usize),
     Lobby(lobby::Spot),
     Atelier(atelier::Spot),
+    Chapters(chapters::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -118,10 +155,11 @@ fn hit(x: i32, y: i32) -> Option<Target> {
         if !(l..l + w).contains(&x) || !(t..t + h).contains(&y) {
             continue;
         }
-        let side = if matches!(pick, Part(_)) {
-            if x < l + 26 {
+        // Стрелки по краям такие же широкие, какая высокая строка.
+        let side = if pick.turns() {
+            if x < l + h {
                 -1
-            } else if x >= l + w - 26 {
+            } else if x >= l + w - h {
                 1
             } else {
                 return None;
@@ -144,6 +182,7 @@ pub(crate) struct Menu {
     /// Открытая страница «Играть вместе».
     lobby: Option<Lobby>,
     atelier: Option<Box<atelier::Editor>>,
+    chapters: Option<chapters::List>,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
@@ -156,7 +195,7 @@ impl Menu {
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
-        self.atelier = None;
+        (self.atelier, self.chapters) = (None, None);
     }
 }
 
@@ -280,7 +319,7 @@ fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, selected: bool, fill: u32
 
 impl App {
     /// Интерактивная игра. Даже если последний файл от сервера или повреждён,
-    /// «Играть» сразу ведёт в лагерь нового мира.
+    /// «Играть» ведёт в главу, а «Свободная игра» — в лагерь нового мира.
     pub fn at_menu(mut self) -> Self {
         self.find_worlds();
         self.page = None;
@@ -293,6 +332,7 @@ impl App {
             editor: None,
             lobby: None,
             atelier: None,
+            chapters: None,
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -312,7 +352,7 @@ impl App {
             menu.editor.is_some() || menu.lobby.as_ref().is_some_and(Lobby::is_typing)
         };
         self.workshop_typing()
-            || self.sketch_dialog()
+            || self.has_name_box()
             || self.in_menu() && self.menu.as_ref().is_some_and(types)
     }
 
@@ -320,8 +360,8 @@ impl App {
         if self.workshop_char(ch) {
             return;
         }
-        if self.sketch_dialog() {
-            return self.sketch_char(ch);
+        if self.has_name_box() {
+            return self.name_char(ch);
         }
         let Some(menu) = &mut self.menu else { return };
         if let Some(editor) = &mut menu.editor {
@@ -347,28 +387,28 @@ impl App {
             let plea = lobby.key(a);
             return self.heed_lobby(plea);
         }
+        if let Some(chapters) = &mut menu.chapters {
+            let plea = chapters.key(a);
+            return self.heed_chapters(plea);
+        }
 
         let pick = menu.focus;
-        match a {
-            Action::Up | Action::Down | Action::Save => {
-                let i = ITEMS.iter().position(|v| v.0 == pick).unwrap();
-                let step = if a == Action::Up { ITEMS.len() - 1 } else { 1 };
-                menu.focus = ITEMS[(i + step) % ITEMS.len()].0;
+        let way = match a {
+            Action::Enter | Action::Jump | Action::Use => return self.menu_pick(pick, 1),
+            Action::Left if pick.turns() => return self.menu_pick(pick, -1),
+            Action::Right if pick.turns() => return self.menu_pick(pick, 1),
+            Action::Left => (-1, 0),
+            Action::Right => (1, 0),
+            Action::Up => (0, -1),
+            Action::Down | Action::Save => (0, 1),
+            Action::Close => {
+                menu.focus = Quit;
+                return;
             }
-            Action::Left | Action::Right if matches!(pick, Part(_)) => {
-                self.menu_pick(pick, if a == Action::Left { -1 } else { 1 })
-            }
-            Action::Left | Action::Right => {
-                let all = Biome::ALL;
-                let step = if a == Action::Left { all.len() - 1 } else { 1 };
-                menu.biome = all[(menu.biome as usize + step) % all.len()];
-                menu.focus = Play;
-                menu.warning = None;
-            }
-            Action::Enter | Action::Jump | Action::Use => self.menu_pick(pick, 1),
-            Action::Close => menu.focus = Quit,
-            _ => (),
-        }
+            _ => return,
+        };
+        menu.focus = beside(pick, way);
+        menu.warning = None;
     }
 
     /// «Назад» телефона: закрыть верхнюю страницу. `false` — открыто само меню.
@@ -378,7 +418,7 @@ impl App {
             self.atelier_key(Action::Close);
             return true;
         }
-        if menu.editor.take().is_some() {
+        if menu.editor.take().is_some() || menu.chapters.take().is_some() {
             return true;
         }
         let Some(lobby) = &mut menu.lobby else {
@@ -402,6 +442,9 @@ impl App {
         if let Some(lobby) = &menu.lobby {
             return lobby.hit(x, y).map(Target::Lobby);
         }
+        if let Some(chapters) = &menu.chapters {
+            return chapters.hit(x, y).map(Target::Chapters);
+        }
         hit(x, y)
     }
 
@@ -412,6 +455,11 @@ impl App {
         match target {
             Target::Item(pick, side) => self.menu_pick(pick, side),
             Target::Atelier(spot) => self.atelier_press(spot),
+            Target::Chapters(spot) => {
+                let chapters = self.menu.as_mut().unwrap().chapters.as_mut().unwrap();
+                let plea = chapters.press(spot);
+                self.heed_chapters(plea);
+            }
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
                 let result = editor.tap(row, col);
@@ -453,7 +501,7 @@ impl App {
             Some(Plea::Host) => {
                 menu.lobby = None;
                 let has_world = self.first_playable().is_some();
-                self.menu_pick(if has_world { Resume } else { Play }, 1);
+                self.menu_pick(if has_world { Resume } else { Free }, 1);
                 self.invite();
             }
             Some(Plea::Knock(place, key)) => {
@@ -498,7 +546,9 @@ impl App {
         let lobby = self.menu.as_ref().and_then(|menu| menu.lobby.as_ref());
         let typed = lobby.and_then(Lobby::typed);
         let typed = typed.map_or(String::new(), |count| format!(" typed={count}"));
-        format!("menu=1 worlds={}{typed}", self.own.len())
+        let chapters = self.menu.as_ref().and_then(|menu| menu.chapters.as_ref());
+        let chosen = chapters.map_or(String::new(), |list| format!(" chapter={}", list.chosen()));
+        format!("menu=1 worlds={}{typed}{chosen}", self.own.len())
     }
 
     /// Дать меню то, что игрок скопировал.
@@ -538,13 +588,22 @@ impl App {
         menu.warning = None;
         menu.focus = Play;
         match pick {
-            Resume if self.own.is_empty() => {
-                let all = Biome::ALL;
-                menu.biome = all[(menu.biome as usize + 1) % all.len()];
-            }
-            Play => {
+            Play => match self.profile.next_chapter() {
+                Some(chapter) => self.begin_flight(chapter),
+                None => self.menu_pick(Free, 1),
+            },
+            Free => {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.enter(None);
+            }
+            Land => {
+                let all = Biome::ALL;
+                let next = (menu.biome as i32 + delta).rem_euclid(all.len() as i32);
+                (menu.biome, menu.focus) = (all[next as usize], pick);
+            }
+            Chapters => self.open_chapters(),
+            Resume if self.own.is_empty() => {
+                menu.warning = Some("Своих миров пока нет");
             }
             Daily => self.enter_today(),
             Workshop => {
@@ -660,9 +719,16 @@ impl App {
             };
             return lobby.draw(c, menu.steered, at, held.is_some());
         }
+        if let Some(chapters) = &menu.chapters {
+            let at = match pointed {
+                Some(Target::Chapters(spot)) => Some(spot),
+                _ => None,
+            };
+            return chapters.draw(c, menu.steered, at, held.is_some());
+        }
         let look = Look(self.profile.look);
         portrait::cat(c, (213, 128), &self.profile, tick);
-        c.label(337, 87, 1, "Как тебя зовут?", MINT);
+        c.label(325, 87, 1, "Как тебя зовут?", MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {
                 if menu.steered {
@@ -699,27 +765,37 @@ impl App {
                     if selected {
                         panel(c, (x + 1, y + 1, w - 2, h - 2), MINT, fill);
                     }
-                    c.symbol(x + 41, y + 9, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
-                    centered(c, 436, y + 9, 2, "Играть", TEXT);
-                    let land = atlas::name(menu.biome);
-                    let (note, ink) = match menu.warning {
-                        Some(why) => (why.to_owned(), GOLD),
-                        None => (format!("Свободная игра · {land}"), LIGHT),
+                    let next = self.profile.next_chapter();
+                    let label = match next {
+                        Some(chapter) => format!("Играть: глава {}", chapter.number()),
+                        None => "Играть".into(),
                     };
-                    centered(c, 427, y + h + 5, 1, &note, ink);
+                    let middle = x + w / 2;
+                    let left = middle - text::width(&label, 2) / 2 - 10;
+                    c.symbol(left, y + 9, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
+                    c.label(left + 20, y + 9, 2, &label, TEXT);
+                    let (note, ink) = match (menu.warning, next) {
+                        (Some(why), _) => (why.to_owned(), GOLD),
+                        (None, Some(chapter)) => {
+                            let (title, all) = (chapter.book().title, Chapter::ALL.len());
+                            let number = chapter.number();
+                            (format!("«{title}» · глава {number} из {all}"), LIGHT)
+                        }
+                        (None, None) => {
+                            let words = "Все главы пройдены! Дальше — свободная игра";
+                            (words.to_owned(), LIGHT)
+                        }
+                    };
+                    centered(c, middle, y + h + 5, 1, &note, ink);
                 }
                 Daily => menu.daily.draw(c, rect, selected, pressed),
-                Resume => button(
-                    c,
-                    rect,
-                    if self.own.is_empty() {
-                        "Сменить край"
-                    } else {
-                        "Продолжить"
-                    },
-                    selected,
-                    shade(selected),
-                ),
+                Free => button(c, rect, "Свободная игра", selected, shade(selected)),
+                Resume if self.own.is_empty() => {
+                    panel(c, rect, BORDER, INK);
+                    centered(c, x + w / 2, y + (h - 7) / 2, 1, "Продолжить", BORDER);
+                }
+                Resume => button(c, rect, "Продолжить", selected, shade(selected)),
+                Chapters => button(c, rect, "Главы", selected, shade(selected)),
                 Worlds => button(c, rect, "Выбрать мир", selected, shade(selected)),
                 Workshop => button(c, rect, "Мастерская", selected, shade(selected)),
                 Together => button(c, rect, "Играть вместе", selected, shade(selected)),
@@ -733,14 +809,17 @@ impl App {
                     selected,
                     if selected { PLAY_FILL } else { 0x15393f },
                 ),
-                Part(i) => {
-                    let choices = PARTS[i];
-                    let pos = part(look.0, i);
-                    button(c, (x, y, 26, h), "←", active(-1), shade(active(-1)));
-                    button(c, (x + w - 26, y, 26, h), "→", active(1), shade(active(1)));
-                    let label = format!("{}  {}/{}", choices[pos], pos + 1, choices.len());
-                    centered(c, 213, y + 9, 1, &label, TEXT);
-                    if i == 0 {
+                Land | Part(_) => {
+                    button(c, (x, y, h, h), "←", active(-1), shade(active(-1)));
+                    button(c, (x + w - h, y, h, h), "→", active(1), shade(active(1)));
+                    let label = if let Part(i) = pick {
+                        let (choices, pos) = (PARTS[i], part(look.0, i));
+                        format!("{}  {}/{}", choices[pos], pos + 1, choices.len())
+                    } else {
+                        atlas::name(menu.biome).into()
+                    };
+                    centered(c, x + w / 2, y + (h - 7) / 2, 1, &label, TEXT);
+                    if pick == Part(0) {
                         let fur = look.fur();
                         let byte = |f: f32| (f * 255.).round() as u32;
                         c.rect(

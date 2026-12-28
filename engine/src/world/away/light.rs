@@ -150,7 +150,7 @@ impl GameWorld {
 
     /// Горелки, чьи лучи растят росток. Пусто — темно, он уже раскрылся или в луч подмешано то, что без
     /// хозяина не светит.
-    pub(super) fn bud_feeders(&self, i: usize) -> &[usize] {
+    pub(in crate::world) fn bud_feeders(&self, i: usize) -> &[usize] {
         let building = &self.buildings[i];
         let grows = matches!(&building.work, Work::Bud(bud) if bud.bloom == 0 && bud.lit != 0);
         if building.broken || !grows {

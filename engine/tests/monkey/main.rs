@@ -10,6 +10,7 @@ mod yard;
 
 use mur_glitch_core::{
     body::{cell_of, center},
+    campaign::{Cargo, Chapter},
     catalog::{Catalog, Item, Machine, Place},
     chat,
     clockwork::Cmd,
@@ -19,7 +20,7 @@ use mur_glitch_core::{
     hero::Keys,
     inventory::{Inventory, Stack},
     math::Vec2,
-    scheme::PAGES,
+    scheme::{Draft, Scheme, PAGES},
     skills::{Perk, Skill, Skills},
     state::State,
     terrain::{Biome, Lands},
@@ -27,7 +28,7 @@ use mur_glitch_core::{
         save::{decode, encode},
         work::Deal,
         Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, NeuronOp,
-        Outcome, Player, Purse, RequestOp, ScreenOp, Slot, Sower, Turn, STEP,
+        Outcome, Player, Purse, RequestOp, ScreenOp, Slot, Sower, Stop, Turn, STEP,
     },
     worldgen::Cell,
 };
@@ -283,7 +284,8 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
     let cell = cell(dice, world, who);
     let item = dice.item();
     let on = dice.once_in(2);
-    match dice.roll(60) {
+    // Станции есть только в главе кампании.
+    match dice.roll(if world.is_story() { 67 } else { 59 }) {
         0..=3 => Command::Select(dice.number(10)),
         4 => Command::Grab(item),
         5..=8 => Command::OpenBag((!dice.once_in(4)).then_some(cell)),
@@ -352,16 +354,85 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
             cell: site(dice, world, who, &[Machine::Clockwork]),
             op: console(dice),
         },
-        57 => Command::StartGhost(dice.number(PAGES.len())),
+        57 => {
+            let page = dice.number(PAGES.len());
+            Command::StartGhost(if on {
+                Draft::Page(page)
+            } else {
+                Draft::Own(scheme(dice))
+            })
+        }
+        58 if on => Command::ShareScheme(scheme(dice)),
         58 => Command::DropGhost,
-        // Команду по сети пришлёт кто угодно: какой её прочтут из случайных байт, такой и сделают.
-        _ => loop {
-            let bytes: Vec<u8> = (0..64).map(|_| dice.roll(256) as u8).collect();
-            let bytes = [&[dice.roll(37) as u8], &bytes[..]].concat();
-            if let Some(command) = Command::read(&mut &bytes[..]) {
-                break command;
-            }
-        },
+        59..=66 => operate(dice, world),
+        _ => unreachable!(),
+    }
+}
+
+/// Команду по сети пришлёт кто угодно: какой её прочтут из случайных байт, такой и сделают.
+fn noise(dice: &mut Dice) -> Command {
+    loop {
+        let bytes: Vec<u8> = (0..64).map(|_| dice.roll(256) as u8).collect();
+        let bytes = [&[dice.roll(40) as u8], &bytes[..]].concat();
+        if let Some(command) = Command::read(&mut &bytes[..]) {
+            return command;
+        }
+    }
+}
+
+/// Схема из рук игрока: страница тетради, целая или порченая.
+fn scheme(dice: &mut Dice) -> Scheme {
+    let mut scheme = PAGES[dice.roll(PAGES.len() as u32) as usize].scheme();
+    if dice.once_in(2) {
+        scheme.title = dice.pick(&["Моя схема 2", "", "Лучший двор"]).into();
+        scheme.by = "Мура".into();
+        return scheme;
+    }
+    for part in &mut scheme.parts {
+        if dice.once_in(3) {
+            (part.x, part.y) = (dice.between(-3, 30), dice.between(-3, 30));
+        }
+        if dice.once_in(3) {
+            (part.dir, part.mode) = (dice.next() as i64, dice.next() as i64);
+        }
+        if dice.once_in(4) {
+            part.item = dice.item();
+        }
+        if dice.once_in(20) {
+            (part.x, part.y) = (i32::MAX, i32::MIN);
+        }
+    }
+    if dice.once_in(6) {
+        scheme.parts = vec![scheme.parts; 40].concat();
+        scheme.steps.push("ш".repeat(3000));
+    }
+    scheme
+}
+
+/// Кнопка прибора на станции главы, а порой — прибора, который уже тронул друг.
+fn operate(dice: &mut Dice, world: &GameWorld) -> Command {
+    let mission = world.mission.as_ref().expect("станции есть только в главе");
+    let all = mission.chapter.book().spots.iter().map(|spot| spot.station);
+    let open: Vec<_> = all
+        .clone()
+        .filter(|&station| mission.is_open(station))
+        .collect();
+    let station = if open.is_empty() || dice.once_in(8) {
+        dice.pick(&all.collect::<Vec<_>>())
+    } else {
+        dice.pick(&open)
+    };
+    let stop = match dice.roll(9) {
+        0 => Stop::Sled,
+        1 => Stop::Crate,
+        _ => Stop::Station(station),
+    };
+    let is_late = dice.once_in(15);
+    Command::Operate {
+        stop,
+        button: dice.number(6),
+        version: mission.version(stop) + u32::from(is_late),
+        stage: mission.stage,
     }
 }
 
@@ -385,6 +456,7 @@ fn guest(dice: &mut Dice, uid: i64) -> Guest {
         },
         book: Lands(dice.roll(256) as u8),
         album: Lands(dice.roll(256) as u8),
+        laurels: Default::default(),
         sower: Sower {
             nick: nick.into(),
             coat: dice.roll(8) as u8,
@@ -517,35 +589,36 @@ impl Monkey {
         let mut dice = Dice(seed);
         let biome = Biome::ALL[seed as usize % Biome::ALL.len()];
         let (land, player) = (i64::from(dice.roll(1 << 30)), player(&mut dice));
-        let is_workshop = dice.once_in(7);
-        let mut host = if is_workshop {
-            GameWorld::new_workshop(land, biome, player, 1)
-        } else {
-            GameWorld::new(land, biome, player)
+        let (mut host, place) = match dice.roll(10) {
+            0 => {
+                let world = GameWorld::new_workshop(land, biome, player, 1);
+                (world, "мастерская".to_string())
+            }
+            1 | 2 => {
+                let chapter = dice.pick(&Chapter::ALL);
+                let cargo = dice.pick(&[Cargo::Bridge, Cargo::Light]);
+                let world = GameWorld::begin_chapter(chapter, player, cargo, dice.once_in(3));
+                (world, format!("глава {chapter:?}"))
+            }
+            _ => {
+                let mut world = GameWorld::new(land, biome, player);
+                world.give_kit();
+                let rules = [FairRule::Fair, FairRule::Open, FairRule::Off];
+                world.set_fair_rule(rules[dice.roll(4) as usize % 3]);
+                world.purse.fish = Some(i64::from(dice.roll(500)));
+                (world, "игра".to_string())
+            }
         };
-        if !is_workshop {
-            host.give_kit();
-            let rules = [
-                FairRule::Open,
-                FairRule::Fair,
-                FairRule::Fair,
-                FairRule::Off,
-            ];
-            host.set_fair_rule(dice.pick(&rules));
-            host.purse.fish = Some(i64::from(dice.roll(500)));
-        }
         host.sower.nick = "Барсик".into();
-        if !dice.once_in(4) {
-            furnish(&mut host, &mut dice);
+        // Глава сама ставит свои станции и часы.
+        if !host.is_story() {
+            if !dice.once_in(4) {
+                furnish(&mut host, &mut dice);
+            }
+            host.clock.day = 1 + i64::from(dice.roll(12));
+            host.clock.time = f64::from(dice.roll(100)) / 100.0;
         }
-        host.clock.day = 1 + i64::from(dice.roll(12));
-        host.clock.time = f64::from(dice.roll(100)) / 100.0;
         let guest = GameWorld::from_snapshot(&host.snapshot()).expect("снимок нового мира");
-        let place = if is_workshop {
-            "мастерская"
-        } else {
-            "игра"
-        };
         Self {
             dice,
             host,
@@ -604,7 +677,10 @@ impl Monkey {
         }
         while self.dice.once_in(8) {
             let who = self.dice.roll(players as u32) as usize;
-            let command = command(&mut self.dice, &self.host, who);
+            let command = match self.dice.roll(60) {
+                0 => noise(&mut self.dice),
+                _ => command(&mut self.dice, &self.host, who),
+            };
             let mut bytes = Vec::new();
             command.write(&mut bytes);
             let read = Command::read(&mut &bytes[..]);
@@ -790,6 +866,24 @@ impl Monkey {
             14 => self.both(format!("место {who} еле жив"), |world| {
                 as_cat(world, who, |world| world.hero.hp = world.hero.hp.min(0.5));
             }),
+            _ if self.host.is_story() => {
+                // Пешком до станций далеко.
+                let mission = self.host.mission.as_ref().unwrap();
+                let all = mission.chapter.book().spots.iter();
+                let open = all.filter(|spot| mission.is_open(spot.station));
+                let open: Vec<_> = open
+                    .filter_map(|spot| mission.place(spot.station))
+                    .collect();
+                if !open.is_empty() {
+                    let to = self.dice.pick(&open);
+                    self.both(
+                        format!("место {who} — к станции {to:?}"),
+                        |world| {
+                            as_cat(world, who, |world| world.hero.teleport(to));
+                        },
+                    );
+                }
+            }
             _ => {
                 let to = self.dice.pick(&Biome::ALL);
                 self.both(
@@ -853,6 +947,12 @@ impl Monkey {
             stock(&mut self.host),
             "вещи до записи и после"
         );
+        let story = |world: &GameWorld| {
+            let mission = world.mission.as_ref()?;
+            let party = mission.party.len();
+            Some((mission.found.clone(), mission.cargo, party, mission.braked))
+        };
+        assert_eq!(story(&world), story(&self.host), "глава до записи и после");
         (world.purse, world.sower) = (self.host.purse.clone(), self.host.sower.clone());
         world.come_back(away, false);
         let bytes = world.snapshot();

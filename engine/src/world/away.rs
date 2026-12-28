@@ -75,7 +75,7 @@ impl GameWorld {
     pub fn come_back(&mut self, away: f64, flew: bool) -> Option<Homecoming> {
         // Рейс туда и обратно короче десяти минут, а смена в другом краю проходит вся.
         let least = if flew { DAY_LENGTH } else { AWAY_MIN };
-        if self.is_workshop() || away < least {
+        if self.is_workshop() || self.is_story() || away < least {
             return None;
         }
         let clock = self.clock;

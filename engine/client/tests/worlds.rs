@@ -54,9 +54,10 @@ fn continue_enters_the_newest_world_that_can_be_opened() {
     write(&dir.join("worlds"), "older.mgw", &encode(&older.data), 5);
 
     let mut app = App::open(&dir).unwrap().with_saves(saves).at_menu();
-    // «Продолжить» идёт за «Играть» и миром дня.
-    press(&mut app, Action::Down);
-    press(&mut app, Action::Down);
+    // «Продолжить» идёт за «Играть», миром дня и свободной игрой.
+    for _ in 0..3 {
+        press(&mut app, Action::Down);
+    }
     press(&mut app, Action::Enter);
     let state = app.summary();
     assert!(state.starts_with(&format!("world={seed} ")), "{state}");
@@ -407,7 +408,13 @@ fn world_from_a_friend_becomes_own() {
             .count(),
         4
     );
-    assert_eq!(expected.len(), 6, "четыре мира, кошелёк и его блокировка");
+    assert!(dir.join("worlds/history").is_dir());
+    assert!(dir.join("worlds/worlds.lock").is_file());
+    assert_eq!(
+        expected.len(),
+        8,
+        "четыре мира, история, кошелёк и две блокировки"
+    );
     press(&mut app, Action::Right);
     press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);

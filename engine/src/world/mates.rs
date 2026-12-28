@@ -24,6 +24,7 @@ use super::{
     Purse, Reply, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
 };
 use crate::{
+    campaign::Chapter,
     clockwork::tasks::Solved,
     drops::{Event, Taker},
     godot::Variant,
@@ -83,10 +84,12 @@ macro_rules! own {
             critters: _,
             rainbow: _,
             cards: _,
+            schemes: _,
             city: _,
             chronicle: _,
             fireworks: _,
             voyage: _,
+            mission: _,
             diary: _,
             home: _,
             secret: _,
@@ -95,6 +98,8 @@ macro_rules! own {
             favors: _,
             lock_quest: _,
             cheered: _,
+            knock: _,
+            is_idle: _,
             citizens: _,
             beams: _,
             doors: _,
@@ -180,6 +185,7 @@ own! {
     purse: Purse,
     book: Lands,
     album: Lands,
+    laurels: [u8; Chapter::ALL.len()],
     sower: Sower,
     statue_look: Option<u16>,
     chopping: Option<(usize, f64)>,
@@ -220,6 +226,7 @@ pub struct Guest {
     pub purse: Purse,
     pub book: Lands,
     pub album: Lands,
+    pub laurels: [u8; Chapter::ALL.len()],
     pub sower: Sower,
     /// Окрас для памятника.
     pub look: Option<u16>,
@@ -234,6 +241,7 @@ impl Guest {
             purse: Purse::default(),
             book: Lands::default(),
             album: Lands::default(),
+            laurels: Default::default(),
             sower: Sower::default(),
             look: None,
         }
@@ -248,6 +256,7 @@ impl Mate {
             purse,
             book,
             album,
+            laurels,
             sower,
             look,
         } = guest;
@@ -288,6 +297,7 @@ impl Mate {
             purse,
             book,
             album,
+            laurels,
             sower,
             statue_look: look,
             chopping: None,
@@ -498,6 +508,14 @@ impl GameWorld {
             awake.push(0);
         }
         awake
+    }
+
+    pub(super) fn bag_of(&self, who: usize) -> &Inventory {
+        if who == self.seated() {
+            &self.bag
+        } else {
+            &self.mates[who].bag
+        }
     }
 
     /// В какой он комнате. `None` — на улице.

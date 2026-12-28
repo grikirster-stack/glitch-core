@@ -222,8 +222,10 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, Большого Мура, червя, гондолы, проката и комнаты свои подсказки.
-        Deed::Pick
+        // У растения, мячика, жителя, Большого Мура, червя, гондолы, проката, комнаты и станции главы свои
+        // подсказки.
+        Deed::Operate(_)
+        | Deed::Pick
         | Deed::Ball
         | Deed::Giant
         | Deed::Neighbour
@@ -404,7 +406,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Statue(i, outcome) => world.statue_words(i, outcome),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
-        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour => String::new(),
+        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour | Reply::Station(_) => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

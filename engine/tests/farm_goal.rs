@@ -310,6 +310,81 @@ fn a_stall_moves_to_its_crops() {
     assert_eq!(told(&mut world), CARGO);
 }
 
+/// Корзина с работником и сундук, где лежит столько вишни, а прилавок котик носит в рюкзаке. Возвращает номер
+/// сундука.
+fn harvest(world: &mut GameWorld, cherries: u32) -> usize {
+    build(world, Machine::Basket, HOME + 40);
+    build(world, Machine::Pail, HOME + 38);
+    let store = build(world, Machine::Chest, HOME + 43);
+    world.hire(floor(HOME + 40)).0.unwrap();
+    give(world, Item::STALL, 1);
+    bear(world, store, cherries);
+    store
+}
+
+fn bear(world: &mut GameWorld, store: usize, cherries: u32) {
+    let chest = world.buildings[store].chest.as_mut().unwrap();
+    chest.slots[0] = Stack::new(Item::CHERRY, cherries);
+}
+
+/// Урожай копится, а прилавок лежит в рюкзаке: карточка раз в день зовёт поставить его у ящика.
+#[test]
+fn a_carried_stall_is_called_to_the_crops() {
+    let mut world = yard();
+    let store = harvest(&mut world, 50);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    assert_eq!(told(&mut world), CARGO, "урожая пока мало");
+
+    bear(&mut world, store, 80);
+    assert_eq!(told(&mut world), CARGO);
+    idle(&mut world, 61.0);
+    let call = "Прилавок лежит в рюкзаке: Поставь прилавок у урожая 0/1";
+    assert_eq!(told(&mut world), call);
+    let put = card(&mut world);
+    assert_eq!(put.at, Some(floor(HOME + 43)));
+    let words = "Не дальше 6 клеток от ящика — и покупатели спросят плоды";
+    assert_eq!(put.detail, words);
+
+    // Минута прошла — до завтра карточка о другом.
+    for _ in 0..2 {
+        idle(&mut world, 61.0);
+        assert_eq!(told(&mut world), CARGO);
+    }
+    world.clock.day += 1;
+    give(&mut world, Item::LOG, 1); // Груз идёт: иначе карточка сменила бы его сама.
+    card(&mut world);
+    idle(&mut world, 61.0);
+    assert_eq!(told(&mut world), call);
+    build(&mut world, Machine::Stall, HOME + 45);
+    assert_eq!(told(&mut world), CARGO.replace("0/30", "1/30"));
+}
+
+/// И в очереди построек прилавку место у ящика с урожаем, а не у метки базы.
+#[test]
+fn a_carried_stall_waits_its_turn_by_the_crops() {
+    let offer = |cherries| {
+        let mut world = yard();
+        world.land.terminals.clear();
+        build(&mut world, Machine::Rod, HOME + 10);
+        harvest(&mut world, cherries);
+        // Раз в день о нём уже позвали: дальше прилавок ждёт своей очереди.
+        for wait in [61.0, 61.0, STUCK] {
+            card(&mut world);
+            idle(&mut world, wait);
+        }
+        let Cell { x, y } = world.base_mark();
+        let put = card(&mut world);
+        (format!("{}: {}", put.title, put.text), put.at, center((x, y)))
+    };
+    let (text, at, base) = offer(50);
+    assert_eq!(text, "Хозяйство: Поставь прилавок у базы");
+    assert_eq!(at, Some(base));
+    let (text, at, _) = offer(80);
+    assert_eq!(text, "Хозяйство: Поставь прилавок у урожая");
+    assert_eq!(at, Some(floor(HOME + 43)));
+}
+
 #[test]
 fn the_first_worker_is_met_at_a_free_place() {
     let mut world = yard();

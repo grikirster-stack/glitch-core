@@ -83,6 +83,7 @@ impl Scene {
         }
         let mut rows = vec![ghost.title.clone()];
         if who != self.world.seated() {
+            rows[0] = self.shown_words(&ghost.title, ghost.cells.len());
             // Ставить в него можно всем, но строит его друг.
             let nick = match self.world.nick_of(who) {
                 "" => "Котик",

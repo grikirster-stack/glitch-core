@@ -13,7 +13,7 @@ const CAMP_NAMES: [&str; CAMP] = ["Старый лагерь", "Поляна п�
 /// Кусочков в письме и писем: по одному на каждый край за Мурградом.
 pub const PARTS: u8 = 3;
 pub const LETTERS: u8 = pages::LETTERS.len() as u8;
-const CHAPTERS: u8 = pages::CHAPTERS.len() as u8;
+pub const CHAPTERS: u8 = pages::CHAPTERS.len() as u8;
 /// За этим знаком в записке из файла стоят числа, из которых её собрали: игра на Godot по ним
 /// переводит её на другой язык.
 const SOURCE: char = '\u{6}';

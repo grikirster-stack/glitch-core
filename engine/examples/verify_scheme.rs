@@ -5,13 +5,11 @@
 mod play;
 
 use mur_glitch_core::{
-    beams::Device,
-    catalog::{Catalog, Item, Machine},
-    clockwork::Tape,
+    catalog::{Catalog, Item},
     godot::Variant,
     legacy_save::LegacySave,
     math::Vec2,
-    scheme::{pack_neuron, Pose, Scheme, PAGES},
+    scheme::{Draft, Pose, Scheme, PAGES},
     skills::Skills,
     terrain::Biome,
     world::{Command, GameWorld, Input, Outcome, Player, Work},
@@ -122,7 +120,7 @@ fn check_workshop(case: &Variant) -> usize {
         let title = PAGES[*page as usize].title;
         world.hero.position = Vec2 { x: *x, y: *y };
         world.hero.facing = *facing as i32;
-        let command = Command::StartGhost(*page as usize);
+        let command = Command::StartGhost(Draft::Page(*page as usize));
         let Outcome::Told(mut told) = world.fulfil(command) else {
             panic!("тетрадь ответила не строками");
         };
@@ -161,30 +159,9 @@ fn check_workshop(case: &Variant) -> usize {
 /// Положение и режим постройки, как их пишет в схему `GhostPlan`, и уголь. Кусочек, который огонёк зажёг на первом
 /// же шаге, тоже в счёт.
 fn look(world: &GameWorld, i: usize) -> [i64; 3] {
-    let (building, placed) = (&world.buildings[i], &world.beams.placed()[i]);
-    let dir = if building.turns() {
-        placed.dir.into()
-    } else {
-        -1
-    };
-    let starter = |tape: &Tape| (0..4).find(|&n| Tape::starter(n).as_ref() == Some(tape));
-    let mode = match placed.device {
-        _ if building.kind == Machine::Clockwork => {
-            let console = world.console(i).unwrap();
-            starter(&console.tape).unwrap_or(-1)
-        }
-        Device::Shutter { yes, .. } => yes.into(),
-        Device::Ember { color, .. } => color.into(),
-        Device::Glass { filter, .. } => filter.into(),
-        Device::Mirror { split: true } => 1,
-        Device::Neuron {
-            weights, threshold, ..
-        } => pack_neuron(weights, threshold),
-        _ => -1,
-    };
-    let coal = match &building.work {
+    let coal = match &world.buildings[i].work {
         Work::Ember(ember) => (ember.coal + i32::from(ember.left > 0.0)).into(),
         _ => -1,
     };
-    [dir, mode, coal]
+    [world.dir_of(i), world.mode_of(i), coal]
 }
