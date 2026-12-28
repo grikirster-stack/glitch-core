@@ -24,12 +24,18 @@ use std::{
     net::{Ipv4Addr, SocketAddr},
 };
 
-/// Столько шагов тишины — и друг отпускает кнопки, а потом выходит из игры.
+/// Столько шагов тишины — и друг отпускает кнопки, а потом выходит из игры. Кто постучался и молчит, того ждём
+/// меньше.
 const HUSH: u32 = SECOND;
 const LOST: u32 = 10 * SECOND;
+const SHY: u32 = 5 * SECOND;
+/// Столько стоят в дверях разом. Остальные постучатся ещё.
+const DOORSTEP: usize = 32;
 /// Пакетов за шаг и дел одного друга за ход. Остальные подождут следующего.
 const POST: usize = 256;
 const DEEDS: usize = 16;
+/// Больше стольких дел в очереди не бывает у честной игры.
+const QUEUE: usize = 1024;
 /// Длиннее этого друг ничего не присылает. Самое длинное — расписки из его кошелька.
 const LONGEST: usize = 1 << 18;
 /// Ник не длиннее (`Net.NICK_MAX`).
@@ -120,7 +126,7 @@ impl Friend {
                     self.heard = Press::read_after(self.heard, changed, &mut body)?;
                     self.waiting.push_back(self.heard);
                 }
-                kind::DEED => self.deeds.push_back(read(&body)?),
+                kind::DEED if self.deeds.len() < QUEUE => self.deeds.push_back(read(&body)?),
                 kind::DIGEST => {
                     let (turn, digest) = read::<(u64, u64)>(&body)?;
                     news.is_astray |= checks.iter().any(|&(at, own)| at == turn && own != digest);
@@ -142,13 +148,17 @@ struct Heard {
 pub struct Host {
     post: Post,
     about: About,
+    /// Мир на сервере: пускает всех, а хозяина в нём нет.
+    is_public: bool,
+    /// Сколько котиков помещается.
+    room: usize,
     /// С этим ключом пускаем и чужих. У каждого открытого мира он свой.
     key: u32,
     misses: u32,
     /// Дверь в интернет открыта на этом роутере.
     router: Option<Ipv4Addr>,
     friends: Vec<Friend>,
-    /// Номера профилей по местам. Хозяин мира на нулевом.
+    /// Номера профилей по местам. Хозяин мира на нулевом, а на сервере все места у гостей.
     seats: Vec<i64>,
     crossings: Vec<Crossing>,
     past: Past,
@@ -177,6 +187,8 @@ impl Host {
                 players: 1,
                 seats: SEATS as u8,
             },
+            is_public: false,
+            room: SEATS,
             key: invite::key(lot()),
             misses: 0,
             router: None,
@@ -192,6 +204,36 @@ impl Host {
         }
     }
 
+    /// Мир на сервере: `room` мест, пускаем всех. Сам мир перед этим открывают гостям:
+    /// `GameWorld::open_to_guests`.
+    pub fn serve(wire: Box<dyn Wire>, title: &str, room: usize) -> Self {
+        let mut host = Self::new(wire, title, "");
+        host.about.host.clear();
+        host.is_public = true;
+        host.room = room.clamp(1, Past::SEATS);
+        (host.about.players, host.about.seats) = (0, host.room as u8);
+        host.seats.clear();
+        host.past = Past::default();
+        host
+    }
+
+    /// На сервере никого, и никто не входит: мир стоит, а ходов нет.
+    pub fn is_asleep(&self) -> bool {
+        self.is_public && self.seats.is_empty() && self.crossings.is_empty()
+    }
+
+    /// Ники тех, кто играет в гостях.
+    pub fn guests(&self) -> impl Iterator<Item = &str> {
+        let friends = self.friends.iter();
+        let seated = friends.filter(|friend| friend.stage != Stage::Knocking);
+        seated.map(|friend| friend.nick.as_str())
+    }
+
+    /// Больше никого не впускать: сервер вот-вот выключат.
+    pub fn lock(&mut self) {
+        self.room = 0;
+    }
+
     /// Позвать через эту дверь друга из другого дома.
     pub fn invite(&mut self, gate: Gate) -> Invite {
         self.router = Some(gate.router);
@@ -202,9 +244,9 @@ impl Host {
         }
     }
 
-    /// Дома пускаем без ключа. А за адресом роутера может стоять весь интернет.
+    /// Дома пускаем без ключа. А за адресом роутера может стоять весь интернет. На сервер можно всем.
     fn trusts(&self, from: SocketAddr) -> bool {
-        is_home(from.ip()) && self.router.is_none_or(|router| from.ip() != router)
+        self.is_public || is_home(from.ip()) && self.router.is_none_or(|router| from.ip() != router)
     }
 
     /// Подошёл ли ключ чужого.
@@ -221,16 +263,25 @@ impl Host {
         }
         self.listen();
         self.hear();
-        let lost = |friend: &Friend| friend.silence > LOST;
+        let lost = |friend: &Friend| match friend.stage {
+            Stage::Knocking => friend.silence > SHY,
+            _ => friend.silence > LOST,
+        };
         for i in (0..self.friends.len()).rev() {
             self.friends[i].silence += 1;
             if lost(&self.friends[i]) {
                 self.dismiss(i);
             }
         }
-        self.gather(input, deeds, unix);
+        if !self.is_asleep() {
+            self.gather(input, deeds, unix);
+        }
         for friend in &mut self.friends {
             let (at, session) = (friend.at, friend.session);
+            // Пока друг не представился, на пакет отвечаем пакетом: адрес мог быть и чужой.
+            if friend.stage == Stage::Knocking && friend.silence > 1 {
+                continue;
+            }
             friend.pipe.step(|ack, from, bytes| {
                 let packet = Packet::Data {
                     session,
@@ -269,20 +320,37 @@ impl Host {
                     session,
                     build,
                     key,
-                } if known(session).is_none() => {
-                    if !is_trusted && !self.fits(key) {
+                } => {
+                    let friend = known(session).map(|i| &self.friends[i]);
+                    let is_new = friend.is_none();
+                    if friend.is_some_and(|friend| friend.stage != Stage::Knocking)
+                        || is_new && !is_trusted && !self.fits(key)
+                    {
                         continue;
                     }
-                    let seated = self.friends.len() + 1;
-                    let why = match () {
-                        () if build != BUILD => Refusal::Build,
-                        () if seated >= SEATS => Refusal::Full,
-                        () => {
-                            self.friends.push(Friend::new(session, from));
-                            continue;
-                        }
+                    let is_shy = |friend: &&Friend| friend.stage == Stage::Knocking;
+                    let shy = self.friends.iter().filter(is_shy).count();
+                    let answer = match () {
+                        () if build != BUILD => Err(Refusal::Build),
+                        () if is_new && self.seated() >= self.room => Err(Refusal::Full),
+                        () if is_new && shy >= DOORSTEP => continue,
+                        () => Ok(()),
                     };
-                    self.post.send(from, &Packet::No { session, why });
+                    if let Err(why) = answer {
+                        self.post.send(from, &Packet::No { session, why });
+                        continue;
+                    }
+                    if is_new {
+                        self.friends.push(Friend::new(session, from));
+                    }
+                    // «Слышу, заходи». Если этот пакет потеряется, он постучится ещё раз.
+                    let heard = Packet::Data {
+                        session,
+                        ack: 0,
+                        from: 0,
+                        bytes: &[],
+                    };
+                    self.post.send(from, &heard);
                 }
                 Packet::Data {
                     session,
@@ -312,7 +380,15 @@ impl Host {
         }
     }
 
+    /// Сколько мест занято, вместе с хозяином.
+    fn seated(&self) -> usize {
+        let friends = self.friends.iter();
+        let friends = friends.filter(|friend| friend.stage != Stage::Knocking);
+        friends.count() + usize::from(!self.is_public)
+    }
+
     fn hear(&mut self) {
+        let mut hellos = Vec::new();
         for i in (0..self.friends.len()).rev() {
             let friend = &mut self.friends[i];
             let Some(news) = friend.hear(&self.checks) else {
@@ -323,7 +399,12 @@ impl Host {
                 self.astray.push(friend.session);
                 self.repairs += 1;
             }
-            if let Some(guest) = news.hello {
+            hellos.extend(news.hello.map(|guest| (friend.session, guest)));
+        }
+        // Место достаётся тому, кто постучался раньше.
+        for (session, guest) in hellos.into_iter().rev() {
+            let mut friends = self.friends.iter();
+            if let Some(i) = friends.position(|friend| friend.session == session) {
                 self.welcome(i, guest);
             }
         }
@@ -342,6 +423,8 @@ impl Host {
             Some(_) => Refusal::Same,
             // Нулевой номер у хозяина мира.
             None if uid == 0 => Refusal::Gone,
+            // Пока он представлялся, место занял другой.
+            None if self.seated() >= self.room => Refusal::Full,
             None => {
                 let own = [self.about.host.as_str()].into_iter();
                 let friends = self.friends.iter().map(|friend| friend.nick.as_str());
@@ -361,17 +444,24 @@ impl Host {
     /// Друг вышел или пропал.
     fn dismiss(&mut self, i: usize) {
         let uid = self.friends.remove(i).uid;
-        if let Some(seat) = self.seats.iter().skip(1).position(|&seat| seat == uid) {
-            self.seats.remove(seat + 1);
+        let mut seats = self.seats.iter();
+        // Номера ещё нет — значит, он только стоял в дверях.
+        if let Some(seat) = seats.position(|&seat| uid != 0 && seat == uid) {
+            self.seats.remove(seat);
             self.crossings.push(Crossing::Part(uid));
         }
     }
 
     /// Собрать ход из того, что прислали к этому шагу.
     fn gather(&mut self, input: Input, deeds: Vec<Command>, unix: i64) {
-        let (mut inputs, mut eaten) = (vec![input], vec![0]);
+        let (mut inputs, mut eaten) = (Vec::new(), Vec::new());
         let mut deeds: Vec<_> = deeds.into_iter().map(|deed| (0, deed)).collect();
-        for (seat, &uid) in self.seats.iter().enumerate().skip(1) {
+        for (seat, &uid) in self.seats.iter().enumerate() {
+            if uid == 0 {
+                inputs.push(input);
+                eaten.push(0);
+                continue;
+            }
             let mut friends = self.friends.iter_mut();
             let friend = friends.find(|friend| friend.uid == uid);
             let friend = friend.expect("место занимает только тот, с кем есть связь");
@@ -402,12 +492,17 @@ impl Host {
         self.ready.take().map(Next::Turn)
     }
 
-    /// Ход сыгран. Кто с ним вошёл или разошёлся с остальными, получит этот мир.
-    pub fn played(&mut self, world: &mut GameWorld) {
-        self.turn += 1;
+    /// Что рассказать о мире тем, кто его ищет.
+    pub fn describe(&mut self, world: &GameWorld) {
         self.about.biome = world.land.biome;
         self.about.day = world.clock.day;
         self.about.players = self.seats.len() as u8;
+    }
+
+    /// Ход сыгран. Кто с ним вошёл или разошёлся с остальными, получит этот мир.
+    pub fn played(&mut self, world: &mut GameWorld) {
+        self.turn += 1;
+        self.describe(world);
         let astray = take(&mut self.astray);
         let wants = |friend: &&mut Friend| {
             friend.stage == Stage::Entering || astray.contains(&friend.session)

@@ -3,7 +3,7 @@
 //! книги он приносит с собой.
 
 use super::{
-    mates::{Guest, Mate},
+    mates::{Guest, Mate, Warden},
     talk::Talk,
     GameWorld,
 };
@@ -37,6 +37,14 @@ impl GameWorld {
         }
     }
 
+    /// Отдать мир серверу: хозяина в нём нет, все приходят в гости. Котик из файла мира — теперь сторож.
+    pub fn open_to_guests(&mut self, chat: Mode) {
+        self.open_to_friends(chat);
+        if !self.is_served() {
+            self.warden = Warden::Alone;
+        }
+    }
+
     /// Больше никого не ждём: кто ещё играл, уходит.
     pub fn close_to_friends(&mut self) {
         for who in (1..self.players()).rev() {
@@ -60,6 +68,9 @@ impl GameWorld {
         let mut mate = Mate::new(guest, self.spawn);
         mate.ear = self.ear.of_guest();
         self.mates.push(mate);
+        if matches!(self.warden, Warden::Alone) {
+            self.relieve_warden();
+        }
         let who = self.mates.len() - 1;
         self.as_cat(who, |world| world.step_in(known));
         who
@@ -101,7 +112,8 @@ impl GameWorld {
 
     /// Друг вышел. Его постройки стоят как стояли, а котик ждёт здесь со всеми вещами.
     pub fn part(&mut self, uid: i64) {
-        let Some(who) = self.seat_of(uid).filter(|&who| who > 0) else {
+        // Хозяин мира и сторож сервера не выходят.
+        let Some(who) = self.seat_of(uid).filter(|_| uid != 0) else {
             return;
         };
         let entry = self.as_cat(who, |world| {
@@ -114,7 +126,16 @@ impl GameWorld {
         // Новости этого шага называют котиков по местам, а места сдвинутся.
         self.forget_news();
         self.drops.events.clear();
-        self.mates.remove(who);
+        let is_last = self.players() == 1;
+        self.warden = match core::mem::take(&mut self.warden) {
+            // Вышел последний гость — сторож снова на месте.
+            Warden::Aside(warden) if is_last => {
+                self.mates.push(*warden);
+                Warden::Alone
+            }
+            warden => warden,
+        };
+        self.vacate(who);
         if let Some(entry) = entry {
             let mut players = rows(self.rest.get(PLAYERS)).to_vec();
             players.push((uid.into(), entry));
@@ -152,7 +173,8 @@ impl GameWorld {
     /// Все, кроме хозяина: кто играет сейчас и кто ждёт с прошлого раза. `None` — друзей тут не было.
     pub(super) fn save_players(&self) -> Option<Variant> {
         let mut players = rows(self.rest.get(PLAYERS)).to_vec();
-        for who in 1..self.players() {
+        let guests = (0..self.players()).filter(|&who| self.uid_of(who) != 0);
+        for who in guests {
             players.push((self.uid_of(who).into(), self.save_guest(who)));
         }
         (!players.is_empty()).then(|| Variant::Dictionary(Dictionary(players)))
