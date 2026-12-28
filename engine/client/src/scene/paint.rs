@@ -617,9 +617,9 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         self.draw_wilds(&mut sketch, frame);
-        done(&sketch, Material::Lit);
+        done(&sketch, Material::Plain);
         self.draw_wild_spots(&mut sketch, frame);
-        done(&sketch, Material::Glowing);
+        done(&sketch, Material::Lit);
         let plumed = self.plumed();
         if !plumed.is_empty() {
             done(&sketch, Material::Plain);
@@ -667,6 +667,7 @@ impl Scene {
         self.draw_balls(&mut sketch, frame);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        self.draw_dents(&mut sketch, &tags);
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         self.draw_squirrel_marks(&mut shine, frame);
@@ -743,7 +744,7 @@ impl Scene {
             }
         }
         self.flashes = flashes;
-        (self.sketch, self.seams, self.tags) = (sketch, seams, tags);
+        (self.sketch, self.seams, self.tags) = (sketch, seams, tags.placed);
         (self.behind, self.shine) = (behind, shine);
         self.stones = stones;
     }

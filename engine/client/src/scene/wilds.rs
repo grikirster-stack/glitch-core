@@ -84,7 +84,10 @@ impl Scene {
 mod tests {
     use super::*;
     use crate::{
-        scene::crew::tests::{at, look, yard},
+        scene::{
+            crew::tests::{at, look, material_of, yard},
+            light::Material,
+        },
         screen::Device,
         Action,
     };
@@ -183,6 +186,19 @@ mod tests {
         sketch.clear();
         scene.draw_wilds(&mut sketch, frame);
         assert_eq!(with_heart - sketch.list.len(), 6);
+    }
+
+    #[test]
+    fn night_dims_the_worm_but_not_his_spots() {
+        let mut scene = meet(100.);
+        scene.settle();
+        let material = |draw: fn(&Scene, &mut Canvas, Rect)| {
+            let mut sketch = Canvas::default();
+            draw(&scene, &mut sketch, scene.frame());
+            material_of(&scene, &sketch.list)
+        };
+        assert!(material(Scene::draw_wilds) == Material::Plain);
+        assert!(material(Scene::draw_wild_spots) == Material::Lit);
     }
 
     #[test]

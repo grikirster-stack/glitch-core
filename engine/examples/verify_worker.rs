@@ -244,11 +244,13 @@ fn main() {
         let drawn = recording.check(&canvas, (view, light));
         signs += usize::from(drawn > 0);
         canvas.clear();
+        world.buildings[i].broken = view % 9 == 4;
         let mut ladder = Ladder::new(world);
         if let Some((plate, _)) = ladder.plate(i) {
             plate.draw(&mut canvas, album.icon(plate.item), lift);
             plates += 1;
         }
+        world.buildings[i].broken = false;
         recording.check(&canvas, (view, kind, goods, lift));
         workplace(&mut world.buildings[i].work).worker = hired;
         for (x, y) in ice.into_iter().chain([(feet_x, feet_y)]) {

@@ -313,10 +313,10 @@ func _process(delta: float) -> void:
 	_plate_t -= delta
 	if _plate_t <= 0.0:
 		_plate_t = PLATES_EVERY
-		if not plate_rect().has_area():
+		if not plate_now().has_area():
 			if _plate_shown:
 				refresh_plate()
-		elif MachinePlates.level(self) != _plate_drawn:
+		elif MachinePlates.level(self) != _plate_drawn or raid_stopped != _plate_mends:
 			refresh_plate()
 	if seat_left > 0.0:
 		seat_left = maxf(0.0, seat_left - delta)
@@ -420,6 +420,8 @@ var _plate_drawn: int = 0
 var _plate_t: float = 0.0
 ## Табличка нарисована и стоит в учёте имён работников (Workers.label_fixed).
 var _plate_shown: bool = false
+## Нарисовано облачко «почини», а не своя табличка.
+var _plate_mends: bool = false
 var _plate_layer: Node2D = null
 
 
@@ -429,6 +431,42 @@ var _plate_layer: Node2D = null
 ## что на табличке написано.
 func plate_rect() -> Rect2:
 	return Rect2()
+
+
+## Облачко над помятой налётом постройкой: камень и молоток — «почини камнем», видно издали и без
+## слов. На экране она выглядела целой, и в игре ребёнка лагерный сундук простоял помятым двадцать
+## три дня (декабрь 2026).
+const MEND_PLATE: Rect2 = Rect2(-11.0, -30.0, 22.0, 18.0)
+const C_MEND_OUT: Color = Color("#2A1E24")
+const C_MEND: Color = Color("#F4EAD8")
+## Из чего оно сложено, по порядку: [x, y, ширина, высота, цвет] от левого верхнего угла рамки.
+const MEND_ART: Array = [
+	[2, 0, 18, 18, C_MEND_OUT], [0, 2, 22, 14, C_MEND_OUT], [1, 1, 20, 16, C_MEND_OUT],
+	[2, 1, 18, 16, C_MEND], [1, 2, 20, 14, C_MEND],
+	[9, 18, 4, 1, C_MEND_OUT], [9, 17, 4, 1, C_MEND], [10, 18, 2, 1, C_MEND],
+	[2, 5, 11, 11, C_MEND_OUT], [12, 3, 8, 5, C_MEND_OUT], [14, 7, 4, 8, C_MEND_OUT],
+	[13, 4, 6, 3, Color("#787C8C")], [13, 4, 6, 1, Color("#B0B6C6")], [15, 7, 2, 7, Color("#966038")],
+]
+
+
+## Что висит над постройкой сейчас: у помятой — облачко вместо своей таблички.
+func plate_now() -> Rect2:
+	return MEND_PLATE if raid_stopped and not has_meta("icon") else plate_rect()
+
+
+## На сколько px облачко выше клетки (0 — его нет): клавиша «E» рисуется над ним (HUD).
+func mend_lift() -> float:
+	return MachinePlates.lift(self) - MEND_PLATE.position.y + BODY.position.y if raid_stopped else 0.0
+
+
+## Ножка тянется до самой постройки: поднятое лесенкой, облачко не станет чужим.
+static func draw_mend(ci: CanvasItem, lift: float) -> void:
+	var at: Vector2 = MEND_PLATE.position - Vector2(0.0, lift)
+	for a: Array in MEND_ART:
+		ci.draw_rect(Rect2(at.x + a[0], at.y + a[1], a[2], a[3]), a[4])
+	ci.draw_rect(Rect2(-1.0, at.y + 19.0, 2.0, BODY.position.y - at.y - 19.0), C_MEND_OUT)
+	ci.draw_texture_rect_region(DB.item_texture(IDs.I.STONE), Rect2(at.x + 3.0, at.y + 6.0, 9.0, 9.0),
+			Rect2(3.0, 3.0, 9.0, 9.0))
 
 
 ## Нарисовать табличку на ci (слой таблички): r — её рамка на своём месте (plate_rect), lift —
@@ -441,7 +479,7 @@ func draw_plate(_ci: CanvasItem, _r: Rect2, _lift: float) -> void:
 ## табличкой; слой заводится, когда табличка появилась впервые.
 func refresh_plate() -> void:
 	if _plate_layer == null:
-		if not plate_rect().has_area():
+		if not plate_now().has_area():
 			return
 		_plate_layer = Node2D.new()
 		_plate_layer.name = "Plate"
@@ -454,11 +492,12 @@ func refresh_plate() -> void:
 ## На сколько px поднять табличку в этом рисунке (MachinePlates.lift).
 func plate_lift() -> float:
 	_plate_drawn = MachinePlates.level(self)
-	return MachinePlates.step(plate_rect()) * float(_plate_drawn)
+	return MachinePlates.step(plate_now()) * float(_plate_drawn)
 
 
 func _draw_plate_layer() -> void:
-	var r: Rect2 = plate_rect()
+	var r: Rect2 = plate_now()
+	_plate_mends = raid_stopped
 	if not r.has_area() or has_meta("icon"):
 		if _plate_shown:
 			_plate_shown = false
@@ -468,6 +507,12 @@ func _draw_plate_layer() -> void:
 	# Имена работников обходят табличку сверху: она стоит, а они ходят.
 	_plate_shown = true
 	Workers.label_fixed(get_instance_id(), Rect2(r.position + global_position - Vector2(0.0, lift), r.size))
+	# Облачко — подсказка, а не часть мира: ночью не темнеет, как рамка «E» (Emission).
+	var emission: Node = get_tree().get_first_node_in_group("emission") if raid_stopped else null
+	_plate_layer.material = emission.get("glow_material") if emission != null else null
+	if raid_stopped:
+		draw_mend(_plate_layer, lift)
+		return
 	_plate_layer.draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
 	draw_plate(_plate_layer, r, lift)
 
