@@ -511,6 +511,17 @@ impl GameWorld {
         self.change_turn(turn);
     }
 
+    /// Личные песни всех котиков, без передачи хода и перестановки рюкзаков.
+    pub(super) fn singers_mut(&mut self) -> impl Iterator<Item = &mut Singer> {
+        let own = self.seated();
+        let others = self
+            .mates
+            .iter_mut()
+            .enumerate()
+            .filter_map(move |(who, mate)| (who != own).then_some(&mut mate.singer));
+        core::iter::once(&mut self.singer).chain(others)
+    }
+
     /// Сказать всем.
     pub(super) fn tell_all(&mut self, words: &str) {
         self.said.push(words.into());

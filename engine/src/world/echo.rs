@@ -180,6 +180,15 @@ impl Singer {
         self.chant = Chant::new(notes, shape, source, replies);
     }
 
+    /// Сколько имён уже было в последний визит Гостя.
+    pub fn last_dream(&self) -> i64 {
+        self.dream
+    }
+
+    fn awaits_star(&self) -> bool {
+        self.is_due || self.fall > 0.0
+    }
+
     /// Насколько сейчас звучит ответ рощи и чья это песенка.
     pub fn echo(&self) -> (Shape, f64) {
         (self.chant.shape, self.chant.echo)
@@ -235,12 +244,14 @@ impl GameWorld {
         // Быстрый садовник заката не ждёт, а в старом мире цветок уже был.
         self.echo.song.awake |= self.blooms > 0;
         let is_dark = self.clock.is_dusk() || self.clock.is_night();
-        self.each_cat(|world| world.singer.is_due &= is_dark);
         let song = &self.echo.song;
         let is_evening = !song.fallen && self.clock.day >= 2 && self.clock.is_dusk();
         let is_open = song.awake || is_evening;
         let mut is_busy = is_open;
-        self.each_cat(|world| is_busy |= world.awaits_star());
+        for singer in self.singers_mut() {
+            singer.is_due &= is_dark;
+            is_busy |= singer.awaits_star();
+        }
         if !is_busy {
             return;
         }
@@ -253,14 +264,10 @@ impl GameWorld {
             self.judge_song();
         }
         self.each_cat(|world| {
-            if is_open || world.awaits_star() {
+            if is_open || world.singer.awaits_star() {
                 world.attend_paw();
             }
         });
-    }
-
-    fn awaits_star(&self) -> bool {
-        self.singer.is_due || self.singer.fall > 0.0
     }
 
     /// Середина ближнего озера от указателя двора. Занял удочкой этот берег — лапа уходит на другой.
