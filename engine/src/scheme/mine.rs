@@ -29,9 +29,9 @@ fn numbered(base: &str, number: usize) -> String {
 
 /// Запомнить схему, которую котик собрал сам. Сверх нормы уходит самая старая. Ответ — номер новой.
 pub fn remember(mine: &mut Vec<Scheme>, scheme: Scheme) -> usize {
-    let is_taken = |title: &String| mine.iter().any(|other| other.title == *title);
-    let titles = (mine.len() + 1..).map(|number| numbered(tame::MINE, number));
-    let title = titles.skip_while(is_taken).next().unwrap_or_default();
+    let is_free = |title: &String| mine.iter().all(|other| other.title != *title);
+    let mut titles = (mine.len() + 1..).map(|number| numbered(tame::MINE, number));
+    let title = titles.find(is_free).unwrap_or_default();
     mine.push(Scheme { title, ..scheme });
     mine.drain(..mine.len().saturating_sub(MINE));
     mine.len() - 1

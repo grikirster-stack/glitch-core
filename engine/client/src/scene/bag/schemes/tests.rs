@@ -195,6 +195,56 @@ fn every_page_fits_every_screen() {
     }
 }
 
+/// Подписи блоков читаются: соседние не налезают друг на друга и не вылезают из чертежа.
+#[test]
+fn block_captions_do_not_run_into_each_other() {
+    let row = |tag: &str, x| mur_glitch_core::scheme::Part {
+        x,
+        y: 0,
+        tag: tag.into(),
+        ..PAGES[4].scheme().parts[0].clone()
+    };
+    let melody = [
+        "ДО",
+        "0,5 с",
+        "СОЛЬ",
+        "0,5 с",
+        "0,8 с",
+        "2,0 с",
+        "ЛЯ",
+        "осн. 10",
+    ];
+    let melody = Scheme {
+        parts: (0..).zip(melody).map(|(x, tag)| row(tag, x)).collect(),
+        beams: Vec::new(),
+        ..PAGES[4].scheme()
+    };
+    let mut wrong = Vec::new();
+    for (screen, device) in screens() {
+        let mut scene = open(screen, device);
+        scene.own_schemes = vec![melody.clone()];
+        for page in scene.scheme_pages() {
+            scene.show_scheme(page);
+            let Some(frame @ Area(left, _, across, down)) = sheet(&scene).plan else {
+                panic!("у страницы есть чертёж");
+            };
+            let scheme = &scene.schemes.as_ref().unwrap().scheme;
+            let tags = draw::Drawing::new(frame, scheme).tags(scheme);
+            for (i, &((x, y), tag)) in tags.iter().enumerate() {
+                let right = x + text::width(tag, 1);
+                let is_inside = x >= left && right <= left + across && y + 8 <= frame.1 + down;
+                let mut others = tags[..i].iter();
+                let is_apart = others
+                    .all(|&((u, v), other)| v != y || u + text::width(other, 1) <= x || right <= u);
+                if !is_inside || !is_apart {
+                    wrong.push(format!("{:?} «{}»: {tag}", screen.size, scheme.title));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn the_book_opens_where_it_was_closed_and_on_the_order_while_it_waits() {
     let mut scene = desk();

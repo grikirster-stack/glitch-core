@@ -197,21 +197,20 @@ impl Scene {
         let Area(x, y, wide, tall) = area;
         canvas.rect(x, y, wide, tall, PLAN);
         canvas.border(x, y, wide, tall, blend(PLAN, 0xffffff, 20));
-        // Пустые ряды над схемой не рисуем: блоки станут крупнее.
-        let top = scheme.parts.iter().map(|part| part.y).min().unwrap_or(0);
+        let drawing = Drawing::new(area, scheme);
+        let Drawing {
+            top, cell, icon, ..
+        } = drawing;
         let (columns, rows) = scheme.size();
-        let Drawing { corner, cell, icon } = Drawing::new(area, (columns, rows - top));
-        let at =
-            |(column, row): (i32, i32)| (corner.0 + column * cell, corner.1 + (row - top) * cell);
         for row in top..rows {
             for column in 0..columns {
-                let (u, v) = at((column, row));
+                let (u, v) = drawing.at((column, row));
                 canvas.border(u, v, cell, cell, blend(PLAN, 0xffffff, 10));
             }
         }
         for ray in &scheme.beams {
             let [from, to] = [ray.from, ray.to].map(|end| {
-                let (u, v) = at(end);
+                let (u, v) = drawing.at(end);
                 (u + cell / 2, v + cell / 2)
             });
             let color = pal::BEAM[usize::from(ray.color) & 7];
@@ -221,7 +220,7 @@ impl Scene {
         }
         let inset = (cell - icon) / 2;
         for part in &scheme.parts {
-            let (u, v) = at((part.x, part.y));
+            let (u, v) = drawing.at((part.x, part.y));
             let shown = unpack_screen(part.dir, part.mode);
             let shown = shown.filter(|_| part.item == Item::SCREEN && cell >= 16);
             if let Some((dots, color, _)) = shown {
@@ -236,25 +235,29 @@ impl Scene {
             canvas.rect(u - 1, v - 1, icon + 2, icon + 2, UNDER);
             self.draw_icon(canvas, part.item, (u, v), icon);
         }
-        // В мелких клетках подписи налезли бы друг на друга.
-        let is_roomy = |part: &&Part| cell >= SIZE + 2 && !part.tag.is_empty();
-        for part in scheme.parts.iter().filter(is_roomy) {
-            let (u, v) = at((part.x, part.y + 1));
-            let left = u + (cell - text::width(&part.tag, 1)) / 2;
-            canvas.outlined(left, v, &part.tag, STAR);
+        for ((u, v), tag) in drawing.tags(scheme) {
+            canvas.outlined(u, v, tag, STAR);
         }
     }
 }
 
 /// Чертёж в рамке: угол, сторона клетки и значка.
-struct Drawing {
+#[derive(Clone, Copy)]
+pub(super) struct Drawing {
+    frame: Area,
     corner: (i32, i32),
+    /// Первый непустой ряд: пустые над схемой не рисуем, и блоки крупнее.
+    top: i32,
     cell: i32,
     icon: i32,
 }
 
 impl Drawing {
-    fn new(Area(x, y, wide, tall): Area, (columns, rows): (i32, i32)) -> Self {
+    pub fn new(frame: Area, scheme: &Scheme) -> Self {
+        let Area(x, y, wide, tall) = frame;
+        let top = scheme.parts.iter().map(|part| part.y).min().unwrap_or(0);
+        let (columns, rows) = scheme.size();
+        let rows = rows - top;
         // Под нижним рядом остаётся место подписям.
         let room = ((wide - 8) / columns).min((tall - 4 - TAG) / rows);
         let zoom = ((room - PAD) / SIZE).clamp(1, BIGGEST);
@@ -262,12 +265,50 @@ impl Drawing {
         let icon = (SIZE * zoom).min(room - 2);
         let cell = room.min(icon + icon / 4 + PAD);
         let left = x + (wide - columns * cell) / 2;
-        let top = y + (tall - TAG - rows * cell) / 2 + 1;
+        let high = y + (tall - TAG - rows * cell) / 2 + 1;
         Self {
-            corner: (left, top),
+            frame,
+            corner: (left, high),
+            top,
             cell,
             icon,
         }
+    }
+
+    /// Угол этой клетки схемы.
+    fn at(&self, (column, row): (i32, i32)) -> (i32, i32) {
+        let (left, high) = self.corner;
+        (
+            left + column * self.cell,
+            high + (row - self.top) * self.cell,
+        )
+    }
+
+    /// Подписи под клетками. Длинная не налезает на соседнюю: встаёт строкой ниже, если под блоком пусто.
+    pub fn tags<'a>(&self, scheme: &'a Scheme) -> Vec<((i32, i32), &'a str)> {
+        // В мелких клетках им не поместиться.
+        if self.cell < SIZE + 2 {
+            return Vec::new();
+        }
+        let tagged = scheme.parts.iter().filter(|part| !part.tag.is_empty());
+        let mut tagged: Vec<&Part> = tagged.collect();
+        tagged.sort_by_key(|part| (part.y, part.x));
+        let low = self.frame.1 + self.frame.3;
+        let mut tags: Vec<((i32, i32), &str)> = Vec::new();
+        for part in tagged {
+            let under = (part.x, part.y + 1);
+            let (left, y) = self.at(under);
+            let x = left + (self.cell - text::width(&part.tag, 1)) / 2;
+            let is_free = |y: i32| {
+                let mut beside = tags.iter().filter(|((_, v), _)| *v == y);
+                beside.all(|((u, _), tag)| u + text::width(tag, 1) < x)
+            };
+            let is_open = !scheme.parts.iter().any(|other| (other.x, other.y) == under);
+            let has_room = is_open && y + 2 * TAG <= low;
+            let is_lower = !is_free(y) && has_room && is_free(y + TAG);
+            tags.push(((x, y + if is_lower { TAG } else { 0 }), &part.tag));
+        }
+        tags
     }
 }
 
