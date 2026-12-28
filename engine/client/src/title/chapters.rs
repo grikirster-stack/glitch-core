@@ -17,7 +17,7 @@ use mur_glitch_core::campaign::Chapter;
 
 const LEAD: &str = "Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу";
 /// Строка первой главы и шаг до следующей.
-const ROW: Rect = (60, 54, 520, 28);
+const ROW: Rect = (60, 58, 520, 28);
 const STEP: i32 = 32;
 const GO: Rect = (60, 312, 210, 34);
 const ANEW: Rect = (280, 312, 160, 34);
@@ -164,7 +164,7 @@ impl List {
         page(c, "Главы", 3);
         centered(c, 320, 45, 1, LEAD, LIGHT);
         let book = self.chosen.book();
-        let mut y = 220;
+        let mut y = 224;
         for line in wrap(book.brief, LETTERS.0) {
             c.label(ROW.0, y, 2, &line, TEXT);
             y += 18;
