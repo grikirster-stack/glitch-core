@@ -144,7 +144,9 @@ impl Skills {
 
     /// Лучшее из двух: навыки, купленные в разных версиях игры, не пропадают.
     pub fn best(self, other: Self) -> Self {
-        let mut best = Self::default();
+        // Меняем только знакомые разряды. Остальные сохраняем из исходного
+        // профиля, даже когда в этой версии пока нет таких навыков.
+        let mut best = self;
         for skill in Skill::ALL {
             best.set(skill, self.level(skill).max(other.level(skill)));
         }
