@@ -112,6 +112,18 @@ func _fountain() -> void:
 		fountain.flowers = i % 7
 		canvas.out.put_double(fountain._t)
 		canvas.out.put_u8(fountain.flowers)
+		# Струя, брызги и радуга: 0 — ничего, дальше виды VillageFountain.Ev по порядку.
+		var shown: int = i % 5
+		canvas.out.put_u8(shown)
+		if shown > 0:
+			fountain.play(shown - 1, fountain.flowers)
+		var steps: int = rng.randi_range(0, 40)
+		canvas.out.put_u8(steps)
+		for step in steps:
+			var delta: float = rng.randf_range(0.004, 0.1)
+			canvas.out.put_double(delta)
+			fountain._process(delta)
+		canvas.out.put_double(fountain._t)
 		fountain._draw()
 		canvas.end_list()
 		fountain._draw_glow()

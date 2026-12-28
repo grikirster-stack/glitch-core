@@ -115,8 +115,8 @@ use mur_glitch_core::{
     view::View,
     weather::Weather,
     world::{
-        Command, Deed, FarmEvent, Favor, GameWorld, Input, Lift, Omen, Pace, Picked, Plight,
-        Rental, Reply, Secret, StatueReply, Target, NPCS, STEP, WELCOMED,
+        Command, Deed, FarmEvent, Favor, FountainReply, GameWorld, Input, Lift, Omen, Pace, Picked,
+        Plight, Rental, Reply, Secret, StatueReply, Target, NPCS, STEP, WELCOMED,
     },
     worldgen::Cell,
 };
@@ -828,6 +828,7 @@ impl Scene {
                     | Reply::Picked(_, Picked::Fruit(_) | Picked::Treat(_))
                     | Reply::Rental(Rental::Taken(_) | Rental::Paid(..) | Rental::Claimed)
                     | Reply::Statue(_, StatueReply::Cast(_) | StatueReply::Rubbed(_))
+                    | Reply::Fountain(FountainReply::Drank | FountainReply::Granted(_))
                     | Reply::Flowered(_)
                     | Reply::Settled(_)
                     | Reply::Read(..)

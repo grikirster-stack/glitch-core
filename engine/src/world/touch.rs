@@ -3,8 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
-    PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
+    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, FountainReply, GameWorld,
+    Haven, Picked, PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -69,6 +69,8 @@ pub enum Deed {
     Ride,
     /// Прочесть надпись на могилке или положить цветок из лапы.
     Grave,
+    /// Попить из фонтана или загадать желание с цветком в лапе.
+    Fountain,
     /// Поговорить с жителем, отдать то, что он просил.
     Talk,
     /// Угостить дикого червя лакомством из лапы.
@@ -150,6 +152,8 @@ pub enum Reply {
     Groundless,
     /// До этого места с могилкой в лапах не дотянуться.
     Distant,
+    /// Котик попил из фонтана, плеснул лапкой или загадал желание.
+    Fountain(FountainReply),
     /// Житель ответил.
     Talked(Talk),
     /// Ядру не хватает дуг. Какую зажигать, скажет [`Rainbow::next_arc`](super::Rainbow::next_arc).
@@ -392,9 +396,18 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Grave);
             Some(Target { cell, deed })
         };
+        let fountain = || {
+            let (x, y) = cell_of(self.fountain_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Fountain);
+            Some(Target { cell, deed })
+        };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
-        working.or_else(ripe).or_else(grave).or_else(idle)
+        working
+            .or_else(ripe)
+            .or_else(grave)
+            .or_else(fountain)
+            .or_else(idle)
     }
 
     fn bell_at_hand(&self) -> Option<(f64, Target)> {
@@ -656,6 +669,7 @@ impl GameWorld {
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
             Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
             Some(Deed::Grave) => Some((self.graves[self.grave_near(self.hero.position)?].at, BOX)),
+            Some(Deed::Fountain) => Some((self.fountain_at_hand()?, BOX)),
             _ => None,
         };
         let shown = match free {
@@ -802,6 +816,10 @@ impl GameWorld {
                 key.used = true;
                 let grave = self.grave_near(self.hero.position).filter(|_| fresh)?;
                 return Some(self.visit_grave(grave));
+            }
+            (Deed::Fountain, _) => {
+                key.used = true;
+                return fresh.then(|| self.touch_fountain());
             }
             (Deed::Open, Some(i)) if self.buildings[i].kind == Kind::CatBed => {
                 key.used = true;

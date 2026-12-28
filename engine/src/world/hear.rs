@@ -445,7 +445,8 @@ impl GameWorld {
                 | Omen::Puff { .. }
                 | Omen::Cracked { .. }
                 | Omen::Pricked { .. }
-                | Omen::Flock => continue,
+                | Omen::Flock
+                | Omen::Fountain(_) => continue,
             };
             self.ring(Cue {
                 sound,
