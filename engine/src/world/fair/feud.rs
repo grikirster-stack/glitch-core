@@ -1,7 +1,9 @@
 //! Вражда: раунды, мир и сдача — и что узнаёт о них хозяин, которого не было в игре.
 
 use super::{words, GameWorld};
-use crate::fair::{Feud, Id, Lane, Outcome, Over, Parting, Phase, Yard, MAX_POINTS, MERCHANT, WINDOW};
+use crate::fair::{
+    Feud, Id, Lane, Outcome, Over, Parting, Phase, Yard, MAX_POINTS, MERCHANT, WINDOW,
+};
 use alloc::string::String;
 
 impl GameWorld {
@@ -16,7 +18,10 @@ impl GameWorld {
     pub(super) fn end_pair(&mut self, id: Id, result: Option<Outcome>) {
         let day = self.clock.day;
         let feud = self.fair.yard(id).map(|yard| yard.feud);
-        let Some(Feud { rival, is_drill, .. }) = feud.filter(|feud| feud.rival != 0) else {
+        let Some(Feud {
+            rival, is_drill, ..
+        }) = feud.filter(|feud| feud.rival != 0)
+        else {
             return;
         };
         if let Some(foe) = self.foe(id).map(|foe| foe.id) {
@@ -45,7 +50,14 @@ impl GameWorld {
         if !left {
             self.tell_yard(id, words);
         }
-        self.part_ways(id, Parting { nick, left, is_won: true });
+        self.part_ways(
+            id,
+            Parting {
+                nick,
+                left,
+                is_won: true,
+            },
+        );
         self.end_pair(id, Some(Outcome::Lost));
     }
 
@@ -160,7 +172,10 @@ impl GameWorld {
     }
 
     fn tell_round(&mut self, id: Id, ours: i32, theirs: i32, lane: Option<Lane>) {
-        let words = self.fair.yard(id).map(|yard| words::round(ours, theirs, lane, yard));
+        let words = self
+            .fair
+            .yard(id)
+            .map(|yard| words::round(ours, theirs, lane, yard));
         self.tell_yard(id, words.unwrap_or_default());
     }
 
@@ -182,7 +197,10 @@ impl GameWorld {
         } = yard.feud;
         // Тренировка флажка не даёт, и вспоминать о ней незачем.
         if !is_drill {
-            let nick = self.fair.yard(rival).map_or(String::new(), |yard| yard.nick.clone());
+            let nick = self
+                .fair
+                .yard(rival)
+                .map_or(String::new(), |yard| yard.nick.clone());
             let rival = if rival <= MERCHANT { rival } else { 0 };
             self.fair.yard_mut(id).over = Some(Over {
                 result,
@@ -228,10 +246,12 @@ impl GameWorld {
         yard.nick = nick;
         let is_at_war = yard.feud.phase >= Phase::Ready;
         let seen = yard.seen_rounds.take();
-        let has_missed = yard.feud.phase == Phase::Play
-            && seen.is_some_and(|seen| yard.feud.rounds > seen);
+        let has_missed =
+            yard.feud.phase == Phase::Play && seen.is_some_and(|seen| yard.feud.rounds > seen);
         let ended = yard.over.take().map(|over| words::over(&over));
-        let ended = ended.into_iter().chain(yard.parting.take().map(|parting| words::parted(&parting)));
+        let ended = ended
+            .into_iter()
+            .chain(yard.parting.take().map(|parting| words::parted(&parting)));
         let raid = core::mem::take(&mut yard.raid.is_news);
         let raid = raid.then(|| words::raided(yard, is_at_war));
         let rounds = has_missed.then(|| words::rounds_missed(yard));
@@ -245,4 +265,3 @@ impl GameWorld {
         self.said.extend(rounds.into_iter().chain(trap));
     }
 }
-

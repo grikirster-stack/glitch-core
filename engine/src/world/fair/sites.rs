@@ -231,8 +231,7 @@ impl GameWorld {
             let id = Variant::Int(bot.id().into());
             let (_, cell) = saved.0.iter().find(|(key, _)| *key == id)?;
             let cell = crate::world::cell(cell)?;
-            let is_inside =
-                (MARGIN..W - MARGIN).contains(&cell.x) && (8..H - 12).contains(&cell.y);
+            let is_inside = (MARGIN..W - MARGIN).contains(&cell.x) && (8..H - 12).contains(&cell.y);
             let bank = self.pail(self.building_at(cell)?)?;
             Some(cell).filter(|_| is_inside && bank.owner == Some(bot.owner()))
         };
@@ -263,8 +262,13 @@ impl GameWorld {
                 }
                 let around = (x - MARGIN..=x + MARGIN).map(|x| self.land.surface[x as usize]);
                 let ground: i32 = around.min()?.into();
-                let spots = [8, 11, 14].map(|lift| Cell { x, y: ground - lift });
-                let spot = spots.into_iter().find(|&at| at.y >= 8 && self.has_lot_room(at));
+                let spots = [8, 11, 14].map(|lift| Cell {
+                    x,
+                    y: ground - lift,
+                });
+                let spot = spots
+                    .into_iter()
+                    .find(|&at| at.y >= 8 && self.has_lot_room(at));
                 if spot.is_some() {
                     return spot;
                 }
@@ -330,7 +334,8 @@ impl GameWorld {
             return true;
         }
         let lake = self.find_lot(-1, None);
-        let Some((lake, market)) = lake.and_then(|lake| Some((lake, self.find_lot(1, Some(lake))?)))
+        let Some((lake, market)) =
+            lake.and_then(|lake| Some((lake, self.find_lot(1, Some(lake))?)))
         else {
             return false;
         };
@@ -425,7 +430,13 @@ impl GameWorld {
         own.push(("by", bot.owner().into()));
         let has_owner = matches!(
             kind,
-            Kind::Basket | Kind::Chest | Kind::Mail | Kind::OrderBox | Kind::Pail | Kind::Rod | Kind::Stall
+            Kind::Basket
+                | Kind::Chest
+                | Kind::Mail
+                | Kind::OrderBox
+                | Kind::Pail
+                | Kind::Rod
+                | Kind::Stall
         );
         if has_owner {
             own.push(("owner_uid", bot.owner().into()));
@@ -456,6 +467,8 @@ impl GameWorld {
     }
 
     pub(super) fn stow_goods(&mut self, i: usize, item: Item, count: u32) -> u32 {
-        self.buildings[i].stow(&self.catalog, Stack::new(item, count)).count
+        self.buildings[i]
+            .stow(&self.catalog, Stack::new(item, count))
+            .count
     }
 }

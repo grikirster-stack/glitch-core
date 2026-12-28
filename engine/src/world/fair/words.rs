@@ -11,7 +11,8 @@ pub(super) const ACCEPTED: &str = "Вызов принят! Первая сме�
 /// Двор впервые сам заработал. В мире с ярмаркой он в неё уже вошёл, в остальных его зовут.
 pub(super) const ENTERED: &str =
     "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»).";
-pub(super) const INVITED: &str = "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить \
+pub(super) const INVITED: &str =
+    "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить \
                                   ярмарку»).";
 
 impl Bot {
@@ -68,9 +69,7 @@ pub(super) fn call(name: &str) -> String {
 }
 
 pub(super) fn rematch(name: &str) -> String {
-    format!(
-        "Реванш! {name} снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
-    )
+    format!("Реванш! {name} снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета.")
 }
 
 // ------------------------------------------------------------------ РАССВЕТ
@@ -84,9 +83,7 @@ pub(super) fn will_repeat(score: i32) -> String {
 }
 
 pub(super) fn record(best: i32, before: i32) -> String {
-    format!(
-        "Ярмарка · новый рекорд двора: {best} очк. в среднем за три смены. Было {before}."
-    )
+    format!("Ярмарка · новый рекорд двора: {best} очк. в среднем за три смены. Было {before}.")
 }
 
 pub(super) fn closed(score: i32) -> String {
@@ -117,9 +114,7 @@ pub(super) fn missed(scores: &[i32]) -> String {
 }
 
 pub(super) fn begins(name: &str) -> String {
-    format!(
-        "Вражда началась · {name}. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
-    )
+    format!("Вражда началась · {name}. Первый раунд — сегодняшняя смена: сравним очки на рассвете.")
 }
 
 // ------------------------------------------------------------------ ВРАЖДА
@@ -209,9 +204,7 @@ pub(super) fn over(over: &Over) -> String {
 /// Вражда идёт, а раунды сыграны без него.
 pub(super) fn rounds_missed(yard: &Yard) -> String {
     let (wins, losses) = (yard.feud.wins, yard.feud.losses);
-    format!(
-        "Вражда · пока тебя не было: победы {wins}–{losses}. Выбери дело на завтра в журнале."
-    )
+    format!("Вражда · пока тебя не было: победы {wins}–{losses}. Выбери дело на завтра в журнале.")
 }
 
 pub(super) fn raided(yard: &Yard, is_at_war: bool) -> String {
@@ -232,8 +225,7 @@ pub(super) fn trap(nick: &str) -> String {
 
 pub(super) const SPY_FAILED: &str = "Лазутчик ушёл ни с чем";
 pub(super) const SPY_LOCKED_OUT: &str = "Замок выручил: лазутчик ушёл ни с чем";
-pub(super) const SPY_STOLE: &str =
-    "Лазутчик стащил рыбку! Догони его — он бежит медленнее тебя.";
+pub(super) const SPY_STOLE: &str = "Лазутчик стащил рыбку! Догони его — он бежит медленнее тебя.";
 pub(super) const HEIST_HUSH: &str = "Тише! Подожди, пока замок загорится и снова погаснет.";
 
 impl Mark {
@@ -296,7 +288,14 @@ fn ransom(what: &str, rival: Bot, paid: i32) -> String {
 }
 
 pub(super) fn heist_calls(rival: Bot, steps: i32) -> String {
-    let (name, side) = (rival.name(), if steps < 0 { "влево" } else { "вправо" });
+    let (name, side) = (
+        rival.name(),
+        if steps < 0 {
+            "влево"
+        } else {
+            "вправо"
+        },
+    );
     let steps = steps.abs();
     format!(
         "Ночная вылазка! Копилка соседа · {name} · шагов {side}: {steps}. Снимай рыбок, пока красный замок погас."
@@ -348,7 +347,10 @@ impl GameWorld {
     pub(super) fn yard_name(&self, id: Id) -> String {
         match Bot::of(id) {
             Some(bot) => bot.name().to_owned(),
-            None => self.fair.yard(id).map_or(String::new(), |yard| yard.nick.clone()),
+            None => self
+                .fair
+                .yard(id)
+                .map_or(String::new(), |yard| yard.nick.clone()),
         }
     }
 

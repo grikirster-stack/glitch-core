@@ -88,7 +88,10 @@ impl GameWorld {
     /// спросят завтра.
     pub(in crate::world::work) fn visit_stall(&mut self, i: usize) {
         // Соседу по ярмарке товар из лап не нужен: он торгует своим.
-        let owner = self.place(i).owner.filter(|&owner| !is_fair_neighbor(owner));
+        let owner = self
+            .place(i)
+            .owner
+            .filter(|&owner| !is_fair_neighbor(owner));
         if let (Some(n), Some(owner)) = (self.handout(i), owner) {
             let ware = self.stall_mut(i).queue[n].ware;
             self.bag.remove(ware.item, ware.count);

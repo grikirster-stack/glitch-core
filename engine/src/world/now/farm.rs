@@ -297,8 +297,8 @@ impl Memory {
             let shown = |since| (0.0..CALLS).contains(&(now - since));
             let is_shown = self.since.is_some_and(shown);
             // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены или в ярмарку вступили.
-            let is_moot = matches!(call, Call::Fair | Call::Statue)
-                && self.call_step(world, call).is_none();
+            let is_moot =
+                matches!(call, Call::Fair | Call::Statue) && self.call_step(world, call).is_none();
             if is_shown && bound && !is_moot {
                 return None;
             }
@@ -465,9 +465,8 @@ impl GameWorld {
 
     fn is_fair_card_due(&self) -> bool {
         let farm = self.household(self.uid);
-        let is_due = |farm: &Household| {
-            farm.fair_calls < FAIR_TIMES && farm.fair_day != self.clock.day
-        };
+        let is_due =
+            |farm: &Household| farm.fair_calls < FAIR_TIMES && farm.fair_day != self.clock.day;
         farm.is_some_and(is_due) && self.calls_to_fair()
     }
 

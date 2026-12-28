@@ -634,9 +634,9 @@ impl GameWorld {
     /// Сколько рыбок до двора выше. Первому — его рекорд и напоминание о флажке (`_fair_rank_hint`).
     fn rank_hint(&self, me: &fair::Yard, ranks: &[Rank], yard: &Yard) -> Option<String> {
         let standing = me.rating();
-        let above = ranks.iter().filter(|rank| {
-            !rank.is_own && !rank.is_warming() && rank.score > standing
-        });
+        let above = ranks
+            .iter()
+            .filter(|rank| !rank.is_own && !rank.is_warming() && rank.score > standing);
         let Some(above) = above.map(|rank| rank.score).min() else {
             return self.lead_hint(me, standing);
         };
@@ -660,7 +660,9 @@ impl GameWorld {
         let words = payouts(added);
         Some(if words.is_empty() {
             let projected = rating(&with_shift(&me.history, me.now().score));
-            format!("Сейчас хватит для обгона: {projected} очк. в рейтинге, если соседи не прибавят.")
+            format!(
+                "Сейчас хватит для обгона: {projected} очк. в рейтинге, если соседи не прибавят."
+            )
         } else {
             format!("До обгона ещё рыбки: {words}. При тех же зарплатах и счёте соседей.")
         })
@@ -886,13 +888,13 @@ impl GameWorld {
             }
         }
         if theirs.is_some() {
-            rows.push(Row::tip(
-                "Для пробы берём прошлые очки и бонус соперника.",
-            ));
+            rows.push(Row::tip("Для пробы берём прошлые очки и бонус соперника."));
         }
         // Бонус даёт только выбранное дело. Рыбки идут с другого — говорим прямо.
         if is_shown && income[me.next as usize] < FOCUS_MIN {
-            let paid = Lane::ALL.into_iter().filter(|&lane| income[lane as usize] >= FOCUS_MIN);
+            let paid = Lane::ALL
+                .into_iter()
+                .filter(|&lane| income[lane as usize] >= FOCUS_MIN);
             let best = paid.reduce(|best, lane| {
                 if income[lane as usize] > income[best as usize] {
                     lane
@@ -940,9 +942,8 @@ impl GameWorld {
 /// Что помнят о налётах других игроков.
 fn raid_words(raid: &fair::Raided) -> Vec<String> {
     let (day, raider, taken) = (raid.day, &raid.raider, raid.taken);
-    let last = (taken > 0).then(|| {
-        format!("Последний налёт · день {day} · {raider} · из копилки унесено {taken}.")
-    });
+    let last = (taken > 0)
+        .then(|| format!("Последний налёт · день {day} · {raider} · из копилки унесено {taken}."));
     let (day, raider) = (raid.trap_day, &raid.trapped);
     let trap = (!raider.is_empty())
         .then(|| format!("Ловушка сработала · день {day} · {raider} · налёт сорван."));
@@ -985,9 +986,11 @@ fn night_words(me: &fair::Yard) -> Vec<String> {
         "Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит."
     };
     words.push(guard.to_owned());
-    words.extend(night.heists.map(|[won, lost]| {
-        format!("Твои вылазки · удалось {won} · попался {lost}.")
-    }));
+    words.extend(
+        night
+            .heists
+            .map(|[won, lost]| format!("Твои вылазки · удалось {won} · попался {lost}.")),
+    );
     let is_skilled = marks.has(fair::Mark::Toy)
         || marks.has(fair::Mark::Paws)
         || night.heists.is_some_and(|[won, _]| won > 0);

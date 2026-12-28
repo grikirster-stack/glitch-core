@@ -182,9 +182,7 @@ impl GameWorld {
             _ if done.is_repeat && !quietly => Some(words::repeated(done.score)),
             Some(before) => Some(words::record(yard.best, before)),
             None if quietly || done.is_round => None,
-            None if done.score == 0 => {
-                Some(self.zero_words(self.fair.owner(done.id)?, &done.cash))
-            }
+            None if done.score == 0 => Some(self.zero_words(self.fair.owner(done.id)?, &done.cash)),
             None => Some(words::closed(done.score)),
         }
     }
@@ -200,7 +198,8 @@ impl GameWorld {
         let is = |kind| mine.iter().any(|&i| self.buildings[i].kind == kind);
         let rods = mine.iter().filter_map(|&i| Some((i, self.rod(i)?)));
         let has_rods = rods.clone().next().is_some();
-        let fishers = rods.filter(|&(i, _)| self.workplace(i).is_some_and(|rod| rod.worker.is_some()));
+        let fishers =
+            rods.filter(|&(i, _)| self.workplace(i).is_some_and(|rod| rod.worker.is_some()));
         let fishers: Vec<&Rod> = fishers.map(|(_, rod)| rod).collect();
         let (has_shop, has_mail) = (is(Kind::Stall), is(Kind::Mail));
         let [_, sold] = self.earned_yesterday(owner);
@@ -295,7 +294,9 @@ impl GameWorld {
     /// он в неё сразу и входит, и начавшаяся смена уже в счёт (`invite_line`).
     pub(in crate::world) fn invite_to_fair(&mut self) -> Option<String> {
         let [earned, _] = self.earned_yesterday(self.uid);
-        let is_new = self.household(self.uid).is_some_and(|farm| !farm.is_invited);
+        let is_new = self
+            .household(self.uid)
+            .is_some_and(|farm| !farm.is_invited);
         if !is_new
             || !self.has_fair()
             || self.fair.id_of(self.uid).is_some()

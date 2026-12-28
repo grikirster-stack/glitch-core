@@ -451,7 +451,9 @@ impl GameWorld {
 
     /// Сколько рыбок за вчерашнюю смену принесло хозяйство и сколько из них — прилавок.
     pub(in crate::world) fn earned_yesterday(&self, owner: i64) -> [i64; 2] {
-        let ledger = self.household(owner).map(|farm| farm.ledger_on(self.clock.day));
+        let ledger = self
+            .household(owner)
+            .map(|farm| farm.ledger_on(self.clock.day));
         ledger.map_or([0; 2], |ledger| [ledger.earned(), ledger.was[TRADE]])
     }
 

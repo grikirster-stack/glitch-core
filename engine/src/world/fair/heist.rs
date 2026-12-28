@@ -10,8 +10,8 @@ use super::{words, Bot, GameWorld};
 use crate::{
     body::{cell_of, center, TILE},
     catalog::balance::{
-        HEIST_CALL_FROM, HEIST_CALL_TILL, HEIST_FINE, HEIST_GAP, HEIST_GRACE, HEIST_IDLE, HEIST_LEASH,
-        HEIST_TOY_REACH, HEIST_TOY_TRIES, HEIST_WISE,
+        HEIST_CALL_FROM, HEIST_CALL_TILL, HEIST_FINE, HEIST_GAP, HEIST_GRACE, HEIST_IDLE,
+        HEIST_LEASH, HEIST_TOY_REACH, HEIST_TOY_TRIES, HEIST_WISE,
     },
     fair::{Id, Mark, Phase},
     hero::Hero,
@@ -107,7 +107,9 @@ impl GameWorld {
             };
             let hero = self.seat_of(run.owner).map(|who| self.cat(who));
             let hero = hero.filter(|hero| !hero.is_dead());
-            let bank = self.yard_cell(run.rival).filter(|&bank| self.can_heist(run.owner, bank));
+            let bank = self
+                .yard_cell(run.rival)
+                .filter(|&bank| self.can_heist(run.owner, bank));
             hero.zip(bank).is_some_and(|(hero, Cell { x, y })| {
                 let far = hero.position.distance_to(center((x, y)));
                 run.since <= HEIST_IDLE && far <= leash * TILE
@@ -133,7 +135,10 @@ impl GameWorld {
     /// Может ли котик сейчас снять рыбку с этой копилки: ночь вражды с её хозяином, замок стоит, и вылазки этой ночью
     /// ещё не было (`open_for`).
     pub fn can_heist(&self, owner: i64, bank: Cell) -> bool {
-        let Some(rival) = Bot::ALL.into_iter().find(|&bot| self.yard_cell(bot) == Some(bank)) else {
+        let Some(rival) = Bot::ALL
+            .into_iter()
+            .find(|&bot| self.yard_cell(bot) == Some(bank))
+        else {
             return false;
         };
         let yard = self.fair.id_of(owner).and_then(|id| self.fair.yard(id));
@@ -165,7 +170,9 @@ impl GameWorld {
         let is_told = self.fair.yard(id).is_none_or(|yard| yard.night.is_told);
         let hero = self.seat_of(owner).map(|who| self.cat(who));
         let hero = hero.filter(|hero| !is_told && !hero.is_dead());
-        let bank = self.yard_cell(rival).filter(|&bank| self.can_heist(owner, bank));
+        let bank = self
+            .yard_cell(rival)
+            .filter(|&bank| self.can_heist(owner, bank));
         let (Some(hero), Some(bank)) = (hero, bank) else {
             return;
         };
@@ -270,15 +277,24 @@ impl GameWorld {
     fn raise_alarm(&mut self, id: Id, rival: Bot) {
         self.hear(Sound::CatMeow, -4.0, 0.7);
         let owner = self.uid;
-        let mut banks: Vec<_> = self.own_pails(owner).map(|(i, pail)| (pail.fish, i)).collect();
+        let mut banks: Vec<_> = self
+            .own_pails(owner)
+            .map(|(i, pail)| (pail.fish, i))
+            .collect();
         sort_custom(&mut banks, |a, b| a.0 > b.0);
         let richest = banks.first().map(|&(_, i)| i);
         let home = self.rival_bank(rival);
-        let has_room = home.and_then(|home| self.pail(home)).is_some_and(|home| home.room() > 0);
+        let has_room = home
+            .and_then(|home| self.pail(home))
+            .is_some_and(|home| home.room() > 0);
         let mut paid = 0;
         if let (Some(from), Some(home), true) = (richest, home, has_room) {
             let spares = self.spare_fish(owner) > 0;
-            if spares && self.pail_mut(from).is_some_and(|pail| pail.take(HEIST_FINE)) {
+            if spares
+                && self
+                    .pail_mut(from)
+                    .is_some_and(|pail| pail.take(HEIST_FINE))
+            {
                 paid = self.pail_mut(home).map_or(0, |home| home.put(HEIST_FINE));
                 self.note_theft(owner, paid);
             }

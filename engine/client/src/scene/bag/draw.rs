@@ -688,9 +688,7 @@ impl Scene {
                 }
                 None => say("Все подряд", TEXT),
             },
-            Spot::Take if world.opens_foreign() => {
-                say(&Notice::Locked.words(world), WARN)
-            }
+            Spot::Take if world.opens_foreign() => say(&Notice::Locked.words(world), WARN),
             Spot::Take => say("Переложить всё из сундука в рюкзак, что влезет", TEXT),
             Spot::Put => say(
                 "Переложить рюкзак в сундук. Верхний ряд останется при тебе",

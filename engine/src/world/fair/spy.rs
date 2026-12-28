@@ -368,7 +368,12 @@ impl GameWorld {
     /// Лазутчика ударили, прогнали или забрызгали: из лап у него всё валится.
     pub(in crate::world) fn catch_spy(&mut self, shade: &mut Phantom, from: Vec2) {
         let number = shade.number();
-        let job = self.fair.spies.jobs.iter().position(|job| job.shade == number);
+        let job = self
+            .fair
+            .spies
+            .jobs
+            .iter()
+            .position(|job| job.shade == number);
         if let Some(i) = job {
             let mut job = self.fair.spies.jobs[i];
             self.seize_spy(&mut job, shade, from, Trap::Paws);
@@ -417,7 +422,9 @@ impl GameWorld {
             return 0;
         };
         let spare = self.spare_fish(rival.owner());
-        let paid = self.pail(bank).map_or(0, |bank| most.min(bank.fish).min(spare));
+        let paid = self
+            .pail(bank)
+            .map_or(0, |bank| most.min(bank.fish).min(spare));
         if !self.pail_mut(bank).is_some_and(|bank| bank.take(paid)) {
             return 0;
         }
@@ -436,7 +443,10 @@ impl GameWorld {
     fn return_loot(&mut self, owner: i64, bank: Option<Cell>) {
         self.note_theft(owner, -1);
         let homes: Vec<usize> = self.own_pails(owner).map(|(i, _)| i).collect();
-        let first = homes.iter().copied().find(|&i| Some(self.buildings[i].cell) == bank);
+        let first = homes
+            .iter()
+            .copied()
+            .find(|&i| Some(self.buildings[i].cell) == bank);
         for i in first.into_iter().chain(homes) {
             if self.pail_mut(i).is_some_and(|pail| pail.put(1) > 0) {
                 return self.hear_at(self.buildings[i].cell, Sound::Coin, -8.0, 1.2);

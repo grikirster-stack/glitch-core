@@ -101,7 +101,9 @@ impl Phantom {
     }
 
     pub(super) fn is_at_bank(&self) -> bool {
-        let bank = self.prey.filter(|_| self.is_spy() && self.mood == Mood::Chase);
+        let bank = self
+            .prey
+            .filter(|_| self.is_spy() && self.mood == Mood::Chase);
         bank.is_some_and(|bank| self.position.distance_to(middle(bank)) < STANDS)
     }
 
