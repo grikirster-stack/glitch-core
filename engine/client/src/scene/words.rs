@@ -7,6 +7,7 @@ pub(super) mod cable;
 mod crew;
 mod farm;
 pub(super) mod flasks;
+pub(super) mod fountain;
 mod kitchen;
 pub(super) mod potions;
 pub(super) mod rainbow;
@@ -222,8 +223,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, Большого Мура, червя, гондолы, проката, комнаты, лапы из озера и станции
-        // главы свои подсказки.
+        // У растения, мячика, жителя, Большого Мура, червя, гондолы, проката, фонтана, комнаты, лапы из озера
+        // и станции главы свои подсказки.
         Deed::Operate(_)
         | Deed::Paw
         | Deed::Pick
@@ -235,6 +236,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Ride
         | Deed::Rent
         | Deed::Statue
+        | Deed::Fountain
         | Deed::Dismantle => None,
         // Дела во дворе соседа по ярмарке: про них говорит `neighbor_words`.
         Deed::Heist | Deed::Scheme => None,
@@ -408,6 +410,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Picked(kind, picked) => world.harvest_words(kind, picked),
         Reply::Rental(outcome) => world.rental_words(outcome),
         Reply::Statue(i, outcome) => world.statue_words(i, outcome),
+        Reply::Fountain(wish) => fountain::reply(world, wish),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
         Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour | Reply::Station(_) => String::new(),

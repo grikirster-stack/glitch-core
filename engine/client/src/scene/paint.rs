@@ -590,6 +590,9 @@ impl Scene {
         self.draw_critters(&mut sketch, frame);
         self.draw_goats(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        let street = &self.sights.street;
+        street.draw_wishes(&mut sketch, frame, time, world.clock.is_night());
+        done(&sketch, Material::Lit);
         let mut screens = None;
         for &i in &built {
             let (cell, at) = place(i);

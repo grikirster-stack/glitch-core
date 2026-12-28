@@ -338,6 +338,7 @@ impl GameWorld {
         (self.hero, self.traits) = (old.hero, old.traits);
         (self.skills, self.gifts) = (old.skills, take(&mut old.gifts));
         (self.doze, self.chopped) = (old.doze, old.chopped);
+        self.fountain_days = old.fountain_days;
         core::mem::swap(&mut self.entry, &mut old.entry);
         self.deaths = old.deaths;
         core::mem::swap(&mut self.bag, &mut old.bag);

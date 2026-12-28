@@ -12,8 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, GameWorld, Hitch, Input, Player, Purse, Rocket, Tap, VoyageEvent,
-        STEP,
+        Answer, Chest, Deed, FountainReply, GameWorld, Hitch, Input, Player, Purse, Reply, Rocket,
+        Tap, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -466,6 +466,19 @@ fn tap(world: &mut GameWorld) {
     }
 }
 
+/// Подойти к фонтану Мурграда и нажать E.
+fn drink(world: &mut GameWorld) -> Option<Reply> {
+    let pool = world.fountain().unwrap();
+    world.hero.teleport(pool.offset(16.0, -3.0));
+    world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    let reply = world.reply;
+    world.play(Input::default());
+    reply
+}
+
 /// Войти, подойти к красной кнопке, нажать её и долететь. Возвращает, что игра сказала в пути.
 fn fly(world: &mut GameWorld) -> Vec<String> {
     tap(world);
@@ -517,6 +530,9 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     give(&mut world, Item::LAMP, 3);
     world.gifts.waits = true;
     world.set_tile(HOME + 20, FLOOR - 3, Tile::STEEL.0);
+    let drank = Some(Reply::Fountain(FountainReply::Drank));
+    assert_eq!(drink(&mut world), drank);
+    beside_the_hatch(&mut world);
     fly(&mut world);
     assert!(world.gifts.waits, "подарок рассвета ждёт котика, а не край");
     assert_eq!(world.land.biome, Biome::Snow);
@@ -525,6 +541,9 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert!(world.clock.seconds > seconds + 16.0);
     let is_board = |world: &GameWorld| world.building_at(BOARD).is_some();
     assert!(!is_board(&world));
+    // День тот же, и у фонтана Снега котик только намочит лапку.
+    let splashed = Some(Reply::Fountain(FountainReply::Splashed));
+    assert_eq!(drink(&mut world), splashed);
 
     // Игру закрыли уже в Снегу: Мурград лежит в том же файле.
     let file = encode(&world.save());

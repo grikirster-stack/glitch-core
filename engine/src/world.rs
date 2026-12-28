@@ -34,6 +34,7 @@ mod finds;
 pub mod fish;
 mod flask;
 mod folk;
+mod fountain;
 mod garden;
 mod ghost;
 mod giant;
@@ -125,6 +126,7 @@ pub use finds::{FindLine, FindTone};
 pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
+pub use fountain::{FountainReply, Present};
 pub use garden::{Barren, Picked, Sower, Tended};
 pub use ghost::{Ghost, GhostCell};
 pub use giant::{Giant, Temper};
@@ -589,6 +591,9 @@ pub struct GameWorld {
     pub graves: Vec<Grave>,
     /// При каком номере клеток могилки смотрели, есть ли под ними земля.
     grave_watch: Option<u32>,
+    /// Сколько цветов загаданных желаний плавает в чаше фонтана.
+    pub fountain_flowers: u8,
+    fountain_days: fountain::Days,
     /// Устаёт ли котик. Решает игрок в настройках.
     pub tires: bool,
     doze: Doze,
@@ -747,6 +752,7 @@ impl GameWorld {
         world.explored = layer(&mut file, "explored");
         world.grates = read_grates(&file);
         world.graves = file.list("graves").iter().filter_map(Grave::read).collect();
+        world.fountain_flowers = fountain::read_flowers(&file);
         world.restore_plants(&game, &headroom);
         for i in 0..world.buildings.len() {
             let Building { cell, record, .. } = &mut world.buildings[i];
@@ -823,6 +829,7 @@ impl GameWorld {
         };
         self.hero = read_hero(saved, self.spawn, &self.traits);
         self.doze.life_day = saved.int("life_day", -1);
+        self.fountain_days = fountain::Days::read(saved);
         read_bag(saved, &mut self.bag);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = self.bag.seen.contains(Item::LOG);
@@ -916,6 +923,8 @@ impl GameWorld {
             loot: Vec::new(),
             graves: Vec::new(),
             grave_watch: None,
+            fountain_flowers: 0,
+            fountain_days: fountain::Days::default(),
             mates: Vec::new(),
             turn: None,
             warden: Warden::default(),
