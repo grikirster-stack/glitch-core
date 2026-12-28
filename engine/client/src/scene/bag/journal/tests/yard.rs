@@ -10,8 +10,8 @@ use mur_glitch_core::{
     math::Vec2,
     sound::Sound,
     world::{
-        work::{Mark, Row},
-        Work,
+        work::{Deal, Mark, Row},
+        Desk, FairAct, Work,
     },
     worldgen::Cell,
 };
@@ -222,6 +222,35 @@ fn a_card_about_the_lesson_opens_the_board_on_it() {
         assert!(!card(&scene).starts_with("Научи"), "первый уже учён");
         scene.choose(Action::Journal);
         assert_eq!(journal(&scene).first, 0);
+    }
+}
+
+#[test]
+fn the_first_button_joins_the_fair_and_the_seats_appear() {
+    for device in [Device::Keys, Device::Touch] {
+        let mut scene = farmer(device);
+        scene.open_desk(Desk::Fair);
+        assert!(place(&scene, Spot::Row(0)).is_some(), "кнопку видно сразу");
+        let row = push(&mut scene, 0);
+        assert_eq!(row.deal, Some(Deal::Fair(FairAct::Join)));
+        assert!(scene.world.my_yard().is_some() && scene.touched);
+        let page = scene.journal_page(journal(&scene));
+        let ranks = page
+            .1
+            .iter()
+            .position(|line| matches!(line.part, Some(Part::Ranks)));
+        assert!(
+            ranks.is_some_and(|line| line < page.2),
+            "места дворов на первой странице"
+        );
+        let is_join = |row: &Row| row.deal == Some(Deal::Fair(FairAct::Join));
+        assert!(
+            !is_join(scene.farm_row(0).unwrap()),
+            "второй раз не вступают"
+        );
+        check(&scene);
+        reach(&mut scene);
+        scene.shot();
     }
 }
 

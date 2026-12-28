@@ -18,6 +18,7 @@ use crate::{
     fair::FOCUS_MIN,
     godot::Variant,
     inventory::Stack,
+    scheme::PAGES,
     terrain::tile::{AIR, PLANKS},
     world::{quests::local, Bake},
     worldgen::{Cell, PlantKind},
@@ -405,9 +406,14 @@ impl GameWorld {
         }
     }
 
-    /// Как в тетради называется схема, которая работает в этой клетке двора: её подсматривают клавишей E
+    /// Страница тетради ([`PAGES`]) со схемой, которая работает в этой клетке двора: её подсматривают клавишей E
     /// (`scheme_at`).
-    pub fn neighbor_scheme(&self, cell: Cell) -> Option<&'static str> {
+    pub fn neighbor_scheme(&self, cell: Cell) -> Option<usize> {
+        let title = self.neighbor_scheme_title(cell)?;
+        PAGES.iter().position(|page| page.title == title)
+    }
+
+    fn neighbor_scheme_title(&self, cell: Cell) -> Option<&'static str> {
         let bot = self.yard_at(cell)?;
         let lot = self.yard_cell(bot)?;
         let spot = (cell.x - lot.x, cell.y - lot.y);

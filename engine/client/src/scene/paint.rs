@@ -695,8 +695,6 @@ impl Scene {
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         self.draw_squirrel_marks(&mut shine, frame);
-        done(&sketch, Material::Lit);
-        self.draw_ninja_eyes(&mut sketch, frame);
         let marked = |shade: &&Phantom| shade.stolen() > 0 || shade.is_spy();
         for shade in world.phantoms.iter().filter(marked) {
             if near.contains(shade.position.x, shade.position.y) {
@@ -704,6 +702,8 @@ impl Scene {
                 sketch.faded(shade.haze(), |sketch| fair::draw_signs(sketch, shade));
             }
         }
+        done(&sketch, Material::Lit);
+        self.draw_ninja_eyes(&mut sketch, frame);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);

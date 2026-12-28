@@ -22,6 +22,7 @@ use mur_glitch_core::{
         Item, Machine,
     },
     paws::Refusal,
+    scheme::PAGES,
     world::{
         rental_limit_words, Barren, Clock, Console, Deed, Denial, FarmEvent, GameWorld, Plight,
         Reply, Taken, Target, Tended, Work, Worm,
@@ -263,7 +264,7 @@ pub(super) fn neighbor_words(world: &GameWorld, target: Target) -> Option<String
         Deed::Heist if world.is_heist_red(target.cell) => Some("Замок горит — замри!".into()),
         Deed::Heist => Some("E - снять рыбку, пока замок погас".into()),
         Deed::Scheme => {
-            let title = world.neighbor_scheme(target.cell)?;
+            let title = PAGES[world.neighbor_scheme(target.cell)?].title;
             Some(format!("E - подсмотреть схему «{title}»"))
         }
         _ => None,
@@ -395,10 +396,6 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
         // Если ответит окно, надпись у героя не нужна.
-        Reply::Foreign(cell) if world.neighbor_scheme(cell).is_some() => {
-            let title = world.neighbor_scheme(cell).unwrap_or_default();
-            format!("Это схема «{title}» из тетради")
-        }
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) | Reply::Caught(true) => String::new(),
         Reply::Caught(false) => "Рюкзак полон".into(),
@@ -419,6 +416,7 @@ fn opens(world: &GameWorld, cell: Cell) -> bool {
         || world.neuron(cell).is_some()
         || world.display(cell).is_some()
         || console(world, cell).is_some()
+        || world.neighbor_scheme(cell).is_some()
 }
 
 /// Пульт заводного котика в этой клетке.

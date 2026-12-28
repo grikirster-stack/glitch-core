@@ -1202,7 +1202,7 @@ impl Scene {
         match self.world.reply {
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
-                return false;
+                self.peek_scheme(cell);
             }
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
