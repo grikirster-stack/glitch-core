@@ -2119,6 +2119,8 @@ E держат две секунды, и [терминал](src/world/terminal.r
 
 ![Конверты в Снегу, листок над терминалом, письмо и глава в журнале](../docs/img/shots/rust_terminals.png)
 
+![Карточка с конвертом ведёт в Снегу от терминалов лагеря к старой мастерской](../docs/img/shots/rust_letter_card.png)
+
 ```sh
 python3 -B tools/engine_check.py terminal street now
 ```
