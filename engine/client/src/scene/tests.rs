@@ -2,6 +2,7 @@
 //! рисунок, экран передышки и сон.
 mod blast;
 mod gamepad;
+mod show;
 mod statue;
 mod thread;
 

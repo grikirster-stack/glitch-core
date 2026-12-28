@@ -101,7 +101,7 @@ impl Scene {
                 shadow::draw(sketch, &self.space(), feet, ninja.on_ground, shadow::CAT);
             }
             sketch.move_to(ninja.position);
-            ninja::draw(sketch, &figure, &clan);
+            ninja::draw_stitched(sketch, &figure, &clan, self.uniform(ninja.hire_owner));
         }
         sketch.move_to(Vec2::default());
     }

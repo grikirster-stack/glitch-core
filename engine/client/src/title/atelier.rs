@@ -7,6 +7,7 @@ use super::{Action, App, Pick};
 use crate::worlds::atelier;
 use mur_glitch_core::{
     atelier::{
+        guides::{guide_left, WorldGuides},
         shop::{self, Purchase},
         Atelier,
         Canvas::{self, Chest, Hat},
@@ -19,6 +20,8 @@ use std::io;
 pub(crate) enum Spot {
     Cell(usize),
     Swatch(u8),
+    Guide,
+    Crew,
     Spool,
     Shine,
     Tab(Canvas),
@@ -32,6 +35,11 @@ pub(super) struct Editor {
     saved: Atelier,
     state: Atelier,
     canvas: Canvas,
+    guides: WorldGuides,
+    guide: Option<(&'static str, Vec<u8>)>,
+    next_guide: usize,
+    thanks: i64,
+    crew: usize,
     color: u8,
     stroke: Option<u8>,
     last: Option<usize>,
@@ -45,11 +53,16 @@ pub(super) struct Editor {
 }
 
 impl Editor {
-    fn new(state: Atelier, profile: &Profile) -> Self {
+    fn new(state: Atelier, profile: &Profile, guides: WorldGuides, crew: usize) -> Self {
         let mut editor = Self {
             saved: state.clone(),
             state,
             canvas: Chest,
+            guides,
+            guide: None,
+            next_guide: 0,
+            thanks: 0,
+            crew,
             color: 4,
             stroke: None,
             last: None,
@@ -65,7 +78,18 @@ impl Editor {
         editor
     }
 
+    fn guide_note(&self) -> Option<String> {
+        let (name, guide) = self.guide.as_ref()?;
+        let left = guide_left(self.state.cells(self.canvas), guide);
+        Some(if left > 0 {
+            format!("Вышивай по точкам: осталось {left}.")
+        } else {
+            format!("Схема «{name}» вышита!")
+        })
+    }
+
     fn refresh(&mut self) {
+        self.preview.crew_patch = self.state.crew_cells(self.crew).copied();
         let chest = self.state.chest();
         let hat = self.state.hat();
         self.preview.chest = chest.iter().any(|&v| v != 0).then_some(*chest);
@@ -74,7 +98,7 @@ impl Editor {
 
     fn spots(&self) -> impl Iterator<Item = Spot> {
         let n = self.state.outfits();
-        [Tab(Chest), Tab(Hat), Clear, Back, Shine]
+        [Tab(Chest), Tab(Hat), Clear, Back, Shine, Guide, Crew]
             .into_iter()
             .chain((0..self.state.cells(self.canvas).len()).map(Cell))
             .chain((0..16).map(Swatch))
@@ -153,15 +177,17 @@ fn line(from: usize, to: usize, mut sew: impl FnMut(usize)) {
 
 impl App {
     pub(super) fn open_atelier(&mut self) {
+        self.retry_show();
         let menu = self.menu.as_mut().unwrap();
-        match atelier::load(&self.worlds, self.saves.as_deref()) {
-            Ok(state) => {
+        match atelier::for_editor(&self.worlds, self.saves.as_deref()) {
+            Ok((state, score, crew)) => {
                 self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
                 menu.fish = crate::worlds::Wallet::default()
                     .open(&self.worlds, &self.profile)
                     .fish
                     .unwrap_or(0);
-                let mut editor = Editor::new(state, &self.profile);
+                let mut editor = Editor::new(state, &self.profile, score.guides, crew);
+                editor.thanks = score.thanks;
                 editor.fish = menu.fish;
                 menu.atelier = Some(Box::new(editor));
                 self.change_screen();
@@ -209,6 +235,7 @@ impl App {
             }
             ed.saved.clone_from(&ed.state);
         }
+        self.profile.crew_patch = ed.preview.crew_patch;
         self.profile.chest = ed.preview.chest;
         self.profile.hat = ed.preview.hat;
         Ok(())
@@ -313,6 +340,28 @@ impl App {
         let _ = self.finish_stitch();
     }
 
+    fn change_crew(&mut self) {
+        if self.finish_stitch().is_err() {
+            return;
+        }
+        let ed = self.menu.as_mut().unwrap().atelier.as_mut().unwrap();
+        let Ok(next) = atelier::next_crew(&self.worlds, self.saves.as_deref(), &ed.state, ed.crew)
+        else {
+            ed.note = "Не удалось сменить наряд. Открой ателье ещё раз.".into();
+            return;
+        };
+        ed.crew = next;
+        ed.refresh();
+        self.profile.crew_patch = ed.preview.crew_patch;
+        ed.note = if next == 0 {
+            "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет.".into()
+        } else if ed.preview.crew_patch.is_none() {
+            format!("Наряд {next} пока пустой — вышей его, и он появится на фартуках работников и на флаге.")
+        } else {
+            format!("Наряд хозяйства — {next}: вышивка на фартуках работников и флаг над копилкой.")
+        };
+    }
+
     pub(super) fn atelier_press(&mut self, spot: Spot) {
         let ed = self.menu.as_mut().unwrap().atelier.as_mut().unwrap();
         ed.focus = spot;
@@ -341,7 +390,27 @@ impl App {
                 ed.color = color;
                 return;
             }
-            Tab(canvas) => ed.canvas = canvas,
+            Crew => return self.change_crew(),
+            Guide => {
+                // На последнем шаге убираем только точки. Схема никогда не меняет профиль.
+                ed.guide = ed
+                    .guides
+                    .get(ed.canvas, ed.next_guide)
+                    .map(|guide| (guide.name, guide.cells()));
+                ed.next_guide = if ed.guide.is_some() {
+                    ed.next_guide + 1
+                } else {
+                    0
+                };
+                return;
+            }
+            Tab(canvas) => {
+                if canvas != ed.canvas {
+                    ed.canvas = canvas;
+                    ed.guide = None;
+                    ed.next_guide = 0;
+                }
+            }
             Wear(k) => {
                 ed.state.wear(k);
             }

@@ -309,7 +309,7 @@ impl Pen<'_> {
             worker::smoke(self.canvas, at, self.time);
         } else {
             let clan = Clan::of(world.land.biome);
-            worker::draw(self.canvas, at, &cat, &clan, self.time);
+            worker::draw_stitched(self.canvas, at, &cat, &clan, self.time, self.crew);
         }
     }
 
@@ -507,6 +507,9 @@ impl Pen<'_> {
                 (BEAM[1], [-2, 0, 4, 3]),
                 (OUTLINE, [-1, 1, 2, 1]),
             ]);
+        }
+        if let Some(cloth) = self.crew {
+            worker::flag(self.canvas, cloth);
         }
         // Больше трёх побед игра пишет числом у двух флажков, строк у ядра пока нет.
         let flags = if wins > 3 { 2 } else { wins as i8 };

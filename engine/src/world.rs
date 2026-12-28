@@ -96,6 +96,7 @@ pub use ball::{Ball, Balls, Score};
 pub use birds::{Bird, Flight};
 pub(crate) use blast::blast_depth;
 pub use blast::{arrival, Charge, Flung, Haven, Scenery, Shore, Tally, WAVE};
+pub(crate) use building::is_fair_neighbor;
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;

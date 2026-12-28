@@ -129,7 +129,12 @@ fn failed_save_keeps_the_stroke_and_never_replaces_another_windows_work() {
 #[test]
 fn every_spot_is_reachable_with_the_d_pad() {
     let profile = Profile::read(&Default::default());
-    let mut ed = Editor::new(Atelier::read(&Default::default()), &profile);
+    let mut ed = Editor::new(
+        Atelier::read(&Default::default()),
+        &profile,
+        WorldGuides::default(),
+        0,
+    );
     for canvas in [Chest, Hat] {
         ed.canvas = canvas;
         let mut found = vec![Cell(0)];
@@ -217,4 +222,118 @@ fn the_next_world_uses_the_balance_read_at_checkout() {
     assert_eq!(ed(&app).fish, 10);
     tap(&mut app, Back);
     assert_eq!(crate::worlds::purse(&own, &app.profile).fish, Some(10));
+}
+
+#[test]
+fn guides_are_hints_not_drawings() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    let text = "[atelier]\nspools=1\nworld_guides=[\"bones\", \"meadow\", \"bones\"]\n";
+    fs::write(own.join("settings.cfg"), text).unwrap();
+    let mut app = run.enter();
+    let guide = |app: &App| ed(app).guide.as_ref().map(|(name, _)| *name);
+    assert_eq!(guide(&app), None);
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), Some("сердечко"));
+    assert_eq!(
+        ed(&app).guide_note().as_deref(),
+        Some("Вышивай по точкам: осталось 32.")
+    );
+    tap(&mut app, Tab(Chest));
+    assert_eq!(guide(&app), Some("сердечко"));
+    for _ in 0..9 {
+        tap(&mut app, Guide);
+    }
+    assert_eq!(guide(&app), Some("домик"));
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), Some("косточка"));
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), None);
+    tap(&mut app, Guide);
+    tap(&mut app, Tab(Hat));
+    assert_eq!(guide(&app), None);
+    for name in ["корона", "бантик", "колпак", "цветочек"] {
+        tap(&mut app, Guide);
+        assert_eq!(guide(&app), Some(name));
+    }
+    assert_eq!(ed(&app).state.free(), 16);
+    assert!(!own.join("atelier.cfg").exists());
+    assert!(!own.join("purse.txt").exists());
+    let cells = ed(&app).guide.as_ref().unwrap().1.clone();
+    tap(&mut app, Cell(3));
+    assert_eq!(
+        ed(&app).guide_note().as_deref(),
+        Some("Вышивай по точкам: осталось 10.")
+    );
+    for (i, &color) in cells.iter().enumerate().filter(|(_, c)| **c > 0) {
+        tap(&mut app, Swatch(color));
+        tap(&mut app, Cell(i));
+    }
+    assert_eq!(
+        ed(&app).guide_note().as_deref(),
+        Some("Схема «цветочек» вышита!")
+    );
+    tap(&mut app, Guide);
+    assert_eq!(guide(&app), None);
+    tap(&mut app, Guide);
+    tap(&mut app, Back);
+    let reopened = run.enter();
+    assert_eq!(guide(&reopened), None);
+    assert_eq!(ed(&reopened).state.hat().as_slice(), cells);
+    assert_eq!(fs::read_to_string(own.join("settings.cfg")).unwrap(), text);
+}
+
+#[test]
+fn the_crew_keeps_its_own_outfit_while_the_player_changes_clothes() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.cfg"), "[atelier]\noutfits=2\n").unwrap();
+    let mut a = run.enter();
+    let mut b = run.enter();
+    tap(&mut a, Crew);
+    assert_eq!(ed(&a).crew, 1);
+    assert!(ed(&a).note.contains("пустой"));
+    tap(&mut b, Crew);
+    assert_eq!(ed(&b).crew, 0);
+    assert!(ed(&b).note.contains("Не удалось"));
+    tap(&mut a, Cell(9));
+    tap(&mut a, Wear(1));
+    tap(&mut a, Cell(8));
+    assert_eq!(a.profile.crew_patch.unwrap()[9], 4);
+    assert_eq!(a.profile.chest.unwrap()[9], 0);
+    tap(&mut a, Back);
+    let mut opened = run.enter();
+    assert_eq!(ed(&opened).crew, 1);
+    assert_eq!(opened.profile.crew_patch.unwrap()[9], 4);
+    tap(&mut opened, Crew);
+    assert_eq!(opened.profile.crew_patch, opened.profile.chest);
+    tap(&mut opened, Crew);
+    assert!(opened.profile.crew_patch.is_none());
+    assert_eq!(ed(&opened).state.free(), 6);
+    assert!(!own.join("purse.txt").exists());
+    assert_eq!(ed(&run.enter()).crew, 0);
+}
+
+#[test]
+fn the_atelier_reads_the_viewer_count_and_the_new_pattern_together() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(
+        own.join("settings.cfg"),
+        "[wallet]\nfish=80\n[atelier]\nthanks=2\n",
+    )
+    .unwrap();
+    let mut gain = mur_glitch_core::atelier::show::Score::default();
+    gain.add(6);
+    gain.award("forest");
+    crate::worlds::show::record(&own, None, gain).unwrap();
+    let mut app = run.enter();
+    assert_eq!(ed(&app).thanks, 8);
+    for _ in 0..10 {
+        tap(&mut app, Guide);
+    }
+    assert_eq!(ed(&app).guide.as_ref().unwrap().0, "ёлочка");
 }

@@ -1,7 +1,10 @@
 //! Вышивка из scripts/core/atelier.gd. Запас ниток один на все наряды и шапку.
+pub mod guides;
 pub mod shop;
+pub mod show;
 
 use crate::{
+    cat::patch::Stitch,
     dna::{self, HatPatch, Patch, PALETTE},
     godot::{ConfigFile, Variant},
 };
@@ -25,6 +28,32 @@ pub struct Atelier {
     worn: usize,
     hat: HatPatch,
     spools: i64,
+}
+
+/// В одиночной игре даже у старых построек с другим номером игрока
+/// фартуки местные. Ничейные места и дворы соседей по ярмарке без формы.
+pub fn crew_for<'a>(
+    owner: Option<i64>,
+    online: bool,
+    patterns: bool,
+    me: i64,
+    local: Option<Stitch<'a>>,
+    peer: impl FnOnce(i64) -> Option<Stitch<'a>>,
+) -> Option<Stitch<'a>> {
+    let owner = owner.filter(|&id| id >= 0)?;
+    let cloth = if !online {
+        if crate::world::is_fair_neighbor(owner) {
+            return None;
+        }
+        local
+    } else if !patterns {
+        None
+    } else if owner == me {
+        local
+    } else {
+        peer(owner)
+    }?;
+    (used(cloth.cells) != 0).then_some(Stitch { light: 0, ..cloth })
 }
 
 fn used(cells: &[u8]) -> i64 {
@@ -114,6 +143,36 @@ impl Atelier {
             self.wardrobe[new.clone()].copy_from_slice(&from.wardrobe[new]);
             self.opened = from.opened;
         }
+    }
+
+    /// Номера нарядов хозяйства с единицы. Ноль оставляет фартуки простыми.
+    pub fn crew(&self, config: &ConfigFile) -> usize {
+        match config.get(SECTION, "crew") {
+            Some(Variant::Int(k)) if (1..=self.opened as i64).contains(k) => *k as usize,
+            _ => 0,
+        }
+    }
+
+    pub fn set_crew(&self, config: &mut ConfigFile, number: i64) {
+        config.set(
+            SECTION,
+            "crew",
+            Variant::Int(number.clamp(0, self.opened as i64)),
+        );
+    }
+
+    pub fn next_crew(&self, current: usize) -> usize {
+        if current < self.opened {
+            current + 1
+        } else {
+            0
+        }
+    }
+
+    pub fn crew_cells(&self, number: usize) -> Option<&Patch> {
+        self.wardrobe[..self.opened]
+            .get(number.checked_sub(1)?)
+            .filter(|cells| used(cells.as_slice()) != 0)
     }
 
     pub fn chest(&self) -> &Patch {
