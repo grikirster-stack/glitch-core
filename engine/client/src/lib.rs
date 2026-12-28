@@ -199,8 +199,6 @@ pub struct App {
     /// Докуда дошла открытая глава, когда её записали последний раз.
     flight: Option<flights::Mark>,
     pending_pass: bool,
-    /// Мир не записался, а игрок хотел уйти. Второй раз не держим.
-    leaving: bool,
     /// Игрок просит выбрать файл мира.
     asking: bool,
     /// Игрок просит закрыть программу.
@@ -299,7 +297,6 @@ impl App {
             first_write: false,
             flight: None,
             pending_pass: false,
-            leaving: false,
             asking: false,
             quitting: false,
             pasting: false,
@@ -498,9 +495,41 @@ impl App {
         self.suspend(false)
     }
 
+    /// Windows ещё не закрыл окно. При ошибке можно отменить выход
+    /// или починить место для записи и попробовать заново.
+    pub fn close_requested(&mut self) -> io::Result<bool> {
+        match self.pause() {
+            Ok(()) => Ok(true),
+            // В ателье уже есть «Готово» для повтора и «Без сохранения».
+            Err(_) if self.stitch_failed() => Ok(false),
+            Err(error) => {
+                let Some(scene) = &mut self.scene else {
+                    return Err(error);
+                };
+                if scene.is_visiting() && (self.purse_pending || self.pending_pass) {
+                    scene.ask_about_purse(self.pending_pass);
+                } else {
+                    scene.confirm_close();
+                }
+                Ok(false)
+            }
+        }
+    }
+
     /// При смене окна сбрасываем зажатые кнопки. Проба остаётся пробой.
     pub fn lost_focus(&mut self) -> io::Result<()> {
-        self.suspend(true)
+        if let Err(error) = self.suspend(true) {
+            if self.stitch_failed() {
+                return Ok(());
+            }
+            let Some(scene) = &mut self.scene else {
+                return Err(error);
+            };
+            // Системное окно с ошибкой отняло бы фокус повторно.
+            scene.open_pause();
+            scene.warn("Не удалось сохранить. Повтори запись");
+        }
+        Ok(())
     }
 
     fn suspend(&mut self, changed_window: bool) -> io::Result<()> {
@@ -547,8 +576,11 @@ impl App {
             // Мир друга хранит он сам, а рыбки и навыки у каждого свои. От пройденной главы остаются
             // звёзды, они уже в профиле.
             Some(scene) if scene.is_visiting() || scene.is_story_over() => {
+                let online = scene.is_shared();
                 let purse = &mut scene.map_to_save().purse;
-                let result = self.wallet.save_scene(&self.worlds, &self.profile, purse);
+                let result = self
+                    .wallet
+                    .record(&self.worlds, &self.profile, purse, online);
                 self.purse_pending = result.is_err();
                 self.fish = (purse.fish, purse.skill_fish());
                 result
@@ -590,8 +622,11 @@ impl App {
                 {
                     return Err(conflict());
                 }
+                let online = scene.is_shared();
                 let purse = &mut scene.map_to_save().purse;
-                let wallet = self.wallet.save_scene(&self.worlds, &self.profile, purse);
+                let wallet = self
+                    .wallet
+                    .record(&self.worlds, &self.profile, purse, online);
                 let balance = (purse.fish, purse.skill_fish());
                 // Снятый памятник и расписку о возврате нельзя сохранять,
                 // пока кошелёк на диске не получил рыбки. Для отливки — так же.
@@ -639,9 +674,6 @@ impl App {
                 self.reload.cancel();
                 self.first_write = false;
                 scene.editor_saved();
-                if wallet.is_ok() {
-                    self.leaving = false;
-                }
                 // После успешной записи мира проба становится отдельной картой.
                 if let Some(start) = &mut scene.map_start {
                     start.trial = false;
@@ -710,12 +742,17 @@ impl App {
 
     /// Приход и траты на любой из двух счетов записываются сразу.
     fn keep_purse(&mut self) {
+        self.record_purse(false);
+    }
+
+    fn record_purse(&mut self, retry: bool) {
         let Some(scene) = &mut self.scene else { return };
         let owner = !scene.is_visiting();
-        let local = scene.map_start.is_none() && !scene.is_shared();
+        let online = scene.is_shared();
+        let local = scene.map_start.is_none() && !online;
         let purse = &mut scene.map_to_save().purse;
         let balance = (purse.fish, purse.skill_fish());
-        if balance == self.fish {
+        if balance == self.fish && !(retry && self.purse_pending) {
             return;
         }
         let written = (|| -> io::Result<()> {
@@ -726,7 +763,8 @@ impl App {
                 ),
                 _ => None,
             };
-            self.wallet.save_scene(&self.worlds, &self.profile, purse)
+            self.wallet
+                .record(&self.worlds, &self.profile, purse, online)
         })();
         self.purse_pending = written.is_err();
         // Из пробы и после закрытия мира для друзей хозяин снова может
@@ -981,7 +1019,6 @@ impl App {
     }
 
     fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>, overview: bool) {
-        self.leaving = false;
         self.flight = flights::mark(&world);
         self.pending_pass = false;
         self.voice.set_level(self.profile.sound);
@@ -1010,14 +1047,30 @@ impl App {
         self.change_screen();
     }
 
-    /// Записать мир и вернуться к карте. Если мир остался в файле, это уже его карта.
-    fn leave(&mut self) {
-        let failed = self.store().is_err();
-        if let Some(scene) = self.scene.as_mut().filter(|_| failed && !self.leaving) {
-            scene.warn("Мир не записался. Нажми ещё раз, чтобы уйти");
-            self.leaving = true;
-            return;
+    /// Не запоминаем попытки выхода. После ошибки запись можно повторить,
+    /// а новый запрос (в том числе импорт) не разрешает потерять мир.
+    fn save_before_exit(&mut self) -> bool {
+        if self.store().is_ok() {
+            return true;
         }
+        if let Some(scene) = &mut self.scene {
+            if scene.is_visiting() && (self.purse_pending || self.pending_pass) {
+                scene.ask_about_purse(self.pending_pass);
+            } else {
+                scene.warn("Ошибка записи. Попробуй ещё раз");
+            }
+        }
+        false
+    }
+
+    fn leave(&mut self) {
+        if self.save_before_exit() {
+            self.exit_scene();
+        }
+    }
+
+    /// Вернуться к карте, когда запись прошла или игрок подтвердил отказ от неё.
+    fn exit_scene(&mut self) {
         let scene = self.scene.take();
         self.version = None;
         let visited = scene.as_ref().is_some_and(|scene| scene.is_visiting());
@@ -1149,7 +1202,10 @@ impl App {
         if !workshop.is_workshop() {
             return Err("На этом месте другая игра");
         }
-        if !start.trial && !scene.world().hero.is_dead() {
+        // Оплаченную вещь нельзя выбросить вместе с пробой. При ошибке
+        // оставляем карту открытой, пока не запишутся и кошелёк, и мир.
+        if self.purse_pending || self.purse_ahead || (!start.trial && !scene.world().hero.is_dead())
+        {
             self.store()
                 .map_err(|_| "Ошибка записи. Попробуй ещё раз")?;
         }
@@ -1178,6 +1234,14 @@ impl App {
     }
 
     /// Сделать то, о чём просит меню паузы.
+    /// Два одновременных нажатия с разных устройств — одно решение.
+    fn overlapping_confirmations(&self) -> bool {
+        self.touches.len()
+            + usize::from(self.controller.confirming())
+            + usize::from(self.keys[Action::Enter as usize])
+            > 1
+    }
+
     fn grant(&mut self, wish: Option<Wish>) {
         if (self.pending_pass || self.purse_pending)
             && matches!(wish, Some(Wish::Fly(_) | Wish::Restart(_)))
@@ -1194,7 +1258,49 @@ impl App {
         }
         match wish {
             None => (),
-            Some(Wish::Leave) => self.leave(),
+            Some(Wish::Leave) => {
+                let paid = self.version.is_some() && (self.purse_pending || self.purse_ahead);
+                if !self
+                    .scene
+                    .as_mut()
+                    .is_some_and(|s| s.ask_before_leaving(paid))
+                {
+                    self.leave();
+                }
+            }
+            Some(Wish::ConfirmExit) => {
+                if self.overlapping_confirmations() {
+                    return;
+                }
+                let Some(scene) = self.scene.as_ref().filter(|s| s.confirming_exit()) else {
+                    return;
+                };
+                if scene.closing_window() {
+                    self.exit_scene();
+                    self.quitting = true;
+                } else if scene.waiting_for_purse() && scene.is_visiting() {
+                    self.pending_pass = false;
+                    self.purse_pending = false;
+                    self.exit_scene();
+                } else if scene.world().hero.is_dead()
+                    && !scene.is_shared()
+                    && !scene.is_story_over()
+                {
+                    if self.version.is_some() && (self.purse_ahead || self.purse_pending) {
+                        return self.leave();
+                    }
+                    self.record_purse(true);
+                    if self.purse_pending {
+                        if let Some(scene) = &mut self.scene {
+                            scene.warn("Кошелёк не записался. Повтори попытку");
+                        }
+                        return;
+                    }
+                    self.exit_scene();
+                } else {
+                    self.leave();
+                }
+            }
             Some(Wish::Fly(chapter)) => self.begin_flight(chapter),
             Some(Wish::Restart(chapter)) => {
                 if flights::discard(&self.worlds, chapter, self.version.as_ref()).is_ok() {
@@ -1230,7 +1336,7 @@ impl App {
                     scene.warn("Мир закрыт для друзей");
                 }
             }
-            Some(Wish::Quit) => self.quitting = true,
+            Some(Wish::Quit) => self.quitting = self.save_before_exit(),
             Some(Wish::Set(section, key, value)) => {
                 let written = worlds::set(&self.worlds, section, key, value);
                 if key == "less_glitch" && written.is_ok() {
@@ -1285,6 +1391,9 @@ impl App {
 
     /// Принять файл мира — от друга или из версии на Godot — и показать его в атласе.
     pub fn receive(&mut self, file: &[u8], name: &str) {
+        if self.finish_stitch().is_err() {
+            return;
+        }
         if self.scene.is_some() {
             self.leave();
         }
@@ -1639,6 +1748,7 @@ impl App {
         let workshop = self.workshop.is_some();
         let typing = self.workshop_typing();
         let naming = self.has_name_box();
+        let exiting = self.scene.as_ref().is_some_and(|s| s.confirming_exit());
         for button in pressed.into_iter().chain(leaned) {
             // Смена строки и подтверждение в одном кадре не должны убрать прежнюю карту.
             if workshop
@@ -1654,7 +1764,7 @@ impl App {
             {
                 continue;
             }
-            if naming
+            if (naming || exiting)
                 && matches!(button, Button::Start | Button::A)
                 && (now.buttons != button.bit() || leaned.is_some())
             {
@@ -1667,6 +1777,7 @@ impl App {
                 || self.workshop.is_some() != workshop
                 || self.workshop_typing() != typing
                 || self.has_name_box() != naming
+                || self.scene.as_ref().is_some_and(|s| s.confirming_exit()) != exiting
             {
                 break;
             }
@@ -2237,6 +2348,15 @@ impl App {
             return self.advance_menu(elapsed_ms);
         }
         if self.page.is_some() && self.scene.is_none() {
+            return;
+        }
+        // Хозяин уже вышел. Не продолжаем партию и не пишем гостевой
+        // кошелёк каждый кадр, пока игрок выбирает ответ.
+        if self
+            .scene
+            .as_ref()
+            .is_some_and(|s| s.farewell().is_some() && s.waiting_for_purse())
+        {
             return;
         }
         let frame_ms = elapsed_ms.min(250);

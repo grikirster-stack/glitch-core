@@ -282,6 +282,85 @@ fn a_guest_mends_a_dented_chest_and_does_not_open_it() {
 }
 
 #[test]
+fn a_guest_never_merges_another_windows_dawn_into_the_shared_snapshot() {
+    let mut duo = Duo::new("wallet-dawn");
+    let guest = &mut duo.guest;
+    let own = guest.app.worlds.clone();
+    fs::create_dir_all(&own).unwrap();
+    let purse = &mut guest.scene().map_to_save().purse;
+    purse.fish = Some(purse.fish.unwrap() + 3);
+    purse.paid.insert("dawn_22_0".into(), 2);
+    let before = purse.clone();
+    let other = "3\ndawn_11_0 2\n";
+    fs::write(own.join("purse.txt"), other).unwrap();
+    guest.app.keep_purse();
+    assert!(guest.app.purse_pending);
+    assert!(guest.app.store().is_err());
+    assert_eq!(guest.scene().map_to_save().purse, before);
+    assert_eq!(fs::read_to_string(own.join("purse.txt")).unwrap(), other);
+}
+
+#[test]
+fn a_closed_host_never_retries_the_wallet_every_frame() {
+    let mut duo = Duo::new("wallet-busy");
+    let guest = &mut duo.guest;
+    guest.scene().map_to_save().purse.fish = Some(46);
+    let own = guest.app.worlds.clone();
+    fs::create_dir_all(&own).unwrap();
+    let busy = fs::File::create(own.join("purse.lock")).unwrap();
+    busy.try_lock().unwrap();
+    guest.party().over = Some(End::Closed);
+    guest.app.advance(0);
+    assert!(guest.scene().waiting_for_purse() && guest.app.purse_pending);
+    drop(busy);
+    guest.press(Action::Close);
+    for _ in 0..10 {
+        guest.app.advance(17);
+    }
+    assert!(guest.scene().waiting_for_purse());
+    assert_ne!(
+        crate::worlds::purse(&own, &guest.app.profile).fish,
+        Some(46)
+    );
+    let (x, y) = guest.scene().pause_button("Повторить запись");
+    guest.app.pointer(0, x, y, true);
+    guest.app.pointer(0, x, y, false);
+    assert!(guest.app.in_menu() && !guest.app.purse_pending);
+    assert_eq!(
+        crate::worlds::purse(&own, &guest.app.profile).fish,
+        Some(46)
+    );
+}
+
+#[test]
+fn a_guest_can_decline_a_failed_wallet_write_only_after_releasing_the_first_press() {
+    let mut duo = Duo::new("wallet-choice");
+    let guest = &mut duo.guest;
+    guest.scene().map_to_save().purse.fish = Some(47);
+    let own = guest.app.worlds.clone();
+    fs::create_dir_all(&own).unwrap();
+    let busy = fs::File::create(own.join("purse.lock")).unwrap();
+    busy.try_lock().unwrap();
+    guest.scene().open_pause();
+    let (x, y) = guest.scene().pause_button("В меню");
+    guest.app.pointer(0, x, y, true);
+    assert!(guest.scene().waiting_for_purse());
+    let (a, b) = guest.scene().pause_button("Выйти без записи");
+    guest.app.pointer(1, a, b, true);
+    guest.app.pointer(1, a, b, false);
+    assert!(guest.scene().waiting_for_purse());
+    guest.app.pointer(0, x, y, false);
+    guest.app.pointer(0, a, b, true);
+    guest.app.pointer(0, a, b, false);
+    assert!(guest.app.in_menu() && !guest.app.purse_pending);
+    drop(busy);
+    assert_ne!(
+        crate::worlds::purse(&own, &guest.app.profile).fish,
+        Some(47)
+    );
+}
+
+#[test]
 fn a_guest_returns_after_a_break_and_learns_that_the_host_left() {
     let mut duo = Duo::new("break");
     duo.ether.cut(2, true);
@@ -383,4 +462,42 @@ fn a_friend_is_drawn_with_his_nick_and_a_beacon() {
     duo.guest.app.pointer(0, 330, 200, true);
     duo.live(24);
     assert_eq!((digs(&mut duo.host), digs(&mut duo.guest)), (1, 1));
+}
+
+#[test]
+fn a_guest_can_retry_the_chapter_result_after_the_host_leaves() {
+    use mur_glitch_core::campaign::{Chapter, Station};
+
+    let chapter = Chapter::Postcard;
+    let mut duo = Duo::with("result-busy", |host| host.app.begin_flight(chapter));
+    let own = duo.guest.app.worlds.clone();
+    let blocked = own.join("settings.tmp");
+    fs::create_dir_all(&blocked).unwrap();
+    // У обоих осталось последнее дело. Победу и награду даёт сам мир.
+    for player in [&mut duo.host, &mut duo.guest] {
+        let mission = player.scene().world.mission.as_mut().unwrap();
+        mission.stage = chapter.book().episodes.len() - 1;
+        mission.found = vec![Station::Scope];
+    }
+    duo.live(60);
+    assert!(duo.guest.app.pending_pass);
+    let reward = duo.guest.scene().world.purse.fish;
+    assert!(reward > crate::worlds::purse(&own, &duo.guest.app.profile).fish);
+    duo.host.scene().part();
+    duo.live(10);
+    let guest = &mut duo.guest;
+    assert_eq!(guest.scene().farewell(), Some(End::Closed));
+    fs::remove_dir(&blocked).unwrap();
+    for _ in 0..5 {
+        guest.app.advance(17);
+    }
+    assert!(guest.app.pending_pass && guest.scene().is_paused());
+    assert!(!crate::worlds::profile(&own, None).has_passed(chapter));
+    let (x, y) = guest.scene().pause_button("Повторить запись");
+    guest.app.pointer(0, x, y, true);
+    guest.app.pointer(0, x, y, false);
+    assert!(guest.app.in_menu() && !guest.app.pending_pass);
+    let profile = crate::worlds::profile(&own, None);
+    assert!(profile.has_passed(chapter));
+    assert_eq!(crate::worlds::purse(&own, &profile).fish, reward);
 }

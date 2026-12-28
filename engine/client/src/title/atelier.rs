@@ -220,6 +220,13 @@ impl App {
         }
     }
 
+    pub(crate) fn stitch_failed(&self) -> bool {
+        self.menu
+            .as_ref()
+            .and_then(|menu| menu.atelier.as_ref())
+            .is_some_and(|ed| ed.failed)
+    }
+
     pub(crate) fn finish_stitch(&mut self) -> io::Result<()> {
         let Some(ed) = self.menu.as_mut().and_then(|m| m.atelier.as_mut()) else {
             return Ok(());

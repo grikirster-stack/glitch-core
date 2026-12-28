@@ -72,7 +72,14 @@ fn the_journal_keeps_every_deed_and_is_not_a_world() {
         .map_to_save()
         .hero
         .teleport(away);
-    trip.app.leave();
+    trip.scene().open_pause();
+    trip.click("В меню");
+    assert!(trip.scene().confirming_exit());
+    trip.click("Назад");
+    assert!(!trip.scene().confirming_exit() && trip.scene().is_paused());
+    trip.click("В меню");
+    trip.click("Выйти в меню");
+    assert!(trip.app.in_menu() && journal.is_file());
     trip.press(Action::Enter);
     let back = trip.scene().world().hero.position;
     assert!(back.distance_to(away) < 24., "{back:?} {away:?}");
