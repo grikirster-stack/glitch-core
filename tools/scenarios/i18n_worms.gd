@@ -87,7 +87,7 @@ func _lines() -> Dictionary:
 	out["ящик/телефон"] = box.touch_hint()
 	var said: PackedStringArray = box.turned_note(player)
 	for i in said.size():
-		out["ящик/сменил груз %d" % i] = said[i]
+		out["ящик/сменил груз %d" % i] = Tr.shown(said[i])
 	box.free()
 	out["кормушка/E"] = tr("Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше.") % [0,
 			Balance.PET_FEEDER_CAP, tr(WormPets.TREATS_TEXT)]

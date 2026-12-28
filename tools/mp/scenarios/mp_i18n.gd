@@ -9,17 +9,17 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * хост говорит герою клиента ключом и Tr.pack (tell) и всей команде (team_notify): у клиента —
 ##    по-английски, у хоста та же строка команды — по-русски (Л3б, Л3г);
 ##  * строки, которые хост складывает из кусочков сам, — первая находка вещи, плоды и срубленное дерево,
-##    терминал с названием места, гербарий света, посаженное семечко — у клиента по-английски, до
-##    последнего слова (Л3к);
+##    терминал с названием места, гербарий и нитка света, могилка, посаженное семечко — у клиента
+##    по-английски, до последнего слова (Л3к);
 ##  * вся лента клиента за сценарий — без кириллицы (ники и название мира — как есть).
 
 const SMITH: int = 1
 const NICK: String = "Íñigo"
 ## Клетка, где ни сундука, ни постройки нет: ответ «далеко».
 const FAR: Vector2i = Vector2i(3, 3)
-## С чего у клиента начинаются строки, которые хост сложил из кусочков (_tell_pieces).
+## По чему у клиента узнать строки, которые хост сложил из кусочков (_tell_pieces).
 const PIECES: Array[String] = ["Prism — ", "Terminal “", "Gift: ", "A new flower in the light herbarium: red.",
-		"Planted! The sprout took your DNA — ", "Chopped: "]
+		"Planted! The sprout took your DNA — ", "Chopped: ", "red light thread", "Lives left: 8 of 9"]
 
 ## Что лента показала клиенту за весь сценарий: сами строки гаснут через несколько секунд.
 var _heard: PackedStringArray = PackedStringArray()
@@ -69,6 +69,15 @@ func _tell_pieces(hero: Player) -> void:
 	hero._announce_terminal(0, Tech.Page.CHAPTER, -1, World.terminal_gift(0))
 	hero.inv.add(IDs.I.PETAL_R, 1)
 	hero.tell(Herbarium.news(hero.inv, 1, false))
+	var held: int = hero.inv.selected
+	for i in hero.inv.slots.size():
+		if hero.inv.slots[i].id == IDs.I.PETAL_R:
+			hero.inv.selected = i
+	hero._thread_press()   # на нитку света одного лепестка мало
+	hero.inv.selected = held
+	World.graves.append(Graves.make(hero.global_position, NICK, 0, 2, ""))
+	hero._grave_interact(World.graves.size() - 1)   # надпись на могилке собирает хост
+	World.graves.pop_back()
 	var own: int = hero.dna
 	hero.dna = Dna.from_patch(Atelier.guide_cells(0))
 	hero.tell(hero._seed_note("apple"))
@@ -139,7 +148,7 @@ func run_client(_i: int) -> void:
 			" | ".join(_notes()))
 	await barrier("told")
 	await wait_until(func() -> bool: return _missing_pieces().is_empty(), 6.0)
-	ok("c0: находка, терминал, подарок, гербарий, семечко и дерево — по-английски", _missing_pieces().is_empty(),
+	ok("c0: находка, терминал, подарок, гербарий, нитка, могилка, семечко и дерево — по-английски", _missing_pieces().is_empty(),
 			"нет: %s; было: %s" % [" | ".join(_missing_pieces()), " | ".join(_heard)])
 	await barrier("pieces")
 	var cyr: PackedStringArray = PackedStringArray()
@@ -158,7 +167,7 @@ func _missing_pieces() -> PackedStringArray:
 	for head in PIECES:
 		var seen: bool = false
 		for line in _heard:
-			seen = seen or line.begins_with(head)
+			seen = seen or line.contains(head)
 		if not seen:
 			out.append(head)
 	return out

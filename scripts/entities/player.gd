@@ -5433,7 +5433,7 @@ func _gift_say(i: int) -> void:
 func _gift_gone_say(i: int, replaced: bool) -> void:
 	var text: String = Tr.f("Подарок «{name}» уступил место новому: с котиком их не больше трёх.", {"name": Perks.name_of(i)}) \
 			if replaced else Tr.f("Подарок «{name}» ушёл с рассветом: его срок вышел.", {"name": Perks.name_of(i)})
-	_notify(text, Color(0.8, 0.86, 0.95), Perks.icon_of(i))
+	_notify(text, Color(0.8, 0.86, 0.95), Perks.icon_of(i))   # i18n: своему
 
 
 ## Владелец у клиента: подарки своего героя с хоста (два байта пакета OWN). Новый бит —
@@ -8145,7 +8145,7 @@ func _pail_put(m: FishPail) -> void:
 		m.put(n)
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
-	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))
+	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))   # i18n: своему
 
 
 ## Памятник: свой, пока есть что отлить, — следующая ступень за рыбки из кошелька; готовый и чужой —
@@ -8232,7 +8232,7 @@ func _rent(m: SkiRental) -> void:
 	var account: String = Game.fish_account()
 	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	if not free and not Profile.spend_fish(cost, "", account):
-		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
+		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [   # i18n: своему
 				SkiRental.fish(cost), Game.wallet()]), Color(1.0, 0.75, 0.55))
 		return
 	if not free:
@@ -8255,7 +8255,7 @@ func _rent(m: SkiRental) -> void:
 	var deal: String = Tr.word("бесплатно, прокат твой") if cost == 0 else Tr.pack("за %s", [SkiRental.fish(cost, true)])
 	if Game.creative and cost > 0:
 		deal = Tr.word("бесплатно: это мастерская")
-	_notify(Tr.pack("Прокат: %s на %d мин %s — катись с горки!", [Tr.word(DB.item_name(id), true), m.minutes(), deal]),
+	_notify(Tr.pack("Прокат: %s на %d мин %s — катись с горки!", [Tr.word(DB.item_name(id), true), m.minutes(), deal]),   # i18n: своему
 			Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[id]))
 
 
