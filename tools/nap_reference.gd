@@ -433,6 +433,8 @@ func _compose(source: String, stubs: String, constants: Array[String], functions
 		code += source.substr(from, source.find("\n\n\n", from) - from) + "\n"
 	code = code.replace("GroundShadow.draw(self,", "cast(").replace("Avatar.draw(self,", "cat.call(Pen.pen,")
 	code = code.replace("cat_fx.behind(self,", "cat_fx.behind(Pen.pen,").replace("cat_fx.front(self,", "cat_fx.front(Pen.pen,")
+	# Что ночь не гасит, клиент на Rust знает сам (Highlights), и цвет под неё не осветляет.
+	code = code.replace("_hit_flash / HIT_FLASH, SkyBackdrop.ambient(Game.daylight()))", "_hit_flash / HIT_FLASH, Color.WHITE)")
 	code = code.replace("World.explore_radius_at(World.world_to_cell(global_position)) == Balance.FOG_RADIUS", "deep")
 	code = code.replace("Game.daylight()", "day")
 	code = code.replace("World.slope_down_dir(foot_point())", "down").replace("World.slope_sink(foot_point())", "sink")

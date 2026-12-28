@@ -427,6 +427,7 @@ impl Hero {
         keys: Keys,
         dt: f64,
     ) {
+        self.feats = Feats::default();
         self.recover(traits, dt);
         self.hold_feather(space, dt);
         if !self.is_dead() {
@@ -435,9 +436,9 @@ impl Hero {
         }
     }
 
-    /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт.
+    /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт. Что с ним
+    /// было на прошлом шаге, забывает мир, ещё до ворот и гондол: гол радует котика раньше его хода.
     pub fn recover(&mut self, traits: &Traits, dt: f64) {
-        self.feats = Feats::default();
         if self.is_dead() {
             return;
         }

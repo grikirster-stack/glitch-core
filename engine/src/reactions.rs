@@ -269,8 +269,8 @@ impl Reactions {
         }
     }
 
-    /// Мордочка, капли, искры и значки поверх котика. `hurt` — его краснота после ушиба, `masked` —
-    /// он в респираторе, и видны одни глаза.
+    /// Мордочка, капли и искры поверх котика. `hurt` — его краснота после ушиба, `masked` — он в
+    /// респираторе, и видны одни глаза.
     pub(crate) fn draw_front(
         &self,
         canvas: &mut Canvas,
@@ -285,13 +285,16 @@ impl Reactions {
             let fur = look.fur().lerp(HURT, hurt * 0.6);
             draw_face(canvas, face, pose, fur, masked);
         }
-        let side = f64::from(pose.facing);
         if self.wet > 0. {
-            draw_drops(canvas, side, WET - self.wet);
+            draw_drops(canvas, f64::from(pose.facing), WET - self.wet);
         }
         if self.charge > 0. {
             self.draw_crackle(canvas, pose);
         }
+    }
+
+    /// Значки вокруг котика, поверх всего. Ночь их не гасит: лазутчик крадётся в темноте, и «!» там виден.
+    pub(crate) fn draw_signs(&self, canvas: &mut Canvas, side: f64) {
         if self.stars > 0. {
             let age = DIZZY - self.stars;
             for i in 0..3 {

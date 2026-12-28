@@ -261,11 +261,12 @@ fn a_caught_spy_returns_the_fish_and_the_neighbor_pays() {
         panic!("это копилка")
     };
     pail.fish = 10;
-    let mut said = Vec::new();
+    let (mut said, mut frights) = (Vec::new(), 0);
     for _ in 0..(90.0 / STEP) as usize {
         world.hero.hp = world.traits.max_hp;
         world.play(Input::default());
         said.append(&mut world.said);
+        frights += usize::from(world.hero.feats.startled);
         // Рыбка у него в лапах — значит, он бежит.
         let [spies, _] = world.feud_night();
         if spies.get(2) == Some(&1.0) {
@@ -284,7 +285,7 @@ fn a_caught_spy_returns_the_fish_and_the_neighbor_pays() {
         said.append(&mut world.said);
     }
     let night = mine(&world).night;
-    assert_eq!(night.spies, Some([1, 0]), "{said:?}");
+    assert_eq!((night.spies, frights), (Some([1, 0]), 1), "{said:?}");
     assert_eq!(fish(&world), 10);
     assert!(world.purse.fish.is_none() || world.purse.fish > Some(0));
     let _ = cell_of(world.hero.position);

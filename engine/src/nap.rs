@@ -145,9 +145,12 @@ pub fn draw_stitched(
     let gesture = reactions.filter(|_| has_free_paws);
     let gesture = gesture.map_or(Gesture::None, |reactions| reactions.gesture(pose));
     let sewn = (stitch, None);
-    let highlights = cat::draw_clothed(canvas, look, pose, mood, outfit, sewn, gesture);
+    let mut highlights = cat::draw_clothed(canvas, look, pose, mood, outfit, sewn, gesture);
     if let Some(reactions) = &reactions {
         reactions.draw_front(canvas, look, pose, (mood.hurt, outfit.respirator));
+        let from = canvas.list.len();
+        reactions.draw_signs(canvas, side);
+        highlights.add_sign(from..canvas.list.len());
     }
     if ride.has_gear() && !lies {
         ride.draw_gear(canvas, side);

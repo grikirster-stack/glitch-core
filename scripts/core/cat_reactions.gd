@@ -22,6 +22,7 @@ const ARM_MAX := 10.0   ## а дальше она не достаёт
 const GOLD := Color("#FFE45C")
 const ICE := Color("#87DFFF")
 const ALARM := Color("#FF7A5C")
+const LOVE := Color("#FF8597")
 const STAR := ["...#...", "..###..", "#######", ".#####.", ".##.##."]
 const NOTE := ["..###", "..#.#", "..#..", ".##..", "###..", ".#..."]
 const HEART := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
@@ -216,7 +217,8 @@ func _puff() -> float:
 	return smoothstep(0.0, 0.64, charge)
 
 
-func front(c: CanvasItem, lay: Dictionary, look: int, facing: int, breath: float, flash: float) -> void:
+## amb — чем мир сейчас затемнён. Значки вокруг котика ночь не гасит: лазутчик крадётся в темноте, и «!» там виден.
+func front(c: CanvasItem, lay: Dictionary, look: int, facing: int, breath: float, flash: float, amb: Color) -> void:
 	var face := mood()
 	if face == Mood.NONE and fposmod(breath + 0.33 * (look % 9), 3.4) < 0.11 and breath > 0.2:
 		face = Mood.BLINK
@@ -233,16 +235,16 @@ func front(c: CanvasItem, lay: Dictionary, look: int, facing: int, breath: float
 		var age := DIZZY - stars
 		for i in 3:
 			var a := age * TAU * 1.1 + TAU * i / 3.0
-			draw_sign(c, STAR, Vector2(cos(a) * 10.0, -26 + sin(a) * 3.0), GOLD, stars * 5)
+			draw_sign(c, STAR, Vector2(cos(a) * 10.0, -26 + sin(a) * 3.0), Atelier.unlit(GOLD, amb), stars * 5)
 	elif fright > 0.0:
-		draw_sign(c, BANG, Vector2(0.0, -27.0 - 2.0 * _jolt()), ALARM, fright * 6)
+		draw_sign(c, BANG, Vector2(0.0, -27.0 - 2.0 * _jolt()), Atelier.unlit(ALARM, amb), fright * 6)
 	elif cheers > 0.0:
-		_sparks(c)
+		_sparks(c, Atelier.unlit(GOLD, amb))
 	elif music > 0.0:
-		_notes(c, facing)
+		_notes(c, facing, amb)
 	elif joy > 0.0:
 		var k := 1.0 - joy / JOY
-		draw_sign(c, HEART, Vector2(facing * 6.0, -22 - 11 * k - 3 * sin(PI * k)), Color("#FF8597"), joy * 4)
+		draw_sign(c, HEART, Vector2(facing * 6.0, -22 - 11 * k - 3 * sin(PI * k)), Atelier.unlit(LOVE, amb), joy * 4)
 
 
 ## Одна дорожка из пяти капель. Сначала разлетаются в стороны, потом падают.
@@ -258,22 +260,22 @@ func _drops(c: CanvasItem, facing: int) -> void:
 
 
 ## С каждым подскоком от лапок разлетается пара искорок.
-func _sparks(c: CanvasItem) -> void:
+func _sparks(c: CanvasItem, tint: Color) -> void:
 	for i in 3:
 		var k := (CHEER - cheers - i * BOUNCE) / 0.5
 		if k < 0.0 or k >= 1.0:
 			continue
 		for side in [-1.0, 1.0]:
-			draw_sign(c, SPARK, Vector2(side * (12.0 + 8.0 * k), -(13.0 + 14.0 * k - 8.0 * k * k)), GOLD, (1.0 - k) * 3)
+			draw_sign(c, SPARK, Vector2(side * (12.0 + 8.0 * k), -(13.0 + 14.0 * k - 8.0 * k * k)), tint, (1.0 - k) * 3)
 
 
-func _notes(c: CanvasItem, facing: int) -> void:
+func _notes(c: CanvasItem, facing: int, amb: Color) -> void:
 	for i in 2:
 		var k := (MUSIC - music - i * 0.22) / 0.71
 		if k < 0.0 or k >= 1.0:
 			continue
 		var p := Vector2(facing * (11.0 + 5.0 * sin(k * PI) + k * 4), -6.0 - k * 24)
-		draw_sign(c, NOTE, p, GOLD if i == 0 else ICE, (1.0 - k) * 4)
+		draw_sign(c, NOTE, p, Atelier.unlit(GOLD if i == 0 else ICE, amb), (1.0 - k) * 4)
 
 
 ## Иконки маленькие, но должны читаться и на снегу, и над лавой.

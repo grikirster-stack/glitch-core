@@ -10160,7 +10160,7 @@ func _draw() -> void:
 			"hat_stitch": _hat_runs,   # и шапка (ADR-010, А4)
 			"amb": SkyBackdrop.ambient(Game.daylight()) if chest_light != 0 else Color.WHITE})   # нитки света не темнеют
 	if cat_fx != null and ride == 0:
-		cat_fx.front(self, lay, look, facing, _breath, _hit_flash / HIT_FLASH)
+		cat_fx.front(self, lay, look, facing, _breath, _hit_flash / HIT_FLASH, SkyBackdrop.ambient(Game.daylight()))
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())

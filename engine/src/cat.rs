@@ -15,6 +15,7 @@ use crate::{
     terrain::{wave, Biome},
 };
 use alloc::{vec, vec::Vec};
+use core::ops::Range;
 
 /// Низ лапок от середины корпуса.
 const FEET: f32 = 11.;
@@ -678,11 +679,12 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
 }
 
 /// Два участка рисунка занимают до 56 и 32 команд до поворота героя.
-/// Между ними остаются шерсть, глаза и одёжка.
+/// Между ними остаются шерсть, глаза и одёжка. Третий — значок реакции над головой.
 #[derive(Default)]
 pub struct Highlights {
     chest: Band,
     hat: Band,
+    sign: Range<usize>,
 }
 
 #[derive(Default)]
@@ -721,11 +723,16 @@ impl Band {
 
 impl Highlights {
     pub fn is_empty(&self) -> bool {
-        self.chest.lit == 0 && self.hat.lit == 0
+        self.chest.lit == 0 && self.hat.lit == 0 && self.sign.is_empty()
     }
 
     pub fn contains(&self, index: usize) -> bool {
-        self.chest.contains(index) || self.hat.contains(index)
+        self.chest.contains(index) || self.hat.contains(index) || self.sign.contains(&index)
+    }
+
+    /// Значок над головой виден и ночью.
+    pub(crate) fn add_sign(&mut self, commands: Range<usize>) {
+        self.sign = commands;
     }
 }
 

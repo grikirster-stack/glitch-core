@@ -1,9 +1,11 @@
 //! Заводной котик: ходит по ленте, носит груз, ставит и копает блоки, слушается луча и не помогает ленте,
 //! которую не понял.
 use mur_glitch_core::{
+    art::{pal::SCREEN, Atlas, Style},
     beams::WHITE,
     body::center,
-    catalog::{Item, Machine, Tile},
+    canvas::{Canvas, Draw},
+    catalog::{Item, Machine, Rgba, Tile},
     clockwork::{
         cards::{self, Card},
         tasks::{Solved, Task},
@@ -12,9 +14,10 @@ use mur_glitch_core::{
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
+    machines::{Album, Pen},
     skills::Skills,
     terrain::Biome,
-    world::{Command, Console, ConsoleOp, GameWorld, Input, Outcome, Phase, Player},
+    world::{Command, Console, ConsoleOp, GameWorld, Input, Outcome, Phase, Player, STEP},
     worldgen::Cell,
 };
 use Cmd::*;
@@ -625,4 +628,36 @@ fn the_farm_board_calls_only_for_those_who_need_a_paw() {
         (text.as_str(), mark),
         ("ждёт груз: сундук пуст", Mark::Waits)
     );
+}
+
+/// Издали видно, чем он занят: без ленты спит, с лентой не спит, а дошёл до конца — над ним звёздочка.
+#[test]
+fn a_sign_over_the_cat_tells_what_he_is_up_to() {
+    let atlas = Atlas::new(&[Style::default(); 8]);
+    let mut world = yard();
+    let album = Album::new(&atlas, &world.catalog);
+    // Последним рисуется значок, а нет его — глаза.
+    let last = |world: &GameWorld| {
+        let i = world.building_at(at(0, 0)).unwrap();
+        let mut canvas = Canvas::default();
+        Pen::new(&mut canvas, (0, 0), 1.).building(world, i, &album);
+        match canvas.list.last() {
+            Some(Draw::Rect(_, color)) => color.alpha(1.),
+            other => panic!("{other:?}"),
+        }
+    };
+    let (snore, star) = (Rgba::rgb(0.88, 0.92, 1.0), Rgba::opaque(0xFFE45C));
+    assert_eq!(last(&world), snore);
+    load(&mut world, &[Step, Turn]);
+    assert_eq!(last(&world), SCREEN);
+    ask(&mut world, ConsoleOp::Run);
+    play(&mut world, 0.5);
+    assert_eq!((console(&world).phase, last(&world)), (Phase::Runs, SCREEN));
+    while console(&world).phase == Phase::Runs {
+        play(&mut world, STEP);
+    }
+    play(&mut world, 0.5);
+    assert_eq!((console(&world).phase, last(&world)), (Phase::Done, star));
+    play(&mut world, 1.);
+    assert_eq!(last(&world), SCREEN, "отпраздновал");
 }
