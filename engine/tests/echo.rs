@@ -503,7 +503,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
             .collect::<Vec<_>>()
     };
     let empty = paint(&sky);
-    sky.grow(&lake.world);
+    sky.grow(&lake.world, None);
     let grove = paint(&sky);
     let dots = changed(&empty, &grove);
     let is_right = lake.world.echo.shore.unwrap().is_right();
@@ -511,7 +511,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     assert!(dots.iter().all(|&(x, _)| (x > size.0 / 2) == is_right));
 
     assert!(lake.world.echo.song.learn(Shape::Lake, 1, &[1, 2]));
-    sky.grow(&lake.world);
+    sky.grow(&lake.world, None);
     let islands = paint(&sky);
     assert!(changed(&grove, &islands).len() > 300);
     // Лапа зовёт озеро: отзывается его островок, а роща стоит как стояла.
@@ -521,7 +521,7 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     let (voice, pulse) = lake.world.singer.echo();
     assert_eq!(voice, Shape::Lake);
     assert!(pulse > 0.);
-    sky.grow(&lake.world);
+    sky.grow(&lake.world, None);
     let answer = changed(&islands, &paint(&sky));
     assert!(
         !answer.is_empty() && answer.len() < 1200,
@@ -530,4 +530,35 @@ fn the_grove_stands_on_the_side_of_the_shore_and_one_island_answers() {
     );
     let target = lake.world.target(lake.world.aim_cell(lake.paw()));
     assert_eq!(target.map(|target| target.deed), Some(Deed::Paw));
+}
+
+#[test]
+fn a_guest_sees_his_own_grove_where_the_world_has_none() {
+    let size = (640, 360);
+    let lake = Lake::singing(&[Shape::Lake]);
+    let own = lake.world.echo.song.clone();
+    assert_ne!(own.color, 0);
+    let paint = |sky: &Sky| {
+        let mut pixels = vec![0; (size.0 * size.1) as usize];
+        sky.draw(&mut pixels, size.1, (4000, 600), 77.5);
+        pixels
+    };
+    // Мир на сервере, у которого своей рощи нет.
+    let bare = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    assert!(bare.far_grove().is_none());
+    let mut sky = Sky::new(Biome::Meadow, size, &bare.clock);
+    let empty = paint(&sky);
+    sky.grow(&bare, None);
+    assert!(paint(&sky) == empty);
+    sky.grow(&bare, Some(&own));
+    let seen = paint(&sky);
+    assert!(seen.iter().zip(&empty).filter(|(a, b)| a != b).count() > 1000);
+    // Своя роща мира главнее: гость видит её, а не свою.
+    let mut other = own.clone();
+    other.color = if own.color == 1 { 2 } else { 1 };
+    let mut sky = Sky::new(Biome::Meadow, size, &lake.world.clock);
+    sky.grow(&lake.world, None);
+    let world_grove = paint(&sky);
+    sky.grow(&lake.world, Some(&other));
+    assert!(paint(&sky) == world_grove);
 }

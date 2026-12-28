@@ -453,7 +453,9 @@ impl Scene {
     pub fn settle(&mut self) {
         self.view.settle(&mut self.world.cells);
         self.sky.turn(&self.world.clock);
-        self.sky.grow(&self.world);
+        // В гостях на сервере видна и своя роща, если у мира её нет.
+        let own = self.shows_own_grove().then_some(&self.own_grove);
+        self.sky.grow(&self.world, own);
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);

@@ -2436,6 +2436,13 @@ impl App {
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
                 self.profile.light_threads |= scene.light_threads;
+                if let Some(grove) = scene.grove_news.take() {
+                    // Своя роща видна и из миров на сервере. Не записалась — запишем, когда имена сменятся.
+                    let _ = worlds::set(&self.worlds, "story", "grove", grove.clone());
+                    self.profile.grove =
+                        mur_glitch_core::echo::song::Song::read(Some(&grove), false);
+                    self.profile.grove_home = grove.flag("home", false);
+                }
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
             }
