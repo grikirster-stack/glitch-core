@@ -32,7 +32,7 @@ pub(crate) struct History {
 
 /// При перелёте меняются seed и biome, но не дом, режим и холст.
 #[derive(Debug, PartialEq, Eq)]
-struct Origin {
+pub(super) struct Origin {
     home: i64,
     creative: bool,
     handmade: bool,
@@ -40,7 +40,7 @@ struct Origin {
 }
 
 impl Origin {
-    fn of(save: &LegacySave) -> Self {
+    pub(super) fn of(save: &LegacySave) -> Self {
         let summary = save.summary();
         Self {
             home: summary.home_seed,
@@ -63,7 +63,11 @@ impl Origin {
 
     /// Проверяем и припаркованные края: иначе при перелёте вместо повреждённого
     /// края игра откроет заново сгенерированный. Сами файлы не пересобираем.
-    fn validate(&self, saved: LegacySave, player: Option<Player>) -> Result<(), &'static str> {
+    pub(super) fn validate(
+        &self,
+        saved: LegacySave,
+        player: Option<Player>,
+    ) -> Result<(), &'static str> {
         self.check(&saved)?;
         if let Some(parks) = saved.data.get("parks") {
             let parks = parks.as_dictionary().ok_or("Повреждён список краёв")?;

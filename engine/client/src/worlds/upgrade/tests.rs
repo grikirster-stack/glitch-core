@@ -1,0 +1,197 @@
+use super::*;
+use crate::{
+    screen::Device,
+    worlds::{self, Wallet},
+};
+use mur_glitch_core::{campaign::Chapter, godot::Variant};
+use std::hash::{BuildHasher, RandomState};
+
+const WORLD: &[u8] = include_bytes!("../../../../../tools/fixtures/saves/v0.93.4.sav");
+const OLD: &[u8] = include_bytes!("../../../../../tools/fixtures/saves/v0.60.0.sav");
+const CAT: &str = r#"[profile]
+uid=253
+nick="Василиса"
+cats=1
+look=8
+[skills]
+levels=9
+[wallet]
+fish=125
+map_7=31
+[paid]
+dawn_7_0=10
+[shop]
+owned=PackedStringArray("amber")
+[campaign]
+done=PackedStringArray("postcard")
+stars={"postcard": 3}
+[atelier]
+light=4
+[ui]
+language="en"
+"#;
+
+fn files() -> PathBuf {
+    let n = RandomState::new().hash_one(std::process::id());
+    let root = std::env::temp_dir().join(format!("mur-upgrade-{n:016x}"));
+    fs::create_dir(&root).unwrap();
+    root
+}
+
+#[test]
+fn the_upgrade_keeps_worlds_parks_stars_and_the_time_away() {
+    let dir = files();
+    let own = dir.join("worlds");
+    fs::write(dir.join("save_1.sav"), WORLD).unwrap();
+    fs::write(dir.join("save_1@snow.sav"), OLD).unwrap();
+    fs::write(dir.join("save_s_Сад.sav"), OLD).unwrap();
+    fs::write(dir.join("save_2~t12.sav"), WORLD).unwrap();
+    fs::write(dir.join("save_3.sav.tmp"), b"GCSV").unwrap();
+    fs::write(dir.join("save_1@city.sav.tmp"), b"GCSV").unwrap();
+    fs::write(
+        dir.join("saves.cfg"),
+        "[saves]\nfav=PackedStringArray(\"1\")\n",
+    )
+    .unwrap();
+    let stamp = dir
+        .join("save_1.sav")
+        .metadata()
+        .unwrap()
+        .modified()
+        .unwrap();
+    prepare(&dir).unwrap();
+    let mut list = worlds::list(&own, None);
+    list.sort();
+    let first = own.join("1.mgw");
+    assert_eq!(list, [first.clone(), own.join("s_Сад.mgw")]);
+    let saved = save::decode(&fs::read(&first).unwrap()).unwrap();
+    let parks = saved.data.get("parks").unwrap();
+    assert_eq!(parks.get("snow").and_then(Variant::as_bytes), Some(OLD));
+    assert_eq!(first.metadata().unwrap().modified().unwrap(), stamp);
+    assert!(Favorites::read(&own, None).has(&first));
+    let player = worlds::player(&start(&dir).unwrap().profile, Device::Touch);
+    worlds::open(&first, player).unwrap();
+    fs::remove_file(&first).unwrap();
+    prepare(&dir).unwrap();
+    assert!(!first.exists());
+    assert_eq!(fs::read(dir.join("save_1.sav")).unwrap(), WORLD);
+    assert_eq!(fs::read(dir.join("save_1@snow.sav")).unwrap(), OLD);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn one_wallet_after_a_purchase_and_two_restarts() {
+    let dir = files();
+    fs::write(dir.join("profile.cfg"), CAT).unwrap();
+    prepare(&dir).unwrap();
+    let app = start(&dir).unwrap();
+    let cat = &app.profile;
+    assert_eq!(cat.nick.as_deref(), Some("Василиса"));
+    assert_eq!(
+        (cat.uid, cat.skills, cat.light_threads, cat.look),
+        (253, 9, 4, 8)
+    );
+    assert_eq!(cat.owned, ["amber"]);
+    assert_eq!(cat.language, "en");
+    assert!(cat.has_passed(Chapter::Postcard));
+    assert_eq!(cat.laurels()[0], 3);
+    let mut wallet = Wallet::default();
+    let mut purse = wallet.open(&app.worlds, cat);
+    assert_eq!(purse.fish, Some(125));
+    assert_eq!(purse.maps["map_7"], 31);
+    assert_eq!(purse.paid["dawn_7_0"], 10);
+    purse.fish = Some(115);
+    purse.paid.insert("dawn_7_0".into(), 11);
+    wallet.save(&app.worlds, cat, &purse).unwrap();
+    worlds::set(&app.worlds, "profile", "nick", "Вася".into()).unwrap();
+    for _ in 0..2 {
+        prepare(&dir).unwrap();
+        let again = start(&dir).unwrap();
+        assert_eq!(again.profile.nick.as_deref(), Some("Вася"));
+        assert_eq!(worlds::purse(&again.worlds, &again.profile), purse);
+    }
+    assert_eq!(fs::read_to_string(dir.join("profile.cfg")).unwrap(), CAT);
+    fs::write(base(&app.worlds).join("profile.cfg"), b"").unwrap();
+    assert!(prepare(&dir).is_err());
+    fs::write(base(&app.worlds).join("profile.cfg"), b"[wallet]\nfish=1").unwrap();
+    assert!(prepare(&dir).is_err());
+    fs::remove_file(base(&app.worlds).join("profile.cfg")).unwrap();
+    assert!(prepare(&dir).is_err());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn retry_does_not_publish_a_half_import_or_overwrite_an_existing_folder() {
+    let dir = files();
+    let own = dir.join("worlds");
+    fs::write(dir.join("profile.cfg"), "[profile]\nlook=\"").unwrap();
+    fs::write(dir.join("save_1.sav"), WORLD).unwrap();
+    assert!(prepare(&dir).is_err());
+    assert!(!own.exists());
+    fs::write(dir.join("profile.cfg.tmp"), CAT).unwrap();
+    fs::create_dir(dir.join(STAGE)).unwrap();
+    fs::write(dir.join(STAGE).join("partial"), b"broken").unwrap();
+    prepare(&dir).unwrap();
+    assert_eq!(start(&dir).unwrap().profile.fish, 125);
+    assert!(!own.join("partial").exists());
+    assert!(own.join("1.mgw").is_file());
+    assert!(dir.join("profile.cfg.tmp").is_file());
+    fs::remove_file(own.join(MARK)).unwrap();
+    assert!(prepare(&dir).is_err());
+    assert!(own.join("1.mgw").is_file());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn failed_read_never_drops_a_park_or_the_primary_slot() {
+    let dir = files();
+    fs::write(dir.join("save_1.sav"), WORLD).unwrap();
+    fs::write(dir.join("save_1@snow.sav"), b"GCSV").unwrap();
+    assert!(prepare(&dir).is_err());
+    assert!(!dir.join("worlds").exists());
+    assert_eq!(fs::read(dir.join("save_1.sav")).unwrap(), WORLD);
+    fs::remove_file(dir.join("save_1@snow.sav")).unwrap();
+    fs::write(dir.join("save_2.sav"), b"GCSV").unwrap();
+    assert!(prepare(&dir).is_err());
+    assert!(!dir.join("worlds").exists());
+    fs::write(dir.join("save_2.sav.tmp"), WORLD).unwrap();
+    prepare(&dir).unwrap();
+    assert_eq!(start(&dir).unwrap().own.len(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_upgrade_screen_uses_the_menu_palette() {
+    let mut image = vec![0; 640 * 360];
+    for failed in [false, true] {
+        notice(&mut image, failed);
+        for color in [
+            crate::title::BACKGROUND,
+            crate::title::BORDER,
+            crate::title::MINT,
+            crate::title::GOLD,
+        ] {
+            assert!(image.contains(&(color | 0xff000000)));
+        }
+    }
+}
+
+#[test]
+fn the_complete_godot_profile_survives_the_switch() {
+    // Настоящий ConfigFile из tools/save_reference.gd, включая сложные типы.
+    let bytes = include_bytes!("../../../../tests/profile.cfg");
+    let config = ConfigFile::parse(bytes).unwrap();
+    let dir = files();
+    fs::write(dir.join("profile.cfg"), bytes).unwrap();
+    prepare(&dir).unwrap();
+    let app = start(&dir).unwrap();
+    assert_eq!(
+        app.profile,
+        mur_glitch_core::profile::Profile::read(&config)
+    );
+    assert_eq!(
+        fs::read(base(&app.worlds).join("profile.cfg")).unwrap(),
+        bytes
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

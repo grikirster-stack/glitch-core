@@ -11,6 +11,8 @@ mod purse;
 pub(crate) mod show;
 mod threads;
 mod trial;
+#[cfg(any(target_os = "android", test))]
+pub(crate) mod upgrade;
 mod workshop;
 pub(crate) use album::{read_album, write_album};
 #[cfg(test)]
