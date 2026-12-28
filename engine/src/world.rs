@@ -489,6 +489,10 @@ pub struct GameWorld {
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
+    /// Снизу слышат один колокольчик, а земля рядом с котиком не светится: так в игре на Godot, и сверки с ней
+    /// это включают.
+    #[state(skip)]
+    pub bell_only: bool,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
     pub beams: Beams,
@@ -1017,6 +1021,7 @@ impl GameWorld {
             knock: Knock::default(),
             echo: Echo::default(),
             is_idle: false,
+            bell_only: false,
             citizens,
             beams,
             doors: Doors::default(),

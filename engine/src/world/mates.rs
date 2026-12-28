@@ -102,6 +102,7 @@ macro_rules! own {
             knock: _,
             echo: _,
             is_idle: _,
+            bell_only: _,
             citizens: _,
             beams: _,
             doors: _,
