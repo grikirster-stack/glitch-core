@@ -268,6 +268,25 @@ static func tale_row(was: Array) -> String:
 	return ""
 
 
+## Новичку, которого позвали посреди истории: что здесь уже было — одной строкой ленты, под тем же заголовком, что у
+## карточки. Собрана Tr.pack: переведёт он сам. "" — ещё ничего: на первый стук его и так зовёт карточка. Вернувшемуся
+## то же говорит tale_row.
+static func tale_so_far() -> String:
+	var parts: Array = []
+	var song: StarEchoSong = Game.star_song
+	if Tech.letters_done() > 0:
+		# TRANSLATORS: новичку в сетевой игре: сколько писем из семи друзья уже собрали по кусочкам
+		parts.append(Tr.pack("Писем Первой семёрки сложено: %d из %d.", [Tech.letters_done(), SevenLetters.LANDS.size()]))
+	if song.color != 0:
+		parts.append(Tr.pack("За озером растёт роща «%s».", [StarEchoSong.packed(song.tune(song.color))]))
+	if parts.is_empty() and Game.knock.state >= Knock.St.ANSWERED:
+		parts.append(Tr.word("Снизу стучали, и твои друзья ответили."))
+	if parts.is_empty():
+		return ""
+	# TRANSLATORS: {title} — «Кто стучит?», {tale} — одно-два предложения о том, что уже случилось
+	return Tr.pack("{title} {tale} Всё записано в журнале (J).", {"title": Tr.word(Knock.TITLE), "tale": Tr.join(parts, " ")})
+
+
 ## Карточка хозяину uid, чьё хозяйство стало общим, пока его не было (gone — запись
 ## NetLapse.freed, left — когда он ушёл по отметке ухода; 0 — отметки нет). Что прибавилось в
 ## сундуках, тут не считаем: сундуки уже не его.

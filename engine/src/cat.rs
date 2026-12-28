@@ -1,8 +1,9 @@
 //! Рисунок котика: окрас, раскладка частей и одёжка края
 //! (`_cat_layout`, `_draw_cat` и `_draw_outfit` из scripts/core/avatar.gd).
 //!
-//! Скафандр прежней игры не переносим: его головы игра давно рисует котиком. Вышивка
-//! из ателье и огонёк переклички придут со своими системами.
+//! Нашивку ателье рисуем поверх окраса, под ремнём и бубенчиком.
+
+pub mod patch;
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -574,6 +575,36 @@ pub(crate) fn draw_lamp(canvas: &mut Canvas, pose: &Pose, answered: bool) {
 
 /// Рисует котика вокруг начала координат, лапками на высоте 11.
 pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &Outfit) {
+    draw_stitched(canvas, look, pose, mood, outfit, None);
+}
+
+/// Вышивка даёт не более 8 × 7 прямоугольников подряд до поворота героя.
+/// Номер первой команды и биты остальных сохраняют порядок под ремнём.
+#[derive(Default)]
+pub(crate) struct Highlights {
+    start: usize,
+    lit: u64,
+}
+
+impl Highlights {
+    pub fn is_empty(&self) -> bool {
+        self.lit == 0
+    }
+
+    pub fn contains(&self, index: usize) -> bool {
+        let n = index.wrapping_sub(self.start);
+        n < 64 && self.lit & (1 << n) != 0
+    }
+}
+
+pub(crate) fn draw_stitched(
+    canvas: &mut Canvas,
+    look: Look,
+    pose: &Pose,
+    mood: &Mood,
+    outfit: &Outfit,
+    stitch: Option<patch::Stitch<'_>>,
+) -> Highlights {
     use Pattern::*;
     let layout = Layout::new(pose);
     let coat = look.coat();
@@ -694,6 +725,25 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
         Stars => brush.fill(&[dot(-2., body + 3.), dot(1., body + 6.)], light),
         Plain | Points => (),
     }
+    let mut highlights = Highlights {
+        start: brush.canvas.list.len(),
+        lit: 0,
+    };
+    if let Some(embroidery) = stitch {
+        // Полоски уже отзеркалены. Сама грудка симметрична относительно x=0.
+        embroidery.draw(
+            layout.torso,
+            brush.left,
+            mood.hurt,
+            pose.breath,
+            |rect, color, lit| {
+                if lit {
+                    highlights.lit |= 1 << (brush.canvas.list.len() - highlights.start);
+                }
+                brush.canvas.rect(rect, color);
+            },
+        );
+    }
     if pack == Pack::Satchel {
         let strap = [0., 1., 2., 3., 4., 5.].map(|i| dot(2. - i, body + i));
         brush.fill(&strap, BAG);
@@ -810,6 +860,7 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
     if layout.reaches {
         arm(&mut brush);
     }
+    highlights
 }
 
 fn dot(x: f32, y: f32) -> Rect {

@@ -48,7 +48,8 @@ var watching: Player = null
 var away_rows: Array = []
 var _away_t: float = 0.0
 ## Хост: кому и через сколько секунд сказать, что наработало его хозяйство ({герой: [секунд,
-## отметка ухода]}). Не сразу: мир вошедшего ещё собирается, а спавший — доходит по часам.
+## отметка ухода]}), а новичку — что тут уже было в истории ([секунд, null]). Не сразу: мир вошедшего ещё
+## собирается, а спавший — доходит по часам.
 var _away_due: Dictionary = {}
 ## Столько секунд после входа хост ждёт с карточкой; столько клиент пробует её показать.
 const AWAY_DELAY: float = 1.5
@@ -146,6 +147,8 @@ func _on_joined(p) -> void:
 		var was: Dictionary = NetAway.clean(entry.get("away"))
 		if not was.is_empty() or NetLapse.freed.has(p.net_uid):
 			_away_due[p] = [AWAY_DELAY, was]
+	elif NetAway.tale_so_far() != "":
+		_away_due[p] = [AWAY_DELAY, null]
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
 	Game.fair.reconnect(p)
 	if not Links.greet(p):
@@ -550,6 +553,9 @@ func _away_tell(delta: float) -> void:
 		if float(rec[0]) > 0.0:
 			continue
 		_away_due.erase(p)
+		if rec[1] == null:
+			p.tell(NetAway.tale_so_far(), Knock.COLOR)
+			continue
 		var rows: Array = NetAway.rows(p, rec[1])
 		if rows.is_empty():
 			continue

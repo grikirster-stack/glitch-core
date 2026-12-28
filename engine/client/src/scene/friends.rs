@@ -164,7 +164,7 @@ impl Scene {
             let at = friend.hero.position;
             if near.contains(at.x, at.y) {
                 sketch.move_to(Vec2::default());
-                self.draw_player(sketch, &friend.shown());
+                self.draw_player(sketch, &friend.shown(), None, |_, _| {});
             }
         }
         sketch.move_to(Vec2::default());
