@@ -213,7 +213,7 @@ impl Scene {
             return leaf.say(&row.text, DIM);
         }
         let letters = leaf.letters - INDENT;
-        let words = match self.world.call_way(row).filter(|_| row.mark == Mark::Asks) {
+        let words = match self.world.call_way(row).filter(|_| row.shows_way()) {
             Some(way) => format!("{} · {way}", row.text),
             None => row.text.clone(),
         };

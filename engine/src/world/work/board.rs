@@ -48,7 +48,10 @@ pub enum Mark {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Deal {
     /// Научить работника с таким именем до такой звезды. По имени, а не по месту: он мог перейти.
-    Lesson { name: u8, stars: u8 },
+    Lesson {
+        name: u8,
+        stars: u8,
+    },
     /// Праздник двора.
     Feast,
     Fair(FairAct),
@@ -181,6 +184,11 @@ impl Row {
             cell: Some(cell),
             ..self
         }
+    }
+
+    /// Говорит ли строка, в какой это стороне: так находят зовущего и двор соседа по ярмарке.
+    pub fn shows_way(&self) -> bool {
+        self.mark == Mark::Asks || self.icon.is_none() && self.cell.is_some()
     }
 
     /// Как назвать дорогу к ней: «Уголёк · корзина» — «Уголёк», «Горам» на почте — «Ракета».

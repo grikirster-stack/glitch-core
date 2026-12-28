@@ -92,11 +92,12 @@ impl GameWorld {
     /// Пусты ли эти клетки двора: ни построек, ни воды.
     fn are_empty(&self, bot: Bot, spots: &[Spot]) -> bool {
         let is_empty = |&spot: &Spot| {
-            self.yard_spot(bot, spot).is_some_and(|cell @ Cell { x, y }| {
-                self.cells.tile(x, y) == AIR
-                    && self.cells.water_at(x, y) == 0
-                    && self.building_at(cell).is_none()
-            })
+            self.yard_spot(bot, spot)
+                .is_some_and(|cell @ Cell { x, y }| {
+                    self.cells.tile(x, y) == AIR
+                        && self.cells.water_at(x, y) == 0
+                        && self.building_at(cell).is_none()
+                })
         };
         spots.iter().all(is_empty)
     }
@@ -116,10 +117,7 @@ impl GameWorld {
             let (x, y) = plant.stands();
             (x - ground.x).abs() <= gap && (y - ground.y).abs() <= 2
         });
-        is_planks
-            && self.building_at(ground).is_none()
-            && (1..=3).all(is_open)
-            && !is_crowded
+        is_planks && self.building_at(ground).is_none() && (1..=3).all(is_open) && !is_crowded
     }
 
     // ------------------------------------------------------------------ СНЕЖОК
@@ -187,7 +185,12 @@ impl GameWorld {
         }
         let ember = Vec::from([("dir", 0.into()), ("coal", 4.into())]);
         self.put_up(Bot::Angler, Kind::Ember, EMBER, ember);
-        self.put_up(Bot::Angler, Kind::Sensor, SENSOR, Vec::from([("dir", LOW.into())]));
+        self.put_up(
+            Bot::Angler,
+            Kind::Sensor,
+            SENSOR,
+            Vec::from([("dir", LOW.into())]),
+        );
         if let Some(rod) = self.put_up(Bot::Angler, Kind::Rod, SECOND_ROD, Vec::new()) {
             self.staff(rod, 3);
         }
@@ -233,7 +236,9 @@ impl GameWorld {
 
     /// Вишня и цветочный куст у корзины: покупатели просят не одни яблоки.
     fn grow_garden(&mut self) -> bool {
-        let has_room = GARDEN.iter().all(|&(dx, _)| self.has_tree_room(Bot::Merchant, dx, 2));
+        let has_room = GARDEN
+            .iter()
+            .all(|&(dx, _)| self.has_tree_room(Bot::Merchant, dx, 2));
         if has_room {
             for (dx, kind) in GARDEN {
                 self.grow_neighbor(Bot::Merchant, dx, kind);
@@ -285,10 +290,22 @@ impl GameWorld {
         let plan: [(Kind, Spot, Vec<(&str, Variant)>); 7] = [
             (Kind::Chest, FLOUR_CHEST, Vec::new()),
             (Kind::Clockwork, CONSOLE, console.into()),
-            (Kind::Oven, OVEN, Vec::from([("bake", (bake as i64).into())])),
-            (Kind::OrderBox, PIE_BOX, Vec::from([("orders", Vec::from([order]).into())])),
+            (
+                Kind::Oven,
+                OVEN,
+                Vec::from([("bake", (bake as i64).into())]),
+            ),
+            (
+                Kind::OrderBox,
+                PIE_BOX,
+                Vec::from([("orders", Vec::from([order]).into())]),
+            ),
             (Kind::Sensor, PIE_SENSOR, Vec::from([("dir", LOW.into())])),
-            (Kind::Blinker, PIE_BLINKER, Vec::from([("dir", FAST.into())])),
+            (
+                Kind::Blinker,
+                PIE_BLINKER,
+                Vec::from([("dir", FAST.into())]),
+            ),
             (Kind::Ember, PIE_EMBER, ember.into()),
         ];
         for (kind, spot, own) in plan {
@@ -328,7 +345,9 @@ impl GameWorld {
         let pies = count(chest, pie).min(self.buildings[box_].ordered(pie));
         let lack = FRUIT - i64::from(count(chest, fruit));
         let more = lack.min(i64::from(count(store, fruit)) - SPARE).max(0);
-        for (from, to, item, count) in [(chest, box_, pie, pies), (store, chest, fruit, more as u32)] {
+        for (from, to, item, count) in
+            [(chest, box_, pie, pies), (store, chest, fruit, more as u32)]
+        {
             let taken = self.buildings[from].take_out(Stack::new(item, count));
             self.stow_goods(to, item, taken.count);
         }
@@ -411,7 +430,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ РАССВЕТ
 
     /// Сколько раз сосед уже вырос.
-    pub(super) fn yard_level(&self, bot: Bot) -> usize {
+    pub fn yard_level(&self, bot: Bot) -> usize {
         match bot {
             Bot::Angler => self.angler_level(),
             Bot::Merchant => self.merchant_level(),
@@ -514,7 +533,9 @@ impl GameWorld {
         let is_fed = fruit.is_some()
             || store.is_some_and(|store| {
                 let fruit = local(Item::APPLE, self.land.biome);
-                !self.buildings[store].take_out(Stack::new(fruit, 1)).is_empty()
+                !self.buildings[store]
+                    .take_out(Stack::new(fruit, 1))
+                    .is_empty()
             });
         if is_fed {
             self.waters.list[water].fed = POND_FEED_TIME;

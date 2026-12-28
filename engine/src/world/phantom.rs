@@ -404,7 +404,7 @@ impl Phantom {
         self.choose(world, if hidden { f64::INFINITY } else { gap }, light);
         let travels = self.aim(world);
         if self.kind == Shadow::Doppel {
-            let frozen = self.stun <= 0.0 && !self.fear.wave && self.is_watched(world);
+            let frozen = self.stun <= 0.0 && !self.fear.wave && self.is_watched(world, gap);
             if frozen && !self.frozen {
                 world.omens.push(Omen::Whisper { at: self.position });
             }
@@ -661,11 +661,17 @@ impl Phantom {
     }
 
     /// Смотрит ли на двойника хоть один герой. Кто копает или открыл окно, тот не смотрит.
-    fn is_watched(&mut self, world: &GameWorld) -> bool {
+    fn is_watched(&mut self, world: &GameWorld, gap: f64) -> bool {
         let alone = world.players() == 1;
         (0..world.players()).any(|who| {
             let hero = world.cat(who);
-            let near = self.position.distance_to(hero.position) < DOPPEL_GAZE_PX;
+            // Одиночная игра меряет в начале кадра: вышедшая заново тень один кадр ещё «под взглядом».
+            let gap = if alone {
+                gap
+            } else {
+                self.position.distance_to(hero.position)
+            };
+            let near = gap < DOPPEL_GAZE_PX;
             let aside = self.position.x() - hero.position.x();
             let turned = aside.abs() > 4.0 && sign(aside) != hero.facing;
             if !near || turned || world.is_engrossed(who) || hero.is_dead() && !alone {

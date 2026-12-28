@@ -148,7 +148,12 @@ impl Fair {
         }
         // Кто был впереди до записи, тому уже сказали.
         let is_told = |yard: &&Yard| yard.feud.phase == Phase::Play && fair.lead(yard).is_gt();
-        fair.led = fair.yards.iter().filter(is_told).map(|yard| yard.id).collect();
+        fair.led = fair
+            .yards
+            .iter()
+            .filter(is_told)
+            .map(|yard| yard.id)
+            .collect();
         Some(fair)
     }
 
@@ -164,7 +169,9 @@ impl Fair {
             id > MERCHANT
                 && known(id)
                 && Bot::of_owner(uid).is_none()
-                && others.iter().all(|&(other, yard)| other != uid && yard != id)
+                && others
+                    .iter()
+                    .all(|&(other, yard)| other != uid && yard != id)
         });
         let neighbors = Bot::ALL.map(Bot::id);
         let is_paired = |yard: &Yard| {
@@ -196,7 +203,7 @@ impl Fair {
     }
 
     /// Раздел для файла мира. `None` — ярмарки в нём нет.
-    pub(super) fn save(&self) -> Option<Variant> {
+    pub fn save(&self) -> Option<Variant> {
         let marks = [&self.traded, &self.invited, &self.raided];
         if self.members.is_empty() && marks.iter().all(|uids| uids.is_empty()) {
             return None;
@@ -206,8 +213,14 @@ impl Fair {
         let members = members.map(|&(uid, id)| (uid.into(), i64::from(id).into()));
         let mut file = Variant::Nil;
         file.set("day", self.day);
-        file.set("yards", self.yards.iter().map(Yard::save).collect::<Vec<_>>());
-        file.set("members", Variant::Dictionary(Dictionary(members.collect())));
+        file.set(
+            "yards",
+            self.yards.iter().map(Yard::save).collect::<Vec<_>>(),
+        );
+        file.set(
+            "members",
+            Variant::Dictionary(Dictionary(members.collect())),
+        );
         file.set("raided", list(&self.raided));
         file.set("traded", list(&self.traded));
         file.set("invited", list(&self.invited));
@@ -313,7 +326,10 @@ impl GameWorld {
     /// Дворы из файла встают на свои места. В ранних записях у соседей ещё не было построек — место для них
     /// ищут теперь (`Game.load_state`).
     pub(super) fn open_fair(&mut self) {
-        let sites = self.rest.get("game").and_then(|game| game.get("fair_sites"));
+        let sites = self
+            .rest
+            .get("game")
+            .and_then(|game| game.get("fair_sites"));
         let is_old = sites.is_none() && !self.fair.is_empty() && self.has_fair();
         self.fair.lots = self.read_lots(sites);
         if is_old {
@@ -426,9 +442,7 @@ impl GameWorld {
         let mine = yard.rating();
         let others = self.fair.yards.iter().map(Yard::rating);
         let above = others.filter(|&other| other > mine).min();
-        above.is_some_and(|above| {
-            yard.now().score < crate::fair::shift_goal(&yard.history, above)
-        })
+        above.is_some_and(|above| yard.now().score < crate::fair::shift_goal(&yard.history, above))
     }
 
     /// Участвует ли хозяин постройки. В мастерской ярмарки нет, а схемы для неё там собирают.
@@ -483,7 +497,8 @@ impl GameWorld {
             FairAct::Invite(rival) => {
                 let other = self.fair.yard(rival).filter(|yard| yard.feud.is_free());
                 let is_ready = feud.is_free() && !self.fair.invited.contains(&uid);
-                let other = other.filter(|_| is_ready && rival != id && !self.is_yard_deserted(rival));
+                let other =
+                    other.filter(|_| is_ready && rival != id && !self.is_yard_deserted(rival));
                 let other = other.ok_or(CHANGED)?;
                 let (shifts, best) = (other.history.len(), crate::fair::best_shift(&other.history));
                 self.fair.invited.push(uid);
@@ -501,7 +516,11 @@ impl GameWorld {
             }
             FairAct::Accept(rival) => {
                 let is_offered = feud.phase == Phase::Offer && feud.rival == rival;
-                let caller = self.fair.yard(rival).filter(|_| is_offered).ok_or(CHANGED)?;
+                let caller = self
+                    .fair
+                    .yard(rival)
+                    .filter(|_| is_offered)
+                    .ok_or(CHANGED)?;
                 if rival > MERCHANT {
                     let caller = &caller.feud;
                     if caller.phase != Phase::Sent || caller.rival != id {
@@ -572,7 +591,9 @@ impl GameWorld {
             if self.owner(i) != Some(self.uid) {
                 continue;
             }
-            let staffed = self.workplace(i).is_some_and(|place| place.worker.is_some());
+            let staffed = self
+                .workplace(i)
+                .is_some_and(|place| place.worker.is_some());
             match building.kind {
                 Kind::Rod if staffed => lanes[Lane::Pond as usize] = true,
                 Kind::Stall => lanes[Lane::Stall as usize] = true,
@@ -589,7 +610,10 @@ impl GameWorld {
         const WHEAT: u32 = 2;
         let mut bag = self.bag.clone();
         let is_paid = bag.count_of(Item::WHEAT) >= WHEAT && bag.remove(Item::WHEAT, WHEAT);
-        let is_done = is_paid && bag.add(&self.catalog, Stack::new(Item::APPLE, 1)).is_empty();
+        let is_done = is_paid
+            && bag
+                .add(&self.catalog, Stack::new(Item::APPLE, 1))
+                .is_empty();
         if is_done {
             self.bag = bag;
         }

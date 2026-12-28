@@ -4,7 +4,7 @@ use mur_glitch_core::{
     catalog::Item,
     godot::Variant,
     world::{
-        work::{Deal, Entry, Mark, Row, Tone},
+        work::{Deal, Entry, Row, Tone},
         Card, FairAct, GameWorld,
     },
 };
@@ -60,7 +60,7 @@ fn board_lines(world: &GameWorld) -> Vec<String> {
 
 fn row_line(world: &GameWorld, row: &Row) -> String {
     let icon = row.icon.map_or(-1, |item| item.0.into());
-    let way = Some(row).filter(|row| row.mark == Mark::Asks);
+    let way = Some(row).filter(|row| row.shows_way());
     let way = way.and_then(|row| world.call_way(row)).unwrap_or_default();
     let deal = row.deal.map_or(String::new(), |deal| match deal {
         Deal::Lesson { name, stars } => format!("teach {}", name | stars << 4),

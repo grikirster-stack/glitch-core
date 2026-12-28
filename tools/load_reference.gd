@@ -1337,6 +1337,7 @@ func _frame() -> void:
 	_game._tick_city_salute(FRAME)
 	_game._tick_flora(FRAME)
 	load("res://scripts/world/chronicle.gd").tick(FRAME)
+	_game.fair.tick(FRAME)
 	_game._waters_t += FRAME
 	if _game._waters_t >= 2.0:
 		_fishery.tick(_game._waters_t * _game.DAY_LENGTH / Balance.PLAY_CYCLE if _game.play_clock() else _game._waters_t)

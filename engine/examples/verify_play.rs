@@ -5,6 +5,8 @@ mod board;
 mod common;
 #[path = "common/desks.rs"]
 mod desks;
+#[path = "common/fairground.rs"]
+mod fairground;
 #[path = "common/world.rs"]
 mod look;
 #[path = "common/sounds.rs"]
@@ -12,6 +14,7 @@ mod sounds;
 
 use board::{compare_board, count_rows, listen, salutes};
 use desks::Desks;
+use fairground::Fairground;
 use look::{
     beckon, bits, compare, compare_freight, compare_pets, compare_plates, compare_save,
     compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas, meet_wilds,
@@ -74,6 +77,7 @@ pub fn check(system: &str) {
     let mut brews = BTreeMap::new();
     let (mut goals, mut moods) = (BTreeMap::new(), BTreeMap::new());
     let mut desks = Desks::default();
+    let mut fairground = Fairground::default();
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -250,6 +254,7 @@ pub fn check(system: &str) {
                         & meet_players(&when, &world, expected, frame, &mut goals);
                 }
                 same &= desks.meet(&when, &world, expected, frame);
+                same &= fairground.meet(&when, &world, expected, frame);
                 if let Some(mood) = expected.list("moods").get(frame) {
                     let words = &expected.list("purrs")[frame];
                     same &= meet_giant(&when, &world, mood, words, &mut moods);
@@ -322,6 +327,7 @@ pub fn check(system: &str) {
                     failures += compare_freight(&when, expected, &world);
                     failures += compare_plates(&when, expected, &world);
                     failures += compare_board(&when, expected, &world);
+                    failures += fairground.compare(&when, &world, expected);
                     if has_homes {
                         failures += compare_pets(&when, expected, &world);
                     }
@@ -436,6 +442,7 @@ pub fn check(system: &str) {
         println!("Что было с Большим Муром: {moods:?}");
     }
     desks.report();
+    fairground.report();
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),
