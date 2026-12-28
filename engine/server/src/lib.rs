@@ -6,6 +6,7 @@
 mod bans;
 mod flags;
 mod hall;
+pub mod locks;
 pub mod moderation;
 mod pulse;
 pub mod signals;

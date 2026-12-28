@@ -578,8 +578,10 @@ impl App {
             }
             Some(Plea::Knock(place, key)) => {
                 let me = self.me();
+                let secret = self.profile.secret as u64;
                 let menu = self.menu.as_mut().unwrap();
                 if let Some(lobby) = &mut menu.lobby {
+                    lobby.secret = secret;
                     lobby.knock(place, key, me);
                 }
             }
@@ -596,6 +598,7 @@ impl App {
     ) {
         let me = self.me();
         let mut lobby = Lobby::default();
+        lobby.secret = self.profile.secret as u64;
         lobby.knock_over(wire, at, 0, me);
         self.menu.as_mut().unwrap().lobby = Some(lobby);
     }

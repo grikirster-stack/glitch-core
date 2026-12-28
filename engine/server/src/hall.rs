@@ -182,6 +182,15 @@ impl Hall {
         &mut self.quotas[i].1
     }
 
+    /// Замки котиков для записи рядом с миром, если их прибавилось.
+    pub fn take_locks(&mut self) -> Option<std::collections::BTreeMap<i64, u64>> {
+        self.host.take_locks()
+    }
+
+    pub fn set_locks(&mut self, locks: std::collections::BTreeMap<i64, u64>) {
+        self.host.set_locks(locks);
+    }
+
     /// Владелец сервера закрыл вход: кто из них играет, того отключаем. В ответе — их номера профилей и ники.
     pub fn bar(&mut self, barred: impl Fn(i64) -> bool + Send + 'static) -> Vec<(i64, String)> {
         self.host.bar(barred)

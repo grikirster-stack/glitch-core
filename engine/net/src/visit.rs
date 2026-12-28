@@ -67,6 +67,8 @@ pub struct Visit {
     host: SocketAddr,
     key: u32,
     me: Guest,
+    /// Тайна профиля: по ней сервер узнаёт, что котик с этим номером — наш. Её не видит никто, кроме хозяина мира.
+    secret: u64,
     session: u32,
     stage: Stage,
     /// Шагов без ответа.
@@ -93,6 +95,7 @@ impl Visit {
             host,
             key: 0,
             me,
+            secret: 0,
             session: lot(),
             stage: Stage::Knocking,
             silence: 0,
@@ -111,6 +114,11 @@ impl Visit {
     /// Ключ из приглашения: без него в чужой дом не пускают.
     pub fn with_key(self, key: u32) -> Self {
         Self { key, ..self }
+    }
+
+    /// Тайна профиля. Без неё котика с этим номером откроет тот, кто придёт с ним первым.
+    pub fn with_secret(self, secret: u64) -> Self {
+        Self { secret, ..self }
     }
 
     /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
@@ -190,7 +198,8 @@ impl Visit {
                     self.silence = 0;
                     if self.stage == Stage::Knocking {
                         self.stage = Stage::Loading;
-                        self.pipe.tell(kind::HELLO, &write(&self.me));
+                        let hello = (self.me.clone(), self.secret);
+                        self.pipe.tell(kind::HELLO, &write(&hello));
                     }
                     self.pipe.accept(ack, from, bytes);
                 }
