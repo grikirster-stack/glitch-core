@@ -72,6 +72,7 @@ func run_host() -> void:
 			"рыбок %d" % pail.fish)
 	Game.time_of_day = 0.3
 	chest.receive_item(IDs.I.COAL, 12)
+	chest.raid_stopped = true   # тени помяли её сундук — он её и позовёт
 	var pages0: Array = Tech.read_chapters.duplicate()
 	for part in SevenLetters.PARTS:
 		Tech.read_chapter(SevenLetters.page(0, part))   # история по сети общая и идёт без неё (ADR-039)
@@ -136,8 +137,8 @@ func _back(i: int) -> void:
 	if i == 1:
 		await _back_bare()
 		return
-	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty(), WAIT)
-	var rows: Array = coop().away_rows
+	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty() and NetCoop.away_ready(), WAIT)
+	var rows: Array = NetAway.filled(coop().away_rows, player)
 	ok("c%d: хост прислал карточку «пока тебя не было»" % i, got, str(rows))
 	ok("c%d: приветствие говорит, сколько её не было" % i, got and String(rows[0][0]) == "С возвращением! Тебя не было 1 ч.",
 			str(rows[0]) if got else "")
@@ -145,6 +146,12 @@ func _back(i: int) -> void:
 			and _has(rows, "Заходили:") and _has(rows, "Борис"), str(rows))
 	ok("c%d: письмо сложили без неё — в карточке и это" % i, _has(rows, "Кто стучит? Сложено: «Письмо из Снега»."), str(rows))
 	ok("c%d: копилку не тронули — строки о ней нет" % i, not _has(rows, "В копилках"))
+	ok("c%d: помятый сундук зовёт её — это видно с её устройства" % i, _has(rows, "Зовёт Сундук — помяли тени: почини камнем."), str(rows))
+	Tr.set_language("en", false)
+	var english: Array = NetAway.filled(coop().away_rows, player)
+	Tr.set_language(Tr.SOURCE, false)
+	ok("c%d: хост говорит по-русски, а с игрой на английском карточка — по-английски" % i, got and english.size() == rows.size()
+			and english.all(func(row) -> bool: return not has_cyrillic(String(row[0]).replace("Борис", "").replace("Хост", ""))), str(english))
 	ok("c%d: первая строка — в ленте" % i, notes_with("С возвращением! Тебя не было") == 1, str(notes))
 	var shown: bool = got and UI.pause != null and UI.pause.show_away(rows)
 	ok("c%d: карточка «С возвращением!» открывается, мир в сети не встаёт" % i, shown and UI.pause.visible
@@ -160,8 +167,8 @@ func _back(i: int) -> void:
 
 ## Борис вернулся: хозяйства у него в мире нет — карточка о мире (ADR-016, этап В8).
 func _back_bare() -> void:
-	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty(), WAIT)
-	var rows: Array = coop().away_rows
+	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty() and NetCoop.away_ready(), WAIT)
+	var rows: Array = NetAway.filled(coop().away_rows, player)
 	ok("c1: хозяйства нет, а карточка пришла — сколько не было и кто заходил", got
 			and String(rows[0][0]) == "С возвращением! Тебя не было 2 ч." and _has(rows, "Заходили:") and _has(rows, "Аня"),
 			str(rows))

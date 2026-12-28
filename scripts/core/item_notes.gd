@@ -780,9 +780,11 @@ const USES_SHOWN: int = 6
 
 ## Заметка из таблицы на языке игрока ("" остаётся пустой строкой); в мире без ниндзя — своя (ALONE).
 static func said(note: String) -> String:
-	if note == "":
-		return ""
-	return Tr.s(String(ALONE.get(note, note)) if Workers.come_alone() else note)
+	return Tr.s(_key(note)) if note != "" else ""
+
+
+static func _key(note: String) -> String:
+	return String(ALONE.get(note, note)) if Workers.come_alone() else note
 
 
 ## Что это и зачем ("" — у снятого предмета и своего блока мира).
@@ -904,15 +906,14 @@ static func has_howto(id: int) -> bool:
 
 ## Строка первой находки: «Хлам — чинит постройки…». "" — сказать нечего.
 static func first_line(id: int) -> String:
-	var text: String = about(id)
-	if text == "":
-		return ""
-	# После тире — со строчной, но «E — открыть» остаётся клавишей. Слово в одну букву — не
-	# клавиша: «В полёте…», «С серой…», а по-английски «A soft metal…».
-	var second: String = text.substr(1, 1)
-	if not text.begins_with("E ") and second == Tr.lower(second):
-		text = Tr.lower(text.substr(0, 1)) + text.substr(1)
-	return "%s — %s" % [Tr.s(DB.item_name(id)), text]
+	return Tr.shown(first_line_pack(id))
+
+
+## То же для Tr.pack: находку героя клиента называет хост, а читает её друг на своём языке. Раньше котику из
+## Испании на нашем сервере каждую новую вещь объясняли по-русски.
+static func first_line_pack(id: int) -> String:
+	var note: String = String(ABOUT.get(id, ""))
+	return Tr.pack("%s — %s", [Tr.word(DB.item_name(id)), Tr.after_dash(_key(note))]) if note != "" else ""
 
 
 ## Предметы «Находок» журнала: по порядку разделов ABOUT, без тех, что в рюкзак не попадают.

@@ -136,7 +136,7 @@ func _step(op: Array) -> void:
 			note = _words.shown(_box.net_cmd(null, _machine.ACT_KEEP, arg))
 		"turn":
 			_box.turn()
-			note = _box.turned_note(null)[0]
+			note = Tr.shown(_box.turned_note(null)[0])
 		"current":
 			_box.set_current(op[1])
 		"advance":

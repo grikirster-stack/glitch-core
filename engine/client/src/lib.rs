@@ -120,6 +120,8 @@ pub const BUTTONS: [(Action, i32, i32); 8] = [
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
     Menu(title::Target),
+    /// Кисть или ластик ателье до отпускания пальца.
+    Stitch,
     EnterWorld,
     Button(Action),
     /// Мышь на мире, палец на карте.
@@ -169,6 +171,8 @@ pub struct App {
     fish: (Option<i64>, Option<i64>),
     /// Не удалось записать новый остаток. Повторяем при следующем изменении и при записи мира.
     purse_pending: bool,
+    /// Последняя прочитанная или записанная версия общего кошелька.
+    wallet: worlds::Wallet,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     /// Мир, открытый с карты атласа.
@@ -262,6 +266,7 @@ impl App {
             voice: Voice::default(),
             fish: (None, None),
             purse_pending: false,
+            wallet: worlds::Wallet::default(),
             pending_colors: None,
             scene: None,
             file: PathBuf::new(),
@@ -482,8 +487,9 @@ impl App {
                 scene.open_pause();
             }
         }
+        let stitch = self.finish_stitch();
         let world = self.store();
-        self.save().and(world.map(drop))
+        self.save().and(world.map(drop)).and(stitch)
     }
 
     /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
@@ -495,8 +501,10 @@ impl App {
         match &mut self.scene {
             // Мир друга хранит он сам, а рыбки и навыки у каждого свои.
             Some(scene) if scene.is_visiting() => {
-                let purse = &scene.world().purse;
-                worlds::write_purse(&self.worlds, &self.profile, purse).map(|_| None)
+                let purse = &mut scene.map_to_save().purse;
+                self.wallet
+                    .save_scene(&self.worlds, &self.profile, purse)
+                    .map(|_| None)
             }
             Some(scene)
                 if scene.touched
@@ -509,9 +517,9 @@ impl App {
                     scene.wake_home();
                     scene.store_view();
                 }
-                let purse = &scene.world().purse;
+                let purse = &mut scene.map_to_save().purse;
+                let wallet = self.wallet.save_scene(&self.worlds, &self.profile, purse);
                 let balance = (purse.fish, purse.skill_fish());
-                let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
                 // Снятый памятник и расписку о возврате нельзя сохранять,
                 // пока кошелёк на диске не получил рыбки. Для отливки — так же.
                 if self.purse_pending || self.fish != balance {
@@ -535,7 +543,9 @@ impl App {
                     )
                     .map_err(io::Error::other)?;
                     self.file = file;
-                    self.leaving = false;
+                    if wallet.is_ok() {
+                        self.leaving = false;
+                    }
                     let start = scene.map_start.as_mut().unwrap();
                     start.trial = false;
                     start.last_write = last_write;
@@ -550,7 +560,9 @@ impl App {
                     worlds::write(&self.file, &bytes)?;
                 }
                 scene.editor_saved();
-                self.leaving = false;
+                if wallet.is_ok() {
+                    self.leaving = false;
+                }
                 // После успешной записи мира проба становится отдельной картой.
                 if let Some(start) = &mut scene.map_start {
                     start.trial = false;
@@ -577,13 +589,16 @@ impl App {
     /// Приход и траты на любой из двух счетов записываются сразу.
     fn keep_purse(&mut self) {
         let Some(scene) = &mut self.scene else { return };
-        let purse = &scene.world().purse;
+        let purse = &mut scene.map_to_save().purse;
         let balance = (purse.fish, purse.skill_fish());
         if balance == self.fish {
             return;
         }
-        self.fish = balance;
-        self.purse_pending = worlds::write_purse(&self.worlds, &self.profile, purse).is_err();
+        self.purse_pending = self
+            .wallet
+            .save_scene(&self.worlds, &self.profile, purse)
+            .is_err();
+        self.fish = (purse.fish, purse.skill_fish());
         if self.purse_pending {
             scene.say("Кошелёк не записался");
         }
@@ -712,7 +727,7 @@ impl App {
         (world.book, world.album) = (self.profile.book, self.profile.album);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
-        world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
+        world.take_purse(self.wallet.open(&self.worlds, &self.profile), run);
         self.show_world(world, cell);
     }
 
@@ -729,7 +744,7 @@ impl App {
         Guest {
             uid: self.profile.uid,
             player: worlds::player(&self.profile, self.home),
-            purse: worlds::purse(&self.worlds, &self.profile),
+            purse: self.wallet.open(&self.worlds, &self.profile),
             book: self.profile.book,
             album: self.profile.album,
             sower: worlds::sower(&self.profile),
@@ -1053,6 +1068,12 @@ impl App {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
         self.profile = worlds::profile(&self.worlds, saves);
+        if let Some(menu) = &mut self.menu {
+            menu.fish = worlds::Wallet::default()
+                .open(&self.worlds, &self.profile)
+                .fish
+                .unwrap_or(0);
+        }
         self.refresh_daily();
     }
 
@@ -1593,6 +1614,10 @@ impl App {
                 }
                 return;
             }
+            if touch == Some(Touch::Stitch) {
+                let _ = self.finish_stitch();
+                return;
+            }
             if let Some(Touch::Menu(target)) = touch {
                 self.cursor = if self.home == Device::Touch {
                     (-1, -1)
@@ -1738,7 +1763,13 @@ impl App {
         let (x, y) = (at.0 - left, at.1 - top);
         let in_view = STAGE.holds((x, y));
         if self.in_menu() {
-            if touch.is_none() {
+            if touch == Some(Touch::Stitch) {
+                self.drag_stitch(x, y);
+            } else if touch.is_none() {
+                if in_view && self.touches.is_empty() && self.start_stitch(x, y, id == SECOND) {
+                    self.touches.insert(id, Touch::Stitch);
+                    return;
+                }
                 let target = self
                     .menu_target(at)
                     .filter(|_| id >= 0 && in_view && self.touches.is_empty());

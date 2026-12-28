@@ -300,6 +300,64 @@ class CaseTest(unittest.TestCase):
         self.assertEqual(extract.case_problems(extract.ROOT), [])
 
 
+class GuestTest(unittest.TestCase):
+    """Строку для гостя переводит гость: Tr.pack и Tr.word, а не tr() у хозяина мира (ADR-013, Л3к)."""
+
+    def problems(self, source: str, others: str = "") -> list[str]:
+        functions, comments = extract.functions_of("scripts/x.gd", source)
+        named: dict[str, list] = {}
+        for function in functions + extract.functions_of("scripts/y.gd", others)[0]:
+            named.setdefault(function.name, []).append(function)
+        makers = {name: found[0] for name, found in named.items() if len(found) == 1 and found[0].text and found[0].ready}
+        return extract.guest_problems_in(functions, comments, makers)
+
+    def test_translation_inside_the_call(self):
+        found = self.problems('func f(p):\n\tp.tell(tr("Серия %d!") % n, C)\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn("scripts/x.gd:2", found[0])
+        self.assertIn("Tr.pack", found[0])
+
+    def test_variable_built_before_the_call(self):
+        source = ('func _walk_away(c) -> void:\n\tvar said: String = tr("%s ушёл.") % [Farm.customer_name(1),\n\t\t\t2]\n'
+                  '\tif c:\n\t\tsaid += " Да."\n\t_tell_owner(said, C)\n')
+        self.assertEqual(len(self.problems(source)), 1)
+
+    def test_word_put_into_a_pack_and_a_list(self):
+        source = 'func f(h):\n\tvar who: String = Tr.s("Большой Мур")\n\th.tell(Tr.pack("Гол! {who}", {"who": who}))\n'
+        self.assertEqual(len(self.problems(source)), 1)
+        source = 'func f(h):\n\tvar parts: Array = []\n\tparts.append(tr("раз"))\n\th.tell(Tr.join(parts))\n'
+        self.assertEqual(len(self.problems(source)), 1)
+
+    def test_function_that_returns_a_translation(self):
+        other = 'static func clue(inv) -> String:\n\treturn tr("Мудрец: %s.") % Tr.s(HOW[1])\n'
+        found = self.problems('func f(p):\n\tp.tell(choir.clue(p.inv), LIGHT)\n', other)
+        self.assertEqual(len(found), 1)
+        self.assertIn("scripts/y.gd:1", found[0])
+
+    def test_packed_lines_and_local_ones_pass(self):
+        source = ('func f(p):\n\tvar who: String = Tr.word("Большой Мур")\n\tp.tell(Tr.pack("Гол! {who}", {"who": who}))\n'
+                  '\tp.tell("Целая строка — ключ")\n\tGame.notify(tr("Себе: %d") % 2)\n'
+                  '\tprint(tr("журнал"))\n\tvar mine: String = tr("Себе")\n\tp._notify(mine, C)   # i18n: своему\n')
+        self.assertEqual(self.problems(source), [])
+
+    def test_the_other_arguments_do_not_matter(self):
+        self.assertEqual(self.problems('func f(p):\n\tp.tell("Ключ", color_of(tr("Ключ")))\n'), [])
+
+    def test_comparison_is_not_assignment(self):
+        source = ('func f(p):\n\tif kind == tr("Прокат"):\n\t\treturn\n'
+                  '\tvar why: String = refusal(1 if big else 2)\n\tp.tell(why)\n')
+        self.assertEqual(self.problems(source), [])
+
+    def test_list_of_lines_told_one_by_one(self):
+        other = ('func turned_note(_hero) -> PackedStringArray:\n\tvar out: PackedStringArray = PackedStringArray()\n'
+                 '\tout.append(tr("Ящик червя: %s.") % name)\n\treturn out\n')
+        source = 'func f(p):\n\tfor line in box.turned_note(p):\n\t\tp._notify(String(line), C)\n'
+        self.assertEqual(len(self.problems(source, other)), 1)
+
+    def test_project_speaks_to_guests_in_their_language(self):
+        self.assertEqual(extract.guest_problems(extract.ROOT), [])
+
+
 class WorldTest(unittest.TestCase):
     """Текст файла мира (worlds/*.json) для игрока — в каталог (WORLD_FIELDS)."""
 

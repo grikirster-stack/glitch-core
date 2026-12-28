@@ -30,12 +30,15 @@
     в игре ещё остались строки мимо перевода: такой язык готовым не назвать;
   * регистр переведённого текста меняют String.to_upper() или to_lower() — tr(…).to_lower(),
     «первая буква заглавная» через substr(0, 1).to_upper(): по-турецки так выходит «işık»
-    вместо «ışık» и «ISTEK» вместо «İSTEK». Нужно Tr.lower(), Tr.upper(), Tr.cap().
+    вместо «ışık» и «ISTEK» вместо «İSTEK». Нужно Tr.lower(), Tr.upper(), Tr.cap();
+  * строку, которую прочтёт и гость (p.tell, _notify, team_notify…), собрали tr() или Tr.f() у
+    хозяина мира: гость на другом языке прочтёт её по-хозяйски. Нужно Tr.pack() и Tr.word().
 
 Пометки в коде (комментарий в той же строке или строкой выше оператора):
     # i18n: нет        строка не для игрока
     # i18n: таблица    константа, которую переводит отдающая её функция
     # i18n: регистр    to_upper()/to_lower() здесь нарочно (не показанный текст)
+    # i18n: своему     строку видит только свой герой: гостю она не уходит, перевести можно сразу
     # TRANSLATORS: …   пояснение переводчику — уходит в каталог
 Пометки файла (в любом его комментарии; имя функции и место аргумента с нуля):
     # i18n: надписи _button _field_row:1     функция кладёт аргумент в надпись узла — переведёт движок
@@ -638,6 +641,173 @@ def case_problems(root: Path) -> list[str]:
     return problems
 
 
+# ------------------------------------------------------------------ СТРОКА ДЛЯ ГОСТЯ
+
+# Сюда отдают строку, которую прочтёт и гость: герою клиента её шлёт хост, а переводит гость (Tr.shown).
+GUEST_SINKS = {"tell", "tell_others", "tell_peer", "_tell_owner", "_notify", "team_notify", "_team_say", "answer"}
+# Эти вызовы отдают строку уже на языке того, кто её собрал.
+READY_CALLS = {"tr", "tr_n", "atr", "Tr.s", "Tr.f", "Tr.n", "Tr.shown", "Tr.cap", "Tr.lower", "Tr.upper"}
+MARK_OWN = re.compile(r"#\s*i18n:\s*своему\b")
+
+
+@dataclass
+class Func:
+    """Функция файла: её операторы и отдаёт ли она готовую (уже переведённую) строку."""
+
+    path: str
+    line: int
+    name: str
+    text: bool = False                                  # отдаёт строку или список строк
+    body: list = field(default_factory=list)            # операторы: списки знаков без переносов
+    ready: bool = False
+
+
+def functions_of(path: str, source: str) -> tuple[list[Func], dict[int, str]]:
+    """Функции верхнего уровня файла, разрезанные на операторы, и комментарии по строкам."""
+    tokens, comments = tokenize(source)
+    out: list[Func] = []
+    statement: list[Token] = []
+    depth = 0
+    for token in tokens:
+        if token.kind == "nl":
+            if depth == 0:
+                _close_statement(path, out, statement, source)
+                statement = []
+            continue
+        if token.kind == "op":
+            depth += (token.text in "([{") - (token.text in ")]}")
+        statement.append(token)
+    _close_statement(path, out, statement, source)
+    for function in out:
+        names: set[str] = set()
+        for statement in function.body:
+            _note_ready(statement, names, {})
+            if statement[0].text == "return" and _is_ready(statement[1:], names, {}):
+                function.ready = True
+    return out, comments
+
+
+def _close_statement(path: str, out: list[Func], statement: list[Token], source: str) -> None:
+    if not statement:
+        return
+    names = [token.text for token in statement[:3]]
+    top = statement[0].start == 0 or source[statement[0].start - 1] == "\n"
+    if top:
+        at = names.index("func") if "func" in names[:2] else -1
+        if at >= 0 and len(statement) > at + 1:
+            arrow = [token.text for token in statement[-7:]]
+            text = ">" in arrow and bool({"String", "PackedStringArray", "Array"} & set(arrow))
+            out.append(Func(path, statement[0].line, statement[at + 1].text, text))
+        else:
+            out.append(Func(path, statement[0].line, ""))   # константа или переменная файла: тела нет
+        return
+    if out:
+        out[-1].body.append(statement)
+
+
+def _is_ready(tokens: list[Token], names: set[str], makers: dict[str, Func]) -> str:
+    """Чем строка уже переведена: имя вызова или переменной ("" — ничем)."""
+    for at, token in enumerate(tokens):
+        if token.kind != "name":
+            continue
+        call = at + 1 < len(tokens) and tokens[at + 1].kind == "op" and tokens[at + 1].text == "("
+        if call and token.text in READY_CALLS:
+            return token.text + "()"
+        if call and token.text.rpartition(".")[2] in makers:
+            maker = makers[token.text.rpartition(".")[2]]
+            return f"{maker.name}() из {maker.path}:{maker.line}"
+        if not call and token.text.partition(".")[0] in names:
+            return token.text
+    return ""
+
+
+def _first_argument(tokens: list[Token], at: int) -> list[Token]:
+    """Первый аргумент вызова, чья скобка стоит в позиции at."""
+    out: list[Token] = []
+    depth = 0
+    for token in tokens[at:]:
+        if token.kind == "op" and token.text in "([{":
+            depth += 1
+            if depth == 1:
+                continue
+        elif token.kind == "op" and token.text in ")]}":
+            depth -= 1
+            if depth == 0:
+                break
+        elif token.kind == "op" and token.text == "," and depth == 1:
+            break
+        out.append(token)
+    return out
+
+
+def _note_ready(statement: list[Token], names: set[str], makers: dict[str, Func]) -> None:
+    """Переменная, в которую положили готовый перевод, — тоже готовая."""
+    name, value = _assigned(statement)
+    if name and _is_ready(value, names, makers):
+        names.add(name)
+
+
+def _assigned(statement: list[Token]) -> tuple[str, list[Token]]:
+    """Имя переменной и что в неё кладут: «var x: T = …», «x = …», «x += …», «x.append(…)», «for x in …»."""
+    if statement[0].text == "for" and len(statement) > 3:
+        inside = next((index for index, token in enumerate(statement) if token.kind == "name" and token.text == "in"), 0)
+        return (statement[1].text, statement[inside + 1:]) if inside else ("", [])
+    at = 1 if statement[0].text == "var" else 0
+    if len(statement) <= at + 1 or statement[at].kind != "name":
+        return "", []
+    name, _, method = statement[at].text.partition(".")
+    if method == "append" and at == 0:
+        return name, statement[2:]
+    if method:
+        return "", []
+    # «var x = », «var x := », «var x: Array[int] = », «x += »; у «if x == y» второе слово — имя, не знак.
+    for index in range(at + 1, min(at + 8, len(statement))):
+        token = statement[index]
+        if token.kind == "op" and token.text == "=":
+            return name, statement[index + 1:]
+        if not (token.text in ":+[]" if token.kind == "op" else at == 1):
+            break
+    return "", []
+
+
+def guest_problems_in(functions: list[Func], comments: dict[int, str], makers: dict[str, Func]) -> list[str]:
+    """Где в строку для гостя кладут уже переведённый текст: он прочтёт её на языке хозяина мира."""
+    problems: list[str] = []
+    for function in functions:
+        ready: set[str] = set()
+        for statement in function.body:
+            _note_ready(statement, ready, makers)
+            for at, token in enumerate(statement[:-1]):
+                sink = token.text.rpartition(".")[2]
+                if token.kind != "name" or sink not in GUEST_SINKS or statement[at + 1].text != "(":
+                    continue
+                if any(MARK_OWN.search(comments.get(line, "")) for line in range(statement[0].line - 1, statement[-1].line + 1)):
+                    continue
+                why = _is_ready(_first_argument(statement, at + 1), ready, makers)
+                if why:
+                    problems.append(f"{function.path}:{token.line}: {sink}(…) получает готовый перевод ({why}), а прочтёт его и гость "
+                                    "на другом языке — Tr.pack и Tr.word (видит только свой герой — пометка «# i18n: своему»)")
+    return problems
+
+
+def guest_problems(root: Path) -> list[str]:
+    files = []
+    for path in sorted((root / SCRIPTS).rglob("*.gd")):
+        relative = path.relative_to(root).as_posix()
+        if relative not in SKIP_FILES:
+            files.append(functions_of(relative, path.read_text(encoding="utf-8").replace("\r\n", "\n")))
+    named: dict[str, list[Func]] = {}
+    for functions, _ in files:
+        for function in functions:
+            named.setdefault(function.name, []).append(function)
+    # Имя одно на весь проект — тогда по вызову видно, чья это функция.
+    makers = {name: found[0] for name, found in named.items() if name and len(found) == 1 and found[0].text and found[0].ready}
+    problems: list[str] = []
+    for functions, comments in files:
+        problems.extend(guest_problems_in(functions, comments, makers))
+    return problems
+
+
 # ------------------------------------------------------------------ КАТАЛОГ И PO
 
 @dataclass
@@ -990,6 +1160,9 @@ def main(argv: list[str]) -> int:
     case = case_problems(root)
     print(f"i18n: регистр показанного текста мимо Tr.upper, Tr.lower, Tr.cap — {len(case)}")
     problems.extend(case)
+    guest = guest_problems(root)
+    print(f"i18n: строки для гостя, переведённые у хозяина мира, — {len(guest)}")
+    problems.extend(guest)
     for code in sorted(languages):
         path = root / I18N / f"{code}.po"
         if not path.exists():

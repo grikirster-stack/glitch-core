@@ -183,6 +183,7 @@ func _card() -> void:
 			and _has(rows, "Заходили: Борис."), str(rows))
 	ok("строк не больше, чем влезает в карточку, и каждая — не длиннее пакета", rows.size() <= Away.ROWS_MAX + 1
 			and rows.all(func(row) -> bool: return String(row[0]).to_utf8_buffer().size() <= 255))
+	_abroad("сундуки, рейсы, копилка, кто зовёт", mark, ["Борис"])
 	# Вышел на пять минут — не уходил.
 	Away.now_override = T0 + 300
 	ok("вышел на пять минут — карточки нет", NetAway.rows(player, mark).is_empty())
@@ -237,6 +238,8 @@ func _keeper_card() -> void:
 	ok("что выросло, пока мир спал, игроку без хозяйства не сказано — новость ждёт хозяина",
 			not _has(rows, "Выросло растений") and int(NetAway.woke.get("grown", 0)) == 3, str(NetAway.woke))
 	ok("строки соседа — не длиннее пакета", rows.all(func(row) -> bool: return String(row[0]).to_utf8_buffer().size() <= 255))
+	Chronicle.list[2]["ev"] = [["lib", "Смотровая вышка", "", 1]]
+	_abroad("сосед мира и кто заходил", bare, ["Кира", "Тим"])
 	# Тот, у кого хозяйство есть: сначала оно, потом мир; новость о спавшем мире — ему.
 	player.net_uid = UID
 	var farm_mark: Dictionary = NetAway.mark(UID)
@@ -309,6 +312,7 @@ func _tale_row() -> void:
 	ok("новичку: письмо и роща — тоже одной строкой", Tr.shown(NetAway.tale_so_far())
 			== "Кто стучит? Писем Первой семёрки сложено: 1 из 7. За озером растёт роща «Лу-лу». Всё записано в журнале (J).",
 			Tr.shown(NetAway.tale_so_far()))
+	_abroad("история без него", mark)
 	var old: Dictionary = mark.duplicate(true)
 	old.erase("tale")
 	var broken: Dictionary = mark.duplicate(true)
@@ -347,6 +351,26 @@ func _tale_row() -> void:
 	Game.knock.state = state0
 	player.net_uid = UID
 	Away.now_override = T0
+
+
+## Карточка хоста по сети: по-русски — та же, а друг с игрой на английском читает её по-английски (ADR-013, Л3к).
+## nicks — ники: их не переводят.
+func _abroad(what: String, was: Dictionary, nicks: Array = []) -> void:
+	var here: Array = NetAway.rows(player, was)
+	var sent: Array = NetCodec.decode_coop(NetCodec.encode_coop_away(NetAway.packs(player, was))).get("rows", [])
+	var same: bool = NetAway.filled(sent, player) == here
+	Tr.set_language("en", false)
+	var read: Array = NetAway.filled(sent, player)
+	Tr.set_language(Tr.SOURCE, false)
+	var russian: PackedStringArray = PackedStringArray()
+	for row in read:
+		var line: String = String(row[0])
+		for nick in nicks:
+			line = line.replace(String(nick), "")
+		if has_cyrillic(line):
+			russian.append(line)
+	ok("карточка по сети (%s): у друга с игрой на английском — по-английски" % what, same and russian.is_empty()
+			and read.size() == here.size() and read.size() > 1, "%s | %s" % [str(read), " | ".join(russian)])
 
 
 ## Письмо из края land сложено.

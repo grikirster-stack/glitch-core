@@ -836,12 +836,12 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: in
 	if not by_hand or hero == null or not is_instance_valid(hero) or is_owner(hero):
 		Farm.note(owner_uid, "stall", int(res["pay"]))
 	_sound("coin", -9.0, 1.0 + 0.06 * float(mini(streak, 8)))
-	var said: String = ""
+	var said: String = ""   # ключ или Tr.pack: хозяин прилавка бывает героем клиента
 	if int(res["star"]) > 0:
-		said = tr("Прилавок получил звезду %d из %d! Открылось: %s.") % [int(res["star"]), Farm.STARS_MAX,
-				tr(String(Farm.STAR_GIFTS[int(res["star"]) - 1]))]
+		said = Tr.pack("Прилавок получил звезду %d из %d! Открылось: %s.", [int(res["star"]), Farm.STARS_MAX,
+				Tr.word(String(Farm.STAR_GIFTS[int(res["star"]) - 1]))])
 	elif green and streak == int(Balance.STALL_STREAK[0]):
-		said = tr("Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя.") % streak
+		said = Tr.pack("Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя.", [streak])
 	elif green and streak == int(Balance.STALL_STREAK[1]):
 		said = _series_pack()
 	elif first:
@@ -854,7 +854,7 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: in
 	elif new_good:
 		said = book_line(int(c["id"]))
 	elif by_hand and hero != null and not is_owner(hero):
-		said = tr("%s: спасибо! Рыбки — тебе, сердечко — прилавку.") % Farm.customer_name(int(c["who"]))
+		said = Tr.pack("%s: спасибо! Рыбки — тебе, сердечко — прилавку.", [Farm.customer_word(int(c["who"]))])
 	if said != "":
 		if by_hand and hero != null and is_instance_valid(hero) and hero.has_method("tell"):
 			hero.tell(said, Color(0.75, 1.0, 0.7))
@@ -887,13 +887,13 @@ func _walk_away(c: Dictionary) -> void:
 	hearts = int(Farm.state(owner_uid)["hearts"])
 	streak = 0
 	_sound("cat_meow", -12.0, 0.75)
-	var said: String = tr("%s ушёл без покупки: не дождался %s.") % [Farm.customer_name(int(c["who"])),
-			Farm.order_text(int(c["id"]), int(c["n"]))]
+	var said: Array = [Tr.pack("%s ушёл без покупки: не дождался %s.", [Farm.customer_word(int(c["who"])),
+			Farm.order_word(int(c["id"]), int(c["n"]))])]
 	if int(res["streak"]) >= int(Balance.STALL_STREAK[0]):
-		said += tr(" Серия оборвалась.")
+		said.append(Tr.word(" Серия оборвалась."))
 	if bool(res["heart"]):
-		said += tr(" За день ушли трое — минус сердечко.")
-	_tell_owner(said, Color(1.0, 0.75, 0.55))
+		said.append(Tr.word(" За день ушли трое — минус сердечко."))
+	_tell_owner(Tr.join(said, ""), Color(1.0, 0.75, 0.55))
 	queue_redraw()
 
 

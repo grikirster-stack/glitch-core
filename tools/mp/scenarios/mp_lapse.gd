@@ -491,8 +491,8 @@ func _anna() -> void:
 
 
 func _back() -> void:
-	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty(), WAIT)
-	var rows: Array = coop().away_rows
+	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty() and NetCoop.away_ready(), WAIT)
+	var rows: Array = NetAway.filled(coop().away_rows, player)
 	ok("c0: хост прислал карточку вернувшейся", got, str(rows))
 	ok("c0: сколько её не было — от последнего входа", got and String(rows[0][0]) == "С возвращением! Тебя не было 101 дн.",
 			str(rows[0]) if got else "")

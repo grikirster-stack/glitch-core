@@ -317,7 +317,7 @@ func refresh() -> void:
 			var task := tr(String(goal.text))
 			if goal.need > 1: task += "  %d/%d" % [goal.have, goal.need]
 			if body.text.is_empty():
-				body.text = tr("Сейчас — %s") % task + "\n" + HUD.device_words(tr(String(mission.hint)))
+				body.text = tr("Сейчас — %s") % task + "\n" + HUD.device_words(Tr.shown(String(mission.hint)))
 			else:
 				remaining.append(task)
 		var ep: int = mini(mission.stage, mission.book.episodes.size() - 1)

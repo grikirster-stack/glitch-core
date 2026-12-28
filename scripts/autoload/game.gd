@@ -2076,7 +2076,7 @@ func _tick_flora(delta: float) -> void:
 
 
 ## Потрясти дерево или сорвать цветы (хост): плоды падают у кроны или сразу в рюкзак.
-## Возвращает строку для героя.
+## Возвращает строку для героя (Tr.pack: дерево тряс и друг, а читает он на своём языке).
 func plant_pick(p, i: int) -> String:
 	_ensure_flora()
 	if not Net.is_authority() or p == null or i < 0 or i >= flora.size():
@@ -2085,23 +2085,24 @@ func plant_pick(p, i: int) -> String:
 	if not is_instance_valid(plant):
 		return ""
 	if fair.sites.orchard_at(plant) != 0:
-		return Tr.s("Это сад соседей по ярмарке.")
+		return Tr.word("Это сад соседей по ярмарке.")
 	# Белка на ели Ёлочного леса (#1245): шишка в лапе — угостить её; без шишки ель трясут.
 	if bool(plant.call("has_squirrel")):
 		var sel: ItemStack = p.inv.selected_stack()
 		if not sel.is_empty() and sel.id == IDs.I.SEED_SPRUCE:
 			return squirrel_feed(p, i)
 	var info: Dictionary = _plant_info(i)
+	var called: String = Tr.word(String(info["name"]))
 	var n: int = int(flora[i])
 	var tap: bool = bool(info.get("tap", false))
 	# Колоски и гнездо пыхтунов (docs/cats.md): своё «ещё не готово» и своё «что дальше».
 	var pick: bool = bool(info.get("pick", false))
 	if n <= 0:
 		if pick:
-			return "%s: %s" % [tr(String(info["name"])), tr(String(info.get("wait", "ещё не готово")))]   # i18n: таблица
+			return Tr.pack("%s: %s", [called, Tr.word(String(info.get("wait", "ещё не готово")))])   # i18n: таблица
 		if tap:
-			return tr("%s: сок ещё набегает в плошку") % tr(String(info["name"]))
-		return tr("%s: плоды ещё зреют") % tr(String(info["name"]))
+			return Tr.pack("%s: сок ещё набегает в плошку", [called])
+		return Tr.pack("%s: плоды ещё зреют", [called])
 	var item: int = int(info["item"])
 	# Цветы с куста, сок из плошки каучукового дерева, колоски и яйца — сразу в рюкзак;
 	# деревья трясут.
@@ -2116,9 +2117,10 @@ func plant_pick(p, i: int) -> String:
 			if Net.is_host():
 				_send_flora()
 				_flora_dirty = false
+			var got: String = Tr.word(DB.item_name(item), true)
 			if pick:
-				return tr("Собрано: %s × %d. %s") % [Tr.lower(tr(DB.item_name(item))), n, tr(String(info.get("got", "")))]
-			return tr("Собрано: %s × %d. С серой из него выйдет резина") % [Tr.lower(tr(DB.item_name(item))), n]
+				return Tr.pack("Собрано: %s × %d. %s", [got, n, Tr.word(String(info.get("got", "")))])
+			return Tr.pack("Собрано: %s × %d. С серой из него выйдет резина", [got, n])
 	else:
 		var take: int = mini(2, n)
 		flora[i] = n - take
@@ -2129,7 +2131,7 @@ func plant_pick(p, i: int) -> String:
 	if Net.is_host():
 		_send_flora()
 		_flora_dirty = false
-	return tr("Собрано: %s") % tr(DB.item_name(item))
+	return Tr.pack("Собрано: %s", [Tr.word(DB.item_name(item))])
 
 
 ## Белки Ёлочного леса (#1245): когда белку на ели i угощали в последний раз (время игры). Только
@@ -2142,14 +2144,14 @@ var squirrel_fed: Dictionary = {}
 func squirrel_feed(p, i: int) -> String:
 	var last: float = float(squirrel_fed.get(i, -1.0e9))
 	if game_time - last < Balance.SQUIRREL_REST:
-		return tr("Белка ещё грызёт прошлую шишку — загляни попозже")
+		return Tr.word("Белка ещё грызёт прошлую шишку — загляни попозже")
 	if not p.inv.remove_id(IDs.I.SEED_SPRUCE, 1):
 		return ""
 	squirrel_fed[i] = game_time
 	var left: int = p.inv.add(IDs.I.MUSHROOM, Balance.SQUIRREL_GIFT)
 	if left > 0:
 		ItemEntity.drop(IDs.I.MUSHROOM, left, p.global_position)
-	return tr("Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!")
+	return Tr.word("Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!")
 
 
 ## Работник корзины снял плоды с растения i (хост): [предмет, сколько]. Куст отдаёт всё,
@@ -2191,7 +2193,7 @@ func _send_flora() -> void:
 
 
 ## Срубить растение i (хост): брёвна и семечки падают у ствола, растение исчезает.
-## Возвращает строку для героя.
+## Возвращает строку для героя (Tr.pack).
 func chop_plant(p, i: int) -> String:
 	_ensure_flora()
 	if not Net.is_authority() or p == null or i < 0 or i >= World.plants.size():
@@ -2200,17 +2202,17 @@ func chop_plant(p, i: int) -> String:
 	if not is_instance_valid(plant) or not bool(plant.alive):
 		return ""
 	if fair.sites.orchard_at(plant) != 0:
-		return Tr.s("Это сад соседей по ярмарке.")
+		return Tr.word("Это сад соседей по ярмарке.")
 	if bool(plant.get("no_chop")):
 		# Лианы к звездочёту, в нору разведчика и дорога в спрятанный Мурград.
-		return tr("%s держит лиану — рубить нельзя.") % tr(String(plant.call("plant_name")))
+		return Tr.pack("%s держит лиану — рубить нельзя.", [Tr.word(String(plant.call("plant_name")))])
 	var info: Dictionary = _plant_info(i)
 	if bool(info.get("fixed", false)):
 		# Гнездо пыхтунов: его не разоряют — яйца берут E, и пыхтуны снесут новые. У коровки-котика
 		# (#1216) слова свои (keep).
 		if info.has("keep"):
-			return tr(String(info["keep"]))
-		return tr("%s не трогают: возьми яйца [E] — пыхтуны снесут новые.") % tr(String(info["name"]))
+			return Tr.word(String(info["keep"]))
+		return Tr.pack("%s не трогают: возьми яйца [E] — пыхтуны снесут новые.", [Tr.word(String(info["name"]))])
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))
 	var logs: int = int(info.get("logs", 0)) if grown_up else 0
@@ -2220,14 +2222,16 @@ func chop_plant(p, i: int) -> String:
 	var seeds: int = 1
 	if grown_up and randf() < float(info.get("seed2", 0.0)):
 		seeds = 2
-	var tail_extra: String = ""
+	var tail: Array = []   # « и брёвна: 3», « и шляпка гриба: 2»
 	var log_item: int = int(info.get("log_item", IDs.I.LOG))   # гигантский гриб — шляпки
 	if logs > 0:
 		ItemEntity.drop(log_item, logs, at + Vector2(-6.0, 0.0))
+		tail.append(Tr.pack(" и брёвна: %d", [logs]) if log_item == IDs.I.LOG else
+				Tr.pack(" и %s: %d", [Tr.word(DB.item_name(log_item), true), logs]))
 		# И что ещё даёт взрослое растение (ножка гигантского гриба — брёвна).
 		for ex in (info.get("extra", []) if grown_up else []):
 			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
-			tail_extra += tr(" и %s: %d") % [Tr.lower(tr(DB.item_name(int(ex[0])))), int(ex[1])]
+			tail.append(Tr.pack(" и %s: %d", [Tr.word(DB.item_name(int(ex[0])), true), int(ex[1])]))
 	# Семечко помнит дерево, с которого упало (ADR-019 § 4.6, #955): посадишь — вырастет помесь.
 	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0), int(plant.get("dna")))
 	var ripe: int = int(flora[i]) if grown_up else 0
@@ -2240,15 +2244,11 @@ func chop_plant(p, i: int) -> String:
 	if Net.is_host():
 		_send_flora()
 		_flora_dirty = false
-	var tail: String = ""
-	if logs > 0:
-		tail = (tr(" и брёвна: %d") % logs) if log_item == IDs.I.LOG else (tr(" и %s: %d") % [Tr.lower(tr(DB.item_name(log_item))), logs])
-	tail += tail_extra
 	if info.has("chopped"):
 		# Колоски: срезали под корень — и семечки, и урожай тут одно и то же.
-		return tr(String(info["chopped"])) % (seeds + ripe)
-	return tr("Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!") % [
-			tr(String(info["name"])), seeds, tail]
+		return Tr.pack(String(info["chopped"]), [seeds + ripe])   # i18n: таблица
+	return Tr.pack("Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!",
+			[Tr.word(String(info["name"])), seeds, Tr.join(tail, "")])
 
 
 ## Атомная волна валит растения i (хост, Blast.detonate): они исчезают, как срубленные, но без

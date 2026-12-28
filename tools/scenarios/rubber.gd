@@ -308,10 +308,10 @@ func _tree() -> void:
 	player.global_position = a.global_position + Vector2(-14.0, -12.0)
 	player.vel = Vector2.ZERO
 	await wait(0.3)
-	var said: String = Game.plant_pick(player, a.index)
+	var said: String = Tr.shown(Game.plant_pick(player, a.index))
 	ok("E у дерева — сок из плошки сразу в рюкзаке", player.inv.count_of(IDs.I.LATEX) == l0 + int(Plant.info("rubber")["max"])
 			and Game.flora_at(a.index) == 0 and said.contains("сок"), "«%s»" % said)
-	var again: String = Game.plant_pick(player, a.index)
+	var again: String = Tr.shown(Game.plant_pick(player, a.index))
 	ok("плошка пуста — сок ещё набегает", again.contains("набегает") and player.inv.count_of(IDs.I.LATEX) == l0 + 3, "«%s»" % again)
 	Game._tick_flora(float(Plant.info("rubber")["regrow"]) + 1.0)
 	ok("сок набегает снова", Game.flora_at(a.index) == 1)
@@ -336,7 +336,7 @@ func _tree() -> void:
 	player.global_position = b.global_position + Vector2(-14.0, -12.0)
 	player.vel = Vector2.ZERO
 	await wait(0.3)
-	var said2: String = Game.chop_plant(player, b.index)
+	var said2: String = Tr.shown(Game.chop_plant(player, b.index))
 	ok("срубил — брёвна и семечко каучука", await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.LOG) >= logs0 + 3 and player.inv.count_of(IDs.I.SEED_RUBBER) > seeds0, 4.0)
 			and not b.alive, "«%s»" % said2)
