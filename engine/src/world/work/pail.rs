@@ -136,7 +136,7 @@ impl Pail {
     }
 
     /// Сколько рыбок уже вытащили этой ночью.
-    fn robbed_tonight(&self, day: i64) -> i32 {
+    pub(in crate::world) fn robbed_tonight(&self, day: i64) -> i32 {
         match self.robbed {
             (count, night) if night == day => count,
             _ => 0,

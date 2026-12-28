@@ -77,8 +77,8 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample,
-    SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise, Window,
+    Advisor, Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel,
+    Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -240,6 +240,10 @@ pub(crate) struct Scene {
     /// Тетрадь схем и страница, на которой её закрыли.
     schemes: Option<SchemeBook>,
     scheme_page: SchemePage,
+    /// Страницы советов, на которых тетрадь уже открывалась сама: второй раз она остаётся там, где её закрыли.
+    scheme_advised: Vec<usize>,
+    /// Строка в ленте о совете двору.
+    advisor: Advisor,
     /// Свои схемы. В профиль их тоже записывает [`App`](crate::App).
     pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
@@ -452,6 +456,8 @@ impl Scene {
             shelf: Shelf::default(),
             schemes: None,
             scheme_page: Default::default(),
+            scheme_advised: Vec::new(),
+            advisor: Advisor::default(),
             own_schemes: Vec::new(),
             paper: None,
             pause: None,
@@ -1129,6 +1135,7 @@ impl Scene {
         self.step_display();
         self.step_chat();
         self.step_board();
+        self.advise(STEP);
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;

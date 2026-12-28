@@ -648,6 +648,15 @@ impl GameWorld {
         }
     }
 
+    /// Снизу видят лампы, а котику, чей ход, ещё ни разу не ответили лампе, и стук не ждёт колокольчика
+    /// (`lamp_waits`): советник тетради зовёт мигнуть своей.
+    pub(in crate::world) fn lamp_waits(&self) -> bool {
+        let mut witnesses = self.knock.witnesses.iter();
+        let lamp = witnesses.find(|witness| witness.uid == self.uid);
+        let is_new = lamp.is_none_or(|witness| witness.lamp == 0);
+        is_new && self.knock.stage != Stage::Called && self.sees_lamps()
+    }
+
     /// Видят ли снизу лампы: дома — с первого стука, а в чужом краю — когда котик прочёл хоть кусочек его
     /// письма. Фонарщик пишет из Снега, что на его маяк ответили «из-под снега».
     fn sees_lamps(&self) -> bool {
