@@ -10,7 +10,9 @@ mod deeds;
 mod draw;
 mod dream;
 
-use super::{farm::flower::color_of, finds::how_to_grow, petal, GameWorld, RaidStage, STEP};
+use super::{
+    farm::flower::color_of, finds::how_to_grow, petal, rainbow::seven, GameWorld, RaidStage, STEP,
+};
 use crate::{
     body::{cell_of, center},
     canvas::Rect,
@@ -638,9 +640,12 @@ impl GameWorld {
         ))
     }
 
-    /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом. `None` —
-    /// они не об озере.
+    /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом, о
+    /// перекличке у ядра — её цветом. `None` — они не о голосах котёнка и семёрки.
     pub fn paw_ink(&self, words: &str) -> Option<Rgba> {
+        if let Some(ink) = seven::ink(words) {
+            return Some(ink);
+        }
         let song = &self.echo.song;
         if NEWS.iter().any(|news| words.contains(news)) {
             let last = song.words.last().map(|word| word.color);
