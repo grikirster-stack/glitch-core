@@ -17,6 +17,13 @@ use std::path::PathBuf;
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
 pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
+/// Кнопка «Ярмарка с соседями»: правило нового мира выбирают до первого шага.
+const FAIR: (i32, i32, i32, i32) = (418, 297, 98, 44);
+
+pub(crate) fn on_fair(x: i32, y: i32) -> bool {
+    let (left, top, wide, tall) = FAIR;
+    (left..left + wide).contains(&x) && (top..top + tall).contains(&y)
+}
 const INK: u32 = 0x221b36;
 const IVORY: u32 = 0xfff4d0;
 const GOLD: u32 = 0xffc767;
@@ -158,7 +165,7 @@ pub(crate) fn name(biome: Biome) -> &'static str {
     }
 }
 
-pub(crate) use chooser::draw;
+pub(crate) use chooser::{draw, draw_fair};
 
 fn material(id: u8) -> Option<u32> {
     Some(match id {

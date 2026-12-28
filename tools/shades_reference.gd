@@ -1,6 +1,7 @@
 extends SceneTree
 ## Эталон рисунка теней для ядра на Rust (ADR-037): что рисует Phantom._draw во всех краях — эхо, рой,
-## тень, копатель и двойник, в погоне, раненые, оглушённые, под взглядом, на перекличке — и куда ложится их тень.
+## тень, копатель, двойник и лазутчики соседей по ярмарке, в погоне, раненые, оглушённые, под взглядом, на
+## перекличке — и куда ложится их тень.
 ## Сверяет engine/examples/verify_shades.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/shades_reference.gd --quit-after 2
@@ -50,6 +51,8 @@ func _run() -> void:
 		"NetTeam.doppel_revealed(self)": "pass",
 		"spy.caught(self,": "spy.caught(null,",
 		"_signs.draw_rect(": "Pen.pen.draw_rect(",
+		"_signs.draw_set_transform(": "Pen.pen.draw_set_transform(",
+		"\t\t_paint_spy_name(whose)\n": "",
 		"var _land: Dictionary = {}": "var _land: Dictionary = {}\nvar ground: Callable\nvar cat: Callable\nvar lamp: Callable\nvar called := false",
 	})
 	world.blind = true
@@ -82,6 +85,7 @@ func _run() -> void:
 		shade.jitter = rng.randf_range(0.0, 400.0)
 		shade.on_ground = rng.randf() < 0.5
 		shade.loot_fish = rng.randi_range(1, 3) if shade.kind == "shade" and rng.randi_range(0, 1) == 0 else 0
+		shade.spy = rng.randi_range(0, 2) if shade.kind == "shade" else 0
 		var x := rng.randf_range(40.0, world.W * 16.0 - 40.0)
 		var floor_y: float = world.surface[int(x / 16.0)] * 16.0
 		shade.global_position = Vector2(x, floor_y - 11.0 - (0.0 if shade.on_ground else rng.randf_range(0.0, 120.0)))
@@ -96,7 +100,7 @@ func _run() -> void:
 
 		for value: int in [biome, i % KINDS.size(), int(shade.state == 2), int(shade.facing > 0), int(shade.stun > 0.0),
 				int(shade.frozen), int(shade.on_ground), int(shade.loot_fish > 0), int(hero.facing > 0), int(air),
-				int(shade.called)]:
+				int(shade.called), shade.spy]:
 			canvas.out.put_u8(value)
 		canvas.out.put_u16(hero.look)
 		for value: float in [shade.global_position.x, shade.global_position.y, shade.vel.x]:
@@ -110,7 +114,7 @@ func _run() -> void:
 			shade._draw()
 			canvas.end_list()
 		glitch.set_calm(false)
-		if shade.loot_fish > 0:
+		if shade.loot_fish > 0 or shade.spy > 0:
 			shade._paint_signs()
 			canvas.end_list()
 		shade.free()

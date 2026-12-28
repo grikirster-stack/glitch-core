@@ -316,7 +316,8 @@ impl GameWorld {
             .is_some_and(is_fair_neighbor)
     }
 
-    fn opens_foreign(&self) -> bool {
+    /// Открыт ли сейчас чужой сундук.
+    pub fn opens_foreign(&self) -> bool {
         self.opened().is_some_and(|i| self.is_foreign_chest(i))
     }
 

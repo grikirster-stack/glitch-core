@@ -5,7 +5,7 @@ use super::GameWorld;
 use crate::{
     body::cell_of,
     canvas::Rect,
-    catalog::{Item, Machine as Kind},
+    catalog::{Item, Machine as Kind, Rgba},
     cells::WATER_FULL,
     fair::{Id, ANGLER, MERCHANT},
     godot::Variant,
@@ -81,11 +81,31 @@ impl Bot {
 
     /// Доска его вывески, считая от середины копилки: у Снежка она слева, у Ириски справа (`draw_sign`).
     pub fn sign(self) -> Rect {
-        let side = match self {
+        Rect::new(self.side() - 43.0, -83.0, 86.0, 26.0)
+    }
+
+    /// Где середина вывески, если считать от копилки.
+    pub fn side(self) -> f32 {
+        match self {
             Self::Angler => -36.0,
             Self::Merchant => 36.0,
-        };
-        Rect::new(side - 43.0, -83.0, 86.0, 26.0)
+        }
+    }
+
+    /// Цвет вывески.
+    pub fn tint(self) -> Rgba {
+        match self {
+            Self::Angler => Rgba::opaque(0x6CD6DD),
+            Self::Merchant => Rgba::opaque(0xFFB967),
+        }
+    }
+
+    /// Цвет шарфа его лазутчика.
+    pub fn scarf(self) -> Rgba {
+        match self {
+            Self::Angler => Rgba::opaque(0x7FD0F0),
+            Self::Merchant => Rgba::opaque(0xF0A23C),
+        }
     }
 }
 

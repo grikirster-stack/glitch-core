@@ -258,6 +258,12 @@ impl Fair {
         self.members.iter().map(|&(_, id)| id).collect()
     }
 
+    /// Сколько флажков у хозяина этой копилки (`flags_of`).
+    pub fn flags_of(&self, owner: i64) -> i32 {
+        let yard = self.yard_of(owner).and_then(|id| self.yard(id));
+        yard.map_or(0, |yard| yard.flags)
+    }
+
     /// Двор хозяина этих построек, игрока или соседа.
     fn yard_of(&self, owner: i64) -> Option<Id> {
         let neighbor = || Bot::of_owner(owner).map(Bot::id);
@@ -297,6 +303,11 @@ impl GameWorld {
         self.age_trips();
         self.run_spies();
         self.run_heists();
+    }
+
+    /// Ночь вражды в числах, лазутчики и вылазки: по ним её сверяют с игрой.
+    pub fn feud_night(&self) -> [Vec<f64>; 2] {
+        [self.fair.spies.numbers(), self.fair.heists.numbers()]
     }
 
     /// Дворы из файла встают на свои места. В ранних записях у соседей ещё не было построек — место для них

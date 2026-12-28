@@ -19,7 +19,7 @@ use crate::{
             words::{fishes, signed},
             Duty, GameWorld, Why,
         },
-        Bot, FairAct,
+        Bot, FairAct, FairRule,
     },
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
@@ -161,6 +161,23 @@ impl GameWorld {
             };
         }
         ranks
+    }
+
+    /// Вход на ярмарку. В мире, где она для всех, двор войдёт в неё и сам: кнопка — чтобы раньше.
+    pub(super) fn fair_door(&self) -> Option<Row> {
+        let (title, words) = if self.fair_rule() == FairRule::Fair {
+            (
+                "Вступить сейчас",
+                "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам.",
+            )
+        } else {
+            (
+                "Включить ярмарку",
+                "Кто больше рыбок за смену — ты или соседи? Вступают насовсем.",
+            )
+        };
+        let is_out = self.has_fair() && self.my_yard().is_none();
+        is_out.then(|| action(title, words, FairAct::Join))
     }
 
     /// Раздел ярмарки. `None` — двора котика на ней нет.

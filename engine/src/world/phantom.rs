@@ -15,7 +15,7 @@ mod work;
 pub(super) use breath::RING;
 pub(super) use thief::Catch;
 
-use super::{clock::STEP, GameWorld, Omen};
+use super::{clock::STEP, fair::Bot, GameWorld, Omen};
 use crate::{
     body::{cell_of, center, Ray, Walker},
     catalog::balance::{DOPPEL_GAZE_PX, SPY_SNEAK},
@@ -285,6 +285,7 @@ impl Phantom {
             phase: self.phase,
             life: self.hp / self.max_hp(),
             called: false,
+            scarf: self.spies_for().map(Bot::scarf),
         }
     }
 

@@ -119,6 +119,8 @@ pub struct Board {
     /// Звёзд у прилавка. Ноль — прилавка нет.
     pub stars: usize,
     pub summary: Vec<(Tone, String)>,
+    /// Кнопка над разделами: вступить в ярмарку. `None` — двор уже на ней, или ярмарки тут не бывает.
+    pub door: Option<Row>,
     pub sections: Vec<Section>,
 }
 
@@ -315,6 +317,7 @@ impl GameWorld {
                 is_empty: true,
                 stars: 0,
                 summary: vec![(Tone::Dim, START.to_owned())],
+                door: self.fair_door(),
                 sections: fair.into_iter().chain(ruins).chain(tips).collect(),
             };
         }
@@ -345,6 +348,7 @@ impl GameWorld {
                 .and_then(|i| self.stall(i))
                 .map_or(0, |stall| market::stars(stall.hearts)),
             summary: Vec::new(),
+            door: self.fair_door(),
             sections,
         };
         board.summary = self.farm_summary(&yard, &board);

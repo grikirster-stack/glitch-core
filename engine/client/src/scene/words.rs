@@ -232,6 +232,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Rent
         | Deed::Statue
         | Deed::Dismantle => None,
+        // Дела во дворе соседа по ярмарке: про них говорит `neighbor_words`.
+        Deed::Heist | Deed::Scheme => None,
         Deed::Enter | Deed::Leave | Deed::Handle(_) => None,
     }
 }
@@ -255,9 +257,25 @@ pub(super) fn carried(touch: bool) -> &'static str {
     }
 }
 
+/// Что котику делать у постройки соседа по ярмарке: снять рыбку с копилки или подсмотреть схему.
+pub(super) fn neighbor_words(world: &GameWorld, target: Target) -> Option<String> {
+    match target.deed {
+        Deed::Heist if world.is_heist_red(target.cell) => Some("Замок горит — замри!".into()),
+        Deed::Heist => Some("E - снять рыбку, пока замок погас".into()),
+        Deed::Scheme => {
+            let title = world.neighbor_scheme(target.cell)?;
+            Some(format!("E - подсмотреть схему «{title}»"))
+        }
+        _ => None,
+    }
+}
+
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
+    if world.is_foreign_chest(i) {
+        return Some("Заперт: чужой сундук".into());
+    }
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),
         Machine::Neuron => {
@@ -377,6 +395,10 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
         // Если ответит окно, надпись у героя не нужна.
+        Reply::Foreign(cell) if world.neighbor_scheme(cell).is_some() => {
+            let title = world.neighbor_scheme(cell).unwrap_or_default();
+            format!("Это схема «{title}» из тетради")
+        }
         Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) | Reply::Caught(true) => String::new(),
         Reply::Caught(false) => "Рюкзак полон".into(),

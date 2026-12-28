@@ -29,6 +29,22 @@ pub(super) const CELL: u32 = 0x212630;
 pub(super) const EDGE: u32 = 0x5a86b5;
 /// Мир за окном гаснет.
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
+/// Вещь в чужом сундуке притушена, а замок на ней стальной.
+const SHADE: [u8; 4] = [0x08, 0x0a, 0x12, 0x6b];
+const STEEL: u32 = 0x8fa6c4;
+
+/// Замочек на ячейке чужого сундука.
+fn draw_lock(canvas: &mut Canvas, (x, y): (i32, i32), big: i32) {
+    let mut part = |u: i32, v: i32, wide: i32, tall: i32, color: u32| {
+        canvas.rect(x + u * big, y + v * big, wide * big, tall * big, color);
+    };
+    part(-1, -1, 7, 8, PAPER);
+    part(1, 0, 3, 1, STEEL);
+    part(1, 1, 1, 1, STEEL);
+    part(3, 1, 1, 1, STEEL);
+    part(0, 2, 5, 4, STEEL);
+    part(2, 3, 1, 2, PAPER);
+}
 
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas, light: &mut Light) {
@@ -157,6 +173,15 @@ impl Scene {
             if building.chest.as_ref().is_some_and(|chest| chest.locked) {
                 words += " с замочком";
             }
+            if world.opens_foreign() {
+                let room = if phone { 392 } else { 222 };
+                let whole = format!("{words} · заперт: чужой сундук");
+                words = if text::width(&whole, plan.big) <= room {
+                    whole
+                } else {
+                    words + " · заперт"
+                };
+            }
             over(canvas, plan.chest(0), &words, CHEST);
         } else if !phone {
             let area @ Area(x, y, ..) = plan.chest(0);
@@ -271,6 +296,11 @@ impl Scene {
             if stack.dna != 0 {
                 // Семечко помнит своё дерево.
                 canvas.rect(x + wide - 4, y + 2, 2, 2, GOOD);
+            }
+            if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
+                // Вещь видна, но не твоя. В пустую ячейку положить можно, и замочка на ней нет.
+                canvas.fill(Area(x + 1, y + 1, wide - 2, tall - 2).rect(), SHADE, (0, 0));
+                draw_lock(canvas, (x + 3, y + 3), self.plan().big);
             }
         }
     }
@@ -407,7 +437,7 @@ impl Scene {
         let fits = |words: &str, big: i32| text::width(words, big) <= wide - 4;
         let marking = world.marking().unwrap_or(Marking::Camp);
         let (words, live) = match spot {
-            Spot::Take => ("Забрать всё", stored),
+            Spot::Take => ("Забрать всё", stored && !world.opens_foreign()),
             Spot::Put => ("Сложить всё", packed),
             Spot::Sort if phone => ("Разложить", packed),
             Spot::Sort => ("Разложить по сундукам", packed),
@@ -503,6 +533,9 @@ impl Scene {
                 Device::Keys => "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
             };
             (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
+        } else if world.opens_foreign() {
+            let words = "Сундук заперт: положить можно, взять - нет";
+            (words.into(), DIM)
         } else {
             let way = match (self.device, self.window.finger) {
                 (Device::Touch, Finger::Take) => "Тап - взять в лапу. Осмотр - что это",
@@ -606,7 +639,9 @@ impl Scene {
                 if !note.steps.is_empty() {
                     say("Как пользоваться - в журнале, вкладка «Находки»", DIM);
                 }
-                if self.device != Device::Touch {
+                if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
+                    say(&Notice::Locked.words(world), WARN); // Как взять, не говорим.
+                } else if self.device != Device::Touch {
                     say(way, DIM);
                 }
             }
@@ -653,6 +688,9 @@ impl Scene {
                 }
                 None => say("Все подряд", TEXT),
             },
+            Spot::Take if world.opens_foreign() => {
+                say(&Notice::Locked.words(world), WARN)
+            }
             Spot::Take => say("Переложить всё из сундука в рюкзак, что влезет", TEXT),
             Spot::Put => say(
                 "Переложить рюкзак в сундук. Верхний ряд останется при тебе",

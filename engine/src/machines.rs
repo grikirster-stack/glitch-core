@@ -12,6 +12,7 @@ mod mail;
 pub mod marks;
 mod plates;
 mod rays;
+mod sign;
 mod stall;
 mod toys;
 mod work;
@@ -26,6 +27,7 @@ pub use logic::{Dispenser, Neuron};
 pub use mail::land_mark;
 pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};
+pub use sign::{Wins, PLATE};
 pub use work::{order, Cart};
 
 use crate::{
