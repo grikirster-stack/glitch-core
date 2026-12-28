@@ -84,13 +84,15 @@ impl Scene {
         let frame = self.frame();
         self.draw_folk(&mut sketch, frame);
         self.draw_friends(&mut sketch, frame);
-        self.draw_hero(&mut sketch);
+        let mut seams = Vec::new();
+        self.draw_hero(&mut sketch, |s, layer| seams.push((s.list.len(), layer)));
         let plain = sketch.list.len();
         self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         let lit = sketch.list.len();
-        self.seams = vec![(plain, Material::Plain), (lit, Material::Lit)];
+        seams.extend([(plain, Material::Plain), (lit, Material::Lit)]);
+        self.seams = seams;
         self.sketch = sketch;
         true
     }

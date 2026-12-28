@@ -22,6 +22,7 @@ fn profile_written_by_godot_opens_completely() {
         look: 0x1347,
         chest: None,
         light_threads: 0,
+        shiny_threads: 0,
         recent_ips: strings(&["10.0.0.7", "192.168.1.5:24643"]),
         port: 24642,
         knows_rules: false,
@@ -65,7 +66,7 @@ fn profile_written_by_godot_opens_completely() {
 }
 
 #[test]
-fn light_threads_only_use_the_low_eight_bits_of_an_integer() {
+fn thread_masks_only_use_the_low_bits_of_an_integer() {
     for (value, mask) in [
         ("257", 1),
         ("-1", 255),
@@ -73,9 +74,10 @@ fn light_threads_only_use_the_low_eight_bits_of_an_integer() {
         ("\"1\"", 0),
         ("1.0", 0),
     ] {
-        let text = format!("[atelier]\nlight={value}\n");
+        let text = format!("[atelier]\nlight={value}\nshine={value}\n");
         let profile = Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap());
         assert_eq!(profile.light_threads, mask, "{value}");
+        assert_eq!(profile.shiny_threads, mask & 31, "{value}");
     }
 }
 

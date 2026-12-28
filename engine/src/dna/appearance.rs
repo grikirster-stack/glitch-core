@@ -68,7 +68,7 @@ fn hue_saturation(Rgba { r, g, b, .. }: Rgba) -> (f64, f64) {
 }
 
 // Color.from_hsv для тона в пределах одного оборота.
-fn hsv(h: f64, s: f64, v: f32) -> Rgba {
+pub(crate) fn hsv(h: f64, s: f64, v: f32) -> Rgba {
     let sector = h as f32 * 6.;
     let i = sector as u8;
     let f = sector - f32::from(i);

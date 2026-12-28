@@ -1,0 +1,148 @@
+//! Полоски вышивки на грудке (Atelier.runs и Atelier.draw).
+use crate::{
+    canvas::Rect,
+    catalog::Rgba,
+    dna::{self, Patch, PALETTE},
+    math::{floor, sin},
+};
+
+/// Номер нитки для каждого цвета палитры. Нуль означает «нет своей нитки».
+const LIGHT: [u8; 16] = [0, 7, 0, 7, 1, 1, 3, 2, 2, 6, 6, 4, 5, 5, 0, 3];
+const SHINE: [u8; 16] = [0, 2, 2, 2, 3, 1, 1, 4, 4, 4, 5, 5, 5, 3, 1, 3];
+const TINT: [u32; 6] = [0xffffff, 0xfff0b0, 0xffffff, 0xffd2de, 0xd2ffe0, 0xd6e6ff];
+
+#[derive(Clone, Copy)]
+pub struct Stitch<'a> {
+    pub cells: &'a Patch,
+    pub light: u8,
+    pub shine: u8,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Glow {
+    None,
+    Lit,
+    Rainbow,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Run {
+    pub x: u8,
+    pub y: u8,
+    pub len: u8,
+    pub color: u8,
+    pub glow: Glow,
+    pub shine: u8,
+}
+
+fn owns(bits: u8, thread: u8) -> bool {
+    thread != 0 && bits & (1 << (thread - 1)) != 0
+}
+
+impl<'a> Stitch<'a> {
+    /// Клетки одного цвета в одном ряду дышат вместе.
+    pub fn runs(self) -> impl Iterator<Item = Run> + 'a {
+        let mut i = 0;
+        core::iter::from_fn(move || {
+            while i < self.cells.len() {
+                let start = i;
+                let color = self.cells[i] & 15;
+                i += 1;
+                if color == 0 {
+                    continue;
+                }
+                while i % 8 != 0 && self.cells[i] == color {
+                    i += 1;
+                }
+                let glow = if owns(self.light, 8) {
+                    Glow::Rainbow
+                } else if owns(self.light, LIGHT[usize::from(color)]) {
+                    Glow::Lit
+                } else {
+                    Glow::None
+                };
+                let thread = SHINE[usize::from(color)];
+                return Some(Run {
+                    x: (start % 8) as u8,
+                    y: (start / 8) as u8,
+                    len: (i - start) as u8,
+                    color,
+                    glow,
+                    shine: if owns(self.shine, thread) { thread } else { 0 },
+                });
+            }
+            None
+        })
+    }
+
+    /// torso уже повёрнут. Светлые участки клиент кладёт в слой без затемнения.
+    pub fn draw(
+        self,
+        torso: Rect,
+        left: bool,
+        flash: f64,
+        t: f64,
+        mut fill: impl FnMut(Rect, Rgba, bool),
+    ) {
+        let hurt = |c: Rgba| {
+            if flash > 0. {
+                c.lerp(super::HURT, flash * 0.6)
+            } else {
+                c
+            }
+        };
+        for r in self.runs() {
+            let y = torso.y + 2. + f32::from(r.y);
+            if y + 1. > torso.bottom() - 1. + 0.01 {
+                break;
+            }
+            let x = if left {
+                torso.right() - f32::from(r.x + r.len)
+            } else {
+                torso.x + f32::from(r.x)
+            };
+            let lit = r.glow != Glow::None;
+            let mut color = PALETTE[usize::from(r.color)];
+            if r.glow == Glow::Lit {
+                let phase = t * 2.6 + f64::from(r.x) * 0.9 + f64::from(r.y) * 0.6;
+                color = color.lightened(0.16 * (0.5 + 0.5 * sin(phase)));
+            }
+            if r.glow != Glow::Rainbow && r.shine == 0 {
+                fill(Rect::new(x, y, f32::from(r.len), 1.), hurt(color), lit);
+                continue;
+            }
+            // Координаты в рисунке определяют блик даже у повёрнутого котика.
+            for i in 0..r.len {
+                let col = r.x + if left { r.len - 1 - i } else { i };
+                let d = f64::from(col + r.y);
+                let mut c = color;
+                if r.glow == Glow::Rainbow {
+                    let hue = cycle(d * 0.07 - t * 0.22);
+                    c = c.lerp(dna::hsv(hue, 0.65, 1.), 0.42);
+                }
+                if r.shine != 0 {
+                    c = glint(c, r.shine, col, r.y, t);
+                }
+                fill(Rect::new(x + f32::from(i), y, 1., 1.), hurt(c), lit);
+            }
+        }
+    }
+}
+
+fn cycle(time: f64) -> f64 {
+    time - f64::from(floor(time))
+}
+
+fn glint(color: Rgba, kind: u8, x: u8, y: u8, t: f64) -> Rgba {
+    let grain = if (x + y) % 2 == 0 {
+        color.lightened(0.1)
+    } else {
+        color.darkened(0.05)
+    };
+    let band = (t % 2.6) / (2.6 * 0.4) * (8. + 7. + 1.6 * 2.) - 1.6;
+    let sweep = (1. - (f64::from(x + y) - band).abs() / 1.6).clamp(0., 1.);
+    let phase = cycle(t * 0.4 + (f64::from(x) * 37. + f64::from(y) * 101.) * 0.618034);
+    let spark = (1. - phase / 0.08).max(0.);
+    let tint = Rgba::opaque(TINT[usize::from(kind)]);
+    grain.lerp(tint, (sweep * 0.6).max(spark * 0.9))
+}
