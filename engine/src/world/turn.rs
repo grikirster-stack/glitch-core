@@ -86,7 +86,7 @@ impl GameWorld {
             self.building_at(Cell { x, y }).is_some()
         });
         let hit @ (x, y) = paws::first_hit(&space, hero, at, built)?;
-        let is_free = self.is_workshop() || !self.land.is_protected(x, y);
+        let is_free = self.is_workshop() || !self.is_protected(x, y);
         (is_free && paws::breaks(&space, hit)).then_some(hit)
     }
 

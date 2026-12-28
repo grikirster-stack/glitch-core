@@ -250,6 +250,7 @@ fn press(world: &mut GameWorld, place: Cell) -> Vec<String> {
         built: &|x, y| at(x, y).is_some(),
         turns: &|x, y| at(x, y).is_some_and(|building| building.turns()),
         guarded: &|_, _| false,
+        yard: &|_, _| false,
         vent: &|_, _| false,
         soiled: &|_, _| false,
     };

@@ -71,7 +71,7 @@ impl GameWorld {
 
     /// Открытая туманом жила, до которой можно докопаться.
     fn is_vein(&self, cell: Cell) -> bool {
-        self.explored[index(cell)] != 0 && !self.land.is_protected(cell.x, cell.y)
+        self.explored[index(cell)] != 0 && !self.is_protected(cell.x, cell.y)
     }
 
     /// Ближайшая виденная жила рядом. Та, к которой мешает фундамент Мурграда, не в счёт.

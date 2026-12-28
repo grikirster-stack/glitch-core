@@ -254,6 +254,14 @@ impl Feud {
         self.phase == Phase::Play && self.rounds > 0 && self.wins <= self.losses && !self.is_drill
     }
 
+    /// Сколько раундов сыграно. Вызов без ответа — ещё не вражда.
+    pub fn played(&self) -> i32 {
+        match self.phase {
+            Phase::Play => self.rounds,
+            _ => 0,
+        }
+    }
+
     /// На сколько очков за всю вражду он впереди. `None` — счёта нет или он равный.
     pub fn sum_lead(&self) -> Option<i32> {
         let [ours, theirs] = self.sum?;

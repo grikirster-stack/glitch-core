@@ -28,6 +28,8 @@ const COMINGS: usize = 64;
 /// слова.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Yield {
+    /// Улов и зарплаты по хозяевам: по ним ярмарка закрывает смены, которые прошли без них.
+    pub shares: Vec<Share>,
     /// Сколько котиков работало, сколько смен они отработали и сколько простояли без рыбки.
     pub crew: i32,
     pub shifts: i32,
@@ -45,6 +47,14 @@ pub struct Yield {
     /// Сколько рейсов сделали черви и как справился каждый.
     pub worm_trips: i32,
     pub worms: Vec<Outing>,
+}
+
+/// Сколько рыбок двор поймал и сколько отдал работникам.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Share {
+    pub owner: i64,
+    pub caught: i32,
+    pub pay: i32,
 }
 
 /// Как червь жил без хозяина.
@@ -316,7 +326,25 @@ impl Paper {
         if !hand.is_neighbor {
             self.result.pay += WORKER_PAY;
         }
+        if let Some(share) = self.share(owner) {
+            share.pay += WORKER_PAY;
+        }
         true
+    }
+
+    /// Доля этого хозяина в общем счёте.
+    fn share(&mut self, owner: Option<i64>) -> Option<&mut Share> {
+        let owner = owner?;
+        let shares = &mut self.result.shares;
+        let known = shares.iter().position(|share| share.owner == owner);
+        let known = known.unwrap_or(shares.len());
+        if known == shares.len() {
+            shares.push(Share {
+                owner,
+                ..Share::default()
+            });
+        }
+        shares.get_mut(known)
     }
 
     /// Ходки, на которые хватило времени. Каждая делается разом, а место занято, пока она шла бы в игре, и
@@ -343,14 +371,17 @@ impl Paper {
             world.turn_to(place, Duty::Idle, None);
             self.trips += 1;
             let post = world.place(place);
-            let hand = &mut self.crew[j];
             if matches!(post.job, Job::Rod(_)) {
                 let caught = (post.moved - before).max(0) as i32;
                 self.caught += caught;
-                if !hand.is_neighbor {
+                if !self.crew[j].is_neighbor {
                     self.result.caught += caught;
                 }
+                if let Some(share) = self.share(post.owner) {
+                    share.caught += caught;
+                }
             }
+            let hand = &mut self.crew[j];
             let from = if take(&mut hand.waited) {
                 now
             } else {

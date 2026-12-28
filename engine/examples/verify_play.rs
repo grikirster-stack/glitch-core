@@ -572,6 +572,7 @@ fn meet_magic(
         Some(Reply::Snuffed(_)) => 2,
         Some(Reply::Unsafe(Haven::Homes)) => 3,
         Some(Reply::Unsafe(Haven::Tree)) => 4,
+        Some(Reply::Unsafe(Haven::Yard)) => 5,
         _ => 0,
     };
     let godot = expected.get("fused").and_then(Variant::as_bytes).unwrap()[frame];

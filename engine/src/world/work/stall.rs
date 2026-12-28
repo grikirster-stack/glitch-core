@@ -334,7 +334,8 @@ impl GameWorld {
                 && matches!(place.duty, Duty::Idle | Duty::Works | Duty::Comes)
                 && gap(self.buildings[n].cell, cell) <= WORKER_SWITCH_CELLS
         };
-        owner == Some(self.uid) && (self.has_seller(i) || self.places().any(is_free))
+        let is_open = owner == Some(self.uid) || owner.is_some_and(|uid| self.runs_shop(uid));
+        is_open && (self.has_seller(i) || self.places().any(is_free))
     }
 
     /// Торгует один прилавок хозяина — тот, что поставлен первым.

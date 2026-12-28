@@ -7,7 +7,7 @@ use crate::{
     canvas::Rect,
     catalog::{
         balance::{CLOCKWORK_CARRY, CLOCKWORK_DROP, CLOCKWORK_PAINT},
-        Item, Place, Tile,
+        Item, Machine as Kind, Place, Tile,
     },
     clockwork::{Cmd, Why},
     inventory::Stack,
@@ -212,6 +212,11 @@ impl GameWorld {
         }
         let n = self.beside_cat(i, post, takes_cargo).ok_or(Why::Nowhere)?;
         let taken = self.receive_cargo(n, console.cargo);
+        // Пустил луч, и груз принят в дело, а не просто переложен в сундук.
+        let is_deed = !matches!(self.buildings[n].kind, Kind::Chest | Kind::RequestBox);
+        if taken > 0 && is_deed && console.run.is_some_and(|run| run.beam) {
+            self.note_automation(self.buildings[i].builder);
+        }
         if let (Some(source), true) = (console.source, taken > 0) {
             let day = self.clock.day;
             if let Work::Feeder(feeder) = &mut self.buildings[n].work {
@@ -303,7 +308,7 @@ impl GameWorld {
         } else if inside(x.into(), y.into()).is_none() || tile == Tile::AIR || tile.is_liquid() {
             return Err(Why::Nothing);
         }
-        let is_guarded = !self.is_workshop() && self.land.is_protected(x, y);
+        let is_guarded = !self.is_workshop() && self.is_protected(x, y);
         if is_guarded || !breaks(&self.space(), (x, y)) {
             return Err(Why::Hard);
         }

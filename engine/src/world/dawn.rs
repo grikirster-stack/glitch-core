@@ -152,7 +152,8 @@ impl GameWorld {
         let day = self.clock.day;
         self.regrow(day, None);
         self.sow_meadow(day);
-        if met && self.cats().any(|hero| !hero.is_dead()) {
+        let is_met = met && self.cats().any(|hero| !hero.is_dead());
+        if is_met {
             self.count("nights_survived", 1);
             self.each_cat(|world| {
                 if !world.hero.is_dead() {
@@ -161,11 +162,16 @@ impl GameWorld {
                 }
             });
         }
+        // Итог хозяйства считают сразу за ярмаркой: двор входит в неё на том же рассвете. Говорят о нём последним.
+        self.close_shift(is_met);
+        let mut farms = Vec::new();
+        self.each_cat(|world| farms.push(world.close_farm_day()));
         self.chronicle.close(day - 1);
         self.meet_guests();
+        let mut farms = farms.into_iter();
         self.each_cat(|world| {
             world.said.extend(world.shop_news());
-            world.close_farm_day();
+            world.said.extend(farms.next().into_iter().flatten());
         });
     }
 

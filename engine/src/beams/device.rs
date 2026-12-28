@@ -358,7 +358,7 @@ impl Placed {
     pub fn turn(&mut self, positions: u8) {
         self.dir = (self.dir + 1) % positions;
         match &mut self.device {
-            Device::Mixer { .. } => self.next_pass(),
+            Device::Mixer { .. } => _ = self.next_pass(),
             Device::Accumulator(_) => {
                 self.next_pass();
                 if let Device::Accumulator(store) = &mut self.device {
@@ -424,8 +424,8 @@ impl Placed {
         }
     }
 
-    /// Начать новый проход: собранное становится прошлым.
-    pub(super) fn next_pass(&mut self) {
+    /// Начать новый проход: собранное становится прошлым. `true` — рабочему месту сменили приказ.
+    pub(super) fn next_pass(&mut self) -> bool {
         match &mut self.device {
             Device::Burner { order, .. } => *order = false,
             Device::Mixer {
@@ -454,7 +454,12 @@ impl Placed {
             | Device::Counter { input, .. }
             | Device::Start { input, .. } => input.next(),
             Device::Neuron { sides, .. } => sides.next(),
-            Device::Eye(seen) | Device::Order(seen) => seen.next(),
+            Device::Eye(seen) => seen.next(),
+            Device::Order(seen) => {
+                let is_new = seen.now != seen.last;
+                seen.next();
+                return is_new;
+            }
             Device::Screen(p) => {
                 p.light.next();
                 p.top.next();
@@ -462,6 +467,7 @@ impl Placed {
             }
             _ => {}
         }
+        false
     }
 
     /// Луч вошёл, двигаясь в сторону `from`. Возвращает лучи, которые выходят.

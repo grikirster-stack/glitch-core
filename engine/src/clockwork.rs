@@ -351,6 +351,11 @@ impl Tape {
         Self(cmds.into_iter().take(LONG).collect())
     }
 
+    /// Готовая лента «Носильщик»: возьми, кругом, шаг, положи, кругом, шаг.
+    pub fn courier() -> Self {
+        Self::new([Take, Turn, Step, Put, Turn, Step])
+    }
+
     /// Лента перфокарты из её байтов, после команд — нули. `None` — котик такой не поймёт.
     pub fn from_bytes(bytes: &[u8; LONG]) -> Option<Self> {
         let cells = bytes.iter().take_while(|&&byte| byte != 0);
@@ -365,6 +370,11 @@ impl Tape {
             *byte = cmd.byte();
         }
         bytes
+    }
+
+    /// Байты команд, как их хранит постройка в файле мира.
+    pub fn numbers(&self) -> impl Iterator<Item = i64> + '_ {
+        self.0.iter().map(|cmd| cmd.byte().into())
     }
 
     pub fn cmds(&self) -> &[Cmd] {

@@ -216,8 +216,7 @@ impl Console {
     }
 
     pub fn save(&self, file: &mut Variant) {
-        let tape = self.tape.cmds().iter().map(|cmd| i64::from(cmd.byte()));
-        file.set("tape", tape.collect::<Variant>());
+        file.set("tape", self.tape.numbers().collect::<Variant>());
         file.set("run", self.phase.number());
         file.set("why", self.why().map_or(0, Why::number));
         file.set("pc", self.next as i64);

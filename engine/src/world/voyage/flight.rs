@@ -225,7 +225,12 @@ impl GameWorld {
         let player = self.player();
         let file = parks.get(to.id()).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
-        let known = known.and_then(|save| Self::open(save, player).ok());
+        let known = known.and_then(|(save, day)| {
+            let mut land = Self::restore(save, player).ok()?;
+            land.settle_beams();
+            land.fair.wait_since(day);
+            Some(land)
+        });
         let is_known = known.is_some();
         let mut next = known.unwrap_or_else(|| self.discover(to, player));
         if is_known {
@@ -244,25 +249,33 @@ impl GameWorld {
         next.rest.set(PARKS, parks);
         next.rest.set(PARKED, parked);
         *self = next;
+        self.note_absent();
         self.touch_down();
-        if is_known && left > 0 {
+        if is_known {
             // Край рос, пока котик был в другом.
-            let home = self.come_back((self.unix - left) as f64, true);
+            let away = Some(left).filter(|&left| left > 0);
+            let home = away.and_then(|left| self.come_back((self.unix - left) as f64, true));
             let news = home.iter().flat_map(|home| home.card().iter().take(TOLD));
             news.for_each(|line| self.tell_all(&line.words));
+            let (shares, dawns) = home.map_or((Vec::new(), 0), |home| {
+                (home.farm.unwrap_or_default().shares, home.dawns)
+            });
+            self.catch_up(&shares, dawns);
         }
     }
 
-    /// Запись края, где уже были. Файл другой игры не годится: у неё другой дом.
-    fn unpack(&self, file: &[u8]) -> Option<LegacySave> {
+    /// Запись края, где уже были, и день, в который из него улетели. Файл другой игры не годится: у неё другой
+    /// дом.
+    fn unpack(&self, file: &[u8]) -> Option<(LegacySave, i64)> {
         let mut save = save::read(file).ok()?;
         let home = save.data.get("voyage")?.int("home_seed", -1);
         // Часы у всей игры одни: пока котик был в другом краю, время здесь шло.
         let game = save.data.get_mut("game")?;
+        let day = game.int("day_number", self.clock.day);
         game.set("day_number", self.clock.day);
         game.set("time_of_day", self.clock.time);
         game.set("game_time", self.clock.seconds);
-        (home == self.home && self.same_canvas(&save.data)).then_some(save)
+        (home == self.home && self.same_canvas(&save.data)).then_some((save, day))
     }
 
     /// Котик, чей ход, летит со всеми вещами.
@@ -350,6 +363,7 @@ impl GameWorld {
         voyage.set("intro_done", told);
         self.rest.set("voyage", voyage);
         self.open_purses();
+        self.fair.first = take(&mut old.fair.first);
     }
 
     /// Котолёт садится у лагеря, котики выходят к его дверце.

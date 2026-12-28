@@ -26,6 +26,7 @@ mod diary;
 mod editor;
 mod effort;
 pub mod explore;
+mod fair;
 mod farm;
 mod feather;
 mod finds;
@@ -104,6 +105,7 @@ pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
+pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
 pub use farm::{
     flower::{
         herbarium, petal, Bud, FlowerLamp, LightThread, PickedFlower, Sewing, ThreadAnswer, COLORS,
@@ -385,6 +387,8 @@ pub struct GameWorld {
     farms: Vec<(i64, Household)>,
     /// Праздник двора, пока взлетают его ракеты.
     feast: Option<Feast>,
+    /// Ярмарка соседей.
+    pub fair: Fair,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -651,6 +655,7 @@ impl GameWorld {
     /// [`GameWorld::come_back`].
     pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
         let mut world = Self::restore(save, player)?;
+        world.note_absent();
         world.settle_beams();
         Ok(world)
     }
@@ -732,6 +737,7 @@ impl GameWorld {
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
         world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
+        world.fair = Fair::read(&game, world.clock.day);
         world.rainbow = Rainbow::read(&game);
         world.cards = cards::read_shared(game.list("world_cards"));
         world.city = CityHall::read(&game);
@@ -751,6 +757,7 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.open_fair();
         world.choose_task();
         world.step_neighbour(0.);
         world.restore_climbers();
@@ -912,6 +919,7 @@ impl GameWorld {
             crew: Crew::default(),
             farms: Vec::new(),
             feast: None,
+            fair: Fair::default(),
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
@@ -1293,6 +1301,8 @@ impl GameWorld {
     ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let soiled = self.rinse_cells();
+        let yards = self.yards();
+        let yard = |x, y| yards.owner(Cell { x, y }).is_some();
         let mut land = Land {
             workshop: self.is_workshop(),
             catalog: &self.catalog,
@@ -1300,7 +1310,8 @@ impl GameWorld {
             sheath: &mut self.backs,
             built: &|x, y| building(x, y).is_some(),
             turns: &|x, y| building(x, y).is_some_and(Building::turns),
-            guarded: &|x, y| self.land.is_protected(x, y),
+            guarded: &|x, y| yard(x, y) || self.land.is_protected(x, y),
+            yard: &yard,
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
             soiled: &|x, y| soiled.contains(&Cell { x, y }),
         };
@@ -1332,8 +1343,8 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
-    /// задание дня, живность озёр, постройки.
+    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, ярмарка, рыба, склад, ночь, жители,
+    /// растения, задание дня, живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1361,6 +1372,7 @@ impl GameWorld {
         self.step_volcano(STEP, editing);
         self.salute_hall();
         self.note_guests();
+        self.tend_fair();
         self.grow_fish();
         self.tend_signal();
         self.hold_signal();
@@ -1441,6 +1453,7 @@ impl GameWorld {
         }
         let before = self.beams.changed();
         self.beams.rebuild(self.cells.tiles(), self.cells.solids());
+        self.note_orders();
         if self.beams.changed() != before {
             self.light_beams();
             self.feed_cores();

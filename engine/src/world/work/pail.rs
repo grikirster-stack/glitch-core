@@ -10,7 +10,7 @@ use crate::{
     },
     sound::Sound,
     state::State,
-    world::{phantom::Catch, purse::pail_source, Work},
+    world::{building::is_fair_neighbor, phantom::Catch, purse::pail_source, Work},
 };
 use alloc::{borrow::ToOwned, collections::VecDeque, format, string::String, vec, vec::Vec};
 use core::mem::take;
@@ -141,7 +141,7 @@ impl Pail {
         }
     }
 
-    pub(super) fn take(&mut self, count: i32) -> bool {
+    pub(in crate::world) fn take(&mut self, count: i32) -> bool {
         let has = count > 0 && self.fish >= count;
         if has {
             self.fish -= count;
@@ -171,15 +171,17 @@ impl GameWorld {
         }
     }
 
-    /// Копилки хозяина. Ничья — общая, а ничьё место кормится из любой.
+    /// Копилки хозяина. Ничья — общая, но не для соседей по ярмарке, а ничьё место кормится из любой.
     pub(super) fn pails(&self, owner: Option<i64>) -> impl Iterator<Item = (usize, &Pail)> {
         let built = self.buildings.iter().enumerate();
         let pails = built.filter_map(|(i, building)| match &building.work {
             Work::Pail(pail) => Some((i, pail)),
             _ => None,
         });
-        pails
-            .filter(move |(_, pail)| pail.owner.is_none() || owner.is_none() || pail.owner == owner)
+        let shares = !owner.is_some_and(is_fair_neighbor);
+        pails.filter(move |(_, pail)| {
+            pail.owner.is_none() && shares || owner.is_none() || pail.owner == owner
+        })
     }
 
     /// Сколько рыбок во всех копилках хозяина.

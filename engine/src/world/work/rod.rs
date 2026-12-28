@@ -12,6 +12,7 @@ use crate::{
         },
         Item, Machine as Kind, Tile,
     },
+    fair::Lane,
     inventory::Stack,
     math::floor,
     sound::Sound,
@@ -121,7 +122,7 @@ impl Rod {
         self.cast == Cast::Idle && self.has_pond() && self.fish < 1
     }
 
-    pub(super) fn has_pond(&self) -> bool {
+    pub(in crate::world) fn has_pond(&self) -> bool {
         self.water != (0, 0) && self.cap > 0
     }
 
@@ -285,11 +286,14 @@ impl GameWorld {
         }
         let owner = self.place(i).owner;
         let left = self.bank(self.linked_pail(i), owner, 1, false);
-        if owner == Some(self.uid) {
+        let is_ours = owner == Some(self.uid);
+        if is_ours {
             self.purse.earn(left);
         }
         self.note_fish(owner, household::CATCH, 1);
         self.count_moved(i, 1);
+        // В зачёт ярмарки идёт то, что дошло до копилки или до хозяина.
+        self.note_income(owner, Lane::Pond, if is_ours { 1 } else { 1 - left });
     }
 
     /// Вытащенная рыбка уже хозяйская. Ходку прервали ночь, приказ света или новая смена — она всё
