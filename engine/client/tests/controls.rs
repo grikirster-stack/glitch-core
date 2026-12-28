@@ -214,7 +214,9 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
         .unwrap()
         .map(|file| file.unwrap().path())
         .collect();
-    assert_eq!(files.len(), 3, "мир, кошелёк и его блокировка");
+    assert!(worlds.join("history").is_dir());
+    assert!(worlds.join("worlds.lock").is_file());
+    assert_eq!(files.len(), 5, "мир, история, кошелёк и две блокировки");
     assert!(files
         .iter()
         .any(|p| p.extension().is_some_and(|ext| ext == "mgw")));

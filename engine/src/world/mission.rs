@@ -726,11 +726,9 @@ impl GameWorld {
         }
     }
 
-    /// Все ли задачи этапа выполнены. Да — начать следующий.
-    fn check_tasks(&mut self) {
-        let Some(mission) = self.running() else {
-            return;
-        };
+    /// Отметки в журнале и подсказка видны уже в первом кадре после загрузки.
+    fn latch_tasks(&mut self) -> Option<usize> {
+        let mission = self.running()?;
         let tasks = mission.episode().map_or(&[][..], |episode| episode.tasks);
         let is_done = |task: &&[Station]| {
             let (have, need) = self.progress(task);
@@ -738,26 +736,39 @@ impl GameWorld {
         };
         let done = tasks.iter().enumerate().filter(|(_, task)| is_done(task));
         let done = done.fold(0, |marks, (i, _)| marks | 1 << i);
-        let Some(mission) = &mut self.mission else {
-            return;
-        };
+        let mission = self.mission.as_mut()?;
         mission.latched |= done;
-        let next = mission.stage + 1;
-        if mission.latched.count_ones() as usize == tasks.len() {
+        (mission.latched.count_ones() as usize == tasks.len()).then_some(mission.stage + 1)
+    }
+
+    /// Все ли задачи этапа выполнены. Да — начать следующий.
+    fn check_tasks(&mut self) {
+        if let Some(next) = self.latch_tasks() {
             self.enter_stage(next);
         }
     }
 
     fn enter_stage(&mut self, stage: usize) {
-        let Some(mission) = &mut self.mission else {
-            return;
-        };
-        (mission.stage, mission.latched, mission.check) = (stage, 0, 0.0);
-        let Some(episode) = mission.episode() else {
-            return self.finish_chapter();
-        };
-        self.tell_all(episode.line);
-        self.check_tasks();
+        self.follow_stages(stage, false);
+    }
+
+    /// Некоторые дела можно сделать заранее. Показываем все пройденные этапы
+    /// подряд, но при чтении журнала оставляем выдачу награды первому шагу.
+    fn follow_stages(&mut self, mut stage: usize, loading: bool) {
+        while let Some(mission) = &mut self.mission {
+            if loading && stage >= mission.chapter.book().episodes.len() {
+                return;
+            }
+            (mission.stage, mission.latched, mission.check) = (stage, 0, 0.0);
+            let Some(episode) = mission.episode() else {
+                return self.finish_chapter();
+            };
+            self.tell_all(episode.line);
+            let Some(next) = self.latch_tasks() else {
+                return;
+            };
+            stage = next;
+        }
     }
 
     /// Глава пройдена.
