@@ -357,6 +357,7 @@ impl GameWorld {
     /// Взять из прежнего мира котиков и всё, что у игры одно на все края.
     fn take_over(&mut self, old: &mut Self) {
         self.seat_as(old);
+        self.warden = take(&mut old.warden);
         let hums = self.ear.of_guest();
         for who in 0..self.players() {
             self.pass_turn(who);

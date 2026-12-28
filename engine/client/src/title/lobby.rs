@@ -89,8 +89,8 @@ pub(crate) struct Lobby {
 /// Почему в мир не попали или больше в нём не играем.
 fn why(end: End) -> &'static str {
     match end {
-        End::Closed => "Хозяин закрыл мир. Твои вещи подождут тебя там",
-        End::Silent | End::Refused(Refusal::Gone) => "Хозяин мира не отвечает",
+        End::Closed => "Мир закрылся. Твои вещи подождут тебя там",
+        End::Silent | End::Refused(Refusal::Gone) => "Мир не отвечает",
         End::Refused(Refusal::Build) => "У друга другая версия игры. Обновите обе",
         End::Refused(Refusal::Full) => "В этом мире все места заняты",
         End::Refused(Refusal::Same) => "Этот котик уже там играет. Подожди десять секунд",

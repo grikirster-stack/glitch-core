@@ -1,7 +1,7 @@
-//! Как подняли сервер. Флаги те же, что у сервера на Godot (docs/server.md), поэтому служба меняет только программу.
+//! Как подняли сервер. Понятна часть флагов прежней службы; с незнакомыми условиями мир не поднимаем.
 
 use mur_glitch_core::{chat::Mode, terrain::Biome, world::FairRule};
-use mur_glitch_net::SERVER;
+use mur_glitch_net::{SERVER, SERVER_SEATS};
 use std::{
     net::Ipv4Addr,
     path::{Path, PathBuf},
@@ -18,7 +18,7 @@ pub const HELP: &str = "\
 
   --server=ПОРТ        на каком порту ждать игроков, UDP (24642)
   --name=ИМЯ           как зовут мир. По имени сервер находит и его файл
-  --max=N              сколько котиков помещается, до 31 (4)
+  --max=N              сколько котиков помещается, от 1 до 40 (4)
   --seed=N             число, по которому построят новый мир (случайное)
   --biome=КРАЙ         край нового мира: meadow, snow, mushroom, city, mountains, hell, forest, bones
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
@@ -28,8 +28,8 @@ pub const HELP: &str = "\
   --fair, --no-fair    есть ли в новом мире ярмарка с соседями
   --rentals=N          сколько прокатов курорта можно поставить (1)
   --rent-time=МИН      на сколько минут выдают лыжи (10)
-  --server-stats=СЕК   как часто писать строку здоровья, 0 — не писать (60)
-  --mp-bind=АДРЕС      слушать только этот адрес
+  --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
+  --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
 
 Остановить с сохранением: Ctrl+C, systemctl stop или свежий файл server_stop в папке миров.";
 
@@ -50,8 +50,6 @@ pub struct Flags {
     pub rent_minutes: i32,
     /// Раз в столько секунд — строка здоровья. Ноль — никогда.
     pub report: u32,
-    /// Флаги, которых сервер не понял: сказать о них, но мир поднять.
-    pub strange: Vec<String>,
 }
 
 impl Flags {
@@ -59,7 +57,7 @@ impl Flags {
     pub fn read(args: impl Iterator<Item = String>, home: &Path) -> Result<Self, String> {
         let mut flags = Self {
             port: SERVER,
-            bind: Ipv4Addr::UNSPECIFIED,
+            bind: Ipv4Addr::LOCALHOST,
             title: TITLE.into(),
             room: ROOM,
             seed: None,
@@ -72,7 +70,6 @@ impl Flags {
             rentals: 1,
             rent_minutes: 10,
             report: 60,
-            strange: Vec::new(),
         };
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
@@ -81,16 +78,28 @@ impl Flags {
             match key {
                 "--server" if value.is_empty() => {}
                 "--server" => flags.port = value.parse().map_err(|_| wrong())?,
-                "--name" if !value.is_empty() => flags.title = value.into(),
-                "--max" => flags.room = value.parse::<usize>().map_err(|_| wrong())?.max(1),
+                "--name"
+                    if !value.is_empty()
+                        && value.chars().count() <= 64
+                        && !value.chars().any(char::is_control) =>
+                {
+                    flags.title = value.into()
+                }
+                "--max" => {
+                    flags.room = value
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| (1..=SERVER_SEATS).contains(n))
+                        .ok_or_else(wrong)?
+                }
                 "--seed" => flags.seed = Some(value.parse().map_err(|_| wrong())?),
                 "--biome" => {
                     let mut lands = Biome::ALL.into_iter();
                     flags.biome = lands.find(|land| land.id() == value).ok_or_else(wrong)?;
                 }
-                "--new-world" => flags.is_new = true,
-                "--load" => flags.load = Some(value.into()),
-                "--folder" => flags.folder = value.into(),
+                "--new-world" if !arg.contains('=') => flags.is_new = true,
+                "--load" if !value.is_empty() => flags.load = Some(value.into()),
+                "--folder" if !value.is_empty() => flags.folder = value.into(),
                 "--chat" => {
                     flags.chat = match value {
                         "text" => Mode::Text,
@@ -103,7 +112,13 @@ impl Flags {
                 "--no-fair" => flags.fair = Some(FairRule::Off),
                 "--rentals" => flags.rentals = value.parse().map_err(|_| wrong())?,
                 "--rent-time" => flags.rent_minutes = value.parse().map_err(|_| wrong())?,
-                "--server-stats" => flags.report = value.parse().map_err(|_| wrong())?,
+                "--server-stats" => {
+                    flags.report = value
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|n| *n <= 3600)
+                        .ok_or_else(wrong)?
+                }
                 "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
                 // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
@@ -111,7 +126,7 @@ impl Flags {
                 "--universe" => return Err("вселенную этот сервер не поднимает: --universe".into()),
                 // Окна у него нет, а порт на роутере открывают руками.
                 "--" | "--headless" | "--no-upnp" => {}
-                _ => flags.strange.push(arg),
+                _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
             }
         }
         Ok(flags)
@@ -131,7 +146,7 @@ mod tests {
     fn the_command_of_the_old_server_works_as_it_is() {
         let flags = read(
             "--headless -- --server=24652 --mp-bind=127.0.0.1 --no-upnp --name=Космосклон --max=40 \
-             --seed=31337 --chat=phrases --rentals=3 --rent-time=20 --server-stats=0 --diary=on",
+             --seed=31337 --chat=phrases --rentals=3 --rent-time=20 --server-stats=0",
         );
         let flags = flags.unwrap();
         assert_eq!((flags.port, flags.bind), (24652, Ipv4Addr::LOCALHOST));
@@ -141,7 +156,17 @@ mod tests {
             (flags.rentals, flags.rent_minutes, flags.report),
             (3, 20, 0)
         );
-        assert_eq!(flags.strange, ["--diary=on"]);
+        assert_eq!(read("").unwrap().bind, Ipv4Addr::LOCALHOST);
+        for arg in [
+            "--diary=on",
+            "--moderator=cat",
+            "--new-world=false",
+            "--max=0",
+            "--max=41",
+            "--server-stats=3601",
+        ] {
+            assert!(read(arg).is_err(), "{arg}");
+        }
         assert_eq!(flags.folder, Path::new("миры"));
         assert_eq!(read("--server").unwrap().port, SERVER);
     }

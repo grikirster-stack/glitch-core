@@ -15,7 +15,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Next, Status, Udp, Visit};
 use std::{
-    net::SocketAddr,
+    net::{Ipv4Addr, SocketAddr},
     time::{Duration, Instant},
 };
 
@@ -63,7 +63,7 @@ impl Cat {
             // Все разные: так видно, кто есть кто.
             look: Some((number.wrapping_mul(2_654_435_761) >> 16) as u16),
         };
-        let wire = Udp::anywhere().expect("порт для гостя");
+        let wire = Udp::bind(Ipv4Addr::LOCALHOST, 0).expect("порт для гостя");
         Self {
             visit: Visit::new(Box::new(wire), server, me),
             world: None,
@@ -81,17 +81,13 @@ impl Cat {
         (self.dice >> 16) % sides
     }
 
-    fn step(&mut self, tick: u32, counts: bool) {
+    fn step(&mut self, tick: u32, counts: bool, at: Vec2) {
         if tick.is_multiple_of(40) {
             let [left, right, jump, dig] = [3, 3, 3, 2].map(|sides| self.roll(sides) == 0);
             let (x, y) = (
                 f64::from(self.roll(60)) - 30.,
                 f64::from(self.roll(40)) - 10.,
             );
-            let at = self
-                .world
-                .as_ref()
-                .map_or(Vec2::default(), |world| world.hero.position);
             self.input = Input {
                 keys: Keys {
                     left,
@@ -133,28 +129,46 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let server = args.next().expect("адрес сервера: 127.0.0.1:24642");
     let server: SocketAddr = server.parse().expect("адрес и порт");
+    assert!(
+        server.ip().is_loopback(),
+        "проба только для своего локального сервера"
+    );
     let mut number = |or: u32| args.next().map_or(or, |arg| arg.parse().expect("число"));
     let (count, seconds) = (number(1), number(30));
+    assert!((1..=mur_glitch_net::SERVER_SEATS as u32).contains(&count));
+    assert!((1..=3600).contains(&seconds));
     let mut cats: Vec<Cat> = (1..=count).map(|number| Cat::new(server, number)).collect();
-    let mut due = Instant::now();
+    let began = Instant::now();
+    let mut due = began;
+    let mut positions = vec![Vec2::default(); cats.len()];
     for tick in 0..seconds * 60 {
+        if tick.is_multiple_of(40) {
+            if let Some(world) = &cats[0].world {
+                for (index, cat) in cats.iter().enumerate() {
+                    if let Some(who) = world.seat_of(cat.visit.uid()) {
+                        positions[index] = world.cat(who).position;
+                    }
+                }
+            }
+        }
         for (i, cat) in cats.iter_mut().enumerate() {
             // Приходят по одному, а не все разом.
             if tick >= i as u32 * 20 {
-                cat.step(tick, i == 0);
+                cat.step(tick, i == 0, positions[i]);
             }
         }
         if tick % 600 == 599 {
             let playing = |cat: &&Cat| cat.visit.status() == Status::Playing;
             let first = &cats[0];
+            let elapsed = began.elapsed().as_secs_f64().max(0.001);
             println!(
-                "{:3} с: играют {}/{count}, ходов у первого {}, дорога {:.0} мс, к нему {:.1} КБ/с, от него {:.1}",
-                (tick + 1) / 60,
+                "{:3.0} с: играют {}/{count}, ходов у первого {}, дорога {:.0} мс, к нему {:.1} КБ/с, от него {:.1}",
+                elapsed,
                 cats.iter().filter(playing).count(),
                 first.turns,
                 first.visit.lag() * 1000.,
-                first.visit.traffic().received as f64 / f64::from((tick + 1) / 60) / 1024.,
-                first.visit.traffic().sent as f64 / f64::from((tick + 1) / 60) / 1024.,
+                first.visit.traffic().received as f64 / elapsed / 1024.,
+                first.visit.traffic().sent as f64 / elapsed / 1024.,
             );
         }
         // Отстали — не догоняем: за пропущенные шаги никто бы не ответил, и показалось бы, что связь пропала.

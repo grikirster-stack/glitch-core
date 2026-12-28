@@ -176,27 +176,33 @@ fn guests_come_and_go_in_any_order_and_the_warden_keeps_his_things() {
 
     // В файле — сторож, кто играет и кто вышел.
     let file = world.save();
-    let stars = |state: &Variant, slot: usize| {
+    let slot = |state: &Variant, slot: usize| {
         let bag = state.get("inv").unwrap();
         bag.as_array().unwrap()[slot].clone()
     };
-    let same =
-        |one: Variant, other: Stack| assert!(format!("{one:?}").contains(&other.count.to_string()));
+    let same = |one: Variant, other: Stack| {
+        assert_eq!(
+            one.as_array().unwrap(),
+            &[Variant::from(other.item.0), Variant::from(other.count)]
+        );
+    };
     same(
-        stars(file.get("player").unwrap(), 0),
+        slot(file.get("player").unwrap(), 0),
         Stack::new(Item::BUTTON, 37),
     );
     for (uid, count) in [(11, 31), (12, 32), (13, 33)] {
         let state = entry(&file, uid).unwrap().get("state").unwrap();
-        same(stars(state, 20), Stack::new(Item::BUTTON, count));
+        same(slot(state, 20), Stack::new(Item::BUTTON, count));
     }
 
     // Последний вышел — сторож снова один, и всё при нём.
     play(&mut world, vec![Crossing::Part(13)], 4);
+    let last_time = world.clock.seconds;
     play(&mut world, vec![Crossing::Part(12)], 5);
+    assert_eq!(world.clock.seconds, last_time);
     assert_eq!((world.players(), world.uid_of(0)), (1, 0));
     assert_eq!(world.bag.slots[0], Stack::new(Item::BUTTON, 37));
-    assert!(world.hero.position.distance_to(home) < 40.);
+    assert_eq!(world.hero.position, home);
 
     // Мир из файла помнит всех, и котик возвращается к своим вещам.
     let file = save::encode(&world.save());
@@ -212,4 +218,38 @@ fn guests_come_and_go_in_any_order_and_the_warden_keeps_his_things() {
     let again = GameWorld::from_snapshot(&snapshot).unwrap();
     assert!(again.is_served() && again.uid_of(0) == 12);
     assert_eq!(again.digest(), world.digest());
+}
+
+#[test]
+fn an_autosave_does_not_empty_the_paw_and_the_item_comes_back_just_once() {
+    let mut world = served();
+    world.join(guest(11, "Мура"));
+    world.join(guest(12, "Пушок"));
+    let held = Stack::new(Item::BUTTON, 7);
+    world.pass_turn(1);
+    world.hand = held;
+    world.share_turn();
+    let file = world.save();
+    world.pass_turn(1);
+    assert_eq!(world.hand, held, "автозапись не трогает открытую руку");
+    let count = |world: &GameWorld| -> u32 {
+        world
+            .bag
+            .slots
+            .iter()
+            .filter(|stack| stack.item == Item::BUTTON)
+            .map(|stack| stack.count)
+            .sum()
+    };
+    let before = count(&world);
+    let mut world = GameWorld::open(save::decode(&save::encode(&file)).unwrap(), PLAYER).unwrap();
+    world.open_to_guests(Mode::Text);
+    for _ in 0..2 {
+        world.join(guest(12, "Пушок"));
+        assert_eq!(world.hand, Stack::EMPTY);
+        assert_eq!(count(&world), before + held.count);
+        world.close_to_friends();
+        assert!(!world.is_served() && world.uid_of(0) == 0);
+        world.open_to_guests(Mode::Text);
+    }
 }

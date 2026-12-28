@@ -39,10 +39,14 @@ impl GameWorld {
 
     /// Отдать мир серверу: хозяина в нём нет, все приходят в гости. Котик из файла мира — теперь сторож.
     pub fn open_to_guests(&mut self, chat: Mode) {
-        self.open_to_friends(chat);
-        if !self.is_served() {
-            self.warden = Warden::Alone;
+        if self.is_served() {
+            return;
         }
+        if self.is_open_to_friends() {
+            self.close_to_friends();
+        }
+        self.open_to_friends(chat);
+        self.warden = Warden::Alone;
     }
 
     /// Больше никого не ждём: кто ещё играл, уходит.
@@ -50,7 +54,11 @@ impl GameWorld {
         for who in (1..self.players()).rev() {
             self.part(self.uid_of(who));
         }
+        if let Warden::Aside(_) = self.warden {
+            self.part(self.uid_of(0));
+        }
         self.share_turn();
+        self.warden = Warden::None;
         self.mates.clear();
         self.talk = Talk::default();
     }
@@ -99,6 +107,13 @@ impl GameWorld {
                 if entry.flag("dead", false) || self.hero.is_dead() {
                     self.respawn();
                 }
+                // При входе окно рюкзака закрыто. Если сервер записался с вещью в лапе, вернуть её
+                // обычным путём: в рюкзак, а когда он полон — под ноги. Старое поле не переносим второй раз.
+                let mut entry = entry;
+                self.hand = super::stack(&entry.take("held_stack"));
+                if !self.hand.is_empty() {
+                    self.close_bag();
+                }
                 self.entry = entry;
             }
             None => self.give_starter_items(),
@@ -120,7 +135,8 @@ impl GameWorld {
             world.close_bag();
             world.drop_grave();
             world.leave_yard();
-            (!world.is_untouched()).then(|| world.save_guest(world.seated()))
+            (!world.is_untouched() || world.entry != Variant::Nil)
+                .then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
         // Новости этого шага называют котиков по местам, а места сдвинутся.

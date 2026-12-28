@@ -69,11 +69,17 @@ def main():
         server.finish(lambda: server.process.send_signal(signal.SIGTERM))
         guest.kill()
 
+        world = folder / "Проба.mgw"
+        assert "СЕРВЕР: пишу мир — остановка" in server.text(), server.text()
+        written = world.stat().st_mtime_ns
+
+        # Пустой мир после перезапуска продолжают, но не переписывают: срок отдыха не сбивается.
         server = Server(program, folder)
         assert "СЕРВЕР: продолжаю мир" in server.text(), server.text()
         time.sleep(1.1)
         server.finish((folder / "server_stop").touch)
         print(server.text())
+        assert world.stat().st_mtime_ns == written, "пустой сервер переписал мир"
         assert rate >= 50, f"сервер отстаёт: {rate} тактов в секунду"
 
 

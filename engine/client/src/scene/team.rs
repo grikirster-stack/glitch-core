@@ -75,10 +75,13 @@ impl Scene {
             left => (format!("Перекличка: {left} с"), BIO),
         };
         let (friends, more) = self.mates();
-        let words = match more {
-            0 => words,
-            more => format!("{words} +{more}"),
+        let tail = if more > 0 {
+            format!(" +{more}")
+        } else {
+            String::new()
         };
+        let room = text::fit(wide - 8 - text::width(&tail, 1));
+        let words = text::cut(&words, room) + &tail;
         canvas.label(left + 4, top + 3, 1, &words, color);
         for (row, friend) in (0..).zip(friends) {
             let y = top + HEAD + row * ROW;

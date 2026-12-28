@@ -2,7 +2,7 @@
 
 use mur_glitch_core::{
     godot::Variant,
-    world::{GameWorld, Input},
+    world::{Crossing, GameWorld, Input},
 };
 use mur_glitch_net::{Host, Next, Traffic};
 
@@ -14,8 +14,8 @@ const SAVE: u32 = 5 * 60 * SECOND;
 #[derive(Clone, Debug, PartialEq)]
 pub enum News {
     /// Кто пришёл или вышел и сколько котиков теперь играет.
-    Joined(String, usize),
-    Left(String, usize),
+    Joined(String, u64, usize),
+    Left(String, u64, usize),
     /// Мир снова идёт. Столько секунд он простоял без котиков, и столько из них прожил сам.
     Woke {
         slept: i64,
@@ -32,7 +32,9 @@ pub struct Hall {
     host: Host,
     /// С какого часа мир спит, секунды Unix. `None` — в нём играют.
     slept: Option<i64>,
-    guests: Vec<String>,
+    /// Профиль, порядковый номер этого входа в журнале и ник. В журнал не пишутся uid и адреса.
+    guests: Vec<(i64, u64, String)>,
+    last_peer: u64,
     day: i64,
     /// Шагов с последней записи.
     unsaved: u32,
@@ -48,6 +50,7 @@ impl Hall {
             host,
             slept: Some(since),
             guests: Vec::new(),
+            last_peer: 0,
             unsaved: 0,
         }
     }
@@ -59,18 +62,22 @@ impl Hall {
         while let Some(Next::Turn(turn)) = self.host.due() {
             if let Some(since) = self.slept.take() {
                 // Первый гость пришёл, а мир за это время подрос, как в одиночной игре.
-                let slept = (unix - since).max(0);
+                let slept = if since > 0 {
+                    unix.saturating_sub(since).max(0)
+                } else {
+                    0
+                };
                 self.world.unix = unix;
                 let home = self.world.come_back(slept as f64, false);
                 let lived = home.map_or(0., |home| home.seconds);
                 news.push(News::Woke { slept, lived });
             }
+            self.note_crossings(&turn.crossings, &mut news);
             self.world.take_turn(&turn);
             self.world.share_turn();
             self.host.played(&mut self.world);
             self.unsaved += 1;
         }
-        self.compare_guests(&mut news);
         let day = std::mem::replace(&mut self.day, self.world.clock.day);
         if self.host.is_asleep() && self.slept.is_none() {
             self.slept = Some(unix);
@@ -84,35 +91,38 @@ impl Hall {
         news
     }
 
-    /// Кто пришёл и кто вышел с прошлого шага.
-    fn compare_guests(&mut self, news: &mut Vec<News>) {
-        let now: Vec<String> = self.host.guests().map(String::from).collect();
-        if now == self.guests {
-            return;
+    /// Ровно в порядке хода. Одинаковый ник после выхода — уже другой вход.
+    fn note_crossings(&mut self, crossings: &[Crossing], news: &mut Vec<News>) {
+        for crossing in crossings {
+            match crossing {
+                Crossing::Join(guest) => {
+                    self.last_peer += 1;
+                    let nick = &guest.sower.nick;
+                    self.guests.push((guest.uid, self.last_peer, nick.clone()));
+                    news.push(News::Joined(
+                        nick.clone(),
+                        self.last_peer,
+                        self.guests.len(),
+                    ));
+                }
+                Crossing::Part(uid) => {
+                    if let Some(i) = self.guests.iter().position(|(id, ..)| id == uid) {
+                        let (_, peer, nick) = self.guests.remove(i);
+                        news.push(News::Left(nick, peer, self.guests.len()));
+                    }
+                }
+                Crossing::Notice(_) => (),
+            }
         }
-        let gone = self.guests.iter().filter(|nick| !now.contains(nick));
-        let left = self.guests.len();
-        news.extend(
-            (1..)
-                .zip(gone)
-                .map(|(n, nick)| News::Left(nick.clone(), left - n)),
-        );
-        let came = now.iter().filter(|nick| !self.guests.contains(nick));
-        let came: Vec<&String> = came.collect();
-        let stay = now.len() - came.len();
-        news.extend(
-            (1..)
-                .zip(came)
-                .map(|(n, nick)| News::Joined(nick.clone(), stay + n)),
-        );
-        self.guests = now;
     }
 
     /// Мир для файла. Дальше записей не ждут, пока кто-нибудь не поиграет ещё.
     pub fn save(&mut self) -> Variant {
         self.unsaved = 0;
         self.world.share_turn();
-        self.world.save()
+        let mut save = self.world.save();
+        save.set_or_drop(super::vault::SLEPT, self.slept);
+        save
     }
 
     /// Играли ли с последней записи.

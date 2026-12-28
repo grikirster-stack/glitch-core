@@ -264,6 +264,14 @@ impl GameWorld {
         };
         let mut entry = entry.clone();
         let state = cat.save(entry.take("state"), at);
+        // Окно может быть открыто в момент автозаписи. Рука не входит в рюкзак: не терять её и не
+        // перекладывать в живой игре, иначе мир разойдётся с клиентами.
+        let hand = if who == self.seated() {
+            self.hand
+        } else {
+            self.mates[who].hand
+        };
+        entry.set_or_drop("held_stack", (!hand.is_empty()).then(|| save_stack(&hand)));
         let mut stats = entry.take("stats");
         stats.set("deaths", deaths);
         entry.set("nick", self.nick_of(who));

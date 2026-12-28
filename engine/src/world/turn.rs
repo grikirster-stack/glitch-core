@@ -53,6 +53,10 @@ impl GameWorld {
                 Crossing::Notice(_) => {}
             }
         }
+        // Выход последнего — ещё сетевой ход, но не шаг игры. Сторож не подбирает вещи и не будит тени.
+        if matches!(self.warden, super::mates::Warden::Alone) {
+            return Vec::new();
+        }
         self.play_turn(&turn.inputs);
         for crossing in &turn.crossings {
             if let Crossing::Notice(words) = crossing {

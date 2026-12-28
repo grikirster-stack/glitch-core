@@ -43,14 +43,11 @@ fn home() -> PathBuf {
 
 /// Мир сервера: свой, а если его ещё нет — из `--load` или новый. С ним — с какого часа он ждёт.
 fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), String> {
-    if flags.is_new && vault.path().exists() {
-        let aside = vault.set_aside(now).map_err(|error| error.to_string())?;
-        println!("СЕРВЕР: прежний мир отложен в {}", aside.display());
-    }
     let show = |path: &Path, why: String| format!("{}: {why}", path.display());
-    let own = match Vault::read(vault.path()) {
-        Ok(own) => own,
-        Err(why) => return Err(show(vault.path(), why)),
+    let own = if flags.is_new {
+        None
+    } else {
+        Vault::read(vault.path()).map_err(|why| show(vault.path(), why))?
     };
     let saved = match (own, &flags.load) {
         (Some(own), _) => Some((own, vault.path())),
@@ -65,8 +62,25 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
     let (mut world, since) = match saved {
         Some(((save, since), path)) => {
             println!("СЕРВЕР: продолжаю мир из {}", path.display());
+            let info = save.summary();
+            if info.creative
+                || info.offline_friend_map
+                || !info.daily_key.is_empty()
+                || !save.data.text("world_pack", "").is_empty()
+            {
+                return Err(show(
+                    path,
+                    "сервер пока открывает только обычный мир".into(),
+                ));
+            }
             let world = GameWorld::open(save, WARDEN);
             let world = world.map_err(|error| show(path, format!("не открылся: {error:?}")))?;
+            if world.is_story() {
+                return Err(show(
+                    path,
+                    "на выделенном сервере главы кампании пока недоступны".into(),
+                ));
+            }
             (world, since)
         }
         None => {
@@ -108,23 +122,31 @@ fn main() -> ExitCode {
 
 fn run(args: Vec<String>) -> Result<(), String> {
     let flags = Flags::read(args.into_iter(), &home())?;
-    for flag in &flags.strange {
-        println!("СЕРВЕР: флаг {flag} я ещё не знаю");
-    }
     let started = SystemTime::now();
-    let mut vault = Vault::new(&flags.folder, &flags.title);
-    let (world, since) = raise(&flags, &vault, unix(started))?;
     let wire = Udp::bind(flags.bind, flags.port);
-    let wire = wire.map_err(|error| format!("порт {} занят: {error}", flags.port))?;
+    let wire = wire.map_err(|error| format!("порт {}: {error}", flags.port))?;
+    let port = wire.port();
+    let mut vault = Vault::new(&flags.folder, &flags.title)
+        .map_err(|why| format!("не могу занять папку {}: {why}", flags.folder.display()))?;
+    let (world, since) = raise(&flags, &vault, unix(started))?;
+    // Ни нехватка порта, ни неподходящий файл для импорта не отодвигают рабочий мир.
+    if flags.is_new && vault.path().exists() {
+        let aside = vault
+            .set_aside(unix(started))
+            .map_err(|error| error.to_string())?;
+        println!("СЕРВЕР: прежний мир отложен в {}", aside.display());
+    }
     let host = Host::serve(Box::new(wire), &flags.title, flags.room);
     let room = host.room();
     let mut hall = Hall::new(world, host, since);
-    // Мир должен лежать на диске с первой минуты, а папка — годиться для записи.
-    let first = vault.save(hall.save(), unix(started));
-    first.and_then(|()| vault.finish()).map_err(|error| {
-        let path = vault.path().display();
-        format!("не могу записать {path}: {error}")
-    })?;
+    // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY.
+    if !vault.path().exists() {
+        let first = vault.save(hall.save(), unix(started));
+        first.and_then(|()| vault.finish()).map_err(|error| {
+            let path = vault.path().display();
+            format!("не могу записать {path}: {error}")
+        })?;
+    }
     signals::watch();
     let stop = flags.folder.join(STOP);
     println!("СЕРВЕР: мир — {}", vault.path().display());
@@ -134,7 +156,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
     );
     println!(
         "СЕРВЕР: «{}» ждёт игроков на порту {} (мест {room})",
-        flags.title, flags.port
+        flags.title, port
     );
     live(&flags, &mut hall, &mut vault, room, &stop, started);
     hall.close();
@@ -171,8 +193,12 @@ fn live(
         let was_asleep = hall.is_asleep();
         for news in hall.step(now) {
             match &news {
-                News::Joined(nick, players) => println!("СЕРВЕР: вошёл {nick}, игроков {players}"),
-                News::Left(nick, players) => println!("СЕРВЕР: вышел {nick}, игроков {players}"),
+                News::Joined(nick, peer, players) => {
+                    println!("СЕРВЕР: вошёл {nick} (пир {peer}), игроков {players}")
+                }
+                News::Left(nick, peer, players) => {
+                    println!("СЕРВЕР: вышел {nick} (пир {peer}), игроков {players}")
+                }
                 News::Woke { slept, lived } => println!(
                     "СЕРВЕР: мир спал {} мин, из них прожил {:.0}",
                     slept / 60,
@@ -185,7 +211,7 @@ fn live(
         if hall.is_asleep() {
             pulse.rest(hall.traffic().sent);
             line = Instant::now();
-        } else if !was_asleep {
+        } else if !was_asleep && flags.report != 0 {
             pulse.note(began.elapsed(), began - last);
         }
         last = began;
@@ -209,7 +235,7 @@ fn live(
         ticks = ticks.wrapping_add(1);
         if leaves.is_none() && ticks.is_multiple_of(20) && must_stop(stop, started) {
             println!("СЕРВЕР: просят остановиться");
-            hall.warn("Сервер перезапускается. Мир сохранён — заходи снова через минутку!");
+            hall.warn("Сервер перезапускается. Заходи снова через минутку!");
             let wait = if hall.players() > 0 {
                 NOTICE
             } else {
@@ -218,7 +244,9 @@ fn live(
             leaves = Some(Instant::now() + wait);
         }
         if leaves.is_some_and(|leaves| Instant::now() >= leaves) {
-            record(hall, vault, "остановка", now);
+            if !hall.is_asleep() || hall.is_dirty() {
+                record(hall, vault, "остановка", now);
+            }
             return;
         }
 

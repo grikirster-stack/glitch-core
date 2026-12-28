@@ -16,23 +16,36 @@ use std::{
 
 /// Столько прошлых дней лежит рядом с миром.
 const DAYS: usize = 7;
+/// С какого часа мир стоит, независимо от того, когда последний раз записан сам файл.
+pub(crate) const SLEPT: &str = "server_slept_at";
 
 pub struct Vault {
     path: PathBuf,
+    // Файл остановки один на папку; два процесса не должны распоряжаться одним миром или сигналом.
+    _lease: File,
     job: Option<JoinHandle<io::Result<()>>>,
 }
 
 impl Vault {
     /// Место мира с таким названием.
-    pub fn new(folder: &Path, title: &str) -> Self {
+    pub fn new(folder: &Path, title: &str) -> io::Result<Self> {
+        fs::create_dir_all(folder)?;
+        let lease = File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(folder.join(".mur-server.lock"))?;
+        lease.try_lock().map_err(io::Error::from)?;
         let name = title
             .chars()
             .map(|c| if c.is_alphanumeric() { c } else { '_' });
         let name: String = name.collect();
-        Self {
+        Ok(Self {
             path: folder.join(format!("{name}.mgw")),
+            _lease: lease,
             job: None,
-        }
+        })
     }
 
     pub fn path(&self) -> &Path {
@@ -45,15 +58,32 @@ impl Vault {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             file => file.map_err(|error| error.to_string())?,
         };
-        let world = save::read(&file).map_err(|error| refusal(error).to_owned())?;
-        Ok(Some((world, written(path))))
+        let mut world = save::read(&file).map_err(|error| refusal(error).to_owned())?;
+        // Старый файл хранит час только во времени изменения. Служебное поле не нужно в снимках гостям.
+        let slept = world.data.take(SLEPT).as_int();
+        world.data.set_or_drop(SLEPT, None::<i64>);
+        let since = slept.filter(|at| *at > 0).unwrap_or_else(|| written(path));
+        Ok(Some((world, since)))
     }
 
     /// Отложить файл, с которым играть не будут. Стирать его нельзя.
     pub fn set_aside(&self, unix: i64) -> io::Result<PathBuf> {
-        let aside = self.path.with_extension(format!("mgw.{unix}.bak"));
-        fs::rename(&self.path, &aside)?;
-        Ok(aside)
+        for index in 0.. {
+            let suffix = if index == 0 {
+                String::new()
+            } else {
+                format!(".{index}")
+            };
+            let aside = self.path.with_extension(format!("mgw.{unix}{suffix}.bak"));
+            // В отличие от rename на Unix, hard_link никогда не заменяет готовую копию.
+            match fs::hard_link(&self.path, &aside) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                result => result?,
+            }
+            fs::remove_file(&self.path)?;
+            return Ok(aside);
+        }
+        Err(io::Error::other("не нашлось имени для копии"))
     }
 
     /// Начать запись. Прошлая, если ещё идёт, сперва дойдёт до конца: ответ — о ней.
@@ -69,6 +99,13 @@ impl Vault {
         let done = self.job.take().map(JoinHandle::join);
         done.unwrap_or(Ok(Ok(())))
             .unwrap_or_else(|_| Err(io::Error::other("запись мира сломалась")))
+    }
+}
+
+impl Drop for Vault {
+    fn drop(&mut self) {
+        // Не отдавать папку следующему процессу, пока поток ещё пишет.
+        let _ = self.finish();
     }
 }
 
@@ -93,13 +130,34 @@ fn refusal(error: Error) -> &'static str {
 fn write(path: &Path, world: &Variant, unix: i64) -> io::Result<()> {
     let folder = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(folder)?;
-    let draft = path.with_extension("tmp");
-    let mut file = File::create(&draft)?;
-    file.write_all(&save::encode(world))?;
-    file.sync_all()?;
-    drop(file);
-    keep_yesterday(path, folder, unix)?;
-    fs::rename(draft, path)
+    let (draft, mut file) = draft(path)?;
+    let result = (|| {
+        file.write_all(&save::encode(world))?;
+        file.sync_all()?;
+        drop(file);
+        keep_yesterday(path, folder, unix)?;
+        fs::rename(&draft, path)?;
+        #[cfg(unix)]
+        File::open(folder)?.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(draft);
+    }
+    result
+}
+
+/// Только свой новый файл: после обрыва черновик может ещё лежать на диске.
+fn draft(path: &Path) -> io::Result<(PathBuf, File)> {
+    for i in 0.. {
+        let draft = path.with_extension(format!("mgw.{}.{i}.tmp", std::process::id()));
+        match File::create_new(&draft) {
+            Ok(file) => return Ok((draft, file)),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::other("не нашлось имени для черновика"))
 }
 
 /// Сегодня пишут впервые — вчерашний файл остаётся копией: `<имя>-20261227.mgw`.
@@ -118,7 +176,14 @@ fn keep_yesterday(path: &Path, folder: &Path, unix: i64) -> io::Result<()> {
         let date = date.and_then(|date| date.strip_suffix(".mgw"));
         date.is_some_and(|date| date.len() == 8 && date.bytes().all(|digit| digit.is_ascii_digit()))
     };
-    fs::copy(path, folder.join(format!("{name}-{last}.mgw")))?;
+    // В отдельном каталоге только копии этого мира. Свежая запись всегда заменяет файл целиком,
+    // поэтому жёсткая ссылка продолжает указывать на прежнее содержимое.
+    let folder = folder.join(format!("{name}.history"));
+    fs::create_dir_all(&folder)?;
+    match fs::hard_link(path, folder.join(format!("{name}-{last}.mgw"))) {
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => (),
+        result => result?,
+    }
     let files = fs::read_dir(folder)?.filter_map(|file| Some(file.ok()?.path()));
     let mut copies: Vec<PathBuf> = files.filter(is_copy).collect();
     copies.sort();

@@ -518,13 +518,13 @@ fn a_server_lives_while_someone_plays_and_everyone_is_a_guest() {
 }
 
 #[test]
-fn a_server_lets_strangers_in_and_answers_them_while_it_has_room() {
+fn a_lan_server_lets_local_guests_in_while_it_has_room() {
     let ether = Ether::new(Air::default());
-    let at = SocketAddr::from(([93, 184, 216, 34], PORT));
+    let at = SocketAddr::from(([192, 168, 4, 1], PORT));
     let mut server = Seat::server(ether.wire_at(at), 2);
-    let far = |last: u8| SocketAddr::from(([203, 0, 113, last], PORT));
+    let local = |last: u8| SocketAddr::from(([192, 168, 4, last], PORT));
     let mut friends = [7, 8, 9].map(|last| {
-        let visit = Visit::new(ether.wire_at(far(last)), at, guest(last.into(), "Котик"));
+        let visit = Visit::new(ether.wire_at(local(last)), at, guest(last.into(), "Котик"));
         Seat::new(Link::Visit(visit), last.into())
     });
     for _ in 0..200 {
@@ -538,8 +538,8 @@ fn a_server_lets_strangers_in_and_answers_them_while_it_has_room() {
     let full = Status::Over(End::Refused(Refusal::Full));
     assert_eq!(status, [Status::Playing, Status::Playing, full]);
 
-    // Рассказ о мире слышат все, а не только свои.
-    let mut stranger = ether.wire_at(far(20));
+    // На своей сети видно название мира и свободные места.
+    let mut stranger = ether.wire_at(local(20));
     let mut ask = |server: &mut Seat, packet: &[u8]| {
         stranger.send(at, packet);
         idle(&ether, &mut [server], 1);
@@ -555,7 +555,7 @@ fn a_server_lets_strangers_in_and_answers_them_while_it_has_room() {
     assert_eq!(ask(&mut server, &knock(5, 0)).unwrap()[2], 4);
     idle(&ether, &mut [&mut server], 100);
     assert!(ask(&mut server, b"-").is_none());
-    let visit = Visit::new(ether.wire_at(far(30)), at, guest(30, "Мура"));
+    let visit = Visit::new(ether.wire_at(local(30)), at, guest(30, "Мура"));
     let mut late = Seat::new(Link::Visit(visit), 30);
     idle(&ether, &mut [&mut server, &mut late], 100);
     assert_eq!(late.status(), Status::Playing);
@@ -563,7 +563,7 @@ fn a_server_lets_strangers_in_and_answers_them_while_it_has_room() {
     // Сервер сейчас выключат: новых не пускает, а кто играет, доигрывает.
     late.link.leave();
     server.hosting().lock();
-    let visit = Visit::new(ether.wire_at(far(31)), at, guest(31, "Мура"));
+    let visit = Visit::new(ether.wire_at(local(31)), at, guest(31, "Мура"));
     let mut last = Seat::new(Link::Visit(visit), 31);
     idle(&ether, &mut [&mut server, &mut last], 100);
     assert_eq!(last.status(), full);
