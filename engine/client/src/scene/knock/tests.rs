@@ -4,7 +4,7 @@ use crate::{scene::Trip, screen::Device, worlds, Action};
 use mur_glitch_core::{
     body::center,
     canvas::Rect,
-    catalog::Item,
+    catalog::{balance::NIGHT_END, Item},
     inventory::Stack,
     terrain::Biome,
     world::{GameWorld, KnockStage},
@@ -13,6 +13,8 @@ use mur_glitch_core::{
 const EVERYWHERE: Rect = Rect::new(-1e5, -1e5, 2e5, 2e5);
 const DUSK: f64 = 0.66;
 const DAY: f64 = 0.4;
+/// Столько клеток от лагеря: колокольчика оттуда не видно.
+const FAR: i32 = 130;
 
 /// Новый мир, и котик стоит у колокольчика двора.
 fn yard_at(time: f64, name: &str, home: Device) -> Trip {
@@ -26,9 +28,26 @@ fn yard_at(time: f64, name: &str, home: Device) -> Trip {
     trip
 }
 
+/// Уйти далеко от двора и дождаться там стука.
+fn go_far(trip: &mut Trip) {
+    let world = &mut trip.scene().world;
+    let x = world.land.camp.x - FAR;
+    let ground = f64::from(world.land.surface[x as usize]) * 16.;
+    let grass = Vec2::new(f64::from(x * 16 + 8), ground - 11.);
+    world.hero.teleport(grass);
+    trip.live(6.);
+}
+
 fn plate(trip: &mut Trip) -> (String, bool) {
     let (lines, is_button) = trip.scene().plate_words().expect("котик у колокольчика");
     (lines.join(" "), is_button)
+}
+
+/// Из скольких пятен свет стука.
+fn light(scene: &Scene) -> usize {
+    let mut shine = Canvas::default();
+    scene.draw_knock(&mut shine);
+    shine.list.len()
 }
 
 #[test]
@@ -39,11 +58,6 @@ fn at_dusk_the_bell_swings_by_itself_and_light_pushes_from_below() {
     let scene = trip.scene();
     assert_eq!(scene.world.knock.stage, KnockStage::Called);
     assert!(scene.sights.street.swing.remaining() > 0.);
-    let light = |scene: &Scene| {
-        let mut shine = Canvas::default();
-        scene.draw_knock(&mut shine);
-        shine.list.len()
-    };
     let bright = light(scene);
     scene.less_glitch = true;
     let calm = light(scene);
@@ -79,6 +93,52 @@ fn the_plate_tells_what_the_bell_waits_for() {
         trip.scene().world.clock.time = DAY;
         trip.live(0.1);
         assert_eq!(plate(&mut trip).0, "E - позвонить в колокольчик");
+    }
+}
+
+/// До колокольчика полмира, а в ответ стучат рядом, прямо по светящейся земле.
+#[test]
+fn far_from_the_yard_a_paw_knocks_where_the_ground_glows() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut trip = yard_at(DUSK, &format!("knock-far-{home:?}"), home);
+        go_far(&mut trip);
+        assert!(trip.said("Постучи лапой там, где светится земля"));
+        let scene = trip.scene();
+        let spot = scene.world.knock_spot().expect("место рядом");
+        assert!(light(scene) > 0);
+        // Вода в лапе ответу не мешает: вылить её можно и потом.
+        scene.world.bag.slots[0] = Stack::new(Item::BUCKET_WATER, 1);
+        assert_eq!(plate(&mut trip), ("E - постучать в ответ".into(), true));
+        if home == Device::Touch {
+            // С пустой лапой хватит и тапа по самой земле.
+            let hand = std::mem::take(&mut trip.scene().world.bag.slots[0]);
+            let (left, top) = trip.scene().corner();
+            let at = center((spot.x, spot.y)).offset(0., 6.);
+            for is_down in [true, false] {
+                let (x, y) = (at.x() as i32 - left, at.y() as i32 - top);
+                trip.app.pointer(0, x, y, is_down);
+                trip.live(0.1);
+            }
+            trip.scene().world.bag.slots[0] = hand;
+        } else {
+            trip.press(Action::Use);
+        }
+        assert_eq!(trip.scene().world.knock.stage, KnockStage::Answered);
+        let more = "E - стучи ещё, в любом ритме!";
+        assert_eq!(plate(&mut trip), (more.into(), true));
+        assert_eq!(trip.scene().sights.street.swing.remaining(), 0.);
+        trip.live(8.);
+        assert!(trip.said("Тебя услышали!"));
+
+        // Ответил — и вещь в лапе говорит первой, а место горит до рассвета.
+        assert!(plate(&mut trip).0.ends_with("вылить воду"));
+        trip.scene().world.bag.slots[0] = Stack::EMPTY;
+        let again = "E - постучать: снизу повторят";
+        assert_eq!(plate(&mut trip), (again.into(), true));
+        trip.scene().world.clock.time = NIGHT_END;
+        trip.live(1.);
+        let scene = trip.scene();
+        assert_eq!((light(scene), scene.knock_words()), (0, None));
     }
 }
 

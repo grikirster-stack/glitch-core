@@ -3,8 +3,9 @@
 //! у каждого жителя Мурграда своя версия, кто это, а утром под колокольчиком ждёт росток света.
 //!
 //! Кто стучит, эта часть истории не говорит. И никто не торопит: ответить можно в любой день, а словами
-//! колокольчик зовёт три вечера и ещё один после загрузки. Как стук звучит и выглядит — в
-//! [`crate::knock`], шаги карточки «Сейчас» — в [`super::now`].
+//! колокольчик зовёт три вечера и ещё один после загрузки. Живёт котик далеко от двора — вечером рядом с ним
+//! светится земля, и в ответ стучат прямо здесь, лапой. Как стук звучит и выглядит — в [`crate::knock`],
+//! шаги карточки «Сейчас» — в [`super::now`].
 
 use super::{
     quests::{ELDER, SCOUT},
@@ -18,7 +19,7 @@ use crate::{
     godot::Variant,
     hero::Hero,
     inventory::Stack,
-    knock::{Chime, Hit, UNDER},
+    knock::{draw_spot, Caller, Chime, Hit, UNDER},
     lore::{Page, CHAPTERS},
     math::Vec2,
     sound::{mixer::HEARING, Sound},
@@ -27,7 +28,7 @@ use crate::{
     worldgen::{self, Area, Cell},
     yard,
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{format, string::String, vec, vec::Vec};
 use core::mem::{replace, take};
 
 /// Столько вечеров зовут словами.
@@ -43,6 +44,8 @@ const LAMP_NEAR: f64 = 34.0 * 16.0;
 const LAMP_GAP: f64 = 5.0;
 /// На столько клеток вокруг котика, который живёт далеко от двора, фонарики мигают в такт: весь экран.
 const AROUND: (i32, i32) = (34, 20);
+/// Громкость и высота удара лапой по земле: глухо, но выше, чем стучат снизу.
+const PAT: (f64, f64) = (-5.0, 2.0);
 
 const FIRST: &str =
     "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!";
@@ -55,6 +58,11 @@ const NEIGHBOUR_WAITS: &str = "Днём внизу спят. Позвони ве
 const WAITS: &str = "Под колокольчиком у Большого дерева что-то светится. Загляни!";
 const TAKEN: &str = "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь.";
 const LAMP_SEEN: &str = "Лампа мигнула — и снизу ответили: тук, тук, ту-у-ук. Там видят твой свет!";
+const INVITES: &str =
+    "До колокольчика далеко? Постучи лапой там, где светится земля: внизу услышат!";
+/// Снизу отвечают, и не надо перебивать, — а потом слушают.
+const HUSH: &str = "Тс-с… слушай!";
+const MORE: &str = "[E] — стучи ещё, в любом ритме!";
 /// Версии жителей по номерам [`NPCS`]. В каждой одна правдивая примета, а ответа нет ни в одной.
 const THEORIES: [&str; NPCS.len()] = [
     "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут.",
@@ -103,6 +111,10 @@ struct Witness {
     /// Какие фонарики мигают у него в такт колокольчику и где под землёй толкается свет.
     lanterns: Vec<Vec2>,
     pool: Vec2,
+    /// Где рядом с ним светится земля: там снизу услышат и лапу.
+    spot: Option<Cell>,
+    /// В какой день ему об этом сказали.
+    invited: i64,
 }
 
 /// Очередь ответов лампе. Схема зовёт весь вечер по кругу, и отвечают ей всё реже: через 5, 10, 20 секунд.
@@ -241,6 +253,12 @@ impl Knock {
         self.chime.is_some()
     }
 
+    /// Ударили ли на последнем шаге в колокольчик. Когда по земле стучит лапа, он висит тихо.
+    pub fn rings_bell(&self) -> bool {
+        let caller = self.chime.as_ref().map(|chime| chime.caller);
+        !matches!(caller, Some(Caller::Paw(_))) && self.strikes.iter().any(|hit| hit.rings)
+    }
+
     /// Рассказал ли свою версию этот житель.
     pub(super) fn has_told(&self, npc: usize) -> bool {
         self.told >> npc & 1 == 1
@@ -289,6 +307,7 @@ impl GameWorld {
         if self.knock.wait <= 0.0 {
             self.knock.wait = TICK;
             self.watch_evening();
+            self.tend_spots();
         }
         self.step_chime();
     }
@@ -339,6 +358,104 @@ impl GameWorld {
         }
     }
 
+    // ------------------------------------------------------------------ ЛАПОЙ ПО ЗЕМЛЕ
+
+    /// Далеко от двора стучат прямо под котиком — значит, и лапу там услышат. Пока снизу ждут ответа, земля
+    /// рядом с ним светится, а ответил — место остаётся до рассвета: повторят любой ритм.
+    fn tend_spots(&mut self) {
+        let (knock, day) = (&self.knock, self.clock.day);
+        let is_open = matches!(knock.stage, Stage::Called | Stage::Answered) && knock.rang == day;
+        if !is_open || !self.has_prologue() || !self.is_awake_below() {
+            let witnesses = self.knock.witnesses.iter_mut();
+            return witnesses.for_each(|witness| witness.spot = None);
+        }
+        // Словами зовут в те же вечера, что и колокольчик, один раз и когда зов отзвучал.
+        let knock = &self.knock;
+        let calls = knock.stage == Stage::Called && knock.said == day && !knock.is_ringing();
+        for who in 0..self.players() {
+            let uid = self.uid_of(who);
+            let old = self.knock.witness(uid).spot;
+            let spot = self.spot_beside(self.cat(who), old);
+            let witness = self.knock.witness(uid);
+            witness.spot = spot;
+            if calls && spot.is_some() && replace(&mut witness.invited, day) != day {
+                self.tell_one(uid, INVITES);
+            }
+        }
+    }
+
+    /// Где светиться земле у этого котика. `old` — где она светится сейчас: туда он и вернётся, если отошёл
+    /// недалеко или спустился в шахту.
+    fn spot_beside(&self, hero: &Hero, old: Option<Cell>) -> Option<Cell> {
+        let at = hero.position;
+        let old = old.filter(|&spot| self.takes_knock(spot));
+        let is_beside = |Cell { x, y }: Cell| at.distance_to(center((x, y))) < HEARING;
+        let stays = self.knock.stage != Stage::Called || hero.indoors || self.is_far_below(hero);
+        if stays || old.is_some_and(is_beside) {
+            return old;
+        }
+        // Здесь слышно колокольчик: отвечают ему.
+        if at.distance_to(yard::bell_center(self.land.camp)) <= HEARING {
+            return None;
+        }
+        self.knock_place(at).or(old)
+    }
+
+    /// Свободная клетка на земле под этой точкой, а если там что-то стоит — чуть в стороне.
+    fn knock_place(&self, at: Vec2) -> Option<Cell> {
+        let (x, top) = cell_of(at);
+        let is_floor = |y: &i32| self.cells.solid(self.cells.tile(x, y + 1));
+        let y = (top..top + AROUND.1).find(is_floor)?;
+        let cells = [0, 1, -1, 2, -2, 3, -3].map(|right| Cell { x: x + right, y });
+        cells.into_iter().find(|&cell| self.takes_knock(cell))
+    }
+
+    /// Можно ли постучать по земле в этой клетке: в ней ничего не стоит и не растёт, а под ней твердь.
+    fn takes_knock(&self, cell: Cell) -> bool {
+        let Cell { x, y } = cell;
+        let mut plants = self.plants.iter().filter(|plant| plant.alive);
+        self.is_free(cell, (0, 0))
+            && self.cells.solid(self.cells.tile(x, y + 1))
+            && !plants.any(|plant| plant.stands() == (x, y))
+    }
+
+    /// Где светится земля у котика, чей ход: здесь можно постучать в ответ лапой.
+    pub fn knock_spot(&self) -> Option<Cell> {
+        let mut witnesses = self.knock.witnesses.iter();
+        let own = witnesses.find(|witness| witness.uid == self.uid)?;
+        let spot = own.spot.filter(|_| self.has_prologue())?;
+        self.takes_knock(spot).then_some(spot)
+    }
+
+    /// Точка на земле, от которой идёт этот свет.
+    pub(super) fn knock_floor(&self) -> Option<Vec2> {
+        let Cell { x, y } = self.knock_spot()?;
+        Some(center((x, y)).offset(0.0, 8.0))
+    }
+
+    /// E там, где светится земля. Дальше всё как с колокольчиком: снизу слушают, повторяют и подписываются.
+    pub(super) fn knock_here(&mut self) {
+        let spot = self.knock_spot().filter(|_| !self.knock.is_busy());
+        let Some(Cell { x, y }) = spot else {
+            return;
+        };
+        let is_first = self.knock.stage == Stage::Called;
+        if is_first {
+            self.note_answer();
+        }
+        self.strike_back(Caller::Paw(center((x, y))), is_first);
+    }
+
+    /// Что сделает E там, где светится земля.
+    pub fn spot_hint(&self) -> &'static str {
+        match self.knock.stage {
+            _ if self.knock.is_busy() => HUSH,
+            _ if self.knock.listens() => MORE,
+            Stage::Called => "[E] — постучать в ответ",
+            _ => "[E] — постучать: снизу повторят",
+        }
+    }
+
     // ------------------------------------------------------------------ КОЛОКОЛЬЧИК
 
     /// E у колокольчика двора. Снизу стучат или ждёт подарок — нажатие забирает история, а обычный звон
@@ -355,12 +472,12 @@ impl GameWorld {
                 }
                 Stage::Called => {
                     self.note_answer();
-                    self.strike_back(true);
+                    self.ring_back(true);
                     return None;
                 }
                 // Вечером и ночью снизу повторяют любой ритм.
                 _ if self.knock.listens() || self.is_awake_below() => {
-                    self.strike_back(false);
+                    self.ring_back(false);
                     return None;
                 }
                 _ if !replace(&mut self.knock.has_said_day, true) => {
@@ -381,14 +498,21 @@ impl GameWorld {
         self.note("knock", &nick, 1);
     }
 
-    /// Удар в колокольчик: первый начинает фразу, остальные ложатся в неё. На первый ответ (`is_first`)
-    /// снизу стучат ещё и по-своему.
-    fn strike_back(&mut self, is_first: bool) {
+    /// Удар в колокольчик.
+    fn ring_back(&mut self, is_first: bool) {
         self.neighbour.rings += 1;
+        self.strike_back(Caller::Bell, is_first);
+    }
+
+    /// Удар котика: первый начинает фразу, остальные ложатся в неё. На первый ответ (`is_first`) снизу стучат
+    /// ещё и по-своему.
+    fn strike_back(&mut self, caller: Caller, is_first: bool) {
         if let Some(chime) = self.knock.chime.as_mut().filter(|chime| chime.listens()) {
             return chime.tap();
         }
-        self.start_chime(Chime::phrase(is_first));
+        let mut phrase = Chime::phrase(is_first);
+        phrase.caller = caller;
+        self.start_chime(phrase);
         if is_first {
             self.await_reply();
         }
@@ -423,9 +547,9 @@ impl GameWorld {
         self.hear(Sound::Pickup, -4.0, 1.4);
     }
 
-    /// История ждёт лапу у колокольчика: на стук ещё не ответили, звучит первый ответ или под ним подарок.
-    /// Тогда E там — ему, что бы ни стояло рядом.
-    pub fn wants_bell(&self) -> bool {
+    /// История ждёт лапу: на стук ещё не ответили, звучит первый ответ или под колокольчиком подарок. Тогда E
+    /// у него — ему, что бы ни стояло рядом, а там, где светится земля, — ей, если остальное дальше.
+    pub fn knock_waits(&self) -> bool {
         let is_open = matches!(self.knock.stage, Stage::Called | Stage::Gift);
         self.has_prologue() && (is_open || self.knock.is_first_reply())
     }
@@ -436,8 +560,8 @@ impl GameWorld {
             return None;
         }
         Some(match self.knock.stage {
-            _ if self.knock.is_busy() => "Тс-с… слушай!",
-            _ if self.knock.listens() => "[E] — стучи ещё, в любом ритме!",
+            _ if self.knock.is_busy() => HUSH,
+            _ if self.knock.listens() => MORE,
             Stage::Called => "[E] — ответить на стук",
             Stage::Gift => "[E] — взять подарок снизу",
             Stage::Answered | Stage::Done if self.is_awake_below() => {
@@ -457,17 +581,22 @@ impl GameWorld {
     /// Начать новый звон. Прежний, если ещё звучит, договаривает сразу: слова после него не теряются.
     fn start_chime(&mut self, chime: Chime) {
         if let Some(old) = self.knock.chime.take() {
-            self.finish_chime(old.lamp);
+            self.finish_chime(old.caller);
         }
         let camp = self.land.camp;
         let bell = yard::bell_center(camp);
-        let below = chime.lamp.map(|at| self.floor_under(at, UNDER));
+        // Лампе и лапе отвечают прямо под ними, и видят это все одинаково. Под лапой в такт мигает земля.
+        let below = match chime.caller {
+            Caller::Bell => None,
+            Caller::Lamp(at) => Some((Vec::new(), self.floor_under(at, UNDER))),
+            Caller::Paw(at) => Some((vec![at], self.floor_under(at, UNDER))),
+        };
         // Зов слышит и тот, кто живёт далеко от двора: стучат прямо под ним.
         let is_call = !chime.is_soft && !chime.listens();
         for who in 0..self.players() {
             let at = self.cat(who).position;
-            let (lanterns, pool) = if let Some(below) = below {
-                (Vec::new(), below)
+            let (lanterns, pool) = if let Some(below) = &below {
+                below.clone()
             } else if is_call && at.distance_to(bell) > HEARING {
                 let (x, y) = cell_of(at);
                 let (wide, tall) = AROUND;
@@ -522,20 +651,21 @@ impl GameWorld {
         let Some(chime) = &mut self.knock.chime else {
             return;
         };
-        let (is_soft, lamp) = (chime.is_soft, chime.lamp);
+        let (is_soft, caller) = (chime.is_soft, chime.caller);
         let (strikes, is_over) = chime.step(STEP);
         for &hit in &strikes {
-            self.hear_strike(hit, is_soft);
+            self.hear_strike(hit, is_soft, caller);
         }
         self.knock.strikes = strikes;
         if is_over {
             self.knock.chime = None;
-            self.finish_chime(lamp);
+            self.finish_chime(caller);
         }
     }
 
-    /// Удар слышно с места, а колокольчик далеко — глухо и ниоткуда. Тихий издалека не слышен.
-    fn hear_strike(&mut self, hit: Hit, is_soft: bool) {
+    /// Удар слышно с места, а колокольчик далеко — глухо и ниоткуда. Тихий издалека не слышен. Лапу слышит
+    /// только тот, кто рядом.
+    fn hear_strike(&mut self, hit: Hit, is_soft: bool, caller: Caller) {
         let bell = yard::bell_center(self.land.camp);
         let quiet = if is_soft { 7.0 } else { 0.0 };
         self.each_cat(|world| {
@@ -544,7 +674,11 @@ impl GameWorld {
             let pool = pool.filter(|witness| witness.uid == world.uid);
             let pool = pool.map(|witness| witness.pool).find(|&at| is_near(at));
             let is_bell_near = is_near(bell);
-            if hit.rings {
+            if let Caller::Paw(at) = caller {
+                if hit.rings && is_near(at) {
+                    world.overhear(at, Sound::KnockDeep, PAT.0, PAT.1);
+                }
+            } else if hit.rings {
                 let sound = if hit.is_long {
                     Sound::KnockDong
                 } else {
@@ -567,10 +701,10 @@ impl GameWorld {
         });
     }
 
-    /// Отзвучало. `lamp` — отвечали лампе в этой точке: кто был рядом, один раз читает, что это было. Первый
-    /// ответ слышат все, и Пушок посылает к дневнику или в Мурград.
-    fn finish_chime(&mut self, lamp: Option<Vec2>) {
-        if let Some(lamp) = lamp {
+    /// Отзвучало. Отвечали лампе — кто был рядом с ней, один раз читает, что это было. Первый ответ слышат
+    /// все, и Пушок посылает к дневнику или в Мурград.
+    fn finish_chime(&mut self, caller: Caller) {
+        if let Caller::Lamp(lamp) = caller {
             let day = self.clock.day;
             self.each_cat(|world| {
                 let is_near = world.hero.position.distance_to(lamp) < LAMP_NEAR;
@@ -583,7 +717,7 @@ impl GameWorld {
             });
         }
         if take(&mut self.knock.is_replying) {
-            if lamp.is_none() {
+            if !matches!(caller, Caller::Lamp(_)) {
                 self.tell_all(REPLIED);
             }
             let is_diary_near = self.diary_terminal().is_some();
@@ -601,6 +735,15 @@ impl GameWorld {
         let own = witnesses.find(|witness| witness.uid == self.uid);
         if let Some((chime, own)) = self.knock.chime.as_ref().zip(own) {
             chime.draw(canvas, &own.lanterns, own.pool, is_calm);
+        }
+    }
+
+    /// Место, где в ответ стучат лапой, у котика, чей ход. Пока стук звучит и когда на него уже ответили, свет
+    /// не толкается, а горит ровно.
+    pub fn draw_knock_spot(&self, canvas: &mut Canvas, is_calm: bool) {
+        if let Some(floor) = self.knock_floor() {
+            let calls = self.knock.stage == Stage::Called && !self.knock.is_ringing();
+            draw_spot(canvas, floor, self.clock.seconds, is_calm || !calls);
         }
     }
 

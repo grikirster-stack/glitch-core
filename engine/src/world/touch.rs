@@ -90,6 +90,8 @@ pub enum Deed {
     Dismantle,
     /// Позвонить в колокольчик двора.
     Bell,
+    /// Постучать лапой по земле там, где она светится: снизу услышат и без колокольчика.
+    Knock,
     /// Заговорить с Пушком у Большого дерева.
     Neighbour,
     /// Забрать мячик.
@@ -300,7 +302,7 @@ impl GameWorld {
     fn find_thing(&self, aim: Cell, points: bool) -> Option<Target> {
         let bell = self.bell_at_hand();
         // Снизу стучат и ждут ответа: сундук вплотную к столбику E не отбирает, пока на него не показали.
-        let called = bell.filter(|&(away, _)| self.wants_bell() && !self.is_core_nearer(away));
+        let called = bell.filter(|&(away, _)| self.knock_waits() && !self.is_core_nearer(away));
         let called = called.map(|(_, target)| target);
         if called.is_some() && !points {
             return called;
@@ -316,6 +318,14 @@ impl GameWorld {
             return Some(Target { cell: aim, deed });
         }
         if let Some((_, target)) = bell.filter(|(_, t)| t.cell == aim) {
+            return Some(target);
+        }
+        // Где светится земля, ждут лапу: место спорит с постройками вокруг, как ещё одна из них. Ответил — и
+        // оно уступает всему.
+        let spot = self.spot_at_hand();
+        let shown = !points || self.shows_spot(center((aim.x, aim.y)));
+        let waits = spot.filter(|_| shown && self.knock_waits());
+        if let Some((_, target)) = waits.filter(|(_, t)| t.cell == aim) {
             return Some(target);
         }
         // Показали на саму лапу или на поющую голову. Без прицела она уступает удочкам и другим постройкам
@@ -393,6 +403,11 @@ impl GameWorld {
                 return Some(target);
             }
         }
+        if let Some((distance, target)) = waits {
+            if best.is_none_or(|(away, _)| distance < away) {
+                return Some(target);
+            }
+        }
         let working = best.map(|(_, target)| target);
         let ripe = || {
             let (x, y) = self.plants[self.plant_for(aim)?].stands();
@@ -418,6 +433,7 @@ impl GameWorld {
             .or_else(grave)
             .or_else(fountain)
             .or_else(idle)
+            .or(spot.map(|(_, target)| target))
     }
 
     fn paw_at_hand(&self) -> Option<Target> {
@@ -440,6 +456,21 @@ impl GameWorld {
             deed: Deed::Bell,
         };
         Some((pos.distance_to(center), target))
+    }
+
+    /// Место, где светится земля и до которого достаёт лапа.
+    fn spot_at_hand(&self) -> Option<(f64, Target)> {
+        let cell = self.knock_spot()?;
+        let (away, deed) = (self.away(cell), Deed::Knock);
+        (away < REACH).then_some((away, Target { cell, deed }))
+    }
+
+    /// Показали на светящуюся землю или на котика, который на ней стоит.
+    fn shows_spot(&self, at: Vec2) -> bool {
+        self.knock_floor().is_some_and(|floor| {
+            let from = at - floor;
+            BOX.contains(from.x, from.y)
+        })
     }
 
     /// Ядро, которому нужна E, ближе к котику, чем колокольчик: оно стоит в арке рядом с ним.
@@ -680,7 +711,11 @@ impl GameWorld {
         if target.is_some_and(|target| target.deed == Deed::Paw) {
             return self.points_at_paw(at).then_some(Tap::Use);
         }
+        // По светящейся земле стучат, пока ждут ответа и в лапе нечего поставить. Потом её можно копать, а
+        // стучать — клавишей или плашкой.
+        let is_floor_free = self.knock_waits() && !(placing && self.can_apply());
         let free = match target.map(|target| target.deed) {
+            Some(Deed::Knock) if is_floor_free => Some((self.knock_floor()?, BOX)),
             Some(Deed::Operate(stop)) => Some((self.stop_place(stop)?, BOX)),
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
@@ -782,6 +817,13 @@ impl GameWorld {
                 key.used = true;
                 if fresh {
                     self.press_paw();
+                }
+                return None;
+            }
+            (Deed::Knock, _) => {
+                key.used = true;
+                if fresh {
+                    self.knock_here();
                 }
                 return None;
             }
