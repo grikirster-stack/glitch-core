@@ -34,8 +34,8 @@ const PLATE: Rgba = Rgba::rgb(0.13, 0.10, 0.13);
 const INK: Rgba = Rgba::rgb(1., 0.97, 0.86);
 const GOLD: Rgba = Rgba::rgb(1., 0.86, 0.4);
 const ZONE: Rgba = Rgba::opaque(0xFFD24A);
-const FITS: Rgba = Rgba::rgb(0.45, 1., 0.6);
-const DENIED: Rgba = Rgba::rgb(1., 0.4, 0.35);
+pub(super) const FITS: Rgba = Rgba::rgb(0.45, 1., 0.6);
+pub(super) const DENIED: Rgba = Rgba::rgb(1., 0.4, 0.35);
 const SHADE: Rgba = Rgba::opaque(0x2A1E24);
 
 /// Когда видна зона копилки: не всегда, а то мешала бы.
@@ -49,10 +49,10 @@ pub(super) struct Zones {
 
 impl Zones {
     /// Курсор задержался, а потом ушёл.
-    const DWELL: f64 = 0.25;
-    const LINGER: f64 = 1.5;
+    pub const DWELL: f64 = 0.25;
+    pub const LINGER: f64 = 1.5;
     /// Палец коснулся копилки и убрался, а зону ещё надо рассмотреть.
-    const TOUCHED: f64 = 3.;
+    pub const TOUCHED: f64 = 3.;
     /// Копилку только что поставили или вырастили.
     const FRESH: f64 = 5.;
 

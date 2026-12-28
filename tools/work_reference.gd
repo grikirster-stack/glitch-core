@@ -50,6 +50,7 @@ var _tr: GDScript
 var _pylons: GDScript
 var _pets: GDScript
 var _ladder: GDScript
+var _links: GDScript
 var _yard := Rect2i()
 var _plan := ""
 var _plan_left := 0
@@ -78,6 +79,7 @@ func _open_farm() -> void:
 	_pylons = load("res://scripts/machines/pylon.gd")
 	_pets = load("res://scripts/world/worm_pets.gd")
 	_ladder = load("res://scripts/machines/machine_plates.gd")
+	_links = load("res://scripts/ui/farm_links.gd")
 	_game.connect("notification", _hear)
 	_game.shift_in_scenario = true
 
@@ -657,7 +659,7 @@ func _queue(stall: Node2D) -> Array:
 
 func _noted() -> Dictionary:
 	return {"acts": _acts, "spots": _spots, "said": _words, "luck": _luck(), "talk": _talk(), "freight": _freight(),
-			"plates": _plates(), "board": _read_board()}
+			"plates": _plates(), "board": _read_board(), "links": _read_links()}
 
 
 ## Доска хозяйства по строкам, как `board_lines` проверки: итог, разделы и всё, что есть в каждой строке.
@@ -678,6 +680,28 @@ func _read_board() -> PackedStringArray:
 					row["num"], row.get("where", ""), _board.place_title(row), _board.call_key(row), int(row.get("daily", false)),
 					" ".join(deal.keys().map(func(key: String) -> String: return "%s %d" % [key, deal[key]])), " ".join(strip)])
 	return out
+
+
+## Рамки и стрелки к сундукам: у каждой постройки и у той, которую держали бы в лапе неподалёку от неё.
+func _read_links() -> PackedStringArray:
+	var out := PackedStringArray()
+	var kinds: Array = _links.PLAN_KINDS
+	var built: Array = _world.machines.values()
+	for i in built.size():
+		var at: Vector2i = built[i].cell
+		out.append(_links_line(_links.links_at(at)))
+		var near := at + Vector2i(i % 7 - 3, -(i % 3))
+		out.append(_links_line(_links.plan_links(near, kinds[(i + built.size()) % kinds.size()], _hero)))
+	return out
+
+
+func _links_line(drawn: Dictionary) -> String:
+	var tints := {_links.C_REACH: "reach", _links.C_TREES: "trees", _links.C_TAKE: "take", _links.C_PUT: "put"}
+	var frames: Array = drawn.get("frames", []).map(func(f: Array) -> String:
+		return "%d %d ± %d %s" % [f[0].x, f[0].y, f[1], tints[f[2]]])
+	var lines: Array = drawn.get("lines", []).map(func(l: Array) -> String:
+		return "%d %d > %d %d %s" % [l[0].x, l[0].y, l[1].x, l[1].y, tints[l[2]]])
+	return "; ".join(frames + lines)
 
 
 ## Что в лапах у лесорубов: второе семечко им даёт случай.

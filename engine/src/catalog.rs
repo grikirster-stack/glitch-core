@@ -671,6 +671,15 @@ impl Machine {
         ids::MACHINES[self as usize].1
     }
 
+    /// Сколько клеток она занимает вверх, считая ту, в которой стоит.
+    pub fn height(self) -> i32 {
+        match self {
+            Self::Goal | Self::Pylon | Self::SkiRental => 3,
+            Self::Scoreboard | Self::Statue | Self::Hoop => 4,
+            _ => 1,
+        }
+    }
+
     /// None — такой постройки больше нет, она встречается только в старых сохранениях.
     pub fn from_key(key: &str) -> Option<Self> {
         let row = ids::MACHINES.iter().find(|&&(_, name)| name == key);

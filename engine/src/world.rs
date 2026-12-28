@@ -95,7 +95,7 @@ mod wings;
 pub mod work;
 pub mod worm;
 
-pub use aim::{Aim, Goal};
+pub use aim::{Aim, Goal, Preview, Shows};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
 pub use ball::{Ball, Balls, Score};
