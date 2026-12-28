@@ -491,7 +491,7 @@ fn every_page_fits_the_frame_and_listens_to_the_frame() {
             scene.fit(shape(home), home);
             scene.play_with(device);
             scene.open_pause();
-            let mut pages = vec![Page::Menu, Page::Rules];
+            let mut pages = vec![Page::Menu, Page::Rules, Page::Exit, Page::Purse];
             let mut i = 0;
             while i < pages.len() {
                 let page = pages[i];
@@ -1014,6 +1014,194 @@ fn another_window_cannot_lose_its_progress_on_save_or_return() {
 }
 
 #[test]
+fn an_exit_after_a_failed_write_always_retries_before_closing() {
+    let mut p = Player::start("retry-exit", Device::Keys);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::Enter);
+    p.app.quick_save();
+    let file = p.app.file.clone();
+    let original = std::fs::read(&file).unwrap();
+    let busy = file.with_extension("tmp");
+    std::fs::create_dir(&busy).unwrap();
+    p.scene().world.clock.day = 8;
+    p.press(Action::Close);
+    for button in ["В меню", "В меню", "Выход из игры"] {
+        p.click(button);
+        assert!(p.scene().is_paused() && !p.app.asks_quit());
+        assert!(p.told().contains("Ошибка записи"));
+        assert_eq!(p.scene().world.clock.day, 8);
+        assert!(std::fs::read(&file).unwrap() == original);
+    }
+    p.click("Продолжить");
+    p.scene().world.clock.day = 9;
+    p.press(Action::Close);
+    p.click("В меню");
+    assert!(p.scene().is_paused());
+    std::fs::remove_dir(&busy).unwrap();
+    p.click("Выход из игры");
+    assert!(p.app.asks_quit());
+    let saved = mur_glitch_core::world::save::decode(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(saved.summary().day, 9);
+    p.click("В меню");
+    assert!(p.app.scene.is_none());
+}
+
+#[test]
+fn exit_titles_and_buttons_fit_the_same_frame_on_each_device() {
+    for device in [Device::Keys, Device::Touch] {
+        let mut p = Player::start("exit-sizes", device);
+        let scene = p.scene();
+        scene.open_pause();
+        for page in [
+            Page::Exit,
+            Page::Paid,
+            Page::Result,
+            Page::Purse,
+            Page::Close,
+        ] {
+            scene.turn_pause(page);
+            let sheet = scene.pause_sheet();
+            let big = scene.sizes().big;
+            check(&sheet, big);
+            let frame = sheet.frame.unwrap();
+            assert!(
+                text::width(sheet.title, big + 1) <= frame.2 - 2 * SIDE,
+                "{}",
+                sheet.title
+            );
+        }
+    }
+}
+
+#[test]
+fn the_window_stays_open_until_the_player_saves_or_explicitly_discards() {
+    for abandon in [false, true] {
+        let mut p = Player::start(
+            if abandon {
+                "close-discard"
+            } else {
+                "close-retry"
+            },
+            Device::Keys,
+        );
+        p.app.scene = None;
+        p.press(Action::Atlas);
+        p.press(Action::Enter);
+        p.app.quick_save();
+        let file = p.app.file.clone();
+        let saved = std::fs::read(&file).unwrap();
+        let busy = file.with_extension("tmp");
+        std::fs::create_dir(&busy).unwrap();
+        p.scene().world.clock.day = 8;
+        p.app.lost_focus().unwrap();
+        assert_eq!(p.page(), Some(Page::Menu));
+        assert!(p.told().contains("Не удалось сохранить"));
+        p.click("Продолжить");
+        for _ in 0..2 {
+            assert!(!p.app.close_requested().unwrap());
+            assert_eq!(p.page(), Some(Page::Close));
+            let sheet = p.scene().pause_sheet();
+            check(&sheet, p.scene().sizes().big);
+            assert_eq!(sheet.buttons[0].2, "Назад");
+            assert!(std::fs::read(&file).unwrap() == saved);
+        }
+        p.click("Повторить запись");
+        assert!(!p.app.asks_quit());
+        assert_eq!(p.scene().world.clock.day, 8);
+        if abandon {
+            p.click("Выйти без записи");
+            assert!(p.app.asks_quit() && p.app.scene.is_none());
+            assert!(p.app.close_requested().unwrap());
+            assert!(std::fs::read(&file).unwrap() == saved);
+        } else {
+            p.click("Назад");
+            assert_eq!(p.page(), Some(Page::Menu));
+            std::fs::remove_dir(&busy).unwrap();
+            assert!(p.app.close_requested().unwrap());
+            let world =
+                mur_glitch_core::world::save::decode(&std::fs::read(&file).unwrap()).unwrap();
+            assert_eq!(world.summary().day, 8);
+        }
+    }
+}
+
+#[test]
+fn resting_keeps_a_pending_payment_until_the_wallet_is_written() {
+    let mut p = Player::start("rest-wallet", Device::Keys);
+    p.scene().world.hero.hp = 0.;
+    p.scene().world.purse.fish = Some(61);
+    let own = p.app.worlds.clone();
+    std::fs::create_dir_all(&own).unwrap();
+    let busy = std::fs::File::create(own.join("purse.lock")).unwrap();
+    busy.try_lock().unwrap();
+    p.app.keep_purse();
+    assert!(p.app.purse_pending);
+    p.press(Action::Close);
+    p.click("В меню");
+    p.click("Выйти без сохранения");
+    assert_eq!(p.page(), Some(Page::Exit));
+    assert!(p.app.purse_pending && p.told().contains("Кошелёк"));
+    drop(busy);
+    p.click("Выйти без сохранения");
+    assert!(p.app.scene.is_none() && !p.app.purse_pending);
+    assert_eq!(crate::worlds::purse(&own, &p.app.profile).fish, Some(61));
+}
+
+#[test]
+fn leaving_while_resting_needs_a_separate_choice() {
+    for device in [Device::Keys, Device::Touch] {
+        let mut p = Player::start("rest-exit", device);
+        p.scene().world.hero.hp = 0.;
+        p.scene().touched = true;
+        p.press(Action::Close);
+        p.click("В меню");
+        assert_eq!(p.page(), Some(Page::Exit));
+        let sheet = p.scene().pause_sheet();
+        check(&sheet, p.scene().sizes().big);
+        assert!(sheet.lead.contains("не сохранится"));
+        assert_eq!(sheet.buttons[0].2, "Назад");
+        p.press(Action::Close);
+        assert_eq!(p.page(), Some(Page::Menu));
+
+        let point = |p: &mut Player, label| {
+            let origin = p.scene().shape.stage();
+            let at = p.scene().pause_button(label);
+            (origin.0 + at.0, origin.1 + at.1)
+        };
+        let (x, y) = point(&mut p, "В меню");
+        p.app.pointer(0, x, y, true);
+        let (a, b) = point(&mut p, "Выйти без сохранения");
+        p.app.pointer(1, a, b, true);
+        p.app.pointer(1, a, b, false);
+        assert_eq!(p.page(), Some(Page::Exit));
+        p.app.pointer(0, x, y, false);
+        p.press(Action::Close);
+        let area = p
+            .scene()
+            .pause_sheet()
+            .buttons
+            .into_iter()
+            .find(|b| b.0 == Button::Leave)
+            .unwrap()
+            .1;
+        p.scene().point_to(area);
+        p.push(PadButton::A);
+        assert_eq!(p.page(), Some(Page::Exit));
+        p.push(PadButton::A);
+        assert_eq!(
+            p.page(),
+            Some(Page::Menu),
+            "по умолчанию выбран безопасный ответ"
+        );
+        p.click("В меню");
+        p.click("Выйти без сохранения");
+        assert!(p.app.scene.is_none());
+        assert!(!p.app.file.is_file());
+    }
+}
+
+#[test]
 fn a_failed_write_leaves_the_trial_and_the_option_to_try_again() {
     let mut p = playing_map("write-failure", Device::Touch);
     let copy = p.app.file.clone();
@@ -1024,10 +1212,13 @@ fn a_failed_write_leaves_the_trial_and_the_option_to_try_again() {
     assert!(p.told().contains("Ошибка записи"));
     assert!(p.scene().map_start.as_ref().unwrap().trial);
     p.click("В меню");
-    assert!(p.app.leaving);
+    assert!(p.told().contains("Ошибка записи"));
+    p.click("В меню");
+    assert!(p.scene().is_paused());
+    assert!(p.scene().map_start.as_ref().unwrap().trial);
     std::fs::remove_dir(&temp).unwrap();
     p.click("Сохранить");
-    assert!(!p.app.leaving);
+    assert_eq!(p.told(), "Игра сохранена");
     assert!(!p.scene().map_start.as_ref().unwrap().trial);
     std::fs::create_dir(&temp).unwrap();
     p.click("В мастерскую");
@@ -1102,4 +1293,73 @@ fn a_lost_setting_is_told_in_the_menu() {
     assert_eq!(player.told(), "Не записалось: мало места");
     assert_eq!(player.scene().sound, 3);
     player.scene().step(|_| false, Press::default());
+}
+
+#[test]
+fn a_paid_statue_stays_on_the_map_when_leaving_a_trial() {
+    use mur_glitch_core::{
+        body::center,
+        catalog::Machine,
+        world::{Reply, StatueReply},
+        worldgen::Cell,
+    };
+    use std::fs;
+
+    let at = Cell { x: 101, y: 9 };
+    for (name, blocked, dead) in [
+        ("paid-return", false, false),
+        ("paid-retry", true, false),
+        ("paid-rest", false, true),
+    ] {
+        let mut p = playing_map(name, Device::Keys);
+        let copy = p.app.file.clone();
+        let before = fs::read(&copy).unwrap();
+        let world = p.scene().map_to_save();
+        let account = world.purse.map.as_ref().unwrap().0.clone();
+        world.purse.fish = Some(50);
+        world.hero.position = center((100, 9)).offset(0., -3.);
+        world.build(Machine::Statue, at).unwrap();
+        assert!(matches!(
+            world.touch(at, true),
+            Some(Reply::Statue(_, StatueReply::Cast(1)))
+        ));
+        assert_eq!(world.purse.fish, Some(10));
+        p.scene().touched = true;
+        let busy = blocked.then(|| {
+            let file = fs::File::create(p.app.worlds.join("purse.lock")).unwrap();
+            file.try_lock().unwrap();
+            file
+        });
+        p.app.keep_purse();
+        assert_eq!(
+            (p.app.purse_pending, p.app.purse_ahead),
+            (blocked, !blocked)
+        );
+        if dead {
+            p.scene().world.hero.hp = 0.;
+        }
+        p.press(Action::Close);
+        if blocked {
+            p.click("В мастерскую");
+            assert!(p.scene().map_start.as_ref().unwrap().trial);
+            assert!(p.app.purse_pending && p.scene().is_paused());
+            assert_eq!(p.app.file, copy);
+            assert!(fs::read(&copy).unwrap() == before);
+        }
+        drop(busy);
+        if dead {
+            p.click("В меню");
+            p.pick(Button::ConfirmExit);
+            assert!(p.app.scene.is_none());
+        } else {
+            p.click("В мастерскую");
+            assert!(p.scene().world.is_workshop());
+        }
+        let purse = crate::worlds::purse(&p.app.worlds, &p.app.profile);
+        assert_eq!(purse.maps[&account], 10);
+        let player = crate::worlds::player(&p.app.profile, Device::Keys);
+        let (saved, _) = crate::worlds::open_file(&copy, player, None).unwrap();
+        let statue = saved.statue(saved.building_at(at).unwrap()).unwrap();
+        assert_eq!((statue.level, statue.paid), (1, 40));
+    }
 }

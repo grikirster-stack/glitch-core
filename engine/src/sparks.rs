@@ -538,7 +538,8 @@ impl Sparks {
             | Omen::Pricked { .. }
             | Omen::Stuck { .. }
             | Omen::Flock
-            | Omen::Downed { .. } => (),
+            | Omen::Downed { .. }
+            | Omen::Fountain(_) => (),
         }
     }
 

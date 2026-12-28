@@ -1,16 +1,19 @@
 //! Умный прицел. Клетка на экране телефона — около трёх миллиметров, палец её закрывает,
 //! поэтому попадать точно в неё не нужно. Правила — `dig_target` и `place_target` из
 //! scripts/ui/touch_controls.gd, а для стика геймпада — `aim` из scripts/core/game_pad.gd.
+//! Здесь же предпросмотр стройки (scripts/ui/build_fx.gd): что встанет из лапы и куда пойдёт луч.
 
 use super::{giant, Building, GameWorld};
 use crate::{
+    beams::STEPS,
     body::{cell_of, center, Space, TILE},
-    catalog::{Bucket, Place, Tile},
+    catalog::{balance::BEAM_LEN, Bucket, Item, Machine, Place, Slope, Tile},
     hero,
     math::Vec2,
     paws::{breaks, far, first_hit, inside, is_open, pour_cell, vacant, REACH, WATER_REACH},
-    worldgen::Cell,
+    worldgen::{Cell, PlantKind},
 };
+use alloc::vec::Vec;
 
 /// Палец мимо клетки не дальше стольких точек всё равно копает её (`AIM_SLOP`).
 const SLOP: f64 = 12.0;
@@ -28,6 +31,8 @@ const STICK_FAR: f64 = REACH - 4.0;
 /// Тень не дальше тридцати пяти градусов от прицела удар берёт в него целиком (`ASSIST_DEG`).
 /// Здесь косинус этого угла.
 const ASSIST: f64 = 0.819_152_044_288_991_8;
+/// Не дальше стольких клеток от котика погасшие лампы показывают, куда светили бы (`AIM_RADIUS`).
+const LAMPS: i32 = 6;
 
 /// Что достанет лапа вслед за пальцем.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,6 +51,26 @@ pub enum Goal {
     Foe,
     /// Растение под этим номером.
     Plant(usize),
+}
+
+/// Что будет с клеткой под прицелом, если нажать сейчас.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Preview {
+    /// Встанет ли сюда вещь из лапы, зачерпнёт ли ведро.
+    pub fits: bool,
+    pub shows: Shows,
+    /// Сколько клеток вверх она займёт: ворота и вышки высокие.
+    pub tall: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shows {
+    /// Вещь, которая встанет: блок, постройка, росток.
+    Thing(Item),
+    /// Форма, которую примет снег.
+    Snow(Slope),
+    /// Одну рамку: ведро и склянка ничего не ставят.
+    Frame,
 }
 
 impl Aim {
@@ -131,6 +156,88 @@ impl GameWorld {
             }
         };
         fits.then(|| Aim::at(here))
+    }
+
+    /// Призрак того, что в лапе. Вещь, которой бросаются или мажутся, ничего не ставит, а у клетки с
+    /// постройкой и у призрака схемы свой вид.
+    pub fn preview(&self, cell: Cell) -> Option<Preview> {
+        let Cell { x, y } = cell;
+        if self.hero.is_shaped() || self.is_built(x, y) || self.ghost_at(cell).is_some() {
+            return None;
+        }
+        let item = self.bag.selected_stack().item;
+        let is_near = inside((x, y)) && !far(&self.hero, (x, y), REACH);
+        let place = self.catalog.item(item).place;
+        let (shows, fits) = match place {
+            Place::Throw(_) | Place::Wave(_) => return None,
+            Place::Shaper => {
+                let next = self.catalog.shape_next(Tile(self.cells.tile(x, y)));
+                let shape = next.map(|tile| Shows::Snow(self.catalog.tile(tile).slope));
+                let is_free = !self.is_protected(x, y);
+                (
+                    shape.unwrap_or(Shows::Frame),
+                    is_near && is_free && next.is_some(),
+                )
+            }
+            Place::Bucket(bucket) => (Shows::Frame, self.takes_bucket(cell, bucket)),
+            Place::Flask => (Shows::Frame, self.takes_bucket(cell, Bucket::Empty)),
+            Place::Tile(tile) => {
+                let has_vent = tile != Tile::VENT_GRATE || self.land.vents.contains(&cell);
+                (Shows::Thing(item), has_vent && self.can_place(cell))
+            }
+            Place::Sheath(_) => {
+                let is_bare = || self.backs[super::index(cell)] == 0;
+                (Shows::Thing(item), self.can_place(cell) && is_bare())
+            }
+            Place::Machine(_) => (
+                Shows::Thing(item),
+                self.can_place(cell) && self.fits(item, cell),
+            ),
+            Place::Gondola => (Shows::Thing(item), self.can_hang(cell)),
+            Place::None => {
+                let kind = PlantKind::from_seed(item)?;
+                (
+                    Shows::Thing(item),
+                    is_near && self.can_sow(kind, cell).is_ok(),
+                )
+            }
+        };
+        // Двор соседа по ярмарке — его хозяйство.
+        let fits = fits && self.yard_at(cell).is_none();
+        let tall = match place {
+            Place::Machine(kind) => kind.height(),
+            _ => 1,
+        };
+        Some(Preview { fits, shows, tall })
+    }
+
+    /// Горелки и коллекторы рядом с котиком, которые сейчас не светят, и куда смотрит их носик: покрутил —
+    /// видно, куда луч придёт, ещё до топлива.
+    pub fn dark_lamps(&self) -> impl Iterator<Item = (Cell, u8)> + '_ {
+        let (x, y) = cell_of(self.hero.position);
+        let lamps = self.buildings.iter().enumerate().filter(move |(i, lamp)| {
+            let is_near = (lamp.cell.x - x).abs().max((lamp.cell.y - y).abs()) <= LAMPS;
+            let shines = matches!(lamp.kind, Machine::Burner | Machine::Collector);
+            is_near && shines && self.beams.is_dark(*i)
+        });
+        lamps.map(|(i, lamp)| (lamp.cell, self.beams.placed()[i].dir))
+    }
+
+    /// Дорога луча из этой клетки: воздух до первой преграды и постройка, в которую он упрётся.
+    pub fn beam_path(&self, from: Cell, dir: u8) -> (Vec<Cell>, Option<Cell>) {
+        let (right, down) = STEPS[usize::from(dir & 7)];
+        let mut air = Vec::new();
+        for step in 1..=BEAM_LEN {
+            let (x, y) = (from.x + right * step, from.y + down * step);
+            let cell = Cell { x, y };
+            if self.is_built(x, y) {
+                return (air, Some(cell));
+            } else if !inside((x, y)) || self.cells.tile(x, y) != Tile::AIR.0 {
+                break;
+            }
+            air.push(cell);
+        }
+        (air, None)
     }
 
     /// Куда целится правый стик геймпада: `look` — его наклон, до единицы, `strikes` — нажат ли

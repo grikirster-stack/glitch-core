@@ -456,10 +456,14 @@ impl Villager {
         self.answers = None;
     }
 
+    /// Он на улице и молчит: можно заговорить, никого не перебив.
+    pub(super) fn is_silent(&self) -> bool {
+        !self.receives && self.body.speech.is_none()
+    }
+
     /// Попросить о помощи того, кто рядом, но не перебивая себя и не чаще раза в `gap` секунд.
     pub(super) fn ask(&mut self, words: &str, gap: f64) {
-        let is_silent = !self.receives && self.body.speech.is_none();
-        if is_silent && self.body.breath - self.asked >= gap {
+        if self.is_silent() && self.body.breath - self.asked >= gap {
             self.asked = self.body.breath;
             self.say(words.to_owned());
         }
@@ -670,7 +674,10 @@ impl GameWorld {
             let mut villagers = core::mem::take(&mut self.villagers);
             let is_near = self.step_villager(&mut villagers, npc);
             if tick(&mut villagers[npc].mark_rest, MARK_PERIOD) {
-                self.each_cat(|world| world.marks[npc] = world.mark(npc));
+                self.each_cat(|world| {
+                    world.marks[npc] = world.mark(npc);
+                    world.cheer_wish(&mut villagers[npc]);
+                });
                 self.mind_kitten(npc, &mut villagers[npc], is_near);
             }
             self.villagers = villagers;

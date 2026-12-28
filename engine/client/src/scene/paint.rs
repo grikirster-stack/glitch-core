@@ -590,6 +590,9 @@ impl Scene {
         self.draw_critters(&mut sketch, frame);
         self.draw_goats(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        let street = &self.sights.street;
+        street.draw_wishes(&mut sketch, frame, time, world.clock.is_night());
+        done(&sketch, Material::Lit);
         let mut screens = None;
         for &i in &built {
             let (cell, at) = place(i);
@@ -784,6 +787,10 @@ impl Scene {
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
         self.draw_letters(&mut sketch, frame);
+        if self.editor_camera().is_none() {
+            self.draw_links(&mut sketch);
+            self.draw_preview(&mut sketch);
+        }
         done(&sketch, Material::Lit);
         if self.editor_camera().is_none() {
             self.draw_ghosts(&mut sketch, frame);

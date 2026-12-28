@@ -424,15 +424,13 @@ impl App {
     /// Не менять чужую карту двумя пальцами или одновременным
     /// подтверждением с клавиатуры и геймпада.
     fn save_named(&mut self, mut name: Name) {
-        let held = self.touches.len()
-            + usize::from(self.controller.confirming())
-            + usize::from(self.keys[crate::Action::Enter as usize]);
+        let overlap = self.overlapping_confirmations();
         let Some(scene) = &mut self.scene else { return };
         let Some(pause) = &mut scene.pause else {
             return;
         };
         let title = clean_title(&name.text);
-        if held > 1 || !title.chars().any(worlds::title_letter) || Named::reserved(&title) {
+        if overlap || !title.chars().any(worlds::title_letter) || Named::reserved(&title) {
             pause.save_as = Some(name);
             return;
         }
