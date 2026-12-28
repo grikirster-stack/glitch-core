@@ -172,7 +172,7 @@ impl GameWorld {
     /// внутри, и до мира лапы не достают.
     pub(super) fn visit_room(&mut self, input: Input) -> bool {
         if self.key.is_fresh(input.touch) {
-            let target = self.target(self.aim_cell(input.hands.at));
+            let target = self.find_target(self.aim_cell(input.hands.at), input.points);
             match target.map(|target| target.deed) {
                 Some(Deed::Enter) => match self.house_near() {
                     Some(house) => self.enter_house(house),

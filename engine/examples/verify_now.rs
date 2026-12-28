@@ -1,7 +1,7 @@
 //! Сверка карточки «Сейчас» со свежей выгрузкой tools/now_reference.gd: те же дела в том же мире, и
 //! карточка говорит то же самое.
 #[path = "common/world.rs"]
-mod look;
+pub mod look;
 
 use look::{compare_save, player, settle, tree};
 use mur_glitch_core::{
@@ -22,20 +22,38 @@ fn main() {
     check("now");
 }
 
-/// Повторить выгрузку `<system>_reference.gd`.
-pub fn check(system: &str) {
+pub fn dump(system: &str) -> Variant {
     let default = format!("{}/target/{system}.bin", env!("CARGO_MANIFEST_DIR"));
     let path = std::env::args().nth(1).unwrap_or(default);
     let file = std::fs::read(&path)
         .unwrap_or_else(|_| panic!("Выгрузки нет, сначала запустите tools/{system}_reference.gd"));
-    let dump = Variant::decode(&file).expect("Выгрузка не читается");
+    Variant::decode(&file).expect("Выгрузка не читается")
+}
+
+/// Мир из выгрузки, с тем же кошельком.
+pub fn open(case: &Variant) -> GameWorld {
+    let file = case.get("file").and_then(Variant::as_bytes).unwrap();
+    let save = LegacySave::read(file).expect("файл читается");
+    let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+    world.purse.fish = Some(60);
+    world
+}
+
+/// Сверить файл мира, в котором всё это случилось. Возвращает число расхождений.
+pub fn close(title: &str, case: &Variant, world: &mut GameWorld) -> usize {
+    leave(world);
+    let game = world.rest.get_mut("game").unwrap();
+    game.set("fish_draws", Variant::Dictionary(Dictionary::default()));
+    compare_save(title, tree(case, "lived"), world, true)
+}
+
+/// Повторить выгрузку `<system>_reference.gd`.
+pub fn check(system: &str) {
+    let dump = dump(system);
     let (mut failures, mut asked) = (0, 0);
     let mut told: BTreeMap<String, u32> = BTreeMap::new();
     for (number, case) in dump.list("worlds").iter().enumerate() {
-        let file = case.get("file").and_then(Variant::as_bytes).unwrap();
-        let save = LegacySave::read(file).expect("файл читается");
-        let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
-        world.purse.fish = Some(60);
+        let mut world = open(case);
         let title = format!("Мир {number}, {}", world.land.biome.id());
         let before = failures;
         for (count, step) in case.list("deeds").iter().enumerate() {
@@ -68,11 +86,8 @@ pub fn check(system: &str) {
             let words = godot[0].as_str().unwrap().split(" · ").next().unwrap();
             *told.entry(words.to_owned()).or_insert(0) += 1;
         }
-        leave(&mut world);
-        let game = world.rest.get_mut("game").unwrap();
-        game.set("fish_draws", Variant::Dictionary(Dictionary::default()));
         if failures == before {
-            failures += compare_save(&title, tree(case, "lived"), &world, true);
+            failures += close(&title, case, &mut world);
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
@@ -85,7 +100,7 @@ pub fn check(system: &str) {
 
 /// Карточка по порядку `_ask` в инструменте. `whose` — чьё на ней дело: о сигнале игра не говорит,
 /// ради чего он и как, а под мешком — только что в нём.
-fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
+pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
     let Card {
         text,
         title,
@@ -130,14 +145,14 @@ fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
     ]
 }
 
-fn cell(saved: &Variant) -> Cell {
+pub fn cell(saved: &Variant) -> Cell {
     match *saved {
         Variant::Vector2i([x, y]) => Cell { x, y },
         ref other => panic!("клетка {other:?}"),
     }
 }
 
-fn place(saved: &Variant) -> Vec2 {
+pub fn place(saved: &Variant) -> Vec2 {
     match *saved {
         Variant::Vector2([x, y]) => Vec2 { x, y },
         ref other => panic!("место {other:?}"),
@@ -159,12 +174,12 @@ fn land(name: &str) -> Option<Biome> {
 }
 
 /// Котик на улице, и котолёт никуда не летит.
-fn leave(world: &mut GameWorld) {
+pub fn leave(world: &mut GameWorld) {
     world.hero.indoors = false;
     (world.voyage.countdown, world.voyage.flight) = (None, None);
 }
 
-fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
+pub fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
     leave(world);
     let int = |i: usize| deed[i].as_int().unwrap();
     let float = |i: usize| deed[i].as_float().unwrap();

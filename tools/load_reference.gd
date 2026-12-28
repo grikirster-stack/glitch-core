@@ -49,6 +49,7 @@ var _items: GDScript
 var _shades: GDScript
 var _fishery: GDScript
 var _blast: GDScript
+var _chimes: GDScript
 var _hero: Node2D
 var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
@@ -72,6 +73,7 @@ func _prepare() -> void:
 	_threat = root.get_node("Threat")
 	_fishery = load("res://scripts/world/fishery.gd")
 	_blast = load("res://scripts/world/blast.gd")
+	_chimes = load("res://scripts/entities/knock_fx.gd")
 	_world.blind = true
 	_game.bag_limit = true   # рюкзак конечен, как в игре
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
@@ -81,6 +83,7 @@ func _prepare() -> void:
 	_game.birds_in_scenario = true
 	_game.gifts_in_scenario = true
 	_game.kittens_in_scenario = true
+	load("res://scripts/world/knock.gd").staged = true
 	var volcano: GDScript = load("res://scripts/world/volcano.gd")
 	volcano.in_scenario = true
 	_tame_shades()
@@ -1347,6 +1350,9 @@ func _frame() -> void:
 		_world.volcano._process(FRAME)
 		ui.player = null
 	_game._tick_city_salute(FRAME)
+	_game.knock.tick(FRAME)   # вечером снизу стучат, и колокольчик звонит сам
+	if _chimes.playing():
+		_chimes.live._process(FRAME)
 	_game._tick_flora(FRAME)
 	load("res://scripts/world/chronicle.gd").tick(FRAME)
 	_game._waters_t += FRAME

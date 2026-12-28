@@ -991,6 +991,7 @@ impl Scene {
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped || self.using,
+            points: tapped,
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,

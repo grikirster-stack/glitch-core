@@ -130,7 +130,7 @@ fn blots(world: &GameWorld) -> Vec<Blot> {
 fn lamp(world: &GameWorld) -> u8 {
     let i = world.building_at(LAMP).unwrap();
     match world.buildings[i].work {
-        Work::Lamp(color, _) => color,
+        Work::Lamp(color, ..) => color,
         ref work => panic!("тут не лампа, а {work:?}"),
     }
 }

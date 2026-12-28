@@ -24,6 +24,7 @@ use crate::{
     },
     godot::Variant,
     inventory::Stack,
+    knock::Blinks,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
     math::Vec2,
     state::State,
@@ -72,8 +73,8 @@ pub enum Work {
     /// Когда плитка и датчик проверят своё условие.
     Plate(f64),
     Sensor(f64),
-    /// Цвет сигнальной лампы.
-    Lamp(u8, Option<LightId>),
+    /// Цвет сигнальной лампы и её мигание: в нём узнают позывной.
+    Lamp(u8, Option<LightId>, Blinks),
     Pharos(Pharos),
     SporeBed(SporeBed),
     Press(Press),
@@ -200,7 +201,7 @@ impl Work {
             Kind::Button => Self::Button(saved.float("hold_left", 0.0).max(0.0)),
             Kind::Plate => Self::Plate(0.0),
             Kind::Sensor => Self::Sensor(0.0),
-            Kind::SignalLamp => Self::Lamp(0, None),
+            Kind::SignalLamp => Self::Lamp(0, None, Blinks::default()),
             Kind::Pharos => Self::Pharos(Pharos {
                 color,
                 lens: saved.flag("lens", false),
@@ -317,7 +318,7 @@ impl Work {
     /// Лампа, которую постройка держит в клетке. Её гасят, когда постройку снимают.
     pub(super) fn take_light(&mut self) -> Option<LightId> {
         match self {
-            Self::Lamp(_, light) => light.take(),
+            Self::Lamp(_, light, _) => light.take(),
             Self::Pharos(pharos) => pharos.light.take(),
             Self::Bud(bud) => bud.light.take(),
             Self::FlowerLamp(lamp) => lamp.light.take(),
@@ -328,6 +329,12 @@ impl Work {
             _ => None,
         }
     }
+}
+
+/// Сколько секунд горит одна такая вещь. Ноль — это не топливо.
+fn burn_time(item: Item) -> f64 {
+    let known = FUEL.iter().find(|(fuel, _)| *fuel == item);
+    known.map_or(0.0, |&(_, time)| time)
 }
 
 impl Burner {
@@ -348,11 +355,7 @@ impl Burner {
         if first.is_empty() {
             self.fuel.remove(0);
         }
-        self.left = FUEL
-            .iter()
-            .find(|(fuel, _)| *fuel == item)
-            .map_or(0.0, |&(_, time)| time);
-        self.color = flame(item);
+        (self.left, self.color) = (burn_time(item), flame(item));
     }
 
     /// Пламя погасло, и одной единицы топлива как не было.
@@ -652,6 +655,34 @@ impl GameWorld {
         }
     }
 
+    /// Сколько секунд ей ещё гореть вместе с тем, что в топке и в сундуках вплотную: оттуда она берёт сама
+    /// (`CallDeeds.fuel_seconds`). Погасшая не горит нисколько.
+    pub(super) fn burns_in_all(&self, i: usize) -> f64 {
+        let Building {
+            cell,
+            builder,
+            ref work,
+            ..
+        } = self.buildings[i];
+        let Work::Burner(burner) = work else {
+            return 0.0;
+        };
+        if self.paper_flame(i) == 0 {
+            return 0.0;
+        }
+        let beside = SIDES.into_iter().filter_map(|(dx, dy)| {
+            let beside = self.building_at(Cell {
+                x: cell.x + dx,
+                y: cell.y + dy,
+            })?;
+            let chest = self.buildings[beside].chest.as_ref()?;
+            chest.gives_to(builder).then_some(&chest.slots)
+        });
+        let stored = beside.flatten().chain(&burner.fuel);
+        let lasts = stored.map(|stack| f64::from(stack.count) * burn_time(stack.item));
+        burner.left + lasts.sum::<f64>()
+    }
+
     /// Горелка прогорела столько секунд. `true` — единица топлива кончилась.
     pub(super) fn burn(&mut self, i: usize, seconds: f64) -> bool {
         let Work::Burner(burner) = &mut self.buildings[i].work else {
@@ -777,7 +808,7 @@ impl GameWorld {
             let is_soiled = self.splash.is_on(building.cell);
             match (&mut building.work, &self.beams.placed()[i].device) {
                 // Под кляксой лампа не горит.
-                (Work::Lamp(color, light), Device::Eye(seen))
+                (Work::Lamp(color, light, _), Device::Eye(seen))
                     if *color != if is_soiled { 0 } else { seen.last } =>
                 {
                     *color = if is_soiled { 0 } else { seen.last };
