@@ -74,9 +74,7 @@ func _run() -> void:
 	Mix = load("res://scripts/entities/potion_mix.gd")
 	var flask: Node2D = Recorder.open_node("res://scripts/entities/water_flask.gd").new()
 	var potions: Array = [0] + load("res://scripts/core/brew.gd").FLASK_POTIONS
-	var ball: Node2D = Recorder.open_node("res://scripts/entities/toy_ball.gd", {
-		"draw_polyline(arc, C_SEAM, 1.0)": "for k in arc.size() - 1:\n\t\t\tPen.pen.draw_line(arc[k], arc[k + 1], C_SEAM, 1.0)",
-	}).new()
+	var ball: Node2D = Recorder.open_node("res://scripts/entities/toy_ball.gd").new()
 	var world: Node = root.get_node("World")
 	var game: Node = root.get_node("Game")
 	world.vents.clear()
@@ -181,10 +179,6 @@ func _border(rect: Rect2, color: Color) -> void:
 	Pen.pen.draw_rect(Rect2(at + Vector2(0.0, 1.0), Vector2(1.0, size.y - 1.0)), color)
 	Pen.pen.draw_rect(Rect2(at + Vector2(size.x, 1.0), Vector2(1.0, size.y - 1.0)), color)
 
-
-func _polyline(points: PackedVector2Array, color: Color, width: float) -> void:
-	for i in points.size() - 1:
-		Pen.pen.draw_line(points[i], points[i + 1], color, width)
 """
 
 ## Что в рисунке заменено, чтобы его можно было записать без окна.
@@ -194,11 +188,10 @@ const SWAPS := {
 	"get_viewport().get_camera_2d()": "null",
 	"if not Game.is_dusk() or cam == null or ": "if not Game.is_dusk() or ",
 	"	if cam == null:\n\t\treturn Rect2()\n\tvar vp": "\tif cam == null:\n\t\treturn _view\n\tvar vp",
-	# Рамку и ломаную запись не умеет: рисуем их по частям, как видеокарта.
+	# Такую рамку запись не умеет: рисуем её по частям, как видеокарта.
 	"Pen.pen.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8), false, 1.0)":
 		"_border(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8))",
 	"Pen.pen.draw_rect(box, edge, false, 1.0)": "_border(box, edge)",
-	"draw_polyline(": "_polyline(",
 	"_add_fan(points, inks, _steam_fan, ": "Pen.pen.draw_circle(",
 	"RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), points, inks)": "pass",
 	"var _dusk_acc: float = 0.0": "var _dusk_acc: float = 0.0\n" + _HELPERS,

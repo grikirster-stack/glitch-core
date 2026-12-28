@@ -99,6 +99,17 @@ pub enum Machine {
     },
 }
 
+/// Для чего мир: от этого зависит, что в нём построено.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Plan {
+    /// Обычная игра.
+    Full,
+    /// Ровная площадка мастерской.
+    Flat,
+    /// Глава кампании: Большого дерева у лагеря нет, там встаёт её база.
+    Story,
+}
+
 /// Табличка: название видно издалека, подсказка приходит при первом подходе.
 /// Тексты русские, они же ключи перевода.
 #[derive(Clone, Debug, Eq, PartialEq, State)]
@@ -182,11 +193,12 @@ impl World {
 
     /// Ровная площадка мастерской. На этом холсте Мурград всегда на поверхности.
     pub fn flat(seed: i64, biome: Biome) -> Self {
-        Self::flat_at(seed, seed, biome, Place::Surface)
+        Self::planned(Plan::Flat, seed, seed, biome, Place::Surface)
     }
 
-    pub(crate) fn flat_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
-        Self::finish(home_seed, Terrain::flat(seed, biome), refuge, true)
+    /// Край, в котором начинается глава кампании.
+    pub fn story(seed: i64, biome: Biome) -> Self {
+        Self::planned(Plan::Story, seed, seed, biome, hidden::place(seed, biome))
     }
 
     /// Край, куда прилетели из дома с этим сидом. От дома здесь только Первая семёрка.
@@ -202,10 +214,17 @@ impl World {
     /// Мир из сохранения: где стоит деревня, помнит файл. По сиду это место решает генератор,
     /// а он от версии к версии меняется.
     pub fn visit_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
-        Self::finish(home_seed, Terrain::generate(seed, biome), refuge, false)
+        Self::planned(Plan::Full, home_seed, seed, biome, refuge)
     }
 
-    fn finish(home_seed: i64, land: Terrain, refuge: Place, flat: bool) -> Self {
+    pub(crate) fn planned(
+        plan: Plan,
+        home_seed: i64,
+        seed: i64,
+        biome: Biome,
+        refuge: Place,
+    ) -> Self {
+        let is_flat = plan == Plan::Flat;
         let Terrain {
             seed,
             biome,
@@ -213,7 +232,11 @@ impl World {
             surface,
             tree_spots,
             rng_state,
-        } = land;
+        } = if is_flat {
+            Terrain::flat(seed, biome)
+        } else {
+            Terrain::generate(seed, biome)
+        };
         // Мурград — всегда дом.
         let home_seed = if biome == Biome::Meadow {
             seed
@@ -269,8 +292,8 @@ impl World {
         world.rng_state = rng.state();
         world.place_village();
         world.place_city();
-        world.place_landscape(flat);
-        world.place_plants(flat);
+        world.place_landscape(plan);
+        world.place_plants(is_flat);
         world.place_lianas();
         world.place_way_signs();
         world.place_volcano_sign();
@@ -281,10 +304,10 @@ impl World {
     }
 
     /// Шаги 10a' — 10a''. Порядок важен: каждый обходит то, что уже стоит.
-    fn place_landscape(&mut self, flat: bool) {
+    fn place_landscape(&mut self, plan: Plan) {
         // Ровная площадка — встроенный файл мира. У неё нет озёр и крупных
         // построек края, но снег замораживает воду, а в Аду остаётся обсидиан.
-        if flat {
+        if plan == Plan::Flat {
             if self.biome == Biome::Snow {
                 self.freeze_water();
             }
@@ -296,7 +319,9 @@ impl World {
             self.freeze_water();
             self.place_resort();
         }
-        self.place_yard();
+        if plan != Plan::Story {
+            self.place_yard();
+        }
         self.place_way();
         self.place_murosaur();
         self.place_volcano();

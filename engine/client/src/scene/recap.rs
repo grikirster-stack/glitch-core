@@ -44,9 +44,9 @@ struct Sheet {
 
 impl Scene {
     pub(super) fn begin_recap(&mut self) {
-        let Some(report) = self.world.day_report() else {
+        if self.world.is_workshop() {
             return;
-        };
+        }
         let day = self.world.clock.day;
         let morning = if self.world.danger() <= 0. {
             format!("День {day}. Доброе утро!")
@@ -54,6 +54,10 @@ impl Scene {
             format!("День {day}. Тени стали хитрее.")
         };
         self.say_with_ink(&morning, Some(0xe6e6b3));
+        // В главе итогов нет: она ведёт своим шагом.
+        let Some(report) = self.world.day_report() else {
+            return;
+        };
         let net = self
             .world
             .household(self.world.uid)

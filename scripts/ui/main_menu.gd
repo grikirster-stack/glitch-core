@@ -198,22 +198,23 @@ static func _report_first_frame() -> void:
 
 ## Уйти из меню в игру. Выбор session — в Net.session, дальше старт старым путём main.gd.
 func _enter_game(session: Dictionary) -> void:
-	if not await whole_game():
-		return
+	if (wait_cover != null and Late.awake()) or not await whole_game():
+		return   # мир уже строится или игры ждёт прошлое нажатие
 	profile.save_to(profile_path)
 	_publish_profile()
 	Net.session = session
+	await _show_building()
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
-## Накидка «Игра просыпается…» поверх всего меню; null — ждать нечего.
-var wait_cover: ColorRect = null
+## Экран ожидания поверх всего меню: котик игрока просыпается вместе с игрой; null — ждать нечего.
+var wait_cover: WaitCover = null
 
 
 ## Дождаться всей игры: меню встаёт раньше, чем она догрузится (Late). Обычно ждать нечего — пока
-## на меню смотрят, игра догружается сама, и ответ приходит сразу. Нажали раньше — меню накрыто,
-## пока она не проснётся. false — игры уже ждёт прошлое нажатие.
+## на меню смотрят, игра догружается сама, и ответ приходит сразу. Нажали раньше — меню накрыто
+## (WaitCover), пока она не проснётся. false — игры уже ждёт прошлое нажатие.
 func whole_game() -> bool:
 	if Late.awake():
 		return true
@@ -223,6 +224,7 @@ func whole_game() -> bool:
 	_cover_menu()
 	Late.draw_less(Late.COVER_FPS)
 	while not Late.awake():
+		wait_cover.show_loading()
 		await get_tree().process_frame
 	wait_cover.queue_free()
 	wait_cover = null
@@ -231,31 +233,24 @@ func whole_game() -> bool:
 	return true
 
 
-## Под накидкой ничего не нажать: щелчок остаётся на ней, фокус клавиатуры и геймпада — тоже.
 func _cover_menu() -> void:
-	wait_cover = ColorRect.new()
-	wait_cover.color = Color(0.02, 0.03, 0.06, 0.85)
-	wait_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wait_cover = WaitCover.new()
+	wait_cover.cat.look = preview.look
+	wait_cover.cat.chest = preview.chest
+	wait_cover.cat.hat = preview.hat
 	add_child(wait_cover)
-	var words: Label = make_label("Игра просыпается…", 28, ACCENT)
-	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	wait_cover.add_child(words)
-	# Точки прибавляются по одной: видно, что игра не зависла, а кадров хватает и четырёх в
-	# секунду (Late.COVER_FPS). Место под них занято сразу, строка не ёрзает.
-	words.text = words.text.replace("…", "...")
-	words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
-	var dots: Tween = words.create_tween().set_loops()
-	for shown in range(words.text.length() - 3, words.text.length() + 1):
-		dots.tween_callback(words.set_visible_characters.bind(shown))
-		dots.tween_interval(1.0 / Late.COVER_FPS)
-	wait_cover.focus_mode = Control.FOCUS_ALL
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		wait_cover.set_focus_neighbor(side, ^".")
-	wait_cover.focus_next = ^"."
-	wait_cover.focus_previous = ^"."
 	wait_cover.grab_focus()
+
+
+## Мир строится в главном потоке, и новых кадров в это время нет: на экране остаётся последний. Пусть это
+## будут котик и «Строим мир…», а не застывшее меню. Без окна показывать некому.
+func _show_building() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_cover_menu()
+	wait_cover.show_building()
+	for i in 2:   # кадр с котиком нарисован и выведен
+		await get_tree().process_frame
 
 
 ## «Одиночная игра»: номер мира, хардкор и ярмарка — с экрана.

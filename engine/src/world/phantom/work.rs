@@ -121,7 +121,7 @@ impl Phantom {
         self.work.hit -= STEP;
         if self.work.hit <= 0.0 {
             self.work.hit = MACHINE_HIT_PERIOD;
-            world.maul(prey, self.kind.spec().dmg);
+            world.maul(prey, self.damage());
         }
     }
 

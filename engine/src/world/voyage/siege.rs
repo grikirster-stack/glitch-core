@@ -162,6 +162,9 @@ impl GameWorld {
         let Some(place) = self.voyage.rocket.as_ref().map(|rocket| rocket.cell) else {
             return;
         };
+        if self.is_story() && !self.is_launch_night() {
+            return;
+        }
         self.voyage.siege.wait -= STEP;
         if self.voyage.siege.wait <= 0.0 {
             let fort = self.fort(place);
@@ -225,7 +228,8 @@ impl GameWorld {
         }
     }
 
-    /// Последняя ночь наступает сразу, и первые враги уже бегут.
+    /// Последняя ночь наступает сразу, и первые враги уже бегут. В главе кампании их зовёт она сама, а
+    /// тут выходит только первая тень: от полного отряда новичку не отбиться.
     fn begin_siege(&mut self) {
         if !self.clock.is_night() {
             self.clock.time = NIGHT_START + 0.005;
@@ -234,18 +238,23 @@ impl GameWorld {
         let alive = self.cats().filter(|hero| !hero.is_dead()).count();
         let more = alive.clamp(1, MP_SCALE_PLAYERS as usize) as u32 - 1;
         let siege = &mut self.voyage.siege;
-        let Rank { ninjas, shades, .. } = RANKS[siege.rank];
         (siege.fuels, siege.paused) = (true, false);
-        siege.waves = waves(ninjas + more, shades + more, from);
-        self.send_waves();
-        self.voyage.events.push(VoyageEvent::LastNight);
+        if self.mission.is_some() {
+            self.storm(more, 1 + more);
+            self.voyage.events.push(VoyageEvent::FirstNight);
+        } else {
+            let Rank { ninjas, shades, .. } = RANKS[siege.rank];
+            siege.waves = waves(ninjas + more, shades + more, from);
+            self.send_waves();
+            self.voyage.events.push(VoyageEvent::LastNight);
+        }
         self.hear(Sound::Alarm, -6.0, 1.0);
     }
 
     fn send_waves(&mut self) {
         let fuel = self.voyage.fuel();
         while let Some((wave, last)) = self.voyage.siege.next_wave(fuel) {
-            self.send_raid(wave);
+            self.storm(wave.ninjas, wave.shades);
             if let Some(last) = last {
                 self.voyage.events.push(VoyageEvent::Raid { last });
                 self.hear(Sound::Alarm, -8.0, 1.0);
@@ -254,7 +263,7 @@ impl GameWorld {
     }
 
     /// Ниндзя встают по краям площадки, тени — подальше, в темноте.
-    fn send_raid(&mut self, wave: Wave) {
+    pub(in crate::world) fn storm(&mut self, ninjas: u32, shades: u32) {
         let Some(base) = self.pad() else { return };
         let mut rng = Rng::new(self.land.seed ^ 0x5EED ^ self.voyage.flights);
         let far = |i: u32, from: f64, step: f64| {
@@ -265,11 +274,11 @@ impl GameWorld {
                 far
             }
         };
-        for i in 0..wave.ninjas {
+        for i in 0..ninjas {
             let x = base.x() + far(i, 220.0, 30.0);
             self.post_ninja(rng.word(), x, base.y());
         }
-        for i in 0..wave.shades {
+        for i in 0..shades {
             let at = base.offset(far(i, 320.0, 40.0), -40.0);
             self.summon(Shadow::Echo, at);
         }

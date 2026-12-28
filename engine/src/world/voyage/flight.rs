@@ -31,6 +31,8 @@ const LANDS: f64 = 3.0;
 /// Чего не хватает, чтобы лететь. Словами это скажет [`Hitch::words`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Hitch {
+    /// Глава кампании до рейса ещё не дошла.
+    Early,
     /// Уже летим.
     Flies,
     /// Котолёт ещё собирается.
@@ -96,7 +98,9 @@ impl GameWorld {
     /// Почему красная кнопка не запустит отсчёт. `None` — можно лететь.
     pub fn launch_hitch(&self) -> Option<Hitch> {
         let voyage = &self.voyage;
-        if voyage.flight.is_some() {
+        if self.is_story() && !self.is_launch_night() {
+            return Some(Hitch::Early);
+        } else if voyage.flight.is_some() {
             return Some(Hitch::Flies);
         }
         let rocket = voyage.rocket.as_ref();
@@ -220,8 +224,11 @@ impl GameWorld {
             section
         });
         self.voyage.rocket = None;
-        parks.set(self.land.biome.id(), save::encode(&self.save()));
-        parked.set(self.land.biome.id(), self.unix);
+        // Из рейса кампании обратно не летают: прежний край ждать не будет.
+        if !self.is_story() {
+            parks.set(self.land.biome.id(), save::encode(&self.save()));
+            parked.set(self.land.biome.id(), self.unix);
+        }
         let player = self.player();
         let file = parks.get(to.id()).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
@@ -290,7 +297,7 @@ impl GameWorld {
         self.rentals = take(&mut old.rentals);
         self.sower = take(&mut old.sower);
         self.statue_look = old.statue_look;
-        (self.book, self.album) = (old.book, old.album);
+        (self.book, self.album, self.laurels) = (old.book, old.album, old.laurels);
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.lessons, self.effort) = (old.lessons, old.effort);
         self.hero_light = old.hero_light;
@@ -311,6 +318,7 @@ impl GameWorld {
         }
         self.share_turn();
         old.share_turn();
+        self.mission = old.mission.take();
         self.home = old.home;
         self.recap = take(&mut old.recap);
         (self.clock, self.unix, self.tires) = (old.clock, old.unix, old.tires);
@@ -369,17 +377,22 @@ impl GameWorld {
 
     /// Котолёт садится у лагеря, котики выходят к его дверце.
     fn touch_down(&mut self) {
-        let (x, y) = cell_of(self.spawn);
-        let camp = Cell { x, y };
-        let pad = self.find_pad(camp);
-        let pad = pad.unwrap_or_else(|| self.clear_pad(x + 6));
-        let rocket = Rocket::at(pad, 1.0);
-        let porch = rocket.porch();
+        self.land_rocket();
+        let Some(porch) = self.voyage.rocket.as_ref().map(Rocket::porch) else {
+            return;
+        };
         self.each_cat(|world| {
             world.hero.cross(porch, false);
             world.hero.invuln = world.hero.invuln.max(LANDS);
         });
-        self.voyage.rocket = Some(rocket);
+    }
+
+    /// Поставить котолёт на ровное место у лагеря.
+    pub(in crate::world) fn land_rocket(&mut self) {
+        let (x, y) = cell_of(self.spawn);
+        let pad = self.find_pad(Cell { x, y });
+        let pad = pad.unwrap_or_else(|| self.clear_pad(x + 6));
+        self.park_rocket(pad, None);
     }
 
     /// Ровного места нет — расчистить: три клетки камня и воздух над ними.

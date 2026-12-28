@@ -107,7 +107,7 @@ impl GameWorld {
 
     /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`).
     pub fn fatigue_on(&self) -> bool {
-        self.tires && !self.is_workshop()
+        self.tires && !self.is_workshop() && !self.is_story()
     }
 
     /// Усталость копится, пока котик не спит, а во сне проходит.

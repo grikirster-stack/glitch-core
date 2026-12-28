@@ -229,7 +229,13 @@ impl GameWorld {
                     (None, _) => Spot::around(at, 15.0, 15.0),
                 }
             }
-            Target::Villager(i) => Spot::cat(&self.villagers.get(i)?.body),
+            Target::Villager(i) => {
+                let villager = self.villagers.get(i)?;
+                Spot {
+                    is_seen: !villager.is_gone,
+                    ..Spot::cat(&villager.body)
+                }
+            }
             Target::Citizen(i) => {
                 let citizen = self.citizens.get(i)?;
                 Spot {

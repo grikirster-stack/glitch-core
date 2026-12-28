@@ -43,7 +43,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     volcanic,
     weather::{self, Mode},
-    world::{Grave, Pace, Phantom, Spot, Work},
+    world::{Grave, Phantom, Spot, Work},
     worldgen::World,
 };
 use std::ops::Range;
@@ -309,7 +309,7 @@ fn weather_changes_on_arrival_and_follows_the_editor_camera() {
     assert_eq!(scene.weather.fade(), 0.375);
 
     // В обзоре видна поверхность, хотя сам котик на восемь клеток ниже неё.
-    scene.world.clock.pace = Pace::Workshop;
+    scene.world.clock.pace = mur_glitch_core::world::Pace::Workshop;
     assert!(scene.toggle_editor());
     let underground =
         mur_glitch_core::body::center((100, i32::from(scene.world.land.surface[100]) + 8));
@@ -453,6 +453,8 @@ impl Scene {
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
+        self.settle_station();
+        self.settle_finale();
         if self.editor_camera().is_none() && self.settle_room() {
             return;
         }
@@ -485,6 +487,7 @@ impl Scene {
         });
         self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
+        self.draw_scenery(&mut behind);
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -619,6 +622,7 @@ impl Scene {
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
         self.draw_strange(&mut sketch);
@@ -759,6 +763,8 @@ impl Scene {
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
+        self.draw_pins(&mut sketch, frame);
+        self.draw_knock(&mut shine);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         if self.editor_camera().is_none() {
@@ -907,7 +913,7 @@ impl Scene {
         );
         if editor.is_some() {
             self.draw_editor(canvas);
-        } else {
+        } else if !self.has_finale() {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }
@@ -943,7 +949,7 @@ impl Scene {
 
     /// В мастерской карта своя и видна целиком.
     fn is_foggy(&self) -> bool {
-        self.world.clock.pace == Pace::Game
+        !self.world.clock.pace.is_workshop()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
