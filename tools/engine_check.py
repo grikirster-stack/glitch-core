@@ -3,7 +3,7 @@
 
     python3 -B tools/engine_check.py              # все системы и тесты Cargo
     python3 -B tools/engine_check.py terrain      # одна система, без тестов Cargo
-    python3 -B tools/engine_check.py --part 1/3   # первая треть, с тестами Cargo (так в CI)
+    python3 -B tools/engine_check.py --part 1/4   # первая четверть, с тестами Cargo (так в CI)
 
 Новую систему дописывать сюда не надо: её находят по именам файлов.
 
