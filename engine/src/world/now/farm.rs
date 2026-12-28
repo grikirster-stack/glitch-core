@@ -25,7 +25,7 @@ use crate::{
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
-use build::Offer;
+use build::{near_crops, Offer, TO_CROPS};
 use core::mem::{replace, take};
 
 /// Столько секунд карточка ведёт к одному шагу, если он стоит на месте.
@@ -59,7 +59,7 @@ enum Call {
     /// Починить то, что помяли тени.
     Mend,
     School,
-    /// Прилавок не видит урожая: перенести его.
+    /// Прилавок не видит урожая: перенести его. Или лежит в рюкзаке, пока урожай копится.
     Shop,
     /// На ярмарку соседей.
     Fair,
@@ -377,13 +377,14 @@ impl Memory {
         }
     }
 
-    /// Снять прилавок, который далеко от урожая, и поставить его у ящика.
+    /// Снять прилавок, который далеко от урожая, и поставить его у ящика. А если он так и лежит в рюкзаке,
+    /// пока урожай копится, — достать.
     fn shop_step(&mut self, world: &GameWorld) -> Option<Step> {
-        let item = Item::STALL;
-        let step = |text, at, detail: String, done| {
-            let card = Card::new(text, item, Some(at)).told(detail);
-            Some(Step::new(card.titled("Прилавок не видит урожай"), done))
+        let step = |title, text, at, detail: String, done| {
+            let card = Card::new(text, Item::STALL, Some(at)).told(detail);
+            Some(Step::new(card.titled(title), done))
         };
+        let blind = "Прилавок не видит урожай";
         if let Some((shop, chest)) = world.open_shop() {
             let cell = |i: usize| world.buildings[i].cell;
             self.is_taken = false;
@@ -393,16 +394,20 @@ impl Memory {
             let detail = format!(
                 "До урожая {away} {cells}, а прилавок достаёт на {WORK_CHEST_CELLS}. Перенеси его к ящику"
             );
-            return step("Сними прилавок", middle(cell(shop)), detail, 0);
+            return step(blind, "Сними прилавок", middle(cell(shop)), detail, 0);
         }
-        let carries = self.call == Some(Call::Shop) && world.bag.count_of(item) > 0;
-        let at = self.crops.filter(|_| carries)?;
-        if !replace(&mut self.is_taken, true) {
-            self.since = Some(world.clock.seconds); // Снял — минута заново.
+        if world.bag.count_of(Item::STALL) == 0 {
+            return None;
         }
-        let detail =
-            format!("Не дальше {WORK_CHEST_CELLS} клеток от ящика — и покупатели спросят плоды");
-        step("Поставь прилавок у урожая", at, detail, 1)
+        if let Some(at) = self.crops.filter(|_| self.call == Some(Call::Shop)) {
+            if !replace(&mut self.is_taken, true) {
+                self.since = Some(world.clock.seconds); // Снял — минута заново.
+            }
+            return step(blind, TO_CROPS, at, near_crops(), 1);
+        }
+        self.crops = None; // Прошлый переезд так и не кончился: где урожай теперь, покажут ящики.
+        let at = middle(world.buildings[world.idle_harvest()?].cell);
+        step("Прилавок лежит в рюкзаке", TO_CROPS, at, near_crops(), 1)
     }
 
     /// Место ждёт первого работника. Вечером, если ночью придут ниндзя, карточка зовёт к месту, а ночью

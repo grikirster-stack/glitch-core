@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     catalog::Item,
     godot::Variant,
+    inventory::Stack,
     world::{
         work::{Deal, Entry, Row, Tone},
         Card, FairAct, GameWorld,
@@ -10,12 +11,28 @@ use mur_glitch_core::{
 };
 use std::collections::BTreeMap;
 
+/// Спросить так, будто прилавка у котика нет, а его рецепт закрыт: о прилавке, который лежит в рюкзаке или
+/// который пора сделать, доска говорит нарочно иначе, чем игра. Её новые слова держит tests/farm_board.rs.
+fn without_stall<T>(world: &mut GameWorld, ask: impl FnOnce(&mut GameWorld) -> T) -> T {
+    let kept = (world.bag.clone(), world.team);
+    let slots = world.bag.slots.iter_mut();
+    for slot in slots.filter(|slot| slot.item == Item::STALL) {
+        *slot = Stack::EMPTY;
+    }
+    let seen = world.bag.seen;
+    world.bag.seen = seen.iter().filter(|&item| item != Item::STALL).collect();
+    world.team.helped_village = false;
+    let answer = ask(world);
+    (world.bag, world.team) = kept;
+    answer
+}
+
 /// Сверить доску целиком: итог, разделы и строки.
-pub fn compare_board(when: &str, expected: &Variant, world: &GameWorld) -> usize {
+pub fn compare_board(when: &str, expected: &Variant, world: &mut GameWorld) -> usize {
     let Some(Variant::PackedStringArray(godot)) = expected.get("board") else {
         panic!("{when}: доски в выгрузке нет");
     };
-    let rust = board_lines(world);
+    let rust = without_stall(world, |world| board_lines(world));
     let pairs = godot.iter().zip(&rust);
     let first = pairs.take_while(|(godot, rust)| godot == rust).count();
     if first == godot.len() && first == rust.len() {
@@ -96,12 +113,14 @@ pub fn act_number(act: FairAct) -> (i64, i64) {
 /// Сколько зовут, звенит ли колокольчик и карточки дороги и ближайшего зова (`_listen` в инструменте).
 /// Часы журнала и HUD идут в пятнадцать раз быстрее двора.
 pub fn listen(world: &mut GameWorld, is_seen: bool) -> String {
-    let rings = u8::from(world.note_calls(0.25, is_seen));
-    let asks = world.calls.board.calls().count();
     let leads = |card: &Card| ["Зовёт", "Дорога"].contains(&card.text.split(':').next().unwrap());
-    let cards = [world.now(false).filter(leads), world.call_card()];
-    let [way, near] = cards.map(|card| card.map_or(String::new(), |card| card_line(&card)));
-    format!("{asks} {rings} | {way} | {near}")
+    without_stall(world, |world| {
+        let rings = u8::from(world.note_calls(0.25, is_seen));
+        let asks = world.calls.board.calls().count();
+        let cards = [world.now(false).filter(leads), world.call_card()];
+        let [way, near] = cards.map(|card| card.map_or(String::new(), |card| card_line(&card)));
+        format!("{asks} {rings} | {way} | {near}")
+    })
 }
 
 fn card_line(card: &Card) -> String {

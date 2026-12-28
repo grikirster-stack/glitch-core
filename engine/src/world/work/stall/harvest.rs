@@ -1,16 +1,18 @@
 //! Урожай, до которого прилавок не достаёт (`Stall.far_harvest` из scripts/machines/stall.gd): корзины
-//! складывают плоды в ящики подальше, прилавок их не видит и просит камень.
+//! складывают плоды в ящики подальше, прилавок их не видит и просит камень. А не стоит он вовсе — урожай
+//! копится зря.
 
 use super::Trade;
 use crate::{
     catalog::{balance::WORK_CHEST_CELLS, Item},
     world::{
         building::is_fair_neighbor,
-        work::{gap, market, GameWorld, Job, Workplace},
+        work::{gap, market, GameWorld, Household, Job, Workplace},
     },
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
+use core::cmp::Reverse;
 
 /// Столько плодов вдали — уже потеря, а столько у самого прилавка — ещё нет.
 const LOST: i64 = 60;
@@ -28,20 +30,17 @@ impl GameWorld {
         if is_fair_neighbor(owner) {
             return None;
         }
-        let biome = self.land.biome;
         let stars = market::stars(stall.hearts);
-        let count = |n: usize, item| i64::from(self.buildings[n].count_of(item));
         let own = self.own_chests(i);
-        let near = |item| own.iter().map(|&n| count(n, item)).sum::<i64>();
-        let goods = market::goods(biome, stars).into_iter();
-        let crops = goods.map(|(ware, _)| ware.item);
-        let crops: Vec<Item> = crops.filter(|&item| PlantKind::bears(item)).collect();
-        if crops.iter().map(|&item| near(item)).sum::<i64>() >= NEAR {
+        let crops = self.crops_on_sale(stars);
+        let lies = |n: usize| self.pieces(n, &crops);
+        if own.iter().map(|&n| lies(n)).sum::<i64>() >= NEAR {
             return None;
         }
         // У новичка платят по рыбке, а камень и уголь на полке уже есть: урожай выручки не прибавит.
-        let plain = market::goods(biome, 1).into_iter().flat_map(|(ware, _)| {
-            let orders = |&n| count(n, ware.item) / i64::from(ware.count);
+        let goods = market::goods(self.land.biome, 1).into_iter();
+        let plain = goods.flat_map(|(ware, _)| {
+            let orders = |&n| self.pieces(n, &[ware.item]) / i64::from(ware.count);
             own.iter().map(orders).collect::<Vec<_>>()
         });
         if stars < RICH && plain.sum::<i64>() >= GUESTS {
@@ -51,21 +50,50 @@ impl GameWorld {
         far.retain(|n| !own.contains(n));
         let cell = self.buildings[i].cell;
         let away = |&n: &usize| gap(cell, self.buildings[n].cell);
-        let heaps = far.iter().copied().filter(|&n| {
-            let lies: i64 = crops.iter().map(|&item| count(n, item)).sum();
-            lies * 2 >= LOST
-        });
+        let heaps = far.iter().copied().filter(|&n| lies(n) * 2 >= LOST);
         let nearest = heaps.min_by_key(away);
-        let total = crops.iter().map(|&item| {
-            let lies: i64 = far.iter().map(|&n| count(n, item)).sum();
-            // Чего ещё ждёт котолёт — это груз, а не товар.
+        nearest.filter(|_| self.spare_crops(&far, &crops) >= LOST)
+    }
+
+    /// Прилавка у котика нет, а в ящиках его корзин копится такой урожай: самый полный из них.
+    pub(in crate::world) fn idle_harvest(&self) -> Option<usize> {
+        if self.has_built(Item::STALL) {
+            return None;
+        }
+        let stars = self.household(self.uid).map_or(1, Household::stars);
+        let (crops, chests) = (self.crops_on_sale(stars), self.harvest_chests(self.uid));
+        let is_lost = self.spare_crops(&chests, &crops) >= LOST;
+        let fullest = chests
+            .into_iter()
+            .min_by_key(|&n| Reverse(self.pieces(n, &crops)));
+        fullest.filter(|_| is_lost)
+    }
+
+    /// Плоды, которые в этом краю спрашивают у прилавка с такими звёздами.
+    fn crops_on_sale(&self, stars: usize) -> Vec<Item> {
+        let goods = market::goods(self.land.biome, stars).into_iter();
+        let crops = goods.map(|(ware, _)| ware.item);
+        crops.filter(|&item| PlantKind::bears(item)).collect()
+    }
+
+    /// Сколько таких вещей лежит в ящике.
+    fn pieces(&self, chest: usize, items: &[Item]) -> i64 {
+        let chest = &self.buildings[chest];
+        let counts = items.iter().map(|&item| i64::from(chest.count_of(item)));
+        counts.sum()
+    }
+
+    /// Сколько плодов в этих ящиках можно продать. Чего ещё ждёт котолёт — это груз, а не товар.
+    fn spare_crops(&self, chests: &[usize], crops: &[Item]) -> i64 {
+        let spare = crops.iter().map(|&item| {
+            let lies: i64 = chests.iter().map(|&n| self.pieces(n, &[item])).sum();
             let mut cargo = self.voyage.cargo.iter().filter(|line| line.item == item);
             let kept = cargo
                 .next()
                 .map_or(0, |line| line.need.saturating_sub(line.have));
             (lies - i64::from(kept)).max(0)
         });
-        nearest.filter(|_| total.sum::<i64>() >= LOST)
+        spare.sum()
     }
 
     /// Сундуки, куда складывают урожай корзины хозяина. Рядом с почтой — это запас для неё.
