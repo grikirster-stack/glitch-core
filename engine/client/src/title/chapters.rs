@@ -1,5 +1,8 @@
 //! Страница «Главы» (scripts/ui/main_menu.gd): пять глав «Первого рейса», о чём каждая и сколько звёзд котик за
 //! неё уже получил.
+#[cfg(test)]
+mod tests;
+
 use super::{
     centered,
     lobby::{button, shade},
@@ -68,6 +71,11 @@ pub(super) struct List {
 impl List {
     fn row(&self, chapter: Chapter) -> Row {
         self.rows[chapter as usize]
+    }
+
+    /// Номер выбранной главы.
+    pub fn chosen(&self) -> usize {
+        self.chosen.number()
     }
 
     /// Все кнопки и их места.

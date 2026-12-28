@@ -1,5 +1,8 @@
 //! Окно станции главы: слова, прибор и его кнопки (scripts/campaign/flight_desk.gd). Прибор рисует
 //! engine/src/campaign/picture.rs, а что выйдет из нажатия, решает engine/src/world/mission.rs.
+#[cfg(test)]
+mod tests;
+
 use super::{
     draw::{DIM, PAPER},
     steer::nearest,
@@ -240,32 +243,51 @@ impl Scene {
         let device = mission.device(stop);
         let mut readout = device.readout(&dial.hands);
         if self.device == Hand::Keys && (is_map(device) || is_tunnel(device)) {
-            readout += " Можно стрелками на клавиатуре.";
+            readout += if readout.ends_with('.') {
+                " Можно стрелками на клавиатуре."
+            } else {
+                " · Можно стрелками на клавиатуре"
+            };
         }
         let labels = self.labels();
         [labels.line(&mission.text(stop)), readout, dial.note.clone()]
     }
 
     /// Сколько строк отдать словам: столько, чтобы и самый длинный рассказ прибора, и ответ на нажатие
-    /// легли, не сдвинув кнопок.
+    /// легли, не сдвинув кнопок. Рассказ меняется от первого же нажатия, а на карте — ещё и у флажков.
     fn station_rows(&self, stop: Stop) -> usize {
         let Some(mission) = self.mission() else {
             return 0;
         };
         let (sheet, device) = (self.bench(), mission.device(stop));
         let dial = mission.dial(stop).cloned().unwrap_or_default();
-        let [body, now, _] = self.station_words(stop, &dial);
-        let looked = matches!(device, Device::Bearing | Device::Trail).then(|| {
-            let walk = Walk {
-                flags: 3,
+        let count = |words: &str| match words {
+            "" => 0,
+            words => sheet.count(words),
+        };
+        let looked = |flags| Dial {
+            hands: Hands::Walk(Walk {
+                flags,
                 ..chart::initial(device)
-            };
-            device.readout(&Hands::Walk(walk))
-        });
-        let longest = sheet.count(looked.as_ref().unwrap_or(&now));
-        let answers = device.options().len() > 1 || matches!(device, Device::Load | Device::Trial);
+            }),
+            ..Dial::default()
+        };
+        let pressed = |button: usize| {
+            let mut dial = Dial::default();
+            dial.press(device, button);
+            dial
+        };
+        let is_survey = matches!(device, Device::Bearing | Device::Trail);
+        let looks = (0..4).filter(|_| is_survey).map(looked);
+        let options = device.options().len();
+        let dials = [dial.clone()].into_iter().chain((0..options).map(pressed));
+        let told = dials
+            .chain(looks)
+            .map(|dial| count(&self.station_words(stop, &dial)[1]));
+        let longest = told.max().unwrap_or(0);
+        let answers = options > 1 || matches!(device, Device::Load | Device::Trial);
         let answered = if answers { longest + ANSWER } else { 0 };
-        answered.max(sheet.count(&body) + sheet.count(&now))
+        answered.max(count(&self.station_words(stop, &dial)[0]) + longest)
     }
 
     fn station_places(&self, station: &Station) -> Option<Places> {
@@ -383,6 +405,7 @@ impl Scene {
         let Some((_, device, _)) = self.dial() else {
             return;
         };
+        let is_only = device.options().len() == 1;
         if is_map(device) {
             let last = device.options().len() - 1;
             self.operate(match (second, quick) {
@@ -392,6 +415,8 @@ impl Scene {
             });
         } else if self.window.steered {
             self.press_station();
+        } else if is_only {
+            self.operate(0);
         } else {
             self.lead_station();
         }
@@ -490,7 +515,10 @@ impl Scene {
         self.draw_push(canvas, (sheet.close, big), close, BUTTON, true);
 
         let words = self.station_words(stop, &dial);
-        let rows = words.each_ref().map(|words| wrap(words, sheet.letters()));
+        let rows = words.each_ref().map(|words| match words.as_str() {
+            "" => Vec::new(),
+            words => wrap(words, sheet.letters()),
+        });
         // Ответ важнее слов станции: их уже прочли.
         let count: usize = rows.iter().map(Vec::len).sum();
         let is_full = count > station.rows && !rows[2].is_empty();
@@ -525,8 +553,20 @@ impl Scene {
             let is_arrow = is_map(device) && button < 4 && self.phone;
             let most = if is_arrow { 3 } else { big };
             let fits = |big: &i32| text::width(&words, *big) <= area.2 - 4;
-            let size = (1..=most).rev().find(fits).unwrap_or(1);
-            self.draw_push(canvas, (area, size), &words, colors, true);
+            let size = (1..=most).rev().find(fits);
+            let rows = wrap(&words, text::fit((area.2 - 4) / big));
+            if size == Some(most) || rows.len() * line as usize > area.3 as usize {
+                self.draw_push(canvas, (area, size.unwrap_or(1)), &words, colors, true);
+                continue;
+            }
+            // Длинная надпись крупно встаёт в два ряда.
+            self.draw_push(canvas, (area, big), "", colors, true);
+            let Area(x, y, wide, tall) = area;
+            let top = y + (tall - rows.len() as i32 * line + 4) / 2;
+            for (row, words) in (0..).zip(&rows) {
+                let place = Area(x, top + row * line, wide, 7 * big);
+                canvas.centred(place, big, words, TEXT);
+            }
         }
         if !self.phone {
             let way = match self.device {

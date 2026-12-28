@@ -1,5 +1,8 @@
 //! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
 //! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
+#[cfg(test)]
+mod tests;
+
 use super::{
     bag::Wish,
     hud::{LINE, PLATE},
@@ -87,8 +90,24 @@ fn star(middle: Vec2, radius: f64) -> Vec<Vec2> {
 }
 
 impl Scene {
-    /// Глава только что пройдена. `best` — сколько звёзд было до этого.
-    pub(super) fn open_finale(&mut self, best: u8) {
+    /// Лучший прежний результат главы, пока она идёт.
+    pub(super) fn running_best(&self) -> Option<u8> {
+        let mission = self.world.mission.as_ref()?;
+        let best = self.world.laurels[mission.chapter as usize];
+        mission.is_running().then_some(best)
+    }
+
+    /// Шла ли глава только что, а теперь пройдена. Да — открыть итог.
+    pub(super) fn meet_win(&mut self, best: Option<u8>) -> bool {
+        let is_won = best.is_some() && self.is_story_over();
+        if let Some(best) = best.filter(|_| is_won) {
+            self.open_finale(best);
+        }
+        is_won
+    }
+
+    /// `best` — сколько звёзд было до этого.
+    fn open_finale(&mut self, best: u8) {
         let Some(mission) = &self.world.mission else {
             return;
         };

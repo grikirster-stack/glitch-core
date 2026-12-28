@@ -348,6 +348,14 @@ impl Scene {
         }
     }
 
+    /// Где в паузе кнопка с этими словами, точка обычного кадра.
+    #[cfg(test)]
+    pub(in crate::scene) fn pause_button(&self, words: &str) -> (i32, i32) {
+        let buttons = self.pause_sheet().buttons;
+        let button = buttons.iter().find(|(.., label)| label == words);
+        button.expect("такая кнопка есть").1.middle()
+    }
+
     /// Нажали мышью, пальцем или рамкой.
     pub(super) fn press_pause(&mut self) -> Option<Wish> {
         let at = self.cursor();

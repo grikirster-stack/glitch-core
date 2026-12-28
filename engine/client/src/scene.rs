@@ -112,6 +112,8 @@ use mur_glitch_core::{
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+#[cfg(test)]
+pub(crate) use story::tests::Trip;
 
 use light::{Light, Material};
 use now::Now;
@@ -1100,10 +1102,7 @@ impl Scene {
             seed: world.land.seed,
             flew: world.hero.flying,
             was_bird: world.hero.is_bird(),
-            chapter: world.mission.as_ref().and_then(|mission| {
-                let best = world.laurels[mission.chapter as usize];
-                mission.is_running().then_some(best)
-            }),
+            chapter: self.running_best(),
             sweep: self.foresee_blast(),
         }
     }
@@ -1196,9 +1195,7 @@ impl Scene {
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
         self.salute(self.world.book != book, self.world.album != album);
         self.discover(seen);
-        let mission = self.world.mission.as_ref();
-        if let Some(best) = chapter.filter(|_| mission.is_some_and(|m| !m.is_running())) {
-            self.open_finale(best);
+        if self.meet_win(chapter) {
             return true;
         }
         match self.world.reply {
@@ -1255,6 +1252,14 @@ impl Scene {
                 self.panel_summary()
             );
         }
-        state
+        match &self.world.mission {
+            Some(mission) => format!(
+                "{state} chapter={} stage={} found={}",
+                mission.chapter.number(),
+                mission.stage,
+                mission.found.len()
+            ),
+            None => state,
+        }
     }
 }

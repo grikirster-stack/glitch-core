@@ -72,23 +72,30 @@ pub(in crate::scene) struct Duo {
 impl Duo {
     /// Мура открыла мир на ровной площадке в небе, Пушок в него пришёл.
     pub fn new(name: &str) -> Self {
+        Self::with(name, |host| {
+            host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+            host.app.enter(None);
+            let world = &mut host.scene().world;
+            for x in 60..140 {
+                for y in 0..14 {
+                    world.set_tile(x, y, Tile::AIR.0);
+                }
+                world.set_tile(x, 14, Tile::STEEL.0);
+            }
+            world.spawn = mur_glitch_core::body::center((100, 13)).offset(0., -3.);
+            world.hero.position = world.spawn;
+        })
+    }
+
+    /// То же, а мир такой, какой открыла `open`.
+    pub fn with(name: &str, open: impl FnOnce(&mut Player)) -> Self {
         let ether = Ether::new(Air {
             delay: 1,
             jitter: 1,
             loss: 2,
         });
         let mut host = Player::new(&format!("{name}-host"), "Мура");
-        host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
-        host.app.enter(None);
-        let world = &mut host.scene().world;
-        for x in 60..140 {
-            for y in 0..14 {
-                world.set_tile(x, y, Tile::AIR.0);
-            }
-            world.set_tile(x, 14, Tile::STEEL.0);
-        }
-        world.spawn = mur_glitch_core::body::center((100, 13)).offset(0., -3.);
-        world.hero.position = world.spawn;
+        open(&mut host);
         host.scene().invite(ether.wire(1), PORT);
         let guest = Player::new(&format!("{name}-guest"), "Пушок");
         let mut duo = Self { ether, host, guest };

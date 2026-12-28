@@ -427,7 +427,7 @@ impl Check {
         );
         for (name, place) in &saved.get("places").unwrap().as_dictionary().unwrap().0 {
             let at = mission(world).place(station(text(name)));
-            let at = at.map(|at| cell_of(at));
+            let at = at.map(cell_of);
             let Cell { x, y } = cell(place);
             self.same(&when, text(name), Some((x, y)), at);
         }

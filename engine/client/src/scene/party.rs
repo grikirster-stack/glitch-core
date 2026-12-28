@@ -309,11 +309,12 @@ impl Scene {
 
     /// Хозяин прислал мир заново: после обрыва или потому, что миры разошлись.
     fn renew(&mut self, bytes: &[u8]) {
-        let land = self.world.land.seed;
+        let (land, best) = (self.world.land.seed, self.running_best());
         if !self.world.renew(bytes) {
             return;
         }
         self.take_seat();
+        self.meet_win(best);
         if self.world.land.seed != land {
             return self.arrive();
         }

@@ -129,7 +129,9 @@ fn beside(from: Pick, (right, down): (i32, i32)) -> Pick {
         } else {
             gap((x, wide), (left, w))
         };
-        (ahead > 0).then_some((ahead + 8 * aside, pick))
+        // Соседняя кнопка впереди, если её середина уже за краем этой.
+        let edge = if right != 0 { wide } else { tall };
+        (ahead >= edge).then_some((ahead + 8 * aside, pick))
     });
     ways.min_by_key(|way| way.0).map_or(from, |way| way.1)
 }
@@ -459,7 +461,9 @@ impl App {
         let lobby = self.menu.as_ref().and_then(|menu| menu.lobby.as_ref());
         let typed = lobby.and_then(Lobby::typed);
         let typed = typed.map_or(String::new(), |count| format!(" typed={count}"));
-        format!("menu=1 worlds={}{typed}", self.own.len())
+        let chapters = self.menu.as_ref().and_then(|menu| menu.chapters.as_ref());
+        let chosen = chapters.map_or(String::new(), |list| format!(" chapter={}", list.chosen()));
+        format!("menu=1 worlds={}{typed}{chosen}", self.own.len())
     }
 
     /// Дать меню то, что игрок скопировал.

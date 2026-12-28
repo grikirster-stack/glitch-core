@@ -1,6 +1,9 @@
 //! Глава кампании на экране: здания за клетками мира, метки станций и котики у них, стрелки над тем, что
 //! предстоит сделать, и плашка о врагах (scripts/campaign/flight_markers.gd, scripts/ui/hud.gd). Сами рисунки —
 //! в engine/src/campaign.
+#[cfg(test)]
+pub(crate) mod tests;
+
 use super::{
     finale::Finale,
     folk::{draw_name, pose},

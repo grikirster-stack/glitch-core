@@ -1,0 +1,463 @@
+//! Главы «Первого рейса» глазами игрока: как их проходят, за что дают звёзды, что помнит путевой журнал и как в
+//! главе играют вдвоём. Покадрово главы сверяет examples/verify_campaign.rs, рисунки — verify_flight_art.rs.
+use mur_glitch_core::{
+    body::cell_of,
+    campaign::{Cargo, Chapter, Device, Dial, Station},
+    catalog::{Item, Tile},
+    godot::ConfigFile,
+    inventory::Stack,
+    profile::Profile,
+    skills::Skills,
+    terrain::{Biome, Lands},
+    world::{
+        save::{decode, encode},
+        Command, Deed, GameWorld, Guest, Input, Mission, Outcome, Player, Purse, Reply, Sower,
+        Stop, STEP,
+    },
+    worldgen::Cell,
+};
+use std::collections::{BTreeSet, VecDeque};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const FRIEND: i64 = 77;
+/// Бабушка, Рыжик и Уголёк среди жителей Мурграда.
+const ELDER: usize = 0;
+const SCOUT: usize = 2;
+
+/// Какие кнопки доведут прибор до дела: самая короткая дорога от того, что на нём сейчас.
+fn solution(device: Device, from: Dial) -> Vec<usize> {
+    let mut seen = BTreeSet::from([format!("{:?}", from.hands)]);
+    let mut ways = VecDeque::from([(from, Vec::new())]);
+    while let Some((dial, way)) = ways.pop_front() {
+        for button in 0..device.options().len() {
+            let (mut next, mut way) = (dial.clone(), way.clone());
+            way.push(button);
+            if next.press(device, button) {
+                return way;
+            }
+            if seen.insert(format!("{:?}", next.hands)) {
+                ways.push_back((next, way));
+            }
+        }
+    }
+    panic!("прибор {device:?} не решается");
+}
+
+/// Глава и всё, что в ней успели сказать.
+struct Flight {
+    world: GameWorld,
+    said: Vec<String>,
+}
+
+impl Flight {
+    fn begin(chapter: Chapter) -> Self {
+        Self::of(GameWorld::begin_chapter(
+            chapter,
+            PLAYER,
+            Cargo::Bridge,
+            false,
+        ))
+    }
+
+    fn of(mut world: GameWorld) -> Self {
+        world.purse.fish = Some(0);
+        let said = std::mem::take(&mut world.said);
+        Self { world, said }
+    }
+
+    fn mission(&self) -> &Mission {
+        self.world.mission.as_ref().expect("идёт глава")
+    }
+
+    fn mission_mut(&mut self) -> &mut Mission {
+        self.world.mission.as_mut().expect("идёт глава")
+    }
+
+    fn live(&mut self, seconds: f64) {
+        for _ in 0..(seconds / STEP).ceil() as usize {
+            self.world.play(Input::default());
+            self.said.append(&mut self.world.said);
+        }
+    }
+
+    /// Прийти к остановке. Сани в пути — рядом.
+    fn come(&mut self, stop: Stop) {
+        let at = self.world.stop_place(stop).expect("остановка есть");
+        self.world.hero.teleport(at.offset(0., -3.));
+        if self.mission().chapter == Chapter::Cargo {
+            if let Some(sled) = self.mission_mut().party.first_mut() {
+                *sled = at;
+            }
+        }
+        self.live(STEP);
+    }
+
+    /// Нажать кнопку прибора. `true` — дело сделано.
+    fn push(&mut self, stop: Stop, button: usize) -> bool {
+        let mission = self.mission();
+        let command = Command::Operate {
+            stop,
+            button,
+            version: mission.version(stop),
+            stage: mission.stage,
+        };
+        let done = self.world.fulfil(command) == Outcome::Is(true);
+        self.said.append(&mut self.world.said);
+        done
+    }
+
+    /// Сделать дело на станции.
+    fn visit(&mut self, station: Station) {
+        let stop = Stop::Station(station);
+        self.come(stop);
+        let mission = self.mission();
+        let dial = mission.dial(stop).cloned().unwrap_or_default();
+        let way = solution(mission.device(stop), dial);
+        let (last, before) = way.split_last().unwrap();
+        for &button in before {
+            assert!(!self.push(stop, button), "{station:?}");
+        }
+        assert!(self.push(stop, *last), "{station:?}");
+        self.live(0.3);
+    }
+
+    /// Станции, где ещё есть дело. Выбранный ящик тоже открыт: его можно поменять.
+    fn open(&self) -> Vec<Station> {
+        let mission = self.mission();
+        let spots = mission.chapter.book().spots.iter();
+        let stations = spots.map(|spot| spot.station);
+        let waits = |&station: &Station| mission.is_open(station) && !mission.has(station);
+        stations.filter(waits).collect()
+    }
+
+    /// Пройти главу до конца. Лучи, дорогу домой и полёт сверяет verify_campaign, здесь они делаются сами.
+    fn pass(&mut self) {
+        while self.mission().is_running() {
+            let station = *self.open().first().expect("в главе есть что делать");
+            match station {
+                Station::Eaves | Station::Workshop | Station::Receive => {
+                    self.mission_mut().found.push(station);
+                }
+                Station::Forge => {
+                    let mirror = Stack::new(Item::MIRROR, 1);
+                    self.world.bag.add(&self.world.catalog, mirror);
+                }
+                Station::Home => {
+                    let home = self.mission().place(station).unwrap();
+                    self.mission_mut().party.fill(home);
+                }
+                station => self.visit(station),
+            }
+            self.live(0.3);
+        }
+    }
+
+    fn stars(&self) -> usize {
+        let marks = self.world.star_marks();
+        marks.into_iter().filter(|&mark| mark).count()
+    }
+}
+
+fn guest(nick: &str) -> Guest {
+    Guest {
+        uid: FRIEND,
+        player: PLAYER,
+        purse: Purse {
+            fish: Some(100),
+            ..Purse::default()
+        },
+        book: Lands::default(),
+        album: Lands::default(),
+        laurels: [2, 0, 0, 0, 0],
+        sower: Sower {
+            nick: nick.into(),
+            ..Sower::default()
+        },
+        look: None,
+    }
+}
+
+#[test]
+fn four_chapters_are_passed_station_by_station() {
+    for chapter in [
+        Chapter::Postcard,
+        Chapter::Radio,
+        Chapter::Cargo,
+        Chapter::Snow,
+    ] {
+        let mut flight = Flight::begin(chapter);
+        flight.pass();
+        let episodes = chapter.book().episodes;
+        assert_eq!(flight.mission().stage, episodes.len(), "{chapter:?}");
+        // Рассказчик открыл каждый этап и сказал, чем кончилось каждое дело.
+        for episode in episodes {
+            assert!(flight.said.iter().any(|line| line == episode.line));
+        }
+        assert_eq!(flight.stars(), 3, "{chapter:?}");
+        assert_eq!(flight.world.purse.fish, Some(15));
+        assert!(flight.world.tasks().is_empty());
+    }
+}
+
+#[test]
+fn stars_pay_once_and_only_for_the_better_result() {
+    // Прошлый результат — одна звезда. Котик один раз отдыхал, поэтому теперь их две.
+    let mut flight = Flight::begin(Chapter::Postcard);
+    flight.world.laurels[0] = 1;
+    flight.world.deaths = 1;
+    flight.pass();
+    assert_eq!(flight.world.star_marks(), [true, false, true]);
+    assert_eq!(
+        (flight.world.laurels[0], flight.world.purse.fish),
+        (2, Some(5))
+    );
+
+    // Долго шли и отдыхали: звезда одна, а рекорд остаётся прежним.
+    let mut flight = Flight::begin(Chapter::Postcard);
+    flight.world.laurels[0] = 3;
+    flight.world.deaths = 2;
+    flight.world.clock.seconds += flight.mission().par() + 1.;
+    flight.pass();
+    assert_eq!(flight.world.star_marks(), [true, false, false]);
+    assert_eq!(
+        (flight.world.laurels[0], flight.world.purse.fish),
+        (3, Some(0))
+    );
+}
+
+#[test]
+fn the_journal_brings_the_chapter_back_where_it_was_left() {
+    let mut flight = Flight::begin(Chapter::Cargo);
+    while flight.mission().stage < 2 {
+        let station = flight.open()[0];
+        flight.visit(station);
+    }
+    flight.world.deaths = 1;
+    flight.live(1.);
+    // На пульте уже что-то набрано, но дело ещё не сделано.
+    let station = flight.open()[0];
+    let stop = Stop::Station(station);
+    flight.come(stop);
+    let before = flight.mission().clone();
+    let bag = flight.world.bag.slots.clone();
+
+    let file = encode(&flight.world.save());
+    let world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    let mut flight = Flight::of(world);
+    let after = flight.mission();
+    assert_eq!(after.chapter, Chapter::Cargo);
+    assert_eq!((after.stage, &after.found), (before.stage, &before.found));
+    assert_eq!((after.cargo, after.braked), (before.cargo, before.braked));
+    assert_eq!(after.party.len(), 1);
+    assert_eq!(flight.world.bag.slots, bag);
+    assert!(flight
+        .said
+        .iter()
+        .any(|line| line.starts_with("Продолжаем")));
+    flight.pass();
+    assert_eq!(flight.world.star_marks(), [true, false, true]);
+}
+
+#[test]
+fn a_dial_answers_only_to_the_cat_who_sees_it() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    let stop = Stop::Station(Station::Table);
+    let button = 0;
+    let old = Command::Operate {
+        stop,
+        button,
+        version: 0,
+        stage: 0,
+    };
+    // Издалека не достать, а станция, чей черёд не пришёл, закрыта.
+    let camp = flight.world.stop_place(stop).unwrap();
+    flight.world.hero.teleport(camp.offset(200., -3.));
+    assert_eq!(flight.world.fulfil(old.clone()), Outcome::Is(false));
+    assert!(!flight.mission().is_open(Station::Puddle));
+    flight.come(stop);
+    assert_eq!(flight.world.fulfil(old.clone()), Outcome::Is(true));
+    assert!(flight.mission().has(Station::Table));
+    assert_eq!(flight.world.fulfil(old), Outcome::Is(false));
+
+    // Пока команда шла, друг успел нажать первым.
+    flight.visit(Station::Shutter);
+    let stop = Stop::Station(Station::Puddle);
+    flight.come(stop);
+    let late = Command::Operate {
+        stop,
+        button,
+        version: flight.mission().version(stop),
+        stage: 0,
+    };
+    assert!(!flight.push(stop, 1));
+    let dial = flight.mission().dial(stop).cloned();
+    assert_eq!(flight.world.fulfil(late), Outcome::Is(false));
+    assert_eq!(flight.mission().dial(stop), dial.as_ref());
+}
+
+#[test]
+fn the_key_opens_the_station_and_the_card_leads_to_it() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    let stop = Stop::Station(Station::Table);
+    let card = flight.world.now(false).expect("глава ведёт");
+    assert_eq!(card.text, "Поговори с Бабушкой Мурлыкой");
+    assert_eq!(card.at, flight.world.stop_place(stop));
+    flight.come(stop);
+    let (x, y) = cell_of(flight.world.stop_place(stop).unwrap());
+    let target = flight
+        .world
+        .target(Cell { x, y })
+        .expect("у станции есть дело");
+    assert_eq!(target.deed, Deed::Operate(stop));
+    flight.world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    assert_eq!(flight.world.reply, Some(Reply::Station(stop)));
+
+    // Подсказка идёт за делами, а в конце зовёт дальше.
+    flight.visit(Station::Table);
+    let card = flight.world.now(false).unwrap();
+    assert_eq!(card.text, "Закрой ставню кузницы");
+    flight.pass();
+    let card = flight.world.now(false).unwrap();
+    assert_eq!(card.text, "Дальше — глава 2");
+}
+
+#[test]
+fn villagers_wait_at_their_stations_and_the_scout_is_away() {
+    let flight = Flight::begin(Chapter::Postcard);
+    let table = flight.mission().place(Station::Table).unwrap();
+    let elder = &flight.world.villagers[ELDER];
+    assert!(
+        elder.body.at.distance_to(table) < 16.,
+        "{:?}",
+        elder.body.at
+    );
+    assert!(!elder.is_gone);
+    assert!(flight.world.villagers[SCOUT].is_gone);
+    // В обычной игре Уголёк дома.
+    let world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    assert!(!world.villagers[SCOUT].is_gone);
+    assert!(!world.is_story());
+}
+
+#[test]
+fn the_sun_waits_and_nothing_else_calls() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    let morning = flight.world.clock.time;
+    flight.live(20.);
+    assert!((flight.world.clock.time - morning).abs() < 0.01);
+    assert!(!flight.world.has_gifts());
+    assert_eq!(flight.world.away_promise(), "");
+}
+
+#[test]
+fn a_wall_and_a_shade_teach_to_defend_the_rocket() {
+    let mut flight = Flight::begin(Chapter::Launch);
+    while flight.mission().stage == 0 {
+        let station = flight.open()[0];
+        flight.visit(station);
+    }
+    assert!(!flight.mission().has(Station::Defend));
+    let rocket = flight.world.voyage.rocket.as_ref().unwrap().cell;
+    // Стена у котолёта — и защита готова.
+    let Cell { x, y } = rocket;
+    let free = |x: &i32| flight.world.space().tile(*x, y - 2) == Tile::AIR;
+    let column = (x - 12..x - 4).find(free).unwrap();
+    flight.world.set_tile(column, y - 2, Tile::STEEL_WALL.0);
+    flight.live(0.3);
+    assert!(flight.mission().has(Station::Defend));
+
+    // Пробную тень зовут сами. Она приходит, о ней предупреждают, и за полминуты она уходит.
+    flight.visit(Station::Trial);
+    assert_eq!(flight.world.phantoms.len(), 1);
+    let warning = flight.mission().warning.as_ref().expect("плашка");
+    assert!(warning.is_shown());
+    assert!(!flight.mission().has(Station::Trial));
+    flight.world.hero.position = flight.world.spawn.offset(0., -400.);
+    flight.world.phantoms.clear();
+    flight.live(0.3);
+    assert!(flight.mission().has(Station::Trial));
+    assert!(flight
+        .said
+        .iter()
+        .any(|line| line.contains("Защита держит")));
+}
+
+#[test]
+fn a_friend_works_at_another_station_and_gets_own_stars() {
+    let mut flight = Flight::begin(Chapter::Postcard);
+    flight.world.uid = 1;
+    assert_eq!(flight.world.join(guest("Пушок")), 1);
+    let as_friend = |flight: &mut Flight, act: &dyn Fn(&mut Flight)| {
+        flight.world.pass_turn(1);
+        act(flight);
+        flight.world.share_turn();
+    };
+    let lamps = |flight: &mut Flight| {
+        assert_eq!(flight.world.bag.count_of(Item::LAMP), 3);
+        assert_eq!(flight.world.bag.count_of(Item::STONE), 16);
+    };
+    lamps(&mut flight);
+    as_friend(&mut flight, &lamps);
+
+    // Хозяин у стола, друг у ставни: глава одна на двоих.
+    let press = |flight: &mut Flight, station: Station| {
+        let stop = Stop::Station(station);
+        let at = flight.world.stop_place(stop).unwrap();
+        flight.world.hero.teleport(at.offset(0., -3.));
+        let device = flight.mission().device(stop);
+        let way = solution(device, Dial::default());
+        assert!(way.into_iter().any(|button| flight.push(stop, button)));
+    };
+    press(&mut flight, Station::Table);
+    as_friend(&mut flight, &|flight| press(flight, Station::Shutter));
+    assert!(flight.mission().has(Station::Table) && flight.mission().has(Station::Shutter));
+
+    // Друг один раз отдыхал. Две звезды у него уже были, поэтому рыбок не прибавилось.
+    as_friend(&mut flight, &|flight| flight.world.deaths = 1);
+    flight.pass();
+    assert_eq!(
+        (flight.world.laurels[0], flight.world.purse.fish),
+        (3, Some(15))
+    );
+    as_friend(&mut flight, &|flight| {
+        assert_eq!(flight.stars(), 2);
+        let paid = (flight.world.laurels[0], flight.world.purse.fish);
+        assert_eq!(paid, (2, Some(100)));
+    });
+}
+
+#[test]
+fn the_profile_opens_chapters_one_by_one() {
+    let read = |text: &str| Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap());
+    let mut profile = read("");
+    assert_eq!(profile.next_chapter(), Some(Chapter::Postcard));
+    assert_eq!((profile.laurels(), profile.cargo), ([0; 5], Cargo::Bridge));
+    profile.pass(Chapter::Postcard, 2);
+    profile.pass(Chapter::Postcard, 1);
+    assert_eq!(profile.laurels(), [2, 0, 0, 0, 0]);
+    assert_eq!(profile.next_chapter(), Some(Chapter::Radio));
+    assert!(!Chapter::Cargo.is_open(&profile.campaign_done));
+
+    // В игре на Godot прошли больше и лучше. Сложенные вместе, результаты только растут.
+    let other = read(
+        "[campaign]\ndone=PackedStringArray(\"postcard\", \"post_radio\")\nstars={\"postcard\": 3, \
+         \"post_radio\": 1}\n[post_route]\ncargo=\"light\"\n",
+    );
+    assert_eq!(other.cargo, Cargo::Light);
+    profile.add_chapters(&other);
+    assert_eq!(profile.laurels(), [3, 1, 0, 0, 0]);
+    assert_eq!(profile.campaign_done, ["postcard", "post_radio"]);
+    assert_eq!(profile.next_chapter(), Some(Chapter::Cargo));
+    for chapter in Chapter::ALL {
+        profile.pass(chapter, 0);
+    }
+    assert_eq!(profile.next_chapter(), None);
+    assert!(profile.has_passed(Chapter::Snow));
+}

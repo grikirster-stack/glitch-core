@@ -840,8 +840,8 @@ impl GameWorld {
             let at = self.stop_place(*stop);
             at.is_some_and(|at| here.distance_to(at) < REACH)
         };
-        let load = Some(Stop::Crate).filter(|_| self.can_swap_crate());
-        let sled = Some(Stop::Sled).filter(|_| mission.has_sled());
+        let load = self.can_swap_crate().then_some(Stop::Crate);
+        let sled = mission.has_sled().then_some(Stop::Sled);
         let other = || load.filter(is_near).or(sled.filter(is_near));
         nearest.1.or_else(other)
     }

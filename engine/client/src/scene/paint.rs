@@ -879,7 +879,7 @@ impl Scene {
         );
         if editor.is_some() {
             self.draw_editor(canvas);
-        } else {
+        } else if !self.has_finale() {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }

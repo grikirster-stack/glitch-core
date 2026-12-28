@@ -178,8 +178,17 @@ impl GameWorld {
     fn story_card(&self) -> Option<Card> {
         let mission = self.mission.as_ref()?;
         if !mission.is_running() {
-            let card = Card::new("Дальше — свободная игра в меню", Item::RAINBOW_CORE, None);
-            return Some(card.titled("Все главы пройдены!"));
+            let (words, title) = match mission.chapter.next() {
+                Some(next) => (
+                    format!("Дальше — глава {}", next.number()),
+                    "Глава пройдена!",
+                ),
+                None => {
+                    let words = "Дальше — свободная игра в меню".into();
+                    (words, "Все главы пройдены!")
+                }
+            };
+            return Some(Card::new(&words, Item::RAINBOW_CORE, None).titled(title));
         }
         let tasks = self.tasks();
         let task = tasks
