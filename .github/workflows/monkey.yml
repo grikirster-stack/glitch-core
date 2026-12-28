@@ -1,0 +1,64 @@
+name: Обезьянка
+
+# Игра на Rust под случайными нажатиями: котики в мире, игрок у экрана и двое по сети (engine/README.md, «Обезьянка»).
+# Короткий прогон идёт на каждый PR вместе с остальными тестами, а здесь — долгий, каждую ночь на новых сидах.
+# Упало — в логе сид и последние дела. Повторить у себя: MONKEY_SEED=<сид> MONKEY_STEPS=<шагов> и та же команда.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "С какого прогона начать (пусто — номер дня)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 2 * * *"
+  pull_request:
+    paths:
+      - ".github/workflows/monkey.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monkey-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  monkey:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Котики в мире
+            steps: 20000
+            runs: 8
+            test: --test monkey
+          - name: Игрок у экрана
+            steps: 20000
+            runs: 8
+            test: --package mur-episode --test monkey
+          - name: Двое по сети
+            steps: 12000
+            runs: 12
+            test: --package mur-episode --lib two_monkeys
+    defaults:
+      run:
+        working-directory: engine
+    env:
+      # Быстро, но с проверками отладки: переполнение — тоже ошибка.
+      CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+      MONKEY_STEPS: ${{ matrix.steps }}
+      MONKEY_RUNS: ${{ matrix.runs }}
+      ASKED: ${{ inputs.from }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сиды этой ночи
+        run: |
+          from="${ASKED//[^0-9]/}"
+          echo "MONKEY_FROM=${from:-$(( $(date -u +%s) / 86400 * 100 ))}" | tee -a "$GITHUB_ENV"
+      - run: cargo test --release --locked --offline ${{ matrix.test }} -- --nocapture

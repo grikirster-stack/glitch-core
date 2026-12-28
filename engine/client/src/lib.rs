@@ -8,6 +8,7 @@ mod gamepad;
 mod keys;
 mod meter;
 mod pad;
+mod reload;
 mod render;
 mod scene;
 mod screen;
@@ -192,6 +193,7 @@ pub struct App {
     file: PathBuf,
     /// С чем сравнивать файл под замком перед следующей записью.
     version: Option<worlds::MapFile>,
+    reload: reload::Key,
     /// Для нового мира и копии из Godot пока лишь выбрали свободное имя.
     first_write: bool,
     /// Докуда дошла открытая глава, когда её записали последний раз.
@@ -293,6 +295,7 @@ impl App {
             scene: None,
             file: PathBuf::new(),
             version: None,
+            reload: Default::default(),
             first_write: false,
             flight: None,
             pending_pass: false,
@@ -394,6 +397,7 @@ impl App {
     /// «Назад» телефона: закрыть окно, в мире — поставить паузу, из атласа — к игре. `false` —
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
+        self.reload.cancel();
         if self.in_menu() {
             return self.menu_back();
         }
@@ -500,6 +504,7 @@ impl App {
     }
 
     fn suspend(&mut self, changed_window: bool) -> io::Result<()> {
+        self.reload = Default::default();
         self.keys.fill(false);
         self.touches.clear();
         self.controller = Controller::default();
@@ -609,6 +614,7 @@ impl App {
                 self.purse_ahead = false;
                 self.file = file.path().to_owned();
                 self.version = Some(file);
+                self.reload.cancel();
                 self.first_write = false;
                 scene.editor_saved();
                 if wallet.is_ok() {
@@ -683,6 +689,7 @@ impl App {
     /// Приход и траты на любой из двух счетов записываются сразу.
     fn keep_purse(&mut self) {
         let Some(scene) = &mut self.scene else { return };
+        let owner = !scene.is_visiting();
         let local = scene.map_start.is_none() && !scene.is_shared();
         let purse = &mut scene.map_to_save().purse;
         let balance = (purse.fish, purse.skill_fish());
@@ -700,7 +707,9 @@ impl App {
             self.wallet.save_scene(&self.worlds, &self.profile, purse)
         })();
         self.purse_pending = written.is_err();
-        self.purse_ahead |= written.is_ok() && local && self.version.is_some();
+        // Из пробы и после закрытия мира для друзей хозяин снова может
+        // загрузить файл. Покупки на карте не должны отстать от кошелька.
+        self.purse_ahead |= written.is_ok() && owner && self.version.is_some();
         self.fish = (purse.fish, purse.skill_fish());
         if self.purse_pending {
             scene.say("Кошелёк не записался");
@@ -783,6 +792,7 @@ impl App {
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
     fn change_screen(&mut self) {
+        self.reload.cancel();
         self.history = None;
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
@@ -872,7 +882,11 @@ impl App {
         true
     }
 
-    fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
+    fn start_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>) {
+        self.start_local(world, cell, true);
+    }
+
+    fn start_local(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>, overview: bool) {
         world.unix = worlds::unix_now();
         world.sower = worlds::sower(&self.profile);
         world.set_rental_rules(
@@ -885,7 +899,7 @@ impl App {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(self.wallet.open(&self.worlds, &self.profile), run);
-        self.show_world(world, cell);
+        self.show_world(world, cell, overview);
     }
 
     /// С чем котик приходит в чужой мир.
@@ -920,7 +934,7 @@ impl App {
         }
         let seat = world.seat_of(visit.uid()).unwrap_or(0);
         world.pass_turn(seat);
-        self.show_world(world, None);
+        self.show_world(world, None, true);
         if let Some(scene) = &mut self.scene {
             scene.join(visit);
             match scene.world().mission.as_ref().map(Mission::greeting) {
@@ -944,7 +958,7 @@ impl App {
         }
     }
 
-    fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>) {
+    fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>, overview: bool) {
         self.leaving = false;
         self.flight = flights::mark(&world);
         self.pending_pass = false;
@@ -966,7 +980,7 @@ impl App {
         scene.obey(&self.profile);
         // Как MapEditor._sync, открываем мастерскую в обзоре. Уже оттуда
         // можно идти котиком или начать пробу у сохранённого флажка.
-        if scene.world().is_workshop() {
+        if overview && scene.world().is_workshop() {
             scene.toggle_editor();
             scene.editor_saved();
         }
@@ -1522,6 +1536,9 @@ impl App {
         if std::mem::replace(held, down) != down && down && !self.drive_window(action) {
             self.trigger(action);
         }
+        if self.scene.as_deref().is_some_and(Scene::has_window) {
+            self.reload.cancel();
+        }
     }
 
     /// Окно без мыши: стрелки ведут рамку, Enter нажимает, с Shift — перекладывает стопку.
@@ -1915,6 +1932,14 @@ impl App {
         if matches!(touch, Some(Touch::Blocked | Touch::Hold)) {
             return;
         }
+        if touch.is_none()
+            && self
+                .reload
+                .dismiss(self.frame.size.0 / 2, self.editing(), at)
+        {
+            self.touches.insert(id, Touch::Blocked);
+            return;
+        }
         if touch == Some(Touch::Editor) {
             if let Some(scene) = &mut self.scene {
                 scene.drag_editor(id, at);
@@ -2222,6 +2247,9 @@ impl App {
             }
             scene.settle();
             self.finish_show(&mut scene);
+            if busy || scene.has_window() {
+                self.reload.cancel();
+            }
             if scene.has_window() && !busy {
                 // Кнопку мыши держали ещё в мире: окну она не щелчок.
                 for touch in self.touches.values_mut() {
@@ -2295,6 +2323,10 @@ impl App {
         if let Some(scene) = &self.scene {
             let start = Instant::now();
             scene.draw(&mut canvas);
+            if !scene.has_window() {
+                self.reload
+                    .draw(&mut canvas, self.frame.size.0 / 2, scene.editing(), start);
+            }
             let mut meter = self.meter.borrow_mut();
             meter.drawn(start.elapsed());
             if meter.shown {
