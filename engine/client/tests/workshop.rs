@@ -503,6 +503,10 @@ fn reset_slot(case: &str, number: usize) -> (PathBuf, PathBuf, GameWorld) {
 fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
     let (dir, file, world) = reset_slot("keys", 1);
     let worlds = dir.join("worlds");
+    let relative = Path::new("history").join(file.file_name().unwrap());
+    let history = worlds.join(&relative);
+    fs::create_dir_all(&history).unwrap();
+    fs::write(history.join("d5.mgw"), b"day 5").unwrap();
     let original = fs::read(&file).unwrap();
     let map = worlds.join("s_Моя_карта.mgw");
     let mut game = world.play_map(PLAYER).unwrap();
@@ -528,8 +532,10 @@ fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
     press(&mut app, Action::Take);
     assert!(!file.exists());
     assert!(fs::read_dir(&worlds).unwrap().any(|entry| {
-        let backup = entry.unwrap().path().join(file.file_name().unwrap());
+        let folder = entry.unwrap().path();
+        let backup = folder.join(file.file_name().unwrap());
         fs::read(backup).is_ok_and(|data| data == original)
+            && fs::read(folder.join(&relative).join("d5.mgw")).is_ok_and(|data| data == b"day 5")
     }));
     enter_seed(&mut app, "9876");
     press(&mut app, Action::Enter);
@@ -539,6 +545,85 @@ fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
         9876
     );
     assert!(fs::read(map).unwrap() == bytes);
+    assert!(
+        !history.exists(),
+        "у нового слота нет истории прежнего мира"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn visiting_the_editor_keeps_a_copy_but_a_trial_does_not() {
+    let (dir, file, _) = reset_slot("enter-history", 1);
+    let history = dir.join("worlds/history").join(file.file_name().unwrap());
+    let mut trial = App::open(&dir).unwrap();
+    press(&mut trial, Action::Atlas);
+    press(&mut trial, Action::WorkshopClock);
+    press(&mut trial, Action::Place);
+    assert!(!trial.editing() && !history.exists());
+    drop(trial);
+    let before = fs::read(&file).unwrap();
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Enter);
+    assert!(app.editing());
+    assert!(fs::read(history.join("e1.mgw")).unwrap() == before);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn old_editor_cannot_replace_the_new_workshop_after_reset() {
+    let (dir, file, _) = reset_slot("two-windows", 1);
+    let mut old = App::open(&dir).unwrap();
+    press(&mut old, Action::Atlas);
+    press(&mut old, Action::WorkshopClock);
+    press(&mut old, Action::Enter);
+    assert!(old.editing());
+    press(&mut old, Action::WorkshopClock);
+    old.pause().unwrap();
+    let before = fs::read(&file).unwrap();
+
+    let mut new = App::open(&dir).unwrap();
+    press(&mut new, Action::Atlas);
+    press(&mut new, Action::WorkshopClock);
+    press(&mut new, Action::Take);
+    press(&mut new, Action::Take);
+    assert!(!file.exists());
+    enter_seed(&mut new, "9876");
+    press(&mut new, Action::Enter);
+    assert!(new.editing());
+    let after = fs::read(&file).unwrap();
+    assert_eq!(decode(&after).unwrap().summary().seed, 9876);
+
+    press(&mut old, Action::WorkshopClock);
+    press(&mut old, Action::Save);
+    assert!(old.pause().is_err());
+    assert!(fs::read(&file).unwrap() == after);
+    assert!(!dir
+        .join("worlds/history")
+        .join(file.file_name().unwrap())
+        .exists());
+    assert!(fs::read_dir(dir.join("worlds")).unwrap().any(|entry| {
+        let path = entry.unwrap().path().join(file.file_name().unwrap());
+        fs::read(path).is_ok_and(|bytes| bytes == before)
+    }));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn invalid_history_path_keeps_the_workshop_in_place() {
+    let (dir, file, _) = reset_slot("blocked-history", 1);
+    let before = fs::read(&file).unwrap();
+    let history = dir.join("worlds/history");
+    fs::write(&history, b"other").unwrap();
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Take);
+    press(&mut app, Action::Take);
+    assert!(fs::read(file).unwrap() == before);
+    assert_eq!(fs::read(history).unwrap(), b"other");
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -598,6 +683,12 @@ fn reset_by_touch_does_not_accept_a_replacement_between_taps() {
     tap(&mut app, 47, 40);
     app.pointer(0, 520, 186, true);
     app.pointer(0, 520, 186, true);
+    press(&mut app, Action::Take);
+    app.gamepad(Gamepad {
+        buttons: Button::Back.bit(),
+        ..Gamepad::default()
+    });
+    app.gamepad(Gamepad::default());
     app.pointer(1, 520, 186, true);
     app.pointer(0, 520, 186, false);
     app.pointer(1, 520, 186, true);

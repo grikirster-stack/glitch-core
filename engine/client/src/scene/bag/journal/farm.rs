@@ -7,6 +7,7 @@ use crate::{
     render::{blend, Canvas},
     scene::{bag::Area, Scene},
     text::{self, wrap},
+    title,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -30,10 +31,6 @@ const FINE: u32 = 0xbddbc7;
 const COUNT: u32 = 0xc7bd99;
 /// Строка-кнопка.
 const DEAL: u32 = 0x61bda8;
-/// Чужой двор в полоске ярмарки, её бумага и пустая часть счёта.
-const RIVAL: u32 = 0x91abc7;
-const STRIP: u32 = 0x212936;
-const EMPTY: u32 = 0x475261;
 /// Столько мест видно в полоске.
 const SEATS: usize = 3;
 /// Слова строки начинаются с этой буквы: левее стоят значок состояния и вещь.
@@ -457,11 +454,9 @@ impl Scene {
     /// Место, имя и счёт двора, под ними полоска: какая это доля самого большого счёта.
     fn draw_rank(&self, canvas: &mut Canvas, Area(x, y, wide, tall): Area, rank: &Rank) {
         let big = self.shelves().big;
-        let ink = if rank.is_own { GOLD } else { RIVAL };
-        canvas.rect(x, y, wide, tall, STRIP);
-        if rank.is_own {
-            canvas.border(x, y, wide, tall, blend(STRIP, ink, 150));
-        }
+        let ink = if rank.is_own { GOLD } else { title::LIGHT };
+        let edge = if rank.is_own { GOLD } else { title::BORDER };
+        title::panel(canvas, (x, y, wide, tall), edge, title::INK);
         let letter = text::width(" ", big);
         let badge = letter + 4 * big;
         let place = match rank.place {
@@ -483,7 +478,7 @@ impl Scene {
         let name = text::cut(&rank.name, letters.max(1) as usize);
         canvas.label(left, y + 3, big, &name, ink);
         let bar = y + 3 + 9 * big;
-        canvas.rect(left, bar, right - left, 2 * big, EMPTY);
+        canvas.rect(left, bar, right - left, 2 * big, title::BORDER);
         let share = rank.score.clamp(0, MAX_POINTS) * (right - left) / MAX_POINTS;
         canvas.rect(left, bar, share, 2 * big, ink);
     }

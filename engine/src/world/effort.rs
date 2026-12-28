@@ -3,10 +3,12 @@
 
 use super::GameWorld;
 use crate::{
+    body::center,
     catalog::{balance::PLAY_CYCLE, Place},
     hero::Keys,
     paws::Event,
     state::State,
+    worldgen::Cell,
 };
 use core::mem::replace;
 
@@ -40,6 +42,11 @@ impl GameWorld {
         self.effort.at = Some(self.clock.seconds);
     }
 
+    /// Лапка тянется к вещи в этой клетке.
+    pub(super) fn reach_for(&mut self, Cell { x, y }: Cell) {
+        self.hero.feats.reached = Some(center((x, y)) - self.hero.position);
+    }
+
     /// Он повернул и пошёл в другую сторону.
     pub(super) fn note_way(&mut self, keys: Keys) {
         let way = i32::from(keys.right) - i32::from(keys.left);
@@ -51,10 +58,11 @@ impl GameWorld {
     /// Лапы выкопали клетку или поставили блок либо фон.
     pub(super) fn note_paws(&mut self) {
         let mut works = false;
+        let mut placed = None;
         for event in &self.paws.events {
             match *event {
                 Event::Broken { .. } => works = true,
-                Event::Used { item, .. }
+                Event::Used { cell, item }
                     if matches!(
                         self.catalog.item(item).place,
                         Place::Tile(_) | Place::Sheath(_)
@@ -62,12 +70,16 @@ impl GameWorld {
                 {
                     self.recap.placed += 1;
                     works = true;
+                    placed = Some(cell);
                 }
                 _ => {}
             }
         }
         if works {
             self.note_effort();
+        }
+        if let Some((x, y)) = placed {
+            self.reach_for(Cell { x, y });
         }
     }
 

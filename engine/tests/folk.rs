@@ -65,8 +65,10 @@ fn a_villager_takes_what_he_asked_for_and_pays() {
     hand(&mut world, Item::STONE, 12);
     let (words, _) = talk(&mut world, ELDER).unwrap();
     assert_eq!(words, "Спасибо! Принеси ещё: Камень × 8 (из 20)");
+    assert!(!world.hero.feats.cheered);
     hand(&mut world, Item::STONE, 30);
     let (words, news) = talk(&mut world, ELDER).unwrap();
+    assert!(world.hero.feats.cheered, "поручение сдано — ура!");
     assert!(words.contains("Фонарь × 4. Новое задание — Принеси: Вишня × 10"));
     assert!(news.welcomed && news.gift.is_none());
     let left = [Item::STONE, Item::LAMP].map(|item| world.bag.count_of(item));

@@ -334,6 +334,11 @@ impl Console {
         from.lerp(to, share).rounded()
     }
 
+    /// Сколько секунд котик стоит после ленты или отказа.
+    pub fn stood(&self) -> f64 {
+        self.stood
+    }
+
     /// Пульт в числах: по ним его сверяют с игрой.
     pub fn numbers(&self) -> Vec<f64> {
         let place = |cell: Option<usize>| cell.map_or(-1.0, |cell| cell as f64);

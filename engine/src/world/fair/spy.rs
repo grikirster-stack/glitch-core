@@ -230,6 +230,7 @@ impl GameWorld {
         self.fair.yard_mut(id).night.spy_day = day;
         if way.is_some() {
             self.tell_yard(id, words::spy_comes(rival));
+            self.as_heister(owner, |world| world.hero.feats.startled = true);
         }
     }
 

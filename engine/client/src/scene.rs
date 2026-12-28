@@ -775,6 +775,17 @@ impl Scene {
         }
     }
 
+    /// У перелёта, сетевой игры и пробуждения после гибели нет местной копии рассвета.
+    pub(crate) fn history_day(&self) -> Option<i64> {
+        let world = self.world();
+        (world.clock.day > self.day.1
+            && world.land.seed == self.day.0
+            && !world.is_story()
+            && !self.is_shared()
+            && !world.hero.is_dead())
+        .then_some(world.clock.day)
+    }
+
     /// У игры давно никого: то, что показывают один раз, подождёт.
     pub fn tell_idle(&mut self, is_idle: bool) {
         self.world.is_idle = is_idle;

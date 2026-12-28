@@ -1,11 +1,15 @@
 //! Короткие реакции котика на то, что случилось: шёрстка дыбом от импульса, звёздочки от удара,
 //! капли после купания, ноты у пианино и сердечко за рыбку. А когда ничего не случилось, он моргает
-//! (scripts/core/cat_reactions.gd, cat_static.gd и cat_mood.gd). Отсчёт идёт на экране: на правила
-//! игры он не влияет, и в сохранении его нет.
+//! (scripts/core/cat_reactions.gd, cat_static.gd и cat_mood.gd). Отсчёт идёт на экране: на правила игры
+//! он не влияет, и в сохранении его нет.
+//!
+//! Остальное придумано уже здесь, по шортсам «Робототехника с котиками»: к вещи, которую котик трогает,
+//! тянется лапка, от удачи он подскакивает и машет обеими, а испугался — хватается за щёки. И значки над
+//! головой не гаснут ночью.
 
 use crate::{
     canvas::{Canvas, Rect},
-    cat::{self, Look, Pose, EYE, HURT, OUTLINE, PINK},
+    cat::{self, Gesture, Look, Pose, EYE, HURT, OUTLINE, PINK},
     catalog::Rgba,
     hero::Hero,
     math::{cos, floor, round, sin, Vec2},
@@ -18,24 +22,37 @@ const DIZZY: f64 = 0.84;
 const WET: f64 = 1.30;
 const MUSIC: f64 = 0.93;
 const JOY: f64 = 1.05;
+const REACH: f64 = 0.26;
+const CHEER: f64 = 1.08;
+const GASP: f64 = 0.72;
+/// Один подскок от радости и вздрог от испуга.
+const BOUNCE: f64 = 0.36;
+const START: f64 = 0.2;
+/// Лапка вытягивается и прячется за столько секунд. Короче её не видно, а дальше она не достаёт.
+const STRETCH: f64 = 0.06;
+const TUCK: f64 = 0.08;
+const ARM: (f64, f64) = (6., 10.);
 /// Кто пробыл в воде меньше, выходит сухим.
 const SOAKS: f64 = 0.15;
 /// Без повода котик моргает раз в столько секунд, и вот на сколько.
 const BLINKS: f64 = 3.4;
 const BLINK: f64 = 0.11;
 
-const GOLD: Rgba = Rgba::opaque(0xFFE45C);
+pub(crate) const GOLD: Rgba = Rgba::opaque(0xFFE45C);
 const ICE: Rgba = Rgba::opaque(0x87DFFF);
 const LOVE: Rgba = Rgba::opaque(0xFF8597);
 const SPECK: Rgba = Rgba::opaque(0xFFE7A0);
 const DROP: Rgba = Rgba::opaque(0x5099D2);
 const DROP_HI: Rgba = Rgba::opaque(0xC8F0FF);
+const ALARM: Rgba = Rgba::opaque(0xFF7A5C);
 
-const STAR: [&str; 5] = ["...#...", "..###..", "#######", ".#####.", ".##.##."];
+pub(crate) const STAR: [&str; 5] = ["...#...", "..###..", "#######", ".#####.", ".##.##."];
 const NOTE: [&str; 6] = ["..###", "..#.#", "..#..", ".##..", "###..", ".#..."];
 const HEART: [&str; 6] = [
     ".##.##.", "#######", "#######", ".#####.", "..###..", "...#...",
 ];
+const SPARK: [&str; 3] = [".#.", "###", ".#."];
+const BANG: [&str; 7] = ["##", "##", "##", "##", "..", "##", "##"];
 
 /// Корень прядки и куда она торчит, лицом вправо. Первые [`CHEEKS`] растут от верха головы,
 /// остальные от верха тела. Макушка свободна для ушек и шапок.
@@ -73,6 +90,12 @@ pub struct Reactions {
     music: f64,
     joy: f64,
     bath: f64,
+    paw: f64,
+    cheer: f64,
+    fright: f64,
+    /// Где от середины тела то, к чему тянется лапка.
+    way: Vec2,
+    stands: bool,
 }
 
 impl Reactions {
@@ -96,12 +119,28 @@ impl Reactions {
         if feats.fished {
             (self.music, self.joy) = (0., JOY);
         }
+        if let Some(way) = feats.reached {
+            // Лапка, которая уже вытянута, вытянутой и остаётся: стену ставят блок за блоком.
+            let is_out = self.paw > 0.;
+            self.paw = if is_out { REACH - STRETCH } else { REACH };
+            self.way = way;
+        }
+        if feats.cheered {
+            self.cheer = CHEER;
+        }
+        if feats.startled {
+            self.fright = GASP;
+        }
+        self.stands = hero.on_ground;
         for left in [
             &mut self.charge,
             &mut self.stars,
             &mut self.music,
             &mut self.joy,
             &mut self.wet,
+            &mut self.paw,
+            &mut self.cheer,
+            &mut self.fright,
         ] {
             *left = (*left - dt).max(0.);
         }
@@ -119,8 +158,12 @@ impl Reactions {
     fn face(&self) -> Option<Face> {
         Some(if self.stars > 0. {
             Face::Squint
-        } else if self.charge > 0.28 {
+        } else if self.charge > 0.28 || self.fright > 0. {
             Face::Wow
+        } else if self.cheer > 0.35 {
+            Face::Shine
+        } else if self.cheer > 0. {
+            Face::Happy
         } else if self.music > 0.54 {
             Face::Sing
         } else if self.music > 0. {
@@ -134,6 +177,64 @@ impl Reactions {
         } else {
             return None;
         })
+    }
+
+    /// Подскок от радости, от нуля до единицы.
+    fn bounce(&self) -> f64 {
+        sin(PI * (CHEER - self.cheer) / BOUNCE).abs()
+    }
+
+    /// Вздрог от испуга, от нуля до единицы.
+    fn jolt(&self) -> f64 {
+        sin(PI * ((GASP - self.fright) / START).min(1.))
+    }
+
+    /// На сколько точек он сейчас подскочил. В воздухе и в воде не от чего оттолкнуться.
+    pub(crate) fn hop(&self) -> f64 {
+        let height = if !self.stands {
+            0.
+        } else if self.fright > 0. {
+            4. * self.jolt()
+        } else if self.cheer > 0. {
+            3. * self.bounce()
+        } else {
+            0.
+        };
+        round(height).into()
+    }
+
+    /// Чем заняты лапки в этой позе.
+    pub(crate) fn gesture(&self, pose: &Pose) -> Gesture {
+        if self.fright > 0. {
+            Gesture::Gasp
+        } else if self.cheer > 0. {
+            Gesture::Cheer(if self.bounce() > 0.5 { 1. } else { 0. })
+        } else if self.paw > 0. {
+            self.reach(pose)
+        } else {
+            Gesture::None
+        }
+    }
+
+    fn reach(&self, pose: &Pose) -> Gesture {
+        let (_, body) = cat::tops(pose);
+        let thing = Vec2::new(self.way.x() * f64::from(pose.facing), self.way.y());
+        let is_behind = thing.x() < -6.;
+        let shoulder = if is_behind { -5. } else { 4. };
+        let from = Vec2::new(shoulder, f64::from(body) + 2.);
+        let mut aim = thing - from;
+        // Круто вверх лапка закрыла бы мордочку.
+        let least = (aim.y() * -1.2).max(1.);
+        let across = if is_behind {
+            aim.x().min(-least)
+        } else {
+            aim.x().max(least)
+        };
+        aim = Vec2::new(across, aim.y());
+        let grown = ((REACH - self.paw) / STRETCH).min(self.paw / TUCK);
+        let long = aim.length().clamp(ARM.0, ARM.1) * grown.clamp(0., 1.);
+        let to = (from + aim.normalized() * long).rounded();
+        Gesture::Reach { from, to }
     }
 
     /// Насколько шёрстка дыбом, от нуля до единицы.
@@ -171,8 +272,8 @@ impl Reactions {
         }
     }
 
-    /// Мордочка, капли, искры и значки поверх котика. `hurt` — его краснота после ушиба, `masked` —
-    /// он в респираторе, и видны одни глаза.
+    /// Мордочка, капли и искры поверх котика. `hurt` — его краснота после ушиба, `masked` — он в
+    /// респираторе, и видны одни глаза.
     pub(crate) fn draw_front(
         &self,
         canvas: &mut Canvas,
@@ -187,13 +288,16 @@ impl Reactions {
             let fur = look.fur().lerp(HURT, hurt * 0.6);
             draw_face(canvas, face, pose, fur, masked);
         }
-        let side = f64::from(pose.facing);
         if self.wet > 0. {
-            draw_drops(canvas, side, WET - self.wet);
+            draw_drops(canvas, f64::from(pose.facing), WET - self.wet);
         }
         if self.charge > 0. {
             self.draw_crackle(canvas, pose);
         }
+    }
+
+    /// Значки вокруг котика, поверх всего. Лазутчик крадётся в темноте, поэтому «!» светится.
+    pub(crate) fn draw_signs(&self, canvas: &mut Canvas, side: f64) {
         if self.stars > 0. {
             let age = DIZZY - self.stars;
             for i in 0..3 {
@@ -201,6 +305,11 @@ impl Reactions {
                 let at = Vec2::new(cos(turn) * 10., -26. + sin(turn) * 3.);
                 draw_sign(canvas, &STAR, at, GOLD, self.stars * 5.);
             }
+        } else if self.fright > 0. {
+            let at = Vec2::new(0., -27. - 2. * self.jolt());
+            draw_sign(canvas, &BANG, at, ALARM, self.fright * 6.);
+        } else if self.cheer > 0. {
+            self.draw_sparks(canvas);
         } else if self.music > 0. {
             for (i, color) in [GOLD, ICE].into_iter().enumerate() {
                 let share = (MUSIC - self.music - i as f64 * 0.22) / 0.71;
@@ -214,6 +323,21 @@ impl Reactions {
             let share = 1. - self.joy / JOY;
             let y = -22. - 11. * share - 3. * sin(PI * share);
             draw_sign(canvas, &HEART, Vec2::new(side * 6., y), LOVE, self.joy * 4.);
+        }
+    }
+
+    /// С каждым подскоком от лапок разлетается пара искорок.
+    fn draw_sparks(&self, canvas: &mut Canvas) {
+        for i in 0..3 {
+            let share = (CHEER - self.cheer - f64::from(i) * BOUNCE) / 0.5;
+            if !(0. ..1.).contains(&share) {
+                continue;
+            }
+            let (away, up) = (12. + 8. * share, 13. + 14. * share - 8. * share * share);
+            for side in [-1., 1.] {
+                let at = Vec2::new(side * away, -up);
+                draw_sign(canvas, &SPARK, at, GOLD, (1. - share) * 3.);
+            }
         }
     }
 
@@ -334,8 +458,8 @@ fn draw_drops(canvas: &mut Canvas, side: f64, age: f64) {
     }
 }
 
-/// Значок с контуром в точку: он виден и на снегу, и над лавой.
-fn draw_sign(canvas: &mut Canvas, rows: &[&str], at: Vec2, color: Rgba, opacity: f64) {
+/// Значок с контуром в точку: он виден и на снегу, и над лавой. Им подписан и заводной котик.
+pub(crate) fn draw_sign(canvas: &mut Canvas, rows: &[&str], at: Vec2, color: Rgba, opacity: f64) {
     let alpha = opacity.clamp(0., 1.);
     let half = Vec2::new(rows[0].len() as f64 * 0.5, rows.len() as f64 * 0.5);
     let corner = (at - half).rounded();

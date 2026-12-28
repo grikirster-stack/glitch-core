@@ -612,6 +612,7 @@ impl Scene {
                 .for_phone(self.phone)
                 .with_crew(cloth);
             pen.building_on(world, i, &self.gallery.album, &mut screens);
+            pen.robot_eyes(world, i);
             balls::draw_score(&mut sketch, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
@@ -705,6 +706,13 @@ impl Scene {
             if near.contains(shade.position.x, shade.position.y) {
                 sketch.move_to(shade.position);
                 sketch.faded(shade.haze(), |sketch| fair::draw_signs(sketch, shade));
+            }
+        }
+        for &i in &built {
+            if let Work::Console(_) = world.buildings[i].work {
+                let (cell, at) = place(i);
+                sketch.move_to(at);
+                Pen::new(&mut sketch, cell, time).robot_sign(world, i);
             }
         }
         done(&sketch, Material::Lit);

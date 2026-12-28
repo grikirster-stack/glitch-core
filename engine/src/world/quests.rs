@@ -380,6 +380,7 @@ impl GameWorld {
         }
         let lap = level / NPCS[npc].rewards.len() as i64;
         self.pay_quest(npc, level + 1, Self::quest_price(lap));
+        self.hero.feats.cheered = true;
         self.share_quest(npc, level + 1);
         let welcomed = !core::mem::replace(&mut self.team.helped_village, true);
         if welcomed {
