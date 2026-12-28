@@ -86,6 +86,33 @@ static func own(hero) -> Dictionary:
 	return out
 
 
+## Что помяли тени и никто не починил (Threat.raid_apply_hit), слева направо. Пока вмятина есть, новых
+## налётов нет (Threat._raid_rests), а постройка может стоять, и раньше об этом молчало всё: лагерный
+## сундук ребёнка простоял помятым двадцать три дня (декабрь 2026). Росток света говорит о себе сам
+## (_buds). По сети — только свои: ничью горелку в общем мире зовёт чинить она сама (HUD.HINT_DENTED).
+static func dented(hero) -> Array:
+	var out: Array = []
+	if hero == null or not is_instance_valid(hero):
+		return out
+	for m in World.machines.values():
+		if not is_instance_valid(m) or not (m is MachineBase) or m.is_queued_for_deletion():
+			continue
+		if bool(m.raid_stopped) and not (m is LightBud) and not Threat._raid_never(m) and _minds(hero, m):
+			out.append(m)
+	out.sort_custom(_by_cell)
+	return out
+
+
+## Дело ли героя постройка m: в своей игре — любая, по сети — только с его меткой.
+static func _minds(hero, m) -> bool:
+	if not Net.is_online():
+		return true
+	var owner = m.get("owner_uid")
+	if owner == null or int(owner) < 0:
+		return false
+	return (m as Chest).owned_by(WormPets.uid_of(hero)) if m is Chest else m.has_method("mine") and bool(m.mine(hero))
+
+
 static func _by_cell(a, b) -> bool:
 	var ca: Vector2i = a.cell
 	var cb: Vector2i = b.cell
@@ -174,6 +201,9 @@ static func build(hero) -> Dictionary:
 			sections.append(_consoles(consoles))
 		if not buds.is_empty():
 			sections.append(_buds(buds))
+	var broken: Array = dented(hero)
+	if not broken.is_empty():
+		sections.push_front(_dented(broken))
 	var trial_available: bool = Game.rivalry_available() and WormPets.is_local(hero)
 	var trial_on: bool = trial_available and Game.rivalry_enabled
 	if trial_on:
@@ -2074,6 +2104,17 @@ static func _consoles(consoles: Array) -> Dictionary:
 					mark = Mark.ASK
 		rows.append(_row(IDs.I.CLOCKWORK, Tr.s("Заводной котик"), text, mark, "", c.cell))
 	return {"title": Tr.s("ЗАВОДНЫЕ КОТИКИ"), "note": (Tr.s("идут: %d") % running) if running > 0 else "", "rows": rows}
+
+
+## Помятое тенями (dented) зовёт, пока не починят. Причина зова та же, что у ростка.
+static func _dented(broken: Array) -> Dictionary:
+	var rows: Array = []
+	for m in broken:
+		var item: int = MachineBase.machine_item_id(String(m.kind))
+		var row: Dictionary = _row(item, Tr.s(DB.item_name(item)), Tr.s("помяли тени: почини камнем"), Mark.ASK, "", m.cell)
+		row["why"] = LightBud.WHY_DENT
+		rows.append(row)
+	return {"title": Tr.s("ПОСЛЕ НАЛЁТА"), "note": "", "rows": rows}
 
 
 ## Ростки света героя (LightBud, docs/light-flower.md): растёт, ждёт луч, помят или раскрылся. «?» —

@@ -20,6 +20,8 @@ const PLAYER: Player = Player {
 };
 const FLOOR: i32 = 14;
 const HOME: i32 = 100;
+/// Совет после налёта, помявшего сундук.
+const MEND: &str = "Почини: сундук. Возьми в лапу камень или хлам";
 
 /// Клетка над полом, столько клеток вправо от середины двора.
 fn at(right: i32) -> Cell {
@@ -132,8 +134,8 @@ fn a_raid_is_announced_once_a_night_after_the_quiet_ones() {
     let words = world.raid_words().unwrap();
     assert_eq!(said, [words.as_str()]);
     assert!([
-        "Налёт с востока, цель — база",
-        "Налёт с запада, цель — база"
+        "Налёт с востока, цель — сундук",
+        "Налёт с запада, цель — сундук"
     ]
     .contains(&&*words));
     assert_eq!(world.raid.target, Some(at(0)));
@@ -147,8 +149,7 @@ fn a_raid_is_announced_once_a_night_after_the_quiet_ones() {
 
     over(&mut world);
     live(&mut world, 8.1);
-    let advice = world.raid_words().unwrap();
-    assert!(advice.contains("Дальше: "), "{advice}");
+    assert_eq!(world.raid_words().unwrap(), MEND, "итог уже был на плашке");
     live(&mut world, 8.0);
     assert_eq!(
         (world.raid.stage, world.raid_words()),
@@ -171,7 +172,7 @@ fn a_closed_door_holds_and_an_open_one_lets_in() {
         "Тень грызёт постройку — прогони её!"
     );
     assert_eq!(world.gnawed().unwrap(), (at(0), 1.0));
-    assert!(over(&mut world).ends_with(": чини камнем или хламом"));
+    assert!(over(&mut world).ends_with(". Почини: сундук"));
     assert!(is_broken(&world, 0) && world.phantoms.is_empty());
     let pages: Vec<_> = world.chronicle.pages().collect();
     assert_eq!(pages[0].1, ["Налётов с поломками: 1"]);
@@ -248,6 +249,38 @@ fn the_one_who_defends_is_paid_once() {
     let lying = world.drops.list.iter().map(|drop| drop.stack);
     let lying = lying.filter(|stack| stack.item == Item::SCRAP);
     assert_eq!(lying.map(|stack| stack.count).sum::<u32>(), 2);
+}
+
+/// Налёт зовёт помятое по имени, пока оно стоит помятым: починил или унёс — о налёте больше ни слова.
+#[test]
+fn a_raid_names_the_ruin_until_it_is_mended() {
+    let ruined = || {
+        let mut world = yard();
+        world.build(Machine::SporeBed, at(6)).unwrap();
+        until(&mut world, gnaws);
+        let words = over(&mut world);
+        assert!(words.ends_with(". Почини: споровая грядка"), "{words}");
+        let bed = world.building_at(at(6)).unwrap();
+        (world, bed)
+    };
+    let (mut world, bed) = ruined();
+    live(&mut world, 8.1);
+    let advice = "Почини: споровая грядка. Возьми в лапу камень или хлам";
+    assert_eq!(world.raid_words().as_deref(), Some(advice));
+    let paw = world.bag.selected;
+    world.bag.slots[paw] = Stack::new(Item::STONE, 1);
+    assert!(world.repair_held(bed));
+    assert_eq!(world.raid_words(), None, "починил");
+
+    let (mut world, bed) = ruined();
+    world.hero.teleport(place(5));
+    world.pick_up(bed).unwrap();
+    assert_eq!(world.raid_words(), None, "унёс");
+    live(&mut world, 8.1);
+    assert_eq!(
+        (world.raid.stage, world.raid_words()),
+        (RaidStage::Quiet, None)
+    );
 }
 
 #[test]
@@ -359,17 +392,18 @@ fn a_raid_goes_on_after_loading() {
     live(&mut world, 0.2);
     assert!(is_broken(&world, 0));
 
-    // Итог с советом в файле уже готов, и заново его не составляют.
+    // Совет в файле уже готов, и заново его не составляют: прежние версии писали его иначе.
     let note = |file: &Variant| file.get("game").unwrap().text("raid_note", "").to_owned();
     let mut file = world.save();
-    let told = note(&file);
-    assert!(told.ends_with("Дальше: чини камнем. Или поставь запасную горелку."));
-    file.get_mut("threat").unwrap().set("raid_side", "");
+    assert_eq!(note(&file), MEND);
+    let old = "Налёт с востока: чини камнем или хламом. Дальше: чини камнем.";
+    file.get_mut("game").unwrap().set("raid_note", old);
     let mut world = GameWorld::open(LegacySave { data: file }, PLAYER).unwrap();
+    assert!(world.raid_words().unwrap().ends_with(". Почини: сундук"));
     live(&mut world, 9.0);
     assert_eq!(
         (world.raid.stage, note(&world.save())),
-        (RaidStage::Quiet, told)
+        (RaidStage::Quiet, old.to_owned())
     );
 
     // В прежних файлах тень налёта стояла в общем составе ночи.

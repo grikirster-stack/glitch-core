@@ -13,8 +13,9 @@ use crate::{
     lore::CAMP,
     words::capital,
     world::{
+        raid::MEND_WITH,
         work::{words::fishes, Lack, Need},
-        GameWorld, Plant,
+        Building, GameWorld, Plant,
     },
     worldgen::{Cell, Terminal},
 };
@@ -181,6 +182,20 @@ impl GameWorld {
     }
 
     // ------------------------------------------------------------------ ПО ОЧЕРЕДИ
+
+    /// Помятое тенями: сперва то, что ближе к дому. Починил одно — минута карточки идёт заново и ведёт к
+    /// следующему.
+    pub(super) fn mend_step(&self) -> Option<Step> {
+        let (ruins, home) = (self.ruins(), self.base_mark());
+        let near = ruins
+            .iter()
+            .min_by_key(|&&i| away(self.buildings[i].cell, home))?;
+        let Building { kind, cell, .. } = self.buildings[*near];
+        let item = kind.item()?;
+        let detail = format!("{} · {MEND_WITH}", self.catalog.item_name(item));
+        let card = Card::new("Почини после налёта", item, Some(middle(cell))).told(detail);
+        Some(Step::new(card.titled("Налёт теней"), -(ruins.len() as i32)))
+    }
 
     /// Рыбок в копилках хватает на первую звезду: карточка откроет доску на строке «Научить».
     pub(super) fn school_step(&self) -> Option<Step> {

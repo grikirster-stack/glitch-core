@@ -3290,6 +3290,10 @@ msgid "Налёт с %s, цель — %s"
 msgstr "Ataque do %s — alvo: %s"
 
 #: scripts/autoload/threat.gd
+msgid "Налёт с %s. Почини: %s"
+msgstr "Ataque do %s. Conserte: %s"
+
+#: scripts/autoload/threat.gd
 msgid "Налёт с %s: участок встанет за сутки"
 msgstr "Ataque do %s: o trecho se recupera em um dia"
 
@@ -3322,10 +3326,6 @@ msgstr "para a mochila"
 #: scripts/autoload/threat.gd
 msgid "востока"
 msgstr "leste"
-
-#: scripts/autoload/threat.gd
-msgid "грядка"
-msgstr "o canteiro"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
 #: scripts/autoload/threat.gd
@@ -18175,6 +18175,10 @@ msgid "Возьми «Расколдунчик» в лапу и съешь! · {
 msgstr "Segure o “Biscoito antifeitiço” e coma! · {s} s"
 
 #: scripts/ui/hud.gd
+msgid "Возьми в лапу камень или хлам"
+msgstr "Pegue uma pedra ou sucata"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Hora do dia [T]: passa sozinha → manhã → dia → noite"
 
@@ -18230,10 +18234,6 @@ msgstr "Depois: feche o cômodo com uma porta. Ou ponha um baú na saída."
 #: scripts/ui/hud.gd
 msgid "Дальше: поставь грядку. Или закрой комнату."
 msgstr "Depois: ponha um canteiro. Ou feche o cômodo."
-
-#: scripts/ui/hud.gd
-msgid "Дальше: чини камнем. Или поставь запасную горелку."
-msgstr "Depois: conserte com pedra. Ou ponha um queimador reserva."
 
 #: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
@@ -18767,6 +18767,10 @@ msgid "Показать"
 msgstr "Mostrar"
 
 #: scripts/ui/hud.gd
+msgid "Помято налётом: возьми в лапу камень"
+msgstr "Amassado no ataque: pegue uma pedra"
+
+#: scripts/ui/hud.gd
 msgid "Посади семечко (ПКМ)"
 msgstr "Plante uma semente (clique direito)"
 
@@ -18803,12 +18807,17 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Ponha a lanterna · a minhoca teme a luz"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Почини после налёта"
 msgstr "Conserte depois do ataque"
 
 #: scripts/ui/hud.gd
 msgid "Почини участок: дождись суток"
 msgstr "Conserte o trecho: espere um dia"
+
+#: scripts/ui/hud.gd
+msgid "Почини: %s"
+msgstr "Conserte: %s"
 
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
@@ -25790,6 +25799,10 @@ msgid "Отменить"
 msgstr "Cancelar"
 
 #: scripts/world/farm_board.gd
+msgid "ПОСЛЕ НАЛЁТА"
+msgstr "DEPOIS DO ATAQUE"
+
+#: scripts/world/farm_board.gd
 msgid "ПОЧТА"
 msgstr "CORREIO"
 
@@ -26440,6 +26453,10 @@ msgid "положи в сундук"
 msgstr "ponha no baú"
 
 #: scripts/world/farm_board.gd
+msgid "помяли тени: почини камнем"
+msgstr "amassado pelas sombras: conserte com pedra"
+
+#: scripts/world/farm_board.gd
 msgid "поставь рядом сундук для посылок"
 msgstr "ponha ao lado um baú para pacotes"
 
@@ -26683,6 +26700,10 @@ msgstr "Toque no cartão"
 #: scripts/world/farm_goal.gd
 msgid "Накопай камня"
 msgstr "Cave pedra"
+
+#: scripts/world/farm_goal.gd
+msgid "Налёт теней"
+msgstr "Ataque das sombras"
 
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"
