@@ -4,9 +4,11 @@
 
 use super::{
     mates::{Guest, Mate},
+    talk::Talk,
     GameWorld,
 };
 use crate::{
+    chat::Mode,
     godot::{Dictionary, Variant},
     skills::Perks,
 };
@@ -25,11 +27,12 @@ fn rows(players: Option<&Variant>) -> &[(Variant, Variant)] {
 }
 
 impl GameWorld {
-    /// Открыть мир друзьям. Хозяин играет в нём и один.
-    pub fn open_to_friends(&mut self) {
+    /// Открыть мир друзьям. Хозяин играет в нём и один, и он же решает, чем здесь говорят.
+    pub fn open_to_friends(&mut self, chat: Mode) {
         if !self.is_open_to_friends() {
             let host = Guest::blank(0, self.player());
             self.mates = Vec::from([Mate::new(host, self.spawn)]);
+            self.talk.mode = chat;
         }
     }
 
@@ -40,6 +43,7 @@ impl GameWorld {
         }
         self.share_turn();
         self.mates.clear();
+        self.talk = Talk::default();
     }
 
     /// Друг пришёл. Возвращает его место. Кто здесь уже бывал, получает своего котика, а новичок встаёт у
@@ -50,7 +54,7 @@ impl GameWorld {
             return who;
         }
         self.share_turn();
-        self.open_to_friends();
+        self.open_to_friends(Mode::default());
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
         mate.ear = self.ear.of_guest();

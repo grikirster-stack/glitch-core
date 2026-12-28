@@ -4297,7 +4297,9 @@ func _rebuild_cores() -> void:
 
 
 ## Хост и одиночная: пересчитать требование по числу героев. Изменилось — клиентам
-## (COOP RELAY) и уведомление команде. true — требование изменилось.
+## (COOP RELAY). Вслух об этом не говорим: ядро зажигают дугами, деталей ему уже не носят ни в свободной
+## игре, ни в кампании, — а строка «ядру нужно деталей ×1.25» встречала каждого гостя вместо его имени.
+## Кто вошёл, говорит NetCoop. true — требование изменилось.
 func relay_req_update() -> bool:
 	if Net.is_client():
 		return false
@@ -4306,9 +4308,6 @@ func relay_req_update() -> bool:
 		return false
 	relay_req = req
 	_net_relay_changed()
-	if Net.is_online() and not relay_active and state == State.PLAYING:
-		NetCoop.team_notify(Tr.pack("Котиков на связи: %d — ядру нужно деталей ×%.2f.", [hero_count(),
-				relay_req_scale(hero_count())]), RELAY_COLOR)
 	return true
 
 

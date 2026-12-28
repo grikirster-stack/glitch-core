@@ -25,6 +25,7 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    новой ночью второй уносит из его копилки три рыбки в свою;
 ##  * первый раунд этой вражды сыгран без него; вернувшийся сразу видит свой двор, согласие, кто и сколько
 ##    унёс, а в ленте — строку о налёте и вражде и счёт раундов (сам он ни о том, ни о другом не слышал);
+##  * кто вышел и кто вернулся, второму игроку говорят по имени, а самому вошедшему — нет;
 ##    книги ярмарки — в файле мира сервера, в общем снимке входа их нет.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
@@ -468,11 +469,14 @@ func run_client(i: int) -> void:
 	ok("Аня видит: Бориса нет в сети, адрес его копилки открыт", await wait_until(func() -> bool:
 		var row: Dictionary = _own_row(rival)
 		return row.get("away") == true and row.get("bank", Vector2i(-1, -1)) != Vector2i(-1, -1), 14.0), str(_own_row(rival)))
+	ok("о том, что Борис вышел, Ане сказали по имени, один раз", notes_with("Борис выходит из игры.") == 1, str(notes))
+	var entered: int = notes_with("Борис входит в игру.")   # в начале он мог войти и раньше Ани
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID, "target": rival})
 	ok("налёт удался: у Ани началась вражда с Борисом", await wait_until(func() -> bool:
 		return Game.fair.view(player).get("phase") == Fair.Phase.READY, Fair.RAID_SECONDS + 10.0))
 	await barrier("raided")
 	await barrier("back", -1, LONG_WAIT)
+	ok("и о том, что вернулся, — тоже", notes_with("Борис входит в игру.") == entered + 1, str(notes))
 	await barrier("done", -1, 60.0)
 	finish()
 
@@ -491,6 +495,8 @@ func _return() -> void:
 		"строк о налёте %d" % notes_with("Пока тебя не было — налёт"))
 	ok("вернувшемуся — и счёт раунда, сыгранного без него, один раз", notes_with("Вражда · пока тебя не было: победы 0–1.") == 1,
 			" | ".join(PackedStringArray(notes)))
+	ok("о нём самом и об Ане, которая уже здесь, вернувшемуся «входит в игру» не говорят", notes_with("входит в игру") == 0,
+			str(notes))
 	ok("вернувшемуся видны флажки: над копилкой Ани один, на вывеске Снежка один", await wait_until(func() -> bool:
 		return _pail_wins(false) == 1 and _pail_wins(true) == 0 and _sign_wins() == 1, 8.0),
 		"у Ани %d, у Снежка %d" % [_pail_wins(false), _sign_wins()])

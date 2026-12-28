@@ -87,6 +87,8 @@ pub enum Action {
     Gift,
     /// Клавиша G: перекличка с друзьями.
     RollCall,
+    /// Клавиша T: сказать друзьям.
+    Chat,
     /// Клавиша T меняет время суток в мастерской.
     WorkshopClock,
     Editor,
@@ -676,6 +678,7 @@ impl App {
 
     /// Открыть свой мир друзьям.
     fn invite(&mut self) {
+        self.learn_rules();
         let Some(scene) = &mut self.scene else { return };
         match Udp::at_home() {
             Ok(wire) => {
@@ -1099,6 +1102,7 @@ impl App {
             | Action::Skills
             | Action::Gift
             | Action::RollCall
+            | Action::Chat
             | Action::WorkshopClock
             | Action::Editor
             | Action::ZoomIn
@@ -1119,22 +1123,34 @@ impl App {
             .filter(|&key| self.menu.is_none() || key != b'M')
     }
 
-    /// Буквы получает табло, пока на экране открыто его окно.
+    /// Буквы получает табло или чат, пока на экране открыто его окно.
     pub fn writing_sign(&self) -> bool {
-        self.scene.as_ref().is_some_and(|s| s.writing_sign())
+        let scene = self.scene.as_ref();
+        scene.is_some_and(|scene| scene.writing_sign() || scene.is_chatting())
     }
 
     /// Знак из текущей раскладки клавиатуры.
     pub fn type_sign(&mut self, ch: char) {
-        if let Some(scene) = &mut self.scene {
-            scene.type_sign(ch);
+        let Some(scene) = &mut self.scene else { return };
+        if !scene.is_chatting() {
+            return scene.type_sign(ch);
         }
+        if ch == '\r' && scene.is_steered() {
+            let wish = scene.press_steered(false, false);
+            return self.grant(wish);
+        }
+        scene.drop_steering();
+        scene.type_chat(ch);
     }
 
-    /// Шаг по табло вдоль строки или в соседний ряд.
+    /// Шаг по табло вдоль строки или в соседний ряд, а в чате — по фразам.
     pub fn sign_arrow(&mut self, dx: i32, dy: i32) {
         if let Some(scene) = &mut self.scene {
-            scene.sign_arrow(dx, dy);
+            if scene.is_chatting() {
+                scene.steer((dx, dy));
+            } else {
+                scene.sign_arrow(dx, dy);
+            }
         }
     }
 

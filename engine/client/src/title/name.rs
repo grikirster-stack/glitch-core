@@ -1,6 +1,7 @@
 //! Имя котика. Раскладка общая для пальца, мыши и рамки геймпада.
 use super::{centered, Rect, BORDER, GOLD, INK, MINT, TEXT};
 use crate::{render::Canvas, text, Action};
+use mur_glitch_core::chat;
 
 const LIMIT: usize = 16;
 const BACK: u32 = 0x0b121e;
@@ -231,6 +232,8 @@ impl Editor {
                         || !name.ends_with(char::is_alphanumeric)
                     {
                         self.hint = Some("По краям нужны буквы или цифры");
+                    } else if !chat::is_name(name) {
+                        self.hint = Some("Такое имя не подойдёт. Придумай другое");
                     } else {
                         return Result::Save(name.to_owned());
                     }

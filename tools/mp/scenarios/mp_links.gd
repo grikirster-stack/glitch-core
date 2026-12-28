@@ -91,6 +91,8 @@ func run_host() -> void:
 	ok("летят те, кто сел: кнопка стартует", v.request_launch(null) == "" and v.countdown > 0.0, Tr.shown(v.launch_block()))
 	v.countdown = 0.5
 	ok("клиент ушёл с сервера «альфы»", await wait_until(func() -> bool: return Net.peers.size() <= 1, 20.0))
+	ok("остальным сказали, куда он летит, а не «выходит из игры»", note_has("%s летит в мир «%s»." % [nick0, FAR_TITLE])
+			and not note_has("выходит из игры"), str(note_texts()))
 	ok("груз клиента улетел с ним: отсек в «альфе» пуст", v.hold.list_of(uid0).is_empty(), str(v.hold.list_of(uid0)))
 	ok("хроника «альфы»: рейс в мир «%s» — с ником улетевшего" % FAR_TITLE, nick0 != "" and _flight_noted("out", nick0, FAR_TITLE),
 			str(Chronicle.list))
@@ -111,6 +113,8 @@ func run_host() -> void:
 				and hero.global_position.distance_to(v.rocket.door_pos()) < 80.0, "меток %d" % hero.inv.count_of(MARK))
 		ok("хроника «альфы»: и рейс из мира «%s» — он же вернулся" % FAR_TITLE, _flight_noted("in", nick0, FAR_TITLE),
 				str(Chronicle.list))
+		ok("о прилёте сказали одной строкой — гостем из соседнего мира", note_has("Гость из мира «%s»: %s!" % [FAR_TITLE, nick0])
+				and not note_has("%s входит в игру." % nick0), str(note_texts()))
 	ok("клиент закончил дома", await wait_exit([0], 60.0))
 	if pid > 0:
 		OS.kill(pid)

@@ -53,9 +53,9 @@ impl GameWorld {
         self.play_turn(&turn.inputs);
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
         let deeds = turn.deeds.iter().filter(|(who, _)| *who < self.players());
-        let deeds: Vec<_> = deeds.copied().collect();
-        let fulfil = |(who, command)| {
-            let outcome = self.as_cat(who, |world| world.fulfil(command));
+        let deeds: Vec<_> = deeds.cloned().collect();
+        let fulfil = |(who, command): (usize, Command)| {
+            let outcome = self.as_cat(who, |world| world.fulfil(command.clone()));
             (who, command, outcome)
         };
         deeds.into_iter().map(fulfil).collect()

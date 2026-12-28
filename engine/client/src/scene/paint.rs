@@ -731,6 +731,7 @@ impl Scene {
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
+        self.draw_talks(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         let mut flashes = std::mem::take(&mut self.flashes);

@@ -19,6 +19,14 @@ pub(crate) const GOLD: u32 = 0xffd278;
 
 type Rect = (i32, i32, i32, i32);
 
+/// «Прежде чем играть по сети» (ADR-014, слой 3).
+pub(crate) const RULES: [&str; 4] = [
+    "В сети играют и те, кого ты не знаешь. Не называй своё имя, школу, адрес и телефон.",
+    "Никуда не уходи из игры с незнакомым и ничего не скрывай от взрослых.",
+    "Обидели — нажми «не слушать» в чате и расскажи взрослому.",
+    "А грубые слова чат сам превращает в «мяу» и «мур».",
+];
+
 const PARTS: [&[&str]; 4] = [
     &[
         "Пятныш",
@@ -296,8 +304,18 @@ impl App {
     /// Открыть «Играть вместе». С `end` — рассказать, чем кончилась прошлая игра.
     pub(super) fn open_lobby(&mut self, end: Option<End>) {
         let recent = self.profile.recent_ips.first().cloned();
+        let mut lobby = Lobby::open(end, recent);
+        lobby.knows_rules = self.profile.knows_rules;
         if let Some(menu) = &mut self.menu {
-            (menu.lobby, menu.warning) = (Some(Lobby::open(end, recent)), None);
+            (menu.lobby, menu.warning) = (Some(lobby), None);
+        }
+    }
+
+    /// Правила игры по сети прочитаны.
+    pub(super) fn learn_rules(&mut self) {
+        if !std::mem::replace(&mut self.profile.knows_rules, true) {
+            // Не записалось — покажем их и в следующий раз.
+            let _ = worlds::set(&self.worlds, "net", "rules_seen", true.into());
         }
     }
 
@@ -307,6 +325,7 @@ impl App {
         match plea {
             None => {}
             Some(Plea::Close) => menu.lobby = None,
+            Some(Plea::Agree) => self.learn_rules(),
             Some(Plea::Host) => {
                 menu.lobby = None;
                 let has_world = self.first_playable().is_some();

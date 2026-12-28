@@ -452,9 +452,14 @@ fn clock_key_and_help_belong_to_the_workshop() {
     player.click("Клавиши");
     let sheet = player.scene().pause_sheet();
     let known = |key: &str| sheet.buttons.iter().any(|button| button.2 == key);
-    assert!(!known("T") && known("K") && known("P"));
+    assert!(known("T") && known("K") && known("P"));
+    // С друзьями T — чат, а в мастерской их не бывает, и там это часы.
+    let names = |sheet: &Sheet, name| sheet.words.iter().any(|(_, words, _)| words == name);
+    assert!(names(&sheet, "Чат с друзьями") && !names(&sheet, "Часы мастерской"));
     player.scene().world.clock.pace = Pace::Workshop;
-    check(&player.scene().pause_sheet(), player.scene().sizes().big);
+    let sheet = player.scene().pause_sheet();
+    assert!(!names(&sheet, "Чат с друзьями") && names(&sheet, "Часы мастерской"));
+    check(&sheet, player.scene().sizes().big);
     player.click("T");
     assert!(player.app.take_key(b'R'));
     assert_eq!(player.app.logical(b'R'), Some(b'T'));
@@ -481,7 +486,7 @@ fn every_page_fits_the_frame_and_listens_to_the_frame() {
             scene.fit(shape(home), home);
             scene.play_with(device);
             scene.open_pause();
-            let mut pages = vec![Page::Menu];
+            let mut pages = vec![Page::Menu, Page::Rules];
             let mut i = 0;
             while i < pages.len() {
                 let page = pages[i];

@@ -628,13 +628,35 @@ impl GameWorld {
         } else if self.asks_sample(i) {
             return Some(Reply::Foreign(self.buildings[i].cell));
         } else if self.rod(i).is_some() {
-            self.visit_rod(i);
+            self.visit_rod(i, self.bag.selected_stack().item);
         } else if self.stall(i).is_some() {
             self.visit_stall(i);
         } else {
-            self.visit_place(i);
+            self.visit_place(i, self.bag.selected_stack().item);
         }
         None
+    }
+
+    /// Из обзора к месту обращаются пустой лапой (Player.edit_use).
+    /// Верстак и тележка отвечают без окна образца.
+    pub fn editor_visit_place(&mut self, i: usize) -> bool {
+        if !self.is_workshop() {
+            return false;
+        }
+        if let Some(place) = self.workplace(i) {
+            match place.job {
+                Job::Box(_) => return false,
+                Job::Stall(_) => self.visit_stall(i),
+                Job::Rod(_) => self.visit_rod(i, Item::NONE),
+                _ => self.visit_place(i, Item::NONE),
+            }
+        } else if self.mail_pad(i).is_some() {
+            self.visit_pad(i);
+        } else if !matches!(self.buildings.get(i), Some(b) if b.kind == Kind::KeeperPost) {
+            return false;
+        }
+        self.hear(Sound::Pickup, -12., 1.2);
+        true
     }
 
     /// Погладить своего работника (`Workplace.pet_by`). Так делает и окно образца, когда его
@@ -649,8 +671,7 @@ impl GameWorld {
     }
 
     /// Погладить и узнать, чем он занят. Вещь из лапы место может взять образцом.
-    pub(super) fn visit_place(&mut self, i: usize) {
-        let held = self.bag.selected_stack().item;
+    pub(super) fn visit_place(&mut self, i: usize, held: Item) {
         if let Some(words) = self.show_sample(i, held) {
             return self.said.push(words);
         }
