@@ -42,8 +42,22 @@ const GAME_SCENE: String = "res://scenes/main.tscn"
 ## Столько кадров в секунду рисует меню, пока игра догружается: на слабой машине рисование
 ## отнимает у сборки ядро. Глазу этого хватает: котик дышит, кнопки нажимаются.
 const LOADING_FPS: int = 30
-## А столько — под накидкой «Игра просыпается…»: нажимать там нечего, только точки бегут.
-const COVER_FPS: int = 4
+## А столько — под экраном ожидания (WaitCover): нажимать там нечего, а котику, чтобы просыпаться,
+## хватает и этого.
+const COVER_FPS: int = 12
+## Что собирает рабочий поток, по порядку: скрипт дела появляется в кэше движка, когда собран вместе со всеми,
+## кого упоминает (замер — ADR-040, § 9). Порядок дел сменится — экран ожидания просто перешагнёт одно.
+# i18n: таблица
+const STEPS: Dictionary[String, String] = {
+	"res://scripts/world/pixel_flora.gd": "Сажаем деревья",
+	"res://scripts/entities/village_house.gd": "Строим домики",
+	"res://scripts/entities/kitten.gd": "Будим котят",
+	"res://scripts/world/letter_marks.gd": "Раскладываем письма",
+	"res://scripts/world/farm.gd": "Открываем ярмарку",
+	"res://scripts/entities/rocket.gd": "Заправляем котолёт",
+	"res://scripts/entities/player.gd": "Собираем рюкзак",
+	GAME_SCENE: "Зажигаем огоньки",
+}
 
 static var stage: Stage = Stage.FULL
 ## Предел кадров, который вернём, когда игра догрузится (0 — его не было).
@@ -70,6 +84,23 @@ static func light() -> bool:
 ## Вся игра на месте: можно строить мир, поднимать сеть и звать of().
 static func awake() -> bool:
 	return stage == Stage.FULL or stage == Stage.AWAKE
+
+
+## Сколько дел из STEPS сделано.
+static func steps_done() -> int:
+	var count: int = 0
+	for path in STEPS:
+		if awake() or ResourceLoader.has_cached(path):
+			count += 1
+	return count
+
+
+## Что делается сейчас: первое несделанное дело ("" — сделано всё).
+static func step_now() -> String:
+	for path in STEPS:
+		if not awake() and not ResourceLoader.has_cached(path):
+			return STEPS[path]
+	return ""
 
 
 ## Класс игры по имени из CLASSES. Только когда игра проснулась: раньше его ещё собирает рабочий

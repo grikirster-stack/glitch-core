@@ -8903,6 +8903,38 @@ msgstr "Obrolan online"
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "Tombol ini tidak bisa dipakai: untuk jeda, jendela, atau hotbar"
 
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Membangunkan anak kucing"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Menyalakan lampu-lampu kecil"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Mengisi bahan bakar kucingkopter"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Membuka bazar"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Menata surat-surat"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Menanam pohon"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Menyiapkan ransel"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Membangun rumah kecil"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "Benang cahaya {name} sudah kamu punya — kelopakmu aman. Masukkan ke lampu bunga."
@@ -21152,10 +21184,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "Permainan mengirim notifikasi saat kebunmu berhenti tanpamu: sekali sehari, sepulang sekolah sampai sore."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "Gimnya sedang bangun…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "Gim ini dibuat dengan mesin Godot — gratis dan terbuka. Di bawah ini lisensi mesin dan bagian-bagiannya: lisensi ini wajib ditampilkan bersama gim."
 
@@ -24207,6 +24235,14 @@ msgstr "obrolan"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "bersin"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "Gimnya sedang bangun…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Membangun dunia…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
