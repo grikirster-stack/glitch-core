@@ -5,6 +5,7 @@ use super::{history, parse, settings, MapFile, Update, OWN};
 use mur_glitch_core::{
     campaign::{Cargo, Chapter},
     godot::{Dictionary, Variant},
+    legacy_save::LegacySave,
     profile::Profile,
     world::{GameWorld, Player},
 };
@@ -12,6 +13,9 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
+
+#[cfg(test)]
+mod tests;
 
 /// Папка журналов рядом с мирами.
 const FOLDER: &str = "flights";
@@ -27,6 +31,55 @@ pub(crate) fn mark(world: &GameWorld) -> Option<Mark> {
 /// Путевой журнал этой главы. `own` — папка миров этой версии.
 pub(crate) fn path(own: &Path, chapter: Chapter) -> PathBuf {
     own.join(FOLDER).join(chapter.id()).with_extension(OWN)
+}
+
+/// При первом запуске на телефоне переносим журналы из user:// в ещё не
+/// опубликованный каталог. Журнал хозяина не заменяет одиночное прохождение.
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn import(own: &Path, godot: &Path) -> io::Result<()> {
+    use mur_glitch_core::world::save;
+
+    history::checked(godot, fs::Metadata::is_dir)?;
+    history::checked(own, fs::Metadata::is_dir)?;
+    let player = super::player(
+        &Profile::read(&Default::default()),
+        crate::screen::Device::Touch,
+    );
+    let dir = own.join(FOLDER);
+    for (mode, folder) in [("solo", dir.clone()), ("host", dir.join("host"))] {
+        history::checked(&folder, fs::Metadata::is_dir)?;
+        for chapter in Chapter::ALL {
+            let id = chapter.id();
+            let target = folder.join(id).with_extension(OWN);
+            if history::checked(&target, fs::Metadata::is_file)?.is_some() {
+                continue;
+            }
+            let source = godot.join(format!("flight_{mode}_{id}.sav"));
+            let Some(info) = history::checked(&source, fs::Metadata::is_file)? else {
+                continue;
+            };
+            if info.len() > 64 * 1024 * 1024 {
+                continue;
+            }
+            // Повреждение одной главы не мешает остальным. Исходники остаются на месте.
+            let Ok(saved) = LegacySave::read(&fs::read(source)?) else {
+                continue;
+            };
+            if saved.data.text("chapter", "") != id
+                || !matches!(saved.data.get("post"), Some(Variant::Dictionary(_)))
+            {
+                continue;
+            }
+            // Берём дерево до открытия: в нём есть и сетевые поля post.vers, post.ack.
+            let bytes = save::encode(&saved.data);
+            if running(saved, chapter, player).is_none() {
+                continue;
+            }
+            fs::create_dir_all(&folder)?;
+            super::create(&target, &bytes)?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn is_journal(own: &Path, file: &Path) -> bool {
@@ -60,14 +113,17 @@ pub(crate) fn resume(
         return (None, None);
     };
     let world = super::read(version.path(), version.bytes())
-        .and_then(|save| GameWorld::open(save, player))
         .ok()
-        .filter(|w| {
-            w.mission
-                .as_ref()
-                .is_some_and(|m| m.chapter == chapter && m.is_running())
-        });
+        .and_then(|save| running(save, chapter, player));
     (world, Some(version))
+}
+
+fn running(save: LegacySave, chapter: Chapter, player: Player) -> Option<GameWorld> {
+    GameWorld::open(save, player).ok().filter(|w| {
+        w.mission
+            .as_ref()
+            .is_some_and(|m| m.chapter == chapter && m.is_running())
+    })
 }
 
 /// Первый поступок в новой главе. Если с начала игры журнал появился

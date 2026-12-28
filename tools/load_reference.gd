@@ -49,6 +49,8 @@ var _items: GDScript
 var _shades: GDScript
 var _fishery: GDScript
 var _blast: GDScript
+var _seven: GDScript
+var _roll_fx: GDScript
 var _chimes: GDScript
 var _hero: Node2D
 var _echo: Node2D   # озеро с лапой: scripts/world/star_echo.gd
@@ -86,6 +88,9 @@ func _prepare() -> void:
 	_game.gifts_in_scenario = true
 	_game.kittens_in_scenario = true
 	load("res://scripts/world/knock.gd").staged = true
+	_seven = load("res://scripts/world/roll_call.gd")
+	_roll_fx = load("res://scripts/entities/roll_call_fx.gd")
+	_seven.staged = true
 	var volcano: GDScript = load("res://scripts/world/volcano.gd")
 	volcano.in_scenario = true
 	_tame_shades()
@@ -313,6 +318,10 @@ func _finish(path: String, data: Dictionary) -> void:
 		return
 	# Перед выходом игра проживёт ещё кадр сама, а мира у части эталонов и не было: стучать некуда.
 	load("res://scripts/world/knock.gd").staged = false
+	# Не все эталоны строят мир: тетрадь схем сразу пишет ответ, минуя _prepare.
+	if _seven != null:
+		_seven.staged = false
+		_roll_fx.stop()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var out := FileAccess.open(path, FileAccess.WRITE)
 	if out == null:
@@ -1381,6 +1390,8 @@ func _frame() -> void:
 		_game._waters_t = 0.0
 	_world.tick_dawn_regrow()
 	_game._tick_objective(FRAME)
+	if _roll_fx.playing():
+		_roll_fx.live._process(FRAME)
 	_game.voyage._process(FRAME)
 	_game.scenario_mode = false   # в сценариях вентиляции в сумерках молчат
 	_threat.tick(FRAME)

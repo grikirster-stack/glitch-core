@@ -282,8 +282,8 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ВЕЧЕР И УТРО
 
-    /// Сумерки — звонит колокольчик, утро после ответа — под ним росток. Все в шахте или у игры никого —
-    /// стук подождёт: до рассвета постучат, как только услышат.
+    /// Сумерки — звонит колокольчик, утро после ответа — под ним росток. Все в шахте, у игры никого или у
+    /// Радужного ядра ещё поют — стук подождёт: до рассвета постучат, как только услышат.
     pub(super) fn tend_knock(&mut self) {
         self.knock.wait -= STEP;
         if self.knock.wait <= 0.0 {
@@ -299,11 +299,12 @@ impl GameWorld {
             return;
         }
         let day = self.clock.day;
+        let is_singing = self.rainbow.concert.is_some();
         let knock = &mut self.knock;
         if knock.stage == Stage::Answered && day > knock.answered && !self.clock.is_night() {
             knock.stage = Stage::Gift;
             self.tell_all(WAITS);
-        } else if knock.rang != day && self.is_awake_below() {
+        } else if knock.rang != day && self.is_awake_below() && !is_singing {
             self.ring_itself();
         }
     }
@@ -626,10 +627,10 @@ impl GameWorld {
     }
 
     /// Лампа в этой точке мигнула позывным: вечером и ночью снизу отвечают и ей. Дома так можно ответить и
-    /// на первый стук — вместо колокольчика.
+    /// на первый стук — вместо колокольчика. Пока у Радужного ядра поют, внизу слушают песню.
     fn answer_lamp(&mut self, at: Vec2) {
-        let is_quiet = self.knock.chime.is_none() && !self.is_abandoned();
-        if !is_quiet || !self.is_awake_below() || !self.sees_lamps() {
+        let is_quiet = self.knock.chime.is_none() && self.rainbow.concert.is_none();
+        if !is_quiet || self.is_abandoned() || !self.is_awake_below() || !self.sees_lamps() {
             return;
         }
         let is_near = |hero: &Hero| !hero.is_dead() && hero.position.distance_to(at) < LAMP_NEAR;

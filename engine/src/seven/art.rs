@@ -1,0 +1,192 @@
+//! Огоньки у ядра: летят на позывной, встают в круг и уносят песню обратно к звёздам.
+use super::{Beat, Concert, JOIN_BEAT, RISE, SING_BEAT};
+use crate::{
+    canvas::{Canvas, Rect},
+    catalog::Rgba,
+    echo::{
+        art::{star, INK},
+        song::SCALE,
+        tone,
+    },
+    knock::{halo, ring},
+    math::{ease_out, round, sin, Vec2},
+    telescope,
+};
+
+const MIDDLE: Vec2 = Vec2 { x: 0., y: -64. };
+const SKY: f64 = 230.;
+const RELAY: Rgba = Rgba::rgb(0.4, 1., 0.8);
+const WARM: Rgba = Rgba::rgb(1., 0.82, 0.5);
+const SILVER: Rgba = Rgba::rgb(0.72, 0.78, 0.94);
+
+impl Concert {
+    pub(crate) fn seat(&self, k: u8, calm: bool) -> Vec2 {
+        let sway = if calm {
+            0.
+        } else {
+            1.4 * sin(self.time * 1.5 + f64::from(k) * 1.9)
+        };
+        (MIDDLE + telescope::seat(usize::from(k)) * 34.)
+            .offset(0., sway)
+            .rounded()
+    }
+
+    /// Сколько прошло после последнего такого события.
+    fn age(&self, is: impl Fn(Beat) -> bool) -> Option<f64> {
+        self.score[..self.struck]
+            .iter()
+            .rev()
+            .find(|(_, what)| is(*what))
+            .map(|(at, _)| self.time - at)
+    }
+
+    fn light_at(&self, k: u8, calm: bool, hush: f64) -> Option<(Vec2, f64)> {
+        let seat = self.seat(k, calm);
+        let lands = self.seats[usize::from(k)];
+        if self.voices >> k & 1 == 0 || self.time < lands - 0.45 {
+            return None;
+        }
+        if self.time < lands {
+            let way = ease_out((self.time - lands + 0.45) / 0.45);
+            return Some((MIDDLE.offset(0., -SKY).lerp(seat, way).rounded(), way));
+        }
+        let up = (self.time - self.leave - 0.1 * f64::from(k)) / RISE;
+        if up > 0. {
+            let way = up.min(1.);
+            return Some((seat.offset(0., -SKY * way * way * way).rounded(), 1. - way));
+        }
+        Some((seat, 1. - 0.65 * hush))
+    }
+
+    /// Цвета и паузы одинаковы для мыши, пальца и геймпада. Тихий режим убирает качание, вспышки и кольца.
+    pub fn draw(
+        &self,
+        canvas: &mut Canvas,
+        shine: &mut Canvas,
+        calm: bool,
+        cats: impl Iterator<Item = Vec2>,
+    ) {
+        let dim = if calm { 0.5 } else { 1. };
+        let joined = self.age(|beat| matches!(beat, Beat::Join(_)));
+        let pulse =
+            |age: Option<f64>, beat: f64| age.map_or(0., |age| (1.0_f64 - age / beat).max(0.));
+        let join = pulse(joined, JOIN_BEAT * 1.6);
+        let sing = pulse(self.age(|beat| matches!(beat, Beat::Sing(_))), SING_BEAT);
+        let hush = self
+            .age(|beat| beat == Beat::Hush)
+            .filter(|_| joined.is_none())
+            .map_or(0., |age| (age / 0.8).min(1.));
+        canvas.move_to(self.at);
+        shine.move_to(self.at);
+        for &(when, beat) in &self.score[..self.struck] {
+            let age = self.time - when;
+            match beat {
+                Beat::Call(long) if age < 0.9 => {
+                    let k = age / 0.9;
+                    let h = if long { 64. } else { 26. };
+                    let way = 0.35 + 0.65 * k;
+                    let y = f64::from(round(-SKY * 1.3 * way * way * way));
+                    let light = (1. - k) * dim;
+                    shine.rect(
+                        Rect::new(-2., (y - h) as f32, 4., h as f32),
+                        Rgba::WHITE.alpha(0.75 * light),
+                    );
+                    halo(
+                        shine,
+                        Vec2::new(0., y - h * 0.5),
+                        22.,
+                        RELAY.alpha(0.8 * light),
+                    );
+                    halo(shine, Vec2::default(), 40., RELAY.alpha(0.7 * light));
+                }
+                Beat::Echo(_) if !calm && age < 0.9 => ring(
+                    shine,
+                    Vec2::default(),
+                    12. + 84. * ease_out(age / 0.9),
+                    WARM.alpha(0.6 * (1. - age / 0.9)),
+                ),
+                Beat::Twin(k) if age < 1.6 => telescope::star(
+                    canvas,
+                    self.seat(k, calm).offset(8., 6.),
+                    SILVER,
+                    3.,
+                    0.6 * (1. - age / 1.6),
+                ),
+                _ => {}
+            }
+        }
+        for k in 0..7 {
+            if let Some((at, light)) = self.light_at(k, calm, hush) {
+                if light <= 0. {
+                    continue;
+                }
+                let tone = tone(SCALE[usize::from(k)]);
+                let loud = if self.speaker == Some(k) && self.time < self.until {
+                    2.
+                } else {
+                    0.
+                };
+                telescope::star(canvas, at, tone, 5. + loud + 1.5 * join, light);
+                halo(shine, at, 15. + 9. * join * dim, tone.alpha(0.75 * light));
+            } else if self.voices >> k & 1 == 0
+                && self.time >= self.seats[usize::from(k)]
+                && self.time < self.leave
+            {
+                telescope::star(canvas, self.seat(k, calm), SILVER, 2., 0.42);
+            }
+        }
+        if let Some(life) = self.age(|beat| beat == Beat::Sing(0)) {
+            let fade = |duration: f64| 1. - ((self.time - self.leave) / duration).clamp(0., 1.);
+            eyes(canvas, life, sing > 0.35, fade(0.6));
+            let warm = tone(self.tune[0]).lerp(WARM, 0.35);
+            halo(
+                shine,
+                MIDDLE,
+                30. + 16. * sing * dim,
+                warm.alpha((0.4 + 0.45 * sing * dim) * fade(RISE)),
+            );
+            if let Some(age) = self.age(|beat| beat == Beat::Eighth) {
+                let way = ease_out((age / 0.9).min(1.));
+                let beat = if calm { 0. } else { 0.06 * sin(self.time * 4.) };
+                for head in cats {
+                    star(
+                        canvas,
+                        MIDDLE.lerp(head - self.at, way),
+                        (0.55 + beat) * fade(RISE),
+                    );
+                }
+            }
+        }
+        canvas.move_to(Vec2::default());
+        shine.move_to(Vec2::default());
+    }
+}
+
+fn eyes(canvas: &mut Canvas, life: f64, sings: bool, fade: f64) {
+    if fade <= 0. {
+        return;
+    }
+    let shut = life < 0.12 || fade < 0.5 || life % 2.9 > 2.78;
+    let gold = Rgba::opaque(0xffe9a8).alpha(fade);
+    for x in [-7.0_f32, 7.0] {
+        let mut pen = |x0: f32, y0: f32, w: f32, h: f32, color: Rgba| {
+            canvas.rect(Rect::new(x + x0, -70. + y0, w, h), color)
+        };
+        let edge = INK.alpha(0.55 * fade);
+        pen(-3., -2., 7., 5., edge);
+        pen(-2., -3., 5., 1., edge);
+        pen(-2., 3., 5., 1., edge);
+        if sings {
+            pen(-2., 0., 1., 1., gold);
+            pen(-1., -1., 3., 1., gold);
+            pen(2., 0., 1., 1., gold);
+        } else if shut {
+            pen(-2., 0., 5., 1., gold);
+        } else {
+            pen(-2., -1., 5., 3., gold);
+            pen(-1., -2., 3., 5., gold);
+            pen(0., -1., 1., 3., INK.alpha(fade));
+            pen(-1., -2., 1., 1., Rgba::WHITE.alpha(fade));
+        }
+    }
+}

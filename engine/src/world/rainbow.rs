@@ -3,6 +3,7 @@
 //! `core_*`, `respawn_point`, `_tick_relay` и `_tick_cat` из scripts/autoload/game.gd.
 
 mod cat;
+pub(super) mod seven;
 
 pub use cat::RainbowCat;
 
@@ -71,6 +72,11 @@ pub struct Rainbow {
     /// Сигнал уже уходил, и сколько раз.
     pub sent: bool,
     pub sends: i64,
+    /// Какие места уже слышали. Старший бит — котёнок запел сам.
+    pub heard: u8,
+    pub concert: Option<crate::seven::Concert>,
+    /// Свет живого круга, не часть файла мира.
+    choir_light: Option<LightId>,
     pub cat: Option<RainbowCat>,
     /// Сколько секунд света кот уже выпил. Вылетает только сытый.
     pub charge: f64,
@@ -94,6 +100,9 @@ impl Default for Rainbow {
             pace: 1.0,
             sent: false,
             sends: 0,
+            heard: 0,
+            concert: None,
+            choir_light: None,
             cat: None,
             charge: CAT_RECHARGE,
             held: false,
@@ -116,6 +125,7 @@ impl Rainbow {
             pace: game.float("relay_speed", 1.0),
             sent: game.flag("signal_sent", false),
             sends: game.int("signal_sends", 0),
+            heard: (game.int("signal_heard", 0).max(0) & 255) as u8,
             ..Self::default()
         }
     }
@@ -129,6 +139,7 @@ impl Rainbow {
         game.set("relay_speed", self.pace);
         game.set("signal_sent", self.sent);
         game.set("signal_sends", self.sends);
+        game.set("signal_heard", self.heard);
     }
 
     pub fn is_lit(&self, arc: usize) -> bool {
@@ -307,6 +318,7 @@ impl GameWorld {
         rainbow.events.push(RainbowEvent::Sent(sends));
         self.note("signal", "", sends);
         self.each_cat(|world| world.hero.feats.cheered = true);
+        self.begin_seven();
     }
 
     fn hatch_cat(&mut self) {

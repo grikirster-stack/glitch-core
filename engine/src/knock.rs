@@ -251,7 +251,7 @@ impl Chime {
     }
 }
 
-fn halo(canvas: &mut Canvas, at: Vec2, radius: f64, color: Rgba) {
+pub(crate) fn halo(canvas: &mut Canvas, at: Vec2, radius: f64, color: Rgba) {
     let r = radius as f32;
     canvas.glow(Rect::new(at.x - r, at.y - r, r * 2.0, r * 2.0), color);
 }

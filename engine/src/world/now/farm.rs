@@ -61,6 +61,8 @@ pub(super) enum Main {
 /// К чему зовут вне очереди.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Call {
+    /// Новый голос на сигнал Радужного ядра.
+    Signal,
     /// К следующему кусочку письма этого края.
     Letter,
     /// К следующему шагу истории.
@@ -124,6 +126,9 @@ pub(super) struct Memory {
     since: Option<f64>,
     done: i32,
     /// В какой день звали в прошлый раз. Зовы к письму — по числу найденных кусочков.
+    signal: Option<i64>,
+    /// Сколько раз звали к каждому составу. Одно новое письмо — новый состав, даже сегодня.
+    signal_calls: Vec<(u8, u8)>,
     letter: Option<i64>,
     letter_calls: [u8; PARTS as usize],
     story: Option<i64>,
@@ -323,7 +328,7 @@ impl Memory {
             // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены или в ярмарку вступили.
             let is_moot =
                 matches!(call, Call::Fair | Call::Statue) && self.call_step(world, call).is_none();
-            if is_shown && bound && !is_moot && call != Call::Letter {
+            if is_shown && bound && !is_moot && !matches!(call, Call::Signal | Call::Letter) {
                 return None;
             }
             let step = is_shown.then(|| self.call_step(world, call)).flatten();
@@ -349,6 +354,19 @@ impl Memory {
         }
         (self.call, self.since) = (Some(call), Some(now));
         match call {
+            Call::Signal => {
+                self.signal = Some(day);
+                let bits = world.fresh_voices();
+                if let Some((_, n)) = self
+                    .signal_calls
+                    .iter_mut()
+                    .find(|(known, _)| *known == bits)
+                {
+                    *n += 1;
+                } else {
+                    self.signal_calls.push((bits, 1));
+                }
+            }
             Call::Letter => {
                 self.letter = Some(day);
                 if let Some(step) = world.letter_step() {
@@ -381,6 +399,16 @@ impl Memory {
     fn pick_call(&mut self, world: &GameWorld, bound: bool) -> Option<Call> {
         let day = Some(world.clock.day);
         let is_due = |calls, last| calls == 0 || last != day && calls < STORY_TIMES;
+        if let Some((bits, _)) = world.calls_from_core() {
+            let calls = self
+                .signal_calls
+                .iter()
+                .find(|(known, _)| *known == bits)
+                .map_or(0, |(_, n)| *n);
+            if is_due(calls, self.signal) {
+                return Some(Call::Signal);
+            }
+        }
         let found = world.letter_step().map(|step| step.card.have as usize);
         // Ради письма и летели: оно первое.
         if found.is_some_and(|found| is_due(self.letter_calls[found], self.letter)) {
@@ -419,6 +447,15 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
+            Call::Signal => {
+                let (_, detail) = world.calls_from_core()?;
+                let card = Card::new(
+                    "Пошли сигнал",
+                    Item::RAINBOW_CORE,
+                    Some(middle(world.rainbow.cell?)),
+                );
+                Some(Step::new(card.told(detail).titled("Кто отзовётся?"), 0))
+            }
             Call::Letter => world.letter_step(),
             Call::Story => world.story_step(&mut self.tale).map(|(_, step)| step),
             Call::Mend => world.mend_step(),

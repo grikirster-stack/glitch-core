@@ -1,0 +1,292 @@
+//! Ответы на сигнал ядра. Не путать с [`super::super::muster`]: там перекликаются сами игроки.
+use super::super::{voyage::sights::SEATS, GameWorld, STEP};
+use crate::{
+    body::{center, TILE},
+    catalog::Rgba,
+    echo::song::{pitch, title, SCALE},
+    knock::UNDER,
+    light::Light,
+    math::Vec2,
+    profile::DEFAULT_NICK,
+    seven::{Beat, Concert, ALL, SANG},
+    sound::{mixer::HEARING, Sound},
+    terrain::Biome,
+};
+use alloc::{format, string::String, vec::Vec};
+
+const BELL_DO: f64 = 0.66742;
+/// Цвет слов о перекличке (`RollCall.COLOR`), чем они начинаются и что поёт котёнок.
+const INK: Rgba = Rgba::rgb(1.0, 0.92, 0.62);
+const STARTS: [&str; 6] = [
+    "Пока тихо",
+    "На перекличке ",
+    "Вся Первая семёрка на связи!",
+    "«А кто восьмой?»",
+    "Теперь твоя очередь!",
+    "Мы ждём тебя у рощи «",
+];
+const SOLO: &str = "Котёнок запел первым, сам!";
+
+/// Каким цветом говорят о перекличке в ленте. `None` — эти слова не о ней.
+pub(in crate::world) fn ink(words: &str) -> Option<Rgba> {
+    let is_ours = STARTS.iter().any(|start| words.starts_with(start)) || words.contains(SOLO);
+    is_ours.then_some(INK)
+}
+
+impl GameWorld {
+    /// Перекликается только свободный мир, начатый в Мурграде. Прилетевший из него в другой край не теряет историю.
+    fn has_seven(&self) -> bool {
+        self.has_saga() && self.voyage.visited.contains(&Biome::Meadow)
+    }
+
+    fn full_answer(&self) -> u8 {
+        let bits = self.seven_answers();
+        if bits == ALL && self.echo.song.is_whole() {
+            bits | SANG
+        } else {
+            bits
+        }
+    }
+
+    /// Новые голоса в следующем сигнале. Счётчик уходов сигнала сам по себе не заменяет услышанные голоса.
+    pub fn fresh_voices(&self) -> u8 {
+        self.full_answer() & !self.rainbow.heard
+    }
+
+    pub fn heard_voices(&self) -> u8 {
+        self.choir().voices & self.rainbow.heard
+    }
+
+    /// Песня прозвучала в этом прохождении. Письмо, сложенное после старого сигнала, дорогу само не открывает.
+    pub fn heard_eighth(&self) -> bool {
+        self.has_seven()
+            && self.rainbow.sends > 0
+            && self.full_answer() == u8::MAX
+            && self.rainbow.heard == u8::MAX
+    }
+
+    pub(in crate::world) fn calls_from_core(&self) -> Option<(u8, String)> {
+        let rainbow = &self.rainbow;
+        if !self.has_seven()
+            || rainbow.cell.is_none()
+            || rainbow.next_arc().is_some()
+            || rainbow.hold.is_some()
+            || self.voyage.siege.fuels
+            || rainbow.concert.is_some()
+        {
+            return None;
+        }
+        let bits = self.fresh_voices();
+        let detail = match bits.count_ones() {
+            0 => return None,
+            _ if bits & SANG != 0 => {
+                "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!".into()
+            }
+            1 => {
+                let name = self.call_sign(bits.trailing_zeros() as u8);
+                format!("Держи E у Радужного ядра — отзовётся «{name}»!")
+            }
+            n => format!("Держи E у Радужного ядра — новых голосов будет {n}!"),
+        };
+        Some((bits, detail))
+    }
+
+    fn letter_writer(&self, seat: u8) -> usize {
+        crate::lore::letter_author(SEATS[usize::from(seat)] as u8 - 1)
+    }
+
+    fn call_sign(&self, seat: u8) -> &'static str {
+        self.land.lore.crew[self.letter_writer(seat)].callsign
+    }
+
+    pub(super) fn begin_seven(&mut self) {
+        if !self.has_seven() {
+            return;
+        }
+        let all = self.full_answer();
+        let voices = all & ALL;
+        let invite = voices != 0 && all & !self.rainbow.heard != 0;
+        let twin = (0..7)
+            .find(|&k| voices >> k & 1 == 1 && self.letter_writer(k) == self.land.lore.impostor);
+        let tune = if all & SANG != 0 {
+            self.echo.song.tune(self.echo.song.color)
+        } else {
+            Vec::new()
+        };
+        let cell = self.rainbow.cell.unwrap_or(self.land.camp);
+        self.stop_choir_light();
+        self.rainbow.concert = Some(Concert::new(
+            center((cell.x, cell.y)),
+            voices,
+            tune,
+            twin,
+            invite,
+        ));
+        self.rainbow.heard |= all;
+        if self.rainbow.sends == 1 {
+            self.tell_all("Зелёнчик: Бип! Я понял, что передать: «Я здесь, отзовись!»");
+        }
+    }
+
+    pub(in crate::world) fn step_seven(&mut self) {
+        let Some(mut show) = self.rainbow.concert.take() else {
+            return;
+        };
+        show.time += STEP;
+        while let Some(beat) = show.next_beat() {
+            self.strike_seven(&mut show, beat);
+        }
+        if show.finished() {
+            self.stop_choir_light();
+        } else {
+            self.rainbow.concert = Some(show);
+        }
+    }
+
+    fn stop_choir_light(&mut self) {
+        if let Some(id) = self.rainbow.choir_light.take() {
+            self.lights.remove(id);
+        }
+    }
+
+    fn light_choir(&mut self, at: Vec2, power: f64) {
+        self.stop_choir_light();
+        let at = at.offset(0., -32.);
+        self.rainbow.choir_light = Some(self.lights.add(Light {
+            x: at.x,
+            y: at.y,
+            radius: 144.,
+            power,
+        }));
+    }
+
+    fn strike_seven(&mut self, show: &mut Concert, beat: Beat) {
+        use Beat::*;
+        let middle = show.at.offset(0., -64.);
+        match beat {
+            Call(long) => self.hear_seven(
+                show.at,
+                if long {
+                    Sound::KnockDong
+                } else {
+                    Sound::KnockDing
+                },
+                -3.,
+                1.,
+            ),
+            Seat(k) | Twin(k) => {
+                if show.voices >> k & 1 == 0 {
+                    return;
+                }
+                let twin = matches!(beat, Twin(_));
+                let name = self.call_sign(k);
+                let words = if twin {
+                    format!("…{name}…")
+                } else {
+                    format!("Я — {name}!")
+                };
+                show.say(words, 1.6, Some(k));
+                let mask = SCALE[usize::from(k)];
+                if !twin {
+                    if self.rainbow.choir_light.is_none() {
+                        self.light_choir(show.at, 1.1);
+                    }
+                    self.flash_island(mask);
+                }
+                self.hear_seven(
+                    show.at + show.seat(k, false),
+                    Sound::KnockDing,
+                    if twin { -13. } else { -2. },
+                    BELL_DO * pitch(mask),
+                );
+            }
+            Echo(long) => self.hear_seven(
+                show.at.offset(0., f64::from(UNDER) * TILE),
+                if long {
+                    Sound::KnockPurr
+                } else {
+                    Sound::KnockDeep
+                },
+                0.,
+                1.,
+            ),
+            Hush => {}
+            Sing(k) | Join(k) => {
+                let i = usize::from(k);
+                let last = i + 1 == show.tune.len();
+                let mask = show.tune[i];
+                if matches!(beat, Sing(_)) {
+                    let sung = title(&show.tune[..=i]);
+                    show.say(format!("{sung}{}", if last { "!" } else { "…" }), 4., None);
+                    self.hear_seven(middle, Sound::CatMeow, -4., pitch(mask));
+                } else {
+                    self.hear_seven(middle, Sound::KnockDing, -3., BELL_DO * pitch(mask));
+                    if last {
+                        self.hear_seven(middle, Sound::KnockDong, -5., BELL_DO);
+                    }
+                }
+                self.flash_island(mask);
+            }
+            Say => {
+                let words = if show.tune.is_empty() {
+                    match show.voices.count_ones() {
+                        0 if self.laps() => "Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!".into(),
+                        0 => "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!".into(),
+                        7 if self.echo.song.awake => "Вся Первая семёрка на связи! А котёнок пока только повторяет. Научи его семи именам: лапа ждёт у озера.".into(),
+                        7 => "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится.".into(),
+                        n => format!("На перекличке {n} из 7! Кто молчит, видно в журнале: его письмо ещё не сложено."),
+                    }
+                } else {
+                    let name = title(&show.tune);
+                    format!("«{name}!» {SOLO} Это имя твоей рощи.")
+                };
+                self.tell_all(&words);
+            }
+            Ask => {
+                show.say("А кто восьмой?".into(), 2., None);
+                self.hear_seven(middle, Sound::KnockDing, -6., 1.);
+            }
+            Eighth => {
+                let who = self.eighth_names();
+                let greeting = if who.is_empty() { "это ты" } else { &who };
+                show.say(format!("Мур, {greeting}!"), 6., None);
+                let who = if who.is_empty() { "Это ты" } else { &who };
+                self.tell_all(&format!("«А кто восьмой?» — спрашивает семёрка. {who}!"));
+                self.hear_seven(middle, Sound::Fanfare, -9., 1.);
+            }
+            Leave => {
+                if show.invite {
+                    if show.tune.is_empty() || !self.heard_eighth() {
+                        self.tell_all("Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков.");
+                    } else {
+                        let name = title(&show.tune);
+                        self.tell_all(&format!("Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети."));
+                    }
+                }
+                if self.rainbow.choir_light.is_some() {
+                    self.light_choir(show.at, 0.55);
+                }
+            }
+        }
+    }
+
+    fn eighth_names(&self) -> String {
+        let nicks = (0..self.players()).map(|who| self.nick_of(who));
+        let mut named = nicks.filter(|&nick| !nick.is_empty() && nick != DEFAULT_NICK);
+        let mut names: Vec<_> = named.by_ref().take(4).collect();
+        if named.next().is_some() {
+            names.push("…");
+        }
+        names.join(", ")
+    }
+
+    fn hear_seven(&mut self, at: Vec2, sound: Sound, db: f64, pitch: f64) {
+        self.each_cat(|world| {
+            if at.distance_to(world.hero.position) <= HEARING {
+                world.overhear(at, sound, db, pitch);
+            } else if !matches!(sound, Sound::KnockPurr | Sound::KnockDeep) {
+                world.ear.hear(sound, db - 14., pitch);
+            }
+        });
+    }
+}

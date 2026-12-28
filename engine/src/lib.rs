@@ -94,6 +94,7 @@ pub mod props;
 pub mod rainbow;
 pub mod reactions;
 pub mod rocket;
+pub mod seven;
 pub mod shades;
 pub mod shadow;
 pub mod shout;

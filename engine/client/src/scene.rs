@@ -50,6 +50,7 @@ mod react;
 mod recap;
 mod rest;
 mod rocket;
+mod seven;
 mod show;
 mod ski;
 mod story;
@@ -936,10 +937,12 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
-        let text = match self.translated(text) {
-            Some(shown) => self.labels().line_in(self.lang, text, &shown),
-            None => self.labels().line(text),
-        };
+        let text = self
+            .seven_news(text)
+            .unwrap_or_else(|| match self.translated(text) {
+                Some(shown) => self.labels().line_in(self.lang, text, &shown),
+                None => self.labels().line(text),
+            });
         self.notes
             .notify_with_ink(&text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();

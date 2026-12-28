@@ -10,7 +10,9 @@ mod deeds;
 mod draw;
 mod dream;
 
-use super::{farm::flower::color_of, finds::how_to_grow, petal, GameWorld, RaidStage, STEP};
+use super::{
+    farm::flower::color_of, finds::how_to_grow, petal, rainbow::seven, GameWorld, RaidStage, STEP,
+};
 use crate::{
     body::{cell_of, center},
     canvas::Rect,
@@ -229,6 +231,17 @@ impl GameWorld {
     pub fn far_grove(&self) -> Option<&Song> {
         let song = &self.echo.song;
         (song.color != 0 && self.has_saga()).then_some(song)
+    }
+
+    /// Голос у ядра — островок этого цвета на горизонте подмигивает каждому котику.
+    pub(super) fn flash_island(&mut self, mask: u8) {
+        let Some(shape) = self.far_grove().and_then(|song| song.shape_of(mask)) else {
+            return;
+        };
+        for singer in self.singers_mut() {
+            singer.chant.shape = shape;
+            singer.chant.echo = 1.0;
+        }
     }
 
     /// Лапа проснулась и тянется из озера.
@@ -627,9 +640,12 @@ impl GameWorld {
         ))
     }
 
-    /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом. `None` —
-    /// они не об озере.
+    /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом, о
+    /// перекличке у ядра — её цветом. `None` — они не о голосах котёнка и семёрки.
     pub fn paw_ink(&self, words: &str) -> Option<Rgba> {
+        if let Some(ink) = seven::ink(words) {
+            return Some(ink);
+        }
         let song = &self.echo.song;
         if NEWS.iter().any(|news| words.contains(news)) {
             let last = song.words.last().map(|word| word.color);
@@ -848,7 +864,8 @@ impl GameWorld {
         let is_quiet = self.singer.chant.is_silent() && self.singer.piano.is_none();
         let is_near = self.hero.position.distance_to(paw) < HEARD;
         let is_heard = is_quiet && is_near && !self.knock.is_ringing();
-        self.singer.is_loud = is_heard && self.singer.glint.sings();
+        self.singer.is_loud =
+            is_heard && self.rainbow.concert.is_none() && self.singer.glint.sings();
         if self.singer.is_loud {
             let at = paw.offset(self.singer.glint.spot.x(), 0.0);
             self.overhear(at, Sound::BirdSplash, -14.0, 1.3);

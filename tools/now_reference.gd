@@ -5,7 +5,7 @@ extends "res://tools/load_reference.gd"
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
-## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Карточек ярмарки, переклички и схем в ядре
+## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Перекличка тоже зовёт к ядру. Карточек схем и ярмарки в этой сверке
 ## пока нет.
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
@@ -54,12 +54,10 @@ func _prepare_card() -> void:
 	_biomes = load("res://scripts/world/biomes.gd")
 	_village = load("res://scripts/world/village.gd")
 	_game.fair_rule = 2
-	# В проверках писем нет, пока о них не попросят.
-	load("res://scripts/world/roll_call.gd").staged = true
 	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
-			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]", "_part_turn(RollCall.call_card(), _signal_day)": "false",
+			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]",
 			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"})
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})

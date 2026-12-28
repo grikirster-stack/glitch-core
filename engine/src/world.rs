@@ -1453,6 +1453,7 @@ impl GameWorld {
         self.grow_fish();
         self.tend_signal();
         self.hold_signal();
+        self.step_seven();
         self.tend_voyage();
         self.watch_night();
         self.offstage(editing, Self::move_folk);

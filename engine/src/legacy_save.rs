@@ -142,6 +142,8 @@ impl LegacySave {
 #[derive(Clone, Debug)]
 pub struct Bundle {
     pub title: String,
+    /// Время состояния в истории (`SaveHistory.read`). Ноль — берём время файла.
+    pub at: i64,
     /// Файл слота, его открывает [`LegacySave::read`].
     pub main: Vec<u8>,
     pub parks: Vec<(Biome, Vec<u8>)>,
@@ -171,6 +173,7 @@ impl Bundle {
         }
         Ok(Self {
             title: clean_title(data.text("title", "")),
+            at: data.int("at", 0),
             main: main.ok_or(Error::Damaged)?.to_vec(),
             parks,
         })

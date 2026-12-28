@@ -3,13 +3,15 @@
 
 use super::{cargo, next, place, words::land, GameWorld, Hitch, TASKS};
 use crate::{
+    catalog::Rgba,
+    echo::{song::SCALE, tone},
     telescope::{Choir, News, Shot, View},
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
 
 /// Чьё письмо у каждого места в кругу семёрки (`RollCall.VOICES`).
-const SEATS: [Biome; 7] = [
+pub(in crate::world) const SEATS: [Biome; 7] = [
     Biome::Hell,
     Biome::Mushroom,
     Biome::Bones,
@@ -64,14 +66,19 @@ impl GameWorld {
         }
     }
 
+    /// Биты по гамме, не по порядку краёв. Состав известен и до первого сигнала.
+    pub fn seven_answers(&self) -> u8 {
+        SEATS.into_iter().enumerate().fold(0, |bits, (seat, from)| {
+            bits | (u8::from(self.has_letter(from)) << seat)
+        })
+    }
+
     /// Кто из Первой семёрки отозвался на сигнал ядра: те, чьи письма сложены.
     pub fn choir(&self) -> Choir {
         if self.rainbow.sends == 0 {
             return Choir::default();
         }
-        let answers = SEATS.into_iter().enumerate();
-        let voices = answers.map(|(seat, from)| u8::from(self.has_letter(from)) << seat);
-        let voices = voices.sum();
+        let voices = self.seven_answers();
         // Сам котёнок поёт, когда знает имя рощи и все имена вокруг неё.
         let song = &self.echo.song;
         let sings = voices == (1 << SEATS.len()) - 1 && song.is_whole();
@@ -80,6 +87,14 @@ impl GameWorld {
             newborn: sings.then_some(song.color),
             planted: Some(song.gift).filter(|&gift| sings && gift != 0),
         }
+    }
+
+    /// Звёздочка автора этого письма — та же, что горит над ядром и в телескопе. `None` — он ещё молчит.
+    pub fn letter_star(&self, letter: u8) -> Option<Rgba> {
+        let is_his = |&from: &Biome| place(from) as u8 - 1 == letter;
+        let seat = SEATS.iter().position(is_his)?;
+        let answered = self.choir().voices >> seat & 1 == 1;
+        answered.then(|| tone(SCALE[seat]))
     }
 
     /// Уже темно, и в небе звёзды.
