@@ -214,6 +214,12 @@ impl Scene {
         }
     }
 
+    /// Глава пройдена, и по её миру гуляют просто так.
+    pub fn is_story_over(&self) -> bool {
+        let mission = self.world.mission.as_ref();
+        mission.is_some_and(|mission| !mission.is_running())
+    }
+
     /// Первые слова главы: что сказал рассказчик, а в самой первой — ещё и чем управляют.
     pub fn begin_story(&mut self, said: Vec<String>) {
         let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);

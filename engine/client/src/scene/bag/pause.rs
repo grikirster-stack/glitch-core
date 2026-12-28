@@ -22,6 +22,7 @@ use crate::{
 use cards::Card;
 pub(in crate::scene) use cards::Surprise;
 use mur_glitch_core::{
+    campaign::Chapter,
     catalog::Item,
     chat::Mode,
     godot::Variant,
@@ -42,6 +43,9 @@ pub(crate) enum Wish {
     PlayMap,
     /// Записать мир и вернуться к карте.
     Leave,
+    /// Открыть главу кампании. Со вторым — с самого начала, даже если её уже ведёт путевой журнал.
+    Fly(Chapter),
+    Restart(Chapter),
     /// Открыть мир друзьям и закрыть его.
     Invite,
     Part,
@@ -119,6 +123,8 @@ enum Button {
     Turn(Page),
     Journal,
     Leave,
+    /// Начать главу кампании заново.
+    Restart,
     Invite,
     Part,
     /// Правила прочитаны.
@@ -157,6 +163,8 @@ pub(in crate::scene) struct Pause {
     guard: f64,
     /// Действие, для которого ждём новую клавишу.
     waits: Option<usize>,
+    /// Уже нажимали «Начать главу заново»: со второго раза она и правда начнётся.
+    sure: bool,
     /// Ответ на последнее нажатие и хорош ли он. Он встаёт на место строки под названием.
     told: (String, bool),
     /// Что вырастет, если уйти сейчас, и что выросло, пока котика не было.
@@ -350,7 +358,9 @@ impl Scene {
         }
         self.chirp(1.2);
         let names = self.actions();
+        let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
         let pause = self.pause.as_mut()?;
+        let is_sure = std::mem::replace(&mut pause.sure, button == Button::Restart);
         pause.waits = match button {
             Button::Key(i) if pause.waits != Some(i) => Some(i),
             _ => None,
@@ -364,6 +374,7 @@ impl Scene {
                 (words, true)
             }
             Button::Usual => ("Все клавиши — как было.".into(), true),
+            Button::Restart => ("Всё начнётся сначала. Точно? Нажми ещё раз".into(), false),
             _ => (String::new(), true),
         };
         match button {
@@ -380,6 +391,7 @@ impl Scene {
             Button::Share => return self.share_code(),
             Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
+            Button::Restart if is_sure => return chapter.map(Wish::Restart),
             Button::Invite if !self.knows_rules => self.turn_pause(Page::Rules),
             Button::Invite | Button::Agree => return Some(Wish::Invite),
             Button::Talk => self.open_chat(),
@@ -418,7 +430,7 @@ impl Scene {
             Button::Usual => return set("keys", Keymap::default().save()),
             Button::Learn(skill) => return self.learn(skill),
             Button::Take(perk) => self.ask(Command::TakeGift(perk)),
-            Button::Key(_) | Button::Nothing => (),
+            Button::Key(_) | Button::Restart | Button::Nothing => (),
         }
         None
     }
@@ -622,7 +634,13 @@ impl Scene {
             };
             list.push((Button::Turn(Page::Gift), words.into()));
         }
-        list.push((Button::Journal, "Журнал".into()));
+        let is_story = self.world.is_story();
+        let journal = if is_story {
+            "Путевой журнал"
+        } else {
+            "Журнал"
+        };
+        list.push((Button::Journal, journal.into()));
         list.push((Button::Turn(Page::Help(0)), "Управление".into()));
         list.push((Button::Turn(Page::Settings), "Настройки".into()));
         if self.world.is_workshop() {
@@ -643,7 +661,9 @@ impl Scene {
         } else if !self.world.is_workshop() && self.map_start.is_none() {
             list.push((Button::Invite, "Позвать друзей".into()));
         }
-        if !self.is_visiting() {
+        if is_story && self.party.is_none() {
+            list.push((Button::Restart, "Начать главу заново".into()));
+        } else if !self.is_visiting() && !self.is_story_over() {
             list.push((Button::Save, "Сохранить".into()));
         }
         let start = self.map_start.as_ref().filter(|start| start.available);
@@ -663,6 +683,8 @@ impl Scene {
             "Обычная игра начнётся на копии карты"
         } else if self.party.is_some() {
             "Друзья играют, и мир не ждёт"
+        } else if is_story && !self.is_story_over() {
+            "Путевой журнал запомнит это место"
         } else {
             "Мир ждёт тебя"
         };

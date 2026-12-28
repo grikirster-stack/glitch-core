@@ -170,7 +170,7 @@ impl Sheet {
 }
 
 impl Scene {
-    fn desk(&self) -> &'static Sheet {
+    fn bench(&self) -> &'static Sheet {
         if self.phone {
             &THUMBS
         } else {
@@ -247,7 +247,7 @@ impl Scene {
         let Some(mission) = self.mission() else {
             return 0;
         };
-        let (sheet, device) = (self.desk(), mission.device(stop));
+        let (sheet, device) = (self.bench(), mission.device(stop));
         let dial = mission.dial(stop).cloned().unwrap_or_default();
         let [body, now, _] = self.station_words(stop, &dial);
         let looked = matches!(device, Device::Bearing | Device::Trail).then(|| {
@@ -267,7 +267,7 @@ impl Scene {
         let mission = self.mission()?;
         let count = mission.buttons(station.stop).len();
         let device = mission.device(station.stop);
-        Some(self.desk().places(device, station.rows, count))
+        Some(self.bench().places(device, station.rows, count))
     }
 
     /// Нажать кнопку пульта.
@@ -303,7 +303,7 @@ impl Scene {
 
     pub(super) fn press_station(&mut self) {
         let at = self.cursor();
-        if self.desk().close.holds(at) {
+        if self.bench().close.holds(at) {
             self.station = None;
             return;
         }
@@ -466,7 +466,7 @@ impl Scene {
         let Some(places) = self.station_places(station) else {
             return;
         };
-        let sheet = self.desk();
+        let sheet = self.bench();
         let (big, line) = (sheet.big, sheet.line());
         let Area(x, y, wide, tall) = sheet.frame;
         canvas.rect(x, y, wide, tall, PAPER);

@@ -28,7 +28,7 @@ use crate::{
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, World},
 };
-use alloc::{format, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 
 /// До станции E достаёт с такого расстояния, а нажимать прибор можно, отойдя ещё немного.
 pub const REACH: f64 = 48.0;
@@ -166,8 +166,6 @@ pub struct Mission {
     began: f64,
     pub took: Option<f64>,
     pub warning: Option<Warning>,
-    /// Пора записать путевой журнал. Флаг снимает тот, кто хранит файлы.
-    pub is_due: bool,
 }
 
 /// Три условия звёзд: глава пройдена, котик ни разу не погиб, прошёл быстро.
@@ -198,7 +196,6 @@ impl Mission {
             began: 0.0,
             took: None,
             warning: None,
-            is_due: false,
         }
     }
 
@@ -347,6 +344,13 @@ impl Mission {
             Chapter::Launch => (self.stage < 3).then_some(EVENING),
             _ => Some(NOON),
         }
+    }
+
+    /// Что сказать тому, кто пришёл посреди главы: которая она и что сейчас делают.
+    pub fn greeting(&self) -> Vec<String> {
+        let head = format!("Глава {}. {}", self.chapter.number(), self.chapter.book().title);
+        let line = self.episode().map(|episode| episode.line.into());
+        [head].into_iter().chain(line).collect()
     }
 
     /// Быстрее стольких секунд — ещё одна звезда.
@@ -689,7 +693,6 @@ impl GameWorld {
         if !mission.has(station) {
             mission.found.push(station);
         }
-        mission.is_due = true;
         let words = station.after();
         if !words.is_empty() {
             self.tell_all(words);
@@ -723,7 +726,6 @@ impl GameWorld {
             return;
         };
         (mission.stage, mission.latched, mission.check) = (stage, 0, 0.0);
-        mission.is_due = true;
         let Some(episode) = mission.episode() else {
             return self.finish_chapter();
         };
@@ -736,7 +738,7 @@ impl GameWorld {
         let now = self.clock.seconds;
         if let Some(mission) = &mut self.mission {
             mission.took = Some((now - mission.began).max(0.0));
-            (mission.is_due, mission.warning) = (false, None);
+            mission.warning = None;
         }
         self.each_cat(Self::award_stars);
     }
@@ -863,7 +865,6 @@ impl GameWorld {
         if !mission.press(stop, device, button, refusal) {
             return false;
         }
-        mission.is_due = true;
         match stop {
             Stop::Crate => {}
             Stop::Sled => mission.braked = !mission.braked,

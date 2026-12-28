@@ -120,9 +120,6 @@ impl GameWorld {
         let last = chapter.book().episodes.len() - 1;
         self.enter_stage(log.stage.min(last));
         self.tell_all("Продолжаем с того места, где остановились.");
-        if let Some(mission) = &mut self.mission {
-            mission.is_due = false;
-        }
     }
 }
 

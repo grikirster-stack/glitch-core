@@ -2,6 +2,7 @@
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
 mod album;
+pub(crate) mod flights;
 mod threads;
 mod trial;
 mod workshop;
@@ -78,6 +79,7 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
     // Навыки могли учить в обеих версиях, и купленное не пропадает.
     profile.skills = learnt.best(Skills(profile.skills)).0;
     profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
+    profile.add_chapters(&legacy);
     profile
 }
 

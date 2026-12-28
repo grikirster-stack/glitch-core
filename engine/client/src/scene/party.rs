@@ -174,14 +174,18 @@ impl Scene {
         self.party.as_ref()?.over
     }
 
-    /// Мир для файла, пока играют друзья. Перед записью закрывают окна и будят погибших, а трогать
-    /// настоящий мир нельзя: у остальных он остался бы прежним. `None` — игра одиночная.
+    /// Мир для файла, пока играют друзья или идёт глава. Перед записью закрывают окна и будят погибших, а
+    /// трогать настоящий мир нельзя: у остальных он остался бы прежним, а главу записывают посреди дела.
+    /// `None` — игра обычная.
     pub(crate) fn copy_to_save(&mut self) -> Option<GameWorld> {
-        self.party.as_ref()?;
+        if self.party.is_none() && !self.world.is_story() {
+            return None;
+        }
         self.recall();
         self.world.share_turn();
-        let mut copy = GameWorld::from_snapshot(&self.world.snapshot())?;
+        let copy = GameWorld::from_snapshot(&self.world.snapshot());
         self.take_seat();
+        let mut copy = copy?;
         copy.close_bag();
         copy.wake_home();
         Some(copy)
