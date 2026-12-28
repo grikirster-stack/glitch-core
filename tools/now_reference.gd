@@ -102,12 +102,17 @@ func _ask_worlds(path: String, title: String, count: int, worlds := WORLDS) -> v
 			deeds.append([deed, wait, touch, _ask(touch)])
 			thought += Time.get_ticks_usec() - start
 		_leave()
-		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "boxes": _boxes.duplicate(),
-				"burners": _burners.duplicate(), "deeds": deeds, "lived": var_to_bytes(_save.gather())})
+		cases.append(_note_world({"file": file, "skills": Skills.pack(_hero.skills), "boxes": _boxes.duplicate(),
+				"burners": _burners.duplicate(), "deeds": deeds, "lived": var_to_bytes(_save.gather())}))
 	_game.remove_child(_voyage)
 	print("%s — %d миров по %d вопросов, %d мкс на вопрос и %d мкс на кадр" % [title, cases.size(), count,
 			thought / (cases.size() * count), _spent / frames])
 	_finish(path, {"worlds": cases})
+
+
+## Что ещё записать об этом мире.
+func _note_world(case: Dictionary) -> Dictionary:
+	return case
 
 
 ## Сколько кадров проживёт мир после этого дела. Сменилась карта лучей или время суток — дадим это заметить

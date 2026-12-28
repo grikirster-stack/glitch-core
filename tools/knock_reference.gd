@@ -38,9 +38,16 @@ var _calm: GDScript
 var _switch := Vector2i(-1, -1)
 var _lines: Array = []
 var _knocks: Array = []
+## Какие звуки записывать.
+var _heeds := SPECTACLE
 
 
 func _run() -> void:
+	_prepare_story()
+	_ask_worlds(KNOCK_OUTPUT, "История «Кто стучит?»", 160, 8)
+
+
+func _prepare_story() -> void:
 	_prepare_card()
 	_tech = root.get_node("Tech")
 	_game.connect("notification", func(text: String, _color: Color) -> void: _lines.append(text))
@@ -54,7 +61,6 @@ func _run() -> void:
 		"not PixelCanvas.can_draw()": "false",
 		"dots(self, ": "dots(Pen.pen, ",
 	}).new()
-	_ask_worlds(KNOCK_OUTPUT, "История «Кто стучит?»", 160, 8)
 
 
 func _finish(path: String, data: Dictionary) -> void:
@@ -345,10 +351,14 @@ func _frame() -> void:
 	super()
 	if _world.yard_neighbour != null:
 		_world.yard_neighbour._process(FRAME)   # облачко над крыльцом гаснет само
+	_listen()
+
+
+func _listen() -> void:
 	var heard: PackedFloat64Array = _ears.take()
 	for i in range(0, heard.size(), 5):
 		var id: String = _ears.names[int(heard[i])]
-		if SPECTACLE.has(id):
+		if _heeds.has(id):
 			_knocks.append([id, Vector2(heard[i + 1], heard[i + 2]) if is_finite(heard[i + 1]) else NEVER, heard[i + 3], heard[i + 4]])
 
 

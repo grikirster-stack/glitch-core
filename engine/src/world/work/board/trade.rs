@@ -22,7 +22,8 @@ use crate::{
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 use core::cmp::Ordering;
 
-const STALL_HOW: &str = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и \
+const STALL_HOW: &str =
+    "Выполни задание жителя Мурграда — откроется рецепт прилавка, и \
                                     горожане придут за покупками.";
 pub(super) const MAIL_HOW: &str =
     "С прилавком откроется почтовая площадка: ракета возит товары другим \

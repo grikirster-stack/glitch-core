@@ -406,7 +406,7 @@ impl GameWorld {
     }
 
     /// Дотянется ли лапа до котика, чей ход.
-    pub(super) fn reaches_paw(&self) -> bool {
+    pub fn reaches_paw(&self) -> bool {
         let is_near = |shore: Shore| {
             let away = shore.at().distance_squared_to(self.hero.position);
             away <= REACH * REACH

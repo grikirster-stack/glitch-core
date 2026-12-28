@@ -51,6 +51,7 @@ var _fishery: GDScript
 var _blast: GDScript
 var _chimes: GDScript
 var _hero: Node2D
+var _echo: Node2D   # озеро с лапой: scripts/world/star_echo.gd
 var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
 ## Микросекунды, за которые игра прожила открытые миры.
@@ -108,7 +109,21 @@ func _prepare() -> void:
 	var scene := Node2D.new()   # тени и вещи живут в сцене
 	root.add_child(scene)
 	current_scene = scene
+	_wake_lake(scene)
 	_enter()
+
+
+## Озеро с лапой. Имя рощи и пойманного зайчика игра помнит в профиле того, кто снимает эталон, — здесь профиль
+## не трогаем.
+func _wake_lake(scene: Node2D) -> void:
+	_echo = _rewrite("res://scripts/world/star_echo.gd", [
+		["const HIT := ", "static var glint_told: bool = false\nconst HIT := "],
+		['Profile.read_flag("story", "glint")', "glint_told"],
+		['Profile.write_flag("story", "glint")', "glint_told = true"],
+		["Profile.write_grove(d)", "pass"],
+	]).new()
+	_echo.set_process(false)   # её кадры считает _frame
+	scene.add_child(_echo)
 
 
 ## Тени сверяются шаг в шаг, поэтому время и случай у них свои: вместо часов процессора — `now_ms`,
@@ -1389,6 +1404,7 @@ func _frame() -> void:
 	for p: Node2D in get_nodes_in_group("phantom"):
 		if p.is_queued_for_deletion():
 			p.free()   # налёт не дошёл: его тень исчезает в конце кадра
+	_echo._process(FRAME)
 
 
 ## Дикие черви: кто приползёт к котику в глубину и какие набеги будут этой ночью. Свои две секунды

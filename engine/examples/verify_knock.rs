@@ -2,7 +2,7 @@
 //! стучат так же, карточка ведёт туда же, а слова, звуки и свет те же.
 #[allow(dead_code)]
 #[path = "verify_now.rs"]
-mod now;
+pub mod now;
 
 use mur_glitch_core::{
     canvas::{Canvas, Draw, Rect},
@@ -18,12 +18,6 @@ use mur_glitch_core::{
 use now::{act, cell, place, shown};
 use std::collections::BTreeMap;
 
-const SOUNDS: [(Sound, &str); 4] = [
-    (Sound::KnockDing, "knock_ding"),
-    (Sound::KnockDong, "knock_dong"),
-    (Sound::KnockDeep, "knock_deep"),
-    (Sound::KnockPurr, "knock_purr"),
-];
 /// С чего начинаются слова игры об этой истории.
 const LINES: [&str; 7] = [
     "Колокольчик у Большого дерева",
@@ -36,35 +30,70 @@ const LINES: [&str; 7] = [
 ];
 const ALL_TOLD: &str = "Шесть котиков — шесть ответов";
 
+/// Глава истории: что в ней слышно, что котик делает сверх обычного и что ещё сверяют.
+pub trait Chapter {
+    const SOUNDS: &'static [(Sound, &'static str)];
+
+    /// Эти слова игры — о ней.
+    fn is_own(line: &str) -> bool;
+
+    fn open(&mut self, _case: &Variant) {}
+
+    fn live(&mut self, world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Heard) {
+        live(world, case, deed, heard);
+    }
+
+    /// `extra` — что инструмент записал после истории. Возвращает расхождения.
+    fn compare(&mut self, _world: &GameWorld, _extra: &[Variant], _when: &str) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+pub struct Knock;
+
+impl Chapter for Knock {
+    const SOUNDS: &'static [(Sound, &'static str)] = &[
+        (Sound::KnockDing, "knock_ding"),
+        (Sound::KnockDong, "knock_dong"),
+        (Sound::KnockDeep, "knock_deep"),
+        (Sound::KnockPurr, "knock_purr"),
+    ];
+
+    fn is_own(line: &str) -> bool {
+        let mut starts = LINES.iter().chain([&ALL_TOLD]);
+        starts.any(|&start| line.starts_with(start))
+    }
+}
+
 /// Что сказала игра и какие удары прозвучали с прошлого вопроса.
-#[derive(Default)]
-struct Heard {
+pub struct Heard {
+    sounds: &'static [(Sound, &'static str)],
     lines: Vec<Variant>,
     knocks: Vec<Variant>,
 }
 
 impl Heard {
-    fn listen(&mut self, world: &mut GameWorld) {
+    pub fn listen(&mut self, world: &mut GameWorld) {
         self.lines.extend(world.said.drain(..).map(Variant::String));
         for cue in world.ear.cues.drain(..) {
-            let Some((_, name)) = SOUNDS.iter().find(|(sound, _)| *sound == cue.sound) else {
+            let mut sounds = self.sounds.iter();
+            let Some((_, name)) = sounds.find(|(sound, _)| *sound == cue.sound) else {
                 continue;
             };
             let at = cue.at.unwrap_or(Vec2::new(-1., -1.));
-            let volume = f64::from(cue.volume);
-            assert_eq!(cue.pitch, 1.0.into());
-            let knock: [Variant; 4] = [(*name).into(), at.into(), volume.into(), 1.0.into()];
+            let (volume, pitch) = (f64::from(cue.volume), f64::from(cue.pitch.low));
+            let knock: [Variant; 4] = [(*name).into(), at.into(), volume.into(), pitch.into()];
             self.knocks.push(knock.into_iter().collect());
         }
     }
 
-    fn step(&mut self, world: &mut GameWorld) {
+    pub fn step(&mut self, world: &mut GameWorld) {
         world.step();
         self.listen(world);
     }
 
     /// История по порядку `_story` в инструменте. Рисунок сверяется отдельно: он последний.
-    fn story(&mut self, world: &GameWorld, is_calm: &Variant) -> Vec<Variant> {
+    fn story<C: Chapter>(&mut self, world: &GameWorld, is_calm: &Variant) -> Vec<Variant> {
         let file = world.save();
         let known = file.get("game").and_then(|game| game.get("knock"));
         let known = known
@@ -79,7 +108,7 @@ impl Heard {
         };
         let story = vec![
             known,
-            own(&core::mem::take(&mut self.lines)),
+            own::<C>(&core::mem::take(&mut self.lines)),
             core::mem::take(&mut self.knocks).into_iter().collect(),
             world.bell_hint().unwrap_or("").into(),
             world.has_knock_gift().into(),
@@ -94,28 +123,78 @@ impl Heard {
 
 fn main() {
     let dump = now::dump("knock");
-    let (mut failures, mut asked, mut drawn) = (0, 0, 0);
-    let mut told: BTreeMap<String, u32> = BTreeMap::new();
+    let mut report = check(&dump, &mut Knock);
+    for gift in dump.list("gifts") {
+        let [time, light] = gift.as_array().unwrap() else {
+            panic!("{gift:?}");
+        };
+        let mut canvas = Canvas::default();
+        street::gift(&mut canvas, time.as_float().unwrap());
+        report.drawn += canvas.list.len();
+        if let Some(words) = differs(light, &canvas) {
+            eprintln!("Подарок на секунде {time:?}: {words}");
+            report.failures += 1;
+        }
+    }
+    report.finish("История «Кто стучит?»");
+}
+
+/// Сколько чего сверили.
+#[derive(Default)]
+pub struct Report {
+    failures: usize,
+    asked: usize,
+    pub drawn: usize,
+    told: BTreeMap<String, u32>,
+}
+
+impl Report {
+    pub fn finish(self, title: &str) {
+        let Self { asked, drawn, .. } = self;
+        assert_eq!(self.failures, 0, "Количество расхождений");
+        println!("{title} совпала: вопросов {asked}, команд рисования {drawn}, дел:");
+        for (words, count) in self.told {
+            println!("  {words} — {count}");
+        }
+    }
+}
+
+/// Столько граф у карточки. За ней — история, а дальше — своё у каждой главы.
+const CARD: usize = 15;
+
+pub fn check<C: Chapter>(dump: &Variant, chapter: &mut C) -> Report {
+    let Report {
+        mut failures,
+        mut asked,
+        mut drawn,
+        mut told,
+    } = Report::default();
     for (number, case) in dump.list("worlds").iter().enumerate() {
         let mut world = now::open(case);
         world.sower.nick = DEFAULT_NICK.into();
+        chapter.open(case);
         let title = format!("Мир {number}, {}", world.land.biome.id());
         let before = failures;
-        let mut heard = Heard::default();
+        let mut heard = Heard {
+            sounds: C::SOUNDS,
+            lines: Vec::new(),
+            knocks: Vec::new(),
+        };
         for (count, step) in case.list("deeds").iter().enumerate() {
             let [deed, wait, touch, card] = step.as_array().unwrap() else {
                 panic!("{step:?}");
             };
             let deed = deed.as_array().unwrap();
             let fish = world.purse.fish;
-            live(&mut world, case, deed, &mut heard);
+            chapter.live(&mut world, case, deed, &mut heard);
             let is_purse = deed[0].as_str() == Some("purse");
             let fish = world.purse.fish.filter(|_| is_purse).or(fish);
             for _ in 0..wait.as_int().unwrap() {
                 heard.step(&mut world);
             }
             world.purse.fish = fish;
-            let (story, godot) = card.as_array().unwrap().split_last().unwrap();
+            let (godot, story) = card.as_array().unwrap().split_at(CARD);
+            let (story, extra) = story.split_first().unwrap();
             let rust = world.now(*touch == Variant::Bool(true));
             let rust = rust.map(|card| shown(&world, card, godot.last().unwrap()));
             asked += 1;
@@ -130,8 +209,9 @@ fn main() {
             let (light, godot) = story.as_array().unwrap().split_last().unwrap();
             let is_calm = godot.last().unwrap();
             let mut godot = godot.to_vec();
-            godot[1] = own(godot[1].as_array().unwrap());
-            let rust = heard.story(&world, is_calm);
+            godot[1] = own::<C>(godot[1].as_array().unwrap());
+            godot[2] = heard_in_f32(&godot[2]);
+            let rust = heard.story::<C>(&world, is_calm);
             for (godot, rust) in godot
                 .iter()
                 .zip(&rust)
@@ -147,6 +227,10 @@ fn main() {
                 eprintln!("{}, свет: {words}", when());
                 failures += 1;
             }
+            for words in chapter.compare(&world, extra, &when()) {
+                eprintln!("{}\n  {words}", when());
+                failures += 1;
+            }
             if failures > before {
                 break;
             }
@@ -157,33 +241,28 @@ fn main() {
             failures += now::close(&title, case, &mut world);
         }
     }
-    for gift in dump.list("gifts") {
-        let [time, light] = gift.as_array().unwrap() else {
-            panic!("{gift:?}");
-        };
-        let mut canvas = Canvas::default();
-        street::gift(&mut canvas, time.as_float().unwrap());
-        drawn += canvas.list.len();
-        if let Some(words) = differs(light, &canvas) {
-            eprintln!("Подарок на секунде {time:?}: {words}");
-            failures += 1;
-        }
-    }
-    assert_eq!(failures, 0, "Количество расхождений");
-    println!("История «Кто стучит?» совпала: вопросов {asked}, команд рисования {drawn}, дел:");
-    for (words, count) in told {
-        println!("  {words} — {count}");
+    Report {
+        failures,
+        asked,
+        drawn,
+        told,
     }
 }
 
 /// Слова игры об этой истории. Об остальном она говорит своим чередом.
-fn own(lines: &[Variant]) -> Variant {
-    let is_own = |line: &&Variant| {
-        let mut starts = LINES.iter().chain([&ALL_TOLD]);
-        let line = line.as_str().unwrap();
-        starts.any(|&start| line.starts_with(start))
-    };
+fn own<C: Chapter>(lines: &[Variant]) -> Variant {
+    let is_own = |line: &&Variant| C::is_own(line.as_str().unwrap());
     lines.iter().filter(is_own).cloned().collect()
+}
+
+/// Громкость и высота звуков в ядре — числа покороче, чем в игре.
+fn heard_in_f32(knocks: &Variant) -> Variant {
+    let short = |part: &Variant| match *part {
+        Variant::Float(x) => f64::from(x as f32).into(),
+        ref part => part.clone(),
+    };
+    let short = |knock: &Variant| -> Variant { knock.as_array().unwrap().iter().map(short).collect() };
+    knocks.as_array().unwrap().iter().map(short).collect()
 }
 
 fn godot_words(card: &Variant) -> String {
@@ -192,7 +271,7 @@ fn godot_words(card: &Variant) -> String {
 }
 
 /// Дела этой истории. Остальные те же, что в `verify_now`.
-fn live(world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Heard) {
+pub fn live(world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Heard) {
     let building = |world: &GameWorld, i: usize| world.building_at(cell(&deed[i])).unwrap();
     match deed[0].as_str().unwrap() {
         "ring" => {
@@ -215,6 +294,8 @@ fn live(world: &mut GameWorld, case: &Variant, deed: &[Variant], heard: &mut Hea
             world.talk_to(npc);
             let speech = world.villagers[npc].body.speech.take().unwrap();
             assert_eq!(Some(speech.text.as_str()), deed[2].as_str());
+            // Инструмент спрашивает деревню сам, а мяукает в игре котик, который заговорил.
+            world.ear.cues.clear();
         }
         "study" => {
             world.hero.position = place(&deed[2]);
