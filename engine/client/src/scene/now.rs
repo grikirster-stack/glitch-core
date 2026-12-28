@@ -2,13 +2,13 @@
 //! рамка, к далёкой ведёт стрелка у края, а нажатие на карточку показывает цель камерой или
 //! открывает нужный рецепт (scripts/ui/hud.gd). Что на ней, решает engine/src/world/now.rs.
 use super::{
-    hud::{CHOSEN, LINE, PLATE, PLATE_HI, VEIL},
+    hud::{CHOSEN, LINE, PLATE_HI, VEIL},
     Scene, STEP,
 };
 use crate::{
     render::{blend, Canvas},
     screen::Device,
-    text,
+    text, title,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -26,7 +26,7 @@ const LOOK: f64 = 2.;
 /// Настолько за секунду успокаивается колокольчик.
 const CALM: f64 = 1.2;
 /// Счёт и ради чего всё.
-const LIFE: u32 = 0x7fe6d2;
+const LIFE: u32 = title::MINT;
 /// Полоски бака и щита, пока котолёт заправляется.
 const TANK: u32 = 0xf2994a;
 pub(super) const SHIELD: u32 = 0x66d9ff;
@@ -203,7 +203,7 @@ impl Scene {
         };
         let [x, y, wide, tall] = area;
         canvas.fill(rect(area), VEIL, (0, 0));
-        canvas.border(x, y, wide, tall, blend(PLATE, LINE, 90));
+        canvas.border(x, y, wide, tall, title::BORDER);
         canvas.rect(x + 3, y + 3, 20, 20, PLATE_HI);
         let icon = self.now.card.as_ref().map(|card| card.icon);
         match icon.filter(|&icon| icon != Item::NONE) {
