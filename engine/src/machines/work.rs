@@ -1,6 +1,6 @@
 //! Места работников и копилка. Котика рисует его место, как и в игре.
 
-use super::{plates, Pen};
+use super::{plates, sign::Wins, Pen};
 use crate::{
     art::pal::{BEAM, WOOD, WOOD_D, WOOD_HI},
     beams::{self, STEPS},
@@ -129,7 +129,7 @@ impl Pen<'_> {
 
     /// Ящик заказа и носильщик: обратно он несёт свёрток с вещью.
     pub(super) fn porter(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
-        self.order_box(false);
+        self.order_box(world.is_foreign_chest(i));
         let cargo = match &place.job {
             Job::Box(orders) if place.stand.returns => Some(match orders.errand.item {
                 Item::NONE => OAK_HI,
@@ -460,8 +460,8 @@ impl Pen<'_> {
     }
 
     /// Кошка-копилка. `level` — уровень, `fish` — сколько рыбок, `locked` — замок под красным
-    /// лучом, `wins` — победы на ярмарке, до трёх флажков.
-    pub fn pail(&mut self, level: u8, fish: usize, locked: bool, wins: u8) {
+    /// лучом, `wins` — победы хозяина на ярмарке.
+    pub fn pail(&mut self, level: u8, fish: usize, locked: bool, wins: i32) {
         const EAR: Rgba = Rgba::opaque(0xFF9AB0);
         for (x, tip) in [(-6, -5), (2, 4)] {
             self.parts(&[
@@ -511,16 +511,7 @@ impl Pen<'_> {
         if let Some(cloth) = self.crew {
             worker::flag(self.canvas, cloth);
         }
-        // Больше трёх побед игра пишет числом у двух флажков, строк у ядра пока нет.
-        let flags = if wins > 3 { 2 } else { wins as i8 };
-        for i in 0..flags {
-            let x = [-7, -11, -14][flags as usize - 1] + i * 7;
-            self.parts(&[(POLE, [x, -18, 1, 9]), (GOLD, [x, -19, 1, 1])]);
-            for (row, width) in (0..).zip([2, 4, 5, 4, 2]) {
-                let color = if row < 2 { Rgba::opaque(0xFF7A5C) } else { RED };
-                self.part([x + 1, -18 + row, width, 1], color);
-            }
-        }
+        Wins::over_pail(wins).draw(self.canvas);
     }
 
     /// Столбик хранителя мира с отпечатком лапы.

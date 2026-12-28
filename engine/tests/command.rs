@@ -232,7 +232,7 @@ fn no_command_breaks_the_world() {
         }
     }
     let known = done.iter().take_while(|&&count| count > 0).count();
-    assert!(known >= 27 && done.iter().sum::<i32>() > 10_000, "{done:?}");
+    assert!(known >= 28 && done.iter().sum::<i32>() > 10_000, "{done:?}");
     let again = GameWorld::from_snapshot(&world.snapshot()).unwrap();
     assert_eq!(again.digest(), world.digest());
 }

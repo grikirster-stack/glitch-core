@@ -12,6 +12,7 @@ use layout::{Key, Leaf, List, Sheet};
 use mur_glitch_core::{
     scheme::{Scheme, PAGES},
     world::Command,
+    worldgen::Cell,
 };
 
 /// Задание Звездочёта стоит в начале своей строки (`page_line`).
@@ -66,11 +67,23 @@ impl Scene {
 
     /// Открыть тетрадь там, где её закрыли. Пока Звездочёт ждёт кодовый замок — сразу на нём.
     pub(in crate::scene) fn open_schemes(&mut self) {
-        self.resume();
-        self.end_touch();
         if self.world.lock_order() == Some(false) {
             self.scheme_page = order_page();
         }
+        self.show_schemes();
+    }
+
+    /// Подсмотреть схему, которая работает у соседа по ярмарке.
+    pub(in crate::scene) fn peek_scheme(&mut self, cell: Cell) {
+        if let Some(page) = self.world.neighbor_scheme(cell) {
+            self.scheme_page = page;
+            self.show_schemes();
+        }
+    }
+
+    fn show_schemes(&mut self) {
+        self.resume();
+        self.end_touch();
         self.schemes = Some(SchemeBook {
             scheme: PAGES[self.scheme_page].scheme(),
             first: 0,

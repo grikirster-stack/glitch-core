@@ -3,7 +3,7 @@
 //! карточка говорит не дольше [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело
 //! сдвинулось — счёт времени заново.
 //!
-//! Ярмарка соседей, схемы и история придут сюда со своими системами.
+//! Схемы и история придут сюда со своими системами.
 
 mod build;
 mod pond;
@@ -15,11 +15,12 @@ use crate::{
         balance::{WORKER_HIRE_CELLS, WORK_CHEST_CELLS},
         Item,
     },
+    fair::FOCUS_MIN,
     math::Vec2,
     terrain::Biome,
     world::{
-        work::{words::plural, Lack, Need},
-        GameWorld,
+        work::{words::plural, Household, Lack, Need},
+        FairRule, GameWorld,
     },
     worldgen::Cell,
 };
@@ -60,6 +61,8 @@ enum Call {
     School,
     /// Прилавок не видит урожая: перенести его.
     Shop,
+    /// На ярмарку соседей.
+    Fair,
     Statue,
 }
 
@@ -121,6 +124,8 @@ pub(super) struct Memory {
     /// Где лежит урожай, которого не видит прилавок, и снят ли прилавок.
     crops: Option<Vec2>,
     is_taken: bool,
+    /// Карточка только что позвала на ярмарку. Сколько раз звала, помнит хозяйство: об этом миру скажет команда.
+    has_invited: bool,
     /// В какой день ниндзя ждали в прошлый раз и сколько вечеров.
     evening: Option<i64>,
     evenings: u32,
@@ -212,6 +217,7 @@ impl Memory {
 
     fn make_offer(&mut self, world: &GameWorld) {
         self.offer = self.pick_offer(world);
+        self.has_invited |= self.offer == Some(Offer::Fair);
         self.offered = Wait::default();
     }
 
@@ -290,8 +296,10 @@ impl Memory {
         if let Some(call) = self.call {
             let shown = |since| (0.0..CALLS).contains(&(now - since));
             let is_shown = self.since.is_some_and(shown);
-            // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены.
-            if is_shown && bound && (call != Call::Statue || world.statue_step(false).is_some()) {
+            // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены или в ярмарку вступили.
+            let is_moot =
+                matches!(call, Call::Fair | Call::Statue) && self.call_step(world, call).is_none();
+            if is_shown && bound && !is_moot {
                 return None;
             }
             let step = is_shown.then(|| self.call_step(world, call)).flatten();
@@ -324,6 +332,7 @@ impl Memory {
             }
             Call::School => self.school = Some(day),
             Call::Shop => self.shop = Some(day),
+            Call::Fair => self.has_invited = true,
             Call::Statue => {
                 self.statue = Some(day);
                 self.statue_calls += 1;
@@ -344,6 +353,8 @@ impl Memory {
             Some(Call::Mend)
         } else if self.shop != day && self.shop_step(world).is_some() {
             Some(Call::Shop)
+        } else if world.is_fair_card_due() {
+            Some(Call::Fair)
         } else if self.school != day && world.school_step().is_some() {
             Some(Call::School)
         } else if self.statue != day
@@ -361,6 +372,7 @@ impl Memory {
             Call::Mend => world.mend_step(),
             Call::School => world.school_step(),
             Call::Shop => self.shop_step(world),
+            Call::Fair => world.fair_step(),
             Call::Statue => world.statue_step(false),
         }
     }
@@ -437,7 +449,54 @@ impl Memory {
     }
 }
 
+/// Столько раз за игру карточка зовёт на ярмарку, и не чаще раза в день.
+const FAIR_TIMES: i64 = 3;
+
 impl GameWorld {
+    /// Можно ли звать котика на ярмарку: туда вступают по желанию, двор за прошлую смену сам принёс, сколько нужно,
+    /// а хозяин ещё не вошёл (`_fair_calls`).
+    fn calls_to_fair(&self) -> bool {
+        let [earned, _] = self.earned_yesterday(self.uid);
+        self.has_fair()
+            && self.fair_rule() == FairRule::Open
+            && self.my_yard().is_none()
+            && earned >= FOCUS_MIN.into()
+    }
+
+    fn is_fair_card_due(&self) -> bool {
+        let farm = self.household(self.uid);
+        let is_due =
+            |farm: &Household| farm.fair_calls < FAIR_TIMES && farm.fair_day != self.clock.day;
+        farm.is_some_and(is_due) && self.calls_to_fair()
+    }
+
+    /// Позвала ли карточка только что на ярмарку. Клиент скажет об этом миру командой.
+    pub fn take_fair_call(&mut self) -> bool {
+        take(&mut self.focus.farm.has_invited)
+    }
+
+    /// Карточка позвала на ярмарку. Приглашение прочитали — больше не зовём, решение за хозяином (`fair_opened`).
+    pub(in crate::world) fn note_fair_call(&mut self, is_read: bool) {
+        let day = self.clock.day;
+        if self.household(self.uid).is_none() {
+            return;
+        }
+        let farm = self.household_mut(self.uid);
+        if !is_read {
+            (farm.fair_calls, farm.fair_day) = (farm.fair_calls + 1, day);
+            return;
+        }
+        farm.fair_calls = FAIR_TIMES;
+        let memory = &mut self.focus.farm;
+        if memory.offer == Some(Offer::Fair) {
+            memory.turn = Offer::Fair.place() + 1;
+            memory.offer = None;
+        }
+        if memory.call == Some(Call::Fair) {
+            (memory.call, memory.since) = (None, None);
+        }
+    }
+
     fn ask_farm(&mut self, ask: impl FnOnce(&mut Memory, &Self) -> Option<Card>) -> Option<Card> {
         self.settle_waters();
         let mut memory = take(&mut self.focus.farm);

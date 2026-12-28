@@ -201,11 +201,11 @@ impl Phantom {
         pace(mates).hold
     }
 
-    /// Сколько теней сейчас в кольце вместе с этой. Тень налёта не в счёт.
+    /// Сколько теней сейчас в кольце вместе с этой. Тень налёта и лазутчик не в счёт.
     fn count_mates(&mut self, world: &GameWorld, others: &mut Others) -> usize {
         let mut near = usize::from(self.touch_gap(world) <= RING);
         for other in others.iter_mut().flat_map(|part| part.iter_mut()) {
-            let counts = other.alive && !other.is_raider();
+            let counts = other.alive && !other.is_small();
             near += usize::from(counts && other.touch_gap(world) <= RING);
         }
         near.max(1)
@@ -250,6 +250,7 @@ impl Phantom {
         self.breath.base.retain(|cell| !gone.contains(cell));
         self.prey = self.prey.filter(|cell| !gone.contains(cell));
         self.catch.pail = self.catch.pail.filter(|cell| !gone.contains(cell));
+        self.lose_bank(gone);
     }
 
     fn notice_stuck(&mut self, world: &GameWorld) {

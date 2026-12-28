@@ -57,6 +57,11 @@ impl GameWorld {
         }
     }
 
+    /// Рубит ли такое дерево лесоруб. Сад соседей по ярмарке он не трогает.
+    fn can_fell(&self, plant: &Plant) -> bool {
+        falls(plant) && self.orchard_of(plant).is_none()
+    }
+
     /// Деревья не дальше восьми клеток, которые лесоруб рубит, хотя бы и ростки: номер и сколько до
     /// них по сторонам.
     pub(super) fn grove(&self, i: usize) -> impl Iterator<Item = (usize, i32, i32)> + '_ {
@@ -68,7 +73,7 @@ impl GameWorld {
                 let (x, y) = plant.stands();
                 let (dx, dy) = (x - cell.x, y - cell.y);
                 let near = dx.abs() <= LUMBER_REACH && dy.abs() <= LUMBER_REACH;
-                (near && falls(plant)).then_some((n, dx, dy))
+                (near && self.can_fell(plant)).then_some((n, dx, dy))
             })
     }
 
@@ -156,10 +161,11 @@ impl GameWorld {
     pub(super) fn fell_tree(&mut self, i: usize) {
         let number = self.lumber(i).plant;
         let seconds = self.clock.seconds;
-        let plant = self.plants.get_mut(number);
-        let Some(plant) = plant.filter(|plant| falls(plant) && plant.is_grown(seconds)) else {
+        let plant = self.plants.get(number);
+        if !plant.is_some_and(|plant| self.can_fell(plant) && plant.is_grown(seconds)) {
             return;
-        };
+        }
+        let plant = &mut self.plants[number];
         let breed = plant.kind.breed();
         let wood = breed.wood.iter();
         let mut cargo: Vec<Stack> = wood.map(|&(item, n)| Stack::new(item, n)).collect();

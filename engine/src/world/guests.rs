@@ -95,6 +95,7 @@ impl GameWorld {
             self.prepare_workshop();
         }
         self.open_guest_purse();
+        self.return_to_yard();
     }
 
     /// Друг вышел. Его постройки стоят как стояли, а котик ждёт здесь со всеми вещами.
@@ -105,6 +106,7 @@ impl GameWorld {
         let entry = self.as_cat(who, |world| {
             world.close_bag();
             world.drop_grave();
+            world.leave_yard();
             (!world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();

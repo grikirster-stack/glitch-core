@@ -1,6 +1,6 @@
 //! Выбор мира из главного меню. Карта и места нажатий общие с атласом.
 
-use super::{marks, name, workshop, Canvas, Page, PLAY, TOP};
+use super::{marks, name, workshop, Canvas, Page, FAIR, PLAY, TOP};
 use crate::{
     text,
     title::{centered, panel, shade, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
@@ -75,6 +75,23 @@ pub(crate) fn draw(
             panel(c, (x - 8, y - 8, 17, 17), BORDER, INK);
             centered(c, x, y - 3, 1, label, TEXT);
         }
+    }
+}
+
+/// «Ярмарка с соседями: да» рядом с «Играть» (`_fair_button` из scripts/ui/main_menu.gd).
+pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool) {
+    let (x, y, wide, _) = FAIR;
+    let (edge, ink, choice) = if is_on {
+        (MINT, TEXT, "с соседями: да")
+    } else {
+        (BORDER, LIGHT, "с соседями: нет")
+    };
+    panel(c, FAIR, edge, shade(is_on, false));
+    let middle = x + wide / 2;
+    centered(c, middle, y + 10, 1, "Ярмарка", GOLD);
+    centered(c, middle, y + 24, 1, choice, ink);
+    if gamepad {
+        centered(c, middle, y - 12, 1, "Back", LIGHT);
     }
 }
 

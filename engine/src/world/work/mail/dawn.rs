@@ -3,7 +3,7 @@
 
 use super::{
     super::{household::Missed, GameWorld},
-    is_potion, launch_fuel, payout, words, Parcel,
+    drip_share, is_potion, launch_fuel, payout, words, Parcel,
 };
 use crate::{
     brew,
@@ -14,8 +14,12 @@ use crate::{
     hash,
     sound::Sound,
     terrain::Biome,
+    world::building::is_fair_neighbor,
 };
 use alloc::vec::Vec;
+
+/// Первую посылку соседа собирают по заказам не старше стольких дней.
+const DAYS_BACK: i64 = 40;
 
 /// Что случилось на рассвете (`Mail.dawn`).
 #[derive(Default)]
@@ -57,8 +61,8 @@ impl GameWorld {
 
     /// Ракета возвращается, забирает вчерашние заказы и улетает, а на доске появляются новые
     /// (`Mail.dawn`).
-    pub(super) fn send_rocket(&mut self, owner: i64, chests: &[usize]) -> Dawn {
-        let (day, home) = (self.clock.day, self.land.biome);
+    pub(super) fn send_rocket(&mut self, owner: i64, day: i64, chests: &[usize]) -> Dawn {
+        let home = self.land.biome;
         let mut dawn = Dawn::default();
         let mail = self.mail_mut(owner);
         let is_new = mail.day < 0;
@@ -76,6 +80,10 @@ impl GameWorld {
                 };
                 (land, words)
             });
+        }
+        let mail = self.mail_mut(owner);
+        if is_fair_neighbor(owner) {
+            mail.drip = drip_share(mail.waiting);
         }
         self.fill_till(owner);
         let mail = self.mail_mut(owner);
@@ -96,8 +104,7 @@ impl GameWorld {
                 self.load_rocket(owner, chests, &mut dawn);
             }
         }
-        let numbers = [self.land.seed, owner, day].map(hash::int);
-        let seed = hash::list(numbers.into_iter().chain([hash::text("mail")]));
+        let seed = self.mail_seed(owner, day);
         let is_known = self.secret.known;
         let sent: Vec<Item> = dawn.sent.iter().map(|parcel| parcel.item).collect();
         let mail = self.mail_mut(owner);
@@ -106,7 +113,7 @@ impl GameWorld {
         } else {
             mail.sway_demand(home, &sent);
         }
-        mail.parcels = mail.draw_parcels(seed.into(), home);
+        mail.parcels = mail.draw_parcels(seed, home);
         // Рецепт края найден — раз в несколько дней первый край просит зелья вместо своего.
         let is_brew_due = mail.potion < 0 || day - mail.potion >= MAIL_POTION_EVERY.into();
         if let Some(first) = mail.parcels.first_mut().filter(|_| is_known && is_brew_due) {
@@ -116,6 +123,29 @@ impl GameWorld {
         }
         mail.day = day;
         dawn
+    }
+
+    fn mail_seed(&self, owner: i64, day: i64) -> i64 {
+        let numbers = [self.land.seed, owner, day].map(hash::int);
+        hash::list(numbers.into_iter().chain([hash::text("mail")])).into()
+    }
+
+    /// Двор соседа встаёт сегодня, а посылку он собрал накануне: ракета уже в пути и вернётся на первом рассвете.
+    /// Просили в тот день не то, что лежит в его сундуке, — на доске висели заказы одного из прошлых дней
+    /// (`Mail.set_out`).
+    pub(in crate::world) fn send_first_rocket(&mut self, owner: i64, store: usize) {
+        let (day, home) = (self.clock.day, self.land.biome);
+        self.send_rocket(owner, day - 1, &[store]);
+        for back in 2..DAYS_BACK {
+            let parcels = self.mail_mut(owner).parcels.clone();
+            if self.ready_parcels(&parcels, &[store]).contains(&true) {
+                break;
+            }
+            let seed = self.mail_seed(owner, day - back);
+            let mail = self.mail_mut(owner);
+            mail.parcels = mail.draw_parcels(seed, home);
+        }
+        self.send_rocket(owner, day, &[store]);
     }
 
     /// Собранное — в ракету, и два угля на старт.

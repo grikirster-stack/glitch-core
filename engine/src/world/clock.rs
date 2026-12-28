@@ -119,6 +119,13 @@ impl Clock {
         self.time >= NIGHT_START || self.time < NIGHT_END
     }
 
+    /// Какая доля ночи прошла. `None` — день.
+    pub fn night_share(&self) -> Option<f64> {
+        let night = 1.0 - NIGHT_START + NIGHT_END;
+        self.is_night()
+            .then(|| turn(self.time - NIGHT_START) / night)
+    }
+
     /// Вот-вот стемнеет: вентиляции уже курятся.
     pub fn is_dusk(&self) -> bool {
         (DUSK_START..NIGHT_START).contains(&self.time)

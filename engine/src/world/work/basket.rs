@@ -10,7 +10,7 @@ use crate::{
     inventory::Stack,
     sound::Sound,
     state::State,
-    world::plant::Plant,
+    world::{plant::Plant, Bot},
     worldgen::PlantKind,
 };
 use alloc::vec::Vec;
@@ -41,7 +41,7 @@ impl GameWorld {
         let mut skipped = false;
         let mut best: Option<(bool, i32, usize)> = None;
         for (number, plant) in self.plants.iter().enumerate() {
-            if plant.fruit == 0 || !plant.is_grown(self.clock.seconds) {
+            if plant.fruit == 0 || !plant.is_grown(self.clock.seconds) || !self.tends(i, plant) {
                 continue;
             }
             let (px, py) = plant.stands();
@@ -80,8 +80,14 @@ impl GameWorld {
         let cell = self.buildings[i].cell;
         self.plants.iter().filter(move |plant| {
             let (x, y) = plant.stands();
-            (x - cell.x).abs() <= BASKET_REACH && (y - cell.y).abs() <= BASKET_REACH
+            let is_near = (x - cell.x).abs() <= BASKET_REACH && (y - cell.y).abs() <= BASKET_REACH;
+            is_near && self.tends(i, plant)
         })
+    }
+
+    /// Свой ли это сад: у соседей по ярмарке деревья только их.
+    fn tends(&self, i: usize, plant: &Plant) -> bool {
+        self.orchard_of(plant) == self.place(i).owner.and_then(Bot::of_owner)
     }
 
     /// Есть ли в досягаемости растение, хотя бы и пенёк: плоды на нём могут ещё зреть.
@@ -144,9 +150,18 @@ impl GameWorld {
 
     /// У дерева: потрясти и взять плоды прямо в лапы (`Game.plant_take`).
     pub(super) fn pick_fruit(&mut self, i: usize) {
-        let number = self.basket(i).plant;
+        let plant = self.basket(i).plant;
+        let cargo = self.shake_down(plant);
+        if !cargo.is_empty() {
+            self.basket(i).cargo = cargo;
+            self.hear_place(i, Sound::Pickup, -14., 1.3);
+        }
+    }
+
+    /// Снять плоды с растения под этим номером: дерево отдаёт по два, куст и грядка — все.
+    pub(in crate::world) fn shake_down(&mut self, number: usize) -> Stack {
         let Some(plant) = self.plants.get_mut(number) else {
-            return;
+            return Stack::EMPTY;
         };
         let whole = !plant.kind.is_tree() || plant.kind == PlantKind::Rubber;
         let count = if whole {
@@ -155,15 +170,13 @@ impl GameWorld {
             plant.fruit.min(SHAKEN)
         };
         if count == 0 {
-            return;
+            return Stack::EMPTY;
         }
         plant.fruit -= count;
         if !self.on_paper {
             plant.shake = SWAY;
         }
-        let cargo = Stack::new(plant.kind.breed().fruit, count.into());
-        self.basket(i).cargo = cargo;
-        self.hear_place(i, Sound::Pickup, -14., 1.3);
+        Stack::new(plant.kind.breed().fruit, count.into())
     }
 
     /// У корзины: плоды — в сундуки рядом, чему нет места — на землю.

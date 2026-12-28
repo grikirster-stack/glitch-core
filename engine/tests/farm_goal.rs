@@ -6,7 +6,7 @@ use mur_glitch_core::{
     inventory::Stack,
     skills::Skills,
     terrain::Biome,
-    world::{work::Deal, Card, GameWorld, Input, Player, Purse, Work, STEP},
+    world::{work::Deal, Card, Desk, GameWorld, Input, Player, Purse, Work, STEP},
     worldgen::Cell,
 };
 
@@ -194,7 +194,7 @@ fn spare_fish_call_for_a_lesson_once_a_day() {
         told(&mut world),
         "Рыбок хватает на учёбу: Научи работника 0/1"
     );
-    assert!(lesson.lesson && lesson.at.is_none());
+    assert!(lesson.desk == Some(Desk::Lesson) && lesson.at.is_none());
     assert!(lesson
         .detail
         .ends_with(" станет быстрее: 8 рыбок из копилок"));
@@ -206,13 +206,13 @@ fn spare_fish_call_for_a_lesson_once_a_day() {
     assert_eq!(told(&mut world), CARGO);
     world.clock.day += 1;
     give(&mut world, Item::LOG, 1); // Груз идёт: иначе учёбу предложат вместо него.
-    assert!(!card(&mut world).lesson);
+    assert_eq!(card(&mut world).desk, None);
     idle(&mut world, 61.0);
     let grass = i32::from(world.land.surface[HOME as usize]);
     world.hero.position = center((HOME, grass + 7));
-    assert!(!card(&mut world).lesson);
+    assert_eq!(card(&mut world).desk, None);
     stand(&mut world, HOME - 20);
-    assert!(card(&mut world).lesson);
+    assert_eq!(card(&mut world).desk, Some(Desk::Lesson));
     let board = world.farm_board();
     let rows = board.sections.iter().flat_map(|section| &section.rows);
     let deal = rows.filter_map(|row| row.deal).next().unwrap();

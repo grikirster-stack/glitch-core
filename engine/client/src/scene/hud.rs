@@ -276,7 +276,10 @@ impl Scene {
         self.pointed().or_else(|| {
             let target = self.target()?;
             let i = self.world.building_at(target.cell)?;
-            let speaks = matches!(target.deed, Deed::Rent | Deed::Statue);
+            let speaks = matches!(
+                target.deed,
+                Deed::Rent | Deed::Statue | Deed::Heist | Deed::Scheme
+            );
             let speaks = speaks || self.world.charge_at(i).is_some();
             (self.by_touch() || speaks).then_some(i)
         })
@@ -323,6 +326,9 @@ impl Scene {
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
         let target = self.target().filter(|target| target.cell == building.cell);
+        if let Some(line) = target.and_then(|target| words::neighbor_words(&self.world, target)) {
+            return Some(vec![line]);
+        }
         if target.is_some_and(|t| t.deed == Deed::Statue) {
             let hint = self.world.statue_hint(i).replace("[E] —", "E -");
             let line = if !self.is_takeable(i) {
@@ -393,6 +399,7 @@ impl Scene {
                 // Червя из дома не выгоняют.
                 let home = self.world.burrow(i);
                 let stays = stays || home.is_some_and(|home| home.worm.is_some());
+                let stays = stays || self.world.yard_at(building.cell).is_some();
                 let take = (!stays).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
             }

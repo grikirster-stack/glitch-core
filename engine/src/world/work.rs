@@ -27,7 +27,7 @@ pub mod words;
 
 pub use basket::Basket;
 pub use bench::Bench;
-pub use board::{Board, Deal, Entry, Mark, Row, Section, Stamp, Tone};
+pub use board::{Board, Deal, Entry, Mark, Rank, Row, Section, Stamp, Tone};
 pub(super) use cart::takes_cargo;
 pub use cart::Cart;
 pub use crew::Crew;
@@ -41,7 +41,7 @@ pub(super) use needs::{Lack, Need};
 pub(super) use orders::can_order;
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
-pub use paper::{Outing, Yield};
+pub use paper::{Outing, Share, Yield};
 pub(super) use paper::{Paper, TURN};
 pub(super) use path::Ground;
 pub use rod::{Cast, Rod, SPLASH};
@@ -663,6 +663,13 @@ impl GameWorld {
         }
     }
 
+    /// Нанять сюда соседа по ярмарке с таким именем. За эту смену он рыбку ещё не брал (`FairYards._hire`).
+    pub(super) fn staff(&mut self, i: usize, name: i64) {
+        let paid = self.clock.day - 1;
+        self.place_mut(i).worker = Some(Worker::new(name, paid, 0));
+        self.settle(i);
+    }
+
     // ------------------------------------------------------------------ СВЕТ
 
     /// Приказ луча (ADR-036): [`RED`] — «стой», [`GREEN`] — «сюда», [`BLUE`] — сильный белый,
@@ -1207,10 +1214,16 @@ impl GameWorld {
         })
     }
 
-    /// Сундуки, с которыми работает место: запас соседа по миру для него закрыт.
+    /// Сундуки, с которыми работает место: запас соседа по миру для него закрыт, а у соседей по ярмарке они
+    /// свои.
     fn own_chests(&self, i: usize) -> Vec<usize> {
+        let owner = self.place(i).owner.unwrap_or(0);
         let mut near = self.chests_near(self.buildings[i].cell);
-        near.retain(|&n| !self.is_neighbors(&self.buildings[n]));
+        near.retain(|&n| {
+            let building = &self.buildings[n];
+            let chest = building.chest.as_ref();
+            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
+        });
         near
     }
 

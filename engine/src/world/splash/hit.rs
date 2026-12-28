@@ -9,7 +9,7 @@ use crate::{
     drops::Drop,
     math::{atan2, ceil, Vec2},
     terrain::{HEIGHT, WIDTH},
-    world::{folk::Walker, giant, kitten},
+    world::{fair::Bot, folk::Walker, giant, kitten},
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -207,19 +207,27 @@ impl GameWorld {
             let spot = self.spot(target);
             spot.is_some_and(|spot| window.contains(spot.at.x, spot.at.y))
         });
-        near.collect()
+        // Вывеска двора висит в стороне от своей копилки, и по клеткам пути каплю к ней не приведёт.
+        let signs = Bot::ALL.into_iter().filter_map(|bot| {
+            let sign = Target::Building(self.yard_cell(bot)?);
+            let body = self.spot(sign)?.body;
+            window.intersects(body).then_some(sign)
+        });
+        near.chain(signs).collect()
     }
 
     /// Цель на своём месте. `None` — её больше нет.
     pub(super) fn spot(&self, target: Target) -> Option<Spot> {
         Some(match target {
             Target::Building(cell) => {
-                let building = &self.buildings[self.building_at(cell)?];
-                let (wide, tall) = match building.kind {
-                    Kind::SignalLamp => (10.0, 16.0),
-                    _ => (15.0, 15.0),
-                };
-                Spot::around(center((cell.x, cell.y)), wide, tall)
+                let kind = self.buildings[self.building_at(cell)?].kind;
+                let at = center((cell.x, cell.y));
+                let sign = self.sign_at(cell).filter(|_| kind == Kind::Pail);
+                match (sign, kind) {
+                    (Some(bot), _) => Spot::new(at, bot.sign()),
+                    (None, Kind::SignalLamp) => Spot::around(at, 10.0, 16.0),
+                    (None, _) => Spot::around(at, 15.0, 15.0),
+                }
             }
             Target::Villager(i) => {
                 let villager = self.villagers.get(i)?;

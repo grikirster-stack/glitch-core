@@ -57,6 +57,7 @@ pub(in crate::scene) fn refusal(haven: Haven) -> &'static str {
     match haven {
         Haven::Homes => "Здесь взрывать нельзя: рядом дома котиков",
         Haven::Tree => "У Большого дерева взрывать нельзя: это дом",
+        Haven::Yard => "Рядом чужие постройки: здесь взрывать нельзя",
     }
 }
 

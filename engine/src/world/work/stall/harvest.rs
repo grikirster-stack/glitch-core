@@ -4,7 +4,10 @@
 use super::Trade;
 use crate::{
     catalog::{balance::WORK_CHEST_CELLS, Item},
-    world::work::{gap, market, GameWorld, Job, Workplace},
+    world::{
+        building::is_fair_neighbor,
+        work::{gap, market, GameWorld, Job, Workplace},
+    },
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -22,6 +25,9 @@ impl GameWorld {
     pub(in crate::world::work) fn far_harvest(&self, i: usize) -> Option<usize> {
         let stall = self.stall(i)?;
         let owner = self.place(i).owner.filter(|_| stall.is_hiring())?;
+        if is_fair_neighbor(owner) {
+            return None;
+        }
         let biome = self.land.biome;
         let stars = market::stars(stall.hearts);
         let count = |n: usize, item| i64::from(self.buildings[n].count_of(item));

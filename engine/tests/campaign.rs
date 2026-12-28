@@ -352,7 +352,7 @@ fn the_sun_waits_and_nothing_else_calls() {
     let morning = flight.world.clock.time;
     flight.live(20.);
     assert!((flight.world.clock.time - morning).abs() < 0.01);
-    assert!(!flight.world.has_gifts());
+    assert!(!flight.world.has_gifts() && !flight.world.has_fair());
     assert_eq!(flight.world.away_promise(), "");
 }
 

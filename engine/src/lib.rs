@@ -49,8 +49,9 @@ pub mod chat;
 pub mod state;
 pub mod world;
 
-// Мир дня и его задания.
+// Мир дня и его задания, ярмарка соседей.
 pub mod daily;
+pub mod fair;
 
 // Картинка.
 pub mod art;

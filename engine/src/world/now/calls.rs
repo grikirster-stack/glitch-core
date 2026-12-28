@@ -54,6 +54,7 @@ impl Default for Calls {
                 is_empty: true,
                 stars: 0,
                 summary: Vec::new(),
+                door: None,
                 sections: Vec::new(),
             },
             age: 0.0,

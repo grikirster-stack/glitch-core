@@ -11,6 +11,7 @@ use mur_glitch_core::{
     machines::*,
     pixels::Image,
     terrain::Biome,
+    world::Bot,
 };
 use std::rc::Rc;
 
@@ -67,6 +68,14 @@ fn main() {
         }
         let ours = portrait(kind, &catalog, &picture(Item::COAL));
         commands += recording.check(&ours, (kind, "значок"));
+    }
+    for bot in Bot::ALL {
+        for wins in 0..=5 {
+            canvas.clear();
+            Pen::new(&mut canvas, (0, 0), 0.).fair_sign(bot);
+            Wins::on_sign(bot, wins).draw(&mut canvas);
+            commands += recording.check(&canvas, ("вывеска", bot, wins));
+        }
     }
     recording.finish();
     println!("Godot и Rust совпали. Построек {kinds}, команд рисования {commands}");
@@ -239,7 +248,10 @@ fn draw(
                 cargo,
             });
         }
-        Machine::Pail => pen.pail(state.byte(), state.count(), state.flag(), state.byte()),
+        Machine::Pail => {
+            let (level, fish, locked) = (state.byte(), state.count(), state.flag());
+            pen.pail(level, fish, locked, state.byte().into());
+        }
         Machine::Stall => {
             state.skip(1);
             pen.stall(state.byte(), state.flag(), false);

@@ -9,6 +9,7 @@ use mur_glitch_core::{
     clockwork::Cmd,
     dna,
     drops::Drop,
+    fair,
     godot::Variant,
     inventory::Stack,
     machines::Ladder,
@@ -19,8 +20,8 @@ use mur_glitch_core::{
     terrain::{Lands, WIDTH},
     world::{
         work::{Cast, Deal, Job, Order},
-        Building, ConsoleOp, GameWorld, Guest, Loot, Omen, Plant, Player, Press, PressState, Purse,
-        RequestOp, Sower, Work, STEP,
+        Building, ConsoleOp, FairAct, GameWorld, Guest, Loot, Omen, Plant, Player, Press,
+        PressState, Purse, RequestOp, Sower, Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
 };
@@ -566,6 +567,20 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             world.show_way(&row);
         }
         "feast" => buy(world, Deal::Feast, act, 1),
+        "fair" => {
+            let target = number(2);
+            let id = target as fair::Id;
+            let deed = match number(1) {
+                1 => FairAct::Join,
+                3 => FairAct::Focus(fair::Lane::ALL[target as usize]),
+                4 => FairAct::Invite(id),
+                5 => FairAct::Accept(id),
+                6 => FairAct::Peace(id),
+                7 => FairAct::Trade,
+                other => panic!("дела {other} на ярмарке нет"),
+            };
+            buy(world, Deal::Fair(deed), act, 3);
+        }
         "teach" => {
             let [name, stars] = [number(1) & 15, number(1) >> 4].map(|part| part as u8);
             buy(world, Deal::Lesson { name, stars }, act, 2);
@@ -723,8 +738,13 @@ impl Gap<'_> {
             || machine && MACHINES.iter().any(|known| self.path.ends_with(known));
         waiting
             || match (self.godot, self.rust) {
-                // Новой постройке ядро пишет не всё, остальное у неё пока пусто.
-                (Some(godot), None) => !whole || machine && is_blank(godot),
+                // Новой постройке ядро пишет не всё, остальное у неё пока пусто. И в книгах ярмарки
+                // пустых отметок ядро не держит, а игра их обнуляет.
+                (Some(godot), None) => {
+                    let book = self.path.starts_with(".game.neighbor_fair")
+                        || self.path.ends_with(".mail.drip_left");
+                    !whole || (machine || book) && is_blank(godot)
+                }
                 // Сразу после загрузки игра до первого такта не знает, горел ли вход.
                 (None, Some(_)) => self.path.ends_with(".beam_memory"),
                 // Сид, от которого пошёл случай, игра не хранит, и в записке он лишний.
@@ -790,6 +810,17 @@ pub fn compare_trees(when: &str, mut godot: Variant, mut rust: Variant, whole: b
             short(*godot),
             short(*rust)
         );
+    }
+    gaps.len()
+}
+
+/// Сверить одну часть файла. Порядок полей в ней не важен, а пустые можно и не писать.
+pub fn compare_part(when: &str, godot: &Variant, rust: &Variant) -> usize {
+    let mut gaps = Vec::new();
+    diverge(String::new(), godot, rust, &mut gaps);
+    gaps.retain(|gap| gap.rust.is_some() || !gap.godot.is_some_and(is_blank));
+    for Gap { path, godot, rust } in gaps.iter().take(12) {
+        eprintln!("{when}{path}\n  Godot {godot:?}\n  Rust  {rust:?}");
     }
     gaps.len()
 }

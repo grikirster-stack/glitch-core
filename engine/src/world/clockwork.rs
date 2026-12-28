@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     beams::Device,
-    body::TILE,
+    body::{center, TILE},
     catalog::{
         balance::{
             CLOCKWORK_CARRY, CLOCKWORK_LEASH, CLOCKWORK_PAINT, CLOCKWORK_TICK, CLOCKWORK_TICK_SLOW,
@@ -110,8 +110,12 @@ const HOME: Post = Post {
 const NOWHERE: Cell = Cell { x: -1, y: -1 };
 
 /// Дальше поводка котик не ходит, не ставит и не копает.
-fn is_far((right, down): (i32, i32)) -> bool {
-    right.abs().max(down.abs()) > CLOCKWORK_LEASH
+fn is_far(at: (i32, i32)) -> bool {
+    is_beyond(at, CLOCKWORK_LEASH)
+}
+
+fn is_beyond((right, down): (i32, i32), leash: i32) -> bool {
+    right.abs().max(down.abs()) > leash
 }
 
 impl Phase {
@@ -216,8 +220,7 @@ impl Console {
     }
 
     pub fn save(&self, file: &mut Variant) {
-        let tape = self.tape.cmds().iter().map(|cmd| i64::from(cmd.byte()));
-        file.set("tape", tape.collect::<Variant>());
+        file.set("tape", self.tape.numbers().collect::<Variant>());
         file.set("run", self.phase.number());
         file.set("why", self.why().map_or(0, Why::number));
         file.set("pc", self.next as i64);
@@ -374,6 +377,15 @@ impl GameWorld {
         let console = self.console(i)?;
         let post = self.post(i, console);
         Some((console.slide(post.feet()), post.facing))
+    }
+
+    /// Где в мире котик, который сейчас едет из клетки в клетку. Стоит, хоть и заведённый, — `None` (`patrols`).
+    pub(super) fn riding_cat(&self, i: usize) -> Option<Vec2> {
+        let console = self.console(i)?;
+        let rides = console.phase == Phase::Runs && console.ride < 1.0;
+        let (at, _) = self.clockwork_cat(i).filter(|_| rides)?;
+        let Cell { x, y } = self.buildings[i].cell;
+        Some(center((x, y)) + at)
     }
 
     /// Клетка мира, в которой стоит котик: на плитку он наступает ею.
