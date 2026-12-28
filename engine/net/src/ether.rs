@@ -48,7 +48,11 @@ impl Ether {
 
     /// Провод устройства с этим номером.
     pub fn wire(&self, number: u8) -> Box<dyn Wire> {
-        let own = Self::address(number);
+        self.wire_at(Self::address(number))
+    }
+
+    /// Провод из любого места, даже из другого дома.
+    pub fn wire_at(&self, own: SocketAddr) -> Box<dyn Wire> {
         self.0.borrow_mut().boxes.insert(own, Vec::new());
         Box::new(End {
             ether: self.clone(),

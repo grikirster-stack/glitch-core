@@ -2,6 +2,7 @@
 //! Центр и якоря — координаты Vector2, масштаб и время — числа GDScript.
 //! Размер окна и все события указателя задаются в одних экранных координатах.
 
+pub mod map;
 pub mod palette;
 mod picker;
 pub mod sketches;

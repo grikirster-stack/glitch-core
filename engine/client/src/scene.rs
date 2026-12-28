@@ -229,6 +229,7 @@ pub(crate) struct Scene {
     knows_rules: bool,
     interference: interference::Signals,
     statue_chest: Option<mur_glitch_core::dna::Patch>,
+    light_threads: u8,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -411,6 +412,7 @@ impl Scene {
             knows_rules: false,
             interference: interference::Signals::default(),
             statue_chest: None,
+            light_threads: 0,
             beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -832,7 +834,8 @@ impl Scene {
         if spotted {
             self.tell_of_album();
         }
-        let gathered = matches!(self.world.reply, Some(Reply::Plucked(_, Some(8))));
+        let gathered =
+            matches!(self.world.reply, Some(Reply::Plucked(flower)) if flower.found == Some(8));
         if gathered || noted && book.is_full() || spotted && album.is_full() {
             let look = self.fireworks.look();
             let head = self.world.hero.position.offset(0., -hero::SIZE.y());

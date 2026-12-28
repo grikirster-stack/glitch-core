@@ -2,6 +2,8 @@ package com.glitchcore.episode;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -61,6 +63,9 @@ public final class Episode extends Activity {
     private static native void receive(byte[] file, byte[] name);
     private static native boolean asksFile();
     private static native boolean asksQuit();
+    private static native boolean asksPaste();
+    private static native void paste(byte[] copied);
+    private static native String asksShare();
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -180,6 +185,23 @@ public final class Episode extends Activity {
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "Не нашлось программы для выбора файла", Toast.LENGTH_LONG).show();
         }
+    }
+
+    // Код для друга уходит в мессенджер, который игрок выберет сам.
+    private void share(String letter) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, letter);
+        startActivity(Intent.createChooser(send, null));
+    }
+
+    // Письмо с кодом, которое игрок скопировал.
+    private String copied() {
+        ClipboardManager board = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData copied = board == null ? null : board.getPrimaryClip();
+        if (copied == null || copied.getItemCount() == 0) return "";
+        CharSequence words = copied.getItemAt(0).getText();
+        return words == null ? "" : words.toString();
     }
 
     // Файл может лежать в облаке, поэтому читаем его в стороне от экрана.
@@ -390,6 +412,9 @@ public final class Episode extends Activity {
                 finish();
                 return;
             }
+            if (asksPaste()) paste(copied().getBytes(StandardCharsets.UTF_8));
+            String letter = asksShare();
+            if (letter != null) share(letter);
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);

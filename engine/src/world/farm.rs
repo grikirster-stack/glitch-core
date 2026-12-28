@@ -681,13 +681,13 @@ impl GameWorld {
     }
 
     /// Набрать ведро из бочки, если в рюкзаке есть пустое.
-    pub(super) fn draw_water(&mut self, i: usize) -> Reply {
+    pub(super) fn draw_water(&mut self, i: usize, at: Vec2) -> Reply {
         let building = &mut self.buildings[i];
         let cell = building.cell;
         match &mut building.work {
             Work::Barrel(barrel) if barrel.buckets() > 0 && self.bag.remove(Item::BUCKET, 1) => {
                 barrel.water -= 1.0;
-                self.hand_over(Stack::new(Item::BUCKET_WATER, 1));
+                self.hand_over_at(Stack::new(Item::BUCKET_WATER, 1), at);
                 self.hear_at(cell, Sound::Pickup, -10.0, 0.8);
                 Reply::Switched(cell)
             }

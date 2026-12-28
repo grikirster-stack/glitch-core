@@ -489,6 +489,13 @@ func _aside() -> void:
 			and row == "ждут тебя у прилавка: %s" % asks, row)
 	ok("подсказка и строка прилавка говорят то же", stall.logic_hint() == "Покупатели ждут хозяина у прилавка"
 			and stall.status_line().contains("ждут хозяина у прилавка"), stall.logic_hint())
+	# Двое просят одно и то же — хозяину это один запас: было «просят Уголь × 5, Уголь × 5».
+	var plan: Array = st["plan"]
+	st["plan"] = [flowers.duplicate(), coal.duplicate(), coal.duplicate(), logs.duplicate(), flowers.duplicate()]
+	var once: String = "%s, %s" % [Farm.order_text(IDs.I.COAL, 10), Farm.order_text(IDs.I.LOG, 8)]
+	ok("одну вещь просят двое — в строке она одна, на двоих", Farm.rest_text(stall.owner_uid) == once
+			and Tr.shown(Farm.rest_word(stall.owner_uid)) == once, Farm.rest_text(stall.owner_uid))
+	st["plan"] = plan
 	# Уголь снова в сундуке, а в очереди за ним уже стоят: второй такой покупатель вдвоём не придёт.
 	var promised: Dictionary = stall._arrive(IDs.I.COAL, 5, 1)
 	chest.receive_item(IDs.I.COAL, 5)

@@ -18,7 +18,7 @@ use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     body::center,
     catalog::{
-        balance::{BLINK_TICKS, DELAY_TICKS, LIGHT_BUD_PETALS, LOGIC_HZ},
+        balance::{BLINK_TICKS, DELAY_TICKS, LOGIC_HZ},
         Item, Machine,
     },
     paws::Refusal,
@@ -349,12 +349,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             let name = world.catalog.item_name(stack.item);
             format!("Забрано: {name} ×{}", stack.count)
         }
-        Reply::Plucked(item, None) => {
-            let name = world.catalog.item_name(item);
-            format!("Сорвано: {name} ×{LIGHT_BUD_PETALS}")
-        }
-        Reply::Plucked(_, Some(8)) => "Гербарий собран! Держи салют".into(),
-        Reply::Plucked(_, Some(count)) => format!("Новый цветок в гербарии: {count} из 8"),
+        // Вся очередь о цветке собирается в Scene::news.
+        Reply::Plucked(_) => String::new(),
         Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
         Reply::Tied(false) => "Цветок с раздатчика снят".into(),
         Reply::Fused(cell) => {

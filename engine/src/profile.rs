@@ -31,6 +31,8 @@ pub struct Profile {
     pub look: u16,
     /// Нашивка на грудке из ателье.
     pub chest: Option<Patch>,
+    /// Вышитые нитки света, по одному биту на цвет (Atelier.read_light).
+    pub light_threads: u8,
     pub recent_ips: Vec<String>,
     pub port: u16,
     /// «Прежде чем играть по сети» игрок уже прочёл.
@@ -135,6 +137,7 @@ impl Profile {
                 into_cat(look)
             },
             chest: text("atelier", "chest").and_then(dna::patch),
+            light_threads: int("atelier", "light").unwrap_or(0) as u8,
             recent_ips,
             port: int("net", "port")
                 .and_then(|port| u16::try_from(port).ok())

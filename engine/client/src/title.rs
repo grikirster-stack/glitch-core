@@ -143,9 +143,9 @@ impl Menu {
     pub fn advance(&mut self, ms: u32) {
         self.elapsed += u64::from(ms.min(250));
     }
-    /// Закрыть то, что открыто поверх меню.
-    pub fn cancel_name(&mut self) -> bool {
-        self.editor.take().is_some() || self.lobby.take().is_some()
+    /// Закрыть всё, что открыто поверх меню.
+    pub fn clear(&mut self) {
+        (self.editor, self.lobby) = (None, None);
     }
 }
 
@@ -219,7 +219,7 @@ impl App {
         self.menu.is_some() && self.scene.is_none() && self.page.is_none()
     }
 
-    /// Набирают ли имя или адрес друга.
+    /// Набирают ли имя, код или адрес друга.
     pub fn naming(&self) -> bool {
         let types = |menu: &Menu| {
             menu.editor.is_some() || menu.lobby.as_ref().is_some_and(Lobby::is_typing)
@@ -274,6 +274,20 @@ impl App {
             Action::Close => menu.focus = Quit,
             _ => (),
         }
+    }
+
+    /// «Назад» телефона: закрыть верхнюю страницу. `false` — открыто само меню.
+    pub(super) fn menu_back(&mut self) -> bool {
+        let menu = self.menu.as_mut().unwrap();
+        if menu.editor.take().is_some() {
+            return true;
+        }
+        let Some(lobby) = &mut menu.lobby else {
+            return false;
+        };
+        let plea = lobby.key(Action::Close);
+        self.heed_lobby(plea);
+        true
     }
 
     pub(super) fn menu_target(&self, (x, y): (i32, i32)) -> Option<Target> {
@@ -339,13 +353,14 @@ impl App {
                 self.menu_pick(if has_world { Resume } else { Play }, 1);
                 self.invite();
             }
-            Some(Plea::Knock(at)) => {
+            Some(Plea::Knock(place, key)) => {
                 let me = self.me();
                 let menu = self.menu.as_mut().unwrap();
                 if let Some(lobby) = &mut menu.lobby {
-                    lobby.knock(at, me);
+                    lobby.knock(place, key, me);
                 }
             }
+            Some(Plea::Paste) => self.pasting = true,
         }
     }
 
@@ -358,7 +373,7 @@ impl App {
     ) {
         let me = self.me();
         let mut lobby = Lobby::default();
-        lobby.knock_over(wire, at, me);
+        lobby.knock_over(wire, at, 0, me);
         self.menu.as_mut().unwrap().lobby = Some(lobby);
     }
 
@@ -369,8 +384,25 @@ impl App {
         menu.advance(ms);
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
         if let Some((world, visit)) = came {
-            menu.lobby = None;
-            self.visit(world, visit);
+            let lobby = menu.lobby.take();
+            let place = lobby.and_then(|lobby| lobby.place(visit.host()));
+            self.visit(world, visit, place);
+        }
+    }
+
+    /// Что открыто, для проверки на эмуляторе. `typed` — сколько знаков кода уже набрали.
+    pub(super) fn menu_summary(&self) -> String {
+        let lobby = self.menu.as_ref().and_then(|menu| menu.lobby.as_ref());
+        let typed = lobby.and_then(Lobby::typed);
+        let typed = typed.map_or(String::new(), |count| format!(" typed={count}"));
+        format!("menu=1 worlds={}{typed}", self.own.len())
+    }
+
+    /// Дать меню то, что игрок скопировал.
+    pub(super) fn paste_code(&mut self, text: &str) {
+        let menu = self.menu.as_mut();
+        if let Some(lobby) = menu.and_then(|menu| menu.lobby.as_mut()) {
+            lobby.paste(text);
         }
     }
 

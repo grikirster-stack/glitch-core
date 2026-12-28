@@ -7,6 +7,7 @@ mod home;
 mod tests;
 
 use super::{
+    super::party::Far,
     draw::{DIM, EDGE, GOOD, PAPER, TEXT, TITLE, WARN},
     steer::nearest,
     Area, Scene,
@@ -29,8 +30,9 @@ use mur_glitch_core::{
     skills::{Perk, Skill},
     world::{Command, News, STEP},
 };
+use mur_glitch_net::{Invite, Trouble};
 
-/// О чём меню просит игру: до файлов и других экранов оно само не достаёт.
+/// О чём меню просит игру: до файлов, сети и других экранов оно само не достаёт.
 #[must_use]
 #[derive(Debug, PartialEq)]
 pub(crate) enum Wish {
@@ -43,6 +45,11 @@ pub(crate) enum Wish {
     /// Открыть мир друзьям и закрыть его.
     Invite,
     Part,
+    /// Попросить роутер впускать друзей из других домов, а потом отправить другу эти слова.
+    Door,
+    Share(String),
+    /// Дать то, что скопировали: [`Scene::paste`].
+    Paste,
     /// Закрыть программу.
     Quit,
     /// Запомнить в профиле игрока: раздел, поле и значение.
@@ -72,6 +79,13 @@ const ACTIONS: [(u8, &str); 16] = [
 const LEAD: &str = "Нажми на клавишу действия, потом — новую. Esc — передумать.";
 const LOUDNESS: [&str; 4] = ["выключен", "тихо", "средне", "громко"];
 const CHATS: [&str; 3] = ["выключен", "только фразы", "фразы и свой текст"];
+/// На телефоне код отправляют через «Поделиться», на компьютере он ложится в буфер обмена.
+const ANDROID: bool = cfg!(target_os = "android");
+const SHARE: &str = if ANDROID {
+    "Отправить код"
+} else {
+    "Скопировать код"
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Page {
@@ -89,6 +103,9 @@ enum Page {
     Home,
     /// Кто играет и как позвать ещё.
     Friends,
+    /// Код для друга из другого дома, и как взрослому открыть порт самому.
+    Far,
+    Manual,
     /// «Прежде чем играть по сети»: перед первым «Позвать друзей».
     Rules,
 }
@@ -109,6 +126,10 @@ enum Button {
     /// Позвать друзей на перекличку и сказать им что-нибудь.
     Call,
     Talk,
+    /// Спросить роутер ещё раз, вставить внешний адрес дома и отправить код.
+    Door,
+    Paste,
+    Share,
     Quit,
     Sound,
     Fatigue,
@@ -195,6 +216,8 @@ struct Sheet {
     buttons: Vec<(Button, Area, String)>,
     /// Надписи: где, что и клавиша ли это.
     words: Vec<((i32, i32), String, bool)>,
+    /// Код для друга, самыми крупными буквами.
+    code: Option<(Area, i32, String)>,
     cards: Vec<(Area, Card)>,
     /// Строки посередине окна.
     notes: Vec<(Area, String)>,
@@ -264,6 +287,8 @@ impl Scene {
             Page::Menu => self.resume(),
             _ if pause.direct => self.resume(),
             Page::Keys => self.turn_pause(Page::Help(0)),
+            Page::Far => self.turn_pause(Page::Friends),
+            Page::Manual => self.turn_pause(Page::Far),
             _ => self.turn_pause(Page::Menu),
         }
     }
@@ -288,10 +313,11 @@ impl Scene {
         }
     }
 
-    /// Поставить рамку на первую кнопку страницы.
+    /// Поставить рамку на первую кнопку страницы. Ники друзей — не кнопки.
     fn lead_pause(&mut self) {
-        let first = self.pause_sheet().buttons.first().map(|button| button.1);
-        if let Some(area) = first {
+        let mut buttons = self.pause_sheet().buttons.into_iter();
+        let first = buttons.find(|(button, ..)| *button != Button::Nothing);
+        if let Some((_, area, _)) = first {
             self.point_to(area);
         }
     }
@@ -342,7 +368,16 @@ impl Scene {
         };
         match button {
             Button::Resume => self.resume(),
-            Button::Turn(page) => self.turn_pause(page),
+            Button::Turn(page) => {
+                self.turn_pause(page);
+                let far = self.party.as_ref().map(|party| party.far);
+                if page == Page::Far && far == Some(Far::Hidden) {
+                    return Some(Wish::Door);
+                }
+            }
+            Button::Door => return Some(Wish::Door),
+            Button::Paste => return Some(Wish::Paste),
+            Button::Share => return self.share_code(),
             Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
             Button::Invite if !self.knows_rules => self.turn_pause(Page::Rules),
@@ -440,6 +475,18 @@ impl Scene {
         set("keys", keys.save())
     }
 
+    /// Лёг ли код в буфер обмена.
+    pub(crate) fn shared(&mut self, done: bool) {
+        if let Some(pause) = &mut self.pause {
+            let words = if done {
+                "Скопировано. Вставь это в письмо другу"
+            } else {
+                "Не скопировалось. Нажми ещё раз"
+            };
+            pause.told = (words.into(), done);
+        }
+    }
+
     /// Сказать то, что нельзя пропустить: ленту за меню не видно.
     pub fn warn(&mut self, words: &str) {
         match &mut self.pause {
@@ -468,6 +515,7 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.statue_chest = profile.chest;
+        self.light_threads = profile.light_threads;
         (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
         self.unheard.clone_from(&profile.muted);
         if self.party.is_none() {
@@ -492,6 +540,8 @@ impl Scene {
             Page::Gift => self.lay_gift(),
             Page::Home => self.lay_home(&pause.news),
             Page::Friends => self.lay_friends(),
+            Page::Far => self.lay_far(),
+            Page::Manual => self.lay_manual(),
             Page::Rules => self.lay_rules(),
         }
     }
@@ -626,7 +676,7 @@ impl Scene {
         } else if address.is_empty() {
             "Друг увидит твой мир в «Играть вместе»".into()
         } else {
-            format!("Друг увидит твой мир в списке. Адрес: {address}")
+            format!("Адрес этого мира: {address}")
         };
         if self.has_company() {
             list.push((Button::Call, "Перекличка".into()));
@@ -635,47 +685,158 @@ impl Scene {
             list.push((Button::Talk, "Сказать друзьям".into()));
         }
         if !self.is_visiting() {
+            list.push((Button::Turn(Page::Far), "Друг в другом доме".into()));
             list.push((Button::Part, "Закрыть мир для друзей".into()));
         }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
-        self.stack("Друзья", &lead, list, None)
+        // Когда пришли все, одним столбиком кнопки под палец не встанут.
+        let half = (self.phone && list.len() > 5).then_some(300);
+        self.stack("Друзья", &lead, list, half)
+    }
+
+    /// Код для друга из другого дома. Не вышло — рассказать почему.
+    fn lay_far(&self) -> Sheet {
+        let far = self.party.as_ref().map_or(Far::Hidden, |party| party.far);
+        let words = match far {
+            Far::Hidden | Far::Asking => [
+                "Просим роутер впускать друзей из интернета.",
+                "Это займёт несколько секунд.",
+            ],
+            Far::Seen(_) => [
+                "Отправь код другу. В игре он нажмёт «Играть вместе», потом «Войти по коду».",
+                "Давай код только тем, кого знаешь. Закроешь мир — и код перестанет работать.",
+            ],
+            Far::Shut(Trouble::Silent) => [
+                "Роутер не ответил. Пусть мир откроет друг, а ты войдёшь к нему по коду.",
+                "Или попроси взрослого включить в роутере UPnP. По мобильной сети, без Wi-Fi, к тебе не войти.",
+            ],
+            Far::Shut(Trouble::Refused) => [
+                "Роутер не впускает друзей. Пусть мир откроет друг, а ты войдёшь к нему по коду.",
+                "Или попроси взрослого включить в роутере UPnP.",
+            ],
+            Far::Shut(Trouble::Shared) => [
+                "У твоего дома и соседних один адрес на всех, и снаружи твой мир не видно.",
+                "Пусть мир откроет друг, а ты войдёшь к нему по коду. Или попроси взрослого узнать у провайдера про «белый» адрес.",
+            ],
+        };
+        let mut list = vec![(Button::Turn(Page::Friends), "Назад")];
+        match far {
+            Far::Seen(_) => list.insert(0, (Button::Share, SHARE)),
+            // Общий на много домов адрес не поможет и открытый вручную порт.
+            Far::Shut(Trouble::Shared) => list.insert(0, (Button::Door, "Ещё раз")),
+            Far::Shut(_) => {
+                list.insert(0, (Button::Door, "Ещё раз"));
+                list.insert(1, (Button::Turn(Page::Manual), "Вручную"));
+            }
+            Far::Hidden | Far::Asking => {}
+        }
+        let size = 2 * self.sizes().big + 1;
+        let above = if matches!(far, Far::Seen(_)) {
+            9 * size + 2 * self.sizes().line()
+        } else {
+            0
+        };
+        let (mut sheet, top) = self.lay_text("Друг в другом доме", (300, above), &words, list);
+        if let (Far::Seen(invite), Some(frame)) = (far, sheet.frame) {
+            let place = Area(frame.0, top, frame.2, above - self.sizes().line());
+            sheet.code = Some((place, size, Invite::spell(&invite.code())));
+        }
+        sheet
+    }
+
+    /// Роутер без UPnP: порт открывает взрослый, а игра делает из внешнего адреса код.
+    fn lay_manual(&self) -> Sheet {
+        let Some(party) = &self.party else {
+            return Sheet::default();
+        };
+        let own = party.address.split(':').next().unwrap_or("");
+        let port = format!(
+            "Это для взрослых. Откройте в настройках роутера порт {} (UDP) для адреса {own}.",
+            party.port
+        );
+        let words = [
+            &port,
+            "Узнайте внешний адрес дома, например на 2ip.ru. Скопируйте его и нажмите «Вставить адрес».",
+        ];
+        let list = vec![
+            (Button::Paste, "Вставить адрес"),
+            (Button::Turn(Page::Far), "Назад"),
+        ];
+        self.lay_text("Порт вручную", (300, 0), &words, list).0
+    }
+
+    /// Вот что игрок скопировал.
+    pub(crate) fn paste(&mut self, text: &str) {
+        if self.pause.as_ref().map(|pause| pause.page) != Some(Page::Manual) {
+            return;
+        }
+        match self.name_door(text) {
+            Ok(()) => self.turn_pause(Page::Far),
+            Err(why) => self.warn(why),
+        }
+    }
+
+    /// Код вместе со словами, что с ним делать.
+    fn share_code(&self) -> Option<Wish> {
+        let Far::Seen(invite) = self.party.as_ref()?.far else {
+            return None;
+        };
+        let code = Invite::spell(&invite.code());
+        Some(Wish::Share(format!(
+            "Заходи ко мне в «Мур-Глитч»! Код: {code}. В игре нажми «Играть вместе», потом «Войти по коду»."
+        )))
     }
 
     /// Напоминание перед первой игрой по сети (ADR-014, слой 3). Те же строки — на «Играть вместе».
     fn lay_rules(&self) -> Sheet {
+        let list = vec![
+            (Button::Agree, "Понятно"),
+            (Button::Turn(Page::Menu), "Назад"),
+        ];
+        self.lay_text("Прежде чем играть по сети", (460, 0), &RULES, list)
+            .0
+    }
+
+    /// Абзацы столбиком, а под ними ряд кнопок. На компьютере окно такой ширины. Над абзацами остаётся
+    /// `above` точек, и начинаются они там, где сказано во втором ответе.
+    fn lay_text(
+        &self,
+        title: &'static str,
+        (wide, above): (i32, i32),
+        texts: &[&str],
+        list: Vec<(Button, &str)>,
+    ) -> (Sheet, i32) {
         let sizes = self.sizes();
         let wide = if self.phone {
             STAGE.size.0 - 2 * SIDE
         } else {
-            460
+            wide
         };
         let letters = text::fit(wide / sizes.big);
-        let rules = RULES.map(|rule| wrap(rule, letters));
+        let texts: Vec<_> = texts.iter().map(|words| wrap(words, letters)).collect();
         let line = sizes.line();
-        let count: usize = rules.iter().map(Vec::len).sum();
+        let count: usize = texts.iter().map(Vec::len).sum();
         let gap = 5 * sizes.big;
-        let high = count as i32 * line + rules.len() as i32 * gap;
-        let (frame, mut y) = self.lay((wide, high + sizes.gap + sizes.tall));
+        let high = above + count as i32 * line + texts.len() as i32 * gap;
+        let (frame, top) = self.lay((wide, high + sizes.gap + sizes.tall));
         let left = frame.0 + (frame.2 - wide) / 2;
+        let mut y = top + above;
         let mut words = Vec::new();
-        for rows in rules {
+        for rows in texts {
             for row in rows {
                 words.push(((left, y), row, false));
                 y += line;
             }
             y += gap;
         }
-        let list = vec![
-            (Button::Agree, "Понятно"),
-            (Button::Turn(Page::Menu), "Назад"),
-        ];
-        Sheet {
+        let sheet = Sheet {
             frame: Some(frame),
-            title: "Прежде чем играть по сети",
+            title,
             buttons: self.foot(frame, list),
             words,
             ..Sheet::default()
-        }
+        };
+        (sheet, top)
     }
 
     fn lay_settings(&self) -> Sheet {
@@ -877,6 +1038,9 @@ impl Scene {
         for ((x, y), words, bright) in &sheet.words {
             canvas.label(*x, *y, sizes.big, words, if *bright { CAP } else { TEXT });
         }
+        if let Some((area, size, code)) = &sheet.code {
+            canvas.centred(*area, *size, code, CAP);
+        }
         for (button, area, words) in &sheet.buttons {
             self.draw_pause_button(canvas, *button, *area, words);
         }
@@ -891,6 +1055,10 @@ impl Scene {
 
     fn draw_pause_button(&self, canvas: &mut Canvas, button: Button, area: Area, words: &str) {
         let Area(x, y, wide, tall) = area;
+        if button == Button::Nothing && !words.is_empty() {
+            // Ник друга: рамка обещала бы, что на него можно нажать.
+            return canvas.centred(area, self.sizes().big, words, GOOD);
+        }
         let waits = self.pause.as_ref().and_then(|pause| pause.waits);
         let waits = matches!(button, Button::Key(i) if waits == Some(i));
         let gift = button == Button::Turn(Page::Gift) && self.world.gifts.waits;

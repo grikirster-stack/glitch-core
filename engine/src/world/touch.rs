@@ -4,7 +4,7 @@
 
 use super::{
     giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
-    Taken, Talk, Told, Work, STEP,
+    PickedFlower, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -109,8 +109,8 @@ pub enum Reply {
     Loaded(Cell),
     /// Забрали готовое.
     Collected(Stack),
-    /// Сорвали лепестки цветка света. Новый цветок попал в гербарий, и там их теперь столько.
-    Plucked(Item, Option<usize>),
+    /// Сорвали лепестки цветка света.
+    Plucked(PickedFlower),
     /// Цветок на раздатчике повязали или сняли.
     Tied(bool),
     /// Топка или печка полна.
@@ -811,8 +811,8 @@ impl GameWorld {
             }
             Kind::Pharos => return Some(self.tend_lighthouse(i, held)),
             Kind::Dispenser if held == Item::FLOWER => return Some(self.tie_flower(i)),
-            Kind::Barrel => return Some(self.draw_water(i)),
-            Kind::LightBud => return Some(self.pluck(i)),
+            Kind::Barrel => return Some(self.draw_water(i, self.hero.position)),
+            Kind::LightBud => return Some(self.pluck(i, self.hero.position)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
             Kind::Dynamite | Kind::AtomBomb => return self.tend_fuse(i),
             Kind::Oven => return Some(self.stock_oven(i)),

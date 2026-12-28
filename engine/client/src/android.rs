@@ -245,6 +245,35 @@ extern "system" fn Java_com_glitchcore_episode_Episode_asksQuit(_: Java, _: Java
 }
 
 #[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksPaste(_: Java, _: Java) -> u8 {
+    SESSION.with_borrow_mut(|current| {
+        let asks = current
+            .as_mut()
+            .is_some_and(|session| session.app.asks_paste());
+        asks.into()
+    })
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_paste(env: Java, _: Java, copied: Java) {
+    let Some(copied) = bytes(env, copied) else {
+        return;
+    };
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.paste(&String::from_utf8_lossy(&copied));
+        }
+    });
+}
+
+/// Слова, которые игрок хочет отправить другу. `null` — отправлять нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksShare(env: Java, _: Java) -> Java {
+    let letter = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_share());
+    letter.map_or(null_mut(), |letter| text(env, &letter))
+}
+
+#[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_pause(env: Java, _: Java) -> Java {
     SESSION.with_borrow_mut(|current| match current {
         Some(session) => match session.app.pause() {

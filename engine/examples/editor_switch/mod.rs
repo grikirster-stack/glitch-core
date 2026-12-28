@@ -50,19 +50,30 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
             world.bag.slots.fill(Stack::EMPTY);
         }
         world.ear.cues.clear();
-        let reply = world.editor_switch(cell);
-        assert_eq!(
-            reply.is_some(),
-            step.flag("used", false),
-            "{title}, сработало"
-        );
-        if example == "editor_output" {
-            check_output(&world, step, first_drop, reply, &title);
-        } else if let Some(reply) = reply {
-            assert!(
-                matches!(reply, Reply::Switched(c) | Reply::Status(c) if c==cell),
-                "{title}, {reply:?}"
-            );
+        let interact = example == "editor_interact";
+        world.said.clear();
+        let used = step.flag("used", false);
+        if interact {
+            let threads = u8::try_from(dump.int("threads", -1)).unwrap();
+            assert_eq!(world.editor_use_fixture(i, threads), used, "{title}");
+            let words: Vec<_> = step
+                .list("notes")
+                .iter()
+                .map(|note| note.as_str().unwrap())
+                .collect();
+            assert_eq!(world.said, words, "{title}");
+            check_drops(&world, step, first_drop, &title);
+        } else {
+            let reply = world.editor_switch(cell);
+            assert_eq!(reply.is_some(), used, "{title}, сработало");
+            if example == "editor_output" {
+                check_output(&world, step, first_drop, reply, &title);
+            } else if let Some(reply) = reply {
+                assert!(
+                    matches!(reply, Reply::Switched(c) | Reply::Status(c) if c==cell),
+                    "{title}, {reply:?}"
+                );
+            }
         }
         let file = world.save();
         let bag = file.get("player").unwrap();
@@ -101,7 +112,7 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
         }
         let cues = step.list("sounds");
         assert_eq!(world.ear.cues.len(), cues.len(), "{title}");
-        for (cue, row) in world.ear.cues.iter().zip(cues) {
+        for (n, (cue, row)) in world.ear.cues.iter().zip(cues).enumerate() {
             let [name, volume, pitch] = row.as_array().unwrap() else {
                 panic!("Звук, {title}")
             };
@@ -114,7 +125,11 @@ pub fn check(example: &str, count: (usize, usize, usize, usize)) {
                 other => panic!("Лишний звук {other:?}, {title}"),
             };
             assert_eq!(Some(sound), name.as_str(), "{title}");
-            assert_eq!(cue.at.is_none(), cue.sound == Sound::Pickup, "{title}");
+            assert_eq!(
+                cue.at.is_none(),
+                cue.sound == Sound::Pickup && n + 1 == cues.len(),
+                "{title}"
+            );
             assert_eq!(cue.volume, volume.as_float().unwrap() as f32, "{title}");
             let pitch = pitch.as_float().unwrap() as f32;
             assert_eq!((cue.pitch.low, cue.pitch.high), (pitch, pitch), "{title}");
@@ -152,6 +167,9 @@ fn check_output(
     } else {
         assert!(notes.is_empty(), "{title}");
     }
+    check_drops(world, step, first, title);
+}
+fn check_drops(world: &GameWorld, step: &Variant, first: usize, title: &str) {
     let drops = step.list("drops");
     let actual = &world.drops.list[first..];
     assert_eq!(actual.len(), drops.len(), "{title}");

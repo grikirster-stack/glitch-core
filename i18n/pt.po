@@ -28311,10 +28311,6 @@ msgid "Твой двор зарабатывает сам! Посоревнуйс
 msgstr "Sua fazenda já ganha sozinha! Dispute com os vizinhos (J → “Fazenda” → “Entrar na feira”)."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "Você recebeu um desafio na feira! Responda no diário da fazenda antes do amanhecer."
-
-#: scripts/world/neighbor_fair.gd
 msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
 msgstr "Você venceu o treino: pontos %d–%d, vitórias %d–%d. Sem bandeira: seu rival está muito atrás."
 

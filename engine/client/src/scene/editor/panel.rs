@@ -28,6 +28,7 @@ pub(super) struct Panel {
     row: usize,
     focus: usize,
     swipe: Option<Swipe>,
+    pub(super) map_finger: Option<i32>,
     pub(super) delete: Option<(i64, Instant)>,
 }
 
@@ -54,6 +55,7 @@ impl Panel {
             row: 0,
             focus: 0,
             swipe: None,
+            map_finger: None,
             delete: None,
         }
     }
@@ -103,6 +105,7 @@ impl Panel {
 
     pub(super) fn cancel(&mut self) {
         self.swipe = None;
+        self.map_finger = None;
         self.sampling = false;
         self.delete = None;
     }
@@ -147,8 +150,8 @@ impl Panel {
 
 pub(super) struct Layout {
     quick: Area,
-    show: Area,
-    pipette: Area,
+    pub(super) show: Area,
+    pub(super) pipette: Area,
     pub(super) plate: Area,
     side: i32,
     tab_side: i32,
@@ -156,7 +159,7 @@ pub(super) struct Layout {
     rows: usize,
     first: usize,
     max_row: usize,
-    actions: Option<[Area; 2]>,
+    pub(super) actions: Option<[Area; 2]>,
 }
 
 impl Layout {
@@ -286,7 +289,9 @@ impl Scene {
     }
 
     pub(crate) fn panel_key(&mut self, key: u8, at: (i32, i32)) {
-        if matches!(key, b'Q' | b'R' | b'E') && self.covered(at) {
+        if matches!(key, b'Q' | b'R' | b'E')
+            && (self.covered(at) || self.editor.as_ref().unwrap().panel.map_finger.is_some())
+        {
             return;
         }
         let panel = &mut self.editor.as_mut().unwrap().panel;
@@ -411,6 +416,10 @@ impl Scene {
     }
 
     pub(super) fn drag_panel(&mut self, id: i32, pt: (i32, i32)) -> bool {
+        if self.editor.as_ref().and_then(|e| e.panel.map_finger) == Some(id) {
+            self.move_on_map(pt);
+            return true;
+        }
         let Some(swipe) = self.editor.as_ref().and_then(|e| e.panel.swipe.as_ref()) else {
             return false;
         };
@@ -437,6 +446,9 @@ impl Scene {
             return;
         };
         let panel = &mut editor.panel;
+        if panel.map_finger == Some(id) {
+            panel.map_finger = None;
+        }
         if panel.swipe.as_ref().is_some_and(|s| s.finger == id) {
             if let Some(i) = panel.swipe.take().and_then(|s| s.tap) {
                 panel.take(i, true);
@@ -546,6 +558,38 @@ impl Scene {
         };
         format!("palette={} tab={} quick={} tile={tile} palette_x={px} palette_y={py} ore_x={tx} ore_y={ty} brush_x={cx} brush_y={cy} slot_x={qx} slot_y={qy} tool={} undo={} redo={} {}{actions}",
             u8::from(p.open),p.tab,p.tools.selected(),p.tools.tool() as i64,e.history.undo_len(),e.history.redo_len(),self.toolbar_summary())
+    }
+
+    pub(super) fn cell_label(&self) -> Option<String> {
+        use mur_glitch_core::{
+            catalog::Tile,
+            terrain::{HEIGHT, WIDTH},
+        };
+        let at = self.editor_hover()?;
+        let (x, y) = self.editor.as_ref()?.camera.cell_at(at);
+        if x < 0 || y < 0 || x >= WIDTH as i32 || y >= HEIGHT as i32 {
+            return None;
+        }
+        let world = &self.world;
+        let name = if let Some(i) = world.building_at(Cell { x, y }) {
+            let kind = world.buildings[i].kind;
+            kind.item()
+                .map(|item| world.catalog.item_name(item))
+                .unwrap_or_else(|| kind.key())
+        } else {
+            let tile = Tile(world.cells.tile(x, y));
+            if tile == Tile::AIR {
+                ""
+            } else {
+                world.catalog.tile_name(tile)
+            }
+        };
+        let mut line = format!("клетка {x}, {y}");
+        if !name.is_empty() {
+            line.push_str(": ");
+            line.push_str(name);
+        }
+        Some(line)
     }
 
     fn caption(&self, brush: Brush) -> String {
@@ -717,10 +761,16 @@ impl Scene {
             canvas.label(x + 6, y + h - 14, 1, &short(&line, w - 10), MINT);
         }
 
+        let tool = p.tools.tool();
         let chosen = hover
             .or(p.tools.brush())
             .map(|b| self.caption(b))
             .unwrap_or_else(|| "Пусто".into());
+        let chosen = if matches!(tool, Tool::Hand | Tool::Eraser) {
+            ""
+        } else {
+            &chosen
+        };
         let hint = if p.sampling {
             "Коснись блока на карте"
         } else if on_pad && p.album_selection().is_some() {
@@ -756,7 +806,9 @@ impl Scene {
         } else {
             "Два пальца  Масштаб"
         };
-        let details = if p.tools.tool() == Tool::Area {
+        let details = if tool == Tool::Hand {
+            "Рука".to_string()
+        } else if tool == Tool::Area {
             "Рамка  ".to_string()
         } else if p.tools.tool() == Tool::Seed {
             format!("Сеятель {} · {}  ", p.tools.size(), p.tools.density_name())
@@ -770,10 +822,19 @@ impl Scene {
                 p.tools.size()
             )
         };
-        let end = format!("   {:.2}x   {hint}", editor.camera.zoom());
         let wide = self.shape.size.0 - self.shape.insets[0] - self.shape.insets[2] - 32;
+        let cell = self.cell_label();
+        let mut end = if let Some(cell) = &cell {
+            format!("   {cell}")
+        } else {
+            String::new()
+        };
+        let controls = format!("   {:.2}x   {hint}", editor.camera.zoom());
+        if cell.is_none() || text::width(&format!("{details}{chosen}{end}{controls}"), 1) <= wide {
+            end.push_str(&controls);
+        }
         let room = wide - text::width(&details, 1) - text::width(&end, 1);
-        let line = format!("{details}{}{end}", short(&chosen, room));
+        let line = format!("{details}{}{end}", short(chosen, room));
         let line = short(&line, wide);
         let half = text::width(&line, 1) / 2;
         canvas.panel(middle - half - 6, y - 20, 2 * half + 12, 15, hud::PLATE);

@@ -12,6 +12,10 @@ use mur_glitch_core::{
     skills::Skills,
     world::{GiftNews, Pace},
 };
+use mur_glitch_net::{
+    ether::{Air, Ether},
+    Door, Gate, Passage, PORT,
+};
 use std::{path::PathBuf, rc::Rc};
 
 const PHONE: Screen = Screen {
@@ -512,6 +516,117 @@ fn every_page_fits_the_frame_and_listens_to_the_frame() {
     }
 }
 
+/// Дверь на роутере: из интернета мир видно по этому адресу.
+fn gate() -> Gate {
+    Gate {
+        at: "93.184.216.34:24663".parse().unwrap(),
+        router: [192, 168, 1, 1].into(),
+    }
+}
+
+#[test]
+fn a_page_for_far_friends_fits_whatever_the_router_says() {
+    for (home, device) in [
+        (Device::Keys, Device::Keys),
+        (Device::Keys, Device::Gamepad),
+        (Device::Touch, Device::Touch),
+    ] {
+        let mut scene = terrace();
+        scene.fit(shape(home), home);
+        scene.play_with(device);
+        scene.invite(Ether::new(Air::default()).wire(1), PORT);
+        scene.pretend_friends(&["Пушок", "Снежок", "Котик-Великолепн"]);
+        scene.open_pause();
+        for passage in [
+            Passage::Asking,
+            Passage::Open(gate()),
+            Passage::Shut(Trouble::Silent),
+            Passage::Shut(Trouble::Refused),
+            Passage::Shut(Trouble::Shared),
+        ] {
+            scene.open_door(|_| Door::known(passage));
+            for page in [Page::Friends, Page::Far, Page::Manual] {
+                scene.turn_pause(page);
+                let sheet = scene.pause_sheet();
+                check(&sheet, scene.sizes().big);
+                reach(&mut scene, &sheet);
+                let is_code = page == Page::Far && passage == Passage::Open(gate());
+                assert_eq!(sheet.code.is_some(), is_code);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_friend_in_another_home_gets_a_code() {
+    let mut player = Player::start("far", Device::Keys);
+    let scene = player.scene();
+    scene.invite(Ether::new(Air::default()).wire(1), PORT);
+    scene.open_pause();
+    scene.turn_pause(Page::Friends);
+    // Роутер просим только по кнопке. Настоящего в тестах не трогаем.
+    let press = |scene: &mut Scene, button: Button| {
+        let buttons = scene.pause_sheet().buttons;
+        let area = buttons.iter().find(|place| place.0 == button).unwrap().1;
+        scene.point_to(area);
+        scene.press_pause()
+    };
+    assert_eq!(press(scene, Button::Turn(Page::Far)), Some(Wish::Door));
+    scene.open_door(|port| {
+        assert_eq!(port, PORT);
+        Door::known(Passage::Shut(Trouble::Silent))
+    });
+    assert_eq!(press(scene, Button::Door), Some(Wish::Door));
+    scene.open_door(|_| Door::known(Passage::Open(gate())));
+    let code = scene.pause_sheet().code.unwrap().2;
+    // Со страницы и обратно: второй раз роутер не спрашиваем, и код прежний.
+    player.press(Action::Close);
+    assert_eq!(player.page(), Some(Page::Friends));
+    player.click("Друг в другом доме");
+    assert_eq!(player.scene().pause_sheet().code.unwrap().2, code);
+    player.click(SHARE);
+    let letter = player.app.asks_share().unwrap();
+    assert_eq!(player.app.asks_share(), None);
+    for (done, words) in [(false, "Не скопировалось"), (true, "Скопировано")]
+    {
+        player.app.shared(done);
+        assert!(player.told().starts_with(words));
+    }
+    let invite = Invite::find(&letter).unwrap();
+    assert_eq!(Invite::spell(&invite.code()), code);
+    assert_eq!(invite.address(), gate().at.into());
+    // Порт открыли вручную: адрес нужен внешний, и код из него такой же, с тем же ключом.
+    player
+        .scene()
+        .open_door(|_| Door::known(Passage::Shut(Trouble::Silent)));
+    player.click("Вручную");
+    player.click("Вставить адрес");
+    assert!(player.app.asks_paste());
+    for (text, words) in [
+        ("привет", "Адреса тут нет"),
+        ("192.168.1.5", "Это домашний"),
+    ] {
+        player.app.paste(text);
+        assert!(player.told().starts_with(words) && player.page() == Some(Page::Manual));
+    }
+    player.app.paste("Ваш IP: 93.184.216.35");
+    assert_eq!(player.page(), Some(Page::Far));
+    player.click(SHARE);
+    let by_hand = Invite::find(&player.app.asks_share().unwrap()).unwrap();
+    let at = format!("93.184.216.35:{PORT}").parse().unwrap();
+    assert_eq!((by_hand.address(), by_hand.key), (at, invite.key));
+    // Закрытый мир роутер больше не показывает, а у нового и ключ новый.
+    player.click("Назад");
+    player.click("Закрыть мир");
+    assert!(player.scene().party.is_none());
+    let scene = player.scene();
+    scene.open_door(|_| panic!("мир закрыт"));
+    scene.invite(Ether::new(Air::default()).wire(1), PORT);
+    scene.open_door(|_| Door::known(Passage::Open(gate())));
+    scene.turn_pause(Page::Far);
+    assert_ne!(scene.pause_sheet().code.unwrap().2, code);
+}
+
 /// Надписи и кнопки внутри окна и не налезают друг на друга.
 fn check(sheet: &Sheet, big: i32) {
     let Area(left, top, wide, tall) = sheet.frame.unwrap();
@@ -532,6 +647,10 @@ fn check(sheet: &Sheet, big: i32) {
     for (area, words) in &sheet.notes {
         assert!(ink(words, big) < area.2 - 8, "{words}");
         areas.push((*area, words));
+    }
+    if let Some((area, size, code)) = &sheet.code {
+        assert!(ink(code, *size) < area.2 - 8 && 7 * size <= area.3);
+        areas.push((*area, code));
     }
     let leaf = sheet.aside.iter();
     let leaf = leaf.flat_map(|(area, lines)| lines.iter().map(move |line| (area.2 - 16, 1, line)));
@@ -578,7 +697,7 @@ fn check(sheet: &Sheet, big: i32) {
 /// До каждой кнопки можно дойти крестовиной.
 fn reach(scene: &mut Scene, sheet: &Sheet) {
     let live = |button: &&(Button, Area, String)| button.0 != Button::Nothing;
-    let mut seen = vec![sheet.buttons[0].1];
+    let mut seen = vec![sheet.buttons.iter().find(live).unwrap().1];
     let mut i = 0;
     while i < seen.len() {
         for way in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
