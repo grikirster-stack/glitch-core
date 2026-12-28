@@ -1,4 +1,6 @@
 //! Прогулка котиком и возврат в редактор карты (MapEditor, Player.set_editing).
+mod interact;
+
 use super::{
     cell, index, inside, point, registry::is_waiting, Barren, Building, Cell, Denial, GameWorld,
     Input, Plant, PlantKind, GROWN,

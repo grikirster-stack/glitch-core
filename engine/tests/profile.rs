@@ -21,6 +21,7 @@ fn profile_written_by_godot_opens_completely() {
         nick: Some("Мурзик 7".into()),
         look: 0x1347,
         chest: None,
+        light_threads: 0,
         recent_ips: strings(&["10.0.0.7", "192.168.1.5:24643"]),
         port: 24642,
         knows_rules: false,
@@ -61,6 +62,21 @@ fn profile_written_by_godot_opens_completely() {
         schemes[0].get("name").and_then(Variant::as_str),
         Some("Двор")
     );
+}
+
+#[test]
+fn light_threads_only_use_the_low_eight_bits_of_an_integer() {
+    for (value, mask) in [
+        ("257", 1),
+        ("-1", 255),
+        ("128", 128),
+        ("\"1\"", 0),
+        ("1.0", 0),
+    ] {
+        let text = format!("[atelier]\nlight={value}\n");
+        let profile = Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap());
+        assert_eq!(profile.light_threads, mask, "{value}");
+    }
 }
 
 #[test]

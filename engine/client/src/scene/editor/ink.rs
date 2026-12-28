@@ -195,7 +195,9 @@ impl Scene {
                 return true;
             }
             Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
-            _ if self.world.editor_visit_place(i) => {
+            _ if self.world.editor_visit_place(i)
+                || self.world.editor_use_fixture(i, self.light_threads) =>
+            {
                 self.cues.extend(self.world.ear.cues.drain(cues..));
                 for words in self.world.said.split_off(said) {
                     self.announce(words);
