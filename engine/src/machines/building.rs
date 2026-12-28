@@ -248,16 +248,7 @@ impl Pen<'_> {
             (Machine::Stall, Work::Place(place), _) => self.shop(world, album, i, place),
             (_, Work::Mail(pad), _) => self.postal(world, album, i, pad),
             (Machine::KeeperPost, ..) => self.keeper_post(),
-            (Machine::Clockwork, ..) => {
-                let left = dir == 1;
-                let state = match saved.int("run", 0) {
-                    1 => Clockwork::Running,
-                    2 => Clockwork::Done,
-                    3 => Clockwork::Stuck,
-                    _ => Clockwork::Idle,
-                };
-                self.clockwork(left, state);
-            }
+            (_, Work::Console(console), _) => self.console(world, album, i, console),
             (_, Work::Bud(bud), _) => {
                 let open = bud.bloom != 0;
                 let tint = if open { bud.bloom } else { bud.lead() };

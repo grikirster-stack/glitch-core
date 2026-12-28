@@ -129,7 +129,7 @@ fn heart(sketch: &mut Canvas, top: i32) {
 mod tests {
     use super::*;
     use crate::{
-        scene::crew::tests::{at, look, yard},
+        scene::crew::tests::{at, dent, look, yard},
         screen::Device,
         Action,
     };
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn nicks_stand_in_a_ladder_and_only_over_worms_at_home() {
-        let scene = homes(&[
+        let mut scene = homes(&[
             (-2, 14, 0, Mood::Home),
             (0, 15, 20, Mood::Sleeps),
             (2, 12, 60, Mood::Waits),
@@ -192,6 +192,9 @@ mod tests {
         let stars = rects(&scene, STAR).into_iter();
         let stars = stars.filter(|star| (star.w, star.h) == (2., 2.));
         assert_eq!(stars.count(), 5, "две звёздочки и три");
+        dent(&mut scene, 0);
+        let left = rects(&scene, PLATE.alpha(0.75)).len();
+        assert_eq!(left, 2, "над помятой норой облачко, а не кличка");
     }
 
     #[test]

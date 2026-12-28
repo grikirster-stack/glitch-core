@@ -4,6 +4,7 @@ use crate::math::floor;
 use alloc::{rc::Rc, string::String, vec::Vec};
 
 const LIMIT: usize = 14;
+/// Букв в строке ленты у игры на Godot. Здесь строка может быть и короче.
 const LONG: usize = 56;
 const WAIT_MAX: f64 = 50.;
 pub const FADE_STEPS: u8 = 15;
@@ -21,10 +22,11 @@ pub struct Note {
 }
 
 impl Note {
-    fn new(original: Rc<str>, text: String) -> Self {
+    /// `row` — букв в строке. Что в неё не влезло, разворачивают и читают в свою очередь.
+    fn new(original: Rc<str>, text: String, row: usize) -> Self {
         let len = text.chars().count();
         let read = len as f64 / 22.;
-        let (need, show) = if len > LONG {
+        let (need, show) = if len > row.min(LONG) {
             (read.clamp(2.5, 7.), 0.)
         } else {
             (0., read.clamp(1.5, 2.5))
@@ -76,7 +78,7 @@ impl Feed {
         let original: Rc<str> = text.into();
         let fits = |s: &str| wrap(s, width).len() <= rows;
         if text.chars().count() <= LONG || fits(text) {
-            self.notes.push(Note::new(original, text.into()));
+            self.notes.push(Note::new(original, text.into(), width));
         } else {
             let mut part = String::new();
             for sentence in sentences(text) {
@@ -87,13 +89,19 @@ impl Feed {
                 part.push_str(sentence);
                 if before != 0 && !fits(&part) {
                     part.truncate(before);
-                    self.notes.push(Note::new(original.clone(), part));
+                    self.notes.push(Note::new(original.clone(), part, width));
                     part = sentence.into();
                 }
             }
-            self.notes.push(Note::new(original, part));
+            self.notes.push(Note::new(original, part, width));
         }
         self.notes.drain(..self.notes.len().saturating_sub(LIMIT));
+    }
+
+    /// Убирает весь вопрос, включая ещё не показанные части. Другие сообщения
+    /// не теряют своё место и время чтения.
+    pub fn dismiss(&mut self, original: &str) {
+        self.notes.retain(|n| n.original() != original);
     }
 
     /// Поправка хоста к реплике чата. Таймеры первой части сохраняются.

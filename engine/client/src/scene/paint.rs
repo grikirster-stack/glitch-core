@@ -538,8 +538,8 @@ impl Scene {
         let is_seen = |&i: &usize| {
             let building = &world.buildings[i];
             let (x, y) = (middle(building.cell.x), middle(building.cell.y));
-            // Работники и покупатели отходят от места, а почтовая ракета взлетает.
-            if let Work::Place(_) | Work::Mail(_) = building.work {
+            // Работники, покупатели и заводной котик отходят от места, а почтовая ракета взлетает.
+            if let Work::Place(_) | Work::Mail(_) | Work::Console(_) = building.work {
                 return around.contains(x as f32, y as f32);
             }
             (left - TALL.0..right + TALL.0).contains(&x)
@@ -577,12 +577,8 @@ impl Scene {
             // «Меньше глитча»: искра фитиля горит ровно.
             let steady = self.less_glitch && world.charge_at(i).is_some();
             let time = if steady { 0. } else { time };
-            Pen::new(&mut sketch, cell, time).building_on(
-                world,
-                i,
-                &self.gallery.album,
-                &mut screens,
-            );
+            let mut pen = Pen::new(&mut sketch, cell, time).for_phone(self.phone);
+            pen.building_on(world, i, &self.gallery.album, &mut screens);
             balls::draw_score(&mut sketch, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
@@ -617,9 +613,9 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         self.draw_wilds(&mut sketch, frame);
-        done(&sketch, Material::Lit);
+        done(&sketch, Material::Plain);
         self.draw_wild_spots(&mut sketch, frame);
-        done(&sketch, Material::Glowing);
+        done(&sketch, Material::Lit);
         let plumed = self.plumed();
         if !plumed.is_empty() {
             done(&sketch, Material::Plain);
@@ -667,6 +663,7 @@ impl Scene {
         self.draw_balls(&mut sketch, frame);
         let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
+        self.draw_dents(&mut sketch, &tags);
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         self.draw_squirrel_marks(&mut shine, frame);
@@ -743,7 +740,7 @@ impl Scene {
             }
         }
         self.flashes = flashes;
-        (self.sketch, self.seams, self.tags) = (sketch, seams, tags);
+        (self.sketch, self.seams, self.tags) = (sketch, seams, tags.placed);
         (self.behind, self.shine) = (behind, shine);
         self.stones = stones;
     }
@@ -772,15 +769,12 @@ impl Scene {
         }
         // Пока участники не передают вышивку и согласие на её показ,
         // в общей игре у всех остаётся обычный окрас.
-        let stitch = self
-            .chest_patch
-            .as_ref()
-            .filter(|_| self.party.is_none())
-            .map(|cells| cat::patch::Stitch {
-                cells,
-                light: self.light_threads,
-                shine: self.shiny_threads,
-            });
+        let stitch = self.party.is_none().then_some(cat::patch::Embroidery {
+            chest: self.chest_patch.as_ref(),
+            hat: self.hat_patch.as_ref(),
+            light: self.light_threads,
+            shine: self.shiny_threads,
+        });
         self.draw_player(sketch, &own, stitch, done)
     }
 
@@ -788,7 +782,7 @@ impl Scene {
         &self,
         sketch: &mut canvas::Canvas,
         cat: &Shown,
-        stitch: Option<cat::patch::Stitch<'_>>,
+        stitch: Option<cat::patch::Embroidery<'_>>,
         mut done: impl FnMut(&canvas::Canvas, Material),
     ) -> Pose {
         let (world, space) = (&self.world, self.space());

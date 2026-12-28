@@ -295,6 +295,7 @@ impl Building {
                 file.set_or_drop("light", Some(seen.last).filter(|&order| order != 0));
             }
             Device::Eye(_)
+            | Device::Start { .. }
             | Device::Screen(_)
             | Device::Order(_)
             | Device::Wall { .. }
@@ -472,8 +473,8 @@ impl Building {
             | Kind::Launcher
             | Kind::Pylon
             | Kind::Dynamite
-            | Kind::AtomBomb
-            | Kind::Clockwork => Device::Eye(Seen::default()),
+            | Kind::AtomBomb => Device::Eye(Seen::default()),
+            Kind::Clockwork => Device::start(),
             Kind::Screen => Device::Screen(Default::default()),
             Kind::Basket
             | Kind::Bench

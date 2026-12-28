@@ -8,6 +8,7 @@ use crate::{
     body::cell_of,
     brew,
     catalog::{Item, Machine as Kind, Tile},
+    daily::Goal,
     godot::Variant,
     inventory::Stack,
     state::State,
@@ -352,6 +353,7 @@ impl GameWorld {
             level: level + 1,
             brought: 0,
         };
+        self.note_task(Goal::Quest);
         let first = level % 4 == 0;
         let custom = custom(biome, npc).filter(|_| first);
         let reward = custom.and_then(|custom| custom.reward);

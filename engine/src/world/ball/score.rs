@@ -8,6 +8,7 @@ use crate::{
     body::center,
     canvas::Rect,
     catalog::balance::*,
+    clockwork::tasks::{Solved, Task},
     godot::Variant,
     math::Vec2,
     sound::Sound,
@@ -370,8 +371,13 @@ impl GameWorld {
         self.hear_at(cell, Sound::FireworkWhoosh, volume, pitch);
 
         let [shout, deed, place] = rules.words;
+        let program = match ball.toucher {
+            Some(Paw::Clockwork(console)) => self.clockwork_boss(console),
+            _ => None,
+        };
         let who = match ball.toucher {
             Some(Paw::Giant) => "Большой Мур",
+            _ if program.is_some() => "заводной котик",
             _ => ball.last_player(self).map_or("", |who| self.nick_of(who)),
         };
         let words = match who {
@@ -383,6 +389,10 @@ impl GameWorld {
                 world.said.push(words.clone());
             }
         });
+        // Мячик мог докатиться и после конца ленты: пинок был программы.
+        if let Some(boss) = program.filter(|_| rules.tall == GOAL.tall) {
+            self.award(boss, Solved::just(Task::Goal));
+        }
     }
 
     /// Клавиша E: счёт с нуля.

@@ -117,7 +117,11 @@ fn a_building_looks_the_way_its_record_says() {
         ("Barrel", &[("water", Variant::Float(2.))]),
         (
             "Clockwork",
-            &[("run", Variant::Int(3)), ("dir", Variant::Int(1))],
+            &[
+                ("run", Variant::Int(3)),
+                ("why", Variant::Int(1)),
+                ("dir", Variant::Int(1)),
+            ],
         ),
     ]);
     let album = album();
@@ -133,7 +137,11 @@ fn a_building_looks_the_way_its_record_says() {
         &|pen| pen.chest(Lock::Own),
         &|pen| pen.lever(true, false),
         &|pen| pen.barrel(2),
-        &|pen| pen.clockwork(true, Clockwork::Stuck),
+        &|pen| {
+            pen.clockwork(true, Clockwork::Stuck);
+            // Пола рядом нет, и котик стоит у самого пульта.
+            pen.clockwork_cat((0., 8.), true, false);
+        },
     ];
     for (i, draw) in hands.into_iter().enumerate() {
         let kind = world.buildings[i].kind;

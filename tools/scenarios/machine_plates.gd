@@ -9,6 +9,7 @@ extends ScenarioBase
 ##    опускается;
 ##  * сосед слева снял заказ — табличка опускается на место;
 ##  * клавиша «E» встаёт над поднятой табличкой;
+##  * облачко помятой налётом постройки — в той же лесенке и ни имени, ни счёта не закрывает;
 ##  * значок постройки в рюкзаке и на панели — без таблички.
 
 var _row: int = 0
@@ -55,7 +56,7 @@ func _box(dx: int, id: int, n: int) -> OrderBox:
 
 ## Поднятая табличка постройки m в px мира.
 func _lifted(m: MachineBase) -> Rect2:
-	var r: Rect2 = m.plate_rect()
+	var r: Rect2 = m.plate_now()
 	return Rect2(r.position + m.global_position - Vector2(0.0, MachinePlates.lift(m)), r.size)
 
 
@@ -66,7 +67,7 @@ func _overlaps(list: Array) -> Array:
 		for j in range(i + 1, list.size()):
 			var a: MachineBase = list[i]
 			var b: MachineBase = list[j]
-			if not a.plate_rect().has_area() or not b.plate_rect().has_area():
+			if not a.plate_now().has_area() or not b.plate_now().has_area():
 				continue
 			if _lifted(a).intersects(_lifted(b)):
 				out.append("%s@%d ↔ %s@%d" % [a.kind, a.cell.x - _bx, b.kind, b.cell.x - _bx])
@@ -107,6 +108,15 @@ func _boxes() -> void:
 	var gap2: OrderBox = _box(12, IDs.I.CHERRY, 120)
 	ok("ящики через клетку с широкими табличками — тоже врозь", _overlaps([gap, gap2]).is_empty()
 			and MachinePlates.level(gap2) != MachinePlates.level(gap), str(_levels([gap, gap2])))
+	# Двух помяли тени: их облачка — в той же лесенке, счёт соседей виден.
+	for m: OrderBox in [row[1], row[2]]:
+		m.raid_stop()
+	await_frame()
+	ok("помятые ящики — под облачками, и счёт соседей виден", (row[1] as OrderBox).plate_now() == MachineBase.MEND_PLATE
+			and _overlaps(row).is_empty(), "уровни %s: %s" % [str(_levels(row)), str(_overlaps(row))])
+	for m: OrderBox in [row[1], row[2]]:
+		m.raid_restart()
+	await_frame()
 
 
 ## Уровни считаются заново в каждом кадре: сменился кадр — новые таблички в счёте.

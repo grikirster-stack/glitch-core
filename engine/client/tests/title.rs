@@ -24,18 +24,18 @@ fn title_ignores_the_old_gate_and_returns_from_the_atlas() {
     let first = picture(&app);
     app.advance(200);
     assert_ne!(first, picture(&app));
-    tap(&mut app, 430, 260);
+    tap(&mut app, 390, 294);
     assert!(app.summary().starts_with("seed=31337 biome=0"));
     tap(&mut app, 602, 325);
     assert_eq!(app.summary(), menu);
-    tap(&mut app, 430, 260);
+    tap(&mut app, 390, 294);
     tap(&mut app, 320, 320);
     assert!(app.summary().starts_with("world=31337 biome=0"));
     app.quick_save();
     app.pause().unwrap();
     assert_eq!(fs::read(gate).unwrap(), b"old gate");
     let mut next = App::game(&dir).unwrap().at_menu();
-    tap(&mut next, 430, 225);
+    tap(&mut next, 430, 265);
     assert!(next.summary().starts_with("world=31337 biome=0"));
     fs::remove_dir_all(dir).unwrap();
 }
@@ -62,7 +62,7 @@ fn name_and_look_belong_to_this_profile() {
         .contains("Луна"));
     tap(&mut next, 430, 118);
     assert!(next.back());
-    tap(&mut next, 430, 260);
+    tap(&mut next, 390, 294);
     assert!(next.back());
     next.gamepad(Gamepad {
         buttons: 1 << Button::A as u16,
@@ -115,11 +115,11 @@ fn mouse_only_highlights_the_actual_button_and_commits_on_release() {
     app.pointer(0, 285, 225, false);
     app.hover(5, 5);
     unchanged(&app);
-    app.pointer(0, 430, 166, true);
+    app.pointer(0, 430, 146, true);
     assert!(app.summary().starts_with("menu=1"));
     app.pointer(0, 430, 305, false);
     assert!(!app.asks_quit());
-    app.pointer(0, 430, 166, true);
+    app.pointer(0, 430, 146, true);
     app.cancel_pointer(0);
     assert!(app.summary().starts_with("menu=1"));
     tap(&mut app, 430, 118);

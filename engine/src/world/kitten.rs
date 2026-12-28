@@ -15,6 +15,7 @@ use super::{
 use crate::{
     cat::Look,
     catalog::balance::*,
+    daily::Goal,
     godot::Variant,
     hero::Hero,
     kitten::{Figure, MEOWS},
@@ -383,21 +384,32 @@ impl GameWorld {
         }
     }
 
-    /// Малыш этой смены на своём месте. Не залез один — пробует следующий, по кругу.
+    /// Малыш этой смены на своём месте. Не залез один — пробует следующий, по кругу. Пока его ждёт задание
+    /// дня, кто-нибудь лезет в каждую смену.
     fn pick_kitten(&self) -> Option<Kitten> {
         let turn = self.clock.day.wrapping_mul(6151);
         let mut dice = Rng::new((self.land.seed ^ SALT).wrapping_add(turn));
-        if !dice.chance(KITTEN_CHANCE) {
+        if !dice.chance(KITTEN_CHANCE) && !self.awaits(Goal::Kitten) {
             return None;
         }
         let first = dice.int(0, PETS.len() as i32 - 1) as usize;
         let mut pets = (0..PETS.len()).map(|i| (first + i) % PETS.len());
         pets.find_map(|pet| {
-            let house = PETS[pet].house(self)?;
-            self.villagers.get(PETS[pet].owner)?;
-            let seat = self.kitten_seat(house)?;
+            let seat = self.seat_of_pet(pet)?;
             Some(Kitten::new(pet, seat.offset(0.0, -SIZE.y() * 0.5 - 0.01)))
         })
+    }
+
+    /// Где на крыше сидел бы этот малыш. `None` — хозяина или дома нет либо залезть туда с земли нельзя.
+    fn seat_of_pet(&self, pet: usize) -> Option<Vec2> {
+        let house = PETS[pet].house(self)?;
+        self.villagers.get(PETS[pet].owner)?;
+        self.kitten_seat(house)
+    }
+
+    /// Есть ли в этом мире крыша, на которую залез бы хоть чей-то малыш.
+    pub(super) fn has_kitten_roof(&self) -> bool {
+        (0..PETS.len()).any(|pet| self.seat_of_pet(pet).is_some())
     }
 
     pub(super) fn move_kitten(&mut self) {
@@ -409,6 +421,7 @@ impl GameWorld {
     fn save_kitten(&mut self, Pet { name, .. }: &Pet) {
         self.count("kittens_saved", 1);
         self.kitten_day = Some(self.clock.day);
+        self.note_task(Goal::Kitten);
         let nick = self.sower.nick.clone();
         self.note_thing(["kitten", &nick, name], 1);
         let saved = self.kittens_saved();

@@ -12,6 +12,7 @@ use crate::{
         balance::{CREATIVE_CHOP, SQUIRREL_GIFT, SQUIRREL_REST},
         Item,
     },
+    daily::Goal,
     dna, hash,
     inventory::Stack,
     math::Vec2,
@@ -331,6 +332,7 @@ impl GameWorld {
         }
         let by = self.sower.nick.clone();
         self.sprout(kind, cell, mix, &by);
+        self.note_task(Goal::Seeds);
         self.spend_placed();
         let plant = self.plants.len() - 1;
         self.tended = Some(Tended::Sown { plant });

@@ -308,7 +308,7 @@ impl GameWorld {
             busy: true,
             ..Input::default()
         };
-        self.play_step(&[input], true);
+        self.play_step(&[input], true, |_| {});
         self.hero.position = home;
     }
 

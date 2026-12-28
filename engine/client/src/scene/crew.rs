@@ -1,6 +1,6 @@
 //! Хозяйство на экране: имена работников и чего они ждут, приказы света, образец груза у тележки,
-//! зона копилки и всё, что хозяйство говорит игроку (scripts/machines/workplace.gd,
-//! scripts/machines/fish_pail.gd, scripts/world/workers.gd).
+//! облачка над помятыми постройками, зона копилки и всё, что хозяйство говорит игроку
+//! (scripts/machines/workplace.gd, scripts/machines/fish_pail.gd, scripts/world/workers.gd).
 use super::Scene;
 use crate::text;
 use mur_glitch_core::{
@@ -8,12 +8,12 @@ use mur_glitch_core::{
     body::{cell_of, center},
     canvas::{Canvas, Rect},
     catalog::{balance::PAIL_REACH, Item, Rgba},
-    machines::{self, Ladder},
+    machines::{self, Ladder, Plate},
     math::Vec2,
     paws,
     world::{
         work::{words, Duty},
-        Work, STEP,
+        GameWorld, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -81,6 +81,28 @@ impl Tag {
         Rect::new(left, top, (wide + 3) as f32, self.base.y + 2. - top)
     }
 
+    /// Облачко заводного котика, который встал: над его головой, а у самого пульта, где оно легло бы на
+    /// ленту, — над ней (`refusal_at`).
+    fn refusal(world: &GameWorld, i: usize, middle: Vec2, phone: bool) -> Option<Self> {
+        let console = world.console(i)?;
+        let load = if console.cargo.is_empty() { 0. } else { 9. };
+        let head = world.clockwork_cat(i)?.0.offset(0., -16. - load);
+        let mut cloud = Self {
+            base: middle + head,
+            name: console.cloud()?,
+            note: None,
+        };
+        let area = cloud.area();
+        let strip = machines::signs(world, i, phone).next();
+        if let Some(strip) = strip.map(|strip| strip.moved(middle)) {
+            if area.intersects(strip.grow(1.)) {
+                let up = area.bottom() - strip.y + 1.;
+                cloud.base = cloud.base.offset(0., f64::from(-up));
+            }
+        }
+        Some(cloud)
+    }
+
     fn draw(&self, sketch: &mut Canvas) {
         sketch.move_to(self.base);
         label(sketch, 0, &self.name, INK);
@@ -88,6 +110,14 @@ impl Tag {
             label(sketch, -NOTE, note, GOLD);
         }
     }
+}
+
+/// Что подписано во дворе.
+pub(super) struct Tags {
+    /// Где в мире подписи и облачка: клавиша E встаёт над ними.
+    pub placed: Vec<Rect>,
+    /// Облачка помятых построек: середина клетки и на сколько облачко поднято.
+    dents: Vec<(Vec2, f32)>,
 }
 
 /// Строка на тёмной плашке. `low` — низ букв.
@@ -255,12 +285,13 @@ impl Scene {
     }
 
     /// Имена работников, приказы света и таблички мест: образцы и заказы. Они выше котиков: сосед,
-    /// который идёт мимо, чужую табличку не закроет. Возвращает, где они в мире.
-    pub(super) fn draw_tags(&self, sketch: &mut Canvas, frame: Rect) -> Vec<Rect> {
+    /// который идёт мимо, чужую табличку не закроет. Облачкам только находит место: ночь их не
+    /// гасит, поэтому рисует их [`Self::draw_dents`].
+    pub(super) fn draw_tags(&self, sketch: &mut Canvas, frame: Rect) -> Tags {
         let world = &self.world;
         let near = frame.grow(REACH);
         let mut ladder = Ladder::new(world);
-        let mut placed = Vec::new();
+        let (mut placed, mut dents) = (Vec::new(), Vec::new());
         let mut tags = Vec::new();
         let mut homes = Vec::new();
         for (i, building) in world.buildings.iter().enumerate() {
@@ -268,21 +299,37 @@ impl Scene {
             if !near.contains(middle.x, middle.y) {
                 continue;
             }
-            placed.extend(machines::signs(world, i).map(|sign| sign.moved(middle)));
+            let signs = machines::signs(world, i, self.phone);
+            placed.extend(signs.map(|sign| sign.moved(middle)));
+            sketch.move_to(middle);
+            if let Work::Place(_) = building.work {
+                machines::order(sketch, building.kind, world.order(i));
+            }
+            if let Some((plate, lift)) = ladder.plate(i) {
+                if building.broken {
+                    dents.push((middle, lift));
+                } else {
+                    plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
+                }
+                placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));
+            }
             let place = match &building.work {
                 Work::Place(place) => place,
-                Work::Burrow(home) => {
+                // Над помятой норой облачко, а не кличка.
+                Work::Burrow(home) if !building.broken => {
                     homes.push((middle, &**home));
+                    continue;
+                }
+                Work::Console(_) => {
+                    if let Some(cloud) = Tag::refusal(world, i, middle, self.phone) {
+                        sketch.move_to(cloud.base);
+                        label(sketch, 0, &cloud.name, GOLD);
+                        placed.push(cloud.area());
+                    }
                     continue;
                 }
                 _ => continue,
             };
-            sketch.move_to(middle);
-            machines::order(sketch, building.kind, world.order(i));
-            if let Some((plate, lift)) = ladder.plate(i) {
-                plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
-                placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));
-            }
             let Some(cat) = place.worker.filter(|_| !world.is_worker_inside(i)) else {
                 continue;
             };
@@ -306,7 +353,17 @@ impl Scene {
             tag.draw(sketch);
         }
         sketch.move_to(Vec2::default());
-        placed
+        Tags { placed, dents }
+    }
+
+    /// Облачка «почини»: камень и молоток над постройками, которые помял налёт.
+    pub(super) fn draw_dents(&self, sketch: &mut Canvas, tags: &Tags) {
+        let stone = self.gallery.album.icon(Plate::MEND.item);
+        for &(middle, lift) in &tags.dents {
+            sketch.move_to(middle);
+            Plate::MEND.draw(sketch, stone, lift);
+        }
+        sketch.move_to(Vec2::default());
     }
 }
 
@@ -314,7 +371,7 @@ impl Scene {
 pub(super) mod tests {
     use super::*;
     use crate::{
-        scene::{Gallery, Press},
+        scene::{light::Material, Gallery, Press},
         screen::Device,
         worlds, Action, App,
     };
@@ -372,6 +429,21 @@ pub(super) mod tests {
         }
     }
 
+    /// Гасит ли ночь эти команды: кадр рисует их подряд.
+    pub fn material_of(scene: &Scene, part: &[Draw]) -> Material {
+        let mut parts = scene.sketch.list.windows(part.len());
+        let from = parts.position(|list| list == part);
+        let from = from.expect("этого в кадре нет");
+        let mut seams = scene.seams.iter();
+        seams.find(|(end, _)| *end > from).unwrap().1
+    }
+
+    /// Налёт помял постройку в стольких клетках справа.
+    pub fn dent(scene: &mut Scene, right: i32) {
+        let i = scene.world.building_at(at(right)).unwrap();
+        scene.world.buildings[i].broken = true;
+    }
+
     #[test]
     fn a_zone_shows_while_the_cursor_is_on_the_pail_and_a_little_longer() {
         let mut scene = yard(&[(Machine::Pail, 2)]);
@@ -421,6 +493,34 @@ pub(super) mod tests {
             let mut others = plates.iter().skip(i + 1 + (i + 1) % 2);
             assert!(others.all(|other| !other.intersects(*plate)), "{plates:?}");
         }
+    }
+
+    #[test]
+    fn a_dented_building_asks_for_a_stone_and_night_does_not_hide_it() {
+        let kinds = [(Machine::Chest, 2), (Machine::OrderBox, 3)];
+        let mut scene = yard(&kinds);
+        let clouds = |scene: &Scene| {
+            let mut sketch = Canvas::default();
+            let tags = scene.draw_tags(&mut sketch, scene.frame());
+            sketch.clear();
+            scene.draw_dents(&mut sketch, &tags);
+            let lifts = tags.dents.iter().map(|(_, lift)| *lift);
+            (sketch.list, lifts.collect::<Vec<_>>())
+        };
+        assert_eq!(clouds(&scene), (vec![], vec![]));
+        for (_, right) in kinds {
+            dent(&mut scene, right);
+        }
+        look(&mut scene, 2, 0.05, &[]);
+        scene.settle();
+        let (list, lifts) = clouds(&scene);
+        assert_eq!(lifts, [0., 19.], "соседние облачка встают лесенкой");
+        assert!(material_of(&scene, &list) == Material::Lit);
+        // Буква E — над облачком.
+        let (_, (_, key)) = scene.marked().unwrap();
+        let (_, top) = scene.corner();
+        let cloud = YARD.y * SIZE + SIZE / 2 - top - 30;
+        assert!(key + 14 <= cloud, "буква {key}, облачко {cloud}");
     }
 
     #[test]

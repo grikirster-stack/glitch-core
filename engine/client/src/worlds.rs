@@ -2,9 +2,12 @@
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
 mod album;
+pub(crate) mod atelier;
+mod threads;
 mod trial;
 mod workshop;
 pub(crate) use album::{read_album, write_album};
+pub(crate) use threads::grant_thread;
 pub(crate) use trial::MapFile;
 pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
 
@@ -13,7 +16,7 @@ use mur_glitch_core::{
     dna,
     godot::{ConfigFile, Dictionary, Variant},
     inventory::Inventory,
-    legacy_save::{Bundle, Error, LegacySave},
+    legacy_save::{Bundle, Error, LegacySave, Summary},
     profile::{Profile, DEFAULT_NICK},
     skills::Skills,
     terrain::Biome,
@@ -69,11 +72,14 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
         fs::read(path).ok()
     });
     let mut config = parse(&profiles.next().unwrap_or_default());
-    let learnt = Skills(Profile::read(&config).skills);
+    let legacy = Profile::read(&config);
+    let learnt = Skills(legacy.skills);
     config.cover(parse(&settings(own).unwrap_or_default()));
+    let _ = atelier::cover(own, &mut config);
     let mut profile = Profile::read(&config);
     // Навыки могли учить в обеих версиях, и купленное не пропадает.
     profile.skills = learnt.best(Skills(profile.skills)).0;
+    profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
     profile
 }
 
@@ -99,7 +105,7 @@ pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::R
         )
     };
     let mut settings = ConfigFile::parse(&settings(own)?).map_err(|_| invalid())?;
-    settings.set(section, key, value);
+    settings.set(section, key, value.sorted());
     // У новой версии игры могут быть поля, которые эта ещё не умеет писать.
     // Перед заменой сверяем все значения, порядок разделов роли не играет.
     let text = settings.text();
@@ -249,6 +255,34 @@ pub(crate) fn name(path: &Path) -> String {
     slot.strip_prefix("s_").unwrap_or(slot).replace('_', " ")
 }
 
+/// Слот мира с таким названием (`Save.title_slot`).
+fn title_slot(title: &str) -> String {
+    let letters = title.chars();
+    let letters = letters.map(|c| if c.is_alphanumeric() { c } else { '_' });
+    format!("s_{}", letters.collect::<String>())
+}
+
+/// Миры с таким названием из этого списка: их номера и что в них. Повреждённые пропускаем.
+pub(crate) fn titled<'a>(
+    files: &'a [PathBuf],
+    title: &'a str,
+) -> impl Iterator<Item = (usize, Summary)> + 'a {
+    let name = title_slot(title);
+    // У копии в конце имени номер, его дал `free`.
+    let is_copy = |rest: &str| {
+        let number = rest.strip_prefix('_');
+        rest.is_empty() || number.is_some_and(|number| number.parse::<u32>().is_ok())
+    };
+    let worlds = files.iter().enumerate().filter_map(move |(i, path)| {
+        slot(path)?
+            .strip_prefix(&*name)
+            .filter(|rest| is_copy(rest))?;
+        let file = fs::read(path).ok()?;
+        Some((i, read(path, &file).ok()?.summary()))
+    });
+    worlds.filter(move |(_, world)| world.title == title)
+}
+
 fn unix(time: SystemTime) -> i64 {
     let since = time.duration_since(UNIX_EPOCH);
     since.map_or(0, |since| since.as_secs() as i64)
@@ -296,13 +330,23 @@ pub(crate) fn open_checked(
     if original.is_some_and(|bytes| file != bytes) {
         return Err("Мастерская изменилась. Игра продолжится");
     }
-    let save = if is_own(path) {
-        save::decode(&file)
+    let parks = if is_own(path) {
+        Vec::new()
     } else {
-        LegacySave::read(&file).map(|save| with_parks(save, neighbours(path)))
+        neighbours(path)
     };
+    let save = read(path, &file).map(|save| with_parks(save, parks));
     let world = save.and_then(|save| GameWorld::open(save, player));
     world.map_err(refusal)
+}
+
+/// Разобрать файл мира, этой версии или из игры на Godot.
+fn read(path: &Path, file: &[u8]) -> Result<LegacySave, Error> {
+    if is_own(path) {
+        save::decode(file)
+    } else {
+        LegacySave::read(file)
+    }
 }
 
 /// Край, из которого улетел котолёт: его файл и когда тот записан.
@@ -386,9 +430,7 @@ pub(crate) fn receive(
         }
     }
     let world = GameWorld::open(save, player).map_err(refusal)?;
-    let letters = world.title.chars();
-    let letters = letters.map(|c| if c.is_alphanumeric() { c } else { '_' });
-    let path = free(own, &format!("s_{}", letters.collect::<String>()));
+    let path = free(own, &title_slot(&world.title));
     create_copy(&path, &save::encode(&world.save())).map_err(|_| "Мир не записался")
 }
 
@@ -398,13 +440,14 @@ pub(crate) fn target(own: &Path, from: Option<&Path>, world: &GameWorld) -> Path
     if let Some(path) = from.filter(|path| is_own(path) && path.parent() == Some(own)) {
         return path.to_owned();
     }
-    match from.and_then(slot) {
-        Some(slot) => free(own, slot),
-        None => free(
-            own,
-            &format!("{}_{}", world.land.biome.id(), world.land.seed),
-        ),
-    }
+    let name = match from.and_then(slot) {
+        Some(slot) => slot.to_owned(),
+        None if world.title.is_empty() => {
+            format!("{}_{}", world.land.biome.id(), world.land.seed)
+        }
+        None => title_slot(&world.title),
+    };
+    free(own, &name)
 }
 
 /// Свободный файл с таким именем: занято — с номером.

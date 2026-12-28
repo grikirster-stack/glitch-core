@@ -208,6 +208,7 @@ impl Scene {
         }
         self.step_window();
         self.step_neuron();
+        self.step_clockwork();
         self.step_display();
         self.step_board();
     }

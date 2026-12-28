@@ -184,7 +184,7 @@ fn material(id: u8) -> Option<u32> {
     })
 }
 
-fn ink(color: Rgba) -> u32 {
+pub(crate) fn ink(color: Rgba) -> u32 {
     let part = |share: f32| (share * 255.).round() as u32;
     part(color.r) << 16 | part(color.g) << 8 | part(color.b)
 }

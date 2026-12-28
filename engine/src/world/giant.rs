@@ -19,6 +19,7 @@ use crate::{
     body::{cell_of, center},
     canvas::Rect,
     catalog::{balance::*, Item, Tile},
+    daily::Goal,
     giant::Figure,
     hero::Hurt,
     math::Vec2,
@@ -423,6 +424,7 @@ impl Giant {
         }
         self.hearts = HEARTS;
         self.hear(world, Sound::CatMeow, -8.0, 0.6);
+        world.note_task(Goal::Mur);
         let (uid, now) = (world.uid, world.clock.seconds);
         let last = self.petted.iter().position(|(cat, _)| *cat == uid);
         if last.is_some_and(|i| now - self.petted[i].1 < GIANT_PET_CD) {
@@ -464,7 +466,7 @@ impl GameWorld {
 
     /// Ровный луг с травой в стороне от Мурграда и от старта, где над землёй есть место под великана, и не
     /// на дне моря (`Game.giant_home`).
-    fn giant_home(&self) -> Option<Vec2> {
+    pub(super) fn giant_home(&self) -> Option<Vec2> {
         let (start, _) = cell_of(self.spawn);
         let village = self.land.village.as_ref();
         let middle = village.map_or(start, |village| village.cell.x);

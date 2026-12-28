@@ -1,4 +1,7 @@
-//! Главное меню. Миры читаем только по выбору игрока, старый шлюз здесь не открывается.
+//! Главное меню. Сам по себе здесь читается только мир дня, сегодняшний и вчерашний, а остальные — по выбору
+//! игрока. Старый шлюз не открывается.
+mod atelier;
+mod daily;
 mod lobby;
 pub(crate) mod name;
 mod portrait;
@@ -65,6 +68,7 @@ const PARTS: [&[&str]; 4] = [
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub(super) enum Pick {
     Play,
+    Daily,
     Resume,
     Worlds,
     Workshop,
@@ -74,23 +78,26 @@ pub(super) enum Pick {
     Random,
     Reset,
     Part(usize),
+    Sew,
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 13] = [
-    (Play, (337, 150, 180, 34)),
-    (Resume, (337, 215, 180, 27)),
-    (Worlds, (337, 246, 106, 28)),
-    (Workshop, (447, 246, 70, 28)),
-    (Together, (337, 278, 180, 27)),
-    (Quit, (337, 309, 180, 26)),
-    (Name, (337, 106, 180, 26)),
+const ITEMS: [(Pick, Rect); 15] = [
+    (Play, (337, 130, 180, 32)),
+    (Daily, (337, 180, 180, 26)),
+    (Resume, (337, 253, 180, 25)),
+    (Worlds, (337, 282, 106, 24)),
+    (Workshop, (447, 282, 70, 24)),
+    (Together, (337, 310, 106, 24)),
+    (Quit, (447, 310, 70, 24)),
+    (Name, (337, 98, 180, 26)),
     (Random, (123, 182, 88, 26)),
     (Reset, (215, 182, 89, 26)),
     (Part(0), (123, 212, 181, 26)),
     (Part(1), (123, 242, 181, 26)),
     (Part(2), (123, 272, 181, 26)),
     (Part(3), (123, 302, 181, 26)),
+    (Sew, (116, 113, 62, 30)),
 ];
 
 /// Только видимые кнопки. Подпись между стрелками не меняет облик.
@@ -99,6 +106,7 @@ pub(super) enum Target {
     Item(Pick, i32),
     Letter(usize, usize),
     Lobby(lobby::Spot),
+    Atelier(atelier::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -131,6 +139,9 @@ pub(crate) struct Menu {
     editor: Option<name::Editor>,
     /// Открытая страница «Играть вместе».
     lobby: Option<Lobby>,
+    atelier: Option<Box<atelier::Editor>>,
+    /// Что сегодня за мир дня.
+    daily: daily::Card,
 }
 
 impl Menu {
@@ -140,6 +151,7 @@ impl Menu {
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
+        self.atelier = None;
     }
 }
 
@@ -204,6 +216,8 @@ impl App {
             warning: None,
             editor: None,
             lobby: None,
+            atelier: None,
+            daily: daily::Card::new(self.today(), &self.own),
         });
         self
     }
@@ -237,6 +251,9 @@ impl App {
     pub(super) fn menu_key(&mut self, a: Action) {
         let menu = self.menu.as_mut().unwrap();
         menu.steered = true;
+        if menu.atelier.is_some() {
+            return self.atelier_key(a);
+        }
         if let Some(editor) = &mut menu.editor {
             let result = editor.key(a);
             return self.edit_name(result);
@@ -272,6 +289,10 @@ impl App {
     /// «Назад» телефона: закрыть верхнюю страницу. `false` — открыто само меню.
     pub(super) fn menu_back(&mut self) -> bool {
         let menu = self.menu.as_mut().unwrap();
+        if menu.atelier.is_some() {
+            self.atelier_key(Action::Close);
+            return true;
+        }
         if menu.editor.take().is_some() {
             return true;
         }
@@ -287,6 +308,9 @@ impl App {
         let (left, top) = self.frame.stage();
         let (x, y) = (x - left, y - top);
         let menu = self.menu.as_ref()?;
+        if let Some(atelier) = &menu.atelier {
+            return atelier.hit(x, y).map(Target::Atelier);
+        }
         if let Some(editor) = &menu.editor {
             return editor.hit(x, y).map(|(row, col)| Target::Letter(row, col));
         }
@@ -302,6 +326,7 @@ impl App {
         }
         match target {
             Target::Item(pick, side) => self.menu_pick(pick, side),
+            Target::Atelier(spot) => self.atelier_press(spot),
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
                 let result = editor.tap(row, col);
@@ -372,6 +397,7 @@ impl App {
 
     /// В меню прошло столько миллисекунд.
     pub(super) fn advance_menu(&mut self, ms: u32) {
+        self.check_midnight();
         let menu = self.menu.as_mut().unwrap();
         menu.advance(ms);
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
@@ -435,6 +461,7 @@ impl App {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.enter(None);
             }
+            Daily => self.enter_today(),
             Workshop => {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.change_screen();
@@ -459,6 +486,7 @@ impl App {
                 }
             }
             Together => self.open_lobby(None),
+            Sew => self.open_atelier(),
             Quit => self.quitting = true,
             Name => {
                 menu.editor = Some(name::Editor::new(
@@ -509,6 +537,14 @@ impl App {
         portrait::sky(canvas, self.frame.size, tick);
         let (left, top) = self.frame.stage();
         let c = &mut canvas.part((left, top), STAGE.size);
+        if let Some(atelier) = &menu.atelier {
+            let at = if menu.steered {
+                Some(atelier.focus)
+            } else {
+                atelier.hit(self.cursor.0 - left, self.cursor.1 - top)
+            };
+            return atelier.draw(c, &atelier.preview, tick, at);
+        }
         centered(c, 320, 20, 3, "МУР-ГЛИТЧ", MINT);
         centered(
             c,
@@ -541,8 +577,8 @@ impl App {
             return lobby.draw(c, menu.steered, at, held.is_some());
         }
         let look = Look(self.profile.look);
-        portrait::cat(c, (213, 128), &look, tick);
-        c.label(337, 92, 1, "Как тебя зовут?", MINT);
+        portrait::cat(c, (213, 128), &self.profile, tick);
+        c.label(337, 87, 1, "Как тебя зовут?", MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {
                 if menu.steered {
@@ -587,17 +623,16 @@ impl App {
                     if selected {
                         panel(c, (x + 1, y + 1, w - 2, h - 2), MINT, fill);
                     }
-                    c.symbol(x + 41, y + 10, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
-                    centered(c, 436, y + 10, 2, "Играть", TEXT);
-                    centered(
-                        c,
-                        427,
-                        193,
-                        1,
-                        &format!("Свободная игра · {}", atlas::name(menu.biome)),
-                        LIGHT,
-                    );
+                    c.symbol(x + 41, y + 9, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
+                    centered(c, 436, y + 9, 2, "Играть", TEXT);
+                    let land = atlas::name(menu.biome);
+                    let (note, ink) = match menu.warning {
+                        Some(why) => (why.to_owned(), GOLD),
+                        None => (format!("Свободная игра · {land}"), LIGHT),
+                    };
+                    centered(c, 427, y + h + 5, 1, &note, ink);
                 }
+                Daily => menu.daily.draw(c, rect, selected, pressed),
                 Resume => button(
                     c,
                     rect,
@@ -615,6 +650,13 @@ impl App {
                 Quit => button(c, rect, "Выход", selected, shade(selected)),
                 Random => button(c, rect, "Случайно", selected, shade(selected)),
                 Reset => button(c, rect, "Сбросить", selected, shade(selected)),
+                Sew => button(
+                    c,
+                    rect,
+                    "Ателье",
+                    selected,
+                    if selected { 0x176858 } else { 0x15393f },
+                ),
                 Part(i) => {
                     let choices = PARTS[i];
                     let pos = part(look.0, i);
@@ -635,9 +677,6 @@ impl App {
                     }
                 }
             }
-        }
-        if let Some(why) = menu.warning {
-            centered(c, 427, 204, 1, why, GOLD);
         }
         c.label(123, 336, 1, &format!("Рыбки: {}", self.profile.fish), GOLD);
     }

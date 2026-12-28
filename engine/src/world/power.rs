@@ -4,8 +4,8 @@
 use super::{
     clock::STEP,
     work::{Job, Pad, Rod},
-    Barrel, Bud, Building, Burrow, Cauldron, Dispenser, Feeder, FlowerLamp, GameWorld, Launcher,
-    Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
+    Barrel, Bud, Building, Burrow, Cauldron, Console, Dispenser, Feeder, FlowerLamp, GameWorld,
+    Launcher, Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -95,6 +95,7 @@ pub enum Work {
     Hoop(super::Score),
     Burrow(Box<Burrow>),
     Feeder(Feeder),
+    Console(Box<Console>),
 }
 
 #[derive(Clone, Debug, PartialEq, State)]
@@ -235,6 +236,7 @@ impl Work {
             Kind::Hoop => Self::Hoop(super::Score::read(saved)),
             Kind::WormBurrow => Self::Burrow(Box::new(Burrow::read(saved))),
             Kind::WormFeeder => Self::Feeder(Feeder::read(saved)),
+            Kind::Clockwork => Self::Console(Box::new(Console::read(saved))),
             _ => Self::Idle,
         }
     }
@@ -299,6 +301,7 @@ impl Work {
             Self::Goal(score) | Self::Hoop(score) => score.save(file),
             Self::Burrow(home) => home.save(file),
             Self::Feeder(feeder) => feeder.save(file),
+            Self::Console(console) => console.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -508,6 +511,11 @@ impl GameWorld {
                 Work::Feeder(_) => {
                     self.buildings[i].work_time += STEP;
                     self.run_feeder(i);
+                }
+                // Заводной котик ходит по миру и трогает чужие сундуки.
+                Work::Console(_) => {
+                    self.buildings[i].work_time += STEP;
+                    self.run_console(i);
                 }
                 // Металл остывает, а счётчик работы станка при этом стоит.
                 Work::Statue(_) => {
@@ -936,7 +944,7 @@ impl GameWorld {
         (0..y).all(|y| !self.cells.solid(self.cells.tile(x, y)))
     }
 
-    /// Стоит ли на плитке живой котик, житель, тень или ниндзя, лежит ли на ней мячик.
+    /// Стоит ли на плитке живой котик, житель, тень, ниндзя или заводной котик, лежит ли на ней мячик.
     fn is_pressed(&self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
         let corner = |inset: i32| Vec2::new(f64::from(x * 16 + inset), f64::from(y * 16 + inset));
@@ -949,7 +957,8 @@ impl GameWorld {
         let villagers = self.villagers.iter().map(|villager| villager.body.at);
         let balls = self.balls.list.iter().map(|ball| ball.position);
         let mut others = villagers.chain(self.foes()).chain(balls);
-        stands || others.any(covers)
+        let consoles = || (0..self.buildings.len()).filter_map(|n| self.clockwork_cell(n));
+        stands || others.any(covers) || consoles().any(|cell| cell == Cell { x, y })
     }
 
     /// Условие датчика. Чужака и гонку ярмарки увидит, когда они появятся в ядре.
@@ -991,9 +1000,20 @@ impl GameWorld {
             (_, Device::Accumulator(store)) => store.stored >= ACCUMULATOR_CAP * 0.98,
             _ => {
                 let chest = self.plain_chest(i);
-                chest.is_some_and(|slots| slots.iter().all(|slot| !slot.is_empty()))
+                let is_full = |slots: &[Stack]| slots.iter().all(|slot| !slot.is_empty());
+                chest.is_some_and(|slots| is_full(slots) || self.has_waiting_miner(i))
             }
         }
+    }
+
+    /// Стоит ли вплотную пульт, чей котик докопал в этот сундук и ждёт, что руду заберут.
+    fn has_waiting_miner(&self, chest: usize) -> bool {
+        let Cell { x, y } = self.buildings[chest].cell;
+        let mut beside = SIDES.into_iter().filter_map(|(dx, dy)| {
+            let (x, y) = (x + dx, y + dy);
+            self.building_at(Cell { x, y })
+        });
+        beside.any(|i| self.waits_with_ore(i, chest))
     }
 
     /// Почти кончилось (`sense_low`).

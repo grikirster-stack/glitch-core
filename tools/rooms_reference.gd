@@ -52,7 +52,7 @@ func _run() -> void:
 
 
 func _visit_homes(output: String, title: String, luck: int) -> void:
-	# Секретики, рыбки и задание дня лежат в профиле того, кто снимает эталон, а телескоп открыл бы окно.
+	# Секретики и рыбки лежат в профиле того, кто снимает эталон, а телескоп открыл бы окно.
 	var secrets: Array = [
 		['Profile.read_flag("secrets", key)', 'Engine.get_meta("found").has(key)'],
 		['Profile.write_flag("secrets", key)', 'Engine.get_meta("found")[key] = true'],
@@ -60,11 +60,8 @@ func _visit_homes(output: String, title: String, luck: int) -> void:
 	_interiors = _rewrite("res://scripts/entities/house_interior.gd", secrets + [
 		["Game.wallet()", "0"],
 		["UI.open_telescope(p)", "true"],
-		['\t\t\t\tDailyTask.note("scope")', "\t\t\t\tpass"],
-		['\t\t\tDailyTask.note("secret")', "\t\t\tpass"],
 	])
 	_rewrite("res://scripts/entities/player.gd", secrets)
-	_rewrite("res://scripts/world/city_board.gd", [['DailyTask.note("errand")', "pass"]])
 	_prepare()
 	_fireworks = load("res://scripts/ui/firework_fx.gd").new()
 	root.get_node("UI").fireworks = _fireworks

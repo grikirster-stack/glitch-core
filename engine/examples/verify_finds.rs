@@ -1,6 +1,7 @@
 //! Повтор tools/finds_reference.gd: карточки «Находок» журнала у разных котиков, строка в строку.
 use mur_glitch_core::{
     catalog::Item,
+    clockwork::tasks::Solved,
     godot::Variant,
     legacy_save::LegacySave,
     skills::Skills,
@@ -28,6 +29,7 @@ fn main() {
         let mut world = GameWorld::open(save, player).expect("мир открывается");
         world.book = Lands(cat.int("book", 0) as u8);
         world.album = Lands(cat.int("album", 0) as u8);
+        let solved = Solved(cat.int("solved", 0) as u16);
         let title = format!("Котик {number}, {}", world.land.biome.id());
         let godot = cat.list("cards");
         assert_eq!(godot.len(), Item::collection().len(), "вещей в «Находках»");
@@ -44,7 +46,7 @@ fn main() {
             };
             // Имя в журнале стоит первой строкой, золотом.
             let mut rust = vec![(name.to_owned(), 5)];
-            rust.extend(world.find_card(item, is_seen).into_iter().map(told));
+            rust.extend(world.find_card(item, is_seen, solved).into_iter().map(told));
             let facts: Vec<_> = facts.as_array().unwrap().iter().map(asked).collect();
             cards += 1;
             lines += rust.len();

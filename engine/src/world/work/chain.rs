@@ -4,10 +4,10 @@
 use super::{gap, words, Cell, Duty, GameWorld, Job, Why, Workplace, WORK_CHEST_CELLS};
 use crate::{
     catalog::{
-        balance::{BASKET_REACH, CART_REACH},
+        balance::{BASKET_REACH, CART_REACH, CLOCKWORK_LEASH},
         Item,
     },
-    world::{farm::next_to, Bake, Work},
+    world::{farm::next_to, Bake, Console, Work},
 };
 use alloc::{borrow::ToOwned, format, string::String};
 
@@ -84,6 +84,7 @@ impl GameWorld {
         });
         match first {
             Some((link, _, words)) if link < Link::Nobody => (link, words),
+            _ if self.has_clockwork(i) => (Link::Going, "везёт заводной котик".into()),
             _ if self.has_gondola(i) => (Link::Going, "везёт гондола".into()),
             Some((link, _, words)) => (link, words),
             None => self.carrier_link(i, item),
@@ -128,6 +129,17 @@ impl GameWorld {
         } else {
             (Link::Hands, n, lonely.to_owned())
         })
+    }
+
+    /// Возит ли сюда груз заводной котик: лента его берёт и кладёт, а ящик стоит на его полу и не дальше
+    /// поводка (`ClockworkConsole.hauls_to`).
+    fn has_clockwork(&self, i: usize) -> bool {
+        let Cell { x, y } = self.buildings[i].cell;
+        let mut others = (0..self.buildings.len()).filter(|&n| {
+            let other = self.buildings[n].cell;
+            other.y == y && (other.x - x).abs() <= CLOCKWORK_LEASH
+        });
+        others.any(|n| self.console(n).is_some_and(Console::hauls))
     }
 
     /// Рядом никто не делает: несёт носильщик из сундуков зоны.

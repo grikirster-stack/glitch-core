@@ -21,6 +21,7 @@ use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
 use meter::Meter;
 use mur_glitch_core::cat::Look;
+use mur_glitch_core::clockwork::{cards::Card, tasks::Task};
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::Variant;
@@ -117,6 +118,8 @@ pub const BUTTONS: [(Action, i32, i32); 8] = [
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
     Menu(title::Target),
+    /// Кисть или ластик ателье до отпускания пальца.
+    Stitch,
     EnterWorld,
     Button(Action),
     /// Мышь на мире, палец на карте.
@@ -206,6 +209,8 @@ pub struct App {
     remainder: u32,
     notice: Option<(&'static str, u64)>,
     meter: RefCell<Meter>,
+    /// На сколько секунд местные часы впереди гринвичских.
+    zone: i64,
 }
 
 impl App {
@@ -282,6 +287,7 @@ impl App {
             remainder: 0,
             notice: None,
             meter: RefCell::default(),
+            zone: 0,
         })
     }
 
@@ -476,8 +482,9 @@ impl App {
                 scene.open_pause();
             }
         }
+        let stitch = self.finish_stitch();
         let world = self.store();
-        self.save().and(world.map(drop))
+        self.save().and(world.map(drop)).and(stitch)
     }
 
     /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
@@ -606,6 +613,28 @@ impl App {
         }
     }
 
+    /// Перфокарты и решённые задачки заводного котика — тоже сразу и туда же.
+    fn keep_cards(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let mut is_kept = true;
+        if scene.cards != self.profile.cards {
+            self.profile.cards.clone_from(&scene.cards);
+            let cards = scene.cards.iter().map(Card::save).collect();
+            let written = worlds::set(&self.worlds, "clockwork", "cards", cards);
+            is_kept &= written.is_ok();
+        }
+        for task in Task::ALL {
+            if scene.solved.has(task) && !self.profile.solved.has(task) {
+                self.profile.solved.insert(task);
+                let written = worlds::set(&self.worlds, "cat_tasks", task.key(), true.into());
+                is_kept &= written.is_ok();
+            }
+        }
+        if !is_kept {
+            scene.say("Карты и задачки не записались");
+        }
+    }
+
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
@@ -630,31 +659,48 @@ impl App {
     /// Открывает мир со страницы атласа. В новом крае герой встаёт у этой клетки карты, а без
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
-        let player = worlds::player(&self.profile, self.home);
-        let mut rested = None;
-        let (world, cell, from) = match &self.page {
+        match &self.page {
             Some(Page::New(map, _)) => {
-                let mut world = GameWorld::new(map.seed, map.biome, player);
-                world.give_kit();
-                (world, cell, None)
+                let player = worlds::player(&self.profile, self.home);
+                self.begin(GameWorld::new(map.seed, map.biome, player), cell);
             }
             Some(Page::Own(own)) => {
-                let path = &self.own[own.number];
-                let Ok(mut world) = worlds::open(path, player) else {
-                    return;
-                };
-                rested = world.come_back(worlds::waited(path), false);
-                (world, None, Some(path.as_path()))
+                self.reopen(own.number);
             }
-            None => return,
-        };
-        self.file = worlds::target(&self.worlds, from, &world);
-        self.first_write = from != Some(self.file.as_path());
-        self.start_world(world, cell);
-        self.welcome_to_workshop();
-        if let (Some(scene), Some(home)) = (&mut self.scene, rested) {
-            scene.greet(&home);
+            None => {}
         }
+    }
+
+    /// Начать новый мир.
+    fn begin(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
+        world.give_kit();
+        self.file = worlds::target(&self.worlds, None, &world);
+        self.first_write = true;
+        self.start_world(world, cell);
+        if let Some(scene) = &mut self.scene {
+            scene.introduce(scene.world().daily_start());
+        }
+    }
+
+    /// Открыть мир игрока под этим номером. `false` — не открылся.
+    fn reopen(&mut self, number: usize) -> bool {
+        let path = &self.own[number];
+        let player = worlds::player(&self.profile, self.home);
+        let Ok(mut world) = worlds::open(path, player) else {
+            return false;
+        };
+        let rested = world.come_back(worlds::waited(path), false);
+        self.file = worlds::target(&self.worlds, Some(path), &world);
+        self.first_write = self.file != *path;
+        self.start_world(world, None);
+        self.welcome_to_workshop();
+        if let Some(scene) = &mut self.scene {
+            scene.remind();
+            if let Some(home) = rested {
+                scene.greet(&home);
+            }
+        }
+        true
     }
 
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
@@ -705,6 +751,7 @@ impl App {
         self.show_world(world, None);
         if let Some(scene) = &mut self.scene {
             scene.join(visit);
+            scene.introduce(scene.world().daily_hello());
         }
     }
 
@@ -939,6 +986,7 @@ impl App {
                 (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
                 self.profile.maps = before.maps;
                 (self.profile.book, self.profile.album) = (before.book, before.album);
+                (self.profile.cards, self.profile.solved) = (before.cards, before.solved);
                 // Рыбок за навык возьмём, только когда он уже записан.
                 self.keep_purse();
                 self.voice.set_level(self.profile.sound);
@@ -1006,6 +1054,7 @@ impl App {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
         self.profile = worlds::profile(&self.worlds, saves);
+        self.refresh_daily();
     }
 
     /// Атлас открывается на последнем мире игрока, а когда их нет — на первом крае.
@@ -1544,6 +1593,10 @@ impl App {
                 }
                 return;
             }
+            if touch == Some(Touch::Stitch) {
+                let _ = self.finish_stitch();
+                return;
+            }
             if let Some(Touch::Menu(target)) = touch {
                 self.cursor = if self.home == Device::Touch {
                     (-1, -1)
@@ -1689,7 +1742,13 @@ impl App {
         let (x, y) = (at.0 - left, at.1 - top);
         let in_view = STAGE.holds((x, y));
         if self.in_menu() {
-            if touch.is_none() {
+            if touch == Some(Touch::Stitch) {
+                self.drag_stitch(x, y);
+            } else if touch.is_none() {
+                if in_view && self.touches.is_empty() && self.start_stitch(x, y, id == SECOND) {
+                    self.touches.insert(id, Touch::Stitch);
+                    return;
+                }
                 let target = self
                     .menu_target(at)
                     .filter(|_| id >= 0 && in_view && self.touches.is_empty());
@@ -1816,7 +1875,12 @@ impl App {
                 if scene.is_steered() {
                     press.at = scene.pointed_at(); // Рамка ведёт окно вместо мыши.
                 }
-                scene.step(|action| self.pressed(action), press);
+                scene.step_game(
+                    |action| self.pressed(action),
+                    press,
+                    |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
+                );
+                self.profile.light_threads |= scene.light_threads;
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
             }
@@ -1856,6 +1920,7 @@ impl App {
             }
             self.keep_purse();
             self.keep_albums();
+            self.keep_cards();
             if dawned || autosave {
                 let saved = self.store().is_ok();
                 if saved && autosave {
