@@ -101,6 +101,7 @@ impl MapFile {
         };
         // Другое окно могло уже войти в пробу, но ещё не записать мир.
         matches!(super::history::reserved(path), Ok(false))
+            && !super::Favorites::read(own, None).has(path)
             && self.unchanged(path)
             && fs::remove_file(path).is_ok()
     }
@@ -130,6 +131,16 @@ mod tests {
         assert!(!path.exists());
         fs::remove_file(own.join("worlds.lock")).unwrap();
         fs::remove_dir(own).unwrap();
+    }
+
+    #[test]
+    fn a_star_in_a_second_window_keeps_the_trial_in_the_atlas() {
+        let (own, path) = sample("favorite");
+        let trial = MapFile::new(&path, DATA.to_vec());
+        crate::worlds::Favorites::set(&own, None, &path, true).unwrap();
+        assert!(!trial.discard(&own, &path));
+        assert_eq!(fs::read(path).unwrap(), DATA);
+        fs::remove_dir_all(own).unwrap();
     }
 
     #[test]

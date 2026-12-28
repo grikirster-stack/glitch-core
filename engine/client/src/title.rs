@@ -672,7 +672,11 @@ impl App {
             Resume | Worlds => {
                 let biome = menu.biome;
                 self.find_worlds();
-                let last = self.first_playable();
+                let last = if pick == Resume {
+                    self.first_playable()
+                } else {
+                    self.first_in_atlas()
+                };
                 if pick == Resume && last.is_none() && !self.own.is_empty() {
                     self.menu.as_mut().unwrap().warning = Some("Нет доступных одиночных миров");
                     return;

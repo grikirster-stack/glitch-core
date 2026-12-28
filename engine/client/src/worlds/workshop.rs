@@ -132,7 +132,13 @@ impl Reset {
                 && self.file.unchanged(path)
                 && fs::rename(path, bin.join(name)).is_ok()
             {
-                return Ok(());
+                if super::Favorites::clear_locked(own, path).is_ok() {
+                    return Ok(());
+                }
+                // Пока звезда принадлежит этой карте, её место не отдаём новой.
+                if present(path) || fs::rename(bin.join(name), path).is_err() {
+                    return Err("Мастерская с историей в отдельной папке");
+                }
             }
             if moved {
                 if present(&history) || fs::rename(&backup, &history).is_err() {
@@ -320,6 +326,29 @@ mod tests {
             assert!(!own.join(name).exists());
             assert_eq!(fs::read(archive.join(name).join("d1.mgw")).unwrap(), b"old");
         }
+        fs::remove_dir_all(own).unwrap();
+    }
+
+    #[test]
+    fn a_new_workshop_does_not_inherit_the_previous_star() {
+        let own = std::env::temp_dir().join(format!("mur-workshop-stars-{}", std::process::id()));
+        let path = own.join("s_Мастерская_2.mgw");
+        let world = workshop();
+        create_workshop(&own, None, 2, &world).unwrap();
+        worlds::Favorites::set(&own, None, &path, true).unwrap();
+        let original = fs::read(&path).unwrap();
+        let current = Reset::ask(&own, None, 2, &path, PLAYER).unwrap();
+        current.confirm(&own, None, &path).unwrap();
+        assert!(!path.exists());
+        create_workshop(&own, None, 2, &world).unwrap();
+        assert!(!worlds::Favorites::read(&own, None).has(&path));
+        let bin = fs::read_dir(&own)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.is_dir() && p.join("s_Мастерская_2.mgw").exists())
+            .unwrap();
+        assert!(fs::read(bin.join("s_Мастерская_2.mgw")).unwrap() == original);
         fs::remove_dir_all(own).unwrap();
     }
 
