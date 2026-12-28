@@ -10,12 +10,14 @@ use crate::{
     },
     sound::Sound,
     state::State,
-    world::{phantom::Catch, purse::pail_source, Work},
+    world::{building::is_fair_neighbor, phantom::Catch, purse::pail_source, Work},
 };
 use alloc::{borrow::ToOwned, collections::VecDeque, format, string::String, vec, vec::Vec};
 use core::mem::take;
 
 const LEVELS: u8 = PAIL_REACH.len() as u8;
+/// Столько рыбок ярмарка не трогает, даже когда работников нет.
+const RESERVE: i32 = 3;
 /// Пустая копилка хуже полной, где бы та ни стояла.
 const EMPTY: i32 = 100_000;
 const OUTSIDE: u8 = u8::MAX;
@@ -141,13 +143,20 @@ impl Pail {
         }
     }
 
-    pub(super) fn take(&mut self, count: i32) -> bool {
+    pub(in crate::world) fn take(&mut self, count: i32) -> bool {
         let has = count > 0 && self.fish >= count;
         if has {
             self.fish -= count;
             self.mail = self.mail.min(self.fish);
         }
         has
+    }
+
+    /// Положить рыбок. Возвращает, сколько влезло.
+    pub(in crate::world) fn put(&mut self, count: i32) -> i32 {
+        let put = count.clamp(0, self.room());
+        self.fish += put;
+        put
     }
 }
 
@@ -164,27 +173,51 @@ impl GameWorld {
         }
     }
 
-    pub(super) fn pail_mut(&mut self, i: usize) -> Option<&mut Pail> {
+    pub(in crate::world) fn pail_mut(&mut self, i: usize) -> Option<&mut Pail> {
         match &mut self.buildings.get_mut(i)?.work {
             Work::Pail(pail) => Some(pail),
             _ => None,
         }
     }
 
-    /// Копилки хозяина. Ничья — общая, а ничьё место кормится из любой.
+    /// Копилки хозяина. Ничья — общая, но не для соседей по ярмарке, а ничьё место кормится из любой.
     pub(super) fn pails(&self, owner: Option<i64>) -> impl Iterator<Item = (usize, &Pail)> {
         let built = self.buildings.iter().enumerate();
         let pails = built.filter_map(|(i, building)| match &building.work {
             Work::Pail(pail) => Some((i, pail)),
             _ => None,
         });
-        pails
-            .filter(move |(_, pail)| pail.owner.is_none() || owner.is_none() || pail.owner == owner)
+        let shares = !owner.is_some_and(is_fair_neighbor);
+        pails.filter(move |(_, pail)| {
+            pail.owner.is_none() && shares || owner.is_none() || pail.owner == owner
+        })
+    }
+
+    /// Копилки, которые поставил он сам: ничьи не в счёт.
+    pub(in crate::world) fn own_pails(&self, owner: i64) -> impl Iterator<Item = (usize, &Pail)> {
+        let pails = self.pails(Some(owner));
+        pails.filter(move |(_, pail)| pail.owner == Some(owner))
+    }
+
+    /// Сколько рыбок лежит у него сверх зарплат. Только на них зарятся лазутчик и вылазка
+    /// (`NeighborFair._raid_surplus`).
+    pub(in crate::world) fn spare_fish(&self, owner: i64) -> i32 {
+        let total: i32 = self.own_pails(owner).map(|(_, pail)| pail.fish).sum();
+        if total <= RESERVE {
+            return 0;
+        }
+        let wages = self.mouths(Some(owner)) * WORKER_PAY;
+        (total - wages.max(RESERVE)).max(0)
     }
 
     /// Сколько рыбок во всех копилках хозяина.
     pub fn treasury(&self, owner: Option<i64>) -> i32 {
         self.pails(owner).map(|(_, pail)| pail.fish).sum()
+    }
+
+    /// Сколько рыбок влезет во все копилки хозяина.
+    pub(super) fn pail_room(&self, owner: Option<i64>) -> i32 {
+        self.pails(owner).map(|(_, pail)| pail.room()).sum()
     }
 
     /// Втекает ли зона в эту клетку. Твёрдое её держит, а закрытая дверь — нет.

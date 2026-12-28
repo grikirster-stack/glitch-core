@@ -204,6 +204,9 @@ pub struct Beams {
     late: bool,
     tick: Option<i64>,
     garlands: garlands::Garlands,
+    /// Кому за последнее перестроение сменили приказ. Хозяйство узнаёт об этом сразу после него.
+    #[state(skip)]
+    told: Vec<usize>,
     /// Номер постройки в клетке плюс один. Память живёт между перестроениями, и сейчас в ней пусто.
     #[state(skip)]
     at: Vec<u32>,
@@ -298,6 +301,11 @@ impl Beams {
         wall.map_or(&[], |(_, sources)| sources)
     }
 
+    /// Номера построек, которым за последнее перестроение сменили приказ.
+    pub(crate) fn take_told(&mut self) -> Vec<usize> {
+        core::mem::take(&mut self.told)
+    }
+
     /// Клетки глухих построек, в которых кончается сильный луч, и номера его источников.
     pub fn sources(&self) -> impl Iterator<Item = (usize, &[usize])> {
         self.picture
@@ -357,6 +365,7 @@ impl Beams {
     /// Перестроить карту света. `solid` — твёрдость по номеру клетки, как у `Cells`.
     pub fn rebuild(&mut self, tiles: &[u8], solid: &[bool]) {
         self.dirty = false;
+        self.told.clear();
         let mut at = core::mem::take(&mut self.at);
         at.resize(WIDTH * HEIGHT, 0);
         for (i, placed) in self.placed.iter().enumerate() {
@@ -410,7 +419,11 @@ impl Beams {
     }
 
     fn trace(&mut self, tiles: &[u8], solid: &[bool], at: &[u32]) -> Pass {
-        self.placed.iter_mut().for_each(Placed::next_pass);
+        for (number, placed) in self.placed.iter_mut().enumerate() {
+            if placed.next_pass() {
+                self.told.push(number);
+            }
+        }
         let is_solid = |cell: Cell| solid[usize::from(tiles[index(cell)])];
         let mut pass = Pass::default();
         let mut queue = Vec::new();

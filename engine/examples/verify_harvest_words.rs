@@ -75,6 +75,7 @@ fn main() {
                 Picked::Fruit(_) | Picked::Unripe => {
                     checked.insert((name, matches!(picked, Picked::Fruit(_))));
                 }
+                Picked::Foreign => panic!("{at}: сад соседей по ярмарке сверяет verify_fair"),
             }
             picks += 1;
         }

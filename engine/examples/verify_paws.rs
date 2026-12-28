@@ -223,6 +223,7 @@ fn main() {
                 built: &built,
                 turns: &|_, _| false,
                 guarded: &guarded,
+                yard: &|_, _| false,
                 vent: &vent,
                 soiled: &|_, _| false,
             };

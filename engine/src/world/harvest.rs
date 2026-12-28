@@ -85,6 +85,7 @@ impl GameWorld {
             }
             Picked::Treat(_) => return "Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!".into(),
             Picked::Busy => return "Белка ещё грызёт прошлую шишку — загляни попозже".into(),
+            Picked::Foreign => return "Это сад соседей по ярмарке.".into(),
             Picked::Fruit(fruit) => fruit,
         };
         let item = self.catalog.item_name(fruit.item);

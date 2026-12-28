@@ -150,7 +150,7 @@ impl GameWorld {
     /// Клетку можно трогать: она не фундамент, и постройки в ней нет.
     fn is_loose(&self, cell @ Cell { x, y }: Cell) -> bool {
         super::inside(x.into(), y.into()).is_some()
-            && !self.land.is_protected(x, y)
+            && !self.is_protected(x, y)
             && self.building_at(cell).is_none()
     }
 }

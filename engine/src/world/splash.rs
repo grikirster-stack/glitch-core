@@ -16,7 +16,7 @@ use crate::{
     state::State,
     worldgen::Cell,
 };
-use alloc::vec::Vec;
+use alloc::{format, vec::Vec};
 use hit::{Hit, Surface};
 
 /// Капель в воздухе и клякс вместе с ними больше не бывает.
@@ -30,6 +30,8 @@ const GRAVITY: f64 = 530.0;
 const DRIFT: f64 = 115.0;
 /// Столько секунд птичка поджата, когда уронила каплю.
 const TUCK: f64 = 0.16;
+/// Сосед ворчит о кляксе на своей вывеске не чаще, чем раз в столько шагов.
+const GULLS: u64 = 8 * 60;
 /// Сдвиг в файле длиннее стольких точек — не с этой вещи.
 const FAR: f64 = 64.0;
 
@@ -41,6 +43,8 @@ pub(super) struct Splash {
     stains: Vec<Stain>,
     /// Сколько клякс уже было.
     count: u32,
+    /// До этого шага соседи о кляксах молчат.
+    calm: u64,
 }
 
 /// Капля в полёте.
@@ -272,7 +276,10 @@ impl GameWorld {
     /// Что клякса делает с целью. В мастерской — ничего, кроме лампы.
     fn smear(&mut self, target: Target, at: Vec2) {
         match target {
-            Target::Building(_) => self.receive_light(),
+            Target::Building(cell) => {
+                self.receive_light();
+                self.grumble(cell);
+            }
             _ if self.is_workshop() => {}
             Target::Ninja(number) => {
                 let mut squad = self.ninjas.iter_mut();
@@ -282,14 +289,25 @@ impl GameWorld {
             }
             Target::Shade(number) => {
                 let mut pack = core::mem::take(&mut self.phantoms);
-                let is_thief = |shade: &&mut Phantom| shade.number == number && shade.stolen() > 0;
-                if let Some(shade) = pack.iter_mut().find(is_thief) {
+                let mut shades = pack.iter_mut().filter(|shade| shade.number == number);
+                let is_afraid = |shade: &&mut Phantom| shade.stolen() > 0 || shade.is_spy();
+                if let Some(shade) = shades.next().filter(is_afraid) {
                     shade.drop_fish(self);
                     shade.scare(BIRD_SPLASH_FLEE, at);
                 }
                 self.phantoms = pack;
             }
             _ => {}
+        }
+    }
+
+    /// Кляксу на вывеске двора сосед по ярмарке замечает. Ни очков, ни ссоры она не стоит (`_react`).
+    fn grumble(&mut self, cell: Cell) {
+        let step = self.threat.steps;
+        let bot = self.sign_at(cell).filter(|_| !self.is_workshop());
+        if let Some(bot) = bot.filter(|_| step >= self.splash.calm) {
+            self.splash.calm = step + GULLS;
+            self.tell_all(&format!("{}: «Опять чайки!»", bot.name()));
         }
     }
 

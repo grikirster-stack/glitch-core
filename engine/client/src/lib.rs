@@ -28,7 +28,7 @@ use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
-use mur_glitch_core::world::{save, GameWorld, Guest, Mission};
+use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission};
 use mur_glitch_net::{Door, Udp, Visit};
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
@@ -160,6 +160,8 @@ pub struct App {
     menu: Option<title::Menu>,
     /// Открытая страница атласа.
     page: Option<Page>,
+    /// Будет ли в новом мире ярмарка соседей. Потом этого не поменять.
+    fair: bool,
     marks: atlas::marks::Card,
     workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
@@ -264,6 +266,7 @@ impl App {
             world,
             menu: None,
             page: None,
+            fair: true,
             marks: atlas::marks::Card::Hidden,
             workshop: None,
             profile: worlds::profile(&worlds, None),
@@ -706,6 +709,22 @@ impl App {
         }
     }
 
+    /// Чем закрылась смена ярмарки, профиль помнит с первого рассвета: загрузка её не переиграет.
+    fn keep_shifts(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let shifts = &mut scene.map_to_save().fair.first;
+        if !std::mem::take(&mut shifts.is_new) {
+            return;
+        }
+        self.profile.shifts.clone_from(shifts);
+        let [first, recent] = shifts.save();
+        let written = worlds::set(&self.worlds, "fair", "first", first);
+        let written = written.and_then(|_| worlds::set(&self.worlds, "fair", "recent", recent));
+        if written.is_err() {
+            scene.say("Смена ярмарки не записалась");
+        }
+    }
+
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
@@ -745,6 +764,11 @@ impl App {
     /// Начать новый мир.
     fn begin(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
         world.give_kit();
+        world.set_fair_rule(if self.fair {
+            FairRule::Fair
+        } else {
+            FairRule::Off
+        });
         self.file = worlds::target(&self.worlds, None, &world);
         self.first_write = true;
         self.start_world(world, cell);
@@ -800,6 +824,7 @@ impl App {
         );
         (world.book, world.album) = (self.profile.book, self.profile.album);
         world.laurels = self.profile.laurels();
+        world.fair.first.clone_from(&self.profile.shifts);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(self.wallet.open(&self.worlds, &self.profile), run);
@@ -1265,6 +1290,7 @@ impl App {
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
+                Action::Journal if self.offers_fair() => self.fair = !self.fair,
                 Action::Use => {
                     if let Some(page) = &mut self.page {
                         page.toggle_fog();
@@ -1537,6 +1563,7 @@ impl App {
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
                 Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
+                Button::Back if self.offers_fair() => Action::Journal,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
                 Button::Y => Action::Place,
@@ -1879,6 +1906,13 @@ impl App {
             && (y..y + h).contains(&(at.1 - top))
     }
 
+    /// Спрашивает ли сейчас атлас, будет ли в новом мире ярмарка. Лупа тумана занимает место этой кнопки.
+    fn offers_fair(&self) -> bool {
+        self.workshop.is_none()
+            && !self.marks.open()
+            && matches!(self.page, Some(Page::New(_, None)))
+    }
+
     fn point_at_stage(&mut self, id: i32, at: (i32, i32), touch: Option<Touch>) {
         let (left, top) = self.frame.stage();
         let (x, y) = (at.0 - left, at.1 - top);
@@ -1909,6 +1943,11 @@ impl App {
             }
             // Второй палец не должен подтверждать «Заново», пока первый ещё на экране.
             let fresh = touch.is_none() && id != SECOND && self.touches.is_empty();
+            if fresh && self.offers_fair() && atlas::on_fair(x, y) {
+                self.touches.insert(id, Touch::Blocked);
+                self.trigger(Action::Journal);
+                return;
+            }
             if !self.marks.open() && self.tap_workshop(x, y, fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
@@ -2071,6 +2110,7 @@ impl App {
             self.keep_albums();
             self.keep_cards();
             self.keep_flight();
+            self.keep_shifts();
             if dawned || autosave {
                 let saved = self.store().is_ok();
                 if saved && autosave {
@@ -2121,6 +2161,9 @@ impl App {
                 self.home == Device::Touch,
                 self.hides_mouse(),
             );
+            if self.offers_fair() {
+                atlas::draw_fair(&mut stage, self.fair, self.hides_mouse());
+            }
             self.draw_marks(&mut stage);
             self.draw_workshop(&mut stage);
             return;

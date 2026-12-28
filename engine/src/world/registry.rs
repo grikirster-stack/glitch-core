@@ -26,8 +26,7 @@ use alloc::{vec, vec::Vec};
 const SPARED: f64 = 0.5;
 /// Прочность постройки, которую остановил налёт, не выше этой.
 const HALTED_HP: f64 = 20.0;
-/// В мастерской режим «ГОНКА» доступен всегда (NeighborFair.takes_part).
-/// В обычной игре он для участников ярмарки, которых в ядре пока нет.
+/// Положение датчика «ГОНКА»: оно только у тех, кто на ярмарке.
 const RACE: u8 = 6;
 /// Высыпанное ложится чуть выше середины клетки.
 const OVER: Shift = (0.0, -4.0);
@@ -73,6 +72,8 @@ pub enum Denial {
     Anchor,
     /// Гнездо, коровку и грибницу не рубят, с них только собирают.
     Fixed(PlantKind),
+    /// Сад соседей по ярмарке.
+    Orchard,
 }
 
 /// Что вышло, когда постройку забрали.
@@ -188,14 +189,20 @@ impl GameWorld {
             self.placement += 1;
             building.placement = self.placement;
         }
-        let sunny = self.clock.is_sunny() && self.is_open(cell);
-        let device = building.device(sunny);
-        self.beams.place(index(cell), building.dir(), device);
-        self.buildings.push(building);
+        self.install(building);
         if kind == Kind::RainbowCore {
             self.rainbow.cell = Some(cell);
         }
         Ok(self.buildings.len() - 1)
+    }
+
+    /// Поставить готовую постройку и её запись в лучах.
+    pub(super) fn install(&mut self, building: Building) {
+        let cell = building.cell;
+        let sunny = self.clock.is_sunny() && self.is_open(cell);
+        let device = building.device(sunny);
+        self.beams.place(index(cell), building.dir(), device);
+        self.buildings.push(building);
     }
 
     /// Встанет ли сюда постройка из этой вещи.
@@ -284,7 +291,7 @@ impl GameWorld {
     pub(super) fn rotate(&mut self, i: usize) {
         let Building { kind, cell, .. } = self.buildings[i];
         let positions = self.buildings[i].positions();
-        let skip_race = kind == Kind::Sensor && !self.is_workshop();
+        let skip_race = kind == Kind::Sensor && !self.takes_part(self.buildings[i].builder);
         if let Some(placed) = self.beams.at_mut(index(cell)) {
             placed.turn(positions);
             if skip_race && placed.dir == RACE {
@@ -441,6 +448,7 @@ impl GameWorld {
             || building.is_shared()
             || self.lodger(i).is_some()
             || self.statue(i).is_some_and(|s| s.level > 0)
+            || building.permanent && self.yard_at(cell).is_some()
         {
             return false;
         }

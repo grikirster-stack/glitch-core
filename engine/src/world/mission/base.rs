@@ -361,7 +361,7 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПОСТРОЙКИ ГЛАВЫ
 
     /// Поставить постройку базы: разобрать её нельзя.
-    fn install(&mut self, kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) {
+    fn rig(&mut self, kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) {
         if self.building_at(cell).is_some() {
             return;
         }
@@ -384,7 +384,7 @@ impl GameWorld {
     }
 
     fn install_chest(&mut self, cell: Cell, stock: &[(Item, u32)]) {
-        self.install(Kind::Chest, cell, Vec::new());
+        self.rig(Kind::Chest, cell, Vec::new());
         let Some(chest) = self.building_at(cell) else {
             return;
         };
@@ -409,16 +409,16 @@ impl GameWorld {
                 let edge = if side > 0 { 4 } else { -2 };
                 self.raise_stairs(beside(yard, (edge, 0)), side, false);
             }
-            self.install(Kind::Burner, burner(yard), turned(0));
+            self.rig(Kind::Burner, burner(yard), turned(0));
             let upper = beside(yard, (0, -2));
             let own = (station != Receive).then_some(yard);
             for mirror in own.into_iter().chain([upper]) {
                 // Снять зеркала двора нельзя, а повернуть их — задача главы.
                 let mut fields = turned(1);
                 fields.push(("turn_free", Variant::Bool(true)));
-                self.install(Kind::Mirror, mirror, fields);
+                self.rig(Kind::Mirror, mirror, fields);
             }
-            self.install(Kind::Pharos, beside(upper, (5, 0)), Vec::new());
+            self.rig(Kind::Pharos, beside(upper, (5, 0)), Vec::new());
         }
         if let Some(forge) = mission.cell_of(Forge) {
             self.install_chest(beside(forge, (2, 0)), &SPARES);
@@ -456,11 +456,11 @@ impl GameWorld {
         self.pave((x - 16, y + 1), (x + 11, y + 1), Tile::STONE);
         self.park_rocket(rocket, Some(Biome::Snow));
         let turned = |dir: i64| vec![("dir", Variant::Int(dir))];
-        self.install(Kind::RainbowCore, core, Vec::new());
-        self.install(Kind::Mixer, beside(core, (3, 0)), turned(2));
-        self.install(Kind::Burner, beside(core, (-4, 0)), turned(0));
-        self.install(Kind::Burner, beside(core, (3, -2)), turned(1));
-        self.install(Kind::Burner, beside(core, (6, 0)), turned(2));
+        self.rig(Kind::RainbowCore, core, Vec::new());
+        self.rig(Kind::Mixer, beside(core, (3, 0)), turned(2));
+        self.rig(Kind::Burner, beside(core, (-4, 0)), turned(0));
+        self.rig(Kind::Burner, beside(core, (3, -2)), turned(1));
+        self.rig(Kind::Burner, beside(core, (6, 0)), turned(2));
         self.install_chest(beside(core, (8, 0)), &STORES);
     }
 

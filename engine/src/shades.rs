@@ -1,7 +1,5 @@
 //! Рисунок теней: эхо, рой, тень, копатель и двойник (`_draw_*` из scripts/entities/phantom.gd).
 //! Двойник — тот же котик, что и герой, поэтому его рисует [`cat`].
-//!
-//! Шарф лазутчика придёт со своей системой.
 
 use crate::{
     art::pal::BEAM,
@@ -75,6 +73,8 @@ pub struct Shade {
     pub life: f64,
     /// Идёт перекличка. Двойник на неё не отзовётся, и огонёк у него красный.
     pub called: bool,
+    /// Цвет шарфа, если это лазутчик соседа по ярмарке.
+    pub scarf: Option<Rgba>,
 }
 
 /// Кусочек края на тени: шапочка — прямоугольники от середины макушки — и цвет спор.
@@ -194,10 +194,39 @@ pub fn draw_with_calm(
     brush.status(top);
 }
 
-/// Рыбка в лапах у тени-воровки: прогонишь тень — бросит. Знак светится и ночью, начало координат —
-/// тень, `phase` — часы её рисунка.
-pub fn catch(canvas: &mut Canvas, phase: f64) {
-    let y = -19.0 + round(sin(phase * 4.0)) as f32;
+/// Моргает ли сейчас тень под капюшоном.
+fn blinks(phase: f64) -> bool {
+    phase % 3.1 >= 2.98
+}
+
+/// Шарф лазутчика. Кончик за спиной покачивается.
+fn scarf(phase: f64, color: Rgba) -> [([f32; 4], Rgba); 2] {
+    let sway = round(sin(phase * 5.0) * 0.5 + 0.5) as f32;
+    [
+        ([-5.0, -4.0, 10.0, 2.0], color),
+        ([-7.0 - sway, -3.0, 3.0, 2.0], color.darkened(0.2)),
+    ]
+}
+
+/// Что у тени светится и ночью: глаза и шарф лазутчика и рыбка, которую она вытащила из копилки
+/// (`_paint_signs`). Прогонишь тень — рыбку бросит. Начало координат — тень, имя соседа пишет клиент.
+pub fn signs(canvas: &mut Canvas, shade: &Shade, has_fish: bool) {
+    let phase = shade.phase;
+    let mut top = -19.0;
+    if let Some(color) = shade.scarf {
+        let eyes = [[2.0, -7.0, 2.0, 1.0], [-1.0, -7.0, 2.0, 1.0]];
+        let eyes = eyes.map(|eye| (eye, color)).into_iter();
+        let eyes = eyes.filter(|_| !blinks(phase));
+        for ([x, y, w, h], color) in eyes.chain(scarf(phase, color)) {
+            let x = if shade.facing < 0 { -(x + w) } else { x };
+            canvas.rect(Rect::new(x, y, w, h), color);
+        }
+        top = -28.0; // Рыбка — над именем.
+    }
+    if !has_fish {
+        return;
+    }
+    let y = top + round(sin(phase * 4.0)) as f32;
     let mut part = |x, y, w, h, color| canvas.rect(Rect::new(x, y, w, h), color);
     part(-5.0, y - 1.0, 9.0, 5.0, CATCH);
     part(-4.0, y, 5.0, 3.0, Rgba::opaque(0x6FB8E8));
@@ -344,10 +373,20 @@ impl Brush<'_> {
             self.part(part, color);
         }
         self.part([-2.0, -8.0, 6.0, 4.0], FACE);
-        // Изредка моргает.
-        if phase % 3.1 < 2.98 {
-            self.part([2.0, -7.0, 2.0, 1.0], DANGER);
-            self.part([-1.0, -7.0, 2.0, 1.0], DANGER.alpha(0.6));
+        let own = self.shade.scarf;
+        if !blinks(phase) {
+            let eyes = own.map_or([DANGER, DANGER.alpha(0.6)], |own| [own, own.darkened(0.3)]);
+            self.part([2.0, -7.0, 2.0, 1.0], eyes[0]);
+            self.part([-1.0, -7.0, 2.0, 1.0], eyes[1]);
+        }
+        if let Some(own) = own {
+            // Лазутчик соседа: ушки и шарф его цвета.
+            for x in [-4.0, 2.0] {
+                self.part([x, -12.0, 2.0, 2.0], color);
+            }
+            for (part, color) in scarf(phase, own) {
+                self.part(part, color);
+            }
         }
         for thread in 0..6 {
             let x = -6.0 + (thread * 2) as f32;
@@ -357,7 +396,11 @@ impl Brush<'_> {
             self.part([x, 6.0 + long, 1.0, 1.0], self.style.1.alpha(0.75));
         }
         self.hat(0.0, -11.0);
-        -16.0
+        if own.is_some() {
+            -25.0
+        } else {
+            -16.0
+        }
     }
 
     /// Личинка с буром. В погоне по телу бежит волна.

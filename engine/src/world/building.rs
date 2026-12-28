@@ -17,7 +17,7 @@ use alloc::{vec, vec::Vec};
 
 /// Соседи по ярмарке (`NetCodec.FAIR_FISHER_UID`, `FAIR_TRADER_UID`). Их сундуки служат
 /// только их постройкам, а сундуки игрока — его.
-const YARDS: [i64; 2] = [0x6E42_0000_0000_0001, 0x6E42_0000_0000_0002];
+pub(super) const YARDS: [i64; 2] = [0x6E42_0000_0000_0001, 0x6E42_0000_0000_0002];
 
 pub(crate) fn is_fair_neighbor(owner: i64) -> bool {
     YARDS.contains(&owner)

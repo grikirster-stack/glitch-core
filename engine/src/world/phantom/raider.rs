@@ -96,9 +96,9 @@ impl Phantom {
         self.call(COURSE, at, false);
     }
 
-    /// Идёт своей дорогой к постройке.
+    /// Идёт своей дорогой: налёт — к постройке, лазутчик — к копилке.
     pub(super) fn is_on_raid(&self) -> bool {
-        self.raid.is_some() && self.approach > 0.0
+        self.raid.is_some() && self.approach > 0.0 || self.is_spy() && self.mood == Mood::Chase
     }
 
     /// Последняя клетка дороги — сама постройка. Пола под ней может и не быть: тень подпрыгнет и
@@ -109,7 +109,7 @@ impl Phantom {
 
     /// Тело тени и насколько оно опущено к полу.
     pub(super) fn build(&self) -> (Vec2, f64) {
-        if self.is_raider() {
+        if self.is_small() {
             (LOW, SUNK)
         } else {
             (BODY, 0.0)
@@ -118,7 +118,7 @@ impl Phantom {
 
     /// Сколько клеток нужно тени в высоту.
     pub(super) fn tall(&self) -> i32 {
-        if self.is_raider() {
+        if self.is_small() {
             1
         } else {
             2
@@ -129,7 +129,7 @@ impl Phantom {
     /// край. Встаёт рядом с ним, прыгает прямо вверх и шагает на уступ. Так же — к постройке, под
     /// которой выкопали яму.
     pub(super) fn climb_ledge(&mut self, world: &GameWorld, way: Vec2) -> Vec2 {
-        let Some((from, to)) = self.route.step().filter(|_| self.is_raider()) else {
+        let Some((from, to)) = self.route.step().filter(|_| self.is_small()) else {
             return way;
         };
         let back = from.x - to.x;

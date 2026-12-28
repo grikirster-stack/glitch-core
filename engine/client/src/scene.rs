@@ -15,6 +15,7 @@ mod crew;
 mod deeds;
 mod discovery;
 mod editor;
+mod fair;
 mod fauna;
 mod finale;
 mod fish;
@@ -928,6 +929,9 @@ impl Scene {
         if let Some(line) = self.world.daily_line() {
             self.say(&line);
         }
+        if let Some(line) = self.world.fair_reminder() {
+            self.say(&line);
+        }
     }
 
     fn arrange_notes(&mut self) {
@@ -1224,6 +1228,10 @@ impl Scene {
         }
         match self.world.reply {
             Some(Reply::Station(stop)) => self.open_station(stop),
+            // Схему соседа подсматривают, а сами его постройки не открываются.
+            Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
+                self.peek_scheme(cell);
+            }
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }

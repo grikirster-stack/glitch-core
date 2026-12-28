@@ -156,7 +156,11 @@ impl Pen<'_> {
             }
             (Machine::Chest, ..) => {
                 let locked = building.chest.as_ref().is_some_and(|chest| chest.locked);
-                self.chest(if locked { Lock::Own } else { Lock::None });
+                self.chest(match (world.is_foreign_chest(i), locked) {
+                    (true, _) => Lock::Foreign,
+                    (_, true) => Lock::Own,
+                    _ => Lock::None,
+                });
             }
             (_, Work::Siren(siren), _) => self.siren(siren.charge, siren.charging),
             (Machine::RainbowCore, ..) => {
@@ -228,7 +232,8 @@ impl Pen<'_> {
             (Machine::RequestBox, ..) => {
                 let cargo = album.icon(RequestBox::CARGO[usize::from(dir & 7)]);
                 let asks = saved.int("asks", 1) & 0xff;
-                self.request_box(cargo, asks.count_ones() > 1, false);
+                let is_foreign = world.is_foreign_chest(i);
+                self.request_box(cargo, asks.count_ones() > 1, is_foreign);
             }
             (Machine::OrderBox, Work::Place(place), _) => self.porter(world, i, place),
             (_, Work::Feeder(feeder), _) => {
@@ -243,7 +248,14 @@ impl Pen<'_> {
             (Machine::Guard, Work::Place(place), _) => self.watchman(world, i, place),
             (Machine::Rod, Work::Place(place), _) => self.angler(world, i, place),
             (_, Work::Pail(pail), Device::Order(order)) => {
-                self.pail(pail.level, pail.fish as usize, order.last & 1 != 0, 0);
+                let sign = world.sign_at(building.cell);
+                let mut wins = pail.owner.map_or(0, |owner| world.fair.flags_of(owner));
+                if let Some(bot) = sign {
+                    self.fair_sign(bot);
+                    Wins::on_sign(bot, core::mem::take(&mut wins)).draw(self.canvas);
+                }
+                let is_locked = order.last & 1 != 0;
+                self.pail(pail.level, pail.fish as usize, is_locked, wins);
             }
             (Machine::Stall, Work::Place(place), _) => self.shop(world, album, i, place),
             (_, Work::Mail(pad), _) => self.postal(world, album, i, pad),

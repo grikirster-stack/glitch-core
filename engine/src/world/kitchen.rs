@@ -265,6 +265,12 @@ impl Oven {
         sets(&self.stock, &self.bake.parts(biome))
     }
 
+    /// Сколько такого припаса в печке, не считая того, что печётся.
+    pub(super) fn count_of(&self, item: Item) -> u32 {
+        let same = self.stock.iter().filter(|stack| stack.item == item);
+        same.map(|stack| stack.count).sum()
+    }
+
     /// Сколько ещё таких вещей она возьмёт.
     pub(super) fn room(&self, item: Item, biome: Biome) -> u32 {
         let parts = self.bake.parts(biome);

@@ -554,8 +554,13 @@ impl GameWorld {
                 }
             }
             Work::Sensor(wait) => {
+                // Первая проверка после постройки или смены режима — дело лап, а не автоматики.
+                let is_fresh = *wait == 0.;
                 if tick(wait, SENSOR_PERIOD) {
                     let is_on = self.is_triggered(i);
+                    if is_on != self.gate(i) && !is_fresh {
+                        self.note_sensor(i);
+                    }
                     self.open_gate(i, is_on);
                 }
             }
@@ -1012,6 +1017,7 @@ impl GameWorld {
             }
             3 => beside.any(|n| self.is_full(n)),
             5 => beside.any(|n| self.is_low(n)),
+            6 => self.is_behind(self.buildings[i].builder),
             _ => false,
         }
     }

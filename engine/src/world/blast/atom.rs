@@ -235,8 +235,10 @@ impl GameWorld {
     /// Волна валит растения в своём круге. Возвращает, сколько упало.
     fn flatten(&mut self, oval: &Oval) -> i32 {
         let mut count = 0;
-        for plant in &mut self.plants {
-            let stays = !plant.alive || plant.anchor || plant.kind.is_fixed();
+        for i in 0..self.plants.len() {
+            let is_foreign = self.orchard_of(&self.plants[i]).is_some();
+            let plant = &mut self.plants[i];
+            let stays = !plant.alive || plant.anchor || plant.kind.is_fixed() || is_foreign;
             if !stays && oval.covers(plant.ground) {
                 (plant.alive, plant.fruit) = (false, 0);
                 count += 1;

@@ -2,7 +2,7 @@
 //! и `_meet` из scripts/world/farm_goal.gd).
 
 use super::{
-    super::{make::trunk, middle, Card},
+    super::{make::trunk, middle, Card, Desk},
     Main, Memory, Step,
 };
 use crate::{
@@ -31,6 +31,8 @@ const STORED: i32 = 400;
 pub(super) enum Offer {
     /// Первая звезда работника: рыбки на неё уже лежат, а дело на одно нажатие.
     School,
+    /// Приглашение на ярмарку соседей.
+    Fair,
     /// Терминал лагеря, а за ним — неглубокой руины: оттуда берутся чертежи.
     Camp,
     Ruin,
@@ -38,9 +40,11 @@ pub(super) enum Offer {
     Build(Item),
 }
 
-/// По кругу, от простого к дорогому.
-const QUEUE: [Offer; 8] = [
+/// По кругу, от простого к дорогому. Учёба и ярмарка — первыми: новичок их не увидит, обе ждут двора, который уже
+/// зарабатывает сам.
+const QUEUE: [Offer; 9] = [
     Offer::School,
+    Offer::Fair,
     Offer::Build(Item::WORK_ROD),
     Offer::Camp,
     Offer::Build(Item::STALL),
@@ -117,8 +121,9 @@ impl Memory {
     /// Первое с нынешнего места очереди, чего у котика нет, что он умеет делать и к чему есть дорога.
     pub(super) fn pick_offer(&self, world: &GameWorld) -> Option<Offer> {
         let mut queue = QUEUE.iter().cycle().skip(self.turn).take(QUEUE.len());
+        let is_due = |offer| offer != Offer::Fair || world.is_fair_card_due();
         queue
-            .find(|&&offer| self.offer_step(world, offer).is_some())
+            .find(|&&offer| is_due(offer) && self.offer_step(world, offer).is_some())
             .copied()
     }
 
@@ -126,6 +131,7 @@ impl Memory {
     pub(super) fn offer_step(&self, world: &GameWorld, offer: Offer) -> Option<Step> {
         match offer {
             Offer::School => world.school_step(),
+            Offer::Fair => world.fair_step(),
             Offer::Camp => world.terminal_step(false),
             Offer::Ruin => world.terminal_step(true),
             Offer::Build(Item::STATUE) => world.statue_step(false),
@@ -204,8 +210,24 @@ impl GameWorld {
         let gain = format!("{name} станет быстрее: {} из копилок", fishes(price));
         let card = card.told(format!("Нажми на карточку · {gain}"));
         let card = Card {
-            lesson: true,
+            desk: Some(Desk::Lesson),
             ..card.titled("Рыбок хватает на учёбу")
+        };
+        Some(Step::new(card, 0))
+    }
+
+    /// Двор уже зарабатывает сам, а на ярмарку его ещё не водили.
+    pub(super) fn fair_step(&self) -> Option<Step> {
+        if !self.calls_to_fair() {
+            return None;
+        }
+        let card = Card::new("Соседи зовут на ярмарку", Item::FISH_PAIL, None);
+        let card = card.told(
+            "Нажми на карточку · Кто больше рыбок за смену — ты или соседи? Вступают насовсем.",
+        );
+        let card = Card {
+            desk: Some(Desk::Fair),
+            ..card.titled("Ярмарка соседей")
         };
         Some(Step::new(card, 0))
     }

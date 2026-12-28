@@ -78,7 +78,12 @@ pub struct Household {
     /// Сколько было праздников двора и в какую смену последний.
     pub(super) feasts: i64,
     pub(super) feast_day: i64,
-    /// Ярмарка соседей. Она лежит как в файле, пока не придёт её система.
+    /// Знает ли хозяин, что его двор зовут на ярмарку. Сколько раз туда звала карточка «Сейчас» и в какую смену —
+    /// в последний.
+    pub(in crate::world) is_invited: bool,
+    pub(in crate::world) fair_calls: i64,
+    pub(in crate::world) fair_day: i64,
+    /// Запись как в файле: чего ядро в ней не знает, вернётся туда же.
     rest: Variant,
 }
 
@@ -98,15 +103,6 @@ pub(super) fn table<const N: usize>(rows: [(&str, Variant); N]) -> Variant {
 }
 
 pub(super) const NOWHERE: Variant = Variant::Vector2i([-1, -1]);
-
-/// На ярмарку новое хозяйство ещё не звали.
-fn untouched() -> Variant {
-    table([
-        ("fair_told", false.into()),
-        ("fair_cards", 0.into()),
-        ("fair_card_day", 0.into()),
-    ])
-}
 
 fn number(row: &[Variant], i: usize) -> Option<i64> {
     row.get(i)?.as_int()
@@ -183,17 +179,21 @@ impl Ledger {
         };
     }
 
+    /// Сколько рыбок пришло за вчерашнюю смену.
+    fn earned(&self) -> i64 {
+        self.was[..PAY].iter().sum()
+    }
+
     /// Сколько рыбок принесла вчерашняя смена. Меньше нуля — ушло больше, чем пришло.
     fn yesterday(&self) -> i64 {
-        let [stall, mail, fish, pay, lost] = self.was;
-        stall + mail + fish - pay - lost - self.raid_was
+        self.earned() - self.was[PAY] - self.was[LOST] - self.raid_was
     }
 }
 
 impl Default for Household {
     /// Хозяйство, у которого ещё ничего не было (`Farm.fresh`).
     fn default() -> Self {
-        Self::read(&untouched())
+        Self::read(&Variant::Dictionary(Dictionary::default()))
     }
 }
 
@@ -258,6 +258,9 @@ impl Household {
             },
             feasts: saved.int("feasts", 0).clamp(0, MOST),
             feast_day: saved.int("feast_day", -1).max(-1),
+            is_invited: saved.get("fair_told") == Some(&Variant::Bool(true)),
+            fair_calls: saved.int("fair_cards", 0).max(0),
+            fair_day: saved.int("fair_card_day", 0).max(0),
             rest: saved.clone(),
         }
     }
@@ -293,6 +296,9 @@ impl Household {
         file.set("mail", self.mail.save());
         file.set("feasts", self.feasts);
         file.set("feast_day", self.feast_day);
+        file.set("fair_told", self.is_invited);
+        file.set("fair_cards", self.fair_calls);
+        file.set("fair_card_day", self.fair_day);
         file
     }
 
@@ -417,7 +423,7 @@ impl GameWorld {
     }
 
     /// То же, а если хозяйства нет, оно заводится.
-    pub(super) fn household_mut(&mut self, owner: i64) -> &mut Household {
+    pub(in crate::world) fn household_mut(&mut self, owner: i64) -> &mut Household {
         let known = self.farms.iter().position(|(uid, _)| *uid == owner);
         let known = known.unwrap_or_else(|| {
             self.farms.push((owner, Household::default()));
@@ -435,17 +441,33 @@ impl GameWorld {
         if count == 0 || self.on_paper {
             return;
         }
+        if key == PAY {
+            self.note_wages(Some(owner), count);
+        }
         let ledger = &mut self.household_mut(owner).ledger;
         ledger.turn_page(day);
         ledger.now[key] = (ledger.now[key] + i64::from(count)).clamp(0, MOST);
     }
 
-    /// Рассвет: вчерашняя смена хозяйства закрыта, рекорд запомнен, а хозяин слышит итог
-    /// (`Farm.close_day`, `Farm.shift_line`).
-    pub(in crate::world) fn close_farm_day(&mut self) {
+    /// Рыбку из копилки унесли, а меньше нуля — вернули.
+    pub(in crate::world) fn note_theft(&mut self, owner: i64, count: i32) {
+        self.note_fish(Some(owner), LOST, count);
+    }
+
+    /// Сколько рыбок за вчерашнюю смену принесло хозяйство и сколько из них — прилавок.
+    pub(in crate::world) fn earned_yesterday(&self, owner: i64) -> [i64; 2] {
+        let ledger = self
+            .household(owner)
+            .map(|farm| farm.ledger_on(self.clock.day));
+        ledger.map_or([0; 2], |ledger| [ledger.earned(), ledger.was[TRADE]])
+    }
+
+    /// Рассвет: вчерашняя смена хозяйства закрыта, рекорд запомнен. Возвращает, что сказать об этом хозяину: итог, а
+    /// если двор впервые заработал сам — и приглашение на ярмарку (`Game._farm_shifts`).
+    pub(in crate::world) fn close_farm_day(&mut self) -> Vec<String> {
         let day = self.clock.day;
         if self.household(self.uid).is_none() {
-            return;
+            return Vec::new();
         }
         let farm = self.household_mut(self.uid);
         farm.ledger.turn_page(day);
@@ -461,8 +483,11 @@ impl GameWorld {
         };
         let ledger = farm.ledger;
         let short = self.mail_shortage(self.uid);
+        if self.is_workshop() {
+            return Vec::new();
+        }
         let words = self.shift_line(day - 1, &ledger, best, &missed, &short);
-        self.said.extend(words.filter(|_| !self.is_workshop()));
+        words.into_iter().chain(self.invite_to_fair()).collect()
     }
 
     /// Итог смены: рыбки по книге, прежний рекорд и чего не хватило. `None` — за смену хозяйство

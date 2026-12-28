@@ -67,6 +67,7 @@ impl Yard {
             built: &|x, y| (x, y) == built,
             turns: &|_, _| false,
             guarded: &|x, y| (x, y) == guarded,
+            yard: &|_, _| false,
             vent: &|_, _| false,
             soiled: &|_, _| false,
         };

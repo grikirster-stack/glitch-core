@@ -13,7 +13,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     terrain::{Biome, WIDTH},
-    world::{Card, GameWorld, Loot, Work},
+    world::{Card, Desk, GameWorld, Loot, Work},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -113,7 +113,7 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         make,
         send,
         aim,
-        lesson,
+        desk,
     } = card;
     let detail = if whose.as_str() == Some("котолёт") {
         detail
@@ -132,7 +132,12 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         Variant::String(detail),
         make.unwrap_or(Item::NONE).0.into(),
         send.into(),
-        if lesson { "teach" } else { "" }.into(),
+        match desk {
+            Some(Desk::Lesson) => "teach",
+            Some(Desk::Fair) => "fair",
+            None => "",
+        }
+        .into(),
         aim.unwrap_or(Item::NONE).0.into(),
         world.rainbow.arcs.into(),
         world

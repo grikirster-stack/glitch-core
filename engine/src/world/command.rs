@@ -73,8 +73,12 @@ pub enum Command {
     Greet(Cell),
     Learn(Skill),
     TakeGift(Perk),
-    /// Купить строку доски хозяйства.
+    /// Нажать строку-кнопку доски хозяйства.
     Trade(Deal),
+    /// Карточка «Сейчас» позвала на ярмарку, а с `read` приглашение открыли.
+    HearFair {
+        read: bool,
+    },
     /// Загадать желание на упавшую звезду.
     Wish,
     /// Позвать друзей на перекличку или отозваться на неё.
@@ -116,6 +120,22 @@ pub enum Command {
     DropGhost,
 }
 
+impl Command {
+    /// Постройка, которую эта команда настраивает.
+    fn sets_up(&self) -> Option<Cell> {
+        match *self {
+            Self::ChooseOrder { chest: cell, .. }
+            | Self::StepOrder { chest: cell, .. }
+            | Self::ChooseSample { place: cell, .. }
+            | Self::Neuron { cell, .. }
+            | Self::Screen { cell, .. }
+            | Self::Request { cell, .. }
+            | Self::Console { cell, .. } => Some(cell),
+            _ => None,
+        }
+    }
+}
+
 /// Чем дело кончилось. Слова подбирает клиент.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
@@ -141,6 +161,11 @@ pub enum Outcome {
 impl GameWorld {
     /// Сделать дело сразу, не дожидаясь шага.
     pub fn fulfil(&mut self, command: Command) -> Outcome {
+        // Во дворе соседа по ярмарке всё его: ни ленты, ни заказов котик там не правит.
+        let is_foreign = |cell| self.yard_at(cell).is_some() && self.building_at(cell).is_some();
+        if command.sets_up().is_some_and(is_foreign) {
+            return Outcome::Words("Постройка далеко.".into());
+        }
         match command {
             Command::Select(slot) => {
                 if slot < self.bag.hotbar() {
@@ -198,6 +223,10 @@ impl GameWorld {
             Command::Learn(skill) => Outcome::Learnt(self.learn(skill)),
             Command::TakeGift(perk) => Outcome::Gift(self.take_gift(perk)),
             Command::Trade(deal) => Outcome::Trade(self.make_deal(deal)),
+            Command::HearFair { read } => {
+                self.note_fair_call(read);
+                Outcome::Done
+            }
             Command::Wish => Outcome::Is(self.wish()),
             Command::RollCall => {
                 self.answer_roll_call();

@@ -44,6 +44,7 @@ const RIGHT: Input = Input {
     },
     take: false,
     touch: false,
+    points: false,
     pulse: false,
     rocket: false,
     busy: false,

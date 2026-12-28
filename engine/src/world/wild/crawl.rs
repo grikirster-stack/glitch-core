@@ -254,7 +254,7 @@ impl GameWorld {
         if self.is_rock(cell) {
             let def = self.catalog.tile(tile);
             let is_soft = def.dig && def.hard <= WORM_DIG_MAX_HARD;
-            return (is_soft || breed.digs.contains(&tile)) && !self.land.is_protected(x, y);
+            return (is_soft || breed.digs.contains(&tile)) && !self.is_protected(x, y);
         }
         AROUND.iter().any(|(dx, dy)| {
             self.is_rock(Cell {
