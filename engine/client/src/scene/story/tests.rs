@@ -269,6 +269,12 @@ fn the_first_minutes_speak_the_language_of_the_player() {
         let said = feed(&mut trip);
         assert!(!said.is_empty(), "{code}");
         assert!(said.iter().all(|line| !russian(line)), "{code}: {said:?}");
+        // Весь кадр: часы, карта, здоровье, импульс, карточка и лента.
+        let (wide, tall) = trip.app.frame.size;
+        let mut pixels = vec![0; (wide * tall) as usize];
+        let drawn = crate::text::shown(|| trip.app.render(&mut pixels));
+        let left: Vec<_> = drawn.iter().filter(|line| russian(line)).collect();
+        assert!(left.is_empty(), "{code}: {left:?}");
         let scene = trip.scene();
         let [task, step] = scene.card_words().unwrap();
         assert_eq!(task, lang.text("Поговори с Бабушкой Мурлыкой"), "{code}");

@@ -887,7 +887,14 @@ impl Scene {
         veil(canvas, y - 2, 15.);
         canvas.rect(x, y, wide, tall, PLATE_HI);
         canvas.rect(x, y, part(hero.hp, traits.max_hp), tall, HEALTH);
-        let life = format!("{:.0} из {:.0}", hero.hp.max(0.).ceil(), traits.max_hp);
+        let (now, most) = (hero.hp.max(0.).ceil(), traits.max_hp);
+        let life = if self.lang == Default::default() {
+            format!("{now:.0} из {most:.0}")
+        } else {
+            let (now, most) = (format!("{now:.0}"), format!("{most:.0}"));
+            self.lang
+                .fill("{now} из {all}", &[("now", &now), ("all", &most)])
+        };
         let middle = |words: &str| x + (wide - text::width(words, 1)) / 2;
         canvas.outlined(middle(&life), y + 2, &life, LINE);
         // Заряд импульса, как полоска под здоровьем в игре.
@@ -895,7 +902,7 @@ impl Scene {
         let charged = part(self.world.charge(), 1.) as f32;
         let bar = Rect::new(x as f32, (y + 16) as f32, charged, 9.);
         canvas.fill(bar, CHARGE, (0, 0));
-        let pulse = self.pulse_name();
+        let pulse = self.lang.text(self.pulse_name());
         let pulse = match self.device {
             Device::Touch => pulse.to_owned(),
             _ => self.labels().line(&format!("Q - {pulse}")),

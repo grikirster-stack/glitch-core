@@ -5,18 +5,33 @@ ru	en	es	pt	id	tr
 A и D - идти, пробел - прыжок, E у метки	A and D - walk, space - jump, E at a marker	A y D - andar, espacio - saltar, E junto a la marca	A e D - andar, espaço - pular, E perto da marca	A dan D - jalan, spasi - lompat, E di dekat tanda	A ve D - yürü, boşluk - zıpla, işaretin yanında E
 E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fechar	E atau Esc - tutup	E veya Esc - kapat
 {day} {month}	{month} {day}	{day} {month}	{day} {month}	{day} {month}	{day} {month}
+{now} из {all}	{now} of {all}	{now} de {all}	{now} de {all}	{now} dari {all}	{now}/{all}
 «{title}»	“{title}”	«{title}»	“{title}”	“{title}”	“{title}”
 «{title}» · глава {n} из {all}	“{title}” · {n} of {all}	«{title}» · {n} de {all}	“{title}” · {n} de {all}	“{title}” · {n} dari {all}	“{title}” · {n}/{all}
 «Смотри, внучек: по скатерти бегает белый огонёк! Это не моя лампа. Сбегай к Рыжику — может, это его кузница светит?»			“Olha, meu bem! Uma luzinha branca dança na toalha. Não é a minha lâmpada. Corra até o Canela: será que vem da forja dele?”		
+Адрес сервера: имя или IP, порт 24642 можно не писать	Server address: name or IP, port 24642 is optional	Dirección del servidor: nombre o IP, el puerto 24642 es opcional	Endereço do servidor: nome ou IP, a porta 24642 é opcional	Alamat server: nama atau IP, port 24642 boleh tidak ditulis	Sunucu adresi: ad veya IP, 24642 portunu yazmasan da olur
 Ателье	Sewing				
+В сети · котиков: {n}/{max} · день {day}	Online · kitties: {n}/{max} · day {day}	En línea · gatitos: {n}/{max} · día {day}	Online · gatinhos: {n}/{max} · dia {day}	Online · kucing: {n}/{max} · hari {day}	Çevrimiçi · kedi: {n}/{max} · {day}. gün
+В сети · пока никого · день {day}	Online · nobody yet · day {day}	En línea · aún nadie · día {day}	Online · ninguém ainda · dia {day}	Online · belum ada siapa-siapa · hari {day}	Çevrimiçi · henüz kimse yok · {day}. gün
+В сети, но все места заняты	Online, but all places are taken	En línea, pero no quedan sitios	Online, mas sem vagas	Online, tapi semua tempat terisi	Çevrimiçi ama yer kalmadı
+В сети, но другая версия игры	Online, but a different game version	En línea, pero con otra versión	Online, mas outra versão do jogo	Online, tapi versi game berbeda	Çevrimiçi ama oyun sürümü farklı
+В списке должно быть не больше 12 миров	The list can have up to 12 worlds	La lista admite hasta 12 mundos	A lista aceita até 12 mundos	Daftar boleh memuat sampai 12 dunia	Listede en fazla 12 dünya olabilir
+В списке нет миров	No worlds in the list	No hay mundos en la lista	Não há mundos na lista	Tidak ada dunia dalam daftar	Listede dünya yok
+В списке пока нет миров	No worlds in the list yet	Aún no hay mundos en la lista	Ainda não há mundos na lista	Belum ada dunia di daftar	Listede henüz dünya yok
 Все главы пройдены!	All chapters complete!	¡Todos los capítulos completados!	Todos os capítulos concluídos!	Semua bab selesai!	Tüm bölümler tamam!
 Все главы пройдены! Дальше — свободная игра	All chapters complete! Next: free play	¡Has pasado todo! Ahora, juego libre	Tudo completo! Agora, jogo livre	Semua bab selesai! Saatnya main bebas	Tüm bölümler bitti! Sırada serbest oyun
+Вход закрыт	Entry closed	Entrada cerrada	Entrada fechada	Pintu masuk ditutup	Giriş kapalı
 Вчера: день {day}	Yesterday: day {day}	Ayer: día {day}	Ontem: dia {day}	Kemarin: hari {day}	Dün: {day}. gün
 Вчера: день {day}, задание выполнено	Yesterday: day {day}, task complete	Ayer: día {day}, tarea completada	Ontem: dia {day}, tarefa concluída	Kemarin: hari {day}, tugas selesai	Dün: {day}. gün, görev tamam
+Выбери открытку мира в сети	Pick the postcard of an online world	Elige la postal de un mundo en línea	Escolha o cartão de um mundo online	Pilih kartu pos dunia yang online	Çevrimiçi bir dünyanın kartpostalını seç
 Выбрать мир	Choose world	Elegir mundo	Escolher mundo	Pilih dunia	Dünya seç
+Глава {n} - {hour}	Chapter {n} - {hour}	Capítulo {n} - {hour}	Capítulo {n} - {hour}	Bab {n} - {hour}	Bölüm {n} - {hour}
 Глава пройдена!	Chapter complete!	¡Capítulo completado!	Capítulo concluído!	Bab selesai!	Bölüm tamamlandı!
+Дальше	Next	Siguiente	Próximo	Berikutnya	Sonraki
 Дальше — глава {n}	Next: chapter {n}	Sigue: capítulo {n}	Agora: capítulo {n}	Lanjut: bab {n}	Sırada: bölüm {n}
+День {day} - {hour}	Day {day} - {hour}	Día {day} - {hour}	Dia {day} - {hour}	Hari {day} - {hour}	Gün {day} - {hour}
 Джойстик — идти. У метки нажми на букву E	Joystick — walk. At a marker, tap the letter E	Joystick — andar. Junto a la marca, toca la letra E	Joystick — andar. Perto da marca, toque na letra E	Joystick — jalan. Di dekat tanda, ketuk huruf E	Joystick — yürü. İşaretin yanında E harfine dokun
+Ещё спрашиваю миры	Still asking the worlds	Aún preguntando a los mundos	Ainda perguntando aos mundos	Masih menanyai dunia	Dünyalara hâlâ soruluyor
 Журнал изменился или недоступен	Journal changed or unavailable	El diario cambió o no está disponible	O diário mudou ou não está disponível	Jurnal berubah atau tidak tersedia	Günlük değişti veya açılamıyor
 Журнал недоступен	Journal unavailable	Diario no disponible	Diário indisponível	Jurnal tidak tersedia	Günlüğe erişilemiyor
 Журнал этой главы забудется. Нажми ещё раз, если уверен	This chapter’s journal will be cleared. Press again to confirm.	Se borrará el diario de este capítulo. Pulsa de nuevo para confirmar.	O diário deste capítulo será apagado. Aperte de novo para confirmar.	Jurnal bab ini akan dihapus. Tekan lagi jika kamu yakin.	Bu bölümün günlüğü silinecek. Eminsen tekrar bas.
@@ -24,53 +39,47 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Задание дня:	Daily task:	Tarea del día:	Tarefa do dia:	Tugas harian:	Günün görevi:
 Играть вместе	Play together	Jugar juntos	Jogar juntos	Main bersama	Birlikte oyna
 Играть: глава {n}	Play: chapter {n}	Jugar: capítulo {n}	Jogar: capítulo {n}	Main: bab {n}	Oyna: bölüm {n}
+Имя не найдено — проверь адрес	Name not found — check the address	Nombre no encontrado: revisa la dirección	Nome não encontrado: confira o endereço	Nama tidak ditemukan — periksa alamat	Ad bulunamadı — adresi kontrol et
 Как зовут котика?	What’s your kitty’s name?	¿Cómo se llama tu gatito?	Como se chama seu gatinho?	Siapa nama kucingmu?	Kedinin adı ne?
 Крестовина - выбрать. A - нажать. B - закрыть	D-pad - choose. A - press. B - close	Cruceta - elegir. A - pulsar. B - cerrar	Direcional - escolher. A - apertar. B - fechar	D-pad - pilih. A - tekan. B - tutup	Yön tuşları - seç. A - bas. B - kapat
 Крестовина - идти. B - закрыть	D-pad - move. B - close	Cruceta - mover. B - cerrar	Direcional - mover. B - fechar	D-pad - gerak. B - tutup	Yön tuşları - git. B - kapat
+Мастерская — {hour}	Workshop — {hour}	Taller — {hour}	Oficina — {hour}	Bengkel — {hour}	Atölye — {hour}
+Мастерская — {hour} · стоит	Workshop — {hour} · paused	Taller — {hour} · parado	Oficina — {hour} · parado	Bengkel — {hour} · berhenti	Atölye — {hour} · durdu
+Мир друга — открой «Играть вместе»	A friend’s world — open “Play together”	Mundo de un amigo: abre «Jugar juntos»	Mundo de um amigo: abra “Jogar juntos”	Dunia teman — buka “Main bersama”	Arkadaş dünyası — “Birlikte oyna”yı aç
 Не удалось записать имя	Could not save the name	No se pudo guardar el nombre	Não foi possível salvar o nome	Nama gagal disimpan	Ad kaydedilemedi
 Не удалось записать облик	Could not save this look	No se pudo guardar el aspecto	Não foi possível salvar o visual	Tampilan gagal disimpan	Görünüm kaydedilemedi
 Не удалось запомнить язык	Could not save the language	No se pudo guardar el idioma	Não foi possível salvar o idioma	Bahasa gagal disimpan	Dil kaydedilemedi
+Не удалось открыть список миров	Could not open the world list	No se pudo abrir la lista de mundos	Não foi possível abrir a lista de mundos	Daftar dunia tidak dapat dibuka	Dünya listesi açılamadı
+Не удалось прочитать список миров	Could not read the world list	No se pudo leer la lista de mundos	Não foi possível ler a lista de mundos	Daftar dunia tidak dapat dibaca	Dünya listesi okunamadı
+Незнакомый формат списка миров	Unknown world list format	Formato de lista desconocido	Formato da lista desconhecido	Format daftar dunia tidak dikenal	Dünya listesinin biçimi bilinmiyor
 Нет доступных одиночных миров	No solo worlds available	No hay mundos para jugar a solas	Nenhum mundo para jogar só	Tidak ada dunia untuk main sendiri	Tek kişilik dünya yok
+Нужна своя сеть или VPN	Needs your own network or a VPN	Necesita tu red o una VPN	Precisa da sua rede ou de uma VPN	Perlu jaringan sendiri atau VPN	Kendi ağın ya da VPN gerekir
 Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу	Murgrad's First Flight. Guide the mail catcopter to three kitties in Snow	El primer vuelo de Murgrad. Lleva el gatocóptero del correo hasta tres gatitos en Nieve	O primeiro voo de Murgrad. Leve o gatocóptero do correio até três gatinhos em Neve	Penerbangan Pertama Murgrad. Antar kucingkopter pos ke tiga kucing di Salju	Murgrad'ın İlk Seferi. Posta kedikopterini Kar'daki üç kediye götür
 Перевод в работе	Translation in progress	Traducción en curso	Tradução em andamento	Terjemahan belum selesai	Çeviri sürüyor
+По адресу	By address	Por dirección	Por endereço	Lewat alamat	Adresle
+Пока в старой версии игры	Still in the old version	Aún en la versión antigua	Ainda na versão antiga	Masih di versi lama	Şimdilik eski sürümde
+Проверь адрес мира в списке	Check the world address in the list	Revisa la dirección del mundo en la lista	Confira o endereço do mundo na lista	Periksa alamat dunia dalam daftar	Listedeki dünya adresini kontrol et
+Проверь адрес сервера	Check the server address	Revisa la dirección del servidor	Confira o endereço do servidor	Periksa alamat server	Sunucu adresini kontrol et
+Ранее	Previous	Anterior	Anterior	Sebelumnya	Önceki
 Сбросить	Reset	Restablecer	Redefinir	Atur ulang	Sıfırla
 Своих миров пока нет	No worlds saved yet	Aún no hay mundos guardados	Ainda não há mundos salvos	Belum ada dunia tersimpan	Henüz kayıtlı dünya yok
 Сегодня у всех котиков мир {n}	Every kitty’s world today: {n}	Mundo de hoy para todos: {n}	Mundo de hoje para todos: {n}	Dunia semua kucing hari ini: {n}	Bugün herkesin dünyası: {n}
+Сервер в своей сети · {land}	Server on your network · {land}	Servidor en tu red · {land}	Servidor na sua rede · {land}	Server di jaringanmu · {land}	Ağındaki sunucu · {land}
+Сервер в твоей сети появится здесь сам	A server on your network will appear here by itself	Un servidor de tu red aparecerá aquí solo	Um servidor da sua rede aparece aqui sozinho	Server di jaringanmu akan muncul di sini sendiri	Ağındaki sunucu burada kendiliğinden görünür
+Сети нет	No network	Sin red	Sem rede	Tidak ada jaringan	Ağ yok
+Слишком большой список миров	The world list is too large	La lista de mundos es demasiado grande	A lista de mundos é grande demais	Daftar dunia terlalu besar	Dünya listesi çok büyük
 Сначала	Start over	Reiniciar	Recomeçar	Mulai ulang	Baştan başla
 Сначала пройди главу {n}	Finish chapter {n} first	Primero completa el capítulo {n}	Termine o capítulo {n} primeiro	Selesaikan bab {n} dulu	Önce {n}. bölümü bitir
 Суббота: у всех край «{land}»	Saturday: everyone in “{land}”	Sábado: todos en «{land}»	Sábado: todos em “{land}”	Sabtu: semua di “{land}”	Cumartesi diyarı: “{land}”
 Точно?	Are you sure?	¿Seguro?	Tem certeza?	Yakin?	Emin misin?
+У каждого мира должно быть своё имя id	Each world needs its own ID	Cada mundo necesita su propio ID	Cada mundo precisa de seu próprio ID	Setiap dunia harus memiliki ID sendiri	Her dünyanın ayrı bir kimliği olmalı
+У мира нет названия	A world has no title	Falta el nombre de un mundo	Falta o nome de um mundo	Ada dunia tanpa nama	Bir dünyanın adı yok
 Уже начат: продолжишь с дня {day}	Continue from day {day}	Sigue desde el día {day}	Continue do dia {day}	Lanjut dari hari {day}	{day}. günden devam et
 Чему учит: {skill}	You’ll learn: {skill}	Aprenderás: {skill}	Você vai aprender: {skill}	Yang dipelajari: {skill}	Öğreneceklerin: {skill}
 Шаг {n} из {all}	Step {n} of {all}	Paso {n} de {all}	Passo {n} de {all}	Langkah {n} dari {all}	Adım {n}/{all}
+вечер	evening	tarde	fim de tarde	sore	akşam
+день	day	día	dia	siang	gündüz
 закрыта	locked	cerrado	bloqueado	terkunci	kilitli
 начата	started	en curso	em curso	dimulai	başladı
-По адресу	By address	Por dirección	Por endereço	Lewat alamat	Adresle
-Ранее	Previous	Anterior	Anterior	Sebelumnya	Önceki
-Дальше	Next	Siguiente	Próximo	Berikutnya	Sonraki
-Пока в старой версии игры	Still in the old version	Aún en la versión antigua	Ainda na versão antiga	Masih di versi lama	Şimdilik eski sürümde
-Сети нет	No network	Sin red	Sem rede	Tidak ada jaringan	Ağ yok
-Нужна своя сеть или VPN	Needs your own network or a VPN	Necesita tu red o una VPN	Precisa da sua rede ou de uma VPN	Perlu jaringan sendiri atau VPN	Kendi ağın ya da VPN gerekir
-Имя не найдено — проверь адрес	Name not found — check the address	Nombre no encontrado: revisa la dirección	Nome não encontrado: confira o endereço	Nama tidak ditemukan — periksa alamat	Ad bulunamadı — adresi kontrol et
-В сети, но другая версия игры	Online, but a different game version	En línea, pero con otra versión	Online, mas outra versão do jogo	Online, tapi versi game berbeda	Çevrimiçi ama oyun sürümü farklı
-Вход закрыт	Entry closed	Entrada cerrada	Entrada fechada	Pintu masuk ditutup	Giriş kapalı
-В сети, но все места заняты	Online, but all places are taken	En línea, pero no quedan sitios	Online, mas sem vagas	Online, tapi semua tempat terisi	Çevrimiçi ama yer kalmadı
-Мир друга — открой «Играть вместе»	A friend’s world — open “Play together”	Mundo de un amigo: abre «Jugar juntos»	Mundo de um amigo: abra “Jogar juntos”	Dunia teman — buka “Main bersama”	Arkadaş dünyası — “Birlikte oyna”yı aç
-Сервер в своей сети · {land}	Server on your network · {land}	Servidor en tu red · {land}	Servidor na sua rede · {land}	Server di jaringanmu · {land}	Ağındaki sunucu · {land}
-В сети · пока никого · день {day}	Online · nobody yet · day {day}	En línea · aún nadie · día {day}	Online · ninguém ainda · dia {day}	Online · belum ada siapa-siapa · hari {day}	Çevrimiçi · henüz kimse yok · {day}. gün
-В сети · котиков: {n}/{max} · день {day}	Online · kitties: {n}/{max} · day {day}	En línea · gatitos: {n}/{max} · día {day}	Online · gatinhos: {n}/{max} · dia {day}	Online · kucing: {n}/{max} · hari {day}	Çevrimiçi · kedi: {n}/{max} · {day}. gün
-Выбери открытку мира в сети	Pick the postcard of an online world	Elige la postal de un mundo en línea	Escolha o cartão de um mundo online	Pilih kartu pos dunia yang online	Çevrimiçi bir dünyanın kartpostalını seç
-Сервер в твоей сети появится здесь сам	A server on your network will appear here by itself	Un servidor de tu red aparecerá aquí solo	Um servidor da sua rede aparece aqui sozinho	Server di jaringanmu akan muncul di sini sendiri	Ağındaki sunucu burada kendiliğinden görünür
-В списке пока нет миров	No worlds in the list yet	Aún no hay mundos en la lista	Ainda não há mundos na lista	Belum ada dunia di daftar	Listede henüz dünya yok
-Ещё спрашиваю миры	Still asking the worlds	Aún preguntando a los mundos	Ainda perguntando aos mundos	Masih menanyai dunia	Dünyalara hâlâ soruluyor
-Проверь адрес сервера	Check the server address	Revisa la dirección del servidor	Confira o endereço do servidor	Periksa alamat server	Sunucu adresini kontrol et
-Адрес сервера: имя или IP, порт 24642 можно не писать	Server address: name or IP, port 24642 is optional	Dirección del servidor: nombre o IP, el puerto 24642 es opcional	Endereço do servidor: nome ou IP, a porta 24642 é opcional	Alamat server: nama atau IP, port 24642 boleh tidak ditulis	Sunucu adresi: ad veya IP, 24642 portunu yazmasan da olur
-Не удалось прочитать список миров	Could not read the world list	No se pudo leer la lista de mundos	Não foi possível ler a lista de mundos	Daftar dunia tidak dapat dibaca	Dünya listesi okunamadı
-Не удалось открыть список миров	Could not open the world list	No se pudo abrir la lista de mundos	Não foi possível abrir a lista de mundos	Daftar dunia tidak dapat dibuka	Dünya listesi açılamadı
-Слишком большой список миров	The world list is too large	La lista de mundos es demasiado grande	A lista de mundos é grande demais	Daftar dunia terlalu besar	Dünya listesi çok büyük
-Незнакомый формат списка миров	Unknown world list format	Formato de lista desconocido	Formato da lista desconhecido	Format daftar dunia tidak dikenal	Dünya listesinin biçimi bilinmiyor
-В списке нет миров	No worlds in the list	No hay mundos en la lista	Não há mundos na lista	Tidak ada dunia dalam daftar	Listede dünya yok
-В списке должно быть не больше 12 миров	The list can have up to 12 worlds	La lista admite hasta 12 mundos	A lista aceita até 12 mundos	Daftar boleh memuat sampai 12 dunia	Listede en fazla 12 dünya olabilir
-У каждого мира должно быть своё имя id	Each world needs its own ID	Cada mundo necesita su propio ID	Cada mundo precisa de seu próprio ID	Setiap dunia harus memiliki ID sendiri	Her dünyanın ayrı bir kimliği olmalı
-У мира нет названия	A world has no title	Falta el nombre de un mundo	Falta o nome de um mundo	Ada dunia tanpa nama	Bir dünyanın adı yok
-Проверь адрес мира в списке	Check the world address in the list	Revisa la dirección del mundo en la lista	Confira o endereço do mundo na lista	Periksa alamat dunia dalam daftar	Listedeki dünya adresini kontrol et
+ночь	night	noche	noite	malam	gece
+сумерки	dusk	atardecer	crepúsculo	senja	alacakaranlık

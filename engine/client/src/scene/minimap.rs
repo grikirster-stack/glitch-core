@@ -46,11 +46,17 @@ pub(super) fn draw(
     let (x, y) = (left + dx, top + dy);
     canvas.rect(x - 3, y - 3, 6, 6, hud::LINE);
     canvas.rect(x - 2, y - 2, 4, 4, hud::HEALTH);
+    let lang = canvas.lang;
+    let name = if lang == Default::default() {
+        "КАРТА"
+    } else {
+        lang.text("Карта")
+    };
     canvas.label(
         left + 4,
         top + 4,
         1,
-        "КАРТА",
+        name,
         blend(hud::PLATE, hud::LINE, 154),
     );
 }
