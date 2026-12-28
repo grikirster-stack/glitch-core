@@ -34,10 +34,14 @@ VERIFY = "verify_"
 # Инструмент, который оборвался до quit(), сам не закроется: столько кадров и секунд ему хватит.
 QUIT_AFTER = "600"
 TIMEOUT = 420
-# Тесты Cargo сперва собираются, а рядом собираются проверки: обычно это 260–370 с, но медленной
-# машине CI 27.12.2026 не хватило и 420 — при том, что все дошедшие тесты были зелёные.
+# Тесты Cargo сперва собираются, а рядом собираются проверки. Медленной машине CI не хватало то 420 с
+# (27.12.2026), то 660 (28.12.2026) — при том, что все дошедшие тесты были зелёные.
 TESTS_TIMEOUT = 660
 IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
+if IN_CI:
+    # Тесты строят миры и рисуют кадры. С лёгкой оптимизацией они собираются чуть дольше, зато идут
+    # втрое быстрее. Проверки систем и так собраны как выпуск.
+    os.environ.setdefault("CARGO_PROFILE_DEV_OPT_LEVEL", "1")
 # Сколько систем сверять разом: Godot считает в один поток, и по очереди они идут девять минут.
 # В CI заняты все ядра, у себя — половина: рядом ещё работают.
 JOBS = max(1, (os.cpu_count() or 1) // (1 if IN_CI else 2))
@@ -133,7 +137,9 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, ThreadPoolExecutor(JOBS) as pool:
         jobs = []
         if not argv and part == 1:
-            jobs.append(pool.submit(run, "Тесты Cargo", *cargo("test", "--workspace"), limit=TESTS_TIMEOUT))
+            # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки, а не первую.
+            tests = cargo("test", "--workspace", "--no-fail-fast")
+            jobs.append(pool.submit(run, "Тесты Cargo", *tests, limit=TESTS_TIMEOUT))
         jobs += [pool.submit(check, name, *known[name], str(Path(data) / name)) for name in chosen]
         troubles = [trouble for trouble in (job.result() for job in jobs) if trouble]
     print()

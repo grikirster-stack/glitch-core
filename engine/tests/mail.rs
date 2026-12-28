@@ -8,7 +8,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         work::{Pad, Service},
-        GameWorld, Input, Player, Purse, STEP,
+        GameWorld, Input, KnockStage, Player, Purse, STEP,
     },
     worldgen::Cell,
 };
@@ -28,7 +28,8 @@ fn at(right: i32) -> Cell {
     }
 }
 
-/// Площадка с сундуком на чистом дворе. Утро второго дня, в кошельке три рыбки.
+/// Площадка с сундуком на чистом дворе. Утро второго дня, в кошельке три рыбки, а на стук уже ответили:
+/// колокольчик никого не зовёт.
 fn yard() -> GameWorld {
     let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
     for x in HOME - 20..=HOME + 20 {
@@ -39,6 +40,7 @@ fn yard() -> GameWorld {
     }
     world.hero.position = center((HOME, FLOOR - 1)).offset(0., -3.);
     (world.clock.day, world.clock.time) = (2, 0.2);
+    world.knock.stage = KnockStage::Done;
     let purse = Purse {
         fish: Some(3),
         ..Purse::default()
