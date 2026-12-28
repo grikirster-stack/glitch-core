@@ -905,3 +905,39 @@ fn a_report_reaches_only_the_server_and_a_home_host_ignores_it() {
     assert!(host.hosting().take_reports().is_empty());
     assert_eq!(friend.status(), Status::Playing);
 }
+
+#[test]
+fn the_owner_bars_a_guest_who_is_told_why_and_cannot_come_back() {
+    let ether = Ether::new(AWFUL);
+    let mut server = Seat::server(ether.wire(1), 8);
+    let mut mura = Seat::guest(ether.wire(2), 77, "Мура");
+    let mut pushok = Seat::guest(ether.wire(3), 78, "Пушок");
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 400);
+    assert_eq!([mura.status(), pushok.status()], [Status::Playing; 2]);
+
+    let gone = server.hosting().bar(|uid| uid == 78);
+    assert_eq!(gone, [(78, "Пушок".to_string())]);
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 200);
+    let barred = Status::Over(End::Refused(Refusal::Barred));
+    assert_eq!(pushok.status(), barred);
+    assert_eq!(mura.status(), Status::Playing);
+    assert_eq!(mura.world().players(), 1);
+
+    // Он стучится снова, и сервер помнит решение. Без запрета он бы вошёл.
+    let mut again = Seat::guest(ether.wire(4), 78, "Пушок");
+    idle(&ether, &mut [&mut server, &mut mura, &mut again], 400);
+    assert_eq!(again.status(), barred);
+    assert!(server.hosting().bar(|_| false).is_empty());
+    let mut later = Seat::guest(ether.wire(5), 78, "Пушок");
+    idle(&ether, &mut [&mut server, &mut mura, &mut later], 400);
+    assert_eq!(later.status(), Status::Playing);
+
+    // Дома запретов нет: хозяин рядом и решает сам.
+    let ether = Ether::new(HOME);
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Мура");
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    assert!(host.hosting().bar(|_| true).is_empty());
+    idle(&ether, &mut [&mut host, &mut friend], 100);
+    assert_eq!(friend.status(), Status::Playing);
+}

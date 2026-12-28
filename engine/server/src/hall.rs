@@ -182,6 +182,11 @@ impl Hall {
         &mut self.quotas[i].1
     }
 
+    /// Владелец сервера закрыл вход: кто из них играет, того отключаем. В ответе — их номера профилей и ники.
+    pub fn bar(&mut self, barred: impl Fn(i64) -> bool + Send + 'static) -> Vec<(i64, String)> {
+        self.host.bar(barred)
+    }
+
     /// Событие сервера в ближайший ход: решение модератора, слова одному котику.
     pub fn cross(&mut self, crossing: Crossing) {
         self.host.cross(crossing);

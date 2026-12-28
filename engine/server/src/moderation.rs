@@ -131,6 +131,7 @@ pub struct Moderation {
     folder: PathBuf,
     world: String,
     key: [u64; 2],
+    ban_key: [u64; 2],
     serial: u64,
     seq: u64,
     lines: VecDeque<Line>,
@@ -157,6 +158,7 @@ impl Moderation {
         let mut moderation = Self {
             mode,
             key: secret(&folder.join("tag_secret.txt"))?,
+            ban_key: secret(&root.join("moderation").join("tag_secret.txt"))?,
             folder,
             world: world.into(),
             serial: 0,
@@ -183,13 +185,13 @@ impl Moderation {
 
     /// Метка игрока в окне и сроках.
     pub fn tag(&self, uid: i64) -> String {
-        let hash = sip(self.key, &uid.to_le_bytes());
-        let mut tag = String::new();
-        for byte in hash.to_be_bytes() {
-            let _ = write!(tag, "{byte:02x}");
-        }
-        tag.truncate(TAG_LEN);
-        tag
+        tag_of(self.key, uid)
+    }
+
+    /// Метка для запрета входа ([`crate::Bans`]): одна во всех мирах папки. В окно она не идёт, только в записи
+    /// жалоб и решений — по ней владелец закрывает вход.
+    pub fn ban_tag(&self, uid: i64) -> String {
+        tag_of(self.ban_key, uid)
     }
 
     /// Продолжить с того, что уже лежит в папке: счёт реплик идёт дальше, прежнее решение заново не исполняется.
@@ -273,6 +275,7 @@ impl Moderation {
         if self.mode == Mode::Off {
             return Ok(());
         }
+        let ban_tag = self.ban_tag(on);
         let on = self.tag(on);
         let said = said.map(clean);
         let line = said.as_ref().and_then(|said| {
@@ -287,12 +290,13 @@ impl Moderation {
             n: line.map_or(0, |line| line.n),
         };
         let record = format!(
-            "{{\"t\":{now},\"from\":{},\"on\":{},\"reason\":\"{}\",\"n\":{},\"text\":{}}}\n",
+            "{{\"t\":{now},\"from\":{},\"on\":{},\"reason\":\"{}\",\"n\":{},\"text\":{},\"tag\":{}}}\n",
             quote(&filed.from),
             quote(&filed.on),
             filed.reason,
             filed.n,
             quote(said.as_deref().unwrap_or("")),
+            quote(&ban_tag),
         );
         self.reports.push_back(filed);
         while self.reports.len() > REPORTS_MAX {
@@ -422,6 +426,7 @@ impl Moderation {
             let player = present.iter().find(|(uid, _)| self.tag(*uid) == advice.who);
             let nick = player.map_or("игрок, который уже вышел", |(_, nick)| nick.as_str());
             let step_name = name_of(&STEPS, advice.step);
+            let ban_tag = player.map_or(String::new(), |(uid, _)| self.ban_tag(*uid));
             let category = name_of(&CATEGORIES, advice.category);
             if self.mode == Mode::Advise {
                 deeds.said.push(format!(
@@ -431,9 +436,10 @@ impl Moderation {
                 self.log(
                     now,
                     &format!(
-                        "\"event\":\"advise\",\"id\":{id},\"who\":{},\"step\":{}",
+                        "\"event\":\"advise\",\"id\":{id},\"who\":{},\"step\":{},\"tag\":{}",
                         quote(&advice.who),
-                        quote(advice.step)
+                        quote(advice.step),
+                        quote(&ban_tag)
                     ),
                 );
                 continue;
@@ -475,10 +481,11 @@ impl Moderation {
             self.log(
                 now,
                 &format!(
-                    "\"event\":\"act\",\"id\":{id},\"who\":{},\"step\":{},\"told\":{}",
+                    "\"event\":\"act\",\"id\":{id},\"who\":{},\"step\":{},\"told\":{},\"tag\":{}",
                     quote(&advice.who),
                     quote(advice.step),
-                    uid.is_some()
+                    uid.is_some(),
+                    quote(&ban_tag)
                 ),
             );
         }
@@ -602,6 +609,16 @@ fn check(raw: &Variant) -> Option<Advice> {
     })
 }
 
+/// Метка игрока: начало хэша от тайны и номера профиля.
+pub(crate) fn tag_of(key: [u64; 2], uid: i64) -> String {
+    let mut tag = String::new();
+    for byte in sip(key, &uid.to_le_bytes()).to_be_bytes() {
+        let _ = write!(tag, "{byte:02x}");
+    }
+    tag.truncate(TAG_LEN);
+    tag
+}
+
 /// Реплика так, как её хранит окно: без управляющих знаков и не длиннее `TEXT_MAX`.
 fn clean(text: &str) -> String {
     text.chars()
@@ -681,7 +698,7 @@ fn quote(text: &str) -> String {
 }
 
 /// Тайна для меток: шестнадцать случайных байт, один раз на папку.
-fn secret(path: &Path) -> io::Result<[u64; 2]> {
+pub(crate) fn secret(path: &Path) -> io::Result<[u64; 2]> {
     let parse = |text: &str| -> Option<[u64; 2]> {
         let text = text.trim();
         (text.len() == 32).then_some(())?;
@@ -703,7 +720,7 @@ fn secret(path: &Path) -> io::Result<[u64; 2]> {
 }
 
 /// SipHash-2-4: стойкий хэш с ключом, свой, чтобы метки не менялись от сборки к сборке.
-fn sip(key: [u64; 2], bytes: &[u8]) -> u64 {
+pub(crate) fn sip(key: [u64; 2], bytes: &[u8]) -> u64 {
     let mut v = [
         key[0] ^ 0x736f_6d65_7073_6575,
         key[1] ^ 0x646f_7261_6e64_6f6d,
