@@ -21,6 +21,7 @@ mod flight;
 mod fly;
 mod folk;
 mod friends;
+mod giant;
 mod hud;
 mod indoors;
 mod interference;

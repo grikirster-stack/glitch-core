@@ -100,6 +100,8 @@ macro_rules! own {
             ninjas: _,
             stars: _,
             squad: _,
+            giant: _,
+            is_giant_called: _,
             birds: _,
             flock: _,
             splash: _,
@@ -308,9 +310,12 @@ pub(super) struct Lessons {
     pub feather: bool,
     /// Что воткнувшуюся звёздочку можно забрать.
     pub star: bool,
-    /// Время игры, когда в последний раз сказали «Чары треснули» и что червь шипит на копателя.
+    /// Время игры, когда в последний раз сказали «Чары треснули», что червь шипит на копателя, а Большой
+    /// Мур — на теней и что он играет в пас.
     pub cracked: f64,
     pub hissed: f64,
+    pub scared: f64,
+    pub passes: f64,
     /// Как устроено хозяйство.
     pub farm: Taught,
 }
@@ -322,6 +327,8 @@ impl Default for Lessons {
             star: false,
             cracked: f64::NEG_INFINITY,
             hissed: f64::NEG_INFINITY,
+            scared: f64::NEG_INFINITY,
+            passes: f64::NEG_INFINITY,
             farm: Taught::default(),
         }
     }

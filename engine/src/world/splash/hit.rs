@@ -9,7 +9,7 @@ use crate::{
     drops::Drop,
     math::{atan2, ceil, Vec2},
     terrain::{HEIGHT, WIDTH},
-    world::folk::Walker,
+    world::{folk::Walker, giant},
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -180,7 +180,7 @@ impl GameWorld {
             }
     }
 
-    /// Кто сейчас под каплей: жители, ниндзя, коровки, вещи, мячики и тени.
+    /// Кто сейчас под каплей: жители, Большой Мур, ниндзя, коровки, вещи, мячики и тени.
     pub(super) fn targets_near(&self, at: Vec2) -> Vec<Target> {
         let window = Rect::new(-80.0, -62.0, 160.0, 210.0).moved(at);
         let cows = self.plants.iter().enumerate();
@@ -190,6 +190,7 @@ impl GameWorld {
         let all = (0..self.villagers.len())
             .map(Target::Villager)
             .chain((0..self.citizens.len()).map(Target::Citizen))
+            .chain(self.giant.iter().map(|_| Target::Giant))
             .chain(self.ninjas.iter().map(|ninja| Target::Ninja(ninja.number)))
             .chain(cows.map(|(i, _)| Target::Cow(i)))
             .chain(things.map(|thing| Target::Thing(thing.number())))
@@ -223,6 +224,14 @@ impl GameWorld {
                 Spot {
                     is_seen: citizen.outside,
                     ..Spot::cat(&citizen.body)
+                }
+            }
+            Target::Giant => {
+                let giant = self.giant.as_ref()?;
+                let Vec2 { x: wide, y: tall } = giant::SIZE;
+                Spot {
+                    side: giant.facing.into(),
+                    ..Spot::around(giant.body.position, wide, tall)
                 }
             }
             Target::Ninja(number) => {

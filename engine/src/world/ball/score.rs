@@ -2,7 +2,7 @@
 //! счёт растёт, гремит салют, а луч, пока висит «ГОЛ!», проходит насквозь. Сетка ворот держит мячик и
 //! выкатывает его на поле, а сквозь кольцо он падает.
 
-use super::Ball;
+use super::{Ball, Paw};
 use crate::{
     ball::RADIUS,
     body::center,
@@ -370,8 +370,11 @@ impl GameWorld {
         self.hear_at(cell, Sound::FireworkWhoosh, volume, pitch);
 
         let [shout, deed, place] = rules.words;
-        let who = ball.toucher.and_then(|uid| self.seat_of(uid));
-        let words = match who.map_or("", |who| self.nick_of(who)) {
+        let who = match ball.toucher {
+            Some(Paw::Giant) => "Большой Мур",
+            _ => ball.last_player(self).map_or("", |who| self.nick_of(who)),
+        };
+        let words = match who {
             "" => format!("{shout} {place} уже {}.", score.count),
             nick => format!("{shout} {deed} — {nick}. {place} уже {}.", score.count),
         };

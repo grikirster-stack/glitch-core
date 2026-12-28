@@ -74,7 +74,7 @@ fn apron(name: u8) -> Rgba {
 }
 
 /// Плоская тень котика, который всегда стоит на полу. Начало координат — середина тела.
-pub(crate) fn shadow(canvas: &mut Canvas) {
+pub fn shadow(canvas: &mut Canvas) {
     const FEET: f32 = hero::SIZE.y * 0.5;
     canvas.rect(Rect::new(-7.0, FEET, 14.0, 1.0), SHADOW);
     canvas.rect(Rect::new(-5.0, FEET + 1.0, 10.0, 1.0), SHADOW);

@@ -220,14 +220,16 @@ func _share_dice() -> void:
 			m._rng.seed = _bits(m._next_t).to_int()
 
 
-## Ниндзя и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд и
-## прилетит ли стая.
+## Большой Мур, ниндзя и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли
+## отряд и прилетит ли стая, а место для дома Мура ищет один раз.
 func _forget_ninjas() -> void:
 	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken") + get_nodes_in_group("bird"):
 		node.free()
 	_game._ninja_night = -1
 	_game._ninja_came = -1
 	_game._bird_night = -1
+	_game._giant = null
+	_game._giant_seed = -1
 	load("res://scripts/entities/cat_mob.gd")._next_id = 1
 	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
 	load("res://scripts/entities/shuriken.gd")._pick_told = {}
@@ -1253,7 +1255,8 @@ func _frame() -> void:
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
 	_game._tick_cat(FRAME)
 	_game._tick_birds()
-	# Из котиков-мобов в ядре пока только ниндзя, поэтому не весь `Game._tick_mobs`.
+	# Дикого червя в ядре пока нет, поэтому не весь `Game._tick_mobs`.
+	_game._tick_giant()
 	if _game.is_night() and _game._ninja_night != _game.day_number:
 		_game._ninja_night = _game.day_number
 		if _game.ninjas_tonight():
@@ -1305,10 +1308,15 @@ func _unveil() -> void:
 		_blast._reveal_part()
 
 
+## Все ниндзя. Расколдованный из своей группы уже вышел, а в мире ещё есть.
+func _ninjas() -> Array:
+	return get_nodes_in_group("cat_mob").filter(func(mob: Node2D) -> bool: return mob.kind == mob.Kind.NINJA)
+
+
 ## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько
 ## их, а у ниндзя в конце ещё младшие биты его случая.
 func _all_ninjas() -> PackedFloat64Array:
-	var squad := get_nodes_in_group("cat_mob")
+	var squad := _ninjas()
 	var out := PackedFloat64Array([squad.size()])
 	for n: Node2D in squad:
 		var freed: bool = n.state == 2

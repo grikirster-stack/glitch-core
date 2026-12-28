@@ -2,7 +2,7 @@
 //! поэтому попадать точно в неё не нужно. Правила — `dig_target` и `place_target` из
 //! scripts/ui/touch_controls.gd, а для стика геймпада — `aim` из scripts/core/game_pad.gd.
 
-use super::{Building, GameWorld};
+use super::{giant, Building, GameWorld};
 use crate::{
     body::{cell_of, center, Space, TILE},
     catalog::{Bucket, Place, Tile},
@@ -40,7 +40,7 @@ pub struct Aim {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Goal {
     Cell,
-    /// Тень, птица или ниндзя.
+    /// Тень, птица, ниндзя или сердитый Большой Мур.
     Foe,
     /// Растение под этим номером.
     Plant(usize),
@@ -176,14 +176,18 @@ impl GameWorld {
         self.building_at(Cell { x, y }).is_some()
     }
 
-    /// Враг или птица у пальца, до которых котик достанет. Ниндзя выше тени, его берут издалека.
+    /// Враг или птица у пальца, до которых котик достанет. Ниндзя и Большой Мур выше тени, их берут
+    /// издалека. Мур ещё шипит — палец его не трогает.
     fn foe_near(&self, tap: Vec2) -> Option<Vec2> {
         let shades = self.phantoms.iter().map(|shade| shade.position);
         let birds = self.birds.iter().map(|bird| bird.position);
         let shades = shades.chain(birds).map(|at| (at, GRAB));
         let tall = GRAB + hero::SIZE.y() * 0.5;
         let ninjas = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
-        let mut foes = shades.chain(ninjas.map(|ninja| (ninja.position, tall)));
+        let foes = shades.chain(ninjas.map(|ninja| (ninja.position, tall)));
+        let giant = self.giant.as_ref().filter(|giant| giant.is_foe());
+        let huge = GRAB + giant::SIZE.y() * 0.5;
+        let mut foes = foes.chain(giant.map(|giant| (giant.body.position, huge)));
         let found = foes.find(|&(at, grab)| {
             at.distance_to(tap) <= grab && at.distance_to(self.hero.position) <= REACH
         });
