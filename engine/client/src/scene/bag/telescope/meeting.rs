@@ -1,4 +1,7 @@
 //! Поляна за телескопом. Прогулка принадлежит игроку, подарок — миру.
+#[cfg(test)]
+mod tests;
+
 use super::{Area, Light, Material, Scene, STEP};
 use crate::{
     render::Canvas,
@@ -305,10 +308,15 @@ impl Scene {
                 Action::Duet => "Спеть вместе",
             };
             let mut label = self.lang.text(key).to_owned();
-            match self.device {
-                Device::Gamepad => label.push_str(" [A]"),
-                Device::Keys => label.push_str(" [E]"),
-                Device::Touch => {}
+            let button = match self.device {
+                Device::Gamepad => Some("A"),
+                Device::Keys => Some(self.labels().key("E")),
+                Device::Touch => None,
+            };
+            if let Some(button) = button {
+                label.push_str(" [");
+                label.push_str(button);
+                label.push(']');
             }
             self.reply_button(c, page.action, &label, true, self.pointer);
         }

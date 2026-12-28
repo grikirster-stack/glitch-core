@@ -136,6 +136,18 @@ impl Scene {
         if let Some(name) = field(line, FLY, "{name}") {
             return Some(lang.fill(FLY, &[("name", &song(lang, name)?)]));
         }
+        const ROAD: &str = "Коснись огоньков и лети к роще «{name}»";
+        if let Some(name) = field(line, ROAD, "{name}") {
+            return Some(lang.fill(ROAD, &[("name", &song(lang, name)?)]));
+        }
+        // Сначала отделить конец с заданным именем рощи, затем ник: он может содержать даже кавычки.
+        const GIFT: &str = "{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же.";
+        let (_, tail) = GIFT.split_once("{who}")?;
+        let (middle, end) = tail.split_once("{name}")?;
+        if let Some((who, name)) = line.strip_suffix(end).and_then(|s| s.rsplit_once(middle)) {
+            let translated = song(lang, name)?;
+            return Some(lang.fill(GIFT, &[("who", who), ("name", &translated)]));
+        }
         const EIGHTH: &str = "«А кто восьмой?» — спрашивает семёрка. {who}!";
         if let Some(who) = field(line, EIGHTH, "{who}") {
             let who = if who == "Это ты" && !self.named_eighth() {

@@ -1,6 +1,6 @@
 //! Личный разговор в телескопе. Читаем мир, но не двигаем курс, не меняем песни и не шлём игровых команд.
 #[cfg(test)]
-mod tests;
+pub(in crate::scene::bag::telescope) mod tests;
 
 use super::{Area, Light, Lookout, Material, Scene, TOLD};
 use crate::{

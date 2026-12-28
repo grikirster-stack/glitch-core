@@ -14,13 +14,18 @@ use mur_glitch_core::{
     world::{GameWorld, Guide},
 };
 
-const PORTRAIT: Screen = Screen {
+pub(in crate::scene::bag::telescope) const PORTRAIT: Screen = Screen {
     size: (1280, 2844),
     dpi: 420,
     insets: [0, 100, 0, 60],
 };
 
-fn lens(name: &str, device: Device, time: f64, heard: u8) -> Trip {
+pub(in crate::scene::bag::telescope) fn lens(
+    name: &str,
+    device: Device,
+    time: f64,
+    heard: u8,
+) -> Trip {
     let mut trip = Trip::new(name, device);
     let mut scene = super::super::tests::by_the_map(time);
     // Те же листы, что пришли бы в файле мира. Котик уже стоит у карты в кабине.
@@ -64,11 +69,11 @@ fn song(trip: &mut Trip) -> &Conversation {
 fn map(trip: &mut Trip) -> Biome {
     trip.scene().lookout.as_ref().unwrap().chosen
 }
-fn tap(trip: &mut Trip, id: i32, point: (i32, i32)) {
+pub(in crate::scene::bag::telescope) fn tap(trip: &mut Trip, id: i32, point: (i32, i32)) {
     trip.app.pointer(id, point.0, point.1, true);
     trip.app.pointer(id, point.0, point.1, false);
 }
-fn entry(trip: &mut Trip) -> (i32, i32) {
+pub(in crate::scene::bag::telescope) fn entry(trip: &mut Trip) -> (i32, i32) {
     let scene = trip.scene();
     let (x, y) = scene.answer_entry().middle();
     let (dx, dy) = scene.shape.stage();
