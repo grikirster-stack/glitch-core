@@ -26,8 +26,8 @@ use alloc::{vec, vec::Vec};
 const SPARED: f64 = 0.5;
 /// Прочность постройки, которую остановил налёт, не выше этой.
 const HALTED_HP: f64 = 20.0;
-/// Положение датчика «ГОНКА». Оно для участников ярмарки, а её в ядре ещё нет: при повороте
-/// датчик его пропускает.
+/// В мастерской режим «ГОНКА» доступен всегда (NeighborFair.takes_part).
+/// В обычной игре он для участников ярмарки, которых в ядре пока нет.
 const RACE: u8 = 6;
 /// Высыпанное ложится чуть выше середины клетки.
 const OVER: Shift = (0.0, -4.0);
@@ -263,12 +263,13 @@ impl GameWorld {
     pub(super) fn rotate(&mut self, i: usize) {
         let Building { kind, cell, .. } = self.buildings[i];
         let positions = self.buildings[i].positions();
+        let skip_race = kind == Kind::Sensor && !self.is_workshop();
         if let Some(placed) = self.beams.at_mut(index(cell)) {
             placed.turn(positions);
             if kind == Kind::RequestBox {
                 self.buildings[i].record.set("asks", 1u8 << placed.dir);
             }
-            if kind == Kind::Sensor && placed.dir == RACE {
+            if skip_race && placed.dir == RACE {
                 placed.turn(positions);
             }
         }

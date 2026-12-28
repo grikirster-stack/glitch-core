@@ -149,3 +149,40 @@ fn brush_turns_a_mirror_but_switches_glass_and_latch_like_e() {
     assert_eq!(placed(&app, mirror).device, Beam::Mirror { split: true });
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_flower_in_the_selected_slot_does_not_turn_the_dispenser_into_a_gift() {
+    let (mut app, dir) = workshop("dispenser-hand", Device::Touch);
+    tap(&mut app, "hand");
+    let i = place(&mut app, Machine::Dispenser, 121);
+    let s = app.scene.as_mut().unwrap();
+    s.world.bag.slots[0] = Stack::new(Item::FLOWER, 3);
+    s.world.bag.selected = 0;
+    let before = placed(&app, i);
+    click(&mut app);
+    assert_eq!(placed(&app, i).dir, (before.dir + 1) % 4);
+    let s = scene(&app);
+    assert_eq!(s.world.bag.slots[0], Stack::new(Item::FLOWER, 3));
+    assert_eq!(s.editor.as_ref().unwrap().history.undo_len(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_workshop_sensor_can_turn_to_race_with_both_tools() {
+    let (mut app, dir) = workshop("sensor-race", Device::Keys);
+    let i = place(&mut app, Machine::Sensor, 120);
+    for mode in [1, 2, 3, 4, 5, 6, 0] {
+        press_e(&mut app);
+        assert_eq!(placed(&app, i).dir, mode);
+    }
+    assert_eq!(panel_value(&app, "undo"), 0);
+    for mode in 1..=6 {
+        click(&mut app);
+        assert_eq!(placed(&app, i).dir, mode);
+    }
+    tap(&mut app, "undo");
+    assert_eq!(placed(&app, i).dir, 5);
+    tap(&mut app, "redo");
+    assert_eq!(placed(&app, i).dir, 6);
+    std::fs::remove_dir_all(dir).unwrap();
+}
