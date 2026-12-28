@@ -189,6 +189,8 @@ impl Scene {
         self.world.share_turn();
         let mut copy = GameWorld::from_snapshot(&self.world.snapshot())?;
         self.take_seat();
+        // Друзья из копии уходят со всем, что держат. Иначе стопка у них под курсором в файл не попала бы.
+        copy.close_to_friends();
         copy.close_bag();
         copy.wake_home();
         Some(copy)
@@ -298,7 +300,11 @@ impl Scene {
     fn meet_crossings(&mut self, turn: &Turn) {
         for crossing in &turn.crossings {
             let words = match crossing {
-                Crossing::Join(guest) => format!("{} теперь играет с тобой", guest.sower.nick),
+                Crossing::Join(guest) => {
+                    // Друг тут уже что-то построит, поэтому край пора хранить, даже если хозяин лишь гуляет.
+                    self.touched = true;
+                    format!("{} теперь играет с тобой", guest.sower.nick)
+                }
                 Crossing::Part(uid) => {
                     let Some(who) = self.world.seat_of(*uid) else {
                         continue;

@@ -1,0 +1,1016 @@
+//! Обезьянка: котики жмут всё подряд и шлют дела из всех окон, верные и кривые. Рядом тот же мир ведёт гость:
+//! вошёл по снимку и дальше считает сам, как в сетевой игре (ADR-041). Мир то и дело уходит в файл и
+//! открывается снова, друзья выходят и возвращаются, скачут дни и ночи, котолёт летит из края в край.
+//!
+//! Ошибка — паника, переполнение, расхождение миров хоть на бит или вещь, взявшаяся из ниоткуда. Упало —
+//! в конце вывода будут сид и последние дела. Повторить тот же прогон:
+//! `MONKEY_SEED=17 MONKEY_STEPS=4000 cargo test --test monkey -- --nocapture`.
+//! Долгий: `MONKEY_RUNS=50 MONKEY_STEPS=20000 cargo test --release --test monkey`.
+mod yard;
+
+use mur_glitch_core::{
+    body::{cell_of, center},
+    catalog::{Catalog, Item, Machine, Place},
+    chat,
+    clockwork::Cmd,
+    craft::Line,
+    fair::Lane,
+    godot::Variant,
+    hero::Keys,
+    inventory::{Inventory, Stack},
+    math::Vec2,
+    scheme::PAGES,
+    skills::{Perk, Skill, Skills},
+    state::State,
+    terrain::{Biome, Lands},
+    world::{
+        save::{decode, encode},
+        work::Deal,
+        Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, NeuronOp,
+        Outcome, Player, Purse, RequestOp, ScreenOp, Slot, Sower, Turn, STEP,
+    },
+    worldgen::Cell,
+};
+use std::collections::BTreeMap;
+use yard::{furnish, is_replay, seeds, setting, Dice, Tale, RELICS};
+
+/// Номера профилей друзей.
+const FRIENDS: [i64; 4] = [77, 78, 79, 80];
+
+// ------------------------------------------------------------------ КНОПКИ
+
+/// Котик держит одно и то же несколько шагов: иначе ему не дойти и не выкопать.
+#[derive(Clone, Copy, Default)]
+struct Whim {
+    input: Input,
+    /// Прицел от котика или прямо на постройку.
+    aim: (f64, f64),
+    goal: Option<Cell>,
+    left: u32,
+}
+
+impl Whim {
+    fn new(dice: &mut Dice, world: &GameWorld, at: Vec2) -> Self {
+        let near = near(world, at, 5);
+        let aims = !near.is_empty() && dice.once_in(2);
+        let goal = aims.then(|| dice.pick(&near));
+        // Прицел доезжает целым числом четвертей точки, и число может быть любым.
+        let far = f64::from(i32::MAX) / 4.0;
+        let aim = match dice.roll(40) {
+            0 => (far, -far),
+            1 => (-far, far),
+            2..=9 => (0.0, 0.0),
+            _ => (
+                f64::from(dice.between(-70, 70)),
+                f64::from(dice.between(-60, 60)),
+            ),
+        };
+        let left = 2 + dice.roll(70);
+        let mut on = |times| dice.once_in(times);
+        let mut input = Input {
+            keys: Keys {
+                left: on(3),
+                right: on(3),
+                up: on(6),
+                down: on(8),
+                jump: on(3),
+                sprint: on(4),
+            },
+            take: on(12),
+            touch: on(4),
+            pulse: on(15),
+            rocket: on(25),
+            busy: on(20),
+            ..Input::default()
+        };
+        (input.hands.dig, input.hands.place) = (on(3), on(3));
+        Self {
+            input,
+            aim,
+            goal,
+            left,
+        }
+    }
+
+    /// Что он держит на этом шаге.
+    fn hold(&mut self, dice: &mut Dice, world: &GameWorld, at: Vec2) -> Input {
+        if self.left == 0 {
+            *self = Self::new(dice, world, at);
+        }
+        self.left -= 1;
+        // E, X и Q срабатывают, когда их нажимают, а не когда держат.
+        let pressed = self.left.is_multiple_of(4);
+        let mut input = self.input;
+        (input.touch, input.take) = (input.touch && pressed, input.take && pressed);
+        input.pulse &= pressed;
+        input.hands.at = match self.goal {
+            Some(Cell { x, y }) => center((x, y)),
+            None => at.offset(self.aim.0, self.aim.1),
+        };
+        input
+    }
+}
+
+// ------------------------------------------------------------------ ДЕЛА ИЗ ОКОН
+
+/// Постройки не дальше стольких клеток отсюда.
+fn near(world: &GameWorld, at: Vec2, far: i32) -> Vec<Cell> {
+    let (x, y) = cell_of(at);
+    let cells = world.buildings.iter().map(|building| building.cell);
+    let near = |cell: &Cell| (cell.x - x).abs().max((cell.y - y).abs()) <= far;
+    cells.filter(near).collect()
+}
+
+/// Клетка: чаще всего постройка рядом с котиком, а бывает и край света.
+fn cell(dice: &mut Dice, world: &GameWorld, who: usize) -> Cell {
+    let at = world.cat(who).position;
+    let (x, y) = cell_of(at);
+    match dice.roll(14) {
+        0 => {
+            let edges = [i32::MIN, i32::MAX, -1, 0];
+            Cell {
+                x: dice.pick(&edges),
+                y: dice.pick(&edges),
+            }
+        }
+        1 | 2 => Cell {
+            x: x + dice.between(-5, 5),
+            y: y + dice.between(-5, 5),
+        },
+        _ => {
+            let near = near(world, at, 7);
+            if near.is_empty() {
+                Cell { x, y }
+            } else {
+                dice.pick(&near)
+            }
+        }
+    }
+}
+
+/// Постройка, в чьём окне есть такая кнопка. Далека ли она, окно решает само.
+fn site(dice: &mut Dice, world: &GameWorld, who: usize, kinds: &[Machine]) -> Cell {
+    let all = world.buildings.iter();
+    let all = all.filter(|building| kinds.contains(&building.kind));
+    let all: Vec<_> = all.map(|building| building.cell).collect();
+    if all.is_empty() || dice.once_in(8) {
+        cell(dice, world, who)
+    } else {
+        dice.pick(&all)
+    }
+}
+
+fn slot(dice: &mut Dice) -> Slot {
+    if dice.once_in(2) {
+        Slot::Bag(dice.number(Inventory::SIZE))
+    } else {
+        Slot::Chest(dice.number(24))
+    }
+}
+
+/// Команда заводному котику.
+fn cmd(dice: &mut Dice) -> Cmd {
+    let repeat = Cmd::Repeat(dice.roll(12) as u8);
+    let all = [
+        Cmd::Step,
+        Cmd::Turn,
+        Cmd::Wait,
+        Cmd::Up,
+        Cmd::Down,
+        Cmd::Take,
+        Cmd::Put,
+        repeat,
+        Cmd::While,
+        Cmd::If,
+        Cmd::Else,
+        Cmd::End,
+        Cmd::Paint,
+        Cmd::Place,
+        Cmd::Dig,
+        Cmd::Kick,
+        Cmd::Delve,
+    ];
+    dice.pick(&all)
+}
+
+fn console(dice: &mut Dice) -> ConsoleOp {
+    let most = dice.pick(&[17, 30, 256]);
+    let mut card = || [(); 16].map(|()| dice.roll(most) as u8);
+    let card = card();
+    match dice.roll(16) {
+        0..=5 => ConsoleOp::Add(dice.number(16), cmd(dice)),
+        6 => ConsoleOp::Erase(dice.number(16)),
+        7 => ConsoleOp::Clear,
+        8 => ConsoleOp::Repeat(dice.number(16), dice.roll(256) as u8),
+        9 => ConsoleOp::Load(card),
+        10 | 11 => ConsoleOp::Run,
+        12 => ConsoleOp::Stop,
+        13 => dice.pick(&[ConsoleOp::Home, ConsoleOp::Slow(true)]),
+        14 => ConsoleOp::Want(dice.item()),
+        _ => ConsoleOp::Share(card),
+    }
+}
+
+fn screen(dice: &mut Dice) -> ScreenOp {
+    let on = dice.once_in(2);
+    match dice.roll(7) {
+        0 => ScreenOp::Character(dice.number(90)),
+        1 => ScreenOp::Color {
+            color: dice.roll(9) as u8,
+            all: on,
+        },
+        2 => ScreenOp::Dot {
+            dot: dice.number(63),
+            on,
+        },
+        3 => ScreenOp::Clear(on),
+        4 => ScreenOp::Alphabet(dice.roll(4) as u8),
+        5 => ScreenOp::Cursor,
+        _ => ScreenOp::Row(dice.number(8), dice.roll(256) as u8),
+    }
+}
+
+fn neuron(dice: &mut Dice) -> NeuronOp {
+    let step = dice.pick(&[-1, 1, 1, -1, i32::MIN, i32::MAX]);
+    match dice.roll(5) {
+        0 | 1 => NeuronOp::Weight(dice.number(4), step),
+        2 => NeuronOp::Threshold(step),
+        3 => NeuronOp::Teach(dice.once_in(2)),
+        _ => NeuronOp::Reset,
+    }
+}
+
+fn deal(dice: &mut Dice) -> Deal {
+    // Первые два номера у Снежка и Ириски, дальше дворы игроков.
+    let id = dice.roll(8);
+    let act = match dice.roll(8) {
+        0 => FairAct::Join,
+        1 => FairAct::Focus(dice.pick(&Lane::ALL)),
+        2 | 3 => FairAct::Invite(id),
+        4 | 5 => FairAct::Accept(id),
+        6 => FairAct::Peace(id),
+        _ => FairAct::Trade,
+    };
+    match dice.roll(6) {
+        0 => Deal::Feast,
+        1 => Deal::Lesson {
+            name: dice.roll(40) as u8,
+            stars: dice.roll(6) as u8,
+        },
+        _ => Deal::Fair(act),
+    }
+}
+
+fn words(dice: &mut Dice) -> chat::Words {
+    if dice.once_in(2) {
+        return chat::Words::Phrase(dice.roll(20) as u8);
+    }
+    let long = "ЁА".repeat(50);
+    let said = [
+        "",
+        "Мяу!",
+        "идём  копать",
+        "\u{202e}\u{0}\n🐈 ёжик",
+        "звони 8 999 123 45 67",
+        "http://example.com/kot",
+        long.as_str(),
+    ];
+    chat::Words::Text(chat::Line::new(dice.pick(&said)))
+}
+
+/// Дело из окна.
+fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
+    let cell = cell(dice, world, who);
+    let item = dice.item();
+    let on = dice.once_in(2);
+    match dice.roll(60) {
+        0..=3 => Command::Select(dice.number(10)),
+        4 => Command::Grab(item),
+        5..=8 => Command::OpenBag((!dice.once_in(4)).then_some(cell)),
+        9 => Command::CloseBag,
+        10..=15 => Command::Click {
+            slot: slot(dice),
+            second: on,
+        },
+        16..=18 => Command::Quick(slot(dice)),
+        19 => Command::EmptyChest,
+        20 => Command::FillChest,
+        21 => Command::SwitchLock,
+        22 => Command::MarkBase,
+        23 => Command::SortBag,
+        24 => Command::ThrowHand(dice.number(100) as u32),
+        25 => Command::ThrowFrom(slot(dice), dice.number(100) as u32),
+        26..=28 => Command::Craft(Line::Recipe(dice.number(250))),
+        29 => Command::Craft(Line::Free(item)),
+        30 => Command::SetCourse(dice.pick(&Biome::ALL)),
+        31 => Command::StoreCargo { sent: on },
+        32 => Command::BuyCargo(item),
+        33 => Command::BuildRocket,
+        34 => Command::ChooseOrder {
+            chest: site(dice, world, who, &[Machine::OrderBox]),
+            row: dice.number(4),
+            item,
+        },
+        35 => Command::StepOrder {
+            chest: site(dice, world, who, &[Machine::OrderBox]),
+            row: dice.number(4),
+            more: on,
+        },
+        36 => Command::ChooseSample {
+            place: site(dice, world, who, &[Machine::Cart, Machine::Bench]),
+            item,
+        },
+        37 => Command::Greet(cell),
+        38 => Command::Learn(dice.pick(&Skill::ALL)),
+        39 => Command::TakeGift(dice.pick(&Perk::ALL)),
+        40..=43 => Command::Trade(deal(dice)),
+        44 => Command::HearFair { read: on },
+        45 => Command::Wish,
+        46 => Command::RollCall,
+        47 => Command::Say(words(dice)),
+        48 => Command::Fly(on),
+        49 | 50 => Command::Neuron {
+            cell: site(dice, world, who, &[Machine::Neuron]),
+            op: neuron(dice),
+        },
+        51 => Command::Screen {
+            cell: site(dice, world, who, &[Machine::Screen]),
+            op: screen(dice),
+        },
+        52 => Command::Request {
+            cell: site(dice, world, who, &[Machine::RequestBox]),
+            op: if on {
+                RequestOp::Ask(dice.number(8))
+            } else {
+                RequestOp::Keep {
+                    cargo: dice.number(8),
+                    up: dice.once_in(2),
+                }
+            },
+        },
+        53..=56 => Command::Console {
+            cell: site(dice, world, who, &[Machine::Clockwork]),
+            op: console(dice),
+        },
+        57 => Command::StartGhost(dice.number(PAGES.len())),
+        58 => Command::DropGhost,
+        // Команду по сети пришлёт кто угодно: какой её прочтут из случайных байт, такой и сделают.
+        _ => loop {
+            let bytes: Vec<u8> = (0..64).map(|_| dice.roll(256) as u8).collect();
+            let bytes = [&[dice.roll(37) as u8], &bytes[..]].concat();
+            if let Some(command) = Command::read(&mut &bytes[..]) {
+                break command;
+            }
+        },
+    }
+}
+
+// ------------------------------------------------------------------ ДВА МИРА
+
+fn as_cat<T>(world: &mut GameWorld, who: usize, act: impl FnOnce(&mut GameWorld) -> T) -> T {
+    world.pass_turn(who);
+    let done = act(world);
+    world.share_turn();
+    done
+}
+
+fn guest(dice: &mut Dice, uid: i64) -> Guest {
+    let nick = ["Пушок", "Мура", "Рыжик", "Дымка"][(uid - FRIENDS[0]) as usize];
+    Guest {
+        uid,
+        player: player(dice),
+        purse: Purse {
+            fish: Some(i64::from(dice.roll(300))),
+            ..Purse::default()
+        },
+        book: Lands(dice.roll(256) as u8),
+        album: Lands(dice.roll(256) as u8),
+        sower: Sower {
+            nick: nick.into(),
+            coat: dice.roll(8) as u8,
+            ..Sower::default()
+        },
+        look: dice.once_in(2).then_some(dice.roll(500) as u16),
+    }
+}
+
+fn player(dice: &mut Dice) -> Player {
+    Player {
+        hotbar: dice.pick(&Inventory::HOTBARS),
+        skills: Skills(i64::from(dice.roll(1 << 16))),
+        auto_step: dice.once_in(2),
+    }
+}
+
+/// Где лежит стопка.
+#[derive(Clone, Copy, Debug)]
+#[allow(dead_code)] // Поля читает только тот, кто смотрит на упавший прогон.
+enum Spot {
+    Bag(usize),
+    Cursor(usize),
+    Ground(Vec2),
+    Sack(Vec2),
+    Chest(Machine, Cell),
+    /// В рюкзаке того, кто вышел.
+    Away(Option<i64>),
+}
+
+/// Все вещи мира: рюкзаки, лапы, сундуки, земля, мешки и те, кто вышел.
+fn things(world: &mut GameWorld) -> Vec<(Spot, Stack)> {
+    let mut things = Vec::new();
+    let mut look = |spot: Spot, stacks: &[Stack]| {
+        let stacks = stacks.iter().filter(|stack| !stack.is_empty());
+        things.extend(stacks.map(|&stack| (spot, stack)));
+    };
+    for who in 0..world.players() {
+        as_cat(world, who, |world| {
+            look(Spot::Bag(who), &world.bag.slots);
+            look(Spot::Cursor(who), &[world.hand]);
+        });
+    }
+    for drop in &world.drops.list {
+        look(Spot::Ground(drop.position), &[drop.stack]);
+    }
+    for ball in &world.balls.list {
+        look(Spot::Ground(ball.position), &[Stack::new(ball.item(), 1)]);
+    }
+    for loot in &world.loot {
+        // У мешка вещь снаружи — только картинка.
+        let lone = [loot.drop.stack];
+        let is_lone = loot.bag.is_empty();
+        look(
+            Spot::Sack(loot.drop.position),
+            if is_lone { &lone } else { &loot.bag },
+        );
+    }
+    for building in &world.buildings {
+        if let Some(chest) = &building.chest {
+            look(Spot::Chest(building.kind, building.cell), &chest.slots);
+        }
+    }
+    let waiting = world.rest.get("players").and_then(Variant::as_dictionary);
+    for (uid, entry) in waiting.map_or(&[][..], |players| &players.0) {
+        let slots = entry
+            .get("state")
+            .map_or(&[][..], |state| state.list("inv"));
+        let stacks: Vec<_> = slots.iter().filter_map(stack).collect();
+        look(Spot::Away(uid.as_int()), &stacks);
+    }
+    things
+}
+
+/// Сколько редкостей лежит в таких местах.
+fn relics(world: &mut GameWorld, place: impl Fn(Spot) -> bool) -> [u32; RELICS.len()] {
+    let mut things = things(world);
+    things.retain(|&(spot, _)| place(spot));
+    RELICS.map(|item| {
+        let same = things.iter().filter(|(_, stack)| stack.item == item);
+        same.map(|(_, stack)| stack.count).sum()
+    })
+}
+
+/// Строка для игрока: ничего не забыли подставить и не склеили криво.
+fn check_words(words: &str) {
+    let odd = [
+        "{", "}", "%s", "%d", "  ", "«»", "()", " .", " ,", "NaN", "None", "Some(",
+    ];
+    let odd = odd.into_iter().find(|&odd| words.contains(odd));
+    let is_trimmed = words == words.trim() && !words.is_empty();
+    assert!(odd.is_none() && is_trimmed, "кривая строка: {words:?}");
+}
+
+/// Сколько в мире каждой вещи.
+fn stock(world: &mut GameWorld) -> BTreeMap<Item, u32> {
+    let mut stock = BTreeMap::new();
+    for (_, stack) in things(world) {
+        *stock.entry(stack.item).or_default() += stack.count;
+    }
+    stock
+}
+
+/// Ячейка из файла мира.
+fn stack(saved: &Variant) -> Option<Stack> {
+    let [item, count, ..] = saved.as_array()? else {
+        return None;
+    };
+    let item = Item(item.as_int()?.try_into().ok()?);
+    Some(Stack::new(item, count.as_int()?.try_into().ok()?))
+}
+
+/// Два мира, которые обязаны совпадать: хозяина и гостя.
+struct Monkey {
+    dice: Dice,
+    host: GameWorld,
+    guest: GameWorld,
+    /// Что держит каждый, по местам, и сколько шагов подряд он лежит погибший.
+    whims: [Whim; 1 + FRIENDS.len()],
+    fallen: [u32; 1 + FRIENDS.len()],
+    /// Сколько каких редкостей дала обезьянка и сколько их было в мире в прошлый раз.
+    given: [u32; RELICS.len()],
+    counts: [u32; RELICS.len()],
+    unix: i64,
+    tale: Tale,
+}
+
+impl Monkey {
+    fn new(seed: u64) -> Self {
+        let mut dice = Dice(seed);
+        let biome = Biome::ALL[seed as usize % Biome::ALL.len()];
+        let (land, player) = (i64::from(dice.roll(1 << 30)), player(&mut dice));
+        let is_workshop = dice.once_in(7);
+        let mut host = if is_workshop {
+            GameWorld::new_workshop(land, biome, player, 1)
+        } else {
+            GameWorld::new(land, biome, player)
+        };
+        if !is_workshop {
+            host.give_kit();
+            let rules = [
+                FairRule::Open,
+                FairRule::Fair,
+                FairRule::Fair,
+                FairRule::Off,
+            ];
+            host.set_fair_rule(dice.pick(&rules));
+            host.purse.fish = Some(i64::from(dice.roll(500)));
+        }
+        host.sower.nick = "Барсик".into();
+        if !dice.once_in(4) {
+            furnish(&mut host, &mut dice);
+        }
+        host.clock.day = 1 + i64::from(dice.roll(12));
+        host.clock.time = f64::from(dice.roll(100)) / 100.0;
+        let guest = GameWorld::from_snapshot(&host.snapshot()).expect("снимок нового мира");
+        let place = if is_workshop {
+            "мастерская"
+        } else {
+            "игра"
+        };
+        Self {
+            dice,
+            host,
+            guest,
+            whims: Default::default(),
+            fallen: Default::default(),
+            given: Default::default(),
+            counts: Default::default(),
+            unix: 1_700_000_000,
+            tale: Tale::new(format!(
+                "MONKEY_SEED={seed}, {place}, {biome:?}, сид мира {land}"
+            )),
+        }
+    }
+
+    /// Миры сверяют раз в `often` шагов.
+    fn live(&mut self, steps: u32, often: u32) {
+        for step in 1..=steps {
+            self.tale.step = step;
+            if self.dice.once_in(150) {
+                self.meddle();
+            }
+            if self.dice.once_in(1100) {
+                self.reopen();
+            }
+            self.step();
+            if step.is_multiple_of(often) || step == steps {
+                self.compare();
+            }
+            if self.dice.once_in(6) {
+                self.look();
+            }
+        }
+    }
+
+    /// Один и тот же ход в обоих мирах.
+    fn step(&mut self) {
+        self.unix += i64::from(self.tale.step.is_multiple_of(60));
+        let mut turn = Turn {
+            unix: self.unix,
+            ..Turn::default()
+        };
+        if self.dice.once_in(600) {
+            let uid = self.dice.pick(&FRIENDS);
+            turn.crossings.push(if self.host.seat_of(uid).is_some() {
+                Crossing::Part(uid)
+            } else {
+                Crossing::Join(guest(&mut self.dice, uid).into())
+            });
+            self.tale.note(format!("{:?}", turn.crossings));
+        }
+        let players = self.host.players();
+        for (who, whim) in self.whims.iter_mut().enumerate() {
+            let at = self.host.cat(who.min(players - 1)).position;
+            turn.inputs.push(whim.hold(&mut self.dice, &self.host, at));
+        }
+        while self.dice.once_in(8) {
+            let who = self.dice.roll(players as u32) as usize;
+            let command = command(&mut self.dice, &self.host, who);
+            let mut bytes = Vec::new();
+            command.write(&mut bytes);
+            let read = Command::read(&mut &bytes[..]);
+            assert_eq!(read.as_ref(), Some(&command), "дело не доехало");
+            self.tale.note(format!("место {who}: {command:?}"));
+            turn.deeds.push((who, command));
+        }
+        let flies = self.host.voyage.flight.is_some();
+        let packed = flies.then(|| relics(&mut self.host, |spot| matches!(spot, Spot::Bag(_))));
+        let land = self.host.land.biome;
+        let said = self.host.take_turn(&turn);
+        let heard = self.guest.take_turn(&turn);
+        assert_eq!(said, heard, "дела кончились по-разному");
+        if self.host.land.biome != land && turn.crossings.is_empty() {
+            // Стопка из-под курсора ложится в рюкзак, а в полном рюкзаке ей не место.
+            let packed = packed.expect("край меняется только в полёте");
+            let landed = relics(&mut self.host, |spot| matches!(spot, Spot::Bag(_)));
+            let is_whole = landed
+                .iter()
+                .zip(packed)
+                .all(|(&landed, packed)| landed >= packed);
+            assert!(
+                is_whole,
+                "в рюкзаках летело {packed:?}, а долетело {landed:?}"
+            );
+        }
+        self.listen(&said);
+    }
+
+    /// Что игра сказала и не застрял ли кто.
+    fn listen(&mut self, done: &[(usize, Command, Outcome)]) {
+        for (_, _, outcome) in done {
+            match outcome {
+                Outcome::Words(words) if !words.is_empty() => check_words(words),
+                Outcome::Trade(Some(Ok(words) | Err(words))) if !words.is_empty() => {
+                    check_words(words);
+                }
+                Outcome::Told(lines) => lines.iter().for_each(|line| check_words(line)),
+                _ => {}
+            }
+        }
+        for who in 0..self.host.players() {
+            as_cat(&mut self.host, who, |world| {
+                world.said.iter().for_each(|line| check_words(line));
+            });
+            let is_dead = self.host.cat(who).is_dead();
+            self.fallen[who] = if is_dead { self.fallen[who] + 1 } else { 0 };
+            // Когда все на лапах, котик просыпается через считаные секунды.
+            assert!(
+                self.fallen[who] < 60 * 60,
+                "место {who}: котик не просыпается"
+            );
+        }
+    }
+
+    /// Каждый видит мир со своего места. Карточка «Сейчас», доска хозяйства и свой котик впереди мира к
+    /// следующему шагу следов в нём не оставляют.
+    fn look(&mut self) {
+        let touch = self.dice.once_in(2);
+        for (who, world) in [(0, &mut self.host), (1, &mut self.guest)] {
+            if who < world.players() {
+                let input = self.whims[who].input;
+                as_cat(world, who, |world| {
+                    let card = world.now(touch);
+                    assert!(card.is_some() != world.is_workshop(), "карточка «Сейчас»");
+                    if let Some(card) = card {
+                        check_words(&card.text);
+                        let more = [&card.title, &card.detail];
+                        more.into_iter()
+                            .filter(|words| !words.is_empty())
+                            .for_each(|words| {
+                                check_words(words);
+                            });
+                    }
+                    world.note_calls(STEP * 6.0, touch);
+                    world.foresee([&input; 3]);
+                });
+            }
+        }
+    }
+
+    fn compare(&mut self) {
+        if self.host.digest() != self.guest.digest() {
+            let why = explain(&self.host, &self.guest);
+            panic!("миры хозяина и гостя разошлись\n{why}");
+        }
+        inspect(&mut self.host);
+        if self.host.is_workshop() {
+            return; // Там любую вещь берут даром.
+        }
+        let things = things(&mut self.host);
+        for (i, item) in RELICS.into_iter().enumerate() {
+            let same = things.iter().filter(|(_, stack)| stack.item == item);
+            let places: Vec<_> = same.map(|(spot, stack)| (spot, stack.count)).collect();
+            let count = places.iter().map(|&(_, count)| count).sum();
+            let last = core::mem::replace(&mut self.counts[i], count);
+            if last != count {
+                self.tale
+                    .note(format!("{item:?}: было {last}, стало {count}: {places:?}"));
+            }
+            let given = self.given[i];
+            assert!(count <= given, "{item:?}: дали {given}, а в мире {count}");
+        }
+    }
+
+    /// Вмешаться в оба мира одинаково.
+    fn both(&mut self, what: String, act: impl Fn(&mut GameWorld)) {
+        self.tale.note(what);
+        act(&mut self.host);
+        act(&mut self.guest);
+    }
+
+    /// Случиться может всякое, но дождаться этого за короткий прогон нельзя.
+    fn meddle(&mut self) {
+        let who = self.dice.roll(self.host.players() as u32) as usize;
+        let at = cell_of(self.host.cat(who).position);
+        let seed = i64::from(self.dice.roll(1 << 20));
+        match self.dice.roll(16) {
+            0..=3 => {
+                for _ in 0..6 {
+                    let item = self.dice.item();
+                    self.give(who, item);
+                }
+            }
+            4 | 5 => {
+                let relic = self.dice.pick(&RELICS);
+                self.give(who, relic);
+            }
+            6..=9 => {
+                for _ in 0..12 {
+                    let place = self.host.catalog.item(self.dice.item()).place;
+                    let Place::Machine(kind) = place else {
+                        continue;
+                    };
+                    let cell = Cell {
+                        x: at.0 + self.dice.between(-5, 5),
+                        y: at.1 + self.dice.between(-4, 2),
+                    };
+                    self.both(
+                        format!("место {who} ставит {kind:?} в {cell:?}"),
+                        |world| {
+                            as_cat(world, who, |world| _ = world.build(kind, cell));
+                        },
+                    );
+                }
+            }
+            10 => {
+                let time = self.dice.pick(&[0.0, 0.2, 0.4, 0.55, 0.65, 0.97, 0.995]);
+                self.both(format!("время {time}"), |world| {
+                    world.clock.time = time
+                });
+            }
+            11 => {
+                let days = i64::from(self.dice.roll(4));
+                self.both(format!("прошло дней: {days}"), |world| {
+                    world.clock.day += days
+                });
+            }
+            12 => {
+                let count = self.host.buildings.len() as u32;
+                if count > 0 {
+                    let cell = self.host.buildings[self.dice.roll(count) as usize].cell;
+                    let to = center((cell.x, cell.y));
+                    self.both(
+                        format!("место {who} — к постройке {cell:?}"),
+                        |world| {
+                            as_cat(world, who, |world| world.hero.teleport(to));
+                        },
+                    );
+                }
+            }
+            13 => {
+                let guest = self.dice.roll(3);
+                self.both(
+                    format!("гости {guest}, случай {seed}"),
+                    |world| match guest {
+                        0 => world.send_squad(seed),
+                        1 => world.send_flock(seed),
+                        _ => drop(world.send_wild(who, Some(seed))),
+                    },
+                );
+            }
+            14 => self.both(format!("место {who} еле жив"), |world| {
+                as_cat(world, who, |world| world.hero.hp = world.hero.hp.min(0.5));
+            }),
+            _ => {
+                let to = self.dice.pick(&Biome::ALL);
+                self.both(
+                    format!("полёт, выбран край {to:?}"),
+                    |world| {
+                        world.voyage.visited = Biome::ALL.to_vec();
+                        world.set_course(to);
+                        if world.voyage.flight.is_none() {
+                            world.voyage.flight = Some(2.9);
+                        }
+                    },
+                );
+            }
+        }
+    }
+
+    /// Положить вещь в случайную ячейку. Что там лежало, пропадает.
+    fn give(&mut self, who: usize, item: Item) {
+        let most = u32::from(self.host.catalog.item(item).stack);
+        let stack = Stack::new(item, 1 + self.dice.roll(most));
+        let slot = self.dice.roll(Inventory::SIZE as u32) as usize;
+        if let Some(relic) = RELICS.iter().position(|&relic| relic == item) {
+            self.given[relic] += stack.count;
+        }
+        self.both(
+            format!("место {who}, ячейка {slot}: {item:?} ×{}", stack.count),
+            |world| {
+                as_cat(world, who, |world| {
+                    world.bag.slots[slot] = stack;
+                    world.bag.seen.insert(item);
+                });
+            },
+        );
+    }
+
+    /// Записать мир, открыть его снова и дать ему прожить время без котиков. Гость входит заново.
+    fn reopen(&mut self) {
+        let away = f64::from(self.dice.pick(&[0, 60, 700, 5000, 200_000]));
+        self.tale
+            .note(format!("мир записан и открыт, прошло {away} с"));
+        // Друзья уходят, окна закрыты, погибшие проснулись: так пишет мир игра.
+        let before = relics(&mut self.host, |_| true);
+        self.host.close_to_friends();
+        assert_eq!(
+            relics(&mut self.host, |_| true),
+            before,
+            "друзья ушли с вещами"
+        );
+        self.host.close_bag();
+        self.host.wake_home();
+        let file = encode(&self.host.save());
+        let player = player(&mut self.dice);
+        let mut world = GameWorld::open(decode(&file).unwrap(), player).unwrap();
+        assert_eq!(
+            world.buildings.len(),
+            self.host.buildings.len(),
+            "постройки"
+        );
+        assert_eq!(
+            stock(&mut world),
+            stock(&mut self.host),
+            "вещи до записи и после"
+        );
+        (world.purse, world.sower) = (self.host.purse.clone(), self.host.sower.clone());
+        world.come_back(away, false);
+        let bytes = world.snapshot();
+        self.guest = GameWorld::from_snapshot(&bytes).expect("снимок не прочёлся");
+        assert!(self.guest.snapshot() == bytes, "снимок со снимка другой");
+        self.host = world;
+    }
+}
+
+/// Чем разошлись деревья двух файлов: путь и оба значения.
+fn differ(path: &str, host: &Variant, guest: &Variant, out: &mut Vec<String>) {
+    if host == guest {
+        return;
+    }
+    let short = |value: &Variant| format!("{value:?}").chars().take(160).collect::<String>();
+    match (host, guest) {
+        (Variant::Dictionary(one), Variant::Dictionary(other)) if one.0.len() == other.0.len() => {
+            for ((key, a), (_, b)) in one.0.iter().zip(&other.0) {
+                differ(
+                    &format!("{path}/{}", key.as_str().unwrap_or("?")),
+                    a,
+                    b,
+                    out,
+                );
+            }
+        }
+        (Variant::Array(one), Variant::Array(other)) if one.len() == other.len() => {
+            for (i, (a, b)) in one.iter().zip(other).enumerate() {
+                differ(&format!("{path}/{i}"), a, b, out);
+            }
+        }
+        _ => out.push(format!("{path}: {} — {}", short(host), short(guest))),
+    }
+}
+
+/// Где искать причину, если миры разошлись. Файл помнит не всё, поэтому смотрим ещё и на тех, кто в нём не
+/// живёт.
+fn explain(host: &GameWorld, guest: &GameWorld) -> String {
+    let mut out = Vec::new();
+    differ("", &host.save(), &guest.save(), &mut out);
+    macro_rules! fields {
+        ($($field:ident)*) => {$(
+            let (a, b) = (format!("{:?}", host.$field), format!("{:?}", guest.$field));
+            if a != b {
+                let at = a.bytes().zip(b.bytes()).take_while(|(a, b)| a == b).count();
+                let cut = |text: &str| {
+                    let skip = text[..at.min(text.len())].chars().count().saturating_sub(60);
+                    text.chars().skip(skip).take(220).collect::<String>()
+                };
+                out.push(format!("{}: {} — {}", stringify!($field), cut(&a), cut(&b)));
+            }
+        )*};
+    }
+    fields!(
+        lift bests events purse critters said fireworks marks phantoms ninjas stars giant kitten
+        wilds flasks balls birds raid omens grates loot hero potions gift_news traits handled graves
+        plight paws denied taken key reply bag hand clock ear statue_look tended
+    );
+    macro_rules! bytes {
+        ($($field:ident)*) => {$(
+            let bytes = [host, guest].map(|world| {
+                let mut bytes = Vec::new();
+                world.$field.write(&mut bytes);
+                bytes
+            });
+            if bytes[0] != bytes[1] {
+                let at = bytes[0].iter().zip(&bytes[1]).take_while(|(a, b)| a == b).count();
+                out.push(format!("{}: байт {at} из {}", stringify!($field), bytes[0].len()));
+            }
+        )*};
+    }
+    bytes!(
+        catalog land cells eruption backs walls explored cable records blooms crew waters rainbow
+        cards chronicle voyage diary secret villagers neighbour favors citizens beams lights night
+        plants drops fair buildings team rest
+    );
+    let snapshots = [host.snapshot(), guest.snapshot()];
+    let at = snapshots[0].iter().zip(&snapshots[1]);
+    let at = at.take_while(|(a, b)| a == b).count();
+    let sizes = [snapshots[0].len(), snapshots[1].len()];
+    out.push(format!("снимок: байт {at} из {sizes:?}"));
+    out.join("\n")
+}
+
+/// Чего в мире быть не может, что бы котики ни делали.
+fn inspect(world: &mut GameWorld) {
+    let catalog = Catalog::new(world.land.biome);
+    let check = |stack: &Stack, place: &str| {
+        let most = u32::from(catalog.item(stack.item).stack);
+        let is_empty = stack.item == Item::NONE && stack.count == 0;
+        let is_sound = is_empty || stack.item != Item::NONE && (1..=most).contains(&stack.count);
+        assert!(is_sound, "{place}: {stack:?}");
+    };
+    for who in 0..world.players() {
+        as_cat(world, who, |world| {
+            let hero = &world.hero;
+            let numbers =
+                [hero.position, hero.velocity].map(|at| at.x().is_finite() && at.y().is_finite());
+            assert!(
+                numbers == [true; 2] && hero.hp.is_finite(),
+                "котик {who}: {hero:?}"
+            );
+            world
+                .bag
+                .slots
+                .iter()
+                .for_each(|stack| check(stack, "рюкзак"));
+            check(&world.hand, "под курсором");
+            assert!(
+                world.purse.fish.is_none_or(|fish| fish >= 0),
+                "рыбки {:?}",
+                world.purse.fish
+            );
+        });
+    }
+    for drop in &world.drops.list {
+        let at = drop.position;
+        assert!(at.x().is_finite() && at.y().is_finite(), "вещь {drop:?}");
+    }
+    let mut cells: Vec<_> = world
+        .buildings
+        .iter()
+        .map(|building| building.cell)
+        .collect();
+    for building in &world.buildings {
+        let slots = building.chest.iter().flat_map(|chest| &chest.slots);
+        slots.for_each(|stack| check(stack, "сундук"));
+    }
+    let count = cells.len();
+    cells.sort_unstable_by_key(|cell| (cell.x, cell.y));
+    cells.dedup();
+    assert_eq!(cells.len(), count, "две постройки в одной клетке");
+}
+
+/// Прогоны одного края. Упавший повторяют со сверкой на каждом шаге: последние дела тогда и есть причина.
+fn runs(land: Biome) {
+    let often = if is_replay() { 1 } else { 50 };
+    for seed in seeds(land as u32, Biome::ALL.len() as u32) {
+        Monkey::new(seed.into()).live(setting("MONKEY_STEPS", 700), often);
+    }
+}
+
+macro_rules! lands {
+    ($($name:ident $land:expr,)*) => {$(
+        #[test]
+        fn $name() {
+            runs($land);
+        }
+    )*};
+}
+
+lands! {
+    meadow Biome::Meadow,
+    snow Biome::Snow,
+    mushroom Biome::Mushroom,
+    city Biome::City,
+    mountains Biome::Mountains,
+    hell Biome::Hell,
+    forest Biome::Forest,
+    bones Biome::Bones,
+}

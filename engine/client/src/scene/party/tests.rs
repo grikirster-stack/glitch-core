@@ -1,4 +1,6 @@
 //! Два клиента на одном проводе: один открыл мир, другой пришёл в гости.
+mod monkey;
+
 use super::*;
 use crate::{
     pad::{Key, Round},
@@ -215,6 +217,28 @@ fn a_guest_uses_his_bag_and_everyone_keeps_the_same_world() {
     let saved = crate::worlds::open(&file, player).unwrap();
     // И его котик лежит в файле, хотя сам он ещё играет.
     assert!(saved.save().get("players").is_some());
+}
+
+#[test]
+fn a_stack_under_the_cursor_of_a_guest_is_not_lost() {
+    let mut duo = Duo::new("cursor");
+    duo.guest.scene().open_window(None);
+    let slot = Slot::Bag(0);
+    duo.guest.scene().ask(Command::Click {
+        slot,
+        second: false,
+    });
+    duo.live(20);
+    let held = duo.guest.scene().world.hand;
+    assert!(held.count > 1);
+    // Мура вышла, пока Пушок держал стопку: больше этот мир никто не запишет.
+    let me = duo.guest.scene().world.guest();
+    duo.host.app.leave();
+    let player = crate::worlds::player(&duo.host.app.profile, crate::Device::Keys);
+    let mut saved = crate::worlds::open(&duo.host.app.file, player).unwrap();
+    let seat = saved.join(me);
+    saved.pass_turn(seat);
+    assert_eq!(saved.bag.count_of(held.item), held.count);
 }
 
 #[test]
