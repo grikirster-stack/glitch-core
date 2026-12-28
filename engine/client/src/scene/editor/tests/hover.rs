@@ -119,3 +119,28 @@ fn a_second_finger_hides_the_preview_until_the_next_touch() {
     app.cancel_pointer(3);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_label_follows_the_brush_and_names_a_building_before_the_tile() {
+    let (mut app, dir) = sample("hover-name", Device::Keys);
+    let label = |app: &App| app.scene.as_ref().unwrap().cell_label();
+    assert_eq!(label(&app).as_deref(), Some("клетка 110, 10"));
+    let s = app.scene.as_mut().unwrap();
+    s.world.set_tile(AT.x, AT.y, Tile::STONE.0);
+    assert_eq!(label(&app).as_deref(), Some("клетка 110, 10: Камень"));
+    let s = app.scene.as_mut().unwrap();
+    s.world.set_tile(AT.x, AT.y, Tile::AIR.0);
+    s.world.build(Machine::Chest, AT).unwrap();
+    let chest = s.world.catalog.item_name(Machine::Chest.item().unwrap());
+    assert_eq!(s.cell_label().unwrap(), format!("клетка 110, 10: {chest}"));
+    let [x, y, ..] = s.map_area();
+    app.hover(x + 1, y + 1);
+    app.advance(17);
+    assert_eq!(label(&app), None);
+    app.pointer(0, x + 1, y + 1, true);
+    app.pointer(0, 320, 180, true);
+    app.advance(17);
+    assert_eq!(label(&app), None);
+    app.pointer(0, 320, 180, false);
+    std::fs::remove_dir_all(dir).unwrap();
+}

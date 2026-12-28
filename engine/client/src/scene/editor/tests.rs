@@ -9,6 +9,7 @@ mod autosave;
 mod cable;
 mod furniture;
 mod hover;
+mod minimap;
 mod paste;
 mod seed;
 mod switch_ui;

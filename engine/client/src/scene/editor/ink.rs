@@ -514,6 +514,33 @@ impl Scene {
         self.apply_brush(at, released);
     }
 
+    /// Одна точка для рамки кисти и подписи клетки под ней.
+    pub(super) fn editor_hover(&self) -> Option<Vec2> {
+        let e = self.editor.as_ref()?;
+        if self.has_window()
+            || e.panel.map_finger.is_some()
+            || e.panel.sampling
+            || e.fingers.len() > 1
+        {
+            return None;
+        }
+        let at = match self.device {
+            Device::Keys
+                if super::inside([0, 0, self.shape.size.0, self.shape.size.1], self.pointer)
+                    && !self.covered(self.pointer) =>
+            {
+                screen(self.pointer)
+            }
+            Device::Touch if e.stroke.is_some() => e.fingers.first()?.1,
+            Device::Touch if e.panel.tools.tool() == Tool::Hand => {
+                e.drag?.released_at(e.fingers.first()?.1)?
+            }
+            Device::Gamepad if !e.panel.open => e.camera.size() * 0.5,
+            _ => return None,
+        };
+        Some(at)
+    }
+
     pub(super) fn draw_brush_outline(&self, canvas: &mut Canvas) {
         let e = self.editor.as_ref().unwrap();
         let to = |cx: i32, cy: i32| {
@@ -528,27 +555,8 @@ impl Scene {
             let (right, bottom) = to(x + 1, y + 1);
             self.draw_start_flag(canvas, [left, top, right - left, bottom - top]);
         }
-        if self.has_window() || e.panel.sampling || e.fingers.len() > 1 {
+        let Some(at) = self.editor_hover() else {
             return;
-        }
-        let at = match self.device {
-            Device::Keys if !self.covered(self.pointer) => screen(self.pointer),
-            Device::Touch if e.stroke.is_some() => match e.fingers.first() {
-                Some(f) => f.1,
-                None => return,
-            },
-            Device::Touch if e.panel.tools.tool() == Tool::Hand => {
-                let Some(point) = e
-                    .fingers
-                    .first()
-                    .and_then(|f| e.drag.and_then(|drag| drag.released_at(f.1)))
-                else {
-                    return;
-                };
-                point
-            }
-            Device::Gamepad if !e.panel.open => e.camera.size() * 0.5,
-            _ => return,
         };
         let tools = &e.panel.tools;
         if tools.tool() == Tool::Seed {

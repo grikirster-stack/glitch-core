@@ -126,6 +126,10 @@ impl Scene {
         None
     }
 
+    pub(in crate::scene::editor) fn area_buttons(&self) -> Option<[Area; 4]> {
+        Some(self.area_strip()?.buttons)
+    }
+
     pub(in crate::scene::editor) fn area_summary(&self) -> String {
         let Some(strip) = self.area_strip() else {
             return String::new();
