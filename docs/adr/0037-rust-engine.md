@@ -178,7 +178,7 @@ Rust позволяет явно управлять размещением и в
 | Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
 | Дикий червь, приручение и ночные набеги | `entities/giant_worm`, `world/worm_raids`, `world/worm_pets` | 1 480 |
-| Странные котики, котята и козы | `entities/strange_folk`, `kitten`, `mountain_goats` | 1 630 |
+| Странные котики и горные козы | `entities/strange_folk`, `mountain_goats` | 1 232 |
 | Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |

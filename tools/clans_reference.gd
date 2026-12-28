@@ -1,7 +1,8 @@
 extends SceneTree
 ## Эталон рисунка котиков-мобов для ядра на Rust (ADR-037): NinjaCat._draw всех кланов — на бегу, в прыжке,
 ## в замахе, раненые и расколдованные, — их зрачки, звёздочки в полёте, облачко дыма и Большой Мур: гуляет,
-## спит, сердится, с трещинами в стенах вокруг и с сердечками. Сверяет engine/examples/verify_clans.rs.
+## спит, сердится, с трещинами в стенах вокруг и с сердечками. И котята с крыш: зовут, едут на спине и бегут домой.
+## Сверяет engine/examples/verify_clans.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/clans_reference.gd --quit-after 2
 
@@ -11,6 +12,7 @@ const CATS := 4000
 const STARS := 1500
 const PUFFS := 200
 const GIANTS := 1500
+const KITTENS := 600
 const SWAPS := {
 	"cat_mob": {
 		"World.add_world_node(p)": "pass",
@@ -27,6 +29,11 @@ const SWAPS := {
 		"Avatar.draw(self,": "cat.call(Pen.pen,",
 		"var state: int = St.WANDER": "var state: int = St.WANDER\nvar cat: Callable",
 		"-> GiantCat:\n\tvar g: GiantCat = GiantCat.new()": ":\n\tvar g = new()",
+	},
+	"kitten": {
+		"-> Kitten:\n\tvar k: Kitten = Kitten.new()": ":\n\tvar k = new()",
+		# Слово над малышом пишет шрифт, в ядре его нет, поэтому плашку под ним не снимаем.
+		"draw_rect(Rect2(wp.x - 2.0, wp.y - 7.0, ww + 4.0, 9.0), Color(0.13, 0.10, 0.13, 0.75))": "pass",
 	},
 	"shuriken": {
 		"-> Shuriken:\n\tvar s: Shuriken = Shuriken.new()": ":\n\tvar s = new()",
@@ -60,7 +67,7 @@ func _run() -> void:
 	var avatar: GDScript = Recorder.open("res://scripts/core/avatar.gd")
 	var shadow: GDScript = Recorder.open("res://scripts/core/ground_shadow.gd")
 	var scripts: Dictionary = Recorder.open_family(["res://scripts/entities/cat_mob.gd", "res://scripts/entities/ninja_cat.gd",
-			"res://scripts/entities/giant_cat.gd", "res://scripts/entities/shuriken.gd"], SWAPS)
+			"res://scripts/entities/giant_cat.gd", "res://scripts/entities/kitten.gd", "res://scripts/entities/shuriken.gd"], SWAPS)
 	world.blind = true
 	world.biome = "meadow"
 	world._generate_terrain(SEED)
@@ -100,8 +107,9 @@ func _run() -> void:
 	_draw_stars(canvas, scripts["shuriken"], biomes, style)
 	_draw_puffs(canvas, scripts["cat_mob"])
 	_draw_giants(canvas, scripts["giant_cat"], avatar, biomes)
+	_draw_kittens(canvas, scripts["kitten"])
 	var ok: bool = canvas.save(OUTPUT)
-	print("Ниндзя — %d рисунков, звёздочек %d, Большого Мура %d" % [CATS, STARS, GIANTS])
+	print("Ниндзя — %d рисунков, звёздочек %d, Большого Мура %d, котят %d" % [CATS, STARS, GIANTS, KITTENS])
 	quit(0 if ok else 1)
 
 
@@ -179,3 +187,21 @@ func _draw_giants(canvas, script: GDScript, avatar: GDScript, biomes: Array) -> 
 		giant._draw()
 		canvas.end_list()
 		giant.free()
+
+
+## Котята с крыш. Знак «!» и «мяу!» над ними тоже пишет шрифт.
+func _draw_kittens(canvas, script: GDScript) -> void:
+	canvas.out.put_u16(KITTENS)
+	for i in KITTENS:
+		var kitten: Node2D = script.create(Vector2.ZERO, [0, 1, 3, 4, 5][i % 5])
+		kitten.state = rng.randi_range(0, 3)
+		kitten.facing = [-1, 1][rng.randi_range(0, 1)]
+		kitten.breath = rng.randf_range(0.0, 200.0)
+		kitten._home_t = rng.randf_range(0.0, 2.4)
+		for value: int in [kitten.owner_i, kitten.state, int(kitten.facing > 0)]:
+			canvas.out.put_u8(value)
+		for value: float in [kitten.breath, kitten._home_t]:
+			canvas.out.put_double(value)
+		kitten._draw()
+		canvas.end_list()
+		kitten.free()

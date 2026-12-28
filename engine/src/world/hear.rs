@@ -279,6 +279,16 @@ impl GameWorld {
         self.echo(1);
     }
 
+    /// Звук из точки мира, который слышит только котик, чей ход: друзьям он слышен свой.
+    pub(super) fn overhear(&mut self, at: Vec2, sound: Sound, volume: f64, pitch: f64) {
+        self.ear.cues.push(Cue {
+            sound,
+            at: Some(at),
+            volume: volume as f32,
+            pitch: pitch.into(),
+        });
+    }
+
     /// Котик прошёл свой шаг.
     pub(super) fn hear_steps(&mut self, sprint: bool) {
         let before = self.ear.cues.len();

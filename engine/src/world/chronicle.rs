@@ -358,7 +358,7 @@ impl GameWorld {
     /// Карточка мира: как он зовётся, какой идёт день, его номер и что сегодня просит город.
     pub fn world_card(&self) -> Vec<(Tone, String)> {
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
-        let is_flat = !self.rest.text("world_pack", "").is_empty();
+        let is_flat = self.is_flat();
         let name = match self.title.as_str() {
             _ if is_flat => "Ровная площадка",
             "" => land(self.land.biome)[0],
@@ -374,7 +374,9 @@ impl GameWorld {
             let words = "Назови его другу — у него будет такой же мир.";
             card.push((Tone::Dim, format!("Номер мира: {}. {words}", self.home)));
         }
-        let kittens = game.int("kittens_saved", 0);
+        let kitten = self.kitten_card();
+        card.extend(kitten.map(|words| (Tone::Gold, words)));
+        let kittens = self.kittens_saved();
         if kittens > 0 {
             card.push((Tone::Works, format!("Котят спасено: {kittens}")));
         }

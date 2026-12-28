@@ -3,8 +3,8 @@
 //!
 //! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом. Хозяин
 //! домика принимает гостя в своей комнате, а за котиком-мышкой житель бегает по своей улице. С мячиком
-//! играют все, правила — в [`super::ball::chase`], чары — в [`super::spell`]. Котята на крышах и показ
-//! нарядов придут позже.
+//! играют все, правила — в [`super::ball::chase`], чары — в [`super::spell`], а за своего котёнка на крыше
+//! житель просит в [`super::kitten`]. Показ нарядов придёт позже.
 
 use super::{
     ball::chase::{Chaser, Neighbor},
@@ -256,6 +256,8 @@ pub struct Villager {
     answers: Option<i64>,
     /// Он дома, у него гость.
     receives: bool,
+    /// Когда в последний раз просил о помощи, по своему дыханию.
+    asked: f64,
     chase: Chase,
 }
 
@@ -308,6 +310,7 @@ impl Villager {
             mark_rest: 0.0,
             answers: None,
             receives: false,
+            asked: f64::NEG_INFINITY,
             chase: Chase {
                 runs: false,
                 met: false,
@@ -431,6 +434,15 @@ impl Villager {
     pub(super) fn say(&mut self, words: String) {
         self.body.speech = Some(Speech::new(words, SAY));
         self.answers = None;
+    }
+
+    /// Попросить о помощи того, кто рядом, но не перебивая себя и не чаще раза в `gap` секунд.
+    pub(super) fn ask(&mut self, words: &str, gap: f64) {
+        let is_silent = !self.receives && self.body.speech.is_none();
+        if is_silent && self.body.breath - self.asked >= gap {
+            self.asked = self.body.breath;
+            self.say(words.to_owned());
+        }
     }
 
     fn answer(&mut self, words: String, uid: i64) {
@@ -633,9 +645,10 @@ impl GameWorld {
     pub fn move_folk(&mut self) {
         for npc in 0..self.villagers.len() {
             let mut villagers = core::mem::take(&mut self.villagers);
-            self.step_villager(&mut villagers, npc);
+            let is_near = self.step_villager(&mut villagers, npc);
             if tick(&mut villagers[npc].mark_rest, MARK_PERIOD) {
                 self.each_cat(|world| world.marks[npc] = world.mark(npc));
+                self.mind_kitten(npc, &mut villagers[npc], is_near);
             }
             self.villagers = villagers;
             self.tend_spell(Cat::Villager(npc));
@@ -648,10 +661,13 @@ impl GameWorld {
         }
     }
 
-    fn step_villager(&mut self, villagers: &mut [Villager], npc: usize) {
+    /// Ход жителя. Ответ — был ли рядом котик, пока тот стоял.
+    fn step_villager(&mut self, villagers: &mut [Villager], npc: usize) -> bool {
         let guest = self.guest_at(npc).map(|(at, room)| (at, room.host_place()));
         let villager = &mut villagers[npc];
         villager.settle_in(self, guest.map(|(_, place)| place));
+        let at = villager.body.at;
+        let is_near = self.cat_beside(at).distance_to(at) < NOTICE;
         // Гость и мышка важнее мячика, а мячик — котика, который просто рядом.
         let is_with_mouse = guest.is_none() && villager.play_mouse(self, npc);
         if is_with_mouse || guest.is_some() {
@@ -660,6 +676,7 @@ impl GameWorld {
         if !is_with_mouse && (guest.is_some() || !self.play_ball(villagers, npc)) {
             villagers[npc].look_around(self, guest.map(|(at, _)| at));
         }
+        is_near
     }
 
     fn step_citizen(&mut self, citizens: &mut [Citizen], number: usize) {

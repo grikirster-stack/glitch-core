@@ -23,6 +23,15 @@ pub struct Ledge {
     pub snowy: bool,
 }
 
+impl Ledge {
+    /// Ровная полка, а не скат.
+    pub(crate) fn is_flat(&self) -> bool {
+        let start = self.line[0].y();
+        let mut line = self.line.iter();
+        line.all(|point| (point.y() - start).abs() <= 0.01)
+    }
+}
+
 /// Уступы одного дома, поставленного в мир.
 #[derive(State)]
 pub struct Ledges {

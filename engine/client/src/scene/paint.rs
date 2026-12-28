@@ -620,8 +620,10 @@ impl Scene {
             }
             done(&sketch, Material::Lit);
         }
+        self.draw_kitten(&mut sketch, frame, true);
         self.draw_friends(&mut sketch, frame);
         let pose = self.draw_hero(&mut sketch);
+        self.draw_kitten(&mut sketch, frame, false);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
             let at = shade.position;
@@ -720,6 +722,7 @@ impl Scene {
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
+        self.draw_kitten_words(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         let mut flashes = std::mem::take(&mut self.flashes);

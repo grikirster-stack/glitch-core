@@ -9,7 +9,7 @@ use crate::{
     drops::Drop,
     math::{atan2, ceil, Vec2},
     terrain::{HEIGHT, WIDTH},
-    world::{folk::Walker, giant},
+    world::{folk::Walker, giant, kitten},
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -180,7 +180,7 @@ impl GameWorld {
             }
     }
 
-    /// Кто сейчас под каплей: жители, Большой Мур, ниндзя, коровки, вещи, мячики и тени.
+    /// Кто сейчас под каплей: жители, Большой Мур, котёнок, ниндзя, коровки, вещи, мячики и тени.
     pub(super) fn targets_near(&self, at: Vec2) -> Vec<Target> {
         let window = Rect::new(-80.0, -62.0, 160.0, 210.0).moved(at);
         let cows = self.plants.iter().enumerate();
@@ -191,6 +191,7 @@ impl GameWorld {
             .map(Target::Villager)
             .chain((0..self.citizens.len()).map(Target::Citizen))
             .chain(self.giant.iter().map(|_| Target::Giant))
+            .chain(self.kitten.iter().map(|_| Target::Kitten))
             .chain(self.ninjas.iter().map(|ninja| Target::Ninja(ninja.number)))
             .chain(cows.map(|(i, _)| Target::Cow(i)))
             .chain(things.map(|thing| Target::Thing(thing.number())))
@@ -232,6 +233,14 @@ impl GameWorld {
                 Spot {
                     side: giant.facing.into(),
                     ..Spot::around(giant.body.position, wide, tall)
+                }
+            }
+            Target::Kitten => {
+                let kitten = self.kitten.as_ref()?;
+                let Vec2 { x: wide, y: tall } = kitten::SIZE;
+                Spot {
+                    side: kitten.facing.into(),
+                    ..Spot::around(kitten.body.position, wide, tall)
                 }
             }
             Target::Ninja(number) => {

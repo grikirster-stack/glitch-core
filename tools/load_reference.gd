@@ -80,6 +80,7 @@ func _prepare() -> void:
 	_game.mobs_in_scenario = true
 	_game.birds_in_scenario = true
 	_game.gifts_in_scenario = true
+	_game.kittens_in_scenario = true
 	var volcano: GDScript = load("res://scripts/world/volcano.gd")
 	volcano.in_scenario = true
 	_tame_shades()
@@ -220,8 +221,8 @@ func _share_dice() -> void:
 			m._rng.seed = _bits(m._next_t).to_int()
 
 
-## Большой Мур, ниндзя и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли
-## отряд и прилетит ли стая, а место для дома Мура ищет один раз.
+## Большой Мур, котёнок, ниндзя и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь,
+## придёт ли отряд и прилетит ли стая, а место для дома Мура ищет один раз.
 func _forget_ninjas() -> void:
 	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken") + get_nodes_in_group("bird"):
 		node.free()
@@ -230,6 +231,7 @@ func _forget_ninjas() -> void:
 	_game._bird_night = -1
 	_game._giant = null
 	_game._giant_seed = -1
+	_game._kitten = null
 	load("res://scripts/entities/cat_mob.gd")._next_id = 1
 	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
 	load("res://scripts/entities/shuriken.gd")._pick_told = {}
@@ -1262,6 +1264,7 @@ func _frame() -> void:
 		if _game.ninjas_tonight():
 			_game._ninja_came = _game.day_number
 			_game.spawn_ninja_squad()
+	_game._tick_kitten()
 	if _world.volcano != null:
 		var ui: Node = root.get_node("UI")
 		ui.player = _hero

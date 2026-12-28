@@ -169,7 +169,7 @@ impl GameWorld {
         if !roofs || ground.is_some_and(is_level) {
             return ground;
         }
-        let ledge = ledges::nearest(&self.ledges, x, feet, LEVEL);
+        let ledge = ledges::nearest(&self.ledges, (x, SIZE.x()), feet, LEVEL);
         let ledge = ledge.map(|ledge| Vec2::new(x, ledge - half - 0.01));
         let ledge = ledge.filter(|&at| !self.space().blocked(Walker::Thing, at, SIZE));
         ledge.or(ground)

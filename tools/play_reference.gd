@@ -490,9 +490,13 @@ func _move_hero() -> void:
 func _haunt(stars: Array, flasks: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
+	var ui: Node = root.get_node("UI")
 	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("bird") + get_nodes_in_group("cat_mob") + stars \
 			+ get_nodes_in_group("rainbow_cat") + flasks:
+		# Котёнок мяукает герою экрана, а экрана здесь нет.
+		ui.player = _hero if foe.is_in_group("kitten") else null
 		foe._physics_process(FRAME)
+	ui.player = null
 	if _splashing:
 		get_first_node_in_group("bird_splash_fx")._physics_process(FRAME)
 	for m: Node2D in _world.machines.values():

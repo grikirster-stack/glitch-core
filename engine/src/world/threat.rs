@@ -258,8 +258,8 @@ fn apart(pack: &mut [Phantom], i: usize) -> (&mut Phantom, Others<'_>) {
 }
 
 impl GameWorld {
-    /// Ход теней, Большого Мура, ниндзя и всего, что летело до этого шага: в кадре Godot это физика, она
-    /// идёт сразу после котика и вещей. Капли и кляксы идут за склянками, красные маяки стреляют
+    /// Ход теней, Большого Мура, котёнка, ниндзя и всего, что летело до этого шага: в кадре Godot это
+    /// физика, она идёт сразу после котика и вещей. Капли и кляксы идут за склянками, красные маяки стреляют
     /// последними.
     pub(super) fn move_foes(&mut self, flying: Flying, editing: bool) {
         self.threat.steps += 1;
@@ -274,6 +274,7 @@ impl GameWorld {
         self.phantoms = pack;
         self.move_birds();
         self.offstage(editing, Self::move_giant);
+        self.move_kitten();
         self.move_ninjas();
         self.move_stars(flying.stars);
         self.move_cat();
@@ -288,12 +289,13 @@ impl GameWorld {
         self.forget_gone();
     }
 
-    /// Где стоят тени, ниндзя и Большой Мур: для плиток и дверей они такие же живые, как котик.
+    /// Где стоят тени, ниндзя, Большой Мур и котёнок: для плиток и дверей они такие же живые, как котик.
     pub(super) fn foes(&self) -> impl Iterator<Item = Vec2> + '_ {
         let shades = self.phantoms.iter().map(|shade| shade.position);
         let ninjas = self.ninjas.iter().map(|ninja| ninja.position);
         let giant = self.giant.iter().map(|giant| giant.body.position);
-        shades.chain(ninjas).chain(giant)
+        let kitten = self.kitten.iter().map(|kitten| kitten.body.position);
+        shades.chain(ninjas).chain(giant).chain(kitten)
     }
 
     /// Рассказать теням, каких построек больше нет.
