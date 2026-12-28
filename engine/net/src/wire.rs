@@ -18,6 +18,7 @@ pub struct Udp(UdpSocket);
 impl Udp {
     /// Для хозяина мира: первый свободный из портов, по которым ищут игру.
     pub fn at_home() -> io::Result<Self> {
+        Self::allow()?;
         let mut last = ErrorKind::AddrInUse.into();
         for port in PORT..PORT + PORTS {
             match Self::bind(Ipv4Addr::UNSPECIFIED, port) {
@@ -30,7 +31,16 @@ impl Udp {
 
     /// Для гостя подойдёт любой.
     pub fn anywhere() -> io::Result<Self> {
+        Self::allow()?;
         Self::bind(Ipv4Addr::UNSPECIFIED, 0)
+    }
+
+    /// С `MUR_NO_NET` сети нет вовсе: проверки, которые жмут всё подряд, чужих портов не трогают.
+    fn allow() -> io::Result<()> {
+        match std::env::var_os("MUR_NO_NET") {
+            Some(_) => Err(ErrorKind::Unsupported.into()),
+            None => Ok(()),
+        }
     }
 
     /// На `127.0.0.1` слышно только это устройство, зато и брандмауэр не вмешивается.
