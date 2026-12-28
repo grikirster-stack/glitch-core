@@ -8,6 +8,7 @@ mod gamepad;
 mod keys;
 mod meter;
 mod pad;
+mod problem;
 mod reload;
 mod render;
 mod scene;
@@ -33,6 +34,7 @@ use mur_glitch_core::scheme::Scheme;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission};
 use mur_glitch_net::{Door, Udp, Visit};
+pub use problem::watch_crashes;
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
@@ -208,6 +210,10 @@ pub struct App {
     /// Просит вставить скопированное и отправить другу эти слова.
     pasting: bool,
     letter: Option<String>,
+    /// В письме — отчёт о проблеме: ответ буфера обмена о нём, а не о коде для друга.
+    reporting: bool,
+    /// Что записало прошлое падение игры, пока о нём не рассказали.
+    crash: Option<String>,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -304,6 +310,8 @@ impl App {
             quitting: false,
             pasting: false,
             letter: None,
+            reporting: false,
+            crash: problem::last_crash(dir),
             refusal: None,
             gallery: None,
             slot,
@@ -455,8 +463,51 @@ impl App {
 
     /// Легли ли эти слова в буфер обмена.
     pub fn shared(&mut self, done: bool) {
+        if std::mem::take(&mut self.reporting) {
+            if done && self.crash.take().is_some() {
+                problem::crash_told(self.data_folder());
+            }
+            return self.reported(done);
+        }
         if let Some(scene) = &mut self.scene {
             scene.shared(done);
+        }
+    }
+
+    /// Папка игры: миры, профиль и запись о падении.
+    fn data_folder(&self) -> &Path {
+        self.worlds.parent().unwrap_or(&self.worlds)
+    }
+
+    /// Отчёт о проблеме: сборка, на чём играют, что в мире и прошлое падение. Без ника и названия мира: его
+    /// копируют, а кому отправить, игрок решает сам.
+    fn ask_report(&mut self) {
+        let (wide, tall) = self.frame.size;
+        let head = [format!(
+            "{} · кадр {wide}×{tall} · {:?} · язык {}",
+            std::env::consts::OS,
+            self.device,
+            self.profile.language
+        )];
+        let world = self
+            .scene
+            .as_ref()
+            .map(|scene| scene.problem_lines())
+            .unwrap_or_default();
+        self.letter = Some(problem::report(&head, &world, self.crash.as_deref()));
+        self.reporting = true;
+    }
+
+    /// Прошлое падение игры ждёт, чтобы о нём рассказали.
+    pub(crate) fn has_crash(&self) -> bool {
+        self.crash.is_some()
+    }
+
+    /// Лёг ли отчёт в буфер обмена: сказать об этом там, откуда его просили.
+    fn reported(&mut self, done: bool) {
+        match &mut self.scene {
+            Some(scene) => scene.reported(done),
+            None => self.menu_reported(done),
         }
     }
 
@@ -1341,6 +1392,7 @@ impl App {
                 }
             }
             Some(Wish::Share(letter)) => self.letter = Some(letter),
+            Some(Wish::Report) => self.ask_report(),
             Some(Wish::Paste) => self.pasting = true,
             Some(Wish::Part) => {
                 if let Some(scene) = &mut self.scene {

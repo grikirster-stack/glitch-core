@@ -478,7 +478,9 @@ pub fn run(
 ) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let mut app = App::game(&PathBuf::from(root).join("MurGlitchEpisode"))?.with_device(device);
+    let folder = PathBuf::from(root).join("MurGlitchEpisode");
+    mur_episode::watch_crashes(&folder);
+    let mut app = App::game(&folder)?.with_device(device);
     app.set_zone(zone());
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));

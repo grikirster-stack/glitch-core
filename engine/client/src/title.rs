@@ -92,10 +92,15 @@ pub(super) enum Pick {
     Part(usize),
     Sew,
     Language,
+    /// «Нашёл ошибку?»: отчёт о проблеме в буфер обмена.
+    Report,
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 19] = [
+/// После падения игры главное меню зовёт рассказать о нём.
+const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
+
+const ITEMS: [(Pick, Rect); 20] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -115,6 +120,7 @@ const ITEMS: [(Pick, Rect); 19] = [
     (Part(3), (123, 302, 181, 26)),
     (Sew, (116, 113, 62, 30)),
     (Language, (8, 6, 184, 38)),
+    (Report, (8, 330, 108, 26)),
 ];
 
 impl Pick {
@@ -311,6 +317,31 @@ fn the_hovered_tab_is_distinct_from_the_selected_one() {
     assert_ne!(pointing[5], chosen[5]);
 }
 
+/// Падение игры записано: меню зовёт рассказать о нём, отчёт его называет, а второй раз не зовёт.
+#[test]
+fn a_crash_is_offered_to_report_once() {
+    let dir = std::env::temp_dir().join(format!("mur-title-crash-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let crash = "panicked at src/scene.rs:1:1:\nне вышло";
+    std::fs::write(dir.join(crate::problem::CRASH), crash).unwrap();
+    let mut app = App::game(&dir).unwrap().at_menu();
+    assert_eq!(app.menu.as_ref().unwrap().warning, Some(CRASHED));
+    app.menu_pick(Report, 1);
+    let report = app.asks_share().expect("отчёт ждёт буфера обмена");
+    assert!(report.starts_with("Мур-Глитч на Rust · "), "{report}");
+    assert!(
+        report.contains(crash) && report.contains("кадр 640×360"),
+        "{report}"
+    );
+    app.shared(true);
+    let copied = Some("Скопировано — вставьте в письмо или чат");
+    assert_eq!(app.menu.as_ref().unwrap().warning, copied);
+    let again = App::game(&dir).unwrap().at_menu();
+    assert_eq!(again.menu.as_ref().unwrap().warning, None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn the_atelier_and_workshop_share_idle_hover_and_pressed_colors() {
     let dir = std::env::temp_dir().join(format!("mur-title-palette-{}", std::process::id()));
@@ -395,7 +426,7 @@ impl App {
             steered: false,
             biome: Biome::Meadow,
             elapsed: 0,
-            warning: None,
+            warning: self.has_crash().then_some(CRASHED),
             editor: None,
             lobby: None,
             atelier: None,
@@ -407,6 +438,17 @@ impl App {
                 .unwrap_or(0),
         });
         self
+    }
+
+    /// Лёг ли отчёт о проблеме в буфер обмена: строка под «Играть» скажет.
+    pub(super) fn menu_reported(&mut self, done: bool) {
+        if let Some(menu) = &mut self.menu {
+            menu.warning = Some(if done {
+                "Скопировано — вставьте в письмо или чат"
+            } else {
+                "Не скопировалось. Нажми ещё раз"
+            });
+        }
     }
 
     pub(super) fn in_menu(&self) -> bool {
@@ -728,6 +770,10 @@ impl App {
                 menu.focus = Language;
             }
             Quit => self.quitting = true,
+            Report => {
+                menu.focus = Report;
+                self.ask_report();
+            }
             Name => {
                 menu.editor = Some(name::Editor::new(
                     self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
@@ -928,6 +974,13 @@ impl App {
                 Random => action(c, rect, "Случайно", selected),
                 Reset => action(c, rect, "Сбросить", selected),
                 Sew => action(c, rect, "Ателье", selected),
+                // После падения кнопка золотая: о нём ещё не рассказали.
+                Report if self.has_crash() => {
+                    panel(c, rect, GOLD, shade(selected, held.is_some()));
+                    let words = lang.text("Нашёл ошибку?");
+                    centered(c, x + w / 2, y + (h - 7) / 2, 1, words, GOLD);
+                }
+                Report => action(c, rect, "Нашёл ошибку?", selected),
                 Language => {
                     control(c, rect, selected);
                     let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());

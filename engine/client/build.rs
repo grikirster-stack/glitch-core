@@ -1,5 +1,6 @@
 fn main() {
     lexicon();
+    version();
     // cdylib нужен для JNI на Android. В Windows программа использует rlib.
     // Без явных экспортов MinGW пытается экспортировать все символы Rust
     // и в отладочной сборке выходит за пределы таблицы имён DLL.
@@ -8,6 +9,26 @@ fn main() {
     {
         println!("cargo:rustc-cdylib-link-arg=-Wl,--exclude-all-symbols");
     }
+}
+
+/// Какая это сборка: её называет отчёт «Сообщить о проблеме». В CI коммит берём из `GITHUB_SHA`,
+/// а выпуск может назвать себя в `MUR_VERSION`. Дома — коммит, который покажет git, если он есть.
+fn version() {
+    println!("cargo:rerun-if-env-changed=MUR_VERSION");
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    let commit = std::env::var("GITHUB_SHA").ok().or_else(|| {
+        let out = std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    });
+    let commit: String = commit.unwrap_or_default().chars().take(9).collect();
+    let release = std::env::var("MUR_VERSION").unwrap_or_default();
+    println!("cargo:rustc-env=MUR_COMMIT={commit}");
+    println!("cargo:rustc-env=MUR_RELEASE={release}");
 }
 
 /// Для экрана берём только обычные строки gettext. Контексты и формы числа не подменяют
