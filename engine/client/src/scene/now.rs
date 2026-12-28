@@ -467,11 +467,14 @@ fn settle(
 #[cfg(test)]
 pub(super) mod tests {
     use super::{
-        super::tests::{live, terrace},
+        super::{
+            letters,
+            tests::{live, terrace},
+        },
         *,
     };
     use crate::{screen::Screen, Action};
-    use mur_glitch_core::{craft::Line, inventory::Stack, terrain::Biome};
+    use mur_glitch_core::{body::center, craft::Line, inventory::Stack, terrain::Biome};
 
     fn task(at: Option<Vec2>) -> Card {
         Card {
@@ -641,7 +644,7 @@ pub(super) mod tests {
 
     #[test]
     fn statue_card_leads_from_the_recipe_to_the_placed_pedestal() {
-        use mur_glitch_core::{body::center, world::Purse, worldgen::Cell};
+        use mur_glitch_core::{world::Purse, worldgen::Cell};
 
         let press = |scene: &mut Scene| {
             let [x, y, w, h] = scene.card_area().unwrap();
@@ -714,6 +717,43 @@ pub(super) mod tests {
             live(&mut scene, 1.);
             assert!(scene.seen_at(at).is_some());
             assert!(scene.card_way().is_none());
+        }
+    }
+
+    #[test]
+    fn a_letter_card_and_its_arrow_carry_an_envelope() {
+        // Печать на конверте — девять точек.
+        const SEAL: u32 = 0xffe0483e;
+        for mut scene in screens() {
+            let cell = letters::tests::terminal(&mut scene, 60);
+            let world = &mut scene.world;
+            world.land.biome = Biome::Snow;
+            world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+            world.clock.time = 0.3;
+            live(&mut scene, 0.3);
+            assert!(!scene.now.card.as_ref().is_some_and(|card| card.letter));
+            scene.world.clock.seconds += 61.;
+            live(&mut scene, 0.3);
+            let card = scene.now.card.as_ref().unwrap();
+            assert!(card.letter && card.icon == Item::NONE);
+            assert_eq!(card.text, "Прочитай терминал");
+            assert_eq!(caption(card), "0/3 · Письмо из Снега");
+
+            let dots = scene.shot();
+            let wide = scene.shape.size.0;
+            let seals = |[x, y, across, down]: Area| {
+                let rows = (y..y + down).flat_map(|v| (x..x + across).map(move |u| (u, v)));
+                let seal = |&(u, v): &(i32, i32)| dots[(v * wide + u) as usize] == SEAL;
+                rows.filter(seal).count()
+            };
+            let [x, y, ..] = scene.card_area().unwrap();
+            assert_eq!(seals([x + 5, y + 5, SIZE, SIZE]), 9, "{:?}", scene.shape);
+            let arrow = scene.card_way().expect("терминал за краем кадра");
+            assert_eq!(seals(arrow), 9, "{:?}", scene.shape);
+
+            // Нажали на карточку — камера у терминала.
+            assert!(scene.press_card((x + 9, y + 9)));
+            assert_eq!(scene.focus(), center((cell.x, cell.y)));
         }
     }
 
