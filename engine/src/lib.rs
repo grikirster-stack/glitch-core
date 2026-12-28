@@ -46,6 +46,9 @@ pub mod chat;
 pub mod state;
 pub mod world;
 
+// Мир дня и его задания.
+pub mod daily;
+
 // Картинка.
 pub mod art;
 pub mod ball;

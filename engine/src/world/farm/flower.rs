@@ -1,6 +1,9 @@
 //! Росток света и фонарик-цветок (docs/light-flower.md): scripts/machines/light_bud.gd,
 //! flower_lamp.gd и гербарий из scripts/core/herbarium.gd.
 
+mod harvest;
+pub use harvest::PickedFlower;
+
 use super::super::{power::tick, Building, GameWorld, Reply, Work, STEP};
 use crate::{
     body::cell_of,
@@ -256,11 +259,17 @@ impl GameWorld {
         let known = herbarium(&self.bag);
         self.hand_over_at(Stack::new(item, LIGHT_BUD_PETALS as u32), at);
         let found = Some(herbarium(&self.bag)).filter(|&now| now > known);
+        let knew_rocket = self.bag.seen.contains(Item::FIREWORK);
         if found == Some(RAINBOW.into()) {
             self.hand_over_at(Stack::new(Item::FIREWORK, FIREWORKS), at);
         }
         self.hear_at(cell, Sound::Pickup, -8.0, 1.2);
-        Reply::Plucked(item, found)
+        Reply::Plucked(PickedFlower {
+            item,
+            found,
+            have: self.bag.count_of(item),
+            first_rocket: !knew_rocket && self.bag.seen.contains(Item::FIREWORK),
+        })
     }
 
     /// Вложить в фонарик лепесток из лапы. Прежний вернётся в рюкзак.

@@ -342,6 +342,33 @@ fn a_full_herbarium_pays_once_and_the_fireworks_fall_beside_the_bud() {
 }
 
 #[test]
+fn the_eighth_flower_introduces_the_first_rocket_before_the_gift() {
+    use mur_glitch_core::world::{petal, Work, RAINBOW};
+    let (mut app, dir) = workshop("garden-rocket", Device::Touch);
+    let i = place(&mut app, Machine::LightBud, 121);
+    let w = &mut app.scene.as_mut().unwrap().world;
+    let Work::Bud(bud) = &mut w.buildings[i].work else {
+        panic!()
+    };
+    bud.bloom = RAINBOW;
+    bud.grow = 1.;
+    for color in 1..RAINBOW {
+        w.bag.seen.insert(petal(color));
+    }
+    w.bag.slots.fill(Stack::EMPTY);
+    tap(&mut app, "hand");
+    click(&mut app);
+    let s = scene(&app);
+    let mut lines = s.notes.notes().iter().map(|n| n.original());
+    assert!(lines.any(|l| l.starts_with("Радужный лепесток")));
+    assert!(lines.any(|l| l.starts_with("Сорвано:")));
+    assert!(lines.any(|l| l.starts_with("Фейерверк!") && l.contains("Кнопка")));
+    assert!(lines.any(|l| l.starts_with("Гербарий света собран")));
+    assert_eq!(s.world.bag.count_of(Item::FIREWORK), 7);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn touching_a_flower_lamp_in_the_workshop_never_spends_the_selected_petal() {
     use mur_glitch_core::world::Work;
     let (mut app, dir) = workshop("lamp-hand", Device::Touch);

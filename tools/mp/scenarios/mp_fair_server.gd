@@ -387,8 +387,8 @@ func run_client(i: int) -> void:
 		ok("Аня вызвала Бориса и ждёт ответа", await _seen("phase", Fair.Phase.SENT))
 	await barrier("invited")
 	if i == 1:
-		ok("Борису пришёл вызов — в таблице и строкой", await _seen("phase", Fair.Phase.OFFER) and await wait_until(func() -> bool:
-			return notes_with("вызывают") >= 1, 6.0))
+		ok("Борису пришёл вызов — в таблице и строкой, и в ней сказано, кто зовёт", await _seen("phase", Fair.Phase.OFFER)
+				and await wait_until(func() -> bool: return notes_with("Аня вызывает тебя на вражду!") == 1, 6.0), str(notes))
 		InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.ACCEPT, "target": rival})
 	ok("вызов принят: оба видят пару", await _seen("phase", Fair.Phase.READY))
 	await barrier("accepted")
@@ -436,7 +436,7 @@ func run_client(i: int) -> void:
 		ok("Аня отклонила вызов", await _seen("phase", Fair.Phase.FREE))
 	else:
 		ok("Борису сосед не звонил", Game.fair.view(player).get("phase") == Fair.Phase.FREE
-				and notes_with("вызывает тебя на вражду") == 0)
+				and notes_with("Снежок вызывает тебя на вражду") == 0)
 	await barrier("bot_declined")
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 1})
 	ok("клиент разрешил налёты у себя: включатся с рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))

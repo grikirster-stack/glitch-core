@@ -15766,6 +15766,11 @@ msgstr "%d h"
 msgid "%s за это время — %s."
 msgstr "%s while you were away — %s."
 
+#. {title} — «Кто стучит?», {tale} — одно-два предложения о том, что уже случилось
+#: scripts/net/net_away.gd
+msgid "{title} {tale} Всё записано в журнале (J)."
+msgstr "{title} {tale} It's all in your journal (J)."
+
 #: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Fish in the fish banks: was %d, now %d."
@@ -15785,6 +15790,10 @@ msgstr "Your hero and backpack are safe. Build something new and it will be your
 #: scripts/world/chronicle.gd
 msgid "За озером выросла роща «%s»"
 msgstr "A grove grew across the lake: “%s”"
+
+#: scripts/net/net_away.gd
+msgid "За озером растёт роща «%s»."
+msgstr "Across the lake grows a grove called “%s”."
 
 #: scripts/net/net_away.gd
 msgid "Заходили: %s."
@@ -15827,6 +15836,11 @@ msgstr "New buildings"
 msgid "Новых имён за озером: %d"
 msgstr "New names across the lake: %d"
 
+#. новичку в сетевой игре: сколько писем из семи друзья уже собрали по кусочкам
+#: scripts/net/net_away.gd
+msgid "Писем Первой семёрки сложено: %d из %d."
+msgstr "Letters of the First Seven put together: %d of %d."
+
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
@@ -15855,6 +15869,10 @@ msgstr "Letters put together: %d"
 #: scripts/world/chronicle.gd
 msgid "Сложено: %s"
 msgstr "Put together: %s"
+
+#: scripts/net/net_away.gd
+msgid "Снизу стучали, и твои друзья ответили."
+msgstr "Someone knocked from below, and your friends answered."
 
 #: scripts/net/net_away.gd
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
@@ -28309,10 +28327,6 @@ msgstr "Your farm earns on its own and has joined the fair! Neighbors and points
 #: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Your farm earns on its own! Compete with your neighbors (J → “Farm” → “Join the fair”)."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "You have a challenge at the fair! Reply in your farm journal before dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."

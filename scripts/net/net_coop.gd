@@ -48,7 +48,8 @@ var watching: Player = null
 var away_rows: Array = []
 var _away_t: float = 0.0
 ## Хост: кому и через сколько секунд сказать, что наработало его хозяйство ({герой: [секунд,
-## отметка ухода]}). Не сразу: мир вошедшего ещё собирается, а спавший — доходит по часам.
+## отметка ухода]}), а новичку — что тут уже было в истории ([секунд, null]). Не сразу: мир вошедшего ещё
+## собирается, а спавший — доходит по часам.
 var _away_due: Dictionary = {}
 ## Столько секунд после входа хост ждёт с карточкой; столько клиент пробует её показать.
 const AWAY_DELAY: float = 1.5
@@ -146,6 +147,8 @@ func _on_joined(p) -> void:
 		var was: Dictionary = NetAway.clean(entry.get("away"))
 		if not was.is_empty() or NetLapse.freed.has(p.net_uid):
 			_away_due[p] = [AWAY_DELAY, was]
+	elif NetAway.tale_so_far() != "":
+		_away_due[p] = [AWAY_DELAY, null]
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
 	Game.fair.reconnect(p)
 	if not Links.greet(p):
@@ -196,7 +199,7 @@ const CAME_COLOR: Color = Color(0.8, 0.8, 0.85)
 ## Хост: остальным — кто вошёл. Самому вошедшему незачем, а о тех, кто уже здесь, скажут подписи над ними.
 func _say_came(p: Player) -> void:
 	# TRANSLATORS: в игру по сети вошёл друг; его ник
-	_tell_others(p, Tr.pack("%s входит в игру.", [_name_word(p)]))
+	tell_others(p, Tr.pack("%s входит в игру.", [_name_word(p)]), CAME_COLOR)
 
 
 ## Хост: остальным — кто вышел. Рейс в соседний мир или в другой край — это не выход: друг в пути.
@@ -204,25 +207,26 @@ func _say_left(p: Player) -> void:
 	var to: String = Game.voyage.flown_to(p.peer_id) if Game.voyage != null else ""
 	if to == "":
 		# «Из игры», а не «из Мурграда»: Мурград — деревня котиков, а миров у нас несколько.
-		_tell_others(p, Tr.pack("%s выходит из игры.", [_name_word(p)]))
+		tell_others(p, Tr.pack("%s выходит из игры.", [_name_word(p)]), CAME_COLOR)
 	elif Voyage.is_link(to):
 		# TRANSLATORS: друг улетел на котолёте в мир соседа: ник и название мира
-		_tell_others(p, Tr.pack("%s летит в мир «%s».", [_name_word(p), Game.voyage.dest_word(to)]))
+		tell_others(p, Tr.pack("%s летит в мир «%s».", [_name_word(p), Game.voyage.dest_word(to)]), CAME_COLOR)
 	else:
 		# TRANSLATORS: друг улетел на котолёте в другой край планеты: ник и название края («Снег»)
-		_tell_others(p, Tr.pack("%s летит в «%s».", [_name_word(p), Game.voyage.dest_word(to)]))
+		tell_others(p, Tr.pack("%s летит в «%s».", [_name_word(p), Game.voyage.dest_word(to)]), CAME_COLOR)
 
 
 func _name_word(p: Player) -> String:
 	return p.nick if p.nick != "" else Tr.word("Котик")
 
 
-## Строка у себя и у всех клиентов, кроме самого p: он только входит или уже ушёл.
-func _tell_others(p: Player, text: String) -> void:
-	Game.notify(text, CAME_COLOR)
+## Хост: строка о p всем остальным. Ему самому она лишняя: он только входит, уже ушёл или сам это сделал.
+static func tell_others(p: Player, text: String, color: Color) -> void:
+	if p != Game.player:
+		Game.notify(text, color)
 	for id in Net.peers:
 		if int(id) != Net.my_id() and int(id) != p.peer_id:
-			Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(Vector2.ZERO, text, CAME_COLOR), int(id))
+			Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(Vector2.ZERO, text, color), int(id))
 
 
 ## Вселенная (#779): герой p улетел в биом far — или игрок зашёл сюда напрямую, пока его герой
@@ -549,6 +553,9 @@ func _away_tell(delta: float) -> void:
 		if float(rec[0]) > 0.0:
 			continue
 		_away_due.erase(p)
+		if rec[1] == null:
+			p.tell(NetAway.tale_so_far(), Knock.COLOR)
+			continue
 		var rows: Array = NetAway.rows(p, rec[1])
 		if rows.is_empty():
 			continue

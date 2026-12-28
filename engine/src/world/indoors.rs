@@ -11,6 +11,7 @@ use crate::{
     cabin::Dials,
     canvas::Rect,
     catalog::Machine as Kind,
+    daily::Goal,
     math::Vec2,
     rng::Rng,
     room::{Fixture, Room, Thing},
@@ -292,6 +293,12 @@ impl GameWorld {
     /// Тронуть вещь. Что из этого вышло, говорит сама игра, а окна открывает клиент.
     fn handle(&mut self, thing: Thing) {
         let secrets = self.purse.paid.len();
+        match thing.kind {
+            // Тайник, из которого рыбки уже забрали, тоже в счёт: заглянул — нашёл.
+            Fixture::Secret => self.note_task(Goal::Secret),
+            Fixture::Telescope => self.note_task(Goal::Scope),
+            _ => {}
+        }
         let words = match thing.kind {
             Fixture::Seat => "Ремни пристёгнуты! Все на борту — жми красную кнопку!".into(),
             Fixture::Gauge => self.gauge_words(),

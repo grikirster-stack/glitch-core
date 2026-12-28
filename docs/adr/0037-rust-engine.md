@@ -177,7 +177,6 @@ Rust позволяет явно управлять размещением и в
 | Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
 | Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
-| Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
 | Сервер, вселенная и «Наши миры», модератор чата, хранитель мира ([чего не переносим](0041-rust-net.md#4-чего-не-переносим)) | `net/server_*`, `net/universe`, `net/links`, `net/world_list`, `net/net_lapse`, `net/net_away`, `net/chat_watch`, `net/share_codes`, `machines/keeper_post`, `world/keeper_*` | 9 967 |
 | **Остальное, М5** | | |
@@ -185,7 +184,7 @@ Rust позволяет явно управлять размещением и в
 | Кампания и Первый рейс | `campaign/*` | 4 184 |
 | Сюжет «Кто стучит?» | `world/knock`, `world/star_echo*`, `world/roll_call`, `world/letter_marks` | 3 937 |
 | Ателье | `core/atelier`, `ui/atelier_editor` | 1 908 |
-| Готовые миры и мир дня | `world/world_pack`, `core/daily_world` | 1 858 |
+| Готовые миры | `world/world_pack`, `world/pack_report` | 1 610 |
 | Перевод | `core/tr` | 444 |
 
 Обычный двор у Большого дерева перенесён. Для ярмарки ещё нужны учебный пруд Снежка,

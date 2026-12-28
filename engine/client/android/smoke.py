@@ -142,7 +142,7 @@ def test(adb):
         check(menu.get("menu") == 1, f"Из паузы не вернулись в главное меню. {menu}")
 
     def worlds():
-        return press(430, y=260)
+        return press(390, y=294)
 
     def open_menu():
         first = start()
@@ -154,9 +154,17 @@ def test(adb):
     offset = len(events())
     open_menu()
     wait("SOUND")
-    game = press(430, y=166)
+    game = press(430, y=146)
     check(game.get("world") == 31337 and game.get("biome") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в лагерь со стартовым набором. {game}")
+    # Номер мира дня — дата на телефоне. По субботам он начинается в другом краю, и сид там свой.
+    pad("menu")
+    leave()
+    daily = press(430, y=193)
+    # Без пробела: оболочка телефона режет строку по нему.
+    number, weekday = map(int, adb("shell", "date", "+%Y%m%d:%u").split(":"))
+    check((daily.get("world") == number) == (weekday != 6) and daily.get("bag", 0) > 0,
+          f"Кнопка «Мир дня» открыла не мир {number}. {daily}")
     home()
     adb("shell", "am", "force-stop", PACKAGE)
 
@@ -164,7 +172,7 @@ def test(adb):
     offset = len(events())
     open_menu()
     # «Играть вместе»: правила, потом код друга. Копировать ещё нечего, и «Вставить» код не меняет.
-    press(427, y=291)
+    press(390, y=322)
     press(150, y=329)
     check(press(345, y=329).get("typed") == 0, "Не открылась страница «Войти по коду»")
     check(press(122, y=143)["typed"] == 1, "Не набирается код")

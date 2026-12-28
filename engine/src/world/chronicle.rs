@@ -357,12 +357,17 @@ impl GameWorld {
         }
     }
 
-    /// Карточка мира: как он зовётся, какой идёт день, его номер и что сегодня просит город.
+    /// Рисовали ли карту руками: по номеру такой мир не построить.
+    pub(super) fn is_drawn(&self) -> bool {
+        let game = self.rest.get("game");
+        let is_handmade = game.is_some_and(|game| game.flag("handmade", false));
+        is_handmade || self.is_flat() || self.is_workshop()
+    }
+
+    /// Карточка мира: как он зовётся, какой идёт день, его номер, задание дня и что сегодня просит город.
     pub fn world_card(&self) -> Vec<(Tone, String)> {
-        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
-        let is_flat = self.is_flat();
         let name = match self.title.as_str() {
-            _ if is_flat => "Ровная площадка",
+            _ if self.is_flat() => "Ровная площадка",
             "" => land(self.land.biome)[0],
             title => title,
         };
@@ -370,12 +375,11 @@ impl GameWorld {
             (Tone::Gold, format!("Мир «{name}»")),
             (Tone::Dim, format!("День {}", self.clock.day)),
         ];
-        // Карту, которую рисовали руками, по номеру не построить.
-        let is_drawn = is_flat || self.is_workshop() || game.flag("handmade", false);
-        if self.home >= 0 && !is_drawn {
+        if self.home >= 0 && !self.is_drawn() {
             let words = "Назови его другу — у него будет такой же мир.";
             card.push((Tone::Dim, format!("Номер мира: {}. {words}", self.home)));
         }
+        card.extend(self.daily_card());
         let kitten = self.kitten_card();
         card.extend(kitten.map(|words| (Tone::Gold, words)));
         let kittens = self.kittens_saved();

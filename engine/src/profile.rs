@@ -33,6 +33,8 @@ pub struct Profile {
     pub chest: Option<Patch>,
     /// Вышитые нитки света, по одному биту на цвет (Atelier.read_light).
     pub light_threads: u8,
+    /// Купленные блестящие нитки (Atelier.read_shine).
+    pub shiny_threads: u8,
     pub recent_ips: Vec<String>,
     pub port: u16,
     /// «Прежде чем играть по сети» игрок уже прочёл.
@@ -138,6 +140,7 @@ impl Profile {
             },
             chest: text("atelier", "chest").and_then(dna::patch),
             light_threads: int("atelier", "light").unwrap_or(0) as u8,
+            shiny_threads: int("atelier", "shine").unwrap_or(0) as u8 & 31,
             recent_ips,
             port: int("net", "port")
                 .and_then(|port| u16::try_from(port).ok())

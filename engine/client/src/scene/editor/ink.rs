@@ -177,6 +177,7 @@ impl Scene {
         let chest = self.world.buildings[i].chest.is_some();
         let kind = self.world.buildings[i].kind;
         let said = self.world.said.len();
+        let knew_rocket = self.world.bag.seen.contains(Item::FIREWORK);
         match kind {
             _ if chest => (),
             Machine::Neuron | Machine::Screen | Machine::Storage => (),
@@ -199,7 +200,14 @@ impl Scene {
                 || self.world.editor_use_fixture(i, self.light_threads) =>
             {
                 self.cues.extend(self.world.ear.cues.drain(cues..));
-                for words in self.world.said.split_off(said) {
+                let mut lines = self.world.said.split_off(said);
+                if kind == Machine::LightBud
+                    && !knew_rocket
+                    && self.world.bag.seen.contains(Item::FIREWORK)
+                {
+                    self.rocket_lesson(&mut lines);
+                }
+                for words in lines {
                     self.announce(words);
                 }
             }

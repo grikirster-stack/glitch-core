@@ -1,6 +1,7 @@
 //! Таблички над постройками: образец тележки и верстака, счёт ящика заказа — и над гондолой с
-//! грузом. Издали видно, что тут возят, мастерят и копят. Соседние таблички не ложатся друг на
-//! друга, а встают лесенкой (scripts/machines/machine_plates.gd).
+//! грузом. Издали видно, что тут возят, мастерят и копят. Над помятой налётом — облачко с камнем и
+//! молотком. Соседние таблички не ложатся друг на друга, а встают лесенкой
+//! (scripts/machines/machine_plates.gd).
 
 use super::logic::DIGITS;
 use crate::{
@@ -30,6 +31,28 @@ pub(super) const PLATE: Rgba = Rgba {
     b: 0.13,
     a: 0.88,
 };
+const CLOUD_EDGE: Rgba = Rgba::opaque(0x2A1E24);
+const CLOUD: Rgba = Rgba::opaque(0xF4EAD8);
+/// Из чего сложено облачко, по порядку: места — от левого верхнего угла его рамки
+/// (`MachineBase.MEND_ART`).
+const MEND: [(Rgba, [f32; 4]); 14] = [
+    (CLOUD_EDGE, [2., 0., 18., 18.]),
+    (CLOUD_EDGE, [0., 2., 22., 14.]),
+    (CLOUD_EDGE, [1., 1., 20., 16.]),
+    (CLOUD, [2., 1., 18., 16.]),
+    (CLOUD, [1., 2., 20., 14.]),
+    // Хвостик.
+    (CLOUD_EDGE, [9., 18., 4., 1.]),
+    (CLOUD, [9., 17., 4., 1.]),
+    (CLOUD, [10., 18., 2., 1.]),
+    // Обводка камня и молотка, потом сам молоток.
+    (CLOUD_EDGE, [2., 5., 11., 11.]),
+    (CLOUD_EDGE, [12., 3., 8., 5.]),
+    (CLOUD_EDGE, [14., 7., 4., 8.]),
+    (Rgba::opaque(0x787C8C), [13., 4., 6., 3.]),
+    (Rgba::opaque(0xB0B6C6), [13., 4., 6., 1.]),
+    (Rgba::opaque(0x966038), [15., 7., 2., 7.]),
+];
 const QUEUED: Rgba = Rgba::opaque(0xD8A66C);
 const COUNT: Rgba = Rgba::opaque(0xFFD24A);
 const FILLED: Rgba = Rgba::opaque(0x7BE08A);
@@ -57,6 +80,8 @@ enum Face {
     Order(String, bool),
     /// Сколько вещей везёт гондола.
     Load(String),
+    /// Помята налётом: почини камнем.
+    Mend,
 }
 
 /// Табличка над постройкой. Начало координат — середина клетки.
@@ -67,8 +92,17 @@ pub struct Plate {
 }
 
 impl Plate {
+    /// Облачко над помятой постройкой. Оно вместо её таблички: сейчас важнее починить.
+    pub const MEND: Self = Self {
+        item: Item::STONE,
+        face: Face::Mend,
+    };
+
     /// Табличка постройки. `None` — сказать ей нечего.
     fn over(world: &GameWorld, i: usize) -> Option<Self> {
+        if world.buildings[i].broken {
+            return Some(Self::MEND);
+        }
         let (item, face) = match &world.workplace(i)?.job {
             Job::Cart(cart) => (cart.only, Face::Cargo),
             Job::Bench(bench) => {
@@ -106,12 +140,16 @@ impl Plate {
                 let half = counted(count);
                 Rect::new(-half, -63., 2. * half + 1., 14.)
             }
+            Face::Mend => Rect::new(-11., -30., 22., 18.),
         }
     }
 
     /// `icon` — значок её вещи, `lift` — на сколько точек она поднята. Поднятая стоит без ножки.
     pub fn draw(&self, canvas: &mut Canvas, icon: &Rc<Image>, lift: f32) {
         let area = self.area().moved(Vec2::new(0., f64::from(-lift)));
+        if self.face == Face::Mend {
+            return draw_mend(canvas, icon, area);
+        }
         canvas.rect(area, PLATE);
         if lift <= 0. {
             let (left, tall) = match self.face {
@@ -128,7 +166,7 @@ impl Plate {
         let whole = Rect::new(0., 0., icon.width as f32, icon.height as f32);
         canvas.region(icon, place, whole, Rgba::WHITE);
         match &self.face {
-            Face::Cargo => {}
+            Face::Cargo | Face::Mend => {}
             Face::Craft(rest) => {
                 // По точке на каждую вещь, которая ждёт очереди.
                 for k in 0..*rest {
@@ -141,6 +179,20 @@ impl Plate {
             }
         }
     }
+}
+
+/// Облачко с камнем и молотком. Ножка тянется до самой постройки: поднятое, оно не станет чужим.
+fn draw_mend(canvas: &mut Canvas, stone: &Rc<Image>, area: Rect) {
+    let (left, top) = (area.x, area.y);
+    for (color, [x, y, w, h]) in MEND {
+        canvas.rect(Rect::new(left + x, top + y, w, h), color);
+    }
+    let leg = top + 19.;
+    canvas.rect(Rect::new(-1., leg, 2., BODY.y - leg), CLOUD_EDGE);
+    // Камень — серединка его значка.
+    let whole = Rect::new(3., 3., 9., 9.);
+    let place = whole.moved(Vec2::new(f64::from(left), f64::from(top + 3.)));
+    canvas.region(stone, place, whole, Rgba::WHITE);
 }
 
 /// Половина ширины таблички со значком и счётом, без средней точки.

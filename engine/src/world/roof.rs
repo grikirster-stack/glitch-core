@@ -2,7 +2,7 @@
 //! замечает его и говорит облачком. Наград и заданий тут нет.
 
 use super::{clock::STEP, GameWorld};
-use crate::state::State;
+use crate::{daily::Goal, state::State, worldgen::house::Kind};
 use alloc::borrow::ToOwned;
 
 /// Хозяин замечает котика не чаще раза в столько секунд и не дальше стольких точек вбок от себя.
@@ -63,7 +63,17 @@ impl GameWorld {
         if let (false, Some(ledge)) = (was_up, self.hero.ledge) {
             self.search_spire();
             self.greet_on_roof(ledge.house);
+            if ledge.slope.is_none() && self.is_on_own_chimney(ledge.house) {
+                self.note_task(Goal::Roof);
+            }
         }
+    }
+
+    fn is_on_own_chimney(&self, house: usize) -> bool {
+        let lot = &self.land.houses[house];
+        let top = lot.chimney_top().filter(|_| lot.house.kind == Kind::Hero);
+        let feet = self.hero.position.y() + self.hero.size().y() * 0.5;
+        top.is_some_and(|top| (feet - top).abs() < 1.0)
     }
 
     fn greet_on_roof(&mut self, house: usize) {

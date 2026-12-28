@@ -61,6 +61,43 @@ pub(super) fn pier(fish: f64) -> (Scene, usize) {
 }
 
 #[test]
+fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
+    use mur_glitch_core::{canvas::Canvas, dna::PALETTE};
+    let mut scene = terrace();
+    let mut patch = [0; 56];
+    patch[0..4].fill(4);
+    patch[4..8].fill(2);
+    scene.chest_patch = Some(patch);
+    scene.light_threads = 1;
+    for side in [1, -1] {
+        scene.world.hero.facing = side;
+        for lie in [0., 0.5, 1.] {
+            scene.doze.lie = lie;
+            let mut canvas = Canvas::default();
+            let mut seams = Vec::new();
+            scene.draw_hero(&mut canvas, |s, layer| seams.push((s.list.len(), layer)));
+            let [(from, Material::Plain), (to, Material::Lit)] = seams[..] else {
+                panic!("Границы света")
+            };
+            assert_eq!(to - from, if lie == 0.5 { 2 } else { 1 });
+            assert!(from > 0 && to < canvas.list.len());
+            let color = |d: &Draw| match d {
+                Draw::Rect(_, c) | Draw::Triangle(_, c) => *c,
+                _ => panic!(),
+            };
+            for draw in &canvas.list[from..to] {
+                assert!(color(draw).r >= PALETTE[4].r);
+            }
+            assert_eq!(color(&canvas.list[to]), PALETTE[2]);
+        }
+    }
+    scene.light_threads = 0;
+    scene.draw_hero(&mut Canvas::default(), |_, _| {
+        panic!("Обычная нить не светится")
+    });
+}
+
+#[test]
 fn strong_beam_announces_its_color_only_once_and_outside_the_workshop() {
     let mut scene = terrace();
     let cell = Cell { x: 102, y: 13 };
@@ -510,6 +547,58 @@ fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
     assert!(carried.h == standing.h / 2. && carried.y < standing.y + 10.);
     scene.world.graves[0].at.x += 900.;
     assert_eq!(stone(&mut scene), None, "за кадром её не рисуют");
+}
+
+#[test]
+fn picking_a_flower_announces_both_the_collection_and_the_thread_at_harvest_time() {
+    use mur_glitch_core::world::Work;
+    let mut scene = terrace();
+    let cell = Cell { x: 102, y: 13 };
+    scene.world.set_tile(cell.x, cell.y + 1, Tile::DIRT.0);
+    scene.world.build(Machine::LightBud, cell).unwrap();
+    let i = scene.world.building_at(cell).unwrap();
+    let Work::Bud(bud) = &mut scene.world.buildings[i].work else {
+        panic!()
+    };
+    bud.grow = 1.;
+    bud.bloom = 1;
+    scene.step(|a| a == Action::Use, Press::default());
+    let Some(Reply::Plucked(flower)) = scene.world.reply else {
+        panic!()
+    };
+    assert_eq!(flower.have, 3);
+    let news = "В гербарии света новый цветок: красный. Собрано 1 из 8.";
+    let progress = "На красную нитку света: 3 из 6 лепестков.";
+    // Пополнения после нажатия E уже не меняют слова об этом сборе.
+    scene.world.bag.slots[0] = Stack::new(Item::PETAL_R, 9);
+    assert!(scene.news().iter().any(|s| s == progress));
+    scene.light_threads = 1;
+    assert!(!scene.news().iter().any(|s| s.contains("нитку света")));
+    let first = scene.world.catalog.first_line(Item::PETAL_R);
+    let mut lines = scene.notes.notes().iter().map(|n| n.original());
+    assert!(lines.any(|s| s == first));
+    assert!(lines.any(|s| s.starts_with("Сорвано:")));
+    assert!(lines.any(|s| s == news));
+    assert!(lines.any(|s| s == progress));
+    assert_eq!(
+        scene
+            .notes
+            .notes()
+            .iter()
+            .filter(|n| n.original() == first)
+            .count(),
+        1
+    );
+    // Впереди ещё описание первой находки и уведомления об открытых рецептах.
+    let mut pending = vec![news, progress];
+    for _ in 0..=1800 {
+        pending.retain(|line| !scene.visible_notes().any(|shown| shown == *line));
+        if pending.is_empty() {
+            return;
+        }
+        scene.step(|_| false, Press::default());
+    }
+    panic!("Не показаны сообщения {pending:?}");
 }
 
 #[test]

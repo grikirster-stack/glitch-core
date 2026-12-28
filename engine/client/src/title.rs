@@ -1,4 +1,6 @@
-//! Главное меню. Миры читаем только по выбору игрока, старый шлюз здесь не открывается.
+//! Главное меню. Сам по себе здесь читается только мир дня, сегодняшний и вчерашний, а остальные — по выбору
+//! игрока. Старый шлюз не открывается.
+mod daily;
 mod lobby;
 pub(crate) mod name;
 mod portrait;
@@ -65,6 +67,7 @@ const PARTS: [&[&str]; 4] = [
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub(super) enum Pick {
     Play,
+    Daily,
     Resume,
     Worlds,
     Workshop,
@@ -77,14 +80,15 @@ pub(super) enum Pick {
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 13] = [
-    (Play, (337, 150, 180, 34)),
-    (Resume, (337, 215, 180, 27)),
-    (Worlds, (337, 246, 106, 28)),
-    (Workshop, (447, 246, 70, 28)),
-    (Together, (337, 278, 180, 27)),
-    (Quit, (337, 309, 180, 26)),
-    (Name, (337, 106, 180, 26)),
+const ITEMS: [(Pick, Rect); 14] = [
+    (Play, (337, 130, 180, 32)),
+    (Daily, (337, 180, 180, 26)),
+    (Resume, (337, 253, 180, 25)),
+    (Worlds, (337, 282, 106, 24)),
+    (Workshop, (447, 282, 70, 24)),
+    (Together, (337, 310, 106, 24)),
+    (Quit, (447, 310, 70, 24)),
+    (Name, (337, 98, 180, 26)),
     (Random, (123, 182, 88, 26)),
     (Reset, (215, 182, 89, 26)),
     (Part(0), (123, 212, 181, 26)),
@@ -131,6 +135,8 @@ pub(crate) struct Menu {
     editor: Option<name::Editor>,
     /// Открытая страница «Играть вместе».
     lobby: Option<Lobby>,
+    /// Что сегодня за мир дня.
+    daily: daily::Card,
 }
 
 impl Menu {
@@ -204,6 +210,7 @@ impl App {
             warning: None,
             editor: None,
             lobby: None,
+            daily: daily::Card::new(self.today(), &self.own),
         });
         self
     }
@@ -372,6 +379,7 @@ impl App {
 
     /// В меню прошло столько миллисекунд.
     pub(super) fn advance_menu(&mut self, ms: u32) {
+        self.check_midnight();
         let menu = self.menu.as_mut().unwrap();
         menu.advance(ms);
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
@@ -435,6 +443,7 @@ impl App {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.enter(None);
             }
+            Daily => self.enter_today(),
             Workshop => {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.change_screen();
@@ -542,7 +551,7 @@ impl App {
         }
         let look = Look(self.profile.look);
         portrait::cat(c, (213, 128), &look, tick);
-        c.label(337, 92, 1, "Как тебя зовут?", MINT);
+        c.label(337, 87, 1, "Как тебя зовут?", MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {
                 if menu.steered {
@@ -587,17 +596,16 @@ impl App {
                     if selected {
                         panel(c, (x + 1, y + 1, w - 2, h - 2), MINT, fill);
                     }
-                    c.symbol(x + 41, y + 10, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
-                    centered(c, 436, y + 10, 2, "Играть", TEXT);
-                    centered(
-                        c,
-                        427,
-                        193,
-                        1,
-                        &format!("Свободная игра · {}", atlas::name(menu.biome)),
-                        LIGHT,
-                    );
+                    c.symbol(x + 41, y + 9, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
+                    centered(c, 436, y + 9, 2, "Играть", TEXT);
+                    let land = atlas::name(menu.biome);
+                    let (note, ink) = match menu.warning {
+                        Some(why) => (why.to_owned(), GOLD),
+                        None => (format!("Свободная игра · {land}"), LIGHT),
+                    };
+                    centered(c, 427, y + h + 5, 1, &note, ink);
                 }
+                Daily => menu.daily.draw(c, rect, selected, pressed),
                 Resume => button(
                     c,
                     rect,
@@ -635,9 +643,6 @@ impl App {
                     }
                 }
             }
-        }
-        if let Some(why) = menu.warning {
-            centered(c, 427, 204, 1, why, GOLD);
         }
         c.label(123, 336, 1, &format!("Рыбки: {}", self.profile.fish), GOLD);
     }

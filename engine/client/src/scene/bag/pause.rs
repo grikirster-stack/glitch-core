@@ -514,7 +514,8 @@ impl Scene {
         }
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
-        self.statue_chest = profile.chest;
+        self.chest_patch = profile.chest;
+        self.shiny_threads = profile.shiny_threads;
         self.light_threads = profile.light_threads;
         (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
         self.unheard.clone_from(&profile.muted);

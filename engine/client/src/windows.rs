@@ -69,6 +69,9 @@ struct BitmapHeader {
 #[link(name = "kernel32")]
 extern "system" {
     fn GetModuleHandleW(name: *const u16) -> Handle;
+    // Время — два 32-битных числа, младшее первым. Единица — десятая доля микросекунды.
+    fn GetSystemTimeAsFileTime(time: *mut [u32; 2]);
+    fn FileTimeToLocalFileTime(time: *const [u32; 2], local: *mut [u32; 2]) -> i32;
 }
 
 #[link(name = "user32")]
@@ -285,6 +288,7 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
             FOCUS_CHANGED => {
                 focused = true;
                 client.last = Some(Instant::now());
+                client.app.set_zone(zone());
             }
             WM_TIMER if msg.key == 1 && client.last.is_some() => {
                 if focused {
@@ -413,6 +417,25 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
+/// На сколько секунд местные часы сейчас впереди гринвичских.
+fn zone() -> i64 {
+    let (mut time, mut local) = ([0; 2], [0; 2]);
+    unsafe {
+        GetSystemTimeAsFileTime(&mut time);
+        if FileTimeToLocalFileTime(&time, &mut local) == 0 {
+            return 0;
+        }
+    }
+    let ticks = |[low, high]: [u32; 2]| i64::from(high) << 32 | i64::from(low);
+    (ticks(local) - ticks(time)) / 10_000_000
+}
+
+#[test]
+fn zones_are_whole_quarters_of_an_hour() {
+    let zone = zone();
+    assert!(zone.abs() <= 14 * 3600 && zone % 900 == 0, "{zone}");
+}
+
 const TITLE: &str = "Мур-Глитч";
 
 pub fn show_error(error: &io::Error) {
@@ -437,6 +460,7 @@ pub fn run(
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
     let mut app = App::game(&PathBuf::from(root).join("MurGlitchEpisode"))?.with_device(device);
+    app.set_zone(zone());
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }

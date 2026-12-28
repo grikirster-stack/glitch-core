@@ -978,32 +978,38 @@ static func order_word(id: int, n: int) -> String:
 	return Tr.pack("%s × %d", [Tr.word(DB.item_name(id)), n])
 
 
-## Заказы покупателей дня, что ещё не приходили: «Цветок × 6, Фонарь × 3» (не больше limit;
-## "" — все пришли или плана у этого экрана нет: клиенту план дня по сети не идёт).
-static func rest_text(uid: int, limit: int = 2) -> String:
+## Заказы покупателей дня, что ещё не приходили: [[вещь, сколько], …], не больше limit вещей. Одну вещь за день
+## просят и двое (make_plan): для хозяина это один запас, и «просят Бревно × 8, Бревно × 8» читалось как сбой.
+static func _rest(uid: int, limit: int) -> Array:
+	var out: Array = []
 	if not Game.farm.has(uid):
-		return ""
+		return out
 	var st: Dictionary = state(uid)
-	var plan: Array = st["plan"]
-	var parts: PackedStringArray = PackedStringArray()
-	for k in range(int(st["came"]), plan.size()):
-		if parts.size() >= limit:
+	for order in (st["plan"] as Array).slice(int(st["came"])):
+		var at: int = out.find_custom(func(known: Array) -> bool: return int(known[0]) == int(order[0]))
+		if at >= 0:
+			out[at][1] += int(order[1])
+		elif out.size() < limit:
+			out.append([int(order[0]), int(order[1])])
+		else:
 			break
-		parts.append(order_text(int(plan[k][0]), int(plan[k][1])))
+	return out
+
+
+## «Цветок × 6, Фонарь × 3» — кого ещё ждать у прилавка ("" — все пришли или плана у этого экрана нет: клиенту
+## план дня по сети не идёт).
+static func rest_text(uid: int, limit: int = 2) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for order in _rest(uid, limit):
+		parts.append(order_text(order[0], order[1]))
 	return ", ".join(parts)
 
 
 ## То же для Tr.pack (rest_text): заказы переведёт тот, кому строку покажут.
 static func rest_word(uid: int, limit: int = 2) -> String:
-	if not Game.farm.has(uid):
-		return ""
-	var st: Dictionary = state(uid)
-	var plan: Array = st["plan"]
 	var parts: Array = []
-	for k in range(int(st["came"]), plan.size()):
-		if parts.size() >= limit:
-			break
-		parts.append(order_word(int(plan[k][0]), int(plan[k][1])))
+	for order in _rest(uid, limit):
+		parts.append(order_word(order[0], order[1]))
 	return Tr.join(parts)
 
 

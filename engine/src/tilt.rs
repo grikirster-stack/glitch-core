@@ -83,7 +83,19 @@ impl Tilt {
 
     /// Повернуть всё, что нарисовано начиная с этой команды.
     pub fn apply(self, canvas: &mut Canvas, first: usize) {
-        for draw in canvas.list.split_off(first) {
+        self.apply_with(canvas, first, |_, _| {});
+    }
+
+    /// Один наклонённый прямоугольник даёт два треугольника. Слой меняется
+    /// перед исходной командой, когда обе фигуры предыдущей уже на холсте.
+    pub(crate) fn apply_with(
+        self,
+        canvas: &mut Canvas,
+        first: usize,
+        mut before: impl FnMut(&Canvas, usize),
+    ) {
+        for (i, draw) in (first..).zip(canvas.list.split_off(first)) {
+            before(canvas, i);
             match draw {
                 Draw::Rect(rect, color) if self.sin == 0. => {
                     let turned = if self.cos < 0. {

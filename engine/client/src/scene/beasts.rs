@@ -281,7 +281,7 @@ mod tests {
         live(&mut scene, 0.2);
         let drawn = |scene: &Scene| {
             let mut sketch = Canvas::default();
-            scene.draw_hero(&mut sketch);
+            scene.draw_hero(&mut sketch, |_, _| {});
             sketch.list
         };
         let cat = drawn(&scene);

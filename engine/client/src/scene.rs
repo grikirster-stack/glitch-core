@@ -228,7 +228,8 @@ pub(crate) struct Scene {
     /// Правила игры по сети он уже прочёл.
     knows_rules: bool,
     interference: interference::Signals,
-    statue_chest: Option<mur_glitch_core::dna::Patch>,
+    chest_patch: Option<mur_glitch_core::dna::Patch>,
+    shiny_threads: u8,
     light_threads: u8,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -411,7 +412,8 @@ impl Scene {
             unheard: BTreeMap::new(),
             knows_rules: false,
             interference: interference::Signals::default(),
-            statue_chest: None,
+            chest_patch: None,
+            shiny_threads: 0,
             light_threads: 0,
             beads: paint::Beads::default(),
             lines: Layout::default(),
@@ -834,7 +836,8 @@ impl Scene {
         if spotted {
             self.tell_of_album();
         }
-        let gathered = matches!(self.world.reply, Some(Reply::Plucked(_, Some(8))));
+        let gathered =
+            matches!(self.world.reply, Some(Reply::Plucked(flower)) if flower.found == Some(8));
         if gathered || noted && book.is_full() || spotted && album.is_full() {
             let look = self.fireworks.look();
             let head = self.world.hero.position.offset(0., -hero::SIZE.y());
@@ -860,6 +863,27 @@ impl Scene {
         let text = self.labels().line(text);
         self.notes.notify(&text, self.letters(), FULL_ROWS);
         self.arrange_notes();
+    }
+
+    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре.
+    pub fn introduce(&mut self, about: Vec<String>) {
+        about.iter().for_each(|line| self.say(line));
+        self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
+        self.say(
+            "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
+        );
+    }
+
+    /// Мир открыли снова: на чём остановились.
+    pub fn remind(&mut self) {
+        if self.world.is_workshop() {
+            return;
+        }
+        let day = self.world.clock.day;
+        self.say(&format!("Забег загружен: день {day}."));
+        if let Some(line) = self.world.daily_line() {
+            self.say(&line);
+        }
     }
 
     fn arrange_notes(&mut self) {

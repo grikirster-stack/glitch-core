@@ -24,7 +24,7 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     paws,
-    world::{Deed, Denial, Omen, Pace, Phantom, Target},
+    world::{Deed, Denial, Omen, Pace, Phantom, Reply, Target},
     worldgen::{Cell, PlantKind},
 };
 
@@ -523,8 +523,18 @@ impl Scene {
         if let Some(taken) = world.taken {
             add(words::taken(world, taken));
         }
-        if let Some(reply) = world.reply {
-            add(words::reply(world, reply, self.asked, self.by_touch()));
+        match world.reply {
+            Some(Reply::Plucked(flower)) => {
+                let mut lines = flower.news(&world.catalog, self.light_threads);
+                if flower.first_rocket {
+                    self.rocket_lesson(&mut lines);
+                }
+                for line in lines {
+                    add(line);
+                }
+            }
+            Some(reply) => add(words::reply(world, reply, self.asked, self.by_touch())),
+            None => {}
         }
         if let Some(why) = world.denied {
             let pointed = self.pointed();
