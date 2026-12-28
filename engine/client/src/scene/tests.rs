@@ -22,7 +22,7 @@ use mur_glitch_core::{
     world::Purse,
 };
 
-/// Котик на стальной площадке в небе, вокруг ни растений, ни построек.
+/// Котик на стальной площадке в небе, вокруг ни растений, ни построек. И снизу не стучат: у игры как будто никого.
 pub(super) fn terrace() -> Scene {
     const FLOOR: i32 = 14;
     let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
@@ -34,6 +34,7 @@ pub(super) fn terrace() -> Scene {
         world.set_tile(x, FLOOR, Tile::STEEL.0);
     }
     world.hero.position = Vec2::new(1608., f64::from(FLOOR * SIZE - 11));
+    world.is_idle = true;
     Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
 }
 

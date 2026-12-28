@@ -295,6 +295,8 @@ func _finish(path: String, data: Dictionary) -> void:
 	if _broken:
 		quit(1)
 		return
+	# Перед выходом игра проживёт ещё кадр сама, а мира у части эталонов и не было: стучать некуда.
+	load("res://scripts/world/knock.gd").staged = false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var out := FileAccess.open(path, FileAccess.WRITE)
 	if out == null:
