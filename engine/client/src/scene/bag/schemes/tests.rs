@@ -333,6 +333,45 @@ fn building_closes_the_book_and_the_ghost_is_dropped_from_it() {
     assert_eq!(told(&scene), "");
 }
 
+/// Чего не хватает, Рыжик-кузнец присылает за рыбки: кнопка с ценой, книга закрывается, призрак встаёт, детали в рюкзаке.
+#[test]
+fn the_smith_sends_the_missing_parts_for_fish() {
+    for (screen, device) in screens() {
+        let mut scene = open(screen, device);
+        let page = PAGES
+            .iter()
+            .position(|page| page.title == "Пруд дышит")
+            .unwrap();
+        for item in [Item::EMBER, Item::SENSOR] {
+            let count = scene.world.bag.count_of(item);
+            scene.world.bag.remove(item, count);
+        }
+        scene.world.purse.fish = Some(13);
+        scene.leaf_schemes(Page::Ready(page));
+        check(&scene);
+        let page_sheet = sheet(&scene);
+        let caption = page_sheet.captions.iter().find(|(key, _)| *key == Key::Kit);
+        let caption = caption.map(|(_, words)| words.as_str());
+        assert!(
+            matches!(caption, Some("Детали за 8 рыбок" | "За 8 рыбок")),
+            "{caption:?}"
+        );
+        tap(&mut scene, Key::Kit);
+        assert!(!scene.has_window());
+        let ghost = scene.world.ghost_of(0).unwrap();
+        assert_eq!(ghost.title, "Пруд дышит");
+        assert_eq!(scene.world.purse.fish, Some(5));
+        let counts = [Item::EMBER, Item::SENSOR].map(|item| scene.world.bag.count_of(item));
+        assert_eq!(counts, [1, 1]);
+        let mut said = scene.notes.notes().iter().map(|note| note.original());
+        assert!(said.any(|line| line == "Рыжик-кузнец прислал детали: огонёк, датчик"));
+
+        // Всё есть — кнопки нет.
+        scene.choose(Action::Schemes);
+        assert_eq!(sheet(&scene).area(Key::Kit), None);
+    }
+}
+
 /// Куда рамка доходит с этой кнопки, не меняя страницы.
 fn reached(scene: &mut Scene) -> Vec<Key> {
     let page = scene.scheme_page;

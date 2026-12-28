@@ -118,6 +118,8 @@ pub enum Command {
     /// Поставить призрак схемы или убрать свой.
     StartGhost(Draft),
     DropGhost,
+    /// Заказать у кузнеца детали, которых схеме не хватает: призрака нет — он встанет.
+    OrderKit(Draft),
     /// Положить схему в тетрадь этого мира.
     ShareScheme(Scheme),
 }
@@ -253,21 +255,28 @@ impl GameWorld {
                 Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
             }
             Command::StartGhost(draft) => {
-                let scheme = match draft {
-                    Draft::Page(page) => PAGES.get(page).map(Page::scheme),
-                    // Название над призраком прочтут и друзья.
-                    Draft::Own(scheme) => {
-                        let scheme = scheme.within();
-                        scheme.map(|scheme| scheme.tamed(self.has_free_text()))
-                    }
-                };
-                let said = scheme.map(|scheme| self.start_ghost(&scheme));
+                let said = self.draft(draft).map(|scheme| self.start_ghost(&scheme));
+                Outcome::Told(said.unwrap_or_default())
+            }
+            Command::OrderKit(draft) => {
+                let said = self.draft(draft).map(|scheme| self.order_kit(&scheme));
                 Outcome::Told(said.unwrap_or_default())
             }
             Command::DropGhost => Outcome::Told(self.drop_ghost()),
             Command::ShareScheme(scheme) => {
                 self.share_scheme(scheme);
                 Outcome::Done
+            }
+        }
+    }
+
+    /// Какую схему строить. Название над призраком прочтут и друзья.
+    fn draft(&self, draft: Draft) -> Option<Scheme> {
+        match draft {
+            Draft::Page(page) => PAGES.get(page).map(Page::scheme),
+            Draft::Own(scheme) => {
+                let scheme = scheme.within();
+                scheme.map(|scheme| scheme.tamed(self.has_free_text()))
             }
         }
     }

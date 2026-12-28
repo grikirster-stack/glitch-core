@@ -7,6 +7,7 @@
 mod berth;
 mod capture;
 mod hand;
+mod kit;
 mod setup;
 
 pub(super) use hand::Lead;
@@ -175,6 +176,11 @@ impl GameWorld {
     /// Поставить призрак рядом с котиком или к его постройке, а в мастерской — сразу всю схему. Возвращает,
     /// что об этом сказать.
     pub(super) fn start_ghost(&mut self, scheme: &Scheme) -> Vec<String> {
+        self.put_ghost(scheme, true)
+    }
+
+    /// То же. `tells_lack` — сказать, каких блоков не хватает: за деталями к кузнецу об этом не говорят.
+    fn put_ghost(&mut self, scheme: &Scheme, tells_lack: bool) -> Vec<String> {
         if self.hero.indoors {
             // В игре на Godot призрак вставал в комнате, где его не видно.
             return vec![
@@ -208,7 +214,7 @@ impl GameWorld {
         let busy = busy.filter(|spot| self.is_blocked(spot)).count();
         self.ghost = Some(ghost);
         let lack = self.scheme_lack(scheme);
-        if !lack.is_empty() {
+        if tells_lack && !lack.is_empty() {
             words.push(format!("Для схемы не хватает: {}", self.lack_list(lack)));
         }
         if busy > 0 {

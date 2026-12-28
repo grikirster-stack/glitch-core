@@ -98,7 +98,7 @@ impl Scene {
                 let mut captions = sheet.captions.iter();
                 captions
                     .find(|(known, _)| *known == key)
-                    .map_or("", |known| known.1)
+                    .map_or("", |known| known.1.as_str())
             }
         };
         let Area(x, y, wide, tall) = area;
