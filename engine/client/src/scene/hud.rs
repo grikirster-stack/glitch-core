@@ -274,6 +274,9 @@ impl Scene {
         let (_, top, _) = self.slot(0);
         let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
         let tall = row * lines.len() as i32;
+        let sings =
+            self.by_touch() && is_button && self.target().is_some_and(|t| t.deed == Deed::Paw);
+        let tall = if sings { tall.max(36) } else { tall };
         let left = self.belt_middle() - wide / 2;
         // Рисунок и нажатие сдвигаются вместе, когда лента занимает несколько строк.
         let shift = LINE_TALL * self.lines.lines.len().saturating_sub(1) as i32;
@@ -305,6 +308,9 @@ impl Scene {
         }
         if self.room_words().is_some() || self.stop_words().is_some() {
             return None; // Плашка говорит о двери, о вещи в комнате или о станции.
+        }
+        if self.target().is_some_and(|target| target.deed == Deed::Paw) {
+            return None; // Плашка поёт: постройку под лапой не забираем.
         }
         if let Some(i) = self.subject() {
             let Cell { x, y } = world.buildings[i].cell;

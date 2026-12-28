@@ -645,6 +645,19 @@ impl GameWorld {
         is_ours.then_some(LIGHT)
     }
 
+    /// Какое место и имя сейчас примеряют в хоре. Звучание зависит от расстояния до воды.
+    pub fn choir_choice(&self) -> Option<(Shape, String)> {
+        let trial = self
+            .singer
+            .trial
+            .filter(|trial| trial.shape != Shape::Grove)?;
+        let notes = Trial {
+            size: self.syllables(),
+            ..trial
+        };
+        Some((trial.shape, title(&notes.notes())))
+    }
+
     /// Что сделает E у лапы, если показывают в эту точку.
     pub fn paw_hint(&self, at: Vec2) -> String {
         let song = &self.echo.song;
@@ -652,18 +665,11 @@ impl GameWorld {
             return self.first_hint();
         }
         let pointed = self.pick_voice(at);
-        if let Some(trial) = self.singer.trial {
+        if let Some((shape, name)) = self.choir_choice() {
             return match pointed {
                 Some(Pick::Shape) => "[E] — выбрать другую форму".into(),
                 Some(Pick::Voice(_)) => "[E] — выбрать второй голос".into(),
-                None => {
-                    let notes = Trial {
-                        size: self.syllables(),
-                        ..trial
-                    };
-                    let (place, name) = (trial.shape.name(), title(&notes.notes()));
-                    format!("[E] {place} «{name}» · выбери голос над лапой")
-                }
+                None => format!("[E] {} «{name}» · выбери голос над лапой", shape.name()),
             };
         }
         let color = match pointed {
