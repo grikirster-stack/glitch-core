@@ -1220,5 +1220,6 @@ static func from_wire(s: String) -> String:
 	if s == "":
 		return ""
 	var raw: PackedByteArray = Marshalls.base64_to_raw(s)
-	var out: PackedByteArray = raw.decompress_dynamic(MAX_BYTES * 2, FileAccess.COMPRESSION_GZIP)
+	# Не decompress_dynamic: байт после конца потока крутил бы его вечно, а приветствие прислал чужой сервер.
+	var out: PackedByteArray = raw.decompress(MAX_BYTES * 2, FileAccess.COMPRESSION_GZIP)
 	return out.get_string_from_utf8()
