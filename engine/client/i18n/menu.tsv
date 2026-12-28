@@ -45,3 +45,32 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Шаг {n} из {all}	Step {n} of {all}	Paso {n} de {all}	Passo {n} de {all}	Langkah {n} dari {all}	Adım {n}/{all}
 закрыта	locked	cerrado	bloqueado	terkunci	kilitli
 начата	started	en curso	em curso	dimulai	başladı
+По адресу	By address	Por dirección	Por endereço	Lewat alamat	Adresle
+Ранее	Previous	Anterior	Anterior	Sebelumnya	Önceki
+Дальше	Next	Siguiente	Próximo	Berikutnya	Sonraki
+Пока в старой версии игры	Still in the old version	Aún en la versión antigua	Ainda na versão antiga	Masih di versi lama	Şimdilik eski sürümde
+Сети нет	No network	Sin red	Sem rede	Tidak ada jaringan	Ağ yok
+Нужна своя сеть или VPN	Needs your own network or a VPN	Necesita tu red o una VPN	Precisa da sua rede ou de uma VPN	Perlu jaringan sendiri atau VPN	Kendi ağın ya da VPN gerekir
+Имя не найдено — проверь адрес	Name not found — check the address	Nombre no encontrado: revisa la dirección	Nome não encontrado: confira o endereço	Nama tidak ditemukan — periksa alamat	Ad bulunamadı — adresi kontrol et
+В сети, но другая версия игры	Online, but a different game version	En línea, pero con otra versión	Online, mas outra versão do jogo	Online, tapi versi game berbeda	Çevrimiçi ama oyun sürümü farklı
+Вход закрыт	Entry closed	Entrada cerrada	Entrada fechada	Pintu masuk ditutup	Giriş kapalı
+В сети, но все места заняты	Online, but all places are taken	En línea, pero no quedan sitios	Online, mas sem vagas	Online, tapi semua tempat terisi	Çevrimiçi ama yer kalmadı
+Мир друга — открой «Играть вместе»	A friend’s world — open “Play together”	Mundo de un amigo: abre «Jugar juntos»	Mundo de um amigo: abra “Jogar juntos”	Dunia teman — buka “Main bersama”	Arkadaş dünyası — “Birlikte oyna”yı aç
+Сервер в своей сети · {land}	Server on your network · {land}	Servidor en tu red · {land}	Servidor na sua rede · {land}	Server di jaringanmu · {land}	Ağındaki sunucu · {land}
+В сети · пока никого · день {day}	Online · nobody yet · day {day}	En línea · aún nadie · día {day}	Online · ninguém ainda · dia {day}	Online · belum ada siapa-siapa · hari {day}	Çevrimiçi · henüz kimse yok · {day}. gün
+В сети · котиков: {n}/{max} · день {day}	Online · kitties: {n}/{max} · day {day}	En línea · gatitos: {n}/{max} · día {day}	Online · gatinhos: {n}/{max} · dia {day}	Online · kucing: {n}/{max} · hari {day}	Çevrimiçi · kedi: {n}/{max} · {day}. gün
+Выбери открытку мира в сети	Pick the postcard of an online world	Elige la postal de un mundo en línea	Escolha o cartão de um mundo online	Pilih kartu pos dunia yang online	Çevrimiçi bir dünyanın kartpostalını seç
+Сервер в твоей сети появится здесь сам	A server on your network will appear here by itself	Un servidor de tu red aparecerá aquí solo	Um servidor da sua rede aparece aqui sozinho	Server di jaringanmu akan muncul di sini sendiri	Ağındaki sunucu burada kendiliğinden görünür
+В списке пока нет миров	No worlds in the list yet	Aún no hay mundos en la lista	Ainda não há mundos na lista	Belum ada dunia di daftar	Listede henüz dünya yok
+Ещё спрашиваю миры	Still asking the worlds	Aún preguntando a los mundos	Ainda perguntando aos mundos	Masih menanyai dunia	Dünyalara hâlâ soruluyor
+Проверь адрес сервера	Check the server address	Revisa la dirección del servidor	Confira o endereço do servidor	Periksa alamat server	Sunucu adresini kontrol et
+Адрес сервера: имя или IP, порт 24642 можно не писать	Server address: name or IP, port 24642 is optional	Dirección del servidor: nombre o IP, el puerto 24642 es opcional	Endereço do servidor: nome ou IP, a porta 24642 é opcional	Alamat server: nama atau IP, port 24642 boleh tidak ditulis	Sunucu adresi: ad veya IP, 24642 portunu yazmasan da olur
+Не удалось прочитать список миров	Could not read the world list	No se pudo leer la lista de mundos	Não foi possível ler a lista de mundos	Daftar dunia tidak dapat dibaca	Dünya listesi okunamadı
+Не удалось открыть список миров	Could not open the world list	No se pudo abrir la lista de mundos	Não foi possível abrir a lista de mundos	Daftar dunia tidak dapat dibuka	Dünya listesi açılamadı
+Слишком большой список миров	The world list is too large	La lista de mundos es demasiado grande	A lista de mundos é grande demais	Daftar dunia terlalu besar	Dünya listesi çok büyük
+Незнакомый формат списка миров	Unknown world list format	Formato de lista desconocido	Formato da lista desconhecido	Format daftar dunia tidak dikenal	Dünya listesinin biçimi bilinmiyor
+В списке нет миров	No worlds in the list	No hay mundos en la lista	Não há mundos na lista	Tidak ada dunia dalam daftar	Listede dünya yok
+В списке должно быть не больше 12 миров	The list can have up to 12 worlds	La lista admite hasta 12 mundos	A lista aceita até 12 mundos	Daftar boleh memuat sampai 12 dunia	Listede en fazla 12 dünya olabilir
+У каждого мира должно быть своё имя id	Each world needs its own ID	Cada mundo necesita su propio ID	Cada mundo precisa de seu próprio ID	Setiap dunia harus memiliki ID sendiri	Her dünyanın ayrı bir kimliği olmalı
+У мира нет названия	A world has no title	Falta el nombre de un mundo	Falta o nome de um mundo	Ada dunia tanpa nama	Bir dünyanın adı yok
+Проверь адрес мира в списке	Check the world address in the list	Revisa la dirección del mundo en la lista	Confira o endereço do mundo na lista	Periksa alamat dunia dalam daftar	Listedeki dünya adresini kontrol et

@@ -11,7 +11,7 @@ fn paper_cards_have_all_their_dots_and_no_old_server_address() {
     let cards = Worlds::open(None, Vec::new()).cards;
     assert_eq!(cards.len(), 4);
     for card in cards {
-        assert!(matches!(card.route, Route::Postcard) && card.status().2.is_none());
+        assert!(matches!(card.route, Route::Postcard) && card.status(Lang::default()).2.is_none());
         for row in &card.print.unwrap().rows {
             assert_eq!(row.len(), 32);
             assert!(row
@@ -26,7 +26,7 @@ fn configured_cards_use_server_ports_and_do_not_guess_on_errors() {
     let list = r#"{"format":"glitch-servers/1","worlds":[{"id":"murgrad","addr":"127.0.0.1"},{"id":"nova","title":"Новая","addr":"nova.test:1234"}]}"#;
     let cards = parse(list).unwrap();
     assert_eq!(cards.len(), 2);
-    assert_eq!(cards[0].title, "Мурград");
+    assert_eq!(cards[0].name(Lang::default()), "Мурград");
     assert!(cards[0].print.is_some());
     let place = |i: usize| match &cards[i].route {
         Route::Listed { place, .. } => place.clone(),
@@ -59,14 +59,16 @@ fn a_world_on_the_network_is_not_an_invitation_until_the_reply_matches() {
             seats: 2,
         }),
     };
-    assert_eq!(Card::online(&found).2, None);
+    assert_eq!(Card::online(&found, Lang::default()).2, None);
     found.about.as_mut().unwrap().players = 0;
-    assert_eq!(Card::online(&found).2, Some(found.at));
+    assert_eq!(Card::online(&found, Lang::default()).2, Some(found.at));
     found.is_same = false;
-    assert!(Card::online(&found).0.contains("другая версия"));
-    assert!(Card::online(&found).2.is_none());
+    assert!(Card::online(&found, Lang::default())
+        .0
+        .contains("другая версия"));
+    assert!(Card::online(&found, Lang::default()).2.is_none());
     found.about = None;
-    assert!(Card::online(&found).2.is_none());
+    assert!(Card::online(&found, Lang::default()).2.is_none());
 }
 
 #[test]
@@ -86,7 +88,8 @@ fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
             listen: false,
             page: 0,
             age: 0,
-            hint: String::new(),
+            hint: "",
+            selected: None,
         }),
         ..Lobby::default()
     };
@@ -110,7 +113,12 @@ fn the_card_knocks_on_the_world_that_answered_but_takes_no_seat_itself() {
     host.step(Input::default(), Vec::new(), 1);
     lobby.advance(17);
     assert_eq!(lobby.press(Spot::Card(0)), None);
-    assert!(lobby.worlds.as_ref().unwrap().hint.contains("Вход закрыт"));
+    assert!(lobby
+        .worlds
+        .as_ref()
+        .unwrap()
+        .note(Lang::default())
+        .contains("Вход закрыт"));
 }
 
 #[test]
@@ -173,7 +181,12 @@ fn a_server_that_starts_after_opening_the_page_can_appear_and_go_away() {
         ether.tick();
     }
     assert_eq!(lobby.press(Spot::Card(0)), None);
-    assert!(lobby.worlds.as_ref().unwrap().hint.contains("Не отвечает"));
+    assert!(lobby
+        .worlds
+        .as_ref()
+        .unwrap()
+        .note(Lang::default())
+        .contains("не отвечает"));
 }
 
 #[test]
@@ -195,7 +208,10 @@ fn the_same_title_is_not_the_same_server_and_the_counts_can_change() {
     second.at = Ether::address(2);
     second.about.as_mut().unwrap().id = 5;
     let mut worlds = Worlds::open(None, vec![&first, &second]);
-    let mut places = worlds.cards.iter().filter_map(|card| card.status().2);
+    let mut places = worlds
+        .cards
+        .iter()
+        .filter_map(|card| card.status(Lang::default()).2);
     assert_eq!(
         (places.next(), places.next()),
         (Some(first.at), Some(second.at))
@@ -207,6 +223,181 @@ fn the_same_title_is_not_the_same_server_and_the_counts_can_change() {
     assert!(worlds
         .cards
         .iter()
-        .any(|card| card.status().0.contains("все места заняты")));
-    assert!(worlds.cards.iter().all(|card| card.status().2.is_none()));
+        .any(|card| card.status(Lang::default()).0.contains("все места заняты")));
+    assert!(worlds
+        .cards
+        .iter()
+        .all(|card| card.status(Lang::default()).2.is_none()));
+}
+
+#[test]
+fn a_typed_server_address_is_checked_before_the_cat_goes_there() {
+    use crate::title::lobby::Road;
+    use mur_glitch_core::{
+        skills::Skills,
+        terrain::Lands,
+        world::{Guest, Player, Purse, Sower},
+    };
+    let me = Guest {
+        uid: 77,
+        player: Player {
+            hotbar: 10,
+            skills: Skills(0),
+            auto_step: false,
+        },
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        laurels: Default::default(),
+        sower: Sower::default(),
+        look: None,
+    };
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    lobby.press(Spot::ServerAddress);
+    assert!(!lobby.spots().iter().any(|(spot, ..)| *spot == Spot::Switch));
+    for letter in "127.0.0.1".chars() {
+        lobby.type_char(letter);
+    }
+    let typed = "127.0.0.1:24642".parse().unwrap();
+    assert_eq!(
+        lobby.type_char('\r'),
+        Some(Plea::Knock(Place::At(typed), 0))
+    );
+    // Порт 1: никакой настоящий сервер на этом компьютере не получит стук из проверки.
+    let at = "127.0.0.1:1".parse().unwrap();
+    let ether = Ether::new(Air::default());
+    let mut server = Host::serve(ether.wire_at(at), "Мурград", 8);
+    server.lock();
+    lobby.road = Some(Road::Checking(Probe::new(ether.wire(2), Place::At(at)), me));
+    for _ in 0..4 {
+        lobby.advance(17);
+        server.step(Input::default(), Vec::new(), 0);
+        ether.tick();
+    }
+    assert!(lobby.road.is_none() && server.is_asleep());
+    assert_eq!(lobby.told, "Вход закрыт");
+    assert_eq!(
+        lobby.typed.as_ref().map(|entry| entry.text.as_str()),
+        Some("127.0.0.1")
+    );
+    // «Назад» закрывает набор адреса, потом список, потом страницу.
+    assert_eq!(lobby.press(Spot::Back), None);
+    assert!(lobby.typed.is_none() && lobby.worlds.is_some());
+}
+
+#[test]
+fn a_list_postcard_accepts_only_fourteen_rows_of_palette_dots() {
+    let row = format!("\"{}\"", "F".repeat(32));
+    let read = |n: usize, row: &str| {
+        let art = vec![row; n].join(",");
+        let json = format!(r#"{{"art":[{art}]}}"#);
+        drawing(&Variant::from_json(&json).unwrap())
+    };
+    let art = read(14, &row).unwrap();
+    assert_eq!(art[13], "f".repeat(32));
+    assert!(read(13, &row).is_none());
+    assert!(read(14, &row.replace('F', "0")).is_none());
+
+    let mut card = Card::from_print(&PRINTS[0]);
+    card.drawing = Some(art);
+    let mut pixels = vec![0; 640 * 360];
+    card.draw(
+        &mut Canvas::new(&mut pixels, (640, 360)),
+        (38, 60, 564, 52),
+        false,
+        false,
+    );
+    // Рисунок из файла заменил в том числе небо готовой открытки в левом верхнем углу.
+    assert_eq!(pixels[65 * 640 + 45] & 0xffffff, 0xf4c89a);
+}
+
+#[test]
+fn the_postcard_page_translates_status_but_leaves_names_alone() {
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    let found = Found {
+        at: Ether::address(1),
+        is_same: true,
+        about: Some(About {
+            id: 1,
+            title: "Назад".into(),
+            host: String::new(),
+            biome: Biome::Snow,
+            day: 2,
+            players: 3,
+            seats: 8,
+        }),
+    };
+    let worlds = lobby.worlds.as_mut().unwrap();
+    hear_neighbours(&mut worlds.cards, vec![&found]);
+    worlds.page = 1;
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        let lang = Lang::from_code(code);
+        let mut pixels = vec![0; 640 * 360];
+        let mut canvas = Canvas::new(&mut pixels, (640, 360));
+        canvas.lang = lang;
+        let labels = text::shown(|| lobby.draw(&mut canvas, false, None, false));
+        assert!(
+            labels.iter().any(|s| s == lang.text("Наши миры")),
+            "{code}: {labels:?}"
+        );
+        assert!(
+            labels.iter().any(|s| s == "Назад"),
+            "имя игрока нельзя переводить"
+        );
+        let (status, _, _) = Card::online(&found, lang);
+        assert!(labels.contains(&status), "{code}: {status}");
+        assert!(status.contains("3/8") && status.contains('2'));
+        if code != "ru" {
+            assert!(!status.contains("котиков"));
+        }
+        for (_, (_, _, wide, _), key) in lobby.spots() {
+            assert!(text::width(lang.text(key), 1) < wide - 6, "{code}: {key}");
+        }
+    }
+}
+
+#[test]
+fn a_ready_code_and_a_parsed_server_address_keep_the_main_fill_under_the_pointer() {
+    use crate::title::{primary, PLAY_HOVER};
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    lobby.press(Spot::ServerAddress);
+    let go = |lobby: &Lobby| {
+        lobby
+            .spots()
+            .into_iter()
+            .find(|(spot, ..)| *spot == Spot::Go)
+            .unwrap()
+            .1
+    };
+    let fill = |lobby: &Lobby, pointed: bool| {
+        let (x, y, w, h) = go(lobby);
+        let mut pixels = vec![0; 640 * 360];
+        let spot = pointed.then_some(Spot::Go);
+        lobby.draw(
+            &mut Canvas::new(&mut pixels, (640, 360)),
+            false,
+            spot,
+            false,
+        );
+        pixels[(y + h / 2) as usize * 640 + (x + 4 + w / 8) as usize] & 0xffffff
+    };
+    // Пустой адрес — обычная кнопка.
+    assert_ne!(fill(&lobby, false), primary(false, false));
+    for letter in "192.168.1.20".chars() {
+        lobby.type_char(letter);
+    }
+    assert_eq!(fill(&lobby, false), primary(false, false));
+    assert_eq!(fill(&lobby, true), PLAY_HOVER);
 }

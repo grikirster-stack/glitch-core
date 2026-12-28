@@ -27,6 +27,8 @@ pub(super) struct Entry {
     pub text: String,
     /// Адрес это или код.
     pub is_address: bool,
+    /// Адрес сервера из «Наших миров»: порт сервера, другая подсказка и без кода.
+    pub server: bool,
 }
 
 impl Entry {
@@ -34,6 +36,15 @@ impl Entry {
         Self {
             text: String::new(),
             is_address: false,
+            server: false,
+        }
+    }
+
+    pub fn server() -> Self {
+        Self {
+            text: String::new(),
+            is_address: true,
+            server: true,
         }
     }
 
@@ -46,6 +57,7 @@ impl Entry {
         Self {
             text: recent.cloned().or_else(home).unwrap_or_default(),
             is_address: true,
+            server: false,
         }
     }
 
@@ -54,7 +66,11 @@ impl Entry {
         let code = Invite::find(text).map(|invite| (invite.code(), false));
         let address = || Place::find(text).map(|address| (address, true));
         let (text, is_address) = code.or_else(address)?;
-        Some(Self { text, is_address })
+        Some(Self {
+            text,
+            is_address,
+            server: false,
+        })
     }
 
     /// Куда стучаться и с каким ключом.
@@ -66,6 +82,14 @@ impl Entry {
         Some((Place::At(invite.address()), invite.key))
     }
 
+    /// Можно ли жать «Войти»: код сошёлся или адрес сервера разобран.
+    pub fn is_ready(&self) -> bool {
+        if self.server {
+            return super::worlds_list::server_address(&self.text).is_some();
+        }
+        self.is_done()
+    }
+
     /// Набран ли весь код и сошёлся ли он.
     pub fn is_done(&self) -> bool {
         !self.is_address && self.road().is_some()
@@ -73,7 +97,12 @@ impl Entry {
 
     /// Что сказать над строкой.
     fn hint(&self) -> (&'static str, u32) {
-        if self.is_address {
+        if self.server {
+            (
+                "Адрес сервера: имя или IP, порт 24642 можно не писать",
+                LIGHT,
+            )
+        } else if self.is_address {
             ("Адрес друг видит в паузе своего мира", LIGHT)
         } else if self.text.len() < Invite::LENGTH {
             ("Код у друга: пауза, «Друзья», «Друг в другом доме»", LIGHT)
@@ -141,7 +170,8 @@ impl Entry {
             "" => self.hint(),
             told => (told, GOLD),
         };
-        tell(c, 51, hint, ink);
+        let lang = c.lang;
+        tell(c, 51, lang.text(hint), ink);
         panel(c, FIELD, MINT, shade(false, false));
         let (x, y, wide, tall) = FIELD;
         if self.is_address {
