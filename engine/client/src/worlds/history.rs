@@ -86,7 +86,11 @@ fn key(path: &Path) -> Option<(char, i64)> {
     if !super::is_own(path) {
         return None;
     }
-    let mut name = path.file_stem()?.to_str()?.chars();
+    parse_key(path.file_stem()?.to_str()?)
+}
+
+fn parse_key(name: &str) -> Option<(char, i64)> {
+    let mut name = name.chars();
     let kind = name.next()?;
     let tail = name.as_str();
     let day: i64 = tail.parse().ok()?;
@@ -183,8 +187,12 @@ pub(crate) fn dawn(own: &Path, path: &Path, day: i64, bytes: &[u8]) -> io::Resul
     Ok(())
 }
 
+#[cfg(any(target_os = "android", test))]
+mod godot;
 mod named;
 mod restore;
+#[cfg(any(target_os = "android", test))]
+pub(crate) use godot::import;
 pub(crate) use named::Named;
 pub(crate) use restore::{CopyInfo, History};
 

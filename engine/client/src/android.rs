@@ -1,12 +1,12 @@
-//! Адаптер Android. Вызовы приходят с потока интерфейса одной Activity, и только `sound` —
-//! из потока звука.
+//! Адаптер Android. Вызовы приходят с потока интерфейса одной Activity, `sound` —
+//! из потока звука, а перенос данных выполняется до создания игровой сессии.
 use super::{
     audio::{Speaker, BLOCK},
     App, Gamepad, Screen, HEIGHT, WIDTH,
 };
 use std::cell::RefCell;
 use std::ffi::c_void;
-use std::path::Path;
+use std::path::PathBuf;
 use std::ptr::null_mut;
 use std::sync::Mutex;
 
@@ -36,25 +36,65 @@ fn text(env: Java, message: &str) -> Java {
     unsafe { mur_text(env, utf16.as_ptr(), utf16.len() as i32) }
 }
 
+fn directory(env: Java, path: Java) -> Result<PathBuf, Java> {
+    let mut buf = [0; 4096];
+    // Java передаёт массив байтов UTF-8. C проверяет размер до копирования.
+    let len = unsafe { mur_copy_path(env, path, buf.as_mut_ptr(), buf.len() as i32) };
+    if len < 0 {
+        return Err(null_mut()); // Исключение уже поднято в JVM.
+    }
+    let dir = std::str::from_utf8(&buf[..len as usize]).unwrap_or_default();
+    if dir.is_empty() {
+        return Err(text(env, "Некорректный путь к сохранению"));
+    }
+    Ok(PathBuf::from(dir))
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_prepare(
+    env: Java,
+    _: Java,
+    path: Java,
+) -> Java {
+    let dir = match directory(env, path) {
+        Ok(dir) => dir,
+        Err(error) => return error,
+    };
+    match crate::worlds::upgrade::prepare(&dir) {
+        Ok(()) => null_mut(),
+        Err(e) => text(env, &e.to_string()),
+    }
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_notice(
+    env: Java,
+    _: Java,
+    pixels: Java,
+    failed: u8,
+) {
+    let mut image = vec![0; WIDTH * HEIGHT];
+    crate::worlds::upgrade::notice(&mut image, failed != 0);
+    unsafe { mur_pixels(env, pixels, image.as_ptr(), image.len() as i32) };
+}
+
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_open(
     env: Java,
     _: Java,
     path: Java,
+    upgrade: u8,
 ) -> Java {
-    let mut buf = [0; 4096];
-    // Java передаёт массив байтов UTF-8. C проверяет размер до копирования.
-    let len = unsafe { mur_copy_path(env, path, buf.as_mut_ptr(), buf.len() as i32) };
-    if len < 0 {
-        return null_mut(); // Исключение уже поднято в JVM.
-    }
-    if len == 0 {
-        return text(env, "Некорректный путь к сохранению");
-    }
-    let Ok(dir) = std::str::from_utf8(&buf[..len as usize]) else {
-        return text(env, "Некорректная кодировка пути");
+    let dir = match directory(env, path) {
+        Ok(dir) => dir,
+        Err(error) => return error,
     };
-    match App::game(Path::new(dir)).map(App::at_menu) {
+    let game = if upgrade != 0 {
+        crate::worlds::upgrade::start(&dir)
+    } else {
+        App::game(&dir).map(App::at_menu)
+    };
+    match game {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());

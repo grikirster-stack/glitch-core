@@ -1,0 +1,203 @@
+name: Обновление Android с Godot на Rust
+
+on:
+  pull_request:
+    paths:
+      - engine/client/android/**
+      - engine/client/src/android.rs
+      - engine/client/src/worlds/upgrade*
+      - engine/client/src/worlds/upgrade/**
+      - .github/workflows/android-upgrade.yml
+  workflow_dispatch:
+    inputs:
+      recipient:
+        description: "Публичный сертификат получателя в DER Base64. Пусто — только проверка обновления"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    name: Два мира и профиль после обновления APK
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;35.0.0 platforms;android-35
+          log-accepted-android-sdk-licenses: false
+      - name: Предыдущая игра из обычного выпуска
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p "glitch-core-$tag-android.apk" -O godot.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify godot.apk
+          "$bt/aapt" dump badging godot.apk > old.txt
+          grep -F "package: name='com.glitchcore.game'" old.txt
+          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" old.txt)
+          [[ "$old" =~ ^[0-9]+$ ]]
+          echo "CODE=$((old + 1))" >> "$GITHUB_ENV"
+          echo "NAME=${tag#v}-rust.${GITHUB_SHA:0:9}" >> "$GITHUB_ENV"
+      - name: Собрать без ключа выпуска
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          python3 -B engine/client/android/build.py --upgrade "$CODE" "$NAME"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          apk=engine/target/android/upgrade-unsigned.apk
+          "$bt/aapt" dump badging "$apk" > new.txt
+          grep -F "package: name='com.glitchcore.game' versionCode='$CODE' versionName='$NAME'" new.txt
+          "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          grep -F 'com.godot.game.GodotAppLauncher' manifest.txt
+          grep -F 'com.glitchcore.episode.Episode' manifest.txt
+          if grep -Fq 'application-debuggable' new.txt; then exit 1; fi
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"
+          done
+          # Одинаковая одноразовая подпись обеих копий. Эти APK не публикуются.
+          key="$RUNNER_TEMP/emulator.jks"
+          keytool -genkeypair -keystore "$key" -alias test -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Emulator"
+          "$bt/apksigner" sign --ks "$key" --ks-pass pass:android --out old-test.apk godot.apk
+          "$bt/apksigner" sign --ks "$key" --ks-pass pass:android --out new-test.apk "$apk"
+      - name: Обновить без удаления, открыть и повторно сохранить мир
+        run: |
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "$image"
+          # Новые версии avdmanager и emulator выбирают разные каталоги по умолчанию.
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n episode -k "$image" --device pixel_5
+          avdmanager list avd
+          if [[ ! -f "$ANDROID_AVD_HOME/episode.ini" ]]; then
+            config=$(find "$HOME" "$RUNNER_TEMP" -name episode.ini -print -quit)
+            test -n "$config"
+            export ANDROID_AVD_HOME="$(dirname "$config")"
+          fi
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | grep -Fx episode
+          sudo chown "$USER" /dev/kvm
+          "$emulator" -avd episode -no-snapshot -no-boot-anim -no-window -no-audio -gpu swiftshader -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'tail -40 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
+          deadline=$((SECONDS + 360))
+          until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
+            kill -0 "$pid"
+            (( SECONDS < deadline ))
+            sleep 2
+          done
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          # Не перекрывать кнопки игры системной подсказкой полноэкранного режима.
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          # Экран 20:9, как у нынешних телефонов: кадр шире обычного.
+          adb shell wm size 720x1600
+          adb shell wm density 280
+          python3 -B engine/client/android/upgrade_smoke.py old-test.apk new-test.apk || {
+            adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.recipient != ''
+        with:
+          name: checked-unsigned
+          path: engine/target/android/upgrade-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # Только вручную из main. Этот job не выполняет код из репозитория.
+  # В открытом репозитории подписанный APK получает только тестировщик.
+  sign:
+    name: Личная проверочная сборка
+    needs: upgrade
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.recipient != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-unsigned
+      - name: Сверить версию с последним подписанным APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECIPIENT: ${{ inputs.recipient }}
+        run: |
+          set -euo pipefail
+          echo "$RECIPIENT" | base64 -d > recipient.der
+          openssl x509 -inform der -in recipient.der -noout -checkend 0
+          openssl x509 -inform der -in recipient.der -out recipient.pem
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$bt/apksigner" || sdkmanager "build-tools;35.0.0"
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p "glitch-core-$tag-android.apk" -O godot.apk
+          "$bt/apksigner" verify --print-certs godot.apk > cert.txt
+          grep '^Signer #1 certificate SHA-256 digest:' cert.txt > expected.txt
+          if grep -Fq 'CN=Android Debug' cert.txt; then exit 1; fi
+          "$bt/aapt" dump badging godot.apk > old.txt
+          grep -F "package: name='com.glitchcore.game'" old.txt
+          old=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" old.txt)
+          [[ "$old" =~ ^[0-9]+$ ]]
+          "$bt/aapt" dump badging upgrade-unsigned.apk > new.txt
+          grep -F "package: name='com.glitchcore.game' versionCode='$((old+1))' versionName='${tag#v}-rust.${GITHUB_SHA:0:9}'" new.txt
+          if grep -Fq 'application-debuggable' new.txt; then exit 1; fi
+      - name: Подписать ключом игры без запасного отладочного ключа
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" || {
+            echo "::error::Ключ подписи обычного APK недоступен"
+            exit 1
+          }
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          ks=$(mktemp "$RUNNER_TEMP/keystore.XXXXXX")
+          trap 'rm -f -- "$ks"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEYSTORE_PASSWORD --out upgrade.apk upgrade-unsigned.apk
+      - name: Проверить подпись, упаковать только для получателя
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose --print-certs upgrade.apk > verified.txt
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' verified.txt
+          grep '^Signer #1 certificate SHA-256 digest:' verified.txt > actual.txt
+          cmp expected.txt actual.txt
+          "$bt/zipalign" -c -P 16 4 upgrade.apk
+          sha256sum upgrade.apk > upgrade.sha256
+          openssl cms -encrypt -binary -aes-256-cbc -in upgrade.apk -outform DER -out upgrade.cms recipient.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-android-upgrade
+          path: |
+            upgrade.cms
+            upgrade.sha256
+            actual.txt
+          retention-days: 2
+          if-no-files-found: error

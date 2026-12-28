@@ -29,6 +29,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
@@ -48,7 +49,9 @@ public final class Episode extends Activity {
     private static final int FILE_MAX = 64 << 20;
     static { System.loadLibrary("mur_episode"); }
 
-    private static native String open(byte[] directory);
+    private static native String open(byte[] directory, boolean upgrade);
+    private static native String prepare(byte[] directory);
+    private static native void notice(int[] pixels, boolean failed);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void zone(int seconds);
@@ -87,9 +90,50 @@ public final class Episode extends Activity {
     private int pressed, hat;
     private final float[] sticks = new float[6];
 
+    private boolean active;
+    private Intent pending;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        String error = open(getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8));
+        if (state == null) pending = getIntent();
+        final byte[] dir = getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8);
+        if (!"com.glitchcore.game".equals(getPackageName())) {
+            startGame(dir, false);
+            return;
+        }
+        // Преобразование всех миров и их истории может занять несколько секунд.
+        // Экран и системная кнопка «Назад» должны отзываться и в это время.
+        showTransfer(false);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String error = prepare(dir);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (error == null) {
+                            startGame(dir, true);
+                        } else {
+                            Log.e(TAG, "ERROR " + error);
+                            showTransfer(true);
+                        }
+                    }
+                });
+            }
+        }, "MurUpgrade").start();
+    }
+
+    private void showTransfer(boolean failed) {
+        int[] pixels = new int[640 * 360];
+        notice(pixels, failed);
+        ImageView page = new ImageView(this);
+        page.setBackgroundColor(pixels[0]);
+        page.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        page.setImageBitmap(Bitmap.createBitmap(pixels, 640, 360, Bitmap.Config.ARGB_8888));
+        setContentView(page);
+    }
+
+    private void startGame(byte[] dir, boolean upgrade) {
+        String error = open(dir, upgrade);
         if (error != null) {
             fail(error);
             return;
@@ -111,12 +155,15 @@ public final class Episode extends Activity {
         game = new GameView();
         setContentView(game);
         // Система вернула закрытую игру — файл из прежнего запуска уже принят.
-        if (state == null) accept(getIntent());
+        accept(pending);
+        pending = null;
+        if (active) resumeGame();
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        accept(intent);
+        if (game == null) pending = intent;
+        else accept(intent);
     }
 
     // «Назад» закрывает окно, в игре открывает паузу, в главном меню сворачивает игру.
@@ -259,6 +306,11 @@ public final class Episode extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        active = true;
+        resumeGame();
+    }
+
+    private void resumeGame() {
         if (hearing != null) hearing.acquire();
         if (game != null) {
             // Мир дня меняется в полночь игрока, а пояс мог смениться, пока игра ждала в фоне.
@@ -272,6 +324,7 @@ public final class Episode extends Activity {
     }
 
     @Override protected void onPause() {
+        active = false;
         if (hearing != null) hearing.release();
         if (speaker != null) {
             speaker.on = false;

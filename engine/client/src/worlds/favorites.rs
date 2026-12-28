@@ -52,7 +52,7 @@ fn valid(key: &str) -> bool {
     folder_ok && slot(path).is_some()
 }
 
-fn inherited(folder: &Path) -> Vec<String> {
+pub(super) fn inherited(folder: &Path) -> Vec<String> {
     let path = folder.join("saves.cfg");
     if !matches!(checked(&path, Metadata::is_file), Ok(Some(_))) {
         return Vec::new();
