@@ -592,6 +592,13 @@ func terminal_place(i: int) -> String:
 	return _place_of(i) if i >= 0 and i < CHAPTERS.size() else ""
 
 
+## То же для Tr.pack: название места у каждого своё, на его языке («Фонарная 4-Г» — «Lamp house 4-G»), поэтому за
+## знаком Tr.NOTE едет номер главы, а назовёт место read — у того, кто читает строку.
+func place_note(i: int) -> String:
+	var here: String = terminal_place(i)
+	return here + Tr.NOTE + PLACE + str(i) if here != "" else ""
+
+
 ## Хозяин i-й руины этого края (словарь из `crew`): от его роли зависит тип руины.
 func ruin_owner(i: int) -> Dictionary:
 	_ensure()
@@ -698,7 +705,11 @@ func note(rng: RandomNumberGenerator) -> String:
 	return fragment(rng) + Tr.NOTE + from
 
 
-## Записка на языке игрока. Без хвоста (старое сохранение) — как записана.
+## Хвост названия места (place_note): за ним номер главы, чей это терминал.
+const PLACE: String = "p"
+
+
+## Записка на языке игрока. Без хвоста (старое сохранение) — как записана. Так же и название места (place_note).
 func read(text: String) -> String:
 	var at: int = text.find(Tr.NOTE)
 	if at < 0:
@@ -708,6 +719,9 @@ func read(text: String) -> String:
 		return _notes_read[text]
 	var from: PackedStringArray = text.substr(at + 1).split(":")
 	var mine: String = text.left(at)
+	if from[0].begins_with(PLACE):
+		var here: String = terminal_place(from[0].substr(PLACE.length()).to_int())
+		return here if here != "" else mine
 	if from.size() == 2 and from[0].is_valid_int() and from[1].is_valid_int():
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = from[0].to_int()

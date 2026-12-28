@@ -55,7 +55,7 @@ func run() -> void:
 		player.global_position = spruce.global_position + Vector2(-14.0, -12.0)
 		player.vel = Vector2.ZERO
 		await wait(0.3)
-		var said: String = Game.plant_pick(player, spruce.index)
+		var said: String = Tr.shown(Game.plant_pick(player, spruce.index))
 		var got: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.SEED_SPRUCE) > cones0, 3.0)
 		ok("потряс ёлочку — шишки", got, "«%s»" % said)
 		ok("шишка сажается ёлочкой", World.seed_kind(IDs.I.SEED_SPRUCE) == "spruce")

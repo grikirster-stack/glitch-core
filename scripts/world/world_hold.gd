@@ -160,7 +160,7 @@ func ship(p, card: Dictionary) -> bool:
 		return false
 	var nick: String = String(p.get("nick"))
 	if not Links.send_cargo(String(card.get("id", "")), uid, nick, items):
-		p.tell(Tr.pack("Груз не полетел — он остался в трюме мира «{world}».", {"world": Links.title()}),
+		p.tell(Tr.pack("Груз не полетел — он остался в трюме мира «{world}».", {"world": Tr.word(Links.title())}),
 				Color(1.0, 0.7, 0.4))
 		return false
 	rows.erase(uid)

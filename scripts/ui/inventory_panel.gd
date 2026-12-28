@@ -3573,7 +3573,7 @@ func _on_item_first_seen(id: int) -> void:
 		var text: String = tr("Теперь можно сделать: %s") % ItemNotes.unlock_names(opened)
 		var icon: int = int(opened[0]["out"])
 		if player != null and player.has_method("_notify"):
-			player._notify(text, Color(0.55, 0.95, 0.7), icon)
+			player._notify(text, Color(0.55, 0.95, 0.7), icon)   # i18n: своему
 		else:
 			Game.notify(text, Color(0.55, 0.95, 0.7), icon)
 	queue_redraw()

@@ -276,19 +276,29 @@ static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 ## Что выросло в самом мире (итог apply; пусто — мир не отдыхал): растения, плоды, вода в
 ## бочках, рыба, руда. Хозяйства тут нет: в сетевом мире у каждого игрока оно своё (NetAway).
 static func world_lines(got: Dictionary) -> Array:
+	return shown(world_packs(got))
+
+
+## То же для Tr.pack: в сетевом мире карточку собирает хост, а читает вернувшийся (NetAway.packs).
+static func world_packs(got: Dictionary) -> Array:
 	var out: Array = []
 	if int(got.get("grown", 0)) > 0:
-		out.append([Tr.s("Выросло растений: %d.") % int(got["grown"]), IDs.I.SEED_APPLE])
+		out.append([Tr.pack("Выросло растений: %d.", [int(got["grown"])]), IDs.I.SEED_APPLE])
 	var ripe: Dictionary = got.get("ripe", {})
 	if not ripe.is_empty():
-		out.append([Tr.s("Созрело: %s.") % _listed(ripe), _top(ripe)])
+		out.append([Tr.pack("Созрело: %s.", [_listed_pack(ripe)]), _top(ripe)])
 	if int(got.get("water", 0)) > 0:
-		out.append([Tr.s("Дождь налил в бочки вёдер: %d.") % int(got["water"]), IDs.I.BUCKET_WATER])
+		out.append([Tr.pack("Дождь налил в бочки вёдер: %d.", [int(got["water"])]), IDs.I.BUCKET_WATER])
 	if int(got.get("fish", 0)) > 0:
-		out.append([Tr.s("В озёрах прибавилось рыбы: %d.") % int(got["fish"]), IDs.I.BUCKET_FISH])
+		out.append([Tr.pack("В озёрах прибавилось рыбы: %d.", [int(got["fish"])]), IDs.I.BUCKET_FISH])
 	if bool(got.get("ore", false)):
-		out.append([Tr.s("В шахтах подрастает руда — загляни."), IDs.I.CLAW_PICK])
+		out.append([Tr.word("В шахтах подрастает руда — загляни."), IDs.I.CLAW_PICK])
 	return out
+
+
+## Строки карточки на языке игрока.
+static func shown(rows: Array) -> Array:
+	return rows.map(func(row: Array) -> Array: return [Tr.shown(String(row[0])), row[1]])
 
 
 const RIPE_SHOWN: int = 3
@@ -374,13 +384,17 @@ static func light_lines(light: Dictionary) -> Array:
 
 ## «яблоко × 20, вишня × 20, колосок × 12, и ещё»: что больше — раньше, не больше RIPE_SHOWN видов.
 static func _listed(counts: Dictionary) -> String:
+	return Tr.shown(_listed_pack(counts))
+
+
+static func _listed_pack(counts: Dictionary) -> String:
 	var ids: Array = _sorted(counts)
-	var parts: PackedStringArray = PackedStringArray()
+	var parts: Array = []
 	for id in ids.slice(0, RIPE_SHOWN):
-		parts.append("%s × %d" % [Tr.lower(Tr.s(DB.item_name(int(id)))), int(counts[id])])
+		parts.append(Tr.pack("%s × %d", [Tr.word(DB.item_name(int(id)), true), int(counts[id])]))
 	if ids.size() > RIPE_SHOWN:
-		parts.append(Tr.s("и ещё"))
-	return ", ".join(parts)
+		parts.append(Tr.word("и ещё"))
+	return Tr.join(parts)
 
 
 ## Предмет, которого в списке больше всего, — он значок строки.

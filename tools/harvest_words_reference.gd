@@ -109,7 +109,7 @@ func _pick(plant: Node2D, born: float, fruit: int, anchor := false, cone := fals
 		_ui.touch_on = touch
 		_hud._set_hint(_hud._compute_hint(_hero.global_position))
 		step["touch" if touch else "desktop"] = _hud.plate_text()
-	var said: String = _game.plant_pick(_hero, plant.index)
+	var said: String = Tr.shown(_game.plant_pick(_hero, plant.index))
 	_hud.notes.clear()
 	_game.notify(said)
 	# «from» хранит целиком и те сообщения, которые лента разбила на несколько строк.

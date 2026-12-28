@@ -75,9 +75,9 @@ static func missing(inv) -> Array:
 
 
 ## Строка герою о новом цветке в гербарии: had — был ли цветок цвета mask до того, как лепестки
-## легли в рюкзак. "" — цветок не новый (или лепестки не влезли в рюкзак).
+## легли в рюкзак. "" — цветок не новый (или лепестки не влезли в рюкзак). Говорит хост, переводит герой (Tr.pack).
 static func news(inv, mask: int, had: bool) -> String:
 	if had or not has(inv, mask):
 		return ""
-	return Tr.f("В гербарии света новый цветок: {name}. Собрано {n} из {all}.",
-			{"name": flower_name(mask), "n": count(inv), "all": ORDER.size()})
+	return Tr.pack("В гербарии света новый цветок: {name}. Собрано {n} из {all}.",
+			{"name": Tr.word(LightBud.BLOOM[clampi(mask, 0, 8)]), "n": count(inv), "all": ORDER.size()})

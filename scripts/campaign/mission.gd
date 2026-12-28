@@ -165,7 +165,13 @@ func _refresh_hint() -> void:
 		hint = next
 
 
+## Слова итога главы на языке игрока.
 func outro() -> String:
+	return Tr.shown(outro_pack())
+
+
+## То же ключом или Tr.pack: итог уходит всем в state(), и каждый прочтёт его на своём языке.
+func outro_pack() -> String:
 	return ""
 
 
@@ -182,7 +188,7 @@ func begin() -> void:
 			Game.blueprints.append(bp)
 	build()
 	Game.tasks_total = World.terminals.size() + Game.tasks_done
-	say(tr("Глава %d. %s") % [chapter, tr(title)])
+	say(Tr.pack("Глава %d. %s", [chapter, Tr.word(title)]))
 	_enter(0)
 	# Этапы пишут статическую строку. Живая команда (кнопка, носик) должна
 	# быть на плашке с первого кадра, не после первого _process.
@@ -283,8 +289,8 @@ func win() -> void:
 	if result != Result.RUNNING:
 		return
 	result = Result.WON
-	result_title = tr("ГЛАВА %d ПРОЙДЕНА") % chapter   # хост собирает на своём языке: уходит всем в state()
-	result_text = outro()
+	result_title = Tr.pack("ГЛАВА %d ПРОЙДЕНА", [chapter])   # уходит всем в state(): переводит экран итога
+	result_text = outro_pack()
 	goals = []
 	hint = ""
 	stars = star_count()
@@ -392,12 +398,10 @@ func voice() -> String:
 	return VOICE
 
 
-## Реплика ПСА: всем (в сети — и товарищам). text — русский ключ или уже собранная строка;
-## «КТО: строка» хост собирает на своём языке, переводя обе части (ADR-013 § 3.1.2: товарищам
-## она уходит готовой — ключи вместо строк будут на этапе Л3).
+## Реплика ПСА: всем (в сети — и товарищам). text — русский ключ или Tr.pack; «КТО: строка» каждый
+## прочтёт на своём языке (ADR-013, Л3к).
 func say(text: String, color: Color = C_VOICE) -> void:
-	var who: String = tr(voice())
-	var line: String = "%s: %s" % [who, tr(text)] if who != "" else tr(text)
+	var line: String = Tr.pack("%s: %s", [Tr.word(voice()), Tr.part(text)]) if voice() != "" else text
 	if Net.is_host():
 		NetCoop.team_notify(line, color)
 	else:

@@ -241,6 +241,8 @@ static func quote(text: String) -> String:
 ##   Tr.word("уголь")          — слово каталога: его переведёт получатель;
 ##   Tr.word("Уголь", true)    — то же со строчной буквы: «ещё уголь», «ещё coal»;
 ##   Tr.word("корзина", false, true) — с заглавной: «Корзина: …», «Basket: …»;
+##   Tr.after_dash("Чинит постройки…") — фраза каталога, которой продолжают другую: «Хлам — чинит…»;
+##   Tr.quoted("Беседка")      — название в кавычках языка получателя: «Беседка», “Gazebo”;
 ##   Tr.plural(n, [3 формы])   — слово по числу на языке получателя;
 ##   Tr.pack(…)                — вложенная строка с подстановкой;
 ##   Tr.join([…])              — несколько таких через запятую: «+5 здоровья, −10 усталости».
@@ -253,6 +255,8 @@ const WORD: String = "\u0002"
 const PLURAL: String = "\u0003"
 const LOWER: String = "\u0004"
 const CAPITAL: String = "\u0005"
+const TAIL: String = "\u0007"
+const QUOTED: String = "\u0008"
 ## Сколько вложенных строк разбирает shown: дальше — шаблон как есть (страховка от кривой записи).
 ## Самая глубокая строка игры — итог рассвета почты: строки через пробел (Tr.join) → «Ракета
 ## улетела: …» → заказы через запятую → «кому — что» → «Миру «…»» и «Бревно × 30» — шесть уровней.
@@ -284,6 +288,23 @@ static func pack(template: String, args = [], context: String = "") -> String:
 ## (название вещи посреди фразы), capital — с заглавной (Tr.cap: «Корзина: место свободно»).
 static func word(text: String, lower: bool = false, capital: bool = false) -> String:
 	return WORD + (LOWER if lower else (CAPITAL if capital else "")) + text
+
+
+## Фраза каталога после тире для Tr.pack: переведёт получатель, и первую букву строчной сделает он же (tail).
+static func after_dash(text: String) -> String:
+	return WORD + TAIL + text
+
+
+## Название для Tr.pack в кавычках: и слово каталога, и сами кавычки — на языке получателя (quote).
+static func quoted(text: String) -> String:
+	return WORD + QUOTED + text
+
+
+## Продолжение фразы после тире — со строчной, но «E — открыть» остаётся клавишей. Слово в одну букву — не клавиша:
+## «В полёте…», «С серой…», а по-английски «A soft metal…».
+static func tail(text: String) -> String:
+	var second: String = text.substr(1, 1)
+	return text if text.begins_with("E ") or second != lower(second) else lower(text.left(1)) + text.substr(1)
 
 
 ## Несколько подстановок одной строкой через sep — каждую переведёт получатель.
@@ -330,6 +351,10 @@ static func _shown(text: String, depth: int) -> String:
 			return lower(s(rest.substr(LOWER.length())))
 		if rest.begins_with(CAPITAL):
 			return cap(s(rest.substr(CAPITAL.length())))
+		if rest.begins_with(TAIL):
+			return tail(s(rest.substr(TAIL.length())))
+		if rest.begins_with(QUOTED):
+			return quote(s(rest.substr(QUOTED.length())))
 		return s(rest)
 	if text.begins_with(PLURAL):
 		var row = _json(text.substr(PLURAL.length()))
@@ -354,6 +379,10 @@ static func _pack_arg(a):
 			return ["l", rest.substr(LOWER.length())]
 		if rest.begins_with(CAPITAL):
 			return ["u", rest.substr(CAPITAL.length())]
+		if rest.begins_with(TAIL):
+			return ["d", rest.substr(TAIL.length())]
+		if rest.begins_with(QUOTED):
+			return ["q", rest.substr(QUOTED.length())]
 		return ["w", rest]
 	if text.begins_with(PLURAL):
 		var row = _json(text.substr(PLURAL.length()))
@@ -409,6 +438,10 @@ static func _unpack_arg(a, depth: int):
 			return lower(s(str(a[1])))
 		"u":
 			return cap(s(str(a[1])))
+		"d":
+			return tail(s(str(a[1])))
+		"q":
+			return quote(s(str(a[1])))
 		"n":
 			if (a as Array).size() >= 3 and a[2] is Array and (a[2] as Array).size() == 3:
 				return n(int(a[1]), a[2])

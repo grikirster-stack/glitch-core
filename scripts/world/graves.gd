@@ -128,34 +128,39 @@ static func pick(rec: Dictionary, arr: Array, salt: int):
 
 
 static func place_name(rec: Dictionary) -> String:
+	return Tr.shown(place_pack(rec))
+
+
+## То же для Tr.pack.
+static func place_pack(rec: Dictionary) -> String:
 	match String(rec.get("kind", "")):
 		"water":
-			return Tr.s("На дне озера")
+			return Tr.word("На дне озера")
 		"lava":
-			return Tr.s("У самой лавы")
+			return Tr.word("У самой лавы")
 		"village":
-			return Tr.s("В Мурграде")
+			return Tr.word("В Мурграде")
 		"camp":
-			return Tr.s("У лагеря")
+			return Tr.word("У лагеря")
 		"cave":
-			return Tr.s("В пещере, %s под землёй") % cells(int(rec.get("depth", 0)))
+			return Tr.pack("В пещере, %s под землёй", [cells_word(int(rec.get("depth", 0)))])
 		"deep":
-			return Tr.s("В глубине у лавы, %s вниз") % cells(int(rec.get("depth", 0)))
+			return Tr.pack("В глубине у лавы, %s вниз", [cells_word(int(rec.get("depth", 0)))])
 		"snow":
-			return Tr.s("В снегах")
+			return Tr.word("В снегах")
 		"mushroom":
-			return Tr.s("В грибном лесу")
+			return Tr.word("В грибном лесу")
 		"peak":
-			return Tr.s("В горах")
+			return Tr.word("В горах")
 		"ash":
-			return Tr.s("В Адском краю")
+			return Tr.word("В Адском краю")
 		"city":
-			return Tr.s("В Городе котиков")
+			return Tr.word("В Городе котиков")
 		"forest":
-			return Tr.s("В Ёлочном лесу")
+			return Tr.word("В Ёлочном лесу")
 		"bones":
-			return Tr.s("В Костяном краю")
-	return Tr.s("На лугу")
+			return Tr.word("В Костяном краю")
+	return Tr.word("На лугу")
 
 
 ## «1 клетка», «3 клетки», «12 клеток».
@@ -163,19 +168,32 @@ static func cells(n: int) -> String:
 	return "%d %s" % [n, Tr.n(n, ["клетка", "клетки", "клеток"])]
 
 
+## То же для Tr.pack: канат натянул друг, а длину он прочтёт на своём языке.
+static func cells_word(n: int) -> String:
+	return Tr.pack("%d %s", [n, Tr.plural(n, ["клетка", "клетки", "клеток"])])
+
+
 ## Надпись: заголовок, почему, где и когда, жизни.
 static func epitaph(rec: Dictionary) -> PackedStringArray:
-	var nick: String = String(rec.get("nick", Tr.s("котик")))
-	var cause: String = String(rec.get("cause", ""))
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append(Tr.s(String(pick(rec, TITLES, 1))) % nick)
-	lines.append(Tr.s(String(pick(rec, CAUSES.get(cause, CAUSES[""]), 2))))
-	lines.append(Tr.s("%s. День %d.") % [place_name(rec), int(rec.get("day", 1))])
+	for line in epitaph_pack(rec):
+		lines.append(Tr.shown(line))
+	return lines
+
+
+## То же для Tr.pack: надпись читает и герой клиента, а собирает её хост.
+static func epitaph_pack(rec: Dictionary) -> Array:
+	var cause: String = String(rec.get("cause", ""))
+	var lines: Array = []
+	lines.append(Tr.pack(String(pick(rec, TITLES, 1)), [String(rec["nick"]) if rec.has("nick") else Tr.word("котик")]))   # i18n: таблица
+	lines.append(Tr.word(String(pick(rec, CAUSES.get(cause, CAUSES[""]), 2))))
+	lines.append(Tr.pack("%s. День %d.", [place_pack(rec), int(rec.get("day", 1))]))
 	var left: int = 9 - posmod(int(rec.get("life", 1)) - 1, 9) - 1
-	lines.append(Tr.s("Жизней осталось: %d из 9. Мяу!") % left if left > 0 else Tr.s("Это была девятая жизнь — котики считают заново!"))
+	lines.append(Tr.pack("Жизней осталось: %d из 9. Мяу!", [left]) if left > 0 else
+			Tr.word("Это была девятая жизнь — котики считают заново!"))
 	var fl: int = int(rec.get("flowers", 0))
 	if fl > 0:
-		lines.append(Tr.s("Цветов принесли: %d") % fl)
+		lines.append(Tr.pack("Цветов принесли: %d", [fl]))
 	return lines
 
 

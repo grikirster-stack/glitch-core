@@ -65,7 +65,7 @@ func _pick_and_chop(a: Plant, b: Plant) -> void:
 	player.global_position = a.global_position + Vector2(-14.0, -12.0)
 	player.vel = Vector2.ZERO
 	await wait(0.3)
-	var said: String = Game.plant_pick(player, a.index)
+	var said: String = Tr.shown(Game.plant_pick(player, a.index))
 	ok("потряс гриб — грибочки", await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.MUSHROOM) > m0, 3.0), "«%s»" % said)
 	ok("гриб съедобный", DB.item_food(IDs.I.MUSHROOM) > 0.0)
@@ -74,7 +74,7 @@ func _pick_and_chop(a: Plant, b: Plant) -> void:
 	player.global_position = b.global_position + Vector2(-14.0, -12.0)
 	player.vel = Vector2.ZERO
 	await wait(0.3)
-	var said2: String = Game.chop_plant(player, b.index)
+	var said2: String = Tr.shown(Game.chop_plant(player, b.index))
 	ok("срубил гриб — прыгучие шляпки", await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.MUSH_CAP) >= c0 + 3, 3.0), "«%s»" % said2)
 	ok("и споры", await wait_until(func() -> bool: return player.inv.count_of(IDs.I.SPORE) > s0, 3.0))

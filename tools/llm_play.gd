@@ -1021,8 +1021,8 @@ func _mission_status() -> Dictionary:
 	if m == null or not is_instance_valid(m):
 		return {}
 	var out: Dictionary = {"id": str(m.id), "chapter": int(m.chapter), "title": str(m.title),
-		"stage": int(m.stage), "stage_title": str(m.stage_title), "hint": str(m.hint),
-		"result": int(m.result), "result_title": str(m.result_title), "result_text": str(m.result_text)}
+		"stage": int(m.stage), "stage_title": str(m.stage_title), "hint": Tr.shown(str(m.hint)),
+		"result": int(m.result), "result_title": Tr.shown(str(m.result_title)), "result_text": Tr.shown(str(m.result_text))}
 	var goals: Array = []
 	for g in m.goals:
 		var at = g.get("at", Vector2.INF)

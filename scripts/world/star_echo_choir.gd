@@ -118,5 +118,5 @@ func clue(inv) -> String:
 		return TAKE_PETAL if Game.star_song.next_shape() != 0 else wants()
 	for mask in Herbarium.ORDER:
 		if mask < 8 and Game.star_song.shape_for(mask) < 0:
-			return tr("Мудрец: какой голос прячется в этом свете? Подсказка — %s.") % Tr.s(Herbarium.HOW[mask])
+			return Tr.pack("Мудрец: какой голос прячется в этом свете? Подсказка — %s.", [Tr.word(Herbarium.HOW[mask])])
 	return ""

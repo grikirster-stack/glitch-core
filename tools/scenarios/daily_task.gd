@@ -390,7 +390,7 @@ func _mur() -> void:
 	g.pet(player)
 	var angry: bool = not Game.daily_done and Game.daily_have == 0
 	g.state = GiantCat.St.WANDER
-	var said: String = g.pet(player)
+	var said: String = Tr.shown(g.pet(player))
 	ok("«найди Большого Мура и погладь его»: сердитого не погладить; погладил спокойного — выполнено", _key() == "mur" and angry
 			and said.contains("Мур") and Game.daily_done and note_has("Задание дня выполнено: найди Большого Мура и погладь его"), _notes())
 	g.queue_free()

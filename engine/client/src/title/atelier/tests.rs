@@ -1,0 +1,220 @@
+use super::*;
+use std::{
+    fs,
+    hash::{BuildHasher, RandomState},
+    path::PathBuf,
+};
+
+struct Run(PathBuf);
+impl Run {
+    fn new() -> Self {
+        let id = RandomState::new().hash_one(std::process::id());
+        let root = std::env::temp_dir().join(format!("mur-stitch-{id:016x}"));
+        fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+    fn enter(&self) -> App {
+        let mut app = App::game(&self.0).unwrap().at_menu();
+        for down in [true, false] {
+            app.pointer(0, 142, 125, down);
+        }
+        assert!(app.menu.as_ref().unwrap().atelier.is_some());
+        app
+    }
+}
+impl Drop for Run {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+fn ed(app: &App) -> &Editor {
+    app.menu.as_ref().unwrap().atelier.as_ref().unwrap()
+}
+
+fn point(app: &mut App, id: i32, spot: Spot, down: bool) {
+    let (x, y, w, h) = draw::rect(spot);
+    app.pointer(id, x + w / 2, y + h / 2, down);
+}
+
+fn tap(app: &mut App, spot: Spot) {
+    for down in [true, false] {
+        point(app, 0, spot, down);
+    }
+}
+
+fn key(app: &mut App, action: Action) {
+    for down in [true, false] {
+        app.key(action, down);
+    }
+}
+
+#[test]
+fn the_stroke_follows_only_its_finger_and_stops_at_the_edge() {
+    let run = Run::new();
+    let mut app = run.enter();
+    point(&mut app, 3, Cell(0), true);
+    point(&mut app, 3, Cell(4), true);
+    tap(&mut app, Tab(Hat));
+    tap(&mut app, Cell(5));
+    assert_eq!(ed(&app).canvas, Chest);
+    assert_eq!(&ed(&app).state.chest()[..6], &[4, 4, 4, 4, 4, 0]);
+    assert!(!app.worlds.join("atelier.cfg").exists());
+    app.pointer(3, -1, -1, true);
+    point(&mut app, 3, Cell(55), true);
+    point(&mut app, 3, Cell(55), false);
+    assert_eq!(ed(&app).state.free(), 2);
+    assert_eq!(run.enter().profile.chest.unwrap()[55], 4);
+    for down in [true, false] {
+        point(&mut app, crate::SECOND, Cell(4), down);
+    }
+    assert_eq!(ed(&app).state.free(), 3);
+    tap(&mut app, Tab(Hat));
+    tap(&mut app, Swatch(12));
+    point(&mut app, 1, Cell(30), true);
+    point(&mut app, 1, Cell(31), true);
+    app.lost_focus().unwrap();
+    let saved = run.enter();
+    assert_eq!(&saved.profile.hat.unwrap()[30..], &[12, 12]);
+    assert_eq!(saved.profile.chest.unwrap()[4], 0);
+    assert_eq!(ed(&saved).state.free(), 1);
+}
+
+#[test]
+fn a_double_press_clears_only_the_visible_canvas() {
+    let run = Run::new();
+    let mut app = run.enter();
+    key(&mut app, Action::Right);
+    key(&mut app, Action::Enter);
+    assert_eq!(app.profile.chest.unwrap()[1], 4);
+    tap(&mut app, Tab(Hat));
+    tap(&mut app, Cell(9));
+    tap(&mut app, Clear);
+    assert!(ed(&app).confirm);
+    tap(&mut app, Swatch(0));
+    assert!(!ed(&app).confirm);
+    tap(&mut app, Clear);
+    assert!(app.profile.hat.is_some());
+    tap(&mut app, Clear);
+    assert!(app.profile.hat.is_none());
+    assert!(app.back());
+    assert!(app.in_menu() && app.menu.as_ref().unwrap().atelier.is_none());
+    assert_eq!(run.enter().profile.chest.unwrap()[1], 4);
+}
+
+#[test]
+fn failed_save_keeps_the_stroke_and_never_replaces_another_windows_work() {
+    let run = Run::new();
+    let mut app = run.enter();
+    let file = app.worlds.join("atelier.cfg");
+    fs::create_dir_all(&file).unwrap();
+    tap(&mut app, Cell(25));
+    assert!(ed(&app).failed);
+    assert_eq!(ed(&app).state.chest()[25], 4);
+    assert!(app.profile.chest.is_none());
+    fs::remove_dir(file).unwrap();
+    tap(&mut app, Back);
+    assert_eq!(app.profile.chest.unwrap()[25], 4);
+    let mut a = run.enter();
+    let mut b = run.enter();
+    tap(&mut a, Cell(17));
+    tap(&mut b, Cell(16));
+    assert!(ed(&b).failed);
+    tap(&mut b, Clear);
+    tap(&mut b, Clear);
+    assert_eq!(b.profile.chest.unwrap()[17], 4);
+    assert_eq!(run.enter().profile.chest.unwrap()[16], 0);
+}
+
+#[test]
+fn every_spot_is_reachable_with_the_d_pad() {
+    let profile = Profile::read(&Default::default());
+    let mut ed = Editor::new(Atelier::read(&Default::default()), &profile);
+    for canvas in [Chest, Hat] {
+        ed.canvas = canvas;
+        let mut found = vec![Cell(0)];
+        let mut i = 0;
+        while i < found.len() {
+            for (dx, dy) in [(0, 1), (0, -1), (1, 0), (-1, 0)] {
+                ed.focus = found[i];
+                ed.steer(dx, dy);
+                if !found.contains(&ed.focus) {
+                    found.push(ed.focus);
+                }
+            }
+            i += 1;
+        }
+        let missing: Vec<_> = ed.spots().filter(|s| !found.contains(s)).collect();
+        assert!(missing.is_empty(), "{canvas:?}: {missing:?}");
+    }
+}
+
+#[test]
+fn the_armed_thread_survives_a_swatch_in_its_group_only() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.cfg"), "[wallet]\nfish=160\n").unwrap();
+    let mut app = run.enter();
+    tap(&mut app, Spool);
+    assert_eq!((ed(&app).state.free(), ed(&app).fish), (16, 150));
+    tap(&mut app, Shine);
+    assert_eq!(ed(&app).armed, Some(Purchase::Shine(3)));
+    tap(&mut app, Swatch(6));
+    assert_eq!(ed(&app).armed, None);
+    tap(&mut app, Shine);
+    tap(&mut app, Swatch(14));
+    assert_eq!(ed(&app).armed, Some(Purchase::Shine(1)));
+    tap(&mut app, Shine);
+    tap(&mut app, Shine);
+    assert_eq!(app.profile.shiny_threads, 1);
+    assert_eq!(ed(&app).fish, 100);
+    tap(&mut app, Cell(9));
+    tap(&mut app, Wear(1));
+    assert_eq!(ed(&app).state.outfit(), 0);
+    tap(&mut app, Wear(1));
+    assert_eq!(ed(&app).state.outfit(), 1);
+    assert_eq!(ed(&app).fish, 0);
+    assert_eq!(app.profile.chest, None);
+    tap(&mut app, Back);
+    let mut reopened = run.enter();
+    assert_eq!((ed(&reopened).fish, ed(&reopened).state.outfit()), (0, 1));
+    tap(&mut reopened, Wear(0));
+    assert_eq!(reopened.profile.chest.unwrap()[9], 14);
+    tap(&mut reopened, Spool);
+    assert_eq!(ed(&reopened).state.threads(), 16);
+    assert_eq!(ed(&reopened).fish, 0);
+}
+
+#[test]
+fn a_second_window_cannot_repeat_the_confirmed_purchase() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.cfg"), "[wallet]\nfish=500\n").unwrap();
+    let mut a = run.enter();
+    let mut b = run.enter();
+    tap(&mut a, Wear(1));
+    tap(&mut b, Wear(1));
+    tap(&mut a, Wear(1));
+    tap(&mut b, Wear(1));
+    assert_eq!(ed(&b).state.outfits(), 1);
+    assert!(ed(&b).note.contains("изменились"));
+    let c = run.enter();
+    assert_eq!((ed(&c).fish, ed(&c).state.outfits()), (400, 2));
+}
+
+#[test]
+fn the_next_world_uses_the_balance_read_at_checkout() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    let cfg = own.join("settings.cfg");
+    fs::write(&cfg, "[wallet]\nfish=100\n").unwrap();
+    let mut app = run.enter();
+    fs::write(&cfg, "[wallet]\nfish=20\n").unwrap();
+    tap(&mut app, Spool);
+    assert_eq!(ed(&app).fish, 10);
+    tap(&mut app, Back);
+    assert_eq!(crate::worlds::purse(&own, &app.profile).fish, Some(10));
+}
