@@ -289,7 +289,9 @@ impl Scene {
     }
 
     pub(crate) fn panel_key(&mut self, key: u8, at: (i32, i32)) {
-        if matches!(key, b'Q' | b'R' | b'E') && self.covered(at) {
+        if matches!(key, b'Q' | b'R' | b'E')
+            && (self.covered(at) || self.editor.as_ref().unwrap().panel.map_finger.is_some())
+        {
             return;
         }
         let panel = &mut self.editor.as_mut().unwrap().panel;

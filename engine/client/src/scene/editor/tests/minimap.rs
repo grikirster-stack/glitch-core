@@ -94,3 +94,24 @@ fn a_new_building_shows_up_before_the_next_terrain_update() {
     assert_eq!(color(&image), metal);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_map_hides_the_cell_from_the_pipette_rotation_and_use_keys() {
+    let (mut app, dir) = workshop("map-keys", Device::Keys);
+    let [x, y, w, h] = app.scene.as_ref().unwrap().map_area();
+    app.pointer(0, x + w / 2, y + h / 2, true);
+    // Курсор на холсте, но мышь ещё держит карту.
+    app.pointer(0, 320, 180, true);
+    for key in [b'Q', b'R', b'E'] {
+        assert!(app.editor_key(key, true));
+        app.editor_key(key, false);
+        let s = app.scene.as_ref().unwrap();
+        assert_eq!(s.editor.as_ref().unwrap().panel.map_finger, Some(0));
+        assert!(s.editor_hover().is_none());
+        assert!(!s.has_window());
+    }
+    app.pointer(0, x + w / 2, y + h / 2, true);
+    assert_eq!(camera(&app).center(), Vec2::new(5120., 1440.));
+    app.pointer(0, x + w / 2, y + h / 2, false);
+    std::fs::remove_dir_all(dir).unwrap();
+}
