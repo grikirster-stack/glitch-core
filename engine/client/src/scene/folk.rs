@@ -229,16 +229,28 @@ impl Bubble {
         }
     }
 
-    /// Рисует облачко над котиком в `at`. У края кадра оно сдвигается внутрь, а хвостик остаётся.
-    pub(super) fn draw(&self, sketch: &mut Canvas, at: Vec2, frame: Rect) {
+    /// Поднять облачко, чтобы оно не легло на соседнее.
+    pub(super) fn rise(&mut self, up: f32) {
+        self.low -= up as i32;
+    }
+
+    /// Где в мире стоит выросшее облачко котика в `at`. У края кадра оно сдвигается внутрь.
+    pub(super) fn place(&self, at: Vec2, frame: Rect) -> Rect {
         let longest = self.lines.iter().map(|line| text::width(line, 1)).max();
         let wide = (longest.unwrap_or(0) + 5) as f32;
         let tall = (Self::ROW * self.lines.len() as i32 + 4) as f32;
-        let low = self.low as f32;
         let most = (wide * 0.5 - 4.).max(0.);
         let (left, right) = (at.x - wide * 0.5, at.x + wide * 0.5);
         let over = (frame.x + MARGIN - left).max(0.) - (right - frame.right() + MARGIN).max(0.);
         let shift = over.round().clamp(-most, most);
+        Rect::new(left + shift, at.y + self.low as f32 - tall, wide, tall)
+    }
+
+    /// Рисует облачко над котиком в `at`. Хвостик всегда над котиком.
+    pub(super) fn draw(&self, sketch: &mut Canvas, at: Vec2, frame: Rect) {
+        let place = self.place(at, frame);
+        let (wide, tall, low) = (place.w, place.h, self.low as f32);
+        let shift = place.x + wide * 0.5 - at.x;
         // Растёт из хвостика с небольшим перелётом, низ стоит на месте.
         let k = (self.grown.min(1.) - 1.) as f32;
         let share = 0.3 + 0.7 * (1. + 2.7 * k * k * k + 1.7 * k * k);

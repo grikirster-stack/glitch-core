@@ -71,6 +71,7 @@ mod spell;
 mod splash;
 mod star;
 mod statue;
+mod talk;
 mod terminal;
 mod threat;
 mod touch;
@@ -388,6 +389,7 @@ pub struct GameWorld {
     deaths: i64,
     /// Сколько секунд друзья ещё могут отозваться на перекличку.
     pub roll_call: f64,
+    talk: talk::Talk,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
     /// Поручения города.
@@ -885,6 +887,7 @@ impl GameWorld {
             entry: Variant::Nil,
             deaths: 0,
             roll_call: 0.0,
+            talk: Default::default(),
             blooms: 0,
             rainbow: Rainbow::default(),
             city: CityHall::default(),

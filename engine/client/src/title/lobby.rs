@@ -1,7 +1,10 @@
 //! «Играть вместе»: миры друзей рядом, вход по адресу и дорога в чужой мир.
-use super::{button, centered, panel, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT};
+use super::{button, centered, panel, Rect, BORDER, GOLD, INK, LIGHT, MINT, RULES, TEXT};
 use crate::{atlas, render::Canvas, text, Action};
-use mur_glitch_core::world::{GameWorld, Guest, Input};
+use mur_glitch_core::{
+    chat::clean,
+    world::{GameWorld, Guest, Input},
+};
 use mur_glitch_net::{
     own_address, parse, End, Found, Next, Refusal, Search, Status, Udp, Visit, Wire,
 };
@@ -9,6 +12,8 @@ use std::net::SocketAddr;
 
 /// Миров на странице. Дома столько разом и не откроют.
 const ROWS: usize = 4;
+/// Букв в названии мира.
+const TITLE: usize = 48;
 const BACK: Rect = (450, 312, 130, 34);
 /// Клавиши адреса: по три в ряд.
 const DIGITS: [char; 11] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'];
@@ -21,6 +26,9 @@ pub(crate) enum Spot {
     Address,
     /// Открыть друзьям свой мир.
     Host,
+    /// Перечитать правила и согласиться с ними.
+    Rules,
+    Agree,
     Back,
     Digit(char),
     Erase,
@@ -31,6 +39,8 @@ pub(crate) enum Spot {
 #[derive(Debug, PartialEq)]
 pub(crate) enum Plea {
     Close,
+    /// Запомнить, что правила прочитаны.
+    Agree,
     Host,
     Knock(SocketAddr),
 }
@@ -38,6 +48,9 @@ pub(crate) enum Plea {
 #[derive(Default)]
 pub(crate) struct Lobby {
     search: Option<Search>,
+    /// Пока правил не прочли, на экране только они. Потом их открывают кнопкой.
+    pub knows_rules: bool,
+    reads_rules: bool,
     /// У какого друга играли в прошлый раз.
     recent: Option<String>,
     /// Адрес, который набирают.
@@ -60,14 +73,14 @@ fn why(end: End) -> &'static str {
     }
 }
 
-/// Мир для списка: название, край и кто играет.
+/// Мир для списка: название, край и кто играет. Название придумал кто угодно, а читает ребёнок.
 fn words(found: &Found) -> (String, String) {
     let Some(about) = &found.about else {
         return (found.at.ip().to_string(), "другая версия игры".into());
     };
     let place = format!("{}, день {}", atlas::name(about.biome), about.day);
     let who = format!("{} · {} из {}", about.host, about.players, about.seats);
-    (about.title.clone(), format!("{place} · {who}"))
+    (clean(&about.title, TITLE).text, format!("{place} · {who}"))
 }
 
 impl Lobby {
@@ -87,6 +100,10 @@ impl Lobby {
         }
     }
 
+    fn shows_rules(&self) -> bool {
+        !self.knows_rules || self.reads_rules
+    }
+
     pub fn is_typing(&self) -> bool {
         self.typed.is_some()
     }
@@ -100,6 +117,12 @@ impl Lobby {
     fn spots(&self) -> Vec<(Spot, Rect, &'static str)> {
         if self.visit.is_some() {
             return vec![(Spot::Back, (255, 250, 130, 34), "Отмена")];
+        }
+        if self.shows_rules() {
+            return vec![
+                (Spot::Agree, (60, 312, 180, 34), "Понятно"),
+                (Spot::Back, BACK, "Назад"),
+            ];
         }
         if self.typed.is_some() {
             let place = |i: usize| (224 + i as i32 % 3 * 66, 126 + i as i32 / 3 * 44, 60, 38);
@@ -120,6 +143,7 @@ impl Lobby {
             (Spot::Host, (60, 312, 180, 34), "Позвать к себе"),
             (Spot::Address, (250, 312, 190, 34), "Войти по адресу"),
             (Spot::Back, BACK, "Назад"),
+            (Spot::Rules, (500, 16, 80, 26), "Правила"),
         ])
         .collect()
     }
@@ -192,6 +216,11 @@ impl Lobby {
                 self.told = why(End::Refused(Refusal::Build)).into();
             }
             Spot::Host => return Some(Plea::Host),
+            Spot::Rules => (self.reads_rules, self.focus) = (true, 0),
+            Spot::Agree => {
+                (self.knows_rules, self.reads_rules, self.focus) = (true, false, 0);
+                return Some(Plea::Agree);
+            }
             Spot::Address => {
                 // Адреса дома отличаются только последним числом.
                 let home = || {
@@ -217,7 +246,8 @@ impl Lobby {
             },
             Spot::Back => {
                 self.focus = 0;
-                if self.visit.take().is_none() && self.typed.take().is_none() {
+                let read = std::mem::take(&mut self.reads_rules);
+                if !read && self.visit.take().is_none() && self.typed.take().is_none() {
                     return Some(Plea::Close);
                 }
             }
@@ -262,7 +292,12 @@ impl Lobby {
     }
 
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
-        centered(c, 320, 20, 3, "ИГРАТЬ ВМЕСТЕ", MINT);
+        let (size, title) = if self.shows_rules() {
+            (2, "Прежде чем играть по сети")
+        } else {
+            (3, "Играть вместе")
+        };
+        centered(c, 320, 20, size, title, MINT);
         let chosen = if steered {
             Some(self.focused())
         } else {
@@ -274,7 +309,17 @@ impl Lobby {
             (false, _) => INK,
         };
         let found = self.found();
-        if let Some(visit) = &self.visit {
+        if self.shows_rules() {
+            let mut y = 76;
+            for (i, rule) in RULES.into_iter().enumerate() {
+                let ink = if i + 1 < RULES.len() { TEXT } else { LIGHT };
+                for row in text::wrap(rule, 43) {
+                    c.label(60, y, 2, &row, ink);
+                    y += 18;
+                }
+                y += 12;
+            }
+        } else if let Some(visit) = &self.visit {
             let words = match visit.status() {
                 Status::Loading(share) => format!("Мир в пути: {:.0} %", share * 100.),
                 _ => "Стучимся к другу…".into(),
@@ -333,6 +378,7 @@ mod tests {
     #[test]
     fn an_address_is_typed_with_fingers_keys_and_arrows() {
         let mut lobby = Lobby {
+            knows_rules: true,
             recent: Some("192.168.1.5".into()),
             ..Lobby::default()
         };
@@ -361,9 +407,22 @@ mod tests {
     }
 
     #[test]
+    fn rules_come_first_and_can_be_read_again() {
+        let mut lobby = Lobby::default();
+        assert_eq!(lobby.key(Action::Close), Some(Plea::Close));
+        assert_eq!(lobby.key(Action::Enter), Some(Plea::Agree));
+        assert_eq!(lobby.press(Spot::Rules), None);
+        assert!(lobby.shows_rules());
+        assert_eq!(lobby.key(Action::Close), None);
+        assert!(!lobby.shows_rules());
+        assert_eq!(lobby.key(Action::Close), Some(Plea::Close));
+    }
+
+    #[test]
     fn every_button_is_hit_in_the_middle_and_fits_the_page() {
         let mut lobby = Lobby::default();
-        for typing in [false, true] {
+        for (knows, typing) in [(false, false), (true, false), (true, true)] {
+            lobby.knows_rules = knows;
             lobby.typed = typing.then(String::new);
             for (spot, (x, y, wide, tall), label) in lobby.spots() {
                 assert_eq!(lobby.hit(x + wide / 2, y + tall / 2), Some(spot));

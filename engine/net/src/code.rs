@@ -211,7 +211,9 @@ impl Past {
         out.extend(body);
         if !turn.deeds.is_empty() {
             let deeds = turn.deeds.iter();
-            let deeds: Vec<(u8, Command)> = deeds.map(|&(who, deed)| (who as u8, deed)).collect();
+            let deeds: Vec<(u8, Command)> = deeds
+                .map(|(who, deed)| (*who as u8, deed.clone()))
+                .collect();
             deeds.write(&mut out);
         }
         self.unix = turn.unix;

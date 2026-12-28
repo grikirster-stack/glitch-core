@@ -12,6 +12,7 @@ use crate::{
     write, Next, BUILD, CHECK, SEATS, SECOND,
 };
 use mur_glitch_core::{
+    chat::is_name,
     terrain::Biome,
     world::{Command, Crossing, GameWorld, Guest, Input, Turn},
 };
@@ -399,13 +400,14 @@ impl Host {
     }
 }
 
-/// Ник, который можно показать всем. Занятый получает номер (`Net.unique_nick`).
+/// Ник, который можно показать всем: без грубых слов и телефонов. Занятый получает номер
+/// (`Net.unique_nick`).
 fn polite(nick: &str, taken: &[&str]) -> String {
     let fits = |&letter: &char| letter.is_alphanumeric() || " _-.".contains(letter);
     let nick: String = nick.chars().filter(fits).take(NICK).collect();
     let nick = match nick.trim() {
-        "" => "Котик",
-        nick => nick,
+        nick if !nick.is_empty() && is_name(nick) => nick,
+        _ => "Котик",
     };
     let numbered = (2..).map(|number| {
         let tail = format!(" {number}");
@@ -428,6 +430,7 @@ mod tests {
     fn nicks_are_clean_and_different() {
         assert_eq!(polite("  Тимка \n<b>", &["Мура"]), "Тимка b");
         assert_eq!(polite("🐈", &[]), "Котик");
+        assert_eq!(polite("Су_ка", &["Котик"]), "Котик 2");
         assert_eq!(polite("мура", &["Мура", "Мура 2"]), "мура 3");
         let long = "Котик-Великолепный";
         assert_eq!(polite(long, &[]), "Котик-Великолепн");

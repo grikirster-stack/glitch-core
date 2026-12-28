@@ -96,6 +96,7 @@ impl Client {
             b'\r' => Action::Enter,
             b' ' => Action::Jump,
             b'E' => Action::Use,
+            b'T' if self.app.has_friends() => Action::Chat,
             b'T' => Action::WorkshopClock,
             b'C' => Action::Editor,
             b'X' => Action::Take,

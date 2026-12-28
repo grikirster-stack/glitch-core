@@ -251,6 +251,7 @@ impl Scene {
         match key {
             Key::Fly => self.world.is_workshop(),
             Key::Call => self.has_company(),
+            Key::Chat => self.can_chat(),
             Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
             // Птичке, мышке, улитке и мячику пускать её нечем.
@@ -274,6 +275,7 @@ impl Scene {
             Key::Menu => self.open_pause(),
             Key::Fly => self.toggle_flight(),
             Key::Call => self.call_friends(),
+            Key::Chat => self.open_chat(),
             Key::Jump | Key::Use | Key::Pulse | Key::Rocket => {
                 self.fingers.pulses[key as usize] = TAP;
             }
@@ -550,6 +552,7 @@ impl Scene {
             Key::Rocket => "ракета",
             Key::Call if self.is_called() => "я тут!",
             Key::Call => "где вы?",
+            Key::Chat => "чат",
         };
         Look {
             on: match key {

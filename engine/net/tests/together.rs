@@ -2,6 +2,7 @@
 use mur_glitch_core::{
     body::center,
     catalog::Tile,
+    chat::{Line, Mode, Words},
     hero::Keys,
     inventory::Stack,
     paws::Hands,
@@ -104,6 +105,7 @@ impl Paws {
                 1 => deeds.push(Command::SortBag),
                 2 => deeds.push(Command::OpenBag(None)),
                 3 => deeds.push(Command::CloseBag),
+                4 => deeds.push(Command::Say(Words::Text(Line::new("ну ты и дебил, иди сюда")))),
                 _ => {}
             }
         }
@@ -135,7 +137,7 @@ impl Seat {
     fn host(wire: Box<dyn Wire>) -> Self {
         let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
         world.give_kit();
-        world.open_to_friends();
+        world.open_to_friends(Mode::Text);
         world.sower.nick = "Мура".into();
         Self {
             world: Some(world),

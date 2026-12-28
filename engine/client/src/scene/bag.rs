@@ -2,6 +2,7 @@
 //! рисуют, и нажимают. Что из нажатия выходит — `engine/src/world/bag.rs`, как окно выглядит —
 //! в `bag/draw.rs`.
 mod board;
+mod chat;
 mod display;
 mod draw;
 mod journal;
@@ -29,6 +30,7 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
+pub(super) use chat::ChatPanel;
 pub(super) use display::ScreenPanel;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
 pub(super) use neuron::NeuronPanel;
@@ -290,6 +292,7 @@ impl Scene {
             || other
             || self.neuron.is_some()
             || self.display.is_some()
+            || self.is_chatting()
             || self.journal.is_some()
             || self.is_paused()
     }
@@ -421,6 +424,7 @@ impl Scene {
         self.journal = None;
         self.neuron = None;
         self.display = None;
+        self.chat_panel = None;
         if std::mem::take(&mut self.window.open) {
             self.ask(Command::CloseBag);
         }
@@ -491,6 +495,9 @@ impl Scene {
         self.pointer = at;
         if self.is_paused() {
             return self.press_pause();
+        }
+        if self.is_chatting() {
+            return self.press_chat();
         }
         if self.sample.is_some() {
             self.press_sample();

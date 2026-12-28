@@ -20,9 +20,10 @@ use mur_glitch_core::{
 
 /// Ник стоит на столько точек выше середины котика, над ушами и огоньком, и светлее его шёрстки на
 /// такую долю.
-const LIFT: i32 = 28;
+const LIFT: i32 = 30;
 const PALE: f64 = 0.55;
-const SHADOW: Rgba = Rgba::rgb(0., 0., 0.).alpha(0.6);
+/// На тёмной плашке светлые буквы видно и на дневном небе.
+const PLATE: Rgba = Rgba::rgb(0.13, 0.1, 0.13).alpha(0.6);
 
 pub(super) struct Friend {
     pub uid: i64,
@@ -88,11 +89,13 @@ impl Friend {
     }
 }
 
-/// Подпись над котиком: буквы с тенью, тон — его шёрстка.
+/// Подпись над котиком, тон букв — его шёрстка.
 fn draw_nick(sketch: &mut Canvas, at: Vec2, nick: &str, look: Look) {
     let Vec2 { x, y } = at.rounded();
-    let (left, top) = (x as i32 - text::width(nick, 1) / 2, y as i32 - LIFT);
-    text::write(sketch, (left + 1, top + 1), nick, SHADOW);
+    let wide = text::width(nick, 1);
+    let (left, top) = (x as i32 - wide / 2, y as i32 - LIFT);
+    let plate = Rect::new((left - 2) as f32, (top - 2) as f32, (wide + 3) as f32, 11.);
+    sketch.rect(plate, PLATE);
     text::write(sketch, (left, top), nick, look.tag().lightened(PALE));
 }
 
@@ -124,6 +127,17 @@ impl Scene {
         let here = place(&self.world);
         let friends = self.party.iter().flat_map(|party| &party.friends);
         friends.filter(move |friend| friend.place == here && !friend.hero.is_dead())
+    }
+
+    /// Где сейчас виден этот котик. `None` — погиб или в другой комнате.
+    pub(super) fn whereabouts(&self, uid: i64) -> Option<Vec2> {
+        let hero = &self.world.hero;
+        if self.world.uid_of(self.world.seated()) == uid {
+            return (!hero.is_dead()).then_some(hero.position);
+        }
+        let mut friends = self.near_friends();
+        let friend = friends.find(|friend| friend.uid == uid);
+        friend.map(|friend| friend.hero.position)
     }
 
     /// Котики-птички. Их рисуют отдельно: перья светятся.

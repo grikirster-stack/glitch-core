@@ -74,6 +74,7 @@ macro_rules! own {
             farms: _,
             feast: _,
             roll_call: _,
+            talk: _,
             waters: _,
             critters: _,
             rainbow: _,
@@ -376,6 +377,7 @@ impl GameWorld {
 
     /// Рассадить тех же котиков в новом мире.
     pub(super) fn seat_as(&mut self, old: &Self) {
+        self.talk = old.talk.clone();
         let spawn = self.spawn;
         let blank = |mate: &Mate| Mate::new(Guest::blank(mate.uid, self.player()), spawn);
         self.mates = old.mates.iter().map(blank).collect();

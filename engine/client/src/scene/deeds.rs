@@ -10,7 +10,7 @@ impl Scene {
             return party.ask(command);
         }
         let (bag, hand) = (self.world.bag.clone(), self.world.hand);
-        let outcome = self.world.fulfil(command);
+        let outcome = self.world.fulfil(command.clone());
         // Взять в лапу другую вещь — ещё не изменить мир.
         if !matches!(command, Command::Select(_)) {
             self.touched |= self.world.hand != hand || self.world.bag != bag;

@@ -81,6 +81,9 @@ impl Scene {
         if self.is_paused() {
             return self.steer_pause(way);
         }
+        if self.is_chatting() {
+            return self.steer_chat(way);
+        }
         if self.sample.is_some() {
             return self.steer_sample(way);
         }

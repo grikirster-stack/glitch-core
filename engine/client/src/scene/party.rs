@@ -2,14 +2,14 @@
 //! проходит около десятой доли секунды. Поэтому своего котика показываем там, где он окажется, когда мир
 //! дойдёт до последнего ввода. А вещи и постройки — какими их знает мир.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
-use super::{friends::Friend, look_over, Scene};
+use super::{friends::Friend, look_over, talk::Talks, Scene};
 use mur_glitch_core::{
     fog::Fog,
     minimap::Minimap,
     paws,
-    world::{Command, Crossing, Foresight, GameWorld, Input, Turn},
+    world::{Command, Crossing, Foresight, GameWorld, Input, Outcome, Turn},
 };
 use mur_glitch_net::{own_address, spell, End, Host, Link, Next, Refusal, Status, Visit, Wire};
 
@@ -26,6 +26,7 @@ pub(crate) struct Party {
     chosen: Option<usize>,
     truth: Option<Truth>,
     pub(super) friends: Vec<Friend>,
+    pub(super) talks: Talks,
     /// Адрес хозяина: по нему найдёт мир тот, кто не увидел его в списке.
     pub(super) address: String,
     /// Сколько шагов хозяина не слышно.
@@ -55,6 +56,7 @@ impl Party {
             chosen: None,
             truth: None,
             friends: Vec::new(),
+            talks: Talks::default(),
             address,
             adrift: 0,
             over: None,
@@ -73,7 +75,7 @@ impl Scene {
     /// Открыть свой мир друзьям.
     pub(crate) fn invite(&mut self, wire: Box<dyn Wire>, port: u16) {
         let world = &mut self.world;
-        world.open_to_friends();
+        world.open_to_friends(self.chat);
         let nick = world.sower.nick.clone();
         let title = match world.title.as_str() {
             "" => format!("Мир котика {nick}"),
@@ -159,6 +161,7 @@ impl Scene {
                 Next::Turn(turn) => opened |= self.take_turn(&turn, busy),
             }
             self.meet_friends();
+            self.step_talks();
         }
         self.keep_in_touch();
         self.look_ahead();
@@ -206,14 +209,21 @@ impl Scene {
         self.take_seat();
         let opened = self.hear_world(before, busy);
         let seat = self.world.seated();
-        for (_, command, outcome) in done.into_iter().filter(|(who, ..)| *who == seat) {
-            if let (Command::Select(slot), Some(party)) = (command, &mut self.party) {
+        for (who, command, outcome) in done {
+            if let (Command::Say(words), Outcome::Heard(Some(text))) = (&command, &outcome) {
+                self.hear_talk(who, words, text.clone());
+            }
+            if who != seat {
+                continue;
+            }
+            if let (&Command::Select(slot), Some(party)) = (&command, &mut self.party) {
                 party.chosen = party.chosen.filter(|&chosen| chosen != slot);
             }
-            self.touched |= !matches!(command, Command::Select(_));
+            self.touched |= !matches!(command, Command::Select(_) | Command::Say(_));
+            // Окно открылось раньше, чем мир показал, что в ящике.
+            let shows_chest = matches!(command, Command::OpenBag(Some(_)));
             self.heed(command, outcome);
-            if let Command::OpenBag(Some(_)) = command {
-                // Окно открылось раньше, чем мир показал, что в ящике.
+            if shows_chest {
                 self.show_orders();
             }
         }

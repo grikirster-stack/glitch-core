@@ -53,7 +53,8 @@ struct Turn {
 }
 
 fn play(world: &mut GameWorld, turn: &Turn) -> Vec<Outcome> {
-    let done = turn.commands.iter().map(|&command| world.fulfil(command));
+    let commands = turn.commands.iter().cloned();
+    let done = commands.map(|command| world.fulfil(command));
     let done = done.collect();
     world.play(turn.input);
     done
