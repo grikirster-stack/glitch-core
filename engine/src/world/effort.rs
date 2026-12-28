@@ -50,16 +50,22 @@ impl GameWorld {
 
     /// Лапы выкопали клетку или поставили блок либо фон.
     pub(super) fn note_paws(&mut self) {
-        let works = self.paws.events.iter().any(|event| match *event {
-            Event::Broken { .. } => true,
-            Event::Used { item, .. } => {
-                matches!(
-                    self.catalog.item(item).place,
-                    Place::Tile(_) | Place::Sheath(_)
-                )
+        let mut works = false;
+        for event in &self.paws.events {
+            match *event {
+                Event::Broken { .. } => works = true,
+                Event::Used { item, .. }
+                    if matches!(
+                        self.catalog.item(item).place,
+                        Place::Tile(_) | Place::Sheath(_)
+                    ) =>
+                {
+                    self.recap.placed += 1;
+                    works = true;
+                }
+                _ => {}
             }
-            _ => false,
-        });
+        }
         if works {
             self.note_effort();
         }

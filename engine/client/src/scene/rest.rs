@@ -68,8 +68,12 @@ impl Scene {
 
     /// Погибший не ждёт и просыпается дома: мир сейчас запишут.
     pub fn wake_home(&mut self) {
+        let day = self.world.clock.day;
         self.world.wake_home();
         self.respite = None;
+        if self.world.clock.day > day && self.has_local_hero() {
+            self.begin_recap();
+        }
     }
 
     /// Полоса усталости под зарядом импульса.
