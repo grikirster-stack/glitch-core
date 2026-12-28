@@ -22,7 +22,7 @@ const UP: i32 = 3;
 const BEGUN: i32 = 4;
 /// Рабочие места, к которым схема пристраивается: они уже стоят, и вторая удочка у того же пруда ни к чему.
 /// Сундуков много, и нужного среди них не угадать.
-const JOIN: [Item; 7] = [
+pub(super) const JOIN: [Item; 7] = [
     Item::WORK_ROD,
     Item::ORDER_BOX,
     Item::WORKBENCH,

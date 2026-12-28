@@ -215,6 +215,9 @@ impl Scene {
                 Some((lines, waits != Some(true)))
             }
             None => {
+                if let Some(words) = self.ghost_words() {
+                    return hint(&words);
+                }
                 // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);

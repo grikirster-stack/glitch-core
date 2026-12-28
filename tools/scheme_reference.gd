@@ -126,7 +126,17 @@ func _small_page() -> int:
 
 ## Кнопка «Построить по схеме».
 func _begin(page: int) -> Array:
-	return ["scheme", page, _press("build", page), _cells()]
+	var tip := _tip(page)
+	return ["scheme", page, tip, _press("build", page), _cells()]
+
+
+## Строка страницы о том, чего схеме не хватает и где это взять.
+func _tip(page: int) -> String:
+	var ui: Node = root.get_node("UI")
+	ui.player = _hero
+	var tip: String = _notebook.lack_how(_notebook.PAGES[page])
+	ui.player = null
+	return tip
 
 
 func _give_up() -> Array:

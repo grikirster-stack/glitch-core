@@ -464,6 +464,11 @@ impl GameWorld {
         Some(words.replace("{who}", who))
     }
 
+    /// Просил ли Звездочёт собрать кодовый замок: `Some(true)` — уже и принял его.
+    pub fn lock_order(&self) -> Option<bool> {
+        (self.lock_quest >= ASKED).then_some(self.lock_quest >= LOCKED)
+    }
+
     /// Звездочёт просит кодовый замок у обсерватории, когда котик уже знает логику, а потом
     /// принимает его.
     fn ask_for_lock(&mut self) -> Option<String> {

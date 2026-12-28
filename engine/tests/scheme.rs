@@ -1,0 +1,399 @@
+//! Тетрадь схем: призрак ведёт лапу, его строят вместе, а в мастерской схема встаёт целиком. Покадрово то же
+//! сверяет examples/verify_scheme.rs.
+use mur_glitch_core::{
+    beams::{Device, GREEN, RED},
+    body::center,
+    catalog::{Item, Machine, Tile},
+    hero::Keys,
+    inventory::Stack,
+    math::Vec2,
+    paws::Hands,
+    scheme::{Page, PAGES},
+    skills::Skills,
+    terrain::{Biome, Lands},
+    world::{
+        Command, Firework, GameWorld, Guest, Input, Omen, Outcome, Player, Purse, Sower, Work, STEP,
+    },
+    worldgen::Cell,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const FLOOR: i32 = 24;
+const HOME: i32 = 100;
+
+fn at(right: i32) -> Cell {
+    Cell {
+        x: HOME + right,
+        y: FLOOR - 1,
+    }
+}
+
+/// Где в этой клетке стоит котик.
+fn spot(right: i32) -> Vec2 {
+    Vec2::new(center((HOME + right, 0)).x(), f64::from(FLOOR * 16 - 11))
+}
+
+fn yard() -> GameWorld {
+    level(GameWorld::new(4242, Biome::Meadow, PLAYER))
+}
+
+/// Утро, ровный двор в небе, рюкзак пуст.
+fn level(mut world: GameWorld) -> GameWorld {
+    for x in HOME - 40..=HOME + 40 {
+        for y in 0..FLOOR {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        world.set_tile(x, FLOOR, Tile::STEEL.0);
+    }
+    world.clock.time = 0.3;
+    world.hero.teleport(spot(0));
+    world.hero.facing = 1;
+    world.bag.slots.fill(Stack::EMPTY);
+    world
+}
+
+fn page(title: &str) -> usize {
+    let mut pages = PAGES.iter();
+    pages
+        .position(|page| page.title == title)
+        .expect("такая страница есть")
+}
+
+fn begin(world: &mut GameWorld, title: &str) -> Vec<String> {
+    match world.fulfil(Command::StartGhost(page(title))) {
+        Outcome::Told(words) => words,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Блоки схемы — в рюкзак, начиная с этой ячейки.
+fn pack(world: &mut GameWorld, page: &Page, from: usize) {
+    let needs = page.scheme().needs(&world.catalog);
+    for (slot, (item, count)) in (from..).zip(needs) {
+        world.bag.slots[slot] = Stack::new(item, count);
+    }
+}
+
+fn cells(world: &GameWorld) -> Vec<Cell> {
+    let ghost = world.ghost_of(0).expect("призрак стоит");
+    ghost.cells.iter().map(|spot| spot.cell).collect()
+}
+
+/// Прожить столько секунд с такими руками. Что сказано и сколько блоков встало в призрак.
+fn live(world: &mut GameWorld, hands: Hands, seconds: f64) -> (Vec<String>, usize) {
+    let input = Input {
+        hands,
+        ..Input::default()
+    };
+    let (mut said, mut fitted) = (Vec::new(), 0);
+    for _ in 0..(seconds / STEP).round() as usize {
+        world.play_turn(&[input]);
+        said.append(&mut world.said.clone());
+        let is_fitted = |omen: &&Omen| matches!(omen, Omen::Fitted { .. });
+        fitted += world.omens.iter().filter(is_fitted).count();
+    }
+    (said, fitted)
+}
+
+/// Подойти к клетке, нажать на неё правой кнопкой и отпустить.
+fn put(world: &mut GameWorld, cell: Cell) -> (Vec<String>, usize) {
+    // С дальней от схемы стороны: в клетку, где стоит котик, блок не встанет.
+    world
+        .hero
+        .teleport(Vec2::new(center((cell.x - 2, 0)).x(), spot(0).y()));
+    let hands = Hands {
+        at: center((cell.x, cell.y)),
+        place: true,
+        ..Hands::default()
+    };
+    let (mut said, mut fitted) = live(world, hands, 0.1);
+    let (more, late) = live(world, Hands::default(), 0.3);
+    said.extend(more);
+    fitted += late;
+    (said, fitted)
+}
+
+#[test]
+fn a_lock_built_by_the_ghost_works() {
+    let mut world = yard();
+    let title = "Кодовый замок";
+    pack(&mut world, &PAGES[page(title)], 0);
+    let words = begin(&mut world, title);
+    assert_eq!(words, [format!("Призрак схемы «{title}» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!")]);
+    let cells = cells(&world);
+    assert_eq!(cells.len(), 9);
+    let mut fitted = 0;
+    // В лапе не то: нужный блок призрак берёт сам.
+    for (i, &cell) in cells.iter().enumerate() {
+        let (said, more) = put(&mut world, cell);
+        fitted += more;
+        let done = format!("Схема «{title}» собрана! Включай и пробуй.");
+        assert_eq!(said.contains(&done), i == 8, "{cell:?}: {said:?}");
+    }
+    assert_eq!(fitted, 9);
+    assert!(world.bag.slots.iter().all(Stack::is_empty), "всё встало");
+    let device = |world: &GameWorld, cell| {
+        let i = world.building_at(cell).expect("блок стоит");
+        let placed = &world.beams.placed()[i];
+        (placed.dir, placed.device)
+    };
+    let ember = |world: &GameWorld, cell| match device(world, cell) {
+        (dir, Device::Ember { color, .. }) => (dir, color),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(ember(&world, cells[0]), (0, RED), "светит в дверь");
+    assert_eq!(ember(&world, cells[5]), (1, GREEN), "светит вниз");
+    for cell in &cells[1..=2] {
+        let (_, shutter) = device(&world, *cell);
+        assert!(matches!(shutter, Device::Shutter { yes: true, .. }), "«ДА»");
+    }
+
+    // Замок открывают оба рычага, а не один.
+    let door = cells[3];
+    let is_open = |world: &GameWorld| world.cells.tile(door.x, door.y) == Tile::LIGHT_DOOR_OPEN.0;
+    for (lever, opens) in [(cells[6], false), (cells[8], true), (cells[6], false)] {
+        world
+            .hero
+            .teleport(Vec2::new(center((lever.x, 0)).x(), spot(0).y()));
+        live(&mut world, Hands::default(), 0.1);
+        world.play_turn(&[Input {
+            touch: true,
+            hands: Hands {
+                at: center((lever.x, lever.y)),
+                ..Hands::default()
+            },
+            ..Input::default()
+        }]);
+        live(&mut world, Hands::default(), 0.4);
+        assert_eq!(is_open(&world), opens, "рычаг {lever:?}");
+    }
+}
+
+#[test]
+fn a_block_that_is_not_drawn_does_not_get_into_the_ghost() {
+    let mut world = yard();
+    world.bag.slots[0] = Stack::new(Item::PLANKS, 9);
+    let words = begin(&mut world, "Мигалка");
+    assert_eq!(
+        words.last().unwrap(),
+        "Для схемы не хватает: огонёк, цветная лампа, мигалка"
+    );
+    let cells = cells(&world);
+    let (said, fitted) = put(&mut world, cells[0]);
+    assert_eq!(
+        (said, fitted),
+        (
+            vec!["Сюда нужен блок «Огонёк» — в рюкзаке его нет".into()],
+            0
+        )
+    );
+    // Протащили доски через весь призрак — в нём по-прежнему пусто, а рядом они встали.
+    let mut hands = Hands {
+        place: true,
+        ..Hands::default()
+    };
+    world.hero.teleport(spot(cells[0].x - HOME - 2));
+    for x in cells[0].x - 1..=cells[1].x {
+        hands.at = center((x, cells[0].y));
+        live(&mut world, hands, 0.3);
+    }
+    assert_eq!(world.ghost_of(0).unwrap().pending(), 3);
+    assert_eq!(world.cells.tile(cells[0].x, cells[0].y), Tile::AIR.0);
+    assert_ne!(world.cells.tile(cells[0].x + 1, cells[0].y), Tile::AIR.0);
+    // Готовый огонёк призрак крутить не даёт.
+    world.bag.slots[5] = Stack::new(Item::EMBER, 1);
+    live(&mut world, Hands::default(), 0.1);
+    assert_eq!(put(&mut world, cells[0]).1, 1);
+    let (said, _) = put(&mut world, cells[0]);
+    assert_eq!(said, ["«Огонёк» уже стоит как на схеме — крутить не нужно"]);
+}
+
+#[test]
+fn friends_build_one_scheme_together() {
+    let mut world = yard();
+    world.sower.nick = "Мура".into();
+    let guest = Guest {
+        uid: 77,
+        player: PLAYER,
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        sower: Sower {
+            nick: "Пушок".into(),
+            ..Sower::default()
+        },
+        look: None,
+    };
+    assert_eq!(world.join(guest), 1);
+    begin(&mut world, "Мигалка");
+    let cells = cells(&world);
+    world.pass_turn(1);
+    pack(&mut world, &PAGES[page("Мигалка")], 0);
+    let own: Vec<Cell> = world
+        .ghost_of(0)
+        .unwrap()
+        .cells
+        .iter()
+        .map(|spot| spot.cell)
+        .collect();
+    assert_eq!(own, cells, "друг видит тот же призрак");
+    assert!(world.ghost_of(1).is_none());
+    world.share_turn();
+    let mut told = [Vec::new(), Vec::new()];
+    for cell in cells {
+        for (place, steps) in [(true, 6), (false, 20)] {
+            for _ in 0..steps {
+                world.pass_turn(1);
+                world
+                    .hero
+                    .teleport(Vec2::new(center((cell.x - 2, 0)).x(), spot(0).y()));
+                world.share_turn();
+                let hands = Hands {
+                    at: center((cell.x, cell.y)),
+                    place,
+                    ..Hands::default()
+                };
+                let input = Input {
+                    hands,
+                    ..Input::default()
+                };
+                world.play_turn(&[Input::default(), input]);
+                for (who, told) in told.iter_mut().enumerate() {
+                    world.pass_turn(who);
+                    told.append(&mut world.said.clone());
+                    world.share_turn();
+                }
+            }
+        }
+    }
+    let ghost = world.ghost_of(0).expect("ещё гаснет");
+    assert!(ghost.done.is_some() && ghost.shown() < 1.);
+    let [own, friend] = told;
+    assert!(
+        own.contains(&"Схема «Мигалка» собрана! Включай и пробуй.".into()),
+        "{own:?}"
+    );
+    assert!(
+        friend.contains(&"Схема «Мигалка» котика Мура собрана! Включай и пробуй.".into()),
+        "{friend:?}"
+    );
+    assert!(
+        world.bag.slots.iter().all(Stack::is_empty),
+        "блоки были у друга"
+    );
+}
+
+#[test]
+fn the_ghost_fades_after_a_firework_and_can_be_dropped() {
+    let mut world = yard();
+    pack(&mut world, &PAGES[page("Мигалка")], 0);
+    begin(&mut world, "Мигалка");
+    for cell in cells(&world) {
+        put(&mut world, cell);
+    }
+    let bursts = |world: &GameWorld| {
+        let is_burst = |f: &&Firework| matches!(f, Firework::Burst { .. });
+        world.fireworks.iter().filter(is_burst).count()
+    };
+    assert!(world.ghost_of(0).is_some());
+    live(&mut world, Hands::default(), 1.7);
+    assert!(world.ghost_of(0).is_none() && bursts(&world) == 0);
+
+    begin(&mut world, "Автодверь");
+    let Outcome::Told(words) = world.fulfil(Command::DropGhost) else {
+        panic!("тетрадь молчит");
+    };
+    assert_eq!(words, ["Призрак убран."]);
+    assert!(world.ghost_of(0).is_none());
+    assert_eq!(world.fulfil(Command::DropGhost), Outcome::Told(Vec::new()));
+}
+
+#[test]
+fn a_ghost_joins_the_bench_that_is_already_there() {
+    let mut world = yard();
+    world.build(Machine::Bench, at(-9)).unwrap();
+    live(&mut world, Hands::default(), 0.1);
+    let words = begin(&mut world, "Ночная смена");
+    assert_eq!(words[0], "Призрак схемы «Ночная смена» встал к твоей постройке: Верстак — ← 9 клеток. Нажимай на призраки: блоки встанут и настроятся сами!");
+    let bench = world.ghost_at(at(-9)).copied().expect("верстак в призраке");
+    assert_eq!(bench.item, Item::WORKBENCH);
+    live(&mut world, Hands::default(), 0.2);
+    let ghost = world.ghost_of(0).unwrap();
+    assert!(ghost.is_by_station() && ghost.pending() == 2);
+    // Верстак уже есть, и второй схеме не нужен.
+    let lack = world.scheme_lack(&PAGES[page("Ночная смена")].scheme());
+    let lack: Vec<Item> = lack.into_iter().map(|(item, _)| item).collect();
+    assert_eq!(lack, [Item::COLLECTOR, Item::ACCUMULATOR]);
+}
+
+#[test]
+fn the_workshop_puts_the_whole_scheme_at_once() {
+    let mut world = level(GameWorld::new_workshop(4242, Biome::Meadow, PLAYER, 1));
+    let words = begin(&mut world, "Кодовый замок");
+    assert!(words.is_empty(), "о готовой скажет сам призрак: {words:?}");
+    let (said, fitted) = live(&mut world, Hands::default(), 0.1);
+    assert_eq!(fitted, 9);
+    assert_eq!(said, ["Схема «Кодовый замок» собрана! Включай и пробуй."]);
+    let i = world.building_at(cells(&world)[0]).unwrap();
+    let Work::Ember(ember) = &world.buildings[i].work else {
+        panic!("это огонёк");
+    };
+    assert!(ember.coal > 0, "огоньки с углём");
+
+    // Кругом порода: блоки встают, где пусто, а остальные ждут, пока для них расчистят место.
+    world.fulfil(Command::DropGhost);
+    world.hero.teleport(spot(-20));
+    for x in -40..=-9 {
+        for y in FLOOR - 8..FLOOR {
+            if x != -20 || y < FLOOR - 2 {
+                world.set_tile(HOME + x, y, Tile::STONE.0);
+            }
+        }
+    }
+    let words = begin(&mut world, "Мигалка");
+    assert_eq!(words, ["Схема «Мигалка»: встало 2 блока, ждёт 1 блок. Освободи красные клетки и нажми на призрак — блок встанет сам."]);
+    let ghost = world.ghost_of(0).unwrap();
+    let mut busy = ghost.cells.iter().filter(|spot| world.is_blocked(spot));
+    let cell = busy.next().unwrap().cell;
+    world.set_tile(cell.x, cell.y, Tile::AIR.0);
+    live(&mut world, Hands::default(), 0.2);
+    world.hero.teleport(center((cell.x, cell.y - 3)));
+    let hands = Hands {
+        at: center((cell.x, cell.y)),
+        place: true,
+        ..Hands::default()
+    };
+    let (_, fitted) = live(&mut world, hands, 0.3);
+    assert_eq!(fitted, 1, "в мастерской блок даром");
+}
+
+#[test]
+fn a_ghost_travels_with_a_snapshot_and_does_not_stand_in_a_house() {
+    let mut world = yard();
+    begin(&mut world, "Автодверь");
+    live(&mut world, Hands::default(), 0.5);
+    let mut copy = GameWorld::from_snapshot(&world.snapshot()).expect("снимок читается");
+    assert_eq!(copy.ghost_of(0), world.ghost_of(0));
+    let input = Input {
+        keys: Keys {
+            right: true,
+            ..Keys::default()
+        },
+        ..Input::default()
+    };
+    for _ in 0..60 {
+        world.play_turn(&[input]);
+        copy.play_turn(&[input]);
+    }
+    assert!(copy.snapshot() == world.snapshot(), "миры разошлись");
+
+    world.fulfil(Command::DropGhost);
+    world.hero.indoors = true;
+    let words = begin(&mut world, "Автодверь");
+    assert!(words[0].starts_with("В домике схему не поставить"));
+    assert!(world.ghost_of(0).is_none());
+}

@@ -731,6 +731,10 @@ impl Scene {
         self.draw_talks(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
+        if self.editor_camera().is_none() {
+            self.draw_ghosts(&mut sketch, frame);
+        }
+        done(&sketch, Material::Plain);
         let mut flashes = std::mem::take(&mut self.flashes);
         flashes.clear();
         self.fireworks.draw(&mut flashes);

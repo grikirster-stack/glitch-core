@@ -20,7 +20,7 @@ use crate::{
     state::State,
     worldgen::Cell,
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{format, string::String, vec, vec::Vec};
 
 /// Через столько секунд призрак снова смотрит, что уже стоит.
 const CHECK: f64 = 0.15;
@@ -79,6 +79,12 @@ impl Ghost {
     /// Сколько клеток ещё ждут блока.
     pub fn pending(&self) -> usize {
         self.cells.iter().filter(|cell| !cell.is_done).count()
+    }
+
+    /// Стоит ли в нём готовое рабочее место: над ним — имя работника, и подпись призрака уходит вниз.
+    pub fn is_by_station(&self) -> bool {
+        let mut done = self.cells.iter().filter(|cell| cell.is_done);
+        done.any(|cell| berth::JOIN.contains(&cell.item))
     }
 
     /// Насколько призрак виден: собранный гаснет.
@@ -151,9 +157,34 @@ impl GameWorld {
         lack.filter(|&(_, count)| count > 0).collect()
     }
 
+    /// «Огонёк: сделай лапками: уголь, стекло» — первый блок, которого схеме не хватает, и где его взять. Рецепт
+    /// закрыт — чем он откроется (`SchemeBook.lack_how`). `None` — всё есть или сказать нечего.
+    pub fn scheme_tip(&self, scheme: &Scheme) -> Option<String> {
+        if self.is_workshop() {
+            return None;
+        }
+        let lack = self.scheme_lack(scheme);
+        let mut items = scheme.parts.iter().map(|part| part.item);
+        let item = items.find(|&item| lack.iter().any(|&(other, _)| other == item))?;
+        let (catalog, known) = (&self.catalog, self.known());
+        let recipe = catalog.recipe_of(item, &known);
+        let is_shut = recipe.is_some_and(|recipe| !catalog.unlocked(recipe, &known));
+        let shut = is_shut.then(|| catalog.ways(item, &known).into_iter().next());
+        let way = shut
+            .flatten()
+            .unwrap_or_else(|| catalog.how_to_get(item, &known));
+        (!way.is_empty()).then(|| format!("{}: {way}", catalog.item_name(item)))
+    }
+
     /// Поставить призрак рядом с котиком или к его постройке, а в мастерской — сразу всю схему. Возвращает,
     /// что об этом сказать.
     pub(super) fn start_ghost(&mut self, scheme: &Scheme) -> Vec<String> {
+        if self.hero.indoors {
+            // В игре на Godot призрак вставал в комнате, где его не видно.
+            return vec![
+                "В домике схему не поставить: выйди на улицу и открой тетрадь снова.".into(),
+            ];
+        }
         let berth = self.berth(scheme);
         let ghost = Ghost::new(&self.catalog, &berth.scheme, berth.corner);
         let title = &scheme.title;

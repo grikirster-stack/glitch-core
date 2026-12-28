@@ -38,9 +38,11 @@ pub(crate) fn wrap(text: &str, letters: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut words = text.split_whitespace().peekable();
     while let Some(word) = words.next() {
-        // На узкой плашке переносим «99 %» вместе, иначе знак останется один на строке.
-        let percent = if words.peek() == Some(&"%") { 2 } else { 0 };
-        let need = word.chars().count() + percent;
+        // На узкой плашке переносим «99 %» и «2 с» вместе, иначе знак останется один на строке.
+        let is_number = word.ends_with(|ch: char| ch.is_ascii_digit());
+        let is_unit = |next: &&&str| **next == "%" || is_number && matches!(**next, "с" | "с.");
+        let unit = words.peek().filter(is_unit);
+        let need = word.chars().count() + unit.map_or(0, |unit| 1 + unit.chars().count());
         match lines.last_mut() {
             Some(line) if line.chars().count() + 1 + need <= letters => {
                 line.push(' ');
@@ -57,6 +59,11 @@ fn growth_and_percent_sign_share_a_line() {
     let hint = "Каучуковое дерево растёт: 99 %";
     assert_eq!(wrap(hint, 28), ["Каучуковое дерево растёт:", "99 %"]);
     assert_eq!(wrap(hint, hint.chars().count()), [hint]);
+    let pause = "Пауза: 0,5 · 1 · 2 с. Потом снова с начала";
+    assert_eq!(
+        wrap(pause, 19),
+        ["Пауза: 0,5 · 1 ·", "2 с. Потом снова с", "начала"]
+    );
 }
 
 /// Строка не длиннее стольких букв. Не влезло — в конце многоточие.

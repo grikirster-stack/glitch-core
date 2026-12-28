@@ -83,6 +83,8 @@ pub enum Action {
     Rocket,
     /// Клавиша J: журнал.
     Journal,
+    /// Клавиша N: тетрадь схем.
+    Schemes,
     /// Клавиши K и P: навыки котика и подарок рассвета.
     Skills,
     Gift,
@@ -1184,6 +1186,7 @@ impl App {
             | Action::Pulse
             | Action::Rocket
             | Action::Journal
+            | Action::Schemes
             | Action::Skills
             | Action::Gift
             | Action::RollCall

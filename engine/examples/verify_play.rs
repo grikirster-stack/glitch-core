@@ -26,6 +26,7 @@ use mur_glitch_core::{
     lore::Comfort,
     math::Vec2,
     paws::{Event, Hands},
+    scheme::PAGES,
     skis::Stand,
     terrain::Lands,
     world::{
@@ -754,11 +755,19 @@ fn douse(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
     same
 }
 
-/// Котик нажал в тетради «Построить по схеме», а без страницы — «Убрать призрак». Сошлось ли, что она
-/// ответила и где встали клетки.
+/// Котик нажал в тетради «Построить по схеме», а без страницы — «Убрать призрак». Сошлось ли, чего страница
+/// просит, что тетрадь ответила и где встали клетки.
 fn press_book(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
     let (command, said) = match act {
-        [Variant::Int(page), said, _] => (Command::StartGhost(*page as usize), said),
+        [Variant::Int(page), Variant::String(tip), said, _] => {
+            let page = *page as usize;
+            let ours = world.scheme_tip(&PAGES[page].scheme()).unwrap_or_default();
+            if ours != *tip {
+                eprintln!("{room}, страница {page}\n  Godot {tip}\n  Rust  {ours}");
+                return false;
+            }
+            (Command::StartGhost(page), said)
+        }
         [said] => (Command::DropGhost, said),
         _ => panic!("не о тетради: {act:?}"),
     };
@@ -772,7 +781,7 @@ fn press_book(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
         [x.into(), y.into(), spot.item.0.into(), spot.dir, spot.mode]
     });
     let spots: Vec<i64> = spots.collect();
-    let stands = match act.get(2) {
+    let stands = match act.get(3) {
         Some(Variant::PackedInt64Array(godot)) => *godot == spots,
         _ => spots.is_empty(),
     };
