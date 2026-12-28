@@ -490,12 +490,15 @@ impl GameWorld {
         self.building_at(cell).is_some()
     }
 
-    /// Сосед по миру чинит своё сам, а постройку друга, который вышел из игры, отстоять некому: такие налёт не
-    /// трогает.
+    /// Сосед по миру чинит своё сам, постройку друга, который вышел из игры, отстоять некому, а тайник — не
+    /// база: такие налёт не трогает.
     pub(super) fn is_off_limits(&self, cell: Cell) -> bool {
         self.building_at(cell).is_some_and(|i| {
             let building = &self.buildings[i];
-            building.kind == Kind::KeeperPost || self.is_neighbors(building) || self.is_deserted(i)
+            building.kind == Kind::KeeperPost
+                || self.is_neighbors(building)
+                || self.is_deserted(i)
+                || self.is_treasure(cell)
         })
     }
 
