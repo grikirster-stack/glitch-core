@@ -822,12 +822,15 @@ impl Scene {
         if self.world.is_workshop() {
             list.push((Button::PlayMap, "Играть на этой карте".into()));
         } else if let Some(fish) = self.world.purse.skill_fish() {
-            let name = if self.phone {
-                "Навыки"
+            let words = |name: &str| format!("{name} (рыбок: {fish})");
+            let long = words("Навыки котика");
+            // Под палец, а в переводе и под мышь, если длинное не влезает, — коротко.
+            let fits = text::width(&self.in_lang(&long), 1) < self.sizes().wide - 4;
+            let words = if self.phone || !fits {
+                words("Навыки")
             } else {
-                "Навыки котика"
+                long
             };
-            let words = format!("{name} (рыбок: {fish})");
             list.push((Button::Turn(Page::Skills(0)), words));
         }
         let friends = self.friend_nicks().count();

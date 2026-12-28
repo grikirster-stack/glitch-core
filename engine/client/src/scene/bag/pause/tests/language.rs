@@ -241,3 +241,46 @@ fn answers_and_news_about_keys_skills_and_gifts_are_translated() {
         feed(&scene, "подарок взят");
     }
 }
+
+/// Кадры паузы на каждом языке для вычитки: `MUR_FRAMES=папка cargo test pause_frames -- --ignored`.
+/// В папке появятся `<язык>-<устройство>-<страница>-<ширина>x<высота>.bgra`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn pause_frames_for_proofreading() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        for home in [Device::Keys, Device::Touch] {
+            let mut player = Player::start(&format!("frames-{code}-{home:?}"), home);
+            player.app.profile.language = code.into();
+            let scene = player.scene();
+            scene.lang = Lang::from_code(code);
+            scene.world.purse.fish = Some(57);
+            scene.world.gifts.waits = true;
+            scene.open_pause();
+            scene.pause.as_mut().unwrap().promise = PROMISE.into();
+            let pages = [
+                ("menu", Page::Menu),
+                ("settings", Page::Settings),
+                ("help", Page::Help(0)),
+                ("keys", Page::Keys),
+                ("skills", Page::Skills(0)),
+                ("gift", Page::Gift),
+                ("rules", Page::Rules),
+                ("exit", Page::Exit),
+            ];
+            for (name, page) in pages {
+                if page == Page::Keys && home != Device::Keys {
+                    continue;
+                }
+                player.scene().turn_pause(page);
+                let (wide, tall) = player.app.frame.size;
+                let mut pixels = vec![0u32; (wide * tall) as usize];
+                player.app.render(&mut pixels);
+                let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                let file = format!("{code}-{home:?}-{name}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            }
+        }
+    }
+}
