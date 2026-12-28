@@ -142,7 +142,7 @@ def test(adb):
         check(menu.get("menu") == 1, f"Из паузы не вернулись в главное меню. {menu}")
 
     def worlds():
-        return press(390, y=294)
+        return press(568, y=300)
 
     def open_menu():
         first = start()
@@ -150,13 +150,22 @@ def test(adb):
         # Берём фактическую область после поворота экрана и скрытия системных панелей.
         time.sleep(1)
 
-    # Обычный первый запуск. «Играть» сразу ведёт в лагерь. До первого дела мир не записывается.
+    # Обычный первый запуск. «Играть» сразу ведёт в первую главу. До первого дела она не записывается.
     offset = len(events())
     open_menu()
     wait("SOUND")
     game = press(430, y=146)
-    check(game.get("world") == 31337 and game.get("biome") == 0 and game.get("bag", 0) > 0,
-          f"«Играть» не привело в лагерь со стартовым набором. {game}")
+    check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
+          f"«Играть» не привело в первую главу. {game}")
+    pad("menu")
+    leave()
+    # «Главы»: вторая ещё закрыта.
+    check(press(468, y=300).get("chapter") == 1, "Не открылась страница «Главы»")
+    check(press(200, y=100).get("chapter") == 1, "Закрытая глава выбралась")
+    check("chapter" not in back(), "«Назад» не закрыло «Главы»")
+    game = press(384, y=268)
+    check(game.get("world") == 31337 and game.get("biome") == 0 and game.get("bag", 0) > 0
+          and "chapter" not in game, f"«Свободная игра» не привела в лагерь. {game}")
     # Номер мира дня — дата на телефоне. По субботам он начинается в другом краю, и сид там свой.
     pad("menu")
     leave()
