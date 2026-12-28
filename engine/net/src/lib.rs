@@ -25,6 +25,7 @@ mod place;
 mod probe;
 mod report;
 mod search;
+mod sip;
 mod squeeze;
 mod visit;
 mod wire;
@@ -38,6 +39,7 @@ pub use place::{Lookup, Place};
 pub use probe::{Answer, Probe};
 pub use report::{Quota, Reason, Report, Verdict};
 pub use search::{Found, Search};
+pub use sip::sip;
 pub use visit::{End, Status, Visit};
 pub use wire::{own_address, spell, Traffic, Udp, Wire};
 

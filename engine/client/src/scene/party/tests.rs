@@ -560,3 +560,18 @@ fn a_guest_can_retry_the_chapter_result_after_the_host_leaves() {
     assert!(profile.has_passed(chapter));
     assert_eq!(crate::worlds::purse(&own, &profile).fish, reward);
 }
+
+#[test]
+fn a_guest_profile_gets_its_secret_once_and_keeps_it() {
+    let mut duo = Duo::new("secret");
+    let secret = duo.guest.app.profile.secret;
+    assert_ne!(secret, 0, "тайна появилась к первому стуку");
+    assert_ne!(secret, duo.guest.app.profile.uid);
+    // Профиль хранит её: прочитанный заново, он стучится с той же тайной.
+    let again = crate::worlds::profile(&duo.guest.app.worlds, None);
+    assert_eq!(
+        (again.uid, again.secret),
+        (duo.guest.app.profile.uid, secret)
+    );
+    assert_eq!(duo.guest.scene().world.players(), 2);
+}

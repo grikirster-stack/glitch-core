@@ -369,8 +369,10 @@ impl Scene {
         };
         match visit.status() {
             Status::Over(
-                end
-                @ (End::Closed | End::Refused(Refusal::Build | Refusal::Full | Refusal::Barred)),
+                end @ (End::Closed
+                | End::Refused(
+                    Refusal::Build | Refusal::Full | Refusal::Barred | Refusal::Stranger,
+                )),
             ) => {
                 party.over = Some(end);
             }

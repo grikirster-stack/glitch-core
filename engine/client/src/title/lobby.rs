@@ -98,6 +98,8 @@ pub(crate) struct Lobby {
     focus: usize,
     told: String,
     remainder: u32,
+    /// Тайна профиля: с ней стучимся, чтобы хозяин мира узнал своего котика.
+    pub secret: u64,
 }
 
 /// Почему в мир не попали или больше в нём не играем.
@@ -110,6 +112,9 @@ fn why(end: End) -> &'static str {
         End::Refused(Refusal::Same) => "Этот котик уже там играет. Подожди десять секунд",
         End::Refused(Refusal::Barred) => {
             "Вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат"
+        }
+        End::Refused(Refusal::Stranger) => {
+            "Этот котик уже приходил сюда с другого устройства. Играй с него или перенеси профиль"
         }
     }
 }
@@ -442,7 +447,8 @@ impl Lobby {
     }
 
     pub fn knock_over(&mut self, wire: Box<dyn Wire>, at: SocketAddr, key: u32, me: Guest) {
-        self.road = Some(Road::Knocking(Visit::new(wire, at, me).with_key(key)));
+        let visit = Visit::new(wire, at, me).with_key(key);
+        self.road = Some(Road::Knocking(visit.with_secret(self.secret)));
     }
 
     /// Дальше дороги нет.
