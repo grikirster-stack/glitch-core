@@ -208,7 +208,7 @@ pub fn check(system: &str) {
                 }
                 let mut same = meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
-                    & meet_wilds(&when, &world, &mut wilds)
+                    & meet_wilds(&when, &mut world, &mut wilds)
                     & (godot == rust);
                 if let Some(heard) = expected.list("said").get(frame) {
                     let said = world.said.join("\n");

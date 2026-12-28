@@ -466,9 +466,10 @@ func _whole_frame() -> Array:
 	var laid: Array = _save._item_nodes()
 	_haunt(stars, flasks)
 	# Останется ли от постройки, которую сломала тень, предмет, решает общий случай игры. Правило
-	# сверено в registry, здесь такой вещи нет ни там, ни там. Ящик, который опрокинул дикий червь, цел всегда.
+	# сверено в registry, здесь такой вещи нет ни там, ни там. А ящик, который опрокинул дикий червь, цел всегда.
+	var is_box_broken := built.any(func(m: Node2D) -> bool: return m.kind == "RequestBox" and m.hp <= 0.0)
 	for e: Node2D in _save._item_nodes():
-		if not laid.has(e) and e.despawn and e.bag.is_empty() \
+		if not laid.has(e) and e.bag.is_empty() and (e.item_id != IDs.I.REQUEST_BOX or is_box_broken) \
 				and String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
 			e.free()
 	# Звёздочку, которая воткнулась в стену, случай не подбрасывает.

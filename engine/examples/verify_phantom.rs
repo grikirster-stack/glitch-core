@@ -130,7 +130,7 @@ pub fn check(system: &str, extra: Extra) {
                     )
                     & meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
-                    & meet_wilds(&when, &world, &mut wilds)
+                    & meet_wilds(&when, &mut world, &mut wilds)
                     & same(&when, "ещё", extras[frame].as_array().unwrap(), &more);
                 // Чужие звуки в игре приходят по сети, здесь её нет.
                 let noise = (cats == 1).then(|| heard.listen(&world.ear, expected, frame));
