@@ -286,6 +286,10 @@ fn the_hovered_tab_is_distinct_from_the_selected_one() {
 /// Кнопка. Надпись тоже крупная, если влезает.
 pub(crate) fn wide_button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
     panel(c, rect, if chosen { MINT } else { BORDER }, fill);
+    wide_label(c, rect, label);
+}
+
+pub(crate) fn wide_label(c: &mut Canvas<'_>, rect: Rect, label: &str) {
     let (x, y, wide, tall) = rect;
     let size = if text::width(label, 2) < wide - 6 {
         2

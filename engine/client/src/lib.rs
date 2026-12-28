@@ -163,6 +163,7 @@ pub struct App {
     /// Будет ли в новом мире ярмарка соседей. Потом этого не поменять.
     fair: bool,
     marks: atlas::marks::Card,
+    history: Option<atlas::history::Card>,
     workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
     worlds: PathBuf,
@@ -273,6 +274,7 @@ impl App {
             page: None,
             fair: true,
             marks: atlas::marks::Card::Hidden,
+            history: None,
             workshop: None,
             profile: worlds::profile(&worlds, None),
             calm_at_start: false,
@@ -401,6 +403,9 @@ impl App {
         }
         if self.workshop.is_some() {
             self.choose_workshop(Action::Close);
+            return true;
+        }
+        if self.history.take().is_some() {
             return true;
         }
         if self.marks.open() {
@@ -778,6 +783,7 @@ impl App {
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
     fn change_screen(&mut self) {
+        self.history = None;
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
         self.keys.fill(false);
@@ -1253,12 +1259,20 @@ impl App {
         if let Some(menu) = &mut self.menu {
             menu.clear();
         }
+        // Пока выбирали файл, другое окно могло изменить порядок миров
+        // или убрать текущую карту вместе с её историей.
+        let previous = match &self.page {
+            Some(Page::Own(own)) => self.own.get(own.number).cloned(),
+            _ => None,
+        };
         self.find_worlds();
         let player = worlds::player(&self.profile, self.home);
         let received = worlds::receive(&self.worlds, file, name, player);
         self.refusal = received.as_ref().err().copied();
-        if let Ok(path) = received {
+        if received.is_ok() {
             self.find_worlds();
+        }
+        if let Some(path) = received.ok().or(previous) {
             let number = self.own.iter().position(|own| *own == path);
             self.page = number.map(|number| self.own_page(number));
         }
@@ -1320,6 +1334,17 @@ impl App {
         })
     }
 
+    /// Подтверждение на другом устройстве тоже ждёт отпускания первой кнопки.
+    fn removing_in_atlas(&self) -> Option<Button> {
+        if self.history.is_some() {
+            Some(Button::Y)
+        } else if self.workshop.is_some() && !self.workshop_typing() {
+            Some(Button::Back)
+        } else {
+            None
+        }
+    }
+
     fn trigger(&mut self, action: Action) {
         if self.in_menu() {
             self.menu_key(action);
@@ -1343,12 +1368,27 @@ impl App {
             return;
         }
         if self.page.is_some() {
+            if action == Action::Take
+                && self.removing_in_atlas().is_some_and(|button| {
+                    !self.touches.is_empty()
+                        || self.keys[Action::Take as usize] && self.controller.holds(button)
+                })
+            {
+                return;
+            }
+            if self.history.is_some() {
+                self.choose_copy(action);
+                return;
+            }
             if self.workshop.is_some() || !self.marks.open() && action == Action::WorkshopClock {
                 self.choose_workshop(action);
                 return;
             }
             if self.marks.open() || action == Action::Bag {
                 self.choose_marks(action);
+                return;
+            }
+            if action == Action::Use && self.open_copies() {
                 return;
             }
             if matches!(
@@ -1556,6 +1596,7 @@ impl App {
         let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
+        let history = self.history.is_some();
         let workshop = self.workshop.is_some();
         let typing = self.workshop_typing();
         let naming = self.has_name_box();
@@ -1568,9 +1609,16 @@ impl App {
             {
                 continue;
             }
+            if history
+                && matches!(button, Button::Y | Button::A)
+                && (now.buttons != button.bit() || leaned.is_some())
+            {
+                continue;
+            }
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
             if self.marks.open() != marks
+                || self.history.is_some() != history
                 || self.workshop.is_some() != workshop
                 || self.workshop_typing() != typing
                 || self.has_name_box() != naming
@@ -1632,6 +1680,9 @@ impl App {
                     self.controller.mute(button);
                     return;
                 }
+                Button::Y if self.history.is_some() => Action::Take,
+                Button::Up if self.history.is_some() => Action::Up,
+                Button::Down if self.history.is_some() => Action::Down,
                 Button::Up if self.in_menu() || self.workshop.is_some() => Action::Up,
                 Button::Down if self.in_menu() || self.workshop.is_some() => Action::Down,
                 Button::B | Button::Back if self.in_menu() => Action::Close,
@@ -1975,6 +2026,7 @@ impl App {
         let (x, y, w, h) = atlas::PLAY;
         self.scene.is_none()
             && self.workshop.is_none()
+            && self.history.is_none()
             && !self.marks.open()
             && self
                 .page
@@ -2020,7 +2072,16 @@ impl App {
                 return;
             }
             // Второй палец не должен подтверждать «Заново», пока первый ещё на экране.
-            let fresh = touch.is_none() && id != SECOND && self.touches.is_empty();
+            let fresh = touch.is_none()
+                && id != SECOND
+                && self.touches.is_empty()
+                && !self.removing_in_atlas().is_some_and(|button| {
+                    self.keys[Action::Take as usize] || self.controller.holds(button)
+                });
+            if self.tap_copies(x, y, fresh) {
+                self.touches.insert(id, Touch::Blocked);
+                return;
+            }
             if fresh && self.offers_fair() && atlas::on_fair(x, y) {
                 self.touches.insert(id, Touch::Blocked);
                 self.trigger(Action::Journal);
@@ -2060,7 +2121,14 @@ impl App {
                 Action::File => self.home == Device::Touch && self.page.is_some(),
                 _ => self.page.is_none(),
             })
-            .find(|(_, bx, by)| in_view && (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26)
+            .find(|&&(_, bx, by)| {
+                in_view
+                    && if self.page.is_some() {
+                        atlas::on_key(x, y, bx, by)
+                    } else {
+                        (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26
+                    }
+            })
             .map_or(Touch::Field, |b| Touch::Button(b.0));
         let previous = self.touches.insert(id, button);
         if let Touch::Button(action) = button {
@@ -2247,9 +2315,18 @@ impl App {
                 self.refusal,
                 self.home == Device::Touch,
                 self.hides_mouse(),
+                self.atlas_pointer(),
             );
             if self.offers_fair() {
-                atlas::draw_fair(&mut stage, self.fair, self.hides_mouse());
+                atlas::draw_fair(
+                    &mut stage,
+                    self.fair,
+                    self.hides_mouse(),
+                    self.atlas_pointer(),
+                );
+            }
+            if self.draw_copies(&mut stage) {
+                return;
             }
             self.draw_marks(&mut stage);
             self.draw_workshop(&mut stage);

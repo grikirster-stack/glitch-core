@@ -183,5 +183,16 @@ pub(crate) fn dawn(own: &Path, path: &Path, day: i64, bytes: &[u8]) -> io::Resul
     Ok(())
 }
 
+mod restore;
+pub(crate) use restore::{CopyInfo, History};
+
+/// В атласе достаточно сосчитать имена. Файлы читаем при открытии списка.
+pub(crate) fn count(path: &Path) -> usize {
+    let Some(own) = path.parent() else { return 0 };
+    directory(own, path)
+        .and_then(|dir| records(&dir))
+        .map_or(0, |files| files.len())
+}
+
 #[cfg(test)]
 mod tests;
