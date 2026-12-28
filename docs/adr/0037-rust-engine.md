@@ -175,7 +175,7 @@ Rust позволяет явно управлять размещением и в
 |---|---|---:|
 | **Мир** | | |
 | Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
-| Свои схемы и их коды, «Детали за рыбки», советы двору | часть `ui/scheme_book`, `world/scheme_*` | 1 160 |
+| Детали схемы за рыбки и советы двору | `world/scheme_kit`, `world/scheme_advice`, `world/scheme_goal` | 776 |
 | **Сеть, М4** | | |
 | Сервер, вселенная и «Наши миры», модератор чата, хранитель мира ([чего не переносим](0041-rust-net.md#4-чего-не-переносим)) | `net/server_*`, `net/universe`, `net/links`, `net/world_list`, `net/net_lapse`, `net/net_away`, `net/chat_watch`, `net/share_codes`, `machines/keeper_post`, `world/keeper_*` | 9 967 |
 | **Остальное, М5** | | |

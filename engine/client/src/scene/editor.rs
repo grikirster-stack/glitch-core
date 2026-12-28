@@ -32,7 +32,7 @@ pub(super) struct Editor {
     dirty: bool,
     stroke: Option<ink::Stroke>,
     area: area::Selection,
-    name: Option<album::Name>,
+    name: Option<album::Naming>,
     fingers: Vec<(i32, Vec2)>,
     drag: Option<Drag>,
 }
@@ -435,10 +435,10 @@ impl Scene {
     }
 }
 
-type Area = [i32; 4];
+pub(super) type Area = [i32; 4];
 const MINT: u32 = 0x7fe6d2;
 
-fn inside([x, y, w, h]: Area, (u, v): (i32, i32)) -> bool {
+pub(super) fn inside([x, y, w, h]: Area, (u, v): (i32, i32)) -> bool {
     (x..x + w).contains(&u) && (y..y + h).contains(&v)
 }
 
