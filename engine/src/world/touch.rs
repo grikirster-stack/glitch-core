@@ -50,6 +50,10 @@ pub enum Deed {
     /// Погладить работника и узнать, чем он занят, положить рыбок в копилку, забрать их с почты. Такую
     /// постройку E тоже не разбирает: работник не съедет случайно.
     Visit,
+    /// Снять рыбку с крючка у копилки соседа по ярмарке, пока замок на ней погас.
+    Heist,
+    /// Подсмотреть схему во дворе соседа. Саму постройку это не меняет.
+    Scheme,
     /// Занять свободный прокат или взять снаряжение.
     Rent,
     /// Отлить следующую ступень или потереть нос фигуре.
@@ -407,6 +411,11 @@ impl GameWorld {
         if away < REPAIR_REACH && building.mends_with(held) {
             return Some(Deed::Repair);
         }
+        if away < REACH && building.kind == Kind::Pail && self.can_heist(self.uid, building.cell) {
+            return Some(Deed::Heist);
+        } else if away < REACH && self.neighbor_scheme(building.cell).is_some() {
+            return Some(Deed::Scheme);
+        }
         let deed = match (building.kind, &building.work) {
             (Kind::CatBed, _) if away >= BED_REACH => return None,
             (
@@ -515,7 +524,8 @@ impl GameWorld {
             Place::Bucket(_) | Place::Flask => placing && water,
             _ => false,
         };
-        if turns && (placing || mirror) {
+        // Датчик и огонёк соседа по ярмарке не крутят, а подсматривают.
+        if turns && (placing || mirror) && self.neighbor_scheme(cell).is_none() {
             return None;
         }
         let target = self.target(cell);
@@ -538,6 +548,8 @@ impl GameWorld {
                 Deed::Door
                     | Deed::Open
                     | Deed::Visit
+                    | Deed::Heist
+                    | Deed::Scheme
                     | Deed::Rent
                     | Deed::Statue
                     | Deed::Collect
@@ -712,6 +724,17 @@ impl GameWorld {
             (Deed::Visit, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| self.visit(i)).flatten();
+            }
+            (Deed::Heist, Some(i)) => {
+                key.used = true;
+                if fresh {
+                    self.press_heist(i);
+                }
+                return None;
+            }
+            (Deed::Scheme, _) => {
+                key.used = true;
+                return fresh.then_some(Reply::Foreign(cell));
             }
             (Deed::Rent, Some(i)) => {
                 key.used = true;

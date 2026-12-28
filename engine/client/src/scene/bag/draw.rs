@@ -775,7 +775,8 @@ pub(super) fn tone(notice: Notice) -> u32 {
         _ => GOOD,
     };
     match notice {
-        Notice::Shut | Notice::Rented | Notice::Sorted(None) | Notice::Unmarked(_) => WARN,
+        Notice::Shut | Notice::Rented | Notice::Locked => WARN,
+        Notice::Sorted(None) | Notice::Unmarked(_) => WARN,
         Notice::Grabbed(_, 0) | Notice::Moved(_, 0, _) => BAD,
         Notice::Emptied(moved) | Notice::Filled(moved) => sum(moved),
         Notice::Sorted(Some(moved)) if moved.count > 0 => GOOD,

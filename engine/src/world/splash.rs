@@ -282,8 +282,9 @@ impl GameWorld {
             }
             Target::Shade(number) => {
                 let mut pack = core::mem::take(&mut self.phantoms);
-                let is_thief = |shade: &&mut Phantom| shade.number == number && shade.stolen() > 0;
-                if let Some(shade) = pack.iter_mut().find(is_thief) {
+                let mut shades = pack.iter_mut().filter(|shade| shade.number == number);
+                let is_afraid = |shade: &&mut Phantom| shade.stolen() > 0 || shade.is_spy();
+                if let Some(shade) = shades.next().filter(is_afraid) {
                     shade.drop_fish(self);
                     shade.scare(BIRD_SPLASH_FLEE, at);
                 }

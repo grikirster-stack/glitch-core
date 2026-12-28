@@ -2,9 +2,9 @@
 //! клиент, а здесь — что из них выходит. Правила — scripts/net/inv_ops.gd и клики из
 //! scripts/ui/inventory_panel.gd.
 
-mod words;
+pub mod words;
 
-use super::{Building, Chest, GameWorld, Pace};
+use super::{building::is_fair_neighbor, Building, Chest, GameWorld, Pace};
 use crate::{
     body::center,
     catalog::{
@@ -111,6 +111,8 @@ pub enum Notice {
     Shut,
     /// Прокатное в сундук не кладут.
     Rented,
+    /// Сундук чужой: положить можно, а взять — нет.
+    Locked,
     /// Стопка из сундука ушла в рюкзак. Ноль — он полон.
     Grabbed(Item, u32),
     /// Стопка из рюкзака ушла сюда. Ноль — здесь ей нет места.
@@ -305,9 +307,36 @@ impl GameWorld {
         self.buildings[i].chest.is_some().then_some(i)
     }
 
+    /// Чужой ли это сундук: положить в него можно, а взять — нет. Так заперто всё у соседей по ярмарке
+    /// (`Chest.locked_to`).
+    pub fn is_foreign_chest(&self, i: usize) -> bool {
+        let chest = self.buildings[i].chest.as_ref();
+        chest
+            .and_then(|chest| chest.owner)
+            .is_some_and(is_fair_neighbor)
+    }
+
+    fn opens_foreign(&self) -> bool {
+        self.opened().is_some_and(|i| self.is_foreign_chest(i))
+    }
+
+    /// Вынесло бы нажатие чужое: взяло стопку из запертого сундука или обменяло на неё свою
+    /// (`InvOps._takes_from_locked`).
+    fn takes_foreign(&self, slot: Slot) -> bool {
+        let (Slot::Chest(slot), true) = (slot, self.opens_foreign()) else {
+            return false;
+        };
+        let chest = self.opened().and_then(|i| self.buildings[i].chest.as_ref());
+        let there = chest.and_then(|chest| chest.slots.get(slot));
+        there.is_some_and(|there| !there.is_empty() && !there.same(&self.hand))
+    }
+
     /// Нажать на ячейку. Левая кнопка берёт стопку, кладёт её или меняет на ту, что в ячейке,
     /// правая (`second`) берёт половину и кладёт по одной.
     pub fn click(&mut self, slot: Slot, second: bool) -> Option<Notice> {
+        if self.takes_foreign(slot) && !self.hand.item.is_rented() {
+            return Some(Notice::Locked);
+        }
         let opened = self.opened();
         let hand = &mut self.hand;
         let (cell, swap) = match slot {
@@ -331,6 +360,9 @@ impl GameWorld {
     /// Щелчок с Shift: вся стопка едет в сундук или обратно, а без сундука — в быстрый ряд
     /// или из него.
     pub fn quick(&mut self, slot: Slot) -> Option<Notice> {
+        if matches!(slot, Slot::Chest(_)) && self.opens_foreign() {
+            return Some(Notice::Locked);
+        }
         let chest = self.opened().map(|i| self.buildings[i].slots());
         let (bag, catalog) = (&mut self.bag, &self.catalog);
         let notice = match (slot, chest) {
@@ -368,6 +400,9 @@ impl GameWorld {
     /// «Забрать всё».
     pub fn empty_chest(&mut self) -> Option<Notice> {
         let opened = self.opened()?;
+        if self.is_foreign_chest(opened) {
+            return Some(Notice::Locked);
+        }
         let slots = self.buildings[opened].slots();
         Some(Notice::Emptied(self.bag.take(&self.catalog, slots)))
     }
@@ -490,6 +525,10 @@ impl GameWorld {
     /// Бросить столько штук прямо из ячейки.
     pub fn throw_from(&mut self, slot: Slot, count: u32) -> Option<Notice> {
         let mut stack = *self.stack_at(slot)?;
+        let is_foreign = matches!(slot, Slot::Chest(_)) && self.opens_foreign();
+        if is_foreign && !stack.is_empty() {
+            return Some(Notice::Locked);
+        }
         let notice = self.throw(&mut stack, count);
         *self.stack_at(slot)? = stack;
         notice

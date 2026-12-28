@@ -2,7 +2,11 @@
 //! одно кривое поле — и книга негодна (`NeighborFair._valid`).
 
 use super::score::{rating, with_shift, Cash, Lane, Shift, LIGHT_NEED, MAX_POINTS, WINDOW};
-use crate::{catalog::balance::HEIST_WISE, godot::Variant, state::State};
+use crate::{
+    catalog::balance::{HEIST_FISH, HEIST_NEED, HEIST_WISE},
+    godot::Variant,
+    state::State,
+};
 use alloc::{string::String, vec::Vec};
 use core::ops::RangeInclusive;
 
@@ -270,6 +274,15 @@ impl Feud {
 }
 
 impl Night {
+    /// Сколько крючков на замке соседа и сколько рыбок за вылазку.
+    pub fn hooks(&self) -> i32 {
+        HEIST_NEED + self.wise
+    }
+
+    pub fn prize(&self) -> i32 {
+        HEIST_FISH + self.wise
+    }
+
     /// Новая вражда — новый счёт. Замок соседа помнит, чему научился.
     fn start(&mut self) {
         (self.spies, self.heists, self.is_told) = (None, None, false);

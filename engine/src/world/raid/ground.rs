@@ -4,7 +4,10 @@
 
 use super::Side;
 use crate::{
-    catalog::Tile,
+    catalog::{
+        balance::{SPY_HERO_GAP, SPY_STEPS, SPY_STEPS_MAX, SPY_STEPS_MIN},
+        Tile,
+    },
     path::Paths,
     terrain::{HEIGHT, WIDTH},
     worldgen::Cell,
@@ -183,6 +186,39 @@ impl<'a> Ground<'a> {
             self.shut.extend(walk.cells().filter(is_beside));
         }
         best
+    }
+
+    /// Откуда крадётся лазутчик соседа: под небом, в стольких шагах от копилки, лучше со стороны его двора (`toward`:
+    /// −1 — запад, 1 — восток) и не рядом с котиками. Дороги с улицы нет — `None`.
+    pub fn outpost(&mut self, target: Cell, toward: i32, busy: &[Cell]) -> Option<Cell> {
+        let walk = self.walk_back(target, None, SPAN_UP);
+        let mut best = None;
+        for step in &walk.steps {
+            let Step { cell, count, .. } = *step;
+            // Обход помнит и клетки, с которых тень падает: лазутчик выходит с земли, а не с неба.
+            let floor = Cell {
+                y: cell.y + 1,
+                ..cell
+            };
+            let is_far = (SPY_STEPS_MIN..=SPY_STEPS_MAX).contains(&count);
+            if !is_far || !self.is_under_sky(cell) || !self.is_wall(floor) {
+                continue;
+            }
+            let (_, above) = gap(cell, target);
+            let is_other = toward != 0 && (cell.x - target.x).signum() != toward;
+            // С крыши и с настила соседа он тоже дойдёт, но прыгать с высоты ему незачем: земля лучше.
+            let drop = (above - DROP_MAX / 2).max(0);
+            let key = (is_other, (count - SPY_STEPS).abs() + drop, cell.y, cell.x);
+            let is_close = |&at: &Cell| {
+                let (aside, above) = gap(at, cell);
+                aside.max(above) < SPY_HERO_GAP
+            };
+            let is_better = best.is_none_or(|(known, _)| key < known);
+            if is_better && !busy.iter().any(is_close) && self.fits(&walk, step) {
+                best = Some((key, cell));
+            }
+        }
+        best.map(|(_, cell)| cell)
     }
 
     /// Вход к началу налёта. За время предупреждения двери и стены меняются: прежний, если дорога

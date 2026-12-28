@@ -4,7 +4,8 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready,
+    Answer, ConsoleOp, FairAct, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot,
+    Unready,
 };
 use crate::{
     catalog::Item,
@@ -99,6 +100,24 @@ pub enum Command {
         cell: Cell,
         op: ConsoleOp,
     },
+    /// Дело на ярмарке соседей.
+    Fair(FairAct),
+}
+
+impl Command {
+    /// Постройка, которую эта команда настраивает.
+    fn sets_up(&self) -> Option<Cell> {
+        match *self {
+            Self::ChooseOrder { chest: cell, .. }
+            | Self::StepOrder { chest: cell, .. }
+            | Self::ChooseSample { place: cell, .. }
+            | Self::Neuron { cell, .. }
+            | Self::Screen { cell, .. }
+            | Self::Request { cell, .. }
+            | Self::Console { cell, .. } => Some(cell),
+            _ => None,
+        }
+    }
 }
 
 /// Чем дело кончилось. Слова подбирает клиент.
@@ -124,6 +143,11 @@ pub enum Outcome {
 impl GameWorld {
     /// Сделать дело сразу, не дожидаясь шага.
     pub fn fulfil(&mut self, command: Command) -> Outcome {
+        // Во дворе соседа по ярмарке всё его: ни ленты, ни заказов котик там не правит.
+        let is_foreign = |cell| self.yard_at(cell).is_some() && self.building_at(cell).is_some();
+        if command.sets_up().is_some_and(is_foreign) {
+            return Outcome::Words("Постройка далеко.".into());
+        }
         match command {
             Command::Select(slot) => {
                 if slot < self.bag.hotbar() {
@@ -193,6 +217,10 @@ impl GameWorld {
             }
             Command::Console { cell, op } => {
                 Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
+            }
+            Command::Fair(act) => {
+                let refused = self.attend_fair(act).err();
+                Outcome::Words(refused.unwrap_or_default().into())
             }
         }
     }

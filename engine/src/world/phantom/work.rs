@@ -84,6 +84,8 @@ impl Phantom {
                 }
                 self.strike_prey(world);
             }
+            // Что делать у копилки лазутчику, решает книга заданий.
+            Shadow::Shade if self.is_spy() => {}
             Shadow::Shade => self.drain(world),
             Shadow::Burrower if self.mood == Mood::Chase => self.dig(world),
             _ => {}

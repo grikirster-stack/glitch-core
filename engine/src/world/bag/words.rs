@@ -4,6 +4,9 @@ use super::{Book, GameWorld, Line, Moved, Notice, Side};
 use crate::catalog::{Item, Place};
 use alloc::{format, string::String, vec::Vec};
 
+/// Чужой сундук открыт, а взять из него нельзя.
+pub const LOCKED: &str = "Это чужой сундук: положить можно, взять — нет.";
+
 impl Notice {
     pub fn words(self, world: &GameWorld) -> String {
         let name = |item| world.catalog.item_name(item);
@@ -12,6 +15,7 @@ impl Notice {
                            «Навыки котика»)."
                 .into(),
             Self::Rented => "Прокатное в сундук не кладут: срок идёт, пока оно у тебя".into(),
+            Self::Locked => LOCKED.into(),
             Self::Grabbed(item, 0) => {
                 format!("Рюкзак полон — некуда забрать {}.", name(item))
             }

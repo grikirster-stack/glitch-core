@@ -1,13 +1,14 @@
 //! Тень в мире: решает, куда идти, идёт и бьёт (scripts/entities/phantom.gd).
 //!
 //! Какие тени выйдут и когда, решает директор ночи ([`crate::night`]), с миром их связывает
-//! `threat.rs`. Лазутчик ярмарки, осада глав и игра по сети придут со своими системами.
+//! `threat.rs`. Осада глав придёт со своей системой.
 
 mod breath;
 mod flight;
 mod quarry;
 mod raider;
 mod route;
+mod sneak;
 mod thief;
 mod work;
 
@@ -17,7 +18,7 @@ pub(super) use thief::Catch;
 use super::{clock::STEP, GameWorld, Omen};
 use crate::{
     body::{cell_of, center, Ray, Walker},
-    catalog::balance::DOPPEL_GAZE_PX,
+    catalog::balance::{DOPPEL_GAZE_PX, SPY_SNEAK},
     hero::Hurt,
     light::Lights,
     math::{move_toward, sin, Vec2},
@@ -33,6 +34,7 @@ use flight::Fear;
 use quarry::Quarry;
 use raider::Raider;
 use route::Route;
+use sneak::Sneak;
 use work::Work;
 
 /// Тело пешей тени и мотылька.
@@ -125,6 +127,8 @@ pub struct Phantom {
     bold: bool,
     /// Есть у тени налёта: она идёт к постройке, а не к герою.
     raid: Option<Raider>,
+    /// Есть у лазутчика соседа: он идёт к копилке.
+    sneak: Option<Sneak>,
     route: Route,
     fear: Fear,
     breath: Breath,
@@ -221,6 +225,7 @@ impl Phantom {
             lead: Vec2::default(),
             bold: false,
             raid: None,
+            sneak: None,
             route: Route::default(),
             fear: Fear::default(),
             breath: Breath::default(),
@@ -242,7 +247,7 @@ impl Phantom {
             gap: self.gap,
             resting: self.is_resting(),
             on_duty: self.is_raider(),
-            spy: false,
+            spy: self.is_spy(),
         }
     }
 
@@ -310,7 +315,7 @@ impl Phantom {
 
     /// Гонится за героем, а не за постройкой.
     pub fn hunts(&self) -> bool {
-        self.mood == Mood::Chase && self.prey.is_none() && !self.is_raider()
+        self.mood == Mood::Chase && self.prey.is_none() && !self.is_small()
     }
 
     /// Идти к точке столько секунд. `bold` — и сквозь свет, пока не дойдёт.
@@ -325,10 +330,10 @@ impl Phantom {
         }
     }
 
-    /// Звёздочка ниндзя ранила тень: столько секунд она идёт к нему, а не к герою. Тень налёта с
-    /// курса не сбить.
+    /// Звёздочка ниндзя ранила тень: столько секунд она идёт к нему, а не к герою. Тень налёта и
+    /// лазутчика с курса не сбить.
     pub(super) fn grudge(&mut self, seconds: f64, at: Vec2) {
-        if self.stun > 0.0 || self.is_raider() {
+        if self.stun > 0.0 || self.is_small() {
             return;
         }
         (self.bold, self.approach, self.lead) = (false, seconds, at);
@@ -388,8 +393,8 @@ impl Phantom {
             return;
         }
         let (light, hero_light) = self.look_around(world);
-        // У налёта свой курс: передышек он не знает.
-        if self.stun <= 0.0 && !self.is_raider() {
+        // У налёта и лазутчика свой курс: передышек они не знают.
+        if self.stun <= 0.0 && !self.is_small() {
             self.breathe(world, others);
         }
         // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт. Мышку она тоже не
@@ -410,7 +415,7 @@ impl Phantom {
             self.pace(hero_light) * world.chill_at(self.position)
         };
         let way = self.steer(world, gap, travels);
-        let way = if self.is_gnawing() {
+        let way = if self.is_gnawing() || self.is_at_bank() {
             Vec2::default()
         } else {
             self.keep_dry(world, way)
@@ -461,7 +466,7 @@ impl Phantom {
 
     /// Остаётся ли в мире. Забывшая о герое растворяется, если он далеко.
     fn stays(&self, world: &GameWorld, gap: f64) -> bool {
-        let is_busy = self.mood == Mood::Chase || self.is_raider();
+        let is_busy = self.mood == Mood::Chase || self.is_small();
         if is_busy || self.fear.left > 0.0 || self.approach > 0.0 {
             return true;
         }
@@ -516,7 +521,9 @@ impl Phantom {
 
     /// Чем заняться в темноте.
     fn decide(&mut self, world: &mut GameWorld, gap: f64) -> Mood {
-        if self.finds_prey(world) {
+        if self.is_spy() {
+            return self.creep(world, gap);
+        } else if self.finds_prey(world) {
             return Mood::Chase;
         }
         let (hunts, alert) = match self.kind {
@@ -555,7 +562,8 @@ impl Phantom {
     /// Выбрать, куда идти. `true` — идёт дорогой по клеткам, а не напрямик.
     fn aim(&mut self, world: &mut GameWorld) -> bool {
         let walks = self.mood == Mood::Flee && !self.flies();
-        let runs = walks && !self.fear.wave && (self.fear.left > 0.0 || self.catch.fish > 0);
+        let hurries = self.fear.left > 0.0 || self.catch.fish > 0 || self.is_spy();
+        let runs = walks && !self.fear.wave && hurries;
         if runs {
             // Дороги у бега нет, но застрявшей такая тень не считается.
             self.route.lost = false;
@@ -635,6 +643,13 @@ impl Phantom {
             return speed * share;
         }
         let speed = ECHO_SPEED * share;
+        if self.is_spy() {
+            return if self.mood == Mood::Chase {
+                SPY_SNEAK
+            } else {
+                speed
+            };
+        }
         // С добычей она убегает во весь дух, и всё же медленнее котика.
         let hurries = self.mood == Mood::Flee && self.catch.fish > 0;
         if self.mood == Mood::Chase || hurries {

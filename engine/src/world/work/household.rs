@@ -444,6 +444,11 @@ impl GameWorld {
         ledger.now[key] = (ledger.now[key] + i64::from(count)).clamp(0, MOST);
     }
 
+    /// Рыбку из копилки унесли, а меньше нуля — вернули.
+    pub(in crate::world) fn note_theft(&mut self, owner: i64, count: i32) {
+        self.note_fish(Some(owner), LOST, count);
+    }
+
     /// Сколько рыбок за вчерашнюю смену принесло хозяйство и сколько из них — прилавок.
     pub(in crate::world) fn earned_yesterday(&self, owner: i64) -> [i64; 2] {
         let ledger = self.household(owner).map(|farm| farm.ledger_on(self.clock.day));

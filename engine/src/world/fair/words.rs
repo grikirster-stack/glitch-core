@@ -1,7 +1,10 @@
 //! Что ярмарка говорит в ленте (`_notify`).
 
 use super::{Bot, GameWorld};
-use crate::fair::{Id, Lane, Outcome, Over, Parting, Yard, LIGHT_POINTS};
+use crate::{
+    fair::{Id, Lane, Mark, Outcome, Over, Parting, Yard, LIGHT_POINTS},
+    world::work::words::fishes,
+};
 use alloc::{borrow::ToOwned, format, string::String};
 
 pub(super) const ACCEPTED: &str = "Вызов принят! Первая смена вражды начнётся на рассвете.";
@@ -223,6 +226,121 @@ pub(super) fn raided(yard: &Yard, is_at_war: bool) -> String {
 
 pub(super) fn trap(nick: &str) -> String {
     format!("Пока тебя не было — ловушка сработала · {nick} · налёт сорван.")
+}
+
+// ------------------------------------------------------------------ НОЧЬ ВРАЖДЫ
+
+pub(super) const SPY_FAILED: &str = "Лазутчик ушёл ни с чем";
+pub(super) const SPY_LOCKED_OUT: &str = "Замок выручил: лазутчик ушёл ни с чем";
+pub(super) const SPY_STOLE: &str =
+    "Лазутчик стащил рыбку! Догони его — он бежит медленнее тебя.";
+pub(super) const HEIST_HUSH: &str = "Тише! Подожди, пока замок загорится и снова погаснет.";
+
+impl Mark {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Catch => "Ловец лазутчиков",
+            Self::Light => "Световой капкан",
+            Self::Paws => "Тихие лапы",
+            Self::Toy => "Железные лапы",
+        }
+    }
+
+    /// За что его дают.
+    pub fn how(self) -> &'static str {
+        match self {
+            Self::Catch => "поймай лазутчика соседа",
+            Self::Light => "пусть лазутчика поймает замок, который захлопнулся сам",
+            Self::Paws => "обчисти копилку, где на замке пять крючков",
+            Self::Toy => "пусть рыбок у соседа снимет заводной котик",
+        }
+    }
+}
+
+pub(super) fn new_mark(mark: Mark) -> String {
+    format!("Новый значок: {}!", mark.name())
+}
+
+pub(super) fn spy_comes(rival: Bot) -> String {
+    let name = rival.name();
+    format!("Лазутчик соседа крадётся к твоей копилке · {name}. Коснись его, пока не скрылся!")
+}
+
+pub(super) fn spy_left(why: &str, rival: Bot) -> String {
+    format!("{why} · {}.", rival.name())
+}
+
+pub(super) fn spy_escaped(rival: Bot) -> String {
+    let name = rival.name();
+    format!("Лазутчик скрылся с рыбкой · {name}. Поможет красный луч, сторож или сирена.")
+}
+
+pub(super) fn spy_caught(rival: Bot, paid: i32) -> String {
+    ransom("Лазутчик пойман", rival, paid)
+}
+
+pub(super) fn spy_run_over(rival: Bot, paid: i32) -> String {
+    ransom("Заводной котик поймал лазутчика", rival, paid)
+}
+
+pub(super) fn spy_trapped(rival: Bot, paid: i32) -> String {
+    ransom("Световой капкан захлопнулся", rival, paid)
+}
+
+fn ransom(what: &str, rival: Bot, paid: i32) -> String {
+    let name = rival.name();
+    match paid {
+        0 => format!("{what} · {name}. Твои рыбки на месте."),
+        _ => format!("{what}! {name} откупается: тебе {}.", fishes(paid)),
+    }
+}
+
+pub(super) fn heist_calls(rival: Bot, steps: i32) -> String {
+    let (name, side) = (rival.name(), if steps < 0 { "влево" } else { "вправо" });
+    let steps = steps.abs();
+    format!(
+        "Ночная вылазка! Копилка соседа · {name} · шагов {side}: {steps}. Снимай рыбок, пока красный замок погас."
+    )
+}
+
+pub(super) fn only_wages(rival: Bot) -> String {
+    let name = rival.name();
+    format!("В копилке соседа только зарплаты · {name}. Загляни позже.")
+}
+
+pub(super) fn hooked(count: i32, hooks: i32, by_toy: bool) -> String {
+    if by_toy {
+        format!("Заводной котик снял рыбку с крючка: {count} из {hooks}.")
+    } else {
+        format!("Есть! {count} из {hooks}. Замок загорится — замри и жди темноты.")
+    }
+}
+
+pub(super) fn heist_won(rival: Bot, fish: i32) -> String {
+    let (name, fish) = (rival.name(), fishes(fish));
+    format!("Вылазка удалась! Из копилки соседа · {name} — тебе {fish}.")
+}
+
+pub(super) fn grew_wise(hooks: i32, prize: i32) -> String {
+    format!("Сосед поумнел: теперь на замке крючков — {hooks}, зато и рыбок — {prize}.")
+}
+
+pub(super) fn heist_failed(rival: Bot, paid: i32) -> String {
+    let how = match paid {
+        0 => "Приходи следующей ночью".into(),
+        _ => format!("Из твоей копилки ушло: {}", fishes(paid)),
+    };
+    let name = rival.name();
+    format!("Мяу! Замок горел, и тебя заметили · {name}. {how}.")
+}
+
+pub(super) fn toy_scared(left: i32) -> String {
+    format!("Замок горел! Поправь ленту и пусти котика снова · попыток: {left}.")
+}
+
+pub(super) fn toy_failed(rival: Bot) -> String {
+    let name = rival.name();
+    format!("Заводной котик разбудил соседа · {name}. Приходи следующей ночью.")
 }
 
 impl GameWorld {

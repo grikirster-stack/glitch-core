@@ -564,7 +564,7 @@ impl Notice {
             Self::Returned(_) | Self::Lock(_) => (Sound::Pickup, -12.0),
             Self::Made(..) | Self::Given { .. } => (Sound::Craft, -6.0),
             Self::Shut | Self::Rented | Self::Sorted(None) | Self::Lack(_) => return None,
-            Self::Marked | Self::Unmarked(_) => return None,
+            Self::Locked | Self::Marked | Self::Unmarked(_) => return None,
         };
         Some(Cue {
             sound,

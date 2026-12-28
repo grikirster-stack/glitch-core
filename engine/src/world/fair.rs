@@ -6,11 +6,14 @@ mod dawn;
 mod feud;
 mod first;
 mod grow;
+mod heist;
 mod light;
 mod sites;
+mod spy;
 mod words;
 
 pub use first::{FirstRun, FirstRuns};
+pub(super) use heist::Pick;
 pub use sites::Bot;
 
 use super::{GameWorld, Work};
@@ -70,6 +73,9 @@ pub struct Fair {
     /// Клетки копилок Снежка и Ириски.
     lots: Option<[Cell; 2]>,
     trips: light::Trips,
+    /// Ночь вражды с соседом: его лазутчики и ответные вылазки.
+    spies: spy::Spies,
+    heists: heist::Heists,
     /// Чем закрывались смены раньше. Это память профиля, её даёт тот, кто открыл мир.
     pub first: FirstRuns,
 }
@@ -132,6 +138,11 @@ impl Fair {
             raided: marked(marks, "raided"),
             ..Self::default()
         };
+        for uid in marked(saved, "spy_held") {
+            if fair.id_of(uid).is_some() {
+                fair.spies.owe(uid);
+            }
+        }
         if !fair.is_sound() {
             return None;
         }
@@ -201,7 +212,9 @@ impl Fair {
         file.set("traded", list(&self.traded));
         file.set("invited", list(&self.invited));
         file.set("next", i64::from(self.next));
-        file.set_or_drop("kitted", Some(&self.kitted).filter(|uids| !uids.is_empty()).map(|uids| list(uids)));
+        let some = |uids: &[i64]| (!uids.is_empty()).then(|| list(uids));
+        file.set_or_drop("kitted", some(&self.kitted));
+        file.set_or_drop("spy_held", some(&self.spies.held()));
         Some(file)
     }
 
@@ -268,6 +281,8 @@ impl GameWorld {
     /// Шаг ярмарки (`NeighborFair.tick`).
     pub(super) fn tend_fair(&mut self) {
         self.age_trips();
+        self.run_spies();
+        self.run_heists();
     }
 
     /// Дворы из файла встают на свои места. В ранних записях у соседей ещё не было построек — место для них
