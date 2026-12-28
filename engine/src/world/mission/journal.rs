@@ -116,6 +116,7 @@ impl GameWorld {
         self.deaths = log.deaths;
         self.clock.pace = Pace::Story;
         self.mission = Some(mission);
+        self.cast_villagers();
         let last = chapter.book().episodes.len() - 1;
         self.enter_stage(log.stage.min(last));
         self.tell_all("Продолжаем с того места, где остановились.");

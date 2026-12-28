@@ -76,6 +76,13 @@ impl Scene {
         self.window.steered = true;
     }
 
+    /// Она встала на эту точку обычного кадра.
+    pub(in crate::scene) fn point_at_stage(&mut self, (x, y): (i32, i32)) {
+        let (left, top) = self.shape.stage();
+        self.pointer = (left + x, top + y);
+        self.window.steered = true;
+    }
+
     /// Рамка на шаг в сторону `way`.
     pub fn steer(&mut self, way: (i32, i32)) {
         if self.is_paused() {
@@ -83,6 +90,15 @@ impl Scene {
         }
         if self.is_chatting() {
             return self.steer_chat(way);
+        }
+        if self.has_finale() {
+            return self.steer_finale(way);
+        }
+        if self.station.is_some() {
+            return self.steer_station(way);
+        }
+        if self.logbook.is_some() {
+            return self.scroll_logbook(way.1 * 3);
         }
         if self.sample.is_some() {
             return self.steer_sample(way);
@@ -161,7 +177,11 @@ impl Scene {
     /// Щёлкнуть то, на чём рамка: `second` — как правой кнопкой, `quick` — как с Shift. Рамки ещё
     /// нет — сначала она встанет на рецепт.
     pub fn press_steered(&mut self, second: bool, quick: bool) -> Option<Wish> {
-        if self.lookout.is_some() {
+        if self.has_finale() && !self.is_paused() {
+            return self.press_finale_steered();
+        } else if self.station.is_some() {
+            self.press_station_steered(second, quick);
+        } else if self.lookout.is_some() {
             // Рамки тут нет: кнопка одна, а край выбирают стрелками.
             self.fly_there();
         } else if !self.window.steered {
@@ -177,7 +197,7 @@ impl Scene {
     /// Стоит ли рамка на ячейке: там у геймпада X и Y значат своё.
     pub fn is_on_cell(&self) -> bool {
         let steered = self.window.steered && self.window.open;
-        steered && matches!(self.spot(), Some(Spot::Cell(_)))
+        self.is_at_scope() || steered && matches!(self.spot(), Some(Spot::Cell(_)))
     }
 
     /// Соседний раздел рецептов или полка журнала, по кругу.

@@ -5,7 +5,11 @@ pub mod book;
 pub mod chart;
 pub mod crossing;
 pub mod device;
+pub mod picture;
+pub mod props;
+pub mod scenery;
 pub mod scope;
+mod sketch;
 
 pub use book::{Book, Episode, Spot};
 pub use device::{Device, Dial, Hands};
@@ -13,6 +17,8 @@ pub use device::{Device, Dial, Hands};
 use crate::state::State;
 use alloc::string::String;
 
+/// Трое из «Снега» в том порядке, в каком идут за котиком: Уголёк, Ива и Тиша.
+pub const TRIO: [Station; 3] = [Station::Ember, Station::Iva, Station::Tisha];
 /// Мир кампании: базы глав стоят на его рельефе.
 pub const SEED: i64 = 31337;
 

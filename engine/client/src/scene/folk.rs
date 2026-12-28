@@ -44,7 +44,23 @@ impl Scene {
         let host = world.host();
         let shown = move |npc: usize| !world.hero.indoors || host == Some(npc);
         let villagers = world.villagers.iter().enumerate();
-        villagers.filter(move |(npc, _)| shown(*npc))
+        villagers.filter(move |(npc, villager)| shown(*npc) && !villager.is_gone)
+    }
+
+    /// Имена, метки и облачка над жителями, мировые координаты.
+    pub(super) fn headrooms(&self, frame: Rect) -> Vec<Rect> {
+        let named = self.world.named_villager();
+        let rooms = self.villagers().flat_map(|(npc, Villager { body, .. })| {
+            let is_named = named == Some(npc);
+            let low = above(is_named);
+            let name = is_named.then(|| name_place(NPCS[npc].name).moved(body.at));
+            let over = match &body.speech {
+                Some(speech) => Bubble::new(speech, COLUMNS, low - 2).place(body.at, frame),
+                None => Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at),
+            };
+            name.into_iter().chain([over])
+        });
+        rooms.collect()
     }
 
     /// Горожане, которых сейчас видно.
@@ -177,12 +193,15 @@ pub(super) fn pose(facing: i32, walk: f64, breath: f64) -> Pose {
     }
 }
 
-pub(super) fn draw_name(sketch: &mut Canvas, name: &str) {
+/// Плашка имени вокруг середины котика.
+fn name_place(name: &str) -> Rect {
     let wide = text::width(name, 1);
-    let left = -wide / 2;
-    let plate = Rect::new((left - 2) as f32, (NAME - 9) as f32, (wide + 3) as f32, 11.);
-    sketch.rect(plate, DARK.alpha(0.75));
-    text::write(sketch, (left, NAME - 7), name, CREAM);
+    Rect::new((-wide / 2 - 2) as f32, (NAME - 9) as f32, (wide + 3) as f32, 11.)
+}
+
+pub(super) fn draw_name(sketch: &mut Canvas, name: &str) {
+    sketch.rect(name_place(name), DARK.alpha(0.75));
+    text::write(sketch, (-text::width(name, 1) / 2, NAME - 7), name, CREAM);
 }
 
 /// Метка о задании: «!» — есть задание, «?» — хватит, чтобы сдать, «…» — часть уже принесли.

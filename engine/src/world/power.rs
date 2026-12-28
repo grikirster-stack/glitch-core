@@ -946,7 +946,8 @@ impl GameWorld {
         };
         let mut cats = self.cats();
         let stands = cats.any(|hero| !hero.is_dead() && hero.touches(corner(2), 12.0));
-        let villagers = self.villagers.iter().map(|villager| villager.body.at);
+        let villagers = self.villagers.iter().filter(|villager| !villager.is_gone);
+        let villagers = villagers.map(|villager| villager.body.at);
         let balls = self.balls.list.iter().map(|ball| ball.position);
         let mut others = villagers.chain(self.foes()).chain(balls);
         stands || others.any(covers)

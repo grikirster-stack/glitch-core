@@ -6,12 +6,14 @@ mod chat;
 mod display;
 mod draw;
 mod journal;
+mod logbook;
 mod neuron;
 mod orders;
 mod pause;
 mod progress;
 mod request;
 mod sample;
+mod station;
 mod steer;
 mod telescope;
 
@@ -33,10 +35,12 @@ pub(super) use board::Board;
 pub(super) use chat::ChatPanel;
 pub(super) use display::ScreenPanel;
 pub(super) use journal::{farm::ASKS, Journal, Shelf};
+pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
+pub(super) use station::Station;
 pub(super) use telescope::{Heard, Lookout};
 
 /// Сколько секунд держится ответ окна и вспышка строки.
@@ -287,9 +291,11 @@ impl Window {
 impl Scene {
     pub fn has_window(&self) -> bool {
         let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
+        let story = self.station.is_some() || self.logbook.is_some() || self.has_finale();
         self.window.open
             || self.naming_sketch()
             || other
+            || story
             || self.neuron.is_some()
             || self.display.is_some()
             || self.is_chatting()
@@ -413,6 +419,9 @@ impl Scene {
         if self.is_paused() {
             return self.turn_back();
         }
+        if self.has_finale() {
+            return; // Куда дальше, решают кнопками итога.
+        }
         let list = self.sample.take_if(|sample| sample.is_over_box());
         if list.is_none() {
             self.close_window();
@@ -421,6 +430,7 @@ impl Scene {
 
     pub fn close_window(&mut self) {
         (self.sample, self.board, self.lookout) = (None, None, None);
+        (self.station, self.logbook) = (None, None);
         self.journal = None;
         self.neuron = None;
         self.display = None;
@@ -499,7 +509,14 @@ impl Scene {
         if self.is_chatting() {
             return self.press_chat();
         }
-        if self.sample.is_some() {
+        if self.has_finale() {
+            return self.press_finale();
+        }
+        if self.station.is_some() {
+            self.press_station();
+        } else if self.logbook.is_some() {
+            self.press_logbook();
+        } else if self.sample.is_some() {
             self.press_sample();
         } else if self.neuron.is_some() {
             if !second {
@@ -668,6 +685,7 @@ impl Scene {
         self.slide_display();
         self.slide_sample();
         self.slide_journal();
+        self.slide_logbook();
         let step = self.plan().step;
         if let Some((start, turned)) = &mut self.window.drag {
             let rows = (*start - at.1) / step;
@@ -681,6 +699,7 @@ impl Scene {
         self.release_display();
         self.release_sample();
         self.release_journal();
+        self.release_logbook();
         let Some((start, turned)) = self.window.drag.take() else {
             return;
         };
@@ -698,6 +717,9 @@ impl Scene {
         }
         if self.journal.is_some() {
             return self.scroll_journal(rows);
+        }
+        if self.logbook.is_some() {
+            return self.scroll_logbook(rows);
         }
         if !self.window.open {
             return;

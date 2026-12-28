@@ -10,10 +10,15 @@ mod journal;
 pub use guide::{Logbook, Task};
 pub(super) use journal::Log;
 
-use super::{clock::STEP, GameWorld, Pace, Player};
+use super::{
+    clock::STEP,
+    quests::{ELDER, GARDENER, NPCS, SCOUT, SMITH},
+    GameWorld, Pace, Player,
+};
 use crate::{
     body::{cell_of, center, TILE},
     campaign::{Cargo, Chapter, Device, Dial, Episode, Station, SEED},
+    cat::Look,
     catalog::{balance::DUSK_START, Item, Tile},
     inventory::Stack,
     math::{move_toward, Vec2},
@@ -57,6 +62,14 @@ const EVENING: f64 = DUSK_START - 0.015;
 const EMBERS: u32 = 8;
 /// Рыбок за каждую новую звезду.
 const FISH: i32 = 5;
+/// Жители, которые в главе ждут у своих станций, и на сколько пикселей левее метки они стоят.
+const CAST: [(Station, usize, f64); 3] = [
+    (Station::Table, ELDER, 0.0),
+    (Station::Ryzh, SMITH, 0.0),
+    (Station::Lens, GARDENER, 14.0),
+];
+/// Житель у своей станции, если он не дальше стольких пикселей.
+const BESIDE: f64 = 48.0;
 
 /// Где котик нажимает E: станция, третий ящик у котолёта или сани.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -250,7 +263,7 @@ impl Mission {
         }
     }
 
-    fn cell_of(&self, station: Station) -> Option<Cell> {
+    pub(crate) fn cell_of(&self, station: Station) -> Option<Cell> {
         // Сумку подтянули в кладовую: открытку берут тут же, а не на островке.
         let in_store = self.has(Station::Loft) && !self.has(Station::Vine);
         let station = match station {
@@ -342,6 +355,19 @@ impl Mission {
     }
 }
 
+/// Как выглядит котик, который ждёт у этой станции: один и тот же у метки, в окне и в пути.
+pub fn look_of(station: Station) -> Option<Look> {
+    let look = match station {
+        Station::Table => NPCS[ELDER].look,
+        Station::Ryzh => NPCS[SMITH].look,
+        Station::Ember => NPCS[SCOUT].look,
+        Station::Iva => 0x8642,
+        Station::Tisha => 0xb652,
+        _ => return None,
+    };
+    Some(Look(look))
+}
+
 impl GameWorld {
     /// Начать главу. `again` — её уже проходили.
     pub fn begin_chapter(chapter: Chapter, player: Player, cargo: Cargo, again: bool) -> Self {
@@ -356,6 +382,7 @@ impl GameWorld {
         world.clock.time = mission.sun().unwrap_or(NOON);
         world.mission = Some(mission);
         world.found_base();
+        world.cast_villagers();
         world.give_chapter_kit();
         world.settle_beams();
         world.tell_all(&format!(
@@ -365,6 +392,34 @@ impl GameWorld {
         ));
         world.enter_stage(0);
         world
+    }
+
+    /// Жители играют в главе самих себя: каждый ждёт у своей станции. А Уголёк сейчас в «Снегу».
+    fn cast_villagers(&mut self) {
+        let Some(mission) = &self.mission else {
+            return;
+        };
+        let places = CAST.map(|(station, npc, left)| {
+            let place = mission.place(station).filter(|_| !mission.has(station));
+            (npc, place.map(|at| at.offset(-left, -3.0)))
+        });
+        for (npc, place) in places {
+            if let (Some(villager), Some(place)) = (self.villagers.get_mut(npc), place) {
+                villager.move_to(place);
+            }
+        }
+        if let Some(scout) = self.villagers.get_mut(SCOUT) {
+            scout.is_gone = true;
+        }
+    }
+
+    /// Стоит ли у этой станции житель деревни. Тогда второго такого же котика там не рисуют.
+    pub fn is_played(&self, station: Station) -> bool {
+        let part = CAST.iter().find(|(own, ..)| *own == station);
+        let actor = part.and_then(|&(_, npc, _)| self.villagers.get(npc));
+        let place = self.mission.as_ref().and_then(|mission| mission.place(station));
+        let away = actor.zip(place).map(|(actor, at)| actor.body.at.distance_to(at));
+        away.is_some_and(|away| away < BESIDE)
     }
 
     /// Идёт глава кампании, пройденная она или нет.

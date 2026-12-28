@@ -31,14 +31,7 @@ func _run() -> void:
 		_run.call_deferred()
 		return
 	_prepare()
-	_campaign = load("res://scripts/campaign/campaign.gd")
-	_tool = load("res://scripts/campaign/flight_instrument.gd")
-	# Глава запоминает, что сказала: ленты здесь никто не читает.
-	_story = GDScript.new()
-	_story.source_code = "extends \"res://scripts/campaign/first_flight.gd\"\nvar lines: Array = []\n\n" \
-			+ "func say(text: String, color: Color = C_VOICE) -> void:\n\tlines.append(text)\n\tsuper(text, color)\n"
-	if _story.reload() != OK:
-		printerr("Глава не собралась")
+	if not _open_campaign():
 		quit(1)
 		return
 	var walks: Array = [
@@ -58,6 +51,19 @@ func _run() -> void:
 		actions += walk["log"].size()
 	print("Главы кампании — %d прохождений, %d действий" % [walks.size(), actions])
 	_finish(RESULT, {"book": _book(), "devices": _devices(), "walks": walks})
+
+
+## Скрипты кампании. Глава запоминает, что сказала: ленты здесь никто не читает.
+func _open_campaign() -> bool:
+	_campaign = load("res://scripts/campaign/campaign.gd")
+	_tool = load("res://scripts/campaign/flight_instrument.gd")
+	_story = GDScript.new()
+	_story.source_code = "extends \"res://scripts/campaign/first_flight.gd\"\nvar lines: Array = []\n\n" \
+			+ "func say(text: String, color: Color = C_VOICE) -> void:\n\tlines.append(text)\n\tsuper(text, color)\n"
+	if _story.reload() != OK:
+		printerr("Глава не собралась")
+		return false
+	return true
 
 
 # ------------------------------------------------------------------ СЛОВА И ПРИБОРЫ

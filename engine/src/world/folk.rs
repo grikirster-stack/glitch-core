@@ -256,6 +256,8 @@ pub struct Villager {
     answers: Option<i64>,
     /// Он дома, у него гость.
     receives: bool,
+    /// Его сейчас нет в деревне.
+    pub is_gone: bool,
     /// Когда в последний раз просил о помощи, по своему дыханию.
     asked: f64,
     chase: Chase,
@@ -310,6 +312,7 @@ impl Villager {
             mark_rest: 0.0,
             answers: None,
             receives: false,
+            is_gone: false,
             asked: f64::NEG_INFINITY,
             chase: Chase {
                 runs: false,
@@ -323,6 +326,18 @@ impl Villager {
 
     fn borders(&self) -> (f64, f64) {
         (self.home.x() - WANDER, self.home.x() + WANDER)
+    }
+
+    /// Теперь его место здесь, и он уже пришёл.
+    pub(super) fn move_to(&mut self, home: Vec2) {
+        let ground = home.y() + FEET;
+        let zone = (home.x() - NPC_BALL_ZONE, home.x() + NPC_BALL_ZONE);
+        self.home = home;
+        let borders = self.borders();
+        let body = &mut self.body;
+        (body.at, body.goal) = (home, home.x());
+        body.floor = round(ground / 16.0);
+        body.chaser = Chaser::new(home.x(), ground, zone, borders, true);
     }
 
     /// Где он на этом шаге. `host_place` — его место в комнате, где он принимает гостя.
@@ -644,6 +659,9 @@ impl GameWorld {
     /// Шаг всех, кто на улице. Чары каждого — сразу за ним: они смотрят, кто рядом молчит.
     pub fn move_folk(&mut self) {
         for npc in 0..self.villagers.len() {
+            if self.villagers[npc].is_gone {
+                continue;
+            }
             let mut villagers = core::mem::take(&mut self.villagers);
             let is_near = self.step_villager(&mut villagers, npc);
             if tick(&mut villagers[npc].mark_rest, MARK_PERIOD) {
@@ -707,7 +725,9 @@ impl GameWorld {
     fn nearest_villager(&self, reach: f64) -> Option<usize> {
         let hero = self.hero.position;
         let away = |villager: &Villager| villager.body.at.distance_to(hero);
-        let all = self.villagers.iter().map(away).enumerate();
+        let here = self.villagers.iter().enumerate();
+        let here = here.filter(|(_, villager)| !villager.is_gone);
+        let all = here.map(|(npc, villager)| (npc, away(villager)));
         let near = all.filter(|&(_, away)| away < reach);
         near.min_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(npc, _)| npc)

@@ -147,6 +147,9 @@ impl GameWorld {
         if self.is_workshop() {
             return None;
         }
+        if self.is_story() {
+            return self.story_card().map(|card| self.short(card));
+        }
         self.focus.touch = touch;
         let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
@@ -158,12 +161,33 @@ impl GameWorld {
                 None => self.signal_card(),
             },
         };
+        Some(self.short(card))
+    }
+
+    /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему.
+    fn short(&self, card: Card) -> Card {
         let words: Vec<&str> = card.text.split_whitespace().take(WORDS).collect();
-        Some(Card {
+        Card {
             text: words.join(" "),
             at: card.at.map(|at| self.step_to(at)),
             ..card
-        })
+        }
+    }
+
+    /// Первая невыполненная задача этапа, а в пройденной главе — что дальше (`HUD._compute_mission`).
+    fn story_card(&self) -> Option<Card> {
+        let mission = self.mission.as_ref()?;
+        if !mission.is_running() {
+            let card = Card::new("Дальше — свободная игра в меню", Item::RAINBOW_CORE, None);
+            return Some(card.titled("Все главы пройдены!"));
+        }
+        let tasks = self.tasks();
+        let task = tasks.iter().find(|task| !task.is_done()).or(tasks.first())?;
+        let stages = mission.chapter.book().episodes.len();
+        let title = format!("Шаг {} из {stages}", mission.stage + 1);
+        let card = Card::new(task.text, task.icon, task.at).titled(&title);
+        let (have, need) = (task.have.max(0) as u32, task.need.max(0) as u32);
+        Some(card.told(self.story_hint()).counted(have, need))
     }
 
     /// Клетка, в которой стоит котик.

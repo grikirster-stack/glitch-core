@@ -120,6 +120,9 @@ impl Scene {
         if let Some(light) = self.probe() {
             return Some((vec![super::probe::hint(light)], false));
         }
+        if let Some(words) = self.stop_words() {
+            return Some((vec![words], true));
+        }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
         if let Some(words) = self.feather_words().or_else(|| self.pawless_words()) {
             return hint(&words);
@@ -278,8 +281,8 @@ impl Scene {
         if !self.is_up() || is_busy || self.catch_words().is_some() {
             return None;
         }
-        if self.room_words().is_some() {
-            return None; // Плашка говорит о двери или о вещи в комнате.
+        if self.room_words().is_some() || self.stop_words().is_some() {
+            return None; // Плашка говорит о двери, о вещи в комнате или о станции.
         }
         if let Some(i) = self.subject() {
             let Cell { x, y } = world.buildings[i].cell;
@@ -645,6 +648,7 @@ impl Scene {
         );
         self.draw_team(canvas);
         self.draw_raid(canvas);
+        self.draw_alarm(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
@@ -863,7 +867,7 @@ impl Scene {
     fn draw_day(&self, canvas: &mut Canvas) {
         let clock = &self.world.clock;
         // В мастерской ночь — просто темнота.
-        let game = clock.pace == Pace::Game;
+        let game = !clock.pace.is_workshop();
         let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
         let words = self.day_label();
         if !game && !self.has_window() {

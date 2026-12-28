@@ -124,7 +124,9 @@ pub use kitchen::{
 pub use kitten::{Kitten, Trouble};
 pub use lift::Lift;
 pub use mates::Guest;
-pub use mission::{Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
+pub use mission::{
+    look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning,
+};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card};

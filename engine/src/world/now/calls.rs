@@ -99,7 +99,7 @@ impl GameWorld {
             self.calls.age = 0.0;
             self.refresh_board();
         }
-        if self.is_workshop() {
+        if self.is_workshop() || self.is_story() {
             return false; // Там хозяйство никого не зовёт.
         }
         let (here, day) = (self.here(), self.clock.day);

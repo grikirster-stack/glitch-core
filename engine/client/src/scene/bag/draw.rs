@@ -32,6 +32,10 @@ const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas, light: &mut Light) {
+        let finale = self.story.finale.as_ref().filter(|_| !self.is_paused());
+        if let Some(finale) = finale {
+            return self.draw_finale(canvas, light, finale);
+        }
         if self.phone {
             let (wide, tall) = canvas.size;
             canvas.rect(0, 0, wide, tall, PAPER);
@@ -49,6 +53,12 @@ impl Scene {
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(panel) = &self.chat_panel {
             return self.draw_chat(&mut stage, panel);
+        }
+        if let Some(station) = &self.station {
+            return self.draw_station(&mut stage, light, station);
+        }
+        if let Some(logbook) = &self.logbook {
+            return self.draw_logbook(&mut stage, logbook);
         }
         if let Some(sample) = &self.sample {
             self.draw_sample(&mut stage, sample);

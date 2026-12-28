@@ -1,0 +1,358 @@
+//! Итог главы: звёзды выпадают по одной, под ними — чем кончилось дело и куда дальше
+//! (scripts/ui/end_screen.gd). Последние слова кампании ведут в свободную игру: на сигнал ответили снизу.
+use super::{
+    bag::Wish,
+    hud::{LINE, PLATE},
+    light::{Light, Material},
+    now::{holds, Area},
+    Scene, STEP,
+};
+use crate::{
+    render::{blend, Canvas},
+    screen::STAGE,
+    text::{self, wrap},
+};
+use mur_glitch_core::{
+    campaign::Chapter,
+    canvas,
+    catalog::Rgba,
+    math::Vec2,
+    sound::{Cue, Sound},
+    world::StarMarks,
+};
+use std::f64::consts::PI;
+
+/// Первая звезда, просвет между ними и сколько она растёт, секунды. Звук — на пике подскока.
+const FIRST: f64 = 0.4;
+const NEXT: f64 = 0.35;
+const GROWS: f64 = 0.25;
+const PITCH: [f64; 3] = [1., 1.19, 1.41];
+/// Раньше кнопки не слушают: случайное касание главу не решает.
+const GUARD: f64 = 1.2;
+/// Когда после звёзд ответят снизу: точка, точка, тире.
+const KNOCKS: [(f64, bool); 3] = [(2.15, false), (2.61, false), (3.07, true)];
+/// Радиус звезды и просвет между их серединами.
+const STAR: f64 = 20.;
+const STEP_X: i32 = 150;
+
+const WIN: u32 = 0x66ffb3;
+const SOFT: u32 = 0xd9e6ff;
+const TEXT: u32 = 0xebf0ff;
+const GOLD: u32 = 0xffd640;
+const DIM: u32 = 0x99a3b8;
+const STATS: u32 = 0xbfd1f2;
+/// Кнопки: главная и остальные.
+const MAIN: (u32, u32) = (0x176858, 0x61f5d2);
+const OTHER: (u32, u32) = (0x172135, 0x6f8bb5);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Choice {
+    /// Следующая глава, эта же с начала, остаться в мире и уйти в меню.
+    Next(Chapter),
+    Again,
+    Stay,
+    Leave,
+}
+
+/// Экран итога, пока его не закрыли.
+pub(super) struct Finale {
+    chapter: Chapter,
+    marks: StarMarks,
+    /// За сколько секунд прошли, быстрее скольких — третья звезда, и сколько раз котик отдыхал.
+    took: f64,
+    par: f64,
+    deaths: i64,
+    /// Сколько звёзд прибавилось к лучшему результату.
+    fresh: u8,
+    outro: String,
+    shown: f64,
+    rung: usize,
+    knocked: usize,
+    stars: canvas::Canvas,
+}
+
+fn clock(seconds: f64) -> String {
+    let seconds = seconds as i64;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// Пять лучей вокруг середины, верхний смотрит вверх.
+fn star(middle: Vec2, radius: f64) -> Vec<Vec2> {
+    let corner = |k: i32| {
+        let turn = -PI * 0.5 + f64::from(k) * PI / 5.;
+        let far = if k % 2 == 0 { radius } else { radius * 0.45 };
+        middle + Vec2::new(turn.cos(), turn.sin()) * far
+    };
+    (0..10).map(corner).collect()
+}
+
+impl Scene {
+    /// Глава только что пройдена. `best` — сколько звёзд было до этого.
+    pub(super) fn open_finale(&mut self, best: u8) {
+        let Some(mission) = &self.world.mission else {
+            return;
+        };
+        let Some(took) = mission.took else { return };
+        let marks = self.world.star_marks();
+        let earned = marks.into_iter().filter(|&mark| mark).count() as u8;
+        let finale = Finale {
+            chapter: mission.chapter,
+            marks,
+            took,
+            par: mission.par(),
+            deaths: self.world.deaths,
+            fresh: earned.saturating_sub(best),
+            outro: mission.outro(),
+            shown: 0.,
+            rung: 0,
+            knocked: 0,
+            stars: canvas::Canvas::default(),
+        };
+        self.close_window();
+        self.end_touch();
+        self.story.finale = Some(finale);
+    }
+
+    /// Звёзды растут и звенят, а после последней главы кто-то отвечает снизу. Мир под этим экраном стоит.
+    pub(super) fn step_finale(&mut self) {
+        let Some(finale) = &mut self.story.finale else {
+            return;
+        };
+        finale.shown += STEP;
+        let peak = |i: usize| FIRST + NEXT * i as f64 + GROWS * 0.5;
+        while finale.rung < 3 && finale.shown >= peak(finale.rung) {
+            if finale.marks[finale.rung] {
+                self.cues.push(Cue {
+                    sound: Sound::Pickup,
+                    at: None,
+                    volume: -6.,
+                    pitch: PITCH[finale.rung].into(),
+                });
+            }
+            finale.rung += 1;
+        }
+        let knock = KNOCKS.get(finale.knocked);
+        let is_last = finale.chapter == Chapter::Snow;
+        if let Some(&(_, is_long)) = knock.filter(|(at, _)| is_last && finale.shown >= *at) {
+            finale.knocked += 1;
+            self.story.glow = 1.;
+            self.cues.push(Cue {
+                sound: if is_long {
+                    Sound::KnockPurr
+                } else {
+                    Sound::KnockDeep
+                },
+                at: None,
+                volume: -1.,
+                pitch: 1.0.into(),
+            });
+        }
+    }
+
+    pub(super) fn has_finale(&self) -> bool {
+        self.story.finale.is_some()
+    }
+
+    fn choices(&self, finale: &Finale) -> Vec<(Choice, Area)> {
+        let mut choices = match finale.chapter.next() {
+            // С друзьями главу меняет хозяин мира, а здесь её уже прошли.
+            _ if self.is_shared() => vec![Choice::Stay],
+            Some(next) => vec![Choice::Next(next), Choice::Again],
+            None => vec![Choice::Stay, Choice::Again],
+        };
+        choices.push(Choice::Leave);
+        let (tall, low) = if self.phone { (48, 306) } else { (30, 322) };
+        let wide = |choice: Choice| match choice {
+            Choice::Next(_) | Choice::Stay => 260,
+            Choice::Again | Choice::Leave => 140,
+        };
+        let full: i32 = choices.iter().map(|&choice| wide(choice) + 10).sum();
+        let mut left = (STAGE.size.0 - full + 10) / 2;
+        let places = choices.into_iter().map(|choice| {
+            let area = [left, low, wide(choice), tall];
+            left += wide(choice) + 10;
+            (choice, area)
+        });
+        places.collect()
+    }
+
+    fn finale_cursor(&self) -> (i32, i32) {
+        let (left, top) = self.shape.stage();
+        let (x, y) = self.pointed_at();
+        (x - left, y - top)
+    }
+
+    /// Нажали на кнопку итога.
+    pub(super) fn press_finale(&mut self) -> Option<Wish> {
+        let at = self.finale_cursor();
+        let finale = self.story.finale.as_ref()?;
+        if finale.shown < GUARD {
+            return None;
+        }
+        let chapter = finale.chapter;
+        let mut choices = self.choices(finale).into_iter();
+        let (choice, _) = choices.find(|&(_, area)| holds(area, at))?;
+        self.choose_finale(choice, chapter)
+    }
+
+    fn choose_finale(&mut self, choice: Choice, chapter: Chapter) -> Option<Wish> {
+        self.cues.push(Cue {
+            sound: Sound::Pickup,
+            at: None,
+            volume: -12.,
+            pitch: 1.2.into(),
+        });
+        match choice {
+            Choice::Next(next) => Some(Wish::Fly(next)),
+            Choice::Again => Some(Wish::Fly(chapter)),
+            Choice::Leave => Some(Wish::Leave),
+            Choice::Stay => {
+                self.story.finale = None;
+                self.say(match chapter.next() {
+                    None => "Все главы пройдены! Дальше — свободная игра: узнай, кто стучит снизу!",
+                    Some(_) => "Глава пройдена! Следующую начинает тот, чей это мир",
+                });
+                None
+            }
+        }
+    }
+
+    /// Enter и кнопка A: то, на чём рамка, а без неё — главная кнопка.
+    pub(super) fn press_finale_steered(&mut self) -> Option<Wish> {
+        if self.is_steered() {
+            return self.press_finale();
+        }
+        let finale = self.story.finale.as_ref()?;
+        if finale.shown < GUARD {
+            return None;
+        }
+        let chapter = finale.chapter;
+        let (choice, _) = *self.choices(finale).first()?;
+        self.choose_finale(choice, chapter)
+    }
+
+    /// Рамка идёт по кнопкам влево и вправо.
+    pub(super) fn steer_finale(&mut self, way: (i32, i32)) {
+        let Some(finale) = &self.story.finale else {
+            return;
+        };
+        let choices = self.choices(finale);
+        let at = self.finale_cursor();
+        let now = choices.iter().position(|&(_, area)| holds(area, at));
+        let now = now.filter(|_| self.is_steered());
+        let step = if way.0 + way.1 > 0 { 1 } else { -1 };
+        let next = now.map_or(0, |now| (now as i32 + step).rem_euclid(choices.len() as i32));
+        let (_, [x, y, wide, tall]) = choices[next as usize];
+        self.point_at_stage((x + wide / 2, y + tall / 2));
+    }
+
+    // ---------------------------------------------------------------- РИСУНОК
+
+    /// Готовит звёзды к кадру.
+    pub(super) fn settle_finale(&mut self) {
+        let Some(finale) = &mut self.story.finale else {
+            return;
+        };
+        let Finale {
+            marks,
+            shown,
+            stars,
+            ..
+        } = finale;
+        stars.clear();
+        let high = if self.phone { 74. } else { 78. };
+        for (i, &got) in marks.iter().enumerate() {
+            let x = f64::from(STAGE.size.0 / 2 + (i as i32 - 1) * STEP_X);
+            let middle = Vec2::new(x, high);
+            let grown = ((*shown - FIRST - NEXT * i as f64) / GROWS).clamp(0., 1.);
+            let hollow = Rgba::opaque(0x59627a);
+            stars.blob(star(middle, STAR + 2.), if got { Rgba::opaque(0xb38a1f) } else { hollow });
+            stars.blob(star(middle, STAR), Rgba::opaque(0x1b2130));
+            if got && grown > 0. {
+                let pop = 1. + 0.35 * (grown * PI).sin();
+                stars.blob(star(middle, STAR * grown * pop), Rgba::opaque(GOLD));
+            }
+        }
+    }
+
+    pub(super) fn draw_finale(&self, canvas: &mut Canvas, light: &mut Light, finale: &Finale) {
+        let Finale {
+            chapter,
+            marks,
+            took,
+            par,
+            deaths,
+            fresh,
+            outro,
+            shown,
+            ..
+        } = finale;
+        let share = (shown * 1.6).min(1.);
+        // После последней главы видно маяк и почту: это не конец.
+        let veil = if chapter.next().is_none() { 0.72 } else { 0.94 };
+        canvas.veil([5, 5, 13, (share * veil * 255.) as u8]);
+        if share < 0.3 {
+            return;
+        }
+        let big = if self.phone { 2 } else { 1 };
+        let line = 7 * big + 4;
+        let mut stage = canvas.part(self.shape.stage(), STAGE.size);
+        let canvas = &mut stage;
+        let middle = STAGE.size.0 / 2;
+        let center = |canvas: &mut Canvas, x: i32, y: i32, size: i32, words: &str, ink: u32| {
+            canvas.label(x - (text::width(words, size) - size) / 2, y, size, words, ink);
+        };
+        let number = chapter.number();
+        center(canvas, middle, 8, 3, &format!("Глава {number} пройдена"), WIN);
+        let name = chapter.book().title;
+        center(canvas, middle, 36, 2, &format!("«{name}»"), SOFT);
+        canvas.play(&finale.stars.list, (0, 0), light, Material::Lit);
+        let labels = [
+            "пройдена".to_owned(),
+            "без передышек".to_owned(),
+            format!("быстрее {}", clock(*par)),
+        ];
+        for (i, (label, got)) in (0..).zip(labels.iter().zip(marks)) {
+            let ink = if *got { 0xffeb99 } else { DIM };
+            center(canvas, middle + (i - 1) * STEP_X, 104, 1, label, ink);
+        }
+        let mut y = 118;
+        if *fresh > 0 && *shown > 1.6 {
+            let words = format!("Новый рекорд звёзд! Рыбок: +{}", i32::from(*fresh) * 5);
+            center(canvas, middle, y, 1, &words, GOLD);
+        }
+        y += 14;
+        let letters = text::fit(600 / big);
+        for part in outro.split('\n') {
+            for row in wrap(part, letters) {
+                center(canvas, middle, y, big, &row, TEXT);
+                y += line;
+            }
+            y += 3;
+        }
+        let stats = format!("Время главы: {}   Передышек: {deaths}", clock(*took));
+        center(canvas, middle, y + 5, big, &stats, STATS);
+        let at = self.finale_cursor();
+        for (choice, area) in self.choices(finale) {
+            let words = match choice {
+                Choice::Next(next) => format!("Дальше: глава {}", next.number()),
+                Choice::Again => "Ещё раз".into(),
+                Choice::Stay => "Остаться на планете".into(),
+                Choice::Leave => "В меню".into(),
+            };
+            let is_main = matches!(choice, Choice::Next(_) | Choice::Stay);
+            let (paper, edge) = if is_main { MAIN } else { OTHER };
+            let is_hot = holds(area, at) && !self.by_touch() || self.is_steered() && holds(area, at);
+            let paper = blend(paper, 0xffffff, if is_hot { 40 } else { 0 });
+            let paper = if *shown < GUARD { blend(PLATE, paper, 128) } else { paper };
+            let [x, y, wide, tall] = area;
+            canvas.rect(x, y, wide, tall, paper);
+            canvas.border(x, y, wide, tall, edge);
+            if is_hot {
+                canvas.border(x - 1, y - 1, wide + 2, tall + 2, edge);
+            }
+            let size = if text::width(&words, 2) <= wide - 6 { 2 } else { 1 };
+            center(canvas, x + wide / 2, y + (tall - 7 * size) / 2, size, &words, LINE);
+        }
+    }
+}

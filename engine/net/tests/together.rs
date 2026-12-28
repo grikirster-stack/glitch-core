@@ -50,6 +50,7 @@ fn guest(uid: i64, nick: &str) -> Guest {
         },
         book: Lands::default(),
         album: Lands::default(),
+        laurels: [0; 5],
         sower: Sower {
             nick: nick.into(),
             ..Sower::default()

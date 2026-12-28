@@ -16,6 +16,7 @@ mod deeds;
 mod discovery;
 mod editor;
 mod fauna;
+mod finale;
 mod fish;
 mod flasks;
 mod flight;
@@ -42,6 +43,7 @@ mod react;
 mod rest;
 mod rocket;
 mod ski;
+mod story;
 mod street;
 mod talk;
 mod team;
@@ -64,8 +66,8 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Board, ChatPanel, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, ScreenPanel, Shelf,
-    Surprise, Window,
+    Board, ChatPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample, ScreenPanel,
+    Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -116,6 +118,7 @@ use paint::Stones;
 use party::Party;
 use rest::Respite;
 use ski::Skis;
+use story::Story;
 use street::Sights;
 use touch::Fingers;
 
@@ -203,6 +206,10 @@ pub(crate) struct Scene {
     display_dots: bool,
     board: Option<Board>,
     lookout: Option<Lookout>,
+    /// Пульт станции главы и путевой журнал.
+    station: Option<Station>,
+    logbook: Option<Logbook>,
+    story: Story,
     journal: Option<Journal>,
     /// На какой полке журнал закрыли.
     shelf: Shelf,
@@ -321,6 +328,8 @@ struct Before {
     seed: i64,
     flew: bool,
     was_bird: bool,
+    /// Шла ли глава и сколько звёзд за неё котик уже получал.
+    chapter: Option<u8>,
     /// Земля вокруг бомбы, которая вот-вот рванёт.
     sweep: Option<atom::Sweep>,
 }
@@ -396,6 +405,9 @@ impl Scene {
             display_dots: false,
             board: None,
             lookout: None,
+            station: None,
+            logbook: None,
+            story: Story::default(),
             journal: None,
             shelf: Shelf::default(),
             paper: None,
@@ -974,9 +986,10 @@ impl Scene {
     }
 
     fn notice_color(&mut self) {
-        let mode = match self.world.clock.pace {
-            Pace::Game => Mode::Game,
-            Pace::Workshop | Pace::Stopped(_) => Mode::Workshop,
+        let mode = match (self.world.clock.pace, &self.world.mission) {
+            (_, Some(mission)) => Mode::Flight(mission.chapter.number() as i32),
+            (Pace::Game | Pace::Story, None) => Mode::Game,
+            (Pace::Workshop | Pace::Stopped(_), None) => Mode::Workshop,
         };
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {
@@ -999,6 +1012,8 @@ impl Scene {
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
         self.wait_pause();
+        self.step_story();
+        self.step_finale();
         if self.is_still() {
             return;
         }
@@ -1034,6 +1049,8 @@ impl Scene {
             () => self.step_window(),
         }
         self.step_sample();
+        self.step_station();
+        self.step_logbook();
         self.step_neuron();
         self.step_display();
         self.step_chat();
@@ -1043,9 +1060,9 @@ impl Scene {
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;
     }
 
-    /// Стоит ли мир: пауза есть только в одиночной игре.
+    /// Стоит ли мир: пауза есть только в одиночной игре. Под итогом главы он тоже стоит.
     pub fn is_still(&self) -> bool {
-        self.is_paused() && self.party.is_none()
+        (self.is_paused() || self.has_finale()) && self.party.is_none()
     }
 
     /// Запомнить, каким мир был до шага.
@@ -1059,6 +1076,10 @@ impl Scene {
             seed: world.land.seed,
             flew: world.hero.flying,
             was_bird: world.hero.is_bird(),
+            chapter: world.mission.as_ref().and_then(|mission| {
+                let best = world.laurels[mission.chapter as usize];
+                mission.is_running().then_some(best)
+            }),
             sweep: self.foresee_blast(),
         }
     }
@@ -1074,6 +1095,7 @@ impl Scene {
             seed,
             flew,
             was_bird,
+            chapter,
             sweep,
         } = before;
         if self.world.land.seed != seed {
@@ -1115,7 +1137,8 @@ impl Scene {
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
             self.arrange_notes();
         }
-        if let Some(words) = self.sights.read(hero) {
+        // В главе лента — у рассказчика: до курорта и руин котику сейчас дела нет.
+        if let Some(words) = self.sights.read(hero).filter(|_| !self.world.is_story()) {
             self.announce(words);
         }
         self.climb.watch(&self.world.hero);
@@ -1148,7 +1171,13 @@ impl Scene {
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
         self.salute(self.world.book != book, self.world.album != album);
         self.discover(seen);
+        let mission = self.world.mission.as_ref();
+        if let Some(best) = chapter.filter(|_| mission.is_some_and(|m| !m.is_running())) {
+            self.open_finale(best);
+            return true;
+        }
         match self.world.reply {
+            Some(Reply::Station(stop)) => self.open_station(stop),
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }

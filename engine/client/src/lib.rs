@@ -707,6 +707,7 @@ impl App {
             purse: worlds::purse(&self.worlds, &self.profile),
             book: self.profile.book,
             album: self.profile.album,
+            laurels: self.laurels(),
             sower: worlds::sower(&self.profile),
             look: Some(self.profile.look),
         }

@@ -57,7 +57,7 @@ pub(super) fn draw(
 
 pub(super) fn landscape(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: [i32; 4]) {
     let [left, top, w, h] = area;
-    let fog = world.clock.pace == Pace::Game;
+    let fog = !world.clock.pace.is_workshop();
     let pixels = &map.image().pixels;
     for y in 0..h {
         let py = (2 * y + 1) as usize * ROWS / (2 * h as usize);

@@ -433,6 +433,8 @@ impl Scene {
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
+        self.settle_station();
+        self.settle_finale();
         if self.editor_camera().is_none() && self.settle_room() {
             return;
         }
@@ -465,6 +467,7 @@ impl Scene {
         });
         self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
+        self.draw_scenery(&mut behind);
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -592,6 +595,7 @@ impl Scene {
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
         self.draw_strange(&mut sketch);
@@ -733,6 +737,8 @@ impl Scene {
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
+        self.draw_pins(&mut sketch, frame);
+        self.draw_knock(&mut shine);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         let mut flashes = std::mem::take(&mut self.flashes);
@@ -916,7 +922,7 @@ impl Scene {
 
     /// В мастерской карта своя и видна целиком.
     fn is_foggy(&self) -> bool {
-        self.world.clock.pace == Pace::Game
+        !self.world.clock.pace.is_workshop()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.

@@ -625,6 +625,7 @@ pub fn guest(case: &Variant) -> Guest {
         purse: Purse::default(),
         book: Lands::default(),
         album: Lands::default(),
+        laurels: [0; 5],
         sower: sower(case),
         look: Some(case.int("look", 0) as u16),
     }
