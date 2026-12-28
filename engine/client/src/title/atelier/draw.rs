@@ -1,0 +1,235 @@
+//! Оба холста начинаются в одной точке. Вся клетка, включая край, принимает мазок.
+use super::super::{centered, panel, portrait, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT};
+use super::{Editor, Spot};
+use crate::{
+    render::{blend, Canvas},
+    text,
+};
+use mur_glitch_core::{
+    atelier::Canvas::{Chest, Hat},
+    cat::patch::{Glow, Stitch},
+    dna::PALETTE,
+    profile::Profile,
+};
+use Spot::*;
+
+const COLORS: [&str; 16] = [
+    "Ластик",
+    "Белый",
+    "Чёрный",
+    "Серый",
+    "Красный",
+    "Оранжевый",
+    "Жёлтый",
+    "Салатовый",
+    "Зелёный",
+    "Бирюзовый",
+    "Голубой",
+    "Синий",
+    "Фиолетовый",
+    "Розовый",
+    "Коричневый",
+    "Персиковый",
+];
+const CLOTH: u32 = 0x232b3e;
+const NIGHT: u32 = 0x0c1424;
+
+pub(super) fn rect(spot: Spot) -> Rect {
+    let grid = |x, y, i: i32, cols, side| (x + i % cols * side, y + i / cols * side, side, side);
+    match spot {
+        Cell(i) => grid(24, 58, i as i32, 8, 34),
+        Swatch(i) => grid(312, 84, i32::from(i), 4, 38),
+        Tab(Chest) => (136, 16, 78, 35),
+        Tab(Hat) => (218, 16, 78, 35),
+        Wear(i) => (490 + i as i32 * 40, 218, 36, 36),
+        Clear => (24, 304, 144, 37),
+        Back => (174, 304, 122, 37),
+    }
+}
+
+impl Editor {
+    pub(in crate::title) fn hit(&self, x: i32, y: i32) -> Option<Spot> {
+        self.spots().find(|&spot| {
+            let (u, v, w, h) = rect(spot);
+            (u..u + w).contains(&x) && (v..v + h).contains(&y)
+        })
+    }
+
+    pub(in crate::title) fn draw(
+        &self,
+        c: &mut Canvas<'_>,
+        profile: &Profile,
+        tick: u64,
+        pointed: Option<Spot>,
+    ) {
+        panel(c, (12, 8, 616, 344), BORDER, 0x111c30);
+        c.symbol(25, 24, 2, &[127, 34, 62, 62, 62, 34, 127], 7, GOLD);
+        c.rect(30, 29, 6, 4, MINT);
+        c.label(48, 24, 2, "Ателье", TEXT);
+        let (free, total) = (self.state.free(), self.state.threads());
+        let count = format!("{free} из {total}");
+        let label = if text::width(&count, 1) <= 200 {
+            format!("Нитки: свободно {count}")
+        } else {
+            format!("Нитки: {count}")
+        };
+        let ink = if free == 0 { GOLD } else { MINT };
+        centered(c, 461, 24, 1, &label, ink);
+        c.rect(306, 40, 310, 4, BORDER);
+        c.rect(
+            306,
+            40,
+            (310. * free as f64 / total as f64).round() as i32,
+            4,
+            ink,
+        );
+
+        let button = |c: &mut Canvas<'_>, spot, name, on, fill| {
+            let (x, y, w, h) = rect(spot);
+            let hot = pointed == Some(spot);
+            let edge = if hot {
+                MINT
+            } else if on {
+                GOLD
+            } else {
+                BORDER
+            };
+            let fill = if hot { blend(fill, MINT, 44) } else { fill };
+            panel(c, (x, y, w, h), edge, fill);
+            centered(
+                c,
+                x + w / 2,
+                y + (h - 7) / 2,
+                1,
+                name,
+                if on { GOLD } else { TEXT },
+            );
+        };
+        button(c, Tab(Chest), "Грудка", self.canvas == Chest, INK);
+        button(c, Tab(Hat), "Шапка", self.canvas == Hat, INK);
+        let cells = self.state.cells(self.canvas);
+        for (i, &color) in cells.iter().enumerate() {
+            let (x, y, s, _) = rect(Cell(i));
+            let edge = if pointed == Some(Cell(i)) {
+                MINT
+            } else {
+                BORDER
+            };
+            c.rect(x, y, s, s, edge);
+            c.rect(x + 1, y + 1, s - 2, s - 2, CLOTH);
+            if color == 0 {
+                c.rect(x + s / 2 - 1, y + s / 2 - 1, 2, 2, BORDER);
+            } else {
+                stitch(c, profile, Cell(i), color);
+            }
+        }
+        if self.canvas == Hat {
+            centered(c, 160, 224, 1, "Шапка одна на все наряды.", GOLD);
+            centered(c, 160, 242, 1, "Нитки общие с рисунком на грудке.", LIGHT);
+        }
+
+        panel(c, (306, 58, 164, 204), BORDER, INK);
+        centered(c, 388, 69, 1, "Палитра", LIGHT);
+        for i in 0..16 {
+            let spot = Swatch(i);
+            let (x, y, s, _) = rect(spot);
+            let edge = if pointed == Some(spot) {
+                MINT
+            } else if i == self.color {
+                GOLD
+            } else {
+                INK
+            };
+            panel(c, (x, y, s, s), edge, edge);
+            c.rect(x + 3, y + 3, s - 6, s - 6, NIGHT);
+            if i == 0 {
+                c.symbol(x + 12, y + 12, 2, &[65, 34, 20, 8, 20, 34, 65], 7, LIGHT);
+            } else {
+                stitch(c, profile, spot, i);
+            }
+        }
+        centered(c, 388, 244, 1, COLORS[self.color as usize], GOLD);
+
+        panel(c, (478, 58, 138, 204), BORDER, NIGHT);
+        c.rect(509, 188, 78, 3, INK);
+        portrait::cat(c, (548, 136), profile, tick);
+        if self.state.outfits() > 1 {
+            centered(c, 548, 202, 1, "Наряд", LIGHT);
+            for i in 0..self.state.outfits() {
+                button(
+                    c,
+                    Wear(i),
+                    ["1", "2", "3"][i],
+                    self.state.outfit() == i,
+                    INK,
+                );
+            }
+        } else {
+            centered(c, 548, 220, 1, "Наряд 1", LIGHT);
+        }
+        let clear = match (self.failed, self.confirm) {
+            (true, true) => "Точно выйти?",
+            (true, false) => "Без сохранения",
+            (false, true) => "Точно распороть?",
+            (false, false) if self.canvas == Hat => "Распороть шапку",
+            _ => "Распороть всё",
+        };
+        button(
+            c,
+            Clear,
+            clear,
+            self.confirm,
+            if self.confirm { 0x713240 } else { INK },
+        );
+        button(c, Back, "Готово", false, 0x176858);
+        let (note, color) = if self.failed {
+            ("Не записано. «Готово» — повторить", 0xff9a94)
+        } else if self.note.is_empty() {
+            (
+                "Одна клетка — одна нитка. Перекрашивай даром. Крестик вернёт нитку.",
+                LIGHT,
+            )
+        } else {
+            (self.note, GOLD)
+        };
+        panel(c, (306, 270, 310, 71), BORDER, INK);
+        let lines = text::wrap(note, 48);
+        let y = 302 - 6 * (lines.len().min(5) as i32 - 1);
+        for (i, line) in lines.iter().take(5).enumerate() {
+            centered(c, 461, y + i as i32 * 12, 1, &text::cut(line, 48), color);
+        }
+    }
+}
+
+/// Как у котика, у одного цвета могут быть и искра света, и блик блестящей нитки.
+fn stitch(c: &mut Canvas<'_>, profile: &Profile, spot: Spot, color: u8) {
+    let (x, y, w, _) = rect(spot);
+    let big = matches!(spot, Swatch(_));
+    let pad = if big { 4 } else { 2 };
+    let shade = PALETTE[color as usize];
+    let [r, g, b] = [shade.r, shade.g, shade.b].map(|v| (v * 255.).round() as u8);
+    let ink = u32::from_be_bytes([0, r, g, b]);
+    c.rect(x + pad, y + pad, w - 2 * pad, w - 2 * pad, ink);
+    let sample = Stitch {
+        cells: &[color],
+        light: profile.light_threads,
+        shine: profile.shiny_threads,
+    };
+    for run in sample.runs() {
+        if run.glow != Glow::None {
+            c.rect(x + w - 13, y + 8, 5, 5, NIGHT);
+            c.rect(x + w - 12, y + 9, 3, 3, TEXT);
+            if big {
+                c.rect(x + w - 15, y + 10, 9, 1, TEXT);
+                c.rect(x + w - 11, y + 6, 1, 9, TEXT);
+            }
+        }
+        if run.shine != 0 {
+            let length = if big { 8 } else { 5 };
+            for i in 0..length {
+                c.rect(x + pad + 3 + i, y + w - pad - 5 - i, 3, 3, NIGHT);
+                c.rect(x + pad + 4 + i, y + w - pad - 4 - i, 1, 1, TEXT);
+            }
+        }
+    }
+}

@@ -55,11 +55,7 @@ impl Scene {
         match reply {
             Some(Ok(Some(answer))) => {
                 self.cues.extend(answer.fanfare);
-                // Окна ателье в этом клиенте пока нет. Нашивку можно перенести с профилем.
-                let text = answer
-                    .words
-                    .replace("в ателье (главное меню)", "в ателье версии на Godot");
-                self.say(&text);
+                self.say(&answer.words);
             }
             Some(Err(_)) => {
                 self.say("Не удалось сохранить нитку света. Лепестки остались в рюкзаке.")

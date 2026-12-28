@@ -118,6 +118,8 @@ pub const BUTTONS: [(Action, i32, i32); 8] = [
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
     Menu(title::Target),
+    /// Кисть или ластик ателье до отпускания пальца.
+    Stitch,
     EnterWorld,
     Button(Action),
     /// Мышь на мире, палец на карте.
@@ -480,8 +482,9 @@ impl App {
                 scene.open_pause();
             }
         }
+        let stitch = self.finish_stitch();
         let world = self.store();
-        self.save().and(world.map(drop))
+        self.save().and(world.map(drop)).and(stitch)
     }
 
     /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
@@ -1590,6 +1593,10 @@ impl App {
                 }
                 return;
             }
+            if touch == Some(Touch::Stitch) {
+                let _ = self.finish_stitch();
+                return;
+            }
             if let Some(Touch::Menu(target)) = touch {
                 self.cursor = if self.home == Device::Touch {
                     (-1, -1)
@@ -1735,7 +1742,13 @@ impl App {
         let (x, y) = (at.0 - left, at.1 - top);
         let in_view = STAGE.holds((x, y));
         if self.in_menu() {
-            if touch.is_none() {
+            if touch == Some(Touch::Stitch) {
+                self.drag_stitch(x, y);
+            } else if touch.is_none() {
+                if in_view && self.touches.is_empty() && self.start_stitch(x, y, id == SECOND) {
+                    self.touches.insert(id, Touch::Stitch);
+                    return;
+                }
                 let target = self
                     .menu_target(at)
                     .filter(|_| id >= 0 && in_view && self.touches.is_empty());

@@ -1,5 +1,6 @@
 //! Главное меню. Сам по себе здесь читается только мир дня, сегодняшний и вчерашний, а остальные — по выбору
 //! игрока. Старый шлюз не открывается.
+mod atelier;
 mod daily;
 mod lobby;
 pub(crate) mod name;
@@ -77,10 +78,11 @@ pub(super) enum Pick {
     Random,
     Reset,
     Part(usize),
+    Sew,
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 14] = [
+const ITEMS: [(Pick, Rect); 15] = [
     (Play, (337, 130, 180, 32)),
     (Daily, (337, 180, 180, 26)),
     (Resume, (337, 253, 180, 25)),
@@ -95,6 +97,7 @@ const ITEMS: [(Pick, Rect); 14] = [
     (Part(1), (123, 242, 181, 26)),
     (Part(2), (123, 272, 181, 26)),
     (Part(3), (123, 302, 181, 26)),
+    (Sew, (116, 113, 62, 30)),
 ];
 
 /// Только видимые кнопки. Подпись между стрелками не меняет облик.
@@ -103,6 +106,7 @@ pub(super) enum Target {
     Item(Pick, i32),
     Letter(usize, usize),
     Lobby(lobby::Spot),
+    Atelier(atelier::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -135,6 +139,7 @@ pub(crate) struct Menu {
     editor: Option<name::Editor>,
     /// Открытая страница «Играть вместе».
     lobby: Option<Lobby>,
+    atelier: Option<Box<atelier::Editor>>,
     /// Что сегодня за мир дня.
     daily: daily::Card,
 }
@@ -146,6 +151,7 @@ impl Menu {
     /// Закрыть всё, что открыто поверх меню.
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
+        self.atelier = None;
     }
 }
 
@@ -210,6 +216,7 @@ impl App {
             warning: None,
             editor: None,
             lobby: None,
+            atelier: None,
             daily: daily::Card::new(self.today(), &self.own),
         });
         self
@@ -244,6 +251,9 @@ impl App {
     pub(super) fn menu_key(&mut self, a: Action) {
         let menu = self.menu.as_mut().unwrap();
         menu.steered = true;
+        if menu.atelier.is_some() {
+            return self.atelier_key(a);
+        }
         if let Some(editor) = &mut menu.editor {
             let result = editor.key(a);
             return self.edit_name(result);
@@ -279,6 +289,10 @@ impl App {
     /// «Назад» телефона: закрыть верхнюю страницу. `false` — открыто само меню.
     pub(super) fn menu_back(&mut self) -> bool {
         let menu = self.menu.as_mut().unwrap();
+        if menu.atelier.is_some() {
+            self.atelier_key(Action::Close);
+            return true;
+        }
         if menu.editor.take().is_some() {
             return true;
         }
@@ -294,6 +308,9 @@ impl App {
         let (left, top) = self.frame.stage();
         let (x, y) = (x - left, y - top);
         let menu = self.menu.as_ref()?;
+        if let Some(atelier) = &menu.atelier {
+            return atelier.hit(x, y).map(Target::Atelier);
+        }
         if let Some(editor) = &menu.editor {
             return editor.hit(x, y).map(|(row, col)| Target::Letter(row, col));
         }
@@ -309,6 +326,7 @@ impl App {
         }
         match target {
             Target::Item(pick, side) => self.menu_pick(pick, side),
+            Target::Atelier(spot) => self.atelier_press(spot),
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
                 let result = editor.tap(row, col);
@@ -468,6 +486,7 @@ impl App {
                 }
             }
             Together => self.open_lobby(None),
+            Sew => self.open_atelier(),
             Quit => self.quitting = true,
             Name => {
                 menu.editor = Some(name::Editor::new(
@@ -518,6 +537,14 @@ impl App {
         portrait::sky(canvas, self.frame.size, tick);
         let (left, top) = self.frame.stage();
         let c = &mut canvas.part((left, top), STAGE.size);
+        if let Some(atelier) = &menu.atelier {
+            let at = if menu.steered {
+                Some(atelier.focus)
+            } else {
+                atelier.hit(self.cursor.0 - left, self.cursor.1 - top)
+            };
+            return atelier.draw(c, &atelier.preview, tick, at);
+        }
         centered(c, 320, 20, 3, "МУР-ГЛИТЧ", MINT);
         centered(
             c,
@@ -623,6 +650,13 @@ impl App {
                 Quit => button(c, rect, "Выход", selected, shade(selected)),
                 Random => button(c, rect, "Случайно", selected, shade(selected)),
                 Reset => button(c, rect, "Сбросить", selected, shade(selected)),
+                Sew => button(
+                    c,
+                    rect,
+                    "Ателье",
+                    selected,
+                    if selected { 0x176858 } else { 0x15393f },
+                ),
                 Part(i) => {
                     let choices = PARTS[i];
                     let pos = part(look.0, i);
