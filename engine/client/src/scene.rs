@@ -785,6 +785,12 @@ impl Scene {
         &mut self.world
     }
 
+    /// Мир для проверок снаружи сцены: меню и кадры для вычитки.
+    #[cfg(test)]
+    pub(crate) fn world_mut_for_tests(&mut self) -> &mut GameWorld {
+        &mut self.world
+    }
+
     pub fn world(&self) -> &GameWorld {
         &self.world
     }

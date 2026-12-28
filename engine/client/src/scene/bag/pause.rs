@@ -56,6 +56,8 @@ pub(crate) enum Wish {
     Share(String),
     /// Дать то, что скопировали: [`Scene::paste`].
     Paste,
+    /// Скопировать отчёт о проблеме: что за сборка и что в мире.
+    Report,
     /// Закрыть программу.
     Quit,
     /// Запомнить в профиле игрока: раздел, поле и значение.
@@ -153,6 +155,8 @@ enum Button {
     /// Чат по сети: всё, только фразы или ничего.
     Chat,
     Steps,
+    /// Отчёт о проблеме — в буфер обмена.
+    Report,
     /// Клавиша действия из [`ACTIONS`].
     Key(usize),
     /// Все клавиши — как было.
@@ -511,6 +515,7 @@ impl Scene {
                 return set("auto_step", Variant::Bool(steps));
             }
             Button::Usual => return set("keys", Keymap::default().save()),
+            Button::Report => return Some(Wish::Report),
             Button::Learn(skill) => return self.learn(skill),
             Button::Take(perk) => self.ask(Command::TakeGift(perk)),
             Button::Key(_) | Button::Restart | Button::Nothing => (),
@@ -593,6 +598,58 @@ impl Scene {
             };
             pause.told = (words.into(), done);
         }
+    }
+
+    /// Лёг ли отчёт о проблеме в буфер обмена.
+    pub(crate) fn reported(&mut self, done: bool) {
+        if let Some(pause) = &mut self.pause {
+            let words = if done {
+                "Отчёт скопирован: вставь его в письмо или чат"
+            } else {
+                "Не скопировалось. Нажми ещё раз"
+            };
+            pause.told = (words.into(), done);
+        }
+    }
+
+    /// Что происходит в мире — для отчёта о проблеме. Без ника и названия мира.
+    pub(crate) fn problem_lines(&self) -> Vec<String> {
+        let world = &self.world;
+        let mode = if world.is_workshop() {
+            "мастерская".to_owned()
+        } else if let Some(mission) = &world.mission {
+            format!("глава {:?}, этап {}", mission.chapter, mission.stage)
+        } else {
+            "свободная игра".to_owned()
+        };
+        let company = match &self.party {
+            None => "один".to_owned(),
+            Some(_) if self.is_visiting() => "в гостях".to_owned(),
+            Some(_) => format!("хозяин, друзей {}", self.friend_nicks().count()),
+        };
+        let clock = &world.clock;
+        let hero = &world.hero;
+        let mut lines = vec![
+            format!(
+                "Мир: {mode}, край {:?}, сид {}, день {}, время суток {:.2}, {company}",
+                world.land.biome, world.land.seed, clock.day, clock.time
+            ),
+            format!(
+                "Котик: x {:.0}, y {:.0}, здоровье {:.0} из {:.0}, усталость {:.0}, стук {:?}",
+                hero.position.x,
+                hero.position.y,
+                hero.hp,
+                world.traits.max_hp,
+                hero.fatigue,
+                world.knock.stage
+            ),
+        ];
+        // С друзьями в ленте их ники: тогда её не прикладываем.
+        let notes = self.notes.notes().iter().filter(|_| self.party.is_none());
+        let recent: Vec<_> = notes.rev().take(6).collect();
+        let recent = recent.into_iter().rev();
+        lines.extend(recent.map(|note| format!("Лента: {}", note.original())));
+        lines
     }
 
     /// Сказать то, что нельзя пропустить: ленту за меню не видно.
@@ -1097,7 +1154,20 @@ impl Scene {
             list.push((Button::Steps, format!("Ступеньки: {how}")));
         }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
-        self.stack("Настройки", "Запоминается сразу", list, None)
+        let mut sheet = self.stack("Настройки", "Запоминается сразу", list, None);
+        // Отчёт о проблеме — в одном ряду с «Назад»: кнопки под палец не становятся ниже.
+        if let Some((_, back, _)) = sheet.buttons.last_mut() {
+            let Area(x, y, wide, tall) = *back;
+            let gap = self.sizes().gap;
+            let half = (wide - gap) / 2;
+            *back = Area(x + wide - half, y, half, tall);
+            let report = Area(x, y, wide - half - gap, tall);
+            let at = sheet.buttons.len() - 1;
+            sheet
+                .buttons
+                .insert(at, (Button::Report, report, "Нашёл ошибку?".into()));
+        }
+        sheet
     }
 
     /// Ряд кнопок внизу окна.

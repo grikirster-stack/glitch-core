@@ -172,3 +172,60 @@ fn frames_for_proofreading() {
         save(&trip.app, "totals");
     }
 }
+
+/// Свободная игра глазами игрока: кадры первого дня для отчёта «что не так». `MUR_FRAMES=папка cargo
+/// test first_day_frames -- --ignored`. В папке появятся `<язык>-<устройство>-<шаг>-<ширина>x<высота>.bgra`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn first_day_frames() {
+    use mur_glitch_core::catalog::balance::{DUSK_START, NIGHT_END, NIGHT_START};
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    for code in ["ru", "en"] {
+        for home in [Device::Keys, Device::Touch] {
+            let mut trip = Trip::new(&format!("day-{code}-{home:?}"), home);
+            trip.app.profile.language = code.into();
+            let save = |app: &App, name: &str| {
+                let (wide, tall) = app.frame.size;
+                let mut pixels = vec![0u32; (wide * tall) as usize];
+                app.render(&mut pixels);
+                let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                let file = format!("{code}-{home:?}-{name}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            };
+            trip.app.menu_pick(Free, 1);
+            trip.live(1.0);
+            save(&trip.app, "01-start");
+            trip.live(20.0);
+            save(&trip.app, "02-twenty-seconds");
+            for (action, name) in [
+                (crate::Action::Bag, "03-bag"),
+                (crate::Action::Journal, "04-journal"),
+                (crate::Action::Schemes, "05-schemes"),
+            ] {
+                trip.press(action);
+                trip.live(0.3);
+                save(&trip.app, name);
+                trip.press(crate::Action::Close);
+                trip.live(0.3);
+            }
+            // Вечер: под него у Большого дерева стучат.
+            trip.scene().world_mut_for_tests().clock.time = DUSK_START - 0.002;
+            trip.live(12.0);
+            save(&trip.app, "06-dusk");
+            trip.live(20.0);
+            save(&trip.app, "07-dusk-later");
+            trip.scene().world_mut_for_tests().clock.time = NIGHT_START + 0.05;
+            trip.live(8.0);
+            save(&trip.app, "08-night");
+            trip.scene().world_mut_for_tests().clock.time = 1.0 - 0.001;
+            trip.live(1.0);
+            trip.scene().world_mut_for_tests().clock.time = NIGHT_END - 0.001;
+            trip.live(8.0);
+            save(&trip.app, "09-morning");
+            trip.press(crate::Action::Close);
+            trip.live(0.3);
+            save(&trip.app, "10-pause");
+        }
+    }
+}

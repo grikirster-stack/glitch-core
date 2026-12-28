@@ -629,6 +629,28 @@ fn a_friend_in_another_home_gets_a_code() {
     assert_ne!(scene.pause_sheet().code.unwrap().2, code);
 }
 
+#[test]
+fn a_problem_report_names_the_build_and_the_world_but_not_the_player() {
+    let mut player = Player::start("report", Device::Keys);
+    player.scene().say("Котик нашёл яблоко");
+    player.press(Action::Close);
+    player.click("Настройки");
+    player.click("Нашёл ошибку?");
+    let report = player.app.asks_share().expect("отчёт ждёт буфера обмена");
+    assert!(report.starts_with("Мур-Глитч на Rust · "), "{report}");
+    assert!(report.contains("Мир: свободная игра"), "{report}");
+    assert!(report.contains("Лента: Котик нашёл яблоко"), "{report}");
+    assert!(report.ends_with("Что случилось? Напиши здесь:"), "{report}");
+    let title = player.scene().world.title.clone();
+    assert!(title.is_empty() || !report.contains(&title), "{report}");
+    player.app.shared(true);
+    assert!(player.told().starts_with("Отчёт скопирован"));
+    assert_eq!(player.page(), Some(Page::Settings));
+    // Отчёт не мешает коду для друга: его ответ — прежний.
+    player.app.shared(false);
+    assert!(player.told().starts_with("Не скопировалось"));
+}
+
 /// Надписи и кнопки внутри окна и не налезают друг на друга.
 fn check(sheet: &Sheet, big: i32) {
     check_small(sheet, big, big);

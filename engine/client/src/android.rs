@@ -89,6 +89,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
         Ok(dir) => dir,
         Err(error) => return error,
     };
+    crate::problem::watch_crashes(&dir);
     let game = if upgrade != 0 {
         crate::worlds::upgrade::start(&dir)
     } else {
