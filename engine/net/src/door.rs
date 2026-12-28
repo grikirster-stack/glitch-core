@@ -13,7 +13,7 @@ use std::{
 /// Столько ищем роутер и столько ждём каждого его ответа.
 const SEARCH: Duration = Duration::from_millis(if cfg!(test) { 500 } else { 3000 });
 const ANSWER: Duration = Duration::from_secs(3);
-/// На столько секунд просим дверь и как часто напоминаем. Игра упадёт — роутер закроет её сам.
+/// На столько секунд просим дверь и как часто о ней напоминаем. Игра упадёт — роутер закроет её сам.
 const LEASE: u32 = 60 * 60;
 const REMIND: Duration = Duration::from_secs(10 * 60);
 /// Дольше этого за собой не закрываем: игрок уже уходит.
@@ -60,7 +60,7 @@ pub struct Door {
 impl Door {
     /// Попросить роутер пускать друзей на этот порт.
     pub fn open(port: u16) -> Self {
-        Self::ask(port, SEEK)
+        Self::ask(port, SEEK, REMIND)
     }
 
     /// Дверь, о которой уже всё известно: роутера за ней нет. Нужна тестам и картинкам.
@@ -72,23 +72,28 @@ impl Door {
         }
     }
 
-    fn ask(port: u16, seek: SocketAddr) -> Self {
+    fn ask(port: u16, seek: SocketAddr, remind: Duration) -> Self {
         let (tell, news) = channel();
         let (stop, stopped) = channel();
         spawn(move || {
-            let (passage, router) = match unlock(port, seek) {
-                Ok((gate, router)) => (Passage::Open(gate), Some((gate.at.port(), router))),
-                Err(trouble) => (Passage::Shut(trouble), None),
+            // Ответа могли уже и не ждать, поэтому ошибки отправки не важны.
+            let (mut gate, router) = match unlock(port, seek) {
+                Ok(open) => open,
+                Err(trouble) => {
+                    let _ = tell.send(Passage::Shut(trouble));
+                    return;
+                }
             };
-            // Ответа могли уже и не ждать.
-            let _ = tell.send(passage);
-            let Some((outside, router)) = router else {
-                return;
-            };
-            while stopped.recv_timeout(REMIND) == Err(RecvTimeoutError::Timeout) {
-                let _ = router.unlock(port, outside);
+            let _ = tell.send(Passage::Open(gate));
+            while stopped.recv_timeout(remind) == Err(RecvTimeoutError::Timeout) {
+                let _ = router.unlock(port, gate.at.port());
+                // Провайдер мог сменить адрес, и прежний код уже никуда не ведёт.
+                if let Some(ip) = router.address().filter(|&ip| is_public(ip)) {
+                    gate.at.set_ip(ip);
+                    let _ = tell.send(Passage::Open(gate));
+                }
             }
-            router.lock(outside);
+            router.lock(gate.at.port());
         });
         Self {
             news,
@@ -98,7 +103,7 @@ impl Door {
     }
 
     pub fn passage(&mut self) -> Passage {
-        if let Ok(passage) = self.news.try_recv() {
+        if let Some(passage) = self.news.try_iter().last() {
             self.passage = passage;
         }
         self.passage
@@ -111,7 +116,7 @@ impl Drop for Door {
         self.stop = None;
         if self.passage() != Passage::Asking {
             // Новостей больше не будет: так узнаём, что поток кончился.
-            let _ = self.news.recv_timeout(GOODBYE);
+            while self.news.recv_timeout(GOODBYE).is_ok() {}
         }
     }
 }
@@ -131,7 +136,7 @@ fn unlock(port: u16, seek: SocketAddr) -> Result<(Gate, Router), Trouble> {
         };
         match router.address() {
             Some(ip) if is_home(ip.into()) => trouble = Trouble::Shared,
-            Some(ip) if !ip.is_unspecified() => {
+            Some(ip) if is_public(ip) => {
                 let gate = Gate {
                     at: SocketAddrV4::new(ip, outside),
                     router: *router.at.ip(),
@@ -143,6 +148,11 @@ fn unlock(port: u16, seek: SocketAddr) -> Result<(Gate, Router), Trouble> {
         router.lock(outside);
     }
     Err(trouble)
+}
+
+/// Можно ли войти по этому адресу из интернета. Нули роутер называет, когда сам без сети.
+fn is_public(ip: Ipv4Addr) -> bool {
+    !is_home(ip.into()) && !ip.is_unspecified()
 }
 
 /// Роутеры, которые отозвались: у каждого его службы.
@@ -400,7 +410,10 @@ mod tests {
     use super::*;
     use std::{
         net::TcpListener,
-        sync::{Arc, Mutex},
+        sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc, Mutex,
+        },
     };
 
     const LOCAL: Ipv4Addr = Ipv4Addr::LOCALHOST;
@@ -493,7 +506,7 @@ mod tests {
 
         /// Попросить дверь и дождаться ответа.
         fn passage(&self, port: u16) -> (Door, Passage) {
-            let mut door = Door::ask(port, self.seek);
+            let mut door = Door::ask(port, self.seek, REMIND);
             for _ in 0..500 {
                 if door.passage() != Passage::Asking {
                     break;
@@ -541,6 +554,33 @@ mod tests {
     }
 
     #[test]
+    fn a_new_address_of_the_home_is_noticed() {
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        let fake = Fake::new(|ask| match ask {
+            "GetExternalIPAddress" => match CALLS.fetch_add(1, Ordering::Relaxed) {
+                0 => address("93.184.216.34"),
+                1 => address("0.0.0.0"),
+                _ => address("93.184.216.35"),
+            },
+            _ => Ok(String::new()),
+        });
+        let mut door = Door::ask(PORT, fake.seek, Duration::from_millis(20));
+        let mut seen = Vec::new();
+        for _ in 0..500 {
+            if let Passage::Open(gate) = door.passage() {
+                seen.push(gate.at.ip().octets()[3]);
+            }
+            if seen.ends_with(&[35]) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(seen.last(), Some(&35));
+        drop(door);
+        assert_eq!(fake.asked().last().unwrap(), "DeletePortMapping 24662");
+    }
+
+    #[test]
     fn one_address_for_many_homes_is_no_door() {
         for ip in ["100.72.0.9", "192.168.0.10"] {
             let fake = Fake::new(match ip {
@@ -573,7 +613,7 @@ mod tests {
         });
         assert_eq!(lost.passage(PORT).1, Passage::Shut(Trouble::Refused));
         let nobody = UdpSocket::bind((LOCAL, 0)).unwrap();
-        let mut door = Door::ask(PORT, nobody.local_addr().unwrap());
+        let mut door = Door::ask(PORT, nobody.local_addr().unwrap(), REMIND);
         assert_eq!(door.passage(), Passage::Asking);
         std::thread::sleep(SEARCH + Duration::from_millis(300));
         assert_eq!(door.passage(), Passage::Shut(Trouble::Silent));
