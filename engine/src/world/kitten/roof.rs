@@ -41,8 +41,7 @@ impl GameWorld {
         if lot.house.kind == Kind::Scout {
             return None;
         }
-        let chimney = lot.house.chimney.as_ref();
-        let chimney = chimney.map(|chimney| lot.floor().y() + chimney.top - 5.0);
+        let chimney = lot.chimney_top();
         let mut best: Option<Vec2> = None;
         let ledges = self.ledges[house]
             .list

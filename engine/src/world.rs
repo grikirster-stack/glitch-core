@@ -19,6 +19,7 @@ mod city_hall;
 mod clock;
 mod command;
 mod cow;
+mod daily;
 mod dawn;
 mod diary;
 mod editor;
@@ -739,6 +740,7 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.choose_task();
         world.step_neighbour(0.);
         world.restore_climbers();
         world.restore_night();
@@ -1307,7 +1309,7 @@ impl GameWorld {
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
     /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
-    /// живность озёр, постройки.
+    /// задание дня, живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1344,6 +1346,7 @@ impl GameWorld {
         self.move_neighbour();
         self.tend_plants();
         self.regrow_ores();
+        self.tend_task();
         self.move_critters();
         self.work();
         if !editing && self.land.volcano.is_some() {

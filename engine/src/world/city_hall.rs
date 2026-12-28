@@ -6,6 +6,7 @@
 use super::{clock::STEP, work::Tone, Firework, GameWorld};
 use crate::{
     catalog::Item,
+    daily::Goal,
     godot::Variant,
     houses::LEDGE_RISE,
     inventory::Stack,
@@ -210,6 +211,7 @@ impl GameWorld {
         let left = self.bag.add(&self.catalog, Stack::new(gift, count));
         self.city.done = self.errand_key();
         self.city.count += 1;
+        self.note_task(Goal::Errand);
         self.hear(Sound::Fanfare, -8.0, 1.0);
         let mut words = format!(
             "Шлёп! Печать ратуши: поручение выполнено. Тебе — {}. Вечером над ратушей будет салют!",

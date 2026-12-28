@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Tile},
+    daily::{Date, Goal},
     godot::Variant,
     inventory::Stack,
     math::Vec2,
@@ -509,6 +510,33 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+/// Задание дня и его счёт летят с котиком: начатое в Мурграде доделывают в Снегу.
+#[test]
+fn a_task_of_the_day_flies_along() {
+    let date = Date::of_world(20261218).unwrap();
+    let mut world = pack(prepare_yard(GameWorld::of_day(date, PLAYER)));
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    world.note_task(Goal::Seeds);
+    fly(&mut world);
+    assert_eq!(world.land.biome, Biome::Snow);
+    let line = |world: &GameWorld| world.daily_line().unwrap();
+    assert_eq!(line(&world), "Задание дня: посади три семечка — 1 из 3.");
+
+    world.note_task(Goal::Seeds);
+    world.note_task(Goal::Seeds);
+    let done = "Задание дня выполнено: посади три семечка.";
+    assert_eq!(line(&world), done);
+    world.set_course(Biome::Meadow);
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!(
+        (world.land.biome, line(&world)),
+        (Biome::Meadow, done.into())
+    );
 }
 
 #[test]
