@@ -89,8 +89,8 @@ pub(crate) struct Lobby {
 /// Почему в мир не попали или больше в нём не играем.
 fn why(end: End) -> &'static str {
     match end {
-        End::Closed => "Хозяин закрыл мир. Твои вещи подождут тебя там",
-        End::Silent | End::Refused(Refusal::Gone) => "Хозяин мира не отвечает",
+        End::Closed => "Мир закрылся. Твои вещи подождут тебя там",
+        End::Silent | End::Refused(Refusal::Gone) => "Мир не отвечает",
         End::Refused(Refusal::Build) => "У друга другая версия игры. Обновите обе",
         End::Refused(Refusal::Full) => "В этом мире все места заняты",
         End::Refused(Refusal::Same) => "Этот котик уже там играет. Подожди десять секунд",
@@ -103,7 +103,12 @@ fn words(found: &Found) -> (String, String) {
         return (found.at.ip().to_string(), "другая версия игры".into());
     };
     let place = format!("{}, день {}", atlas::name(about.biome), about.day);
-    let who = format!("{} · {} из {}", about.host, about.players, about.seats);
+    // У сервера хозяина нет.
+    let host = match about.host.as_str() {
+        "" => "Сервер",
+        host => host,
+    };
+    let who = format!("{host} · {} из {}", about.players, about.seats);
     (clean(&about.title, TITLE).text, format!("{place} · {who}"))
 }
 

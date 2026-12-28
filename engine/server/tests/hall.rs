@@ -1,0 +1,330 @@
+//! Сервер от входа до перезапуска: мир спит без гостей, просыпается с первым и переживает остановку.
+use mur_glitch_core::{
+    catalog::Item,
+    chat::Mode,
+    godot::Variant,
+    hero::Keys,
+    inventory::Stack,
+    skills::Skills,
+    terrain::{Biome, Lands},
+    world::{save, Command, GameWorld, Guest, Input, Player, Purse, Slot, Sower},
+};
+use mur_glitch_net::{
+    ether::{Air, Ether},
+    End, Host, Next, Status, Visit,
+};
+use mur_server::{Hall, News, Vault};
+use std::path::PathBuf;
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const NOON: i64 = 1_800_000_000;
+const HOUR: i64 = 3600;
+
+fn guest(uid: i64, nick: &str) -> Guest {
+    Guest {
+        uid,
+        player: PLAYER,
+        purse: Purse::default(),
+        book: Lands::default(),
+        album: Lands::default(),
+        laurels: Default::default(),
+        sower: Sower {
+            nick: nick.into(),
+            ..Sower::default()
+        },
+        look: None,
+    }
+}
+
+/// Котик на другом конце провода.
+struct Cat {
+    visit: Visit,
+    world: Option<GameWorld>,
+    /// Что ему сказал мир.
+    said: Vec<String>,
+}
+
+impl Cat {
+    fn new(ether: &Ether, wire: u8, uid: i64, nick: &str) -> Self {
+        Self {
+            visit: Visit::new(ether.wire(wire), Ether::address(1), guest(uid, nick)),
+            world: None,
+            said: Vec::new(),
+        }
+    }
+
+    fn step(&mut self, input: Input, deeds: Vec<Command>) {
+        self.visit.step(input, deeds);
+        while let Some(next) = self.visit.due() {
+            match (next, &mut self.world) {
+                (Next::World(bytes), world) => *world = GameWorld::from_snapshot(&bytes),
+                (Next::Turn(turn), Some(world)) => {
+                    world.take_turn(&turn);
+                    let seat = world.seat_of(self.visit.uid()).unwrap();
+                    world.pass_turn(seat);
+                    self.said.append(&mut world.said);
+                }
+                (Next::Turn(_), None) => panic!("сначала приходит мир"),
+            }
+            self.visit.played(self.world.as_mut().unwrap());
+        }
+    }
+
+    fn world(&mut self) -> &mut GameWorld {
+        let seat = |world: &GameWorld| world.seat_of(self.visit.uid()).unwrap();
+        let world = self.world.as_mut().unwrap();
+        world.pass_turn(seat(world));
+        world
+    }
+}
+
+/// Сколько-то шагов вместе. Ответ — что случилось на сервере.
+fn live(ether: &Ether, hall: &mut Hall, cats: &mut [&mut Cat], steps: u32, unix: i64) -> Vec<News> {
+    let mut news = Vec::new();
+    for step in 0..steps {
+        news.extend(hall.step(unix + i64::from(step / 60)));
+        for cat in cats.iter_mut() {
+            cat.step(Input::default(), Vec::new());
+        }
+        ether.tick();
+    }
+    news
+}
+
+fn hall(ether: &Ether, world: GameWorld, since: i64) -> Hall {
+    Hall::new(world, Host::serve(ether.wire(1), "Мурград", 8), since)
+}
+
+fn fresh() -> GameWorld {
+    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    world.take_purse(Purse::default(), 7);
+    world.open_to_guests(Mode::Text);
+    world
+}
+
+#[test]
+fn the_world_sleeps_without_guests_and_grows_up_with_the_first_one() {
+    let ether = Ether::new(Air::default());
+    // Мир три часа лежал в файле.
+    let mut hall = hall(&ether, fresh(), NOON - 3 * HOUR);
+    assert!(live(&ether, &mut hall, &mut [], 300, NOON).is_empty() && hall.is_asleep());
+
+    let mut cat = Cat::new(&ether, 2, 77, "Пушок");
+    let news = live(&ether, &mut hall, &mut [&mut cat], 200, NOON);
+    let [News::Woke { slept, lived }, News::Joined(nick, 1, 1)] = &news[..] else {
+        panic!("{news:?}");
+    };
+    assert_eq!((*slept, nick.as_str()), (3 * HOUR, "Пушок"));
+    assert!(*lived > 0. && !hall.is_asleep() && hall.players() == 1);
+
+    // Второго мир уже не ждёт: он не спал.
+    let mut other = Cat::new(&ether, 3, 78, "Клёпа");
+    let news = live(
+        &ether,
+        &mut hall,
+        &mut [&mut cat, &mut other],
+        200,
+        NOON + 60,
+    );
+    assert_eq!(news, [News::Joined("Клёпа".into(), 2, 2)]);
+    cat.visit.leave();
+    let news = live(&ether, &mut hall, &mut [&mut other], 60, NOON + 70);
+    assert_eq!(news, [News::Left("Пушок".into(), 1, 1)]);
+
+    // Пять минут игры — и мир пора записать, хотя до рассвета ещё далеко.
+    let news = live(&ether, &mut hall, &mut [&mut other], 5 * 60 * 60, NOON + 80);
+    assert_eq!(news, [News::Save("прошло пять минут")]);
+    assert!(hall.is_dirty());
+    hall.save();
+    assert!(!hall.is_dirty());
+
+    other.visit.leave();
+    let news = live(&ether, &mut hall, &mut [], 60, NOON + 400);
+    let ends = [
+        News::Left("Клёпа".into(), 2, 0),
+        News::Slept,
+        News::Save("последний котик вышел"),
+    ];
+    assert_eq!(news, ends);
+    assert!(hall.is_asleep() && hall.repairs() == 0);
+}
+
+fn folder(name: &str) -> PathBuf {
+    for n in 0.. {
+        let folder =
+            std::env::temp_dir().join(format!("mur-server-{name}-{}-{n}", std::process::id()));
+        match std::fs::create_dir(&folder) {
+            Ok(()) => return folder,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("{error}"),
+        }
+    }
+    unreachable!()
+}
+
+#[test]
+fn a_restart_keeps_the_world_and_everyones_things() {
+    let folder = folder("restart");
+    let mut vault = Vault::new(&folder, "Мур-Глитч у моря").unwrap();
+    assert_eq!(vault.path(), folder.join("Мур_Глитч_у_моря.mgw"));
+    assert!(Vault::read(vault.path()).unwrap().is_none());
+
+    let ether = Ether::new(Air::default());
+    let mut old = hall(&ether, fresh(), NOON);
+    let mut cat = Cat::new(&ether, 2, 77, "Пушок");
+    live(&ether, &mut old, &mut [&mut cat], 200, NOON);
+    // Котик выбросил всё из первой ячейки и отошёл: теперь он не новичок.
+    let kit = cat.world().bag.slots[0];
+    assert_ne!(kit, Stack::EMPTY);
+    cat.step(
+        Input::default(),
+        vec![Command::ThrowFrom(Slot::Bag(0), 1000)],
+    );
+    let run = Input {
+        keys: Keys {
+            right: true,
+            ..Keys::default()
+        },
+        ..Input::default()
+    };
+    for _ in 0..120 {
+        old.step(NOON);
+        cat.step(run, Vec::new());
+        ether.tick();
+    }
+    let place = cat.world().hero.position;
+
+    // Просят остановиться: всем сказали, никого не пускают, а мир записан вместе с тем, кто ещё играет.
+    old.warn("Сервер перезапускается.");
+    let mut late = Cat::new(&ether, 3, 78, "Клёпа");
+    cat.said.clear();
+    live(&ether, &mut old, &mut [&mut cat, &mut late], 60, NOON);
+    assert!(cat.said.contains(&"Сервер перезапускается.".to_string()));
+    assert!(matches!(late.visit.status(), Status::Over(End::Refused(_))));
+    vault.save(old.save(), NOON).unwrap();
+    old.close();
+    vault.finish().unwrap();
+    live(&ether, &mut old, &mut [&mut cat], 3, NOON);
+    assert_eq!(cat.visit.status(), Status::Over(End::Closed));
+
+    let (save, _) = Vault::read(vault.path()).unwrap().unwrap();
+    let mut world = GameWorld::open(save, PLAYER).unwrap();
+    world.open_to_guests(Mode::Text);
+    let ether = Ether::new(Air::default());
+    let mut new = hall(&ether, world, NOON);
+    let mut cat = Cat::new(&ether, 2, 77, "Пушок");
+    live(&ether, &mut new, &mut [&mut cat], 200, NOON + 30);
+    assert_eq!(cat.world().bag.slots[0], Stack::EMPTY);
+    assert!(cat.world().hero.position.distance_to(place) < 200.);
+    drop(vault);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn yesterday_stays_beside_today_and_a_bad_file_is_not_a_world() {
+    let folder = folder("days");
+    let mut vault = Vault::new(&folder, "Дом").unwrap();
+    let world = fresh().save();
+    let names = || -> Vec<String> {
+        let files = std::fs::read_dir(folder.join("Дом.history")).unwrap();
+        let mut names: Vec<String> = files
+            .map(|file| file.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let now = std::time::SystemTime::now();
+    let now = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    for _ in 0..2 {
+        vault.save(world.clone(), now).unwrap();
+    }
+    vault.finish().unwrap();
+    assert!(
+        !folder.join("Дом.history").exists(),
+        "за один день копий не бывает"
+    );
+
+    // Девять дней подряд: прошлых остаётся семь.
+    let is_copy = |name: &&String| name.starts_with("Дом-20");
+    for day in 1..=9 {
+        vault.save(world.clone(), now + day * 24 * HOUR).unwrap();
+        vault.finish().unwrap();
+        let date = std::fs::metadata(vault.path()).unwrap().modified().unwrap();
+        let file = std::fs::File::options()
+            .append(true)
+            .open(vault.path())
+            .unwrap();
+        let date = date + std::time::Duration::from_secs(day as u64 * 86_400);
+        file.set_modified(date).unwrap();
+    }
+    assert_eq!(names().iter().filter(is_copy).count(), 7);
+
+    // Черновик не должен менять старые копии. Здесь имитируем отдельный испорченный файл.
+    std::fs::remove_file(vault.path()).unwrap();
+    std::fs::write(vault.path(), b"mur").unwrap();
+    assert_eq!(Vault::read(vault.path()).unwrap_err(), "файл повреждён");
+    let prior = vault.path().with_extension("mgw.1800000000.bak");
+    std::fs::write(&prior, b"pervaya").unwrap();
+    let aside = vault.set_aside(NOON).unwrap();
+    assert_eq!(std::fs::read(prior).unwrap(), b"pervaya");
+    assert!(aside.ends_with("Дом.mgw.1800000000.1.bak") && aside.exists());
+    assert!(Vault::read(vault.path()).unwrap().is_none());
+    drop(vault);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// После загрузки Rust-файла игрок снова получает свои вещи.
+#[test]
+fn a_saved_world_opens_with_the_things_of_everyone_who_played() {
+    let mut world = fresh();
+    world.join(guest(77, "Пушок"));
+    world.pass_turn(0);
+    world.bag.slots[5] = Stack::new(Item::BUTTON, 5);
+    world.part(77);
+    let file = save::encode(&world.save());
+    let save = save::read(&file).unwrap();
+    let players = save.data.get("players").and_then(Variant::as_dictionary);
+    assert_eq!(players.unwrap().0.len(), 1);
+    let mut world = GameWorld::open(save, PLAYER).unwrap();
+    world.open_to_guests(Mode::Text);
+    world.join(guest(77, "Пушок"));
+    world.pass_turn(0);
+    assert_eq!(world.bag.slots[5], Stack::new(Item::BUTTON, 5));
+}
+
+#[test]
+fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
+    let folder = folder("sleep");
+    let mut vault = Vault::new(&folder, "Сон").unwrap();
+    assert!(
+        Vault::new(&folder, "Другой").is_err(),
+        "на папку один хранитель"
+    );
+    let ether = Ether::new(Air::default());
+    let since = NOON - 3 * HOUR;
+    let mut game = hall(&ether, fresh(), since);
+    for now in [NOON - HOUR, NOON] {
+        assert!(live(&ether, &mut game, &mut [], 5, now).is_empty());
+        vault.save(game.save(), now).unwrap();
+        vault.finish().unwrap();
+        let (saved, at) = Vault::read(vault.path()).unwrap().unwrap();
+        assert_eq!(at, since, "срок считают от ухода, не от перезапуска");
+        assert!(saved.data.get("server_slept_at").is_none());
+        let mut world = GameWorld::open(saved, PLAYER).unwrap();
+        world.open_to_guests(Mode::Text);
+        game = hall(&ether, world, at);
+    }
+    let mut cat = Cat::new(&ether, 2, 77, "Мура");
+    let news = live(&ether, &mut game, &mut [&mut cat], 200, NOON);
+    assert!(
+        matches!(news.first(), Some(News::Woke { slept, lived }) if *slept == 3 * HOUR && *lived > 0.)
+    );
+    assert!(game.save().get("server_slept_at").is_none());
+    assert!(live(&ether, &mut game, &mut [&mut cat], 60, NOON + 5).is_empty());
+    drop(vault);
+    std::fs::remove_dir_all(folder).unwrap();
+}

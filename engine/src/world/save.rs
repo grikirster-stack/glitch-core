@@ -5,7 +5,8 @@
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
 use super::{
-    potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot, CITY_LAYOUT,
+    mates::Warden, potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot,
+    CITY_LAYOUT,
 };
 use crate::{
     clockwork::cards::Card,
@@ -240,7 +241,11 @@ impl GameWorld {
         file
     }
 
+    /// Котик, чей это мир. На сервере — сторож, даже пока играют гости.
     fn save_hero(&self, file: Variant) -> Variant {
+        if let Warden::Aside(warden) = &self.warden {
+            return packed!(warden).save(file, warden.hero.position);
+        }
         // Комната домика лежит поверх улицы: там, где в ней стоит котик, бывает и стена соседей.
         let porch = self.visited().and_then(|_| self.porch());
         let at = porch.unwrap_or(self.hero.position);
@@ -259,6 +264,14 @@ impl GameWorld {
         };
         let mut entry = entry.clone();
         let state = cat.save(entry.take("state"), at);
+        // Окно может быть открыто в момент автозаписи. Рука не входит в рюкзак: не терять её и не
+        // перекладывать в живой игре, иначе мир разойдётся с клиентами.
+        let hand = if who == self.seated() {
+            self.hand
+        } else {
+            self.mates[who].hand
+        };
+        entry.set_or_drop("held_stack", (!hand.is_empty()).then(|| save_stack(&hand)));
         let mut stats = entry.take("stats");
         stats.set("deaths", deaths);
         entry.set("nick", self.nick_of(who));

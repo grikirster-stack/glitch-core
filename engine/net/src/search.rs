@@ -3,7 +3,7 @@
 use crate::{
     packet::{About, Packet},
     wire::{own_address, Post, Wire},
-    BUILD, PORT, PORTS, SECOND,
+    BUILD, PORT, PORTS, SECOND, SERVER,
 };
 use std::net::{Ipv4Addr, SocketAddr};
 
@@ -51,7 +51,7 @@ impl Search {
         // Первый вопрос мог потеряться, поэтому второй идёт скоро.
         if self.tick.is_multiple_of(AGAIN) || self.tick == SECOND / 2 {
             for &target in &self.targets {
-                for port in PORT..PORT + PORTS {
+                for port in (PORT..PORT + PORTS).chain([SERVER]) {
                     self.post.send((target, port).into(), &Packet::Ask);
                 }
             }

@@ -15,6 +15,8 @@ const DAWN: i32 = 3;
 /// За задание жителя, и на столько больше с каждым новым кругом его заданий (`Game.FISH_QUEST`).
 const QUEST: i32 = 5;
 const QUEST_LAP: i32 = 3;
+/// Каждому, кто облетел планету (`Voyage.LAP_FISH`).
+pub(super) const LAP: i32 = 5;
 /// За кодовый замок звездочёту (`Game.LOCK_QUEST_FISH`).
 const LOCK: i32 = 12;
 /// Под подушкой в каждом домике.
@@ -281,6 +283,12 @@ impl GameWorld {
         if self.purse.credit(key, self.clock.day, DAWN) {
             self.recap.bonus(self.uid, DAWN);
         }
+    }
+
+    /// Котик облетел планету. Второй раз за тот же рейс рыбок не будет.
+    pub(super) fn pay_lap(&mut self) {
+        let key = format!("lap_{}_{}", self.run(), self.uid);
+        self.purse.credit(key, self.voyage.flights, LAP);
     }
 
     /// Котик отбил налёт с этим номером. Загрузка перед боем второй раз рыбок не даст.

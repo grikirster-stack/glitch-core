@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Tile},
+    chat::Mode,
     daily::{Date, Goal},
     godot::Variant,
     inventory::Stack,
@@ -11,7 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, GameWorld, Hitch, Input, Player, Rocket, Tap, VoyageEvent, STEP,
+        Answer, Chest, Deed, GameWorld, Hitch, Input, Player, Purse, Rocket, Tap, VoyageEvent,
+        STEP,
     },
     worldgen::Cell,
 };
@@ -538,6 +540,82 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+/// На сервере мир никуда не улетает: котолёт облетает планету с теми, кто в кабине, и садится на ту же площадку.
+#[test]
+fn a_server_rocket_flies_around_the_planet_with_whoever_is_aboard() {
+    let mut world = ready_rocket();
+    let (seed, pad) = (world.land.seed, world.voyage.rocket.as_ref().unwrap().cell);
+    world.open_to_guests(Mode::Text);
+    for (uid, nick) in [(11, "Мура"), (12, "Пушок")] {
+        let mut guest = world.guest();
+        (guest.uid, guest.sower.nick) = (uid, nick.into());
+        guest.purse = Purse {
+            fish: Some(10),
+            ..Purse::default()
+        };
+        world.join(guest);
+    }
+    world.share_turn();
+    assert!(world.can_fly(Biome::Meadow) && !world.can_fly(Biome::Snow));
+    world.count_cargo();
+    assert!(!world.voyage.cargo.is_empty());
+    assert_eq!(world.launch_hitch(), Some(Hitch::Unladen));
+    assert_eq!(world.course_words()[0], "Облёт планеты");
+    beside_the_hatch(&mut world);
+    assert_eq!(world.launch_hitch(), None);
+
+    // Мура сел один, а Пушок остался на земле. Никто никого не ждёт.
+    tap(&mut world);
+    let corner = world.room().expect("котик в кабине").corner;
+    world.hero.position = corner.offset(10.5 * 16.0, -11.0);
+    world.play(Input {
+        touch: true,
+        ..Input::default()
+    });
+    assert!(world.voyage.countdown.is_some());
+    let mut events = std::mem::take(&mut world.voyage.events);
+    let mut said = [Vec::new(), Vec::new()];
+    let mut seen = [false; 2];
+    for _ in 0..990 {
+        events.extend(live(&mut world, STEP));
+        for who in 0..2 {
+            world.pass_turn(who);
+            said[who].append(&mut world.said);
+            seen[who] |= world.is_in_flight();
+        }
+        world.share_turn();
+    }
+    let words = events.into_iter().map(|event| event.words(&world));
+    let words: Vec<String> = words.collect();
+    assert!(words.contains(&"Облёт планеты! Кто в кабине — летит. 10… 9… 8…".into()));
+    assert!(words.contains(&"Посадка! Облетели «Мурград» — и снова дома.".into()));
+    assert_eq!(seen, [true, false]);
+
+    assert_eq!((world.land.biome, world.land.seed), (Biome::Meadow, seed));
+    let rocket = world.voyage.rocket.as_ref().unwrap();
+    assert_eq!((rocket.cell, rocket.fuel, rocket.hold), (pad, 0.0, None));
+    let done = "Облёт закончен! На борту были: Мура. Каждому — 5 рыбок.";
+    for said in &said {
+        assert!(said.iter().any(|line| line == done), "{said:?}");
+        assert!(said
+            .iter()
+            .any(|line| line.starts_with("Над краем «Снег» в окно")));
+    }
+    assert!(world.diary.is_whole(0) && world.diary.parts(1) == 0);
+    let fish = [0, 1].map(|who| {
+        world.pass_turn(who);
+        world.purse.fish.unwrap()
+    });
+    assert_eq!(fish, [15, 10]);
+    world.share_turn();
+
+    // В трюме снова груз, но Мура вышел, и отсчёт без него не начнётся.
+    world.hero.position = world.room().unwrap().threshold();
+    tap(&mut world);
+    beside_the_hatch(&mut world);
+    assert!(world.room().is_none() && world.launch_hitch().is_none());
 }
 
 /// Задание дня и его счёт летят с котиком: начатое в Мурграде доделывают в Снегу.

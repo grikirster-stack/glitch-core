@@ -46,6 +46,10 @@ use wire::is_home;
 /// другие, и вместе они не мешаются.
 pub const PORT: u16 = 24662;
 pub const PORTS: u16 = 4;
+/// Порт выделенного сервера. Дома находят и его.
+pub const SERVER: u16 = 24642;
+/// На выделенном мире нет места хозяина: все сорок мест гостевые.
+pub const SERVER_SEATS: usize = 40;
 
 /// Сколько котиков помещается в открытый мир вместе с хозяином (`Balance.MP_MAX_PLAYERS`).
 pub const SEATS: usize = 4;

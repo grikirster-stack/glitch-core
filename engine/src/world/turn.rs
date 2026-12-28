@@ -10,7 +10,7 @@ use crate::{
     state::State,
     worldgen::Cell,
 };
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 /// Кто пришёл играть и кто вышел.
 #[derive(Clone, Debug, State)]
@@ -18,6 +18,8 @@ pub enum Crossing {
     Join(Box<Guest>),
     /// Номер профиля.
     Part(i64),
+    /// Сервер говорит всем: скажем, что сейчас перезапустится.
+    Notice(String),
 }
 
 /// Всё, что случилось с игроками за один шаг мира.
@@ -48,9 +50,19 @@ impl GameWorld {
             match crossing {
                 Crossing::Join(guest) => drop(self.join(Guest::clone(guest))),
                 Crossing::Part(uid) => self.part(*uid),
+                Crossing::Notice(_) => {}
             }
         }
+        // Выход последнего — ещё сетевой ход, но не шаг игры. Сторож не подбирает вещи и не будит тени.
+        if matches!(self.warden, super::mates::Warden::Alone) {
+            return Vec::new();
+        }
         self.play_turn(&turn.inputs);
+        for crossing in &turn.crossings {
+            if let Crossing::Notice(words) = crossing {
+                self.tell_all(words);
+            }
+        }
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
         let deeds = turn.deeds.iter().filter(|(who, _)| *who < self.players());
         let deeds: Vec<_> = deeds.cloned().collect();
