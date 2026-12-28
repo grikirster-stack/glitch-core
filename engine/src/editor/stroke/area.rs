@@ -1,7 +1,7 @@
 //! Заливка и очистка рамки мастерской (MapEditor.area).
 use super::{index, Brush, History, Tools};
 use crate::{
-    catalog::{Item, Machine, Place, Tile},
+    catalog::{Item, Place, Tile},
     terrain::{HEIGHT, WIDTH},
     world::GameWorld,
     worldgen::{Cell, PlantKind},
@@ -92,6 +92,7 @@ impl History {
         clear: bool,
         touch: bool,
     ) -> AreaResult {
+        self.lift = None;
         self.fragments.clear();
         if !world.is_workshop() {
             return AreaResult::default();
@@ -129,8 +130,10 @@ impl History {
                 if let Some(kind) = PlantKind::from_seed(item) {
                     let signed = matches!(brush, Some(Brush::SeedDna(_)));
                     self.fill_plants(world, rect, item, kind, signed)
-                } else if let Place::Machine(kind) = world.catalog.item(item).place {
-                    self.fill_items(world, rect, item, kind)
+                } else if item == Item::GONDOLA
+                    || matches!(world.catalog.item(item).place, Place::Machine(_))
+                {
+                    self.fill_items(world, rect, item)
                 } else {
                     AreaResult::deny("Эту кисть ещё не перенесли.")
                 }
@@ -141,6 +144,9 @@ impl History {
             self.erased += result.changed as u64;
         } else {
             self.painted += result.changed as u64;
+        }
+        if brush != Some(Brush::Item(Item::GONDOLA)) {
+            self.lift = None;
         }
         self.finish(world);
         result
@@ -186,7 +192,6 @@ impl History {
         world: &mut GameWorld,
         [x, y, w, h]: [i32; 4],
         item: Item,
-        kind: Machine,
     ) -> AreaResult {
         let mut n = 0;
         for y in (y..y + h).rev() {
@@ -203,8 +208,14 @@ impl History {
                         format!("Встало {n} — больше за раз не ставится."),
                     );
                 }
-                if self.active.place(world, c, kind, true) {
-                    n += 1;
+                if item == Item::GONDOLA {
+                    // Подвес меняет канатку, но не добавляет постройку в счётчик.
+                    let answer = self.hang(world, c);
+                    self.lift.get_or_insert(answer);
+                } else if let Place::Machine(kind) = world.catalog.item(item).place {
+                    if self.place(world, c, kind, true) {
+                        n += 1;
+                    }
                 }
             }
         }

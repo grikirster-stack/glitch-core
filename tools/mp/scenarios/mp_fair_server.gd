@@ -23,9 +23,9 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    краю круга датчика «ЧУЖОЙ», волна заряда до него не достала — двор всё равно закрыт до
 ##    рассвета, ему строка «тебя заметил датчик» (ловушку не спугнуть, #1516);
 ##    новой ночью второй уносит из его копилки три рыбки в свою;
-##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс, а в ленте — строку о налёте
-##    и начавшейся вражде (сам он о налёте не слышал); книги ярмарки — в файле мира сервера, в общем
-##    снимке входа их нет.
+##  * первый раунд этой вражды сыгран без него; вернувшийся сразу видит свой двор, согласие, кто и сколько
+##    унёс, а в ленте — строку о налёте и вражде и счёт раундов (сам он ни о том, ни о другом не слышал);
+##    книги ярмарки — в файле мира сервера, в общем снимке входа их нет.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const CONNECT_WAIT: float = 90.0
@@ -189,6 +189,12 @@ func run_host() -> void:
 		return bank.fish == 6 and dest.fish == 3, Fair.RAID_SECONDS + 8.0), "в копилке %d, у Ани %d" % [bank.fish, dest.fish])
 	await barrier("raided", 1)
 	Game.time_of_day = 0.3
+	_next_day()
+	Game.fair.record(uid_a, "fish", 5)
+	Game.fair.record(uid_a, "pay", 1)
+	_next_day()
+	ok("первый раунд вражды сыгран без Бориса: 1–0 у Ани", Game.fair.view(anya).get("phase") == Fair.Phase.PLAY
+			and Game.fair.view(anya).get("wins") == 1 and Game.fair.view(anya).get("rounds") == 1, str(Game.fair.view(anya).get("history")))
 	relaunch(1)
 	var back: bool = await wait_players(1 + clients, CONNECT_WAIT) and await wait_proxies(clients, 15.0)
 	ok("Борис вернулся на сервер, двор снова при хозяине", back and not Game.fair.runs_shop(uid_b))
@@ -478,11 +484,13 @@ func _return() -> void:
 	ok("вернувшийся сразу видит свой двор, дворы соседей и своё согласие на налёты", int(seen.get("id", 0)) > Fair.MERCHANT
 			and seen.get("raid_mode") == Fair.RaidMode.ON and Game.fair.sites.lots.size() == 2, str(seen).left(220))
 	ok("в таблице — кто и сколько унёс, вражда началась и у хозяина", await _seen("taken", 3)
-			and String(Game.fair.view(player).get("raider", "")) == "Аня" and await _seen("phase", Fair.Phase.READY),
+			and String(Game.fair.view(player).get("raider", "")) == "Аня" and await _seen("phase", Fair.Phase.PLAY),
 			"%s · %s" % [str(Game.fair.view(player).get("raider")), str(Game.fair.view(player).get("taken"))])
 	ok("вернувшемуся — строка в ленте: налёт, кто и сколько унёс, идёт вражда — один раз", await wait_until(func() -> bool:
 		return notes_with("Пока тебя не было — налёт · Аня · из копилки унесено 3. Идёт вражда") == 1, 10.0),
 		"строк о налёте %d" % notes_with("Пока тебя не было — налёт"))
+	ok("вернувшемуся — и счёт раунда, сыгранного без него, один раз", notes_with("Вражда · пока тебя не было: победы 0–1.") == 1,
+			" | ".join(PackedStringArray(notes)))
 	ok("вернувшемуся видны флажки: над копилкой Ани один, на вывеске Снежка один", await wait_until(func() -> bool:
 		return _pail_wins(false) == 1 and _pail_wins(true) == 0 and _sign_wins() == 1, 8.0),
 		"у Ани %d, у Снежка %d" % [_pail_wins(false), _sign_wins()])

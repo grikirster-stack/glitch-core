@@ -739,13 +739,27 @@ impl GameWorld {
         if self.is_stuck_open(cell) {
             return Reply::Blocked(cell);
         }
+        self.toggle_door(cell);
+        Reply::Switched(cell)
+    }
+
+    /// В обзоре котика нет в проёме. Его сохранённая позиция на улице
+    /// нужна для выхода из редактора и не мешает закрыть дверь.
+    pub fn editor_door(&mut self, cell: Cell) -> bool {
+        if !self.is_workshop() || !crate::paws::inside((cell.x, cell.y)) || !self.is_door(cell) {
+            return false;
+        }
+        self.toggle_door(cell);
+        true
+    }
+
+    fn toggle_door(&mut self, cell: Cell) {
         let next = match Tile(self.cells.tile(cell.x, cell.y)) {
             Tile::DOOR => Tile::DOOR_OPEN,
             _ => Tile::DOOR,
         };
         self.set_tile(cell.x, cell.y, next.0);
         self.hear_door(cell, next);
-        Reply::Switched(cell)
     }
 
     /// Положить вещь из лапы. Пока E зажата, она кладёт снова, как только появится место.
@@ -811,6 +825,21 @@ impl GameWorld {
             _ => return Some(Reply::Foreign(cell)),
         }
         self.hear_switch(i);
+        Some(Reply::Switched(cell))
+    }
+
+    /// Player.edit_use переключает устройство пустой лапой. В обзоре
+    /// не подходим к клетке и не бросаем уголь из рюкзака в огонёк.
+    pub fn editor_switch(&mut self, cell: Cell) -> Option<Reply> {
+        if !self.is_workshop() {
+            return None;
+        }
+        let i = self.building_at(cell)?;
+        if !self.toggle(i) {
+            return None;
+        }
+        self.hear_switch(i);
+        self.hear(Sound::Pickup, -12., 1.2);
         Some(Reply::Switched(cell))
     }
 

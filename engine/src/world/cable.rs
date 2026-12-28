@@ -3,6 +3,9 @@
 //! К опоре идут не больше двух канатов, поэтому линия — цепочка без колец, и гондола на ней одна.
 //! Что она берёт и отдаёт у опор, решает `work/freight.rs`.
 
+mod edit;
+pub(crate) use edit::CableEdit;
+
 use super::{item, STEP};
 use crate::{
     body::{Space, Walker, TILE},
@@ -433,7 +436,7 @@ impl Cableway {
     }
 
     /// Снять все канаты опоры. Возвращает, сколько их было, и гондолы, которые на них висели.
-    pub(super) fn untie(&mut self, pylon: Cell) -> (u32, Vec<Cabin>) {
+    pub(crate) fn untie(&mut self, pylon: Cell) -> (u32, Vec<Cabin>) {
         let ends = self.tied(pylon).to_vec();
         for (cell, others) in &mut self.links {
             if ends.contains(cell) {
@@ -517,7 +520,7 @@ impl Cableway {
     }
 
     /// Повесить гондолу у опоры. `false` — опора без каната или гондола на линии уже есть.
-    pub(super) fn hang(&mut self, pylon: Cell) -> bool {
+    pub(crate) fn hang(&mut self, pylon: Cell) -> bool {
         let Some(&end) = self.tied(pylon).first() else {
             return false;
         };
@@ -538,7 +541,7 @@ impl Cableway {
         true
     }
 
-    pub(super) fn take(&mut self, id: i64) -> Option<Cabin> {
+    pub(crate) fn take(&mut self, id: i64) -> Option<Cabin> {
         let i = self.cabins.iter().position(|cabin| cabin.id == id)?;
         Some(self.cabins.remove(i))
     }
