@@ -87,6 +87,11 @@ impl GameWorld {
             let [name, _] = land(to);
             format!("Котолёт → «{name}»")
         });
+        let title = if self.laps() {
+            "Котолёт: облёт планеты".into()
+        } else {
+            title
+        };
         if self.voyage.flight.is_some() {
             let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
             return Some(card.told("Дождись посадки").titled(&title));
@@ -150,6 +155,10 @@ impl GameWorld {
 
     /// Следующий край, если туда ещё не пускают, а другого дела у котолёта нет.
     fn closed_land(&self) -> Option<Biome> {
+        // С сервера в другой край не улететь, и открывать его незачем.
+        if self.laps() {
+            return None;
+        }
         let voyage = &self.voyage;
         let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
         let is_free = voyage.target.is_none() && voyage.board.is_none();

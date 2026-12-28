@@ -22,6 +22,9 @@ use mur_glitch_core::{
 /// такую долю.
 const LIFT: i32 = 30;
 const PALE: f64 = 0.55;
+/// Котики стоят рядом — их ники встают друг над другом, столько рядов через столько точек.
+const TIERS: i32 = 3;
+const TIER: i32 = 12;
 /// На тёмной плашке светлые буквы видно и на дневном небе.
 const PLATE: Rgba = Rgba::rgb(0.13, 0.1, 0.13).alpha(0.6);
 
@@ -89,11 +92,23 @@ impl Friend {
     }
 }
 
-/// Подпись над котиком, тон букв — его шёрстка.
-fn draw_nick(sketch: &mut Canvas, at: Vec2, nick: &str, look: Look) {
+/// Где стоит ник: левый верхний угол букв и ширина.
+type Tag = (i32, i32, i32);
+
+/// Свободное место для ника над этим котиком. `None` — вокруг толпа, и ник закрыл бы чужие.
+fn find_tag(at: Vec2, nick: &str, taken: &[Tag]) -> Option<Tag> {
     let Vec2 { x, y } = at.rounded();
     let wide = text::width(nick, 1);
     let (left, top) = (x as i32 - wide / 2, y as i32 - LIFT);
+    let mut tiers = (0..TIERS).map(|tier| (left, top - tier * TIER, wide));
+    tiers.find(|&(left, top, wide)| {
+        let mut taken = taken.iter();
+        taken.all(|&(x, y, w)| left + wide + 3 <= x || x + w + 3 <= left || (top - y).abs() >= TIER)
+    })
+}
+
+/// Подпись над котиком, тон букв — его шёрстка.
+fn draw_nick(sketch: &mut Canvas, (left, top, wide): Tag, nick: &str, look: Look) {
     let plate = Rect::new((left - 2) as f32, (top - 2) as f32, (wide + 3) as f32, 11.);
     sketch.rect(plate, PLATE);
     text::write(sketch, (left, top), nick, look.tag().lightened(PALE));
@@ -182,9 +197,17 @@ impl Scene {
             Some((shade.position, nick, look))
         });
         sketch.move_to(Vec2::default());
-        for (at, nick, look) in friends.chain(fakes) {
-            if near.contains(at.x, at.y) {
-                draw_nick(sketch, at, nick, look);
+        let shown = friends.chain(fakes);
+        let mut shown: Vec<_> = shown.filter(|(at, ..)| near.contains(at.x, at.y)).collect();
+        // Место достаётся тому, кто ближе.
+        let here = self.world.hero.position;
+        let gap = |at: Vec2| at.distance_squared_to(here);
+        shown.sort_by(|(one, ..), (other, ..)| gap(*one).total_cmp(&gap(*other)));
+        let mut taken = Vec::new();
+        for (at, nick, look) in shown {
+            if let Some(tag) = find_tag(at, nick, &taken) {
+                draw_nick(sketch, tag, nick, look);
+                taken.push(tag);
             }
         }
     }
@@ -220,4 +243,26 @@ impl Scene {
         canvas.border(x, y, wide, 17, hud::DANGER);
         canvas.label(x + 6, y + 5, 1, &words, hud::LINE);
     }
+}
+
+#[test]
+fn nicks_of_neighbours_stand_one_above_another() {
+    let at = Vec2::new(100., 100.);
+    let mut taken = Vec::new();
+    for tier in 0..TIERS {
+        let tag = find_tag(at, "Пушок", &taken).unwrap();
+        assert_eq!(tag.1, 100 - LIFT - tier * TIER);
+        taken.push(tag);
+    }
+    assert_eq!(
+        find_tag(at, "Снежок", &taken),
+        None,
+        "толпа: ник закрыл бы чужие"
+    );
+    let aside = at.offset(f64::from(taken[0].2) + 20., 0.);
+    assert_eq!(
+        find_tag(aside, "Пушок", &taken).unwrap().1,
+        taken[0].1,
+        "в стороне места хватает"
+    );
 }

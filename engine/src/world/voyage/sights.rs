@@ -116,6 +116,8 @@ impl GameWorld {
         let voyage = &self.voyage;
         if to == Some(self.land.biome) {
             "мы здесь".into()
+        } else if self.laps() {
+            "этот сервер живёт в одном краю — котолёт летает над своей планетой".into()
         } else if next(voyage.frontier()) == to {
             let done = voyage.helped.min(TASKS);
             format!("помоги котикам этого края: заданий {done}/{TASKS}")
@@ -173,7 +175,8 @@ impl GameWorld {
     /// него, компьютер говорит о старте.
     pub fn guide_words(&self, guide: Guide, chosen: Biome) -> String {
         let is_bound = guide == Guide::Computer && self.destination() == Some(chosen);
-        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound {
+        // С сервера в Город не слетать.
+        if chosen == Biome::City && self.is_sighted(chosen) && !is_bound && !self.laps() {
             return self.rarity_words();
         }
         match guide {
@@ -188,6 +191,9 @@ impl GameWorld {
         let voyage = &self.voyage;
         let words = if !self.has_stars() && !self.has_wished() {
             "Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!"
+        } else if voyage.board.is_none() && self.laps() {
+            "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску \
+             склада и сундуки рядом!"
         } else if voyage.board.is_none() {
             let [name, _] = land(self.destination().unwrap_or(chosen));
             return format!(
@@ -197,7 +203,9 @@ impl GameWorld {
             "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
         } else if voyage.ready {
             "Груз собран! Беги к доске склада — строй котолёт!"
-        } else if next(voyage.frontier()).is_some_and(|further| !self.can_fly(further)) {
+        } else if !self.laps()
+            && next(voyage.frontier()).is_some_and(|further| !self.can_fly(further))
+        {
             let done = voyage.helped.min(TASKS);
             return format!(
                 "Новый край откроется, когда поможешь котикам: заданий {done} из {TASKS}."
@@ -215,7 +223,12 @@ impl GameWorld {
             return format!("Бип! Лететь пока некуда: {why}");
         };
         let [name, _] = land(to);
-        match self.launch_hitch().map(Hitch::words) {
+        let why = self.launch_hitch().map(Hitch::words);
+        if self.laps() {
+            let why = why.unwrap_or("Кто на борту — летит. Красная кнопка!".into());
+            return format!("Курс — вокруг «{name}»! {why}");
+        }
+        match why {
             Some(why) => format!("Курс на «{name}». {why}"),
             None => format!("Курс на «{name}»! Все на борт — и красная кнопка."),
         }

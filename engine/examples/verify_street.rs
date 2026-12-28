@@ -14,9 +14,18 @@ use mur_glitch_core::{
     skills::Skills,
     street::{self, Board, CabinLook, Fountain, Skeleton, Street, Thing, Wreck},
     terrain::Biome,
-    world::{station, GameWorld, Player},
+    world::{station, FountainReply, GameWorld, Player, Present},
     worldgen::{Cell, World},
 };
+
+/// Что показывает фонтан, по номерам из выгрузки: ничего, а дальше как в `VillageFountain.Ev`.
+const FOUNTAIN: [Option<FountainReply>; 5] = [
+    None,
+    Some(FountainReply::Drank),
+    Some(FountainReply::Splashed),
+    Some(FountainReply::Granted(Present::Fish(2))),
+    Some(FountainReply::Granted(Present::Fish(5))),
+];
 
 fn main() {
     let mut recording = Recording::open();
@@ -63,15 +72,24 @@ fn main() {
     check(&mut recording, "рёбра", &|canvas| {
         bones.draw_ribs(canvas)
     });
-    let fountain = Fountain::new();
     for _ in 0..200 {
         let (time, flowers) = (recording.f64(), recording.u8().into());
-        let name = format!("фонтан, {time} с, цветов {flowers}");
+        let reply = FOUNTAIN[usize::from(recording.u8())];
+        let mut fountain = Fountain::new();
+        fountain.flowers = flowers;
+        if let Some(reply) = reply {
+            fountain.play(reply, time);
+        }
+        for _ in 0..recording.u8() {
+            fountain.step(recording.f64());
+        }
+        let time = recording.f64();
+        let name = format!("фонтан, {time} с, цветов {flowers}, {reply:?}");
         check(&mut recording, &name, &|canvas| {
-            fountain.draw(canvas, time, flowers);
+            fountain.draw(canvas, time);
         });
         check(&mut recording, &format!("{name}, ночь"), &|canvas| {
-            fountain.draw_lit(canvas, time, flowers);
+            fountain.draw_lit(canvas, time, true);
         });
     }
     let atlas = Atlas::new(&[Style::default(); 8]);

@@ -11,6 +11,7 @@ mod crew;
 mod freight;
 mod guard;
 mod household;
+pub mod links;
 mod lumber;
 mod mail;
 mod market;

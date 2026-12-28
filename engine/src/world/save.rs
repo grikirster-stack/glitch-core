@@ -5,7 +5,8 @@
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
 use super::{
-    potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot, CITY_LAYOUT,
+    fountain::Days, mates::Warden, potion, refit, rental::Rentals, work::Household, GameWorld,
+    Gifts, Grave, Loot, CITY_LAYOUT,
 };
 use crate::{
     clockwork::cards::Card,
@@ -81,6 +82,7 @@ macro_rules! packed {
             gifts: &$cat.gifts,
             rentals: &$cat.rentals,
             life_day: $cat.doze.life_day,
+            fountain_days: $cat.fountain_days,
             chopped: $cat.chopped,
         }
     };
@@ -195,6 +197,7 @@ impl GameWorld {
             Variant::Dictionary(Dictionary(grates.collect())),
         );
         file.set("graves", list(self.graves.iter().map(Grave::save)));
+        file.set("fountain_flowers", i64::from(self.fountain_flowers));
         self.ores.save(&mut file);
         file
     }
@@ -240,7 +243,11 @@ impl GameWorld {
         file
     }
 
+    /// Котик, чей это мир. На сервере — сторож, даже пока играют гости.
     fn save_hero(&self, file: Variant) -> Variant {
+        if let Warden::Aside(warden) = &self.warden {
+            return packed!(warden).save(file, warden.hero.position);
+        }
         // Комната домика лежит поверх улицы: там, где в ней стоит котик, бывает и стена соседей.
         let porch = self.visited().and_then(|_| self.porch());
         let at = porch.unwrap_or(self.hero.position);
@@ -259,6 +266,14 @@ impl GameWorld {
         };
         let mut entry = entry.clone();
         let state = cat.save(entry.take("state"), at);
+        // Окно может быть открыто в момент автозаписи. Рука не входит в рюкзак: не терять её и не
+        // перекладывать в живой игре, иначе мир разойдётся с клиентами.
+        let hand = if who == self.seated() {
+            self.hand
+        } else {
+            self.mates[who].hand
+        };
+        entry.set_or_drop("held_stack", (!hand.is_empty()).then(|| save_stack(&hand)));
         let mut stats = entry.take("stats");
         stats.set("deaths", deaths);
         entry.set("nick", self.nick_of(who));
@@ -277,6 +292,7 @@ struct Packed<'a> {
     gifts: &'a Gifts,
     rentals: &'a Rentals,
     life_day: i64,
+    fountain_days: Days,
     chopped: i64,
 }
 
@@ -289,6 +305,7 @@ impl Packed<'_> {
             gifts,
             rentals,
             life_day,
+            fountain_days,
             chopped,
         } = *self;
         file.set("pos", at);
@@ -306,6 +323,7 @@ impl Packed<'_> {
         file.set("feather_fall", hero.floats);
         potion::save(&hero.shape, &mut file);
         file.set("life_day", life_day);
+        fountain_days.save(&mut file);
         gifts.save(&mut file);
         file.set("rent", rentals.save());
         file.set("inv", list(bag.slots.iter().map(save_stack)));

@@ -292,7 +292,7 @@ fn fingers_play_on_the_whole_screen_of_a_phone() {
     let menu = pad(&app, "menu");
     tap(&mut app, menu);
     assert_eq!(app.summary(), world);
-    tap(&mut app, (80 + 476, 277));
+    tap(&mut app, (80 + 476, 310));
     assert_eq!(app.summary(), "seed=31337 biome=0");
     assert!(app.back());
     assert!(app.summary().starts_with("seed=31337 tick="));

@@ -1,4 +1,4 @@
-//! Окошко имени: наброску в альбоме (SketchNameBox) и своей схеме в тетради. С клавиатурой буквы приходят с неё, а
+//! Окошко имени: миру, наброску в альбоме (SketchNameBox) и своей схеме в тетради. С клавиатурой буквы приходят с неё, а
 //! пальцу и геймпаду клавиши рисуем. «Как есть» оставляет прежнее имя.
 use super::{
     editor::{inside, Area},
@@ -8,8 +8,10 @@ use crate::{
     render::Canvas,
     text,
     title::{self, name::ROWS},
+    worlds::{self, history::Named},
     App, Button,
 };
+use mur_glitch_core::legacy_save::{clean_title, TITLE_MAX};
 
 const LIMIT: usize = 40;
 const FOOT: usize = 4;
@@ -18,6 +20,8 @@ pub(super) struct Name {
     pub text: String,
     /// О чём окошко спрашивает и как это назвать на узком экране.
     ask: [&'static str; 2],
+    world: bool,
+    replace: Option<Box<Named>>,
     selected: bool,
     cursor: usize,
     latin: bool,
@@ -85,10 +89,21 @@ impl Name {
             cursor: text.len(),
             text,
             ask,
+            world: false,
+            replace: None,
             selected: true,
             latin: false,
             focus: (2, 3), // А
         }
+    }
+
+    pub fn world(title: &str) -> Self {
+        let mut name = Self::new(
+            &clean_title(title),
+            ["Название мира (до 24 букв)", "Название мира"],
+        );
+        name.world = true;
+        name
     }
 
     pub fn text(&mut self, ch: char) {
@@ -98,13 +113,16 @@ impl Name {
         if self.selected {
             self.erase();
         }
-        if self.text.chars().count() < LIMIT {
+        let limit = if self.world { TITLE_MAX } else { LIMIT };
+        if self.text.chars().count() < limit {
+            self.replace = None;
             self.text.insert(self.cursor, ch);
             self.cursor += ch.len_utf8();
         }
     }
 
     pub fn erase(&mut self) {
+        self.replace = None;
         if self.selected {
             self.selected = false;
             self.text.clear();
@@ -217,7 +235,18 @@ impl Name {
         let [x, y, w, h] = layout.plate;
         canvas.veil([0, 0, 0, 89]);
         title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
-        let [heading, short] = self.ask;
+        let [heading, short] = if self.replace.is_some() {
+            ["Заменить мир с этим именем?", "Заменить мир?"]
+        } else if self.world && Named::reserved(&clean_title(&self.text)) {
+            ["Имя занято мастерской", "Выбери другое имя"]
+        } else if self.world
+            && !self.text.is_empty()
+            && !self.text.chars().any(worlds::title_letter)
+        {
+            ["В названии нужны буквы или цифры", "Введи название"]
+        } else {
+            self.ask
+        };
         let [u, v, wide, tall] = layout.field;
         if wide < 10 || tall < 6 {
             return;
@@ -232,13 +261,24 @@ impl Name {
         } else {
             1
         };
-        canvas.label(u, y + (v - y - 7 * n) / 2, n, heading, title::MINT);
+        let ink = if self.replace.is_some() {
+            title::GOLD
+        } else {
+            title::MINT
+        };
+        canvas.label(u, y + (v - y - 7 * n) / 2, n, heading, ink);
         title::panel(canvas, (u, v, wide, tall), title::BORDER, title::INK);
         let (size, left, cursor) = self.line(layout.field);
         let mut line = canvas.part((u + 1, v + 1), (wide - 2, tall - 2));
         let top = (tall - 7 * size) / 2 - 1;
         if self.selected && !self.text.is_empty() {
-            line.rect(left - 3, top - 2, cursor - left + 4, 7 * size + 4, 0x31516a);
+            line.rect(
+                left - 3,
+                top - 2,
+                cursor - left + 4,
+                7 * size + 4,
+                title::shade(true, false),
+            );
         } else {
             line.rect(cursor - 1, top - 2, 2, 7 * size + 4, title::MINT);
         }
@@ -248,18 +288,32 @@ impl Name {
             line.label(left - 1, top, size, &self.text, title::TEXT);
         }
         let switch = if self.latin { "АБВ" } else { "ABC" };
-        let labels = if layout.keyboard && wide < 260 {
+        let compact = layout.keyboard && wide < 260;
+        let mut labels = if compact {
             ["Назад", switch, "_", "Del", "Да"]
         } else {
             ["Как есть", switch, "Пробел", "Стереть", "Готово"]
         };
+        if self.world && !compact {
+            labels[0] = "Назад";
+            labels[4] = if self.replace.is_some() {
+                "Заменить"
+            } else {
+                "Сохранить"
+            };
+        }
         for (row, col, area @ [x, y, w, h]) in self.keys(layout) {
             let hot = match scene.device {
                 Device::Gamepad => self.focus == (row, col),
                 Device::Keys => inside(area, scene.pointer),
                 Device::Touch => false,
             };
-            title::control(canvas, (x, y, w, h), hot);
+            if self.replace.is_some() && (row, col) == (FOOT, 4) {
+                let edge = if hot { title::MINT } else { title::BORDER };
+                title::panel(canvas, (x, y, w, h), edge, title::CONFIRM);
+            } else {
+                title::control(canvas, (x, y, w, h), hot);
+            }
             if row == FOOT {
                 let size = if h >= 24 && text::width(labels[col], 2) <= w - 6 {
                     2
@@ -291,8 +345,11 @@ impl Name {
 }
 
 impl Scene {
-    /// Открытое окошко: у тетради схем или у редактора карты.
+    /// Одно и то же окошко у паузы, тетради схем и редактора карты.
     fn name(&self) -> Option<&Name> {
+        if let Some(name) = self.pause.as_ref().and_then(|pause| pause.save_as.as_ref()) {
+            return Some(name);
+        }
         match &self.schemes {
             Some(book) => book.name.as_ref(),
             None => self.sketch_name(),
@@ -300,6 +357,9 @@ impl Scene {
     }
 
     fn name_mut(&mut self) -> Option<&mut Name> {
+        if self.pause.is_some() {
+            return self.pause.as_mut()?.save_as.as_mut();
+        }
         if self.schemes.is_none() {
             return self.sketch_name_mut();
         }
@@ -319,13 +379,15 @@ impl Scene {
 }
 
 impl App {
-    pub(crate) fn has_name_box(&self) -> bool {
+    /// В игровом окне Enter и его отпускание нужно передать как клавиши.
+    pub fn has_name_box(&self) -> bool {
         self.scene.as_ref().is_some_and(|scene| scene.is_naming())
     }
 
     /// Знак с клавиатуры. Enter — «Готово», Esc — «Как есть».
     pub(crate) fn name_char(&mut self, ch: char) {
         match ch {
+            '\r' | '\n' if self.controller.confirming() || !self.touches.is_empty() => return,
             '\r' | '\n' => return self.close_name_box(true),
             '\u{1b}' => return self.close_name_box(false),
             _ => (),
@@ -359,7 +421,52 @@ impl App {
         }
     }
 
+    /// Не менять чужую карту двумя пальцами или одновременным
+    /// подтверждением с клавиатуры и геймпада.
+    fn save_named(&mut self, mut name: Name) {
+        let overlap = self.overlapping_confirmations();
+        let Some(scene) = &mut self.scene else { return };
+        let Some(pause) = &mut scene.pause else {
+            return;
+        };
+        let title = clean_title(&name.text);
+        if overlap || !title.chars().any(worlds::title_letter) || Named::reserved(&title) {
+            pause.save_as = Some(name);
+            return;
+        }
+        let target = if let Some(target) = name.replace.take() {
+            *target
+        } else {
+            let Ok(target) = Named::pick(&self.worlds, &title, self.version.as_ref()) else {
+                scene.warn("Не удалось открыть сохранение");
+                return;
+            };
+            if target.occupied() {
+                name.replace = Some(Box::new(target));
+                pause.save_as = Some(name);
+                return;
+            }
+            target
+        };
+        let saved = self.write_world(Some(&target));
+        if let Some(scene) = &mut self.scene {
+            if saved.is_ok() {
+                scene.saved();
+            } else {
+                scene.warn("Мир изменился или не записался. Попробуй ещё раз");
+            }
+        }
+    }
+
     pub(crate) fn close_name_box(&mut self, save: bool) {
+        if let Some(pause) = self.scene.as_mut().and_then(|scene| scene.pause.as_mut()) {
+            if let Some(name) = pause.save_as.take() {
+                if save {
+                    self.save_named(name);
+                }
+                return;
+            }
+        }
         match &mut self.scene {
             Some(scene) if scene.schemes.is_some() => scene.finish_scheme_name(save),
             _ => self.finish_sketch_name(save),

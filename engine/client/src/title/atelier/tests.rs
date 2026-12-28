@@ -127,6 +127,25 @@ fn failed_save_keeps_the_stroke_and_never_replaces_another_windows_work() {
 }
 
 #[test]
+fn closing_the_window_or_receiving_a_file_preserves_a_failed_stitch() {
+    let run = Run::new();
+    let mut app = run.enter();
+    let path = app.worlds.join("atelier.cfg");
+    fs::create_dir_all(&path).unwrap();
+    point(&mut app, 0, Cell(9), true);
+    app.lost_focus().unwrap();
+    assert!(app.stitch_failed());
+    assert!(!app.close_requested().unwrap());
+    app.receive(b"???", "Мир.mgw");
+    assert!(app.stitch_failed());
+    assert_eq!(ed(&app).state.chest()[9], 4);
+    assert!(!app.asks_quit());
+    fs::remove_dir(path).unwrap();
+    assert!(app.close_requested().unwrap());
+    assert_eq!(run.enter().profile.chest.unwrap()[9], 4);
+}
+
+#[test]
 fn every_spot_is_reachable_with_the_d_pad() {
     let profile = Profile::read(&Default::default());
     let mut ed = Editor::new(
