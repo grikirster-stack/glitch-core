@@ -29,8 +29,8 @@ const FADE: f64 = 0.4;
 /// Ближе стольких точек к краю кадра облачко не подходит.
 const MARGIN: f32 = 2.;
 
-const DARK: Rgba = Rgba::rgb(0.13, 0.10, 0.13);
-const CREAM: Rgba = Rgba::rgb(1., 0.95, 0.8);
+pub(super) const DARK: Rgba = Rgba::rgb(0.13, 0.10, 0.13);
+pub(super) const CREAM: Rgba = Rgba::rgb(1., 0.95, 0.8);
 const EDGE: Rgba = Rgba::rgb(0.16, 0.12, 0.16);
 const PAPER: Rgba = Rgba::rgb(1., 0.97, 0.9);
 const INK: Rgba = Rgba::rgb(0.2, 0.14, 0.18);

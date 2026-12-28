@@ -99,7 +99,12 @@ impl Scene {
 }
 
 /// Слово на плашке: `middle` — его середина, `low` — низ букв.
-fn plate(sketch: &mut Canvas, (middle, low): (i32, i32), words: &str, (paper, ink): (Rgba, Rgba)) {
+pub(super) fn plate(
+    sketch: &mut Canvas,
+    (middle, low): (i32, i32),
+    words: &str,
+    (paper, ink): (Rgba, Rgba),
+) {
     let wide = text::width(words, 1) - 1;
     let (left, top) = (middle - wide / 2, low - 7);
     let area = [left - 3, top - 2, wide + 6, 11].map(|side| side as f32);

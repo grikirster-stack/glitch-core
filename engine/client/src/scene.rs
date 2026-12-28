@@ -25,6 +25,7 @@ mod giant;
 mod hud;
 mod indoors;
 mod interference;
+mod kitten;
 mod letters;
 mod light;
 mod minimap;

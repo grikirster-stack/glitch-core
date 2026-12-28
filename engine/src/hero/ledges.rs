@@ -131,21 +131,24 @@ impl Hit<'_> {
     }
 
     fn footing(&self, x: f64) -> Footing {
-        let line = &self.ledge.line;
-        let is_flat = line
-            .iter()
-            .all(|point| (point.y() - line[0].y()).abs() <= 0.01);
+        let Ledge { line, snowy } = self.ledge;
+        let is_flat = self.ledge.is_flat();
         Footing {
             house: self.house,
             slope: (!is_flat).then(|| self.slope(x)),
-            is_snowy: self.ledge.snowy && !is_flat,
+            is_snowy: *snowy && !is_flat,
             top: line.iter().map(|p| p.y()).fold(f64::INFINITY, f64::min),
         }
     }
 }
 
-/// На столько точек от середины лапы достают до края уступа.
+/// На столько точек от середины лапы котика достают до края уступа.
 const REACH: f64 = SIZE.x as f64 * 0.5 - INSET;
+
+/// То же для тела другой ширины.
+fn reach_of(width: f64) -> f64 {
+    width * 0.5 - INSET
+}
 
 /// Высота уступа под телом, которое достаёт на `reach` точек в стороны. За его краем — высота края, пока
 /// на нём хотя бы лапа.
@@ -165,15 +168,14 @@ fn near(houses: &[Ledges], x: f64, reach: f64) -> impl Iterator<Item = (usize, &
 }
 
 /// Скат, по которому герой идёт дальше, а кончился — ровный уступ рядом (`World.ledge_along`).
-fn along(houses: &[Ledges], feet: f64, x: f64, step: f64) -> Option<Hit<'_>> {
+fn along(houses: &[Ledges], feet: f64, x: f64, reach: f64, step: f64) -> Option<Hit<'_>> {
     let mut best: Option<(bool, Hit)> = None;
-    for (house, ledge) in near(houses, x, REACH) {
-        let y = height(ledge, x, REACH);
+    for (house, ledge) in near(houses, x, reach) {
+        let y = height(ledge, x, reach);
         let Some(y) = y.filter(|y| (feet - step..=feet + step).contains(y)) else {
             continue;
         };
-        let start = ledge.line[0].y();
-        let is_sloped = ledge.line.iter().any(|p| (p.y() - start).abs() > 0.01);
+        let is_sloped = !ledge.is_flat();
         let is_better = match &best {
             Some((was_sloped, hit)) if *was_sloped == is_sloped => y < hit.y,
             Some(_) => is_sloped,
@@ -194,10 +196,22 @@ pub(crate) fn is_above(houses: &[Ledges], at: Vec2, reach: f64) -> bool {
     near(houses, x, REACH).any(|(_, ledge)| height(ledge, x, REACH).is_some_and(is_near))
 }
 
-/// Ближайший по высоте уступ в столбце `x`, не дальше `limit` от ступней (`World.ledge_near`).
-pub(crate) fn nearest(houses: &[Ledges], x: f64, feet: f64, limit: f64) -> Option<f64> {
+/// На какой высоте котик стоит над этим уступом. `None` — под ним пусто.
+pub(crate) fn under_cat(ledge: &Ledge, x: f64) -> Option<f64> {
+    height(ledge, x, REACH)
+}
+
+/// Ближайший по высоте уступ в столбце `x` под телом такой ширины, не дальше `limit` от ступней
+/// (`World.ledge_near`).
+pub(crate) fn nearest(
+    houses: &[Ledges],
+    (x, width): (f64, f64),
+    feet: f64,
+    limit: f64,
+) -> Option<f64> {
     let away = |y: &f64| (y - feet).abs();
-    let found = near(houses, x, REACH).filter_map(|(_, ledge)| height(ledge, x, REACH));
+    let reach = reach_of(width);
+    let found = near(houses, x, reach).filter_map(|(_, ledge)| height(ledge, x, reach));
     let found = found.filter(|y| away(y) <= limit);
     found.min_by(|a, b| away(a).total_cmp(&away(b)))
 }
@@ -282,14 +296,15 @@ pub(crate) fn land(
     if motion.y < 0. || houses.is_empty() || feet.1 < feet.0 - 0.001 {
         return None;
     }
+    let reach = reach_of(stance.size.x());
     let step = STEP.max(motion.x().abs() * 2. + 2.);
     let is_walking = stance.on_ground && stance.on_slope;
-    let slope = is_walking.then(|| along(houses, feet.0, to.x(), step));
+    let slope = is_walking.then(|| along(houses, feet.0, to.x(), reach, step));
     let hit = slope.flatten().or_else(|| {
         let fall = Fall {
             feet,
             x: (from.x(), to.x()),
-            reach: REACH,
+            reach,
         };
         crossed(houses, &fall, catch, !stance.on_ground)
     })?;

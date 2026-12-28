@@ -40,6 +40,7 @@ mod harvest;
 mod hear;
 mod indoors;
 mod kitchen;
+mod kitten;
 mod lift;
 mod mates;
 mod mob;
@@ -118,6 +119,7 @@ pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
 };
+pub use kitten::{Kitten, Trouble};
 pub use lift::Lift;
 pub use mates::Guest;
 pub use neuron::{Neuron, NeuronOp};
@@ -455,6 +457,9 @@ pub struct GameWorld {
     /// Большой Мур. Место для дома он ищет один раз: звали ли его, помнит второе поле.
     pub giant: Option<Giant>,
     is_giant_called: bool,
+    /// Котёнок на крыше и смена, в которую его уже сняли или он слез сам.
+    pub kitten: Option<Kitten>,
+    kitten_day: Option<i64>,
     /// Дикие черви. В файл они тоже не пишутся.
     pub wilds: Vec<Wild>,
     den: Den,
@@ -726,6 +731,7 @@ impl GameWorld {
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
         world.cheered = game.int("signal_told", 0).max(0);
+        world.kitten_day = kitten::read_day(&game, world.land.seed);
         // Из этих разделов взято не всё.
         for (key, section) in [("world", file), ("game", game)] {
             if let Some(place) = rest.get_mut(key) {
@@ -817,6 +823,8 @@ impl GameWorld {
             squad: Squad::default(),
             giant: None,
             is_giant_called: false,
+            kitten: None,
+            kitten_day: None,
             wilds: Vec::new(),
             den: Den::default(),
             flasks: Vec::new(),
@@ -1298,7 +1306,7 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
-    /// Мур, дикие черви, ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
+    /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
     /// живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
@@ -1322,6 +1330,7 @@ impl GameWorld {
         self.call_giant();
         self.tend_wilds();
         self.call_ninjas();
+        self.call_kitten();
         self.each_cat(Self::find_skeleton);
         self.step_volcano(STEP, editing);
         self.salute_hall();

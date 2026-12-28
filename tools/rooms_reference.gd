@@ -48,6 +48,10 @@ var _fireworks: Node2D
 
 
 func _run() -> void:
+	_visit_homes(ROOMS_OUTPUT, "В гостях", 11000)
+
+
+func _visit_homes(output: String, title: String, luck: int) -> void:
 	# Секретики, рыбки и задание дня лежат в профиле того, кто снимает эталон, а телескоп открыл бы окно.
 	var secrets: Array = [
 		['Profile.read_flag("secrets", key)', 'Engine.get_meta("found").has(key)'],
@@ -68,7 +72,7 @@ func _run() -> void:
 	_houses = load("res://scripts/entities/village_house.gd")
 	for npc: Dictionary in load("res://scripts/world/village.gd").NPCS:
 		_names.append(npc["name"] + ":")
-	_spend_nights(ROOMS_OUTPUT, "В гостях", 11000)
+	_spend_nights(output, title, luck)
 	_fireworks.free()
 
 
@@ -281,16 +285,22 @@ func _extra() -> Array:
 	var tap := 0
 	if room != null or door != null:
 		tap = int(not _hero.use_target(at, number % 2 == 0).is_empty())
-	var folk := ""
-	for cat: Node2D in _world.village_npcs:
-		folk += "%s %s %d %d %s\n" % [_point(cat.global_position), _bits(cat.walk_anim), cat.facing, int(cat.show_name),
-				cat.say_text if cat.say_t > 0.0 else ""]
 	var out: Array = [_world.village_houses.find(_hero.house), hint, tap, _hero.on_ground, _hero.climbing, _hero.facing,
-			_hero.invuln, _hero.sleeping, _world.explored.count(1), folk, "\n".join(_notes.filter(_is_told.bind(room != null))),
+			_hero.invuln, _hero.sleeping, _world.explored.count(1), _folk_lines(),
+			"\n".join(_notes.filter(_is_told.bind(room != null))),
 			"\n".join(_fireworks.rockets.map(func(r: Dictionary) -> String: return "%s %d" % [_point(r["p"]), r["seed"]]))]
 	_notes.clear()
 	_fireworks.rockets.clear()
 	return out
+
+
+## Жители Мурграда: где стоят, куда смотрят, чьё имя видно и что они говорят.
+func _folk_lines() -> String:
+	var folk := ""
+	for cat: Node2D in _world.village_npcs:
+		folk += "%s %s %d %d %s\n" % [_point(cat.global_position), _bits(cat.walk_anim), cat.facing, int(cat.show_name),
+				cat.say_text if cat.say_t > 0.0 else ""]
+	return folk
 
 
 ## На улице вещи и жители говорят и о том, что сверяют другие системы.

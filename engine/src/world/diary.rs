@@ -114,7 +114,7 @@ impl GameWorld {
     /// Письмо этого края, считая от Снега. `None` — писем тут нет: дома, в мастерской, на чужой
     /// карте и в игре, которая началась не в Мурграде.
     fn letter_land(&self) -> Option<u8> {
-        let own = self.rest.text("world_pack", "").is_empty() && !self.is_workshop();
+        let own = !self.is_flat() && !self.is_workshop();
         let from_home = self.voyage.visited.contains(&Biome::Meadow);
         let land = (self.land.biome as u8).checked_sub(1)?;
         (own && from_home && land < LETTER_COUNT).then_some(land)
@@ -136,7 +136,7 @@ impl GameWorld {
             self.read_page(page);
             return Told::Page(page);
         }
-        let Some(chapter) = chapter.filter(|_| self.rest.text("world_pack", "").is_empty()) else {
+        let Some(chapter) = chapter.filter(|_| !self.is_flat()) else {
             return Told::Nothing;
         };
         let chapters = Page::all().filter(|page| matches!(page, Page::Chapter(_)));
