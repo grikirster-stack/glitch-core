@@ -92,6 +92,34 @@ fn a_ghost_keeps_the_book_where_it_was() {
     assert_eq!(scene.scheme_page, Page::Ready(full()));
 }
 
+#[test]
+fn the_frame_starts_on_the_advice_and_comes_back_to_it() {
+    let mut scene = terrace();
+    scene.fit(Screen::default().frame(), Device::Keys);
+    fill_pail(&mut scene);
+    scene.choose(Action::Schemes);
+    let now = |scene: &Scene| scene.scheme_key().unwrap().0;
+    let advice = Key::Advice(full());
+    // Страница открыта по совету — рамка встаёт на него.
+    scene.steer((0, 1));
+    assert_eq!(now(&scene), advice);
+    // Ниже совета — первая из всех схем, выше неё — снова совет, и тетрадь листает к нему.
+    scene.steer((0, 1));
+    let first = Page::Ready(0);
+    assert_eq!((now(&scene), scene.scheme_page), (Key::Page(first), first));
+    scene.steer((0, -1));
+    assert_eq!(
+        (now(&scene), scene.scheme_page),
+        (advice, Page::Ready(full()))
+    );
+    // Со страницы влево — на совет, а не на строку в «Все схемы».
+    scene.frame_scheme(sheet(&scene).area(Key::Build));
+    while !matches!(now(&scene), Key::Page(_) | Key::Advice(_)) {
+        scene.steer((-1, 0));
+    }
+    assert_eq!(now(&scene), advice);
+}
+
 /// Самая длинная причина влезает на любую страницу любого экрана, а пальцу она написана крупно.
 #[test]
 fn the_longest_reason_fits_every_page() {
