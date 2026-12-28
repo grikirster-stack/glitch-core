@@ -89,7 +89,7 @@ fn main() {
             let mut ninjas = numbers(expected, "ninjas");
             failures += usize::from(!meet_ninjas(&when, &world, &mut ninjas));
             let mut wilds = numbers(expected, "wilds");
-            failures += usize::from(!meet_wilds(&when, &world, &mut wilds));
+            failures += usize::from(!meet_wilds(&when, &mut world, &mut wilds));
         }
         let when = format!("{title}, прожит");
         failures += compare_save(&when, tree(case, "lived"), &world, whole);
