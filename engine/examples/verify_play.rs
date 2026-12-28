@@ -336,7 +336,7 @@ pub fn check(system: &str) {
                     failures += compare_talk(&when, expected, &world);
                     failures += compare_freight(&when, expected, &world);
                     failures += compare_plates(&when, expected, &world);
-                    failures += compare_board(&when, expected, &world);
+                    failures += compare_board(&when, expected, &mut world);
                     failures += fairground.compare(&when, &world, expected);
                     if has_homes {
                         failures += compare_pets(&when, expected, &world);

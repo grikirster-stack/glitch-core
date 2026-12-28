@@ -312,9 +312,10 @@ impl GameWorld {
         let (yard, ruins) = (self.yard(), self.ruins_section());
         let fair = self.fair_section(&yard);
         if yard.is_empty() {
+            let stall = self.stall_how();
             let start = [
                 ("РАБОТНИКИ", crew::HOW),
-                ("ПРИЛАВОК", trade::STALL_HOW),
+                ("ПРИЛАВОК", stall.as_str()),
                 ("ПОЧТА", trade::MAIL_HOW),
                 ("РЫБА", FISHING),
                 ("ЧЕРВИ", worms::HOW),
