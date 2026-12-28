@@ -1,40 +1,15 @@
 //! Вид мастерской. Проецируем команды и клетки прямо на экран: при самом
 //! дальнем отъезде промежуточный кадр в точках мира был бы в 13 раз больше.
-use super::{
-    lay, terrain, Canvas, Decor, Draw, Light, Material, Rect, Scene, Vec2, LONGEST, SIZE, ZOOM,
-};
+use super::{lay, terrain, Canvas, Decor, Draw, Light, Material, Scene, LONGEST, SIZE, ZOOM};
 use mur_glitch_core::editor::Camera;
 
 /// Команды уже собраны по слоям. Меняем только геометрию, сохраняя исходные
 /// области картинок и порядок, в котором команды накладываются друг на друга.
 pub(super) fn project(camera: &Camera, list: &mut [Draw]) {
-    let point = |p| camera.world_to_screen(p) / ZOOM;
+    let place = |point| camera.world_to_screen(point) / ZOOM;
     let scale = (camera.zoom() / ZOOM) as f32;
     for draw in list {
-        match draw {
-            Draw::Rect(r, _) | Draw::Glow(r, _) | Draw::Picture { to: r, .. } => {
-                let a = point(Vec2 { x: r.x, y: r.y });
-                let b = point(Vec2 {
-                    x: r.right(),
-                    y: r.bottom(),
-                });
-                *r = Rect::new(a.x, a.y, b.x - a.x, b.y - a.y);
-            }
-            Draw::Line {
-                from, to, width, ..
-            } => {
-                *from = point(*from);
-                *to = point(*to);
-                *width *= scale;
-            }
-            Draw::Circle { center, radius, .. } => {
-                *center = point(*center);
-                *radius *= scale;
-            }
-            Draw::Triangle(points, _) | Draw::Cone(points, _) => *points = points.map(point),
-            Draw::Turned { corners, .. } => *corners = corners.map(point),
-            Draw::Blob(points, _) => points.iter_mut().for_each(|p| *p = point(*p)),
-        }
+        draw.carry(place, scale);
     }
 }
 
@@ -143,7 +118,7 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mur_glitch_core::{catalog::Rgba, godot::Variant, world::Clock};
+    use mur_glitch_core::{catalog::Rgba, godot::Variant, math::Vec2, world::Clock};
 
     #[test]
     fn adjacent_cells_cover_every_pixel_once_at_fractional_zoom_and_world_edges() {

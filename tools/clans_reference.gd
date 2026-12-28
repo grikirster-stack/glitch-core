@@ -1,7 +1,7 @@
 extends SceneTree
-## Эталон рисунка ниндзя для ядра на Rust (ADR-037): NinjaCat._draw всех кланов — на бегу, в прыжке,
-## в замахе, раненые и расколдованные, — их зрачки, звёздочки в полёте и облачко дыма. Сверяет
-## engine/examples/verify_clans.rs.
+## Эталон рисунка котиков-мобов для ядра на Rust (ADR-037): NinjaCat._draw всех кланов — на бегу, в прыжке,
+## в замахе, раненые и расколдованные, — их зрачки, звёздочки в полёте, облачко дыма и Большой Мур: гуляет,
+## спит, сердится, с трещинами в стенах вокруг и с сердечками. Сверяет engine/examples/verify_clans.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/clans_reference.gd --quit-after 2
 
@@ -10,6 +10,7 @@ const OUTPUT := "res://engine/target/clans.bin"
 const CATS := 4000
 const STARS := 1500
 const PUFFS := 200
+const GIANTS := 1500
 const SWAPS := {
 	"cat_mob": {
 		"World.add_world_node(p)": "pass",
@@ -21,6 +22,11 @@ const SWAPS := {
 		"CatMob.puff(global_position)   # появился в дыму": "pass",
 		"var clan: Dictionary = {}": "var clan: Dictionary = {}\nvar ground: Callable\nvar cat: Callable",
 		"-> NinjaCat:\n\tvar n: NinjaCat = NinjaCat.new()": ":\n\tvar n = new()",
+	},
+	"giant_cat": {
+		"Avatar.draw(self,": "cat.call(Pen.pen,",
+		"var state: int = St.WANDER": "var state: int = St.WANDER\nvar cat: Callable",
+		"-> GiantCat:\n\tvar g: GiantCat = GiantCat.new()": ":\n\tvar g = new()",
 	},
 	"shuriken": {
 		"-> Shuriken:\n\tvar s: Shuriken = Shuriken.new()": ":\n\tvar s = new()",
@@ -54,7 +60,7 @@ func _run() -> void:
 	var avatar: GDScript = Recorder.open("res://scripts/core/avatar.gd")
 	var shadow: GDScript = Recorder.open("res://scripts/core/ground_shadow.gd")
 	var scripts: Dictionary = Recorder.open_family(["res://scripts/entities/cat_mob.gd", "res://scripts/entities/ninja_cat.gd",
-			"res://scripts/entities/shuriken.gd"], SWAPS)
+			"res://scripts/entities/giant_cat.gd", "res://scripts/entities/shuriken.gd"], SWAPS)
 	world.blind = true
 	world.biome = "meadow"
 	world._generate_terrain(SEED)
@@ -93,8 +99,9 @@ func _run() -> void:
 		ninja.free()
 	_draw_stars(canvas, scripts["shuriken"], biomes, style)
 	_draw_puffs(canvas, scripts["cat_mob"])
+	_draw_giants(canvas, scripts["giant_cat"], avatar, biomes)
 	var ok: bool = canvas.save(OUTPUT)
-	print("Ниндзя — %d рисунков, звёздочек %d" % [CATS, STARS])
+	print("Ниндзя — %d рисунков, звёздочек %d, Большого Мура %d" % [CATS, STARS, GIANTS])
 	quit(0 if ok else 1)
 
 
@@ -134,3 +141,41 @@ func _draw_puffs(canvas, script: GDScript) -> void:
 		puff._draw()
 		canvas.end_list()
 	puff.free()
+
+
+## Большой Мур. Слова над ним и имя пишет шрифт, в ядре его нет, поэтому плашки под ними не снимаем.
+func _draw_giants(canvas, script: GDScript, avatar: GDScript, biomes: Array) -> void:
+	var world: Node = root.get_node("World")
+	canvas.out.put_u16(GIANTS)
+	for i in GIANTS:
+		var biome := i % biomes.size()
+		world.biome = biomes[biome]
+		var at := Vector2(rng.randf_range(400.0, 9000.0), rng.randf_range(300.0, 1500.0))
+		var giant: Node2D = script.create(at, i)
+		giant.cat = avatar.draw
+		root.add_child(giant)
+		giant.set_physics_process(false)
+		giant.state = rng.randi_range(0, 3)
+		giant.facing = [-1, 1][rng.randi_range(0, 1)]
+		giant.vel = Vector2([0.0, rng.randf_range(-70.0, 70.0)][rng.randi_range(0, 1)], 0.0)
+		giant.hurt_t = [0.0, 0.2][rng.randi_range(0, 1)]
+		giant._paw_t = [0.0, 0.0, 0.3][rng.randi_range(0, 2)]
+		giant._hearts_t = [0.0, rng.randf_range(0.01, 1.2)][rng.randi_range(0, 1)]
+		giant.breath = rng.randf_range(0.0, 200.0)
+		giant.walk_anim = rng.randf_range(0.0, 200.0)
+		for value: int in [biome, giant.state, int(giant.facing > 0), int(giant._paw_t > 0.0), int(giant.hurt_t > 0.0)]:
+			canvas.out.put_u8(value)
+		for value: float in [giant.global_position.x, giant.global_position.y, giant.vel.x]:
+			canvas.out.put_float(value)
+		for value: float in [giant.breath, giant.walk_anim, 1.2 - giant._hearts_t if giant._hearts_t > 0.0 else -1.0]:
+			canvas.out.put_double(value)
+		var cracks: int = [0, 0, 1, 3][rng.randi_range(0, 3)]
+		canvas.out.put_u8(cracks)
+		for number in cracks:
+			var c := Vector2i(at / 16.0) + Vector2i(rng.randi_range(-3, 3), number)
+			giant._cracks[c] = 2.0
+			canvas.out.put_u16(c.x)
+			canvas.out.put_u16(c.y)
+		giant._draw()
+		canvas.end_list()
+		giant.free()

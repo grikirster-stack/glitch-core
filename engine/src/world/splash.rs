@@ -55,12 +55,13 @@ struct Blob {
 }
 
 /// На ком клякса. Жителей и растения узнаём по номеру в списке, он не меняется, теней, ниндзя, вещи и
-/// мячики — по их собственному.
+/// мячики — по их собственному. Большой Мур в мире один.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 enum Target {
     Building(Cell),
     Villager(usize),
     Citizen(usize),
+    Giant,
     Ninja(u32),
     Cow(usize),
     Thing(u32),

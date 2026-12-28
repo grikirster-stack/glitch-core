@@ -24,6 +24,10 @@ var _press := 0
 
 
 func _run() -> void:
+	_play_toys(TOY_OUTPUT, "Мячик, ворота и кольцо")
+
+
+func _play_toys(output: String, title: String) -> void:
 	_prepare()
 	_use_game_clock()
 	Mix = load("res://scripts/entities/potion_mix.gd")
@@ -35,7 +39,7 @@ func _run() -> void:
 	_main.end_screen = load("res://scripts/ui/end_screen.gd").new()
 	_game.connect("notification", _hear)
 	_seconds = 40
-	_play_rooms(TOY_OUTPUT, "Мячик, ворота и кольцо")
+	_play_rooms(output, title)
 	_main.end_screen.free()
 	_main.free()
 

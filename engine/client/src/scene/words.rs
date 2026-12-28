@@ -216,9 +216,10 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, гондолы, проката и комнаты свои подсказки.
+        // У растения, мячика, жителя, Большого Мура, гондолы, проката и комнаты свои подсказки.
         Deed::Pick
         | Deed::Ball
+        | Deed::Giant
         | Deed::Neighbour
         | Deed::Talk
         | Deed::Ride
@@ -439,6 +440,7 @@ fn switched(world: &GameWorld, cell: Cell) -> Option<String> {
                 "когда ящик полон",
                 "при чужом",
                 "когда пусто",
+                "когда двор отстаёт в гонке",
             ];
             format!("Датчик пускает луч {}", modes.get(dir)?)
         }

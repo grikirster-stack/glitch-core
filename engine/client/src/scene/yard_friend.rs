@@ -9,6 +9,7 @@ use mur_glitch_core::{
     math::Vec2,
     nap, shadow,
     terrain::Biome,
+    worker,
     world::{Mark, Speech, Spell},
     yard::{Neighbour, NAME},
     yard_sign,
@@ -56,6 +57,7 @@ impl Scene {
                 pose.stance = Stance::Sled;
             }
             sketch.move_to(friend.pos);
+            worker::shadow(sketch);
             cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
             if !friend.awake {
                 nap::draw_lids(sketch, look, &pose, true);

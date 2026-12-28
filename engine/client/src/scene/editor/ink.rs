@@ -193,14 +193,18 @@ impl Scene {
                 }
                 return true;
             }
-            Machine::Lever => self.world.flip(i),
-            Machine::Button => self.world.press(i),
             Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
             _ => {
+                let omens = self.world.omens.len();
                 let Some(reply) = self.world.editor_switch(cell) else {
                     return false;
                 };
                 self.cues.extend(self.world.ear.cues.drain(cues..));
+                for omen in &self.world.omens[omens..] {
+                    if let Omen::Blare { at } = *omen {
+                        self.sparks.blare(at);
+                    }
+                }
                 let note = words::reply(&self.world, reply, self.asked, self.by_touch());
                 if !note.is_empty() {
                     self.say(&note);
