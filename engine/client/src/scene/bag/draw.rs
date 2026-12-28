@@ -47,6 +47,9 @@ impl Scene {
             return;
         }
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
+        if let Some(panel) = &self.chat_panel {
+            return self.draw_chat(&mut stage, panel);
+        }
         if let Some(sample) = &self.sample {
             self.draw_sample(&mut stage, sample);
             return;

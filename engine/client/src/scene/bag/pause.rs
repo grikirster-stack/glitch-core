@@ -16,11 +16,13 @@ use crate::{
     render::{blend, Canvas},
     screen::{Device, STAGE},
     text::{self, wrap},
+    title::RULES,
 };
 use cards::Card;
 pub(in crate::scene) use cards::Surprise;
 use mur_glitch_core::{
     catalog::Item,
+    chat::Mode,
     godot::Variant,
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
@@ -61,14 +63,15 @@ const ACTIONS: [(u8, &str); 16] = [
     (b'Q', "Импульс"),
     (b'F', "Ракета"),
     (b'G', "Перекличка"),
+    (b'T', "Чат с друзьями"),
     (b'I', "Рюкзак"),
     (b'J', "Журнал"),
     (b'K', "Навыки котика"),
     (b'P', "Подарок рассвета"),
-    (b'T', "Часы мастерской"),
 ];
 const LEAD: &str = "Нажми на клавишу действия, потом — новую. Esc — передумать.";
 const LOUDNESS: [&str; 4] = ["выключен", "тихо", "средне", "громко"];
+const CHATS: [&str; 3] = ["выключен", "только фразы", "фразы и свой текст"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Page {
@@ -86,6 +89,8 @@ enum Page {
     Home,
     /// Кто играет и как позвать ещё.
     Friends,
+    /// «Прежде чем играть по сети»: перед первым «Позвать друзей».
+    Rules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,13 +104,18 @@ enum Button {
     Leave,
     Invite,
     Part,
-    /// Позвать друзей на перекличку.
+    /// Правила прочитаны.
+    Agree,
+    /// Позвать друзей на перекличку и сказать им что-нибудь.
     Call,
+    Talk,
     Quit,
     Sound,
     Fatigue,
     Marks,
     Calm,
+    /// Чат по сети: всё, только фразы или ничего.
+    Chat,
     Steps,
     /// Клавиша действия из [`ACTIONS`].
     Key(usize),
@@ -313,6 +323,7 @@ impl Scene {
             return None;
         }
         self.chirp(1.2);
+        let names = self.actions();
         let pause = self.pause.as_mut()?;
         pause.waits = match button {
             Button::Key(i) if pause.waits != Some(i) => Some(i),
@@ -322,7 +333,7 @@ impl Scene {
             Button::Key(i) if pause.waits.is_some() => {
                 let words = format!(
                     "Нажми новую клавишу для «{}». Esc — передумать.",
-                    ACTIONS[i].1
+                    names[i].1
                 );
                 (words, true)
             }
@@ -334,7 +345,9 @@ impl Scene {
             Button::Turn(page) => self.turn_pause(page),
             Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
-            Button::Invite => return Some(Wish::Invite),
+            Button::Invite if !self.knows_rules => self.turn_pause(Page::Rules),
+            Button::Invite | Button::Agree => return Some(Wish::Invite),
+            Button::Talk => self.open_chat(),
             Button::Part => return Some(Wish::Part),
             Button::Call => {
                 self.resume(); // Огоньки видно только в мире.
@@ -357,6 +370,12 @@ impl Scene {
                 return set("color_marks", Variant::Bool(marks));
             }
             Button::Calm => return set("less_glitch", Variant::Bool(!self.less_glitch)),
+            Button::Chat => {
+                // От полного к пустому и снова по кругу.
+                let less = (self.chat as usize).checked_sub(1);
+                let next = less.map_or(Mode::Text, |less| Mode::ALL[less]);
+                return set("chat", next.key().into());
+            }
             Button::Steps => {
                 let steps = !self.world.traits.auto_step;
                 return set("auto_step", Variant::Bool(steps));
@@ -367,6 +386,15 @@ impl Scene {
             Button::Key(_) | Button::Nothing => (),
         }
         None
+    }
+
+    /// Действия и их названия. Друзей в мастерской не бывает, и на клавише чата у неё часы.
+    fn actions(&self) -> [(u8, &'static str); ACTIONS.len()] {
+        let is_workshop = self.world.is_workshop();
+        ACTIONS.map(|(usual, name)| match usual {
+            b'T' if is_workshop => (usual, "Часы мастерской"),
+            _ => (usual, name),
+        })
     }
 
     /// Мир под меню стоит, а время идёт: страница, которая открылась сама, скоро станет слушаться.
@@ -385,8 +413,9 @@ impl Scene {
     /// Новая клавиша для действия, которое ждёт (`PauseMenu.take_key`).
     pub fn take_key(&mut self, key: u8) -> Option<Wish> {
         const ESC: u8 = 0x1b;
+        let names = self.actions();
         let pause = self.pause.as_mut()?;
-        let (usual, name) = ACTIONS[pause.waits.take()?];
+        let (usual, name) = names[pause.waits.take()?];
         pause.told = Default::default();
         if key == ESC {
             return None;
@@ -399,7 +428,7 @@ impl Scene {
         let mut keys = self.keys;
         let other = keys.assign(usual, key);
         let place = |usual: u8| keys::name(keys.physical(usual));
-        let other = ACTIONS.iter().find(|(usual, _)| Some(*usual) == other);
+        let other = names.iter().find(|(usual, _)| Some(*usual) == other);
         let words = match other {
             Some(&(moved, whose)) => {
                 let (now, then) = (place(usual), place(moved));
@@ -439,6 +468,8 @@ impl Scene {
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
         self.statue_chest = profile.chest;
+        (self.chat, self.knows_rules) = (profile.chat, profile.knows_rules);
+        self.unheard.clone_from(&profile.muted);
         if self.party.is_none() {
             // Общий мир живёт по правилам хозяина, и менять его можно только ходами.
             self.world.tires = profile.fatigue;
@@ -461,6 +492,7 @@ impl Scene {
             Page::Gift => self.lay_gift(),
             Page::Home => self.lay_home(&pause.news),
             Page::Friends => self.lay_friends(),
+            Page::Rules => self.lay_rules(),
         }
     }
 
@@ -599,11 +631,51 @@ impl Scene {
         if self.has_company() {
             list.push((Button::Call, "Перекличка".into()));
         }
+        if self.can_chat() {
+            list.push((Button::Talk, "Сказать друзьям".into()));
+        }
         if !self.is_visiting() {
             list.push((Button::Part, "Закрыть мир для друзей".into()));
         }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
         self.stack("Друзья", &lead, list, None)
+    }
+
+    /// Напоминание перед первой игрой по сети (ADR-014, слой 3). Те же строки — на «Играть вместе».
+    fn lay_rules(&self) -> Sheet {
+        let sizes = self.sizes();
+        let wide = if self.phone {
+            STAGE.size.0 - 2 * SIDE
+        } else {
+            460
+        };
+        let letters = text::fit(wide / sizes.big);
+        let rules = RULES.map(|rule| wrap(rule, letters));
+        let line = sizes.line();
+        let count: usize = rules.iter().map(Vec::len).sum();
+        let gap = 5 * sizes.big;
+        let high = count as i32 * line + rules.len() as i32 * gap;
+        let (frame, mut y) = self.lay((wide, high + sizes.gap + sizes.tall));
+        let left = frame.0 + (frame.2 - wide) / 2;
+        let mut words = Vec::new();
+        for rows in rules {
+            for row in rows {
+                words.push(((left, y), row, false));
+                y += line;
+            }
+            y += gap;
+        }
+        let list = vec![
+            (Button::Agree, "Понятно"),
+            (Button::Turn(Page::Menu), "Назад"),
+        ];
+        Sheet {
+            frame: Some(frame),
+            title: "Прежде чем играть по сети",
+            buttons: self.foot(frame, list),
+            words,
+            ..Sheet::default()
+        }
     }
 
     fn lay_settings(&self) -> Sheet {
@@ -624,6 +696,7 @@ impl Scene {
                 Button::Calm,
                 format!("Меньше глитча и мерцания: {}", yes(self.less_glitch)),
             ),
+            (Button::Chat, format!("Чат: {}", CHATS[self.chat as usize])),
         ]);
         if self.phone && alone {
             let steps = self.world.traits.auto_step;
@@ -738,12 +811,10 @@ impl Scene {
         let workshop = self.world.is_workshop();
         let works = |key: u8| match key {
             b'K' | b'P' | b'G' => !workshop,
-            b'T' => workshop,
             _ => true,
         };
-        let actions: Vec<_> = (0..ACTIONS.len())
-            .filter(|&i| works(ACTIONS[i].0))
-            .collect();
+        let names = self.actions();
+        let actions: Vec<_> = (0..names.len()).filter(|&i| works(names[i].0)).collect();
         let half = actions.len().div_ceil(2);
         let column = 220;
         let high = half as i32 * KEY_ROW + sizes.gap + sizes.tall;
@@ -751,7 +822,7 @@ impl Scene {
         let mut buttons = Vec::new();
         let mut words = Vec::new();
         for (place, i) in actions.into_iter().enumerate() {
-            let (usual, name) = ACTIONS[i];
+            let (usual, name) = names[i];
             let x = frame.0 + SIDE + (place / half) as i32 * (column + SIDE);
             let y = top + (place % half) as i32 * KEY_ROW;
             words.push(((x, y + (KEY.1 - 7) / 2), name.into(), false));

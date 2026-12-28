@@ -1105,10 +1105,6 @@ msgid "Котики Мурграда живут на острове в небе:
 msgstr "Los gatitos de Murgrad viven en una isla en el cielo: ve %s siguiendo los carteles y, en el último, sube por la liana ↑"
 
 #: scripts/autoload/game.gd
-msgid "Котиков на связи: %d — ядру нужно деталей ×%.2f."
-msgstr "Gatitos conectados: %d — el núcleo necesita ×%.2f piezas."
-
-#: scripts/autoload/game.gd
 msgid "Красная"
 msgstr "Rojo"
 
@@ -3157,7 +3153,6 @@ msgid "Друзья из интернета: «По IP» → %s"
 msgstr "Amigos de internet: «Por IP» → %s"
 
 #: scripts/autoload/net.gd
-#: scripts/net/net_players.gd
 msgid "Игрок"
 msgstr "Jugador"
 
@@ -10818,6 +10813,7 @@ msgstr "Esta alcancía ya es la más grande: zona, %s."
 #: scripts/entities/player.gd
 #: scripts/machines/ski_rental.gd
 #: scripts/net/links.gd
+#: scripts/net/net_coop.gd
 #: scripts/ui/journal_panel.gd
 msgid "Котик"
 msgstr "Gatito"
@@ -15888,6 +15884,25 @@ msgstr "Chat con amigos: tecla T o Enter"
 msgid "Чат с друзьями: кнопка «чат»"
 msgstr "Chat con amigos: el botón «chat»"
 
+#. в игру по сети вошёл друг; его ник
+#: scripts/net/net_coop.gd
+msgid "%s входит в игру."
+msgstr "%s entra en la partida."
+
+#: scripts/net/net_coop.gd
+msgid "%s выходит из игры."
+msgstr "%s sale de la partida."
+
+#. друг улетел на котолёте в другой край планеты: ник и название края («Снег»)
+#: scripts/net/net_coop.gd
+msgid "%s летит в «%s»."
+msgstr "%s vuela a «%s»."
+
+#. друг улетел на котолёте в мир соседа: ник и название мира
+#: scripts/net/net_coop.gd
+msgid "%s летит в мир «%s»."
+msgstr "%s vuela al mundo «%s»."
+
 #: scripts/net/net_coop.gd
 msgid "%s: передышек %d"
 msgstr "%s: descansos %d"
@@ -16079,10 +16094,6 @@ msgstr "será de todos dentro de {n} {days}"
 #: scripts/net/net_lobby.gd
 msgid "поиск в сети недоступен: порт %d занят (%s)"
 msgstr "la búsqueda en red no está disponible: el puerto %d está ocupado (%s)"
-
-#: scripts/net/net_players.gd
-msgid "%s выходит из игры."
-msgstr "%s sale de la partida."
 
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"

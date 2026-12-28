@@ -1,5 +1,6 @@
 //! Профиль, который записала сама игра на Godot (полный пример из tools/save_reference.gd).
 use mur_glitch_core::{
+    chat::Mode,
     godot::{ConfigFile, Variant},
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
@@ -22,6 +23,9 @@ fn profile_written_by_godot_opens_completely() {
         chest: None,
         recent_ips: strings(&["10.0.0.7", "192.168.1.5:24643"]),
         port: 24642,
+        knows_rules: false,
+        chat: Mode::Text,
+        muted: Default::default(),
         less_glitch: true,
         ui_scale: 1.1,
         hotbar: 6,
@@ -159,4 +163,16 @@ fn moved_keys_swap_and_the_empty_one_is_silent() {
     ] {
         assert_eq!(read(spoiled), Keymap::default(), "{spoiled}");
     }
+}
+
+#[test]
+fn a_chat_is_cut_down_and_the_muted_are_remembered_by_number() {
+    let read = |text: &str| Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap());
+    let quiet = "[net]\nrules_seen=true\n[access]\nchat=\" Phrases\"\n\
+                 [chat]\nmuted={\n7: \"Борис\",\n\"a1b2\": \"Аня\"\n}\n";
+    let quiet = read(quiet);
+    assert!(quiet.knows_rules && quiet.chat == Mode::Phrases);
+    assert_eq!(quiet.muted, [(7, "Борис".into())].into());
+    let odd = read("[access]\nchat=\"громко\"\n");
+    assert!(!odd.knows_rules && odd.chat == Mode::Text && odd.muted.is_empty());
 }

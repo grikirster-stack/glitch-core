@@ -239,8 +239,8 @@ var _bag_note_said: bool = false
 ## не рейс, а дорога следом за героем, который живёт в том биоме.
 var _hop: Dictionary = {}
 ## Хост: кто улетел рейсом в другой процесс (вселенная, созвездие) — пир → [где была дверца,
-## когда улетел (мс)]. Его герой этого мира паркуется у дверцы (park_at_door); запись живёт
-## до ухода пира.
+## когда улетел (мс), куда]. Его герой этого мира паркуется у дверцы (park_at_door), остальным
+## говорят, куда он летит (flown_to); запись живёт до ухода пира.
 var _door_riders: Dictionary = {}
 const DOOR_RIDER_MS: int = 30000
 var _tick_t: float = 0.0
@@ -1267,6 +1267,12 @@ func set_aboard(hero, on: bool) -> void:
 func _forget_rider(id: int) -> void:
 	aboard.erase(id)
 	_door_riders.erase(id)
+
+
+## Хост: куда летит тот, кто сейчас уходит из этого мира рейсом. "" — он просто выходит из игры.
+func flown_to(id: int) -> String:
+	var flew = _door_riders.get(id)
+	return String(flew[2]) if flew is Array and Time.get_ticks_msec() - int(flew[1]) < DOOR_RIDER_MS else ""
 
 
 ## Хост: запись героя, которого паркуют или пишут в файл, пока он в кабине котолёта. У кабины
@@ -2889,7 +2895,7 @@ func _hop_aboard(to: String) -> void:
 		if not aboard.has(id) or id == Net.my_id():
 			continue
 		if rocket != null and is_instance_valid(rocket):
-			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec()]
+			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec(), to]
 		if int(p.net_uid) != 0:
 			Universe.write_hero(int(p.net_uid), Save.hero_entry(p), to)
 			# Герой теперь живёт там: этот мир его копию не хранит (NetCoop._on_left, #779).
@@ -2952,7 +2958,7 @@ func _hop_links(to: String) -> void:
 			continue
 		# Герой остаётся в этом мире: его место — у дверцы, там его и застанет парковка.
 		if rocket != null and is_instance_valid(rocket):
-			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec()]
+			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec(), to]
 		Links.write_flight(int(p.net_uid), String(card["id"]), gives_return)
 		# Трюм: отсек улетающего — грузом в мир прилёта (WorldHold.ship).
 		if hold.ship(p, card):

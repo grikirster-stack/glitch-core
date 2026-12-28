@@ -17,8 +17,8 @@ use mur_glitch_net::{
 };
 use std::{fs, path::PathBuf};
 
-struct Player {
-    app: App,
+pub(in crate::scene) struct Player {
+    pub app: App,
     folder: PathBuf,
 }
 
@@ -37,7 +37,7 @@ impl Player {
         Self { app, folder }
     }
 
-    fn scene(&mut self) -> &mut Scene {
+    pub fn scene(&mut self) -> &mut Scene {
         self.app.scene.as_mut().expect("мир открыт")
     }
 
@@ -56,17 +56,22 @@ impl Player {
     fn hold(&mut self, action: Action, down: bool) {
         self.app.key(action, down);
     }
+
+    pub fn press(&mut self, action: Action) {
+        self.hold(action, true);
+        self.hold(action, false);
+    }
 }
 
-struct Duo {
+pub(in crate::scene) struct Duo {
     ether: Ether,
-    host: Player,
-    guest: Player,
+    pub host: Player,
+    pub guest: Player,
 }
 
 impl Duo {
     /// Мура открыла мир на ровной площадке в небе, Пушок в него пришёл.
-    fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         let ether = Ether::new(Air {
             delay: 1,
             jitter: 1,
@@ -94,7 +99,7 @@ impl Duo {
         duo
     }
 
-    fn live(&mut self, steps: u32) {
+    pub fn live(&mut self, steps: u32) {
         for _ in 0..steps {
             for player in [&mut self.host, &mut self.guest] {
                 player.app.advance(17);
@@ -111,7 +116,7 @@ impl Duo {
     }
 }
 
-fn said(player: &mut Player, words: &str) -> bool {
+pub(in crate::scene) fn said(player: &mut Player, words: &str) -> bool {
     let notes = player.scene().notes.notes();
     notes.iter().any(|note| note.text.contains(words))
 }
@@ -238,8 +243,7 @@ fn a_roll_call_is_answered_from_any_device() {
     let mut duo = Duo::new("call");
     let lamp = |player: &mut Player| player.party().friends[0].gear.lamp;
     let mut pixels = vec![0; 640 * 360];
-    duo.guest.hold(Action::RollCall, true);
-    duo.guest.hold(Action::RollCall, false);
+    duo.guest.press(Action::RollCall);
     duo.live(24);
     assert!(said(&mut duo.host, "Пушок: перекличка! G - ответить"));
     assert_eq!(

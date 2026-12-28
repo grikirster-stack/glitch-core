@@ -47,12 +47,13 @@ pub(crate) enum Key {
     Fly,
     /// Пустить фейерверк. Видна только с ним в рюкзаке.
     Rocket,
-    /// Перекличка. Видна, когда есть с кем.
+    /// Перекличка и чат. Видны, когда есть с кем.
     Call,
+    Chat,
 }
 
 impl Key {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Jump,
         Self::Run,
         Self::Use,
@@ -65,6 +66,7 @@ impl Key {
         Self::Fly,
         Self::Rocket,
         Self::Call,
+        Self::Chat,
     ];
 }
 
@@ -168,6 +170,7 @@ impl Pad {
             Key::Rocket => rocket,
             // Мастерскую с друзьями не делят, и место у них одно.
             Key::Fly | Key::Call => round(row - step, pulse.y, small),
+            Key::Chat => round(row - 2 * step, pulse.y, small),
         });
         let from = stick.x + (f64::from(stick.r) * STICK_GRAB).ceil() as i32;
         let to = build.x - (f64::from(big) * KEY_GRAB).ceil() as i32;
@@ -387,6 +390,17 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
             "....###....",
             "#....#....#",
             ".....#.....",
+        ],
+        // Облачко с тремя точками.
+        Key::Chat => &[
+            ".#########.",
+            "###########",
+            "##.##.##.##",
+            "###########",
+            ".#########.",
+            "..###......",
+            "..##.......",
+            "..#........",
         ],
         // У них знак свой: буквы и волны.
         Key::Use | Key::Call | Key::Pulse => &[],

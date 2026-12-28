@@ -27,6 +27,9 @@ extends Node
 ## Итоги (§ 4.7, «Статистика»): на конце забега хост шлёт команде COOP STATS — общие
 ## счётчики и личные смерти по игрокам для экрана итогов.
 ##
+## Кто вошёл и кто вышел, остальным говорит хост (_say_came, _say_left): по имени и по делу.
+## Улетевший рейсом — в пути, а не «выходит из игры»; о госте из соседнего мира скажет Links.greet.
+##
 ## Без сети узла нет (main.gd создаёт его вместе с NetPlayers).
 
 ## Сцена main.gd (свой герой, end_screen, hardcore).
@@ -145,7 +148,8 @@ func _on_joined(p) -> void:
 			_away_due[p] = [AWAY_DELAY, was]
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
 	Game.fair.reconnect(p)
-	Links.greet(p)
+	if not Links.greet(p):
+		_say_came(p)
 	p.unbury()   # пока его не было, на этом месте могли построить (#1516)
 
 
@@ -156,6 +160,8 @@ func _on_left(p) -> void:
 	_away_due.erase(p)
 	var guest: bool = _transit.has(p)   # вошёл напрямую и ждал отправки следом (#779)
 	_transit.erase(p)
+	if not guest:   # о нём и не говорили: он здесь не играл
+		_say_left(p)
 	if p.net_uid != 0:
 		if NetLapse.active() and not bool(p.server_ghost):
 			NetLapse.touch(p.net_uid)   # срок хозяина идёт с этой минуты (этап С2)
@@ -182,6 +188,41 @@ func _on_left(p) -> void:
 		watching = null
 	if Game.fair.runs_shop(p.net_uid) and not Net.dedicated:
 		save_fair()
+
+
+const CAME_COLOR: Color = Color(0.8, 0.8, 0.85)
+
+
+## Хост: остальным — кто вошёл. Самому вошедшему незачем, а о тех, кто уже здесь, скажут подписи над ними.
+func _say_came(p: Player) -> void:
+	# TRANSLATORS: в игру по сети вошёл друг; его ник
+	_tell_others(p, Tr.pack("%s входит в игру.", [_name_word(p)]))
+
+
+## Хост: остальным — кто вышел. Рейс в соседний мир или в другой край — это не выход: друг в пути.
+func _say_left(p: Player) -> void:
+	var to: String = Game.voyage.flown_to(p.peer_id) if Game.voyage != null else ""
+	if to == "":
+		# «Из игры», а не «из Мурграда»: Мурград — деревня котиков, а миров у нас несколько.
+		_tell_others(p, Tr.pack("%s выходит из игры.", [_name_word(p)]))
+	elif Voyage.is_link(to):
+		# TRANSLATORS: друг улетел на котолёте в мир соседа: ник и название мира
+		_tell_others(p, Tr.pack("%s летит в мир «%s».", [_name_word(p), Game.voyage.dest_word(to)]))
+	else:
+		# TRANSLATORS: друг улетел на котолёте в другой край планеты: ник и название края («Снег»)
+		_tell_others(p, Tr.pack("%s летит в «%s».", [_name_word(p), Game.voyage.dest_word(to)]))
+
+
+func _name_word(p: Player) -> String:
+	return p.nick if p.nick != "" else Tr.word("Котик")
+
+
+## Строка у себя и у всех клиентов, кроме самого p: он только входит или уже ушёл.
+func _tell_others(p: Player, text: String) -> void:
+	Game.notify(text, CAME_COLOR)
+	for id in Net.peers:
+		if int(id) != Net.my_id() and int(id) != p.peer_id:
+			Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(Vector2.ZERO, text, CAME_COLOR), int(id))
 
 
 ## Вселенная (#779): герой p улетел в биом far — или игрок зашёл сюда напрямую, пока его герой

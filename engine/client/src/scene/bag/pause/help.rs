@@ -121,16 +121,16 @@ pub(super) fn rows(
         Device::Touch => ("«полёт»", "взлететь или упасть, джойстик — выше и ниже"),
         Device::Gamepad => ("Дважды A", "взлететь или упасть, левый стик — выше и ниже"),
     };
-    let call = match device {
-        Device::Keys => ("G", "перекличка: где друзья"),
-        Device::Touch => ("Кнопка G", "перекличка: где друзья"),
-        Device::Gamepad => ("Пауза → «Друзья»", "перекличка; отозваться — Back"),
+    let friends = match device {
+        Device::Keys => ("T; G", "сказать друзьям; перекличка: где они"),
+        Device::Touch => ("«чат» и G", "сказать друзьям; перекличка: где они"),
+        Device::Gamepad => ("Пауза → «Друзья»", "сказать им, перекличка; ответ — Back"),
     };
     table
         .iter()
         .copied()
         .filter(move |(key, _)| !workshop || ![GIFTS, BOX, CARD, GOAL].contains(key))
-        .chain(shared.then_some(call))
+        .chain(shared.then_some(friends))
         .chain(clock)
         .chain(workshop.then_some(flight))
         .filter(move |(key, _)| !workshop || *key != "«импульс»")

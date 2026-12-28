@@ -1,0 +1,202 @@
+//! Друзья разговаривают: с клавиатуры, пальцем и геймпадом.
+use super::*;
+use crate::{
+    pad::Key,
+    scene::party::tests::{said, Duo, Player},
+    Action, Button, Screen,
+};
+
+fn type_line(player: &mut Player, line: &str) {
+    line.chars().for_each(|letter| player.app.type_sign(letter));
+}
+
+/// Нажать кнопку окна пальцем или мышью.
+fn tap(player: &mut Player, spot: Spot) {
+    let scene = player.scene();
+    let mut spots = scene.chat_spots().into_iter();
+    let area = spots.find(|(known, _)| *known == spot).unwrap().1;
+    let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
+    player.app.pointer(0, left + x, top + y, true);
+    player.app.pointer(0, left + x, top + y, false);
+}
+
+fn history(player: &mut Player) -> Vec<String> {
+    let party = player.scene().party.as_ref().unwrap();
+    let history = party.talks.history.iter();
+    history
+        .map(|message| format!("{}: {}", message.nick, message.text))
+        .collect()
+}
+
+#[test]
+fn a_typed_line_reaches_the_friend_without_bad_words() {
+    let mut duo = Duo::new("type");
+    assert!(said(&mut duo.host, "T - сказать друзьям"));
+    duo.host.press(Action::Chat);
+    assert!(duo.host.app.writing_sign());
+    type_line(&mut duo.host, "Ну ты и дебилл\u{8}!");
+    duo.host.app.type_sign('\r');
+    assert!(!duo.host.app.writing_sign());
+    duo.live(24);
+    let heard = "Мура: Ну ты и мяф!";
+    assert_eq!(history(&mut duo.guest), [heard]);
+    assert_eq!(history(&mut duo.host), [heard]);
+    assert!(said(&mut duo.guest, heard) && !said(&mut duo.host, heard));
+    assert!(said(&mut duo.host, "Грубые слова в чате"));
+
+    // Облачко висит над Мурой у обоих, а потом гаснет.
+    let bubbles = |player: &mut Player| player.scene().party.as_ref().unwrap().talks.count();
+    assert_eq!([bubbles(&mut duo.host), bubbles(&mut duo.guest)], [1, 1]);
+    duo.live(5 * 60);
+    assert_eq!([bubbles(&mut duo.host), bubbles(&mut duo.guest)], [0, 0]);
+    // Пустую строку не отправляем, а Esc закрывает окно.
+    duo.host.press(Action::Enter);
+    duo.host.app.type_sign('\r');
+    duo.host.press(Action::Enter);
+    duo.host.press(Action::Close);
+    duo.live(24);
+    assert!(!duo.host.app.writing_sign() && !duo.host.scene().has_window());
+    assert_eq!(history(&mut duo.guest).len(), 1);
+}
+
+#[test]
+fn fingers_and_a_gamepad_talk_too() {
+    let mut duo = Duo::new("finger");
+    (duo.guest.app.home, duo.guest.app.device) = (Device::Touch, Device::Touch);
+    duo.guest.app.fit(Screen {
+        size: (2400, 1080),
+        dpi: 420,
+        insets: [96, 0, 0, 0],
+    });
+    duo.guest.scene().play_with(Device::Touch);
+    let key = duo.guest.scene().pad.key(Key::Chat);
+    duo.guest.app.pointer(0, key.x, key.y, true);
+    duo.guest.app.pointer(0, key.x, key.y, false);
+    tap(&mut duo.guest, Spot::Field);
+    for letter in "МУР. МЯУ".chars() {
+        tap(&mut duo.guest, Spot::Key(letter));
+    }
+    tap(&mut duo.guest, Spot::Alphabet);
+    tap(&mut duo.guest, Spot::Key('Q'));
+    tap(&mut duo.guest, Spot::Erase);
+    tap(&mut duo.guest, Spot::Send);
+    duo.live(24);
+    assert_eq!(history(&mut duo.host), ["Пушок: Мур. Мяу"]);
+
+    // Геймпадом: пауза, «Друзья», и рамка сразу на фразах.
+    duo.host.scene().open_chat();
+    duo.host.app.push(Button::Down);
+    duo.host.app.push(Button::Right);
+    duo.host.app.push(Button::A);
+    duo.live(24);
+    assert_eq!(history(&mut duo.guest)[1], format!("Мура: {}", PHRASES[1]));
+}
+
+#[test]
+fn a_muted_friend_is_silent_until_he_is_heard_again() {
+    let mut duo = Duo::new("mute");
+    let shout = |duo: &mut Duo| {
+        duo.guest.press(Action::Chat);
+        type_line(&mut duo.guest, "ау\r");
+        duo.live(7 * 60);
+        history(&mut duo.host).len()
+    };
+    assert_eq!(shout(&mut duo), 1);
+    duo.host.press(Action::Chat);
+    tap(&mut duo.host, Spot::Mute(0));
+    let muted = duo.host.app.profile.muted.clone();
+    assert_eq!(muted.values().collect::<Vec<_>>(), ["Пушок"]);
+    assert_eq!(shout(&mut duo), 1);
+    let (&uid, _) = muted.first_key_value().unwrap();
+    // Прежнее его сообщение на месте, а «не слушать» рядом с ним уже ни к чему.
+    let spots = duo.host.scene().chat_spots();
+    assert!(!spots.iter().any(|(spot, _)| matches!(spot, Spot::Mute(_))));
+    tap(&mut duo.host, Spot::Listen(uid));
+    assert!(duo.host.app.profile.muted.is_empty());
+    assert_eq!(shout(&mut duo), 2);
+}
+
+#[test]
+fn the_settings_only_cut_the_chat_down() {
+    let mut duo = Duo::new("mode");
+    duo.host.scene().chat = Mode::Phrases;
+    duo.guest.press(Action::Chat);
+    type_line(&mut duo.guest, "привет\r");
+    duo.live(24);
+    assert!(
+        history(&mut duo.host).is_empty(),
+        "свой текст Мура не видит"
+    );
+    duo.guest.scene().say_phrase(0);
+    duo.live(24);
+    assert_eq!(history(&mut duo.host), ["Пушок: Привет!"]);
+    duo.host.press(Action::Chat);
+    let spots = duo.host.scene().chat_spots();
+    assert!(!spots.iter().any(|(spot, _)| *spot == Spot::Field));
+    duo.host.press(Action::Close);
+
+    duo.host.scene().chat = Mode::Off;
+    duo.host.press(Action::Chat);
+    assert!(!duo.host.scene().has_window());
+    assert!(said(&mut duo.host, "Чат выключен в настройках игры"));
+}
+
+#[test]
+fn every_button_has_room() {
+    let mut duo = Duo::new("room");
+    for line in [
+        "очень длинное сообщение про то, как мы вчера копали уголь",
+        "мур",
+    ] {
+        duo.guest.press(Action::Chat);
+        type_line(&mut duo.guest, line);
+        duo.guest.app.type_sign('\r');
+        duo.live(3 * 60);
+    }
+    duo.host.press(Action::Chat);
+    let scene = duo.host.scene();
+    let mut pixels = vec![0; 640 * 360];
+    for phone in [false, true] {
+        scene.phone = phone;
+        for unheard in [0, 1, 5] {
+            scene.unheard = (0..unheard)
+                .map(|i| (100 + i, "Котик-Великолепн".into()))
+                .collect();
+            for keys in [None, Some(false), Some(true)] {
+                scene.chat_panel.as_mut().unwrap().keys = keys;
+                let (plan, spots) = (scene.chat_plan(), scene.chat_spots());
+                let Area(x, y, wide, tall) = plan.frame;
+                for (i, &(spot, Area(u, v, w, h))) in spots.iter().enumerate() {
+                    assert!(
+                        u >= x && v >= y && u + w <= x + wide && v + h <= y + tall,
+                        "{spot:?}"
+                    );
+                    for (other, area) in &spots[..i] {
+                        let apart = area.0 + area.2 <= u
+                            || u + w <= area.0
+                            || area.1 + area.3 <= v
+                            || v + h <= area.1;
+                        assert!(apart, "{spot:?} на {other:?}");
+                    }
+                }
+                let size = (640, 360);
+                let mut canvas = Canvas::new(&mut pixels, size);
+                scene.draw_chat(&mut canvas, scene.chat_panel.as_ref().unwrap());
+            }
+        }
+    }
+    for (plan, phrase) in PHRASES
+        .iter()
+        .flat_map(|phrase| [(&DESK, phrase), (&THUMBS, phrase)])
+    {
+        let Area(.., wide, tall) = plan.phrase;
+        let rows = wrap(phrase, text::fit((wide - 6) / plan.big));
+        let fits = rows
+            .iter()
+            .all(|row| text::width(row, plan.big) <= wide - 6);
+        assert!(
+            fits && rows.len() as i32 * (7 * plan.big + 2) <= tall,
+            "{phrase}"
+        );
+    }
+}

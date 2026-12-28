@@ -6,6 +6,7 @@
 use super::{Answer, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready};
 use crate::{
     catalog::Item,
+    chat::Words,
     craft::Line,
     skills::{Perk, Skill},
     state::State,
@@ -15,7 +16,7 @@ use crate::{
 };
 use alloc::string::String;
 
-#[derive(Clone, Copy, Debug, PartialEq, State)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub enum Command {
     /// Взять в лапу вещь из ячейки быстрого ряда.
     Select(usize),
@@ -72,6 +73,8 @@ pub enum Command {
     Wish,
     /// Позвать друзей на перекличку или отозваться на неё.
     RollCall,
+    /// Сказать друзьям.
+    Say(Words),
     /// Кнопка полёта в мастерской.
     Fly(bool),
     /// Урок, сброс или ручная настройка в окне нейрона.
@@ -107,6 +110,8 @@ pub enum Outcome {
     Trade(Option<Result<String, String>>),
     /// Загадал ли, взлетел ли, принял ли экран команду.
     Is(bool),
+    /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
+    Heard(Option<String>),
 }
 
 impl GameWorld {
@@ -170,6 +175,7 @@ impl GameWorld {
                 self.answer_roll_call();
                 Outcome::Done
             }
+            Command::Say(words) => Outcome::Heard(self.speak(&words)),
             Command::Fly(on) => Outcome::Is(self.set_flying(on)),
             Command::Neuron { cell, op } => {
                 Outcome::Words(self.adjust_neuron(cell, op).unwrap_or_default())

@@ -600,6 +600,7 @@ impl Canvas<'_> {
             | Action::Skills
             | Action::Gift
             | Action::RollCall
+            | Action::Chat
             | Action::Sprint
             | Action::Shift
             | Action::Use

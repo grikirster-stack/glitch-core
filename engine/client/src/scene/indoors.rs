@@ -88,6 +88,7 @@ impl Scene {
         let plain = sketch.list.len();
         self.draw_nicks(&mut sketch, frame);
         self.draw_speech(&mut sketch, frame);
+        self.draw_talks(&mut sketch, frame);
         let lit = sketch.list.len();
         self.seams = vec![(plain, Material::Plain), (lit, Material::Lit)];
         self.sketch = sketch;
