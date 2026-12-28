@@ -1,11 +1,141 @@
-//! Один слой наброска из PackedByteArray.compress(COMPRESSION_DEFLATE).
-//! Обёртка zlib (RFC 1950), блоки DEFLATE (RFC 1951). Под выход выделяем
-//! ровно площадь рамки, таблицы кодов имеют фиксированный размер.
-use super::MAX_CELLS;
-use alloc::vec::Vec;
+//! Сжатие DEFLATE (RFC 1951) в двух обёртках: zlib (RFC 1950) у слоёв наброска, которые пишет
+//! PackedByteArray.compress(COMPRESSION_DEFLATE), и gzip (RFC 1952) у кода схемы. Размер выхода
+//! известен заранее или ограничен, таблицы кодов имеют фиксированный размер.
+use alloc::{collections::BTreeMap, vec::Vec};
 
-pub(super) fn decompress(bytes: &[u8], size: usize) -> Option<Vec<u8>> {
-    if !(1..=MAX_CELLS).contains(&size) {
+/// Больше не распаковываем: чужой код мог бы раздуться на всю память (`SchemeCode.MAX_RAW`).
+const MOST: usize = 1 << 16;
+/// Начало gzip: метод 8, без полей и времени, система неизвестна.
+const GZIP: [u8; 10] = [0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 255];
+/// Ссылка назад: не короче, не длиннее и не дальше стольких байт.
+const COPY: core::ops::RangeInclusive<usize> = 3..=258;
+const WINDOW: usize = 1 << 15;
+/// Начала диапазонов из RFC 1951 §3.2.5. Разрядность добавки растёт
+/// каждые четыре кода длины и каждые два кода расстояния.
+const LENGTH: [usize; 28] = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
+    163, 195, 227,
+];
+const DISTANCE: [usize; 30] = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+    2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+];
+
+/// Распаковать gzip без полей в заголовке. Другого ни Godot, ни мы не пишем. Что стоит после конца, не важно: к коду
+/// могла прилипнуть буква из сообщения.
+pub(crate) fn gunzip(bytes: &[u8]) -> Option<Vec<u8>> {
+    let (header, data) = bytes.split_first_chunk::<10>()?;
+    if header[..4] != GZIP[..4] {
+        return None;
+    }
+    let (out, rest) = inflate(data, MOST, WINDOW)?;
+    let is_whole = rest.first_chunk() == Some(&trailer(&out));
+    is_whole.then_some(out)
+}
+
+/// Сжать в gzip одним блоком: повторы — ссылками, остальное — готовыми кодами Хаффмана.
+pub(crate) fn gzip(data: &[u8]) -> Vec<u8> {
+    let mut out = Writer {
+        bytes: GZIP.to_vec(),
+        value: 0,
+        left: 0,
+    };
+    // Последний блок, готовые коды.
+    out.bits(0b011, 3);
+    // Где последний раз встретилась каждая тройка байт.
+    let mut seen: BTreeMap<[u8; 3], usize> = BTreeMap::new();
+    let mut at = 0;
+    while at < data.len() {
+        let key = data[at..].first_chunk::<3>();
+        let from = key.and_then(|key| seen.get(key).copied());
+        let from = from.filter(|from| at - from <= WINDOW);
+        let same = |from: usize| {
+            let pairs = data[at..].iter().zip(&data[from..]);
+            pairs.take(*COPY.end()).take_while(|(a, b)| a == b).count()
+        };
+        let length = from.map_or(1, same);
+        match from {
+            Some(from) => out.copy(length, at - from),
+            None => out.symbol(data[at].into()),
+        }
+        for i in at..at + length {
+            if let Some(key) = data[i..].first_chunk::<3>() {
+                seen.insert(*key, i);
+            }
+        }
+        at += length;
+    }
+    out.symbol(256);
+    out.bits(0, 7);
+    let mut bytes = out.bytes;
+    bytes.extend(trailer(data));
+    bytes
+}
+
+/// Конец gzip: контрольная сумма и размер.
+fn trailer(data: &[u8]) -> [u8; 8] {
+    let mut sum = !0u32;
+    for &byte in data {
+        sum ^= u32::from(byte);
+        for _ in 0..8 {
+            sum = sum >> 1 ^ if sum & 1 == 1 { 0xEDB8_8320 } else { 0 };
+        }
+    }
+    let end = u64::from(!sum) | (data.len() as u64) << 32;
+    end.to_le_bytes()
+}
+
+struct Writer {
+    bytes: Vec<u8>,
+    value: usize,
+    left: usize,
+}
+
+impl Writer {
+    /// Числа пишутся младшим битом вперёд.
+    fn bits(&mut self, value: usize, count: usize) {
+        self.value |= value << self.left;
+        self.left += count;
+        while self.left >= 8 {
+            self.bytes.push(self.value as u8);
+            self.value >>= 8;
+            self.left -= 8;
+        }
+    }
+
+    /// А коды — старшим.
+    fn code(&mut self, code: usize, count: usize) {
+        for i in (0..count).rev() {
+            self.bits(code >> i & 1, 1);
+        }
+    }
+
+    fn symbol(&mut self, symbol: usize) {
+        match symbol {
+            0..=143 => self.code(0x30 + symbol, 8),
+            144..=255 => self.code(0x190 + symbol - 144, 9),
+            256..=279 => self.code(symbol - 256, 7),
+            _ => self.code(0xC0 + symbol - 280, 8),
+        }
+    }
+
+    fn copy(&mut self, length: usize, back: usize) {
+        if length == *COPY.end() {
+            self.symbol(285);
+        } else {
+            let code = LENGTH.partition_point(|&start| start <= length) - 1;
+            self.symbol(257 + code);
+            self.bits(length - LENGTH[code], (code / 4).saturating_sub(1));
+        }
+        let code = DISTANCE.partition_point(|&start| start <= back) - 1;
+        self.code(code, 5);
+        self.bits(back - DISTANCE[code], (code / 2).saturating_sub(1));
+    }
+}
+
+/// Распаковать zlib. На выходе ровно `size` байт.
+pub(crate) fn decompress(bytes: &[u8], size: usize) -> Option<Vec<u8>> {
+    if !(1..=MOST).contains(&size) {
         return None;
     }
     let (header, bytes) = bytes.split_first_chunk::<2>()?;
@@ -20,12 +150,21 @@ pub(super) fn decompress(bytes: &[u8], size: usize) -> Option<Vec<u8>> {
     }
     let window = 1usize << (8 + (method >> 4));
     let (data, checksum) = bytes.split_last_chunk::<4>()?;
+    let (out, rest) = inflate(data, size, window)?;
+    let is_whole =
+        rest.is_empty() && out.len() == size && adler32(&out) == u32::from_be_bytes(*checksum);
+    is_whole.then_some(out)
+}
+
+/// Блоки подряд, не больше `size` байт на выходе. Ответ — что вышло и что осталось непрочитанным после
+/// последнего начатого байта.
+fn inflate(data: &[u8], size: usize, window: usize) -> Option<(Vec<u8>, &[u8])> {
     let mut bits = Bits {
         data,
         value: 0,
         left: 0,
     };
-    let mut out = Vec::with_capacity(size);
+    let mut out = Vec::new();
     loop {
         let last = bits.read(1)? != 0;
         match bits.read(2)? {
@@ -41,18 +180,12 @@ pub(super) fn decompress(bytes: &[u8], size: usize) -> Option<Vec<u8>> {
             _ => return None,
         }
         if last {
-            break;
+            return Some((out, bits.data));
         }
     }
-    // После конца допустимы только оставшиеся биты уже начатого байта.
-    if !bits.data.is_empty() || out.len() != size || adler32(&out) != u32::from_be_bytes(*checksum)
-    {
-        return None;
-    }
-    Some(out)
 }
 
-pub(super) fn adler32(data: &[u8]) -> u32 {
+pub(crate) fn adler32(data: &[u8]) -> u32 {
     let (mut a, mut b) = (1u32, 0u32);
     for &byte in data {
         a = (a + u32::from(byte)) % 65521;
@@ -219,16 +352,6 @@ fn coded(
     literals: &Codes,
     distances: &Codes,
 ) -> Option<()> {
-    // Начала диапазонов из RFC 1951 §3.2.5. Разрядность добавки растёт
-    // каждые четыре кода длины и каждые два кода расстояния.
-    const LENGTH: [usize; 28] = [
-        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
-        131, 163, 195, 227,
-    ];
-    const DISTANCE: [usize; 30] = [
-        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
-        2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
-    ];
     loop {
         let length = match literals.symbol(bits)? {
             byte @ 0..=255 if out.len() < size => {
@@ -258,6 +381,7 @@ fn coded(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     // zlib.compress(bytes(1)) и zlib.compress(b"abcde" * 2400).
     const ONE: &[u8] = &[120, 156, 99, 0, 0, 0, 1, 0, 1];
@@ -320,12 +444,43 @@ mod tests {
     }
 
     #[test]
+    fn gzip_reads_its_own_files_and_those_of_other_programs() {
+        // gzip.compress("мяу-мяу-мяу!".encode(), mtime=0) в Python.
+        let foreign = [
+            31, 139, 8, 0, 0, 0, 0, 0, 2, 255, 187, 176, 231, 98, 255, 197, 102, 221, 11, 200, 148,
+            34, 0, 171, 67, 96, 147, 21, 0, 0, 0,
+        ];
+        assert_eq!(gunzip(&foreign).unwrap(), "мяу-мяу-мяу!".as_bytes());
+        let noise = (0..40_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8);
+        let samples = [
+            Vec::new(),
+            b"abc".to_vec(),
+            vec![7; MOST],
+            (0..=255).collect(),
+            noise.collect(),
+            b"[2,3,\"Mirror\",\"\",1,1],[3,3,\"Mirror\",\"\",0,1]".repeat(99),
+        ];
+        for data in &samples {
+            let packed = gzip(data);
+            assert_eq!(gunzip(&packed).as_ref(), Some(data), "{} байт", data.len());
+            let glued = [&packed[..], &[0, 7]].concat();
+            assert_eq!(gunzip(&glued).as_ref(), Some(data), "байты после конца");
+            let mut bad = packed.clone();
+            *bad.last_mut().unwrap() ^= 1;
+            assert!(gunzip(&bad).is_none());
+            assert!(gunzip(&packed[..packed.len() - 9]).is_none());
+        }
+        assert!(gzip(&samples[5]).len() * 20 < samples[5].len());
+        assert!(gunzip(&gzip(&vec![7; MOST + 1])).is_none(), "слишком много");
+    }
+
+    #[test]
     fn rejects_bad_envelopes_truncation_and_trailing_data() {
-        for size in [0, MAX_CELLS + 1, usize::MAX] {
+        for size in [0, MOST + 1, usize::MAX] {
             assert!(decompress(ONE, size).is_none());
         }
         for end in 0..FULL.len() {
-            assert!(decompress(&FULL[..end], MAX_CELLS).is_none());
+            assert!(decompress(&FULL[..end], MOST).is_none());
         }
         for header in [[120, 157], [121, 24], [136, 28], [120, 32]] {
             let mut bad = ONE.to_vec();

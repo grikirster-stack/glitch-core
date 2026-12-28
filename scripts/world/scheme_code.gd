@@ -67,10 +67,13 @@ static func raw(text: String) -> Dictionary:
 		last_error = "код оборван"   # i18n: таблица
 		return {}
 	body = body.replace("-", "+").replace("_", "/")
+	if body.length() % 4 == 1:
+		body = body.left(-1)   # такой длины не бывает: к коду прилипла буква из сообщения
 	while body.length() % 4 != 0:
 		body += "="
 	var packed: PackedByteArray = Marshalls.base64_to_raw(body)
-	var raw: PackedByteArray = packed.decompress_dynamic(MAX_RAW, FileAccess.COMPRESSION_GZIP) if packed.size() > 0 \
+	# Не decompress_dynamic: на байтах после конца потока он крутится вечно, и лишняя буква за кодом вешала игру.
+	var raw: PackedByteArray = packed.decompress(MAX_RAW, FileAccess.COMPRESSION_GZIP) if packed.size() > 0 \
 			else PackedByteArray()
 	if raw.is_empty():
 		last_error = "код повреждён — скопируй его целиком"   # i18n: таблица

@@ -10,7 +10,7 @@ use crate::{
     catalog::Item,
     chat::Words,
     craft::Line,
-    scheme::{Page, PAGES},
+    scheme::{Draft, Page, Scheme, PAGES},
     skills::{Perk, Skill},
     state::State,
     terrain::Biome,
@@ -100,9 +100,11 @@ pub enum Command {
         cell: Cell,
         op: ConsoleOp,
     },
-    /// Поставить призрак схемы с этой страницы тетради или убрать свой.
-    StartGhost(usize),
+    /// Поставить призрак схемы или убрать свой.
+    StartGhost(Draft),
     DropGhost,
+    /// Положить схему в тетрадь этого мира.
+    ShareScheme(Scheme),
 }
 
 /// Чем дело кончилось. Слова подбирает клиент.
@@ -200,12 +202,23 @@ impl GameWorld {
             Command::Console { cell, op } => {
                 Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
             }
-            Command::StartGhost(page) => {
-                let scheme = PAGES.get(page).map(Page::scheme);
+            Command::StartGhost(draft) => {
+                let scheme = match draft {
+                    Draft::Page(page) => PAGES.get(page).map(Page::scheme),
+                    // Название над призраком прочтут и друзья.
+                    Draft::Own(scheme) => {
+                        let scheme = scheme.within();
+                        scheme.map(|scheme| scheme.tamed(self.has_free_text()))
+                    }
+                };
                 let said = scheme.map(|scheme| self.start_ghost(&scheme));
                 Outcome::Told(said.unwrap_or_default())
             }
             Command::DropGhost => Outcome::Told(self.drop_ghost()),
+            Command::ShareScheme(scheme) => {
+                self.share_scheme(scheme);
+                Outcome::Done
+            }
         }
     }
 

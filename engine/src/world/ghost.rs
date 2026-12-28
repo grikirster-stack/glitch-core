@@ -5,6 +5,7 @@
 //! Призрак у каждого котика свой, а ставят в него все, кто играет: схему строят вместе.
 
 mod berth;
+mod capture;
 mod hand;
 mod setup;
 
@@ -15,7 +16,7 @@ use crate::{
     body::{cell_of, center, TILE},
     catalog::{balance::EMBER_FUEL_MAX, Catalog, Item, Tile},
     math::Vec2,
-    scheme::{Block, Scheme},
+    scheme::{blocks, Block, Scheme},
     sound::Sound,
     state::State,
     worldgen::Cell,
@@ -91,11 +92,6 @@ impl Ghost {
     pub fn shown(&self) -> f64 {
         (1.0 - self.done.unwrap_or(0.0) / LINGER).max(0.0)
     }
-}
-
-fn blocks(count: usize) -> String {
-    let unit = plural(count as i64, ["блок", "блока", "блоков"]);
-    format!("{count} {unit}")
 }
 
 impl GameWorld {

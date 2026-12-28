@@ -8,7 +8,7 @@ use mur_glitch_core::{
     inventory::Stack,
     math::Vec2,
     paws::Hands,
-    scheme::{Page, PAGES},
+    scheme::{Draft, Page, PAGES},
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
@@ -64,7 +64,7 @@ fn page(title: &str) -> usize {
 }
 
 fn begin(world: &mut GameWorld, title: &str) -> Vec<String> {
-    match world.fulfil(Command::StartGhost(page(title))) {
+    match world.fulfil(Command::StartGhost(Draft::Page(page(title)))) {
         Outcome::Told(words) => words,
         other => panic!("{other:?}"),
     }

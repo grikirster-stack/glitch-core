@@ -69,6 +69,7 @@ mod rental;
 mod request;
 mod roof;
 pub mod save;
+mod schemes;
 mod screen;
 mod shops;
 mod ski;
@@ -150,6 +151,7 @@ pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use request::{RequestBox, RequestOp};
+pub(crate) use screen::is_decent;
 pub use screen::{Display, ScreenOp, ScreenWall};
 pub use shops::{offer, Offer};
 pub use ski::{Best, Records, Run};
@@ -215,6 +217,7 @@ use crate::{
     paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
     room::Thing,
+    scheme::Scheme,
     skills::{Perks, Skills},
     state::State,
     terrain::{Biome, Lands, HEIGHT, WIDTH},
@@ -413,8 +416,9 @@ pub struct GameWorld {
     talk: talk::Talk,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
-    /// Перфокарты этого мира: их показали игроки.
+    /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
     pub cards: Vec<cards::Card>,
+    pub schemes: Vec<Scheme>,
     /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
     pub solved: Solved,
     /// Поручения города.
@@ -740,6 +744,7 @@ impl GameWorld {
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.cards = cards::read_shared(game.list("world_cards"));
+        world.schemes = schemes::read(game.list("world_schemes"));
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
@@ -936,6 +941,7 @@ impl GameWorld {
             blooms: 0,
             rainbow: Rainbow::default(),
             cards: Vec::new(),
+            schemes: Vec::new(),
             solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),

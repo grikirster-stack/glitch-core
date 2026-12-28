@@ -9,6 +9,7 @@ use mur_glitch_core::{
     godot::{ConfigFile, Variant},
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
+    scheme::mine::MINE,
     terrain::Lands,
 };
 
@@ -61,17 +62,49 @@ fn profile_written_by_godot_opens_completely() {
         album: Lands(0b1000001),
         cards: Vec::new(),
         solved: Solved::default(),
+        // В примере у схемы клетка не такая, какую пишет тетрадь.
+        schemes: Vec::new(),
     };
     assert_eq!(Profile::read(&config), expected);
+}
 
-    // Схемы ещё не перенесены, но из файла не теряются.
-    let Some(Variant::Array(schemes)) = config.get("schemes", "mine") else {
-        panic!("нет раздела схем")
+/// Свои схемы, как их пишет тетрадь. Вторая — копия для игры в одиночку, и её здесь не показать, а в третьей пусто.
+#[test]
+fn own_schemes_come_from_the_profile() {
+    let file = r#"[schemes]
+
+mine=[{
+"beams": [[0, 0, 1, 0, 2]],
+"by": "Мурка",
+"cells": [[0, 0, 57, "", 0, 2], [1, 0, 56, "", -1, -1]],
+"line": "Схема котика Мурка: 2 блока.",
+"steps": ["Огоньку нужен уголь или солнце."],
+"title": "Ночник"
+}, {
+"cells": [[0, 0, 57, "", 0, 2]],
+"offline_copy": "ab12",
+"title": "Копия"
+}, {
+"cells": [],
+"title": "Пусто"
+}]
+"#;
+    let mut config = ConfigFile::parse(file.as_bytes()).unwrap();
+    let schemes = Profile::read(&config).schemes;
+    let [scheme] = &*schemes else {
+        panic!("схемы: {schemes:?}");
     };
+    assert_eq!((&*scheme.title, &*scheme.by), ("Ночник", "Мурка"));
     assert_eq!(
-        schemes[0].get("name").and_then(Variant::as_str),
-        Some("Двор")
+        (scheme.parts.len(), scheme.beams.len(), scheme.steps.len()),
+        (2, 1, 1)
     );
+
+    // Записанная нами читается такой же, а лишние остаются в файле.
+    let many = (0..50).map(|_| scheme.save()).collect();
+    config.set("schemes", "mine", many);
+    let again = Profile::read(&config).schemes;
+    assert_eq!((again.len(), &again[0]), (MINE, scheme));
 }
 
 /// Карты заводного котика, как их пишет игра: у одной лента, которую он не поймёт.

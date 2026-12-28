@@ -1,6 +1,6 @@
 //! Профиль игрока из версии на Godot: `profile.cfg`, правила `scripts/core/profile.gd`.
 //! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (наряды
-//! ателье, схемы), доступны через [`ConfigFile::get`].
+//! ателье), доступны через [`ConfigFile::get`].
 
 #[cfg(doc)]
 use crate::world::Purse;
@@ -14,6 +14,7 @@ use crate::{
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
     keymap::Keymap,
+    scheme::{self, Scheme},
     terrain::{Biome, Lands},
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
@@ -99,6 +100,8 @@ pub struct Profile {
     /// Свои перфокарты заводного котика и решённые задачки: они одни на все миры.
     pub cards: Vec<Card>,
     pub solved: Solved,
+    /// Свои схемы из тетради, тоже одни на все миры.
+    pub schemes: Vec<Scheme>,
 }
 
 impl Profile {
@@ -141,6 +144,10 @@ impl Profile {
         }
         let cards = config.get("clockwork", "cards").and_then(Variant::as_array);
         let cards = cards.unwrap_or(&[]).iter().filter_map(Card::read);
+        let schemes = config.get("schemes", "mine").and_then(Variant::as_array);
+        // Схема, которую друг прислал копией для игры в одиночку, остаётся в версии на Godot.
+        let own = |scheme: &&Variant| scheme.get("offline_copy").is_none();
+        let schemes = schemes.unwrap_or(&[]).iter().filter(own);
         let stars = config
             .get("campaign", "stars")
             .and_then(Variant::as_dictionary);
@@ -248,6 +255,10 @@ impl Profile {
             album: lands("birds"),
             cards: cards.take(MINE).collect(),
             solved,
+            schemes: schemes
+                .filter_map(Scheme::read)
+                .take(scheme::mine::MINE)
+                .collect(),
         }
     }
 }
