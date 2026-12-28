@@ -412,8 +412,8 @@ impl GameWorld {
         };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
-        let working = working.or(paw);
         working
+            .or(paw)
             .or_else(ripe)
             .or_else(grave)
             .or_else(fountain)

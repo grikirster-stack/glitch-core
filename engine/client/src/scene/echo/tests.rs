@@ -1,6 +1,6 @@
 //! Озеро с лапой глазами игрока: плашка, тап по поющей голове, песенка на пианино и цвет слов.
 use super::*;
-use crate::{scene::Trip, screen::Device, worlds, Action};
+use crate::{scene::Trip, screen::Device, worlds, Action, Button};
 use mur_glitch_core::{
     echo::song::Shape,
     inventory::Stack,
@@ -53,11 +53,23 @@ fn press(trip: &mut Trip) {
 /// Коснуться пальцем точки мира.
 fn touch(trip: &mut Trip, at: Vec2) {
     let (left, top) = trip.scene().corner();
-    let (x, y) = (at.x() as i32 - left, at.y() as i32 - top);
+    touch_screen(trip, at.x() as i32 - left, at.y() as i32 - top);
+}
+
+fn touch_screen(trip: &mut Trip, x: i32, y: i32) {
     for is_down in [true, false] {
         trip.app.pointer(0, x, y, is_down);
         trip.live(0.1);
     }
+}
+
+fn touch_plate(trip: &mut Trip) {
+    let scene = trip.scene();
+    let ([x, y, w, h], _) = scene.plate().unwrap();
+    assert!(h >= 36);
+    assert!(scene.on_plate((x + 1, y + h - 2)));
+    assert!(!scene.on_plate((x + 1, y + h)));
+    touch_screen(trip, x + w / 2, y + h - 2);
 }
 
 fn plate(trip: &mut Trip) -> (String, bool) {
@@ -67,16 +79,25 @@ fn plate(trip: &mut Trip) -> (String, bool) {
 
 #[test]
 fn the_plate_leads_from_a_petal_to_a_name() {
-    for home in [Device::Keys, Device::Touch] {
+    for home in [Device::Keys, Device::Touch, Device::Gamepad] {
         let mut trip = by_the_lake(&format!("paw-plate-{home:?}"), home);
+        let act = |trip: &mut Trip| match home {
+            Device::Keys => press(trip),
+            Device::Touch => touch_plate(trip),
+            Device::Gamepad => {
+                let (_, shown) = trip.scene().plate().unwrap();
+                assert!(shown[0].starts_with("X - "));
+                trip.push(Button::X);
+            }
+        };
         assert_eq!(plate(&mut trip), ("Лапа ждёт лепесток света".into(), false));
         hold(&mut trip, 2);
         let words = "E - показать лепесток. Он останется у тебя";
         assert_eq!(plate(&mut trip), (words.into(), true));
-        press(&mut trip);
+        act(&mut trip);
         let words = "E - спеть «На-на-на». Шаг назад — два слога";
         assert_eq!(plate(&mut trip), (words.into(), true));
-        press(&mut trip);
+        act(&mut trip);
         assert!(trip.said("«На-на-на!» Смотри, за озером выросла роща"));
         assert_eq!(plate(&mut trip).0, "E - позвать рощу «На-на-на»");
 
@@ -109,6 +130,42 @@ fn a_finger_picks_a_singing_head() {
     assert!(words.starts_with("[E] Озеро «Лу-лу-лу»"), "{words}");
     touch(&mut trip, palm);
     assert!(trip.said("Озеро «Лу-лу-лу»! Голосов теперь 2 из 7."));
+}
+
+#[test]
+fn a_finger_picks_a_petal_a_voice_and_a_shape_then_sings_from_the_plate() {
+    let mut trip = by_the_lake("paw-touch-song", Device::Touch);
+    let world = &mut trip.scene().world;
+    let song = &mut world.echo.song;
+    (song.color, song.beats) = (2, 2);
+    song.remember(Shape::Lake);
+    song.remember(Shape::Cottage);
+    let petal = Stack::new(petal(1), 1);
+    world.bag.slots[1] = petal;
+    world.bag.selected = 0;
+    trip.live(0.1);
+
+    // Только пальцем: из быстрого ряда, без E с клавиатуры и без телепортации прицела.
+    let scene = trip.scene();
+    let y = scene.shape.size.1 - 12;
+    let x = (0..scene.shape.size.0)
+        .find(|&x| scene.slot_at((x, y)) == Some(1))
+        .unwrap();
+    touch_screen(&mut trip, x + 8, y);
+    assert_eq!(trip.scene().world.bag.selected, 1);
+    touch_plate(&mut trip);
+    assert_eq!(plate(&mut trip).0, "Спеть «Лу-на-лу» · Озеро");
+    let paw = paw(&mut trip);
+    touch(&mut trip, paw.offset(16., -85.));
+    assert_eq!(plate(&mut trip).0, "Спеть «Лу-лу-лу» · Озеро");
+    touch(&mut trip, paw.offset(-51., -42.));
+    assert_eq!(plate(&mut trip).0, "Спеть «Лу-лу-лу» · Домик");
+    assert_eq!(trip.scene().world.echo.song.shape_of(1), None);
+    touch_plate(&mut trip);
+    let world = &trip.scene().world;
+    assert_eq!(world.echo.song.shape_of(1), Some(Shape::Cottage));
+    assert_eq!(world.echo.song.tune(1), vec![1, 1, 1]);
+    assert_eq!(world.bag.slots[1], petal);
 }
 
 #[test]

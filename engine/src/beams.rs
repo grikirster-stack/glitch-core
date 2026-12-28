@@ -394,11 +394,10 @@ impl Beams {
             at[placed.cell] = i as u32 + 1;
         }
         let next = self.settle(tiles, solid, &at);
-        if next.same(&self.picture) {
-            // Кто светит в постройку, могло смениться и без новой картины.
-            self.picture.walls = next.walls;
-        } else {
-            self.picture = next;
+        let changed = !next.same(&self.picture);
+        // Номера источников у стен и дверей могут смениться даже при прежнем рисунке лучей.
+        self.picture = next;
+        if changed {
             self.changed += 1;
             self.collect_light();
             self.deliver(tiles, solid, &at);
@@ -603,4 +602,32 @@ fn index([x, y]: Cell) -> usize {
 
 fn cell(index: usize) -> Cell {
     [(index % WIDTH) as i32, (index / WIDTH) as i32]
+}
+
+#[test]
+fn the_same_beam_credits_the_door_to_its_renumbered_source() {
+    let mut beams = Beams::default();
+    let other = index([4, 4]);
+    let source = index([8, 8]);
+    let door = index([11, 8]);
+    let mut tiles = vec![0; WIDTH * HEIGHT];
+    tiles[door] = DOOR_OPEN;
+    let solid = [false; 256];
+    beams.place(other, 0, Device::gate(false));
+    beams.place(
+        source,
+        0,
+        Device::Ember {
+            color: RED,
+            on: true,
+        },
+    );
+    beams.rebuild(&tiles, &solid);
+    let picture = beams.changed();
+    assert_eq!(beams.openers(), &[(door, 1)]);
+
+    beams.remove(other);
+    beams.rebuild(&tiles, &solid);
+    assert_eq!(beams.changed(), picture);
+    assert_eq!(beams.openers(), &[(door, 0)]);
 }

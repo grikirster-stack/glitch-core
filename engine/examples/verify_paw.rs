@@ -187,7 +187,10 @@ impl Chapter for Paw {
             }
         };
         let echo = &world.echo;
-        expect("песни", song, whole(world, song));
+        // Вопрос о самой песне, не о файле мира: цветение учитываем и тогда, когда оно уже записано в мире.
+        let sung = world.echo.song.save(world.singer.last_dream(), false);
+        let empty = || Variant::Dictionary(Default::default());
+        expect("песни", song, sung.unwrap_or_else(empty));
         if echo.song.awake {
             let shore = echo.shore;
             let [rust_bank, rust_palm] =
@@ -228,23 +231,6 @@ impl Chapter for Paw {
         self.pictures = Some(pictures);
         Vec::new()
     }
-}
-
-/// Запись о песнях, как её пишет игра. Пустую файл мира не хранит, и ядро её опускает.
-fn whole(world: &GameWorld, godot: &Variant) -> Variant {
-    let file = world.save();
-    let song = file.get("game").and_then(|game| game.get("star_echo"));
-    let song = song.cloned().unwrap_or_else(|| {
-        let mut empty = Variant::Dictionary(Default::default());
-        if godot.get("awake").is_some() {
-            empty.set("fallen", false);
-            empty.set("awake", world.echo.song.awake);
-            empty.set("color", 0);
-            empty.set("beats", 0);
-        }
-        empty
-    });
-    song
 }
 
 fn main() {

@@ -153,14 +153,7 @@ impl Scene {
         let big = if self.phone { 2 } else { 1 };
         let Area(x, y, wide, tall) = area;
         let is_hot = self.is_hot() && area.holds(self.pointer);
-        if page == self.scheme_page {
-            canvas.rect(x, y, wide, tall, title::shade(true, true));
-            canvas.rect(x, y, 2 * big, tall, title::MINT);
-        } else if is_hot {
-            canvas.rect(x, y, wide, tall, title::shade(true, false));
-        } else if self.phone {
-            canvas.rect(x, y, wide, tall, CELL);
-        }
+        self.draw_list_row(canvas, area, page == self.scheme_page, is_hot);
         let title = self.scheme_title(page);
         let ink = if title.ends_with('★') {
             STAR

@@ -1,5 +1,7 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
 mod chooser;
+mod favorites;
+pub(crate) use favorites::Order;
 pub(crate) mod history;
 pub(crate) mod marks;
 mod preview;
@@ -21,8 +23,8 @@ use std::path::PathBuf;
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
 pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
-/// Кнопка «Ярмарка с соседями»: правило нового мира выбирают до первого шага.
-const FAIR: (i32, i32, i32, i32) = (418, 297, 98, 44);
+/// У нового мира включаем ярмарку, у записанного ставим звёздочку.
+const CHOICE: (i32, i32, i32, i32) = (418, 297, 98, 44);
 
 pub(super) fn key_area(x: i32, y: i32) -> crate::title::Rect {
     (x - 22, y - 22, 44, 44)
@@ -32,8 +34,8 @@ pub(super) fn on_key(x: i32, y: i32, bx: i32, by: i32) -> bool {
     Pointer(Some((x, y))).over(key_area(bx, by))
 }
 
-pub(crate) fn on_fair(x: i32, y: i32) -> bool {
-    let (left, top, wide, tall) = FAIR;
+pub(crate) fn on_choice(x: i32, y: i32) -> bool {
+    let (left, top, wide, tall) = CHOICE;
     (left..left + wide).contains(&x) && (top..top + tall).contains(&y)
 }
 
@@ -76,8 +78,10 @@ pub(crate) enum Page {
 
 /// Мир игрока.
 pub(crate) struct Own {
-    /// Место в списке.
+    /// Номер файла по времени записи и его место среди страниц атласа.
     pub number: usize,
+    pub place: usize,
+    marked: bool,
     name: String,
     day: i64,
     copies: usize,
@@ -93,9 +97,12 @@ impl Page {
     }
 
     /// Мир игрока под номером `number` в списке.
-    pub fn own(files: &[PathBuf], number: usize, player: Player) -> Self {
+    pub fn own(files: &[PathBuf], order: &Order, number: usize, player: Player) -> Self {
+        let (place, marked) = order.find(number);
         Self::Own(match worlds::open(&files[number], player) {
             Ok(world) => Own {
+                place,
+                marked,
                 number,
                 name: match world.title.as_str() {
                     "" => look(world.land.biome).0.to_owned(),
@@ -107,6 +114,8 @@ impl Page {
                 map: Ok(sketch(&world)),
             },
             Err(why) => Own {
+                place,
+                marked,
                 number,
                 name: worlds::name(&files[number]),
                 day: 0,
@@ -131,7 +140,7 @@ impl Page {
         };
         match self {
             Self::New(..) => place,
-            Self::Own(own) => format!("own={} day={} {place}", own.number, own.day),
+            Self::Own(own) => format!("own={} day={} {place}", own.place, own.day),
         }
     }
 }

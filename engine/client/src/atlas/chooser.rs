@@ -1,6 +1,6 @@
 //! Выбор мира из главного меню. Карта и места нажатий общие с атласом.
 
-use super::{marks, name, workshop, Canvas, Page, FAIR, PLAY, TOP};
+use super::{marks, name, workshop, Canvas, Page, CHOICE, PLAY, TOP};
 use crate::{
     text,
     title::{centered, panel, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
@@ -61,7 +61,12 @@ pub(crate) fn draw(
 
     if let Some(why) = refusal {
         panel(c, (19, 151, 602, 58), BORDER, INK);
-        centered(c, 320, 163, 2, "Файл не открылся", GOLD);
+        let title = if why == super::favorites::ERROR {
+            "Ошибка записи"
+        } else {
+            "Файл не открылся"
+        };
+        centered(c, 320, 163, 2, title, GOLD);
         centered(c, 320, 189, 1, reason(why), TEXT);
     }
     if phone {
@@ -90,13 +95,13 @@ pub(crate) fn draw(
 
 /// «Ярмарка с соседями: да» рядом с «Играть» (`_fair_button` из scripts/ui/main_menu.gd).
 pub(crate) fn draw_fair(c: &mut Canvas<'_>, is_on: bool, gamepad: bool, pointer: super::Pointer) {
-    let (x, y, wide, _) = FAIR;
+    let (x, y, wide, _) = CHOICE;
     let (ink, choice) = if is_on {
         (TEXT, "с соседями: да")
     } else {
         (LIGHT, "с соседями: нет")
     };
-    crate::title::toggle(c, FAIR, is_on, pointer.over(FAIR));
+    crate::title::toggle(c, CHOICE, is_on, pointer.over(CHOICE));
     let middle = x + wide / 2;
     centered(c, middle, y + 10, 1, "Ярмарка", GOLD);
     centered(c, middle, y + 24, 1, choice, ink);
@@ -138,7 +143,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer
         Page::Own(own) => {
             c.label(102, 15, 2, "Загрузить", MINT);
             let source = if own.godot { " · Godot" } else { "" };
-            let place = format!("Мир {} из {count}{source}", own.number + 1);
+            let place = format!("Мир {} из {count}{source}", own.place + 1);
             c.label(marks::LEFT, 15, 1, &place, LIGHT);
             if own.map.is_ok() {
                 let day = format!("День {}", own.day);
