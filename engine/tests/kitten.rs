@@ -146,8 +146,14 @@ fn a_cat_takes_a_kitten_home_and_gets_a_thank_you() {
         .distance_to(world.hero.position);
     assert!(gap < 20.0, "{gap}");
 
-    let said = stand(&mut world, 0, door);
-    assert!(heard(&said, "дома! Котят спасено: 1."), "{said:?}");
+    world.hero.teleport(door);
+    let glad = (0..60).find(|_| {
+        world.play_turn(&[]);
+        world.hero.feats.cheered
+    });
+    let said = &world.said;
+    assert!(heard(said, "дома! Котят спасено: 1."), "{glad:?}, {said:?}");
+    wait(&mut world, 0.5);
     assert!(matches!(kitten(&world).trouble, Trouble::Home(_)));
     let speech = world.villagers[owner].body.speech.as_ref();
     let thanks = speech.map(|speech| speech.text.to_lowercase());
