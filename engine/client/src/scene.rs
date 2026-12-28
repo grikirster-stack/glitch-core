@@ -22,6 +22,7 @@ mod flight;
 mod fly;
 mod folk;
 mod friends;
+mod ghost;
 mod giant;
 mod hud;
 mod indoors;
@@ -67,7 +68,7 @@ use crate::{
 pub(crate) use bag::Wish;
 use bag::{
     Board, ChatPanel, ClockworkPanel, Heard, Journal, Lookout, NeuronPanel, Pause, Sample,
-    ScreenPanel, Shelf, Surprise, Window,
+    SchemeBook, ScreenPanel, Shelf, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -214,6 +215,9 @@ pub(crate) struct Scene {
     journal: Option<Journal>,
     /// На какой полке журнал закрыли.
     shelf: Shelf,
+    /// Тетрадь схем и страница, на которой её закрыли.
+    schemes: Option<SchemeBook>,
+    scheme_page: usize,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -413,6 +417,8 @@ impl Scene {
             lookout: None,
             journal: None,
             shelf: Shelf::default(),
+            schemes: None,
+            scheme_page: 0,
             paper: None,
             pause: None,
             surprise: Surprise::default(),
@@ -660,6 +666,7 @@ impl Scene {
             Action::Bag | Action::Close => self.step_back(),
             Action::Jump if self.lookout.is_some() => self.fly_there(),
             Action::Journal => self.toggle_journal(),
+            Action::Schemes => self.toggle_schemes(),
             Action::Skills => self.open_skills(),
             Action::Gift => self.open_gift(),
             Action::RollCall if !self.has_window() => self.call_friends(),
@@ -724,6 +731,10 @@ impl Scene {
     }
 
     fn use_at(&mut self, at: Vec2) -> bool {
+        // Клетка призрака ждёт своего блока, что бы под ней ни стояло.
+        if self.world.is_ghost_pressed(at) {
+            return false;
+        }
         match self.world.tap(at, true) {
             Some(Tap::Use) => self.tapped = (at, TAP),
             Some(Tap::Far) => self.say("Подойди ближе"),

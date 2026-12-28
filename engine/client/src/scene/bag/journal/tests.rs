@@ -354,7 +354,7 @@ fn it_opens_on_the_last_page_and_any_way_closes_it() {
     let locked = scene.shelves().row(0);
     click(&mut scene, locked);
     assert_eq!(journal(&scene).row, Some(2));
-    let letters = scene.shelves().tab(Shelf::Letters);
+    let letters = place(&scene, Spot::Shelf(Shelf::Letters)).unwrap();
     click(&mut scene, letters);
     assert_eq!(journal(&scene).row, Some(3));
 
@@ -385,13 +385,19 @@ fn it_opens_on_the_last_page_and_any_way_closes_it() {
     let button = scene.shelves().close;
     click(&mut scene, button);
     assert!(!scene.has_window());
+
+    // Клавиши N на телефоне нет: тетрадь схем открывают отсюда.
+    scene.choose(Action::Journal);
+    let schemes = place(&scene, Spot::Schemes).unwrap();
+    click(&mut scene, schemes);
+    assert!(scene.journal.is_none() && scene.schemes.is_some());
 }
 
 #[test]
 fn a_long_page_is_turned_with_the_button_the_wheel_and_the_finger() {
     let mut scene = reader(&[], 40, Device::Touch);
     scene.choose(Action::Journal);
-    let notes = scene.shelves().tab(Shelf::Notes);
+    let notes = place(&scene, Spot::Shelf(Shelf::Notes)).unwrap();
     click(&mut scene, notes);
     let (page, lines, shown) = scene.journal_page(journal(&scene));
     let last = lines.len() - shown;

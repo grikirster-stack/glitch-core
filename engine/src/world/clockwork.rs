@@ -287,6 +287,14 @@ impl Console {
         }
     }
 
+    /// Готовая лента из схемы. Ленту игрока она не сотрёт (`set_starter`).
+    pub(super) fn set_starter(&mut self, number: i64) {
+        if let Some(tape) = Tape::starter(number).filter(|_| self.tape.is_empty()) {
+            self.tape = tape;
+            self.halt();
+        }
+    }
+
     /// Программа остановлена, котик остаётся, где стоит (`stop`, `_edited`).
     fn halt(&mut self) {
         self.phase = Phase::Idle;

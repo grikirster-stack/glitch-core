@@ -41,6 +41,7 @@ impl Scene {
             (Command::TakeGift(perk), Outcome::Gift(Ok(gone))) => self.tell_gift(perk, gone),
             (Command::Trade(deal), Outcome::Trade(answer)) => self.tell_trade(deal, answer),
             (Command::Wish, Outcome::Is(true)) => self.tell_wish(),
+            (command, Outcome::Told(lines)) => self.tell_schemes(&command, lines),
             (Command::Fly(_), Outcome::Is(true)) => self.flight_changed(),
             _ => {}
         }

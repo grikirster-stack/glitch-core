@@ -127,6 +127,10 @@ pub enum Omen {
         cell: Cell,
         kind: Kind,
     },
+    /// Блок встал в свою клетку призрака схемы.
+    Fitted {
+        cell: Cell,
+    },
     /// Гудит сирена.
     Blare {
         at: Vec2,

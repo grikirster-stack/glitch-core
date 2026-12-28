@@ -25,7 +25,7 @@ use alloc::{string::String, vec::Vec};
 pub struct Tile(pub u8);
 
 /// Предмет. Номер из IDs.I лежит в рюкзаках, сундуках и сохранении.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Item(pub u16);
 
 impl State for Item {
@@ -590,6 +590,11 @@ impl Tile {
 
     pub fn is_liquid(self) -> bool {
         matches!(self, Self::WATER | Self::LAVA)
+    }
+
+    /// Дверь на луче, закрытая или открытая.
+    pub fn is_beam_door(self) -> bool {
+        matches!(self, Self::LIGHT_DOOR | Self::LIGHT_DOOR_OPEN)
     }
 }
 

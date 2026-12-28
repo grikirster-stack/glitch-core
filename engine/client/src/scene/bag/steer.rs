@@ -105,6 +105,9 @@ impl Scene {
         if self.journal.is_some() {
             return self.steer_journal(way);
         }
+        if self.schemes.is_some() {
+            return self.steer_schemes(way);
+        }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
         let now = spots.iter().find(|&&(spot, _)| Some(spot) == now).copied();
@@ -183,10 +186,13 @@ impl Scene {
         steered && matches!(self.spot(), Some(Spot::Cell(_))) || self.is_on_tape()
     }
 
-    /// Соседний раздел рецептов или полка журнала, по кругу.
+    /// Соседний раздел рецептов или полка журнала, по кругу, и соседняя страница тетради.
     pub fn turn_section(&mut self, step: i32) {
         if self.journal.is_some() {
             return self.turn_shelf(step);
+        }
+        if self.schemes.is_some() {
+            return self.turn_scheme(step);
         }
         let spots = self.spots();
         let sections = spots.iter().filter_map(|&(spot, area)| match spot {
