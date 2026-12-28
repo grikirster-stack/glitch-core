@@ -506,7 +506,7 @@ impl App {
     /// Открыть «Играть вместе». С `end` — рассказать, чем кончилась прошлая игра.
     pub(super) fn open_lobby(&mut self, end: Option<End>) {
         let recent = self.profile.recent_ips.first().cloned();
-        let mut lobby = Lobby::open(end, recent);
+        let mut lobby = Lobby::open(end, recent, &self.worlds);
         lobby.knows_rules = self.profile.knows_rules;
         if let Some(menu) = &mut self.menu {
             (menu.lobby, menu.warning) = (Some(lobby), None);
