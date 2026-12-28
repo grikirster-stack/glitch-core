@@ -1329,15 +1329,15 @@ func _unveil() -> void:
 		_blast._reveal_part()
 
 
-## Все ниндзя. Расколдованный из своей группы уже вышел, а в мире ещё есть.
-func _ninjas() -> Array:
-	return get_nodes_in_group("cat_mob").filter(func(mob: Node2D) -> bool: return mob.kind == mob.Kind.NINJA)
+## Мобы одного рода. Расколдованный ниндзя из своей группы уже вышел, а в мире ещё есть.
+func _mobs(kind: String) -> Array:
+	return get_nodes_in_group("cat_mob").filter(func(mob: Node2D) -> bool: return mob.kind == mob.Kind[kind])
 
 
 ## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько
 ## их, а у ниндзя в конце ещё младшие биты его случая.
 func _all_ninjas() -> PackedFloat64Array:
-	var squad := _ninjas()
+	var squad := _mobs("NINJA")
 	var out := PackedFloat64Array([squad.size()])
 	for n: Node2D in squad:
 		var freed: bool = n.state == 2
