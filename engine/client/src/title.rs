@@ -251,6 +251,38 @@ pub(crate) fn control(c: &mut Canvas<'_>, rect: Rect, hot: bool) {
     panel(c, rect, if hot { MINT } else { BORDER }, shade(hot, false));
 }
 
+/// Выбранная вкладка или инструмент остаётся заметной и при наведении на соседнюю.
+/// Вторая полоса снизу отличает выбор от наведения даже без цвета.
+pub(crate) fn toggle(c: &mut Canvas<'_>, rect: Rect, selected: bool, hot: bool) {
+    if selected {
+        let (x, y, w, h) = rect;
+        panel(c, rect, if hot { TEXT } else { MINT }, shade(true, true));
+        c.rect(x + 2, y + h - 2, w - 4, 1, MINT);
+    } else {
+        control(c, rect, hot);
+    }
+}
+
+#[test]
+fn the_hovered_tab_is_distinct_from_the_selected_one() {
+    fn sample(selected: bool, hot: bool) -> [u32; 100] {
+        let mut pixels = [0; 100];
+        let mut canvas = Canvas::new(&mut pixels, (10, 10));
+        toggle(&mut canvas, (0, 0, 10, 10), selected, hot);
+        pixels
+    }
+    let idle = sample(false, false);
+    let hover = sample(false, true);
+    let chosen = sample(true, false);
+    let pointing = sample(true, true);
+    assert_ne!(idle[55], hover[55]);
+    assert_ne!(hover[55], chosen[55]);
+    assert_eq!(hover[85], hover[55]);
+    assert_eq!(chosen[85], 0xff000000 | MINT);
+    assert_eq!(pointing[85], chosen[85]);
+    assert_ne!(pointing[5], chosen[5]);
+}
+
 /// Кнопка. Надпись тоже крупная, если влезает.
 pub(crate) fn wide_button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
     panel(c, rect, if chosen { MINT } else { BORDER }, fill);

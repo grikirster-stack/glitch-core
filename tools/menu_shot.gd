@@ -5,7 +5,8 @@ extends SceneTree
 ## --hero — открыть экран героя (вид, лавка); --ui=2 — «Размер надписей» 200 % (телефон);
 ## --try=часть — примерить следующий вариант части (платный: под строками «Купить»).
 ## --screen=имя — открыть экран меню (settings, together, …).
-## --update=1.2.3 — будто вышла такая версия: кнопка обновления видна; --touch — телефон.
+## --update=1.2.3 — будто вышла такая версия: кнопка обновления видна; --touch — телефон;
+## с ней --screen=update — экран «Новая версия» с шагами, --system=Android — какие показать (Windows).
 ## --atelier=маска — экран ателье с вышитым сердечком и нитками света по маске (Atelier.light_bit):
 ## 0 — ниток нет, 65 — красная и белая. Профиль у прогона свой (TestEnv), профиль игрока цел.
 ## --outfits=2 (с --atelier) — наряды про запас (#1335): открыто два, в первом сердечко, на котике
@@ -29,6 +30,7 @@ var _ui: float = 0.0
 var _try: int = -1
 var _screen: String = ""
 var _update: String = ""
+var _system: String = "Windows"
 var _atelier: int = -1
 ## Нарядов про запас открыто (--outfits=N, с --atelier): носится последний, в нём звезда.
 var _outfits: int = 1
@@ -62,6 +64,8 @@ func _initialize() -> void:
 			_screen = a.substr(9)
 		elif a.begins_with("--update="):
 			_update = a.substr(9)
+		elif a.begins_with("--system="):
+			_system = a.substr(9)
 		elif a.begins_with("--atelier="):
 			_atelier = int(a.substr(10))
 		elif a.begins_with("--stamps="):
@@ -118,9 +122,11 @@ func _process(_delta: float) -> bool:
 		_menu.call("_fit_menu")
 	if _frames == 8 and _update != "":
 		_menu.call("_apply_update", {"tag": _update,
-				"html_url": "https://github.com/grikirster-stack/glitch-core/releases/tag/v%s" % _update, "apk_url": ""})
+				"html_url": "https://github.com/grikirster-stack/glitch-core/releases/tag/v%s" % _update, "files": {}})
 	if _frames == 12 and _screen == "load":
 		_menu.call("show_load", "single")   # список сохранений читается при открытии
+	elif _frames == 12 and _screen == "update":
+		_menu.call("show_update_steps", _system)   # собирается по нажатию кнопки, ссылка не открывается
 	elif _frames == 12 and _screen != "" and _menu.has_method("show_screen"):
 		_menu.call("show_screen", _screen)
 		if _screen == "worlds":

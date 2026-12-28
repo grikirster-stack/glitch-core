@@ -1,17 +1,12 @@
 //! Сколько занимают шаг мира и рисунок кадра. Цифры показывает нажатие на часы: по ним на телефоне
 //! видно, хватает ли рисования без видеокарты (docs/adr/0037-rust-engine.md).
-use crate::{
-    render::{blend, Canvas},
-    text,
-};
+use crate::{render::Canvas, text, title};
 use std::{collections::VecDeque, time::Duration};
 
 /// Столько последних кадров в счёте: около четырёх секунд.
 const FRAMES: usize = 240;
 /// Раз в столько кадров цифры меняются. Чаще их не прочесть.
 const RENEW: usize = 30;
-const PLATE: u32 = 0x221a20;
-const LINE: u32 = 0xefe8d8;
 
 /// Один кадр: сколько прошло с прошлого, шаг мира и рисунок, миллисекунды.
 #[derive(Clone, Copy, Default)]
@@ -86,12 +81,19 @@ impl Meter {
         const LEFT: i32 = 6;
         const TOP: i32 = 64;
         const ROW: i32 = 11;
-        let wide = self.lines.iter().map(|line| text::width(line, 1)).max();
+        let Some(wide) = self.lines.iter().map(|line| text::width(line, 1)).max() else {
+            return;
+        };
         let tall = ROW * self.lines.len() as i32;
-        canvas.rect(LEFT, TOP, wide.unwrap_or(0) + 7, tall + 3, PLATE);
+        title::panel(
+            canvas,
+            (LEFT, TOP, wide + 7, tall + 3),
+            title::BORDER,
+            title::BACKGROUND,
+        );
         for (i, line) in self.lines.iter().enumerate() {
             let y = TOP + 3 + ROW * i as i32;
-            canvas.label(LEFT + 4, y, 1, line, blend(PLATE, LINE, 230));
+            canvas.label(LEFT + 4, y, 1, line, title::TEXT);
         }
     }
 }

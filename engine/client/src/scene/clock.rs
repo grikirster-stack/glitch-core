@@ -1,8 +1,11 @@
 //! Кнопка времени мастерской (`HUD._on_clock`, `TouchControls`).
 use super::{hud, words, Device, Pace, Scene};
-use crate::{pad::Round, render::Canvas, text};
-
-const MINT: u32 = 0x7fe6d2;
+use crate::{
+    pad::Round,
+    render::Canvas,
+    text,
+    title::{self, MINT},
+};
 
 impl Scene {
     pub(super) fn day_label(&self) -> String {
@@ -73,8 +76,8 @@ impl Scene {
         if self.by_touch() {
             canvas.circle(button, (hud::PLATE, 0.9), (MINT, 0.8));
         } else {
-            canvas.panel(x - r, y - r, r * 2, r * 2, MINT);
-            canvas.panel(x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2, hud::PLATE);
+            let hot = self.device == Device::Keys && self.on_workshop_clock(self.pointer);
+            title::control(canvas, (x - r, y - r, r * 2, r * 2), hot);
         }
         let label = match self.device {
             Device::Keys => self.labels().key("T"),
