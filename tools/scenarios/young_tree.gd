@@ -155,7 +155,7 @@ func _chop_sapling() -> void:
 	tree.born = Game.game_time - grow * 0.3
 	var bag0: Dictionary = _bag()
 	# Что упало, считаем сразу, в том же кадре: лежащую вещь в мире может подобрать и не герой.
-	var said: String = Game.chop_plant(player, tree.index)
+	var said: String = Tr.shown(Game.chop_plant(player, tree.index))
 	var logs: int = _got(IDs.I.LOG, tree, bag0)
 	var seeds: int = _got(IDs.I.SEED_APPLE, tree, bag0)
 	ok("росток рубят — только семечко назад, брёвен нет", not tree.alive and logs == 0 and seeds == 1,

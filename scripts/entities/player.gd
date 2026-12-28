@@ -4566,9 +4566,9 @@ func _grave_interact(i: int) -> void:
 		else:
 			_notify(Tr.pack("На могилке %s уже полно цветов.", [String(rec["nick"])]), Color(1.0, 0.85, 0.75))
 		return
-	var lines: PackedStringArray = Graves.epitaph(rec)
-	_notify("%s. %s" % [lines[0], lines[1]], Color(0.9, 0.88, 1.0))
-	_notify(" ".join(lines.slice(2)), Color(0.8, 0.8, 0.95))
+	var lines: Array = Graves.epitaph_pack(rec)
+	_notify(Tr.join(lines.slice(0, 2), ". "), Color(0.9, 0.88, 1.0))
+	_notify(Tr.join(lines.slice(2), " "), Color(0.8, 0.8, 0.95))
 
 
 ## Столько секунд свежая реплика жителя держится под быстрыми нажатиями E: ребёнок жал шесть
@@ -5433,7 +5433,7 @@ func _gift_say(i: int) -> void:
 func _gift_gone_say(i: int, replaced: bool) -> void:
 	var text: String = Tr.f("Подарок «{name}» уступил место новому: с котиком их не больше трёх.", {"name": Perks.name_of(i)}) \
 			if replaced else Tr.f("Подарок «{name}» ушёл с рассветом: его срок вышел.", {"name": Perks.name_of(i)})
-	_notify(text, Color(0.8, 0.86, 0.95), Perks.icon_of(i))
+	_notify(text, Color(0.8, 0.86, 0.95), Perks.icon_of(i))   # i18n: своему
 
 
 ## Владелец у клиента: подарки своего героя с хоста (два байта пакета OWN). Новый бит —
@@ -7145,7 +7145,7 @@ func _pylon_placed(c: Vector2i) -> void:
 	cw.link(c, to)
 	inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(c).distance_to(Cableway.station(to)) / float(World.TILE))
-	_notify(Tr.pack("Канат натянут сам: %s (трос из рюкзака)", [Graves.cells(tiles)]), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+	_notify(Tr.pack("Канат натянут сам: %s (трос из рюкзака)", [Graves.cells_word(tiles)]), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
 
 
 ## Повесить гондолу на канат опоры у курсора (клетка опоры или её мачта).
@@ -8145,7 +8145,7 @@ func _pail_put(m: FishPail) -> void:
 		m.put(n)
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
-	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))
+	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))   # i18n: своему
 
 
 ## Памятник: свой, пока есть что отлить, — следующая ступень за рыбки из кошелька; готовый и чужой —
@@ -8232,7 +8232,7 @@ func _rent(m: SkiRental) -> void:
 	var account: String = Game.fish_account()
 	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	if not free and not Profile.spend_fish(cost, "", account):
-		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
+		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [   # i18n: своему
 				SkiRental.fish(cost), Game.wallet()]), Color(1.0, 0.75, 0.55))
 		return
 	if not free:
@@ -8255,7 +8255,7 @@ func _rent(m: SkiRental) -> void:
 	var deal: String = Tr.word("бесплатно, прокат твой") if cost == 0 else Tr.pack("за %s", [SkiRental.fish(cost, true)])
 	if Game.creative and cost > 0:
 		deal = Tr.word("бесплатно: это мастерская")
-	_notify(Tr.pack("Прокат: %s на %d мин %s — катись с горки!", [Tr.word(DB.item_name(id), true), m.minutes(), deal]),
+	_notify(Tr.pack("Прокат: %s на %d мин %s — катись с горки!", [Tr.word(DB.item_name(id), true), m.minutes(), deal]),   # i18n: своему
 			Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[id]))
 
 
@@ -9546,7 +9546,7 @@ var quiet_finds: bool = false
 func _say_find(id: int) -> void:
 	if quiet_finds or id == IDs.I.BLACK_BOX:
 		return
-	var line: String = ItemNotes.first_line(id)
+	var line: String = ItemNotes.first_line_pack(id)
 	if line != "":
 		_notify(line, Color(0.85, 0.92, 1.0), id)
 
@@ -9662,7 +9662,7 @@ func _read_terminal(t: Vector2i) -> void:
 ## Уведомление терминала: место, что он рассказал (said — Tech.Page), чертёж (если выдан) и подарок.
 ## Кольцо не рисуем: цвет кольца сеть не несёт, а импульс Q занимает свой FX.
 func _announce_terminal(chapter: int, said: int, blueprint_id: int, gift: Array) -> void:
-	var place: String = Lore.terminal_place(chapter)
+	var place: String = Lore.place_note(chapter)
 	var where: String = Tr.pack("Терминал «%s»", [place]) if place != "" else Tr.word("Терминал")
 	if blueprint_id >= 0:
 		var label: String = Game.blueprint_label(Game.blueprint_name(blueprint_id))
@@ -11521,26 +11521,26 @@ const SOWN_NATIVE: Dictionary = {
 
 ## Что сказать посадившему семечко вида kind. Край растит своё — сказать, что вырастет: карточка семечка
 ## обещает яблоню. Дерево взяло его ДНК — какие у неё цвета; ДНК нет (нашивка не вышита) — один раз
-## за игру, где её взять.
+## за игру, где её взять. Сажает и герой друга, а говорит хост — поэтому Tr.pack.
 func _seed_note(kind: String) -> String:
 	var grows: String = World.native_kind(kind)
 	if grows != kind:
-		var local: String = Tr.s(String(SOWN_NATIVE[grows]))
-		return local if dna == Dna.NONE else Tr.f("{planted} Росток взял твою ДНК — {colors}.",
-				{"planted": local, "colors": Dna.words(dna)})
+		var local: String = Tr.word(String(SOWN_NATIVE[grows]))
+		return local if dna == Dna.NONE else Tr.pack("{planted} Росток взял твою ДНК — {colors}.",
+				{"planted": local, "colors": Dna.words_pack(dna)})
 	var sown: Dictionary = Plant.info(kind)
 	if sown.has("planted"):
 		return String(sown["planted"])
 	if not Plant.takes_dna(kind):
-		return Tr.s("Посажено! Росток вырастет в дерево.")
+		return Tr.word("Посажено! Росток вырастет в дерево.")
 	if dna != Dna.NONE:
-		return Tr.f("Посажено! Росток взял твою ДНК — {colors}: вырастет по твоей нашивке.", {"colors": Dna.words(dna)})
+		return Tr.pack("Посажено! Росток взял твою ДНК — {colors}: вырастет по твоей нашивке.", {"colors": Dna.words_pack(dna)})
 	# Про ателье — один раз за игру. В сетевой игре, где рисунки выключены, нашивка не поможет:
 	# хост её не получает.
 	if _dna_tip_said or (Net.is_online() and not Net.patterns_on()):
-		return Tr.s("Посажено! Росток вырастет в дерево.")
+		return Tr.word("Посажено! Росток вырастет в дерево.")
 	_dna_tip_said = true
-	return Tr.s("Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.")
+	return Tr.word("Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.")
 
 
 ## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять). light — нитки
@@ -11596,7 +11596,7 @@ func _thread_press() -> void:
 	var kind: int = LightThreads.kind_of(item)
 	if kind == 0:
 		return
-	var why: String = LightThreads.denial(kind, threads, inv.count_of(item), Game.creative)
+	var why: String = LightThreads.denial_pack(kind, threads, inv.count_of(item), Game.creative)
 	if why != "":
 		_thread_ask = 0
 		_notify(why, Color(1.0, 0.75, 0.55), item)
@@ -11604,7 +11604,7 @@ func _thread_press() -> void:
 	if _thread_ask != kind or Game.game_time > _thread_ask_until:
 		_thread_ask = kind
 		_thread_ask_until = Game.game_time + Balance.LIGHT_THREAD_CONFIRM
-		_notify(LightThreads.ask_text(kind), Color(1.0, 0.9, 0.6), item)
+		_notify(LightThreads.ask_pack(kind), Color(1.0, 0.9, 0.6), item)
 		return
 	_thread_ask = 0
 	if not inv.remove_id(item, LightThreads.price(kind)):
@@ -12219,7 +12219,7 @@ var net_stats: Dictionary = {"deaths": 0}
 func _net_terminal_read(chapter: int, said: int, blueprint_id: int) -> void:
 	if not Net.is_host():
 		return
-	var place: String = Lore.terminal_place(chapter)
+	var place: String = Lore.place_note(chapter)
 	var what: String = Tr.pack("терминал «%s»", [place]) if place != "" else Tr.word("терминал")
 	NetCoop.tell_others(self, Tr.pack("%s: %s прочитан — %s.", [nick, what, _terminal_got(said, blueprint_id)]),
 			Color(0.4, 0.95, 0.6))

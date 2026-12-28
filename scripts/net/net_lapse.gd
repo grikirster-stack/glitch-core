@@ -504,14 +504,14 @@ static func tell_skipped(mine, other) -> void:
 ## которое её пропускает.
 static func skipped_text(uid: int, kind: String, other: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
-	var what: String = Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")
+	var what: String = Tr.word(DB.item_name(item) if item != IDs.I.NONE else "Постройка")   # i18n: таблица
 	var into: int = MachineBase.machine_item_id(other)
-	var where: String = Tr.lower(Tr.s(DB.item_name(into))) if into != IDs.I.NONE else Tr.s("постройка")
+	var where: String = Tr.word(DB.item_name(into), true) if into != IDs.I.NONE else Tr.word("постройка")
 	var who: String = nick_of(uid)
 	if who != "":
-		return Tr.f("{what} котика {who} работает только с его постройками, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
+		return Tr.pack("{what} котика {who} работает только с его постройками, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
 				{"what": what, "who": who, "where": where})
-	return Tr.f("{what} работает только с постройками своего хозяина, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
+	return Tr.pack("{what} работает только с постройками своего хозяина, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
 			{"what": what, "where": where})
 
 
@@ -530,30 +530,30 @@ static func tell_waiting(hero, uid: int) -> void:
 static func waiting_text(uid: int) -> String:
 	var who: String = nick_of(uid)
 	if who != "":
-		return Tr.s("Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он.") % who
-	return Tr.s("Эта вещь ждёт хозяина: взять её может только он.")
+		return Tr.pack("Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он.", [who])
+	return Tr.word("Эта вещь ждёт хозяина: взять её может только он.")
 
 
 ## То же, когда сундук под замком со значками: угадаешь — постройка возьмёт.
 static func sign_refused(kind: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
-	return Tr.f("{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт.",
-			{"what": Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")})
+	return Tr.pack("{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт.",
+			{"what": Tr.word(DB.item_name(item) if item != IDs.I.NONE else "Постройка")})   # i18n: таблица
 
 
 ## Что сказать хозяину постройки вида kind о запертом сундуке хозяина uid, из которого она не берёт.
 ## Хозяин в мире — сундук всё равно чужой (Ф1): о том, что его нет, ни слова.
 static func refused_text(uid: int, kind: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
-	var what: String = Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")
+	var what: String = Tr.word(DB.item_name(item) if item != IDs.I.NONE else "Постройка")   # i18n: таблица
 	var who: String = nick_of(uid)
 	if online(uid):
 		if who != "":
-			return Tr.f("{what}: сундук котика {who} чужой — из него не берёт.", {"what": what, "who": who})
-		return Tr.f("{what}: сундук рядом чужой — из него не берёт.", {"what": what})
+			return Tr.pack("{what}: сундук котика {who} чужой — из него не берёт.", {"what": what, "who": who})
+		return Tr.pack("{what}: сундук рядом чужой — из него не берёт.", {"what": what})
 	if who != "":
-		return Tr.f("{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт.", {"what": what, "who": who})
-	return Tr.f("{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт.", {"what": what})
+		return Tr.pack("{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт.", {"what": what, "who": who})
+	return Tr.pack("{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт.", {"what": what})
 
 
 ## Ник хозяина uid: из записи его героя, а если он сейчас в мире — с самого героя ("" — не знаем).

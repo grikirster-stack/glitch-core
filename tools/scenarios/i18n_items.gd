@@ -180,7 +180,7 @@ func _phrases() -> void:
 	var ripe: String = Away._listed({IDs.I.APPLE: 20, IDs.I.CHERRY: 7})
 	var ore: String = Away.ore_line({IDs.T.COPPER_ORE: 3, IDs.T.COAL_ORE: 5})
 	var dropped: String = InvOps.drop_text(IDs.I.STONE, 2)
-	var skipped: String = NetLapse.skipped_text(0, "Chest", "Cart")
+	var skipped: String = Tr.shown(NetLapse.skipped_text(0, "Chest", "Cart"))
 	ok("вещь внутри переведённой фразы названа по-английски: что созрело, что подросло в шахтах, что брошено, чья постройка",
 			ripe == "apple × 20, cherry × 7" and ore.contains("coal + 5") and ore.contains("copper ore + 3") and not has_cyrillic(ore)
 			and dropped.begins_with("Dropped: Stone ×2.") and skipped.begins_with("Chest ") and skipped.contains("(cart)")

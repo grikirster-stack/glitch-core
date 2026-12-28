@@ -239,7 +239,7 @@ func _boletus() -> void:
 	ok("собрали — грибы ещё не выросли", UI.hud.hint_text == "Боровики: грибы ещё не выросли", "«%s»" % UI.hud.hint_text)
 	Game._tick_flora(float(Plant.info("boletus")["regrow"]) + 1.0)
 	ok("грибы отрастают", Game.flora_at(b.index) >= 1)
-	var said: String = Game.chop_plant(player, b.index)
+	var said: String = Tr.shown(Game.chop_plant(player, b.index))
 	ok("грибницу не рубят: место на месте", b.alive and said.contains("не рубят"), "«%s»" % said)
 
 
@@ -298,7 +298,7 @@ func _squirrels() -> void:
 	select_empty_slot()
 	await wait(0.2)
 	var before: int = Game.flora_at(home.index)
-	var said: String = Game.plant_pick(player, home.index)
+	var said: String = Tr.shown(Game.plant_pick(player, home.index))
 	ok("без шишки ель трясут, как обычно — шишки падают", before == 0 or Game.flora_at(home.index) < before, "«%s»" % said)
 	ok("в других краях белок на ёлочках нет", Biomes.FOREST != Biomes.SNOW and Plant.SQUIRREL_EVERY > 0)
 

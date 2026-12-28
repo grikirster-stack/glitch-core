@@ -194,7 +194,7 @@ func _wheat() -> void:
 	select_empty_slot()
 	await wait(0.2)
 	ok("срезанные колоски: в лапе колосок — «посадить», с пустой лапой — «ещё зреют»", in_paw == HUD.HINT_PLANT
-			and Game.plant_pick(player, a.index) == "Колоски: колоски ещё зреют"
+			and Tr.shown(Game.plant_pick(player, a.index)) == "Колоски: колоски ещё зреют"
 			and UI.hud.hint_text == "Колоски: колоски ещё зреют · ЛКМ — срубить", "«%s», «%s»" % [in_paw, UI.hud.hint_text])
 	Game._tick_flora(float(Plant.info("wheat")["regrow"]) + 1.0)
 	ok("колос отрастает", Game.flora_at(a.index) == 1)
@@ -215,7 +215,7 @@ func _wheat() -> void:
 	# Срезать под корень: колоски падают предметами (семечко и урожай — одно и то же).
 	var before: int = player.inv.count_of(IDs.I.WHEAT)
 	await _come_to(b)
-	var said: String = Game.chop_plant(player, b.index)
+	var said: String = Tr.shown(Game.chop_plant(player, b.index))
 	var picked: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.WHEAT) >= before + most + 1, 4.0)
 	ok("срезал под корень — колоски в рюкзаке, куртинки нет", picked and not b.alive and said.contains("срезаны под корень")
 			and not said.contains("Срублено"), "«%s», колосков %d → %d" % [said, before, player.inv.count_of(IDs.I.WHEAT)])
@@ -289,11 +289,11 @@ func _nest() -> void:
 			and note_has("Собрано: яйцо × %d" % most) and note_has("выйдет пирог"), "яиц %d" % player.inv.count_of(IDs.I.EGG))
 	select_empty_slot()
 	await wait(0.3)
-	ok("пустое гнездо: пыхтуны ещё не снесли яйцо", Game.plant_pick(player, n.index).contains("ещё не снесли")
+	ok("пустое гнездо: пыхтуны ещё не снесли яйцо", Tr.shown(Game.plant_pick(player, n.index)).contains("ещё не снесли")
 			and UI.hud.hint_text == "Гнездо пыхтунов: пыхтуны ещё не снесли яйцо", "«%s»" % UI.hud.hint_text)
 	Game._tick_flora(float(Plant.info("nest")["regrow"]) + 1.0)
 	ok("пыхтуны несут новое яйцо", Game.flora_at(n.index) == 1)
-	var said: String = Game.chop_plant(player, n.index)
+	var said: String = Tr.shown(Game.chop_plant(player, n.index))
 	ok("гнездо не рубят: ни ЛКМ, ни срубить — яйцо на месте", n.alive and said.contains("не трогают")
 			and Game.flora_at(n.index) == 1, "«%s»" % said)
 	ok("яйцо не сажают", Game.plant_seed(player, IDs.I.EGG, World.world_to_cell(n.global_position) + Vector2i(4, -1)) != "")
