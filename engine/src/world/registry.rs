@@ -431,7 +431,7 @@ impl GameWorld {
     }
 
     /// Убрать постройку из мира и высыпать то, что в ней лежало.
-    fn remove(&mut self, i: usize, broken: bool) {
+    pub(super) fn remove(&mut self, i: usize, broken: bool) {
         self.as_owner(i, |world| match world.buildings[i].work {
             Work::Place(_) => world.clear_place(i),
             Work::Pail(_) => world.empty_pail(i),

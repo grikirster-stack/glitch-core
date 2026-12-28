@@ -231,10 +231,12 @@ impl GameWorld {
         if is_known {
             next.night.keep_pace(&self.night);
             (next.squad, next.flock) = (self.squad, self.flock);
+            next.den = core::mem::take(&mut self.den);
         } else {
             // Дневник ночи новый, а случай у неё прежний.
             next.night = core::mem::replace(&mut self.night, Night::new(0)).forget();
             next.squad = self.squad.move_on();
+            next.den = self.den.move_on();
             next.voyage.count = self.voyage.count;
         }
         next.take_over(self);

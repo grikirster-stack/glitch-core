@@ -14,6 +14,7 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     skills::Skills,
+    sound::{Cue, Sound},
     terrain::{Lands, WIDTH},
     world::{
         work::{Cast, Deal, Job, Order},
@@ -73,32 +74,71 @@ pub fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
 
 /// Сверить всех ниндзя и звёздочки кадра (`_all_ninjas` в инструменте).
 pub fn meet_ninjas(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
-    let squad = world.ninjas.iter().map(|ninja| {
-        let mut numbers = ninja.numbers().to_vec();
-        numbers.push((ninja.rolls() & 0xFF_FFFF) as f64);
-        numbers
-    });
-    let stars = world.stars.iter().map(|star| star.numbers().to_vec());
-    let mut same = true;
-    let groups = [("ниндзя", squad.collect()), ("звёздочка", stars.collect())];
-    for (name, rust) in groups as [(&str, Vec<Vec<f64>>); 2] {
-        let width = if name == "ниндзя" { 19 } else { 9 };
-        let (count, rest) = saved.split_first().unwrap();
-        let (godot, rest) = rest.split_at(*count as usize * width);
-        *saved = rest;
-        let godot: Vec<_> = godot.chunks(width).collect();
-        if godot.len() != rust.len() {
-            eprintln!("{when}, {name}: {} и {}", godot.len(), rust.len());
-            same = false;
-        }
-        for (i, (godot, rust)) in godot.iter().zip(&rust).enumerate() {
-            if godot != rust {
-                eprintln!("{when}, {name} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
-                same = false;
+    let squad = world.ninjas.iter();
+    let squad = squad.map(|ninja| with_rolls(ninja.numbers(), ninja.rolls()));
+    let stars = world.stars.iter().map(|star| star.numbers());
+    meet_all::<19>(when, "ниндзя", squad, saved) & meet_all(when, "звёздочка", stars, saved)
+}
+
+/// Сверить всех диких червей кадра (`_all_wilds` в инструменте). Куда повернуть, им подсказывает случай, а
+/// последние биты синуса у Godot на Windows и на Linux свои. Такую разницу прощаем, и дальше червь ползёт из
+/// той же точки, что и в игре.
+pub fn meet_wilds(when: &str, world: &mut GameWorld, saved: &mut &[f64]) -> bool {
+    const WILD: usize = 28;
+    /// Где голова, куда она смотрит и где кончается хвост.
+    const PLACES: [(usize, f64); 6] = [
+        (1, 1e-3),
+        (2, 1e-3),
+        (3, 1e-6),
+        (4, 1e-6),
+        (8, 1e-3),
+        (9, 1e-3),
+    ];
+    let godot = saved[1..].as_chunks::<WILD>().0;
+    let mut wilds = Vec::new();
+    for (i, worm) in world.wilds.iter_mut().enumerate() {
+        let mut rust = with_rolls::<27, WILD>(worm.numbers(), worm.rolls());
+        if let Some(godot) = godot.get(i).filter(|_| i < saved[0] as usize) {
+            for (place, slack) in PLACES {
+                if (rust[place] - godot[place]).abs() < slack {
+                    rust[place] = godot[place];
+                }
             }
         }
+        let [_, x, y, right, down, ..] = rust;
+        (worm.position, worm.dir) = (Vec2::new(x, y), Vec2::new(right, down));
+        wilds.push(rust);
     }
-    same
+    meet_all(when, "дикий червь", wilds.into_iter(), saved)
+}
+
+/// Числа и младшие биты своего случая.
+fn with_rolls<const N: usize, const M: usize>(numbers: [f64; N], rolls: i64) -> [f64; M] {
+    const { assert!(M == N + 1) };
+    let last = (rolls & 0xFF_FFFF) as f64;
+    core::array::from_fn(|i| numbers.get(i).copied().unwrap_or(last))
+}
+
+/// Сверить всех таких жителей мира. Числа их идут подряд, сначала — сколько жителей.
+fn meet_all<const N: usize>(
+    when: &str,
+    name: &str,
+    rust: impl Iterator<Item = [f64; N]>,
+    saved: &mut &[f64],
+) -> bool {
+    let (count, rest) = saved.split_first().unwrap();
+    let (godot, rest) = rest.split_at(*count as usize * N);
+    *saved = rest;
+    let (godot, rust) = (godot.as_chunks::<N>().0, rust.collect::<Vec<_>>());
+    if godot.len() != rust.len() {
+        eprintln!("{when}, {name}: {} и {}", godot.len(), rust.len());
+    }
+    let pairs = godot.iter().zip(&rust).enumerate();
+    let wrong = pairs.filter(|(_, (godot, rust))| godot != rust);
+    let wrong = wrong.inspect(|(i, (godot, rust))| {
+        eprintln!("{when}, {name} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+    });
+    wrong.count() == 0 && godot.len() == rust.len()
 }
 
 /// Позвать тень, как инструмент: место и номер вида.
@@ -559,19 +599,21 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
 }
 
 /// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
-/// предметы убирает, уберём и мы. Постройку из раздатчика, она ждёт меньше, он не трогает.
+/// предметы убирает, уберём и мы. Постройку из раздатчика, она ждёт меньше, и ящик, который опрокинул
+/// дикий червь, он не трогает: сломанный ящик трещит, а этот нет.
 pub fn sweep_wrecks(world: &mut GameWorld) {
     let wrecked = |omen: &Omen| matches!(omen, Omen::Wrecked { .. });
     if world.taken.is_none() && world.omens.iter().any(wrecked) {
+        let cracks = |cue: &Cue| cue.sound == Sound::Break && cue.volume == -6.0;
+        let is_broken = world.ear.cues.iter().any(cracks);
         let catalog = &world.catalog;
-        let built = |drop: &Drop| {
-            matches!(
-                catalog.item(drop.stack.item).place,
-                catalog::Place::Machine(_)
-            )
+        let by_chance = |drop: &Drop| {
+            let item = drop.stack.item;
+            matches!(catalog.item(item).place, catalog::Place::Machine(_))
+                && (item != Item::REQUEST_BOX || is_broken)
         };
         let drops = &mut world.drops.list;
-        drops.retain(|drop| drop.age > 0.0 || drop.delay <= 0.3 || !built(drop));
+        drops.retain(|drop| drop.age > 0.0 || drop.delay <= 0.3 || !by_chance(drop));
     }
 }
 

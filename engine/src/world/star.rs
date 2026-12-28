@@ -22,6 +22,8 @@ const HEAD_UP: f64 = 8.0;
 /// Звёздочка ниндзя задевает тень ближе стольких пикселей, а та, что бросил герой, — чуть дальше.
 const SHADE_HIT: f64 = 12.0;
 const AIMED_HIT: f64 = 14.0;
+/// А червя — настолько ближе к голове или колечку.
+const WORM_HIT: f64 = 12.0;
 /// Взмах отбивает звёздочку ближе стольких пикселей к герою или к курсору.
 const PARRY: f64 = 26.0;
 const PARRY_AIMED: f64 = 14.0;
@@ -174,13 +176,14 @@ impl Star {
         world.omens.push(Omen::Stuck { at, teach });
     }
 
-    /// Звёздочка героя попала в ниндзя, в тень или в птицу.
+    /// Звёздочка героя попала в ниндзя, в тень, в птицу или в дикого червя.
     fn hits_foe(&self, world: &mut GameWorld) -> bool {
         let (at, from) = (self.position, world.hero.position);
         let target = |ninja: &Ninja| touches((ninja.position, SIZE), 4.0, at);
         world.strike_ninja(target, STAR_THROW_DMG, from, true)
             || world.strike_shade(at, AIMED_HIT, STAR_THROW_DMG, from, None)
             || world.strike_bird(at)
+            || world.strike_wild(at, WORM_HIT, STAR_THROW_DMG)
     }
 
     /// Отбитая расколдовывает ниндзя сразу.

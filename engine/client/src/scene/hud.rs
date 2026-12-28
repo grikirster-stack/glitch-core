@@ -159,6 +159,9 @@ impl Scene {
         if let Some(words) = self.ride_words(true) {
             return hint(words);
         }
+        if let Some(words) = self.escape_words() {
+            return hint(words);
+        }
         // Своя постройка и дверь под E важнее ниндзя, а растение подождёт.
         let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
         let spelled = self.parry_words().filter(|_| idle);
@@ -188,7 +191,8 @@ impl Scene {
                 });
             }
         }
-        let lines = match (self.talk_words(), self.subject()) {
+        let talk = self.talk_words().or_else(|| self.treat_words());
+        let lines = match (talk, self.subject()) {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
             (None, None) => {
@@ -713,6 +717,8 @@ impl Scene {
             // Мячик катится, и буква едет над ним.
             let at = self.world.balls.list[ball].position.rounded();
             (at.x as i32 - SIZE / 2 - left, at.y as i32 - 24 - top)
+        } else if let Some((at, up)) = self.over_guest() {
+            (at.x as i32 - SIZE / 2 - left, at.y as i32 - up - top)
         } else if let Some(npc) = self.companion() {
             // Над головой у жителя имя и метка, буква встаёт под лапками.
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
@@ -737,7 +743,7 @@ impl Scene {
         };
         let walks = matches!(
             deed,
-            Deed::Talk | Deed::Neighbour | Deed::Ball | Deed::Giant
+            Deed::Talk | Deed::Neighbour | Deed::Ball | Deed::Giant | Deed::Treat
         );
         if !walks {
             let y = cell.y - i32::from(deed == Deed::Pick);

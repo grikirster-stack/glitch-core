@@ -180,7 +180,7 @@ impl GameWorld {
             }
     }
 
-    /// Кто сейчас под каплей: жители, Большой Мур, ниндзя, коровки, вещи, мячики и тени.
+    /// Кто сейчас под каплей: жители, Большой Мур, ниндзя, дикие черви, коровки, вещи, мячики и тени.
     pub(super) fn targets_near(&self, at: Vec2) -> Vec<Target> {
         let window = Rect::new(-80.0, -62.0, 160.0, 210.0).moved(at);
         let cows = self.plants.iter().enumerate();
@@ -192,6 +192,7 @@ impl GameWorld {
             .chain((0..self.citizens.len()).map(Target::Citizen))
             .chain(self.giant.iter().map(|_| Target::Giant))
             .chain(self.ninjas.iter().map(|ninja| Target::Ninja(ninja.number)))
+            .chain(self.wilds.iter().map(|worm| Target::Wild(worm.number)))
             .chain(cows.map(|(i, _)| Target::Cow(i)))
             .chain(things.map(|thing| Target::Thing(thing.number())))
             .chain(self.balls.list.iter().map(|ball| Target::Ball(ball.number)))
@@ -241,6 +242,10 @@ impl GameWorld {
                     side: ninja.facing.into(),
                     ..Spot::around(ninja.position, 12.0, 22.0)
                 }
+            }
+            Target::Wild(number) => {
+                let worm = self.wilds.iter().find(|worm| worm.number == number)?;
+                Spot::around(worm.position, 16.0, 16.0)
             }
             Target::Cow(i) => {
                 let cow = self.plants.get(i).filter(|cow| cow.alive)?;
