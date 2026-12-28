@@ -45,10 +45,12 @@ pub(crate) enum Packet<'a> {
         build: u32,
         about: Option<About>,
     },
-    /// «Пусти поиграть». `session` — случайный номер этой встречи.
+    /// «Пусти поиграть». `session` — случайный номер этой встречи, `key` — ключ из приглашения, ноль — без
+    /// него.
     Knock {
         session: u32,
         build: u32,
+        key: u32,
     },
     No {
         session: u32,
@@ -76,9 +78,17 @@ impl<'a> Packet<'a> {
                 build.write(&mut out);
                 about.iter().for_each(|about| about.write(&mut out));
             }
-            Self::Knock { session, build } => {
+            Self::Knock {
+                session,
+                build,
+                key,
+            } => {
                 out.push(2);
                 (*session, *build).write(&mut out);
+                // Прежние сборки про ключ не знают. Дома он не нужен, и там они ответят, что версии разные.
+                if *key != 0 {
+                    key.write(&mut out);
+                }
             }
             Self::No { session, why } => {
                 out.push(3);
@@ -119,6 +129,10 @@ impl<'a> Packet<'a> {
             2 => Self::Knock {
                 session: State::read(input)?,
                 build: State::read(input)?,
+                key: match input.is_empty() {
+                    true => 0,
+                    false => State::read(input)?,
+                },
             },
             3 => Self::No {
                 session: State::read(input)?,

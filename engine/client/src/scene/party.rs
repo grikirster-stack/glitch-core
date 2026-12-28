@@ -11,7 +11,10 @@ use mur_glitch_core::{
     paws,
     world::{Command, Crossing, Foresight, GameWorld, Input, Outcome, Turn},
 };
-use mur_glitch_net::{own_address, spell, End, Host, Link, Next, Refusal, Status, Visit, Wire};
+use mur_glitch_net::{
+    own_address, spell, Door, End, Host, Invite, Link, Next, Passage, Refusal, Status, Trouble,
+    Visit, Wire,
+};
 
 /// Столько шагов пробуем вернуться к хозяину, который пропал.
 const PATIENCE: u32 = 60 * 60;
@@ -27,11 +30,27 @@ pub(crate) struct Party {
     truth: Option<Truth>,
     pub(super) friends: Vec<Friend>,
     pub(super) talks: Talks,
-    /// Адрес хозяина: по нему найдёт мир тот, кто не увидел его в списке.
+    /// Порт и адрес хозяина: по адресу найдёт мир тот, кто не увидел его в списке.
+    port: u16,
     pub(super) address: String,
+    /// Дверь для друзей из других домов. Пока она цела, роутер их впускает.
+    door: Option<Door>,
+    pub(super) far: Far,
     /// Сколько шагов хозяина не слышно.
     adrift: u32,
     over: Option<End>,
+}
+
+/// Видно ли этот мир из других домов.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum Far {
+    /// Роутер ещё не спрашивали.
+    #[default]
+    Hidden,
+    Asking,
+    /// Да, и вот приглашение.
+    Seen(Invite),
+    Shut(Trouble),
 }
 
 /// Своё, каким его знает мир. На экране оно впереди.
@@ -48,7 +67,7 @@ impl Drop for Party {
 }
 
 impl Party {
-    fn new(link: Link, address: String) -> Self {
+    fn new(link: Link, port: u16, address: String) -> Self {
         Self {
             link,
             unix: 0,
@@ -57,7 +76,10 @@ impl Party {
             truth: None,
             friends: Vec::new(),
             talks: Talks::default(),
+            port,
             address,
+            door: None,
+            far: Far::Hidden,
             adrift: 0,
             over: None,
         }
@@ -68,6 +90,18 @@ impl Party {
             self.chosen = Some(slot);
         }
         self.deeds.push(command);
+    }
+
+    /// Ответил ли роутер.
+    fn watch_door(&mut self) {
+        let (Some(door), Link::Host(host)) = (&mut self.door, &mut self.link) else {
+            return;
+        };
+        self.far = match door.passage() {
+            Passage::Asking => Far::Asking,
+            Passage::Open(gate) => Far::Seen(host.invite(gate)),
+            Passage::Shut(trouble) => Far::Shut(trouble),
+        };
     }
 }
 
@@ -83,14 +117,23 @@ impl Scene {
         };
         let own = own_address().map(|own| spell((own, port).into()));
         let link = Link::Host(Host::new(wire, &title, &nick));
-        self.party = Some(Party::new(link, own.unwrap_or_default()));
+        self.party = Some(Party::new(link, port, own.unwrap_or_default()));
         self.say("Мир открыт. Друзья жмут «Играть вместе»");
     }
 
     /// Мир из сети уже открыт, дальше его ведёт эта связь.
     pub(crate) fn join(&mut self, visit: Visit) {
-        self.party = Some(Party::new(Link::Visit(visit), String::new()));
+        self.party = Some(Party::new(Link::Visit(visit), 0, String::new()));
         self.meet_friends();
+    }
+
+    /// Попросить роутер впускать друзей из других домов. `open` просит за этот порт.
+    pub(crate) fn open_door(&mut self, open: impl FnOnce(u16) -> Door) {
+        let party = self.party.as_mut();
+        if let Some(party) = party.filter(|party| matches!(party.link, Link::Host(_))) {
+            party.door = Some(open(party.port));
+            party.watch_door();
+        }
     }
 
     /// Больше никого не ждём. Мир хозяина снова одиночный, гость с ним прощается.
@@ -152,6 +195,7 @@ impl Scene {
         let Some(party) = &mut self.party else {
             return false;
         };
+        party.watch_door();
         let deeds = std::mem::take(&mut party.deeds);
         party.link.step(input, deeds, party.unix);
         let mut opened = false;

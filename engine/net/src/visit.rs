@@ -64,6 +64,7 @@ enum Arrival {
 pub struct Visit {
     post: Post,
     host: SocketAddr,
+    key: u32,
     me: Guest,
     session: u32,
     stage: Stage,
@@ -89,6 +90,7 @@ impl Visit {
         Self {
             post: Post::new(wire),
             host,
+            key: 0,
             me,
             session: lot(),
             stage: Stage::Knocking,
@@ -103,6 +105,11 @@ impl Visit {
             turn: 0,
             eaten: None,
         }
+    }
+
+    /// Ключ из приглашения: без него в чужой дом не пускают.
+    pub fn with_key(self, key: u32) -> Self {
+        Self { key, ..self }
     }
 
     /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
@@ -126,8 +133,12 @@ impl Visit {
             Stage::Over(_) => return,
             Stage::Knocking => {
                 if self.silence.is_multiple_of(KNOCK) {
-                    let (session, build) = (self.session, BUILD);
-                    self.post.send(self.host, &Packet::Knock { session, build });
+                    let knock = Packet::Knock {
+                        session: self.session,
+                        build: BUILD,
+                        key: self.key,
+                    };
+                    self.post.send(self.host, &knock);
                 }
             }
             Stage::Loading => {}

@@ -4,6 +4,9 @@
 //! [`Host`] собирает ход из того, что прислали игроки, и рассылает его. [`Visit`] — друг в этом мире: шлёт
 //! свой ввод, получает ходы по порядку, а при входе — снимок. Обоих клиент видит через [`Link`]. Своих часов
 //! у сети нет: клиент зовёт её раз в шаг мира, 60 раз в секунду.
+//!
+//! Дома мир находится сам ([`Search`]). Другу из другого дома нужен код ([`Invite`]), а роутер хозяина должен
+//! его впустить ([`Door`]).
 
 #![forbid(unsafe_code)]
 
@@ -11,26 +14,33 @@ extern crate alloc;
 
 mod code;
 mod cushion;
+mod door;
 pub mod ether;
 mod host;
+mod invite;
 mod link;
 mod packet;
 mod pipe;
+mod place;
 mod search;
 mod squeeze;
 mod visit;
 mod wire;
 
+pub use door::{Door, Gate, Passage, Trouble};
 pub use host::Host;
+pub use invite::Invite;
 pub use link::{Link, Next};
 pub use packet::{About, Refusal};
+pub use place::{Lookup, Place};
 pub use search::{Found, Search};
 pub use visit::{End, Status, Visit};
-pub use wire::{own_address, parse, spell, Traffic, Udp, Wire};
+pub use wire::{own_address, spell, Traffic, Udp, Wire};
 
 // `#[derive(State)]` ищет его в корне крейта.
 use mur_glitch_core::state;
 use std::hash::{BuildHasher, RandomState};
+use wire::is_home;
 
 /// По этим портам ищут игру: на одном устройстве миров может быть несколько. У версии на Godot порты
 /// другие, и вместе они не мешаются.

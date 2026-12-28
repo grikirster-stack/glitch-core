@@ -27,7 +27,7 @@ use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::{save, GameWorld, Guest};
-use mur_glitch_net::{spell, Udp, Visit};
+use mur_glitch_net::{Door, Udp, Visit};
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
@@ -180,6 +180,9 @@ pub struct App {
     asking: bool,
     /// Игрок просит закрыть программу.
     quitting: bool,
+    /// Просит вставить скопированное и отправить другу эти слова.
+    pasting: bool,
+    letter: Option<String>,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -261,6 +264,8 @@ impl App {
             leaving: false,
             asking: false,
             quitting: false,
+            pasting: false,
+            letter: None,
             refusal: None,
             gallery: None,
             slot,
@@ -352,7 +357,7 @@ impl App {
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
         if self.in_menu() {
-            return self.menu.as_mut().unwrap().cancel_name();
+            return self.menu_back();
         }
         if self.sketch_dialog() {
             self.finish_sketch_name(false);
@@ -381,6 +386,28 @@ impl App {
     /// Выбрали ли с прошлого вопроса «Выход из игры».
     pub fn asks_quit(&mut self) -> bool {
         std::mem::take(&mut self.quitting)
+    }
+
+    /// Нажали ли с прошлого вопроса «Вставить». Скопированное знает система, и оно придёт в [`App::paste`].
+    pub fn asks_paste(&mut self) -> bool {
+        std::mem::take(&mut self.pasting)
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        self.paste_code(text);
+    }
+
+    /// Слова, которые игрок хочет отправить другу. На телефоне это «Поделиться», на компьютере буфер обмена,
+    /// и там игра ждёт ответа в [`App::shared`].
+    pub fn asks_share(&mut self) -> Option<String> {
+        self.letter.take()
+    }
+
+    /// Легли ли эти слова в буфер обмена.
+    pub fn shared(&mut self, done: bool) {
+        if let Some(scene) = &mut self.scene {
+            scene.shared(done);
+        }
     }
 
     /// Открыт ли мир, где вместе с игроком могут быть друзья: такой никого не ждёт.
@@ -662,12 +689,14 @@ impl App {
         }
     }
 
-    /// Мир друга пришёл: играем в нём.
-    fn visit(&mut self, mut world: GameWorld, visit: Visit) {
-        self.profile.remember_ip(spell(visit.host()));
-        let friends = Variant::PackedStringArray(self.profile.recent_ips.clone());
-        // Не записалось — наберут заново.
-        let _ = worlds::set(&self.worlds, "net", "recent_ips", friends);
+    /// Мир друга пришёл: играем в нём. `place` — адрес, по которому его найдут и в следующий раз.
+    fn visit(&mut self, mut world: GameWorld, visit: Visit, place: Option<String>) {
+        if let Some(place) = place {
+            self.profile.remember_ip(place);
+            let friends = Variant::PackedStringArray(self.profile.recent_ips.clone());
+            // Не записалось — наберут заново.
+            let _ = worlds::set(&self.worlds, "net", "recent_ips", friends);
+        }
         let seat = world.seat_of(visit.uid()).unwrap_or(0);
         world.pass_turn(seat);
         self.show_world(world, None);
@@ -881,6 +910,12 @@ impl App {
                 }
             }
             Some(Wish::Invite) => self.invite(),
+            Some(Wish::Door) => {
+                if let Some(scene) = &mut self.scene {
+                    scene.open_door(Door::open);
+                }
+            }
+            Some(Wish::Share(letter)) => self.letter = Some(letter),
             Some(Wish::Part) => {
                 if let Some(scene) = &mut self.scene {
                     scene.part();
@@ -947,7 +982,7 @@ impl App {
         }
         self.change_screen();
         if let Some(menu) = &mut self.menu {
-            menu.cancel_name();
+            menu.clear();
         }
         self.find_worlds();
         let player = worlds::player(&self.profile, self.home);
@@ -1880,7 +1915,7 @@ impl App {
 
     pub fn summary(&self) -> String {
         if self.in_menu() {
-            return format!("menu=1 worlds={}", self.own.len());
+            return self.menu_summary();
         }
         if let Some(scene) = &self.scene {
             return scene.summary();

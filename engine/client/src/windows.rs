@@ -1,4 +1,5 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
+mod clipboard;
 mod pads;
 mod speakers;
 
@@ -300,6 +301,12 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 InvalidateRect(msg.window, null_mut(), 0);
                 if client.app.asks_quit() {
                     PostMessageW(window, WM_CLOSE, 0, 0);
+                }
+                if client.app.asks_paste() {
+                    client.app.paste(&clipboard::read(window));
+                }
+                if let Some(letter) = client.app.asks_share() {
+                    client.app.shared(clipboard::write(window, &letter));
                 }
             }
             WM_CHAR if client.app.writing_sign() => {
