@@ -792,7 +792,7 @@ pub(super) mod tests {
             let card = scene.now.card.as_ref().unwrap();
             assert!(card.letter && card.icon == Item::NONE);
             assert_eq!(card.text, "Прочитай терминал");
-            assert_eq!(caption(card), "0/3 · Письмо из Снега");
+            assert_eq!(scene.card_caption(card), "0/3 · Письмо из Снега");
 
             let dots = scene.shot();
             let wide = scene.shape.size.0;
