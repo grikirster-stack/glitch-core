@@ -324,18 +324,24 @@ func end_list() -> void:
 
 
 ## Сначала картинки, на которые ссылаются команды, потом всё, что записано в out.
+func pack() -> PackedByteArray:
+	var whole := StreamPeerBuffer.new()
+	whole.put_u16(_images.size())
+	for image in _images:
+		whole.put_u16(image.get_width())
+		whole.put_u16(image.get_height())
+		whole.put_data(image.get_data())
+	whole.put_data(out.data_array)
+	return whole.data_array
+
+
 func save(path: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		printerr("Не удалось создать ", path)
 		return false
-	file.store_16(_images.size())
-	for image in _images:
-		file.store_16(image.get_width())
-		file.store_16(image.get_height())
-		file.store_buffer(image.get_data())
-	file.store_buffer(out.data_array)
+	file.store_buffer(pack())
 	return file.get_error() == OK
 
 

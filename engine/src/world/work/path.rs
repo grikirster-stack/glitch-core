@@ -15,7 +15,7 @@ const BUDGET: usize = 2400;
 const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, -1), (0, 1)];
 
 /// Клетки глазами котика.
-pub(super) struct Ground<'a>(pub &'a Cells);
+pub(in crate::world) struct Ground<'a>(pub &'a Cells);
 
 impl Ground<'_> {
     pub fn is_solid(&self, x: i32, y: i32) -> bool {
@@ -37,7 +37,7 @@ impl Ground<'_> {
     }
 
     /// Стоит ли он там на полу.
-    fn has_floor(&self, cell @ Cell { x, y }: Cell) -> bool {
+    pub fn has_floor(&self, cell @ Cell { x, y }: Cell) -> bool {
         self.is_open(cell) && self.is_solid(x, y + 1)
     }
 

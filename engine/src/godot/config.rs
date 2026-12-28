@@ -134,7 +134,9 @@ fn literal(value: &Variant, album: bool) -> String {
             "PackedStringArray({})",
             v.iter().map(|s| quoted(s)).collect::<Vec<_>>().join(", ")
         ),
-        _ if !album && !matches!(value, Variant::Dictionary(_)) => "null".into(),
+        _ if !album && !matches!(value, Variant::Dictionary(_) | Variant::Array(_)) => {
+            "null".into()
+        }
         Variant::StringName(text) => format!("&{}", quoted(text)),
         Variant::Array(items) => format!(
             "[{}]",

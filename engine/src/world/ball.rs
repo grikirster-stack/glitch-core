@@ -15,6 +15,7 @@ use super::{giant, mob::sign, ninja::touches, work::words::plural, GameWorld, In
 use crate::{
     ball::{Skin, RADIUS},
     body::{cell_of, Walker},
+    canvas::Rect,
     catalog::{balance::*, Item},
     hero::ledges,
     inventory::Stack,
@@ -89,6 +90,8 @@ enum Paw {
     Cat(i64),
     /// Большой Мур.
     Giant,
+    /// Заводной котик этого пульта.
+    Clockwork(Cell),
 }
 
 impl Balls {
@@ -332,7 +335,7 @@ impl Ball {
     fn last_player(&self, world: &GameWorld) -> Option<usize> {
         match self.toucher? {
             Paw::Cat(uid) => world.seat_of(uid),
-            Paw::Giant => None,
+            Paw::Giant | Paw::Clockwork(_) => None,
         }
     }
 
@@ -531,7 +534,23 @@ impl GameWorld {
         self.bat_ball(number, velocity, Some(Paw::Giant));
     }
 
-    /// Лапа соседа или Большого Мура: серия набивания кончилась, мячик летит с этой скоростью.
+    /// Заводной котик пинает ближайший к столбцу `x` мячик из этой рамки: по ровному полу тот ляжет в пяти
+    /// клетках, и по нему можно рассчитать ленту. `false` — пинать нечего (`ClockworkConsole._kick`).
+    pub(super) fn kick_from(&mut self, zone: Rect, x: f64, side: f64, console: Cell) -> bool {
+        let gap = |ball: &&Ball| (ball.position.x() - x).abs();
+        let near = self.balls.list.iter();
+        let near = near.filter(|ball| zone.contains(ball.position.x, ball.position.y));
+        let Some(ball) = near.min_by(|a, b| gap(a).total_cmp(&gap(b))) else {
+            return false;
+        };
+        let (number, way) = (ball.number, side * f64::from(CLOCKWORK_KICK_CELLS * 16));
+        let velocity = lob_to_rest(way, CLOCKWORK_KICK_UP, self.ball_gravity());
+        self.bat_ball(number, velocity, Some(Paw::Clockwork(console)));
+        true
+    }
+
+    /// Лапа соседа, Большого Мура или заводного котика: серия набивания кончилась, мячик летит с этой
+    /// скоростью.
     fn bat_ball(&mut self, number: u32, velocity: Vec2, paw: Option<Paw>) {
         let mut balls = core::mem::take(&mut self.balls.list);
         if let Some(ball) = balls.iter_mut().find(|ball| ball.number == number) {

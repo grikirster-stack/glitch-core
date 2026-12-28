@@ -90,6 +90,9 @@ impl Scene {
         if self.neuron.is_some() {
             return self.steer_neuron(way);
         }
+        if self.clockwork.is_some() {
+            return self.steer_clockwork(way);
+        }
         if self.display.is_some() {
             return self.steer_display(way);
         }
@@ -177,7 +180,7 @@ impl Scene {
     /// Стоит ли рамка на ячейке: там у геймпада X и Y значат своё.
     pub fn is_on_cell(&self) -> bool {
         let steered = self.window.steered && self.window.open;
-        steered && matches!(self.spot(), Some(Spot::Cell(_)))
+        steered && matches!(self.spot(), Some(Spot::Cell(_))) || self.is_on_tape()
     }
 
     /// Соседний раздел рецептов или полка журнала, по кругу.

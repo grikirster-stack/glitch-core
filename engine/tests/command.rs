@@ -166,7 +166,7 @@ fn a_command_to_a_missing_place_does_nothing() {
 /// По сети команду пришлёт кто угодно, и числа в ней могут быть любые (ADR-041).
 #[test]
 fn no_command_breaks_the_world() {
-    const MACHINES: [Machine; 11] = [
+    const MACHINES: [Machine; 12] = [
         Machine::Cart,
         Machine::Bench,
         Machine::Neuron,
@@ -178,6 +178,7 @@ fn no_command_breaks_the_world() {
         Machine::Guard,
         Machine::WormBurrow,
         Machine::WormFeeder,
+        Machine::Clockwork,
     ];
     let mut world = yard();
     let mut spots = vec![at(1), at(3)];
@@ -231,7 +232,7 @@ fn no_command_breaks_the_world() {
         }
     }
     let known = done.iter().take_while(|&&count| count > 0).count();
-    assert!(known >= 26 && done.iter().sum::<i32>() > 10_000, "{done:?}");
+    assert!(known >= 27 && done.iter().sum::<i32>() > 10_000, "{done:?}");
     let again = GameWorld::from_snapshot(&world.snapshot()).unwrap();
     assert_eq!(again.digest(), world.digest());
 }

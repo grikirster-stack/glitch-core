@@ -14,9 +14,6 @@ const CATS := 3
 func _run() -> void:
 	_prepare()
 	var journal: GDScript = load("res://scripts/ui/journal_panel.gd")
-	# Задачек заводного котика в ядре ещё нет.
-	journal.source_code = journal.source_code.replace("out.append_array(clockwork_task_lines(id))", "pass")
-	journal.reload(true)   # окно журнала у игры уже есть
 	var page: Control = journal.new()
 	var ui: Node = root.get_node("UI")
 	var notes: GDScript = load("res://scripts/core/item_notes.gd")
@@ -28,7 +25,7 @@ func _run() -> void:
 		if not _open(file):
 			return
 		ui.player = _hero
-		var case := {"file": file, "book": _open_book(), "album": _open_album(), "cards": []}
+		var case := {"file": file, "book": _open_book(), "album": _open_album(), "solved": _open_tasks(i), "cards": []}
 		for id: int in notes.collection():
 			var lines: Array = page.find_lines(id).map(func(line: Array) -> Array: return [line[0], _tone(journal, line)])
 			case["cards"].append([id, page._find_place(id), lines])
@@ -51,6 +48,20 @@ func _open_album() -> int:
 			Album._known[lands[i]] = true
 			mask |= 1 << i
 	return mask
+
+
+## Какие задачки заводного котика уже решены: у второго котика все, у остальных какие придётся. Настоящие лежат
+## в профиле. Ответ — маска, бит на задачку.
+func _open_tasks(number: int) -> int:
+	var Tasks: GDScript = load("res://scripts/core/clockwork_tasks.gd")
+	Tasks.forget()
+	Tasks._load()
+	Tasks._known = {}
+	var keys: Array = Tasks.keys()
+	for key: String in keys:
+		if number == 1 or _rng.randi_range(0, 1) == 0:
+			Tasks._known[key] = true
+	return Tasks.mask_of(Tasks._known.keys())
 
 
 ## О чём строка — номер `FindTone` ядра, а у полоски значков — 6. Цвет имени нигде больше не повторяется,

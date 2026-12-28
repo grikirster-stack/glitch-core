@@ -2,8 +2,9 @@
 //! чего ждут покупатели и другие края, сколько рыбок пришло за смену. Строки «?» зовут хозяина: без его лап
 //! там дело не сдвинется. Сама доска ничего не считает, она читает постройки котика и его книгу рыбок.
 //!
-//! Заводных котиков и ярмарки соседей на ней пока нет: их системы в ядро не перенесены.
+//! Ярмарки соседей на ней пока нет: её система в ядро не перенесена.
 
+mod clockwork;
 mod crew;
 mod goods;
 mod raid;
@@ -126,6 +127,7 @@ struct Yard {
     pails: Vec<usize>,
     boxes: Vec<usize>,
     homes: Vec<usize>,
+    consoles: Vec<usize>,
     buds: Vec<usize>,
     /// Прилавок и площадка, которые работают, а нет таких — первые.
     stall: Option<usize>,
@@ -216,6 +218,7 @@ impl Yard {
             &self.pails,
             &self.boxes,
             &self.homes,
+            &self.consoles,
             &self.buds,
         ];
         built.iter().all(|built| built.is_empty()) && self.stall.is_none() && self.pad.is_none()
@@ -281,6 +284,7 @@ impl GameWorld {
             pails: pick(&|i| self.pail(i).is_some()),
             boxes: pick(&|i| self.buildings[i].orders().is_some()),
             homes: pick(&|i| self.burrow(i).is_some()),
+            consoles: self.known_consoles(),
             buds: pick(&|i| matches!(self.buildings[i].work, Work::Bud(_))),
             stall: stalls
                 .iter()
@@ -323,6 +327,7 @@ impl GameWorld {
             Some(self.book_section(&yard)),
             Some(self.waters_section(&yard.places)),
             Some(self.worms_section(&yard.homes)),
+            Some(self.consoles_section(&yard.consoles)),
             Some(self.buds_section(&yard.buds)),
         ];
         let sections = sections.into_iter().flatten();

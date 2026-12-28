@@ -538,8 +538,8 @@ impl Scene {
         let is_seen = |&i: &usize| {
             let building = &world.buildings[i];
             let (x, y) = (middle(building.cell.x), middle(building.cell.y));
-            // Работники и покупатели отходят от места, а почтовая ракета взлетает.
-            if let Work::Place(_) | Work::Mail(_) = building.work {
+            // Работники, покупатели и заводной котик отходят от места, а почтовая ракета взлетает.
+            if let Work::Place(_) | Work::Mail(_) | Work::Console(_) = building.work {
                 return around.contains(x as f32, y as f32);
             }
             (left - TALL.0..right + TALL.0).contains(&x)
@@ -577,12 +577,8 @@ impl Scene {
             // «Меньше глитча»: искра фитиля горит ровно.
             let steady = self.less_glitch && world.charge_at(i).is_some();
             let time = if steady { 0. } else { time };
-            Pen::new(&mut sketch, cell, time).building_on(
-                world,
-                i,
-                &self.gallery.album,
-                &mut screens,
-            );
+            let mut pen = Pen::new(&mut sketch, cell, time).for_phone(self.phone);
+            pen.building_on(world, i, &self.gallery.album, &mut screens);
             balls::draw_score(&mut sketch, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);

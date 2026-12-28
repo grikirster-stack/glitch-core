@@ -65,8 +65,8 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Board, ChatPanel, Heard, Journal, Lookout, NeuronPanel, Pause, Sample, ScreenPanel, Shelf,
-    Surprise, Window,
+    Board, ChatPanel, ClockworkPanel, Heard, Journal, Lookout, NeuronPanel, Pause, Sample,
+    ScreenPanel, Shelf, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -79,6 +79,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
     catalog::{balance::LAUNCHER_HEIGHT, ItemSet},
+    clockwork::{cards::Card, tasks::Solved},
     discovery::{Discovery, Mode},
     drops,
     firework::Fireworks,
@@ -198,6 +199,10 @@ pub(crate) struct Scene {
     /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
     neuron: Option<NeuronPanel>,
+    clockwork: Option<ClockworkPanel>,
+    /// Свои перфокарты и решённые задачки заводного котика. В профиль их записывает [`App`](crate::App).
+    pub(crate) cards: Vec<Card>,
+    pub(crate) solved: Solved,
     display: Option<ScreenPanel>,
     chat_panel: Option<ChatPanel>,
     /// Последний режим табло помним и после закрытия окна.
@@ -393,6 +398,9 @@ impl Scene {
             window: Window::default(),
             sample: None,
             neuron: None,
+            clockwork: None,
+            cards: Vec::new(),
+            solved: Solved::default(),
             display: None,
             chat_panel: None,
             display_dots: false,
@@ -1048,6 +1056,7 @@ impl Scene {
         }
         self.step_sample();
         self.step_neuron();
+        self.step_clockwork();
         self.step_display();
         self.step_chat();
         self.step_board();
@@ -1139,6 +1148,7 @@ impl Scene {
         self.hear_bucket();
         self.hear_flask();
         self.hear_crew();
+        self.hear_clockwork(self.world.solved);
         self.hear_gifts();
         self.watch_pails();
         self.cheer();
@@ -1171,6 +1181,9 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
             Some(Reply::Foreign(cell)) if self.world.neuron(cell).is_some() => {
                 self.open_neuron(cell);
+            }
+            Some(Reply::Foreign(cell)) if words::console(&self.world, cell).is_some() => {
+                self.open_clockwork(cell);
             }
             Some(Reply::Foreign(cell)) if self.world.display(cell).is_some() => {
                 self.open_display(cell);
