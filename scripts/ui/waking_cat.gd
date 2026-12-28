@@ -73,48 +73,62 @@ func _spark_goal() -> Vector2:
 
 
 func _draw() -> void:
-	var pose: Dictionary = {"breath": t, "hat_stitch": hat}
-	var body: int = look
-	var mood: int = Mood.BLINK
-	var lay: Dictionary
-	var up: float = 0.0
-	if wake < PEEK_TILL:
-		# Спят без шарфика и рюкзачка: их надевают, когда встали.
-		body = Profile.Look.with_part(body, Profile.Look.PACK, 3)
-		if Avatar.resolve(look, Profile.Look.ACCESSORY) == 0:
-			body = Profile.Look.with_part(body, Profile.Look.ACCESSORY, 2)
-		lay = _lying(body)
-		pose["shadow"] = false
-		if wake >= SLEEP_TILL:
-			mood = _peek()
-	elif wake < STRETCH_TILL:
-		lay = _stretching()
-		mood = Mood.SING if fmod(t, 1.4) < 0.9 else Mood.BLINK
-		pose["stitch"] = chest
-	else:
-		up = 0.0 if GlitchCalm.calm else maxf(0.0, sin(t * TAU * HOPS)) * HOP
-		lay = _reaching(up > 0.5)
-		mood = Mood.HAPPY if fmod(t, 2.2) < 1.4 else Mood.NONE
-		pose["stitch"] = chest
-	if wake < PEEK_TILL:
-		draw_rect(Avatar.mirror(Rect2(-19.0, 0.0, 27.0, 1.0), _facing), Avatar.SHADOW)
-		draw_rect(Avatar.mirror(Rect2(-16.0, 1.0, 21.0, 1.0), _facing), Avatar.SHADOW)
-	draw_set_transform(Vector2(0.0, -Avatar.SIZE.y * 0.5 - roundf(up)))
-	Avatar.draw(self, lay, body, pose)
-	if wake < PEEK_TILL:
+	var lay: Dictionary = pose()
+	# Тень лежит на земле и под спящим, и под прыгающим.
+	var state: Dictionary = {"breath": t, "hat_stitch": hat, "shadow": false}
+	var shade: Rect2 = Rect2(-19.0, 0.0, 27.0, 1.0) if lying() else Rect2(-7.0, 0.0, 14.0, 1.0)
+	draw_rect(Avatar.mirror(shade, _facing), Avatar.SHADOW)
+	draw_rect(Avatar.mirror(Rect2(shade.position + Vector2(2.0, 1.0), shade.size - Vector2(4.0, 0.0)), _facing), Avatar.SHADOW)
+	if not lying():
+		state["stitch"] = chest
+	draw_set_transform(Vector2(0.0, -Avatar.SIZE.y * 0.5 - roundf(hop())))
+	Avatar.draw(self, lay, _dressed(), state)
+	if lying():
 		_flank(lay)
-	Mood.draw(self, lay, Avatar.cat_coat(look)["base"], int(lay["facing"]), mood)
+	Mood.draw(self, lay, Avatar.cat_coat(look)["base"], _facing, _mood())
 	draw_set_transform(Vector2.ZERO)
 	if wake < SLEEP_TILL:
 		_snore()
 	_draw_spark()
 
 
-## Просыпается: сначала щёлочкой, потом во все глаза, и нет-нет да моргнёт.
-func _peek() -> int:
-	if fmod(t, 1.7) < 0.14:
+## Ещё не встал: спит или только приглядывается.
+func lying() -> bool:
+	return wake < PEEK_TILL
+
+
+## Раскладка котика сейчас (Avatar.layout).
+func pose() -> Dictionary:
+	if lying():
+		return _lying(_dressed())
+	return _reaching(hop() > 0.5) if wake >= STRETCH_TILL else _stretching()
+
+
+## На сколько пикселей котик сейчас над землёй: прыгает за огоньком. «Меньше глитча» — не скачет.
+func hop() -> float:
+	return 0.0 if wake < STRETCH_TILL or GlitchCalm.calm else maxf(0.0, sin(t * TAU * HOPS)) * HOP
+
+
+## Спят без шарфика и рюкзачка: их надевают, когда встали.
+func _dressed() -> int:
+	if not lying():
+		return look
+	var body: int = Profile.Look.with_part(look, Profile.Look.PACK, 3)
+	return Profile.Look.with_part(body, Profile.Look.ACCESSORY, 2) \
+			if Avatar.resolve(look, Profile.Look.ACCESSORY) == 0 else body
+
+
+## Мордочка: спит — щёлочкой глянул на огонёк — во все глаза, моргая, — зевает — рад.
+func _mood() -> int:
+	if wake < SLEEP_TILL:
 		return Mood.BLINK
-	return Mood.SQUINT if wake < lerpf(SLEEP_TILL, PEEK_TILL, 0.45) else Mood.NONE
+	if lying():
+		if fmod(t, 1.7) < 0.14:
+			return Mood.BLINK
+		return Mood.SQUINT if wake < lerpf(SLEEP_TILL, PEEK_TILL, 0.45) else Mood.NONE
+	if wake < STRETCH_TILL:
+		return Mood.SING if fmod(t, 1.4) < 0.9 else Mood.BLINK
+	return Mood.HAPPY if fmod(t, 2.2) < 1.4 else Mood.NONE
 
 
 # ------------------------------------------------------------------ ПОЗЫ
