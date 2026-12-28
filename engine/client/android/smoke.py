@@ -161,7 +161,8 @@ def test(adb):
     pad("menu")
     leave()
     daily = press(430, y=193)
-    number, weekday = map(int, adb("shell", "date", "+%Y%m%d %u").split())
+    # Без пробела: оболочка телефона режет строку по нему.
+    number, weekday = map(int, adb("shell", "date", "+%Y%m%d:%u").split(":"))
     check((daily.get("world") == number) == (weekday != 6) and daily.get("bag", 0) > 0,
           f"Кнопка «Мир дня» открыла не мир {number}. {daily}")
     home()
