@@ -176,6 +176,7 @@ impl Scene {
         };
         let chest = self.world.buildings[i].chest.is_some();
         let kind = self.world.buildings[i].kind;
+        let said = self.world.said.len();
         match kind {
             _ if chest => (),
             Machine::Neuron | Machine::Screen | Machine::Storage => (),
@@ -194,6 +195,12 @@ impl Scene {
                 return true;
             }
             Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
+            _ if self.world.editor_visit_place(i) => {
+                self.cues.extend(self.world.ear.cues.drain(cues..));
+                for words in self.world.said.split_off(said) {
+                    self.announce(words);
+                }
+            }
             _ => {
                 let omens = self.world.omens.len();
                 let Some(reply) = self.world.editor_switch(cell) else {
