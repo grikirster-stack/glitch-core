@@ -1,7 +1,8 @@
 //! Мячик (scripts/entities/toy_ball.gd, ADR-022): резиновый, прыгучий, с ним просто играют. Его бросают
 //! правой кнопкой, пинают на бегу, головой и взмахом лапы, набивают в воздухе и забирают клавишей E.
 //! В воде и в лаве он плавает, от резины скачет почти без потерь, а скат крыши ловит его и катит вниз.
-//! Соседи пинают его котику и друг другу ([`chase`]), забивают его в ворота и в кольцо ([`score`]).
+//! Соседи и Большой Мур отбивают его котику, соседи — и друг другу ([`chase`]), а забивают его в ворота и
+//! в кольцо ([`score`]).
 //!
 //! В файл мира мячик идёт вещью, которая лежит там же: загрузил мир — подобрал.
 
@@ -10,10 +11,10 @@ mod score;
 
 pub use score::Score;
 
-use super::{ninja::touches, work::words::plural, GameWorld, Input, Omen, STEP};
+use super::{giant, mob::sign, ninja::touches, work::words::plural, GameWorld, Input, Omen, STEP};
 use crate::{
     ball::{Skin, RADIUS},
-    body::Walker,
+    body::{cell_of, Walker},
     catalog::{balance::*, Item},
     hero::ledges,
     inventory::Stack,
@@ -21,6 +22,7 @@ use crate::{
     paws::REACH,
     sound::Sound,
     state::State,
+    worldgen::Cell,
 };
 use alloc::{format, vec::Vec};
 
@@ -44,6 +46,9 @@ const AHEAD: Vec2 = Vec2 { x: 96.0, y: -32.0 };
 const THROWN_REST: f64 = 0.3;
 /// Столько секунд лапа отдыхает после удара по мячику.
 const KICK_CD: f64 = 0.3;
+/// Столько секунд Большой Мур не задевает мячик, который отбил лапой, и тот, что отскочил от его пуза.
+const BAT_REST: f64 = 0.6;
+const BELLY_REST: f64 = 0.35;
 
 /// Мячики мира.
 #[derive(Clone, Debug, Default, State)]
@@ -67,14 +72,23 @@ pub struct Ball {
     pub afloat: bool,
     /// Лежит на уступе дома: на столько точек тот опускается за точку вправо.
     ledge: Option<f64>,
-    /// Сколько раз подряд его коснулись в воздухе и чья лапа была последней, если это лапа котика.
+    /// Сколько раз подряд его коснулись в воздухе и чья лапа была последней, если не соседа.
     pub juggles: i32,
-    toucher: Option<i64>,
-    /// Котики, которых он пока не замечает, и сколько ещё секунд: иначе он лип бы к лапам.
-    rests: Vec<(i64, f64)>,
+    toucher: Option<Paw>,
+    /// Кого он пока не замечает и сколько ещё секунд: иначе он лип бы к лапам.
+    rests: Vec<(Paw, f64)>,
     /// Сколько секунд он не шевелится.
     still: f64,
     pub number: u32,
+}
+
+/// Чья лапа трогает мячик.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+enum Paw {
+    /// Котик с этим номером профиля.
+    Cat(i64),
+    /// Большой Мур.
+    Giant,
 }
 
 impl Balls {
@@ -91,9 +105,12 @@ impl Balls {
     }
 }
 
-/// Куда упадёт мячик, пущенный вверх со скоростью `up`: на ту же высоту в `way` точках сбоку.
-fn lob(way: f64, up: f64, gravity: f64) -> Vec2 {
-    Vec2::new(way * gravity / (2.0 * up.max(1.0)), -up)
+/// Пас навесом: мячик, пущенный вверх со скоростью `up`, упадёт на ту же высоту в `way` точках сбоку, но
+/// вбок летит не медленнее и не быстрее `run`.
+fn lob(way: f64, up: f64, gravity: f64, run: (f64, f64)) -> Vec2 {
+    let speed = (way * gravity / (2.0 * up.max(1.0))) as f32;
+    let speed = f64::from(speed).abs().clamp(run.0, run.1);
+    Vec2::new(if way < 0.0 { -speed } else { speed }, -up)
 }
 
 /// Сколько он прокатится по ровному полу: полёт, отскоки и качение до остановки (`ToyBall.flat_reach`).
@@ -164,7 +181,7 @@ impl Ball {
     }
 
     /// Лежит на полу и почти не катится.
-    fn is_resting(&self) -> bool {
+    pub(super) fn is_resting(&self) -> bool {
         self.grounded && !self.afloat && self.velocity.length() < REST_SPEED
     }
 
@@ -172,15 +189,19 @@ impl Ball {
         (self.still, self.grounded, self.ledge) = (0.0, false, None);
     }
 
-    fn ignore(&mut self, uid: i64, seconds: f64) {
-        self.rests.retain(|(cat, _)| *cat != uid);
-        self.rests.push((uid, seconds));
+    fn ignore(&mut self, paw: Paw, seconds: f64) {
+        self.rests.retain(|(other, _)| *other != paw);
+        self.rests.push((paw, seconds));
+    }
+
+    fn ignores(&self, paw: Paw) -> bool {
+        self.rests.iter().any(|(other, _)| *other == paw)
     }
 
     /// Лапа котика коснулась его. `in_air` — он ещё не упал с прошлого касания.
     fn touch(&mut self, uid: i64, in_air: bool) {
-        self.ignore(uid, BALL_TOUCH_CD);
-        self.toucher = Some(uid);
+        self.ignore(Paw::Cat(uid), BALL_TOUCH_CD);
+        self.toucher = Some(Paw::Cat(uid));
         self.juggles += i32::from(in_air);
         self.wake();
     }
@@ -224,6 +245,7 @@ impl Ball {
         }
         self.spin += self.velocity.x() * STEP / RADIUS;
         self.meet_cats(world);
+        self.meet_giant(world);
         self.still = if self.grounded && self.velocity.length() < 2.0 {
             self.still + STEP
         } else {
@@ -297,13 +319,21 @@ impl Ball {
     /// Сколько раз подряд его подбросили, говорят тому, кто коснулся последним.
     fn end_juggle(&mut self, world: &mut GameWorld) {
         let count = core::mem::take(&mut self.juggles);
-        let player = self.toucher.and_then(|uid| world.seat_of(uid));
+        let player = self.last_player(world);
         let Some(who) = player.filter(|_| count >= BALL_JUGGLE_SAY) else {
             return;
         };
         let times = plural(count.into(), ["раз", "раза", "раз"]);
         let words = format!("Мячик подлетел {count} {times} подряд!");
         world.as_cat(who, |world| world.said.push(words));
+    }
+
+    /// Место котика, который коснулся его последним.
+    fn last_player(&self, world: &GameWorld) -> Option<usize> {
+        match self.toucher? {
+            Paw::Cat(uid) => world.seat_of(uid),
+            Paw::Giant => None,
+        }
     }
 
     fn has_floor(&self, world: &GameWorld) -> bool {
@@ -325,12 +355,35 @@ impl Ball {
     fn meet_cats(&mut self, world: &mut GameWorld) {
         for who in 0..world.players() {
             let (cat, uid) = (world.cat(who), world.uid_of(who));
-            let is_ignored = self.rests.iter().any(|(cat, _)| *cat == uid);
+            let is_open = cat.is_outside() && !self.ignores(Paw::Cat(uid));
             let body = (cat.position, cat.size());
-            if cat.is_outside() && !is_ignored && touches(body, RADIUS - 1.0, self.position) {
+            if is_open && touches(body, RADIUS - 1.0, self.position) {
                 self.bump(world, who);
             }
         }
+    }
+
+    /// Большой Мур — мягкая стенка: мячик, который в него летит, отскакивает от пуза и падает у лап, а
+    /// оттуда Мур его отобьёт. Лежащий и тот, что катится прочь, он не толкает.
+    fn meet_giant(&mut self, world: &mut GameWorld) {
+        let Some(giant) = world.giant.as_ref().filter(|_| !self.ignores(Paw::Giant)) else {
+            return;
+        };
+        let gap = self.position - giant.body.position;
+        let reach = giant::SIZE * 0.5 + Vec2::new(RADIUS - 1.0, RADIUS - 1.0);
+        let run = self.velocity.x();
+        let side = if gap.x().abs() > 0.5 {
+            gap.x().signum()
+        } else {
+            -sign(run)
+        };
+        let is_near = gap.x().abs() <= reach.x() && gap.y().abs() <= reach.y();
+        if !is_near || run * side >= -30.0 {
+            return;
+        }
+        self.velocity.x = (side * (run.abs() * GIANT_BELLY).max(30.0)) as f32;
+        self.ignore(Paw::Giant, BELLY_REST);
+        world.hear_from(self.position, Sound::Step, -12.0, 1.1);
     }
 
     /// Котик задел его телом: на бегу, головой или наступил.
@@ -409,7 +462,7 @@ impl GameWorld {
         };
         self.paws.throw = STAR_THROW_CD;
         self.bag.spend_held();
-        let thrower = self.uid;
+        let thrower = Paw::Cat(self.uid);
         let rests = Vec::from([(thrower, THROWN_REST)]);
         self.add_ball(hand, velocity, skin, Some(thrower), rests);
         self.hear(Sound::Place, -10.0, 1.6);
@@ -425,8 +478,8 @@ impl GameWorld {
         position: Vec2,
         velocity: Vec2,
         skin: Skin,
-        toucher: Option<i64>,
-        rests: Vec<(i64, f64)>,
+        toucher: Option<Paw>,
+        rests: Vec<(Paw, f64)>,
     ) {
         while self.balls.list.len() >= BALL_MAX as usize {
             let oldest = self.balls.list.remove(0);
@@ -472,13 +525,22 @@ impl GameWorld {
         self.omens.push(Omen::Kicked { at });
     }
 
-    /// Лапа соседа: серия набивания кончилась, мячик летит с этой скоростью.
-    fn bat_ball(&mut self, number: u32, velocity: Vec2) {
+    /// Большой Мур отбивает мячик навесом: на `way` точек вбок со скоростью `run`, от и до.
+    pub(super) fn lob_ball(&mut self, number: u32, way: f64, up: f64, run: (f64, f64)) {
+        let velocity = lob(way, up, self.ball_gravity(), run);
+        self.bat_ball(number, velocity, Some(Paw::Giant));
+    }
+
+    /// Лапа соседа или Большого Мура: серия набивания кончилась, мячик летит с этой скоростью.
+    fn bat_ball(&mut self, number: u32, velocity: Vec2, paw: Option<Paw>) {
         let mut balls = core::mem::take(&mut self.balls.list);
         if let Some(ball) = balls.iter_mut().find(|ball| ball.number == number) {
             ball.end_juggle(self);
             ball.velocity = velocity.limit_length(BALL_MAX_SPEED);
-            ball.toucher = None;
+            ball.toucher = paw;
+            if let Some(paw) = paw {
+                ball.ignore(paw, BAT_REST);
+            }
             ball.wake();
             self.hear_from(ball.position, Sound::Hit, -10.0, 1.3);
         }
@@ -501,10 +563,15 @@ impl GameWorld {
         fits
     }
 
-    /// Ближайший живой котик на улице, не дальше `limit`: ему и пас.
-    fn playmate(&self, at: Vec2, limit: f64) -> Option<Vec2> {
+    /// Место ближайшего живого котика на улице, не дальше `limit`: ему и пас.
+    pub(super) fn playmate(&self, at: Vec2, limit: f64) -> Option<usize> {
         let who = self.cat_near(at, |hero| hero.is_outside())?;
-        let place = self.cat(who).position;
-        (place.distance_to(at) < limit).then_some(place)
+        (self.cat(who).position.distance_to(at) < limit).then_some(who)
+    }
+
+    /// Мячик в постройке: на нажимной плитке, в воротах. Чужие лапы его оттуда не выбивают.
+    pub(super) fn is_in_scheme(&self, ball: &Ball) -> bool {
+        let (x, y) = cell_of(ball.position);
+        self.building_at(Cell { x, y }).is_some()
     }
 }

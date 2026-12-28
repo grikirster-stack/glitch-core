@@ -8,12 +8,11 @@
 use super::{lob, lob_to_rest, Ball};
 use crate::{
     ball::RADIUS,
-    body::{cell_of, nearly},
+    body::nearly,
     catalog::balance::*,
     math::Vec2,
     state::State,
     world::{folk::Walker, GameWorld, STEP},
-    worldgen::Cell,
 };
 use alloc::{borrow::ToOwned, string::String};
 
@@ -258,8 +257,7 @@ impl GameWorld {
     /// отдать пас.
     fn wants<T: Neighbor>(&self, group: &mut [T], who: usize, ball: &Ball) -> bool {
         let at = ball.position;
-        let (x, y) = cell_of(at);
-        if !covers(group, who, at) || self.building_at(Cell { x, y }).is_some() {
+        if !covers(group, who, at) || self.is_in_scheme(ball) {
             return false;
         }
         let body = group[who].body();
@@ -273,6 +271,7 @@ impl GameWorld {
     fn choose_pass<T: Neighbor>(&self, group: &[T], who: usize, at: Vec2) -> Option<Pass> {
         let x = at.x();
         if let Some(hero) = self.playmate(at, NPC_BALL_PASS) {
+            let hero = self.cat(hero).position;
             let is_aside = (hero.x() - x).abs() > OVER;
             let home = if group[who].chaser().post >= x {
                 ASIDE
@@ -364,16 +363,17 @@ impl GameWorld {
             return;
         };
         let way = pass.to - at.x();
-        let side = if way >= 0.0 { 1.0 } else { -1.0 };
         let velocity = if pass.is_hero {
-            let Vec2 { x, y } = lob(way, NPC_BALL_UP, self.ball_gravity());
-            let run = f64::from(x).abs().clamp(PASS_RUN.0, PASS_RUN.1);
-            Vec2::new(side * run, y.into())
+            lob(way, NPC_BALL_UP, self.ball_gravity(), PASS_RUN)
         } else {
             lob_to_rest(way, NPC_BALL_UP, self.ball_gravity())
         };
-        self.bat_ball(number, velocity);
-        swing(&mut group[who], side, pass.is_hero);
+        self.bat_ball(number, velocity, None);
+        swing(
+            &mut group[who],
+            if way < 0.0 { -1.0 } else { 1.0 },
+            pass.is_hero,
+        );
     }
 }
 

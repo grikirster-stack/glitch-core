@@ -200,6 +200,8 @@ pub struct Paws {
     /// Через сколько секунд лапы снова бросят звёздочку.
     pub(crate) throw: f64,
     digging: bool,
+    /// Это нажатие уже копает или рубит: Большого Мура, который подошёл под лапу, оно не обидит.
+    pub(crate) works: bool,
     /// В мастерской задержка общая для всего нажатия, даже если навести на другой блок.
     dig_pause: f64,
     /// Клетку помним и после угасания креста, пока кнопка зажата.
@@ -250,6 +252,7 @@ impl Paws {
             self.dig_pause = 0.;
             self.progress = 0.;
             self.target = None;
+            self.works = false;
         }
         self.digging = hands.dig;
         self.throw = (self.throw - dt).max(0.);
@@ -303,7 +306,7 @@ impl Paws {
     pub fn chop(&mut self, land: &Land, hero: &Hero, at: Vec2, done: f64, dt: f64) {
         self.point(land, hero, at, dt);
         self.progress = done;
-        self.digging = true;
+        (self.digging, self.works) = (true, true);
     }
 
     /// Лапы бьют врага. Клетка под ним копаться не начнёт, а начатая подождёт.
@@ -369,6 +372,7 @@ impl Paws {
             }
             return;
         };
+        self.works = true;
         if self.target != Some(aim) {
             self.target = Some(aim);
             self.progress = 0.;

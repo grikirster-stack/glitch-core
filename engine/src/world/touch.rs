@@ -3,8 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked, Taken,
-    Talk, Told, Work, STEP,
+    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
+    Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -83,6 +83,8 @@ pub enum Deed {
     Neighbour,
     /// Забрать мячик.
     Ball,
+    /// Погладить Большого Мура, а сердитого угостить.
+    Giant,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -287,6 +289,14 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Talk);
             return Some(Target { cell, deed });
         }
+        let giant = self.giant_at_hand().map(|giant| {
+            let (x, y) = cell_of(giant.body.position);
+            let (cell, deed) = (Cell { x, y }, Deed::Giant);
+            (self.wants_giant(giant, aim), Target { cell, deed })
+        });
+        if let Some((_, target)) = giant.filter(|(is_wanted, _)| *is_wanted) {
+            return Some(target);
+        }
         let working = self.nearest(|i, away| self.deed(i, away));
         // Терминал уступает только той постройке, что ближе него.
         let terminal = self.terminal_at_hand().map(|(away, cell)| {
@@ -308,6 +318,10 @@ impl GameWorld {
             )
         });
         let best = door.or(working);
+        // Спокойный Мур уселся у грядки — E сначала достаётся ей.
+        if let Some((_, target)) = giant.filter(|_| best.is_none()) {
+            return Some(target);
+        }
         // Мячик у дерева лежит не случайно: он раньше плодов.
         if let Some(ball) = self.ball_beside().filter(|_| best.is_none()) {
             let (x, y) = cell_of(self.balls.list[ball].position);
@@ -531,16 +545,17 @@ impl GameWorld {
             }
         }
         let free = match target.map(|target| target.deed) {
-            Some(Deed::Bell) => Some(yard::bell_center(self.land.camp)),
-            Some(Deed::Neighbour) => Some(self.neighbour.pos),
-            Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
-            Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
+            Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
+            Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
+            Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
+            Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
+            Some(Deed::Grave) => Some((self.graves[self.grave_near(self.hero.position)?].at, BOX)),
             _ => None,
         };
         let shown = match free {
-            Some(place) => {
+            Some((place, frame)) => {
                 let spot = at - place;
-                BOX.contains(spot.x, spot.y)
+                frame.contains(spot.x, spot.y)
             }
             None => target.is_some_and(|target| target.cell == cell && acts(&target.deed)),
         };
@@ -607,6 +622,13 @@ impl GameWorld {
                 key.used = true;
                 let ball = self.ball_beside().filter(|_| fresh)?;
                 return Some(Reply::Caught(self.take_ball(ball)));
+            }
+            (Deed::Giant, _) => {
+                key.used = true;
+                if fresh {
+                    self.pet_giant();
+                }
+                return None;
             }
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;
@@ -765,7 +787,7 @@ impl GameWorld {
         let Building { kind, cell, .. } = self.buildings[i];
         let held = self.bag.selected_stack().item;
         match kind {
-            Kind::Burner => return Some(self.stoke(i)),
+            Kind::Burner => return Some(self.stoke(i, self.bag.selected_stack())),
             Kind::Ember if held == Item::COAL => {
                 let reply = self.add_coal(i);
                 if matches!(reply, Reply::Loaded(_)) {
@@ -773,13 +795,9 @@ impl GameWorld {
                 }
                 return Some(reply);
             }
-            Kind::Pharos => return Some(self.tend_lighthouse(i)),
-            Kind::Lever => self.flip(i),
-            Kind::Button => self.press(i),
+            Kind::Pharos => return Some(self.tend_lighthouse(i, held)),
             Kind::Dispenser if held == Item::FLOWER => return Some(self.tie_flower(i)),
-            Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
             Kind::Barrel => return Some(self.draw_water(i)),
-            Kind::Siren => return Some(self.sound_siren(i)),
             Kind::LightBud => return Some(self.pluck(i)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
             Kind::Dynamite | Kind::AtomBomb => return self.tend_fuse(i),
@@ -797,21 +815,13 @@ impl GameWorld {
                 self.work_pylon(cell);
                 return None;
             }
-            Kind::Piano => {
-                self.play_note(i);
-                self.hero.feats.sang = true;
-                return Some(Reply::Switched(cell));
-            }
             Kind::Goal | Kind::Hoop => {
                 self.clear_score(i);
                 return None;
             }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
-            _ if self.toggle(i) => {}
-            _ => return Some(Reply::Foreign(cell)),
+            _ => self.switch_device(i).or(Some(Reply::Foreign(cell))),
         }
-        self.hear_switch(i);
-        Some(Reply::Switched(cell))
     }
 
     /// Player.edit_use переключает устройство пустой лапой. В обзоре
@@ -821,11 +831,34 @@ impl GameWorld {
             return None;
         }
         let i = self.building_at(cell)?;
-        if !self.toggle(i) {
-            return None;
+        let reply = match &self.buildings[i].work {
+            Work::Burner(_) => self.stoke(i, Stack::EMPTY),
+            Work::Pharos(pharos) if pharos.color == YELLOW => {
+                self.tend_lighthouse(i, Stack::EMPTY.item)
+            }
+            _ => self.switch_device(i)?,
+        };
+        self.hear(Sound::Pickup, -12., 1.2);
+        Some(reply)
+    }
+
+    /// Одинаковое действие у пустой лапы на прогулке и в обзоре.
+    fn switch_device(&mut self, i: usize) -> Option<Reply> {
+        let Building { kind, cell, .. } = self.buildings[i];
+        match kind {
+            Kind::Lever => self.flip(i),
+            Kind::Button => self.press(i),
+            Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
+            Kind::Siren => return Some(self.sound_siren(i)),
+            Kind::Piano => {
+                self.play_note(i);
+                self.hero.feats.sang = true;
+                return Some(Reply::Switched(cell));
+            }
+            _ if self.toggle(i) => {}
+            _ => return None,
         }
         self.hear_switch(i);
-        self.hear(Sound::Pickup, -12., 1.2);
         Some(Reply::Switched(cell))
     }
 
@@ -862,8 +895,7 @@ impl GameWorld {
 
     /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
     /// в рюкзак, а то, что уже горело, пропадает.
-    fn stoke(&mut self, i: usize) -> Reply {
-        let held = self.bag.selected_stack();
+    fn stoke(&mut self, i: usize, held: Stack) -> Reply {
         let building = &mut self.buildings[i];
         let cell = building.cell;
         let Work::Burner(burner) = &mut building.work else {
@@ -928,8 +960,7 @@ impl GameWorld {
     }
 
     /// Вставить линзу, а без неё погасить или зажечь прожектор.
-    fn tend_lighthouse(&mut self, i: usize) -> Reply {
-        let held = self.bag.selected_stack().item;
+    fn tend_lighthouse(&mut self, i: usize, held: Item) -> Reply {
         let cell = self.buildings[i].cell;
         let Work::Pharos(pharos) = &mut self.buildings[i].work else {
             return Reply::Foreign(cell);

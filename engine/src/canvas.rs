@@ -136,6 +136,32 @@ impl Draw {
         }
     }
 
+    /// Перенести фигуру: каждая её точка уходит туда, куда скажет `place`, а толщина растёт в `scale` раз.
+    pub fn carry(&mut self, place: impl Fn(Vec2) -> Vec2, scale: f32) {
+        match self {
+            Self::Rect(rect, _) | Self::Glow(rect, _) | Self::Picture { to: rect, .. } => {
+                let corner = |x, y| place(Vec2 { x, y });
+                let (from, to) = (corner(rect.x, rect.y), corner(rect.right(), rect.bottom()));
+                *rect = Rect::new(from.x, from.y, to.x - from.x, to.y - from.y);
+            }
+            Self::Line {
+                from, to, width, ..
+            } => {
+                (*from, *to) = (place(*from), place(*to));
+                *width *= scale;
+            }
+            Self::Circle { center, radius, .. } => {
+                *center = place(*center);
+                *radius *= scale;
+            }
+            Self::Triangle(corners, _) | Self::Cone(corners, _) => {
+                *corners = corners.map(place);
+            }
+            Self::Turned { corners, .. } => *corners = corners.map(place),
+            Self::Blob(points, _) => points.iter_mut().for_each(|point| *point = place(*point)),
+        }
+    }
+
     /// Картинка целиком и точка в точку: без растяжения.
     pub fn is_whole(&self) -> bool {
         match self {
@@ -290,6 +316,19 @@ impl Canvas {
         self.origin = self.point(by);
         draw(self);
         self.origin = origin;
+    }
+
+    /// Нарисовать что-то вокруг начала координат в `scale` раз крупнее.
+    pub fn enlarged(&mut self, scale: f32, draw: impl FnOnce(&mut Self)) {
+        let (origin, first) = (self.origin, self.list.len());
+        draw(self);
+        let place = |point: Vec2| Vec2 {
+            x: origin.x + (point.x - origin.x) * scale,
+            y: origin.y + (point.y - origin.y) * scale,
+        };
+        for draw in &mut self.list[first..] {
+            draw.carry(place, scale);
+        }
     }
 
     fn point(&self, point: Vec2) -> Vec2 {
