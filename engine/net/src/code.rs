@@ -169,8 +169,8 @@ pub(crate) struct Move {
 }
 
 impl Past {
-    /// Больше котиков один байт заголовка не сосчитает.
-    pub const SEATS: usize = 31;
+    /// В первом байте три флага и число мест. Только для большой команды нужен ещё байт.
+    const EXTENDED: u8 = 31;
     /// На съеденное у каждого два бита. Три — число дальше отдельно.
     const MANY: u64 = 3;
 
@@ -184,12 +184,16 @@ impl Past {
 
     pub fn encode(&mut self, turn: &Turn, eaten: &[u64]) -> Vec<u8> {
         let players = turn.inputs.len();
-        assert!(players <= Self::SEATS && eaten.len() == players);
+        assert!(players <= crate::SERVER_SEATS && eaten.len() == players);
         assert!(players == self.presses.len() || !turn.crossings.is_empty());
         let clock = turn.unix != self.unix;
         let flags = [clock, !turn.crossings.is_empty(), !turn.deeds.is_empty()];
         let flags = flags.iter().rev();
-        let mut out = vec![flags.fold(players as u8, |out, &flag| out << 1 | u8::from(flag))];
+        let short = (players as u8).min(Self::EXTENDED);
+        let mut out = vec![flags.fold(short, |out, &flag| out << 1 | u8::from(flag))];
+        if short == Self::EXTENDED {
+            out.push(players as u8 - short);
+        }
         if clock {
             signed(turn.unix.wrapping_sub(self.unix), &mut out);
         }
@@ -227,7 +231,16 @@ impl Past {
     pub fn decode(&mut self, mut bytes: &[u8]) -> Option<Move> {
         let input = &mut bytes;
         let head = u8::read(input)?;
-        let players = usize::from(head >> 3);
+        let short = head >> 3;
+        let extra = if short == Self::EXTENDED {
+            u8::read(input)?
+        } else {
+            0
+        };
+        let players = usize::from(short) + usize::from(extra);
+        if players > crate::SERVER_SEATS {
+            return None;
+        }
         if head & 1 != 0 {
             self.unix = self.unix.wrapping_add(read_signed(input)?);
         }
@@ -261,5 +274,29 @@ impl Past {
             deeds: deeds.map(|(who, deed)| (who.into(), deed)).collect(),
         };
         input.is_empty().then_some(Move { turn, eaten })
+    }
+}
+
+#[test]
+fn both_small_and_large_teams_fit_the_turn_header() {
+    for count in [0, 1, 4, 30, 31, 32, crate::SERVER_SEATS] {
+        let turn = Turn {
+            inputs: vec![Input::default(); count],
+            ..Turn::default()
+        };
+        let mut writer = Past {
+            unix: 0,
+            presses: vec![Press::default(); count],
+        };
+        let mut reader = writer.clone();
+        let eaten = vec![1; count];
+        let bytes = writer.encode(&turn, &eaten);
+        assert_eq!(
+            bytes.len(),
+            1 + usize::from(count >= 31) + count.div_ceil(2)
+        );
+        let received = reader.decode(&bytes).unwrap();
+        assert_eq!(received.turn.inputs.len(), count);
+        assert_eq!(received.eaten, eaten);
     }
 }

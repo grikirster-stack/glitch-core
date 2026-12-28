@@ -39,7 +39,7 @@ use crate::{
     terrain::Lands,
     worldgen::Cell,
 };
-use alloc::{string::String, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 /// Своё у каждого котика. Из этого списка выходят и [`Mate`], и смена хода.
 macro_rules! own {
@@ -152,6 +152,7 @@ macro_rules! own {
             rest: _,
             mates: _,
             turn: _,
+            warden: _,
         }| ();
     };
 }
@@ -218,6 +219,19 @@ own! {
     focus: Focus,
     #[state(skip)]
     calls: Calls,
+}
+
+/// Мир на сервере никому не принадлежит. Котик, который лежит в его файле, — сторож: он на месте, только пока
+/// никто не играет, и тогда мир стоит. Первый гость занимает его место, и дальше всё как у хозяина с друзьями.
+#[derive(Default, State)]
+pub(super) enum Warden {
+    /// Сторожа нет: у мира есть хозяин.
+    #[default]
+    None,
+    /// Сторож один в мире.
+    Alone,
+    /// Играют гости, а он ждёт здесь.
+    Aside(Box<Mate>),
 }
 
 /// С чем котик приходит в чужой мир. Всё это из его профиля.
@@ -391,6 +405,11 @@ impl GameWorld {
         self.mates.len().max(1)
     }
 
+    /// Держит ли мир сервер: хозяина в нём нет, все здесь гости.
+    pub fn is_served(&self) -> bool {
+        !matches!(self.warden, Warden::None)
+    }
+
     /// Место котика, который сейчас в полях мира.
     pub fn seated(&self) -> usize {
         self.turn.unwrap_or(0)
@@ -444,6 +463,23 @@ impl GameWorld {
             mates[who].trade_places(self);
         }
         self.mates = mates;
+    }
+
+    /// Убрать котика с этого места. Нулевое пустым не бывает: его занимает следующий.
+    pub(super) fn vacate(&mut self, who: usize) {
+        self.share_turn();
+        if who == 0 {
+            self.pass_turn(1);
+            self.turn = None;
+        }
+        self.mates.remove(who);
+    }
+
+    /// Пришёл первый гость сервера: место сторожа — его.
+    pub(super) fn relieve_warden(&mut self) {
+        self.pass_turn(1);
+        self.turn = None;
+        self.warden = Warden::Aside(self.mates.remove(0).into());
     }
 
     /// Сделать общее дело посреди чужого хода.
@@ -532,7 +568,7 @@ impl GameWorld {
     }
 
     /// Живой ли он и в кабине ли котолёта.
-    pub(super) fn is_aboard(&self, who: usize) -> bool {
+    pub fn is_aboard(&self, who: usize) -> bool {
         let cat = self.cat(who);
         let house = self.visit_of(who).and_then(Visit::house);
         !cat.is_dead() && cat.indoors && house.is_none()

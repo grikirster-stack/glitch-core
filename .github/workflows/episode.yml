@@ -134,9 +134,34 @@ jobs:
           path: engine/target/android/episode.png
           if-no-files-found: warn
 
+  server:
+    name: Сервер Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Один файл без библиотек системы: musl и линкер из самого Rust. Запустится на любом Linux x86_64.
+      - name: Собрать сервер и гостей без окна
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --manifest-path engine/Cargo.toml --release --locked --offline --package mur-server \
+            --bin mur-server --example visitors --target x86_64-unknown-linux-musl
+      # Четверо входят и выходят, мир засыпает, сигнал гасит сервер с игроком внутри, перезапуск не переписывает мир.
+      - name: Сервер на Linux
+        run: |
+          out=engine/target/x86_64-unknown-linux-musl/release
+          python3 -B engine/server/smoke.py "$out/mur-server" "$out/examples/visitors"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-server-linux
+          path: engine/target/x86_64-unknown-linux-musl/release/mur-server
+          if-no-files-found: error
+
   preview:
     name: Тестовый релиз Rust
-    needs: [desktop, android]
+    needs: [desktop, android, server]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_preview
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -156,7 +181,11 @@ jobs:
         with:
           name: mur-episode-android
           path: android
-      - name: Опубликовать проверенную пару из этого запуска
+      - uses: actions/download-artifact@v4
+        with:
+          name: mur-server-linux
+          path: server
+      - name: Опубликовать сборки, проверенные в этом запуске
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -165,12 +194,16 @@ jobs:
           test -s windows/mur-episode.exe
           test -s windows/THIRD_PARTY.txt
           test -s android/mur-episode-debug.apk
+          test -s server/mur-server
           zip -j "$tag-windows.zip" windows/mur-episode.exe windows/THIRD_PARTY.txt
           cp android/mur-episode-debug.apk "$tag-android-debug.apk"
-          sha256sum "$tag-windows.zip" "$tag-android-debug.apk" > SHA256SUMS.txt
+          # Артефакт теряет право на запуск, архив его хранит.
+          chmod +x server/mur-server
+          tar -czf "$tag-server-linux-x86_64.tar.gz" -C server mur-server
+          sha256sum "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" > SHA256SUMS.txt
           cp engine/client/PREVIEW.md notes.md
           echo >> notes.md
           echo "[Управление]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/engine/client/README.md) · [Проверки]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)" >> notes.md
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Мур-Глитч на Rust · тестовая сборка №$GITHUB_RUN_NUMBER" --notes-file notes.md \
-            "$tag-windows.zip" "$tag-android-debug.apk" SHA256SUMS.txt
+            "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" SHA256SUMS.txt

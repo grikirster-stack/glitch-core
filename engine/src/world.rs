@@ -184,7 +184,7 @@ use city_hall::CityHall;
 use dawn::{Ores, Regrowth};
 use effort::Effort;
 use indoors::Visit;
-use mates::{Lessons, Mate};
+use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
 use phantom::Glimpse;
@@ -561,6 +561,8 @@ pub struct GameWorld {
     /// месте — пустышка. Пока мир закрыт для друзей, список пуст.
     mates: Vec<Mate>,
     turn: Option<usize>,
+    /// Держит ли этот мир сервер и где его сторож.
+    warden: Warden,
     /// Номер профиля того, чей ход. У хозяина мира — ноль.
     pub uid: i64,
     pub hero: Hero,
@@ -917,6 +919,7 @@ impl GameWorld {
             fountain_days: fountain::Days::default(),
             mates: Vec::new(),
             turn: None,
+            warden: Warden::default(),
             uid: 0,
             hero,
             potions: Vec::new(),

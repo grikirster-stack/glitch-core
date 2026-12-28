@@ -663,9 +663,23 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КУДА ЛЕТИМ
 
+    /// Мир на сервере никуда не улетает: на земле остаются другие котики и их дома. Котолёт облетает планету с теми,
+    /// кто сел в кабину, и садится на ту же площадку.
+    pub fn laps(&self) -> bool {
+        self.is_served() && !self.is_story()
+    }
+
+    /// Летит ли котик, чей ход. Облёт видят только те, кто в кабине.
+    pub fn is_in_flight(&self) -> bool {
+        self.voyage.flight.is_some() && (!self.laps() || self.is_aboard(self.seated()))
+    }
+
     /// Открыт ли маршрут в этот край. Где уже были — всегда, а дальше по цепочке пускают задания
     /// деревни. Первый перелёт открыт сразу.
     pub fn can_fly(&self, to: Biome) -> bool {
+        if self.laps() {
+            return to == self.land.biome;
+        }
         let voyage = &self.voyage;
         let known = voyage.visited.contains(&to);
         let opened = || place(to) <= 1 || voyage.helped >= TASKS;
@@ -676,6 +690,8 @@ impl GameWorld {
     pub fn destination(&self) -> Option<Biome> {
         if self.is_story() {
             return Some(Biome::Snow).filter(|_| self.land.biome == Biome::Meadow);
+        } else if self.laps() {
+            return Some(self.land.biome);
         }
         let open = |land: &Biome| self.can_fly(*land);
         let voyage = &self.voyage;
