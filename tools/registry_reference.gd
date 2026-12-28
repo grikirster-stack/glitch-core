@@ -60,12 +60,14 @@ const WORDS := {
 	"Котёл варит": "Status", "Прошлая варка": "Status", "Садовница назвала": "Status", "Секретный рецепт этого": "Status",
 	"Из твоей книги": "Status", "Это в котёл не": "Unfit", "Это дар другого": "Unfit", "В котле уже": "Repeated",
 	"Котёл закипел": "Boiled", "В котле:": "Added", "Из котла снова": "Returned", " из 6. Дальше ": "Dim", "зажглась (": "Lit",
+	"Чинят камнем": "Arm",
 }
 
 var _world: Node
 var _game: Node
 var _save: GDScript
 var _machines: GDScript
+var _plates: GDScript
 var _items: GDScript
 var _hero: Node2D
 var _ears: Node   # engine/tools/sound_spy.gd
@@ -86,6 +88,7 @@ func _run() -> void:
 	_game = root.get_node("Game")
 	_save = load("res://scripts/core/save.gd")
 	_machines = load("res://scripts/machines/machine_base.gd")
+	_plates = load("res://scripts/machines/machine_plates.gd")
 	_items = load("res://scripts/entities/item_entity.gd")
 	_game.connect("notification", _heard)
 	_world.blind = true
@@ -373,14 +376,15 @@ func _act() -> Dictionary:
 		18, 19, 20, 21, 22, 23, 24, 25, 26:
 			return _use(c)
 		27:
-			# Правая кнопка или палец с киркой: по вещи — это E, а не работа для лап.
+			# Правая кнопка или палец с киркой: по вещи — это E, а не работа для лап. Помятую налётом
+			# чинят и по облачку над ней.
 			var act := _hold(HELD[_rng.randi_range(0, HELD.size() - 1)], c, 60.0)
 			var placing := _rng.randf() < 0.6
+			_plates._frame = -1   # кадры здесь стоят, а лесенку табличек игра помнит до следующего
 			act["do"] = "tap"
 			act["placing"] = placing
-			act["use"] = not _hero.use_target(_world.cell_to_world(c), placing).is_empty()
-			# «Подойди к двери» — про домик Мурграда, а домики в ядро ещё не перенесены.
-			act["far"] = placing and _hero._use_far(_world.cell_to_world(c)).contains("Подойди ближе")
+			act["at"] = _cloud(m) if m.raid_stopped and act["slot"] % 2 == 0 else _world.cell_to_world(c)
+			act["tap"] = _tap(act["at"], placing)
 			return act
 		28:
 			# Дуг в ядре то не хватает, то горят все, а то и отсчёт уже идёт.
@@ -388,6 +392,33 @@ func _act() -> Dictionary:
 			_game.relay_active = _rng.randf() < 0.3
 			return {"do": "arcs", "cell": c, "arcs": _game.core_arcs, "relay": _game.relay_active}
 	return {"do": "pack", "cell": c, "bag": _pack()}
+
+
+## Середина облачка над помятой постройкой.
+func _cloud(m: Node2D) -> Vector2:
+	return m.global_position + _machines.MEND_PLATE.get_center() - Vector2(0.0, _plates.lift(m))
+
+
+## Чем станет нажатие в этой точке: Tap из engine/src/world/touch.rs. Пусто — решают лапы. Камень для
+## облачка котик берёт в лапу сам, а рюкзак здесь остаётся каким был.
+func _tap(at: Vector2, placing: bool) -> String:
+	var held: int = _hero.inv.selected
+	var slots: Array = _hero.inv.slots.duplicate()
+	var armed: bool = _hero._hand_mends()
+	var answered: bool = _hero.take_to_mend(at, placing)
+	var arms: bool = not armed and (_hero._hand_mends() or _said.has("Arm"))
+	_hero.inv.selected = held
+	_hero.inv.slots.assign(slots)
+	_said.clear()
+	if arms:
+		return "Arm"
+	if answered:
+		return "Far"
+	var target: Dictionary = _hero.use_target(at, placing)
+	if not target.is_empty():
+		return "Mend" if target["kind"] == "repair" else "Use"
+	# «Подойди к двери» — про домик Мурграда, а домиков в этой выгрузке нет.
+	return "Far" if placing and _hero._use_far(at).contains("Подойди ближе") else ""
 
 
 ## Нажать E у постройки и подержать. Курсор на ней, рядом или на двери неподалёку, и в долгом нажатии

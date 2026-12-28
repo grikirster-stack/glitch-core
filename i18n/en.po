@@ -10585,6 +10585,10 @@ msgid "{planted} Росток взял твою ДНК — {colors}."
 msgstr "{planted} The sprout took your DNA — {colors}."
 
 #: scripts/entities/player.gd
+msgid "«%s» из рюкзака — в лапе. Нажми ещё раз"
+msgstr "“%s” from your backpack is in your paw. Press again"
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "“%s” from your backpack is in your paw. Tap the ghost again"
 
@@ -11357,6 +11361,10 @@ msgstr "The thicker the rubber, the higher it throws you."
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"
 msgstr "Blueprint: %s"
+
+#: scripts/entities/player.gd
+msgid "Чинят камнем или хламом, а в рюкзаке их нет. Накопай камня!"
+msgstr "Fixing takes stone or scrap, and your backpack has none. Dig up some stone!"
 
 #: scripts/entities/player.gd
 msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"

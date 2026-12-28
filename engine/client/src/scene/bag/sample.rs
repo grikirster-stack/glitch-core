@@ -389,13 +389,11 @@ impl Scene {
         let [title, nothing] = titles(world.buildings[i].kind);
         let bench = world.bench(i);
         let Area(x, y, wide, tall) = sheet.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         canvas.label(x + 8, y + 10, big, title, TITLE);
         let Area(left, top, side, deep) = sheet.close;
         let hot = self.is_hot() && sheet.close.holds(self.cursor());
-        canvas.rect(left, top, side, deep, if hot { 0x244257 } else { 0x1c2e3d });
-        canvas.border(left, top, side, deep, EDGE);
+        crate::title::control(canvas, (left, top, side, deep), hot);
         canvas.centred(sheet.close, big, if phone { "Закрыть" } else { "×" }, TEXT);
         let line = |canvas: &mut Canvas, down: i32, words: &str, most: usize, color| {
             let mut rows = wrap(words, sheet.letters);
@@ -468,14 +466,14 @@ impl Scene {
         let big = self.sheet().big;
         let icon = SIZE * big;
         let hot = self.is_hot() && area.holds(self.cursor());
-        let paper = blend(CELL, 0xffffff, if hot { 24 } else { 0 });
-        canvas.rect(x, y, wide, tall, paper);
+        let paper = crate::title::shade(hot, false);
         let edge = match place.rank {
             _ if place.is_now => HELD,
             Some(_) => blend(paper, HELD, 140),
-            None => blend(paper, 0xffffff, 46),
+            None if hot => crate::title::MINT,
+            None => EDGE,
         };
-        canvas.border(x, y, wide, tall, edge);
+        crate::title::panel(canvas, (x, y, wide, tall), edge, paper);
         let (left, top) = (x + 3, y + (tall - icon) / 2);
         if item != Item::NONE {
             self.draw_icon(canvas, item, (left, top), icon);

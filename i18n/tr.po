@@ -10585,6 +10585,10 @@ msgid "{planted} Росток взял твою ДНК — {colors}."
 msgstr "{planted} Filiz DNA'nı aldı — {colors}."
 
 #: scripts/entities/player.gd
+msgid "«%s» из рюкзака — в лапе. Нажми ещё раз"
+msgstr "Çantadan “%s” patinde. Bir daha bas"
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "Çantadan “%s” patinde. Hayalete bir daha dokun"
 
@@ -11357,6 +11361,10 @@ msgstr "Kauçuk ne kadar kalınsa o kadar yükseğe fırlatır."
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"
 msgstr "Plan: %s"
+
+#: scripts/entities/player.gd
+msgid "Чинят камнем или хламом, а в рюкзаке их нет. Накопай камня!"
+msgstr "Onarmak için taş ya da hurda gerek, çantanda ise yok. Biraz taş kaz!"
 
 #: scripts/entities/player.gd
 msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"

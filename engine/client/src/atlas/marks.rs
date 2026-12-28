@@ -1,6 +1,7 @@
 //! «Знаки цвета на лучах» из настроек игры (ADR-030). В атласе можно
 //! рассмотреть все семь знаков до входа в мир, даже если они выключены.
-use super::{ink, text, Canvas, GOLD, INK, IVORY, MINT};
+use super::{ink, Canvas};
+use crate::title::{centered, page, panel, shade, wide_button, BORDER, GOLD, LIGHT, MINT, TEXT};
 use crate::{keys::Labels, scene, screen::Device, worlds, Action, App, Touch};
 use mur_glitch_core::{art::pal::BEAM, godot::Variant, machines::marks};
 
@@ -71,12 +72,12 @@ impl App {
             Device::Gamepad => "R3",
             Device::Touch => "",
         };
-        let accent = if on { MINT } else { IVORY };
+        let accent = if on { MINT } else { TEXT };
         panel(
             c,
-            OPEN,
-            if on { MINT } else { 0x735985 },
-            if on { 0x22525b } else { INK },
+            OPEN.into(),
+            if on { MINT } else { BORDER },
+            shade(on, false),
         );
         centered(c, 359, 43, 2, "Знаки", accent);
         let state = if on { "Да" } else { "Нет" };
@@ -85,31 +86,25 @@ impl App {
         } else {
             format!("{key} / {state}")
         };
-        centered(c, 359, 66, 1, &status, accent);
+        centered(c, 359, 66, 1, &status, LIGHT);
         if !self.marks.open() {
             return;
         }
 
-        for y in 0..c.size.1 {
-            for dot in c.row(y) {
-                *dot = 0xff000000 | super::blend(*dot, 0x110e21, 182);
-            }
-        }
-        panel(c, [48, 31, 544, 298], 0x9675a3, INK);
-        centered(c, 320, 51, 3, "Знаки цвета на лучах", IVORY);
+        page(c, "Знаки цвета на лучах", 3);
         for (x, mask) in (110..).step_by(70).zip([1, 2, 4, 3, 6, 5, 7]) {
             let color = ink(BEAM[usize::from(mask)]);
             c.rect(x - 29, 112, 58, 4, color);
             bead(c, x, 114, 5, mask);
-            centered(c, x, 144, 1, scene::color(mask), IVORY);
+            centered(c, x, 144, 1, scene::color(mask), TEXT);
         }
         centered(c, 320, 168, 2, "Как смешиваются цвета", GOLD);
         for (x, a, b) in [(154, 1, 2), (320, 2, 4), (486, 1, 4)] {
             bead(c, x - 50, 212, 3, a);
-            centered(c, x - 25, 205, 2, "+", IVORY);
+            centered(c, x - 25, 205, 2, "+", TEXT);
             bead(c, x, 212, 3, b);
             for y in [208, 214] {
-                c.rect(x + 20, y, 11, 2, IVORY);
+                c.rect(x + 20, y, 11, 2, TEXT);
             }
             bead(c, x + 50, 212, 3, a | b);
         }
@@ -118,8 +113,6 @@ impl App {
             Device::Gamepad => ("B", "A"),
             Device::Touch => ("", ""),
         };
-        panel(c, BACK, 0x92799e, 0x352843);
-        panel(c, SWITCH, MINT, if on { 0x22525b } else { INK });
         let name = |key: &str, text: &str| {
             if key.is_empty() {
                 text.to_owned()
@@ -127,28 +120,24 @@ impl App {
                 format!("{key}  {text}")
             }
         };
-        centered(c, 198, 263, 2, &name(back, "Назад"), IVORY);
-        centered(
+        wide_button(
             c,
-            410,
-            263,
-            2,
+            BACK.into(),
+            &name(back, "Назад"),
+            false,
+            shade(false, false),
+        );
+        wide_button(
+            c,
+            SWITCH.into(),
             &name(toggle, &format!("Знаки: {state}")),
-            MINT,
+            on,
+            shade(on, false),
         );
         if self.marks == Card::Failed {
             centered(c, 320, 306, 1, "Не удалось сохранить настройку", GOLD);
         }
     }
-}
-
-pub(super) fn panel(c: &mut Canvas, [x, y, w, h]: [i32; 4], rim: u32, fill: u32) {
-    c.panel(x, y, w, h, rim);
-    c.panel(x + 2, y + 2, w - 4, h - 4, fill);
-}
-
-pub(super) fn centered(c: &mut Canvas, x: i32, y: i32, size: i32, line: &str, color: u32) {
-    c.label(x - text::width(line, size) / 2, y, size, line, color);
 }
 
 fn bead(c: &mut Canvas, x: i32, y: i32, n: i32, mask: u8) {

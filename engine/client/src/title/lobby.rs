@@ -1,7 +1,10 @@
 //! «Играть вместе»: миры друзей рядом, вход по коду и дорога в чужой мир.
 mod entry;
 
-use super::{centered, panel, Rect, BORDER, GOLD, INK, LIGHT, MINT, RULES, TEXT};
+use super::{
+    centered, page, panel, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT, RULES,
+    TEXT,
+};
 use crate::{atlas, render::Canvas, text, Action};
 use entry::Entry;
 use mur_glitch_core::{
@@ -108,34 +111,6 @@ fn words(found: &Found) -> (String, String) {
 fn tell(c: &mut Canvas<'_>, y: i32, words: &str, ink: u32) {
     let size = if text::width(words, 2) < 636 { 2 } else { 1 };
     centered(c, 320, y, size, words, ink);
-}
-
-/// Кнопка. Надпись тоже крупная, если влезает.
-pub(super) fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
-    panel(c, rect, if chosen { MINT } else { BORDER }, fill);
-    let (x, y, wide, tall) = rect;
-    let size = if text::width(label, 2) < wide - 6 {
-        2
-    } else {
-        1
-    };
-    centered(
-        c,
-        x + wide / 2,
-        y + (tall - 7 * size) / 2,
-        size,
-        label,
-        TEXT,
-    );
-}
-
-/// Цвет кнопки под рамкой и под пальцем.
-pub(super) fn shade(on: bool, held: bool) -> u32 {
-    match (on, held) {
-        (true, true) => 0x0d393e,
-        (true, false) => 0x25445b,
-        (false, _) => INK,
-    }
 }
 
 impl Lobby {
@@ -417,7 +392,7 @@ impl Lobby {
         } else {
             (3, "Играть вместе")
         };
-        centered(c, 320, 20, size, title, MINT);
+        page(c, title, size);
         let chosen = if steered {
             Some(self.focused())
         } else {

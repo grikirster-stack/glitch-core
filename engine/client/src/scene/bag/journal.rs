@@ -28,11 +28,11 @@ use mur_glitch_core::{
 };
 use std::ops::Range;
 
-pub(super) const GOLD: u32 = 0xf2e6b8;
-const HEAD: u32 = 0xd9cc99;
-pub(super) const FRAME: u32 = 0x8a7d52;
-pub(super) const CHOSEN: u32 = 0x3d3620;
-pub(super) const HOVER: u32 = 0x24241c;
+pub(super) const GOLD: u32 = crate::title::GOLD;
+const HEAD: u32 = crate::title::LIGHT;
+pub(super) const FRAME: u32 = EDGE;
+pub(super) const CHOSEN: u32 = crate::title::shade(true, false);
+pub(super) const HOVER: u32 = CELL;
 /// Письмо — на бумаге, а приписка двойника — его цветом.
 const INK: u32 = 0x33242e;
 const SHEET: u32 = 0xf6e9c8;
@@ -43,8 +43,6 @@ const FACT: u32 = 0xccd6e6;
 const DONE: u32 = GOLD;
 /// Чего котик ещё не читал.
 const LOCKED: &str = "???";
-/// Рамка кнопки, которая открывает другое окно.
-const DOOR: u32 = 0x73ccff;
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 
@@ -749,8 +747,7 @@ impl Scene {
     pub(super) fn draw_journal(&self, canvas: &mut Canvas, journal: &Journal) {
         let plan = self.shelves();
         let Area(x, y, wide, tall) = plan.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         if !self.phone {
             let title = match journal.shelf {
                 Shelf::Finds => "Журнал котика",
@@ -758,7 +755,7 @@ impl Scene {
                 Shelf::World => "Хроника мира",
                 _ => "Дневник Первой семёрки",
             };
-            canvas.label(x + 8, y + 10, 1, title, GOLD);
+            canvas.label(x + 8, y + 10, 1, title, crate::title::MINT);
             let (count, ink) = match journal.shelf {
                 Shelf::Farm => self.count_calls(),
                 _ => (self.journal_count(journal), DIM),
@@ -814,14 +811,8 @@ impl Scene {
             let words = match spot {
                 Spot::Shelf(shelf) => {
                     let on = shelf == journal.shelf;
-                    let paper = match (on, is_hot(area)) {
-                        (true, _) => CHOSEN,
-                        (false, true) => HOVER,
-                        (false, false) => CELL,
-                    };
-                    canvas.rect(x, y, wide, tall, paper);
-                    canvas.border(x, y, wide, tall, if on { GOLD } else { FRAME });
-                    canvas.centred(area, plan.big, shelf.name(), GOLD);
+                    crate::title::control(canvas, (x, y, wide, tall), on || is_hot(area));
+                    canvas.centred(area, plan.big, shelf.name(), TEXT);
                     if shelf == Shelf::Farm && !on && self.world.calls.count() > 0 {
                         let dot = 3 * plan.big;
                         canvas.rect(x + wide - dot - 2, y + 2, dot, dot, farm::ASKS);
@@ -842,8 +833,7 @@ impl Scene {
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {
-                let edge = if spot == Spot::Schemes { DOOR } else { GOLD };
-                self.draw_push(canvas, (area, plan.big), words, (CELL, edge), true);
+                self.draw_push(canvas, (area, plan.big), words, (CELL, EDGE), true);
             } else if self.window.steered && area.holds(mouse) {
                 canvas.steered(area);
             }

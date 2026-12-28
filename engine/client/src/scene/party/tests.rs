@@ -2,14 +2,16 @@
 use super::*;
 use crate::{
     pad::{Key, Round},
-    Action, App, Button, Device,
+    Action, App, Button, Device, SECOND,
 };
 use mur_glitch_core::{
+    art::SIZE,
     canvas::{Draw, Rect},
-    catalog::{Rgba, Tile},
+    catalog::{Item, Machine, Rgba, Tile},
     inventory::Stack,
     terrain::Biome,
     world::Slot,
+    worldgen::Cell,
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -72,6 +74,11 @@ pub(in crate::scene) struct Duo {
 impl Duo {
     /// Мура открыла мир на ровной площадке в небе, Пушок в него пришёл.
     pub fn new(name: &str) -> Self {
+        Self::in_yard(name, |_| ())
+    }
+
+    /// То же, но до его прихода на площадке что-то поставили.
+    fn in_yard(name: &str, furnish: impl FnOnce(&mut GameWorld)) -> Self {
         Self::with(name, |host| {
             host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
             host.app.enter(None);
@@ -84,6 +91,7 @@ impl Duo {
             }
             world.spawn = mur_glitch_core::body::center((100, 13)).offset(0., -3.);
             world.hero.position = world.spawn;
+            furnish(world);
         })
     }
 
@@ -214,6 +222,39 @@ fn a_guest_uses_his_bag_and_everyone_keeps_the_same_world() {
     let saved = crate::worlds::open(&file, player).unwrap();
     // И его котик лежит в файле, хотя сам он ещё играет.
     assert!(saved.save().get("players").is_some());
+}
+
+#[test]
+fn a_guest_mends_a_dented_chest_and_does_not_open_it() {
+    let cell = Cell { x: 102, y: 13 };
+    let mut duo = Duo::in_yard("mend", |world| {
+        world.build(Machine::Chest, cell).unwrap();
+        let i = world.building_at(cell).unwrap();
+        (world.buildings[i].broken, world.buildings[i].hp) = (true, 60.);
+    });
+    // В лапе у Пушка уголь. Щёлкнул по облачку — камень ляжет в неё, когда ход вернётся от Муры, и до
+    // тех пор E ещё не нажата.
+    duo.guest.app.select(1);
+    duo.live(20);
+    let scene = duo.guest.scene();
+    assert_eq!(scene.world.bag.selected_stack().item, Item::COAL);
+    let stones = scene.world.bag.count_of(Item::STONE);
+    let (left, top) = scene.corner();
+    let [u, v] = [cell.x * SIZE + 8 - left, cell.y * SIZE - 13 - top];
+    duo.guest.app.pointer(SECOND, u, v, true);
+    duo.live(60);
+    duo.guest.app.pointer(SECOND, u, v, false);
+    duo.live(20);
+    for player in [&mut duo.host, &mut duo.guest] {
+        let scene = player.scene();
+        let i = scene.world.building_at(cell).unwrap();
+        assert_eq!(scene.world.buildings[i].hp, 100.);
+        assert!(!scene.has_window());
+    }
+    let bag = &duo.guest.scene().world.bag;
+    assert_eq!(bag.selected_stack().item, Item::STONE);
+    assert_eq!(bag.count_of(Item::STONE), stones - 2);
+    assert_eq!(duo.repairs(), 0, "миры разошлись");
 }
 
 #[test]

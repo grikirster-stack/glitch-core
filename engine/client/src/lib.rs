@@ -48,7 +48,7 @@ use worlds::flights;
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
 /// Вокруг шлюза и атласа, если кадр шире их.
-const MARGIN: u32 = 0x120e1f;
+const MARGIN: u32 = title::BACKGROUND;
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 /// Короткий щелчок держит кнопку столько шагов, иначе он потерялся бы между кадрами.
 const TAP: u8 = 3;
@@ -381,7 +381,8 @@ impl App {
             self.finish_sketch_name(false);
             return true;
         }
-        if self.workshop.take().is_some() {
+        if self.workshop.is_some() {
+            self.choose_workshop(Action::Close);
             return true;
         }
         if self.marks.open() {
@@ -944,7 +945,7 @@ impl App {
         }
     }
 
-    /// Обычная игра на копии карты. При любой ошибке остаёмся в паузе мастерской.
+    /// Обычная игра на копии карты. При ошибке остаёмся в мастерской.
     fn play_map(&mut self) -> Result<(), &'static str> {
         let Some(scene) = self.scene.as_mut().filter(|s| s.world().is_workshop()) else {
             return Err("Это не мастерская");
@@ -981,10 +982,26 @@ impl App {
                 trial: true,
                 available: true,
             });
-            scene.say(&format!("Обычная игра «{}»", scene.world().title));
-            scene.say("В рюкзаке стартовый набор.");
-            scene.say("Пауза — назад в мастерскую.");
-            scene.say("Хочешь оставить? Сохрани.");
+            let intro = match self.device {
+                Device::Touch => [
+                    "Обычная игра на твоей карте.",
+                    "«Меню» — там «В мастерскую».",
+                    "Сохрани игру — она останется в списке.",
+                ],
+                Device::Gamepad => [
+                    "Обычная игра на твоей карте: рюкзак стартовый.",
+                    "Start — пауза. Там кнопка «В мастерскую».",
+                    "Сохрани игру — она останется в списке.",
+                ],
+                Device::Keys => [
+                    "Обычная игра на твоей карте: рюкзак стартовый.",
+                    "Esc — пауза. Там кнопка «В мастерскую».",
+                    "Сохрани игру (F5) — она останется в списке.",
+                ],
+            };
+            for line in intro {
+                scene.say_with_ink(line, Some(0xbfffd9));
+            }
         }
         Ok(())
     }
@@ -1431,12 +1448,22 @@ impl App {
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
         let workshop = self.workshop.is_some();
+        let typing = self.workshop_typing();
         let sketch = self.sketch_dialog();
         for button in pressed.into_iter().chain(leaned) {
+            // Смена строки и подтверждение в одном кадре не должны убрать прежнюю карту.
+            if workshop
+                && !typing
+                && button == Button::Back
+                && (now.buttons != Button::Back.bit() || leaned.is_some())
+            {
+                continue;
+            }
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
             if self.marks.open() != marks
                 || self.workshop.is_some() != workshop
+                || self.workshop_typing() != typing
                 || self.sketch_dialog() != sketch
             {
                 break;
@@ -1490,8 +1517,14 @@ impl App {
         let Some(scene) = &mut self.scene else {
             let action = match button {
                 Button::X if self.naming() => Action::Take,
-                Button::Up if self.in_menu() => Action::Up,
-                Button::Down if self.in_menu() => Action::Down,
+                Button::Back if self.workshop.is_some() && !self.workshop_typing() => Action::Take,
+                Button::Start if self.workshop_typing() => {
+                    self.workshop_char('\r');
+                    self.controller.mute(button);
+                    return;
+                }
+                Button::Up if self.in_menu() || self.workshop.is_some() => Action::Up,
+                Button::Down if self.in_menu() || self.workshop.is_some() => Action::Down,
                 Button::B | Button::Back if self.in_menu() => Action::Close,
                 Button::Start if self.in_menu() => Action::Enter,
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,
@@ -1806,7 +1839,7 @@ impl App {
                 scene.put_finger(id, at);
             }
             None if scene.click(at, id == SECOND) => {
-                // Ядро ждёт, пока кнопку держат, остальным хватит щелчка.
+                // Ядро и починка ждут, пока кнопку держат, остальным хватит щелчка.
                 let touch = if scene.is_holding() {
                     Touch::Hold
                 } else {
@@ -1864,15 +1897,13 @@ impl App {
                 self.touches.insert(id, Touch::EnterWorld);
                 return;
             }
-            if !self.marks.open() && self.tap_workshop(x, y, touch.is_none() && id != SECOND) {
+            // Второй палец не должен подтверждать «Заново», пока первый ещё на экране.
+            let fresh = touch.is_none() && id != SECOND && self.touches.is_empty();
+            if !self.marks.open() && self.tap_workshop(x, y, fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
-            if let Some(action) = self
-                .marks
-                .button(x, y)
-                .filter(|_| touch.is_none() && id != SECOND)
-            {
+            if let Some(action) = self.marks.button(x, y).filter(|_| fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 self.choose_marks(action);
                 return;

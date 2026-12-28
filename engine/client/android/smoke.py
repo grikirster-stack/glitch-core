@@ -296,8 +296,8 @@ def test(adb):
     press(47, y=40)
     check(back() == atlas, "«Назад» не закрыло выбор мастерской")
     press(47, y=40)
-    press(410, y=287)
-    view = press(320, y=166)
+    press(200, y=290)  # Ровный холст под списком мастерских.
+    view = press(155, y=136)  # Вторая строка списка.
     check(view.get("world") == 31337, "Не открылась мастерская")
     check("view_x" in view and view["undo"] == 0, "Ожидается редактор без случайного мазка")
     hand = touch((view["hand_x"], view["hand_y"]))

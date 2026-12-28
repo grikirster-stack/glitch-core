@@ -1,10 +1,7 @@
 //! Как выглядит окно пульта. Цвета и слова — scripts/ui/clockwork_panel.gd и лицо карты из
 //! scripts/world/clockwork_cards.gd.
 use super::{
-    super::{
-        draw::{DIM, HELD},
-        Area,
-    },
+    super::{draw::DIM, Area},
     layout::{Key, Layout, Sheet},
     ClockworkPanel, Over, Scene,
 };
@@ -13,6 +10,7 @@ use crate::{
     render::{blend, Canvas},
     screen::Device,
     text::{self, cut, wrap},
+    title::{self, TEXT},
 };
 use mur_glitch_core::{
     catalog::Item,
@@ -24,10 +22,6 @@ use mur_glitch_core::{
     world::{Console, Phase},
 };
 
-const PAPER: u32 = 0x12141c;
-const EDGE: u32 = 0x9e85e6;
-const TEXT: u32 = 0xf5edd9;
-const BUTTON: u32 = 0x2e2e38;
 /// Клетка ленты с командой и пустая.
 const SLOT: u32 = 0x24363b;
 const BLANK: u32 = 0x1c1f26;
@@ -66,21 +60,21 @@ impl Scene {
         };
         let layout = Layout::new(self.shape);
         let Area(x, y, w, h) = layout.frame;
-        canvas.rect(x, y, w, h, PAPER);
-        canvas.border(x, y, w, h, EDGE);
+        title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
         let title = if layout.tall {
             "Пульт — лента заводного котика"
         } else {
             "Заводной котик"
         };
-        canvas.label(x + 13, y + 14, 2, title, TEXT);
+        canvas.label(x + 13, y + 14, 2, title, title::MINT);
         let is_top = panel.over == Over::Nothing;
         for &(key, area) in &layout.keys {
+            let hot = is_top && self.is_hot() && area.holds(self.pointer);
             match key {
                 Key::Slot(i) => draw_slot(canvas, area, console, i),
-                _ => self.draw_console_key(canvas, area, key, console, layout.tall),
+                _ => self.draw_console_key(canvas, area, key, console, layout.tall, hot),
             }
-            self.light_up(canvas, area, is_top);
+            self.light_up(canvas, area, hot);
         }
         draw_caret(canvas, &layout, panel.caret);
         let story = console.story(&self.world.catalog, panel.caret);
@@ -126,13 +120,13 @@ impl Scene {
         }
     }
 
-    /// Что под мышью или в рамке. `is_top` — нажимают ли сейчас именно эти кнопки.
-    fn light_up(&self, canvas: &mut Canvas, area: Area, is_top: bool) {
-        if !is_top || !self.is_hot() || !area.holds(self.pointer) {
+    /// Общая рамка поверх кнопки, клетки ленты или рисунка перфокарты.
+    fn light_up(&self, canvas: &mut Canvas, area: Area, hot: bool) {
+        if !hot {
             return;
         }
         let Area(x, y, w, h) = area;
-        canvas.border(x, y, w, h, HELD);
+        canvas.border(x, y, w, h, title::MINT);
         if self.window.steered {
             canvas.steered(area);
         }
@@ -145,15 +139,16 @@ impl Scene {
         key: Key,
         console: &Console,
         tall: bool,
+        hot: bool,
     ) {
         let runs = console.phase == Phase::Runs;
         match key {
-            Key::Close => button(canvas, area, 2, "×", PLAIN),
-            Key::Cmd(cmd) => draw_cmd(canvas, area, cmd, tall),
-            Key::Erase => button(canvas, area, 1 + i32::from(tall), "убрать", PLAIN),
-            Key::Clear => button(canvas, area, 1 + i32::from(tall), "очистить", PLAIN),
+            Key::Close => button(canvas, area, 2, "×", PLAIN, hot),
+            Key::Cmd(cmd) => draw_cmd(canvas, area, cmd, tall, hot),
+            Key::Erase => button(canvas, area, 1 + i32::from(tall), "убрать", PLAIN, hot),
+            Key::Clear => button(canvas, area, 1 + i32::from(tall), "очистить", PLAIN, hot),
             Key::Run => {
-                let x = signed(canvas, area, "пуск", GO);
+                let x = signed(canvas, area, "пуск", Some(GO), hot);
                 let middle = area.middle().1;
                 for i in 0..12 {
                     let half = 8 - i * 8 / 12;
@@ -161,23 +156,22 @@ impl Scene {
                 }
             }
             Key::Stop => {
-                let x = signed(canvas, area, "стоп", if runs { STOP } else { BUTTON });
+                let x = signed(canvas, area, "стоп", runs.then_some(STOP), hot);
                 canvas.rect(x, area.middle().1 - 6, 12, 12, 0xffffff);
             }
             Key::Slow => {
                 let colors = if console.slow { LIT } else { PLAIN };
-                button(canvas, area, 2, "медленно", colors);
+                button(canvas, area, 2, "медленно", colors, hot);
                 if console.slow {
                     let Area(x, y, w, h) = area;
                     canvas.border(x + 1, y + 1, w - 2, h - 2, ON);
                 }
             }
-            Key::Home => button(canvas, area, 2, "на место", PLAIN),
-            Key::Things => self.draw_want(canvas, area, console.want),
+            Key::Home => button(canvas, area, 2, "на место", PLAIN, hot),
+            Key::Things => self.draw_want(canvas, area, console.want, hot),
             Key::Cards => {
                 let Area(x, y, w, h) = area;
-                canvas.rect(x, y, w, h, BUTTON);
-                canvas.border(x, y, w, h, EDGE);
+                title::control(canvas, (x, y, w, h), hot);
                 let word = text::width("карты", 2);
                 let left = x + (w - word - 34) / 2;
                 draw_face(
@@ -193,10 +187,12 @@ impl Scene {
     }
 
     /// Кнопка «берёт»: образец значком и словом.
-    fn draw_want(&self, canvas: &mut Canvas, Area(x, y, w, h): Area, want: Item) {
+    fn draw_want(&self, canvas: &mut Canvas, Area(x, y, w, h): Area, want: Item, hot: bool) {
         let is_shown = want != Item::NONE;
-        canvas.rect(x, y, w, h, BUTTON);
-        canvas.border(x, y, w, h, if is_shown { ON } else { EDGE });
+        title::control(canvas, (x, y, w, h), hot);
+        if is_shown {
+            canvas.border(x, y, w, h, ON);
+        }
         let mut left = x + 8;
         let name = if is_shown {
             // Значок — на светлой бумажке: тёмный уголь на тёмной кнопке не разглядеть.
@@ -226,15 +222,15 @@ impl Scene {
             w - 20,
             sheet.story.1,
             ask,
-            TEXT,
+            title::MINT,
         );
         for &(key, area) in &sheet.keys {
             let Key::Thing(item) = key else {
                 continue;
             };
             let Area(x, y, w, h) = area;
-            canvas.rect(x, y, w, h, BUTTON);
-            canvas.border(x, y, w, h, EDGE);
+            let hot = self.is_hot() && area.holds(self.pointer);
+            title::control(canvas, (x, y, w, h), hot);
             if item == want {
                 canvas.border(x, y, w, h, ON);
                 canvas.border(x + 1, y + 1, w - 2, h - 2, ON);
@@ -258,7 +254,7 @@ impl Scene {
                 let place = Area(x, y + 41 + i * step, w, 7 * size);
                 canvas.centred(place, size, &cut(row, text::fit(w / size)), TEXT);
             }
-            self.light_up(canvas, area, true);
+            self.light_up(canvas, area, hot);
         }
     }
 
@@ -274,19 +270,20 @@ impl Scene {
         let cards = self.deck(world);
         let sheet = layout.deck(cards.len());
         let (x, w) = open_sheet(canvas, &sheet);
-        canvas.label(x + 12, sheet.frame.1 + 12, 2, "Перфокарты", TEXT);
+        canvas.label(x + 12, sheet.frame.1 + 12, 2, "Перфокарты", title::MINT);
         let chosen = chosen.filter(|&i| i < cards.len());
         // Без выбранной карты её дела не нажимаются, а карты этого мира не стирают.
         let deed = |colors: Colors, is_open: bool| if is_open { colors } else { IDLE };
         let tab = |is_open: bool| if is_open { LIT } else { PLAIN };
         let has_card = chosen.is_some();
         for &(key, area) in &sheet.keys {
+            let hot = self.is_hot() && area.holds(self.pointer);
             let (words, colors) = match key {
                 Key::Card(i) => {
                     let title = cards[i].title(i + 1);
                     let is_lit = chosen == Some(i);
                     draw_card(canvas, area, &cards[i], &title, is_lit, layout.tall);
-                    self.light_up(canvas, area, true);
+                    self.light_up(canvas, area, hot);
                     continue;
                 }
                 Key::Fold => ("×", PLAIN),
@@ -301,8 +298,8 @@ impl Scene {
                 Key::Delete => ("стереть", deed(PLAIN, has_card && !world)),
                 _ => continue,
             };
-            button(canvas, area, 2, words, colors);
-            self.light_up(canvas, area, true);
+            button(canvas, area, 2, words, colors, hot);
+            self.light_up(canvas, area, hot);
         }
         let info = match chosen {
             _ if !note.is_empty() => note.to_owned(),
@@ -333,8 +330,7 @@ impl Scene {
 /// Рамка списка. Ответ — её левый край и ширина.
 fn open_sheet(canvas: &mut Canvas, sheet: &Sheet) -> (i32, i32) {
     let Area(x, y, w, h) = sheet.frame;
-    canvas.rect(x, y, w, h, PAPER);
-    canvas.border(x, y, w, h, ON);
+    title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
     (x, w)
 }
 
@@ -349,27 +345,44 @@ fn tell(canvas: &mut Canvas, at: (i32, i32), wide: i32, most: i32, words: &str, 
     canvas.rows((at.0, at.1), 1, &rows, color);
 }
 
-/// Кнопка: заливка, рамка и слово.
-type Colors = [u32; 3];
-const PLAIN: Colors = [BUTTON, EDGE, TEXT];
-const LIT: Colors = [BUTTON, ON, TEXT];
-const GREEN: Colors = [GO, EDGE, TEXT];
-/// Сейчас она ничего не сделает.
-const IDLE: Colors = [0x1f2029, 0x4c4470, DIM];
+/// Собственная заливка нужна только там, где цвет обозначает команду или состояние.
+fn key_panel(canvas: &mut Canvas, Area(x, y, w, h): Area, fill: Option<u32>, hot: bool) {
+    if let Some(fill) = fill {
+        title::panel(canvas, (x, y, w, h), title::BORDER, fill);
+    } else {
+        title::control(canvas, (x, y, w, h), hot);
+    }
+}
 
-fn button(canvas: &mut Canvas, area: Area, size: i32, words: &str, [fill, edge, ink]: Colors) {
-    let Area(x, y, w, h) = area;
-    canvas.rect(x, y, w, h, fill);
-    canvas.border(x, y, w, h, edge);
+/// Заливка, выделение выбранной кнопки и цвет слова.
+type Colors = (Option<u32>, bool, u32);
+const PLAIN: Colors = (None, false, TEXT);
+const LIT: Colors = (None, true, TEXT);
+const GREEN: Colors = (Some(GO), false, TEXT);
+const IDLE: Colors = (Some(title::BACKGROUND), false, DIM);
+
+fn button(
+    canvas: &mut Canvas,
+    area: Area,
+    size: i32,
+    words: &str,
+    (fill, lit, ink): Colors,
+    hot: bool,
+) {
+    key_panel(canvas, area, fill, hot);
+    if lit {
+        let Area(x, y, w, h) = area;
+        canvas.border(x, y, w, h, ON);
+    }
     canvas.centred(area, size, words, ink);
 }
 
 /// Кнопка со значком 12 × 12 слева от слова. Ответ — где он начинается.
-fn signed(canvas: &mut Canvas, Area(x, y, w, h): Area, words: &str, fill: u32) -> i32 {
-    canvas.rect(x, y, w, h, fill);
-    canvas.border(x, y, w, h, blend(fill, 0xffffff, 115));
+fn signed(canvas: &mut Canvas, area: Area, words: &str, fill: Option<u32>, hot: bool) -> i32 {
+    let Area(x, y, w, h) = area;
+    key_panel(canvas, area, fill, hot);
     let left = x + (w - text::width(words, 2) - 16) / 2;
-    canvas.label(left + 18, y + (h - 14) / 2, 2, words, 0xffffff);
+    canvas.label(left + 18, y + (h - 14) / 2, 2, words, TEXT);
     left
 }
 
@@ -401,11 +414,10 @@ fn mark(canvas: &mut Canvas, (x, top): (i32, i32), dot: i32, cmd: Cmd, rounds: u
     }
 }
 
-fn draw_cmd(canvas: &mut Canvas, area: Area, cmd: Cmd, tall: bool) {
+fn draw_cmd(canvas: &mut Canvas, area: Area, cmd: Cmd, tall: bool, hot: bool) {
     let Area(x, y, w, h) = area;
-    let fill = art::button(cmd).map_or(BUTTON, |fill| blend(ink(fill), 0, 77));
-    canvas.rect(x, y, w, h, fill);
-    canvas.border(x, y, w, h, EDGE);
+    let fill = art::button(cmd).map(|fill| blend(ink(fill), 0, 77));
+    key_panel(canvas, area, fill, hot);
     let (top, size, word) = if tall { (4, 2, 28) } else { (7, 1, h - 13) };
     mark(canvas, (area.middle().0, y + top), 4, cmd, FEWEST, ink(INK));
     canvas.centred(Area(x, y + word, w, 7 * size), size, cmd.word(), TEXT);

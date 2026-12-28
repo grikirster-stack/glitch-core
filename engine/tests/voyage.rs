@@ -11,7 +11,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, GameWorld, Hitch, Input, Player, Rocket, VoyageEvent, STEP,
+        Answer, Chest, Deed, GameWorld, Hitch, Input, Player, Rocket, Tap, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -478,6 +478,34 @@ fn fly(world: &mut GameWorld) -> Vec<String> {
     }
     assert!(world.voyage.flight.is_none() && world.room().is_none());
     told
+}
+
+/// У дверцы с камнем в лапе чинят помятое: E — если оно ближе, правая кнопка — если показали на
+/// него.
+#[test]
+fn a_ruin_beside_the_hatch_is_mended() {
+    let mut world = ready_rocket();
+    let hatch = world.voyage.rocket.as_ref().unwrap().cell;
+    let ruin = Cell {
+        x: hatch.x - 2,
+        ..hatch
+    };
+    let [door, spot] = [hatch, ruin].map(|cell| center((cell.x, cell.y)));
+    world.build(Machine::Burner, ruin).unwrap();
+    let burner = world.building_at(ruin).unwrap();
+    world.halt(burner);
+    let nowhere = Cell { x: 0, y: 0 };
+    let deed = |world: &GameWorld| world.target(nowhere).map(|target| target.deed);
+
+    world.hero.position = door.offset(-18.0, 0.0);
+    assert_eq!(deed(&world), Some(Deed::Enter));
+    let paw = world.bag.selected;
+    world.bag.slots[paw] = Stack::new(Item::STONE, 9);
+    assert_eq!(deed(&world), Some(Deed::Repair));
+    world.hero.position = door.offset(-8.0, 0.0);
+    assert_eq!(deed(&world), Some(Deed::Enter));
+    assert_eq!(world.tap(spot, true), Some(Tap::Mend(ruin)));
+    assert_eq!(world.tap(door, true), Some(Tap::Use));
 }
 
 #[test]

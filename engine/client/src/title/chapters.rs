@@ -4,9 +4,8 @@
 mod tests;
 
 use super::{
-    centered,
-    lobby::{button, shade},
-    panel, Rect, BORDER, GOLD, LIGHT, MINT, TEXT,
+    centered, page, panel, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT,
+    PLAY_FILL, PLAY_HOVER, TEXT,
 };
 use crate::{
     render::Canvas,
@@ -27,7 +26,7 @@ const BACK: Rect = (450, 312, 130, 34);
 const LETTERS: (usize, usize) = (43, 86);
 const STAR: [u8; 7] = [8, 28, 127, 62, 28, 54, 34];
 /// «Начать» — главная кнопка, как «Играть» в меню.
-const MAIN: [u32; 3] = [0x176858, 0x208771, 0x0e504b];
+const MAIN: [u32; 3] = [PLAY_FILL, PLAY_HOVER, 0x0e504b];
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -162,8 +161,8 @@ impl List {
     }
 
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
-        centered(c, 320, 12, 3, "Главы", MINT);
-        centered(c, 320, 39, 1, LEAD, LIGHT);
+        page(c, "Главы", 3);
+        centered(c, 320, 45, 1, LEAD, LIGHT);
         let book = self.chosen.book();
         let mut y = 220;
         for line in wrap(book.brief, LETTERS.0) {
@@ -199,12 +198,8 @@ impl List {
         let row = self.row(chapter);
         let is_chosen = chapter == self.chosen;
         let edge = if on || is_chosen { MINT } else { BORDER };
-        let fill = if is_chosen && !on {
-            0x1b3a48
-        } else {
-            shade(on && row.is_open, held)
-        };
-        panel(c, rect, edge, fill);
+        let is_lit = is_chosen || on && row.is_open;
+        panel(c, rect, edge, shade(is_lit, on && held));
         let (x, y, wide, tall) = rect;
         let ink = if row.is_open { TEXT } else { BORDER };
         let middle = y + (tall - 14) / 2;

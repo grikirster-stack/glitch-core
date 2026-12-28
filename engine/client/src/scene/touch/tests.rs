@@ -314,6 +314,81 @@ fn a_plate_takes_the_building_and_the_letter_uses_it() {
     assert_eq!(scene.world.building_at(cell), None);
 }
 
+/// Помятый сундук справа, в лапе девять камней, и лапы готовы строить.
+fn dented() -> (Scene, Cell) {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::Chest, cell).unwrap();
+    let i = scene.world.building_at(cell).unwrap();
+    let chest = &mut scene.world.buildings[i];
+    (chest.broken, chest.hp) = (true, 40.);
+    scene.world.bag.slots[0] = Stack::new(Item::STONE, 9);
+    scene.tool = Tool::Build;
+    live(&mut scene, 0.1);
+    (scene, cell)
+}
+
+/// Прочность сундука и сколько камней осталось.
+fn left(scene: &Scene, cell: Cell) -> (f64, u32) {
+    let i = scene.world.building_at(cell).unwrap();
+    (
+        scene.world.buildings[i].hp,
+        scene.world.bag.count_of(Item::STONE),
+    )
+}
+
+#[test]
+fn a_stone_mends_under_the_finger_and_is_not_laid_as_a_block() {
+    let wall = |scene: &Scene, cell| over(scene, cell);
+    let cloud = |scene: &Scene, cell| {
+        let (x, y) = over(scene, cell);
+        (x, y - 21)
+    };
+    let letter = |scene: &Scene, _| {
+        let (_, (x, y)) = scene.marked().unwrap();
+        (x + 8, y + 8)
+    };
+    let spots: [fn(&Scene, Cell) -> (i32, i32); 3] = [wall, cloud, letter];
+    for spot in spots {
+        let (mut scene, cell) = dented();
+        let at = spot(&scene, cell);
+        scene.put_finger(1, at);
+        live(&mut scene, 0.1);
+        assert_eq!(left(&scene, cell), (60., 8));
+        live(&mut scene, 1.5);
+        scene.lift_finger(1);
+        assert_eq!(left(&scene, cell), (100., 6), "палец держит E");
+        // Лишний тап туда же не открывает сундук и не ставит камень.
+        tap(&mut scene, at);
+        live(&mut scene, 0.5);
+        assert!(!scene.has_window());
+        assert_eq!(left(&scene, cell), (100., 6));
+    }
+}
+
+#[test]
+fn the_plate_of_a_dented_chest_mends_it_and_takes_it_only_later() {
+    let (mut scene, cell) = dented();
+    assert_eq!(plate(&scene), "Сундук. E - чинить");
+    let middle = |scene: &Scene| {
+        let ([left, top, wide, tall], _) = scene.plate().unwrap();
+        (left + wide / 2, top + tall / 2)
+    };
+    let at = middle(&scene);
+    scene.put_finger(1, at);
+    live(&mut scene, 1.5);
+    scene.lift_finger(1);
+    assert_eq!(left(&scene, cell), (100., 6));
+    assert_eq!(plate(&scene), "Забрать: Сундук. E - открыть");
+    let at = middle(&scene);
+    tap(&mut scene, at);
+    live(&mut scene, 1.1);
+    assert_eq!(left(&scene, cell), (100., 6), "тап ещё о починке");
+    tap(&mut scene, at);
+    live(&mut scene, 0.1);
+    assert_eq!(scene.world.building_at(cell), None);
+}
+
 #[test]
 fn statue_button_casts_and_the_plate_returns_the_fish() {
     let mut scene = phone();

@@ -10577,6 +10577,10 @@ msgid "{planted} Росток взял твою ДНК — {colors}."
 msgstr "{planted} Tunas mengambil DNA-mu — {colors}."
 
 #: scripts/entities/player.gd
+msgid "«%s» из рюкзака — в лапе. Нажми ещё раз"
+msgstr "“%s” dari ransel sudah di tangan. Tekan sekali lagi"
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "“%s” dari ransel sudah di tangan. Ketuk hantunya lagi"
 
@@ -11349,6 +11353,10 @@ msgstr "Makin tebal karetnya, makin tinggi kamu terlontar."
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"
 msgstr "Rancangan: %s"
+
+#: scripts/entities/player.gd
+msgid "Чинят камнем или хламом, а в рюкзаке их нет. Накопай камня!"
+msgstr "Memperbaiki butuh batu atau rongsokan, dan di ransel tidak ada. Ayo gali batu!"
 
 #: scripts/entities/player.gd
 msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"
