@@ -394,7 +394,10 @@ impl App {
     }
 
     pub fn paste(&mut self, text: &str) {
-        self.paste_code(text);
+        match &mut self.scene {
+            Some(scene) => scene.paste(text),
+            None => self.paste_code(text),
+        }
     }
 
     /// Слова, которые игрок хочет отправить другу. На телефоне это «Поделиться», на компьютере буфер обмена,
@@ -916,6 +919,7 @@ impl App {
                 }
             }
             Some(Wish::Share(letter)) => self.letter = Some(letter),
+            Some(Wish::Paste) => self.pasting = true,
             Some(Wish::Part) => {
                 if let Some(scene) = &mut self.scene {
                     scene.part();

@@ -48,6 +48,8 @@ pub(crate) enum Wish {
     /// Попросить роутер впускать друзей из других домов, а потом отправить другу эти слова.
     Door,
     Share(String),
+    /// Дать то, что скопировали: [`Scene::paste`].
+    Paste,
     /// Закрыть программу.
     Quit,
     /// Запомнить в профиле игрока: раздел, поле и значение.
@@ -101,8 +103,9 @@ enum Page {
     Home,
     /// Кто играет и как позвать ещё.
     Friends,
-    /// Код для друга из другого дома.
+    /// Код для друга из другого дома, и как взрослому открыть порт самому.
     Far,
+    Manual,
     /// «Прежде чем играть по сети»: перед первым «Позвать друзей».
     Rules,
 }
@@ -123,8 +126,9 @@ enum Button {
     /// Позвать друзей на перекличку и сказать им что-нибудь.
     Call,
     Talk,
-    /// Спросить роутер ещё раз и отправить код.
+    /// Спросить роутер ещё раз, вставить внешний адрес дома и отправить код.
     Door,
+    Paste,
     Share,
     Quit,
     Sound,
@@ -284,6 +288,7 @@ impl Scene {
             _ if pause.direct => self.resume(),
             Page::Keys => self.turn_pause(Page::Help(0)),
             Page::Far => self.turn_pause(Page::Friends),
+            Page::Manual => self.turn_pause(Page::Far),
             _ => self.turn_pause(Page::Menu),
         }
     }
@@ -371,6 +376,7 @@ impl Scene {
                 }
             }
             Button::Door => return Some(Wish::Door),
+            Button::Paste => return Some(Wish::Paste),
             Button::Share => return self.share_code(),
             Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
@@ -534,6 +540,7 @@ impl Scene {
             Page::Home => self.lay_home(&pause.news),
             Page::Friends => self.lay_friends(),
             Page::Far => self.lay_far(),
+            Page::Manual => self.lay_manual(),
             Page::Rules => self.lay_rules(),
         }
     }
@@ -714,7 +721,12 @@ impl Scene {
         let mut list = vec![(Button::Turn(Page::Friends), "Назад")];
         match far {
             Far::Seen(_) => list.insert(0, (Button::Share, SHARE)),
-            Far::Shut(_) => list.insert(0, (Button::Door, "Спросить ещё раз")),
+            // Общий на много домов адрес не поможет и открытый вручную порт.
+            Far::Shut(Trouble::Shared) => list.insert(0, (Button::Door, "Ещё раз")),
+            Far::Shut(_) => {
+                list.insert(0, (Button::Door, "Ещё раз"));
+                list.insert(1, (Button::Turn(Page::Manual), "Вручную"));
+            }
             Far::Hidden | Far::Asking => {}
         }
         let size = 2 * self.sizes().big + 1;
@@ -729,6 +741,38 @@ impl Scene {
             sheet.code = Some((place, size, Invite::spell(&invite.code())));
         }
         sheet
+    }
+
+    /// Роутер без UPnP: порт открывает взрослый, а игра делает из внешнего адреса код.
+    fn lay_manual(&self) -> Sheet {
+        let Some(party) = &self.party else {
+            return Sheet::default();
+        };
+        let own = party.address.split(':').next().unwrap_or("");
+        let port = format!(
+            "Это для взрослых. Откройте в настройках роутера порт {} (UDP) для адреса {own}.",
+            party.port
+        );
+        let words = [
+            &port,
+            "Узнайте внешний адрес дома, например на 2ip.ru. Скопируйте его и нажмите «Вставить адрес».",
+        ];
+        let list = vec![
+            (Button::Paste, "Вставить адрес"),
+            (Button::Turn(Page::Far), "Назад"),
+        ];
+        self.lay_text("Порт вручную", (300, 0), &words, list).0
+    }
+
+    /// Вот что игрок скопировал.
+    pub(crate) fn paste(&mut self, text: &str) {
+        if self.pause.as_ref().map(|pause| pause.page) != Some(Page::Manual) {
+            return;
+        }
+        match self.name_door(text) {
+            Ok(()) => self.turn_pause(Page::Far),
+            Err(why) => self.warn(why),
+        }
     }
 
     /// Код вместе со словами, что с ним делать.

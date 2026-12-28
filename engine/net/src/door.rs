@@ -40,6 +40,19 @@ pub struct Gate {
     pub router: Ipv4Addr,
 }
 
+impl Gate {
+    /// Порт на роутере взрослый открыл сам, а игре назвал внешний адрес дома. `None` — это домашний адрес,
+    /// снаружи по нему не войти.
+    pub fn by_hand(ip: Ipv4Addr, port: u16) -> Option<Self> {
+        let [a, b, c, _] = own_address().unwrap_or(Ipv4Addr::LOCALHOST).octets();
+        is_public(ip).then(|| Self {
+            at: SocketAddrV4::new(ip, port),
+            // Какой адрес у роутера, спросить некого. Обычно он первый в своей сети.
+            router: Ipv4Addr::new(a, b, c, 1),
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Trouble {
     /// Роутер не отзывается: UPnP в нём выключен, или его нет.
@@ -617,6 +630,15 @@ mod tests {
         assert_eq!(door.passage(), Passage::Asking);
         std::thread::sleep(SEARCH + Duration::from_millis(300));
         assert_eq!(door.passage(), Passage::Shut(Trouble::Silent));
+    }
+
+    #[test]
+    fn a_port_opened_by_hand_needs_an_address_outside() {
+        let gate = Gate::by_hand([93, 184, 216, 34].into(), PORT).unwrap();
+        assert_eq!(gate.at, "93.184.216.34:24662".parse().unwrap());
+        for home in [[192, 168, 1, 5], [100, 64, 0, 1], [0, 0, 0, 0]] {
+            assert_eq!(Gate::by_hand(home.into(), PORT), None);
+        }
     }
 
     #[test]

@@ -12,9 +12,10 @@ use mur_glitch_core::{
     world::{Command, Crossing, Foresight, GameWorld, Input, Outcome, Turn},
 };
 use mur_glitch_net::{
-    own_address, spell, Door, End, Host, Invite, Link, Next, Passage, Refusal, Status, Trouble,
-    Visit, Wire,
+    own_address, spell, Door, End, Gate, Host, Invite, Link, Next, Passage, Place, Refusal, Status,
+    Trouble, Visit, Wire,
 };
+use std::net::SocketAddr;
 
 /// Столько шагов пробуем вернуться к хозяину, который пропал.
 const PATIENCE: u32 = 60 * 60;
@@ -31,7 +32,7 @@ pub(crate) struct Party {
     pub(super) friends: Vec<Friend>,
     pub(super) talks: Talks,
     /// Порт и адрес хозяина: по адресу найдёт мир тот, кто не увидел его в списке.
-    port: u16,
+    pub(super) port: u16,
     pub(super) address: String,
     /// Дверь для друзей из других домов. Пока она цела, роутер их впускает.
     door: Option<Door>,
@@ -134,6 +135,18 @@ impl Scene {
             party.door = Some(open(party.port));
             party.watch_door();
         }
+    }
+
+    /// Порт взрослый открыл сам, а в `text` скопировал внешний адрес дома. `Err` — что с адресом не так.
+    pub(super) fn name_door(&mut self, text: &str) -> Result<(), &'static str> {
+        let port = self.party.as_ref().map_or(0, |party| party.port);
+        let ip = match Place::find(text).and_then(|place| Place::read(&place)) {
+            Some(Place::At(SocketAddr::V4(at))) => *at.ip(),
+            _ => return Err("Адреса тут нет. Это четыре числа, например 93.184.216.34"),
+        };
+        let gate = Gate::by_hand(ip, port).ok_or("Это домашний адрес, а нужен внешний")?;
+        self.open_door(|_| Door::known(Passage::Open(gate)));
+        Ok(())
     }
 
     /// Больше никого не ждём. Мир хозяина снова одиночный, гость с ним прощается.

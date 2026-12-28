@@ -545,7 +545,7 @@ fn a_page_for_far_friends_fits_whatever_the_router_says() {
             Passage::Shut(Trouble::Shared),
         ] {
             scene.open_door(|_| Door::known(passage));
-            for page in [Page::Friends, Page::Far] {
+            for page in [Page::Friends, Page::Far, Page::Manual] {
                 scene.turn_pause(page);
                 let sheet = scene.pause_sheet();
                 check(&sheet, scene.sizes().big);
@@ -595,6 +595,26 @@ fn a_friend_in_another_home_gets_a_code() {
     let invite = Invite::find(&letter).unwrap();
     assert_eq!(Invite::spell(&invite.code()), code);
     assert_eq!(invite.address(), gate().at.into());
+    // Порт открыли вручную: адрес нужен внешний, и код из него такой же, с тем же ключом.
+    player
+        .scene()
+        .open_door(|_| Door::known(Passage::Shut(Trouble::Silent)));
+    player.click("Вручную");
+    player.click("Вставить адрес");
+    assert!(player.app.asks_paste());
+    for (text, words) in [
+        ("привет", "Адреса тут нет"),
+        ("192.168.1.5", "Это домашний"),
+    ] {
+        player.app.paste(text);
+        assert!(player.told().starts_with(words) && player.page() == Some(Page::Manual));
+    }
+    player.app.paste("Ваш IP: 93.184.216.35");
+    assert_eq!(player.page(), Some(Page::Far));
+    player.click(SHARE);
+    let by_hand = Invite::find(&player.app.asks_share().unwrap()).unwrap();
+    let at = format!("93.184.216.35:{PORT}").parse().unwrap();
+    assert_eq!((by_hand.address(), by_hand.key), (at, invite.key));
     // Закрытый мир роутер больше не показывает, а у нового и ключ новый.
     player.click("Назад");
     player.click("Закрыть мир");
