@@ -420,8 +420,14 @@ func _launch() -> void:
 	_tap("west")
 	_tap("east")
 	var ship: Vector2i = Game.voyage.rocket_cell
-	World.set_tile(ship.x-4,ship.y,IDs.T.STEEL_WALL)
+	# В наборе лежали прожекторы, а такой постройки в игре уже нет: задача звала поставить то, что не ставится.
+	var lamp: ItemStack = ItemStack.new(IDs.I.LAMP,1)
+	ok("всё, что глава просит поставить, есть в наборе и ставится",
+			player.inv.count_of(IDs.I.STEEL_WALL) > 0 and player.inv.count_of(lamp.id) > 0 and DB.item_place(lamp.id).begins_with("tile:"))
+	ok("пока у котолёта нет ни стены, ни фонаря, защиты нет", not m._fortified())
+	World.set_tile(ship.x-4,ship.y,IDs.T.LIGHT_CRYSTAL)
 	m.on_tick(0)
+	ok("фонарь у котолёта — защита", m.found.has("defend"))
 	_tap("trial")
 	if is_instance_valid(m.trial_enemy): m.trial_enemy.queue_free()
 	m.on_tick(0)

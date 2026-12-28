@@ -1,7 +1,7 @@
 //! Тень в мире: решает, куда идти, идёт и бьёт (scripts/entities/phantom.gd).
 //!
 //! Какие тени выйдут и когда, решает директор ночи ([`crate::night`]), с миром их связывает
-//! `threat.rs`. Осада глав придёт со своей системой.
+//! `threat.rs`.
 
 mod breath;
 mod flight;
@@ -62,6 +62,9 @@ const LOUD: f64 = 28.0;
 const EARSHOT: f64 = 260.0;
 /// Ближе стольких пикселей тень бьёт героя.
 const BITE: f64 = 22.0;
+/// Во сколько раз медленнее идёт пробная тень главы и как слабо она бьёт. Она для пробы, а не засада.
+const TRIAL_PACE: f64 = 0.6;
+const TRIAL_DAMAGE: f64 = 8.0;
 /// Сторону обхода тень меняет раз в столько секунд.
 const FLIP: f64 = 2.0;
 /// Столько шагов тень помнит свет под собой, свет у героя и видно ли его.
@@ -127,6 +130,8 @@ pub struct Phantom {
     bold: bool,
     /// Есть у тени налёта: она идёт к постройке, а не к герою.
     raid: Option<Raider>,
+    /// Котик позвал её сам, чтобы проверить защиту: она вполсилы.
+    is_trial: bool,
     /// Есть у лазутчика соседа: он идёт к копилке.
     sneak: Option<Sneak>,
     route: Route,
@@ -225,6 +230,7 @@ impl Phantom {
             lead: Vec2::default(),
             bold: false,
             raid: None,
+            is_trial: false,
             sneak: None,
             route: Route::default(),
             fear: Fear::default(),
@@ -312,6 +318,19 @@ impl Phantom {
             self.breath.left(),
             self.catch.fish.into(),
         ]
+    }
+
+    /// Пробная тень: помнит о герое столько секунд, но идёт и бьёт вполсилы.
+    pub(super) fn go_easy(&mut self, seconds: f64) {
+        (self.is_trial, self.alert) = (true, seconds);
+    }
+
+    fn damage(&self) -> f64 {
+        if self.is_trial {
+            TRIAL_DAMAGE
+        } else {
+            self.kind.spec().dmg
+        }
     }
 
     /// Гонится за героем, а не за постройкой.
@@ -436,10 +455,9 @@ impl Phantom {
         self.toil(world);
         if self.hunts() && !self.frozen && !hidden && gap < BITE {
             let knock = (world.hero.position - self.position).normalized() * 190.0;
-            let damage = self.kind.spec().dmg;
             // Слышно и пока котик ещё неуязвим после прошлого удара: так в игре.
             world.hear(Sound::Hit, -4.0, 0.8);
-            if world.hero.strike(damage, knock, Hurt::Shadow) {
+            if world.hero.strike(self.damage(), knock, Hurt::Shadow) {
                 world.omens.push(Omen::Bite {
                     kind: self.kind,
                     at: world.hero.position,
@@ -630,7 +648,8 @@ impl Phantom {
     /// Скорость. Тот, кто боится света, на свету у героя идёт медленнее.
     fn pace(&self, hero_light: f64) -> f64 {
         let spec = self.kind.spec();
-        let share = spec.speed / ECHO_SPEED;
+        let slow = if self.is_trial { TRIAL_PACE } else { 1.0 };
+        let share = spec.speed / ECHO_SPEED * slow;
         if self.fear.left > 0.0 {
             return ECHO_SPEED * share * 1.1;
         }

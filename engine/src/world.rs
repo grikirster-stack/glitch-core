@@ -47,6 +47,7 @@ mod kitchen;
 mod kitten;
 mod lift;
 mod mates;
+mod mission;
 mod mob;
 mod murosaur;
 mod muster;
@@ -134,6 +135,7 @@ pub use kitchen::{
 pub use kitten::{Kitten, Trouble};
 pub use lift::Lift;
 pub use mates::Guest;
+pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk};
@@ -196,6 +198,7 @@ use work::{Crew, Feast, Household};
 use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
+    campaign::Chapter,
     catalog::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP,
@@ -221,7 +224,7 @@ use crate::{
     skills::{Perks, Skills},
     state::State,
     terrain::{Biome, Lands, HEIGHT, WIDTH},
-    worldgen::{Cell, Place, PlantKind, Terminal, World},
+    worldgen::{Cell, Place, Plan, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
 
@@ -412,7 +415,7 @@ pub struct GameWorld {
     /// Запись друга, с которой он пришёл: чего ядро в ней не знает, вернётся в файл как было.
     entry: Variant,
     /// Сколько раз он погиб в этой игре.
-    deaths: i64,
+    pub deaths: i64,
     /// Сколько секунд друзья ещё могут отозваться на перекличку.
     pub roll_call: f64,
     talk: talk::Talk,
@@ -432,6 +435,10 @@ pub struct GameWorld {
     roof: Roof,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Глава кампании. `None` — обычная игра.
+    pub mission: Option<Mission>,
+    /// Сколько звёзд у котика за каждую главу. Они живут в профиле, их даёт тот, кто открыл мир.
+    pub laurels: [u8; Chapter::ALL.len()],
     /// Журнал: прочитанные страницы и записки. Летит с котиком в другой край.
     pub diary: Diary,
     /// Что помнит карточка «Сейчас» и кого зовёт хозяйство. Это память экрана: в снимок не идёт, а мир от
@@ -616,7 +623,7 @@ impl GameWorld {
         if pack.is_empty() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        let land = World::flat_at(self.home, seed, biome, Place::Surface);
+        let land = World::planned(Plan::Flat, self.home, seed, biome, Place::Surface);
         let mut next = Self::start(land, player);
         next.rest.set("world_pack", pack);
         next
@@ -674,17 +681,19 @@ impl GameWorld {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
+        let story = mission::Log::take(&mut rest);
         let flat = canvas::profile(&rest)?.is_some();
         let biome = Biome::ALL.into_iter().find(|b| summary.biome == b.id());
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let generator = if flat {
-            World::flat_at
-        } else {
-            World::visit_at
+        let plan = match story {
+            Some(_) => Plan::Story,
+            None if flat => Plan::Flat,
+            None => Plan::Full,
         };
-        let land = generator(summary.home_seed, summary.seed, biome, refuge(&file)?);
+        let refuge = refuge(&file)?;
+        let land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
@@ -773,6 +782,9 @@ impl GameWorld {
         world.restore_climbers();
         world.restore_night();
         world.receive_light();
+        if let Some(story) = story {
+            world.resume_chapter(story);
+        }
         Ok(world)
     }
 
@@ -918,6 +930,8 @@ impl GameWorld {
             rentals: rental::Rentals::default(),
             rent_rules: RentRules::default(),
             voyage: Voyage::new(land.biome),
+            mission: None,
+            laurels: Default::default(),
             diary: Diary::default(),
             focus: Focus::default(),
             recap: recap::Log::default(),
@@ -1360,7 +1374,7 @@ impl GameWorld {
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
     /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, ярмарка, рыба, склад, ночь, жители,
-    /// растения, задание дня, живность озёр, постройки, призраки схем.
+    /// растения, задание дня, живность озёр, постройки, призраки схем, глава кампании.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1379,12 +1393,15 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        self.call_birds();
-        self.call_giant();
-        self.tend_wilds();
-        self.call_ninjas();
-        self.call_kitten();
-        self.each_cat(Self::find_skeleton);
+        // В главе кампании никто не приходит сам.
+        if !self.is_story() {
+            self.call_birds();
+            self.call_giant();
+            self.tend_wilds();
+            self.call_ninjas();
+            self.call_kitten();
+            self.each_cat(Self::find_skeleton);
+        }
         self.step_volcano(STEP, editing);
         self.salute_hall();
         self.note_guests();
@@ -1412,6 +1429,7 @@ impl GameWorld {
         }
         self.drop_rocket();
         self.fade_trail();
+        self.tend_mission();
         self.light_column();
         self.hear_omens();
         self.run_feast();

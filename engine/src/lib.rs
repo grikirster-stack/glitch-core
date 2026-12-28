@@ -44,6 +44,7 @@ pub mod scheme;
 pub mod skills;
 
 // Мир, в котором играют: всё это вместе. И он же байтами.
+pub mod campaign;
 pub mod chat;
 pub mod state;
 pub mod world;

@@ -180,7 +180,7 @@ impl GameWorld {
     }
 
     pub(super) fn close_shift(&mut self) {
-        let enabled = !self.is_workshop();
+        let enabled = !self.is_workshop() && !self.is_story();
         let marks = if enabled {
             self.marks()
         } else {

@@ -5076,12 +5076,12 @@ msgid "Поставь защиту у котолёта"
 msgstr "Pasang pertahanan di dekat kucingkopter"
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь стену или прожектор и проверь защиту на одной тени."
-msgstr "Pasang dinding atau lampu sorot dan uji pertahanan pada satu bayangan."
+msgid "Поставь стену или фонарь и проверь защиту на одной тени."
+msgstr "Pasang dinding atau lentera dan uji pertahanan pada satu bayangan."
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь у котолёта стальную стену или прожектор. Они лежат у тебя в рюкзаке."
-msgstr "Pasang dinding baja atau lampu sorot di dekat kucingkopter. Keduanya ada di ranselmu."
+msgid "Поставь у котолёта стальную стену или фонарь. Они лежат у тебя в рюкзаке."
+msgstr "Pasang dinding baja atau lentera di dekat kucingkopter. Keduanya ada di ranselmu."
 
 #: scripts/campaign/flight_script.gd
 msgid "Построй мост через ямы"
@@ -5176,16 +5176,16 @@ msgid "С вышки видно далеко. Найди на карте мес�
 msgstr "Dari menara terlihat jauh. Temukan di peta tempat cahaya itu berkedip."
 
 #: scripts/campaign/flight_script.gd
-msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит прожектор."
-msgstr "Dari tebing ini terlihat seluruh landasan. Bayangan takut cahaya — lampu sorot akan mengusir mereka."
+msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит фонарь."
+msgstr "Dari tebing ini terlihat seluruh landasan. Bayangan takut cahaya — lentera akan mengusir mereka."
 
 #: scripts/campaign/flight_script.gd
 msgid "Садись в котолёт и взлетай"
 msgstr "Masuk ke kucingkopter dan lepas landas"
 
 #: scripts/campaign/flight_script.gd
-msgid "Сверху тени отгонит прожектор."
-msgstr "Dari atas, lampu sorot akan mengusir bayangan."
+msgid "Сверху тени отгонит фонарь."
+msgstr "Dari atas, lentera akan mengusir bayangan."
 
 #: scripts/campaign/flight_script.gd
 msgid "Сделай зеркало"

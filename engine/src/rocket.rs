@@ -189,6 +189,32 @@ impl Ship {
     }
 }
 
+/// Котолёт в ангаре, пока его грузят: трюм с ящиками открыт, вправо до пола идут сходни (`Rocket.paint_hold`).
+#[derive(Debug, Default)]
+pub struct Hold(OnceCell<Rc<Image>>);
+
+impl Hold {
+    fn bake() -> Rc<Image> {
+        let palette = Palette::new();
+        let mut image = Image::new(WIDTH, HEIGHT);
+        palette.paint(&mut image, "[HULL]", 0, 0);
+        palette.paint(&mut image, "[CARGO]", 0, 38);
+        Rc::new(image)
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, feet: Vec2) {
+        const DOOR: Rgba = Rgba::opaque(0xC25A3A);
+        const EDGE: Rgba = Rgba::opaque(0xFFF2D6);
+        let image = self.0.get_or_init(Self::bake);
+        let (wide, tall) = (WIDTH as f32, HEIGHT as f32);
+        let to = Rect::new(feet.x - wide, feet.y - 2. * tall, 2. * wide, 2. * tall);
+        canvas.region(image, to, Rect::new(0., 0., wide, tall), Rgba::WHITE);
+        let (sill, end) = (feet.offset(10., -20.), feet.offset(40., 0.));
+        canvas.triangle([sill, end, feet.offset(10., 0.)], DOOR);
+        canvas.stroke(sill, end, 2., EDGE);
+    }
+}
+
 /// Котолёт на площадке. Начало координат — между опорами на земле.
 pub fn draw(canvas: &mut Canvas, look: &Look, steam: &Steam) {
     let x = look.shake();

@@ -101,7 +101,7 @@ impl GameWorld {
     /// было бы две сразу.
     pub(in crate::world) fn advance_signal(&mut self) {
         let stage = self.reached();
-        if self.is_workshop() || stage <= self.tally("objective_stage") {
+        if self.is_workshop() || self.is_story() || stage <= self.tally("objective_stage") {
             return;
         }
         self.set_game("objective_stage", Variant::Int(stage));
