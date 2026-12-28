@@ -319,7 +319,7 @@ fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
 }
 
 #[test]
-fn world_that_cannot_be_written_is_not_lost_at_once() {
+fn repeated_exits_and_imports_never_drop_an_unwritten_world() {
     let dir = std::env::temp_dir().join(format!("mur-full-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap();
     // Вместо папки миров лежит файл: записать в неё ничего нельзя.
@@ -332,13 +332,29 @@ fn world_that_cannot_be_written_is_not_lost_at_once() {
     press(&mut app, Action::Atlas);
     assert_eq!(app.summary(), world, "мир ещё открыт");
     press(&mut app, Action::Atlas);
-    assert_eq!(app.summary(), "seed=31337 biome=0");
-
-    // Испорченный файл объясняет себя, как и сохранения из игры.
+    assert_eq!(
+        app.summary(),
+        world,
+        "повторное нажатие тоже пробует записать"
+    );
+    for _ in 0..2 {
+        app.receive(RELEASE, "Замок.sav");
+        assert_eq!(app.summary(), world, "импорт не сбросил открытый мир");
+    }
     fs::remove_file(dir.join("worlds")).unwrap();
+    press(&mut app, Action::Atlas);
+    assert!(app.summary().starts_with("own=0 day=1"));
+    press(&mut app, Action::Enter);
+    assert_eq!(app.summary(), world, "можно вернуться к добыче");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn damaged_world_explains_itself_in_the_atlas() {
+    let dir = std::env::temp_dir().join(format!("mur-damaged-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
     fs::create_dir(dir.join("worlds")).unwrap();
     fs::write(dir.join("worlds").join("meadow_7.mgw"), b"MGRW\x01").unwrap();
-    press(&mut app, Action::Atlas);
     press(&mut app, Action::Atlas);
     assert_eq!(app.summary(), "own=0 day=0 Файл повреждён");
     fs::remove_dir_all(dir).unwrap();
