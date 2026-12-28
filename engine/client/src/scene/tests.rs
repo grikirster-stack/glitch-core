@@ -3,6 +3,7 @@
 mod blast;
 mod fair;
 mod gamepad;
+mod recap;
 mod show;
 mod statue;
 mod thread;

@@ -143,6 +143,7 @@ impl GameWorld {
         };
         // Запомним и номер старой игры до перелёта, пока сид края ещё не сменился.
         self.set_game("fish_run", run.as_str().into());
+        self.recap.start_income(self.uid, purse.earned);
         self.purse = purse;
         self.pick_account();
         self.open_purses();
@@ -277,7 +278,9 @@ impl GameWorld {
     /// Живой котик встретил рассвет.
     pub(super) fn pay_dawn(&mut self) {
         let key = format!("dawn_{}_{}", self.run(), self.uid);
-        self.purse.credit(key, self.clock.day, DAWN);
+        if self.purse.credit(key, self.clock.day, DAWN) {
+            self.recap.bonus(self.uid, DAWN);
+        }
     }
 
     /// Котик отбил налёт с этим номером. Загрузка перед боем второй раз рыбок не даст.

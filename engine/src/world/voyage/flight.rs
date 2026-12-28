@@ -312,6 +312,7 @@ impl GameWorld {
         self.share_turn();
         old.share_turn();
         self.home = old.home;
+        self.recap = take(&mut old.recap);
         (self.clock, self.unix, self.tires) = (old.clock, old.unix, old.tires);
         self.rent_rules = old.rent_rules;
         self.title = take(&mut old.title);

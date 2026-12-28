@@ -163,7 +163,7 @@ impl GameWorld {
             });
         }
         // Итог хозяйства считают сразу за ярмаркой: двор входит в неё на том же рассвете. Говорят о нём последним.
-        self.close_shift(is_met);
+        self.close_fair_shift(is_met);
         let mut farms = Vec::new();
         self.each_cat(|world| farms.push(world.close_farm_day()));
         self.chronicle.close(day - 1);
@@ -173,6 +173,7 @@ impl GameWorld {
             world.said.extend(world.shop_news());
             world.said.extend(farms.next().into_iter().flatten());
         });
+        self.close_shift();
     }
 
     /// Всходы на лугах. `day` — номер рассвета.

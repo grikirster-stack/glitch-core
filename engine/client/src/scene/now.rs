@@ -131,7 +131,7 @@ impl Scene {
     }
 
     /// Слова игры написаны для мыши. Пальцем и курками делают то же самое иначе.
-    fn retell(&self, words: &str) -> String {
+    pub(super) fn retell(&self, words: &str) -> String {
         let swaps: &[(&str, &str)] = match self.device {
             Device::Keys => &[],
             Device::Touch => &[(

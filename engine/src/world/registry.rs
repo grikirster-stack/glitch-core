@@ -101,6 +101,7 @@ impl GameWorld {
         let held = self.bag.selected_stack().item;
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
+            self.recap.placed += 1;
             self.note_effort();
             self.spend_placed();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);

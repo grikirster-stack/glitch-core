@@ -64,6 +64,7 @@ mod purse;
 mod quests;
 mod raid;
 mod rainbow;
+pub mod recap;
 mod refit;
 mod registry;
 mod rental;
@@ -438,6 +439,8 @@ pub struct GameWorld {
     #[state(skip)]
     focus: Focus,
     #[state(skip)]
+    recap: recap::Log,
+    #[state(skip)]
     pub calls: Calls,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
@@ -764,6 +767,7 @@ impl GameWorld {
         }
         world.rest = rest;
         world.open_fair();
+        world.start_day_recap();
         world.choose_task();
         world.step_neighbour(0.);
         world.restore_climbers();
@@ -916,6 +920,7 @@ impl GameWorld {
             voyage: Voyage::new(land.biome),
             diary: Diary::default(),
             focus: Focus::default(),
+            recap: recap::Log::default(),
             calls: Calls::default(),
             land,
             cells,
@@ -1040,6 +1045,7 @@ impl GameWorld {
         self.share_turn();
         self.forget_news();
         self.each_cat(|world| {
+            world.recap.collect(world.uid, world.purse.earned);
             world.purse.earned = 0;
             world.bests.clear();
             world.potions.clear();

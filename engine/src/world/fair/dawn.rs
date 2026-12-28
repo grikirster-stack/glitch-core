@@ -40,11 +40,11 @@ struct Closed {
 impl GameWorld {
     /// Рассвет. `is_whole` — ночь прожили на лапах. Проспали её после гибели — смена всё равно в счёт, а защита
     /// после налёта и включение налётов ждут целой ночи.
-    pub(in crate::world) fn close_shift(&mut self, is_whole: bool) {
-        self.close_shift_of(self.clock.day, is_whole, None);
+    pub(in crate::world) fn close_fair_shift(&mut self, is_whole: bool) {
+        self.close_fair_shift_of(self.clock.day, is_whole, None);
     }
 
-    fn close_shift_of(&mut self, day: i64, is_whole: bool, guess: Option<&Guess>) -> Vec<Closed> {
+    fn close_fair_shift_of(&mut self, day: i64, is_whole: bool, guess: Option<&Guess>) -> Vec<Closed> {
         if self.on_paper || day <= self.fair.day {
             return Vec::new();
         }
@@ -369,7 +369,7 @@ impl GameWorld {
                     guess.push((yard.id, None));
                 }
             }
-            missed.extend(self.close_shift_of(self.fair.day + 1, false, Some(&guess)));
+            missed.extend(self.close_fair_shift_of(self.fair.day + 1, false, Some(&guess)));
         }
         let after = rounds(self);
         for (i, id) in self.fair.players().into_iter().enumerate() {
