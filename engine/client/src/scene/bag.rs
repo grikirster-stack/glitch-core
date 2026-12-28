@@ -321,7 +321,7 @@ impl Scene {
     /// его закроют.
     fn end_touch(&mut self) {
         self.drop_fingers();
-        self.tapped.1 = 0;
+        self.tapped = Default::default();
         self.window.steered = false;
     }
 

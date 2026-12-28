@@ -1,7 +1,7 @@
 //! Окно обучения нейрона. Схема показывает реальные грани постройки и последние лучи,
 //! даже если следующий такт логики ещё не наступил (scripts/ui/neuron_panel.gd).
 use super::{
-    draw::{CELL, DIM, GOOD, HELD, PAPER, TEXT},
+    draw::{CELL, DIM, GOOD, PAPER, TEXT},
     steer::nearest,
     Area, Scene,
 };
@@ -9,6 +9,7 @@ use crate::{
     render::Canvas,
     screen::{Device, Frame},
     text::{self, wrap},
+    title,
 };
 use mur_glitch_core::{
     beams::STEPS,
@@ -21,7 +22,6 @@ use NeuronOp::{Reset, Teach, Threshold, Weight};
 #[cfg(test)]
 mod tests;
 
-const EDGE: u32 = 0x9e85e6;
 const LIT: u32 = 0xffda6e;
 const FIRE: u32 = 0x80e6d1;
 const OFF: u32 = 0x545566;
@@ -181,29 +181,39 @@ impl Scene {
         };
         let layout = Layout::new(self.shape);
         let Area(x, y, w, h) = layout.frame;
-        canvas.rect(x, y, w, h, PAPER);
-        canvas.border(x, y, w, h, EDGE);
-        canvas.label(x + 13, y + 13, 2, "Нейрон — перцептрон Розенблатта", TEXT);
-        canvas.rect(x + 10, y + 39, w - 20, 1, OFF);
+        title::panel(canvas, (x, y, w, h), title::BORDER, title::BACKGROUND);
+        canvas.label(
+            x + 13,
+            y + 13,
+            2,
+            "Нейрон — перцептрон Розенблатта",
+            title::MINT,
+        );
+        canvas.rect(x + 10, y + 39, w - 20, 1, title::BORDER);
         diagram(canvas, layout.center, &n);
         report(canvas, layout.column, &n);
 
         for (op, area) in layout.buttons(&n) {
             let hot = self.is_hot() && area.holds(self.pointer);
-            let (title, ink) = match op {
-                Some(Teach(true)) => ("✓ Надо: гореть", 0x276d3b),
-                Some(Teach(false)) => ("× Надо: не гореть", 0x94332d),
-                Some(Reset) => ("Забыть всё", CELL),
-                Some(Weight(_, d) | Threshold(d)) => (if d > 0 { "+" } else { "−" }, CELL),
-                None => ("×", CELL),
+            let (words, fill) = match op {
+                Some(Teach(true)) => ("✓ Надо: гореть", Some(0x276d3b)),
+                Some(Teach(false)) => ("× Надо: не гореть", Some(0x94332d)),
+                Some(Reset) => ("Забыть всё", None),
+                Some(Weight(_, d) | Threshold(d)) => (if d > 0 { "+" } else { "−" }, None),
+                None => ("×", None),
             };
             let Area(a, b, width, height) = area;
-            canvas.rect(a, b, width, height, ink);
-            canvas.border(a, b, width, height, if hot { HELD } else { EDGE });
-            if hot {
-                canvas.border(a + 1, b + 1, width - 2, height - 2, HELD);
+            let rect = (a, b, width, height);
+            if let Some(fill) = fill {
+                let edge = if hot { title::MINT } else { title::BORDER };
+                title::panel(canvas, rect, edge, fill);
+            } else {
+                title::control(canvas, rect, hot);
             }
-            label(canvas, area, 2, title, if hot { HELD } else { TEXT });
+            if hot {
+                canvas.border(a + 1, b + 1, width - 2, height - 2, title::MINT);
+            }
+            label(canvas, area, 2, words, TEXT);
         }
         let (hint, ink) = if panel.note.is_empty() {
             (HELP, DIM)
@@ -344,7 +354,7 @@ fn report(c: &mut Canvas, (x, y): (i32, i32), n: &Neuron) {
     c.label(x + 182, y + 1, 2, &format!("Σ = {sum}"), TEXT);
     c.label(x, y + 56, 2, "Порог", TEXT);
     let threshold = signed(n.threshold);
-    c.border(x + 150, y + 45, 72, 36, EDGE);
+    c.border(x + 150, y + 45, 72, 36, title::BORDER);
     label(c, Area(x + 150, y + 45, 72, 36), 2, &threshold, TEXT);
     let cmp = if n.total >= n.threshold { "≥" } else { "<" };
     let (answer, ink) = if n.firing {

@@ -82,6 +82,23 @@ static func lift(m) -> float:
 	return step((m as MachineBase).plate_now()) * float(level(m))
 
 
+## Помятая налётом постройка, чьё облачко «камень и молоток» стоит в мировой точке at (null — нет
+## такого): щелчок по облачку — щелчок по ней. Лесенка поднимает его, поэтому ищем под точкой на
+## столько же этажей.
+static func dented_at(at: Vector2) -> MachineBase:
+	var c: Vector2i = World.world_to_cell(at)
+	for dy in range(1, UP_ROWS + 2):
+		for dx in range(-1, 2):
+			var m = World.machines.get(c + Vector2i(dx, dy))
+			if not is_instance_valid(m) or not m.raid_stopped:
+				continue
+			var cloud: Rect2 = MachineBase.MEND_PLATE
+			cloud.position += (m as Node2D).global_position - Vector2(0.0, lift(m))
+			if cloud.has_point(at):
+				return m
+	return null
+
+
 ## Что мешает табличке постройки m, в px от её середины: [[рамка, вес], …] — таблички соседей
 ## слева на том же этаже и постройки с табличками этажами выше, таблички — на их ступеньках.
 static func _obstacles(m: MachineBase) -> Array:

@@ -10,6 +10,7 @@ use crate::{
     render::{blend, Canvas},
     screen::{Device, STAGE},
     text::{self, wrap},
+    title,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -32,14 +33,11 @@ const ASKED: f64 = 5.;
 /// Кнопке «Груз на склад» больше нечего отправить.
 pub(super) const SENT: &str = "Всё нужное складу отсюда уже уехало.";
 
-const EDGE: u32 = 0xf29e52;
 const GOOD: u32 = 0x73e680;
 const BAR: u32 = 0xf2bf4d;
-const BUTTON: u32 = 0xd9523d;
 const SHUT: u32 = 0x4d4d57;
 const NOTE: u32 = 0xffd98c;
-/// Ценник, он же после первого нажатия, и рыбка на нём.
-const PRICE: u32 = 0x2f5a66;
+/// Подтверждение после первого нажатия и рыбка на ценнике.
 const SURE: u32 = 0x33804a;
 pub(super) const GOLD: u32 = 0xffb859;
 pub(super) const FISH: [u8; 5] = [0b0111001, 0b1111111, 0b1111110, 0b1111111, 0b0111001];
@@ -303,14 +301,13 @@ impl Scene {
     pub(super) fn draw_board(&self, canvas: &mut Canvas, board: &Board) {
         let sheet = self.desk();
         let Area(x, y, wide, tall) = sheet.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         let (title, close) = if self.phone {
             ("Склад", "Закрыть")
         } else {
             ("Склад - груз для котолёта", "×")
         };
-        canvas.label(x + 8, y + 10, sheet.big, title, TEXT);
+        canvas.label(x + 8, y + 10, sheet.big, title, title::MINT);
         self.draw_knob(canvas, sheet.close, close, true);
         self.draw_cargo(canvas, board);
         self.draw_course(canvas, board);
@@ -370,14 +367,19 @@ impl Scene {
         let Area(x, y, wide, tall) = area;
         let live = self.world.parcel_refusal(price).is_none();
         let hot = self.is_hot() && area.holds(self.cursor());
-        let paper = match (live, sure) {
-            (false, _) => SHUT,
-            (true, true) => SURE,
-            (true, false) => PRICE,
-        };
-        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
-        canvas.rect(x, y, wide, tall, paper);
-        canvas.border(x, y, wide, tall, blend(paper, 0xffffff, 90));
+        let rect = (x, y, wide, tall);
+        if !live {
+            title::panel(canvas, rect, title::BORDER, SHUT);
+        } else if sure {
+            title::panel(
+                canvas,
+                rect,
+                if hot { title::MINT } else { title::BORDER },
+                SURE,
+            );
+        } else {
+            title::control(canvas, rect, hot);
+        }
         let price = price.to_string();
         let (long, fish) = (text::width(&price, big), 7 * big);
         let left = x + (wide - long - fish) / 2;
@@ -435,14 +437,10 @@ impl Scene {
         self.draw_knob(canvas, sheet.button, caption.trim_end_matches('!'), live);
     }
 
-    /// Кнопка доски: большая красная, пока её можно нажать, а остальные тёмные.
+    /// Недоступное действие на доске показано серым.
     fn draw_knob(&self, canvas: &mut Canvas, area: Area, words: &str, live: bool) {
         let sheet = self.desk();
-        let colors = match (area == sheet.button, live) {
-            (true, true) => (BUTTON, 0xffffff),
-            (true, false) => (SHUT, 0xffffff),
-            _ => (0x2e2e38, EDGE),
-        };
+        let colors = (if live { title::INK } else { SHUT }, title::BORDER);
         self.draw_push(canvas, (area, sheet.big), words, colors, live);
     }
 }

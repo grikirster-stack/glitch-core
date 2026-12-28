@@ -5,7 +5,8 @@ extends ScenarioBase
 ##  * ближе к доске — подсказка, E и ПКМ у доски; у самой дверцы — котолёт;
 ##  * показал курсором на доску — доска, на проём дверцы — котолёт;
 ##  * карточка зовёт к доске — доске фора; «Садись в котолёт» — котолёт;
-##  * сундук склада у дверцы — по тому же правилу; рядом ничего нет — котолёт.
+##  * сундук склада у дверцы — по тому же правилу, и помятый, когда в лапе камень, — тоже: раньше у
+##    дверцы его было не починить; рядом ничего нет — котолёт.
 
 var _v: Voyage = null
 var _board: Vector2i = Vector2i.ZERO
@@ -152,4 +153,12 @@ func _chest() -> void:
 	ok("ближе к сундуку — сундук", player.rocket_entry() == null)
 	_put(8.0)
 	ok("ближе к дверце — котолёт", player.rocket_entry() == _v.rocket)
+	World.machines.get(_board).raid_stop()
+	player.inv.slots[player.inv.selected] = ItemStack.new(IDs.I.STONE, 2)
+	_put(18.0)
+	ok("сундук помят, в лапе камень — E чинит", player.rocket_entry() == null
+			and String(player.interact_target().get("kind", "")) == Player.ET_REPAIR)
+	_put(8.0)
+	ok("и тогда ближе к дверце — котолёт", player.rocket_entry() == _v.rocket)
+	player.inv.slots[player.inv.selected] = ItemStack.new()
 	drop_machine(World.machines.get(_board))

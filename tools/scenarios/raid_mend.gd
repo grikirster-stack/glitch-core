@@ -7,6 +7,8 @@ extends ScenarioBase
 ##    починили — молчат, новая вмятина считается заново;
 ##  * горелка, коллектор, пресс и грядка сами говорят, чем их чинить, — на ПК и на телефоне;
 ##  * над помятой висит облачко «камень и молоток» — вместо своей таблички, а клавиша «E» над ним;
+##  * правая кнопка мыши с камнем в лапе чинит, а не крутит, по облачку — тоже; щелчки очередью лишнего
+##    не делают;
 ##  * другу по сети имя приходит с итогом и остаётся, когда постройку уже убрали;
 ##  * запись прогона (PlaytestLog) помнит, что помято и чинил ли это игрок;
 ##  * строки влезают в плашку ПК у построек всех видов на шести языках.
@@ -15,6 +17,10 @@ const CARD: String = "Почини после налёта"
 const SECTION: String = "ПОСЛЕ НАЛЁТА"
 ## Ширина текста в плашке ПК — как в hint_fit.
 const PLATE_W: float = 584.0
+const NO_STONE: String = "Чинят камнем или хламом, а в рюкзаке их нет. Накопай камня!"
+const IN_PAW: String = "«%s» из рюкзака — в лапе. Нажми ещё раз"
+## Дольше секунды Player.MEND_KEEP, с: щелчки снова значат своё.
+const MEND_PAUSE: float = 1.1
 
 var _hud: HUD = null
 var _home: Vector2i = Vector2i.ZERO
@@ -38,6 +44,8 @@ func run() -> void:
 	_card()
 	_plates()
 	await _cloud()
+	await _click()
+	await _click_cloud()
 	_friend()
 	await _record()
 	_fits()
@@ -185,6 +193,89 @@ func _cloud() -> void:
 	_chest = put_machine("Chest", _home, 0)
 
 
+## Раньше сундук отвечал щелчку камнем «Занято», а горелка крутилась. Дети щёлкают очередью: починил —
+## секунду щелчки туда же ни сундук не откроют, ни горелку не повернут.
+func _click() -> void:
+	var at: Vector2 = _chest.global_position
+	stand_at_cell(_home + Vector2i.LEFT)
+	_take(IDs.I.STONE, 20)
+	_chest.raid_stop()
+	await _rmb(at)
+	ok("щелчок камнем по помятому сундуку — один камень, и он починен", not _chest.raid_stopped and _chest.hp == 40.0
+			and _stones() == 19 and not UI.panel.visible, _state(_chest))
+	await _rmb(at, 2.0)
+	ok("держишь — чинит дальше, а целый сундук сам не открывается", _chest.hp == _chest.max_hp and _stones() == 16
+			and not UI.panel.visible, _state(_chest))
+	await wait(MEND_PAUSE)
+	await _rmb(at)
+	ok("потом щелчок открывает его, как всегда", UI.panel.visible and UI.panel.chest == _chest and _stones() == 16)
+	UI.panel.close()
+	await wait(0.3)
+	remove_machine(_home)
+	var burner: MachineBase = put_machine("Burner", _home, 0)
+	burner.raid_stop()
+	for _i in 11:
+		await _rmb(at, 0.05, 0.1)
+	ok("горелку щелчки очередью чинят до конца и не крутят", burner.hp == burner.max_hp and burner.dir == 0
+			and _stones() == 12, _state(burner))
+	await wait(MEND_PAUSE)
+	await _rmb(at)
+	ok("потом щелчок крутит её, как всегда", burner.dir != 0 and _stones() == 12, _state(burner))
+	var turned: int = burner.dir
+	burner.hp = 70.0
+	await _rmb(at)
+	ok("надкушенную чинят так же", burner.hp == 90.0 and burner.dir == turned and _stones() == 11, _state(burner))
+	await wait(MEND_PAUSE)
+	stand_at_cell(_home + Vector2i.LEFT * 4)
+	await _rmb(at)
+	ok("издали её крутят", burner.hp == 90.0 and burner.dir != turned and _stones() == 11, _state(burner))
+	burner.raid_stop()
+	turned = burner.dir
+	await _rmb(at)
+	ok("а помятую — нет: зовёт подойти", burner.raid_stopped and burner.dir == turned and _stones() == 11
+			and note_has("Подойди ближе: горелка"), "%s, %s" % [_state(burner), str(note_texts())])
+	remove_machine(_home)
+	_chest = put_machine("Chest", _home, 0)
+	_take(IDs.I.NONE, 0)
+	clear_input()
+
+
+## Облачко зовёт показать на него — значит, по нему и чинят, что бы ни было в лапе. Кроме блока: его
+## ставят.
+func _click_cloud() -> void:
+	var above: Vector2i = _home + Vector2i.UP
+	var at: Vector2 = _chest.global_position + MachineBase.MEND_PLATE.get_center()
+	stand_at_cell(_home + Vector2i.LEFT)
+	_take(IDs.I.STONE, 10)
+	_chest.raid_stop()
+	for _i in 11:
+		await _rmb(at, 0.05, 0.1)
+	ok("щелчки по облачку чинят до конца, камень на его место не встаёт", _chest.hp == _chest.max_hp and _stones() == 6
+			and World.get_tile_v(above) == IDs.T.AIR and World.get_tile_v(above + Vector2i.UP) == IDs.T.AIR, _state(_chest))
+	await wait(MEND_PAUSE)
+	# Лапа пуста, камень в рюкзаке: котик берёт его сам.
+	_take(IDs.I.NONE, 0)
+	player.inv.slots[player.inv.hotbar_size] = ItemStack.new(IDs.I.STONE, 3)
+	_chest.raid_stop()
+	await _rmb(at)
+	ok("пустой лапой по облачку — котик сам берёт камень и чинит", _chest.hp == 40.0 and _stones() == 2
+			and player.inv.selected_stack().id == IDs.I.STONE, _state(_chest))
+	await wait(MEND_PAUSE)
+	_take(IDs.I.NONE, 0)
+	_chest.raid_stop()
+	UI.hud.clear_notes()
+	await _rmb(at)
+	ok("камней нет — говорит, чем чинить", _chest.raid_stopped and note_has(NO_STONE), str(note_texts()))
+	_take(IDs.I.CLAY, 2)
+	await _rmb(at)
+	ok("блок в лапе ставят и туда, где облачко", _chest.raid_stopped and player.inv.count_of(IDs.I.CLAY) == 1, _state(_chest))
+	World.set_tile(above.x, above.y, IDs.T.AIR)
+	World.set_tile(above.x, above.y - 1, IDs.T.AIR)
+	_take(IDs.I.NONE, 0)
+	_chest.raid_restart()
+	clear_input()
+
+
 ## Пакет GLOBAL несёт «сломана постройка» и клетку, а вид друг берёт у постройки — пока она на месте.
 func _friend() -> void:
 	_raid()
@@ -230,6 +321,7 @@ func _fits() -> void:
 	var previous: String = Tr.language()
 	var target: Vector2i = Game.raid_target
 	var cut: PackedStringArray = []
+	var said: PackedStringArray = []
 	var seen: int = 0
 	Game.raid_target = Vector2i(-1, -1)
 	for language in Tr.languages():
@@ -251,6 +343,10 @@ func _fits() -> void:
 			Threat.raid_broken = ""
 			lines.append(Threat._raid_line(side, ""))
 			lines.append(Threat._raid_result_line(false))
+		for told: String in [NO_STONE, _in_paw(IDs.I.STONE), _in_paw(IDs.I.SCRAP)]:
+			var shown: String = Tr.shown(told)
+			if not fits_feed(shown) or (language != Tr.SOURCE and has_cyrillic(shown)):
+				said.append("%s: «%s»" % [language, shown])
 		seen += lines.size()
 		for line in lines:
 			if language != Tr.SOURCE and has_cyrillic(line):
@@ -263,6 +359,39 @@ func _fits() -> void:
 	Threat.raid_side = ""
 	ok("строки налёта (%d) влезают в плашку ПК на всех языках" % seen, cut.is_empty() and seen > 5000,
 			"%d: %s" % [cut.size(), " | ".join(cut.slice(0, 12))])
+	ok("ответы щелчку влезают в ленту на всех языках", said.is_empty(), " | ".join(said))
+
+
+## Правая кнопка мыши в точке at: зажата held секунд, потом пауза.
+func _rmb(at: Vector2, held: float = 0.05, pause: float = 0.4) -> void:
+	aim(at)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(held)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(pause)
+
+
+## Рюкзак пуст, в лапе — только n штук id (IDs.I.NONE — ничего).
+func _take(id: int, n: int) -> void:
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new()
+	player.inv.selected = 0
+	if id != IDs.I.NONE:
+		player.inv.slots[0] = ItemStack.new(id, n)
+	player.inv.changed.emit()
+
+
+func _in_paw(id: int) -> String:
+	return Tr.pack(IN_PAW, [Tr.word(DB.item_name(id))])
+
+
+func _stones() -> int:
+	return player.inv.count_of(IDs.I.STONE)
+
+
+func _state(m: MachineBase) -> String:
+	return "прочность %.0f, помята %s, носик %d, камней %d, окно %s" % [m.hp, str(m.raid_stopped), m.dir, _stones(),
+			str(UI.panel.visible)]
 
 
 ## Налёт без теней: предупреждение — и сразу удар. gone — сундук перед ударом унесли. Отдаёт строку

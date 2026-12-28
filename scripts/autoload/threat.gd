@@ -1355,9 +1355,10 @@ func _raid_rests() -> bool:
 
 
 ## Что налёт не трогает никогда: сундук и табличку соседа по миру — тени их не ломают
-## (Chest.take_damage, KeeperPost.take_damage), и чинить их игроку нечем.
+## (Chest.take_damage, KeeperPost.take_damage), и чинить их игроку нечем. Тайник мастерской и небесный — не
+## его база: база у входа в мастерскую заперта — и тени шли грызть чужой сундук, а игра звала его чинить.
 func _raid_never(m) -> bool:
-	return m is KeeperPost or (m is Chest and (m as Chest).neighbour() != null)
+	return m is KeeperPost or (m is Chest and ((m as Chest).neighbour() != null or (m as Chest).treasure()))
 
 
 func _raid_begin_warn() -> void:

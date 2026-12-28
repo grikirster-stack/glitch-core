@@ -190,6 +190,25 @@ fn a_terminal_is_read_while_the_button_or_the_trigger_is_held() {
 }
 
 #[test]
+fn a_trigger_mends_a_dented_chest_and_does_not_open_it() {
+    let mut player = Player::start("mend");
+    let cell = player.beside(2);
+    let world = &mut player.scene().world;
+    world.build(Machine::Chest, cell).unwrap();
+    let i = world.building_at(cell).unwrap();
+    (world.buildings[i].broken, world.buildings[i].hp) = (true, 40.);
+    world.bag.slots[0] = Stack::new(Item::STONE, 9);
+    let look = [0.45, 0.];
+    player.hold(aim(look, [0., 0.]), 0.1);
+    assert_eq!(player.plate(), "Сундук. X - чинить, R3 - забрать");
+    player.hold(aim(look, [1., 0.]), 2.);
+    let scene = player.scene();
+    assert_eq!(scene.world.buildings[i].hp, 100.);
+    assert_eq!(scene.world.bag.slots[0].count, 6);
+    assert!(!scene.has_window());
+}
+
+#[test]
 fn hints_name_the_buttons_of_the_thing_in_hand() {
     let mut player = Player::start("words");
     let cell = player.beside(2);

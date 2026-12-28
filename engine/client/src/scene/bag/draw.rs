@@ -5,6 +5,7 @@ use crate::{
     scene::light::Light,
     screen::{Device, STAGE},
     text::{self, wrap},
+    title,
 };
 use mur_glitch_core::{
     catalog::{balance::BLUEPRINT_ORDER, Item, Machine, Section},
@@ -13,10 +14,10 @@ use mur_glitch_core::{
     world::{work::Orders, Marking, Notice, Side, Slot},
 };
 
-pub(super) const TITLE: u32 = 0xd9edff;
+pub(super) use crate::title::{
+    BACKGROUND as PAPER, BORDER as EDGE, INK as CELL, LIGHT as DIM, MINT as TITLE, TEXT,
+};
 pub(super) const HEAD: u32 = 0xb3e6ff;
-pub(super) const TEXT: u32 = 0xebf2ff;
-pub(super) const DIM: u32 = 0x9eabc2;
 pub(super) const STORY: u32 = 0xf7ebc2;
 pub(super) const GOOD: u32 = 0x73f28c;
 const BAD: u32 = 0xff8073;
@@ -24,9 +25,6 @@ const LACK: u32 = 0xff9966;
 pub(super) const WARN: u32 = 0xffb859;
 pub(super) const CHEST: u32 = 0xffcc66;
 pub(super) const HELD: u32 = 0xffe680;
-pub(super) const PAPER: u32 = 0x0f121a;
-pub(super) const CELL: u32 = 0x212630;
-pub(super) const EDGE: u32 = 0x5a86b5;
 /// Мир за окном гаснет.
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 /// Вещь в чужом сундуке притушена, а замок на ней стальной.
@@ -111,8 +109,7 @@ impl Scene {
     pub(super) fn draw_panel(&self, canvas: &mut Canvas) {
         let plan = self.plan();
         let Area(x, y, wide, tall) = plan.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         canvas.label(x + 8, y + 10, plan.big, "Рюкзак и крафт", TITLE);
         self.draw_captions(canvas);
         let request = self
@@ -264,9 +261,7 @@ impl Scene {
     fn draw_cell(&self, canvas: &mut Canvas, slot: Slot, area: Area, hot: bool) {
         let world = &self.world;
         let Area(x, y, wide, tall) = area;
-        let edge = blend(CELL, 0xffffff, if hot { 130 } else { 46 });
-        canvas.rect(x, y, wide, tall, CELL);
-        canvas.border(x, y, wide, tall, edge);
+        title::control(canvas, (x, y, wide, tall), hot);
         let stack = match slot {
             Slot::Bag(i) => world.bag.slots[i],
             Slot::Chest(i) => {
@@ -315,12 +310,14 @@ impl Scene {
         let (item, count) = line.output(catalog);
         let needs = self.needs(line);
         let ready = needs.iter().all(|&(_, need, have)| have >= need);
-        let paper = blend(0x171c24, 0xffffff, if hot { 14 } else { 0 });
-        let edge = blend(
-            paper,
-            if ready { GOOD } else { 0xffffff },
-            if ready { 150 } else { 40 },
-        );
+        let paper = title::shade(hot, false);
+        let edge = if hot {
+            title::MINT
+        } else if ready {
+            blend(paper, GOOD, 150)
+        } else {
+            EDGE
+        };
         // Рецепт, о котором просит карточка «Сейчас»: тёплая рамка и полоска у значка.
         let is_goal = self.goals().contains(&item) && !matches!(line, Line::Free(_));
         let (paper, edge) = if is_goal {
@@ -328,8 +325,7 @@ impl Scene {
         } else {
             (paper, edge)
         };
-        canvas.rect(x, y, wide, tall, paper);
-        canvas.border(x, y, wide, tall, edge);
+        title::panel(canvas, (x, y, wide, tall), edge, paper);
         if is_goal {
             canvas.rect(x, y, 2 * plan.big, tall, CHEST);
         }
@@ -464,20 +460,13 @@ impl Scene {
         };
         // Жёлтая — отсюда закрывается целая строка груза.
         let gold = spot == Spot::Send && self.closes_line() == Some(true);
-        let paper = match (live, hot) {
-            _ if gold => 0x5c4419,
-            (true, true) => 0x244257,
-            (true, false) => 0x1c2e3d,
-            (false, _) => 0x1a1c24,
-        };
-        canvas.rect(x, y, wide, tall, paper);
-        canvas.border(
-            x,
-            y,
-            wide,
-            tall,
-            blend(paper, if live { 0x73ccff } else { 0xffffff }, 100),
-        );
+        if gold {
+            title::panel(canvas, (x, y, wide, tall), title::GOLD, 0x5c4419);
+        } else if live {
+            title::control(canvas, (x, y, wide, tall), hot);
+        } else {
+            title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
+        }
         let color = if live { TEXT } else { DIM };
         canvas.centred(area, if fits(words, big) { big } else { 1 }, words, color);
     }
@@ -493,9 +482,17 @@ impl Scene {
     ) {
         let Area(x, y, wide, tall) = area;
         let hot = self.is_hot() && area.holds(self.cursor());
-        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
-        canvas.rect(x, y, wide, tall, paper);
-        canvas.border(x, y, wide, tall, blend(paper, edge, 120));
+        let (paper, edge) = if hot && live {
+            let fill = if paper == CELL {
+                title::shade(true, false)
+            } else {
+                blend(paper, 0xffffff, 30)
+            };
+            (fill, title::MINT)
+        } else {
+            (paper, edge)
+        };
+        title::panel(canvas, (x, y, wide, tall), edge, paper);
         canvas.centred(area, big, words, if live { TEXT } else { DIM });
         if hot && self.window.steered {
             canvas.steered(area);

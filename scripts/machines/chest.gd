@@ -178,11 +178,11 @@ func home_for(hero) -> bool:
 		return true
 	if permanent or kept or neighbour() != null or not owned_by(WormPets.uid_of(hero)):
 		return false
-	return owner_uid >= 0 or not _treasure()
+	return owner_uid >= 0 or not treasure()
 
 
 ## Тайник руины или небесный: что в нём, игрок узнаёт, открыв.
-func _treasure() -> bool:
+func treasure() -> bool:
 	for found in World.ruin_caches:
 		if is_same(found.get("chest"), self):
 			return true
@@ -594,7 +594,7 @@ func owned_by(uid: int) -> bool:
 ## открыв, а карточка выдавала стрелкой и руину, где котик ещё не был (схема, сид 777), и обломок в небе
 ## (горелка для ядра, сид 7).
 func calls_to(hero) -> bool:
-	return kind == "Chest" and owned_by(WormPets.uid_of(hero)) and not locked_to(hero) and not _treasure()
+	return kind == "Chest" and owned_by(WormPets.uid_of(hero)) and not locked_to(hero) and not treasure()
 
 
 func net_state() -> PackedByteArray:

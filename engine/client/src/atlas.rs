@@ -5,7 +5,10 @@ mod preview;
 pub(crate) mod workshop;
 
 use crate::render::{blend, Canvas};
-use crate::{text, worlds, HEIGHT, WIDTH};
+use crate::{
+    title::{GOLD, INK, MINT, TEXT},
+    worlds, HEIGHT, WIDTH,
+};
 use mur_glitch_core::{
     catalog::{Catalog, Rgba, Tile},
     globe::emblem,
@@ -24,10 +27,6 @@ pub(crate) fn on_fair(x: i32, y: i32) -> bool {
     let (left, top, wide, tall) = FAIR;
     (left..left + wide).contains(&x) && (top..top + tall).contains(&y)
 }
-const INK: u32 = 0x221b36;
-const IVORY: u32 = 0xfff4d0;
-const GOLD: u32 = 0xffc767;
-const MINT: u32 = 0x76f1cf;
 
 /// Отметки на карте мира игрока: неразведанная клетка, постройка и сам герой.
 const FOG: u8 = 255;
@@ -205,7 +204,7 @@ impl Canvas<'_> {
                 let color = match ch {
                     b'#' => color,
                     b'+' => blend(color, INK, 96),
-                    b'*' => IVORY,
+                    b'*' => TEXT,
                     _ => continue,
                 };
                 self.rect(x + i * n, y + j * n, n, n, color);
