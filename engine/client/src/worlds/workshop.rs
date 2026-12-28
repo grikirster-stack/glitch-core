@@ -10,6 +10,13 @@ fn slot(number: usize) -> String {
     format!("s_Мастерская_{number}")
 }
 
+/// Имена редактора нельзя занимать даже с другим регистром на телефоне:
+/// при переносе на Windows они будут указывать на ту же мастерскую.
+pub(super) fn reserved(stem: &str) -> bool {
+    let lower = stem.to_lowercase();
+    (1..=3).any(|n| lower == slot(n).to_lowercase())
+}
+
 fn candidates(own: &Path, godot: Option<&Path>, stem: &str) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     for name in [format!("{stem}.{OWN}"), format!("save_{stem}.sav")] {

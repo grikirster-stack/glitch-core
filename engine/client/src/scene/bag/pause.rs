@@ -118,6 +118,7 @@ enum Page {
 enum Button {
     Resume,
     Save,
+    SaveAs,
     Return,
     PlayMap,
     Turn(Page),
@@ -157,6 +158,7 @@ enum Button {
 #[derive(Default)]
 pub(in crate::scene) struct Pause {
     page: Page,
+    pub(in crate::scene) save_as: Option<crate::scene::name::Name>,
     /// Страницу открыли прямо из мира, и «Назад» ведёт туда же, а не в меню.
     direct: bool,
     /// Столько секунд страница, которая открылась сама, не слушает нажатий: они были игре.
@@ -411,6 +413,13 @@ impl Scene {
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
+            Button::SaveAs => {
+                if self.world.hero.is_dead() {
+                    self.warn("Котик отдыхает");
+                } else {
+                    pause.save_as = Some(crate::scene::name::Name::world(&self.world.title));
+                }
+            }
             Button::Quit => return Some(Wish::Quit),
             Button::Sound => {
                 let next = self.sound.checked_sub(1).unwrap_or(3);
@@ -678,6 +687,9 @@ impl Scene {
             list.push((Button::Restart, "Начать главу заново".into()));
         } else if !self.is_visiting() && !self.is_story_over() {
             list.push((Button::Save, "Сохранить".into()));
+            if self.phone && !is_story && !self.is_shared() {
+                list.push((Button::SaveAs, "Сохранить как...".into()));
+            }
         }
         let start = self.map_start.as_ref().filter(|start| start.available);
         if start.is_some() {
@@ -702,6 +714,20 @@ impl Scene {
             "Мир ждёт тебя"
         };
         let mut sheet = self.stack("Пауза", lead, list, half);
+        // Как в PauseMenu: обе записи в одной строке, чтобы «В меню»
+        // не съезжало за нижний край. На телефоне сохраняем крупные кнопки.
+        if !self.phone && !is_story && !self.is_shared() {
+            if let Some(i) = sheet.buttons.iter().position(|b| b.0 == Button::Save) {
+                let Area(x, y, w, h) = sheet.buttons[i].1;
+                let gap = self.sizes().gap;
+                let half = (w - gap) / 2;
+                sheet.buttons[i].1 = Area(x, y, half, h);
+                let right = Area(x + half + gap, y, w - half - gap, h);
+                sheet
+                    .buttons
+                    .insert(i + 1, (Button::SaveAs, right, "Сохранить как...".into()));
+            }
+        }
         self.pin_promise(&mut sheet);
         sheet
     }

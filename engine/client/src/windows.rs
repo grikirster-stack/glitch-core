@@ -340,7 +340,14 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     client.app.type_name(ch);
                 }
             }
-            WM_KEYDOWN if client.app.naming() && !matches!(msg.key, 0x1b | 0x25..=0x28) => {
+            // В окне имени карты Enter идёт через Client::key вместе с отпусканием.
+            // Нельзя подтвердить замену с геймпада, пока Enter ещё зажат.
+            WM_KEYDOWN if client.app.naming() && msg.key == 0x0d && msg.param & (1 << 30) != 0 => {}
+            WM_KEYDOWN
+                if client.app.naming()
+                    && !matches!(msg.key, 0x1b | 0x25..=0x28)
+                    && !(msg.key == 0x0d && client.app.has_name_box()) =>
+            {
                 // Символы даёт системная раскладка. WASD и цифры здесь не команды игры.
                 TranslateMessage(&msg);
             }
