@@ -108,6 +108,9 @@ fn why(end: End) -> &'static str {
         End::Refused(Refusal::Build) => "У друга другая версия игры. Обновите обе",
         End::Refused(Refusal::Full) => "В этом мире все места заняты",
         End::Refused(Refusal::Same) => "Этот котик уже там играет. Подожди десять секунд",
+        End::Refused(Refusal::Barred) => {
+            "Вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат"
+        }
     }
 }
 

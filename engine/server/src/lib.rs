@@ -3,6 +3,7 @@
 //! [`Hall`] держит мир и сеть и по шагу играет ходы. [`Vault`] пишет мир на диск, [`Pulse`] раз в минуту говорит, хватает
 //! ли серверу сил, а [`Flags`] — как его подняли. Склеивает всё это и ждёт остановки `main.rs`.
 
+mod bans;
 mod flags;
 mod hall;
 pub mod moderation;
@@ -10,6 +11,7 @@ mod pulse;
 pub mod signals;
 mod vault;
 
+pub use bans::Bans;
 pub use flags::{Flags, HELP};
 pub use hall::{Complaint, Hall, News};
 pub use moderation::Moderation;

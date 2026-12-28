@@ -185,6 +185,10 @@ fn a_report_goes_into_the_window_at_once_and_into_the_reports_file_with_the_word
         .collect();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].text("text", ""), "отдай кирку");
+    // Для владельца — метка, по которой он закроет вход. В окне её нет.
+    assert_eq!(rows[0].text("tag", ""), watch.ban_tag(12));
+    let window = fs::read_to_string(watch.folder().join("window.json")).unwrap();
+    assert!(!window.contains(&watch.ban_tag(12)));
     assert_eq!(rows[1].text("text", "?"), "");
     assert!(!file.contains("Мура") && !file.contains("Пушок"), "{file}");
 
