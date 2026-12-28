@@ -84,6 +84,7 @@ macro_rules! own {
             critters: _,
             rainbow: _,
             cards: _,
+            schemes: _,
             city: _,
             chronicle: _,
             fireworks: _,

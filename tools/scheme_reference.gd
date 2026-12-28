@@ -2,8 +2,8 @@ extends "res://tools/work_reference.gd"
 ## Эталон ADR-037: тетрадь схем (scripts/ui/scheme_book.gd) и призрак постройки (scripts/world/ghost_plan.gd). Сначала
 ## страницы и то, как каждая поворачивается. Потом дворы из tools/work_reference.gd: котик ставит призрак то к своей
 ## удочке или верстаку, то на свободное место, продолжает начатое и жмёт правую кнопку на клетках призрака — на
-## свободных, занятых, готовых и далёких, а блоков в рюкзаке то хватает, то нет. В конце каждая схема встаёт
-## целиком в мастерской.
+## свободных, занятых, готовых и далёких, а блоков в рюкзаке то хватает, то нет. Раз в секунду он запоминает схему из
+## того, что стоит вокруг. В конце каждая схема встаёт целиком в мастерской.
 ## То же самое повторяет engine/examples/verify_scheme.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/scheme_reference.gd --quit-after 2
@@ -11,6 +11,8 @@ extends "res://tools/work_reference.gd"
 const SCHEME_OUTPUT := "res://engine/target/scheme.bin"
 ## Сколько страниц котик примеряет в начале каждой секунды.
 const TRIES := 5
+## Сколько блоков логики со своими настройками стоит во дворе.
+const LOGIC := 40
 
 var _plans: GDScript
 var _notebook: Control
@@ -85,6 +87,22 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	return super(seed_value, biome, garden)
 
 
+func _furnish(room: Rect2i, circuit: int) -> void:
+	super(room, circuit)
+	var signs: int = load("res://scripts/machines/light_screen.gd").CHARS.length()
+	for i in LOGIC:
+		_build(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)], _free())
+	for i in 3:
+		var screen := _place("Screen", _free())
+		if screen != null:
+			screen.set_dots(screen.glyph(_rng.randi_range(0, signs - 1)))
+			screen.set_color(_rng.randi_range(1, 7))
+			screen.set_abc(_rng.randi_range(0, 1))
+		var console := _place("Clockwork", _free())
+		if console != null and i > 0:
+			console.set_tape(console.STARTERS[_rng.randi_range(0, console.STARTERS.size() - 1)])
+
+
 func _call_shades() -> Array:
 	super()
 	_ghosts = []
@@ -106,9 +124,16 @@ func _call_shades() -> Array:
 	for attempt in 12 if not spot.is_empty() else 0:
 		if _come(spot["c"] + Vector2i(_rng.randi_range(-4, 4), _rng.randi_range(-1, 3))):
 			break
+	_acts.append(_remember(_free() + Vector2i(_rng.randi_range(-6, 6), _rng.randi_range(-3, 3))))
 	_ears.take()
 	_heard = []
 	return []
+
+
+## «Запомнить мою схему»: блоки логики вокруг этой клетки.
+func _remember(c: Vector2i) -> Array:
+	var nick: String = ["Мурзик", ""][_rng.randi_range(0, 1)]
+	return ["remember", c.x, c.y, nick, _plans.capture(c, nick)]
 
 
 func _some_page() -> int:

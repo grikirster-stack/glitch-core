@@ -284,7 +284,7 @@ impl Pen<'_> {
                 }
             }
             (Machine::Screen, ..) => {
-                let display = crate::world::Display::read(building.cell, saved);
+                let display = world.shown_display(i);
                 let wall = screens.get_or_insert_with(|| world.screen_wall());
                 let look = Screen {
                     dots: display.dots,

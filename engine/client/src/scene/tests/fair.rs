@@ -65,7 +65,7 @@ fn e_opens_the_book_on_the_scheme_of_the_neighbor() {
     );
     scene.step(|action| action == Action::Use, Press::default());
     assert!(scene.has_window());
-    assert_eq!(scene.scheme_page, page);
+    assert_eq!(scene.scheme_page, SchemePage::Ready(page));
 }
 
 #[test]

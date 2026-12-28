@@ -33,6 +33,7 @@ mod kitten;
 mod letters;
 mod light;
 mod minimap;
+mod name;
 mod ninja;
 mod now;
 mod paint;
@@ -73,7 +74,7 @@ use crate::{
 pub(crate) use bag::Wish;
 use bag::{
     Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample,
-    SchemeBook, ScreenPanel, Shelf, Station, Surprise, Window,
+    SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -101,6 +102,7 @@ use mur_glitch_core::{
     paws::{self, Hands, REACH},
     reactions::Reactions,
     rocket::Steam,
+    scheme::Scheme,
     sky::Sky,
     sound::{Cue, Sound},
     space::Space as Stars,
@@ -230,7 +232,9 @@ pub(crate) struct Scene {
     shelf: Shelf,
     /// Тетрадь схем и страница, на которой её закрыли.
     schemes: Option<SchemeBook>,
-    scheme_page: usize,
+    scheme_page: SchemePage,
+    /// Свои схемы. В профиль их тоже записывает [`App`](crate::App).
+    pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -438,7 +442,8 @@ impl Scene {
             journal: None,
             shelf: Shelf::default(),
             schemes: None,
-            scheme_page: 0,
+            scheme_page: Default::default(),
+            own_schemes: Vec::new(),
             paper: None,
             pause: None,
             surprise: Surprise::default(),

@@ -371,6 +371,11 @@ impl Tape {
         Some(Self::new(cmds.iter().copied()))
     }
 
+    /// Под каким номером эта лента среди готовых.
+    pub fn starter_number(&self) -> Option<usize> {
+        STARTERS.iter().position(|cmds| *cmds == self.0)
+    }
+
     /// Лента перфокарты из её байтов, после команд — нули. `None` — котик такой не поймёт.
     pub fn from_bytes(bytes: &[u8; LONG]) -> Option<Self> {
         let cells = bytes.iter().take_while(|&&byte| byte != 0);

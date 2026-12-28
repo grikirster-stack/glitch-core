@@ -27,6 +27,7 @@ use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::Variant;
 use mur_glitch_core::profile::Profile;
+use mur_glitch_core::scheme::Scheme;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::{save, FairRule, GameWorld, Guest, Mission};
 use mur_glitch_net::{Door, Udp, Visit};
@@ -380,8 +381,8 @@ impl App {
         if self.in_menu() {
             return self.menu_back();
         }
-        if self.sketch_dialog() {
-            self.finish_sketch_name(false);
+        if self.has_name_box() {
+            self.close_name_box(false);
             return true;
         }
         if self.workshop.is_some() {
@@ -680,7 +681,7 @@ impl App {
         }
     }
 
-    /// Перфокарты и решённые задачки заводного котика — тоже сразу и туда же.
+    /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
     fn keep_cards(&mut self) {
         let Some(scene) = &mut self.scene else { return };
         let mut is_kept = true;
@@ -697,8 +698,14 @@ impl App {
                 is_kept &= written.is_ok();
             }
         }
+        if scene.own_schemes != self.profile.schemes {
+            self.profile.schemes.clone_from(&scene.own_schemes);
+            let schemes = scene.own_schemes.iter().map(Scheme::save).collect();
+            let written = worlds::set(&self.worlds, "schemes", "mine", schemes);
+            is_kept &= written.is_ok();
+        }
         if !is_kept {
-            scene.say("Карты и задачки не записались");
+            scene.say("Карты, задачки и схемы не записались");
         }
     }
 
@@ -1121,6 +1128,7 @@ impl App {
                 self.profile.maps = before.maps;
                 (self.profile.book, self.profile.album) = (before.book, before.album);
                 (self.profile.cards, self.profile.solved) = (before.cards, before.solved);
+                self.profile.schemes = before.schemes;
                 // Рыбок за навык возьмём, только когда он уже записан.
                 self.keep_purse();
                 self.voice.set_level(self.profile.sound);
@@ -1404,11 +1412,11 @@ impl App {
     /// Окно без мыши: стрелки ведут рамку, Enter нажимает, с Shift — перекладывает стопку.
     /// `false` — у окна для этой клавиши дела нет.
     fn drive_window(&mut self, action: Action) -> bool {
-        if self.sketch_dialog() {
+        if self.has_name_box() {
             match action {
-                Action::Enter => self.finish_sketch_name(true),
-                Action::Close => self.finish_sketch_name(false),
-                Action::Take => self.sketch_char('\u{8}'),
+                Action::Enter => self.close_name_box(true),
+                Action::Close => self.close_name_box(false),
+                Action::Take => self.name_char('\u{8}'),
                 _ => (),
             }
             return true;
@@ -1475,7 +1483,7 @@ impl App {
         let marks = self.marks.open();
         let workshop = self.workshop.is_some();
         let typing = self.workshop_typing();
-        let sketch = self.sketch_dialog();
+        let naming = self.has_name_box();
         for button in pressed.into_iter().chain(leaned) {
             // Смена строки и подтверждение в одном кадре не должны убрать прежнюю карту.
             if workshop
@@ -1490,7 +1498,7 @@ impl App {
             if self.marks.open() != marks
                 || self.workshop.is_some() != workshop
                 || self.workshop_typing() != typing
-                || self.sketch_dialog() != sketch
+                || self.has_name_box() != naming
             {
                 break;
             }
@@ -1535,9 +1543,9 @@ impl App {
 
     /// Нажали кнопку геймпада. Котика водят те, что держат: их спросит [`App::pressed`].
     fn push(&mut self, button: Button) {
-        if self.sketch_dialog() {
+        if self.has_name_box() {
             self.controller.mute(button);
-            self.sketch_pad(button);
+            self.name_pad(button);
             return;
         }
         let Some(scene) = &mut self.scene else {
@@ -1700,7 +1708,7 @@ impl App {
 
     /// На точном колесе приходят и доли деления.
     pub fn wheel(&mut self, turns: f64) {
-        if self.sketch_dialog() {
+        if self.has_name_box() {
             return;
         }
         self.play_with(self.home);
@@ -1766,12 +1774,14 @@ impl App {
                 return;
             }
             if let Some(scene) = &mut self.scene {
+                let mut wish = None;
                 match touch {
-                    Some(Touch::Window) => scene.release_window(),
+                    Some(Touch::Window) => wish = scene.release_window(),
                     Some(Touch::World) => scene.lift_finger(id),
                     Some(Touch::Editor) => scene.lift_editor(id, at),
                     _ => (),
                 }
+                self.grant(wish);
             }
             return;
         }
@@ -1794,10 +1804,10 @@ impl App {
             self.point_at_stage(id, at, touch);
             return;
         };
-        if scene.naming_sketch() {
+        if scene.is_naming() {
             if touch.is_none() && in_view && id >= 0 {
                 self.touches.insert(id, Touch::Blocked);
-                self.sketch_press(at);
+                self.name_press(at);
             }
             return;
         }

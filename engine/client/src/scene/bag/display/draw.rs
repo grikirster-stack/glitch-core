@@ -27,12 +27,18 @@ fn center(c: &mut Canvas, area: Area, words: &str, size: i32, color: u32) {
     );
 }
 
-fn matrix(c: &mut Canvas, Area(x, y, w, _): Area, dots: &[u8; 8], color: u32) {
+/// Матрица экрана 8×8 во всю эту клетку. Цвет — как у луча.
+pub(in crate::scene::bag) fn matrix(
+    c: &mut Canvas,
+    Area(x, y, w, _): Area,
+    dots: &[u8; 8],
+    color: u8,
+) {
     let step = w / 8;
     for (row, &line) in dots.iter().enumerate() {
         for column in 0..8 {
             let paint = if line & (128 >> column) != 0 {
-                color
+                ink(color)
             } else {
                 SLEEP
             };
@@ -62,7 +68,7 @@ impl Scene {
         c.rect(u, v, wide, tall, GLASS);
         for (i, s) in layout.group.iter().enumerate() {
             if let Some(area) = layout.visible(i) {
-                matrix(c, area, &s.dots, ink(s.color));
+                matrix(c, area, &s.dots, s.color);
             }
         }
         let hot = |area: Area| self.is_hot() && area.holds(self.pointer);

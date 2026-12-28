@@ -4,5 +4,6 @@ mod config;
 mod variant;
 pub mod zstd;
 
+pub(crate) use config::quoted;
 pub use config::ConfigFile;
 pub use variant::{Dictionary, Variant};
