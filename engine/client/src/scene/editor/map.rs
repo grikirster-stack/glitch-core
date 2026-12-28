@@ -1,5 +1,6 @@
 //! Карта мастерской с полным разрезом мира и метками построек.
-use super::{hud, screen, Area, Canvas, Scene};
+use super::{screen, Area, Canvas, Scene};
+use crate::title;
 use mur_glitch_core::{
     editor::map::{self, HEIGHT, WIDTH},
     terrain,
@@ -14,7 +15,12 @@ impl Scene {
 
     pub(super) fn draw_editor_map(&self, canvas: &mut Canvas, [x, y, w, h]: Area) {
         let map = &self.editor.as_ref().unwrap().map;
-        canvas.rect(x - 2, y - 2, w + 4, h + 4, hud::PLATE);
+        title::panel(
+            canvas,
+            (x - 2, y - 2, w + 4, h + 4),
+            title::BORDER,
+            title::BACKGROUND,
+        );
         for dy in 0..h {
             let py = (2 * dy + 1) as usize * HEIGHT / (2 * h as usize);
             let line = &mut canvas.row(y + dy)[x as usize..(x + w) as usize];
@@ -30,6 +36,5 @@ impl Scene {
             let my = b.cell.y * h / terrain::HEIGHT as i32;
             canvas.rect(x + mx - 1, y + my - 1, 2, 2, BUILT);
         }
-        canvas.border(x, y, w, h, crate::render::blend(hud::PLATE, hud::LINE, 77));
     }
 }
