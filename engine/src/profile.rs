@@ -36,6 +36,8 @@ pub struct Profile {
     pub look: u16,
     /// Нашивка на грудке из ателье.
     pub chest: Option<Patch>,
+    /// Вышивка на фартуках и флагах, которую выбрали в ателье.
+    pub crew_patch: Option<Patch>,
     /// Если вышита, носит её вместо шапки края.
     pub hat: Option<dna::HatPatch>,
     /// Вышитые нитки света, по одному биту на цвет (Atelier.read_light).
@@ -202,6 +204,10 @@ impl Profile {
                 into_cat(look)
             },
             chest: text("atelier", "chest").and_then(dna::patch),
+            crew_patch: {
+                let state = crate::atelier::Atelier::read(config);
+                state.crew_cells(state.crew(config)).copied()
+            },
             hat: text("atelier", "hat").and_then(dna::hat_patch),
             light_threads: int("atelier", "light").unwrap_or(0) as u8,
             shiny_threads: int("atelier", "shine").unwrap_or(0) as u8 & 31,

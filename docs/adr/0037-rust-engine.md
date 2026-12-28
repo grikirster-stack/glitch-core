@@ -175,13 +175,13 @@ Rust позволяет явно управлять размещением и в
 |---|---|---:|
 | **Мир** | | |
 | Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
-| Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
+| Свои схемы и их коды, «Детали за рыбки», советы двору | часть `ui/scheme_book`, `world/scheme_*` | 1 160 |
 | **Сеть, М4** | | |
 | Сервер, вселенная и «Наши миры», модератор чата, хранитель мира ([чего не переносим](0041-rust-net.md#4-чего-не-переносим)) | `net/server_*`, `net/universe`, `net/links`, `net/world_list`, `net/net_lapse`, `net/net_away`, `net/chat_watch`, `net/share_codes`, `machines/keeper_post`, `world/keeper_*` | 9 967 |
 | **Остальное, М5** | | |
 | Остальные разделы главного меню и загрузка (выбор героя, новая игра и продолжение уже в клиенте) | `ui/main_menu`, `ui/loading_screen` | 4 619 |
 | Сюжет «Кто стучит?» | `world/knock`, `world/star_echo*`, `world/roll_call`, `world/letter_marks` | 3 937 |
-| Ателье (остались схемы, показ и наряд хозяйства) | `core/atelier`, `ui/atelier_editor` | 1 908 |
+| Ателье (остался обмен рисунками по сети) | `core/atelier`, `ui/atelier_editor` | 1 908 |
 | Готовые миры | `world/world_pack`, `world/pack_report` | 1 610 |
 | Перевод | `core/tr` | 444 |
 

@@ -380,6 +380,23 @@ fn squirrel_is_drawn_on_its_fir_and_leaves_with_it() {
 }
 
 impl Scene {
+    pub(super) fn uniform(&self, owner: Option<i64>) -> Option<cat::patch::Stitch<'_>> {
+        let local = self.crew_patch.as_ref().map(|cells| cat::patch::Stitch {
+            cells,
+            light: 0,
+            shine: self.shiny_threads,
+        });
+        // В сетевом профиле пока нет рисунка другого хозяина.
+        mur_glitch_core::atelier::crew_for(
+            owner,
+            self.is_shared(),
+            true,
+            self.world.uid,
+            local,
+            |_| None,
+        )
+    }
+
     /// Plant и SnowFx обновляются раз за кадр после физики. Перерисовка
     /// при смене размера окна сама по себе не двигает лепестки и снежинки.
     pub fn step_effects(&mut self, dt: f64) {
@@ -580,7 +597,14 @@ impl Scene {
             // «Меньше глитча»: искра фитиля горит ровно.
             let steady = self.less_glitch && world.charge_at(i).is_some();
             let time = if steady { 0. } else { time };
-            let mut pen = Pen::new(&mut sketch, cell, time).for_phone(self.phone);
+            let cloth = match &world.buildings[i].work {
+                Work::Pail(pail) => self.uniform(pail.owner),
+                Work::Place(place) => self.uniform(place.owner),
+                _ => None,
+            };
+            let mut pen = Pen::new(&mut sketch, cell, time)
+                .for_phone(self.phone)
+                .with_crew(cloth);
             pen.building_on(world, i, &self.gallery.album, &mut screens);
             balls::draw_score(&mut sketch, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
@@ -737,6 +761,10 @@ impl Scene {
         self.draw_knock(&mut shine);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
+        if self.editor_camera().is_none() {
+            self.draw_ghosts(&mut sketch, frame);
+        }
+        done(&sketch, Material::Plain);
         let mut flashes = std::mem::take(&mut self.flashes);
         flashes.clear();
         self.fireworks.draw(&mut flashes);

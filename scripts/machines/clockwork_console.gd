@@ -1820,18 +1820,20 @@ func _cat_stand() -> Vector2:
 
 
 ## То же с ездой между клетками. На ступеньку котик сначала поднимается, потом едет вперёд;
-## с уступа — сначала вперёд, потом вниз: наискосок он шёл бы сквозь угол блока.
+## с уступа — сначала вперёд, потом вниз: наискосок он шёл бы сквозь угол блока. Дальний путь (_slide_soft) —
+## быстро вначале и мягко в конце. Раньше доля пути шла от единицы к нулю: котик перескакивал к пульту, ехал
+## оттуда назад и перескакивал ещё раз.
 func _cat_px() -> Vector2:
 	var to: Vector2 = _cat_stand()
 	if _slide >= 1.0:
 		return to
 	var d: Vector2 = to - _from
+	var lead: float = 1.0 - (1.0 - _slide) * (1.0 - _slide)
 	if absf(d.x) > 0.5 and absf(d.x) <= float(World.TILE) + 0.5 and absf(d.y) > 0.5:
-		var lead: float = 1.0 - (1.0 - _slide) * (1.0 - _slide)
 		var lag: float = _slide * _slide
 		var up: bool = d.y < 0.0
 		return Vector2(_from.x + d.x * (lag if up else lead), _from.y + d.y * (lead if up else lag)).round()
-	return _from.lerp(to, Motion.settle(_slide) if _slide_soft() else _slide).round()
+	return _from.lerp(to, lead if _slide_soft() else _slide).round()
 
 
 ## Шаг на клетку — ровно, возврат к пульту и падение — с мягкой посадкой.

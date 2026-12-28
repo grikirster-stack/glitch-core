@@ -247,7 +247,7 @@ impl GameWorld {
                 },
                 need,
                 icon: icon(spot.station, spot.device),
-                at: self.way_to(mission, task),
+                at: self.arrow_to(mission, task),
             })
         };
         tasks.iter().enumerate().filter_map(task).collect()
@@ -263,7 +263,7 @@ impl GameWorld {
     }
 
     /// Куда ведёт стрелка: к станции, а если её черёд не пришёл — к тому, что нужно раньше.
-    fn way_to(&self, mission: &Mission, task: &[Station]) -> Option<Vec2> {
+    fn arrow_to(&self, mission: &Mission, task: &[Station]) -> Option<Vec2> {
         let here = self.hero.position;
         if task == [Home] {
             let home = mission.place(Home)?;
@@ -306,7 +306,7 @@ impl GameWorld {
             let needs = needs.filter(|need| !mission.is_done(need));
             nearest(
                 needs
-                    .filter_map(|need| self.way_to(mission, need))
+                    .filter_map(|need| self.arrow_to(mission, need))
                     .collect(),
             )
         };

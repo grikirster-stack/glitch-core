@@ -31,13 +31,13 @@ use crate::{
     },
     godot::Variant,
     inventory::Stack,
-    math::{cos, Vec2},
+    math::Vec2,
     sound::Sound,
     state::State,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
-use core::{f64::consts::PI, mem::take};
+use core::mem::take;
 
 /// От «пуска» до первой команды и из клетки в клетку, секунд.
 const START: f64 = 0.2;
@@ -287,6 +287,14 @@ impl Console {
         }
     }
 
+    /// Готовая лента из схемы. Ленту игрока она не сотрёт (`set_starter`).
+    pub(super) fn set_starter(&mut self, number: i64) {
+        if let Some(tape) = Tape::starter(number).filter(|_| self.tape.is_empty()) {
+            self.tape = tape;
+            self.halt();
+        }
+    }
+
     /// Программа остановлена, котик остаётся, где стоит (`stop`, `_edited`).
     fn halt(&mut self) {
         self.phase = Phase::Idle;
@@ -314,9 +322,9 @@ impl Console {
             };
             return Vec2::new(from.x() + way.x() * x, from.y() + way.y() * y).rounded();
         }
-        // Дальний путь игра показывает задом наперёд: её «посадка» идёт от единицы к нулю.
+        // Дальний путь — возврат к пульту и падение: быстро вначале и мягко в конце.
         let share = if from.distance_to(to) > TILE * 1.5 {
-            (1.0 - share) * (1.0 - share) * cos(share * PI * 1.5)
+            1.0 - (1.0 - share) * (1.0 - share)
         } else {
             share
         };

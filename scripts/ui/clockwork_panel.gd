@@ -672,7 +672,9 @@ func save_card(nick: String) -> bool:
 		_say(tr("Такую ленту котик не понимает — на карту она не ляжет."))
 		return false
 	var mine: Array = ClockworkCards.mine()
-	var full: bool = mine.size() >= ClockworkCards.MINE_MAX
+	# Такая лента уже есть — карта только переедет в конец, и никто не уйдёт.
+	var full: bool = mine.size() >= ClockworkCards.MINE_MAX \
+			and not mine.any(func(old: Dictionary) -> bool: return ClockworkCards.same(old, card))
 	var at: int = ClockworkCards.put(mine, card, ClockworkCards.MINE_MAX)
 	ClockworkCards.save_mine(mine)
 	cards_world = false

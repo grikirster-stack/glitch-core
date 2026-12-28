@@ -23,6 +23,7 @@ mod flight;
 mod fly;
 mod folk;
 mod friends;
+mod ghost;
 mod giant;
 mod hud;
 mod indoors;
@@ -42,6 +43,7 @@ mod rainbow;
 mod react;
 mod rest;
 mod rocket;
+mod show;
 mod ski;
 mod story;
 mod street;
@@ -68,7 +70,7 @@ use crate::{
 pub(crate) use bag::Wish;
 use bag::{
     Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample,
-    ScreenPanel, Shelf, Station, Surprise, Window,
+    SchemeBook, ScreenPanel, Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -164,6 +166,7 @@ pub(crate) struct Scene {
     world: GameWorld,
     /// Друзья. Без них игра одиночная.
     party: Option<Party>,
+    show: show::Audience,
     look: Look,
     view: View,
     gait: Gait,
@@ -221,6 +224,9 @@ pub(crate) struct Scene {
     journal: Option<Journal>,
     /// На какой полке журнал закрыли.
     shelf: Shelf,
+    /// Тетрадь схем и страница, на которой её закрыли.
+    schemes: Option<SchemeBook>,
+    scheme_page: usize,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -244,6 +250,7 @@ pub(crate) struct Scene {
     knows_rules: bool,
     interference: interference::Signals,
     chest_patch: Option<mur_glitch_core::dna::Patch>,
+    crew_patch: Option<mur_glitch_core::dna::Patch>,
     hat_patch: Option<mur_glitch_core::dna::HatPatch>,
     shiny_threads: u8,
     pub(crate) light_threads: u8,
@@ -384,6 +391,7 @@ impl Scene {
             fauna: Fauna::new(&world),
             world,
             party: None,
+            show: Default::default(),
             look,
             view,
             gait: Gait::default(),
@@ -423,6 +431,8 @@ impl Scene {
             story: Story::default(),
             journal: None,
             shelf: Shelf::default(),
+            schemes: None,
+            scheme_page: 0,
             paper: None,
             pause: None,
             surprise: Surprise::default(),
@@ -438,6 +448,7 @@ impl Scene {
             knows_rules: false,
             interference: interference::Signals::default(),
             chest_patch: None,
+            crew_patch: None,
             hat_patch: None,
             shiny_threads: 0,
             light_threads: 0,
@@ -669,6 +680,7 @@ impl Scene {
             Action::Bag | Action::Close => self.step_back(),
             Action::Jump if self.lookout.is_some() => self.fly_there(),
             Action::Journal => self.toggle_journal(),
+            Action::Schemes => self.toggle_schemes(),
             Action::Skills => self.open_skills(),
             Action::Gift => self.open_gift(),
             Action::RollCall if !self.has_window() => self.call_friends(),
@@ -733,6 +745,10 @@ impl Scene {
     }
 
     fn use_at(&mut self, at: Vec2) -> bool {
+        // Клетка призрака ждёт своего блока, что бы под ней ни стояло.
+        if self.world.is_ghost_pressed(at) {
+            return false;
+        }
         match self.world.tap(at, true) {
             Some(Tap::Use) => self.tapped = (at, TAP),
             Some(Tap::Far) => self.say("Подойди ближе"),
@@ -887,8 +903,13 @@ impl Scene {
     }
 
     pub fn say(&mut self, text: &str) {
+        self.say_with_ink(text, None);
+    }
+
+    fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
         let text = self.labels().line(text);
-        self.notes.notify(&text, self.letters(), FULL_ROWS);
+        self.notes
+            .notify_with_ink(&text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();
     }
 
@@ -1172,6 +1193,7 @@ impl Scene {
         self.hear_bucket();
         self.hear_flask();
         self.hear_crew();
+        self.hear_show();
         self.hear_clockwork(self.world.solved);
         self.hear_gifts();
         self.watch_pails();

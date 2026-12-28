@@ -5,6 +5,7 @@ mod album;
 pub(crate) mod atelier;
 pub(crate) mod flights;
 mod purse;
+pub(crate) mod show;
 mod threads;
 mod trial;
 mod workshop;

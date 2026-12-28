@@ -218,6 +218,9 @@ impl Scene {
                 Some((lines, waits != Some(true)))
             }
             None => {
+                if let Some(words) = self.ghost_words() {
+                    return hint(&words);
+                }
                 // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);
@@ -686,12 +689,13 @@ impl Scene {
             let width = text::width(&line.text, 1);
             let (x, y) = (middle - width / 2, top - 1 - LINE_TALL * up);
             let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
-            let step = self.notes.notes()[line.source].fade();
+            let note = &self.notes.notes()[line.source];
+            let step = note.fade();
             let alpha = step * (255 / mur_glitch_core::notes::FADE_STEPS);
             let mut background = VEIL;
             background[3] = (u16::from(VEIL[3]) * u16::from(alpha) / 255) as u8;
             canvas.fill(plate, background, (0, 0));
-            canvas.fading_label(x, y, &line.text, LINE, alpha);
+            canvas.fading_label(x, y, &line.text, note.ink.unwrap_or(LINE), alpha);
         }
     }
 

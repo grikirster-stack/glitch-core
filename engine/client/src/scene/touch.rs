@@ -88,6 +88,8 @@ pub(super) struct Fingers {
     paw: Paw,
     /// Где палец последний раз трогал мир. Прицел ждёт там, а не едет вместе с экраном.
     rest: Option<Vec2>,
+    /// «Строить» включил призрак схемы, а не сам игрок.
+    is_led: bool,
     /// Секунд без касаний.
     quiet: f64,
 }
@@ -97,6 +99,7 @@ impl Fingers {
     pub fn drop_all(&mut self) {
         *self = Self {
             runs: self.runs,
+            is_led: self.is_led,
             quiet: self.quiet,
             ..Self::default()
         };
@@ -196,6 +199,7 @@ impl Scene {
             fresh: FRESH,
             ..Paw::default()
         };
+        self.follow_ghost(point);
         Hold::World
     }
 
@@ -264,6 +268,7 @@ impl Scene {
         match key {
             Key::Run => self.fingers.runs = !self.fingers.runs,
             Key::Build => {
+                self.fingers.is_led = false;
                 self.tool = match self.tool {
                     Tool::Dig => Tool::Build,
                     Tool::Build => Tool::Dig,
@@ -300,12 +305,35 @@ impl Scene {
             return false;
         };
         self.select(slot);
+        self.fingers.is_led = false;
         self.tool = if self.world.can_apply() {
             Tool::Build
         } else {
             Tool::Dig
         };
         true
+    }
+
+    /// Палец встал на клетку призрака, которая ждёт блока: лапа ставит, что бы в ней ни лежало. Нужный блок котик
+    /// возьмёт сам, а нет его — скажет, чего не хватает.
+    fn follow_ghost(&mut self, point: Vec2) {
+        let (x, y) = cell_of(point);
+        let spot = self.world.ghost_at(Cell { x, y });
+        let waits = spot.is_some_and(|spot| !spot.is_done && !self.world.is_blocked(spot));
+        if waits && self.tool == Tool::Dig {
+            (self.tool, self.fingers.is_led) = (Tool::Build, true);
+        }
+    }
+
+    /// «Строить» включил призрак, а в лапе больше нечего ставить — палец снова копает.
+    fn leave_ghost(&mut self) {
+        let fingers = &self.fingers;
+        let is_idle = fingers.holds.is_empty() && !fingers.paw.works();
+        let hand = self.world.bag.selected_stack();
+        let has_block = !hand.is_empty() && self.world.catalog.item(hand.item).place != Place::None;
+        if fingers.is_led && is_idle && !has_block {
+            (self.tool, self.fingers.is_led) = (Tool::Dig, false);
+        }
     }
 
     /// Тап по вещи, у которой есть дело для E, или по букве над ней.
@@ -395,6 +423,7 @@ impl Scene {
     /// Что делает палец на мире. Прошёл шаг и для самого пульта.
     pub(super) fn step_fingers(&mut self) -> Hands {
         self.fingers.step();
+        self.leave_ghost();
         if self.fingers.paw.works() {
             self.aim_paw();
         }

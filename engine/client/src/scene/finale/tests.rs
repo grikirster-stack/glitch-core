@@ -97,6 +97,39 @@ fn a_frame_and_a_finger_choose_what_is_next() {
     assert!(trip.app.in_menu());
 }
 
+/// Глава 4 кончается в другом краю: котолёт уносит туда и котика, и саму главу.
+#[test]
+fn the_rocket_carries_the_fourth_chapter_to_the_snow() {
+    let mut trip = Trip::new("rocket", Device::Keys);
+    trip.app.begin_flight(Chapter::Launch);
+    trip.live(0.1);
+    trip.skip_to(3, &[]);
+    let world = trip.scene().map_to_save();
+    let rocket = world.voyage.rocket.as_mut().unwrap();
+    (rocket.build, rocket.fuel) = (1., 1.);
+    world.hero.indoors = true;
+    world.voyage.countdown = Some(0.5);
+    trip.live(1.5);
+    assert!(trip.scene().world.voyage.flight.is_some());
+    // Свернули посреди полёта: журнал записался, а котолёт летит дальше.
+    trip.app.lost_focus().unwrap();
+    let own = trip.app.worlds.clone();
+    assert!(flights::path(&own, Chapter::Launch).is_file());
+    trip.live(8.);
+    let scene = trip.scene();
+    assert_eq!(scene.world.land.biome, Biome::Snow);
+    assert!(scene.has_finale(), "{}", trip.app.summary());
+    assert!(!flights::path(&own, Chapter::Launch).exists());
+    assert!(crate::worlds::profile(&own, None).has_passed(Chapter::Launch));
+    trip.live(1.5);
+    trip.press(Action::Enter);
+    let state = trip.app.summary();
+    assert!(
+        state.contains(" biome=1 ") && state.contains(" chapter=5 "),
+        "{state}"
+    );
+}
+
 #[test]
 fn after_the_last_chapter_someone_knocks_and_the_planet_stays() {
     let mut trip = Trip::new("knock", Device::Keys);

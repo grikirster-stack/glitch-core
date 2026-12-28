@@ -22,6 +22,7 @@ func run() -> void:
 				or n < World.RUIN_CACHE_MIN or n > World.RUIN_CACHE_MAX:
 			bad.append("%d:%d" % [int(c["index"]), n])
 	ok("в каждом тайнике сундук с 3–6 предметами", bad.is_empty(), str(bad))
+	ok("у каждой мастерской открыта дверь", _shut().is_empty(), "заперты: %s" % str(_shut()))
 	if caches.is_empty():
 		finish()
 		return
@@ -55,6 +56,11 @@ func run() -> void:
 	var snap0: Array = _snapshot()
 	regen_world(seed0)
 	ok("тот же сид — те же тайники и имена", _snapshot() == snap0)
+	var shut: Array = []
+	for k in range(1, 5):
+		regen_world(seed0 + 7 * k)
+		shut.append_array(_shut())
+	ok("и в других мирах — тоже (раньше каждую четвёртую закладывало породой)", shut.is_empty(), "заперты: %s" % str(shut))
 	regen_world(seed0 + 7)
 	var snap1: Array = _snapshot()
 	ok("другой сид — другие имена мест", _col(snap1, 0) != _col(snap0, 0),
@@ -64,6 +70,22 @@ func run() -> void:
 	player.global_position = World.spawn_point
 	player.vel = Vector2.ZERO
 	finish()
+
+
+## Мастерские, из которых нет выхода в ход за стеной: ни слева, ни справа в стене нет двери в две клетки.
+func _shut() -> Array:
+	var out: Array = []
+	for c in World.ruin_caches:
+		var open: bool = false
+		for side in [-1, 1]:
+			var door: Vector2i = Vector2i(int(c["cx"]) + side * int(c["half"]), int(c["floor"]) - 2)
+			var way: bool = true
+			for cell in [door, door + Vector2i(0, -1), door + Vector2i(side, 0), door + Vector2i(side, -1)]:
+				way = way and not DB.tile_solid(World.get_tile_v(cell))
+			open = open or way
+		if not open:
+			out.append("%d:%s" % [World.world_seed, String(c["name"])])
+	return out
 
 
 ## Точка в зоне терминала (там E достаётся терминалу, а не сундуку).

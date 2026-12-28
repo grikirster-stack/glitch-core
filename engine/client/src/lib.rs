@@ -85,6 +85,8 @@ pub enum Action {
     Rocket,
     /// Клавиша J: журнал.
     Journal,
+    /// Клавиша N: тетрадь схем.
+    Schemes,
     /// Клавиши K и P: навыки котика и подарок рассвета.
     Skills,
     Gift,
@@ -175,6 +177,7 @@ pub struct App {
     wallet: worlds::Wallet,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
+    pending_show: mur_glitch_core::atelier::show::Score,
     /// Мир, открытый с карты атласа.
     scene: Option<Box<Scene>>,
     /// Файл, в который он пишется.
@@ -270,6 +273,7 @@ impl App {
             purse_pending: false,
             wallet: worlds::Wallet::default(),
             pending_colors: None,
+            pending_show: Default::default(),
             scene: None,
             file: PathBuf::new(),
             first_write: false,
@@ -501,6 +505,7 @@ impl App {
     /// При старте пробы берём здесь же записанные байты мастерской.
     fn store(&mut self) -> io::Result<Option<Vec<u8>>> {
         self.keep_colors();
+        self.retry_show();
         match &mut self.scene {
             // Мир друга хранит он сам, а рыбки и навыки у каждого свои. От пройденной главы остаются
             // звёзды, они уже в профиле.
@@ -1280,6 +1285,7 @@ impl App {
             | Action::Pulse
             | Action::Rocket
             | Action::Journal
+            | Action::Schemes
             | Action::Skills
             | Action::Gift
             | Action::RollCall
@@ -1981,6 +1987,7 @@ impl App {
                 scene.step_effects(f64::from(frame_ms) / 1000.);
             }
             scene.settle();
+            self.finish_show(&mut scene);
             if scene.has_window() && !busy {
                 // Кнопку мыши держали ещё в мире: окну она не щелчок.
                 for touch in self.touches.values_mut() {

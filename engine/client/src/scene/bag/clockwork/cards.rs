@@ -109,7 +109,9 @@ impl Scene {
         let Some(card) = Card::new(&tape, nick) else {
             return self.say_card("Такую ленту котик не понимает — на карту она не ляжет.");
         };
-        let is_full = self.cards.len() >= MINE;
+        // Такая лента уже есть — карта только переедет в конец, и никто не уйдёт.
+        let is_new = self.cards.iter().all(|old| old.tape != card.tape);
+        let is_full = is_new && self.cards.len() >= MINE;
         let at = cards::put(&mut self.cards, card, MINE);
         self.show_deck(false, Some(at));
         let mut said = format!("Лента записана на карту {}.", at + 1);

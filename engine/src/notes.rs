@@ -13,6 +13,8 @@ pub struct Note {
     /// Один вызов notify может занимать несколько записей. У них общий исходный текст.
     original: Rc<str>,
     pub text: String,
+    /// Цвет в формате 0xRRGGBB. У обычных сообщений его задаёт HUD.
+    pub ink: Option<u32>,
     pub ttl: f64,
     /// Сколько секунд ещё читать развёрнутую длинную запись.
     pub need: f64,
@@ -23,7 +25,7 @@ pub struct Note {
 
 impl Note {
     /// `row` — букв в строке. Что в неё не влезло, разворачивают и читают в свою очередь.
-    fn new(original: Rc<str>, text: String, row: usize) -> Self {
+    fn new(original: Rc<str>, text: String, row: usize, ink: Option<u32>) -> Self {
         let len = text.chars().count();
         let read = len as f64 / 22.;
         let (need, show) = if len > row.min(LONG) {
@@ -34,6 +36,7 @@ impl Note {
         Self {
             original,
             text,
+            ink,
             ttl: (5. + (len as f64 - 36.) / 12.).clamp(5., 10.),
             need,
             show,
@@ -75,10 +78,16 @@ impl Feed {
 
     /// Ширина строки в буквах моноширинного шрифта, высота развёрнутого сообщения в строках.
     pub fn notify(&mut self, text: &str, width: usize, rows: usize) {
+        self.notify_with_ink(text, width, rows, None);
+    }
+
+    /// Развёрнутое сообщение сохраняет цвет во всех частях и при переносе строк.
+    pub fn notify_with_ink(&mut self, text: &str, width: usize, rows: usize, ink: Option<u32>) {
         let original: Rc<str> = text.into();
         let fits = |s: &str| wrap(s, width).len() <= rows;
         if text.chars().count() <= LONG || fits(text) {
-            self.notes.push(Note::new(original, text.into(), width));
+            self.notes
+                .push(Note::new(original, text.into(), width, ink));
         } else {
             let mut part = String::new();
             for sentence in sentences(text) {
@@ -89,11 +98,12 @@ impl Feed {
                 part.push_str(sentence);
                 if before != 0 && !fits(&part) {
                     part.truncate(before);
-                    self.notes.push(Note::new(original.clone(), part, width));
+                    self.notes
+                        .push(Note::new(original.clone(), part, width, ink));
                     part = sentence.into();
                 }
             }
-            self.notes.push(Note::new(original, part, width));
+            self.notes.push(Note::new(original, part, width, ink));
         }
         self.notes.drain(..self.notes.len().saturating_sub(LIMIT));
     }

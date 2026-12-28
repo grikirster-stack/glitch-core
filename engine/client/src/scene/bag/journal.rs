@@ -28,11 +28,11 @@ use mur_glitch_core::{
 };
 use std::ops::Range;
 
-const GOLD: u32 = 0xf2e6b8;
+pub(super) const GOLD: u32 = 0xf2e6b8;
 const HEAD: u32 = 0xd9cc99;
-const FRAME: u32 = 0x8a7d52;
-const CHOSEN: u32 = 0x3d3620;
-const HOVER: u32 = 0x24241c;
+pub(super) const FRAME: u32 = 0x8a7d52;
+pub(super) const CHOSEN: u32 = 0x3d3620;
+pub(super) const HOVER: u32 = 0x24241c;
 /// Письмо — на бумаге, а приписка двойника — его цветом.
 const INK: u32 = 0x33242e;
 const SHEET: u32 = 0xf6e9c8;
@@ -43,6 +43,8 @@ const FACT: u32 = 0xccd6e6;
 const DONE: u32 = GOLD;
 /// Чего котик ещё не читал.
 const LOCKED: &str = "???";
+/// Рамка кнопки, которая открывает другое окно.
+const DOOR: u32 = 0x73ccff;
 /// Колесо листает страницу по стольку строк.
 const WHEEL: i32 = 3;
 
@@ -86,6 +88,8 @@ const CREW: usize = LETTER_COUNT as usize;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Spot {
     Shelf(Shelf),
+    /// Тетрадь схем — отдельное окно (`bag/schemes.rs`).
+    Schemes,
     /// Глава или письмо из списка, вещь из находок, строка доски хозяйства.
     Row(usize),
     /// Дальше по странице, а с последней строки — в начало.
@@ -215,8 +219,8 @@ struct Plan {
 static THUMBS: Plan = Plan {
     big: 2,
     frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
-    close: Area(542, 4, 90, 34),
-    tabs: (8, 4, 34, 6),
+    close: Area(598, 4, 34, 34),
+    tabs: (8, 4, 34, 4),
     row: Area(8, 46, 236, 33),
     step: 34,
     page: Area(256, 48, 376, 304),
@@ -329,16 +333,27 @@ impl Plan {
         7 * self.big + 4
     }
 
-    fn tab(&self, shelf: Shelf) -> Area {
-        let (mut x, y, tall, pad) = self.tabs;
-        for other in Shelf::ALL {
-            let wide = text::width(other.name(), self.big) - self.big + 2 * pad;
-            if other == shelf {
-                return Area(x, y, wide, tall);
-            }
-            x += wide + 4;
+    /// Кнопка тетради схем. На телефоне её полное имя не влезет.
+    fn schemes(&self) -> &'static str {
+        if self.big > 1 {
+            "Схемы"
+        } else {
+            "Тетрадь схем"
         }
-        unreachable!("все полки в списке")
+    }
+
+    /// Вкладки полок, а за ними — кнопка тетради схем.
+    fn tabs(&self) -> Vec<(Spot, Area)> {
+        let (mut x, y, tall, pad) = self.tabs;
+        let shelves = Shelf::ALL.map(|shelf| (Spot::Shelf(shelf), shelf.name()));
+        let tabs = shelves.into_iter().chain([(Spot::Schemes, self.schemes())]);
+        let tabs = tabs.map(|(spot, name)| {
+            let wide = text::width(name, self.big) - self.big + 2 * pad;
+            let area = Area(x, y, wide, tall);
+            x += wide + 4;
+            (spot, area)
+        });
+        tabs.collect()
     }
 
     fn row(&self, row: usize) -> Area {
@@ -536,8 +551,7 @@ impl Scene {
     /// Всё, что можно нажать, и где оно.
     fn journal_spots(&self, journal: &Journal) -> Vec<(Spot, Area)> {
         let plan = self.shelves();
-        let tabs = Shelf::ALL.map(|shelf| (Spot::Shelf(shelf), plan.tab(shelf)));
-        let mut spots = tabs.to_vec();
+        let mut spots = plan.tabs();
         let rows = self.journal_rows(journal);
         let rows = rows.iter().enumerate().filter(|(_, (_, is_open))| *is_open);
         spots.extend(rows.map(|(i, _)| (Spot::Row(i), plan.row(i))));
@@ -579,6 +593,7 @@ impl Scene {
                 self.open_shelf(shelf);
                 return self.chirp(1.2);
             }
+            Some(Spot::Schemes) => return self.open_schemes(),
             // Палец мог начать листать: вещь или строку выберем, когда его отпустят.
             Some(Spot::Row(row)) if matches!(journal.shelf, Shelf::Finds | Shelf::Farm) => {
                 let (pane, deal) = match journal.shelf {
@@ -722,7 +737,10 @@ impl Scene {
         let next = journal.shelf as i32 + step;
         let shelf = all[next.rem_euclid(all.len() as i32) as usize];
         self.open_shelf(shelf);
-        self.point_to(self.shelves().tab(shelf));
+        let mut tabs = self.shelves().tabs().into_iter();
+        if let Some((_, area)) = tabs.find(|(spot, _)| *spot == Spot::Shelf(shelf)) {
+            self.point_to(area);
+        }
         self.chirp(1.2);
     }
 
@@ -748,13 +766,19 @@ impl Scene {
             let right = plan.close.0 - 10 - text::width(&count, 1);
             canvas.label(right, y + 10, 1, &count, ink);
             let way = match (self.device, journal.shelf) {
+                // Это уже кнопки геймпада: менять их подписи незачем.
                 (Device::Gamepad, _) => {
-                    "Крестовина - выбрать. A - открыть. LB и RB - полки. B - закрыть"
+                    "Крестовина - выбрать. A - открыть. LB и RB - полки. B - закрыть".into()
                 }
-                (_, Shelf::Farm) => "ЛКМ - показать дорогу. Колесо - листать. J - закрыть",
-                _ => "ЛКМ - открыть. Колесо - листать. J - закрыть",
+                (_, Shelf::Farm) => {
+                    let way = "ЛКМ - показать дорогу. Колесо - листать. J - закрыть";
+                    self.labels().line(way)
+                }
+                _ => {
+                    let way = "ЛКМ - открыть. Колесо - листать. J - закрыть";
+                    self.labels().line(way)
+                }
             };
-            let way = self.labels().line(way);
             canvas.label(x + 8, y + tall - 13, 1, &way, DIM);
         }
         let mouse = self.cursor();
@@ -814,10 +838,12 @@ impl Scene {
                         "Дальше"
                     })
                 }
-                Spot::Close => Some(if self.phone { "Закрыть" } else { "×" }),
+                Spot::Schemes => Some(plan.schemes()),
+                Spot::Close => Some("×"),
             };
             if let Some(words) = words {
-                self.draw_push(canvas, (area, plan.big), words, (CELL, GOLD), true);
+                let edge = if spot == Spot::Schemes { DOOR } else { GOLD };
+                self.draw_push(canvas, (area, plan.big), words, (CELL, edge), true);
             } else if self.window.steered && area.holds(mouse) {
                 canvas.steered(area);
             }

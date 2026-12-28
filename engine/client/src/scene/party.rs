@@ -163,6 +163,13 @@ impl Scene {
         self.party.is_some()
     }
 
+    /// В момент выхода гостя take_seat мог переключиться на хозяина.
+    pub(super) fn has_local_hero(&self) -> bool {
+        self.party
+            .as_ref()
+            .is_none_or(|party| self.world.uid == party.link.uid())
+    }
+
     /// Чужой ли это мир. Его хранит хозяин.
     pub(crate) fn is_visiting(&self) -> bool {
         let party = self.party.as_ref();

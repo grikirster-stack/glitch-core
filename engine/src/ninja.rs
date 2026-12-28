@@ -166,9 +166,18 @@ fn dot(x: f32, y: f32) -> Rect {
 
 /// Рисует ниндзя вокруг начала координат. Зрачки поверх кладёт [`eyes`].
 pub fn draw(canvas: &mut Canvas, figure: &Figure, clan: &Clan) {
+    draw_stitched(canvas, figure, clan, None);
+}
+
+pub fn draw_stitched(
+    canvas: &mut Canvas,
+    figure: &Figure,
+    clan: &Clan,
+    cloth: Option<cat::patch::Stitch<'_>>,
+) {
     let pose = figure.pose();
     if let Some(name) = figure.hired {
-        worker::cat(canvas, &pose, name, clan);
+        worker::cat_stitched(canvas, &pose, name, Some(clan), cloth, 0.);
         if let Spell::Broken(ago) = figure.spell {
             heart(canvas, (-2.0, round(-26.0 - ago * 10.0) as f32));
         }

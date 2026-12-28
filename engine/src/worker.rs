@@ -3,8 +3,9 @@
 
 use crate::{
     canvas::{Canvas, Rect},
-    cat::{self, Look, Mood, Outfit, Pose, Stance},
+    cat::{self, patch::Stitch, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
+    dna::PALETTE,
     hero,
     math::{round, sin, Vec2},
     ninja::Clan,
@@ -80,19 +81,44 @@ pub fn shadow(canvas: &mut Canvas) {
     canvas.rect(Rect::new(-5.0, FEET + 1.0, 10.0, 1.0), SHADOW);
 }
 
-/// Котик в фартуке.
-pub(crate) fn cat(canvas: &mut Canvas, pose: &Pose, name: u8, clan: &Clan) {
+/// Котик в фартуке с вышивкой хозяина. Повязка клана поверх всех слоёв.
+pub fn cat_stitched(
+    canvas: &mut Canvas,
+    pose: &Pose,
+    name: u8,
+    clan: Option<&Clan>,
+    cloth: Option<Stitch<'_>>,
+    flash: f64,
+) {
     shadow(canvas);
     let outfit = Outfit {
         apron: Some(apron(name)),
         ..Outfit::default()
     };
-    cat::draw(canvas, LOOK, pose, &Mood::default(), &outfit);
-    clan.tie(canvas, pose);
+    let mood = Mood {
+        hurt: flash,
+        ..Mood::default()
+    };
+    cat::draw_clothed(canvas, LOOK, pose, &mood, &outfit, None, cloth);
+    if let Some(clan) = clan {
+        clan.tie(canvas, pose);
+    }
 }
 
 /// Рисует работника, `at` — его лапки. `time` — часы рисунка.
 pub fn draw(canvas: &mut Canvas, at: Vec2, worker: &Worker, clan: &Clan, time: f64) {
+    draw_stitched(canvas, at, worker, clan, time, None);
+}
+
+/// У свернувшегося клубочком котика вышивку не видно.
+pub fn draw_stitched(
+    canvas: &mut Canvas,
+    at: Vec2,
+    worker: &Worker,
+    clan: &Clan,
+    time: f64,
+    cloth: Option<Stitch<'_>>,
+) {
     if worker.act == Act::Sleeps {
         return curl(canvas, at, worker, time);
     }
@@ -109,7 +135,7 @@ pub fn draw(canvas: &mut Canvas, at: Vec2, worker: &Worker, clan: &Clan, time: f
     };
     let middle = at.offset(0.0, hero::SIZE.y() * -0.5).rounded();
     canvas.aside(middle, |canvas| {
-        cat(canvas, &pose, worker.name, clan);
+        cat_stitched(canvas, &pose, worker.name, Some(clan), cloth, 0.0);
         if let Some(color) = worker.cargo {
             let glove = cat::glove(&pose);
             let ahead = worker.facing as f32 * 2.0 - 2.0;
@@ -135,6 +161,28 @@ pub fn draw(canvas: &mut Canvas, at: Vec2, worker: &Worker, clan: &Clan, time: f
     }
     if worker.joy > 0.0 {
         brush.heart(at.x(), at.y() - 49.0 - (1.6 - worker.joy) * 5.0);
+    }
+}
+
+/// Флажок от середины клетки копилки (FishPail.draw_flag). На полотне
+/// видны все стежки наряда, без блеска и свечения.
+pub fn flag(canvas: &mut Canvas, cloth: Stitch<'_>) {
+    let mut runs = cloth.runs().peekable();
+    if runs.peek().is_none() {
+        return;
+    }
+    canvas.rect(Rect::new(7., -18., 1., 26.), c(0x8E623E));
+    canvas.rect(Rect::new(7., -19., 1., 1.), c(0xFFD24A));
+    canvas.rect(Rect::new(8., -17., 9., 9.), OUT);
+    canvas.rect(Rect::new(8., -16., 8., 7.), c(0xF4F0E6));
+    for r in runs {
+        let rect = Rect::new(
+            8. + f32::from(r.x),
+            -16. + f32::from(r.y),
+            f32::from(r.len),
+            1.,
+        );
+        canvas.rect(rect, PALETTE[usize::from(r.color)]);
     }
 }
 
