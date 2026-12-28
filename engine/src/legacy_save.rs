@@ -12,7 +12,8 @@ pub(crate) const VERSION: u32 = 3;
 const BUNDLE_VERSION: u32 = 1;
 /// Предел `Save.BUNDLE_MAX_BYTES`. Мир с восемью краями занимает около мегабайта.
 const SIZE_MAX: usize = 64 * 1024 * 1024;
-const TITLE_MAX: usize = 24;
+/// Длина названия мира в меню и на диске (в символах).
+pub const TITLE_MAX: usize = 24;
 
 /// Почему файл не открылся.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -184,7 +185,7 @@ fn header<'a>(file: &'a [u8], magic: &[u8]) -> Result<(u32, &'a [u8]), Error> {
 }
 
 /// Название без управляющих знаков и пробелов по краям (`Save.clean_title`).
-fn clean_title(raw: &str) -> String {
+pub fn clean_title(raw: &str) -> String {
     let blank = |c: char| c <= ' ';
     let kept: String = raw.chars().filter(|&c| c >= ' ' && c != '\u{7f}').collect();
     let cut: String = kept.trim_matches(blank).chars().take(TITLE_MAX).collect();
