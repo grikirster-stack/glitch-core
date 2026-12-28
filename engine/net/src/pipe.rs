@@ -34,9 +34,10 @@ pub(crate) struct Pipe {
 }
 
 impl Pipe {
-    /// Послать сообщение. Видов бывает четыре.
+    /// Послать сообщение. Видов бывает восемь: на вид идут три младших бита заголовка.
     pub fn tell(&mut self, kind: u8, body: &[u8]) {
-        whole((body.len() as u64) << 2 | u64::from(kind), &mut self.out);
+        debug_assert!(kind < 8);
+        whole((body.len() as u64) << 3 | u64::from(kind), &mut self.out);
         self.out.extend(body);
     }
 
@@ -152,8 +153,8 @@ impl Pipe {
 /// Вид первого сообщения, его длина и всё, что за ними. `None` — ещё не пришли и они.
 fn head(mut bytes: &[u8]) -> Option<(u8, usize, &[u8])> {
     let head = read_whole(&mut bytes)?;
-    let length = usize::try_from(head >> 2).unwrap_or(usize::MAX);
-    Some((head as u8 & 3, length, bytes))
+    let length = usize::try_from(head >> 3).unwrap_or(usize::MAX);
+    Some((head as u8 & 7, length, bytes))
 }
 
 #[cfg(test)]
@@ -239,10 +240,10 @@ mod tests {
         end.accept(100, 5, b"later");
         end.accept(0, u64::MAX - 2, &[]);
         assert_eq!((end.known, end.have, end.early.len()), (0, 0, 1));
-        end.accept(4, 0, &[2 << 2, b'o', b'k', 77, 88, b'x', b'y']);
+        end.accept(4, 0, &[2 << 3, b'o', b'k', 77, 88, b'x', b'y']);
         assert_eq!((end.known, end.have), (4, 10));
         assert_eq!(end.heard(1000).unwrap(), [(0, b"ok".to_vec())]);
-        // Длина больше любой честной.
-        assert!(end.heard(18).is_none());
+        // Длина больше любой честной: у заголовка 77 она 9.
+        assert!(end.heard(8).is_none());
     }
 }

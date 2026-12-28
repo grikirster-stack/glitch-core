@@ -12,8 +12,8 @@ use mur_glitch_core::{
     world::{Command, Crossing, Foresight, GameWorld, Input, Outcome, Turn},
 };
 use mur_glitch_net::{
-    own_address, spell, Door, End, Gate, Host, Invite, Link, Next, Passage, Place, Refusal, Status,
-    Trouble, Visit, Wire,
+    own_address, spell, Door, End, Gate, Host, Invite, Link, Next, Passage, Place, Quota, Refusal,
+    Report, Status, Trouble, Verdict, Visit, Wire,
 };
 use std::net::SocketAddr;
 
@@ -40,6 +40,8 @@ pub(crate) struct Party {
     /// Сколько шагов хозяина не слышно.
     adrift: u32,
     over: Option<End>,
+    /// Счёт своих жалоб: тот же, что ведёт сервер.
+    reports: Quota,
 }
 
 /// Видно ли этот мир из других домов.
@@ -83,6 +85,7 @@ impl Party {
             far: Far::Hidden,
             adrift: 0,
             over: None,
+            reports: Quota::default(),
         }
     }
 
@@ -156,6 +159,17 @@ impl Scene {
         if self.party.take().is_some() && is_host {
             self.world.close_to_friends();
         }
+    }
+
+    /// Пожаловаться серверу. Счёт жалоб ведёт и своя игра: лишнюю сервер всё равно не запишет, а «спасибо»
+    /// говорит она — ответ сервера шёл бы в общем ходе, и все узнали бы, кто жаловался.
+    pub(super) fn report(&mut self, report: Report) -> Option<Verdict> {
+        let party = self.party.as_mut()?;
+        let verdict = party.reports.take(report.on, party.unix as f64);
+        if verdict == Verdict::Fresh {
+            party.link.report(&report);
+        }
+        Some(verdict)
     }
 
     /// Открыт ли этот мир друзьям, даже если пока никто не пришёл.

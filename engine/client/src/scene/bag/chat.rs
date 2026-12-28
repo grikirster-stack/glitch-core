@@ -1,5 +1,5 @@
 //! Окно чата (scripts/ui/chat_panel.gd): строка своего текста, готовые фразы и последние сообщения, а рядом с
-//! чужими — «не слушать». Сказал — окно закрылось, игра идёт дальше.
+//! чужими — «не слушать», а в мире сервера ещё и «жалоба». Сказал — окно закрылось, игра идёт дальше.
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +14,7 @@ use crate::{
     text::{self, wrap},
 };
 use mur_glitch_core::chat::{Mode, LONGEST, PHRASES};
+use mur_glitch_net::{Reason, Report, Verdict};
 
 /// Фраз в ряду, сообщений в окне и ников в строке «Не слушаешь».
 const COLUMNS: usize = 4;
@@ -40,6 +41,11 @@ enum Spot {
     Mute(usize),
     /// Снова слушать игрока с этим номером.
     Listen(i64),
+    /// Пожаловаться на автора этого сообщения: причины встают на место фраз.
+    Report(usize),
+    Reason(Reason),
+    /// Не жаловаться: фразы возвращаются.
+    Spare,
     Key(char),
     Erase,
     Alphabet,
@@ -52,6 +58,15 @@ pub(in crate::scene) struct ChatPanel {
     text: String,
     /// Экранные клавиши открыты. Внутри — латиница ли на них.
     keys: Option<bool>,
+    /// На кого жалуемся, пока выбирают причину. Сообщение помним целиком: история тем временем растёт.
+    accused: Option<Accused>,
+}
+
+#[derive(Clone, Debug)]
+struct Accused {
+    uid: i64,
+    nick: String,
+    text: String,
 }
 
 /// Размеры под мышь и под палец.
@@ -64,10 +79,11 @@ struct Plan {
     /// Первая фраза и шаг до соседних.
     phrase: Area,
     step: (i32, i32),
-    /// Первое сообщение, шаг до следующего и ширина кнопки рядом с ним.
+    /// Первое сообщение, шаг до следующего и ширина кнопок рядом с ним.
     line: Area,
     down: i32,
     mute: i32,
+    report: i32,
     /// Экранная клавиша, шаг до соседней и ряд под ними.
     key: Area,
     pitch: (i32, i32),
@@ -84,6 +100,7 @@ static DESK: Plan = Plan {
     line: Area(66, 208, 508, 15),
     down: 18,
     mute: 72,
+    report: 52,
     key: Area(66, 103, 36, 18),
     pitch: (39, 21),
 };
@@ -99,6 +116,7 @@ static THUMBS: Plan = Plan {
     line: Area(8, 244, 624, 34),
     down: 38,
     mute: 136,
+    report: 96,
     key: Area(8, 88, 46, 40),
     pitch: (48, 44),
 };
@@ -200,6 +218,16 @@ impl Scene {
         }
     }
 
+    /// Сколько места справа от сообщения занимают кнопки.
+    fn beside(&self, is_own: bool) -> i32 {
+        let plan = self.chat_plan();
+        match (is_own, self.world.is_served()) {
+            (true, _) => 0,
+            (false, false) => plan.mute + 6,
+            (false, true) => plan.mute + plan.report + 12,
+        }
+    }
+
     /// Номера сообщений, которые сейчас в окне. Последняя строка уступает место тем, кого не слушаем.
     fn recent(&self) -> Vec<usize> {
         let count = self
@@ -223,16 +251,36 @@ impl Scene {
             spots.extend(plan.keys(latin));
             return spots;
         }
-        let phrases = (0..PHRASES.len()).map(|i| {
-            let area = Plan::at(plan.phrase, plan.step, i % COLUMNS, i / COLUMNS);
-            (Spot::Phrase(i), area)
-        });
-        spots.extend(phrases);
+        if panel.accused.is_some() {
+            // В первом ряду — вопрос, под ним причины, ниже — передумать.
+            let reasons = Reason::ALL.into_iter().enumerate();
+            let reasons = reasons
+                .map(|(i, reason)| (Spot::Reason(reason), Plan::at(plan.phrase, plan.step, i, 1)));
+            spots.extend(reasons);
+            spots.push((Spot::Spare, Plan::at(plan.phrase, plan.step, 0, 2)));
+        } else {
+            let phrases = (0..PHRASES.len()).map(|i| {
+                let area = Plan::at(plan.phrase, plan.step, i % COLUMNS, i / COLUMNS);
+                (Spot::Phrase(i), area)
+            });
+            spots.extend(phrases);
+        }
+        // Жалобу читает служба сервера. Дома её некому передать: рядом взрослый.
+        let can_report = self.world.is_served();
         for (row, i) in self.recent().into_iter().enumerate() {
             let Area(x, y, wide, tall) = plan.line(row);
             let message = &party.talks.history[i];
-            if !message.is_own && !self.unheard.contains_key(&message.uid) {
-                let mute = Area(x + wide - plan.mute, y, plan.mute, tall);
+            if message.is_own {
+                continue;
+            }
+            let mut right = x + wide;
+            if can_report {
+                right -= plan.report;
+                spots.push((Spot::Report(i), Area(right, y, plan.report, tall)));
+                right -= 6;
+            }
+            if !self.unheard.contains_key(&message.uid) {
+                let mute = Area(right - plan.mute, y, plan.mute, tall);
                 spots.push((Spot::Mute(i), mute));
             }
         }
@@ -290,8 +338,37 @@ impl Scene {
                 return Some(self.turn_ear(uid, &nick));
             }
             Spot::Listen(uid) => return Some(self.turn_ear(uid, "")),
+            Spot::Report(i) => {
+                let message = self.party.as_ref()?.talks.history.get(i)?;
+                let accused = Accused {
+                    uid: message.uid,
+                    nick: message.nick.clone(),
+                    text: message.text.clone(),
+                };
+                self.chat_panel.as_mut()?.accused = Some(accused);
+            }
+            Spot::Reason(reason) => return self.file_report(reason),
+            Spot::Spare => panel.accused = None,
         }
         None
+    }
+
+    /// Причина выбрана: жалоба уходит серверу, автора больше не слушаем, окно закрывается.
+    fn file_report(&mut self, reason: Reason) -> Option<Wish> {
+        let accused = self.chat_panel.as_mut()?.accused.take()?;
+        self.close_window();
+        let report = Report {
+            on: accused.uid,
+            reason,
+            words: accused.text,
+        };
+        if self.report(report)? == Verdict::TooMany {
+            self.say("Жалоб слишком много. Подожди немного");
+            return None;
+        }
+        self.say("Спасибо за помощь. Мы посмотрим");
+        let is_heard = !self.unheard.contains_key(&accused.uid);
+        is_heard.then(|| self.turn_ear(accused.uid, &accused.nick))
     }
 
     fn send_text(&mut self) {
@@ -327,7 +404,9 @@ impl Scene {
         let now = spots.iter().find(|(_, area)| area.holds(at)).copied();
         let next = match now.filter(|_| self.window.steered) {
             Some((_, from)) => nearest(from, way, spots),
-            None => spots.into_iter().find(|(spot, _)| *spot == Spot::Phrase(0)),
+            None => spots
+                .into_iter()
+                .find(|(spot, _)| matches!(spot, Spot::Phrase(0) | Spot::Reason(Reason::Rude))),
         };
         if let Some((_, area)) = next {
             self.point_to(area);
@@ -364,6 +443,24 @@ impl Scene {
         }
         if panel.keys.is_none() {
             self.draw_recent(canvas);
+            if let Some(accused) = &panel.accused {
+                self.draw_question(canvas, accused);
+            }
+        }
+    }
+
+    /// Вопрос над причинами жалобы, на месте первого ряда фраз.
+    fn draw_question(&self, canvas: &mut Canvas, accused: &Accused) {
+        let plan = self.chat_plan();
+        let Area(x, y, cell, tall) = plan.phrase;
+        let wide = plan.step.0 * (COLUMNS as i32 - 1) + cell;
+        let ask = format!("Жалоба на игрока {}. Что случилось?", accused.nick);
+        let mut rows = wrap(&ask, text::fit(wide / plan.big));
+        rows.truncate(2);
+        let line = 7 * plan.big + 2;
+        let top = y + (tall - rows.len() as i32 * line + 2) / 2;
+        for (i, row) in (0..).zip(&rows) {
+            canvas.label(x, top + i * line, plan.big, row, WARN);
         }
     }
 
@@ -393,6 +490,9 @@ impl Scene {
             Spot::Send => "Сказать".into(),
             Spot::Phrase(i) => PHRASES[i].into(),
             Spot::Mute(_) => "не слушать".into(),
+            Spot::Report(_) => "жалоба".into(),
+            Spot::Reason(reason) => reason.label().into(),
+            Spot::Spare => "Не жаловаться".into(),
             Spot::Listen(uid) => {
                 let nick = &self.unheard[&uid];
                 format!("{} ×", text::cut(nick, text::fit((wide - 8) / big) - 2))
@@ -409,7 +509,7 @@ impl Scene {
             Spot::Field => String::new(),
         };
         let ink = match spot {
-            Spot::Mute(_) | Spot::Listen(_) => DIM,
+            Spot::Mute(_) | Spot::Listen(_) | Spot::Report(_) | Spot::Spare => DIM,
             Spot::Send => GOOD,
             _ => TEXT,
         };
@@ -430,7 +530,7 @@ impl Scene {
         for (row, i) in self.recent().into_iter().enumerate() {
             let message = &party.talks.history[i];
             let Area(x, y, wide, tall) = plan.line(row);
-            let room = wide - if message.is_own { 0 } else { plan.mute + 6 };
+            let room = wide - self.beside(message.is_own);
             let words = format!("{}: {}", message.nick, message.text);
             let mut rows = wrap(&words, text::fit(room / plan.big));
             rows.truncate((tall / line) as usize);

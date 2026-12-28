@@ -863,3 +863,45 @@ fn a_command_waits_for_its_turn() {
     host.world().pass_turn(1);
     assert_eq!(host.world().bag.selected, before + 3);
 }
+
+#[test]
+fn a_report_reaches_only_the_server_and_a_home_host_ignores_it() {
+    use mur_glitch_net::{Reason, Report};
+    let ether = Ether::new(AWFUL);
+    let mut server = Seat::server(ether.wire(1), 8);
+    let mut mura = Seat::guest(ether.wire(2), 77, "Мура");
+    let mut pushok = Seat::guest(ether.wire(3), 78, "Пушок");
+    for _ in 0..400 {
+        server.step(Input::default(), Vec::new());
+        mura.play();
+        pushok.play();
+        ether.tick();
+    }
+    let report = Report {
+        on: 78,
+        reason: Reason::Scare,
+        words: "я знаю, где ты живёшь".into(),
+    };
+    mura.link.report(&report);
+    let mut taken = Vec::new();
+    for _ in 0..200 {
+        server.step(Input::default(), Vec::new());
+        taken.extend(server.hosting().take_reports());
+        mura.play();
+        pushok.play();
+        ether.tick();
+    }
+    // Связь теряет пакеты, но жалоба доходит один раз, и только серверу.
+    assert_eq!(taken, [(77, report.clone())]);
+    assert!(agree(&server, &pushok) >= 2);
+
+    // Дома жалобу некому передать.
+    let ether = Ether::new(Air::default());
+    let mut host = Seat::host(ether.wire(1));
+    let mut friend = Seat::guest(ether.wire(2), 77, "Мура");
+    idle(&ether, &mut [&mut host, &mut friend], 300);
+    friend.link.report(&report);
+    idle(&ether, &mut [&mut host, &mut friend], 100);
+    assert!(host.hosting().take_reports().is_empty());
+    assert_eq!(friend.status(), Status::Playing);
+}

@@ -8,13 +8,12 @@ use crate::{
     light::Light,
     math::Vec2,
     profile::DEFAULT_NICK,
-    seven::{Beat, Concert, ALL, SANG},
+    seven::{Beat, Concert, ALL, BELL_DO, SANG},
     sound::{mixer::HEARING, Sound},
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
 
-const BELL_DO: f64 = 0.66742;
 /// Цвет слов о перекличке (`RollCall.COLOR`), чем они начинаются и что поёт котёнок.
 const INK: Rgba = Rgba::rgb(1.0, 0.92, 0.62);
 const STARTS: [&str; 6] = [
@@ -35,7 +34,7 @@ pub(in crate::world) fn ink(words: &str) -> Option<Rgba> {
 
 impl GameWorld {
     /// Перекликается только свободный мир, начатый в Мурграде. Прилетевший из него в другой край не теряет историю.
-    fn has_seven(&self) -> bool {
+    pub(in crate::world) fn has_seven(&self) -> bool {
         self.has_saga() && self.voyage.visited.contains(&Biome::Meadow)
     }
 
@@ -270,7 +269,7 @@ impl GameWorld {
         }
     }
 
-    fn eighth_names(&self) -> String {
+    pub fn eighth_names(&self) -> String {
         let nicks = (0..self.players()).map(|who| self.nick_of(who));
         let mut named = nicks.filter(|&nick| !nick.is_empty() && nick != DEFAULT_NICK);
         let mut names: Vec<_> = named.by_ref().take(4).collect();

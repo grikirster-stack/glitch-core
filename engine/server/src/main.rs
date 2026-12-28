@@ -240,6 +240,27 @@ fn live(
                         watch.heard(*uid, *is_phrase, words, now);
                     }
                 }
+                // Слов в журнале нет, как и у реплик: они в файле жалоб рядом с окном разговора.
+                News::Report(complaint) => {
+                    println!(
+                        "ЖАЛОБА: {} жалуется на игрока {} — {}",
+                        complaint.from_nick,
+                        complaint.on_nick,
+                        complaint.reason.words()
+                    );
+                    if let Some(watch) = watch.as_deref_mut() {
+                        let filed = watch.report(
+                            complaint.from,
+                            complaint.on,
+                            complaint.reason,
+                            complaint.said.as_deref(),
+                            now,
+                        );
+                        if let Err(error) = filed {
+                            println!("МОДЕРАТОР: жалоба не записалась: {error}");
+                        }
+                    }
+                }
             }
         }
         if let Some(watch) = watch.as_deref_mut() {

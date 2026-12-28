@@ -23,6 +23,7 @@ mod packet;
 mod pipe;
 mod place;
 mod probe;
+mod report;
 mod search;
 mod squeeze;
 mod visit;
@@ -35,6 +36,7 @@ pub use link::{Link, Next};
 pub use packet::{About, Refusal};
 pub use place::{Lookup, Place};
 pub use probe::{Answer, Probe};
+pub use report::{Quota, Reason, Report, Verdict};
 pub use search::{Found, Search};
 pub use visit::{End, Status, Visit};
 pub use wire::{own_address, spell, Traffic, Udp, Wire};
@@ -76,6 +78,8 @@ mod kind {
     pub const DEED: u8 = 1;
     pub const DIGEST: u8 = 2;
     pub const HELLO: u8 = 3;
+    /// Жалоба гостя: только серверу, другим гостям её не пересылают.
+    pub const REPORT: u8 = 4;
 }
 
 /// Случайное число без чужих пакетов: им стандартная библиотека солит свои словари.

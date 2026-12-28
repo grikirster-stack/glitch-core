@@ -5,11 +5,15 @@ use mur_glitch_core::{
     godot::Variant,
     world::{Command, Crossing, GameWorld, Input, Outcome},
 };
-use mur_glitch_net::{Host, Next, Traffic};
+use mur_glitch_net::{Host, Next, Quota, Reason, Report, Traffic, Verdict};
+use std::collections::VecDeque;
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
 const SECOND: u32 = 60;
 const SAVE: u32 = 5 * 60 * SECOND;
+/// Сколько последних реплик сервер помнит, чтобы сверить с ними жалобу, и скольких жалующихся.
+const SAID: usize = 64;
+const QUOTAS: usize = 256;
 
 /// Что случилось за шаг.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,6 +32,20 @@ pub enum News {
     Save(&'static str),
     /// Котик с этим номером профиля сказал, и так его услышали все. `true` — готовой фразой. В журнал не идёт.
     Heard(i64, bool, String),
+    /// Игрок пожаловался, и жалобу надо записать. Мир о ней не узнаёт.
+    Report(Complaint),
+}
+
+/// Жалоба, сверенная с тем, что слышал сервер.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Complaint {
+    pub from: i64,
+    pub from_nick: String,
+    pub on: i64,
+    pub on_nick: String,
+    pub reason: Reason,
+    /// Его слова, на которые жалуются, как их слышали все. `None` — таких сервер не слышал: жалоба на котика.
+    pub said: Option<String>,
 }
 
 pub struct Hall {
@@ -41,6 +59,10 @@ pub struct Hall {
     day: i64,
     /// Шагов с последней записи.
     unsaved: u32,
+    /// Последние реплики: кто, под каким ником и что услышали все. Только в памяти.
+    said: VecDeque<(i64, String, String)>,
+    /// Счёт жалоб по номерам профилей. Перезаход его не обнуляет.
+    quotas: VecDeque<(i64, Quota)>,
 }
 
 impl Hall {
@@ -55,6 +77,8 @@ impl Hall {
             guests: Vec::new(),
             last_peer: 0,
             unsaved: 0,
+            said: VecDeque::new(),
+            quotas: VecDeque::new(),
         }
     }
 
@@ -79,12 +103,21 @@ impl Hall {
             for (who, command, outcome) in self.world.take_turn(&turn) {
                 if let (Command::Say(words), Outcome::Heard(Some(heard))) = (command, outcome) {
                     let is_phrase = matches!(words, Words::Phrase(_));
-                    news.push(News::Heard(self.world.uid_of(who), is_phrase, heard));
+                    let uid = self.world.uid_of(who);
+                    let nick = self.world.nick_of(who).to_owned();
+                    if self.said.len() >= SAID {
+                        self.said.pop_front();
+                    }
+                    self.said.push_back((uid, nick, heard.clone()));
+                    news.push(News::Heard(uid, is_phrase, heard));
                 }
             }
             self.world.share_turn();
             self.host.played(&mut self.world);
             self.unsaved += 1;
+        }
+        for (from, report) in self.host.take_reports() {
+            news.extend(self.check_report(from, report, unix).map(News::Report));
         }
         let day = std::mem::replace(&mut self.day, self.world.clock.day);
         if self.host.is_asleep() && self.slept.is_none() {
@@ -105,6 +138,48 @@ impl Hall {
             .iter()
             .map(|(uid, _, nick)| (*uid, nick.clone()))
             .collect()
+    }
+
+    /// Жалобу пишем, если жалуется тот, кто играет, на другого котика, который тут играет или только что
+    /// говорил, и не чаще, чем позволяет его счёт. Слова — те, что слышал сервер, а не те, что прислали.
+    fn check_report(&mut self, from: i64, report: Report, unix: i64) -> Option<Complaint> {
+        let playing = |uid: i64| {
+            let guest = self.guests.iter().find(|(known, ..)| *known == uid);
+            guest.map(|(.., nick)| nick.clone())
+        };
+        let from_nick = playing(from)?;
+        let spoke = self.said.iter().rev().filter(|(uid, ..)| *uid == report.on);
+        let on_nick = match playing(report.on) {
+            Some(nick) => nick,
+            None => spoke.clone().next()?.1.clone(),
+        };
+        let said = spoke
+            .map(|(.., text)| text)
+            .find(|text| **text == report.words)
+            .cloned();
+        if report.on == from || self.quota(from).take(report.on, unix as f64) != Verdict::Fresh {
+            return None;
+        }
+        Some(Complaint {
+            from,
+            from_nick,
+            on: report.on,
+            on_nick,
+            reason: report.reason,
+            said,
+        })
+    }
+
+    fn quota(&mut self, uid: i64) -> &mut Quota {
+        let known = self.quotas.iter().position(|(known, _)| *known == uid);
+        let i = known.unwrap_or_else(|| {
+            if self.quotas.len() >= QUOTAS {
+                self.quotas.pop_front();
+            }
+            self.quotas.push_back((uid, Quota::default()));
+            self.quotas.len() - 1
+        });
+        &mut self.quotas[i].1
     }
 
     /// Событие сервера в ближайший ход: решение модератора, слова одному котику.

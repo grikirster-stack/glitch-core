@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     pad::Key,
-    scene::party::tests::{said, Duo, Player},
+    scene::party::tests::{said, Duo, Player, Served},
     Action, Button, Screen,
 };
 
@@ -18,6 +18,25 @@ fn tap(player: &mut Player, spot: Spot) {
     let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
     player.app.pointer(0, left + x, top + y, true);
     player.app.pointer(0, left + x, top + y, false);
+}
+
+/// Необязательный кадр для документации — из штатного рендера. Без явного каталога тест не пишет файлы.
+fn frame(player: &mut Player, label: &str) {
+    let Some(folder) = std::env::var_os("MUR_CHAT_SHOTS") else {
+        return;
+    };
+    player.scene().settle();
+    let (w, h) = player.app.frame.size;
+    let mut dots = vec![0; (w * h) as usize];
+    player.app.render(&mut dots);
+    let mut data = Vec::with_capacity(dots.len() * 3 + 8);
+    data.extend((w as u32).to_le_bytes());
+    data.extend((h as u32).to_le_bytes());
+    for dot in dots {
+        data.extend_from_slice(&dot.to_be_bytes()[1..]);
+    }
+    let path = std::path::Path::new(&folder).join(format!("{label}.rgb"));
+    std::fs::write(path, data).unwrap();
 }
 
 fn history(player: &mut Player) -> Vec<String> {
@@ -117,6 +136,73 @@ fn a_muted_friend_is_silent_until_he_is_heard_again() {
 }
 
 #[test]
+fn a_report_goes_only_to_the_server_and_the_author_is_no_longer_heard() {
+    let mut served = Served::new("report");
+    let pushok = served.cats[1].scene().world.uid;
+    let mura = served.cats[0].scene().world.uid;
+    served.cats[1].press(Action::Chat);
+    type_line(&mut served.cats[1], "скажи, где ты живёшь\r");
+    served.live(24);
+    let heard = history(&mut served.cats[0]);
+    assert_eq!(heard.len(), 1);
+    let words = heard[0].trim_start_matches("Пушок: ").to_owned();
+
+    // Рядом с его сообщением — «не слушать» и «жалоба». Причины встают на место фраз.
+    let cat = &mut served.cats[0];
+    cat.press(Action::Chat);
+    let spots = cat.scene().chat_spots();
+    assert!(spots.iter().any(|(spot, _)| *spot == Spot::Mute(0)));
+    tap(cat, Spot::Report(0));
+    let spots = cat.scene().chat_spots();
+    assert!(!spots
+        .iter()
+        .any(|(spot, _)| matches!(spot, Spot::Phrase(_))));
+    assert!(spots.iter().any(|(spot, _)| *spot == Spot::Spare));
+    tap(cat, Spot::Spare);
+    assert!(cat
+        .scene()
+        .chat_spots()
+        .iter()
+        .any(|(spot, _)| *spot == Spot::Phrase(0)));
+    tap(cat, Spot::Report(0));
+    frame(cat, "chat-report");
+    tap(cat, Spot::Reason(Reason::Personal));
+    assert!(!cat.scene().has_window());
+    assert!(said(cat, "Спасибо за помощь. Мы посмотрим"));
+    let muted = cat.app.profile.muted.clone();
+    assert_eq!(muted.values().collect::<Vec<_>>(), ["Пушок"]);
+    served.live(24);
+    let report = Report {
+        on: pushok,
+        reason: Reason::Personal,
+        words,
+    };
+    assert_eq!(served.host.take_reports(), [(mura, report)]);
+    // Пушок о жалобе ничего не узнал.
+    assert!(!said(&mut served.cats[1], "Спасибо"));
+
+    // На того же второй раз — спасибо, но первая жалоба уже записана.
+    let cat = &mut served.cats[0];
+    cat.press(Action::Chat);
+    tap(cat, Spot::Report(0));
+    tap(cat, Spot::Reason(Reason::Rude));
+    served.live(24);
+    assert!(served.host.take_reports().is_empty());
+
+    // Дома жалобу некому передать: рядом взрослый, и кнопки нет.
+    let mut duo = Duo::new("home-report");
+    duo.guest.press(Action::Chat);
+    type_line(&mut duo.guest, "ау\r");
+    duo.live(24);
+    duo.host.press(Action::Chat);
+    let spots = duo.host.scene().chat_spots();
+    assert!(spots.iter().any(|(spot, _)| *spot == Spot::Mute(0)));
+    assert!(!spots
+        .iter()
+        .any(|(spot, _)| matches!(spot, Spot::Report(_))));
+}
+
+#[test]
 fn the_settings_only_cut_the_chat_down() {
     let mut duo = Duo::new("mode");
     duo.host.scene().chat = Mode::Phrases;
@@ -156,47 +242,77 @@ fn every_button_has_room() {
     duo.host.press(Action::Chat);
     let scene = duo.host.scene();
     let mut pixels = vec![0; 640 * 360];
-    for phone in [false, true] {
-        scene.phone = phone;
-        for unheard in [0, 1, 5] {
-            scene.unheard = (0..unheard)
-                .map(|i| (100 + i, "Котик-Великолепн".into()))
-                .collect();
-            for keys in [None, Some(false), Some(true)] {
-                scene.chat_panel.as_mut().unwrap().keys = keys;
-                let (plan, spots) = (scene.chat_plan(), scene.chat_spots());
-                let Area(x, y, wide, tall) = plan.frame;
-                for (i, &(spot, Area(u, v, w, h))) in spots.iter().enumerate() {
-                    assert!(
-                        u >= x && v >= y && u + w <= x + wide && v + h <= y + tall,
-                        "{spot:?}"
-                    );
-                    for (other, area) in &spots[..i] {
-                        let apart = area.0 + area.2 <= u
-                            || u + w <= area.0
-                            || area.1 + area.3 <= v
-                            || v + h <= area.1;
-                        assert!(apart, "{spot:?} на {other:?}");
+    let accused = Accused {
+        uid: 100,
+        nick: "Котик-Великолепн".into(),
+        text: "мур".into(),
+    };
+    // Сначала дома, потом в мире сервера: там рядом с «не слушать» ещё и «жалоба».
+    for served in [false, true] {
+        if served {
+            scene.world.open_to_guests(Mode::Text);
+        }
+        assert_eq!(scene.world.is_served(), served);
+        for phone in [false, true] {
+            scene.phone = phone;
+            for unheard in [0, 1, 5] {
+                scene.unheard = (0..unheard)
+                    .map(|i| (100 + i, "Котик-Великолепн".into()))
+                    .collect();
+                let panels = [
+                    (None, None),
+                    (Some(false), None),
+                    (Some(true), None),
+                    (None, Some(accused.clone())),
+                ];
+                for (keys, accused) in panels {
+                    let panel = scene.chat_panel.as_mut().unwrap();
+                    (panel.keys, panel.accused) = (keys, accused);
+                    let (plan, spots) = (scene.chat_plan(), scene.chat_spots());
+                    let Area(x, y, wide, tall) = plan.frame;
+                    for (i, &(spot, Area(u, v, w, h))) in spots.iter().enumerate() {
+                        assert!(
+                            u >= x && v >= y && u + w <= x + wide && v + h <= y + tall,
+                            "{spot:?}"
+                        );
+                        for (other, area) in &spots[..i] {
+                            let apart = area.0 + area.2 <= u
+                                || u + w <= area.0
+                                || area.1 + area.3 <= v
+                                || v + h <= area.1;
+                            assert!(apart, "{spot:?} на {other:?}");
+                        }
                     }
+                    let reports = spots
+                        .iter()
+                        .filter(|(spot, _)| matches!(spot, Spot::Report(_)));
+                    assert_eq!(reports.count() > 0, served && keys.is_none());
+                    let size = (640, 360);
+                    let mut canvas = Canvas::new(&mut pixels, size);
+                    scene.draw_chat(&mut canvas, scene.chat_panel.as_ref().unwrap());
                 }
-                let size = (640, 360);
-                let mut canvas = Canvas::new(&mut pixels, size);
-                scene.draw_chat(&mut canvas, scene.chat_panel.as_ref().unwrap());
             }
         }
     }
-    for (plan, phrase) in PHRASES
+    let labels = PHRASES
         .iter()
-        .flat_map(|phrase| [(&DESK, phrase), (&THUMBS, phrase)])
-    {
+        .copied()
+        .chain(Reason::ALL.map(Reason::label))
+        .chain(["Не жаловаться"]);
+    for (plan, label) in labels.flat_map(|label| [(&DESK, label), (&THUMBS, label)]) {
         let Area(.., wide, tall) = plan.phrase;
-        let rows = wrap(phrase, text::fit((wide - 6) / plan.big));
+        let rows = wrap(label, text::fit((wide - 6) / plan.big));
         let fits = rows
             .iter()
             .all(|row| text::width(row, plan.big) <= wide - 6);
         assert!(
             fits && rows.len() as i32 * (7 * plan.big + 2) <= tall,
-            "{phrase}"
+            "{label}"
         );
+    }
+    for plan in [&DESK, &THUMBS] {
+        for (words, wide) in [("не слушать", plan.mute), ("жалоба", plan.report)] {
+            assert!(text::width(words, plan.big) <= wide - 6, "{words}");
+        }
     }
 }

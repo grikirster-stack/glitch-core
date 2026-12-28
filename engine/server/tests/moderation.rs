@@ -142,3 +142,71 @@ fn an_advising_moderator_only_writes_the_log() {
     assert!(!off.folder().join("window.json").exists());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn a_report_goes_into_the_window_at_once_and_into_the_reports_file_with_the_words() {
+    use mur_glitch_net::Reason;
+    let root = folder("report");
+    let mut watch = Moderation::open(Mode::Act, &root, "Мурград", NOON).unwrap();
+    let players = vec![(11, "Мура".to_string()), (12, "Пушок".to_string())];
+    watch.heard(12, false, "отдай кирку", NOON);
+    watch.step(&players, NOON);
+    watch
+        .report(11, 12, Reason::Rude, Some("отдай кирку"), NOON + 1)
+        .unwrap();
+    watch.report(11, 13, Reason::Other, None, NOON + 1).unwrap();
+    // Окно только что писали, но жалоба ждать не может: служба читает разговор сразу.
+    watch.step(&players, NOON + 1);
+    let window = json(&watch.folder().join("window.json"));
+    let reports = window.get("reports").and_then(Variant::as_array).unwrap();
+    let seen: Vec<_> = reports
+        .iter()
+        .map(|report| {
+            (
+                report.text("from", ""),
+                report.text("on", ""),
+                report.text("reason", ""),
+                report.int("n", -1),
+            )
+        })
+        .collect();
+    let (mura, pushok, stranger) = (watch.tag(11), watch.tag(12), watch.tag(13));
+    assert_eq!(
+        seen,
+        [
+            (mura.as_str(), pushok.as_str(), "rude", 1),
+            (mura.as_str(), stranger.as_str(), "other", 0),
+        ]
+    );
+    let file = fs::read_to_string(watch.folder().join("reports.jsonl")).unwrap();
+    let rows: Vec<Variant> = file
+        .lines()
+        .map(|row| Variant::from_json(row).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].text("text", ""), "отдай кирку");
+    assert_eq!(rows[1].text("text", "?"), "");
+    assert!(!file.contains("Мура") && !file.contains("Пушок"), "{file}");
+
+    // После перезапуска жалобы в окне на месте, через двадцать минут уходят из него, а файл хранит их месяц.
+    drop(watch);
+    let mut again = Moderation::open(Mode::Act, &root, "Мурград", NOON + 5).unwrap();
+    again.heard(11, false, "ещё", NOON + 6);
+    again.step(&players, NOON + 9);
+    let count = |watch: &Moderation| {
+        let window = json(&watch.folder().join("window.json"));
+        window
+            .get("reports")
+            .and_then(Variant::as_array)
+            .unwrap()
+            .len()
+    };
+    assert_eq!(count(&again), 2);
+    again.step(&players, NOON + 1300);
+    assert_eq!(count(&again), 0);
+    drop(again);
+    let month = Moderation::open(Mode::Act, &root, "Мурград", NOON + 31 * 86_400).unwrap();
+    let file = fs::read_to_string(month.folder().join("reports.jsonl")).unwrap();
+    assert!(file.is_empty(), "{file}");
+    fs::remove_dir_all(root).unwrap();
+}

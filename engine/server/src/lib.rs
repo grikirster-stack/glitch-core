@@ -11,7 +11,7 @@ pub mod signals;
 mod vault;
 
 pub use flags::{Flags, HELP};
-pub use hall::{Hall, News};
+pub use hall::{Complaint, Hall, News};
 pub use moderation::Moderation;
 pub use pulse::{Pulse, Sight};
 pub use vault::Vault;
