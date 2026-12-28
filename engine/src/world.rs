@@ -128,7 +128,7 @@ pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use fountain::{FountainReply, Present};
 pub use garden::{Barren, Picked, Sower, Tended};
-pub use ghost::{Ghost, GhostCell};
+pub use ghost::{Advice, Ghost, GhostCell};
 pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;

@@ -43,7 +43,7 @@ pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
-pub(super) use schemes::{Page as SchemePage, SchemeBook};
+pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
 pub(super) use station::Station;
 pub(super) use telescope::{Heard, Lookout};
 

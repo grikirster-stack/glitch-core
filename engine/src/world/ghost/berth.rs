@@ -39,6 +39,8 @@ const JOIN_BUSY: i32 = 1;
 const JOIN_HIGH: i32 = 5;
 /// Во что встаёт каждый поворот: чертёж лучше узнать таким, какой он в тетради.
 const TURNED: [i32; 4] = [0, 1, 20, 40];
+/// Настолько дешевле встать к постройке, о которой совет тетради.
+const PREFER: i32 = 500;
 
 /// Место призрака.
 pub(super) struct Berth {
@@ -86,16 +88,17 @@ fn corner(scheme: &Scheme, part: &Part, at: Cell) -> Cell {
 }
 
 impl GameWorld {
-    pub(super) fn berth(&self, scheme: &Scheme) -> Berth {
+    /// `prefer` — постройка из совета тетради: к ней схема встаёт охотнее (`spot_for`).
+    pub(super) fn berth(&self, scheme: &Scheme, prefer: Option<Cell>) -> Berth {
         let built = self.buildings.iter().enumerate();
         let built = built.map(|(i, building)| (building.cell, i)).collect();
         let site = Site { world: self, built };
-        site.berth(scheme)
+        site.berth(scheme, prefer)
     }
 
     /// Своя ли это постройка (`GhostPlan.own`). Кормушка — того, чья нора из неё ест, а горелку и печку помнит
     /// тот, кто их поставил.
-    fn is_own_station(&self, i: usize) -> bool {
+    pub(super) fn is_own_station(&self, i: usize) -> bool {
         let building = &self.buildings[i];
         match building.kind {
             Kind::WormFeeder => (0..self.buildings.len()).any(|home| {
@@ -225,7 +228,7 @@ impl Site<'_> {
 
     /// Есть своя удочка, верстак, ящик заказа, копилка или прилавок — схема пристраивается к ним, повернувшись
     /// так, чтобы ничего не ломать: пруд справа — огонёк слева, соседи с обеих сторон — луч сверху.
-    fn berth(&self, scheme: &Scheme) -> Berth {
+    fn berth(&self, scheme: &Scheme, prefer: Option<Cell>) -> Berth {
         let clearing = self.clearing(scheme);
         let stations = self.stations(scheme);
         // Начатая такая же схема рядом важнее: её достраивают, а не начинают вторую.
@@ -247,7 +250,8 @@ impl Site<'_> {
                         Joint::Never => {}
                         Joint::Ready => drop(ready.insert(station)),
                         Joint::Cost(cost) => {
-                            let cost = cost + apart(station, me) * 3 + price;
+                            let liked = if prefer == Some(station) { PREFER } else { 0 };
+                            let cost = cost + apart(station, me) * 3 + price - liked;
                             found.push((cost, pose, corner, station));
                         }
                     }

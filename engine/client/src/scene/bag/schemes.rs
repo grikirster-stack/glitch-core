@@ -1,6 +1,7 @@
 //! Тетрадь схем (scripts/ui/scheme_book.gd): на странице чертёж «что куда ставить», шаги и нужные блоки. «Построить
 //! по схеме» зовёт призрак, который ведёт лапу котика, — engine/src/world/ghost.rs. Готовые страницы —
 //! engine/src/scheme/pages.rs, за ними свои схемы (`own.rs`) и те, что котики положили в тетрадь этого мира.
+mod advisor;
 mod draw;
 mod layout;
 mod own;
@@ -9,10 +10,11 @@ mod tests;
 
 use super::{steer::nearest, Area, Scene, Wish, SWIPE, TOLD};
 use crate::{scene::name::Name, screen::Device};
+pub(in crate::scene) use advisor::Advisor;
 use layout::{Deed, Key, Leaf, List, Row, Sheet};
 use mur_glitch_core::{
     scheme::{Draft, Scheme, PAGES},
-    world::{work::words::plural, Command},
+    world::{work::words::plural, Advice, Command},
     worldgen::Cell,
 };
 
@@ -54,6 +56,8 @@ pub(in crate::scene) struct SchemeBook {
     told: Option<(String, f64)>,
     /// Имя, которое пишут своей схеме.
     pub(in crate::scene) name: Option<Name>,
+    /// «Сейчас пригодится»: советы двору на миг, когда тетрадь открыли.
+    advice: Vec<Advice>,
 }
 
 /// Палец на тетради.
@@ -91,11 +95,21 @@ impl Scene {
         }
     }
 
-    /// Открыть тетрадь там, где её закрыли. Пока Звездочёт ждёт кодовый замок — сразу на нём.
+    /// Открыть тетрадь там, где её закрыли. Пока Звездочёт ждёт кодовый замок — сразу на нём. Есть новый совет двору и
+    /// призрака нет — на его странице: до «Пруд дышит» иначе двенадцать страниц. Сама она открывает совет один раз.
     pub(in crate::scene) fn open_schemes(&mut self) {
         let order = PAGES.iter().position(|page| page.is_quest);
+        let first = self.world.scheme_advice().first().map(|advice| advice.page);
+        let fresh = first.filter(|page| !self.has_ghost() && !self.scheme_advised.contains(page));
         if let (Some(false), Some(order)) = (self.world.lock_order(), order) {
             self.scheme_page = Page::Ready(order);
+        } else if let Some(page) = fresh {
+            self.scheme_page = Page::Ready(page);
+        }
+        if let Some(page) = first.filter(|&page| self.scheme_page == Page::Ready(page)) {
+            if !self.scheme_advised.contains(&page) {
+                self.scheme_advised.push(page);
+            }
         }
         self.show_schemes();
     }
@@ -118,6 +132,7 @@ impl Scene {
             drag: None,
             told: None,
             name: None,
+            advice: self.world.scheme_advice(),
         });
         self.show_scheme(self.scheme_page);
         self.chirp(1.1);
@@ -176,7 +191,11 @@ impl Scene {
             (0..count).map(|i| Key::Page(page(i))).collect()
         };
         lay(None, vec![Key::Capture, Key::Paste]);
-        lay(None, pages(Page::Ready, PAGES.len()));
+        let advice = self.schemes.iter().flat_map(|book| &book.advice);
+        let advice: Vec<Key> = advice.map(|advice| Key::Advice(advice.page)).collect();
+        let all = (!advice.is_empty()).then_some("Все схемы");
+        lay(Some("Сейчас пригодится"), advice);
+        lay(all, pages(Page::Ready, PAGES.len()));
         lay(Some("Мои схемы"), pages(Page::Own, self.own_schemes.len()));
         let shared = pages(Page::Shared, self.world.schemes.len());
         lay(Some("Схемы этого мира"), shared);
@@ -185,7 +204,25 @@ impl Scene {
 
     /// Прокрутить список так, чтобы страница была в нём видна.
     fn reveal_scheme(&mut self, page: Page) {
-        let row = place(&self.scheme_rows(), Key::Page(page)).map_or(0, |(row, _)| row);
+        self.reveal_row(self.row_of(page));
+    }
+
+    /// Строка страницы в списке. Её советуют — совет наверху.
+    fn row_of(&self, page: Page) -> Key {
+        let mut advice = self.schemes.iter().flat_map(|book| &book.advice);
+        match page {
+            Page::Ready(i) if advice.any(|advice| advice.page == i) => Key::Advice(i),
+            page => Key::Page(page),
+        }
+    }
+
+    /// Прокрутить список так, чтобы строка была в нём видна. «Запомнить», «Вставить» и советы стоят в самом верху: с
+    /// советами виден и их раздел.
+    fn reveal_row(&mut self, key: Key) {
+        if matches!(key, Key::Advice(_) | Key::Capture | Key::Paste) {
+            return self.scroll_scheme_list(i32::MIN);
+        }
+        let row = place(&self.scheme_rows(), key).map_or(0, |(row, _)| row);
         let Some(List { shown, .. }) = self.scheme_list() else {
             return;
         };
@@ -256,10 +293,17 @@ impl Scene {
             }
             _ => scheme.line.clone(),
         };
+        // Постройка, к которой схема встанет по совету, уже стоит: её считают, и где взять, не говорят.
+        let advice = match self.scheme_page {
+            Page::Ready(page) => book.advice.iter().find(|advice| advice.page == page),
+            _ => None,
+        };
+        let standing = advice.and_then(|advice| world.standing(advice));
         let needs = scheme.needs(&world.catalog).into_iter();
         let needs = needs.map(|(item, count)| {
+            let has = world.bag.count_of(item) + u32::from(Some(item) == standing);
             // В мастерской блоки даром.
-            let is_enough = world.is_workshop() || world.bag.count_of(item) >= count;
+            let is_enough = world.is_workshop() || has >= count;
             (item, count, is_enough)
         });
         let title = match self.scheme_page {
@@ -271,9 +315,14 @@ impl Scene {
             title,
             is_own: matches!(self.scheme_page, Page::Own(_)),
             line: labels.line(&line),
+            why: advice.map(|advice| advice.why.clone()).unwrap_or_default(),
             steps: scheme.steps.iter().map(|step| labels.line(step)).collect(),
             needs: needs.collect(),
-            tip: labels.line(&world.scheme_tip(scheme).unwrap_or_default()),
+            tip: labels.line(
+                &world
+                    .scheme_tip_beside(scheme, standing)
+                    .unwrap_or_default(),
+            ),
             deeds: self.scheme_deeds(scheme),
         }
     }
@@ -336,6 +385,10 @@ impl Scene {
             Key::Next => self.turn_scheme(1),
             Key::Page(page) => {
                 self.leaf_schemes(page);
+                self.chirp(1.2);
+            }
+            Key::Advice(page) => {
+                self.leaf_schemes(Page::Ready(page));
                 self.chirp(1.2);
             }
             Key::Build | Key::Kit => {
@@ -438,7 +491,7 @@ impl Scene {
         let now = self.scheme_key().filter(|_| self.window.steered);
         let next = match now {
             None if sheet.list.is_none() => return self.frame_scheme(sheet.area(Key::Build)),
-            None => Some(Key::Page(self.scheme_page)),
+            None => Some(self.row_of(self.scheme_page)),
             Some((key, _)) => beside(&rows, key, way),
         };
         if let Some(key) = next {
@@ -454,7 +507,7 @@ impl Scene {
         match ahead {
             // В список возвращаются на открытую страницу.
             Some((key, _)) if !is_listing && is_listed(key) => {
-                self.frame_scheme_row(Key::Page(self.scheme_page));
+                self.frame_scheme_row(self.row_of(self.scheme_page));
             }
             ahead => self.frame_scheme(ahead.map(|(_, area)| area)),
         }
@@ -462,15 +515,16 @@ impl Scene {
 
     /// Рамка — на эту строку списка. Рядом со страницей она её сразу и открывает.
     fn frame_scheme_row(&mut self, key: Key) {
-        match key {
-            Key::Page(page) if page != self.scheme_page && !self.is_listing() => {
-                self.show_scheme(page);
-                self.chirp(1.2);
-            }
-            Key::Page(page) => self.reveal_scheme(page),
-            // «Запомнить» и «Вставить» стоят в самом верху.
-            _ => self.scroll_scheme_list(i32::MIN),
+        let page = match key {
+            Key::Page(page) => Some(page),
+            Key::Advice(page) => Some(Page::Ready(page)),
+            _ => None,
+        };
+        if let Some(page) = page.filter(|&page| page != self.scheme_page && !self.is_listing()) {
+            self.show_scheme(page);
+            self.chirp(1.2);
         }
+        self.reveal_row(key);
         let sheet = self.schemes.as_ref().map(|book| self.scheme_sheet(book));
         self.frame_scheme(sheet.and_then(|sheet| sheet.area(key)));
     }
@@ -487,6 +541,12 @@ impl Scene {
         if std::mem::take(&mut self.window.steered) {
             self.steer_schemes((0, 0));
         }
+    }
+
+    /// Стоит ли призрак схемы — свой или чужой.
+    fn has_ghost(&self) -> bool {
+        let world = &self.world;
+        (0..world.players()).any(|who| world.ghost_of(who).is_some())
     }
 
     /// Название страницы в списке: у задания Звездочёта — звезда, а сделал его — галочка.
