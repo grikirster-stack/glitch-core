@@ -163,6 +163,58 @@ impl GameWorld {
         ranks
     }
 
+    /// Текст для карточки рассвета (FarmBoard.recap_line). У гостя таблица
+    /// может прийти уже после смены дня, поэтому берём её при показе карточки.
+    pub fn fair_recap(&self) -> String {
+        let Some(me) = self.my_yard().filter(|_| self.has_fair()) else {
+            return String::new();
+        };
+        let ranks = self.fair_ranks();
+        let Some(own) = ranks.iter().find(|row| row.is_own) else {
+            return String::new();
+        };
+        let last = |row: &Rank| row.history.last().copied().unwrap_or(0);
+        let feud = &me.feud;
+        let (wins, losses) = (feud.wins, feud.losses);
+        if let Some(rival) = ranks.iter().find(|row| !row.is_own && row.id == feud.rival) {
+            let name = &rival.name;
+            match feud.phase {
+                Phase::Play if feud.rounds == 0 => {
+                    return format!("Вражда началась · {name}. Сегодня первый раунд");
+                }
+                Phase::Play => {
+                    return format!(
+                        "Вражда · {name}: очки {}–{}, победы {wins}–{losses}",
+                        last(own),
+                        last(rival)
+                    );
+                }
+                Phase::Offer if feud.is_called => {
+                    return format!("{name} вызывает тебя на вражду — ответь в журнале");
+                }
+                _ => {}
+            }
+        }
+        // После последнего раунда соперник уже убран из книги.
+        if feud.phase == Phase::Free && feud.calm == Some(self.clock.day) {
+            match feud.result {
+                Some(Outcome::Won) => return format!("Вражда выиграна! Победы {wins}–{losses}"),
+                Some(Outcome::Lost) => return format!("Вражда проиграна: победы {wins}–{losses}"),
+                Some(Outcome::Draw) => return format!("Вражда вничью: победы {wins}–{losses}"),
+                Some(Outcome::Peace) | None => {}
+            }
+        }
+        if own.place == 0 {
+            return String::new();
+        }
+        format!(
+            "Ярмарка: место {} из {} · за смену {} очк.",
+            own.place,
+            ranks.len(),
+            last(own)
+        )
+    }
+
     /// Вход на ярмарку. В мире, где она для всех, двор войдёт в неё и сам: кнопка — чтобы раньше.
     pub(super) fn fair_door(&self) -> Option<Row> {
         let (title, words) = if self.fair_rule() == FairRule::Fair {

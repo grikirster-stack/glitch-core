@@ -154,12 +154,16 @@ impl Scene {
         });
         let target = text::wrap(&today, letters);
         let mut reward = text::wrap(&self.recap.reward, letters);
-        reward.truncate(rows - usize::from(!target.is_empty()));
+        let mut fair = text::wrap(&self.world.fair_recap(), letters);
+        // Оставим по строке под цель и место, даже если награда длинная.
+        let room = rows.saturating_sub(usize::from(!target.is_empty()));
+        reward.truncate(room.saturating_sub(usize::from(!fair.is_empty())));
+        fair.truncate(room - reward.len());
         // Последние дела можно прочесть в ленте. Цель нового дня важнее.
         let mut n = self.recap.facts.len();
         let facts = loop {
             let lines = text::wrap(&self.recap.facts[..n].join("  ·  "), letters);
-            if n == 0 || reward.len() + lines.len() + target.len() <= rows {
+            if n == 0 || reward.len() + fair.len() + lines.len() + target.len() <= rows {
                 break lines;
             }
             n -= 1;
@@ -167,6 +171,7 @@ impl Scene {
         let mut lines = Vec::new();
         for (group, ink) in [
             (reward, title::GOLD),
+            (fair, title::GOLD),
             (facts, title::LIGHT),
             (target, title::TEXT),
         ] {
@@ -227,4 +232,83 @@ impl Scene {
             row += ROW;
         }
     }
+}
+
+#[test]
+fn the_open_report_picks_up_the_fair_table_without_a_second_dawn() {
+    use crate::scene::tests::terrace;
+    use mur_glitch_core::{
+        fair::Yard,
+        godot::Variant,
+        legacy_save::LegacySave,
+        skills::Skills,
+        world::{recap::Marks, work::Deal, Command, FairAct, FairRule, GameWorld, Outcome, Player},
+    };
+    let mut scene = terrace();
+    scene.world.clock.day = 2;
+    scene.world.set_fair_rule(FairRule::Fair);
+    let joined = scene
+        .world
+        .fulfil(Command::Trade(Deal::Fair(FairAct::Join)));
+    assert!(matches!(joined, Outcome::Trade(Some(Ok(_)))), "{joined:?}");
+    scene.step_now();
+    assert!(scene.now.card.is_some());
+    scene.recap.begin(
+        Report {
+            day: 1,
+            bonus: 3,
+            counts: Marks {
+                fish: 35,
+                mined: 371,
+                ore: 32,
+                explored: 987,
+                placed: 18,
+                crafted: 6,
+                kills: 14,
+            },
+        },
+        3,
+    );
+    let shown = |scene: &Scene| scene.recap_sheet().unwrap().lines;
+    let before = shown(&scene);
+    assert!(!before.iter().any(|(s, _)| s.starts_with("Ярмарка")));
+    let left = scene.recap.left;
+    let mut data = scene.world.save();
+    let fair = data
+        .get_mut("game")
+        .unwrap()
+        .get_mut("neighbor_fair")
+        .unwrap();
+    let Some(Variant::Array(rows)) = fair.get_mut("yards") else {
+        panic!("нет таблицы дворов")
+    };
+    for row in rows {
+        let mut yard = Yard::read(row).unwrap();
+        yard.history = vec![if yard.is_neighbor() { 15 } else { 18 }; 3];
+        *row = yard.save();
+    }
+    let player = Player {
+        hotbar: 10,
+        skills: Skills(0),
+        auto_step: false,
+    };
+    scene.world = GameWorld::open(LegacySave { data }, player).unwrap();
+    let after = shown(&scene);
+    let expected = "Ярмарка: место 1 из 3 · за смену 18 очк.";
+    assert_eq!(scene.world.fair_recap(), expected);
+    assert!(
+        after
+            .iter()
+            .any(|(s, ink)| s == expected && *ink == title::GOLD),
+        "{after:?}"
+    );
+    assert!(
+        after
+            .iter()
+            .any(|(s, ink)| s.starts_with("Сегодня") && *ink == title::TEXT),
+        "{after:?}"
+    );
+    assert_eq!(scene.recap.left, left);
+    scene.world.set_fair_rule(FairRule::Off);
+    assert_eq!(shown(&scene), before);
 }

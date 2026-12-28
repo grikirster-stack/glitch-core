@@ -7,7 +7,7 @@ use super::{
 use crate::{
     render::{blend, Canvas},
     scene::{bag::Area, Scene},
-    text,
+    text, title,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -179,17 +179,23 @@ impl Scene {
             let item = Item::collection()[i];
             let Area(x, y, wide, tall) = area;
             let is_open = self.knows(item);
-            let is_plan = is_open && !self.world.bag.seen.contains(item);
-            canvas.rect(x, y, wide, tall, if is_open { CELL } else { DARK });
-            let edge = match i {
-                _ if journal.row == Some(i) => GOLD,
-                _ if self.is_hot() && area.holds(mouse) => FRAME,
-                _ if is_plan => PLAN,
-                _ => blend(DARK, FRAME, if is_open { 90 } else { 40 }),
+            let hot = self.is_hot() && area.holds(mouse);
+            let tile = (x, y, wide, tall);
+            let fill = if is_open {
+                title::shade(hot, false)
+            } else {
+                DARK
             };
-            canvas.border(x, y, wide, tall, edge);
             if journal.row == Some(i) {
-                canvas.border(x - 1, y - 1, wide + 2, tall + 2, edge);
+                title::panel(canvas, (x - 1, y - 1, wide + 2, tall + 2), GOLD, GOLD);
+                title::panel(canvas, tile, GOLD, fill);
+            } else if !is_open {
+                let edge = if hot { FRAME } else { blend(DARK, FRAME, 40) };
+                title::panel(canvas, tile, edge, fill);
+            } else if !hot && !self.world.bag.seen.contains(item) {
+                title::panel(canvas, tile, PLAN, fill);
+            } else {
+                title::control(canvas, tile, hot);
             }
             let icon = SIZE * plan.big;
             let at = (x + (wide - icon) / 2, y + (tall - icon) / 2);
