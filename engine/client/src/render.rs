@@ -86,13 +86,19 @@ pub(super) struct Canvas<'a> {
     /// Сколько точек от ряда до ряда. У части кадра ряд в памяти длиннее её самой.
     pitch: usize,
     pub size: (i32, i32),
+    pub lang: crate::tr::Lang,
 }
 
 impl<'a> Canvas<'a> {
     pub fn new(dots: &'a mut [u32], size: (i32, i32)) -> Self {
         let pitch = size.0 as usize;
         assert_eq!(dots.len(), pitch * size.1 as usize, "кадр другого размера");
-        Self { dots, pitch, size }
+        Self {
+            dots,
+            pitch,
+            size,
+            lang: Default::default(),
+        }
     }
 
     /// Все точки кадра подряд. У части их так не взять.
@@ -108,6 +114,7 @@ impl<'a> Canvas<'a> {
             dots: &mut self.dots[y as usize * self.pitch + x as usize..],
             pitch: self.pitch,
             size,
+            lang: self.lang,
         }
     }
 

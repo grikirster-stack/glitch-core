@@ -1,7 +1,7 @@
 //! «Мир дня» в главном меню (ADR-023): у сегодняшней даты свой мир, один на всех котиков. Кнопка начинает его
 //! или продолжает начатый, а строки под ней говорят, какое сегодня задание и чем кончилось вчера.
 use super::{centered, panel, shade, Rect, BORDER, GOLD, LIGHT, MINT, TEXT};
-use crate::{atlas, render::Canvas, worlds, App};
+use crate::{render::Canvas, text, tr::Lang, worlds, App};
 use mur_glitch_core::{
     daily::{Date, Task},
     legacy_save::Summary,
@@ -17,7 +17,9 @@ pub(super) struct Card {
     date: Date,
     /// Какой это мир в списке игрока. `None` — сегодня его ещё не начинали.
     number: Option<usize>,
-    lines: Vec<(String, u32)>,
+    progress: Option<(i64, bool)>,
+    task: &'static str,
+    yesterday: Option<(i64, bool)>,
 }
 
 /// Мир этого дня среди миров игрока. Другой мир с таким же названием не в счёт.
@@ -30,42 +32,55 @@ fn find(date: Date, own: &[PathBuf]) -> Option<(usize, Summary)> {
 impl Card {
     pub fn new(date: Date, own: &[PathBuf]) -> Self {
         let (number, world) = find(date, own).unzip();
-        let about = match &world {
-            Some(world) => format!("Уже начат: продолжишь с дня {}", world.day),
-            None if date.land() == Biome::Meadow => {
-                format!("Сегодня у всех котиков мир {}", date.number())
-            }
-            None => format!("Суббота: у всех край «{}»", atlas::name(date.land())),
+        let progress = world.as_ref().map(|w| (w.day, w.daily_done));
+        // У начатого мира задание могло быть другим — берём сохранённое.
+        let kept = world.as_ref().and_then(|w| Task::by_key(&w.daily_key));
+        let task = kept.unwrap_or(date.task()).text;
+        let yesterday = find(date.yesterday(), own).map(|(_, w)| (w.day, w.daily_done));
+        Self {
+            date,
+            number,
+            progress,
+            task,
+            yesterday,
+        }
+    }
+
+    /// Файл мира не перечитываем, даже если только что выбрали другой язык.
+    pub(super) fn lines(&self, lang: Lang) -> Vec<(String, u32)> {
+        let about = match self.progress {
+            Some((day, _)) => lang.fill(
+                "Уже начат: продолжишь с дня {day}",
+                &[("day", &day.to_string())],
+            ),
+            None if self.date.land() == Biome::Meadow => lang.fill(
+                "Сегодня у всех котиков мир {n}",
+                &[("n", &self.date.number().to_string())],
+            ),
+            None => lang.fill(
+                "Суббота: у всех край «{land}»",
+                &[("land", &super::land_name(lang, self.date.land()))],
+            ),
         };
-        // Начатый мир помнит своё задание сам: список заданий мог с тех пор вырасти.
-        let kept = world.as_ref();
-        let kept = kept.and_then(|world| Task::by_key(&world.daily_key));
-        let task = kept.unwrap_or(date.task());
-        let title = if world.is_some_and(|world| world.daily_done) {
+        let title = if self.progress.is_some_and(|(_, done)| done) {
             "Задание дня выполнено:"
         } else {
             "Задание дня:"
         };
-        // О вчерашнем говорим только хорошее: за невыполненное не корим.
-        let yesterday = find(date.yesterday(), own).map(|(_, world)| {
-            let done = if world.daily_done {
-                ", задание выполнено"
-            } else {
-                ""
-            };
-            format!("Вчера: день {}{done}", world.day)
-        });
         let mut lines = vec![
             (about, LIGHT),
-            (title.into(), GOLD),
-            (task.text.into(), GOLD),
+            (lang.text(title).into(), GOLD),
+            (lang.text(self.task).into(), GOLD),
         ];
-        lines.extend(yesterday.map(|line| (line, LIGHT)));
-        Self {
-            date,
-            number,
-            lines,
+        if let Some((day, done)) = self.yesterday {
+            let key = if done {
+                "Вчера: день {day}, задание выполнено"
+            } else {
+                "Вчера: день {day}"
+            };
+            lines.push((lang.fill(key, &[("day", &day.to_string())]), LIGHT));
         }
+        lines
     }
 
     /// Солнце выделяет мир дня, а рамка и нажатие такие же, как у соседних кнопок.
@@ -78,10 +93,18 @@ impl Card {
         );
         let (x, y, w, h) = rect;
         c.symbol(x + 9, y + 6, 2, &SUN, 7, GOLD);
-        let label = format!("Мир дня · {}", self.date.label());
+        let date = self.date.label();
+        let (day, month) = date.split_once(' ').unwrap_or((&date, ""));
+        let date = c.lang.fill(
+            "{day} {month}",
+            &[("day", day), ("month", c.lang.text(month))],
+        );
+        let label = c.lang.fill("Мир дня · {date}", &[("date", &date)]);
         centered(c, x + w / 2 + 9, y + (h - 7) / 2, 1, &label, TEXT);
-        for (row, (line, color)) in (0..).zip(&self.lines) {
-            centered(c, x + w / 2, y + h + 5 + row * 10, 1, line, *color);
+        for (row, (line, color)) in (0..).zip(self.lines(c.lang)) {
+            // Длинное задание на чужом языке не залезет на соседние кнопки.
+            let line = text::cut(&line, text::fit(w));
+            centered(c, x + w / 2, y + h + 5 + row * 10, 1, &line, color);
         }
     }
 }
@@ -145,8 +168,11 @@ mod tests {
         Date::of_world(number).unwrap()
     }
 
-    fn words(card: &Card) -> Vec<&str> {
-        card.lines.iter().map(|(line, _)| line.as_str()).collect()
+    fn words(card: &Card) -> Vec<String> {
+        card.lines(Lang::default())
+            .into_iter()
+            .map(|(line, _)| line)
+            .collect()
     }
 
     #[test]
@@ -154,8 +180,9 @@ mod tests {
         // За два месяца встречаются все задания и все края.
         for day in 0..60 {
             let card = Card::new(Date::of_clock((20_802 + day) * 86_400), &[]);
-            assert_eq!(card.lines.len(), 3);
-            for (line, _) in &card.lines {
+            let lines = card.lines(Lang::default());
+            assert_eq!(lines.len(), 3);
+            for (line, _) in &lines {
                 assert!(text::width(line, 1) <= 228, "{line}");
             }
         }
@@ -203,7 +230,10 @@ mod tests {
             "посади три семечка",
             "Вчера: день 3",
         ];
-        assert_eq!((words(&card), card.number), (lines.to_vec(), None));
+        assert_eq!(
+            (words(&card), card.number),
+            (lines.map(String::from).to_vec(), None)
+        );
 
         // Один и тот же мир могли скопировать, а выполненное задание видно сразу.
         let copy = write(20261228, 4, true);

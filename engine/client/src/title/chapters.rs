@@ -59,6 +59,7 @@ struct Row {
 }
 
 pub(super) struct List {
+    lang: crate::tr::Lang,
     rows: [Row; Chapter::ALL.len()],
     chosen: Chapter,
     focus: Spot,
@@ -66,6 +67,23 @@ pub(super) struct List {
     restart: Option<crate::worlds::MapFile>,
     /// Почему глава не открылась.
     told: String,
+}
+
+/// Описание главы и чему она учит: верх, где они начинаются, и строка ответа под ними.
+const ABOUT: (i32, i32) = (221, 298);
+
+/// Описание главы крупно, если оно вместе с «чему учит» помещается над строкой ответа. Иначе мелко:
+/// длинный перевод показываем целиком, а не обрезаем цель главы.
+fn about(brief: &str, teaches: &str) -> (i32, Vec<String>, Vec<String>) {
+    let teaches = wrap(teaches, LETTERS.1);
+    let low = |big: i32, rows: usize| {
+        ABOUT.0 + rows as i32 * (7 * big + 4) + 3 + teaches.len() as i32 * 9
+    };
+    let rows = wrap(brief, LETTERS.0);
+    if rows.len() <= 3 && low(2, rows.len()) <= ABOUT.1 {
+        return (2, rows, teaches);
+    }
+    (1, wrap(brief, LETTERS.1), teaches)
 }
 
 impl List {
@@ -106,7 +124,10 @@ impl List {
         self.told.clear();
         match spot {
             Spot::Chapter(chapter) if !self.row(chapter).is_open => {
-                self.told = format!("Сначала пройди главу {}", chapter.number() - 1);
+                self.told = self.lang.fill(
+                    "Сначала пройди главу {n}",
+                    &[("n", &(chapter.number() - 1).to_string())],
+                );
                 return None;
             }
             Spot::Chapter(chapter) => self.chosen = chapter,
@@ -167,22 +188,27 @@ impl List {
     }
 
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
-        page(c, "Главы", 3);
-        centered(c, 320, 45, 1, LEAD, LIGHT);
+        let lang = self.lang;
+        page(c, lang.text("Главы"), 3);
+        centered(c, 320, 45, 1, lang.text(LEAD), LIGHT);
         let book = self.chosen.book();
-        let mut y = 224;
-        for line in wrap(book.brief, LETTERS.0) {
-            c.label(ROW.0, y, 2, &line, TEXT);
-            y += 18;
+        let teaches = lang.fill("Чему учит: {skill}", &[("skill", lang.text(book.teaches))]);
+        let (big, brief, teaches) = about(lang.text(book.brief), &teaches);
+        let mut y = ABOUT.0;
+        for line in brief {
+            c.label(ROW.0, y, big, &line, TEXT);
+            y += 7 * big + 4;
         }
-        let teaches = format!("Чему учит: {}", book.teaches);
-        c.label(ROW.0, y + 3, 1, &text::cut(&teaches, LETTERS.1), LIGHT);
+        for line in teaches {
+            c.label(ROW.0, y + 3, 1, &line, LIGHT);
+            y += 9;
+        }
         let told = if self.restart.is_some() {
             "Журнал этой главы забудется. Нажми ещё раз, если уверен"
         } else {
             &self.told
         };
-        centered(c, 320, 298, 1, told, GOLD);
+        centered(c, 320, 298, 1, lang.text(told), GOLD);
         for (spot, rect) in self.spots() {
             let on = if steered {
                 spot == self.focus
@@ -193,9 +219,9 @@ impl List {
                 Spot::Chapter(chapter) => self.draw_row(c, chapter, rect, on, held),
                 Spot::Go => {
                     let fill = MAIN[usize::from(on) + usize::from(on && held)];
-                    button(c, rect, self.label(spot), true, fill);
+                    button(c, rect, lang.text(self.label(spot)), true, fill);
                 }
-                _ => button(c, rect, self.label(spot), on, shade(on, held)),
+                _ => button(c, rect, lang.text(self.label(spot)), on, shade(on, held)),
             }
         }
     }
@@ -209,8 +235,18 @@ impl List {
         let (x, y, wide, tall) = rect;
         let ink = if row.is_open { TEXT } else { BORDER };
         let middle = y + (tall - 14) / 2;
-        let title = format!("{}. {}", chapter.number(), chapter.book().title);
-        c.label(x + 12, middle, 2, &title, ink);
+        let title = format!(
+            "{}. {}",
+            chapter.number(),
+            self.lang.text(chapter.book().title)
+        );
+        // Справа останутся звёзды и отметка «начата», в том числе в переводе.
+        let size = if text::width(&title, 2) <= wide - 152 {
+            2
+        } else {
+            1
+        };
+        c.label(x + 12, y + (tall - 7 * size) / 2, size, &title, ink);
         let mut right = x + wide - 12;
         // Звёзд может и не быть: старые версии игры их не считали.
         let stars = row.stars.unwrap_or(0);
@@ -225,6 +261,7 @@ impl List {
             Row { stars: Some(0), .. } => ("пройдена", LIGHT),
             _ => return,
         };
+        let mark = self.lang.text(mark);
         let right = if stars > 0 { right - 12 } else { right };
         c.label(
             right - text::width(mark, 1),
@@ -251,6 +288,7 @@ impl App {
         let chosen = profile.next_chapter().unwrap_or(Chapter::Snow);
         if let Some(menu) = &mut self.menu {
             menu.chapters = Some(List {
+                lang: crate::tr::Lang::from_code(&profile.language),
                 rows,
                 chosen,
                 focus: Spot::Chapter(chosen),
