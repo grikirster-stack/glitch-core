@@ -1,6 +1,6 @@
 //! Команда на экране: плашка под миникартой и перекличка (scripts/net/net_team.gd и раздел «СЕТЬ: КОМАНДА» из
 //! scripts/ui/hud.gd). Кто отозвался, у того на макушке и в плашке зелёный огонёк, кто молчит — у того красный.
-use super::{hud, minimap::BIO, now::Area, paint::bytes, Scene};
+use super::{friends::Friend, hud, minimap::BIO, now::Area, paint::bytes, Scene};
 use crate::{
     render::{blend, Canvas},
     text,
@@ -10,6 +10,8 @@ use mur_glitch_core::{math::ceil, world::Command};
 /// Высота шапки плашки и строки друга.
 const HEAD: i32 = 13;
 const ROW: i32 = 11;
+/// Строк в плашке: на сервере котиков бывает и тридцать, а нужны те, кто рядом (`TEAM_MAX`).
+const SHOWN: usize = 3;
 /// Полоска здоровья: от правого края плашки, ширина и толщина. За ней огонёк.
 const HEALTH: (i32, i32, i32) = (44, 32, 3);
 const LAMP: i32 = 4;
@@ -37,10 +39,25 @@ impl Scene {
 
     /// Место плашки в кадре. На телефоне под миникартой кнопки, и плашки там нет.
     pub(super) fn team_area(&self) -> Option<Area> {
-        let rows = self.friend_nicks().count() as i32;
+        let rows = self.friend_nicks().count().min(SHOWN) as i32;
         let [left, top, wide, tall] = self.map_area();
         let shown = rows > 0 && !self.by_touch();
         shown.then_some([left, top + tall + 3, wide, HEAD + rows * ROW])
+    }
+
+    /// Друзья для плашки — ближайшие, но в том порядке, в каком вошли: пока все рядом, строки не прыгают. И сколько
+    /// друзей не влезло.
+    fn mates(&self) -> (Vec<&Friend>, usize) {
+        let friends = self.party.iter().flat_map(|party| &party.friends);
+        let friends: Vec<&Friend> = friends.collect();
+        let here = self.world.hero.position;
+        let gap = |i: usize| friends[i].hero.position.distance_squared_to(here);
+        let mut near: Vec<usize> = (0..friends.len()).collect();
+        near.sort_by(|&one, &other| gap(one).total_cmp(&gap(other)));
+        near.truncate(SHOWN);
+        near.sort();
+        let more = friends.len() - near.len();
+        (near.into_iter().map(|i| friends[i]).collect(), more)
     }
 
     pub(super) fn draw_team(&self, canvas: &mut Canvas) {
@@ -57,8 +74,12 @@ impl Scene {
             }
             left => (format!("Перекличка: {left} с"), BIO),
         };
+        let (friends, more) = self.mates();
+        let words = match more {
+            0 => words,
+            more => format!("{words} +{more}"),
+        };
         canvas.label(left + 4, top + 3, 1, &words, color);
-        let friends = self.party.iter().flat_map(|party| &party.friends);
         for (row, friend) in (0..).zip(friends) {
             let y = top + HEAD + row * ROW;
             let [r, g, b, _] = bytes(friend.look.tag());
@@ -92,5 +113,29 @@ impl Scene {
                 canvas.rect(left + wide - LAMP - 4, y + 2, LAMP, LAMP, color);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::party::tests::Duo;
+
+    #[test]
+    fn the_plate_keeps_the_nearest_friends_in_the_order_they_came() {
+        let mut duo = Duo::new("crowd");
+        let scene = duo.host.scene();
+        scene.pretend_friends(&["Пушок", "Снежок", "Клёпа", "Ириска", "Мята"]);
+        let here = scene.world.hero.position;
+        let friends = &mut scene.party.as_mut().unwrap().friends;
+        for (friend, gap) in friends.iter_mut().zip([500., 20., 900., 10., 30.]) {
+            friend.hero.position = here.offset(gap, 0.);
+        }
+        let (mates, more) = scene.mates();
+        let nicks: Vec<&str> = mates.iter().map(|mate| &*mate.nick).collect();
+        assert_eq!((nicks, more), (vec!["Снежок", "Ириска", "Мята"], 2));
+        let [_, _, _, tall] = scene.team_area().unwrap();
+        assert_eq!(tall, HEAD + SHOWN as i32 * ROW);
+        duo.host.app.render(&mut vec![0; 640 * 360]);
     }
 }

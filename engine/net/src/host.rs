@@ -222,11 +222,23 @@ impl Host {
         self.is_public && self.seats.is_empty() && self.crossings.is_empty()
     }
 
+    /// Сколько котиков помещается.
+    pub fn room(&self) -> usize {
+        self.room
+    }
+
     /// Ники тех, кто играет в гостях.
     pub fn guests(&self) -> impl Iterator<Item = &str> {
         let friends = self.friends.iter();
         let seated = friends.filter(|friend| friend.stage != Stage::Knocking);
         seated.map(|friend| friend.nick.as_str())
+    }
+
+    /// Сказать всем, кто играет.
+    pub fn announce(&mut self, words: &str) {
+        if !self.is_asleep() {
+            self.crossings.push(Crossing::Notice(words.into()));
+        }
     }
 
     /// Больше никого не впускать: сервер вот-вот выключат.

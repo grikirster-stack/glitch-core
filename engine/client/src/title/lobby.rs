@@ -103,7 +103,12 @@ fn words(found: &Found) -> (String, String) {
         return (found.at.ip().to_string(), "другая версия игры".into());
     };
     let place = format!("{}, день {}", atlas::name(about.biome), about.day);
-    let who = format!("{} · {} из {}", about.host, about.players, about.seats);
+    // У сервера хозяина нет.
+    let host = match about.host.as_str() {
+        "" => "Сервер",
+        host => host,
+    };
+    let who = format!("{host} · {} из {}", about.players, about.seats);
     (clean(&about.title, TITLE).text, format!("{place} · {who}"))
 }
 

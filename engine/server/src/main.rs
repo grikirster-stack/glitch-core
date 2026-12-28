@@ -1,0 +1,243 @@
+//! `mur-server`: поднять мир, играть его шестьдесят раз в секунду и вовремя записывать (docs/server.md).
+
+use mur_glitch_core::{
+    skills::Skills,
+    world::{GameWorld, Player, Purse},
+};
+use mur_glitch_net::{Host, Udp};
+use mur_server::{signals, Flags, Hall, News, Pulse, Sight, Vault, HELP};
+use std::{
+    hash::{BuildHasher, RandomState},
+    path::{Path, PathBuf},
+    process::ExitCode,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+/// Котик из файла мира ничего не умеет: на сервере он только сторож.
+const WARDEN: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const STEP: Duration = Duration::from_nanos(1_000_000_000 / 60);
+/// Пока никого нет, сеть слушаем реже.
+const NAP: Duration = Duration::from_millis(50);
+/// Отстали на столько — догонять уже незачем.
+const LATE: Duration = Duration::from_millis(250);
+/// Столько игроки читают, что сервер выключают.
+const NOTICE: Duration = Duration::from_secs(3);
+const STOP: &str = "server_stop";
+
+fn unix(time: SystemTime) -> i64 {
+    let since = time.duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| since.as_secs() as i64)
+}
+
+/// Где лежат миры, если папку не назвали.
+fn home() -> PathBuf {
+    let from = |name: &str| std::env::var_os(name).filter(|path| !path.is_empty());
+    let root = from("XDG_DATA_HOME").or(from("APPDATA")).map(PathBuf::from);
+    let share = || from("HOME").map(|home| PathBuf::from(home).join(".local/share"));
+    root.or_else(share).unwrap_or_default().join("mur-server")
+}
+
+/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. С ним — с какого часа он ждёт.
+fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), String> {
+    if flags.is_new && vault.path().exists() {
+        let aside = vault.set_aside(now).map_err(|error| error.to_string())?;
+        println!("СЕРВЕР: прежний мир отложен в {}", aside.display());
+    }
+    let show = |path: &Path, why: String| format!("{}: {why}", path.display());
+    let own = match Vault::read(vault.path()) {
+        Ok(own) => own,
+        Err(why) => return Err(show(vault.path(), why)),
+    };
+    let saved = match (own, &flags.load) {
+        (Some(own), _) => Some((own, vault.path())),
+        (None, Some(path)) => match Vault::read(path) {
+            Ok(Some(world)) => Some((world, &**path)),
+            Ok(None) => return Err(show(path, "такого файла нет".into())),
+            Err(why) => return Err(show(path, why)),
+        },
+        (None, None) => None,
+    };
+    let is_new = saved.is_none();
+    let (mut world, since) = match saved {
+        Some(((save, since), path)) => {
+            println!("СЕРВЕР: продолжаю мир из {}", path.display());
+            let world = GameWorld::open(save, WARDEN);
+            let world = world.map_err(|error| show(path, format!("не открылся: {error:?}")))?;
+            (world, since)
+        }
+        None => {
+            let seed = flags.seed.unwrap_or_else(|| (lot() >> 33) as i64);
+            println!("СЕРВЕР: новый мир, сид {seed}");
+            (GameWorld::new(seed, flags.biome, WARDEN), now)
+        }
+    };
+    world.unix = now;
+    world.title.clone_from(&flags.title);
+    // Кошелька у сторожа нет, а номер игры нужен всем: по нему рыбок не платят дважды.
+    world.take_purse(Purse::default(), (lot() >> 1) as i64);
+    if let Some(rule) = flags.fair.filter(|_| is_new) {
+        world.set_fair_rule(rule);
+    }
+    world.set_rental_rules(flags.rentals, flags.rent_minutes);
+    world.open_to_guests(flags.chat);
+    Ok((world, since))
+}
+
+fn lot() -> u64 {
+    RandomState::new().hash_one(())
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{HELP}");
+        return ExitCode::SUCCESS;
+    }
+    match run(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("СЕРВЕР: не поднялся. {why}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run(args: Vec<String>) -> Result<(), String> {
+    let flags = Flags::read(args.into_iter(), &home())?;
+    for flag in &flags.strange {
+        println!("СЕРВЕР: флаг {flag} я ещё не знаю");
+    }
+    let started = SystemTime::now();
+    let mut vault = Vault::new(&flags.folder, &flags.title);
+    let (world, since) = raise(&flags, &vault, unix(started))?;
+    let wire = Udp::bind(flags.bind, flags.port);
+    let wire = wire.map_err(|error| format!("порт {} занят: {error}", flags.port))?;
+    let host = Host::serve(Box::new(wire), &flags.title, flags.room);
+    let room = host.room();
+    let mut hall = Hall::new(world, host, since);
+    // Мир должен лежать на диске с первой минуты, а папка — годиться для записи.
+    let first = vault.save(hall.save(), unix(started));
+    first.and_then(|()| vault.finish()).map_err(|error| {
+        let path = vault.path().display();
+        format!("не могу записать {path}: {error}")
+    })?;
+    signals::watch();
+    let stop = flags.folder.join(STOP);
+    println!("СЕРВЕР: мир — {}", vault.path().display());
+    println!(
+        "СЕРВЕР: остановить с сохранением — Ctrl+C или свежий файл {}",
+        stop.display()
+    );
+    println!(
+        "СЕРВЕР: «{}» ждёт игроков на порту {} (мест {room})",
+        flags.title, flags.port
+    );
+    live(&flags, &mut hall, &mut vault, room, &stop, started);
+    hall.close();
+    vault
+        .finish()
+        .map_err(|error| format!("мир не записался: {error}"))?;
+    println!("СЕРВЕР: мир записан, выхожу");
+    Ok(())
+}
+
+/// Просят ли остановиться: система или файл, созданный после запуска. Старый файл новый сервер не гасит.
+fn must_stop(stop: &Path, started: SystemTime) -> bool {
+    let touched = stop.metadata().and_then(|file| file.modified());
+    signals::asked() || touched.is_ok_and(|touched| touched > started)
+}
+
+fn live(
+    flags: &Flags,
+    hall: &mut Hall,
+    vault: &mut Vault,
+    room: usize,
+    stop: &Path,
+    started: SystemTime,
+) {
+    let mut pulse = Pulse::default();
+    let mut line = Instant::now();
+    let mut last = Instant::now();
+    let mut due = Instant::now();
+    let mut leaves: Option<Instant> = None;
+    let mut ticks: u32 = 0;
+    loop {
+        let began = Instant::now();
+        let now = unix(SystemTime::now());
+        let was_asleep = hall.is_asleep();
+        for news in hall.step(now) {
+            match &news {
+                News::Joined(nick, players) => println!("СЕРВЕР: вошёл {nick}, игроков {players}"),
+                News::Left(nick, players) => println!("СЕРВЕР: вышел {nick}, игроков {players}"),
+                News::Woke { slept, lived } => println!(
+                    "СЕРВЕР: мир спал {} мин, из них прожил {:.0}",
+                    slept / 60,
+                    lived / 60.
+                ),
+                News::Slept => println!("СЕРВЕР: никого нет, мир стоит до первого котика"),
+                News::Save(why) => record(hall, vault, why, now),
+            }
+        }
+        if hall.is_asleep() {
+            pulse.rest(hall.traffic().sent);
+            line = Instant::now();
+        } else if !was_asleep {
+            pulse.note(began.elapsed(), began - last);
+        }
+        last = began;
+        let period = Duration::from_secs(flags.report.into());
+        if !period.is_zero() && line.elapsed() >= period {
+            let world = hall.world();
+            let sight = Sight {
+                players: hall.players(),
+                room,
+                phantoms: world.phantoms.len(),
+                machines: world.buildings.len(),
+                day: world.clock.day,
+            };
+            println!(
+                "{}",
+                pulse.line(line.elapsed(), hall.traffic().sent, &sight)
+            );
+            line = Instant::now();
+        }
+
+        ticks = ticks.wrapping_add(1);
+        if leaves.is_none() && ticks.is_multiple_of(20) && must_stop(stop, started) {
+            println!("СЕРВЕР: просят остановиться");
+            hall.warn("Сервер перезапускается. Мир сохранён — заходи снова через минутку!");
+            let wait = if hall.players() > 0 {
+                NOTICE
+            } else {
+                Duration::ZERO
+            };
+            leaves = Some(Instant::now() + wait);
+        }
+        if leaves.is_some_and(|leaves| Instant::now() >= leaves) {
+            record(hall, vault, "остановка", now);
+            return;
+        }
+
+        due += if hall.is_asleep() { NAP } else { STEP };
+        let now = Instant::now();
+        if now < due {
+            std::thread::sleep(due - now);
+        } else if now - due > LATE {
+            due = now;
+        }
+    }
+}
+
+fn record(hall: &mut Hall, vault: &mut Vault, why: &str, now: i64) {
+    match vault.save(hall.save(), now) {
+        Ok(()) => println!("СЕРВЕР: пишу мир — {why}"),
+        // Место на диске могло и освободиться, поэтому пробуем снова.
+        Err(error) => {
+            println!("СЕРВЕР: прошлая запись мира не удалась: {error}. Пишу ещё раз — {why}")
+        }
+    }
+}

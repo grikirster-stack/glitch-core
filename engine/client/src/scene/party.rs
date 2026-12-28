@@ -203,7 +203,11 @@ impl Scene {
         let party = self.party.as_ref()?;
         (party.adrift > 0).then(|| {
             let left = PATIENCE.saturating_sub(party.adrift).div_ceil(60);
-            format!("Хозяин мира пропал. Ждём ещё {left} с")
+            let who = match self.world.is_served() {
+                true => "Сервер",
+                false => "Хозяин мира",
+            };
+            format!("{who} пропал. Ждём ещё {left} с")
         })
     }
 
@@ -309,6 +313,8 @@ impl Scene {
                     };
                     format!("{} выходит из игры", self.world.nick_of(who))
                 }
+                // Это мир скажет сам.
+                Crossing::Notice(_) => continue,
             };
             self.say(&words);
         }

@@ -81,6 +81,7 @@ fn play(world: &mut GameWorld, crossings: Vec<Crossing>, step: u32) {
             Crossing::Join(_) if world.is_served() && world.uid_of(0) == 0 => 1,
             Crossing::Join(_) => count + 1,
             Crossing::Part(_) => count - 1,
+            Crossing::Notice(_) => count,
         });
     let turn = Turn {
         unix: 1_800_000_000,
