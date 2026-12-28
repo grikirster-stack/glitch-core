@@ -1,0 +1,58 @@
+name: Что не так в Rust-версии
+description: Ошибка, странность или неудобство в тестовой сборке «Мур-Глитч на Rust»
+title: "[Rust] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что играете в тестовую сборку! Чем точнее рассказ, тем быстрее починим.
+        **Не пишите сюда имена, адреса, телефоны и другое личное** — ни своё, ни чужое.
+  - type: input
+    id: build
+    attributes:
+      label: Номер сборки
+      description: Из названия релиза, например «тестовая сборка №337»
+      placeholder: "№337"
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: На чём играли
+      options:
+        - Windows
+        - Android-телефон
+        - Android-планшет
+        - Свой сервер (Linux)
+    validations:
+      required: true
+  - type: dropdown
+    id: place
+    attributes:
+      label: Где это было
+      options:
+        - Первый рейс (главы кампании)
+        - Свободная игра
+        - Мир дня
+        - Играть вместе или свой сервер
+        - Главное меню, пауза и настройки
+        - Другое
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что делали, чего ждали и что вышло на самом деле. Скриншот или запись экрана можно перетащить прямо сюда.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      description: Шаги по порядку, если получается
+  - type: textarea
+    id: godot
+    attributes:
+      label: Как это в обычной игре
+      description: Если в версии на Godot то же место работает иначе — как именно
