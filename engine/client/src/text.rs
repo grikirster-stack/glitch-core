@@ -88,7 +88,10 @@ impl Canvas<'_> {
     }
 
     pub fn label(&mut self, x: i32, y: i32, n: i32, text: &str, color: u32) {
-        for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
+        #[cfg(test)]
+        SHOWN.with_borrow_mut(|shown| shown.iter_mut().for_each(|shown| shown.push(text.into())));
+        let lang = self.lang;
+        for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
             self.symbol(x + i as i32 * n * PITCH, y, n, &glyph(ch), 5, color);
         }
     }
@@ -99,8 +102,11 @@ impl Canvas<'_> {
             self.label(x, y, 1, text, color);
             return;
         }
+        #[cfg(test)]
+        SHOWN.with_borrow_mut(|shown| shown.iter_mut().for_each(|shown| shown.push(text.into())));
         let (wide, tall) = self.size;
-        for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
+        let lang = self.lang;
+        for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
             for (j, bits) in glyph(ch).into_iter().enumerate() {
                 for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
                     let (u, v) = (x + i as i32 * PITCH + column, y + j as i32);
@@ -112,6 +118,19 @@ impl Canvas<'_> {
             }
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static SHOWN: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Надписи, которые нарисовали за это время: так проверки читают кадр словами.
+#[cfg(test)]
+pub(crate) fn shown(draw: impl FnOnce()) -> Vec<String> {
+    SHOWN.with_borrow_mut(|shown| *shown = Some(Vec::new()));
+    draw();
+    SHOWN.with_borrow_mut(Option::take).unwrap_or_default()
 }
 
 /// Есть ли у нас такая буква.
@@ -170,6 +189,27 @@ fn glyph(ch: char) -> [u8; 7] {
         'W' => [17, 17, 17, 21, 21, 27, 17],
         'Y' => [17, 17, 10, 4, 4, 4, 4],
         'Z' => [31, 1, 2, 4, 8, 16, 31],
+        // Буквы испанского, португальского и турецкого: знак над буквой, а сама она ниже ростом, как Ё.
+        'Á' => [2, 4, 14, 17, 31, 17, 17],
+        'À' => [8, 4, 14, 17, 31, 17, 17],
+        'Â' => [4, 10, 14, 17, 31, 17, 17],
+        'Ã' => [13, 22, 14, 17, 31, 17, 17],
+        'É' => [2, 4, 31, 16, 30, 16, 31],
+        'Ê' => [4, 10, 31, 16, 30, 16, 31],
+        'Í' => [2, 4, 14, 4, 4, 4, 14],
+        'Ó' => [2, 4, 14, 17, 17, 17, 14],
+        'Ô' => [4, 10, 14, 17, 17, 17, 14],
+        'Õ' => [13, 22, 14, 17, 17, 17, 14],
+        'Ö' => [10, 0, 14, 17, 17, 17, 14],
+        'Ú' => [2, 4, 17, 17, 17, 17, 14],
+        'Ü' => [10, 0, 17, 17, 17, 17, 14],
+        'Ñ' => [13, 22, 17, 25, 21, 19, 17],
+        'Ç' => [15, 16, 16, 16, 15, 4, 12],
+        'Ğ' => [10, 4, 15, 16, 19, 17, 15],
+        'İ' => [4, 0, 14, 4, 4, 4, 14],
+        'Ş' => [15, 16, 14, 1, 30, 4, 12],
+        'º' => [6, 9, 9, 6, 0, 15, 0],
+        'ª' => [6, 1, 7, 9, 7, 0, 15],
         '1' => [4, 12, 20, 4, 4, 4, 31],
         '2' => [14, 17, 1, 2, 4, 8, 31],
         'З' | '3' => [30, 1, 1, 14, 1, 1, 30],
@@ -188,6 +228,16 @@ fn glyph(ch: char) -> [u8; 7] {
         '?' => [14, 17, 1, 2, 4, 0, 4],
         '-' | '−' | '–' | '—' => [0, 0, 0, 31, 0, 0, 0],
         '_' => [0, 0, 0, 0, 0, 0, 31],
+        '¿' => [4, 0, 4, 8, 16, 17, 14],
+        '¡' => [4, 0, 4, 4, 4, 4, 4],
+        '“' => [9, 18, 18, 0, 0, 0, 0],
+        '”' => [9, 9, 18, 0, 0, 0, 0],
+        '"' => [10, 10, 0, 0, 0, 0, 0],
+        '&' => [12, 18, 20, 8, 21, 18, 13],
+        '#' => [10, 10, 31, 10, 31, 10, 10],
+        '*' => [0, 21, 14, 31, 14, 21, 0],
+        '>' => [0, 16, 4, 1, 4, 16, 0],
+        '\'' | '’' => [4, 4, 8, 0, 0, 0, 0],
         '×' => [0, 17, 10, 4, 10, 17, 0],
         'Σ' => [31, 16, 8, 4, 8, 16, 31],
         '=' => [0, 0, 31, 0, 31, 0, 0],

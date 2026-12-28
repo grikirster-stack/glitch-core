@@ -3,6 +3,8 @@
 mod atelier;
 mod chapters;
 mod daily;
+#[cfg(test)]
+mod languages;
 mod lobby;
 pub(crate) mod name;
 mod portrait;
@@ -70,7 +72,7 @@ const PARTS: [&[&str]; 4] = [
     &["Рюкзачок", "Сумка", "Плащ", "Ничего"],
 ];
 
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Pick {
     /// Глава, до которой дошло дело. Когда пройдены все — свободная игра.
     Play,
@@ -89,10 +91,11 @@ pub(super) enum Pick {
     Reset,
     Part(usize),
     Sew,
+    Language,
 }
 use Pick::*;
 
-const ITEMS: [(Pick, Rect); 18] = [
+const ITEMS: [(Pick, Rect); 19] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -111,6 +114,7 @@ const ITEMS: [(Pick, Rect); 18] = [
     (Part(2), (123, 272, 181, 26)),
     (Part(3), (123, 302, 181, 26)),
     (Sew, (116, 113, 62, 30)),
+    (Language, (8, 6, 184, 38)),
 ];
 
 impl Pick {
@@ -209,6 +213,30 @@ fn part(look: u16, i: usize) -> usize {
         0
     }
 }
+/// «Шарфик  1/5». Не влезло — без номера, потом без «Котик:» перед названием, потом с многоточием.
+fn part_label(name: &str, pos: usize, count: usize, room: i32) -> String {
+    let full = format!("{name}  {}/{count}", pos + 1);
+    if text::width(&full, 1) <= room {
+        return full;
+    }
+    let name = match name.split_once(": ") {
+        Some((_, short)) if text::width(name, 1) > room => short,
+        _ => name,
+    };
+    text::cut(name, text::fit(room))
+}
+
+/// Атлас пишет ключ прописными. В общем каталоге тот же край начинается с заглавной.
+fn land_name(lang: crate::tr::Lang, biome: Biome) -> String {
+    let name = atlas::name(biome);
+    if lang == Default::default() {
+        return name.into();
+    }
+    let mut letters = name.chars();
+    let key = letters.next().unwrap().to_string() + &letters.as_str().to_lowercase();
+    lang.text(&key).into()
+}
+
 fn dress(look: u16, i: usize, n: usize) -> u16 {
     (look & !(15 << (4 * i))) | (((n + if i == 1 { 4 } else { 0 }) as u16) << (4 * i))
 }
@@ -644,7 +672,11 @@ impl App {
             Resume | Worlds => {
                 let biome = menu.biome;
                 self.find_worlds();
-                let last = self.first_playable();
+                let last = if pick == Resume {
+                    self.first_playable()
+                } else {
+                    self.first_in_atlas()
+                };
                 if pick == Resume && last.is_none() && !self.own.is_empty() {
                     self.menu.as_mut().unwrap().warning = Some("Нет доступных одиночных миров");
                     return;
@@ -661,6 +693,23 @@ impl App {
             }
             Together => self.open_lobby(None),
             Sew => self.open_atelier(),
+            Language => {
+                let next = crate::tr::Lang::from_code(&self.profile.language).next();
+                let code = next.code().to_owned();
+                if worlds::set(
+                    &self.worlds,
+                    "ui",
+                    "language",
+                    Variant::String(code.clone()),
+                )
+                .is_ok()
+                {
+                    self.profile.language = code;
+                } else {
+                    menu.warning = Some("Не удалось запомнить язык");
+                }
+                menu.focus = Language;
+            }
             Quit => self.quitting = true,
             Name => {
                 menu.editor = Some(name::Editor::new(
@@ -719,13 +768,22 @@ impl App {
             };
             return atelier.draw(c, &atelier.preview, tick, at);
         }
-        centered(c, 320, 20, 3, "МУР-ГЛИТЧ", MINT);
+        let lang = c.lang;
+        // Название игры — имя собственное: латиницей и без турецкой точки над I.
+        c.lang = Default::default();
+        let brand = if lang == Default::default() {
+            "МУР-ГЛИТЧ"
+        } else {
+            "MUR-GLITCH"
+        };
+        centered(c, 320, 20, 3, brand, MINT);
+        c.lang = lang;
         centered(
             c,
             320,
             55,
             1,
-            "Мурра — планета котиков. Копай, строй и помогай Мурграду!",
+            lang.text("Мурра — планета котиков. Копай, строй и помогай Мурграду!"),
             LIGHT,
         );
         let held = self.touches.values().find_map(|touch| match touch {
@@ -758,7 +816,7 @@ impl App {
         }
         let look = Look(self.profile.look);
         portrait::cat(c, (213, 128), &self.profile, tick);
-        c.label(325, 87, 1, "Как тебя зовут?", MINT);
+        c.label(325, 87, 1, lang.text("Как тебя зовут?"), MINT);
         for (pick, rect) in ITEMS {
             let active = |side| {
                 if menu.steered {
@@ -770,7 +828,7 @@ impl App {
             let selected = active(0);
             let pressed = selected && held.is_some();
             let action = |c: &mut Canvas<'_>, rect, words: &str, on| {
-                button(c, rect, words, on, shade(on, held.is_some()));
+                button(c, rect, lang.text(words), on, shade(on, held.is_some()));
             };
             let (x, y, w, h) = rect;
             match pick {
@@ -781,7 +839,7 @@ impl App {
                         .nick
                         .as_deref()
                         .filter(|s| !s.is_empty())
-                        .unwrap_or(DEFAULT_NICK);
+                        .unwrap_or_else(|| lang.text(DEFAULT_NICK));
                     c.label(x + 9, y + 9, 1, &text::cut(nick, 23), TEXT);
                     c.symbol(x + w - 16, y + 9, 1, &[3, 5, 10, 20, 40, 48, 0], 6, LIGHT);
                 }
@@ -799,23 +857,40 @@ impl App {
                     }
                     let next = self.profile.next_chapter();
                     let label = match next {
-                        Some(chapter) => format!("Играть: глава {}", chapter.number()),
-                        None => "Играть".into(),
+                        Some(chapter) => {
+                            lang.fill("Играть: глава {n}", &[("n", &chapter.number().to_string())])
+                        }
+                        None => lang.text("Играть").into(),
                     };
                     let middle = x + w / 2;
                     let left = middle - text::width(&label, 2) / 2 - 10;
                     c.symbol(left, y + 9, 2, &[16, 24, 28, 31, 28, 24, 16], 5, TEXT);
                     c.label(left + 20, y + 9, 2, &label, TEXT);
                     let (note, ink) = match (menu.warning, next) {
-                        (Some(why), _) => (why.to_owned(), GOLD),
+                        (Some(why), _) => (lang.text(why).to_owned(), GOLD),
                         (None, Some(chapter)) => {
                             let (title, all) = (chapter.book().title, Chapter::ALL.len());
                             let number = chapter.number();
-                            (format!("«{title}» · глава {number} из {all}"), LIGHT)
+                            let title = lang.text(title);
+                            let note = lang.fill(
+                                "«{title}» · глава {n} из {all}",
+                                &[
+                                    ("title", title),
+                                    ("n", &number.to_string()),
+                                    ("all", &all.to_string()),
+                                ],
+                            );
+                            // Длинному переводу хватит названия главы: номер уже на кнопке.
+                            let note = if text::width(&note, 1) <= w {
+                                note
+                            } else {
+                                lang.fill("«{title}»", &[("title", title)])
+                            };
+                            (note, LIGHT)
                         }
                         (None, None) => {
                             let words = "Все главы пройдены! Дальше — свободная игра";
-                            (words.to_owned(), LIGHT)
+                            (lang.text(words).to_owned(), LIGHT)
                         }
                     };
                     centered(c, middle, y + h + 5, 1, &note, ink);
@@ -824,7 +899,14 @@ impl App {
                 Free => action(c, rect, "Свободная игра", selected),
                 Resume if self.own.is_empty() => {
                     panel(c, rect, BORDER, INK);
-                    centered(c, x + w / 2, y + (h - 7) / 2, 1, "Продолжить", BORDER);
+                    centered(
+                        c,
+                        x + w / 2,
+                        y + (h - 7) / 2,
+                        1,
+                        lang.text("Продолжить"),
+                        BORDER,
+                    );
                 }
                 Resume => action(c, rect, "Продолжить", selected),
                 Chapters => action(c, rect, "Главы", selected),
@@ -835,14 +917,32 @@ impl App {
                 Random => action(c, rect, "Случайно", selected),
                 Reset => action(c, rect, "Сбросить", selected),
                 Sew => action(c, rect, "Ателье", selected),
+                Language => {
+                    control(c, rect, selected);
+                    let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());
+                    // Слово «Language» остаётся всегда: по нему свой язык найдут и те, кто попал в чужой.
+                    let caption = if text::width(&caption, 1) <= w - 8 {
+                        caption
+                    } else {
+                        format!("Language: {}", lang.name())
+                    };
+                    let partial = lang != Default::default();
+                    let mid = x + w / 2;
+                    centered(c, mid, y + if partial { 8 } else { 15 }, 1, &caption, TEXT);
+                    if partial {
+                        centered(c, mid, y + 23, 1, lang.text("Перевод в работе"), LIGHT);
+                    }
+                }
                 Land | Part(_) => {
                     action(c, (x, y, h, h), "←", active(-1));
                     action(c, (x + w - h, y, h, h), "→", active(1));
                     let label = if let Part(i) = pick {
                         let (choices, pos) = (PARTS[i], part(look.0, i));
-                        format!("{}  {}/{}", choices[pos], pos + 1, choices.len())
+                        // Между стрелками, а у окраса ещё и справа от образца цвета.
+                        let room = if i == 0 { 102 } else { w - 2 * h - 4 };
+                        part_label(lang.text(choices[pos]), pos, choices.len(), room)
                     } else {
-                        atlas::name(menu.biome).into()
+                        land_name(lang, menu.biome)
                     };
                     centered(c, x + w / 2, y + (h - 7) / 2, 1, &label, TEXT);
                     if pick == Part(0) {
@@ -859,6 +959,12 @@ impl App {
                 }
             }
         }
-        c.label(123, 336, 1, &format!("Рыбки: {}", menu.fish), GOLD);
+        c.label(
+            123,
+            336,
+            1,
+            &lang.text("Рыбки: %d").replace("%d", &menu.fish.to_string()),
+            GOLD,
+        );
     }
 }
