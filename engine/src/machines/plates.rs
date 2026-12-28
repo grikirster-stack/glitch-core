@@ -6,6 +6,7 @@
 use super::logic::DIGITS;
 use crate::{
     art::SIZE,
+    body::{cell_of, center},
     canvas::{Canvas, Rect},
     catalog::{balance::FISH_MIN, Item, Rgba},
     math::{round, Vec2},
@@ -280,6 +281,24 @@ impl<'a> Ladder<'a> {
     pub fn plate(&mut self, i: usize) -> Option<(&Plate, f32)> {
         let lift = self.lift(i)?;
         Some((self.plates[i].as_ref()?, lift))
+    }
+
+    /// Помятая постройка, чьё облачко стоит в этой точке мира: показать на него — показать на неё
+    /// (`MachinePlates.dented_at`).
+    pub fn dented_at(&mut self, at: Vec2) -> Option<usize> {
+        let (x, y) = cell_of(at);
+        // Лесенка облачко поднимает, поэтому ищем под точкой на столько же этажей.
+        let below = (1..=ABOVE + 1).flat_map(|down| [-1, 0, 1].map(|aside| (y + down, x + aside)));
+        let near: Vec<_> = below
+            .filter_map(|cell| Some((cell, *self.places.get(&cell)?)))
+            .filter(|&(_, i)| self.world.buildings[i].broken)
+            .collect();
+        let shown = near.into_iter().find(|&((y, x), i)| {
+            let from = at - center((x, y));
+            self.lift(i)
+                .is_some_and(|lift| Plate::MEND.area().contains(from.x, from.y + lift))
+        });
+        shown.map(|(_, i)| i)
     }
 
     fn lift(&mut self, i: usize) -> Option<f32> {

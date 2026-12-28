@@ -997,29 +997,38 @@ func _finger_move(index: int, pos: Vector2) -> bool:
 
 
 ## Палец лёг в точку экрана pos: если там вещь с действием E — это нажатие E. true — да.
-## В режиме «строить» постройку, которую тап поворачивает, он по-прежнему поворачивает.
+## В режиме «строить» постройку, которую тап поворачивает, он по-прежнему поворачивает — кроме
+## помятой или надкушенной, когда в лапе камень: её тап чинит, как и облачко над помятой.
 func _use_tap(index: int, pos: Vector2) -> bool:
 	var p: Player = _player()
 	if p == null:
 		return false
 	var at: Vector2 = world_point(pos)
+	var shown: Vector2 = at
+	if p.take_to_mend(at, build_mode):
+		_fingers[index] = {"kind": "use", "id": ""}
+		return true
 	var tg: Dictionary = p.use_target(at, build_mode)
 	if tg.is_empty():
 		# Значок «E» над вещью — тоже она: дети из Roblox жмут на сам значок. С блоком в лапе
-		# в режиме «строить» клетка над вещью нужна стройке — там значок тап не ловит.
+		# в режиме «строить» клетка над вещью нужна стройке — там значок тап не ловит. Кроме
+		# помятой: камень в лапе и чинит, и включает «строить», а значок висит над её облачком.
 		var hand: ItemStack = p.inv.selected_stack()
 		var building: bool = build_mode and not hand.is_empty() and DB.item_place(hand.id) != ""
 		var hud: HUD = UI.hud
-		if building or hud == null or not hud.use_key_at(at):
+		if hud == null or not hud.use_key_at(at):
 			return false
 		tg = p.interact_target()
 		var kind: String = String(tg.get("kind", ""))
 		if tg.is_empty() or not (Player.USE_TAP.has(kind) or Player.USE_HOLD.has(kind)):
 			return false
+		if building and not (kind == Player.ET_REPAIR and tg["node"].raid_stopped):
+			return false
 		at = Vector2(tg["pos"])
 	use_taps += 1
-	p.use_begin(tg, at)
-	_world_rest = at
+	p.use_begin(tg, at, shown)
+	# Тапнули по облачку, а прицел — на постройке.
+	_world_rest = Vector2(tg["pos"]) if String(tg["kind"]) == Player.ET_REPAIR else at
 	_use_cell = Vector2i(tg["cell"]) if tg.get("node") is MachineBase else NO_CELL
 	_fingers[index] = {"kind": "use", "id": ""}
 	return true

@@ -1,6 +1,8 @@
 extends ScenarioBase
 ## Починка с телефона (#316): тап по виртуальной E, камень в руке.
 ## Клавиатурный hold(KEY_E) здесь не жмём. Плашка — «[E] — починить» или «Тап — починить».
+## Палец по самой постройке, по облачку над ней и по значку «E» чинит так же — в режимах «копать» и
+## «строить»: камень в быстром ряду сам включает «строить», и тап по помятой раньше ничего не чинил.
 ## Отдельно: «помят» и «починен» у построек всех видов доходят до друга по сети.
 
 
@@ -71,11 +73,59 @@ func run() -> void:
 		if not bed.raid_stopped:
 			break
 	touch_event(2, tc.btn_center["e"], false)
-	tc.set_enabled(false)
 	ok("тап по E дошёл до героя", held_e)
 	ok("камень запустил устройство", not bed.raid_stopped and player.inv.count_of(IDs.I.STONE) < stone0,
 			"стоп %s, камень %d → %d" % [str(bed.raid_stopped), stone0, player.inv.count_of(IDs.I.STONE)])
+	await _taps(bed)
+	tc.set_enabled(false)
 	finish()
+
+
+func _taps(bed: SporeBed) -> void:
+	clear_input()   # дальше целится палец, а не aim()
+	player.inv.slots[0] = ItemStack.new(IDs.I.STONE, 20)
+	var at: Vector2 = Vector2.ZERO
+	for building: bool in [false, true]:
+		for spot: String in ["по постройке", "по облачку", "по значку «E»"]:
+			bed.raid_stop()
+			bed.hp = bed.max_hp - 10.0   # хватит одного камня
+			tc.build_mode = building
+			await wait(MachineBase.PLATES_EVERY + 0.3)
+			var stones: int = player.inv.count_of(IDs.I.STONE)
+			at = get_viewport().get_canvas_transform() * _spot(bed, spot)
+			await _tap(at)
+			ok("«%s», тап %s — один камень, и починено" % ["строить" if building else "копать", spot],
+					not bed.raid_stopped and player.inv.count_of(IDs.I.STONE) == stones - 1,
+					"стоп %s, камень %d → %d" % [str(bed.raid_stopped), stones, player.inv.count_of(IDs.I.STONE)])
+			await _tap(at)
+			ok("лишний тап туда же камень не ставит", player.inv.count_of(IDs.I.STONE) == stones - 1,
+					"камень %d → %d" % [stones, player.inv.count_of(IDs.I.STONE)])
+			await wait(1.1)   # дольше Player.MEND_KEEP: следующий тап — сам по себе
+	# Последними тапали по значку «E» в режиме «строить». Камень туда встаёт — значит, лишний тап
+	# выше удержала память о починке, а не занятая клетка.
+	var before: int = player.inv.count_of(IDs.I.STONE)
+	await _tap(at)
+	ok("контроль: спустя секунду тап туда же ставит камень", player.inv.count_of(IDs.I.STONE) == before - 1,
+			"камень %d → %d" % [before, player.inv.count_of(IDs.I.STONE)])
+
+
+func _tap(at: Vector2) -> void:
+	touch_event(4, at, true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	touch_event(4, at, false)
+	await wait(0.5)
+
+
+## Точка мира, куда тапнуть.
+func _spot(bed: SporeBed, spot: String) -> Vector2:
+	match spot:
+		"по облачку":
+			return bed.global_position + MachineBase.MEND_PLATE.get_center()
+		"по значку «E»":
+			var zoom: float = get_viewport().get_canvas_transform().get_scale().x
+			return UI.hud.mark_key_rect(UI.hud._hint_target.grow(HUD.MARK_GROW / zoom), zoom).get_center()
+	return bed.global_position
 
 
 ## Отметку налёта несёт общая запись постройки (MachineBase.NF_RAIDED). Без неё починенное хостом у

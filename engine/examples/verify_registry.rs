@@ -116,15 +116,20 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
         }
         "tap" => {
             hold(world, action);
-            let flag = |key| action.flag(key, false);
-            // Далеко ли постройка, игра спрашивает только у правой кнопки и если E не сработала.
-            let expected = match (flag("use"), flag("far")) {
-                (true, _) => Some(Tap::Use),
-                (false, far) => far.then_some(Tap::Far),
+            let placing = action.flag("placing", false);
+            let expected = action.text("tap", "");
+            let actual = match world.tap(point(action, "at"), placing) {
+                None => String::new(),
+                Some(Tap::Mend(_)) => "Mend".to_owned(),
+                Some(Tap::Arm(_)) => "Arm".to_owned(),
+                Some(tap) => format!("{tap:?}"),
             };
-            let actual = world.tap(center((place.x, place.y)), flag("placing"));
-            let silent = !flag("placing") && actual == Some(Tap::Far);
-            assert_eq!(actual.filter(|_| !silent), expected, "{action:?}");
+            // Далеко ли целая постройка, игра спрашивает только у правой кнопки.
+            let silent = !placing && expected.is_empty() && actual == "Far";
+            assert!(
+                silent || actual == expected,
+                "{actual}, а в игре {expected}: {action:?}"
+            );
         }
         "halt" => world.halt(found.unwrap()),
         "arcs" => {
@@ -162,12 +167,16 @@ fn cell(action: &Variant, key: &str) -> Cell {
     }
 }
 
+fn point(action: &Variant, key: &str) -> Vec2 {
+    match action.get(key) {
+        Some(&Variant::Vector2([x, y])) => Vec2 { x, y },
+        other => panic!("точка {key}: {other:?}"),
+    }
+}
+
 /// Герой встаёт на место из выгрузки и берёт вещь в лапу.
 fn hold(world: &mut GameWorld, action: &Variant) {
-    let Some(&Variant::Vector2([x, y])) = action.get("hero") else {
-        panic!("место героя {action:?}")
-    };
-    world.hero.position = Vec2 { x, y };
+    world.hero.position = point(action, "hero");
     let number = |key| action.int(key, 0);
     world.bag.selected = number("slot") as usize;
     let stack = Stack::new(Item(number("item") as u16), number("count") as u32);

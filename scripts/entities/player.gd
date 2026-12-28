@@ -5952,7 +5952,7 @@ func _key(code: int) -> bool:
 		return false   # редактор карты: клавиши — его, котик их не слышит
 	if code == KEY_E:
 		# ПКМ или тап по вещи с действием — это E (_use_step).
-		if _use_e > 0 or _use_hold:
+		if _use_down():
 			return true
 		# Этим нажатием E уже закрыли окно (UI._input): до отпускания клавиши герой её не
 		# слышит — иначе сундук, закрытый клавишей E, тут же открывался бы снова.
@@ -6052,8 +6052,9 @@ const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, E
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_GIFT, ET_PHAROS,
 		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_STATUE, ET_LOAD,
 		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME, ET_HEIST, ET_STAR_ECHO]
-## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
-const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
+## Цели удержания: терминал читают, ядро запускают, помятое чинят камень за камнем — E держится, пока
+## держат ПКМ или палец. Короткий щелчок с камнем в лапе — один камень (REPAIR_GAP).
+const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON, ET_REPAIR]
 ## Житель, Большой Мур, червь, фонтан, могилка и гондола стоят не по клеткам: курсор или
 ## палец «на них» — в такой рамке от точки цели, px (котик выше клетки, палец шире курсора).
 const USE_BOX: Rect2 = Rect2(-20.0, -44.0, 40.0, 58.0)
@@ -6070,13 +6071,23 @@ var _use_e: int = 0
 var _use_start: bool = false
 ## Это нажатие ПКМ ушло в «использовать»: до отпускания не ставит блок и не крутит.
 var _use_mute: bool = false
-## ПКМ или палец держат на терминале или ядре: E зажата, пока их не отпустят.
+## ПКМ или палец держат на терминале, ядре или починке: E зажата, пока их не отпустят.
 var _use_hold: bool = false
 ## Куда показали: пока E нажата за игрока, курсор героя стоит здесь — E достаётся той вещи,
 ## по которой щёлкнули, даже если мышь или палец уже ушли.
 var _use_at: Vector2 = Vector2.ZERO
 var _use_rmb_prev: bool = false
 var _use_frame: int = -1
+## Сколько кадров физики щелчок вдогонку — ещё о починке: дети щёлкают очередью. Без этого первый
+## камень снимал отметку, а второй щелчок уже крутил горелку или ставил камень туда, где висело
+## облачко.
+const MEND_KEEP: int = 60
+## Щелчок туда же — не дальше стольких px от прошлого.
+const MEND_SPOT: float = 12.0
+## Постройка, которую только что чинили щелчком или тапом, куда показали и до какого кадра помним.
+var _mended: MachineBase = null
+var _mended_at: Vector2 = Vector2.INF
+var _mended_until: int = -1
 ## Сколько раз ПКМ или тап сработали как E (сценарии).
 var use_clicks: int = 0
 
@@ -6086,17 +6097,20 @@ var use_clicks: int = 0
 ## которую ПКМ поворачивает, не трогаем — она повернётся; вещь в лапе со своим действием
 ## (звёздочку бросают, гондолу вешают) важнее «использовать». Тап в режиме «копать» ничего
 ## не ставит и не бросает — там вещь под пальцем открывается всегда.
+## С камнем в лапе помятую или надкушенную чинят, а не крутят, и облачко над помятой — тоже она.
 func use_target(at: Vector2, placing: bool = true) -> Dictionary:
-	if not _net_view() or dead or sleeping or riding >= 0 or net_ride or _ui_blocking():
+	if _use_idle():
 		return {}
 	if house != null:
 		return _house_use_target(at)
-	var cell: Vector2i = _aim_cell(at)
+	var worn: MachineBase = _worn_under(at, placing) if _hand_mends() else null
+	var cell: Vector2i = worn.cell if worn != null else _aim_cell(at)
 	var m = World.machines.get(cell)
 	# Датчик и огонёк соседа по ярмарке не крутят, а подсматривают (ET_SCHEME) — и в режиме «строить».
 	# Зеркало поворачивается от тапа в обоих режимах («Тапни зеркало — оно повернётся», глава 2);
 	# раздваивает его кнопка E или значок «E» над ним.
-	if (placing or m is Mirror) and m != null and is_instance_valid(m) and bool(m.can_turn) and Game.fair.sites.scheme_at(cell) < 0:
+	if worn == null and (placing or m is Mirror) and m != null and is_instance_valid(m) and bool(m.can_turn) \
+			and Game.fair.sites.scheme_at(cell) < 0:
 		return {}
 	# Цель E считается по клетке под указателем — как если бы курсор уже стоял здесь.
 	var was: Vector2i = building_cell
@@ -6124,6 +6138,74 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 	return tg
 
 
+## Лапам не до ПКМ и тапа: чужой герой, сон, гондола, открытое окно.
+func _use_idle() -> bool:
+	return not _net_view() or dead or sleeping or riding >= 0 or net_ride or _ui_blocking()
+
+
+## Постройку есть зачем чинить: её помял налёт или убавилась прочность — тогда, если до неё
+## дотянуться (издали её крутят, как целую; помятая всё равно стоит).
+func _worn(m: MachineBase) -> bool:
+	return m.raid_stopped or (m.hp < m.max_hp and m.global_position.distance_to(global_position) < E_STATION)
+
+
+## Что чинит этот щелчок: постройку под ним, облачко «камень и молоток» над помятой — или ту, которую
+## только что чинили отсюда же (null — чинить тут нечего). Клетка призрака схемы остаётся призраку, а
+## блок под облачком в режиме «копать» — копке.
+func _worn_under(at: Vector2, placing: bool) -> MachineBase:
+	var m = World.machines.get(_aim_cell(at))
+	if is_instance_valid(m):
+		return m if _worn(m) else null
+	if _mends_again(at):
+		return _mended if _worn(_mended) else null
+	var c: Vector2i = World.world_to_cell(at)
+	if not GhostPlan.cell_entry(c).is_empty() or (not placing and World.is_solid_cell(c)):
+		return null
+	return MachinePlates.dented_at(at)
+
+
+## Щелчок вдогонку за починкой: по той же постройке или туда же, куда щёлкнули камнем (MEND_KEEP).
+func _mends_again(at: Vector2) -> bool:
+	return Engine.get_physics_frames() < _mended_until and is_instance_valid(_mended) \
+			and (World.machines.get(_aim_cell(at)) == _mended or at.distance_to(_mended_at) < MEND_SPOT)
+
+
+## Щелчок или тап «почини»: далеко — сказать «подойди»; показали на облачко, а в лапе не камень —
+## котик берёт его сам, как блок схемы (_ghost_step); постройка уже цела или камни кончились, а щёлкают
+## всё туда же — ничего. true — нажатие отработано; иначе решает use_target: с камнем в лапе он и чинит.
+func take_to_mend(at: Vector2, placing: bool = true) -> bool:
+	if house != null or _use_idle():
+		return false
+	var armed: bool = _hand_mends()
+	var m: MachineBase = _worn_under(at, placing)
+	if _mends_again(at) and not (armed and m != null):
+		return true
+	# Без камня показали на саму постройку — у неё своё дело: сундук открывают. А блок в лапе ставят
+	# и туда, где облачко.
+	if m == null or (not armed and (m.cell == _aim_cell(at) or (placing and _hand_has_rmb()))):
+		return false
+	if m.global_position.distance_to(global_position) >= E_STATION:
+		_notify(_come_closer(m), Color(1.0, 0.8, 0.5))
+		return true
+	if armed:
+		return false
+	for item: int in [IDs.I.STONE, IDs.I.SCRAP]:
+		match _take_in_hand(item):
+			Hand.READY:
+				return false
+			Hand.WAIT:
+				_notify(Tr.pack("«%s» из рюкзака — в лапе. Нажми ещё раз", [Tr.word(DB.item_name(item))]), C_GHOST_NOTE, item)
+				return true
+	_notify("Чинят камнем или хламом, а в рюкзаке их нет. Накопай камня!", C_GHOST_DENY, IDs.I.STONE)
+	return true
+
+
+## В лапе то, чем чинят.
+func _hand_mends() -> bool:
+	var held: ItemStack = inv.selected_stack()
+	return not held.is_empty() and (held.id == IDs.I.SCRAP or held.id == IDs.I.STONE)
+
+
 ## Дверь домика Мурграда или дверца котолёта, у которой стоит герой: E в неё войдёт
 ## (_local_interaction_input). {} — герой не у двери.
 func _entry_door(pointed: bool = using()) -> Dictionary:
@@ -6141,7 +6223,8 @@ func _entry_door(pointed: bool = using()) -> Dictionary:
 ## самого котолёта, и раньше дверца забирала E у них всегда: груз с этой стороны было не
 ## сдать (прогон «Снега» 23.12.2026). Теперь E — у того, на что показали: курсор на доске или
 ## сундуке — она, на проёме дверцы — котолёт; иначе — кто ближе к герою. Карточка зовёт к доске —
-## доске фора; карточка «Садись в котолёт» — котолёт.
+## доске фора; карточка «Садись в котолёт» — котолёт. С камнем в лапе так же чинят то, что стоит у
+## дверцы.
 ## pointed — вещь только что показали щелчком или тапом: это сильнее карточки. А стоящий на доске
 ## курсор (на телефоне — прошлый тап) слабее неё: у дверцы E снова открывала бы склад.
 func rocket_entry(pointed: bool = using()) -> Rocket:
@@ -6152,7 +6235,7 @@ func rocket_entry(pointed: bool = using()) -> Rocket:
 		return null
 	var thing: Dictionary = interact_target(pointed)
 	var kind: String = String(thing.get("kind", ""))
-	if kind != ET_STORAGE and kind != ET_CHEST:
+	if kind != ET_STORAGE and kind != ET_CHEST and kind != ET_REPAIR:
 		return rocket
 	var door: Vector2 = rocket.door_pos()
 	var called: Vector2 = UI.hud.card_at if UI.hud != null else Vector2.INF
@@ -6246,21 +6329,26 @@ func _use_points_at(tg: Dictionary, at: Vector2, cell: Vector2i) -> bool:
 
 
 ## Под указателем постройка с действием E, но герой до неё не дотягивается ("" — нет такой).
-## ПКМ по далёкому сундуку говорит «подойди», а не ставит в его клетку блок.
+## ПКМ по далёкому сундуку говорит «подойди», а не ставит в его клетку блок. С камнем в лапе
+## так же отвечает и облачко над помятой: у двери домика чинит не E, а шаг в сторону.
 func _use_far(at: Vector2) -> String:
-	var cell: Vector2i = _aim_cell(at)
+	var worn: MachineBase = _worn_under(at, true) if _hand_mends() else null
+	var cell: Vector2i = worn.cell if worn != null else _aim_cell(at)
 	# Дверь домика Мурграда под указателем, а герой до неё не дошёл.
 	if _entry_door().is_empty() and not _hand_takes_rmb(cell, null):
 		for h in World.village_houses:
 			if is_instance_valid(h) and ENTRY_DOOR.has_point(at - (h as VillageHouse).door_pos()):
 				return Tr.pack("Подойди к двери — и войдёшь")
 	var m = World.machines.get(cell)
-	if m == null or not is_instance_valid(m) or bool(m.can_turn) or _hand_takes_rmb(cell, m):
+	if m == null or not is_instance_valid(m) or (bool(m.can_turn) and worn == null) or _hand_takes_rmb(cell, m):
 		return ""
 	# Та же проверка, что у цели E, но «стоя вплотную»: есть ли у постройки действие вообще.
 	var near: Dictionary = _target_at(cell, (m as Node2D).global_position, false)
-	if near.is_empty() or not USE_TAP.has(String(near["kind"])):
-		return ""
+	var kind: String = String(near.get("kind", ""))
+	return _come_closer(m) if USE_TAP.has(kind) or kind == ET_REPAIR else ""
+
+
+func _come_closer(m: MachineBase) -> String:
 	var item: int = MachineBase.machine_item_id(String(m.kind))
 	return Tr.pack("Подойди ближе") if item == IDs.I.NONE else Tr.pack("Подойди ближе: %s", [Tr.word(DB.item_name(item), true)])
 
@@ -6289,6 +6377,9 @@ func _use_step(down: bool) -> void:
 		return
 	_use_mute = false
 	var at: Vector2 = _mouse_pos()
+	if take_to_mend(at):
+		_use_mute = true
+		return
 	var tg: Dictionary = use_target(at, true)
 	if tg.is_empty():
 		var far: String = _use_far(at)
@@ -6302,13 +6393,21 @@ func _use_step(down: bool) -> void:
 
 ## Нажать E за игрока по цели tg в мировой точке at (ПКМ — _use_step, тап — TouchControls).
 ## Одно нажатие: с начала следующего кадра и на USE_FRAMES кадров (у клиента сети — на кадр
-## дольше: пакет ввода уходит через кадр). Терминал и ядро — E зажата до use_end().
-func use_begin(tg: Dictionary, at: Vector2) -> void:
-	_use_at = at
+## дольше: пакет ввода уходит через кадр). Терминал и ядро — E зажата до use_end(). Починка — и то и
+## другое: короткий щелчок не пропадёт, а пока держат — чинят дальше. Начинать её посреди кадра
+## нельзя: камень дочинил бы сундук, а _local_interaction_input следующего кадра принял бы E за
+## новое нажатие и открыл его.
+## shown — куда показали, если это не точка вещи at: палец мог лечь на значок «E» над ней.
+func use_begin(tg: Dictionary, at: Vector2, shown: Vector2 = Vector2.INF) -> void:
+	var kind: String = String(tg.get("kind", ""))
+	# Показать могли на облачко, а чинят постройку под ним.
+	_use_at = Vector2(tg["pos"]) if kind == ET_REPAIR else at
+	_mended = tg["node"] if kind == ET_REPAIR else null
+	_mended_at = shown if shown.is_finite() else at
 	use_clicks += 1
-	if USE_HOLD.has(String(tg.get("kind", ""))):
+	if USE_HOLD.has(kind):
 		_use_hold = true
-	else:
+	if kind == ET_REPAIR or not USE_HOLD.has(kind):
 		_use_start = true
 
 
@@ -6320,6 +6419,11 @@ func use_end() -> void:
 ## E сейчас нажата за игрока (ПКМ или тап по вещи).
 func using() -> bool:
 	return _use_e > 0 or _use_start or _use_hold
+
+
+## Она уже «нажата», а не ждёт начала следующего кадра.
+func _use_down() -> bool:
+	return _use_e > 0 or (_use_hold and not _use_start)
 
 
 ## E нажата, а трогать рядом нечего — открывается рюкзак, как в Minecraft (решение
@@ -6349,6 +6453,8 @@ func _void_e_input() -> void:
 
 ## Такт «использовать»: в начале кадра ввода, до всех, кто читает E.
 func _use_tick() -> void:
+	if _mended != null and using():
+		_mended_until = Engine.get_physics_frames() + MEND_KEEP
 	if _use_e > 0:
 		_use_e -= 1
 	if _use_start:
@@ -6419,7 +6525,8 @@ func _ghost_step(down: bool) -> void:
 		return
 	if bool(e["done"]):
 		var set_m = World.machines.get(cell)
-		if set_m != null and is_instance_valid(set_m) and bool(set_m.can_turn):
+		# С камнем в лапе помятую или надкушенную не крутят, а чинят (use_target).
+		if set_m != null and is_instance_valid(set_m) and bool(set_m.can_turn) and not (_hand_mends() and _worn(set_m)):
 			_ghost_mute = true
 			_notify(Tr.pack("«%s» уже стоит как на схеме — крутить не нужно", [Tr.word(need_name)]), C_GHOST_NOTE, need)
 		return
@@ -6508,7 +6615,7 @@ func _screen_pointer() -> Vector2:
 ## Позиция «курсора» в мире (см. _key). Пока E нажата за игрока (ПКМ или тап по вещи) —
 ## точка, куда показали: мышь и палец за три кадра успевают уйти.
 func _mouse_pos() -> Vector2:
-	if _use_e > 0 or _use_hold:
+	if _use_down():
 		return _use_at
 	if test_input.has("mouse"):
 		var m: Vector2 = test_input["mouse"]
@@ -9055,8 +9162,7 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		var d: float = mp.distance_to(pos)
 		var sel: ItemStack = inv.selected_stack()
 		var tg: Dictionary = {"cell": c, "node": m, "pos": mp}
-		if not sel.is_empty() and (sel.id == IDs.I.SCRAP or sel.id == IDs.I.STONE) \
-				and (m.hp < m.max_hp or bool(m.get("raid_stopped"))) and d < E_STATION:
+		if _hand_mends() and (m.hp < m.max_hp or bool(m.get("raid_stopped"))) and d < E_STATION:
 			tg["kind"] = ET_REPAIR
 		elif m is Burner and d < E_MACHINE:
 			tg["kind"] = ET_BURNER
