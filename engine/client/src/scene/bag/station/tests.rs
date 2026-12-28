@@ -5,8 +5,25 @@ use crate::{scene::Trip, Action, Button as Pad};
 use mur_glitch_core::campaign::{scope, Chapter, Station as Place};
 use std::collections::{BTreeSet, VecDeque};
 
-/// Приборы, на которых видно и слышно всё, что они умеют показать и ответить.
+/// Приборы, на которых видно и слышно всё, что они умеют показать и ответить. Обход долгий, поэтому
+/// его помнят все проверки этого файла.
 fn answers(device: Device) -> Vec<Dial> {
+    static KNOWN: std::sync::Mutex<Vec<(Device, Vec<Dial>)>> = std::sync::Mutex::new(Vec::new());
+    let known = KNOWN
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(other, _)| *other == device)
+        .cloned();
+    if let Some((_, dials)) = known {
+        return dials;
+    }
+    let dials = walk_answers(device);
+    KNOWN.lock().unwrap().push((device, dials.clone()));
+    dials
+}
+
+fn walk_answers(device: Device) -> Vec<Dial> {
     let mut hands = BTreeSet::from([format!("{:?}", Hands::default())]);
     let mut words = BTreeSet::new();
     let mut found = vec![Dial::default()];
@@ -277,5 +294,49 @@ fn every_window_fits_in_every_language() {
         {
             assert!(!russian(line), "{code}: {line}");
         }
+    }
+}
+
+/// Окна всех станций кампании на каждом языке: что бы ни ответил прибор, по-русски в нём не остаётся
+/// ни заголовка, ни кнопки, ни строки. Ответы собираем один раз, а переводим на каждом языке.
+#[test]
+fn every_answer_of_every_window_is_translated() {
+    let russian = |line: &str| {
+        line.chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    let mut said = BTreeSet::from([
+        " Можно стрелками на клавиатуре.".to_owned(),
+        " · Можно стрелками на клавиатуре".to_owned(),
+    ]);
+    let mut known: Vec<(Device, Vec<Dial>)> = Vec::new();
+    let mut trip = Trip::new("answers", Hand::Keys);
+    for chapter in Chapter::ALL {
+        trip.app.begin_flight(chapter);
+        let scene = trip.scene();
+        for stop in stops(chapter) {
+            let mission = scene.mission().unwrap();
+            let device = mission.device(stop);
+            said.insert(mission.label(stop).to_owned());
+            said.insert(mission.text(stop));
+            said.extend(mission.buttons(stop).into_iter().map(String::from));
+            if !known.iter().any(|(other, _)| *other == device) {
+                known.push((device, answers(device)));
+            }
+            let (_, dials) = known.iter().find(|(other, _)| *other == device).unwrap();
+            for dial in dials {
+                said.insert(device.readout(&dial.hands));
+                said.insert(dial.note.clone());
+            }
+        }
+    }
+    said.retain(|line| russian(line));
+    for code in ["en", "es", "pt", "id", "tr"] {
+        let lang = crate::tr::Lang::from_code(code);
+        let left: Vec<_> = said
+            .iter()
+            .filter(|line| lang.say(line).is_none())
+            .collect();
+        assert!(left.is_empty(), "{code}: {left:#?}");
     }
 }

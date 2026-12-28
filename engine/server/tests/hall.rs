@@ -403,3 +403,97 @@ fn a_moderator_verdict_reaches_every_world_through_the_turn() {
     assert_ne!(purred, "а давай лучше копать");
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+fn a_report_is_checked_against_what_the_server_heard() {
+    use mur_glitch_core::chat::{Line, Words};
+    use mur_glitch_net::{Reason, Report};
+    use mur_server::Complaint;
+    let ether = Ether::new(Air::default());
+    let mut hall = hall(&ether, fresh(), NOON);
+    let mut mura = Cat::new(&ether, 2, 77, "Мура");
+    let mut pushok = Cat::new(&ether, 3, 78, "Пушок");
+    live(&ether, &mut hall, &mut [&mut mura, &mut pushok], 300, NOON);
+    pushok.step(
+        Input::default(),
+        vec![Command::Say(Words::Text(Line::new("отдай кирку")))],
+    );
+    live(
+        &ether,
+        &mut hall,
+        &mut [&mut mura, &mut pushok],
+        60,
+        NOON + 5,
+    );
+    let report = |on: i64, reason: Reason, words: &str| Report {
+        on,
+        reason,
+        words: words.into(),
+    };
+    let complaints = |news: Vec<News>| {
+        let mut complaints: Vec<Complaint> = news
+            .into_iter()
+            .filter_map(|news| match news {
+                News::Report(complaint) => Some(complaint),
+                _ => None,
+            })
+            .collect();
+        complaints.sort_by_key(|complaint| complaint.from);
+        complaints
+    };
+    mura.visit.report(&report(78, Reason::Rude, "отдай кирку"));
+    // Слов, которых Мура не говорила, в жалобе не будет. На себя и на того, кого тут нет, не жалуются.
+    pushok
+        .visit
+        .report(&report(77, Reason::Other, "Мура сказала гадость"));
+    pushok
+        .visit
+        .report(&report(78, Reason::Other, "отдай кирку"));
+    pushok
+        .visit
+        .report(&report(99, Reason::Scare, "отдай кирку"));
+    let news = live(
+        &ether,
+        &mut hall,
+        &mut [&mut mura, &mut pushok],
+        60,
+        NOON + 10,
+    );
+    assert_eq!(
+        complaints(news),
+        [
+            Complaint {
+                from: 77,
+                from_nick: "Мура".into(),
+                on: 78,
+                on_nick: "Пушок".into(),
+                reason: Reason::Rude,
+                said: Some("отдай кирку".into()),
+            },
+            Complaint {
+                from: 78,
+                from_nick: "Пушок".into(),
+                on: 77,
+                on_nick: "Мура".into(),
+                reason: Reason::Other,
+                said: None,
+            },
+        ]
+    );
+    // На того же второй раз за пять минут: первая уже записана. Пушок вышел, но его слова сервер помнит.
+    mura.visit.report(&report(78, Reason::Scare, "отдай кирку"));
+    pushok.visit.leave();
+    let news = live(&ether, &mut hall, &mut [&mut mura], 120, NOON + 20);
+    assert!(complaints(news).is_empty());
+    mura.visit.report(&report(78, Reason::Scare, "отдай кирку"));
+    let news = live(&ether, &mut hall, &mut [&mut mura], 60, NOON + 400);
+    let complaints = complaints(news);
+    assert_eq!(complaints.len(), 1);
+    assert_eq!(
+        (
+            complaints[0].on_nick.as_str(),
+            complaints[0].said.as_deref()
+        ),
+        ("Пушок", Some("отдай кирку"))
+    );
+}

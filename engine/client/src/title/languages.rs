@@ -164,5 +164,11 @@ fn frames_for_proofreading() {
         trip.press(crate::Action::Use);
         trip.live(0.2);
         save(&trip.app, "granny");
+        // Итоги главы и окно с картой из второй.
+        trip.app
+            .begin_flight(mur_glitch_core::campaign::Chapter::Radio);
+        trip.finish();
+        trip.live(1.5);
+        save(&trip.app, "totals");
     }
 }

@@ -165,6 +165,7 @@ impl Scene {
     pub(super) fn alarm_plate(&self) -> Option<(Area, &'static str, Vec<String>)> {
         let warning = self.alarm().filter(|warning| warning.is_shown())?;
         let (title, words) = (warning.alarm.title(), warning.alarm.words());
+        let (title, words) = (self.lang.text(title), self.lang.text(words));
         let lines = wrap(words, 38);
         let widest = lines.iter().map(|line| text::width(line, 1)).max();
         let wide = widest.unwrap_or(0).max(text::width(title, 2)) + 16;

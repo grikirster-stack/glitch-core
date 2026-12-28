@@ -27,9 +27,14 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Выбрать мир	Choose world	Elegir mundo	Escolher mundo	Pilih dunia	Dünya seç
 Глава {n} - {hour}	Chapter {n} - {hour}	Capítulo {n} - {hour}	Capítulo {n} - {hour}	Bab {n} - {hour}	Bölüm {n} - {hour}
 Глава пройдена!	Chapter complete!	¡Capítulo completado!	Capítulo concluído!	Bab selesai!	Bölüm tamamlandı!
+Глава пройдена! Следующую начинает тот, чей это мир	Chapter complete! The owner of this world starts the next one	¡Capítulo completado! El siguiente lo empieza quien es dueño de este mundo	Capítulo concluído! O próximo começa quem é dono deste mundo	Bab selesai! Bab berikutnya dimulai pemilik dunia ini	Bölüm tamam! Sıradakini bu dünyanın sahibi başlatır
 Дальше	Next	Siguiente	Próximo	Berikutnya	Sonraki
 Дальше — глава {n}	Next: chapter {n}	Sigue: capítulo {n}	Agora: capítulo {n}	Lanjut: bab {n}	Sırada: bölüm {n}
+Дальше: глава {n}	Next: chapter {n}	Sigue: capítulo {n}	Próximo: capítulo {n}	Lanjut: bab {n}	Sıradaki: bölüm {n}
 День {day} - {hour}	Day {day} - {hour}	Día {day} - {hour}	Dia {day} - {hour}	Hari {day} - {hour}	Gün {day} - {hour}
+Держи палец на ядре 3 с	Touch and hold the Core for 3 s	Mantén el dedo sobre el núcleo 3 s	Mantenha o dedo no núcleo por 3 s	Sentuh dan tahan inti selama 3 dtk	Çekirdeğe 3 sn basılı tut
+Держи палец на ядре — новых голосов будет {n}!	Touch and hold the Core — {n} new voices will answer!	Mantén el dedo sobre el núcleo: ¡responderán {n} voces nuevas!	Mantenha o dedo no núcleo: {n} novas vozes vão responder!	Sentuh dan tahan inti — {n} suara baru akan menjawab!	Çekirdeğe basılı tut; {n} yeni ses cevap verecek!
+Держи палец на ядре — отзовётся «{name}»!	Touch and hold the Core — {name} will answer!	Mantén el dedo sobre el núcleo: ¡responderá «{name}»!	Mantenha o dedo no núcleo: «{name}» vai responder!	Sentuh dan tahan inti — {name} akan menjawab!	Çekirdeğe basılı tut; «{name}» cevap verecek!
 Джойстик — идти. У метки нажми на букву E	Joystick — walk. At a marker, tap the letter E	Joystick — andar. Junto a la marca, toca la letra E	Joystick — andar. Perto da marca, toque na letra E	Joystick — jalan. Di dekat tanda, ketuk huruf E	Joystick — yürü. İşaretin yanında E harfine dokun
 Ещё спрашиваю миры	Still asking the worlds	Aún preguntando a los mundos	Ainda perguntando aos mundos	Masih menanyai dunia	Dünyalara hâlâ soruluyor
 Журнал изменился или недоступен	Journal changed or unavailable	El diario cambió o no está disponible	O diário mudou ou não está disponível	Jurnal berubah atau tidak tersedia	Günlük değişti veya açılamıyor
@@ -41,6 +46,7 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Играть: глава {n}	Play: chapter {n}	Jugar: capítulo {n}	Jogar: capítulo {n}	Main: bab {n}	Oyna: bölüm {n}
 Имя не найдено — проверь адрес	Name not found — check the address	Nombre no encontrado: revisa la dirección	Nome não encontrado: confira o endereço	Nama tidak ditemukan — periksa alamat	Ad bulunamadı — adresi kontrol et
 Как зовут котика?	What’s your kitty’s name?	¿Cómo se llama tu gatito?	Como se chama seu gatinho?	Siapa nama kucingmu?	Kedinin adı ne?
+Колесо или стрелки - листать. E или Esc - закрыть	Wheel or arrows - scroll. E or Esc - close	Rueda o flechas - pasar. E o Esc - cerrar	Roda ou setas - rolar. E ou Esc - fechar	Roda atau panah - gulir. E atau Esc - tutup	Tekerlek ya da oklar - kaydır. E veya Esc - kapat
 Крестовина - выбрать. A - нажать. B - закрыть	D-pad - choose. A - press. B - close	Cruceta - elegir. A - pulsar. B - cerrar	Direcional - escolher. A - apertar. B - fechar	D-pad - pilih. A - tekan. B - tutup	Yön tuşları - seç. A - bas. B - kapat
 Крестовина - идти. B - закрыть	D-pad - move. B - close	Cruceta - mover. B - cerrar	Direcional - mover. B - fechar	D-pad - gerak. B - tutup	Yön tuşları - git. B - kapat
 Мастерская — {hour}	Workshop — {hour}	Taller — {hour}	Oficina — {hour}	Bengkel — {hour}	Atölye — {hour}
@@ -53,6 +59,8 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Не удалось прочитать список миров	Could not read the world list	No se pudo leer la lista de mundos	Não foi possível ler a lista de mundos	Daftar dunia tidak dapat dibaca	Dünya listesi okunamadı
 Незнакомый формат списка миров	Unknown world list format	Formato de lista desconocido	Formato da lista desconhecido	Format daftar dunia tidak dikenal	Dünya listesinin biçimi bilinmiyor
 Нет доступных одиночных миров	No solo worlds available	No hay mundos para jugar a solas	Nenhum mundo para jogar só	Tidak ada dunia untuk main sendiri	Tek kişilik dünya yok
+Ночью посмотри в телескоп: в середине круга засиял новый мир.	Look through the telescope at night. A new world is shining in the middle of the circle.	Mira por el telescopio de noche. Un mundo nuevo brilla en el centro del círculo.	Olhe pelo telescópio à noite. Um novo mundo brilha no centro do círculo.	Lihat melalui teleskop pada malam hari. Dunia baru bersinar di tengah lingkaran.	Gece teleskoptan bak. Halkanın ortasında yeni bir dünya parlıyor.
+Ночью посмотри в телескоп: там горят наши огоньки.	Look through the telescope at night. Our lights are shining there.	Mira por el telescopio de noche. Allí brillan nuestras luces.	Olhe pelo telescópio à noite. Nossas luzes brilham lá.	Lihat melalui teleskop pada malam hari. Cahaya kami bersinar di sana.	Gece teleskoptan bak. Işıklarımız orada parlıyor.
 Нужна своя сеть или VPN	Needs your own network or a VPN	Necesita tu red o una VPN	Precisa da sua rede ou de uma VPN	Perlu jaringan sendiri atau VPN	Kendi ağın ya da VPN gerekir
 Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу	Murgrad's First Flight. Guide the mail catcopter to three kitties in Snow	El primer vuelo de Murgrad. Lleva el gatocóptero del correo hasta tres gatitos en Nieve	O primeiro voo de Murgrad. Leve o gatocóptero do correio até três gatinhos em Neve	Penerbangan Pertama Murgrad. Antar kucingkopter pos ke tiga kucing di Salju	Murgrad'ın İlk Seferi. Posta kedikopterini Kar'daki üç kediye götür
 Перевод в работе	Translation in progress	Traducción en curso	Tradução em andamento	Terjemahan belum selesai	Çeviri sürüyor
@@ -60,10 +68,12 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Пока в старой версии игры	Still in the old version	Aún en la versión antigua	Ainda na versão antiga	Masih di versi lama	Şimdilik eski sürümde
 Проверь адрес мира в списке	Check the world address in the list	Revisa la dirección del mundo en la lista	Confira o endereço do mundo na lista	Periksa alamat dunia dalam daftar	Listedeki dünya adresini kontrol et
 Проверь адрес сервера	Check the server address	Revisa la dirección del servidor	Confira o endereço do servidor	Periksa alamat server	Sunucu adresini kontrol et
+Радужное ядро: горят все дуги	Rainbow Core: all arcs are lit	Núcleo arcoíris: todos los arcos están encendidos	Núcleo arco-íris: todos os arcos estão acesos	Inti Pelangi: semua busur menyala	Gökkuşağı Çekirdeği: tüm yaylar yanıyor
 Ранее	Previous	Anterior	Anterior	Sebelumnya	Önceki
 Сбросить	Reset	Restablecer	Redefinir	Atur ulang	Sıfırla
 Своих миров пока нет	No worlds saved yet	Aún no hay mundos guardados	Ainda não há mundos salvos	Belum ada dunia tersimpan	Henüz kayıtlı dünya yok
 Сегодня у всех котиков мир {n}	Every kitty’s world today: {n}	Mundo de hoy para todos: {n}	Mundo de hoje para todos: {n}	Dunia semua kucing hari ini: {n}	Bugün herkesin dünyası: {n}
+Семь голосов! Держи палец на ядре и слушай.	Seven voices! Touch and hold the Core and listen.	¡Siete voces! Mantén el dedo sobre el núcleo y escucha.	Sete vozes! Mantenha o dedo no núcleo e escute.	Tujuh suara! Sentuh dan tahan inti, lalu dengarkan.	Yedi ses! Çekirdeğe basılı tut ve dinle.
 Сервер в своей сети · {land}	Server on your network · {land}	Servidor en tu red · {land}	Servidor na sua rede · {land}	Server di jaringanmu · {land}	Ağındaki sunucu · {land}
 Сервер в твоей сети появится здесь сам	A server on your network will appear here by itself	Un servidor de tu red aparecerá aquí solo	Um servidor da sua rede aparece aqui sozinho	Server di jaringanmu akan muncul di sini sendiri	Ağındaki sunucu burada kendiliğinden görünür
 Сети нет	No network	Sin red	Sem rede	Tidak ada jaringan	Ağ yok
@@ -74,6 +84,8 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Точно?	Are you sure?	¿Seguro?	Tem certeza?	Yakin?	Emin misin?
 У каждого мира должно быть своё имя id	Each world needs its own ID	Cada mundo necesita su propio ID	Cada mundo precisa de seu próprio ID	Setiap dunia harus memiliki ID sendiri	Her dünyanın ayrı bir kimliği olmalı
 У мира нет названия	A world has no title	Falta el nombre de un mundo	Falta o nome de um mundo	Ada dunia tanpa nama	Bir dünyanın adı yok
+У тебя складной мост: поставь опоры и балки.	You have the folding bridge: set up the posts and planks.	Tienes el puente plegable: coloca los soportes y las vigas.	Você tem a ponte dobrável: coloque os suportes e as vigas.	Kamu membawa jembatan lipat: pasang tiang dan baloknya.	Katlanır köprü sende: direkleri ve kirişleri yerleştir.
+У тебя фонари: впереди тёмный ход, освети его повороты.	You have the lamps: a dark passage is ahead, light up its turns.	Tienes los faroles: delante hay un pasadizo oscuro, ilumina sus curvas.	Você tem as lanternas: há uma passagem escura à frente, ilumine as curvas.	Kamu membawa lampu: di depan ada lorong gelap, terangi tikungannya.	Fenerler sende: önde karanlık bir geçit var, dönemeçlerini aydınlat.
 Уже начат: продолжишь с дня {day}	Continue from day {day}	Sigue desde el día {day}	Continue do dia {day}	Lanjut dari hari {day}	{day}. günden devam et
 Чему учит: {skill}	You’ll learn: {skill}	Aprenderás: {skill}	Você vai aprender: {skill}	Yang dipelajari: {skill}	Öğreneceklerin: {skill}
 Шаг {n} из {all}	Step {n} of {all}	Paso {n} de {all}	Passo {n} de {all}	Langkah {n} dari {all}	Adım {n}/{all}
@@ -83,13 +95,6 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 начата	started	en curso	em curso	dimulai	başladı
 ночь	night	noche	noite	malam	gece
 сумерки	dusk	atardecer	crepúsculo	senja	alacakaranlık
-Держи палец на ядре — отзовётся «{name}»!	Touch and hold the Core — {name} will answer!	Mantén el dedo sobre el núcleo: ¡responderá «{name}»!	Mantenha o dedo no núcleo: «{name}» vai responder!	Sentuh dan tahan inti — {name} akan menjawab!	Çekirdeğe basılı tut; «{name}» cevap verecek!
-Держи палец на ядре — новых голосов будет {n}!	Touch and hold the Core — {n} new voices will answer!	Mantén el dedo sobre el núcleo: ¡responderán {n} voces nuevas!	Mantenha o dedo no núcleo: {n} novas vozes vão responder!	Sentuh dan tahan inti — {n} suara baru akan menjawab!	Çekirdeğe basılı tut; {n} yeni ses cevap verecek!
-Семь голосов! Держи палец на ядре и слушай.	Seven voices! Touch and hold the Core and listen.	¡Siete voces! Mantén el dedo sobre el núcleo y escucha.	Sete vozes! Mantenha o dedo no núcleo e escute.	Tujuh suara! Sentuh dan tahan inti, lalu dengarkan.	Yedi ses! Çekirdeğe basılı tut ve dinle.
-Держи палец на ядре 3 с	Touch and hold the Core for 3 s	Mantén el dedo sobre el núcleo 3 s	Mantenha o dedo no núcleo por 3 s	Sentuh dan tahan inti selama 3 dtk	Çekirdeğe 3 sn basılı tut
-Радужное ядро: горят все дуги	Rainbow Core: all arcs are lit	Núcleo arcoíris: todos los arcos están encendidos	Núcleo arco-íris: todos os arcos estão acesos	Inti Pelangi: semua busur menyala	Gökkuşağı Çekirdeği: tüm yaylar yanıyor
-Ночью посмотри в телескоп: там горят наши огоньки.	Look through the telescope at night. Our lights are shining there.	Mira por el telescopio de noche. Allí brillan nuestras luces.	Olhe pelo telescópio à noite. Nossas luzes brilham lá.	Lihat melalui teleskop pada malam hari. Cahaya kami bersinar di sana.	Gece teleskoptan bak. Işıklarımız orada parlıyor.
-Ночью посмотри в телескоп: в середине круга засиял новый мир.	Look through the telescope at night. A new world is shining in the middle of the circle.	Mira por el telescopio de noche. Un mundo nuevo brilla en el centro del círculo.	Olhe pelo telescópio à noite. Um novo mundo brilha no centro do círculo.	Lihat melalui teleskop pada malam hari. Dunia baru bersinar di tengah lingkaran.	Gece teleskoptan bak. Halkanın ortasında yeni bir dünya parlıyor.
 Коснись огонька	Tap a light	Toca una luz	Toque em uma luz	Sentuh salah satu cahaya	Bir ışığa dokun
 Выбери огонёк крестовиной и нажми A.	Choose a light with the D-pad and press A.	Elige una luz con la cruceta y pulsa A.	Escolha uma luz com o direcional e aperte A.	Pilih cahaya dengan tombol arah dan tekan A.	Yön tuşlarıyla bir ışık seç ve A’ya bas.
 Выбери голос мышью или клавишей 1–7.	Choose a voice with the mouse or keys 1–7.	Elige una voz con el ratón o las teclas 1–7.	Escolha uma voz com o mouse ou as teclas 1–7.	Pilih suara dengan mouse atau tombol 1–7.	Fareyle veya 1–7 tuşlarıyla bir ses seç.

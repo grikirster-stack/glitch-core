@@ -322,3 +322,42 @@ fn a_gamepad_names_its_buttons_in_english_and_leaves_words_alone() {
     let press = "Granny Purr is standing nearby. Walk up to her and press X.";
     assert_eq!(hint, press);
 }
+
+/// Итоги главы и путевой журнал на каждом языке: в кадре нет русских надписей.
+#[test]
+fn the_logbook_and_the_totals_speak_the_language_of_the_player() {
+    let russian = |line: &str| {
+        line.chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    let shown = |trip: &mut Trip| {
+        let (wide, tall) = trip.app.frame.size;
+        let mut pixels = vec![0; (wide * tall) as usize];
+        let drawn = crate::text::shown(|| trip.app.render(&mut pixels));
+        drawn
+            .into_iter()
+            .filter(|line| russian(line))
+            .collect::<Vec<_>>()
+    };
+    for code in ["en", "es", "pt", "id", "tr"] {
+        for chapter in Chapter::ALL {
+            let mut trip = Trip::new(&format!("totals-{code}-{chapter:?}"), Device::Keys);
+            trip.app.profile.language = code.into();
+            trip.app.begin_flight(chapter);
+            trip.live(0.1);
+            trip.scene().open_logbook();
+            let left = shown(&mut trip);
+            assert!(left.is_empty(), "{code} {chapter:?}, журнал: {left:?}");
+            trip.scene().logbook = None;
+            if chapter == Chapter::Launch {
+                // Четвёртая глава кончается взлётом: итоги показывают уже в «Снегу».
+                continue;
+            }
+            trip.finish();
+            trip.live(0.5);
+            assert!(trip.scene().story.finale.is_some(), "{code} {chapter:?}");
+            let left = shown(&mut trip);
+            assert!(left.is_empty(), "{code} {chapter:?}, итоги: {left:?}");
+        }
+    }
+}

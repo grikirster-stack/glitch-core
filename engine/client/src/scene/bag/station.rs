@@ -242,14 +242,8 @@ impl Scene {
         let device = mission.device(stop);
         let lang = self.lang;
         let readout = device.readout(&dial.hands);
-        // Запись сигнала прибор собирает из точек и тире, а пустую называет словом.
-        let mut readout = match readout.strip_prefix("Твоя запись:   ") {
-            Some(tape) => {
-                let head = lang.text("Твоя запись:   %s");
-                head.replacen("%s", lang.text(tape), 1)
-            }
-            None => lang.text(&readout).to_owned(),
-        };
+        // Показания прибор собирает по шаблону: «Питание: горит · Луч «туда»: ?».
+        let mut readout = self.translated(&readout).unwrap_or(readout);
         if self.device == Hand::Keys && (is_map(device) || is_tunnel(device)) {
             readout += lang.text(if readout.ends_with('.') {
                 " Можно стрелками на клавиатуре."
@@ -257,7 +251,9 @@ impl Scene {
                 " · Можно стрелками на клавиатуре"
             });
         }
-        let note = lang.text(&dial.note).to_owned();
+        let note = self
+            .translated(&dial.note)
+            .unwrap_or_else(|| dial.note.clone());
         let text = mission.text(stop);
         let text = match self.translated(&text) {
             Some(shown) => self.labels().line_in(lang, &text, &shown),
