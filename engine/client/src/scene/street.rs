@@ -225,6 +225,7 @@ mod tests {
         canvas::Draw,
         cat::Look,
         skills::Skills,
+        street::Fountain,
         terrain::Biome,
         world::{station, GameWorld, Player},
     };
@@ -409,6 +410,59 @@ mod tests {
         summit(&mut scene.world, Tile::AIR);
         scene.world.step_volcano(1., true);
         check(&scene, false);
+    }
+
+    #[test]
+    fn a_fountain_quenches_thirst_and_grants_wishes() {
+        use crate::{
+            screen::{Device, STAGE},
+            Action,
+        };
+        use mur_glitch_core::{catalog::Item, inventory::Stack};
+
+        let mut scene = scene(Biome::Meadow, |land| {
+            let fountain = land.village.as_ref().unwrap().fountain();
+            (fountain.x + 1, fountain.y - 1)
+        });
+        let plate = |scene: &Scene| {
+            let words = scene.plate_words().map(|(lines, _)| lines.join("; "));
+            words.unwrap_or_default()
+        };
+        let hold = |scene: &mut Scene, flowers| {
+            scene.world.bag.selected = 1;
+            scene.world.bag.slots[1] = Stack::new(Item::FLOWER, flowers);
+        };
+        let said = |scene: &Scene, words: &str| {
+            let mut notes = scene.notes.notes().iter();
+            notes.any(|note| note.original().contains(words))
+        };
+        // Нажать E. Ответ — появились ли над чашей брызги или радуга.
+        let press = |scene: &mut Scene| {
+            let calm = Fountain::new().bounds();
+            scene.sights.street.fountain = Fountain::new();
+            for held in [false, true] {
+                scene.step(|a| held && a == Action::Use, Press::default());
+            }
+            scene.sights.street.fountain.bounds() != calm
+        };
+
+        scene.step(|_| false, Press::default());
+        let hint = "E - попить из фонтана · с цветком в руке — желание";
+        assert_eq!(plate(&scene), hint);
+        assert!(press(&mut scene) && said(&scene, "Котик попил из фонтана"));
+        assert!(press(&mut scene) && said(&scene, "Котик сунул лапку в воду"));
+
+        hold(&mut scene, 2);
+        let hint = "E - бросить цветок в фонтан и загадать желание";
+        assert_eq!(plate(&scene), hint);
+        assert!(press(&mut scene) && said(&scene, "Крылатая кошка"));
+        assert_eq!(scene.sights.street.fountain.flowers, 1);
+        assert!(press(&mut scene) && said(&scene, "Сегодня желание уже загадано"));
+
+        scene.fit(STAGE, Device::Touch);
+        assert_eq!(plate(&scene), "E - бросить цветок: желание");
+        hold(&mut scene, 0);
+        assert_eq!(plate(&scene), "E - попить · с цветком — желание");
     }
 
     #[test]

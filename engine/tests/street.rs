@@ -7,6 +7,7 @@ use mur_glitch_core::{
     math::Vec2,
     street::{self, CabinLook, Fountain, Skeleton, Street, Thing, Wreck},
     terrain::Biome,
+    world::{FountainReply, Present},
     worldgen::{Cell, World},
 };
 
@@ -92,6 +93,38 @@ fn nothing_pops_up_at_the_edge_of_the_frame() {
                 );
             }
         }
+    }
+}
+
+/// Кадр ищет фонтан по его рамке: вылети брызги за неё, у края они пропадали бы.
+#[test]
+fn splashes_and_the_rainbow_stay_in_the_fountains_frame() {
+    let mut fountain = Fountain::new();
+    fountain.flowers = 6;
+    let calm = fountain.bounds();
+    for wish in [
+        FountainReply::Drank,
+        FountainReply::Splashed,
+        FountainReply::Granted(Present::Fish(2)),
+        FountainReply::Granted(Present::Fish(5)),
+    ] {
+        fountain.play(wish, 12.3);
+        assert_ne!(fountain.bounds(), calm);
+        for step in 0..7 * 60 {
+            let time = 12.3 + f64::from(step) / 60.;
+            let mut canvas = Canvas::default();
+            fountain.draw(&mut canvas, time);
+            fountain.draw_lit(&mut canvas, time, true);
+            let frame = fountain.bounds();
+            for draw in &canvas.list {
+                let Rect { x, y, w, h } = draw.bounds();
+                let inside = x >= frame.x && y >= frame.y;
+                let inside = inside && x + w <= frame.x + frame.w && y + h <= frame.y + frame.h;
+                assert!(inside, "{wish:?}, шаг {step}: {draw:?} не в {frame:?}");
+            }
+            fountain.step(1. / 60.);
+        }
+        assert_eq!(fountain.bounds(), calm);
     }
 }
 

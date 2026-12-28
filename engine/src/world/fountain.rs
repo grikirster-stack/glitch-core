@@ -1,8 +1,11 @@
 //! Фонтан желаний Мурграда: раз в день котик пьёт из чаши, а за цветок крылатая кошка исполняет
-//! желание (`_fountain_interact` и `_village_cheer` из scripts/entities/player.gd, `wish_gift` из
+//! желание (`_fountain_interact` из scripts/entities/player.gd, `wish_gift` из
 //! scripts/entities/village_fountain.gd). Рисунок — [`Fountain`](crate::street::Fountain).
+//!
+//! В игре на Godot желанию радуется житель ближе 220 точек от чаши, но до ближайшего всегда дальше,
+//! и слов этих никто не слышал. Здесь радуется первый, к кому котик после желания подошёл.
 
-use super::{quests::local, GameWorld, Omen, Reply};
+use super::{folk::Villager, quests::local, GameWorld, Omen, Reply};
 use crate::{
     catalog::{
         balance::{FOUNTAIN_DRINK_FATIGUE, FOUNTAIN_DRINK_HEAL},
@@ -25,8 +28,8 @@ const MOST_FLOWERS: u8 = 6;
 /// Докуда достаёт E, пиксели до середины чаши, и на сколько она выше земли.
 const REACH: f64 = 34.0;
 const POOL: f64 = 8.0;
-/// Желанию радуется житель, который стоит к чаше ближе этого.
-const CHEER: f64 = 220.0;
+/// Ближе этого житель видит котика и радуется его желанию.
+const CHEER: f64 = 120.0;
 /// С этого числа рыбок над кошкой встаёт большая радуга.
 const RAINBOW: i32 = 5;
 /// Подарки крылатой кошки и как часто она их выбирает.
@@ -40,7 +43,7 @@ const PRESENTS: [(Present, i32); 8] = [
     (Present::Fish(2), 12),
     (Present::Fish(RAINBOW), 6),
 ];
-/// Что говорит житель, когда загадали желание.
+/// Что говорит житель котику, который загадал желание.
 const CHEERS: [&str; 3] = [
     "Мур! Желание обязательно сбудется!",
     "Ой, радуга! Крылатая кошка тебя любит!",
@@ -97,6 +100,8 @@ impl Present {
 pub(super) struct Days {
     pub drank: i64,
     pub wished: i64,
+    /// Желание загадано, а жители о нём ещё не знают. В файл это не пишется.
+    pub is_news: bool,
 }
 
 impl Default for Days {
@@ -104,6 +109,7 @@ impl Default for Days {
         Self {
             drank: -1,
             wished: -1,
+            is_news: false,
         }
     }
 }
@@ -114,6 +120,7 @@ impl Days {
         Self {
             drank: saved.int("fountain_drink", -1),
             wished: saved.int("fountain_wish", -1),
+            is_news: false,
         }
     }
 
@@ -187,23 +194,16 @@ impl GameWorld {
                 self.hand_over(Stack::new(item, count));
             }
         }
-        self.cheer_wish();
+        self.fountain_days.is_news = true;
         FountainReply::Granted(present)
     }
 
-    /// Желанию радуется ближайший к фонтану житель.
-    fn cheer_wish(&mut self) {
-        let Some(pool) = self.fountain() else {
-            return;
-        };
-        let around = self.villagers.iter().enumerate();
-        let around = around.filter(|(_, villager)| !villager.receives() && !villager.is_gone);
-        let around = around.map(|(i, villager)| (villager.body.at.distance_to(pool), i));
-        let near = around.filter(|&(away, _)| away < CHEER);
-        let Some((_, i)) = near.min_by(|(a, _), (b, _)| a.total_cmp(b)) else {
-            return;
-        };
-        let words = CHEERS[self.rng.pick(CHEERS.len())];
-        self.villagers[i].say(words.to_owned());
+    /// Желанию радуется первый житель, к которому котик подошёл.
+    pub(super) fn cheer_wish(&mut self, villager: &mut Villager) {
+        let is_near = villager.body.at.distance_to(self.hero.position) < CHEER;
+        if self.fountain_days.is_news && is_near && villager.is_silent() {
+            self.fountain_days.is_news = false;
+            villager.say(CHEERS[self.rng.pick(CHEERS.len())].to_owned());
+        }
     }
 }
