@@ -17,6 +17,7 @@ mod canvas;
 mod chronicle;
 mod city_hall;
 mod clock;
+mod clockwork;
 mod command;
 mod cow;
 mod dawn;
@@ -99,6 +100,7 @@ pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
+pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
 pub use farm::{
@@ -192,6 +194,7 @@ use crate::{
         Catalog, Item, Known, Place as Use, Throw, Tile,
     },
     cells::{Cells, WATER_FULL},
+    clockwork::{cards, tasks::Solved},
     drops::{Drop, Drops, Taker, ANYONE},
     godot::Variant,
     hero::{Hero, Keys, Traits, MAX_AIR},
@@ -400,6 +403,10 @@ pub struct GameWorld {
     talk: talk::Talk,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
+    /// Перфокарты этого мира: их показали игроки.
+    pub cards: Vec<cards::Card>,
+    /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
+    pub solved: Solved,
     /// Поручения города.
     city: CityHall,
     pub chronicle: Chronicle,
@@ -722,6 +729,7 @@ impl GameWorld {
         world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
+        world.cards = cards::read_shared(game.list("world_cards"));
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
@@ -914,6 +922,8 @@ impl GameWorld {
             talk: Default::default(),
             blooms: 0,
             rainbow: Rainbow::default(),
+            cards: Vec::new(),
+            solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),
             fireworks: Vec::new(),
@@ -1006,6 +1016,7 @@ impl GameWorld {
             world.purse.earned = 0;
             world.bests.clear();
             world.potions.clear();
+            world.solved = Solved::default();
             (world.denied, world.taken, world.tended) = (None, None, None);
             (world.reply, world.plight, world.lift) = (None, None, None);
             world.handled = None;
@@ -1402,6 +1413,7 @@ impl GameWorld {
             for tick in ticks {
                 self.print_screens(tick);
             }
+            self.start_consoles();
         }
     }
 

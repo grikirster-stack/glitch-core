@@ -21,6 +21,7 @@ use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
 use meter::Meter;
 use mur_glitch_core::cat::Look;
+use mur_glitch_core::clockwork::{cards::Card, tasks::Task};
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::Variant;
@@ -606,6 +607,28 @@ impl App {
         }
     }
 
+    /// Перфокарты и решённые задачки заводного котика — тоже сразу и туда же.
+    fn keep_cards(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let mut is_kept = true;
+        if scene.cards != self.profile.cards {
+            self.profile.cards.clone_from(&scene.cards);
+            let cards = scene.cards.iter().map(Card::save).collect();
+            let written = worlds::set(&self.worlds, "clockwork", "cards", cards);
+            is_kept &= written.is_ok();
+        }
+        for task in Task::ALL {
+            if scene.solved.has(task) && !self.profile.solved.has(task) {
+                self.profile.solved.insert(task);
+                let written = worlds::set(&self.worlds, "cat_tasks", task.key(), true.into());
+                is_kept &= written.is_ok();
+            }
+        }
+        if !is_kept {
+            scene.say("Карты и задачки не записались");
+        }
+    }
+
     fn pressed(&self, action: Action) -> bool {
         let touched = |touch: &Touch| *touch == Touch::Button(action);
         self.keys[action as usize]
@@ -939,6 +962,7 @@ impl App {
                 (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
                 self.profile.maps = before.maps;
                 (self.profile.book, self.profile.album) = (before.book, before.album);
+                (self.profile.cards, self.profile.solved) = (before.cards, before.solved);
                 // Рыбок за навык возьмём, только когда он уже записан.
                 self.keep_purse();
                 self.voice.set_level(self.profile.sound);
@@ -1856,6 +1880,7 @@ impl App {
             }
             self.keep_purse();
             self.keep_albums();
+            self.keep_cards();
             if dawned || autosave {
                 let saved = self.store().is_ok();
                 if saved && autosave {

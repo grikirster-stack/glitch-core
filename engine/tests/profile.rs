@@ -1,6 +1,11 @@
 //! Профиль, который записала сама игра на Godot (полный пример из tools/save_reference.gd).
 use mur_glitch_core::{
     chat::Mode,
+    clockwork::{
+        cards::{self, Card},
+        tasks::{Solved, Task},
+        Cmd, Tape,
+    },
     godot::{ConfigFile, Variant},
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
@@ -51,6 +56,8 @@ fn profile_written_by_godot_opens_completely() {
         colors_seen: 0b1011010,
         book: Lands(0b100010),
         album: Lands(0b1000001),
+        cards: Vec::new(),
+        solved: Solved::default(),
     };
     assert_eq!(Profile::read(&config), expected);
 
@@ -62,6 +69,41 @@ fn profile_written_by_godot_opens_completely() {
         schemes[0].get("name").and_then(Variant::as_str),
         Some("Двор")
     );
+}
+
+/// Карты заводного котика, как их пишет игра: у одной лента, которую он не поймёт.
+#[test]
+fn cards_and_solved_tasks_come_from_the_profile() {
+    let file = r#"[clockwork]
+
+cards=[{
+"by": "Мурка",
+"name": "",
+"tape": [72, 1, 12]
+}, {
+"by": "Чужой",
+"name": "",
+"tape": [12]
+}]
+
+[cat_tasks]
+
+first=true
+if_else=true
+goal=false
+unknown=true
+"#;
+    let profile = Profile::read(&ConfigFile::parse(file.as_bytes()).unwrap());
+    let tape = Tape::new([Cmd::Repeat(4), Cmd::Step, Cmd::End]);
+    assert_eq!(profile.cards, [Card::new(&tape, "Мурка").unwrap()]);
+    assert_eq!(profile.solved.count(), 2);
+    assert!(profile.solved.has(Task::First) && profile.solved.has(Task::Fork));
+
+    // Своих карт не больше двенадцати, и из файла с лишними берут первые.
+    let many = (1..=20).map(|_| profile.cards[0].save()).collect();
+    let mut config = ConfigFile::default();
+    config.set("clockwork", "cards", many);
+    assert_eq!(Profile::read(&config).cards.len(), cards::MINE);
 }
 
 #[test]

@@ -68,7 +68,7 @@ pub struct Orders {
 }
 
 /// Держат ли такое в ящике: вещь настоящая, не снятая и не прокатная.
-fn can_order(item: Item) -> bool {
+pub(in crate::world) fn can_order(item: Item) -> bool {
     item != Item::NONE && !item.is_legacy() && !item.is_rented()
 }
 
@@ -238,7 +238,7 @@ impl Building {
     }
 
     /// Взять столько штук, сколько есть.
-    pub(super) fn take_out(&mut self, parcel: Stack) -> Stack {
+    pub(in crate::world) fn take_out(&mut self, parcel: Stack) -> Stack {
         let mut left = parcel.count;
         let slots = self.chest.iter_mut().flat_map(|chest| &mut chest.slots);
         for slot in slots.filter(|slot| slot.item == parcel.item) {

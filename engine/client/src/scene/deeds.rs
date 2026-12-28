@@ -31,6 +31,9 @@ impl Scene {
             (command, Outcome::Store(answer)) => self.tell_store(command, answer),
             (Command::ChooseSample { .. }, Outcome::Words(said)) => self.tell_sample(said),
             (Command::Neuron { cell, .. }, Outcome::Words(said)) => self.tell_neuron(cell, said),
+            (Command::Console { cell, op }, Outcome::Words(said)) => {
+                self.tell_clockwork(cell, op, said);
+            }
             (Command::Screen { .. }, Outcome::Is(true)) => self.touched = true,
             (Command::Request { .. }, Outcome::Words(said)) => self.tell_row(said, "Червь носит"),
             (_, Outcome::Words(said)) => self.tell_row(said, "Заказ"),

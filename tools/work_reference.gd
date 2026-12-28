@@ -774,6 +774,8 @@ func _decide() -> void:
 ## бы окно.
 func _is_visit() -> bool:
 	_hero.building_cell = _hero._aim_cell(_aim)
+	if _panel.wants(_world.machines.get(_hero.building_cell), _hero):
+		return false   # чуть дальше, чем достаёт E: за этот кадр котик может и дотянуться
 	var target: Dictionary = _hero.interact_target()
 	var kind: String = target.get("kind", "")
 	return kind in ["pail", "gondola"] or kind == "logic" and target["node"].kind == "Pylon" \

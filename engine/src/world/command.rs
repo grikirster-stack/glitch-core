@@ -3,7 +3,9 @@
 //!
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
-use super::{Answer, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready};
+use super::{
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready,
+};
 use crate::{
     catalog::Item,
     chat::Words,
@@ -91,6 +93,11 @@ pub enum Command {
     Request {
         cell: Cell,
         op: RequestOp,
+    },
+    /// Лента и котик в окне пульта.
+    Console {
+        cell: Cell,
+        op: ConsoleOp,
     },
 }
 
@@ -183,6 +190,9 @@ impl GameWorld {
             Command::Screen { cell, op } => Outcome::Is(self.edit_screen(cell, op)),
             Command::Request { cell, op } => {
                 Outcome::Words(self.edit_request(cell, op).unwrap_or_default())
+            }
+            Command::Console { cell, op } => {
+                Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
             }
         }
     }

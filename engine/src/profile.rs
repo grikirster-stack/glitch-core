@@ -1,12 +1,16 @@
 //! Профиль игрока из версии на Godot: `profile.cfg`, правила `scripts/core/profile.gd`.
 //! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (наряды
-//! ателье, схемы, перфокарты), доступны через [`ConfigFile::get`].
+//! ателье, схемы), доступны через [`ConfigFile::get`].
 
 #[cfg(doc)]
 use crate::world::Purse;
 use crate::{
     catalog::balance::{RENTALS_CHOICES, RENTALS_MAX},
     chat::Mode,
+    clockwork::{
+        cards::{Card, MINE},
+        tasks::{Solved, Task},
+    },
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
     keymap::Keymap,
@@ -86,6 +90,9 @@ pub struct Profile {
     pub book: Lands,
     /// Птичий альбом: края, чьей птицей котик уже был.
     pub album: Lands,
+    /// Свои перфокарты заводного котика и решённые задачки: они одни на все миры.
+    pub cards: Vec<Card>,
+    pub solved: Solved,
 }
 
 impl Profile {
@@ -120,6 +127,14 @@ impl Profile {
         let cats = config.get("profile", "cats").and_then(Variant::as_int);
         let mut recent_ips = strings(config.get("net", "recent_ips"));
         recent_ips.truncate(RECENT_IPS_MAX);
+        let mut solved = Solved::default();
+        for task in Task::ALL {
+            if config.get("cat_tasks", task.key()).is_some_and(is_true) {
+                solved.insert(task);
+            }
+        }
+        let cards = config.get("clockwork", "cards").and_then(Variant::as_array);
+        let cards = cards.unwrap_or(&[]).iter().filter_map(Card::read);
         let stars = config
             .get("campaign", "stars")
             .and_then(Variant::as_dictionary);
@@ -219,6 +234,8 @@ impl Profile {
             colors_seen: int("play", "colors_seen").unwrap_or(0),
             book: lands("brews"),
             album: lands("birds"),
+            cards: cards.take(MINE).collect(),
+            solved,
         }
     }
 }

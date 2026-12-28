@@ -24,7 +24,7 @@ const PICK_EVERY: f64 = 0.5;
 pub struct Feeder {
     /// Лакомства по порядку: первым червь съест то, что положили раньше.
     pub stock: Vec<Item>,
-    /// Из какого сундука её в последний раз кормил раздатчик и в какой день.
+    /// Из какого сундука её в последний раз кормил раздатчик или заводной котик и в какой день.
     supplier: Option<(Cell, i64)>,
     look: f64,
 }
@@ -82,6 +82,11 @@ impl Feeder {
         taken
     }
 
+    /// Лакомства принесли сами, без хозяина: вот из какого сундука и в какой день.
+    pub(in crate::world) fn feed_from(&mut self, chest: Cell, day: i64) {
+        self.supplier = Some((chest, day));
+    }
+
     /// Кормушка в числах, по ним её сверяют с игрой.
     pub fn numbers(&self) -> [f64; 5] {
         let add = |all, treat: &Item| (all * 31 + i32::from(treat.0)) % 1_000_003;
@@ -135,7 +140,7 @@ impl GameWorld {
                     return;
                 }
                 if let Some(chest) = chest {
-                    feeder.supplier = Some((chest, day));
+                    feeder.feed_from(chest, day);
                 }
                 self.drops.take_from(n, taken);
                 self.hear_at(cell, Sound::Pickup, -12.0, 1.3);

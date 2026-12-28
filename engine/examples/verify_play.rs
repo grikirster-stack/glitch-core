@@ -1,12 +1,17 @@
 //! Повтор игры из tools/play_reference.gd: тот же ввод в том же мире, кадр за кадром.
 #[path = "common/board.rs"]
 mod board;
+#[path = "common/mod.rs"]
+mod common;
+#[path = "common/desks.rs"]
+mod desks;
 #[path = "common/world.rs"]
 mod look;
 #[path = "common/sounds.rs"]
 mod sounds;
 
 use board::{compare_board, count_rows, listen, salutes};
+use desks::Desks;
 use look::{
     beckon, bits, compare, compare_freight, compare_pets, compare_plates, compare_save,
     compare_talk, floats, graves, happen, hero, meet, meet_homes, meet_ninjas, meet_wilds,
@@ -68,6 +73,7 @@ pub fn check(system: &str) {
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     let mut brews = BTreeMap::new();
     let (mut goals, mut moods) = (BTreeMap::new(), BTreeMap::new());
+    let mut desks = Desks::default();
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -80,6 +86,7 @@ pub fn check(system: &str) {
         let before = failures;
         let (mut moved, mut hauled) = (BTreeMap::new(), 0);
         let (mut cast, mut queue) = (BTreeSet::new(), BTreeSet::new());
+        desks.enter();
         for (second, expected) in room.list("seconds").iter().enumerate() {
             // Дальше живёт мир из снимка, и разницы никто не заметит. Кого звало хозяйство, помнит экран.
             if second % 5 == 2 && expected.get("bells").is_none() {
@@ -103,6 +110,8 @@ pub fn check(system: &str) {
             if let Some(way) = expected.get("mix_pick").and_then(Variant::as_int) {
                 world.rig_mix(Some(way as usize));
             }
+            // Что прозвучало в ответ окну пульта, игра слышит в следующем кадре.
+            let mut early = Vec::new();
             for act in expected.list("acts") {
                 match act.as_array() {
                     Some([Variant::String(name), about @ ..]) if name == "douse" => {
@@ -110,6 +119,11 @@ pub fn check(system: &str) {
                     }
                     Some([Variant::String(name), about @ ..]) if name == "fade" => {
                         fade(&mut world, about);
+                    }
+                    Some([Variant::String(name), ..]) if name == "console" => {
+                        let heard = world.ear.cues.len();
+                        happen(&mut world, act);
+                        early.extend(world.ear.cues.drain(heard..));
                     }
                     _ => happen(&mut world, act),
                 }
@@ -148,6 +162,7 @@ pub fn check(system: &str) {
                 let start = Instant::now();
                 world.play(input);
                 let time = start.elapsed();
+                world.ear.cues.append(&mut early);
                 spent += time;
                 slowest = slowest.max(time);
                 frames += 1;
@@ -234,6 +249,7 @@ pub fn check(system: &str) {
                     same &= agree(&when, "мячики", balls, rust)
                         & meet_players(&when, &world, expected, frame, &mut goals);
                 }
+                same &= desks.meet(&when, &world, expected, frame);
                 if let Some(mood) = expected.list("moods").get(frame) {
                     let words = &expected.list("purrs")[frame];
                     same &= meet_giant(&when, &world, mood, words, &mut moods);
@@ -341,6 +357,9 @@ pub fn check(system: &str) {
                 }
                 fired += shots.len();
                 failures += compare(&when, expected, state(&world));
+                if failures == before {
+                    desks.draw(&when, &world, expected);
+                }
             }
             if failures > before {
                 if watched {
@@ -416,6 +435,7 @@ pub fn check(system: &str) {
     if !moods.is_empty() {
         println!("Что было с Большим Муром: {moods:?}");
     }
+    desks.report();
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),

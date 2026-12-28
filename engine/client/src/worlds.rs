@@ -99,7 +99,7 @@ pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::R
         )
     };
     let mut settings = ConfigFile::parse(&settings(own)?).map_err(|_| invalid())?;
-    settings.set(section, key, value);
+    settings.set(section, key, value.sorted());
     // У новой версии игры могут быть поля, которые эта ещё не умеет писать.
     // Перед заменой сверяем все значения, порядок разделов роли не играет.
     let text = settings.text();

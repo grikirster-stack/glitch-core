@@ -23,8 +23,8 @@ use mur_glitch_core::{
     },
     paws::Refusal,
     world::{
-        rental_limit_words, Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Plight, Reply,
-        Taken, Target, Tended, Work, Worm,
+        rental_limit_words, Barren, Clock, Console, Deed, Denial, FarmEvent, GameWorld, Plight,
+        Reply, Taken, Target, Tended, Work, Worm,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -198,6 +198,9 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             Some("поспать")
         }
         Deed::Open if world.neuron(target.cell).is_some() => Some("веса"),
+        Deed::Open if console(world, target.cell).is_some() => {
+            Some(console(world, target.cell)?.plate().1)
+        }
         Deed::Open if world.display(target.cell).is_some() => Some("написать"),
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
@@ -263,6 +266,7 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
             };
             return Some(format!("Нейрон {state}"));
         }
+        Machine::Clockwork => return Some(world.console(i)?.plate().0),
         Machine::Scoreboard => return Some(ski::status(world)),
         Machine::RainbowCore => return Some(rainbow::status(world)),
         Machine::Storage => {
@@ -394,6 +398,12 @@ fn opens(world: &GameWorld, cell: Cell) -> bool {
         || board_at(world, cell)
         || world.neuron(cell).is_some()
         || world.display(cell).is_some()
+        || console(world, cell).is_some()
+}
+
+/// Пульт заводного котика в этой клетке.
+pub(super) fn console(world: &GameWorld, cell: Cell) -> Option<&Console> {
+    world.console(world.building_at(cell)?)
 }
 
 /// Стоит ли в клетке постройка с ячейками.
