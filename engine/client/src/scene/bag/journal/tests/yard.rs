@@ -156,7 +156,7 @@ fn a_finger_that_scrolls_the_board_buys_nothing_and_a_tap_does() {
     let mut scene = farmer(Device::Touch);
     scene.choose(Action::Journal);
     scene.open_shelf(Shelf::Farm);
-    let deal = find(&scene, |row| row.deal.is_some());
+    let deal = find(&scene, |row| matches!(row.deal, Some(Deal::Lesson { .. })));
     let fish = |scene: &Scene| {
         let mut pails = scene.world.buildings.iter();
         let fish = pails.find_map(|building| match &building.work {
