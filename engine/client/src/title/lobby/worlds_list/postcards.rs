@@ -5,12 +5,16 @@ use crate::{
 };
 use mur_glitch_core::{dna::PALETTE, terrain::Biome};
 
+/// Размер открытки в файле и в эталоне.
+pub(super) const WIDE: usize = 32;
+pub(super) const TALL: usize = 14;
+
 pub(super) struct Print {
     pub id: &'static str,
     pub title: &'static str,
     pub about: &'static str,
     pub biome: Biome,
-    pub rows: [&'static str; 14],
+    pub rows: [&'static str; TALL],
 }
 
 pub(super) static PRINTS: [Print; 4] = [
@@ -110,7 +114,7 @@ pub(super) fn paint(
     x: i32,
     y: i32,
     biome: Biome,
-    print: Option<&Print>,
+    rows: Option<&[&str; TALL]>,
     dim: bool,
 ) {
     use Biome::*;
@@ -134,15 +138,15 @@ pub(super) fn paint(
     };
     c.rect(x - 1, y - 1, 32 * DOT + 2, 14 * DOT + 2, 0x0d101a);
     for row in 0..14 {
-        let ground = print.is_none() && row >= 11;
+        let ground = rows.is_none() && row >= 11;
         let sky = if ground {
             bottom
         } else {
             blend(top, bottom, row * 256 / 13)
         };
         c.rect(x, y + row * DOT, 32 * DOT, DOT, ink(sky));
-        if let Some(print) = print {
-            for (i, sign) in print.rows[row as usize].bytes().enumerate() {
+        if let Some(rows) = rows {
+            for (i, sign) in rows[row as usize].bytes().enumerate() {
                 if let Some(thread) = char::from(sign).to_digit(16) {
                     let color = atlas::ink(PALETTE[thread as usize]);
                     c.rect(x + i as i32 * DOT, y + row * DOT, DOT, DOT, ink(color));

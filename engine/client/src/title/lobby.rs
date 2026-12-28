@@ -37,6 +37,7 @@ const BACK: Rect = (450, 312, 130, 34);
 pub(crate) enum Spot {
     World(usize),
     OurWorlds,
+    ServerAddress,
     Card(usize),
     Earlier,
     Later,
@@ -72,9 +73,10 @@ pub(crate) enum Plea {
 }
 
 /// Дорога в мир друга.
-enum Road {
+pub(super) enum Road {
     /// Узнаём адрес по имени. Прошло столько шагов.
     Asking(Lookup, Guest, u32),
+    Checking(mur_glitch_net::Probe, Guest),
     Knocking(Visit),
 }
 
@@ -180,6 +182,9 @@ impl Lobby {
         }
         if let Some(entry) = &self.typed {
             let mut spots = entry.spots();
+            if self.worlds.is_some() {
+                spots.retain(|(spot, ..)| *spot != Spot::Switch);
+            }
             spots.push((Spot::Go, GO, "Войти"));
             spots.push((Spot::Back, BACK, "Назад"));
             return spots;
@@ -190,6 +195,7 @@ impl Lobby {
                 .enumerate()
                 .map(|(row, i)| (Spot::Card(i), (38, 60 + row as i32 * 55, 564, 52), ""))
                 .collect();
+            spots.push((Spot::ServerAddress, (16, 15, 145, 28), "По адресу"));
             if worlds.page > 0 {
                 spots.push((Spot::Earlier, (38, 312, 116, 34), "Ранее"));
             }
@@ -277,12 +283,30 @@ impl Lobby {
             return;
         }
         self.told.clear();
-        if let Some(entry) = Entry::find(text) {
+        let entry = if self.worlds.is_some() {
+            let direct = text.trim();
+            let words = worlds_list::server_address(direct)
+                .map(|_| direct.to_owned())
+                .or_else(|| Place::find(text));
+            words.map(|text| Entry {
+                text,
+                is_address: true,
+                server: true,
+            })
+        } else {
+            Entry::find(text)
+        };
+        if let Some(entry) = entry {
             self.typed = Some(entry);
             let mut spots = self.spots().into_iter();
             self.focus = spots.position(|(spot, ..)| spot == Spot::Go).unwrap_or(0);
         } else {
-            self.told = "Кода тут нет. Скопируй сообщение друга целиком".into();
+            self.told = if self.worlds.is_some() {
+                "Проверь адрес сервера"
+            } else {
+                "Кода тут нет. Скопируй сообщение друга целиком"
+            }
+            .into();
         }
     }
 
@@ -310,6 +334,11 @@ impl Lobby {
                 let mut worlds = Worlds::open(self.folder.as_deref(), found);
                 worlds.page = page.min(worlds.pages() - 1);
                 self.worlds = Some(worlds);
+                self.focus = 0;
+            }
+            Spot::ServerAddress => {
+                self.worlds.as_ref()?;
+                self.typed = Some(Entry::server());
                 self.focus = 0;
             }
             Spot::Card(i) => {
@@ -351,6 +380,13 @@ impl Lobby {
             }
             Spot::Go => {
                 let entry = self.typed.as_ref()?;
+                if self.worlds.is_some() {
+                    if let Some(place) = worlds_list::server_address(&entry.text) {
+                        return Some(Plea::Knock(place, 0));
+                    }
+                    self.told = "Проверь адрес сервера".into();
+                    return None;
+                }
                 if let Some((place, key)) = entry.road() {
                     return Some(Plea::Knock(place, key));
                 }
@@ -379,6 +415,18 @@ impl Lobby {
     /// Постучаться к другу. Если известно только имя, сначала узнаем адрес.
     pub fn knock(&mut self, place: Place, key: u32, me: Guest) {
         self.focus = 0;
+        if self.worlds.is_some() && self.typed.is_some() {
+            match Udp::anywhere() {
+                Ok(wire) => {
+                    self.road = Some(Road::Checking(
+                        mur_glitch_net::Probe::new(Box::new(wire), place),
+                        me,
+                    ))
+                }
+                Err(_) => self.stop("Сети нет"),
+            }
+            return;
+        }
         match place {
             Place::At(at) => match Udp::anywhere() {
                 Ok(wire) => self.knock_over(Box::new(wire), at, key, me),
@@ -426,6 +474,20 @@ impl Lobby {
                         _ => self.stop("Такой адрес не нашёлся. Проверь его и интернет"),
                     }
                 }
+                Some(Road::Checking(probe, me)) => {
+                    probe.step();
+                    match Worlds::checked(probe.answer()) {
+                        Ok(None) => {}
+                        Err(why) => self.stop(&why),
+                        Ok(Some(at)) => match Udp::anywhere() {
+                            Ok(wire) => {
+                                let me = me.clone();
+                                self.knock_over(Box::new(wire), at, 0, me);
+                            }
+                            Err(_) => self.stop("Сети нет"),
+                        },
+                    }
+                }
                 Some(Road::Knocking(visit)) => {
                     visit.step(Input::default(), Vec::new());
                     if let Some(Next::World(bytes)) = visit.due() {
@@ -454,6 +516,7 @@ impl Lobby {
     /// Что запомнить, чтобы войти сюда снова. Код не нужен: он живёт, пока открыт мир.
     pub fn place(&self, host: SocketAddr) -> Option<String> {
         match &self.typed {
+            Some(entry) if entry.server => Some(spell(host)),
             Some(entry) => entry.is_address.then(|| entry.text.clone()),
             None => Some(spell(host)),
         }
@@ -467,7 +530,8 @@ impl Lobby {
         } else {
             (3, "Играть вместе")
         };
-        page(c, title, size);
+        let lang = c.lang;
+        page(c, lang.text(title), size);
         let chosen = if steered {
             Some(self.focused())
         } else {
@@ -486,6 +550,7 @@ impl Lobby {
             }
         } else if let Some(road) = &self.road {
             let words = match road {
+                Road::Checking(..) => lang.text("Спрашиваю…").into(),
                 Road::Asking(..) => "Ищем адрес…".into(),
                 Road::Knocking(visit) => match visit.status() {
                     Status::Loading(share) => format!("Мир в пути: {:.0} %", share * 100.),
@@ -530,7 +595,8 @@ impl Lobby {
         } else {
             c.label(60, 66, 1, "Миры рядом", MINT);
         }
-        for (spot, rect, label) in self.spots() {
+        for (spot, rect, key) in self.spots() {
+            let label = lang.text(key);
             let on = chosen == Some(spot);
             let (x, y, wide, tall) = rect;
             match spot {
@@ -563,8 +629,11 @@ impl Lobby {
                 .worlds
                 .as_ref()
                 .filter(|_| self.told.is_empty() && self.road.is_none());
-            let (words, color) = tip.map_or((&*self.told, GOLD), |worlds| (&*worlds.hint, LIGHT));
-            tell(c, 291, &text::cut(words, 98), color);
+            let (words, color) = tip.map_or_else(
+                || (lang.text(&self.told).to_owned(), GOLD),
+                |worlds| (worlds.note(lang), LIGHT),
+            );
+            tell(c, 291, &text::cut(&words, 98), color);
         }
     }
 }
@@ -681,6 +750,7 @@ mod tests {
         app.menu.as_mut().unwrap().lobby.as_mut().unwrap().typed = Some(Entry {
             text: "localhost:1".into(),
             is_address: true,
+            server: false,
         });
         app.type_name('\r');
         assert!(lobby(&app).0 && !app.naming());

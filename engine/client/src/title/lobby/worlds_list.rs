@@ -2,7 +2,7 @@
 mod postcards;
 
 use super::{panel, shade, Rect, BORDER, GOLD, LIGHT, MINT, TEXT};
-use crate::{atlas, render::Canvas, text};
+use crate::{render::Canvas, text, title::land_name, tr::Lang};
 use mur_glitch_core::{chat::clean, godot::Variant, terrain::Biome};
 use mur_glitch_net::{Answer, Found, Place, Probe, Search, Udp, SERVER};
 use postcards::{Print, PRINTS};
@@ -33,20 +33,24 @@ enum Route {
 }
 
 struct Card {
-    title: String,
-    about: String,
+    /// Только явно заданные игроком строки: не пропускаем их через словарь игры.
+    title: Option<String>,
+    about: Option<String>,
     biome: Biome,
     print: Option<&'static Print>,
+    /// Рисунок из файла списка; если его нет, используем знакомую открытку или пейзаж края.
+    drawing: Option<Box<[String; postcards::TALL]>>,
     route: Route,
 }
 
 impl Card {
     fn from_print(print: &'static Print) -> Self {
         Self {
-            title: print.title.into(),
-            about: print.about.into(),
+            title: None,
+            about: None,
             biome: print.biome,
             print: Some(print),
+            drawing: None,
             route: Route::Postcard,
         }
     }
@@ -59,58 +63,95 @@ impl Card {
         }
     }
 
-    fn status(&self) -> (String, u32, Option<SocketAddr>) {
+    fn name(&self, lang: Lang) -> &str {
+        self.title
+            .as_deref()
+            .unwrap_or_else(|| self.print.map_or("", |p| lang.text(p.title)))
+    }
+
+    fn caption(&self, lang: Lang) -> String {
+        if let Some(about) = &self.about {
+            return about.clone();
+        }
+        let land = land_name(lang, self.biome);
+        if matches!(self.route, Route::Nearby { .. }) {
+            return lang.fill("Сервер в своей сети · {land}", &[("land", &land)]);
+        }
+        self.print.map_or(land, |p| lang.text(p.about).into())
+    }
+
+    fn status(&self, lang: Lang) -> (String, u32, Option<SocketAddr>) {
         let probe = match &self.route {
-            Route::Postcard => return ("Пока в старой версии игры".into(), LIGHT, None),
+            Route::Postcard => return (lang.text("Пока в старой версии игры").into(), LIGHT, None),
             Route::Nearby {
                 latest: Some(found),
                 ..
-            } => return Self::online(found),
-            Route::Nearby { latest: None, .. } => return ("Не отвечает".into(), LIGHT, None),
-            Route::Listed { probe: None, .. } => return ("Сети нет".into(), LIGHT, None),
+            } => return Self::online(found, lang),
+            Route::Nearby { latest: None, .. } => {
+                return (lang.text("не отвечает").into(), LIGHT, None)
+            }
+            Route::Listed { probe: None, .. } => {
+                return (lang.text("Сети нет").into(), LIGHT, None)
+            }
             Route::Listed {
                 probe: Some(probe), ..
             } => probe,
         };
-        let (words, color) = match probe.answer() {
+        Self::answer(probe.answer(), lang)
+    }
+
+    fn answer(answer: &Answer, lang: Lang) -> (String, u32, Option<SocketAddr>) {
+        let (words, ink) = match answer {
             Answer::Waiting => ("Спрашиваю…", LIGHT),
             Answer::NoAddress => ("Имя не найдено — проверь адрес", GOLD),
             Answer::NotLocal => ("Нужна своя сеть или VPN", GOLD),
-            Answer::Silent => ("Не отвечает", LIGHT),
-            Answer::Here(found) => return Self::online(found),
+            Answer::Silent => ("не отвечает", LIGHT),
+            Answer::Here(found) => return Self::online(found, lang),
         };
-        (words.into(), color, None)
+        (lang.text(words).into(), ink, None)
     }
 
-    fn online(found: &Found) -> (String, u32, Option<SocketAddr>) {
-        // Незнакомая сборка может иначе писать ответ. Нельзя входить, даже если часть сведений читается.
+    fn online(found: &Found, lang: Lang) -> (String, u32, Option<SocketAddr>) {
         let Some(about) = found.about.as_ref().filter(|_| found.is_same) else {
-            return ("В сети, но другая версия игры".into(), GOLD, None);
+            return (
+                lang.text("В сети, но другая версия игры").into(),
+                GOLD,
+                None,
+            );
         };
         if !about.host.is_empty() {
-            return ("Мир друга — открой «Играть вместе»".into(), GOLD, None);
+            return (
+                lang.text("Мир друга — открой «Играть вместе»").into(),
+                GOLD,
+                None,
+            );
         }
         if about.seats == 0 {
-            return ("Вход закрыт".into(), GOLD, None);
+            return (lang.text("Вход закрыт").into(), GOLD, None);
         }
         if about.players >= about.seats {
-            return ("В сети, но все места заняты".into(), GOLD, None);
+            return (lang.text("В сети, но все места заняты").into(), GOLD, None);
         }
-        let who = if about.players == 0 {
-            "пока никого".into()
+        let day = about.day.to_string();
+        let words = if about.players == 0 {
+            lang.fill("В сети · пока никого · день {day}", &[("day", &day)])
         } else {
-            format!("котиков: {}/{}", about.players, about.seats)
+            lang.fill(
+                "В сети · котиков: {n}/{max} · день {day}",
+                &[
+                    ("n", &about.players.to_string()),
+                    ("max", &about.seats.to_string()),
+                    ("day", &day),
+                ],
+            )
         };
-        (
-            format!("В сети · {who} · день {}", about.day),
-            MINT,
-            Some(found.at),
-        )
+        (words, MINT, Some(found.at))
     }
 
     fn draw(&self, c: &mut Canvas<'_>, rect: Rect, on: bool, held: bool) {
         let (x, y, wide, _) = rect;
-        let (status, color, _) = self.status();
+        let lang = c.lang;
+        let (status, color, _) = self.status(lang);
         panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
         let dim = match &self.route {
             Route::Nearby { latest, .. } => latest.is_none(),
@@ -119,11 +160,22 @@ impl Card {
             } => matches!(probe.answer(), Answer::Silent | Answer::NoAddress),
             _ => false,
         };
-        postcards::paint(c, x + 7, y + 5, self.biome, self.print, dim);
+        let rows = self
+            .drawing
+            .as_deref()
+            .map(|art| art.each_ref().map(String::as_str))
+            .or_else(|| self.print.map(|p| p.rows));
+        postcards::paint(c, x + 7, y + 5, self.biome, rows.as_ref(), dim);
         let left = x + 114;
         let room = text::fit(wide - 122);
-        c.label(left, y + 4, 2, &text::cut(&self.title, room / 2), TEXT);
-        c.label(left, y + 22, 1, &text::cut(&self.about, room), LIGHT);
+        c.label(left, y + 4, 2, &text::cut(self.name(lang), room / 2), TEXT);
+        c.label(
+            left,
+            y + 22,
+            1,
+            &text::cut(&self.caption(lang), room),
+            LIGHT,
+        );
         c.rect(left, y + 37, 5, 5, color);
         c.label(
             left + 10,
@@ -136,7 +188,7 @@ impl Card {
 }
 
 /// В каталоге указан порт сервера. Ручной вход к другу без порта по-прежнему использует порт хозяина.
-fn server_address(words: &str) -> Option<Place> {
+pub(super) fn server_address(words: &str) -> Option<Place> {
     let words = words.trim();
     if words.is_empty()
         || words.len() > 259
@@ -150,6 +202,27 @@ fn server_address(words: &str) -> Option<Place> {
     } else {
         Place::read(&format!("{words}:{SERVER}"))
     }
+}
+
+/// Открытка из локального файла. Проверяем размер и палитру до выделения памяти под копию.
+fn drawing(world: &Variant) -> Option<Box<[String; postcards::TALL]>> {
+    let rows = world.get("art")?.as_array()?;
+    if rows.len() != postcards::TALL {
+        return None;
+    }
+    let mut art = Vec::with_capacity(rows.len());
+    for row in rows {
+        let row = row.as_str()?;
+        if row.len() != postcards::WIDE
+            || !row
+                .bytes()
+                .all(|c| matches!(c, b'.' | b'1'..=b'9' | b'a'..=b'f' | b'A'..=b'F'))
+        {
+            return None;
+        }
+        art.push(row.to_ascii_lowercase());
+    }
+    art.into_boxed_slice().try_into().ok()
 }
 
 /// Подмножество glitch-servers/1: для знакомого мира хватает id и addr. Плохой список не подменяем другим.
@@ -174,8 +247,11 @@ fn parse(bytes: &str) -> Result<Vec<Card>, &'static str> {
         }
         ids.push(id);
         let print = PRINTS.iter().find(|print| print.id == id);
-        let title = clean(row.text("title", print.map_or("", |p| p.title)).trim(), 24).text;
-        if title.is_empty() {
+        let title = row
+            .get("title")
+            .and_then(Variant::as_str)
+            .map(|name| clean(name.trim(), 24).text);
+        if title.as_deref().map_or(print.is_none(), str::is_empty) {
             return Err("У мира нет названия");
         }
         let place = server_address(row.text("addr", "")).ok_or("Проверь адрес мира в списке")?;
@@ -183,16 +259,16 @@ fn parse(bytes: &str) -> Result<Vec<Card>, &'static str> {
             .into_iter()
             .find(|b| b.id() == row.text("biome", ""))
             .unwrap_or_else(|| print.map_or(Biome::Meadow, |p| p.biome));
-        let about = clean(
-            row.text("about", print.map_or(atlas::name(biome), |p| p.about)),
-            90,
-        )
-        .text;
+        let about = row
+            .get("about")
+            .and_then(Variant::as_str)
+            .map(|note| clean(note.trim(), 90).text);
         cards.push(Card {
             title,
             about,
             biome,
             print,
+            drawing: drawing(row),
             route: Route::Listed { place, probe: None },
         });
     }
@@ -235,15 +311,17 @@ fn hear_neighbours(cards: &mut Vec<Card>, nearby: Vec<&Found>) {
             .iter()
             .position(|card| matches!(card.route, Route::Nearby { at, .. } if at == found.at));
         let slot = slot.or_else(|| {
-            cards
-                .iter()
-                .position(|card| matches!(card.route, Route::Postcard) && card.title == about.title)
+            cards.iter().position(|card| {
+                matches!(card.route, Route::Postcard)
+                    && card.print.is_some_and(|p| p.title == about.title)
+            })
         });
         let make = || Card {
-            title: clean(&about.title, 24).text,
-            about: format!("Сервер в своей сети · {}", atlas::name(about.biome)),
+            title: Some(clean(&about.title, 24).text),
+            about: None,
             biome: about.biome,
             print,
+            drawing: None,
             route: Route::Nearby {
                 at: found.at,
                 latest: Some(found.clone()),
@@ -262,7 +340,8 @@ pub(super) struct Worlds {
     listen: bool,
     pub page: usize,
     age: u32,
-    pub hint: String,
+    pub hint: &'static str,
+    pub selected: Option<usize>,
 }
 
 impl Worlds {
@@ -280,7 +359,8 @@ impl Worlds {
         let mut worlds = Self {
             cards,
             listen,
-            hint: hint.into(),
+            hint,
+            selected: None,
             page: 0,
             age: 0,
         };
@@ -325,9 +405,25 @@ impl Worlds {
     /// Нажатие не запускает игру, если проба не разрешила вход. При входе используем тот адрес, который ответил.
     pub fn choose(&mut self, i: usize) -> Option<Place> {
         let card = self.cards.get(i)?;
-        let (state, _, at) = card.status();
-        self.hint = format!("{}: {state}", card.title);
-        at.map(Place::At)
+        self.selected = Some(i);
+        card.status(Lang::default()).2.map(Place::At)
+    }
+
+    pub fn note(&self, lang: Lang) -> String {
+        if let Some(card) = self.selected.and_then(|i| self.cards.get(i)) {
+            let (state, _, _) = card.status(lang);
+            return format!("{}: {state}", card.name(lang));
+        }
+        lang.text(self.hint).into()
+    }
+
+    /// Прямой адрес проверяется так же, как адрес открытки, до отправки профиля.
+    pub fn checked(answer: &Answer) -> Result<Option<SocketAddr>, String> {
+        if *answer == Answer::Waiting {
+            return Ok(None);
+        }
+        let (words, _, at) = Card::answer(answer, Lang::default());
+        at.map(Some).ok_or(words)
     }
 
     pub fn pages(&self) -> usize {
