@@ -53,6 +53,12 @@ impl Scene {
         })
     }
 
+    /// При выдаче первого салюта подсказка о кнопке идёт перед поздравлением за гербарий.
+    pub(super) fn rocket_lesson(&self, lines: &mut Vec<String>) {
+        let lesson = words::first_rocket(self.world.has_wings(), self.by_touch());
+        lines.insert(lines.len().saturating_sub(1), lesson.into());
+    }
+
     /// Фейерверки этого шага: салют взлетает сам, а ракета за спиной вспыхивает и потом горит.
     pub(super) fn fire(&mut self) {
         let hero = &self.world.hero;
