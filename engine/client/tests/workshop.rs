@@ -543,6 +543,54 @@ fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
 }
 
 #[test]
+fn back_returns_to_the_menu_that_opened_the_workshop() {
+    let dir = std::env::temp_dir().join(format!("mur-workshop-back-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let mut app = App::game(&dir).unwrap().at_menu();
+    let menu = app.summary();
+    tap(&mut app, 476, 292);
+    assert_ne!(app.summary(), menu);
+    press(&mut app, Action::Down);
+    assert!(app.naming());
+    assert!(app.back());
+    assert!(!app.naming());
+    assert_ne!(app.summary(), menu);
+    assert!(app.back());
+    assert_eq!(app.summary(), menu);
+    tap(&mut app, 476, 292);
+    tap(&mut app, 495, 290);
+    assert_eq!(app.summary(), menu);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn navigation_with_back_cannot_confirm_a_reset_for_the_previous_slot() {
+    let (dir, file, _) = reset_slot("chord", 1);
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    for (buttons, left) in [(Button::Right.bit(), [0., 0.]), (0, [1., 0.])] {
+        press(&mut app, Action::Take);
+        app.gamepad(Gamepad {
+            buttons: Button::Back.bit() | buttons,
+            left,
+            ..Gamepad::default()
+        });
+        app.gamepad(Gamepad::default());
+        assert!(file.exists());
+        press(&mut app, Action::Left);
+    }
+    // Назначенный на Shift сброс получает и сам модификатор, и действие.
+    for expected in [true, false] {
+        app.key(Action::Shift, true);
+        press(&mut app, Action::Take);
+        app.key(Action::Shift, false);
+        assert_eq!(file.exists(), expected);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn reset_by_touch_does_not_accept_a_replacement_between_taps() {
     let (dir, file, mut world) = reset_slot("touch", 3);
     let mut app = App::open(&dir).unwrap().with_device(Device::Touch);
@@ -550,7 +598,10 @@ fn reset_by_touch_does_not_accept_a_replacement_between_taps() {
     tap(&mut app, 47, 40);
     app.pointer(0, 520, 186, true);
     app.pointer(0, 520, 186, true);
+    app.pointer(1, 520, 186, true);
     app.pointer(0, 520, 186, false);
+    app.pointer(1, 520, 186, true);
+    app.pointer(1, 520, 186, false);
     assert!(file.exists());
     world.clock.cycle_clock();
     let changed = encode(&world.save());

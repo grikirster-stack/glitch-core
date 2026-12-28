@@ -137,8 +137,7 @@ impl Scene {
             }
             return;
         }
-        canvas.rect(*x, *y, *wide, *tall, PAPER);
-        canvas.border(*x, *y, *wide, *tall, EDGE);
+        crate::title::panel(canvas, (*x, *y, *wide, *tall), EDGE, PAPER);
         for (i, line) in (0..).zip(lines) {
             canvas.label(x + PAD, y + PAD + i * LINE, 1, line, DIM);
         }

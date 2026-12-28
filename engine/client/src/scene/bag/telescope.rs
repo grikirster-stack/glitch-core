@@ -2,7 +2,7 @@
 //! подсказывает Звёздочка или бортовой компьютер котолёта (scripts/ui/telescope_view.gd). Линзу рисует
 //! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
 use super::{
-    draw::{DIM, PAPER, TEXT},
+    draw::{DIM, TEXT},
     Area, Scene,
 };
 use crate::{
@@ -13,6 +13,7 @@ use crate::{
     },
     screen::STAGE,
     text::{self, wrap},
+    title,
 };
 use mur_glitch_core::{
     canvas,
@@ -30,15 +31,10 @@ const TOLD: f64 = 4.;
 const NEWS: f64 = 6.;
 const HUSH: f64 = 6.5;
 
-const BRASS: u32 = 0xc89a4a;
-const SHINE: u32 = 0xf0c878;
-const KNOB: u32 = 0x24212e;
-const CALL: u32 = 0xd9523d;
 const NOTE: u32 = 0xffc773;
 /// Небо под линзой, ночное и дневное: полосы самой линзы у края оставляют щёлки.
 const SKY: [Rgba; 2] = [Rgba::opaque(0x171b41), Rgba::opaque(0x9fc7ec)];
-/// Плашка подсказки и бортовой компьютер: корпус, экран, строки на нём и лампочка.
-const PLATE: u32 = 0x1a1724;
+/// Бортовой компьютер: корпус, экран, строки на нём и лампочка.
 const CASE: u32 = 0x2a1e24;
 const SCREEN: u32 = 0x1e2a3a;
 const GREEN: u32 = 0x73f299;
@@ -403,17 +399,16 @@ impl Scene {
     pub(super) fn draw_telescope(&self, canvas: &mut Canvas, light: &mut Light, lookout: &Lookout) {
         let sheet = self.tube();
         let Area(x, y, wide, tall) = sheet.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, BRASS);
+        title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         canvas.play(&lookout.sketch.list, (0, 0), light, Material::Lit);
 
         let page = self.page(lookout);
         let close = if self.phone { "Закрыть" } else { "×" };
+        let colors = (title::INK, title::BORDER);
         for (area, words) in [(sheet.close, close), (sheet.back, "←"), (sheet.next, "→")] {
-            self.draw_push(canvas, (area, sheet.big), words, (KNOB, BRASS), true);
+            self.draw_push(canvas, (area, sheet.big), words, colors, true);
         }
         if let Some(area) = page.call {
-            let colors = (CALL, 0xffffff);
             self.draw_push(canvas, (area, sheet.big), "Летим туда!", colors, true);
         }
         let Area(left, top, side, high) = sheet.back;
@@ -438,8 +433,7 @@ impl Scene {
     fn draw_guide(&self, canvas: &mut Canvas, light: &mut Light, lookout: &Lookout, page: &Page) {
         let sheet = self.tube();
         let Area(x, y, wide, tall) = page.plate;
-        canvas.rect(x, y, wide, tall, PLATE);
-        canvas.border(x, y, wide, tall, BRASS);
+        title::panel(canvas, (x, y, wide, tall), title::BORDER, title::INK);
         let name = match lookout.guide {
             Guide::Stargazer => {
                 let corner = (-x - SIDE / 2, -y - tall + PAD + PAWS);
@@ -453,7 +447,7 @@ impl Scene {
         };
         let mut under = y + PAD;
         if page.is_signed {
-            canvas.label(x + SIDE, under, sheet.big, name, SHINE);
+            canvas.label(x + SIDE, under, sheet.big, name, title::MINT);
             under += sheet.line();
         }
         let ink = if lookout.told().is_some() { NOTE } else { TEXT };

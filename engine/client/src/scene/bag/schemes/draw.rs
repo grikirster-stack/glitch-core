@@ -1,16 +1,13 @@
-//! Как выглядит тетрадь. Цвета и слова — scripts/ui/scheme_book.gd.
+//! Как выглядит тетрадь. Чертёж и слова — scripts/ui/scheme_book.gd.
 use super::{
-    super::{
-        draw::{CELL, DIM, HELD, PAPER},
-        journal::{CHOSEN, FRAME, GOLD, HOVER},
-    },
+    super::draw::{CELL, DIM},
     layout::{ink, Key, Label, List, Sheet, LIST, STAR},
     Area, Scene, SchemeBook,
 };
 use crate::{
     render::{blend, Canvas},
     screen::Device,
-    text,
+    text, title,
 };
 use mur_glitch_core::{
     art::{pal, SIZE},
@@ -21,8 +18,6 @@ use mur_glitch_core::{
 /// Чертёж: его бумага и подложка под значком.
 const PLAN: u32 = 0x1a1f29;
 const UNDER: u32 = 0x0f1217;
-/// «Построить» и её рамка.
-const GO: (u32, u32) = (0x294d33, 0x8cf299);
 /// Значок на чертеже крупнее не бывает: во сколько раз и с каким полем.
 const BIGGEST: i32 = 3;
 const PAD: i32 = 4;
@@ -33,10 +28,9 @@ impl Scene {
     pub(in crate::scene::bag) fn draw_schemes(&self, canvas: &mut Canvas, book: &SchemeBook) {
         let sheet = self.scheme_sheet(book);
         let Area(x, y, wide, tall) = sheet.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
+        title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         if !self.phone {
-            canvas.border(x, y, wide, tall, FRAME);
-            canvas.label(x + 8, y + 10, 1, LIST, GOLD);
+            canvas.label(x + 8, y + 10, 1, LIST, title::MINT);
             let about = x + 8 + text::width(LIST, 1) + 12;
             canvas.label(about, y + 10, 1, "Логика на лучах: что куда поставить", DIM);
             self.draw_scheme_foot(canvas, (x + 8, y + tall - 13), book);
@@ -76,7 +70,6 @@ impl Scene {
     fn draw_scheme_key(&self, canvas: &mut Canvas, key: Key, area: Area) {
         let big = if self.phone { 2 } else { 1 };
         let is_hot = self.is_hot() && area.holds(self.pointer);
-        let (paper, edge) = if key == Key::Build { GO } else { (CELL, FRAME) };
         let words = match key {
             Key::Page(page) => return self.draw_scheme_row(canvas, page, area),
             Key::Close => "×",
@@ -91,10 +84,8 @@ impl Scene {
             Key::Drop => "Убрать призрак",
         };
         let Area(x, y, wide, tall) = area;
-        let paper = blend(paper, 0xffffff, if is_hot { 30 } else { 0 });
-        canvas.rect(x, y, wide, tall, paper);
-        canvas.border(x, y, wide, tall, blend(paper, edge, 160));
-        canvas.centred(area, big, words, GOLD);
+        title::control(canvas, (x, y, wide, tall), is_hot);
+        canvas.centred(area, big, words, title::TEXT);
         if is_hot && self.window.steered {
             canvas.steered(area);
         }
@@ -105,15 +96,19 @@ impl Scene {
         let Area(x, y, wide, tall) = area;
         let is_hot = self.is_hot() && area.holds(self.pointer);
         if page == self.scheme_page {
-            canvas.rect(x, y, wide, tall, CHOSEN);
-            canvas.rect(x, y, 2 * big, tall, HELD);
+            canvas.rect(x, y, wide, tall, title::shade(true, true));
+            canvas.rect(x, y, 2 * big, tall, title::MINT);
         } else if is_hot {
-            canvas.rect(x, y, wide, tall, HOVER);
+            canvas.rect(x, y, wide, tall, title::shade(true, false));
         } else if self.phone {
             canvas.rect(x, y, wide, tall, CELL);
         }
         let title = self.scheme_title(page);
-        let ink = if title.ends_with('★') { STAR } else { GOLD };
+        let ink = if title.ends_with('★') {
+            STAR
+        } else {
+            title::TEXT
+        };
         let title = text::cut(&title, text::fit((wide - 8) / big + 1));
         canvas.label(x + 6, y + (tall - 7 * big) / 2, big, &title, ink);
         if is_hot && self.window.steered {

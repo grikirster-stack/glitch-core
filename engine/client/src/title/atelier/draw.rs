@@ -66,10 +66,10 @@ impl Editor {
         tick: u64,
         pointed: Option<Spot>,
     ) {
-        panel(c, (12, 8, 616, 344), BORDER, 0x111c30);
+        panel(c, (12, 8, 616, 344), BORDER, crate::title::BACKGROUND);
         c.symbol(25, 24, 2, &[127, 34, 62, 62, 62, 34, 127], 7, GOLD);
         c.rect(30, 29, 6, 4, MINT);
-        c.label(48, 24, 2, "Ателье", TEXT);
+        c.label(48, 24, 2, "Ателье", MINT);
         let (free, total) = (self.state.free(), self.state.threads());
         let count = format!("Нитки: {free} из {total}");
         let ink = if free == 0 { GOLD } else { MINT };
@@ -101,7 +101,11 @@ impl Editor {
             } else {
                 BORDER
             };
-            let fill = if hot { blend(fill, MINT, 44) } else { fill };
+            let fill = if hot {
+                crate::title::shade(true, false)
+            } else {
+                fill
+            };
             panel(c, (x, y, w, h), edge, fill);
             centered(
                 c,
@@ -123,7 +127,7 @@ impl Editor {
                 INK,
             );
         } else {
-            button(c, Guide, "Вышить по схеме", false, 0x244057);
+            button(c, Guide, "Вышить по схеме", false, INK);
         }
         let cells = self.state.cells(self.canvas);
         let guide = self.guide.as_ref().filter(|(_, g)| g.len() == cells.len());
@@ -202,15 +206,15 @@ impl Editor {
                 Wear(outfits),
                 "+",
                 self.armed == Some(Purchase::Outfit),
-                0x244057,
+                INK,
             );
         }
         if self.state.threads() < self.state.cap() {
             let price = self.state.spool_price();
             let shade = if price > self.fish {
-                0x272b38
+                crate::title::BACKGROUND
             } else {
-                0x264b51
+                INK
             };
             button(
                 c,
@@ -228,7 +232,7 @@ impl Editor {
             Shine,
             &format!("Блёстка  {count}/5"),
             matches!(self.armed, Some(Purchase::Shine(_))),
-            0x442f53,
+            INK,
         );
         let clear = match (self.failed, self.confirm) {
             (true, true) => "Точно выйти?",
@@ -253,7 +257,7 @@ impl Editor {
         } else {
             format!("Хозяйству: {}", self.crew)
         };
-        button(c, Crew, &crew, self.crew != 0, 0x244057);
+        button(c, Crew, &crew, self.crew != 0, INK);
         button(c, Back, "Готово", false, crate::title::PLAY_FILL);
         let progress;
         let (note, color) = if self.failed {

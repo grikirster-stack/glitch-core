@@ -376,11 +376,8 @@ impl App {
             self.finish_sketch_name(false);
             return true;
         }
-        if self.workshop_typing() {
+        if self.workshop.is_some() {
             self.choose_workshop(Action::Close);
-            return true;
-        }
-        if self.workshop.take().is_some() {
             return true;
         }
         if self.marks.open() {
@@ -1379,6 +1376,14 @@ impl App {
         let typing = self.workshop_typing();
         let sketch = self.sketch_dialog();
         for button in pressed.into_iter().chain(leaned) {
+            // Смена строки и подтверждение в одном кадре не должны убрать прежнюю карту.
+            if workshop
+                && !typing
+                && button == Button::Back
+                && (now.buttons != Button::Back.bit() || leaned.is_some())
+            {
+                continue;
+            }
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
             if self.marks.open() != marks
@@ -1817,15 +1822,13 @@ impl App {
                 self.touches.insert(id, Touch::EnterWorld);
                 return;
             }
-            if !self.marks.open() && self.tap_workshop(x, y, touch.is_none() && id != SECOND) {
+            // Второй палец не должен подтверждать «Заново», пока первый ещё на экране.
+            let fresh = touch.is_none() && id != SECOND && self.touches.is_empty();
+            if !self.marks.open() && self.tap_workshop(x, y, fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
-            if let Some(action) = self
-                .marks
-                .button(x, y)
-                .filter(|_| touch.is_none() && id != SECOND)
-            {
+            if let Some(action) = self.marks.button(x, y).filter(|_| fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 self.choose_marks(action);
                 return;

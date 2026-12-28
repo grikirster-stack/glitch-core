@@ -38,6 +38,7 @@ fn reset_area(index: usize) -> [i32; 4] {
 }
 
 pub(crate) struct Card {
+    from_menu: bool,
     reset: Option<worlds::Reset>,
     slots: [Option<PathBuf>; 3],
     info: [Option<(Biome, i64)>; 3],
@@ -165,34 +166,41 @@ impl App {
         }
     }
 
+    pub(crate) fn open_workshop(&mut self, from_menu: bool) {
+        let Some(page) = &self.page else { return };
+        let (seed, biome) = page
+            .map()
+            .map(|map| (map.seed, map.biome))
+            .unwrap_or((SEEDS[0], Biome::Meadow));
+        // Сняли палец с карты, но ждём отпускания клавиши, открывшей окно.
+        self.controller.mute_all();
+        self.touches
+            .values_mut()
+            .for_each(|touch| *touch = Touch::Blocked);
+        self.refusal = None;
+        let mut card = Card {
+            from_menu,
+            slots: Default::default(),
+            reset: None,
+            info: [None; 3],
+            entry: None,
+            text: seed.to_string(),
+            selected: 0,
+            error: None,
+            seed,
+            biome,
+            flat: false,
+        };
+        card.refresh(worlds::workshop_slots(&self.worlds, self.saves.as_deref()));
+        if from_menu {
+            card.roll();
+        }
+        self.workshop = Some(card);
+    }
+
     pub(crate) fn choose_workshop(&mut self, action: Action) {
         let Some(card) = &mut self.workshop else {
-            let Some(page) = &self.page else { return };
-            let (seed, biome) = page
-                .map()
-                .map(|map| (map.seed, map.biome))
-                .unwrap_or((SEEDS[0], Biome::Meadow));
-            // Сняли палец с карты, но ждём отпускания клавиши, открывшей окно.
-            self.controller.mute_all();
-            self.touches
-                .values_mut()
-                .for_each(|touch| *touch = Touch::Blocked);
-            self.refusal = None;
-            let mut card = Card {
-                slots: Default::default(),
-                reset: None,
-                info: [None; 3],
-                entry: None,
-                text: seed.to_string(),
-                selected: 0,
-                error: None,
-                seed,
-                biome,
-                flat: false,
-            };
-            card.refresh(worlds::workshop_slots(&self.worlds, self.saves.as_deref()));
-            self.workshop = Some(card);
-            return;
+            return self.open_workshop(false);
         };
         if let Some(entry) = &mut card.entry {
             let result = entry.key(action);
@@ -201,6 +209,10 @@ impl App {
         }
         if action == Action::Take {
             self.reset_workshop();
+            return;
+        }
+        // Windows сообщает о модификаторе до назначенного на Shift действия.
+        if action == Action::Shift {
             return;
         }
         card.reset = None;
@@ -215,6 +227,9 @@ impl App {
             }
             Action::Bag if card.can_create() => card.roll(),
             Action::Close | Action::Atlas | Action::Jump | Action::WorkshopClock => {
+                if card.from_menu {
+                    self.page = None;
+                }
                 self.workshop = None;
             }
             Action::Left | Action::Right => {
@@ -396,12 +411,12 @@ impl App {
         for i in 0..SLOTS.len() {
             let area = card.slot_area(i);
             let [x, y, w, _] = area;
-            let selected = card.selected == i || over(area);
+            let selected = card.selected == i;
             panel(
                 c,
                 area.into(),
                 if selected { MINT } else { BORDER },
-                shade(selected, false),
+                shade(selected || over(area), false),
             );
             if card.slots[i].is_some() {
                 let title = format!("Мастерская {}", i + 1);

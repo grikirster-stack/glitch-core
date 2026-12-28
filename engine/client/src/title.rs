@@ -207,6 +207,11 @@ pub(crate) fn page(c: &mut Canvas<'_>, title: &str, size: i32) {
     centered(c, 320, 20, size, title, MINT);
 }
 
+/// Одна и та же кнопка для меню и окон в игре. Значок или текст наносит само окно.
+pub(crate) fn control(c: &mut Canvas<'_>, rect: Rect, hot: bool) {
+    panel(c, rect, if hot { MINT } else { BORDER }, shade(hot, false));
+}
+
 /// Кнопка. Надпись тоже крупная, если влезает.
 pub(crate) fn wide_button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
     panel(c, rect, if chosen { MINT } else { BORDER }, fill);
@@ -227,7 +232,7 @@ pub(crate) fn wide_button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: b
 }
 
 /// Цвет кнопки под рамкой и под пальцем.
-pub(crate) fn shade(on: bool, held: bool) -> u32 {
+pub(crate) const fn shade(on: bool, held: bool) -> u32 {
     match (on, held) {
         (true, true) => 0x0d393e,
         (true, false) => 0x25445b,
@@ -513,8 +518,7 @@ impl App {
             Workshop => {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.change_screen();
-                self.choose_workshop(Action::WorkshopClock);
-                self.choose_workshop(Action::Bag);
+                self.open_workshop(true);
             }
             Resume | Worlds => {
                 let biome = menu.biome;

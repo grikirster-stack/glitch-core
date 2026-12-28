@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     keys,
-    render::{blend, Canvas},
+    render::Canvas,
     screen::{Device, STAGE},
     text::{self, wrap},
     title::RULES,
@@ -1027,8 +1027,7 @@ impl Scene {
         let Some(Area(x, y, wide, tall)) = sheet.frame else {
             return;
         };
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         let size = sizes.big + 1;
         let title = Area(x, y + 12, wide, 7 * size);
         canvas.centred(title, size, sheet.title, TITLE);
@@ -1070,10 +1069,11 @@ impl Scene {
         let waits = matches!(button, Button::Key(i) if waits == Some(i));
         let gift = button == Button::Turn(Page::Gift) && self.world.gifts.waits;
         let hot = button != Button::Nothing && self.is_hot() && area.holds(self.cursor());
-        let paper = if waits { 0x5c4419 } else { 0x1c2e3d };
-        let paper = blend(paper, 0xffffff, if hot { 24 } else { 0 });
-        canvas.rect(x, y, wide, tall, paper);
-        canvas.border(x, y, wide, tall, blend(paper, EDGE, 160));
+        if waits {
+            crate::title::panel(canvas, (x, y, wide, tall), crate::title::GOLD, 0x5c4419);
+        } else {
+            crate::title::control(canvas, (x, y, wide, tall), hot);
+        }
         let ink = if gift { cards::GIFT } else { TEXT };
         canvas.centred(area, self.sizes().big, words, ink);
         if hot && self.window.steered {
