@@ -189,6 +189,8 @@ pub(crate) struct Scene {
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
+    /// Язык игрока. Мир и сеть говорят по-русски, а переводит экран.
+    pub(crate) lang: crate::tr::Lang,
     /// Куда игрок переставил клавиши.
     keys: Keymap,
     /// Громкость, от 0 до 3.
@@ -416,6 +418,7 @@ impl Scene {
             sketches: Default::default(),
             shape: STAGE,
             device: Device::Keys,
+            lang: Default::default(),
             keys: Keymap::default(),
             sound: 3,
             phone: false,
@@ -926,7 +929,10 @@ impl Scene {
     }
 
     pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
-        let text = self.labels().line(text);
+        let text = match self.translated(text) {
+            Some(shown) => self.labels().line_in(self.lang, text, &shown),
+            None => self.labels().line(text),
+        };
         self.notes
             .notify_with_ink(&text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();

@@ -155,5 +155,14 @@ fn frames_for_proofreading() {
         save(&trip.app, "menu");
         trip.app.open_chapters();
         save(&trip.app, "chapters");
+        // Первая глава: лента, карточка и подсказка, потом окно Бабушки.
+        trip.app
+            .begin_flight(mur_glitch_core::campaign::Chapter::Postcard);
+        trip.live(0.5);
+        save(&trip.app, "flight");
+        trip.come(mur_glitch_core::campaign::Station::Table);
+        trip.press(crate::Action::Use);
+        trip.live(0.2);
+        save(&trip.app, "granny");
     }
 }

@@ -604,6 +604,7 @@ impl Scene {
 
     /// Слушаться настроек игрока.
     pub fn obey(&mut self, profile: &Profile) {
+        self.lang = crate::tr::Lang::from_code(&profile.language);
         self.keys = profile.keys;
         self.sound = profile.sound;
         self.color_marks = profile.color_marks;

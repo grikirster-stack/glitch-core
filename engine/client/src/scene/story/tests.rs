@@ -247,3 +247,72 @@ fn every_letter_of_the_campaign_is_in_the_font() {
         }
     }
 }
+
+/// Первые минуты кампании на каждом языке: лента, карточка, подсказка и слова Бабушки переведены, а её
+/// дело ведёт к кузнице.
+#[test]
+fn the_first_minutes_speak_the_language_of_the_player() {
+    let russian = |line: &str| {
+        line.chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    let feed = |trip: &mut Trip| -> Vec<String> {
+        let notes = trip.scene().notes.notes();
+        notes.iter().map(|note| note.text.clone()).collect()
+    };
+    for code in ["en", "es", "pt", "id", "tr"] {
+        let mut trip = Trip::new(&format!("speaks-{code}"), Device::Keys);
+        trip.app.profile.language = code.into();
+        trip.app.begin_flight(Chapter::Postcard);
+        trip.live(0.1);
+        let lang = crate::tr::Lang::from_code(code);
+        let said = feed(&mut trip);
+        assert!(!said.is_empty(), "{code}");
+        assert!(said.iter().all(|line| !russian(line)), "{code}: {said:?}");
+        let scene = trip.scene();
+        let [task, step] = scene.card_words().unwrap();
+        assert_eq!(task, lang.text("Поговори с Бабушкой Мурлыкой"), "{code}");
+        assert!(!russian(&step), "{code}: {step}");
+        let near = "Бабушка Мурлыка стоит рядом. Подойди к ней и нажми E.";
+        assert_eq!(scene.hint_rows().join(" "), lang.text(near), "{code}");
+
+        // E у стола — слова Бабушки, а «Понятно!» отправляет к кузнице.
+        trip.come(Station::Table);
+        let plate = trip.scene().stop_words().unwrap();
+        assert!(
+            plate.starts_with("E - ") && !russian(&plate),
+            "{code}: {plate}"
+        );
+        trip.press(Action::Use);
+        trip.live(0.1);
+        trip.press(Action::Enter);
+        // Карточка смотрит, что изменилось, четыре раза в секунду.
+        trip.live(0.5);
+        assert!(trip.has(Station::Table), "{code}");
+        let scene = trip.scene();
+        assert_eq!(
+            scene.card_words().unwrap()[0],
+            lang.text("Закрой ставню кузницы"),
+            "{code}"
+        );
+        let shutter = "Иди за стрелкой к кузнице Рыжика. У окна со ставней нажми E.";
+        assert_eq!(scene.hint_rows().join(" "), lang.text(shutter), "{code}");
+        let said = feed(&mut trip);
+        assert!(said.iter().all(|line| !russian(line)), "{code}: {said:?}");
+    }
+}
+
+#[test]
+fn a_gamepad_names_its_buttons_in_english_and_leaves_words_alone() {
+    let mut trip = Trip::new("pad-speaks", Device::Keys);
+    trip.app.profile.language = "en".into();
+    trip.push(Button::Down);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.live(0.1);
+    // «A» здесь и кнопка прыжка, и слово из названия главы.
+    assert!(trip.said("← and → - walk, A - jump, X at a marker"));
+    assert!(trip.said("Chapter 1. A Light on the Tablecloth"));
+    let hint = trip.scene().hint_rows().join(" ");
+    let press = "Granny Purr is standing nearby. Walk up to her and press X.";
+    assert_eq!(hint, press);
+}

@@ -1,14 +1,22 @@
 # Короткие подписи Rust-клиента. Пустая ячейка оставляет перевод из общего PO.
 ru	en	es	pt	id	tr
+ · Можно стрелками на клавиатуре	 · Arrow keys work too	 · También con las flechas	 · Também com as setas	 · Bisa dengan tombol panah	 · Ok tuşları da olur
+ Можно стрелками на клавиатуре.	 Arrow keys work too.	 También con las flechas del teclado.	 Também dá para usar as setas do teclado.	 Bisa juga dengan tombol panah.	 Ok tuşları da olur.
+A и D - идти, пробел - прыжок, E у метки	A and D - walk, space - jump, E at a marker	A y D - andar, espacio - saltar, E junto a la marca	A e D - andar, espaço - pular, E perto da marca	A dan D - jalan, spasi - lompat, E di dekat tanda	A ve D - yürü, boşluk - zıpla, işaretin yanında E
+E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fechar	E atau Esc - tutup	E veya Esc - kapat
 {day} {month}	{month} {day}	{day} {month}	{day} {month}	{day} {month}	{day} {month}
 «{title}»	“{title}”	«{title}»	“{title}”	“{title}”	“{title}”
 «{title}» · глава {n} из {all}	“{title}” · {n} of {all}	«{title}» · {n} de {all}	“{title}” · {n} de {all}	“{title}” · {n} dari {all}	“{title}” · {n}/{all}
 «Смотри, внучек: по скатерти бегает белый огонёк! Это не моя лампа. Сбегай к Рыжику — может, это его кузница светит?»			“Olha, meu bem! Uma luzinha branca dança na toalha. Não é a minha lâmpada. Corra até o Canela: será que vem da forja dele?”		
 Ателье	Sewing				
+Все главы пройдены!	All chapters complete!	¡Todos los capítulos completados!	Todos os capítulos concluídos!	Semua bab selesai!	Tüm bölümler tamam!
 Все главы пройдены! Дальше — свободная игра	All chapters complete! Next: free play	¡Has pasado todo! Ahora, juego libre	Tudo completo! Agora, jogo livre	Semua bab selesai! Saatnya main bebas	Tüm bölümler bitti! Sırada serbest oyun
 Вчера: день {day}	Yesterday: day {day}	Ayer: día {day}	Ontem: dia {day}	Kemarin: hari {day}	Dün: {day}. gün
 Вчера: день {day}, задание выполнено	Yesterday: day {day}, task complete	Ayer: día {day}, tarea completada	Ontem: dia {day}, tarefa concluída	Kemarin: hari {day}, tugas selesai	Dün: {day}. gün, görev tamam
 Выбрать мир	Choose world	Elegir mundo	Escolher mundo	Pilih dunia	Dünya seç
+Глава пройдена!	Chapter complete!	¡Capítulo completado!	Capítulo concluído!	Bab selesai!	Bölüm tamamlandı!
+Дальше — глава {n}	Next: chapter {n}	Sigue: capítulo {n}	Agora: capítulo {n}	Lanjut: bab {n}	Sırada: bölüm {n}
+Джойстик — идти. У метки нажми на букву E	Joystick — walk. At a marker, tap the letter E	Joystick — andar. Junto a la marca, toca la letra E	Joystick — andar. Perto da marca, toque na letra E	Joystick — jalan. Di dekat tanda, ketuk huruf E	Joystick — yürü. İşaretin yanında E harfine dokun
 Журнал изменился или недоступен	Journal changed or unavailable	El diario cambió o no está disponible	O diário mudou ou não está disponível	Jurnal berubah atau tidak tersedia	Günlük değişti veya açılamıyor
 Журнал недоступен	Journal unavailable	Diario no disponible	Diário indisponível	Jurnal tidak tersedia	Günlüğe erişilemiyor
 Журнал этой главы забудется. Нажми ещё раз, если уверен	This chapter’s journal will be cleared. Press again to confirm.	Se borrará el diario de este capítulo. Pulsa de nuevo para confirmar.	O diário deste capítulo será apagado. Aperte de novo para confirmar.	Jurnal bab ini akan dihapus. Tekan lagi jika kamu yakin.	Bu bölümün günlüğü silinecek. Eminsen tekrar bas.
@@ -17,6 +25,8 @@ ru	en	es	pt	id	tr
 Играть вместе	Play together	Jugar juntos	Jogar juntos	Main bersama	Birlikte oyna
 Играть: глава {n}	Play: chapter {n}	Jugar: capítulo {n}	Jogar: capítulo {n}	Main: bab {n}	Oyna: bölüm {n}
 Как зовут котика?	What’s your kitty’s name?	¿Cómo se llama tu gatito?	Como se chama seu gatinho?	Siapa nama kucingmu?	Kedinin adı ne?
+Крестовина - выбрать. A - нажать. B - закрыть	D-pad - choose. A - press. B - close	Cruceta - elegir. A - pulsar. B - cerrar	Direcional - escolher. A - apertar. B - fechar	D-pad - pilih. A - tekan. B - tutup	Yön tuşları - seç. A - bas. B - kapat
+Крестовина - идти. B - закрыть	D-pad - move. B - close	Cruceta - mover. B - cerrar	Direcional - mover. B - fechar	D-pad - gerak. B - tutup	Yön tuşları - git. B - kapat
 Не удалось записать имя	Could not save the name	No se pudo guardar el nombre	Não foi possível salvar o nome	Nama gagal disimpan	Ad kaydedilemedi
 Не удалось записать облик	Could not save this look	No se pudo guardar el aspecto	Não foi possível salvar o visual	Tampilan gagal disimpan	Görünüm kaydedilemedi
 Не удалось запомнить язык	Could not save the language	No se pudo guardar el idioma	Não foi possível salvar o idioma	Bahasa gagal disimpan	Dil kaydedilemedi
@@ -32,5 +42,6 @@ ru	en	es	pt	id	tr
 Точно?	Are you sure?	¿Seguro?	Tem certeza?	Yakin?	Emin misin?
 Уже начат: продолжишь с дня {day}	Continue from day {day}	Sigue desde el día {day}	Continue do dia {day}	Lanjut dari hari {day}	{day}. günden devam et
 Чему учит: {skill}	You’ll learn: {skill}	Aprenderás: {skill}	Você vai aprender: {skill}	Yang dipelajari: {skill}	Öğreneceklerin: {skill}
+Шаг {n} из {all}	Step {n} of {all}	Paso {n} de {all}	Passo {n} de {all}	Langkah {n} dari {all}	Adım {n}/{all}
 закрыта	locked	cerrado	bloqueado	terkunci	kilitli
 начата	started	en curso	em curso	dimulai	başladı
