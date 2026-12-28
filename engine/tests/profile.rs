@@ -24,6 +24,8 @@ fn profile_written_by_godot_opens_completely() {
     let config = ConfigFile::parse(FILE).unwrap();
     let expected = Profile {
         uid: 1834935737693341378,
+        // Тайны профиля у игры на Godot нет: её придумывает версия на Rust к первому стуку.
+        secret: 0,
         nick: Some("Мурзик 7".into()),
         look: 0x1347,
         chest: None,
