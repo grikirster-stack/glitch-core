@@ -529,10 +529,10 @@ func _show_mission_end() -> void:
 	var sub: String = tr("Глава %d «%s»") % [int(m.chapter), tr(String(m.title))]
 	if nxt != "":
 		sub += tr(" · дальше — «%s»") % tr(String(Campaign.info(nxt).get("title", "")))
-	var head: String = tr(String(m.result_title))
+	var head: String = Tr.shown(String(m.result_title))
 	if head == "":
 		head = tr("ГЛАВА %d ПРОЙДЕНА") % int(m.chapter) if won else tr("ГЛАВА ПРОВАЛЕНА")
-	end_screen.show_mission(head, sub, tr(String(m.result_text)),
+	end_screen.show_mission(head, sub, Tr.shown(String(m.result_text)),
 			Mission.C_WIN if won else Mission.C_LOSE, _mission_stats(m), nxt != "")
 	end_screen.can_stay = won and m.id == "post_snow" and not Net.is_online()
 	if won:

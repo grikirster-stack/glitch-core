@@ -87,12 +87,12 @@ func _lines() -> Dictionary:
 	out["ящик/телефон"] = box.touch_hint()
 	var said: PackedStringArray = box.turned_note(player)
 	for i in said.size():
-		out["ящик/сменил груз %d" % i] = said[i]
+		out["ящик/сменил груз %d" % i] = Tr.shown(said[i])
 	box.free()
 	out["кормушка/E"] = tr("Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше.") % [0,
 			Balance.PET_FEEDER_CAP, tr(WormPets.TREATS_TEXT)]
 	for guard in ["light", "wall", "guard", ""]:
-		out["набег/%s" % guard] = WormPets.raid_saved_text(String(guard), WormPets.worm_name(1))
+		out["набег/%s" % guard] = Tr.shown(WormPets.raid_saved_text(String(guard), WormPets.worm_name(1)))
 	for i in WormPets.NAMES.size():
 		out["имя/%d" % i] = WormPets.worm_name(i)
 	for i in WormPets.DECOR.size():
@@ -168,12 +168,12 @@ func _notes_after(what: String, action: Callable) -> void:
 func _wild() -> void:
 	_bad = PackedStringArray()
 	var worm: GiantWorm = GiantWorm.create(World.cell_to_world(Vector2i(_bx + 8, _row)), 7)
-	var empty: String = worm.feed(player)
+	var empty: String = Tr.shown(worm.feed(player))
 	_english("дикий червь: пустая лапа", empty)
 	player.inv.add(IDs.I.APPLE, 1)
 	player.inv.selected = slot_of(IDs.I.APPLE)
 	hud.notes.clear()
-	var yum: String = worm.feed(player)
+	var yum: String = Tr.shown(worm.feed(player))
 	_english("дикий червь: яблоко", yum)
 	for n in hud.notes:
 		_english("слово о приручении", String(n.get("text", "")))

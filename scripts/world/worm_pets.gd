@@ -313,12 +313,12 @@ static func box_guard(box: RequestBox) -> String:
 static func raid_saved_text(guard: String, who: String) -> String:
 	match guard:
 		"light":
-			return Tr.s("%s подкрался к ящику червя, но испугался света и уполз. Фонарь бережёт груз!") % who
+			return Tr.pack("%s подкрался к ящику червя, но испугался света и уполз. Фонарь бережёт груз!", [who])
 		"wall":
-			return Tr.s("%s не смог прогрызть стену вокруг ящика червя и уполз.") % who
+			return Tr.pack("%s не смог прогрызть стену вокруг ящика червя и уполз.", [who])
 		"guard":
-			return Tr.s("%s подкрался к ящику червя, но твой червь его прогнал!") % who
-	return Tr.s("%s уполз от ящика червя.") % who
+			return Tr.pack("%s подкрался к ящику червя, но твой червь его прогнал!", [who])
+	return Tr.pack("%s уполз от ящика червя.", [who])
 
 
 ## Сказать хозяину червя, который носит в этот ящик (если он в игре).

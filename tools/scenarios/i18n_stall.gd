@@ -209,6 +209,13 @@ func _rental_keys() -> void:
 	var cap0: int = Game.rentals_max
 	Game.rentals_max = 0
 	keys.append(SkiRental.limit_denial())
+	var stands: Array[Vector2i] = [Vector2i(_bx + 6, _row), Vector2i(_bx + 9, _row)]
+	for c in stands:
+		put_machine("SkiRental", c, 0)
+	Game.rentals_max = stands.size()
+	var many: String = SkiRental.limit_denial()
+	for c in stands:
+		remove_machine(c)
 	Game.rentals_max = cap0
 	keys.append(SkiRental.hand_out(player, IDs.I.STONE))
 	keys.append(SkiRental.CLAIMED)
@@ -221,6 +228,8 @@ func _rental_keys() -> void:
 			odd.append("«%s» → «%s»" % [key, tr(String(key))])
 	ok("отказы проката и «прокат твой» — русские ключи, показ переводит: «%s»" % tr(String(keys[0])), odd.is_empty(),
 			" | ".join(odd))
+	ok("предел с числом уходит упакованным, и переводит его тот, кто видит: «%s»" % Tr.shown(many),
+			many.begins_with(Tr.PACKED) and not has_cyrillic(Tr.shown(many)))
 
 
 ## Ключи, где строки разошлись (для сообщения о провале).

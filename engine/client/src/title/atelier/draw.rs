@@ -1,6 +1,6 @@
 //! Оба холста начинаются в одной точке. Вся клетка, включая край, принимает мазок.
 use super::super::{centered, panel, portrait, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT};
-use super::{Editor, Spot};
+use super::{Editor, Purchase, Spot};
 use crate::{
     render::{blend, Canvas},
     text,
@@ -42,6 +42,8 @@ pub(super) fn rect(spot: Spot) -> Rect {
         Tab(Chest) => (136, 16, 78, 35),
         Tab(Hat) => (218, 16, 78, 35),
         Wear(i) => (490 + i as i32 * 40, 218, 36, 36),
+        Spool => (306, 267, 164, 34),
+        Shine => (478, 267, 138, 34),
         Clear => (24, 304, 144, 37),
         Back => (174, 304, 122, 37),
     }
@@ -67,14 +69,17 @@ impl Editor {
         c.rect(30, 29, 6, 4, MINT);
         c.label(48, 24, 2, "Ателье", TEXT);
         let (free, total) = (self.state.free(), self.state.threads());
-        let count = format!("{free} из {total}");
-        let label = if text::width(&count, 1) <= 200 {
-            format!("Нитки: свободно {count}")
-        } else {
-            format!("Нитки: {count}")
-        };
+        let count = format!("Нитки: {free} из {total}");
         let ink = if free == 0 { GOLD } else { MINT };
-        centered(c, 461, 24, 1, &label, ink);
+        centered(c, 388, 24, 1, &text::cut(&count, 26), ink);
+        centered(
+            c,
+            548,
+            24,
+            1,
+            &text::cut(&format!("Рыбки: {}", self.fish), 22),
+            GOLD,
+        );
         c.rect(306, 40, 310, 4, BORDER);
         c.rect(
             306,
@@ -84,7 +89,7 @@ impl Editor {
             ink,
         );
 
-        let button = |c: &mut Canvas<'_>, spot, name, on, fill| {
+        let button = |c: &mut Canvas<'_>, spot, name: &str, on, fill| {
             let (x, y, w, h) = rect(spot);
             let hot = pointed == Some(spot);
             let edge = if hot {
@@ -153,20 +158,51 @@ impl Editor {
         panel(c, (478, 58, 138, 204), BORDER, NIGHT);
         c.rect(509, 188, 78, 3, INK);
         portrait::cat(c, (548, 136), profile, tick);
-        if self.state.outfits() > 1 {
-            centered(c, 548, 202, 1, "Наряд", LIGHT);
-            for i in 0..self.state.outfits() {
-                button(
-                    c,
-                    Wear(i),
-                    ["1", "2", "3"][i],
-                    self.state.outfit() == i,
-                    INK,
-                );
-            }
-        } else {
-            centered(c, 548, 220, 1, "Наряд 1", LIGHT);
+        centered(c, 548, 202, 1, "Наряд", LIGHT);
+        let outfits = self.state.outfits();
+        for i in 0..outfits {
+            button(
+                c,
+                Wear(i),
+                ["1", "2", "3"][i],
+                self.state.outfit() == i,
+                INK,
+            );
         }
+        if outfits < 3 {
+            button(
+                c,
+                Wear(outfits),
+                "+",
+                self.armed == Some(Purchase::Outfit),
+                0x244057,
+            );
+        }
+        if self.state.threads() < self.state.cap() {
+            let price = self.state.spool_price();
+            let shade = if price > self.fish {
+                0x272b38
+            } else {
+                0x264b51
+            };
+            button(
+                c,
+                Spool,
+                &format!("+8 ниток за {price} рыбок"),
+                false,
+                shade,
+            );
+        } else {
+            centered(c, 388, 281, 1, "Ниток хватает", MINT);
+        }
+        let count = profile.shiny_threads.count_ones();
+        button(
+            c,
+            Shine,
+            &format!("Блёстка  {count}/5"),
+            matches!(self.armed, Some(Purchase::Shine(_))),
+            0x442f53,
+        );
         let clear = match (self.failed, self.confirm) {
             (true, true) => "Точно выйти?",
             (true, false) => "Без сохранения",
@@ -190,13 +226,13 @@ impl Editor {
                 LIGHT,
             )
         } else {
-            (self.note, GOLD)
+            (self.note.as_str(), GOLD)
         };
-        panel(c, (306, 270, 310, 71), BORDER, INK);
+        panel(c, (306, 305, 310, 36), BORDER, INK);
         let lines = text::wrap(note, 48);
-        let y = 302 - 6 * (lines.len().min(5) as i32 - 1);
-        for (i, line) in lines.iter().take(5).enumerate() {
-            centered(c, 461, y + i as i32 * 12, 1, &text::cut(line, 48), color);
+        let y = 319 - 5 * (lines.len().min(3) as i32 - 1);
+        for (i, line) in lines.iter().take(3).enumerate() {
+            centered(c, 461, y + i as i32 * 10, 1, &text::cut(line, 48), color);
         }
     }
 }

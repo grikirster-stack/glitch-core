@@ -671,6 +671,7 @@ python3 -B tools/engine_check.py climb
 нитки света видны в темноте. [Редактор](client/README.md#ателье) хранит изменения в профиле.
 Сверить с Godot можно командами `python3 -B tools/engine_check.py atelier_edit`,
 `python3 -B tools/engine_check.py atelier_patch` и `python3 -B tools/engine_check.py atelier_hat`.
+[Цены и покупки](src/atelier/shop.rs) сверяются через `python3 -B tools/engine_check.py atelier_shop`.
 
 ```sh
 python3 -B tools/engine_check.py cat

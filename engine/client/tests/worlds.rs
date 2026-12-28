@@ -389,8 +389,26 @@ fn world_from_a_friend_becomes_own() {
     let left = app.summary();
     app.receive(RELEASE, "castle.sav");
     assert_eq!(app.summary(), castle);
-    let files = fs::read_dir(dir.join("worlds")).unwrap().count();
-    assert_eq!(files, 5, "четыре мира и кошелёк");
+    let files = || {
+        let worlds = dir.join("worlds");
+        assert!(worlds.join("purse.txt").is_file());
+        assert!(worlds.join("purse.lock").is_file());
+        let mut names: Vec<_> = fs::read_dir(worlds)
+            .unwrap()
+            .map(|file| file.unwrap().path())
+            .collect();
+        names.sort();
+        names
+    };
+    let expected = files();
+    assert_eq!(
+        expected
+            .iter()
+            .filter(|p| p.extension().is_some_and(|ext| ext == "mgw"))
+            .count(),
+        4
+    );
+    assert_eq!(expected.len(), 6, "четыре мира, кошелёк и его блокировка");
     press(&mut app, Action::Right);
     press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);
@@ -407,7 +425,6 @@ fn world_from_a_friend_becomes_own() {
         app.render(&mut refused);
         assert!(refused != before, "игрок видит отказ");
     }
-    let files = fs::read_dir(dir.join("worlds")).unwrap().count();
-    assert_eq!(files, 5, "четыре мира и кошелёк");
+    assert_eq!(files(), expected);
     fs::remove_dir_all(dir).unwrap();
 }

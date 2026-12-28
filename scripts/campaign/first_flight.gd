@@ -605,21 +605,21 @@ func _arcs_hint() -> String:
 		if not is_instance_valid(m) or String(m.kind) != "Burner": continue
 		if bool(m.call("burning")): lit |= int(m.get("color"))
 		else: asleep |= _burner_color(m)
-	var steps := PackedStringArray()
+	var steps := []   # подсказку друзья получают в state(): переводит тот, кто читает
 	var switches := false
 	for color in [Beams.R,Beams.G,Beams.B]:
 		if (mask & color) == 0 or (lit & color) != 0: continue
 		if (asleep & color) != 0:
-			steps.append(tr(FLAME[color][0]))
+			steps.append(Tr.word(FLAME[color][0]))
 			switches = true
-		else: steps.append(tr(FLAME[color][1]))
+		else: steps.append(Tr.word(FLAME[color][1]))
 	for color in [Beams.R,Beams.G,Beams.B]:
 		if (lit & color) != 0 and (mask & color) == 0:
-			steps.append(tr(FLAME[color][2]))
+			steps.append(Tr.word(FLAME[color][2]))
 			switches = true
-	var arc: String = tr(ARC_NAME[want])
-	if steps.is_empty(): return tr("%s: свет уже идёт к ядру!") % arc
-	return tr("%s: %s%s.") % [arc, ", ".join(steps), tr(" (E пустой лапой)") if switches else ""]
+	var arc: String = Tr.word(ARC_NAME[want])
+	if steps.is_empty(): return Tr.pack("%s: свет уже идёт к ядру!", [arc])
+	return Tr.pack("%s: %s%s.", [arc, Tr.join(steps), Tr.word(" (E пустой лапой)") if switches else ""])
 
 
 ## Чем заряжена негорящая горелка (маска Beams; 0 — пустая).
@@ -957,14 +957,15 @@ func evaluate() -> void:
 const ANSWER_BELOW := "Тс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?"   # i18n: таблица
 
 
-## Итог главы для экрана победы: хост собирает его на своём языке (уходит всем в state()).
-func outro() -> String:
-	var message := tr(str(book.outro))
+## Итог главы для экрана победы: уходит всем в state(), переводит тот, кто читает.
+func outro_pack() -> String:
+	var message := [Tr.word(str(book.outro))]
 	if chapter in [3,4,5]:
-		message += tr(" Твой третий ящик — складной мост.") if cargo == "bridge" else tr(" Твой третий ящик — фонари.")
+		message.append(Tr.word(" Твой третий ящик — складной мост.") if cargo == "bridge" else Tr.word(" Твой третий ящик — фонари."))
 	if chapter == 5:
-		message += "\n" + tr(ANSWER_BELOW)
-	return message
+		message.append("\n")
+		message.append(Tr.word(ANSWER_BELOW))
+	return Tr.join(message, "")
 
 
 func _story() -> Dictionary:

@@ -421,10 +421,10 @@ func _smell() -> Node2D:
 
 ## «2 червя», «5 червей».
 static func _worms_word(n: int) -> String:
-	return Lore._plural(n, PackedStringArray(["червь", "червя", "червей"]))
+	return Tr.plural(n, ["червь", "червя", "червей"])
 
 
-## E у червя с лакомством в лапе (хост и одиночная): угостить. Строка — что сказать герою.
+## E у червя с лакомством в лапе (хост и одиночная): угостить. Строка — что сказать герою (Tr.pack).
 ## Любимое лакомство червя края — сразу два сердечка. Последнее угощение не тратится,
 ## пока у героя нет свободной норы или места для ещё одного червя.
 func feed(by: Node2D) -> String:
@@ -433,31 +433,31 @@ func feed(by: Node2D) -> String:
 	var inv = by.get("inv")
 	var sel: ItemStack = inv.selected_stack() if inv != null else null
 	if sel == null or sel.is_empty() or not WormPets.is_bait(sel.id, style):
-		return tr("%s любит вкусненькое: возьми в лапу %s — и E.") % [worm_name(), tr(WormPets.TREATS_TEXT)]
+		return Tr.pack("%s любит вкусненькое: возьми в лапу %s — и E.", [worm_word(), Tr.word(WormPets.TREATS_TEXT)])
 	if state == St.EAT:
-		return tr("%s ещё жуёт. Подожди!") % worm_name()
+		return Tr.pack("%s ещё жуёт. Подожди!", [worm_word()])
 	if state == St.RAID:
 		# Набег: угощение вместо груза — и червь уползает довольный.
 		inv.remove_id(sel.id, 1)
 		_raid_leave()
 		_sound("pickup", -6.0, 0.6)
-		return tr("%s взял угощение вместо груза и уполз довольный. Ящик цел!") % worm_name()
+		return Tr.pack("%s взял угощение вместо груза и уполз довольный. Ящик цел!", [worm_word()])
 	WormPets.introduce(by)
 	var have: int = WormPets.owned(by)
 	var top: int = WormPets.limit(by)
 	if have >= top:
 		if top >= int(Balance.PET_LIMITS[Balance.PET_LIMITS.size() - 1]):
-			return tr("У тебя уже %d %s — больше не бывает.") % [have, _worms_word(have)]
+			return Tr.pack("У тебя уже %d %s — больше не бывает.", [have, _worms_word(have)])
 		if top <= 1:
-			return tr("У тебя уже есть ручной червь — %s. Второго разрешит навык «Мастер червей».") \
-					% WormPets.home_of(by).worm_name()
-		return tr("У тебя уже %d %s. Ещё одного разрешит следующий уровень «Мастера червей».") % [have, _worms_word(have)]
+			return Tr.pack("У тебя уже есть ручной червь — %s. Второго разрешит навык «Мастер червей».",
+					[WormPets.home_of(by).worm_word()])
+		return Tr.pack("У тебя уже %d %s. Ещё одного разрешит следующий уровень «Мастера червей».", [have, _worms_word(have)])
 	var gain: int = 2 if sel.id == WormPets.favorite(style) else 1
 	if hearts + gain >= Balance.PET_HEARTS:
 		if WormPets.world_full():
 			return "В этом мире уже слишком много ручных червей."   # i18n: таблица — ключ, переводит показ (_notify)
 		if WormPets.free_burrow(by) == null:
-			return tr("%s почти твой друг, но ему негде жить! Сделай нору, поставь её — и угости ещё раз.") % worm_name()
+			return Tr.pack("%s почти твой друг, но ему негде жить! Сделай нору, поставь её — и угости ещё раз.", [worm_word()])
 	inv.remove_id(sel.id, 1)
 	hearts = mini(hearts + gain, Balance.PET_HEARTS)
 	_friend = by
@@ -466,10 +466,10 @@ func feed(by: Node2D) -> String:
 	_calm_t = Balance.PET_EAT_TIME + Balance.PET_CALM_TIME
 	_sniff_t = 0.0
 	_sound("pickup", -6.0, 0.6)
-	var yum: String = tr("Ням-ням! Любимое лакомство — сразу два сердечка! ") if gain > 1 else tr("Ням! ")
+	var yum: String = Tr.word("Ням-ням! Любимое лакомство — сразу два сердечка! ") if gain > 1 else Tr.word("Ням! ")
 	if hearts >= Balance.PET_HEARTS:
-		return tr("%sТри сердечка — %s теперь твой друг!") % [yum, worm_name()]
-	return tr("%sСердечко %d из %d. Угости ещё!") % [yum, hearts, Balance.PET_HEARTS]
+		return Tr.pack("%sТри сердечка — %s теперь твой друг!", [yum, worm_word()])
+	return Tr.pack("%sСердечко %d из %d. Угости ещё!", [yum, hearts, Balance.PET_HEARTS])
 
 
 ## Жуёт угощение. Дожевал третье — уползает жить в нору героя.
@@ -511,7 +511,7 @@ func _raid_tick(delta: float) -> void:
 		if guard == "" and scary_light(World.world_to_cell(global_position), style) > Balance.WORM_LIGHT_FEAR:
 			guard = "light"
 		if guard != "":
-			WormPets.tell_box_owner(box, WormPets.raid_saved_text(guard, worm_name()), Color(0.75, 1.0, 0.7))
+			WormPets.tell_box_owner(box, WormPets.raid_saved_text(guard, worm_word()), Color(0.75, 1.0, 0.7))
 			_raid_leave()
 			return
 	_raid_t -= delta

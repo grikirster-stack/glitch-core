@@ -20,8 +20,8 @@ extends RefCounted
 ## ящик червя дикие черви не грызут (WormRaids). Срок работы хозяйства задаёт запас,
 ## который хозяин оставил: рыбки в копилке, лакомства в кормушке, место в сундуках.
 ##
-## Строки собирает хост и шлёт вошедшему готовыми (CoopEv.AWAY): на языке хоста — как и всё,
-## что постройки говорят своему хозяину.
+## Строки собирает хост (packs) и шлёт вошедшему упакованными (Tr.pack, CoopEv.AWAY): переводит их тот, кто
+## вернулся (filled). Кто его зовёт, он считает у себя сам — по той же доске, что в журнале.
 
 ## Видов вещей в отметке, не больше (самые многочисленные): запись героя не должна расти.
 const ITEMS_MAX: int = 64
@@ -30,8 +30,8 @@ const CALLS_SHOWN: int = 2
 ## Ников в строке «Заходили».
 const GUESTS_SHOWN: int = 4
 ## Сосед мира в карточке (ADR-016, этап В8): самых больших счетов его работы и названий его
-## новых построек в строке. Строка — не длиннее пакета: NetCodec.encode_coop_away режет длинную
-## по букве, и названия построек убавляются, пока строка не влезет.
+## новых построек в строке. Строка — не длиннее ROW_BYTES байт по-русски: карточку читают и на телефоне,
+## и названия построек убавляются, пока строка не влезет.
 const KEEPER_WORK_SHOWN: int = 3
 const KEEPER_BUILT_SHOWN: int = 3
 const ROW_BYTES: int = 255
@@ -150,11 +150,15 @@ static func clean(v) -> Dictionary:
 
 ## «5 мин», «3 ч», «2 дн» — сколько игрока не было (без точки: её ставит фраза).
 static func span_text(seconds: float) -> String:
+	return Tr.shown(span_pack(seconds))
+
+
+static func span_pack(seconds: float) -> String:
 	if seconds < 3600.0:
-		return Tr.s("%d мин") % maxi(1, int(seconds / 60.0))
+		return Tr.pack("%d мин", [maxi(1, int(seconds / 60.0))])
 	if seconds < 86400.0:
-		return Tr.s("%d ч") % int(seconds / 3600.0)
-	return Tr.s("%d дн") % int(seconds / 86400.0)
+		return Tr.pack("%d ч", [int(seconds / 3600.0)])
+	return Tr.pack("%d дн", [int(seconds / 86400.0)])
 
 
 ## Строки карточки вернувшемуся герою hero по отметке его ухода was: [[текст, значок], …],
@@ -163,6 +167,38 @@ static func span_text(seconds: float) -> String:
 ## показывать нечего: отметки нет, уходил меньше чем на Balance.AWAY_MIN или за это время
 ## ничего не случилось.
 static func rows(hero, was: Dictionary) -> Array:
+	return filled(packs(hero, was), hero)
+
+
+## Карточка вернувшегося hero на его устройстве: строки хоста — на его языке, на месте пустой — кто его зовёт.
+## Осталось одно приветствие — карточки нет.
+static func filled(got: Array, hero) -> Array:
+	var out: Array = []
+	for row in got:
+		if String(row[0]) == CALLS:
+			out.append_array(call_rows(hero))
+		else:
+			out.append([Tr.shown(String(row[0])), int(row[1])])
+	return out.slice(0, Away.ROWS_MAX + 1) if out.size() > 1 else []
+
+
+## Строка без слов в карточке от хоста: сюда вернувшийся вставит, кто его зовёт (call_rows).
+const CALLS: String = ""
+
+
+## Кто зовёт: первые строки «?» его доски; остальных покажет колокольчик.
+static func call_rows(hero) -> Array:
+	var out: Array = []
+	var calls: Array = FarmBoard.build(hero).get("calls", [])
+	for c in calls.slice(0, CALLS_SHOWN):
+		out.append([Tr.s("Зовёт %s — %s.") % [String(c["name"]), String(c["text"])], int(c["icon"])])
+	if calls.size() > CALLS_SHOWN:
+		out.append([Tr.s("И ещё зовут: %d — колокольчик покажет, кто и где.") % (calls.size() - CALLS_SHOWN), IDs.I.NONE])
+	return out
+
+
+## Строки rows, как их шлёт хост: Tr.pack — переведёт вернувшийся.
+static func packs(hero, was: Dictionary) -> Array:
 	# Новость о спавшем мире ждёт WOKE_KEEP секунд, дальше она устарела.
 	if absi(Away.now() - woke_at) > WOKE_KEEP:
 		woke = {}
@@ -186,7 +222,7 @@ static func rows(hero, was: Dictionary) -> Array:
 	var away: float = float(Away.now() - int(was["at"]))
 	if away < Balance.AWAY_MIN:
 		return []
-	var out: Array = [[Tr.s("С возвращением! Тебя не было %s.") % span_text(away), IDs.I.NONE]]
+	var out: Array = [[Tr.pack("С возвращением! Тебя не было %s.", [span_pack(away)]), IDs.I.NONE]]
 	# Что прибавилось в его сундуках и ящиках.
 	var goods: Dictionary = {}
 	for id in have["items"]:
@@ -194,7 +230,7 @@ static func rows(hero, was: Dictionary) -> Array:
 		if more > 0:
 			goods[id] = more
 	if not goods.is_empty():
-		out.append([Tr.s("В сундуках прибавилось: %s.") % Away._listed(goods), Away._top(goods)])
+		out.append([Tr.pack("В сундуках прибавилось: %s.", [Away._listed_pack(goods)]), Away._top(goods)])
 	# Рейсы его червей.
 	var trips: int = 0
 	var busy: Array = []
@@ -204,68 +240,69 @@ static func rows(hero, was: Dictionary) -> Array:
 			trips += done
 			busy.append(key)
 	if trips > 0:
-		var who: String = _worm_name(String(busy[0])) if busy.size() == 1 else ""
-		out.append([(Tr.s("%s сходил в рейсы: %d.") % [who, trips]) if who != "" else Tr.s("Черви сходили в рейсы: %d.") % trips,
+		var who: String = _worm_word(String(busy[0])) if busy.size() == 1 else ""
+		out.append([Tr.pack("%s сходил в рейсы: %d.", [who, trips]) if who != "" else Tr.pack("Черви сходили в рейсы: %d.", [trips]),
 				IDs.I.WORM_BURROW])
 	# Копилки: сколько оставил и сколько есть — зарплата, улов рыбаков и выручка продавца вместе.
 	if int(have["fish"]) != int(was["fish"]):
-		out.append([Tr.s("В копилках было рыбок: %d, стало: %d.") % [int(was["fish"]), int(have["fish"])], IDs.I.FISH_PAIL])
+		out.append([Tr.pack("В копилках было рыбок: %d, стало: %d.", [int(was["fish"]), int(have["fish"])]), IDs.I.FISH_PAIL])
 	# История без него: раньше о ней говорил только журнал.
 	var news: String = tale_row(was.get("tale", []))
 	if news != "":
 		out.append([news, IDs.I.GARLAND])
-	# Кто зовёт: первые строки «?» его доски; остальных покажет колокольчик.
-	var calls: Array = FarmBoard.build(hero).get("calls", [])
-	for c in calls.slice(0, CALLS_SHOWN):
-		out.append([Tr.s("Зовёт %s — %s.") % [String(c["name"]), String(c["text"])], int(c["icon"])])
-	if calls.size() > CALLS_SHOWN:
-		out.append([Tr.s("И ещё зовут: %d — колокольчик покажет, кто и где.") % (calls.size() - CALLS_SHOWN), IDs.I.NONE])
+	if not (FarmBoard.build(hero).get("calls", []) as Array).is_empty():
+		out.append([CALLS, IDs.I.NONE])
 	# Мир спал и дошёл по часам: что выросло — первому вошедшему.
-	out.append_array(Away.world_lines(world))
+	out.append_array(Away.world_packs(world))
 	# Что сделал сосед мира, пока его не было (ADR-016, этап В8).
 	out.append_array(keeper_rows(int(was["day"])))
 	# Кто заходил, пока его не было.
 	var guests: Array = visitors(int(was["day"]), Chronicle.clean_text(Chronicle.nick_of(hero), Chronicle.NICK_MAX))
 	if not guests.is_empty():
-		out.append([Tr.s("Заходили: %s.") % Chronicle.names(guests, GUESTS_SHOWN), IDs.I.NONE])
+		out.append([Tr.pack("Заходили: %s.", [Chronicle.names_pack(guests, GUESTS_SHOWN)]), IDs.I.NONE])
 	if out.size() == 1:
 		return []
 	return out.slice(0, Away.ROWS_MAX + 1)
 
 
-## Что в истории нового с отметки was — одной строкой, словами хроники мира (Chronicle.sentences). "" — ничего или
-## отметка старой сборки. Не влезает в пакет — уступает то, что было раньше: в журнале оно есть.
+## Что в истории нового с отметки was — одной строкой, словами хроники мира (Chronicle.sentences), Tr.pack. "" —
+## ничего или отметка старой сборки. Строка длинная — уступает то, что было раньше: в журнале оно есть.
 static func tale_row(was: Array) -> String:
 	if was.is_empty():
 		return ""
 	var now: Array = tale()
 	var parts: Array = []
 	if int(now[4]) > int(was[4]):
-		parts.append(Tr.s("На стук снизу ответили"))
+		parts.append(Tr.word("На стук снизу ответили"))
 	var letters: Array = []
 	for land in SevenLetters.LANDS.size():
 		if ((int(now[0]) & ~int(was[0])) >> land) & 1:
-			letters.append(Tr.quote(Tr.s(SevenLetters.TITLES[land])))
+			letters.append(Tr.quoted(SevenLetters.TITLES[land]))
 	if letters.size() > TALE_LETTERS:
-		parts.append(Tr.s("Сложено писем: %d") % letters.size())
+		parts.append(Tr.pack("Сложено писем: %d", [letters.size()]))
 	elif not letters.is_empty():
-		parts.append(Tr.s("Сложено: %s") % ", ".join(PackedStringArray(letters)))
+		parts.append(Tr.pack("Сложено: %s", [Tr.join(letters)]))
 	if int(was[1]) == 0 and int(now[1]) > 0:
-		parts.append(Tr.s("За озером выросла роща «%s»") % StarEchoSong.name_for(Game.star_song.color, Game.star_song.beats))
+		parts.append(Tr.pack("За озером выросла роща «%s»", [StarEchoSong.packed(Game.star_song.tune(Game.star_song.color))]))
 	if int(now[1]) > maxi(1, int(was[1])):
 		# TRANSLATORS: карточка вернувшемуся в сетевой мир: друзья дали имена новым местам за озером; %d — скольким
-		parts.append(Tr.s("Новых имён за озером: %d") % (int(now[1]) - maxi(1, int(was[1]))))
+		parts.append(Tr.pack("Новых имён за озером: %d", [int(now[1]) - maxi(1, int(was[1]))]))
 	if int(now[2]) > int(was[2]):
 		# TRANSLATORS: карточка вернувшемуся в сетевой мир: на сигнал котёнок впервые спел имя рощи сам, без повторов
-		parts.append(Tr.s("Котёнок запел сам"))
+		parts.append(Tr.word("Котёнок запел сам"))
 	if int(now[3]) > int(was[3]):
-		parts.append(Tr.s("В новом мире посажено семечко"))
+		parts.append(Tr.word("В новом мире посажено семечко"))
 	while not parts.is_empty():
-		var row: String = "%s %s." % [Tr.s(Knock.TITLE), ". ".join(PackedStringArray(parts))]
-		if row.to_utf8_buffer().size() <= ROW_BYTES:
+		var row: String = Tr.pack("%s %s.", [Tr.word(Knock.TITLE), Tr.join(parts, ". ")])
+		if _fits(row):
 			return row
 		parts.pop_front()
 	return ""
+
+
+## Влезает ли строка карточки.
+static func _fits(row: String) -> bool:
+	return Tr.shown(row).to_utf8_buffer().size() <= ROW_BYTES
 
 
 ## Новичку, которого позвали посреди истории: что здесь уже было — одной строкой ленты, под тем же заголовком, что у
@@ -292,24 +329,24 @@ static func tale_so_far() -> String:
 ## сундуках, тут не считаем: сундуки уже не его.
 static func lapse_rows(uid: int, gone: Dictionary, left: int = 0) -> Array:
 	var since: int = left if left > 0 else int(gone.get("seen", 0))
-	var out: Array = [[Tr.s("С возвращением! Тебя не было %s.") % span_text(float(Away.now() - since)), IDs.I.NONE]
-			if since > 0 else [Tr.s("С возвращением!"), IDs.I.NONE]]
-	out.append([Tr.s("Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики.")
-			% NetLapse.days, IDs.I.CHEST])
-	out.append([Tr.s("Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."), IDs.I.NONE])
+	var out: Array = [[Tr.pack("С возвращением! Тебя не было %s.", [span_pack(float(Away.now() - since))]), IDs.I.NONE]
+			if since > 0 else [Tr.word("С возвращением!"), IDs.I.NONE]]
+	out.append([Tr.pack("Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики.",
+			[NetLapse.days]), IDs.I.CHEST])
+	out.append([Tr.word("Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."), IDs.I.NONE])
 	var cats: int = Workers.waiting_of(uid).size()
 	if cats > 0:
-		out.append([Tr.s("Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d.") % cats, IDs.I.WORK_BASKET])
+		out.append([Tr.pack("Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d.", [cats]), IDs.I.WORK_BASKET])
 	return out
 
 
-## Имя червя из норы по ключу "x,y" ("" — норы уже нет).
-static func _worm_name(key: String) -> String:
+## Имя червя из норы по ключу "x,y" словом для Tr.pack ("" — норы уже нет).
+static func _worm_word(key: String) -> String:
 	var parts: PackedStringArray = key.split(",")
 	if parts.size() != 2:
 		return ""
 	var b: WormBurrow = World.machines.get(Vector2i(int(parts[0]), int(parts[1]))) as WormBurrow
-	return b.worm_name() if b != null and is_instance_valid(b) and b.has_worm else ""
+	return b.worm_word() if b != null and is_instance_valid(b) and b.has_worm else ""
 
 
 ## Есть ли у игрока что-то в мире — по записи holdings или по отметке ухода: вещи в его
@@ -370,16 +407,16 @@ static func keeper_rows(day: int) -> Array:
 		var count_a: int = int(counts[Chronicle.WORK[a][0]])
 		var count_b: int = int(counts[Chronicle.WORK[b][0]])
 		return count_a > count_b or (count_a == count_b and a < b))
-	var parts: PackedStringArray = PackedStringArray()
+	var parts: Array = []
 	for k in work.slice(0, KEEPER_WORK_SHOWN):
-		parts.append("%s: %d" % [Tr.s(String(Chronicle.WORK[k][1])), int(counts[Chronicle.WORK[k][0]])])
+		parts.append(Tr.pack("%s: %d", [Tr.word(String(Chronicle.WORK[k][1])), int(counts[Chronicle.WORK[k][0]])]))
 	if not parts.is_empty():
-		out.append([Tr.s("%s за это время — %s.") % [name, ", ".join(parts)], IDs.I.STONE])
+		out.append([Tr.pack("%s за это время — %s.", [Tr.word(name), Tr.join(parts)]), IDs.I.STONE])
 	var built: String = _built_line(did["lib"], int(did["own"]))
 	if built != "":
 		out.append([built, IDs.I.PLANKS])
 	if int(did["mine"]) > 0:
-		out.append([Tr.s("Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я") % int(did["mine"]) + ".",
+		out.append([Tr.join([Tr.pack("Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я", [int(did["mine"])]), "."], ""),
 				IDs.I.STONE])
 	return out
 
@@ -388,24 +425,24 @@ static func keeper_rows(day: int) -> Array:
 ## пакет, не больше KEEPER_BUILT_SHOWN; не влезло ни одно — только сколько их; и сколько своих
 ## построек он придумал и построил.
 static func _built_line(lib: Array, own: int) -> String:
-	var tail: String = (Tr.s("Придумано и построено своих построек: %d") % own + ".") if own > 0 else ""
+	var tail: String = Tr.join([Tr.pack("Придумано и построено своих построек: %d", [own]), "."], "") if own > 0 else ""
 	if lib.is_empty():
 		return tail
 	var line: String = ""
 	for shown in range(mini(lib.size(), KEEPER_BUILT_SHOWN), -1, -1):
-		var listed: PackedStringArray = PackedStringArray()
+		var listed: Array = []
 		for title in lib.slice(0, shown):
-			listed.append(Tr.quote(String(title)))
-		var what: String = ", ".join(listed)
+			listed.append(Tr.quoted(String(title)))
+		var what: Array = [Tr.join(listed)]
 		if shown == 0:
-			what = str(lib.size())
+			what = [str(lib.size())]
 		elif lib.size() > shown:
-			what += Tr.s(" и ещё %d") % (lib.size() - shown)
-		var head: String = Tr.s("Новая постройка") if lib.size() == 1 else Tr.s("Новые постройки")
-		line = "%s: %s." % [head, what]
+			what.append(Tr.pack(" и ещё %d", [lib.size() - shown]))
+		var head: String = Tr.word("Новая постройка") if lib.size() == 1 else Tr.word("Новые постройки")
+		line = Tr.pack("%s: %s.", [head, Tr.join(what, "")])
 		if tail != "":
-			line += " " + tail
-		if line.to_utf8_buffer().size() <= ROW_BYTES:
+			line = Tr.join([line, tail], " ")
+		if _fits(line):
 			break
 	return line
 

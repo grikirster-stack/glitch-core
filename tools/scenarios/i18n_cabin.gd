@@ -108,15 +108,15 @@ func _plants(out: Dictionary) -> void:
 	for kind in Plant.KINDS:
 		out["растение/%s" % kind] = tr(String(Plant.KINDS[kind]["name"]))
 	var wheat: int = _plant("wheat")
-	out["растение/колоски ждут"] = Game.plant_pick(player, wheat)
+	out["растение/колоски ждут"] = Tr.shown(Game.plant_pick(player, wheat))
 	Game.flora[wheat] = 3
-	out["растение/колоски собраны"] = Game.plant_pick(player, wheat)
+	out["растение/колоски собраны"] = Tr.shown(Game.plant_pick(player, wheat))
 	var nest: int = _plant("nest")
-	out["растение/гнездо ждёт"] = Game.plant_pick(player, nest)
-	out["растение/гнездо не рубят"] = Game.chop_plant(player, nest)
+	out["растение/гнездо ждёт"] = Tr.shown(Game.plant_pick(player, nest))
+	out["растение/гнездо не рубят"] = Tr.shown(Game.chop_plant(player, nest))
 	var apple: int = _plant("apple")
 	seed(CHOP_SEED)
-	out["растение/яблоня срублена"] = Game.chop_plant(player, apple)
+	out["растение/яблоня срублена"] = Tr.shown(Game.chop_plant(player, apple))
 
 
 ## Посадить взрослое растение вида kind там, где растёт первое живое растение мира; номер в
@@ -143,14 +143,14 @@ func _mur(out: Dictionary) -> void:
 	g.set_physics_process(false)
 	out["Мур/табличка"] = tr(GiantCat.NAME)
 	g.state = GiantCat.St.WANDER
-	out["Мур/погладить"] = g.pet(player)
-	out["Мур/уже доволен"] = g.pet(player)
+	out["Мур/погладить"] = Tr.shown(g.pet(player))
+	out["Мур/уже доволен"] = Tr.shown(g.pet(player))
 	g._pet_at.clear()
 	g.state = GiantCat.St.NAP
-	out["Мур/во сне"] = g.pet(player)
+	out["Мур/во сне"] = Tr.shown(g.pet(player))
 	select_empty_slot()
 	g.state = GiantCat.St.ANGRY
-	out["Мур/сердится"] = g.pet(player)
+	out["Мур/сердится"] = Tr.shown(g.pet(player))
 	g.state = GiantCat.St.WANDER
 	_notes.clear()
 	g.provoke(player)

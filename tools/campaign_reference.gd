@@ -59,7 +59,7 @@ func _open_campaign() -> bool:
 	_tool = load("res://scripts/campaign/flight_instrument.gd")
 	_story = GDScript.new()
 	_story.source_code = "extends \"res://scripts/campaign/first_flight.gd\"\nvar lines: Array = []\n\n" \
-			+ "func say(text: String, color: Color = C_VOICE) -> void:\n\tlines.append(text)\n\tsuper(text, color)\n"
+			+ "func say(text: String, color: Color = C_VOICE) -> void:\n\tlines.append(Tr.shown(text))\n\tsuper(text, color)\n"
 	if _story.reload() != OK:
 		printerr("Глава не собралась")
 		return false
@@ -185,7 +185,7 @@ func _sight() -> Dictionary:
 		"stage": _m.stage,
 		"found": _m.found.keys(),
 		"open": _m.stations.keys().filter(func(key: String) -> bool: return _m.available(key)),
-		"hint": _m.live_hint() if is_running else "",
+		"hint": Tr.shown(_m.live_hint()) if is_running else "",
 		"goals": goals,
 		"near": [near["key"], near["label"], near["pos"]] if not near.is_empty() else [],
 		"party": _m.runners.duplicate(),

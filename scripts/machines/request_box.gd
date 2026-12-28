@@ -342,23 +342,24 @@ func touch_hint() -> String:
 ## Что сказать тому, кто сменил образец (Player после поворота): что теперь понесёт червь —
 ## или почему не понесёт и что с этим делать. Раньше поворот молчал: выбрал железную руду —
 ## и червь вставал с «?» без объяснений («почему червь требует каменный зуб после одного
-## рейса и что мне с этим делать?» — плейтест, декабрь 2026).
+## рейса и что мне с этим делать?» — плейтест, декабрь 2026). Строки — Tr.pack: сменил образец и
+## герой клиента, а говорит хост.
 func turned_note(_hero) -> PackedStringArray:
 	var want: int = wanted()
-	var name: String = Tr.lower(Tr.s(DB.item_name(want)))
+	var name: String = Tr.word(DB.item_name(want), true)
 	var home: WormBurrow = WormPets.burrow_of(self)
 	var need: int = missing_gear()
 	if need > 0:
 		if home == null:
-			return PackedStringArray([tr("Груз «%s» — для червя, у которого есть %s. Пока выбери другой груз.")
-					% [name, Tr.lower(WormPets.gear_name(need))]])
+			return PackedStringArray([Tr.pack("Груз «%s» — для червя, у которого есть %s. Пока выбери другой груз.",
+					[name, WormPets.gear_word(need, true)])])
 		# Нора то же самое скажет сама, когда червь встанет ждать, — второй раз не нужно.
 		home.gear_told(need)
-		return home.gear_help_lines(need)
+		return home.gear_help_packs(need)
 	if home == null:
-		return PackedStringArray([tr("Ящик червя: %s. Червь из норы рядом будет носить этот груз сюда.") % name])
-	return PackedStringArray([tr("Ящик червя: %s. %s принесёт за рейс %d.") % [name, home.worm_name(),
-			home.load_of(want, false)]])
+		return PackedStringArray([Tr.pack("Ящик червя: %s. Червь из норы рядом будет носить этот груз сюда.", [name])])
+	return PackedStringArray([Tr.pack("Ящик червя: %s. %s принесёт за рейс %d.", [name, home.worm_word(),
+			home.load_of(want, false)])])
 
 
 func _draw() -> void:

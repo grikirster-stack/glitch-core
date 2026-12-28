@@ -261,16 +261,21 @@ static func holes(dna: int) -> float:
 
 ## ДНК словами — цвета нашивки по убыванию: «красный, жёлтый и белый».
 static func words(dna: int) -> String:
-	var names: PackedStringArray = PackedStringArray()
+	return Tr.shown(words_pack(dna))
+
+
+## То же для Tr.pack: дерево посадил друг, и цвета он прочтёт на своём языке.
+static func words_pack(dna: int) -> String:
+	var names: Array = []
 	for k in 3:
-		var name: String = Tr.s(Atelier.PALETTE_NAMES[color_index(dna, k)])
+		var name: String = Tr.word(Atelier.PALETTE_NAMES[color_index(dna, k)])
 		if not names.has(name):
 			names.append(name)
 	if names.size() == 1:
 		return names[0]
 	if names.size() == 2:
-		return Tr.f("{a} и {b}", {"a": names[0], "b": names[1]})
-	return Tr.f("{a}, {b} и {c}", {"a": names[0], "b": names[1], "c": names[2]})
+		return Tr.pack("{a} и {b}", {"a": names[0], "b": names[1]})
+	return Tr.pack("{a}, {b} и {c}", {"a": names[0], "b": names[1], "c": names[2]})
 
 
 # ------------------------------------------------------------------ СКРЕЩИВАНИЕ (§ 4.6, #955)

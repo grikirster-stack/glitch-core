@@ -577,7 +577,7 @@ func provoke(by: Node2D) -> void:
 					Color(1.0, 0.6, 0.5))
 
 
-## E у Мура (хост и одиночная): погладить, угостить. Строка — что сказать герою.
+## E у Мура (хост и одиночная): погладить, угостить. Строка — что сказать герою (Tr.pack).
 func pet(by: Node2D) -> String:
 	if by == null or not is_instance_valid(by):
 		return ""
@@ -588,22 +588,22 @@ func pet(by: Node2D) -> String:
 			inv.remove_id(sel.id, 1)
 			_calm(true)
 			_sound("cat_meow", -4.0, 0.7)
-			return tr("Ням-ням! %s простил тебя. Мур-р-р!") % tr(NAME)
-		return tr("%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E.") % tr(NAME)
+			return Tr.pack("Ням-ням! %s простил тебя. Мур-р-р!", [Tr.word(NAME)])
+		return Tr.pack("%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E.", [Tr.word(NAME)])
 	_hearts_t = 1.2
 	_sound("cat_meow", -8.0, 0.6)
 	DailyTask.note("mur")   # задание дня «найди Большого Мура и погладь его» (ADR-023, § 7)
 	var key: int = by.get_instance_id()
 	var last: float = float(_pet_at.get(key, -1.0e9))
 	if Game.game_time - last < Balance.GIANT_PET_CD:
-		return tr("Мур-р… %s уже доволен. Приходи попозже!") % tr(NAME)
+		return Tr.pack("Мур-р… %s уже доволен. Приходи попозже!", [Tr.word(NAME)])
 	_pet_at[key] = Game.game_time
 	var was: float = float(by.get("hp"))
 	var top: float = float(by.call("max_hp")) if by.has_method("max_hp") else Player.MAX_HP
 	by.set("hp", minf(top, was + Balance.GIANT_PET_HEAL))
 	if state == St.NAP:
-		return tr("Мур-р-р… %s мурлычет во сне. +%d здоровья") % [tr(NAME), int(Balance.GIANT_PET_HEAL)]
-	return tr("Мур-р-р! %s доволен. +%d здоровья") % [tr(NAME), int(Balance.GIANT_PET_HEAL)]
+		return Tr.pack("Мур-р-р… %s мурлычет во сне. +%d здоровья", [Tr.word(NAME), int(Balance.GIANT_PET_HEAL)])
+	return Tr.pack("Мур-р-р! %s доволен. +%d здоровья", [Tr.word(NAME), int(Balance.GIANT_PET_HEAL)])
 
 
 func _update_flags() -> void:

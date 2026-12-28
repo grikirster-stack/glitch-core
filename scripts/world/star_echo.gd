@@ -787,7 +787,7 @@ func _tick_guest(p, delta: float) -> void:
 		_sing(song.tune(song.color), _guest_source, false, 0)
 		var latest: Array[int] = song.words.back().notes
 		p.tell(Tr.pack("Гость во сне: «%s… Там у вещей не было имён. Теперь они зовут друг друга. %s!»", [
-				StarEchoSong.name_for(song.color, song.beats), StarEchoSong.title(latest)]), StarEchoArt.LIGHT)
+				StarEchoSong.packed(song.tune(song.color)), StarEchoSong.packed(latest)]), StarEchoArt.LIGHT)
 	if _guest_started and _source == _guest_source and song.dream < _guest_stage and _left == 0:
 		if not _reply:
 			# Последняя названная вещь впервые отвечает самой роще.
