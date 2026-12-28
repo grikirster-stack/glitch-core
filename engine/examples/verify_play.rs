@@ -67,7 +67,7 @@ pub fn check(system: &str) {
     let mut booms = [0.0; 4];
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     let mut brews = BTreeMap::new();
-    let mut goals = BTreeMap::new();
+    let (mut goals, mut moods) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -233,6 +233,10 @@ pub fn check(system: &str) {
                     let rust = world.balls.list.iter().flat_map(Ball::numbers);
                     same &= agree(&when, "мячики", balls, rust)
                         & meet_players(&when, &world, expected, frame, &mut goals);
+                }
+                if let Some(mood) = expected.list("moods").get(frame) {
+                    let words = &expected.list("purrs")[frame];
+                    same &= meet_giant(&when, &world, mood, words, &mut moods);
                 }
                 if let Some(godot) = bangs.get(frame) {
                     let rust = blasts(&world);
@@ -408,6 +412,9 @@ pub fn check(system: &str) {
     }
     if !goals.is_empty() {
         println!("Что было с мячиками: {goals:?}");
+    }
+    if !moods.is_empty() {
+        println!("Что было с Большим Муром: {moods:?}");
     }
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
@@ -586,13 +593,7 @@ fn meet_players(
         stands.into_iter().chain(cat.ball_numbers())
     });
     let mut same = agree(when, "соседи", &expected.list("folk")[frame], cats);
-    let is_cheer = |words: &&String| CHEERS.iter().any(|start| words.starts_with(start));
-    let said: Vec<&str> = world
-        .said
-        .iter()
-        .filter(is_cheer)
-        .map(|said| &**said)
-        .collect();
+    let said = said_about(world, &CHEERS);
     let godot = &expected.list("cheers")[frame];
     if godot.as_str() != Some(&said.join("\n")) {
         eprintln!("{when}, о мячике\n  Godot {godot:?}\n  Rust  {said:?}");
@@ -629,6 +630,52 @@ fn meet_players(
         "взмахов соседей",
         folk(world).filter(|(_, cat)| cat.swings()).count(),
     );
+    same
+}
+
+/// Что сказано на этом шаге с таким началом.
+fn said_about<'a>(world: &'a GameWorld, starts: &[&str]) -> Vec<&'a str> {
+    let said = world.said.iter().map(String::as_str);
+    said.filter(|words| starts.iter().any(|start| words.starts_with(start)))
+        .collect()
+}
+
+/// Начало того, что говорят о Большом Муре.
+const PURRS: [&str; 5] = ["ШШШ!", "БАМ!", "Ням-ням!", "Большой Мур", "Мур-р"];
+
+/// Большой Мур в числах, младшие биты его случая и что о нём сказано. `moods` считает, что случалось.
+fn meet_giant(
+    when: &str,
+    world: &GameWorld,
+    mood: &Variant,
+    words: &Variant,
+    moods: &mut BTreeMap<String, u32>,
+) -> bool {
+    let giant = world.giant.iter().flat_map(|giant| {
+        let rolls = (giant.rolls() & 0xFF_FFFF) as f64;
+        giant.numbers().into_iter().chain(once(rolls))
+    });
+    let mut same = agree(when, "Большой Мур", mood, giant);
+    let said = said_about(world, &PURRS);
+    if words.as_str() != Some(&said.join("\n")) {
+        eprintln!("{when}, о Муре\n  Godot {words:?}\n  Rust  {said:?}");
+        same = false;
+    }
+    let tempers = world
+        .giant
+        .iter()
+        .map(|giant| format!("кадров {:?}", giant.temper));
+    let smashed = world.omens.iter();
+    let smashed = smashed.filter(|omen| matches!(omen, Omen::Smashed { .. }));
+    let smashed = smashed.map(|_| "клеток под лапой".to_owned());
+    for what in said
+        .into_iter()
+        .map(first_words)
+        .chain(tempers)
+        .chain(smashed)
+    {
+        *moods.entry(what).or_insert(0) += 1;
+    }
     same
 }
 

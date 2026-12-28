@@ -31,6 +31,7 @@ pub mod fish;
 mod flask;
 mod folk;
 mod garden;
+mod giant;
 mod gift;
 mod grave;
 mod ground;
@@ -41,6 +42,7 @@ mod indoors;
 mod kitchen;
 mod lift;
 mod mates;
+mod mob;
 mod murosaur;
 mod muster;
 mod neighbour;
@@ -106,6 +108,7 @@ pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
@@ -447,6 +450,9 @@ pub struct GameWorld {
     pub ninjas: Vec<Ninja>,
     pub stars: Vec<Star>,
     squad: Squad,
+    /// Большой Мур. Место для дома он ищет один раз: звали ли его, помнит второе поле.
+    pub giant: Option<Giant>,
+    is_giant_called: bool,
     /// Дикие черви. В файл они тоже не пишутся.
     pub wilds: Vec<Wild>,
     den: Den,
@@ -807,6 +813,8 @@ impl GameWorld {
             ninjas: Vec::new(),
             stars: Vec::new(),
             squad: Squad::default(),
+            giant: None,
+            is_giant_called: false,
             wilds: Vec::new(),
             den: Den::default(),
             flasks: Vec::new(),
@@ -1007,7 +1015,7 @@ impl GameWorld {
         }
         self.share_turn();
         self.offstage(editing, |world| world.move_things(lying, sacks));
-        self.move_foes(flying);
+        self.move_foes(flying, editing);
         self.offstage(editing, |world| world.move_balls(balls));
         self.mind_friends(inputs);
         self.live(editing);
@@ -1286,8 +1294,9 @@ impl GameWorld {
         });
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, дикие черви,
-    /// ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения, живность озёр, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
+    /// Мур, дикие черви, ниндзя, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
+    /// живность озёр, постройки.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1307,6 +1316,7 @@ impl GameWorld {
         }
         self.wake_cat();
         self.call_birds();
+        self.call_giant();
         self.tend_wilds();
         self.call_ninjas();
         self.each_cat(Self::find_skeleton);

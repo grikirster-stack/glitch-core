@@ -630,7 +630,7 @@ impl GameWorld {
             return false;
         }
         let Cell { x, y } = places[rng.word() as usize % places.len()];
-        let number = self.squad.count_in();
+        let number = self.squad.enroll();
         let mut worm = Wild::new(number, center((x, y)), RIGHT, rng.word());
         let near = |other: usize| self.cat(other).position.distance_to(hero) < WORM_PARTY_RADIUS;
         let others = (0..self.players()).filter(|&other| other != who);

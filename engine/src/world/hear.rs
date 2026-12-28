@@ -421,6 +421,7 @@ impl GameWorld {
                 | Omen::Arrived { .. }
                 | Omen::Reborn { .. }
                 | Omen::Bite { .. }
+                | Omen::Smashed { .. }
                 | Omen::Wrecked { .. }
                 | Omen::Blare { .. }
                 | Omen::Blast { .. }

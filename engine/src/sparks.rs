@@ -508,7 +508,9 @@ impl Sparks {
                 let is_atomic = radius > DYNAMITE_RADIUS;
                 self.blast(middle(cell), (f64::from(radius) + 0.5) * TILE, is_atomic);
             }
-            Omen::Dug { cell, tile } | Omen::Rumble { cell, tile } => {
+            Omen::Dug { cell, tile }
+            | Omen::Rumble { cell, tile }
+            | Omen::Smashed { cell, tile } => {
                 self.chip(cell, world.catalog.tile(tile).color);
             }
             Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),

@@ -62,6 +62,7 @@ pub mod firework;
 pub mod flask;
 pub mod flora;
 pub mod fog;
+pub mod giant;
 pub mod glitch;
 pub mod globe;
 pub mod glow;

@@ -10,7 +10,7 @@ use mur_glitch_core::{
     catalog::Rgba,
     hero,
     math::Vec2,
-    shadow,
+    shadow, worker,
     world::{Citizen, Mark, Speech, Villager, Walker, NPCS},
 };
 
@@ -89,8 +89,8 @@ impl Scene {
         sketch.move_to(Vec2::default());
     }
 
-    /// Котик, а вместо заколдованного — зверь. Под конец чар рисунок мигает котиком, и тень под ним
-    /// остаётся: она есть только у заколдованных.
+    /// Котик, а вместо заколдованного — зверь. Под конец чар рисунок мигает котиком, а тень под ним остаётся
+    /// как у зверя: она ложится на землю, а не под лапы.
     fn draw_cat(&self, sketch: &mut Canvas, walker: &Walker, outfit: &Outfit) {
         let space = self.space();
         sketch.move_to(Vec2::default());
@@ -113,6 +113,9 @@ impl Scene {
             work,
             ..pose(walker.facing, walker.stride, walker.breath)
         };
+        if walker.spell.is_none() {
+            worker::shadow(sketch);
+        }
         cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
     }
 

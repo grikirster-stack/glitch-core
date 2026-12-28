@@ -198,10 +198,13 @@ fn a_missed_star_hurts_and_a_far_one_goes_out() {
     assert_eq!(grave.cause, "ninja");
     assert!(grave.epitaph()[1].to_lowercase().contains("ниндзя"));
     let mut world = duel(8);
-    // Котик ушёл с дороги: ни ранить, ни воткнуться звёздочке не во что.
+    // Котик ушёл с дороги, и пола больше нет: ни ранить, ни воткнуться звёздочке не во что.
     until(&mut world, idle, |omen| matches!(omen, Omen::Threw { .. }));
     world.ninjas.clear();
     world.hero.teleport(Vec2::new(200., 40.));
+    for x in HOME - 60..=HOME + 60 {
+        world.set_tile(x, FLOOR, Tile::AIR.0);
+    }
     let mut left = 0.;
     while !world.stars.is_empty() {
         world.play(Input::default());

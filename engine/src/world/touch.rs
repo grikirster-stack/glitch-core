@@ -3,8 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked, Taken,
-    Talk, Told, Work, STEP,
+    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
+    Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -85,6 +85,8 @@ pub enum Deed {
     Neighbour,
     /// Забрать мячик.
     Ball,
+    /// Погладить Большого Мура, а сердитого угостить.
+    Giant,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -289,6 +291,14 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Talk);
             return Some(Target { cell, deed });
         }
+        let giant = self.giant_at_hand().map(|giant| {
+            let (x, y) = cell_of(giant.body.position);
+            let (cell, deed) = (Cell { x, y }, Deed::Giant);
+            (self.wants_giant(giant, aim), Target { cell, deed })
+        });
+        if let Some((_, target)) = giant.filter(|(is_wanted, _)| *is_wanted) {
+            return Some(target);
+        }
         if let Some(i) = self.wild_at_hand() {
             let (x, y) = cell_of(self.wilds[i].position);
             let (cell, deed) = (Cell { x, y }, Deed::Treat);
@@ -315,6 +325,10 @@ impl GameWorld {
             )
         });
         let best = door.or(working);
+        // Спокойный Мур уселся у грядки — E сначала достаётся ей.
+        if let Some((_, target)) = giant.filter(|_| best.is_none()) {
+            return Some(target);
+        }
         // Мячик у дерева лежит не случайно: он раньше плодов.
         if let Some(ball) = self.ball_beside().filter(|_| best.is_none()) {
             let (x, y) = cell_of(self.balls.list[ball].position);
@@ -538,17 +552,18 @@ impl GameWorld {
             }
         }
         let free = match target.map(|target| target.deed) {
-            Some(Deed::Bell) => Some(yard::bell_center(self.land.camp)),
-            Some(Deed::Neighbour) => Some(self.neighbour.pos),
-            Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
-            Some(Deed::Treat) => Some(self.wilds[self.wild_at_hand()?].position),
-            Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
+            Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
+            Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
+            Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
+            Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
+            Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
+            Some(Deed::Grave) => Some((self.graves[self.grave_near(self.hero.position)?].at, BOX)),
             _ => None,
         };
         let shown = match free {
-            Some(place) => {
+            Some((place, frame)) => {
                 let spot = at - place;
-                BOX.contains(spot.x, spot.y)
+                frame.contains(spot.x, spot.y)
             }
             None => target.is_some_and(|target| target.cell == cell && acts(&target.deed)),
         };
@@ -615,6 +630,13 @@ impl GameWorld {
                 key.used = true;
                 let ball = self.ball_beside().filter(|_| fresh)?;
                 return Some(Reply::Caught(self.take_ball(ball)));
+            }
+            (Deed::Giant, _) => {
+                key.used = true;
+                if fresh {
+                    self.pet_giant();
+                }
+                return None;
             }
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;

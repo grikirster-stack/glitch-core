@@ -166,7 +166,7 @@ Rust позволяет явно управлять размещением и в
 
 ### Что осталось перенести
 
-Снято с `main` 27.12.2026: в `scripts/` 209 тысяч строк, из них 59 тысяч — в файлах, до которых
+Снято с `main` 27.12.2026: в `scripts/` 209 тысяч строк, из них 58 тысяч — в файлах, до которых
 перенос не дошёл. Системы мира берём в любом порядке, М4 их не ждёт. Постройку, чьей системы ещё нет,
 клиент ставить и забирать не даёт, а в файле мира она остаётся со всем, что в ней лежит.
 Перенесли — строку убираем тем же PR.
@@ -177,7 +177,7 @@ Rust позволяет явно управлять размещением и в
 | Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
 | Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
-| Большой Мур, странные котики, котята и козы | `entities/giant_cat`, `strange_folk`, `kitten`, `mountain_goats` | 2 337 |
+| Странные котики, котята и козы | `entities/strange_folk`, `kitten`, `mountain_goats` | 1 630 |
 | Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
 | Хост, сервер, чат, друзья, хранитель мира | `net/*`, `autoload/net`, `core/chat_*`, `machines/keeper_post`, `world/keeper_*` | 24 362 |

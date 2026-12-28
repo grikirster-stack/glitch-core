@@ -196,7 +196,8 @@ impl Scene {
             (Some(words), _) => Some(vec![words]),
             (None, Some(i)) => self.building_words(i),
             (None, None) => {
-                let words = self.take_ball_words().or_else(|| self.plant_words());
+                let words = self.giant_words().or_else(|| self.take_ball_words());
+                let words = words.or_else(|| self.plant_words());
                 let words = words
                     .or_else(|| self.grave_words())
                     .or_else(|| self.terminal_words())
@@ -709,6 +710,9 @@ impl Scene {
         let place = if target.deed == Deed::Neighbour {
             let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
+        } else if let Some(giant) = self.giant_aimed() {
+            // Как у жителей: над головой имя, а буква под лапами.
+            (giant.x as i32 - SIZE / 2 - left, giant.y as i32 + 21 - top)
         } else if let Some(ball) = self.near_ball() {
             // Мячик катится, и буква едет над ним.
             let at = self.world.balls.list[ball].position.rounded();
@@ -737,10 +741,11 @@ impl Scene {
         let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
-        if !matches!(
+        let walks = matches!(
             deed,
-            Deed::Talk | Deed::Neighbour | Deed::Ball | Deed::Treat
-        ) {
+            Deed::Talk | Deed::Neighbour | Deed::Ball | Deed::Giant | Deed::Treat
+        );
+        if !walks {
             let y = cell.y - i32::from(deed == Deed::Pick);
             let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
             if deed == Deed::Open && !self.has_window() {

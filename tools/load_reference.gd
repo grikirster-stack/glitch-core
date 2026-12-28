@@ -220,14 +220,16 @@ func _share_dice() -> void:
 			m._rng.seed = _bits(m._next_t).to_int()
 
 
-## Ниндзя, черви и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли
-## отряд, прилетит ли стая и будет ли набег.
+## Большой Мур, ниндзя, черви и птицы прошлого мира и всё, что о них помнит игра: она решает раз за ночь,
+## придёт ли отряд, прилетит ли стая и будет ли набег, а место для дома Мура ищет один раз.
 func _forget_mobs() -> void:
 	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken") + get_nodes_in_group("bird"):
 		node.free()
 	_game._ninja_night = -1
 	_game._ninja_came = -1
 	_game._bird_night = -1
+	_game._giant = null
+	_game._giant_seed = -1
 	_game._worm = null
 	_game._worm_met = null
 	_game._worm_rest_day = -1
@@ -1261,7 +1263,8 @@ func _frame() -> void:
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
 	_game._tick_cat(FRAME)
 	_game._tick_birds()
-	# Большого Мура в ядре ещё нет, поэтому не весь `Game._tick_mobs`.
+	# Червя и набеги двигают кадры инструмента, поэтому не весь `Game._tick_mobs`.
+	_game._tick_giant()
 	_tend_wilds()
 	if _game.is_night() and _game._ninja_night != _game.day_number:
 		_game._ninja_night = _game.day_number

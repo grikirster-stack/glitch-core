@@ -231,7 +231,7 @@ impl GameWorld {
         let side = Vec2::new(dx.into(), dy.into());
         let tail = if dy == 0 { DOWN } else { side };
         let at = center((cell.x, cell.y)) + side * BESIDE;
-        let mut worm = Wild::new(self.squad.count_in(), at, tail, seed);
+        let mut worm = Wild::new(self.squad.enroll(), at, tail, seed);
         (worm.doing, worm.is_raider) = (Doing::Raids, true);
         worm.dir = side * -1.0;
         worm.meal = Some(Meal {
