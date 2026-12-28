@@ -12,7 +12,7 @@ use crate::{scene::name::Name, screen::Device};
 use layout::{Deed, Key, Leaf, List, Row, Sheet};
 use mur_glitch_core::{
     scheme::{Draft, Scheme, PAGES},
-    world::Command,
+    world::{work::words::plural, Command},
     worldgen::Cell,
 };
 
@@ -209,20 +209,36 @@ impl Scene {
     }
 
     /// Кнопки под открытой страницей.
-    fn scheme_deeds(&self) -> Vec<Deed> {
+    fn scheme_deeds(&self, scheme: &Scheme) -> Vec<Deed> {
         let world = &self.world;
+        let deed = |key, words: [&str; 2]| (key, words.map(String::from));
         let build = if world.is_workshop() {
             ["Поставить схему", "Поставить"]
         } else {
             ["Построить по схеме", "Построить"]
         };
-        let mut deeds = vec![(Key::Build, build)];
-        if world.ghost_of(world.seated()).is_some() {
-            deeds.push((Key::Drop, ["Убрать призрак", "Убрать"]));
+        let mut deeds = vec![deed(Key::Build, build)];
+        // Чего не хватает, Рыжик-кузнец пришлёт за рыбки.
+        let fish = world.kit_cost(scheme);
+        if fish > 0 {
+            let price = format!(
+                "{fish} {}",
+                plural(fish.into(), ["рыбку", "рыбки", "рыбок"])
+            );
+            deeds.push((
+                Key::Kit,
+                [format!("Детали за {price}"), format!("За {price}")],
+            ));
         }
-        deeds.push((Key::Code, ["Код"; 2]));
+        if world.ghost_of(world.seated()).is_some() {
+            deeds.push(deed(Key::Drop, ["Убрать призрак", "Убрать"]));
+        }
+        deeds.push(deed(Key::Code, ["Код"; 2]));
         if matches!(self.scheme_page, Page::Own(_)) {
-            deeds.extend([(Key::Share, ["В мир"; 2]), (Key::Delete, ["Удалить"; 2])]);
+            deeds.extend([
+                deed(Key::Share, ["В мир"; 2]),
+                deed(Key::Delete, ["Удалить"; 2]),
+            ]);
         }
         deeds
     }
@@ -258,7 +274,7 @@ impl Scene {
             steps: scheme.steps.iter().map(|step| labels.line(step)).collect(),
             needs: needs.collect(),
             tip: labels.line(&world.scheme_tip(scheme).unwrap_or_default()),
-            deeds: self.scheme_deeds(),
+            deeds: self.scheme_deeds(scheme),
         }
     }
 
@@ -322,14 +338,17 @@ impl Scene {
                 self.leaf_schemes(page);
                 self.chirp(1.2);
             }
-            Key::Build => {
+            Key::Build | Key::Kit => {
                 let draft = match self.scheme_page {
                     Page::Ready(page) => Draft::Page(page),
                     _ => Draft::Own(book.scheme.clone()),
                 };
                 // Призрак видно в мире.
                 self.close_window();
-                self.ask(Command::StartGhost(draft));
+                self.ask(match key {
+                    Key::Kit => Command::OrderKit(draft),
+                    _ => Command::StartGhost(draft),
+                });
                 self.chirp(1.35);
             }
             Key::Drop => {

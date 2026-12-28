@@ -55,6 +55,8 @@ pub(super) enum Key {
     /// Название своей схемы: нажми и напиши другое.
     Rename,
     Build,
+    /// Детали за рыбки у Рыжика-кузнеца.
+    Kit,
     Drop,
     Code,
     Share,
@@ -62,7 +64,7 @@ pub(super) enum Key {
 }
 
 /// Кнопка под страницей и её надпись, целиком и покороче.
-pub(super) type Deed = (Key, [&'static str; 2]);
+pub(super) type Deed = (Key, [String; 2]);
 
 /// Ряд списка: название раздела или страницы.
 #[derive(Clone, Debug)]
@@ -142,7 +144,7 @@ pub(super) struct Sheet {
     pub words: Vec<Words>,
     pub keys: Vec<(Key, Area)>,
     /// Что написано на кнопках под страницей.
-    pub captions: Vec<(Key, &'static str)>,
+    pub captions: Vec<(Key, String)>,
     pub list: Option<List>,
     /// Место под чертёж.
     pub plan: Option<Area>,
@@ -269,18 +271,35 @@ impl Sheet {
         });
     }
 
-    /// Кнопки под страницей в ряд. Тесно — надписи короче.
-    fn lay_deeds(&mut self, area: Area, big: i32, pad: i32, deeds: &[Deed]) {
-        let Area(mut x, y, room, tall) = area;
-        let size = |words| text::width(words, big) + pad;
+    /// Кнопки под страницей в ряд. Тесно — надписи короче, а не влезли и короткие — лишние встают рядом выше. `area` —
+    /// место нижнего ряда. Возвращает, где верх верхнего.
+    fn lay_deeds(&mut self, area: Area, big: i32, pad: i32, deeds: &[Deed]) -> i32 {
+        let Area(left, low, room, tall) = area;
+        let size = |words: &str| text::width(words, big) + pad;
         let whole = deeds.iter().map(|(_, [words, _])| size(words) + APART);
         let is_tight = whole.sum::<i32>() - APART > room;
-        for &(key, words) in deeds {
-            let words = words[usize::from(is_tight)];
-            self.keys.push((key, Area(x, y, size(words), tall)));
-            self.captions.push((key, words));
+        let mut rows: Vec<Vec<(Key, &String)>> = vec![Vec::new()];
+        let mut x = left;
+        for (key, words) in deeds {
+            let words = &words[usize::from(is_tight)];
+            let row = rows.last_mut().unwrap();
+            if !row.is_empty() && x + size(words) > left + room {
+                rows.push(Vec::new());
+                x = left;
+            }
+            rows.last_mut().unwrap().push((*key, words));
             x += size(words) + APART;
         }
+        let top = low - (rows.len() as i32 - 1) * (tall + APART);
+        for (y, row) in (top..).step_by((tall + APART) as usize).zip(rows) {
+            let mut x = left;
+            for (key, words) in row {
+                self.keys.push((key, Area(x, y, size(words), tall)));
+                self.captions.push((key, words.clone()));
+                x += size(words) + APART;
+            }
+        }
+        top
     }
 
     /// Название страницы. У своего — карандаш, и нажать можно на всю строку.
@@ -324,8 +343,8 @@ impl Sheet {
         sheet.words.push(line);
 
         // Снизу вверх: кнопки, «Нужно», где взять недостающее и шаги.
-        let mut low = frame.1 + high - 35;
-        sheet.lay_deeds(Area(x, low, wide, 16), 1, 16, &leaf.deeds);
+        let low = frame.1 + high - 35;
+        let mut low = sheet.lay_deeds(Area(x, low, wide, 16), 1, 16, &leaf.deeds);
         low -= 21;
         sheet.say((x, low + 5), 1, "Нужно:", DIM);
         let step = (wide - 44) / leaf.needs.len().max(1) as i32;
@@ -396,7 +415,7 @@ impl Sheet {
         let area = Area(x + wide - journal, low, journal, THUMB);
         sheet.keys.push((Key::Journal, area));
         let area = Area(x, low, wide - journal - APART, THUMB);
-        sheet.lay_deeds(area, 2, 14, &leaf.deeds);
+        low = sheet.lay_deeds(area, 2, 14, &leaf.deeds);
 
         let top = y + THUMB + GAP;
         low -= GAP;

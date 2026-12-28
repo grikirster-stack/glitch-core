@@ -4,6 +4,7 @@
 //! Строят по призраку: схема встаёт рядом с котиком и ведёт его лапу (world/ghost.rs).
 
 mod code;
+pub mod kit;
 pub mod mine;
 mod pages;
 mod store;
