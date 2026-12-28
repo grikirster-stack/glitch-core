@@ -9546,7 +9546,7 @@ var quiet_finds: bool = false
 func _say_find(id: int) -> void:
 	if quiet_finds or id == IDs.I.BLACK_BOX:
 		return
-	var line: String = ItemNotes.first_line(id)
+	var line: String = ItemNotes.first_line_pack(id)
 	if line != "":
 		_notify(line, Color(0.85, 0.92, 1.0), id)
 
@@ -9662,7 +9662,7 @@ func _read_terminal(t: Vector2i) -> void:
 ## Уведомление терминала: место, что он рассказал (said — Tech.Page), чертёж (если выдан) и подарок.
 ## Кольцо не рисуем: цвет кольца сеть не несёт, а импульс Q занимает свой FX.
 func _announce_terminal(chapter: int, said: int, blueprint_id: int, gift: Array) -> void:
-	var place: String = Lore.terminal_place(chapter)
+	var place: String = Lore.place_note(chapter)
 	var where: String = Tr.pack("Терминал «%s»", [place]) if place != "" else Tr.word("Терминал")
 	if blueprint_id >= 0:
 		var label: String = Game.blueprint_label(Game.blueprint_name(blueprint_id))
@@ -11521,26 +11521,26 @@ const SOWN_NATIVE: Dictionary = {
 
 ## Что сказать посадившему семечко вида kind. Край растит своё — сказать, что вырастет: карточка семечка
 ## обещает яблоню. Дерево взяло его ДНК — какие у неё цвета; ДНК нет (нашивка не вышита) — один раз
-## за игру, где её взять.
+## за игру, где её взять. Сажает и герой друга, а говорит хост — поэтому Tr.pack.
 func _seed_note(kind: String) -> String:
 	var grows: String = World.native_kind(kind)
 	if grows != kind:
-		var local: String = Tr.s(String(SOWN_NATIVE[grows]))
-		return local if dna == Dna.NONE else Tr.f("{planted} Росток взял твою ДНК — {colors}.",
-				{"planted": local, "colors": Dna.words(dna)})
+		var local: String = Tr.word(String(SOWN_NATIVE[grows]))
+		return local if dna == Dna.NONE else Tr.pack("{planted} Росток взял твою ДНК — {colors}.",
+				{"planted": local, "colors": Dna.words_pack(dna)})
 	var sown: Dictionary = Plant.info(kind)
 	if sown.has("planted"):
 		return String(sown["planted"])
 	if not Plant.takes_dna(kind):
-		return Tr.s("Посажено! Росток вырастет в дерево.")
+		return Tr.word("Посажено! Росток вырастет в дерево.")
 	if dna != Dna.NONE:
-		return Tr.f("Посажено! Росток взял твою ДНК — {colors}: вырастет по твоей нашивке.", {"colors": Dna.words(dna)})
+		return Tr.pack("Посажено! Росток взял твою ДНК — {colors}: вырастет по твоей нашивке.", {"colors": Dna.words_pack(dna)})
 	# Про ателье — один раз за игру. В сетевой игре, где рисунки выключены, нашивка не поможет:
 	# хост её не получает.
 	if _dna_tip_said or (Net.is_online() and not Net.patterns_on()):
-		return Tr.s("Посажено! Росток вырастет в дерево.")
+		return Tr.word("Посажено! Росток вырастет в дерево.")
 	_dna_tip_said = true
-	return Tr.s("Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.")
+	return Tr.word("Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.")
 
 
 ## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять). light — нитки
@@ -12218,7 +12218,7 @@ var net_stats: Dictionary = {"deaths": 0}
 func _net_terminal_read(chapter: int, said: int, blueprint_id: int) -> void:
 	if not Net.is_host():
 		return
-	var place: String = Lore.terminal_place(chapter)
+	var place: String = Lore.place_note(chapter)
 	var what: String = Tr.pack("терминал «%s»", [place]) if place != "" else Tr.word("терминал")
 	NetCoop.team_notify(Tr.pack("%s: %s прочитан — %s.", [nick, what, _terminal_got(said, blueprint_id)]),
 			Color(0.4, 0.95, 0.6))

@@ -123,11 +123,11 @@ static func hint(kind: int, owned: int, have: int, touch: bool = false) -> Strin
 
 ## Слова сорвавшему лепестки цветка kind: сколько их уже есть на нитку света — или что хватает
 ## и что с ними сделать. Цель видна в ту минуту, когда лепестки в лапах, а не в справочнике.
-## Нитка уже вшита — молчим: лепесткам остаётся фонарик-цветок.
+## Нитка уже вшита — молчим: лепесткам остаётся фонарик-цветок. Говорит хост, переводит герой (Tr.pack).
 static func harvest_note(kind: int, owned: int, have: int) -> String:
 	if Atelier.light_bit(kind) == 0 or Atelier.light_has(owned, kind):
 		return ""
+	var which: String = Tr.word(WHICH[kind])
 	if have >= price(kind):
-		return Tr.f("Лепестков хватает на {which} нитку света: возьми их в лапу и поставь, как блок.",
-				{"which": _which(kind)})
-	return Tr.f("На {which} нитку света: {have} из {n} лепестков.", {"which": _which(kind), "have": have, "n": price(kind)})
+		return Tr.pack("Лепестков хватает на {which} нитку света: возьми их в лапу и поставь, как блок.", {"which": which})
+	return Tr.pack("На {which} нитку света: {have} из {n} лепестков.", {"which": which, "have": have, "n": price(kind)})

@@ -208,7 +208,7 @@ func _rental_keys() -> void:
 	var keys: Array = []
 	var cap0: int = Game.rentals_max
 	Game.rentals_max = 0
-	keys.append(SkiRental.limit_denial())
+	keys.append(Tr.shown(SkiRental.limit_denial()))
 	Game.rentals_max = cap0
 	keys.append(SkiRental.hand_out(player, IDs.I.STONE))
 	keys.append(SkiRental.CLAIMED)

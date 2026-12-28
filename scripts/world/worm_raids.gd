@@ -95,7 +95,7 @@ func _step(r: Dictionary) -> bool:
 		return false
 	var guard: String = WormPets.box_guard(box)
 	if guard != "":
-		var who: String = Tr.s(String(BiomeStyle.worm(World.biome).get("name", "Дикий червь")))   # i18n: таблица — имя червя края
+		var who: String = Tr.word(String(BiomeStyle.worm(World.biome).get("name", "Дикий червь")))   # i18n: таблица — имя червя края
 		WormPets.tell_box_owner(box, WormPets.raid_saved_text(guard, who), Color(0.75, 1.0, 0.7))
 		return false
 	if not bool(r["warned"]):

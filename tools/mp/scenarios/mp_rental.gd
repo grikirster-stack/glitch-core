@@ -42,7 +42,7 @@ func run_host() -> void:
 		return
 	m.stamp(me)
 	ok("хост: прокат его, второй сверх предела не поставить", m.mine(me) and not m.vacant()
-			and SkiRental.limit_denial() != "", SkiRental.limit_denial())
+			and Tr.shown(SkiRental.limit_denial()) != "", Tr.shown(SkiRental.limit_denial()))
 	await wait(0.6)
 	share_put("rental", [rc.x, rc.y])
 	await barrier("plan")

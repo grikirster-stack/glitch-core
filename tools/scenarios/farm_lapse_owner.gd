@@ -197,8 +197,8 @@ func _ground() -> void:
 	ok("Борис стоит рядом — яблоко лежит, в лапы ему не идёт", is_instance_valid(e) and not e.is_queued_for_deletion()
 			and e.grounded and not e.magnet and near >= 0.0 and near < ItemEntity.MAGNET_DIST
 			and player.inv.count_of(IDs.I.APPLE) == 0, "до яблока %.0f px, яблок у Бориса %d" % [near, player.inv.count_of(IDs.I.APPLE)])
-	ok("ему сказано почему — один раз", _notes(WAITS) == told0 + 1 and NetLapse.waiting_text(ANNA) == WAITS,
-			"строк %d: «%s»" % [_notes(WAITS) - told0, NetLapse.waiting_text(ANNA)])
+	ok("ему сказано почему — один раз", _notes(WAITS) == told0 + 1 and Tr.shown(NetLapse.waiting_text(ANNA)) == WAITS,
+			"строк %d: «%s»" % [_notes(WAITS) - told0, Tr.shown(NetLapse.waiting_text(ANNA))])
 	# Раздатчик ждёт, пока прежнее яблоко заберут: из сундука «вытекает» по одной вещи вида.
 	var again: int = hers.dispense()
 	ok("пока яблоко лежит, раздатчик второго не бросает: из запертого сундука на землю выходит одна вещь вида",
@@ -436,8 +436,8 @@ func _stow() -> void:
 			and free.is_empty() and _items(IDs.I.CHERRY).is_empty(), "у Ани %d, у Бориса %d" % [chest_count(hers, IDs.I.CHERRY),
 			chest_count(his, IDs.I.CHERRY)])
 	ok("Борису сказано, почему в его сундук не кладут, — один раз", _notes(SKIPPED) == told0 + 1
-			and NetLapse.skipped_text(ANNA, "Basket", "Chest") == SKIPPED, "строк %d: «%s»" % [_notes(SKIPPED) - told0,
-			NetLapse.skipped_text(ANNA, "Basket", "Chest")])
+			and Tr.shown(NetLapse.skipped_text(ANNA, "Basket", "Chest")) == SKIPPED, "строк %d: «%s»" % [_notes(SKIPPED) - told0,
+			Tr.shown(NetLapse.skipped_text(ANNA, "Basket", "Chest"))])
 	# Сундук Ани полон — добыча идёт в ничей, а не Борису.
 	_fill(hers)
 	basket._carry_id = IDs.I.CHERRY
