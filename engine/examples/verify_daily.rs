@@ -72,7 +72,7 @@ fn check_world(case: &Variant) -> usize {
         .iter()
         .filter_map(Variant::as_str)
         .collect();
-    assert_eq!(hello, new.daily_hello(), "мир {number}, начало");
+    assert_eq!(hello, new.daily_start(), "мир {number}, начало");
 
     let file = case.get("file").and_then(Variant::as_bytes).unwrap();
     let save = LegacySave::read(file).expect("файл читается");

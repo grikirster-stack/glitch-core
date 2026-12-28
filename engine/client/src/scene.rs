@@ -860,6 +860,27 @@ impl Scene {
         self.arrange_notes();
     }
 
+    /// Котик здесь впервые. Сначала — что известно об этом мире, потом о самой игре.
+    pub fn introduce(&mut self, about: Vec<String>) {
+        about.iter().for_each(|line| self.say(line));
+        self.say("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.");
+        self.say(
+            "Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
+        );
+    }
+
+    /// Мир открыли снова: на чём остановились.
+    pub fn remind(&mut self) {
+        if self.world.is_workshop() {
+            return;
+        }
+        let day = self.world.clock.day;
+        self.say(&format!("Забег загружен: день {day}."));
+        if let Some(line) = self.world.daily_line() {
+            self.say(&line);
+        }
+    }
+
     fn arrange_notes(&mut self) {
         // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше.
         let rows = if self.by_touch() { 4 } else { 6 };

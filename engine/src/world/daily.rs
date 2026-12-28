@@ -19,17 +19,18 @@ use alloc::{format, string::String, vec::Vec};
 const OVER: f64 = 64.0;
 
 impl Date {
-    /// Что сказать в начале мира этого дня.
-    fn greeting(self) -> Vec<String> {
+    fn greeting(self) -> String {
         let label = self.label();
-        let mut words = Vec::from([format!("Мир дня {label}. У всех котиков сегодня такой же!")]);
-        if self.land() != Biome::Meadow {
-            let [name, _] = land(self.land());
-            words.push(format!(
-                "Суббота — край дня: мир начинается не в Мурграде, а в краю «{name}»."
-            ));
-        }
-        words
+        format!("Мир дня {label}. У всех котиков сегодня такой же!")
+    }
+
+    /// Где мир начинается в субботу.
+    fn outing(self) -> Option<String> {
+        let away = Some(self.land()).filter(|&away| away != Biome::Meadow)?;
+        let [name, _] = land(away);
+        Some(format!(
+            "Суббота — край дня: мир начинается не в Мурграде, а в краю «{name}»."
+        ))
     }
 }
 
@@ -47,11 +48,17 @@ impl GameWorld {
     }
 
     /// Что сказать, когда этот мир только что начали.
+    pub fn daily_start(&self) -> Vec<String> {
+        let date = self.daily_date();
+        let words = date.map(Date::greeting).into_iter();
+        let words = words.chain(date.and_then(Date::outing));
+        words.chain(self.daily_line()).collect()
+    }
+
+    /// И что о нём узнаёт друг, который зашёл поиграть вместе.
     pub fn daily_hello(&self) -> Vec<String> {
-        let greeting = self.daily_date().map(Date::greeting);
-        let mut words = greeting.unwrap_or_default();
-        words.extend(self.daily_line());
-        words
+        let words = self.daily_date().map(Date::greeting).into_iter();
+        words.chain(self.daily_line()).collect()
     }
 
     /// День, чей это мир. Его начали кнопкой «Мир дня»: у мира, набранного по номеру, другое название, и

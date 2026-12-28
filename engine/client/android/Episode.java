@@ -35,6 +35,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.TimeZone;
 
 public final class Episode extends Activity {
     private static final String TAG = "MurEpisode";
@@ -48,6 +49,7 @@ public final class Episode extends Activity {
     private static native String open(byte[] directory);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
+    private static native void zone(int seconds);
     private static native void frame(int elapsedMs, int[] pixels);
     private static native void sound(short[] samples);
     private static native void pointer(int id, int x, int y, boolean down, boolean cancelled);
@@ -237,6 +239,8 @@ public final class Episode extends Activity {
         super.onResume();
         if (hearing != null) hearing.acquire();
         if (game != null) {
+            // Мир дня меняется в полночь игрока, а пояс мог смениться, пока игра ждала в фоне.
+            zone(TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000);
             game.last = 0;
             game.running = true;
             game.invalidate();

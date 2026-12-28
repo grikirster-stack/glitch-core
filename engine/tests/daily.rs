@@ -393,16 +393,16 @@ fn a_day_begins_with_words_about_it() {
     let hello = |number: i64| {
         let world = Day::start(number).world;
         assert_eq!((world.home, world.clock.day), (number, 1));
-        (world.land.biome, world.daily_hello())
+        (world.land.biome, world.daily_start(), world.daily_hello())
     };
-    let (land, words) = hello(20261216);
+    let (land, words, _) = hello(20261216);
     assert_eq!(land, Biome::Meadow);
     let today = "Мир дня 16 декабря. У всех котиков сегодня такой же!";
     let task = "Задание дня: добудь десять кусков руды — 0 из 10.";
     assert_eq!(words, [today, task]);
 
     // В субботу мир начинается в другом краю, и роща Мурграда там ни при чём.
-    let (land, words) = hello(20261219);
+    let (land, words, friend) = hello(20261219);
     assert_eq!(land, Biome::Snow);
     assert_eq!(
         words[0],
@@ -410,6 +410,8 @@ fn a_day_begins_with_words_about_it() {
     );
     assert!(words[1].starts_with("Суббота — край дня: мир начинается не в Мурграде"));
     assert!(words[2].starts_with("Задание дня: спустись на пятьдесят клеток под землю"));
+    // Друг мог зайти, когда котолёт уже улетел, поэтому о крае ему не говорят.
+    assert_eq!(friend, [words[0].clone(), words[2].clone()]);
 }
 
 /// Номер можно набрать и руками. Мир тот же, но это обычная игра.
@@ -423,7 +425,7 @@ fn a_world_typed_by_its_number_has_no_task() {
     }
     typed.live(1.1);
     assert_eq!((typed.praises(), typed.world.daily_line()), (0, None));
-    assert!(typed.world.daily_hello().is_empty());
+    assert!(typed.world.daily_start().is_empty());
 }
 
 #[test]

@@ -203,6 +203,8 @@ pub struct App {
     remainder: u32,
     notice: Option<(&'static str, u64)>,
     meter: RefCell<Meter>,
+    /// На сколько секунд местные часы впереди гринвичских.
+    zone: i64,
 }
 
 impl App {
@@ -277,6 +279,7 @@ impl App {
             remainder: 0,
             notice: None,
             meter: RefCell::default(),
+            zone: 0,
         })
     }
 
@@ -600,31 +603,48 @@ impl App {
     /// Открывает мир со страницы атласа. В новом крае герой встаёт у этой клетки карты, а без
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
-        let player = worlds::player(&self.profile, self.home);
-        let mut rested = None;
-        let (world, cell, from) = match &self.page {
+        match &self.page {
             Some(Page::New(map, _)) => {
-                let mut world = GameWorld::new(map.seed, map.biome, player);
-                world.give_kit();
-                (world, cell, None)
+                let player = worlds::player(&self.profile, self.home);
+                self.begin(GameWorld::new(map.seed, map.biome, player), cell);
             }
             Some(Page::Own(own)) => {
-                let path = &self.own[own.number];
-                let Ok(mut world) = worlds::open(path, player) else {
-                    return;
-                };
-                rested = world.come_back(worlds::waited(path), false);
-                (world, None, Some(path.as_path()))
+                self.reopen(own.number);
             }
-            None => return,
-        };
-        self.file = worlds::target(&self.worlds, from, &world);
-        self.first_write = from != Some(self.file.as_path());
-        self.start_world(world, cell);
-        self.welcome_to_workshop();
-        if let (Some(scene), Some(home)) = (&mut self.scene, rested) {
-            scene.greet(&home);
+            None => {}
         }
+    }
+
+    /// Начать новый мир.
+    fn begin(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
+        world.give_kit();
+        self.file = worlds::target(&self.worlds, None, &world);
+        self.first_write = true;
+        self.start_world(world, cell);
+        if let Some(scene) = &mut self.scene {
+            scene.introduce(scene.world().daily_start());
+        }
+    }
+
+    /// Открыть мир игрока под этим номером. `false` — не открылся.
+    fn reopen(&mut self, number: usize) -> bool {
+        let path = &self.own[number];
+        let player = worlds::player(&self.profile, self.home);
+        let Ok(mut world) = worlds::open(path, player) else {
+            return false;
+        };
+        let rested = world.come_back(worlds::waited(path), false);
+        self.file = worlds::target(&self.worlds, Some(path), &world);
+        self.first_write = self.file != *path;
+        self.start_world(world, None);
+        self.welcome_to_workshop();
+        if let Some(scene) = &mut self.scene {
+            scene.remind();
+            if let Some(home) = rested {
+                scene.greet(&home);
+            }
+        }
+        true
     }
 
     fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
@@ -673,6 +693,7 @@ impl App {
         self.show_world(world, None);
         if let Some(scene) = &mut self.scene {
             scene.join(visit);
+            scene.introduce(scene.world().daily_hello());
         }
     }
 
@@ -967,6 +988,7 @@ impl App {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
         self.profile = worlds::profile(&self.worlds, saves);
+        self.refresh_daily();
     }
 
     /// Атлас открывается на последнем мире игрока, а когда их нет — на первом крае.

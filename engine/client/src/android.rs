@@ -103,6 +103,16 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pad(env: Java, _: Java) -
     })
 }
 
+/// На сколько секунд часы телефона впереди гринвичских.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_zone(_: Java, _: Java, seconds: i32) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.set_zone(seconds.into());
+        }
+    });
+}
+
 /// Кнопка «Назад». Ноль — дальше некуда, игру пора свернуть.
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_back(_: Java, _: Java) -> u8 {
