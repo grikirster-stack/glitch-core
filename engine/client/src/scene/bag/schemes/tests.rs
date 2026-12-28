@@ -9,6 +9,7 @@ use crate::{
 };
 use mur_glitch_core::{art::SIZE, catalog::Item, inventory::Stack, worldgen::Cell};
 
+mod advice;
 mod own;
 
 /// Монитор, телефон с вырезом, квадратный телефон, планшет и телефон стоя.

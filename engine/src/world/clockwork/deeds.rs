@@ -273,7 +273,7 @@ impl GameWorld {
 
     /// Сундук вплотную к пульту: из него «поставь» берёт блоки, в него «копай» складывает выкопанное. Из
     /// нескольких — тот, что с другой стороны от котика (`supply`).
-    pub(super) fn console_chest(&self, i: usize) -> Option<usize> {
+    pub(in crate::world) fn console_chest(&self, i: usize) -> Option<usize> {
         let side = self.home_side(i);
         let mut near = [(-side, 0), (side, 0), (0, -1), (0, 1)].into_iter();
         near.find_map(|at| {

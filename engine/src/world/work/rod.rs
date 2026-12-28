@@ -349,7 +349,7 @@ impl GameWorld {
     }
 
     /// Рыбы осталась треть, и схема её не бережёт.
-    pub(super) fn is_overfished(&self, i: usize) -> bool {
+    pub(in crate::world) fn is_overfished(&self, i: usize) -> bool {
         let scarce = |rod: &Rod| rod.has_pond() && rod.fish >= 1 && rod.fish * 3 <= rod.cap;
         self.rod(i).is_some_and(scarce) && !self.told_stop(i) && self.low_sensor(i).is_none()
     }

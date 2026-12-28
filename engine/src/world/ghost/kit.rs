@@ -48,12 +48,14 @@ impl GameWorld {
         let lack = if self.is_ghost_of(scheme) {
             self.ghost_lack()
         } else {
+            // Постройка, к которой схема встанет по совету тетради, уже стоит: второй такой не нужно.
+            let has = self
+                .advice_for(scheme)
+                .and_then(|advice| self.standing(&advice));
             let needs = scheme.needs(&self.catalog).into_iter();
-            self.short_of(
-                needs
-                    .filter(|&(item, _)| Block::of(&self.catalog, item).is_some())
-                    .collect(),
-            )
+            let needs = needs.filter(|&(item, _)| Block::of(&self.catalog, item).is_some());
+            let needs = needs.map(|(item, count)| (item, count - u32::from(Some(item) == has)));
+            self.short_of(needs.collect())
         };
         kit::parts(&lack)
     }

@@ -49,6 +49,8 @@ pub(super) enum Key {
     Back,
     Next,
     Page(Page),
+    /// Страница из «Сейчас пригодится»: совет двору (`SchemeAdvice`).
+    Advice(usize),
     /// Запомнить схему, которая стоит вокруг котика, и вставить схему друга.
     Capture,
     Paste,
@@ -90,6 +92,8 @@ pub(super) struct Leaf {
     pub is_own: bool,
     /// Что схема делает.
     pub line: String,
+    /// Чем она поможет двору сейчас: совет тетради. Пусто — её не советуют.
+    pub why: String,
     pub steps: Vec<String>,
     /// Блок, сколько их нужно и хватает ли.
     pub needs: Vec<(Item, u32, bool)>,
@@ -341,6 +345,11 @@ impl Sheet {
         let line = Words::new((x, y), 1, wrap(&leaf.line, letters(wide, 1)), DIM);
         y += line.tall() + 2;
         sheet.words.push(line);
+        if !leaf.why.is_empty() {
+            let why = Words::new((x, y), 1, wrap(&leaf.why, letters(wide, 1)), STAR);
+            y += why.tall() + 2;
+            sheet.words.push(why);
+        }
 
         // Снизу вверх: кнопки, «Нужно», где взять недостающее и шаги.
         let low = frame.1 + high - 35;
@@ -423,7 +432,11 @@ impl Sheet {
         let left = x + wide - half;
         let large = steps(&leaf.steps, wide, 2);
         let room = low - top - GAP - large.1;
-        let line = Words::fitted((left, top + 2), half, LINES, &leaf.line, DIM);
+        // Схему советуют — вместо того, что она делает, сказано, чем она поможет двору сейчас: для обоих места нет.
+        let line = match leaf.why.as_str() {
+            "" => Words::fitted((left, top + 2), half, LINES, &leaf.line, DIM),
+            why => Words::fitted((left, top + 2), half, LINES, why, STAR),
+        };
         let mut side = line.tall() + STEP_GAP;
         sheet.words.push(line);
         // Тесно — значки говорят за себя сами.

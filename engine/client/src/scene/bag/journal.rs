@@ -806,7 +806,7 @@ impl Scene {
             );
         }
         match journal.shelf {
-            Shelf::Letters => self.draw_stars(canvas),
+            Shelf::Letters => self.draw_answered(canvas),
             Shelf::Finds => self.draw_finds(canvas, journal),
             Shelf::Farm => self.draw_farm(canvas, journal),
             _ => (),
@@ -848,7 +848,7 @@ impl Scene {
     }
 
     /// Кто из семёрки отозвался на сигнал ядра, видно в списке писем: у строки горит его звёздочка.
-    fn draw_stars(&self, canvas: &mut Canvas) {
+    fn draw_answered(&self, canvas: &mut Canvas) {
         let plan = self.shelves();
         let mut sketch = canvas::Canvas::default();
         for land in 0..LETTER_COUNT {
