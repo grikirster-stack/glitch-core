@@ -17,6 +17,7 @@ mod canvas;
 mod chronicle;
 mod city_hall;
 mod clock;
+mod clockwork;
 mod command;
 mod cow;
 mod daily;
@@ -101,10 +102,14 @@ pub use cable::{station, Cabin, Cableway, Snag};
 pub use chronicle::Chronicle;
 pub use city_hall::Errand;
 pub use clock::{Clock, FixedTime, Pace, STEP};
+pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
 pub use farm::{
-    flower::{herbarium, petal, Bud, FlowerLamp, PickedFlower, COLORS, RAINBOW},
+    flower::{
+        herbarium, petal, Bud, FlowerLamp, LightThread, PickedFlower, Sewing, ThreadAnswer, COLORS,
+        RAINBOW,
+    },
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use finds::{FindLine, FindTone};
@@ -195,6 +200,7 @@ use crate::{
         Catalog, Item, Known, Place as Use, Throw, Tile,
     },
     cells::{Cells, WATER_FULL},
+    clockwork::{cards, tasks::Solved},
     drops::{Drop, Drops, Taker, ANYONE},
     godot::Variant,
     hero::{Hero, Keys, Traits, MAX_AIR},
@@ -406,6 +412,10 @@ pub struct GameWorld {
     talk: talk::Talk,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
+    /// Перфокарты этого мира: их показали игроки.
+    pub cards: Vec<cards::Card>,
+    /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
+    pub solved: Solved,
     /// Поручения города.
     city: CityHall,
     pub chronicle: Chronicle,
@@ -728,6 +738,7 @@ impl GameWorld {
         world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
+        world.cards = cards::read_shared(game.list("world_cards"));
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
@@ -923,6 +934,8 @@ impl GameWorld {
             talk: Default::default(),
             blooms: 0,
             rainbow: Rainbow::default(),
+            cards: Vec::new(),
+            solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),
             fireworks: Vec::new(),
@@ -1005,16 +1018,23 @@ impl GameWorld {
     /// и летят к ним, ходят тени, птицы и ниндзя, скачут мячики, потом живёт мир. В Godot это тоже две
     /// половины кадра — физика и всё остальное. `inputs` — что сделал каждый, по местам.
     pub fn play_turn(&mut self, inputs: &[Input]) {
-        self.play_step(inputs, false);
+        self.play_step(inputs, false, |_| {});
     }
 
-    fn play_step(&mut self, inputs: &[Input], editing: bool) {
+    /// В одиночной игре лепестками платят после работы лап, до подбора вещей с земли.
+    /// Профиль хранит клиент. Обычный и сетевой шаги его не трогают.
+    pub fn play_with_paws(&mut self, input: Input, after: impl FnOnce(&mut Self)) {
+        self.play_step(&[input], false, after);
+    }
+
+    fn play_step(&mut self, inputs: &[Input], editing: bool, after: impl FnOnce(&mut Self)) {
         self.share_turn();
         self.forget_news();
         self.each_cat(|world| {
             world.purse.earned = 0;
             world.bests.clear();
             world.potions.clear();
+            world.solved = Solved::default();
             (world.denied, world.taken, world.tended) = (None, None, None);
             (world.reply, world.plight, world.lift) = (None, None, None);
             world.handled = None;
@@ -1034,6 +1054,7 @@ impl GameWorld {
             self.act(inputs.get(who).copied().unwrap_or_default(), editing);
         }
         self.share_turn();
+        after(self);
         self.offstage(editing, |world| world.move_things(lying, sacks));
         self.move_foes(flying, editing);
         self.offstage(editing, |world| world.move_balls(balls));
@@ -1215,6 +1236,9 @@ impl GameWorld {
                             return Ok(());
                         }
                         _ => {}
+                    }
+                    if LightThread::from_petal(item).is_some() {
+                        return Ok(());
                     }
                     if item == Item::CURE_CANDY {
                         self.eat_cure();
@@ -1415,6 +1439,7 @@ impl GameWorld {
             for tick in ticks {
                 self.print_screens(tick);
             }
+            self.start_consoles();
         }
     }
 

@@ -412,6 +412,7 @@ impl GameWorld {
             (
                 Kind::CatBed
                 | Kind::Chest
+                | Kind::Clockwork
                 | Kind::Neuron
                 | Kind::OrderBox
                 | Kind::RequestBox

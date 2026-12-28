@@ -6,6 +6,7 @@ use mur_glitch_core::{
     beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
     canvas::Rect,
     catalog::{self, Item, Machine, Tile},
+    clockwork::Cmd,
     dna,
     drops::Drop,
     godot::Variant,
@@ -18,8 +19,8 @@ use mur_glitch_core::{
     terrain::{Lands, WIDTH},
     world::{
         work::{Cast, Deal, Job, Order},
-        Building, GameWorld, Guest, Loot, Omen, Plant, Player, Press, PressState, Purse, RequestOp,
-        Sower, Work, STEP,
+        Building, ConsoleOp, GameWorld, Guest, Loot, Omen, Plant, Player, Press, PressState, Purse,
+        RequestOp, Sower, Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
 };
@@ -582,20 +583,58 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
         "break" => {
             let lying = world.drops.list.len();
             world.damage(number(1) as usize, 1e6, 1.0);
-            let Variant::PackedFloat64Array(tosses) = &act[2] else {
-                panic!("куда подпрыгнуло, не записано");
-            };
-            let mut tosses = tosses.as_chunks().0.iter();
-            let fresh = world.drops.list[lying..].iter_mut();
-            fresh.for_each(|drop| settle(drop, tosses.next()));
-            assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
+            land(world, lying, act.get(2));
         }
         "stand" => {
             world.hero.position = place(1);
             world.hero.velocity = Vec2::default();
         }
+        "console" => command(world, act),
+        "ball" => {
+            let ball = &mut world.balls.list[number(1) as usize];
+            (ball.position, ball.velocity) = (place(2), Vec2::default());
+        }
         other => panic!("{other} неизвестно"),
     }
+}
+
+/// Команда из окна пульта и что на неё ответили (`_ask` в clockwork_reference.gd).
+fn command(world: &mut GameWorld, act: &[Variant]) {
+    let number = |i: usize| act[i].as_int().unwrap();
+    let place = |i: usize| number(i) as usize;
+    let Variant::Vector2i([x, y]) = act[1] else {
+        panic!("не клетка: {act:?}");
+    };
+    let op = match act[2].as_str().unwrap() {
+        "add" => ConsoleOp::Add(place(3), Cmd::numbered(number(4)).unwrap()),
+        "erase" => ConsoleOp::Erase(place(3)),
+        "times" => ConsoleOp::Repeat(place(3), number(4) as u8),
+        "clear" => ConsoleOp::Clear,
+        "load" => ConsoleOp::Load(act[3].as_bytes().unwrap().try_into().unwrap()),
+        "run" => ConsoleOp::Run,
+        "stop" => ConsoleOp::Stop,
+        "home" => ConsoleOp::Home,
+        "slow" => ConsoleOp::Slow(number(3) == 1),
+        "want" => ConsoleOp::Want(Item(number(3) as u16)),
+        other => panic!("окно пульта не умеет {other}"),
+    };
+    let lying = world.drops.list.len();
+    let words = world
+        .adjust_console(Cell { x, y }, op)
+        .expect("пульт на месте");
+    answer(act, act.len() - 2, &words);
+    land(world, lying, act.last());
+}
+
+/// Вещи, которые выпали с номера `lying`, подпрыгнут туда же, куда в игре.
+fn land(world: &mut GameWorld, lying: usize, tosses: Option<&Variant>) {
+    let Some(Variant::PackedFloat64Array(tosses)) = tosses else {
+        panic!("куда подпрыгнуло, не записано");
+    };
+    let mut tosses = tosses.as_chunks().0.iter();
+    let fresh = world.drops.list[lying..].iter_mut();
+    fresh.for_each(|drop| settle(drop, tosses.next()));
+    assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
 }
 
 /// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
@@ -1101,6 +1140,16 @@ fn work(m: &Building, device: &Device) -> Option<String> {
             format!("{gift} {empty} {locked} {waits} {flash}")
         }
         (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Console(console), _) => {
+            let numbers = console.numbers().into_iter();
+            let numbers: Vec<_> = numbers.map(|number| bits(number).to_string()).collect();
+            format!(
+                "{}; {}; {:?}",
+                numbers.join(" "),
+                console.tape.text(),
+                console.paint
+            )
+        }
         (Work::Goal(score) | Work::Hoop(score), _) => {
             let (flash, swish) = (bits(score.flash), bits(score.swish));
             let (hits, held) = score.marks();
@@ -1212,6 +1261,15 @@ fn state(device: &Device) -> Vec<i64> {
             let [last, now, was_lit, known] = pulse(input);
             let (color, dir) = (out.color.into(), out.dir.into());
             vec![(*on).into(), color, dir, last, now, was_lit, known]
+        }
+        Device::Start { input, .. } => {
+            let lit = [
+                input.last.is_some(),
+                input.now.is_some(),
+                input.was_lit,
+                input.primed,
+            ];
+            lit.map(i64::from).to_vec()
         }
         Device::Counter {
             value,

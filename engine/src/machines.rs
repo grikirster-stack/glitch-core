@@ -4,6 +4,7 @@
 //! сколько в ней лежит. Начало координат холста — середина клетки.
 
 mod building;
+mod clockwork;
 mod home;
 mod light;
 mod logic;
@@ -16,6 +17,7 @@ mod toys;
 mod work;
 
 pub use building::Album;
+pub use clockwork::{Clockwork, ROW as TAPE_ROW};
 pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
@@ -24,7 +26,7 @@ pub use logic::{Dispenser, Neuron};
 pub use mail::land_mark;
 pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};
-pub use work::{order, Cart, Clockwork};
+pub use work::{order, Cart};
 
 use crate::{
     art::pal::{
@@ -57,6 +59,8 @@ pub struct Pen<'a> {
     moss: u16,
     /// Секунды: языки огня, пузыри, мигание.
     time: f64,
+    /// Во сколько раз крупнее значки, которые читают: на телефоне вдвое.
+    big: f32,
 }
 
 impl<'a> Pen<'a> {
@@ -68,6 +72,15 @@ impl<'a> Pen<'a> {
             canvas,
             moss: (0..16).filter(grows).map(|k| 1 << k).sum(),
             time,
+            big: 1.,
+        }
+    }
+
+    /// Рисуем для телефона: лента заводного котика вдвое крупнее.
+    pub fn for_phone(self, phone: bool) -> Self {
+        Self {
+            big: scale(phone),
+            ..self
         }
     }
 
@@ -135,15 +148,16 @@ pub fn layer(kind: Machine) -> u8 {
     }
 }
 
-/// Что висит над постройкой: звёзды прилавка, доска и ящик почты. Таблички и клавиша E встают выше.
-/// Начало координат — середина клетки.
-pub fn signs(world: &GameWorld, i: usize) -> impl Iterator<Item = Rect> {
+/// Что висит над постройкой: звёзды прилавка, доска и ящик почты, лента заводного котика. Таблички и клавиша
+/// E встают выше. Начало координат — середина клетки.
+pub fn signs(world: &GameWorld, i: usize, phone: bool) -> impl Iterator<Item = Rect> {
     let signs = match &world.buildings[i].work {
         Work::Place(place) => match &place.job {
             Job::Stall(stall) => stall::signs(place, stall),
             _ => [None; 3],
         },
         Work::Mail(pad) => mail::signs(world, i, pad),
+        Work::Console(console) => clockwork::signs(console, scale(phone)),
         Work::Charge(charge) if charge.burns() => [Some(toys::COUNTDOWN), None, None],
         _ => [None; 3],
     };
@@ -290,6 +304,14 @@ pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
         Machine::Statue => pen.statue_icon(),
     }
     canvas
+}
+
+fn scale(phone: bool) -> f32 {
+    if phone {
+        2.
+    } else {
+        1.
+    }
 }
 
 /// Прямоугольник на точку уже с каждой стороны.

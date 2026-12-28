@@ -111,13 +111,8 @@ func _call_shades() -> Array:
 	return []
 
 
-## Заводной котик в ядро ещё не пришёл.
 func _some_page() -> int:
-	while true:
-		var page := _rng.randi_range(0, _pages.size() - 1)
-		if not _has_console(page):
-			return page
-	return 0
+	return _rng.randi_range(0, _pages.size() - 1)
 
 
 ## Схема, которую котик успеет собрать.
@@ -127,10 +122,6 @@ func _small_page() -> int:
 		if _notebook.PAGES[page]["cells"].size() <= _rng.randi_range(4, 12):
 			return page
 	return 0
-
-
-func _has_console(page: int) -> bool:
-	return _notebook.PAGES[page]["cells"].any(func(c: Array) -> bool: return int(c[2]) == IDs.I.CLOCKWORK)
 
 
 ## Кнопка «Построить по схеме».
@@ -274,7 +265,7 @@ func _workshops() -> Dictionary:
 	if not _open(file):
 		return {}
 	var pages: Array = []
-	for page: int in range(_pages.size()).filter(func(page: int) -> bool: return not _has_console(page)):
+	for page in _pages.size():
 		_hero.global_position = _world.cell_to_world(_ground())
 		_hero.facing = [-1, 1][_rng.randi_range(0, 1)]
 		var said := _press("build", page)

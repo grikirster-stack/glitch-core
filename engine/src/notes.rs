@@ -98,6 +98,12 @@ impl Feed {
         self.notes.drain(..self.notes.len().saturating_sub(LIMIT));
     }
 
+    /// Убирает весь вопрос, включая ещё не показанные части. Другие сообщения
+    /// не теряют своё место и время чтения.
+    pub fn dismiss(&mut self, original: &str) {
+        self.notes.retain(|n| n.original() != original);
+    }
+
     /// Поправка хоста к реплике чата. Таймеры первой части сохраняются.
     pub fn replace(&mut self, old: &str, new: &str) -> bool {
         let Some(note) = self.notes.iter_mut().find(|n| n.original() == old) else {

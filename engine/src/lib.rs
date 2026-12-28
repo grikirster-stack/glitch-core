@@ -22,9 +22,10 @@ pub mod lore;
 pub mod terrain;
 pub mod worldgen;
 
-// Что в мире движется само: вода, свет, лучи, дороги и ночь.
+// Что в мире движется само: вода, свет, лучи, заводной котик, дороги и ночь.
 pub mod beams;
 pub mod cells;
+pub mod clockwork;
 pub mod light;
 pub mod night;
 pub mod path;

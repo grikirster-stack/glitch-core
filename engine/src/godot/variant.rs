@@ -63,6 +63,20 @@ impl Variant {
         writer.0
     }
 
+    /// То же значение, а поля словарей в нём по порядку имён: так их пишет в текст Godot.
+    pub fn sorted(self) -> Self {
+        match self {
+            Self::Array(items) => Self::Array(items.into_iter().map(Self::sorted).collect()),
+            Self::Dictionary(Dictionary(fields)) => {
+                let fields = fields.into_iter().map(|(key, value)| (key, value.sorted()));
+                let mut fields: Vec<_> = fields.collect();
+                fields.sort_by(|(a, _), (b, _)| a.as_str().cmp(&b.as_str()));
+                Self::Dictionary(Dictionary(fields))
+            }
+            value => value,
+        }
+    }
+
     /// Поле словаря по имени.
     pub fn get(&self, key: &str) -> Option<&Self> {
         self.as_dictionary()?.get(key)

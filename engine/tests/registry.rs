@@ -180,10 +180,11 @@ fn some_places_do_not_suit() {
         world.build(Machine::Scoreboard, at(3, 2)),
         Err(Denial::Cramped)
     );
-    // Заводного котика в ядре ещё нет.
-    hold(&mut world, Item::CLOCKWORK, 1);
-    assert_eq!(world.build_held(at(8, 0)), Err(Denial::Unready));
-    assert_eq!(world.bag.slots[0].count, 1);
+    // Соседа по миру в ядре ещё нет.
+    assert_eq!(
+        world.build(Machine::KeeperPost, at(8, 0)),
+        Err(Denial::Unready)
+    );
 }
 
 /// Кольцо перекидывается на другую сторону щита, если там свободно.

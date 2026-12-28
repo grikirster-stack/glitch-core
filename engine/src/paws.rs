@@ -298,7 +298,12 @@ impl Paws {
             }
         } else if fresh && !near {
             self.pause = PLACE_GAP;
-            self.refuse(cell, Refusal::Far);
+            // Лепесток не требует свободной клетки. Вблизи сначала крутим постройку.
+            if crate::world::LightThread::from_petal(item).is_some() {
+                self.events.push(Event::Foreign { cell, item });
+            } else {
+                self.refuse(cell, Refusal::Far);
+            }
         }
     }
 

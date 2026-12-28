@@ -578,35 +578,78 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
     draw_stitched(canvas, look, pose, mood, outfit, None);
 }
 
-/// Вышивка даёт не более 8 × 7 прямоугольников подряд до поворота героя.
-/// Номер первой команды и биты остальных сохраняют порядок под ремнём.
+/// Два участка рисунка занимают до 56 и 32 команд до поворота героя.
+/// Между ними остаются шерсть, глаза и одёжка.
 #[derive(Default)]
-pub(crate) struct Highlights {
+pub struct Highlights {
+    chest: Band,
+    hat: Band,
+}
+
+#[derive(Default)]
+struct Band {
     start: usize,
     lit: u64,
 }
 
-impl Highlights {
-    pub fn is_empty(&self) -> bool {
-        self.lit == 0
-    }
-
-    pub fn contains(&self, index: usize) -> bool {
+impl Band {
+    fn contains(&self, index: usize) -> bool {
         let n = index.wrapping_sub(self.start);
         n < 64 && self.lit & (1 << n) != 0
     }
+
+    fn draw<const N: usize>(
+        brush: &mut Brush<'_>,
+        cloth: patch::Stitch<'_, N>,
+        frame: Rect,
+        hurt: f64,
+        breath: f64,
+    ) -> Self {
+        let mut band = Self {
+            start: brush.canvas.list.len(),
+            lit: 0,
+        };
+        // Полоски уже отзеркалены. Участки голой ткани остаются под обычным освещением.
+        cloth.draw(frame, brush.left, hurt, breath, |rect, color, lit| {
+            if lit {
+                band.lit |= 1 << (brush.canvas.list.len() - band.start);
+            }
+            brush.canvas.rect(rect, color);
+        });
+        band
+    }
 }
 
-pub(crate) fn draw_stitched(
+impl Highlights {
+    pub fn is_empty(&self) -> bool {
+        self.chest.lit == 0 && self.hat.lit == 0
+    }
+
+    pub fn contains(&self, index: usize) -> bool {
+        self.chest.contains(index) || self.hat.contains(index)
+    }
+}
+
+/// Рисует героя в игре и на портрете. Для сцены отмечает светящиеся стежки.
+pub fn draw_stitched(
     canvas: &mut Canvas,
     look: Look,
     pose: &Pose,
     mood: &Mood,
     outfit: &Outfit,
-    stitch: Option<patch::Stitch<'_>>,
+    stitch: Option<patch::Embroidery<'_>>,
 ) -> Highlights {
     use Pattern::*;
     let layout = Layout::new(pose);
+    let hat = stitch.and_then(|s| {
+        s.hat
+            .filter(|p| p.iter().any(|&v| v != 0))
+            .map(|cells| s.stitch(cells))
+    });
+    let outfit = &Outfit {
+        hat: if hat.is_some() { None } else { outfit.hat },
+        ..*outfit
+    };
     let coat = look.coat();
     let pattern = coat.pattern;
     let mut brush = Brush {
@@ -725,24 +768,9 @@ pub(crate) fn draw_stitched(
         Stars => brush.fill(&[dot(-2., body + 3.), dot(1., body + 6.)], light),
         Plain | Points => (),
     }
-    let mut highlights = Highlights {
-        start: brush.canvas.list.len(),
-        lit: 0,
-    };
-    if let Some(embroidery) = stitch {
-        // Полоски уже отзеркалены. Сама грудка симметрична относительно x=0.
-        embroidery.draw(
-            layout.torso,
-            brush.left,
-            mood.hurt,
-            pose.breath,
-            |rect, color, lit| {
-                if lit {
-                    highlights.lit |= 1 << (brush.canvas.list.len() - highlights.start);
-                }
-                brush.canvas.rect(rect, color);
-            },
-        );
+    let mut highlights = Highlights::default();
+    if let Some(chest) = stitch.and_then(|s| s.chest.map(|cells| s.stitch(cells))) {
+        highlights.chest = Band::draw(&mut brush, chest, layout.torso, mood.hurt, pose.breath);
     }
     if pack == Pack::Satchel {
         let strap = [0., 1., 2., 3., 4., 5.].map(|i| dot(2. - i, body + i));
@@ -818,7 +846,7 @@ pub(crate) fn draw_stitched(
         }
         Plain => (),
     }
-    if pattern == Spots && outfit.hat.is_none() {
+    if pattern == Spots && outfit.hat.is_none() && hat.is_none() {
         brush.part(&[dot(-1., head - 1.), dot(1., head - 1.)], light);
     }
     let pupil = if mood.impostor.is_some() {
@@ -844,6 +872,7 @@ pub(crate) fn draw_stitched(
             brush.part(&scarf, SCARF);
         }
         _ if outfit.hat.is_some() => (),
+        Wear::Bow | Wear::Mushroom if hat.is_some() => (),
         Wear::Bow => {
             let bow = [
                 Rect::new(-8., head - 3., 2., 2.),
@@ -857,6 +886,16 @@ pub(crate) fn draw_stitched(
         Wear::Goggles | Wear::Nothing => (),
     }
     brush.outfit(outfit, head);
+    if let Some(hat) = hat {
+        let frame = Rect::new(-4., head - 6., 8., 7.);
+        // Контур вокруг каждой полоски идёт перед всей шапкой. Его ночь гасит.
+        for run in hat.runs() {
+            brush
+                .canvas
+                .rect(run.rect(frame, brush.left).grow(1.), brush.outline);
+        }
+        highlights.hat = Band::draw(&mut brush, hat, frame, mood.hurt, pose.breath);
+    }
     if layout.reaches {
         arm(&mut brush);
     }

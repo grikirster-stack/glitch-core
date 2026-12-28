@@ -38,7 +38,7 @@ const SECONDS := 8
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
 	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall", "Mail", "Dynamite",
-	"AtomBomb", "WormBurrow", "WormFeeder", "Goal", "Hoop"]
+	"AtomBomb", "WormBurrow", "WormFeeder", "Goal", "Hoop", "Clockwork"]
 
 var _world: Node
 var _game: Node
@@ -199,6 +199,7 @@ func _open(file: PackedByteArray) -> bool:
 			if cat.is_queued_for_deletion():
 				cat.remove_from_group("village_cat")   # в игре житель прошлого мира плитку уже не нажмёт
 		_forget_cows()
+		_sweep_things()
 		_share_dice()
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
@@ -212,6 +213,13 @@ func _forget_cows() -> void:
 	for cow in get_nodes_in_group("bird_splash_cow"):
 		if cow.is_queued_for_deletion():
 			cow.remove_from_group("bird_splash_cow")
+
+
+## Вещи, которые слились с соседними: в игре к концу кадра их уже нет, а здесь взрыв обходил бы и их.
+func _sweep_things() -> void:
+	for e in current_scene.get_children():
+		if e.get_script() == _items and e.is_queued_for_deletion():
+			e.free()
 
 
 ## Кто придёт к прилавку после загрузки, в игре решает случай этого запуска. Здесь он с ядром один.
@@ -515,6 +523,13 @@ func _buildings() -> void:
 		_workshop(_aloft())
 	for number in 24:
 		_farm(_aloft())
+	# Пульты на земле: заводной котик ходит по холмам.
+	for number in 6:
+		var x: int = _rng.randi_range(6, _world.W - 7)
+		var c := Vector2i(x, _world.surface[x] - 1)
+		if _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c):
+			_build("Clockwork", c)
+			_build("Chest", c + Vector2i([-1, 1, 2, -2][_rng.randi_range(0, 3)], 0))
 	# Плитка у порога: гуляя, хозяин на неё наступает.
 	for cat: Node2D in _world.village_npcs:
 		_build("Plate", _world.world_to_cell(cat.home))
@@ -752,6 +767,8 @@ func _tune(m: Node) -> void:
 			m.water = minf(4.0, _rng.randi_range(0, 4) + [0.0, 0.97, 0.99, _rng.randf()][_rng.randi_range(0, 3)])
 		"Cauldron":
 			_fill_pot(m)
+		"Clockwork":
+			_wind(m)
 		"Dispenser":
 			m.gift = _rng.randf() < 0.3
 		"Dynamite", "AtomBomb":
@@ -834,6 +851,43 @@ func _tune(m: Node) -> void:
 			if _rng.randi_range(0, 1) == 0:
 				m.robbed = _rng.randi_range(1, 5)
 				m.robbed_day = _game.day_number - _rng.randi_range(0, 2)
+
+
+## Пульт посреди дела: котик где-то в стороне, с грузом и краской на полу, а программа идёт, встала или стоит. Блоки на ленте
+## сходятся не всегда.
+func _wind(m: Node) -> void:
+	for i in _rng.randi_range(0, 12):
+		m.add_cmd(_rng.randi_range(0, m.tape_len()), _rng.randi_range(1, 17))
+	var count: int = m.tape_len()
+	for i in count:
+		m.set_num(i, _rng.randi_range(2, 9))
+	if count > 0 and _rng.randi_range(0, 3) == 0:
+		m.tape[_rng.randi_range(0, count - 1)] = m.byte_of(_rng.randi_range(8, 12))
+	m.state = _rng.randi_range(0, 3) if count > 0 else 0
+	if m.state == m.St.RUN or m.state == m.St.FAIL:
+		m.cur = _rng.randi_range(0, count - 1)
+		m.pc = m.cur
+		for i in count:
+			m._reps[i] = _rng.randi_range(0, 9) if m.cmd_at(i) == m.Cmd.REPEAT else 0
+	if m.state == m.St.FAIL:
+		m.why = _rng.randi_range(1, 25)
+	m.slow = _rng.randi_range(0, 3) == 0
+	m.steps = _rng.randi_range(0, 255)
+	m._left = _rng.randf_range(0.0, 1.0)
+	if m.state != m.St.IDLE or _rng.randi_range(0, 1) == 0:
+		m.at_home = false   # кто шёл по ленте, от пульта уже ушёл
+		m.cat = Vector2i(_rng.randi_range(-3, 3), _rng.randi_range(-3, 3))
+		m.face = [-1, 1][_rng.randi_range(0, 1)]
+	if _rng.randi_range(0, 1) == 0:
+		m.hold_id = _thing()
+		m.hold_n = _rng.randi_range(1, 4)
+		m.hold_from = m.cell + Vector2i(_rng.randi_range(-2, 2), 0)
+	if _rng.randi_range(0, 2) == 0:
+		m.want_id = _thing()
+	for i in [0, 0, _rng.randi_range(1, 9)][_rng.randi_range(0, 2)]:
+		var spot := Vector2i(_rng.randi_range(-12, 12), _rng.randi_range(-3, 3))
+		if not m.paint.has(spot):
+			m.paint.append(spot)
 
 
 ## Место, где кто-то уже работает: что он умеет, за что уплачено и что у него в лапах.
@@ -1163,6 +1217,7 @@ func _relive() -> Array:
 		var sounds: Array = []
 		var hums: Array = []
 		for frame in 60:
+			_sweep_things()
 			var start := Time.get_ticks_usec()
 			var before := current_scene.get_child_count()
 			_frame()
@@ -1592,6 +1647,8 @@ func _work(m: Node) -> String:
 			return "%s %s" % [_bits(m.water), m.sky]
 		"Cauldron":
 			return "%s, %s %s, %s, %d, %s" % [m.pot, m.brewing, _bits(m.job), m.last, m.last_hits, _bits(m._puff)]
+		"Clockwork":
+			return "%s; %s; %s" % [" ".join(_console(m).map(_bits)), m.tape_text(), m.paint]
 		"Dispenser":
 			return "%s %s %s %d %s" % [m.gift, m._empty, m._locked, m._wait_id, _bits(m._flash)]
 		"FlowerLamp":
@@ -1636,6 +1693,13 @@ func _work(m: Node) -> String:
 			return "%d %d %d, %d «%s», %d %d %d" % [m.fish, m.mail_fish, m.level, m.owner_uid, m.owner_nick, m.robbed, m.robbed_day,
 					m._lock_day]
 	return ""
+
+
+## Заводной котик в числах, как `Console::numbers` ядра. Откуда был груз, которого в лапах уже нет, ядро не помнит.
+func _console(m: Node) -> Array:
+	var source: Vector2i = m.hold_from if m.hold_n > 0 else Vector2i(-1, -1)
+	return [m.state, m.why, m.cur, m.pc, int(m.at_home), m.cat.x, m.cat.y, m.face, m.steps, m._left, m._stood, m.hold_id, m.hold_n,
+			source.x, source.y, m.want_id, m.paint.size()] + Array(m._reps)
 
 
 func _workplace(m: Node) -> String:
@@ -1751,6 +1815,8 @@ func _state(m: Node) -> PackedInt64Array:
 			return [m._beam_color, m._color_now]
 		"Pharos":
 			return [m.color]
+		"Clockwork":
+			return [m._beam, m._beam_now, m._beam_prev, m._primed]
 		"Dispenser", "Launcher":
 			return [m.lit, m._lit_now]
 		"Piano":

@@ -314,6 +314,7 @@ impl GameWorld {
         match &mut building.work {
             Work::Sensor(wait) => *wait = 0.0,
             Work::Goal(score) | Work::Hoop(score) => score.turn(),
+            Work::Console(_) => self.turn_console(i),
             _ => {}
         }
     }
@@ -479,6 +480,7 @@ impl GameWorld {
             Work::Place(_) => world.clear_place(i),
             Work::Pail(_) => world.empty_pail(i),
             Work::Mail(_) => world.close_pad(i),
+            Work::Console(_) => world.close_console(i),
             _ => {}
         });
         let mut building = self.buildings.remove(i);
@@ -525,10 +527,10 @@ fn blast_radius(kind: Kind) -> Option<i32> {
     }
 }
 
-/// Заводной котик и сосед по миру придут со своими системами. До тех пор их постройки не ставят и не
-/// трогают: иначе пропало бы то, что в них лежит.
+/// Сосед по миру придёт со своей системой. До тех пор его постройку не ставят и не трогают: иначе пропало
+/// бы то, что в ней лежит.
 pub(super) fn is_waiting(kind: Kind) -> bool {
-    matches!(kind, Kind::Clockwork | Kind::KeeperPost)
+    kind == Kind::KeeperPost
 }
 
 impl Building {

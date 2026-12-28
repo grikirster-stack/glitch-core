@@ -30,6 +30,9 @@ impl GameWorld {
         if self.buildings[i].kind == Kind::Screen {
             return self.fill_screen(i, dir, mode);
         }
+        if let Work::Console(console) = &mut self.buildings[i].work {
+            return console.set_starter(mode);
+        }
         let plain = (0..PLAIN).contains(&mode).then_some(mode as u8);
         self.beams.tune(i, |device| match device {
             Device::Neuron {

@@ -13,7 +13,7 @@ use mur_glitch_core::{
     paws,
     world::{
         work::{words, Duty},
-        Work, STEP,
+        GameWorld, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -79,6 +79,28 @@ impl Tag {
         let top = self.base.y - 9. - self.note.map_or(0., |_| NOTE as f32);
         let left = (self.base.x - (wide / 2) as f32).floor() - 2.;
         Rect::new(left, top, (wide + 3) as f32, self.base.y + 2. - top)
+    }
+
+    /// Облачко заводного котика, который встал: над его головой, а у самого пульта, где оно легло бы на
+    /// ленту, — над ней (`refusal_at`).
+    fn refusal(world: &GameWorld, i: usize, middle: Vec2, phone: bool) -> Option<Self> {
+        let console = world.console(i)?;
+        let load = if console.cargo.is_empty() { 0. } else { 9. };
+        let head = world.clockwork_cat(i)?.0.offset(0., -16. - load);
+        let mut cloud = Self {
+            base: middle + head,
+            name: console.cloud()?,
+            note: None,
+        };
+        let area = cloud.area();
+        let strip = machines::signs(world, i, phone).next();
+        if let Some(strip) = strip.map(|strip| strip.moved(middle)) {
+            if area.intersects(strip.grow(1.)) {
+                let up = area.bottom() - strip.y + 1.;
+                cloud.base = cloud.base.offset(0., f64::from(-up));
+            }
+        }
+        Some(cloud)
     }
 
     fn draw(&self, sketch: &mut Canvas) {
@@ -277,7 +299,8 @@ impl Scene {
             if !near.contains(middle.x, middle.y) {
                 continue;
             }
-            placed.extend(machines::signs(world, i).map(|sign| sign.moved(middle)));
+            let signs = machines::signs(world, i, self.phone);
+            placed.extend(signs.map(|sign| sign.moved(middle)));
             sketch.move_to(middle);
             if let Work::Place(_) = building.work {
                 machines::order(sketch, building.kind, world.order(i));
@@ -295,6 +318,14 @@ impl Scene {
                 // Над помятой норой облачко, а не кличка.
                 Work::Burrow(home) if !building.broken => {
                     homes.push((middle, &**home));
+                    continue;
+                }
+                Work::Console(_) => {
+                    if let Some(cloud) = Tag::refusal(world, i, middle, self.phone) {
+                        sketch.move_to(cloud.base);
+                        label(sketch, 0, &cloud.name, GOLD);
+                        placed.push(cloud.area());
+                    }
                     continue;
                 }
                 _ => continue,

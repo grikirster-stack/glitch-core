@@ -126,7 +126,7 @@ impl Scene {
     /// Карточка вещи, всё, кроме имени: оно стоит над ней и не листается.
     pub(super) fn lay_find(&self, leaf: &mut Leaf, item: usize) {
         let item = Item::collection()[item];
-        for line in self.world.find_card(item, self.knows(item)) {
+        for line in self.world.find_card(item, self.knows(item), self.solved) {
             match line {
                 FindLine::Words(tone, words) => {
                     let ink = match tone {

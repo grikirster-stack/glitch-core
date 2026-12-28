@@ -6,7 +6,8 @@ mod play;
 
 use mur_glitch_core::{
     beams::Device,
-    catalog::{Catalog, Item},
+    catalog::{Catalog, Item, Machine},
+    clockwork::Tape,
     godot::Variant,
     legacy_save::LegacySave,
     math::Vec2,
@@ -166,7 +167,12 @@ fn look(world: &GameWorld, i: usize) -> [i64; 3] {
     } else {
         -1
     };
+    let starter = |tape: &Tape| (0..4).find(|&n| Tape::starter(n).as_ref() == Some(tape));
     let mode = match placed.device {
+        _ if building.kind == Machine::Clockwork => {
+            let console = world.console(i).unwrap();
+            starter(&console.tape).unwrap_or(-1)
+        }
         Device::Shutter { yes, .. } => yes.into(),
         Device::Ember { color, .. } => color.into(),
         Device::Glass { filter, .. } => filter.into(),
