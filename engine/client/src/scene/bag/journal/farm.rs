@@ -29,8 +29,6 @@ const NO_STAR: u32 = 0x474754;
 /// Слова о работнике, у которого всё идёт, и число у правого края.
 const FINE: u32 = 0xbddbc7;
 const COUNT: u32 = 0xc7bd99;
-/// Строка-кнопка.
-const DEAL: u32 = 0x61bda8;
 /// Столько мест видно в полоске.
 const SEATS: usize = 3;
 /// Слова строки начинаются с этой буквы: левее стоят значок состояния и вещь.
@@ -344,15 +342,15 @@ impl Scene {
             let Area(x, y, wide, tall) = area;
             let is_live = row.deal.is_some() || row.cell.is_some();
             let is_hot = is_live && self.is_hot() && area.holds(mouse);
-            let (ink, alpha) = match row.mark {
-                _ if row.deal.is_some() => (DEAL, if is_hot { 92 } else { 51 }),
-                Mark::Asks => (ASKS, if is_hot { 36 } else { 18 }),
-                _ => (TEXT, if is_hot { 16 } else { 0 }),
-            };
-            let [_, r, g, b] = ink.to_be_bytes();
-            canvas.fill(area.rect(), [r, g, b, alpha], (0, 0));
             if row.deal.is_some() {
-                canvas.border(x, y, wide, tall, blend(CELL, DEAL, 150));
+                title::control(canvas, (x, y, wide, tall), is_hot);
+            } else {
+                let (ink, alpha) = match row.mark {
+                    Mark::Asks => (ASKS, if is_hot { 36 } else { 18 }),
+                    _ => (TEXT, if is_hot { 16 } else { 0 }),
+                };
+                let [_, r, g, b] = ink.to_be_bytes();
+                canvas.fill(area.rect(), [r, g, b, alpha], (0, 0));
             }
             let right = x + wide - 4 - text::width(&row.count, big) + big;
             canvas.label(right, y + 2, big, &row.count, COUNT);
@@ -376,8 +374,7 @@ impl Scene {
         let lines = wrap(words, text::fit(wide / plan.big));
         let high = lines.len() as i32 * plan.line() + 4;
         let top = y + tall - plan.turn.1 - 4 - high;
-        canvas.rect(x - 4, top, wide + 8, high, CELL);
-        canvas.border(x - 4, top, wide + 8, high, GOLD);
+        title::panel(canvas, (x - 4, top, wide + 8, high), GOLD, title::INK);
         for (row, line) in (0..).zip(&lines) {
             canvas.label(x, top + 4 + row * plan.line(), plan.big, line, GOLD);
         }

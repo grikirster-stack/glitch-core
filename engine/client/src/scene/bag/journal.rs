@@ -9,7 +9,7 @@ mod tests;
 mod world;
 
 use super::{
-    draw::{CELL, DIM, EDGE, HELD, PAPER, TEXT},
+    draw::{CELL, DIM, EDGE, PAPER, TEXT},
     steer::nearest,
     Area, Grid, Scene, SWIPE, TOLD,
 };
@@ -31,8 +31,6 @@ use std::ops::Range;
 pub(super) const GOLD: u32 = crate::title::GOLD;
 const HEAD: u32 = crate::title::LIGHT;
 pub(super) const FRAME: u32 = EDGE;
-pub(super) const CHOSEN: u32 = crate::title::shade(true, false);
-pub(super) const HOVER: u32 = CELL;
 /// Письмо — на бумаге, а приписка двойника — его цветом.
 const INK: u32 = 0x33242e;
 const SHEET: u32 = 0xf6e9c8;
@@ -783,14 +781,14 @@ impl Scene {
         let rows = self.journal_rows(journal);
         for (i, (words, is_open)) in rows.iter().enumerate() {
             let area = plan.row(i);
-            let Area(x, y, wide, tall) = area;
-            if journal.row == Some(i) {
-                canvas.rect(x, y, wide, tall, CHOSEN);
-                canvas.rect(x, y, 2 * plan.big, tall, HELD);
-            } else if *is_open && is_hot(area) {
-                canvas.rect(x, y, wide, tall, HOVER);
-            }
-            let ink = if *is_open { GOLD } else { DIM };
+            let Area(x, y, _, tall) = area;
+            self.draw_list_row(
+                canvas,
+                area,
+                journal.row == Some(i),
+                *is_open && is_hot(area),
+            );
+            let ink = if *is_open { TEXT } else { DIM };
             let line = y + (tall - 7 * plan.big) / 2;
             canvas.label(
                 x + 6,
