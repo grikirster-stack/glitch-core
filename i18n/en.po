@@ -1105,10 +1105,6 @@ msgid "Котики Мурграда живут на острове в небе:
 msgstr "The kitties of Murgrad live on an island in the sky: go %s along the signs, and at the last one climb up the vine ↑"
 
 #: scripts/autoload/game.gd
-msgid "Котиков на связи: %d — ядру нужно деталей ×%.2f."
-msgstr "Kitties online: %d — the core needs ×%.2f parts."
-
-#: scripts/autoload/game.gd
 msgid "Красная"
 msgstr "Red"
 
@@ -3157,7 +3153,6 @@ msgid "Друзья из интернета: «По IP» → %s"
 msgstr "Friends from the internet: “By IP” → %s"
 
 #: scripts/autoload/net.gd
-#: scripts/net/net_players.gd
 msgid "Игрок"
 msgstr "Player"
 
@@ -10818,6 +10813,7 @@ msgstr "This fish bank is already the biggest: zone — %s."
 #: scripts/entities/player.gd
 #: scripts/machines/ski_rental.gd
 #: scripts/net/links.gd
+#: scripts/net/net_coop.gd
 #: scripts/ui/journal_panel.gd
 msgid "Котик"
 msgstr "Kitty"
@@ -15888,6 +15884,25 @@ msgstr "Chat with friends: T or Enter key"
 msgid "Чат с друзьями: кнопка «чат»"
 msgstr "Chat with friends: the “chat” button"
 
+#. в игру по сети вошёл друг; его ник
+#: scripts/net/net_coop.gd
+msgid "%s входит в игру."
+msgstr "%s is joining the game."
+
+#: scripts/net/net_coop.gd
+msgid "%s выходит из игры."
+msgstr "%s is leaving the game."
+
+#. друг улетел на котолёте в другой край планеты: ник и название края («Снег»)
+#: scripts/net/net_coop.gd
+msgid "%s летит в «%s»."
+msgstr "%s is flying to “%s”."
+
+#. друг улетел на котолёте в мир соседа: ник и название мира
+#: scripts/net/net_coop.gd
+msgid "%s летит в мир «%s»."
+msgstr "%s is flying to the world “%s”."
+
 #: scripts/net/net_coop.gd
 msgid "%s: передышек %d"
 msgstr "%s: rests %d"
@@ -16079,10 +16094,6 @@ msgstr "shared in {n} {days}"
 #: scripts/net/net_lobby.gd
 msgid "поиск в сети недоступен: порт %d занят (%s)"
 msgstr "network search is unavailable: port %d is busy (%s)"
-
-#: scripts/net/net_players.gd
-msgid "%s выходит из игры."
-msgstr "%s is leaving the game."
 
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"

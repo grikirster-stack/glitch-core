@@ -90,8 +90,9 @@ func run_client(i: int) -> void:
 			if not (way["lines"] as Array).has(line):
 				(way["lines"] as Array).append(line)
 		return World.biome == Biomes.SNOW and not v._await_snapshot and v.flight < 0.0, 60.0)
+	# Кто оставил письмо, решает сид мира: «оставила» или «оставил».
 	ok("c%d: дождался хозяина среди звёзд — посадка одна, в «Снегу», и про письмо сказали" % i, came and not bool(way["early"])
-			and notes_with("Посадка!") == 1 and notes_with("Посадка! Это «Снег»") == 1 and notes_with("оставила тебе письмо") == 1,
+			and notes_with("Посадка!") == 1 and notes_with("Посадка! Это «Снег»") == 1 and notes_with("тебе письмо!") == 1,
 			"рано: %s | %s" % [way["early"], str(notes)])
 	ok("c%d: полёт один, и экран всю дорогу называл «Снег»" % i, int(way["again"]) == 0
 			and not (way["lines"] as Array).any(func(line: String) -> bool: return line.contains("«") and not line.contains("«Снег»")),

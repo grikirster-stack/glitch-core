@@ -910,17 +910,18 @@ static func intake() -> void:
 
 ## Герой вошёл (хост, после парковки NetCoop): прилетел котолётом — встаёт у его дверцы.
 ## Запись о рейсе могла лечь в папку позже, чем игрок переподключился, — смотрим её сейчас.
-static func greet(p) -> void:
+## true — прилетел из соседнего мира, и всем уже сказано, кто и откуда.
+static func greet(p) -> bool:
 	if not active() or p == null or not is_instance_valid(p):
-		return
+		return false
 	var uid: int = int(p.get("net_uid"))
 	if uid == 0:
-		return
+		return false
 	if not arrivals.has(uid):
 		intake()
 	if not arrivals.has(uid):
 		_hold_news(p)
-		return
+		return false
 	var from: String = String(arrivals[uid]["from"])
 	arrivals.erase(uid)
 	var v = Game.voyage
@@ -937,6 +938,7 @@ static func greet(p) -> void:
 			Color(0.7, 0.95, 1.0))
 	Chronicle.note("in", nick, String(c.get("name", from)))   # хроника мира: рейс сюда
 	_hold_news(p)
+	return true
 
 
 ## Вошедшему: груз в трюме ждёт его (прилетел или вернулся, пока игрока не было).

@@ -328,12 +328,10 @@ func _on_peer_joined(id: int, info: Dictionary) -> void:
 	Game.player_joined.emit(p)
 
 
-func _on_peer_left(id: int, info: Dictionary) -> void:
-	if not heroes.has(id):
-		return
-	_remove(id)
-	# «Из игры», а не «из Мурграда»: Мурград — деревня котиков, а миров у нас несколько.
-	Game.notify(tr("%s выходит из игры.") % String(info.get("nick", tr("Игрок"))), Color(0.8, 0.8, 0.85))
+## Кто вышел и куда, остальным говорит хост (NetCoop._on_left): только он знает, не рейсом ли.
+func _on_peer_left(id: int, _info: Dictionary) -> void:
+	if heroes.has(id):
+		_remove(id)
 
 
 func _remove(id: int) -> void:
