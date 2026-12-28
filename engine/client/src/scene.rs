@@ -228,7 +228,8 @@ pub(crate) struct Scene {
     /// Правила игры по сети он уже прочёл.
     knows_rules: bool,
     interference: interference::Signals,
-    statue_chest: Option<mur_glitch_core::dna::Patch>,
+    chest_patch: Option<mur_glitch_core::dna::Patch>,
+    shiny_threads: u8,
     light_threads: u8,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -411,7 +412,8 @@ impl Scene {
             unheard: BTreeMap::new(),
             knows_rules: false,
             interference: interference::Signals::default(),
-            statue_chest: None,
+            chest_patch: None,
+            shiny_threads: 0,
             light_threads: 0,
             beads: paint::Beads::default(),
             lines: Layout::default(),

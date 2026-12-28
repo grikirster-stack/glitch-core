@@ -61,6 +61,43 @@ pub(super) fn pier(fish: f64) -> (Scene, usize) {
 }
 
 #[test]
+fn the_embroidered_cat_keeps_only_the_light_thread_lit_as_it_lies_down() {
+    use mur_glitch_core::{canvas::Canvas, dna::PALETTE};
+    let mut scene = terrace();
+    let mut patch = [0; 56];
+    patch[0..4].fill(4);
+    patch[4..8].fill(2);
+    scene.chest_patch = Some(patch);
+    scene.light_threads = 1;
+    for side in [1, -1] {
+        scene.world.hero.facing = side;
+        for lie in [0., 0.5, 1.] {
+            scene.doze.lie = lie;
+            let mut canvas = Canvas::default();
+            let mut seams = Vec::new();
+            scene.draw_hero(&mut canvas, |s, layer| seams.push((s.list.len(), layer)));
+            let [(from, Material::Plain), (to, Material::Lit)] = seams[..] else {
+                panic!("Границы света")
+            };
+            assert_eq!(to - from, if lie == 0.5 { 2 } else { 1 });
+            assert!(from > 0 && to < canvas.list.len());
+            let color = |d: &Draw| match d {
+                Draw::Rect(_, c) | Draw::Triangle(_, c) => *c,
+                _ => panic!(),
+            };
+            for draw in &canvas.list[from..to] {
+                assert!(color(draw).r >= PALETTE[4].r);
+            }
+            assert_eq!(color(&canvas.list[to]), PALETTE[2]);
+        }
+    }
+    scene.light_threads = 0;
+    scene.draw_hero(&mut Canvas::default(), |_, _| {
+        panic!("Обычная нить не светится")
+    });
+}
+
+#[test]
 fn strong_beam_announces_its_color_only_once_and_outside_the_workshop() {
     let mut scene = terrace();
     let cell = Cell { x: 102, y: 13 };

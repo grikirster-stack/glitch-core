@@ -113,7 +113,7 @@ impl Scene {
             return;
         };
         let (look, patch) = if statue.is_of(self.world.uid) {
-            (self.look, self.statue_chest.as_ref())
+            (self.look, self.chest_patch.as_ref())
         } else {
             (Look(statue.look), None)
         };
