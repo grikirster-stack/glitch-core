@@ -117,6 +117,16 @@ impl Scene {
         world.pass_turn(own);
     }
 
+    /// Друзья с такими никами, которых в мире нет: окна проверяем и на полной команде.
+    #[cfg(test)]
+    pub(super) fn pretend_friends(&mut self, nicks: &[&str]) {
+        let friends = nicks.iter().map(|&nick| Friend {
+            nick: nick.into(),
+            ..Friend::new(0)
+        });
+        self.party.as_mut().unwrap().friends = friends.collect();
+    }
+
     pub(super) fn friend_nicks(&self) -> impl Iterator<Item = &str> {
         let friends = self.party.iter().flat_map(|party| &party.friends);
         friends.map(|friend| friend.nick.as_str())

@@ -1,12 +1,15 @@
-//! «Играть вместе»: миры друзей рядом, вход по адресу и дорога в чужой мир.
-use super::{button, centered, panel, Rect, BORDER, GOLD, INK, LIGHT, MINT, RULES, TEXT};
+//! «Играть вместе»: миры друзей рядом, вход по коду и дорога в чужой мир.
+mod entry;
+
+use super::{centered, panel, Rect, BORDER, GOLD, INK, LIGHT, MINT, RULES, TEXT};
 use crate::{atlas, render::Canvas, text, Action};
+use entry::Entry;
 use mur_glitch_core::{
     chat::clean,
     world::{GameWorld, Guest, Input},
 };
 use mur_glitch_net::{
-    own_address, parse, End, Found, Next, Refusal, Search, Status, Udp, Visit, Wire,
+    spell, End, Found, Lookup, Next, Place, Refusal, Search, Status, Udp, Visit, Wire,
 };
 use std::net::SocketAddr;
 
@@ -14,24 +17,31 @@ use std::net::SocketAddr;
 const ROWS: usize = 4;
 /// Букв в названии мира.
 const TITLE: usize = 48;
+/// Через столько шагов рассказываем, почему рядом может быть никого не видно.
+const LONELY: u32 = 8 * 60;
+/// Столько шагов ждём адрес по имени.
+const PATIENCE: u32 = 6 * 60;
+const GO: Rect = (60, 312, 180, 34);
 const BACK: Rect = (450, 312, 130, 34);
-/// Клавиши адреса: по три в ряд.
-const DIGITS: [char; 11] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'];
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     World(usize),
-    /// Набрать адрес.
-    Address,
     /// Открыть друзьям свой мир.
     Host,
+    /// Набрать код.
+    Code,
     /// Перечитать правила и согласиться с ними.
     Rules,
     Agree,
     Back,
-    Digit(char),
+    /// Знак кода или адреса.
+    Sign(char),
     Erase,
+    Paste,
+    /// От кода к адресу и обратно.
+    Switch,
     Go,
 }
 
@@ -42,21 +52,32 @@ pub(crate) enum Plea {
     /// Запомнить, что правила прочитаны.
     Agree,
     Host,
-    Knock(SocketAddr),
+    /// Постучаться сюда с этим ключом.
+    Knock(Place, u32),
+    /// Дать то, что игрок скопировал.
+    Paste,
+}
+
+/// Дорога в мир друга.
+enum Road {
+    /// Узнаём адрес по имени. Прошло столько шагов.
+    Asking(Lookup, Guest, u32),
+    Knocking(Visit),
 }
 
 #[derive(Default)]
 pub(crate) struct Lobby {
     search: Option<Search>,
+    /// Сколько шагов никого рядом не видно.
+    lonely: u32,
     /// Пока правил не прочли, на экране только они. Потом их открывают кнопкой.
     pub knows_rules: bool,
     reads_rules: bool,
     /// У какого друга играли в прошлый раз.
     recent: Option<String>,
-    /// Адрес, который набирают.
-    typed: Option<String>,
-    /// Мир, в который стучимся.
-    visit: Option<Visit>,
+    /// Код или адрес, который набирают.
+    typed: Option<Entry>,
+    road: Option<Road>,
     focus: usize,
     told: String,
     remainder: u32,
@@ -83,6 +104,40 @@ fn words(found: &Found) -> (String, String) {
     (clean(&about.title, TITLE).text, format!("{place} · {who}"))
 }
 
+/// Строка посередине. Крупная, если влезает: с телефона мелкую не прочесть.
+fn tell(c: &mut Canvas<'_>, y: i32, words: &str, ink: u32) {
+    let size = if text::width(words, 2) < 636 { 2 } else { 1 };
+    centered(c, 320, y, size, words, ink);
+}
+
+/// Кнопка. Надпись тоже крупная, если влезает.
+fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
+    panel(c, rect, if chosen { MINT } else { BORDER }, fill);
+    let (x, y, wide, tall) = rect;
+    let size = if text::width(label, 2) < wide - 6 {
+        2
+    } else {
+        1
+    };
+    centered(
+        c,
+        x + wide / 2,
+        y + (tall - 7 * size) / 2,
+        size,
+        label,
+        TEXT,
+    );
+}
+
+/// Цвет кнопки под рамкой и под пальцем.
+fn shade(on: bool, held: bool) -> u32 {
+    match (on, held) {
+        (true, true) => 0x0d393e,
+        (true, false) => 0x25445b,
+        (false, _) => INK,
+    }
+}
+
 impl Lobby {
     /// Открыть страницу и искать миры. С `end` — рассказать, чем кончилась прошлая игра.
     pub fn open(end: Option<End>, recent: Option<String>) -> Self {
@@ -104,8 +159,14 @@ impl Lobby {
         !self.knows_rules || self.reads_rules
     }
 
+    /// Сколько знаков кода или адреса набрали. `None` — сейчас не набирают.
+    pub fn typed(&self) -> Option<usize> {
+        let entry = self.typed.as_ref().filter(|_| self.road.is_none());
+        entry.map(|entry| entry.text.len())
+    }
+
     pub fn is_typing(&self) -> bool {
-        self.typed.is_some()
+        self.typed().is_some()
     }
 
     fn found(&self) -> Vec<&Found> {
@@ -115,23 +176,15 @@ impl Lobby {
 
     /// Все кнопки страницы и их места.
     fn spots(&self) -> Vec<(Spot, Rect, &'static str)> {
-        if self.visit.is_some() {
+        if self.road.is_some() {
             return vec![(Spot::Back, (255, 250, 130, 34), "Отмена")];
         }
         if self.shows_rules() {
-            return vec![
-                (Spot::Agree, (60, 312, 180, 34), "Понятно"),
-                (Spot::Back, BACK, "Назад"),
-            ];
+            return vec![(Spot::Agree, GO, "Понятно"), (Spot::Back, BACK, "Назад")];
         }
-        if self.typed.is_some() {
-            let place = |i: usize| (224 + i as i32 % 3 * 66, 126 + i as i32 / 3 * 44, 60, 38);
-            let digits = DIGITS.into_iter().enumerate();
-            let mut spots: Vec<_> = digits
-                .map(|(i, digit)| (Spot::Digit(digit), place(i), ""))
-                .collect();
-            spots.push((Spot::Erase, place(DIGITS.len()), "Стереть"));
-            spots.push((Spot::Go, (60, 312, 180, 34), "Войти"));
+        if let Some(entry) = &self.typed {
+            let mut spots = entry.spots();
+            spots.push((Spot::Go, GO, "Войти"));
             spots.push((Spot::Back, BACK, "Назад"));
             return spots;
         }
@@ -140,8 +193,8 @@ impl Lobby {
             (Spot::World(i), row, "")
         });
         rows.chain([
-            (Spot::Host, (60, 312, 180, 34), "Позвать к себе"),
-            (Spot::Address, (250, 312, 190, 34), "Войти по адресу"),
+            (Spot::Host, GO, "Позвать к себе"),
+            (Spot::Code, (250, 312, 190, 34), "Войти по коду"),
             (Spot::Back, BACK, "Назад"),
             (Spot::Rules, (500, 16, 80, 26), "Правила"),
         ])
@@ -195,12 +248,28 @@ impl Lobby {
     }
 
     pub fn type_char(&mut self, letter: char) -> Option<Plea> {
-        match letter {
-            '\r' => self.press(Spot::Go),
-            '\u{8}' => self.press(Spot::Erase),
-            ',' => self.press(Spot::Digit('.')),
-            '0'..='9' | '.' | ':' => self.press(Spot::Digit(letter)),
-            _ => None,
+        /// Так система передаёт Ctrl+V.
+        const CTRL_V: char = '\u{16}';
+        self.press(match letter {
+            '\r' => Spot::Go,
+            '\u{8}' => Spot::Erase,
+            CTRL_V => Spot::Paste,
+            letter => Spot::Sign(letter),
+        })
+    }
+
+    /// Вот что игрок скопировал. Код или адрес найдётся и посреди письма.
+    pub fn paste(&mut self, text: &str) {
+        if !self.is_typing() {
+            return;
+        }
+        self.told.clear();
+        if let Some(entry) = Entry::find(text) {
+            self.typed = Some(entry);
+            let mut spots = self.spots().into_iter();
+            self.focus = spots.position(|(spot, ..)| spot == Spot::Go).unwrap_or(0);
+        } else {
+            self.told = "Кода тут нет. Скопируй сообщение друга целиком".into();
         }
     }
 
@@ -211,7 +280,7 @@ impl Lobby {
                 let found = self.found();
                 let (at, is_same) = found.get(i).map(|found| (found.at, found.is_same))?;
                 if is_same {
-                    return Some(Plea::Knock(at));
+                    return Some(Plea::Knock(Place::At(at), 0));
                 }
                 self.told = why(End::Refused(Refusal::Build)).into();
             }
@@ -221,33 +290,40 @@ impl Lobby {
                 (self.knows_rules, self.reads_rules, self.focus) = (true, false, 0);
                 return Some(Plea::Agree);
             }
-            Spot::Address => {
-                // Адреса дома отличаются только последним числом.
-                let home = || {
-                    let own = own_address()?.to_string();
-                    Some(own.rsplit_once('.')?.0.to_owned() + ".")
-                };
-                let typed = self.recent.clone().or_else(home);
-                (self.typed, self.focus) = (Some(typed.unwrap_or_default()), 0);
+            Spot::Code => (self.typed, self.focus) = (Some(Entry::code()), 0),
+            Spot::Switch => {
+                let to_code = self.typed.as_ref()?.is_address;
+                self.typed = Some(if to_code {
+                    Entry::code()
+                } else {
+                    Entry::address(self.recent.as_ref())
+                });
             }
-            Spot::Digit(digit) => {
-                const LONGEST: usize = "255.255.255.255:65535".len();
-                let typed = self.typed.as_mut()?;
-                if typed.len() < LONGEST {
-                    typed.push(digit);
+            Spot::Paste => return self.typed.is_some().then_some(Plea::Paste),
+            Spot::Sign(sign) => {
+                if let Err(wrong) = self.typed.as_mut()?.push(sign) {
+                    self.told = wrong;
                 }
             }
             Spot::Erase => {
-                self.typed.as_mut()?.pop();
+                self.typed.as_mut()?.text.pop();
             }
-            Spot::Go => match parse(self.typed.as_deref()?) {
-                Some(at) => return Some(Plea::Knock(at)),
-                None => self.told = "Адрес — это четыре числа, например 192.168.1.5".into(),
-            },
+            Spot::Go => {
+                let entry = self.typed.as_ref()?;
+                if let Some((place, key)) = entry.road() {
+                    return Some(Plea::Knock(place, key));
+                }
+                self.told = if entry.is_address {
+                    "Адрес — это четыре числа, например 192.168.1.5"
+                } else {
+                    "Код — это двенадцать знаков без ошибок. Проверь их"
+                }
+                .into();
+            }
             Spot::Back => {
                 self.focus = 0;
                 let read = std::mem::take(&mut self.reads_rules);
-                if !read && self.visit.take().is_none() && self.typed.take().is_none() {
+                if !read && self.road.take().is_none() && self.typed.take().is_none() {
                     return Some(Plea::Close);
                 }
             }
@@ -255,16 +331,27 @@ impl Lobby {
         None
     }
 
-    pub fn knock(&mut self, at: SocketAddr, me: Guest) {
-        match Udp::anywhere() {
-            Ok(wire) => self.knock_over(Box::new(wire), at, me),
-            Err(_) => self.told = "Сети нет. Проверь Wi-Fi".into(),
+    /// Постучаться к другу. Если известно только имя, сначала узнаем адрес.
+    pub fn knock(&mut self, place: Place, key: u32, me: Guest) {
+        self.focus = 0;
+        match place {
+            Place::At(at) => match Udp::anywhere() {
+                Ok(wire) => self.knock_over(Box::new(wire), at, key, me),
+                Err(_) => self.stop("Сети нет. Проверь Wi-Fi"),
+            },
+            Place::Name(name, port) => {
+                self.road = Some(Road::Asking(Lookup::new(name, port), me, 0));
+            }
         }
     }
 
-    pub fn knock_over(&mut self, wire: Box<dyn Wire>, at: SocketAddr, me: Guest) {
-        self.visit = Some(Visit::new(wire, at, me));
-        self.focus = 0;
+    pub fn knock_over(&mut self, wire: Box<dyn Wire>, at: SocketAddr, key: u32, me: Guest) {
+        self.road = Some(Road::Knocking(Visit::new(wire, at, me).with_key(key)));
+    }
+
+    /// Дальше дороги нет.
+    fn stop(&mut self, why: &str) {
+        (self.road, self.told) = (None, why.into());
     }
 
     /// Прошло столько миллисекунд. В ответе мир друга, если он уже пришёл.
@@ -272,23 +359,56 @@ impl Lobby {
         self.remainder += ms.min(250) * 60;
         while self.remainder >= 1000 {
             self.remainder -= 1000;
-            let Some(visit) = &mut self.visit else {
-                self.search.iter_mut().for_each(Search::step);
-                continue;
-            };
-            visit.step(Input::default(), Vec::new());
-            if let Some(Next::World(bytes)) = visit.due() {
-                let world = GameWorld::from_snapshot(&bytes);
-                let visit = self.visit.take()?;
-                self.told = why(End::Silent).into();
-                return Some((world?, visit));
-            }
-            if let Status::Over(end) = visit.status() {
-                self.told = why(end).into();
-                self.visit = None;
+            match &mut self.road {
+                None => {
+                    self.search.iter_mut().for_each(Search::step);
+                    self.lonely = match self.found()[..] {
+                        [] => self.lonely + 1,
+                        _ => 0,
+                    };
+                }
+                Some(Road::Asking(lookup, me, steps)) => {
+                    *steps += 1;
+                    match lookup.answer() {
+                        Some(Some(at)) => {
+                            let me = me.clone();
+                            self.knock(Place::At(at), 0, me);
+                        }
+                        None if *steps < PATIENCE => {}
+                        _ => self.stop("Такой адрес не нашёлся. Проверь его и интернет"),
+                    }
+                }
+                Some(Road::Knocking(visit)) => {
+                    visit.step(Input::default(), Vec::new());
+                    if let Some(Next::World(bytes)) = visit.due() {
+                        let world = GameWorld::from_snapshot(&bytes);
+                        let Some(Road::Knocking(visit)) = self.road.take() else {
+                            return None;
+                        };
+                        self.told = why(End::Silent).into();
+                        return Some((world?, visit));
+                    }
+                    if let Status::Over(end) = visit.status() {
+                        let by_code = self.typed.as_ref().is_some_and(|entry| !entry.is_address);
+                        self.stop(match end {
+                            End::Silent if by_code => {
+                                "Мир не отвечает. Если его закрывали, нужен новый код"
+                            }
+                            end => why(end),
+                        });
+                    }
+                }
             }
         }
         None
+    }
+
+    /// Что запомнить, чтобы войти сюда снова. Код не нужен: он живёт, пока открыт мир.
+    pub fn place(&self, host: SocketAddr) -> Option<String> {
+        match &self.typed {
+            Some(entry) => entry.is_address.then(|| entry.text.clone()),
+            None => Some(spell(host)),
+        }
     }
 
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
@@ -303,11 +423,6 @@ impl Lobby {
         } else {
             pointed
         };
-        let shade = |on: bool| match (on, held) {
-            (true, true) => 0x0d393e,
-            (true, false) => 0x25445b,
-            (false, _) => INK,
-        };
         let found = self.found();
         if self.shows_rules() {
             let mut y = 76;
@@ -319,29 +434,43 @@ impl Lobby {
                 }
                 y += 12;
             }
-        } else if let Some(visit) = &self.visit {
-            let words = match visit.status() {
-                Status::Loading(share) => format!("Мир в пути: {:.0} %", share * 100.),
-                _ => "Стучимся к другу…".into(),
+        } else if let Some(road) = &self.road {
+            let words = match road {
+                Road::Asking(..) => "Ищем адрес…".into(),
+                Road::Knocking(visit) => match visit.status() {
+                    Status::Loading(share) => format!("Мир в пути: {:.0} %", share * 100.),
+                    _ => "Стучимся к другу…".into(),
+                },
             };
             centered(c, 320, 150, 2, &words, TEXT);
-        } else if let Some(typed) = &self.typed {
-            let (words, ink) = match &*self.told {
-                "" => ("Адрес друг видит в паузе своего мира", LIGHT),
-                told => (told, GOLD),
-            };
-            centered(c, 320, 58, 1, words, ink);
-            panel(c, (160, 74, 320, 36), MINT, 0x0b121e);
-            centered(c, 320, 85, 2, &format!("{typed}_"), TEXT);
+        } else if let Some(entry) = &self.typed {
+            entry.draw(c, &self.told);
         } else if found.is_empty() {
-            let hint = [
+            const WAITING: [&str; 6] = [
                 "Ищем миры рядом. Нужна одна сеть Wi-Fi на всех.",
                 "",
                 "Друг открывает свой мир, нажимает паузу",
                 "и «Позвать друзей» — и мир появится здесь.",
+                "",
+                "А если друг в другом доме, войди к нему по коду.",
             ];
+            const NOBODY: [&str; 6] = [
+                "Рядом никого не видно. Проверьте вместе с другом:",
+                "- мир открыт: в паузе у него есть «Друзья»",
+                "- Wi-Fi у всех один и тот же, не гостевой",
+                "- брандмауэр Windows пускает игру в сеть",
+                "",
+                "А если друг в другом доме, войди к нему по коду.",
+            ];
+            let is_lonely = self.lonely > LONELY;
+            let hint = if is_lonely { NOBODY } else { WAITING };
             for (i, line) in (0..).zip(hint) {
-                centered(c, 320, 130 + i * 16, 1, line, LIGHT);
+                let y = 104 + i * 22;
+                if line.starts_with('-') {
+                    c.label(64, y, 2, line, TEXT);
+                } else {
+                    tell(c, y, line, LIGHT);
+                }
             }
         } else {
             c.label(60, 66, 1, "Миры рядом", MINT);
@@ -352,21 +481,25 @@ impl Lobby {
             match spot {
                 Spot::World(i) => {
                     let (title, about) = words(found[i]);
-                    panel(c, rect, if on { MINT } else { BORDER }, shade(on));
+                    panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
                     let ink = if found[i].is_same { TEXT } else { BORDER };
                     c.label(x + 12, y + 8, 2, &text::cut(&title, 40), ink);
                     c.label(x + 12, y + 30, 1, &text::cut(&about, 82), LIGHT);
                 }
-                Spot::Digit(digit) => {
-                    panel(c, rect, if on { MINT } else { BORDER }, shade(on));
-                    let digit = digit.to_string();
-                    centered(c, x + wide / 2, y + (tall - 14) / 2, 2, &digit, TEXT);
+                Spot::Sign(sign) => {
+                    panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
+                    let sign = sign.to_string();
+                    centered(c, x + wide / 2, y + (tall - 21) / 2, 3, &sign, TEXT);
                 }
-                _ => button(c, rect, label, on, shade(on)),
+                // Код верный, и дальше жмут сюда.
+                Spot::Go if !on && self.typed.as_ref().is_some_and(Entry::is_done) => {
+                    button(c, rect, label, true, 0x1d5a57);
+                }
+                _ => button(c, rect, label, on, shade(on, held)),
             }
         }
         if self.typed.is_none() {
-            centered(c, 320, 296, 1, &self.told, GOLD);
+            tell(c, 291, &self.told, GOLD);
         }
     }
 }
@@ -374,6 +507,55 @@ impl Lobby {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mur_glitch_net::Invite;
+
+    fn at(address: &str) -> Place {
+        Place::At(address.parse().unwrap())
+    }
+
+    #[test]
+    fn a_code_is_pressed_pasted_and_steered() {
+        let mut lobby = Lobby {
+            knows_rules: true,
+            ..Lobby::default()
+        };
+        let invite = Invite {
+            ip: [93, 184, 216, 34].into(),
+            port: 24664,
+            key: 4321,
+        };
+        let plea = || Some(Plea::Knock(Place::At(invite.address()), 4321));
+        assert_eq!(lobby.press(Spot::Code), None);
+        for sign in invite.code().chars() {
+            assert_eq!(lobby.press(Spot::Sign(sign)), None);
+        }
+        assert_eq!(lobby.press(Spot::Go), plea());
+        lobby.press(Spot::Erase);
+        assert_eq!(lobby.press(Spot::Go), None);
+        assert!(lobby.told.starts_with("Код"));
+        // Вместе с письмом друга. Рамка сразу встаёт на «Войти».
+        assert_eq!(lobby.type_char('\u{16}'), Some(Plea::Paste));
+        lobby.paste("привет");
+        assert!(lobby.told.starts_with("Кода тут нет"));
+        lobby.paste(&format!("Заходи! Код: {}.", Invite::spell(&invite.code())));
+        assert_eq!(lobby.told, "");
+        assert_eq!(lobby.key(Action::Enter), plea());
+        // Геймпадом: рамка на «2», вправо «3», вниз «W».
+        lobby.press(Spot::Back);
+        lobby.press(Spot::Code);
+        for action in [
+            Action::Enter,
+            Action::Right,
+            Action::Enter,
+            Action::Down,
+            Action::Enter,
+            Action::Take,
+        ] {
+            assert_eq!(lobby.key(action), None);
+        }
+        assert_eq!(lobby.typed.as_ref().unwrap().text, "23");
+        assert_eq!(lobby.place(invite.address()), None);
+    }
 
     #[test]
     fn an_address_is_typed_with_fingers_keys_and_arrows() {
@@ -382,28 +564,69 @@ mod tests {
             recent: Some("192.168.1.5".into()),
             ..Lobby::default()
         };
-        assert_eq!(lobby.press(Spot::Address), None);
-        let last = "192.168.1.5:24662".parse().unwrap();
-        assert_eq!(lobby.press(Spot::Go), Some(Plea::Knock(last)));
-        lobby.typed = Some(String::new());
-        for letter in "10,0.0.x7".chars() {
+        lobby.press(Spot::Code);
+        assert_eq!(lobby.press(Spot::Switch), None);
+        let last = Some(Plea::Knock(at("192.168.1.5:24662"), 0));
+        assert_eq!(lobby.press(Spot::Go), last);
+        lobby.typed.as_mut().unwrap().text.clear();
+        for letter in "10,0.0. 7".chars() {
             assert_eq!(lobby.type_char(letter), None);
         }
         // Стрелками: «1», вправо «2», вниз «5».
         for action in [Action::Enter, Action::Right, Action::Down, Action::Enter] {
             assert_eq!(lobby.key(action), None);
         }
-        assert_eq!(lobby.typed.as_deref(), Some("10.0.0.715"));
+        assert_eq!(lobby.typed.as_ref().unwrap().text, "10.0.0.715");
         assert_eq!(lobby.press(Spot::Go), None);
         assert!(lobby.told.starts_with("Адрес"));
         lobby.type_char('\u{8}');
         lobby.key(Action::Take);
-        let at = "10.0.0.7:24662".parse().unwrap();
-        assert_eq!(lobby.type_char('\r'), Some(Plea::Knock(at)));
-        assert_eq!(parse("10.0.0.7:5"), Some("10.0.0.7:5".parse().unwrap()));
+        let plea = Some(Plea::Knock(at("10.0.0.7:24662"), 0));
+        assert_eq!(lobby.type_char('\r'), plea);
+        let host = "10.0.0.7:24662".parse().unwrap();
+        assert_eq!(lobby.place(host).as_deref(), Some("10.0.0.7"));
         // «Назад» закрывает сначала адрес, потом страницу.
         assert_eq!(lobby.key(Action::Close), None);
+        assert_eq!(lobby.place(host).as_deref(), Some("10.0.0.7"));
         assert_eq!(lobby.key(Action::Close), Some(Plea::Close));
+    }
+
+    #[test]
+    fn the_page_gets_what_was_copied_and_waits_for_a_name() {
+        let dir = std::env::temp_dir().join(format!("mur-lobby-{}", std::process::id()));
+        let mut app = crate::App::game(&dir).unwrap().at_menu();
+        let lobby = Lobby {
+            knows_rules: true,
+            typed: Some(Entry::code()),
+            ..Lobby::default()
+        };
+        app.menu.as_mut().unwrap().lobby = Some(lobby);
+        assert!(app.naming() && !app.asks_paste());
+        app.type_name('\u{16}');
+        assert!(app.asks_paste() && !app.asks_paste());
+        app.paste("мой мир: localhost.:1");
+        let lobby = |app: &crate::App| {
+            let lobby = app.menu.as_ref().unwrap().lobby.as_ref().unwrap();
+            (lobby.road.is_some(), lobby.told.clone())
+        };
+        assert!(lobby(&app).1.starts_with("Кода тут нет"));
+        app.type_name('\r');
+        assert!(lobby(&app).1.starts_with("Код") && app.naming());
+        // Имя превращается в адрес, а там никто не живёт.
+        app.menu.as_mut().unwrap().lobby.as_mut().unwrap().typed = Some(Entry {
+            text: "localhost:1".into(),
+            is_address: true,
+        });
+        app.type_name('\r');
+        assert!(lobby(&app).0 && !app.naming());
+        let mut pixels = vec![0; 640 * 360];
+        for _ in 0..200 {
+            app.advance(100);
+            app.render(&mut pixels);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(lobby(&app), (false, why(End::Silent).into()));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -421,9 +644,13 @@ mod tests {
     #[test]
     fn every_button_is_hit_in_the_middle_and_fits_the_page() {
         let mut lobby = Lobby::default();
-        for (knows, typing) in [(false, false), (true, false), (true, true)] {
-            lobby.knows_rules = knows;
-            lobby.typed = typing.then(String::new);
+        for (knows, typed) in [
+            (false, None),
+            (true, None),
+            (true, Some(Entry::code())),
+            (true, Some(Entry::address(None))),
+        ] {
+            (lobby.knows_rules, lobby.typed) = (knows, typed);
             for (spot, (x, y, wide, tall), label) in lobby.spots() {
                 assert_eq!(lobby.hit(x + wide / 2, y + tall / 2), Some(spot));
                 assert!(x >= 0 && y >= 0 && x + wide <= 640 && y + tall <= 360);

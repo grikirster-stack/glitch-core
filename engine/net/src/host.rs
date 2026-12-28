@@ -3,12 +3,14 @@
 use crate::{
     code::{Move, Past, Press},
     cushion::Cushion,
+    door::Gate,
+    invite::{self, Invite},
     kind, lot,
     packet::{About, Packet, Refusal},
     pipe::Pipe,
     read,
     squeeze::squeeze,
-    wire::{Post, Traffic, Wire},
+    wire::{is_home, Post, Traffic, Wire},
     write, Next, BUILD, CHECK, SEATS, SECOND,
 };
 use mur_glitch_core::{
@@ -16,7 +18,11 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{Command, Crossing, GameWorld, Guest, Input, Turn},
 };
-use std::{collections::VecDeque, mem::take, net::SocketAddr};
+use std::{
+    collections::VecDeque,
+    mem::take,
+    net::{Ipv4Addr, SocketAddr},
+};
 
 /// Столько шагов тишины — и друг отпускает кнопки, а потом выходит из игры.
 const HUSH: u32 = SECOND;
@@ -28,6 +34,9 @@ const DEEDS: usize = 16;
 const LONGEST: usize = 1 << 18;
 /// Ник не длиннее (`Net.NICK_MAX`).
 const NICK: usize = 16;
+/// Столько неверных ключей — и мир глохнет. Раз в секунду он забывает по одному, поэтому перебирать все ключи
+/// пришлось бы полтора суток.
+const MISSES: u32 = 20;
 
 /// Где друг сейчас.
 #[derive(Clone, Copy, PartialEq)]
@@ -133,6 +142,11 @@ struct Heard {
 pub struct Host {
     post: Post,
     about: About,
+    /// С этим ключом пускаем и чужих. У каждого открытого мира он свой.
+    key: u32,
+    misses: u32,
+    /// Дверь в интернет открыта на этом роутере.
+    router: Option<Ipv4Addr>,
     friends: Vec<Friend>,
     /// Номера профилей по местам. Хозяин мира на нулевом.
     seats: Vec<i64>,
@@ -163,6 +177,9 @@ impl Host {
                 players: 1,
                 seats: SEATS as u8,
             },
+            key: invite::key(lot()),
+            misses: 0,
+            router: None,
             friends: Vec::new(),
             seats: vec![0],
             crossings: Vec::new(),
@@ -175,8 +192,33 @@ impl Host {
         }
     }
 
+    /// Позвать через эту дверь друга из другого дома.
+    pub fn invite(&mut self, gate: Gate) -> Invite {
+        self.router = Some(gate.router);
+        Invite {
+            ip: *gate.at.ip(),
+            port: gate.at.port(),
+            key: self.key,
+        }
+    }
+
+    /// Дома пускаем без ключа. А за адресом роутера может стоять весь интернет.
+    fn trusts(&self, from: SocketAddr) -> bool {
+        is_home(from.ip()) && self.router.is_none_or(|router| from.ip() != router)
+    }
+
+    /// Подошёл ли ключ чужого.
+    fn fits(&mut self, key: u32) -> bool {
+        let fits = self.misses < MISSES && key == self.key;
+        self.misses = (self.misses + u32::from(!fits)).min(MISSES);
+        fits
+    }
+
     /// Собрать ход и разослать его.
     pub fn step(&mut self, input: Input, deeds: Vec<Command>, unix: i64) {
+        if self.turn.is_multiple_of(SECOND.into()) {
+            self.misses = self.misses.saturating_sub(1);
+        }
         self.listen();
         self.hear();
         let lost = |friend: &Friend| friend.silence > LOST;
@@ -213,15 +255,24 @@ impl Host {
                 let mut friends = self.friends.iter();
                 friends.position(|friend| friend.session == session)
             };
+            // Чужим без ключа не отвечаем вовсе: пусть не знают, что тут кто-то играет.
+            let is_trusted = self.trusts(from);
             match packet {
-                Packet::Ask => {
+                Packet::Ask if is_trusted => {
                     let here = Packet::Here {
                         build: BUILD,
                         about: Some(self.about.clone()),
                     };
                     self.post.send(from, &here);
                 }
-                Packet::Knock { session, build } if known(session).is_none() => {
+                Packet::Knock {
+                    session,
+                    build,
+                    key,
+                } if known(session).is_none() => {
+                    if !is_trusted && !self.fits(key) {
+                        continue;
+                    }
                     let seated = self.friends.len() + 1;
                     let why = match () {
                         () if build != BUILD => Refusal::Build,
@@ -240,8 +291,10 @@ impl Host {
                     bytes,
                 } => {
                     let Some(i) = known(session) else {
-                        let why = Refusal::Gone;
-                        self.post.send(from, &Packet::No { session, why });
+                        if is_trusted {
+                            let why = Refusal::Gone;
+                            self.post.send(from, &Packet::No { session, why });
+                        }
                         continue;
                     };
                     let friend = &mut self.friends[i];

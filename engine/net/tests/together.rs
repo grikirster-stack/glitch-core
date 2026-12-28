@@ -12,9 +12,16 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
-    End, Host, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD, SEATS,
+    End, Gate, Host, Invite, Link, Next, Refusal, Search, Status, Udp, Visit, Wire, BUILD, PORT,
+    SEATS,
 };
-use std::{collections::BTreeMap, net::Ipv4Addr, time::Duration};
+use std::{
+    cell::Cell,
+    collections::BTreeMap,
+    net::{Ipv4Addr, SocketAddr, SocketAddrV4},
+    rc::Rc,
+    time::Duration,
+};
 
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -431,6 +438,124 @@ fn only_friends_with_the_same_game_and_a_free_seat_get_in() {
     assert_eq!(lonely.status(), Status::Knocking);
     idle(&ether, &mut [&mut lonely], 2);
     assert_eq!(lonely.status(), Status::Over(End::Silent));
+}
+
+/// Мир, который из интернета видно по адресу `at`, и приглашение в него.
+fn open_to_the_world(ether: &Ether, at: SocketAddrV4) -> (Seat, Invite) {
+    let mut host = Seat::host(ether.wire_at(at.into()));
+    let gate = Gate {
+        at,
+        router: Ipv4Addr::new(192, 168, 1, 1),
+    };
+    let Link::Host(link) = &mut host.link else {
+        unreachable!()
+    };
+    let invite = link.invite(gate);
+    (host, invite)
+}
+
+/// Телефон с двумя сетями: дома Wi-Fi, на улице мобильная.
+struct Phone {
+    wires: [Box<dyn Wire>; 2],
+    roams: Rc<Cell<bool>>,
+}
+
+impl Wire for Phone {
+    fn send(&mut self, to: SocketAddr, packet: &[u8]) {
+        self.wires[usize::from(self.roams.get())].send(to, packet);
+    }
+
+    fn receive(&mut self) -> Option<(SocketAddr, Vec<u8>)> {
+        self.wires[usize::from(self.roams.get())].receive()
+    }
+}
+
+/// «Стучусь»: пакет «2», номер встречи, сборка и ключ.
+fn knock(session: u32, key: u32) -> Vec<u8> {
+    let words = [session, BUILD, key].map(u32::to_le_bytes);
+    [b"MG\x02", words.as_flattened()].concat()
+}
+
+#[test]
+fn a_friend_from_another_home_comes_with_the_code() {
+    let ether = Ether::new(AWFUL);
+    let at = SocketAddrV4::new([93, 184, 216, 34].into(), PORT + 2);
+    let (mut host, invite) = open_to_the_world(&ether, at);
+    let invite = Invite::find(&format!("Заходи: {}", invite.code())).unwrap();
+    assert_eq!(invite.address(), SocketAddr::from(at));
+    let far = |last| SocketAddr::from(([203, 0, 113, last], at.port()));
+    let roams = Rc::new(Cell::new(false));
+    let mut friend = {
+        let phone = Phone {
+            wires: [7, 8].map(|last| ether.wire_at(far(last))),
+            roams: roams.clone(),
+        };
+        let visit = Visit::new(Box::new(phone), invite.address(), guest(77, "Пушок"));
+        Seat::new(Link::Visit(visit.with_key(invite.key)), 77)
+    };
+    // Без кода и с чужим кодом мир молчит, даже если адрес известен.
+    let mut strangers = [0, invite.key ^ 1].map(|key| {
+        let last = 10 + (key % 2) as u8;
+        let visit = Visit::new(ether.wire_at(far(last)), invite.address(), guest(78, "Ой"));
+        Seat::new(Link::Visit(visit.with_key(key)), 78)
+    });
+    for _ in 0..700 {
+        host.play();
+        friend.play();
+        strangers.iter_mut().for_each(Seat::play);
+        ether.tick();
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert!(agree(&host, &friend) >= 3);
+    assert_eq!(host.world().players(), 2);
+    for stranger in &strangers {
+        assert_eq!(stranger.status(), Status::Over(End::Silent));
+        assert_eq!(stranger.link.traffic().received, 0);
+    }
+    // Телефон ушёл с Wi-Fi в мобильную сеть: адрес у него теперь другой, а игра та же.
+    roams.set(true);
+    friend.digests.clear();
+    for _ in 0..500 {
+        host.play();
+        friend.play();
+        ether.tick();
+    }
+    assert_eq!(friend.status(), Status::Playing);
+    assert!(agree(&host, &friend) >= 3);
+}
+
+#[test]
+fn the_world_is_silent_for_strangers_and_deaf_to_guessing() {
+    let ether = Ether::new(Air::default());
+    let at = SocketAddrV4::new([93, 184, 216, 34].into(), PORT);
+    let (mut host, invite) = open_to_the_world(&ether, at);
+    let mut hears = |from: [u8; 4], packet: &[u8], steps: u32| {
+        let mut wire = ether.wire_at((from, PORT).into());
+        wire.send(at.into(), packet);
+        idle(&ether, &mut [&mut host], steps);
+        wire.receive().map(|(_, packet)| packet[2])
+    };
+    const ASK: &[u8] = b"MG\0";
+    const FAR: [u8; 4] = [203, 0, 113, 7];
+    // Дома мир отзывается, а за адресом роутера и дальше — нет.
+    assert_eq!(hears([192, 168, 1, 5], ASK, 1), Some(1));
+    assert_eq!(hears([26, 1, 2, 3], ASK, 1), Some(1));
+    assert_eq!(hears([192, 168, 1, 1], ASK, 1), None);
+    assert_eq!(hears(FAR, ASK, 1), None);
+    assert_eq!(hears([192, 168, 1, 1], &knock(1, 0), 1), None);
+    assert_eq!(hears(FAR, &knock(1, 0), 1), None);
+    // Обрывок прежней игры: своему скажем, что её уже нет, чужому — ничего.
+    const SCRAP: &[u8] = b"MG\x04\0\0\0\0\0\0";
+    assert_eq!(hears([192, 168, 1, 5], SCRAP, 1), Some(3));
+    assert_eq!(hears(FAR, SCRAP, 1), None);
+    // Двадцать промахов подряд, и не поможет даже верный ключ.
+    for wrong in 1..=20 {
+        assert_eq!(hears(FAR, &knock(1, invite.key ^ wrong), 1), None);
+    }
+    assert_eq!(hears(FAR, &knock(2, invite.key), 1), None);
+    // Прошла секунда, и друга снова слышно: ему уже шлют мир.
+    assert_eq!(hears(FAR, ASK, 60), None);
+    assert_eq!(hears(FAR, &knock(3, invite.key), 2), Some(4));
 }
 
 #[test]
