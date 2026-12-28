@@ -374,8 +374,9 @@ fn a_carried_stall_waits_its_turn_by_the_crops() {
             idle(&mut world, wait);
         }
         let Cell { x, y } = world.base_mark();
+        let base = center((x, y));
         let put = card(&mut world);
-        (format!("{}: {}", put.title, put.text), put.at, center((x, y)))
+        (format!("{}: {}", put.title, put.text), put.at, base)
     };
     let (text, at, base) = offer(50);
     assert_eq!(text, "Хозяйство: Поставь прилавок у базы");
