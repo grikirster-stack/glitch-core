@@ -5,7 +5,7 @@ use mur_glitch_core::{
     world::{GameWorld, Player, Purse},
 };
 use mur_glitch_net::{Host, Udp};
-use mur_server::{signals, Flags, Hall, News, Pulse, Sight, Vault, HELP};
+use mur_server::{moderation, signals, Flags, Hall, Moderation, News, Pulse, Sight, Vault, HELP};
 use std::{
     hash::{BuildHasher, RandomState},
     path::{Path, PathBuf},
@@ -147,6 +147,26 @@ fn run(args: Vec<String>) -> Result<(), String> {
             format!("не могу записать {path}: {error}")
         })?;
     }
+    // Свой текст судит служба рядом. Где говорят только фразами, судить нечего.
+    let stem = vault
+        .path()
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned());
+    let mut watch = None;
+    if flags.moderator != moderation::Mode::Off && flags.chat == mur_glitch_core::chat::Mode::Text {
+        let opened = Moderation::open(
+            flags.moderator,
+            &flags.folder,
+            &stem.unwrap_or_default(),
+            unix(started),
+        );
+        let opened = opened.map_err(|error| format!("модератор: {error}"))?;
+        println!(
+            "СЕРВЕР: окно разговора для модератора — {}",
+            opened.folder().display()
+        );
+        watch = Some(opened);
+    }
     signals::watch();
     let stop = flags.folder.join(STOP);
     println!("СЕРВЕР: мир — {}", vault.path().display());
@@ -158,7 +178,15 @@ fn run(args: Vec<String>) -> Result<(), String> {
         "СЕРВЕР: «{}» ждёт игроков на порту {} (мест {room})",
         flags.title, port
     );
-    live(&flags, &mut hall, &mut vault, room, &stop, started);
+    live(
+        &flags,
+        &mut hall,
+        &mut vault,
+        watch.as_mut(),
+        room,
+        &stop,
+        started,
+    );
     hall.close();
     vault
         .finish()
@@ -177,6 +205,7 @@ fn live(
     flags: &Flags,
     hall: &mut Hall,
     vault: &mut Vault,
+    mut watch: Option<&mut Moderation>,
     room: usize,
     stop: &Path,
     started: SystemTime,
@@ -206,7 +235,20 @@ fn live(
                 ),
                 News::Slept => println!("СЕРВЕР: никого нет, мир стоит до первого котика"),
                 News::Save(why) => record(hall, vault, why, now),
+                News::Heard(uid, is_phrase, words) => {
+                    if let Some(watch) = watch.as_deref_mut() {
+                        watch.heard(*uid, *is_phrase, words, now);
+                    }
+                }
             }
+        }
+        if let Some(watch) = watch.as_deref_mut() {
+            let deeds = watch.step(&hall.present(), now);
+            deeds
+                .crossings
+                .into_iter()
+                .for_each(|crossing| hall.cross(crossing));
+            deeds.said.iter().for_each(|line| println!("{line}"));
         }
         if hall.is_asleep() {
             pulse.rest(hall.traffic().sent);

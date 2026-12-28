@@ -1,5 +1,6 @@
 //! Как подняли сервер. Понятна часть флагов прежней службы; с незнакомыми условиями мир не поднимаем.
 
+use crate::moderation;
 use mur_glitch_core::{chat::Mode, terrain::Biome, world::FairRule};
 use mur_glitch_net::{SERVER, SERVER_SEATS};
 use std::{
@@ -30,6 +31,8 @@ pub const HELP: &str = "\
   --rent-time=МИН      на сколько минут выдают лыжи (10)
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
   --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
+  --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
+                       в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
 
 Остановить с сохранением: Ctrl+C, systemctl stop или свежий файл server_stop в папке миров.";
 
@@ -50,6 +53,8 @@ pub struct Flags {
     pub rent_minutes: i32,
     /// Раз в столько секунд — строка здоровья. Ноль — никогда.
     pub report: u32,
+    /// Что делать с решениями службы-модератора.
+    pub moderator: moderation::Mode,
 }
 
 impl Flags {
@@ -70,6 +75,7 @@ impl Flags {
             rentals: 1,
             rent_minutes: 10,
             report: 60,
+            moderator: moderation::Mode::Act,
         };
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
@@ -119,6 +125,9 @@ impl Flags {
                         .filter(|n| *n <= 3600)
                         .ok_or_else(wrong)?
                 }
+                "--moderator" => {
+                    flags.moderator = moderation::Mode::read(value).ok_or_else(wrong)?
+                }
                 "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
                 "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
                 // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
@@ -157,6 +166,15 @@ mod tests {
             (3, 20, 0)
         );
         assert_eq!(read("").unwrap().bind, Ipv4Addr::LOCALHOST);
+        assert_eq!(read("").unwrap().moderator, moderation::Mode::Act);
+        assert_eq!(
+            read("--moderator=advise").unwrap().moderator,
+            moderation::Mode::Advise
+        );
+        assert_eq!(
+            read("--moderator=off").unwrap().moderator,
+            moderation::Mode::Off
+        );
         for arg in [
             "--diary=on",
             "--moderator=cat",

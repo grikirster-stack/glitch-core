@@ -320,7 +320,7 @@ impl Scene {
                     format!("{} выходит из игры", self.world.nick_of(who))
                 }
                 // Это мир скажет сам.
-                Crossing::Notice(_) => continue,
+                Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => continue,
             };
             self.say(&words);
         }
