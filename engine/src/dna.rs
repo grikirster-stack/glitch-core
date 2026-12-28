@@ -12,6 +12,8 @@ use crate::{hash, math::round, rng::Rng};
 
 /// Грудка из ателье: номер нитки в каждой клетке, 0 — пусто. Восемь клеток в ряду, семь рядов.
 pub type Patch = [u8; CELLS];
+/// Шапка из ателье. Своя сетка 8×4, в ДНК дерева не входит.
+pub type HatPatch = [u8; WIDE * 4];
 
 const CELLS: usize = WIDE * TALL;
 const WIDE: usize = 8;
@@ -56,7 +58,16 @@ pub fn clean(dna: i64) -> i64 {
 
 /// Нашивка из профиля: по шестнадцатеричной цифре на клетку (`Atelier.decode`).
 pub fn patch(text: &str) -> Option<Patch> {
-    let mut cells = [0; CELLS];
+    decode(text)
+}
+
+/// Нулевая шапка оставляет котику убор края и бантик.
+pub fn hat_patch(text: &str) -> Option<HatPatch> {
+    decode(text).filter(|cells: &HatPatch| cells.iter().any(|&v| v != 0))
+}
+
+fn decode<const N: usize>(text: &str) -> Option<[u8; N]> {
+    let mut cells = [0; N];
     let mut digits = text.chars();
     for cell in &mut cells {
         *cell = digits.next()?.to_digit(16)? as u8;

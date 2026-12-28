@@ -35,6 +35,8 @@ pub struct Profile {
     pub look: u16,
     /// Нашивка на грудке из ателье.
     pub chest: Option<Patch>,
+    /// Если вышита, носит её вместо шапки края.
+    pub hat: Option<dna::HatPatch>,
     /// Вышитые нитки света, по одному биту на цвет (Atelier.read_light).
     pub light_threads: u8,
     /// Купленные блестящие нитки (Atelier.read_shine).
@@ -154,6 +156,7 @@ impl Profile {
                 into_cat(look)
             },
             chest: text("atelier", "chest").and_then(dna::patch),
+            hat: text("atelier", "hat").and_then(dna::hat_patch),
             light_threads: int("atelier", "light").unwrap_or(0) as u8,
             shiny_threads: int("atelier", "shine").unwrap_or(0) as u8 & 31,
             recent_ips,
