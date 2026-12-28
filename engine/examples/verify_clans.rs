@@ -1,4 +1,4 @@
-//! Сверка рисунка ниндзя, звёздочек, дыма и Большого Мура с Godot по свежей выгрузке
+//! Сверка рисунка ниндзя, звёздочек, дыма, Большого Мура и котят с Godot по свежей выгрузке
 //! tools/clans_reference.gd.
 mod common;
 
@@ -6,15 +6,25 @@ use common::Recording;
 use mur_glitch_core::{
     body::Space,
     canvas::Canvas,
-    cat::Outfit,
+    cat::{Look, Outfit},
     catalog::Catalog,
-    giant,
+    giant, kitten,
     math::Vec2,
     ninja::{self, Clan, Figure, Spell},
     shadow,
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::Cell,
 };
+
+/// Окрас малыша по номеру хозяина, как у того самого. У разведчика малыша нет.
+const COATS: [Look; 6] = [
+    Look(0x2344),
+    Look(0x1342),
+    Look(0x0043),
+    Look(0x114a),
+    Look(0x226c),
+    Look(0x0251),
+];
 
 fn main() {
     let mut recording = Recording::open();
@@ -116,9 +126,28 @@ fn main() {
         giant::hearts(&mut canvas, &figure);
         commands += recording.check(&canvas, (biome, figure));
     }
+    let kittens = recording.u16();
+    for _ in 0..kittens {
+        let owner = usize::from(recording.u8());
+        let state = recording.u8();
+        let right = recording.u8() == 1;
+        let [breath, home] = std::array::from_fn(|_| recording.f64());
+        let figure = kitten::Figure {
+            at: Vec2::default(),
+            look: COATS[owner],
+            facing: if right { 1 } else { -1 },
+            breath,
+            calls: matches!(state, 0 | 2),
+            rides: state == 1,
+            home: (state == 3).then_some(home),
+        };
+        canvas.clear();
+        kitten::draw(&mut canvas, &figure);
+        commands += recording.check(&canvas, (owner, figure));
+    }
     recording.finish();
     println!(
         "Godot и Rust совпали. Ниндзя {cats}, звёздочек {stars}, облачков {puffs}, Большого Мура {giants}, \
-         команд рисования {commands}"
+         котят {kittens}, команд рисования {commands}"
     );
 }

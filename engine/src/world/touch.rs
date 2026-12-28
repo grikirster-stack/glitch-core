@@ -811,8 +811,8 @@ impl GameWorld {
             }
             Kind::Pharos => return Some(self.tend_lighthouse(i, held)),
             Kind::Dispenser if held == Item::FLOWER => return Some(self.tie_flower(i)),
-            Kind::Barrel => return Some(self.draw_water(i)),
-            Kind::LightBud => return Some(self.pluck(i)),
+            Kind::Barrel => return Some(self.draw_water(i, self.hero.position)),
+            Kind::LightBud => return Some(self.pluck(i, self.hero.position)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
             Kind::Dynamite | Kind::AtomBomb => return self.tend_fuse(i),
             Kind::Oven => return Some(self.stock_oven(i)),

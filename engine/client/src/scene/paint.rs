@@ -421,6 +421,7 @@ impl Scene {
                 squirrel.step(petals.time(), hero.map(|at| at - plant.root), cone, dt);
             }
         }
+        self.step_fauna(hero, dt);
     }
 
     /// Готовит кадр: уровни воды складываются в гладь, растения, лианы, котик и тень —
@@ -462,6 +463,7 @@ impl Scene {
             let gap = eye - world.eruption.mouth(v);
             gap.x.abs() < 130. * SIZE as f32 && gap.y.abs() < 90. * SIZE as f32
         });
+        self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
@@ -555,6 +557,7 @@ impl Scene {
         };
         sketch.move_to(Vec2::default());
         self.draw_critters(&mut sketch, frame);
+        self.draw_goats(&mut sketch, frame);
         done(&sketch, Material::Plain);
         let mut screens = None;
         for &i in &built {
@@ -591,6 +594,7 @@ impl Scene {
         self.draw_folk(&mut sketch, frame);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
+        self.draw_strange(&mut sketch);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -624,8 +628,10 @@ impl Scene {
             }
             done(&sketch, Material::Lit);
         }
+        self.draw_kitten(&mut sketch, frame, true);
         self.draw_friends(&mut sketch, frame);
         let pose = self.draw_hero(&mut sketch);
+        self.draw_kitten(&mut sketch, frame, false);
         let near = frame.grow(SHADE);
         for shade in &world.phantoms {
             let at = shade.position;
@@ -724,6 +730,7 @@ impl Scene {
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
+        self.draw_kitten_words(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);

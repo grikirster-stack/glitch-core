@@ -177,7 +177,6 @@ Rust позволяет явно управлять размещением и в
 | Ярмарка соседей | `world/neighbor_fair`, `world/fair_*`, `world/farm_rivalry`, `world/yard_truce`, `world/pond_practice` | 4 246 |
 | Заводной котик | `machines/clockwork_console`, `ui/clockwork_panel`, `world/clockwork_cards`, `core/clockwork_tasks` | 3 867 |
 | Тетрадь схем и призрак постройки | `ui/scheme_book`, `world/scheme_*`, `world/ghost_plan` | 3 479 |
-| Странные котики, котята и козы | `entities/strange_folk`, `kitten`, `mountain_goats` | 1 630 |
 | Поручение дня | `world/daily_task` | 376 |
 | **Сеть, М4** | | |
 | Сервер, вселенная и «Наши миры», модератор чата, хранитель мира ([чего не переносим](0041-rust-net.md#4-чего-не-переносим)) | `net/server_*`, `net/universe`, `net/links`, `net/world_list`, `net/net_lapse`, `net/net_away`, `net/chat_watch`, `net/share_codes`, `machines/keeper_post`, `world/keeper_*` | 9 967 |
@@ -194,7 +193,8 @@ Rust позволяет явно управлять размещением и в
 к сюжету «Кто стучит?».
 
 Мелочи к М5: уведомления, карточка рассвета, история сохранений, проверка обновлений, переезд папки
-данных и запись прогона.
+данных и запись прогона. С ней же — съёмка роликов и те, кого ставит только она: Смотритель, колесо воды и струи
+из `entities/strange_folk`.
 
 ## Пока игры две
 

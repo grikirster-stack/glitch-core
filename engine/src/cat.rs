@@ -64,7 +64,7 @@ const FIR_SHADE: Rgba = Rgba::opaque(0x2A6438);
 const FIR_CONE: Rgba = Rgba::opaque(0x9A6A3E);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Pattern {
+pub(crate) enum Pattern {
     Plain,
     Spots,
     Stripes,
@@ -75,12 +75,20 @@ enum Pattern {
     Stars,
 }
 
-struct Coat {
+/// Шёрстка, её тёмный и светлый тона и глаза.
+pub(crate) struct Coat {
     pattern: Pattern,
-    base: Rgba,
-    dark: Rgba,
-    light: Rgba,
-    iris: Rgba,
+    pub base: Rgba,
+    pub dark: Rgba,
+    pub light: Rgba,
+    pub iris: Rgba,
+}
+
+impl Coat {
+    /// Без пятен и полосок.
+    pub fn is_plain(&self) -> bool {
+        self.pattern == Pattern::Plain
+    }
 }
 
 const fn coat(pattern: Pattern, base: u32, dark: u32, light: u32, iris: u32) -> Coat {
@@ -166,7 +174,7 @@ impl Look {
         [coat.base, coat.dark, coat.iris]
     }
 
-    fn coat(self) -> &'static Coat {
+    pub(crate) fn coat(self) -> &'static Coat {
         &COATS[usize::from(self.0 & 15)]
     }
 

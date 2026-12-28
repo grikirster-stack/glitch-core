@@ -59,7 +59,7 @@ fn live(world: &mut GameWorld, seconds: f64) -> Vec<String> {
     said
 }
 
-/// Проспать до рассвета. Ответ — слова о хозяйстве, без зазывалы из лавки разведчика и налёта.
+/// Проспать до рассвета. Ответ — слова о хозяйстве, без зазывалы из лавки разведчика, котёнка и налёта.
 fn dawn(world: &mut GameWorld) -> Vec<String> {
     let day = world.clock.day;
     world.clock.time = 0.03;
@@ -69,7 +69,8 @@ fn dawn(world: &mut GameWorld) -> Vec<String> {
         assert!(world.clock.time < 0.1, "рассвет не наступил");
     }
     said.append(&mut live(world, 1.));
-    said.retain(|words| !words.starts_with("Лавка в Мурграде") && !words.starts_with("Налёт с "));
+    let others = ["Лавка в Мурграде", "Мяу-мяу! ", "Налёт с "];
+    said.retain(|words| !others.iter().any(|other| words.starts_with(other)));
     said
 }
 

@@ -14,7 +14,7 @@ use crate::{
     godot::Variant,
     inventory::{Inventory, Stack},
     light::LightId,
-    math::floor,
+    math::{floor, Vec2},
     sound::Sound,
     state::State,
 };
@@ -235,7 +235,7 @@ impl GameWorld {
     }
 
     /// Сорвать лепестки раскрытого цветка, он снова станет бутоном. Росток расскажет о себе.
-    pub(in crate::world) fn pluck(&mut self, i: usize) -> Reply {
+    pub(in crate::world) fn pluck(&mut self, i: usize, at: Vec2) -> Reply {
         let building = &mut self.buildings[i];
         let cell = building.cell;
         let item = match &mut building.work {
@@ -254,10 +254,10 @@ impl GameWorld {
         building.progress = 0.0;
         self.relight(i);
         let known = herbarium(&self.bag);
-        self.hand_over(Stack::new(item, LIGHT_BUD_PETALS as u32));
+        self.hand_over_at(Stack::new(item, LIGHT_BUD_PETALS as u32), at);
         let found = Some(herbarium(&self.bag)).filter(|&now| now > known);
         if found == Some(RAINBOW.into()) {
-            self.hand_over(Stack::new(Item::FIREWORK, FIREWORKS));
+            self.hand_over_at(Stack::new(Item::FIREWORK, FIREWORKS), at);
         }
         self.hear_at(cell, Sound::Pickup, -8.0, 1.2);
         Reply::Plucked(item, found)

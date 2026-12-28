@@ -51,6 +51,11 @@ pub(super) fn profile(data: &Variant) -> Result<Option<Biome>, Error> {
 }
 
 impl GameWorld {
+    /// Ровная площадка, а не настоящий край: гор, секретов и событий на ней нет.
+    pub(super) fn is_flat(&self) -> bool {
+        !self.rest.text("world_pack", "").is_empty()
+    }
+
     /// Припаркованный край должен быть с того же холста. Язык надписей не важен.
     pub(super) fn same_canvas(&self, data: &Variant) -> bool {
         matches!((profile(&self.rest), profile(data)), (Ok(a), Ok(b)) if a == b)

@@ -15,6 +15,7 @@ mod crew;
 mod deeds;
 mod discovery;
 mod editor;
+mod fauna;
 mod fish;
 mod flasks;
 mod flight;
@@ -25,6 +26,7 @@ mod giant;
 mod hud;
 mod indoors;
 mod interference;
+mod kitten;
 mod letters;
 mod light;
 mod minimap;
@@ -67,6 +69,7 @@ use bag::{
 };
 use climb::Climb;
 use crew::Zones;
+use fauna::Fauna;
 use indoors::Indoors;
 use letters::Paper;
 use mur_glitch_core::{
@@ -226,6 +229,7 @@ pub(crate) struct Scene {
     knows_rules: bool,
     interference: interference::Signals,
     statue_chest: Option<mur_glitch_core::dna::Patch>,
+    light_threads: u8,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -277,6 +281,7 @@ pub(crate) struct Scene {
     petals: Vec<mur_glitch_core::flora::Petals>,
     /// Ластик лишь скрывает ель. Белка помнит своё место до смены мира.
     squirrels: BTreeMap<usize, mur_glitch_core::flora::Squirrel>,
+    fauna: Fauna,
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
@@ -356,6 +361,7 @@ impl Scene {
             map_start: None,
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
+            fauna: Fauna::new(&world),
             world,
             party: None,
             look,
@@ -406,6 +412,7 @@ impl Scene {
             knows_rules: false,
             interference: interference::Signals::default(),
             statue_chest: None,
+            light_threads: 0,
             beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,

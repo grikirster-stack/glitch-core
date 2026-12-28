@@ -3070,7 +3070,9 @@ func _on_world_card(i: int) -> void:
 		return
 	if not WorldList.can_join(r):
 		var why: String = tr(String(r.get("why", "")))   # причина пробы — ключ (ServerProbe)
-		if not bool(r.get("online", false)):
+		if ServerProbe.lost(r):
+			why = tr("не дозвались. Проверь, есть ли интернет, — спрашиваю ещё раз")
+		elif not bool(r.get("online", false)):
 			why = tr("мир спит: сервер выключен или обновляется. Загляни через пять минут")
 		_worlds_say("%s: %s." % [Tr.quote(tr(String(w["title"]))), why], true)
 		refresh_worlds()

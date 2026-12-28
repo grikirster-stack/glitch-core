@@ -3,7 +3,7 @@
 //! же, как в `verify_phantom`.
 #[allow(dead_code)]
 #[path = "verify_phantom.rs"]
-mod night;
+pub mod night;
 
 use mur_glitch_core::{
     godot::Variant,
@@ -38,20 +38,6 @@ fn rooms(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
     );
     let awake = hero.nap.is_none() && (inside || at_door);
     let tap = awake.then(|| world.tap(hero.position + aside, number % 2 == 0));
-    let named = world.named_villager();
-    let folk = world.villagers.iter().enumerate().map(|(npc, cat)| {
-        let body = &cat.body;
-        let speech = body.speech.as_ref();
-        let speech = speech.map_or("", |speech| &speech.text);
-        format!(
-            "{} {} {} {} {} {speech}\n",
-            bits(body.at.x()),
-            bits(body.at.y()),
-            bits(body.stride),
-            body.facing,
-            u8::from(named == Some(npc)),
-        )
-    });
     let said = world.said.iter().cloned().chain(world.plight.map(words));
     // На улице игра говорит и о том, что сверяют другие системы.
     let is_told = |words: &String| {
@@ -86,10 +72,29 @@ fn rooms(world: &mut GameWorld, counts: &mut BTreeMap<String, u32>) -> Vec<Varia
         hero.invuln.into(),
         hero.nap.is_some().into(),
         (world.explored.iter().filter(|&&open| open == 1).count() as i64).into(),
-        Variant::String(folk.collect()),
+        Variant::String(folk(world)),
         Variant::String(said.join("\n")),
         Variant::String(rockets.join("\n")),
     ]
+}
+
+/// Жители Мурграда: где стоят, куда смотрят, чьё имя видно и что они говорят.
+pub fn folk(world: &GameWorld) -> String {
+    let named = world.named_villager();
+    let folk = world.villagers.iter().enumerate().map(|(npc, cat)| {
+        let body = &cat.body;
+        let speech = body.speech.as_ref();
+        let speech = speech.map_or("", |speech| &speech.text);
+        format!(
+            "{} {} {} {} {} {speech}\n",
+            bits(body.at.x()),
+            bits(body.at.y()),
+            bits(body.stride),
+            body.facing,
+            u8::from(named == Some(npc)),
+        )
+    });
+    folk.collect()
 }
 
 /// Число до последнего бита, как `_bits` в инструменте.

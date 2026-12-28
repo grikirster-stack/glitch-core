@@ -1,5 +1,5 @@
 //! Свободный обзор мастерской. Экран Godot вдвое больше кадра клиента.
-use super::{hud, minimap, words, Action, Device, Frame, Scene, Vec2, STEP};
+use super::{hud, words, Action, Device, Frame, Scene, Vec2, STEP};
 use crate::{pad::Key, render::Canvas, text, MIDDLE, SECOND};
 use mur_glitch_core::{
     body::TILE,
@@ -11,8 +11,10 @@ mod album;
 mod area;
 mod icons;
 mod ink;
+mod map;
 mod panel;
 mod paste;
+mod tips;
 mod toolbar;
 use panel::Panel;
 
@@ -23,6 +25,7 @@ const AUTOSAVE_SEC: f64 = 120.;
 
 pub(super) struct Editor {
     camera: Camera,
+    map: mur_glitch_core::editor::map::Map,
     panel: Panel,
     history: Box<History>,
     elapsed: f64,
@@ -152,6 +155,7 @@ impl Scene {
             self.editor = Some(Editor {
                 camera,
                 panel: Panel::new(self),
+                map: Default::default(),
                 history: self.walking_history.take().unwrap_or_default(),
                 elapsed: 0.,
                 // После прогулки сохраняем мир даже без нового мазка.
@@ -192,6 +196,7 @@ impl Scene {
         let sweep = self.foresee_blast();
         let editor = self.editor.as_mut().unwrap();
         editor.dirty |= editor.history.live(&mut self.world, center);
+        editor.map.tick(&self.world);
         self.sights.step_yard(&self.world, center, STEP);
         self.notice_glitch();
         self.cues.append(&mut self.world.ear.cues);
@@ -237,6 +242,11 @@ impl Scene {
     }
 
     pub fn lift_editor(&mut self, id: i32, at: (i32, i32)) {
+        // EditorPanel.release снимает захват. Последнее смещение приходит в drag_at.
+        if self.editor.as_ref().and_then(|e| e.panel.map_finger) == Some(id) {
+            self.lift_panel(id);
+            return;
+        }
         self.drag_panel(id, at);
         self.lift_panel(id);
         self.finish_area(ink::Source::Pointer(id), screen(at));
@@ -272,6 +282,9 @@ impl Scene {
     /// Панель и миникарта забирают нажатие до отпускания. Середина карты
     /// в экранных координатах соответствует середине мира.
     pub fn press_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
+        if self.editor.as_ref()?.panel.map_finger.is_some() {
+            return None;
+        }
         if let Some(choice) = self.area_button(point) {
             if id != MIDDLE && id != SECOND {
                 self.area_action(choice);
@@ -291,13 +304,11 @@ impl Scene {
                     return Some(action);
                 }
             }
-            let area @ [x, y, w, h] = self.map_area();
-            if inside(area, point) {
-                let x = f64::from(point.0 - x) * terrain::WIDTH as f64 * TILE / f64::from(w);
-                let y = f64::from(point.1 - y) * terrain::HEIGHT as f64 * TILE / f64::from(h);
+            if inside(self.map_area(), point) {
                 let e = self.editor.as_mut().unwrap();
-                e.end_stroke(&self.world);
-                e.camera.jump_to(Vec2::new(x, y));
+                e.release_all(&self.world);
+                e.panel.map_finger = Some(id);
+                self.move_on_map(point);
                 return None;
             }
         }
@@ -406,7 +417,7 @@ impl Scene {
             button(canvas, area, label);
         }
         let area @ [x, y, w, h] = self.map_area();
-        minimap::landscape(canvas, &self.world, &self.minimap, area);
+        self.draw_editor_map(canvas, area);
         let (origin, size) = camera.view_rect();
         let bounds = |at: f64, len: f64, cells: usize, side: i32| {
             let map = |p: f64| (p * f64::from(side) / (cells as f64 * TILE)).round() as i32;
@@ -415,10 +426,11 @@ impl Scene {
         };
         let (dx, width) = bounds(origin.x(), size.x(), terrain::WIDTH, w);
         let (dy, height) = bounds(origin.y(), size.y(), terrain::HEIGHT, h);
-        canvas.border(x + dx, y + dy, width, height, 0xffdb72);
+        canvas.border(x + dx, y + dy, width, height, hud::LINE);
         self.draw_palette(canvas);
         self.draw_toolbar(canvas);
         self.draw_area_buttons(canvas);
+        self.draw_editor_tip(canvas);
     }
 }
 

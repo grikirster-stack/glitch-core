@@ -357,6 +357,13 @@ class Runner extends Node:
 		_ok("тап по спящему миру: не подключаемся, а говорим, что мир спит; пробу спрашиваем заново",
 				menu.current_screen == "worlds" and menu.worlds_note.text.contains("спит") and not net.is_online()
 				and menu.world_probes[0].busy(), menu.worlds_note.text)
+		card.set_probe(ServerProbe.offline(ServerProbe.WHY_DNS_SLOW))
+		var lost_text: String = card.status_text()
+		card.pressed.emit()
+		_ok("нет интернета — мир не «спит»: на карточке «не дозвались — проверь интернет» жёлтым, и тап говорит о том же",
+				lost_text == "не дозвались — проверь интернет" and card.status_color() == card.C_WARN
+				and menu.worlds_note.text.contains("есть ли интернет") and not menu.worlds_note.text.contains("спит"),
+				"%s | %s" % [lost_text, menu.worlds_note.text])
 		card.set_probe({})
 		card.pressed.emit()
 		_ok("тап, пока мир не ответил, — «ещё спрашиваю»", menu.current_screen == "worlds"

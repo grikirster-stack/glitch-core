@@ -103,6 +103,8 @@ macro_rules! own {
             squad: _,
             giant: _,
             is_giant_called: _,
+            kitten: _,
+            kitten_day: _,
             wilds: _,
             den: _,
             birds: _,
