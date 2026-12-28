@@ -1956,7 +1956,7 @@ msgstr "Kaybolursan olduğun yerde dur ve zil çal: iki kısa, bir uzun. Anlamı
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Завтра разлетаемся искать, кто стучит: по котику на край. Письма — в терминалах. До встречи!"
-msgstr "Yarın kimin vurduğunu bulmaya uçuyoruz: her diyara bir kedi. Mektuplar terminallerde. Görüşürüz!"
+msgstr "Yarın kimin tıkladığını bulmaya uçuyoruz: her diyara bir kedi. Mektuplar terminallerde. Görüşürüz!"
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
@@ -1976,7 +1976,7 @@ msgstr "Yedek feneri çantanda tut: yer altında, {руда} olan yerde, sandık
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Запиши, пока помнишь: {пустошь} — самое звонкое место на Мурре. Там мы и услышали, как кто-то стучит из-под земли."
-msgstr "Unutmadan yaz: {пустошь}, Murra'nın en çınlayan yeri. Yer altından birinin vurduğunu orada duyduk."
+msgstr "Unutmadan yaz: {пустошь}, Murra'nın en çınlayan yeri. Yer altından birinin tıkladığını orada duyduk."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2393,7 +2393,7 @@ msgstr "Yoklamada {n} çağrı adı var, oysa biz yedi kişiyiz."
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "На рассвете летим искать, кто стучит из-под земли: по котику на край. Письма оставим в терминалах."
-msgstr "Şafakta yer altından kimin vurduğunu bulmaya uçuyoruz: her diyara bir kedi. Mektuplar terminallerde olacak."
+msgstr "Şafakta yer altından kimin tıkladığını bulmaya uçuyoruz: her diyara bir kedi. Mektuplar terminallerde olacak."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2748,7 +2748,7 @@ msgstr "Kulübe"
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Стучат два раза коротко и раз длинно — открывай, это свои."
-msgstr "İki kısa, bir uzun vuruş — aç, gelen dosttur."
+msgstr "İki kısa, bir uzun tıklama — aç, gelen dosttur."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2987,7 +2987,7 @@ msgstr "Hışırtılı"
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Это последняя страница. Из-под земли кто-то стучит, и мы летим искать, кто: по котику на край."
-msgstr "Bu son sayfa. Yer altından biri vuruyor, biz de kim olduğunu bulmaya uçuyoruz: her diyara bir kedi."
+msgstr "Bu son sayfa. Yer altından biri tıklıyor, biz de kim olduğunu bulmaya uçuyoruz: her diyara bir kedi."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -9324,7 +9324,7 @@ msgstr "Çağrı adım “{автор_позывной}”. Sinyal gönder, ceva
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Мур из Снега! Слышишь стук из-под земли: две короткие, одна длинная? Мы разлетелись искать, кто это, — по котику на край."
-msgstr "Kar'dan mır! Yer altındaki vuruşu duyuyor musun: iki kısa, bir uzun? Kim olduğunu bulmaya uçtuk — her diyara bir kedi."
+msgstr "Kar'dan mır! Yer altındaki tıklamayı duyuyor musun: iki kısa, bir uzun? Kim olduğunu bulmaya uçtuk — her diyara bir kedi."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
@@ -9344,12 +9344,12 @@ msgstr "Sonunda anladım: misafir, üstünde adı yazan kapıyı arar. Tabelayı
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Она такая большая, что мы живём у неё на спине. Спит клубком, а в серединке спит её котёнок — новый мир. Он и стучит."
-msgstr "Öyle büyük ki sırtında yaşıyoruz. Kıvrılıp uyuyor, ortasında da yavrusu uyuyor — yeni bir dünya. Vuran o."
+msgstr "Öyle büyük ki sırtında yaşıyoruz. Kıvrılıp uyuyor, ortasında da yavrusu uyuyor — yeni bir dünya. Tıklayan o."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "От этого у меня травы нет. {Роль} {имя} думает, что тому, кто стучит, нужен дом. И строит его в Городе котиков."
-msgstr "Bunun otu bende yok. {Роль} {имя} diyor ki: vuran kişiye bir ev lazım. Onu Kedi Şehri'nde yapıyor."
+msgstr "Bunun otu bende yok. {Роль} {имя} diyor ki: tıklayan kişiye bir ev lazım. Onu Kedi Şehri'nde yapıyor."
 
 #. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
 #: scripts/core/seven_letters.gd
@@ -9404,7 +9404,7 @@ msgstr "“Adın ne?” diye sordum. O da “Adın ne?” dedi. Sadece tekrarlı
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Тогда я {приложил|приложила} к нему ухо. Это не поломка! Там внутри кто-то живой. Стучит и ждёт: «Я здесь, отзовись!»"
-msgstr "Sonra kulağımı dayadım. Bozuk değil! İçeride canlı biri var. Vuruyor ve bekliyor: “Buradayım, cevap ver!”"
+msgstr "Sonra kulağımı dayadım. Bozuk değil! İçeride canlı biri var. Tıklıyor ve bekliyor: “Buradayım, cevap ver!”"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
@@ -9424,7 +9424,7 @@ msgstr "Bir deniz feneri kurdum, göz kırparak cevap veriyorum. Bugün cevap ge
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
 msgid "Я {построил|построила} домик тому, кто стучит. Не пришёл! {Построил|Построила} второй, третий… Так и вышел целый Город котиков."
-msgstr "Vuran kişiye bir evcik yaptım. Gelmedi! İkincisini, üçüncüsünü yaptım… Böylece koca Kedi Şehri ortaya çıktı."
+msgstr "Tıklayan kişiye bir evcik yaptım. Gelmedi! İkincisini, üçüncüsünü yaptım… Böylece koca Kedi Şehri ortaya çıktı."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
@@ -16363,7 +16363,7 @@ msgstr "Sıra sende! “{part}” tuşuna bas."
 #. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
 #: scripts/ui/answer_back.gd
 msgid "Тук-тук! Кто-то стучит с той стороны."
-msgstr "Tak tak! Biri öbür taraftan vuruyor."
+msgstr "Tık tık! Biri öbür taraftan tıklıyor."
 
 #. реплика автора письма об островке, которому игрок дал имя. Порядок StarEchoSong.SHAPES.
 #: scripts/ui/answer_back.gd
