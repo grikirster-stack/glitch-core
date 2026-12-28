@@ -215,8 +215,10 @@ func run_client(i: int) -> void:
 	release(KEY_S)
 	var out: bool = await wait_until(func() -> bool:
 		return not player.is_lizard() and player.on_ground and not player.body_in_sand(), 12.0)
-	ok("c%d: сама выбралась наверх — снова котик на песке, хост её не возвращал" % i, out and note_has("снова котик")
-			and absf(_feet(player) - top) < 1.5 and player.net_epoch == epoch0,
+	# Лапы ещё опускаются на песок, а слова хоста — в пути: «снова котик» придёт следующим кадром.
+	out = out and await wait_until(func() -> bool:
+		return note_has("снова котик") and absf(_feet(player) - top) < 1.5, WAIT)
+	ok("c%d: сама выбралась наверх — снова котик на песке, хост её не возвращал" % i, out and player.net_epoch == epoch0,
 			"ступни %.1f, песок %.1f | %s" % [_feet(player), top, _notes()])
 	await barrier("ended", -1, LONG)
 
