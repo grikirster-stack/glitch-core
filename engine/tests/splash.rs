@@ -92,6 +92,7 @@ const REST: Input = Input {
     },
     take: false,
     touch: false,
+    points: false,
     pulse: false,
     rocket: false,
     busy: false,
@@ -130,7 +131,7 @@ fn blots(world: &GameWorld) -> Vec<Blot> {
 fn lamp(world: &GameWorld) -> u8 {
     let i = world.building_at(LAMP).unwrap();
     match world.buildings[i].work {
-        Work::Lamp(color, _) => color,
+        Work::Lamp(color, ..) => color,
         ref work => panic!("тут не лампа, а {work:?}"),
     }
 }

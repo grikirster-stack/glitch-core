@@ -3,9 +3,21 @@
 //!
 //! Строят по призраку: схема встаёт рядом с котиком и ведёт его лапу (world/ghost.rs).
 
+mod code;
+pub mod mine;
 mod pages;
+mod store;
+mod tame;
 
+pub use code::PREFIX;
 pub use pages::PAGES;
+pub use store::TITLE;
+pub use tame::{blocks, plain_title};
+pub(crate) use {
+    code::is_logic,
+    store::{CELLS, RAYS},
+    tame::{auto_line, NOTES, SENSES, STEPS as AUTO_STEPS},
+};
 
 use crate::{
     catalog::{Catalog, Item, Machine, Place},
@@ -49,6 +61,7 @@ impl Page {
             parts: self.parts.iter().map(part).collect(),
             beams: self.beams.iter().map(ray).collect(),
             steps: self.steps.iter().map(|&step| step.into()).collect(),
+            by: String::new(),
         }
     }
 }
@@ -61,6 +74,15 @@ pub struct Scheme {
     pub parts: Vec<Part>,
     pub beams: Vec<Ray>,
     pub steps: Vec<String>,
+    /// Кто её построил. У готовых страниц пусто.
+    pub by: String,
+}
+
+/// Какую схему строить: страницу тетради или свою — её у друзей ещё нет.
+#[derive(Clone, Debug, PartialEq, State)]
+pub enum Draft {
+    Page(usize),
+    Own(Scheme),
 }
 
 /// Блок схемы.

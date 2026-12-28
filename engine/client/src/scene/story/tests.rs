@@ -121,7 +121,7 @@ impl Trip {
         self.tap(at);
     }
 
-    fn said(&mut self, words: &str) -> bool {
+    pub fn said(&mut self, words: &str) -> bool {
         let notes = self.scene().notes.notes();
         notes.iter().any(|note| note.text.contains(words))
     }

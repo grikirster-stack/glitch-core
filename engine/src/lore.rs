@@ -6,7 +6,7 @@ mod pages;
 mod tales;
 
 pub use tales::{
-    letter_title, note_words, Chapter, Page, Tales, CAMP, LETTERS as LETTER_COUNT, PARTS,
+    letter_title, note_words, Chapter, Page, Tales, CAMP, CHAPTERS, LETTERS as LETTER_COUNT, PARTS,
 };
 
 use crate::rng::Rng;

@@ -193,8 +193,9 @@ impl GameWorld {
             } else if self.is_aboard(self.seated()) {
                 card("Жми красную кнопку!", "все на борту").counted(1, 1)
             } else {
-                self.early_card(true); // Дома дел больше нет, и зов подождёт.
-                card("Садись в котолёт", "Войди через дверцу котолёта")
+                // Дома дел больше нет, и зовы подождут. Но колокольчик улетевшие оставят, а снизу стучат.
+                let call = self.early_card(true);
+                call.unwrap_or_else(|| card("Садись в котолёт", "Войди через дверцу котолёта"))
             };
         }
         let near = self.rainbow.cell.filter(|_| self.voyage.siege.core);

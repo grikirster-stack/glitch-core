@@ -5,6 +5,8 @@ extends "res://tools/now_reference.gd"
 ## склада. Дальше котик то слушается карточки, то делает своё: ставит и снимает постройки, чинит помятое,
 ## нанимает, читает терминалы, а рыбки и рыба прибывают и уходят, темнеет, приходят ниндзя, идут дни и минуты
 ## застоя. После каждого дела карточку спрашивают у настоящего HUD.
+## Прилавок котик снимает, только когда просят, и сразу ставит снова: о том, что лежит в рюкзаке, пока урожай
+## копится, новый движок говорит нарочно иначе (engine/tests/farm_goal.rs).
 ## В engine/target/farm_goal.bin — то же, что в now.bin. Повторяет это engine/examples/verify_farm_goal.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/farm_goal_reference.gd --quit-after 2
@@ -12,8 +14,8 @@ extends "res://tools/now_reference.gd"
 const GOAL_OUTPUT := "res://engine/target/farm_goal.bin"
 ## Чего просит двор и из чего он это делает.
 const FARM_THINGS: Array[int] = [IDs.I.CHEST, IDs.I.FISH_PAIL, IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.BUCKET_FISH, IDs.I.WORK_ROD,
-	IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, IDs.I.LOG, IDs.I.LOG, IDs.I.FLOWER, IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT,
-	IDs.I.IRON_ORE, IDs.I.IRON_INGOT, IDs.I.SAND, IDs.I.GLASS]
+	IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, IDs.I.LOG, IDs.I.LOG, IDs.I.FLOWER, IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT, IDs.I.IRON_ORE,
+	IDs.I.IRON_INGOT, IDs.I.SAND, IDs.I.GLASS]
 const POSTS: Array[String] = ["Basket", "Basket", "Lumber", "Bench", "Cart", "Guard", "OrderBox"]
 const YARD: Array[String] = ["Chest", "Chest", "Pail", "Pail", "Basket", "Lumber", "Bench", "Rod", "Rod", "Stall", "Mail"]
 ## Находки, которые открывают рецепты двора.
@@ -180,6 +182,8 @@ func _deed() -> Array:
 	if _poor and _buy.fish > 1:
 		_buy.fish = 0
 		return ["purse", 0, _voyage.bought_day]
+	if _hero.inv.count_of(IDs.I.STALL) > 0:
+		return _put_down(IDs.I.STALL, _world.world_to_cell(_target()))
 	match _rng.randi_range(0, 33):
 		0, 1, 2, 3:
 			return _later([20.0, 45.0, 61.0, 130.0, 310.0, 310.0, 310.0][_rng.randi_range(0, 6)])
@@ -241,10 +245,12 @@ func _obey() -> Array:
 	if _hud.card_text.begins_with("Собери груз") or _hud.card_text.begins_with("Собери припасы"):
 		return _later(310.0)
 	var item: int = maxi(0, _hud.card_icon)
-	var at: Vector2 = _hud.card_at if _hud.card_at != Vector2.INF else _hero.global_position
+	var at := _target()
 	var c: Vector2i = _world.world_to_cell(at)
 	match _hud.card_text.get_slice(" ", 0):
 		"Сделай":
+			if item == IDs.I.STALL:
+				return _later(310.0)
 			var recipe: Dictionary = root.get_node("DB").find_recipe_for(item)
 			for id: int in recipe["in"]:
 				_hero.inv.remove_id(id, recipe["in"][id])
@@ -295,6 +301,11 @@ func _obey() -> Array:
 		"Расколдуй":
 			return _hire(at)
 	return ["rest"]
+
+
+## Куда ведёт карточка, а не ведёт никуда — где стоит котик.
+func _target() -> Vector2:
+	return _hud.card_at if _hud.card_at != Vector2.INF else _hero.global_position
 
 
 func _swap_bucket(from: int, to: int) -> Array:
@@ -351,13 +362,13 @@ func _put_down(item: int, at: Vector2i) -> Array:
 	return ["rest"]
 
 
-## Котик забрал свою постройку. Сундуки из списка остаются: по нему их набивают. И копилки с рыбками: их
-## игра отдала бы в кошелёк того, кто снимает эталон.
+## Котик забрал свою постройку. Прилавок остаётся, и сундуки из списка — тоже: по нему их набивают. И копилки
+## с рыбками: их игра отдала бы в кошелёк того, кто снимает эталон.
 func _remove() -> Array:
 	var yard: Array = _world.machines.keys().filter(func(c: Vector2i) -> bool:
 		var m: Node = _world.machines[c]
 		var full: bool = m.kind == "Pail" and m.fish > 0
-		return m.kind in YARD and not _boxes.has(c) and int(m.owner_uid) == 0 and not full)
+		return m.kind in YARD and m.kind != "Stall" and not _boxes.has(c) and int(m.owner_uid) == 0 and not full)
 	return _take(yard[_rng.randi_range(0, yard.size() - 1)]) if not yard.is_empty() else ["rest"]
 
 

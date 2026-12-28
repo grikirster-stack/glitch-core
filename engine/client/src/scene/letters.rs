@@ -74,13 +74,14 @@ impl Paper {
 }
 
 impl Scene {
-    /// Конверты видно и ночью. Дома писем нет.
+    /// Конверты видно и ночью. Дома писем нет, зато лежит дневник: с первого стука конверт один — над
+    /// терминалом лагеря, где про этот стук написано, а прочли его — над каждым, пока в журнале не все главы.
     pub(super) fn draw_letters(&self, sketch: &mut canvas::Canvas, frame: Rect) {
         let world = &self.world;
-        if world.next_letter().is_none() {
-            return;
-        }
-        for terminal in &world.land.terminals {
+        let is_everywhere = world.next_letter().is_some() || world.diary_goes_on();
+        let diary = world.diary_terminal();
+        let terminals = world.land.terminals.iter();
+        for terminal in terminals.filter(|t| is_everywhere || diary == Some(t.cell)) {
             let at = center((terminal.cell.x, terminal.cell.y));
             if frame.grow(REACH).contains(at.x, at.y) {
                 sketch.move_to(at);

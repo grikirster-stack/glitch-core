@@ -6,6 +6,7 @@ mod layout;
 mod tests;
 
 use super::{steer::nearest, Area, Scene};
+pub(super) use draw::matrix;
 use layout::{Button, Layout};
 use mur_glitch_core::{
     body::center,

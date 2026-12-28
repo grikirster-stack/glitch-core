@@ -32,8 +32,6 @@ const GROWS: f64 = 0.25;
 const PITCH: [f64; 3] = [1., 1.19, 1.41];
 /// Раньше кнопки не слушают: случайное касание главу не решает.
 const GUARD: f64 = 1.2;
-/// Когда после звёзд ответят снизу: точка, точка, тире.
-const KNOCKS: [(f64, bool); 3] = [(2.15, false), (2.61, false), (3.07, true)];
 /// Радиус звезды и просвет между их серединами.
 const STAR: f64 = 20.;
 const STEP_X: i32 = 150;
@@ -64,7 +62,6 @@ pub(super) struct Finale {
     outro: String,
     shown: f64,
     rung: usize,
-    knocked: usize,
     stars: canvas::Canvas,
 }
 
@@ -118,15 +115,18 @@ impl Scene {
             outro: mission.outro(),
             shown: 0.,
             rung: 0,
-            knocked: 0,
             stars: canvas::Canvas::default(),
         };
+        // Последний сигнал ушёл с маяка, и на него отвечают снизу.
+        if finale.chapter == Chapter::Snow {
+            self.await_answer();
+        }
         self.close_window();
         self.end_touch();
         self.story.finale = Some(finale);
     }
 
-    /// Звёзды растут и звенят, а после последней главы кто-то отвечает снизу. Мир под этим экраном стоит.
+    /// Звёзды растут и звенят. Мир под этим экраном стоит.
     pub(super) fn step_finale(&mut self) {
         let Some(finale) = &mut self.story.finale else {
             return;
@@ -143,22 +143,6 @@ impl Scene {
                 });
             }
             finale.rung += 1;
-        }
-        let knock = KNOCKS.get(finale.knocked);
-        let is_last = finale.chapter == Chapter::Snow;
-        if let Some(&(_, is_long)) = knock.filter(|(at, _)| is_last && finale.shown >= *at) {
-            finale.knocked += 1;
-            self.story.glow = 1.;
-            self.cues.push(Cue {
-                sound: if is_long {
-                    Sound::KnockPurr
-                } else {
-                    Sound::KnockDeep
-                },
-                at: None,
-                volume: -1.,
-                pitch: 1.0.into(),
-            });
         }
     }
 

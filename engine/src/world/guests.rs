@@ -33,6 +33,7 @@ impl GameWorld {
             let host = Guest::blank(0, self.player());
             self.mates = Vec::from([Mate::new(host, self.spawn)]);
             self.talk.mode = chat;
+            self.tame_screens();
         }
     }
 

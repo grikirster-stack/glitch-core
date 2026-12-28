@@ -30,9 +30,11 @@ mod hud;
 mod indoors;
 mod interference;
 mod kitten;
+mod knock;
 mod letters;
 mod light;
 mod minimap;
+mod name;
 mod ninja;
 mod now;
 mod paint;
@@ -73,7 +75,7 @@ use crate::{
 pub(crate) use bag::Wish;
 use bag::{
     Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample,
-    SchemeBook, ScreenPanel, Shelf, Station, Surprise, Window,
+    SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -101,6 +103,7 @@ use mur_glitch_core::{
     paws::{self, Hands, REACH},
     reactions::Reactions,
     rocket::Steam,
+    scheme::Scheme,
     sky::Sky,
     sound::{Cue, Sound},
     space::Space as Stars,
@@ -230,7 +233,9 @@ pub(crate) struct Scene {
     shelf: Shelf,
     /// Тетрадь схем и страница, на которой её закрыли.
     schemes: Option<SchemeBook>,
-    scheme_page: usize,
+    scheme_page: SchemePage,
+    /// Свои схемы. В профиль их тоже записывает [`App`](crate::App).
+    pub(crate) own_schemes: Vec<Scheme>,
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
@@ -438,7 +443,8 @@ impl Scene {
             journal: None,
             shelf: Shelf::default(),
             schemes: None,
-            scheme_page: 0,
+            scheme_page: Default::default(),
+            own_schemes: Vec::new(),
             paper: None,
             pause: None,
             surprise: Surprise::default(),
@@ -775,6 +781,11 @@ impl Scene {
         .then_some(world.clock.day)
     }
 
+    /// У игры давно никого: то, что показывают один раз, подождёт.
+    pub fn tell_idle(&mut self, is_idle: bool) {
+        self.world.is_idle = is_idle;
+    }
+
     /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
     /// делает игра.
     pub fn dawned(&mut self) -> bool {
@@ -992,6 +1003,7 @@ impl Scene {
             hands,
             take: held(Action::Take) || taking.is_some(),
             touch: tapped.is_some() || self.using,
+            points: tapped.is_some(),
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,
@@ -1061,6 +1073,7 @@ impl Scene {
         self.wait_pause();
         self.step_story();
         self.step_finale();
+        self.step_answer();
         if self.is_still() {
             return;
         }
@@ -1179,6 +1192,7 @@ impl Scene {
                 ));
             }
         }
+        self.hear_knock();
         self.react();
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {

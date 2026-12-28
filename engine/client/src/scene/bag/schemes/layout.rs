@@ -1,8 +1,11 @@
 //! Где что стоит в тетради. Мышке список и страница рядом, а пальцу страница одна: список открывается вместо неё.
 //! Чертежу достаётся всё, что осталось от шагов и кнопок.
-use super::super::{
-    draw::{DIM, GOOD},
-    Area,
+use super::{
+    super::{
+        draw::{DIM, GOOD, HEAD, TITLE},
+        Area,
+    },
+    Page,
 };
 use crate::{
     screen::Frame,
@@ -29,9 +32,12 @@ const LINES: usize = 3;
 /// Кнопка под палец и ряд списка под палец и под мышь.
 const THUMB: i32 = 34;
 const ROW: i32 = 15;
-/// Значок под палец, а с числом сбоку — столько на вещь.
+/// Значок под палец.
 const ICON: i32 = 32;
-const COUNTED: i32 = 60;
+/// Просвет между кнопками под страницей.
+const APART: i32 = 8;
+/// Место под карандаш у своего названия, буквами в одну точку.
+const PENCIL: i32 = 14;
 
 /// Что нажимают в тетради.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,14 +48,44 @@ pub(super) enum Key {
     List,
     Back,
     Next,
-    Page(usize),
+    Page(Page),
+    /// Запомнить схему, которая стоит вокруг котика, и вставить схему друга.
+    Capture,
+    Paste,
+    /// Название своей схемы: нажми и напиши другое.
+    Rename,
     Build,
     Drop,
+    Code,
+    Share,
+    Delete,
+}
+
+/// Кнопка под страницей и её надпись, целиком и покороче.
+pub(super) type Deed = (Key, [&'static str; 2]);
+
+/// Ряд списка: название раздела или страницы.
+#[derive(Clone, Debug)]
+pub(super) enum Row {
+    Head(&'static str),
+    Keys(Vec<Key>),
+}
+
+impl Row {
+    /// Что в этом ряду нажимают.
+    pub fn keys(&self) -> Option<&Vec<Key>> {
+        match self {
+            Self::Head(_) => None,
+            Self::Keys(keys) => Some(keys),
+        }
+    }
 }
 
 /// Что написано на странице.
 pub(super) struct Leaf {
     pub title: String,
+    /// Название можно поменять.
+    pub is_own: bool,
     /// Что схема делает.
     pub line: String,
     pub steps: Vec<String>,
@@ -58,7 +94,7 @@ pub(super) struct Leaf {
     /// Где взять первый блок, которого не хватает.
     pub tip: String,
     /// Кнопки под страницей.
-    pub deeds: Vec<(Key, &'static str)>,
+    pub deeds: Vec<Deed>,
 }
 
 /// Строки одного размера и цвета.
@@ -86,19 +122,27 @@ pub(super) enum Label {
     Over,
 }
 
-/// Список страниц: где стоит, сколько в нём столбцов, рядов на виду и всего.
+/// Список страниц: где стоит, сколько в нём рядов на виду и всего.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct List {
     pub area: Area,
-    pub columns: usize,
     pub shown: usize,
     pub all: usize,
+}
+
+/// Где стоят ряды списка и какой у них шаг.
+struct Grid {
+    area: Area,
+    phone: bool,
+    step: i32,
 }
 
 pub(super) struct Sheet {
     pub frame: Area,
     pub words: Vec<Words>,
     pub keys: Vec<(Key, Area)>,
+    /// Что написано на кнопках под страницей.
+    pub captions: Vec<(Key, &'static str)>,
     pub list: Option<List>,
     /// Место под чертёж.
     pub plan: Option<Area>,
@@ -154,6 +198,7 @@ impl Sheet {
             frame,
             words: Vec::new(),
             keys: Vec::new(),
+            captions: Vec::new(),
             list: None,
             plan: None,
             needs: Vec::new(),
@@ -196,27 +241,63 @@ impl Sheet {
     }
 
     /// Ряды списка на виду, начиная с `first`.
-    fn lay_list(&mut self, area: Area, columns: usize, step: i32, first: usize, pages: usize) {
-        let Area(x, y, wide, high) = area;
-        let (shown, all) = ((high / step) as usize, pages.div_ceil(columns));
-        let area = Area(x, y, wide, shown as i32 * step);
-        let across = (wide - GAP * (columns as i32 - 1)) / columns as i32;
-        for page in (first * columns..pages).take(shown * columns) {
-            let (column, row) = (page % columns, page / columns - first);
-            let left = x + column as i32 * (across + GAP);
-            let area = Area(left, y + row as i32 * step, across, step - step / ROW);
-            self.keys.push((Key::Page(page), area));
+    fn lay_list(&mut self, grid: Grid, first: usize, rows: &[Row]) {
+        let Grid {
+            area: Area(x, y, wide, high),
+            phone,
+            step,
+        } = grid;
+        let big = if phone { 2 } else { 1 };
+        let shown = (high / step) as usize;
+        let columns = columns(phone) as i32;
+        let across = (wide - GAP * (columns - 1)) / columns;
+        let seen = rows.iter().skip(first).take(shown);
+        for (y, row) in (y..).step_by(step as usize).zip(seen) {
+            match row {
+                Row::Head(words) => self.say((x + 6, y + (step - 7 * big) / 2), big, words, HEAD),
+                Row::Keys(keys) => {
+                    for (x, &key) in (x..).step_by((across + GAP) as usize).zip(keys) {
+                        self.keys.push((key, Area(x, y, across, step - step / ROW)));
+                    }
+                }
+            }
         }
         self.list = Some(List {
-            area,
-            columns,
+            area: Area(x, y, wide, shown as i32 * step),
             shown,
-            all,
+            all: rows.len(),
         });
     }
 
+    /// Кнопки под страницей в ряд. Тесно — надписи короче.
+    fn lay_deeds(&mut self, area: Area, big: i32, pad: i32, deeds: &[Deed]) {
+        let Area(mut x, y, room, tall) = area;
+        let size = |words| text::width(words, big) + pad;
+        let whole = deeds.iter().map(|(_, [words, _])| size(words) + APART);
+        let is_tight = whole.sum::<i32>() - APART > room;
+        for &(key, words) in deeds {
+            let words = words[usize::from(is_tight)];
+            self.keys.push((key, Area(x, y, size(words), tall)));
+            self.captions.push((key, words));
+            x += size(words) + APART;
+        }
+    }
+
+    /// Название страницы. У своего — карандаш, и нажать можно на всю строку.
+    fn lay_title(&mut self, title: Words, is_own: bool, high: Option<i32>) {
+        let ((x, y), big) = (title.at, title.big);
+        let wide = title.rows.iter().map(|row| text::width(row, big)).max();
+        self.words.push(title);
+        if is_own {
+            let wide = wide.unwrap_or(0) + PENCIL * big + 4;
+            let high = high.unwrap_or(7 * big + 8);
+            let top = y - (high - 7 * big) / 2;
+            self.keys.push((Key::Rename, Area(x - 4, top, wide, high)));
+        }
+    }
+
     /// Под мышь: слева список, справа страница.
-    pub fn desk(shape: Frame, leaf: &Leaf, first: usize, pages: usize) -> Self {
+    pub fn desk(shape: Frame, leaf: &Leaf, first: usize, rows: &[Row]) -> Self {
         let (left, top) = shape.stage();
         let frame @ Area(x, y, wide, high) = Area(left + 54, top + 8, 532, 344);
         let mut sheet = Self::new(frame);
@@ -225,24 +306,26 @@ impl Sheet {
             (Key::Close, Area(x + 509, y + 6, 15, 15)),
             (Key::Journal, Area(x + 503 - journal, y + 6, journal, 15)),
         ];
-        sheet.lay_list(Area(x + 8, y + 28, 184, 19 * ROW), 1, ROW, first, pages);
+        let grid = Grid {
+            area: Area(x + 8, y + 28, 184, 19 * ROW),
+            phone: false,
+            step: ROW,
+        };
+        sheet.lay_list(grid, first, rows);
 
         let (x, wide) = (x + 208, wide - 216);
         let mut y = y + 28;
-        let title = Words::fitted((x, y), wide, 1, &leaf.title, crate::title::MINT);
+        let room = wide - if leaf.is_own { 2 * PENCIL } else { 0 };
+        let title = Words::fitted((x, y), room, 1, &leaf.title, TITLE);
+        sheet.lay_title(title, leaf.is_own, None);
         y += 20;
         let line = Words::new((x, y), 1, wrap(&leaf.line, letters(wide, 1)), DIM);
         y += line.tall() + 2;
-        sheet.words.extend([title, line]);
+        sheet.words.push(line);
 
         // Снизу вверх: кнопки, «Нужно», где взять недостающее и шаги.
         let mut low = frame.1 + high - 35;
-        let mut right = x;
-        for &(key, words) in &leaf.deeds {
-            let across = text::width(words, 1) + 16;
-            sheet.keys.push((key, Area(right, low, across, 16)));
-            right += across + 8;
-        }
+        sheet.lay_deeds(Area(x, low, wide, 16), 1, 16, &leaf.deeds);
         low -= 21;
         sheet.say((x, low + 5), 1, "Нужно:", DIM);
         let step = (wide - 44) / leaf.needs.len().max(1) as i32;
@@ -261,8 +344,8 @@ impl Sheet {
         sheet
     }
 
-    /// Весь экран телефона, кроме выреза. Кнопки сверху общие у страницы и у списка.
-    fn phone(shape: Frame, title: &str) -> (Self, Area) {
+    /// Весь экран телефона, кроме выреза. Кнопки сверху общие у страницы и у списка, а у списка страницы нет.
+    fn phone(shape: Frame, leaf: Option<&Leaf>) -> (Self, Area) {
         let [left, top, right, bottom] = shape.insets;
         let (wide, high) = shape.size;
         let mut sheet = Self::new(Area(0, 0, wide, high));
@@ -277,40 +360,43 @@ impl Sheet {
             (Key::Close, Area(x + wide - 44, y, 44, THUMB)),
             (Key::List, Area(x, y, list, THUMB)),
         ];
-        let is_page = title != LIST;
-        if is_page {
+        if leaf.is_some() {
             let at = |i| Area(x + list + 6 + 46 * i, y, 40, THUMB);
             sheet.keys.extend([(Key::Back, at(0)), (Key::Next, at(1))]);
         }
-        let start = x + list + 10 + if is_page { 92 } else { 0 };
-        let room = x + wide - 52 - start;
+        let start = x + list + 10 + if leaf.is_some() { 92 } else { 0 };
+        let is_own = leaf.is_some_and(|leaf| leaf.is_own);
+        let pencil = if is_own { 2 * PENCIL } else { 0 };
+        let room = x + wide - 52 - start - pencil;
+        let title = leaf.map_or(LIST, |leaf| &leaf.title);
         let title = text::cut(title, letters(room, 2));
-        sheet.say((start, y + 10), 2, &title, crate::title::MINT);
+        let title = Words::new((start, y + 10), 2, vec![title], TITLE);
+        sheet.lay_title(title, is_own, Some(THUMB));
         (sheet, area)
     }
 
     /// Список страниц под палец.
-    pub fn listed(shape: Frame, first: usize, pages: usize) -> Self {
-        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, LIST);
+    pub fn listed(shape: Frame, first: usize, rows: &[Row]) -> Self {
+        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, None);
         let top = THUMB + GAP;
-        let area = Area(x, y + top, wide - GAP, high - top);
-        sheet.lay_list(area, 2, THUMB + 3, first, pages);
+        let grid = Grid {
+            area: Area(x, y + top, wide - GAP, high - top),
+            phone: true,
+            step: THUMB + 3,
+        };
+        sheet.lay_list(grid, first, rows);
         sheet
     }
 
     /// Страница под палец: чертёж, справа от него — что схема делает и что для неё нужно, ниже — шаги.
     pub fn page(shape: Frame, leaf: &Leaf) -> Self {
-        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, &leaf.title);
+        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, Some(leaf));
         let mut low = y + high - THUMB;
-        let mut right = x;
-        let size = |words| text::width(words, 2) + 14;
-        for &(key, words) in &leaf.deeds {
-            sheet.keys.push((key, Area(right, low, size(words), THUMB)));
-            right += size(words) + 8;
-        }
-        let journal = size("Журнал");
+        let journal = text::width("Журнал", 2) + 14;
         let area = Area(x + wide - journal, low, journal, THUMB);
         sheet.keys.push((Key::Journal, area));
+        let area = Area(x, low, wide - journal - APART, THUMB);
+        sheet.lay_deeds(area, 2, 14, &leaf.deeds);
 
         let top = y + THUMB + GAP;
         low -= GAP;
@@ -327,12 +413,16 @@ impl Sheet {
             side += tall(1, 2);
         }
         let step = half / leaf.needs.len().max(1) as i32;
-        let label = if step >= COUNTED {
+        let counts = leaf.needs.iter().map(|&(_, count, _)| format!("×{count}"));
+        let widest = counts.map(|count| text::width(&count, 2)).max();
+        // Число стоит сбоку, если влезает и самое длинное.
+        let counted = ICON + 4 + widest.unwrap_or(0);
+        let label = if step >= counted {
             Label::Beside(2)
         } else {
             Label::Over
         };
-        let step = step.min(COUNTED + 4);
+        let step = step.min(counted + 4);
         sheet.lay_needs((left, top + side), ICON, step, label, leaf);
 
         let least = (side + ICON).max(LEAST);
@@ -351,6 +441,26 @@ impl Sheet {
         sheet.plan = Some(Area(x, top, half, room));
         sheet.lay_steps((x, top + room + GAP), big, steps);
         sheet
+    }
+}
+
+/// Плашка с ответом тетради внизу экрана телефона, над кнопками.
+pub(super) fn toast(shape: Frame, told: &str) -> (Area, Words) {
+    let (_, Area(x, y, wide, high)) = Sheet::phone(shape, None);
+    let rows = wrap(told, letters(wide - 16, 2));
+    let words = Words::new((0, 0), 2, rows, STAR);
+    let tall = words.tall() + 10;
+    let area = Area(x, y + high - THUMB - GAP - tall, wide, tall);
+    let at = (x + 8, area.1 + 7);
+    (area, Words { at, ..words })
+}
+
+/// Сколько в списке столбцов: пальцу хватает места на два.
+pub(super) const fn columns(phone: bool) -> usize {
+    if phone {
+        2
+    } else {
+        1
     }
 }
 

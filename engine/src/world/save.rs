@@ -15,6 +15,7 @@ use crate::{
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave, VERSION as TREE},
     math::Vec2,
+    scheme::Scheme,
     terrain::{HEIGHT, WIDTH},
     worldgen::{self, Cell, Place},
 };
@@ -220,6 +221,7 @@ impl GameWorld {
         file.set("light_blooms", self.blooms);
         self.rainbow.save(&mut file);
         file.set("world_cards", list(self.cards.iter().map(Card::save)));
+        file.set("world_schemes", list(self.schemes.iter().map(Scheme::save)));
         self.city.save(&mut file);
         file.set("chronicle", self.chronicle.save());
         file.set("brew_state", self.secret.bits());
@@ -233,6 +235,7 @@ impl GameWorld {
         file.set("village", list(favors));
         file.set("lock_quest", self.lock_quest);
         file.set("signal_told", self.cheered);
+        self.knock.save(&mut file);
         self.save_kitten_day(&mut file);
         file
     }
