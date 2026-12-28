@@ -118,6 +118,7 @@
 | [video_robotics/README.md](video_robotics/README.md) | «Робототехника с котиками»: план на 24 серии, сверка со снятым и пилот R01 |
 | [video_robotics_shorts.md](video_robotics_shorts.md) | Шортсы «Робототехника с котиками»: шесть вертикальных историй-шуток с роботами на 10–15 секунд, реплики, сборка и проверка |
 | [video_capital_shorts.md](video_capital_shorts.md) | Шортсы «„Капитал“ с котиками»: десять вертикальных историй-шуток по первому тому на 10–15 секунд, реплики, источник, сборка и проверка |
+| [video_antenna_shorts.md](video_antenna_shorts.md) | Шортсы «Антенны с котиками»: десять вертикальных историй-шуток по книге Карла Ротхаммеля на 10–15 секунд, реплики, источник, сборка и проверка |
 | [video_lets_play.md](video_lets_play.md) | Летсплей «Первый раз в Мур-Глитч — вдвоём по сети», серия 1 · [перемонтаж](video_lets_play_motion.md) |
 | [video_lets_play_2.md](video_lets_play_2.md) | Летсплей, серия 2: «Полёт на котолёте» |
 | [video_dawn_guard.md](video_dawn_guard.md) | «Страж рассвета» — робот-будильник из лучей · [перемонтаж](video_dawn_guard_motion.md) |
