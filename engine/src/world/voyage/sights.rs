@@ -9,7 +9,7 @@ use crate::{
 use alloc::{format, string::String, vec::Vec};
 
 /// Чьё письмо у каждого места в кругу семёрки (`RollCall.VOICES`).
-const SEATS: [Biome; 7] = [
+pub(in crate::world) const SEATS: [Biome; 7] = [
     Biome::Hell,
     Biome::Mushroom,
     Biome::Bones,
@@ -64,14 +64,19 @@ impl GameWorld {
         }
     }
 
+    /// Биты по гамме, не по порядку краёв. Состав известен и до первого сигнала.
+    pub fn seven_answers(&self) -> u8 {
+        SEATS.into_iter().enumerate().fold(0, |bits, (seat, from)| {
+            bits | (u8::from(self.has_letter(from)) << seat)
+        })
+    }
+
     /// Кто из Первой семёрки отозвался на сигнал ядра: те, чьи письма сложены.
     pub fn choir(&self) -> Choir {
         if self.rainbow.sends == 0 {
             return Choir::default();
         }
-        let answers = SEATS.into_iter().enumerate();
-        let voices = answers.map(|(seat, from)| u8::from(self.has_letter(from)) << seat);
-        let voices = voices.sum();
+        let voices = self.seven_answers();
         // Сам котёнок поёт, когда знает имя рощи и все имена вокруг неё.
         let song = &self.echo.song;
         let sings = voices == (1 << SEATS.len()) - 1 && song.is_whole();

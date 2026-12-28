@@ -190,6 +190,11 @@ fn pick_role(cats: &[usize], except: usize) -> usize {
     cats.find(|&cat| cat != except).unwrap_or(0)
 }
 
+/// Автор письма по номеру края. Для переклички не нужно заново сочинять весь дневник.
+pub fn letter_author(land: u8) -> usize {
+    pages::SEEKERS[usize::from(land) % pages::SEEKERS.len()]
+}
+
 impl Tales {
     pub fn new(home_seed: i64) -> Self {
         Self::write(home_seed).0
@@ -259,7 +264,7 @@ impl Tales {
 
     /// Номер котика, который искал в этом краю и написал письмо.
     pub fn letter_author(&self, land: u8) -> usize {
-        pages::SEEKERS[usize::from(land) % pages::SEEKERS.len()]
+        letter_author(land)
     }
 
     /// Автор письма — кто искал в этом краю, а герой — кто ищет в краю `next`.

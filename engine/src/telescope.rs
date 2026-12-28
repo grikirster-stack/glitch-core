@@ -236,7 +236,7 @@ fn number(land: Biome) -> usize {
 }
 
 /// Где в кругу стоит это место.
-fn seat(i: usize) -> Vec2 {
+pub(crate) fn seat(i: usize) -> Vec2 {
     Vec2::from_angle(TAU * i as f64 / VOICES.len() as f64 - PI * 0.5)
 }
 
@@ -405,6 +405,10 @@ fn choir(canvas: &mut Canvas, center: Vec2, radius: f64, view: &View) {
 
 /// Звёздочка с четырьмя лучами такой длины (`RollCallFx.star`).
 fn spark(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64) {
+    star(canvas, at, tone, arm, 1.0);
+}
+
+pub(crate) fn star(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64, light: f64) {
     let long = f64::from(round(arm)).max(1.0);
     let core = f64::from(round(arm * 0.4)).max(0.0);
     let edge = INK.alpha(0.55);
@@ -419,7 +423,10 @@ fn spark(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64) {
     for (x, y, color) in parts {
         let corner = at.offset(-x, -y);
         let (wide, tall) = ((x * 2.0 + 1.0) as f32, (y * 2.0 + 1.0) as f32);
-        canvas.rect(Rect::new(corner.x, corner.y, wide, tall), color);
+        canvas.rect(
+            Rect::new(corner.x, corner.y, wide, tall),
+            color.alpha(f64::from(color.a) * light),
+        );
     }
 }
 

@@ -211,7 +211,11 @@ impl Scene {
     /// пропадает справа. В главе эта подсказка всегда стоит под самой карточкой.
     pub(super) fn advice(&self) -> Option<String> {
         let card = self.now.card.as_ref().filter(|_| !self.world.is_story())?;
-        let mut words = self.tell(&card.detail);
+        let mut words = if card.title == "Кто отзовётся?" {
+            self.seven_advice(&card.detail)
+        } else {
+            self.tell(&card.detail)
+        };
         let (room, rows) = match self.device {
             Device::Touch => (self.pad.belt.len() as i32 - 22, 2),
             Device::Keys | Device::Gamepad => (self.shape.size.0 - 40, 1),
