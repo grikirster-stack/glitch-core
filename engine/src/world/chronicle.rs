@@ -4,10 +4,10 @@
 
 use super::{voyage::words::land, work::Tone, GameWorld, STEP};
 use crate::{
+    echo::song::grove_title,
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
     state::State,
-    words::capital,
 };
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
@@ -23,8 +23,6 @@ const CATS: usize = 8;
 const NICK: usize = 16;
 /// Раз в столько секунд она смотрит, кто играет.
 const LOOKS: f64 = 5.0;
-/// Голоса рощи по цветам луча.
-const VOICES: [&str; 7] = ["лу", "на", "ра", "ми", "ля", "мур", "ви"];
 
 /// Что случилось: вид, как его называет файл, кто, что и сколько.
 #[derive(Clone, Debug, PartialEq, State)]
@@ -133,10 +131,10 @@ impl Event {
 
 /// Имя рощи: голос её цвета столько раз, сколько в песенке слогов. Цвет записан десятками.
 fn grove(song: i64) -> Option<String> {
-    let color = usize::try_from(song / 10 - 1).ok()?;
-    let beats = usize::try_from(song % 10).ok()?;
-    let voice = VOICES.get(color).filter(|_| (2..=3).contains(&beats))?;
-    Some(capital(&vec![*voice; beats].join("-")))
+    let color = u8::try_from(song / 10).ok()?;
+    let beats = u8::try_from(song % 10).ok()?;
+    let is_song = (1..=7).contains(&color) && (2..=3).contains(&beats);
+    is_song.then(|| grove_title(color, beats))
 }
 
 impl Span {

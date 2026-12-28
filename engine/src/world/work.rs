@@ -1158,6 +1158,9 @@ impl GameWorld {
     fn count_moved(&mut self, i: usize, count: u32) {
         let place = self.place_mut(i);
         place.moved = (place.moved + i64::from(count)).min(9999);
+        if count > 0 {
+            self.credit_deed(i);
+        }
     }
 
     // ------------------------------------------------------------------ СУНДУКИ РЯДОМ

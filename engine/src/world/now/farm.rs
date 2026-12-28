@@ -122,8 +122,7 @@ pub(super) struct Memory {
     /// В какой день звали в прошлый раз.
     story: Option<i64>,
     story_calls: [u8; story::Part::COUNT],
-    /// К каким частям истории сегодня уже не зовут.
-    tired: story::Tired,
+    tale: story::Tale,
     mend: Option<i64>,
     mend_calls: u8,
     school: Option<i64>,
@@ -143,6 +142,11 @@ pub(super) struct Memory {
 impl Step {
     fn new(card: Card, done: i32) -> Self {
         Self { card, done }
+    }
+
+    fn titled(self, title: &str) -> Self {
+        let card = self.card.titled(title);
+        Self { card, ..self }
     }
 
     /// Всё это ради такой вещи.
@@ -341,7 +345,7 @@ impl Memory {
         match call {
             Call::Story => {
                 self.story = Some(day);
-                if let Some((part, _)) = world.story_step(&self.tired) {
+                if let Some((part, _)) = world.story_step(&mut self.tale) {
                     self.story_calls[part as usize] += 1;
                 }
             }
@@ -370,9 +374,9 @@ impl Memory {
         }
         // Посреди дня список не меняем: карточка не перескочит во время зова.
         if self.story != day {
-            self.tired = self.story_calls.map(|calls| calls >= STORY_TIMES);
+            self.tale.tired = self.story_calls.map(|calls| calls >= STORY_TIMES);
         }
-        let story = world.story_step(&self.tired).map(|(part, _)| part);
+        let story = world.story_step(&mut self.tale).map(|(part, _)| part);
         let is_story_due = story.is_some_and(|part| {
             let calls = self.story_calls[part as usize];
             calls == 0 || self.story != day && calls < STORY_TIMES
@@ -399,7 +403,7 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
-            Call::Story => world.story_step(&self.tired).map(|(_, step)| step),
+            Call::Story => world.story_step(&mut self.tale).map(|(_, step)| step),
             Call::Mend => world.mend_step(),
             Call::School => world.school_step(),
             Call::Shop => self.shop_step(world),

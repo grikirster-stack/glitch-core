@@ -229,6 +229,11 @@ fn save_stock(stock: &[Stack]) -> Option<Variant> {
 }
 
 impl Oven {
+    /// Испекла ли она хоть что-нибудь.
+    pub(super) fn has_baked(&self) -> bool {
+        self.made > 0
+    }
+
     pub(super) fn read(saved: &Variant) -> Self {
         let bake = Bake::read(saved, "bake");
         let mut oven = Self {
@@ -428,6 +433,7 @@ impl GameWorld {
         oven.in_work.clear();
         oven.made += 1;
         self.buildings[i].progress = 0.0;
+        self.credit_deed(i);
         let baked = Stack::new(oven.inside.item(), oven.inside.pieces() as u32);
         let left = self.stow_into(self.chests_near(cell), baked);
         self.spill(left, center((cell.x, cell.y)).offset(0.0, -6.0), false);

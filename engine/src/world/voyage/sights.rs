@@ -18,8 +18,6 @@ const SEATS: [Biome; 7] = [
     Biome::Forest,
     Biome::Snow,
 ];
-/// Сам котёнок поёт, когда знает имя рощи и столько имён сверх него (`StarEchoSong.EXTRA`).
-const NAMES: usize = 6;
 /// При таком свете звёзды уже видно.
 const DUSK: f64 = 0.35;
 
@@ -74,17 +72,13 @@ impl GameWorld {
         let answers = SEATS.into_iter().enumerate();
         let voices = answers.map(|(seat, from)| u8::from(self.has_letter(from)) << seat);
         let voices = voices.sum();
-        let song = self.rest.get("game").and_then(|game| game.get("star_echo"));
-        let song = song.filter(|song| song.list("words").len() >= NAMES);
-        let all = voices == (1 << SEATS.len()) - 1;
-        let light = |key: &str| {
-            let light = u8::try_from(song.filter(|_| all)?.int(key, 0)).ok()?;
-            (1..=7).contains(&light).then_some(light)
-        };
+        // Сам котёнок поёт, когда знает имя рощи и все имена вокруг неё.
+        let song = &self.echo.song;
+        let sings = voices == (1 << SEATS.len()) - 1 && song.is_whole();
         Choir {
             voices,
-            newborn: light("color"),
-            planted: light("gift"),
+            newborn: sings.then_some(song.color),
+            planted: Some(song.gift).filter(|&gift| sings && gift != 0),
         }
     }
 

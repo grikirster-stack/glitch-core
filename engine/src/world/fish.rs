@@ -398,7 +398,7 @@ impl GameWorld {
     }
 
     /// Где сейчас вода этого озера: его чаша или воронка, куда её сбросил взрыв (`Fishery.place`).
-    fn lake_place(&self, number: usize) -> Option<Area> {
+    pub(super) fn lake_place(&self, number: usize) -> Option<Area> {
         let lake = self.land.lakes.get(number)?;
         let waters = Some(&self.waters).filter(|waters| waters.is_settled);
         let mut waters = waters.into_iter().flat_map(|waters| &waters.list);

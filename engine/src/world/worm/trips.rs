@@ -355,6 +355,7 @@ impl GameWorld {
         }
         let (trips, level) = (worm.trips, worm.level());
         self.stow_load(i, item, count);
+        self.credit_deed(i);
         if trips == 1 {
             let name = self.catalog.item_name(item);
             let words = format!(

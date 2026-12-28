@@ -310,17 +310,18 @@ impl GameWorld {
 
     /// Нужная вещь лежит на земле рядом.
     fn lost(&self, item: Item) -> Option<Card> {
+        self.lost_any(&[item])
+    }
+
+    /// Одна из этих вещей лежит на земле рядом: ближайшая.
+    fn lost_any(&self, items: &[Item]) -> Option<Card> {
         let mut best = None;
         let mut least = GROUND * GROUND;
-        for drop in self
-            .drops
-            .list
-            .iter()
-            .filter(|drop| drop.stack.item == item)
-        {
+        let drops = self.drops.list.iter();
+        for drop in drops.filter(|drop| items.contains(&drop.stack.item)) {
             let away = self.hero.position.distance_squared_to(drop.position);
             if away <= least {
-                (best, least) = (Some(drop.position), away);
+                (best, least) = (Some((drop.position, drop.stack.item)), away);
             }
         }
         let (text, detail) = if !self.bag.is_full() {
@@ -333,7 +334,7 @@ impl GameWorld {
             let detail = "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q";
             ("Освободи место в рюкзаке", detail)
         };
-        best.map(|at| Card::new(text, item, Some(at)).told(detail))
+        best.map(|(at, item)| Card::new(text, item, Some(at)).told(detail))
     }
 
     /// Вещь лежит на земле, потому что в рюкзаке ей нет места.
@@ -365,12 +366,19 @@ impl GameWorld {
 
     /// Ближайший к точке сундук, где лежит вещь.
     fn chest_with(&self, item: Item, from: Vec2) -> Option<usize> {
-        let holds = |&i: &usize| {
-            self.calls_to(i)
-                .is_some_and(|chest| chest.count_of(item) > 0)
+        self.chest_with_any(&[item], from).map(|(chest, _)| chest)
+    }
+
+    /// То же для любой из этих вещей: сундук и что в нём нашлось.
+    fn chest_with_any(&self, items: &[Item], from: Vec2) -> Option<(usize, Item)> {
+        let found = |i: usize| {
+            let mut slots = self.calls_to(i)?.slots.iter();
+            let slot = slots.find(|slot| slot.count > 0 && items.contains(&slot.item))?;
+            Some((i, slot.item))
         };
-        let away = |&i: &usize| middle(self.buildings[i].cell).distance_squared_to(from);
-        let chests = (0..self.buildings.len()).filter(holds);
+        let away =
+            |(i, _): &(usize, Item)| middle(self.buildings[*i].cell).distance_squared_to(from);
+        let chests = (0..self.buildings.len()).filter_map(found);
         chests.min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 

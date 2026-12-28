@@ -264,6 +264,7 @@ impl Pen<'_> {
             (_, Work::Bud(bud), _) => {
                 let open = bud.bloom != 0;
                 let tint = if open { bud.bloom } else { bud.lead() };
+                let voices = world.far_grove().filter(|song| song.color == bud.bloom);
                 let look = Bud {
                     grow: bud.grow,
                     picked: bud.harvests > 0,
@@ -271,6 +272,7 @@ impl Pen<'_> {
                     open,
                     // Помятый налётом на луч не отзывается.
                     lit: if building.broken { 0 } else { bud.lit },
+                    voice: voices.map(|_| world.singer.echo().1),
                 };
                 self.light_bud(&look, false);
             }
