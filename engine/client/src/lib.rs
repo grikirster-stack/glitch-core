@@ -1816,6 +1816,9 @@ impl App {
                 self.touches.insert(id, Touch::Blocked);
                 self.trigger(Action::Editor);
             }
+            None if scene.press_recap(at, id >= 0) => {
+                self.touches.insert(id, Touch::Blocked);
+            }
             None if scene.on_gifts(at) => {
                 self.touches.insert(id, Touch::Blocked);
                 scene.choose(Action::Gift);
