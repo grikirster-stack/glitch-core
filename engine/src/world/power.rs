@@ -3,6 +3,7 @@
 
 use super::{
     clock::STEP,
+    fair,
     work::{Job, Pad, Rod},
     Barrel, Bud, Building, Burrow, Cauldron, Console, Dispenser, Feeder, FlowerLamp, GameWorld,
     Launcher, Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
@@ -998,7 +999,7 @@ impl GameWorld {
         stands || others.any(covers) || consoles().any(|cell| cell == Cell { x, y })
     }
 
-    /// Условие датчика. Чужака и гонку ярмарки увидит, когда они появятся в ядре.
+    /// Условие датчика.
     fn is_triggered(&mut self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
         let beside = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)];
@@ -1017,6 +1018,7 @@ impl GameWorld {
             }
             3 => beside.any(|n| self.is_full(n)),
             5 => beside.any(|n| self.is_low(n)),
+            fair::STRANGER => self.sees_stranger(i),
             6 => self.is_behind(self.buildings[i].builder),
             _ => false,
         }

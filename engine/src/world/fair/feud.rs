@@ -219,6 +219,7 @@ impl GameWorld {
     pub(in crate::world) fn leave_yard(&mut self) {
         let day = self.clock.day;
         if let Some(id) = self.fair.id_of(self.uid) {
+            self.fair.cancel_raids(id);
             let yard = self.fair.yard_mut(id);
             yard.gone = Some(day);
             yard.seen_rounds = Some(yard.feud.played());
@@ -241,6 +242,7 @@ impl GameWorld {
         let Some(id) = self.fair.id_of(self.uid) else {
             return;
         };
+        self.fair.cancel_raids(id);
         let nick = self.sower.nick.chars().take(crate::fair::NICK).collect();
         let yard = self.fair.yard_mut(id);
         yard.nick = nick;

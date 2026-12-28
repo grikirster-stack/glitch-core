@@ -536,6 +536,11 @@ impl Hero {
         true
     }
 
+    /// Сколько секунд ещё он садится мягко. Выросло — только что накрыла волна (`blast_soft`).
+    pub(crate) fn cushion(&self) -> f64 {
+        self.cushion
+    }
+
     /// Взрыв в точке `at` достаёт на `reach` пикселей: ближе котик садится мягко.
     pub(crate) fn soften(&mut self, at: Vec2, reach: f64, seconds: f64) {
         if !self.is_dead() && self.position.distance_to(at) <= reach {

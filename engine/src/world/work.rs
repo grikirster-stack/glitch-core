@@ -928,7 +928,7 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ РЫБКА ЗА СМЕНУ
 
-    fn is_paid(&self, i: usize) -> bool {
+    pub(super) fn is_paid(&self, i: usize) -> bool {
         let paid = self.place(i).worker.map(|worker| worker.paid);
         paid == Some(self.clock.day)
     }

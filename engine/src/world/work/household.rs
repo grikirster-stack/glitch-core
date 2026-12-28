@@ -449,6 +449,17 @@ impl GameWorld {
         ledger.now[key] = (ledger.now[key] + i64::from(count)).clamp(0, MOST);
     }
 
+    /// Налёт игрока — расход в книге хозяйства, но не на ярмарке. Возврат от тени его не уменьшает.
+    pub(in crate::world) fn note_raid(&mut self, owner: i64, amount: i32) {
+        if amount <= 0 || self.on_paper {
+            return;
+        }
+        let day = self.clock.day;
+        let ledger = &mut self.household_mut(owner).ledger;
+        ledger.turn_page(day);
+        ledger.raid_now = (ledger.raid_now + i64::from(amount)).min(MOST);
+    }
+
     /// Рыбку из копилки унесли, а меньше нуля — вернули.
     pub(in crate::world) fn note_theft(&mut self, owner: i64, count: i32) {
         self.note_fish(Some(owner), LOST, count);
