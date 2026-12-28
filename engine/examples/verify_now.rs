@@ -15,7 +15,6 @@ use mur_glitch_core::{
     terrain::{Biome, WIDTH},
     world::{Card, Desk, GameWorld, Loot, Work},
     worldgen::Cell,
-    yard,
 };
 use std::collections::BTreeMap;
 
@@ -37,6 +36,7 @@ pub fn open(case: &Variant) -> GameWorld {
     let save = LegacySave::read(file).expect("файл читается");
     let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
     world.purse.fish = Some(60);
+    world.bell_only = true;
     world
 }
 
@@ -122,10 +122,7 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
     } else {
         String::new()
     };
-    // Вдали от двора в ответ стучат прямо по земле, а в Godot карточка и оттуда ведёт к колокольчику.
-    let is_far = text == "Ответь на стук" && world.knock_spot().is_some();
-    let bell = is_far.then(|| yard::bell_center(world.land.camp));
-    let at = bell.or(at).unwrap_or(Vec2::new(-1.0, -1.0));
+    let at = at.unwrap_or(Vec2::new(-1.0, -1.0));
     // Конверт в игре — свой номер картинки (`HUD.ICON_LETTER`).
     let icon = if letter { -2 } else { i64::from(icon.0) };
     vec![

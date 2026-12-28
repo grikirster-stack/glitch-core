@@ -365,7 +365,7 @@ impl GameWorld {
     fn tend_spots(&mut self) {
         let (knock, day) = (&self.knock, self.clock.day);
         let is_open = matches!(knock.stage, Stage::Called | Stage::Answered) && knock.rang == day;
-        if !is_open || !self.has_prologue() || !self.is_awake_below() {
+        if !is_open || self.bell_only || !self.has_prologue() || !self.is_awake_below() {
             let witnesses = self.knock.witnesses.iter_mut();
             return witnesses.for_each(|witness| witness.spot = None);
         }
