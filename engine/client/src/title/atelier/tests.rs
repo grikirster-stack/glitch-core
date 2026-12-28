@@ -133,6 +133,7 @@ fn every_spot_is_reachable_with_the_d_pad() {
         Atelier::read(&Default::default()),
         &profile,
         WorldGuides::default(),
+        0,
     );
     for canvas in [Chest, Hat] {
         ed.canvas = canvas;
@@ -281,4 +282,36 @@ fn guides_are_hints_not_drawings() {
     assert_eq!(guide(&reopened), None);
     assert_eq!(ed(&reopened).state.hat().as_slice(), cells);
     assert_eq!(fs::read_to_string(own.join("settings.cfg")).unwrap(), text);
+}
+
+#[test]
+fn the_crew_keeps_its_own_outfit_while_the_player_changes_clothes() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.cfg"), "[atelier]\noutfits=2\n").unwrap();
+    let mut a = run.enter();
+    let mut b = run.enter();
+    tap(&mut a, Crew);
+    assert_eq!(ed(&a).crew, 1);
+    assert!(ed(&a).note.contains("пустой"));
+    tap(&mut b, Crew);
+    assert_eq!(ed(&b).crew, 0);
+    assert!(ed(&b).note.contains("Не удалось"));
+    tap(&mut a, Cell(9));
+    tap(&mut a, Wear(1));
+    tap(&mut a, Cell(8));
+    assert_eq!(a.profile.crew_patch.unwrap()[9], 4);
+    assert_eq!(a.profile.chest.unwrap()[9], 0);
+    tap(&mut a, Back);
+    let mut opened = run.enter();
+    assert_eq!(ed(&opened).crew, 1);
+    assert_eq!(opened.profile.crew_patch.unwrap()[9], 4);
+    tap(&mut opened, Crew);
+    assert_eq!(opened.profile.crew_patch, opened.profile.chest);
+    tap(&mut opened, Crew);
+    assert!(opened.profile.crew_patch.is_none());
+    assert_eq!(ed(&opened).state.free(), 6);
+    assert!(!own.join("purse.txt").exists());
+    assert_eq!(ed(&run.enter()).crew, 0);
 }

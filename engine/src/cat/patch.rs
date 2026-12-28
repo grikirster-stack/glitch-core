@@ -1,4 +1,4 @@
-//! Вышивка на грудке и шапке (Atelier.runs, Atelier.draw и Atelier.draw_hat).
+//! Вышивка на грудке, фартуке и шапке (Atelier.runs, Atelier.draw и Atelier.draw_hat).
 use crate::{
     canvas::Rect,
     catalog::Rgba,
@@ -99,6 +99,17 @@ impl<'a, const N: usize> Stitch<'a, N> {
         left: bool,
         flash: f64,
         t: f64,
+        fill: impl FnMut(Rect, Rgba, bool),
+    ) {
+        Self::draw_runs(self.runs(), torso, left, flash, t, fill);
+    }
+
+    fn draw_runs(
+        runs: impl Iterator<Item = Run>,
+        torso: Rect,
+        left: bool,
+        flash: f64,
+        t: f64,
         mut fill: impl FnMut(Rect, Rgba, bool),
     ) {
         let hurt = |c: Rgba| {
@@ -108,7 +119,7 @@ impl<'a, const N: usize> Stitch<'a, N> {
                 c
             }
         };
-        for r in self.runs() {
+        for r in runs {
             let Rect { x, y, .. } = r.rect(torso, left);
             if y + 1. > torso.bottom() - 1. + 0.01 {
                 break;
@@ -138,6 +149,41 @@ impl<'a, const N: usize> Stitch<'a, N> {
                 fill(Rect::new(x + f32::from(i), y, 1., 1.), hurt(c), lit);
             }
         }
+    }
+}
+
+impl Stitch<'_> {
+    /// Avatar.apron_rects в клетках холста до поворота. Блик остаётся
+    /// на той же клетке, даже если с края полоски остался один стежок.
+    pub(super) fn draw_apron(
+        self,
+        torso: Rect,
+        left: bool,
+        flash: f64,
+        t: f64,
+        mut fill: impl FnMut(Rect, Rgba),
+    ) {
+        let cloth = Self { light: 0, ..self };
+        let runs = cloth.runs().filter_map(|run| {
+            let first = match run.y {
+                0 | 1 => 3,       // нагрудник
+                2 => return None, // пояс
+                _ => 1,           // полотнище
+            };
+            let x = run.x.max(first);
+            let end = run.x + run.len;
+            if x >= end {
+                return None;
+            }
+            Some(Run {
+                x,
+                len: end - x,
+                ..run
+            })
+        });
+        Self::draw_runs(runs, torso, left, flash, t, |rect, color, _| {
+            fill(rect, color)
+        });
     }
 }
 

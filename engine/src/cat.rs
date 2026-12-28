@@ -639,6 +639,18 @@ pub fn draw_stitched(
     outfit: &Outfit,
     stitch: Option<patch::Embroidery<'_>>,
 ) -> Highlights {
+    draw_clothed(canvas, look, pose, mood, outfit, stitch, None)
+}
+
+pub(crate) fn draw_clothed(
+    canvas: &mut Canvas,
+    look: Look,
+    pose: &Pose,
+    mood: &Mood,
+    outfit: &Outfit,
+    stitch: Option<patch::Embroidery<'_>>,
+    apron: Option<patch::Stitch<'_>>,
+) -> Highlights {
     use Pattern::*;
     let layout = Layout::new(pose);
     let hat = stitch.and_then(|s| {
@@ -781,6 +793,17 @@ pub fn draw_stitched(
     brush.fill(&[dot(1., body)], BELL);
     if let Some(color) = outfit.apron {
         brush.apron(body, color);
+        if let Some(cloth) = apron {
+            cloth.draw_apron(
+                layout.torso,
+                brush.left,
+                mood.hurt,
+                pose.breath,
+                |rect, color| {
+                    brush.canvas.rect(rect, color);
+                },
+            );
+        }
     }
     brush.part(&[layout.front_leg], base);
     paw(&mut brush, layout.front_paw, false);

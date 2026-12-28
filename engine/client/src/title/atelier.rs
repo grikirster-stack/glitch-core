@@ -21,6 +21,7 @@ pub(crate) enum Spot {
     Cell(usize),
     Swatch(u8),
     Guide,
+    Crew,
     Spool,
     Shine,
     Tab(Canvas),
@@ -37,6 +38,7 @@ pub(super) struct Editor {
     guides: WorldGuides,
     guide: Option<(&'static str, Vec<u8>)>,
     next_guide: usize,
+    crew: usize,
     color: u8,
     stroke: Option<u8>,
     last: Option<usize>,
@@ -50,7 +52,7 @@ pub(super) struct Editor {
 }
 
 impl Editor {
-    fn new(state: Atelier, profile: &Profile, guides: WorldGuides) -> Self {
+    fn new(state: Atelier, profile: &Profile, guides: WorldGuides, crew: usize) -> Self {
         let mut editor = Self {
             saved: state.clone(),
             state,
@@ -58,6 +60,7 @@ impl Editor {
             guides,
             guide: None,
             next_guide: 0,
+            crew,
             color: 4,
             stroke: None,
             last: None,
@@ -84,6 +87,7 @@ impl Editor {
     }
 
     fn refresh(&mut self) {
+        self.preview.crew_patch = self.state.crew_cells(self.crew).copied();
         let chest = self.state.chest();
         let hat = self.state.hat();
         self.preview.chest = chest.iter().any(|&v| v != 0).then_some(*chest);
@@ -92,7 +96,7 @@ impl Editor {
 
     fn spots(&self) -> impl Iterator<Item = Spot> {
         let n = self.state.outfits();
-        [Tab(Chest), Tab(Hat), Clear, Back, Shine, Guide]
+        [Tab(Chest), Tab(Hat), Clear, Back, Shine, Guide, Crew]
             .into_iter()
             .chain((0..self.state.cells(self.canvas).len()).map(Cell))
             .chain((0..16).map(Swatch))
@@ -173,13 +177,13 @@ impl App {
     pub(super) fn open_atelier(&mut self) {
         let menu = self.menu.as_mut().unwrap();
         match atelier::for_editor(&self.worlds, self.saves.as_deref()) {
-            Ok((state, guides)) => {
+            Ok((state, guides, crew)) => {
                 self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
                 menu.fish = crate::worlds::Wallet::default()
                     .open(&self.worlds, &self.profile)
                     .fish
                     .unwrap_or(0);
-                let mut editor = Editor::new(state, &self.profile, guides);
+                let mut editor = Editor::new(state, &self.profile, guides, crew);
                 editor.fish = menu.fish;
                 menu.atelier = Some(Box::new(editor));
                 self.change_screen();
@@ -227,6 +231,7 @@ impl App {
             }
             ed.saved.clone_from(&ed.state);
         }
+        self.profile.crew_patch = ed.preview.crew_patch;
         self.profile.chest = ed.preview.chest;
         self.profile.hat = ed.preview.hat;
         Ok(())
@@ -331,6 +336,28 @@ impl App {
         let _ = self.finish_stitch();
     }
 
+    fn change_crew(&mut self) {
+        if self.finish_stitch().is_err() {
+            return;
+        }
+        let ed = self.menu.as_mut().unwrap().atelier.as_mut().unwrap();
+        let Ok(next) = atelier::next_crew(&self.worlds, self.saves.as_deref(), &ed.state, ed.crew)
+        else {
+            ed.note = "Не удалось сменить наряд. Открой ателье ещё раз.".into();
+            return;
+        };
+        ed.crew = next;
+        ed.refresh();
+        self.profile.crew_patch = ed.preview.crew_patch;
+        ed.note = if next == 0 {
+            "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет.".into()
+        } else if ed.preview.crew_patch.is_none() {
+            format!("Наряд {next} пока пустой — вышей его, и он появится на фартуках работников и на флаге.")
+        } else {
+            format!("Наряд хозяйства — {next}: вышивка на фартуках работников и флаг над копилкой.")
+        };
+    }
+
     pub(super) fn atelier_press(&mut self, spot: Spot) {
         let ed = self.menu.as_mut().unwrap().atelier.as_mut().unwrap();
         ed.focus = spot;
@@ -359,6 +386,7 @@ impl App {
                 ed.color = color;
                 return;
             }
+            Crew => return self.change_crew(),
             Guide => {
                 // На последнем шаге убираем только точки. Схема никогда не меняет профиль.
                 ed.guide = ed

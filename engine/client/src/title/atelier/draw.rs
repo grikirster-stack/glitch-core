@@ -45,8 +45,9 @@ pub(super) fn rect(spot: Spot) -> Rect {
         Wear(i) => (490 + i as i32 * 40, 218, 36, 36),
         Spool => (306, 267, 164, 34),
         Shine => (478, 267, 138, 34),
-        Clear => (24, 304, 144, 37),
-        Back => (174, 304, 122, 37),
+        Clear => (24, 304, 108, 37),
+        Crew => (136, 304, 88, 37),
+        Back => (228, 304, 68, 37),
     }
 }
 
@@ -243,6 +244,12 @@ impl Editor {
             self.confirm,
             if self.confirm { 0x713240 } else { INK },
         );
+        let crew = if self.crew == 0 {
+            "Хозяйству: нет".into()
+        } else {
+            format!("Хозяйству: {}", self.crew)
+        };
+        button(c, Crew, &crew, self.crew != 0, 0x244057);
         button(c, Back, "Готово", false, 0x176858);
         let progress;
         let (note, color) = if self.failed {

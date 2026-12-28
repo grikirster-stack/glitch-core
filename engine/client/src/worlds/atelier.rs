@@ -79,9 +79,14 @@ pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
     Ok(Atelier::read(&load_config(own, godot)?))
 }
 
-pub(crate) fn for_editor(own: &Path, godot: Option<&Path>) -> io::Result<(Atelier, WorldGuides)> {
+pub(crate) fn for_editor(
+    own: &Path,
+    godot: Option<&Path>,
+) -> io::Result<(Atelier, WorldGuides, usize)> {
     let config = load_config(own, godot)?;
-    Ok((Atelier::read(&config), WorldGuides::read(&config)))
+    let state = Atelier::read(&config);
+    let crew = state.crew(&config);
+    Ok((state, WorldGuides::read(&config), crew))
 }
 
 fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
@@ -103,6 +108,24 @@ pub(crate) fn save(
 ) -> io::Result<()> {
     let _guard = lock(own)?;
     save_locked(own, godot, before, after)
+}
+
+/// Выбор хозяйства хранится отдельно от рисунка. Номер из старой игры
+/// сохраняет силу до первого местного выбора, в том числе «без наряда».
+pub(crate) fn next_crew(
+    own: &Path,
+    godot: Option<&Path>,
+    state: &Atelier,
+    current: usize,
+) -> io::Result<usize> {
+    let _guard = lock(own)?;
+    let (fresh, _, selected) = for_editor(own, godot)?;
+    if selected != current || &fresh != state {
+        return Err(io::Error::other("Наряд уже изменился"));
+    }
+    let next = fresh.next_crew(current);
+    super::set(own, "atelier", "crew", Variant::Int(next as i64))?;
+    Ok(next)
 }
 
 fn lock(own: &Path) -> io::Result<File> {
