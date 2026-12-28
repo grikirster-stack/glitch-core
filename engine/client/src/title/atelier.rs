@@ -251,6 +251,14 @@ impl App {
     pub(super) fn atelier_key(&mut self, key: Action) {
         let ed = self.menu.as_mut().unwrap().atelier.as_mut().unwrap();
         if key == Action::Close {
+            // Esc и системный возврат отменяют вопрос. Видимая «Готово»
+            // по-прежнему повторяет запись, если она не удалась.
+            if ed.confirm || ed.armed.is_some() {
+                ed.confirm = false;
+                ed.armed = None;
+                ed.note.clear();
+                return;
+            }
             return self.atelier_press(Back);
         }
         if ed.stroke.is_some() {

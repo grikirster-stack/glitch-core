@@ -409,7 +409,8 @@ impl App {
             self.choose_workshop(Action::Close);
             return true;
         }
-        if self.history.take().is_some() {
+        if self.history.is_some() {
+            self.choose_copy(Action::Close);
             return true;
         }
         if self.marks.open() {

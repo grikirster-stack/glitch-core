@@ -86,10 +86,12 @@ fn the_journal_keeps_every_deed_and_is_not_a_world() {
 
     // «Начать главу заново» спрашивает дважды.
     trip.scene().open_pause();
-    let restart = |trip: &mut Trip| trip.click("Начать главу заново");
-    restart(&mut trip);
+    trip.click("Начать главу заново");
     assert!(trip.has(Station::Table));
-    restart(&mut trip);
+    assert!(trip.app.back());
+    assert!(trip.scene().is_paused() && trip.has(Station::Table));
+    trip.click("Начать главу заново");
+    trip.click("Точно?");
     assert!(!trip.has(Station::Table) && !trip.scene().is_paused());
     assert!(!journal.exists());
 }
@@ -166,6 +168,22 @@ fn the_page_chooses_continues_and_starts_over() {
     assert_eq!(list(&trip).focus, Spot::Anew);
     trip.press(Action::Enter);
     assert_eq!(list(&trip).label(Spot::Anew), "Точно?");
+    // При наведении на подтверждение рамка меняется, но вопрос остаётся красным.
+    for pointed in [Some(Spot::Anew), Some(Spot::Chapter(Chapter::Postcard))] {
+        let mut pixels = vec![0; 640 * 360];
+        let mut c = Canvas::new(&mut pixels, (640, 360));
+        list(&trip).draw(&mut c, false, pointed, false);
+        assert_eq!(pixels[316 * 640 + 284], 0xff000000 | CONFIRM);
+        assert_eq!(pixels[116 * 640 + 68], 0xff000000 | crate::title::MINT);
+        assert_ne!(pixels[84 * 640 + 68], 0xff000000 | crate::title::MINT);
+    }
+    assert!(trip.app.back());
+    assert_eq!(list(&trip).label(Spot::Anew), "Сначала");
+    trip.press(Action::Enter);
+    assert_eq!(list(&trip).label(Spot::Anew), "Точно?");
+    trip.tap((BACK.0 + 8, BACK.1 + 8));
+    assert_eq!(list(&trip).label(Spot::Anew), "Сначала");
+    trip.press(Action::Enter);
     trip.press(Action::Left);
     trip.press(Action::Right);
     assert_eq!(list(&trip).label(Spot::Anew), "Сначала");
