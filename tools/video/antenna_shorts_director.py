@@ -713,7 +713,7 @@ def yagi_shots():
     nose = (mast_x + 26, boom_y)
     key = (rig_x - 9, GROUND - 8)                # кнопка «передача» на трансивере
     panels = Panels()
-    panels.board(5.5, "yagi", at=[px(5812), 35.0], cell=[46, 11], font=9, head=["сзади", "впереди"],
+    panels.board(5.5, "yagi", at=[px(5794), 35.0], cell=[55, 12], font=9, head=["сзади", "впереди"],
                  cells=[["рефлектор", "директоры"]])
     panels.board(9.2, "yagi", cells=[["рефлектор", "директоры"], ["", "Кир"]], ink=[[1, 1, LIT]])
     steps = [
