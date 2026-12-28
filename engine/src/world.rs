@@ -103,7 +103,10 @@ pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
 pub use farm::{
-    flower::{herbarium, petal, Bud, FlowerLamp, PickedFlower, COLORS, RAINBOW},
+    flower::{
+        herbarium, petal, Bud, FlowerLamp, LightThread, PickedFlower, Sewing, ThreadAnswer, COLORS,
+        RAINBOW,
+    },
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use finds::{FindLine, FindTone};
@@ -998,10 +1001,16 @@ impl GameWorld {
     /// и летят к ним, ходят тени, птицы и ниндзя, скачут мячики, потом живёт мир. В Godot это тоже две
     /// половины кадра — физика и всё остальное. `inputs` — что сделал каждый, по местам.
     pub fn play_turn(&mut self, inputs: &[Input]) {
-        self.play_step(inputs, false);
+        self.play_step(inputs, false, |_| {});
     }
 
-    fn play_step(&mut self, inputs: &[Input], editing: bool) {
+    /// В одиночной игре лепестками платят после работы лап, до подбора вещей с земли.
+    /// Профиль хранит клиент. Обычный и сетевой шаги его не трогают.
+    pub fn play_with_paws(&mut self, input: Input, after: impl FnOnce(&mut Self)) {
+        self.play_step(&[input], false, after);
+    }
+
+    fn play_step(&mut self, inputs: &[Input], editing: bool, after: impl FnOnce(&mut Self)) {
         self.share_turn();
         self.forget_news();
         self.each_cat(|world| {
@@ -1027,6 +1036,7 @@ impl GameWorld {
             self.act(inputs.get(who).copied().unwrap_or_default(), editing);
         }
         self.share_turn();
+        after(self);
         self.offstage(editing, |world| world.move_things(lying, sacks));
         self.move_foes(flying, editing);
         self.offstage(editing, |world| world.move_balls(balls));
@@ -1206,6 +1216,9 @@ impl GameWorld {
                             return Ok(());
                         }
                         _ => {}
+                    }
+                    if LightThread::from_petal(item).is_some() {
+                        return Ok(());
                     }
                     if item == Item::CURE_CANDY {
                         self.eat_cure();

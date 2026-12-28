@@ -2,7 +2,9 @@
 //! flower_lamp.gd и гербарий из scripts/core/herbarium.gd.
 
 mod harvest;
+mod thread;
 pub use harvest::PickedFlower;
+pub use thread::{Answer as ThreadAnswer, LightThread, Sewing};
 
 use super::super::{power::tick, Building, GameWorld, Reply, Work, STEP};
 use crate::{
