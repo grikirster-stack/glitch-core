@@ -1,15 +1,19 @@
 //! Перекличка у ядра глазами игрока. Время каждого удара сверяется отдельно с Godot (verify_seven).
 use mur_glitch_core::{
     body::center,
-    catalog::{Item, Machine},
-    echo::song::{Shape, SCALE},
+    catalog::{balance::DUSK_START, Item, Machine, Rgba},
+    echo::{
+        song::{Shape, SCALE},
+        tone,
+    },
     godot::Variant,
+    inventory::Stack,
     legacy_save::LegacySave,
-    lore::{Page, PARTS},
+    lore::{Page, LETTER_COUNT, PARTS},
     skills::Skills,
     sound::Sound,
     terrain::{Biome, Lands},
-    world::{GameWorld, Guest, Input, Player, Purse, Sower, STEP},
+    world::{GameWorld, Guest, Input, KnockStage as Stage, Player, Purse, Sower, STEP},
     worldgen::Cell,
 };
 
@@ -77,6 +81,13 @@ fn finish(world: &mut GameWorld) -> Vec<String> {
     panic!("За 40 секунд огоньки не улетели");
 }
 
+/// Сколько из этих строк в ленте светятся цветом переклички.
+fn golden(world: &GameWorld, lines: &[String]) -> usize {
+    let gold = Some(Rgba::rgb(1.0, 0.92, 0.62));
+    let is_golden = |line: &&String| world.paw_ink(line) == gold;
+    lines.iter().filter(is_golden).count()
+}
+
 fn kit_song(world: &mut GameWorld) {
     let song = &mut world.echo.song;
     (song.awake, song.color, song.beats) = (true, 2, 3);
@@ -112,10 +123,25 @@ fn only_a_new_answer_calls_the_player_back_to_the_core() {
     );
     let here = world.rainbow.cell.unwrap();
     assert_eq!(card.at, Some(center((here.x, here.y))));
+    let stars = |world: &GameWorld| -> Vec<_> {
+        let lit = (0..LETTER_COUNT).map(|land| (land, world.letter_star(land)));
+        lit.filter_map(|(land, star)| Some((land, star?))).collect()
+    };
+    assert!(
+        stars(&world).is_empty(),
+        "письмо сложено, но сигнала ещё не было"
+    );
     signal(&mut world);
+    let snow = Biome::Snow as u8 - 1;
+    assert_eq!(stars(&world), [(snow, tone(SCALE[6]))]);
     assert_eq!(world.rainbow.concert.as_ref().unwrap().voices, bit);
     assert_eq!((world.heard_voices(), world.fresh_voices()), (bit, 0));
     let first = finish(&mut world);
+    assert_eq!(
+        golden(&world, &first),
+        2,
+        "итог и приглашение, но не Зелёнчик: {first:?}"
+    );
     assert!(first.iter().any(|line| line.contains("1 из 7")));
     assert!(first
         .iter()
@@ -143,6 +169,7 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
     assert!(lines
         .iter()
         .any(|line| line.starts_with("Вся Первая семёрка на связи!")));
+    assert_eq!(golden(&world, &lines), 2, "{lines:?}");
     assert_eq!(world.heard_voices(), 127);
     assert!(!world.heard_eighth());
     kit_song(&mut world);
@@ -171,6 +198,7 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
     let mut solo = 0;
     let mut welcomed = [false; 2];
     let mut invited = false;
+    let mut told = Vec::new();
     for _ in 0..2400 {
         world.play(Input::default());
         for (i, &seat) in [0, friend].iter().enumerate() {
@@ -188,6 +216,7 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
                     .iter()
                     .filter(|cue| cue.sound == Sound::CatMeow && cue.volume == -4.)
                     .count();
+                told.extend(world.said.iter().cloned());
             }
             welcomed[i] |= world.said.iter().any(|line| line.contains("Кнопа, Пушок!"));
             invited |= world
@@ -201,6 +230,11 @@ fn seven_letters_wait_for_a_seventh_name_and_a_new_call() {
         }
     }
     assert_eq!((fanfares, solo, welcomed, invited), (1, 3, [true; 2], true));
+    assert_eq!(
+        golden(&world, &told),
+        3,
+        "песня, «А кто восьмой?» и приглашение: {told:?}"
+    );
     let loaded = GameWorld::open(LegacySave { data: world.save() }, PLAYER).unwrap();
     assert!(loaded.heard_eighth());
     assert_eq!(loaded.fresh_voices(), 0);
@@ -234,6 +268,59 @@ fn a_guest_who_arrives_mid_song_keeps_the_same_beat_and_light() {
     }
     assert!(host.rainbow.concert.is_none() && guest.rainbow.concert.is_none());
     assert!(host.snapshot() == guest.snapshot());
+}
+
+#[test]
+fn the_bell_and_the_lamp_wait_until_the_song_is_over() {
+    let mut world = yard(&Biome::ALL[1..]);
+    let camp = world.land.camp;
+    let at = |right| Cell {
+        x: camp.x + 40 + right,
+        y: 20,
+    };
+    let row = [Machine::Ember, Machine::Lever, Machine::SignalLamp];
+    for (right, machine) in (0..).zip(row) {
+        world.build(machine, at(right)).unwrap();
+    }
+    let perch = center((camp.x + 41, 19));
+    let live = |world: &mut GameWorld, seconds: f64| {
+        for _ in 0..(seconds / STEP) as usize {
+            world.hero.teleport(perch);
+            world.play(Input::default());
+        }
+    };
+    // Огонёк — на угле: вечером солнца ему не хватит.
+    world.hero.teleport(perch);
+    world.hero.safe = true;
+    world.bag.slots[0] = Stack::new(Item::COAL, 10);
+    world.bag.selected = 0;
+    world.touch(at(0), true);
+    world.touch(at(0), false);
+    let call = |world: &mut GameWorld| {
+        for seconds in [0.5, 0.5, 0.5, 0.5, 1.2, 0.5] {
+            let lever = world.building_at(at(1)).unwrap();
+            world.flip(lever);
+            live(world, seconds);
+        }
+        live(world, 1.);
+    };
+
+    signal(&mut world);
+    world.clock.time = DUSK_START;
+    live(&mut world, 5.);
+    assert!(world.rainbow.concert.is_some());
+    assert_eq!(world.knock.stage, Stage::Quiet, "семёрку не перебивают");
+    finish(&mut world);
+    live(&mut world, 3.);
+    assert_eq!(world.knock.stage, Stage::Called, "спели — и зазвонило");
+
+    signal(&mut world);
+    call(&mut world);
+    assert!(world.rainbow.concert.is_some());
+    assert_eq!(world.knock.stage, Stage::Called, "внизу слушают песню");
+    finish(&mut world);
+    call(&mut world);
+    assert_eq!(world.knock.stage, Stage::Answered);
 }
 
 #[test]

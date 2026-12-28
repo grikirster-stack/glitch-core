@@ -416,12 +416,12 @@ fn choir(canvas: &mut Canvas, center: Vec2, radius: f64, view: &View) {
     dots(&HEART, 2.5, HEART_TONE);
 }
 
-/// Звёздочка с четырьмя лучами такой длины (`RollCallFx.star`).
 fn spark(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64) {
     star(canvas, at, tone, arm, 1.0);
 }
 
-pub(crate) fn star(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64, light: f64) {
+/// Звёздочка с четырьмя лучами такой длины (`RollCallFx.star`): над ядром, в линзе и в журнале.
+pub fn star(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64, light: f64) {
     let long = f64::from(round(arm)).max(1.0);
     let core = f64::from(round(arm * 0.4)).max(0.0);
     let edge = INK.alpha(0.55);

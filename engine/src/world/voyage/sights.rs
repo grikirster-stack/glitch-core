@@ -3,6 +3,8 @@
 
 use super::{cargo, next, place, words::land, GameWorld, Hitch, TASKS};
 use crate::{
+    catalog::Rgba,
+    echo::{song::SCALE, tone},
     telescope::{
         answer::{Gate, Voices},
         Choir, News, Shot, View,
@@ -88,6 +90,14 @@ impl GameWorld {
             newborn: sings.then_some(song.color),
             planted: Some(song.gift).filter(|&gift| sings && gift != 0),
         }
+    }
+
+    /// Звёздочка автора этого письма — та же, что горит над ядром и в телескопе. `None` — он ещё молчит.
+    pub fn letter_star(&self, letter: u8) -> Option<Rgba> {
+        let is_his = |&from: &Biome| place(from) as u8 - 1 == letter;
+        let seat = SEATS.iter().position(is_his)?;
+        let answered = self.choir().voices >> seat & 1 == 1;
+        answered.then(|| tone(SCALE[seat]))
     }
 
     /// Уже темно, и в небе звёзды.
