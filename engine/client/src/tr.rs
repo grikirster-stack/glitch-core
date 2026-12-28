@@ -87,6 +87,11 @@ impl Lang {
         low + letters.as_str()
     }
 
+    /// Вся строка заглавными по правилам языка: для надписей в мире, которые сами регистр не знают.
+    pub fn shout(self, text: &str) -> String {
+        text.chars().flat_map(|letter| self.upper(letter)).collect()
+    }
+
     /// Заглавная буква так, как её пишут на этом языке: по-турецки у «i» точка остаётся.
     pub fn upper(self, c: char) -> std::char::ToUppercase {
         (if c == 'i' && self.code() == "tr" {

@@ -11,6 +11,22 @@ impl Scene {
     pub(super) fn day_label(&self) -> String {
         let clock = &self.world.clock;
         let hour = words::hour(clock);
+        let lang = self.lang;
+        if lang != Default::default() {
+            let hour = lang.text(hour);
+            let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
+            let number = chapter.map_or(1, |chapter| chapter.number()).to_string();
+            let day = clock.day.to_string();
+            return match clock.pace {
+                Pace::Story => lang.fill("Глава {n} - {hour}", &[("n", &number), ("hour", hour)]),
+                Pace::Game if words::hour(clock) == "день" => {
+                    lang.text("День %d").replace("%d", &day)
+                }
+                Pace::Game => lang.fill("День {day} - {hour}", &[("day", &day), ("hour", hour)]),
+                Pace::Workshop => lang.fill("Мастерская — {hour}", &[("hour", hour)]),
+                Pace::Stopped(_) => lang.fill("Мастерская — {hour} · стоит", &[("hour", hour)]),
+            };
+        }
         match clock.pace {
             // В главе день один, и считать дни незачем.
             Pace::Story => {

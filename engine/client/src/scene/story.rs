@@ -108,7 +108,7 @@ impl Scene {
             let pose = pose(facing, stride, age + cat.station as i32 as f64);
             cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
             if cat.is_led {
-                draw_name(sketch, self.lang.text(name(cat.station)));
+                draw_name(sketch, &self.lang.shout(self.lang.text(name(cat.station))));
             }
         }
         sketch.move_to(Vec2::default());
