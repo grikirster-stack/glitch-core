@@ -166,12 +166,24 @@ func _stop_home_edit() -> void:
 			and at == Vector2i(3, 0) and m.cur == -1, "котик %s" % at)
 	m.go_home()
 	ok("на место: котик у пульта и смотрит вправо", m.at_home and m.where() == Vector2i(1, 0) and m.facing() == 1)
+	var ride: Array = _ride(m)
+	ok("на место он едет вперёд: с каждым кадром ближе к пульту", ride.size() == 5 and ride[0] > 24.0 and ride[4] == 0.0
+			and ride[1] < ride[0] and ride[2] < ride[1] and ride[3] < ride[2], str(ride))
 	m.run()
 	await wait_until(func() -> bool: return m.steps >= 1, 3.0)
 	m.erase_cmd(0)
 	ok("правка ленты останавливает программу", m.state == IDLE and m.tape_len() == 5 and m.cur == -1)
 	await wait(0.8)
 	ok("и котик больше не идёт", m.where() == Vector2i(2, 0), "котик %s" % m.where())
+
+
+## Сколько котику осталось ехать, пока он едет: в начале пути, на четверти, на середине, на трёх четвертях, в конце.
+func _ride(m: ClockworkConsole) -> Array:
+	var out: Array = []
+	for share in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		m._slide = share
+		out.append(m._cat_px().distance_to(m._cat_stand()))
+	return out
 
 
 func _slow_and_fall() -> void:
