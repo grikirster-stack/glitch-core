@@ -2,9 +2,11 @@
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
 mod album;
+mod threads;
 mod trial;
 mod workshop;
 pub(crate) use album::{read_album, write_album};
+pub(crate) use threads::grant_thread;
 pub(crate) use trial::MapFile;
 pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
 
@@ -69,11 +71,13 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
         fs::read(path).ok()
     });
     let mut config = parse(&profiles.next().unwrap_or_default());
-    let learnt = Skills(Profile::read(&config).skills);
+    let legacy = Profile::read(&config);
+    let learnt = Skills(legacy.skills);
     config.cover(parse(&settings(own).unwrap_or_default()));
     let mut profile = Profile::read(&config);
     // Навыки могли учить в обеих версиях, и купленное не пропадает.
     profile.skills = learnt.best(Skills(profile.skills)).0;
+    profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
     profile
 }
 

@@ -110,7 +110,9 @@ impl GameWorld {
         let fits = match self.catalog.item(held).place {
             // Бросок, зелье и «Расколдунчик» клетки не ждут.
             Place::Throw(_) | Place::Wave(_) => return Some(Aim::point(tap, Goal::Cell)),
-            _ if self.hero.is_cured_by(held) => return Some(Aim::point(tap, Goal::Cell)),
+            _ if self.hero.is_cured_by(held) || super::LightThread::from_petal(held).is_some() => {
+                return Some(Aim::point(tap, Goal::Cell))
+            }
             Place::Shaper => {
                 let snowy = self.catalog.shape_next(tile).is_some();
                 near && inside((x, y)) && snowy && !self.is_built(x, y)

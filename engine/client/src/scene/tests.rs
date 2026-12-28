@@ -3,6 +3,7 @@
 mod blast;
 mod gamepad;
 mod statue;
+mod thread;
 
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};

@@ -1816,7 +1816,12 @@ impl App {
                 if scene.is_steered() {
                     press.at = scene.pointed_at(); // Рамка ведёт окно вместо мыши.
                 }
-                scene.step(|action| self.pressed(action), press);
+                scene.step_game(
+                    |action| self.pressed(action),
+                    press,
+                    |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
+                );
+                self.profile.light_threads |= scene.light_threads;
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
             }

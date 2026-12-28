@@ -47,6 +47,7 @@ mod talk;
 mod team;
 #[cfg(test)]
 mod tests;
+mod thread;
 mod touch;
 mod wilds;
 mod wings;
@@ -230,7 +231,8 @@ pub(crate) struct Scene {
     interference: interference::Signals,
     chest_patch: Option<mur_glitch_core::dna::Patch>,
     shiny_threads: u8,
-    light_threads: u8,
+    pub(crate) light_threads: u8,
+    sewing: mur_glitch_core::world::Sewing,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -415,6 +417,7 @@ impl Scene {
             chest_patch: None,
             shiny_threads: 0,
             light_threads: 0,
+            sewing: Default::default(),
             beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -970,7 +973,17 @@ impl Scene {
         }
     }
 
+    #[cfg(test)]
     pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
+        self.step_game(held, press, |_| Err(std::io::ErrorKind::NotFound.into()));
+    }
+
+    pub(crate) fn step_game(
+        &mut self,
+        held: impl Fn(Action) -> bool,
+        press: Press,
+        save_thread: impl FnOnce(u8) -> std::io::Result<u8>,
+    ) {
         self.pointer = press.at;
         (self.gaze, self.strikes) = (press.gaze, press.main);
         let pressed = held(Action::Use);
@@ -1003,7 +1016,7 @@ impl Scene {
             self.play_together(input, busy)
         } else {
             let before = self.look_back();
-            self.world.play(input);
+            self.play_solo(input, save_thread);
             self.hear_world(before, busy)
         };
         self.gait.step(&self.world.hero, STEP);
