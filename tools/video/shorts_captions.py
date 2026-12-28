@@ -1,5 +1,6 @@
-"""Подписи шортсов по-русски: переносы строк и длинные реплики частями. Общее для физики, информатики и
-робототехники (physics_shorts_motion.py, informatics_shorts_motion.py, robotics_shorts_motion.py).
+"""Подписи шортсов по-русски: переносы строк и длинные реплики частями. Общее для физики, информатики,
+робототехники и «Капитала» (physics_shorts_motion.py, informatics_shorts_motion.py, robotics_shorts_motion.py,
+capital_shorts_motion.py).
 
 Сам вид подписи — кегль, табличка, место в кадре — в star_shorts_motion.py; здесь — то, как слова ложатся в строки.
 Звук своей серии (…_shorts_score.py) импортируйте раньше: он переводит на неё сценарий и голоса.

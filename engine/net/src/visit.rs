@@ -172,6 +172,10 @@ impl Visit {
         /// Пакетов за шаг.
         const POST: usize = 256;
         for _ in 0..POST {
+            // Попрощались — дальше слушать нечего.
+            if matches!(self.stage, Stage::Over(_)) {
+                break;
+            }
             let Some((_, packet)) = self.post.receive() else {
                 break;
             };

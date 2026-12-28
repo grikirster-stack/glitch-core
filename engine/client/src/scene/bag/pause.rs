@@ -43,6 +43,8 @@ pub(crate) enum Wish {
     PlayMap,
     /// Записать мир и вернуться к карте.
     Leave,
+    /// Отдельный ответ на предупреждение при выходе.
+    ConfirmExit,
     /// Открыть главу кампании. Со вторым — с самого начала, даже если её уже ведёт путевой журнал.
     Fly(Chapter),
     Restart(Chapter),
@@ -95,6 +97,11 @@ const SHARE: &str = if ANDROID {
 enum Page {
     #[default]
     Menu,
+    Exit,
+    Paid,
+    Purse,
+    Result,
+    Close,
     Settings,
     /// Справка. На телефоне она в два листа.
     Help(usize),
@@ -118,11 +125,13 @@ enum Page {
 enum Button {
     Resume,
     Save,
+    SaveAs,
     Return,
     PlayMap,
     Turn(Page),
     Journal,
     Leave,
+    ConfirmExit,
     /// Начать главу кампании заново.
     Restart,
     Invite,
@@ -157,6 +166,7 @@ enum Button {
 #[derive(Default)]
 pub(in crate::scene) struct Pause {
     page: Page,
+    pub(in crate::scene) save_as: Option<crate::scene::name::Name>,
     /// Страницу открыли прямо из мира, и «Назад» ведёт туда же, а не в меню.
     direct: bool,
     /// Столько секунд страница, которая открылась сама, не слушает нажатий: они были игре.
@@ -256,6 +266,57 @@ impl Scene {
         self.pause.is_some()
     }
 
+    pub(crate) fn confirming_exit(&self) -> bool {
+        self.pause.as_ref().is_some_and(|pause| {
+            matches!(
+                pause.page,
+                Page::Exit | Page::Paid | Page::Purse | Page::Result | Page::Close
+            )
+        })
+    }
+
+    pub(crate) fn waiting_for_purse(&self) -> bool {
+        self.pause
+            .as_ref()
+            .is_some_and(|pause| matches!(pause.page, Page::Purse | Page::Result))
+    }
+
+    pub(crate) fn ask_about_purse(&mut self, pending_pass: bool) {
+        self.open_pause();
+        self.turn_pause(if pending_pass {
+            Page::Result
+        } else {
+            Page::Purse
+        });
+    }
+
+    pub(crate) fn confirm_close(&mut self) {
+        self.open_pause();
+        self.turn_pause(Page::Close);
+    }
+
+    pub(crate) fn closing_window(&self) -> bool {
+        self.pause
+            .as_ref()
+            .is_some_and(|pause| pause.page == Page::Close)
+    }
+
+    pub(crate) fn ask_before_leaving(&mut self, paid: bool) -> bool {
+        if self.is_shared() || self.is_story_over() {
+            return false;
+        }
+        let resting = self.world.hero.is_dead();
+        if !resting && !self.world.is_story() {
+            return false;
+        }
+        self.turn_pause(if resting && paid {
+            Page::Paid
+        } else {
+            Page::Exit
+        });
+        true
+    }
+
     /// Поставить мир на паузу. Другие окна закрываются.
     pub fn open_pause(&mut self) {
         if self.is_paused() {
@@ -284,6 +345,9 @@ impl Scene {
 
     /// «Назад»: со страницы — в меню, из меню — играть дальше.
     pub(super) fn turn_back(&mut self) {
+        if self.waiting_for_purse() && self.farewell().is_some() {
+            return;
+        }
         let Some(pause) = &mut self.pause else {
             return;
         };
@@ -303,6 +367,9 @@ impl Scene {
 
     /// Играть дальше, что бы ни было открыто.
     pub fn resume(&mut self) {
+        if self.waiting_for_purse() && self.farewell().is_some() {
+            return;
+        }
         self.pause = None;
         self.close_window();
     }
@@ -399,6 +466,7 @@ impl Scene {
             Button::Share => return self.share_code(),
             Button::Journal => self.open_journal(),
             Button::Leave => return Some(Wish::Leave),
+            Button::ConfirmExit => return Some(Wish::ConfirmExit),
             Button::Restart if is_sure => return chapter.map(Wish::Restart),
             Button::Invite if !self.knows_rules => self.turn_pause(Page::Rules),
             Button::Invite | Button::Agree => return Some(Wish::Invite),
@@ -411,6 +479,13 @@ impl Scene {
             Button::PlayMap => return Some(Wish::PlayMap),
             Button::Return => return Some(Wish::Return),
             Button::Save => return Some(Wish::Save),
+            Button::SaveAs => {
+                if self.world.hero.is_dead() {
+                    self.warn("Котик отдыхает");
+                } else {
+                    pause.save_as = Some(crate::scene::name::Name::world(&self.world.title));
+                }
+            }
             Button::Quit => return Some(Wish::Quit),
             Button::Sound => {
                 let next = self.sound.checked_sub(1).unwrap_or(3);
@@ -563,6 +638,63 @@ impl Scene {
         };
         match pause.page {
             Page::Menu => self.lay_menu(),
+            Page::Close => self.stack(
+                "Ошибка записи",
+                "Без записи последние изменения пропадут",
+                vec![
+                    (Button::Turn(Page::Menu), "Назад".into()),
+                    (Button::Quit, "Повторить запись".into()),
+                    (Button::ConfirmExit, "Выйти без записи".into()),
+                ],
+                None,
+            ),
+            Page::Purse | Page::Result => self.stack(
+                if pause.page == Page::Result {
+                    "Итог не записан"
+                } else {
+                    "Рыбки не записаны"
+                },
+                if pause.page == Page::Result {
+                    "Звёзды и рыбки могут пропасть"
+                } else {
+                    "Без записи новые рыбки пропадут"
+                },
+                vec![
+                    (Button::Leave, "Повторить запись".into()),
+                    (Button::ConfirmExit, "Выйти без записи".into()),
+                ],
+                None,
+            ),
+            Page::Exit | Page::Paid => {
+                let (title, lead, leave) = if pause.page == Page::Paid {
+                    (
+                        "Сохранить и выйти?",
+                        "Котик проснётся. Покупки останутся",
+                        "Сохранить и выйти",
+                    )
+                } else if self.world.hero.is_dead() {
+                    (
+                        "Выйти в меню?",
+                        "Котик отдыхает. Игра не сохранится",
+                        "Выйти без сохранения",
+                    )
+                } else {
+                    (
+                        "Выйти из главы?",
+                        "Путевой журнал запомнит твой путь",
+                        "Выйти в меню",
+                    )
+                };
+                self.stack(
+                    title,
+                    lead,
+                    vec![
+                        (Button::Turn(Page::Menu), "Назад".into()),
+                        (Button::ConfirmExit, leave.into()),
+                    ],
+                    None,
+                )
+            }
             Page::Settings => self.lay_settings(),
             Page::Help(sheet) => self.lay_help(sheet),
             Page::Keys => self.lay_keys(pause),
@@ -678,6 +810,9 @@ impl Scene {
             list.push((Button::Restart, "Начать главу заново".into()));
         } else if !self.is_visiting() && !self.is_story_over() {
             list.push((Button::Save, "Сохранить".into()));
+            if self.phone && !is_story && !self.is_shared() {
+                list.push((Button::SaveAs, "Сохранить как...".into()));
+            }
         }
         let start = self.map_start.as_ref().filter(|start| start.available);
         if start.is_some() {
@@ -702,6 +837,20 @@ impl Scene {
             "Мир ждёт тебя"
         };
         let mut sheet = self.stack("Пауза", lead, list, half);
+        // Как в PauseMenu: обе записи в одной строке, чтобы «В меню»
+        // не съезжало за нижний край. На телефоне сохраняем крупные кнопки.
+        if !self.phone && !is_story && !self.is_shared() {
+            if let Some(i) = sheet.buttons.iter().position(|b| b.0 == Button::Save) {
+                let Area(x, y, w, h) = sheet.buttons[i].1;
+                let gap = self.sizes().gap;
+                let half = (w - gap) / 2;
+                sheet.buttons[i].1 = Area(x, y, half, h);
+                let right = Area(x + half + gap, y, w - half - gap, h);
+                sheet
+                    .buttons
+                    .insert(i + 1, (Button::SaveAs, right, "Сохранить как...".into()));
+            }
+        }
         self.pin_promise(&mut sheet);
         sheet
     }
@@ -1104,7 +1253,10 @@ impl Scene {
         let waits = matches!(button, Button::Key(i) if waits == Some(i));
         let gift = button == Button::Turn(Page::Gift) && self.world.gifts.waits;
         let hot = button != Button::Nothing && self.is_hot() && area.holds(self.cursor());
-        if waits {
+        if button == Button::ConfirmExit {
+            let edge = if hot { crate::title::MINT } else { EDGE };
+            crate::title::panel(canvas, (x, y, wide, tall), edge, crate::title::CONFIRM);
+        } else if waits {
             crate::title::panel(canvas, (x, y, wide, tall), crate::title::GOLD, 0x5c4419);
         } else {
             crate::title::control(canvas, (x, y, wide, tall), hot);

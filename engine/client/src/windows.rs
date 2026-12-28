@@ -156,6 +156,7 @@ const WM_MOUSEWHEEL: u32 = 0x20a;
 const WM_CAPTURECHANGED: u32 = 0x215;
 const FOCUS_CHANGED: u32 = 0x8001;
 const CAPTURE_LOST: u32 = 0x8002;
+const CLOSE_REQUESTED: u32 = 0x8003;
 
 // Процедура окна может вызываться также при перемещении и растягивании окна.
 // Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
@@ -244,6 +245,11 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
     match msg {
         WM_PAINT => paint(window),
         WM_DESTROY => PostQuitMessage(0),
+        // В том числе Alt+F4 и системное меню. Окно закроет владелец
+        // игры, когда проверит запись вне оконной процедуры.
+        WM_CLOSE => {
+            PostMessageW(window, CLOSE_REQUESTED, 0, 0);
+        }
         WM_SETFOCUS | WM_KILLFOCUS => {
             PostMessageW(window, FOCUS_CHANGED, usize::from(msg == WM_SETFOCUS), 0);
         }
@@ -264,7 +270,7 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
     loop {
         match GetMessageW(&mut msg, null_mut(), 0, 0) {
             -1 => return Err(io::Error::last_os_error()),
-            0 => return Ok(()),
+            0 => return client.pause(),
             _ => {}
         }
         if msg.window != window {
@@ -272,6 +278,12 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
             continue;
         }
         match msg.id {
+            CLOSE_REQUESTED => {
+                if client.app.close_requested()? {
+                    DefWindowProcW(window, WM_CLOSE, 0, 0);
+                    return Ok(());
+                }
+            }
             FOCUS_CHANGED if msg.key == 0 => {
                 ReleaseCapture();
                 if std::mem::take(&mut hidden) {
@@ -340,7 +352,14 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     client.app.type_name(ch);
                 }
             }
-            WM_KEYDOWN if client.app.naming() && !matches!(msg.key, 0x1b | 0x25..=0x28) => {
+            // В окне имени карты Enter идёт через Client::key вместе с отпусканием.
+            // Нельзя подтвердить замену с геймпада, пока Enter ещё зажат.
+            WM_KEYDOWN if client.app.naming() && msg.key == 0x0d && msg.param & (1 << 30) != 0 => {}
+            WM_KEYDOWN
+                if client.app.naming()
+                    && !matches!(msg.key, 0x1b | 0x25..=0x28)
+                    && !(msg.key == 0x0d && client.app.has_name_box()) =>
+            {
                 // Символы даёт системная раскладка. WASD и цифры здесь не команды игры.
                 TranslateMessage(&msg);
             }
@@ -548,7 +567,9 @@ pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
             ShowWindow(window, 5);
         }
         let result = play(window, client);
-        client.pause()?;
+        if result.is_err() {
+            client.pause()?;
+        }
         result
     }
 }

@@ -138,7 +138,7 @@ def test(adb):
 
     def leave():
         """«В меню» в открытой паузе."""
-        menu = press(476, y=292)
+        menu = press(476, y=303)
         check(menu.get("menu") == 1, f"Из паузы не вернулись в главное меню. {menu}")
 
     def worlds():
@@ -158,7 +158,9 @@ def test(adb):
     check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в первую главу. {game}")
     pad("menu")
-    leave()
+    question = press(476, y=292)
+    check(question.get("chapter") == 1, "Вышли из главы без подтверждения")
+    check(press(320, y=236).get("menu") == 1, "Не вышли из главы после подтверждения")
     # «Главы»: вторая ещё закрыта.
     check(press(468, y=300).get("chapter") == 1, "Не открылась страница «Главы»")
     check(press(200, y=100).get("chapter") == 1, "Закрытая глава выбралась")
@@ -252,7 +254,7 @@ def test(adb):
     time.sleep(1)
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
-    check(press(164, y=292) == paused, "Запись из паузы изменила мир")
+    check(press(476, y=256) == paused, "Запись из паузы изменила мир")
     check("mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split(),
           "Кнопка «Сохранить» не записала мир Гор")
     saved = home()

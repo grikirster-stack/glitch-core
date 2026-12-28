@@ -34,6 +34,7 @@ mod kitten;
 mod knock;
 mod letters;
 mod light;
+mod links;
 mod minimap;
 mod name;
 mod ninja;
@@ -41,6 +42,7 @@ mod now;
 mod paint;
 mod party;
 mod peek;
+mod preview;
 mod probe;
 mod raid;
 mod rainbow;
@@ -83,6 +85,7 @@ use crew::Zones;
 use fauna::Fauna;
 use indoors::Indoors;
 use letters::Paper;
+use links::Bonds;
 use mur_glitch_core::{
     art::{pal, SIZE},
     body::{center, Space},
@@ -241,8 +244,9 @@ pub(crate) struct Scene {
     paper: Option<Paper>,
     pause: Option<Pause>,
     surprise: Surprise,
-    /// Какие зоны копилок сейчас видны.
+    /// Какие зоны копилок сейчас видны и чьи стрелки к сундукам.
     zones: Zones,
+    bonds: Bonds,
     /// Где в мире таблички над постройками и имена работников.
     tags: Vec<Rect>,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
@@ -450,6 +454,7 @@ impl Scene {
             pause: None,
             surprise: Surprise::default(),
             zones: Zones::default(),
+            bonds: Bonds::default(),
             tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
@@ -1220,6 +1225,7 @@ impl Scene {
         self.hear_clockwork(self.world.solved);
         self.hear_gifts();
         self.watch_pails();
+        self.watch_links();
         self.cheer();
         self.hear_core();
         self.hear_store();

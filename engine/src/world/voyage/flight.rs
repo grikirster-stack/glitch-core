@@ -2,7 +2,12 @@
 //! на середине пути прежний край ложится в запись и вокруг котика встаёт новый (`request_launch`,
 //! `_host_process`, `travel` и `_landed` из scripts/world/voyage.gd).
 
-use super::{is_sky, words::outfit, GameWorld, Rocket, Voyage, VoyageEvent, SKY, STEP, TALL};
+use super::{
+    is_sky,
+    siege::SHIELD,
+    words::{lap_words, outfit},
+    GameWorld, Rocket, Voyage, VoyageEvent, SKY, STEP, TALL,
+};
 use crate::{
     body::cell_of,
     catalog::{Known, Tile},
@@ -52,6 +57,9 @@ pub enum Hitch {
         all: usize,
         nick: String,
     },
+    /// Облёт планеты: в трюме нет груза и на борту нет никого.
+    Unladen,
+    Vacant,
 }
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
@@ -111,6 +119,8 @@ impl GameWorld {
         };
         if !self.has_sky(rocket.cell) {
             Some(Hitch::Covered)
+        } else if !self.is_loaded() && self.laps() {
+            Some(Hitch::Unladen)
         } else if !self.is_loaded() {
             Some(Hitch::Empty(to))
         } else if rocket.fuel >= 1.0 {
@@ -146,7 +156,9 @@ impl GameWorld {
     fn crew_hitch(&self) -> Option<Hitch> {
         let alive = (0..self.players()).filter(|&who| !self.cat(who).is_dead());
         let (on, off): (Vec<_>, Vec<_>) = alive.partition(|&who| self.is_aboard(who));
-        if off.is_empty() && !on.is_empty() {
+        if self.laps() {
+            return on.is_empty().then_some(Hitch::Vacant);
+        } else if off.is_empty() && !on.is_empty() {
             return None;
         }
         let nick = off.first().map_or("", |&who| self.nick_of(who));
@@ -174,16 +186,19 @@ impl GameWorld {
             return;
         };
         self.voyage.flight = Some(time);
-        self.each_cat(|world| world.hero.invuln = world.hero.invuln.max(FLIES));
+        self.keep_safe(FLIES);
         if time >= SWAP && !self.voyage.swapped {
             self.voyage.swapped = true;
-            if let Some(to) = self.destination() {
+            if let Some(to) = self.destination().filter(|_| !self.laps()) {
                 self.travel(to);
             }
         }
-        if time >= FLIGHT {
+        if time >= FLIGHT && self.laps() {
+            self.keep_safe(LANDS);
+            self.finish_lap();
+        } else if time >= FLIGHT {
             (self.voyage.flight, self.voyage.swapped) = (None, false);
-            self.each_cat(|world| world.hero.invuln = world.hero.invuln.max(LANDS));
+            self.keep_safe(LANDS);
             self.voyage.events.push(VoyageEvent::Landed);
             if outfit(self.land.biome).is_some() {
                 self.voyage.events.push(VoyageEvent::Dressed);
@@ -194,6 +209,39 @@ impl GameWorld {
             }
             self.hear(Sound::Place, -2.0, 0.6);
         }
+    }
+
+    /// Кто летит, того никто не ранит. Кто остался на земле, играет как играл.
+    fn keep_safe(&mut self, seconds: f64) {
+        self.each_cat(|world| {
+            if world.is_in_flight() || !world.laps() {
+                world.hero.invuln = world.hero.invuln.max(seconds);
+            }
+        });
+    }
+
+    /// Облёт закончен (`_lap_done`): котолёт снова на площадке, бак и трюм пусты, а каждому, кто был на борту, —
+    /// рыбки. Письмо Первой семёрки залетает в окно: до их краёв отсюда не добраться.
+    fn finish_lap(&mut self) {
+        let mut crew = Vec::new();
+        self.each_cat(|world| {
+            if world.is_in_flight() {
+                world.pay_lap();
+                crew.push(world.shown_nick());
+            }
+        });
+        (self.voyage.flight, self.voyage.swapped) = (None, false);
+        (self.voyage.siege.fuels, self.voyage.siege.paused) = (false, false);
+        if let Some(rocket) = &mut self.voyage.rocket {
+            (rocket.fuel, rocket.hp, rocket.hold) = (0.0, SHIELD, None);
+        }
+        self.count_cargo();
+        if !crew.is_empty() {
+            self.tell_all(&lap_words(&crew.join(", ")));
+        }
+        self.catch_letter();
+        self.voyage.events.push(VoyageEvent::Landed);
+        self.hear(Sound::Place, -2.0, 0.6);
     }
 
     /// Каждая секунда отсчёта пищит, и всё выше.
@@ -309,6 +357,7 @@ impl GameWorld {
     /// Взять из прежнего мира котиков и всё, что у игры одно на все края.
     fn take_over(&mut self, old: &mut Self) {
         self.seat_as(old);
+        self.warden = take(&mut old.warden);
         let hums = self.ear.of_guest();
         for who in 0..self.players() {
             self.pass_turn(who);
