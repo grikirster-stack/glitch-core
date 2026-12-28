@@ -1,8 +1,6 @@
 //! Подсказки кнопок под мышью (EditorPanel.tip_text и _draw_tip).
-use super::{
-    area, hud, inside, panel::Layout, text, toolbar::Command, Action, Area, Canvas, Device, Scene,
-};
-use crate::render::blend;
+use super::{inside, panel::Layout, text, toolbar::Command, Action, Area, Canvas, Device, Scene};
+use crate::title;
 
 impl Scene {
     fn editor_tip(&self) -> Option<(Area, &'static str)> {
@@ -49,11 +47,13 @@ impl Scene {
             return Some((layout.pipette, "Взять кисть с карты (Q)"));
         }
         if let Some([name, remove]) = layout.actions {
+            // Под этими кнопками стоит имя выбранного наброска.
+            // Оставляем его видимым и при подтверждении удаления.
             if hot(name) {
-                return Some((name, "Дать наброску другое имя"));
+                return Some((layout.plate, "Дать наброску другое имя"));
             }
             if hot(remove) {
-                return Some((remove, "Убрать набросок из альбома"));
+                return Some((layout.plate, "Убрать набросок из альбома"));
             }
         }
         let tips = [
@@ -85,10 +85,14 @@ impl Scene {
         } else {
             (y - height - 6).max(top)
         };
-        let _ = area::shade(canvas, [x, y, width, height], hud::PLATE, 246);
-        canvas.border(x, y, width, height, blend(hud::PLATE, hud::LINE, 77));
+        title::panel(
+            canvas,
+            (x, y, width, height),
+            title::BORDER,
+            title::BACKGROUND,
+        );
         for (i, line) in lines.iter().enumerate() {
-            canvas.label(x + 6, y + 5 + i as i32 * 10, 1, line, hud::LINE);
+            canvas.label(x + 6, y + 5 + i as i32 * 10, 1, line, title::TEXT);
         }
     }
 }
@@ -117,7 +121,9 @@ fn hover_explains_seed_density_only_for_the_mouse() {
     let (wide, tall) = scene.shape.size;
     let mut pixels = vec![0; (wide * tall) as usize];
     scene.draw_editor_tip(&mut Canvas::new(&mut pixels, (wide, tall)));
-    assert!(pixels.contains(&(0xff000000 | hud::LINE)));
+    for color in [title::TEXT, title::BORDER, title::BACKGROUND] {
+        assert!(pixels.contains(&(0xff000000 | color)));
+    }
     for device in [Device::Touch, Device::Gamepad] {
         scene.play_with(device);
         assert!(scene.editor_tip().is_none());

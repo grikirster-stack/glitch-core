@@ -465,12 +465,6 @@ impl Canvas<'_> {
         }
     }
 
-    pub(super) fn panel(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
-        self.rect(x + 5, y, w - 10, h, color);
-        self.rect(x + 2, y + 2, w - 4, h - 4, color);
-        self.rect(x, y + 5, w, h - 10, color);
-    }
-
     fn counter(&mut self, n: u16) {
         let digits = n.checked_ilog10().unwrap_or(0) as i32 + 1;
         let width = 42 + digits * 12;
