@@ -131,7 +131,7 @@ impl Controller {
         self.runs = false;
     }
 
-    fn holds(&self, button: Button) -> bool {
+    pub(crate) fn holds(&self, button: Button) -> bool {
         self.now.buttons & !self.muted & button.bit() != 0
     }
 

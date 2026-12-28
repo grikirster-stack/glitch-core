@@ -683,6 +683,12 @@ fn reset_by_touch_does_not_accept_a_replacement_between_taps() {
     tap(&mut app, 47, 40);
     app.pointer(0, 520, 186, true);
     app.pointer(0, 520, 186, true);
+    press(&mut app, Action::Take);
+    app.gamepad(Gamepad {
+        buttons: Button::Back.bit(),
+        ..Gamepad::default()
+    });
+    app.gamepad(Gamepad::default());
     app.pointer(1, 520, 186, true);
     app.pointer(0, 520, 186, false);
     app.pointer(1, 520, 186, true);
