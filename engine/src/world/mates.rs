@@ -532,6 +532,13 @@ impl GameWorld {
         self.tell_friends(words);
     }
 
+    /// Сказать одному котику. Его нет в мире — и слова пропадают: остальным их слышать незачем.
+    pub(super) fn tell_one(&mut self, uid: i64, words: &str) {
+        if let Some(who) = self.seat_of(uid) {
+            self.as_cat(who, |world| world.said.push(words.into()));
+        }
+    }
+
     /// Сказать всем, кроме котика, чей ход.
     pub(super) fn tell_friends(&mut self, words: &str) {
         let own = self.seated();

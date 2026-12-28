@@ -2,7 +2,7 @@
 //! сам, поэтому мир живёт так же, как у хозяина с друзьями, а котик из файла мира только сторожит его.
 use mur_glitch_core::{
     catalog::Item,
-    chat::Mode,
+    chat::{Line, Mode, Words},
     godot::Variant,
     hero::Keys,
     inventory::Stack,
@@ -10,7 +10,9 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{save, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, Turn},
+    world::{
+        save, Command, Crossing, GameWorld, Guest, Input, Outcome, Player, Purse, Sower, Turn,
+    },
 };
 
 const PLAYER: Player = Player {
@@ -81,7 +83,7 @@ fn play(world: &mut GameWorld, crossings: Vec<Crossing>, step: u32) {
             Crossing::Join(_) if world.is_served() && world.uid_of(0) == 0 => 1,
             Crossing::Join(_) => count + 1,
             Crossing::Part(_) => count - 1,
-            Crossing::Notice(_) => count,
+            Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => count,
         });
     let turn = Turn {
         unix: 1_800_000_000,
@@ -252,4 +254,79 @@ fn an_autosave_does_not_empty_the_paw_and_the_item_comes_back_just_once() {
         assert!(!world.is_served() && world.uid_of(0) == 0);
         world.open_to_guests(Mode::Text);
     }
+}
+
+/// Сказать своим текстом от котика на этом месте. В ответе — что услышали все.
+fn say(world: &mut GameWorld, who: usize, words: &str) -> Option<String> {
+    let turn = Turn {
+        unix: 1_800_000_000,
+        inputs: vec![Input::default(); world.players()],
+        crossings: Vec::new(),
+        deeds: vec![(who, Command::Say(Words::Text(Line::new(words))))],
+    };
+    let done = world.take_turn(&turn);
+    world.share_turn();
+    done.into_iter().find_map(|(_, _, outcome)| match outcome {
+        Outcome::Heard(heard) => heard,
+        _ => None,
+    })
+}
+
+/// Что сейчас сказано котику на этом месте.
+fn notes_of(world: &mut GameWorld, who: usize) -> Vec<String> {
+    world.pass_turn(who);
+    let notes = world.said.clone();
+    world.share_turn();
+    notes
+}
+
+#[test]
+fn the_moderator_purrs_one_cat_in_every_world_and_tells_only_him() {
+    let mut worlds = [served(), served()];
+    for world in &mut worlds {
+        play(world, join(11, "Мура"), 0);
+        play(world, join(12, "Пушок"), 1);
+        for step in 2..200 {
+            play(world, Vec::new(), step);
+        }
+    }
+    let [one, two] = &mut worlds;
+    let (mura, pushok) = (one.seat_of(11).unwrap(), one.seat_of(12).unwrap());
+    assert_eq!(
+        say(one, mura, "пойдём строить дом").as_deref(),
+        Some("пойдём строить дом")
+    );
+    let note = "Так говорить в игре нельзя. Десять минут твои слова будут мурчанием";
+    for world in [&mut *one, &mut *two] {
+        play(
+            world,
+            vec![Crossing::Purr(11, 600), Crossing::Tell(11, note.into())],
+            200,
+        );
+    }
+    assert!(notes_of(one, mura).iter().any(|said| said == note));
+    assert!(!notes_of(one, pushok).iter().any(|said| said == note));
+    for step in 201..500 {
+        for world in [&mut *one, &mut *two] {
+            play(world, Vec::new(), step);
+        }
+    }
+    // Слова замурлыканного одинаково мурчат у всех, а друга слышно словами.
+    let purred = say(one, mura, "а давай лучше копать");
+    assert_eq!(purred, say(two, mura, "а давай лучше копать"));
+    assert!(purred.is_some_and(|heard| heard != "а давай лучше копать"));
+    assert_eq!(say(one, pushok, "давай").as_deref(), Some("давай"));
+    // Владелец снял срок: слова снова слышны.
+    for (step, world) in [&mut *one, &mut *two].into_iter().enumerate() {
+        play(world, vec![Crossing::Purr(11, 0)], 900 + step as u32);
+    }
+    for step in 901..1300 {
+        for world in [&mut *one, &mut *two] {
+            play(world, Vec::new(), step);
+        }
+    }
+    assert_eq!(
+        say(one, mura, "ура снова слышно").as_deref(),
+        Some("ура снова слышно")
+    );
 }

@@ -193,6 +193,11 @@ impl Talker {
         Some((clean.text, key, note))
     }
 
+    /// До этой секунды мира свой текст слышен мурчанием. Срок раньше нынешнего снимает мурчание.
+    pub fn hush(&mut self, until: f64) {
+        self.purrs_until = until;
+    }
+
     /// Это замечание ему ещё не говорили только что.
     pub fn is_news(&mut self, now: f64, note: Note) -> bool {
         let is_old = |&(told, at): &(Note, f64)| told == note && now - at < TELL_EVERY;

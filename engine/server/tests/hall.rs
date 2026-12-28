@@ -328,3 +328,78 @@ fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
     drop(vault);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn a_moderator_verdict_reaches_every_world_through_the_turn() {
+    use mur_glitch_core::chat::{Line, Words};
+    use mur_server::moderation::{Mode as Watch, Moderation, NOTE_PURR_10};
+    let ether = Ether::new(Air::default());
+    let mut hall = hall(&ether, fresh(), NOON);
+    let mut mura = Cat::new(&ether, 2, 77, "Мура");
+    let mut pushok = Cat::new(&ether, 3, 78, "Пушок");
+    live(&ether, &mut hall, &mut [&mut mura, &mut pushok], 300, NOON);
+    let folder = std::env::temp_dir().join(format!("mur-hall-moderator-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut watch = Moderation::open(Watch::Act, &folder, "Мурград", NOON).unwrap();
+    // Мура говорит, сервер слышит то же, что все, и пишет окно.
+    let talk = |cat: &mut Cat, words: &str| {
+        cat.step(
+            Input::default(),
+            vec![Command::Say(Words::Text(Line::new(words)))],
+        );
+    };
+    talk(&mut mura, "пойдём строить");
+    let mut heard = Vec::new();
+    for step in 0..120 {
+        for news in hall.step(NOON + 5 + step / 60) {
+            if let News::Heard(uid, is_phrase, words) = news {
+                watch.heard(uid, is_phrase, &words, NOON + 5);
+                heard.push((uid, words));
+            }
+        }
+        mura.step(Input::default(), Vec::new());
+        pushok.step(Input::default(), Vec::new());
+        ether.tick();
+    }
+    assert_eq!(heard, [(77, "пойдём строить".to_string())]);
+    watch.step(&hall.present(), NOON + 6);
+    let window = std::fs::read_to_string(watch.folder().join("window.json")).unwrap();
+    assert!(window.contains("пойдём строить") && !window.contains("Мура"));
+    // Служба решила: замурлыкать Муру на десять минут. Решение уходит в ход, и миры у всех одинаковые.
+    let tag = watch.tag(77);
+    std::fs::write(
+        watch.folder().join("verdict.json"),
+        format!(r#"{{"id":1,"verdicts":[{{"who":"{tag}","category":"bullying","confidence":0.9,"why":"","step":"purr10"}}]}}"#),
+    )
+    .unwrap();
+    let deeds = watch.step(&hall.present(), NOON + 10);
+    assert_eq!(deeds.crossings.len(), 2);
+    deeds
+        .crossings
+        .into_iter()
+        .for_each(|crossing| hall.cross(crossing));
+    live(
+        &ether,
+        &mut hall,
+        &mut [&mut mura, &mut pushok],
+        120,
+        NOON + 10,
+    );
+    assert!(mura.said.iter().any(|said| said == NOTE_PURR_10));
+    assert!(!pushok.said.iter().any(|said| said == NOTE_PURR_10));
+    talk(&mut mura, "а давай лучше копать");
+    let mut purred = None;
+    for step in 0..120 {
+        for news in hall.step(NOON + 15 + step / 60) {
+            if let News::Heard(77, _, words) = news {
+                purred = Some(words);
+            }
+        }
+        mura.step(Input::default(), Vec::new());
+        pushok.step(Input::default(), Vec::new());
+        ether.tick();
+    }
+    let purred = purred.expect("сервер слышит Муру");
+    assert_ne!(purred, "а давай лучше копать");
+    let _ = std::fs::remove_dir_all(folder);
+}

@@ -4,12 +4,14 @@
 //!
 //! Призрак у каждого котика свой, а ставят в него все, кто играет: схему строят вместе.
 
+mod advice;
 mod berth;
 mod capture;
 mod hand;
 mod kit;
 mod setup;
 
+pub use advice::Advice;
 pub(super) use hand::Lead;
 
 use super::{power::tick, work::words::plural, Firework, GameWorld, Omen, STEP};
@@ -157,12 +159,19 @@ impl GameWorld {
     /// «Огонёк: сделай лапками: уголь, стекло» — первый блок, которого схеме не хватает, и где его взять. Рецепт
     /// закрыт — чем он откроется (`SchemeBook.lack_how`). `None` — всё есть или сказать нечего.
     pub fn scheme_tip(&self, scheme: &Scheme) -> Option<String> {
+        self.scheme_tip_beside(scheme, None)
+    }
+
+    /// То же, а `has` уже стоит во дворе — постройка, к которой схема встанет по совету тетради: второй такой не нужно.
+    pub fn scheme_tip_beside(&self, scheme: &Scheme, has: Option<Item>) -> Option<String> {
         if self.is_workshop() {
             return None;
         }
         let lack = self.scheme_lack(scheme);
         let mut items = scheme.parts.iter().map(|part| part.item);
-        let item = items.find(|&item| lack.iter().any(|&(other, _)| other == item))?;
+        let is_short =
+            |item: Item| Some(item) != has && lack.iter().any(|&(other, _)| other == item);
+        let item = items.find(|&item| is_short(item))?;
         let (catalog, known) = (&self.catalog, self.known());
         let recipe = catalog.recipe_of(item, &known);
         let is_shut = recipe.is_some_and(|recipe| !catalog.unlocked(recipe, &known));
@@ -187,7 +196,8 @@ impl GameWorld {
                 "В домике схему не поставить: выйди на улицу и открой тетрадь снова.".into(),
             ];
         }
-        let berth = self.berth(scheme);
+        let prefer = self.advice_for(scheme).and_then(|advice| advice.cell);
+        let berth = self.berth(scheme, prefer);
         let ghost = Ghost::new(&self.catalog, &berth.scheme, berth.corner);
         let title = &scheme.title;
         if self.is_workshop() {

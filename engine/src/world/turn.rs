@@ -20,6 +20,10 @@ pub enum Crossing {
     Part(i64),
     /// Сервер говорит всем: скажем, что сейчас перезапустится.
     Notice(String),
+    /// Модератор сервера: столько секунд свой текст этого котика слышен мурчанием. Ноль снимает срок.
+    Purr(i64, u32),
+    /// Сказать одному котику, остальные не услышат.
+    Tell(i64, String),
 }
 
 /// Всё, что случилось с игроками за один шаг мира.
@@ -50,7 +54,8 @@ impl GameWorld {
             match crossing {
                 Crossing::Join(guest) => drop(self.join(Guest::clone(guest))),
                 Crossing::Part(uid) => self.part(*uid),
-                Crossing::Notice(_) => {}
+                Crossing::Purr(uid, seconds) => self.talk.purr(*uid, f64::from(*seconds)),
+                Crossing::Notice(_) | Crossing::Tell(..) => {}
             }
         }
         // Выход последнего — ещё сетевой ход, но не шаг игры. Сторож не подбирает вещи и не будит тени.
@@ -59,8 +64,10 @@ impl GameWorld {
         }
         self.play_turn(&turn.inputs);
         for crossing in &turn.crossings {
-            if let Crossing::Notice(words) = crossing {
-                self.tell_all(words);
+            match crossing {
+                Crossing::Notice(words) => self.tell_all(words),
+                Crossing::Tell(uid, words) => self.tell_one(*uid, words),
+                _ => {}
             }
         }
         // Окно ждёт ответа, а новости шага он бы стёр. Поэтому дела идут за ним.
