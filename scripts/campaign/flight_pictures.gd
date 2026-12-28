@@ -286,7 +286,7 @@ static func _west(cv: CanvasItem, c: Vector2, age: float) -> void:
 	cv.draw_rect(Rect2(c+Vector2(38,2),Vector2(24,32)),INK,false,2)
 
 
-## Уступ над площадкой: прожектор светит, и тень улетает от света.
+## Уступ над площадкой: фонарь светит, и тень улетает от света.
 static func _east(cv: CanvasItem, c: Vector2, age: float) -> void:
 	cv.draw_line(c+Vector2(-124,40),c+Vector2(60,40),SOIL,3)
 	cv.draw_colored_polygon(PackedVector2Array([c+Vector2(40,-6),c+Vector2(124,-6),c+Vector2(124,46),c+Vector2(60,46)]),ROCK)

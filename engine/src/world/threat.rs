@@ -358,7 +358,7 @@ impl GameWorld {
         let scene = night::Scene {
             tonight,
             dark,
-            scripted: false,
+            scripted: self.is_story(),
             danger: self.danger(),
             heroes: &heroes,
             home: self.spawn,
@@ -373,7 +373,9 @@ impl GameWorld {
         let left = self.night.pending.len();
         self.ears().for_each(|ear| ear.quiet(left));
         self.phantoms = pack;
-        self.run_raid();
+        if !self.is_story() {
+            self.run_raid();
+        }
         // Кто только что вышел, уже за кем-то гонится.
         let heroes = self.quarries(&self.phantoms);
         let scene = night::Scene {
@@ -492,7 +494,7 @@ impl GameWorld {
         phantom
     }
 
-    /// От чего зависит трудность ночи. Главы придут со своими системами.
+    /// От чего зависит трудность ночи.
     fn tonight(&self) -> Tonight {
         let burning = (0..self.buildings.len()).filter(|&i| self.burns(i));
         let stores = self
@@ -509,7 +511,7 @@ impl GameWorld {
             lit_pharos: 0,
             accumulators: stores.count() as i32,
             fuel: self.has_fuel(),
-            ..Tonight::default()
+            mission: self.is_story(),
         }
     }
 
@@ -858,14 +860,15 @@ impl GameWorld {
         self.steam(cell, kind);
     }
 
-    /// Тень выходит прямо здесь, без пара. Больше предела их в мире не бывает.
-    pub(super) fn summon(&mut self, kind: Shadow, at: Vec2) {
+    /// Тень выходит прямо здесь, без пара. `None` — больше предела их в мире не бывает.
+    pub(super) fn summon(&mut self, kind: Shadow, at: Vec2) -> Option<&mut Phantom> {
         if self.phantoms.len() as i32 >= MAX_PHANTOMS {
-            return;
+            return None;
         }
         let phantom = self.rouse(kind, at, 0);
         self.omens.push(Omen::Arrived { kind, at });
         self.phantoms.push(phantom);
+        self.phantoms.last_mut()
     }
 
     /// Начать случай теней заново: сверка с игрой ведёт его с того же места.

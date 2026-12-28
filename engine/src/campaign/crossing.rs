@@ -63,6 +63,15 @@ impl Default for Tunnel {
     }
 }
 
+impl Tunnel {
+    /// Все ли фонари на поворотах этого хода.
+    pub(crate) fn fits(&self, device: Device) -> bool {
+        let last = lane(device).len() - 2;
+        let mut places = self.lamps.iter().chain([&self.at]);
+        places.all(|place| (1..=last).contains(place))
+    }
+}
+
 pub fn bridge(hands: &Hands) -> Bridge {
     match hands {
         Hands::Bridge(bridge) => *bridge,

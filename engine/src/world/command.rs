@@ -3,7 +3,9 @@
 //!
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
-use super::{Answer, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready};
+use super::{
+    Answer, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Stop, Unready,
+};
 use crate::{
     catalog::Item,
     chat::Words,
@@ -92,6 +94,14 @@ pub enum Command {
         cell: Cell,
         op: RequestOp,
     },
+    /// Кнопка прибора на станции главы. `version` и `stage` — каким котик его видел: пока команда шла,
+    /// прибор мог тронуть друг.
+    Operate {
+        stop: Stop,
+        button: usize,
+        version: u32,
+        stage: usize,
+    },
 }
 
 /// Чем дело кончилось. Слова подбирает клиент.
@@ -108,7 +118,7 @@ pub enum Outcome {
     /// Какой подарок уступил место новому.
     Gift(Result<Option<Perk>, NoCard>),
     Trade(Option<Result<String, String>>),
-    /// Загадал ли, взлетел ли, принял ли экран команду.
+    /// Загадал ли, взлетел ли, принял ли экран команду, сработал ли прибор на станции.
     Is(bool),
     /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
     Heard(Option<String>),
@@ -184,6 +194,12 @@ impl GameWorld {
             Command::Request { cell, op } => {
                 Outcome::Words(self.edit_request(cell, op).unwrap_or_default())
             }
+            Command::Operate {
+                stop,
+                button,
+                version,
+                stage,
+            } => Outcome::Is(self.press_dial(stop, button, version, stage)),
         }
     }
 

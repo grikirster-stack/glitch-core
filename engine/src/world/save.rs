@@ -134,6 +134,9 @@ impl GameWorld {
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);
         tree.set("tech", self.diary.save());
+        if let Some(mission) = self.mission.as_ref().filter(|mission| mission.is_running()) {
+            mission.save(&mut tree, self.clock.seconds, self.deaths);
+        }
         tree
     }
 

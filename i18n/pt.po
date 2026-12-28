@@ -5078,12 +5078,12 @@ msgid "Поставь защиту у котолёта"
 msgstr "Monte uma defesa perto do gatocóptero"
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь стену или прожектор и проверь защиту на одной тени."
-msgstr "Coloque um muro ou um holofote e teste a defesa com uma sombra."
+msgid "Поставь стену или фонарь и проверь защиту на одной тени."
+msgstr "Coloque um muro ou uma lanterna e teste a defesa com uma sombra."
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь у котолёта стальную стену или прожектор. Они лежат у тебя в рюкзаке."
-msgstr "Coloque um muro de aço ou um holofote perto do gatocóptero. Eles estão na sua mochila."
+msgid "Поставь у котолёта стальную стену или фонарь. Они лежат у тебя в рюкзаке."
+msgstr "Coloque um muro de aço ou uma lanterna perto do gatocóptero. Eles estão na sua mochila."
 
 #: scripts/campaign/flight_script.gd
 msgid "Построй мост через ямы"
@@ -5178,16 +5178,16 @@ msgid "С вышки видно далеко. Найди на карте мес�
 msgstr "Da torre dá para ver longe. Encontre no mapa o lugar de onde a luzinha pisca."
 
 #: scripts/campaign/flight_script.gd
-msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит прожектор."
-msgstr "Desta saliência dá para ver a plataforma inteira. As sombras têm medo de luz: um holofote vai espantá-las."
+msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит фонарь."
+msgstr "Desta saliência dá para ver a plataforma inteira. As sombras têm medo de luz: uma lanterna vai espantá-las."
 
 #: scripts/campaign/flight_script.gd
 msgid "Садись в котолёт и взлетай"
 msgstr "Entre no gatocóptero e decole"
 
 #: scripts/campaign/flight_script.gd
-msgid "Сверху тени отгонит прожектор."
-msgstr "Lá de cima, um holofote vai espantar as sombras."
+msgid "Сверху тени отгонит фонарь."
+msgstr "Lá de cima, uma lanterna vai espantar as sombras."
 
 #: scripts/campaign/flight_script.gd
 msgid "Сделай зеркало"

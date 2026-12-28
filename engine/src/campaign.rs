@@ -16,7 +16,7 @@ use alloc::string::String;
 /// Мир кампании: базы глав стоят на его рельефе.
 pub const SEED: i64 = 31337;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, State)]
 pub enum Chapter {
     Postcard,
     Radio,

@@ -4,7 +4,7 @@
 
 mod words;
 
-use super::{Building, Chest, GameWorld, Pace};
+use super::{Building, Chest, GameWorld};
 use crate::{
     body::center,
     catalog::{
@@ -212,13 +212,14 @@ impl GameWorld {
         Known {
             seen: self.bag.seen,
             cure: self.hero.shape.curse,
+            in_mission: self.is_story(),
             ..self.team
         }
     }
 
     /// Мастерская: вещей сколько угодно, и ничего не грозит.
     pub fn is_workshop(&self) -> bool {
-        self.clock.pace != Pace::Game
+        self.clock.pace.is_workshop()
     }
 
     /// Список рецептов для окна, которое только что открыли.
@@ -231,8 +232,12 @@ impl GameWorld {
         book
     }
 
-    /// Вещи стартового набора (`main.give_starter_kit`). Чертежи команды остаются прежними.
+    /// Вещи стартового набора (`main.give_starter_kit`), а в главе — её собственного. Чертежи команды
+    /// остаются прежними.
     pub(super) fn give_starter_items(&mut self) {
+        if self.is_story() {
+            return self.give_chapter_kit();
+        }
         for (item, count) in KIT {
             self.bag.add(&self.catalog, Stack::new(item, count as u32));
         }

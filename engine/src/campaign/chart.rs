@@ -55,6 +55,15 @@ pub struct Walk {
     pub flags: u8,
 }
 
+impl Walk {
+    /// Стоит ли всё это на карте такого прибора: игрок не в стене, а ящиков столько же.
+    pub(crate) fn fits(&self, device: Device) -> bool {
+        let is_free = |&cell: &Cell| ground(device, cell) != Ground::Wall;
+        let count = initial(device).boxes.len();
+        is_free(&self.at) && self.boxes.len() == count && self.boxes.iter().all(is_free)
+    }
+}
+
 /// Что в клетке карты.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Ground {

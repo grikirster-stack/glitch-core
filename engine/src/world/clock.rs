@@ -15,6 +15,8 @@ pub enum Pace {
     /// День, сумерки и ночь — каждый своей длины.
     #[default]
     Game,
+    /// Глава кампании: сутки идут ровно, а солнце, когда нужно, держит она сама.
+    Story,
     /// Мастерская: сутки идут ровно.
     Workshop,
     /// Кнопка мастерской остановила часы на выбранном времени суток.
@@ -44,9 +46,14 @@ impl Pace {
         }
     }
 
+    /// Время мастерской, идёт оно или стоит.
+    pub fn is_workshop(self) -> bool {
+        matches!(self, Self::Workshop | Self::Stopped(_))
+    }
+
     pub fn clock_mode(self) -> i64 {
         match self {
-            Self::Game | Self::Workshop => 0,
+            Self::Game | Self::Story | Self::Workshop => 0,
             Self::Stopped(FixedTime::Morning) => 1,
             Self::Stopped(FixedTime::Day) => 2,
             Self::Stopped(FixedTime::Night) => 3,
@@ -86,7 +93,10 @@ impl Clock {
     /// Сменить свет в мастерской без рассвета, наград и пересчёта дня.
     /// При запуске часы идут с той же отметки (`Game.set_clock`).
     pub fn set_clock(&mut self, mode: i64) {
-        self.pace = Pace::from_file(self.pace != Pace::Game, mode);
+        self.pace = match self.pace {
+            Pace::Story => Pace::Story,
+            pace => Pace::from_file(pace.is_workshop(), mode),
+        };
         if let Pace::Stopped(when) = self.pace {
             self.time = match when {
                 FixedTime::Morning => 0.10,
@@ -98,7 +108,7 @@ impl Clock {
 
     /// Кнопка времени. В обычной игре она ничего не делает.
     pub fn cycle_clock(&mut self) -> bool {
-        if self.pace == Pace::Game {
+        if !self.pace.is_workshop() {
             return false;
         }
         self.set_clock((self.pace.clock_mode() + 1) % 4);
@@ -116,12 +126,18 @@ impl Clock {
 
     /// Сколько секунд осталось до ночи (`Game.seconds_to_night`).
     pub fn until_night(&self) -> f64 {
-        PLAY_LIGHT - elapsed(self.time)
+        match self.pace {
+            Pace::Game => PLAY_LIGHT - elapsed(self.time),
+            _ => (NIGHT_START - self.time) * DAY_LENGTH,
+        }
     }
 
     /// Сколько секунд осталось до рассвета (`Game.seconds_to_dawn`).
     pub fn until_dawn(&self) -> f64 {
-        PLAY_CYCLE - elapsed(self.time)
+        match self.pace {
+            Pace::Game => PLAY_CYCLE - elapsed(self.time),
+            _ => turn(NIGHT_END - self.time) * DAY_LENGTH,
+        }
     }
 
     /// Днём светят коллекторы и горят без угля огоньки.
@@ -151,7 +167,7 @@ impl Clock {
         self.seconds += STEP;
         let shift = match self.pace {
             Pace::Game => turn(phase(elapsed(self.time) + STEP) - self.time),
-            Pace::Workshop => STEP / DAY_LENGTH,
+            Pace::Story | Pace::Workshop => STEP / DAY_LENGTH,
             Pace::Stopped(_) => return false,
         };
         let before = self.time;
