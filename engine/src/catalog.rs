@@ -630,6 +630,11 @@ impl Item {
             .map_or(0, |i| i + 1)
     }
 
+    /// Чинят ли ею постройки.
+    pub fn mends(self) -> bool {
+        matches!(self, Self::STONE | Self::SCRAP)
+    }
+
     /// Какую постройку им ставят.
     pub fn machine(self) -> Option<Machine> {
         match tables::ITEMS.get(usize::from(self.0))?.place {

@@ -12,9 +12,30 @@ use crate::{
     body::{cell_of, TILE},
     godot::Variant,
     math::{exp, pow, Vec2},
-    terrain::{HEIGHT, WIDTH},
+    terrain::{Biome, HEIGHT, WIDTH},
     world::{Clock, GameWorld, Pace},
 };
+
+/// Номер карты из поля мастерской (`CreativeSlots.seed_from`).
+/// Пустая строка просит у клиента случайный номер от 1 до 99999.
+pub fn workshop_seed(text: &str) -> Option<i64> {
+    let line = text.trim_matches(|c| c <= ' ');
+    if line.is_empty() {
+        return None;
+    }
+    Some(
+        line.parse::<i64>()
+            .ok()
+            .filter(|n| *n >= 0)
+            .unwrap_or_else(|| i64::from(crate::hash::text(line))),
+    )
+}
+
+/// В мастерской все края доступны с самого начала.
+pub fn next_workshop_biome(biome: Biome) -> Biome {
+    let index = Biome::ALL.iter().position(|&b| b == biome).unwrap();
+    Biome::ALL[(index + 1) % Biome::ALL.len()]
+}
 
 const ZOOM_START: f64 = 1.6;
 const ZOOM_MIN: f64 = 0.55;

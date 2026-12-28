@@ -23,6 +23,8 @@ use alloc::{string::String, vec::Vec};
 pub enum Command {
     /// Взять в лапу вещь из ячейки быстрого ряда.
     Select(usize),
+    /// Взять в лапу такую вещь, где бы в рюкзаке она ни лежала.
+    Grab(Item),
     /// Открыть рюкзак, а с клеткой — и сундук в ней.
     OpenBag(Option<Cell>),
     CloseBag,
@@ -137,6 +139,10 @@ impl GameWorld {
                 if slot < self.bag.hotbar() {
                     self.bag.selected = slot;
                 }
+                Outcome::Done
+            }
+            Command::Grab(item) => {
+                self.bag.grab(item);
                 Outcome::Done
             }
             Command::OpenBag(chest) => {

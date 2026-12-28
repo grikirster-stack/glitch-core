@@ -2,16 +2,14 @@ use super::{Area, Button, Display, Scene};
 use crate::{
     render::Canvas,
     scene::{
-        bag::draw::{CELL, DIM, HELD, PAPER, TEXT},
+        bag::draw::{DIM, HELD, TEXT},
         paint::bytes,
     },
-    text,
+    text, title,
 };
 use mur_glitch_core::art::pal::BEAM;
 
 const GLASS: u32 = 0x080910;
-const FRAME: u32 = 0x73b89e;
-const ACTIVE: u32 = 0x275f51;
 const SLEEP: u32 = 0x232836;
 
 fn ink(color: u8) -> u32 {
@@ -56,9 +54,8 @@ impl Scene {
         };
         let panel = self.display.as_ref().unwrap();
         let Area(x, y, w, h) = layout.frame;
-        c.rect(x, y, w, h, PAPER);
-        c.border(x, y, w, h, FRAME);
-        c.label(x + 12, y + 13, 2, "Экран — пиши и рисуй", TEXT);
+        title::panel(c, (x, y, w, h), title::BORDER, title::BACKGROUND);
+        c.label(x + 12, y + 13, 2, "Экран — пиши и рисуй", title::MINT);
         let count = format!("{} / {}", layout.place + 1, layout.group.len());
         c.label(x + w - 67 - text::width(&count, 2), y + 13, 2, &count, HELD);
         let Area(u, v, wide, tall) = layout.view;
@@ -113,24 +110,17 @@ impl Scene {
                 Color(i) => panel.pen == i,
                 _ => false,
             };
-            c.rect(
-                u + 1,
-                v + 1,
-                width - 2,
-                height - 2,
-                if chosen { ACTIVE } else { CELL },
-            );
-            let rim = if hot(area) {
-                HELD
-            } else if chosen {
-                TEXT
+            let rect = (u + 1, v + 1, width - 2, height - 2);
+            let focused = hot(area);
+            if chosen {
+                title::panel(c, rect, title::MINT, title::shade(true, true));
+            } else if !focused && matches!(button, Letter(_)) {
+                c.rect(u + 1, v + 1, width - 2, height - 2, title::INK);
             } else {
-                FRAME
-            };
-            if hot(area) || !matches!(button, Letter(_)) {
-                c.border(u + 1, v + 1, width - 2, height - 2, rim);
+                title::control(c, rect, focused);
             }
-            if hot(area) || chosen {
+            if focused || chosen {
+                let rim = if focused { title::MINT } else { TEXT };
                 c.border(u + 2, v + 2, width - 4, height - 4, rim);
             }
             let title = match button {
@@ -160,7 +150,7 @@ impl Scene {
                             3,
                             &dots,
                             8,
-                            if hot(area) { HELD } else { TEXT },
+                            if focused { title::MINT } else { TEXT },
                         );
                     }
                     continue;

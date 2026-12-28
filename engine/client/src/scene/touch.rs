@@ -12,12 +12,12 @@ use crate::{
 };
 use mur_glitch_core::{
     art::SIZE,
-    body::cell_of,
+    body::{cell_of, center},
     catalog::{Form, Place},
     hero::Keys,
     math::Vec2,
     paws::{Hands, REACH},
-    world::{Aim, Goal, Tap},
+    world::{Aim, Deed, Goal, Target},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -39,7 +39,7 @@ enum Hold {
     Stick,
     Key(Key),
     World,
-    /// Терминал или Радужное ядро: пока палец на нём, клавиша E зажата.
+    /// Терминал, Радужное ядро или помятая постройка: пока палец на них, клавиша E зажата.
     Thing,
     /// Один из двух пальцев щипка.
     Pinch,
@@ -161,7 +161,7 @@ impl Scene {
             _ => (),
         }
         if self.press_plate(at) || self.pick_slot(at) || self.covers(at) {
-            // Терминал читают и с его плашки: палец на ней держит E.
+            // Терминал читают, а постройку чинят и с плашки: палец на ней держит E.
             return if self.is_holding() {
                 Hold::Thing
             } else {
@@ -287,14 +287,19 @@ impl Scene {
         }
     }
 
-    /// Палец на плашке: забрать то, о чём она говорит, а нечего — нажать E.
+    /// Палец на плашке: починить или забрать то, о чём она говорит, а нечего — нажать E.
     fn press_plate(&mut self, at: (i32, i32)) -> bool {
         if !self.on_plate(at) {
             return false;
         }
-        self.taking = self.takeable();
-        if self.taking.is_none() {
-            self.tapped = (self.aimed(), TAP);
+        let target = self.target();
+        if let Some(Target { cell, .. }) = target.filter(|target| target.deed == Deed::Repair) {
+            self.mend(cell, center((cell.x, cell.y)));
+        } else if !self.has_mended() {
+            self.taking = self.takeable();
+            if self.taking.is_none() {
+                self.press_use(self.aimed());
+            }
         }
         true
     }
@@ -338,33 +343,29 @@ impl Scene {
 
     /// Тап по вещи, у которой есть дело для E, или по букве над ней.
     fn use_thing(&mut self, at: (i32, i32)) -> Option<Hold> {
-        let point = self.under(at);
         let builds = self.tool == Tool::Build;
-        let hand = self.world.bag.selected_stack();
-        let building =
-            builds && !hand.is_empty() && self.world.catalog.item(hand.item).place != Place::None;
-        let point = match self.world.tap(point, builds) {
-            Some(Tap::Use) => point,
-            Some(far @ (Tap::Far | Tap::FarDoor)) => {
-                self.fingers.rest = Some(point);
-                self.say(if far == Tap::Far {
-                    "Подойди ближе"
-                } else {
-                    words::FAR_DOOR
-                });
-                return Some(Hold::Nothing);
-            }
-            // С блоком в лапе клетка над целью нужна стройке. С едой буква всё ещё работает.
-            None if self.on_key(at) && !building => self.aimed(),
-            None => return None,
-        };
-        self.fingers.rest = Some(point);
-        self.tapped = (point, TAP);
+        let used = self.use_at(self.under(at), builds);
+        self.fingers.rest = Some(used.or_else(|| self.use_key(at))?);
         Some(if self.is_holding() {
             Hold::Thing
         } else {
             Hold::Nothing
         })
+    }
+
+    /// Тап по букве. С блоком в лапе клетка над целью нужна стройке, а с едой буква всё ещё работает.
+    /// Камень и ставят, и чинят им: над помятой постройкой он чинит.
+    fn use_key(&mut self, at: (i32, i32)) -> Option<Vec2> {
+        let Target { cell, deed } = self.target().filter(|_| self.on_key(at))?;
+        let hand = self.world.bag.selected_stack();
+        let builds = self.tool == Tool::Build && !hand.is_empty();
+        let builds = builds && self.world.catalog.item(hand.item).place != Place::None;
+        let building = self.world.building_at(cell);
+        let broken = building.is_some_and(|i| self.world.buildings[i].broken);
+        if deed == Deed::Repair && (broken || !builds) {
+            return Some(self.mend(cell, self.under(at)));
+        }
+        (!builds).then(|| self.press_use(self.aimed()))
     }
 
     /// Точка мира, на которую показывают. У пальца она остаётся там, где он трогал мир, а у

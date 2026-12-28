@@ -12,7 +12,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{Biome, Lands},
     world::{
-        Command, Firework, GameWorld, Guest, Input, Omen, Outcome, Player, Purse, Sower, Work, STEP,
+        Command, Firework, GameWorld, Guest, Input, Omen, Outcome, Player, Purse, Sower, Tap, Work,
+        STEP,
     },
     worldgen::Cell,
 };
@@ -310,6 +311,31 @@ fn the_ghost_fades_after_a_firework_and_can_be_dropped() {
     assert_eq!(words, ["Призрак убран."]);
     assert!(world.ghost_of(0).is_none());
     assert_eq!(world.fulfil(Command::DropGhost), Outcome::Told(Vec::new()));
+}
+
+/// Облачко с камнем и молотком заходит на клетку над помятой постройкой. Ждёт там блока призрак — щелчок
+/// его, а чинят по самой постройке.
+#[test]
+fn a_ghost_cell_under_the_mend_cloud_still_waits_for_its_block() {
+    let mut world = yard();
+    begin(&mut world, "Мигалка");
+    let above = cells(&world)[0];
+    let ruin = Cell {
+        y: above.y + 1,
+        ..above
+    };
+    world.set_tile(ruin.x, ruin.y, Tile::AIR.0);
+    world.build(Machine::Burner, ruin).unwrap();
+    world.halt(world.building_at(ruin).unwrap());
+    world.hero.teleport(spot(above.x - HOME - 1));
+    let paw = world.bag.selected;
+    world.bag.slots[paw] = Stack::new(Item::STONE, 1);
+
+    let tap = |world: &GameWorld, cell: Cell| world.tap(center((cell.x, cell.y)), true);
+    let mend = Some(Tap::Mend(ruin));
+    assert_eq!((tap(&world, ruin), tap(&world, above)), (mend, None));
+    world.fulfil(Command::DropGhost);
+    assert_eq!(tap(&world, above), mend, "призрака нет — облачко чинит");
 }
 
 #[test]

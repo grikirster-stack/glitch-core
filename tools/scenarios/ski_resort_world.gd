@@ -23,7 +23,11 @@ func run() -> void:
 	World.biome = Biomes.SNOW
 	if World.tilemap:
 		World.tilemap.clear()
-	World.generate(_seed0)
+	# В одном снежном мире из ста курорту нет места: оба берега заняты озёрами и морем. Тогда — соседний мир.
+	for k in 5:
+		World.generate(_seed0 + 101 * k)
+		if not World.ski_resort.is_empty():
+			break
 	Game.reset_run()
 	Threat.reset()
 	Game.time_of_day = 0.3

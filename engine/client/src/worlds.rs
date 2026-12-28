@@ -14,7 +14,7 @@ pub(crate) use purse::purse;
 pub(crate) use purse::Wallet;
 pub(crate) use threads::grant_thread;
 pub(crate) use trial::MapFile;
-pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
+pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots, Reset};
 
 use crate::screen::Device;
 use mur_glitch_core::{
@@ -284,6 +284,13 @@ pub(crate) fn open_checked(
     let save = read(path, &file).map(|save| with_parks(save, parks));
     let world = save.and_then(|save| GameWorld::open(save, player));
     world.map_err(refusal)
+}
+
+/// Сведения под кнопкой слота без генерации карты и входа в мир.
+pub(crate) fn workshop_info(path: &Path) -> Option<(Biome, i64)> {
+    let save = read(path, &fs::read(path).ok()?).ok()?.summary();
+    let biome = Biome::ALL.into_iter().find(|b| b.id() == save.biome)?;
+    save.creative.then_some((biome, save.seed))
 }
 
 /// Разобрать файл мира, этой версии или из игры на Godot.

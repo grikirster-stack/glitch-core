@@ -46,6 +46,7 @@ mod show;
 mod ski;
 mod street;
 mod talk;
+mod tap;
 mod team;
 #[cfg(test)]
 mod tests;
@@ -63,7 +64,7 @@ use crate::{
     keys::Labels,
     pad::Pad,
     screen::{Device, Frame, STAGE},
-    text, Action, TAP,
+    text, Action,
 };
 pub(crate) use bag::Wish;
 use bag::{
@@ -105,7 +106,7 @@ use mur_glitch_core::{
     weather::Weather,
     world::{
         Command, Deed, FarmEvent, Favor, GameWorld, Input, Lift, Omen, Pace, Picked, Plight,
-        Rental, Reply, Secret, StatueReply, Tap, Target, NPCS, STEP, WELCOMED,
+        Rental, Reply, Secret, StatueReply, Target, NPCS, STEP, WELCOMED,
     },
     worldgen::Cell,
 };
@@ -149,7 +150,7 @@ pub(crate) struct Press {
     pub main: bool,
     /// Правая: ставить.
     pub second: bool,
-    /// Правая держит клавишу E у ядра.
+    /// Правая держит клавишу E: у ядра, терминала и помятой постройки.
     pub hold: bool,
     /// Левый и правый стик геймпада. Его курки — те же кнопки мыши.
     pub lean: Vec2,
@@ -192,8 +193,8 @@ pub(crate) struct Scene {
     taking: Option<Vec2>,
     /// Нажали импульс.
     pulse: bool,
-    /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
-    tapped: (Vec2, u8),
+    /// Вещь, на которую нажали пальцем или правой кнопкой.
+    tapped: tap::Tapped,
     /// Клавишу E держали на прошлом шаге.
     using: bool,
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
@@ -401,7 +402,7 @@ impl Scene {
             strikes: false,
             taking: None,
             pulse: false,
-            tapped: (Vec2::default(), 0),
+            tapped: tap::Tapped::default(),
             using: false,
             muted: false,
             window: Window::default(),
@@ -678,12 +679,6 @@ impl Scene {
         }
     }
 
-    /// Нажали на терминал или ядро: E у них держат, пока не отпустят палец или кнопку мыши.
-    pub fn is_holding(&self) -> bool {
-        let target = self.world.target(self.world.aim_cell(self.tapped.0));
-        self.tapped.1 > 0 && target.is_some_and(|target| words::is_held(target.deed))
-    }
-
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
         if self.editor.is_some() {
@@ -722,26 +717,17 @@ impl Scene {
             self.select(slot);
             return true;
         }
-        second && self.use_at(self.under(at))
+        second && self.press_at(self.under(at))
     }
 
     /// Левый курок геймпада на вещи с делом для E.
     pub fn use_aimed(&mut self) -> bool {
-        self.use_at(self.aimed())
+        self.press_at(self.aimed())
     }
 
-    fn use_at(&mut self, at: Vec2) -> bool {
-        // Клетка призрака ждёт своего блока, что бы под ней ни стояло.
-        if self.world.is_ghost_pressed(at) {
-            return false;
-        }
-        match self.world.tap(at, true) {
-            Some(Tap::Use) => self.tapped = (at, TAP),
-            Some(Tap::Far) => self.say("Подойди ближе"),
-            Some(Tap::FarDoor) => self.say(words::FAR_DOOR),
-            None => return false,
-        }
-        true
+    /// Правая кнопка или левый курок. Клетка призрака ждёт своего блока, что бы под ней ни стояло.
+    fn press_at(&mut self, at: Vec2) -> bool {
+        !self.world.is_ghost_pressed(at) && self.use_at(at, true).is_some()
     }
 
     pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {
@@ -892,7 +878,7 @@ impl Scene {
         self.say_with_ink(text, None);
     }
 
-    fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
+    pub(crate) fn say_with_ink(&mut self, text: &str, ink: Option<u32>) {
         let text = self.labels().line(text);
         self.notes
             .notify_with_ink(&text, self.letters(), FULL_ROWS, ink);
@@ -956,13 +942,9 @@ impl Scene {
                 place: press.second,
             }
         };
-        if press.hold || self.fingers.holds_thing() {
-            self.tapped.1 = self.tapped.1.max(1);
-        }
-        let tapped = self.tapped.1 > 0;
-        if tapped {
-            self.tapped.1 -= 1;
-            hands.at = self.tapped.0;
+        let tapped = self.step_tap(press.hold || self.fingers.holds_thing());
+        if let Some(at) = tapped {
+            hands.at = at;
         }
         let taking = self.taking.take();
         if let Some(at) = taking {
@@ -976,7 +958,7 @@ impl Scene {
             keys,
             hands,
             take: held(Action::Take) || taking.is_some(),
-            touch: tapped || self.using,
+            touch: tapped.is_some() || self.using,
             pulse: pulse || held(Action::Pulse),
             rocket: held(Action::Rocket) || touch && self.holds_rocket(),
             busy: false,

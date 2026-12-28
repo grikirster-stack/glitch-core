@@ -5,7 +5,10 @@ mod preview;
 pub(crate) mod workshop;
 
 use crate::render::{blend, Canvas};
-use crate::{text, worlds, HEIGHT, WIDTH};
+use crate::{
+    title::{GOLD, INK, MINT, TEXT},
+    worlds, HEIGHT, WIDTH,
+};
 use mur_glitch_core::{
     catalog::{Catalog, Rgba, Tile},
     globe::emblem,
@@ -17,10 +20,6 @@ use std::path::PathBuf;
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
 pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
-const INK: u32 = 0x221b36;
-const IVORY: u32 = 0xfff4d0;
-const GOLD: u32 = 0xffc767;
-const MINT: u32 = 0x76f1cf;
 
 /// Отметки на карте мира игрока: неразведанная клетка, постройка и сам герой.
 const FOG: u8 = 255;
@@ -198,7 +197,7 @@ impl Canvas<'_> {
                 let color = match ch {
                     b'#' => color,
                     b'+' => blend(color, INK, 96),
-                    b'*' => IVORY,
+                    b'*' => TEXT,
                     _ => continue,
                 };
                 self.rect(x + i * n, y + j * n, n, n, color);
