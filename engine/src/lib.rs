@@ -31,6 +31,7 @@ pub mod night;
 pub mod path;
 
 // Герой и его вещи.
+pub mod atelier;
 pub mod body;
 pub mod craft;
 pub mod dna;
