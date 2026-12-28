@@ -1760,7 +1760,15 @@ impl App {
         let typing = self.workshop_typing();
         let naming = self.has_name_box();
         let exiting = self.scene.as_ref().is_some_and(|s| s.confirming_exit());
+        let lens = self.scene.as_ref().and_then(|scene| scene.lens_layer());
+        let moving_in_lens = lens.is_some()
+            && (leaned.is_some() || pressed.iter().any(|button| button.way().is_some()));
         for button in pressed.into_iter().chain(leaned) {
+            // ↑ и A в одном кадре открывают разговор, но не меняют маршрут и не поют первую ноту.
+            if moving_in_lens && button == Button::A {
+                self.controller.mute(button);
+                continue;
+            }
             // Смена строки и подтверждение в одном кадре не должны убрать прежнюю карту.
             if workshop
                 && !typing
@@ -1783,7 +1791,8 @@ impl App {
             }
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
-            if self.marks.open() != marks
+            if self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
+                || self.marks.open() != marks
                 || self.history.is_some() != history
                 || self.workshop.is_some() != workshop
                 || self.workshop_typing() != typing
@@ -2019,6 +2028,19 @@ impl App {
         self.wheel(-f64::from(steps));
     }
 
+    /// R внутри линзы: ответить Семёрке или вернуться к карте. Вне телескопа не перехватываем клавишу.
+    pub fn answer_key(&mut self) -> bool {
+        let Some(scene) = self
+            .scene
+            .as_mut()
+            .filter(|scene| scene.lens_layer().is_some() && !scene.is_paused())
+        else {
+            return false;
+        };
+        scene.toggle_answers();
+        true
+    }
+
     /// Цифра на клавиатуре: ячейка быстрого ряда, считая с нуля.
     pub fn select(&mut self, slot: usize) {
         if let Some(scene) = &mut self.scene {
@@ -2115,6 +2137,14 @@ impl App {
         // Окно забирает все нажатия, миру они не достаются. Палец, который до него держал
         // кнопку, в окне ничего не нажмёт.
         if scene.has_window() {
+            if scene.lens_layer().is_some()
+                && self.home == Device::Touch
+                && touch.is_none()
+                && self.touches.values().any(|&touch| touch == Touch::Window)
+            {
+                self.touches.insert(id, Touch::Blocked);
+                return;
+            }
             if touch == Some(Touch::Window) {
                 scene.slide_window(at);
             } else if in_view && touch != Some(Touch::World) {

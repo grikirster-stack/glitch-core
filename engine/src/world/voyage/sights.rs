@@ -5,7 +5,10 @@ use super::{cargo, next, place, words::land, GameWorld, Hitch, TASKS};
 use crate::{
     catalog::Rgba,
     echo::{song::SCALE, tone},
-    telescope::{Choir, News, Shot, View},
+    telescope::{
+        answer::{Gate, Voices},
+        Choir, News, Shot, View,
+    },
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -100,6 +103,47 @@ impl GameWorld {
     /// Уже темно, и в небе звёзды.
     fn has_stars(&self) -> bool {
         self.clock.is_night() || self.clock.daylight() < DUSK
+    }
+
+    /// Только ночью, после сигнала, когда ядро закончило петь. Рассвет не закрывает начатый разговор.
+    pub fn answer_gate(&self) -> Gate {
+        if self.rainbow.sends <= 0
+            || !self.has_stars()
+            || !self.has_seven()
+            || self.rainbow.concert.is_some()
+        {
+            return Gate::Closed;
+        }
+        let lit = self.seven_answers();
+        if lit == 0 {
+            Gate::Closed
+        } else if lit & self.rainbow.heard == 0 {
+            Gate::SendAgain
+        } else {
+            Gate::Open
+        }
+    }
+
+    pub fn answer_voices(&self) -> Voices<'_> {
+        let letters = self.seven_answers();
+        Voices {
+            letters,
+            heard: if self.rainbow.sends > 0 {
+                letters & self.rainbow.heard
+            } else {
+                0
+            },
+            together: self.heard_eighth(),
+            one_planet: self.laps(),
+            song: &self.echo.song,
+        }
+    }
+
+    /// Имя края письма и позывной его автора, в порядке гаммы.
+    pub fn answer_author(&self, seat: usize) -> Option<(&'static str, &'static str)> {
+        let from = *SEATS.get(seat)?;
+        let author = crate::lore::letter_author(from as u8 - 1);
+        Some((land(from)[0], self.land.lore.crew[author].callsign))
     }
 
     /// Что покажет линза, если навести её на этот край. `time` — часы рисунка.
