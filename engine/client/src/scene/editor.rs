@@ -1,6 +1,6 @@
 //! Свободный обзор мастерской. Экран Godot вдвое больше кадра клиента.
 use super::{hud, words, Action, Device, Frame, Scene, Vec2, STEP};
-use crate::{pad::Key, render::Canvas, text, MIDDLE, SECOND};
+use crate::{pad::Key, render::Canvas, text, title, MIDDLE, SECOND};
 use mur_glitch_core::{
     body::TILE,
     editor::{stroke::History, Camera, Drag},
@@ -358,7 +358,7 @@ impl Scene {
                 hud::LINE,
             );
         } else {
-            button(
+            self.editor_key(
                 canvas,
                 self.editor_button(),
                 if self.device == Device::Gamepad {
@@ -366,6 +366,7 @@ impl Scene {
                 } else {
                     "C  Обзор"
                 },
+                false,
             );
         }
     }
@@ -415,7 +416,7 @@ impl Scene {
             .into_iter()
             .zip([walk, "-", "+", hour, "Меню"])
         {
-            button(canvas, area, label);
+            self.editor_key(canvas, area, label, false);
         }
         let area @ [x, y, w, h] = self.map_area();
         self.draw_editor_map(canvas, area);
@@ -427,7 +428,7 @@ impl Scene {
         };
         let (dx, width) = bounds(origin.x(), size.x(), terrain::WIDTH, w);
         let (dy, height) = bounds(origin.y(), size.y(), terrain::HEIGHT, h);
-        canvas.border(x + dx, y + dy, width, height, hud::LINE);
+        canvas.border(x + dx, y + dy, width, height, title::TEXT);
         self.draw_palette(canvas);
         self.draw_toolbar(canvas);
         self.draw_area_buttons(canvas);
@@ -436,27 +437,54 @@ impl Scene {
 }
 
 type Area = [i32; 4];
-const MINT: u32 = 0x7fe6d2;
+use title::MINT;
 
 fn inside([x, y, w, h]: Area, (u, v): (i32, i32)) -> bool {
     (x..x + w).contains(&u) && (y..y + h).contains(&v)
 }
 
-fn button(canvas: &mut Canvas, [x, y, w, h]: Area, label: &str) {
-    canvas.panel(x, y, w, h, hud::PLATE);
-    canvas.border(x, y, w, h, MINT);
-    let scale = if label == "+" || label == "-" {
-        (h / 15).clamp(2, 4)
-    } else if h >= 44 && text::width(label, 2) <= w - 6 {
-        2
+/// Та же разметка, что в меню, с отдельным масштабом для кнопок зума.
+impl Scene {
+    fn editor_key(
+        &self,
+        canvas: &mut Canvas,
+        area @ [x, y, w, h]: Area,
+        label: &str,
+        active: bool,
+    ) {
+        let hot = self.device == Device::Keys && inside(area, self.pointer);
+        title::toggle(canvas, (x, y, w, h), active, hot);
+        let scale = if label == "+" || label == "-" {
+            (h / 15).clamp(2, 4)
+        } else if h >= 44 && text::width(label, 2) <= w - 6 {
+            2
+        } else {
+            1
+        };
+        canvas.label(
+            x + (w - text::width(label, scale)) / 2,
+            y + (h - 7 * scale) / 2,
+            scale,
+            label,
+            title::TEXT,
+        );
+    }
+}
+
+/// Недоступные действия видны, но не реагируют на наведение.
+fn tool_control(
+    canvas: &mut Canvas,
+    [x, y, w, h]: Area,
+    active: bool,
+    hot: bool,
+    off: bool,
+) -> u32 {
+    let rect = (x, y, w, h);
+    if off {
+        title::panel(canvas, rect, title::BORDER, title::BACKGROUND);
+        crate::render::blend(title::BORDER, title::LIGHT, 150)
     } else {
-        1
-    };
-    canvas.label(
-        x + (w - text::width(label, scale)) / 2,
-        y + (h - 7 * scale) / 2,
-        scale,
-        label,
-        hud::LINE,
-    );
+        title::toggle(canvas, rect, active, hot);
+        title::TEXT
+    }
 }

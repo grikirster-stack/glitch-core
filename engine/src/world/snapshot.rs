@@ -19,8 +19,12 @@ impl GameWorld {
 
     /// Мир из снимка. `None` — байты испорчены или сборка другая.
     pub fn from_snapshot(mut bytes: &[u8]) -> Option<Self> {
-        let world = Self::read(&mut bytes)?;
-        bytes.is_empty().then_some(world)
+        let mut world = Self::read(&mut bytes)?;
+        if !bytes.is_empty() {
+            return None;
+        }
+        world.start_day_recap();
+        Some(world)
     }
 
     /// Заменить мир снимком, пока в нём играют. Что помнит экран — карточка «Сейчас», зовы, — остаётся:
@@ -30,6 +34,9 @@ impl GameWorld {
             return false;
         };
         self.share_turn();
+        if world.home == self.home && world.clock.day == self.clock.day {
+            swap(&mut world.recap, &mut self.recap);
+        }
         swap(&mut world.focus, &mut self.focus);
         swap(&mut world.calls, &mut self.calls);
         for mate in &mut world.mates {

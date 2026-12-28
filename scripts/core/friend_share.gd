@@ -254,7 +254,8 @@ static func decode(bytes: PackedByteArray, allow_map: bool = true) -> Dictionary
 	var raw_size: int = bytes.decode_u32(8)
 	if raw_size == 0 or raw_size > (RAW_LIMIT if allow_map else SCHEME_RAW_LIMIT):
 		return {}
-	var raw: PackedByteArray = bytes.slice(HEADER).decompress_dynamic(raw_size, FileAccess.COMPRESSION_GZIP)
+	# Не decompress_dynamic: байт после конца потока крутил бы его вечно, а копия пришла из чужих рук.
+	var raw: PackedByteArray = bytes.slice(HEADER).decompress(raw_size, FileAccess.COMPRESSION_GZIP)
 	if raw.size() != raw_size:
 		return {}
 	var v: Variant = JSON.parse_string(raw.get_string_from_utf8())

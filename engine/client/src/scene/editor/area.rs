@@ -1,10 +1,9 @@
 //! Рамка живёт в координатах карты. До отпускания кнопки или пальца
 //! меняется только её контур, поэтому щипок не требует отката мира.
 use super::{
-    button, hud, ink::Source, inside, screen, text, Area, Canvas, Device, Editor, Scene, Vec2,
-    MINT, TILE,
+    ink::Source, inside, screen, text, Area, Canvas, Device, Editor, Scene, Vec2, MINT, TILE,
 };
-use crate::render::blend;
+use crate::{render::blend, title};
 use mur_glitch_core::{
     editor::{palette::Tool, stroke::area::area_rect},
     math::round,
@@ -237,7 +236,7 @@ fn dimensions(
     let w = text::width(&line, 1) + 10;
     let x = x.clamp(0, (canvas.size.0 - w).max(0));
     let y = if below { y + h + 3 } else { y - LABEL_HEIGHT };
-    canvas.rect(x, y, w, 13, hud::PLATE);
+    title::panel(canvas, (x, y, w, 13), title::BORDER, title::BACKGROUND);
     canvas.label(x + 5, y + 3, 1, &line, ink);
 }
 
@@ -270,7 +269,7 @@ fn outline(canvas: &mut Canvas, [x, y, w, h]: Area, ink: u32, ready: bool) {
         return;
     }
     // На снегу и у фонарей золотой пунктир сам по себе сливается с картой.
-    canvas.border(x, y, w, h, hud::PLATE);
+    canvas.border(x, y, w, h, title::BACKGROUND);
     // Отсчёт от угла рамки, чтобы пунктир двигался вместе с ней.
     for u in ((left - x) / 8 * 8..left + width - x).step_by(8) {
         for v in [y, y + h - 1] {

@@ -21412,6 +21412,14 @@ msgid "Не готов"
 msgstr "Belum siap"
 
 #: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого."
+msgstr "Kalau tidak berhasil, panggil orang dewasa."
+
+#: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого. Вместе удалите и папку старой игры."
+msgstr "Kalau tidak berhasil, panggil orang dewasa. Hapus juga folder permainan lama bersama-sama."
+
+#: scripts/ui/main_menu.gd
 msgid "Не удалось создать игру: "
 msgstr "Gagal membuat permainan: "
 
@@ -21434,6 +21442,14 @@ msgstr "Jangan pernah pergi dari permainan bersama orang asing, dan jangan sembu
 #: scripts/ui/main_menu.gd
 msgid "Нитки: свободно %d из %d"
 msgstr "Benang: bebas %d dari %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая версия %s"
+msgstr "Versi baru %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая игра уже качается в браузере. Подожди, пока докачается."
+msgstr "Permainan baru sedang diunduh di browser. Tunggu sampai selesai."
 
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
@@ -21494,6 +21510,14 @@ msgstr "Satu nyawa: dunia harian dimulai dari awal dan tak disimpan."
 #: scripts/ui/main_menu.gd
 msgid "Одна жизнь: нет"
 msgstr "Satu nyawa: tidak"
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe."
+msgstr "Buka arsip yang sudah diunduh, klik “Ekstrak Semua”, lalu jalankan glitch-core.exe di folder baru."
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный файл и нажми «Обновить» или «Установить». Твои миры и котик останутся."
+msgstr "Buka berkas yang sudah diunduh, lalu ketuk “Update” atau “Instal”. Dunia dan kucingmu tetap ada."
 
 #: scripts/ui/main_menu.gd
 msgid "Открыть папку записей"
@@ -21626,6 +21650,10 @@ msgid "Размер надписей: %d %%"
 msgstr "Ukuran tulisan: %d%%"
 
 #: scripts/ui/main_menu.gd
+msgid "Распакуй скачанный архив и в новой папке запусти glitch-core.x86_64."
+msgstr "Ekstrak arsip yang sudah diunduh, lalu jalankan glitch-core.x86_64 di folder baru."
+
+#: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."
 msgstr "Jahitan dibuka: semua benang bebas lagi."
 
@@ -21698,6 +21726,10 @@ msgid "Сеть: "
 msgstr "Jaringan: "
 
 #: scripts/ui/main_menu.gd
+msgid "Скачать ещё раз"
+msgstr "Unduh lagi"
+
+#: scripts/ui/main_menu.gd
 msgid "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер."
 msgstr "Berapa penyewaan resor yang boleh dipasang di permainanmu. Satu penyewaan, satu pemilik — yang pertama mengambil, dialah yang dapat ikan. Di server, server yang memutuskan."
 
@@ -21748,6 +21780,10 @@ msgstr "Tak ada simpanan — bisa menerima file dunia dari teman"
 #: scripts/ui/main_menu.gd
 msgid "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
 msgstr "Tak ada simpanan. Di permainan: jeda — “Simpan”. Dunia dari teman — “Terima file”."
+
+#: scripts/ui/main_menu.gd
+msgid "Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно."
+msgstr "Tutup permainan lama dan jangan dibuka lagi. Dunia dan kucingmu tetap ada: disimpan terpisah."
 
 #: scripts/ui/main_menu.gd
 msgid "Схема «%s» вышита!"

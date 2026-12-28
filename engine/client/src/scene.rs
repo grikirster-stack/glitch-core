@@ -40,6 +40,7 @@ mod probe;
 mod raid;
 mod rainbow;
 mod react;
+mod recap;
 mod rest;
 mod rocket;
 mod show;
@@ -163,6 +164,7 @@ pub(crate) struct Scene {
     /// Друзья. Без них игра одиночная.
     party: Option<Party>,
     show: show::Audience,
+    recap: recap::Recap,
     look: Look,
     view: View,
     gait: Gait,
@@ -334,6 +336,7 @@ struct Before {
     /// Книга рецептов и птичий альбом.
     lands: (Lands, Lands),
     village: Village,
+    day: i64,
     seed: i64,
     flew: bool,
     was_bird: bool,
@@ -382,6 +385,7 @@ impl Scene {
             world,
             party: None,
             show: Default::default(),
+            recap: Default::default(),
             look,
             view,
             gait: Gait::default(),
@@ -1083,6 +1087,7 @@ impl Scene {
             hp: world.hero.hp,
             lands: (world.book, world.album),
             village: village(world),
+            day: world.clock.day,
             seed: world.land.seed,
             flew: world.hero.flying,
             was_bird: world.hero.is_bird(),
@@ -1098,6 +1103,7 @@ impl Scene {
             hp,
             lands: (book, album),
             village: quests,
+            day,
             seed,
             flew,
             was_bird,
@@ -1152,6 +1158,11 @@ impl Scene {
         self.hear_lift();
         self.hear_bucket();
         self.hear_flask();
+        if self.world.land.seed != seed {
+            self.recap.dismiss();
+        } else if self.world.clock.day > day && self.has_local_hero() {
+            self.begin_recap();
+        }
         self.hear_crew();
         self.hear_show();
         self.hear_clockwork(self.world.solved);
