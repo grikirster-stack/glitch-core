@@ -678,6 +678,8 @@ func _count(task: String) -> Vector2i:
 		"fuel": return Vector2i(roundi(Game.voyage.fuel*90.0) if Game.voyage.fuel >= 1.0 else floori(Game.voyage.fuel*90.0),90)
 		"land": return flag(World.biome == Biomes.SNOW and Game.voyage.flight < 0.0)
 		"home":
+			# Дошли — значит дошли: после загрузки котики снова стоят на дороге, и второй раз их не ведут.
+			if found.has("home"): return Vector2i(3,3)
 			var inside := 0
 			for p in runners:
 				if Vector2(p).distance_to(pos("home")) < 56.0: inside += 1

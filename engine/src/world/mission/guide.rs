@@ -205,6 +205,7 @@ impl GameWorld {
                 (if fuel >= 1.0 { TANK } else { seconds }, TANK)
             }
             [Land] => flag(self.land.biome == Biome::Snow && self.voyage.flight.is_none()),
+            [Home] if mission.has(Home) => (CREW, CREW),
             [Home] => (mission.party_at_home() as i32, CREW),
             [Defend] => flag(mission.has(Defend) || self.is_fortified()),
             _ => flag(mission.is_done(task)),
