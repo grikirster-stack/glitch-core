@@ -1,11 +1,12 @@
 //! Хозяйство на карточке «Сейчас» (scripts/world/farm_goal.gd): чего не хватает двору, что в нём построить
 //! дальше, что починить после налёта, как нанять первого работника и на что потратить рыбок. Об одном
 //! карточка говорит не дольше [`KEEP`] секунд: не заинтересовало — вернётся к складу и грузу, дело
-//! сдвинулось — счёт времени заново. Сюда же она зовёт ради [истории](story).
+//! сдвинулось — счёт времени заново. Сюда же она зовёт ради [истории](story) и [писем](letter).
 //!
 //! Схемы придут сюда со своей системой.
 
 mod build;
+mod letter;
 mod pond;
 mod story;
 
@@ -17,6 +18,7 @@ use crate::{
         Item,
     },
     fair::FOCUS_MIN,
+    lore::PARTS,
     math::Vec2,
     terrain::Biome,
     world::{
@@ -40,7 +42,7 @@ const DEEP: i32 = 6;
 const STATUE_TIMES: u8 = 3;
 /// И сколько — чинить помятое. Починил всё — счёт заново.
 const MEND_TIMES: u8 = 3;
-/// И к каждой части истории. Началась новая часть — зовут в тот же день.
+/// И к каждой части истории и кусочку письма. Началась новая часть — зовут в тот же день.
 const STORY_TIMES: u8 = 5;
 /// Встречать ниндзя у рабочего места зовут не больше стольких вечеров, а ночью — пока он не дальше
 /// стольких точек.
@@ -59,6 +61,8 @@ pub(super) enum Main {
 /// К чему зовут вне очереди.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Call {
+    /// К следующему кусочку письма этого края.
+    Letter,
     /// К следующему шагу истории.
     Story,
     /// Починить то, что помяли тени.
@@ -119,7 +123,9 @@ pub(super) struct Memory {
     call: Option<Call>,
     since: Option<f64>,
     done: i32,
-    /// В какой день звали в прошлый раз.
+    /// В какой день звали в прошлый раз. Зовы к письму — по числу найденных кусочков.
+    letter: Option<i64>,
+    letter_calls: [u8; PARTS as usize],
     story: Option<i64>,
     story_calls: [u8; story::Part::COUNT],
     tale: story::Tale,
@@ -301,9 +307,10 @@ impl Memory {
 
     // ------------------------------------------------------------------ ВНЕ ОЧЕРЕДИ
 
-    /// Позвать к шагу истории, чинить помятое, на учёбу или к прилавку, который не видит урожая, не дожидаясь,
-    /// пока дело встанет: у занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и не под
-    /// землёй. `bound` — котолёт готов и ждёт: дома дел больше нет. Но пока снизу стучат, зовём и тогда.
+    /// Позвать к письму, к шагу истории, чинить помятое, на учёбу или к прилавку, который не видит урожая, не
+    /// дожидаясь, пока дело встанет: у занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и
+    /// не под землёй. `bound` — котолёт готов и ждёт: дома дел больше нет. Но зовём и тогда, пока снизу стучат или
+    /// письмо не сложено: вернуться за ним — целый рейс.
     fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
         let knock = world.knock_card();
         if knock.is_some() {
@@ -316,7 +323,7 @@ impl Memory {
             // Даже у готового котолёта снимаем приглашение, если рыбки уже потрачены или в ярмарку вступили.
             let is_moot =
                 matches!(call, Call::Fair | Call::Statue) && self.call_step(world, call).is_none();
-            if is_shown && bound && !is_moot {
+            if is_shown && bound && !is_moot && call != Call::Letter {
                 return None;
             }
             let step = is_shown.then(|| self.call_step(world, call)).flatten();
@@ -329,8 +336,7 @@ impl Memory {
             }
             return step.map(|step| step.card);
         }
-        let call = if bound { None } else { self.pick_call(world) };
-        let Some(call) = call else {
+        let Some(call) = self.pick_call(world, bound) else {
             self.since = None;
             return None;
         };
@@ -343,6 +349,12 @@ impl Memory {
         }
         (self.call, self.since) = (Some(call), Some(now));
         match call {
+            Call::Letter => {
+                self.letter = Some(day);
+                if let Some(step) = world.letter_step() {
+                    self.letter_calls[step.card.have as usize] += 1;
+                }
+            }
             Call::Story => {
                 self.story = Some(day);
                 if let Some((part, _)) = world.story_step(&mut self.tale) {
@@ -366,8 +378,16 @@ impl Memory {
         Some(step.card)
     }
 
-    fn pick_call(&mut self, world: &GameWorld) -> Option<Call> {
+    fn pick_call(&mut self, world: &GameWorld, bound: bool) -> Option<Call> {
         let day = Some(world.clock.day);
+        let is_due = |calls, last| calls == 0 || last != day && calls < STORY_TIMES;
+        let found = world.letter_step().map(|step| step.card.have as usize);
+        // Ради письма и летели: оно первое.
+        if found.is_some_and(|found| is_due(self.letter_calls[found], self.letter)) {
+            return Some(Call::Letter);
+        } else if bound {
+            return None;
+        }
         let is_whole = world.ruins().is_empty();
         if is_whole {
             self.mend_calls = 0;
@@ -377,11 +397,7 @@ impl Memory {
             self.tale.tired = self.story_calls.map(|calls| calls >= STORY_TIMES);
         }
         let story = world.story_step(&mut self.tale).map(|(part, _)| part);
-        let is_story_due = story.is_some_and(|part| {
-            let calls = self.story_calls[part as usize];
-            calls == 0 || self.story != day && calls < STORY_TIMES
-        });
-        if is_story_due {
+        if story.is_some_and(|part| is_due(self.story_calls[part as usize], self.story)) {
             Some(Call::Story)
         } else if !is_whole && self.mend != day && self.mend_calls < MEND_TIMES {
             Some(Call::Mend)
@@ -403,6 +419,7 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
+            Call::Letter => world.letter_step(),
             Call::Story => world.story_step(&mut self.tale).map(|(_, step)| step),
             Call::Mend => world.mend_step(),
             Call::School => world.school_step(),
