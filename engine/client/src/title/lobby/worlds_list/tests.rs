@@ -363,3 +363,41 @@ fn the_postcard_page_translates_status_but_leaves_names_alone() {
         }
     }
 }
+
+#[test]
+fn a_ready_code_and_a_parsed_server_address_keep_the_main_fill_under_the_pointer() {
+    use crate::title::{primary, PLAY_HOVER};
+    let mut lobby = Lobby {
+        knows_rules: true,
+        ..Lobby::default()
+    };
+    lobby.press(Spot::OurWorlds);
+    lobby.press(Spot::ServerAddress);
+    let go = |lobby: &Lobby| {
+        lobby
+            .spots()
+            .into_iter()
+            .find(|(spot, ..)| *spot == Spot::Go)
+            .unwrap()
+            .1
+    };
+    let fill = |lobby: &Lobby, pointed: bool| {
+        let (x, y, w, h) = go(lobby);
+        let mut pixels = vec![0; 640 * 360];
+        let spot = pointed.then_some(Spot::Go);
+        lobby.draw(
+            &mut Canvas::new(&mut pixels, (640, 360)),
+            false,
+            spot,
+            false,
+        );
+        pixels[(y + h / 2) as usize * 640 + (x + 4 + w / 8) as usize] & 0xffffff
+    };
+    // Пустой адрес — обычная кнопка.
+    assert_ne!(fill(&lobby, false), primary(false, false));
+    for letter in "192.168.1.20".chars() {
+        lobby.type_char(letter);
+    }
+    assert_eq!(fill(&lobby, false), primary(false, false));
+    assert_eq!(fill(&lobby, true), PLAY_HOVER);
+}

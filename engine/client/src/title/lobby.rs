@@ -3,8 +3,8 @@ mod entry;
 mod worlds_list;
 
 use super::{
-    centered, page, panel, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT, RULES,
-    TEXT,
+    centered, page, panel, primary, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT,
+    RULES, TEXT,
 };
 use crate::{atlas, render::Canvas, text, Action};
 use entry::Entry;
@@ -617,9 +617,9 @@ impl Lobby {
                     let sign = sign.to_string();
                     centered(c, x + wide / 2, y + (tall - 21) / 2, 3, &sign, TEXT);
                 }
-                // Код верный, и дальше жмут сюда.
-                Spot::Go if !on && self.typed.as_ref().is_some_and(Entry::is_done) => {
-                    button(c, rect, label, true, 0x1d5a57);
+                // Код верный или адрес сервера разобран: дальше жмут сюда, и заливка не пропадает под пальцем.
+                Spot::Go if self.typed.as_ref().is_some_and(Entry::is_ready) => {
+                    button(c, rect, label, true, primary(on, held));
                 }
                 _ => button(c, rect, label, on, shade(on, held)),
             }

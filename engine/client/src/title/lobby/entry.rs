@@ -82,6 +82,14 @@ impl Entry {
         Some((Place::At(invite.address()), invite.key))
     }
 
+    /// Можно ли жать «Войти»: код сошёлся или адрес сервера разобран.
+    pub fn is_ready(&self) -> bool {
+        if self.server {
+            return super::worlds_list::server_address(&self.text).is_some();
+        }
+        self.is_done()
+    }
+
     /// Набран ли весь код и сошёлся ли он.
     pub fn is_done(&self) -> bool {
         !self.is_address && self.road().is_some()
