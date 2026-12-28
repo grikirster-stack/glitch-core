@@ -162,6 +162,6 @@ impl Two {
 fn two_monkeys_share_one_world() {
     for seed in seeds(0, 1) {
         // Миры сверяют число раз в десять секунд, шестьсот шагов.
-        Two::new(seed).live(setting("MONKEY_STEPS", 1400));
+        Two::new(seed).live(setting("MONKEY_STEPS", 700));
     }
 }

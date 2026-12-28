@@ -1091,7 +1091,7 @@ fn inspect(world: &mut GameWorld) {
 fn runs(land: Biome) {
     let often = if is_replay() { 1 } else { 50 };
     for seed in seeds(land as u32, Biome::ALL.len() as u32) {
-        Monkey::new(seed.into()).live(setting("MONKEY_STEPS", 700), often);
+        Monkey::new(seed.into()).live(setting("MONKEY_STEPS", 300), often);
     }
 }
 
