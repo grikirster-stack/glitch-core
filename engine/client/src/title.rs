@@ -283,6 +283,32 @@ fn the_hovered_tab_is_distinct_from_the_selected_one() {
     assert_ne!(pointing[5], chosen[5]);
 }
 
+#[test]
+fn the_atelier_and_workshop_share_idle_hover_and_pressed_colors() {
+    let dir = std::env::temp_dir().join(format!("mur-title-palette-{}", std::process::id()));
+    let colors = |item: Pick| {
+        let mut app = App::game(&dir).unwrap().at_menu();
+        let (_, (x, y, w, h)) = ITEMS.into_iter().find(|&(key, _)| key == item).unwrap();
+        let edge = (y as usize) * crate::WIDTH + (x as usize) + 6;
+        let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+        let mut sample = |app: &App| {
+            app.render(&mut pixels);
+            (pixels[edge], pixels[edge + 4 * crate::WIDTH])
+        };
+        let (x, y) = (x + w / 2, y + h / 2);
+        let idle = sample(&app);
+        app.hover(x, y);
+        let hot = sample(&app);
+        app.pointer(0, x, y, true);
+        let pressed = sample(&app);
+        assert_ne!(idle, hot);
+        assert_ne!(hot, pressed);
+        [idle, hot, pressed]
+    };
+    assert_eq!(colors(Workshop), colors(Sew));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Кнопка. Надпись тоже крупная, если влезает.
 pub(crate) fn wide_button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
     panel(c, rect, if chosen { MINT } else { BORDER }, fill);
@@ -743,7 +769,9 @@ impl App {
             };
             let selected = active(0);
             let pressed = selected && held.is_some();
-            let shade = |on: bool| shade(on, held.is_some());
+            let action = |c: &mut Canvas<'_>, rect, words: &str, on| {
+                button(c, rect, words, on, shade(on, held.is_some()));
+            };
             let (x, y, w, h) = rect;
             match pick {
                 Name => {
@@ -793,29 +821,23 @@ impl App {
                     centered(c, middle, y + h + 5, 1, &note, ink);
                 }
                 Daily => menu.daily.draw(c, rect, selected, pressed),
-                Free => button(c, rect, "Свободная игра", selected, shade(selected)),
+                Free => action(c, rect, "Свободная игра", selected),
                 Resume if self.own.is_empty() => {
                     panel(c, rect, BORDER, INK);
                     centered(c, x + w / 2, y + (h - 7) / 2, 1, "Продолжить", BORDER);
                 }
-                Resume => button(c, rect, "Продолжить", selected, shade(selected)),
-                Chapters => button(c, rect, "Главы", selected, shade(selected)),
-                Worlds => button(c, rect, "Выбрать мир", selected, shade(selected)),
-                Workshop => button(c, rect, "Мастерская", selected, shade(selected)),
-                Together => button(c, rect, "Играть вместе", selected, shade(selected)),
-                Quit => button(c, rect, "Выход", selected, shade(selected)),
-                Random => button(c, rect, "Случайно", selected, shade(selected)),
-                Reset => button(c, rect, "Сбросить", selected, shade(selected)),
-                Sew => button(
-                    c,
-                    rect,
-                    "Ателье",
-                    selected,
-                    if selected { PLAY_FILL } else { 0x15393f },
-                ),
+                Resume => action(c, rect, "Продолжить", selected),
+                Chapters => action(c, rect, "Главы", selected),
+                Worlds => action(c, rect, "Выбрать мир", selected),
+                Workshop => action(c, rect, "Мастерская", selected),
+                Together => action(c, rect, "Играть вместе", selected),
+                Quit => action(c, rect, "Выход", selected),
+                Random => action(c, rect, "Случайно", selected),
+                Reset => action(c, rect, "Сбросить", selected),
+                Sew => action(c, rect, "Ателье", selected),
                 Land | Part(_) => {
-                    button(c, (x, y, h, h), "←", active(-1), shade(active(-1)));
-                    button(c, (x + w - h, y, h, h), "→", active(1), shade(active(1)));
+                    action(c, (x, y, h, h), "←", active(-1));
+                    action(c, (x + w - h, y, h, h), "→", active(1));
                     let label = if let Part(i) = pick {
                         let (choices, pos) = (PARTS[i], part(look.0, i));
                         format!("{}  {}/{}", choices[pos], pos + 1, choices.len())
