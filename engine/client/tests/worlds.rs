@@ -407,7 +407,13 @@ fn world_from_a_friend_becomes_own() {
             .count(),
         4
     );
-    assert_eq!(expected.len(), 6, "четыре мира, кошелёк и его блокировка");
+    assert!(dir.join("worlds/history").is_dir());
+    assert!(dir.join("worlds/worlds.lock").is_file());
+    assert_eq!(
+        expected.len(),
+        8,
+        "четыре мира, история, кошелёк и две блокировки"
+    );
     press(&mut app, Action::Right);
     press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);

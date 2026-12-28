@@ -749,6 +749,16 @@ impl Scene {
         }
     }
 
+    /// У перелёта, сетевой игры и пробуждения после гибели нет местной копии рассвета.
+    pub(crate) fn history_day(&self) -> Option<i64> {
+        let world = self.world();
+        (world.clock.day > self.day.1
+            && world.land.seed == self.day.0
+            && !self.is_shared()
+            && !world.hero.is_dead())
+        .then_some(world.clock.day)
+    }
+
     /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
     /// делает игра.
     pub fn dawned(&mut self) -> bool {

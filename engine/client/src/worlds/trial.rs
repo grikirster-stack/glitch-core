@@ -1,5 +1,5 @@
-//! Проба карты существует до первой записи игры после «Играть». Убрать её можно
-//! только при явном возврате в мастерскую и только в том виде, в каком её создали.
+//! Последняя версия файла мира в этом окне. Убрать пробу можно только при явном
+//! возврате в мастерскую и только в том виде, в каком её создали.
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 #[cfg(windows)]
@@ -10,13 +10,14 @@ use std::{
     time::SystemTime,
 };
 
+#[derive(Debug)]
 pub(crate) struct MapFile {
     path: PathBuf,
     bytes: Vec<u8>,
     stamp: Option<Stamp>,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct Stamp {
     len: u64,
     modified: SystemTime,
@@ -59,13 +60,21 @@ fn stamp(path: &Path) -> Option<Stamp> {
 }
 
 impl MapFile {
-    /// Передаём именно те байты, которые успешно записали в новый файл.
+    /// Передаём именно те байты, которые прочитали или успешно записали.
     pub(crate) fn new(path: &Path, bytes: Vec<u8>) -> Self {
         Self {
             path: path.to_owned(),
             stamp: stamp(path).filter(|s| s.len == bytes.len() as u64),
             bytes,
         }
+    }
+
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
     }
 
     pub(crate) fn unchanged(&self, path: &Path) -> bool {
@@ -84,7 +93,14 @@ impl MapFile {
         let Some(name) = path.file_name() else {
             return false;
         };
-        own.join(name).as_os_str() == path.as_os_str()
+        if own.join(name).as_os_str() != path.as_os_str() {
+            return false;
+        }
+        let Ok(_guard) = super::lock(own) else {
+            return false;
+        };
+        // Другое окно могло уже войти в пробу, но ещё не записать мир.
+        matches!(super::history::reserved(path), Ok(false))
             && self.unchanged(path)
             && fs::remove_file(path).is_ok()
     }
@@ -112,6 +128,7 @@ mod tests {
         assert!(trial.unchanged(&path));
         assert!(trial.discard(&own, &path));
         assert!(!path.exists());
+        fs::remove_file(own.join("worlds.lock")).unwrap();
         fs::remove_dir(own).unwrap();
     }
 

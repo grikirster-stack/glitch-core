@@ -470,6 +470,77 @@ fn a_dead_cat_hears_kind_words_and_wakes_up_at_home() {
 }
 
 #[test]
+fn returning_to_the_editor_keeps_a_trial_another_window_has_opened() {
+    let dir = std::env::temp_dir().join(format!("mur-open-trial-{}", std::process::id()));
+    let mut trial = App::open(&dir).unwrap();
+    trial.toggle_atlas();
+    trial.choose_workshop(Action::WorkshopClock);
+    trial.choose_workshop(Action::Enter);
+    assert!(trial.editing());
+    trial.play_map().unwrap();
+    let path = trial.file.clone();
+    let mut other = App::open(&dir).unwrap().at_last_world();
+    let index = other.own.iter().position(|file| file == &path).unwrap();
+    assert!(other.reopen(index));
+    let history = other.worlds.join("history").join(path.file_name().unwrap());
+    assert!(history.join("e1.mgw").is_file());
+    trial.return_to_workshop().unwrap();
+    assert!(trial.editing() && path.exists());
+    other.advance(100);
+    other.pause().unwrap();
+    assert_eq!(other.file, path);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn two_windows_keep_the_fish_or_the_paid_cargo() {
+    for paid_first in [false, true] {
+        let dir =
+            std::env::temp_dir().join(format!("mur-cargo-{paid_first}-{}", std::process::id()));
+        let mut a = App::open(&dir).unwrap().with_saves(dir.join("godot"));
+        a.toggle_atlas();
+        a.enter(None);
+        a.scene.as_mut().unwrap().world.purse.fish = Some(12);
+        a.quick_save();
+        let original = a.file.clone();
+        let mut b = App::open(&dir)
+            .unwrap()
+            .with_saves(dir.join("godot"))
+            .at_last_world();
+        b.enter(None);
+        assert_eq!(a.file, b.file);
+        let buy = |app: &mut App| {
+            let world = &mut app.scene.as_mut().unwrap().world;
+            assert_eq!(world.purse.fish, Some(12));
+            world.purse.fish = Some(9);
+            world.bag.slots[0] = Stack::new(Item::COAL, 17);
+            app.keep_purse();
+        };
+        if paid_first {
+            buy(&mut b);
+        }
+        // Первое окно меняет только мир, кошелёк у него прежний.
+        a.scene.as_mut().unwrap().world.clock.day += 1;
+        a.pause().unwrap();
+        let newer = std::fs::read(&original).unwrap();
+        if paid_first {
+            b.pause().unwrap();
+            assert_ne!(b.file, original);
+            let player = worlds::player(&b.profile, Device::Keys);
+            let copy = worlds::open(&b.file, player).unwrap();
+            assert_eq!(copy.bag.slots[0], Stack::new(Item::COAL, 17));
+            assert_eq!(worlds::purse(&b.worlds, &b.profile).fish, Some(9));
+        } else {
+            buy(&mut b);
+            assert!(b.pause().is_err());
+            assert_eq!(worlds::purse(&b.worlds, &b.profile).fish, Some(12));
+        }
+        assert!(std::fs::read(&original).unwrap() == newer);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
 fn a_world_closed_while_the_cat_is_dead_opens_with_a_live_one() {
     let dir = std::env::temp_dir().join(format!("mur-death-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap();
