@@ -32,11 +32,8 @@ jobs:
         working-directory: engine
     steps:
       - uses: actions/checkout@v4
-      # С лёгкой оптимизацией тесты собираются чуть дольше, а идут втрое быстрее. Упал один набор —
-      # остальные всё равно пройдут.
+      # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки.
       - run: cargo test --workspace --no-fail-fast --locked --offline
-        env:
-          CARGO_PROFILE_DEV_OPT_LEVEL: 1
       - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline
       - run: |
           $app = Start-Process -FilePath '.\target\release\mur-episode.exe' -WindowStyle Hidden -ArgumentList '--smoke' -Wait -PassThru
