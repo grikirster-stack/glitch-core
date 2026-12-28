@@ -253,6 +253,11 @@ func take_team_share() -> bool:
 	return true
 
 
+## Лапка тянется к вещи в этой клетке.
+func _reach_for(cell: Vector2i) -> void:
+	reactions.reach(World.cell_to_world(cell) - global_position)
+
+
 ## Эффекты над настоящим героем и его сетевым изображением используют
 ## уже известные состояния. В домике под декорациями тоже может быть пруд.
 func _react(delta: float) -> void:
@@ -7140,6 +7145,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		Game.day_placed += 1
 		PlayDiary.act(self, "place", stack.id)
 		note_team_play()
+		_reach_for(cell)
 		_spend_hand()
 		_sfx_here("place", -10.0)
 	elif place.begins_with("machine:"):
@@ -7192,6 +7198,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			PlayDiary.act(self, "build", stack.id)
 			Game.day_placed += 1
 			note_team_play()
+			_reach_for(cell)
 			_spend_hand()
 			_sfx_here("place_machine", -8.0)
 			if kind == "Pylon":
@@ -7709,6 +7716,7 @@ func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 	PlayDiary.act(self, "place", stack.id)
 	Game.day_placed += 1
 	note_team_play()
+	_reach_for(cell)
 	_spend_hand()
 	_sfx_here("place", -12.0, 1.2)
 
@@ -8145,6 +8153,7 @@ func _local_interaction_input() -> void:
 				< it.item_pos(item).distance_to(global_position):
 			return
 		_e_took = true
+		_reach_for(World.world_to_cell(it.item_pos(item)))
 		# Здоровье героя клиента считает хост: лежанка — командой, иначе хост вернёт старое.
 		if net_role == NetRole.OWNER and String(item["kind"]) == "bed":
 			var who: int = house.owner_index()
@@ -8218,6 +8227,8 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_e_used = true
 		_statue(tgk["node"] as CatStatue)
+	if _e_took and tgk.has("cell"):
+		_reach_for(tgk["cell"])   # остальным вещам лапку протянет _do_interact
 
 
 ## Копилка хозяйства: рыбки — из своего кошелька (он в профиле игрока), копилку считает
@@ -9258,6 +9269,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 	var cell: Vector2i = tg.get("cell", Vector2i(-1, -1))
 	if fresh and kind != "":
 		note_team_play()
+		_reach_for(cell)
 	# Держать E копит отсчёт только у одной цели: отошёл к другой — заново.
 	if (kind != ET_TERMINAL and kind != ET_BEACON) or cell != _task_cell:
 		task_progress = 0.0
@@ -10116,12 +10128,19 @@ func _draw() -> void:
 	# на санках сидит, на доске стоит боком.
 	var ride: int = ride_gear() if lie <= 0.0 else 0
 	var lay: Dictionary = body_layout(ride)
+	# Лапки, которые что-то держат или копают, реакция не трогает.
+	if cat_fx != null and ride == 0 and mining_progress <= 0.0 and not feather_fall and _held_id() != IDs.I.NET \
+			and not holds_flashlight():
+		lay = cat_fx.pose(lay, facing)
 	var shifted: bool = false
 	var xf: Transform2D = ride_xform(ride) if lie <= 0.0 else Transform2D.IDENTITY
 	# Тень лежит на земле под котиком (GroundShadow): в прыжке она остаётся внизу, у края
 	# уступа обрезана, у спящего не поворачивается вместе с телом. На склоне и в санях рисунок
 	# наклонён и опущен — там тень, как и была, часть рисунка.
 	var own_shadow: bool = shadow_in_drawing(lie, xf)
+	# От радости и испуга котик подскакивает, а тень под ним остаётся на земле.
+	if cat_fx != null and ride == 0:
+		xf.origin.y -= cat_fx.hop(on_ground)
 	if not own_shadow:
 		GroundShadow.draw(self, foot_point(), on_ground, shadow_width(lie))
 	if lie > 0.0:

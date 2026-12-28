@@ -9,11 +9,12 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
     hero::{Hero, SPEED},
-    math::Vec2,
+    math::{ceil, Vec2},
     rng::Rng,
     state::State,
     terrain::{wave, Biome},
 };
+use alloc::{vec, vec::Vec};
 
 /// Низ лапок от середины корпуса.
 const FEET: f32 = 11.;
@@ -491,6 +492,104 @@ impl Layout {
     }
 }
 
+/// Что лапки делают вместо того, что велит поза: на это их зовёт реакция. Лицом вправо.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum Gesture {
+    #[default]
+    None,
+    /// Тянется к вещи, от плеча до ладошки. К той, что за спиной, — дальней лапкой, из-за тела.
+    Reach { from: Vec2, to: Vec2 },
+    /// Обе вверх, на столько точек выше обычного.
+    Cheer(f32),
+    /// Прижаты к щекам.
+    Gasp,
+}
+
+/// Лапка, которую подняла реакция: рукав с ладошкой одним силуэтом и подушечка.
+struct Limb {
+    parts: Vec<Rect>,
+    hand: Rect,
+    pad: Rect,
+}
+
+/// Поднятые лапки. Ближние рисуем поверх котика вместо его ближней, дальние — за телом вместо дальней.
+#[derive(Default)]
+struct Limbs {
+    near: Option<Vec<Limb>>,
+    far: Option<Vec<Limb>>,
+}
+
+impl Limb {
+    fn new(sleeve: &[Rect], hand: Rect, pad: Rect) -> Self {
+        let parts = sleeve.iter().copied().chain([hand]).collect();
+        Self { parts, hand, pad }
+    }
+
+    /// Прямая, без локтя: он выгнулся бы не в ту сторону. `to` — целая точка.
+    fn reach(from: Vec2, to: Vec2) -> Self {
+        let steps = ceil(from.distance_to(to) / 1.5).max(1);
+        let sleeve: Vec<Rect> = (0..=steps)
+            .map(|i| {
+                let share = f64::from(i) / f64::from(steps);
+                let Vec2 { x, y } = from.lerp(to, share).rounded();
+                Rect::new(x - 1., y - 1., 3., 3.)
+            })
+            .collect();
+        let hand = Rect::new(to.x - 2., to.y - 2., 4., 4.);
+        let tip = if to.x < from.x {
+            hand.x
+        } else {
+            hand.right() - 1.
+        };
+        Self::new(&sleeve, hand, Rect::new(tip, hand.y + 1., 1., 2.))
+    }
+}
+
+impl Layout {
+    fn limbs(&self, gesture: Gesture) -> Limbs {
+        let body = self.torso.y;
+        match gesture {
+            Gesture::None => Limbs::default(),
+            Gesture::Reach { from, to } => {
+                let limb = Some(vec![Limb::reach(from, to)]);
+                let (near, far) = if from.x < 0. {
+                    (None, limb)
+                } else {
+                    (limb, None)
+                };
+                Limbs { near, far }
+            }
+            Gesture::Cheer(up) => {
+                let top = body - 3. - up;
+                let limb = |shoulder, wrist| {
+                    let sleeve = [
+                        Rect::new(shoulder, body + 1., 8., 3.),
+                        Rect::new(wrist, top, 3., 6. + up),
+                    ];
+                    let hand = Rect::new(wrist, top - 3., 3., 4.);
+                    let pad = Rect::new(wrist + 1., top - 2., 1., 2.);
+                    Some(vec![Limb::new(&sleeve, hand, pad)])
+                };
+                Limbs {
+                    near: limb(4., 9.),
+                    far: limb(-11., -12.),
+                }
+            }
+            Gesture::Gasp => {
+                let limb = |shoulder, long, cheek| {
+                    let sleeve = Rect::new(shoulder, body + 1., long, 4.);
+                    let hand = Rect::new(cheek, body - 4., 3., 5.);
+                    Limb::new(&[sleeve], hand, Rect::new(cheek + 1., body, 2., 1.))
+                };
+                Limbs {
+                    near: Some(vec![limb(4., 4., 5.), limb(-7., 3., -6.)]),
+                    far: Some(Vec::new()),
+                }
+            }
+        }
+    }
+}
+
 /// Рамка котика в этой позе, от ушей до лапок.
 pub fn frame(pose: &Pose) -> Rect {
     let top = Layout::new(pose).head - 4.;
@@ -639,20 +738,23 @@ pub fn draw_stitched(
     outfit: &Outfit,
     stitch: Option<patch::Embroidery<'_>>,
 ) -> Highlights {
-    draw_clothed(canvas, look, pose, mood, outfit, stitch, None)
+    let sewn = (stitch, None);
+    draw_clothed(canvas, look, pose, mood, outfit, sewn, Gesture::None)
 }
 
+/// То же в фартуке с вышивкой или с лапками, которые подняла реакция.
 pub(crate) fn draw_clothed(
     canvas: &mut Canvas,
     look: Look,
     pose: &Pose,
     mood: &Mood,
     outfit: &Outfit,
-    stitch: Option<patch::Embroidery<'_>>,
-    apron: Option<patch::Stitch<'_>>,
+    (stitch, apron): (Option<patch::Embroidery<'_>>, Option<patch::Stitch<'_>>),
+    gesture: Gesture,
 ) -> Highlights {
     use Pattern::*;
     let layout = Layout::new(pose);
+    let limbs = layout.limbs(gesture);
     let hat = stitch.and_then(|s| {
         s.hat
             .filter(|p| p.iter().any(|&v| v != 0))
@@ -717,7 +819,19 @@ pub(crate) fn draw_clothed(
         Tuxedo => brush.fill(&tail[3..], light),
         Plain | Points | Stars => (),
     }
-    if let Some(arm) = layout.far_arm {
+    let lifted = |brush: &mut Brush, limb: &Limb, fur: Rgba, mitten: Rgba| {
+        brush.part(&limb.parts, fur);
+        if outfit.mittens {
+            brush.fill(&[limb.hand], mitten);
+        } else {
+            brush.fill(&[limb.pad], PINK);
+        }
+    };
+    if let Some(far) = &limbs.far {
+        for limb in far {
+            lifted(&mut brush, limb, points(shade), MITTEN.darkened(0.2));
+        }
+    } else if let Some(arm) = layout.far_arm {
         brush.part(&[arm], points(shade));
         if outfit.mittens {
             let cuff = Rect::new(arm.x, arm.bottom() - 2., arm.w, 2.);
@@ -762,7 +876,7 @@ pub(crate) fn draw_clothed(
             brush.fill(&[pad], PINK);
         }
     };
-    if !layout.reaches {
+    if !layout.reaches && limbs.near.is_none() {
         arm(&mut brush);
     }
     brush.part(&[layout.torso], base);
@@ -919,7 +1033,11 @@ pub(crate) fn draw_clothed(
         }
         highlights.hat = Band::draw(&mut brush, hat, frame, mood.hurt, pose.breath);
     }
-    if layout.reaches {
+    if let Some(near) = &limbs.near {
+        for limb in near {
+            lifted(&mut brush, limb, points(base), MITTEN);
+        }
+    } else if layout.reaches {
         arm(&mut brush);
     }
     highlights

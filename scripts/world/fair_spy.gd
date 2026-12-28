@@ -127,6 +127,7 @@ func _send(uid: int) -> void:
 		y["spy_day"] = Game.day_number
 		Game.fair._notify(y["id"], Tr.pack("Лазутчик соседа крадётся к твоей копилке · %s. Коснись его, пока не скрылся!",
 				[Game.fair._rival_name(y["target"])]))
+		hero.reactions.gasp()
 		return
 	# Все копилки за стенами: дорогу с улицы лазутчик не нашёл, и этой ночью он не придёт.
 	y["spy_day"] = Game.day_number

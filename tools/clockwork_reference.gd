@@ -25,7 +25,7 @@ const SNAGS: Array[int] = [IDs.T.STONE, IDs.T.GLASS, IDs.T.DOOR, IDs.T.DOOR_OPEN
 const TASK_WORDS: Array[String] = ["Задачка котика решена", "Остальные задачки", "Все задачки решены"]
 ## Рисунок пульта берёт у него эти поля.
 const LOOKS: Array[String] = ["cell", "dir", "tape", "state", "why", "cur", "at_home", "cat", "face", "hold_id", "hold_n", "want_id",
-	"paint", "_reps", "_from", "_slide", "_t"]
+	"paint", "_reps", "_from", "_slide", "_t", "_stood"]
 const SWAPS := {
 	"machine_base": {"func refresh_plate() -> void:": "func refresh_plate() -> void:\n\treturn"},
 	"clockwork_console": {

@@ -451,9 +451,11 @@ func _look(kind: String) -> void:
 		"Clockwork":
 			_flag("dir")
 			_pick("state", 3)
+			var eyes := rng.randi_range(0, node.EYES.size() - 1)
+			_put(eyes)
 			node._draw_post()
 			node._draw_cat(Vector2(16.0, 8.0) if node.dir == 0 else Vector2(-16.0, 8.0), node.home_face(),
-					node.state == node.St.RUN)
+					node.state == node.St.RUN, eyes)
 			return
 		"LightBud":
 			_share("grow")

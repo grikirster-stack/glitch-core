@@ -250,7 +250,10 @@ impl GameWorld {
         if fish == 0 {
             return false;
         }
-        self.as_heister(run.owner, |world| world.hear(Sound::Fanfare, -12.0, 1.3));
+        self.as_heister(run.owner, |world| {
+            world.hear(Sound::Fanfare, -12.0, 1.3);
+            world.hero.feats.cheered = true;
+        });
         self.tell_yard(id, words::heist_won(run.rival, fish));
         if run.by_toy {
             self.give_mark(id, Mark::Toy);
@@ -267,7 +270,7 @@ impl GameWorld {
         true
     }
 
-    fn as_heister(&mut self, owner: i64, act: impl FnOnce(&mut Self)) {
+    pub(super) fn as_heister(&mut self, owner: i64, act: impl FnOnce(&mut Self)) {
         if let Some(who) = self.seat_of(owner) {
             self.as_cat(who, act);
         }

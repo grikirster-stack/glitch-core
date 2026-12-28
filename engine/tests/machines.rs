@@ -5,7 +5,7 @@ use mur_glitch_core::{
     catalog::{Catalog, Item, Machine, Place},
     godot::{Dictionary, Variant},
     legacy_save::LegacySave,
-    machines::{Album, Burner, Clockwork, Lock, Pen},
+    machines::{Album, Burner, Clockwork, Eyes, Lock, Pen},
     skills::Skills,
     terrain::{tile, Biome, HEIGHT, WIDTH},
     world::{GameWorld, Player},
@@ -140,7 +140,7 @@ fn a_building_looks_the_way_its_record_says() {
         &|pen| {
             pen.clockwork(true, Clockwork::Stuck);
             // Пола рядом нет, и котик стоит у самого пульта.
-            pen.clockwork_cat((0., 8.), true, false);
+            pen.clockwork_cat((0., 8.), true, false, Eyes::Stuck);
         },
     ];
     for (i, draw) in hands.into_iter().enumerate() {

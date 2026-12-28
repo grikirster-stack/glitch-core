@@ -215,13 +215,13 @@ const DIGITS: Array = [
 const BLOCK_BAND: Dictionary = {Cmd.REPEAT: Color("#E8A04A"), Cmd.WHILE: Color("#45C2B0"), Cmd.IF: Color("#B58AF0")}
 const BLOCK_FILL: Dictionary = {Cmd.REPEAT: Color("#8A4E1C"), Cmd.WHILE: Color("#1D675E"), Cmd.IF: Color("#5A3C90")}
 const C_STRAY: Color = Color("#5C4646")
-## Заводной котик 12×12, смотрит вправо: рама, эмаль, блик, тень, глаз, нос, ключик, колёса.
+## Заводной котик 12×12, смотрит вправо: рама, эмаль, блик, тень, нос, ключик, колёса. Глаза — EYES.
 const CAT: Array[String] = [
 	"....o.....o.",
 	"...obo...obo",
 	"...obboooobo",
 	"...obhhhhbbo",
-	"k..obebbbebo",
+	"k..obbbbbbbo",
 	"kk.obbbnbbbo",
 	"koooobbbbbo.",
 	".obhhbooooo.",
@@ -231,7 +231,24 @@ const CAT: Array[String] = [
 	"...ww..ww...",
 ]
 ## Ключик повернулся: вторая поза (строки 4–6), пока котик заведён.
-const CAT_KEY_TURN: Array[String] = ["...obebbbebo", "kkkobbbnbbbo", ".oooobbbbbo."]
+const CAT_KEY_TURN: Array[String] = ["...obbbbbbbo", "kkkobbbnbbbo", ".oooobbbbbo."]
+## Глаза поверх эмали — точки [столбец, ряд]. По ним издали видно, чем котик занят: без ленты спит, на «жди»
+## оглядывается, дошёл до конца — рад, упёрся — зажмурился. Робота с лицом придумали шортсы «Робототехника с котиками».
+enum Eyes { OPEN, SHUT, LEFT, RIGHT, GLAD, STUCK }
+const EYES: Array = [
+	[[5, 4], [9, 4], [5, 5], [9, 5]],
+	[[4, 5], [5, 5], [9, 5], [10, 5]],
+	[[4, 4], [8, 4], [4, 5], [8, 5]],
+	[[6, 4], [10, 4], [6, 5], [10, 5]],
+	[[5, 3], [9, 3], [4, 4], [6, 4], [8, 4], [10, 4]],
+	[[4, 3], [10, 3], [5, 4], [9, 4], [4, 5], [10, 5]],
+]
+## Дошёл до конца: столько секунд котик рад и столько над ним звёздочка.
+const GLAD_TIME: float = 3.0
+const STAR_TIME: float = 1.2
+const ZED: Array = ["####", "..#.", ".#..", "####"]
+const C_SNORE: Color = Color(0.88, 0.92, 1.0)
+const CatReactions = preload("res://scripts/core/cat_reactions.gd")
 const C_INK: Color = Color("#FFE7A0")
 const C_NOSE: Color = Color("#F2B8A0")
 const C_FAIL: Color = Color("#B0392C")
@@ -1810,7 +1827,7 @@ func logic_hint() -> String:
 
 # ------------------------------------------------------------------ ВИД
 func has_time_animation() -> bool:
-	return state == St.RUN
+	return true   # котик моргает, а без ленты спит
 
 
 ## Где ноги котика сейчас (px от середины пульта): середина нижней кромки его клетки.
@@ -1849,8 +1866,9 @@ func _draw() -> void:
 	_draw_post()
 	_draw_tape()
 	_draw_want()
-	_draw_cat(_cat_px(), facing(), state == St.RUN)
+	_draw_cat(_cat_px(), facing(), state == St.RUN, _eyes())
 	_draw_hold(_cat_px())
+	_draw_mark(_cat_px(), facing())
 	if state == St.FAIL and PixelCanvas.can_draw():
 		Workers.draw_note(self, refusal_at(), refusal_text())
 
@@ -2067,9 +2085,34 @@ static func draw_digit(canvas: CanvasItem, d: int, at: Vector2, px: float, col: 
 				canvas.draw_rect(Rect2(at.x + float(x) * px, at.y + float(y) * px, px, px), col)
 
 
+## Какими глазами смотрит котик.
+func _eyes() -> Eyes:
+	if state == St.FAIL:
+		return Eyes.STUCK
+	if state == St.DONE and _stood < GLAD_TIME:
+		return Eyes.GLAD
+	if tape_len() == 0:
+		return Eyes.SHUT
+	if state == St.RUN and cmd_at(cur) == Cmd.WAIT:
+		return Eyes.LEFT if fmod(_t, 1.2) < 0.6 else Eyes.RIGHT
+	return Eyes.SHUT if fmod(_t + 0.4, 3.1) < 0.1 else Eyes.OPEN
+
+
+## Значок над головой, а с грузом — над грузом: дошёл до конца — звёздочка, без ленты спит — «z».
+func _draw_mark(feet: Vector2, to: int) -> void:
+	var low: float = feet.y - float(CAT.size()) - (HOLD_PX + 1.0 if hold_n > 0 else 0.0)
+	if state == St.DONE and _stood < STAR_TIME:
+		var k: float = _stood / STAR_TIME
+		CatReactions.draw_sign(self, CatReactions.STAR, Vector2(feet.x, low - 5.0 - 4.0 * k), CatReactions.GOLD, (1.0 - k) * 4.0)
+	elif state == St.IDLE and tape_len() == 0:
+		var k: float = fmod(_t * 0.4, 1.0)
+		CatReactions.draw_sign(self, ZED, Vector2(feet.x + float(to) * (4.0 + 3.0 * k), low - 2.0 - 8.0 * k), C_SNORE,
+				minf(k * 6.0, (1.0 - k) * 3.0))
+
+
 ## Заводной котик: feet — середина нижней кромки, to — куда смотрит, wound — заведён (ключик
-## крутится, котик покачивается).
-func _draw_cat(feet: Vector2, to: int, wound: bool) -> void:
+## крутится, котик покачивается), eyes — какими глазами.
+func _draw_cat(feet: Vector2, to: int, wound: bool, eyes: Eyes = Eyes.OPEN) -> void:
 	var bob: float = 1.0 if wound and fmod(_t, 0.25) < 0.125 else 0.0
 	var turn: bool = wound and fmod(_t, 0.4) < 0.2
 	var w: int = CAT[0].length()
@@ -2082,6 +2125,9 @@ func _draw_cat(feet: Vector2, to: int, wound: bool) -> void:
 				continue
 			var px: float = float(x) if to > 0 else float(w - 1 - x)
 			draw_rect(Rect2(top.x + px, top.y + float(y), 1.0, 1.0), col)
+	for dot: Array in EYES[eyes]:
+		var px: float = float(dot[0]) if to > 0 else float(w - 1 - int(dot[0]))
+		draw_rect(Rect2(top.x + px, top.y + float(dot[1]), 1.0, 1.0), C_SCREEN)
 
 
 ## Груз в лапах: вещь над спиной котика (feet — середина нижней кромки его клетки).
@@ -2106,7 +2152,7 @@ static func _cat_color(ch: String) -> Color:
 			return C_METAL_HI
 		"d":
 			return C_METAL_D
-		"e", "w":
+		"w":
 			return C_SCREEN
 		"n":
 			return C_NOSE

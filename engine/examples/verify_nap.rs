@@ -74,7 +74,7 @@ fn main() {
         };
         let light = Flashlight::of(&hero, held, daylight, recording.color());
         let net = net.map(Held::Net);
-        live(&mut reactions, &mut recording);
+        live(&mut reactions, &mut recording, on_ground);
         let dig = read_dig(&mut recording, &catalog);
         digs += usize::from(dig.is_some());
         let lamp = recording.u8();
@@ -121,6 +121,7 @@ fn main() {
             floats,
             dives,
             reactions: Some(reactions),
+            digs: dig.is_some(),
         };
         nap::draw(&mut canvas, Vec2::default(), (&doze, &kit), look, drawing);
         if let Some(dig) = dig {
@@ -149,16 +150,21 @@ fn main() {
 }
 
 /// Такты из жизни котика: по ним отсчитываются реакции.
-fn live(reactions: &mut Reactions, recording: &mut Recording) {
+fn live(reactions: &mut Reactions, recording: &mut Recording, on_ground: bool) {
     let [swims, ticks] = recording.bytes();
     let mut hero = Hero::new(Vec2::default());
+    hero.on_ground = on_ground;
     for _ in 0..ticks {
         let act = recording.u8();
+        let [x, y] = std::array::from_fn(|_| recording.f32());
         hero.feats = Feats {
             pulsed: act == 1,
             struck: act == 2,
             sang: act == 3,
             fished: act == 4,
+            cheered: act == 5,
+            startled: act == 6,
+            reached: (7..=14).contains(&act).then_some(Vec2 { x, y }),
             ..Feats::default()
         };
         reactions.step(&hero, swims == 1, false, recording.f64());

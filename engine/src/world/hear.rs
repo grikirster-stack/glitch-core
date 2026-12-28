@@ -141,6 +141,10 @@ impl Ear {
             struck: _,
             fished: _,
             sang: _,
+            // Эти видно по лапкам, звук у них свой.
+            reached: _,
+            cheered: _,
+            startled: _,
         } = hero.feats;
         if unfurled {
             self.hear_wings(true);

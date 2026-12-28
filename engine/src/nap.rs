@@ -5,7 +5,7 @@
 
 use crate::{
     canvas::{Canvas, Rect},
-    cat::{self, Look, Mood, Outfit, Pose},
+    cat::{self, Gesture, Look, Mood, Outfit, Pose},
     catalog::{
         balance::{FATIGUE_TIRED, SLEEP_TIP_TIME},
         Rgba,
@@ -82,6 +82,8 @@ pub struct Kit {
     pub dives: bool,
     /// Чем он отвечает на то, что случилось. `None` — игрок просил поменьше глитча.
     pub reactions: Option<Reactions>,
+    /// Копает: из лапки идёт луч.
+    pub digs: bool,
 }
 
 impl From<Ride> for Kit {
@@ -93,6 +95,7 @@ impl From<Ride> for Kit {
             floats: false,
             dives: false,
             reactions: None,
+            digs: false,
         }
     }
 }
@@ -137,7 +140,12 @@ pub fn draw_stitched(
         }
         ride.draw_shadow(canvas);
     }
-    let highlights = cat::draw_stitched(canvas, look, pose, mood, outfit, stitch);
+    // Лапки, которые что-то держат или копают, реакция не трогает.
+    let has_free_paws = kit.held.is_none() && !kit.floats && !kit.digs;
+    let gesture = reactions.filter(|_| has_free_paws);
+    let gesture = gesture.map_or(Gesture::None, |reactions| reactions.gesture(pose));
+    let sewn = (stitch, None);
+    let highlights = cat::draw_clothed(canvas, look, pose, mood, outfit, sewn, gesture);
     if let Some(reactions) = &reactions {
         reactions.draw_front(canvas, look, pose, (mood.hurt, outfit.respirator));
     }
@@ -153,7 +161,9 @@ pub fn draw_stitched(
         draw_feather(canvas, pose);
     }
     canvas.move_to(at);
-    let tilt = doze.tilt(ride, pose);
+    // От радости и испуга он подскакивает, а тень под ним остаётся на земле.
+    let hop = reactions.map_or(0., |reactions| reactions.hop());
+    let tilt = doze.tilt(ride, pose).lowered(-hop);
     if highlights.is_empty() {
         tilt.apply(canvas, first);
     } else {

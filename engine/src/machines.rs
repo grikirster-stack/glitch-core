@@ -18,7 +18,7 @@ mod toys;
 mod work;
 
 pub use building::Album;
-pub use clockwork::{Clockwork, ROW as TAPE_ROW};
+pub use clockwork::{Clockwork, Eyes, ROW as TAPE_ROW};
 pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};

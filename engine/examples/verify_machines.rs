@@ -276,16 +276,24 @@ fn draw(
             pen.counter(value, base, carry.then_some(out));
         }
         Machine::Clockwork => {
-            let left = state.flag();
-            let state = [
+            let (left, phase, eyes) = (state.flag(), state.count(), state.count());
+            let phase = [
                 Clockwork::Idle,
                 Clockwork::Running,
                 Clockwork::Done,
                 Clockwork::Stuck,
-            ][state.count()];
-            pen.clockwork(left, state);
+            ][phase];
+            let eyes = [
+                Eyes::Open,
+                Eyes::Shut,
+                Eyes::Left,
+                Eyes::Right,
+                Eyes::Glad,
+                Eyes::Stuck,
+            ][eyes];
+            pen.clockwork(left, phase);
             let x = if left { -16. } else { 16. };
-            pen.clockwork_cat((x, 8.), left, state == Clockwork::Running);
+            pen.clockwork_cat((x, 8.), left, phase == Clockwork::Running, eyes);
         }
         Machine::LightBud => {
             let look = Bud {
