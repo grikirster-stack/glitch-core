@@ -108,7 +108,7 @@ impl Scene {
             let pose = pose(facing, stride, age + cat.station as i32 as f64);
             cat::draw(sketch, look, &pose, &Mood::default(), &outfit);
             if cat.is_led {
-                draw_name(sketch, name(cat.station));
+                draw_name(sketch, self.lang.text(name(cat.station)));
             }
         }
         sketch.move_to(Vec2::default());
@@ -141,6 +141,12 @@ impl Scene {
             return None;
         };
         let label = self.world.mission.as_ref()?.label(stop);
+        if self.lang != Default::default() {
+            return Some(format!(
+                "E - {}",
+                self.lang.lower_first(self.lang.text(label))
+            ));
+        }
         Some(format!("E - {}", lower(label)))
     }
 
@@ -215,8 +221,19 @@ impl Scene {
             });
         }
         for line in said {
-            let line = self.retell(&line);
-            self.say(&line);
+            match self.translated(&line) {
+                // Перевод уже с кнопками этого устройства: лента его не переписывает.
+                Some(_) => {
+                    let shown = self.tell(&line);
+                    self.notes
+                        .notify_with_ink(&shown, self.letters(), super::FULL_ROWS, None);
+                    self.arrange_notes();
+                }
+                None => {
+                    let line = self.retell(&line);
+                    self.say(&line);
+                }
+            }
         }
         self.now.look_again();
     }

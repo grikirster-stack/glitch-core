@@ -70,17 +70,6 @@ pub(super) fn crosses([x, y, wide, tall]: Area, [u, v, across, down]: Area) -> b
     x < u + across && u < x + wide && y < v + down && v < y + tall
 }
 
-/// Счёт и ради чего дело: «Груз 3/7 · Котолёт → «Снег»».
-fn caption(card: &Card) -> String {
-    let count = match card.need {
-        0 | 1 => String::new(),
-        need => format!("{} {}/{need}", card.counter, card.have),
-    };
-    let parts = [count.trim(), &card.title];
-    let parts = parts.into_iter().filter(|part| !part.is_empty());
-    parts.collect::<Vec<_>>().join(" · ")
-}
-
 #[derive(Default)]
 pub(super) struct Now {
     pub card: Option<Card>,
@@ -136,8 +125,8 @@ impl Scene {
     }
 
     /// Слова игры написаны для мыши. Пальцем и курками делают то же самое иначе.
-    pub(super) fn retell(&self, words: &str) -> String {
-        let swaps: &[(&str, &str)] = match self.device {
+    fn device_swaps(&self) -> &'static [(&'static str, &'static str)] {
+        match self.device {
             Device::Keys => &[],
             Device::Touch => &[
                 (
@@ -158,9 +147,63 @@ impl Scene {
                 ("Щёлкай по ней — бей лапой", "Бей лапой: RT"),
                 ("Открой рюкзак (Tab)", "Открой рюкзак (Y)"),
             ],
-        };
+        }
+    }
+
+    /// Русская строка с подписями кнопок этого устройства.
+    pub(super) fn retell(&self, words: &str) -> String {
         let line = self.labels().line(&words.replace("[E]", "E"));
-        let told = swaps.iter();
+        let told = self.device_swaps().iter();
+        told.fold(line, |line, (mouse, own)| line.replace(mouse, own))
+    }
+
+    /// Строка мира на языке игрока: целиком или по шаблону, по которому её собрало ядро. `None` — игрок
+    /// говорит по-русски или перевода нет.
+    pub(super) fn translated(&self, words: &str) -> Option<String> {
+        let lang = self.lang;
+        if lang == Default::default() {
+            return None;
+        }
+        let whole = lang.text(words);
+        if whole != words {
+            return Some(whole.into());
+        }
+        let parts = |rest: &str, sign: &str| {
+            let (number, tail) = rest.split_once(sign)?;
+            let is_number = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+            is_number.then(|| (number.to_owned(), tail.to_owned()))
+        };
+        if let Some((number, title)) = words
+            .strip_prefix("Глава ")
+            .and_then(|rest| parts(rest, ". "))
+        {
+            let head = lang.text("Глава %d. %s").replacen("%d", &number, 1);
+            return Some(head.replacen("%s", lang.text(&title), 1));
+        }
+        if let Some((number, all)) = words
+            .strip_prefix("Шаг ")
+            .and_then(|rest| parts(rest, " из "))
+        {
+            return Some(lang.fill("Шаг {n} из {all}", &[("n", &number), ("all", &all)]));
+        }
+        let number = words.strip_prefix("Дальше — глава ")?;
+        let is_number = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+        is_number.then(|| lang.fill("Дальше — глава {n}", &[("n", number)]))
+    }
+
+    /// Слова игры на языке игрока и с подписями его кнопок. Чего нет в словаре — по-русски, как было.
+    pub(super) fn tell(&self, words: &str) -> String {
+        let Some(shown) = self.translated(words) else {
+            return self.retell(words);
+        };
+        let lang = self.lang;
+        let line = self
+            .labels()
+            .line_in(lang, words, &shown.replace("[E]", "E"));
+        let is_russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+        let told = self.device_swaps().iter();
+        let told = told.map(|&(mouse, own)| (lang.text(mouse), lang.text(own)));
+        let told = told.filter(|(mouse, own)| !is_russian(mouse) && !is_russian(own));
         told.fold(line, |line, (mouse, own)| line.replace(mouse, own))
     }
 
@@ -168,7 +211,7 @@ impl Scene {
     /// пропадает справа. В главе эта подсказка всегда стоит под самой карточкой.
     pub(super) fn advice(&self) -> Option<String> {
         let card = self.now.card.as_ref().filter(|_| !self.world.is_story())?;
-        let mut words = self.retell(&card.detail);
+        let mut words = self.tell(&card.detail);
         let (room, rows) = match self.device {
             Device::Touch => (self.pad.belt.len() as i32 - 22, 2),
             Device::Keys | Device::Gamepad => (self.shape.size.0 - 40, 1),
@@ -189,19 +232,31 @@ impl Scene {
         let card = self.now.card.as_ref()?;
         let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON;
         let caption = if card.desk.is_some() {
-            self.retell(DESK)
+            self.tell(DESK)
         } else {
-            caption(card)
+            self.card_caption(card)
         };
-        let lines = [self.retell(&card.text), caption];
+        let lines = [self.tell(&card.text), caption];
         Some(lines.map(|line| text::cut(&line, text::fit(room))))
     }
 
+    /// Счёт и ради чего дело: «Груз 3/7 · Котолёт → «Снег»».
+    fn card_caption(&self, card: &Card) -> String {
+        let shown = |words: &str| self.translated(words).unwrap_or_else(|| words.into());
+        let count = match card.need {
+            0 | 1 => String::new(),
+            need => format!("{} {}/{need}", shown(card.counter), card.have),
+        };
+        let parts = [count.trim().to_owned(), shown(&card.title)];
+        let parts = parts.into_iter().filter(|part| !part.is_empty());
+        parts.collect::<Vec<_>>().join(" · ")
+    }
+
     /// Подсказка главы, строками.
-    fn hint_rows(&self) -> Vec<String> {
+    pub(super) fn hint_rows(&self) -> Vec<String> {
         let card = self.now.card.as_ref().filter(|_| self.world.is_story());
         card.map_or(Vec::new(), |card| {
-            text::wrap(&self.retell(&card.detail), HINT_LETTERS)
+            text::wrap(&self.tell(&card.detail), HINT_LETTERS)
         })
     }
 

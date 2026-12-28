@@ -73,6 +73,20 @@ impl Lang {
         out + rest
     }
 
+    /// Первая буква строчная, как посреди фразы: «E - поговори…». По-турецки у I и İ свои строчные.
+    pub fn lower_first(self, text: &str) -> String {
+        let mut letters = text.chars();
+        let Some(first) = letters.next() else {
+            return String::new();
+        };
+        let low = match (self.code(), first) {
+            ("tr", 'I') => "ı".into(),
+            ("tr", 'İ') => "i".into(),
+            _ => first.to_lowercase().collect::<String>(),
+        };
+        low + letters.as_str()
+    }
+
     /// Заглавная буква так, как её пишут на этом языке: по-турецки у «i» точка остаётся.
     pub fn upper(self, c: char) -> std::char::ToUppercase {
         (if c == 'i' && self.code() == "tr" {

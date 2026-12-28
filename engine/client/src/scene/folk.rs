@@ -53,7 +53,7 @@ impl Scene {
         let rooms = self.villagers().flat_map(|(npc, Villager { body, .. })| {
             let is_named = named == Some(npc);
             let low = above(is_named);
-            let name = is_named.then(|| name_place(NPCS[npc].name).moved(body.at));
+            let name = is_named.then(|| name_place(self.lang.text(NPCS[npc].name)).moved(body.at));
             let over = match &body.speech {
                 Some(speech) => Bubble::new(speech, COLUMNS, low - 2).place(body.at, frame),
                 None => Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at),
@@ -96,7 +96,7 @@ impl Scene {
             let mark = &self.world.marks[npc];
             sketch.move_to(body.at);
             if named == Some(npc) {
-                draw_name(sketch, NPCS[npc].name);
+                draw_name(sketch, self.lang.text(NPCS[npc].name));
             }
             if self.show.speech(npc, body).is_none() {
                 draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);

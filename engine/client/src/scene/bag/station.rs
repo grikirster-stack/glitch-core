@@ -240,16 +240,30 @@ impl Scene {
             return Default::default();
         };
         let device = mission.device(stop);
-        let mut readout = device.readout(&dial.hands);
+        let lang = self.lang;
+        let readout = device.readout(&dial.hands);
+        // Запись сигнала прибор собирает из точек и тире, а пустую называет словом.
+        let mut readout = match readout.strip_prefix("Твоя запись:   ") {
+            Some(tape) => {
+                let head = lang.text("Твоя запись:   %s");
+                head.replacen("%s", lang.text(tape), 1)
+            }
+            None => lang.text(&readout).to_owned(),
+        };
         if self.device == Hand::Keys && (is_map(device) || is_tunnel(device)) {
-            readout += if readout.ends_with('.') {
+            readout += lang.text(if readout.ends_with('.') {
                 " Можно стрелками на клавиатуре."
             } else {
                 " · Можно стрелками на клавиатуре"
-            };
+            });
         }
-        let labels = self.labels();
-        [labels.line(&mission.text(stop)), readout, dial.note.clone()]
+        let note = lang.text(&dial.note).to_owned();
+        let text = mission.text(stop);
+        let text = match self.translated(&text) {
+            Some(shown) => self.labels().line_in(lang, &text, &shown),
+            None => self.labels().line(&text),
+        };
+        [text, readout, note]
     }
 
     /// Сколько строк отдать словам: столько, чтобы и самый длинный рассказ прибора, и ответ на нажатие
@@ -493,7 +507,8 @@ impl Scene {
             5 => "Y - ",
             _ => "",
         };
-        let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+        let words = self.lang.text(words).split_whitespace();
+        let words = words.collect::<Vec<_>>().join(" ");
         format!("{pad}{words}")
     }
 
@@ -508,8 +523,9 @@ impl Scene {
         let (big, line) = (sheet.big, sheet.line());
         let Area(x, y, wide, tall) = sheet.frame;
         title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
-        canvas.label(sheet.head.0, sheet.head.1, 2, mission.label(stop), TITLE);
-        let close = if self.phone { "Закрыть" } else { "×" };
+        let head = self.lang.text(mission.label(stop));
+        canvas.label(sheet.head.0, sheet.head.1, 2, head, TITLE);
+        let close = self.lang.text(if self.phone { "Закрыть" } else { "×" });
         self.draw_push(canvas, (sheet.close, big), close, BUTTON, true);
 
         let words = self.station_words(stop, &dial);
@@ -538,8 +554,9 @@ impl Scene {
             let ink = label.ink;
             let ink = [ink.r, ink.g, ink.b].map(|part| (part * 255.).round() as u32);
             let ink = ink[0] << 16 | ink[1] << 8 | ink[2];
-            let left = u - (text::width(label.words, size) - size) / 2;
-            screen.label(left, v - 7 * size / 2, size, label.words, ink);
+            let words = self.lang.text(label.words);
+            let left = u - (text::width(words, size) - size) / 2;
+            screen.label(left, v - 7 * size / 2, size, words, ink);
         }
         canvas.border(x - 1, y - 1, wide + 2, tall + 2, EDGE);
 
@@ -572,8 +589,10 @@ impl Scene {
                 Hand::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть",
                 _ => "E или Esc - закрыть",
             };
+            let shown = self.lang.text(way);
             let way = match self.device {
-                Hand::Gamepad => way.into(),
+                Hand::Gamepad => shown.into(),
+                _ if shown != way => self.labels().line_in(self.lang, way, shown),
                 _ => self.labels().line(way),
             };
             let Area(x, y, _, tall) = sheet.frame;

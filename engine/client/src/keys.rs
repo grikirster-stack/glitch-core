@@ -1,7 +1,7 @@
 //! Подписи клавиш. Слова игры написаны для обычных клавиш и мыши, а игрок видит то, что у него под
 //! лапами: играет геймпадом — его кнопки (`GamePad.relabel`), переставил действие на другую
 //! клавишу — её (`KeyMap.relabel`).
-use crate::screen::Device;
+use crate::{screen::Device, tr::Lang};
 use mur_glitch_core::keymap::{Keymap, SHIFT};
 
 /// Слова клавиатуры и мыши и как то же сказать пальцу (`HUD.TOUCH_NOTE_WORDS`). Длинное раньше.
@@ -59,6 +59,28 @@ const TOUCH: [(&str, &str); 31] = [
 pub(crate) struct Labels {
     pub device: Device,
     pub keys: Keymap,
+}
+
+fn is_russian(words: &str) -> bool {
+    words
+        .chars()
+        .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+}
+
+/// Каждое слово-клавиша строки, как его назовёт `name`. Остальное — как есть.
+fn relabel<'a>(words: &'a str, mut name: impl FnMut(&'a str) -> Option<&'static str>) -> String {
+    let is_key = |ch: char| ch.is_alphanumeric() || ch == '+';
+    let mut line = String::new();
+    let mut rest = words;
+    while !rest.is_empty() {
+        let skipped = rest.find(is_key).unwrap_or(rest.len());
+        line.push_str(&rest[..skipped]);
+        rest = &rest[skipped..];
+        let word = rest.find(|ch| !is_key(ch)).unwrap_or(rest.len());
+        line.push_str(name(&rest[..word]).unwrap_or(&rest[..word]));
+        rest = &rest[word..];
+    }
+    line
 }
 
 /// Кнопка геймпада вместо этой клавиши. У остальных клавиш кнопки нет, их подпись остаётся.
@@ -125,18 +147,36 @@ impl Labels {
             let known = TOUCH.iter().filter(|(key, _)| words.contains(key));
             return known.fold(words.into(), |line, (key, tap)| line.replace(key, tap));
         }
-        let is_key = |ch: char| ch.is_alphanumeric() || ch == '+';
-        let mut line = String::new();
-        let mut rest = words;
-        while !rest.is_empty() {
-            let skipped = rest.find(is_key).unwrap_or(rest.len());
-            line.push_str(&rest[..skipped]);
-            rest = &rest[skipped..];
-            let word = rest.find(|ch| !is_key(ch)).unwrap_or(rest.len());
-            line.push_str(self.swap(&rest[..word]).unwrap_or(&rest[..word]));
-            rest = &rest[word..];
+        relabel(words, |word| self.swap(word))
+    }
+
+    /// То же для перевода `shown` русской строки `said`. Клавиша в переводе — только то, что было клавишей
+    /// и по-русски: по-английски «A» бывает словом, а по-португальски «E» значит «и».
+    pub fn line_in(&self, lang: Lang, said: &str, shown: &str) -> String {
+        if self.device == Device::Touch {
+            let known = TOUCH.iter().filter(|(key, _)| said.contains(key));
+            let known = known.map(|&(key, tap)| (lang.text(key), lang.text(tap)));
+            // Слова пальца, которых ещё нет в словаре, остаются клавиатурными.
+            let known = known.filter(|(key, tap)| !is_russian(key) && !is_russian(tap));
+            return known.fold(shown.into(), |line, (key, tap)| line.replace(key, tap));
         }
-        line
+        let mut keys = Vec::new();
+        relabel(said, |word| {
+            keys.extend(self.swap(word).map(|_| word));
+            None
+        });
+        let space = ["пробел", "Пробел"]
+            .into_iter()
+            .find(|space| keys.contains(space));
+        relabel(shown, |word| {
+            if keys.iter().any(|key| *key == word) {
+                return self.swap(word);
+            }
+            let is_space = |key| lang.text(key).eq_ignore_ascii_case(word);
+            space
+                .filter(|_| is_space("пробел") || is_space("Пробел"))
+                .and_then(|space| self.swap(space))
+        })
     }
 }
 

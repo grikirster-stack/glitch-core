@@ -230,3 +230,52 @@ fn the_logbook_replaces_the_journal_and_turns_its_pages() {
     trip.scene().open_journal();
     assert!(trip.scene().logbook.is_some() && !trip.scene().is_paused());
 }
+
+/// Окна всех станций на каждом языке: слова, кнопка и заголовок переведены, а рисунок и кнопки
+/// по-прежнему помещаются.
+#[test]
+fn every_window_fits_in_every_language() {
+    let russian = |line: &str| {
+        line.chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    for code in ["en", "es", "pt", "id", "tr"] {
+        let mut trip = Trip::new(&format!("windows-{code}"), Hand::Keys);
+        trip.app.profile.language = code.into();
+        for chapter in Chapter::ALL {
+            trip.app.begin_flight(chapter);
+            let scene = trip.scene();
+            for stop in stops(chapter) {
+                scene.open_station(stop);
+                let (sheet, station) = (scene.bench(), scene.station.as_ref().unwrap());
+                let places = scene.station_places(station).unwrap();
+                assert!(
+                    places.picture.3 >= 120,
+                    "{code} {stop:?}: {:?}",
+                    places.picture
+                );
+                let Area(x, y, wide, tall) = sheet.frame;
+                for (_, Area(left, top, w, h)) in places.buttons {
+                    let is_inside =
+                        left >= x && top >= y && left + w <= x + wide && top + h <= y + tall;
+                    assert!(is_inside, "{code} {stop:?}");
+                }
+            }
+        }
+        // Бабушка в первой главе: ни одного русского слова.
+        trip.app.begin_flight(Chapter::Postcard);
+        let scene = trip.scene();
+        let stop = Stop::Station(Place::Table);
+        scene.open_station(stop);
+        let words = scene.station_words(stop, &Dial::default());
+        let button = scene.station_label(Device::Cat, 0, "Понятно!");
+        let title = scene.lang.text(scene.mission().unwrap().label(stop));
+        for line in words
+            .iter()
+            .map(String::as_str)
+            .chain([button.as_str(), title])
+        {
+            assert!(!russian(line), "{code}: {line}");
+        }
+    }
+}
