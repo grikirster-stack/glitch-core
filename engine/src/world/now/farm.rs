@@ -345,7 +345,7 @@ impl Memory {
         match call {
             Call::Story => {
                 self.story = Some(day);
-                if let Some((part, _)) = world.story_step(&self.tale) {
+                if let Some((part, _)) = world.story_step(&mut self.tale) {
                     self.story_calls[part as usize] += 1;
                 }
             }
@@ -376,7 +376,7 @@ impl Memory {
         if self.story != day {
             self.tale.tired = self.story_calls.map(|calls| calls >= STORY_TIMES);
         }
-        let story = world.story_step(&self.tale).map(|(part, _)| part);
+        let story = world.story_step(&mut self.tale).map(|(part, _)| part);
         let is_story_due = story.is_some_and(|part| {
             let calls = self.story_calls[part as usize];
             calls == 0 || self.story != day && calls < STORY_TIMES
@@ -403,7 +403,7 @@ impl Memory {
 
     fn call_step(&mut self, world: &GameWorld, call: Call) -> Option<Step> {
         match call {
-            Call::Story => world.story_step(&self.tale).map(|(_, step)| step),
+            Call::Story => world.story_step(&mut self.tale).map(|(_, step)| step),
             Call::Mend => world.mend_step(),
             Call::School => world.school_step(),
             Call::Shop => self.shop_step(world),

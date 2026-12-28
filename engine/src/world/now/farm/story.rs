@@ -69,7 +69,7 @@ pub(super) struct Tale {
     pub tired: [bool; Part::COUNT],
     /// В какой день и при скольких именах впервые нашлось, что показать лапе: к ней зовут не раньше, чем
     /// назавтра, — сначала пусть котик вернётся сам.
-    names: core::cell::Cell<(i64, usize)>,
+    names: (i64, usize),
 }
 
 fn step(text: &str, icon: Item, at: Option<Vec2>, done: i32, detail: impl Into<String>) -> Step {
@@ -97,33 +97,36 @@ impl GameWorld {
     }
 
     /// Следующий шаг истории. `None` — пока звать некуда.
-    pub(super) fn story_step(&self, tale: &Tale) -> Option<(Part, Step)> {
-        type Way<'a> = &'a dyn Fn() -> Option<(Part, Step)>;
-        let stage = self.knock.stage;
-        let answer: Way = &|| Some((Part::Call, self.answer_step()));
-        let diary: Way = &|| Some((Part::Diary, self.diary_step()?));
-        let ask: Way = &|| Some((Part::Ask, self.ask_step()?));
-        let gift: Way = &|| self.gift_step();
-        // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро.
-        let paw: Way = &|| self.paw_step();
-        let names: Way = &|| self.names_step(tale);
+    pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
+        use Part::{Ask, Call, Diary, Gift, Names, Paw};
         let is_home = self.has_prologue() && self.yard_stands();
-        // В день ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
-        let ways: &[Way] = match stage {
-            _ if !is_home => &[paw, names],
-            Stage::Quiet => &[paw, names],
-            Stage::Called => &[gift, paw, answer, names],
-            Stage::Answered => &[gift, paw, diary, ask, names],
-            _ => &[gift, paw, ask, diary, names],
+        // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро. В день
+        // ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
+        let parts: &[Part] = match self.knock.stage {
+            _ if !is_home => &[Paw, Names],
+            Stage::Quiet => &[Paw, Names],
+            Stage::Called => &[Gift, Paw, Call, Names],
+            Stage::Answered => &[Gift, Paw, Diary, Ask, Names],
+            _ => &[Gift, Paw, Ask, Diary, Names],
         };
-        let mut steps = ways.iter().filter_map(|step| step());
-        steps.find(|(part, _)| !tale.tired[*part as usize])
+        parts.iter().find_map(|part| {
+            let (part, step) = match part {
+                Call => (Call, self.answer_step()),
+                Diary => (Diary, self.diary_step()?),
+                Ask => (Ask, self.ask_step()?),
+                Paw => (Paw, self.paw_step()?),
+                Names => (Names, self.names_step(&mut tale.names)?),
+                // Вместо подарка бывает и помятый росток.
+                Gift | Part::Mend => self.gift_step()?,
+            };
+            (!tale.tired[part as usize]).then_some((part, step))
+        })
     }
 
     // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ
 
     /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде.
-    fn paw_step(&self) -> Option<(Part, Step)> {
+    fn paw_step(&self) -> Option<Step> {
         if !self.has_paw() || self.echo.song.color != 0 {
             return None;
         }
@@ -131,16 +134,16 @@ impl GameWorld {
         let words = [show, "Цветок раскрылся: нажми E", show];
         let petals: Vec<Item> = (1..=RAINBOW).map(petal).collect();
         let step = self.petal_step(any_petal(&self.bag), &petals, 70, words)?;
-        Some((Part::Paw, step.titled(PAW)))
+        Some(step.titled(PAW))
     }
 
     /// Роща запела, а голосов за озером семь, и говорят об этом только у самой воды. Есть и лепесток, какого
     /// лапа ещё не видела, и новое дело двора, а котик к ней не идёт — карточка зовёт и туда.
-    fn names_step(&self, tale: &Tale) -> Option<(Part, Step)> {
+    fn names_step(&self, met: &mut (i64, usize)) -> Option<Step> {
         let song = &self.echo.song;
         let shape = song.next_shape(Shape::Grove)?;
         let today = (self.clock.day, song.words.len());
-        if song.color == 0 || tale.names.get() == today || !self.has_paw() {
+        if song.color == 0 || *met == today || !self.has_paw() {
             return None;
         }
         let grows = format!("новое за рощей: {}", shape.name().to_lowercase());
@@ -148,12 +151,11 @@ impl GameWorld {
         let unseen = format!("Такого цвета лапа ещё не видела · {grows}");
         let words = [show.as_str(), &unseen, &unseen];
         let step = self.petal_step(self.new_petal(), &self.fresh_petals(), 120, words)?;
-        let (day, count) = tale.names.get();
-        if day == 0 || count != today.1 {
-            tale.names.set(today);
+        if met.0 == 0 || met.1 != today.1 {
+            *met = today;
             return None;
         }
-        Some((Part::Names, step.titled(VOICES)))
+        Some(step.titled(VOICES))
     }
 
     /// Дорога лепестка к лапе: `color` уже в рюкзаке — к озеру; сорвал, а рюкзак полон — подобрать; раскрылся
