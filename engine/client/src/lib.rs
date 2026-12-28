@@ -469,8 +469,9 @@ impl App {
             }
             return self.reported(done);
         }
-        if let Some(scene) = &mut self.scene {
-            scene.shared(done);
+        match &mut self.scene {
+            Some(scene) => scene.shared(done),
+            None => self.menu_shared(done),
         }
     }
 

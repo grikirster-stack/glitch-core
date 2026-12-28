@@ -31,6 +31,11 @@ const LONELY: u32 = 8 * 60;
 const PATIENCE: u32 = 6 * 60;
 const GO: Rect = (60, 312, 180, 34);
 const BACK: Rect = (450, 312, 130, 34);
+/// «Взрослым» — между «Понятно» и «Назад» на странице правил.
+const ADULTS: Rect = (252, 312, 186, 34);
+/// Где на странице правил их строки: ниже — кнопки.
+const RULES_TOP: i32 = 76;
+const RULES_BOTTOM: i32 = 304;
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,6 +54,8 @@ pub(crate) enum Spot {
     /// Перечитать правила и согласиться с ними.
     Rules,
     Agree,
+    /// Что игра по сети делает и чего не делает — для взрослых (ADR-014, слой 8).
+    Adults,
     Back,
     /// Знак кода или адреса.
     Sign(char),
@@ -65,6 +72,8 @@ pub(crate) enum Plea {
     Close,
     /// Запомнить, что правила прочитаны.
     Agree,
+    /// Открыть «Взрослым».
+    Adults,
     Host,
     /// Постучаться сюда с этим ключом.
     Knock(Place, u32),
@@ -186,7 +195,11 @@ impl Lobby {
             return vec![(Spot::Back, (255, 250, 130, 34), "Отмена")];
         }
         if self.shows_rules() {
-            return vec![(Spot::Agree, GO, "Понятно"), (Spot::Back, BACK, "Назад")];
+            return vec![
+                (Spot::Agree, GO, "Понятно"),
+                (Spot::Adults, ADULTS, "Взрослым"),
+                (Spot::Back, BACK, "Назад"),
+            ];
         }
         if let Some(entry) = &self.typed {
             let mut spots = entry.spots();
@@ -364,6 +377,7 @@ impl Lobby {
             }
             Spot::Host => return Some(Plea::Host),
             Spot::Rules => (self.reads_rules, self.focus) = (true, 0),
+            Spot::Adults => return Some(Plea::Adults),
             Spot::Agree => {
                 (self.knows_rules, self.reads_rules, self.focus) = (true, false, 0);
                 return Some(Plea::Agree);
@@ -548,12 +562,25 @@ impl Lobby {
         };
         let found = self.found();
         if self.shows_rules() {
-            let mut y = 76;
-            for (i, rule) in RULES.into_iter().enumerate() {
+            // Перевод бывает длиннее: тогда правила мелким шрифтом, но целиком и над кнопками.
+            let rules = RULES.map(|rule| lang.text(rule));
+            let tall = |big: i32, letters: usize| -> i32 {
+                let rows = rules
+                    .iter()
+                    .map(|rule| text::wrap(rule, letters).len() as i32);
+                rows.map(|count| count * (7 * big + 4) + 12).sum()
+            };
+            let (big, letters) = if RULES_TOP + tall(2, 43) <= RULES_BOTTOM {
+                (2, 43)
+            } else {
+                (1, 86)
+            };
+            let mut y = RULES_TOP;
+            for (i, rule) in rules.into_iter().enumerate() {
                 let ink = if i + 1 < RULES.len() { TEXT } else { LIGHT };
-                for row in text::wrap(rule, 43) {
-                    c.label(60, y, 2, &row, ink);
-                    y += 18;
+                for row in text::wrap(rule, letters) {
+                    c.label(60, y, big, &row, ink);
+                    y += 7 * big + 4;
                 }
                 y += 12;
             }

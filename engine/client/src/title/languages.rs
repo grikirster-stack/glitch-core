@@ -155,6 +155,20 @@ fn frames_for_proofreading() {
         save(&trip.app, "menu");
         trip.app.open_chapters();
         save(&trip.app, "chapters");
+        // «Об игре», «Взрослым», лицензии и правила игры по сети.
+        trip.app.menu.as_mut().unwrap().clear();
+        trip.app.menu_pick(About, 1);
+        save(&trip.app, "about");
+        trip.app.menu_key(Action::Enter);
+        save(&trip.app, "adults");
+        trip.app.menu_key(Action::Close);
+        trip.app.menu_key(Action::Right);
+        trip.app.menu_key(Action::Enter);
+        save(&trip.app, "licenses");
+        trip.app.menu.as_mut().unwrap().clear();
+        trip.app.open_lobby(None);
+        save(&trip.app, "rules");
+        trip.app.menu.as_mut().unwrap().clear();
         // Первая глава: лента, карточка и подсказка, потом окно Бабушки.
         trip.app
             .begin_flight(mur_glitch_core::campaign::Chapter::Postcard);

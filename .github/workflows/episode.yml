@@ -19,8 +19,9 @@ permissions:
   contents: read
 
 env:
-  # Как сборка назовёт себя в отчёте «Нашёл ошибку?»: у ручного запуска — номер, как в названии тестового релиза.
-  MUR_VERSION: ${{ github.event_name == 'workflow_dispatch' && format('тестовая сборка №{0}', github.run_number) || '' }}
+  # Как сборка назовёт себя в «Об игре» и в отчёте «Нашёл ошибку?»: у ручного запуска — номер, как в названии
+  # тестового релиза.
+  MUR_VERSION: ${{ github.event_name == 'workflow_dispatch' && format('№{0}', github.run_number) || '' }}
 
 concurrency:
   group: episode-${{ github.event.pull_request.number || github.ref }}
