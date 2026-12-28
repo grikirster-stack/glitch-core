@@ -170,7 +170,12 @@ impl Song {
         for word in file.list("words").iter().take(EXTRA) {
             song.recall(word);
         }
-        song.plant(file.int("gift", 0).clamp(0, 8) as u8);
+        // Как в Godot: true, строки и числа с дробной точкой не считаются цветом семечка.
+        if let Some(Variant::Int(gift)) = file.get("gift") {
+            if let Ok(mask) = u8::try_from(*gift) {
+                song.plant(mask);
+            }
+        }
         song
     }
 

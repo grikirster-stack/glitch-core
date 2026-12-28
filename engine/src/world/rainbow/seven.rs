@@ -64,6 +64,29 @@ impl GameWorld {
             && self.rainbow.heard == u8::MAX
     }
 
+    /// Позывной котёнка уже слышали и сейчас ядро не поёт. Допевать имена в линзе ещё раз не требуется.
+    pub fn can_visit_meeting(&self) -> bool {
+        self.rainbow.concert.is_none() && self.heard_eighth()
+    }
+
+    pub(in crate::world) fn plant_meeting_seed(&mut self, mask: u8) -> bool {
+        use crate::room::Fixture;
+        let lens = self.room().is_some_and(|r| {
+            r.things
+                .iter()
+                .any(|thing| matches!(thing.kind, Fixture::Telescope | Fixture::Map))
+        });
+        if !lens || !self.can_visit_meeting() || !self.echo.song.plant(mask) {
+            return false;
+        }
+        let nick = self.sower.nick.clone();
+        self.note("seed", &nick, 1);
+        let name = title(&self.echo.song.tune(self.echo.song.color));
+        let who = self.shown_nick();
+        self.tell_friends(&format!("{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."));
+        true
+    }
+
     pub(in crate::world) fn calls_from_core(&self) -> Option<(u8, String)> {
         let rainbow = &self.rainbow;
         if !self.has_seven()

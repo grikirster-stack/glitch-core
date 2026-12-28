@@ -13,16 +13,7 @@ use crate::{
 };
 use alloc::{format, string::String, vec::Vec};
 
-/// Чьё письмо у каждого места в кругу семёрки (`RollCall.VOICES`).
-pub(in crate::world) const SEATS: [Biome; 7] = [
-    Biome::Hell,
-    Biome::Mushroom,
-    Biome::Bones,
-    Biome::City,
-    Biome::Mountains,
-    Biome::Forest,
-    Biome::Snow,
-];
+pub(in crate::world) use crate::seven::LANDS as SEATS;
 /// При таком свете звёзды уже видно.
 const DUSK: f64 = 0.35;
 

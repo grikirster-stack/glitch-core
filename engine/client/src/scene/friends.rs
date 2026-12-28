@@ -148,7 +148,7 @@ impl Scene {
     }
 
     /// Друзья, которые на той же улице или в той же комнате.
-    fn near_friends(&self) -> impl Iterator<Item = &Friend> {
+    pub(super) fn near_friends(&self) -> impl Iterator<Item = &Friend> {
         let here = place(&self.world);
         let friends = self.party.iter().flat_map(|party| &party.friends);
         friends.filter(move |friend| friend.place == here && !friend.hero.is_dead())

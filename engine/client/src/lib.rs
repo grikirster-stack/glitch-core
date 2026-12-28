@@ -1769,6 +1769,7 @@ impl App {
         let naming = self.has_name_box();
         let exiting = self.scene.as_ref().is_some_and(|s| s.confirming_exit());
         let lens = self.scene.as_ref().and_then(|scene| scene.lens_layer());
+        let on_shore = self.scene.as_ref().is_some_and(|scene| scene.at_meeting());
         let moving_in_lens = lens.is_some()
             && (leaned.is_some() || pressed.iter().any(|button| button.way().is_some()));
         for button in pressed.into_iter().chain(leaned) {
@@ -1799,7 +1800,8 @@ impl App {
             }
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
-            if self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
+            if self.scene.as_ref().is_some_and(|scene| scene.at_meeting()) != on_shore
+                || self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
                 || self.marks.open() != marks
                 || self.history.is_some() != history
                 || self.workshop.is_some() != workshop

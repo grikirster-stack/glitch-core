@@ -56,10 +56,11 @@ pub(super) enum Part {
     Paw,
     /// Дать имена остальным местам за озером.
     Names,
+    Meeting,
 }
 
 impl Part {
-    pub const COUNT: usize = 7;
+    pub const COUNT: usize = 8;
 }
 
 /// Что карточка помнит об истории.
@@ -99,6 +100,11 @@ impl GameWorld {
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
         use Part::{Ask, Call, Diary, Gift, Names, Paw};
+        if !tale.tired[Part::Meeting as usize] {
+            if let Some(step) = self.meeting_step() {
+                return Some((Part::Meeting, step));
+            }
+        }
         let is_home = self.has_prologue() && self.yard_stands();
         // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро. В день
         // ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
@@ -111,6 +117,7 @@ impl GameWorld {
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
+                Part::Meeting => return None, // Уже проверили до пролога и двора.
                 Call => (Call, self.answer_step()),
                 Diary => (Diary, self.diary_step()?),
                 Ask => (Ask, self.ask_step()?),
@@ -121,6 +128,42 @@ impl GameWorld {
             };
             (!tale.tired[part as usize]).then_some((part, step))
         })
+    }
+
+    /// Под вечер — к ближайшей линзе. Раз цветок уже растёт, карточка больше не зовёт.
+    fn meeting_step(&self) -> Option<Step> {
+        if self.clock.until_night() > 80. || self.echo.song.gift != 0 || !self.can_visit_meeting() {
+            return None;
+        }
+        let observatory = self
+            .land
+            .houses
+            .iter()
+            .find(|lot| lot.house.kind == crate::worldgen::house::Kind::Stars);
+        let house = observatory.map(|lot| (lot.door(), "Загляни в телескоп Звёздочки"));
+        let cabin = self
+            .voyage
+            .rocket
+            .as_ref()
+            .filter(|r| r.build >= 1.)
+            .map(|r| (r.hatch(), "Открой карту в котолёте"));
+        let distance = |p: Vec2| self.hero.position.distance_squared_to(p);
+        let (at, text) = house
+            .into_iter()
+            .chain(cabin)
+            .min_by(|a, b| distance(a.0).total_cmp(&distance(b.0)))?;
+        let song = &self.echo.song;
+        let name = crate::echo::song::title(&song.tune(song.color));
+        Some(
+            step(
+                text,
+                Item::LENS,
+                Some(at),
+                130,
+                format!("Коснись огоньков и лети к роще «{name}»"),
+            )
+            .titled("Точка сбора"),
+        )
     }
 
     // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ

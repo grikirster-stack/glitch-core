@@ -132,9 +132,9 @@ impl Scene {
     /// Только строки этой главы. Они не содержат клавиш: даже ник «E» должен остаться «E» на геймпаде.
     pub(super) fn seven_news(&self, line: &str) -> Option<String> {
         let lang = self.lang;
-        // Ответить уже можно, лететь — в следующей главе. Не обещаем недоступную кнопку посадки.
-        if field(line, "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети.", "{name}").is_some() {
-            return Some(lang.text("Теперь твоя очередь! Ночью загляни в телескоп и коснись наших огоньков.").into());
+        const FLY: &str = "Мы ждём тебя у рощи «{name}»! Ночью загляни в телескоп, коснись наших огоньков и лети.";
+        if let Some(name) = field(line, FLY, "{name}") {
+            return Some(lang.fill(FLY, &[("name", &song(lang, name)?)]));
         }
         const EIGHTH: &str = "«А кто восьмой?» — спрашивает семёрка. {who}!";
         if let Some(who) = field(line, EIGHTH, "{who}") {
