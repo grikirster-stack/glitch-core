@@ -160,8 +160,10 @@ impl GameWorld {
     /// Чей это двор. Его клетки взрывы и лапы не трогают (`site_at`).
     pub fn yard_at(&self, cell: Cell) -> Option<Bot> {
         let near = |lot: &Cell| {
-            let (dx, dy) = (cell.x - lot.x, cell.y - lot.y);
-            dx.abs() <= DECK + 2 * LEDGES && (-5..=2 * LEDGES + 1).contains(&dy)
+            // Клетка бывает и из чужой команды по сети, какой угодно.
+            let dy = cell.y.saturating_sub(lot.y);
+            cell.x.abs_diff(lot.x) <= (DECK + 2 * LEDGES) as u32
+                && (-5..=2 * LEDGES + 1).contains(&dy)
         };
         let is_near = self.fair.lots?.iter().any(near);
         is_near.then(|| self.yards().owner(cell)).flatten()
