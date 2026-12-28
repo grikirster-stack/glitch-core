@@ -124,6 +124,7 @@ func run() -> void:
 	RaidCommon.arm(_day)
 	_shut_places()
 	_open_places()
+	_treasure_next_door()
 	_yard_first()
 	_changed_in_warning()
 	await _shut_house()
@@ -168,6 +169,23 @@ func _open_places() -> void:
 	_pick("ход змейкой", _maze(), true)
 	spot = _pick("ствол в одну клетку на 47 вниз", _over_cave(_well(".")), true)
 	ok("ствол: тень выходит у края наверху — не на сундуке и не в пещере под ним", spot.y == -47, str(spot))
+
+
+## Тайник мастерской и небесный тайник рядом с меткой базы — не добыча: своё заперто — тень уйдёт ни с чем, а
+## не пойдёт грызть чужой сундук (сид 20261228: игра звала чинить тайник мастерской).
+func _treasure_next_door() -> void:
+	var caches: Array = World.ruin_caches.map(func(cache: Dictionary) -> Vector2i: return cache["cell"])
+	if not World.sky_cache.is_empty() and is_instance_valid(World.sky_cache.get("chest")):
+		caches.append((World.sky_cache["chest"] as Chest).cell)
+	var hunted: Array = []
+	for cell: Vector2i in caches:
+		Game.base_mark = cell + Vector2i(3, 0)
+		Game.base_mark_set = true
+		if Threat._raid_goals().has(cell):
+			hunted.append(cell)
+	Game.base_mark_set = false
+	ok("тайник рядом с меткой базы — не добыча налёта", caches.size() >= 7 and hunted.is_empty(),
+			"тайников %d, в добыче %s" % [caches.size(), str(hunted)])
 
 
 ## Отдаёт, где выйдет тень, — от постройки.

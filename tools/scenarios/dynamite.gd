@@ -1037,18 +1037,20 @@ func _near_edge(c: Vector2i, r: int) -> Vector2i:
 	return c + Vector2i(r - 4 if c.x < World.W / 2 else 4 - r, 0)
 
 
-## Чаша лавы 7 × 2 в глухом камне подальше от клетки away — сухая клетка на камне посреди неё.
+## Чаша лавы 7 × 2 в глухом камне подальше от клетки away — сухая клетка на камне посреди неё. Под самой
+## землёй места бывает и нет: деревня, лагерь и дворы (сид 20261228) — тогда глубже.
 func _lava_bowl(away: Vector2i, r: int) -> Vector2i:
-	for x in range(r + 8, World.W - r - 8, 5):
-		var c := Vector2i(x, World.surface[x] + 30)
-		if absi(x - away.x) < 2 * r + 10 or c.y > World.H - 30 or Blast.refusal_pack(c, r, 0) != "":
-			continue
-		_fill(c, 9)
-		for dx in range(-3, 4):
-			World.set_tile(c.x + dx, c.y - 1, IDs.T.AIR)
-			World.set_tile(c.x + dx, c.y, IDs.T.LAVA if dx != 0 else IDs.T.AIR)
-			World.set_tile(c.x + dx, c.y + 1, IDs.T.LAVA if dx != 0 else IDs.T.STONE)
-		return c
+	for down in [30, 45, 60]:
+		for x in range(r + 8, World.W - r - 8, 5):
+			var c := Vector2i(x, World.surface[x] + int(down))
+			if absi(x - away.x) < 2 * r + 10 or c.y > World.H - 30 or Blast.refusal_pack(c, r, 0) != "":
+				continue
+			_fill(c, 9)
+			for dx in range(-3, 4):
+				World.set_tile(c.x + dx, c.y - 1, IDs.T.AIR)
+				World.set_tile(c.x + dx, c.y, IDs.T.LAVA if dx != 0 else IDs.T.AIR)
+				World.set_tile(c.x + dx, c.y + 1, IDs.T.LAVA if dx != 0 else IDs.T.STONE)
+			return c
 	return Vector2i(-1, -1)
 
 
