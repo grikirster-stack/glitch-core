@@ -167,6 +167,7 @@ impl GameWorld {
             world.said.extend(world.shop_news());
             world.close_farm_day();
         });
+        self.close_shift();
     }
 
     /// Всходы на лугах. `day` — номер рассвета.

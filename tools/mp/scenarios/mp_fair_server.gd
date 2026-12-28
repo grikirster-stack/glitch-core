@@ -282,7 +282,7 @@ func _blast_site(uid: int, avoid: Vector2) -> Vector2i:
 			var at := Vector2i(x0, World.surface[x0] - 1)
 			if absf(World.cell_to_world(at).x - avoid.x) < 40.0 * World.TILE:
 				continue
-			var free: bool = _site_clear(at)
+			var free: bool = _site_clear(at) and _alone(at, uid)
 			for dx in [-8, -4, 0, 4, 8]:
 				if not free or Blast.refusal_pack(at + Vector2i(dx, 0), Balance.DYNAMITE_RADIUS, uid) != "":
 					free = false
@@ -290,6 +290,17 @@ func _blast_site(uid: int, avoid: Vector2) -> Vector2i:
 			if free:
 				return at
 	return Vector2i(-1, -1)
+
+
+## Рядом с площадкой нет построек другого игрока: у чужой копилки они закрывают ему двор сами (Fair._camped).
+## На сиде 20261228 так и вышло — раньше, чем датчик увидел Аню, и сказано ей было другое.
+func _alone(at: Vector2i, uid: int) -> bool:
+	var reach: int = Fair.camp_reach()
+	for c: Vector2i in World.machines:
+		var builder: int = NetLapse.builder_of(World.machines[c])
+		if builder > 0 and builder != uid and absi(c.x - at.x) <= reach and absi(c.y - at.y) <= reach:
+			return false
+	return true
 
 
 ## Площадке схемы не мешают вода, лава и чужие постройки: на сиде 2718 в её строке стояла вода

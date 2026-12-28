@@ -4,7 +4,7 @@
 mod tests;
 
 use super::{
-    draw::{DIM, PAPER},
+    draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
     steer::nearest,
     Area, Scene,
 };
@@ -16,6 +16,7 @@ use crate::{
     },
     screen::{Device as Hand, STAGE},
     text::{self, wrap},
+    title::{self, MINT, PLAY_FILL},
 };
 use mur_glitch_core::{
     campaign::{
@@ -37,14 +38,12 @@ const ANSWER: usize = 2;
 /// Строки ставят не ближе стольких точек к рисунку, а кнопки — друг к другу.
 const GAP: i32 = 4;
 
-const TITLE: u32 = 0xffe2a8;
-const TEXT: u32 = 0xf3ecda;
+/// Показания прибора и его ответ.
 const READOUT: u32 = 0x99e3d8;
-const NOTE: u32 = 0xffd77e;
-const EDGE: u32 = 0xdba75f;
+const NOTE: u32 = title::GOLD;
 /// Кнопка и главная кнопка: бумага и рамка.
-const BUTTON: (u32, u32) = (0x2b3a4d, 0x8fb4d9);
-const MAIN: (u32, u32) = (0x1f5a4c, 0x73f2c4);
+const BUTTON: (u32, u32) = (CELL, EDGE);
+const MAIN: (u32, u32) = (PLAY_FILL, MINT);
 
 /// Раскладка в обычном кадре: слева рисунок, справа кнопки, над ними слова.
 struct Sheet {
@@ -508,8 +507,7 @@ impl Scene {
         let sheet = self.bench();
         let (big, line) = (sheet.big, sheet.line());
         let Area(x, y, wide, tall) = sheet.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         canvas.label(sheet.head.0, sheet.head.1, 2, mission.label(stop), TITLE);
         let close = if self.phone { "Закрыть" } else { "×" };
         self.draw_push(canvas, (sheet.close, big), close, BUTTON, true);

@@ -3,6 +3,7 @@ use super::*;
 use crate::{Action, App, Button, Gamepad, Screen};
 use mur_glitch_core::{
     canvas::Canvas as Sketch,
+    catalog::balance::NIGHT_END,
     world::{Alarm, Stop},
 };
 use std::{fs, path::PathBuf};
@@ -205,6 +206,21 @@ fn the_alarm_plate_stays_between_the_card_and_the_hands() {
         trip.live(5.);
         assert!(trip.scene().alarm_plate().is_none());
     }
+}
+
+#[test]
+fn a_chapter_greets_the_morning_without_the_totals_of_the_day() {
+    let mut trip = Trip::new("dawn", Device::Keys);
+    trip.app.begin_flight(Chapter::Postcard);
+    trip.live(0.1);
+    let clock = &mut trip.scene().world.clock;
+    let day = clock.day;
+    clock.time = NIGHT_END - 1e-6;
+    trip.live(0.1);
+    assert_eq!(trip.scene().world.clock.day, day + 1);
+    assert!(trip.said(&format!("День {}.", day + 1)) && !trip.said("За день"));
+    let scene = trip.scene();
+    assert!(scene.world.day_report().is_none() && scene.recap_area().is_none());
 }
 
 #[test]

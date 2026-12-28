@@ -43,7 +43,8 @@ func run() -> void:
 	ok("с земли обломок — тёмный силуэт", wreck.haze > Balance.SKY_HAZE_ALPHA * 0.9 and not wreck.announced,
 			"затемнение %.2f" % wreck.haze)
 
-	# Прыжок с земли: голова не достаёт даже до днища.
+	# Прыжок с земли: лапы не достают до пола. Стартовый пригорок бывает вровень с днищем (сид 20261228):
+	# лестница начинается сбоку, и голова в прыжке выше днища, а до пола ещё четыре клетки.
 	var y0: float = player.global_position.y
 	var min_y: float = y0
 	hold(KEY_SPACE)
@@ -53,10 +54,10 @@ func run() -> void:
 		await wait(0.02)
 	release(KEY_SPACE)
 	await wait_until(func() -> bool: return player.on_ground, 2.0)
-	var head: float = min_y - Player.SIZE.y * 0.5
-	var bottom_px: float = float((int(sc["bottom"]) + 1) * World.TILE)
-	ok("с земли не допрыгнуть", head > bottom_px + float(World.TILE),
-			"прыжок %.0f px, до днища осталось %.0f px" % [y0 - min_y, head - bottom_px])
+	var feet: float = min_y + Player.SIZE.y * 0.5
+	var floor_px: float = float(fy * World.TILE)
+	ok("с земли не допрыгнуть", feet > floor_px + float(World.TILE),
+			"прыжок %.0f px, до пола осталось %.0f px" % [y0 - min_y, feet - floor_px])
 
 	# Блоки — камень, как добытый киркой; выбрать его в хотбаре клавишей.
 	player.inv.add(IDs.I.STONE, 40)

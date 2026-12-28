@@ -65,6 +65,7 @@ macro_rules! own {
             backs: _,
             walls: _,
             explored: _,
+            recap: _,
             ledges: _,
             cable: _,
             records: _,

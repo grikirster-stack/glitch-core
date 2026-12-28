@@ -12,6 +12,7 @@ use crate::{
     canvas::Rect,
     catalog::{balance::EMBER_FUEL_MAX, Bucket, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
+    machines::Ladder,
     math::Vec2,
     room::Thing,
     sound::Sound,
@@ -175,6 +176,11 @@ pub enum Reply {
 pub enum Tap {
     /// Это нажатие E, а не работа для лап.
     Use,
+    /// То же самое, но E починит постройку в этой клетке. Показать могли и на облачко над ней.
+    Mend(Cell),
+    /// Показали на облачко над помятой постройкой в этой клетке, а в лапе не камень: сначала его
+    /// надо взять.
+    Arm(Cell),
     /// Сначала надо подойти.
     Far,
     /// Это дверь домика, и до неё надо дойти.
@@ -527,9 +533,29 @@ impl GameWorld {
                 || super::farm::flower::color_of(held.item) != 0)
     }
 
+    /// Постройка, которую это нажатие чинит: помятая или надкушенная под ним, а над помятой — и
+    /// облачко с камнем и молотком. Надкушенную издали крутят, как целую (`Player._worn_under`).
+    fn worn_at(&self, at: Vec2, placing: bool) -> Option<Cell> {
+        let found = self.building_at(self.aim_cell(at)).or_else(|| {
+            // Блок под облачком кирка копает, а клетка призрака ждёт своего блока.
+            let (x, y) = cell_of(at);
+            let digs = !placing && self.cells.solid(self.cells.tile(x, y));
+            let is_free = !digs && self.ghost_at(Cell { x, y }).is_none();
+            Ladder::new(self).dented_at(at).filter(|_| is_free)
+        });
+        let Building {
+            cell,
+            broken,
+            hp,
+            max_hp,
+            ..
+        } = self.buildings[found?];
+        (broken || hp < max_hp && self.away(cell) < REPAIR_REACH).then_some(cell)
+    }
+
     /// Что значит правая кнопка или палец в этой точке. `None` — решают лапы. Постройку, которая
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
-    /// зеркала.
+    /// зеркала. С камнем в лапе чинят и ту, что крутится.
     pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
         if let Some(room) = self.room() {
             return self.tap_in_room(room, at);
@@ -537,9 +563,28 @@ impl GameWorld {
         if self.hero.ride.is_some() {
             return None;
         }
-        let cell = self.aim_cell(at);
+        let aim = self.aim_cell(at);
+        let armed = self.bag.selected_stack().item.mends();
+        // Без камня у самой постройки своё дело: сундук открывают. А блок ставят и туда, где
+        // облачко.
+        let mends = |&cell: &Cell| armed || cell != aim && !(placing && self.can_apply());
+        let worn = self.worn_at(at, placing).filter(mends);
+        if let Some(cell) = worn {
+            // У гондолы и у двери домика E своё: чинить — шаг в сторону.
+            let deed = Deed::Repair;
+            let is_taken = || {
+                let thing = Some(Target { cell, deed });
+                self.cabin_at_hand().is_some() || self.entrance(cell, thing).is_some()
+            };
+            if self.away(cell) >= REPAIR_REACH || !armed && is_taken() {
+                return Some(Tap::Far);
+            } else if !armed {
+                return Some(Tap::Arm(cell));
+            }
+        }
+        let cell = worn.unwrap_or(aim);
         let building = self.building_at(cell);
-        let turns = building.is_some_and(|i| self.buildings[i].turns());
+        let turns = worn.is_none() && building.is_some_and(|i| self.buildings[i].turns());
         let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
         let held = self.catalog.item(self.bag.selected_stack().item).place;
         let pylon = building.is_some_and(|i| self.buildings[i].kind == Kind::Pylon);
@@ -581,6 +626,7 @@ impl GameWorld {
                     | Deed::Collect
                     | Deed::Load
                     | Deed::Use
+                    | Deed::Repair
                     | Deed::Launch
                     | Deed::Read
             )
@@ -608,7 +654,8 @@ impl GameWorld {
             None => target.is_some_and(|target| target.cell == cell && acts(&target.deed)),
         };
         if shown {
-            return Some(Tap::Use);
+            let mends = target.is_some_and(|target| target.deed == Deed::Repair);
+            return Some(if mends { Tap::Mend(cell) } else { Tap::Use });
         } else if !enters && self.shows_far_door(at) {
             return Some(Tap::FarDoor);
         }

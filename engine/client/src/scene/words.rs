@@ -238,7 +238,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
 
 /// Держат ли у этой вещи E, а не нажимают разок.
 pub(super) fn is_held(deed: Deed) -> bool {
-    matches!(deed, Deed::Launch | Deed::Read)
+    matches!(deed, Deed::Launch | Deed::Read | Deed::Repair)
 }
 
 /// Цветок в лапе: у могилки его кладут, а не читают надпись.

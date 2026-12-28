@@ -934,7 +934,9 @@ func paste_code(text: String = "") -> bool:
 			else:
 				taken = true
 				n += 1
-				s["title"] = ("%s %d" % [base, n]).left(40)
+				# Название в сорок букв уступает место номеру: обрежь мы номер, искали бы свободное имя вечно.
+				var number: String = " %d" % n
+				s["title"] = base.left(NAME_MAX - number.length()) + number
 			break
 	if same >= 0:
 		page = _mine_page(same)

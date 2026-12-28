@@ -100,6 +100,7 @@ impl GameWorld {
         let held = self.bag.selected_stack().item;
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
+            self.recap.placed += 1;
             self.note_effort();
             self.spend_placed();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);
@@ -536,8 +537,7 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
 impl Building {
     /// Пора ли её чинить и годится ли для этого вещь.
     pub(super) fn mends_with(&self, item: Item) -> bool {
-        let hurt = self.hp < self.max_hp || self.broken;
-        hurt && matches!(item, Item::STONE | Item::SCRAP)
+        (self.hp < self.max_hp || self.broken) && item.mends()
     }
 
     /// Доска порта: без неё из мира не улететь.

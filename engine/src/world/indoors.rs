@@ -120,16 +120,19 @@ impl GameWorld {
         (ready && near).then_some(hatch)
     }
 
-    /// Дверца, которой достанется E. Доске склада и сундуку рядом она уступает: E у того, на что
-    /// показали, а иначе — у того, кто ближе. `thing` — кому E досталась бы без дверцы.
+    /// Дверца, которой достанется E. Доске склада, сундуку и починке рядом она уступает: E у того,
+    /// на что показали, а иначе — у того, кто ближе. `thing` — кому E досталась бы без дверцы.
     fn hatch(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
         let hatch = self.hatch_near()?;
-        let is_store = |target: &Target| {
-            let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
-            let opens = target.deed == Deed::Open;
-            opens && building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some())
+        let is_rival = |target: &Target| match target.deed {
+            Deed::Repair => true,
+            Deed::Open => {
+                let building = self.building_at(target.cell).map(|i| &self.buildings[i]);
+                building.is_some_and(|b| b.kind == Kind::Storage || b.chest.is_some())
+            }
+            _ => false,
         };
-        let Some(Target { cell, .. }) = thing.filter(is_store) else {
+        let Some(Target { cell, .. }) = thing.filter(is_rival) else {
             return Some(hatch);
         };
         let middle = |Cell { x, y }: Cell| center((x, y));
@@ -140,7 +143,7 @@ impl GameWorld {
     }
 
     /// Дверь, в которую войдёт E: у домика она важнее всего вокруг, а дверца котолёта — после доски
-    /// склада. `thing` — кому E досталась бы без двери.
+    /// склада и починки. `thing` — кому E досталась бы без двери.
     pub(super) fn entrance(&self, aim: Cell, thing: Option<Target>) -> Option<Vec2> {
         let house = self
             .house_near()

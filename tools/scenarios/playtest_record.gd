@@ -16,6 +16,11 @@ func run() -> void:
 	scene.add_child(log)
 	await wait(0.5)
 	ok("файл записи создан", FileAccess.file_exists(log.path), log.path)
+	# Версия и мир — в шапке: по записям 26.12.2026 было не узнать, дошло ли до ребёнка исправление.
+	var head: String = FileAccess.get_file_as_string(log.path).get_slice("| время |", 0)
+	ok("шапка называет версию игры, край, день и номер мира", head.contains("версия %s;" % Profile.build_version())
+			and head.contains("мир: %s, день %d, номер %d" % [Biomes.name_of(World.biome), Game.day_number,
+					World.world_seed]) and head.contains("- режим: глава"), head)
 	# Карточка по кругу между целью и подсказкой «как» (#1473): в записи ребёнка пятьдесят
 	# «целей» за одиннадцать минут были двумя. Строка — новая карточка или новый счёт.
 	var goals0: int = log.goals

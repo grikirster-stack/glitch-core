@@ -1,6 +1,6 @@
 //! Инструменты под миникартой. Между кнопками остаётся видимый зазор,
 //! но касание в нём тоже забирает панель, чтобы не оставить мазок в мире.
-use super::{hud, inside, text, Area, Canvas, Device, Scene, MINT};
+use super::{inside, text, tool_control, Area, Canvas, Device, Scene};
 use mur_glitch_core::editor::palette::Tool;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -88,21 +88,8 @@ impl Scene {
                 _ => false,
             };
             let hot = keys && !off && inside(area, self.pointer);
-            let (fill, edge, ink) = if active {
-                (0x27524e, 0xffdb72, hud::LINE)
-            } else if off {
-                (hud::PLATE, 0x604c51, 0x998e91)
-            } else if hot {
-                (0x654e50, hud::LINE, hud::LINE)
-            } else {
-                (hud::PLATE, MINT, hud::LINE)
-            };
             let [x, y, w, h] = area;
-            canvas.panel(x + 1, y + 1, w - 2, h - 2, fill);
-            canvas.border(x + 1, y + 1, w - 2, h - 2, edge);
-            if active {
-                canvas.border(x + 2, y + 2, w - 4, h - 4, edge);
-            }
+            let ink = tool_control(canvas, [x + 1, y + 1, w - 2, h - 2], active, hot, off);
             command.glyph(canvas, area, keys, ink, tools.density());
         }
     }

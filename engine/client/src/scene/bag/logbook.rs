@@ -1,15 +1,11 @@
 //! Путевой журнал рейса (страница «@journal» из scripts/campaign/flight_desk.gd): что делать сейчас, что ещё в
 //! этом этапе, чем кончились прежние главы и дела. В главе он вместо обычного журнала.
 use super::{
-    draw::{DIM, PAPER, TEXT},
+    draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
     Area, Scene,
 };
-use crate::{render::Canvas, screen::STAGE, text};
+use crate::{render::Canvas, screen::STAGE, text, title};
 use mur_glitch_core::world::Logbook as Pages;
-
-const TITLE: u32 = 0xffe2a8;
-const NOW: u32 = 0xffd77e;
-const EDGE: u32 = 0xdba75f;
 
 struct Sheet {
     big: i32,
@@ -70,7 +66,7 @@ impl Scene {
         let sheet = self.paper_sheet();
         let letters = text::fit(sheet.list.2 / sheet.big);
         let retold = |words: &str| self.retell(words);
-        let parts = [(&pages.now, NOW)].into_iter();
+        let parts = [(&pages.now, title::GOLD)].into_iter();
         let parts = parts.chain(pages.lines.iter().map(|line| (line, TEXT)));
         let mut lines = Vec::new();
         for (part, ink) in parts.filter(|(part, _)| !part.is_empty()) {
@@ -155,12 +151,10 @@ impl Scene {
         let sheet = self.paper_sheet();
         let (big, line, shown) = (sheet.big, sheet.line(), sheet.rows());
         let Area(x, y, wide, tall) = sheet.frame;
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         canvas.label(sheet.head.0, sheet.head.1, 2, &open.pages.title, TITLE);
         let close = if self.phone { "Закрыть" } else { "×" };
-        let colors = (0x2b3a4d, 0x8fb4d9);
-        self.draw_push(canvas, (sheet.close, big), close, colors, true);
+        self.draw_push(canvas, (sheet.close, big), close, (CELL, EDGE), true);
         let Area(left, top, across, high) = sheet.list;
         let rows = open.lines.iter().skip(open.first).take(shown);
         for (row, (words, ink)) in (0..).zip(rows) {
@@ -171,7 +165,7 @@ impl Scene {
             // Полоска справа: сколько журнала видно и где.
             let part = |n: usize| high * n as i32 / all as i32;
             let bar = left + across + 3;
-            canvas.rect(bar, top, 3, high, 0x2f3b4d);
+            canvas.rect(bar, top, 3, high, CELL);
             canvas.rect(bar, top + part(open.first), 3, part(shown).max(8), EDGE);
         }
         if !self.phone {

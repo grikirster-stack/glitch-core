@@ -5,7 +5,6 @@ mod tests;
 
 use super::{
     bag::Wish,
-    hud::{LINE, PLATE},
     light::{Light, Material},
     now::{holds, Area},
     Scene, STEP,
@@ -14,6 +13,7 @@ use crate::{
     render::{blend, Canvas},
     screen::STAGE,
     text::{self, wrap},
+    title::{shade, wide_button, BACKGROUND, GOLD, LIGHT, MINT, PLAY_FILL, PLAY_HOVER, TEXT},
 };
 use mur_glitch_core::{
     campaign::Chapter,
@@ -38,15 +38,9 @@ const KNOCKS: [(f64, bool); 3] = [(2.15, false), (2.61, false), (3.07, true)];
 const STAR: f64 = 20.;
 const STEP_X: i32 = 150;
 
-const WIN: u32 = 0x66ffb3;
-const SOFT: u32 = 0xd9e6ff;
-const TEXT: u32 = 0xebf0ff;
-const GOLD: u32 = 0xffd640;
+/// Золото звезды и подпись той, что не досталась.
+const STARLIGHT: u32 = 0xffd640;
 const DIM: u32 = 0x99a3b8;
-const STATS: u32 = 0xbfd1f2;
-/// Кнопки: главная и остальные.
-const MAIN: (u32, u32) = (0x176858, 0x61f5d2);
-const OTHER: (u32, u32) = (0x172135, 0x6f8bb5);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Choice {
@@ -294,7 +288,7 @@ impl Scene {
             stars.blob(star(middle, STAR), Rgba::opaque(0x1b2130));
             if got && grown > 0. {
                 let pop = 1. + 0.35 * (grown * PI).sin();
-                stars.blob(star(middle, STAR * grown * pop), Rgba::opaque(GOLD));
+                stars.blob(star(middle, STAR * grown * pop), Rgba::opaque(STARLIGHT));
             }
         }
     }
@@ -339,10 +333,10 @@ impl Scene {
             8,
             3,
             &format!("Глава {number} пройдена"),
-            WIN,
+            MINT,
         );
         let name = chapter.book().title;
-        center(canvas, middle, 36, 2, &format!("«{name}»"), SOFT);
+        center(canvas, middle, 36, 2, &format!("«{name}»"), LIGHT);
         canvas.play(&finale.stars.list, (0, 0), light, Material::Lit);
         let labels = [
             "пройдена".to_owned(),
@@ -368,7 +362,7 @@ impl Scene {
             y += 3;
         }
         let stats = format!("Время главы: {}   Передышек: {deaths}", clock(*took));
-        center(canvas, middle, y + 5, big, &stats, STATS);
+        center(canvas, middle, y + 5, big, &stats, LIGHT);
         let at = self.finale_cursor();
         for (choice, area) in self.choices(finale) {
             let words = match choice {
@@ -378,34 +372,19 @@ impl Scene {
                 Choice::Leave => "В меню".into(),
             };
             let is_main = matches!(choice, Choice::Next(_) | Choice::Stay);
-            let (paper, edge) = if is_main { MAIN } else { OTHER };
-            let is_hot =
-                holds(area, at) && !self.by_touch() || self.is_steered() && holds(area, at);
-            let paper = blend(paper, 0xffffff, if is_hot { 40 } else { 0 });
-            let paper = if *shown < GUARD {
-                blend(PLATE, paper, 128)
+            let is_hot = holds(area, at) && (!self.by_touch() || self.is_steered());
+            let fill = match (is_main, is_hot) {
+                (true, true) => PLAY_HOVER,
+                (true, false) => PLAY_FILL,
+                (false, _) => shade(is_hot, false),
+            };
+            let fill = if *shown < GUARD {
+                blend(BACKGROUND, fill, 128)
             } else {
-                paper
+                fill
             };
             let [x, y, wide, tall] = area;
-            canvas.rect(x, y, wide, tall, paper);
-            canvas.border(x, y, wide, tall, edge);
-            if is_hot {
-                canvas.border(x - 1, y - 1, wide + 2, tall + 2, edge);
-            }
-            let size = if text::width(&words, 2) <= wide - 6 {
-                2
-            } else {
-                1
-            };
-            center(
-                canvas,
-                x + wide / 2,
-                y + (tall - 7 * size) / 2,
-                size,
-                &words,
-                LINE,
-            );
+            wide_button(canvas, (x, y, wide, tall), &words, is_main || is_hot, fill);
         }
     }
 }

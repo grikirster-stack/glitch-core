@@ -6,14 +6,19 @@ class_name UpdateCheck
 ## Черновик, пререлиз и чужой адрес отбрасываются целиком.
 
 const RELEASES_URL: String = "https://api.github.com/repos/grikirster-stack/glitch-core/releases/latest"
-const APK_SUFFIX: String = "-android.apk"
+## Файл игры для каждой системы (OS.get_name()): имя в релизе кончается так (release.yml).
+const FILE_ENDS: Dictionary = {
+	"Android": "-android.apk",
+	"Windows": "-windows-x86_64.zip",
+	"Linux": "-linux-x86_64.zip",
+}
 ## Файл стабильного канала (docs/adr/0015-release-channels.md): версия, которая лежит в
 ## магазинах. Его спрашивает сборка для магазина (Store) — вместо релизов GitHub.
 const CHANNEL_URL: String = "https://raw.githubusercontent.com/grikirster-stack/glitch-core/main/channels/stable.json"
 const CHANNEL_FORMAT: String = "glitch-channel/1"
 
 
-## JSON последнего релиза → {tag, html_url, apk_url}. {} при любой проблеме.
+## JSON последнего релиза → {tag, html_url, files: {система: ссылка}}. {} при любой проблеме.
 static func parse_release(json_text: String) -> Dictionary:
 	var text: String = json_text.strip_edges()
 	if not text.begins_with("{"):
@@ -30,20 +35,26 @@ static func parse_release(json_text: String) -> Dictionary:
 	var html_url: String = str(data.get("html_url", ""))
 	if not _is_github_https(html_url):
 		return {}
-	var apk_url: String = ""
+	var files: Dictionary = {}
 	var assets: Variant = data.get("assets", [])
 	if typeof(assets) == TYPE_ARRAY:
 		for raw in assets:
 			if typeof(raw) != TYPE_DICTIONARY:
 				continue
 			var asset: Dictionary = raw
-			if not str(asset.get("name", "")).ends_with(APK_SUFFIX):
-				continue
+			var system: String = system_of(str(asset.get("name", "")))
 			var url: String = str(asset.get("browser_download_url", ""))
-			if _is_github_https(url):
-				apk_url = url
-			break
-	return {"tag": tag, "html_url": html_url, "apk_url": apk_url}
+			if system != "" and not files.has(system) and _is_github_https(url):
+				files[system] = url
+	return {"tag": tag, "html_url": html_url, "files": files}
+
+
+## Для какой системы этот файл — по концу имени или ссылки. "" — не файл игры, а страница или заметки.
+static func system_of(link: String) -> String:
+	for system in FILE_ENDS:
+		if link.ends_with(String(FILE_ENDS[system])):
+			return system
+	return ""
 
 
 ## JSON файла канала → {tag, worlds}. {} — это не файл стабильного канала или версии в нём

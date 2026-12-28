@@ -401,6 +401,7 @@ impl Scene {
     /// при смене размера окна сама по себе не двигает лепестки и снежинки.
     pub fn step_effects(&mut self, dt: f64) {
         self.step_glitch(dt);
+        self.age_recap(dt);
         let world = &self.world;
         let camera = self.editor_camera();
         let eye = camera.map_or(world.hero.position, |camera| camera.center());

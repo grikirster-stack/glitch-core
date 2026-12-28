@@ -93,6 +93,8 @@ func _small_copies() -> void:
 	if sealed.size() > FriendShare.HEADER:
 		sealed.encode_u32(8, sealed.decode_u32(8) + 1)
 	ok("заявленная длина должна совпасть с распакованной", FriendShare.decode(sealed).is_empty())
+	ok("байты после конца работы не вешают игру",
+			FriendShare.decode(FriendShare.encode(scheme) + PackedByteArray([0, 0, 0])) == scheme)
 	var invalid: Dictionary = scheme.duplicate(true)
 	if not invalid.is_empty():
 		invalid["cells"][0][0] = 25

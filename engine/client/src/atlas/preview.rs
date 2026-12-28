@@ -1,5 +1,5 @@
 //! Проба тумана на рельефе нового края. Карту игрока и её сохранение не меняет.
-use super::{blend, Canvas, Page, Terrain, GOLD, IVORY, MINT, TOP};
+use super::{blend, Canvas, Page, Terrain, GOLD, MINT, TEXT, TOP};
 use mur_glitch_core::{
     fog::Fog,
     terrain::{HEIGHT, WIDTH},
@@ -73,7 +73,7 @@ impl Preview {
         }
         c.rect(cx, TOP as i32 + cy, 1, 1, GOLD);
         // Вместо легенды показываем участок вокруг указателя с увеличением в четыре раза.
-        c.rect(141, 280, 168, 72, 0x735985);
+        c.rect(141, 280, 168, 72, crate::title::BORDER);
         c.rect(143, 282, 164, 68, 0);
         for dy in -8..=8 {
             for dx in -20..=20 {
@@ -85,7 +85,7 @@ impl Preview {
             }
         }
         c.label(330, 284, 2, "ВЕДИ ПО КАРТЕ", MINT);
-        c.label(330, 309, 2, "КОСНИСЬ СНОВА", IVORY);
+        c.label(330, 309, 2, "КОСНИСЬ СНОВА", TEXT);
         c.label(330, 330, 2, "ДЛЯ ПОВОРОТА", GOLD);
     }
 }

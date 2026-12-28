@@ -1,6 +1,6 @@
 //! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки или растения и строка,
 //! которая отвечает игроку.
-//! Цвета — из scripts/ui/hud.gd.
+//! Сигнальные цвета из scripts/ui/hud.gd, фон и буквы общие с меню.
 use super::{
     crew,
     now::{holds, Area},
@@ -9,7 +9,7 @@ use super::{
 use crate::{
     render::{blend, Canvas},
     screen::Device,
-    text,
+    text, title,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -28,9 +28,7 @@ use mur_glitch_core::{
     worldgen::{Cell, PlantKind},
 };
 
-pub(super) const PLATE: u32 = 0x221a20;
-pub(super) const PLATE_HI: u32 = 0x3a2e34;
-pub(super) const LINE: u32 = 0xefe8d8;
+pub(super) use crate::title::{BACKGROUND as PLATE, INK as PLATE_HI, TEXT as LINE};
 pub(super) const CHOSEN: u32 = 0xfff1a8;
 pub(super) const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
@@ -39,7 +37,10 @@ pub(super) const DANGER: u32 = 0xf0306a;
 /// Высота строки ответа вместе с полями.
 const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
-pub(super) const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
+pub(super) const VEIL: [u8; 4] = {
+    let [_, r, g, b] = PLATE.to_be_bytes();
+    [r, g, b, 0xd1]
+};
 /// Заряд импульса.
 const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
 /// Полоска дня под часами.
@@ -366,23 +367,27 @@ impl Scene {
         let status = words::status(&self.world, building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
+        // Пока её чинят, забирать и крутить незачем: палец на плашке держит E.
+        let mends = target.is_some_and(|target| target.deed == Deed::Repair);
         let keys = |words: Vec<Option<String>>, comma: &str| {
             let words: Vec<_> = words.into_iter().flatten().collect();
             (!words.is_empty()).then(|| words.join(comma))
         };
         let keys = match self.device {
-            Device::Touch if self.is_takeable(i) => {
+            Device::Touch if self.is_takeable(i) && !mends => {
                 let take = format!("Забрать: {name}");
                 let line = keys(vec![Some(take), deed], ". ");
                 return Some(status.into_iter().chain(line).collect());
             }
             Device::Touch => {
-                let chest = building.chest.as_ref().filter(|_| !building.permanent);
+                let chest = building.chest.as_ref();
+                let chest = chest.filter(|_| !building.permanent && !mends);
                 let full = chest.map(|_| "Пустой можно забрать".to_owned());
                 keys(vec![deed, full], ". ")
             }
             Device::Keys | Device::Gamepad => {
-                let turn = words::turn(&self.world, building.cell).map(str::to_owned);
+                let turn = words::turn(&self.world, building.cell).filter(|_| !mends);
+                let turn = turn.map(str::to_owned);
                 let stays = building.permanent || self.world.is_lamp_soiled(building.cell);
                 let stays = stays || self.world.is_fused(i);
                 // Червя из дома не выгоняют.
@@ -677,6 +682,7 @@ impl Scene {
         self.draw_waiting(canvas);
         self.draw_paper(canvas);
         self.draw_discovery(canvas);
+        self.draw_recap(canvas);
     }
 
     pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
@@ -934,11 +940,7 @@ impl Scene {
         let chosen = bag.selected == number;
         let area = Rect::new(x as f32, y as f32, side as f32, side as f32);
         canvas.fill(area, VEIL, (0, 0));
-        let edge = if chosen {
-            CHOSEN
-        } else {
-            blend(PLATE, LINE, 56)
-        };
+        let edge = if chosen { CHOSEN } else { title::BORDER };
         canvas.frame(x, y, side, edge);
         if chosen {
             canvas.frame(x + 1, y + 1, side - 2, edge);

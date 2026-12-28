@@ -1,7 +1,7 @@
 //! Пиксельный пейзаж Мурры. Вся анимация привязана к шагу мира, включая
 //! облака, блики и огни. Два снимка в один и тот же момент совпадут.
 
-use crate::{screen::STAGE, Action, BUTTONS};
+use crate::{screen::STAGE, title, Action, BUTTONS};
 use mur_glitch_core::episode::{World, AIR, CELL as TILE, COLS, DIRT, ROWS, STONE};
 
 const INK: u32 = 0x221b36;
@@ -53,15 +53,15 @@ pub(crate) fn draw(
         let color = match action {
             // Чужой файл принимает атлас.
             Action::File => continue,
-            Action::Atlas => MINT,
-            Action::Dig if target == DIRT => GOLD,
-            Action::Place if can_place => MINT,
+            Action::Atlas => title::MINT,
+            Action::Dig if target == DIRT => title::GOLD,
+            Action::Place if can_place => title::MINT,
             Action::Save => match message {
-                Some("OK") => MINT,
+                Some("OK") => title::MINT,
                 Some(_) => 0xff786f,
-                None => IVORY,
+                None => title::TEXT,
             },
-            _ => IVORY,
+            _ => title::TEXT,
         };
         scene.button(cx, cy, action, pressed(action), color, message);
     }
@@ -465,17 +465,10 @@ impl Canvas<'_> {
         }
     }
 
-    pub(super) fn panel(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
-        self.rect(x + 5, y, w - 10, h, color);
-        self.rect(x + 2, y + 2, w - 4, h - 4, color);
-        self.rect(x, y + 5, w, h - 10, color);
-    }
-
     fn counter(&mut self, n: u16) {
         let digits = n.checked_ilog10().unwrap_or(0) as i32 + 1;
         let width = 42 + digits * 12;
-        self.panel(10, 11, width, 31, INK);
-        self.panel(12, 13, width - 4, 26, 0x443352);
+        title::panel(self, (10, 11, width, 31), title::BORDER, title::INK);
         self.ground(16, 16, DIRT, true, true);
         let mut num = n;
         for i in 0..digits {
@@ -488,7 +481,7 @@ impl Canvas<'_> {
                         19 + k / 3 * 3,
                         3,
                         3,
-                        IVORY,
+                        title::TEXT,
                     );
                 }
             }
@@ -505,16 +498,13 @@ impl Canvas<'_> {
         message: Option<&str>,
     ) {
         let y = if down { y + 2 } else { y };
-        let face = if down { 0x66517a } else { 0x3e3254 };
-        self.panel(x - 24, y - 24, 48, 50, INK);
-        self.panel(
-            x - 22,
-            y - 22,
-            44,
-            44,
-            if color == IVORY { 0x81678c } else { color },
+        let face = title::shade(down, down);
+        title::panel(
+            self,
+            (x - 22, y - 22, 44, 44),
+            if down { title::MINT } else { title::BORDER },
+            face,
         );
-        self.panel(x - 20, y - 20, 40, 40, face);
         let mut bar = |u: i32, v: i32, w: i32, h: i32| self.rect(x + u, y + v, w, h, color);
         match action {
             Action::Left | Action::Right | Action::Jump => {

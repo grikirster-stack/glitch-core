@@ -229,6 +229,20 @@ impl Inventory {
         }
     }
 
+    /// Берёт в лапу вещь, где бы в рюкзаке она ни лежала: из глубины меняет местами с той, что в
+    /// лапе (`Player._take_in_hand`).
+    pub fn grab(&mut self, item: Item) {
+        if self.selected_stack().item == item {
+            return;
+        }
+        let slots = &self.slots[..self.open.max(self.hotbar)];
+        match slots.iter().position(|slot| slot.item == item) {
+            Some(slot) if slot < self.hotbar => self.selected = slot,
+            Some(slot) => self.swap(self.selected, slot),
+            None => {}
+        }
+    }
+
     /// Тратит одну вещь из лапы.
     pub fn spend_held(&mut self) {
         if let Some(slot) = self.slots.get_mut(self.selected) {

@@ -4,7 +4,7 @@
 mod tests;
 
 use super::{
-    draw::{CELL, DIM, EDGE, GOOD, HELD, PAPER, TEXT, TITLE, WARN},
+    draw::{CELL, DIM, EDGE, GOOD, PAPER, TEXT, TITLE, WARN},
     steer::nearest,
     Area, Scene, Wish,
 };
@@ -337,8 +337,7 @@ impl Scene {
     pub(super) fn draw_chat(&self, canvas: &mut Canvas, panel: &ChatPanel) {
         let plan = self.chat_plan();
         let (big, Area(x, y, wide, tall)) = (plan.big, plan.frame);
-        canvas.rect(x, y, wide, tall, PAPER);
-        canvas.border(x, y, wide, tall, EDGE);
+        crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         canvas.label(plan.field.0, plan.close.1 + 2 * big, big + 1, "Чат", TITLE);
         let hint = match self.device {
             Device::Keys if self.why_silent(Mode::Text).is_none() => {
@@ -372,8 +371,7 @@ impl Scene {
     fn draw_field(&self, canvas: &mut Canvas, panel: &ChatPanel, area: Area) {
         let big = self.chat_plan().big;
         let Area(x, y, wide, tall) = area;
-        canvas.rect(x, y, wide, tall, CELL);
-        canvas.border(x, y, wide, tall, EDGE);
+        crate::title::panel(canvas, (x, y, wide, tall), EDGE, CELL);
         let top = y + (tall - 7 * big) / 2;
         if panel.text.is_empty() {
             return canvas.label(x + 7, top, big, "Напиши друзьям…", DIM);
@@ -387,8 +385,7 @@ impl Scene {
     fn draw_talk_key(&self, canvas: &mut Canvas, spot: Spot, area: Area, is_hot: bool) {
         let big = self.chat_plan().big;
         let Area(x, y, wide, tall) = area;
-        canvas.rect(x, y, wide, tall, CELL);
-        canvas.border(x, y, wide, tall, if is_hot { HELD } else { EDGE });
+        crate::title::control(canvas, (x, y, wide, tall), is_hot);
         let letter = |letter: char| letter.to_string();
         let words = match spot {
             Spot::Close if self.phone => "Закрыть".into(),
