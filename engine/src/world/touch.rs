@@ -747,13 +747,27 @@ impl GameWorld {
         if self.is_stuck_open(cell) {
             return Reply::Blocked(cell);
         }
+        self.toggle_door(cell);
+        Reply::Switched(cell)
+    }
+
+    /// В обзоре котика нет в проёме. Его сохранённая позиция на улице
+    /// нужна для выхода из редактора и не мешает закрыть дверь.
+    pub fn editor_door(&mut self, cell: Cell) -> bool {
+        if !self.is_workshop() || !crate::paws::inside((cell.x, cell.y)) || !self.is_door(cell) {
+            return false;
+        }
+        self.toggle_door(cell);
+        true
+    }
+
+    fn toggle_door(&mut self, cell: Cell) {
         let next = match Tile(self.cells.tile(cell.x, cell.y)) {
             Tile::DOOR => Tile::DOOR_OPEN,
             _ => Tile::DOOR,
         };
         self.set_tile(cell.x, cell.y, next.0);
         self.hear_door(cell, next);
-        Reply::Switched(cell)
     }
 
     /// Положить вещь из лапы. Пока E зажата, она кладёт снова, как только появится место.
@@ -773,7 +787,7 @@ impl GameWorld {
         let Building { kind, cell, .. } = self.buildings[i];
         let held = self.bag.selected_stack().item;
         match kind {
-            Kind::Burner => return Some(self.stoke(i)),
+            Kind::Burner => return Some(self.stoke(i, self.bag.selected_stack())),
             Kind::Ember if held == Item::COAL => {
                 let reply = self.add_coal(i);
                 if matches!(reply, Reply::Loaded(_)) {
@@ -781,13 +795,9 @@ impl GameWorld {
                 }
                 return Some(reply);
             }
-            Kind::Pharos => return Some(self.tend_lighthouse(i)),
-            Kind::Lever => self.flip(i),
-            Kind::Button => self.press(i),
+            Kind::Pharos => return Some(self.tend_lighthouse(i, held)),
             Kind::Dispenser if held == Item::FLOWER => return Some(self.tie_flower(i)),
-            Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
             Kind::Barrel => return Some(self.draw_water(i)),
-            Kind::Siren => return Some(self.sound_siren(i)),
             Kind::LightBud => return Some(self.pluck(i)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
             Kind::Dynamite | Kind::AtomBomb => return self.tend_fuse(i),
@@ -805,18 +815,48 @@ impl GameWorld {
                 self.work_pylon(cell);
                 return None;
             }
-            Kind::Piano => {
-                self.play_note(i);
-                self.hero.feats.sang = true;
-                return Some(Reply::Switched(cell));
-            }
             Kind::Goal | Kind::Hoop => {
                 self.clear_score(i);
                 return None;
             }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
+            _ => self.switch_device(i).or(Some(Reply::Foreign(cell))),
+        }
+    }
+
+    /// Player.edit_use переключает устройство пустой лапой. В обзоре
+    /// не подходим к клетке и не бросаем уголь из рюкзака в огонёк.
+    pub fn editor_switch(&mut self, cell: Cell) -> Option<Reply> {
+        if !self.is_workshop() {
+            return None;
+        }
+        let i = self.building_at(cell)?;
+        let reply = match &self.buildings[i].work {
+            Work::Burner(_) => self.stoke(i, Stack::EMPTY),
+            Work::Pharos(pharos) if pharos.color == YELLOW => {
+                self.tend_lighthouse(i, Stack::EMPTY.item)
+            }
+            _ => self.switch_device(i)?,
+        };
+        self.hear(Sound::Pickup, -12., 1.2);
+        Some(reply)
+    }
+
+    /// Одинаковое действие у пустой лапы на прогулке и в обзоре.
+    fn switch_device(&mut self, i: usize) -> Option<Reply> {
+        let Building { kind, cell, .. } = self.buildings[i];
+        match kind {
+            Kind::Lever => self.flip(i),
+            Kind::Button => self.press(i),
+            Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
+            Kind::Siren => return Some(self.sound_siren(i)),
+            Kind::Piano => {
+                self.play_note(i);
+                self.hero.feats.sang = true;
+                return Some(Reply::Switched(cell));
+            }
             _ if self.toggle(i) => {}
-            _ => return Some(Reply::Foreign(cell)),
+            _ => return None,
         }
         self.hear_switch(i);
         Some(Reply::Switched(cell))
@@ -855,8 +895,7 @@ impl GameWorld {
 
     /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
     /// в рюкзак, а то, что уже горело, пропадает.
-    fn stoke(&mut self, i: usize) -> Reply {
-        let held = self.bag.selected_stack();
+    fn stoke(&mut self, i: usize, held: Stack) -> Reply {
         let building = &mut self.buildings[i];
         let cell = building.cell;
         let Work::Burner(burner) = &mut building.work else {
@@ -921,8 +960,7 @@ impl GameWorld {
     }
 
     /// Вставить линзу, а без неё погасить или зажечь прожектор.
-    fn tend_lighthouse(&mut self, i: usize) -> Reply {
-        let held = self.bag.selected_stack().item;
+    fn tend_lighthouse(&mut self, i: usize, held: Item) -> Reply {
         let cell = self.buildings[i].cell;
         let Work::Pharos(pharos) = &mut self.buildings[i].work else {
             return Reply::Foreign(cell);

@@ -137,6 +137,7 @@ var _ctrl_text_w: float = CTRL_TEXT_W
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
 ## Карточка «С возвращением!» (Away, docs/come-back.md): что выросло, пока игрока не было.
 var away_box: VBoxContainer
+var away_scroll: ScrollContainer
 var away_rows: VBoxContainer
 var away_button: Button
 ## Вопрос о зове на телефон (PhoneCalls.offer, ADR-018 § 2.2): один раз, две одинаковые кнопки —
@@ -198,6 +199,8 @@ func apply_scale(f: float) -> void:
 		_fit_skills()   # окно повернули или растянули, пока открыты навыки
 	if controls_box != null and controls_box.visible:
 		_refresh_controls()
+	if away_box != null and away_box.visible:
+		_fit_away()
 
 
 func is_open() -> bool:
@@ -977,10 +980,9 @@ func _control_row_height(row: Array) -> float:
 	return maxf(_wrapped_height(String(row[0]), CTRL_KEY_W), _wrapped_height(String(row[1]), _ctrl_text_w))
 
 
-## Высота подписи шрифтом таблицы при переносе по словам в ширину width.
-func _wrapped_height(text: String, width: float) -> float:
+## Высота подписи шрифтом таблицы (или кегля size) при переносе по словам в ширину width.
+func _wrapped_height(text: String, width: float, size: int = UI.FONT["small"]) -> float:
 	var font: Font = controls_lead.get_theme_font("font")
-	var size: int = int(UI.FONT["small"])
 	var line_h: float = font.get_height(size)
 	var lines: int = maxi(1, int(round(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT,
 			width, size).y / line_h)))
@@ -1153,6 +1155,9 @@ func _button(text: String) -> Button:
 ## кнопку «Играть». В одиночной игре мир при этом стоит, как на паузе: прочитать можно спокойно.
 
 const AWAY_ICON: float = 32.0
+## Зазор между строками карточки и окно строк не ниже этого, px.
+const AWAY_SEP: float = 6.0
+const AWAY_ROWS_MIN: float = 96.0
 const AWAY_TITLE: String = "С ВОЗВРАЩЕНИЕМ!"   # i18n: таблица
 const AWAY_HELLO: String = "С возвращением!"   # i18n: таблица
 
@@ -1162,9 +1167,12 @@ func _build_away(page: VBoxContainer) -> void:
 	away_box.add_theme_constant_override("separation", 10)
 	away_box.visible = false
 	page.add_child(away_box)
+	away_scroll = ScrollContainer.new()
+	away_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	away_box.add_child(away_scroll)
 	away_rows = VBoxContainer.new()
-	away_rows.add_theme_constant_override("separation", 6)
-	away_box.add_child(away_rows)
+	away_rows.add_theme_constant_override("separation", int(AWAY_SEP))
+	away_scroll.add_child(away_rows)
 	away_button = _button(tr("Играть"))
 	away_button.pressed.connect(close.bind(true))
 	away_box.add_child(away_button)
@@ -1244,7 +1252,26 @@ func show_away(rows: Array) -> bool:
 	away_box.visible = true
 	# Не звать — пока не включили (ADR-018 § 2.2): в фокусе для клавиатуры — «Не звать».
 	(calls_no if calls_box.visible else away_button).grab_focus()
+	away_scroll.scroll_vertical = 0
+	_fit_away()
 	return true
+
+
+## Строки — в окне прокрутки, кнопка — под ним и всегда на экране: на телефоне лёжа семь длинных строк выше экрана, и
+## единственная кнопка «Играть» уходила за нижний край. Влезло всё — прокрутки нет. Высоту считаем по шрифту сами,
+## как у «Управления»: подпись с переносом узнаёт свою только после раскладки.
+func _fit_away() -> void:
+	var rows_h: float = -AWAY_SEP
+	for line in away_rows.get_children():
+		var said: Label = line.get_child(1) as Label
+		rows_h += AWAY_SEP + maxf(AWAY_ICON, _wrapped_height(said.text, said.custom_minimum_size.x, UI.FONT["body"]))
+	# Поля подложки, заголовок, приветствие, кнопка или вопрос о зове и зазоры между ними.
+	var rest: float = 16.0 + title_label.get_combined_minimum_size().y + _wrapped_height(hint_label.text, COL_W, UI.FONT["small"]) + 40.0
+	if calls_box.visible:
+		rest += _wrapped_height(calls_label.text, COL_W, UI.FONT["body"]) + _wrapped_height(tr(CALLS_NOTE), COL_W, UI.FONT["small"]) + 12.0
+	rest += BUTTON_H
+	var free_h: float = root.size.y - UI.PANEL_MARGIN - rest
+	away_scroll.custom_minimum_size = Vector2(COL_W, clampf(rows_h + 4.0, 0.0, maxf(AWAY_ROWS_MIN, free_h)))
 
 
 ## Пояснение под вопросом о зове: когда и о чём зовут, где выключить.

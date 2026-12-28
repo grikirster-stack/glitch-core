@@ -15774,9 +15774,21 @@ msgstr "%s while you were away — %s."
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Fish in the fish banks: was %d, now %d."
 
+#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "В новом мире посажено семечко"
+msgstr "A seed was planted in the new world"
+
 #: scripts/net/net_away.gd
 msgid "Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."
 msgstr "Your hero and backpack are safe. Build something new and it will be yours again."
+
+#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "За озером выросла роща «%s»"
+msgstr "A grove grew across the lake: “%s”"
 
 #: scripts/net/net_away.gd
 msgid "Заходили: %s."
@@ -15794,6 +15806,16 @@ msgstr "Also calling: %d — the bell shows who and where."
 msgid "Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d."
 msgstr "Your worker cats are waiting: place a workplace and they will come. Cats waiting: %d."
 
+#. карточка вернувшемуся в сетевой мир: на сигнал котёнок впервые спел имя рощи сам, без повторов
+#: scripts/net/net_away.gd
+msgid "Котёнок запел сам"
+msgstr "The kitten sang all by itself"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили"
+msgstr "The knock from below was answered"
+
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Новая постройка"
@@ -15803,6 +15825,11 @@ msgstr "New building"
 #: scripts/world/chronicle.gd
 msgid "Новые постройки"
 msgstr "New buildings"
+
+#. карточка вернувшемуся в сетевой мир: друзья дали имена новым местам за озером; %d — скольким
+#: scripts/net/net_away.gd
+msgid "Новых имён за озером: %d"
+msgstr "New names across the lake: %d"
 
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
@@ -15822,6 +15849,16 @@ msgstr "Welcome back!"
 #: scripts/net/net_away.gd
 msgid "С возвращением! Тебя не было %s."
 msgstr "Welcome back! You were away for %s."
+
+#: scripts/net/net_away.gd
+msgid "Сложено писем: %d"
+msgstr "Letters put together: %d"
+
+#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Сложено: %s"
+msgstr "Put together: %s"
 
 #: scripts/net/net_away.gd
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
@@ -24565,11 +24602,6 @@ msgstr "A parcel arrived: %s. Not all of it fit in the chests — you have the r
 
 #. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
 #: scripts/world/chronicle.gd
-msgid "В новом мире посажено семечко"
-msgstr "A seed was planted in the new world"
-
-#. хроника мира: игрок слетал через телескоп в новый мир и оставил там семечко; %s — его ник
-#: scripts/world/chronicle.gd
 msgid "В новом мире посажено семечко — %s"
 msgstr "A seed was planted in the new world — %s"
 
@@ -24580,11 +24612,6 @@ msgstr "A long-abandoned farm became shared — buildings: %d"
 #: scripts/world/chronicle.gd
 msgid "Дни %d–%d"
 msgstr "Days %d–%d"
-
-#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
-#: scripts/world/chronicle.gd
-msgid "За озером выросла роща «%s»"
-msgstr "A grove grew across the lake: “%s”"
 
 #: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
@@ -24597,10 +24624,6 @@ msgstr "Kitten %s was rescued from the roof"
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши — герой дня: %s"
 msgstr "Kitten %s was rescued from the roof — hero of the day: %s"
-
-#: scripts/world/chronicle.gd
-msgid "На стук снизу ответили"
-msgstr "The knock from below was answered"
 
 #: scripts/world/chronicle.gd
 msgid "На стук снизу ответили — %s"
@@ -24657,11 +24680,6 @@ msgstr "Jump record: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Speed record: %d km/h — %s"
-
-#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
-#: scripts/world/chronicle.gd
-msgid "Сложено: %s"
-msgstr "Put together: %s"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
@@ -28195,6 +28213,19 @@ msgstr "You need two wheat and room for an apple."
 msgid "Подойди к чужой копилке на три клетки."
 msgstr "Move within three tiles of their bank."
 
+#. вражда кончилась, пока игрока не было в сети; {who} — соперник, {score} — «победы 0–2»
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда вничью · {who} · {score}. Флажок никому."
+msgstr "While you were away — the feud was a draw · {who} · {score}. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда выиграна · {who} · {score}. Флажок — тебе!"
+msgstr "While you were away — you won the feud · {who} · {score}. The flag is yours!"
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — вражда проиграна · {who} · {score}. Флажок — сопернику."
+msgstr "While you were away — you lost the feud · {who} · {score}. The flag goes to your rival."
+
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
 msgstr "While you were away — your trap went off · %s · raid stopped."
@@ -28314,6 +28345,15 @@ msgstr "The fair has changed. Check your journal."
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "The fair is for good: you can’t leave and start the score over."
+
+#: scripts/world/neighbor_fair.gd
+msgid "победы %d–%d"
+msgstr "wins %d–%d"
+
+#. побед поровну, и вражду решила сумма очков: «победы 1–1, по сумме очков 63–54»
+#: scripts/world/neighbor_fair.gd
+msgid "победы %d–%d, по сумме очков %d–%d"
+msgstr "wins %d–%d, total points %d–%d"
 
 #: scripts/world/neighbor_fair.gd
 msgid "почта побеждает пруд"

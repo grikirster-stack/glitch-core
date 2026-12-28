@@ -296,6 +296,7 @@ impl Scene {
             b'X' => self.editor_command(Command::Eraser),
             b'H' => self.editor_command(Command::Hand),
             b'G' => self.editor_command(Command::Frame),
+            b'V' => self.editor_command(Command::Seed),
             b'P' => {
                 panel.cancel();
                 panel.open = !panel.open;
@@ -450,13 +451,14 @@ impl Scene {
         let panel = &mut editor.panel;
         if !panel.open {
             let frame = panel.tools.tool() == Tool::Area;
+            let seeding = panel.tools.tool() == Tool::Seed;
             match button {
                 Button::Y if panel.sketch_id().is_some() => {
                     self.flip_sketch();
                     return true;
                 }
                 Button::RightStick => {
-                    self.editor_command(if frame {
+                    self.editor_command(if frame || seeding {
                         Command::Brush
                     } else {
                         Command::Frame
@@ -465,6 +467,10 @@ impl Scene {
                 }
                 Button::X if frame && editor.area.ready() => return self.area_key(0x0d),
                 Button::B if frame => return self.area_key(0x1b),
+                Button::B => {
+                    self.editor_command(Command::Seed);
+                    return true;
+                }
                 _ => (),
             }
         }
@@ -557,24 +563,14 @@ impl Scene {
         p.palette.name(&self.world.catalog, brush)
     }
 
-    /// Указатель работника, как в MapEditor._draw. На свободной клетке
-    /// картинка бледнее, а подпись есть только у рабочего места.
-    pub(super) fn draw_worker_brush(
+    pub(super) fn brush_label(
         &self,
         canvas: &mut Canvas,
-        [x, y, w, h]: Area,
+        [x, y, _, h]: Area,
         word: &str,
         color: u32,
+        worker: bool,
     ) {
-        use mur_glitch_core::canvas::Rect;
-        let worker = &self.editor.as_ref().unwrap().panel.icons.worker;
-        let from = Rect::new(0., 0., worker.width as f32, worker.height as f32);
-        let to = Rect::new(x as f32, y as f32, w as f32, h as f32);
-        let alpha = if word.is_empty() { 77 } else { 128 };
-        canvas.picture(worker, to, from, [255, 255, 255, alpha], (0, 0));
-        if word.is_empty() {
-            return;
-        }
         let [left, top, right, bottom] = self.shape.insets;
         let width = text::width(word, 1);
         let max_x = self.shape.size.0 - right - width - 4;
@@ -584,10 +580,13 @@ impl Scene {
         let below = y + h + 3;
         let ceiling = top + 1;
         let floor = (self.quick_top() - 23).min(self.shape.size.1 - bottom - 12);
-        let ty = if below <= floor {
+        let above = y - 15;
+        let ty = if !worker && above >= ceiling {
+            above
+        } else if below <= floor {
             below
         } else {
-            y - 15 - 2 * h
+            above - 2 * h
         };
         let ty = ty.clamp(ceiling, floor.max(ceiling));
         canvas.panel(tx - 3, ty, width + 6, 12, hud::PLATE);
@@ -738,6 +737,12 @@ impl Scene {
                 Device::Keys => "ЛКМ  Выделить   ПКМ  Очистить",
                 Device::Touch => "Протяни рамку по карте",
             }
+        } else if p.tools.tool() == Tool::Seed {
+            match self.device {
+                Device::Gamepad => "RT  Сеять   LT  Убрать   B  Густота   RS  Кисть",
+                Device::Keys => "ЛКМ  Сеять   ПКМ  Убрать   V  Густота",
+                Device::Touch => "Ещё раз на сеятель — сменить густоту",
+            }
         } else if p.sketch_id().is_some() {
             match self.device {
                 Device::Gamepad => "RT  Вставить   Y  Отразить   LT  Ластик",
@@ -745,7 +750,7 @@ impl Scene {
                 Device::Touch => "Перетащи и отпусти, чтобы вставить",
             }
         } else if on_pad {
-            "RT  Кисть   LT  Ластик   RS  Рамка   Вверх  Отмена"
+            "RT  Кисть   LT  Ластик   RS  Рамка   B  Сеятель"
         } else if keys {
             "WASD  Вид   Ctrl Z  Отмена   F5  Запись"
         } else {
@@ -753,6 +758,8 @@ impl Scene {
         };
         let details = if p.tools.tool() == Tool::Area {
             "Рамка  ".to_string()
+        } else if p.tools.tool() == Tool::Seed {
+            format!("Сеятель {} · {}  ", p.tools.size(), p.tools.density_name())
         } else if p.sketch_id().is_some() {
             String::new()
         } else {

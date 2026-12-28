@@ -475,6 +475,10 @@ impl Sparks {
         }
     }
 
+    pub fn blare(&mut self, at: Vec2) {
+        self.ring(at, BLARE);
+    }
+
     fn heed(&mut self, world: &GameWorld, omen: &Omen) {
         match *omen {
             Omen::Steam { cell, .. } => self.breathe(cell),
@@ -503,7 +507,7 @@ impl Sparks {
                     self.burst(at, liquid.lerp(Rgba::WHITE, white), Vec2::new(0., up));
                 }
             }
-            Omen::Blare { at } => self.ring(at, BLARE),
+            Omen::Blare { at } => self.blare(at),
             Omen::Blast { cell, radius } => {
                 let is_atomic = radius > DYNAMITE_RADIUS;
                 self.blast(middle(cell), (f64::from(radius) + 0.5) * TILE, is_atomic);

@@ -1,20 +1,26 @@
 //! Ввод мастерской. Пока палец рисует, второй может отменить начало
 //! мазка и превратить жест в щипок.
 use super::{
-    screen, toolbar::Command, words::blast, Canvas, Device, Editor, Scene, MIDDLE, SECOND,
+    screen,
+    toolbar::Command,
+    words::{self, blast, cable},
+    Canvas, Device, Editor, Scene, MIDDLE, SECOND,
 };
 use mur_glitch_core::{
     body::TILE,
-    catalog::{Item, Machine},
+    canvas::Rect,
+    catalog::{Item, Machine, Tile},
     editor::palette::{Brush, Tool},
     math::{round, Vec2},
     sparks::Sparks,
-    world::{GameWorld, Omen, Reply},
+    world::{GameWorld, Lift, Omen, Reply},
     worldgen::Cell,
 };
 
 pub(super) const TOUCH_WAIT: u8 = 3;
 const PINCH_UNDO: u8 = 18;
+const SEED_GAP: f64 = 0.12;
+const START_REMOVED: &str = "Старт убран: котик начнёт игру у лагеря.";
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Source {
@@ -22,8 +28,8 @@ pub(super) enum Source {
     Trigger(usize),
 }
 
-fn machine(world: &GameWorld, brush: Option<Brush>) -> bool {
-    brush.is_some_and(|b| b != Brush::Item(Item::PYLON) && b.is_machine(&world.catalog))
+fn cable_brush(brush: Option<Brush>) -> bool {
+    matches!(brush, Some(Brush::Item(Item::PYLON | Item::GONDOLA)))
 }
 
 #[derive(Clone, Copy)]
@@ -68,6 +74,7 @@ pub(super) struct Stroke {
     source: Source,
     erase: bool,
     age: u8,
+    seed_wait: f64,
     fresh: bool,
     row: Option<Row>,
 }
@@ -97,7 +104,12 @@ impl Editor {
         let (x, y) = self.camera.cell_at(at);
         let mut cell = Cell { x, y };
         let brush = self.panel.tools.brush();
-        if !stroke.erase && machine(world, brush) {
+        if !stroke.erase && cable_brush(brush) {
+            // Опору и гондолу ставят по одной за нажатие, даже если повели мышь.
+            if !fresh {
+                return None;
+            }
+        } else if !stroke.erase && brush.is_some_and(|b| b.is_machine(&world.catalog)) {
             // У геймпада сам указатель неподвижен, движется центр камеры.
             let (point, scale) = match stroke.source {
                 Source::Pointer(_) => (at, 1.),
@@ -122,7 +134,7 @@ impl Editor {
             Some(cell) if Some(cell) != start => {
                 Some("Старт здесь: на этой карте котик начнёт игру отсюда.")
             }
-            None if start.is_some() => Some("Старт убран: котик начнёт игру у лагеря."),
+            None if start.is_some() => Some(START_REMOVED),
             _ => denied,
         }
     }
@@ -152,23 +164,63 @@ impl Scene {
         let e = self.editor.as_mut().unwrap();
         let (x, y) = e.camera.cell_at(at);
         let cell = Cell { x, y };
+        let cues = self.world.ear.cues.len();
+        if hand && self.world.editor_door(cell) {
+            self.cues.extend(self.world.ear.cues.drain(cues..));
+            e.end_stroke(&self.world);
+            e.dirty = true;
+            return true;
+        }
         let Some(i) = self.world.building_at(cell) else {
             return false;
         };
         let chest = self.world.buildings[i].chest.is_some();
-        match self.world.buildings[i].kind {
+        let kind = self.world.buildings[i].kind;
+        match kind {
             _ if chest => (),
-            Machine::Lever => self.world.flip(i),
-            Machine::Button => self.world.press(i),
+            Machine::Neuron | Machine::Screen => (),
+            Machine::Pylon => {
+                // Кисть с гондолой вешает её на опору. Рука и E всегда зовут.
+                if !hand && e.panel.tools.brush() == Some(Brush::Item(Item::GONDOLA)) {
+                    return false;
+                }
+                let reply = self.world.editor_call_pylon(cell);
+                self.cues.extend(self.world.ear.cues.drain(cues..));
+                e.end_stroke(&self.world);
+                e.dirty |= reply == Some(Lift::Called);
+                if let Some(lift) = reply {
+                    self.say(&cable::lift(lift, false));
+                }
+                return true;
+            }
             Machine::Dynamite | Machine::AtomBomb => self.tend_charge(i),
-            _ => return false,
+            _ => {
+                let omens = self.world.omens.len();
+                let Some(reply) = self.world.editor_switch(cell) else {
+                    return false;
+                };
+                self.cues.extend(self.world.ear.cues.drain(cues..));
+                for omen in &self.world.omens[omens..] {
+                    if let Omen::Blare { at } = *omen {
+                        self.sparks.blare(at);
+                    }
+                }
+                let note = words::reply(&self.world, reply, self.asked, self.by_touch());
+                if !note.is_empty() {
+                    self.say(&note);
+                }
+            }
         }
         let e = self.editor.as_mut().unwrap();
         e.end_stroke(&self.world);
         e.dirty = true;
-        if chest {
+        if chest || matches!(kind, Machine::Neuron | Machine::Screen) {
             e.release_all(&self.world);
-            self.open_window(Some(cell));
+            match kind {
+                Machine::Neuron => self.open_neuron(cell),
+                Machine::Screen => self.open_display(cell),
+                _ => self.open_window(Some(cell)),
+            }
         }
         true
     }
@@ -187,6 +239,28 @@ impl Scene {
 
     fn apply_brush(&mut self, at: Vec2, released: bool) {
         let e = self.editor.as_ref().unwrap();
+        if e.panel.tools.tool() == Tool::Seed {
+            let e = self.editor.as_mut().unwrap();
+            let Some(stroke) = &mut e.stroke else { return };
+            if !stroke.fresh && stroke.seed_wait > 0. {
+                return;
+            }
+            stroke.fresh = false;
+            stroke.seed_wait = SEED_GAP;
+            let start = self.world.start_cell();
+            let (x, y) = e.camera.cell_at(at);
+            let (_, denied) =
+                e.history
+                    .sow(&mut self.world, &e.panel.tools, Cell { x, y }, stroke.erase);
+            e.fragments(&self.world, &mut self.sparks);
+            if start.is_some() && self.world.start_cell().is_none() {
+                self.say(START_REMOVED);
+            }
+            if let Some(why) = denied {
+                self.say(why);
+            }
+            return;
+        }
         let click = e.stroke.is_some_and(|s| s.fresh && !s.erase);
         if e.panel.sketch_id().is_some() && e.stroke.is_some_and(|s| !s.erase) {
             let put = if self.device == Device::Touch {
@@ -219,24 +293,44 @@ impl Scene {
             }
             self.cues.extend(self.world.ear.cues.drain(cues..));
         }
-        if let Some(message) = message {
+        if let Some(lift) = e.history.take_lift() {
+            self.cues.extend(self.world.ear.cues.drain(cues..));
+            self.say(&cable::lift(lift, false));
+        } else if let Some(message) = message {
             self.say(message);
         }
     }
 
     pub(super) fn editor_command(&mut self, cmd: Command) {
         let e = self.editor.as_mut().unwrap();
+        // Повторное нажатие меняет густоту прямо в текущем мазке.
+        if cmd == Command::Seed && e.panel.tools.tool() == Tool::Seed {
+            e.panel.tools.step_density();
+            let density = e.panel.tools.density_name();
+            self.say(&format!("Сеятель сеет {density}."));
+            return;
+        }
         e.end_stroke(&self.world);
         e.panel.cancel();
         let tools = &mut e.panel.tools;
         if tools.tool() != Tool::Area
-            || matches!(cmd, Command::Brush | Command::Eraser | Command::Hand)
+            || matches!(
+                cmd,
+                Command::Brush | Command::Eraser | Command::Hand | Command::Seed
+            )
         {
             e.area = Default::default();
         }
         match cmd {
             Command::Flip => self.flip_sketch(),
             Command::Latest => self.pick_last_sketch(),
+            Command::Seed => {
+                tools.set_tool(Tool::Seed as i64);
+                let density = tools.density_name();
+                self.say(&format!(
+                    "Сеятель сеет {density}. Ещё раз — сменить густоту."
+                ));
+            }
             Command::Frame => tools.set_tool(Tool::Area as i64),
             Command::Brush => tools.set_tool(Tool::Brush as i64),
             Command::Eraser => tools.set_tool(Tool::Eraser as i64),
@@ -274,7 +368,7 @@ impl Scene {
         if let Some(editor) = &mut self.editor {
             editor.stroke = None;
             editor.area.cancel_drag();
-            editor.history.cancel(&mut self.world);
+            editor.dirty |= editor.history.cancel(&mut self.world);
         }
     }
 
@@ -284,7 +378,7 @@ impl Scene {
         if !e.fingers.is_empty() {
             if self.device == Device::Touch && e.fingers.len() == 1 {
                 if e.stroke.is_some_and(|s| s.age <= PINCH_UNDO) {
-                    e.history.cancel(&mut self.world);
+                    e.dirty |= e.history.cancel(&mut self.world);
                 }
                 e.end_stroke(&self.world);
                 e.press(id, at);
@@ -313,7 +407,7 @@ impl Scene {
             );
             return;
         }
-        if !matches!(tool, Tool::Brush | Tool::Eraser) {
+        if !matches!(tool, Tool::Brush | Tool::Eraser | Tool::Seed) {
             self.say("Выбери кисть, ластик или руку.");
             return;
         }
@@ -322,6 +416,7 @@ impl Scene {
             source: Source::Pointer(id),
             erase: id == SECOND || tool == Tool::Eraser,
             age: 0,
+            seed_wait: 0.,
             fresh: true,
             row: None,
         });
@@ -361,13 +456,15 @@ impl Scene {
             }
             return;
         }
-        if side != 0 || e.panel.tools.tool() != Tool::Eraser {
+        if e.panel.tools.tool() != Tool::Seed && (side != 0 || e.panel.tools.tool() != Tool::Eraser)
+        {
             e.panel.tools.set_tool(Tool::Brush as i64);
         }
         e.stroke = Some(Stroke {
             source: Source::Trigger(side),
             erase: side == 0,
             age: 0,
+            seed_wait: 0.,
             fresh: true,
             row: None,
         });
@@ -386,6 +483,8 @@ impl Scene {
         };
         if tick {
             stroke.age = stroke.age.saturating_add(1);
+            // Удержание сеет по шагам мира. Движение мыши не расходует новые броски.
+            stroke.seed_wait -= super::STEP;
         }
         // Короткое касание даёт одну точку в месте отпускания.
         if self.device == Device::Touch && stroke.age < TOUCH_WAIT && !released {
@@ -421,7 +520,7 @@ impl Scene {
             let (right, bottom) = to(x + 1, y + 1);
             self.draw_start_flag(canvas, [left, top, right - left, bottom - top]);
         }
-        if e.panel.sampling || e.fingers.len() > 1 {
+        if self.has_window() || e.panel.sampling || e.fingers.len() > 1 {
             return;
         }
         let at = match self.device {
@@ -430,10 +529,65 @@ impl Scene {
                 Some(f) => f.1,
                 None => return,
             },
+            Device::Touch if e.panel.tools.tool() == Tool::Hand => {
+                let Some(point) = e
+                    .fingers
+                    .first()
+                    .and_then(|f| e.drag.and_then(|drag| drag.released_at(f.1)))
+                else {
+                    return;
+                };
+                point
+            }
             Device::Gamepad if !e.panel.open => e.camera.size() * 0.5,
             _ => return,
         };
         let tools = &e.panel.tools;
+        if tools.tool() == Tool::Seed {
+            let (x, y) = e.camera.cell_at(at);
+            let half = (tools.size() / 2) as i32;
+            for c in mur_glitch_core::editor::stroke::sow_cells(Cell { x, y }, tools.size()) {
+                let (left, top) = to(c.x, c.y);
+                let (right, bottom) = to(c.x + 1, c.y + 1);
+                let _ = super::area::shade(
+                    canvas,
+                    [left, top, right - left, bottom - top],
+                    0xffdb66,
+                    41,
+                );
+            }
+            let (a, b) = to(x - half, y - half);
+            let (c, d) = to(x + half + 1, y + half + 1);
+            canvas.ring(((a + c) / 2, (b + d) / 2), (c - a) / 2, 0xffdb66, 0.9);
+            return;
+        }
+        if tools.tool() == Tool::Hand {
+            let (x, y) = e.camera.cell_at(at);
+            let here = Cell { x, y };
+            let building = self.world.building_at(here);
+            if building.is_none()
+                && !matches!(
+                    Tile(self.world.cells.tile(x, y)),
+                    Tile::DOOR | Tile::DOOR_OPEN
+                )
+            {
+                return;
+            }
+            let (a, b) = to(x, y);
+            let (c, d) = to(x + 1, y + 1);
+            let color = 0x8cd9ff;
+            canvas.border(a - 1, b - 1, c - a + 2, d - b + 2, color);
+            if building.is_some_and(|i| self.world.buildings[i].chest.is_some()) {
+                self.brush_label(
+                    canvas,
+                    [a, b, c - a, d - b],
+                    "открыть: разложи вещи",
+                    color,
+                    false,
+                );
+            }
+            return;
+        }
         if !matches!(tools.tool(), Tool::Brush | Tool::Eraser) {
             return;
         }
@@ -441,37 +595,77 @@ impl Scene {
         let worker = !erase && tools.brush() == Some(Brush::Worker);
         let flag = !erase && tools.brush() == Some(Brush::Start);
         let seed = tools.brush().and_then(Brush::seed_kind);
-        let building = !erase && machine(&self.world, tools.brush());
-        let row = e.stroke.and_then(|s| s.row).filter(|_| building);
+        let building = !erase
+            && tools
+                .brush()
+                .is_some_and(|b| b.is_machine(&self.world.catalog));
+        let cable = !erase && cable_brush(tools.brush());
+        let row = e.stroke.and_then(|s| s.row).filter(|_| building && !cable);
         let (x, y) = e.camera.cell_at(at);
         let cell @ Cell { x, y } = row.map_or(Cell { x, y }, |row| row.end);
         if !erase && e.panel.sketch_id().is_some() {
             self.preview_sketch(canvas, cell);
             return;
         }
-        let half = if worker || flag || building || !erase && seed.is_some() {
+        let half = if worker || flag || building || cable || !erase && seed.is_some() {
             0
         } else {
             (tools.size() / 2) as i32
         };
         let (left, top) = to(x - half, y - half);
         let (right, bottom) = to(x + half + 1, y + half + 1);
-        // Пока ведут ряд, золотая рамка показывает последнюю клетку.
-        // Её занятость относится только к следующему нажатию.
-        let word = worker.then(|| self.world.worker_click_word(cell));
-        let edge = if erase
-            || word == Some("")
-            || flag && !self.world.start_fits(cell)
-            || building && row.is_none() && !self.world.editor_machine_fits(cell)
-            || seed.is_some_and(|kind| {
-                self.world.building_at(cell).is_some() || self.world.can_sow(kind, cell).is_err()
-            }) {
-            0xff775c
+        // После установки показываем только контур. Занятость и подпись
+        // относятся к следующему нажатию (MapEditor._draw).
+        let placed = building && e.stroke.is_some_and(|s| !s.fresh);
+        let occupied = self
+            .world
+            .building_at(cell)
+            .map(|i| &self.world.buildings[i]);
+        let turns = occupied.is_some_and(|b| b.turns());
+        let word = if worker {
+            self.world.worker_click_word(cell)
+        } else if placed || erase {
+            ""
+        } else if occupied.is_some_and(|b| b.chest.is_some()) {
+            "открыть: разложи вещи"
+        } else if turns {
+            "повернуть"
         } else {
-            0xffdb72
+            ""
         };
-        if let Some(word) = word {
-            self.draw_worker_brush(canvas, [left, top, right - left, bottom - top], word, edge);
+        let invalid = worker && word.is_empty()
+            || flag && !self.world.start_fits(cell)
+            || building && !placed && !self.world.editor_machine_fits(cell)
+            || !turns
+                && seed.is_some_and(|kind| {
+                    occupied.is_some() || self.world.can_sow(kind, cell).is_err()
+                });
+        let edge = if erase || invalid { 0xff7366 } else { 0x73ff99 };
+        if !erase && !placed {
+            if let Some(image) = tools
+                .brush()
+                .and_then(|brush| super::icons::brush_image(self, &e.panel.icons, brush))
+            {
+                let from = Rect::new(0., 0., image.width as f32, image.height as f32);
+                let alpha = if invalid { 77 } else { 128 };
+                for cy in y - half..=y + half {
+                    for cx in x - half..=x + half {
+                        let (a, b) = to(cx, cy);
+                        let (c, d) = to(cx + 1, cy + 1);
+                        let rect = Rect::new(a as f32, b as f32, (c - a) as f32, (d - b) as f32);
+                        canvas.picture(image, rect, from, [255, 255, 255, alpha], (0, 0));
+                    }
+                }
+            }
+        }
+        if !word.is_empty() {
+            self.brush_label(
+                canvas,
+                [left, top, right - left, bottom - top],
+                word,
+                edge,
+                worker,
+            );
         }
         canvas.border(
             left - 1,

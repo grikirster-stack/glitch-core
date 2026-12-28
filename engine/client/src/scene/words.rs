@@ -440,6 +440,7 @@ fn switched(world: &GameWorld, cell: Cell) -> Option<String> {
                 "когда ящик полон",
                 "при чужом",
                 "когда пусто",
+                "когда двор отстаёт в гонке",
             ];
             format!("Датчик пускает луч {}", modes.get(dir)?)
         }
