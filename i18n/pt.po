@@ -8910,6 +8910,38 @@ msgstr "Chat em rede"
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "Esta tecla não pode ser usada: abre a pausa, as janelas ou a barra rápida"
 
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Acordando os filhotes"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Acendendo as luzinhas"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Abastecendo o gatocóptero"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Abrindo a feira"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Arrumando as cartas"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Plantando árvores"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Arrumando a mochila"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Construindo casinhas"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "{name}: você já tem esse fio de luz — as pétalas estão inteiras. Coloque-as numa luminária-flor."
@@ -21171,10 +21203,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "O jogo manda um aviso quando a sua fazenda para sem você: uma vez por dia, depois da escola e antes da noite."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "O jogo está acordando…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "O jogo foi feito com o motor Godot, que é livre e aberto. Abaixo estão as licenças do motor e de suas partes: elas devem ser mostradas junto com o jogo."
 
@@ -24191,6 +24219,14 @@ msgstr "chat"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "espirro"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "O jogo está acordando…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Construindo o mundo…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

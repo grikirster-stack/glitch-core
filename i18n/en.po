@@ -8910,6 +8910,38 @@ msgstr "Online chat"
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "This key can't be used: it opens the pause, windows or the hotbar"
 
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Waking the kittens"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Lighting the little lights"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Fueling the catcopter"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Opening the fair"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Laying out the letters"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Planting trees"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Packing the backpack"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Building little houses"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "{name} light thread: you already have it — your petals are safe. Put them in a flower lamp."
@@ -21171,10 +21203,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "The game sends a notification when your farm stops without you: once a day, after school and before evening."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "The game is waking up…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "The game is made with the Godot engine — it is free and open. Below are the licenses of the engine and its parts: they must be shown together with the game."
 
@@ -24191,6 +24219,14 @@ msgstr "chat"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "sneeze"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "The game is waking up…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Building the world…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

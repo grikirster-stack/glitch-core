@@ -8910,6 +8910,38 @@ msgstr "Chat en red"
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "Esta tecla no se puede usar: abre la pausa, las ventanas o la barra rápida"
 
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Despertamos a los mininos"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Encendemos las lucecitas"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Repostamos el gatocóptero"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Abrimos la feria"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Repartimos las cartas"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Plantamos árboles"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Preparamos la mochila"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Construimos casitas"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "{name}: ya tienes ese hilo de luz; tus pétalos están a salvo. Ponlos en un farolillo flor."
@@ -21171,10 +21203,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "El juego envía un aviso cuando tu granja se para sin ti: una vez al día, después del colegio y antes de la noche."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "El juego se está despertando…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "El juego está hecho con el motor Godot, que es libre y abierto. Abajo están las licencias del motor y de sus partes: deben mostrarse junto con el juego."
 
@@ -24191,6 +24219,14 @@ msgstr "chat"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "achís"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "El juego se está despertando…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Construyendo el mundo…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

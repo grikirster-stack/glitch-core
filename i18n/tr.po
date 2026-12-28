@@ -8910,6 +8910,38 @@ msgstr "Çevrimiçi sohbet"
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "Bu tuş kullanılamaz: duraklatma, pencereler ya da hızlı çubuk onda"
 
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Yavru kedileri uyandırıyoruz"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Işıkları yakıyoruz"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Kedikoptere yakıt dolduruyoruz"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Panayırı açıyoruz"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Mektupları diziyoruz"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Ağaç dikiyoruz"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Çantayı hazırlıyoruz"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Evcikler kuruyoruz"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "{name} ışık ipliği zaten sende — taç yaprakları duruyor. Onları çiçek lambaya koy."
@@ -21171,10 +21203,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "Çiftliğin sensiz durunca oyun bildirimle çağırır: günde bir kez, okuldan sonra ve akşama kadar."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "Oyun uyanıyor…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "Oyun Godot motoruyla yapıldı — ücretsiz ve açık bir motor. Aşağıda motorun ve parçalarının lisansları var: bunların oyunla birlikte gösterilmesi gerekir."
 
@@ -24191,6 +24219,14 @@ msgstr "sohbet"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "hapşır"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "Oyun uyanıyor…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Dünyayı kuruyoruz…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
