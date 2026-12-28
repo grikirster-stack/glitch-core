@@ -306,6 +306,7 @@ impl GameWorld {
         let sends = rainbow.sends;
         rainbow.events.push(RainbowEvent::Sent(sends));
         self.note("signal", "", sends);
+        self.each_cat(|world| world.hero.feats.cheered = true);
     }
 
     fn hatch_cat(&mut self) {

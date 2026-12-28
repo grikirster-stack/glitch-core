@@ -181,6 +181,7 @@ impl GameWorld {
             let at = world.hero.position.offset(0.0, -OVER);
             world.fireworks.push(Firework::Burst { at, look });
             world.hear(Sound::FireworkWhoosh, -6.0, 1.2);
+            world.hero.feats.cheered = true;
         });
     }
 

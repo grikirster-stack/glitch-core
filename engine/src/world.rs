@@ -214,7 +214,7 @@ use crate::{
     clockwork::{cards, tasks::Solved},
     drops::{Drop, Drops, Taker, ANYONE},
     godot::Variant,
-    hero::{Hero, Keys, Traits, MAX_AIR},
+    hero::{Feats, Hero, Keys, Traits, MAX_AIR},
     houses::Ledges,
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
@@ -1386,6 +1386,7 @@ impl GameWorld {
         self.voyage.events.clear();
         self.each_cat(|world| {
             world.hush();
+            world.hero.feats = Feats::default();
             world.said.clear();
             world.gift_news.clear();
         });

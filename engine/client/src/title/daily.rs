@@ -1,6 +1,6 @@
 //! «Мир дня» в главном меню (ADR-023): у сегодняшней даты свой мир, один на всех котиков. Кнопка начинает его
 //! или продолжает начатый, а строки под ней говорят, какое сегодня задание и чем кончилось вчера.
-use super::{centered, panel, Rect, GOLD, LIGHT};
+use super::{centered, panel, shade, Rect, BORDER, GOLD, LIGHT, MINT, TEXT};
 use crate::{atlas, render::Canvas, worlds, App};
 use mur_glitch_core::{
     daily::{Date, Task},
@@ -68,18 +68,18 @@ impl Card {
         }
     }
 
-    /// Кнопка солнечная: её видно среди остальных, а главной остаётся «Играть».
+    /// Солнце выделяет мир дня, а рамка и нажатие такие же, как у соседних кнопок.
     pub fn draw(&self, c: &mut Canvas<'_>, rect: Rect, selected: bool, pressed: bool) {
-        let (border, fill, ink) = match (selected, pressed) {
-            (false, _) => (0xb29650, 0x332912, 0xffedb8),
-            (true, false) => (0xffd673, 0x473817, 0xfff7d9),
-            (true, true) => (0xffd673, 0x261f0d, 0xfff7d9),
-        };
-        panel(c, rect, border, fill);
+        panel(
+            c,
+            rect,
+            if selected { MINT } else { BORDER },
+            shade(selected, pressed),
+        );
         let (x, y, w, h) = rect;
-        c.symbol(x + 9, y + 6, 2, &SUN, 7, 0xffd673);
+        c.symbol(x + 9, y + 6, 2, &SUN, 7, GOLD);
         let label = format!("Мир дня · {}", self.date.label());
-        centered(c, x + w / 2 + 9, y + (h - 7) / 2, 1, &label, ink);
+        centered(c, x + w / 2 + 9, y + (h - 7) / 2, 1, &label, TEXT);
         for (row, (line, color)) in (0..).zip(&self.lines) {
             centered(c, x + w / 2, y + h + 5 + row * 10, 1, line, *color);
         }

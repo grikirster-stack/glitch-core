@@ -121,6 +121,7 @@ fn main() {
             floats,
             dives,
             reactions: Some(reactions),
+            digs: dig.is_some(),
         };
         nap::draw(&mut canvas, Vec2::default(), (&doze, &kit), look, drawing);
         if let Some(dig) = dig {

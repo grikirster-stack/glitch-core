@@ -427,6 +427,7 @@ impl GameWorld {
         let saved = self.kittens_saved();
         self.said
             .push(format!("{name} дома! Котят спасено: {saved}."));
+        self.hero.feats.cheered = true;
     }
 
     /// Сколько котят спасено за игру.

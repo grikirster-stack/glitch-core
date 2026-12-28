@@ -69,6 +69,16 @@ pub(super) fn signs(console: &Console, big: f32) -> [Option<Rect>; 3] {
     [strip(console, big), sample(console, big), None]
 }
 
+/// Сколько точек от лап котика до его макушки или до верха груза на спине.
+pub(super) fn height(console: &Console) -> f64 {
+    let cat = CAT.len() as f64;
+    if console.cargo.is_empty() {
+        cat
+    } else {
+        cat + f64::from(CARGO) + 1.
+    }
+}
+
 impl Pen<'_> {
     /// Пульт в мире: краска, столбик, лента, образец, котик и его груз.
     pub(super) fn console(
@@ -100,10 +110,7 @@ impl Pen<'_> {
         let (x, y) = (feet.x(), feet.y());
         self.clockwork_cat((x, y), facing < 0, runs);
         if !console.cargo.is_empty() {
-            let (x, y) = (
-                x as f32 - CARGO * 0.5,
-                y as f32 - CAT.len() as f32 - CARGO - 1.,
-            );
+            let (x, y) = (x as f32 - CARGO * 0.5, (y - height(console)) as f32);
             self.thing(album, console.cargo.item, Rect::new(x, y, CARGO, CARGO));
         }
     }
@@ -200,13 +207,20 @@ impl Pen<'_> {
         }
     }
 
-    /// Заводной котик, `(x, y)` — где он стоит. `wound` — заведён: ключик крутится.
-    pub fn clockwork_cat(&mut self, (x, y): (f64, f64), left: bool, wound: bool) {
+    /// Левый верхний угол котика, который стоит в `(x, y)`. Заведённый покачивается.
+    pub(super) fn clockwork_corner(&self, (x, y): (f64, f64), wound: bool) -> (f64, f64) {
         let bob = if wound && self.time % 0.25 < 0.125 {
             1.
         } else {
             0.
         };
+        (x - 6., y - 12. - bob)
+    }
+
+    /// Заводной котик, `(x, y)` — где он стоит. `wound` — заведён: ключик крутится. Глаза поверх рисует
+    /// [`Pen::robot_eyes`].
+    pub fn clockwork_cat(&mut self, at: (f64, f64), left: bool, wound: bool) {
+        let (x, y) = self.clockwork_corner(at, wound);
         let turned = wound && self.time % 0.4 < 0.2;
         for (row, line) in CAT.iter().enumerate() {
             let line = match row {
@@ -225,8 +239,7 @@ impl Pen<'_> {
                     _ => continue,
                 };
                 let column = if left { 11 - column } else { column };
-                let (x, y) = (x - 6. + column as f64, y - 12. - bob + row as f64);
-                self.rect(x, y, 1., 1., color);
+                self.rect(x + column as f64, y + row as f64, 1., 1., color);
             }
         }
     }

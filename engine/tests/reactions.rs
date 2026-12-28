@@ -1,10 +1,10 @@
 //! Мордочка котика, луч копки и фонарик глазами игрока. Сам рисунок сверяет examples/verify_nap.rs.
 use mur_glitch_core::{
     body::center,
-    canvas::Canvas,
+    canvas::{Canvas, Draw},
     cat::{Look, Mood, Outfit, Pose, Stance},
     catalog::{Item, Machine, Rgba, Tile},
-    hero::{Hurt, Nap},
+    hero::{Hero, Hurt, Nap},
     inventory::Stack,
     math::Vec2,
     nap::{self, Doze, Kit},
@@ -75,6 +75,15 @@ fn at(right: i32) -> Vec2 {
 }
 
 fn drawn(world: &GameWorld, reactions: Option<Reactions>, held: Option<Held>) -> Canvas {
+    lit(world, reactions, held).0
+}
+
+/// Рисунок и номера команд, которые ночь не гасит.
+fn lit(
+    world: &GameWorld,
+    reactions: Option<Reactions>,
+    held: Option<Held>,
+) -> (Canvas, Vec<(usize, bool)>) {
     let kit = Kit {
         reactions,
         held,
@@ -94,8 +103,32 @@ fn drawn(world: &GameWorld, reactions: Option<Reactions>, held: Option<Held>) ->
     let mut canvas = Canvas::default();
     let body = (&Doze::default(), &kit);
     let drawing = (&pose, &mood, &outfit);
-    nap::draw(&mut canvas, Vec2::default(), body, Look(0), drawing);
-    canvas
+    let mut seams = Vec::new();
+    nap::draw_stitched(
+        &mut canvas,
+        Vec2::default(),
+        body,
+        Look(0),
+        drawing,
+        None,
+        |canvas, lit| seams.push((canvas.list.len(), lit)),
+    );
+    (canvas, seams)
+}
+
+/// Левый, правый и нижний край рисунка.
+fn edges(canvas: &Canvas) -> [f32; 3] {
+    let rects = canvas.list.iter().filter_map(|draw| match draw {
+        Draw::Rect(rect, _) => Some(*rect),
+        _ => None,
+    });
+    rects.fold([0.; 3], |[left, right, low], rect| {
+        [
+            left.min(rect.x),
+            right.max(rect.right()),
+            low.max(rect.bottom()),
+        ]
+    })
 }
 
 #[test]
@@ -186,6 +219,105 @@ fn the_piano_brings_notes_and_a_fish_brings_a_heart() {
     assert_ne!(cat.marks(), notes);
     cat.live(Input::default(), 1.1);
     assert_eq!(cat.marks(), 0);
+}
+
+/// Лапка тянется к рычагу: к тому, что впереди, — вперёд, к тому, что за спиной, — назад.
+#[test]
+fn the_paw_stretches_to_what_the_cat_touches() {
+    let mut cat = Watched::new();
+    for right in [-2, 2] {
+        let cell = Cell {
+            x: HERE.x + right,
+            ..HERE
+        };
+        cat.world.build(Machine::Lever, cell).unwrap();
+    }
+    let [left, right, _] = edges(&drawn(&cat.world, None, None));
+    let press = |right| Input {
+        touch: true,
+        hands: Hands {
+            at: at(right),
+            ..Hands::default()
+        },
+        ..Input::default()
+    };
+    cat.live(press(2), 0.1);
+    let ahead = edges(&drawn(&cat.world, Some(cat.reactions), None));
+    assert!(ahead[0] == left && ahead[1] > right + 5., "{ahead:?}");
+    let light = Flashlight::of(&cat.world.hero, Item::FLASHLIGHT, 1., Rgba::WHITE);
+    let busy = light.map(Held::Flashlight);
+    let shines = |reactions| drawn(&cat.world, reactions, busy).list.len();
+    assert_eq!(
+        shines(Some(cat.reactions)),
+        shines(None),
+        "лапка занята фонариком"
+    );
+    cat.live(Input::default(), 0.3);
+    assert_eq!(cat.marks(), 0, "и прячется");
+
+    cat.live(press(-2), 0.1);
+    let behind = edges(&drawn(&cat.world, Some(cat.reactions), None));
+    assert!(behind[0] < left - 5. && behind[1] == right, "{behind:?}");
+}
+
+/// Стену ставят блок за блоком, и лапка между ними не дёргается.
+#[test]
+fn the_paw_stays_out_while_a_wall_goes_up() {
+    let mut cat = Watched::new();
+    let [_, right, _] = edges(&drawn(&cat.world, None, None));
+    cat.world.bag.slots[0] = Stack::new(Item::PLANKS, 5);
+    let build = |up: i32| Input {
+        hands: Hands {
+            at: at(2).offset(0., f64::from(-16 * up)),
+            place: true,
+            ..Hands::default()
+        },
+        ..Input::default()
+    };
+    cat.live(build(0), STEP);
+    assert!(cat.world.hero.feats.reached.is_some(), "блок встал");
+    let mut reaches = Vec::new();
+    for _ in 0..12 {
+        cat.live(build(1), STEP);
+        reaches.push(edges(&drawn(&cat.world, Some(cat.reactions), None))[1]);
+    }
+    assert_eq!(cat.world.bag.slots[0].count, 3, "и второй тоже");
+    assert!(
+        reaches[2..].iter().all(|&reach| reach > right + 5.),
+        "{right}: {reaches:?}"
+    );
+}
+
+/// Обрадовался или вздрогнул — подскакивает, если стоит. Значок над головой виден и ночью.
+#[test]
+fn joy_and_fright_lift_a_standing_cat_and_the_night_does_not_dim_their_signs() {
+    let cat = Watched::new();
+    let [.., floor] = edges(&drawn(&cat.world, None, None));
+    let feel = |on_ground: bool, set: fn(&mut Hero)| {
+        let (mut reactions, mut hero) = (Reactions::default(), cat.world.hero);
+        hero.on_ground = on_ground;
+        set(&mut hero);
+        reactions.step(&hero, false, false, STEP);
+        hero.feats = Default::default();
+        for _ in 0..6 {
+            reactions.step(&hero, false, false, STEP);
+        }
+        reactions
+    };
+    let moods: [fn(&mut Hero); 2] = [
+        |hero| hero.feats.cheered = true,
+        |hero| hero.feats.startled = true,
+    ];
+    for set in moods {
+        let (canvas, seams) = lit(&cat.world, Some(feel(true, set)), None);
+        assert!(edges(&canvas)[2] < floor - 1., "подскочил");
+        let [(from, false), (to, true)] = seams[..] else {
+            panic!("светится один кусок: {seams:?}")
+        };
+        assert!(from < to && to == canvas.list.len(), "и это значок");
+        let falls = drawn(&cat.world, Some(feel(false, set)), None);
+        assert_eq!(edges(&falls)[2], floor, "в воздухе не от чего оттолкнуться");
+    }
 }
 
 #[test]

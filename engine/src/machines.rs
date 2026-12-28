@@ -12,6 +12,7 @@ mod mail;
 pub mod marks;
 mod plates;
 mod rays;
+mod robot;
 mod sign;
 mod stall;
 mod toys;

@@ -1,7 +1,7 @@
 //! «Знаки цвета на лучах» из настроек игры (ADR-030). В атласе можно
 //! рассмотреть все семь знаков до входа в мир, даже если они выключены.
 use super::{ink, Canvas};
-use crate::title::{centered, page, panel, shade, wide_button, BORDER, GOLD, LIGHT, MINT, TEXT};
+use crate::title::{centered, page, shade, wide_button, GOLD, LIGHT, MINT, TEXT};
 use crate::{keys::Labels, scene, screen::Device, worlds, Action, App, Touch};
 use mur_glitch_core::{art::pal::BEAM, godot::Variant, machines::marks};
 
@@ -73,12 +73,8 @@ impl App {
             Device::Touch => "",
         };
         let accent = if on { MINT } else { TEXT };
-        panel(
-            c,
-            OPEN.into(),
-            if on { MINT } else { BORDER },
-            shade(on, false),
-        );
+        let pointer = self.atlas_pointer();
+        crate::title::toggle(c, OPEN.into(), on, pointer.over(OPEN));
         centered(c, 359, 43, 2, "Знаки", accent);
         let state = if on { "Да" } else { "Нет" };
         let status = if key.is_empty() {
@@ -124,16 +120,11 @@ impl App {
             c,
             BACK.into(),
             &name(back, "Назад"),
-            false,
-            shade(false, false),
+            pointer.over(BACK),
+            shade(pointer.over(BACK), false),
         );
-        wide_button(
-            c,
-            SWITCH.into(),
-            &name(toggle, &format!("Знаки: {state}")),
-            on,
-            shade(on, false),
-        );
+        crate::title::toggle(c, SWITCH.into(), on, pointer.over(SWITCH));
+        crate::title::wide_label(c, SWITCH.into(), &name(toggle, &format!("Знаки: {state}")));
         if self.marks == Card::Failed {
             centered(c, 320, 306, 1, "Не удалось сохранить настройку", GOLD);
         }

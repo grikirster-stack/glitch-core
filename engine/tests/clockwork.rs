@@ -1,9 +1,11 @@
 //! Заводной котик: ходит по ленте, носит груз, ставит и копает блоки, слушается луча и не помогает ленте,
 //! которую не понял.
 use mur_glitch_core::{
+    art::pal::SCREEN,
     beams::WHITE,
     body::center,
-    catalog::{Item, Machine, Tile},
+    canvas::{Canvas, Draw},
+    catalog::{Item, Machine, Rgba, Tile},
     clockwork::{
         cards::{self, Card},
         tasks::{Solved, Task},
@@ -12,9 +14,10 @@ use mur_glitch_core::{
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
+    machines::Pen,
     skills::Skills,
     terrain::Biome,
-    world::{Command, Console, ConsoleOp, GameWorld, Input, Outcome, Phase, Player},
+    world::{Command, Console, ConsoleOp, GameWorld, Input, Outcome, Phase, Player, STEP},
     worldgen::Cell,
 };
 use Cmd::*;
@@ -625,4 +628,59 @@ fn the_farm_board_calls_only_for_those_who_need_a_paw() {
         (text.as_str(), mark),
         ("ждёт груз: сундук пуст", Mark::Waits)
     );
+}
+
+/// Глаза котика точками, ряды с третьего по пятый, и цвет значка над ним, если он есть. `time` — секунды мира.
+fn face(world: &GameWorld, time: f64) -> (String, Option<Rgba>) {
+    let i = world.building_at(at(0, 0)).unwrap();
+    let (feet, _) = world.clockwork_cat(i).unwrap();
+    let mut canvas = Canvas::default();
+    Pen::new(&mut canvas, (0, 0), time).robot_eyes(world, i);
+    let mut rows = [[b'.'; 7]; 3];
+    for dot in &canvas.list {
+        if let Draw::Rect(rect, SCREEN) = dot {
+            let (x, y) = (rect.x - feet.x + 2., rect.y - feet.y + 9.);
+            rows[y as usize][x as usize] = b'#';
+        }
+    }
+    let rows = rows.map(|row| String::from_utf8(row.to_vec()).unwrap());
+    canvas.clear();
+    Pen::new(&mut canvas, (0, 0), time).robot_sign(world, i);
+    let sign = canvas.list.last().map(|dot| match dot {
+        Draw::Rect(_, color) => color.alpha(1.),
+        other => panic!("{other:?}"),
+    });
+    (rows.join(" "), sign)
+}
+
+/// Издали видно, чем он занят: без ленты спит, ждёт — оглядывается, дошёл до конца — рад, упёрся — зажмурился.
+#[test]
+fn a_face_and_a_sign_tell_what_the_cat_is_up_to() {
+    const OPEN: &str = "....... .#...#. .#...#.";
+    const SHUT: &str = "....... ....... ##...##";
+    const GLAD: &str = ".#...#. #.#.#.# .......";
+    let (snore, star) = (Rgba::rgb(0.88, 0.92, 1.0), Rgba::opaque(0xFFE45C));
+    let mut world = yard();
+    assert_eq!(face(&world, 1.2), (SHUT.into(), Some(snore)));
+    load(&mut world, &[Wait, Step]);
+    assert_eq!(face(&world, 1.2), (OPEN.into(), None));
+    assert_eq!(face(&world, 3.15).0, SHUT, "моргнул");
+
+    ask(&mut world, ConsoleOp::Run);
+    play(&mut world, 0.3);
+    assert_eq!(face(&world, 1.2).0, "....... #...#.. #...#..");
+    assert_eq!(face(&world, 0.65).0, "....... ..#...# ..#...#");
+    while console(&world).phase == Phase::Runs {
+        play(&mut world, STEP);
+    }
+    assert_eq!(face(&world, 1.2), (GLAD.into(), Some(star)));
+    play(&mut world, 1.5);
+    assert_eq!(face(&world, 1.2), (GLAD.into(), None));
+    play(&mut world, 2.);
+    assert_eq!(face(&world, 1.2), (OPEN.into(), None), "отпраздновал");
+
+    world.set_tile(HOME + 3, FLOOR - 1, Tile::STONE.0);
+    run(&mut world, &[Step, Step]);
+    assert!(matches!(console(&world).phase, Phase::Stuck(_)));
+    assert_eq!(face(&world, 1.2), ("#.....# .#...#. #.....#".into(), None));
 }
