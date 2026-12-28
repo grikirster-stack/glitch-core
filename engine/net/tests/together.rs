@@ -105,7 +105,9 @@ impl Paws {
                 1 => deeds.push(Command::SortBag),
                 2 => deeds.push(Command::OpenBag(None)),
                 3 => deeds.push(Command::CloseBag),
-                4 => deeds.push(Command::Say(Words::Text(Line::new("ну ты и дебил, иди сюда")))),
+                4 => deeds.push(Command::Say(Words::Text(Line::new(
+                    "ну ты и дебил, иди сюда",
+                )))),
                 _ => {}
             }
         }
