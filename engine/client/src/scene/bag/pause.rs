@@ -518,9 +518,11 @@ impl Scene {
     }
 
     pub(crate) fn saved(&mut self) {
+        let hint = self.device == Device::Keys && !self.is_shared() && !self.world().is_story();
         let words = "Игра сохранена";
         match &mut self.pause {
             Some(pause) => pause.told = (words.into(), true),
+            None if hint => self.say("Игра сохранена (F9 — загрузить)"),
             None => self.say(words),
         }
     }

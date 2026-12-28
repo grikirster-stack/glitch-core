@@ -59,6 +59,10 @@ impl Client {
         if down && self.app.take_key(vk) {
             return;
         }
+        if vk == 0x78 {
+            self.app.reload_key(down);
+            return;
+        }
         if vk == 0x74 {
             // F5
             if down {
@@ -356,6 +360,45 @@ mod tests {
         assert_eq!(hold(&[b'E', b' ', SHIFT]), walked, "бег с Shift ушёл");
         assert!(hold(b"EL ") > walked + 20);
         assert_eq!(hold(b"D "), camp, "теперь это «Действие»");
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn f9_reloads_only_after_release_and_a_second_press() -> io::Result<()> {
+        const F9: u8 = 0x78;
+        let dir = std::env::temp_dir().join(format!("mur-f9-vk-{}", std::process::id()));
+        let app = App::open(&dir)?.with_saves(dir.join("godot"));
+        let mut client = Client { app, last: None };
+        let x = |client: &Client| {
+            client
+                .app
+                .summary()
+                .split_whitespace()
+                .find_map(|s| s.strip_prefix("x="))
+                .unwrap()
+                .parse::<i32>()
+                .unwrap()
+        };
+        for key in [b'M', b'\r', 0x74] {
+            client.key(key, false, true);
+            client.key(key, false, false);
+        }
+        let saved = x(&client);
+        client.key(b'D', false, true);
+        client.key(b' ', false, true);
+        client.app.advance(250);
+        client.key(b'D', false, false);
+        client.key(b' ', false, false);
+        let moved = x(&client);
+        assert_ne!(moved, saved);
+
+        client.key(F9, false, true);
+        client.key(F9, false, true); // Автоповтор при удержании.
+        client.key(F9, false, false);
+        assert_eq!(x(&client), moved);
+        client.key(F9, false, true);
+        assert_eq!(x(&client), saved);
+        client.key(F9, false, false);
         std::fs::remove_dir_all(dir)
     }
 
