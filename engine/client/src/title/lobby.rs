@@ -1,5 +1,6 @@
 //! «Играть вместе»: миры друзей рядом, вход по коду и дорога в чужой мир.
 mod entry;
+mod worlds_list;
 
 use super::{
     centered, page, panel, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT, RULES,
@@ -14,7 +15,11 @@ use mur_glitch_core::{
 use mur_glitch_net::{
     spell, End, Found, Lookup, Next, Place, Refusal, Search, Status, Udp, Visit, Wire,
 };
-use std::net::SocketAddr;
+use std::{
+    net::SocketAddr,
+    path::{Path, PathBuf},
+};
+use worlds_list::Worlds;
 
 /// Миров на странице. Дома столько разом и не откроют.
 const ROWS: usize = 4;
@@ -31,6 +36,11 @@ const BACK: Rect = (450, 312, 130, 34);
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     World(usize),
+    OurWorlds,
+    Card(usize),
+    Earlier,
+    Later,
+    Refresh,
     /// Открыть друзьям свой мир.
     Host,
     /// Набрать код.
@@ -71,6 +81,8 @@ enum Road {
 #[derive(Default)]
 pub(crate) struct Lobby {
     search: Option<Search>,
+    folder: Option<PathBuf>,
+    worlds: Option<Worlds>,
     /// Сколько шагов никого рядом не видно.
     lonely: u32,
     /// Пока правил не прочли, на экране только они. Потом их открывают кнопкой.
@@ -108,7 +120,10 @@ fn words(found: &Found) -> (String, String) {
         "" => "Сервер",
         host => host,
     };
-    let who = format!("{host} · {} из {}", about.players, about.seats);
+    let who = match about.seats {
+        0 => format!("{host} · вход закрыт"),
+        seats => format!("{host} · {} из {seats}", about.players),
+    };
     (clean(&about.title, TITLE).text, format!("{place} · {who}"))
 }
 
@@ -120,7 +135,7 @@ fn tell(c: &mut Canvas<'_>, y: i32, words: &str, ink: u32) {
 
 impl Lobby {
     /// Открыть страницу и искать миры. С `end` — рассказать, чем кончилась прошлая игра.
-    pub fn open(end: Option<End>, recent: Option<String>) -> Self {
+    pub fn open(end: Option<End>, recent: Option<String>, folder: &Path) -> Self {
         let wire = Udp::anywhere().ok();
         let told = match (end, &wire) {
             (Some(end), _) => why(end),
@@ -130,6 +145,7 @@ impl Lobby {
         Self {
             search: wire.map(|wire| Search::new(Box::new(wire))),
             recent,
+            folder: Some(folder.to_owned()),
             told: told.into(),
             ..Self::default()
         }
@@ -168,6 +184,22 @@ impl Lobby {
             spots.push((Spot::Back, BACK, "Назад"));
             return spots;
         }
+        if let Some(worlds) = &self.worlds {
+            let mut spots: Vec<_> = worlds
+                .range()
+                .enumerate()
+                .map(|(row, i)| (Spot::Card(i), (38, 60 + row as i32 * 55, 564, 52), ""))
+                .collect();
+            if worlds.page > 0 {
+                spots.push((Spot::Earlier, (38, 312, 116, 34), "Ранее"));
+            }
+            if worlds.page + 1 < worlds.pages() {
+                spots.push((Spot::Later, (160, 312, 116, 34), "Дальше"));
+            }
+            spots.push((Spot::Refresh, (283, 312, 167, 34), "Обновить"));
+            spots.push((Spot::Back, (458, 312, 144, 34), "Назад"));
+            return spots;
+        }
         let rows = (0..self.found().len()).map(|i| {
             let row = (60, 82 + i as i32 * 52, 520, 46);
             (Spot::World(i), row, "")
@@ -177,6 +209,7 @@ impl Lobby {
             (Spot::Code, (250, 312, 190, 34), "Войти по коду"),
             (Spot::Back, BACK, "Назад"),
             (Spot::Rules, (500, 16, 80, 26), "Правила"),
+            (Spot::OurWorlds, (17, 15, 151, 28), "Наши миры"),
         ])
         .collect()
     }
@@ -264,6 +297,34 @@ impl Lobby {
                 }
                 self.told = why(End::Refused(Refusal::Build)).into();
             }
+            Spot::OurWorlds | Spot::Refresh => {
+                if self.shows_rules() || self.road.is_some() || self.typed.is_some() {
+                    return None;
+                }
+                let page = self.worlds.as_ref().map_or(0, |worlds| worlds.page);
+                if spot == Spot::Refresh && !self.worlds.as_ref()?.can_refresh() {
+                    self.told = "Ещё спрашиваю миры".into();
+                    return None;
+                }
+                let found = self.search.as_ref().map(Search::found).unwrap_or_default();
+                let mut worlds = Worlds::open(self.folder.as_deref(), found);
+                worlds.page = page.min(worlds.pages() - 1);
+                self.worlds = Some(worlds);
+                self.focus = 0;
+            }
+            Spot::Card(i) => {
+                let place = self.worlds.as_mut()?.choose(i)?;
+                return Some(Plea::Knock(place, 0));
+            }
+            Spot::Earlier | Spot::Later => {
+                let worlds = self.worlds.as_mut()?;
+                worlds.page = if spot == Spot::Earlier {
+                    worlds.page.saturating_sub(1)
+                } else {
+                    (worlds.page + 1).min(worlds.pages() - 1)
+                };
+                self.focus = 0;
+            }
             Spot::Host => return Some(Plea::Host),
             Spot::Rules => (self.reads_rules, self.focus) = (true, 0),
             Spot::Agree => {
@@ -303,7 +364,11 @@ impl Lobby {
             Spot::Back => {
                 self.focus = 0;
                 let read = std::mem::take(&mut self.reads_rules);
-                if !read && self.road.take().is_none() && self.typed.take().is_none() {
+                if !read
+                    && self.road.take().is_none()
+                    && self.typed.take().is_none()
+                    && self.worlds.take().is_none()
+                {
                     return Some(Plea::Close);
                 }
             }
@@ -342,6 +407,9 @@ impl Lobby {
             match &mut self.road {
                 None => {
                     self.search.iter_mut().for_each(Search::step);
+                    if let Some(worlds) = &mut self.worlds {
+                        worlds.step(self.search.as_ref());
+                    }
                     self.lonely = match self.found()[..] {
                         [] => self.lonely + 1,
                         _ => 0,
@@ -394,6 +462,8 @@ impl Lobby {
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
         let (size, title) = if self.shows_rules() {
             (2, "Прежде чем играть по сети")
+        } else if self.worlds.is_some() {
+            (3, "Наши миры")
         } else {
             (3, "Играть вместе")
         };
@@ -425,6 +495,11 @@ impl Lobby {
             centered(c, 320, 150, 2, &words, TEXT);
         } else if let Some(entry) = &self.typed {
             entry.draw(c, &self.told);
+        } else if let Some(worlds) = &self.worlds {
+            if worlds.pages() > 1 {
+                let page = format!("{} / {}", worlds.page + 1, worlds.pages());
+                c.label(543, 32, 1, &page, LIGHT);
+            }
         } else if found.is_empty() {
             const WAITING: [&str; 6] = [
                 "Ищем миры рядом. Нужна одна сеть Wi-Fi на всех.",
@@ -459,6 +534,11 @@ impl Lobby {
             let on = chosen == Some(spot);
             let (x, y, wide, tall) = rect;
             match spot {
+                Spot::Card(i) => {
+                    if let Some(worlds) = &self.worlds {
+                        worlds.draw_card(i, c, rect, on, held);
+                    }
+                }
                 Spot::World(i) => {
                     let (title, about) = words(found[i]);
                     panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
@@ -479,7 +559,12 @@ impl Lobby {
             }
         }
         if self.typed.is_none() {
-            tell(c, 291, &self.told, GOLD);
+            let tip = self
+                .worlds
+                .as_ref()
+                .filter(|_| self.told.is_empty() && self.road.is_none());
+            let (words, color) = tip.map_or((&*self.told, GOLD), |worlds| (&*worlds.hint, LIGHT));
+            tell(c, 291, &text::cut(words, 98), color);
         }
     }
 }
