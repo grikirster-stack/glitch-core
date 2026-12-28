@@ -5,6 +5,8 @@ mod art;
 use crate::{knock::CALL, math::Vec2, state::State};
 use alloc::{string::String, vec::Vec};
 
+/// Высота нижнего «до» у колокольчика.
+pub const BELL_DO: f64 = 0.66742;
 pub const ALL: u8 = 0x7f;
 pub const SANG: u8 = 0x80;
 pub(crate) const SING_BEAT: f64 = 0.62;
