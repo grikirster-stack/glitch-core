@@ -1,13 +1,16 @@
 //! Мастерские в атласе. Край и сид нужны только пустому слоту.
-use super::{
-    look,
-    marks::{centered, panel},
-    Canvas, GOLD, INK, IVORY, MINT,
-};
+use super::{look, Canvas};
 use crate::{
     keys::Labels,
     title::name::{Editor, Result as Entry},
     worlds, Action, App, Device, Touch, SEEDS,
+};
+use crate::{
+    text,
+    title::{
+        centered, page, panel, shade, wide_button, BACKGROUND, BORDER, CONFIRM, GOLD, INK, LIGHT,
+        MINT, PLAY_FILL, PLAY_HOVER, TEXT,
+    },
 };
 use mur_glitch_core::{
     editor::{next_workshop_biome, workshop_seed},
@@ -20,18 +23,22 @@ use std::{
 };
 
 pub(super) const OPEN: [i32; 4] = [6, 3, 82, 81];
-const BIOME: [i32; 4] = [56, 64, 174, 46];
-const NUMBER: [i32; 4] = [236, 64, 204, 46];
-const ANOTHER: [i32; 4] = [446, 64, 138, 46];
-const CANVAS: [i32; 4] = [236, 262, 348, 50];
-const SLOTS: [[i32; 4]; 3] = [[56, 117, 168, 98], [236, 117, 168, 98], [416, 117, 168, 98]];
+const BIOME: [i32; 4] = [60, 218, 182, 44];
+const NUMBER: [i32; 4] = [248, 218, 216, 44];
+const ANOTHER: [i32; 4] = [470, 218, 110, 44];
+const CANVAS: [i32; 4] = [60, 268, 344, 44];
+const SLOTS: [[i32; 4]; 3] = [[60, 64, 520, 44], [60, 114, 520, 44], [60, 164, 520, 44]];
 
 fn play_area(index: usize) -> [i32; 4] {
-    let [x, y, w, _] = SLOTS[index];
-    [x, y + 60, w, 44]
+    [352, SLOTS[index][1], 108, 44]
+}
+
+fn reset_area(index: usize) -> [i32; 4] {
+    [466, SLOTS[index][1], 114, 44]
 }
 
 pub(crate) struct Card {
+    reset: Option<worlds::Reset>,
     slots: [Option<PathBuf>; 3],
     info: [Option<(Biome, i64)>; 3],
     entry: Option<Editor>,
@@ -80,14 +87,14 @@ impl Card {
     fn slot_area(&self, index: usize) -> [i32; 4] {
         let mut area = SLOTS[index];
         if self.slots[index].is_some() {
-            area[3] = 56;
+            area[2] = 286;
         }
         area
     }
 
     fn back(&self) -> [i32; 4] {
-        let x = if self.can_create() { 56 } else { 236 };
-        [x, 262, 168, 50]
+        let x = if self.can_create() { 410 } else { 235 };
+        [x, 268, 170, 44]
     }
 }
 
@@ -114,6 +121,50 @@ impl App {
         true
     }
 
+    fn reset_workshop(&mut self) {
+        let Some(card) = &mut self.workshop else {
+            return;
+        };
+        let index = card.selected;
+        let number = index + 1;
+        let pending = card.reset.take().filter(|reset| reset.number() == number);
+        let Some(path) = &card.slots[index] else {
+            return;
+        };
+        let godot = self.saves.as_deref();
+        if let Some(reset) = pending {
+            let result = reset.confirm(&self.worlds, godot, path);
+            card.refresh(worlds::workshop_slots(&self.worlds, godot));
+            card.error = Some(match result {
+                Ok(()) => "Место свободно. Прежняя карта в отдельной папке",
+                Err(why) => why,
+            });
+            // В атласе могло измениться и само превью, и номер другой карты.
+            let showing = if let Some(super::Page::Own(old)) = &self.page {
+                self.own.get(old.number).cloned()
+            } else {
+                None
+            };
+            self.find_worlds();
+            if let Some(old) = showing {
+                let next = self.own.iter().position(|path| *path == old);
+                self.page = Some(next.map_or_else(|| self.first_page(), |n| self.own_page(n)));
+            }
+        } else {
+            let player = worlds::player(&self.profile, self.home);
+            match worlds::Reset::ask(&self.worlds, godot, number, path, player) {
+                Ok(reset) => {
+                    card.error = None;
+                    card.reset = Some(reset);
+                }
+                Err(why) => {
+                    card.refresh(worlds::workshop_slots(&self.worlds, godot));
+                    card.error = Some(why);
+                }
+            }
+        }
+    }
+
     pub(crate) fn choose_workshop(&mut self, action: Action) {
         let Some(card) = &mut self.workshop else {
             let Some(page) = &self.page else { return };
@@ -129,6 +180,7 @@ impl App {
             self.refusal = None;
             let mut card = Card {
                 slots: Default::default(),
+                reset: None,
                 info: [None; 3],
                 entry: None,
                 text: seed.to_string(),
@@ -147,6 +199,11 @@ impl App {
             card.edit(result);
             return;
         }
+        if action == Action::Take {
+            self.reset_workshop();
+            return;
+        }
+        card.reset = None;
         match action {
             Action::Up if card.can_create() => {
                 card.biome = next_workshop_biome(card.biome);
@@ -275,6 +332,11 @@ impl App {
                 {
                     card.selected = i;
                     self.choose_workshop(Action::Place);
+                } else if let Some(i) =
+                    (0..SLOTS.len()).find(|&i| card.slots[i].is_some() && hit(reset_area(i)))
+                {
+                    card.selected = i;
+                    self.choose_workshop(Action::Take);
                 } else if let Some(i) = (0..SLOTS.len()).find(|&i| hit(card.slot_area(i))) {
                     card.selected = i;
                     self.choose_workshop(Action::Enter);
@@ -297,139 +359,196 @@ impl App {
             device: self.device,
             keys: self.profile.keys,
         };
-        let (key, back, hint) = match self.device {
-            Device::Keys => (
-                labels.key("T"),
-                "Esc  Назад",
-                labels.line("A и D — выбор, Enter — войти"),
-            ),
-            Device::Touch => ("", "Назад", "Коснись места, чтобы войти".into()),
-            Device::Gamepad => ("L3", "B  Назад", "Стик — выбор, A — войти".into()),
+        let Some(card) = &self.workshop else {
+            centered(c, 47, 72, 1, "Мастерская", LIGHT);
+            let key = match self.device {
+                Device::Keys => labels.key("T"),
+                Device::Gamepad => "L3",
+                Device::Touch => "",
+            };
+            if !key.is_empty() {
+                let w = text::width(key, 1) + 6;
+                c.rect(84 - w, 7, w, 11, INK);
+                c.label(87 - w, 9, 1, key, TEXT);
+            }
+            return;
         };
-        centered(c, 47, 72, 1, "Мастерская", GOLD);
-        if !key.is_empty() {
-            let w = super::text::width(key, 1) + 6;
-            c.rect(84 - w, 7, w, 11, INK);
-            c.label(87 - w, 9, 1, key, IVORY);
-        }
-        let Some(card) = &self.workshop else { return };
+        let (left, top) = self.frame.stage();
+        let pointer =
+            (self.device == Device::Keys).then_some((self.cursor.0 - left, self.cursor.1 - top));
         if let Some(entry) = &card.entry {
-            entry.draw(c, self.device != Device::Touch, None, false);
+            let at = pointer.and_then(|(x, y)| entry.hit(x, y));
+            entry.draw(c, at.is_none() && self.device != Device::Touch, at, false);
             return;
         }
-        for y in 0..c.size.1 {
-            for dot in c.row(y) {
-                *dot = 0xff000000 | super::blend(*dot, 0x110e21, 182);
-            }
-        }
-        panel(c, [32, 22, 576, 316], 0x9675a3, INK);
-        centered(c, 320, 32, 3, "Мастерская", IVORY);
-        if card.can_create() {
-            let (biome, tint) = look(card.biome);
-            let seed = card.seed.to_string();
-            let keys = match self.device {
-                Device::Keys => [labels.key("W"), labels.key("S"), labels.key("I")],
-                Device::Gamepad => ["↑", "↓", "R3"],
-                Device::Touch => ["", "", ""],
-            };
-            for ((area, label, word, color), key) in [
-                (BIOME, "Край", biome, tint),
-                (NUMBER, "Номер мира", seed.as_str(), IVORY),
-                (ANOTHER, "Случайный", "Другой", MINT),
-            ]
-            .into_iter()
-            .zip(keys)
-            {
-                panel(c, area, 0x92799e, 0x271e36);
-                let x = area[0] + area[2] / 2;
-                let top = if key.is_empty() {
-                    label.to_owned()
-                } else {
-                    format!("{key}  {label}")
-                };
-                centered(c, x, 71, 1, &top, GOLD);
-                let scale = if super::text::width(word, 2) <= area[2] - 8 {
-                    2
-                } else {
-                    1
-                };
-                centered(c, x, 86, scale, word, color);
-            }
-        } else {
-            centered(c, 320, 84, 2, "Все три места заняты", GOLD);
-        }
+        let over = |[x, y, w, h]: [i32; 4]| {
+            pointer.is_some_and(|(u, v)| (x..x + w).contains(&u) && (y..y + h).contains(&v))
+        };
+        page(c, "Мастерская", 3);
+        centered(
+            c,
+            320,
+            49,
+            1,
+            "Строй без опасностей. «Играть» запускает игру на копии карты",
+            LIGHT,
+        );
         for i in 0..SLOTS.len() {
             let area = card.slot_area(i);
-            let x = area[0] + area[2] / 2;
-            let (rim, fill) = if card.selected == i {
-                (MINT, 0x22525b)
-            } else {
-                (0x92799e, 0x352843)
-            };
-            panel(c, area, rim, fill);
+            let [x, y, w, _] = area;
+            let selected = card.selected == i || over(area);
+            panel(
+                c,
+                area.into(),
+                if selected { MINT } else { BORDER },
+                shade(selected, false),
+            );
             if card.slots[i].is_some() {
-                centered(c, x, 125, 2, &format!("{}  Редактор", i + 1), IVORY);
+                let title = format!("Мастерская {}", i + 1);
+                c.label(x + 12, y + 7, 2, &title, TEXT);
                 if let Some((biome, seed)) = card.info[i] {
-                    let (label, tint) = look(biome);
-                    centered(c, x, 145, 1, label, tint);
-                    centered(c, x, 157, 1, &format!("№ {seed}"), GOLD);
+                    let info = format!("{} · № {seed}", look(biome).0);
+                    c.label(x + 12, y + 29, 1, &info, LIGHT);
+                    c.emblem(x + w - 37, y + 8, 4, biome);
                 } else {
-                    centered(c, x, 150, 1, "Проверь файл", GOLD);
+                    c.label(x + 12, y + 29, 1, "Проверь файл", GOLD);
                 }
                 let play = play_area(i);
-                panel(c, play, rim, 0x18424b);
-                let label = match self.device {
-                    Device::Keys if card.selected == i => format!("{}  Играть", labels.key("Q")),
-                    Device::Gamepad if card.selected == i => "Y  Играть".to_owned(),
-                    _ => "Играть".to_owned(),
-                };
-                let scale = if super::text::width(&label, 2) <= play[2] - 8 {
-                    2
-                } else {
-                    1
-                };
-                centered(
+                panel(
                     c,
-                    x,
-                    play[1] + (play[3] - 7 * scale) / 2,
-                    scale,
-                    &label,
+                    play.into(),
                     MINT,
+                    if over(play) { PLAY_HOVER } else { PLAY_FILL },
+                );
+                c.symbol(
+                    play[0] + 10,
+                    y + 15,
+                    2,
+                    &[16, 24, 28, 31, 28, 24, 16],
+                    5,
+                    TEXT,
+                );
+                c.label(play[0] + 26, y + 15, 2, "Играть", TEXT);
+                let reset = reset_area(i);
+                let asking = card.reset.as_ref().is_some_and(|r| r.number() == i + 1);
+                let label = if asking {
+                    "Убрать?"
+                } else {
+                    "Заново"
+                };
+                wide_button(
+                    c,
+                    reset.into(),
+                    label,
+                    over(reset),
+                    if asking {
+                        CONFIRM
+                    } else {
+                        shade(over(reset), false)
+                    },
                 );
             } else {
-                centered(c, x, 132, 4, &(i + 1).to_string(), GOLD);
-                centered(c, x, 181, 2, "Создать", IVORY);
+                c.label(
+                    x + 12,
+                    y + 15,
+                    2,
+                    &format!("Создать мастерскую {}", i + 1),
+                    TEXT,
+                );
+                c.symbol(
+                    x + w - 29,
+                    y + 15,
+                    2,
+                    &[8, 8, 8, 127, 8, 8, 8],
+                    7,
+                    if selected { MINT } else { LIGHT },
+                );
             }
         }
-        let (line, color) = card.error.map_or((hint.as_str(), IVORY), |why| (why, GOLD));
-        let scale = if super::text::width(line, 2) <= 540 {
-            2
-        } else {
-            1
+        let keys = match self.device {
+            Device::Keys => [
+                labels.key("W"),
+                labels.key("S"),
+                labels.key("I"),
+                labels.key("E"),
+                "Esc",
+            ],
+            Device::Gamepad => ["↑", "↓", "R3", "X", "B"],
+            Device::Touch => ["", "", "", "", ""],
         };
-        centered(c, 320, 231, scale, line, color);
-        let area = card.back();
-        panel(c, area, 0x92799e, 0x352843);
-        centered(c, area[0] + area[2] / 2, 280, 2, back, IVORY);
+        let caption = |key: &str, s: &str| {
+            if key.is_empty() {
+                s.to_owned()
+            } else {
+                format!("{key}  {s}")
+            }
+        };
         if card.can_create() {
-            let canvas = if card.flat {
-                "Ровный холст"
-            } else {
-                "Обычный холст"
-            };
-            let label = if self.device == Device::Touch {
-                canvas.to_owned()
-            } else {
-                format!("{}  {canvas}", labels.key("E"))
-            };
-            panel(c, CANVAS, MINT, if card.flat { 0x22525b } else { INK });
-            centered(c, 410, 280, 2, &label, MINT);
-            let terrain = if card.flat {
-                "Новая карта без холмов, пещер и руды"
-            } else {
-                "На новой карте будут холмы, пещеры, руда и деревья"
-            };
-            centered(c, 320, 322, 1, terrain, GOLD);
+            let seed = card.seed.to_string();
+            for (area, key, label, value) in [
+                (BIOME, keys[0], "Край", look(card.biome).0),
+                (NUMBER, keys[1], "Номер мира", seed.as_str()),
+                (ANOTHER, keys[2], "Случайный", "Другой"),
+                (
+                    CANVAS,
+                    keys[3],
+                    if card.flat {
+                        "Без пещер и руды"
+                    } else {
+                        "С холмами, пещерами и рудой"
+                    },
+                    if card.flat {
+                        "Ровный холст"
+                    } else {
+                        "Обычный холст"
+                    },
+                ),
+            ] {
+                let on = over(area);
+                let field = area == NUMBER;
+                let [x, y, w, _] = area;
+                let active = on || (area == CANVAS && card.flat);
+                panel(
+                    c,
+                    area.into(),
+                    if active { MINT } else { BORDER },
+                    if field {
+                        BACKGROUND
+                    } else {
+                        shade(active, false)
+                    },
+                );
+                centered(c, x + w / 2, y + 7, 1, &caption(key, label), LIGHT);
+                let scale = if text::width(value, 2) <= w - 8 { 2 } else { 1 };
+                centered(
+                    c,
+                    x + w / 2,
+                    y + 29 - scale * 3,
+                    scale,
+                    value,
+                    if field { GOLD } else { TEXT },
+                );
+            }
         }
+        let back = card.back();
+        wide_button(
+            c,
+            back.into(),
+            &caption(keys[4], "Назад"),
+            over(back),
+            shade(over(back), false),
+        );
+        let hint = match self.device {
+            Device::Keys => labels.line("A D выбор · Enter вход · Q играть · X заново"),
+            Device::Gamepad => "← → выбор · A вход · Y играть · View заново".into(),
+            Device::Touch => "Коснись строки, чтобы открыть редактор".into(),
+        };
+        let (line, color) = if card.reset.is_some() {
+            ("Прежняя карта останется в отдельной папке", GOLD)
+        } else {
+            card.error.map_or((hint.as_str(), LIGHT), |why| (why, GOLD))
+        };
+        let scale = if text::width(line, 2) <= 560 { 2 } else { 1 };
+        centered(c, 320, 334 - 3 * scale, scale, line, color);
     }
 }

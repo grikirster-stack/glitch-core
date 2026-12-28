@@ -46,7 +46,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
 /// Вокруг шлюза и атласа, если кадр шире их.
-const MARGIN: u32 = 0x120e1f;
+const MARGIN: u32 = title::BACKGROUND;
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 /// Короткий щелчок держит кнопку столько шагов, иначе он потерялся бы между кадрами.
 const TAP: u8 = 3;
@@ -1437,6 +1437,7 @@ impl App {
         let Some(scene) = &mut self.scene else {
             let action = match button {
                 Button::X if self.naming() => Action::Take,
+                Button::Back if self.workshop.is_some() && !self.workshop_typing() => Action::Take,
                 Button::Start if self.workshop_typing() => {
                     self.workshop_char('\r');
                     self.controller.mute(button);

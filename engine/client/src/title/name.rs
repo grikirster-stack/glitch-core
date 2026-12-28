@@ -1,10 +1,9 @@
 //! Имя котика и номер мастерской. Раскладка общая для пальца, мыши и рамки геймпада.
-use super::{centered, Rect, BORDER, GOLD, INK, MINT, TEXT};
+use super::{centered, panel, Rect, BACKGROUND as BACK, BORDER, GOLD, INK, MINT, TEXT};
 use crate::{render::Canvas, text, Action};
 use mur_glitch_core::chat;
 
 const LIMIT: usize = 16;
-const BACK: u32 = 0x0b121e;
 pub(crate) const ROWS: [[&str; 4]; 2] = [
     ["1234567890-._", "ЁЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮ"],
     ["1234567890-._", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"],
@@ -86,22 +85,9 @@ impl Editor {
         let (on, pressed) = state;
         let size = if row == LAST { 2 } else { 3 };
         let edge = if on { MINT } else { BORDER };
-        c.rect(x, y, w, h, edge);
-        c.rect(
-            x + 1,
-            y + 1,
-            w - 2,
-            h - 4,
-            if on && pressed {
-                0x3cbaac
-            } else if on {
-                MINT
-            } else {
-                INK
-            },
-        );
-        let top = y + (h - 7 * size - 2) / 2;
-        centered(c, x + w / 2, top, size, label, if on { BACK } else { TEXT });
+        panel(c, (x, y, w, h), edge, super::shade(on, pressed));
+        let top = y + (h - 7 * size) / 2;
+        centered(c, x + w / 2, top, size, label, TEXT);
     }
 
     pub(crate) fn draw(
@@ -123,9 +109,9 @@ impl Editor {
         } else {
             "Как зовут котика?"
         });
-        let color = if self.hint.is_some() { GOLD } else { TEXT };
+        let color = if self.hint.is_some() { GOLD } else { MINT };
         centered(c, 320, 13, 2, title, color);
-        c.rect(23, 38, 594, 44, INK);
+        panel(c, (23, 38, 594, 44), BORDER, INK);
         c.rect(23, 80, 594, 2, MINT);
         // Ушастая мордочка у имени.
         c.symbol(40, 46, 4, &[65, 99, 127, 93, 127, 119, 62], 7, MINT);

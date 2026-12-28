@@ -2,10 +2,17 @@
 use mur_episode::{Action, App, Button, Device, Gamepad, Screen, HEIGHT, WIDTH};
 use mur_glitch_core::{
     editor::workshop_seed,
+    skills::Skills,
     terrain::Biome,
-    world::{save::decode, GameWorld},
+    world::{
+        save::{decode, encode},
+        GameWorld, Player,
+    },
 };
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 fn press(app: &mut App, action: Action) {
     app.key(action, true);
@@ -43,6 +50,30 @@ fn check_clock(path: &Path, mode: i64, time: f64) {
 fn world_pack(path: &Path) -> String {
     let saved = decode(&fs::read(path).unwrap()).unwrap();
     saved.data.text("world_pack", "").to_owned()
+}
+
+#[test]
+fn workshop_marks_and_keyboard_use_the_same_menu_surface() {
+    let dir = std::env::temp_dir().join(format!("mur-workshop-ui-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::Bag);
+    let marks = frame(&app);
+    press(&mut app, Action::Close);
+    press(&mut app, Action::WorkshopClock);
+    let workshop = frame(&app);
+    press(&mut app, Action::Down);
+    let keyboard = frame(&app);
+    assert!(app.naming());
+    // Угол страницы, заливка кнопки и однопиксельный край.
+    for (x, y, dx, dy) in [(0, 0, 0, 0), (64, 118, 121, 249), (64, 114, 121, 245)] {
+        assert_eq!(workshop[y * WIDTH + x], marks[dy * WIDTH + dx]);
+    }
+    assert_eq!(keyboard[0], workshop[0]);
+    assert_ne!(workshop[0], workshop[118 * WIDTH + 64]);
+    assert_ne!(workshop[114 * WIDTH + 64], workshop[118 * WIDTH + 64]);
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -103,7 +134,7 @@ fn keyboard_creates_the_chosen_land_and_resumes_it_after_restart() {
     press(&mut app, Action::Up);
     enter_seed(&mut app, "Клубок");
     press(&mut app, Action::Use);
-    tap(&mut app, 320, 166);
+    tap(&mut app, 155, 136);
     assert!(app.summary().starts_with("world=4242 biome=1 "));
     assert!(app.editing());
     press(&mut app, Action::WorkshopClock);
@@ -270,9 +301,9 @@ fn full_card_hides_the_canvas_button() {
     assert!(!app.naming());
     assert!(full != atlas);
     press(&mut app, Action::Use);
-    tap(&mut app, 410, 287);
+    tap(&mut app, 200, 290);
     assert!(frame(&app) == full);
-    tap(&mut app, 320, 287);
+    tap(&mut app, 320, 290);
     assert!(frame(&app) == atlas);
     fs::remove_dir_all(dir).unwrap();
 }
@@ -342,10 +373,10 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     let left = 80;
     tap(&mut app, left + 545, 29);
     let page = app.summary();
-    for (x, y) in [(47, 40), (47, 40), (140, 166)] {
+    for (x, y) in [(47, 40), (47, 40), (155, 86)] {
         app.pointer(0, left + x, y, true);
     }
-    app.pointer(0, left + 140, 166, false);
+    app.pointer(0, left + 155, 86, false);
     assert_eq!(app.summary(), page);
     // Карта, знаки цвета и кнопка выбора файла.
     for (x, y) in [(14, 150), (359, 58), (606, 240)] {
@@ -357,20 +388,20 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     assert!(!dir.join("worlds/s_Мастерская_1.mgw").exists());
 
     tap(&mut app, left + 47, 40);
-    tap(&mut app, left + 140, 287);
+    tap(&mut app, left + 495, 290);
     assert_eq!(app.summary(), page);
     tap(&mut app, left + 47, 40);
-    tap(&mut app, left + 140, 84);
-    tap(&mut app, left + 534, 84);
-    tap(&mut app, left + 336, 84);
+    tap(&mut app, left + 145, 240);
+    tap(&mut app, left + 520, 240);
+    tap(&mut app, left + 335, 240);
     assert!(app.naming());
     tap(&mut app, left + 41, 114);
     tap(&mut app, left + 555, 321);
     assert!(!app.naming());
-    app.pointer(0, left + 410, 287, true);
-    app.pointer(0, left + 410, 287, true);
-    app.pointer(0, left + 410, 287, false);
-    tap(&mut app, left + 500, 166);
+    app.pointer(0, left + 200, 290, true);
+    app.pointer(0, left + 200, 290, true);
+    app.pointer(0, left + 200, 290, false);
+    tap(&mut app, left + 155, 186);
     assert!(app.summary().starts_with("world=1 biome=1 "));
     assert!(app.editing());
     let file = dir.join("worlds/s_Мастерская_3.mgw");
@@ -378,10 +409,10 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     press(&mut app, Action::Atlas);
     let page = app.summary();
     app.pointer(0, left + 47, 40, true);
-    app.pointer(0, left + 500, 199, true);
-    app.pointer(0, left + 500, 199, false);
+    app.pointer(0, left + 400, 186, true);
+    app.pointer(0, left + 400, 186, false);
     assert_eq!(app.summary(), page);
-    tap(&mut app, left + 500, 199);
+    tap(&mut app, left + 400, 186);
     assert!(app.summary().starts_with("world=1 biome=1 "));
     assert!(!app.editing());
     assert_eq!(
@@ -410,8 +441,8 @@ fn damaged_ordinary_and_newly_occupied_slots_are_left_alone() {
     press(&mut app, Action::Place);
     let page = app.summary();
     press(&mut app, Action::WorkshopClock);
-    for y in [166, 199] {
-        for x in [140, 320] {
+    for x in [155, 400] {
+        for y in [86, 136] {
             let before = frame(&app);
             tap(&mut app, x, y);
             assert_eq!(app.summary(), page);
@@ -419,12 +450,17 @@ fn damaged_ordinary_and_newly_occupied_slots_are_left_alone() {
         }
     }
     assert!(!worlds.join("s_Моя_карта.mgw").exists());
+    // «Заново» не трогает ни старую игру, ни повреждённый файл.
+    for y in [86, 136] {
+        tap(&mut app, 520, y);
+        tap(&mut app, 520, y);
+    }
     assert!(fs::read(&old).unwrap() == ordinary);
     assert!(!worlds.join("s_Мастерская_1.mgw").exists());
     assert_eq!(fs::read(&damaged).unwrap(), b"MGRW");
     // Удалённый файл показывали как «Продолжить». Новую игру это нажатие не создаёт.
     fs::remove_file(&damaged).unwrap();
-    tap(&mut app, 320, 166);
+    tap(&mut app, 155, 136);
     assert_eq!(app.summary(), page);
     assert!(!damaged.exists());
 
@@ -433,16 +469,147 @@ fn damaged_ordinary_and_newly_occupied_slots_are_left_alone() {
     press(&mut other, Action::Atlas);
     press(&mut other, Action::Place);
     press(&mut other, Action::WorkshopClock);
-    tap(&mut other, 500, 166);
+    tap(&mut other, 155, 186);
     press(&mut other, Action::WorkshopClock);
     press(&mut other, Action::Atlas);
     let third = worlds.join("s_Мастерская_3.mgw");
     check_clock(&third, 3, 0.85);
     let before = fs::read(&third).unwrap();
-    tap(&mut app, 500, 166);
+    tap(&mut app, 155, 186);
     assert_eq!(app.summary(), page);
     assert!(fs::read(&third).unwrap() == before);
     assert!(app.back());
     assert_eq!(app.summary(), page);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+
+fn reset_slot(case: &str, number: usize) -> (PathBuf, PathBuf, GameWorld) {
+    let dir = std::env::temp_dir().join(format!("mur-reset-{case}-{}", std::process::id()));
+    let worlds = dir.join("worlds");
+    fs::create_dir_all(&worlds).unwrap();
+    let file = worlds.join(format!("s_Мастерская_{number}.mgw"));
+    let world = GameWorld::new_workshop(4242, Biome::Meadow, PLAYER, number);
+    fs::write(&file, encode(&world.save())).unwrap();
+    (dir, file, world)
+}
+
+#[test]
+fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
+    let (dir, file, world) = reset_slot("keys", 1);
+    let worlds = dir.join("worlds");
+    let original = fs::read(&file).unwrap();
+    let map = worlds.join("s_Моя_карта.mgw");
+    let mut game = world.play_map(PLAYER).unwrap();
+    game.title = "Моя карта".into();
+    let bytes = encode(&game.save());
+    fs::write(&map, &bytes).unwrap();
+
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    app.key(Action::Take, true);
+    app.key(Action::Take, true);
+    app.key(Action::Take, false);
+    assert!(file.exists(), "удержание не подтверждает сброс");
+    press(&mut app, Action::Right);
+    press(&mut app, Action::Left);
+    press(&mut app, Action::Take);
+    assert!(file.exists(), "выбор другого места снимает подтверждение");
+    assert!(app.back());
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Take);
+    assert!(file.exists(), "после закрытия нужно спросить снова");
+    press(&mut app, Action::Take);
+    assert!(!file.exists());
+    assert!(fs::read_dir(&worlds).unwrap().any(|entry| {
+        let backup = entry.unwrap().path().join(file.file_name().unwrap());
+        fs::read(backup).is_ok_and(|data| data == original)
+    }));
+    enter_seed(&mut app, "9876");
+    press(&mut app, Action::Enter);
+    assert!(app.editing());
+    assert_eq!(
+        decode(&fs::read(file).unwrap()).unwrap().summary().seed,
+        9876
+    );
+    assert!(fs::read(map).unwrap() == bytes);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reset_by_touch_does_not_accept_a_replacement_between_taps() {
+    let (dir, file, mut world) = reset_slot("touch", 3);
+    let mut app = App::open(&dir).unwrap().with_device(Device::Touch);
+    press(&mut app, Action::Atlas);
+    tap(&mut app, 47, 40);
+    app.pointer(0, 520, 186, true);
+    app.pointer(0, 520, 186, true);
+    app.pointer(0, 520, 186, false);
+    assert!(file.exists());
+    world.clock.cycle_clock();
+    let changed = encode(&world.save());
+    fs::write(&file, &changed).unwrap();
+    tap(&mut app, 520, 186);
+    assert!(fs::read(&file).unwrap() == changed);
+    assert!(app.back());
+    tap(&mut app, 47, 40);
+    tap(&mut app, 520, 186);
+    assert!(file.exists());
+    tap(&mut app, 520, 186);
+    assert!(!file.exists());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reset_refuses_an_import_an_ordinary_world_and_a_second_source() {
+    let (dir, file, mut world) = reset_slot("origins", 1);
+    let worlds = dir.join("worlds");
+    let godot = dir.join("app_userdata");
+    let folder = godot.join("Мур-Глитч");
+    fs::create_dir_all(&folder).unwrap();
+    let old = folder.join("save_s_Мастерская_1.sav");
+    fs::write(&old, b"old").unwrap();
+    let ordinary = worlds.join("s_Мастерская_2.mgw");
+    let mut game = world.play_map(PLAYER).unwrap();
+    game.title = "Мастерская 2".into();
+    fs::write(&ordinary, encode(&game.save())).unwrap();
+    let other = folder.join("s_Мастерская_3.mgw");
+    world.title = "Мастерская 3".into();
+    fs::write(&other, encode(&world.save())).unwrap();
+    let paths = [file, old, ordinary, other];
+    let before = paths.each_ref().map(|p| fs::read(p).unwrap());
+    let mut app = App::open(&dir).unwrap().with_saves(godot);
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    for y in [86, 136, 186] {
+        tap(&mut app, 520, y);
+        tap(&mut app, 520, y);
+    }
+    assert!(paths.map(|p| fs::read(p).unwrap()) == before);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn reset_never_moves_a_link_or_its_target() {
+    let (dir, file, _) = reset_slot("link", 2);
+    let target = dir.join("other.mgw");
+    fs::rename(&file, &target).unwrap();
+    std::os::unix::fs::symlink(&target, &file).unwrap();
+    let before = fs::read(&target).unwrap();
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Right);
+    press(&mut app, Action::Take);
+    press(&mut app, Action::Take);
+    assert_eq!(fs::read_link(file).unwrap(), target);
+    assert!(fs::read(target).unwrap() == before);
     fs::remove_dir_all(dir).unwrap();
 }

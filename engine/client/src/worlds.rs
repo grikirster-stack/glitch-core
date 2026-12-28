@@ -14,7 +14,7 @@ pub(crate) use purse::purse;
 pub(crate) use purse::Wallet;
 pub(crate) use threads::grant_thread;
 pub(crate) use trial::MapFile;
-pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
+pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots, Reset};
 
 use crate::screen::Device;
 use mur_glitch_core::{

@@ -13,6 +13,10 @@ use lobby::{Lobby, Plea};
 use mur_glitch_core::{godot::Variant, profile::DEFAULT_NICK};
 use mur_glitch_net::End;
 
+pub(crate) const BACKGROUND: u32 = 0x0b121e;
+pub(crate) const PLAY_HOVER: u32 = 0x208771;
+pub(crate) const CONFIRM: u32 = 0x713240;
+pub(crate) const PLAY_FILL: u32 = 0x176858;
 pub(crate) const MINT: u32 = 0x61f5d2;
 pub(crate) const INK: u32 = 0x172135;
 pub(crate) const BORDER: u32 = 0x405472;
@@ -20,7 +24,7 @@ pub(crate) const TEXT: u32 = 0xedf2ff;
 pub(crate) const LIGHT: u32 = 0xb7c9e2;
 pub(crate) const GOLD: u32 = 0xffd278;
 
-type Rect = (i32, i32, i32, i32);
+pub(crate) type Rect = (i32, i32, i32, i32);
 
 /// «Прежде чем играть по сети» (ADR-014, слой 3).
 pub(crate) const RULES: [&str; 4] = [
@@ -195,6 +199,40 @@ pub(crate) fn centered(
     color: u32,
 ) {
     c.label(center - text::width(label, size) / 2, y, size, label, color);
+}
+
+/// Общий экран меню, как _net_page в main_menu.gd.
+pub(crate) fn page(c: &mut Canvas<'_>, title: &str, size: i32) {
+    c.rect(0, 0, 640, 360, BACKGROUND);
+    centered(c, 320, 20, size, title, MINT);
+}
+
+/// Кнопка. Надпись тоже крупная, если влезает.
+pub(crate) fn wide_button(c: &mut Canvas<'_>, rect: Rect, label: &str, chosen: bool, fill: u32) {
+    panel(c, rect, if chosen { MINT } else { BORDER }, fill);
+    let (x, y, wide, tall) = rect;
+    let size = if text::width(label, 2) < wide - 6 {
+        2
+    } else {
+        1
+    };
+    centered(
+        c,
+        x + wide / 2,
+        y + (tall - 7 * size) / 2,
+        size,
+        label,
+        TEXT,
+    );
+}
+
+/// Цвет кнопки под рамкой и под пальцем.
+pub(crate) fn shade(on: bool, held: bool) -> u32 {
+    match (on, held) {
+        (true, true) => 0x0d393e,
+        (true, false) => 0x25445b,
+        (false, _) => INK,
+    }
 }
 
 fn button(c: &mut Canvas<'_>, rect: Rect, label: &str, selected: bool, fill: u32) {
@@ -584,7 +622,6 @@ impl App {
                 Some(Target::Lobby(spot)) => Some(spot),
                 _ => None,
             };
-            c.rect(0, 0, 640, 360, 0x0b121e);
             return lobby.draw(c, menu.steered, at, held.is_some());
         }
         let look = Look(self.profile.look);
@@ -600,19 +637,11 @@ impl App {
             };
             let selected = active(0);
             let pressed = selected && held.is_some();
-            let shade = |on: bool| {
-                if on && held.is_some() {
-                    0x0d393e
-                } else if on {
-                    0x25445b
-                } else {
-                    INK
-                }
-            };
+            let shade = |on: bool| shade(on, held.is_some());
             let (x, y, w, h) = rect;
             match pick {
                 Name => {
-                    panel(c, rect, if selected { MINT } else { BORDER }, 0x0b121e);
+                    panel(c, rect, if selected { MINT } else { BORDER }, BACKGROUND);
                     let nick = self
                         .profile
                         .nick
@@ -626,9 +655,9 @@ impl App {
                     let fill = if pressed {
                         0x0e504b
                     } else if selected {
-                        0x208771
+                        PLAY_HOVER
                     } else {
-                        0x176858
+                        PLAY_FILL
                     };
                     panel(c, rect, MINT, fill);
                     if selected {
@@ -666,7 +695,7 @@ impl App {
                     rect,
                     "Ателье",
                     selected,
-                    if selected { 0x176858 } else { 0x15393f },
+                    if selected { PLAY_FILL } else { 0x15393f },
                 ),
                 Part(i) => {
                     let choices = PARTS[i];

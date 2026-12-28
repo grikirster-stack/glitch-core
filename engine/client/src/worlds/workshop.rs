@@ -10,19 +10,109 @@ fn slot(number: usize) -> String {
     format!("s_Мастерская_{number}")
 }
 
-/// Сначала ищем копию этой версии. Даже повреждённый или недоступный мир занимает слот.
-fn occupied(own: &Path, godot: Option<&Path>, stem: &str) -> Option<PathBuf> {
+fn candidates(own: &Path, godot: Option<&Path>, stem: &str) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
     for name in [format!("{stem}.{OWN}"), format!("save_{stem}.sav")] {
-        let folders = std::iter::once(own.to_owned()).chain(godot_folders(godot));
-        for folder in folders {
-            let path = folder.join(&name);
-            match path.symlink_metadata() {
-                Err(e) if e.kind() == io::ErrorKind::NotFound => (),
-                _ => return Some(path),
-            }
+        for folder in std::iter::once(own.to_owned()).chain(godot_folders(godot)) {
+            paths.push(folder.join(&name));
         }
     }
-    None
+    paths
+}
+
+fn present(path: &Path) -> bool {
+    !matches!(path.symlink_metadata(), Err(e) if e.kind() == io::ErrorKind::NotFound)
+}
+
+/// Сначала ищем копию этой версии. Даже повреждённый или недоступный мир занимает слот.
+fn occupied(own: &Path, godot: Option<&Path>, stem: &str) -> Option<PathBuf> {
+    candidates(own, godot, stem)
+        .into_iter()
+        .find(|p| present(p))
+}
+
+/// Два нажатия «Заново» должны относиться к одной и той же мастерской.
+/// Внешняя запись заняла бы место снова, поэтому при ней сброс недоступен.
+pub(crate) struct Reset {
+    number: usize,
+    file: MapFile,
+}
+
+impl Reset {
+    pub(crate) fn number(&self) -> usize {
+        self.number
+    }
+
+    fn local(
+        own: &Path,
+        godot: Option<&Path>,
+        number: usize,
+        path: &Path,
+    ) -> Result<(), &'static str> {
+        let stem = slot(number);
+        if !(1..=3).contains(&number) || path != own.join(format!("{stem}.{OWN}")) {
+            return Err("Исходную мастерскую из Godot здесь не стирают");
+        }
+        let other = candidates(own, godot, &stem)
+            .into_iter()
+            .skip(1)
+            .any(|p| present(&p));
+        if other {
+            return Err("Есть вторая запись этого места. Обе оставлены");
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ask(
+        own: &Path,
+        godot: Option<&Path>,
+        number: usize,
+        path: &Path,
+        player: super::Player,
+    ) -> Result<Self, &'static str> {
+        Self::local(own, godot, number, path)?;
+        let bytes = fs::read(path).map_err(|_| "Мастерская не читается")?;
+        if !super::open_checked(path, player, Some(&bytes))?.is_workshop() {
+            return Err("Здесь сохранён обычный мир");
+        }
+        let file = MapFile::new(path, bytes);
+        if !file.unchanged(path) {
+            return Err("Мастерская недоступна или уже изменилась");
+        }
+        Ok(Self { number, file })
+    }
+
+    /// Прячем прежнюю карту из атласа, оставляя исходные байты, имя и все края
+    /// в отдельной папке. Обычная «Моя карта» живёт в своём файле.
+    pub(crate) fn confirm(
+        self,
+        own: &Path,
+        godot: Option<&Path>,
+        path: &Path,
+    ) -> Result<(), &'static str> {
+        Self::local(own, godot, self.number, path)?;
+        let name = path.file_name().ok_or("Нет имени карты")?;
+        let failed = "Не удалось отложить карту. Место осталось занятым";
+        let time = super::unix_now();
+        for n in 1..=99 {
+            let bin = own.join(format!("workshop-{}-{time}-{n}", self.number));
+            match fs::create_dir(&bin) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(_) => return Err(failed),
+                Ok(()) => (),
+            }
+            if !self.file.unchanged(path) {
+                let _ = fs::remove_dir(&bin);
+                return Err("Мастерская изменилась. Выберите её заново");
+            }
+            if fs::rename(path, bin.join(name)).is_ok() {
+                return Ok(());
+            }
+            let _ = fs::remove_dir(&bin);
+            break;
+        }
+        Err(failed)
+    }
 }
 
 pub(crate) fn workshop_slots(own: &Path, godot: Option<&Path>) -> [Option<PathBuf>; 3] {

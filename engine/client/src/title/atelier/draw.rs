@@ -242,7 +242,11 @@ impl Editor {
             Clear,
             clear,
             self.confirm,
-            if self.confirm { 0x713240 } else { INK },
+            if self.confirm {
+                crate::title::CONFIRM
+            } else {
+                INK
+            },
         );
         let crew = if self.crew == 0 {
             "Хозяйству: нет".into()
@@ -250,7 +254,7 @@ impl Editor {
             format!("Хозяйству: {}", self.crew)
         };
         button(c, Crew, &crew, self.crew != 0, 0x244057);
-        button(c, Back, "Готово", false, 0x176858);
+        button(c, Back, "Готово", false, crate::title::PLAY_FILL);
         let progress;
         let (note, color) = if self.failed {
             ("Не записано. «Готово» — повторить", 0xff9a94)
