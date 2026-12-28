@@ -43,8 +43,8 @@ var wipe_left: float = -1.0
 var net_lines: Array = []
 ## Свой герой: за кем идёт камера, пока он мёртв.
 var watching: Player = null
-## Клиент: строки карточки «С возвращением!» от хоста (CoopEv.AWAY, NetAway.rows) — ждут,
-## пока её можно показать. Сценарии читают их сами: карточку в них никто не закроет.
+## Клиент: строки карточки «С возвращением!» от хоста (CoopEv.AWAY, NetAway.packs) — ждут,
+## пока её можно показать. Сценарии читают их сами (NetAway.filled): карточку в них никто не закроет.
 var away_rows: Array = []
 var _away_t: float = 0.0
 ## Хост: кому и через сколько секунд сказать, что наработало его хозяйство ({герой: [секунд,
@@ -556,7 +556,7 @@ func _away_tell(delta: float) -> void:
 		if rec[1] == null:
 			p.tell(NetAway.tale_so_far(), Knock.COLOR)
 			continue
-		var rows: Array = NetAway.rows(p, rec[1])
+		var rows: Array = NetAway.packs(p, rec[1])
 		if rows.is_empty():
 			continue
 		if int(p.peer_id) == 1 or not Net.peers.has(int(p.peer_id)):
@@ -565,15 +565,24 @@ func _away_tell(delta: float) -> void:
 		print("СЕТЬ: %s — карточка «пока тебя не было», строк %d" % [p.nick, rows.size()])
 
 
+## Клиент: мир хоста уже здесь.
+static func away_ready() -> bool:
+	return Game.net_world != null and bool(Game.net_world.is_joined)
+
+
 ## Клиент: показать карточку, как только есть где (герой на месте, пауза собрана). Сценарии и
 ## автотест открывают её сами: под карточкой герой не ходит.
 func _away_show(delta: float) -> void:
-	if away_rows.is_empty() or _away_t <= 0.0:
+	# Кто зовёт, карточка узнаёт из самого мира (NetAway.filled) — а он ещё едет снимком.
+	if away_rows.is_empty() or _away_t <= 0.0 or not away_ready():
 		return
 	_away_t -= delta
 	if Game.scenario_mode or OS.get_cmdline_user_args().has("--test"):
 		return
-	if UI.pause != null and UI.pause.show_away(away_rows):
+	if UI.pause == null or not UI.pause.can_pause():
+		return
+	var rows: Array = NetAway.filled(away_rows, Game.local_player)
+	if rows.is_empty() or UI.pause.show_away(rows):
 		away_rows = []
 		_away_t = 0.0
 

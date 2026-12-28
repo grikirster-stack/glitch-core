@@ -2339,8 +2339,8 @@ static func inv_schema_sample() -> PackedByteArray:
 ##   STATS (хост → всем, канал 0, при конце забега): итоги команды 4 × u32 (добыто,
 ##     изготовлено, фантомов, смертей) · u8 n · n × (str8 ник, u16 смертей).
 ##   AWAY (хост → вошедшему, канал 2; PROTO 101): карточка «С возвращением!» сетевого мира —
-##     u8 n · n × (str8 строка, u16 предмет-значок; 0 — без значка). Первая строка —
-##     приветствие (NetAway.rows).
+##     u8 n · n × (str16 строка, u16 предмет-значок; 0 — без значка). Первая строка — приветствие
+##     (NetAway.packs). PROTO 200: строка — Tr.pack, она длиннее 255 байт; пустая — место для зовов.
 ##   SONG (хост → всем, канал 0; PROTO 199): что выросло за озером (StarEchoSong) — u8 флаги (1 — звёздочка
 ##     упала, 2 — лапа проснулась, биты 2–4 — цвет семечка в новом мире, 0 — не посажено; прежняя сборка их не
 ##     читает) · u8 цвет рощи · u8 слогов в её имени · u16 дела двора (биты форм) · u8 n ·
@@ -2351,6 +2351,7 @@ enum CoopEv { NONE, DEATH, RELAY, STATS, CORE, AWAY, SONG }
 const COOP_WIPE: int = 1
 ## Строк в карточке «С возвращением!» и длина строки в байтах (AWAY).
 const AWAY_ROWS_MAX: int = 12
+const AWAY_ROW_MAX: int = 2048
 ## Имён за озером, кроме рощи (SONG; StarEchoSong.EXTRA).
 const SONG_WORDS_MAX: int = 6
 
@@ -2408,15 +2409,18 @@ static func encode_coop_stats(team: Array, players: Array) -> PackedByteArray:
 	return s.data_array
 
 
-## rows — [[текст, предмет-значок], …] (Away.report, NetAway.rows): не больше AWAY_ROWS_MAX
-## строк, строка — не длиннее 255 байт (длинная режется по букве).
+## rows — [[текст, предмет-значок], …] (NetAway.packs): не больше AWAY_ROWS_MAX строк, строка — не
+## длиннее AWAY_ROW_MAX байт (длинная режется по букве; упакованную такой длины хост переводит сам).
 static func encode_coop_away(rows: Array) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	s.put_u8(CoopEv.AWAY)
 	var n: int = mini(rows.size(), AWAY_ROWS_MAX)
 	s.put_u8(n)
 	for i in n:
-		_put_str8(s, String(rows[i][0]))
+		var text: String = String(rows[i][0])
+		if Tr.packed(text) and text.to_utf8_buffer().size() > AWAY_ROW_MAX:
+			text = Tr.shown(text)   # обрезанную упаковку не разобрать
+		_put_str16(s, text, AWAY_ROW_MAX)
 		s.put_u16(clampi(int(rows[i][1]), 0, 0xFFFF))
 	return s.data_array
 
@@ -2501,7 +2505,7 @@ static func decode_coop(b: PackedByteArray) -> Dictionary:
 				return {}
 			var rows: Array = []
 			for i in count:
-				var text = _get_str8(s)
+				var text = _get_str16(s, AWAY_ROW_MAX)
 				if text == null or s.get_available_bytes() < 2:
 					return {}
 				rows.append([text, s.get_u16()])
