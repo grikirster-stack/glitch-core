@@ -241,6 +241,13 @@ impl Host {
         }
     }
 
+    /// Событие сервера в ближайший ход: решение модератора, слова одному котику. Пока все спят, ходов нет.
+    pub fn cross(&mut self, crossing: Crossing) {
+        if !self.is_asleep() {
+            self.crossings.push(crossing);
+        }
+    }
+
     /// Больше никого не впускать: сервер вот-вот выключат.
     pub fn lock(&mut self) {
         self.room = 0;

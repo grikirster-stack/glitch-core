@@ -32,6 +32,12 @@ impl Talk {
         });
         &mut self.talkers[i].1
     }
+
+    /// Модератор решил: столько секунд свой текст этого котика слышен мурчанием. Ноль снимает срок.
+    pub(super) fn purr(&mut self, uid: i64, seconds: f64) {
+        let until = self.time + seconds.max(0.0);
+        self.talker(uid).hush(until);
+    }
 }
 
 impl GameWorld {
