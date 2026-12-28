@@ -831,8 +831,6 @@ func _check() -> void:
 		completed += 1
 		Game.notify(tr("Схема «%s» собрана! Включай и пробуй.") % title_shown(title), Color(0.6, 1.0, 0.7))
 		Sfx.play("fanfare", -6.0)
-		if is_instance_valid(Game.local_player):
-			Game.local_player.reactions.cheer()
 		var at: Vector2 = World.cell_to_world(cells[0]["c"]) + Vector2(0.0, -48.0)
 		if UI.fireworks != null and is_instance_valid(UI.fireworks):
 			UI.fireworks.burst(at, randi() & 0xFF)

@@ -13,8 +13,6 @@ use crate::{
         art::{self, INK, STUCK},
         Cmd,
     },
-    math::Vec2,
-    reactions::{draw_sign, GOLD, STAR},
     world::{Console, GameWorld, Phase},
 };
 
@@ -28,42 +26,6 @@ pub enum Clockwork {
     /// Упёрся и ждёт помощи.
     Stuck,
 }
-
-/// Какими глазами он смотрит: издали видно, чем он занят. Робота с лицом придумали шортсы
-/// «Робототехника с котиками».
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Eyes {
-    Open,
-    /// Моргнул, а без ленты спит.
-    Shut,
-    /// Ждёт и оглядывается.
-    Left,
-    Right,
-    /// Дошёл до конца.
-    Glad,
-    /// Упёрся и зажмурился.
-    Stuck,
-}
-
-impl Eyes {
-    /// Точки поверх эмали: столбец и ряд, лицом вправо.
-    fn dots(self) -> &'static [(u8, u8)] {
-        match self {
-            Self::Open => &[(5, 4), (9, 4), (5, 5), (9, 5)],
-            Self::Shut => &[(4, 5), (5, 5), (9, 5), (10, 5)],
-            Self::Left => &[(4, 4), (8, 4), (4, 5), (8, 5)],
-            Self::Right => &[(6, 4), (10, 4), (6, 5), (10, 5)],
-            Self::Glad => &[(5, 3), (9, 3), (4, 4), (6, 4), (8, 4), (10, 4)],
-            Self::Stuck => &[(4, 3), (10, 3), (5, 4), (9, 4), (4, 5), (10, 5)],
-        }
-    }
-}
-
-/// Дошёл до конца: столько секунд он рад и столько над ним звёздочка.
-const GLAD: f64 = 3.;
-const STAR_TIME: f64 = 1.2;
-const ZED: [&str; 4] = ["####", "..#.", ".#..", "####"];
-const SNORE: Rgba = Rgba::rgb(0.88, 0.92, 1.0);
 
 /// Клетка ленты — значок 5 × 5 и поле в точку, клеток в ряду — столько, а низ ленты — чуть выше столбика.
 const CELL: f32 = 7.;
@@ -107,6 +69,16 @@ pub(super) fn signs(console: &Console, big: f32) -> [Option<Rect>; 3] {
     [strip(console, big), sample(console, big), None]
 }
 
+/// Сколько точек от лап котика до его макушки или до верха груза на спине.
+pub(super) fn height(console: &Console) -> f64 {
+    let cat = CAT.len() as f64;
+    if console.cargo.is_empty() {
+        cat
+    } else {
+        cat + f64::from(CARGO) + 1.
+    }
+}
+
 impl Pen<'_> {
     /// Пульт в мире: краска, столбик, лента, образец, котик и его груз.
     pub(super) fn console(
@@ -136,43 +108,10 @@ impl Pen<'_> {
             return;
         };
         let (x, y) = (feet.x(), feet.y());
-        self.clockwork_cat((x, y), facing < 0, runs, self.eyes(console));
-        let mut top = y - CAT.len() as f64;
+        self.clockwork_cat((x, y), facing < 0, runs);
         if !console.cargo.is_empty() {
-            top -= f64::from(CARGO) + 1.;
-            let area = Rect::new(x as f32 - CARGO * 0.5, top as f32, CARGO, CARGO);
-            self.thing(album, console.cargo.item, area);
-        }
-        self.mark(console, (x, top), facing.into());
-    }
-
-    fn eyes(&self, console: &Console) -> Eyes {
-        let waits = || {
-            let now = console.now.and_then(|i| console.tape.cmds().get(i));
-            now == Some(&Cmd::Wait)
-        };
-        match console.phase {
-            Phase::Stuck(_) => Eyes::Stuck,
-            Phase::Done if console.stood() < GLAD => Eyes::Glad,
-            _ if console.tape.len() == 0 => Eyes::Shut,
-            Phase::Runs if waits() && self.time % 1.2 < 0.6 => Eyes::Left,
-            Phase::Runs if waits() => Eyes::Right,
-            _ if (self.time + 0.4) % 3.1 < 0.1 => Eyes::Shut,
-            _ => Eyes::Open,
-        }
-    }
-
-    /// Значок над головой, а с грузом — над грузом: дошёл до конца — звёздочка, без ленты спит — «z».
-    fn mark(&mut self, console: &Console, (x, top): (f64, f64), side: f64) {
-        if console.phase == Phase::Done && console.stood() < STAR_TIME {
-            let share = console.stood() / STAR_TIME;
-            let at = Vec2::new(x, top - 5. - 4. * share);
-            draw_sign(self.canvas, &STAR, at, GOLD, (1. - share) * 4.);
-        } else if console.phase == Phase::Idle && console.tape.len() == 0 {
-            let share = self.time * 0.4 % 1.;
-            let at = Vec2::new(x + side * (4. + 3. * share), top - 2. - 8. * share);
-            let opacity = (share * 6.).min((1. - share) * 3.);
-            draw_sign(self.canvas, &ZED, at, SNORE, opacity);
+            let (x, y) = (x as f32 - CARGO * 0.5, (y - height(console)) as f32);
+            self.thing(album, console.cargo.item, Rect::new(x, y, CARGO, CARGO));
         }
     }
 
@@ -268,13 +207,20 @@ impl Pen<'_> {
         }
     }
 
-    /// Заводной котик, `(x, y)` — где он стоит. `wound` — заведён: ключик крутится.
-    pub fn clockwork_cat(&mut self, (x, y): (f64, f64), left: bool, wound: bool, eyes: Eyes) {
+    /// Левый верхний угол котика, который стоит в `(x, y)`. Заведённый покачивается.
+    pub(super) fn clockwork_corner(&self, (x, y): (f64, f64), wound: bool) -> (f64, f64) {
         let bob = if wound && self.time % 0.25 < 0.125 {
             1.
         } else {
             0.
         };
+        (x - 6., y - 12. - bob)
+    }
+
+    /// Заводной котик, `(x, y)` — где он стоит. `wound` — заведён: ключик крутится. Глаза поверх рисует
+    /// [`Pen::robot_eyes`].
+    pub fn clockwork_cat(&mut self, at: (f64, f64), left: bool, wound: bool) {
+        let (x, y) = self.clockwork_corner(at, wound);
         let turned = wound && self.time % 0.4 < 0.2;
         for (row, line) in CAT.iter().enumerate() {
             let line = match row {
@@ -287,20 +233,14 @@ impl Pen<'_> {
                     b'b' => METAL,
                     b'h' => METAL_HI,
                     b'd' => METAL_D,
-                    b'w' => SCREEN,
+                    b'e' | b'w' => SCREEN,
                     b'n' => Rgba::opaque(0xF2B8A0),
                     b'k' => HAZARD,
                     _ => continue,
                 };
                 let column = if left { 11 - column } else { column };
-                let (x, y) = (x - 6. + column as f64, y - 12. - bob + row as f64);
-                self.rect(x, y, 1., 1., color);
+                self.rect(x + column as f64, y + row as f64, 1., 1., color);
             }
-        }
-        for &(column, row) in eyes.dots() {
-            let column = if left { 11 - column } else { column };
-            let (x, y) = (x - 6. + f64::from(column), y - 12. - bob + f64::from(row));
-            self.rect(x, y, 1., 1., SCREEN);
         }
     }
 
@@ -311,17 +251,17 @@ impl Pen<'_> {
             (BIO, [-6, -5, 2, 2]),
             (INK, [-7, 1, 4, 1]),
         ]);
-        self.clockwork_cat((3., 8.), false, false, Eyes::Open);
+        self.clockwork_cat((3., 8.), false, false);
     }
 }
 
-/// Заводной котик 12 × 12, смотрит вправо: рама, эмаль, блик, тень, нос, ключик, колёса. Глаза — [`Eyes`].
+/// Заводной котик 12 × 12, смотрит вправо: рама, эмаль, блик, тень, глаз, нос, ключик, колёса.
 const CAT: [&str; 12] = [
     "....o.....o.",
     "...obo...obo",
     "...obboooobo",
     "...obhhhhbbo",
-    "k..obbbbbbbo",
+    "k..obebbbebo",
     "kk.obbbnbbbo",
     "koooobbbbbo.",
     ".obhhbooooo.",
@@ -331,4 +271,4 @@ const CAT: [&str; 12] = [
     "...ww..ww...",
 ];
 /// Ряды 4–6, когда ключик повернулся.
-const KEY_TURNED: [&str; 3] = ["...obbbbbbbo", "kkkobbbnbbbo", ".oooobbbbbo."];
+const KEY_TURNED: [&str; 3] = ["...obebbbebo", "kkkobbbnbbbo", ".oooobbbbbo."];

@@ -175,7 +175,6 @@ func _hook(hero, uid: int, y: Dictionary, bank: FishPail, run: Dictionary) -> bo
 		return false
 	Game.give_fish(hero, n, "", 0, "back")
 	hero._sfx_here("fanfare", -12.0, 1.3)
-	hero.reactions.cheer()
 	Game.fair._notify(y["id"], Tr.pack("Вылазка удалась! Из копилки соседа · %s — тебе %s.", [Game.fair._rival_name(rival), FishPail.fishes_word(n)]))
 	if run["toy"]:
 		Marks.give(y, Marks.TOY)

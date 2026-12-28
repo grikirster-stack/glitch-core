@@ -299,7 +299,6 @@ func _tell_hit(by: Node2D) -> void:
 			continue
 		if (h as Node2D).global_position.distance_to(global_position) <= Balance.GOAL_TELL:
 			h.tell(line, C_SCORE)
-			h.reactions.cheer()
 
 
 func _process(delta: float) -> void:

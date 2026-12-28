@@ -246,10 +246,12 @@ fn the_paw_stretches_to_what_the_cat_touches() {
     assert!(ahead[0] == left && ahead[1] > right + 5., "{ahead:?}");
     let light = Flashlight::of(&cat.world.hero, Item::FLASHLIGHT, 1., Rgba::WHITE);
     let busy = light.map(Held::Flashlight);
-    let shines = |reactions| {
-        drawn(&cat.world, reactions, busy).list.len()
-    };
-    assert_eq!(shines(Some(cat.reactions)), shines(None), "лапка занята фонариком");
+    let shines = |reactions| drawn(&cat.world, reactions, busy).list.len();
+    assert_eq!(
+        shines(Some(cat.reactions)),
+        shines(None),
+        "лапка занята фонариком"
+    );
     cat.live(Input::default(), 0.3);
     assert_eq!(cat.marks(), 0, "и прячется");
 
@@ -280,7 +282,10 @@ fn the_paw_stays_out_while_a_wall_goes_up() {
         reaches.push(edges(&drawn(&cat.world, Some(cat.reactions), None))[1]);
     }
     assert_eq!(cat.world.bag.slots[0].count, 3, "и второй тоже");
-    assert!(reaches[2..].iter().all(|&reach| reach > right + 5.), "{right}: {reaches:?}");
+    assert!(
+        reaches[2..].iter().all(|&reach| reach > right + 5.),
+        "{right}: {reaches:?}"
+    );
 }
 
 /// Обрадовался или вздрогнул — подскакивает, если стоит. Значок над головой виден и ночью.

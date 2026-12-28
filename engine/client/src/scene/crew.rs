@@ -381,6 +381,7 @@ pub(super) mod tests {
         catalog::Machine,
         godot::ConfigFile,
         inventory::Stack,
+        machines::Pen,
         profile::Profile,
         terrain::Biome,
         world::{work::Job, GameWorld},
@@ -521,6 +522,24 @@ pub(super) mod tests {
         let (_, top) = scene.corner();
         let cloud = YARD.y * SIZE + SIZE / 2 - top - 30;
         assert!(key + 14 <= cloud, "буква {key}, облачко {cloud}");
+    }
+
+    #[test]
+    fn a_robot_without_a_tape_snores_and_night_does_not_hide_it() {
+        let mut scene = yard(&[(Machine::Clockwork, 2)]);
+        scene.settle();
+        let world = &scene.world;
+        let i = world.building_at(at(2)).unwrap();
+        let mut sketch = Canvas::default();
+        sketch.move_to(center((YARD.x + 2, YARD.y)));
+        let time = world.clock.seconds;
+        Pen::new(&mut sketch, (0, 0), time).robot_eyes(world, i);
+        let eyes = sketch.list.len();
+        Pen::new(&mut sketch, (0, 0), time).robot_sign(world, i);
+        let (eyes, sign) = sketch.list.split_at(eyes);
+        assert!(!sign.is_empty(), "без ленты он спит");
+        assert!(material_of(&scene, eyes) == Material::Glowing);
+        assert!(material_of(&scene, sign) == Material::Lit);
     }
 
     #[test]

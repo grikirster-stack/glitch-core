@@ -792,11 +792,8 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	var hat: String = String(outfit.get("hat", ""))
 	var mittens: bool = String(outfit.get("paws", "")) == "mittens"
 	var valenki: bool = String(outfit.get("feet", "")) == "valenki"
-	# Дальняя лапка — тенью, за рюкзачком. Её могла поднять реакция (CatReactions.pose).
-	if lay.has("limbs_back"):
-		for limb: Array in lay["limbs_back"]:
-			_cat_limb(canvas, limb, p1 if pat == "points" else shade, out, mittens, MITTEN.darkened(0.2))
-	elif lay.has("arm_back"):
+	# Дальняя лапка — тенью, за рюкзачком.
+	if lay.has("arm_back"):
 		_part(canvas, [lay["arm_back"]], p1 if pat == "points" else shade, out)
 		if mittens:
 			canvas.draw_rect(_row(lay["arm_back"], 2.0, true), MITTEN.darkened(0.2))
@@ -810,7 +807,7 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	if valenki:
 		_valenok(canvas, lay["boot_back"], true)
 	# Ближняя лапка висит сбоку груди — рисуем до тела: контур тела отделяет её.
-	if not lay.get("arm_over", false) and not lay.has("limbs"):
+	if not lay.get("arm_over", false):
 		_cat_arm(canvas, lay, pat, base, p1, out, f, mittens)
 	# Тело.
 	_part(canvas, [t], base, out)
@@ -919,21 +916,9 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		_draw_outfit(canvas, outfit, f, hy, out)
 	if own_hat:
 		Atelier.draw_hat(canvas, hy, f, hat_runs, out, flash, state.get("amb", Color.WHITE), float(state.get("breath", 0.0)))
-	# Лапка вперёд (копает, чинит) — поверх тела. Туда же — те, что подняла реакция.
-	if lay.has("limbs"):
-		for limb: Array in lay["limbs"]:
-			_cat_limb(canvas, limb, p1 if pat == "points" else base, out, mittens, MITTEN)
-	elif lay.get("arm_over", false):
+	# Лапка вперёд (копает, чинит) — поверх тела.
+	if lay.get("arm_over", false):
 		_cat_arm(canvas, lay, pat, base, p1, out, f, mittens)
-
-
-## Поднятая лапка: рукав с ладошкой одним силуэтом, а на ладошке подушечка или варежка.
-static func _cat_limb(canvas: CanvasItem, limb: Array, fur: Color, out: Color, mittens: bool, mitten: Color) -> void:
-	_part(canvas, limb[0], fur, out)
-	if mittens:
-		canvas.draw_rect(limb[1], mitten)
-	else:
-		canvas.draw_rect(limb[2], CAT_PINK)
 
 
 ## Ближняя лапка одним силуэтом с подушечкой; розовое пятнышко — снизу спереди.

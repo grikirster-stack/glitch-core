@@ -225,29 +225,23 @@ func _run() -> void:
 	quit(0 if ok else 1)
 
 
-## Несколько тактов из жизни котика: выпустил импульс, получил удар, сыграл на пианино, поймал рыбку, тронул вещь,
-## обрадовался, вздрогнул или купается. Реакции одни на весь эталон и доживают до следующих рисунков.
+## Несколько тактов из жизни котика: выпустил импульс, получил удар, сыграл на пианино, поймал рыбку или купается.
+## Реакции одни на весь эталон и доживают до следующих рисунков.
 func _live(reactions: RefCounted, canvas: RefCounted) -> void:
 	var swims := rng.randf() < 0.3
 	var ticks := rng.randi_range(1, 5)
 	canvas.out.put_u8(int(swims))
 	canvas.out.put_u8(ticks)
 	for tick in ticks:
-		var act := rng.randi_range(0, 60)
-		var way := Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
+		var act := rng.randi_range(0, 30)
 		match act:
 			1: reactions.pulse()
 			2: reactions.dizzy()
 			3: reactions.sing()
 			4: reactions.catch_fish()
-			5: reactions.cheer()
-			6: reactions.gasp()
-			7, 8, 9, 10, 11, 12, 13, 14: reactions.reach(way)
 		var delta := rng.randf_range(0.005, 0.06)
 		reactions.tick(delta, swims)
 		canvas.out.put_u8(act)
-		canvas.out.put_float(way.x)
-		canvas.out.put_float(way.y)
 		canvas.out.put_double(delta)
 
 
@@ -433,8 +427,6 @@ func _compose(source: String, stubs: String, constants: Array[String], functions
 		code += source.substr(from, source.find("\n\n\n", from) - from) + "\n"
 	code = code.replace("GroundShadow.draw(self,", "cast(").replace("Avatar.draw(self,", "cat.call(Pen.pen,")
 	code = code.replace("cat_fx.behind(self,", "cat_fx.behind(Pen.pen,").replace("cat_fx.front(self,", "cat_fx.front(Pen.pen,")
-	# Что ночь не гасит, клиент на Rust знает сам (Highlights), и цвет под неё не осветляет.
-	code = code.replace("_hit_flash / HIT_FLASH, SkyBackdrop.ambient(Game.daylight()))", "_hit_flash / HIT_FLASH, Color.WHITE)")
 	code = code.replace("World.explore_radius_at(World.world_to_cell(global_position)) == Balance.FOG_RADIUS", "deep")
 	code = code.replace("Game.daylight()", "day")
 	code = code.replace("World.slope_down_dir(foot_point())", "down").replace("World.slope_sink(foot_point())", "sink")

@@ -1392,9 +1392,6 @@ func _signal_finish() -> void:
 		NetCoop.team_notify("ЕЩЁ ОДИН СИГНАЛ. Он снова ушёл к звёздам.", Color(0.4, 1.0, 0.7))
 	else:
 		NetCoop.team_notify("СИГНАЛ УШЁЛ. База остаётся.", Color(0.4, 1.0, 0.7))
-	for h in players if not players.is_empty() else [local_player]:
-		if is_instance_valid(h):
-			h.reactions.cheer()
 	_publish_signal()
 	if in_mission():
 		set_state(State.WON)
@@ -1638,8 +1635,6 @@ func village_talk(p, i: int) -> String:
 		var quest: String = "quest_%s_%d_%d_" % [fish_run, World.world_seed, i]
 		var step: int = int(village[i][0])
 		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap, quest + str(WormPets.uid_of(p)), step, "quest")
-		if p is Player:
-			p.reactions.cheer()
 		# Общая деревня: товарищ тоже получает долю, если участвовал в игре.
 		for h in players:
 			if h != p and is_instance_valid(h) and h.take_team_share():
