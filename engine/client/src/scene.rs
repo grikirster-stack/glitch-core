@@ -15,7 +15,9 @@ mod crew;
 mod deeds;
 mod discovery;
 mod editor;
+mod fair;
 mod fauna;
+mod finale;
 mod fish;
 mod flasks;
 mod flight;
@@ -45,6 +47,7 @@ mod rest;
 mod rocket;
 mod show;
 mod ski;
+mod story;
 mod street;
 mod talk;
 mod tap;
@@ -69,8 +72,8 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Board, ChatPanel, ClockworkPanel, Heard, Journal, Lookout, NeuronPanel, Pause, Sample,
-    SchemeBook, ScreenPanel, Shelf, Surprise, Window,
+    Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel, Pause, Sample,
+    SchemeBook, ScreenPanel, Shelf, Station, Surprise, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -114,6 +117,8 @@ use mur_glitch_core::{
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+#[cfg(test)]
+pub(crate) use story::tests::Trip;
 
 use light::{Light, Material};
 use now::Now;
@@ -122,6 +127,7 @@ use paint::Stones;
 use party::Party;
 use rest::Respite;
 use ski::Skis;
+use story::Story;
 use street::Sights;
 use touch::Fingers;
 
@@ -215,6 +221,10 @@ pub(crate) struct Scene {
     display_dots: bool,
     board: Option<Board>,
     lookout: Option<Lookout>,
+    /// Пульт станции главы и путевой журнал.
+    station: Option<Station>,
+    logbook: Option<Logbook>,
+    story: Story,
     journal: Option<Journal>,
     /// На какой полке журнал закрыли.
     shelf: Shelf,
@@ -340,6 +350,8 @@ struct Before {
     seed: i64,
     flew: bool,
     was_bird: bool,
+    /// Шла ли глава и сколько звёзд за неё котик уже получал.
+    chapter: Option<u8>,
     /// Земля вокруг бомбы, которая вот-вот рванёт.
     sweep: Option<atom::Sweep>,
 }
@@ -420,6 +432,9 @@ impl Scene {
             display_dots: false,
             board: None,
             lookout: None,
+            station: None,
+            logbook: None,
+            story: Story::default(),
             journal: None,
             shelf: Shelf::default(),
             schemes: None,
@@ -754,6 +769,7 @@ impl Scene {
         let world = self.world();
         (world.clock.day > self.day.1
             && world.land.seed == self.day.0
+            && !world.is_story()
             && !self.is_shared()
             && !world.hero.is_dead())
         .then_some(world.clock.day)
@@ -918,6 +934,9 @@ impl Scene {
         if let Some(line) = self.world.daily_line() {
             self.say(&line);
         }
+        if let Some(line) = self.world.fair_reminder() {
+            self.say(&line);
+        }
     }
 
     fn arrange_notes(&mut self) {
@@ -1004,9 +1023,10 @@ impl Scene {
     }
 
     fn notice_color(&mut self) {
-        let mode = match self.world.clock.pace {
-            Pace::Game => Mode::Game,
-            Pace::Workshop | Pace::Stopped(_) => Mode::Workshop,
+        let mode = match (self.world.clock.pace, &self.world.mission) {
+            (_, Some(mission)) => Mode::Flight(mission.chapter.number() as i32),
+            (Pace::Game | Pace::Story, None) => Mode::Game,
+            (Pace::Workshop | Pace::Stopped(_), None) => Mode::Workshop,
         };
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {
@@ -1039,6 +1059,8 @@ impl Scene {
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
         self.wait_pause();
+        self.step_story();
+        self.step_finale();
         if self.is_still() {
             return;
         }
@@ -1074,6 +1096,8 @@ impl Scene {
             () => self.step_window(),
         }
         self.step_sample();
+        self.step_station();
+        self.step_logbook();
         self.step_neuron();
         self.step_clockwork();
         self.step_display();
@@ -1084,9 +1108,9 @@ impl Scene {
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;
     }
 
-    /// Стоит ли мир: пауза есть только в одиночной игре.
+    /// Стоит ли мир: пауза есть только в одиночной игре. Под итогом главы он тоже стоит.
     pub fn is_still(&self) -> bool {
-        self.is_paused() && self.party.is_none()
+        (self.is_paused() || self.has_finale()) && self.party.is_none()
     }
 
     /// Запомнить, каким мир был до шага.
@@ -1101,6 +1125,7 @@ impl Scene {
             seed: world.land.seed,
             flew: world.hero.flying,
             was_bird: world.hero.is_bird(),
+            chapter: self.running_best(),
             sweep: self.foresee_blast(),
         }
     }
@@ -1117,6 +1142,7 @@ impl Scene {
             seed,
             flew,
             was_bird,
+            chapter,
             sweep,
         } = before;
         if self.world.land.seed != seed {
@@ -1158,7 +1184,8 @@ impl Scene {
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
             self.arrange_notes();
         }
-        if let Some(words) = self.sights.read(hero) {
+        // В главе лента — у рассказчика: до курорта и руин котику сейчас дела нет.
+        if let Some(words) = self.sights.read(hero).filter(|_| !self.world.is_story()) {
             self.announce(words);
         }
         self.climb.watch(&self.world.hero);
@@ -1198,7 +1225,15 @@ impl Scene {
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
         self.salute(self.world.book != book, self.world.album != album);
         self.discover(seen);
+        if self.meet_win(chapter) {
+            return true;
+        }
         match self.world.reply {
+            Some(Reply::Station(stop)) => self.open_station(stop),
+            // Схему соседа подсматривают, а сами его постройки не открываются.
+            Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
+                self.peek_scheme(cell);
+            }
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }
@@ -1251,6 +1286,14 @@ impl Scene {
                 self.panel_summary()
             );
         }
-        state
+        match &self.world.mission {
+            Some(mission) => format!(
+                "{state} chapter={} stage={} found={}",
+                mission.chapter.number(),
+                mission.stage,
+                mission.found.len()
+            ),
+            None => state,
+        }
     }
 }

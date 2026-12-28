@@ -5078,12 +5078,12 @@ msgid "Поставь защиту у котолёта"
 msgstr "Monte uma defesa perto do gatocóptero"
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь стену или прожектор и проверь защиту на одной тени."
-msgstr "Coloque um muro ou um holofote e teste a defesa com uma sombra."
+msgid "Поставь стену или фонарь и проверь защиту на одной тени."
+msgstr "Coloque um muro ou uma lanterna e teste a defesa com uma sombra."
 
 #: scripts/campaign/flight_script.gd
-msgid "Поставь у котолёта стальную стену или прожектор. Они лежат у тебя в рюкзаке."
-msgstr "Coloque um muro de aço ou um holofote perto do gatocóptero. Eles estão na sua mochila."
+msgid "Поставь у котолёта стальную стену или фонарь. Они лежат у тебя в рюкзаке."
+msgstr "Coloque um muro de aço ou uma lanterna perto do gatocóptero. Eles estão na sua mochila."
 
 #: scripts/campaign/flight_script.gd
 msgid "Построй мост через ямы"
@@ -5178,16 +5178,16 @@ msgid "С вышки видно далеко. Найди на карте мес�
 msgstr "Da torre dá para ver longe. Encontre no mapa o lugar de onde a luzinha pisca."
 
 #: scripts/campaign/flight_script.gd
-msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит прожектор."
-msgstr "Desta saliência dá para ver a plataforma inteira. As sombras têm medo de luz: um holofote vai espantá-las."
+msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит фонарь."
+msgstr "Desta saliência dá para ver a plataforma inteira. As sombras têm medo de luz: uma lanterna vai espantá-las."
 
 #: scripts/campaign/flight_script.gd
 msgid "Садись в котолёт и взлетай"
 msgstr "Entre no gatocóptero e decole"
 
 #: scripts/campaign/flight_script.gd
-msgid "Сверху тени отгонит прожектор."
-msgstr "Lá de cima, um holofote vai espantar as sombras."
+msgid "Сверху тени отгонит фонарь."
+msgstr "Lá de cima, uma lanterna vai espantar as sombras."
 
 #: scripts/campaign/flight_script.gd
 msgid "Сделай зеркало"
@@ -8909,6 +8909,38 @@ msgstr "Chat em rede"
 #: scripts/core/key_map.gd
 msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
 msgstr "Esta tecla não pode ser usada: abre a pausa, as janelas ou a barra rápida"
+
+#: scripts/core/late.gd
+msgid "Будим котят"
+msgstr "Acordando os filhotes"
+
+#: scripts/core/late.gd
+msgid "Зажигаем огоньки"
+msgstr "Acendendo as luzinhas"
+
+#: scripts/core/late.gd
+msgid "Заправляем котолёт"
+msgstr "Abastecendo o gatocóptero"
+
+#: scripts/core/late.gd
+msgid "Открываем ярмарку"
+msgstr "Abrindo a feira"
+
+#: scripts/core/late.gd
+msgid "Раскладываем письма"
+msgstr "Arrumando as cartas"
+
+#: scripts/core/late.gd
+msgid "Сажаем деревья"
+msgstr "Plantando árvores"
+
+#: scripts/core/late.gd
+msgid "Собираем рюкзак"
+msgstr "Arrumando a mochila"
+
+#: scripts/core/late.gd
+msgid "Строим домики"
+msgstr "Construindo casinhas"
 
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
@@ -21171,10 +21203,6 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "O jogo manda um aviso quando a sua fazenda para sem você: uma vez por dia, depois da escola e antes da noite."
 
 #: scripts/ui/main_menu.gd
-msgid "Игра просыпается…"
-msgstr "O jogo está acordando…"
-
-#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "O jogo foi feito com o motor Godot, que é livre e aberto. Abaixo estão as licenças do motor e de suas partes: elas devem ser mostradas junto com o jogo."
 
@@ -24227,6 +24255,14 @@ msgstr "chat"
 #: scripts/ui/touch_controls.gd
 msgid "чих"
 msgstr "espirro"
+
+#: scripts/ui/wait_cover.gd
+msgid "Игра просыпается…"
+msgstr "O jogo está acordando…"
+
+#: scripts/ui/wait_cover.gd
+msgid "Строим мир…"
+msgstr "Construindo o mundo…"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

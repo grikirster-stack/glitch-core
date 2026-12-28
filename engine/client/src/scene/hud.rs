@@ -24,7 +24,7 @@ use mur_glitch_core::{
     math::Vec2,
     night::Shadow,
     paws,
-    world::{Deed, Denial, Omen, Pace, Phantom, Reply, Target},
+    world::{Deed, Denial, Omen, Phantom, Reply, Target},
     worldgen::{Cell, PlantKind},
 };
 
@@ -120,6 +120,9 @@ impl Scene {
         }
         if let Some(light) = self.probe() {
             return Some((vec![super::probe::hint(light)], false));
+        }
+        if let Some(words) = self.stop_words() {
+            return Some((vec![words], true));
         }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
         if let Some(words) = self.feather_words().or_else(|| self.pawless_words()) {
@@ -273,7 +276,10 @@ impl Scene {
         self.pointed().or_else(|| {
             let target = self.target()?;
             let i = self.world.building_at(target.cell)?;
-            let speaks = matches!(target.deed, Deed::Rent | Deed::Statue);
+            let speaks = matches!(
+                target.deed,
+                Deed::Rent | Deed::Statue | Deed::Heist | Deed::Scheme
+            );
             let speaks = speaks || self.world.charge_at(i).is_some();
             (self.by_touch() || speaks).then_some(i)
         })
@@ -288,8 +294,8 @@ impl Scene {
         if !self.is_up() || is_busy || self.catch_words().is_some() {
             return None;
         }
-        if self.room_words().is_some() {
-            return None; // Плашка говорит о двери или о вещи в комнате.
+        if self.room_words().is_some() || self.stop_words().is_some() {
+            return None; // Плашка говорит о двери, о вещи в комнате или о станции.
         }
         if let Some(i) = self.subject() {
             let Cell { x, y } = world.buildings[i].cell;
@@ -320,6 +326,9 @@ impl Scene {
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
         let target = self.target().filter(|target| target.cell == building.cell);
+        if let Some(line) = target.and_then(|target| words::neighbor_words(&self.world, target)) {
+            return Some(vec![line]);
+        }
         if target.is_some_and(|t| t.deed == Deed::Statue) {
             let hint = self.world.statue_hint(i).replace("[E] —", "E -");
             let line = if !self.is_takeable(i) {
@@ -390,6 +399,7 @@ impl Scene {
                 // Червя из дома не выгоняют.
                 let home = self.world.burrow(i);
                 let stays = stays || home.is_some_and(|home| home.worm.is_some());
+                let stays = stays || self.world.yard_at(building.cell).is_some();
                 let take = (!stays).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
             }
@@ -662,6 +672,7 @@ impl Scene {
         );
         self.draw_team(canvas);
         self.draw_raid(canvas);
+        self.draw_alarm(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
@@ -882,7 +893,7 @@ impl Scene {
     fn draw_day(&self, canvas: &mut Canvas) {
         let clock = &self.world.clock;
         // В мастерской ночь — просто темнота.
-        let game = clock.pace == Pace::Game;
+        let game = !clock.pace.is_workshop();
         let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
         let words = self.day_label();
         if !game && !self.has_window() {

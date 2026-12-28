@@ -44,12 +44,14 @@ pub mod scheme;
 pub mod skills;
 
 // Мир, в котором играют: всё это вместе. И он же байтами.
+pub mod campaign;
 pub mod chat;
 pub mod state;
 pub mod world;
 
-// Мир дня и его задания.
+// Мир дня и его задания, ярмарка соседей.
 pub mod daily;
+pub mod fair;
 
 // Картинка.
 pub mod art;

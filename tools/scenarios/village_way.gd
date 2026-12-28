@@ -298,10 +298,10 @@ func _deep() -> void:
 	var out: int = KEY_A if side < 0 else KEY_D
 	hold(out)
 	# «На траве» — стоит на поверхности (не в колодце и не под землёй) рядом с устьем: на
-	# склоне это бывает и на клетку-другую ниже устья.
+	# склоне это бывает и на клетку-другую ниже устья, а на сиде 1618033 рядом лужа по колено.
 	var on_grass: bool = await wait_until(func() -> bool:
 		var f: Vector2i = _feet()
-		return player.on_ground and f.x != well.x and absi(f.x - well.x) <= WELL_OUT \
+		return (player.on_ground or player.in_water()) and f.x != well.x and absi(f.x - well.x) <= WELL_OUT \
 				and f.y <= World.surface[clampi(f.x, 0, World.W - 1)], 3.0)
 	release(out)
 	ok("пещера: по лиане из деревни — на траву", up and on_grass, "котик над клеткой %s, трава %d" % [_feet(), well.y])

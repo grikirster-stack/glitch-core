@@ -99,6 +99,8 @@ pub enum Picked {
     Treat(Stack),
     /// Белка ещё грызёт прошлую.
     Busy,
+    /// Сад соседей по ярмарке: плоды там не общие.
+    Foreign,
 }
 
 impl GameWorld {
@@ -129,7 +131,8 @@ impl GameWorld {
                 let spot = at - plant.root;
                 BOX.contains(spot.x, spot.y)
             });
-            let empty = plant.fruit == 0 && !(cone && self.has_squirrel(number));
+            let ripe = plant.fruit > 0 && self.orchard_of(plant).is_none();
+            let empty = !ripe && !(cone && self.has_squirrel(number));
             let away = pointed.map_or(away, |at| trunk.distance_to(at));
             Some((number, (empty, pointed.is_none()), away))
         };
@@ -208,9 +211,12 @@ impl GameWorld {
     /// Срубить растение: брёвна, семечки и спелые плоды падают у ствола. Возвращает, сколько
     /// вышло семечек.
     pub fn fell(&mut self, number: usize) -> Result<u32, Denial> {
+        let is_foreign = self.orchard_of(&self.plants[number]).is_some();
         let plant = &mut self.plants[number];
         if !plant.alive {
             return Ok(0);
+        } else if is_foreign {
+            return Err(Denial::Orchard);
         } else if plant.anchor {
             return Err(Denial::Anchor);
         } else if plant.kind.is_fixed() {
@@ -261,7 +267,9 @@ impl GameWorld {
     /// Потрясти дерево или собрать всё, что созрело внизу. Плоды с дерева падают на землю,
     /// остальное сразу в рюкзаке.
     pub fn pick_plant(&mut self, number: usize) -> Picked {
-        if self.has_squirrel(number) && self.offers_cone() {
+        if self.orchard_of(&self.plants[number]).is_some() {
+            return Picked::Foreign;
+        } else if self.has_squirrel(number) && self.offers_cone() {
             return self.feed_squirrel(number);
         }
         let plant = &mut self.plants[number];

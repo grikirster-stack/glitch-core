@@ -3,6 +3,7 @@
 
 mod album;
 pub(crate) mod atelier;
+pub(crate) mod flights;
 pub(crate) mod history;
 mod purse;
 pub(crate) mod show;
@@ -109,6 +110,7 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
     // Навыки могли учить в обеих версиях, и купленное не пропадает.
     profile.skills = learnt.best(Skills(profile.skills)).0;
     profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
+    profile.add_chapters(&legacy);
     profile
 }
 
@@ -126,6 +128,13 @@ fn settings(own: &Path) -> io::Result<Vec<u8>> {
 
 /// Запомнить настройку. Раздел и поле — как в `profile.cfg`, чтобы её прочёл [`Profile::read`].
 pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::Result<()> {
+    set_fields(own, [(section, key, value)])
+}
+
+fn set_fields<'a>(
+    own: &Path,
+    fields: impl IntoIterator<Item = (&'a str, &'a str, Variant)>,
+) -> io::Result<()> {
     // Другое окно игры могло записать своё, а файл, который не читается, оставляем как есть.
     let invalid = || {
         io::Error::new(
@@ -134,7 +143,9 @@ pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::R
         )
     };
     let mut settings = ConfigFile::parse(&settings(own)?).map_err(|_| invalid())?;
-    settings.set(section, key, value.sorted());
+    for (section, key, value) in fields {
+        settings.set(section, key, value.sorted());
+    }
     // У новой версии игры могут быть поля, которые эта ещё не умеет писать.
     // Перед заменой сверяем все значения, порядок разделов роли не играет.
     let text = settings.text();
@@ -502,7 +513,9 @@ impl MapFile {
     pub(crate) fn update<'a>(&self, own: &Path, path: &'a Path) -> io::Result<Option<Update<'a>>> {
         let guard = lock(own)?;
         Ok(
-            (path.parent() == Some(own) && self.unchanged(path)).then_some(Update {
+            ((path.parent() == Some(own) || flights::is_journal(own, path))
+                && self.unchanged(path))
+            .then_some(Update {
                 path,
                 _guard: guard,
             }),

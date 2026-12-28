@@ -5,7 +5,7 @@ mod glitch;
 mod statue;
 
 use super::{
-    balls, crew,
+    balls, crew, fair,
     indoors::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
@@ -43,7 +43,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     volcanic,
     weather::{self, Mode},
-    world::{Grave, Pace, Spot, Work},
+    world::{Grave, Phantom, Spot, Work},
     worldgen::World,
 };
 use std::ops::Range;
@@ -75,6 +75,8 @@ impl Beads {
 const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
+/// То же для копилки соседа по ярмарке: над ней вывеска двора с флажками.
+const SIGN: (i32, i32) = (80, 104);
 /// Тень со всем, что над ней нарисовано, и могилка не выходят дальше за свою точку.
 pub(super) const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
@@ -307,7 +309,7 @@ fn weather_changes_on_arrival_and_follows_the_editor_camera() {
     assert_eq!(scene.weather.fade(), 0.375);
 
     // В обзоре видна поверхность, хотя сам котик на восемь клеток ниже неё.
-    scene.world.clock.pace = Pace::Workshop;
+    scene.world.clock.pace = mur_glitch_core::world::Pace::Workshop;
     assert!(scene.toggle_editor());
     let underground =
         mur_glitch_core::body::center((100, i32::from(scene.world.land.surface[100]) + 8));
@@ -451,6 +453,8 @@ impl Scene {
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
+        self.settle_station();
+        self.settle_finale();
         if self.editor_camera().is_none() && self.settle_room() {
             return;
         }
@@ -483,6 +487,7 @@ impl Scene {
         });
         self.draw_burrowers(&mut behind);
         self.draw_street(&mut behind, -1, frame);
+        self.draw_scenery(&mut behind);
         if show_volcano {
             volcanic::smoke(&mut sketch, world);
         }
@@ -560,8 +565,11 @@ impl Scene {
             if let Work::Place(_) | Work::Mail(_) | Work::Console(_) = building.work {
                 return around.contains(x as f32, y as f32);
             }
-            (left - TALL.0..right + TALL.0).contains(&x)
-                && (top - SIZE..bottom + TALL.1).contains(&y)
+            let (wide, tall) = match world.sign_at(building.cell) {
+                Some(_) => SIGN,
+                None => TALL,
+            };
+            (left - wide..right + wide).contains(&x) && (top - SIZE..bottom + tall).contains(&y)
         };
         let mut built: Vec<usize> = (0..world.buildings.len()).filter(is_seen).collect();
         built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
@@ -608,11 +616,13 @@ impl Scene {
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }
+            fair::draw_words(&mut sketch, world, i);
         }
         done(&sketch, Material::Glowing);
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
         self.draw_strange(&mut sketch);
@@ -665,13 +675,11 @@ impl Scene {
                     called: world.roll_call > 0.,
                     ..shade.shade()
                 };
-                shades::draw_with_calm(
-                    &mut sketch,
-                    &shown,
-                    biome,
-                    (mask.map_or(self.look, |(_, look)| look), &pose),
-                    self.less_glitch,
-                );
+                let look = mask.map_or(self.look, |(_, look)| look);
+                sketch.faded(shade.haze(), |sketch| {
+                    let hero = (look, &pose);
+                    shades::draw_with_calm(sketch, &shown, biome, hero, self.less_glitch);
+                });
                 if mask.is_none() && shade.kind == Shadow::Doppel {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
@@ -692,14 +700,15 @@ impl Scene {
         self.draw_birds(&mut sketch, frame);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         self.draw_squirrel_marks(&mut shine, frame);
-        done(&sketch, Material::Lit);
-        self.draw_ninja_eyes(&mut sketch, frame);
-        for shade in world.phantoms.iter().filter(|shade| shade.stolen() > 0) {
+        let marked = |shade: &&Phantom| shade.stolen() > 0 || shade.is_spy();
+        for shade in world.phantoms.iter().filter(marked) {
             if near.contains(shade.position.x, shade.position.y) {
                 sketch.move_to(shade.position);
-                shades::catch(&mut sketch, shade.shade().phase);
+                sketch.faded(shade.haze(), |sketch| fair::draw_signs(sketch, shade));
             }
         }
+        done(&sketch, Material::Lit);
+        self.draw_ninja_eyes(&mut sketch, frame);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);
@@ -754,6 +763,8 @@ impl Scene {
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
+        self.draw_pins(&mut sketch, frame);
+        self.draw_knock(&mut shine);
         self.draw_letters(&mut sketch, frame);
         done(&sketch, Material::Lit);
         if self.editor_camera().is_none() {
@@ -902,7 +913,7 @@ impl Scene {
         );
         if editor.is_some() {
             self.draw_editor(canvas);
-        } else {
+        } else if !self.has_finale() {
             self.draw_hud(canvas);
             self.draw_voyage(canvas, &mut light);
         }
@@ -938,7 +949,7 @@ impl Scene {
 
     /// В мастерской карта своя и видна целиком.
     fn is_foggy(&self) -> bool {
-        self.world.clock.pace == Pace::Game
+        !self.world.clock.pace.is_workshop()
     }
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.

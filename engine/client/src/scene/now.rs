@@ -11,7 +11,12 @@ use crate::{
     text, title,
 };
 use mur_glitch_core::{
-    art::SIZE, body::cell_of, canvas::Rect, catalog::Item, math::Vec2, world::Card,
+    art::SIZE,
+    body::cell_of,
+    canvas::Rect,
+    catalog::Item,
+    math::Vec2,
+    world::{Card, Command},
 };
 
 /// Карточка смотрит, что изменилось, раз в столько секунд.
@@ -29,11 +34,15 @@ pub(super) const SHIELD: u32 = 0x66d9ff;
 const TALL: i32 = 26;
 const ICON: i32 = 28;
 const BARS: i32 = 10;
+/// Подсказка главы под карточкой: высота строки, букв в ней и цвет.
+const HINT: i32 = 10;
+const HINT_LETTERS: usize = 36;
+const HINT_INK: u32 = 0xe7c574;
 /// Столько точек от края кадра до середины стрелки и сколько у неё в высоту.
 const EDGE: i32 = 18;
 const SIGN: i32 = 20;
-/// Под карточкой об учёбе вместо цели — как открыть доску хозяйства.
-const LESSON: &str = "Нажми [J] или на карточку";
+/// Под карточкой, которая зовёт на доску хозяйства, вместо цели — как её открыть.
+const DESK: &str = "Нажми [J] или на карточку";
 /// Рамка на цели стоит, пока клетка не ближе стольких точек к краю.
 const INSIDE: i32 = 8;
 /// Занято — стрелка отходит на столько точек и пробует столько раз.
@@ -109,6 +118,9 @@ impl Scene {
                 self.cues.append(&mut self.world.ear.cues);
             }
             self.now.card = self.world.now(self.by_touch());
+            if self.world.take_fair_call() {
+                self.ask(Command::HearFair { read: false });
+            }
         }
         // Окно и ушиб возвращают камеру к котику.
         let calm = !self.has_window() && self.flash < 1.;
@@ -126,15 +138,24 @@ impl Scene {
     pub(super) fn retell(&self, words: &str) -> String {
         let swaps: &[(&str, &str)] = match self.device {
             Device::Keys => &[],
-            Device::Touch => &[(
-                "Щёлкай по горелке правой кнопкой мыши",
-                "Тапай горелку в режиме «строить»",
-            )],
+            Device::Touch => &[
+                (
+                    "Щёлкай по горелке правой кнопкой мыши",
+                    "Тапай горелку в режиме «строить»",
+                ),
+                ("Щёлкни по зеркалу правой кнопкой мыши", "Тапни зеркало"),
+                ("Щёлкай по ней", "Тапай по ней"),
+                ("Импульс (Q)", "Кнопка «импульс»"),
+                ("держи W", "веди джойстик вверх"),
+                ("Открой рюкзак (Tab)", "Открой рюкзак"),
+            ],
             Device::Gamepad => &[
                 ("Открой рецепт на карточке", "Back - открыть рецепт"),
                 ("левую кнопку мыши", "RT"),
                 ("правой кнопкой мыши", "LT"),
                 ("Правая кнопка мыши", "LT"),
+                ("Щёлкай по ней — бей лапой", "Бей лапой: RT"),
+                ("Открой рюкзак (Tab)", "Открой рюкзак (Y)"),
             ],
         };
         let line = self.labels().line(&words.replace("[E]", "E"));
@@ -143,9 +164,9 @@ impl Scene {
     }
 
     /// Как сделать то, о чём карточка. Главное в этой строке — первое, и что не влезло,
-    /// пропадает справа.
+    /// пропадает справа. В главе эта подсказка всегда стоит под самой карточкой.
     pub(super) fn advice(&self) -> Option<String> {
-        let card = self.now.card.as_ref()?;
+        let card = self.now.card.as_ref().filter(|_| !self.world.is_story())?;
         let mut words = self.retell(&card.detail);
         let (room, rows) = match self.device {
             Device::Touch => (self.pad.belt.len() as i32 - 22, 2),
@@ -166,8 +187,8 @@ impl Scene {
     pub(super) fn card_words(&self) -> Option<[String; 2]> {
         let card = self.now.card.as_ref()?;
         let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON;
-        let caption = if card.lesson {
-            self.retell(LESSON)
+        let caption = if card.desk.is_some() {
+            self.retell(DESK)
         } else {
             caption(card)
         };
@@ -175,9 +196,19 @@ impl Scene {
         Some(lines.map(|line| text::cut(&line, text::fit(room))))
     }
 
+    /// Подсказка главы, строками.
+    fn hint_rows(&self) -> Vec<String> {
+        let card = self.now.card.as_ref().filter(|_| self.world.is_story());
+        card.map_or(Vec::new(), |card| {
+            text::wrap(&self.retell(&card.detail), HINT_LETTERS)
+        })
+    }
+
     /// Карточка стоит под полосками котика.
     pub(super) fn card_area(&self) -> Option<Area> {
         let wide = self.card_words()?.map(|line| text::width(&line, 1));
+        let hint = self.hint_rows();
+        let hinted = hint.iter().map(|row| text::width(row, 1)).max();
         let [left, top, ..] = self.shape.insets;
         let low = if self.world.fatigue_on() { 62 } else { 48 };
         let bars = if self.world.voyage.siege.fuels {
@@ -185,8 +216,10 @@ impl Scene {
         } else {
             0
         };
-        let wide = ICON + wide[0].max(wide[1]) + 4;
-        Some([left + 6, top + low, wide, TALL + bars])
+        let wide = (ICON + wide[0].max(wide[1]) + 4).max(hinted.unwrap_or(0) + 8);
+        let rows = hint.len() as i32;
+        let hinted = if rows > 0 { rows * HINT + 3 } else { 0 };
+        Some([left + 6, top + low, wide, TALL + bars + hinted])
     }
 
     pub(super) fn draw_now(&self, canvas: &mut Canvas) {
@@ -210,10 +243,15 @@ impl Scene {
         let voyage = &self.world.voyage;
         let rocket = voyage.rocket.as_ref().filter(|_| voyage.siege.fuels);
         let bars = rocket.map(|rocket| [(rocket.fuel, TANK), (rocket.hp / 100., SHIELD)]);
+        let mut under = y + TALL;
         for (row, (share, ink)) in (0..).zip(bars.into_iter().flatten()) {
             let (top, room) = (y + TALL + row * 4, wide - 6);
             canvas.rect(x + 3, top, room, 3, blend(0, LINE, 60));
             canvas.rect(x + 3, top, (share * f64::from(room)) as i32, 3, ink);
+            under = y + TALL + BARS;
+        }
+        for (row, words) in (0..).zip(self.hint_rows()) {
+            canvas.label(x + 5, under + row * HINT, 1, &words, HINT_INK);
         }
     }
 
@@ -229,15 +267,15 @@ impl Scene {
         hit
     }
 
-    /// Показать, что нужно карточке: рецепт в рюкзаке, учёбу на доске хозяйства или место, куда идти.
+    /// Показать, что нужно карточке: рецепт в рюкзаке, строку на доске хозяйства или место, куда идти.
     pub fn follow_card(&mut self) {
         let Some(card) = self.now.card.as_ref().filter(|_| self.is_up()) else {
             return;
         };
         if let Some(item) = card.make {
             self.open_recipe(item);
-        } else if card.lesson {
-            self.open_lesson();
+        } else if let Some(desk) = card.desk {
+            self.open_desk(desk);
         } else if let Some(at) = card.at.filter(|_| self.indoors.is_none()) {
             self.now.look = Some((at, LOOK));
         }
@@ -435,7 +473,7 @@ pub(super) mod tests {
             make: None,
             send: false,
             aim: None,
-            lesson: false,
+            desk: None,
         }
     }
 

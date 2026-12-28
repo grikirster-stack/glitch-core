@@ -27,9 +27,29 @@ pub(super) const CHEST: u32 = 0xffcc66;
 pub(super) const HELD: u32 = 0xffe680;
 /// Мир за окном гаснет.
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
+/// Вещь в чужом сундуке притушена, а замок на ней стальной.
+const SHADE: [u8; 4] = [0x08, 0x0a, 0x12, 0x6b];
+const STEEL: u32 = 0x8fa6c4;
+
+/// Замочек на ячейке чужого сундука.
+fn draw_lock(canvas: &mut Canvas, (x, y): (i32, i32), big: i32) {
+    let mut part = |u: i32, v: i32, wide: i32, tall: i32, color: u32| {
+        canvas.rect(x + u * big, y + v * big, wide * big, tall * big, color);
+    };
+    part(-1, -1, 7, 8, PAPER);
+    part(1, 0, 3, 1, STEEL);
+    part(1, 1, 1, 1, STEEL);
+    part(3, 1, 1, 1, STEEL);
+    part(0, 2, 5, 4, STEEL);
+    part(2, 3, 1, 2, PAPER);
+}
 
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas, light: &mut Light) {
+        let finale = self.story.finale.as_ref().filter(|_| !self.is_paused());
+        if let Some(finale) = finale {
+            return self.draw_finale(canvas, light, finale);
+        }
         if self.phone {
             let (wide, tall) = canvas.size;
             canvas.rect(0, 0, wide, tall, PAPER);
@@ -54,6 +74,12 @@ impl Scene {
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(panel) = &self.chat_panel {
             return self.draw_chat(&mut stage, panel);
+        }
+        if let Some(station) = &self.station {
+            return self.draw_station(&mut stage, light, station);
+        }
+        if let Some(logbook) = &self.logbook {
+            return self.draw_logbook(&mut stage, logbook);
         }
         if let Some(sample) = &self.sample {
             self.draw_sample(&mut stage, sample);
@@ -156,6 +182,15 @@ impl Scene {
             };
             if building.chest.as_ref().is_some_and(|chest| chest.locked) {
                 words += " с замочком";
+            }
+            if world.opens_foreign() {
+                let room = if phone { 392 } else { 222 };
+                let whole = format!("{words} · заперт: чужой сундук");
+                words = if text::width(&whole, plan.big) <= room {
+                    whole
+                } else {
+                    words + " · заперт"
+                };
             }
             over(canvas, plan.chest(0), &words, CHEST);
         } else if !phone {
@@ -269,6 +304,11 @@ impl Scene {
             if stack.dna != 0 {
                 // Семечко помнит своё дерево.
                 canvas.rect(x + wide - 4, y + 2, 2, 2, GOOD);
+            }
+            if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
+                // Вещь видна, но не твоя. В пустую ячейку положить можно, и замочка на ней нет.
+                canvas.fill(Area(x + 1, y + 1, wide - 2, tall - 2).rect(), SHADE, (0, 0));
+                draw_lock(canvas, (x + 3, y + 3), self.plan().big);
             }
         }
     }
@@ -393,7 +433,7 @@ impl Scene {
         let fits = |words: &str, big: i32| text::width(words, big) <= wide - 4;
         let marking = world.marking().unwrap_or(Marking::Camp);
         let (words, live) = match spot {
-            Spot::Take => ("Забрать всё", stored),
+            Spot::Take => ("Забрать всё", stored && !world.opens_foreign()),
             Spot::Put => ("Сложить всё", packed),
             Spot::Sort if phone => ("Разложить", packed),
             Spot::Sort => ("Разложить по сундукам", packed),
@@ -490,6 +530,9 @@ impl Scene {
                 Device::Keys => "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
             };
             (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
+        } else if world.opens_foreign() {
+            let words = "Сундук заперт: положить можно, взять - нет";
+            (words.into(), DIM)
         } else {
             let way = match (self.device, self.window.finger) {
                 (Device::Touch, Finger::Take) => "Тап - взять в лапу. Осмотр - что это",
@@ -593,7 +636,9 @@ impl Scene {
                 if !note.steps.is_empty() {
                     say("Как пользоваться - в журнале, вкладка «Находки»", DIM);
                 }
-                if self.device != Device::Touch {
+                if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
+                    say(&Notice::Locked.words(world), WARN); // Как взять, не говорим.
+                } else if self.device != Device::Touch {
                     say(way, DIM);
                 }
             }
@@ -640,6 +685,7 @@ impl Scene {
                 }
                 None => say("Все подряд", TEXT),
             },
+            Spot::Take if world.opens_foreign() => say(&Notice::Locked.words(world), WARN),
             Spot::Take => say("Переложить всё из сундука в рюкзак, что влезет", TEXT),
             Spot::Put => say(
                 "Переложить рюкзак в сундук. Верхний ряд останется при тебе",
@@ -761,7 +807,8 @@ pub(super) fn tone(notice: Notice) -> u32 {
         _ => GOOD,
     };
     match notice {
-        Notice::Shut | Notice::Rented | Notice::Sorted(None) | Notice::Unmarked(_) => WARN,
+        Notice::Shut | Notice::Rented | Notice::Locked => WARN,
+        Notice::Sorted(None) | Notice::Unmarked(_) => WARN,
         Notice::Grabbed(_, 0) | Notice::Moved(_, 0, _) => BAD,
         Notice::Emptied(moved) | Notice::Filled(moved) => sum(moved),
         Notice::Sorted(Some(moved)) if moved.count > 0 => GOOD,

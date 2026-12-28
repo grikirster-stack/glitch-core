@@ -8,7 +8,9 @@ use super::{
 };
 use crate::{
     catalog::balance::{STALL_GREEN, STALL_SELLER_SERVE, STALL_SERVE},
+    fair::Lane,
     sound::Sound,
+    world::building::is_fair_neighbor,
 };
 use alloc::format;
 use core::mem::replace;
@@ -63,6 +65,11 @@ impl GameWorld {
         if is_ours || hands == Hands::Hero {
             self.purse.earn(left);
         }
+        // Продажа из лап — труд хозяина, а не двора: в зачёт ярмарки она не идёт.
+        if hands != Hands::Hero {
+            let kept = sale.fish - if is_ours { 0 } else { left };
+            self.note_income(Some(owner), Lane::Stall, kept);
+        }
         if is_ours || hands != Hands::Hero {
             self.note_fish(Some(owner), TRADE, sale.fish);
         }
@@ -80,7 +87,12 @@ impl GameWorld {
     /// E у прилавка: отдать товар из рюкзака тому, кто его ждёт, а нечего — узнать, что просят и что
     /// спросят завтра.
     pub(in crate::world::work) fn visit_stall(&mut self, i: usize) {
-        if let (Some(n), Some(owner)) = (self.handout(i), self.place(i).owner) {
+        // Соседу по ярмарке товар из лап не нужен: он торгует своим.
+        let owner = self
+            .place(i)
+            .owner
+            .filter(|&owner| !is_fair_neighbor(owner));
+        if let (Some(n), Some(owner)) = (self.handout(i), owner) {
             let ware = self.stall_mut(i).queue[n].ware;
             self.bag.remove(ware.item, ware.count);
             return self.sell(i, owner, n, Hands::Hero);

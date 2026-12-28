@@ -71,6 +71,8 @@ pub enum VoyageEvent {
     Loaded(Biome),
     /// Заправка началась, и сразу наступила ночь.
     LastNight,
+    /// То же в главе кампании.
+    FirstNight,
     /// Заправка встала: враги сточили щит, а без `true` — у ядра погасли дуги.
     Paused(bool),
     Resumed,
@@ -670,8 +672,11 @@ impl GameWorld {
         to != self.land.biome && (known || next(voyage.frontier()) == Some(to) && opened())
     }
 
-    /// Куда сейчас собирают груз. `None` — лететь некуда.
+    /// Куда сейчас собирают груз. `None` — лететь некуда. В главе кампании один рейс — в Снег.
     pub fn destination(&self) -> Option<Biome> {
+        if self.is_story() {
+            return Some(Biome::Snow).filter(|_| self.land.biome == Biome::Meadow);
+        }
         let open = |land: &Biome| self.can_fly(*land);
         let voyage = &self.voyage;
         let own = voyage.target.filter(open);
@@ -705,6 +710,14 @@ impl GameWorld {
     }
 
     // ------------------------------------------------------------------ КОТОЛЁТ
+
+    /// Поставить готовый котолёт на эту площадку. `hold` — для какого края в нём груз.
+    pub(super) fn park_rocket(&mut self, cell: Cell, hold: Option<Biome>) {
+        self.voyage.rocket = Some(Rocket {
+            hold,
+            ..Rocket::at(cell, 1.0)
+        });
+    }
 
     /// Котолёт стоит, и в трюме груз для выбранного края.
     pub fn is_loaded(&self) -> bool {

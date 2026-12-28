@@ -189,6 +189,7 @@ impl GameWorld {
 impl Hitch {
     pub fn words(self) -> String {
         match self {
+            Self::Early => "Экипаж готовит площадку к рейсу.".into(),
             Self::Flies => "Летим!".into(),
             Self::Unbuilt => "Котолёт ещё собирается…".into(),
             Self::NoRoute => "Лететь пока некуда.".into(),
@@ -240,6 +241,9 @@ impl VoyageEvent {
                      «Не улетай!» Крепость «{rank}» держит их!"
                 )
             }
+            Self::FirstNight => format!(
+                "Заправка началась: {FILL:.0} секунд. Тени идут к котолёту — прогони их от корпуса!"
+            ),
             Self::Paused(true) => "Заправка на паузе: тени точат котолёт — прогони их!".into(),
             Self::Paused(false) => "Заправка на паузе: у ядра погасли дуги!".into(),
             Self::Resumed => "Заправка снова идёт!".into(),

@@ -7,7 +7,8 @@ extends StartTree
 ##
 ## Проверяет: меню встаёт на лёгких автозагрузках; язык сменили, пока игра догружается, — меню
 ## собирается заново, догрузка идёт дальше; «Новый мир» нажали раньше, чем игра проснулась, —
-## меню накрыто «Игра просыпается…», второе нажатие и «Назад» ничего не делают, а потом мир
+## меню накрыто «Игра просыпается…», второе нажатие и «Назад» ничего не делают, дела на экране ожидания
+## идут по порядку и ни разу не назад, котик тем временем просыпается; а потом мир
 ## строится тем номером, что ввели, и время в нём идёт; кадров, пока игра догружается, меньше,
 ## а потом столько же, сколько было; сохранить и выйти, окно обмена, «Продолжить»; игру закрыли
 ## посреди догрузки. Сеть из такого меню — сценарий mp_lobby.
@@ -82,7 +83,7 @@ func _check_early_play() -> void:
 	_ok("под накидкой ничего не нажать: стрелки, Tab, второе нажатие и «Назад» — без толку",
 			menu.wait_cover == cover and cover.has_focus() and menu.current_screen == "free")
 	fps_seen.append(Engine.max_fps)
-	await _until(Late.awake)
+	await _watch_cover(cover)
 	awake_ms = Time.get_ticks_msec()
 	if not await _until(_in_game):
 		_ok("игра проснулась, мир построен", false, "стадия %d" % Late.stage)
@@ -101,6 +102,30 @@ func _check_early_play() -> void:
 	var from: float = game.game_time
 	await _until(func() -> bool: return game.game_time > from + 2.0)
 	_ok("время идёт, котик жив", game.game_time > from + 2.0 and game.player.hp > 0.0, "%.1f с" % game.game_time)
+
+
+## Экран ожидания, пока игра собирается: следы лапок только прибавляются, слова — о первом несделанном деле,
+## огонёк летает, котик просыпается.
+func _watch_cover(cover: Control) -> void:
+	var steps: Array = Late.STEPS.values()
+	var most: int = 0
+	var fair: bool = true
+	var moved: int = 0
+	var spark: Vector2 = Vector2.INF
+	var wake: float = 0.0
+	while not Late.awake() and is_instance_valid(cover):
+		var now: int = int(cover.done)
+		fair = fair and now >= most and (now == steps.size() or steps.has(cover.words.text))
+		most = now
+		wake = cover.cat.wake
+		if cover.cat.spark.round() != spark:
+			spark = cover.cat.spark.round()
+			moved += 1
+		await process_frame
+	_ok("экран ожидания: дела прибавляются по одному, слова — о том, что делается сейчас", fair and most >= steps.size() - 1,
+			"сделано %d из %d" % [most, steps.size()])
+	_ok("котик на нём просыпается, а огонёк не стоит на месте", wake > 0.5 and moved > 5,
+			"проснулся на %.2f, огонёк двинулся %d раз" % [wake, moved])
 
 
 # ------------------------------------------------------------------- в меню и снова в игру

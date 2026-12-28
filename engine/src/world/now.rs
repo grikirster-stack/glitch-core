@@ -66,8 +66,17 @@ pub struct Card {
     pub send: bool,
     /// Ради какой постройки всё это: её рецепт рюкзак тоже покажет первым.
     pub aim: Option<Item>,
-    /// Нажатие на карточку открывает доску хозяйства на строке учёбы.
-    pub lesson: bool,
+    /// Нажатие на карточку открывает доску хозяйства на этой строке.
+    pub desk: Option<Desk>,
+}
+
+/// Куда на доске хозяйства ведёт карточка.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Desk {
+    /// К строке «Научить».
+    Lesson,
+    /// К кнопке «Включить ярмарку».
+    Fair,
 }
 
 impl Card {
@@ -84,7 +93,7 @@ impl Card {
             make: None,
             send: false,
             aim: None,
-            lesson: false,
+            desk: None,
         }
     }
 
@@ -147,6 +156,9 @@ impl GameWorld {
         if self.is_workshop() {
             return None;
         }
+        if self.is_story() {
+            return self.story_card().map(|card| self.short(card));
+        }
         self.focus.touch = touch;
         let card = match self.lead_card().or_else(|| self.sack_card()) {
             Some(card) => card,
@@ -158,12 +170,45 @@ impl GameWorld {
                 None => self.signal_card(),
             },
         };
+        Some(self.short(card))
+    }
+
+    /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему.
+    fn short(&self, card: Card) -> Card {
         let words: Vec<&str> = card.text.split_whitespace().take(WORDS).collect();
-        Some(Card {
+        Card {
             text: words.join(" "),
             at: card.at.map(|at| self.step_to(at)),
             ..card
-        })
+        }
+    }
+
+    /// Первая невыполненная задача этапа, а в пройденной главе — что дальше (`HUD._compute_mission`).
+    fn story_card(&self) -> Option<Card> {
+        let mission = self.mission.as_ref()?;
+        if !mission.is_running() {
+            let (words, title) = match mission.chapter.next() {
+                Some(next) => (
+                    format!("Дальше — глава {}", next.number()),
+                    "Глава пройдена!",
+                ),
+                None => {
+                    let words = "Дальше — свободная игра в меню".into();
+                    (words, "Все главы пройдены!")
+                }
+            };
+            return Some(Card::new(&words, Item::RAINBOW_CORE, None).titled(title));
+        }
+        let tasks = self.tasks();
+        let task = tasks
+            .iter()
+            .find(|task| !task.is_done())
+            .or(tasks.first())?;
+        let stages = mission.chapter.book().episodes.len();
+        let title = format!("Шаг {} из {stages}", mission.stage + 1);
+        let card = Card::new(task.text, task.icon, task.at).titled(&title);
+        let (have, need) = (task.have.max(0) as u32, task.need.max(0) as u32);
+        Some(card.told(self.story_hint()).counted(have, need))
     }
 
     /// Клетка, в которой стоит котик.

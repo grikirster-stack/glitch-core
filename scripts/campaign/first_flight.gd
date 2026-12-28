@@ -120,7 +120,7 @@ func pos(key: String) -> Vector2:
 func kit() -> Array:
 	if chapter == 2: return [[IDs.I.COPPER_ORE,6],[IDs.I.COAL,15],[IDs.I.STONE,8]]
 	if chapter == 4:
-		return [[IDs.I.STEEL_WALL,6],[IDs.I.FLOODLIGHT,2],[IDs.I.MIRROR,3],[IDs.I.COAL,12],[IDs.I.COPPER_ORE,12],[IDs.I.CRYSTAL,12],[IDs.I.MIXER,1]]
+		return [[IDs.I.STEEL_WALL,6],[IDs.I.LAMP,2],[IDs.I.MIRROR,3],[IDs.I.COAL,12],[IDs.I.COPPER_ORE,12],[IDs.I.CRYSTAL,12],[IDs.I.MIXER,1]]
 	return [[IDs.I.LAMP,3],[IDs.I.STONE,16]]
 
 
@@ -678,6 +678,8 @@ func _count(task: String) -> Vector2i:
 		"fuel": return Vector2i(roundi(Game.voyage.fuel*90.0) if Game.voyage.fuel >= 1.0 else floori(Game.voyage.fuel*90.0),90)
 		"land": return flag(World.biome == Biomes.SNOW and Game.voyage.flight < 0.0)
 		"home":
+			# Дошли — значит дошли: после загрузки котики снова стоят на дороге, и второй раз их не ведут.
+			if found.has("home"): return Vector2i(3,3)
 			var inside := 0
 			for p in runners:
 				if Vector2(p).distance_to(pos("home")) < 56.0: inside += 1
@@ -690,10 +692,11 @@ func _fortified() -> bool:
 	var c: Vector2i = Game.voyage.rocket_cell
 	for dx in range(-16,17):
 		for dy in range(-7,5):
-			var t := c+Vector2i(dx,dy)
-			if World.get_tile_v(t)==IDs.T.STEEL_WALL: return true
-			var m = World.machines.get(t)
-			if is_instance_valid(m) and m.kind == "Floodlight": return true
+			var tile := World.get_tile_v(c+Vector2i(dx,dy))
+			if tile == IDs.T.STEEL_WALL: return true
+			# Прожекторов в игре больше нет: в наборе главы лежали два, а поставить их было нельзя.
+			# Кристалл в породе под площадкой теней не отгонит.
+			if tile == IDs.T.LIGHT_CRYSTAL and dy <= 0: return true
 	return false
 
 

@@ -4,7 +4,7 @@
 
 use super::{
     giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
-    PickedFlower, Taken, Talk, Told, Work, STEP,
+    PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -51,6 +51,10 @@ pub enum Deed {
     /// Погладить работника и узнать, чем он занят, положить рыбок в копилку, забрать их с почты. Такую
     /// постройку E тоже не разбирает: работник не съедет случайно.
     Visit,
+    /// Снять рыбку с крючка у копилки соседа по ярмарке, пока замок на ней погас.
+    Heist,
+    /// Подсмотреть схему во дворе соседа. Саму постройку это не меняет.
+    Scheme,
     /// Занять свободный прокат или взять снаряжение.
     Rent,
     /// Отлить следующую ступень или потереть нос фигуре.
@@ -71,6 +75,8 @@ pub enum Deed {
     Treat,
     /// Запустить сигнал Радужного ядра, если держать, а пока дуг не хватает — узнать, какую зажигать.
     Launch,
+    /// Открыть прибор на станции главы.
+    Operate(Stop),
     /// Прочесть терминал, если держать.
     Read,
     /// Войти в домик или в котолёт и выйти из него. Это решает [`GameWorld::visit_room`].
@@ -159,6 +165,8 @@ pub enum Reply {
     Unsafe(Haven),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
+    /// Котик у станции главы: её прибор открывает клиент.
+    Station(Stop),
     /// Во дворе зазвонил колокольчик.
     Rang(bool),
     /// Пушок ответил. Слова хранятся в его облачке.
@@ -248,8 +256,8 @@ impl GameWorld {
         self.key.progress() > 0.0 || self.paws.digs().is_some_and(is_ahead)
     }
 
-    /// Кому достанется E: гондоле рядом, двери домика или котолёта, потом тому, на что показывает
-    /// `aim`, а если там ничего нет — ближайшему. В комнате — её двери, вещам и хозяину.
+    /// Кому достанется E: гондоле рядом, станции главы, двери домика или котолёта, потом тому, на что
+    /// показывает `aim`, а если там ничего нет — ближайшему. В комнате — её двери, вещам и хозяину.
     pub fn target(&self, aim: Cell) -> Option<Target> {
         if let Some(room) = self.room() {
             return self.room_target(room);
@@ -257,6 +265,11 @@ impl GameWorld {
         if let Some(cabin) = self.cabin_at_hand() {
             let (x, y) = cell_of(cabin.floor().offset(0.0, -8.0));
             let (cell, deed) = (Cell { x, y }, Deed::Ride);
+            return Some(Target { cell, deed });
+        }
+        if let Some((stop, at)) = self.stop_beside() {
+            let (x, y) = cell_of(at);
+            let (cell, deed) = (Cell { x, y }, Deed::Operate(stop));
             return Some(Target { cell, deed });
         }
         let thing = self.thing_at_hand(aim);
@@ -413,6 +426,11 @@ impl GameWorld {
         if away < REPAIR_REACH && building.mends_with(held) {
             return Some(Deed::Repair);
         }
+        if away < REACH && building.kind == Kind::Pail && self.can_heist(self.uid, building.cell) {
+            return Some(Deed::Heist);
+        } else if away < REACH && self.neighbor_scheme(building.cell).is_some() {
+            return Some(Deed::Scheme);
+        }
         let deed = match (building.kind, &building.work) {
             (Kind::CatBed, _) if away >= BED_REACH => return None,
             (
@@ -432,6 +450,8 @@ impl GameWorld {
                 return (away < crate::catalog::balance::RENT_REACH).then_some(Deed::Rent)
             }
             (_, Work::Place(_) | Work::Pail(_) | Work::Mail(_)) => Deed::Visit,
+            // В главе кампании ядро кормит котолёт, а сигнал ждёт обычной игры.
+            (Kind::RainbowCore, _) if self.is_story() => return None,
             (Kind::RainbowCore, _) => return (away < rainbow::REACH).then_some(Deed::Launch),
             (_, Work::SporeBed(bed)) if bed.tray > 0 => Deed::Collect,
             (_, Work::Press(press)) if press.panels > 0 && away < REACH => Deed::Collect,
@@ -560,7 +580,8 @@ impl GameWorld {
             Place::Bucket(_) | Place::Flask => placing && water,
             _ => false,
         };
-        if turns && (placing || mirror) {
+        // Датчик и огонёк соседа по ярмарке не крутят, а подсматривают.
+        if turns && (placing || mirror) && self.neighbor_scheme(cell).is_none() {
             return None;
         }
         let target = self.target(cell);
@@ -583,6 +604,8 @@ impl GameWorld {
                 Deed::Door
                     | Deed::Open
                     | Deed::Visit
+                    | Deed::Heist
+                    | Deed::Scheme
                     | Deed::Rent
                     | Deed::Statue
                     | Deed::Collect
@@ -599,6 +622,7 @@ impl GameWorld {
             }
         }
         let free = match target.map(|target| target.deed) {
+            Some(Deed::Operate(stop)) => Some((self.stop_place(stop)?, BOX)),
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
@@ -667,6 +691,10 @@ impl GameWorld {
                 return Some(Reply::Repaired(cell));
             }
             _ if key.used => return None,
+            (Deed::Operate(stop), _) => {
+                key.used = true;
+                return fresh.then_some(Reply::Station(stop));
+            }
             (Deed::Bell, _) => {
                 key.used = true;
                 return fresh.then(|| {
@@ -759,6 +787,17 @@ impl GameWorld {
             (Deed::Visit, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| self.visit(i)).flatten();
+            }
+            (Deed::Heist, Some(i)) => {
+                key.used = true;
+                if fresh {
+                    self.press_heist(i);
+                }
+                return None;
+            }
+            (Deed::Scheme, _) => {
+                key.used = true;
+                return fresh.then_some(Reply::Foreign(cell));
             }
             (Deed::Rent, Some(i)) => {
                 key.used = true;

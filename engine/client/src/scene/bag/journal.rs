@@ -386,8 +386,11 @@ impl Scene {
         }
     }
 
-    /// Журнал поверх игры. Окно одно за раз, поэтому остальные закрываются.
+    /// Журнал поверх игры. Окно одно за раз, поэтому остальные закрываются. В главе кампании он путевой.
     pub(in crate::scene) fn open_journal(&mut self) {
+        if self.world.is_story() {
+            return self.open_logbook();
+        }
         self.resume();
         self.end_touch();
         self.journal = Some(Journal::new(&self.world));
@@ -403,10 +406,10 @@ impl Scene {
 
     pub(in crate::scene) fn toggle_journal(&mut self) {
         let card = self.now.card.as_ref();
-        if self.journal.is_some() {
+        if self.journal.is_some() || self.logbook.is_some() {
             self.close_window();
-        } else if card.is_some_and(|card| card.lesson) {
-            self.open_lesson(); // Карточка зовёт сюда учить работника.
+        } else if let Some(desk) = card.and_then(|card| card.desk) {
+            self.open_desk(desk); // Карточка зовёт сюда: учить работника или на ярмарку.
         } else {
             self.open_journal();
         }

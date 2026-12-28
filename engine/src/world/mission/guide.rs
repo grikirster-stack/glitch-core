@@ -1,0 +1,456 @@
+//! Куда идти и что делать: задачи этапа, стрелка, подсказка под карточкой, слова у приборов и путевой журнал.
+//! Всё это — глазами котика, чей ход.
+
+use super::{Mission, Stop, HOME, PARTY_REACH, REACH};
+use crate::{
+    beams::{BLUE, GREEN, RED},
+    campaign::{Cargo, Chapter, Device, Station, Station::*},
+    catalog::{Item, Machine as Kind},
+    math::Vec2,
+    terrain::Biome,
+    world::{power::flame, GameWorld, Work, ARCS},
+};
+use alloc::{format, string::String, vec::Vec};
+
+/// Рядом с двором световой почты подсказывают, как крутить зеркала.
+const YARD: f64 = 150.0;
+const TURN: &str =
+    "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы.";
+
+/// Как называется каждая дуга и что сделать с горелкой такого цвета: включить, положить топливо, выключить.
+const ARC_NAMES: [&str; ARCS.len()] = [
+    "Красная дуга",
+    "Зелёная дуга",
+    "Синяя дуга",
+    "Жёлтая дуга = красный + зелёный",
+    "Голубая дуга = зелёный + синий",
+    "Пурпурная дуга = красный + синий",
+];
+const FLAMES: [(u8, [&str; 3]); 3] = [
+    (
+        RED,
+        [
+            "включи красную",
+            "положи уголь в пустую горелку",
+            "выключи красную",
+        ],
+    ),
+    (
+        GREEN,
+        [
+            "включи зелёную",
+            "положи медь в пустую горелку",
+            "выключи зелёную",
+        ],
+    ),
+    (
+        BLUE,
+        [
+            "включи синюю",
+            "положи кристалл в пустую горелку",
+            "выключи синюю",
+        ],
+    ),
+];
+/// Столько делений у бака на карточке: секунды заправки.
+const TANK: i32 = 90;
+const CREW: i32 = 3;
+
+/// Задача этапа.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Task {
+    pub text: &'static str,
+    pub have: i32,
+    pub need: i32,
+    pub icon: Item,
+    /// Куда идти, пиксели мира.
+    pub at: Option<Vec2>,
+}
+
+/// Путевой журнал, как его показывает окно.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Logbook {
+    pub title: String,
+    /// Что делать сейчас.
+    pub now: String,
+    /// Что ещё в этом этапе, чем кончились прежние главы и что уже сделано.
+    pub lines: Vec<String>,
+}
+
+impl Task {
+    pub fn is_done(&self) -> bool {
+        self.have >= self.need
+    }
+}
+
+fn flag(is_done: bool) -> (i32, i32) {
+    (is_done.into(), 1)
+}
+
+/// Картинка задачи.
+fn icon(station: Station, device: Device) -> Item {
+    match (station, device) {
+        (Lens, _) => Item::LENS,
+        (Unload, _) => Item::CHEST,
+        (_, Device::Load | Device::Fuel) => Item::COAL,
+        (_, Device::Forge) => Item::MIRROR,
+        (_, device) if device.is_ray() => Item::MIRROR,
+        (_, Device::Arcs) => Item::RAINBOW_CORE,
+        (_, Device::Kit | Device::Deck | Device::Sled | Device::Hull) => Item::CHEST,
+        _ => Item::LAMP,
+    }
+}
+
+impl Mission {
+    /// Что сказать под карточкой об этой задаче.
+    fn help(&self, task: &[Station]) -> &'static str {
+        let route = crate::campaign::book::route(task).map(|(_, help)| help);
+        let station = task[0];
+        let text = || {
+            self.chapter
+                .book()
+                .spot(station)
+                .map_or("", |spot| spot.text)
+        };
+        route.unwrap_or_else(|| match station.help() {
+            "" => text(),
+            help => help,
+        })
+    }
+
+    /// Заголовок окна станции и подпись у метки.
+    pub fn label(&self, stop: Stop) -> &'static str {
+        const SWAP: &str = "Поменять третий ящик";
+        match stop {
+            Stop::Crate => SWAP,
+            Stop::Sled if self.braked => "Отпустить тормоз",
+            Stop::Sled => "Закрепить сани",
+            // Набор уже выбран, теперь его можно только поменять.
+            Stop::Station(Kit) if self.has(Kit) => SWAP,
+            Stop::Station(station) => {
+                let spot = self.chapter.book().spot(station);
+                spot.map_or("", |spot| spot.label)
+            }
+        }
+    }
+
+    /// Что написано в окне станции.
+    pub fn text(&self, stop: Stop) -> String {
+        let station = match stop {
+            Stop::Crate => return "Можно поменять третий ящик: складной мост или фонари. Когда начнётся отсчёт, люк закроется.".into(),
+            Stop::Sled => return "На тормозе сани стоят и ждут тебя. Без тормоза — едут за тобой.".into(),
+            Stop::Station(station) => station,
+        };
+        let Some(spot) = self.chapter.book().spot(station) else {
+            return String::new();
+        };
+        let tail = match (spot.device, self.cargo) {
+            (Device::Cross, Cargo::Bridge) => " У тебя складной мост: поставь опоры и балки.",
+            (Device::Cross, Cargo::Light) => {
+                " У тебя фонари: впереди тёмный ход, освети его повороты."
+            }
+            _ => "",
+        };
+        format!("{}{tail}", spot.text)
+    }
+
+    /// Надписи на кнопках прибора.
+    pub fn buttons(&self, stop: Stop) -> Vec<&'static str> {
+        let own = match stop {
+            Stop::Station(station) => station.button(),
+            Stop::Sled => self.label(stop),
+            Stop::Crate => "",
+        };
+        match self.device(stop).options() {
+            [_] if !own.is_empty() => [own].into(),
+            options => options.into(),
+        }
+    }
+
+    /// Чем кончились прежние главы и что сделано в этой.
+    fn past(&self) -> impl Iterator<Item = String> + '_ {
+        let before = Chapter::ALL.into_iter().take(self.chapter as usize);
+        let before = before.map(|chapter| {
+            let book = chapter.book();
+            format!("{}\n{}", book.title, book.outro)
+        });
+        let load = (self.chapter >= Chapter::Launch).then(|| match self.cargo {
+            Cargo::Bridge => "Третий ящик — складной мост.".into(),
+            Cargo::Light => "Третий ящик — фонари.".into(),
+        });
+        let done = self.found.iter().map(|&station| {
+            // У разговора итог — сама реплика.
+            let spot = self.chapter.book().spot(station);
+            let words = match station.after() {
+                "" => spot.map_or("", |spot| spot.text),
+                after => after,
+            };
+            format!("✓  {words}")
+        });
+        before.chain(load).chain(done)
+    }
+
+    /// Чем кончилась глава. Последние слова кампании ведут дальше: на сигнал ответили не только из Мурграда.
+    pub fn outro(&self) -> String {
+        let outro = self.chapter.book().outro;
+        let load = match self.cargo {
+            _ if self.chapter < Chapter::Cargo => "",
+            Cargo::Bridge => " Твой третий ящик — складной мост.",
+            Cargo::Light => " Твой третий ящик — фонари.",
+        };
+        let answer = match self.chapter {
+            Chapter::Snow => "\nТс-с… Слышишь? Тук, тук, ту-у-ук! Кто-то ответил тебе снизу, из-под снега. Но все трое греются у печки… Кто же это?",
+            _ => "",
+        };
+        format!("{outro}{load}{answer}")
+    }
+}
+
+impl GameWorld {
+    /// Сколько в этой задаче сделано и сколько нужно.
+    pub(super) fn progress(&self, task: &[Station]) -> (i32, i32) {
+        let Some(mission) = &self.mission else {
+            return (0, 1);
+        };
+        match task {
+            [Arcs] => (self.rainbow.lit() as i32, ARCS.len() as i32),
+            [Fuel] => {
+                let fuel = self.voyage.fuel();
+                let seconds = (fuel * f64::from(TANK)) as i32;
+                (if fuel >= 1.0 { TANK } else { seconds }, TANK)
+            }
+            [Land] => flag(self.land.biome == Biome::Snow && self.voyage.flight.is_none()),
+            [Home] if mission.has(Home) => (CREW, CREW),
+            [Home] => (mission.party_at_home() as i32, CREW),
+            [Defend] => flag(mission.has(Defend) || self.is_fortified()),
+            _ => flag(mission.is_done(task)),
+        }
+    }
+
+    /// Задачи этапа. Глава пройдена — пусто.
+    pub fn tasks(&self) -> Vec<Task> {
+        let Some(mission) = self.running() else {
+            return Vec::new();
+        };
+        let tasks = mission.episode().map_or(&[][..], |episode| episode.tasks);
+        let task = |(i, &task): (usize, &&'static [Station])| {
+            let (have, need) = self.progress(task);
+            let is_latched = mission.latched >> i & 1 == 1;
+            let route = crate::campaign::book::route(task).map(|(label, _)| label);
+            let spot = mission.chapter.book().spot(task[0])?;
+            Some(Task {
+                text: route.unwrap_or(spot.label),
+                have: if is_latched {
+                    need
+                } else {
+                    have.clamp(0, need)
+                },
+                need,
+                icon: icon(spot.station, spot.device),
+                at: self.arrow_to(mission, task),
+            })
+        };
+        tasks.iter().enumerate().filter_map(task).collect()
+    }
+
+    /// Отстал ли хоть кто-то из тех, кого ведут.
+    fn is_party_lost(&self, mission: &Mission) -> bool {
+        let sees = |at: &Vec2| {
+            let mut cats = self.cats().filter(|cat| !cat.is_dead());
+            cats.any(|cat| at.distance_to(cat.position) <= PARTY_REACH)
+        };
+        !mission.party.iter().all(sees)
+    }
+
+    /// Куда ведёт стрелка: к станции, а если её черёд не пришёл — к тому, что нужно раньше.
+    fn arrow_to(&self, mission: &Mission, task: &[Station]) -> Option<Vec2> {
+        let here = self.hero.position;
+        if task == [Home] {
+            let home = mission.place(Home)?;
+            let is_late =
+                |at: &&Vec2| at.distance_to(home) > HOME && at.distance_to(here) > PARTY_REACH;
+            if let Some(&late) = mission.party.iter().find(is_late) {
+                return Some(late);
+            }
+        }
+        if let ([Land], Some(rocket)) = (task, &self.voyage.rocket) {
+            return Some(rocket.hatch());
+        }
+        // Груз ждут у метки, а сани остались позади: сначала к ним.
+        if let (Chapter::Cargo, &[station], [sled, ..]) =
+            (mission.chapter, task, &mission.party[..])
+        {
+            let loads = mission.device(Stop::Station(station)) == Device::Load;
+            let is_far = mission
+                .place(station)
+                .is_some_and(|at| sled.distance_to(at) > REACH);
+            if loads && is_far && mission.is_open(station) && self.is_party_lost(mission) {
+                return Some(*sled);
+            }
+        }
+        // Из равных путей — ближний.
+        let nearest = |ways: Vec<Vec2>| {
+            let mut best: Option<Vec2> = None;
+            for way in ways {
+                let away = here.distance_squared_to(way);
+                if best.is_none_or(|best| away < here.distance_squared_to(best)) {
+                    best = Some(way);
+                }
+            }
+            best
+        };
+        let open = task.iter().filter(|&&station| mission.is_open(station));
+        let open = nearest(open.filter_map(|&station| mission.place(station)).collect());
+        let before = || {
+            let needs = task.iter().flat_map(|&station| mission.needs(station));
+            let needs = needs.filter(|need| !mission.is_done(need));
+            nearest(
+                needs
+                    .filter_map(|need| self.arrow_to(mission, need))
+                    .collect(),
+            )
+        };
+        open.or_else(before).or_else(|| mission.place(task[0]))
+    }
+
+    /// Подсказка под карточкой: что сделать прямо сейчас.
+    pub fn story_hint(&self) -> String {
+        let Some(mission) = self.running() else {
+            return String::new();
+        };
+        let Some(episode) = mission.episode() else {
+            return String::new();
+        };
+        if let Some(words) = self.special_hint(mission) {
+            return words;
+        }
+        let mut tasks = episode.tasks.iter().enumerate();
+        let next = tasks.find(|(i, _)| mission.latched >> i & 1 == 0);
+        next.map_or(episode.line, |(_, task)| mission.help(task))
+            .into()
+    }
+
+    /// Путевой журнал этой главы. `None` — идёт обычная игра.
+    pub fn logbook(&self) -> Option<Logbook> {
+        let mission = self.mission.as_ref()?;
+        let book = mission.chapter.book();
+        let (hint, tasks) = (self.story_hint(), self.tasks());
+        let words = |task: &Task| match task.need {
+            1 => task.text.into(),
+            need => format!("{}  {}/{need}", task.text, task.have),
+        };
+        let mut open = tasks.iter().filter(|task| !task.is_done()).map(words);
+        let now = open.next().map(|task| format!("Сейчас — {task}\n{hint}"));
+        let mut lines = Vec::new();
+        let stage = mission.stage.min(book.episodes.len() - 1);
+        let line = book.episodes[stage].line;
+        if !tasks.iter().any(Task::is_done) && line != hint {
+            lines.push(line.into());
+        }
+        let rest: Vec<String> = open.collect();
+        if !rest.is_empty() {
+            lines.push(format!("Ещё в этом этапе\n{}", rest.join("\n")));
+        }
+        lines.extend(mission.past());
+        Some(Logbook {
+            title: format!("Путевой журнал · {}", book.title),
+            now: now.unwrap_or_default(),
+            lines,
+        })
+    }
+
+    /// Подсказка по тому, что происходит в мире. Она важнее слов этапа.
+    fn special_hint(&self, mission: &Mission) -> Option<String> {
+        let words = match (mission.chapter, mission.stage) {
+            (Chapter::Cargo, 1) if mission.has(Timber) => {
+                "Балки у тебя. Иди за стрелкой к ямам и построй мост: нажми E."
+            }
+            (Chapter::Cargo, 1) if mission.has(Drain) => {
+                "Вода ушла. Иди за стрелкой к нижним воротам и нажми E."
+            }
+            (Chapter::Cargo, 1 | 2) if self.is_party_lost(mission) => {
+                if mission.braked {
+                    "Сани стоят на тормозе. Вернись к ним и нажми E."
+                } else {
+                    "Сани отстали. Вернись к ним — они поедут за тобой."
+                }
+            }
+            (Chapter::Snow, 2) if !mission.has(Home) && self.is_party_lost(mission) => {
+                "Котики отстали. Вернись к ним — они пойдут за тобой."
+            }
+            (Chapter::Launch, _) if mission.trial.is_some() => {
+                "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
+            }
+            (Chapter::Launch, 2) => return self.arc_hint(),
+            (Chapter::Radio, 1) => return self.mirror_hint(mission).map(Into::into),
+            _ => return None,
+        };
+        Some(words.into())
+    }
+
+    /// Рядом с двором, где пора крутить зеркала.
+    fn mirror_hint(&self, mission: &Mission) -> Option<&'static str> {
+        let is_near = |&station: &Station| {
+            let at = mission.place(station);
+            at.is_some_and(|at| self.hero.position.distance_to(at) < YARD)
+        };
+        if !mission.is_done(&[Eaves, Workshop]) {
+            return [Eaves, Workshop].iter().any(is_near).then_some(TURN);
+        }
+        let is_time = mission.has(Forge) && !mission.has(Receive);
+        let socket = mission
+            .cell_of(Receive)
+            .filter(|_| is_time && is_near(&Receive))?;
+        Some(if self.building_at(socket).is_some() {
+            TURN
+        } else {
+            "Возьми своё зеркало в лапу и поставь на пустое место у метки."
+        })
+    }
+
+    /// Какую дугу зажигать следующей и что для этого сделать с горелками.
+    fn arc_hint(&self) -> Option<String> {
+        let arc = self.rainbow.next_arc()?;
+        let (mut lit, mut asleep) = (0, 0);
+        for (i, building) in self.buildings.iter().enumerate() {
+            let Work::Burner(burner) = &building.work else {
+                continue;
+            };
+            if building.kind != Kind::Burner {
+                continue;
+            } else if self.burns(i) {
+                lit |= burner.color;
+            } else if burner.left > 0.0 && burner.color != 0 {
+                asleep |= burner.color;
+            } else {
+                asleep |= burner.fuel.first().map_or(0, |stack| flame(stack.item));
+            }
+        }
+        let mut steps = Vec::new();
+        let mut switches = false;
+        let wanted = |color: u8| ARCS[arc] & color != 0;
+        for (color, [on, fill, _]) in FLAMES {
+            if wanted(color) && lit & color == 0 {
+                let is_asleep = asleep & color != 0;
+                switches |= is_asleep;
+                steps.push(if is_asleep { on } else { fill });
+            }
+        }
+        for (color, [.., off]) in FLAMES {
+            if lit & color != 0 && !wanted(color) {
+                switches = true;
+                steps.push(off);
+            }
+        }
+        let name = ARC_NAMES[arc];
+        if steps.is_empty() {
+            return Some(format!("{name}: свет уже идёт к ядру!"));
+        }
+        let how = if switches {
+            " (E пустой лапой)"
+        } else {
+            ""
+        };
+        Some(format!("{name}: {}{how}.", steps.join(", ")))
+    }
+}

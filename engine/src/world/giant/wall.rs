@@ -174,8 +174,6 @@ impl GameWorld {
     /// Сломает ли Мур эту клетку. Постройки ему не помеха: он проходит мимо них.
     fn is_smashable(&self, Cell { x, y }: Cell) -> bool {
         let tile = Tile(self.cells.tile(x, y));
-        !self.land.is_protected(x, y)
-            && tile != Tile::TERMINAL
-            && self.catalog.tile(tile).hard < HARDEST
+        !self.is_protected(x, y) && tile != Tile::TERMINAL && self.catalog.tile(tile).hard < HARDEST
     }
 }

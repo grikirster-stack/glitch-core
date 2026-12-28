@@ -12,6 +12,12 @@ impl Scene {
         let clock = &self.world.clock;
         let hour = words::hour(clock);
         match clock.pace {
+            // В главе день один, и считать дни незачем.
+            Pace::Story => {
+                let chapter = self.world.mission.as_ref().map(|mission| mission.chapter);
+                let number = chapter.map_or(1, |chapter| chapter.number());
+                format!("Глава {number} - {hour}")
+            }
             Pace::Game if hour == "день" => format!("День {}", clock.day),
             Pace::Game => format!("День {} - {hour}", clock.day),
             Pace::Workshop => format!("Мастерская — {hour}"),

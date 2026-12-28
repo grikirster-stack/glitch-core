@@ -408,7 +408,7 @@ impl GameWorld {
                 let Some(cure) = CURES.iter().position(|&cure| cure == item) else {
                     continue;
                 };
-                if self.is_uncovered(Cell { x, y }) && !self.land.is_protected(x, y) {
+                if self.is_uncovered(Cell { x, y }) && !self.is_protected(x, y) {
                     found[cure] += 1;
                 }
             }

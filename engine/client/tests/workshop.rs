@@ -633,7 +633,7 @@ fn back_returns_to_the_menu_that_opened_the_workshop() {
     fs::create_dir_all(&dir).unwrap();
     let mut app = App::game(&dir).unwrap().at_menu();
     let menu = app.summary();
-    tap(&mut app, 476, 292);
+    tap(&mut app, 469, 332);
     assert_ne!(app.summary(), menu);
     press(&mut app, Action::Down);
     assert!(app.naming());
@@ -642,7 +642,7 @@ fn back_returns_to_the_menu_that_opened_the_workshop() {
     assert_ne!(app.summary(), menu);
     assert!(app.back());
     assert_eq!(app.summary(), menu);
-    tap(&mut app, 476, 292);
+    tap(&mut app, 469, 332);
     tap(&mut app, 495, 290);
     assert_eq!(app.summary(), menu);
     fs::remove_dir_all(dir).unwrap();

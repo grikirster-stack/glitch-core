@@ -53,6 +53,8 @@ pub enum Refusal {
     Hero,
     /// Фундамент Мурграда или чужое хозяйство.
     Guarded,
+    /// Во дворе соседа по ярмарке не строят.
+    Yard,
     /// Решётку ставят только на вентиляцию.
     NoVent,
     NotSnow,
@@ -132,6 +134,8 @@ pub struct Land<'a> {
     pub turns: &'a dyn Fn(i32, i32) -> bool,
     /// Нельзя ли здесь копать.
     pub guarded: &'a dyn Fn(i32, i32) -> bool,
+    /// Двор ли это соседа по ярмарке.
+    pub yard: &'a dyn Fn(i32, i32) -> bool,
     pub vent: &'a dyn Fn(i32, i32) -> bool,
     /// Ждёт ли здесь воды клякса.
     pub soiled: &'a dyn Fn(i32, i32) -> bool,
@@ -282,6 +286,12 @@ impl Paws {
             }
         } else if self.pause <= 0. && near {
             self.pause = PLACE_GAP;
+            if (land.yard)(cell.0, cell.1) {
+                if fresh {
+                    self.refuse(cell, Refusal::Yard);
+                }
+                return;
+            }
             if (land.turns)(cell.0, cell.1) {
                 // Одно нажатие — один поворот.
                 self.events.push(if fresh {

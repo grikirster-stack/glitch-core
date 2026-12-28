@@ -551,8 +551,13 @@ impl GameWorld {
                 }
             }
             Work::Sensor(wait) => {
+                // Первая проверка после постройки или смены режима — дело лап, а не автоматики.
+                let is_fresh = *wait == 0.;
                 if tick(wait, SENSOR_PERIOD) {
                     let is_on = self.is_triggered(i);
+                    if is_on != self.gate(i) && !is_fresh {
+                        self.note_sensor(i);
+                    }
                     self.open_gate(i, is_on);
                 }
             }
@@ -954,7 +959,8 @@ impl GameWorld {
         };
         let mut cats = self.cats();
         let stands = cats.any(|hero| !hero.is_dead() && hero.touches(corner(2), 12.0));
-        let villagers = self.villagers.iter().map(|villager| villager.body.at);
+        let villagers = self.villagers.iter().filter(|villager| !villager.is_gone);
+        let villagers = villagers.map(|villager| villager.body.at);
         let balls = self.balls.list.iter().map(|ball| ball.position);
         let mut others = villagers.chain(self.foes()).chain(balls);
         let consoles = || (0..self.buildings.len()).filter_map(|n| self.clockwork_cell(n));
@@ -980,6 +986,7 @@ impl GameWorld {
             }
             3 => beside.any(|n| self.is_full(n)),
             5 => beside.any(|n| self.is_low(n)),
+            6 => self.is_behind(self.buildings[i].builder),
             _ => false,
         }
     }

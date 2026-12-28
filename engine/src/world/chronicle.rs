@@ -350,9 +350,11 @@ impl GameWorld {
         self.note_thing([kind, who, ""], count);
     }
 
-    /// То же, когда надо назвать ещё и что: какое письмо сложили.
+    /// То же, когда надо назвать ещё и что: какое письмо сложили. Глава кампании хроники не ведёт.
     pub(super) fn note_thing(&mut self, event: [&str; 3], count: i64) {
-        self.chronicle.note(self.clock.day, event, count);
+        if !self.is_story() {
+            self.chronicle.note(self.clock.day, event, count);
+        }
     }
 
     /// Рисовали ли карту руками: по номеру такой мир не построить.

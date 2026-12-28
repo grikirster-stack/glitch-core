@@ -1,19 +1,21 @@
 //! Что котик делает по командам ленты: ходит, берёт и кладёт груз, красит, ставит и копает блоки, пинает
 //! мячик. Не вышло — отвечает почему.
 
-use super::{is_far, Console, Post};
+use super::{is_beyond, is_far, Console, Post};
 use crate::{
     body::center,
     canvas::Rect,
     catalog::{
-        balance::{CLOCKWORK_CARRY, CLOCKWORK_DROP, CLOCKWORK_PAINT},
-        Item, Place, Tile,
+        balance::{
+            CLOCKWORK_CARRY, CLOCKWORK_DROP, CLOCKWORK_LEASH, CLOCKWORK_PAINT, HEIST_TOY_LEASH,
+        },
+        Item, Machine as Kind, Place, Tile,
     },
     clockwork::{Cmd, Why},
     inventory::Stack,
     math::Vec2,
     paws::{breaks, floating_near},
-    world::{inside, work::takes_cargo, Building, GameWorld, Omen, Work},
+    world::{fair::Pick, inside, work::takes_cargo, Building, GameWorld, Omen, Work},
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -51,7 +53,7 @@ impl GameWorld {
                     ..post
                 });
             }
-            Cmd::Take => self.grab_cargo(i, console, post)?,
+            Cmd::Take => self.take_ahead(i, console, post)?,
             Cmd::Put => self.put_cargo(i, console, post)?,
             Cmd::Paint => paint(console, post),
             Cmd::Place => {
@@ -79,13 +81,19 @@ impl GameWorld {
         console.count(|run| run.moves += 1);
     }
 
-    /// Почему котику не встать в эту клетку (`step_block`).
+    /// Почему котику не встать в эту клетку. Во дворе соседа поводок длиннее (`step_block`).
     fn check_step(&self, i: usize, to: Post) -> Result<(), Why> {
+        let cell = self.cell_of_post(i, to);
+        let extra = self.yard_at(cell).map_or(0, |_| HEIST_TOY_LEASH);
+        let leash = CLOCKWORK_LEASH + extra;
         if !self.is_open_to_cat(i, to) {
             Err(Why::Wall)
         } else if !self.is_floor(i, to) {
             Err(Why::Cliff)
-        } else if is_far(to.at) {
+        } else if self.is_rival_bank(cell) {
+            // Перед копилкой соседа он встаёт сам: «пока — шаг» доводит до неё с любого места.
+            Err(Why::Wall)
+        } else if is_beyond(to.at, leash) {
             Err(Why::Leash)
         } else {
             Ok(())
@@ -170,6 +178,21 @@ impl GameWorld {
             && (console.kept || !self.is_neighbors(source))
     }
 
+    /// «Возьми» у копилки соседа ночью вражды снимает рыбку с её замка, а в остальных местах берёт груз.
+    fn take_ahead(&mut self, i: usize, console: &mut Console, post: Post) -> Result<(), Why> {
+        let bank = self.cell_of_post(i, post.ahead());
+        if !self.is_rival_bank(bank) {
+            return self.grab_cargo(i, console, post);
+        }
+        match self.pick_lock(bank) {
+            Pick::NotNow => return Err(Why::Shut),
+            Pick::Red => return Err(Why::Red),
+            Pick::Hooked => {}
+            Pick::Won => console.next = console.tape.len() - 1,
+        }
+        Ok(())
+    }
+
     /// «Возьми»: одинаковые вещи из сундука рядом, пока лапы не полны (`_take`).
     fn grab_cargo(&mut self, i: usize, console: &mut Console, post: Post) -> Result<(), Why> {
         let chest = self.beside_cat(i, post, |building| building.chest.is_some());
@@ -212,6 +235,11 @@ impl GameWorld {
         }
         let n = self.beside_cat(i, post, takes_cargo).ok_or(Why::Nowhere)?;
         let taken = self.receive_cargo(n, console.cargo);
+        // Пустил луч, и груз принят в дело, а не просто переложен в сундук.
+        let is_deed = !matches!(self.buildings[n].kind, Kind::Chest | Kind::RequestBox);
+        if taken > 0 && is_deed && console.run.is_some_and(|run| run.beam) {
+            self.note_automation(self.buildings[i].builder);
+        }
         if let (Some(source), true) = (console.source, taken > 0) {
             let day = self.clock.day;
             if let Work::Feeder(feeder) = &mut self.buildings[n].work {
@@ -303,7 +331,7 @@ impl GameWorld {
         } else if inside(x.into(), y.into()).is_none() || tile == Tile::AIR || tile.is_liquid() {
             return Err(Why::Nothing);
         }
-        let is_guarded = !self.is_workshop() && self.land.is_protected(x, y);
+        let is_guarded = !self.is_workshop() && self.is_protected(x, y);
         if is_guarded || !breaks(&self.space(), (x, y)) {
             return Err(Why::Hard);
         }
