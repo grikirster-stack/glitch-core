@@ -227,6 +227,7 @@ pub(crate) struct Scene {
     knows_rules: bool,
     interference: interference::Signals,
     statue_chest: Option<mur_glitch_core::dna::Patch>,
+    light_threads: u8,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -407,6 +408,7 @@ impl Scene {
             knows_rules: false,
             interference: interference::Signals::default(),
             statue_chest: None,
+            light_threads: 0,
             beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,
