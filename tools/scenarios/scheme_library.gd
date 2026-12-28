@@ -54,6 +54,9 @@ func _code_basics() -> void:
 	ok("код читается обратно: те же блоки, лучи, шаги и название", back["cells"] == s["cells"] and back["beams"] == s["beams"]
 			and back["steps"] == s["steps"] and back["title"] == s["title"] and back["line"] == s["line"])
 	ok("код находится и внутри сообщения", SchemeCode.decode("Смотри, что я собрал: %s\nкруто?" % code)["cells"] == s["cells"])
+	var glued: Array = ["A", "Ab", "xyz", "2026", "_-_-_-_"].filter(func(tail: String) -> bool:
+		return SchemeCode.decode(code + tail).get("cells") != s["cells"])
+	ok("буквы, которые прилипли к коду, не мешают и не вешают игру", glued.is_empty(), str(glued))
 	var junk: Dictionary = SchemeCode.decode("привет")
 	var why_junk: String = SchemeCode.last_error
 	var cut: Dictionary = SchemeCode.decode(code.left(code.length() / 2))
@@ -100,6 +103,15 @@ func _book() -> void:
 			String(book.current()["s"]["title"]))
 	ok("не код — тетрадь говорит почему и ничего не добавляет", not book.paste_code("просто слова")
 			and SchemeBook.pages().size() == pages0 + 2 and book.last_note.contains("не вставилась"), book.last_note)
+	# Имя в сорок букв: номеру тоже нужно место, иначе свободное имя искали бы вечно.
+	var long: String = "Дверь на код от нижнего амбара до мельницы".left(SchemeBook.NAME_MAX)
+	var names: Array = []
+	for n in 3:
+		var door: Dictionary = SchemeBook.clean(SchemeBook.PAGES[n]).duplicate(true)
+		door["title"] = long
+		book.paste_code(SchemeCode.encode(door))
+		names.append(String(book.current()["s"]["title"]))
+	ok("и с самым длинным названием — тоже", names == [long, long.left(-2) + " 2", long.left(-2) + " 3"], str(names))
 	book.close()
 	Profile.write_schemes(mine0)
 

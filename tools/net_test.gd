@@ -432,6 +432,8 @@ func _codec() -> bool:
 	var wb: PackedByteArray = NetCodec.encode_welcome(welcome)
 	ok("welcome с файлом мира туда-обратно (%d Б)" % wb.size(), pack_src.length() > 1000
 			and NetCodec.decode_welcome(wb) == welcome and wp.from_wire(wire) == pack_src, str(wb.size()))
+	var longer: PackedByteArray = Marshalls.base64_to_raw(wire) + PackedByteArray([0, 0, 0])
+	ok("байты после конца файла мира не вешают того, кто входит", wp.from_wire(Marshalls.raw_to_base64(longer)) == pack_src)
 
 	# Список игроков
 	var roster: Array = [{"slot": 0, "peer": 1, "uid": -1, "look": 0, "nick": "Хост", "chest": "", "light": 0, "shine": 0,
