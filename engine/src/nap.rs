@@ -117,7 +117,7 @@ pub fn draw_stitched(
     (doze, kit): (&Doze, &Kit),
     look: Look,
     (pose, mood, outfit): (&Pose, &Mood, &Outfit),
-    stitch: Option<cat::patch::Stitch<'_>>,
+    stitch: Option<cat::patch::Embroidery<'_>>,
     mut finish: impl FnMut(&Canvas, bool),
 ) {
     let ride = &kit.ride;

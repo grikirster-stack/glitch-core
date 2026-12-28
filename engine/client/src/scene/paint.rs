@@ -769,15 +769,12 @@ impl Scene {
         }
         // Пока участники не передают вышивку и согласие на её показ,
         // в общей игре у всех остаётся обычный окрас.
-        let stitch = self
-            .chest_patch
-            .as_ref()
-            .filter(|_| self.party.is_none())
-            .map(|cells| cat::patch::Stitch {
-                cells,
-                light: self.light_threads,
-                shine: self.shiny_threads,
-            });
+        let stitch = self.party.is_none().then_some(cat::patch::Embroidery {
+            chest: self.chest_patch.as_ref(),
+            hat: self.hat_patch.as_ref(),
+            light: self.light_threads,
+            shine: self.shiny_threads,
+        });
         self.draw_player(sketch, &own, stitch, done)
     }
 
@@ -785,7 +782,7 @@ impl Scene {
         &self,
         sketch: &mut canvas::Canvas,
         cat: &Shown,
-        stitch: Option<cat::patch::Stitch<'_>>,
+        stitch: Option<cat::patch::Embroidery<'_>>,
         mut done: impl FnMut(&canvas::Canvas, Material),
     ) -> Pose {
         let (world, space) = (&self.world, self.space());
