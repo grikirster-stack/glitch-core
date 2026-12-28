@@ -132,7 +132,7 @@ pub use lift::Lift;
 pub use mates::Guest;
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
-pub use now::{Calls, Card};
+pub use now::{Calls, Card, Desk};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;

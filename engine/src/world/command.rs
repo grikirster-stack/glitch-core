@@ -4,8 +4,7 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, FairAct, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot,
-    Unready,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Slot, Unready,
 };
 use crate::{
     catalog::Item,
@@ -70,8 +69,12 @@ pub enum Command {
     Greet(Cell),
     Learn(Skill),
     TakeGift(Perk),
-    /// Купить строку доски хозяйства.
+    /// Нажать строку-кнопку доски хозяйства.
     Trade(Deal),
+    /// Карточка «Сейчас» позвала на ярмарку, а с `read` приглашение открыли.
+    HearFair {
+        read: bool,
+    },
     /// Загадать желание на упавшую звезду.
     Wish,
     /// Позвать друзей на перекличку или отозваться на неё.
@@ -100,8 +103,6 @@ pub enum Command {
         cell: Cell,
         op: ConsoleOp,
     },
-    /// Дело на ярмарке соседей.
-    Fair(FairAct),
 }
 
 impl Command {
@@ -201,6 +202,10 @@ impl GameWorld {
             Command::Learn(skill) => Outcome::Learnt(self.learn(skill)),
             Command::TakeGift(perk) => Outcome::Gift(self.take_gift(perk)),
             Command::Trade(deal) => Outcome::Trade(self.make_deal(deal)),
+            Command::HearFair { read } => {
+                self.note_fair_call(read);
+                Outcome::Done
+            }
             Command::Wish => Outcome::Is(self.wish()),
             Command::RollCall => {
                 self.answer_roll_call();
@@ -217,10 +222,6 @@ impl GameWorld {
             }
             Command::Console { cell, op } => {
                 Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
-            }
-            Command::Fair(act) => {
-                let refused = self.attend_fair(act).err();
-                Outcome::Words(refused.unwrap_or_default().into())
             }
         }
     }

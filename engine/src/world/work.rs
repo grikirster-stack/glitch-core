@@ -27,7 +27,7 @@ pub mod words;
 
 pub use basket::Basket;
 pub use bench::Bench;
-pub use board::{Board, Deal, Entry, Mark, Row, Section, Stamp, Tone};
+pub use board::{Board, Deal, Entry, Mark, Rank, Row, Section, Stamp, Tone};
 pub(super) use cart::takes_cargo;
 pub use cart::Cart;
 pub use crew::Crew;

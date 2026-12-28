@@ -222,6 +222,20 @@ impl Fair {
         self.yards.iter().find(|yard| yard.id == id)
     }
 
+    /// Все дворы: Снежок, Ириска и игроки.
+    pub fn yards(&self) -> impl Iterator<Item = &Yard> {
+        self.yards.iter()
+    }
+
+    /// Менял ли он за эту смену пшеницу и звал ли уже кого на вражду.
+    pub fn has_traded(&self, uid: i64) -> bool {
+        self.traded.contains(&uid)
+    }
+
+    pub fn has_invited(&self, uid: i64) -> bool {
+        self.invited.contains(&uid)
+    }
+
     fn yard_mut(&mut self, id: Id) -> &mut Yard {
         let yard = self.yards.iter_mut().find(|yard| yard.id == id);
         yard.expect("двор на ярмарке")

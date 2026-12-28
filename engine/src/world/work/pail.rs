@@ -215,6 +215,11 @@ impl GameWorld {
         self.pails(owner).map(|(_, pail)| pail.fish).sum()
     }
 
+    /// Сколько рыбок влезет во все копилки хозяина.
+    pub(super) fn pail_room(&self, owner: Option<i64>) -> i32 {
+        self.pails(owner).map(|(_, pail)| pail.room()).sum()
+    }
+
     /// Втекает ли зона в эту клетку. Твёрдое её держит, а закрытая дверь — нет.
     pub fn lets_zone_in(&self, Cell { x, y }: Cell) -> bool {
         let tile = self.cells.tile(x, y);
