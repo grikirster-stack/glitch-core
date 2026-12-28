@@ -1,6 +1,7 @@
 //! Мастерские глазами игрока в атласе. Состояние мира проверяем по файлу между входами.
 use mur_episode::{Action, App, Button, Device, Gamepad, Screen, HEIGHT, WIDTH};
 use mur_glitch_core::{
+    editor::workshop_seed,
     terrain::Biome,
     world::{save::decode, GameWorld},
 };
@@ -14,6 +15,16 @@ fn press(app: &mut App, action: Action) {
 fn tap(app: &mut App, x: i32, y: i32) {
     app.pointer(0, x, y, true);
     app.pointer(0, x, y, false);
+}
+
+fn enter_seed(app: &mut App, text: &str) {
+    press(app, Action::Down);
+    assert!(app.naming());
+    for ch in text.chars() {
+        app.type_name(ch);
+    }
+    app.type_name('\r');
+    assert!(!app.naming());
 }
 
 fn frame(app: &App) -> Vec<u32> {
@@ -52,6 +63,17 @@ fn keyboard_creates_the_chosen_land_and_resumes_it_after_restart() {
 
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Right);
+    press(&mut app, Action::Down);
+    assert!(app.naming());
+    app.type_name('9');
+    assert!(app.back());
+    assert!(!app.naming());
+    app.key(Action::Save, true);
+    assert!(app.naming());
+    app.type_name('ы');
+    app.key(Action::Save, false);
+    app.type_name('\r');
+    assert!(!app.naming());
     press(&mut app, Action::Enter);
     assert!(app.summary().starts_with("world=4242 biome=1 "));
     // Слот уже занят, даже пока игрок ничего не построил.
@@ -77,6 +99,9 @@ fn keyboard_creates_the_chosen_land_and_resumes_it_after_restart() {
     press(&mut app, Action::Place);
     assert_eq!(app.summary(), "seed=31337 biome=0");
     press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Up);
+    press(&mut app, Action::Up);
+    enter_seed(&mut app, "Клубок");
     press(&mut app, Action::Use);
     tap(&mut app, 320, 166);
     assert!(app.summary().starts_with("world=4242 biome=1 "));
@@ -100,9 +125,15 @@ fn flat_canvas_survives_restart_and_a_different_choice_for_new_worlds() {
     .unwrap();
     let mut app = App::open(&dir).unwrap();
     press(&mut app, Action::Atlas);
-    press(&mut app, Action::Right);
     press(&mut app, Action::WorkshopClock);
     assert_eq!(app.logical(b'X'), Some(b'E'));
+    let meadow = frame(&app);
+    for _ in Biome::ALL {
+        press(&mut app, Action::Up);
+    }
+    assert!(frame(&app) == meadow);
+    press(&mut app, Action::Up);
+    enter_seed(&mut app, "123456789012");
     let ordinary = frame(&app);
     app.key(Action::Use, true);
     app.key(Action::Use, true);
@@ -114,6 +145,10 @@ fn flat_canvas_survives_restart_and_a_different_choice_for_new_worlds() {
     press(&mut app, Action::Enter);
     let file = worlds.join("s_Мастерская_1.mgw");
     let pack = world_pack(&file);
+    assert_eq!(
+        decode(&fs::read(&file).unwrap()).unwrap().summary().seed,
+        123_456_789_012
+    );
     assert_eq!(pack, GameWorld::flat_text(Biome::Snow));
     assert!(app.editing());
     press(&mut app, Action::WorkshopClock);
@@ -126,11 +161,27 @@ fn flat_canvas_survives_restart_and_a_different_choice_for_new_worlds() {
     press(&mut app, Action::Atlas);
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Enter);
-    assert!(app.summary().starts_with("world=31337 biome=1 "));
+    assert!(app.summary().starts_with("world=123456789012 biome=1 "));
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Atlas);
     check_clock(&file, 2, 0.42);
     assert_eq!(world_pack(&file), pack);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn another_number_is_short_even_after_a_long_one() {
+    let dir = std::env::temp_dir().join(format!("mur-workshop-roll-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    enter_seed(&mut app, "123456");
+    press(&mut app, Action::Bag);
+    press(&mut app, Action::Enter);
+    assert!(app.editing());
+    let file = dir.join("worlds/s_Мастерская_1.mgw");
+    let saved = decode(&fs::read(file).unwrap()).unwrap().summary();
+    assert!((1..=99_999).contains(&saved.seed));
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -143,6 +194,8 @@ fn play_uses_the_selected_workshop_and_the_first_available_map_name() {
     press(&mut app, Action::Right);
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Right);
+    let seed = workshop_seed("Клубок").unwrap();
+    enter_seed(&mut app, "Клубок");
     press(&mut app, Action::Use);
     press(&mut app, Action::Enter);
     assert!(app.editing());
@@ -163,10 +216,11 @@ fn play_uses_the_selected_workshop_and_the_first_available_map_name() {
     assert!(!third.exists());
     press(&mut app, Action::Right);
     press(&mut app, Action::Place);
-    assert!(app.summary().starts_with("world=31337 biome=1 "));
+    assert!(app.summary().starts_with(&format!("world={seed} biome=1 ")));
     assert!(!app.editing());
     let saved = decode(&fs::read(&third).unwrap()).unwrap();
     assert!(!saved.summary().creative);
+    assert_eq!(saved.summary().seed, seed);
     assert_eq!(saved.summary().title, "Моя карта 3");
     let game = saved.data.get("game").unwrap();
     assert!(game.flag("handmade", false));
@@ -210,6 +264,10 @@ fn full_card_hides_the_canvas_button() {
     let atlas = frame(&app);
     press(&mut app, Action::WorkshopClock);
     let full = frame(&app);
+    press(&mut app, Action::Up);
+    press(&mut app, Action::Down);
+    press(&mut app, Action::Bag);
+    assert!(!app.naming());
     assert!(full != atlas);
     press(&mut app, Action::Use);
     tap(&mut app, 410, 287);
@@ -242,17 +300,26 @@ fn gamepad_moves_between_slots_without_turning_atlas_pages() {
     push(&mut app, Button::LeftStick);
     push(&mut app, Button::Right);
     push(&mut app, Button::Left);
+    push(&mut app, Button::Up);
+    push(&mut app, Button::RightStick);
+    push(&mut app, Button::Down);
+    assert!(app.naming());
+    push(&mut app, Button::A); // Первая кнопка — цифра 1.
+    push(&mut app, Button::Right);
+    push(&mut app, Button::A);
+    push(&mut app, Button::Start);
+    assert!(!app.naming());
     push(&mut app, Button::X);
     push(&mut app, Button::A);
-    assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(app.summary().starts_with("world=12 biome=1 "));
     assert!(app.editing());
     let file = dir.join("worlds/s_Мастерская_1.mgw");
-    assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
+    assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Snow));
     press(&mut app, Action::Atlas);
     push(&mut app, Button::LeftStick);
     push(&mut app, Button::Y);
     assert!(!app.editing());
-    assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(app.summary().starts_with("world=12 biome=1 "));
     assert_eq!(
         world_pack(&dir.join("worlds/s_Моя_карта.mgw")),
         world_pack(&file)
@@ -293,14 +360,21 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     tap(&mut app, left + 140, 287);
     assert_eq!(app.summary(), page);
     tap(&mut app, left + 47, 40);
+    tap(&mut app, left + 140, 84);
+    tap(&mut app, left + 534, 84);
+    tap(&mut app, left + 336, 84);
+    assert!(app.naming());
+    tap(&mut app, left + 41, 114);
+    tap(&mut app, left + 555, 321);
+    assert!(!app.naming());
     app.pointer(0, left + 410, 287, true);
     app.pointer(0, left + 410, 287, true);
     app.pointer(0, left + 410, 287, false);
     tap(&mut app, left + 500, 166);
-    assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(app.summary().starts_with("world=1 biome=1 "));
     assert!(app.editing());
     let file = dir.join("worlds/s_Мастерская_3.mgw");
-    assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
+    assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Snow));
     press(&mut app, Action::Atlas);
     let page = app.summary();
     app.pointer(0, left + 47, 40, true);
@@ -308,7 +382,7 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     app.pointer(0, left + 500, 199, false);
     assert_eq!(app.summary(), page);
     tap(&mut app, left + 500, 199);
-    assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(app.summary().starts_with("world=1 biome=1 "));
     assert!(!app.editing());
     assert_eq!(
         world_pack(&dir.join("worlds/s_Моя_карта.mgw")),

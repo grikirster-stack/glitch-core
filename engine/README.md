@@ -141,6 +141,16 @@ python3 -B tools/engine_check.py
 тоннелями, жилами руд, залежами пород, водой, лавой и мхом. Позиции будущих деревьев
 хранятся отдельно. Номера клеток соответствуют `IDs.T`, индекс равен `y * 640 + x`.
 
+[`workshop_seed` и `next_workshop_biome`](src/editor.rs) повторяют выбор номера и края из
+[CreativeSlots](../scripts/core/creative_slots.gd). Пустое поле просит случайный номер у клиента.
+Для остальных строк важны регистр, внутренние пробелы и знак числа. Сверка проверяет 48 строк
+и полный круг из восьми краёв.
+
+```sh
+godot --headless --path . --script res://tools/workshop_seed_reference.gd
+cargo run --manifest-path engine/Cargo.toml --release --example verify_workshop_seed
+```
+
 [`Terrain::flat`](src/terrain.rs) воспроизводит встроенный холст мастерской
 «Ровная площадка» из [Creative.canvas_text](../scripts/core/creative.gd). Земля лежит
 на высоте 44, в Костяном краю уступы округляют её до 45. Пещер, тоннелей, озёр

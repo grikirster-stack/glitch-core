@@ -376,6 +376,10 @@ impl App {
             self.finish_sketch_name(false);
             return true;
         }
+        if self.workshop_typing() {
+            self.choose_workshop(Action::Close);
+            return true;
+        }
         if self.workshop.take().is_some() {
             return true;
         }
@@ -1372,12 +1376,14 @@ impl App {
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
         let workshop = self.workshop.is_some();
+        let typing = self.workshop_typing();
         let sketch = self.sketch_dialog();
         for button in pressed.into_iter().chain(leaned) {
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
             if self.marks.open() != marks
                 || self.workshop.is_some() != workshop
+                || self.workshop_typing() != typing
                 || self.sketch_dialog() != sketch
             {
                 break;
@@ -1431,8 +1437,13 @@ impl App {
         let Some(scene) = &mut self.scene else {
             let action = match button {
                 Button::X if self.naming() => Action::Take,
-                Button::Up if self.in_menu() => Action::Up,
-                Button::Down if self.in_menu() => Action::Down,
+                Button::Start if self.workshop_typing() => {
+                    self.workshop_char('\r');
+                    self.controller.mute(button);
+                    return;
+                }
+                Button::Up if self.in_menu() || self.workshop.is_some() => Action::Up,
+                Button::Down if self.in_menu() || self.workshop.is_some() => Action::Down,
                 Button::B | Button::Back if self.in_menu() => Action::Close,
                 Button::Start if self.in_menu() => Action::Enter,
                 Button::A if self.page.is_some() || self.in_menu() => Action::Enter,

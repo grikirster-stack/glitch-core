@@ -231,15 +231,20 @@ impl App {
         self.menu.is_some() && self.scene.is_none() && self.page.is_none()
     }
 
-    /// Набирают ли имя, код или адрес друга.
+    /// Набирают ли имя, номер мира, код или адрес друга.
     pub fn naming(&self) -> bool {
         let types = |menu: &Menu| {
             menu.editor.is_some() || menu.lobby.as_ref().is_some_and(Lobby::is_typing)
         };
-        self.sketch_dialog() || self.in_menu() && self.menu.as_ref().is_some_and(types)
+        self.workshop_typing()
+            || self.sketch_dialog()
+            || self.in_menu() && self.menu.as_ref().is_some_and(types)
     }
 
     pub fn type_name(&mut self, ch: char) {
+        if self.workshop_char(ch) {
+            return;
+        }
         if self.sketch_dialog() {
             return self.sketch_char(ch);
         }
@@ -471,6 +476,7 @@ impl App {
                 self.page = Some(Page::new(SEEDS[0], menu.biome));
                 self.change_screen();
                 self.choose_workshop(Action::WorkshopClock);
+                self.choose_workshop(Action::Bag);
             }
             Resume | Worlds => {
                 let biome = menu.biome;

@@ -286,6 +286,13 @@ pub(crate) fn open_checked(
     world.map_err(refusal)
 }
 
+/// Сведения под кнопкой слота без генерации карты и входа в мир.
+pub(crate) fn workshop_info(path: &Path) -> Option<(Biome, i64)> {
+    let save = read(path, &fs::read(path).ok()?).ok()?.summary();
+    let biome = Biome::ALL.into_iter().find(|b| b.id() == save.biome)?;
+    save.creative.then_some((biome, save.seed))
+}
+
 /// Разобрать файл мира, этой версии или из игры на Godot.
 fn read(path: &Path, file: &[u8]) -> Result<LegacySave, Error> {
     if is_own(path) {

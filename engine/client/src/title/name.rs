@@ -1,4 +1,4 @@
-//! Имя котика. Раскладка общая для пальца, мыши и рамки геймпада.
+//! Имя котика и номер мастерской. Раскладка общая для пальца, мыши и рамки геймпада.
 use super::{centered, Rect, BORDER, GOLD, INK, MINT, TEXT};
 use crate::{render::Canvas, text, Action};
 use mur_glitch_core::chat;
@@ -12,14 +12,15 @@ pub(crate) const ROWS: [[&str; 4]; 2] = [
 const FOOT: [(i32, i32); 5] = [(23, 106), (135, 90), (231, 140), (377, 118), (501, 116)];
 const LAST: usize = 4;
 
-pub(super) enum Result {
+pub(crate) enum Result {
     Stay,
     Cancel,
     Save(String),
 }
 
-pub(super) struct Editor {
+pub(crate) struct Editor {
     name: String,
+    seed: bool,
     replace: bool,
     latin: bool,
     row: usize,
@@ -31,11 +32,31 @@ impl Editor {
     pub(super) fn new(current: &str) -> Self {
         Self {
             name: current.trim().chars().take(LIMIT).collect(),
+            seed: false,
             replace: true,
             latin: false,
             row: 2,
             col: 3, // А
             hint: None,
+        }
+    }
+
+    pub(crate) fn workshop(text: &str) -> Self {
+        Self {
+            // В атласе бывает длинный номер из готового сохранения.
+            name: text.to_owned(),
+            seed: true,
+            row: 0,
+            col: 0,
+            ..Self::new("")
+        }
+    }
+
+    fn limit(&self) -> usize {
+        if self.seed {
+            12
+        } else {
+            LIMIT
         }
     }
 
@@ -83,7 +104,7 @@ impl Editor {
         centered(c, x + w / 2, top, size, label, if on { BACK } else { TEXT });
     }
 
-    pub(super) fn draw(
+    pub(crate) fn draw(
         &self,
         c: &mut Canvas<'_>,
         steered: bool,
@@ -97,7 +118,11 @@ impl Editor {
         };
         let state = |row, col| (focus == Some((row, col)), held);
         c.rect(0, 0, 640, 360, BACK);
-        let title = self.hint.unwrap_or("Как зовут котика?");
+        let title = self.hint.unwrap_or(if self.seed {
+            "Номер или слово. Пусто — случайный мир"
+        } else {
+            "Как зовут котика?"
+        });
         let color = if self.hint.is_some() { GOLD } else { TEXT };
         centered(c, 320, 13, 2, title, color);
         c.rect(23, 38, 594, 44, INK);
@@ -105,13 +130,18 @@ impl Editor {
         // Ушастая мордочка у имени.
         c.symbol(40, 46, 4, &[65, 99, 127, 93, 127, 119, 62], 7, MINT);
         let len = self.name.chars().count();
-        let count = format!("{len}/{LIMIT}");
+        let limit = self.limit();
+        let count = if self.seed && len > limit {
+            String::new()
+        } else {
+            format!("{len}/{limit}")
+        };
         c.label(600 - text::width(&count, 2), 53, 2, &count, TEXT);
         let width = text::width(&self.name, 3);
         let left = 320 - width / 2;
         if self.replace && len != 0 {
             c.rect(left - 5, 45, width + 8, 29, 0x31516a);
-        } else if len < LIMIT {
+        } else if len < limit {
             c.rect(left + width + 1, 48, 3, 23, MINT);
         }
         c.label(left, 49, 3, &self.name, TEXT);
@@ -135,7 +165,7 @@ impl Editor {
         }
     }
 
-    pub(super) fn hit(&self, x: i32, y: i32) -> Option<(usize, usize)> {
+    pub(crate) fn hit(&self, x: i32, y: i32) -> Option<(usize, usize)> {
         for row in 0..=LAST {
             for col in 0..self.count(row) {
                 let (u, v, w, h) = self.area(row, col);
@@ -147,13 +177,13 @@ impl Editor {
         None
     }
 
-    pub(super) fn tap(&mut self, row: usize, col: usize) -> Result {
+    pub(crate) fn tap(&mut self, row: usize, col: usize) -> Result {
         self.row = row;
         self.col = col;
         self.press()
     }
 
-    pub(super) fn key(&mut self, a: Action) -> Result {
+    pub(crate) fn key(&mut self, a: Action) -> Result {
         let n = self.count(self.row);
         match a {
             Action::Close | Action::Atlas => return Result::Cancel,
@@ -186,7 +216,7 @@ impl Editor {
         self.col = self.col.min(self.count(self.row) - 1);
     }
 
-    pub(super) fn type_char(&mut self, ch: char) -> Result {
+    pub(crate) fn type_char(&mut self, ch: char) -> Result {
         match ch {
             '\r' => {
                 self.row = LAST;
@@ -194,6 +224,7 @@ impl Editor {
                 return self.press();
             }
             '\u{8}' => self.erase(),
+            _ if self.seed && !ch.is_control() => self.add(ch),
             _ if ch == ' '
                 || ROWS
                     .iter()
@@ -210,8 +241,12 @@ impl Editor {
 
     fn erase(&mut self) {
         self.hint = None;
+        if self.seed && self.replace {
+            self.name.clear();
+        } else {
+            self.name.pop();
+        }
         self.replace = false;
-        self.name.pop();
     }
 
     fn press(&mut self) -> Result {
@@ -225,6 +260,13 @@ impl Editor {
                 2 => self.add(' '),
                 3 => self.erase(),
                 _ => {
+                    if self.seed {
+                        return if self.replace {
+                            Result::Cancel
+                        } else {
+                            Result::Save(self.name.clone())
+                        };
+                    }
                     let name = self.name.trim();
                     if name.chars().count() < 2 {
                         self.hint = Some("Нужно хотя бы два знака");
@@ -244,7 +286,7 @@ impl Editor {
     }
 
     fn add(&mut self, letter: char) {
-        if (self.replace || self.name.is_empty()) && !letter.is_alphanumeric() {
+        if !self.seed && (self.replace || self.name.is_empty()) && !letter.is_alphanumeric() {
             self.hint = Some("Начни с буквы или цифры");
             return;
         }
@@ -252,8 +294,14 @@ impl Editor {
             self.name.clear();
             self.replace = false;
         }
-        if self.name.chars().count() == LIMIT {
-            self.hint = Some("В имени до 16 знаков");
+        if self.name.chars().count() >= self.limit() {
+            self.hint = Some(if self.seed {
+                "В номере до 12 знаков"
+            } else {
+                "В имени до 16 знаков"
+            });
+        } else if self.seed {
+            self.name.push(letter);
         } else if letter != ' ' || !self.name.ends_with(' ') {
             if self.name.ends_with(char::is_alphabetic) {
                 self.name.extend(letter.to_lowercase());
@@ -261,5 +309,23 @@ impl Editor {
                 self.name.push(letter);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_atlas_may_have_a_longer_number_than_a_new_entry() {
+        let old = i64::MAX.to_string();
+        let mut field = Editor::workshop(&old);
+        assert_eq!(field.name, old);
+        assert!(matches!(field.type_char('\r'), Result::Cancel));
+        field.type_char('\u{8}');
+        assert!(field.name.is_empty());
+        for ch in "0123456789012".chars() {
+            field.type_char(ch);
+        }
+        assert_eq!(field.name, "012345678901");
     }
 }
