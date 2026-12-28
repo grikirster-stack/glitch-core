@@ -215,16 +215,14 @@ impl GameWorld {
 
     fn check_site(&self, kind: Kind, at: Cell) -> Result<(), Denial> {
         let tile = |down| Tile(self.cells.tile(at.x, at.y + down));
-        let tall = |height| (0..height).all(|up| self.is_free(at, (0, -up)));
         let rooted = matches!(tile(1), Tile::GRASS | Tile::DIRT | Tile::MOSS);
-        let fits = match kind {
-            Kind::Goal | Kind::Pylon | Kind::SkiRental => tall(3),
-            Kind::Scoreboard | Kind::Statue => tall(4),
-            Kind::Hoop => tall(4) && self.ring_fits(at, 1),
+        let fits = match (kind, kind.height()) {
             // Цветок вырастет выше клетки.
-            Kind::LightBud => at.y == 0 || self.is_free(at, (0, -1)),
-            _ => true,
+            (Kind::LightBud, _) => at.y == 0 || self.is_free(at, (0, -1)),
+            (_, 1) => true,
+            (_, tall) => (0..tall).all(|up| self.is_free(at, (0, -up))),
         };
+        let fits = fits && (kind != Kind::Hoop || self.ring_fits(at, 1));
         let wet = tile(0).is_liquid();
         if is_waiting(kind) {
             Err(Denial::Unready)

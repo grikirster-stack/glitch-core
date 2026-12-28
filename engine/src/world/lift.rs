@@ -271,15 +271,22 @@ impl GameWorld {
         }
     }
 
+    /// Дотянется ли котик с гондолой до опоры у этой клетки и есть ли на ней канат.
+    pub(super) fn can_hang(&self, aim: Cell) -> bool {
+        let pylon = self.pylon_at_mast(aim);
+        pylon.is_some_and(|pylon| self.reaches_pylon(pylon) && !self.cable.tied(pylon).is_empty())
+    }
+
+    fn reaches_pylon(&self, Cell { x, y }: Cell) -> bool {
+        center((x, y)).distance_to(self.hero.position) <= REACH + TILE
+    }
+
     /// Повесить гондолу из лапы на канат у опоры под курсором.
     pub(super) fn hang_held(&mut self, aim: Cell) {
-        let middle = |Cell { x, y }: Cell| center((x, y));
         let pylon = self.pylon_at_mast(aim);
         self.lift = Some(match pylon {
             None => Lift::NoPylon,
-            Some(pylon) if middle(pylon).distance_to(self.hero.position) > REACH + TILE => {
-                Lift::Far
-            }
+            Some(pylon) if !self.reaches_pylon(pylon) => Lift::Far,
             Some(pylon) => {
                 let hung = self.hang_gondola(pylon);
                 if matches!(hung, Lift::Hung(_)) {

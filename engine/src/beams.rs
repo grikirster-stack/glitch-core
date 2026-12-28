@@ -223,6 +223,11 @@ impl Beams {
         self.placed.iter_mut().find(|placed| placed.cell == cell)
     }
 
+    /// Своего луча у постройки сейчас нет.
+    pub(crate) fn is_dark(&self, number: usize) -> bool {
+        self.placed[number].shine().is_none()
+    }
+
     /// Поправить постройку по номеру. Лучи перестроятся, если `change` ответит `true`.
     pub(crate) fn tune(&mut self, number: usize, change: impl FnOnce(&mut Device) -> bool) {
         self.dirty |= change(&mut self.placed[number].device);
