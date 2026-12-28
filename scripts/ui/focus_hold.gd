@@ -92,11 +92,19 @@ func can_hold() -> bool:
 	return not OS.has_feature("mobile") and not GamePad.connected() and _can_stop()
 
 
+## Перед окном никто не сидит: прогон с флагами (TestEnv: автотест, сценарий) или инструмент под
+## --script — харнесс съёмки и замеров tools/llm_play.gd. Его окно нарочно без фокуса, а с --real-files
+## он для TestEnv не прогон (сохранения под обычными именами), но игрока у него всё равно нет: мир,
+## вставший до первых команд харнесса, записывался в ролик паузой со строкой «Мир ждёт тебя».
+static func unattended() -> bool:
+	return TestEnv.active() or TestEnv.tool_loop(Engine.get_main_loop())
+
+
 ## Одиночная игра из меню идёт, и её можно поставить на паузу.
 func _can_stop() -> bool:
 	if Net.is_online():
 		return false
-	if not in_tests and (Game.scenario_mode or String(Net.session.get("mode", "")) != "single"):
+	if not in_tests and (unattended() or Game.scenario_mode or String(Net.session.get("mode", "")) != "single"):
 		return false
 	return Game.state == Game.State.PLAYING and not get_tree().paused and UI.pause.can_pause()
 
@@ -106,7 +114,7 @@ func _can_stop() -> bool:
 func can_rest() -> bool:
 	if OS.has_feature("mobile") or Net.is_online() or GamePad.connected():
 		return false
-	if not in_tests and TestEnv.active():
+	if not in_tests and unattended():
 		return false
 	return get_tree().paused or get_tree().current_scene is MainMenu
 
