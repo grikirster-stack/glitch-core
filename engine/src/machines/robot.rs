@@ -46,7 +46,7 @@ impl Eyes {
         match console.phase {
             Phase::Stuck(_) => Self::Tight,
             Phase::Done if console.stood() < GLAD => Self::Glad,
-            _ if console.tape.len() == 0 => Self::Shut,
+            _ if console.tape.is_empty() => Self::Shut,
             Phase::Runs if now == Some(&Cmd::Wait) => {
                 if time % (GLANCE * 2.) < GLANCE {
                     Self::Left
@@ -101,7 +101,7 @@ impl Pen<'_> {
             let share = console.stood() / STAR_TIME;
             let at = Vec2::new(x, low - 5. - 4. * share);
             draw_sign(self.canvas, &STAR, at, GOLD, (1. - share) * 4.);
-        } else if console.phase == Phase::Idle && console.tape.len() == 0 {
+        } else if console.phase == Phase::Idle && console.tape.is_empty() {
             let share = self.time * 0.4 % 1.;
             let aside = f64::from(facing) * (4. + 3. * share);
             let at = Vec2::new(x + aside, low - 2. - 8. * share);
