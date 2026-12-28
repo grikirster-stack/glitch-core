@@ -11,7 +11,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         work::{Duty, Job, Trade, Why},
-        Denial, GameWorld, Input, KnockStage, Mood, Player, Purse, Reply, Work, STEP,
+        Denial, GameWorld, Input, Mood, Player, Purse, Reply, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -32,8 +32,7 @@ fn at(right: i32) -> Cell {
     }
 }
 
-/// Двор, на котором ничего нет. Утро второго дня, в кошельке три рыбки, а на стук уже ответили:
-/// колокольчик никого не зовёт.
+/// Двор, на котором ничего нет. Утро второго дня, в кошельке три рыбки.
 fn yard() -> GameWorld {
     let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
     for x in HOME - 40..=HOME + 40 {
@@ -44,7 +43,6 @@ fn yard() -> GameWorld {
     }
     world.hero.position = center((HOME, FLOOR - 1)).offset(0., -3.);
     (world.clock.day, world.clock.time) = (2, 0.2);
-    world.knock.stage = KnockStage::Done;
     world.take_purse(purse(3), 7);
     world.step();
     world
