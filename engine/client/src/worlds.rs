@@ -238,10 +238,15 @@ pub(crate) fn name(path: &Path) -> String {
     slot.strip_prefix("s_").unwrap_or(slot).replace('_', " ")
 }
 
+/// Знаки, которые остаются в имени файла (`SaveFiles._file_name`).
+pub(crate) fn title_letter(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, 'А'..='я' | 'ё' | 'Ё')
+}
+
 /// Слот мира с таким названием (`Save.title_slot`).
 fn title_slot(title: &str) -> String {
     let letters = title.chars();
-    let letters = letters.map(|c| if c.is_alphanumeric() { c } else { '_' });
+    let letters = letters.map(|c| if title_letter(c) { c } else { '_' });
     format!("s_{}", letters.collect::<String>())
 }
 
@@ -456,7 +461,7 @@ pub(crate) fn target(own: &Path, from: Option<&Path>, world: &GameWorld) -> Path
 fn free(own: &Path, name: &str) -> PathBuf {
     let mut path = own.join(format!("{name}.{OWN}"));
     let mut number = 1;
-    while path.exists() {
+    while path.exists() || slot(&path).is_some_and(workshop::reserved) {
         number += 1;
         path = own.join(format!("{name}_{number}.{OWN}"));
     }
@@ -472,7 +477,13 @@ pub(crate) fn create_copy(path: &Path, bytes: Vec<u8>) -> io::Result<MapFile> {
     let mut next = path.to_owned();
     let mut number = 1;
     loop {
-        match create_slot(&next, &bytes) {
+        let reserved = slot(&next).is_some_and(workshop::reserved);
+        let write = if reserved {
+            Err(io::ErrorKind::AlreadyExists.into())
+        } else {
+            create_slot(&next, &bytes)
+        };
+        match write {
             Ok(()) => return Ok(MapFile::new(&next, bytes)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 number += 1;

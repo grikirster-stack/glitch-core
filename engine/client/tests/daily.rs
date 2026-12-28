@@ -68,7 +68,7 @@ fn enter(app: &mut App) -> String {
 fn leave(app: &mut App) {
     app.quick_save();
     assert!(app.back());
-    tap(app, 476, 292);
+    tap(app, 476, 310);
     assert!(app.summary().starts_with("menu=1"), "{}", app.summary());
 }
 

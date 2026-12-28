@@ -155,6 +155,18 @@ impl Seat {
         }
     }
 
+    /// Мир на сервере: хозяина в нём нет.
+    fn server(wire: Box<dyn Wire>, room: usize) -> Self {
+        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        world.open_to_guests(Mode::Text);
+        let mut host = Host::serve(wire, "Мурград", room);
+        host.describe(&world);
+        Self {
+            world: Some(world),
+            ..Self::new(Link::Host(host), 1)
+        }
+    }
+
     fn guest(wire: Box<dyn Wire>, uid: i64, nick: &str) -> Self {
         let visit = Visit::new(wire, Ether::address(1), guest(uid, nick));
         Self::new(Link::Visit(visit), uid as u32)
@@ -178,6 +190,13 @@ impl Seat {
         match &self.link {
             Link::Visit(visit) => visit,
             Link::Host(_) => panic!("это хозяин"),
+        }
+    }
+
+    fn hosting(&mut self) -> &mut Host {
+        match &mut self.link {
+            Link::Host(host) => host,
+            Link::Visit(_) => panic!("это гость"),
         }
     }
 
@@ -439,6 +458,116 @@ fn only_friends_with_the_same_game_and_a_free_seat_get_in() {
     assert_eq!(lonely.status(), Status::Knocking);
     idle(&ether, &mut [&mut lonely], 2);
     assert_eq!(lonely.status(), Status::Over(End::Silent));
+}
+
+#[test]
+fn a_server_lives_while_someone_plays_and_everyone_is_a_guest() {
+    let ether = Ether::new(AWFUL);
+    let mut server = Seat::server(ether.wire(1), 8);
+    idle(&ether, &mut [&mut server], 100);
+    assert!(server.turns == 0 && server.hosting().is_asleep());
+
+    let mut first = Seat::guest(ether.wire(2), 77, "Пушок");
+    let mut second = Seat::guest(ether.wire(3), 78, "Клёпа");
+    for tick in 0..1500 {
+        server.step(Input::default(), Vec::new());
+        first.play();
+        if tick >= 300 {
+            second.play();
+        }
+        ether.tick();
+    }
+    assert!(first.turns > 1300 && second.turns > 900);
+    assert!(agree(&server, &first) >= 13 && agree(&server, &second) >= 8);
+    let uids = |seat: &mut Seat| [0, 1].map(|who| seat.world().uid_of(who));
+    for seat in [&mut server, &mut first, &mut second] {
+        assert_eq!(seat.world().players(), 2);
+        assert_eq!(uids(seat), [77, 78]);
+    }
+    let names: Vec<_> = server.hosting().guests().collect();
+    assert_eq!(names, ["Пушок", "Клёпа"]);
+
+    // Первый вышел, и его место занял второй. У него всё по-прежнему.
+    first.link.leave();
+    second.digests.clear();
+    for _ in 0..500 {
+        server.step(Input::default(), Vec::new());
+        second.play();
+        ether.tick();
+    }
+    assert_eq!(
+        (second.world().players(), second.world().uid_of(0)),
+        (1, 78)
+    );
+    assert!(agree(&server, &second) >= 3);
+    assert_eq!(server.hosting().repairs(), 0);
+
+    // Вышел и он — мир встал, а сервер ждёт.
+    second.link.leave();
+    idle(&ether, &mut [&mut server], 60);
+    assert!(server.hosting().is_asleep());
+    let turns = server.turns;
+    let time = server.world().clock.time;
+    idle(&ether, &mut [&mut server], 300);
+    assert_eq!((server.turns, server.world().clock.time), (turns, time));
+
+    let mut again = Seat::guest(ether.wire(4), 77, "Пушок");
+    idle(&ether, &mut [&mut server, &mut again], 400);
+    assert_eq!(again.status(), Status::Playing);
+    assert!(server.turns > turns && agree(&server, &again) >= 2);
+}
+
+#[test]
+fn a_lan_server_lets_local_guests_in_while_it_has_room() {
+    let ether = Ether::new(Air::default());
+    let at = SocketAddr::from(([192, 168, 4, 1], PORT));
+    let mut server = Seat::server(ether.wire_at(at), 2);
+    let local = |last: u8| SocketAddr::from(([192, 168, 4, last], PORT));
+    let mut friends = [7, 8, 9].map(|last| {
+        let visit = Visit::new(ether.wire_at(local(last)), at, guest(last.into(), "Котик"));
+        Seat::new(Link::Visit(visit), last.into())
+    });
+    for _ in 0..200 {
+        server.step(Input::default(), Vec::new());
+        for friend in &mut friends {
+            friend.step(Input::default(), Vec::new());
+        }
+        ether.tick();
+    }
+    let status = friends.each_ref().map(Seat::status);
+    let full = Status::Over(End::Refused(Refusal::Full));
+    assert_eq!(status, [Status::Playing, Status::Playing, full]);
+
+    // На своей сети видно название мира и свободные места.
+    let mut stranger = ether.wire_at(local(20));
+    let mut ask = |server: &mut Seat, packet: &[u8]| {
+        stranger.send(at, packet);
+        idle(&ether, &mut [server], 1);
+        stranger.receive().map(|(_, answer)| answer)
+    };
+    let answer = ask(&mut server, b"MG\0").unwrap();
+    assert_eq!(answer[2], 1);
+    assert!(String::from_utf8_lossy(&answer).contains("Мурград"));
+
+    // Постучался и пропал: в ответ один пакет на каждый его, и мест он не занимает.
+    friends[0].link.leave();
+    idle(&ether, &mut [&mut server], 5);
+    assert_eq!(ask(&mut server, &knock(5, 0)).unwrap()[2], 4);
+    idle(&ether, &mut [&mut server], 100);
+    assert!(ask(&mut server, b"-").is_none());
+    let visit = Visit::new(ether.wire_at(local(30)), at, guest(30, "Мура"));
+    let mut late = Seat::new(Link::Visit(visit), 30);
+    idle(&ether, &mut [&mut server, &mut late], 100);
+    assert_eq!(late.status(), Status::Playing);
+
+    // Сервер сейчас выключат: новых не пускает, а кто играет, доигрывает.
+    late.link.leave();
+    server.hosting().lock();
+    let visit = Visit::new(ether.wire_at(local(31)), at, guest(31, "Мура"));
+    let mut last = Seat::new(Link::Visit(visit), 31);
+    idle(&ether, &mut [&mut server, &mut last], 100);
+    assert_eq!(last.status(), full);
+    assert_eq!(server.world().players(), 1);
 }
 
 /// Мир, который из интернета видно по адресу `at`, и приглашение в него.

@@ -533,6 +533,11 @@ impl App {
     /// просыпается сразу: в игре такой мир не записался бы вовсе.
     /// При старте пробы запоминаем записанную версию мастерской.
     fn store(&mut self) -> io::Result<()> {
+        self.write_world(None)
+    }
+
+    /// Обычная и именованная запись проходят одни и те же проверки кошелька.
+    fn write_world(&mut self, named: Option<&worlds::history::Named>) -> io::Result<()> {
         if self.pending_pass {
             self.pass_chapter()?;
         }
@@ -549,7 +554,8 @@ impl App {
                 result
             }
             Some(scene)
-                if scene.touched
+                if named.is_some()
+                    || scene.touched
                     || scene.map_start.is_some()
                     || self.purse_ahead
                     || !self.first_write && self.file.exists() =>
@@ -561,7 +567,10 @@ impl App {
                     scene.store_view();
                 }
                 let conflict = || io::Error::other("Мир изменился в другом окне");
-                let update = if self.first_write {
+                let target = named
+                    .map(|name| name.prepare(&self.worlds, self.version.as_ref()))
+                    .transpose()?;
+                let update = if target.is_some() || self.first_write {
                     None
                 } else if let Some(previous) = &self.version {
                     previous.update(&self.worlds, &self.file)?
@@ -571,6 +580,7 @@ impl App {
                     return Err(conflict());
                 };
                 if !self.first_write
+                    && target.is_none()
                     && update.is_none()
                     && scene.map_start.is_none()
                     && (!self.purse_ahead
@@ -585,7 +595,8 @@ impl App {
                 let balance = (purse.fish, purse.skill_fish());
                 // Снятый памятник и расписку о возврате нельзя сохранять,
                 // пока кошелёк на диске не получил рыбки. Для отливки — так же.
-                if self.purse_pending || self.fish != balance {
+                if named.is_some() && wallet.is_err() || self.purse_pending || self.fish != balance
+                {
                     if let Err(error) = wallet {
                         self.purse_pending = true;
                         return Err(error);
@@ -595,8 +606,19 @@ impl App {
                     self.fish = balance;
                 }
                 let world = shared.as_ref().unwrap_or(scene.world());
-                let bytes = save::encode(&world.save());
-                let file = if let Some(update) = update {
+                let mut data = world.save();
+                if let Some(name) = named {
+                    data.set("title", name.title());
+                }
+                let bytes = save::encode(&data);
+                let file = if let Some((name, target)) = named.zip(target) {
+                    let file = target.replace(bytes)?;
+                    scene.map_to_save().title = name.title().to_owned();
+                    if file.path() != self.file {
+                        scene.map_start = None;
+                    }
+                    file
+                } else if let Some(update) = update {
                     update.replace(bytes)?
                 } else if self.first_write {
                     worlds::create_copy(&self.file, bytes)?
@@ -1628,6 +1650,12 @@ impl App {
             }
             if history
                 && matches!(button, Button::Y | Button::A)
+                && (now.buttons != button.bit() || leaned.is_some())
+            {
+                continue;
+            }
+            if naming
+                && matches!(button, Button::Start | Button::A)
                 && (now.buttons != button.bit() || leaned.is_some())
             {
                 continue;

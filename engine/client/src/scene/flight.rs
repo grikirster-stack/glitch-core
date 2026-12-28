@@ -54,7 +54,7 @@ impl Scene {
         let voyage = &self.world.voyage;
         let (wide, tall) = canvas.size;
         let base = tall * 28 / 100;
-        if let Some(time) = voyage.flight {
+        if let Some(time) = voyage.flight.filter(|_| self.world.is_in_flight()) {
             let mut sketch = canvas::Canvas::default();
             let size = Vec2::new(wide.into(), tall.into());
             self.space.draw(&mut sketch, size, time);

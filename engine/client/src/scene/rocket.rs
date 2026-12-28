@@ -8,7 +8,7 @@ use mur_glitch_core::{
     canvas,
     math::Vec2,
     rocket::{self, Look, Steam},
-    world::VoyageEvent,
+    world::{VoyageEvent, FLIGHT},
     worldgen::Cell,
 };
 
@@ -20,6 +20,10 @@ impl Scene {
             self.touched = true;
             if event == VoyageEvent::Landed {
                 self.steam.land();
+                // Облёт: о посадке говорят только тем, кто летал.
+                if self.world.laps() && !self.world.is_aboard(self.world.seated()) {
+                    continue;
+                }
             }
             self.announce(event.words(&self.world).replace("[E]", "E"));
         }
@@ -31,7 +35,11 @@ impl Scene {
         Some(Look {
             build: voyage.rocket.as_ref()?.build,
             countdown: voyage.countdown,
-            flight: voyage.flight,
+            // С облёта котолёт возвращается на ту же площадку: с земли видно и взлёт, и посадку.
+            flight: voyage.flight.map(|time| match self.world.laps() {
+                true => time.min(FLIGHT - time),
+                false => time,
+            }),
             time: self.world.clock.seconds,
         })
     }

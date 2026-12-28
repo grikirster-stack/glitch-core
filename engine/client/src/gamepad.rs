@@ -131,6 +131,10 @@ impl Controller {
         self.runs = false;
     }
 
+    pub(crate) fn confirming(&self) -> bool {
+        self.now.buttons & (Button::Start.bit() | Button::A.bit()) != 0
+    }
+
     pub(crate) fn holds(&self, button: Button) -> bool {
         self.now.buttons & !self.muted & button.bit() != 0
     }

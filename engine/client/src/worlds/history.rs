@@ -183,7 +183,9 @@ pub(crate) fn dawn(own: &Path, path: &Path, day: i64, bytes: &[u8]) -> io::Resul
     Ok(())
 }
 
+mod named;
 mod restore;
+pub(crate) use named::Named;
 pub(crate) use restore::{CopyInfo, History};
 
 /// В атласе достаточно сосчитать имена. Файлы читаем при открытии списка.
