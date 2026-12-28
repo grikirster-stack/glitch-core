@@ -32,11 +32,12 @@ const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod", "Guar
 const FEED: Array[int] = [IDs.I.APPLE, IDs.I.CHERRY, IDs.I.COCONUT, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE, IDs.I.PIE]
 const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.WORKBENCH, IDs.I.WORK_LUMBER, IDs.I.ORDER_BOX,
 	IDs.I.GLASS, IDs.I.COAL, IDs.I.CHERRY, IDs.I.NONE]
-## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
-## по вызовам: эти файлы, эти функции котика и итог смены на рассвете.
+## О работниках, копилках и котёнке на крыше ядро говорит само, остальные слова за него подбирает клиент. Кто
+## сказал, видно по вызовам: эти файлы, эти функции и итог смены на рассвете.
 const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "work_rod.gd", "workers.gd",
 	"fish_pail.gd", "stall.gd", "mail_pad.gd", "worm_burrow.gd", "worm_feeder.gd"]
-const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input"]
+const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input", "kitten_heard", "kitten_picked",
+	"kitten_saved"]
 
 var _workers: GDScript
 var _farm_book: GDScript
