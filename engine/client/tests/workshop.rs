@@ -135,7 +135,70 @@ fn flat_canvas_survives_restart_and_a_different_choice_for_new_worlds() {
 }
 
 #[test]
-fn full_card_has_only_the_back_button_below_the_slots() {
+fn play_uses_the_selected_workshop_and_the_first_available_map_name() {
+    let dir = std::env::temp_dir().join(format!("mur-workshop-play-{}", std::process::id()));
+    let worlds = dir.join("worlds");
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::Right);
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Right);
+    press(&mut app, Action::Use);
+    press(&mut app, Action::Enter);
+    assert!(app.editing());
+    press(&mut app, Action::WorkshopClock); // В мастерской оставим ночь.
+    press(&mut app, Action::Atlas);
+
+    let original = worlds.join("s_Мастерская_2.mgw");
+    let first = worlds.join("s_Моя_карта.mgw");
+    let second = worlds.join("save_s_Моя_карта_2.sav");
+    let third = worlds.join("s_Моя_карта_3.mgw");
+    fs::write(&first, b"other").unwrap();
+    fs::write(&second, b"old").unwrap();
+    let page = app.summary();
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Place); // В первом слоте играть пока не на чем.
+    assert_eq!(app.summary(), page);
+    assert!(!worlds.join("s_Мастерская_1.mgw").exists());
+    assert!(!third.exists());
+    press(&mut app, Action::Right);
+    press(&mut app, Action::Place);
+    assert!(app.summary().starts_with("world=31337 biome=1 "));
+    assert!(!app.editing());
+    let saved = decode(&fs::read(&third).unwrap()).unwrap();
+    assert!(!saved.summary().creative);
+    assert_eq!(saved.summary().title, "Моя карта 3");
+    let game = saved.data.get("game").unwrap();
+    assert!(game.flag("handmade", false));
+    assert_eq!(game.int("day_number", 0), 1);
+    assert_eq!(game.int("clock_mode", -1), 0);
+    assert_eq!(world_pack(&third), GameWorld::flat_text(Biome::Snow));
+
+    let before = fs::read(&original).unwrap();
+    app.quick_save();
+    assert!(fs::read(&original).unwrap() == before);
+    assert!(decode(&before).unwrap().summary().creative);
+    check_clock(&original, 3, 0.85);
+    assert_eq!(world_pack(&original), world_pack(&third));
+
+    // Пока выбирали слот, кончились имена для проб. Godot оставляет открытым редактор.
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Right);
+    let copy = fs::read(&third).unwrap();
+    for n in 4..=99 {
+        fs::write(worlds.join(format!("s_Моя_карта_{n}.mgw")), b"other").unwrap();
+    }
+    press(&mut app, Action::Place);
+    assert!(app.editing());
+    assert!(fs::read(&third).unwrap() == copy);
+    assert_eq!(fs::read(first).unwrap(), b"other");
+    assert_eq!(fs::read(second).unwrap(), b"old");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn full_card_hides_the_canvas_button() {
     let dir = std::env::temp_dir().join(format!("mur-flat-full-{}", std::process::id()));
     let worlds = dir.join("worlds");
     fs::create_dir_all(&worlds).unwrap();
@@ -185,6 +248,16 @@ fn gamepad_moves_between_slots_without_turning_atlas_pages() {
     assert!(app.editing());
     let file = dir.join("worlds/s_Мастерская_1.mgw");
     assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
+    press(&mut app, Action::Atlas);
+    push(&mut app, Button::LeftStick);
+    push(&mut app, Button::Y);
+    assert!(!app.editing());
+    assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert_eq!(
+        world_pack(&dir.join("worlds/s_Моя_карта.mgw")),
+        world_pack(&file)
+    );
+    assert!(!dir.join("worlds/s_Моя_карта_2.mgw").exists());
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -225,8 +298,22 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     app.pointer(0, left + 410, 287, false);
     tap(&mut app, left + 500, 166);
     assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(app.editing());
     let file = dir.join("worlds/s_Мастерская_3.mgw");
     assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
+    press(&mut app, Action::Atlas);
+    let page = app.summary();
+    app.pointer(0, left + 47, 40, true);
+    app.pointer(0, left + 500, 199, true);
+    app.pointer(0, left + 500, 199, false);
+    assert_eq!(app.summary(), page);
+    tap(&mut app, left + 500, 199);
+    assert!(app.summary().starts_with("world=31337 biome=0 "));
+    assert!(!app.editing());
+    assert_eq!(
+        world_pack(&dir.join("worlds/s_Моя_карта.mgw")),
+        world_pack(&file)
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -249,12 +336,15 @@ fn damaged_ordinary_and_newly_occupied_slots_are_left_alone() {
     press(&mut app, Action::Place);
     let page = app.summary();
     press(&mut app, Action::WorkshopClock);
-    for x in [140, 320] {
-        let before = frame(&app);
-        tap(&mut app, x, 166);
-        assert_eq!(app.summary(), page);
-        assert!(frame(&app) != before, "игрок видит причину отказа");
+    for y in [166, 199] {
+        for x in [140, 320] {
+            let before = frame(&app);
+            tap(&mut app, x, y);
+            assert_eq!(app.summary(), page);
+            assert!(frame(&app) != before, "игрок видит причину отказа");
+        }
     }
+    assert!(!worlds.join("s_Моя_карта.mgw").exists());
     assert!(fs::read(&old).unwrap() == ordinary);
     assert!(!worlds.join("s_Мастерская_1.mgw").exists());
     assert_eq!(fs::read(&damaged).unwrap(), b"MGRW");

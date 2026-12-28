@@ -889,6 +889,41 @@ fn returning_from_an_unsaved_trial_restores_the_original_even_after_changes() {
     }
 }
 
+#[test]
+fn trial_started_at_the_slot_returns_to_the_editor_and_only_keeps_saved_copies() {
+    let mut p = Player::start("slot-play", Device::Keys);
+    p.app.scene = None;
+    for action in [
+        Action::Atlas,
+        Action::WorkshopClock,
+        Action::Enter,
+        Action::WorkshopClock,
+    ] {
+        p.press(action);
+    }
+    let source = p.app.file.clone();
+    for save in [false, true] {
+        p.press(Action::Atlas);
+        p.press(Action::WorkshopClock);
+        p.press(Action::Place);
+        assert!(p.scene().map_start.as_ref().unwrap().trial);
+        let copy = p.app.file.clone();
+        let original = std::fs::read(&source).unwrap();
+        assert_ne!(copy, source);
+        assert!(copy.exists());
+        if save {
+            p.app.quick_save();
+        }
+        p.press(Action::Close);
+        p.click("В мастерскую");
+        assert_eq!(p.app.file, source);
+        assert!(p.app.editing());
+        assert_eq!(p.scene().world.clock.time, 0.85);
+        assert_eq!(std::fs::read(&source).unwrap(), original);
+        assert_eq!(copy.exists(), save);
+    }
+}
+
 fn playing_map(name: &str, home: Device) -> Player {
     let mut p = Player::start(name, home);
     p.app.scene = None;

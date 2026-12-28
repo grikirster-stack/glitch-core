@@ -12,6 +12,11 @@ pub(super) const OPEN: [i32; 4] = [6, 3, 82, 81];
 const CANVAS: [i32; 4] = [236, 262, 348, 50];
 const SLOTS: [[i32; 4]; 3] = [[56, 117, 168, 98], [236, 117, 168, 98], [416, 117, 168, 98]];
 
+fn play_area(index: usize) -> [i32; 4] {
+    let [x, y, w, _] = SLOTS[index];
+    [x, y + 60, w, 44]
+}
+
 pub(crate) struct Card {
     slots: [Option<PathBuf>; 3],
     selected: usize,
@@ -24,6 +29,14 @@ pub(crate) struct Card {
 impl Card {
     fn can_create(&self) -> bool {
         self.slots.iter().any(Option::is_none)
+    }
+
+    fn slot_area(&self, index: usize) -> [i32; 4] {
+        let mut area = SLOTS[index];
+        if self.slots[index].is_some() {
+            area[3] = 56;
+        }
+        area
     }
 
     fn back(&self) -> [i32; 4] {
@@ -69,8 +82,13 @@ impl App {
                 card.flat = !card.flat;
                 card.error = None;
             }
-            Action::Enter => {
+            Action::Enter | Action::Place => {
                 let index = card.selected;
+                let play = action == Action::Place;
+                // «Играть» не создаёт новую мастерскую вместо пустой.
+                if play && card.slots[index].is_none() {
+                    return;
+                }
                 let player = worlds::player(&self.profile, self.home);
                 let godot = self.saves.as_deref();
                 let opened = match &card.slots[index] {
@@ -96,7 +114,18 @@ impl App {
                         self.file = path;
                         self.first_write = false;
                         self.start_world(world, None);
-                        self.welcome_to_workshop();
+                        if play {
+                            if let Err(why) = self.play_map() {
+                                if let Some(scene) = &mut self.scene {
+                                    scene.say_with_ink(
+                                        &format!("Играть не вышло: {why}. Открыт редактор."),
+                                        Some(0xff9966),
+                                    );
+                                }
+                            }
+                        } else {
+                            self.welcome_to_workshop();
+                        }
                     }
                     Err(why) => {
                         card.slots = worlds::workshop_slots(&self.worlds, godot);
@@ -143,7 +172,12 @@ impl App {
                     self.choose_workshop(Action::Close);
                 } else if card.can_create() && hit(CANVAS) {
                     self.choose_workshop(Action::Use);
-                } else if let Some(i) = SLOTS.iter().copied().position(hit) {
+                } else if let Some(i) =
+                    (0..SLOTS.len()).find(|&i| card.slots[i].is_some() && hit(play_area(i)))
+                {
+                    card.selected = i;
+                    self.choose_workshop(Action::Place);
+                } else if let Some(i) = (0..SLOTS.len()).find(|&i| hit(card.slot_area(i))) {
                     card.selected = i;
                     self.choose_workshop(Action::Enter);
                 }
@@ -206,7 +240,8 @@ impl App {
         } else {
             centered(c, 320, 84, 2, "Все три места заняты", GOLD);
         }
-        for (i, area) in SLOTS.into_iter().enumerate() {
+        for i in 0..SLOTS.len() {
+            let area = card.slot_area(i);
             let x = area[0] + area[2] / 2;
             let (rim, fill) = if card.selected == i {
                 (MINT, 0x22525b)
@@ -214,13 +249,33 @@ impl App {
                 (0x92799e, 0x352843)
             };
             panel(c, area, rim, fill);
-            centered(c, x, 132, 4, &(i + 1).to_string(), GOLD);
-            let word = if card.slots[i].is_some() {
-                "Продолжить"
+            if card.slots[i].is_some() {
+                centered(c, x, 128, 2, &format!("Место {}", i + 1), GOLD);
+                centered(c, x, 151, 2, "Редактор", IVORY);
+                let play = play_area(i);
+                panel(c, play, rim, 0x18424b);
+                let label = match self.device {
+                    Device::Keys if card.selected == i => format!("{}  Играть", labels.key("Q")),
+                    Device::Gamepad if card.selected == i => "Y  Играть".to_owned(),
+                    _ => "Играть".to_owned(),
+                };
+                let scale = if super::text::width(&label, 2) <= play[2] - 8 {
+                    2
+                } else {
+                    1
+                };
+                centered(
+                    c,
+                    x,
+                    play[1] + (play[3] - 7 * scale) / 2,
+                    scale,
+                    &label,
+                    MINT,
+                );
             } else {
-                "Создать"
-            };
-            centered(c, x, 181, 2, word, IVORY);
+                centered(c, x, 132, 4, &(i + 1).to_string(), GOLD);
+                centered(c, x, 181, 2, "Создать", IVORY);
+            }
         }
         let (line, color) = card.error.map_or((hint.as_str(), IVORY), |why| (why, GOLD));
         let scale = if super::text::width(line, 2) <= 540 {
