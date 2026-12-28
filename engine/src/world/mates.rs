@@ -98,6 +98,8 @@ macro_rules! own {
             favors: _,
             lock_quest: _,
             cheered: _,
+            knock: _,
+            is_idle: _,
             citizens: _,
             beams: _,
             doors: _,

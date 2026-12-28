@@ -378,6 +378,12 @@ pub fn smooth(from: f32, to: f32, value: f32) -> f32 {
     share * share * (3. - 2. * share)
 }
 
+/// Быстро вначале, плавно в конце (`Motion.ease_out`).
+pub fn ease_out(share: f64) -> f64 {
+    let left = 1. - share.clamp(0., 1.);
+    1. - left * left * left
+}
+
 /// Угол от нуля до полного круга (`fposmod(angle, TAU)`).
 pub fn turn(angle: f64) -> f64 {
     let rest = angle % TAU;

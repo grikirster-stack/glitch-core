@@ -4,7 +4,8 @@ use super::{bars, c, OUT, POST, POST_LIGHT};
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    math::{sin, Vec2},
+    machines::{LEAF, PALE, STEM, STEM_D},
+    math::{round, sin, Vec2},
 };
 
 const SWING_TIME: f64 = 1.4;
@@ -78,6 +79,37 @@ impl Swing {
 /// Неподвижный колокольчик для рисунков улицы без сцены.
 pub fn bell(canvas: &mut Canvas) {
     Swing::default().draw(canvas);
+}
+
+/// Подарок снизу под колокольчиком — росток света (`YardBell._draw_gift`): ореол дышит, почка чуть парит,
+/// вверх летят искорки.
+pub fn gift(canvas: &mut Canvas, time: f64) {
+    let breath = 0.5 + 0.5 * sin(time * 2.2);
+    canvas.aside(Vec2 { x: 6., y: 0. }, |canvas| {
+        for radius in [26. + 3. * breath, 12.] {
+            let r = radius as f32;
+            let halo = Rect::new(-r, -7. - r, r * 2., r * 2.);
+            canvas.glow(halo, PALE.alpha(0.7 + 0.2 * breath));
+        }
+        let top = (-7 - round(breath)) as f32;
+        let sprout = [
+            (-1., -5., 2., 5., STEM),
+            (0., -5., 1., 5., STEM_D),
+            (-4., -3., 3., 2., LEAF),
+            (1., -3., 3., 2., LEAF.darkened(0.12)),
+            (-2., top, 4., 3., PALE),
+            (-1., top - 1., 2., 1., PALE),
+            (-1., top, 1., 1., Rgba::WHITE),
+        ];
+        bars(canvas, &sprout);
+        for spark in (0..4).map(f64::from) {
+            let age = (time * 0.4 + spark * 0.25) % 1.;
+            let drift = round(sin(time * 1.1 + spark * 2.4) * 5.);
+            let rise = -9 - round(age * 20.);
+            let ink = Rgba::rgb(1., 0.95, 0.75).alpha(1. - age);
+            canvas.rect(Rect::new(drift as f32, rise as f32, 1., 1.), ink);
+        }
+    });
 }
 
 /// Всё, что висит на перекладине, относительно точки подвеса.

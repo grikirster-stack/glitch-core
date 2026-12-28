@@ -237,6 +237,7 @@ fn a_bird_has_wings_instead_of_paws() {
     let all = Input {
         take: true,
         touch: true,
+        points: false,
         pulse: true,
         rocket: true,
         ..hands(below, false)

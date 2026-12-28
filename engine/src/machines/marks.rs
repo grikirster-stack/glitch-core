@@ -82,7 +82,7 @@ pub fn machine(canvas: &mut Canvas, cell: Cell, device: &Device, work: &Work) {
     let (mask, lit, top) = match (device, work) {
         (Device::Glass { filter, passed }, _) => (*filter, passed.last != 0, 0.),
         (Device::Latch { on: true, out, .. }, _) => (out.color & WHITE, true, 0.),
-        (_, Work::Lamp(color, _)) => (color & WHITE, true, 2.),
+        (_, Work::Lamp(color, ..)) => (color & WHITE, true, 2.),
         _ => return,
     };
     if !(1..=WHITE).contains(&mask) {
@@ -127,10 +127,11 @@ mod tests {
             input: Default::default(),
         };
         let wall = Device::Wall { lit: 0 };
-        machine(&mut canvas, [0, 0], &wall, &Work::Lamp(0, None));
+        let lamp = |color| Work::Lamp(color, None, Default::default());
+        machine(&mut canvas, [0, 0], &wall, &lamp(0));
         machine(&mut canvas, [0, 0], &latch(false), &Work::Idle);
         assert!(canvas.list.is_empty());
-        machine(&mut canvas, [0, 0], &wall, &Work::Lamp(BLUE, None));
+        machine(&mut canvas, [0, 0], &wall, &lamp(BLUE));
         assert_eq!(
             canvas.list[1],
             Draw::Rect(Rect::new(5., 3., 2., 2.), BEAM[4].lightened(0.2))

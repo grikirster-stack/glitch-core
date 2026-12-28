@@ -81,6 +81,21 @@ impl Fuel {
     }
 }
 
+/// Почему луч горелки идёт мимо цели.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Miss {
+    /// Она не в ряд с ней.
+    Row,
+    /// Смотрит в другую сторону.
+    Turn,
+    /// На пути другая постройка.
+    Building,
+    /// На пути блоки, или до цели луч не достаёт.
+    Blocks,
+}
+
+pub(super) const BEHIND: &str = "На пути луча другая постройка: поставь горелку с другой стороны";
+
 /// «Зелёная дуга: …»
 fn how(arc: usize, words: &str) -> String {
     let [name, ..] = NAMES[arc];
@@ -94,7 +109,7 @@ pub(super) fn arc_words(arc: usize) -> [&'static str; 2] {
 }
 
 impl GameWorld {
-    fn burner(&self, i: usize) -> Option<&Burner> {
+    pub(super) fn burner(&self, i: usize) -> Option<&Burner> {
         match &self.buildings[i].work {
             Work::Burner(burner) => Some(burner),
             _ => None,
@@ -102,7 +117,7 @@ impl GameWorld {
     }
 
     /// Чем горелка горит, а погасшая — чем заряжена.
-    fn color_in(&self, i: usize) -> u8 {
+    pub(super) fn color_in(&self, i: usize) -> u8 {
         let Some(burner) = self.burner(i) else {
             return 0;
         };
@@ -139,15 +154,27 @@ impl GameWorld {
         None
     }
 
-    /// Служит ли горелка ростку света: на него смотрит носик или луч пришёл через зеркала
-    /// (scripts/machines/light_bud.gd).
-    fn feeds_bud(&self, i: usize) -> bool {
-        let is_bud = |i: usize| self.buildings[i].kind == Kind::LightBud;
-        let mut walls = self.beams.sources();
-        self.aimed_at(i).is_some_and(is_bud)
-            || walls.any(|(cell, sources)| {
-                sources.contains(&i) && self.building_at(place(cell)).is_some_and(is_bud)
-            })
+    /// Росток света, которому служит горелка: на него смотрит носик или луч пришёл через зеркала
+    /// (`LightBud.of`).
+    pub(super) fn bud_of(&self, i: usize) -> Option<usize> {
+        let is_bud = |&i: &usize| self.buildings[i].kind == Kind::LightBud;
+        let ahead = self.aimed_at(i).filter(is_bud);
+        ahead.or_else(|| {
+            let hit = self.beams.sources();
+            let hit = hit.filter(|(_, sources)| sources.contains(&i));
+            hit.filter_map(|(cell, _)| self.building_at(place(cell)))
+                .find(is_bud)
+        })
+    }
+
+    /// Занята ли горелка дугами: они ещё нужны, а она светит в ядро или смотрит на него.
+    pub(super) fn serves_core(&self, i: usize) -> bool {
+        let core = self.rainbow.cell;
+        let core = core.filter(|_| self.rainbow.next_arc().is_some());
+        core.is_some_and(|core| {
+            let ahead = self.aimed_at(i);
+            self.hits_core(core, i) || ahead.is_some_and(|i| self.buildings[i].cell == core)
+        })
     }
 
     /// Горелка стоит у ядра, и её можно переставить.
@@ -162,7 +189,7 @@ impl GameWorld {
         let far = |i: usize| apart(self.buildings[i].cell, core);
         let serves = |&i: &usize| {
             self.burner(i).is_some() && self.hits_core(core, i)
-                || self.is_by_core(core, i) && !self.feeds_bud(i)
+                || self.is_by_core(core, i) && self.bud_of(i).is_none()
         };
         let mut burners: Vec<usize> = (0..self.buildings.len()).filter(serves).collect();
         sort::sort_custom(&mut burners, |&a, &b| far(a) < far(b));
@@ -251,7 +278,10 @@ impl GameWorld {
         if let Some(card) = found.or_else(|| self.arc_chest(core, arc, item)) {
             return self.count_arcs(card);
         }
-        let grows = |i| self.is_by_core(core, i) && !self.hits_core(core, i) && self.feeds_bud(i);
+        let grows = |i| {
+            let is_free = self.is_by_core(core, i) && !self.hits_core(core, i);
+            is_free && self.bud_of(i).is_some()
+        };
         let why = if second || arc >= MIXED {
             "нужны две горелки — ядро смешает их лучи"
         } else if (0..self.buildings.len()).any(grows) {
@@ -292,35 +322,40 @@ impl GameWorld {
         (apart(cell, core) <= CHEST).then(|| card.told(how(arc, NAMES[arc][2])))
     }
 
-    /// Луч мимо ядра. Горелка не в ряд с ним — переставить, смотрит в сторону — повернуть,
-    /// смотрит, а не достаёт — на пути другая постройка или блоки. `None` — путь чист: лучи
-    /// вот-вот пересчитают.
+    /// Луч мимо ядра: что сделать с горелкой. `None` — путь чист, лучи вот-вот пересчитают.
     fn aim_words(&self, core: Cell, i: usize) -> Option<[&'static str; 2]> {
-        let cell = self.buildings[i].cell;
-        let (x, y) = (core.x - cell.x, core.y - cell.y);
-        let dir = usize::from(self.beams.placed()[i].dir & 7);
-        if x != 0 && y != 0 && x.abs() != y.abs() {
-            return Some([
+        Some(match self.miss(core, i)? {
+            Miss::Row => [
                 "Переставь горелку",
                 "Луч идёт прямо или наискосок — поставь её в один ряд с ядром",
-            ]);
-        }
-        if STEPS[dir] != (x.signum(), y.signum()) {
-            return Some([
+            ],
+            Miss::Turn => [
                 "Поверни горелку к ядру",
                 "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро",
-            ]);
-        }
-        match self.aimed_at(i) {
-            Some(ahead) if self.buildings[ahead].cell == core => None,
-            Some(_) => Some([
-                "Переставь горелку",
-                "На пути луча другая постройка: поставь горелку с другой стороны",
-            ]),
-            None => Some([
+            ],
+            Miss::Building => ["Переставь горелку", BEHIND],
+            Miss::Blocks => [
                 "Убери блоки перед лучом",
                 "Между горелкой и ядром должно быть пусто",
-            ]),
+            ],
+        })
+    }
+
+    /// Почему луч горелки не попадает в клетку. `None` — путь чист.
+    pub(super) fn miss(&self, goal: Cell, i: usize) -> Option<Miss> {
+        let cell = self.buildings[i].cell;
+        let (x, y) = (goal.x - cell.x, goal.y - cell.y);
+        let dir = usize::from(self.beams.placed()[i].dir & 7);
+        if x != 0 && y != 0 && x.abs() != y.abs() {
+            return Some(Miss::Row);
+        }
+        if STEPS[dir] != (x.signum(), y.signum()) {
+            return Some(Miss::Turn);
+        }
+        match self.aimed_at(i) {
+            Some(ahead) if self.buildings[ahead].cell == goal => None,
+            Some(_) => Some(Miss::Building),
+            None => Some(Miss::Blocks),
         }
     }
 
