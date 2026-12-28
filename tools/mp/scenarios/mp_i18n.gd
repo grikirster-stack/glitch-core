@@ -19,7 +19,7 @@ const NICK: String = "Íñigo"
 const FAR: Vector2i = Vector2i(3, 3)
 ## По чему у клиента узнать строки, которые хост сложил из кусочков (_tell_pieces).
 const PIECES: Array[String] = ["Prism — ", "Terminal “", "Gift: ", "A new flower in the light herbarium: red.",
-		"Planted! The sprout took your DNA — ", "Chopped: ", "red light thread", "Lives left: 8 of 9"]
+		"The sprout took your DNA — ", "Chopped: ", "red light thread", "Lives left: 8 of 9"]
 
 ## Что лента показала клиенту за весь сценарий: сами строки гаснут через несколько секунд.
 var _heard: PackedStringArray = PackedStringArray()
@@ -88,11 +88,13 @@ func _tell_pieces(hero: Player) -> void:
 	hero.tell(Game.chop_plant(hero, tree))
 
 
-## Взрослое дерево, которое можно срубить: номер в World.plants (−1 — нет).
+## Взрослое дерево, которое можно срубить: номер в World.plants (−1 — нет). Какое — решает край: в
+## «Космосклоне» это ёлка.
 func _tree() -> int:
 	for i in World.plants.size():
 		var plant: Plant = World.plants[i] as Plant
-		if is_instance_valid(plant) and plant.alive and plant.kind == "apple" and plant.grown() and not plant.no_chop:
+		if is_instance_valid(plant) and plant.alive and plant.grown() and not plant.no_chop \
+				and int(Game._plant_info(i).get("logs", 0)) > 0:
 			return i
 	return -1
 
