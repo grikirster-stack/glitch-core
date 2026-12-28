@@ -121,8 +121,8 @@ pub struct Street {
     pub volcano_sign: Option<usize>,
     pub boards: Vec<Board>,
     pub swing: Swing,
+    pub fountain: Fountain,
     facades: Vec<Facade>,
-    fountain: Fountain,
     skeleton: Skeleton,
 }
 
@@ -139,8 +139,8 @@ impl Street {
             signs,
             boards: boards(land),
             swing: Swing::default(),
-            facades: land.houses.iter().map(|lot| facade(&lot.house)).collect(),
             fountain: Fountain::new(),
+            facades: land.houses.iter().map(|lot| facade(&lot.house)).collect(),
             skeleton: Skeleton::new(),
         }
     }
@@ -159,7 +159,7 @@ impl Street {
             Thing::Lid => Rect::new(-1., -1., 34., 6.),
             Thing::Mast(height) | Thing::Lift(height) => tower(13., height),
             Thing::Sign(_) => Rect::new(-7., -9., 14., 17.),
-            Thing::Fountain => tower(24., 50.),
+            Thing::Fountain => self.fountain.bounds(),
             Thing::Signpost => tower(15., 23.),
             Thing::Bell => tower(14., 18.),
         }
@@ -205,8 +205,7 @@ impl Street {
                 Thing::Mast(height) => mast(canvas, height),
                 Thing::Lift(height) => lift(canvas, height),
                 Thing::Sign(_) => sign(canvas),
-                // Цветы загаданных желаний придут вместе с желаниями.
-                Thing::Fountain => self.fountain.draw(canvas, moment.time, 0),
+                Thing::Fountain => self.fountain.draw(canvas, moment.time),
                 Thing::Signpost => signpost(canvas, &self.boards),
                 Thing::Bell => self.swing.draw(canvas),
             }
@@ -225,6 +224,18 @@ impl Street {
             if let Thing::House(number) = thing {
                 canvas.move_to(at);
                 self.facades[number].draw_lit(canvas, moment);
+            }
+        }
+        canvas.move_to(Vec2::default());
+    }
+
+    /// Радуга над фонтаном и ночные огоньки цветов в чаше. Рисуют их поверх самого фонтана.
+    pub fn draw_wishes(&self, canvas: &mut Canvas, frame: Rect, time: f64, is_night: bool) {
+        let layer = Thing::Fountain.layer();
+        for (thing, at) in self.seen(layer, frame, true) {
+            if thing == Thing::Fountain {
+                canvas.move_to(at);
+                self.fountain.draw_lit(canvas, time, is_night);
             }
         }
         canvas.move_to(Vec2::default());

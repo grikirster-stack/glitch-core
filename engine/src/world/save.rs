@@ -5,7 +5,8 @@
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
 use super::{
-    potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot, CITY_LAYOUT,
+    fountain::Days, potion, refit, rental::Rentals, work::Household, GameWorld, Gifts, Grave, Loot,
+    CITY_LAYOUT,
 };
 use crate::{
     clockwork::cards::Card,
@@ -81,6 +82,7 @@ macro_rules! packed {
             gifts: &$cat.gifts,
             rentals: &$cat.rentals,
             life_day: $cat.doze.life_day,
+            fountain_days: $cat.fountain_days,
             chopped: $cat.chopped,
         }
     };
@@ -195,6 +197,7 @@ impl GameWorld {
             Variant::Dictionary(Dictionary(grates.collect())),
         );
         file.set("graves", list(self.graves.iter().map(Grave::save)));
+        file.set("fountain_flowers", i64::from(self.fountain_flowers));
         self.ores.save(&mut file);
         file
     }
@@ -277,6 +280,7 @@ struct Packed<'a> {
     gifts: &'a Gifts,
     rentals: &'a Rentals,
     life_day: i64,
+    fountain_days: Days,
     chopped: i64,
 }
 
@@ -289,6 +293,7 @@ impl Packed<'_> {
             gifts,
             rentals,
             life_day,
+            fountain_days,
             chopped,
         } = *self;
         file.set("pos", at);
@@ -306,6 +311,7 @@ impl Packed<'_> {
         file.set("feather_fall", hero.floats);
         potion::save(&hero.shape, &mut file);
         file.set("life_day", life_day);
+        fountain_days.save(&mut file);
         gifts.save(&mut file);
         file.set("rent", rentals.save());
         file.set("inv", list(bag.slots.iter().map(save_stack)));
