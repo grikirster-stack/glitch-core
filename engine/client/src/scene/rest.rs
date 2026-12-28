@@ -93,11 +93,11 @@ impl Scene {
             [r, g, b, 191],
             (0, 0),
         );
-        let label = if hero.nap.is_some() {
+        let label = self.lang.text(if hero.nap.is_some() {
             "Сон Zz"
         } else {
             "Усталость"
-        };
+        });
         let left = x + (wide - text::width(label, 1)) / 2;
         canvas.outlined(left, y + 1, label, super::hud::LINE);
     }
@@ -117,16 +117,32 @@ impl Scene {
                     _ => self.labels().key("пробел"),
                 };
                 let rest = (rest / FATIGUE_MAX * 100.) as i32;
-                format!("Отдых {rest} %, {how} — проснуться")
+                // В словаре строки из Godot: «Отдых %d %% · %s — проснуться».
+                let key = "Отдых %d %% · %s — проснуться";
+                match self.lang.text(key) {
+                    words if words != key => {
+                        let how = self.lang.say(how).unwrap_or_else(|| how.into());
+                        let words = words.replacen("%d", &rest.to_string(), 1);
+                        words.replace("%%", "%").replacen("%s", &how, 1)
+                    }
+                    _ => format!("Отдых {rest} %, {how} — проснуться"),
+                }
             }
             Nap::Floor => {
                 let rest = rest / (FATIGUE_MAX - SLEEP_GROUND_WAKE);
                 let rest = (rest.clamp(0., 1.) * 100.) as i32;
-                format!("Котик без сил… силы возвращаются: {rest} %")
+                let key = "Котик без сил… силы возвращаются: %d %%";
+                match self.lang.text(key) {
+                    words if words != key => words
+                        .replacen("%d", &rest.to_string(), 1)
+                        .replace("%%", "%"),
+                    _ => format!("Котик без сил… силы возвращаются: {rest} %"),
+                }
             }
         };
         let y = canvas.size.1 * 36 / 100 - 14;
-        canvas.headline(y, 2, "Zzz… котик спит", COMFORT);
+        let asleep = self.lang.text("Zzz… котик спит");
+        canvas.headline(y, 2, asleep, COMFORT);
         canvas.headline(y + 22, 1, &line, super::hud::LINE);
     }
 
@@ -141,7 +157,8 @@ impl Scene {
         let ink = |color| blend(NIGHT, color, (share * 256.) as i32);
         let sway = ((shown * 2.).sin() * 1.5).round() as i32;
         let tall = canvas.size.1;
-        canvas.headline(tall * 30 / 100 - 28 + sway, 4, "Передышка", ink(TITLE));
+        let title = self.lang.text("Передышка");
+        canvas.headline(tall * 30 / 100 - 28 + sway, 4, title, ink(TITLE));
         let mut y = tall * 30 / 100 + 16;
         for line in words {
             canvas.headline(y, 2, line, ink(COMFORT));
@@ -149,6 +166,7 @@ impl Scene {
         }
         let left = self.world.sleeps_for().unwrap_or(0.).ceil();
         let countdown = format!("Котик проснётся через {left} с…");
+        let countdown = self.translated(&countdown).unwrap_or(countdown);
         let y = tall * 78 / 100 - 14;
         canvas.headline(y, 2, &countdown, ink(COUNTDOWN));
     }
@@ -168,5 +186,43 @@ impl Canvas<'_> {
             self.label(x + dx, y + dy, size, words, NIGHT);
         }
         self.label(x, y, size, words, color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{scene::tests::terrace, tr::Lang};
+
+    /// Полоса усталости, сон и передышка говорят на языке игрока. Добрые слова передышки пока русские:
+    /// в них имя места, которое ядро склеивает само.
+    #[test]
+    fn tiredness_sleep_and_respite_speak_the_players_language() {
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let mut scene = terrace();
+            scene.lang = Lang::from_code(code);
+            let mut pixels = vec![0; 640 * 360];
+            let mut canvas = Canvas::new(&mut pixels, (640, 360));
+            canvas.lang = scene.lang;
+            let mut drawn = text::shown(|| scene.draw_fatigue(&mut canvas, (10, 10), 100));
+            for nap in [Nap::Bed, Nap::Floor] {
+                scene.world.hero.nap = Some(nap);
+                drawn.extend(text::shown(|| {
+                    scene.draw_fatigue(&mut canvas, (10, 10), 100)
+                }));
+                drawn.extend(text::shown(|| scene.draw_dream(&mut canvas)));
+            }
+            scene.respite = Some(Respite {
+                words: Vec::new(),
+                shown: 1.,
+            });
+            drawn.extend(text::shown(|| scene.draw_respite(&mut canvas)));
+            let russian = |line: &&String| {
+                line.chars()
+                    .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+            };
+            let left: Vec<_> = drawn.iter().filter(russian).collect();
+            assert!(left.is_empty() && drawn.len() >= 6, "{code}: {drawn:?}");
+        }
     }
 }

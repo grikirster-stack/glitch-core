@@ -231,8 +231,14 @@ impl Lang {
         if whole != text {
             return Some(whole.into());
         }
+        if let Some(shown) = self.lowered(text) {
+            return Some(shown);
+        }
         if depth >= DEPTH {
             return None;
+        }
+        if let Some(shown) = self.counted(text, depth) {
+            return Some(shown);
         }
         static TEMPLATES: OnceLock<Vec<Template>> = OnceLock::new();
         let templates = TEMPLATES.get_or_init(|| {
@@ -253,6 +259,53 @@ impl Lang {
             }
         }
         self.sentences(text, depth)
+            .or_else(|| self.listed(text, depth))
+    }
+
+    /// Название вещи посреди фразы ядро пишет со строчной: «яблоко», а в словаре оно «Яблоко».
+    fn lowered(self, text: &str) -> Option<String> {
+        let mut letters = text.chars();
+        let first = letters.next().filter(|letter| letter.is_lowercase())?;
+        let capital: String = first.to_uppercase().chain(letters).collect();
+        let shown = self.text(&capital);
+        (shown != capital).then(|| self.lower_first(shown))
+    }
+
+    /// Вещь и сколько её: «яблоко × 20». Это не вставка в вставку, и глубина та же.
+    fn counted(self, text: &str, depth: usize) -> Option<String> {
+        let (thing, count) = text.rsplit_once(" × ")?;
+        if count.is_empty() || !count.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        Some(format!("{} × {count}", self.say_at(thing, depth)?))
+    }
+
+    /// Перечисление, которое ядро склеило через запятую из строк словаря: «подрастут саженцы (3),
+    /// созреют плоды». Запятая бывает и в самой строке словаря, поэтому сначала ищем кусок подлиннее.
+    /// Не нашлась хоть одна часть — строка остаётся русской.
+    fn listed(self, text: &str, depth: usize) -> Option<String> {
+        let items: Vec<_> = text.split(", ").collect();
+        if items.len() < 2 {
+            return None;
+        }
+        let mut said = Vec::new();
+        let mut i = 0;
+        while i < items.len() {
+            let (next, shown) = (i + 1..=items.len()).rev().find_map(|j| {
+                let piece = items[i..j].join(", ");
+                let shown = if j == i + 1 {
+                    self.say_at(&piece, depth)
+                } else {
+                    Some(self.text(&piece))
+                        .filter(|shown| *shown != piece)
+                        .map(Into::into)
+                };
+                shown.map(|shown| (j, shown))
+            })?;
+            said.push(shown);
+            i = next;
+        }
+        Some(said.join(", "))
     }
 
     /// Строку склеили из предложений словаря: «Вот первая ленточка Ивы. … У тебя складной мост: …».
@@ -374,8 +427,26 @@ mod tests {
         );
         // Вставку не узнали — вся строка остаётся русской, а не наполовину переведённой.
         assert_eq!(english.say("Глава 2. Чего нет в словаре"), None);
+        assert_eq!(english.say("созреют плоды, чего нет в словаре"), None);
         assert_eq!(Lang::default().say("Глава 2. Слышно в обе стороны"), None);
         assert_eq!(english.say("1:05"), None);
+    }
+
+    #[test]
+    fn lists_counts_and_small_names_built_by_the_core_are_found() {
+        let english = Lang::from_code("en");
+        let promise = "Пока тебя нет, мир не замрёт: подрастут саженцы (3), созреют плоды.";
+        let promise = english.say(promise).unwrap();
+        assert!(!is_russian(&promise), "{promise}");
+        assert!(promise.contains("(3), "), "{promise}");
+        let goods = "В сундуках прибавилось: яблоко × 20, вишня × 12, и ещё.";
+        let goods = english.say(goods).unwrap();
+        assert!(goods.contains("apple × 20, cherry × 12, "), "{goods}");
+        // По-турецки у строчной «I» нет точки.
+        let turkish = Lang::from_code("tr");
+        let iron = turkish.say("Мастеру не хватило: железный слиток.").unwrap();
+        assert!(!is_russian(&iron) && !iron.contains("Demir"), "{iron}");
+        assert_eq!(english.say("яблоко × 2x"), None);
     }
 
     #[test]
@@ -435,14 +506,20 @@ mod tests {
                 .skip(1)
                 .filter_map(|part| part.split_once('}'));
             let mut names: Vec<_> = names.map(|(name, _)| name).collect();
+            // Вставок по порядку («%s», «%d») в переводе столько же.
+            for slot in ["%s", "%d"] {
+                names.extend(words.matches(slot));
+            }
             names.sort_unstable();
             names
         }
-        let table = include_str!("../i18n/menu.tsv");
-        let rows = table
-            .lines()
-            .filter(|line| !line.is_empty() && !line.starts_with('#'));
-        for line in rows.skip(1) {
+        let rows = |table: &'static str| {
+            let rows = table.lines();
+            rows.filter(|line| !line.is_empty() && !line.starts_with('#'))
+                .skip(1)
+        };
+        let menu = rows(include_str!("../i18n/menu.tsv"));
+        for line in menu.chain(rows(include_str!("../i18n/pause.tsv"))) {
             let cells: Vec<_> = line.split('\t').collect();
             assert_eq!(cells.len(), COLUMNS.len(), "{line}");
             for words in cells[1..].iter().filter(|words| !words.is_empty()) {
