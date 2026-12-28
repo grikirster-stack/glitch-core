@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 199
-const SCHEMA_HASH: String = "eae31ef01d008971befa4a07b1064677"
+const SCHEMA_PROTO: int = 200
+const SCHEMA_HASH: String = "04ed3aa948abe8531f8f5cc725bab259"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -2014,14 +2014,23 @@ func _codec_coop() -> bool:
 	var many: Array = []
 	for k in NetCodec.AWAY_ROWS_MAX + 5:
 		many.append(["строка %d" % k, k])
-	var long_row: Array = [["я".repeat(400), 7]]
+	var room: int = NetCodec.AWAY_ROW_MAX / 2
+	var long_row: Array = [["я".repeat(room + 400), 7], [Tr.pack("Заходили: %s.", ["я".repeat(room)]), 0]]
 	var cut: Array = NetCodec.decode_coop(NetCodec.encode_coop_away(long_row)).get("rows", [])
-	ok("COOP AWAY: строк не больше предела, длинная строка режется по букве",
+	ok("COOP AWAY: строк не больше предела, длинная строка режется по букве, а упакованную хост переводит сам",
 			(NetCodec.decode_coop(NetCodec.encode_coop_away(many)).get("rows", []) as Array).size() == NetCodec.AWAY_ROWS_MAX
-			and cut.size() == 1 and String(cut[0][0]).length() == 127 and String(cut[0][0]) == "я".repeat(127)
-			and int(cut[0][1]) == 7)
+			and cut.size() == 2 and String(cut[0][0]) == "я".repeat(room) and int(cut[0][1]) == 7
+			and String(cut[1][0]).begins_with("Заходили: я"), str(cut).left(200))
+	# Строка — Tr.pack (PROTO 200): вернувшийся прочтёт её на своём языке, а в 255 байт она не влезает.
+	var goods: Array = []
+	for item in ["Уголь", "Железная руда", "Стекло"]:
+		goods.append(Tr.pack("%s × %d", [Tr.word(item, true), 48]))
+	var packed_row: Array = [[Tr.pack("В сундуках прибавилось: %s.", [Tr.join(goods)]), 9]]
+	var weight: int = String(packed_row[0][0]).to_utf8_buffer().size()
+	ok("COOP AWAY: упакованная строка длиннее 255 байт доходит целой", weight > 255
+			and NetCodec.decode_coop(NetCodec.encode_coop_away(packed_row)).get("rows") == packed_row, "%d Б" % weight)
 	ok("COOP AWAY: битый кадр — пусто", NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY])).is_empty()
-			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 1, 3, 65])).is_empty()
+			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 1, 3, 0, 65])).is_empty()
 			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 200])).is_empty()
 			and (NetCodec.decode_coop(NetCodec.encode_coop_away([])).get("rows", [0]) as Array).is_empty())
 	# SONG (PROTO 199): что выросло за озером — как в сохранении, без сна Гостя.

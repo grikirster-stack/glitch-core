@@ -576,13 +576,15 @@ static func _posts(parts: PackedStringArray, ev: Array) -> void:
 
 ## Имена через запятую: «Кира, Тим и ещё 2».
 static func names(who: Array, shown: int) -> String:
-	var out: PackedStringArray = PackedStringArray()
-	for i in mini(who.size(), shown):
-		out.append(String(who[i]))
-	var text: String = ", ".join(out)
+	return Tr.shown(names_pack(who, shown))
+
+
+## То же для Tr.pack: ники — как есть, «и ещё» переведёт тот, кто читает.
+static func names_pack(who: Array, shown: int) -> String:
+	var parts: Array = [Tr.join(who.slice(0, shown))]
 	if who.size() > shown:
-		text += Tr.s(" и ещё %d") % (who.size() - shown)
-	return text
+		parts.append(Tr.pack(" и ещё %d", [who.size() - shown]))
+	return Tr.join(parts, "")
 
 
 # ------------------------------------------------------------------ ФАЙЛ СЕРВЕРА
