@@ -23,6 +23,7 @@ mod cow;
 mod daily;
 mod dawn;
 mod diary;
+mod echo;
 mod editor;
 mod effort;
 pub mod explore;
@@ -111,6 +112,7 @@ pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use clockwork::{Console, ConsoleOp, Phase};
 pub use command::{Command, Outcome};
 pub use diary::{Diary, Told};
+pub use echo::{Echo, Shore as PawShore, Singer};
 pub use fair::{Bot, Fair, FairAct, FairRule, FirstRun, FirstRuns};
 pub use farm::{
     flower::{
@@ -411,6 +413,8 @@ pub struct GameWorld {
     /// Что игра сказала котику на последнем шаге и о чём уже рассказывала.
     pub said: Vec<String>,
     lessons: Lessons,
+    /// Что он видит и слышит у озера с лапой.
+    pub singer: Singer,
     effort: Effort,
     covered: Covered,
     answer: muster::Answer,
@@ -478,6 +482,8 @@ pub struct GameWorld {
     pub cheered: i64,
     /// «Кто стучит?» — история, которая начинается у колокольчика двора.
     pub knock: Knock,
+    /// Озеро с лапой и имена за ним.
+    pub echo: Echo,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
     #[state(skip)]
     pub is_idle: bool,
@@ -782,6 +788,8 @@ impl GameWorld {
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
+        world.echo = Echo::read(&game, world.blooms > 0);
+        world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
         world.kitten_day = kitten::read_day(&game, world.land.seed);
         // Из этих разделов взято не всё.
         for (key, section) in [("world", file), ("game", game)] {
@@ -965,6 +973,7 @@ impl GameWorld {
             critters,
             said: Vec::new(),
             lessons: Lessons::default(),
+            singer: Singer::default(),
             effort: Effort::default(),
             covered: Covered::default(),
             answer: Default::default(),
@@ -994,6 +1003,7 @@ impl GameWorld {
             lock_quest: 0,
             cheered: 0,
             knock: Knock::default(),
+            echo: Echo::default(),
             is_idle: false,
             citizens,
             beams,
@@ -1203,6 +1213,7 @@ impl GameWorld {
         } else {
             None
         };
+        self.singer.pointer = input.hands.at;
         let aim = self.aim_cell(input.hands.at);
         self.catch_critter(aim, input.touch);
         let reply = self.press_key(aim, input.touch, input.points);
@@ -1393,7 +1404,7 @@ impl GameWorld {
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
     /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, стук снизу, хроника, ярмарка, рыба, склад, ночь, жители,
-    /// растения, задание дня, живность озёр, постройки, призраки схем, глава кампании.
+    /// растения, задание дня, живность озёр, постройки, призраки схем, глава кампании, лапа в озере.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1451,6 +1462,7 @@ impl GameWorld {
         self.fade_trail();
         self.tend_mission();
         self.light_column();
+        self.tend_echo();
         self.hear_omens();
         self.run_feast();
     }
@@ -1540,10 +1552,15 @@ impl GameWorld {
         } else {
             0.0
         };
+        let openers = self.beams.openers().to_vec();
         for (cell, tile) in changes {
             let Cell { x, y } = place(cell);
             self.set_tile(x, y, tile);
             self.hear_door(Cell { x, y }, Tile(tile));
+            // Врата за озером — за дверь, которую открыл свой луч.
+            for (_, source) in openers.iter().filter(|(door, _)| *door == cell) {
+                self.credit_door(cell, *source);
+            }
         }
     }
 

@@ -121,6 +121,8 @@ struct Pass {
     breaks: Vec<Break>,
     hits: Vec<Hit>,
     doors: Vec<usize>,
+    /// Кто в них светит: клетка двери и номер источника.
+    openers: Vec<(usize, usize)>,
     /// Цвет, дошедший до глухой постройки вплотную, и источники её света.
     walls: BTreeMap<usize, (u8, Vec<usize>)>,
 }
@@ -142,6 +144,11 @@ impl Pass {
                 thin: ray.thin,
             });
         }
+    }
+
+    fn reach_door(&mut self, cell: usize, ray: &Ray) {
+        self.doors.push(cell);
+        self.openers.push((cell, ray.source));
     }
 
     fn reach_wall(&mut self, cell: usize, ray: &Ray) {
@@ -291,8 +298,18 @@ impl Beams {
         &self.picture.doors
     }
 
+    /// Чей луч в них попал: клетка двери и номер источника.
+    pub(crate) fn openers(&self) -> &[(usize, usize)] {
+        &self.picture.openers
+    }
+
     pub fn light(&self) -> &BTreeMap<usize, Light> {
         &self.light
+    }
+
+    /// Цвет луча в этой клетке, вместе с ниточками огонька. Ноль — темно.
+    pub(crate) fn color_at(&self, cell: usize) -> u8 {
+        self.light.get(&cell).map_or(0, |light| light.any)
     }
 
     /// Номера источников, чей сильный луч кончается в глухой постройке этой клетки.
@@ -509,7 +526,7 @@ impl Beams {
                 }
                 if is_solid(ahead) {
                     if tiles[cell] == DOOR {
-                        pass.doors.push(cell);
+                        pass.reach_door(cell, &ray);
                         // Дверь открывает любой луч, смена цвета для неё не новость.
                         pass.hits.push(Hit {
                             color: 0,
@@ -523,7 +540,7 @@ impl Beams {
                     break;
                 }
                 if tiles[cell] == DOOR_OPEN {
-                    pass.doors.push(cell);
+                    pass.reach_door(cell, &ray);
                 }
                 now = ahead;
                 left -= 1;
@@ -536,6 +553,8 @@ impl Beams {
         }
         pass.doors.sort_unstable();
         pass.doors.dedup();
+        pass.openers.sort_unstable();
+        pass.openers.dedup();
         pass
     }
 

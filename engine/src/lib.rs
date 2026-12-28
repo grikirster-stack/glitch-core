@@ -36,6 +36,7 @@ pub mod body;
 pub mod craft;
 pub mod dna;
 pub mod drops;
+pub mod echo;
 pub mod hero;
 pub mod inventory;
 pub mod paws;

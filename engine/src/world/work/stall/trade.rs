@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     catalog::balance::{STALL_GREEN, STALL_SELLER_SERVE, STALL_SERVE},
+    echo::song::Shape,
     fair::Lane,
     sound::Sound,
     world::building::is_fair_neighbor,
@@ -69,6 +70,7 @@ impl GameWorld {
         if hands != Hands::Hero {
             let kept = sale.fish - if is_ours { 0 } else { left };
             self.note_income(Some(owner), Lane::Stall, kept);
+            self.credit(i, Shape::Market);
         }
         if is_ours || hands != Hands::Hero {
             self.note_fish(Some(owner), TRADE, sale.fish);

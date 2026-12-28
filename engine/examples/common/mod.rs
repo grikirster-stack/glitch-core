@@ -260,11 +260,26 @@ impl Recording {
                     ),
                     draw => format!("{draw:?}"),
                 };
-                panic!(
+                let mut words = format!(
                     "{what:?}\nкоманда {i} из {count}\n  Godot {}\n  Rust  {}",
                     short(expected.as_ref()),
                     short(ours)
                 );
+                if let (
+                    Some(Draw::Picture { image: a, .. }),
+                    Some(Draw::Picture { image: b, .. }),
+                ) = (&expected, ours)
+                {
+                    let gap = a.pixels.iter().zip(&b.pixels).position(|(a, b)| a != b);
+                    if let Some(gap) = gap.filter(|_| a.width == b.width) {
+                        let (x, y) = (gap as i32 % a.width, gap as i32 / a.width);
+                        words += &format!(
+                            "\n  точка {x}, {y}: {:?} и {:?}",
+                            a.pixels[gap], b.pixels[gap]
+                        );
+                    }
+                }
+                panic!("{words}");
             }
         }
         count

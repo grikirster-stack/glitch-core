@@ -1,5 +1,6 @@
 //! История «Кто стучит?» (scripts/world/knock.gd): ответить на стук, прочитать дневник, взять подарок, посадить
-//! росток света и довести его до цветка, а пока он растёт — спросить, кто стучит, в Мурграде.
+//! росток света и довести его до цветка, а пока он растёт — спросить, кто стучит, в Мурграде. Раскрылся —
+//! отнести лепесток к лапе в озере, а потом дать имена остальным местам за ним.
 
 use super::{
     super::{
@@ -11,15 +12,21 @@ use super::{
 use crate::{
     beams::RED,
     catalog::{balance::COAL_BURN, Item},
+    echo::song::Shape,
     math::Vec2,
     words::capital,
-    world::{farm::flower::Bud, knock::Stage, quests::ELDER, GameWorld, Work},
+    world::{
+        echo::any_petal, farm::flower::Bud, knock::Stage, petal, quests::ELDER, GameWorld, Work,
+        RAINBOW,
+    },
     worldgen::Cell,
     yard,
 };
 use alloc::{format, string::String, vec::Vec};
 
 const TITLE: &str = "Кто стучит?";
+const PAW: &str = "Кто там, в озере?";
+const VOICES: &str = "Голоса за озером";
 /// Горелка дальше стольких клеток от ростка — чужая этому делу.
 const NEAR: i32 = 8;
 /// Дальше стольких клеток от лагеря карточка сундук не вспоминает: о тайнике далёкой руины котик ещё не
@@ -45,14 +52,25 @@ pub(super) enum Part {
     Mend,
     /// Спросить Бабушку Мурлыку.
     Ask,
+    /// Показать первый лепесток лапе в озере.
+    Paw,
+    /// Дать имена остальным местам за озером.
+    Names,
 }
 
 impl Part {
-    pub const COUNT: usize = 5;
+    pub const COUNT: usize = 7;
 }
 
-/// К каким частям звали уже сколько можно: мимо них — к следующей.
-pub(super) type Tired = [bool; Part::COUNT];
+/// Что карточка помнит об истории.
+#[derive(Debug, Default)]
+pub(super) struct Tale {
+    /// К каким частям звали уже сколько можно: мимо них — к следующей.
+    pub tired: [bool; Part::COUNT],
+    /// В какой день и при скольких именах впервые нашлось, что показать лапе: к ней зовут не раньше, чем
+    /// назавтра, — сначала пусть котик вернётся сам.
+    names: core::cell::Cell<(i64, usize)>,
+}
 
 fn step(text: &str, icon: Item, at: Option<Vec2>, done: i32, detail: impl Into<String>) -> Step {
     Step::new(Card::new(text, icon, at).told(detail).titled(TITLE), done)
@@ -79,23 +97,98 @@ impl GameWorld {
     }
 
     /// Следующий шаг истории. `None` — пока звать некуда.
-    pub(super) fn story_step(&self, tired: &Tired) -> Option<(Part, Step)> {
+    pub(super) fn story_step(&self, tale: &Tale) -> Option<(Part, Step)> {
+        type Way<'a> = &'a dyn Fn() -> Option<(Part, Step)>;
         let stage = self.knock.stage;
-        if stage < Stage::Called || !self.has_prologue() || !self.yard_stands() {
+        let answer: Way = &|| Some((Part::Call, self.answer_step()));
+        let diary: Way = &|| Some((Part::Diary, self.diary_step()?));
+        let ask: Way = &|| Some((Part::Ask, self.ask_step()?));
+        let gift: Way = &|| self.gift_step();
+        // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро.
+        let paw: Way = &|| self.paw_step();
+        let names: Way = &|| self.names_step(tale);
+        let is_home = self.has_prologue() && self.yard_stands();
+        // В день ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
+        let ways: &[Way] = match stage {
+            _ if !is_home => &[paw, names],
+            Stage::Quiet => &[paw, names],
+            Stage::Called => &[gift, paw, answer, names],
+            Stage::Answered => &[gift, paw, diary, ask, names],
+            _ => &[gift, paw, ask, diary, names],
+        };
+        let mut steps = ways.iter().filter_map(|step| step());
+        steps.find(|(part, _)| !tale.tired[*part as usize])
+    }
+
+    // ------------------------------------------------------------------ ЛАПА В ОЗЕРЕ
+
+    /// Первый цветок раскрылся, и из озера тянется лапа: сорвать лепестки и отнести к воде.
+    fn paw_step(&self) -> Option<(Part, Step)> {
+        if !self.has_paw() || self.echo.song.color != 0 {
             return None;
         }
-        let answer = || Some((Part::Call, self.answer_step()));
-        let diary = || Some((Part::Diary, self.diary_step()?));
-        let ask = || Some((Part::Ask, self.ask_step()?));
-        // В день ответа дневник первый: туда послал Пушок. Потом — после Бабушки.
-        let next: [&dyn Fn() -> Option<(Part, Step)>; 3] = match stage {
-            Stage::Called => [&|| self.gift_step(), &answer, &|| None],
-            Stage::Answered => [&|| self.gift_step(), &diary, &ask],
-            _ => [&|| self.gift_step(), &ask, &diary],
-        };
-        let mut steps = next.iter().filter_map(|step| step());
-        steps.find(|(part, _)| !tired[*part as usize])
+        let show = "Из воды тянется лапа: покажи ей цвет";
+        let words = [show, "Цветок раскрылся: нажми E", show];
+        let petals: Vec<Item> = (1..=RAINBOW).map(petal).collect();
+        let step = self.petal_step(any_petal(&self.bag), &petals, 70, words)?;
+        Some((Part::Paw, step.titled(PAW)))
     }
+
+    /// Роща запела, а голосов за озером семь, и говорят об этом только у самой воды. Есть и лепесток, какого
+    /// лапа ещё не видела, и новое дело двора, а котик к ней не идёт — карточка зовёт и туда.
+    fn names_step(&self, tale: &Tale) -> Option<(Part, Step)> {
+        let song = &self.echo.song;
+        let shape = song.next_shape(Shape::Grove)?;
+        let today = (self.clock.day, song.words.len());
+        if song.color == 0 || tale.names.get() == today || !self.has_paw() {
+            return None;
+        }
+        let grows = format!("новое за рощей: {}", shape.name().to_lowercase());
+        let show = format!("Возьми его в лапку и покажи лапе · {grows}");
+        let unseen = format!("Такого цвета лапа ещё не видела · {grows}");
+        let words = [show.as_str(), &unseen, &unseen];
+        let step = self.petal_step(self.new_petal(), &self.fresh_petals(), 120, words)?;
+        let (day, count) = tale.names.get();
+        if day == 0 || count != today.1 {
+            tale.names.set(today);
+            return None;
+        }
+        Some((Part::Names, step.titled(VOICES)))
+    }
+
+    /// Дорога лепестка к лапе: `color` уже в рюкзаке — к озеру; сорвал, а рюкзак полон — подобрать; раскрылся
+    /// цветок одного из `petals` — сорвать; такой лепесток лежит в сундуке у дома — взять. `words` — подсказки:
+    /// у озера, у цветка, у сундука.
+    fn petal_step(&self, color: u8, petals: &[Item], done: i32, words: [&str; 3]) -> Option<Step> {
+        let [at_lake, at_flower, at_chest] = words;
+        if color != 0 {
+            let bank = middle(self.echo.shore?.bank);
+            let text = "Отнеси лепесток к озеру";
+            return Some(step(text, petal(color), Some(bank), done + 2, at_lake));
+        }
+        if let Some(card) = self.lost_any(petals) {
+            let is_full = self.bag.is_full();
+            let card = if is_full { card } else { card.told(at_chest) };
+            return Some(Step::new(card, done + 1));
+        }
+        let ripe = self.buildings.iter().enumerate().find_map(|(i, building)| {
+            let Work::Bud(bud) = &building.work else {
+                return None;
+            };
+            let is_mine = self.owner(i).is_none_or(|owner| owner == self.uid);
+            let item =
+                Some(petal(bud.bloom)).filter(|item| bud.bloom != 0 && petals.contains(item));
+            item.filter(|_| is_mine)
+                .map(|item| (item, middle(building.cell)))
+        });
+        if let Some((item, at)) = ripe {
+            return Some(step("Сорви лепестки", item, Some(at), done, at_flower));
+        }
+        let card = self.stored_any(petals, at_chest)?;
+        Some(Step::new(card, done + 1))
+    }
+
+    // ------------------------------------------------------------------ ПРОЛОГ
 
     fn answer_step(&self) -> Step {
         let bell = Some(yard::bell_center(self.land.camp));
@@ -139,10 +232,9 @@ impl GameWorld {
         }
     }
 
-    /// Раскрывался ли в этой игре хоть один цветок света. Роща за озером помнит о нём и в другом краю.
+    /// Раскрывался ли в этой игре хоть один цветок света. Лапа помнит о нём и в другом краю.
     fn has_bloomed(&self) -> bool {
-        let grove = self.rest.get("game").and_then(|game| game.get("star_echo"));
-        self.blooms > 0 || grove.is_some_and(|grove| grove.flag("awake", false))
+        self.blooms > 0 || self.echo.song.awake
     }
 
     /// Посадить росток, посветить на него и донести топлива до самого цветка. Горелка с углём — самый
@@ -329,7 +421,12 @@ impl GameWorld {
 
     /// Вещь лежит в сундуке у дома — взять оттуда.
     fn stored(&self, item: Item, why: &str) -> Option<Card> {
-        let chest = self.chest_with(item, yard::bell_center(self.land.camp))?;
+        self.stored_any(&[item], why)
+    }
+
+    fn stored_any(&self, items: &[Item], why: &str) -> Option<Card> {
+        let home = yard::bell_center(self.land.camp);
+        let (chest, item) = self.chest_with_any(items, home)?;
         let cell = self.buildings[chest].cell;
         let text = format!("Возьми из сундука · {}", self.catalog.item_name(item));
         let card = Card::new(text, item, Some(middle(cell))).told(why);

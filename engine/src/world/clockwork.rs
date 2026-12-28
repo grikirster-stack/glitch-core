@@ -151,6 +151,11 @@ impl Post {
 }
 
 impl Console {
+    /// Лента пройдена до конца, и в ней было хоть одно дело (`ran_tape`).
+    pub(super) fn has_run_tape(&self) -> bool {
+        self.phase == Phase::Done && self.steps > 0
+    }
+
     pub fn read(saved: &Variant) -> Self {
         let cells = saved.list("tape").iter();
         let tape = Tape::new(cells.filter_map(|cell| Cmd::read(cell.as_int()?)));
@@ -556,6 +561,9 @@ impl GameWorld {
             console.phase = Phase::Done;
             (console.now, console.wait) = (None, 0.0);
             console.rounds = [0; LONG];
+            if console.has_run_tape() {
+                self.credit_deed(i);
+            }
             return self.finish_run(console);
         };
         console.now = Some(console.next);

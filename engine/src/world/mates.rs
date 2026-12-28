@@ -21,7 +21,7 @@ use super::{
     wings::Fuse,
     work::{owner_of, Taught},
     Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Player, Plight, Potion,
-    Purse, Reply, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
+    Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
 };
 use crate::{
     campaign::Chapter,
@@ -99,6 +99,7 @@ macro_rules! own {
             lock_quest: _,
             cheered: _,
             knock: _,
+            echo: _,
             is_idle: _,
             citizens: _,
             beams: _,
@@ -202,6 +203,7 @@ own! {
     ear: Ear,
     said: Vec<String>,
     lessons: Lessons,
+    singer: Singer,
     effort: Effort,
     covered: Covered,
     answer: Answer,
@@ -314,6 +316,7 @@ impl Mate {
             ear: Ear::default(),
             said: Vec::new(),
             lessons: Lessons::default(),
+            singer: Singer::default(),
             effort: Effort::default(),
             covered: Covered::default(),
             answer: Answer::default(),
@@ -336,6 +339,8 @@ pub(super) struct Lessons {
     pub feather: bool,
     /// Что воткнувшуюся звёздочку можно забрать.
     pub star: bool,
+    /// Что лапа из озера ловит солнечного зайчика.
+    pub glint: bool,
     /// Время игры, когда в последний раз сказали «Чары треснули», что червь шипит на копателя, а Большой
     /// Мур — на теней и что он играет в пас.
     pub cracked: f64,
@@ -351,6 +356,7 @@ impl Default for Lessons {
         Self {
             feather: false,
             star: false,
+            glint: false,
             cracked: f64::NEG_INFINITY,
             hissed: f64::NEG_INFINITY,
             scared: f64::NEG_INFINITY,

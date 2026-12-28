@@ -13,7 +13,7 @@ use crate::{
     night::Night,
     sound::Sound,
     terrain::{Biome, WIDTH},
-    world::save,
+    world::{save, Singer},
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
@@ -56,12 +56,11 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 20] = [
+const LUGGAGE: [&str; 19] = [
     "fish_run",
     "handmade",
     "blueprints",
     "objective_stage",
-    "star_echo",
     "signal_heard",
     "stats_mined",
     "stats_ore",
@@ -300,6 +299,7 @@ impl GameWorld {
         (self.book, self.album, self.laurels) = (old.book, old.album, old.laurels);
         (self.key, self.taking, self.pulsing) = (old.key, old.taking, old.pulsing);
         (self.lessons, self.effort) = (old.lessons, old.effort);
+        self.singer = Singer::follow(&old.singer);
         self.hero_light = old.hero_light;
         self.ear = take(&mut old.ear);
         self.said = take(&mut old.said);
@@ -332,6 +332,7 @@ impl GameWorld {
         };
         (self.rainbow.sent, self.rainbow.sends) = (old.rainbow.sent, old.rainbow.sends);
         self.rainbow.look = old.rainbow.look;
+        self.echo.follow(&mut old.echo, self.blooms > 0);
 
         // Счёт склянок и реплик и случай у игры тоже одни.
         (self.thrown, self.gossip) = (old.thrown, old.gossip);
