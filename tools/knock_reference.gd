@@ -3,7 +3,7 @@ extends "res://tools/now_reference.gd"
 ## колокольчик звонит сам, он отвечает — сразу, невпопад или лампой, — расспрашивает жителей, читает дневник, берёт
 ## росток света, сажает его и светит горелкой. То он слушается карточки «Сейчас», то делает своё: уходит в шахту и
 ## далеко от двора, крутит горелку, заставляет её луч, мнёт росток и чинит его. В каждом четвёртом мире — Снег: там
-## стучать некому, а лампе отвечают, если котик читал письмо фонарщика.
+## стучать некому, лампе отвечают, если котик читал письмо фонарщика, а карточка ведёт к кусочкам этого письма.
 ## В engine/target/knock.bin — то же, что в now.bin, а у каждого дела ещё история: докуда она дошла, что сказала
 ## игра, какие удары прозвучали, что написано у колокольчика и какой свет видно. Повторяет это
 ## engine/examples/verify_knock.rs.
@@ -51,9 +51,6 @@ func _prepare_story() -> void:
 	_prepare_card()
 	_tech = root.get_node("Tech")
 	_game.connect("notification", func(text: String, _color: Color) -> void: _lines.append(text))
-	# Перекличку и письма край знает, а карточка о них в ядре ещё молчит.
-	load("res://scripts/world/roll_call.gd").staged = true
-	_reword("res://scripts/world/farm_goal.gd", {"_part_turn(LetterGoal.step(p), _letter_day)": "false"})
 	_calm = load("res://scripts/ui/glitch_fx.gd")
 	var Recorder: GDScript = load("res://engine/tools/draw_recorder.gd")
 	Recorder.pen = _pen
@@ -155,7 +152,7 @@ func _obey() -> Array:
 			return _ring()
 		"Спроси, кто стучит":
 			return _talk(ELDER)
-		"Прочитай терминал":
+		"Прочитай терминал", "Найди кусочек письма":
 			if _world.terminals.has(c):
 				return _read(c)
 		"Посади росток света":
