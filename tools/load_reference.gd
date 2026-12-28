@@ -77,6 +77,7 @@ func _prepare() -> void:
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
+	_game.shift_in_scenario = true   # на рассвете двору говорят о ярмарке
 	_game.mobs_in_scenario = true
 	_game.birds_in_scenario = true
 	_game.gifts_in_scenario = true
