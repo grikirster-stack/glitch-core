@@ -563,24 +563,14 @@ impl Scene {
         p.palette.name(&self.world.catalog, brush)
     }
 
-    /// Указатель работника, как в MapEditor._draw. На свободной клетке
-    /// картинка бледнее, а подпись есть только у рабочего места.
-    pub(super) fn draw_worker_brush(
+    pub(super) fn brush_label(
         &self,
         canvas: &mut Canvas,
-        [x, y, w, h]: Area,
+        [x, y, _, h]: Area,
         word: &str,
         color: u32,
+        worker: bool,
     ) {
-        use mur_glitch_core::canvas::Rect;
-        let worker = &self.editor.as_ref().unwrap().panel.icons.worker;
-        let from = Rect::new(0., 0., worker.width as f32, worker.height as f32);
-        let to = Rect::new(x as f32, y as f32, w as f32, h as f32);
-        let alpha = if word.is_empty() { 77 } else { 128 };
-        canvas.picture(worker, to, from, [255, 255, 255, alpha], (0, 0));
-        if word.is_empty() {
-            return;
-        }
         let [left, top, right, bottom] = self.shape.insets;
         let width = text::width(word, 1);
         let max_x = self.shape.size.0 - right - width - 4;
@@ -590,10 +580,13 @@ impl Scene {
         let below = y + h + 3;
         let ceiling = top + 1;
         let floor = (self.quick_top() - 23).min(self.shape.size.1 - bottom - 12);
-        let ty = if below <= floor {
+        let above = y - 15;
+        let ty = if !worker && above >= ceiling {
+            above
+        } else if below <= floor {
             below
         } else {
-            y - 15 - 2 * h
+            above - 2 * h
         };
         let ty = ty.clamp(ceiling, floor.max(ceiling));
         canvas.panel(tx - 3, ty, width + 6, 12, hud::PLATE);
