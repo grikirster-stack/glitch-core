@@ -45,8 +45,15 @@ fn the_journal_survives_until_the_result_is_written() {
     let mission = saved.unwrap().mission.unwrap();
     assert_eq!(mission.stage + 1, Chapter::Cargo.book().episodes.len());
     assert!(trip.app.version.as_ref().unwrap().unchanged(&journal));
+    // Сразу идём дальше, без сворачивания, которое само записало бы кошелёк.
+    trip.live(1.5);
+    trip.press(Action::Enter);
+    assert!(trip.scene().has_finale());
+    assert_eq!(purse(), before);
     std::fs::remove_dir(&busy).unwrap();
-    trip.app.lost_focus().unwrap();
+    trip.press(Action::Enter);
+    let next = trip.scene().world.mission.as_ref().unwrap();
+    assert_eq!(next.chapter, Chapter::Launch);
     assert!(crate::worlds::profile(&own, None).has_passed(Chapter::Cargo));
     assert!(purse() > before);
     assert!(!journal.exists());

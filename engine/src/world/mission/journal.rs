@@ -115,15 +115,11 @@ impl GameWorld {
         mission.began = self.clock.seconds - log.elapsed;
         self.deaths = log.deaths;
         self.clock.pace = Pace::Story;
-        // Между последним делом и проверкой задач может успеть записаться
-        // журнал. Не завершаем главу при чтении, пока игра не открыла
-        // кошелёк и звёзды игрока. Задачи проверит первый шаг главы.
-        let episodes = chapter.book().episodes;
-        mission.stage = log.stage.min(episodes.len() - 1);
-        let line = episodes[mission.stage].line;
         self.mission = Some(mission);
         self.cast_villagers();
-        self.tell_all(line);
+        // Кошелёк и звёзды игрока открываются только после чтения журнала.
+        let last = chapter.book().episodes.len() - 1;
+        self.follow_stages(log.stage.min(last), true);
         self.tell_all("Продолжаем с того места, где остановились.");
     }
 }

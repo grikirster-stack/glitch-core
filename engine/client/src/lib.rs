@@ -525,7 +525,10 @@ impl App {
             // звёзды, они уже в профиле.
             Some(scene) if scene.is_visiting() || scene.is_story_over() => {
                 let purse = &mut scene.map_to_save().purse;
-                self.wallet.save_scene(&self.worlds, &self.profile, purse)
+                let result = self.wallet.save_scene(&self.worlds, &self.profile, purse);
+                self.purse_pending = result.is_err();
+                self.fish = (purse.fish, purse.skill_fish());
+                result
             }
             Some(scene)
                 if scene.touched
@@ -1120,9 +1123,13 @@ impl App {
 
     /// Сделать то, о чём просит меню паузы.
     fn grant(&mut self, wish: Option<Wish>) {
-        if self.pending_pass
+        if (self.pending_pass || self.purse_pending)
             && matches!(wish, Some(Wish::Fly(_) | Wish::Restart(_)))
-            && self.pass_chapter().is_err()
+            && self
+                .scene
+                .as_ref()
+                .is_some_and(|scene| scene.is_story_over())
+            && self.store().is_err()
         {
             if let Some(scene) = &mut self.scene {
                 scene.warn("Не удалось записать итог главы");
