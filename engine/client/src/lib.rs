@@ -169,6 +169,8 @@ pub struct App {
     fish: (Option<i64>, Option<i64>),
     /// Не удалось записать новый остаток. Повторяем при следующем изменении и при записи мира.
     purse_pending: bool,
+    /// Последняя прочитанная или записанная версия общего кошелька.
+    wallet: worlds::Wallet,
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     /// Мир, открытый с карты атласа.
@@ -262,6 +264,7 @@ impl App {
             voice: Voice::default(),
             fish: (None, None),
             purse_pending: false,
+            wallet: worlds::Wallet::default(),
             pending_colors: None,
             scene: None,
             file: PathBuf::new(),
@@ -497,7 +500,9 @@ impl App {
             // Мир друга хранит он сам, а рыбки и навыки у каждого свои.
             Some(scene) if scene.is_visiting() => {
                 let purse = &scene.world().purse;
-                worlds::write_purse(&self.worlds, &self.profile, purse).map(|_| None)
+                self.wallet
+                    .save(&self.worlds, &self.profile, purse)
+                    .map(|_| None)
             }
             Some(scene)
                 if scene.touched
@@ -512,7 +517,7 @@ impl App {
                 }
                 let purse = &scene.world().purse;
                 let balance = (purse.fish, purse.skill_fish());
-                let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
+                let wallet = self.wallet.save(&self.worlds, &self.profile, purse);
                 // Снятый памятник и расписку о возврате нельзя сохранять,
                 // пока кошелёк на диске не получил рыбки. Для отливки — так же.
                 if self.purse_pending || self.fish != balance {
@@ -536,7 +541,9 @@ impl App {
                     )
                     .map_err(io::Error::other)?;
                     self.file = file;
-                    self.leaving = false;
+                    if wallet.is_ok() {
+                        self.leaving = false;
+                    }
                     let start = scene.map_start.as_mut().unwrap();
                     start.trial = false;
                     start.last_write = last_write;
@@ -551,7 +558,9 @@ impl App {
                     worlds::write(&self.file, &bytes)?;
                 }
                 scene.editor_saved();
-                self.leaving = false;
+                if wallet.is_ok() {
+                    self.leaving = false;
+                }
                 // После успешной записи мира проба становится отдельной картой.
                 if let Some(start) = &mut scene.map_start {
                     start.trial = false;
@@ -584,7 +593,10 @@ impl App {
             return;
         }
         self.fish = balance;
-        self.purse_pending = worlds::write_purse(&self.worlds, &self.profile, purse).is_err();
+        self.purse_pending = self
+            .wallet
+            .save(&self.worlds, &self.profile, purse)
+            .is_err();
         if self.purse_pending {
             scene.say("Кошелёк не записался");
         }
@@ -713,7 +725,7 @@ impl App {
         (world.book, world.album) = (self.profile.book, self.profile.album);
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
-        world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
+        world.take_purse(self.wallet.open(&self.worlds, &self.profile), run);
         self.show_world(world, cell);
     }
 
@@ -730,7 +742,7 @@ impl App {
         Guest {
             uid: self.profile.uid,
             player: worlds::player(&self.profile, self.home),
-            purse: worlds::purse(&self.worlds, &self.profile),
+            purse: self.wallet.open(&self.worlds, &self.profile),
             book: self.profile.book,
             album: self.profile.album,
             sower: worlds::sower(&self.profile),
