@@ -16263,6 +16263,10 @@ msgid "луга, сакуры и Мурград"
 msgstr "meadows, cherry blossoms and Murgrad"
 
 #: scripts/net/world_list.gd
+msgid "не дозвались — проверь интернет"
+msgstr "couldn't reach it — check the internet"
+
+#: scripts/net/world_list.gd
 msgid "снег, лёд и ёлочки"
 msgstr "snow, ice and little fir trees"
 
@@ -21909,6 +21913,10 @@ msgstr "the world as it was when you entered"
 #: scripts/ui/main_menu.gd
 msgid "мир спит: сервер выключен или обновляется. Загляни через пять минут"
 msgstr "the world is asleep: the server is off or updating. Check back in five minutes"
+
+#: scripts/ui/main_menu.gd
+msgid "не дозвались. Проверь, есть ли интернет, — спрашиваю ещё раз"
+msgstr "couldn't reach it. Check that you have internet — asking again"
 
 #: scripts/ui/main_menu.gd
 msgid "не читается: %s"

@@ -12,6 +12,13 @@ extends Node
 ## обычным отказом «версии разные: протокол хоста N…» — по нему видно, что он жив, как
 ## называется и какой у него протокол.
 ##
+## Сроки — по времени, когда процесс работал, и по ходу очереди: имена движок ищет по одному, и на медленной связи
+## до четвёртого мира очередь доходила через восемь секунд. Срок у всех был общий, шесть, — и живые миры
+## «спали» (проба четырёх наших миров, 28.12.2026). Теперь срок имени — от прошлого ответа DNS.
+##
+## Сервер ждёт приветствия Net.AUTH_TIMEOUT, а сказав о себе, через Net.REJECT_LINGER_MS закрывает дверь. Стоял в
+## это время сам процесс — ответ пропал вместе с соединением. Но раз соединение было, мир жив: переспрашиваем (_silent).
+##
 ## Итог — сигнал finished(result) и поле result (parse_reply):
 ##   {online, name, title, biome, n, max, day, st, proto, build, ms, why}
 ## online = false — сервер не ответил (why — почему); why у живого сервера — почему нельзя
@@ -25,11 +32,18 @@ signal finished(result: Dictionary)
 
 const NetScript = preload("res://scripts/autoload/net.gd")
 
-## Сколько ждать ответа сервера и ответа DNS, мс.
+## Сколько ждать ответа сервера и ответа DNS на одно имя, мс.
 const TIMEOUT_MS: int = 5000
 const DNS_TIMEOUT_MS: int = 6000
+## Кадр длиннее — это стоял сам процесс (грузится игра, телефон занят): ответа в это время никто не разбирал,
+## и в срок идёт не больше этого, мс.
+const STALL_MS: int = 250
+## Сколько раз переспросить, если ответ пропал не по вине сервера.
+const RETRIES: int = 2
 # Причины — ключи: их переводит показ (карточка мира, WorldList.status_line).
 const WHY_SILENT: String = "не отвечает"   # i18n: таблица
+const WHY_DNS_SLOW: String = "DNS не ответил"   # i18n: таблица
+const WHY_DNS_NONE: String = "имя не найдено (DNS)"   # i18n: таблица
 
 enum St { IDLE, RESOLVE, CONNECT }
 
@@ -47,7 +61,18 @@ var timeout_ms: int = TIMEOUT_MS
 var _api: SceneMultiplayer = null
 var _peer: ENetMultiplayerPeer = null
 var _t0: int = 0
+var _ip: String = ""
+## Прошлый кадр и сколько ждём этого ответа, мс.
+var _last: int = 0
+var _waited: int = 0
+## Который раз переспрашиваем; было ли в этот раз соединение и стоял ли сам процесс.
+var _tries: int = 0
+var _heard: bool = false
+var _stood: bool = false
 var _dns_id: int = -1
+## Сколько имён DNS уже разобрал для всех проб — и сколько было, когда эта начала ждать.
+static var _dns_steps: int = 0
+var _dns_seen: int = 0
 ## Итог, пришедший из обратного вызова сети: соединение закрываем не внутри её опроса, а после.
 var _pending: Dictionary = {}
 
@@ -67,6 +92,10 @@ func start(p_host: String, p_port: int) -> void:
 	port = p_port
 	result = {}
 	_t0 = Time.get_ticks_msec()
+	_last = _t0
+	_waited = 0
+	_tries = 0
+	_dns_seen = _dns_steps
 	if host == "" or port < 1 or port > 65535:
 		_finish(offline("неверный адрес"))   # i18n: таблица
 		return
@@ -76,7 +105,7 @@ func start(p_host: String, p_port: int) -> void:
 		return
 	_dns_id = IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
 	if _dns_id == IP.RESOLVER_INVALID_ID:
-		_finish(offline("имя не найдено (DNS)"))   # i18n: таблица
+		_finish(offline(WHY_DNS_NONE))
 		return
 	state = St.RESOLVE
 
@@ -95,31 +124,63 @@ func cancel() -> void:
 
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_msec()
+	var spent: int = now - _last
+	_last = now
+	_stood = _stood or spent > STALL_MS
+	_step(mini(spent, STALL_MS))
+
+
+## Ещё spent мс ожидания: разобрать, что пришло, а не пришло — свериться со сроком.
+func _step(spent: int) -> void:
+	_waited += spent
 	match state:
 		St.RESOLVE:
-			var status: int = IP.get_resolve_item_status(_dns_id)
+			var status: int = _dns_status()
 			if status == IP.RESOLVER_STATUS_WAITING:
-				if now - _t0 > DNS_TIMEOUT_MS:
-					_finish(offline("DNS не ответил"))   # i18n: таблица
+				if _dns_seen != _dns_steps:   # очередь идёт: ищут уже следующее имя
+					_dns_seen = _dns_steps
+					_waited = 0
+				if _waited > DNS_TIMEOUT_MS:
+					_finish(offline(WHY_DNS_SLOW))
 				return
+			_dns_steps += 1
 			var ip: String = IP.get_resolve_item_address(_dns_id) if status == IP.RESOLVER_STATUS_DONE else ""
 			IP.erase_resolve_item(_dns_id)
 			_dns_id = -1
 			if ip == "" or not LanDiscovery.is_ipv4(ip):
-				_finish(offline("имя не найдено (DNS)"))   # i18n: таблица
+				_finish(offline(WHY_DNS_NONE))
 				return
-			_t0 = now   # время ответа сервера считаем без DNS
 			_connect(ip)
 		St.CONNECT:
 			if _api != null:
 				_api.poll()
-			if not _pending.is_empty():
+			if not _pending.is_empty() and bool(_pending["online"]):
 				_finish(_pending)
-			elif now - _t0 > timeout_ms:
-				_finish(offline(WHY_SILENT))
+			elif not _pending.is_empty() or _waited > timeout_ms:
+				_silent()
+
+
+## Нашлось ли имя (IP.RESOLVER_STATUS_*). Отдельно, чтобы тест обошёлся без интернета.
+func _dns_status() -> int:
+	return IP.get_resolve_item_status(_dns_id)
+
+
+## Ответа нет. Соединение было или стоял сам процесс — мир тут ни при чём, спрашиваем снова; иначе он спит.
+func _silent() -> void:
+	if (_heard or _stood) and _tries < RETRIES:
+		_tries += 1
+		_connect(_ip)
+	else:
+		_finish(offline(WHY_SILENT))
 
 
 func _connect(ip: String) -> void:
+	_close()
+	_ip = ip
+	_t0 = Time.get_ticks_msec()   # время ответа сервера считаем без DNS
+	_waited = 0
+	_heard = false
+	_stood = false
 	_peer = ENetMultiplayerPeer.new()
 	if _peer.create_client(ip, port) != OK:
 		_peer = null
@@ -141,6 +202,7 @@ func _connect(ip: String) -> void:
 func _on_authenticating(id: int) -> void:
 	if id != 1 or _api == null:
 		return
+	_heard = true
 	_api.send_auth(1, NetCodec.encode_hello({"proto": NetScript.PROBE_PROTO, "build": my_build, "uid": 0,
 			"nick": "проба", "look": 0, "skills": 0, "chest": ""}))   # i18n: нет — ник пробы, его никто не видит
 
@@ -189,6 +251,11 @@ func _close() -> void:
 static func offline(why: String) -> Dictionary:
 	return {"online": false, "name": "", "title": "", "biome": "", "n": -1, "max": -1, "day": 0, "st": "",
 			"proto": -1, "build": "", "ms": -1, "why": why, "links_known": false, "links": []}
+
+
+## Проба не дошла и до сервера: имя не нашлось. Мир тут ни при чём — нет интернета или он очень медленный.
+static func lost(r: Dictionary) -> bool:
+	return not bool(r.get("online", false)) and String(r.get("why", "")) in [WHY_DNS_SLOW, WHY_DNS_NONE]
 
 
 ## Итог из ответа хоста w (NetCodec.decode_welcome_loose): {} — ответили не по-нашему.

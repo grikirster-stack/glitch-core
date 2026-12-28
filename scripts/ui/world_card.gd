@@ -2,7 +2,7 @@ class_name WorldCard
 extends Button
 ## Карточка мира в меню «Наши миры» (WorldList): открытка слева, справа — название, что это
 ## за мир и строка состояния по итогу пробы (ServerProbe): «в сети · котиков: 3», «спит»,
-## «в сети, но мир обновился — обнови игру». Тап — войти (решает меню). Котик в мире уже был —
+## «не дозвались — проверь интернет», «в сети, но мир обновился — обнови игру». Тап — войти (решает меню). Котик в мире уже был —
 ## у правого края штемпель паспорта (Passport): лапка и дата первого прилёта.
 
 const H: float = 104.0
@@ -84,6 +84,8 @@ func status_text() -> String:
 
 
 func status_color() -> Color:
+	if ServerProbe.lost(probe):
+		return C_WARN
 	if probe.is_empty() or not bool(probe.get("online", false)):
 		return C_OFF
 	return C_OK if WorldList.can_join(probe) else C_WARN

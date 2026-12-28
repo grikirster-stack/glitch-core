@@ -155,6 +155,78 @@ func _snapshot_feed() -> void:
 	net.free()
 
 
+## Проба, которой ответ DNS даёт тест, а не сеть.
+class SlowName extends ServerProbe:
+	var answer: int = IP.RESOLVER_STATUS_WAITING
+
+	func _dns_status() -> int:
+		return answer
+
+
+## Проба, до которой первый ответ не дошёл: пока процесс стоял, сервер сказал о себе и закрыл дверь.
+class LostReply extends ServerProbe:
+	var lose: int = 1
+
+	func _on_auth(id: int, data: PackedByteArray) -> void:
+		if lose > 0:
+			lose -= 1
+		else:
+			super(id, data)
+
+
+## Соединение было — значит, мир жив: переспрашиваем, а не говорим «спит». Не отвечает и после этого — спит.
+func _lost_reply(port: int) -> void:
+	var p: LostReply = LostReply.new()
+	root.add_child(p)
+	var said: Array = [{}]
+	p.finished.connect(func(r: Dictionary) -> void: said[0] = r)
+	p.start(LOOP, port)
+	await _until(func() -> bool: return not (said[0] as Dictionary).is_empty(), 12.0)
+	ok("проба: ответ пропал вместе с соединением — мир переспросили, и он в сети", bool(said[0].get("online", false))
+			and p._tries == 1, "переспросили %d раз | %s" % [p._tries, str(said[0])])
+	said[0] = {}
+	p.lose = 100
+	p.start(LOOP, port)
+	await _until(func() -> bool: return not (said[0] as Dictionary).is_empty(), 20.0)
+	ok("проба: молчит и на третий раз — «спит», без конца не спрашиваем", WorldList.status_line(said[0]) == "спит"
+			and p._tries == ServerProbe.RETRIES and not p.busy(), "%d | %s" % [p._tries, str(said[0])])
+	p.queue_free()
+
+
+## «Наши миры» на медленной связи: имена движок ищет по одному, и живой мир не «спит», пока до его имени идёт очередь.
+func _slow_names(port: int) -> void:
+	var said: Array = [{}, {}]
+	var probes: Array[SlowName] = []
+	for i in 2:
+		var p: SlowName = SlowName.new()
+		root.add_child(p)
+		p.finished.connect(func(r: Dictionary) -> void: said[i] = r)
+		p.start("mir-%d.invalid" % i, port)
+		p.set_process(false)   # время даёт тест
+		probes.append(p)
+	for p in probes:
+		p._step(ServerProbe.DNS_TIMEOUT_MS - 500)
+	probes[0].answer = IP.RESOLVER_STATUS_ERROR
+	probes[0]._step(100)
+	for spent in [100, ServerProbe.DNS_TIMEOUT_MS - 500]:
+		probes[1]._step(spent)
+	ok("проба: первое имя разобрали — у второго срок свой, а не общий на всю очередь", said[0].get("why") == ServerProbe.WHY_DNS_NONE
+			and probes[1].busy() and (said[1] as Dictionary).is_empty(), str(said))
+	probes[1]._step(600)
+	ok("проба: DNS молчит весь срок — «не дозвались», а не «спит»; сервер молчит — «спит»", said[1].get("why") == ServerProbe.WHY_DNS_SLOW
+			and WorldList.status_line(said[0]) == "не дозвались — проверь интернет" and WorldList.status_line(said[1]) == WorldList.status_line(said[0])
+			and not WorldList.can_join(said[1]) and WorldList.status_line(ServerProbe.offline(ServerProbe.WHY_SILENT)) == "спит", str(said))
+	probes[1].answer = IP.RESOLVER_STATUS_WAITING
+	probes[1].start("mir-2.invalid", port)
+	probes[1]._last -= 60000
+	probes[1]._process(0.0)
+	ok("проба: минуту стоял сам телефон — это не срок ответа, ждём дальше", probes[1].busy() and probes[1]._waited <= ServerProbe.STALL_MS,
+			"%d мс" % probes[1]._waited)
+	for p in probes:
+		p.cancel()
+		p.queue_free()
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -1692,6 +1764,8 @@ func _loop() -> bool:
 	ok("проба: по адресу никого нет — «спит»", not (got[0] as Dictionary).is_empty()
 			and not bool(got[0].get("online", true)) and WorldList.status_line(got[0]) == "спит" and not probe.busy(), str(got[0]))
 	probe.queue_free()
+	_slow_names(port)
+	await _lost_reply(port)
 	host.info_provider = Callable()
 
 	# Каналы.
