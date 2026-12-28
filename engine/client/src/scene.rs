@@ -29,6 +29,7 @@ mod hud;
 mod indoors;
 mod interference;
 mod kitten;
+mod knock;
 mod letters;
 mod light;
 mod minimap;
@@ -763,6 +764,11 @@ impl Scene {
         }
     }
 
+    /// У игры давно никого: то, что показывают один раз, подождёт.
+    pub fn tell_idle(&mut self, is_idle: bool) {
+        self.world.is_idle = is_idle;
+    }
+
     /// С прошлого вопроса рассвело или котолёт прилетел в другой край: пора записать мир, как это
     /// делает игра.
     pub fn dawned(&mut self) -> bool {
@@ -1047,6 +1053,7 @@ impl Scene {
         self.wait_pause();
         self.step_story();
         self.step_finale();
+        self.step_answer();
         if self.is_still() {
             return;
         }
@@ -1165,6 +1172,7 @@ impl Scene {
                 ));
             }
         }
+        self.hear_knock();
         self.react();
         // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
         if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {

@@ -52,6 +52,9 @@ const MARGIN: u32 = title::BACKGROUND;
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 /// Короткий щелчок держит кнопку столько шагов, иначе он потерялся бы между кадрами.
 const TAP: u8 = 3;
+/// Столько миллисекунд без единого нажатия — и у игры никого (`FocusHold.IDLE_SEC`): то, что показывают один
+/// раз, подождёт.
+const IDLE: u32 = 30_000;
 /// Правая кнопка мыши среди касаний. У пальцев и левой кнопки номера от нуля.
 pub const SECOND: i32 = -1;
 pub const MIDDLE: i32 = -2;
@@ -216,6 +219,8 @@ pub struct App {
     taps: [u8; 2],
     jump: bool,
     remainder: u32,
+    /// Сколько миллисекунд игру не трогали.
+    quiet: u32,
     notice: Option<(&'static str, u64)>,
     meter: RefCell<Meter>,
     /// На сколько секунд местные часы впереди гринвичских.
@@ -297,6 +302,7 @@ impl App {
             taps: [0; 2],
             jump: false,
             remainder: 0,
+            quiet: 0,
             notice: None,
             meter: RefCell::default(),
             zone: 0,
@@ -338,6 +344,7 @@ impl App {
 
     /// Тронули другое устройство: подсказки и прицел — под него.
     fn play_with(&mut self, device: Device) {
+        self.quiet = 0;
         self.device = device;
         if let Some(scene) = &mut self.scene {
             scene.play_with(device);
@@ -2000,6 +2007,14 @@ impl App {
             let start = Instant::now();
             let (seen, busy) = (scene.discovery.seen, scene.has_window());
             scene.tell_time(worlds::unix_now());
+            // Зажатая клавиша — тоже игра.
+            let is_held = self.keys.contains(&true) || !self.touches.is_empty();
+            self.quiet = if is_held {
+                0
+            } else {
+                self.quiet.saturating_add(frame_ms)
+            };
+            scene.tell_idle(self.quiet >= IDLE);
             let mut autosave = false;
             while self.remainder >= 1000 {
                 self.remainder -= 1000;

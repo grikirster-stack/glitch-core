@@ -419,7 +419,7 @@ impl GameWorld {
 
     /// История ждёт лапу у колокольчика: на стук ещё не ответили, звучит первый ответ или под ним подарок.
     /// Тогда E там — ему, что бы ни стояло рядом.
-    pub(super) fn wants_bell(&self) -> bool {
+    pub fn wants_bell(&self) -> bool {
         let is_open = matches!(self.knock.stage, Stage::Called | Stage::Gift);
         self.has_prologue() && (is_open || self.knock.is_first_reply())
     }
@@ -455,7 +455,7 @@ impl GameWorld {
         }
         let camp = self.land.camp;
         let bell = yard::bell_center(camp);
-        let below = chime.lamp.map(|at| self.floor_under(at));
+        let below = chime.lamp.map(|at| self.floor_under(at, UNDER));
         // Зов слышит и тот, кто живёт далеко от двора: стучат прямо под ним.
         let is_call = !chime.is_soft && !chime.listens();
         for who in 0..self.players() {
@@ -471,7 +471,7 @@ impl GameWorld {
                     w: 2 * wide,
                     h: 2 * tall,
                 };
-                (self.lanterns(around), self.floor_under(at))
+                (self.lanterns(around), self.floor_under(at, UNDER))
             } else {
                 let pool = center((camp.x, camp.y + UNDER));
                 (self.lanterns(worldgen::yard::area(camp)), pool)
@@ -493,12 +493,22 @@ impl GameWorld {
         lit.map(center).collect()
     }
 
-    /// Где под землёй толкнётся свет для того, кто в этой точке: под ближней твердью, хоть он на башне.
-    fn floor_under(&self, at: Vec2) -> Vec2 {
+    /// Где под землёй толкнётся свет для того, кто в этой точке: на столько клеток ниже ближней тверди, хоть он
+    /// на башне.
+    fn floor_under(&self, at: Vec2, depth: i32) -> Vec2 {
         let (x, top) = cell_of(at);
         let is_solid = |y: &i32| self.cells.solid(self.cells.tile(x, y + 1));
         let y = (top..top + AROUND.1).find(is_solid);
-        center((x, y.unwrap_or(top + AROUND.1) + UNDER))
+        center((x, y.unwrap_or(top + AROUND.1) + depth))
+    }
+
+    /// Последняя глава кампании пройдена, и на сигнал маяка отвечают снизу. Чем выше площадка, тем ближе к
+    /// снегу свет: из глубины он ушёл бы за край кадра.
+    pub fn glow_below(&self) -> Vec2 {
+        let (x, y) = cell_of(self.hero.position);
+        let ground = self.land.grass(x) - 1;
+        let depth = (UNDER - (ground - y).max(0)).max(1);
+        self.floor_under(center((x, y.max(ground))), depth)
     }
 
     fn step_chime(&mut self) {
