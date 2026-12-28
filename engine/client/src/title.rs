@@ -360,6 +360,15 @@ pub(crate) fn wide_label(c: &mut Canvas<'_>, rect: Rect, label: &str) {
     );
 }
 
+/// Главная команда сохраняет зелёную заливку при наведении и нажатии.
+pub(crate) const fn primary(on: bool, held: bool) -> u32 {
+    match (on, held) {
+        (true, true) => 0x0e504b,
+        (true, false) => PLAY_HOVER,
+        (false, _) => PLAY_FILL,
+    }
+}
+
 /// Цвет кнопки под рамкой и под пальцем.
 pub(crate) const fn shade(on: bool, held: bool) -> u32 {
     match (on, held) {
@@ -476,7 +485,12 @@ impl App {
             self.atelier_key(Action::Close);
             return true;
         }
-        if menu.editor.take().is_some() || menu.chapters.take().is_some() {
+        if menu.editor.take().is_some() {
+            return true;
+        }
+        if let Some(chapters) = &mut menu.chapters {
+            let plea = chapters.key(Action::Close);
+            self.heed_chapters(plea);
             return true;
         }
         let Some(lobby) = &mut menu.lobby else {
@@ -844,13 +858,7 @@ impl App {
                     c.symbol(x + w - 16, y + 9, 1, &[3, 5, 10, 20, 40, 48, 0], 6, LIGHT);
                 }
                 Play => {
-                    let fill = if pressed {
-                        0x0e504b
-                    } else if selected {
-                        PLAY_HOVER
-                    } else {
-                        PLAY_FILL
-                    };
+                    let fill = primary(selected, pressed);
                     panel(c, rect, MINT, fill);
                     if selected {
                         panel(c, (x + 1, y + 1, w - 2, h - 2), MINT, fill);
