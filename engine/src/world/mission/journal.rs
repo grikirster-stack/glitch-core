@@ -117,8 +117,9 @@ impl GameWorld {
         self.clock.pace = Pace::Story;
         self.mission = Some(mission);
         self.cast_villagers();
+        // Кошелёк и звёзды игрока открываются только после чтения журнала.
         let last = chapter.book().episodes.len() - 1;
-        self.enter_stage(log.stage.min(last));
+        self.follow_stages(log.stage.min(last), true);
         self.tell_all("Продолжаем с того места, где остановились.");
     }
 }

@@ -90,9 +90,11 @@ impl Reset {
         godot: Option<&Path>,
         path: &Path,
     ) -> Result<(), &'static str> {
+        let failed = "Не удалось отложить карту. Место осталось занятым";
+        let _guard = super::lock(own).map_err(|_| failed)?;
         Self::local(own, godot, self.number, path)?;
         let name = path.file_name().ok_or("Нет имени карты")?;
-        let failed = "Не удалось отложить карту. Место осталось занятым";
+        let history = super::history::directory(own, path).map_err(|_| failed)?;
         let time = super::unix_now();
         for n in 1..=99 {
             let bin = own.join(format!("workshop-{}-{time}-{n}", self.number));
@@ -105,8 +107,31 @@ impl Reset {
                 let _ = fs::remove_dir(&bin);
                 return Err("Мастерская изменилась. Выберите её заново");
             }
-            if fs::rename(path, bin.join(name)).is_ok() {
+            // Освобождаем слот последним. До этого времени новая мастерская
+            // не должна получить ни старые рассветы, ни точку входа.
+            let folder = bin.join("history");
+            let backup = folder.join(name);
+            let moved = present(&history);
+            if moved
+                && fs::create_dir(&folder)
+                    .and_then(|_| fs::rename(&history, &backup))
+                    .is_err()
+            {
+                let _ = fs::remove_dir(&folder);
+                let _ = fs::remove_dir(&bin);
+                return Err(failed);
+            }
+            if !present(&history)
+                && self.file.unchanged(path)
+                && fs::rename(path, bin.join(name)).is_ok()
+            {
                 return Ok(());
+            }
+            if moved {
+                if present(&history) || fs::rename(&backup, &history).is_err() {
+                    return Err("Место занято. Прежняя история в отдельной папке");
+                }
+                let _ = fs::remove_dir(&folder);
             }
             let _ = fs::remove_dir(&bin);
             break;
@@ -126,17 +151,21 @@ pub(crate) fn open_workshop(
     number: usize,
     path: &Path,
     player: super::Player,
-) -> Result<(PathBuf, GameWorld), &'static str> {
+    editor: bool,
+) -> Result<(MapFile, GameWorld), &'static str> {
     let stem = slot(number);
     if occupied(own, godot, &stem).as_deref() != Some(path) {
         return Err("Список миров изменился");
     }
-    let world = super::open(path, player)?;
+    let (world, opened) = super::open_file(path, player, None)?;
     if !world.is_workshop() {
         return Err("Здесь сохранён обычный мир");
     }
     let file = if path.parent() == Some(own) && super::is_own(path) {
-        path.to_owned()
+        if editor {
+            let _ = super::history::entry(own, path, world.clock.day, opened.bytes());
+        }
+        opened
     } else {
         first_save(own, &stem, &world).map_err(|_| "Копия не записалась")?
     };
@@ -149,7 +178,7 @@ pub(crate) fn create_workshop(
     godot: Option<&Path>,
     number: usize,
     world: &GameWorld,
-) -> io::Result<PathBuf> {
+) -> io::Result<MapFile> {
     if !(1..=3).contains(&number) || !world.is_workshop() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -187,7 +216,11 @@ pub(crate) fn create_map(
         let previous = std::mem::replace(&mut world.title, title);
         let path = own.join(format!("{stem}.{OWN}"));
         let bytes = save::encode(&world.save());
-        match super::create(&path, &bytes) {
+        let _guard = super::lock(own).map_err(|_| {
+            world.title.clone_from(&previous);
+            WRITE_FAILED
+        })?;
+        match super::create_slot(&path, &bytes) {
             Ok(()) => {
                 let trial = MapFile::new(&path, bytes);
                 return Ok((path, trial));
@@ -204,11 +237,12 @@ pub(crate) fn create_map(
     Err(NO_TITLES)
 }
 
-fn first_save(own: &Path, stem: &str, world: &GameWorld) -> io::Result<PathBuf> {
-    fs::create_dir_all(own)?;
+fn first_save(own: &Path, stem: &str, world: &GameWorld) -> io::Result<MapFile> {
     let path = own.join(format!("{stem}.{OWN}"));
-    super::create(&path, &save::encode(&world.save()))?;
-    Ok(path)
+    let bytes = save::encode(&world.save());
+    let _guard = super::lock(own)?;
+    super::create_slot(&path, &bytes)?;
+    Ok(MapFile::new(&path, bytes))
 }
 
 #[cfg(test)]
@@ -258,6 +292,31 @@ mod tests {
     }
 
     #[test]
+    fn new_worlds_cannot_inherit_another_maps_history() {
+        let own = std::env::temp_dir().join(format!("mur-slot-history-{}", std::process::id()));
+        let archive = own.join("history");
+        for name in ["s_Моя_карта.mgw", "s_Мастерская_2.mgw"] {
+            let folder = archive.join(name);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("d1.mgw"), b"old").unwrap();
+        }
+        let world = workshop();
+        let err = create_workshop(&own, None, 2, &world).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        let mut game = world.play_map(PLAYER).unwrap();
+        let (path, _) = create_map(&own, None, &mut game).unwrap();
+        assert_eq!(path, own.join("s_Моя_карта_2.mgw"));
+        let copy =
+            worlds::create_copy(&own.join("s_Моя_карта.mgw"), save::encode(&game.save())).unwrap();
+        assert_eq!(copy.path(), own.join("s_Моя_карта_3.mgw"));
+        for name in ["s_Моя_карта.mgw", "s_Мастерская_2.mgw"] {
+            assert!(!own.join(name).exists());
+            assert_eq!(fs::read(archive.join(name).join("d1.mgw")).unwrap(), b"old");
+        }
+        fs::remove_dir_all(own).unwrap();
+    }
+
+    #[test]
     fn only_one_window_can_create_the_same_workshop() {
         let own = std::env::temp_dir().join(format!("mur-new-slot-{}", std::process::id()));
         let world = workshop();
@@ -276,8 +335,8 @@ mod tests {
                 result => panic!("два окна создавали мастерскую: {result:?}"),
             }
         });
-        assert_eq!(path, own.join("s_Мастерская_2.mgw"));
-        let saved = save::decode(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(path.path(), own.join("s_Мастерская_2.mgw"));
+        let saved = save::decode(&fs::read(path.path()).unwrap()).unwrap();
         assert!(saved.summary().creative);
         assert_eq!(saved.summary().title, "Мастерская 2");
         fs::remove_dir_all(own).unwrap();

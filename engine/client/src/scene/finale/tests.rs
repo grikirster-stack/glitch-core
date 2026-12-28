@@ -21,6 +21,45 @@ fn buttons(scene: &Scene) -> Vec<Choice> {
 }
 
 #[test]
+fn the_journal_survives_until_the_result_is_written() {
+    let mut trip = Trip::new("win-retry", Device::Keys);
+    trip.app.begin_flight(Chapter::Cargo);
+    trip.live(0.1);
+    trip.scene().touched = true;
+    trip.app.store().unwrap();
+    let own = trip.app.worlds.clone();
+    let journal = flights::path(&own, Chapter::Cargo);
+    assert!(journal.is_file());
+    let purse = || crate::worlds::purse(&own, &crate::worlds::profile(&own, None)).fish;
+    let before = purse();
+    let busy = own.join("settings.tmp");
+    std::fs::create_dir(&busy).unwrap();
+    trip.finish();
+    assert!(trip.app.pending_pass);
+    assert_eq!(purse(), before);
+    assert!(!crate::worlds::profile(&own, None).has_passed(Chapter::Cargo));
+    // До итога игра ещё записывает последние дела. Журнал должен
+    // открываться на последнем этапе даже после перезапуска клиента.
+    let player = crate::worlds::player(&trip.app.profile, Device::Keys);
+    let (saved, _) = flights::resume(&own, Chapter::Cargo, player);
+    let mission = saved.unwrap().mission.unwrap();
+    assert_eq!(mission.stage + 1, Chapter::Cargo.book().episodes.len());
+    assert!(trip.app.version.as_ref().unwrap().unchanged(&journal));
+    // Сразу идём дальше, без сворачивания, которое само записало бы кошелёк.
+    trip.live(1.5);
+    trip.press(Action::Enter);
+    assert!(trip.scene().has_finale());
+    assert_eq!(purse(), before);
+    std::fs::remove_dir(&busy).unwrap();
+    trip.press(Action::Enter);
+    let next = trip.scene().world.mission.as_ref().unwrap();
+    assert_eq!(next.chapter, Chapter::Launch);
+    assert!(crate::worlds::profile(&own, None).has_passed(Chapter::Cargo));
+    assert!(purse() > before);
+    assert!(!journal.exists());
+}
+
+#[test]
 fn a_win_is_written_at_once_and_leads_on() {
     let mut trip = Trip::new("win", Device::Keys);
     trip.app.begin_flight(Chapter::Cargo);

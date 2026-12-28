@@ -44,6 +44,7 @@ pub(crate) enum Spot {
 pub(super) enum Plea {
     Close,
     Fly(Chapter),
+    Confirm(Chapter),
     Restart(Chapter),
 }
 
@@ -62,7 +63,7 @@ pub(super) struct List {
     chosen: Chapter,
     focus: Spot,
     /// «Сначала» уже нажали. Со второго раза глава и правда начнётся сначала.
-    is_sure: bool,
+    restart: Option<crate::worlds::MapFile>,
     /// Почему глава не открылась.
     told: String,
 }
@@ -99,7 +100,9 @@ impl List {
     }
 
     pub fn press(&mut self, spot: Spot) -> Option<Plea> {
-        let is_sure = std::mem::take(&mut self.is_sure);
+        if spot != Spot::Anew {
+            self.restart = None;
+        }
         self.told.clear();
         match spot {
             Spot::Chapter(chapter) if !self.row(chapter).is_open => {
@@ -108,8 +111,11 @@ impl List {
             }
             Spot::Chapter(chapter) => self.chosen = chapter,
             Spot::Go => return Some(Plea::Fly(self.chosen)),
-            Spot::Anew if is_sure => return Some(Plea::Restart(self.chosen)),
-            Spot::Anew => self.is_sure = true,
+            Spot::Anew if self.restart.is_some() => return Some(Plea::Restart(self.chosen)),
+            Spot::Anew => {
+                self.focus = spot;
+                return Some(Plea::Confirm(self.chosen));
+            }
             Spot::Back => return Some(Plea::Close),
         }
         self.focus = spot;
@@ -140,7 +146,7 @@ impl List {
             _ => now,
         };
         self.focus = spots[next].0;
-        self.is_sure = false;
+        self.restart = None;
         self.told.clear();
         if let Spot::Chapter(chapter) = self.focus {
             self.chosen = chapter;
@@ -151,7 +157,7 @@ impl List {
     fn label(&self, spot: Spot) -> &'static str {
         let row = self.row(self.chosen);
         match spot {
-            Spot::Anew if self.is_sure => "Точно?",
+            Spot::Anew if self.restart.is_some() => "Точно?",
             Spot::Anew => "Сначала",
             Spot::Back => "Назад",
             _ if row.is_kept => "Продолжить",
@@ -171,7 +177,7 @@ impl List {
         }
         let teaches = format!("Чему учит: {}", book.teaches);
         c.label(ROW.0, y + 3, 1, &text::cut(&teaches, LETTERS.1), LIGHT);
-        let told = if self.is_sure {
+        let told = if self.restart.is_some() {
             "Журнал этой главы забудется. Нажми ещё раз, если уверен"
         } else {
             &self.told
@@ -248,7 +254,7 @@ impl App {
                 rows,
                 chosen,
                 focus: Spot::Chapter(chosen),
-                is_sure: false,
+                restart: None,
                 told: String::new(),
             });
         }
@@ -257,16 +263,33 @@ impl App {
     /// Сделать то, о чём просит эта страница.
     pub(super) fn heed_chapters(&mut self, plea: Option<Plea>) {
         let Some(plea) = plea else { return };
-        if let Some(menu) = &mut self.menu {
-            menu.chapters = None;
-        }
-        match plea {
-            Plea::Close => {}
-            Plea::Fly(chapter) => self.begin_flight(chapter),
-            Plea::Restart(chapter) => {
-                flights::discard(&self.worlds, chapter);
-                self.begin_flight(chapter);
+        let Some(menu) = &mut self.menu else { return };
+        let Some(list) = &mut menu.chapters else {
+            return;
+        };
+        let chapter = match plea {
+            Plea::Close => {
+                menu.chapters = None;
+                return;
             }
-        }
+            Plea::Confirm(chapter) => {
+                list.restart = flights::snapshot(&self.worlds, chapter);
+                if list.restart.is_none() {
+                    list.told = "Журнал недоступен".into();
+                }
+                return;
+            }
+            Plea::Fly(chapter) => chapter,
+            Plea::Restart(chapter) => {
+                let version = list.restart.take();
+                if flights::discard(&self.worlds, chapter, version.as_ref()).is_err() {
+                    list.told = "Журнал изменился или недоступен".into();
+                    return;
+                }
+                chapter
+            }
+        };
+        menu.chapters = None;
+        self.begin_flight(chapter);
     }
 }

@@ -252,7 +252,7 @@ impl App {
                 let godot = self.saves.as_deref();
                 let opened = match &card.slots[index] {
                     Some(path) => {
-                        worlds::open_workshop(&self.worlds, godot, index + 1, path, player)
+                        worlds::open_workshop(&self.worlds, godot, index + 1, path, player, !play)
                     }
                     None => {
                         let world = if card.flat {
@@ -261,7 +261,7 @@ impl App {
                             GameWorld::new_workshop(card.seed, card.biome, player, index + 1)
                         };
                         worlds::create_workshop(&self.worlds, godot, index + 1, &world)
-                            .map(|path| (path, world))
+                            .map(|file| (file, world))
                             .map_err(|e| match e.kind() {
                                 std::io::ErrorKind::AlreadyExists => "Место уже занято",
                                 _ => "Мир не записался",
@@ -269,8 +269,9 @@ impl App {
                     }
                 };
                 match opened {
-                    Ok((path, world)) => {
-                        self.file = path;
+                    Ok((file, world)) => {
+                        self.file = file.path().to_owned();
+                        self.version = Some(file);
                         self.first_write = false;
                         self.start_world(world, None);
                         if play {
