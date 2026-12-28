@@ -10,13 +10,14 @@ use crate::{
     catalog::Item,
     chat::Words,
     craft::Line,
+    scheme::{Page, PAGES},
     skills::{Perk, Skill},
     state::State,
     terrain::Biome,
     world::work::Deal,
     worldgen::Cell,
 };
-use alloc::string::String;
+use alloc::{string::String, vec::Vec};
 
 #[derive(Clone, Debug, PartialEq, State)]
 pub enum Command {
@@ -103,6 +104,9 @@ pub enum Command {
         cell: Cell,
         op: ConsoleOp,
     },
+    /// Поставить призрак схемы с этой страницы тетради или убрать свой.
+    StartGhost(usize),
+    DropGhost,
 }
 
 impl Command {
@@ -139,6 +143,8 @@ pub enum Outcome {
     Is(bool),
     /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
     Heard(Option<String>),
+    /// Строки в ленту.
+    Told(Vec<String>),
 }
 
 impl GameWorld {
@@ -223,6 +229,12 @@ impl GameWorld {
             Command::Console { cell, op } => {
                 Outcome::Words(self.adjust_console(cell, op).unwrap_or_default())
             }
+            Command::StartGhost(page) => {
+                let scheme = PAGES.get(page).map(Page::scheme);
+                let said = scheme.map(|scheme| self.start_ghost(&scheme));
+                Outcome::Told(said.unwrap_or_default())
+            }
+            Command::DropGhost => Outcome::Told(self.drop_ghost()),
         }
     }
 

@@ -40,6 +40,7 @@ pub mod hero;
 pub mod inventory;
 pub mod paws;
 pub mod room;
+pub mod scheme;
 pub mod skills;
 
 // Мир, в котором играют: всё это вместе. И он же байтами.

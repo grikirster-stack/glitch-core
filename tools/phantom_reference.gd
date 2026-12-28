@@ -28,18 +28,6 @@ func _run() -> void:
 	_spend_nights(NIGHT_OUTPUT, "Ночь у базы", 5000)
 
 
-## Скрипт игры с заменами в тексте. Каждая должна найтись.
-func _rewrite(path: String, swaps: Array) -> GDScript:
-	var script: GDScript = load(path)
-	for pair: Array in swaps:
-		assert(script.source_code.contains(pair[0]), pair[0])
-		script.source_code = script.source_code.replace(pair[0], pair[1])
-	if script.reload() != OK:
-		printerr("Не собрался ", path)
-		quit(1)
-	return script
-
-
 ## Табло помнит, когда поставили рекорд. Секундомер у каждого запуска свой, а часы мира — одни. Канатка уже
 ## стоит, и на другой код она переходит только заново.
 func _tame_scoreboard() -> void:

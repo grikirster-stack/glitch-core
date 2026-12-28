@@ -433,6 +433,7 @@ impl GameWorld {
                 | Omen::Bite { .. }
                 | Omen::Smashed { .. }
                 | Omen::Wrecked { .. }
+                | Omen::Fitted { .. }
                 | Omen::Blare { .. }
                 | Omen::Blast { .. }
                 | Omen::Frost { .. }

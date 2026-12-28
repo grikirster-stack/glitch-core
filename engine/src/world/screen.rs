@@ -7,6 +7,7 @@ use crate::{
     beams::{STEPS, WHITE},
     catalog::Machine,
     godot::Variant,
+    scheme::unpack_screen,
     state::State,
     worldgen::Cell,
 };
@@ -261,6 +262,15 @@ impl GameWorld {
         edit(&mut after);
         if after != before {
             after.write(&mut self.buildings[i].record);
+        }
+    }
+
+    /// Показать то, что записано в схеме: точки, цвет и алфавит.
+    pub(super) fn fill_screen(&mut self, i: usize, dir: i64, mode: i64) {
+        if let Some((dots, color, abc)) = unpack_screen(dir, mode) {
+            self.change_screen(i, |screen| {
+                (screen.dots, screen.color, screen.abc) = (dots, color, abc);
+            });
         }
     }
 

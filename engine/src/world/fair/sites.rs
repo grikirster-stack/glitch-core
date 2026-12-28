@@ -446,7 +446,7 @@ impl GameWorld {
         }
         let record = building::record(kind, cell, own);
         let building = Building::read(record, |cell| self.is_open(cell))?;
-        self.raise(building);
+        self.install(building);
         Some(self.buildings.len() - 1)
     }
 

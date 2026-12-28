@@ -1,7 +1,11 @@
 //! Вышивка этой версии. Профиль Godot и общие настройки только читаем.
 use super::{godot_folders, purse::Orders, settings, Wallet};
-use mur_glitch_core::{atelier::shop::Purchase, godot::Variant, profile::Profile};
 use mur_glitch_core::{atelier::Atelier, godot::ConfigFile};
+use mur_glitch_core::{
+    atelier::{shop::Purchase, show::Score},
+    godot::Variant,
+    profile::Profile,
+};
 use std::{
     fs::{self, File},
     hash::{BuildHasher, RandomState},
@@ -75,7 +79,14 @@ pub(crate) fn load(own: &Path, godot: Option<&Path>) -> io::Result<Atelier> {
     Ok(Atelier::read(&load_config(own, godot)?))
 }
 
-fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
+pub(crate) fn for_editor(own: &Path, godot: Option<&Path>) -> io::Result<(Atelier, Score, usize)> {
+    let config = load_config(own, godot)?;
+    let state = Atelier::read(&config);
+    let crew = state.crew(&config);
+    Ok((state, super::show::total(own, &config), crew))
+}
+
+pub(super) fn load_config(own: &Path, godot: Option<&Path>) -> io::Result<ConfigFile> {
     let mut config = original(godot)?;
     let legacy = Atelier::read(&config);
     config.cover(parse(&settings(own)?)?);
@@ -96,7 +107,25 @@ pub(crate) fn save(
     save_locked(own, godot, before, after)
 }
 
-fn lock(own: &Path) -> io::Result<File> {
+/// Выбор хозяйства хранится отдельно от рисунка. Номер из старой игры
+/// сохраняет силу до первого местного выбора, в том числе «без наряда».
+pub(crate) fn next_crew(
+    own: &Path,
+    godot: Option<&Path>,
+    state: &Atelier,
+    current: usize,
+) -> io::Result<usize> {
+    let _guard = lock(own)?;
+    let (fresh, _, selected) = for_editor(own, godot)?;
+    if selected != current || &fresh != state {
+        return Err(io::Error::other("Наряд уже изменился"));
+    }
+    let next = fresh.next_crew(current);
+    super::set(own, "atelier", "crew", Variant::Int(next as i64))?;
+    Ok(next)
+}
+
+pub(super) fn lock(own: &Path) -> io::Result<File> {
     fs::create_dir_all(own)?;
     let lock = File::options()
         .create(true)

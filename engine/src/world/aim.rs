@@ -122,7 +122,9 @@ impl GameWorld {
             Place::Gondola => near,
             _ => {
                 let turns = self.building_at(here).map(|i| &self.buildings[i]);
-                if near && turns.is_some_and(Building::turns) || self.can_place(here) {
+                let turns = near && turns.is_some_and(Building::turns);
+                // О клетке призрака котик скажет сам, если она далеко или занята.
+                if turns || self.can_place(here) || self.ghost_at(here).is_some() {
                     return Some(Aim::at(here));
                 }
                 return self.room_towards(tap).map(Aim::at);
@@ -231,7 +233,8 @@ impl GameWorld {
         soiled && is_open(&self.aim_space(), &self.hero, (cell.x, cell.y))
     }
 
-    /// Последняя свободная клетка на пути лапы к пальцу, до первой преграды.
+    /// Последняя свободная клетка на пути лапы к пальцу, до первой преграды. В призрак схемы ставят только
+    /// касанием по нему самому.
     fn room_towards(&self, tap: Vec2) -> Option<Cell> {
         let from = self.hero.position;
         let away = (tap - from).length();
@@ -251,7 +254,7 @@ impl GameWorld {
                 break;
             }
             let cell = Cell { x, y };
-            if last != Some(cell) && self.can_place(cell) {
+            if last != Some(cell) && self.can_place(cell) && self.ghost_at(cell).is_none() {
                 last = Some(cell);
             }
         }

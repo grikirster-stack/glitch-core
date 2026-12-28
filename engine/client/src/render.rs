@@ -597,6 +597,7 @@ impl Canvas<'_> {
             | Action::Pulse
             | Action::Rocket
             | Action::Journal
+            | Action::Schemes
             | Action::Skills
             | Action::Gift
             | Action::RollCall

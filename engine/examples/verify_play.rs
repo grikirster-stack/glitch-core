@@ -29,11 +29,12 @@ use mur_glitch_core::{
     lore::Comfort,
     math::Vec2,
     paws::{Event, Hands},
+    scheme::PAGES,
     skis::Stand,
     terrain::Lands,
     world::{
-        Ball, Best, Cabin, Flask, GameWorld, Haven, Input, Lift, Omen, Picked, Plight, Potion,
-        RainbowCat, RainbowEvent, Reply, Snag, Speech, Tended, Walker,
+        Ball, Best, Cabin, Command, Firework, Flask, GameWorld, Haven, Input, Lift, Omen, Outcome,
+        Picked, Plight, Potion, RainbowCat, RainbowEvent, Reply, Snag, Speech, Tended, Walker,
     },
     worldgen::Cell,
 };
@@ -123,6 +124,9 @@ pub fn check(system: &str) {
                     }
                     Some([Variant::String(name), about @ ..]) if name == "fade" => {
                         fade(&mut world, about);
+                    }
+                    Some([Variant::String(name), about @ ..]) if name.ends_with("scheme") => {
+                        failures += usize::from(!press_book(&title, &mut world, about));
                     }
                     Some([Variant::String(name), ..]) if name == "console" => {
                         let heard = world.ear.cues.len();
@@ -252,6 +256,9 @@ pub fn check(system: &str) {
                     let rust = world.balls.list.iter().flat_map(Ball::numbers);
                     same &= agree(&when, "мячики", balls, rust)
                         & meet_players(&when, &world, expected, frame, &mut goals);
+                }
+                if let Some(ghost) = expected.list("ghosts").get(frame) {
+                    same &= agree(&when, "призрак", ghost, haunt(&world));
                 }
                 same &= desks.meet(&when, &world, expected, frame);
                 same &= fairground.meet(&when, &world, expected, frame);
@@ -754,6 +761,60 @@ fn douse(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
         );
     }
     same
+}
+
+/// Котик нажал в тетради «Построить по схеме», а без страницы — «Убрать призрак». Сошлось ли, чего страница
+/// просит, что тетрадь ответила и где встали клетки.
+fn press_book(room: &str, world: &mut GameWorld, act: &[Variant]) -> bool {
+    let (command, said) = match act {
+        [Variant::Int(page), Variant::String(tip), said, _] => {
+            let page = *page as usize;
+            let ours = world.scheme_tip(&PAGES[page].scheme()).unwrap_or_default();
+            if ours != *tip {
+                eprintln!("{room}, страница {page}\n  Godot {tip}\n  Rust  {ours}");
+                return false;
+            }
+            (Command::StartGhost(page), said)
+        }
+        [said] => (Command::DropGhost, said),
+        _ => panic!("не о тетради: {act:?}"),
+    };
+    let Outcome::Told(words) = world.fulfil(command) else {
+        panic!("тетрадь ответила не строками");
+    };
+    let words: Vec<Variant> = words.into_iter().map(Variant::String).collect();
+    let spots = world.ghost_of(0).into_iter().flat_map(|ghost| &ghost.cells);
+    let spots = spots.flat_map(|spot| {
+        let Cell { x, y } = spot.cell;
+        [x.into(), y.into(), spot.item.0.into(), spot.dir, spot.mode]
+    });
+    let spots: Vec<i64> = spots.collect();
+    let stands = match act.get(3) {
+        Some(Variant::PackedInt64Array(godot)) => *godot == spots,
+        _ => spots.is_empty(),
+    };
+    let same = stands && said.as_array() == Some(&*words);
+    if !same {
+        eprintln!("{room}, тетрадь\n  Godot {act:?}\n  Rust  {words:?}, {spots:?}");
+    }
+    same
+}
+
+/// Что в лапе, какие клетки призрака готовы, сколько секунд он гаснет и где вспыхнул салют.
+fn haunt(world: &GameWorld) -> impl Iterator<Item = f64> + '_ {
+    let ghost = world.ghost_of(0);
+    let spots = ghost.into_iter().flat_map(|ghost| &ghost.cells);
+    let spots = spots.map(|spot| f64::from(spot.is_done));
+    let age = ghost.map(|ghost| ghost.done.unwrap_or(-1.0));
+    let bursts = world
+        .fireworks
+        .iter()
+        .filter_map(|firework| match firework {
+            Firework::Burst { at, .. } => Some([at.x(), at.y()]),
+            _ => None,
+        });
+    let held = once(world.bag.selected as f64);
+    held.chain(spots).chain(age).chain(bursts.flatten())
 }
 
 /// Чары на котике под этим номером вот-вот пройдут.

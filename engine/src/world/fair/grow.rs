@@ -275,6 +275,8 @@ impl GameWorld {
             return false;
         }
         let (bake, fruit) = self.her_pie();
+        // «Подвоз»: сундук перед котиком, печка с другой стороны пульта.
+        let courier = Tape::starter(0).unwrap_or_default();
         let number = |item: Item| i64::from(item.0);
         let order = Variant::from_iter([0, number(bake.item()), PIES.into()]);
         let ember = [
@@ -284,7 +286,7 @@ impl GameWorld {
         ];
         let console = [
             ("dir", 1.into()),
-            ("tape", Tape::courier().numbers().collect()),
+            ("tape", courier.numbers().collect()),
             ("want", number(fruit).into()),
         ];
         let plan: [(Kind, Spot, Vec<(&str, Variant)>); 7] = [

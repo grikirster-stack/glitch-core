@@ -341,6 +341,20 @@ pub struct Blocks {
 #[derive(Clone, Debug, Default, Eq, PartialEq, State)]
 pub struct Tape(Vec<Cmd>);
 
+/// Готовые ленты (`STARTERS`): их ставит призрак схемы. Номер ленты записан в схеме, поэтому новые дописывают
+/// в конец. Первой стоит команда, на которой котик может встать: по следующему лучу он попробует снова, а не
+/// уйдёт с места.
+const STARTERS: [&[Cmd]; 4] = [
+    // Подвоз: сундук перед котиком, приёмник с другой стороны пульта.
+    &[Take, Turn, Step, Put, Turn, Step],
+    // Сторож: четыре шага туда и обратно.
+    &[Repeat(9), Repeat(4), Step, End, Turn, End],
+    // Лазутчик снимает из копилки соседа по рыбке раз в четыре секунды: столько замок погашен.
+    &[While, Step, End, Repeat(5), Take, Repeat(7), Wait, End, End],
+    // Шахтёр: на клетку вниз, кругом и целый ряд. Дальше его пустит мигалка.
+    &[Delve, Turn, Repeat(9), If, Dig, End, Step, End],
+];
+
 const FULL: &str = "Лента полна: на ней 16 команд.";
 const NO_ROOM: &str = "Блоку нужны две клетки: ему и его «конец». На ленте места нет.";
 const END_ALONE: &str = "«Конец» встаёт сам — вместе со своим блоком.";
@@ -351,9 +365,10 @@ impl Tape {
         Self(cmds.into_iter().take(LONG).collect())
     }
 
-    /// Готовая лента «Носильщик»: возьми, кругом, шаг, положи, кругом, шаг.
-    pub fn courier() -> Self {
-        Self::new([Take, Turn, Step, Put, Turn, Step])
+    /// Готовая лента под этим номером.
+    pub fn starter(number: i64) -> Option<Self> {
+        let cmds = STARTERS.get(usize::try_from(number).ok()?)?;
+        Some(Self::new(cmds.iter().copied()))
     }
 
     /// Лента перфокарты из её байтов, после команд — нули. `None` — котик такой не поймёт.

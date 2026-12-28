@@ -13,6 +13,7 @@ mod pause;
 mod progress;
 mod request;
 mod sample;
+mod schemes;
 mod steer;
 mod telescope;
 
@@ -39,6 +40,7 @@ pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
+pub(super) use schemes::SchemeBook;
 pub(super) use telescope::{Heard, Lookout};
 
 /// Сколько секунд держится ответ окна и вспышка строки.
@@ -297,6 +299,7 @@ impl Scene {
             || self.display.is_some()
             || self.is_chatting()
             || self.journal.is_some()
+            || self.schemes.is_some()
             || self.is_paused()
     }
 
@@ -416,7 +419,7 @@ impl Scene {
         if self.is_paused() {
             return self.turn_back();
         }
-        if self.fold_clockwork() {
+        if self.fold_clockwork() || self.fold_schemes() {
             return;
         }
         let list = self.sample.take_if(|sample| sample.is_over_box());
@@ -427,7 +430,7 @@ impl Scene {
 
     pub fn close_window(&mut self) {
         (self.sample, self.board, self.lookout) = (None, None, None);
-        self.journal = None;
+        (self.journal, self.schemes) = (None, None);
         (self.neuron, self.clockwork) = (None, None);
         self.display = None;
         self.chat_panel = None;
@@ -523,6 +526,8 @@ impl Scene {
             self.press_telescope();
         } else if self.journal.is_some() {
             self.press_journal();
+        } else if self.schemes.is_some() {
+            self.press_schemes();
         } else {
             self.press_bag(at, second, quick);
         }
@@ -676,6 +681,7 @@ impl Scene {
         self.slide_display();
         self.slide_sample();
         self.slide_journal();
+        self.slide_schemes();
         let step = self.plan().step;
         if let Some((start, turned)) = &mut self.window.drag {
             let rows = (*start - at.1) / step;
@@ -689,6 +695,7 @@ impl Scene {
         self.release_display();
         self.release_sample();
         self.release_journal();
+        self.release_schemes();
         let Some((start, turned)) = self.window.drag.take() else {
             return;
         };
@@ -706,6 +713,9 @@ impl Scene {
         }
         if self.journal.is_some() {
             return self.scroll_journal(rows);
+        }
+        if self.schemes.is_some() {
+            return self.scroll_schemes(rows);
         }
         if !self.window.open {
             return;
@@ -741,6 +751,9 @@ impl Scene {
     pub(super) fn step_window(&mut self) {
         if let Some(journal) = &mut self.journal {
             journal.step(STEP);
+        }
+        if let Some(book) = &mut self.schemes {
+            book.step(STEP);
         }
         let sends = self.has_cargo();
         let window = &mut self.window;

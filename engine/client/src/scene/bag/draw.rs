@@ -66,6 +66,9 @@ impl Scene {
             self.draw_clockwork(canvas, panel);
             return;
         }
+        if let Some(book) = &self.schemes {
+            return self.draw_schemes(canvas, book);
+        }
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(panel) = &self.chat_panel {
             return self.draw_chat(&mut stage, panel);

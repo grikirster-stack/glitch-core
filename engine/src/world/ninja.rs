@@ -104,6 +104,9 @@ pub struct Ninja {
     gone: bool,
     /// Нанялся: номер имени и столбец места, пиксели.
     hired: Option<(u8, f64)>,
+    /// Для местного рисунка по пути на работу. В сетевом снимке его нет.
+    #[state(skip)]
+    pub hire_owner: Option<i64>,
 }
 
 /// Память об отрядах.
@@ -181,6 +184,7 @@ impl Ninja {
             rng,
             gone: false,
             hired: None,
+            hire_owner: None,
         }
     }
 
@@ -556,7 +560,11 @@ impl GameWorld {
         self.omens.push(Omen::Freed { at, credit });
         self.crew.freed += 1;
         if let Some(who) = credit {
-            ninja.hired = self.as_cat(who, |world| world.thank_hero(at));
+            ninja.hired = self.as_cat(who, |world| {
+                let job = world.thank_hero(at);
+                ninja.hire_owner = job.map(|_| world.uid);
+                job
+            });
             if let Some((_, goal)) = ninja.hired {
                 ninja.facing = if goal >= at.x() { 1 } else { -1 };
             }

@@ -26,6 +26,7 @@ fn profile_written_by_godot_opens_completely() {
         nick: Some("Мурзик 7".into()),
         look: 0x1347,
         chest: None,
+        crew_patch: None,
         hat: None,
         light_threads: 0,
         shiny_threads: 0,
@@ -60,6 +61,7 @@ fn profile_written_by_godot_opens_completely() {
         album: Lands(0b1000001),
         cards: Vec::new(),
         solved: Solved::default(),
+        shifts: Default::default(),
     };
     assert_eq!(Profile::read(&config), expected);
 
@@ -256,4 +258,20 @@ fn the_embroidered_hat_has_four_rows_and_an_empty_one_does_not_hide_the_ears() {
     }
     let cells = hat("\"000000000000000000000000000000Af\"").unwrap();
     assert_eq!(&cells[30..], &[10, 15]);
+}
+
+#[test]
+fn the_crew_can_wear_another_unlocked_outfit() {
+    let read = |crew: i32| {
+        let text = format!(
+            "[atelier]\noutfits=2\noutfit=0\ncrew={crew}\nchest=\"{}\"\nwardrobe=[\"\", \"{}\"]\n",
+            "1".repeat(56),
+            "2".repeat(56),
+        );
+        Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap()).crew_patch
+    };
+    assert_eq!(read(0), None);
+    assert_eq!(read(1), Some([1; 56]));
+    assert_eq!(read(2), Some([2; 56]));
+    assert_eq!(read(3), None);
 }

@@ -57,6 +57,7 @@ type Place = [i8; 4];
 
 pub struct Pen<'a> {
     canvas: &'a mut Canvas,
+    crew: Option<cat::patch::Stitch<'a>>,
     /// Столбцы корпуса, где на верхней кромке пророс лишайник.
     moss: u16,
     /// Секунды: языки огня, пузыри, мигание.
@@ -72,10 +73,16 @@ impl<'a> Pen<'a> {
         let grows = |k: &u32| seed >> k & 3 == 0 || (u64::from(seed) + u64::from(k * 7)) % 11 == 0;
         Self {
             canvas,
+            crew: None,
             moss: (0..16).filter(grows).map(|k| 1 << k).sum(),
             time,
             big: 1.,
         }
+    }
+
+    /// Форма хозяина постройки. У значков на панели её нет.
+    pub fn with_crew(self, crew: Option<cat::patch::Stitch<'a>>) -> Self {
+        Self { crew, ..self }
     }
 
     /// Рисуем для телефона: лента заводного котика вдвое крупнее.

@@ -251,6 +251,28 @@ fn a_card_keeps_the_tape_and_goes_to_the_world_and_to_a_friend() {
 }
 
 #[test]
+fn the_oldest_card_leaves_only_for_a_new_one() {
+    let mut scene = desk();
+    for steps in 1..=cards::MINE {
+        let card = Card::new(&Tape::new(vec![Step; steps]), "Мурка").unwrap();
+        cards::put(&mut scene.cards, card, cards::MINE);
+    }
+    press(&mut scene, Key::Cmd(Step));
+    press(&mut scene, Key::Cards);
+    press(&mut scene, Key::Save);
+    assert_eq!(note(&scene), "Лента записана на карту 12.");
+    press(&mut scene, Key::Fold);
+    press(&mut scene, Key::Cmd(Turn));
+    press(&mut scene, Key::Cards);
+    press(&mut scene, Key::Save);
+    assert_eq!(
+        note(&scene),
+        "Лента записана на карту 12. Самая старая карта ушла: их не больше 12."
+    );
+    assert_eq!(scene.cards.len(), cards::MINE);
+}
+
+#[test]
 fn cards_and_tasks_wait_in_the_profile_after_a_restart() {
     let dir = std::env::temp_dir().join(format!("mur-cards-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap();

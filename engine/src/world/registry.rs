@@ -150,33 +150,53 @@ impl GameWorld {
         if kind == Kind::WormBurrow {
             own.push(("coat", Variant::Int(self.sower.coat.into())));
         }
-        let mut record = match kind {
-            Kind::RainbowCore => rainbow::record(cell),
-            _ => building::record(kind, cell, own),
-        };
         // Чья это работа, помнит любая постройка, но хозяина мира в файле не подписывают.
-        record.set_or_drop("by", (self.uid > 0).then_some(self.uid));
-        let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
-        if self.is_workshop() {
-            self.placement += 1;
-            building.placement = self.placement;
+        if self.uid > 0 {
+            own.push(("by", Variant::Int(self.uid)));
         }
-        self.raise(building);
-        let i = self.buildings.len() - 1;
+        let i = self.erect(kind, cell, own)?;
         match kind {
             Kind::Mail | Kind::Pail => {}
             Kind::Stall => self.open_stall(i),
             _ if farm => self.settle_waiting(i),
             _ => {}
         }
-        if kind == Kind::RainbowCore {
-            self.rainbow.cell = Some(cell);
-        }
         Ok(())
     }
 
+    /// Поставить постройку без хозяина: так мастерская ставит блоки схемы. Возвращает её номер.
+    pub(super) fn build_unowned(&mut self, kind: Kind, cell: Cell) -> Result<usize, Denial> {
+        self.check_site(kind, cell)?;
+        self.erect(kind, cell, Vec::new())
+    }
+
+    fn erect(
+        &mut self,
+        kind: Kind,
+        cell: Cell,
+        own: Vec<(&str, Variant)>,
+    ) -> Result<usize, Denial> {
+        let mut record = match kind {
+            Kind::RainbowCore => rainbow::record(cell),
+            _ => building::record(kind, cell, Vec::new()),
+        };
+        for (key, value) in own {
+            record.set(key, value);
+        }
+        let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        if self.is_workshop() {
+            self.placement += 1;
+            building.placement = self.placement;
+        }
+        self.install(building);
+        if kind == Kind::RainbowCore {
+            self.rainbow.cell = Some(cell);
+        }
+        Ok(self.buildings.len() - 1)
+    }
+
     /// Поставить готовую постройку и её запись в лучах.
-    pub(super) fn raise(&mut self, building: Building) {
+    pub(super) fn install(&mut self, building: Building) {
         let cell = building.cell;
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
@@ -273,14 +293,32 @@ impl GameWorld {
         let skip_race = kind == Kind::Sensor && !self.takes_part(self.buildings[i].builder);
         if let Some(placed) = self.beams.at_mut(index(cell)) {
             placed.turn(positions);
-            if kind == Kind::RequestBox {
-                self.buildings[i].record.set("asks", 1u8 << placed.dir);
-            }
             if skip_race && placed.dir == RACE {
                 placed.turn(positions);
             }
         }
-        match &mut self.buildings[i].work {
+        self.settle_turn(i);
+    }
+
+    /// Поставить постройку в это положение.
+    pub(super) fn face(&mut self, i: usize, dir: u8) {
+        if self.beams.placed()[i].dir == dir {
+            return;
+        }
+        if let Some(placed) = self.beams.at_mut(index(self.buildings[i].cell)) {
+            placed.face(dir);
+        }
+        self.settle_turn(i);
+    }
+
+    /// Положение сменилось — постройка начинает своё дело заново.
+    fn settle_turn(&mut self, i: usize) {
+        let building = &mut self.buildings[i];
+        if building.kind == Kind::RequestBox {
+            let asks = 1u8 << self.beams.placed()[i].dir;
+            building.record.set("asks", asks);
+        }
+        match &mut building.work {
             Work::Sensor(wait) => *wait = 0.0,
             Work::Goal(score) | Work::Hoop(score) => score.turn(),
             Work::Console(_) => self.turn_console(i),
