@@ -11,8 +11,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::Biome,
     world::{
-        herbarium, petal, Bud, Deed, FarmEvent, GameWorld, Input, Player, PressState, Reply, Work,
-        RAINBOW, STEP,
+        herbarium, petal, Bud, Deed, FarmEvent, GameWorld, Input, PickedFlower, Player, PressState,
+        Reply, Work, RAINBOW, STEP,
     },
     worldgen::Cell,
 };
@@ -281,7 +281,15 @@ fn a_bud_opens_in_the_colour_of_its_light() {
     let (mut world, bud) = grow(&[BLUE]);
     assert_eq!((bloom(&world, bud), world.blooms), (BLUE, 2));
     let reply = press_e(&mut world, at(3, 0), Item::NONE, 0);
-    assert_eq!(reply, Some(Reply::Plucked(petal(BLUE), Some(1))));
+    assert_eq!(
+        reply,
+        Some(Reply::Plucked(PickedFlower {
+            item: petal(BLUE),
+            found: Some(1),
+            have: 3,
+            first_rocket: false
+        }))
+    );
     assert_eq!(world.bag.count_of(Item::PETAL_B), 3);
     assert_eq!((bloom(&world, bud), herbarium(&world.bag)), (0, 1));
     let (rainbow, bud) = grow(&[RED, GREEN, BLUE]);
