@@ -148,3 +148,73 @@ fn every_spot_is_reachable_with_the_d_pad() {
         assert!(missing.is_empty(), "{canvas:?}: {missing:?}");
     }
 }
+
+#[test]
+fn the_armed_thread_survives_a_swatch_in_its_group_only() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.cfg"), "[wallet]\nfish=160\n").unwrap();
+    let mut app = run.enter();
+    tap(&mut app, Spool);
+    assert_eq!((ed(&app).state.free(), ed(&app).fish), (16, 150));
+    tap(&mut app, Shine);
+    assert_eq!(ed(&app).armed, Some(Purchase::Shine(3)));
+    tap(&mut app, Swatch(6));
+    assert_eq!(ed(&app).armed, None);
+    tap(&mut app, Shine);
+    tap(&mut app, Swatch(14));
+    assert_eq!(ed(&app).armed, Some(Purchase::Shine(1)));
+    tap(&mut app, Shine);
+    tap(&mut app, Shine);
+    assert_eq!(app.profile.shiny_threads, 1);
+    assert_eq!(ed(&app).fish, 100);
+    tap(&mut app, Cell(9));
+    tap(&mut app, Wear(1));
+    assert_eq!(ed(&app).state.outfit(), 0);
+    tap(&mut app, Wear(1));
+    assert_eq!(ed(&app).state.outfit(), 1);
+    assert_eq!(ed(&app).fish, 0);
+    assert_eq!(app.profile.chest, None);
+    tap(&mut app, Back);
+    let mut reopened = run.enter();
+    assert_eq!((ed(&reopened).fish, ed(&reopened).state.outfit()), (0, 1));
+    tap(&mut reopened, Wear(0));
+    assert_eq!(reopened.profile.chest.unwrap()[9], 14);
+    tap(&mut reopened, Spool);
+    assert_eq!(ed(&reopened).state.threads(), 16);
+    assert_eq!(ed(&reopened).fish, 0);
+}
+
+#[test]
+fn a_second_window_cannot_repeat_the_confirmed_purchase() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.cfg"), "[wallet]\nfish=500\n").unwrap();
+    let mut a = run.enter();
+    let mut b = run.enter();
+    tap(&mut a, Wear(1));
+    tap(&mut b, Wear(1));
+    tap(&mut a, Wear(1));
+    tap(&mut b, Wear(1));
+    assert_eq!(ed(&b).state.outfits(), 1);
+    assert!(ed(&b).note.contains("изменились"));
+    let c = run.enter();
+    assert_eq!((ed(&c).fish, ed(&c).state.outfits()), (400, 2));
+}
+
+#[test]
+fn the_next_world_uses_the_balance_read_at_checkout() {
+    let run = Run::new();
+    let own = run.0.join("worlds");
+    fs::create_dir_all(&own).unwrap();
+    let cfg = own.join("settings.cfg");
+    fs::write(&cfg, "[wallet]\nfish=100\n").unwrap();
+    let mut app = run.enter();
+    fs::write(&cfg, "[wallet]\nfish=20\n").unwrap();
+    tap(&mut app, Spool);
+    assert_eq!(ed(&app).fish, 10);
+    tap(&mut app, Back);
+    assert_eq!(crate::worlds::purse(&own, &app.profile).fish, Some(10));
+}

@@ -7,6 +7,7 @@ use super::{Action, App, Pick};
 use crate::worlds::atelier;
 use mur_glitch_core::{
     atelier::{
+        shop::{self, Purchase},
         Atelier,
         Canvas::{self, Chest, Hat},
     },
@@ -18,6 +19,8 @@ use std::io;
 pub(crate) enum Spot {
     Cell(usize),
     Swatch(u8),
+    Spool,
+    Shine,
     Tab(Canvas),
     Wear(usize),
     Clear,
@@ -34,7 +37,9 @@ pub(super) struct Editor {
     last: Option<usize>,
     confirm: bool,
     failed: bool,
-    note: &'static str,
+    note: String,
+    armed: Option<Purchase>,
+    fish: i64,
     pub(super) focus: Spot,
     pub(super) preview: Profile,
 }
@@ -50,7 +55,9 @@ impl Editor {
             last: None,
             confirm: false,
             failed: false,
-            note: "",
+            note: String::new(),
+            armed: None,
+            fish: profile.fish,
             focus: Cell(0),
             preview: profile.clone(),
         };
@@ -67,11 +74,12 @@ impl Editor {
 
     fn spots(&self) -> impl Iterator<Item = Spot> {
         let n = self.state.outfits();
-        [Tab(Chest), Tab(Hat), Clear, Back]
+        [Tab(Chest), Tab(Hat), Clear, Back, Shine]
             .into_iter()
             .chain((0..self.state.cells(self.canvas).len()).map(Cell))
             .chain((0..16).map(Swatch))
-            .chain((0..if n > 1 { n } else { 0 }).map(Wear))
+            .chain((0..(n + 1).min(3)).map(Wear))
+            .chain((self.state.threads() < self.state.cap()).then_some(Spool))
     }
 
     /// Для стрелок и крестовины берём ближайшую кнопку в этом направлении.
@@ -97,12 +105,14 @@ impl Editor {
 
     fn stitch(&mut self, index: usize, color: u8) {
         self.confirm = false;
+        self.armed = None;
         self.focus = Cell(index);
         self.note = self
             .state
             .paint(self.canvas, index, color)
             .err()
-            .unwrap_or("");
+            .unwrap_or("")
+            .into();
     }
 
     fn drag(&mut self, next: Option<usize>) {
@@ -146,7 +156,14 @@ impl App {
         let menu = self.menu.as_mut().unwrap();
         match atelier::load(&self.worlds, self.saves.as_deref()) {
             Ok(state) => {
-                menu.atelier = Some(Box::new(Editor::new(state, &self.profile)));
+                self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
+                menu.fish = crate::worlds::Wallet::default()
+                    .open(&self.worlds, &self.profile)
+                    .fish
+                    .unwrap_or(0);
+                let mut editor = Editor::new(state, &self.profile);
+                editor.fish = menu.fish;
+                menu.atelier = Some(Box::new(editor));
                 self.change_screen();
             }
             Err(_) => menu.warning = Some("Не прочитать вышивку"),
@@ -223,10 +240,99 @@ impl App {
         }
     }
 
+    fn atelier_buy(&mut self, item: Purchase) {
+        if self.finish_stitch().is_err() {
+            return;
+        }
+        let menu = self.menu.as_mut().unwrap();
+        let ed = menu.atelier.as_mut().unwrap();
+        ed.confirm = false;
+        let confirm = ed.armed.take() == Some(item);
+        if item == Purchase::Shine(0) {
+            ed.note = "Выбери цвет нитки на палитре.".into();
+            return;
+        }
+        let shine = ed.preview.shiny_threads;
+        let price = match ed.state.price(item, shine) {
+            Ok(price) => price,
+            Err(why) => {
+                ed.note = why;
+                return;
+            }
+        };
+        if ed.fish < price {
+            ed.note = format!("Нужно {price} рыбок, а у тебя {}", ed.fish);
+            return;
+        }
+        // Цена катушки написана на кнопке. У наряда и блёстки сперва спрашиваем.
+        if !confirm && item != Purchase::Spool {
+            ed.armed = Some(item);
+            ed.note = match item {
+                Purchase::Outfit => {
+                    format!("Ещё наряд — {price} рыбок. Нажми «+» ещё раз — и он твой.")
+                }
+                Purchase::Shine(k) => format!(
+                    "{} нитка — {price} рыбок. Нажми «Блёстка» ещё раз.",
+                    shop::name(k).unwrap()
+                ),
+                _ => unreachable!(),
+            };
+            return;
+        }
+        let deal = match atelier::buy(&self.worlds, self.saves.as_deref(), &ed.state, shine, item) {
+            Ok(deal) => deal,
+            Err(why) => {
+                ed.note = why;
+                return;
+            }
+        };
+        ed.saved = deal.state;
+        ed.state.clone_from(&ed.saved);
+        ed.fish = deal.fish;
+        menu.fish = deal.fish;
+        // Перед началом игры кошелёк применит дельты к той же базе, что и при оплате.
+        self.profile.fish = deal.profile.fish;
+        self.profile.maps = deal.profile.maps;
+        self.profile.paid = deal.profile.paid;
+        self.profile.shiny_threads = deal.shine;
+        ed.preview.shiny_threads = deal.shine;
+        ed.note = match item {
+            Purchase::Outfit => {
+                ed.state.wear(ed.state.outfits() - 1);
+                "Новый наряд твой! Вышивай — нитки общие на все наряды.".into()
+            }
+            Purchase::Spool => {
+                if ed.state.threads() >= ed.state.cap() {
+                    ed.focus = Shine;
+                }
+                "Катушка твоя: +8 ниток.".into()
+            }
+            Purchase::Shine(k) => format!("{} нитка твоя!", shop::name(k).unwrap()),
+        };
+        ed.refresh();
+        let _ = self.finish_stitch();
+    }
+
     pub(super) fn atelier_press(&mut self, spot: Spot) {
         let ed = self.menu.as_mut().unwrap().atelier.as_mut().unwrap();
         ed.focus = spot;
-        ed.note = "";
+        let buy = match spot {
+            Wear(i) if i == ed.state.outfits() => Some(Purchase::Outfit),
+            Spool => Some(Purchase::Spool),
+            Shine => Some(Purchase::Shine(shop::shine_of_color(ed.color))),
+            _ => None,
+        };
+        if let Some(item) = buy {
+            return self.atelier_buy(item);
+        }
+        if let (Swatch(color), Some(Purchase::Shine(kind))) = (spot, ed.armed) {
+            if shop::shine_of_color(color) == kind {
+                ed.color = color;
+                return;
+            }
+        }
+        ed.armed = None;
+        ed.note.clear();
         let confirmed = core::mem::replace(&mut ed.confirm, false);
         let mut discard = false;
         match spot {
@@ -246,6 +352,7 @@ impl App {
             Clear if ed.failed => discard = true,
             Clear => ed.state.clear(ed.canvas),
             Back => (),
+            Spool | Shine => unreachable!(),
         }
         ed.refresh();
         if !discard && self.finish_stitch().is_err() {
