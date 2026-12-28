@@ -128,6 +128,15 @@ func _watchers() -> void:
 		b.life = 1.0
 	ok("пришли снова", not _ambient().is_empty())
 	ok("время вышло — уходят сами", await wait_until(func(): return _ambient().is_empty(), 6.0), str(_ambient().size()))
+	# Надувашка уже уходит, а пыхтун рядом только набрал воздуха.
+	folk._send_watchers(feet, 1)
+	var late: StrangeFolk.Being = folk.spawn("roza", "", feet + Vector2(-20.0, 0.0))
+	late.ambient = true
+	late.air = 0.0
+	late.air_to = 0.0
+	late.life = 1.0
+	ok("уходящую надувашку не надувают под землёй", await wait_until(func(): return late.gone, 3.0), str(late.air))
+	folk._drop_ambient()
 
 
 func _orders() -> void:

@@ -40,6 +40,7 @@ impl Scene {
         self.atoms = Default::default();
         self.petals.clear();
         self.squirrels.clear();
+        self.fauna = super::Fauna::new(&self.world);
         self.fireworks = Fireworks::new(0);
         self.fog = Fog::default();
         self.fog.step(&self.world, 0.);
