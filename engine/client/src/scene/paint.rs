@@ -25,6 +25,7 @@ use mur_glitch_core::{
     cat::{self, Gait, Look, Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
+    echo,
     flora::{self, Flora},
     fog, glow, graves,
     hero::{self, Hero},
@@ -134,6 +135,8 @@ pub(crate) struct Gallery {
     pub(super) album: Album,
     /// Звёздочки, что торчат из стен.
     pins: Pins,
+    /// Лапа из озера и всё, что видно рядом с ней.
+    echo: echo::Art,
 }
 
 impl Gallery {
@@ -153,6 +156,7 @@ impl Gallery {
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
             pins: Pins::new(album.icon(PINNED)),
+            echo: echo::Art::default(),
             album,
             tiles,
             decor: first,
@@ -449,6 +453,7 @@ impl Scene {
     pub fn settle(&mut self) {
         self.view.settle(&mut self.world.cells);
         self.sky.turn(&self.world.clock);
+        self.sky.grow(&self.world);
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
@@ -619,7 +624,12 @@ impl Scene {
             }
             fair::draw_words(&mut sketch, world, i);
         }
+        sketch.move_to(Vec2::default());
+        world.draw_piano_song(&mut sketch, &self.gallery.echo);
         done(&sketch, Material::Glowing);
+        // Лапа, зайчик и Гость светятся сами: темнота их не гасит.
+        world.draw_echo(&mut sketch, &self.gallery.echo);
+        done(&sketch, Material::Lit);
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);

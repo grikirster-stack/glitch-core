@@ -165,7 +165,8 @@ impl Scene {
         }
         for words in news {
             self.touched = true;
-            self.announce(words);
+            let ink = self.paw_ink(&words);
+            self.say_with_ink(&words, ink);
         }
         if earned && self.world.purse.map.is_none() {
             self.hint_skill();

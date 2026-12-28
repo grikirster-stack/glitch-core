@@ -209,6 +209,7 @@ func _open(file: PackedByteArray) -> bool:
 	_forget_mobs()
 	_settle_cat()
 	_shades._shared_player_light_ms = -1000000
+	_echo.glint_told = false   # мир открывает новый котик, и зайчика он ещё не видел
 	# Тень налёта, которая ждёт в файле, выйдет с тем же случаем, что и в ядре, а клетка под ней гудит уже
 	# сейчас.
 	_shades.dice.seed = int(data["seed"]) ^ _bits(float(data["game"]["game_time"])).to_int()

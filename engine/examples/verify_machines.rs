@@ -294,6 +294,7 @@ fn draw(
                 open: state.flag(),
                 tint: Glow::of(state.byte()),
                 lit: state.byte(),
+                voice: None,
             };
             pen.light_bud(&look, false);
         }

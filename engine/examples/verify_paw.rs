@@ -67,7 +67,10 @@ impl Paw {
             let target = world.target(aim);
             let is_reached = target.is_some_and(|target| target.deed == Deed::Paw);
             let is_paw = *is_paw == Variant::Bool(true);
-            assert_eq!(is_reached, is_paw, "E досталась не тому: {target:?} у {aim:?}");
+            assert_eq!(
+                is_reached, is_paw,
+                "E досталась не тому: {target:?} у {aim:?}"
+            );
             if is_paw {
                 press_key(world, aim);
             }
@@ -210,7 +213,9 @@ impl Chapter for Paw {
         }
         let from = |place: Vec2| Vec2::new(-place.x(), -place.y());
         let mut canvas = Canvas::default();
-        canvas.aside(from(place(paw)), |canvas| world.draw_echo(canvas, &self.art));
+        canvas.aside(from(place(paw)), |canvas| {
+            world.draw_echo(canvas, &self.art)
+        });
         let mut pictures = self.pictures.take().unwrap();
         self.drawn += pictures.check(&canvas, format!("{when}, озеро"));
         self.note("вопросов у лапы на виду", !canvas.list.is_empty());

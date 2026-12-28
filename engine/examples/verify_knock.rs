@@ -261,7 +261,8 @@ fn heard_in_f32(knocks: &Variant) -> Variant {
         Variant::Float(x) => f64::from(x as f32).into(),
         ref part => part.clone(),
     };
-    let short = |knock: &Variant| -> Variant { knock.as_array().unwrap().iter().map(short).collect() };
+    let short =
+        |knock: &Variant| -> Variant { knock.as_array().unwrap().iter().map(short).collect() };
     knocks.as_array().unwrap().iter().map(short).collect()
 }
 

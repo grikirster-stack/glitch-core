@@ -222,9 +222,10 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, Большого Мура, червя, гондолы, проката, комнаты и станции главы свои
-        // подсказки.
+        // У растения, мячика, жителя, Большого Мура, червя, гондолы, проката, комнаты, лапы из озера и станции
+        // главы свои подсказки.
         Deed::Operate(_)
+        | Deed::Paw
         | Deed::Pick
         | Deed::Ball
         | Deed::Giant
@@ -299,14 +300,17 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         _ => (),
     }
     let farm = farm::status(world, i).or_else(|| crew::status(world, i));
+    let farm = farm.or_else(|| super::echo::piano(world, i));
     farm.or_else(|| kitchen::status(world, &world.buildings[i]))
 }
 
 /// Что делает правая кнопка мыши у постройки, если об этом стоит напомнить.
 pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
     let i = world.building_at(cell)?;
-    if world.buildings[i].kind == Machine::Neuron {
-        return Some("ПКМ - повернуть");
+    match world.buildings[i].kind {
+        Machine::Neuron => return Some("ПКМ - повернуть"),
+        Machine::Piano => return Some("ПКМ - другая нота"),
+        _ => (),
     }
     let is_free = world.workplace(i)?.worker.is_none();
     (world.buildings[i].kind == Machine::Cart && is_free).then_some("ПКМ - повернуть")

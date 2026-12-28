@@ -14,6 +14,7 @@ mod clock;
 mod crew;
 mod deeds;
 mod discovery;
+mod echo;
 mod editor;
 mod fair;
 mod fauna;

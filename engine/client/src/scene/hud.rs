@@ -131,6 +131,9 @@ impl Scene {
         if let Some(words) = self.prank_words() {
             return hint(&words);
         }
+        if let Some((words, is_button)) = self.paw_words() {
+            return Some((vec![words], is_button));
+        }
         if let Some(words) = self.catch_words() {
             return Some((vec![words.to_owned()], true));
         }
@@ -749,8 +752,8 @@ impl Scene {
         }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
-            // О гондоле, дверце котолёта и вещах в комнате говорит плашка.
-            Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) => false,
+            // О гондоле, дверце котолёта, вещах в комнате и лапе из озера говорит плашка.
+            Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) | Deed::Paw => false,
             _ => true,
         })?;
         let (left, top) = self.corner();

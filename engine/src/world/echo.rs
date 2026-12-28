@@ -14,13 +14,14 @@ use super::{farm::flower::color_of, finds::how_to_grow, petal, GameWorld, RaidSt
 use crate::{
     body::{cell_of, center},
     canvas::Rect,
-    catalog::{Item, Machine as Kind, Tile},
+    catalog::{Item, Machine as Kind, Rgba, Tile},
     echo::{
-        art::bend,
+        art::{bend, LIGHT},
         chant::Chant,
         choir::{self, Pick},
         glint::{Glint, Hunt, FAR},
         song::{compose, grove_title, pitch, title, voice, Shape, Song, EXTRA, SCALE},
+        tone,
     },
     godot::Variant,
     inventory::Inventory,
@@ -61,6 +62,9 @@ const NEED_FISH: &str =
 const NEED_WORK: &str =
     "Лапа ждёт новое дело двора! Подойдут выпечка, продажа, рейс червя, тележка или свет.";
 const GLINT: &str = "Лапа ловит солнечного зайчика! Подвинь луч — и он поскачет дальше.";
+/// С чего начинаются остальные слова у озера и что говорят о новом имени.
+const STARTS: [&str; 2] = ["Мудрец: какой голос", "Гость во сне: "];
+const NEWS: [&str; 2] = ["за озером выросла роща", "Голосов теперь"];
 
 /// Где живёт лапа.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
@@ -210,6 +214,12 @@ impl GameWorld {
         let voyage = &self.voyage;
         let flies = voyage.siege.fuels || voyage.countdown.is_some() || voyage.flight.is_some();
         self.raid.stage == RaidStage::Quiet && self.rainbow.hold.is_none() && !flies
+    }
+
+    /// Песни рощи, которая видна на горизонте. `None` — имени у неё ещё нет.
+    pub fn far_grove(&self) -> Option<&Song> {
+        let song = &self.echo.song;
+        (song.color != 0 && self.has_saga()).then_some(song)
     }
 
     /// Лапа проснулась и тянется из озера.
@@ -608,6 +618,24 @@ impl GameWorld {
         Some(format!(
             "Мудрец: какой голос прячется в этом свете? Подсказка — {how}."
         ))
+    }
+
+    /// Каким цветом говорят эти слова: у озера — светом звёздочки, о новом имени и зайчике — их цветом. `None` —
+    /// они не об озере.
+    pub fn paw_ink(&self, words: &str) -> Option<Rgba> {
+        let song = &self.echo.song;
+        if NEWS.iter().any(|news| words.contains(news)) {
+            let last = song.words.last().map(|word| word.color);
+            return Some(tone(last.unwrap_or(song.color)));
+        }
+        if words == GLINT {
+            return Some(tone(self.singer.glint.color));
+        }
+        let lines = [
+            CALLS, EMPTY, CHOOSE, TAKEN, TAKE_PETAL, NEED_FISH, NEED_WORK,
+        ];
+        let is_ours = lines.contains(&words) || STARTS.iter().any(|start| words.starts_with(start));
+        is_ours.then_some(LIGHT)
     }
 
     /// Что сделает E у лапы, если показывают в эту точку.

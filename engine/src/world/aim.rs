@@ -139,7 +139,8 @@ impl GameWorld {
         let tilt = look.length();
         let (way, far) = if tilt > STICK_DEAD {
             let share = ((tilt - STICK_DEAD) / (1.0 - STICK_DEAD)).clamp(0.0, 1.0);
-            let far = STICK_NEAR + (STICK_FAR - STICK_NEAR) * share;
+            let end = self.stretched_aim().unwrap_or(STICK_FAR);
+            let far = STICK_NEAR + (end - STICK_NEAR) * share;
             (look.normalized(), far)
         } else {
             (Vec2::new(self.hero.facing.into(), 0.0), STICK_NEAR)
