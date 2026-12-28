@@ -15,6 +15,7 @@ mod crew;
 mod deeds;
 mod discovery;
 mod editor;
+mod fauna;
 mod fish;
 mod flasks;
 mod flight;
@@ -68,6 +69,7 @@ use bag::{
 };
 use climb::Climb;
 use crew::Zones;
+use fauna::Fauna;
 use indoors::Indoors;
 use letters::Paper;
 use mur_glitch_core::{
@@ -278,6 +280,7 @@ pub(crate) struct Scene {
     petals: Vec<mur_glitch_core::flora::Petals>,
     /// Ластик лишь скрывает ель. Белка помнит своё место до смены мира.
     squirrels: BTreeMap<usize, mur_glitch_core::flora::Squirrel>,
+    fauna: Fauna,
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
@@ -357,6 +360,7 @@ impl Scene {
             map_start: None,
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
+            fauna: Fauna::new(&world),
             world,
             party: None,
             look,

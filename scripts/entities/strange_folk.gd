@@ -669,7 +669,8 @@ func _live_ambient(b: Being, delta: float, hp: Vector2) -> void:
 		if not b.leaving and b.out >= 1.0 and b.puff_t <= 0.0 and b.t > 1.4 and b.t - delta <= 1.4:
 			var target: Vector2 = hp if hp.is_finite() else b.pos + Vector2(40.0 * b.facing, -10.0)
 			for o in beings:
-				if o.ambient and o.kind in BLOATS:
+				# Ту, что уже уходит, не надувает: надутая под землёй осталась бы там насовсем.
+				if o.ambient and not o.leaving and o.kind in BLOATS:
 					target = o.pos + Vector2(0.0, -8.0)
 					o.air_to = 1.0
 					o.air_rate = 0.55

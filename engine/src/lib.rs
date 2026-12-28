@@ -67,9 +67,11 @@ pub mod giant;
 pub mod glitch;
 pub mod globe;
 pub mod glow;
+pub mod goats;
 pub mod graves;
 pub mod houses;
 pub mod interior;
+pub mod kitten;
 pub mod letters;
 pub mod machines;
 pub mod minimap;
@@ -90,6 +92,7 @@ pub mod sky;
 pub mod space;
 pub mod sparks;
 pub mod splash;
+pub mod strange;
 pub mod street;
 pub mod telescope;
 mod tilt;
@@ -107,7 +110,6 @@ pub mod sound;
 // Миры и профиль из версии на Godot.
 pub mod godot;
 pub mod keymap;
-pub mod kitten;
 pub mod legacy_save;
 pub mod profile;
 
