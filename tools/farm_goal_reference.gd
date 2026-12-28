@@ -282,7 +282,7 @@ func _obey() -> Array:
 							and _game.waters[i]["cell"] == m.pond_anchor:
 						_hero.inv.remove_id(IDs.I.BUCKET_FISH, 1)
 						return _restock(i, _hud.card_have + 1.0)
-		"Прочитай":
+		"Прочитай", "Найди":
 			if _world.terminals.has(c):
 				return _read(c)
 		"Сними":

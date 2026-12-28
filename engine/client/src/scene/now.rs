@@ -13,8 +13,9 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     body::cell_of,
-    canvas::Rect,
+    canvas::{self, Rect},
     catalog::Item,
+    letters,
     math::Vec2,
     world::{Card, Command},
 };
@@ -285,10 +286,8 @@ impl Scene {
         canvas.fill(rect(area), VEIL, (0, 0));
         canvas.border(x, y, wide, tall, title::BORDER);
         canvas.rect(x + 3, y + 3, 20, 20, PLATE_HI);
-        let icon = self.now.card.as_ref().map(|card| card.icon);
-        match icon.filter(|&icon| icon != Item::NONE) {
-            Some(icon) => self.draw_icon(canvas, icon, (x + 5, y + 5), SIZE),
-            None => canvas.label(x + 8, y + 6, 2, "!", LIFE),
+        if !self.draw_goal(canvas, (x + 5, y + 5)) {
+            canvas.label(x + 8, y + 6, 2, "!", LIFE);
         }
         let [text, caption] = &words;
         // Одна строка встаёт посередине.
@@ -373,7 +372,7 @@ impl Scene {
     fn way(&self, at: Vec2) -> Option<Way> {
         let (from, to) = (cell_of(self.world.hero.position), cell_of(at));
         let steps = ((from.0 - to.0).abs() + (from.1 - to.1).abs()).to_string();
-        let across = text::width(&steps, 1) + if self.goal_icon().is_some() { 26 } else { 8 };
+        let across = text::width(&steps, 1) + if self.has_picture() { 26 } else { 8 };
         let (area, side) = self.sign_place(at, (across, SIGN), None)?;
         Some(Way { area, side, steps })
     }
@@ -425,12 +424,29 @@ impl Scene {
         Some((area, side))
     }
 
-    fn goal_icon(&self) -> Option<Item> {
-        let icon = self.now.card.as_ref()?.icon;
-        (icon != Item::NONE).then_some(icon)
+    /// Есть ли у дела своя картинка: вещь или конверт.
+    fn has_picture(&self) -> bool {
+        let card = self.now.card.as_ref();
+        card.is_some_and(|card| card.letter || card.icon != Item::NONE)
     }
 
-    /// Значок цели, сколько до неё шагов, и носик с её стороны.
+    /// Она сама, левым верхним углом сюда. `false` — картинки нет.
+    fn draw_goal(&self, canvas: &mut Canvas, (x, y): (i32, i32)) -> bool {
+        let Some(card) = self.now.card.as_ref().filter(|_| self.has_picture()) else {
+            return false;
+        };
+        if card.letter {
+            let mut sketch = canvas::Canvas::default();
+            sketch.move_to(Vec2::new(x.into(), y.into()));
+            letters::icon(&mut sketch);
+            canvas.sketch(&sketch.list);
+        } else {
+            self.draw_icon(canvas, card.icon, (x, y), SIZE);
+        }
+        true
+    }
+
+    /// Картинка цели, сколько до неё шагов, и носик с её стороны.
     fn draw_sign(&self, canvas: &mut Canvas, way: &Way) {
         let [x, y, wide, tall] = way.area;
         let nose = |from: i32, size: i32, side: f64| {
@@ -441,11 +457,8 @@ impl Scene {
         canvas.fill(rect(way.area), VEIL, (0, 0));
         canvas.border(x, y, wide, tall, CHOSEN);
         canvas.rect(u, v, 4, 4, CHOSEN);
-        let mut left = x + 5;
-        if let Some(icon) = self.goal_icon() {
-            self.draw_icon(canvas, icon, (x + 3, y + 2), SIZE);
-            left = x + 22;
-        }
+        let is_drawn = self.draw_goal(canvas, (x + 3, y + 2));
+        let left = x + if is_drawn { 22 } else { 5 };
         canvas.label(left, y + 7, 1, &way.steps, LINE);
     }
 }
@@ -509,11 +522,14 @@ fn settle(
 #[cfg(test)]
 pub(super) mod tests {
     use super::{
-        super::tests::{live, terrace},
+        super::{
+            letters,
+            tests::{live, terrace},
+        },
         *,
     };
     use crate::{screen::Screen, Action};
-    use mur_glitch_core::{craft::Line, inventory::Stack, terrain::Biome};
+    use mur_glitch_core::{body::center, craft::Line, inventory::Stack, terrain::Biome};
 
     fn task(at: Option<Vec2>) -> Card {
         Card {
@@ -524,6 +540,7 @@ pub(super) mod tests {
             have: 3,
             need: 7,
             icon: Item::STORAGE,
+            letter: false,
             at,
             make: None,
             send: false,
@@ -682,7 +699,7 @@ pub(super) mod tests {
 
     #[test]
     fn statue_card_leads_from_the_recipe_to_the_placed_pedestal() {
-        use mur_glitch_core::{body::center, world::Purse, worldgen::Cell};
+        use mur_glitch_core::{world::Purse, worldgen::Cell};
 
         let press = |scene: &mut Scene| {
             let [x, y, w, h] = scene.card_area().unwrap();
@@ -745,7 +762,7 @@ pub(super) mod tests {
                 scene.card_words().unwrap(),
                 ["Отлей памятник", "Памятник тебе"]
             );
-            assert_eq!(scene.goal_icon(), Some(Item::STATUE));
+            assert_eq!(scene.now.card.as_ref().unwrap().icon, Item::STATUE);
             assert_eq!(scene.goal(), Some(at));
             assert!(scene.goals().is_empty());
             assert!(scene.card_way().is_some());
@@ -755,6 +772,43 @@ pub(super) mod tests {
             live(&mut scene, 1.);
             assert!(scene.seen_at(at).is_some());
             assert!(scene.card_way().is_none());
+        }
+    }
+
+    #[test]
+    fn a_letter_card_and_its_arrow_carry_an_envelope() {
+        // Печать на конверте — девять точек.
+        const SEAL: u32 = 0xffe0483e;
+        for mut scene in screens() {
+            let cell = letters::tests::terminal(&mut scene, 60);
+            let world = &mut scene.world;
+            world.land.biome = Biome::Snow;
+            world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+            world.clock.time = 0.3;
+            live(&mut scene, 0.3);
+            assert!(!scene.now.card.as_ref().is_some_and(|card| card.letter));
+            scene.world.clock.seconds += 61.;
+            live(&mut scene, 0.3);
+            let card = scene.now.card.as_ref().unwrap();
+            assert!(card.letter && card.icon == Item::NONE);
+            assert_eq!(card.text, "Прочитай терминал");
+            assert_eq!(caption(card), "0/3 · Письмо из Снега");
+
+            let dots = scene.shot();
+            let wide = scene.shape.size.0;
+            let seals = |[x, y, across, down]: Area| {
+                let rows = (y..y + down).flat_map(|v| (x..x + across).map(move |u| (u, v)));
+                let seal = |&(u, v): &(i32, i32)| dots[(v * wide + u) as usize] == SEAL;
+                rows.filter(seal).count()
+            };
+            let [x, y, ..] = scene.card_area().unwrap();
+            assert_eq!(seals([x + 5, y + 5, SIZE, SIZE]), 9, "{:?}", scene.shape);
+            let arrow = scene.card_way().expect("терминал за краем кадра");
+            assert_eq!(seals(arrow), 9, "{:?}", scene.shape);
+
+            // Нажали на карточку — камера у терминала.
+            assert!(scene.press_card((x + 9, y + 9)));
+            assert_eq!(scene.focus(), center((cell.x, cell.y)));
         }
     }
 

@@ -128,11 +128,9 @@ fn main() {
     );
 }
 
-/// Убрать из файла то, что сверять рано: звёздное эхо в ядро ещё не перенесли, а запись о пустом пруде, про
-/// который спросила удочка, обе игры сотрут через две секунды.
+/// Запись о пустом пруде, про который спросила удочка, обе игры сотрут через две секунды: её не сверяем.
 fn tidy(mut file: Variant) -> Variant {
     let game = file.get_mut("game").unwrap();
-    game.set_or_drop("star_echo", None::<Variant>);
     let lives = |water: &&Variant| water.int("wild", -1) >= 0 || water.float("fish", 0.) > 0.;
     let waters = game.list("waters").iter().filter(lives);
     let waters: Vec<Variant> = waters.cloned().collect();

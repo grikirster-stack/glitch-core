@@ -448,7 +448,7 @@ impl GameWorld {
     }
 
     /// Ближайшая озёрная живность, до которой достают лапки.
-    pub(super) fn critter_near(&self) -> Option<usize> {
+    pub(in crate::world) fn critter_near(&self) -> Option<usize> {
         let hero = self.hero.position;
         let near = |(i, critter): (usize, &Critter)| {
             let lake = critter.lake.filter(|_| critter.gone <= 0.)?;

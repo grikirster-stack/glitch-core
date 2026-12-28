@@ -10,7 +10,7 @@ use crate::{
     worldgen::Place,
     yard::{self, SAY_TIME},
 };
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 
 const ASKED: i64 = 1;
 const DONE: i64 = 2;
@@ -22,6 +22,10 @@ const TIPS: [&str; 4] = [
     "Залезь на макушку дерева — оттуда видно далеко, карта откроется сама.",
     "В домике сундук с гостинцами — бери, это тебе!",
 ];
+/// Ещё одна в тот же круг, когда у озера ждёт лапа.
+const GLINT: &str = "Увижу солнечного зайчика — лапы сами прыгают! А большая лапа в озере так умеет? Посвети лучом на воду рядом с ней!";
+/// Реплики идут по кругу, а он бывает разной длины: счёт годится для обеих.
+const ROUNDS: u8 = 30;
 
 impl GameWorld {
     /// Состояние задания остаётся в разделе game вместе с остальной историей двора.
@@ -99,9 +103,11 @@ impl GameWorld {
                 format!("Ням! Вкуснотища! Держи рыбки за угощение. А теперь — в Мурград: {} Там Бабушка Мурлыка ждёт помощников!", self.direction())
             }
             _ => {
-                let i = self.neighbour.tip as usize;
-                self.neighbour.tip = ((i + 1) % (TIPS.len() + 1)) as u8;
-                if let Some(text) = TIPS.get(i) {
+                let glint = self.has_paw().then_some(GLINT);
+                let tips: Vec<&str> = TIPS.into_iter().chain(glint).collect();
+                let i = usize::from(self.neighbour.tip) % (tips.len() + 1);
+                self.neighbour.tip = (self.neighbour.tip + 1) % ROUNDS;
+                if let Some(text) = tips.get(i) {
                     (*text).into()
                 } else {
                     format!("Мурград — {}", self.direction())

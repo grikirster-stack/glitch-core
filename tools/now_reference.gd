@@ -5,7 +5,8 @@ extends "res://tools/load_reference.gd"
 ## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
-## Вулкан и стук снизу работают как в игре. Карточек ярмарки и схем в ядре пока нет.
+## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Карточек ярмарки, переклички и схем в ядре
+## пока нет.
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -53,6 +54,8 @@ func _prepare_card() -> void:
 	_biomes = load("res://scripts/world/biomes.gd")
 	_village = load("res://scripts/world/village.gd")
 	_game.fair_rule = 2
+	# В проверках писем нет, пока о них не попросят.
+	load("res://scripts/world/roll_call.gd").staged = true
 	# На груз и памятник смотрят в один кошелёк. Как и у удочки, здесь он свой у проверки.
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
@@ -102,12 +105,17 @@ func _ask_worlds(path: String, title: String, count: int, worlds := WORLDS) -> v
 			deeds.append([deed, wait, touch, _ask(touch)])
 			thought += Time.get_ticks_usec() - start
 		_leave()
-		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "boxes": _boxes.duplicate(),
-				"burners": _burners.duplicate(), "deeds": deeds, "lived": var_to_bytes(_save.gather())})
+		cases.append(_note_world({"file": file, "skills": Skills.pack(_hero.skills), "boxes": _boxes.duplicate(),
+				"burners": _burners.duplicate(), "deeds": deeds, "lived": var_to_bytes(_save.gather())}))
 	_game.remove_child(_voyage)
 	print("%s — %d миров по %d вопросов, %d мкс на вопрос и %d мкс на кадр" % [title, cases.size(), count,
 			thought / (cases.size() * count), _spent / frames])
 	_finish(path, {"worlds": cases})
+
+
+## Что ещё записать об этом мире.
+func _note_world(case: Dictionary) -> Dictionary:
+	return case
 
 
 ## Сколько кадров проживёт мир после этого дела. Сменилась карта лучей или время суток — дадим это заметить
@@ -565,7 +573,7 @@ func _ask(touch: bool) -> Array:
 	var make: int = 0
 	if _hud._card_recipe and _hud.card_icon > 0:
 		make = _hud._card_make if _hud._card_make > 0 else _hud.card_icon
-	return [_hud.card_text, _hud.card_have, _hud.card_need, maxi(0, _hud.card_icon),
+	return [_hud.card_text, _hud.card_have, _hud.card_need, _hud.card_icon if _hud.card_icon != -1 else 0,
 			_hud.card_at if _hud.card_at != Vector2.INF else NEVER, _hud._voyage_counter if mine else "",
 			_hud.tracker_title if mine else (_hud._call_caption if sack else ""), _hud.tracker_detail if mine else "", make,
 			_hud._card_send, _hud._card_board, _voyage.store_step if mine else IDs.I.NONE, _game.core_arcs, _game.objective_stage,

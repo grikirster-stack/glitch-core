@@ -279,6 +279,11 @@ impl Blinks {
     const LONG: u8 = 9;
     const GAP: u8 = 15;
 
+    /// Зажглась ли она на последнем такте.
+    pub fn is_fresh(self) -> bool {
+        self.lit == 1
+    }
+
     /// Прошёл такт. `true` — на нём позывной сложился: длинная стала длинной, а коротких перед ней было две.
     pub fn hear(&mut self, is_lit: bool) -> bool {
         if is_lit {

@@ -116,6 +116,25 @@ impl Scene {
         self.window.steered || self.device == Device::Keys
     }
 
+    /// Общая подсветка списка в журнале и тетради схем. При движении
+    /// указателя выбранная строка сохраняет метку слева.
+    pub(super) fn draw_list_row(
+        &self,
+        canvas: &mut Canvas,
+        Area(x, y, wide, tall): Area,
+        selected: bool,
+        hot: bool,
+    ) {
+        if selected {
+            canvas.rect(x, y, wide, tall, title::shade(true, true));
+            canvas.rect(x, y, if self.phone { 4 } else { 2 }, tall, title::MINT);
+        } else if hot {
+            canvas.rect(x, y, wide, tall, title::shade(true, false));
+        } else if self.phone {
+            canvas.rect(x, y, wide, tall, CELL);
+        }
+    }
+
     pub(super) fn draw_panel(&self, canvas: &mut Canvas) {
         let plan = self.plan();
         let Area(x, y, wide, tall) = plan.frame;

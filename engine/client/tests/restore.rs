@@ -91,6 +91,14 @@ fn the_copy_list_uses_the_same_buttons_and_page_as_map_marks() {
             marks[(245 + offset) * WIDTH + 121]
         );
     }
+    for close in [Action::Close, Action::Atlas, Action::Use] {
+        press(&mut app, Action::Take);
+        let asking = frame(&app);
+        assert_ne!(asking[272 * WIDTH + 417], copies[272 * WIDTH + 417]);
+        press(&mut app, close);
+        assert!(frame(&app) == copies);
+        assert!(save.history.join("d2.mgw").is_file());
+    }
     assert_ne!(copies[0], copies[272 * WIDTH + 56]);
     assert_ne!(copies[268 * WIDTH + 56], copies[272 * WIDTH + 56]);
 }
@@ -208,6 +216,7 @@ fn a_second_finger_cannot_confirm_and_back_does_not_load_the_map() {
         tap(&mut app, 0, 490, 290, false);
         assert!(save.history.join("d2.mgw").is_file());
         assert!(app.back());
+        assert!(app.back());
         assert!(app.summary().starts_with("own="));
         for down in [true, false] {
             tap(&mut app, 0, 454, 58, down);
@@ -243,6 +252,7 @@ fn deleting_requires_a_release_even_when_switching_input_devices() {
         }
         button(first, false);
         assert!(save.history.join("d2.mgw").is_file());
+        assert!(app.back());
         assert!(app.back());
     }
     press(&mut app, Action::Use);

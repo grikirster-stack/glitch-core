@@ -112,6 +112,18 @@ fn failed_save_keeps_the_stroke_and_never_replaces_another_windows_work() {
     assert!(ed(&app).failed);
     assert_eq!(ed(&app).state.chest()[25], 4);
     assert!(app.profile.chest.is_none());
+    tap(&mut app, Clear);
+    assert!(ed(&app).confirm);
+    let mut pixels = vec![0; 640 * 360];
+    for x in [60, 300] {
+        app.hover(x, 320);
+        app.render(&mut pixels);
+        assert_eq!(pixels[308 * 640 + 28], 0xff000000 | crate::title::CONFIRM);
+    }
+    assert!(app.back());
+    assert!(!ed(&app).confirm);
+    assert_eq!(ed(&app).state.chest()[25], 4);
+    tap(&mut app, Clear);
     fs::remove_dir(file).unwrap();
     tap(&mut app, Back);
     assert_eq!(app.profile.chest.unwrap()[25], 4);

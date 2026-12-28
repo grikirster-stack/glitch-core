@@ -4,8 +4,8 @@
 mod tests;
 
 use super::{
-    centered, page, panel, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT,
-    PLAY_FILL, PLAY_HOVER, TEXT,
+    centered, page, primary, shade, toggle, wide_button as button, Rect, BORDER, CONFIRM, GOLD,
+    LIGHT, TEXT,
 };
 use crate::{
     render::Canvas,
@@ -25,8 +25,6 @@ const BACK: Rect = (450, 312, 130, 34);
 /// Букв в строке о главе, крупной и мелкой.
 const LETTERS: (usize, usize) = (43, 86);
 const STAR: [u8; 7] = [8, 28, 127, 62, 28, 54, 34];
-/// «Начать» — главная кнопка, как «Играть» в меню.
-const MAIN: [u32; 3] = [PLAY_FILL, PLAY_HOVER, 0x0e504b];
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -118,10 +116,13 @@ impl List {
     }
 
     pub fn press(&mut self, spot: Spot) -> Option<Plea> {
-        if spot != Spot::Anew {
-            self.restart = None;
-        }
         self.told.clear();
+        if spot != Spot::Anew {
+            let cancelling = self.restart.take().is_some();
+            if cancelling && spot == Spot::Back {
+                return None;
+            }
+        }
         match spot {
             Spot::Chapter(chapter) if !self.row(chapter).is_open => {
                 self.told = self.lang.fill(
@@ -149,7 +150,7 @@ impl List {
         let now = spots.iter().position(|&(spot, _)| spot == self.focus);
         let now = now.unwrap_or(0);
         let next = match (action, self.focus) {
-            (Action::Close, _) => return Some(Plea::Close),
+            (Action::Close, _) => return self.press(Spot::Back),
             (Action::Enter | Action::Jump | Action::Use, Spot::Chapter(_)) => {
                 return self.press(Spot::Go);
             }
@@ -216,22 +217,26 @@ impl List {
                 pointed == Some(spot)
             };
             match spot {
-                Spot::Chapter(chapter) => self.draw_row(c, chapter, rect, on, held),
-                Spot::Go => {
-                    let fill = MAIN[usize::from(on) + usize::from(on && held)];
-                    button(c, rect, lang.text(self.label(spot)), true, fill);
+                Spot::Chapter(chapter) => self.draw_row(c, chapter, rect, on),
+                Spot::Go => button(
+                    c,
+                    rect,
+                    lang.text(self.label(spot)),
+                    true,
+                    primary(on, held),
+                ),
+                Spot::Anew if self.restart.is_some() => {
+                    button(c, rect, lang.text(self.label(spot)), on, CONFIRM);
                 }
                 _ => button(c, rect, lang.text(self.label(spot)), on, shade(on, held)),
             }
         }
     }
 
-    fn draw_row(&self, c: &mut Canvas<'_>, chapter: Chapter, rect: Rect, on: bool, held: bool) {
+    fn draw_row(&self, c: &mut Canvas<'_>, chapter: Chapter, rect: Rect, on: bool) {
         let row = self.row(chapter);
         let is_chosen = chapter == self.chosen;
-        let edge = if on || is_chosen { MINT } else { BORDER };
-        let is_lit = is_chosen || on && row.is_open;
-        panel(c, rect, edge, shade(is_lit, on && held));
+        toggle(c, rect, is_chosen, on && row.is_open);
         let (x, y, wide, tall) = rect;
         let ink = if row.is_open { TEXT } else { BORDER };
         let middle = y + (tall - 14) / 2;

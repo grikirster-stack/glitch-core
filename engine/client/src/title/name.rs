@@ -84,6 +84,10 @@ impl Editor {
         let (x, y, w, h) = self.area(row, col);
         let (on, pressed) = state;
         let size = if row == LAST { 2 } else { 3 };
+        if row == LAST && col == FOOT.len() - 1 {
+            super::wide_button(c, (x, y, w, h), label, true, super::primary(on, pressed));
+            return;
+        }
         let edge = if on { MINT } else { BORDER };
         panel(c, (x, y, w, h), edge, super::shade(on, pressed));
         let top = y + (h - 7 * size) / 2;
@@ -126,7 +130,7 @@ impl Editor {
         let width = text::width(&self.name, 3);
         let left = 320 - width / 2;
         if self.replace && len != 0 {
-            c.rect(left - 5, 45, width + 8, 29, 0x31516a);
+            c.rect(left - 5, 45, width + 8, 29, super::shade(true, false));
         } else if len < limit {
             c.rect(left + width + 1, 48, 3, 23, MINT);
         }

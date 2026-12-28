@@ -187,19 +187,12 @@ impl Scene {
             canvas.rect(u, v - 3, 1, 7, DIM);
             return;
         };
-        let paper = if order.auto {
-            AUTO
+        let selected = row == self.window.row;
+        if order.auto && !selected && !hot {
+            title::panel(canvas, rect, title::BORDER, AUTO);
         } else {
-            title::shade(true, true)
-        };
-        let edge = if row == self.window.row {
-            CHEST
-        } else if hot {
-            title::MINT
-        } else {
-            title::BORDER
-        };
-        title::panel(canvas, rect, edge, paper);
+            title::toggle(canvas, rect, selected, hot);
+        }
         let icon = self.plan().icon();
         let at = (x + (wide - icon) / 2, y + (tall - icon) / 2);
         self.draw_icon(canvas, order.item, at, icon);

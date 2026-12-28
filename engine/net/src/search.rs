@@ -21,6 +21,15 @@ pub struct Found {
     pub is_same: bool,
 }
 
+impl Found {
+    /// Отдельный мир в своей сети, а не открытая игра друга. Даже проба ему не занимает места.
+    pub fn nearby_server(&self) -> bool {
+        self.at.is_ipv4()
+            && crate::is_home(self.at.ip())
+            && self.about.as_ref().is_some_and(|a| a.host.is_empty())
+    }
+}
+
 pub struct Search {
     post: Post,
     targets: Vec<Ipv4Addr>,
