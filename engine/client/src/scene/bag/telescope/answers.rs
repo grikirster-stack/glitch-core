@@ -1,6 +1,6 @@
 //! Личный разговор в телескопе. Читаем мир, но не двигаем курс, не меняем песни и не шлём игровых команд.
 #[cfg(test)]
-mod tests;
+pub(in crate::scene::bag::telescope) mod tests;
 
 use super::{Area, Light, Lookout, Material, Scene, TOLD};
 use crate::{
@@ -49,6 +49,14 @@ struct Layout {
     info: Area,
 }
 impl Layout {
+    /// Расстояние до семи слогов больше полуширины кнопки: края огоньков остаются играбельными.
+    fn board(&self) -> Area {
+        let mid = self.orbit.center;
+        let w = (self.orbit.radius * 0.94).round().clamp(64., 152.) as i32;
+        let h = (self.orbit.radius * 1.06).round().clamp(48., 202.) as i32;
+        Area(mid.x as i32 - w / 2, mid.y as i32 - h / 2, w, h)
+    }
+
     fn new(frame: Frame) -> Self {
         let [left, top, right, bottom] = frame.insets;
         let (w, h) = (frame.size.0 - left - right, frame.size.1 - top - bottom);
@@ -143,6 +151,14 @@ impl Scene {
     }
 
     pub(in crate::scene) fn fold_answers(&mut self) -> bool {
+        if self
+            .lookout
+            .as_mut()
+            .and_then(|lookout| lookout.meeting.take())
+            .is_some()
+        {
+            return true;
+        }
         self.lookout
             .as_mut()
             .and_then(|lookout| lookout.answers.take())
@@ -159,6 +175,14 @@ impl Scene {
         if dy > 0 && self.fold_answers() {
             return;
         }
+        if self.at_meeting() {
+            self.turn_meeting(dx);
+            return;
+        }
+        if dy < 0 && self.lookout.as_ref().is_some_and(Lookout::is_answering) {
+            self.open_meeting();
+            return;
+        }
         if let Some(panel) = self.lookout.as_mut().and_then(|l| l.answers.as_mut()) {
             if dx != 0 {
                 panel.song.move_cursor(dx, self.world.heard_voices());
@@ -171,6 +195,9 @@ impl Scene {
     }
 
     pub(in crate::scene) fn confirm_telescope(&mut self) {
+        if self.at_meeting() {
+            return self.confirm_meeting();
+        }
         if let Some(panel) = self.lookout.as_mut().and_then(|l| l.answers.as_mut()) {
             self.cues
                 .extend(panel.song.confirm(&self.world.answer_voices()));
@@ -180,6 +207,9 @@ impl Scene {
     }
 
     pub(in crate::scene) fn pick_voice_in_lens(&mut self, seat: usize) {
+        if self.at_meeting() {
+            return self.walk_meeting(Some(seat));
+        }
         if let Some(panel) = self.lookout.as_mut().and_then(|l| l.answers.as_mut()) {
             self.cues
                 .extend(panel.song.press(seat, &self.world.answer_voices()));
@@ -195,6 +225,8 @@ impl Scene {
             self.fold_answers();
         } else if let Some(seat) = layout.orbit.hit(Vec2::new(at.0.into(), at.1.into())) {
             self.pick_voice_in_lens(seat);
+        } else if layout.board().holds(at) {
+            self.open_meeting();
         }
     }
 
@@ -259,7 +291,14 @@ impl Scene {
         (head, body)
     }
 
-    fn reply_button(&self, c: &mut Canvas, area: Area, label: &str, primary: bool, at: (i32, i32)) {
+    pub(super) fn reply_button(
+        &self,
+        c: &mut Canvas,
+        area: Area,
+        label: &str,
+        primary: bool,
+        at: (i32, i32),
+    ) {
         let hot = self.is_hot() && area.holds(at);
         let Area(x, y, w, h) = area;
         let fill = if primary {
@@ -306,6 +345,15 @@ impl Scene {
         );
         self.reply_button(c, layout.back, lang.text("К карте"), false, self.pointer);
         self.reply_button(c, layout.close, lang.text("Закрыть"), false, self.pointer);
+        if self.world.can_visit_meeting() {
+            let Area(x, y, w, h) = layout.board();
+            let button = Area(x, y + h - 27, w, 27);
+            let mut fly = self.lang.text("Лететь").to_owned();
+            if self.device != Device::Touch {
+                fly.push_str(" ↑");
+            }
+            self.reply_button(c, button, &fly, true, self.pointer);
+        }
         for (i, syllable) in SYLLABLES.iter().enumerate() {
             let at = layout.orbit.spot(i);
             let (x, y) = (at.x as i32, at.y as i32);

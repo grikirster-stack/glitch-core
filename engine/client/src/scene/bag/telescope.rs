@@ -2,6 +2,7 @@
 //! подсказывает Звёздочка или бортовой компьютер котолёта (scripts/ui/telescope_view.gd). Линзу рисует
 //! engine/src/telescope.rs, слова — engine/src/world/voyage/sights.rs.
 mod answers;
+mod meeting;
 
 use super::{
     draw::{DIM, TEXT},
@@ -160,6 +161,7 @@ pub(in crate::scene) struct Lookout {
     guide: Guide,
     chosen: Biome,
     answers: Option<answers::Panel>,
+    meeting: Option<meeting::Visit>,
     telescope: Telescope,
     falls: Falls,
     /// Сколько секунд сюда смотрят.
@@ -197,6 +199,8 @@ pub(in crate::scene) struct Heard {
     voices: u32,
     newborn: bool,
     planted: bool,
+    /// В этот визит уже услышали ответ снизу, следующее открытие линзы его не повторяет.
+    heard_knocks: bool,
 }
 
 impl Heard {
@@ -286,6 +290,7 @@ impl Scene {
             guide,
             chosen: world.destination().unwrap_or(world.land.biome),
             answers: None,
+            meeting: None,
             telescope: Telescope::default(),
             falls: Falls::new((world.clock.seconds / STEP) as i64),
             time: 0.,
@@ -313,6 +318,10 @@ impl Scene {
         };
         lookout.time += STEP;
         lookout.told.1 -= STEP;
+        if lookout.meeting.is_some() {
+            self.step_meeting();
+            return;
+        }
         if let Some(panel) = &mut lookout.answers {
             panel.time += STEP;
             self.cues.extend(panel.song.tick(STEP));
@@ -374,6 +383,9 @@ impl Scene {
         let Some(lookout) = &self.lookout else {
             return;
         };
+        if lookout.meeting.is_some() {
+            return self.press_meeting();
+        }
         if lookout.answers.is_some() {
             return self.press_answer_panel();
         }
@@ -402,6 +414,10 @@ impl Scene {
 
     /// Готовит линзу и Звёздочку к кадру.
     pub(in crate::scene) fn settle_telescope(&mut self) {
+        if self.at_meeting() {
+            self.settle_meeting();
+            return;
+        }
         let lens = self.tube().lens();
         let host = self.world.host().map(|host| &self.world.villagers[host]);
         if let Some(lookout) = &mut self.lookout {

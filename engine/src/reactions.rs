@@ -70,7 +70,7 @@ const CHEEKS: usize = 4;
 
 /// Что у котика на мордочке.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Face {
+pub(crate) enum Face {
     Blink,
     Happy,
     /// Глаза круглые, рот приоткрыт.
@@ -375,7 +375,7 @@ fn top_of((head, body): (f32, f32), tuft: usize) -> f32 {
 }
 
 /// Мимика поверх мордочки. На лоб не заходим: там шапка, усики и очки.
-fn draw_face(canvas: &mut Canvas, face: Face, pose: &Pose, fur: Rgba, masked: bool) {
+pub(crate) fn draw_face(canvas: &mut Canvas, face: Face, pose: &Pose, fur: Rgba, masked: bool) {
     let mut dot = |x: f32, y: f32, w: f32, h: f32, color| {
         let x = if pose.facing < 0 { -(x + w) } else { x };
         canvas.rect(Rect::new(x, y, w, h), color);

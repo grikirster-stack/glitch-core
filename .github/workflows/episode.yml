@@ -41,10 +41,14 @@ jobs:
       - uses: actions/checkout@v4
       # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки.
       - run: cargo test --workspace --no-fail-fast --locked --offline
+        env:
+          # Тест сам импортирует ровно эти данные и проверяет вход в поляну от двери обсерватории.
+          MUR_MEETING_SAVE: ${{ runner.temp }}/Meeting.mgw
       - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline
       - run: |
           $app = Start-Process -FilePath '.\target\release\mur-episode.exe' -WindowStyle Hidden -ArgumentList '--smoke' -Wait -PassThru
           Copy-Item -LiteralPath 'THIRD_PARTY.txt' -Destination 'target/release/' -ErrorAction Stop
+          Copy-Item -LiteralPath "$env:RUNNER_TEMP/Meeting.mgw" -Destination 'target/release/' -ErrorAction Stop
           exit $app.ExitCode
       - uses: actions/upload-artifact@v4
         with:
@@ -52,6 +56,7 @@ jobs:
           path: |
             engine/target/release/mur-episode.exe
             engine/target/release/THIRD_PARTY.txt
+            engine/target/release/Meeting.mgw
           if-no-files-found: error
 
   android:
@@ -201,17 +206,19 @@ jobs:
           tag="rust-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:8}"
           test -s windows/mur-episode.exe
           test -s windows/THIRD_PARTY.txt
+          test -s windows/Meeting.mgw
           test -s android/mur-episode-debug.apk
           test -s server/mur-server
           zip -j "$tag-windows.zip" windows/mur-episode.exe windows/THIRD_PARTY.txt
           cp android/mur-episode-debug.apk "$tag-android-debug.apk"
+          cp windows/Meeting.mgw "$tag-meeting.mgw"
           # Артефакт теряет право на запуск, архив его хранит.
           chmod +x server/mur-server
           tar -czf "$tag-server-linux-x86_64.tar.gz" -C server mur-server
-          sha256sum "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" > SHA256SUMS.txt
+          sha256sum "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" "$tag-meeting.mgw" > SHA256SUMS.txt
           cp engine/client/PREVIEW.md notes.md
           echo >> notes.md
           echo "[Управление]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/engine/client/README.md) · [Проверки]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)" >> notes.md
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Мур-Глитч на Rust · тестовая сборка №$GITHUB_RUN_NUMBER" --notes-file notes.md \
-            "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" SHA256SUMS.txt
+            "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" "$tag-meeting.mgw" SHA256SUMS.txt

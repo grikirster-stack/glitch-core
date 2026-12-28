@@ -90,7 +90,9 @@ impl Scene {
             return;
         }
         if let Some(lookout) = &self.lookout {
-            if lookout.is_answering() {
+            if self.at_meeting() {
+                self.draw_meeting(canvas, light);
+            } else if lookout.is_answering() {
                 self.draw_answers(canvas, light, lookout);
             } else {
                 self.draw_telescope(&mut stage, light, lookout);

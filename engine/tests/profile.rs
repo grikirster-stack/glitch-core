@@ -68,6 +68,8 @@ fn profile_written_by_godot_opens_completely() {
         // В примере у схемы клетка не такая, какую пишет тетрадь.
         schemes: Vec::new(),
         shifts: Default::default(),
+        grove: Default::default(),
+        grove_home: false,
     };
     assert_eq!(Profile::read(&config), expected);
 }

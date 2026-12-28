@@ -34,6 +34,21 @@ fn number(value: f32) -> String {
     format!("{value:.1}").replace('.', ",")
 }
 
+/// Опознавательная строка в отчёте. В Actions это номер из названия preview и ревизия;
+/// локальную сборку не называем официальной. Не используем номер сетевого протокола вместо релиза.
+fn build_stamp(run: Option<&str>, revision: Option<&str>) -> Option<String> {
+    let revision = revision?.get(..8)?;
+    if !revision.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    match run {
+        Some(number) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => {
+            Some(format!("Rust #{number} · {revision}"))
+        }
+        _ => Some(format!("Rust · {revision}")),
+    }
+}
+
 impl Meter {
     /// Мир прошёл свои шаги за `took`, а с прошлого кадра минуло `gap` миллисекунд.
     pub fn stepped(&mut self, gap: u32, took: Duration) {
@@ -70,11 +85,16 @@ impl Meter {
             let [usual, slow] = [usual, slow].map(number);
             format!("{what} {usual} мс, 95% до {slow}")
         };
-        vec![
+        let mut lines = vec![
             format!("Кадров в секунду {pace:.0}"),
             row("Мир", step, slow_step),
             row("Рисунок", draw, slow_draw),
-        ]
+        ];
+        lines.extend(build_stamp(
+            option_env!("GITHUB_RUN_NUMBER"),
+            option_env!("GITHUB_SHA").or(option_env!("MUR_PLAYTEST_REV")),
+        ));
+        lines
     }
 
     pub fn draw(&self, canvas: &mut Canvas) {
@@ -117,6 +137,20 @@ mod tests {
             "Мир 0,1 мс, 95% до 0,9",
             "Рисунок 2,6 мс, 95% до 9,4",
         ];
-        assert_eq!(meter.lines, lines);
+        assert_eq!(&meter.lines[..3], lines);
+    }
+
+    #[test]
+    fn build_id_names_the_preview_or_the_local_revision() {
+        assert_eq!(
+            build_stamp(Some("415"), Some("cd44eebb0abcdef0")).as_deref(),
+            Some("Rust #415 · cd44eebb")
+        );
+        assert_eq!(
+            build_stamp(None, Some("cd44eebb0")).as_deref(),
+            Some("Rust · cd44eebb")
+        );
+        assert_eq!(build_stamp(Some("415"), None), None);
+        assert_eq!(build_stamp(None, Some("abcdefgh")), None);
     }
 }

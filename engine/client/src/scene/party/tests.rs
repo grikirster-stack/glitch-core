@@ -575,3 +575,39 @@ fn a_guest_profile_gets_its_secret_once_and_keeps_it() {
     );
     assert_eq!(duo.guest.scene().world.players(), 2);
 }
+
+#[test]
+fn the_own_grove_is_kept_at_home_and_seen_from_a_served_world() {
+    use mur_glitch_core::{echo::song::Song, godot::Variant};
+    let file = Variant::from_json(r#"{"color": 3, "beats": 2}"#).unwrap();
+    let song = Song::read(Some(&file), false);
+    assert_eq!(song.color, 3);
+    // Дома роща мира уходит в профиль, а гость без своей рощи запоминает рощу друга.
+    let mut duo = Duo::with("grove-home", |host| {
+        host.app.page = Some(crate::Page::new(31337, Biome::Meadow));
+        host.app.enter(None);
+        host.scene().world.echo.song = song.clone();
+    });
+    duo.live(10);
+    let kept = |player: &Player| {
+        (
+            player.app.profile.grove.color,
+            player.app.profile.grove_home,
+        )
+    };
+    assert_eq!(kept(&duo.host), (3, true));
+    assert_eq!(kept(&duo.guest), (3, false));
+    let saved = crate::worlds::profile(&duo.host.app.worlds, None);
+    assert_eq!((saved.grove.color, saved.grove_home), (3, true));
+
+    // У мира на сервере своей рощи нет: Мура видит свою и через 25 секунд слышит о ней, а Пушок без рощи — нет.
+    let mut served = Served::new("grove-served");
+    served.cats[0].scene().own_grove = song;
+    assert!(served.cats[0].scene().shows_own_grove());
+    assert!(!served.cats[1].scene().shows_own_grove());
+    served.live(20 * 60);
+    assert!(!said(&mut served.cats[0], "твоя роща"));
+    served.live(6 * 60);
+    assert!(said(&mut served.cats[0], "твоя роща «"));
+    assert!(!said(&mut served.cats[1], "твоя роща"));
+}

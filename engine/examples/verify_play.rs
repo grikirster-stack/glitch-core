@@ -100,6 +100,7 @@ pub fn check(system: &str) {
             if second % 5 == 2 && expected.get("bells").is_none() {
                 world = GameWorld::from_snapshot(&world.snapshot()).expect("снимок читается");
             }
+            world.bell_only = true;
             match expected.list("calls") {
                 [] => (),
                 &[_, Variant::Vector2([x, y])] => {

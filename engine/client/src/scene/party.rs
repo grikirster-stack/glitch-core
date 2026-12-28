@@ -129,6 +129,7 @@ impl Scene {
     pub(crate) fn join(&mut self, visit: Visit) {
         self.party = Some(Party::new(Link::Visit(visit), 0, String::new()));
         self.meet_friends();
+        self.greet_grove_later();
     }
 
     /// Попросить роутер впускать друзей из других домов. `open` просит за этот порт.

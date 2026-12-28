@@ -1822,6 +1822,7 @@ impl App {
         let naming = self.has_name_box();
         let exiting = self.scene.as_ref().is_some_and(|s| s.confirming_exit());
         let lens = self.scene.as_ref().and_then(|scene| scene.lens_layer());
+        let on_shore = self.scene.as_ref().is_some_and(|scene| scene.at_meeting());
         let moving_in_lens = lens.is_some()
             && (leaned.is_some() || pressed.iter().any(|button| button.way().is_some()));
         for button in pressed.into_iter().chain(leaned) {
@@ -1852,7 +1853,8 @@ impl App {
             }
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
-            if self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
+            if self.scene.as_ref().is_some_and(|scene| scene.at_meeting()) != on_shore
+                || self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
                 || self.marks.open() != marks
                 || self.history.is_some() != history
                 || self.workshop.is_some() != workshop
@@ -2489,6 +2491,13 @@ impl App {
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
                 self.profile.light_threads |= scene.light_threads;
+                if let Some(grove) = scene.grove_news.take() {
+                    // Своя роща видна и из миров на сервере. Не записалась — запишем, когда имена сменятся.
+                    let _ = worlds::set(&self.worlds, "story", "grove", grove.clone());
+                    self.profile.grove =
+                        mur_glitch_core::echo::song::Song::read(Some(&grove), false);
+                    self.profile.grove_home = grove.flag("home", false);
+                }
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
             }

@@ -185,6 +185,9 @@ impl Scene {
         let card = self.now.card.as_ref().filter(|_| !self.world.is_story())?;
         let mut words = if card.title == "Кто отзовётся?" {
             self.seven_advice(&card.detail)
+        } else if card.title == "Точка сбора" {
+            self.seven_news(&card.detail)
+                .unwrap_or_else(|| self.tell(&card.detail))
         } else {
             self.tell(&card.detail)
         };
