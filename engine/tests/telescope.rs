@@ -83,7 +83,18 @@ fn the_seven_answer_the_signal() {
         );
         let mut song = Variant::Dictionary(Default::default());
         song.set("color", 2);
-        song.set("words", Variant::Array(vec![Variant::Nil; names]));
+        song.set("beats", 2);
+        song.set("worked", 0x1FE);
+        // Каждому месту за озером — свой лепесток, кроме зелёного: им назвали рощу.
+        let words = (1..).zip([1, 3, 4, 5, 6, 7]).take(names);
+        let words = words.map(|(shape, color)| {
+            let mut word = Variant::Dictionary(Default::default());
+            word.set("shape", shape);
+            word.set("color", color);
+            word.set("notes", Variant::Array(vec![color.into(); 2]));
+            word
+        });
+        song.set("words", words.collect::<Variant>());
         song.set("gift", gift);
         let game = file.data.get_mut("game").unwrap();
         game.set("signal_sends", sends);

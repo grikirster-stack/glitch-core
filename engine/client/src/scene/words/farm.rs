@@ -79,6 +79,7 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
         }),
         Work::Charge(charge) => Some(super::blast::deed(charge)),
         Work::Goal(_) | Work::Hoop(_) => Some("обнулить счёт"),
+        Work::Piano(_) => Some("сыграть"),
         // Их включает луч или лапа сверху, а клавиша E с ними ничего не делает.
         Work::Lamp(..) | Work::Launcher(_) | Work::Plate(_) => None,
         _ => Some("нажать"),

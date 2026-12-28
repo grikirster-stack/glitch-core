@@ -40,7 +40,7 @@ fn dot(color: Rgba) -> u32 {
 }
 
 /// Кладёт цвет поверх точки.
-fn over(dot_below: &mut u32, color: Rgba, share: f32) {
+pub(super) fn over(dot_below: &mut u32, color: Rgba, share: f32) {
     let below = Rgba::opaque(*dot_below & 0xff_ffff);
     *dot_below = dot(below.lerp(color, share.into()));
 }
@@ -90,6 +90,9 @@ impl Sky {
             // Дали стоят на горизонте, деревья чуть ниже него.
             self.far.row(line, above, drift(FAR), &far);
             self.middle.row(line, above + 6, drift(MIDDLE), &trees);
+        }
+        if let Some(grove) = &self.grove {
+            grove.draw(pixels, rows, self.size, horizon);
         }
         self.spores(pixels, rows, (left, top), seconds);
     }

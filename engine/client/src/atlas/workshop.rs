@@ -215,7 +215,15 @@ impl App {
         if action == Action::Shift {
             return;
         }
-        card.reset = None;
+        // Первый возврат снимает вопрос, второй закрывает мастерскую.
+        if card.reset.take().is_some()
+            && matches!(
+                action,
+                Action::Close | Action::Atlas | Action::Jump | Action::WorkshopClock
+            )
+        {
+            return;
+        }
         match action {
             Action::Up if card.can_create() => {
                 card.biome = next_workshop_biome(card.biome);

@@ -236,6 +236,11 @@ impl Knock {
         self.chime.as_ref().is_some_and(Chime::listens)
     }
 
+    /// Звучит ли звон: колокольчика или снизу.
+    pub(super) fn is_ringing(&self) -> bool {
+        self.chime.is_some()
+    }
+
     /// Рассказал ли свою версию этот житель.
     pub(super) fn has_told(&self, npc: usize) -> bool {
         self.told >> npc & 1 == 1
@@ -250,7 +255,7 @@ impl Knock {
 impl GameWorld {
     /// Живёт ли здесь тот, кто стучит. В мастерской, в главе кампании, в нарисованном мире и в «Мире дня»
     /// его нет.
-    fn has_saga(&self) -> bool {
+    pub(super) fn has_saga(&self) -> bool {
         !self.is_drawn() && !self.is_story() && !self.on_paper && self.daily_date().is_none()
     }
 
@@ -603,11 +608,16 @@ impl GameWorld {
     /// Такт логики: не сложился ли свет ламп в позывной.
     pub(super) fn watch_lamps(&mut self) {
         let mut called = Vec::new();
-        for building in &mut self.buildings {
-            if let Work::Lamp(color, _, blinks) = &mut building.work {
-                if blinks.hear(*color != 0) {
-                    called.push(building.cell);
-                }
+        for i in 0..self.buildings.len() {
+            let building = &mut self.buildings[i];
+            let Work::Lamp(color, _, blinks) = &mut building.work else {
+                continue;
+            };
+            if blinks.hear(*color != 0) {
+                called.push(building.cell);
+            }
+            if blinks.is_fresh() {
+                self.credit_deed(i);
             }
         }
         for Cell { x, y } in called {

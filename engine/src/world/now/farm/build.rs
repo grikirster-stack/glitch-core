@@ -124,6 +124,12 @@ fn away(a: Cell, b: Cell) -> i32 {
     (a.x - b.x).pow(2) + (a.y - b.y).pow(2)
 }
 
+/// Стоит ли терминал в лагере. Остальные — под землёй, в старых мастерских.
+pub(super) fn is_camp(terminal: &Terminal) -> bool {
+    let chapter = terminal.chapter.map(usize::from);
+    chapter.is_some_and(|chapter| chapter < CAMP)
+}
+
 impl Memory {
     /// Первое с нынешнего места очереди, чего у котика нет, что он умеет делать и к чему есть дорога.
     pub(super) fn pick_offer(&self, world: &GameWorld) -> Option<Offer> {
@@ -256,10 +262,6 @@ impl GameWorld {
     /// Ближайший к базе непрочитанный терминал: в лагере, а прочли те — в руине. Глубже ждёт червь, туда
     /// новичка не зовут.
     fn unread_terminal(&self, is_ruin: bool) -> Option<Cell> {
-        let is_camp = |terminal: &Terminal| {
-            let chapter = terminal.chapter.map(usize::from);
-            chapter.is_some_and(|chapter| chapter < CAMP)
-        };
         let terminals = &self.land.terminals;
         if is_ruin && terminals.iter().any(is_camp) {
             return None;
@@ -273,7 +275,7 @@ impl GameWorld {
     }
 
     /// На сколько клеток это ниже травы.
-    fn below(&self, Cell { x, y }: Cell) -> i32 {
+    pub(super) fn below(&self, Cell { x, y }: Cell) -> i32 {
         y - self.land.grass(x)
     }
 

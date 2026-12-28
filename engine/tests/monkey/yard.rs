@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Place},
+    echo::song::Shape,
     inventory::Stack,
     world::GameWorld,
     worldgen::Cell,
@@ -193,5 +194,16 @@ pub fn furnish_row(world: &mut GameWorld, dice: &mut Dice, spots: impl IntoItera
     let camp = world.land.camp;
     for _ in 0..5 {
         world.hire(center((camp.x, camp.y)));
+    }
+    // В каждом втором дворе роща за озером уже поёт: ей отвечают пианино, а у воды ждёт лапа.
+    if dice.once_in(2) {
+        let song = &mut world.echo.song;
+        song.awake = true;
+        (song.color, song.beats) = (1 + dice.roll(7) as u8, 2 + dice.roll(2) as u8);
+        for shape in Shape::ALL {
+            if dice.once_in(2) {
+                song.remember(shape);
+            }
+        }
     }
 }

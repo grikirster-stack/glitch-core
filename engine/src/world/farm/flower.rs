@@ -8,7 +8,7 @@ pub use thread::{Answer as ThreadAnswer, LightThread, Sewing};
 
 use super::super::{power::tick, Building, GameWorld, Reply, Work, STEP};
 use crate::{
-    body::cell_of,
+    body::{cell_of, center},
     catalog::{
         balance::{
             LIGHT_BUD_FIRST_K, LIGHT_BUD_PETALS, LIGHT_BUD_RAINBOW_COLORS, LIGHT_BUD_RAINBOW_SHARE,
@@ -22,6 +22,7 @@ use crate::{
     math::{floor, Vec2},
     sound::Sound,
     state::State,
+    worldgen::Cell,
 };
 
 /// Радужный цветок: номер следом за семью цветами луча.
@@ -213,6 +214,10 @@ impl GameWorld {
         let is_open = bud.shine(seconds, self.bud_haste());
         self.blooms += i64::from(is_open);
         self.buildings[i].progress = bud.grow;
+        if is_open {
+            let Cell { x, y } = self.buildings[i].cell;
+            self.hear_bloom(bud.bloom, center((x, y)));
+        }
         is_open
     }
 

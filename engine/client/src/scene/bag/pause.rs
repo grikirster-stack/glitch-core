@@ -351,7 +351,7 @@ impl Scene {
         let Some(pause) = &mut self.pause else {
             return;
         };
-        if pause.waits.take().is_some() {
+        if pause.waits.take().is_some() || std::mem::take(&mut pause.sure) {
             pause.told = Default::default();
             return;
         }
@@ -807,7 +807,12 @@ impl Scene {
             list.push((Button::Invite, "Позвать друзей".into()));
         }
         if is_story && self.party.is_none() {
-            list.push((Button::Restart, "Начать главу заново".into()));
+            let label = if self.pause.as_ref().is_some_and(|p| p.sure) {
+                "Точно?"
+            } else {
+                "Начать главу заново"
+            };
+            list.push((Button::Restart, label.into()));
         } else if !self.is_visiting() && !self.is_story_over() {
             list.push((Button::Save, "Сохранить".into()));
             if self.phone && !is_story && !self.is_shared() {
@@ -1253,7 +1258,9 @@ impl Scene {
         let waits = matches!(button, Button::Key(i) if waits == Some(i));
         let gift = button == Button::Turn(Page::Gift) && self.world.gifts.waits;
         let hot = button != Button::Nothing && self.is_hot() && area.holds(self.cursor());
-        if button == Button::ConfirmExit {
+        if button == Button::ConfirmExit
+            || button == Button::Restart && self.pause.as_ref().is_some_and(|p| p.sure)
+        {
             let edge = if hot { crate::title::MINT } else { EDGE };
             crate::title::panel(canvas, (x, y, wide, tall), edge, crate::title::CONFIRM);
         } else if waits {

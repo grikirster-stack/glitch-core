@@ -71,6 +71,12 @@ fn workshop_marks_and_keyboard_use_the_same_menu_surface() {
         assert_eq!(workshop[y * WIDTH + x], marks[dy * WIDTH + dx]);
     }
     assert_eq!(keyboard[0], workshop[0]);
+    // «Готово» — та же главная команда, что «Играть» в атласе.
+    assert!(app.back());
+    assert!(app.back());
+    let atlas = frame(&app);
+    assert_eq!(keyboard[302 * WIDTH + 505], atlas[301 * WIDTH + 234]);
+    assert_ne!(keyboard[302 * WIDTH + 505], keyboard[302 * WIDTH + 27]);
     assert_ne!(workshop[0], workshop[118 * WIDTH + 64]);
     assert_ne!(workshop[114 * WIDTH + 64], workshop[118 * WIDTH + 64]);
     fs::remove_dir_all(dir).unwrap();
@@ -525,6 +531,16 @@ fn reset_needs_two_presses_on_the_same_slot_and_keeps_a_backup() {
     press(&mut app, Action::Left);
     press(&mut app, Action::Take);
     assert!(file.exists(), "выбор другого места снимает подтверждение");
+    let asking = frame(&app);
+    assert!(app.back());
+    let idle = frame(&app);
+    assert_ne!(asking[68 * WIDTH + 470], idle[68 * WIDTH + 470]);
+    press(&mut app, Action::Take);
+    assert!(file.exists());
+    assert!(frame(&app) == asking);
+    tap(&mut app, 490, 290);
+    app.hover(0, 0);
+    assert!(frame(&app) == idle);
     assert!(app.back());
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Take);

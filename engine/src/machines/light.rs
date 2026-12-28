@@ -69,6 +69,8 @@ pub struct Bud {
     pub open: bool,
     /// Цвет луча, который на него лёг. 0 — темно.
     pub lit: u8,
+    /// Цветок того же цвета, что роща за озером: в серединке глазки, а отзывается роща — он светлеет вместе с ней.
+    pub voice: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -488,7 +490,7 @@ impl Pen<'_> {
                 (color.lightened(0.4), [-1, top - 2, 1, 1]),
             ]);
         } else if look.open {
-            self.blossom(look.tint, color, top - 4);
+            self.blossom(look, color, top - 4);
         } else {
             let big = icon || look.grow >= 2. / 3.;
             let (half, tall) = if big { (3, 7) } else { (2, 5) };
@@ -512,14 +514,14 @@ impl Pen<'_> {
     }
 
     /// Пять лепестков вокруг светлой середины. У радужного каждый своего цвета.
-    fn blossom(&mut self, tint: Glow, color: Rgba, y: i8) {
+    fn blossom(&mut self, look: &Bud, color: Rgba, y: i8) {
         let glow = 0.20 + 0.07 * sin(self.time * 2.4);
         let head = Vec2::new(0., y.into());
         self.canvas.disk(head, 13., color.alpha(glow * 0.55));
         self.canvas.disk(head, 9., color.alpha(glow));
         let petals = [(0, -5), (5, -1), (3, 4), (-3, 4), (-5, -1)];
         for (k, (dx, dy)) in (0..).zip(petals) {
-            let petal = tint.color(self.time, k).unwrap_or(color);
+            let petal = look.tint.color(self.time, k).unwrap_or(color);
             let (x, y) = (dx - 2, y + dy - 2);
             self.parts(&[
                 (petal.darkened(0.1), [x, y, 4, 4]),
@@ -528,6 +530,12 @@ impl Pen<'_> {
             ]);
         }
         self.parts(&[(Rgba::WHITE, [-2, y - 2, 4, 4]), (PALE, [-1, y - 1, 2, 2])]);
+        if let Some(voice) = look.voice {
+            self.parts(&[(SOIL, [-1, y - 1, 1, 2]), (SOIL, [1, y - 1, 1, 2])]);
+            if voice > 0. {
+                self.canvas.disk(head, 11., color.alpha(0.45 * voice));
+            }
+        }
     }
 
     /// Экран 8 × 8 точек. `back` — матрица погасших точек из [`screen_back`].

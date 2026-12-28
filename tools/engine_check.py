@@ -46,7 +46,7 @@ JOBS = max(1, (os.cpu_count() or 1) // (1 if IN_CI else 2))
 SECONDS = {
     130: "phantom raid fair load",
     105: "mates rooms mail fish farm_board flask rest",
-    80: "potion blast kitten toy worm clockwork farm_goal splash cabin",
+    80: "potion blast kitten toy worm clockwork farm_goal splash cabin paw",
     68: "folk birds paws siege crater mur graves rainbow stall ninja play wild",
     50: "wings scheme ski terminal work cable now hero knock voyage registry climb strange away",
 }
