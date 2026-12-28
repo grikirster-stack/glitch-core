@@ -297,12 +297,18 @@ func _tale_row() -> void:
 	var mark: Dictionary = NetAway.mark(UID + 5)
 	Away.now_override = T0 + 3600
 	ok("история не двигалась — карточки об этом нет", NetAway.clean(mark) == mark and NetAway.rows(player, mark).is_empty(), str(mark))
+	ok("новичку до первого ответа рассказывать нечего: на стук зовёт карточка", NetAway.tale_so_far() == "")
 	Game.knock.state = Knock.St.DONE
+	ok("новичку: на стук уже ответили", Tr.shown(NetAway.tale_so_far())
+			== "Кто стучит? Снизу стучали, и твои друзья ответили. Всё записано в журнале (J).", Tr.shown(NetAway.tale_so_far()))
 	_fold(0)
 	song.load_state({"color": 1, "beats": 2, "worked": StarEchoSong.ALL_WORK}, false)
 	var rows: Array = NetAway.rows(player, mark)
 	ok("без него ответили на стук, сложили письмо и дали имя роще — одна строка словами хроники", rows.size() == 2
 			and String(rows[1][0]) == "Кто стучит? На стук снизу ответили. Сложено: «Письмо из Снега». За озером выросла роща «Лу-лу».", str(rows))
+	ok("новичку: письмо и роща — тоже одной строкой", Tr.shown(NetAway.tale_so_far())
+			== "Кто стучит? Писем Первой семёрки сложено: 1 из 7. За озером растёт роща «Лу-лу». Всё записано в журнале (J).",
+			Tr.shown(NetAway.tale_so_far()))
 	var old: Dictionary = mark.duplicate(true)
 	old.erase("tale")
 	var broken: Dictionary = mark.duplicate(true)
@@ -329,6 +335,8 @@ func _tale_row() -> void:
 	rows = NetAway.rows(player, mark)
 	ok("вся история без него: писем шесть — счётом, а в конце песня и семечко", rows.size() == 2 and String(rows[1][0])
 			== "Кто стучит? Сложено писем: 6. Новых имён за озером: 6. Котёнок запел сам. В новом мире посажено семечко.", str(rows))
+	ok("новичку вся история — не длиннее реплики", Tr.shown(NetAway.tale_so_far()).length() <= 140 and Tr.shown(NetAway.tale_so_far()).contains("7 из 7"),
+			Tr.shown(NetAway.tale_so_far()))
 	mark["tale"] = [0, 0, 0, 0, 0]
 	var long: String = String(NetAway.rows(player, mark)[1][0])
 	ok("не влезло в пакет — уступило самое давнее, а конец цел", long.to_utf8_buffer().size() <= 255

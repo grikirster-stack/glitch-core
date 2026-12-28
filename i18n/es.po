@@ -15766,6 +15766,11 @@ msgstr "%d h"
 msgid "%s за это время — %s."
 msgstr "%s mientras no estabas — %s."
 
+#. {title} — «Кто стучит?», {tale} — одно-два предложения о том, что уже случилось
+#: scripts/net/net_away.gd
+msgid "{title} {tale} Всё записано в журнале (J)."
+msgstr "{title} {tale} Está todo en tu diario (J)."
+
 #: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Peces en las alcancías: había %d, ahora %d."
@@ -15785,6 +15790,10 @@ msgstr "Tu héroe y tu mochila están a salvo. Construye algo nuevo y volverá a
 #: scripts/world/chronicle.gd
 msgid "За озером выросла роща «%s»"
 msgstr "Al otro lado del lago creció la arboleda «%s»"
+
+#: scripts/net/net_away.gd
+msgid "За озером растёт роща «%s»."
+msgstr "Al otro lado del lago crece la arboleda «%s»."
 
 #: scripts/net/net_away.gd
 msgid "Заходили: %s."
@@ -15827,6 +15836,11 @@ msgstr "Construcciones nuevas"
 msgid "Новых имён за озером: %d"
 msgstr "Nombres nuevos al otro lado del lago: %d"
 
+#. новичку в сетевой игре: сколько писем из семи друзья уже собрали по кусочкам
+#: scripts/net/net_away.gd
+msgid "Писем Первой семёрки сложено: %d из %d."
+msgstr "Cartas de los Primeros Siete completas: %d de %d."
+
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
@@ -15855,6 +15869,10 @@ msgstr "Cartas completas: %d"
 #: scripts/world/chronicle.gd
 msgid "Сложено: %s"
 msgstr "Completa: %s"
+
+#: scripts/net/net_away.gd
+msgid "Снизу стучали, и твои друзья ответили."
+msgstr "Alguien llamó desde abajo y tus amigos respondieron."
 
 #: scripts/net/net_away.gd
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
