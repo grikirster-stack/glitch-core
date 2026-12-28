@@ -16252,6 +16252,10 @@ msgid "луга, сакуры и Мурград"
 msgstr "çayırlar, sakuralar ve Murgrad"
 
 #: scripts/net/world_list.gd
+msgid "не дозвались — проверь интернет"
+msgstr "ulaşamadık — interneti kontrol et"
+
+#: scripts/net/world_list.gd
 msgid "снег, лёд и ёлочки"
 msgstr "kar, buz ve köknarlar"
 
@@ -21898,6 +21902,10 @@ msgstr "girildiği andaki dünya"
 #: scripts/ui/main_menu.gd
 msgid "мир спит: сервер выключен или обновляется. Загляни через пять минут"
 msgstr "dünya uyuyor: sunucu kapalı ya da güncelleniyor. Beş dakika sonra uğra"
+
+#: scripts/ui/main_menu.gd
+msgid "не дозвались. Проверь, есть ли интернет, — спрашиваю ещё раз"
+msgstr "ulaşamadık. İnternet var mı, kontrol et — tekrar soruyorum"
 
 #: scripts/ui/main_menu.gd
 msgid "не читается: %s"

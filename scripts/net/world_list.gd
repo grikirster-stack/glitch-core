@@ -576,6 +576,8 @@ static func art_error(rows: Array) -> String:
 static func status_line(r: Dictionary) -> String:
 	if r.is_empty():
 		return Tr.s("спрашиваю…")
+	if ServerProbe.lost(r):
+		return Tr.s("не дозвались — проверь интернет")
 	if not bool(r.get("online", false)):
 		return Tr.s("спит")
 	var why: String = String(r.get("why", ""))
