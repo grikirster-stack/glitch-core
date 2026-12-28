@@ -1731,7 +1731,7 @@ impl App {
                 scene.put_finger(id, at);
             }
             None if scene.click(at, id == SECOND) => {
-                // Ядро ждёт, пока кнопку держат, остальным хватит щелчка.
+                // Ядро и починка ждут, пока кнопку держат, остальным хватит щелчка.
                 let touch = if scene.is_holding() {
                     Touch::Hold
                 } else {

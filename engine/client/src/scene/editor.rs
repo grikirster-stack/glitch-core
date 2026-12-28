@@ -135,7 +135,7 @@ impl Scene {
         }
         self.drop_fingers();
         self.taking = None;
-        self.tapped.1 = 0;
+        self.tapped = Default::default();
         self.using = false;
         self.pulse = false;
         self.shake = 0.;

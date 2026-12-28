@@ -9,7 +9,7 @@ use mur_glitch_core::{
     math::Vec2,
     skills::Skills,
     terrain::Biome,
-    world::{GameWorld, Input, Marking, Notice, Player, RaidStage, STEP},
+    world::{GameWorld, Input, Marking, Notice, Player, RaidStage, Reply, Tap, STEP},
     worldgen::Cell,
 };
 
@@ -281,6 +281,62 @@ fn a_raid_names_the_ruin_until_it_is_mended() {
         (world.raid.stage, world.raid_words()),
         (RaidStage::Quiet, None)
     );
+}
+
+/// Правая кнопка и палец чинят помятую и по ней самой, и по облачку с камнем и молотком над ней.
+#[test]
+fn a_ruin_is_mended_by_a_tap_on_it_or_on_its_cloud() {
+    let mut world = yard();
+    let (ruin, spot) = (at(0), place(0));
+    let cloud = spot.offset(0.0, -21.0);
+    let i = world.building_at(ruin).unwrap();
+    world.halt(i);
+    world.hero.teleport(place(1));
+    let paw = world.bag.selected;
+    let hold = |world: &mut GameWorld, item| world.bag.slots[paw] = Stack::new(item, 9);
+    // Сначала — правая кнопка, потом палец с киркой: по самой постройке и по облачку.
+    let taps = |world: &GameWorld| {
+        [true, false].map(|placing| [spot, cloud].map(|point| world.tap(point, placing)))
+    };
+    // Пустой лапой сундук открывают, а у облачка сначала берут камень.
+    let arm = Some(Tap::Arm(ruin));
+    assert_eq!(taps(&world), [[Some(Tap::Use), arm]; 2]);
+    // Блок встаёт и туда, где облачко.
+    hold(&mut world, Item::LAMP);
+    let [[_, placed], [_, tapped]] = taps(&world);
+    assert_eq!((placed, tapped), (None, arm));
+
+    hold(&mut world, Item::STONE);
+    let mend = Some(Tap::Mend(ruin));
+    assert_eq!(taps(&world), [[mend; 2]; 2]);
+    // Блок под облачком кирка копает.
+    world.set_tile(ruin.x, ruin.y - 1, Tile::STEEL.0);
+    assert_eq!(taps(&world), [[mend; 2], [mend, None]]);
+    world.set_tile(ruin.x, ruin.y - 1, Tile::AIR.0);
+    world.hero.teleport(place(4));
+    assert_eq!(taps(&world), [[Some(Tap::Far); 2]; 2]);
+
+    world.hero.teleport(place(1));
+    assert_eq!(world.touch(ruin, true), Some(Reply::Repaired(ruin)));
+    assert!(!is_broken(&world, 0));
+    assert_eq!(taps(&world), [[mend, None]; 2], "облачка больше нет");
+}
+
+/// Надкушенную горелку камнем чинят, а не крутят, но только рядом: издали её крутят, как целую.
+#[test]
+fn a_worn_burner_is_mended_beside_and_turned_from_afar() {
+    let mut world = yard();
+    world.build(Machine::Burner, at(4)).unwrap();
+    let burner = world.building_at(at(4)).unwrap();
+    world.damage(burner, 30.0, 1.0);
+    world.hero.teleport(place(5));
+    let taps = |world: &GameWorld| [true, false].map(|placing| world.tap(place(4), placing));
+    assert_eq!(taps(&world), [None, Some(Tap::Use)], "пустой лапой крутят");
+    let paw = world.bag.selected;
+    world.bag.slots[paw] = Stack::new(Item::SCRAP, 1);
+    assert_eq!(taps(&world), [Some(Tap::Mend(at(4))); 2]);
+    world.hero.teleport(place(9));
+    assert_eq!(taps(&world), [None; 2]);
 }
 
 #[test]

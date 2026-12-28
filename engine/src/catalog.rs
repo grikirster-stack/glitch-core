@@ -630,6 +630,11 @@ impl Item {
             .map_or(0, |i| i + 1)
     }
 
+    /// Чинят ли ею постройки.
+    pub fn mends(self) -> bool {
+        matches!(self, Self::STONE | Self::SCRAP)
+    }
+
     /// Склянка для розыгрыша с этим зельем.
     pub fn flask(self) -> Option<Self> {
         let row = tables::FLASKS.iter().find(|&&(potion, _)| potion == self);

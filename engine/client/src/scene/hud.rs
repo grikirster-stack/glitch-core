@@ -363,23 +363,27 @@ impl Scene {
         let status = words::status(&self.world, building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
+        // Пока её чинят, забирать и крутить незачем: палец на плашке держит E.
+        let mends = target.is_some_and(|target| target.deed == Deed::Repair);
         let keys = |words: Vec<Option<String>>, comma: &str| {
             let words: Vec<_> = words.into_iter().flatten().collect();
             (!words.is_empty()).then(|| words.join(comma))
         };
         let keys = match self.device {
-            Device::Touch if self.is_takeable(i) => {
+            Device::Touch if self.is_takeable(i) && !mends => {
                 let take = format!("Забрать: {name}");
                 let line = keys(vec![Some(take), deed], ". ");
                 return Some(status.into_iter().chain(line).collect());
             }
             Device::Touch => {
-                let chest = building.chest.as_ref().filter(|_| !building.permanent);
+                let chest = building.chest.as_ref();
+                let chest = chest.filter(|_| !building.permanent && !mends);
                 let full = chest.map(|_| "Пустой можно забрать".to_owned());
                 keys(vec![deed, full], ". ")
             }
             Device::Keys | Device::Gamepad => {
-                let turn = words::turn(&self.world, building.cell).map(str::to_owned);
+                let turn = words::turn(&self.world, building.cell).filter(|_| !mends);
+                let turn = turn.map(str::to_owned);
                 let stays = building.permanent || self.world.is_lamp_soiled(building.cell);
                 let stays = stays || self.world.is_fused(i);
                 // Червя из дома не выгоняют.
