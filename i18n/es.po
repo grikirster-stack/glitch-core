@@ -21403,6 +21403,14 @@ msgid "Не готов"
 msgstr "No listo"
 
 #: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого."
+msgstr "Si no te sale, llama a un adulto."
+
+#: scripts/ui/main_menu.gd
+msgid "Не получается — позови взрослого. Вместе удалите и папку старой игры."
+msgstr "Si no te sale, llama a un adulto. También conviene borrar juntos la carpeta del juego viejo."
+
+#: scripts/ui/main_menu.gd
 msgid "Не удалось создать игру: "
 msgstr "No se pudo crear la partida: "
 
@@ -21425,6 +21433,14 @@ msgstr "No te vayas a ningún sitio con un desconocido del juego y no ocultes na
 #: scripts/ui/main_menu.gd
 msgid "Нитки: свободно %d из %d"
 msgstr "Hilo: libres %d de %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая версия %s"
+msgstr "Versión nueva %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Новая игра уже качается в браузере. Подожди, пока докачается."
+msgstr "El juego nuevo ya se está descargando en el navegador. Espera a que termine."
 
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
@@ -21485,6 +21501,14 @@ msgstr "Una vida: el mundo del día empieza desde el principio y no se guarda."
 #: scripts/ui/main_menu.gd
 msgid "Одна жизнь: нет"
 msgstr "Una vida: no"
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe."
+msgstr "Abre el archivo ZIP descargado, pulsa «Extraer todo» y, en la carpeta nueva, abre glitch-core.exe."
+
+#: scripts/ui/main_menu.gd
+msgid "Открой скачанный файл и нажми «Обновить» или «Установить». Твои миры и котик останутся."
+msgstr "Abre el archivo descargado y toca «Actualizar» o «Instalar». Tus mundos y tu gatito se quedan."
 
 #: scripts/ui/main_menu.gd
 msgid "Открыть папку записей"
@@ -21617,6 +21641,10 @@ msgid "Размер надписей: %d %%"
 msgstr "Tamaño de los textos: %d %%"
 
 #: scripts/ui/main_menu.gd
+msgid "Распакуй скачанный архив и в новой папке запусти glitch-core.x86_64."
+msgstr "Descomprime el archivo ZIP descargado y, en la carpeta nueva, abre glitch-core.x86_64."
+
+#: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."
 msgstr "Descosido: todos los hilos vuelven a estar libres."
 
@@ -21689,6 +21717,10 @@ msgid "Сеть: "
 msgstr "Red: "
 
 #: scripts/ui/main_menu.gd
+msgid "Скачать ещё раз"
+msgstr "Descargar otra vez"
+
+#: scripts/ui/main_menu.gd
 msgid "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер."
 msgstr "Cuántos puestos de alquiler de la estación se pueden poner en tu propia partida. Un puesto tiene un dueño: quien lo ocupe primero se lleva los peces. En un servidor, decide el servidor."
 
@@ -21739,6 +21771,10 @@ msgstr "No hay partidas guardadas: puedes importar el archivo de mundo de un ami
 #: scripts/ui/main_menu.gd
 msgid "Сохранений нет. В игре: пауза — «Сохранить». Мир от друга — «Принять файл»."
 msgstr "No hay partidas guardadas. En la partida: pausa → «Guardar». Un mundo de un amigo: «Importar archivo»."
+
+#: scripts/ui/main_menu.gd
+msgid "Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно."
+msgstr "Cierra el juego viejo y no lo abras más. Tus mundos y tu gatito se quedan: se guardan aparte."
 
 #: scripts/ui/main_menu.gd
 msgid "Схема «%s» вышита!"
