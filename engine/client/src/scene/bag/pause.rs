@@ -543,7 +543,7 @@ impl Scene {
     /// Новая клавиша для действия, которое ждёт (`PauseMenu.take_key`).
     pub fn take_key(&mut self, key: u8) -> Option<Wish> {
         const ESC: u8 = 0x1b;
-        let names = self.actions();
+        let (names, lang) = (self.actions(), self.lang);
         let pause = self.pause.as_mut()?;
         let (usual, name) = names[pause.waits.take()?];
         pause.told = Default::default();
@@ -557,14 +557,25 @@ impl Scene {
         }
         let mut keys = self.keys;
         let other = keys.assign(usual, key);
-        let place = |usual: u8| keys::name(keys.physical(usual));
+        let place = |usual: u8| lang.text(keys::name(keys.physical(usual)));
         let other = names.iter().find(|(usual, _)| Some(*usual) == other);
+        let name = lang.text(name);
         let words = match other {
             Some(&(moved, whose)) => {
-                let (now, then) = (place(usual), place(moved));
-                format!("«{name}» — {now}, а «{whose}» теперь — {then}.")
+                let (now, then, whose) = (place(usual), place(moved), lang.text(whose));
+                let swap = "«{name}» — {now}, а «{whose}» теперь — {then}.";
+                let slots = [
+                    ("name", name),
+                    ("now", now),
+                    ("whose", whose),
+                    ("then", then),
+                ];
+                lang.fill(swap, &slots)
             }
-            None => format!("«{name}» — {}.", place(usual)),
+            None => lang.fill(
+                "«{name}» — {key}.",
+                &[("name", name), ("key", place(usual))],
+            ),
         };
         pause.told = (words, true);
         set("keys", keys.save())
@@ -633,7 +644,26 @@ impl Scene {
 
     // ---------------------------------------------------------------- РАСКЛАДКА
 
+    /// Слова паузы на языке игрока. Чего нет в словаре — по-русски, как было.
+    fn in_lang(&self, words: &str) -> String {
+        self.translated(words).unwrap_or_else(|| words.into())
+    }
+
+    /// Страница на языке игрока: название, строка под ним и кнопки. Длинные строки переводят раньше,
+    /// до переноса. Ник друга — не слово игры.
     fn pause_sheet(&self) -> Sheet {
+        let mut sheet = self.page_sheet();
+        sheet.title = self.lang.text(sheet.title);
+        sheet.lead = self.in_lang(&sheet.lead);
+        for (button, _, words) in &mut sheet.buttons {
+            if *button != Button::Nothing {
+                *words = self.in_lang(words);
+            }
+        }
+        sheet
+    }
+
+    fn page_sheet(&self) -> Sheet {
         let Some(pause) = &self.pause else {
             return Sheet::default();
         };
@@ -979,9 +1009,8 @@ impl Scene {
             return None;
         };
         let code = Invite::spell(&invite.code());
-        Some(Wish::Share(format!(
-            "Заходи ко мне в «Мур-Глитч»! Код: {code}. В игре нажми «Играть вместе», потом «Войти по коду»."
-        )))
+        let letter = "Заходи ко мне в «Мур-Глитч»! Код: {code}. В игре нажми «Играть вместе», потом «Войти по коду».";
+        Some(Wish::Share(self.lang.fill(letter, &[("code", &code)])))
     }
 
     /// Напоминание перед первой игрой по сети (ADR-014, слой 3). Те же строки — на «Играть вместе».
@@ -1010,7 +1039,10 @@ impl Scene {
             wide
         };
         let letters = text::fit(wide / sizes.big);
-        let texts: Vec<_> = texts.iter().map(|words| wrap(words, letters)).collect();
+        let texts = texts
+            .iter()
+            .map(|words| wrap(&self.in_lang(words), letters));
+        let texts: Vec<_> = texts.collect();
         let line = sizes.line();
         let count: usize = texts.iter().map(Vec::len).sum();
         let gap = 5 * sizes.big;
@@ -1083,10 +1115,11 @@ impl Scene {
         let sizes = self.sizes();
         let line = sizes.line();
         let labels = self.labels();
-        // Таблица геймпада уже называет его кнопки.
-        let label = |words: &str| match self.device {
-            Device::Keys => labels.line(words),
-            _ => words.to_owned(),
+        // Таблица геймпада уже называет его кнопки. Клавиши в переводе узнают по русской строке.
+        let label = |words: &str| match (self.device, self.translated(words)) {
+            (Device::Keys, Some(shown)) => labels.line_in(self.lang, words, &shown),
+            (Device::Keys, None) => labels.line(words),
+            (_, shown) => shown.unwrap_or_else(|| words.to_owned()),
         };
         let rows = help::rows(
             self.device,
@@ -1119,9 +1152,9 @@ impl Scene {
 
         let width = |letters: usize| letters as i32 * text::width("О", sizes.big);
         let columns = sizes.letters.map(width);
-        let lead = help::lead(self.device);
+        let lead = self.in_lang(help::lead(self.device));
         let table = columns[0] + aside + columns[1];
-        let wide = table.max(text::width(lead, sizes.big));
+        let wide = table.max(text::width(&lead, sizes.big));
         let high: i32 = rows.iter().map(|row| tall(row) + gap).sum();
         let (frame, mut y) = self.lay((wide, high + sizes.gap + sizes.tall));
         if self.phone {
@@ -1155,7 +1188,7 @@ impl Scene {
         Sheet {
             frame: Some(frame),
             title: "Управление",
-            lead: lead.into(),
+            lead,
             buttons: self.foot(frame, list),
             words,
             ..Sheet::default()
@@ -1183,7 +1216,7 @@ impl Scene {
             let (usual, name) = names[i];
             let x = frame.0 + SIDE + (place / half) as i32 * (column + SIDE);
             let y = top + (place % half) as i32 * KEY_ROW;
-            words.push(((x, y + (KEY.1 - 7) / 2), name.into(), false));
+            words.push(((x, y + (KEY.1 - 7) / 2), self.in_lang(name), false));
             let key = if pause.waits == Some(i) {
                 "…"
             } else {
@@ -1220,12 +1253,16 @@ impl Scene {
         crate::title::panel(canvas, (x, y, wide, tall), EDGE, PAPER);
         let size = sizes.big + 1;
         let title = Area(x, y + 12, wide, 7 * size);
-        canvas.centred(title, size, sheet.title, TITLE);
+        // Название в переводе бывает длиннее: тогда оно на размер мельче.
+        let fits = text::width(sheet.title, size) <= wide - SIDE;
+        let title_size = if fits { size } else { sizes.big };
+        canvas.centred(title, title_size, sheet.title, TITLE);
         let (told, good) = &pause.told;
+        let told = self.in_lang(told);
         let (words, color) = match (told.is_empty(), good) {
             (true, _) => (&sheet.lead, DIM),
-            (_, true) => (told, GOOD),
-            (_, false) => (told, WARN),
+            (_, true) => (&told, GOOD),
+            (_, false) => (&told, WARN),
         };
         let under = Area(x, y + 12 + 7 * size + 8, wide, 7 * sizes.big);
         // Длинный ответ крупно не влезет.
@@ -1251,9 +1288,16 @@ impl Scene {
 
     fn draw_pause_button(&self, canvas: &mut Canvas, button: Button, area: Area, words: &str) {
         let Area(x, y, wide, tall) = area;
+        // Перевод бывает длиннее русского: тогда буквы мельче, но в рамке.
+        let big = self.sizes().big;
+        let size = if text::width(words, big) - big < wide - 4 {
+            big
+        } else {
+            1
+        };
         if button == Button::Nothing && !words.is_empty() {
             // Ник друга: рамка обещала бы, что на него можно нажать.
-            return canvas.centred(area, self.sizes().big, words, GOOD);
+            return canvas.centred(area, size, words, GOOD);
         }
         let waits = self.pause.as_ref().and_then(|pause| pause.waits);
         let waits = matches!(button, Button::Key(i) if waits == Some(i));
@@ -1270,7 +1314,7 @@ impl Scene {
             crate::title::control(canvas, (x, y, wide, tall), hot);
         }
         let ink = if gift { cards::GIFT } else { TEXT };
-        canvas.centred(area, self.sizes().big, words, ink);
+        canvas.centred(area, size, words, ink);
         if hot && self.window.steered {
             canvas.steered(area);
         }

@@ -1,0 +1,155 @@
+# Строки меню паузы, которых нет в PO, и короче там, где перевод из PO не влезал в кнопку под палец.
+# Пустая ячейка — перевод из PO. Переводы сделал Claude, носитель языка их ещё не читал.
+ru	en	es	pt	id	tr
+Пауза	Paused	Pausa	Pausa	Jeda	Duraklatıldı
+Путевой журнал	Travel log	Diario de viaje	Diário de viagem	Jurnal perjalanan	Seyir defteri
+Навыки	Skills	Habilidades	Habilidades	Keahlian	Yetenekler
+Друзья: %d	Friends: %d	Amigos: %d	Amigos: %d	Teman: %d	Arkadaşlar: %d
+Позвать друзей	Invite friends	Invitar amigos	Chamar amigos	Ajak teman	Arkadaş çağır
+Сохранить как...	Save as…	Guardar como…	Salvar como…	Simpan sebagai…	Farklı kaydet…
+В мастерскую	To the workshop	Al taller	Para a oficina	Ke bengkel	Atölyeye
+При возврате проба исчезнет. Сохрани её	Going back deletes the trial. Save it	Al volver, la prueba se borra. Guárdala	Ao voltar, o teste some. Salve-o	Saat kembali, uji coba hilang. Simpan	Dönünce deneme silinir. Onu kaydet
+Мир останется в твоих сохранениях	The world stays in your saves	El mundo queda en tus partidas	O mundo fica nos seus jogos salvos	Dunia tetap ada di simpananmu	Dünya kayıtlarında kalacak
+Обычная игра начнётся на копии карты	Normal play starts on a copy of the map	El juego normal usa una copia del mapa	O jogo normal usa uma cópia do mapa	Permainan biasa memakai salinan peta	Normal oyun haritanın kopyasında başlar
+Друзья играют, и мир не ждёт	Friends are playing, the world goes on	Tus amigos juegan y el mundo no espera	Seus amigos jogam e o mundo não espera	Teman bermain, dunia tidak menunggu	Arkadaşların oynuyor, dünya beklemiyor
+Путевой журнал запомнит это место	The travel log will keep this spot	El diario de viaje guarda este lugar	O diário de viagem guarda este lugar	Jurnal perjalanan mencatat tempat ini	Seyir defteri burayı hatırlayacak
+Мир ждёт тебя	The world is waiting for you	El mundo te espera	O mundo espera por você	Dunia menunggumu	Dünya seni bekliyor
+Всё начнётся сначала. Точно? Нажми ещё раз	Everything starts over. Sure? Press again	Todo empezará de nuevo. ¿Seguro? Pulsa otra vez	Tudo vai recomeçar. Certeza? Toque de novo	Semua mulai dari awal. Yakin? Tekan lagi	Her şey baştan başlar. Emin misin? Tekrar bas
+Игра сохранена	Game saved	Partida guardada	Partida salva	Permainan disimpan	Oyun kaydedildi
+Игра сохранена (F9 — загрузить)	Game saved (F9 — load)	Partida guardada (F9 — cargar)	Partida salva (F9 — carregar)	Permainan disimpan (F9 — muat)	Oyun kaydedildi (F9 — yükle)
+Котик отдыхает	Kitty is resting	El gatito descansa	O gatinho descansa	Kucing sedang istirahat	Kedi dinleniyor
+Ошибка записи	Save failed	Error al guardar	Erro ao salvar	Gagal menyimpan	Kayıt hatası
+Без записи последние изменения пропадут	Unsaved recent changes will be lost	Los últimos cambios se perderán	As últimas mudanças vão se perder	Perubahan terakhir akan hilang	Son değişiklikler kaybolacak
+Повторить запись	Try saving again	Guardar otra vez	Salvar de novo	Simpan lagi	Tekrar kaydet
+Выйти без записи	Exit without saving	Salir sin guardar	Sair sem salvar	Keluar tanpa menyimpan	Kaydetmeden çık
+Итог не записан	Results not saved	Resumen sin guardar	Resultado não salvo	Hasil tak tersimpan	Sonuç kaydedilmedi
+Рыбки не записаны	Fish not saved	Peces sin guardar	Peixes não salvos	Ikan tak tersimpan	Balık kaydedilmedi
+Звёзды и рыбки могут пропасть	Stars and fish may be lost	Puedes perder estrellas y peces	Estrelas e peixes podem se perder	Bintang dan ikan bisa hilang	Yıldızlar ve balıklar kaybolabilir
+Без записи новые рыбки пропадут	Unsaved new fish will be lost	Sin guardar, pierdes los peces nuevos	Sem salvar, os peixes novos somem	Tanpa disimpan, ikan baru hilang	Kaydetmezsen yeni balıklar kaybolur
+Сохранить и выйти?	Save and exit?	¿Guardar y salir?	Salvar e sair?	Simpan dan keluar?	Kaydet ve çık?
+Котик проснётся. Покупки останутся	Kitty will wake up. Purchases stay	El gatito despertará. Lo comprado queda	O gatinho vai acordar. As compras ficam	Kucing akan bangun. Belanjaan tetap ada	Kedi uyanacak. Alınanlar kalacak
+Сохранить и выйти	Save and exit	Guardar y salir	Salvar e sair	Simpan dan keluar	Kaydet ve çık
+Выйти в меню?	Exit to menu?	¿Salir al menú?	Sair para o menu?	Keluar ke menu?	Menüye çıkılsın mı?
+Котик отдыхает. Игра не сохранится	Kitty is resting. The game won't save	El gatito descansa. No se guardará	O gatinho descansa. Nada será salvo	Kucing istirahat. Game tak disimpan	Kedi dinleniyor. Oyun kaydedilmeyecek
+Выйти из главы?	Leave the chapter?	¿Dejar el capítulo?	Sair do capítulo?	Keluar dari bab?	Bölümden çık?
+Путевой журнал запомнит твой путь	The travel log will keep your path	El diario de viaje guarda tu camino	O diário de viagem guarda seu caminho	Jurnal perjalanan mencatat jalanmu	Seyir defteri yolunu hatırlayacak
+Не удалось сохранить. Повтори запись	Couldn't save. Try saving again	No se pudo guardar. Guarda otra vez	Não deu para salvar. Salve de novo	Gagal menyimpan. Simpan lagi	Kaydedilemedi. Tekrar kaydet
+Сети нет. Проверь Wi-Fi	No network. Check the Wi-Fi	No hay red. Revisa el Wi-Fi	Sem rede. Confira o Wi-Fi	Tidak ada jaringan. Periksa Wi-Fi	Ağ yok. Wi-Fi’ı kontrol et
+Ошибка записи. Попробуй ещё раз	Save failed. Try again	Error al guardar. Prueba otra vez	Erro ao salvar. Tente de novo	Gagal menyimpan. Coba lagi	Kayıt hatası. Tekrar dene
+Мир друга хранит он сам	Your friend keeps their own world	El mundo de tu amigo lo guarda él	O mundo do amigo fica com ele	Dunia teman disimpan olehnya sendiri	Arkadaşının dünyasını kendisi saklar
+Не удалось записать итог главы	Couldn't save the chapter results	No se pudo guardar el resumen del capítulo	Não deu para salvar o resultado do capítulo	Hasil bab gagal disimpan	Bölüm sonucu kaydedilemedi
+Кошелёк не записался. Повтори попытку	The wallet wasn't saved. Try again	La cartera no se guardó. Prueba otra vez	A carteira não foi salva. Tente de novo	Dompet tidak tersimpan. Coba lagi	Cüzdan kaydedilmedi. Tekrar dene
+Мир закрыт для друзей	The world is closed to friends	El mundo está cerrado a los amigos	O mundo está fechado para os amigos	Dunia tertutup untuk teman	Dünya arkadaşlara kapalı
+Не записалось: мало места	Not saved: not enough space	No se guardó: falta espacio	Não salvou: falta espaço	Tidak tersimpan: ruang kurang	Kaydedilmedi: yer yetersiz
+Не удалось открыть сохранение	Couldn't open the save	No se pudo abrir la partida	Não deu para abrir o jogo salvo	Simpanan gagal dibuka	Kayıt açılamadı
+Мир изменился или не записался. Попробуй ещё раз	The world changed or wasn't saved. Try again	El mundo cambió o no se guardó. Prueba otra vez	O mundo mudou ou não foi salvo. Tente de novo	Dunia berubah atau tidak tersimpan. Coba lagi	Dünya değişti ya da kaydedilmedi. Tekrar dene
+Обидели — нажми «не слушать» в чате и расскажи взрослому.	If someone is mean to you, tap “mute” in the chat and tell a grown-up.	Si alguien es malo contigo, pulsa «silenciar» en el chat y cuéntaselo a un adulto.	Alguém foi mau com você? Aperte “silenciar” no chat e conte a um adulto.	Kalau ada yang jahat padamu, tekan “bisukan” di obrolan dan ceritakan ke orang dewasa.	Biri seni üzerse sohbette “dinleme”ye bas ve bir büyüğe anlat.
+Друзья	Friends	Amigos	Amigos	Teman	Arkadaşlar
+Мир хранит тот, кто его открыл	The world is kept by whoever opened it	El mundo lo guarda quien lo abrió	Quem abriu o mundo é quem o guarda	Dunia disimpan oleh pembukanya	Dünyayı onu açan kişi saklar
+Друг увидит твой мир в «Играть вместе»	Friends find it in “Play together”	Tu amigo lo verá en «Jugar juntos»	Seu amigo o verá em “Jogar juntos”	Teman melihatnya di “Main bersama”	Arkadaşın onu “Birlikte oyna”da görür
+Адрес этого мира: %s	World address: %s	Dirección del mundo: %s	Endereço do mundo: %s	Alamat dunia ini: %s	Bu dünyanın adresi: %s
+Сказать друзьям	Talk to friends	Hablar con amigos	Falar com amigos	Bicara dengan teman	Arkadaşlara yaz
+Друг в другом доме	A friend in another home	Un amigo en otra casa	Um amigo em outra casa	Teman di rumah lain	Başka evdeki arkadaş
+Закрыть мир для друзей	Close the world to friends	Cerrar el mundo a amigos	Fechar o mundo para amigos	Tutup dunia untuk teman	Dünyayı arkadaşlara kapat
+Просим роутер впускать друзей из интернета.	Asking the router to let in friends from the internet.	Pidiendo al router que deje entrar a amigos de internet.	Pedindo ao roteador para deixar entrar amigos da internet.	Meminta router mengizinkan teman dari internet masuk.	Yönlendiriciden internetteki arkadaşları içeri almasını istiyoruz.
+Это займёт несколько секунд.	This will take a few seconds.	Tardará unos segundos.	Isso leva alguns segundos.	Ini butuh beberapa detik.	Bu birkaç saniye sürecek.
+Отправь код другу. В игре он нажмёт «Играть вместе», потом «Войти по коду».	Send the code to your friend. In the game they press “Play together”, then “Join by code”.	Envía el código a tu amigo. En el juego pulsará «Jugar juntos» y luego «Entrar con código».	Envie o código ao seu amigo. No jogo, ele toca em “Jogar juntos” e depois em “Entrar com código”.	Kirim kode ke temanmu. Di game, dia menekan “Main bersama”, lalu “Masuk dengan kode”.	Kodu arkadaşına gönder. Oyunda “Birlikte oyna”ya, sonra “Kodla gir”e basacak.
+Давай код только тем, кого знаешь. Закроешь мир — и код перестанет работать.	Only give the code to people you know. Close the world and the code stops working.	Da el código solo a quien conoces. Si cierras el mundo, el código deja de funcionar.	Dê o código só para quem você conhece. Fechou o mundo, o código para de funcionar.	Berikan kode hanya kepada orang yang kamu kenal. Tutup dunia, kode berhenti bekerja.	Kodu yalnızca tanıdığın kişilere ver. Dünyayı kapatınca kod çalışmaz.
+Роутер не ответил. Пусть мир откроет друг, а ты войдёшь к нему по коду.	The router didn't answer. Let your friend open a world, and you join it by code.	El router no respondió. Que tu amigo abra el mundo y tú entras con su código.	O roteador não respondeu. Peça ao amigo para abrir o mundo e entre com o código dele.	Router tidak menjawab. Biar temanmu membuka dunia, lalu kamu masuk dengan kodenya.	Yönlendirici yanıt vermedi. Dünyayı arkadaşın açsın, sen onun koduyla gir.
+Или попроси взрослого включить в роутере UPnP. По мобильной сети, без Wi-Fi, к тебе не войти.	Or ask a grown-up to turn on UPnP in the router. Over mobile data, without Wi-Fi, no one can join you.	O pide a un adulto que active UPnP en el router. Con datos móviles, sin Wi-Fi, nadie puede entrar.	Ou peça a um adulto para ligar o UPnP no roteador. Pela rede móvel, sem Wi-Fi, ninguém entra.	Atau minta orang dewasa menyalakan UPnP di router. Lewat data seluler tanpa Wi-Fi, tidak ada yang bisa masuk.	Ya da bir yetişkinden yönlendiricide UPnP’yi açmasını iste. Wi-Fi olmadan mobil veriyle kimse giremez.
+Роутер не впускает друзей. Пусть мир откроет друг, а ты войдёшь к нему по коду.	The router doesn't let friends in. Let your friend open a world, and you join it by code.	El router no deja entrar a los amigos. Que tu amigo abra el mundo y tú entras con su código.	O roteador não deixa os amigos entrarem. Peça ao amigo para abrir o mundo e entre com o código dele.	Router tidak mengizinkan teman masuk. Biar temanmu membuka dunia, lalu kamu masuk dengan kodenya.	Yönlendirici arkadaşları içeri almıyor. Dünyayı arkadaşın açsın, sen onun koduyla gir.
+Или попроси взрослого включить в роутере UPnP.	Or ask a grown-up to turn on UPnP in the router.	O pide a un adulto que active UPnP en el router.	Ou peça a um adulto para ligar o UPnP no roteador.	Atau minta orang dewasa menyalakan UPnP di router.	Ya da bir yetişkinden yönlendiricide UPnP’yi açmasını iste.
+У твоего дома и соседних один адрес на всех, и снаружи твой мир не видно.	Your home shares one address with the neighbors, so your world can't be seen from outside.	Tu casa y las vecinas comparten una dirección, y desde fuera tu mundo no se ve.	Sua casa e as vizinhas dividem um endereço, e de fora seu mundo não aparece.	Rumahmu dan tetangga memakai satu alamat, jadi duniamu tidak terlihat dari luar.	Evin ve komşuların aynı adresi paylaşıyor, dünyan dışarıdan görünmüyor.
+Пусть мир откроет друг, а ты войдёшь к нему по коду. Или попроси взрослого узнать у провайдера про «белый» адрес.	Let your friend open a world, and you join it by code. Or ask a grown-up to ask the provider for a public address.	Que tu amigo abra el mundo y tú entras con su código. O pide a un adulto que pida al proveedor una dirección pública.	Peça ao amigo para abrir o mundo e entre com o código dele. Ou peça a um adulto para pedir ao provedor um endereço público.	Biar temanmu membuka dunia, lalu kamu masuk dengan kodenya. Atau minta orang dewasa menanyakan alamat publik ke penyedia internet.	Dünyayı arkadaşın açsın, sen onun koduyla gir. Ya da bir yetişkin sağlayıcıdan herkese açık bir adres istesin.
+Вручную	Manually	A mano	Manual	Manual	Elle
+Это для взрослых. Откройте в настройках роутера порт %d (UDP) для адреса %s.	This is for grown-ups. In the router settings, open port %d (UDP) for the address %s.	Esto es para adultos. En los ajustes del router, abran el puerto %d (UDP) para la dirección %s.	Isto é para adultos. Nas configurações do roteador, abram a porta %d (UDP) para o endereço %s.	Ini untuk orang dewasa. Di pengaturan router, buka port %d (UDP) untuk alamat %s.	Bu yetişkinler için. Yönlendirici ayarlarında %d (UDP) portunu %s adresi için açın.
+Узнайте внешний адрес дома, например на 2ip.ru. Скопируйте его и нажмите «Вставить адрес».	Find your home's public address, for example on 2ip.ru. Copy it and press “Paste address”.	Busquen la dirección pública de casa, por ejemplo en 2ip.ru. Cópienla y pulsen «Pegar dirección».	Descubram o endereço público da casa, por exemplo em 2ip.ru. Copiem e toquem em “Colar endereço”.	Cari alamat publik rumah, misalnya di 2ip.ru. Salin lalu tekan “Tempel alamat”.	Evin genel adresini öğrenin, örneğin 2ip.ru’da. Kopyalayıp “Adresi yapıştır”a basın.
+Вставить адрес	Paste address	Pegar dirección	Colar endereço	Tempel alamat	Adresi yapıştır
+Порт вручную	Open a port by hand	Puerto a mano	Porta manual	Port manual	Elle port açma
+Заходи ко мне в «Мур-Глитч»! Код: {code}. В игре нажми «Играть вместе», потом «Войти по коду».	Come play with me in Mur-Glitch! Code: {code}. In the game, press “Play together”, then “Join by code”.	¡Ven a jugar conmigo a Mur-Glitch! Código: {code}. En el juego pulsa «Jugar juntos» y luego «Entrar con código».	Vem jogar comigo no Mur-Glitch! Código: {code}. No jogo, toque em “Jogar juntos” e depois em “Entrar com código”.	Ayo main bersamaku di Mur-Glitch! Kode: {code}. Di game, tekan “Main bersama”, lalu “Masuk dengan kode”.	Mur-Glitch’te bana gel! Kod: {code}. Oyunda “Birlikte oyna”ya, sonra “Kodla gir”e bas.
+Войти по коду	Join by code	Entrar con código	Entrar com código	Masuk dengan kode	Kodla gir
+Отправить код	Send code	Enviar código	Enviar código	Kirim kode	Kodu gönder
+Скопировано. Вставь это в письмо другу	Copied. Paste it into a message to your friend	Copiado. Pégalo en un mensaje a tu amigo	Copiado. Cole numa mensagem para o seu amigo	Tersalin. Tempel di pesan untuk temanmu	Kopyalandı. Arkadaşına yazacağın mesaja yapıştır
+Не скопировалось. Нажми ещё раз	Didn't copy. Press again	No se copió. Pulsa otra vez	Não copiou. Toque de novo	Gagal menyalin. Tekan lagi	Kopyalanmadı. Tekrar bas
+Адреса тут нет. Это четыре числа, например 93.184.216.34	There's no address here. It's four numbers, like 93.184.216.34	Aquí no hay dirección. Son cuatro números, como 93.184.216.34	Não há endereço aqui. São quatro números, como 93.184.216.34	Tidak ada alamat di sini. Itu empat angka, misalnya 93.184.216.34	Burada adres yok. Dört sayıdır, örneğin 93.184.216.34
+Это домашний адрес, а нужен внешний	That's a home address; you need the public one	Es la dirección de casa; hace falta la pública	Esse é o endereço de casa; precisa do público	Itu alamat rumah; yang dibutuhkan alamat publik	Bu ev adresi; genel adres gerekiyor
+Чат: %s	Chat: %s	Chat: %s	Chat: %s	Obrolan: %s	Sohbet: %s
+только фразы	phrases only	solo frases	só frases	hanya kalimat	yalnız cümleler
+фразы и свой текст				kalimat dan ketikan	cümle ve yazı
+Запоминается сразу	Saved right away	Se guarda al instante	Salvo na hora	Langsung tersimpan	Hemen kaydedilir
+Меньше глитча и мерцания: %s				Kurangi kedip glitch: %s	Az glitch ve titreme: %s
+Знаки цвета на лучах: %s		Señales de color en rayos: %s			Işınlarda renk izi: %s
+Чат с друзьями	Chat with friends	Chat con amigos	Chat com amigos	Obrolan teman	Arkadaş sohbeti
+Часы мастерской	Workshop clock	Reloj del taller	Relógio da oficina	Jam bengkel	Atölye saati
+«{name}» — {key}.	“{name}” — {key}.	«{name}»: {key}.	“{name}” — {key}.	“{name}” — {key}.	“{name}” — {key}.
+«{name}» — {now}, а «{whose}» теперь — {then}.	“{name}” — {now}, and “{whose}” is now {then}.	«{name}»: {now}, y «{whose}» ahora: {then}.	“{name}” — {now}, e “{whose}” agora — {then}.	“{name}” — {now}, dan “{whose}” sekarang — {then}.	“{name}” — {now}, “{whose}” artık — {then}.
+К началу	Back to start	Al principio	Ao início	Ke awal	Başa dön
+A, D или стрелки	A, D or arrows	A, D o flechas	A, D ou setas	A, D atau panah	A, D ya da oklar
+читать терминал, чинить, запустить сигнал	read a terminal, repair, send a signal	leer un terminal, reparar, enviar una señal	ler um terminal, consertar, enviar um sinal	baca terminal, perbaiki, kirim sinyal	terminal oku, onar, sinyal gönder
+рюкзак и рецепты; закрыть — E или Esc	backpack and recipes; close — E or Esc	mochila y recetas; cerrar — E o Esc	mochila e receitas; fechar — E ou Esc	ransel dan resep; tutup — E atau Esc	çanta ve tarifler; kapat — E ya da Esc
+журнал: дневник, письма, находки, хозяйство	journal: diary, letters, finds, farm	diario: páginas, cartas, hallazgos, granja	diário: páginas, cartas, achados, fazenda	jurnal: buku harian, surat, temuan, kebun	defter: günlük, mektuplar, buluntular, çiftlik
+тетрадь схем: что собрать на лучах	blueprint notebook: what to build with beams	cuaderno de planos: qué armar con rayos	caderno de projetos: o que montar com raios	buku rancangan: apa yang dirakit dengan sinar	plan defteri: ışınlarla ne kurulur
+клик — куда идти или нужный рецепт	click — where to go or the recipe you need	clic — adónde ir o la receta que falta	clique — para onde ir ou a receita certa	klik — ke mana pergi atau resep yang perlu	tıkla — nereye gidilir ya da gereken tarif
+к мирам	to the worlds	a los mundos	para os mundos	ke dunia-dunia	dünyalara
+прыгнуть; у стены держи — залезет	jump; hold at a wall to climb up	saltar; junto a una pared, mantén para trepar	pular; perto de uma parede, segure — escala	lompat; tahan di dinding untuk memanjat	zıpla; duvarda basılı tut — tırmanır
+бежать, а ещё раз — снова идти	run; tap again to walk	correr; otra vez para caminar	correr; de novo para andar	lari; sekali lagi untuk jalan	koş; bir daha bas — yürü
+держи: копать, рубить, бить тень	hold: dig, chop, hit a shadow	mantén: cavar, talar, golpear sombras	segure: cavar, cortar, bater numa sombra	tahan: gali, tebang, pukul bayangan	tut: kaz, kes, gölgeye vur
+действие; держи — читать, чинить	action; hold — read, repair	acción; mantén — leer, reparar	ação; segure — ler, consertar	aksi; tahan — baca, perbaiki	eylem; basılı tut — oku, onar
+Ячейка внизу	Slot at the bottom	Casilla de abajo	Espaço embaixo	Slot di bawah	Alttaki yuva
+«рюкзак»	“backpack”	«mochila»	“mochila”	“ransel”	“çanta”
+вещи и рецепты	items and recipes	cosas y recetas	coisas e receitas	barang dan resep	eşyalar ve tarifler
+«журнал»	“journal”	«diario»	“diário”	“jurnal”	“defter”
+дневник, находки, хозяйство, схемы	diary, finds, farm, blueprints	páginas, hallazgos, granja, planos	páginas, achados, fazenda, projetos	buku harian, temuan, kebun, rancangan	günlük, buluntular, çiftlik, planlar
+тап — куда идти или нужный рецепт	tap — where to go or the recipe you need	toque — adónde ir o la receta que falta	toque — para onde ir ou a receita certa	ketuk — ke mana pergi atau resep yang perlu	dokun — nereye gidilir ya da gereken tarif
+подарок рассвета: взять один из трёх	dawn gift: take one of three	regalo del amanecer: toma uno de tres	presente do amanhecer: pegue um de três	hadiah fajar: ambil satu dari tiga	şafak hediyesi: üçünden birini al
+Коробочка вверху	Box at the top	Cajita de arriba	Caixinha no alto	Kotak di atas	Üstteki kutu
+Карточка слева вверху	Card at the top left	Tarjeta arriba a la izquierda	Cartão no alto à esquerda	Kartu di kiri atas	Sol üstteki kart
+«прыжок» или джойстик вверх	“jump” or joystick up	«saltar» o joystick arriba	“pular” ou joystick para cima	“lompat” atau joystick ke atas	“zıpla” ya da joystick yukarı
+прыжок; у стены держи — залезет	jump; hold at a wall to climb up	salto; junto a una pared, mantén para trepar	pulo; perto de uma parede, segure — escala	lompat; tahan di dinding untuk memanjat	zıpla; duvarda basılı tut — tırmanır
+куда идти по карточке или нужный рецепт	where the card leads or the recipe you need	adónde lleva la tarjeta o la receta que falta	para onde o cartão leva ou a receita certa	arah dari kartu atau resep yang perlu	kartın gösterdiği yer ya da gereken tarif
+пауза, журнал и это окно	pause, journal and this window	pausa, diario y esta ventana	pausa, diário e esta janela	jeda, jurnal, dan jendela ini	duraklatma, defter ve bu pencere
+Солнце или месяц	Sun or moon	Sol o luna	Sol ou lua	Matahari atau bulan	Güneş ya da ay
+время в мастерской — утро, день, ночь, снова идёт	workshop time: morning, day, night, running again	hora del taller: mañana, día, noche, corre otra vez	hora da oficina: manhã, dia, noite, volta a correr	waktu bengkel: pagi, siang, malam, jalan lagi	atölye saati: sabah, gün, gece, yine akar
+обзор или котик, колесо меняет масштаб	overview or kitty; the wheel zooms	vista o gatito; la rueda cambia el zoom	visão ou gatinho; a roda muda o zoom	pandangan atau kucing; roda mengubah zoom	genel bakış ya da kedi; tekerlek yakınlaştırır
+«обзор»	“view”	«vista»	“visão”	“pandang”	“görünüm”
+двигай карту, двумя пальцами меняй масштаб	drag the map; pinch with two fingers to zoom	mueve el mapa; con dos dedos cambia el zoom	arraste o mapa; com dois dedos mude o zoom	geser peta; dua jari mengubah zoom	haritayı kaydır; iki parmakla yakınlaştır
+Back в мастерской	Back in the workshop	Back en el taller	Back na oficina	Back di bengkel	Atölyede Back
+обзор или котик, LB и RB меняют масштаб	overview or kitty; LB and RB zoom	vista o gatito; LB y RB cambian el zoom	visão ou gatinho; LB e RB mudam o zoom	pandangan atau kucing; LB dan RB mengubah zoom	genel bakış ya da kedi; LB ve RB yakınlaştırır
+Дважды Пробел	Space twice	Espacio dos veces	Espaço duas vezes	Spasi dua kali	İki kez Boşluk
+взлететь или упасть, W и S — выше и ниже	take off or drop; W and S — up and down	despegar o caer; W y S — subir y bajar	decolar ou cair; W e S — subir e descer	terbang atau jatuh; W dan S — naik dan turun	kalk ya da düş; W ve S — yukarı ve aşağı
+«полёт»	“fly”	«volar»	“voar”	“terbang”	“uç”
+взлететь или упасть, джойстик — выше и ниже	take off or drop; joystick — up and down	despegar o caer; joystick — subir y bajar	decolar ou cair; joystick — subir e descer	terbang atau jatuh; joystick — naik dan turun	kalk ya da düş; joystick — yukarı ve aşağı
+Дважды A	A twice	A dos veces	A duas vezes	A dua kali	İki kez A
+взлететь или упасть, левый стик — выше и ниже	take off or drop; left stick — up and down	despegar o caer; stick izquierdo — subir y bajar	decolar ou cair; analógico esquerdo — subir e descer	terbang atau jatuh; stik kiri — naik dan turun	kalk ya da düş; sol çubuk — yukarı ve aşağı
+сказать друзьям; перекличка: где они	talk to friends; roll call: where they are	hablar con amigos; pasar lista: dónde están	falar com amigos; chamada: onde estão	bicara dengan teman; absen: di mana mereka	arkadaşlara yaz; yoklama: neredeler
+«чат» и G	“chat” and G	«chat» y G	“chat” e G	“obrolan” dan G	“sohbet” ve G
+Пауза → «Друзья»	Pause → “Friends”	Pausa → «Amigos»	Pausa → “Amigos”	Jeda → “Teman”	Duraklatma → “Arkadaşlar”
+сказать им, перекличка; ответ — Back	talk to them, roll call; reply — Back	hablarles, pasar lista; responder — Back	falar com eles, chamada; responder — Back	bicara, absen; jawab — Back	onlara yaz, yoklama; yanıt — Back
+Правый курок копает, левый ставит, правый стик целит	Right trigger digs, left places, right stick aims	El gatillo derecho cava, el izquierdo pone, el stick apunta	Gatilho direito cava, o esquerdo põe, o analógico mira	Pelatuk kanan menggali, kiri menaruh, stik kanan membidik	Sağ tetik kazar, sol koyar, sağ çubuk nişan alır
+рейсов: {done} из {need}	trips: {done} of {need}	viajes: {done} de {need}	viagens: {done} de {need}	perjalanan: {done} dari {need}	sefer: {done}/{need}
+учит {teacher}	taught by {teacher}	enseña {teacher}	com {teacher}	guru: {teacher}	öğreten: {teacher}
+выучено	learned	aprendida	aprendida	dipelajari	öğrenildi
+Рыбок: {fish} — учи навыки у жителей	Fish: {fish} — learn skills from the kitties	Peces: {fish} — aprende con los vecinos	Peixes: {fish} — aprenda com os moradores	Ikan: {fish} — belajar keahlian dari warga	Balık: {fish} — yetenekleri kedilerden öğren
+Выучено: {what}!	Learned: {what}!	¡Aprendido: {what}!	Aprendido: {what}!	Dipelajari: {what}!	Öğrenildi: {what}!
+K — навыки котика	K — kitty skills	K — habilidades del gatito	K — habilidades do gatinho	K — keahlian kucing	K — kedi yetenekleri
+Кнопка «меню», потом «Навыки»	Tap “menu”, then “Skills”	Botón «menú» y luego «Habilidades»	Botão “menu”, depois “Habilidades”	Tombol “menu”, lalu “Keahlian”	“Menü” düğmesi, sonra “Yetenekler”
+Start, потом «Навыки котика»	Start, then “Kitty skills”	Start y luego «Habilidades del gatito»	Start, depois “Habilidades do gatinho”	Start, lalu “Keahlian kucing”	Start, sonra “Kedi yetenekleri”
+В мастерской навыки не учат	Skills aren't taught in the workshop	En el taller no se aprenden habilidades	Na oficina não se aprendem habilidades	Di bengkel tidak ada pelajaran keahlian	Atölyede yetenek öğretilmez
+Сначала твои черви: рейсов {done} из {need}	Your worms first: trips {done} of {need}	Primero tus gusanos: viajes {done} de {need}	Primeiro suas minhocas: viagens {done} de {need}	Cacingmu dulu: perjalanan {done} dari {need}	Önce solucanların: sefer {done}/{need}
+На рассвете три карточки, взять можно одну.	At dawn there are three cards; you can take one.	Al amanecer hay tres cartas; puedes tomar una.	Ao amanhecer há três cartas; dá para pegar uma.	Saat fajar ada tiga kartu; kamu boleh ambil satu.	Şafakta üç kart gelir, birini alabilirsin.
+ночи	nights	noches	noites	malam	gece
+ночей	nights	noches	noites	malam	gece
+С котиком ещё {more}: они видны в полоске вверху.	{more} more are with the kitty: see the strip at the top.	El gatito lleva {more} más: se ven en la franja de arriba.	O gatinho tem mais {more}: veja na faixa lá em cima.	Kucing membawa {more} lagi: lihat di strip atas.	Kedide {more} tane daha var: üstteki şeritte görünür.
+рассвет	dawn	amanecer	amanhecer	fajar	şafak
+рассвета	dawns	amaneceres	amanheceres	fajar	şafak
+рассветов	dawns	amaneceres	amanheceres	fajar	şafak
+Подарок «{name}» уступил место новому: с котиком их не больше трёх	The “{name}” gift made room for the new one: a kitty carries no more than three	El regalo «{name}» dejó sitio al nuevo: un gatito no lleva más de tres	O presente “{name}” deu lugar ao novo: um gatinho não leva mais de três	Hadiah “{name}” memberi tempat untuk yang baru: kucing membawa paling banyak tiga	“{name}” hediyesi yenisine yer açtı: kedide en fazla üç tane olur
+Подарок рассвета: «{name}» — {effect}	Dawn gift: “{name}” — {effect}	Regalo del amanecer: «{name}» — {effect}	Presente do amanhecer: “{name}” — {effect}	Hadiah fajar: “{name}” — {effect}	Şafak hediyesi: “{name}” — {effect}
+Подарок «{name}» с котиком до следующего рассвета	The “{name}” gift stays with the kitty until the next dawn	El regalo «{name}» se queda con el gatito hasta el próximo amanecer	O presente “{name}” fica com o gatinho até o próximo amanhecer	Hadiah “{name}” bersama kucing sampai fajar berikutnya	“{name}” hediyesi bir sonraki şafağa kadar kedinle
+Подарок «{name}» ушёл с рассветом: его срок вышел	The “{name}” gift left at dawn: its time is up	El regalo «{name}» se fue al amanecer: se acabó su tiempo	O presente “{name}” foi embora com o amanhecer: o tempo dele acabou	Hadiah “{name}” pergi saat fajar: waktunya habis	“{name}” hediyesi şafakla gitti: süresi doldu
+Подарок рассвета ждёт! %s	A dawn gift is waiting! %s	¡Te espera un regalo del amanecer! %s	Um presente do amanhecer espera você! %s	Hadiah fajar menunggu! %s	Şafak hediyesi bekliyor! %s
+Нажми P и выбери одно из трёх	Press P and pick one of three	Pulsa P y elige uno de tres	Aperte P e escolha um de três	Tekan P dan pilih satu dari tiga	P’ye bas ve üçünden birini seç
+Коснись золотой коробочки вверху	Tap the golden box at the top	Toca la cajita dorada de arriba	Toque na caixinha dourada lá em cima	Sentuh kotak emas di atas	Üstteki altın kutuya dokun
+Start, потом «Подарок рассвета»	Start, then “Dawn gift”	Start y luego «Regalo del amanecer»	Start, depois “Presente do amanhecer”	Start, lalu “Hadiah fajar”	Start, sonra “Şafak hediyesi”
+Пока тебя не было, мир отдохнул. Дней прошло: %d.	While you were away, the world rested. Days passed: %d.	Mientras no estabas, el mundo descansó. Días: %d.	Enquanto você esteve fora, o mundo descansou. Dias: %d.	Selama kamu pergi, dunia beristirahat. Hari berlalu: %d.	Sen yokken dünya dinlendi. Geçen gün: %d.
+Пока тебя не было, этот край отдохнул. Дней прошло: %d.		Mientras volabas, esta tierra descansó. Días: %d.	Enquanto você voava, esta terra descansou. Dias: %d.	Selama kamu terbang, negeri ini beristirahat. Hari: %d.	

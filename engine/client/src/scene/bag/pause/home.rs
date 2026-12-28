@@ -45,7 +45,7 @@ impl Scene {
         let lay = |big: i32| {
             let letters = text::fit((wide - icon - ASIDE) / big);
             let rows = rows.iter().map(|News { words, icon: item }| {
-                let lines = wrap(words, letters);
+                let lines = wrap(&self.in_lang(words), letters);
                 let tall = (lines.len() as i32 * (7 * big + 4)).max(icon) + 4;
                 (*item, lines, tall)
             });
@@ -83,7 +83,7 @@ impl Scene {
             return Vec::new();
         };
         let wide = if self.phone { THUMBS.0 } else { self.leaf().2 };
-        wrap(&pause.promise, text::fit(wide - 2 * PAD))
+        wrap(&self.in_lang(&pause.promise), text::fit(wide - 2 * PAD))
     }
 
     /// Место листка справа от меню.

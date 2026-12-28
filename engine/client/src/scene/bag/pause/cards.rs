@@ -80,27 +80,36 @@ impl Scene {
         let shown = if self.phone { ROWS } else { Skill::ALL.len() };
         let count = Skill::ALL.len().div_ceil(shown);
         let list = Skill::ALL.into_iter().skip(number * shown).take(shown);
+        let lang = self.lang;
         let cards = list.map(|skill| {
             let level = skills.level(skill);
             let price = skills.price(skill);
-            let mut text = match price {
-                Some(_) => skill.step(level),
-                None => skill.effect(level),
-            };
+            let mut text = self.skill_words(
+                match price {
+                    Some(_) => skill.step(level),
+                    None => skill.effect(level),
+                },
+                skill,
+            );
             // «Мастеру червей» мало рыбок, нужны и рейсы своих червей.
             let need = i64::from(skill.trips(level));
             if need > 0 {
                 let done = self.world.worm_trips().min(need);
-                text += &format!(" · рейсов: {done} из {need}");
+                let (done, need) = (done.to_string(), need.to_string());
+                let trips = lang.fill(
+                    "рейсов: {done} из {need}",
+                    &[("done", &done), ("need", &need)],
+                );
+                text += &format!(" · {trips}");
             }
-            let teacher = NPCS[skill.teacher()].name;
+            let teacher = lang.text(NPCS[skill.teacher()].name);
             let card = Card {
-                name: skill.name(),
+                name: lang.text(skill.name()),
                 stars: Some(level),
-                aside: format!("учит {teacher}"),
+                aside: lang.fill("учит {teacher}", &[("teacher", teacher)]),
                 text,
                 price,
-                side: price.map_or("выучено".into(), |price| price.to_string()),
+                side: price.map_or_else(|| lang.text("выучено").into(), |price| price.to_string()),
                 live: self.world.can_learn(skill).is_ok(),
                 ..Card::default()
             };
@@ -118,8 +127,8 @@ impl Scene {
             foot.push((Button::Turn(Page::Skills(next)), words));
         }
         foot.push((self.way_back(), self.way_words()));
-        let fish = self.world.purse.skill_fish().unwrap_or(0);
-        let lead = format!("Рыбок: {fish} — учи навыки у жителей");
+        let fish = self.world.purse.skill_fish().unwrap_or(0).to_string();
+        let lead = lang.fill("Рыбок: {fish} — учи навыки у жителей", &[("fish", &fish)]);
         let wide = if self.phone { 612 } else { 262 };
         let size = (wide, sizes.card);
         self.lay_cards(
@@ -132,6 +141,25 @@ impl Scene {
         )
     }
 
+    /// Что даёт навык, на языке игрока. `russian` — строка ядра ([`Skill::effect`], [`Skill::step`]): в
+    /// ней на месте скобок число или «30 → 45». В словаре эти строки пришли из Godot: «копка быстрее на
+    /// %d %%».
+    pub(in crate::scene) fn skill_words(&self, russian: String, skill: Skill) -> String {
+        let words = skill.words();
+        let Some((head, tail)) = words.split_once("{}") else {
+            return russian;
+        };
+        let value = russian
+            .strip_prefix(head)
+            .and_then(|rest| rest.strip_suffix(tail));
+        let key = words.replace('%', "%%").replace("{}", "%d");
+        let shown = self.lang.text(&key);
+        match value {
+            Some(value) if shown != key => shown.replacen("%d", value, 1).replace("%%", "%"),
+            _ => russian,
+        }
+    }
+
     /// Выучить навык. Просьба к игре — запомнить его в настройках.
     pub(super) fn learn(&mut self, skill: Skill) -> Option<Wish> {
         self.ask(Command::Learn(skill));
@@ -142,7 +170,8 @@ impl Scene {
         let (words, good) = match answer {
             Ok(()) => {
                 let level = self.world.skills.level(skill);
-                (format!("Выучено: {}!", skill.effect(level)), true)
+                let what = self.skill_words(skill.effect(level), skill);
+                (self.lang.fill("Выучено: {what}!", &[("what", &what)]), true)
             }
             Err(why) => (refusal(why), false),
         };
@@ -214,11 +243,11 @@ impl Scene {
     }
 
     pub(super) fn lay_gift(&self) -> Sheet {
-        let gifts = &self.world.gifts;
+        let (gifts, lang) = (&self.world.gifts, self.lang);
         let card = |perk: Perk| Card {
             icon: Some(perk.icon()),
-            name: perk.name(),
-            text: perk.effect().into(),
+            name: lang.text(perk.name()),
+            text: self.in_lang(perk.effect()),
             live: true,
             ..Card::default()
         };
@@ -227,13 +256,21 @@ impl Scene {
             title = "Подарок рассвета";
             lead = "Котик пережил ночь! Выбери одно из трёх.";
             words = "Потом";
-            note = format!("Подарок приходит на {GIFT_LIFE} рассветов.");
-            let names: Vec<_> = gifts.worn.worn().map(Perk::name).collect();
+            let life = GIFT_LIFE.to_string();
+            note = lang.fill("Подарок приходит на {n} рассветов.", &[("n", &life)]);
+            let names: Vec<_> = gifts
+                .worn
+                .worn()
+                .map(|perk| lang.text(perk.name()))
+                .collect();
             if let Some(old) = gifts.leaves() {
-                let old = old.name();
-                note = format!("С котиком не больше трёх подарков: новый заменит «{old}».");
+                let old = lang.text(old.name());
+                let full = "С котиком не больше трёх подарков: новый заменит «{name}».";
+                note = lang.fill(full, &[("name", old)]);
             } else if !names.is_empty() {
-                note = format!("Уже с котиком: {}. {note}", names.join(", "));
+                let names = names.join(", ");
+                let worn = lang.fill("Уже с котиком: {names}.", &[("names", &names)]);
+                note = format!("{worn} {note}");
             }
             let cards = self.world.gift_cards().into_iter();
             cards.map(|perk| (Button::Take(perk), card(perk))).collect()
@@ -241,22 +278,28 @@ impl Scene {
             title = "Подарки рассвета";
             lead = "На рассвете три карточки, взять можно одну.";
             words = self.way_words();
-            let when = match self.world.next_gift() {
-                1 => "на ближайшем рассвете".into(),
+            note = match self.world.next_gift() {
+                1 => lang
+                    .text("Следующий подарок — на ближайшем рассвете.")
+                    .into(),
                 count => {
-                    let nights = plural(count, ["ночь", "ночи", "ночей"]);
-                    format!("через {count} {nights}")
+                    let nights = lang.text(plural(count, ["ночь", "ночи", "ночей"]));
+                    let count = count.to_string();
+                    let next = "Следующий подарок — через {n} {nights}.";
+                    lang.fill(next, &[("n", &count), ("nights", nights)])
                 }
             };
-            note = format!("Следующий подарок — {when}.");
             let more = gifts.worn.worn().count().saturating_sub(WORN);
             if more > 0 {
-                note += &format!(" С котиком ещё {more}: они видны в полоске вверху.");
+                let more = more.to_string();
+                let strip = "С котиком ещё {more}: они видны в полоске вверху.";
+                note = format!("{note} {}", lang.fill(strip, &[("more", &more)]));
             }
             let worn = gifts.worn.worn().take(WORN).map(|perk| {
                 let left = gifts.left(perk).map(|left| {
-                    let dawns = plural(left, ["рассвет", "рассвета", "рассветов"]);
-                    format!("ещё {left} {dawns}")
+                    let dawns = lang.text(plural(left, ["рассвет", "рассвета", "рассветов"]));
+                    let left = left.to_string();
+                    lang.fill("ещё {n} {dawns}", &[("n", &left), ("dawns", dawns)])
                 });
                 let side = left.unwrap_or_default();
                 (Button::Nothing, Card { side, ..card(perk) })
@@ -562,8 +605,18 @@ mod tests {
             dpi: 420,
             ..Screen::default()
         };
-        for (screen, device) in [(Screen::default(), Device::Keys), (phone, Device::Touch)] {
+        let russian = |line: &str| {
+            line.chars()
+                .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+        };
+        let places = [(Screen::default(), Device::Keys), (phone, Device::Touch)];
+        let languages = ["ru", "en", "es", "pt", "id", "tr"];
+        for (code, (screen, device)) in languages
+            .into_iter()
+            .flat_map(|code| places.map(|place| (code, place)))
+        {
             let mut scene = terrace();
+            scene.lang = crate::tr::Lang::from_code(code);
             scene.fit(screen.frame(), device);
             scene.world.purse.fish = Some(0);
             let mut cards = Vec::new();
@@ -575,14 +628,27 @@ mod tests {
                 cards.extend((0..sheets).flat_map(|sheet| scene.lay_skills(sheet).cards));
             }
             assert_eq!(cards.len(), 4 * Skill::ALL.len());
+            let lang = scene.lang;
+            let nine = lang.fill(
+                "ещё {n} {dawns}",
+                &[("n", "9"), ("dawns", lang.text("рассветов"))],
+            );
             for perk in Perk::ALL {
                 scene.world.gifts = Default::default();
                 scene.world.gifts.worn.set(perk, true);
                 let mut sheet = scene.lay_gift();
-                sheet.cards[0].1.side = "ещё 9 рассветов".into();
+                sheet.cards[0].1.side.clone_from(&nine);
                 cards.append(&mut sheet.cards);
             }
             for (Area(_, _, wide, tall), card) in cards {
+                let words = [
+                    card.name,
+                    card.aside.as_str(),
+                    card.text.as_str(),
+                    card.side.as_str(),
+                ];
+                let left: Vec<_> = words.into_iter().filter(|words| russian(words)).collect();
+                assert!(code == "ru" || left.is_empty(), "{code}: {left:?}");
                 let big = scene.sizes().big;
                 let icon = card.icon.map_or(0, |_| 32 + PAD);
                 let room = wide - 2 * PAD - icon;
@@ -596,14 +662,15 @@ mod tests {
                 }
                 assert!(
                     row + 8 * big <= room,
-                    "{device:?} {}: {row} из {room}",
+                    "{code} {device:?} {}: {row} из {room}",
                     card.name
                 );
                 let high = lines * (7 * big + 4) - 4;
                 assert!(
                     high + 6 <= tall,
-                    "{device:?} {}: {high} из {tall}",
-                    card.name
+                    "{code} {device:?} {}: {high} из {tall}, {}",
+                    card.name,
+                    card.text
                 );
             }
         }

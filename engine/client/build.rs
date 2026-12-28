@@ -60,17 +60,27 @@ fn po(source: &str) -> impl Iterator<Item = (String, String)> + '_ {
 }
 
 /// Одна таблица ключей, по столбцу на язык, без комментариев и путей из PO. В игру не нужно
-/// устанавливать ни gettext, ни Python. `menu.tsv` — короткие строки, которых нет в старом меню.
+/// устанавливать ни gettext, ни Python. Строки клиента, которых нет в PO: `menu.tsv` — меню и
+/// мир, `pause.tsv` — пауза. Первая строка у каждого файла — те же языки.
 fn lexicon() {
     use std::{collections::BTreeMap, env, fs, path::PathBuf};
-    let file = "i18n/menu.tsv";
-    println!("cargo:rerun-if-changed={file}");
-    let supplement = fs::read_to_string(file).unwrap();
-    let mut extra = supplement
-        .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'));
-    let codes: Vec<_> = extra.next().unwrap().split('\t').collect();
-    assert_eq!(codes.first(), Some(&"ru"));
+    let mut codes: Vec<String> = Vec::new();
+    let mut extra: Vec<String> = Vec::new();
+    for file in ["i18n/menu.tsv", "i18n/pause.tsv"] {
+        println!("cargo:rerun-if-changed={file}");
+        let supplement = fs::read_to_string(file).unwrap();
+        let mut rows = supplement
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'));
+        let head: Vec<String> = rows.next().unwrap().split('\t').map(Into::into).collect();
+        if codes.is_empty() {
+            codes = head;
+        } else {
+            assert_eq!(codes, head, "Языки в {file}");
+        }
+        extra.extend(rows.map(Into::into));
+    }
+    assert_eq!(codes.first().map(String::as_str), Some("ru"));
     let mut table = BTreeMap::<String, Vec<String>>::new();
     for (i, code) in codes[1..].iter().enumerate() {
         let path = format!("../../i18n/{code}.po");
@@ -83,7 +93,7 @@ fn lexicon() {
             row[i] = words;
         }
     }
-    for line in extra {
+    for line in &extra {
         let cells: Vec<_> = line.split('\t').collect();
         assert_eq!(cells.len(), codes.len(), "Число языков: {line}");
         let row = table
@@ -112,7 +122,7 @@ fn lexicon() {
         fs::write(dir.join(format!("{code}.strings")), cells.join("\0")).unwrap();
     }
     let mut generated = String::from("const COLUMNS: &[(&str, &str)] = &[\n");
-    for code in codes {
+    for code in &codes {
         assert!(code.bytes().all(|c| c.is_ascii_lowercase()));
         generated += &format!(
             "({code:?}, include_str!(concat!(env!(\"OUT_DIR\"), \"/{code}.strings\"))),\n"

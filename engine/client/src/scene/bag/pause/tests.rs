@@ -1,6 +1,7 @@
 //! Меню паузы: мир под ним стоит, настройки слушаются сразу и остаются на диске, а каждая страница
 //! влезает в кадр и слушается рамки.
 mod home;
+mod language;
 mod save_as;
 
 use super::*;
@@ -630,16 +631,22 @@ fn a_friend_in_another_home_gets_a_code() {
 
 /// Надписи и кнопки внутри окна и не налезают друг на друга.
 fn check(sheet: &Sheet, big: i32) {
+    check_small(sheet, big, big);
+}
+
+/// То же, но подписи кнопок и строка под названием могут быть мельче, до `least`: так рисуют перевод,
+/// которому под пальцем тесно.
+fn check_small(sheet: &Sheet, big: i32, least: i32) {
     let Area(left, top, wide, tall) = sheet.frame.unwrap();
     assert!(left >= 0 && top >= 0 && wide <= STAGE.size.0 && tall <= STAGE.size.1);
     let inside = |Area(x, y, w, h): Area| {
         x >= left && y >= top && x + w <= left + wide && y + h <= top + tall
     };
     let ink = |words: &str, big: i32| text::width(words, big) - big;
-    assert!(ink(&sheet.lead, big) < wide - 8, "{}", sheet.lead);
+    assert!(ink(&sheet.lead, least) < wide - 8, "{}", sheet.lead);
     let mut areas: Vec<(Area, &str)> = Vec::new();
     for (_, area, words) in &sheet.buttons {
-        assert!(ink(words, big) < area.2 - 4, "{words}");
+        assert!(ink(words, least) < area.2 - 4, "{words}");
         areas.push((*area, words));
     }
     for ((x, y), words, _) in &sheet.words {
