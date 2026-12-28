@@ -291,8 +291,18 @@ impl World {
         }
     }
 
+    /// Дверь и клетка оболочки снаружи неё: иначе карман упирается в панель.
+    fn cut_door(&mut self, spot: &Spot) {
+        let x = spot.door_x();
+        for x in [x, x + spot.door] {
+            self.set(x, spot.floor - 2, AIR);
+            self.set(x, spot.floor - 3, AIR);
+            self.set(x, spot.floor, STEEL);
+        }
+    }
+
     /// Карман ведёт из двери в найденную пещеру. Если по нему можно выйти на траву,
-    /// возвращаем породу и пробиваем глухую вертикальную трещину в стороне.
+    /// возвращаем породу, прорезаем дверь снова и пробиваем глухую вертикальную трещину в стороне.
     fn link(&mut self, spot: &mut Spot) {
         let (x, y) = (spot.door_x(), spot.floor - 2);
         let door = spot.door;
@@ -304,11 +314,7 @@ impl World {
                 y.max(cave.y) + 3,
             )
         });
-        for x in [x, x + door] {
-            self.set(x, y, AIR);
-            self.set(x, y - 1, AIR);
-            self.set(x, spot.floor, STEEL);
-        }
+        self.cut_door(spot);
         if let (Some(cave), Some(saved)) = (spot.link, saved) {
             self.carve_pocket(x + door * 2, y, cave);
             if !self.reaches_grass(x, y) {
@@ -317,6 +323,7 @@ impl World {
             for (i, id) in saved {
                 self.tiles[i] = id;
             }
+            self.cut_door(spot);
             spot.link = None;
         }
         let shaft = clamp(x + door * 6, 2, W - 3);

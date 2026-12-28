@@ -1679,20 +1679,15 @@ func _link_ruin(cx: int, half: int, floor_y: int, door: int, link_x: int, link_y
 	if link_x >= 0:
 		saved = _snapshot_rect(mini(door_x, link_x) - 2, mini(door_y, link_y) - 10,
 				maxi(door_x + door, link_x) + 2, maxi(door_y, link_y) + 3)
-	# Дверь и клетка оболочки снаружи неё: иначе карман упирается в панель.
-	set_tile_raw(door_x, door_y, IDs.T.AIR)
-	set_tile_raw(door_x, door_y - 1, IDs.T.AIR)
-	set_tile_raw(door_x + door, door_y, IDs.T.AIR)
-	set_tile_raw(door_x + door, door_y - 1, IDs.T.AIR)
-	set_tile_raw(door_x, floor_y, IDs.T.STEEL)
-	set_tile_raw(door_x + door, floor_y, IDs.T.STEEL)
+	_cut_ruin_door(door_x, floor_y, door)
 	if link_x >= 0:
 		_carve_pocket(outside, door_y, link_x, link_y)
-		if _link_reaches_sky(door_x, door_y):
-			_restore_rect(saved)
-			link_x = -1
-		else:
+		if not _link_reaches_sky(door_x, door_y):
 			return
+		# Ход вышел к траве — породу кладём обратно. Раньше с ней закладывалась и дверь: в каждой четвёртой
+		# мастерской ход из трещины упирался в глухую стену.
+		_restore_rect(saved)
+		_cut_ruin_door(door_x, floor_y, door)
 	# Трещина в стороне от двери: 2 клетки шириной, вниз на 10 и вверх,
 	# пока до травы не останется 6 клеток. Игрок находит её в пещере, не на лугу.
 	var shaft_x: int = clampi(door_x + door * 6, 2, W - 3)
@@ -1707,6 +1702,14 @@ func _link_ruin(cx: int, half: int, floor_y: int, door: int, link_x: int, link_y
 			if get_tile(x, y + 1) == IDs.T.LAVA:
 				set_tile_raw(x, y + 1, IDs.T.STONE)
 	_carve_pocket(outside, door_y, shaft_x, door_y)
+
+
+## Дверь мастерской и клетка оболочки снаружи неё: иначе карман упирается в панель.
+func _cut_ruin_door(door_x: int, floor_y: int, door: int) -> void:
+	for x in [door_x, door_x + door]:
+		set_tile_raw(x, floor_y - 2, IDs.T.AIR)
+		set_tile_raw(x, floor_y - 3, IDs.T.AIR)
+		set_tile_raw(x, floor_y, IDs.T.STEEL)
 
 
 ## Над руиной (её колонки и клетка за стеной) — не колодец с травы прямо к потолку:
