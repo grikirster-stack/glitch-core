@@ -342,9 +342,18 @@ impl Placed {
         [self.cell % WIDTH, self.cell / WIDTH].map(|part| part as i32)
     }
 
-    /// Следующее положение, как по ПКМ. Память входов при этом стирается.
+    /// Следующее положение, как по ПКМ.
     pub fn turn(&mut self, positions: u8) {
-        self.dir = (self.dir + 1) % positions;
+        if let Device::Neuron { weights, .. } = &mut self.device {
+            // «Левый» вход остаётся тем же входом: веса поворачиваются вместе с корпусом.
+            weights.rotate_right(1);
+        }
+        self.face((self.dir + 1) % positions);
+    }
+
+    /// Встать в это положение. Память входов при этом стирается.
+    pub fn face(&mut self, dir: u8) {
+        self.dir = dir;
         match &mut self.device {
             Device::Mixer { .. } => self.next_pass(),
             Device::Accumulator(_) => {
@@ -358,11 +367,7 @@ impl Placed {
                 *value = 0;
                 *carry = None;
             }
-            Device::Neuron { weights, sides, .. } => {
-                // «Левый» вход остаётся тем же входом: веса поворачиваются вместе с корпусом.
-                weights.rotate_right(1);
-                *sides = Seen::default();
-            }
+            Device::Neuron { sides, .. } => *sides = Seen::default(),
             _ => {}
         }
     }

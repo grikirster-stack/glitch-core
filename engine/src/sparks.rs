@@ -65,6 +65,7 @@ const WRECK: usize = 4;
 
 const WAVE: Rgba = Rgba::rgb(0.4, 0.9, 1.0);
 const BLARE: Rgba = Rgba::rgb(1.0, 0.55, 0.15);
+const FITTED: Rgba = Rgba::rgb(0.6, 1.0, 0.7);
 const STEAM: Rgba = Rgba::rgb(0.78, 0.82, 0.86);
 const DUST: Rgba = Rgba::rgb(0.8, 0.8, 0.85);
 const PATCH: Rgba = Rgba::rgb(0.75, 0.7, 0.6);
@@ -520,6 +521,7 @@ impl Sparks {
             Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),
             Omen::Frost { cell } => self.chip(cell, BEAM[usize::from(BLUE)]),
             Omen::Wrecked { cell, kind } => self.wreck(world, cell, kind),
+            Omen::Fitted { cell } => self.ring(middle(cell), FITTED),
             Omen::Arrived { .. }
             | Omen::Reborn { .. }
             | Omen::Whisper { .. }

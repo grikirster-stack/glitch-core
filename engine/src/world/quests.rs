@@ -509,8 +509,7 @@ impl GameWorld {
             let columns = (x - DOOR_NEAR).max(0)..=(x + DOOR_NEAR).min(WIDTH as i32 - 1);
             columns.map(move |x| y as usize * WIDTH + x as usize)
         });
-        let is_door =
-            |cell: &usize| matches!(Tile(tiles[*cell]), Tile::LIGHT_DOOR | Tile::LIGHT_DOOR_OPEN);
+        let is_door = |cell: &usize| Tile(tiles[*cell]).is_beam_door();
         // Створку узнаём по её первой клетке.
         let mut doors = BTreeMap::new();
         for cell in around.filter(is_door) {

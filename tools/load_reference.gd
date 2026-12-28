@@ -267,6 +267,18 @@ func _dress(number: int) -> Dictionary:
 	return {"patch": Atelier.encode(cells), "look": _hero.look, "nick": _hero.nick}
 
 
+## Скрипт игры с заменами в тексте. Каждая должна найтись.
+func _rewrite(path: String, swaps: Array) -> GDScript:
+	var script: GDScript = load(path)
+	for pair: Array in swaps:
+		assert(script.source_code.contains(pair[0]), pair[0])
+		script.source_code = script.source_code.replace(pair[0], pair[1])
+	if script.reload() != OK:
+		printerr("Не собрался ", path)
+		quit(1)
+	return script
+
+
 func _finish(path: String, data: Dictionary) -> void:
 	if _broken:
 		quit(1)

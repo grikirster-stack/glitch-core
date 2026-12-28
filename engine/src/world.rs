@@ -32,6 +32,7 @@ pub mod fish;
 mod flask;
 mod folk;
 mod garden;
+mod ghost;
 mod giant;
 mod gift;
 mod grave;
@@ -111,6 +112,7 @@ pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use ghost::{Ghost, GhostCell};
 pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
@@ -390,6 +392,9 @@ pub struct GameWorld {
     effort: Effort,
     covered: Covered,
     answer: muster::Answer,
+    /// Призрак схемы, которую он строит, и что призрак делает с нажатой правой кнопкой.
+    ghost: Option<Ghost>,
+    lead: ghost::Lead,
     /// Когда хроника впервые увидела его в игре с друзьями, по её часам.
     since: Option<f64>,
     /// Запись друга, с которой он пришёл: чего ядро в ней не знает, вернётся в файл как было.
@@ -909,6 +914,8 @@ impl GameWorld {
             effort: Effort::default(),
             covered: Covered::default(),
             answer: Default::default(),
+            ghost: None,
+            lead: Default::default(),
             since: None,
             entry: Variant::Nil,
             deaths: 0,
@@ -1047,6 +1054,7 @@ impl GameWorld {
     /// Ход котика, которому достались поля мира.
     fn act(&mut self, input: Input, editing: bool) {
         self.distracted = input.busy;
+        let lead = core::mem::take(&mut self.lead);
         if !editing {
             self.note_way(input.keys);
             let was_up = self.rest_roofs();
@@ -1066,7 +1074,7 @@ impl GameWorld {
             // Салют можно пустить и из гондолы.
             self.light_rocket(input);
             if !is_away {
-                self.use_paws(input);
+                self.use_paws(input, lead);
             }
         }
     }
@@ -1106,7 +1114,7 @@ impl GameWorld {
     }
 
     /// Всё, что котик делает лапами: бьёт, рубит, копает, строит, нажимает E и X.
-    fn use_paws(&mut self, input: Input) {
+    fn use_paws(&mut self, mut input: Input, lead: ghost::Lead) {
         // Пока открыто окно, Player._handle_input скрывает прицел и пропускает
         // _pointer_actions. Время креста не идёт, события прошлого шага не повторяем.
         if input.busy {
@@ -1114,6 +1122,7 @@ impl GameWorld {
             self.paws.events.clear();
             return;
         }
+        self.lead_hand(lead, &mut input.hands);
         self.use_hands(input);
         let sneezed = if input.pulse && !self.pulsing {
             self.pulse()
@@ -1309,7 +1318,7 @@ impl GameWorld {
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, птицы, Большой
     /// Мур, дикие черви, ниндзя, котёнок, скелет, вулкан, салют, хроника, рыба, склад, ночь, жители, растения,
-    /// задание дня, живность озёр, постройки.
+    /// задание дня, живность озёр, постройки, призраки схем.
     fn live(&mut self, editing: bool) {
         self.tend_graves();
         self.each_cat(Self::explore);
@@ -1349,6 +1358,7 @@ impl GameWorld {
         self.tend_task();
         self.move_critters();
         self.work();
+        self.step_ghosts();
         if !editing && self.land.volcano.is_some() {
             for i in 0..self.omens.len() {
                 if let Omen::Blast { cell, radius } = self.omens[i] {
