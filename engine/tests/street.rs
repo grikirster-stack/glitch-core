@@ -43,8 +43,10 @@ fn pictures_keep_the_bytes_checked_against_godot() {
     street::lift(&mut canvas, 336.);
     Skeleton::new().draw_body(&mut canvas);
     Skeleton::new().draw_ribs(&mut canvas);
-    Fountain::new().draw(&mut canvas, 12.3, 6);
-    Fountain::new().draw_lit(&mut canvas, 12.3, 6);
+    let mut fountain = Fountain::new();
+    fountain.flowers = 6;
+    fountain.draw(&mut canvas, 12.3);
+    fountain.draw_lit(&mut canvas, 12.3, true);
     street::rope(&mut canvas, Cell { x: 40, y: 30 }, Cell { x: 80, y: 20 });
     let look = CabinLook {
         is_automatic: true,

@@ -124,7 +124,7 @@ pub use finds::{FindLine, FindTone};
 pub use fish::{Critter, Critters, Water, Waters};
 pub use flask::Flask;
 pub use folk::{Citizen, Speech, Villager, Walker};
-pub use fountain::{Present, Wish};
+pub use fountain::{FountainReply, Present};
 pub use garden::{Barren, Picked, Sower, Tended};
 pub use ghost::{Ghost, GhostCell};
 pub use giant::{Giant, Temper};

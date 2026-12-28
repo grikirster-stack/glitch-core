@@ -49,7 +49,7 @@ const CHEERS: [&str; 3] = [
 
 /// Чем фонтан ответил котику. По этому клиент подбирает слова, а у чаши видно струю, брызги и радугу.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
-pub enum Wish {
+pub enum FountainReply {
     /// Котик попил: он бодрее и здоровее.
     Drank,
     /// Сегодня он уже пил, поэтому только намочил лапку.
@@ -148,29 +148,29 @@ impl GameWorld {
         let wish = if self.bag.selected_stack().item == Item::FLOWER {
             self.make_wish()
         } else {
-            self.drink()
+            self.sip()
         };
         self.omens.push(Omen::Fountain(wish));
         Reply::Fountain(wish)
     }
 
-    fn drink(&mut self) -> Wish {
+    fn sip(&mut self) -> FountainReply {
         let day = self.clock.day;
         if core::mem::replace(&mut self.fountain_days.drank, day) == day {
             self.hear(Sound::Pickup, -10.0, 1.6);
-            return Wish::Splashed;
+            return FountainReply::Splashed;
         }
         let hero = &mut self.hero;
         hero.fatigue = (hero.fatigue - FOUNTAIN_DRINK_FATIGUE).max(0.0);
         hero.hp = (hero.hp + FOUNTAIN_DRINK_HEAL).min(self.traits.max_hp);
         self.hear(Sound::Pickup, -8.0, 0.8);
-        Wish::Drank
+        FountainReply::Drank
     }
 
-    fn make_wish(&mut self) -> Wish {
+    fn make_wish(&mut self) -> FountainReply {
         let day = self.clock.day;
         if core::mem::replace(&mut self.fountain_days.wished, day) == day {
-            return Wish::Waits;
+            return FountainReply::Waits;
         }
         self.bag.slots[self.bag.selected].take(1);
         self.fountain_flowers = (self.fountain_flowers + 1).min(MOST_FLOWERS);
@@ -188,7 +188,7 @@ impl GameWorld {
             }
         }
         self.cheer_wish();
-        Wish::Granted(present)
+        FountainReply::Granted(present)
     }
 
     /// Желанию радуется ближайший к фонтану житель.

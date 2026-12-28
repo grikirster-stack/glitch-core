@@ -9,7 +9,7 @@ use crate::{
     math::{cos, round, sin, Vec2},
     pixels::Image,
     rng::Rng,
-    world::Wish,
+    world::FountainReply,
 };
 use alloc::{rc::Rc, vec::Vec};
 use core::f64::consts::{PI, TAU};
@@ -173,18 +173,18 @@ impl Fountain {
     }
 
     /// Показать, чем фонтан ответил котику. `time` — те же часы, что у рисунка.
-    pub fn play(&mut self, wish: Wish, time: f64) {
+    pub fn play(&mut self, wish: FountainReply, time: f64) {
         let (drops, speed) = match wish {
-            Wish::Drank => {
+            FountainReply::Drank => {
                 self.jet = 1.2;
                 (10, 90.)
             }
-            Wish::Splashed | Wish::Waits => (18, 150.),
-            Wish::Granted(present) if present.is_big() => {
+            FountainReply::Splashed | FountainReply::Waits => (18, 150.),
+            FountainReply::Granted(present) if present.is_big() => {
                 self.rainbow = 6.;
                 (24, 160.)
             }
-            Wish::Granted(_) => {
+            FountainReply::Granted(_) => {
                 self.rainbow = 3.;
                 (8, 70.)
             }

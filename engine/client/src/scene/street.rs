@@ -7,7 +7,7 @@ use mur_glitch_core::{
     houses::Moment,
     math::Vec2,
     street::{self, Street, Thing, Wreck},
-    world::GameWorld,
+    world::{GameWorld, Omen},
     worldgen::World,
     yard,
     yard_sign::{self, Fade},
@@ -61,6 +61,7 @@ impl Sights {
         let stands = yard::visible(world);
         self.boards.step(dt, eye, yard_sign::position(camp), stands);
         self.street.swing.step(dt);
+        self.step_fountain(world, dt);
         if world.land.has_yard && self.stands.replace(stands).is_some_and(|was| was != stands) {
             self.yard_notice = Some(if stands { yard::BACK } else { yard::GONE });
         }
@@ -69,6 +70,18 @@ impl Sights {
             if self.marker_t <= 0. {
                 self.marker = world.neighbour_marker();
                 self.marker_t = 0.25;
+            }
+        }
+    }
+
+    /// Фонтан показывает струю, брызги и радугу для любого котика, который к нему подошёл.
+    fn step_fountain(&mut self, world: &GameWorld, dt: f64) {
+        let fountain = &mut self.street.fountain;
+        fountain.step(dt);
+        fountain.flowers = world.fountain_flowers.into();
+        for omen in &world.omens {
+            if let Omen::Fountain(wish) = *omen {
+                fountain.play(wish, world.clock.seconds);
             }
         }
     }

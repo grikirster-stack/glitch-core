@@ -3,8 +3,8 @@
 //! scripts/machines.
 
 use super::{
-    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, GameWorld, Haven, Picked,
-    PickedFlower, Stop, Taken, Talk, Told, Wish, Work, STEP,
+    giant, rainbow, registry::is_waiting, terminal, Building, Cabin, FountainReply, GameWorld,
+    Haven, Picked, PickedFlower, Stop, Taken, Talk, Told, Work, STEP,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
@@ -153,7 +153,7 @@ pub enum Reply {
     /// До этого места с могилкой в лапах не дотянуться.
     Distant,
     /// Котик попил из фонтана, плеснул лапкой или загадал желание.
-    Fountain(Wish),
+    Fountain(FountainReply),
     /// Житель ответил.
     Talked(Talk),
     /// Ядру не хватает дуг. Какую зажигать, скажет [`Rainbow::next_arc`](super::Rainbow::next_arc).
@@ -403,7 +403,11 @@ impl GameWorld {
         };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
-        working.or_else(ripe).or_else(grave).or_else(fountain).or_else(idle)
+        working
+            .or_else(ripe)
+            .or_else(grave)
+            .or_else(fountain)
+            .or_else(idle)
     }
 
     fn bell_at_hand(&self) -> Option<(f64, Target)> {

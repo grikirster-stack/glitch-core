@@ -212,6 +212,7 @@ impl Scene {
                 let words = words.or_else(|| self.plant_words());
                 let words = words
                     .or_else(|| self.grave_words())
+                    .or_else(|| self.fountain_words())
                     .or_else(|| self.terminal_words())
                     .or_else(|| self.bell_words());
                 words.map(|words| vec![words])
@@ -447,6 +448,13 @@ impl Scene {
             Device::Touch => format!("Забрать: могилка {nick}. E - {deed}"),
             _ => format!("Могилка {nick}. E - {deed}, X - перенести"),
         })
+    }
+
+    fn fountain_words(&self) -> Option<String> {
+        self.target()
+            .filter(|target| target.deed == Deed::Fountain)?;
+        let has_flower = words::has_flower(&self.world);
+        Some(words::fountain::hint(has_flower, self.by_touch()).to_owned())
     }
 
     fn bell_words(&self) -> Option<String> {

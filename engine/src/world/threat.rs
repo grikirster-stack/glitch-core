@@ -6,7 +6,7 @@ use super::{
     ninja::touches,
     phantom::{Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
-    Building, GameWorld, Input, Ninja, Raid, Reply, Wish,
+    Building, FountainReply, GameWorld, Input, Ninja, Raid, Reply,
 };
 use crate::{
     beams::{Device, BLUE, RED},
@@ -220,7 +220,7 @@ pub enum Omen {
         teach: bool,
     },
     /// Котик попил из фонтана, плеснул лапкой или загадал желание.
-    Fountain(Wish),
+    Fountain(FountainReply),
 }
 
 /// Что летело в начале шага: брошенное на нём самом двинется со следующего.
