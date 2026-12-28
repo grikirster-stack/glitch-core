@@ -19,7 +19,7 @@ const GHOST_Y: f64 = -480.;
 impl GameWorld {
     /// Вставлять можно лишь то, что получится снять при отмене.
     pub(crate) fn sketch_machine(kind: Machine) -> bool {
-        kind != Machine::Pylon && !is_waiting(kind) && kind.item().is_some()
+        !is_waiting(kind) && kind.item().is_some()
     }
 
     pub(crate) fn paste_furniture(&mut self, saved: Variant) -> Option<u64> {
@@ -74,9 +74,6 @@ impl GameWorld {
     /// Player.edit_place даёт на время одну вещь из палитры. Класть
     /// её в рюкзак и проверять, дотянется ли котик, не требуется.
     pub(crate) fn paint_machine(&mut self, c: Cell, kind: Machine) -> Result<u64, Denial> {
-        if kind == Machine::Pylon {
-            return Err(Denial::Unready);
-        }
         self.build(kind, c)?;
         self.hear(Sound::PlaceMachine, -8., 1.);
         if kind == Machine::OrderBox {
@@ -112,6 +109,11 @@ impl GameWorld {
         // поселиться в пустой норе и даже уйти с грузом в рейс.
         if self.lodger(i).is_some() {
             return Err("В этой норе живёт червь. Сначала пересели его.");
+        }
+        if b.kind == Machine::Pylon && !self.can_cut_pylon(b.cell) {
+            return Err(
+                "На этом канате гондола с грузом или пассажиром. Дождись, пока она освободится.",
+            );
         }
         if !Self::sketch_machine(b.kind) {
             return Err("Ластик пока не снимает эту постройку.");

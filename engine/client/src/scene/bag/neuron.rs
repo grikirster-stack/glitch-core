@@ -92,6 +92,9 @@ impl Layout {
 impl Scene {
     pub(in crate::scene) fn open_neuron(&mut self, cell: Cell) {
         self.end_touch();
+        if self.editor.is_some() {
+            self.chirp_at(-12., 1.2);
+        }
         self.neuron = Some(NeuronPanel {
             cell,
             note: String::new(),
@@ -105,7 +108,7 @@ impl Scene {
         };
         let Cell { x, y } = panel.cell;
         if self.world.neuron(panel.cell).is_none()
-            || center((x, y)).distance_to(self.world.hero.position) > 90.
+            || self.editor.is_none() && center((x, y)).distance_to(self.world.hero.position) > 90.
         {
             self.neuron = None;
         } else if panel.left > 0. {

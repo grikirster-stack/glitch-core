@@ -75,7 +75,7 @@ fn main() {
                 assert!(h.turn(&mut w, cell), "{title}");
             }
             ("finish", []) => assert!(!h.finish(&w), "{title}"),
-            ("cancel", []) => h.cancel(&mut w),
+            ("cancel", []) => assert!(!h.cancel(&mut w), "{title}"),
             ("undo", []) => assert!(h.undo(&mut w), "{title}"),
             ("redo", []) => assert!(h.redo(&mut w), "{title}"),
             _ => panic!("Неизвестная команда, {title}"),

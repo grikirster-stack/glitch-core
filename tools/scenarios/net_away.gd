@@ -14,6 +14,8 @@ extends ScenarioBase
 ##    самых больших счёта, постройки устава, сколько своих (без придуманных моделью названий),
 ##    новая шахта; у кого хозяйства нет — отметка «когда ушёл» и карточка только о мире, а
 ##    «что выросло» остаётся первому вошедшему с хозяйством; строка не длиннее пакета;
+##  * история «Кто стучит?» шла без него — в карточке одна строка: что сложено, что названо, пел ли котёнок; не
+##    двигалась или отметка старой сборки — строки нет; длинная уступает старое, а не режется;
 ##  * копилку того, кого нет в мире, тени не трогают;
 ##  * запись сети прилавка несёт «заказ лежит в сундуке» — доска клиента не зовёт хозяина зря;
 ##  * запас отдыха мира пишется в сохранение, пока он не ноль.
@@ -49,6 +51,7 @@ func run() -> void:
 	_wake()
 	_card()
 	_keeper_card()
+	_tale_row()
 	_pail()
 	_stall_bit()
 	_saved()
@@ -275,6 +278,73 @@ func _keeper_card() -> void:
 	Chronicle.list = []
 	player.net_uid = UID
 	Away.now_override = T0
+
+
+# ------------------------------------------------------------------ ИСТОРИЯ БЕЗ НЕГО (ADR-039)
+
+func _tale_row() -> void:
+	var pages0: Array = Tech.read_chapters.duplicate()
+	var song0: Dictionary = Game.star_song.save_state()
+	var heard0: int = Game.signal_heard
+	var state0: int = Game.knock.state
+	var song: StarEchoSong = Game.star_song
+	player.net_uid = UID + 5
+	Away.now_override = T0
+	Tech.read_chapters.clear()
+	song.load_state({}, false)
+	Game.signal_heard = 0
+	Game.knock.state = Knock.St.CALLED
+	var mark: Dictionary = NetAway.mark(UID + 5)
+	Away.now_override = T0 + 3600
+	ok("история не двигалась — карточки об этом нет", NetAway.clean(mark) == mark and NetAway.rows(player, mark).is_empty(), str(mark))
+	Game.knock.state = Knock.St.DONE
+	_fold(0)
+	song.load_state({"color": 1, "beats": 2, "worked": StarEchoSong.ALL_WORK}, false)
+	var rows: Array = NetAway.rows(player, mark)
+	ok("без него ответили на стук, сложили письмо и дали имя роще — одна строка словами хроники", rows.size() == 2
+			and String(rows[1][0]) == "Кто стучит? На стук снизу ответили. Сложено: «Письмо из Снега». За озером выросла роща «Лу-лу».", str(rows))
+	var old: Dictionary = mark.duplicate(true)
+	old.erase("tale")
+	var broken: Dictionary = mark.duplicate(true)
+	broken["tale"] = [1, "два"]
+	ok("отметка старой сборки и кривая — строки об истории нет", NetAway.rows(player, old).is_empty()
+			and not NetAway.clean(broken).has("tale") and NetAway.rows(player, broken).is_empty())
+	# Ушёл уже после этого: в карточке только новое.
+	Away.now_override = T0
+	mark = NetAway.mark(UID + 5)
+	Away.now_override = T0 + 3600
+	ok("вернулся, а дальше никто не ходил — карточки нет", NetAway.rows(player, mark).is_empty())
+	_fold(1)
+	_fold(2)
+	song.learn(song.next_shape(), 2, StarEchoSong.compose(2, 1, 2))
+	rows = NetAway.rows(player, mark)
+	ok("о том, что было при нём, не повторяем: два письма по имени и одно имя", rows.size() == 2 and String(rows[1][0])
+			== "Кто стучит? Сложено: «Письмо из Грибного леса», «Письмо из Города котиков». Новых имён за озером: 1.", str(rows))
+	for land in range(3, SevenLetters.LANDS.size()):
+		_fold(land)
+	for mask in [4, 3, 6, 5, 7]:
+		song.learn(song.next_shape(), mask, StarEchoSong.compose(mask, 1, 2))
+	Game.signal_heard = RollCall.ALL | RollCall.SANG
+	song.plant(1)
+	rows = NetAway.rows(player, mark)
+	ok("вся история без него: писем шесть — счётом, а в конце песня и семечко", rows.size() == 2 and String(rows[1][0])
+			== "Кто стучит? Сложено писем: 6. Новых имён за озером: 6. Котёнок запел сам. В новом мире посажено семечко.", str(rows))
+	mark["tale"] = [0, 0, 0, 0, 0]
+	var long: String = String(NetAway.rows(player, mark)[1][0])
+	ok("не влезло в пакет — уступило самое давнее, а конец цел", long.to_utf8_buffer().size() <= 255
+			and not long.contains("На стук") and long.ends_with("В новом мире посажено семечко."), "%d Б: %s" % [long.to_utf8_buffer().size(), long])
+	Tech.read_chapters.assign(pages0)
+	song.load_state(song0, false)
+	Game.signal_heard = heard0
+	Game.knock.state = state0
+	player.net_uid = UID
+	Away.now_override = T0
+
+
+## Письмо из края land сложено.
+func _fold(land: int) -> void:
+	for part in SevenLetters.PARTS:
+		Tech.read_chapters.append(SevenLetters.page(land, part))
 
 
 # ------------------------------------------------------------------ ОТСУТСТВИЕ НИЧЕГО НЕ СТОИТ

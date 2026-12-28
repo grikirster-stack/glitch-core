@@ -176,6 +176,10 @@ impl Tools {
         self.density
     }
 
+    pub fn density_name(&self) -> &'static str {
+        ["редко", "средне", "густо"][self.density]
+    }
+
     pub fn seed_chance(&self) -> f64 {
         DENSITIES[self.density]
     }

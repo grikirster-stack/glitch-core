@@ -146,6 +146,11 @@ impl History {
         self.finish(world);
         let draft = &mut self.active;
         let mut n = 0;
+        for &(_, kind, cell) in &add {
+            if kind == Machine::Pylon {
+                draft.step.watch(world, cell);
+            }
+        }
         for c in remove {
             if let Some(i) = world.building_at(c) {
                 n += usize::from(draft.remove_furniture(world, i, &mut self.fragments));
@@ -192,6 +197,7 @@ impl History {
             }
         }
 
+        let mut pylons = BTreeSet::new();
         for (data, kind, cell) in add {
             if world.building_at(cell).is_some() {
                 continue;
@@ -200,6 +206,9 @@ impl History {
             record.set("cell", cell);
             cells_to_world(&mut record, origin);
             if let Some(placement) = world.paste_furniture(record) {
+                if kind == Machine::Pylon {
+                    pylons.insert(cell);
+                }
                 draft.step.added.push(Furniture {
                     cell,
                     kind,
@@ -210,6 +219,7 @@ impl History {
                 n += 1;
             }
         }
+        n += hang_cable(world, sketch, origin, &pylons);
         let mut missed = false;
         for row in sketch.list("plants") {
             let Some(i) = plant(world, row, origin, w, h) else {
@@ -231,6 +241,39 @@ impl History {
         }
         Ok(n)
     }
+}
+
+/// Обрезанная или подменённая запись не должна цепляться за существующую
+/// опору рядом с наброском. Монтируем канат между новыми опорами.
+fn hang_cable(
+    world: &mut GameWorld,
+    sketch: &Variant,
+    origin: Cell,
+    pylons: &BTreeSet<Cell>,
+) -> usize {
+    let stop = |x: &Variant, y: &Variant| {
+        let c = Cell {
+            x: origin.x.checked_add(i32::try_from(x.as_int()?).ok()?)?,
+            y: origin.y.checked_add(i32::try_from(y.as_int()?).ok()?)?,
+        };
+        pylons.contains(&c).then_some(c)
+    };
+    let mut count = 0;
+    for row in sketch.list("ropes") {
+        if let Some([x, y, u, v]) = row.as_array() {
+            if let (Some(a), Some(b)) = (stop(x, y), stop(u, v)) {
+                count += usize::from(world.edit_link(a, b));
+            }
+        }
+    }
+    for row in sketch.list("cabins") {
+        if let Some([x, y]) = row.as_array() {
+            if let Some(at) = stop(x, y) {
+                count += usize::from(world.cable.hang(at));
+            }
+        }
+    }
+    count
 }
 
 fn plant(world: &mut GameWorld, row: &Variant, origin: Cell, w: i32, h: i32) -> Option<usize> {

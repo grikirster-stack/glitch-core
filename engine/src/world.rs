@@ -12,7 +12,7 @@ mod ball;
 mod birds;
 mod blast;
 mod building;
-mod cable;
+pub(crate) mod cable;
 mod canvas;
 mod chronicle;
 mod city_hall;

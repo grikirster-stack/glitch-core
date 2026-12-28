@@ -164,7 +164,9 @@ impl Scene {
         );
         e.dirty |= e.history.strokes != before;
         e.fragments(&self.world, &mut self.sparks);
-        if let Some(note) = result.note {
+        if let Some(lift) = e.history.take_lift() {
+            self.say(&super::words::cable::lift(lift, false));
+        } else if let Some(note) = result.note {
             self.say(&note);
         }
     }
@@ -239,20 +241,30 @@ fn dimensions(
     canvas.label(x + 5, y + 3, 1, &line, ink);
 }
 
-fn outline(canvas: &mut Canvas, [x, y, w, h]: Area, ink: u32, ready: bool) {
+pub(super) fn shade(canvas: &mut Canvas, [x, y, w, h]: Area, ink: u32, shade: i32) -> Option<Area> {
     let (wide, tall) = canvas.size;
     let left = x.max(0);
     let right = (x + w).min(wide);
-    if right <= left || y >= tall || y + h <= 0 {
-        return;
+    let top = y.max(0);
+    let bottom = (y + h).min(tall);
+    if right <= left || bottom <= top {
+        return None;
     }
-    let shade = if ready { 31 } else { 36 };
-    for v in y.max(0)..(y + h).min(tall) {
+    for v in top..bottom {
         let row = canvas.row(v);
         for dot in &mut row[left as usize..right as usize] {
             *dot = blend(*dot, ink, shade) | 0xff000000;
         }
     }
+    Some([left, top, right - left, bottom - top])
+}
+
+fn outline(canvas: &mut Canvas, [x, y, w, h]: Area, ink: u32, ready: bool) {
+    let Some([left, top, width, height]) =
+        shade(canvas, [x, y, w, h], ink, if ready { 31 } else { 36 })
+    else {
+        return;
+    };
     if !ready {
         canvas.border(x, y, w, h, ink);
         return;
@@ -260,12 +272,12 @@ fn outline(canvas: &mut Canvas, [x, y, w, h]: Area, ink: u32, ready: bool) {
     // На снегу и у фонарей золотой пунктир сам по себе сливается с картой.
     canvas.border(x, y, w, h, hud::PLATE);
     // Отсчёт от угла рамки, чтобы пунктир двигался вместе с ней.
-    for u in ((left - x) / 8 * 8..w.min(right - x)).step_by(8) {
+    for u in ((left - x) / 8 * 8..left + width - x).step_by(8) {
         for v in [y, y + h - 1] {
             canvas.rect(x + u, v, (w - u).min(5), 1, ink);
         }
     }
-    for v in ((y.max(0) - y) / 8 * 8..h.min(tall - y)).step_by(8) {
+    for v in ((top - y) / 8 * 8..top + height - y).step_by(8) {
         for u in [x, x + w - 1] {
             canvas.rect(u, y + v, 1, (h - v).min(5), ink);
         }

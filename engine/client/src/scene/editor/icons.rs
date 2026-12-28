@@ -41,6 +41,22 @@ impl Icons {
     }
 }
 
+/// Одна и та же картинка в палитре и за курсором. Набросок над картой
+/// рисуется отдельно, с его настоящими размерами и расположением построек.
+pub(super) fn brush_image<'a>(
+    scene: &'a Scene,
+    icons: &'a Icons,
+    brush: Brush,
+) -> Option<&'a Image> {
+    Some(match brush {
+        Brush::Item(item) | Brush::SeedDna(item) => scene.gallery.album.icon(item),
+        Brush::Tile(Tile(id)) => icons.tiles.get(usize::from(id).checked_sub(1)?)?,
+        Brush::Start => &icons.start,
+        Brush::Worker => &icons.worker,
+        Brush::Sketch(_) => return None,
+    })
+}
+
 pub(super) fn draw(
     canvas: &mut Canvas,
     scene: &Scene,
@@ -56,15 +72,6 @@ pub(super) fn draw(
     let size = side as f32;
     let mut to = Rect::new(x as f32, y as f32, size, size);
     let image: &Image = match brush {
-        Brush::Item(item) | Brush::SeedDna(item) => scene.gallery.album.icon(item),
-        Brush::Tile(Tile(id)) => {
-            let Some(tile) = icons.tiles.get(usize::from(id).wrapping_sub(1)) else {
-                return;
-            };
-            tile
-        }
-        Brush::Start => &icons.start,
-        Brush::Worker => &icons.worker,
         Brush::Sketch(id) if id <= 0 => &icons.book,
         Brush::Sketch(id) => {
             let Some((_, image)) = icons.sketches.iter().find(|(key, _)| *key == id) else {
@@ -78,6 +85,12 @@ pub(super) fn draw(
             to.h = fit(image.height);
             to.x += (size - to.w) * 0.5;
             to.y += (size - to.h) * 0.5;
+            image
+        }
+        _ => {
+            let Some(image) = brush_image(scene, icons, brush) else {
+                return;
+            };
             image
         }
     };

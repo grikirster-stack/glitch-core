@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * перед выходом пауза говорит, что вырастет: саженцы, плоды, вода, рыба, руда;
 ##  * вернулся через час: саженец вырос, плоды созрели, бочка набрала воды, рыбы в озере
 ##    прибавилось, руда отросла; об этом говорит карточка «С возвращением!» — строка со
-##    значком на каждый итог и кнопка «Играть», мир стоит, пока читают;
+##    значком на каждый итог и кнопка «Играть», мир стоит, пока читают; строк много, а экран — телефон лёжа:
+##    они прокручиваются, а кнопка остаётся на экране;
 ##  * ничего не случилось во вред: смена, время суток, здоровье и тени — прежние;
 ##  * обещают только то, что вырастет: бочка полна — про воду в паузе больше ни слова;
 ##  * вышел на пять минут — мир прежний и молчит; мастерская не отдыхает;
@@ -29,6 +30,7 @@ func run() -> void:
 	var at: Dictionary = _prepare()
 	_before_leaving()
 	await _came_back(at)
+	await _long_card()
 	_short_and_creative(at)
 	await _real_file()
 	Away.now_override = -1
@@ -196,6 +198,48 @@ func _came_back(at: Dictionary) -> void:
 	barrel.water = float(Balance.BARREL_CAP)
 	ok("пустая бочка: дома вода наберётся, а в Адском краю дождя нет — и пауза его не обещает", rainy and not line.contains("вода"),
 			"дома обещает: %s, в Адском краю: «%s»" % [str(rainy), line])
+
+
+## Карточка длинная, а экран — телефон лёжа: строки прокручиваются, «Играть» на экране. Раньше кнопка уходила за край,
+## а другой на карточке нет.
+func _long_card() -> void:
+	var scale0: float = UI.ui_scale
+	var touch0: bool = UI.touch_on
+	var canvas0: Vector2 = UI.force_canvas
+	var rows: Array = [["С возвращением! Тебя не было 14 ч.", IDs.I.NONE]]
+	for i in Away.ROWS_MAX:
+		rows.append(["Зовёт Пушистик · червь — голоден: положи яблоки или тыкву в кормушку рядом с норой, строка %d." % (i + 1), IDs.I.COAL])
+	var off: Array = []
+	var seen: Array = []
+	for canvas in [Vector2(1600, 720), Vector2(1280, 590), Vector2(720, 1500), Vector2(1280, 720)]:
+		UI.touch_on = canvas.x != 1280.0 or canvas.y != 720.0
+		UI.force_canvas = canvas
+		UI.set_ui_scale(2.5 if UI.touch_on else 1.0, false)
+		UI.pause.show_away(rows)
+		for i in 3:
+			await get_tree().process_frame
+		var screen := Rect2(Vector2.ZERO, UI.pause.root.size)
+		var button: Rect2 = Rect2(UI.pause.away_button.global_position, UI.pause.away_button.size)
+		var last: Control = UI.pause.away_rows.get_child(-1)
+		if not screen.encloses(button) or not screen.encloses(Rect2(UI.pause.title_label.global_position, UI.pause.title_label.size)):
+			off.append("%s: кнопка %s, экран %s" % [canvas, button, screen.size])
+		UI.pause.away_scroll.ensure_control_visible(last)
+		await get_tree().process_frame
+		var window := Rect2(UI.pause.away_scroll.global_position, UI.pause.away_scroll.size).grow(1.0)
+		if not window.encloses(Rect2(last.global_position, last.size)):
+			seen.append("%s: последняя строка %s, окно %s" % [canvas, last.get_global_rect(), window])
+		UI.pause.close()
+	ok("семь длинных строк: «Играть» и заголовок на экране — телефон лёжа, маленький, стоя и монитор", off.is_empty(), " | ".join(PackedStringArray(off)))
+	ok("до последней строки можно долистать", seen.is_empty(), " | ".join(PackedStringArray(seen)))
+	UI.touch_on = touch0
+	UI.force_canvas = canvas0
+	UI.set_ui_scale(scale0, false)
+	UI.pause.show_away(rows.slice(0, 3))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok("карточка короткая — прокрутки нет", UI.pause.away_rows.size.y <= UI.pause.away_scroll.size.y + 1.0,
+			"строки %.0f, окно %.0f" % [UI.pause.away_rows.size.y, UI.pause.away_scroll.size.y])
+	UI.pause.close()
 
 
 # ---------------------------------------------------- НЕ УХОДИЛ, МАСТЕРСКАЯ

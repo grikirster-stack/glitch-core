@@ -1,6 +1,6 @@
 //! Палитра MapEditor. Ряд внизу, вкладки слева. Одни прямоугольники
 //! для рисунка и нажатий, включая поля экрана под вырезы.
-use super::toolbar::Command;
+use super::{album::AlbumAction, toolbar::Command};
 use super::{
     button, hud, icons, inside, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT,
     SECOND,
@@ -11,6 +11,7 @@ use mur_glitch_core::{
     world::GameWorld,
     worldgen::Cell,
 };
+use std::time::{Duration, Instant};
 
 const COLS: usize = 4;
 const TABS: usize = 6;
@@ -27,6 +28,7 @@ pub(super) struct Panel {
     row: usize,
     focus: usize,
     swipe: Option<Swipe>,
+    pub(super) delete: Option<(i64, Instant)>,
 }
 
 struct Swipe {
@@ -52,6 +54,7 @@ impl Panel {
             row: 0,
             focus: 0,
             swipe: None,
+            delete: None,
         }
     }
 
@@ -60,7 +63,8 @@ impl Panel {
         let mut saved = mur_glitch_core::godot::Variant::Nil;
         self.tools.write(&mut saved);
         self.tools = Tools::open(&palette, &saved);
-        self.sketch = Default::default();
+        let editing = self.open && self.palette.tabs()[self.tab].id == "sketches";
+        self.sketch.invalidate();
         self.palette = palette;
         self.icons = icons;
         let tab = self
@@ -69,8 +73,28 @@ impl Panel {
             .iter()
             .position(|tab| tab.id == "sketches")
             .unwrap();
-        self.set_tab(tab);
+        if editing {
+            self.cancel();
+            self.focus = self.focus.min(self.brushes().len().saturating_sub(1));
+            self.row = self.row.min(self.focus / COLS);
+        } else {
+            self.set_tab(tab);
+        }
         self.open = true;
+    }
+
+    pub(super) fn album_selection(&self) -> Option<i64> {
+        if self.open && self.palette.tabs()[self.tab].id == "sketches" {
+            if let Some(Brush::Sketch(id)) = self.tools.brush() {
+                return Some(id);
+            }
+        }
+        None
+    }
+
+    pub(super) fn armed(&self, id: i64) -> bool {
+        self.delete
+            .is_some_and(|(key, when)| key == id && when.elapsed() <= Duration::from_secs(3))
     }
 
     pub(super) fn save(&self, world: &mut GameWorld) {
@@ -80,6 +104,7 @@ impl Panel {
     pub(super) fn cancel(&mut self) {
         self.swipe = None;
         self.sampling = false;
+        self.delete = None;
     }
 
     fn set_tab(&mut self, tab: usize) {
@@ -131,6 +156,7 @@ pub(super) struct Layout {
     rows: usize,
     first: usize,
     max_row: usize,
+    actions: Option<[Area; 2]>,
 }
 
 impl Layout {
@@ -154,11 +180,23 @@ impl Layout {
         let top = ty + th + 7;
         let available = (y - 27 - top).max(72);
         // Оставляем хотя бы две строки кистей на низком экране.
-        let side = thumb.min((available - 34) * 3 / 10).clamp(20, 48);
+        let action_height = if panel.album_selection().is_some() {
+            if scene.by_touch() {
+                40
+            } else {
+                30
+            }
+        } else {
+            0
+        };
+        let side = thumb
+            .min((available - action_height - 34) * 3 / 10)
+            .clamp(20, 48);
         let tab_side = (side * COLS as i32) / TABS as i32;
         let head = 6 + tab_side * panel.palette.tabs().len().div_ceil(TABS) as i32 + 5;
         let total = panel.brushes().len().div_ceil(COLS);
-        let rows = ((available - head - 22) / side).max(1) as usize;
+        let action_height = action_height.min((available - head - 22 - side).max(0));
+        let rows = ((available - head - 22 - action_height) / side).max(1) as usize;
         let rows = rows.min(if total == 0 { 2 } else { total });
         let max_row = total.saturating_sub(rows);
         let first = panel.row.min(max_row);
@@ -166,8 +204,17 @@ impl Layout {
             left + 8,
             top,
             side * COLS as i32 + 12,
-            head + side * rows as i32 + 22,
+            head + side * rows as i32 + 22 + action_height,
         ];
+        let actions = (action_height >= 14).then(|| {
+            let width = plate[2] - 16;
+            let name = (width / 2).min(width - 48);
+            let y = top + head + side * rows as i32 + 2;
+            [
+                [plate[0] + 6, y, name, action_height - 3],
+                [plate[0] + 10 + name, y, width - name, action_height - 3],
+            ]
+        });
         Self {
             quick,
             show,
@@ -179,6 +226,7 @@ impl Layout {
             rows,
             first,
             max_row,
+            actions,
         }
     }
 
@@ -218,6 +266,19 @@ impl Layout {
 }
 
 impl Scene {
+    pub(crate) fn album_button(&self, at: (i32, i32)) -> Option<AlbumAction> {
+        let p = &self.editor.as_ref()?.panel;
+        if p.swipe.is_some() || p.album_selection().is_none() {
+            return None;
+        }
+        let [name, remove] = Layout::new(self).actions?;
+        if inside(name, at) {
+            Some(AlbumAction::Rename)
+        } else {
+            inside(remove, at).then_some(AlbumAction::Delete)
+        }
+    }
+
     pub(in crate::scene) fn select_brush(&mut self, slot: usize) {
         if slot < 9 {
             self.editor.as_mut().unwrap().panel.select(slot as i64);
@@ -235,6 +296,7 @@ impl Scene {
             b'X' => self.editor_command(Command::Eraser),
             b'H' => self.editor_command(Command::Hand),
             b'G' => self.editor_command(Command::Frame),
+            b'V' => self.editor_command(Command::Seed),
             b'P' => {
                 panel.cancel();
                 panel.open = !panel.open;
@@ -389,13 +451,14 @@ impl Scene {
         let panel = &mut editor.panel;
         if !panel.open {
             let frame = panel.tools.tool() == Tool::Area;
+            let seeding = panel.tools.tool() == Tool::Seed;
             match button {
                 Button::Y if panel.sketch_id().is_some() => {
                     self.flip_sketch();
                     return true;
                 }
                 Button::RightStick => {
-                    self.editor_command(if frame {
+                    self.editor_command(if frame || seeding {
                         Command::Brush
                     } else {
                         Command::Frame
@@ -404,6 +467,10 @@ impl Scene {
                 }
                 Button::X if frame && editor.area.ready() => return self.area_key(0x0d),
                 Button::B if frame => return self.area_key(0x1b),
+                Button::B => {
+                    self.editor_command(Command::Seed);
+                    return true;
+                }
                 _ => (),
             }
         }
@@ -430,13 +497,17 @@ impl Scene {
         let tabs = panel.palette.tabs().len();
         match button {
             Button::A => panel.take(panel.focus, true),
-            Button::B => panel.open = false,
+            Button::B => {
+                panel.cancel();
+                panel.open = false;
+            }
             Button::LeftShoulder => panel.set_tab((panel.tab + tabs - 1) % tabs),
             Button::RightShoulder => panel.set_tab((panel.tab + 1) % tabs),
             _ => {
                 let Some((x, y)) = button.way() else {
                     return false;
                 };
+                panel.cancel();
                 panel.focus = panel
                     .focus
                     .saturating_add_signed(x as isize + y as isize * COLS as isize)
@@ -466,7 +537,14 @@ impl Scene {
             _ => 0,
         };
         let e = self.editor.as_ref().unwrap();
-        format!("palette={} tab={} quick={} tile={tile} palette_x={px} palette_y={py} ore_x={tx} ore_y={ty} brush_x={cx} brush_y={cy} slot_x={qx} slot_y={qy} tool={} undo={} redo={} {}",
+        let actions = if let Some([name, remove]) = l.actions {
+            let (x, y) = center(name);
+            let (u, v) = center(remove);
+            format!(" rename_x={x} rename_y={y} delete_x={u} delete_y={v}")
+        } else {
+            String::new()
+        };
+        format!("palette={} tab={} quick={} tile={tile} palette_x={px} palette_y={py} ore_x={tx} ore_y={ty} brush_x={cx} brush_y={cy} slot_x={qx} slot_y={qy} tool={} undo={} redo={} {}{actions}",
             u8::from(p.open),p.tab,p.tools.selected(),p.tools.tool() as i64,e.history.undo_len(),e.history.redo_len(),self.toolbar_summary())
     }
 
@@ -485,24 +563,14 @@ impl Scene {
         p.palette.name(&self.world.catalog, brush)
     }
 
-    /// Указатель работника, как в MapEditor._draw. На свободной клетке
-    /// картинка бледнее, а подпись есть только у рабочего места.
-    pub(super) fn draw_worker_brush(
+    pub(super) fn brush_label(
         &self,
         canvas: &mut Canvas,
-        [x, y, w, h]: Area,
+        [x, y, _, h]: Area,
         word: &str,
         color: u32,
+        worker: bool,
     ) {
-        use mur_glitch_core::canvas::Rect;
-        let worker = &self.editor.as_ref().unwrap().panel.icons.worker;
-        let from = Rect::new(0., 0., worker.width as f32, worker.height as f32);
-        let to = Rect::new(x as f32, y as f32, w as f32, h as f32);
-        let alpha = if word.is_empty() { 77 } else { 128 };
-        canvas.picture(worker, to, from, [255, 255, 255, alpha], (0, 0));
-        if word.is_empty() {
-            return;
-        }
         let [left, top, right, bottom] = self.shape.insets;
         let width = text::width(word, 1);
         let max_x = self.shape.size.0 - right - width - 4;
@@ -512,10 +580,13 @@ impl Scene {
         let below = y + h + 3;
         let ceiling = top + 1;
         let floor = (self.quick_top() - 23).min(self.shape.size.1 - bottom - 12);
-        let ty = if below <= floor {
+        let above = y - 15;
+        let ty = if !worker && above >= ceiling {
+            above
+        } else if below <= floor {
             below
         } else {
-            y - 15 - 2 * h
+            above - 2 * h
         };
         let ty = ty.clamp(ceiling, floor.max(ceiling));
         canvas.panel(tx - 3, ty, width + 6, 12, hud::PLATE);
@@ -555,7 +626,9 @@ impl Scene {
         } else {
             "Палитра"
         };
-        let take = if keys {
+        let take = if on_pad && p.album_selection().is_some() {
+            "X Удалить"
+        } else if keys {
             "Q Пипетка"
         } else if on_pad && p.tools.tool() == Tool::Area && editor.area.ready() {
             "X Залить"
@@ -618,7 +691,27 @@ impl Scene {
             if p.brushes().is_empty() {
                 canvas.label(x + 9, l.grid + 10, 1, "Альбом пуст", hud::LINE);
             }
-            let line = hot_brush
+            if let (Some([name, delete]), Some(id)) = (l.actions, p.album_selection()) {
+                let armed = p.armed(id);
+                button(canvas, name, if on_pad { "Y Имя" } else { "Имя" });
+                let word = match (on_pad, armed) {
+                    (true, true) => "X Ещё раз",
+                    (true, false) => "X Удалить",
+                    (_, true) => "Ещё раз",
+                    _ => "Удалить",
+                };
+                button(canvas, delete, word);
+                if armed {
+                    let [x, y, w, h] = delete;
+                    for n in 0..2 {
+                        canvas.border(x + n, y + n, w - 2 * n, h - 2 * n, 0xff715d);
+                    }
+                }
+            }
+            let line = p
+                .album_selection()
+                .map(Brush::Sketch)
+                .or(hot_brush)
                 .map(|brush| self.caption(brush))
                 .unwrap_or_else(|| title.into());
             canvas.label(x + 6, y + h - 14, 1, &short(&line, w - 10), MINT);
@@ -630,6 +723,8 @@ impl Scene {
             .unwrap_or_else(|| "Пусто".into());
         let hint = if p.sampling {
             "Коснись блока на карте"
+        } else if on_pad && p.album_selection().is_some() {
+            "A  Взять   Y  Имя   X  Удалить   B  Назад"
         } else if on_pad && p.open {
             "Крестовина  Выбор   LB/RB  Раздел   B  Назад"
         } else if p.tools.tool() == Tool::Area {
@@ -642,6 +737,12 @@ impl Scene {
                 Device::Keys => "ЛКМ  Выделить   ПКМ  Очистить",
                 Device::Touch => "Протяни рамку по карте",
             }
+        } else if p.tools.tool() == Tool::Seed {
+            match self.device {
+                Device::Gamepad => "RT  Сеять   LT  Убрать   B  Густота   RS  Кисть",
+                Device::Keys => "ЛКМ  Сеять   ПКМ  Убрать   V  Густота",
+                Device::Touch => "Ещё раз на сеятель — сменить густоту",
+            }
         } else if p.sketch_id().is_some() {
             match self.device {
                 Device::Gamepad => "RT  Вставить   Y  Отразить   LT  Ластик",
@@ -649,7 +750,7 @@ impl Scene {
                 Device::Touch => "Перетащи и отпусти, чтобы вставить",
             }
         } else if on_pad {
-            "RT  Кисть   LT  Ластик   RS  Рамка   Вверх  Отмена"
+            "RT  Кисть   LT  Ластик   RS  Рамка   B  Сеятель"
         } else if keys {
             "WASD  Вид   Ctrl Z  Отмена   F5  Запись"
         } else {
@@ -657,6 +758,8 @@ impl Scene {
         };
         let details = if p.tools.tool() == Tool::Area {
             "Рамка  ".to_string()
+        } else if p.tools.tool() == Tool::Seed {
+            format!("Сеятель {} · {}  ", p.tools.size(), p.tools.density_name())
         } else if p.sketch_id().is_some() {
             String::new()
         } else {
