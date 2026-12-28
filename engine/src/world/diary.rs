@@ -4,7 +4,7 @@
 //! Страницы читают на терминалах, записки лежат ещё в шкатулках теней и в небесном тайнике. Всё
 //! это летит с котиком в другой край.
 
-use super::GameWorld;
+use super::{voyage::words::land as land_words, GameWorld};
 use crate::{
     catalog::{balance::BLACK_BOX_CRYSTALS, Item},
     godot::Variant,
@@ -111,13 +111,17 @@ impl GameWorld {
         Tales::new(self.home)
     }
 
-    /// Письмо этого края, считая от Снега. `None` — писем тут нет: дома, в мастерской, в главе кампании,
-    /// на чужой карте и в игре, которая началась не в Мурграде.
-    fn letter_land(&self) -> Option<u8> {
+    /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте и в игре, которая
+    /// началась не в Мурграде.
+    fn has_mail(&self) -> bool {
         let own = !self.is_flat() && !self.is_workshop() && !self.is_story();
-        let from_home = self.voyage.visited.contains(&Biome::Meadow);
+        own && self.voyage.visited.contains(&Biome::Meadow)
+    }
+
+    /// Письмо этого края, считая от Снега. `None` — писем тут нет, и дома тоже.
+    fn letter_land(&self) -> Option<u8> {
         let land = (self.land.biome as u8).checked_sub(1)?;
-        (own && from_home && land < LETTER_COUNT).then_some(land)
+        (self.has_mail() && land < LETTER_COUNT).then_some(land)
     }
 
     /// Следующий кусочек письма этого края. `None` — письмо сложено, или его тут нет.
@@ -164,14 +168,36 @@ impl GameWorld {
             Page::Letter { land, .. } if self.diary.is_whole(land) => {
                 let title = letter_title(land);
                 self.note_thing(["letter", "", title], 1);
-                format!("{title} — сложено! Прочитай в журнале (J)")
+                if self.letter_land() == Some(land) {
+                    format!("{title} — сложено! Прочитай в журнале (J)")
+                } else {
+                    let [over, _] = land_words(Biome::ALL[usize::from(land) + 1]);
+                    self.tales().lap_hint(land, over)
+                }
             }
+            // Письмо чужого края залетает целиком.
+            Page::Letter { land, .. } if self.letter_land() != Some(land) => return,
             Page::Letter { land, .. } => {
                 let (title, found) = (letter_title(land), self.diary.parts(land));
                 format!("{title}: кусочек {found} из {PARTS} (J)")
             }
         };
         self.tell_all(&words);
+    }
+
+    /// На облёте планеты в окно залетает письмо, которое ещё не сложено, — целиком и по порядку краёв
+    /// (`lap_letter`).
+    pub(super) fn catch_letter(&mut self) {
+        let mut lands = (0..LETTER_COUNT).filter(|&land| !self.diary.is_whole(land));
+        let Some(land) = lands.next().filter(|_| self.has_mail()) else {
+            return;
+        };
+        for part in 0..PARTS {
+            let page = Page::Letter { land, part };
+            if !self.diary.has(page) {
+                self.read_page(page);
+            }
+        }
     }
 
     /// Шкатулки теней открываются сами, едва попадут в рюкзак: внутри кристаллы и записка.

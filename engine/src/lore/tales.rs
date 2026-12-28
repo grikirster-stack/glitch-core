@@ -297,6 +297,12 @@ impl Tales {
     pub fn letter_hint(&self, land: u8) -> String {
         self.letter_voice(land, land).say(pages::HINT)
     }
+
+    /// Чьё письмо залетело в окно котолёта над краем с этим названием.
+    pub(crate) fn lap_hint(&self, land: u8, over: &str) -> String {
+        let author = self.letter_voice(land, land).say(pages::LAP);
+        format!("Над краем «{over}» в окно котолёта залетело письмо! {author}")
+    }
 }
 
 pub fn letter_title(land: u8) -> &'static str {

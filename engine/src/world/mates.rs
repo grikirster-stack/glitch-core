@@ -562,7 +562,7 @@ impl GameWorld {
     }
 
     /// Живой ли он и в кабине ли котолёта.
-    pub(super) fn is_aboard(&self, who: usize) -> bool {
+    pub fn is_aboard(&self, who: usize) -> bool {
         let cat = self.cat(who);
         let house = self.visit_of(who).and_then(Visit::house);
         !cat.is_dead() && cat.indoors && house.is_none()
