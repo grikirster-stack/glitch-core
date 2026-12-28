@@ -229,6 +229,10 @@ fn gamepad_focus_starts_on_the_first_heard_voice_and_requires_a_new_confirm() {
     trip.push(Button::Left);
     assert_eq!(song(&mut trip).expected, Some(0));
     trip.scene().lang = Lang::from_code("en");
+    let scene = trip.scene();
+    let panel = scene.lookout.as_ref().unwrap().answers.as_ref().unwrap();
+    let (_, hint) = scene.answer_words(&panel.song);
+    assert!(hint.contains("press A") && !hint.contains("tap"), "{hint}");
     shoot(&mut trip, "05-gamepad");
     trip.push(Button::A);
     trip.push(Button::Right);

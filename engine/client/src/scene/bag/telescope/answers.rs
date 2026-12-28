@@ -234,12 +234,24 @@ impl Scene {
             }
         }
         let body = match song.line {
-            Line::Welcome => lang.text(WELCOME).into(),
+            Line::Welcome => lang.text(match self.device {
+                Device::Touch => WELCOME,
+                Device::Gamepad => "Выбери огонёк крестовиной и нажми A.",
+                Device::Keys => "Выбери голос мышью или клавишей 1–7.",
+            }).into(),
             Line::SendAgain => lang.text(RESEND).into(),
             Line::Letter => lang.fill("В краю «{land}» есть письмо. Собери его по кусочкам.", &[("land", lang.text(author.unwrap().0))]),
             Line::Lap => lang.text("Пока тихо: Первая семёрка далеко. Облети планету на котолёте — вдруг в окно залетит её письмо!").into(),
             Line::Unnamed => lang.text("Мой цвет ждёт имени у озера.").into(),
-            Line::YourTurn => lang.fill(YOUR_TURN, &[("part", lang.text(SYLLABLES[song.expected.unwrap()]))]),
+            Line::YourTurn => {
+                let next = song.expected.expect("в песне есть следующий слог");
+                let part = lang.text(SYLLABLES[next]);
+                match self.device {
+                    Device::Touch => lang.fill(YOUR_TURN, &[("part", part)]),
+                    Device::Gamepad => lang.fill("Выбери «{part}» и нажми A.", &[("part", part)]),
+                    Device::Keys => lang.fill("Твоя очередь: «{part}» — клавиша {key}.", &[("part", part), ("key", &(next + 1).to_string())]),
+                }
+            }
             Line::Place(shape) => lang.text(REPLIES[shape as usize]).into(),
             Line::CallAgain => self.seven_advice(RESONATE),
             Line::Wave => lang.text("Вижу твой огонёк! Смотри, я машу тебе лапой!").into(),
