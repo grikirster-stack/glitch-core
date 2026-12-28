@@ -1,8 +1,9 @@
 //! Мир и сеть вместе: сервер играет ходы, пока есть кому играть.
 
 use mur_glitch_core::{
+    chat::Words,
     godot::Variant,
-    world::{Crossing, GameWorld, Input},
+    world::{Command, Crossing, GameWorld, Input, Outcome},
 };
 use mur_glitch_net::{Host, Next, Traffic};
 
@@ -25,6 +26,8 @@ pub enum News {
     Slept,
     /// Пора записать мир, и по какому поводу.
     Save(&'static str),
+    /// Котик с этим номером профиля сказал, и так его услышали все. `true` — готовой фразой. В журнал не идёт.
+    Heard(i64, bool, String),
 }
 
 pub struct Hall {
@@ -73,7 +76,12 @@ impl Hall {
                 news.push(News::Woke { slept, lived });
             }
             self.note_crossings(&turn.crossings, &mut news);
-            self.world.take_turn(&turn);
+            for (who, command, outcome) in self.world.take_turn(&turn) {
+                if let (Command::Say(words), Outcome::Heard(Some(heard))) = (command, outcome) {
+                    let is_phrase = matches!(words, Words::Phrase(_));
+                    news.push(News::Heard(self.world.uid_of(who), is_phrase, heard));
+                }
+            }
             self.world.share_turn();
             self.host.played(&mut self.world);
             self.unsaved += 1;
@@ -89,6 +97,19 @@ impl Hall {
             news.push(News::Save("прошло пять минут"));
         }
         news
+    }
+
+    /// Кто сейчас играет: номер профиля и ник. Номер в журнал не пишут, он нужен модератору для метки.
+    pub fn present(&self) -> Vec<(i64, String)> {
+        self.guests
+            .iter()
+            .map(|(uid, _, nick)| (*uid, nick.clone()))
+            .collect()
+    }
+
+    /// Событие сервера в ближайший ход: решение модератора, слова одному котику.
+    pub fn cross(&mut self, crossing: Crossing) {
+        self.host.cross(crossing);
     }
 
     /// Ровно в порядке хода. Одинаковый ник после выхода — уже другой вход.
@@ -111,7 +132,7 @@ impl Hall {
                         news.push(News::Left(nick, peer, self.guests.len()));
                     }
                 }
-                Crossing::Notice(_) => (),
+                Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => (),
             }
         }
     }
