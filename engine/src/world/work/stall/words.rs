@@ -50,7 +50,7 @@ pub(super) const TILL: &str =
 /// Чем помочь урожаю, до которого прилавок не достаёт.
 pub(in crate::world::work) const FAR: &str =
     "урожай лежит далеко, прилавок его не видит. Сними прилавок и поставь рядом с ящиком урожая";
-/// Столько заказов называют, когда зовут хозяина.
+/// Столько вещей называют, когда зовут хозяина.
 const NAMED: usize = 2;
 
 pub(super) fn first_day(is_night: bool) -> &'static str {
@@ -103,10 +103,21 @@ impl GameWorld {
         self.order_words(ware.item, ware.count)
     }
 
-    /// «Цветок × 6, Фонарь × 3»: первые из этих заказов.
+    /// «Цветок × 6, Фонарь × 3»: первые из этих заказов. Одну вещь просят и двое — хозяину это один
+    /// запас: «Бревно × 16».
     pub(in crate::world::work) fn orders_words(&self, orders: &[Ware]) -> String {
-        let orders = orders.iter().take(NAMED).map(|ware| self.ware_words(ware));
-        orders.collect::<Vec<_>>().join(", ")
+        let mut asked: Vec<Ware> = Vec::new();
+        for ware in orders {
+            if let Some(same) = asked.iter_mut().find(|known| known.item == ware.item) {
+                same.count += ware.count;
+            } else if asked.len() < NAMED {
+                asked.push(*ware);
+            } else {
+                break;
+            }
+        }
+        let words = asked.iter().map(|ware| self.ware_words(ware));
+        words.collect::<Vec<_>>().join(", ")
     }
 
     /// Хозяин рядом, а оставшихся покупателей встречать некому. В первый раз — и что с этим делать.

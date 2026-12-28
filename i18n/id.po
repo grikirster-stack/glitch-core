@@ -28288,10 +28288,6 @@ msgid "Твой двор зарабатывает сам! Посоревнуйс
 msgstr "Kebunmu menghasilkan sendiri! Bertanding dengan tetangga (J → “Kebun” → “Ikut bazar”)."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "Ada tantangan untukmu di bazar! Jawab lewat jurnal kebun sebelum fajar."
-
-#: scripts/world/neighbor_fair.gd
 msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
 msgstr "Kamu menang latihan: poin %d–%d, kemenangan %d–%d. Tanpa bendera: lawanmu jauh lebih lemah."
 
