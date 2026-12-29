@@ -16,6 +16,10 @@ use std::{
 /// Забытую новую программу старше суток никто уже не ждёт.
 const FORGOTTEN: Duration = Duration::from_secs(24 * 3600);
 
+/// Столько раз пробуем скачать. Перед каждой новой попыткой ждём дольше.
+const TRIES: u32 = 3;
+const PAUSE: Duration = Duration::from_secs(2);
+
 /// Программа, которую обновляем.
 #[derive(Clone)]
 pub struct Place(PathBuf);
@@ -117,10 +121,15 @@ pub fn fetch(package: Package, place: Place) -> Receiver<News> {
 }
 
 fn bring(package: &Package, place: &Place, news: &Sender<News>) -> Option<()> {
-    let archive = web::download(&package.url, package.size, |got| {
-        let _ = news.send(News::Arrived(got));
-    })?;
-    place.put(&package.open(&archive)?).ok()
+    // Связь рвётся и посреди загрузки: пробуем ещё пару раз, прежде чем звать на помощь игрока.
+    let program = (0..TRIES).find_map(|again| {
+        thread::sleep(PAUSE * again);
+        let archive = web::download(&package.url, package.size, |got| {
+            let _ = news.send(News::Arrived(got));
+        });
+        package.open(&archive?)
+    });
+    place.put(&program?).ok()
 }
 
 #[cfg(test)]
