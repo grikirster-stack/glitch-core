@@ -12,10 +12,11 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         work::Deal, Card, Cause, Command, FairAct, FairRule, GameWorld, KnockStage, Memo, Outcome,
-        Player, Purse, Record, Sight, StoryStep, STEP,
+        Player, Purse, RaidStage, Record, Sight, StoryStep, STEP,
     },
     worldgen::Cell,
 };
+use std::mem::replace;
 
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -424,6 +425,28 @@ fn the_record_says_how_far_the_story_went() {
 
     let workshop = GameWorld::new_workshop(1, Biome::Meadow, PLAYER, 1);
     assert_eq!(Record::tale(&workshop), None);
+    // Прилетел в дальний край: о стуке снизу помнит дом, а песня летит с котиком.
+    let mut snow = GameWorld::new(31337, Biome::Snow, PLAYER);
+    assert_eq!(Record::tale(&snow), None);
+    snow.echo.song = world.echo.song.clone();
+    assert_eq!(tale(&snow), far.replacen("росток взят, ", "", 1));
+}
+
+/// Налёты в каждом краю свои: прилетел туда, где тень давно прогнали, — это не новость.
+#[test]
+fn an_old_raid_of_another_land_is_not_news() {
+    let mut run = Run::new(yard());
+    let mut snow = GameWorld::new(31337, Biome::Snow, PLAYER);
+    snow.raid.stage = RaidStage::Over;
+    let home = replace(&mut run.world, snow);
+    run.step(&Sight::default());
+    assert!(run.news().is_empty(), "прилетел");
+    run.world.raid.stage = RaidStage::Warned;
+    run.step(&Sight::default());
+    assert_eq!(run.news(), ["налёт 0: предупреждение"]);
+    run.world = home;
+    run.step(&Sight::default());
+    assert!(run.news().is_empty(), "вернулся");
 }
 
 #[test]

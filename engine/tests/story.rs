@@ -577,7 +577,7 @@ impl Walk {
         self.follow();
     }
 
-    /// Семёрка отозвалась, котёнок спел, семечко посажено: больше история ничего не просит.
+    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда.
     fn finish(&self) {
         // Восьмыми зовут всех, кто в мире.
         let mut asked = self
@@ -598,6 +598,7 @@ impl Walk {
             KittenSong,
             Eighth,
             MeetingGift,
+            AfarCall,
         ];
         let steps = &self.steps;
         assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");

@@ -86,6 +86,14 @@ pub(super) const fn story(step: StoryStep) -> &'static str {
         StoryStep::KittenSong => "услышал, как котёнок запел сам",
         StoryStep::Eighth => "стал восьмым на перекличке",
         StoryStep::Aerial => "послушал Тима и Кира у антенны",
+        StoryStep::AfarCall => "услышал, как стучит звезда",
+        StoryStep::AfarAnswer => "ответил звезде",
+        StoryStep::AfarName => "дал звезде имя",
+        StoryStep::AfarVisit => "прилетел на звезду",
+        StoryStep::AfarFound => "нашёл котёнка звезды",
+        StoryStep::AfarFriend => "подружился с котёнком звезды",
+        StoryStep::AfarBell => "повесил колокольчик звезды на Большое дерево",
+        StoryStep::AfarTale => "досмотрел сказку в кукольном театре",
     }
 }
 

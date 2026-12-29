@@ -20,7 +20,7 @@ use crate::{
     night::Night,
     sound::Sound,
     terrain::{Biome, WIDTH},
-    world::{save, Singer},
+    world::{save, Memo, Singer, StoryStep},
     worldgen::Cell,
 };
 use alloc::{string::String, vec::Vec};
@@ -201,6 +201,9 @@ impl GameWorld {
             (self.voyage.flight, self.voyage.swapped) = (None, false);
             self.keep_safe(LANDS);
             self.voyage.events.push(VoyageEvent::Landed);
+            if self.is_star() {
+                self.jot_all(Memo::Story(StoryStep::AfarVisit));
+            }
             // На звезде живёт один котёнок, и одёжка у него своя.
             if outfit(self.land.biome).is_some() && !self.is_star() {
                 self.voyage.events.push(VoyageEvent::Dressed);

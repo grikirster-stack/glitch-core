@@ -91,6 +91,17 @@ pub enum StoryStep {
     KittenSong,
     Eighth,
     Aerial,
+    /// Глава 6: новая звезда позвала словами, ей ответили и дали имя.
+    AfarCall,
+    AfarAnswer,
+    AfarName,
+    /// На неё прилетели, нашли её котёнка и подружились с ним.
+    AfarVisit,
+    AfarFound,
+    AfarFriend,
+    /// Его колокольчик висит на Большом дереве. С седьмым сложилась сказка, и в театре её досмотрели.
+    AfarBell,
+    AfarTale,
 }
 
 /// Одно дело котика.

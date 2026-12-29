@@ -12,7 +12,7 @@ pub(super) mod pal;
 
 pub use pal::{Pal, LOUDEST};
 
-use super::{knock::Stage, GameWorld, Port, Theater};
+use super::{knock::Stage, GameWorld, Memo, Port, StoryStep, Theater};
 use crate::{
     afar::{tales::tale, temper, Name, Quirk, Temper, ROUND},
     body::{cell_of, center, TILE},
@@ -422,6 +422,9 @@ impl GameWorld {
         if !is_spoken {
             return;
         }
+        if self.afar.calls == 1 {
+            self.jot_all(Memo::Story(StoryStep::AfarCall));
+        }
         match (self.afar.count(), self.afar.calls) {
             (0, 1) => {
                 self.tell_all(FIRST);
@@ -460,6 +463,7 @@ impl GameWorld {
     /// Первый ответ звезде. Снизу в это время молчат — слушают и они.
     pub(super) fn answer_star(&mut self, caller: Caller) {
         (self.afar.phase, self.afar.answered) = (Phase::Hears, self.clock.day);
+        self.jot(Memo::Story(StoryStep::AfarAnswer));
         self.afar.is_replying = true;
         let mut phrase = Chime::phrase_for(Listener::Star, self.star_score(0.0));
         phrase.caller = caller;
@@ -512,6 +516,7 @@ impl GameWorld {
             return false;
         }
         (self.afar.name, self.afar.phase) = (Some(name), Phase::Named);
+        self.jot(Memo::Story(StoryStep::AfarName));
         let nick = self.sower.nick.clone();
         self.note_thing(["star", &nick, &name.number().to_string()], 1);
         let title = name.title();
@@ -537,6 +542,7 @@ impl GameWorld {
         self.afar.name = None;
         self.afar.friends.push(name);
         self.afar.phase = Phase::Quiet;
+        self.jot(Memo::Story(StoryStep::AfarBell));
         let nick = self.sower.nick.clone();
         self.note_thing(["bell", &nick, &name.number().to_string()], 1);
         let song = self.bell_song();

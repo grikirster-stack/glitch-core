@@ -1,7 +1,7 @@
 //! Что случилось в мире с прошлого шага: гибель, находка, налёт, этап главы, рассвет.
 
 use super::{
-    super::{Bot, GameWorld, RaidStage},
+    super::{Bot, GameWorld, Port, RaidStage},
     clock,
     words::hurt,
     Busy, Chore, Record, Sum, CRAMMED,
@@ -9,10 +9,10 @@ use super::{
 use crate::{
     catalog::{ItemSet, Machine as Kind},
     fair::Phase,
-    terrain::Biome,
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
+use core::mem::replace;
 
 /// Каким мир был на прошлом шаге.
 #[derive(Clone, Debug)]
@@ -21,11 +21,12 @@ pub(super) struct Past {
     hp: f64,
     deaths: i64,
     seen: ItemSet,
-    raid: (RaidStage, i64),
+    /// Налёты в каждом краю свои.
+    raid: (Port, RaidStage, i64),
     /// Этап главы и идёт ли она ещё.
     stage: Option<(usize, bool)>,
     /// Что помял налёт: в каком краю, где и какую постройку.
-    dent: Option<(Biome, Cell, Kind)>,
+    dent: Option<(Port, Cell, Kind)>,
 }
 
 impl Past {
@@ -37,7 +38,7 @@ impl Past {
             hp: world.hero.hp,
             deaths: world.deaths,
             seen: world.bag.seen,
-            raid: (world.raid.stage, world.raid.number),
+            raid: world.raid_mark(),
             stage: mission.map(|mission| (mission.stage, false)),
             dent: None,
         }
@@ -78,6 +79,11 @@ impl Day {
 }
 
 impl GameWorld {
+    /// Где, который и как далеко зашёл налёт.
+    fn raid_mark(&self) -> (Port, RaidStage, i64) {
+        (self.harbour(), self.raid.stage, self.raid.number)
+    }
+
     /// Ярмарка на рассвете: сколько очков у двора и который он. `None` — ему туда ещё рано.
     fn fair_line(&self) -> Option<String> {
         if !self.has_fair() {
@@ -175,11 +181,13 @@ impl Record {
     }
 
     fn watch_raid(&mut self, world: &GameWorld) {
-        let (stage, number) = (world.raid.stage, world.raid.number);
-        if self.past.raid == (stage, number) {
+        let mark = world.raid_mark();
+        let old = replace(&mut self.past.raid, mark);
+        let (port, stage, number) = mark;
+        // Прилетели — и видно налёт, который здесь отбили раньше: это не новость.
+        if old == mark || old.0 != port {
             return;
         }
-        self.past.raid = (stage, number);
         let words = match stage {
             _ if world.is_story() || world.is_workshop() => return,
             RaidStage::Quiet => return,
@@ -187,7 +195,7 @@ impl Record {
             RaidStage::On => ": идёт".into(),
             RaidStage::Over => {
                 let broke = world.raid.broke;
-                self.past.dent = broke.map(|(cell, kind)| (world.land.biome, cell, kind));
+                self.past.dent = broke.map(|(cell, kind)| (port, cell, kind));
                 match broke.and_then(|(_, kind)| world.name_of(kind)) {
                     Some(name) => format!(" — помято: {name}"),
                     None => world.raid_outcome().replacen("Налёт", "", 1),
@@ -199,10 +207,10 @@ impl Record {
 
     /// Дошли ли у него лапы до того, что помял налёт.
     pub(super) fn watch_dent(&mut self, world: &GameWorld) {
-        let Some((land, cell, kind)) = self.past.dent else {
+        let Some((port, cell, kind)) = self.past.dent else {
             return;
         };
-        if land != world.land.biome {
+        if port != world.harbour() {
             return;
         }
         let ruin = world.building_at(cell).map(|i| &world.buildings[i]);

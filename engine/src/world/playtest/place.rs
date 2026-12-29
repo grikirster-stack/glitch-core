@@ -1,7 +1,7 @@
 //! Где котик: улица, двор у дерева, дом, пещера, небо.
 
 use super::{
-    super::{voyage::words::land, GameWorld},
+    super::{GameWorld, Port},
     Record,
 };
 use crate::{
@@ -23,6 +23,15 @@ const CAVE: i32 = 6;
 const SKY: i32 = -14;
 
 impl GameWorld {
+    /// Как зовётся этот край или звезда: «Снег», «звезда «Мур-ви-лу»».
+    pub(super) fn harbour_words(&self) -> String {
+        let port = self.harbour();
+        match port.land() {
+            Some(_) => port.name(),
+            None => format!("звезда «{}»", port.name()),
+        }
+    }
+
     /// Где сейчас котик и на сколько клеток он под травой. Глубину знает только пещера.
     pub(super) fn whereabouts(&self) -> (String, Option<i32>) {
         if self.is_story() {
@@ -31,7 +40,8 @@ impl GameWorld {
         if self.hero.indoors {
             return ("в доме".into(), None);
         }
-        let is_home = self.land.biome == Biome::Meadow;
+        // Звезда берёт землю у одного из краёв, но это не он.
+        let is_home = self.harbour() == Port::Land(Biome::Meadow);
         let (x, y) = cell_of(self.hero.position);
         let column = x.clamp(0, WIDTH as i32 - 1) as usize;
         let depth = y - i32::from(self.land.surface[column]);
@@ -53,7 +63,7 @@ impl GameWorld {
         if is_home {
             (place.into(), depth)
         } else {
-            (format!("{} · {place}", land(self.land.biome)[0]), depth)
+            (format!("{} · {place}", self.harbour_words()), depth)
         }
     }
 }

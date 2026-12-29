@@ -22,6 +22,8 @@ impl Scene {
             () if self.is_chatting() => Some("чат"),
             () if self.sample.is_some() => Some("образец"),
             () if self.board.is_some() => Some("склад"),
+            // Круг голосов: у телескопа имя придумывают, а котёнку-певуну его поют.
+            () if self.chant.is_some() => Some("имя звезды"),
             () if self.lookout.is_some() => Some("телескоп"),
             () if self.station.is_some() => Some("станция главы"),
             () if self.logbook.is_some() => Some("бортовой журнал"),
@@ -41,7 +43,7 @@ impl Scene {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::terrace;
+    use super::super::{tests::terrace, Whom};
     use mur_glitch_core::{catalog::Machine, worldgen::Cell};
 
     /// Под этими именами окна попадают в запись: «окно «рюкзак» — 0:04».
@@ -61,8 +63,11 @@ mod tests {
         scene.close_window();
         scene.open_schemes();
         assert_eq!(scene.window_name(), Some("схемы"));
+        scene.open_chant(Whom::Star);
+        assert_eq!(scene.window_name(), Some("имя звезды"));
         scene.open_pause();
         assert_eq!(scene.window_name(), Some("пауза"));
+        scene.chant = None;
         scene.resume();
         assert_eq!(scene.window_name(), None);
     }

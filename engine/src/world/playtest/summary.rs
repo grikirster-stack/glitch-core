@@ -2,14 +2,14 @@
 //! файла, сколько бы прогон ни длился.
 
 use super::{
-    super::{voyage::words::land, GameWorld, KnockStage as Stage},
+    super::{Afar, GameWorld, KnockStage as Stage, StarPhase},
     clock,
     goals::Goal,
     many,
     words::{CELLS, TIMES},
     Busy, Chore, Day, Record, Run, Sum, SECOND, WALKED,
 };
-use crate::{echo::song::EXTRA, lore::LETTER_COUNT};
+use crate::{afar::Name, echo::song::EXTRA, lore::LETTER_COUNT};
 use alloc::{format, string::String, vec::Vec};
 use core::cmp::Reverse;
 
@@ -32,6 +32,19 @@ fn table(head: &str, rows: Vec<String>) -> Vec<String> {
     [head.into(), rule].into_iter().chain(rows).collect()
 }
 
+/// На чём остановилось знакомство со звездой, которая стучит сейчас. `is_there` — котик уже прилетел к ней.
+fn star_words(afar: &Afar, is_there: bool) -> Option<String> {
+    let name = afar.name().map(Name::title).unwrap_or_default();
+    Some(match afar.phase {
+        StarPhase::Quiet => return None,
+        StarPhase::Calls => "звезда стучит и ждёт ответа".into(),
+        StarPhase::Hears => "звезда ждёт имени".into(),
+        StarPhase::Named if is_there => format!("с котёнком звезды «{name}» ещё не подружился"),
+        StarPhase::Named => format!("звезда «{name}» ждёт в гости"),
+        StarPhase::Found => format!("колокольчик «{name}» ещё не на дереве"),
+    })
+}
+
 /// Сколько это процентов.
 fn share(part: i64, all: i64) -> i64 {
     (100 * part + all / 2) / all.max(1)
@@ -40,20 +53,22 @@ fn share(part: i64, all: i64) -> i64 {
 impl Record {
     /// Что за мир и как в нём играют: две строки шапки файла.
     pub fn head(world: &GameWorld) -> [String; 2] {
-        let (name, day) = (land(world.land.biome)[0], world.clock.day);
+        let (name, day) = (world.harbour_words(), world.clock.day);
         let mode = match &world.mission {
             Some(mission) => format!("глава «{}»", mission.chapter.book().title),
             None if world.is_workshop() => "мастерская (всё есть, целей и налётов нет)".into(),
             None => "свободная игра".into(),
         };
-        let number = world.land.seed;
+        // Номер — тот же, что в карточке мира: у дальнего края и у звезды он от дома.
+        let number = world.home;
         [format!("мир: {name}, день {day}, номер {number}"), mode]
     }
 
     /// Докуда он дошёл в истории «Отзовись!»: «росток взят, цветок раскрылся, имён за озером 2 из 7».
-    /// `None` — здесь никто не стучит: это мастерская, глава или «Мир дня».
+    /// `None` — здесь никто не стучит: это мастерская, глава или «Мир дня». Так же и в дальнем краю, если
+    /// котик ничего с собой не принёс.
     pub fn tale(world: &GameWorld) -> Option<String> {
-        if !world.has_saga() {
+        if !world.has_saga() && !world.is_star() {
             return None;
         }
         let knock = match world.knock.stage {
@@ -67,16 +82,24 @@ impl Record {
         let names = (song.color != 0).then(|| song.words.len() + 1);
         let whole = |&land: &u8| world.diary.is_whole(land);
         let letters = Some((0..LETTER_COUNT).filter(whole).count()).filter(|&count| count > 0);
+        let (friends, name) = (world.afar.count(), world.afar.name());
+        let is_there = name.is_some() && world.star_name() == name;
         let parts = [
-            Some(knock.into()),
+            // Стучат снизу только дома, и помнят об этом там же.
+            world.has_prologue().then(|| knock.into()),
             world.has_bloomed().then(|| "цветок раскрылся".into()),
             names.map(|count| format!("имён за озером {count} из {}", EXTRA + 1)),
             letters.map(|count| format!("писем семёрки {count} из {LETTER_COUNT}")),
             world.heard_eighth().then(|| "восьмой на перекличке".into()),
             (song.gift != 0).then(|| "семечко у рощи посажено".into()),
+            (friends > 0).then(|| format!("друзей среди звёзд {friends}")),
+            world
+                .has_premiere()
+                .then(|| "сказка ждёт в кукольном театре".into()),
+            star_words(&world.afar, is_there),
         ];
         let parts: Vec<String> = parts.into_iter().flatten().collect();
-        Some(parts.join(", "))
+        (!parts.is_empty()).then(|| parts.join(", "))
     }
 
     /// Всё, что было до сих пор.
