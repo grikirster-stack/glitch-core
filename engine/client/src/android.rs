@@ -327,6 +327,22 @@ extern "system" fn Java_com_glitchcore_episode_Episode_asksShare(env: Java, _: J
     letter.map_or(null_mut(), |letter| text(env, &letter))
 }
 
+/// Отчёт для вставки в форму, а не для системного окна «Поделиться».
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksReport(env: Java, _: Java) -> Java {
+    let report = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_report());
+    report.map_or(null_mut(), |report| text(env, &report))
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_reported(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.reported(done != 0);
+        }
+    });
+}
+
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_pause(env: Java, _: Java) -> Java {
     SESSION.with_borrow_mut(|current| match current {

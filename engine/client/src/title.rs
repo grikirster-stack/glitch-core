@@ -435,13 +435,28 @@ fn a_crash_is_offered_to_report_once() {
     let mut app = App::game(&dir).unwrap().at_menu();
     assert_eq!(app.menu.as_ref().unwrap().warning, Some(CRASHED));
     app.menu_pick(Report, 1);
-    let report = app.asks_share().expect("отчёт ждёт буфера обмена");
+    assert!(app.asks_share().is_none());
+    let report = app.asks_report().expect("отчёт ждёт буфера обмена");
+    assert!(app.asks_report().is_none());
     assert!(report.starts_with("Мур-Глитч на Rust · "), "{report}");
     assert!(
         report.contains(crash) && report.contains("кадр 640×360"),
         "{report}"
     );
+    // Обычное письмо и неудача буфера не снимают напоминание о сбое.
     app.shared(true);
+    assert!(app.has_crash());
+    app.reported(false);
+    assert_eq!(
+        app.menu.as_ref().unwrap().warning,
+        Some("Не скопировалось. Нажми ещё раз")
+    );
+    assert!(app.has_crash());
+    let mut app = App::game(&dir).unwrap().at_menu();
+    assert_eq!(app.menu.as_ref().unwrap().warning, Some(CRASHED));
+    app.menu_pick(Report, 1);
+    assert_eq!(app.asks_report().as_deref(), Some(report.as_str()));
+    app.reported(true);
     let copied = Some("Скопировано — вставьте в письмо или чат");
     assert_eq!(app.menu.as_ref().unwrap().warning, copied);
     let again = App::game(&dir).unwrap().at_menu();

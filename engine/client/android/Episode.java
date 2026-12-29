@@ -3,6 +3,7 @@ package com.glitchcore.episode;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -19,6 +20,7 @@ import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.Log;
@@ -71,6 +73,8 @@ public final class Episode extends Activity {
     private static native boolean asksPaste();
     private static native void paste(byte[] copied);
     private static native String asksShare();
+    private static native String asksReport();
+    private static native void reported(boolean done);
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -244,6 +248,23 @@ public final class Episode extends Activity {
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_TEXT, letter);
         startActivity(Intent.createChooser(send, null));
+    }
+
+    // Отчёт остаётся у игрока: он сам решит, вставлять ли его в форму.
+    private boolean copyReport(String report) {
+        ClipboardManager board = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (board == null) return false;
+        ClipData clip = ClipData.newPlainText("Мур-Глитч", report);
+        // Не показывать текст отчёта в системной подсказке о копировании.
+        PersistableBundle extras = new PersistableBundle();
+        extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+        clip.getDescription().setExtras(extras);
+        try {
+            board.setPrimaryClip(clip);
+            return true;
+        } catch (SecurityException e) {
+            return false;
+        }
     }
 
     // Письмо с кодом, которое игрок скопировал.
@@ -472,6 +493,8 @@ public final class Episode extends Activity {
             if (asksPaste()) paste(copied().getBytes(StandardCharsets.UTF_8));
             String letter = asksShare();
             if (letter != null) share(letter);
+            String report = asksReport();
+            if (report != null) reported(copyReport(report));
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);

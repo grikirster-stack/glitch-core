@@ -47,6 +47,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: report
+    attributes:
+      label: Отчёт из игры
+      description: Если нажимали «Нашёл ошибку?», вставьте скопированный отчёт. Перед отправкой проверьте, что в нём нет личных данных.
+  - type: textarea
     id: steps
     attributes:
       label: Как повторить
