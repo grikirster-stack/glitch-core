@@ -15,6 +15,7 @@
     python3 -B tools/server/diary_report.py sessions.jsonl [ещё.jsonl …] [--out report.md]
 
 На сервере файл лежит в папке данных игры: ~/.local/share/godot/app_userdata/Мур-Глитч/diary/.
+У сервера на Rust — в его папке миров (--folder), тоже в diary/. Поля и метки те же, файлы читаются вместе.
 """
 import argparse
 import json

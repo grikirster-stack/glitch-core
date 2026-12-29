@@ -147,7 +147,7 @@ const CAUSES: [(&str, &[&str]); 8] = [
 ];
 
 /// Как в записи могилки называется то, что добило котика.
-fn cause(hurt: Option<Hurt>) -> &'static str {
+pub(super) fn cause(hurt: Option<Hurt>) -> &'static str {
     match hurt {
         Some(Hurt::Fall) => "fall",
         Some(Hurt::Lava) => "lava",

@@ -157,5 +157,5 @@ page has the same table, and the test compares them.
 | A retelling has only the line's own words | `tools/server/moderator.py` (`retell`), `scripts/core/cat_retell.gd` (`fix`) |
 | Moderator records and reports — 30 days | `tools/server/moderator.py` (`prune_journal`); the world also erases reports and its own decision log — `scripts/net/chat_watch.gd` (`prune_old`) |
 | Playtest recording — a file on the device | `scripts/core/playtest_log.gd`, diary — `scripts/core/play_diary.gd`; in the Rust game — `engine/client/src/record.rs` (`keep_diary`, `show_records`), the words — `engine/src/world/playtest.rs` |
-| Session diary — a file on the server, no chat and no uid, `--diary=off` turns it off | `scripts/net/server_diary.gd` |
+| Session diary — a file on the server, no chat and no uid, `--diary=off` turns it off | `scripts/net/server_diary.gd`; on the Rust server — `engine/server/src/diary.rs`, the fields — `engine/src/world/playtest/session.rs` |
 | The game schedules notifications itself on the device, and only when calls are on | `scripts/core/phone_calls.gd` (`leaving`), `scripts/core/phone_switch.gd` (`set_on`); in the Rust game — `engine/client/src/calls.rs` (`plan_call`, `switch_calls`) |
