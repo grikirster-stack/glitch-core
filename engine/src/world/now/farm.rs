@@ -38,6 +38,8 @@ const KEEP: f64 = 300.0;
 const WAITS: f64 = 60.0;
 const CALLS: f64 = 60.0;
 const DEEP: i32 = 6;
+/// Подошёл к месту зова ещё на столько точек — он туда идёт, и минута пошла заново.
+const STRIDE: f64 = 16.0 * TILE;
 /// Сколько раз с загрузки мира можно звать к памятнику вне очереди.
 const STATUE_TIMES: u8 = 3;
 /// И сколько — чинить помятое. Починил всё — счёт заново.
@@ -125,6 +127,8 @@ pub(super) struct Memory {
     call: Option<Call>,
     since: Option<f64>,
     done: i32,
+    /// Куда по нему идти и сколько оставалось, когда минута в последний раз пошла заново.
+    trail: Option<(Vec2, f64)>,
     /// В какой день звали в прошлый раз. Зовы к письму — по числу найденных кусочков.
     signal: Option<i64>,
     /// Сколько раз звали к каждому составу. Одно новое письмо — новый состав, даже сегодня.
@@ -313,8 +317,8 @@ impl Memory {
 
     /// Позвать к письму, к шагу истории, чинить помятое, на учёбу или к прилавку, который не видит урожая, не
     /// дожидаясь, пока дело встанет: у занятого котика оно не стоит. Раз в день каждое и на минуту, но не ночью и
-    /// не под землёй. `bound` — котолёт готов и ждёт: дома дел больше нет. Но зовём и тогда, пока снизу стучат или
-    /// письмо не сложено: вернуться за ним — целый рейс.
+    /// не под землёй. Дело сдвинулось или котик идёт, куда позвали, — минута заново. `bound` — котолёт готов и ждёт:
+    /// дома дел больше нет. Но зовём и тогда, пока снизу стучат или письмо не сложено: вернуться за ним — целый рейс.
     fn early(&mut self, world: &GameWorld, bound: bool) -> Option<Card> {
         let knock = world.knock_card();
         if knock.is_some() {
@@ -331,14 +335,14 @@ impl Memory {
                 return None;
             }
             let step = is_shown.then(|| self.call_step(world, call)).flatten();
-            match &step {
-                None => (self.call, self.since) = (None, None),
-                Some(Step { done, .. }) if *done > self.done => {
-                    (self.done, self.since) = (*done, Some(now));
-                }
-                Some(_) => {}
+            let Some(Step { card, done }) = step else {
+                (self.call, self.since) = (None, None);
+                return None;
+            };
+            if self.is_coming(card.at, world.hero.position) || done > self.done {
+                (self.done, self.since) = (done.max(self.done), Some(now));
             }
-            return step.map(|step| step.card);
+            return Some(card);
         }
         let Some(call) = self.pick_call(world, bound) else {
             self.since = None;
@@ -391,8 +395,24 @@ impl Memory {
             }
         }
         let step = self.call_step(world, call)?;
-        self.done = step.done;
+        (self.done, self.trail) = (step.done, None);
+        self.is_coming(step.card.at, world.hero.position); // Отсюда он и пойдёт.
         Some(step.card)
+    }
+
+    /// Идёт ли котик туда, куда позвали: стал ближе ещё на [`STRIDE`]. Дорога бывает длиннее минуты, а карточка
+    /// погаснет на полпути — забудет, куда шёл.
+    fn is_coming(&mut self, at: Option<Vec2>, hero: Vec2) -> bool {
+        let Some(at) = at else {
+            return false;
+        };
+        let left = at.distance_to(hero);
+        let is_same = self.trail.filter(|(known, _)| *known == at);
+        let is_closer = is_same.is_some_and(|(_, last)| left <= last - STRIDE);
+        if is_same.is_none() || is_closer {
+            self.trail = Some((at, left));
+        }
+        is_closer
     }
 
     fn pick_call(&mut self, world: &GameWorld, bound: bool) -> Option<Call> {

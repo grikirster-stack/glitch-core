@@ -6,7 +6,8 @@ extends "res://tools/load_reference.gd"
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
 ## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Перекличка тоже зовёт к ядру. Карточек схем и ярмарки в этой сверке
-## пока нет. А зовы к истории инструмент считает как новый движок (STORY_CALLS).
+## пока нет. А зовы к истории, минуту в дороге и ближний росток инструмент считает как новый движок (STORY_CALLS,
+## LONG_WAY, NEAR_BUD).
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -66,6 +67,53 @@ static func _story_done(step: Dictionary) -> int:
 
 static func _part_called(step: Dictionary) -> void:""",
 }
+## В игре карточка гаснет через минуту и тогда, когда котик ещё идёт, куда позвали. В новом движке подошёл на
+## шестнадцать клеток ближе — минута заново (ADR-039, проход 20).
+const LONG_WAY := {
+	"static var _early_done: int = 0": "static var _early_done: int = 0\nstatic var _trail: Array = []",
+	"if int(step.get(\"done\", 0)) > _early_done:":
+			"if _is_coming(p, step):\n\t\t\t\t\t_early_from = now\n\t\t\t\tif int(step.get(\"done\", 0)) > _early_done:",
+	"_early_done = int(called.get(\"done\", 0))":
+			"_early_done = int(called.get(\"done\", 0))\n\t_trail = []\n\t_is_coming(p, called)",
+	"static func _early_pick(p, bound: bool) -> int:": """## _trail — куда идти и сколько оставалось, когда минута в последний раз пошла заново.
+static func _is_coming(p, step: Dictionary) -> bool:
+	var at: Vector2 = step.get("at", Vector2.INF)
+	if not at.is_finite():
+		return false
+	var left: float = at.distance_to(p.global_position)
+	var same: bool = not _trail.is_empty() and _trail[0] == at
+	var closer: bool = same and left <= float(_trail[1]) - 256.0
+	if not same or closer:
+		_trail = [at, left]
+	return closer
+
+
+static func _early_pick(p, bound: bool) -> int:""",
+}
+## Из ростков, которым нужно одно и то же, игра ведёт к посаженному раньше, а новый движок — к ближнему. С цветами
+## так же.
+const NEAR_BUD := {
+	"var top: float = -1.0": "var top: float = -1.0\n\tvar near: float = 0.0",
+	"if rank > top:": "if rank > top or (rank == top and _away(p, bud) < near):\n\t\t\tnear = _away(p, bud)",
+	"masks.has(bud.bloom) and bud.mine(p):": "bud == _ripe(p, masks):",
+	"static func _bell() -> YardBell:": """static func _away(p, bud: LightBud) -> float:
+	return bud.global_position.distance_to(p.global_position)
+
+
+## Ближний раскрывшийся цветок одного из цветов masks.
+static func _ripe(p, masks: Array) -> LightBud:
+	var best: LightBud = null
+	for m in World.machines.values():
+		var bud: LightBud = m as LightBud
+		if bud == null or not is_instance_valid(bud) or not masks.has(bud.bloom) or not bud.mine(p):
+			continue
+		if best == null or _away(p, bud) < _away(p, best):
+			best = bud
+	return best
+
+
+static func _bell() -> YardBell:""",
+}
 
 var _voyage: Node
 var _hud: Control
@@ -87,6 +135,7 @@ func _run() -> void:
 
 ## Настоящие HUD и котолёт, а карточка — без того, чего в ядре ещё нет.
 func _prepare_card() -> void:
+	_reword("res://scripts/world/knock.gd", NEAR_BUD)
 	_prepare()
 	_voyage = _game.voyage
 	_game.add_child(_voyage)   # сама игра повесит его на себя только в конце кадра
@@ -100,7 +149,8 @@ func _prepare_card() -> void:
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
 			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]",
-			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"}.merged(STORY_CALLS))
+			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"}
+			.merged(STORY_CALLS).merged(LONG_WAY))
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})
 	# Кошелёк — свой, а не того, кто снимает эталон.
