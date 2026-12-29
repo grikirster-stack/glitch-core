@@ -86,8 +86,9 @@ fn gamepad_keeps_the_fog_route_and_never_toggles_twice_on_hold() {
     assert_eq!(app.summary(), page);
     let mut after = vec![0; WIDTH * HEIGHT];
     app.render(&mut after);
-    // Проверяем саму карту между заголовком и легендой. Без тумана сид был бы тем же.
-    let map = 90 * WIDTH..270 * WIDTH;
+    // Проверяем саму карту между заголовком и подписью «Принять файл»: у клавиш в подписи есть
+    // буква, у геймпада нет. Без тумана сид был бы тем же.
+    let map = 90 * WIDTH..200 * WIDTH;
     assert!(before[map.clone()] == after[map]);
     press(&mut app, Action::Bag);
     assert!(app.back());
