@@ -61,7 +61,8 @@ impl Search {
         if self.tick.is_multiple_of(AGAIN) || self.tick == SECOND / 2 {
             for &target in &self.targets {
                 for port in (PORT..PORT + PORTS).chain([SERVER]) {
-                    self.post.send((target, port).into(), &Packet::Ask);
+                    self.post
+                        .send((target, port).into(), &Packet::Ask { spare: 0 });
                 }
             }
         }

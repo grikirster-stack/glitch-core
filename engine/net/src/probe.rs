@@ -3,6 +3,9 @@
 use crate::{is_home, packet::Packet, wire::Post, Found, Lookup, Place, Wire, BUILD, SECOND};
 use std::net::SocketAddr;
 
+/// Дома хозяин ответит на любой вопрос. Чужому вопрос пришлось бы дополнить.
+const ASK: Packet = Packet::Ask { spare: 0 };
+
 /// Что написано на карточке. Ошибка поиска имени — не признак того, что выключен сервер.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Answer {
@@ -85,8 +88,8 @@ impl Probe {
             }
         }
         match self.age {
-            0 | SECOND => self.post.send(at, &Packet::Ask),
-            n if n == 3 * SECOND => self.post.send(at, &Packet::Ask),
+            0 | SECOND => self.post.send(at, &ASK),
+            n if n == 3 * SECOND => self.post.send(at, &ASK),
             n if n >= 5 * SECOND => self.answer = Answer::Silent,
             _ => {}
         }
@@ -125,19 +128,13 @@ mod tests {
         }
         .pack();
         card.step();
-        assert_eq!(
-            server.receive(),
-            Some((Ether::address(2), Packet::Ask.pack()))
-        );
+        assert_eq!(server.receive(), Some((Ether::address(2), ASK.pack())));
         neighbour.send(Ether::address(2), &reply);
         for _ in 0..SECOND {
             card.step();
         }
         assert_eq!(card.answer(), &Answer::Waiting);
-        assert_eq!(
-            server.receive(),
-            Some((Ether::address(2), Packet::Ask.pack()))
-        );
+        assert_eq!(server.receive(), Some((Ether::address(2), ASK.pack())));
         server.send(Ether::address(2), &reply);
         card.step();
         assert_eq!(
