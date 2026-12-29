@@ -252,7 +252,7 @@ fn commands_travel_as_bytes() {
             row: 2,
             more: false,
         },
-        Command::SetCourse(Biome::Snow),
+        Command::SetCourse(Biome::Snow.into()),
     ];
     let mut bytes = Vec::new();
     sent.iter().for_each(|command| command.write(&mut bytes));

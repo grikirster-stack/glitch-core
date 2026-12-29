@@ -16,6 +16,7 @@ mod light;
 mod make;
 mod ore;
 mod signal;
+mod star;
 mod store;
 
 pub use calls::Calls;
@@ -157,6 +158,7 @@ pub(super) struct Focus {
     farm: farm::Memory,
     guide: guide::Memory,
     signal: signal::Memory,
+    star: star::Memory,
     /// За каким врагом у котолёта котика послали в прошлый раз.
     pub(super) chased: Option<Foe>,
 }
@@ -172,6 +174,10 @@ impl GameWorld {
             return self.story_card().map(|card| self.short(card));
         }
         self.focus.touch = touch;
+        if self.is_star() {
+            let card = self.sack_card().or_else(|| self.star_card());
+            return card.map(|card| self.short(card));
+        }
         // Шаг помощи световой мастерской готовит экран заранее (`note_guide`).
         if let Some(card) = self.guide_card() {
             return Some(self.short(card));

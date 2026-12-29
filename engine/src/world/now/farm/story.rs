@@ -1,6 +1,8 @@
 //! История «Кто стучит?» (scripts/world/knock.gd): ответить на стук, прочитать дневник, взять подарок, посадить
 //! росток света и довести его до цветка, а пока он растёт — спросить, кто стучит, в Мурграде. Раскрылся —
-//! отнести лепесток к лапе в озере, а потом дать имена остальным местам за ним.
+//! отнести лепесток к лапе в озере, а потом дать имена остальным местам за ним. Дальше стучат [звёзды](star).
+
+mod star;
 
 use super::{
     super::{
@@ -58,10 +60,15 @@ pub(super) enum Part {
     /// Дать имена остальным местам за озером.
     Names,
     Meeting,
+    /// Ответить звезде, дать ей имя, выбрать к ней курс и повесить её колокольчик.
+    StarCall,
+    StarName,
+    StarWay,
+    StarBell,
 }
 
 impl Part {
-    const COUNT: usize = 8;
+    const COUNT: usize = 12;
 }
 
 /// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
@@ -112,7 +119,7 @@ fn step(text: &str, icon: Item, at: Option<Vec2>, done: i32, detail: impl Into<S
 
 impl GameWorld {
     /// Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику, а котика вдали от двора — туда, где
-    /// светится земля. Ответил — к терминалу, где про этот стук написано.
+    /// светится земля. Ответил — к терминалу, где про этот стук написано. Так же зовёт и звезда.
     pub(super) fn knock_card(&self) -> Option<Card> {
         let (knock, day) = (&self.knock, self.clock.day);
         if !self.has_prologue() || self.is_far_below(&self.hero) || !self.yard_stands() {
@@ -125,14 +132,14 @@ impl GameWorld {
         } else if is_answered && self.is_awake_below() {
             self.diary_step()
         } else {
-            None
+            self.star_evening_step()
         };
         step.map(|step| step.card)
     }
 
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
-        use Part::{Ask, Call, Diary, Gift, Names, Paw};
+        use Part::{Ask, Call, Diary, Gift, Names, Paw, StarCall};
         let day = self.clock.day;
         let meeting = self.meeting_step();
         if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
@@ -146,7 +153,7 @@ impl GameWorld {
             Stage::Quiet => &[Paw, Names],
             Stage::Called => &[Gift, Paw, Call, Names],
             Stage::Answered => &[Gift, Paw, Diary, Ask, Names],
-            _ => &[Gift, Paw, Ask, Diary, Names],
+            _ => &[StarCall, Gift, Paw, Ask, Diary, Names],
         };
         parts.iter().find_map(|part| {
             let (part, step) = match part {
@@ -158,6 +165,8 @@ impl GameWorld {
                 Names => (Names, self.names_step(&mut tale.names)?),
                 // Вместо подарка бывает и помятый росток.
                 Gift | Part::Mend => self.gift_step()?,
+                // Что нужно звезде сейчас, знает она сама.
+                StarCall | Part::StarName | Part::StarWay | Part::StarBell => self.star_step()?,
             };
             (!tale.is_tired(part, step.done, day)).then_some((part, step))
         })
@@ -168,23 +177,7 @@ impl GameWorld {
         if self.clock.until_night() > 80. || self.echo.song.gift != 0 || !self.can_visit_meeting() {
             return None;
         }
-        let observatory = self
-            .land
-            .houses
-            .iter()
-            .find(|lot| lot.house.kind == crate::worldgen::house::Kind::Stars);
-        let house = observatory.map(|lot| (lot.door(), "Загляни в телескоп Звёздочки"));
-        let cabin = self
-            .voyage
-            .rocket
-            .as_ref()
-            .filter(|r| r.build >= 1.)
-            .map(|r| (r.hatch(), "Открой карту в котолёте"));
-        let distance = |p: Vec2| self.hero.position.distance_squared_to(p);
-        let (at, text) = house
-            .into_iter()
-            .chain(cabin)
-            .min_by(|a, b| distance(a.0).total_cmp(&distance(b.0)))?;
+        let (at, text) = self.lens_at_hand()?;
         let song = &self.echo.song;
         let name = crate::echo::song::title(&song.tune(song.color));
         Some(
@@ -266,12 +259,17 @@ impl GameWorld {
     // ------------------------------------------------------------------ ПРОЛОГ
 
     fn answer_step(&self) -> Step {
+        let (at, detail) = self.answer_place();
+        step("Ответь на стук", Item::GARLAND, Some(at), 0, detail)
+    }
+
+    /// Где отвечают на стук и как: у колокольчика, а вдали от двора — лапой.
+    fn answer_place(&self) -> (Vec2, &'static str) {
         let bell = yard::bell_center(self.land.camp);
-        let (at, detail) = match self.knock_spot() {
+        match self.knock_spot() {
             Some(spot) => (middle(spot), "Постучи лапой там, где светится земля"),
             None => (bell, "Позвони в колокольчик под Большим деревом"),
-        };
-        step("Ответь на стук", Item::GARLAND, Some(at), 0, detail)
+        }
     }
 
     fn diary_step(&self) -> Option<Step> {

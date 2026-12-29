@@ -4,17 +4,17 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Signs, Slot, Stop,
-    Unready,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, Port, RequestOp, ScreenOp, Signs, Slot,
+    Stop, Unready,
 };
 use crate::{
+    afar::Name,
     catalog::Item,
     chat::Words,
     craft::Line,
     scheme::{Draft, Page, Scheme, PAGES},
     skills::{Perk, Skill},
     state::State,
-    terrain::Biome,
     world::work::Deal,
     worldgen::Cell,
 };
@@ -56,7 +56,7 @@ pub enum Command {
     Craft(Line),
     /// Склад и котолёт: куда летим, сложить груз (`sent` — отправить из своего сундука), докупить,
     /// построить.
-    SetCourse(Biome),
+    SetCourse(Port),
     StoreCargo {
         sent: bool,
     },
@@ -133,6 +133,10 @@ pub enum Command {
     ShareScheme(Scheme),
     /// Первое подтверждённое семечко на поляне у телескопа; цвет — голос выбранного автора.
     PlantMeetingSeed(u8),
+    /// Дать имя звезде, которая стучит.
+    NameStar(Name),
+    /// Спеть котёнку звезды имя: своё он узнает.
+    SingToPal(Name),
 }
 
 impl Command {
@@ -253,6 +257,8 @@ impl GameWorld {
             }
             Command::Wish => Outcome::Is(self.wish()),
             Command::PlantMeetingSeed(mask) => Outcome::Is(self.plant_meeting_seed(mask)),
+            Command::NameStar(name) => Outcome::Is(self.name_star(name)),
+            Command::SingToPal(name) => Outcome::Is(self.sing_to_pal(name)),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

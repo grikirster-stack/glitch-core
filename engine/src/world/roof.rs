@@ -60,7 +60,10 @@ impl GameWorld {
 
     /// Ход сделан. `was_up` — котик и до него стоял на уступе.
     pub(super) fn watch_roofs(&mut self, was_up: bool) {
-        if let (false, Some(ledge)) = (was_up, self.hero.ledge) {
+        // Уступы когтеточки на звезде идут за домами, и хозяев у них нет.
+        let houses = self.land.houses.len();
+        let ledge = self.hero.ledge.filter(|ledge| ledge.house < houses);
+        if let (false, Some(ledge)) = (was_up, ledge) {
             self.search_spire();
             self.greet_on_roof(ledge.house);
             if ledge.slope.is_none() && self.is_on_own_chimney(ledge.house) {

@@ -7,19 +7,27 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
+    echo::song::pitch,
     math::{ease_out, floor, Vec2},
+    seven::BELL_DO,
     state::State,
 };
 use alloc::vec::Vec;
 
 /// Удар партитуры.
-#[derive(Clone, Copy, Debug, PartialEq, State)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub struct Hit {
     pub at: f64,
-    /// Звенит ли колокольчик (или бьёт по земле лапа) и стучат ли снизу. Бывает и то и другое разом.
+    /// Звенит ли колокольчик (или бьёт по земле лапа), стучат ли снизу и мигает ли в небе звезда. Бывает и всё
+    /// разом.
     pub rings: bool,
     pub knocks: bool,
+    pub shines: bool,
     pub is_long: bool,
+    /// Каким голосом: цвет лепестка. Ноль — обычным голосом колокольчика.
+    pub note: u8,
+    /// Какой колокольчик: ноль — колокольчик двора, а дальше те, что висят на Большом дереве.
+    pub bell: u8,
 }
 
 const fn hit(at: f64, is_long: bool) -> Hit {
@@ -27,7 +35,21 @@ const fn hit(at: f64, is_long: bool) -> Hit {
         at,
         rings: true,
         knocks: true,
+        shines: false,
         is_long,
+        note: 0,
+        bell: 0,
+    }
+}
+
+impl Hit {
+    /// Во сколько раз выше обычного звенит колокольчик: у ноты свой голос.
+    pub fn voice(&self) -> f64 {
+        if self.note == 0 {
+            1.0
+        } else {
+            BELL_DO * pitch(self.note)
+        }
     }
 }
 
@@ -97,6 +119,17 @@ const fn fade(is_long: bool) -> f64 {
     }
 }
 
+/// Кто слушает котика, а потом повторяет его удары.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, State)]
+pub enum Listener {
+    /// Котёнок Мурры: стучит снизу.
+    #[default]
+    Below,
+    /// Звезда: мигает.
+    Star,
+    Both,
+}
+
 /// Кому отвечают снизу.
 #[derive(Clone, Copy, Debug, Default, PartialEq, State)]
 pub enum Caller {
@@ -120,13 +153,15 @@ pub struct Chime {
     struck: usize,
     /// Когда ударил котик, от начала партитуры.
     taps: Vec<f64>,
-    /// Повторив, снизу стучат ещё и по-своему.
-    signs: bool,
+    /// Кто его слушает и чем, повторив, подпишется. Пусто — только повторит.
+    listener: Listener,
+    sign: Vec<Hit>,
     /// Сколько ещё ждать следующего удара котика. Ноль — не ждём.
     listen: f64,
     time: f64,
     garland: Flash,
     pool: Flash,
+    star: Flash,
     rings: Vec<f64>,
 }
 
@@ -140,10 +175,26 @@ impl Chime {
         }
     }
 
+    /// Звон по этой партитуре.
+    pub fn of(score: Vec<Hit>, is_soft: bool) -> Self {
+        Self {
+            score,
+            is_soft,
+            ..Self::default()
+        }
+    }
+
     /// Котик ударил и начал фразу. `signs` — снизу ответят ещё и по-своему.
     pub fn phrase(signs: bool) -> Self {
+        let sign = if signs { CALL.to_vec() } else { Vec::new() };
+        Self::phrase_for(Listener::Below, sign)
+    }
+
+    /// Котик ударил, а этот слушатель повторит и подпишется стуком `sign`.
+    pub fn phrase_for(listener: Listener, sign: Vec<Hit>) -> Self {
         let mut chime = Self {
-            signs,
+            listener,
+            sign,
             ..Self::default()
         };
         chime.tap();
@@ -187,26 +238,30 @@ impl Chime {
         self.listen = LISTEN;
     }
 
-    /// Котик замолчал: снизу повторяют его удары.
+    /// Котик замолчал: его удары повторяют.
     fn answer(&mut self) {
         self.listen = 0.0;
+        let voice = Hit {
+            knocks: self.listener != Listener::Star,
+            shines: self.listener != Listener::Below,
+            ..Hit::default()
+        };
         let from = self.time + ECHO - self.taps[0];
         let last = self.taps.len() - 1;
         let echo = |(i, tap): (usize, &f64)| Hit {
             at: from + tap,
-            rings: false,
-            knocks: true,
             is_long: i == last,
+            ..voice
         };
         self.score.extend(self.taps.iter().enumerate().map(echo));
-        if self.signs {
-            let from = self.score.last().map_or(0.0, |hit| hit.at) + SIGN;
-            self.score.extend(CALL.map(|hit| Hit {
-                at: from + hit.at,
-                rings: false,
-                ..hit
-            }));
-        }
+        let from = self.score.last().map_or(0.0, |hit| hit.at) + SIGN;
+        let sign = self.sign.iter().map(|hit| Hit {
+            at: from + hit.at,
+            is_long: hit.is_long,
+            note: hit.note,
+            ..voice
+        });
+        self.score.extend(sign);
     }
 
     fn length(&self) -> f64 {
@@ -228,6 +283,9 @@ impl Chime {
                 self.pool.light(self.time, hit.is_long);
                 self.rings.push(0.0);
             }
+            if hit.shines {
+                self.star.light(self.time, hit.is_long);
+            }
             self.struck += 1;
             strikes.push(hit);
         }
@@ -238,13 +296,18 @@ impl Chime {
                 self.answer();
             }
         }
-        for flash in [&mut self.garland, &mut self.pool] {
+        for flash in [&mut self.garland, &mut self.pool, &mut self.star] {
             flash.left = (flash.left - dt).max(0.0);
         }
         self.rings.iter_mut().for_each(|age| *age += dt);
         self.rings.retain(|&age| age < RING_TIME);
         let is_over = !self.listens() && self.time >= self.length();
         (strikes, is_over)
+    }
+
+    /// Как ярко сейчас мигает звезда: от нуля до единицы.
+    pub fn star(&self) -> f64 {
+        self.star.level()
     }
 
     /// Свет поверх мира: `lamps` мигают в такт колокольчику, а под землёй в точке `pool` толкается тёплый

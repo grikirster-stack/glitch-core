@@ -6,6 +6,7 @@
 
 mod bones;
 mod cableway;
+pub mod chimes;
 mod fountain;
 mod things;
 mod wreck;

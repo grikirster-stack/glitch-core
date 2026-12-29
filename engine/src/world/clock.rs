@@ -69,6 +69,9 @@ pub struct Clock {
     /// Секунды с начала игры. По ним растут деревья и тикает логика на лучах.
     pub seconds: f64,
     pub pace: Pace,
+    /// Солнце здесь стоит на этом месте: у звезды бывает и вечный день, и вечная ночь. Сами часы идут — дома
+    /// время не ждёт.
+    pub held: Option<f64>,
 }
 
 fn lerp(from: f64, to: f64, k: f64) -> f64 {
@@ -90,6 +93,11 @@ fn turn(value: f64) -> f64 {
 }
 
 impl Clock {
+    /// Где сейчас солнце: доля суток, как и [`Clock::time`].
+    pub fn sun(&self) -> f64 {
+        self.held.unwrap_or(self.time)
+    }
+
     /// Сменить свет в мастерской без рассвета, наград и пересчёта дня.
     /// При запуске часы идут с той же отметки (`Game.set_clock`).
     pub fn set_clock(&mut self, mode: i64) {
@@ -116,19 +124,20 @@ impl Clock {
     }
 
     pub fn is_night(&self) -> bool {
-        self.time >= NIGHT_START || self.time < NIGHT_END
+        let sun = self.sun();
+        sun >= NIGHT_START || sun < NIGHT_END
     }
 
     /// Какая доля ночи прошла. `None` — день.
     pub fn night_share(&self) -> Option<f64> {
         let night = 1.0 - NIGHT_START + NIGHT_END;
         self.is_night()
-            .then(|| turn(self.time - NIGHT_START) / night)
+            .then(|| turn(self.sun() - NIGHT_START) / night)
     }
 
     /// Вот-вот стемнеет: вентиляции уже курятся.
     pub fn is_dusk(&self) -> bool {
-        (DUSK_START..NIGHT_START).contains(&self.time)
+        (DUSK_START..NIGHT_START).contains(&self.sun())
     }
 
     /// Сколько секунд осталось до ночи (`Game.seconds_to_night`).
@@ -155,7 +164,7 @@ impl Clock {
     /// Сколько света даёт небо: 0 — глубокая ночь, 1 — полдень.
     pub fn daylight(&self) -> f64 {
         const SOLAR: f64 = COLLECTOR_MIN_DAYLIGHT;
-        let t = self.time;
+        let t = self.sun();
         if t < NIGHT_END {
             lerp(0.0, 0.55, t / NIGHT_END)
         } else if t < 0.30 {

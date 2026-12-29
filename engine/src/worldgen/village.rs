@@ -383,11 +383,12 @@ impl World {
         self.protect(left, site.y, right - left + 1, 3);
     }
 
-    /// Ближе gap столбцов к площадке деревни.
+    /// Ближе gap столбцов к площадке деревни, а на звезде — к дому того, кто стучит.
     pub(crate) fn beside_village(&self, x: i32, gap: i32) -> bool {
         self.village
             .as_ref()
             .is_some_and(|village| (x - village.cell.x).abs() < HALF + gap)
+            || self.beside_den(x, gap)
     }
 
     /// Лиана от верхней клетки до ряда bottom, не включая его.

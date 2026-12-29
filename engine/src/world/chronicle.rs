@@ -4,6 +4,7 @@
 
 use super::{voyage::words::land, work::Tone, GameWorld, STEP};
 use crate::{
+    afar::Name,
     echo::song::grove_title,
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
@@ -124,6 +125,11 @@ impl Event {
             }
             "grove" => format!("За озером выросла роща «{}»", grove(*count)?),
             "seed" => by("В новом мире посажено семечко"),
+            "star" => by(&format!("Звезда получила имя «{}»", star(what)?)),
+            "bell" => by(&format!(
+                "Колокольчик звезды «{}» висит на Большом дереве",
+                star(what)?
+            )),
             _ => return None,
         })
     }
@@ -135,6 +141,11 @@ fn grove(song: i64) -> Option<String> {
     let beats = u8::try_from(song % 10).ok()?;
     let is_song = (1..=7).contains(&color) && (2..=3).contains(&beats);
     is_song.then(|| grove_title(color, beats))
+}
+
+/// Имя звезды по его номеру.
+fn star(number: &str) -> Option<String> {
+    Name::numbered(number.parse().ok()?).map(Name::title)
 }
 
 impl Span {

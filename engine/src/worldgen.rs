@@ -13,6 +13,7 @@ mod road;
 mod ruins;
 mod ski;
 mod sky;
+pub(crate) mod star;
 mod vents;
 mod village;
 pub(crate) mod volcano;
@@ -28,10 +29,12 @@ pub(crate) use road::walled;
 pub use ruins::Ruin;
 pub use ski::Resort;
 pub use sky::SkyCache;
+pub use star::Den;
 pub use village::{Lamp, Liana, Lot, Village};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
 
+use crate::afar::{Name, Temper};
 use crate::inventory::Stack;
 use crate::lore::Lore;
 use crate::rng::Rng;
@@ -108,6 +111,8 @@ pub(crate) enum Plan {
     Flat,
     /// Глава кампании: Большого дерева у лагеря нет, там встаёт её база.
     Story,
+    /// Звезда с этим именем, а живёт на ней котёнок такого нрава.
+    Star(Name, Temper),
     /// Мир сервера со своим файлом: край обычный, но без двора у лагеря, курорта, вулкана и мурозавра.
     Town,
 }
@@ -185,6 +190,8 @@ pub struct World {
     pub plants: Vec<Plant>,
     pub sky_cache: Option<SkyCache>,
     pub has_city_cable: bool,
+    /// Где на звезде живёт тот, кто стучит. В краях Мурры его дома нет.
+    pub den: Option<Den>,
 }
 
 impl World {
@@ -289,7 +296,12 @@ impl World {
             plants: Vec::new(),
             sky_cache: None,
             has_city_cable: false,
+            den: None,
         };
+        if let Plan::Star(name, temper) = plan {
+            world.place_star(name, temper);
+            return world;
+        }
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);
         world.place_camp();

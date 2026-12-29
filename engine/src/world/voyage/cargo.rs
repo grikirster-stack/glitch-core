@@ -77,6 +77,15 @@ fn full(land: Biome) -> &'static [(Item, u32)] {
     }
 }
 
+/// Гостинцы котёнку со звезды: угощение, свет и брёвна, из которых выйдут и ступеньки, и крыша. По прилёте
+/// они ждут в сундуке у котолёта.
+const TREATS: [(Item, u32); 3] = [(Item::LOG, 12), (Item::LAMP, 2), (Item::APPLE, 4)];
+
+pub(super) fn treats(here: Biome) -> Vec<(Item, u32)> {
+    let treats = TREATS.map(|(item, count)| (local(item, here), count));
+    treats.to_vec()
+}
+
 /// Список груза в край `to`. Собирают его здесь, поэтому плод, который тут не растёт, заменяет
 /// местный. `known` — там уже были.
 pub(super) fn list(to: Biome, known: bool, here: Biome) -> Vec<(Item, u32)> {

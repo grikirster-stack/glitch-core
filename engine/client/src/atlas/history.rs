@@ -227,7 +227,7 @@ impl App {
         if let Some(Page::Own(own)) = &self.page {
             let (now, all) = ((card.selected + 1).to_string(), rows.len().to_string());
             let which = lang.fill("{now} из {all}", &[("now", &now), ("all", &all)]);
-            let label = format!("{}  ·  {which}", text::cut(&own.name, 43));
+            let label = format!("{}  ·  {which}", text::cut(&own.title(lang), 43));
             title::centered(c, 320, 51, 1, &label, title::LIGHT);
         }
         let hot = |r: Area| pointer.over(r);

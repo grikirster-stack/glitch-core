@@ -935,7 +935,7 @@ impl GameWorld {
                     .as_ref()
                     .and_then(|mission| mission.cell_of(station));
                 if let Some(hull) = hull {
-                    self.park_rocket(hull, Some(Biome::Snow));
+                    self.park_rocket(hull, Some(Biome::Snow.into()));
                 }
             }
             Station::Sled | Station::Ember => {

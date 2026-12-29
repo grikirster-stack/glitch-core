@@ -1,0 +1,124 @@
+//! Котёнок звезды на экране: его дом, он сам, круги стука, облачко и буква E. Рисунок — в
+//! [`mur_glitch_core::afar::art`], живёт он в мире.
+#[cfg(test)]
+pub(super) mod tests;
+
+use super::{folk, Scene};
+use mur_glitch_core::{
+    afar::{art, art::Portrait, Temper},
+    body::cell_of,
+    canvas::{Canvas, Rect},
+    fog,
+    math::Vec2,
+    world::{Deed, Pal},
+};
+
+/// Ближе стольких точек к нему видно, как его зовут, а дальше друг-домосед закрывает крышку.
+const NAMED: f64 = 72.;
+/// Букв в строке облачка и его низ над лапками.
+const COLUMNS: usize = 26;
+const LOW: i32 = -30;
+/// Облачко со словами за эту рамку не выходит.
+const REACH: Rect = Rect::new(-190., -150., 380., 260.);
+
+impl Scene {
+    /// Котёнок, если мы на его звезде и его место в кадре.
+    fn pal_in(&self, frame: Rect, around: Rect) -> Option<&Pal> {
+        let pal = self.world.pal.as_ref()?;
+        let is_seen = !self.world.hero.indoors && around.moved(pal.at).intersects(frame);
+        is_seen.then_some(pal)
+    }
+
+    fn portrait(&self, pal: &Pal) -> Portrait {
+        let is_near = self.world.hero.position.distance_to(pal.at) < NAMED;
+        let speaks = pal.speech().is_some_and(|speech| speech.age < 1.6);
+        Portrait {
+            name: pal.name,
+            temper: pal.temper,
+            time: pal.time,
+            facing: pal.facing,
+            runs: pal.runs(),
+            speaks,
+            is_friend: pal.is_friend,
+            is_lit: self.world.is_pal_lit(),
+            is_shut: pal.temper == Temper::Homebody && pal.is_friend && !is_near && !speaks,
+            struck: pal.struck,
+            cheer: pal.cheer,
+            calm: self.less_glitch,
+        }
+    }
+
+    pub(super) fn draw_pal(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some(pal) = self.pal_in(frame, art::FRAME_AROUND) else {
+            return;
+        };
+        let show = self.portrait(pal);
+        // Когтеточка стоит на земле, а верхолаз — на её площадке. Остальных дом сопровождает.
+        let home = match (pal.temper, self.world.land.den) {
+            (Temper::Climber, Some(den)) => den.floor(),
+            _ => pal.at,
+        };
+        sketch.move_to(home);
+        show.draw_home(sketch);
+        sketch.move_to(pal.at);
+        show.draw(sketch);
+        show.draw_front(sketch);
+        let is_near = self.world.hero.position.distance_to(pal.at) < NAMED;
+        if pal.is_friend && is_near && pal.speech().is_none() {
+            let name = pal.name.title();
+            let name = self.lang.song(&name).unwrap_or(name);
+            folk::draw_name(sketch, &self.lang.shout(&name));
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Круги стука видно и сквозь землю, а ореол и глаза — только там, где уже светло от карты.
+    pub(super) fn draw_pal_lights(&self, shine: &mut Canvas, frame: Rect) {
+        let Some(pal) = self.pal_in(frame, art::FRAME_AROUND) else {
+            return;
+        };
+        let show = self.portrait(pal);
+        shine.move_to(pal.at);
+        show.rings(shine);
+        let (x, y) = cell_of(pal.body());
+        if !fog::hides(&self.world.explored, x, y) {
+            show.shine(shine);
+        }
+        shine.move_to(Vec2::default());
+    }
+
+    pub(super) fn draw_pal_speech(&self, sketch: &mut Canvas, frame: Rect) {
+        let Some((pal, speech)) = self
+            .pal_in(frame, REACH)
+            .and_then(|pal| Some((pal, pal.speech()?)))
+        else {
+            return;
+        };
+        sketch.move_to(pal.at);
+        self.bubble(&speech, COLUMNS, LOW)
+            .draw(sketch, pal.at, frame);
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Буква E встаёт у него под лапками.
+    pub(super) fn pal_aimed(&self) -> Option<Vec2> {
+        let is_his = self.target()?.deed == Deed::Pal;
+        is_his.then(|| self.world.pal_at_hand())?
+    }
+
+    /// Плашка: что сделает клавиша E.
+    pub(super) fn pal_words(&self) -> Option<String> {
+        let pal = self.world.pal.as_ref()?;
+        if self.target()?.deed != Deed::Pal {
+            return None;
+        }
+        let words = match pal.temper {
+            _ if pal.is_friend => "E - поговорить",
+            Temper::Sweet => "E - угостить",
+            Temper::Singer => "E - спеть имя",
+            Temper::Homebody | Temper::Silent => "E - поговорить",
+            _ => "E - познакомиться",
+        };
+        Some(words.into())
+    }
+}

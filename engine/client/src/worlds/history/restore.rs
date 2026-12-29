@@ -3,7 +3,7 @@ use super::{checked, directory, invalid, publish, records};
 use crate::worlds::{self, MapFile};
 use mur_glitch_core::{
     legacy_save::LegacySave,
-    world::{save, GameWorld, Player},
+    world::{save, GameWorld, Player, Port},
 };
 use std::{
     cmp::Reverse,
@@ -75,13 +75,11 @@ impl Origin {
                 let park = save::read(data.as_bytes().ok_or("Повреждён край")?)
                     .map_err(worlds::refusal)?;
                 self.check(&park)?;
-                if name.as_str() != Some(park.summary().biome.as_str())
-                    || park
-                        .data
-                        .get("voyage")
-                        .and_then(|v| v.get("home_seed"))
-                        .is_none()
-                {
+                // Кроме краёв, котолёта ждут звёзды, у которых он побывал.
+                let place = Port::of(&park).map(Port::id);
+                let is_same = place.is_some_and(|place| name.as_str() == Some(&*place));
+                let voyage = park.data.get("voyage");
+                if !is_same || voyage.and_then(|v| v.get("home_seed")).is_none() {
                     return Err("Край не соответствует записи");
                 }
                 if let Some(player) = player {
@@ -416,6 +414,33 @@ mod tests {
             assert!(list.restore(i, PLAYER).is_err());
         }
         assert!(fs::read(&path).unwrap() == copy);
+        fs::remove_dir_all(own).unwrap();
+    }
+
+    /// Звёзды, у которых побывал котолёт, ждут его в записи рядом с краями.
+    #[test]
+    fn a_copy_keeps_the_stars_you_have_been_to() {
+        let (own, path, dir, mut tree) = sample("star");
+        let mut pal = Variant::Nil;
+        pal.set("name", 250_i64);
+        let mut star = tree.clone();
+        star.get_mut("game").unwrap().set("pal", pal);
+        let star = save::encode(&star);
+        for (day, name) in [(1, "star/250"), (2, "star/7"), (3, "meadow")] {
+            let mut parks = Variant::Nil;
+            parks.set(name, star.clone());
+            tree.set("parks", parks);
+            tree.get_mut("game").unwrap().set("day_number", day);
+            fs::write(dir.join(format!("d{day}.mgw")), save::encode(&tree)).unwrap();
+        }
+        let list = History::open(&own, &path, PLAYER).unwrap();
+        let row = |day| list.rows().iter().position(|row| row.day == day).unwrap();
+        for day in [2, 3] {
+            assert!(list.rows()[row(day)].error.is_some(), "чужая запись {day}");
+        }
+        assert!(list.rows()[row(1)].error.is_none());
+        list.restore(row(1), PLAYER).unwrap();
+        assert!(fs::read(&path).unwrap() == fs::read(dir.join("d1.mgw")).unwrap());
         fs::remove_dir_all(own).unwrap();
     }
 }
