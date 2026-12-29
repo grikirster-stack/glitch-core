@@ -3,7 +3,7 @@
 #[path = "common/world.rs"]
 pub mod look;
 
-use look::{compare_save, player, settle, tree};
+use look::{compare_trees, player, settle, tree};
 use mur_glitch_core::{
     beams::Device,
     catalog::{Item, Known, Machine},
@@ -45,7 +45,39 @@ pub fn close(title: &str, case: &Variant, world: &mut GameWorld) -> usize {
     leave(world);
     let game = world.rest.get_mut("game").unwrap();
     game.set("fish_draws", Variant::Dictionary(Dictionary::default()));
-    compare_save(title, tree(case, "lived"), world, true)
+    let (godot, mut rust) = (tree(case, "lived"), world.save());
+    turn_pages(&godot, &mut rust);
+    compare_trees(title, godot, rust, true)
+}
+
+/// Советник схем в Godot, взглянув на копилку, сам открывает книгу рыбок на сегодня (`Farm.ledger_of`), а ядро её
+/// только читает: страница в файле остаётся прежней. Перелистнула игра — перелистнём и здесь, а числа должны
+/// сойтись.
+fn turn_pages(godot: &Variant, rust: &mut Variant) {
+    let farms = godot.get("game").and_then(|game| game.get("farm"));
+    let ours = rust.get_mut("game").and_then(|game| game.get_mut("farm"));
+    let (Some(Variant::Dictionary(farms)), Some(Variant::Dictionary(ours))) = (farms, ours) else {
+        return;
+    };
+    let day = |farm: &Variant| farm.get("led")?.get("day")?.as_int();
+    for (owner, farm) in &mut ours.0 {
+        let same = farms.0.iter().find(|(other, _)| other == owner);
+        let (kept, opened) = (day(farm), same.and_then(|(_, farm)| day(farm)));
+        let Some(opened) = opened.filter(|&opened| kept < Some(opened)) else {
+            continue;
+        };
+        let led = farm.get_mut("led").unwrap();
+        let blank = Variant::from_iter([0_i64; 5]);
+        let (mut was, mut raid) = (led.take("now"), led.take("raid_now"));
+        if kept != Some(opened - 1) {
+            (was, raid) = (blank.clone(), 0_i64.into());
+        }
+        led.set("was", was);
+        led.set("raid_was", raid);
+        led.set("now", blank);
+        led.set("raid_now", 0_i64);
+        led.set("day", opened);
+    }
 }
 
 /// Повторить выгрузку `<system>_reference.gd`.
