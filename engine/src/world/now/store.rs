@@ -135,9 +135,10 @@ impl GameWorld {
         Some(name(card))
     }
 
-    /// Работник нужен, пока ниндзя рядом, а на учёбу зовут раз в день: это не ждёт.
+    /// Работник нужен, пока ниндзя рядом, схему котик уже строит, а на учёбу зовут раз в день: это не ждёт.
     fn home_card(&mut self) -> Option<Card> {
-        self.hire_card().or_else(|| self.early_card(false))
+        let card = self.hire_card().or_else(|| self.ghost_card());
+        card.or_else(|| self.early_card(false))
     }
 
     /// Заняты ли котики котолётом, а не сигналом. Память экрана тут ни при чём: ответ у всех один.

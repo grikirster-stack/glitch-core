@@ -23,7 +23,7 @@ impl GameWorld {
     }
 
     /// Каких блоков ещё не хватает своему призраку (`SchemeGoal._lack`): те, что не встали, без тех, что в рюкзаке.
-    fn ghost_lack(&self) -> Vec<(Item, u32)> {
+    pub(in crate::world) fn ghost_lack(&self) -> Vec<(Item, u32)> {
         let mut need: Vec<(Item, u32)> = Vec::new();
         let cells = self.ghost.iter().flat_map(|ghost| &ghost.cells);
         for spot in cells.filter(|spot| !spot.is_done && !self.is_fitted(spot)) {

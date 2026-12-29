@@ -114,6 +114,16 @@ impl Scene {
         self.show_schemes();
     }
 
+    /// Открыть страницу, на которую ведёт карточка «Сейчас». Если это и есть новый совет, сама тетрадь к нему больше не
+    /// перелистнёт.
+    pub(in crate::scene) fn open_scheme_page(&mut self, page: usize) {
+        self.scheme_page = Page::Ready(page);
+        if !self.scheme_advised.contains(&page) {
+            self.scheme_advised.push(page);
+        }
+        self.show_schemes();
+    }
+
     /// Подсмотреть схему, которая работает у соседа по ярмарке.
     pub(in crate::scene) fn peek_scheme(&mut self, cell: Cell) {
         if let Some(page) = self.world.neighbor_scheme(cell) {

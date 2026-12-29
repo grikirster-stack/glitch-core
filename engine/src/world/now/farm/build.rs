@@ -38,11 +38,13 @@ pub(super) enum Offer {
     Ruin,
     /// Поставить во дворе такую постройку, если её ещё нет.
     Build(Item),
+    /// Схема автоматики: поможет тому, что уже построено.
+    Scheme,
 }
 
 /// По кругу, от простого к дорогому. Учёба и ярмарка — первыми: новичок их не увидит, обе ждут двора, который уже
 /// зарабатывает сам.
-const QUEUE: [Offer; 9] = [
+const QUEUE: [Offer; 10] = [
     Offer::School,
     Offer::Fair,
     Offer::Build(Item::WORK_ROD),
@@ -52,6 +54,7 @@ const QUEUE: [Offer; 9] = [
     Offer::Build(Item::WORK_BASKET),
     Offer::Build(Item::MAIL_PAD),
     Offer::Ruin,
+    Offer::Scheme,
 ];
 
 /// От постамента до радуги. Индекс — уже отлитая ступень.
@@ -134,10 +137,13 @@ impl Memory {
     /// Первое с нынешнего места очереди, чего у котика нет, что он умеет делать и к чему есть дорога.
     pub(super) fn pick_offer(&self, world: &GameWorld) -> Option<Offer> {
         let mut queue = QUEUE.iter().cycle().skip(self.turn).take(QUEUE.len());
-        let is_due = |offer| offer != Offer::Fair || world.is_fair_card_due();
-        queue
-            .find(|&&offer| is_due(offer) && self.offer_step(world, offer).is_some())
-            .copied()
+        let is_due = |offer| match offer {
+            Offer::Fair if !world.is_fair_card_due() => false,
+            // Какую именно, решит [`Memory::make_offer`].
+            Offer::Scheme => self.scheme.next(world).is_some(),
+            _ => self.offer_step(world, offer).is_some(),
+        };
+        queue.find(|&&offer| is_due(offer)).copied()
     }
 
     /// `None` — уже построено или пока не до того.
@@ -147,6 +153,7 @@ impl Memory {
             Offer::Fair => world.fair_step(),
             Offer::Camp => world.terminal_step(false),
             Offer::Ruin => world.terminal_step(true),
+            Offer::Scheme => self.scheme.step(world),
             Offer::Build(Item::STATUE) => world.statue_step(false),
             Offer::Build(item) if world.has_built(item) => None,
             // Рецепт прилавка открывает первое поручение жителя, а рецепт удочки — медный слиток: к ним
@@ -164,7 +171,7 @@ impl Memory {
 }
 
 impl GameWorld {
-    fn can_craft(&self, item: Item) -> bool {
+    pub(super) fn can_craft(&self, item: Item) -> bool {
         let recipe = self.catalog.recipe_for(item);
         recipe.is_some_and(|recipe| self.catalog.unlocked(recipe, &self.known()))
     }

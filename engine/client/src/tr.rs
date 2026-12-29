@@ -144,6 +144,13 @@ impl Template {
     }
 }
 
+/// Та же строка со строчной буквы. `None` — она и так с неё начинается.
+fn small_first(text: &str) -> Option<String> {
+    let mut letters = text.chars();
+    let first = letters.next().filter(|letter| letter.is_uppercase())?;
+    Some(first.to_lowercase().chain(letters).collect())
+}
+
 fn is_russian(text: &str) -> bool {
     text.chars()
         .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
@@ -306,7 +313,8 @@ impl Lang {
         if whole != text {
             return Some(whole.into());
         }
-        let shown = self.lowered(text).or_else(|| self.stopped(text));
+        let shown = self.lowered(text).or_else(|| self.raised(text));
+        let shown = shown.or_else(|| self.stopped(text));
         if let Some(shown) = shown.or_else(|| self.dashed(text)) {
             return Some(shown);
         }
@@ -316,30 +324,33 @@ impl Lang {
         if let Some(shown) = self.counted(text, depth) {
             return Some(shown);
         }
-        static TEMPLATES: OnceLock<Vec<Template>> = OnceLock::new();
-        let templates = TEMPLATES.get_or_init(|| {
-            let keys = COLUMNS[0].1.split('\0');
-            keys.filter_map(Template::parse).collect()
-        });
-        for template in templates {
-            let words = self.text(template.key);
-            let Some(values) = template.fit(text).filter(|_| words != template.key) else {
-                continue;
-            };
-            let values: Option<Vec<String>> = values
-                .iter()
-                .map(|value| self.say_at(value, depth + 1))
-                .collect();
-            if let Some(said) = values.and_then(|values| template.fill(words, &values)) {
-                return Some(said);
-            }
-        }
-        self.sentences(text, depth)
+        self.shaped(text, depth)
+            .or_else(|| self.sentences(text, depth))
             .or_else(|| self.listed(text, depth))
             .or_else(|| self.joined(text, depth, ", "))
             .or_else(|| self.joined(text, depth, " · "))
             .or_else(|| self.keyed(text, depth))
             .or_else(|| self.spoken(text, depth))
+            .or_else(|| self.tallied(text, depth))
+            .or_else(|| self.raised_shape(text, depth))
+    }
+
+    /// Строка словаря со вставками: «Глава %d. %s». Сами вставки тоже переводятся.
+    fn shaped(self, text: &str, depth: usize) -> Option<String> {
+        static TEMPLATES: OnceLock<Vec<Template>> = OnceLock::new();
+        let templates = TEMPLATES.get_or_init(|| {
+            let keys = COLUMNS[0].1.split('\0');
+            keys.filter_map(Template::parse).collect()
+        });
+        templates.iter().find_map(|template| {
+            let words = self.text(template.key);
+            let values = template.fit(text).filter(|_| words != template.key)?;
+            let values: Option<Vec<String>> = values
+                .iter()
+                .map(|value| self.say_at(value, depth + 1))
+                .collect();
+            template.fill(words, &values?)
+        })
     }
 
     /// Строка словаря с точкой в конце или без неё: «Терминал.» — это «Терминал», а на плашке точку в конце не
@@ -402,6 +413,20 @@ impl Lang {
         (shown != capital).then(|| self.lower_first(shown))
     }
 
+    /// А подсказку справочника ядро ставит в начало строки с заглавной: «Сруби любое дерево» — в словаре «сруби
+    /// любое дерево».
+    fn raised(self, text: &str) -> Option<String> {
+        let small = small_first(text)?;
+        let shown = self.text(&small);
+        (shown != small).then(|| self.capital(shown))
+    }
+
+    /// То же со вставками: «Жилы — с глубины 8, ты на 0» — в словаре «жилы — с глубины %d, ты на %d».
+    fn raised_shape(self, text: &str, depth: usize) -> Option<String> {
+        let shown = self.shaped(&small_first(text)?, depth)?;
+        Some(self.capital(&shown))
+    }
+
     /// Вещь и сколько её: «яблоко × 20» или «Яблоко ×20». Это не вставка в вставку, и глубина та же.
     fn counted(self, text: &str, depth: usize) -> Option<String> {
         let (sign, (thing, count)) = [" × ", " ×"]
@@ -411,6 +436,17 @@ impl Lang {
             return None;
         }
         Some(format!("{}{sign}{count}", self.say_at(thing, depth)?))
+    }
+
+    /// Сырьё и счёт, как на карточке «Сейчас»: «Медная руда 2/3».
+    fn tallied(self, text: &str, depth: usize) -> Option<String> {
+        let (thing, count) = text.rsplit_once(' ')?;
+        let (have, need) = count.split_once('/')?;
+        let is_number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+        if !is_number(have) || !is_number(need) {
+            return None;
+        }
+        Some(format!("{} {count}", self.say_at(thing, depth)?))
     }
 
     /// Перечисление, которое ядро склеило из строк словаря через запятую («подрастут саженцы (3), созреют
@@ -625,6 +661,18 @@ mod tests {
         let iron = turkish.say("Мастеру не хватило: железный слиток.").unwrap();
         assert!(!is_russian(&iron) && !iron.contains("Demir"), "{iron}");
         assert_eq!(english.say("яблоко × 2x"), None);
+        // Чего и сколько ещё нести: в словаре такой строки нет, в ней одни вставки.
+        let ore = english.say("Медная руда 2/3 · Копай: камень, песчаник");
+        assert_eq!(
+            ore.as_deref(),
+            Some("Copper ore 2/3 · Dig: stone, sandstone")
+        );
+        let log = english.say("Бревно 0/2 · Сруби любое дерево").unwrap();
+        assert!(log.starts_with("Log 0/2 · Chop"), "{log}");
+        assert_eq!(english.say("Чего нет в словаре 2/3"), None);
+        assert_eq!(english.say("Медная руда 2/x"), None);
+        let vein = english.say("Жилы — с глубины 8, ты на 0");
+        assert_eq!(vein.as_deref(), Some("Veins from depth 8, you are at 0"));
     }
 
     #[test]

@@ -160,7 +160,7 @@ impl Report {
 }
 
 /// Столько граф у карточки. За ней — история, а дальше — своё у каждой главы.
-const CARD: usize = 15;
+const CARD: usize = 16;
 
 pub fn check<C: Chapter>(dump: &Variant, chapter: &mut C) -> Report {
     let Report {

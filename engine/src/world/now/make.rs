@@ -12,21 +12,21 @@ use crate::{
 use alloc::{format, string::String, vec, vec::Vec};
 
 /// Столько шагов рецепта карточка разбирает: панель из слитка, слиток из руды.
-const DEPTH: u32 = 2;
+pub(super) const DEPTH: u32 = 2;
 /// Дальше стольких шагов до ближнего дерева карточка напомнит о семечке в рюкзаке: срубленная
 /// роща сама не вернётся.
 const FAR: i32 = 100;
 
 /// Ближайшее действие ради вещи, которую делают лапками.
-struct Step {
-    deed: Deed,
+pub(super) struct Step {
+    pub(super) deed: Deed,
     /// Всё это ради грядки или коллектора, на которых вырастет волокно.
-    aim: Option<Item>,
+    pub(super) aim: Option<Item>,
     /// Грядка уже стоит, но в темноте.
-    dark: bool,
+    pub(super) dark: bool,
 }
 
-enum Deed {
+pub(super) enum Deed {
     /// Всё есть, выйдет столько штук.
     Make(Item, u32),
     /// Не хватает сырья. Может, оно лежит в своём сундуке, и вот сколько его там.
@@ -41,7 +41,7 @@ enum Deed {
 impl GameWorld {
     /// Что сделать ради `left` штук этой вещи. `keep` — сырьё, которое само нужно для груза,
     /// не тратить. `None` — вещь растёт, копается или ждёт чертежа.
-    fn make_step(&self, item: Item, left: u32, depth: u32, keep: bool) -> Option<Step> {
+    pub(super) fn make_step(&self, item: Item, left: u32, depth: u32, keep: bool) -> Option<Step> {
         if item == Item::SPORE_FIBER {
             let bed = self.near_bed();
             let dark = bed.is_some_and(|bed| self.wants_collector(bed));
@@ -120,13 +120,20 @@ impl GameWorld {
             Some(_) => None,
         };
         let at = self.source_at(item, plant);
-        let mut card = Card { at, ..card };
-        let Some(Step { deed, aim, dark }) = step else {
+        let card = Card { at, ..card };
+        let Some(step) = step else {
             let how = self.source_words(item, plant);
             let how = Some(how).filter(|how| !how.is_empty());
             let words: Vec<String> = how.into_iter().chain(tail.iter().cloned()).collect();
             return self.gather(card.told(words.join(" · ")));
         };
+        self.take_step(card, step, tail)
+    }
+
+    /// Этот шаг на карточке о вещи: рецепт или сырьё и дорога к нему.
+    pub(super) fn take_step(&self, mut card: Card, step: Step, tail: &[String]) -> Card {
+        let item = card.icon;
+        let Step { deed, aim, dark } = step;
         let mut words = match deed {
             Deed::Make(part, count) => {
                 card.make = Some(part);
