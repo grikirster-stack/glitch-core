@@ -92,7 +92,7 @@ def news(version, apk):
     place = f"http://10.0.2.2:{server.server_port}"
     file = {"url": place + "/next.apk", "size": len(game), "sha256": hashlib.sha256(game).hexdigest()}
     channel = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
-                          "page": f"{RELEASES}/tag/rust-v{version}", "files": {"android": file}}).encode()
+                          "page": f"{RELEASES}/tag/v{version}", "files": {"android": file}}).encode()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield place + "/rust.json", file["url"], asked, is_ready

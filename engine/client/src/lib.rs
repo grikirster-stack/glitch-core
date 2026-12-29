@@ -586,6 +586,12 @@ impl App {
         self
     }
 
+    /// Игра встала на место версии на Godot и живёт в её пакете: новые версии ей нужны в нём же.
+    pub fn instead_of_godot(mut self) -> Self {
+        self.updates.replace_godot();
+        self
+    }
+
     /// Пакет с новой версией, который игра просит скачать, проверить через [`Package::open`] и положить рядом с этой
     /// программой. Как идёт — в [`App::package_arrived`], чем кончилось — в [`App::package_ready`].
     pub fn asks_package(&mut self) -> Option<Package> {

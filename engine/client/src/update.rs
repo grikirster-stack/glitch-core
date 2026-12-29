@@ -3,8 +3,8 @@
 //! кнопку и страницу рисует меню. Игра умеет и больше, чем на Godot: сама качает [`Package`]. На Windows она потом
 //! встаёт на место старой, а на Android отдаёт файл установщику телефона.
 //!
-//! Версии на Rust выходят рядом с обычными, и `releases/latest` о них не знает. Поэтому каждый выпуск обновляет файл
-//! канала (docs/adr/0015-release-channels.md, § 4.4): какая версия последняя, её страница и файл для каждой системы.
+//! Каждый выпуск обновляет файл канала (docs/adr/0015-release-channels.md, § 4.4): какая версия последняя, её страница
+//! и файл для каждой системы. `releases/latest` спрашивает версия на Godot, и пока главным выпуском может быть она сама.
 mod package;
 
 use mur_glitch_core::godot::Variant;
@@ -17,6 +17,9 @@ const CHANNEL: &str =
 const FORMAT: &str = "glitch-channel/1";
 /// Как зовут программу в архиве для Windows (`engine/release/release.py`).
 pub(crate) const PROGRAM: &str = "mur-glitch.exe";
+/// На Android игр две: одна встала рядом с версией на Godot, другая — на её место, с её миром и её пакетом. Телефон считает
+/// их разными, и файл в канале у второй свой.
+const INSTEAD_OF_GODOT: &str = "android-game";
 /// Нажали «Обновить»: перед скачиванием спрашиваем ещё раз, вдруг вышла версия свежее. Ждём недолго — без ответа
 /// открываем ту, о которой уже знаем.
 const PATIENCE: u32 = 5_000;
@@ -103,8 +106,9 @@ fn is_trusted(address: &str) -> bool {
     is_github(address) || LAUNCH_CHANNEL.get().is_some_and(beside)
 }
 
-/// Ответ канала → последняя версия для этой системы. `None` — это не файл канала или в нём нет версии и страницы.
-fn read(text: &str, system: &str) -> Option<Release> {
+/// Ответ канала → последняя версия. `build` — чей файл из него взять. `None` — это не файл канала или в нём нет версии
+/// и страницы.
+fn read(text: &str, build: &str) -> Option<Release> {
     let file = Variant::from_json(text)?;
     if file.text("format", "") != FORMAT || file.text("channel", "") != "rust" {
         return None;
@@ -115,18 +119,13 @@ fn read(text: &str, system: &str) -> Option<Release> {
     if !is_version(version) || !is_github(page) {
         return None;
     }
-    let file = file.get("files").and_then(|files| files.get(system));
+    let file = file.get("files").and_then(|files| files.get(build));
     let file = file.map(|file| (file, file.text("url", "")));
     let file = file.filter(|(_, link)| is_trusted(link));
     Some(Release {
         version: version.into(),
         page: page.into(),
-        package: file.and_then(|(file, link)| match system {
-            "windows" => Package::read(file, link, PROGRAM),
-            // APK ставит сам телефон, доставать из него нечего.
-            "android" => Package::read(file, link, ""),
-            _ => None,
-        }),
+        package: file.and_then(|(file, link)| Package::read(file, link)),
         file: file.map(|(_, link)| link.into()),
     })
 }
@@ -152,6 +151,8 @@ pub(crate) struct Updates {
     /// Как зовут эту версию и эту систему.
     current: String,
     system: &'static str,
+    /// Чей файл в канале — для этой сборки.
+    build: &'static str,
     /// Вопрос, который система ещё не забрала.
     asking: bool,
     /// Нажали «Обновить»: столько ещё ждём ответа.
@@ -179,6 +180,7 @@ impl Updates {
         Self {
             current: version.trim().into(),
             system,
+            build: system,
             asking: is_version(version),
             ..Self::default()
         }
@@ -191,6 +193,11 @@ impl Updates {
 
     pub fn system(&self) -> &'static str {
         self.system
+    }
+
+    /// Эта сборка встала на место версии на Godot.
+    pub fn replace_godot(&mut self) {
+        self.build = INSTEAD_OF_GODOT;
     }
 
     /// Вышедшая версия, если она новее этой.
@@ -212,7 +219,7 @@ impl Updates {
     /// Пришёл ответ, `None` — сети нет. `true` — «Обновить» его и ждало: пора открывать.
     pub fn answered(&mut self, body: Option<&[u8]>) -> bool {
         let text = body.and_then(|body| std::str::from_utf8(body).ok());
-        let release = text.and_then(|text| read(text, self.system));
+        let release = text.and_then(|text| read(text, self.build));
         // Свежее той, о которой уже знаем.
         let known = self.found.as_ref().map_or(&self.current, |f| &f.version);
         if let Some(release) = release.filter(|release| is_newer(known, &release.version)) {
@@ -318,16 +325,17 @@ pub(crate) fn channel(version: &str) -> String {
     let releases = "https://github.com/grikirster-stack/glitch-core/releases";
     let (size, sum) = (package::tests::ARCHIVE.len(), package::tests::SUM);
     let file = |end: &str| {
-        let name = format!("mur-glitch-rust-v{version}-{end}");
+        let name = format!("mur-glitch-v{version}-{end}");
         format!(
-            r#"{{"url": "{releases}/download/rust-v{version}/{name}", "size": {size}, "sha256": "{sum}"}}"#
+            r#"{{"url": "{releases}/download/v{version}/{name}", "size": {size}, "sha256": "{sum}"}}"#
         )
     };
     format!(
         r#"{{"format": "glitch-channel/1", "channel": "rust", "build": "v{version}",
-        "page": "{releases}/tag/rust-v{version}",
-        "files": {{"windows": {}, "android": {}}}}}"#,
-        file("windows-x86_64.zip"),
+        "page": "{releases}/tag/v{version}",
+        "files": {{"windows": {}, "android": {}, "android-game": {}}}}}"#,
+        file("windows-update.zip"),
+        file("android-beside.apk"),
         file("android.apk"),
     )
 }
@@ -337,7 +345,7 @@ mod tests {
     use super::*;
 
     const DOWNLOAD: &str =
-        "https://github.com/grikirster-stack/glitch-core/releases/download/rust-v0.94.1/";
+        "https://github.com/grikirster-stack/glitch-core/releases/download/v0.94.1/";
 
     #[test]
     fn versions_are_compared_by_numbers() {
@@ -373,22 +381,30 @@ mod tests {
     }
 
     #[test]
-    fn the_channel_names_a_file_for_each_system() {
+    fn the_channel_names_a_file_for_each_build() {
         let text = channel("0.94.1");
-        for (system, end) in [
-            ("windows", "windows-x86_64.zip"),
-            ("android", "android.apk"),
+        for (system, is_instead, end) in [
+            ("windows", false, "windows-update.zip"),
+            ("android", false, "android-beside.apk"),
+            ("android", true, "android.apk"),
         ] {
-            let release = read(&text, system).unwrap();
+            let mut updates = Updates::of("0.94.0", system);
+            if is_instead {
+                updates.replace_godot();
+            }
+            updates.asks();
+            updates.answered(Some(text.as_bytes()));
+            assert_eq!(updates.system(), system);
+            let release = updates.found().unwrap();
             assert_eq!(release.version, "0.94.1");
             assert!(release.has_file());
-            let link = format!("{DOWNLOAD}mur-glitch-rust-v0.94.1-{end}");
+            let link = format!("{DOWNLOAD}mur-glitch-v0.94.1-{end}");
             assert_eq!(release.link(), link);
-            assert_eq!(release.package.unwrap().url, link);
+            assert_eq!(release.package.as_ref().unwrap().url, link);
         }
         // Файла для этой системы в выпуске нет — ведём на его страницу.
         let release = read(&text, "linux").unwrap();
-        assert!(!release.has_file() && release.link().ends_with("/releases/tag/rust-v0.94.1"));
+        assert!(!release.has_file() && release.link().ends_with("/releases/tag/v0.94.1"));
     }
 
     #[test]
@@ -476,7 +492,7 @@ mod tests {
         assert!(updates.answered(Some(channel("0.94.2").as_bytes())));
         updates.launch();
         let link = updates.asks_link().unwrap();
-        assert!(link.ends_with("mur-glitch-rust-v0.94.2-android.apk"));
+        assert!(link.ends_with("mur-glitch-v0.94.2-android-beside.apk"));
         assert!(updates.asks_link().is_none() && !updates.is_busy());
         // Ответ старее, сети нет или молчит — остаётся та, о которой знаем.
         for answer in [Some(channel("0.93.9")), None] {
@@ -516,7 +532,7 @@ mod tests {
         };
         let mut updates = ready();
         let package = updates.asks_package().unwrap();
-        assert!(package.url.ends_with("rust-v0.94.1-windows-x86_64.zip"));
+        assert!(package.url.ends_with("v0.94.1-windows-update.zip"));
         assert!(updates.asks_package().is_none() && updates.asks_link().is_none());
         assert_eq!(updates.load(), Load::Going(0, package.size));
         updates.arrived(100);

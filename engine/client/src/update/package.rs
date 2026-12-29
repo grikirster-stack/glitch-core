@@ -9,8 +9,6 @@ pub struct Package {
     /// Сколько байт в архиве.
     pub size: usize,
     sha256: [u8; 32],
-    /// Как в архиве зовут программу.
-    program: &'static str,
 }
 
 /// Архив больше не бывает: с таким числом в файле канала что-то не так.
@@ -18,7 +16,7 @@ const MOST: i64 = 100 << 20;
 
 impl Package {
     /// Описание файла из канала. `None` — размера или суммы нет: такой файл сами не ставим.
-    pub(super) fn read(file: &Variant, url: &str, program: &'static str) -> Option<Self> {
+    pub(super) fn read(file: &Variant, url: &str) -> Option<Self> {
         let size = file.int("size", 0);
         if !(1..=MOST).contains(&size) {
             return None;
@@ -27,7 +25,6 @@ impl Package {
             url: url.into(),
             size: size as usize,
             sha256: digest(file.text("sha256", ""))?,
-            program,
         })
     }
 
@@ -44,8 +41,8 @@ impl Package {
         if archive.len() != self.size || sha256(archive) != self.sha256 {
             return None;
         }
-        // Программы для Windows начинаются с этих букв.
-        entry(archive, self.program).filter(|program| program.starts_with(b"MZ"))
+        // Программа в архиве одна, как бы её ни назвали. Для Windows они начинаются с этих букв.
+        entry(archive, |name| name.ends_with(b".exe")).filter(|program| program.starts_with(b"MZ"))
     }
 }
 
@@ -62,8 +59,8 @@ fn digest(text: &str) -> Option<[u8; 32]> {
     Some(sum)
 }
 
-/// Файл из архива ZIP по имени. Оглавление — в конце архива, у каждого файла там место и оба размера.
-fn entry(archive: &[u8], name: &str) -> Option<Vec<u8>> {
+/// Первый файл из архива ZIP с подходящим именем. Оглавление — в конце архива, у каждого файла там место и оба размера.
+fn entry(archive: &[u8], is_wanted: impl Fn(&[u8]) -> bool) -> Option<Vec<u8>> {
     let half = |at: usize| {
         let bytes = archive.get(at..)?.first_chunk()?;
         Some(usize::from(u16::from_le_bytes(*bytes)))
@@ -77,7 +74,7 @@ fn entry(archive: &[u8], name: &str) -> Option<Vec<u8>> {
         is_mark(at, 0x0201_4b50)?;
         let (method, packed, size) = (half(at + 10)?, word(at + 20)?, word(at + 24)?);
         let (letters, extra, comment) = (half(at + 28)?, half(at + 30)?, half(at + 32)?);
-        if archive.get(at + 46..at + 46 + letters)? != name.as_bytes() {
+        if !is_wanted(archive.get(at + 46..at + 46 + letters)?) {
             at += 46 + letters + extra + comment;
             continue;
         }
@@ -174,19 +171,35 @@ pub(super) mod tests {
 
     fn package(size: usize, sum: &str) -> Option<Package> {
         let file = format!(r#"{{"size": {size}, "sha256": "{sum}"}}"#);
-        Package::read(
-            &Variant::from_json(&file).unwrap(),
-            "https://github.com/a.zip",
-            "mur-glitch.exe",
-        )
+        let file = Variant::from_json(&file).unwrap();
+        Package::read(&file, "https://github.com/a.zip")
+    }
+
+    /// Тот же архив, но файлы в нём зовутся иначе. Букв в имени остаётся столько же.
+    fn renamed(names: &[(&str, &str)]) -> Vec<u8> {
+        let mut archive = ARCHIVE.to_vec();
+        for (old, new) in names {
+            assert_eq!(old.len(), new.len());
+            for at in 0..archive.len() {
+                if archive[at..].starts_with(old.as_bytes()) {
+                    archive[at..at + old.len()].copy_from_slice(new.as_bytes());
+                }
+            }
+        }
+        archive
     }
 
     #[test]
     fn the_program_comes_out_of_the_archive_whole() {
         let program = package(ARCHIVE.len(), SUM).unwrap().open(ARCHIVE).unwrap();
         assert_eq!(program, [b"MZ".as_slice(), &b"meow".repeat(40)].concat());
-        assert_eq!(entry(ARCHIVE, "THIRD_PARTY.txt").unwrap(), b"MIT");
-        assert_eq!(entry(ARCHIVE, "mur-server"), None);
+        assert_eq!(entry(ARCHIVE, |n| n == b"THIRD_PARTY.txt").unwrap(), b"MIT");
+        assert_eq!(entry(ARCHIVE, |n| n == b"mur-server"), None);
+        // Для старой игры ту же программу кладут под другим именем.
+        let other = renamed(&[("mur-glitch.exe", "glitchcore.exe")]);
+        let mut package = package(other.len(), SUM).unwrap();
+        package.sha256 = sha256(&other);
+        assert_eq!(package.open(&other).unwrap(), program);
     }
 
     #[test]
@@ -198,18 +211,25 @@ pub(super) mod tests {
         other[50] ^= 1;
         assert_eq!(good.open(&other), None);
         assert_eq!(good.open(&[]), None);
-        // Сумма сошлась, но внутри не программа.
-        let mut text = good.clone();
-        text.program = "THIRD_PARTY.txt";
-        assert_eq!(text.open(ARCHIVE), None);
+        // Сумма сошлась, но программы внутри нет или она только зовётся так.
+        let hidden = ("mur-glitch.exe", "mur-glitch.bin");
+        for names in [
+            &[hidden][..],
+            &[hidden, ("THIRD_PARTY.txt", "THIRD_PARTY.exe")],
+        ] {
+            let archive = renamed(names);
+            let mut package = good.clone();
+            package.sha256 = sha256(&archive);
+            assert_eq!(package.open(&archive), None, "{names:?}");
+        }
         // Любой обрывок архива читается без паники.
         for end in 0..ARCHIVE.len() {
-            assert_eq!(entry(&ARCHIVE[..end], "mur-glitch.exe"), None, "{end}");
+            assert_eq!(entry(&ARCHIVE[..end], |_| true), None, "{end}");
         }
         for at in 0..ARCHIVE.len() {
             let mut broken = ARCHIVE.to_vec();
             broken[at] = !broken[at];
-            let _ = entry(&broken, "mur-glitch.exe");
+            let _ = entry(&broken, |name| name.ends_with(b".exe"));
         }
     }
 
