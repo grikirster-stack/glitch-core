@@ -11,7 +11,8 @@ mod draw;
 mod dream;
 
 use super::{
-    farm::flower::color_of, finds::how_to_grow, petal, rainbow::seven, GameWorld, RaidStage, STEP,
+    farm::flower::color_of, finds::how_to_grow, petal, rainbow::seven, GameWorld, Memo, RaidStage,
+    StoryStep, STEP,
 };
 use crate::{
     body::{cell_of, center},
@@ -485,6 +486,7 @@ impl GameWorld {
             return;
         };
         if self.echo.song.color != 0 {
+            self.jot(Memo::Story(StoryStep::PawReturn));
             return self.press_choir(shore);
         }
         let color = any_petal(&self.bag);
@@ -577,6 +579,10 @@ impl GameWorld {
         } else if !song.learn(trial.shape, color, &tune) {
             return self.said.push(TAKEN.into());
         }
+        self.jot(Memo::Story(match trial.shape {
+            Shape::Grove => StoryStep::Grove,
+            _ => StoryStep::StarWord,
+        }));
         // Кто в это время примерял голос, начнёт заново: его мог занять друг.
         self.each_cat(|world| {
             let paw = world.echo.shore.map(Shore::at).unwrap_or_default();
@@ -768,6 +774,10 @@ impl GameWorld {
             // Свою партию котик уже исполнил. После паузы слышна только роща.
             let (notes, shape) = (chant.notes.clone(), chant.shape);
             self.singer.chant = Chant::reply(notes, shape, center((cell.x, cell.y)));
+            self.jot(Memo::Story(match shape {
+                Shape::Grove => StoryStep::GrovePiano,
+                _ => StoryStep::WordPiano,
+            }));
         }
         self.singer.piano = Some((cell, keys));
     }
@@ -879,6 +889,7 @@ impl GameWorld {
         let tune = shape.map_or([color].into(), |_| song.tune(color));
         self.singer
             .sing(tune, shape.unwrap_or_default(), paw, false);
+        self.jot(Memo::Story(StoryStep::Glint));
         if !core::mem::replace(&mut self.lessons.glint, true) {
             self.said.push(GLINT.into());
         }

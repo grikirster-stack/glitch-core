@@ -4,7 +4,7 @@
 
 pub mod words;
 
-use super::{Building, Chest, GameWorld, LockNews};
+use super::{Building, Chest, GameWorld, LockNews, Memo};
 use crate::{
     body::center,
     catalog::{
@@ -586,6 +586,7 @@ impl GameWorld {
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let made = game.int("stats_crafted", 0) + 1;
         self.set_game("stats_crafted", Variant::Int(made));
+        self.jot(Memo::Made(item, count));
         self.note_effort();
         let at = if !left.is_empty() {
             Side::Ground

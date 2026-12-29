@@ -2,7 +2,7 @@
 //! страницу [журнала](super::diary), отдаёт следующий чертёж и подарок, а на его месте остаётся
 //! обычная панель (`_read_terminal` из scripts/entities/player.gd, `World.terminal_gift`).
 
-use super::{GameWorld, Reply, Told};
+use super::{GameWorld, Memo, Reply, Told};
 use crate::{
     body::center,
     catalog::{
@@ -61,6 +61,9 @@ impl GameWorld {
         self.said.push(format!("Задание выполнено! ({done}/{all})"));
 
         let told = self.open_page(chapter);
+        if let Told::Page(page) = told {
+            self.jot(Memo::Read(page));
+        }
         let plan = self.next_plan();
         if let Some(item) = plan {
             self.learn_plan(item);

@@ -360,6 +360,7 @@ impl GameWorld {
         self.hero_light = old.hero_light;
         self.ear = take(&mut old.ear);
         self.said = take(&mut old.said);
+        self.memos = take(&mut old.memos);
         self.purse = take(&mut old.purse);
         self.carry_guide(old);
     }

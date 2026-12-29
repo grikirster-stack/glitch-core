@@ -3,7 +3,7 @@
 //!
 //! О редкостях рассказывает и телескоп: ради них в Город летят из других краёв.
 
-use super::{work::words::plural, GameWorld, NPCS};
+use super::{work::words::plural, Cause, GameWorld, NPCS};
 use crate::{
     catalog::Item,
     inventory::Stack,
@@ -180,7 +180,7 @@ impl GameWorld {
             return;
         };
         let price = offer.price;
-        if !self.purse.spend(price) {
+        if !self.purse.spend(price, Cause::Shop) {
             let have = self.purse.fish.unwrap_or(0);
             self.said.push(format!(
                 "Не хватает рыбок: нужно {price}, а у тебя {have}. Рыбки дают котики за задания, \

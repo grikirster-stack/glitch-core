@@ -3,8 +3,8 @@
 //! `destroy` и `dismantle` из scripts/machines.
 
 use super::{
-    building, index, petal, rainbow, stack_of, Barren, Building, GameWorld, Haven, Omen, Pharos,
-    Work,
+    building, index, petal, rainbow, stack_of, Barren, Building, GameWorld, Haven, Memo, Omen,
+    Pharos, Work,
 };
 use crate::{
     beams::GREEN,
@@ -106,6 +106,7 @@ impl GameWorld {
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
             self.recap.placed += 1;
+            self.jot(Memo::Built(held));
             self.note_effort();
             self.reach_for(cell);
             self.spend_placed();

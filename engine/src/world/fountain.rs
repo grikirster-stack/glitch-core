@@ -5,7 +5,7 @@
 //! В игре на Godot желанию радуется житель ближе 220 точек от чаши, но до ближайшего всегда дальше,
 //! и слов этих никто не слышал. Здесь радуется первый, к кому котик после желания подошёл.
 
-use super::{folk::Villager, quests::local, GameWorld, Omen, Reply};
+use super::{folk::Villager, quests::local, Cause, GameWorld, Omen, Reply};
 use crate::{
     catalog::{
         balance::{FOUNTAIN_DRINK_FATIGUE, FOUNTAIN_DRINK_HEAL},
@@ -189,7 +189,7 @@ impl GameWorld {
         let present = Present::of(self.land.seed, day, who, self.land.biome);
         self.hear(Sound::CatMeow, -4.0, 1.25);
         match present {
-            Present::Fish(count) => self.purse.earn(count),
+            Present::Fish(count) => self.purse.earn(count, Cause::Fountain),
             Present::Thing(item, count) => {
                 self.hand_over(Stack::new(item, count));
             }

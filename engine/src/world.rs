@@ -51,6 +51,7 @@ mod kitten;
 mod knock;
 mod lift;
 mod mates;
+mod memo;
 mod mission;
 mod mob;
 mod murosaur;
@@ -149,6 +150,7 @@ pub use kitten::{Kitten, Trouble};
 pub use knock::{Knock, Stage as KnockStage};
 pub use lift::Lift;
 pub use mates::Guest;
+pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
@@ -483,6 +485,9 @@ pub struct GameWorld {
     recap: recap::Log,
     #[state(skip)]
     pub calls: Calls,
+    /// Что котик сделал с прошлого вопроса ([`GameWorld::take_memos`]). `None` — никто и не спрашивает.
+    #[state(skip)]
+    memos: Option<Vec<Memo>>,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика и его птичий альбом: в каких краях он сварил зелье по секретному
@@ -1053,6 +1058,7 @@ impl GameWorld {
             focus: Focus::default(),
             recap: recap::Log::default(),
             calls: Calls::default(),
+            memos: None,
             land,
             cells,
             buildings,
@@ -1195,6 +1201,7 @@ impl GameWorld {
         self.each_cat(|world| {
             world.recap.collect(world.uid, world.purse.earned);
             world.purse.earned = 0;
+            world.jot_cash();
             world.bests.clear();
             world.potions.clear();
             world.solved = Solved::default();

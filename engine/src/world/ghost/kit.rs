@@ -1,7 +1,7 @@
 //! Детали к призраку схемы за рыбки (`SchemeKit.hand_out`, `Player.scheme_kit_buy`, кнопка «Детали за …» в тетради).
 //! Рыбки — из своего кошелька, детали — в рюкзак, а что не влезло — к лапам. На ярмарке кузнец шлёт их раз за смену.
 
-use super::super::GameWorld;
+use super::super::{Cause, GameWorld};
 use crate::{
     catalog::Item,
     inventory::Stack,
@@ -100,7 +100,7 @@ impl GameWorld {
             );
             return said;
         }
-        self.purse.spend_up_to(cost as i32);
+        self.purse.spend_up_to(cost as i32, Cause::Kit);
         let mut is_all_in = true;
         let mut names = Vec::new();
         for (item, count) in parts {

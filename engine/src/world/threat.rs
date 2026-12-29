@@ -6,7 +6,7 @@ use super::{
     ninja::touches,
     phantom::{Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
-    Building, FountainReply, GameWorld, Input, Ninja, Raid, Reply,
+    Building, Cause, FountainReply, GameWorld, Input, Memo, Ninja, Raid, Reply,
 };
 use crate::{
     beams::{Device, BLUE, RED},
@@ -935,8 +935,10 @@ impl GameWorld {
         });
         if let Some(who) = hunter {
             let fish = PHANTOM_FISH.iter().find(|(id, _)| *id == kind.id());
+            let fish = fish.map_or(0, |&(_, fish)| fish);
             self.as_cat(who, |world| {
-                world.purse.earn(fish.map_or(0, |&(_, fish)| fish))
+                world.jot(Memo::Dispelled);
+                world.purse.earn(fish, Cause::Shadow);
             });
         }
         phantom.drop_fish(self);

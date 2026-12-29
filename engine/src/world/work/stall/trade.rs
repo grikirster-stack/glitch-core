@@ -11,7 +11,7 @@ use crate::{
     echo::song::Shape,
     fair::Lane,
     sound::Sound,
-    world::building::is_fair_neighbor,
+    world::{building::is_fair_neighbor, Cause},
 };
 use alloc::format;
 use core::mem::replace;
@@ -64,7 +64,7 @@ impl GameWorld {
         }
         let is_ours = owner == self.uid;
         if is_ours || hands == Hands::Hero {
-            self.purse.earn(left);
+            self.purse.earn(left, Cause::Stall);
         }
         // Продажа из лап — труд хозяина, а не двора: в зачёт ярмарки она не идёт.
         if hands != Hands::Hero {

@@ -10,7 +10,7 @@ use crate::{
     },
     sound::Sound,
     state::State,
-    world::{building::is_fair_neighbor, phantom::Catch, purse::pail_source, Work},
+    world::{building::is_fair_neighbor, phantom::Catch, purse::pail_source, Cause, Work},
 };
 use alloc::{borrow::ToOwned, collections::VecDeque, format, string::String, vec, vec::Vec};
 use core::mem::take;
@@ -384,7 +384,7 @@ impl GameWorld {
             return format!("Копилка полна: {}", super::words::fishes(pail.fish));
         }
         let (count, owner) = (PAIL_STEP.min(pail.room()), pail.owner);
-        let count = self.purse.spend_up_to(count);
+        let count = self.purse.spend_up_to(count, Cause::PailIn);
         if count == 0 {
             return "Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя"
                 .to_owned();
@@ -512,7 +512,7 @@ impl GameWorld {
         let pail = cell.and_then(|cell| self.building_at(cell));
         let Some(pail) = pail.and_then(|i| self.pail_mut(i)) else {
             if owner == Some(self.uid) {
-                self.purse.earn(fish);
+                self.purse.earn(fish, Cause::Back);
                 self.note_fish(owner, household::LOST, -fish);
                 self.tell_returned(fish, "тебе в кошелёк");
             }
@@ -521,7 +521,7 @@ impl GameWorld {
         let back = fish.min(pail.room());
         pail.fish += back;
         pail.robbed.0 = (pail.robbed_tonight(day) - fish).max(0);
-        self.purse.earn(fish - back);
+        self.purse.earn(fish - back, Cause::Back);
         self.note_fish(owner, household::LOST, -fish);
         if let Some(cell) = cell {
             self.hear_at(cell, Sound::Coin, -8., 1.2);

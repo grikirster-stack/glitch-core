@@ -6,7 +6,7 @@
 
 pub mod words;
 
-use super::{power::ORES, GameWorld, Plant, STEP};
+use super::{power::ORES, GameWorld, Memo, Plant, STEP};
 use crate::{
     body::cell_of,
     catalog::{balance::*, Form, Item, Tile},
@@ -433,6 +433,7 @@ impl GameWorld {
             return;
         }
         self.bag.spend_held();
+        self.jot(Memo::Ate(Item::CURE_CANDY));
         self.hear(Sound::Pickup, -6.0, 1.5);
         self.potions.push(Potion::Cured);
         let mut hero = self.hero;
