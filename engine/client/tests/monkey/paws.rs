@@ -180,6 +180,10 @@ impl Paws {
             assert!(!letter.trim().is_empty(), "другу отправили пустоту");
             app.shared(dice.once_in(2));
         }
+        if let Some(report) = app.asks_report() {
+            assert!(!report.trim().is_empty(), "пустой отчёт о проблеме");
+            app.reported(dice.once_in(2));
+        }
         app.asks_quit();
     }
 

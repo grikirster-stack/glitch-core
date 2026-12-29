@@ -211,8 +211,8 @@ pub struct App {
     /// Просит вставить скопированное и отправить другу эти слова.
     pasting: bool,
     letter: Option<String>,
-    /// В письме — отчёт о проблеме: ответ буфера обмена о нём, а не о коде для друга.
-    reporting: bool,
+    /// Отчёт для буфера обмена; коды друзьям отправляются отдельно.
+    report: Option<String>,
     /// Что записало прошлое падение игры, пока о нём не рассказали.
     crash: Option<String>,
     /// Почему не открылся файл, который он выбрал.
@@ -313,7 +313,7 @@ impl App {
             quitting: false,
             pasting: false,
             letter: None,
-            reporting: false,
+            report: None,
             crash: problem::last_crash(dir),
             refusal: None,
             gallery: None,
@@ -491,12 +491,6 @@ impl App {
 
     /// Легли ли эти слова в буфер обмена.
     pub fn shared(&mut self, done: bool) {
-        if std::mem::take(&mut self.reporting) {
-            if done && self.crash.take().is_some() {
-                problem::crash_told(self.data_folder());
-            }
-            return self.reported(done);
-        }
         match &mut self.scene {
             Some(scene) => scene.shared(done),
             None => self.menu_shared(done),
@@ -523,8 +517,7 @@ impl App {
             .as_ref()
             .map(|scene| scene.problem_lines())
             .unwrap_or_default();
-        self.letter = Some(problem::report(&head, &world, self.crash.as_deref()));
-        self.reporting = true;
+        self.report = Some(problem::report(&head, &world, self.crash.as_deref()));
     }
 
     /// Прошлое падение игры ждёт, чтобы о нём рассказали.
@@ -532,8 +525,16 @@ impl App {
         self.crash.is_some()
     }
 
+    /// Отчёт, который игрок попросил скопировать. Результат возвращается через [`App::reported`].
+    pub fn asks_report(&mut self) -> Option<String> {
+        self.report.take()
+    }
+
     /// Лёг ли отчёт в буфер обмена: сказать об этом там, откуда его просили.
-    fn reported(&mut self, done: bool) {
+    pub fn reported(&mut self, done: bool) {
+        if done && self.crash.take().is_some() {
+            problem::crash_told(self.data_folder());
+        }
         match &mut self.scene {
             Some(scene) => scene.reported(done),
             None => self.menu_reported(done),

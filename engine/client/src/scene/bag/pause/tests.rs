@@ -636,14 +636,15 @@ fn a_problem_report_names_the_build_and_the_world_but_not_the_player() {
     player.press(Action::Close);
     player.click("Настройки");
     player.click("Нашёл ошибку?");
-    let report = player.app.asks_share().expect("отчёт ждёт буфера обмена");
+    assert!(player.app.asks_share().is_none());
+    let report = player.app.asks_report().expect("отчёт ждёт буфера обмена");
     assert!(report.starts_with("Мур-Глитч на Rust · "), "{report}");
     assert!(report.contains("Мир: свободная игра"), "{report}");
     assert!(report.contains("Лента: Котик нашёл яблоко"), "{report}");
     assert!(report.ends_with("Что случилось? Напиши здесь:"), "{report}");
     let title = player.scene().world.title.clone();
     assert!(title.is_empty() || !report.contains(&title), "{report}");
-    player.app.shared(true);
+    player.app.reported(true);
     assert!(player.told().starts_with("Отчёт скопирован"));
     assert_eq!(player.page(), Some(Page::Settings));
     // Отчёт не мешает коду для друга: его ответ — прежний.

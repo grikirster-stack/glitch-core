@@ -150,10 +150,22 @@ def test(adb):
         # Берём фактическую область после поворота экрана и скрытия системных панелей.
         time.sleep(1)
 
-    # Обычный первый запуск. «Играть» сразу ведёт в первую главу. До первого дела она не записывается.
+    # В чистом тестовом пакете оставляем запись прошлого сбоя до первого запуска.
+    adb("shell", f"run-as {PACKAGE} sh -c 'mkdir -p files && echo smoke-test > files/crash.txt'")
     offset = len(events())
     open_menu()
     wait("SOUND")
+    check(press(62, y=343).get("menu") == 1, "«Нашёл ошибку?» не оставило игру в главном меню")
+    # Ответ Java должен дойти до Rust. Содержимое буфера у Android не читаем.
+    deadline = time.monotonic() + 8
+    while True:
+        names = adb("shell", "run-as", PACKAGE, "ls", "files").split()
+        if "crash-told.txt" in names and "crash.txt" not in names:
+            break
+        check(time.monotonic() < deadline, "После копирования отчёта осталось напоминание о сбое")
+        time.sleep(0.3)
+
+    # «Играть» сразу ведёт в первую главу. До первого дела она не записывается.
     game = press(430, y=146)
     check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в первую главу. {game}")

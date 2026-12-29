@@ -325,6 +325,9 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 if let Some(letter) = client.app.asks_share() {
                     client.app.shared(clipboard::write(window, &letter));
                 }
+                if let Some(report) = client.app.asks_report() {
+                    client.app.reported(clipboard::write(window, &report));
+                }
             }
             WM_CHAR if client.app.writing_sign() => {
                 if let Some(ch) = char::from_u32(msg.key as u32).filter(|ch| !ch.is_control()) {
