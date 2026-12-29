@@ -9,18 +9,19 @@ use std::{
     cmp::Reverse,
     collections::BTreeMap,
     fs::{self, File, Metadata},
-    io::{self, Read},
+    io,
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 /// Вызывается до публикации каталога миров. Берём только слоты из списка
 /// переноса: история без основного файла не должна воскресить удалённую игру.
+/// Ответ — слоты, где нет ни мира, ни копии, из которой его можно вернуть.
 pub(crate) fn import(
     own: &Path,
     godot: &Path,
     slots: &BTreeMap<String, PathBuf>,
-) -> io::Result<()> {
+) -> io::Result<Vec<String>> {
     checked(godot, Metadata::is_dir)?.ok_or_else(invalid)?;
     for file in fs::read_dir(godot)? {
         let file = file?;
@@ -40,9 +41,9 @@ pub(crate) fn import(
             continue;
         }
         let dir = directory(own, path)?;
-        // Обрыв одной записи не отнимает остальные. Ошибка диска, напротив,
-        // прерывает весь перенос: не публикуем недописанную папку.
-        let Some((saved, at)) = unpack(&file.path())? else {
+        // Запись, которую не прочесть, не отнимает остальные. Не вышло записать
+        // копию — напротив, прерываем весь перенос: не публикуем недописанную папку.
+        let Some((saved, at)) = unpack(&file.path()) else {
             continue;
         };
         fs::create_dir_all(&dir)?;
@@ -53,44 +54,27 @@ pub(crate) fn import(
         )?;
     }
 
-    for path in slots.values() {
+    let mut lost = Vec::new();
+    for (slot, path) in slots {
         let dir = directory(own, path)?;
-        if checked(path, Metadata::is_file)?.is_none() {
-            recover(own, path, &dir)?;
+        if checked(path, Metadata::is_file)?.is_none() && !recover(own, path, &dir)? {
+            lost.push(slot.clone());
         }
     }
-    Ok(())
+    Ok(lost)
 }
 
-fn unpack(path: &Path) -> io::Result<Option<(LegacySave, SystemTime)>> {
-    let info = checked(path, Metadata::is_file)?.ok_or_else(invalid)?;
+fn unpack(path: &Path) -> Option<(LegacySave, SystemTime)> {
+    let info = checked(path, Metadata::is_file).ok()??;
     if info.len() > 64 * 1024 * 1024 {
-        return Ok(None);
+        return None;
     }
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(info.len() + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 != info.len() {
-        return Err(invalid());
-    }
-    let Ok(bundle) = Bundle::read(&bytes) else {
-        return Ok(None);
-    };
-    let Ok(main) = LegacySave::read(&bundle.main) else {
-        return Ok(None);
-    };
-    if main.grid().is_err() {
-        return Ok(None);
-    }
-    let at = match u64::try_from(bundle.at) {
-        Ok(secs) if secs > 0 => UNIX_EPOCH.checked_add(Duration::from_secs(secs)),
-        _ => None,
-    };
-    let at = match at {
-        Some(at) => at,
-        None => info.modified()?,
-    };
+    let bundle = Bundle::read(&fs::read(path).ok()?).ok()?;
+    let main = LegacySave::read(&bundle.main).ok()?;
+    main.grid().ok()?;
+    let secs = u64::try_from(bundle.at).ok().filter(|&secs| secs > 0);
+    let at = secs.and_then(|secs| UNIX_EPOCH.checked_add(Duration::from_secs(secs)));
+    let at = at.or_else(|| info.modified().ok())?;
 
     // У каждого снимка свой набор краёв. Время их файлов в GCPK не хранилось.
     let written = worlds::unix(at);
@@ -99,7 +83,7 @@ fn unpack(path: &Path) -> io::Result<Option<(LegacySave, SystemTime)>> {
         file,
         written,
     });
-    Ok(Some((worlds::with_parks(main, parks.collect()), at)))
+    Some((worlds::with_parks(main, parks.collect()), at))
 }
 
 fn write(path: &Path, bytes: &[u8], at: SystemTime) -> io::Result<()> {
@@ -111,9 +95,9 @@ fn write(path: &Path, bytes: &[u8], at: SystemTime) -> io::Result<()> {
 
 /// Основное сохранение повреждено. В порядке меню пробуем целые записи
 /// со всеми краями. Только здесь проверяем их полным открытием мира.
-fn recover(own: &Path, path: &Path, dir: &Path) -> io::Result<()> {
+fn recover(own: &Path, path: &Path, dir: &Path) -> io::Result<bool> {
     if checked(dir, Metadata::is_dir)?.is_none() {
-        return Err(io::Error::other("Мир повреждён, а целых копий нет"));
+        return Ok(false);
     }
     let mut order = Vec::new();
     for copy in records(dir)? {
@@ -129,10 +113,10 @@ fn recover(own: &Path, path: &Path, dir: &Path) -> io::Result<()> {
             continue;
         };
         if Origin::of(&saved).validate(saved, Some(player)).is_ok() {
-            return write(path, &bytes, at);
+            return write(path, &bytes, at).map(|()| true);
         }
     }
-    Err(io::Error::other("Не удалось восстановить мир из истории"))
+    Ok(false)
 }
 
 #[cfg(test)]
@@ -260,12 +244,12 @@ mod tests {
     }
 
     #[test]
-    fn a_broken_main_without_a_readable_copy_stops_publication() {
+    fn a_broken_main_without_a_readable_copy_is_named() {
         let (godot, own, path) = setup("broken");
         let slots = BTreeMap::from([("1".into(), path.clone())]);
         fs::write(godot.join("auto_1.e1.gcpk"), b"broken").unwrap();
         fs::write(godot.join("auto_2.d1.gcpk"), bundle(BASE, None)).unwrap();
-        assert!(import(&own, &godot, &slots).is_err());
+        assert_eq!(import(&own, &godot, &slots).unwrap(), ["1"]);
         assert!(!path.exists() && !own.join("2.mgw").exists());
         assert_eq!(fs::read(godot.join("auto_1.e1.gcpk")).unwrap(), b"broken");
         fs::remove_dir_all(godot).unwrap();

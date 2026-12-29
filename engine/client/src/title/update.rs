@@ -440,8 +440,8 @@ mod tests {
     #[test]
     fn a_press_asks_again_then_opens_the_file_and_tells_what_to_do() {
         let systems = [
-            ("windows", "windows-x86_64.zip", 3),
-            ("android", "android.apk", 2),
+            ("windows", "windows-update.zip", 3),
+            ("android", "android-beside.apk", 2),
         ];
         for (system, end, last) in systems {
             let mut trip = game(&format!("update-press-{system}"), system, Some("0.94.1"));
@@ -452,7 +452,7 @@ mod tests {
             // Пока меню стояло открытым, вышла версия ещё свежее.
             answer(app, Some("0.94.2"));
             let link = app.asks_link().unwrap();
-            let file = format!("rust-v0.94.2/mur-glitch-rust-v0.94.2-{end}");
+            let file = format!("v0.94.2/mur-glitch-v0.94.2-{end}");
             assert!(link.ends_with(&file), "{link}");
             app.link_opened(true);
             assert!(app.summary().ends_with(" update=2"));
@@ -519,7 +519,7 @@ mod tests {
         app.asks_web();
         answer(app, None);
         let package = app.asks_package().expect("APK ждёт загрузки");
-        assert!(package.url.ends_with("rust-v0.94.1-android.apk"));
+        assert!(package.url.ends_with("v0.94.1-android-beside.apk"));
         assert_eq!(package.sum().len(), 64);
         assert!(app.asks_link().is_none() && words(app).contains("Через браузер"));
         app.package_ready(true);
@@ -534,7 +534,7 @@ mod tests {
         // Установщика нет — остаётся браузер.
         app.package_ready(false);
         tap(app, RIGHT);
-        assert!(app.asks_link().unwrap().ends_with("android.apk"));
+        assert!(app.asks_link().unwrap().ends_with("android-beside.apk"));
         app.link_opened(true);
         assert!(words(app).contains("Открой скачанный файл"));
     }
@@ -560,7 +560,7 @@ mod tests {
         // «Браузер»: дальше всё как там, где игра сама себя не ставит.
         tap(app, RIGHT);
         let link = app.asks_link().unwrap();
-        assert!(link.ends_with("rust-v0.94.2-windows-x86_64.zip"));
+        assert!(link.ends_with("v0.94.2-windows-update.zip"));
         app.link_opened(true);
         assert!(words(app).contains("«Извлечь"));
         tap(app, MIDDLE);
@@ -625,10 +625,7 @@ mod tests {
         app.menu_pick(Pick::Update, 1);
         app.asks_web();
         answer(app, None);
-        assert!(app
-            .asks_link()
-            .unwrap()
-            .ends_with("/releases/tag/rust-v0.94.1"));
+        assert!(app.asks_link().unwrap().ends_with("/releases/tag/v0.94.1"));
         assert!(page(app).is_none());
         app.link_opened(false);
         assert!(words(app).contains("Браузер не открылся"));

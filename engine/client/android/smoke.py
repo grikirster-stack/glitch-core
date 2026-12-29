@@ -27,6 +27,23 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def call(serial, *args, data=None, timeout=60):
+    """Команда adb и её ответ байтами. Под нагрузкой эмулятор на секунду пропадает из виду. До него команда тогда не дошла,
+    и её можно повторить."""
+    for left in reversed(range(6)):
+        answer = subprocess.run(["adb", "-s", serial, *args], input=data, capture_output=True, timeout=timeout)
+        said = answer.stderr.decode("utf-8", "replace").strip()
+        is_lost = said.endswith("device offline") or said.endswith(f"device '{serial}' not found")
+        if answer.returncode == 0 or not is_lost or not left:
+            break
+        print(f"adb: {said}, повторяем", flush=True)
+        time.sleep(3)
+    if answer.returncode:
+        print(said, flush=True)
+    answer.check_returncode()
+    return answer.stdout
+
+
 def numbers(state):
     """Состояние игры «имя=число» через пробел."""
     return {name: int(value) for name, value in (part.split("=") for part in state.split())}
@@ -92,7 +109,7 @@ def news(version, apk):
     place = f"http://10.0.2.2:{server.server_port}"
     file = {"url": place + "/next.apk", "size": len(game), "sha256": hashlib.sha256(game).hexdigest()}
     channel = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
-                          "page": f"{RELEASES}/tag/rust-v{version}", "files": {"android": file}}).encode()
+                          "page": f"{RELEASES}/tag/v{version}", "files": {"android": file}}).encode()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield place + "/rust.json", file["url"], asked, is_ready
@@ -532,9 +549,8 @@ def main():
     check(len(emulators) == 1, "Нужен один работающий эмулятор Android")
 
     def adb(*args, binary=False):
-        result = subprocess.check_output(["adb", "-s", emulators[0], *args],
-                                         text=not binary, timeout=60)
-        return result if binary else result.strip()
+        result = call(emulators[0], *args)
+        return result if binary else result.decode("utf-8", "replace").strip()
 
     check(adb("shell", "getprop", "ro.kernel.qemu") == "1", "Только для эмулятора")
     check(not adb("shell", "pm", "list", "packages", PACKAGE),

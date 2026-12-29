@@ -122,7 +122,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     };
     crate::problem::watch_crashes(&dir);
     let game = if upgrade != 0 {
-        crate::worlds::upgrade::start(&dir)
+        crate::worlds::upgrade::start(&dir).map(App::instead_of_godot)
     } else {
         App::game(&dir).map(App::at_menu)
     };

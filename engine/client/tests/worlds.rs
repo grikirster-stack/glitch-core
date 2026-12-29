@@ -104,7 +104,7 @@ fn own_worlds_come_first_and_open_where_the_hero_stood() {
     app.render(&mut map);
 
     // Из файла, который не открылся, в мир не попасть.
-    for reason in ["Файл повреждён", "Мир из старой игры"] {
+    for reason in ["Файл повреждён", "Очень старый мир"] {
         press(&mut app, Action::Right);
         assert!(app.summary().contains(reason), "{}", app.summary());
         let mut page = map.clone();
