@@ -80,7 +80,6 @@ mod zoom;
 pub(crate) use words::color;
 
 use crate::{
-    atlas,
     keys::Labels,
     pad::Pad,
     screen::{Device, Frame, STAGE},
@@ -967,7 +966,7 @@ impl Scene {
         self.fire();
         let (book, album) = (self.world.book, self.world.album);
         if noted {
-            let land = atlas::name(self.world.land.biome);
+            let land = crate::title::land_key(self.world.land.biome);
             let (known, all) = (book.count(), Biome::ALL.len());
             self.announce(format!(
                 "В книге рецептов новый край: {land}, {known} из {all}"

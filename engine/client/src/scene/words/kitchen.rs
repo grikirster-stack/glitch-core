@@ -1,5 +1,6 @@
 //! Что говорят печка и котёл. Смысл — из строк их скриптов, scripts/machines/oven.gd и
 //! cauldron.gd.
+use crate::title::land_key;
 use mur_glitch_core::{
     brew::{self, GIFTS},
     catalog::{balance::OVEN_SETS, Item},
@@ -133,7 +134,7 @@ pub(super) fn story(world: &GameWorld, building: &Building, turn: usize) -> Opti
     for land in Biome::ALL {
         if land != here && world.book.has(land) {
             let recipe = gifts(world, &world.land_recipe(land));
-            lines.push(format!("Из книги рецептов, {}: {recipe}", land_name(land)));
+            lines.push(format!("Из книги рецептов, {}: {recipe}", land_key(land)));
         }
     }
     Some(lines.swap_remove(turn % lines.len()))
@@ -181,7 +182,7 @@ pub(super) fn refused(world: &GameWorld) -> String {
     let held = world.bag.selected_stack().item;
     let grows = |land: &Biome| brew::larder(*land).contains(&held);
     match Biome::ALL.into_iter().find(grows) {
-        Some(land) => format!("Это дар другого края: {}", land_name(land)),
+        Some(land) => format!("Это дар другого края: {}", land_key(land)),
         None => format!("В котёл кладут: {}", gifts(world, &world.larder())),
     }
 }
@@ -204,8 +205,4 @@ pub(super) fn brewed(world: &GameWorld, brewed: Brewed) -> Option<String> {
         .into(),
         (_, false) => return None,
     })
-}
-
-fn land_name(land: Biome) -> &'static str {
-    crate::atlas::name(land)
 }

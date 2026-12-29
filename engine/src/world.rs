@@ -164,7 +164,7 @@ pub use play_map::PlayMapError;
 pub use playtest::{Record, Sight};
 pub use plight::Plight;
 pub use potion::{
-    words::{blend_name, cure_name},
+    words::{blend_halves, blend_name, cure_name},
     Potion,
 };
 pub use power::{Burner, Ember, Pharos, Sky, Work};
