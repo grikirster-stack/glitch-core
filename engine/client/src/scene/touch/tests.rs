@@ -5,7 +5,7 @@ use super::super::{
     *,
 };
 use super::*;
-use crate::{pad::Round, screen::Screen, worlds};
+use crate::{pad::Round, screen::Screen, worlds, App};
 use mur_glitch_core::{
     beams::Device as Part,
     catalog::{Item, Machine, Tile},
@@ -213,6 +213,69 @@ fn finger_digs_while_it_holds_and_waits_for_the_second_one() {
     scene.world.set_tile(far.x, far.y, Tile::DIRT.0);
     live(&mut scene, 2.);
     assert_eq!(tile(&scene, far), Tile::DIRT.0);
+}
+
+#[test]
+fn two_fingers_bring_the_world_closer_and_farther() {
+    let dir = std::env::temp_dir().join(format!("mur-pinch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = App::open(&dir).unwrap().with_device(Device::Touch);
+    app.scene = Some(Box::new(phone()));
+    let frame = app.fit(PHONE);
+    let scale = |app: &App| app.scene.as_ref().unwrap().scale();
+    let (x, y) = {
+        let scene = app.scene.as_ref().unwrap();
+        over(scene, beside(scene, 0, -4))
+    };
+    // Палец слева и палец справа от этой точки, как их присылает телефон.
+    let put = |app: &mut App, far: i32, down: bool| {
+        app.pointer(0, x - far, y, down);
+        app.pointer(1, x + far, y, down);
+        app.advance(17);
+    };
+    let settle = |app: &mut App| (0..60).for_each(|_| app.advance(17));
+
+    // Мир растёт вместе с пальцами, а дальше предела не идёт.
+    let mut seen = Vec::new();
+    for far in [40, 50, 64, 80, 120] {
+        put(&mut app, far, true);
+        seen.push(scale(&app));
+    }
+    assert_eq!(seen, [1., 1.25, 1.6, 2., 2.]);
+    // Отпустили — камера доезжает до ближайшей ступени, где рисунок ровный.
+    put(&mut app, 56, true);
+    assert_eq!(scale(&app), 1.4);
+    put(&mut app, 56, false);
+    settle(&mut app);
+    assert_eq!(scale(&app), 1.5);
+
+    // Свели — двор целиком, и рисунок подробнее кадра. Кнопки при этом стоят где стояли.
+    put(&mut app, 120, true);
+    put(&mut app, 30, true);
+    put(&mut app, 30, false);
+    settle(&mut app);
+    assert_eq!(scale(&app), 0.5);
+    assert_eq!(app.canvas(), (frame.0 * 2, frame.1 * 2));
+    let mut dots = vec![0; frame.0 * frame.1 * 4];
+    app.render(&mut dots);
+    let jump = middle(app.scene.as_ref().unwrap().pad.key(Key::Jump));
+    app.pointer(0, jump.0, jump.1, true);
+    app.pointer(0, jump.0, jump.1, false);
+    app.advance(50);
+    assert!(!app.scene.as_ref().unwrap().world.hero.on_ground);
+    let kept = worlds::profile(&app.worlds, None).zoom;
+    assert!((kept - 1.1).abs() < 1e-9, "выбор запомнился: {kept}");
+
+    // Щипок оборвало окно: камера не застывает между ступенями.
+    settle(&mut app);
+    put(&mut app, 40, true);
+    put(&mut app, 100, true);
+    let scene = app.scene.as_mut().unwrap();
+    scene.drop_fingers();
+    put(&mut app, 100, false);
+    settle(&mut app);
+    assert_eq!(scale(&app), 1.5);
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

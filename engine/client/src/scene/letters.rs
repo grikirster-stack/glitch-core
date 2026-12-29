@@ -129,8 +129,7 @@ impl Scene {
     fn place_paper(&self, paper: &Paper) -> Place {
         let big = if self.phone { 2 } else { 1 };
         let words = self.labels().line(&paper.sheet.text);
-        let (left, top) = self.corner();
-        let (middle, low) = (paper.at.x as i32 - left, paper.at.y as i32 - top);
+        let (middle, low) = self.onto((paper.at.x as i32, paper.at.y as i32));
         let north = self.shape.insets[1] + GAP;
         let mut blocks = vec![self.bars_area(), self.map_area()];
         blocks.extend(self.pad_areas().into_iter().chain(self.team_area()));

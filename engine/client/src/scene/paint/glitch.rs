@@ -1,7 +1,7 @@
 //! Пиксельный вариант шейдера GlitchFx. Читаем цвета до сдвига, в том числе
 //! когда два соседних блока ссылаются друг на друга. Хватает запаса в одну строку.
 
-use super::{blend, bytes, Canvas, ZOOM};
+use super::{blend, bytes, Canvas};
 use mur_glitch_core::{
     art::pal,
     catalog::Rgba,
@@ -13,7 +13,8 @@ fn ink(c: Rgba) -> u32 {
     u32::from_be_bytes([255, r, g, b])
 }
 
-pub(super) fn draw(canvas: &mut Canvas, fx: Frame) {
+/// `dot` — сколько точек экрана Godot в точке холста.
+pub(super) fn draw(canvas: &mut Canvas, fx: Frame, dot: f32) {
     if fx.calm {
         let color = ink(fx.tint());
         let share = (fx.alpha() * 256.).round() as i32;
@@ -30,7 +31,7 @@ pub(super) fn draw(canvas: &mut Canvas, fx: Frame) {
         let v = (x * 12.9898 + y * 78.233 + seed).sin() * 43_758.547;
         v - v.floor()
     };
-    let px = fx.px / ZOOM as f32;
+    let px = fx.px / dot;
     let (w, h) = canvas.size;
     let mut source = vec![0; w as usize];
     // UV проходит через середину точки кадра. Текстура за краем повторяет крайний цвет.
@@ -121,7 +122,7 @@ pub(super) fn draw(canvas: &mut Canvas, fx: Frame) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::ZOOM, *};
     use mur_glitch_core::{
         glitch::{Glitch, Kind, View},
         math::Vec2,
@@ -143,7 +144,7 @@ mod tests {
         let mut src: Vec<_> = (0..57 * 49).map(|p| 0xff000000 | (p * 37)).collect();
         let original = src.clone();
         let fx = frame(Kind::RelayStart, false, 0.55);
-        draw(&mut Canvas::new(&mut src, (57, 49)), fx);
+        draw(&mut Canvas::new(&mut src, (57, 49)), fx, ZOOM as f32);
         // Центр источника в точности на стыке двух точек. Берётся правая.
         assert_eq!(src[11 * 57 + 27], original[11 * 57 + 30]);
         assert_ne!(src, original);
@@ -155,6 +156,7 @@ mod tests {
         draw(
             &mut Canvas::new(&mut dots, (57, 49)),
             frame(Kind::DoppelReveal, true, 2.),
+            ZOOM as f32,
         );
         let expected = 0xff000000 | blend(0x404040, 0xf0306a, 36);
         assert!(dots.iter().all(|&dot| dot == expected));
@@ -169,6 +171,7 @@ mod tests {
         draw(
             &mut Canvas::new(&mut dots, (57, 49)),
             frame(Kind::DoppelStrike, false, 2.),
+            ZOOM as f32,
         );
         assert_ne!(dots, original);
         for (old, new) in original.into_iter().zip(dots) {

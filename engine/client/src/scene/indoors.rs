@@ -49,6 +49,9 @@ impl Scene {
             self.indoors = room.map(|room| Indoors::new(&self.world, room));
             self.camera = self.aim();
         }
+        if self.zoom.is_landing && self.indoors.is_none() {
+            self.show_city();
+        }
         let (Some(room), Some(indoors)) = (self.world.room(), &mut self.indoors) else {
             return;
         };

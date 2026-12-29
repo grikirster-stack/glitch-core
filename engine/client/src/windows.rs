@@ -125,6 +125,7 @@ extern "system" {
 #[link(name = "gdi32")]
 extern "system" {
     fn PatBlt(dc: Handle, x: i32, y: i32, w: i32, h: i32, op: u32) -> i32;
+    fn SetStretchBltMode(dc: Handle, mode: i32) -> i32;
     fn StretchDIBits(
         dc: Handle,
         x: i32,
@@ -168,12 +169,16 @@ const CLOSE_REQUESTED: u32 = 0x8003;
 // Процедура окна может вызываться также при перемещении и растягивании окна.
 // Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
 thread_local! {
-    static FRAME: RefCell<Frame> = const { RefCell::new(Frame { pixels: Vec::new(), size: (0, 0) }) };
+    static FRAME: RefCell<Frame> = const {
+        RefCell::new(Frame { pixels: Vec::new(), size: (0, 0), canvas: (0, 0) })
+    };
 }
 
 struct Frame {
     pixels: Vec<u32>,
     size: Size,
+    /// Точек в рисунке. Издалека он подробнее кадра.
+    canvas: Size,
 }
 
 /// Нарисовать кадр под окно этого размера.
@@ -187,8 +192,9 @@ fn draw(client: &mut Client, size: (i32, i32)) {
         ..Screen::default()
     });
     FRAME.with_borrow_mut(|shown| {
-        shown.size = size;
-        shown.pixels.resize(size.0 * size.1, 0);
+        (shown.size, shown.canvas) = (size, client.app.canvas());
+        let (wide, tall) = shown.canvas;
+        shown.pixels.resize(wide * tall, 0);
         client.app.render(&mut shown.pixels);
     });
 }
@@ -220,15 +226,20 @@ unsafe fn paint(window: Handle) {
         PatBlt(dc, 0, 0, r.right, v.y, BLACKNESS);
         PatBlt(dc, 0, v.y + v.h, r.right, r.bottom - v.y - v.h, BLACKNESS);
     }
-    let info = BitmapHeader {
-        size: std::mem::size_of::<BitmapHeader>() as u32,
-        width: v.frame.0,
-        height: -v.frame.1, // Первая строка в памяти — верхняя.
-        planes: 1,
-        bits: 32,
-        rest: [0; 6],
-    };
     FRAME.with_borrow(|frame| {
+        let info = BitmapHeader {
+            size: std::mem::size_of::<BitmapHeader>() as u32,
+            width: frame.canvas.0 as i32,
+            height: -(frame.canvas.1 as i32), // Первая строка в памяти — верхняя.
+            planes: 1,
+            bits: 32,
+            rest: [0; 6],
+        };
+        // Подробный рисунок бывает и больше окна. Тогда соседние точки смешиваем, а не выбрасываем через одну.
+        const COLORONCOLOR: i32 = 3;
+        const HALFTONE: i32 = 4;
+        let shrinks = v.w < info.width || v.h < -info.height;
+        SetStretchBltMode(dc, if shrinks { HALFTONE } else { COLORONCOLOR });
         StretchDIBits(
             dc,
             v.x,

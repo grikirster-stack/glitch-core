@@ -174,7 +174,6 @@ extern "system" fn Java_com_glitchcore_episode_Episode_resize(
             dpi,
             insets: [left, top, right, bottom],
         });
-        session.pixels.resize(wide * tall, 0);
         (wide << 16 | tall) as i32
     })
 }
@@ -207,16 +206,29 @@ extern "system" fn Java_com_glitchcore_episode_Episode_back(_: Java, _: Java) ->
     })
 }
 
+/// Прошло столько времени. Ответ — сколько точек в следующем рисунке: ширина в старших битах, высота в младших.
+/// Издалека он подробнее кадра.
 #[no_mangle]
-extern "system" fn Java_com_glitchcore_episode_Episode_frame(
-    env: Java,
+extern "system" fn Java_com_glitchcore_episode_Episode_advance(
+    _: Java,
     _: Java,
     elapsed_ms: i32,
-    pixels: Java,
-) {
+) -> i32 {
+    SESSION.with_borrow_mut(|current| {
+        let Some(session) = current else { return 0 };
+        session.app.advance(elapsed_ms.max(0) as u32);
+        let (wide, tall) = session.app.canvas();
+        (wide << 16 | tall) as i32
+    })
+}
+
+/// Нарисовать кадр в массив такого размера.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_draw(env: Java, _: Java, pixels: Java) {
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
-            session.app.advance(elapsed_ms.max(0) as u32);
+            let (wide, tall) = session.app.canvas();
+            session.pixels.resize(wide * tall, 0);
             session.app.render(&mut session.pixels);
             let data = &session.pixels;
             // JNI копирует весь кадр сразу и проверяет границы массива назначения.

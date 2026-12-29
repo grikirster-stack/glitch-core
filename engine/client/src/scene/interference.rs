@@ -70,10 +70,11 @@ impl Scene {
         }
         let (w, h) = self.shape.size;
         let (left, top) = self.corner();
+        let zoom = 2. * self.scale();
         View {
             size: Vec2::new(w.into(), h.into()) * 2.,
-            origin: Vec2::new(left.into(), top.into()) * -2.,
-            zoom: 2.,
+            origin: Vec2::new(left.into(), top.into()) * -zoom,
+            zoom: zoom as f32,
         }
     }
 

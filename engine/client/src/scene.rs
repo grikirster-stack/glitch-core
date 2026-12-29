@@ -73,6 +73,7 @@ mod wings;
 mod words;
 mod worms;
 mod yard_friend;
+mod zoom;
 pub(crate) use words::color;
 
 use crate::{
@@ -191,6 +192,10 @@ pub(crate) struct Scene {
     gait: Gait,
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
+    /// Во сколько раз мир в кадре крупнее обычного.
+    zoom: zoom::Zoom,
+    /// Мир в своих точках: отсюда его растягивают на кадр.
+    lens: RefCell<Vec<u32>>,
     editor: Option<editor::Editor>,
     /// Мазки остаются при прогулке по этой карте до смены края или загрузки.
     walking_history: Option<Box<mur_glitch_core::editor::stroke::History>>,
@@ -441,6 +446,8 @@ impl Scene {
             view,
             gait: Gait::default(),
             camera: (0., 0.),
+            zoom: zoom::Zoom::default(),
+            lens: RefCell::default(),
             editor: None,
             walking_history: None,
             sketches: Default::default(),
@@ -571,9 +578,6 @@ impl Scene {
 
     /// Подогнать мир под кадр и устройство: повернули телефон, растянули окно.
     pub fn fit(&mut self, shape: Frame, device: Device) {
-        if self.shape.size != shape.size {
-            self.sky = Sky::new(self.world.land.biome, shape.size, &self.world.clock);
-        }
         if self.shape != shape && self.display.is_some() {
             // После поворота на месте буквы может оказаться «Стереть всё».
             self.drop_steering();
@@ -583,6 +587,7 @@ impl Scene {
         self.phone = self.by_touch();
         self.pad = pad(shape);
         self.drop_fingers();
+        self.refit();
         if let Some(editor) = &mut self.editor {
             editor.resize(shape);
         }
@@ -615,7 +620,7 @@ impl Scene {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
         let at = self.focus();
-        let ((wide, tall), edge) = (self.shape.size, self.edge());
+        let ((wide, tall), edge) = (self.field(), self.edge());
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }
@@ -623,7 +628,7 @@ impl Scene {
     /// Выше этой точки камера не поднимается. Комната бывает и выше края мира.
     fn roof(&self) -> i32 {
         if self.indoors.is_some() {
-            -self.shape.size.1
+            -self.field().1
         } else {
             0
         }
@@ -631,7 +636,7 @@ impl Scene {
 
     /// Дальше этого угла кадр вышел бы за край мира.
     fn edge(&self) -> (i32, i32) {
-        let (wide, tall) = self.shape.size;
+        let (wide, tall) = self.field();
         let side = |cells: usize, frame: i32| cells as i32 * SIZE - frame;
         (side(terrain::WIDTH, wide), side(terrain::HEIGHT, tall))
     }
@@ -641,7 +646,7 @@ impl Scene {
         if let Some(camera) = self.editor_camera() {
             return camera.center();
         }
-        let ((left, top), (wide, tall)) = (self.camera, self.shape.size);
+        let ((left, top), (wide, tall)) = (self.camera, self.field());
         Vec2::new(left + f64::from(wide / 2), top + f64::from(tall / 2))
     }
 
@@ -674,14 +679,8 @@ impl Scene {
             let (origin, size) = camera.view_rect();
             return Rect::new(origin.x, origin.y, size.x, size.y);
         }
-        let ((left, top), (wide, tall)) = (self.corner(), self.shape.size);
+        let ((left, top), (wide, tall)) = (self.corner(), self.field());
         Rect::new(left as f32, top as f32, wide as f32, tall as f32)
-    }
-
-    /// Точка мира под точкой кадра.
-    fn under(&self, (x, y): (i32, i32)) -> Vec2 {
-        let (left, top) = self.corner();
-        Vec2::new((left + x).into(), (top + y).into())
     }
 
     /// Постройка под прицелом, если лапа до неё достаёт. Работник — это его место. Из комнаты до
@@ -756,6 +755,8 @@ impl Scene {
             Action::Place => self.tool = Tool::Build,
             Action::WorkshopClock if !self.has_window() => self.cycle_clock(),
             Action::Pulse => self.pulse = !self.has_window(),
+            Action::ZoomIn => self.zoom_by(1.),
+            Action::ZoomOut => self.zoom_by(-1.),
             _ => (),
         }
     }

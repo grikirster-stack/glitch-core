@@ -249,6 +249,10 @@ pub struct App {
     quiet: u32,
     notice: Option<(&'static str, u64)>,
     meter: RefCell<Meter>,
+    /// Слой плашек и окон поверх подробного кадра.
+    front: RefCell<Vec<u32>>,
+    /// Начинать ли новую игру с общего плана двора. Проверкам нужен сразу обычный кадр.
+    shows_yard: bool,
     /// На сколько секунд местные часы впереди гринвичских.
     zone: i64,
 }
@@ -342,6 +346,8 @@ impl App {
             quiet: 0,
             notice: None,
             meter: RefCell::default(),
+            front: RefCell::default(),
+            shows_yard: !gate && !cfg!(test),
             zone: 0,
         })
     }
@@ -963,6 +969,15 @@ impl App {
         }
     }
 
+    /// Приближение камеры тоже помнит профиль. Не записалось — в следующий раз игра начнёт с прежнего, не беда.
+    fn keep_zoom(&mut self) {
+        let zoom = self.scene.as_mut().and_then(|scene| scene.zoom_to_keep());
+        if let Some(zoom) = zoom {
+            self.profile.zoom = zoom;
+            let _ = worlds::set(&self.worlds, "view", "zoom", Variant::Float(zoom));
+        }
+    }
+
     /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
     fn keep_cards(&mut self) {
         let Some(scene) = &mut self.scene else { return };
@@ -1060,6 +1075,10 @@ impl App {
         self.start_world(world, cell);
         if let Some(scene) = &mut self.scene {
             scene.introduce(scene.world().daily_start());
+            // Начали не в лагере, а у места на карте — двора там не видно.
+            if self.shows_yard && cell.is_none() {
+                scene.show_yard();
+            }
         }
     }
 
@@ -2237,8 +2256,11 @@ impl App {
         }
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
+            let ctrl = self.keys[Action::Control as usize];
             if scene.editing() && !scene.has_window() {
-                scene.editor_wheel(turns, self.cursor, self.keys[Action::Control as usize]);
+                scene.editor_wheel(turns, self.cursor, ctrl);
+            } else if scene.wheel_zoom(turns, ctrl) {
+                // Колесо двигает камеру.
             } else if turns.abs() >= 1. {
                 scene.scroll(-turns as i32);
             }
@@ -2342,6 +2364,9 @@ impl App {
         }
         if id == MIDDLE && !self.editing() {
             self.touches.insert(id, Touch::Blocked);
+            if let Some(scene) = &mut self.scene {
+                scene.reset_zoom();
+            }
             return;
         }
         let in_view = self.frame.holds(at);
@@ -2684,8 +2709,7 @@ impl App {
                     }
                 }
             }
-            self.voice
-                .listen(scene.middle(), f64::from(self.frame.size.0));
+            self.voice.listen(scene.middle(), scene.breadth());
             let hums = if scene.is_still() {
                 Vec::new()
             } else {
@@ -2716,6 +2740,7 @@ impl App {
             self.keep_albums();
             self.keep_cards();
             self.keep_shifts();
+            self.keep_zoom();
             if dawned || autosave {
                 let written = self.store();
                 if let (Some(day), Ok(()), Some(file)) = (day, &written, &self.version) {
@@ -2739,9 +2764,24 @@ impl App {
         }
     }
 
-    /// Рисует кадр. Точек в нём столько, сколько ответил [`App::fit`].
+    /// Ширина и высота холста под следующий кадр. Издалека мир мельче точек кадра, и холст становится вдвое
+    /// подробнее, а касания и щелчки всё равно считаются в точках кадра.
+    pub fn canvas(&self) -> (usize, usize) {
+        let (wide, tall) = self.frame.size;
+        let grain = self.grain();
+        ((wide * grain) as usize, (tall * grain) as usize)
+    }
+
+    fn grain(&self) -> i32 {
+        let scene = self.scene.as_ref().filter(|_| !self.in_menu());
+        scene.map_or(1, |scene| scene.grain())
+    }
+
+    /// Рисует кадр. Точек в нём столько, сколько ответил [`App::canvas`].
     pub fn render(&self, pixels: &mut [u32]) {
-        let mut canvas = Canvas::new(pixels, self.frame.size);
+        let grain = self.grain();
+        let (wide, tall) = self.frame.size;
+        let mut canvas = Canvas::new(pixels, (wide * grain, tall * grain));
         canvas.lang = tr::Lang::from_code(&self.profile.language);
         if self.in_menu() {
             self.draw_menu(&mut canvas);
@@ -2749,15 +2789,22 @@ impl App {
         }
         if let Some(scene) = &self.scene {
             let start = Instant::now();
-            scene.draw(&mut canvas);
-            if !scene.has_window() {
-                self.reload
-                    .draw(&mut canvas, self.frame.size.0 / 2, scene.editing(), start);
-            }
-            let mut meter = self.meter.borrow_mut();
-            meter.drawn(start.elapsed());
-            if meter.shown {
-                meter.draw(&mut canvas);
+            scene.draw_land(&mut canvas);
+            let front = |canvas: &mut Canvas<'_>| {
+                scene.draw_front(canvas);
+                if !scene.has_window() {
+                    self.reload.draw(canvas, wide / 2, scene.editing(), start);
+                }
+                let mut meter = self.meter.borrow_mut();
+                meter.drawn(start.elapsed());
+                if meter.shown {
+                    meter.draw(canvas);
+                }
+            };
+            if grain == 1 {
+                front(&mut canvas);
+            } else {
+                canvas.draw_coarse(grain, &mut self.front.borrow_mut(), front);
             }
             return;
         }

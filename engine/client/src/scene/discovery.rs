@@ -66,7 +66,7 @@ impl Scene {
         let title = format!("НОВЫЙ ЦВЕТ: {}", words::color(mask));
         let line = EFFECT[usize::from(mask)];
         let wide = 62 + text::width(&title, 2).max(text::width(line, 1));
-        let hero = self.world.hero.position.y.round() as i32 - self.corner().1;
+        let (_, hero) = self.onto((0, self.world.hero.position.y.round() as i32));
         let clear = self.card_area().map_or(0, |[x, _, wide, _]| x + wide + 4);
         let Some([x, y, w, h]) = area(self.shape, hero, wide, clear) else {
             return;
