@@ -42,8 +42,7 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
-    volcanic,
-    weather::{self, Mode},
+    volcanic, weather,
     world::{Grave, Phantom, Spot, Work},
     worldgen::World,
 };
@@ -303,11 +302,12 @@ fn weather_uses_the_logical_canvas_and_keeps_thin_needles_visible() {
 
 #[test]
 fn weather_changes_on_arrival_and_follows_the_editor_camera() {
+    use mur_glitch_core::weather::Mode;
     let mut scene = super::tests::terrace();
-    scene.world.land.biome = Biome::Snow;
+    scene.world.land.weather = Mode::Snow;
     scene.step_effects(1.);
     assert_eq!(scene.weather.fade(), 1.);
-    scene.world.land.biome = Biome::Mushroom;
+    scene.world.land.weather = Mode::Spores;
     scene.arrive();
     scene.step_effects(0.25);
     assert_eq!(scene.weather.fade(), 0.375);
@@ -414,7 +414,7 @@ impl Scene {
         // В обзоре котик спрятан над картой. Белка не пугается пролетающей камеры.
         let hero = camera.is_none().then_some(world.hero.position);
         // Пока нет серверных правил WorldPack.weather(), погоду задаёт биом.
-        let mode = Mode::of(world.land.biome, "");
+        let mode = world.land.weather;
         let wanted = weather::wanted(&world.land.surface, world.room().is_none().then_some(eye));
         self.weather.step(dt, mode, wanted, world.eruption.heat());
         let cone = world.offers_cone();

@@ -463,7 +463,7 @@ impl GameWorld {
         }
         self.secret.hinted = true;
         let (seed, biome) = (self.land.seed, self.land.biome);
-        let gift = self.catalog.item(brew::recipe(seed, biome)[0]).name;
+        let gift = self.catalog.item(self.recipe()[0]).name;
         let who = NPCS[brew::librarian(seed, biome)].name;
         let words = "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: {gift}. Второй записан в старой книжке — она на полке в доме, где живёт {who}. Третий подскажет котёл: считай искорки над ним!";
         let words = words.replace("{gift}", &gift.to_lowercase());

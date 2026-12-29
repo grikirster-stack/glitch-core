@@ -7,12 +7,13 @@ use crate::{
     catalog::Rgba,
     math::{cos, sin, Vec2},
     rng::Rng,
+    state::State,
     terrain::Biome,
 };
 use alloc::vec::Vec;
 use core::f64::consts::TAU;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, State)]
 pub enum Mode {
     #[default]
     Clear,
@@ -27,19 +28,24 @@ pub enum Mode {
 impl Mode {
     /// Свой мир может выбрать снег, споры или чистое небо поверх погоды биома.
     pub fn of(biome: Biome, weather: &str) -> Self {
+        Self::named(weather).unwrap_or(match biome {
+            Biome::Snow => Self::Snow,
+            Biome::Mountains => Self::Flurry,
+            Biome::Mushroom => Self::Spores,
+            Biome::Hell => Self::Embers,
+            Biome::Forest => Self::Needles,
+            Biome::Bones => Self::Dust,
+            Biome::Meadow | Biome::City => Self::Clear,
+        })
+    }
+
+    /// Погода, которую назвал файл мира.
+    pub(crate) fn named(weather: &str) -> Option<Self> {
         match weather {
-            "snow" => Self::Snow,
-            "spores" => Self::Spores,
-            "none" => Self::Clear,
-            _ => match biome {
-                Biome::Snow => Self::Snow,
-                Biome::Mountains => Self::Flurry,
-                Biome::Mushroom => Self::Spores,
-                Biome::Hell => Self::Embers,
-                Biome::Forest => Self::Needles,
-                Biome::Bones => Self::Dust,
-                Biome::Meadow | Biome::City => Self::Clear,
-            },
+            "snow" => Some(Self::Snow),
+            "spores" => Some(Self::Spores),
+            "none" => Some(Self::Clear),
+            _ => None,
         }
     }
 

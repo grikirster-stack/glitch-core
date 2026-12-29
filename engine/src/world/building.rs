@@ -537,6 +537,13 @@ pub(super) fn records(machines: Vec<(Cell, worldgen::Machine)>) -> Vec<Variant> 
                 let fields = vec![("dir", number(dir.into())), ("coal", number(coal.into()))];
                 (Kind::Ember, fields)
             }
+            worldgen::Machine::Drawn(kind, fields) => {
+                let mut record = self::record(kind, cell, Vec::new());
+                for (key, value) in fields {
+                    record.set(&key, value);
+                }
+                return record;
+            }
         };
         self::record(kind, cell, own)
     };

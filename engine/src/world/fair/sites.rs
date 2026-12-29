@@ -459,7 +459,7 @@ impl GameWorld {
         };
         let ground = beside(lot, (dx, 1));
         self.set_tile(ground.x, ground.y, GRASS);
-        let kind = kind.native(self.land.biome);
+        let kind = self.land.native(kind);
         let mut tree = Plant::new(kind, ground);
         tree.born = plant::GROWN;
         if kind.takes_dna() {

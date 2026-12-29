@@ -37,7 +37,7 @@ impl GameWorld {
     pub(super) fn call_birds(&mut self) {
         let day = self.clock.day;
         let decided = self.flock.night == Some(day);
-        if self.is_workshop() || !self.clock.is_night() || decided {
+        if !self.rules().birds || !self.clock.is_night() || decided {
             return;
         }
         self.flock.night = Some(day);

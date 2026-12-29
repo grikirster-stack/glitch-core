@@ -122,6 +122,13 @@ func _ids() -> String:
 	out += "}\n\npub(super) const MACHINES: [(Machine, &str); %d] = [\n" % kinds.size()
 	for kind in kinds:
 		out += "    (Machine::%s, \"%s\"),\n" % [kind, kind]
+	out += "];\n\n/// Как предметы и клетки зовутся в файле мира, по порядку номеров (`WorldPack.item_id`, `tile_id`).\n"
+	out += "pub(super) const ITEMS: [&str; Item::COUNT] = [\n"
+	for id in _db.item_defs.size():
+		out += "    \"%s\",\n" % IDs.I.find_key(id)
+	out += "];\npub(super) const TILES: [&str; Tile::COUNT] = [\n"
+	for id in IDs.TILE_COUNT:
+		out += "    \"%s\",\n" % IDs.T.find_key(id)
 	return out + "];\n"
 
 
@@ -191,7 +198,14 @@ func _remarks() -> String:
 	out += "/// Блоки, которые мир кладёт сам.\n"
 	out += "pub(super) const NATURAL_TILES: &[Tile] = %s;\n" % _tile_list(_notes.NATURAL_TILES)
 	out += "/// Блоки только из старых сохранений.\n"
-	return out + "pub(super) const OLD_TILES: &[Tile] = %s;\n" % _tile_list(_notes.OLD_TILES)
+	out += "pub(super) const OLD_TILES: &[Tile] = %s;\n" % _tile_list(_notes.OLD_TILES)
+	var alone: Dictionary = _notes.ALONE.duplicate()
+	alone[_notes.REVEAL_HOW["worker"]] = _notes.REVEAL_HOW["guest"]
+	out += "/// Где нет ниндзя, котики приходят работать сами: заметка и что говорить вместо неё (`ItemNotes.said`).\n"
+	out += "pub(super) const ALONE: [(&str, &str); %d] = [\n" % alone.size()
+	for note: String in alone:
+		out += "    (%s, %s),\n" % [_text(note), _text(alone[note])]
+	return out + "];\n"
 
 
 func _tile_list(ids: Array) -> String:
