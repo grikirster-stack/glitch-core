@@ -149,6 +149,16 @@ fn is_russian(text: &str) -> bool {
         .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
 }
 
+/// Число с дробью и ничего больше: «0,5», «−1.25».
+fn is_fraction(text: &str) -> bool {
+    let digits = text.trim_start_matches(['-', '−']);
+    let Some((whole, part)) = digits.split_once([',', '.']) else {
+        return false;
+    };
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    is_number(whole) && is_number(part)
+}
+
 thread_local! {
     /// Уже узнанные строки: карточку и ленту рисуют каждый кадр.
     static SAID: std::cell::RefCell<HashMap<(usize, String), Option<String>>> = Default::default();
@@ -156,6 +166,37 @@ thread_local! {
 
 /// Глубже этого вставки в вставках не разбираем.
 const DEPTH: usize = 3;
+
+/// Языки телефона, для которых исходный русский — свой (`Tr.SOURCE_LOCALES`).
+const SOURCE_LOCALES: [&str; 4] = ["ru", "be", "kk", "uk"];
+
+/// Язык телефона или компьютера, как его назвала система: «en-US», «pt_BR», «in». Пусто — не узнали.
+static SYSTEM: OnceLock<String> = OnceLock::new();
+/// Язык из ключа запуска `--lang=`: на один запуск, в профиль не пишется.
+static LAUNCH: OnceLock<String> = OnceLock::new();
+
+/// Система назвала свой язык. Зовут один раз, до того как игра откроется.
+pub fn set_system_language(code: &str) {
+    let _ = SYSTEM.set(code.into());
+}
+
+/// Ключ запуска `--lang=en`: игра откроется на этом языке, выбор игрока не меняется.
+pub fn set_launch_language(code: &str) {
+    let _ = LAUNCH.set(code.into());
+}
+
+/// Язык из ключа запуска.
+pub(crate) fn launch_language() -> Option<&'static str> {
+    LAUNCH.get().map(String::as_str)
+}
+
+/// Язык системы, если она его назвала.
+pub(crate) fn system_language() -> Option<&'static str> {
+    SYSTEM
+        .get()
+        .map(String::as_str)
+        .filter(|code| !code.is_empty())
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Lang(usize);
@@ -174,6 +215,45 @@ impl Lang {
 
     pub fn next(self) -> Self {
         Self((self.0 + 1) % COLUMNS.len())
+    }
+
+    /// Перевод закончен: такой язык включается сам у нового игрока (`ready` в i18n/languages.json).
+    pub fn is_ready(self) -> bool {
+        self.0 == 0
+            || self
+                .metadata()
+                .is_some_and(|info| info.flag("ready", false))
+    }
+
+    /// Язык нового игрока, у которого телефон говорит на `system` (`Tr.default_for`): русскому, белорусскому,
+    /// казахскому и украинскому — исходный русский, остальным — готовый перевод их языка или английский, а пока
+    /// готовых нет — русский.
+    pub fn for_new_player(system: &str) -> Self {
+        let code = system.split(['-', '_']).next().unwrap_or_default();
+        let code = code.to_ascii_lowercase();
+        // Старые телефоны зовут индонезийский по-старому.
+        let code = if code == "in" { "id" } else { code.as_str() };
+        if SOURCE_LOCALES.contains(&code) {
+            return Self::default();
+        }
+        let own = Self::from_code(code);
+        if own != Self::default() && own.is_ready() {
+            return own;
+        }
+        Some(Self::from_code("en"))
+            .filter(|english| english.is_ready())
+            .unwrap_or_default()
+    }
+
+    /// Число с дробью так, как его пишут на этом языке: «0,5» по-русски, «0.5» по-английски (`Tr.decimal`).
+    pub fn decimal(self, number: &str) -> String {
+        let mark = if self.0 == 0 {
+            ","
+        } else {
+            self.metadata()
+                .map_or(".", |info| info.text("decimal", "."))
+        };
+        number.replace([',', '.'], mark)
     }
 
     /// Этот язык для текстов Первой семёрки, которые собирает ядро (`Tales::new_in`).
@@ -300,6 +380,10 @@ impl Lang {
 
     fn say_at(self, text: &str, depth: usize) -> Option<String> {
         if !is_russian(text) {
+            // Дробь — со знаком этого языка: «0,5» по-русски, «0.5» по-английски.
+            if is_fraction(text) {
+                return Some(self.decimal(text));
+            }
             return Some(text.into());
         }
         let whole = self.text(text);
@@ -679,6 +763,55 @@ mod tests {
         assert_eq!(english.text("где вы?"), "where?");
     }
 
+    /// Новый игрок: русскоязычным — русский, остальным — готовый перевод их языка или английский. Пока готовых
+    /// переводов нет (`ready` в i18n/languages.json), все начинают по-русски, как и в Godot.
+    #[test]
+    fn a_new_player_gets_the_language_of_the_phone_only_when_it_is_ready() {
+        let ready: Vec<_> = COLUMNS
+            .iter()
+            .map(|(code, _)| Lang::from_code(code))
+            .filter(|lang| lang.is_ready())
+            .collect();
+        for system in ["ru-RU", "uk", "be_BY", "kk"] {
+            assert_eq!(Lang::for_new_player(system), Lang::default(), "{system}");
+        }
+        for (system, code) in [
+            ("en-US", "en"),
+            ("pt_BR", "pt"),
+            ("in", "id"),
+            ("tr-TR", "tr"),
+            ("es", "es"),
+        ] {
+            let own = Lang::from_code(code);
+            let english = Lang::from_code("en");
+            let want = if ready.contains(&own) {
+                own
+            } else if ready.contains(&english) {
+                english
+            } else {
+                Lang::default()
+            };
+            assert_eq!(Lang::for_new_player(system), want, "{system}");
+        }
+        assert_eq!(
+            Lang::for_new_player("ja-JP").code(),
+            if ready.contains(&Lang::from_code("en")) {
+                "en"
+            } else {
+                "ru"
+            }
+        );
+        assert_eq!(Lang::default().decimal("0.5"), "0,5");
+        assert_eq!(Lang::from_code("en").decimal("0,5"), "0.5");
+        assert_eq!(Lang::from_code("tr").decimal("1.25"), "1,25");
+        assert!(
+            is_fraction("0,5")
+                && is_fraction("−1.25")
+                && !is_fraction("5")
+                && !is_fraction("0,5 с")
+        );
+    }
+
     #[test]
     fn composed_lines_of_the_backpack_kitchen_and_farm_are_found() {
         let lines = [
@@ -695,7 +828,7 @@ mod tests {
             "В лапе: Бревно ×4. ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
             "Сундук с замочком",
             "Клик - сделать, сразу в рюкзак",
-            "Мигалка: 0.5 с горит, 0.5 с нет",
+            "Мигалка: 0,5 с горит, 0,5 с нет",
             "Датчик пускает луч когда ящик полон",
         ];
         for code in ["en", "es", "pt", "id", "tr"] {
@@ -706,6 +839,10 @@ mod tests {
                 assert!(is_shown, "{code}: {line} → {shown:?}");
             }
         }
+        // Дробь — со знаком языка: у английского точка, у испанского запятая.
+        let blinker = "Мигалка: 0,5 с горит, 0,5 с нет";
+        assert!(Lang::from_code("en").say(blinker).unwrap().contains("0.5"));
+        assert!(Lang::from_code("es").say(blinker).unwrap().contains("0,5"));
         // Слово по числу у перевода: одна рыбка и тридцать одна — разные формы.
         let spanish = Lang::from_code("es");
         assert_eq!(spanish.say("1 рыбку").as_deref(), Some("1 pez"));

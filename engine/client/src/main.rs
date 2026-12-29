@@ -244,6 +244,21 @@ fn smoke() -> io::Result<()> {
     result.and(cleanup)
 }
 
+/// Слово после флага: `--lang=en`. Последнее побеждает.
+fn text_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<String> {
+    let mut result = None;
+    arguments.retain(|argument| {
+        let Some(value) = argument.to_str().and_then(|s| s.strip_prefix(prefix)) else {
+            return true;
+        };
+        if !value.is_empty() {
+            result = Some(value.to_owned());
+        }
+        false
+    });
+    result
+}
+
 /// Неверный флаг игнорируем, последнее верное число побеждает.
 #[cfg(any(windows, test))]
 fn number_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<i32> {
@@ -262,6 +277,14 @@ fn number_flag(arguments: &mut Vec<std::ffi::OsString>, prefix: &str) -> Option<
 
 fn main() -> io::Result<()> {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    // Язык на один запуск, как `--lang=en` у версии на Godot: для проверок и скриншотов.
+    if let Some(code) = text_flag(&mut arguments, "--lang=") {
+        mur_episode::set_launch_language(&code);
+    }
+    #[cfg(windows)]
+    if let Some(code) = windows::system_language() {
+        mur_episode::set_system_language(&code);
+    }
     let mut flag = |name: &str| {
         let count = arguments.len();
         arguments.retain(|argument| argument != name);

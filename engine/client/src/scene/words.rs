@@ -574,13 +574,18 @@ fn switched(world: &GameWorld, cell: Cell) -> Option<String> {
             "Зеркало раздваивает луч",
             "Зеркало поворачивает весь луч",
         ),
-        (_, Device::Delay(_)) => format!("Задержка {:.1} с", seconds(&DELAY_TICKS)),
+        (_, Device::Delay(_)) => format!("Задержка {} с", fraction(seconds(&DELAY_TICKS))),
         (_, Device::Blinker { .. }) => {
-            let half = seconds(&BLINK_TICKS);
-            format!("Мигалка: {half:.1} с горит, {half:.1} с нет")
+            let half = fraction(seconds(&BLINK_TICKS));
+            format!("Мигалка: {half} с горит, {half} с нет")
         }
         _ => return None,
     })
+}
+
+/// Секунды с одной цифрой после запятой, как их пишут по-русски: «0,5». Перевод поставит знак своего языка.
+fn fraction(seconds: f64) -> String {
+    crate::tr::Lang::default().decimal(&format!("{seconds:.1}"))
 }
 
 pub(crate) fn color(mask: u8) -> &'static str {

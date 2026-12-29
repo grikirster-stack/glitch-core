@@ -68,6 +68,7 @@ struct BitmapHeader {
 
 #[link(name = "kernel32")]
 extern "system" {
+    fn GetUserDefaultLocaleName(name: *mut u16, size: i32) -> i32;
     fn GetModuleHandleW(name: *const u16) -> Handle;
     // Время — два 32-битных числа, младшее первым. Единица — десятая доля микросекунды.
     fn GetSystemTimeAsFileTime(time: *mut [u32; 2]);
@@ -466,6 +467,16 @@ pub fn show_error(error: &io::Error) {
             0x10,
         );
     }
+}
+
+/// Язык Windows: «en-US», «ru-RU». `None` — Windows не ответила.
+pub fn system_language() -> Option<String> {
+    // LOCALE_NAME_MAX_LENGTH.
+    let mut name = [0u16; 85];
+    let len = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+    // Длина считает и завершающий ноль.
+    let len = usize::try_from(len).ok()?.checked_sub(1)?;
+    String::from_utf16(&name[..len]).ok()
 }
 
 /// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.

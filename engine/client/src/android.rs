@@ -66,6 +66,19 @@ extern "system" fn Java_com_glitchcore_episode_Episode_prepare(
     }
 }
 
+/// Язык телефона, «en-US». Java отдаёт его раньше, чем открывает игру.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_locale(env: Java, _: Java, code: Java) {
+    let mut buf = [0; 64];
+    let len = unsafe { mur_copy_path(env, code, buf.as_mut_ptr(), buf.len() as i32) };
+    let code = usize::try_from(len)
+        .ok()
+        .and_then(|len| std::str::from_utf8(&buf[..len]).ok());
+    if let Some(code) = code {
+        crate::tr::set_system_language(code);
+    }
+}
+
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_notice(
     env: Java,
