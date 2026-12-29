@@ -41,14 +41,16 @@ impl Lake {
 }
 
 impl World {
-    pub(super) fn place_lakes(&mut self) {
+    /// `share` — во сколько раз озёр больше обычных трёх.
+    pub(super) fn place_lakes(&mut self, share: f64) {
         // В Адском краю вместо озёр лава.
         if self.biome == Biome::Hell {
             return;
         }
+        let most = (3. * share + 0.5) as usize;
         let mut rng = Rng::new(self.seed ^ SALT);
-        for _ in 0..60 {
-            if self.lakes.len() == 3 {
+        for _ in 0..60 * (most / 3).max(1) {
+            if self.lakes.len() == most {
                 break;
             }
             let w = rng.int(14, 22);

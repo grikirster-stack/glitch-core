@@ -231,6 +231,19 @@ fn machine(machine: &Machine) -> String {
         Machine::Scoreboard => "Scoreboard".to_string(),
         Machine::Lever { on } => format!("Lever {on}"),
         Machine::Ember { dir, coal } => format!("Ember {dir} {coal}"),
+        Machine::Drawn(kind, fields) => {
+            let field = |key| fields.iter().find(|(name, _)| name == key);
+            let number = |key| {
+                field(key)
+                    .and_then(|(_, value)| value.as_int())
+                    .unwrap_or(0)
+            };
+            match kind.key() {
+                "Lever" => format!("Lever {}", number("on") != 0),
+                "Ember" => format!("Ember {} {}", number("dir"), number("coal")),
+                kind => kind.to_string(),
+            }
+        }
     }
 }
 
@@ -381,34 +394,36 @@ fn main() -> io::Result<()> {
     let path = std::env::args_os().nth(1).expect("Укажите файл world.bin");
     let bytes = std::fs::read(path)?;
     let mut input = bytes.as_slice();
-    let (mut worlds, mut failures, mut lines) = (0, 0, 0);
+    let (mut worlds, mut towns, mut failures, mut lines) = (0, 0, 0, 0);
     let mut spent = Duration::ZERO;
     let batch = 2 * Biome::ALL.len();
     let mut batch_seed = 0;
     while !input.is_empty() {
         let home_seed = i64::from_le_bytes(read(&mut input)?);
         let seed = i64::from_le_bytes(read(&mut input)?);
-        // На каждом сиде (в том числе из --seeds) оба холста и все края в одном порядке.
-        if worlds % batch == 0 {
-            batch_seed = seed;
-        }
-        assert_eq!(seed, batch_seed);
-        let flat = worlds % batch >= Biome::ALL.len();
-        let canvas = if flat { "flat" } else { "world" };
-        assert_eq!(text(&mut input)?, canvas);
-        let home = if flat || worlds < batch {
-            seed
-        } else {
-            seed.wrapping_add(7)
-        };
-        assert_eq!(home_seed, home);
+        let canvas = text(&mut input)?;
         let biome = Biome::ALL[worlds % Biome::ALL.len()];
         assert_eq!(text(&mut input)?, biome.id());
         let profile = text(&mut input)?;
-        if flat {
-            assert_eq!(profile, GameWorld::flat_text(biome), "Холст {biome:?}");
-        } else {
-            assert!(profile.is_empty());
+        // Последними идут миры серверов — каждый во всех краях.
+        let is_town = canvas == "pack";
+        towns += usize::from(is_town);
+        if !is_town {
+            // На каждом сиде (в том числе из --seeds) оба холста и все края в одном порядке.
+            if worlds % batch == 0 {
+                batch_seed = seed;
+            }
+            let flat = worlds % batch >= Biome::ALL.len();
+            let is_home = flat || worlds < batch;
+            let home = seed.wrapping_add(if is_home { 0 } else { 7 });
+            assert_eq!((towns, seed, home_seed), (0, batch_seed, home));
+            assert_eq!(canvas, if flat { "flat" } else { "world" });
+            let expected = if flat {
+                GameWorld::flat_text(biome)
+            } else {
+                String::new()
+            };
+            assert_eq!(profile, expected, "Холст {biome:?}");
         }
         let surface = read::<WIDTH>(&mut input)?;
         let mut tiles = vec![0; WIDTH * HEIGHT];
@@ -416,10 +431,10 @@ fn main() -> io::Result<()> {
         let expected = text(&mut input)?;
 
         let start = Instant::now();
-        let world = if flat {
-            World::flat(seed, biome)
-        } else {
-            World::visit(home_seed, seed, biome)
+        let world = match canvas {
+            "pack" => World::of_pack(profile, seed, biome).expect("мир сервера"),
+            "flat" => World::flat(seed, biome),
+            _ => World::visit(home_seed, seed, biome),
         };
         spent += start.elapsed();
         let mut same = true;
@@ -461,11 +476,12 @@ fn main() -> io::Result<()> {
         failures += usize::from(!same);
         worlds += 1;
     }
-    assert!(worlds >= 3 * batch && worlds % batch == 0);
+    assert!(worlds - towns >= 3 * batch && (worlds - towns) % batch == 0);
+    assert!(towns > 0 && towns % Biome::ALL.len() == 0);
     assert_eq!(failures, 0, "Количество миров с расхождениями");
     println!(
-        "Godot и Rust совпали. Миров {worlds}, клеток {}, построек, растений и имён {lines}. \
-         В среднем {:.0} мс на мир",
+        "Godot и Rust совпали. Миров {worlds}, из них {towns} по файлам серверов, клеток {}, построек, растений и имён \
+         {lines}. В среднем {:.0} мс на мир",
         worlds * WIDTH * HEIGHT,
         spent.as_secs_f64() * 1000.0 / worlds as f64
     );

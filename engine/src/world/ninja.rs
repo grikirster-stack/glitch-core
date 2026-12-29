@@ -463,13 +463,13 @@ impl GameWorld {
         let luck = || Rng::new(self.squad_seed(7919)).chance(NINJA_NIGHT_CHANCE);
         let waits = |&who: &usize| self.waits_first(self.uid_of(who));
         let awaited = || self.squad.came != day - 1 && self.awake().iter().any(waits);
-        day >= NINJA_NIGHT_FROM.into() && (luck() || awaited())
+        self.rules().ninjas && day >= NINJA_NIGHT_FROM.into() && (luck() || awaited())
     }
 
     /// Раз за ночь решает, придёт ли отряд.
     pub(super) fn call_ninjas(&mut self) {
         let day = self.clock.day;
-        if self.is_workshop() || !self.clock.is_night() || self.squad.night == day {
+        if !self.rules().ninjas || !self.clock.is_night() || self.squad.night == day {
             return;
         }
         self.squad.night = day;

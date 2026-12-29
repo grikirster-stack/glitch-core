@@ -44,7 +44,7 @@ impl GameWorld {
         signed: bool,
     ) -> Result<usize, Barren> {
         self.can_sow(kind, c)?;
-        let mut plant = Plant::new(kind.native(self.land.biome), Cell { y: c.y + 1, ..c });
+        let mut plant = Plant::new(self.land.native(kind), Cell { y: c.y + 1, ..c });
         plant.born = GROWN;
         if signed && plant.kind.takes_dna() {
             plant.dna = self.sower.dna;

@@ -22,10 +22,22 @@ impl Item {
 }
 
 impl Catalog {
+    /// Заметка словами этого мира: где нет ниндзя, расколдовывать некого (`ItemNotes.said`).
+    pub fn said(&self, note: &'static str) -> &'static str {
+        let mut own = notes::ALONE.iter().filter(|_| self.has_guests);
+        let own = own.find(|(usual, _)| *usual == note);
+        own.map_or(note, |(_, said)| said)
+    }
+
+    /// Что это и зачем (`ItemNotes.about`).
+    pub fn about(&self, item: Item) -> &'static str {
+        self.said(item.note().about)
+    }
+
     /// Строка первой находки: «Хлам — чинит постройки…». Пусто — сказать нечего
     /// (`ItemNotes.first_line`).
     pub fn first_line(&self, item: Item) -> String {
-        let about = item.note().about;
+        let about = self.about(item);
         if about.is_empty() {
             return String::new();
         }
@@ -77,7 +89,7 @@ impl Catalog {
         if !known.has_blueprint(recipe.out) {
             return "Делается по чертежу. Чертежи дают терминалы: держи у них E".into();
         }
-        let hint = recipe.out.note().hint;
+        let hint = self.said(recipe.out.note().hint);
         match recipe.reveal {
             _ if !hint.is_empty() => hint.into(),
             Reveal::Found(keys) => {

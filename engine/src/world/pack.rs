@@ -3,26 +3,88 @@
 //! Ровная площадка мастерской — один конкретный текст Creative.canvas_text. Файл хранит JSON.stringify с сортировкой
 //! ключей. Могут отличаться три переводные строки и край, в котором начинали.
 //!
-//! Мир сервера (docs/world-packs.md) — обычный край, а в файле рассказ о нём, постройки и сосед. Постройки уже стоят в
-//! сохранении, сосед в Rust пока не живёт. Мир со своими правилами, блоками или рельефом не открываем: без них он был
-//! бы другим.
+//! Мир сервера (docs/world-packs.md) — край со своей землёй и своими правилами, а в файле ещё рассказ о нём, постройки и
+//! сосед. Постройки уже стоят в сохранении, сосед в Rust пока не живёт. Мир со своими блоками, рецептами или жителями не
+//! открываем: без них он был бы другим.
 use super::{Biome, Error, GameWorld, Player, Variant, World};
-use alloc::{format, string::String};
+use crate::{
+    catalog::Item,
+    clockwork::{cards::Card, Tape},
+    inventory::Stack,
+    state::State,
+    weather::Mode,
+    worldgen::{
+        town::{stacks, Builds},
+        PlantKind, Shape,
+    },
+};
+use alloc::{boxed::Box, format, string::String, vec::Vec};
 
 /// Имя соседа не длиннее (`Net.NICK_MAX`).
 const NICK: usize = 16;
 
 /// Что за файл мира лежит в сохранении.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) enum Pack {
     /// Ровная площадка и край, в котором её начинали.
     Canvas(Biome),
     /// Мир сервера.
-    Town,
+    Town(Box<Town>),
+}
+
+/// Мир сервера: какая в нём земля, чего на ней бояться и какие перфокарты оставил хозяин.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Town {
+    pub shape: Shape,
+    pub rules: Rules,
+    pub cards: Vec<Card>,
+}
+
+/// Чего бояться в этом мире. Обычный мир — [`Rules::default`].
+#[derive(Clone, Copy, Debug, PartialEq, State)]
+pub struct Rules {
+    /// Во сколько раз опаснее ночь. Ноль — теней нет.
+    pub danger: f64,
+    /// Во сколько раз больнее падать.
+    pub fall: f64,
+    pub ninjas: bool,
+    pub worms: bool,
+    pub birds: bool,
+    pub giant: bool,
+}
+
+impl Default for Rules {
+    fn default() -> Self {
+        Self {
+            danger: 1.,
+            fall: 1.,
+            ninjas: true,
+            worms: true,
+            birds: true,
+            giant: true,
+        }
+    }
 }
 
 /// Разделы файла мира, которых здесь ещё нет.
-const FOREIGN: [&str; 5] = ["world", "rules", "blocks", "recipes", "npcs"];
+const FOREIGN: [&str; 3] = ["blocks", "recipes", "npcs"];
+/// Числа, которые здесь ещё всегда обычные.
+const LAND: [(&str, f64); 4] = [
+    ("height", 44.),
+    ("tunnels", 4.),
+    ("lava", 1.),
+    ("trees", 1.),
+];
+const LAWS: [(&str, f64); 6] = [
+    ("day_length", 1.),
+    ("gravity", 1.),
+    ("jump", 1.),
+    ("regrow", 1.),
+    ("fatigue", 1.),
+    ("gifts", 1.),
+];
+/// Вещей в добавке к стартовому набору — не больше.
+const EXTRA: usize = 8;
 
 const AUTHOR: &str = r#"{"author":"#;
 const DESCRIPTION: &str = r#","description":"#;
@@ -59,19 +121,93 @@ fn origin(text: &str) -> Option<Biome> {
     Biome::ALL.into_iter().find(|biome| biome.id() == name)
 }
 
-/// Мир сервера, в котором всё можно оставить как у обычного края.
-fn is_town(text: &str) -> bool {
-    let is_blank = |part: &Variant| match part {
-        Variant::Nil => true,
-        Variant::Array(rows) => rows.is_empty(),
-        part => part.as_dictionary().is_some_and(|rows| rows.0.is_empty()),
-    };
-    let file = Variant::from_json(text);
-    let file = file.filter(|file| file.text("format", "") == "glitch-world/1");
-    file.is_some_and(|file| {
-        let mut foreign = FOREIGN.iter().filter_map(|part| file.get(part));
-        foreign.all(is_blank)
-    })
+/// Во сколько раз больше обычного. Не названо — столько же, лишнее Godot обрезает (`WorldPack._clamp`).
+fn times(part: &Variant, key: &str, most: f64) -> f64 {
+    let named = part.get(key).and_then(Variant::as_float);
+    named.map_or(1., |times| times.clamp(0., most))
+}
+
+fn is_usual(part: &Variant, numbers: &[(&str, f64)]) -> bool {
+    let mut numbers = numbers.iter();
+    numbers.all(|&(key, usual)| part.float(key, usual) == usual)
+}
+
+impl Town {
+    /// `None` — в этом мире есть то, чего здесь ещё нет.
+    fn read(file: &Variant) -> Option<Self> {
+        let part = |key| file.get(key).unwrap_or(&Variant::Nil);
+        let (land, laws) = (part("world"), part("rules"));
+        let is_known = FOREIGN.iter().all(|key| file.list(key).is_empty())
+            && is_usual(land, &LAND)
+            && is_usual(laws, &LAWS)
+            && laws.get("starter_kit").is_none()
+            && extra(laws).is_some();
+        (is_known && file.text("format", "") == "glitch-world/1").then_some(())?;
+        let ores = land.get("ores").and_then(Variant::as_dictionary);
+        let mut ores = ores.into_iter().flat_map(|ores| &ores.0);
+        ores.all(|(_, share)| share.as_float() == Some(1.))
+            .then_some(())?;
+        let usual = Shape::default();
+        let plants = land.get("plants").unwrap_or(&Variant::Nil);
+        let kinds = plants.list("kinds").iter().filter_map(Variant::as_str);
+        let wild: Vec<PlantKind> = kinds.filter_map(PlantKind::from_name).collect();
+        // Своя сакура, яблоня или пальма меняет ещё и просьбы о плодах, а они здесь смотрят только на край.
+        let fruit = [PlantKind::Sakura, PlantKind::Apple, PlantKind::Palm];
+        if wild.iter().any(|kind| fruit.contains(kind)) {
+            return None;
+        }
+        let shape = Shape {
+            relief: crate::terrain::Relief {
+                hills: times(land, "hills", 3.),
+                caves: times(land, "caves", 2.),
+                ..usual.relief
+            },
+            lakes: times(land, "lakes", 3.),
+            density: times(plants, "density", 3.),
+            wild,
+            weather: Mode::named(land.text("weather", "")),
+            builds: Builds::read(file)?,
+        };
+        let mobs = laws.get("mobs").unwrap_or(&Variant::Nil);
+        let danger = if laws.flag("phantoms", true) {
+            times(laws, "night_danger", 3.)
+        } else {
+            0.
+        };
+        let rules = Rules {
+            danger,
+            fall: times(laws, "fall_damage", 3.),
+            ninjas: mobs.flag("ninja", true),
+            worms: mobs.flag("worm", true),
+            birds: mobs.flag("birds", true),
+            giant: mobs.flag("giant", true),
+        };
+        // Карту хозяин подписывает своим именем, а где соседа нет — автор мира.
+        let author = keeper(file).unwrap_or_else(|| file.text("author", "").into());
+        let cards = file.list("cards").iter().map(|card| {
+            let tape = Tape::from_words(card.text("tape", ""))?;
+            Card::new(&tape, &author)?.named(card.text("name", ""))
+        });
+        let cards = cards.collect::<Option<Vec<Card>>>()?;
+        Some(Self {
+            shape,
+            rules,
+            cards,
+        })
+    }
+}
+
+/// Как зовут соседа этого мира.
+fn keeper(file: &Variant) -> Option<String> {
+    let name = file.get("keeper")?.text("name", "").trim();
+    (!name.is_empty()).then(|| name.chars().take(NICK).collect())
+}
+
+/// Добавка к стартовому набору. `None` — такого предмета нет.
+fn extra(laws: &Variant) -> Option<Vec<(Item, i32)>> {
+    let stacks = stacks(laws.list("starter_extra"), EXTRA)?;
+    let line = |stack: Stack| (stack.item, stack.count as i32);
+    Some(stacks.into_iter().map(line).collect())
 }
 
 /// Признак холста не зависит от режима игры. При перелёте исходный текст
@@ -82,10 +218,21 @@ pub(super) fn profile(data: &Variant) -> Result<Option<Pack>, Error> {
         Some(Variant::String(text)) if text.is_empty() => Ok(None),
         Some(Variant::String(text)) => match origin(text) {
             Some(biome) => Ok(Some(Pack::Canvas(biome))),
-            None if is_town(text) => Ok(Some(Pack::Town)),
-            None => Err(Error::Pack),
+            None => {
+                let file = Variant::from_json(text).ok_or(Error::Pack)?;
+                let town = Town::read(&file).ok_or(Error::Pack)?;
+                Ok(Some(Pack::Town(town.into())))
+            }
         },
         _ => Err(Error::Pack),
+    }
+}
+
+impl World {
+    /// Край мира сервера по его файлу. `None` — такого мира здесь ещё нет.
+    pub fn of_pack(file: &str, seed: i64, biome: Biome) -> Option<Self> {
+        let town = Town::read(&Variant::from_json(file)?)?;
+        Some(Self::visit_town(town.shape, seed, biome))
     }
 }
 
@@ -100,11 +247,49 @@ impl GameWorld {
         origin(self.rest.text("world_pack", "")).is_some()
     }
 
+    fn pack_file(&self) -> Option<Variant> {
+        Variant::from_json(self.rest.text("world_pack", ""))
+    }
+
+    /// Чего бояться в этом мире. В мастерской (`WorldPack.peaceful`) и на звезде — некого.
+    pub fn rules(&self) -> Rules {
+        if self.is_workshop() || self.is_star() {
+            Rules {
+                danger: 0.,
+                ninjas: false,
+                worms: false,
+                birds: false,
+                giant: false,
+                ..self.rules
+            }
+        } else {
+            self.rules
+        }
+    }
+
+    /// Ночью здесь не ходит и не летает никто, кого стоит бояться (`WorldPack.calm_nights`).
+    pub fn is_night_calm(&self) -> bool {
+        let rules = self.rules();
+        rules.danger <= 0. && !rules.ninjas && !rules.birds
+    }
+
+    /// Мир только что поднят: правила в нём такие.
+    pub(super) fn set_rules(&mut self, rules: Rules) {
+        self.rules = rules;
+        self.traits.world_fall_damage = rules.fall;
+        self.catalog.has_guests = self.has_guests();
+    }
+
+    /// Что в этом мире дают котику сверх обычного набора (`rules.starter_extra`).
+    pub(super) fn extra_kit(&self) -> Vec<(Item, i32)> {
+        let file = self.pack_file();
+        let laws = file.as_ref().and_then(|file| file.get("rules"));
+        laws.and_then(extra).unwrap_or_default()
+    }
+
     /// Как зовут соседа, который держит этот мир. Сам он в Rust ещё не переехал: стоят его табличка и сундук.
     pub fn keeper(&self) -> Option<String> {
-        let file = Variant::from_json(self.rest.text("world_pack", ""))?;
-        let name = file.get("keeper")?.text("name", "").trim();
-        (!name.is_empty()).then(|| name.chars().take(NICK).collect())
+        keeper(&self.pack_file()?)
     }
 
     /// Что сказать у его таблички.
