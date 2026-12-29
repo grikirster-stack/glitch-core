@@ -35,6 +35,7 @@ mod hud;
 mod hurts;
 mod indoors;
 mod interference;
+mod keeper;
 mod kitten;
 mod knock;
 mod letters;
@@ -1321,6 +1322,7 @@ impl Scene {
             self.begin_recap();
         }
         self.hear_crew();
+        self.hear_resident();
         self.hear_show();
         self.hear_clockwork(self.world.solved);
         self.hear_gifts();
@@ -1356,6 +1358,11 @@ impl Scene {
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);
+            }
+            // У таблички соседа мира — хроника: в ней видно, что он сделал и кто ему помог.
+            Some(Reply::Foreign(cell)) if self.world.is_keeper_post(cell) => {
+                self.shelf = Shelf::World;
+                self.open_journal();
             }
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));

@@ -2,13 +2,13 @@
 //! — это блоки котика, которые сосед снял со своих построек, и то, что котик положил сам, пока сосед не пустил это в дело.
 //! Что соседу не пригодится, он через двадцать секунд выставляет к табличке: сундук — не чужой склад.
 
-use super::{add, count_of, rules::Print, Counts, Keeper, Post};
+use super::{add, count_of, rules::Print, spend, Counts, Keeper, Post};
 use crate::{
     catalog::{Item, Place, Tile},
     drops::{Drop, MAGNET},
     inventory::Stack,
     paws::Event,
-    world::{GameWorld, Loot},
+    world::{Chest, GameWorld, Loot},
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -39,7 +39,7 @@ pub(super) fn owe(book: &mut Book, uid: i64, item: Item, count: u32) {
 /// За котиком числится меньше.
 fn repay(book: &mut Book, uid: i64, item: Item, count: u32) {
     if let Some((_, counts)) = book.iter_mut().find(|(known, _)| *known == uid) {
-        super::spend(counts, item, count);
+        spend(counts, item, count);
     }
     book.retain(|(_, counts)| !counts.is_empty());
 }
@@ -377,6 +377,22 @@ impl GameWorld {
             *count = (*count).min(count_of(&stock, *item));
         }
         own.retain(|&(_, count)| count > 0);
+        own
+    }
+
+    /// Сколько вещей в каждой ячейке открытого сундука соседа — котика, чей ход: своё раскладывается по стопкам по порядку
+    /// (`chest_mine_marks`).
+    pub fn own_in_slots(&self) -> [u32; Chest::SIZE] {
+        let mut own = [0; Chest::SIZE];
+        let opened = self.opened().filter(|_| self.opens_keeper_chest());
+        let Some(chest) = opened.and_then(|i| self.buildings[i].chest.as_ref()) else {
+            return own;
+        };
+        let mut left = self.own_in_keeper_chest();
+        for (own, stack) in own.iter_mut().zip(&chest.slots) {
+            *own = count_of(&left, stack.item).min(stack.count);
+            spend(&mut left, stack.item, *own);
+        }
         own
     }
 

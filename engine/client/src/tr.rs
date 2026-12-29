@@ -429,6 +429,7 @@ impl Lang {
             .or_else(|| self.keyed(text, depth))
             .or_else(|| self.spoken(text, depth))
             .or_else(|| self.tallied(text, depth))
+            .or_else(|| self.quoted(text, depth))
             .or_else(|| self.raised_shape(text, depth))
             .or_else(|| self.song(text))
     }
@@ -562,6 +563,14 @@ impl Lang {
             return None;
         }
         Some(format!("{} {count}", self.say_at(thing, depth)?))
+    }
+
+    /// Название в кавычках, которое ядро вставило в строку: «Ёлка с огнями». Кавычки — этого языка.
+    fn quoted(self, text: &str, depth: usize) -> Option<String> {
+        let name = text.strip_prefix('«')?.strip_suffix('»')?;
+        let is_whole = !name.contains(['«', '»']);
+        let name = is_whole.then(|| self.say_at(name, depth))??;
+        Some(self.quote(&name))
     }
 
     /// Перечисление, которое ядро склеило из строк словаря через запятую («подрастут саженцы (3), созреют

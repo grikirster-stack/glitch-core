@@ -146,7 +146,10 @@ pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
                 "В норе живёт {name}. Позови его в другую нору — тогда эту можно забрать"
             );
         }
-        Denial::Unready => "Эта постройка пока не работает",
+        Denial::Post => match world.charter() {
+            Some(charter) => return format!("Это табличка: тут живёт {}", charter.name),
+            None => "Эту табличку не забрать",
+        },
         Denial::Soiled => birds::SOILED,
         Denial::Fused => blast::BURNS,
         Denial::Barren(why) => barren(why),
@@ -537,6 +540,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
 
 fn opens(world: &GameWorld, cell: Cell) -> bool {
     chest_at(world, cell)
+        || world.is_keeper_post(cell)
         || takes_sample(world, cell)
         || board_at(world, cell)
         || world.neuron(cell).is_some()

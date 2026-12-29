@@ -17,7 +17,7 @@ use mur_glitch_core::{
     weather,
     world::{
         save::{decode, encode},
-        Console, GameWorld, Input, KnockStage, Player,
+        Console, GameWorld, Input, KnockStage, Player, Reply,
     },
     worldgen::Cell,
 };
@@ -95,11 +95,12 @@ fn post(tree: &Variant) -> Cell {
 }
 
 #[test]
-fn murgrad_opens_as_an_ordinary_meadow_and_its_neighbor_is_away() {
+fn murgrad_opens_as_an_ordinary_meadow_where_its_neighbor_lives() {
     let saved = save(MURGRAD);
     let at = post(&saved.data);
     let mut world = GameWorld::open(saved, PLAYER).unwrap();
-    assert_eq!(world.keeper().as_deref(), Some("Пончик"));
+    assert_eq!(world.charter().unwrap().name, "Пончик");
+    assert!(world.keeper().is_some() && world.is_keeper_post(at));
     // Ни двора у лагеря, ни того, кто стучит снизу, в наших мирах нет.
     assert!(!world.land.has_yard && world.next_letter().is_none());
     assert!(GameWorld::new(31337, Biome::Meadow, PLAYER).land.has_yard);
@@ -126,12 +127,11 @@ fn murgrad_opens_as_an_ordinary_meadow_and_its_neighbor_is_away() {
         ..Input::default()
     };
     world.play(press);
-    let words = "Тут живёт сосед Пончик. Сейчас он в отъезде — загляни позже";
-    assert_eq!(world.said, [words]);
-    // Держать E не значит слушать его каждый шаг, и табличку этим не снять.
+    assert_eq!(world.reply, Some(Reply::Foreign(at)), "журнал мира");
+    // Держать E не значит открывать его каждый шаг, и табличку этим не снять.
     for _ in 0..180 {
         world.play(press);
-        assert!(!world.said.iter().any(|said| said == words));
+        assert_eq!(world.reply, None);
     }
     assert_eq!(
         world.building_at(at).map(|i| world.buildings[i].kind),
@@ -149,9 +149,17 @@ fn murgrad_opens_as_an_ordinary_meadow_and_its_neighbor_is_away() {
         });
     }
     assert_eq!(world.knock.stage, KnockStage::default());
-    let back = decode(&encode(&world.save())).unwrap();
-    assert_eq!(back.data.text("world_pack", ""), MURGRAD);
-    assert_eq!(GameWorld::open(back, PLAYER).unwrap().save(), world.save());
+    assert_eq!(world.save().text("world_pack", ""), MURGRAD);
+    // Сосед после записи начинает дорогу от таблички, поэтому сверяем вторую запись с третьей.
+    let reopen = |world: &GameWorld| {
+        let saved = decode(&encode(&world.save())).unwrap();
+        GameWorld::open(saved, PLAYER).unwrap()
+    };
+    let opened = reopen(&world);
+    assert!(
+        reopen(&opened).save() == opened.save(),
+        "запись не сошлась"
+    );
 }
 
 #[test]
@@ -524,5 +532,5 @@ fn worlds_with_more_of_their_own_are_not_opened_yet() {
     }
     let plain = r#"{"format": "glitch-world/1", "rules": {}, "blocks": [], "keeper": {}}"#;
     let world = GameWorld::open(save(plain), PLAYER).unwrap();
-    assert_eq!(world.keeper(), None);
+    assert!(world.keeper().is_none() && world.charter().is_none());
 }

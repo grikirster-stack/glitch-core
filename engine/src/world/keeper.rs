@@ -18,9 +18,9 @@ mod words;
 pub(super) use rules::Print;
 pub use words::{Line, Voice};
 
-use super::{GameWorld, Work, STEP};
+use super::{work::Ground, GameWorld, Work, STEP};
 use crate::{
-    body::{center, TILE},
+    body::{cell_of, center, TILE},
     catalog::{balance::GEL_EVERY, Item, Tile},
     dna::Patch,
     keeper::{Case, Charter},
@@ -454,14 +454,23 @@ impl GameWorld {
         }
     }
 
-    /// Как он стоит, место — в мире.
+    /// Как он стоит, место — в мире. Без дороги он дымком идёт только сквозь стены, а на открытом месте его видно.
     pub fn keeper_stance(&self) -> Option<Stance> {
         let post = &self.buildings[self.keeper_post()?];
         let stance = self.keeper()?.stance();
+        let at = center((post.cell.x, post.cell.y)) + stance.at;
+        let (x, y) = cell_of(at.offset(0.0, -6.0));
         Some(Stance {
-            at: center((post.cell.x, post.cell.y)) + stance.at,
+            at,
+            is_smoke: stance.is_smoke && !Ground(&self.cells).is_open(Cell { x, y }),
             ..stance
         })
+    }
+
+    /// Сколько секунд он на экране: по этим часам он дышит и перебирает лапками.
+    pub fn keeper_time(&self) -> f64 {
+        let post = self.keeper_post();
+        post.map_or(0.0, |i| self.buildings[i].work_time)
     }
 
     /// Взять соседа из его постройки: пока он занят, остальной мир свободен.

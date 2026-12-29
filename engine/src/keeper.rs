@@ -365,6 +365,11 @@ impl Charter {
         })
     }
 
+    /// Под каким номером его помнит «Не слушать»: у котиков номера больше нуля, а у него — из имени и меньше.
+    pub fn ear(&self) -> i64 {
+        -1 - i64::from(hash::text(&self.name))
+    }
+
     /// Держит ли он эту постройку.
     pub(crate) fn holds(&self, name: &str) -> bool {
         self.keeps.is_empty() || self.keeps.iter().any(|kept| kept == name)

@@ -5,15 +5,15 @@ use super::{Case, Charter, Duty, Job, Keeper, Post, Stance};
 use crate::{
     body::center,
     chat::{Mode, PHRASES},
-    keeper::is_named,
+    keeper::{fill, is_named},
     math::Vec2,
     state::State,
-    world::{GameWorld, STEP},
+    world::{GameWorld, Speech, STEP},
 };
-use alloc::{format, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
 /// Облачко висит столько секунд.
-pub const LASTS: f64 = 5.0;
+const LASTS: f64 = 5.0;
 /// Котика он видит с такого расстояния, а с тем, кто подошёл к табличке вплотную, здоровается ещё раз — облачком и не
 /// чаще, чем раз в столько секунд.
 const SEES: f64 = 240.0;
@@ -148,17 +148,30 @@ impl Voice {
         (case, number as i64, self.wrote)
     }
 
-    /// Слова облачка на русском: `{nick}` и `{thing}` уже на месте. Язык игрока подставляет клиент.
+    /// Слова облачка на русском: `{nick}` и `{thing}` уже на месте.
     pub fn words(&self, charter: &Charter) -> String {
+        self.words_in(charter, str::to_owned)
+    }
+
+    /// То же на языке игрока. `say` переводит строку словаря: фразу, пока в ней нет имени, название постройки и «новую
+    /// штуку». Ник котика не переводят.
+    pub fn words_in(&self, charter: &Charter, say: impl Fn(&str) -> String) -> String {
         match self.line {
-            Line::Own(case, number) => crate::keeper::fill(
-                charter.phrase(case, number),
-                &self.nick,
-                &self.thing,
-                "новую штуку",
-            ),
-            Line::Ready(number) => PHRASES[number].into(),
+            Line::Own(case, number) => {
+                let phrase = say(charter.phrase(case, number));
+                fill(&phrase, &self.nick, &say(&self.thing), &say("новую штуку"))
+            }
+            Line::Ready(number) => say(PHRASES[number]),
         }
+    }
+
+    /// Облачко с этими словами. `None` — оно уже погасло.
+    pub fn speech(&self, text: String) -> Option<Speech> {
+        (self.left > 0.0).then_some(Speech {
+            age: LASTS - self.left,
+            left: self.left,
+            text,
+        })
     }
 }
 
