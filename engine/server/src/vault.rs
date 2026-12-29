@@ -117,11 +117,13 @@ fn written(path: &Path) -> i64 {
     since.map_or(0, |since| since.as_secs() as i64)
 }
 
-fn refusal(error: Error) -> &'static str {
+/// Почему мир не открылся.
+pub fn refusal(error: Error) -> &'static str {
     match error {
-        Error::Old => "это мир из старой игры: откройте его в новой и сохраните",
         Error::Newer => "этот мир записала более новая игра: обновите сервер",
-        Error::Pack => "у этого мира свой файл правил, а их сервер ещё не читает",
+        Error::Pack => {
+            "в файле этого мира свои правила, блоки или рельеф, а их сервер ещё не понимает"
+        }
         Error::Foreign | Error::Damaged | Error::Grid | Error::TooBig => "файл повреждён",
     }
 }

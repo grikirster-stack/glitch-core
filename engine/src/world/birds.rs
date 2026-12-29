@@ -6,7 +6,7 @@ mod bird;
 
 pub use bird::{Bird, Flight};
 
-use super::{mates::pick, GameWorld, Omen};
+use super::{mates::pick, Cause, GameWorld, Omen};
 use crate::{
     catalog::{balance::*, Item},
     inventory::Stack,
@@ -37,7 +37,7 @@ impl GameWorld {
     pub(super) fn call_birds(&mut self) {
         let day = self.clock.day;
         let decided = self.flock.night == Some(day);
-        if self.is_workshop() || !self.clock.is_night() || decided {
+        if !self.rules().birds || !self.clock.is_night() || decided {
             return;
         }
         self.flock.night = Some(day);
@@ -114,7 +114,7 @@ impl GameWorld {
         }
         let mut bird = self.birds.remove(number);
         let at = bird.position;
-        self.purse.earn(FISH);
+        self.purse.earn(FISH, Cause::Bird);
         let elytra = bird.has_elytra();
         if elytra {
             self.drops.toss(Stack::new(Item::ELYTRA, 1), at);
@@ -135,7 +135,7 @@ impl GameWorld {
         let bird = &mut self.birds[number];
         bird.let_go();
         let at = bird.position;
-        self.purse.earn(FISH);
+        self.purse.earn(FISH, Cause::Bird);
         self.toss_feather(at);
         let teach = !core::mem::replace(&mut self.lessons.feather, true);
         self.omens.push(Omen::Netted {

@@ -449,7 +449,7 @@ impl GameWorld {
     /// Мур появляется у себя дома, когда мир ожил. Нет в этом мире места для дома — нет и Мура.
     pub(super) fn call_giant(&mut self) {
         if !core::mem::replace(&mut self.is_giant_called, true) {
-            let home = self.giant_home();
+            let home = self.giant_home().filter(|_| self.rules().giant);
             self.giant = home.map(|home| Giant::new(home, self.land.seed));
             if self.giant.is_some() {
                 self.squad.enroll();

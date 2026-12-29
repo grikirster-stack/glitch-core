@@ -4,6 +4,7 @@
 //! Нашивку ателье рисуем поверх окраса, под ремнём и бубенчиком.
 
 pub mod patch;
+pub mod waking;
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -382,6 +383,10 @@ struct Layout {
     /// Верх головы и тела.
     head: f32,
     body: f32,
+    /// На столько точек ближнее ушко ниже дальнего.
+    ear: f32,
+    /// Грудка с бубенчиком видна. У того, кто свернулся калачиком, она под головой.
+    shows_chest: bool,
     torso: Rect,
     tail: [Rect; 4],
     back_leg: Rect,
@@ -474,6 +479,8 @@ impl Layout {
         Self {
             head,
             body,
+            ear: 0.,
+            shows_chest: true,
             torso: Rect::new(-4., body + crouch, 8., leg - body + 1. - crouch),
             tail: [
                 Rect::new(-6., 1. + tail, 2., 2.),
@@ -756,12 +763,29 @@ pub(crate) fn draw_clothed(
     pose: &Pose,
     mood: &Mood,
     outfit: &Outfit,
-    (stitch, apron): (Option<patch::Embroidery<'_>>, Option<patch::Stitch<'_>>),
+    sewn: Sewn<'_>,
     gesture: Gesture,
 ) -> Highlights {
-    use Pattern::*;
     let layout = Layout::new(pose);
-    let limbs = layout.limbs(gesture);
+    let body = (&layout, &layout.limbs(gesture));
+    let facing = (pose.facing < 0, pose.breath);
+    paint(canvas, look, body, facing, mood, outfit, sewn)
+}
+
+/// Вышивка на грудке с шапкой и на фартуке.
+type Sewn<'a> = (Option<patch::Embroidery<'a>>, Option<patch::Stitch<'a>>);
+
+/// Котик по готовой раскладке. `left` — лицом влево, `breath` — фаза дыхания.
+fn paint(
+    canvas: &mut Canvas,
+    look: Look,
+    (layout, limbs): (&Layout, &Limbs),
+    (left, breath): (bool, f64),
+    mood: &Mood,
+    outfit: &Outfit,
+    (stitch, apron): Sewn<'_>,
+) -> Highlights {
+    use Pattern::*;
     let hat = stitch.and_then(|s| {
         s.hat
             .filter(|p| p.iter().any(|&v| v != 0))
@@ -775,7 +799,7 @@ pub(crate) fn draw_clothed(
     let pattern = coat.pattern;
     let mut brush = Brush {
         canvas,
-        left: pose.facing < 0,
+        left,
         outline: OUTLINE,
     };
     let Coat {
@@ -888,6 +912,7 @@ pub(crate) fn draw_clothed(
     }
     brush.part(&[layout.torso], base);
     match pattern {
+        Spots if !layout.shows_chest => (),
         Spots => brush.fill(&[Rect::new(0., body, 4., 2.)], dark),
         Stripes => {
             brush.fill(&[Rect::new(-1., body + 3., 3., 4.)], light);
@@ -903,7 +928,7 @@ pub(crate) fn draw_clothed(
     }
     let mut highlights = Highlights::default();
     if let Some(chest) = stitch.and_then(|s| s.chest.map(|cells| s.stitch(cells))) {
-        highlights.chest = Band::draw(&mut brush, chest, layout.torso, mood.hurt, pose.breath);
+        highlights.chest = Band::draw(&mut brush, chest, layout.torso, mood.hurt, breath);
     }
     if pack == Pack::Satchel {
         let strap = [0., 1., 2., 3., 4., 5.].map(|i| dot(2. - i, body + i));
@@ -911,7 +936,9 @@ pub(crate) fn draw_clothed(
         brush.part(&[load], BAG);
         brush.fill(&[top_row(load)], BAG_FLAP);
     }
-    brush.fill(&[dot(1., body)], BELL);
+    if layout.shows_chest {
+        brush.fill(&[dot(1., body)], BELL);
+    }
     if let Some(color) = outfit.apron {
         brush.apron(body, color);
         if let Some(cloth) = apron {
@@ -919,7 +946,7 @@ pub(crate) fn draw_clothed(
                 layout.torso,
                 brush.left,
                 mood.hurt,
-                pose.breath,
+                breath,
                 |rect, color| {
                     brush.canvas.rect(rect, color);
                 },
@@ -932,7 +959,7 @@ pub(crate) fn draw_clothed(
     let head_kind = look.head();
     if !matches!(outfit.hat, Some(Hat::Ushanka | Hat::Miner | Hat::Fire)) {
         let front = if pattern == Spots { dark } else { points(base) };
-        brush.ears(head_kind, head, points(base), front);
+        brush.ears(head_kind, (head, layout.ear), points(base), front);
     }
     if head_kind == Head::Antennae {
         let stems = [-2., 1.].map(|x| Rect::new(x, head - 3., 1., 3.));
@@ -1038,7 +1065,7 @@ pub(crate) fn draw_clothed(
                 .canvas
                 .rect(run.rect(frame, brush.left).grow(1.), brush.outline);
         }
-        highlights.hat = Band::draw(&mut brush, hat, frame, mood.hurt, pose.breath);
+        highlights.hat = Band::draw(&mut brush, hat, frame, mood.hurt, breath);
     }
     if let Some(near) = &limbs.near {
         for limb in near {
@@ -1095,16 +1122,12 @@ impl Brush<'_> {
         }
     }
 
-    fn ears(&mut self, kind: Head, head: f32, back: Rgba, front: Rgba) {
+    /// `head` — верх головы, `low` — на сколько ниже ближнее ушко.
+    fn ears(&mut self, kind: Head, (head, low): (f32, f32), back: Rgba, front: Rgba) {
         if kind == Head::Folded {
-            let ear = |x, side| {
-                [
-                    Rect::new(x, head - 1., 4., 1.),
-                    Rect::new(side, head - 1., 1., 4.),
-                ]
-            };
-            self.part(&ear(-7., -8.), back);
-            self.part(&ear(3., 7.), front);
+            let ear = |x, side, top| [Rect::new(x, top, 4., 1.), Rect::new(side, top, 1., 4.)];
+            self.part(&ear(-7., -8., head - 1.), back);
+            self.part(&ear(3., 7., head - 1. + low), front);
             return;
         }
         // Ступеньки к кончику. Пятая — кисточка.
@@ -1114,6 +1137,7 @@ impl Brush<'_> {
         let mut near = far;
         for (step, width) in near.iter_mut().zip(widths) {
             step.x = 7. - width;
+            step.y += low;
         }
         self.part(&far[..steps], back);
         self.part(&near[..steps], front);

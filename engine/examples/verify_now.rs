@@ -13,7 +13,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     terrain::{Biome, WIDTH},
-    world::{Card, Desk, GameWorld, Loot, Work},
+    world::{Card, Desk, GameWorld, Loot, Port, Work},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -309,7 +309,8 @@ pub fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
         "rocket" | "cabin" => {
             let voyage = &mut world.voyage;
             let rocket = voyage.rocket.as_mut().unwrap();
-            (rocket.fuel, rocket.hold) = (float(1), land(deed[2].as_str().unwrap()));
+            let hold = land(deed[2].as_str().unwrap()).map(Port::Land);
+            (rocket.fuel, rocket.hold) = (float(1), hold);
             voyage.siege.fuels = false;
             if let [_, _, _, countdown, flight] = deed {
                 world.hero.indoors = true;

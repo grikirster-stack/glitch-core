@@ -107,19 +107,22 @@ impl Shelf {
     }
 }
 
-/// Растёт ли в краю каучуковое дерево.
-pub(super) fn has_rubber(biome: Biome) -> bool {
-    matches!(biome, Biome::Meadow | Biome::City)
+/// Где торгуют. Без каучукового дерева сок и резину там не просят.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Fields {
+    pub biome: Biome,
+    pub rubber: bool,
 }
 
 /// Товары края для хозяйства с таким числом звёзд и звезда, с которой их спрашивают. Плод заменяет
 /// местный, одинаковые после замены сливаются.
-pub(super) fn goods(biome: Biome, stars: usize) -> Vec<(Ware, usize)> {
+pub(super) fn goods(land: Fields, stars: usize) -> Vec<(Ware, usize)> {
+    let biome = land.biome;
     let mut out: Vec<(Ware, usize)> = Vec::new();
     for (item, count, price, star, market) in GOODS {
         let sold = match market {
             Everywhere => true,
-            Rubber => has_rubber(biome),
+            Rubber => land.rubber,
             Apples => local(Item::APPLE, biome) == Item::APPLE,
             Palms => local(Item::COCONUT, biome) == Item::COCONUT,
         };
@@ -142,18 +145,18 @@ fn is_shelf_only(item: Item, biome: Biome) -> bool {
 pub(super) fn plan(
     seed: i64,
     stars: usize,
-    biome: Biome,
+    land: Fields,
     shelf: &Shelf,
     known: &[Item],
 ) -> Vec<Ware> {
     let mut rng = Rng::new(seed);
-    let pool = goods(biome, stars).into_iter().map(|(ware, _)| ware);
+    let pool = goods(land, stars).into_iter().map(|(ware, _)| ware);
     let pool: Vec<Ware> = pool.collect();
     let (mut left, mut used) = (shelf.clone(), Vec::new());
     let mut out = Vec::new();
     for (guest, budget) in BUDGETS[stars.clamp(1, STARS) - 1].into_iter().enumerate() {
         let is_asked = |ware: &&Ware| {
-            !is_shelf_only(ware.item, biome) || known.contains(&ware.item) || left.holds(ware)
+            !is_shelf_only(ware.item, land.biome) || known.contains(&ware.item) || left.holds(ware)
         };
         let is_fresh = |ware: &&Ware| repeats(&used, ware.item) < REPEATS;
         let asked = pool.iter().filter(is_asked).copied();
@@ -222,15 +225,15 @@ fn ready_wares(pool: &[Ware], left: &Shelf, used: &[Item], budget: i32) -> Vec<W
 /// Заказ за столько рыбок из того, что у хозяина уже есть: чего заказов в запасе больше. `spare` —
 /// сколько у него вещи.
 pub(super) fn carried(
-    biome: Biome,
+    land: Fields,
     stars: usize,
     price: i32,
     spare: impl Fn(Item) -> i64,
     known: &[Item],
 ) -> Option<Ware> {
     let mut best: Option<(f64, Ware)> = None;
-    for (ware, _) in goods(biome, stars) {
-        let rare = is_shelf_only(ware.item, biome) && !known.contains(&ware.item);
+    for (ware, _) in goods(land, stars) {
+        let rare = is_shelf_only(ware.item, land.biome) && !known.contains(&ware.item);
         let orders = spare(ware.item) as f64 / f64::from(ware.count);
         let better = best.map_or(orders >= 1., |(most, _)| orders > most);
         if ware.price == price && !rare && better {
@@ -281,6 +284,10 @@ mod tests {
     use super::*;
 
     const NOTHING: [Item; 0] = [];
+    const MEADOW: Fields = Fields {
+        biome: Biome::Meadow,
+        rubber: true,
+    };
 
     fn ware(item: Item, count: u32, price: i32) -> Ware {
         Ware { item, count, price }
@@ -288,16 +295,21 @@ mod tests {
 
     #[test]
     fn a_land_sells_its_own_fruit() {
-        let items = |biome, stars| -> Vec<Item> {
-            let goods = goods(biome, stars).into_iter();
+        let items = |land, stars| -> Vec<Item> {
+            let goods = goods(land, stars).into_iter();
             goods.map(|(ware, _)| ware.item).collect()
         };
-        let snow = items(Biome::Snow, 1);
+        let land = |biome| Fields {
+            biome,
+            rubber: false,
+        };
+        let snow = items(land(Biome::Snow), 1);
         assert_eq!(snow[0], Item::SEED_SPRUCE);
         assert!(!snow.contains(&Item::APPLE) && !snow.contains(&Item::LATEX));
-        assert_eq!(items(Biome::Meadow, 1).len(), 7);
-        assert_eq!(items(Biome::Meadow, STARS).len(), GOODS.len());
-        assert!(items(Biome::Bones, STARS).contains(&Item::COOKIE));
+        assert_eq!(items(MEADOW, 1).len(), 7);
+        assert_eq!(items(MEADOW, STARS).len(), GOODS.len());
+        assert!(!items(land(Biome::Meadow), STARS).contains(&Item::RUBBER));
+        assert!(items(land(Biome::Bones), STARS).contains(&Item::COOKIE));
     }
 
     #[test]
@@ -305,7 +317,7 @@ mod tests {
         let mut shelf = Shelf::default();
         shelf.add(Item::APPLE, 10);
         shelf.add(Item::STONE, 40);
-        let pool: Vec<Ware> = goods(Biome::Meadow, 4).into_iter().map(|w| w.0).collect();
+        let pool: Vec<Ware> = goods(MEADOW, 4).into_iter().map(|w| w.0).collect();
         let ready = ready_wares(&pool, &shelf, &[], 2);
         assert_eq!(ready, [ware(Item::APPLE, 10, 2)]);
         // На одну рыбку — по порции, а яблок на третьего уже не хватит.
@@ -316,12 +328,12 @@ mod tests {
     #[test]
     fn rare_goods_wait_for_the_shelf() {
         for seed in 0..200 {
-            let day = plan(seed, STARS, Biome::Meadow, &Shelf::default(), &NOTHING);
+            let day = plan(seed, STARS, MEADOW, &Shelf::default(), &NOTHING);
             assert!(day.iter().all(|ware| !SHELF_ONLY.contains(&ware.item)));
         }
         let mut shelf = Shelf::default();
         shelf.add(Item::PIE, 2);
-        let asks = |seed| plan(seed, STARS, Biome::Meadow, &shelf, &NOTHING);
+        let asks = |seed| plan(seed, STARS, MEADOW, &shelf, &NOTHING);
         assert!((0..20).any(|seed| asks(seed).iter().any(|ware| ware.item == Item::PIE)));
     }
 
@@ -333,9 +345,9 @@ mod tests {
             Item::LOG => 7,
             _ => 0,
         };
-        let order = carried(Biome::Meadow, 1, 1, bag, &NOTHING);
+        let order = carried(MEADOW, 1, 1, bag, &NOTHING);
         assert_eq!(order, Some(ware(Item::STONE, 8, 1)));
-        assert_eq!(carried(Biome::Meadow, 1, 1, |_| 4, &NOTHING), None);
+        assert_eq!(carried(MEADOW, 1, 1, |_| 4, &NOTHING), None);
     }
 
     #[test]

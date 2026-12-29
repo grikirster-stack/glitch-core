@@ -102,6 +102,10 @@ pub enum Deed {
     Paw,
     /// Поговорить с радистами у антенны.
     Aerial,
+    /// Подружиться с котёнком звезды, угостить его, спеть ему имя.
+    Pal,
+    /// Поговорить с другом со звезды, который в гостях.
+    Guest,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -128,6 +132,8 @@ pub enum Reply {
     Plucked(PickedFlower),
     /// Цветок на раздатчике повязали или сняли.
     Tied(bool),
+    /// Дарить ли из раздатчика, решает котик с этим номером.
+    Untied(i64),
     /// Топка или печка полна.
     Full(Cell),
     /// Такое горелка не жжёт, а котёл не варит.
@@ -171,6 +177,8 @@ pub enum Reply {
     /// Фитиль заряда загорелся или погас.
     Fused(Cell),
     Snuffed(Cell),
+    /// Фитиль зажёг луч чужой ловушки: тушит его её хозяин.
+    Trap,
     /// Здесь взрывать нельзя.
     Unsafe(Haven),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
@@ -183,6 +191,8 @@ pub enum Reply {
     Neighbour,
     /// Мячик снова в рюкзаке. `false` — места там нет, и он остался лежать.
     Caught(bool),
+    /// Котёнок звезды ждёт, когда ему споют его имя: голоса выбирают в окне клиента.
+    Sings,
 }
 
 /// Правая кнопка или палец по вещи, у которой есть дело для E.
@@ -302,6 +312,11 @@ impl GameWorld {
     }
 
     fn find_thing(&self, aim: Cell, points: bool) -> Option<Target> {
+        // Пока с котёнком звезды не подружились, E рядом с ним — ему, а не лампе и не сундуку.
+        let pal = self.pal_target();
+        if pal.is_some() && self.pal.as_ref().is_some_and(|pal| !pal.is_friend) {
+            return pal;
+        }
         let bell = self.bell_at_hand();
         // Снизу стучат и ждут ответа: сундук вплотную к столбику E не отбирает, пока на него не показали.
         let called = bell.filter(|&(away, _)| self.knock_waits() && !self.is_core_nearer(away));
@@ -434,14 +449,28 @@ impl GameWorld {
         };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
+        // Гость ходит хвостиком, и E достаётся ему, только когда других дел рядом нет.
+        let guest = || {
+            let (x, y) = cell_of(self.guest_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Guest);
+            Some(Target { cell, deed })
+        };
         working
             .or(paw)
+            .or(pal)
             .or_else(aerial)
             .or_else(ripe)
             .or_else(grave)
             .or_else(fountain)
             .or_else(idle)
             .or(spot.map(|(_, target)| target))
+            .or_else(guest)
+    }
+
+    fn pal_target(&self) -> Option<Target> {
+        let (x, y) = cell_of(self.pal_at_hand()?);
+        let (cell, deed) = (Cell { x, y }, Deed::Pal);
+        Some(Target { cell, deed })
     }
 
     fn paw_at_hand(&self) -> Option<Target> {
@@ -728,6 +757,8 @@ impl GameWorld {
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
+            Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
+            Some(Deed::Guest) => Some((self.guest_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
             Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
@@ -843,6 +874,17 @@ impl GameWorld {
                 }
                 return None;
             }
+            (Deed::Pal, _) => {
+                key.used = true;
+                return if fresh { self.ask_pal() } else { None };
+            }
+            (Deed::Guest, _) => {
+                key.used = true;
+                if fresh {
+                    self.ask_guest();
+                }
+                return None;
+            }
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;
                 return None;
@@ -939,6 +981,13 @@ impl GameWorld {
             (Deed::Statue, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| Reply::Statue(i, self.use_statue(i)));
+            }
+            (Deed::Open, Some(i)) if is_waiting(self.buildings[i].kind) => {
+                key.used = true;
+                if fresh {
+                    self.said.push(self.keeper_words());
+                }
+                return None;
             }
             (Deed::Open, Some(i)) => {
                 key.used = true;

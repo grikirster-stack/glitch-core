@@ -1,7 +1,8 @@
 //! Радисты Тим и Кир у Большого дерева: когда приходят, где ставят антенну и как ведут сценку. Рисунок и сами
 //! реплики проверяют тесты `aerial`.
 use mur_glitch_core::{
-    aerial::{Site, Voice, SKITS, STAR_NOISE},
+    aerial::{Site, Voice, SKITS, STAR_NOISE, STAR_TALKS},
+    afar::Name,
     catalog::{balance::DUSK_START, Machine, Tile},
     inventory::Stack,
     legacy_save::LegacySave,
@@ -9,7 +10,7 @@ use mur_glitch_core::{
     skills::Skills,
     sound::Sound,
     terrain::Biome,
-    world::{Deed, GameWorld, Input, KnockStage as Stage, Player, Tap, STEP},
+    world::{Deed, GameWorld, Input, KnockStage as Stage, Player, StarPhase, Tap, STEP},
     worldgen::Cell,
 };
 
@@ -284,6 +285,42 @@ fn some_evenings_they_hear_the_stars() {
         assert!(yard.words().is_some(), "день {day}");
     }
     assert_eq!(stars, [2, 6, 10]);
+}
+
+/// Свежая новость о звезде — раньше остальных сценок, и об одном дважды не говорят.
+#[test]
+fn news_of_a_star_comes_first_and_only_once() {
+    let mut yard = Yard::new(31337);
+    let finish = |yard: &mut Yard| {
+        while yard.words().is_some() {
+            yard.live(0.5);
+            yard.press();
+        }
+    };
+    yard.world.afar.phase = StarPhase::Hears;
+    yard.come(Voice::Kir);
+    yard.live(0.1);
+    assert_eq!(yard.words(), Some(SKITS[0][0].words), "сперва знакомятся");
+    finish(&mut yard);
+    yard.press();
+    assert_eq!(yard.words(), Some(STAR_TALKS[0][0].words));
+    finish(&mut yard);
+    yard.press();
+    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+    // И после загрузки помнят, о чём уже говорили, а о следующем шаге заговорят.
+    let mut again = yard.reopened();
+    again.come(Voice::Kir);
+    again.press();
+    assert_eq!(again.words(), Some(SKITS[STAR_NOISE + 2][0].words));
+    finish(&mut again);
+    again.world.befriend_star(Name::numbered(5).unwrap());
+    again.press();
+    assert_eq!(again.words(), Some(STAR_TALKS[1][0].words));
+    finish(&mut again);
+    // Звёзды уже стучали: гадать, кто это в эфире, больше не станут.
+    again.world.clock.time = NIGHT;
+    again.press();
+    assert_ne!(again.words(), Some(SKITS[STAR_NOISE][0].words));
 }
 
 #[test]

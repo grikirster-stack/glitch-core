@@ -79,7 +79,33 @@ fn the_menu_has_no_russian_left_in_any_language() {
                 assert_eq!(left, Vec::<String>::new(), "{code} {device:?}, {spot:?}");
             }
         }
+        // «Запись прогона»: ещё пустая, потом с записью, а папка не открылась.
+        open_record(&mut trip.app);
+        for is_phone in [false, true] {
+            assert_eq!(left_in_russian(&trip.app), Vec::<String>::new(), "{code}");
+            keep_record(&mut trip.app, is_phone);
+        }
+        assert_eq!(left_in_russian(&trip.app), Vec::<String>::new(), "{code}");
     }
+}
+
+/// «Об игре» → «Взрослым» → «Запись прогона».
+fn open_record(app: &mut App) {
+    app.menu.as_mut().unwrap().clear();
+    app.menu_pick(About, 1);
+    app.menu_key(Action::Enter);
+    app.menu_key(Action::Enter);
+}
+
+/// Представить, что запись уже велась, а показать её не вышло.
+fn keep_record(app: &mut App, is_phone: bool) {
+    let page = app.menu.as_mut().unwrap().about.as_mut().unwrap();
+    page.records = crate::record::Records {
+        is_on: true,
+        last: Some("2026-12-29_18-02-11.md".into()),
+        is_phone,
+    };
+    page.told = NOT_OPEN;
 }
 
 #[test]
@@ -192,6 +218,13 @@ fn frames_for_proofreading() {
         save(&trip.app, "about");
         trip.app.menu_key(Action::Enter);
         save(&trip.app, "adults");
+        open_record(&mut trip.app);
+        save(&trip.app, "record-empty");
+        for (is_phone, name) in [(false, "record"), (true, "record-phone")] {
+            keep_record(&mut trip.app, is_phone);
+            save(&trip.app, name);
+        }
+        trip.app.menu_key(Action::Close);
         trip.app.menu_key(Action::Close);
         trip.app.menu_key(Action::Right);
         trip.app.menu_key(Action::Enter);

@@ -14,7 +14,7 @@ use super::{
 };
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{
-    screen::{Device, LONGEST},
+    screen::{Device, FARTHEST, LONGEST},
     text,
 };
 use mur_glitch_core::{
@@ -42,8 +42,7 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
-    volcanic,
-    weather::{self, Mode},
+    volcanic, weather,
     world::{Grave, Phantom, Spot, Work},
     worldgen::World,
 };
@@ -303,11 +302,12 @@ fn weather_uses_the_logical_canvas_and_keeps_thin_needles_visible() {
 
 #[test]
 fn weather_changes_on_arrival_and_follows_the_editor_camera() {
+    use mur_glitch_core::weather::Mode;
     let mut scene = super::tests::terrace();
-    scene.world.land.biome = Biome::Snow;
+    scene.world.land.weather = Mode::Snow;
     scene.step_effects(1.);
     assert_eq!(scene.weather.fade(), 1.);
-    scene.world.land.biome = Biome::Mushroom;
+    scene.world.land.weather = Mode::Spores;
     scene.arrive();
     scene.step_effects(0.25);
     assert_eq!(scene.weather.fade(), 0.375);
@@ -406,6 +406,7 @@ impl Scene {
     /// Plant и SnowFx обновляются раз за кадр после физики. Перерисовка
     /// при смене размера окна сама по себе не двигает лепестки и снежинки.
     pub fn step_effects(&mut self, dt: f64) {
+        self.step_zoom(dt);
         self.step_glitch(dt);
         self.age_recap(dt);
         let world = &self.world;
@@ -414,7 +415,7 @@ impl Scene {
         // В обзоре котик спрятан над картой. Белка не пугается пролетающей камеры.
         let hero = camera.is_none().then_some(world.hero.position);
         // Пока нет серверных правил WorldPack.weather(), погоду задаёт биом.
-        let mode = Mode::of(world.land.biome, "");
+        let mode = world.land.weather;
         let wanted = weather::wanted(&world.land.surface, world.room().is_none().then_some(eye));
         self.weather.step(dt, mode, wanted, world.eruption.heat());
         let cone = world.offers_cone();
@@ -637,7 +638,12 @@ impl Scene {
         done(&sketch, Material::Lit);
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        self.draw_stage(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
+        self.draw_pal(&mut sketch, frame);
+        self.draw_guest(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
         self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
@@ -786,12 +792,16 @@ impl Scene {
         self.draw_speech(&mut sketch, frame);
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
+        self.draw_pal_speech(&mut sketch, frame);
+        self.draw_guest_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);
         self.draw_aerial_lights(&mut shine, frame);
+        self.draw_pal_lights(&mut shine, frame);
+        self.draw_guest_lights(&mut shine, frame);
         self.draw_seven(&mut sketch, &mut shine, frame);
         self.draw_letters(&mut sketch, frame);
         if self.editor_camera().is_none() {
@@ -893,44 +903,35 @@ impl Scene {
         pose
     }
 
+    /// Кадр целиком, без увеличения подробности.
+    #[cfg(test)]
     pub fn draw(&self, canvas: &mut Canvas) {
-        self.draw_world(canvas);
-        self.draw_respite(canvas);
+        self.draw_land(canvas);
+        self.draw_front(canvas);
     }
 
-    fn draw_world(&self, canvas: &mut Canvas) {
-        let editor = self.editor_camera();
-        let corner = if editor.is_some() {
-            (0, 0)
+    /// Мир с помехами и погодой. Холст подробнее кадра в [`Scene::grain`] раз.
+    pub fn draw_land(&self, canvas: &mut Canvas) {
+        let grain = canvas.size.0 as f32 / self.shape.size.0 as f32;
+        let field = self.field();
+        if canvas.size == field {
+            self.draw_world(canvas);
         } else {
-            self.corner()
-        };
-        let mut light = self.light.borrow_mut();
-        let outside = editor.is_some() || self.indoors.is_none();
-        if let Some(camera) = editor {
-            self.draw_editor_ground(canvas, &mut light, camera);
-        } else if outside {
-            light.seen = self.seen(corner);
-            self.draw_ground(canvas, &mut light, corner);
-        } else {
-            canvas.veil(light.on(BACKDROP, Material::Plain));
-        }
-        let mut from = 0;
-        for &(to, material) in &self.seams {
-            canvas.play(&self.sketch.list[from..to], corner, &mut light, material);
-            from = to;
-        }
-        if outside {
-            self.draw_air(canvas, &mut light, corner);
+            let mut lens = self.lens.borrow_mut();
+            lens.resize((field.0 * field.1) as usize, 0);
+            let mut small = Canvas::new(&mut lens, field);
+            small.lang = canvas.lang;
+            self.draw_world(&mut small);
+            canvas.stretch(&lens, field, self.scale() * f64::from(grain));
         }
         // Слой 9 в Godot, поверх мира и тумана. Погода и HUD на слое 10.
         if let Some(frame) = self.glitch_frame() {
-            glitch::draw(canvas, frame);
+            glitch::draw(canvas, frame, ZOOM as f32 / grain);
         }
         // Погода лежит на самом экране. При входе в дом она ещё немного видна.
         // UI.place_full(snow) в Godot. У окна 1280×720 кадр Rust 640×360.
-        let scale = self.shape.ui_scale / ZOOM as f32;
-        let (w, h) = self.shape.size;
+        let scale = grain * self.shape.ui_scale / ZOOM as f32;
+        let (w, h) = canvas.size;
         let size = Vec2 {
             x: w as f32 / scale,
             y: h as f32 / scale,
@@ -943,6 +944,14 @@ impl Scene {
                 canvas.particle(rect, color, scale);
             },
         );
+    }
+
+    /// Всё, что лежит на самом экране: плашки, окна и кнопки. Размер у них от приближения не зависит.
+    pub fn draw_front(&self, canvas: &mut Canvas) {
+        let editor = self.editor_camera();
+        let mut light = self.light.borrow_mut();
+        // Туман остался под ними.
+        light.seen.clear();
         if editor.is_some() {
             self.draw_editor(canvas);
         } else if !self.has_finale() {
@@ -960,6 +969,36 @@ impl Scene {
             }
             self.draw_editor_button(canvas);
         }
+        self.draw_respite(canvas);
+    }
+
+    /// Мир точка в точку, без увеличения.
+    fn draw_world(&self, canvas: &mut Canvas) {
+        let editor = self.editor_camera();
+        let corner = if editor.is_some() {
+            (0, 0)
+        } else {
+            self.corner()
+        };
+        let mut light = self.light.borrow_mut();
+        let outside = editor.is_some() || self.indoors.is_none();
+        if let Some(camera) = editor {
+            self.draw_editor_ground(canvas, &mut light, camera);
+        } else if outside {
+            light.seen = self.seen(corner);
+            self.draw_ground(canvas, &mut light, corner);
+        } else {
+            light.seen.clear();
+            canvas.veil(light.on(BACKDROP, Material::Plain));
+        }
+        let mut from = 0;
+        for &(to, material) in &self.seams {
+            canvas.play(&self.sketch.list[from..to], corner, &mut light, material);
+            from = to;
+        }
+        if outside {
+            self.draw_air(canvas, &mut light, corner);
+        }
     }
 
     /// То, что поверх мира: салют, туман, свет сквозь него и названия домов.
@@ -971,8 +1010,8 @@ impl Scene {
         }
         if self.is_foggy() {
             let explored = &self.world.explored;
-            self.fog
-                .draw(canvas.whole(), self.shape.size, corner, explored);
+            let size = canvas.size;
+            self.fog.draw(canvas.whole(), size, corner, explored);
         }
         canvas.play(&self.shine.list, corner, light, Material::Lit);
         if self.editor_camera().is_none() {
@@ -987,7 +1026,7 @@ impl Scene {
 
     /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
     fn seen(&self, (left, top): (i32, i32)) -> Vec<Range<usize>> {
-        let (wide, tall) = self.shape.size;
+        let (wide, tall) = self.field();
         let columns = left / SIZE..=(left + wide - 1) / SIZE;
         let shown = |x: i32, y: i32| !self.is_foggy() || !fog::hides(&self.world.explored, x, y);
         let row = |y: i32| {
@@ -1015,7 +1054,7 @@ impl Scene {
 
     fn draw_sky(&self, canvas: &mut Canvas, (left, top): (i32, i32)) {
         let world = &self.world;
-        let columns = left / SIZE..=(left + self.shape.size.0 - 1) / SIZE;
+        let columns = left / SIZE..=(left + canvas.size.0 - 1) / SIZE;
         let walls = &world.walls[*columns.start() as usize..=*columns.end() as usize];
         // Небо видно до самого низкого столбца рельефа.
         let sky = (i32::from(walls.iter().copied().max().unwrap_or(0)) + 1) * SIZE - top;
@@ -1034,7 +1073,7 @@ impl Scene {
     ) {
         let world = &self.world;
         let decor = Decor::new(&world.land, world.cells.tiles(), &self.view);
-        let (wide, tall) = self.shape.size;
+        let (wide, tall) = canvas.size;
         let columns = left / SIZE..=(left + wide - 1) / SIZE;
         for y in top / SIZE..=(top + tall - 1) / SIZE {
             for x in columns.clone() {
@@ -1248,9 +1287,9 @@ impl Canvas<'_> {
             return;
         }
         // При отъезде камеры в кадре десятки ореолов. Обе таблицы ограничены
-        // шириной экрана, каждый раз просить под них память не нужно.
-        let mut places = [0u8; LONGEST.0 as usize];
-        let mut row = [0; LONGEST.0 as usize];
+        // шириной кадра, каждый раз просить под них память не нужно.
+        let mut places = [0u8; FARTHEST];
+        let mut row = [0; FARTHEST];
         let row = &mut row[..columns.len()];
         for (place, u) in places.iter_mut().zip(columns.clone()) {
             *place = texel(u + left, rect.x, rect.w) as u8;
@@ -1269,9 +1308,14 @@ impl Canvas<'_> {
                 continue;
             };
             let last = row.len() - row.iter().rev().take_while(|&&share| share == 0).count();
-            let seen = &light.seen[((v + top) / SIZE - top / SIZE) as usize];
-            let from = (columns.start as usize + first).max(seen.start);
-            let to = (columns.start as usize + last).min(seen.end);
+            let (mut from, mut to) = (
+                columns.start as usize + first,
+                columns.start as usize + last,
+            );
+            let row_of = (v + top) / SIZE - top / SIZE;
+            if let Some(seen) = light.seen.get(row_of as usize) {
+                (from, to) = (from.max(seen.start), to.min(seen.end));
+            }
             if from >= to {
                 continue;
             }
@@ -1298,8 +1342,8 @@ impl Canvas<'_> {
         self.shape(shape, (0, 0), bytes);
     }
 
-    /// Рисунок из прямоугольников и линий в окне: ни света, ни тумана там нет.
-    pub(super) fn sketch(&mut self, list: &[Draw]) {
+    /// Рисунок из прямоугольников и линий в окне или в меню: ни света, ни тумана там нет.
+    pub(crate) fn sketch(&mut self, list: &[Draw]) {
         for draw in list {
             match draw {
                 Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), (0, 0)),

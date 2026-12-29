@@ -6,7 +6,7 @@ use super::{
     ninja::touches,
     phantom::{Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
-    Building, FountainReply, GameWorld, Input, Ninja, Raid, Reply,
+    Building, Cause, FountainReply, GameWorld, Input, Memo, Ninja, Raid, Reply,
 };
 use crate::{
     beams::{Device, BLUE, RED},
@@ -325,13 +325,9 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ НОЧЬ
 
-    /// Насколько опасна ночь. В мастерской теней нет, поэтому и вентиляции там тихие.
+    /// Насколько опасна ночь. Где теней нет, там и вентиляции тихие.
     pub fn danger(&self) -> f64 {
-        if self.is_workshop() {
-            0.0
-        } else {
-            1.0
-        }
+        self.rules().danger
     }
 
     /// Вентиляции без решётки.
@@ -379,7 +375,7 @@ impl GameWorld {
         let left = self.night.pending.len();
         self.ears().for_each(|ear| ear.quiet(left));
         self.phantoms = pack;
-        if !self.is_story() {
+        if !self.is_story() && !self.is_star() {
             self.run_raid();
         }
         // Кто только что вышел, уже за кем-то гонится.
@@ -935,8 +931,10 @@ impl GameWorld {
         });
         if let Some(who) = hunter {
             let fish = PHANTOM_FISH.iter().find(|(id, _)| *id == kind.id());
+            let fish = fish.map_or(0, |&(_, fish)| fish);
             self.as_cat(who, |world| {
-                world.purse.earn(fish.map_or(0, |&(_, fish)| fish))
+                world.jot(Memo::Dispelled);
+                world.purse.earn(fish, Cause::Shadow);
             });
         }
         phantom.drop_fish(self);

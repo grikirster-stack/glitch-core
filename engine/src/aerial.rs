@@ -6,10 +6,11 @@
 //! начинается шестая глава, которую пишем сразу здесь (docs/adr/0039-answer-me.md).
 
 mod art;
+mod horn;
 mod skits;
 
 pub use art::{Show, FRAME_AROUND};
-pub use skits::{SKITS, STAR_NOISE};
+pub use skits::{call, skit, CALLS, SKITS, STAR_NOISE, STAR_TALKS};
 
 use crate::{body::center, cat::Look, math::Vec2, state::State, worldgen::Cell};
 
@@ -22,7 +23,9 @@ pub const NAMES: &str = "Тим и Кир";
 const TIM: f64 = -52.0;
 const KIR: f64 = 32.0;
 /// Середина ящика с трансивером: оттуда говорит эфир.
-const RIG: f64 = -30.0;
+pub(crate) const RIG: f64 = -30.0;
+/// Середина рупора: он держится на мачте под траверсой, над головой Кира его не видно.
+const HORN: (f64, f64) = (11.0, 25.0);
 /// Середина корпуса котика — на столько выше земли.
 const BODY: f64 = 11.0;
 const STEP: f64 = 16.0;
@@ -36,6 +39,8 @@ pub enum Voice {
     Kir,
     /// Динамик: то, что прилетело издалека.
     Air,
+    /// Рупор на мачте: в него звонит друг со звезды.
+    Horn,
 }
 
 /// Что при этом видно, кроме облачка.
@@ -75,10 +80,14 @@ impl Line {
         Self { act, ..self }
     }
 
-    /// Сколько секунд она висит: успевает и тот, кто только учится читать.
     pub fn lasts(&self) -> f64 {
-        (1.8 + 0.06 * self.words.chars().count() as f64).clamp(2.4, 7.0)
+        lasts(self.words)
     }
+}
+
+/// Сколько секунд висят эти слова: успевает и тот, кто только учится читать.
+pub(crate) fn lasts(words: &str) -> f64 {
+    (1.8 + 0.06 * words.chars().count() as f64).clamp(2.4, 7.0)
 }
 
 /// Где стоит антенна. Луг холмистый, поэтому земля под ящиком и под Киром бывает на клетку выше или ниже, чем
@@ -99,14 +108,15 @@ impl Site {
         center((x, y)).offset(0.0, 8.0)
     }
 
-    /// Середина тела котика, а у эфира — точка над трансивером.
+    /// Середина тела котика, у эфира — точка над трансивером, а у рупора — его середина.
     pub fn seat(self, who: Voice) -> Vec2 {
-        let (across, up) = match who {
-            Voice::Tim => (TIM, self.desk),
-            Voice::Kir => (KIR, self.kir),
-            Voice::Air => (RIG, self.desk),
+        let (across, high, up) = match who {
+            Voice::Tim => (TIM, BODY, self.desk),
+            Voice::Kir => (KIR, BODY, self.kir),
+            Voice::Air => (RIG, BODY, self.desk),
+            Voice::Horn => (HORN.0, HORN.1, self.raise()),
         };
-        self.root().offset(across, -BODY - STEP * f64::from(up))
+        self.root().offset(across, -high - STEP * f64::from(up))
     }
 
     /// На сколько клеток мачта выше обычной: над ящиком и Киром на пригорке антенна всё равно висит.
@@ -130,7 +140,7 @@ mod tests {
     /// Реплику читают с облачка на телефоне: длинная закроет полэкрана.
     #[test]
     fn every_line_is_short_and_every_skit_is_a_talk() {
-        for (number, skit) in SKITS.iter().enumerate() {
+        for (number, skit) in SKITS.iter().chain(&STAR_TALKS).chain(&CALLS).enumerate() {
             assert!((2..=6).contains(&skit.len()), "сценка {number}");
             for line in *skit {
                 let long = line.words.chars().count();
@@ -138,15 +148,20 @@ mod tests {
                 assert!((2.4..=7.0).contains(&line.lasts()));
             }
             let speaks = |who| skit.iter().any(|line| line.who == who);
-            assert!(speaks(Voice::Tim) || speaks(Voice::Air), "сценка {number}");
-            assert!(speaks(Voice::Kir), "сценка {number}");
+            // У рупора собеседник — друг со звезды, и отвечает ему кто-то один.
+            assert!(
+                speaks(Voice::Tim) || speaks(Voice::Air) || speaks(Voice::Horn),
+                "сценка {number}"
+            );
+            assert!(speaks(Voice::Kir) || speaks(Voice::Horn), "сценка {number}");
         }
     }
 
     /// Одну и ту же фразу за одну игру не слышат дважды.
     #[test]
     fn no_line_is_told_twice() {
-        let all = SKITS.iter().flat_map(|skit| skit.iter());
+        let all = SKITS.iter().chain(&STAR_TALKS).chain(&CALLS);
+        let all = all.flat_map(|skit| skit.iter());
         let words: alloc::vec::Vec<_> = all.map(|line| line.words).collect();
         for (i, line) in words.iter().enumerate() {
             let twin = words[..i].iter().position(|other| other == line);

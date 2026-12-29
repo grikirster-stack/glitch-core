@@ -3,10 +3,13 @@ name: Мур-Глитч на Rust
 # Проверка и выпуск игры на Rust (docs/adr/0037-rust-engine.md).
 #  * PR — тесты и сборки для Windows, Android и сервера, файлы лежат в Artifacts.
 #  * Вручную (Run workflow) — то же с номером версии. С «Выпустить» и только с main — ещё и выпуск на GitHub:
-#    тег rust-vX.Y.Z, архив для Windows, подписанный APK, сервер и файл канала, по которому игра сама узнаёт о новой
+#    тег vX.Y.Z, архивы для Windows, подписанные APK, сервер и файл канала, по которому игра сама узнаёт о новой
 #    версии (docs/adr/0015-release-channels.md, § 4.4).
-# Номер считает engine/release/release.py от последнего тега rust-v. Игрокам уходят ровно те файлы, которые прошли проверки
-# в этом запуске. «Последним релизом» GitHub выпуск Rust не становится: его ждут серверы и игры на Godot.
+#  * С «Сделать главным» выпуск станет на GitHub последним (Latest), и его предложит всем игра на Godot. Отметить это
+#    нужно один раз: следующие выпуски встанут на место главного сами. Готовый выпуск делает главным и галочка «Set as the
+#    latest release» на его странице.
+# Номер считает engine/release/release.py от последнего выпуска Rust. Игрокам уходят ровно те файлы, которые прошли проверки
+# в этом запуске.
 
 on:
   pull_request:
@@ -20,6 +23,10 @@ on:
     inputs:
       publish:
         description: "Выпустить новую версию Rust на GitHub (только main)"
+        type: boolean
+        default: false
+      latest:
+        description: "Сделать главным: предложить и тем, кто играет в версию на Godot"
         type: boolean
         default: false
       bump:
@@ -170,15 +177,60 @@ jobs:
           done
           cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
           cmp "$RUNNER_TEMP"/worlds-*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-worlds-x86
+          path: ${{ runner.temp }}/worlds-x86_64-unknown-linux-gnu.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  # Телефоны считают на ARM, а эмулятор и все остальные проверки — на x86.
+  arm:
+    name: Ядро и клиент на ARM
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Тесты на ARM
+        run: cargo test --manifest-path engine/Cargo.toml --workspace --no-fail-fast --locked --offline
+      - name: Миры на ARM
+        run: |
+          set -o pipefail
+          cargo test --manifest-path engine/Cargo.toml --locked --offline --test snapshot -- --nocapture \
+            | grep '^мир ' > worlds-arm.txt
+          cat worlds-arm.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-worlds-arm
+          path: worlds-arm.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  # Телефон и компьютер играют вместе, только если мир у них сходится до байта.
+  same:
+    name: Мир одинаковый на телефоне и на компьютере
+    needs: [small, arm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mur-worlds-*
+          merge-multiple: true
+      - run: cmp worlds-arm.txt worlds-x86_64-unknown-linux-gnu.txt
 
   android:
     name: Сборка APK и запуск на Android
     needs: plan
     runs-on: ubuntu-24.04
-    # Обычно четверть часа, а на медленной машине и двадцать минут.
-    timeout-minutes: 30
+    # Обычно четверть часа, а на медленной машине и двадцать минут. Перед выпуском проверок больше.
+    timeout-minutes: 40
     env:
       MUR_VERSION: ${{ needs.plan.outputs.version }}
+      # Прошлый выпуск Rust. У проверки PR его нет.
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
       # Проверке PR хватит любого номера: этот APK никуда не уйдёт.
       VERSION: ${{ needs.plan.outputs.version || '0.0.1' }}
       CODE: ${{ needs.plan.outputs.code || '1' }}
@@ -192,7 +244,8 @@ jobs:
         with:
           packages: platform-tools build-tools;35.0.0 platforms;android-35
           log-accepted-android-sdk-licenses: false
-      # Тестовая игра и выпуск собираются разом из одних библиотек. Выпуск без подписи: ключ получает только job sign.
+      # Тестовая игра и обе игры выпуска собираются разом из одних библиотек. Выпуск без подписи: ключ получает только
+      # job sign.
       - name: Собрать тестовую игру и выпуск
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
@@ -201,25 +254,34 @@ jobs:
         run: |
           set -euo pipefail
           bt="$ANDROID_HOME/build-tools/35.0.0"
-          apk=engine/target/android/release-unsigned.apk
-          "$bt/aapt" dump badging "$apk" > badging.txt
-          grep -F "package: name='com.glitchcore.rust' versionCode='$CODE' versionName='$VERSION'" badging.txt
-          if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
-          "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
-          grep -E 'usesCleartextTraffic.*\)0x0$' manifest.txt
-          # Зов хозяйства: разрешения, приёмник и значок. Точных будильников игра не просит.
-          for right in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
-            grep -F "uses-permission: name='android.permission.$right'" badging.txt
-          done
-          if grep -F 'EXACT_ALARM' badging.txt; then exit 1; fi
-          grep -F 'com.glitchcore.episode.Bell' manifest.txt
-          "$bt/aapt" dump resources "$apk" | grep -F 'drawable/call'
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"
-          done
-          # Планка владельца для APK — 30 МБ (ADR-037).
-          size=$(stat -c %s "$apk")
-          [ "$size" -lt 30000000 ] || { echo "::error::APK $((size / 1000000)) МБ — больше планки"; exit 1; }
+          look() {
+            apk="engine/target/android/$1-unsigned.apk"
+            "$bt/aapt" dump badging "$apk" > badging.txt
+            grep -F "package: name='$2' versionCode='$CODE' versionName='$VERSION'" badging.txt
+            if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
+            "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+            grep -E 'usesCleartextTraffic.*\)0x0$' manifest.txt
+            # Зов хозяйства: разрешения, приёмник и значок. Точных будильников игра не просит. Новую версию игра качает
+            # сама, а отдать её установщику без последнего разрешения нельзя.
+            for right in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES; do
+              grep -F "uses-permission: name='android.permission.$right'" badging.txt
+            done
+            if grep -F 'EXACT_ALARM' badging.txt; then exit 1; fi
+            grep -F 'com.glitchcore.episode.Bell' manifest.txt
+            # Файлы миров для друга: адрес свой у каждого пакета, и напрямую его никто не читает.
+            grep -F "$2.courier" manifest.txt
+            "$bt/aapt" dump resources "$apk" | grep -F 'drawable/call'
+            for abi in armeabi-v7a arm64-v8a x86_64; do
+              unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"
+            done
+            # Планка владельца для APK — 30 МБ (ADR-037).
+            size=$(stat -c %s "$apk")
+            [ "$size" -lt 30000000 ] || { echo "::error::APK $((size / 1000000)) МБ — больше планки"; exit 1; }
+          }
+          look beside com.glitchcore.rust
+          look game com.glitchcore.game
+          # Ярлык версии на Godot на рабочем столе открывает и эту игру.
+          grep -F 'com.godot.game.GodotAppLauncher' manifest.txt
       - uses: actions/upload-artifact@v4
         with:
           name: mur-episode-android
@@ -228,27 +290,36 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mur-glitch-rust-unsigned
-          path: engine/target/android/release-unsigned.apk
+          path: engine/target/android/*-unsigned.apk
           if-no-files-found: error
-      # Новый выпуск ставится поверх прошлого и открывает тот же мир. Ключ у обеих копий здесь разовый: настоящий
+      # Новый выпуск ставится поверх прошлого и открывает тот же мир. Ключ у всех копий здесь разовый: настоящий
       # эмулятору ни к чему. Прошлого ещё нет — ставим новый поверх самого себя.
-      - name: Прошлый выпуск Rust
+      - name: Прошлые версии
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIOUS: ${{ needs.plan.outputs.previous }}
         run: |
           set -euo pipefail
           mkdir update
+          cp engine/target/android/*-unsigned.apk update/
+          cp update/game-unsigned.apk update/game-previous.apk
           if [ -n "$PREVIOUS" ]; then
-            gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern '*-android.apk' --output update/previous.apk
-          else
-            cp engine/target/android/release-unsigned.apk update/previous.apk
+            fetch() { gh release download "$1" --repo "$GITHUB_REPOSITORY" --pattern "$2" --output "$3" --clobber; }
+            # До 0.94.3 игра рядом с версией на Godot была в выпуске единственной.
+            if [[ "$PREVIOUS" == rust-* ]]; then
+              fetch "$PREVIOUS" '*-android.apk' update/beside-previous.apk
+            else
+              fetch "$PREVIOUS" '*-android-beside.apk' update/beside-previous.apk
+              fetch "$PREVIOUS" '*-android.apk' update/game-previous.apk
+            fi
+            # С последней версии на Godot игроки и обновляются.
+            godot=$(git ls-remote --tags --refs origin 'v0.93.*' | sed 's|.*/||' | sort -V | tail -n 1)
+            fetch "$godot" '*-android.apk' update/godot.apk
           fi
           bt="$ANDROID_HOME/build-tools/35.0.0"
           keytool -genkeypair -keystore update/key.jks -alias test -storepass android -keypass android \
             -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Emulator"
-          for apk in update/previous.apk engine/target/android/release-unsigned.apk; do
-            "$bt/apksigner" sign --ks update/key.jks --ks-pass pass:android --out "update/$(basename "$apk" .apk)-test.apk" "$apk"
+          for apk in update/*.apk; do
+            "$bt/apksigner" sign --ks update/key.jks --ks-pass pass:android --out "${apk%.apk}-test.apk" "$apk"
           done
       - name: Касание, сворачивание и перезапуск процесса
         run: |
@@ -282,15 +353,26 @@ jobs:
           adb shell wm dismiss-keyguard
           # Не перекрывать кнопки игры системной подсказкой полноэкранного режима.
           adb shell settings put secure immersive_mode_confirmations confirmed
+          # Не показывать окна «Приложение не отвечает»: чужая программа закрыла бы таким окном игру, а о сбое
+          # самой игры говорят её процесс и журнал. Настройку система читает при смене экрана ниже.
+          adb shell settings put global hide_error_dialogs 1
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           # Экран 20:9, как у нынешних телефонов: кадр шире обычного.
           adb shell wm size 720x1600
           adb shell wm density 280
-          python3 engine/client/android/smoke.py || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
-          python3 engine/client/android/release_smoke.py update/previous-test.apk update/release-unsigned-test.apk \
-            || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
+          check() {
+            python3 -B "engine/client/android/$1" "${@:2}" \
+              || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
+          }
+          check smoke.py
+          check release_smoke.py com.glitchcore.game update/game-previous-test.apk update/game-unsigned-test.apk
+          # Код у обеих игр общий, и проверке PR хватает одной. Переход с версии на Godot в PR проверяет android-upgrade.yml.
+          if [ -n "$PREVIOUS" ]; then
+            check release_smoke.py com.glitchcore.rust update/beside-previous-test.apk update/beside-unsigned-test.apk
+            check upgrade_smoke.py update/godot-test.apk update/game-unsigned-test.apk
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -354,32 +436,40 @@ jobs:
           }
           bt="$ANDROID_HOME/build-tools/35.0.0"
           test -x "$bt/apksigner" || sdkmanager "build-tools;35.0.0"
-          "$bt/aapt" dump badging release-unsigned.apk > badging.txt
-          grep -F "versionCode='$CODE' versionName='$VERSION'" badging.txt | grep -Eq "^package: name='com\.glitchcore\.rust' "
-          if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
           ks=$(mktemp "$RUNNER_TEMP/keystore.XXXXXX")
           trap 'rm -f -- "$ks"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
-          "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
-            --key-pass env:KEYSTORE_PASSWORD --out signed.apk release-unsigned.apk
+          sign() {
+            "$bt/aapt" dump badging "$1-unsigned.apk" > badging.txt
+            grep -F "package: name='$2' versionCode='$CODE' versionName='$VERSION'" badging.txt
+            if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
+            "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
+              --key-pass env:KEYSTORE_PASSWORD --out "$1.apk" "$1-unsigned.apk"
+          }
+          sign game com.glitchcore.game
+          sign beside com.glitchcore.rust
       - name: Проверить подпись
         run: |
           set -euo pipefail
           bt="$ANDROID_HOME/build-tools/35.0.0"
-          "$bt/apksigner" verify --verbose --print-certs signed.apk > verified.txt
-          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' verified.txt
-          grep -Fx "Signer #1 certificate SHA-256 digest: $SIGNER" verified.txt \
-            || { echo "::error::APK подписан не ключом игры"; exit 1; }
-          "$bt/zipalign" -c -P 16 4 signed.apk
+          for apk in game.apk beside.apk; do
+            "$bt/apksigner" verify --verbose --print-certs "$apk" > verified.txt
+            grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' verified.txt
+            grep -Fx "Signer #1 certificate SHA-256 digest: $SIGNER" verified.txt \
+              || { echo "::error::$apk подписан не ключом игры"; exit 1; }
+            "$bt/zipalign" -c -P 16 4 "$apk"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: mur-glitch-rust-signed
-          path: signed.apk
+          path: |
+            game.apk
+            beside.apk
           if-no-files-found: error
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, tag, desktop, small, android, server, sign]
+    needs: [plan, tag, desktop, small, same, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -411,8 +501,10 @@ jobs:
       - name: Собрать файлы выпуска
         run: |
           python3 -B engine/release/release.py pack --version "$VERSION" --windows windows \
-            --android android/signed.apk --server server/mur-server --out out --channel rust.json
+            --game android/game.apk --beside android/beside.apk --server server/mur-server --out out --channel rust.json
       - name: Выпуск
+        env:
+          LATEST: ${{ inputs.latest }}
         run: |
           set -euo pipefail
           # Упавшее запустили заново. Выпуск мог успеть появиться: тогда осталось сказать о нём играм, а файлы в нём —
@@ -425,7 +517,10 @@ jobs:
             git tag "$TAG"
             git push origin "refs/tags/$TAG"
           fi
-          gh release create "$TAG" --verify-tag --latest=false \
+          # Главный выпуск уже наш — новый встаёт на его место. Пока главный на Godot, решает владелец.
+          main=$(gh release view --json tagName --jq .tagName)
+          if [ "$(printf 'v0.94.0\n%s\n' "$main" | sort -V | head -n 1)" = v0.94.0 ]; then LATEST=true; fi
+          gh release create "$TAG" --verify-tag --latest="$LATEST" \
             --title "Мур-Глитч на Rust $VERSION" --notes-file notes/notes.md out/*
       # Игры узнают о версии последними: к этой минуте файлы уже скачиваются.
       - name: Сказать играм о новой версии

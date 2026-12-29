@@ -607,7 +607,7 @@ fn a_rocket_waits_for_everyone_and_brings_them_together() {
 /// Оба садятся в котолёт и летят, пока край не сменится.
 fn fly(world: &mut GameWorld, to: Biome) {
     let rocket = world.voyage.rocket.as_mut().unwrap();
-    (rocket.fuel, rocket.hold) = (1.0, Some(to));
+    (rocket.fuel, rocket.hold) = (1.0, Some(to.into()));
     let cell = rocket.cell;
     for who in 0..2 {
         as_cat(world, who, |world| {

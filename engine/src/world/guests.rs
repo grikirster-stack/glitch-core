@@ -77,6 +77,7 @@ impl GameWorld {
         self.open_to_friends(Mode::default());
         let known = self.take_parked(uid);
         let mut mate = Mate::new(guest, self.spawn);
+        mate.traits.world_fall_damage = self.rules.fall;
         mate.ear = self.ear.of_guest();
         self.mates.push(mate);
         if matches!(self.warden, Warden::Alone) {
@@ -124,6 +125,9 @@ impl GameWorld {
         if self.is_workshop() {
             self.prepare_workshop();
         }
+        if self.is_star() {
+            self.tune();
+        }
         self.open_guest_purse();
         self.return_to_yard();
     }
@@ -138,8 +142,9 @@ impl GameWorld {
             world.close_bag();
             world.drop_grave();
             world.leave_yard();
-            (!world.is_untouched() || world.entry != Variant::Nil)
-                .then(|| world.save_guest(world.seated()))
+            // Друга хозяйства помним и такого: хозяину надо видеть, как его зовут.
+            let is_kept = world.entry != Variant::Nil || world.is_befriended(uid);
+            (is_kept || !world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
         // Новости этого шага называют котиков по местам, а места сдвинутся.

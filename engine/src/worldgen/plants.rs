@@ -123,7 +123,7 @@ impl Taken {
 
 impl PlantKind {
     /// Что вырастет в этом крае: где есть своё дерево, сакур, яблонь и пальм не бывает.
-    pub(crate) fn native(self, biome: Biome) -> Self {
+    fn native(self, biome: Biome) -> Self {
         match (self, own_tree(biome)) {
             (Sakura | Apple | Palm, Some(own)) => own,
             _ => self,
@@ -132,9 +132,28 @@ impl PlantKind {
 }
 
 impl World {
+    /// Что вырастет в этом мире: растения, которые назвал его файл, остаются собой.
+    pub(crate) fn native(&self, kind: PlantKind) -> PlantKind {
+        if self.wild.contains(&kind) {
+            kind
+        } else {
+            kind.native(self.biome)
+        }
+    }
+
+    /// Растёт ли здесь каучуковое дерево: по нему сок и резину просят и у прилавка (`Biomes.rubber_grows`).
+    pub(crate) fn grows_rubber(&self) -> bool {
+        own_tree(self.biome).is_none() && self.grows(Rubber)
+    }
+
+    /// Не назвал ли файл мира свои растения без этого.
+    fn grows(&self, kind: PlantKind) -> bool {
+        self.wild.is_empty() || self.wild.contains(&kind)
+    }
+
     fn plant(&mut self, kind: PlantKind, x: i32, y: i32) -> &mut Plant {
         self.plants.push(Plant {
-            kind: kind.native(self.biome),
+            kind: self.native(kind),
             ground: Cell { x, y },
             anchor: false,
             late: false,
@@ -148,16 +167,18 @@ impl World {
         self.plant(kind, x, self.top(x))
     }
 
-    pub(super) fn place_plants(&mut self, flat: bool) {
+    /// `density` — во сколько раз диких растений больше обычного, `trees` — насколько край лесной. На ровной площадке
+    /// обе — ноль.
+    pub(super) fn place_plants(&mut self, density: f64, trees: f64) {
         let mut rng = Rng::new(self.seed ^ SALT);
         let mut taken = Taken(Vec::new());
         self.plant_village(&mut taken);
-        // На ровной площадке плотность диких растений нулевая. Четыре места
-        // деревни входят в общий счёт даже там, где сама деревня не встала.
-        let wild = if flat { 0 } else { 24 };
+        // Четыре места деревни входят в общий счёт даже там, где сама деревня не встала.
+        let wild = (24. * density + 0.5) as usize;
         self.plant_wild(&mut rng, &mut taken, wild + 4);
-        let native = own_tree(self.biome).is_none();
-        if native {
+        // Файл мира назвал свои растения — остальных в нём нет.
+        let is_usual = self.wild.is_empty();
+        if own_tree(self.biome).is_none() && is_usual {
             self.plant_palms(&mut rng, &mut taken);
             self.plant_old_spots(&mut taken);
         }
@@ -168,20 +189,24 @@ impl World {
             self.plant(Sakura, x, y).anchor = true;
             taken.0.push(x);
         }
-        if native {
+        if self.grows_rubber() {
             self.plant_rubber(&mut taken);
         }
         for small in [WHEAT, NEST, COW] {
-            self.plant_small(small, &mut taken);
+            if self.grows(small.kind) {
+                self.plant_small(small, &mut taken);
+            }
         }
-        if self.biome == Biome::Forest {
-            // Грибные места раньше елей: потом между стволами места уже не останется.
+        // Грибные места раньше елей: потом между стволами места уже не останется.
+        let is_forest = is_usual && self.biome == Biome::Forest;
+        if is_forest || self.wild.contains(&Boletus) {
             self.plant_small(BOLETUS, &mut taken);
+        }
+        if is_forest {
             self.plant_forest(&mut taken);
         }
-        // У ровного холста минимум деревьев равен нулю. У ельника своя посадка выше.
-        if !flat {
-            self.fill_trees(&mut taken);
+        if is_usual {
+            self.fill_trees(&mut taken, trees.min(1.) * density.min(1.));
         }
         if self.has_yard {
             let Cell { x, y } = self.camp;
@@ -218,7 +243,12 @@ impl World {
     }
 
     fn plant_wild(&mut self, rng: &mut Rng, taken: &mut Taken, limit: usize) {
-        let kinds = wild_kinds(self.biome);
+        let own = self.wild.clone();
+        let kinds = if own.is_empty() {
+            wild_kinds(self.biome)
+        } else {
+            &own
+        };
         for _ in 0..400 {
             if self.plants.len() >= limit {
                 break;
@@ -468,15 +498,9 @@ impl World {
         }
     }
 
-    /// Досаживаем деревья, если рельеф оставил для них мало места.
-    fn fill_trees(&mut self, taken: &mut Taken) {
-        // Меньше 22 — где деревьев мало по замыслу края.
-        let want = match self.biome {
-            Biome::Mountains => 11,
-            Biome::City => 7,
-            Biome::Hell | Biome::Forest | Biome::Bones => return,
-            _ => 22,
-        };
+    /// Досаживаем деревья, если рельеф оставил для них мало места. Меньше 22 — где деревьев мало по замыслу края.
+    fn fill_trees(&mut self, taken: &mut Taken, share: f64) {
+        let want = (22. * share + 0.5) as usize;
         let own = own_tree(self.biome);
         let number = |world: &Self, kind| world.plants.iter().filter(|p| p.kind == kind).count();
         let mut count = match own {

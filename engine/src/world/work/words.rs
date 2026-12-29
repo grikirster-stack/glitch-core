@@ -446,7 +446,9 @@ impl GameWorld {
         let Some(worker) = place.worker else {
             return Some(match self.missing_words(i) {
                 Some(lack) => format!("{what}: {lack}"),
-                None if self.pool_size(place.owner) > 0 => format!("{what} ждёт работника"),
+                None if self.has_guests() || self.pool_size(place.owner) > 0 => {
+                    format!("{what} ждёт работника")
+                }
                 None => format!("{what} ждёт котика-ниндзя"),
             });
         };
@@ -483,6 +485,10 @@ impl GameWorld {
                     format!(
                         "{what}: место свободно. Работник придёт сам, когда тут появится дело, а у \
                          него самого дела не будет.{tail}"
+                    )
+                } else if self.has_guests() {
+                    format!(
+                        "{what}: место свободно. На рассвете придёт котик и останется работать.{tail}"
                     )
                 } else {
                     format!(
@@ -522,6 +528,8 @@ impl GameWorld {
         let lack = lack.map_or(String::new(), |lack| format!(" А пока: {lack}."));
         let who = if self.pool_size(self.place(i).owner) > 0 {
             "— или подожди: свободный работник придёт рыбачить сам и"
+        } else if self.has_guests() {
+            "или подожди: на рассвете придёт котик, останется рыбаком и"
         } else {
             "или расколдуй ночью котика-ниндзя — он останется рыбаком и"
         };
@@ -533,6 +541,10 @@ impl GameWorld {
     fn guard_hint(&self, i: usize) -> Option<String> {
         let place = self.guarded(i)?;
         Some(match place.worker {
+            None if self.has_guests() => {
+                let post = capital(self::place(self.buildings[i].kind));
+                format!("{post} ждёт работника")
+            }
             None => "Пост ждёт котика-ниндзя".into(),
             Some(guard) => format!("{} сторожит, прогнал {}", guard.nick(), place.moved),
         })
@@ -541,11 +553,13 @@ impl GameWorld {
     fn guard_status(&self, i: usize) -> Option<String> {
         let place = self.guarded(i)?;
         let Some(guard) = place.worker else {
-            return Some(
+            let words = if self.has_guests() {
+                "Пост сторожа: место свободно. На рассвете придёт котик — он будет ходить тут с фонарём."
+            } else {
                 "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с \
                  фонарём и звоном прогонять теней."
-                    .into(),
-            );
+            };
+            return Some(words.into());
         };
         Some(format!(
             "{} сторожит: раз в {} секунд звонит в колокольчик — тени ближе {GUARD_RADIUS} клеток \
@@ -577,6 +591,7 @@ impl GameWorld {
                     "Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше."
                 }
                 true => "Работник придёт сам, когда в сундуках рядом будут припасы.",
+                false if self.has_guests() => "На рассвете придёт котик — он останется мастером.",
                 false => "Ночью расколдуй котика-ниндзя — он останется мастером.",
             };
             let tail = queue.unwrap_or_else(|| match bench.sample {

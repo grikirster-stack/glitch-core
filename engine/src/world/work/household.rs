@@ -188,6 +188,21 @@ impl Ledger {
     fn yesterday(&self) -> i64 {
         self.earned() - self.was[PAY] - self.was[LOST] - self.raid_was
     }
+
+    /// Из чего она сложилась: «прилавок 14», «работникам −3».
+    fn parts(&self) -> Vec<String> {
+        let ([stall, mail, fish, pay, lost], raid) = (self.was, self.raid_was);
+        let parts = [
+            (stall, format!("прилавок {stall}")),
+            (mail, format!("почта {mail}")),
+            (fish, format!("рыбалка {fish}")),
+            (pay, format!("работникам −{pay}")),
+            (lost, format!("тени унесли {lost}")),
+            (raid, format!("налёт −{raid}")),
+        ];
+        let parts = parts.into_iter().filter(|(count, _)| *count > 0);
+        parts.map(|(_, words)| words).collect()
+    }
 }
 
 impl Default for Household {
@@ -524,9 +539,8 @@ impl GameWorld {
         missed: &[Missed],
         short: &[Missed],
     ) -> Option<String> {
-        let ([stall, mail, fish, pay, lost], raid) = (ledger.was, ledger.raid_was);
-        let is_idle = ledger.was.iter().all(|&count| count <= 0) && raid <= 0;
-        if is_idle && missed.is_empty() {
+        let parts = ledger.parts();
+        if parts.is_empty() && missed.is_empty() {
             return None;
         }
         let net = ledger.yesterday();
@@ -536,16 +550,6 @@ impl GameWorld {
             _ => "−",
         };
         let total = words::fishes(net.abs() as i32);
-        let parts = [
-            (stall, format!("прилавок {stall}")),
-            (mail, format!("почта {mail}")),
-            (fish, format!("рыбалка {fish}")),
-            (pay, format!("работникам −{pay}")),
-            (lost, format!("тени унесли {lost}")),
-            (raid, format!("налёт −{raid}")),
-        ];
-        let parts = parts.into_iter().filter(|(count, _)| *count > 0);
-        let parts: Vec<String> = parts.map(|(_, words)| words).collect();
         let mut words = format!("Хозяйство за день {day}: {sign}{total}");
         if !parts.is_empty() {
             words += &format!(" — {}", parts.join(", "));
@@ -570,6 +574,21 @@ impl GameWorld {
             words += &format!(" Ушли без покупки: {guests} {who} — ждали {lacks}.");
         }
         Some(words)
+    }
+
+    /// Что хозяйство принесло за эту смену и сколько рыбок в копилках: «прилавок 14, почта 6; в копилках 18».
+    /// `None` — хозяйства у котика ещё нет.
+    pub(in crate::world) fn farm_words(&self, day: i64) -> Option<String> {
+        let farm = self.household(self.uid)?;
+        // На следующей странице книги эта смена уже вчерашняя.
+        let parts = farm.ledger_on(day + 1).parts();
+        let saved = self.treasury(Some(self.uid));
+        let work = match parts.is_empty() {
+            true if saved == 0 => return None,
+            true => "без дела".into(),
+            false => parts.join(", "),
+        };
+        Some(format!("{work}; в копилках {saved}"))
     }
 
     /// «Бревно × 12, Стекло × 5»: дорогое первым.

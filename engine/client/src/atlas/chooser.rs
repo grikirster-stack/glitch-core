@@ -1,6 +1,6 @@
 //! Выбор мира из главного меню. Карта и места нажатий общие с атласом.
 
-use super::{marks, name, workshop, Canvas, Page, CHOICE, PLAY, TOP};
+use super::{marks, workshop, Canvas, Page, CHOICE, PLAY, TOP};
 use crate::{
     text,
     title::{centered, panel, sky, BORDER, GOLD, INK, LIGHT, MINT, PLAY_FILL, TEXT},
@@ -71,10 +71,17 @@ pub(crate) fn draw(
         centered(c, 320, 163, 2, lang.text(title), GOLD);
         centered(c, 320, 189, 1, lang.text(reason(why)), TEXT);
     }
-    if phone {
-        // Импорт остаётся поверх карты, в том числе в режиме тумана.
-        key(c, pointer, 606, 240, GOLD, &[28, 28, 127, 62, 28, 73, 127]);
-    }
+    // Импорт остаётся поверх карты, в том числе в режиме тумана.
+    key(c, pointer, 606, 240, GOLD, &[28, 28, 127, 62, 28, 73, 127]);
+    let import = lang.text("Принять файл");
+    let import = if phone || gamepad {
+        import.into()
+    } else {
+        format!("O  {import}")
+    };
+    let left = 628 - text::width(&import, 1);
+    c.rect(left - 4, 202, 632 - left, 13, INK);
+    c.label(left, 205, 1, &import, LIGHT);
     let (arrows, dice) = match page {
         Page::New(..) => ("Край", "Номер"),
         Page::Own(_) => ("Мир", "Новый"),
@@ -155,11 +162,7 @@ fn header(c: &mut Canvas<'_>, page: &Page, count: usize, pointer: super::Pointer
                 let scale = if text::width(&day, 2) <= 112 { 2 } else { 1 };
                 c.label(618 - text::width(&day, scale), 52, scale, &day, GOLD);
             }
-            // Мир без своего названия зовётся по краю — его и переводим.
-            match &own.map {
-                Ok(map) if own.name == name(map.biome) => crate::title::land_name(lang, map.biome),
-                _ => own.name.clone(),
-            }
+            own.title(lang).into_owned()
         }
     };
     let width = marks::LEFT - 112;

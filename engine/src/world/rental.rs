@@ -2,7 +2,7 @@
 //! платят ему рыбками. Хозяина нет в игре — прокат ничей, и его займёт первый, кто нажмёт E.
 use super::{
     work::{owner_of, words::plural},
-    Denial, GameWorld,
+    Cause, Denial, GameWorld,
 };
 use crate::{
     catalog::{
@@ -264,11 +264,11 @@ impl GameWorld {
         if need == 0 {
             return Rental::Taken(gear);
         }
-        self.purse.spend(need);
+        self.purse.spend(need, Cause::Rent);
         let who = self.shown_nick();
         let name = self.catalog.item(gear).name.to_lowercase();
         self.as_cat(boss, |world| {
-            world.purse.earn(need);
+            world.purse.earn(need, Cause::Rental);
             world.said.push(format!("Твой прокат: {who} берёт {name}"));
         });
         Rental::Paid(gear, need)

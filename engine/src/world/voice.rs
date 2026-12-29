@@ -70,7 +70,7 @@ impl GameWorld {
                     Err(_) if matches!(reply, Some(Reply::Fused(_))) => {}
                     Err(haven) => reply = Some(Reply::Unsafe(haven)),
                 },
-                (Voice::Ice, true) => {
+                (Voice::Ice, true) if !self.is_trap_of_other(i) => {
                     self.cool_charge(i);
                     reply = Some(Reply::Snuffed(cell));
                 }

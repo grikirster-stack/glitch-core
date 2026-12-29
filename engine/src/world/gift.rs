@@ -246,12 +246,12 @@ impl GameWorld {
         self.hero.air = if full { air } else { self.hero.air.min(air) };
     }
 
-    /// Навыки и подарки меняют котика.
-    fn tune(&mut self) {
+    /// Навыки, подарки и причуда звезды меняют котика.
+    pub(super) fn tune(&mut self) {
         self.traits = Traits {
             auto_step: self.traits.auto_step,
             exhausted: self.traits.exhausted,
-            ..Traits::of(self.skills, self.gifts.worn)
+            ..self.quirky(Traits::of(self.skills, self.gifts.worn))
         };
     }
 

@@ -62,6 +62,7 @@ impl Sights {
         let stands = yard::visible(world);
         self.boards.step(dt, eye, yard_sign::position(camp), stands);
         self.street.swing.step(dt);
+        self.street.chimes.step(dt);
         self.step_fountain(world, dt);
         if world.land.has_yard && self.stands.replace(stands).is_some_and(|was| was != stands) {
             self.yard_notice = Some(if stands { yard::BACK } else { yard::GONE });
@@ -146,6 +147,7 @@ impl Scene {
             self.draw_boards(sketch, frame);
         }
         self.draw_knock_gift(sketch, layer);
+        self.draw_star_bells(sketch, layer, frame);
         if let Some(resort) = self.world.land.resort.as_ref().filter(|_| layer < 0) {
             let (space, cells) = (self.space(), &self.world.cells);
             let solid = |x, y| space.def(x, y).solid;

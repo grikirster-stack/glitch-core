@@ -97,15 +97,28 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pretend(
     }
 }
 
+/// Есть ли что переносить из версии на Godot.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_moves(env: Java, _: Java, path: Java) -> u8 {
+    directory(env, path)
+        .is_ok_and(|dir| crate::worlds::upgrade::is_ahead(&dir))
+        .into()
+}
+
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_notice(
     env: Java,
     _: Java,
     pixels: Java,
+    path: Java,
     failed: u8,
 ) {
+    let Ok(dir) = directory(env, path) else {
+        return;
+    };
+    let lang = crate::worlds::upgrade::language(&dir);
     let mut image = vec![0; WIDTH * HEIGHT];
-    crate::worlds::upgrade::notice(&mut image, failed != 0);
+    crate::worlds::upgrade::notice(&mut image, lang, failed != 0);
     unsafe { mur_pixels(env, pixels, image.as_ptr(), image.len() as i32) };
 }
 
@@ -122,11 +135,11 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     };
     crate::problem::watch_crashes(&dir);
     let game = if upgrade != 0 {
-        crate::worlds::upgrade::start(&dir)
+        crate::worlds::upgrade::start(&dir).map(App::instead_of_godot)
     } else {
         App::game(&dir).map(App::at_menu)
     };
-    match game.map(App::with_calls) {
+    match game.map(|app| app.with_calls().with_own_updates()) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
@@ -161,7 +174,6 @@ extern "system" fn Java_com_glitchcore_episode_Episode_resize(
             dpi,
             insets: [left, top, right, bottom],
         });
-        session.pixels.resize(wide * tall, 0);
         (wide << 16 | tall) as i32
     })
 }
@@ -194,16 +206,29 @@ extern "system" fn Java_com_glitchcore_episode_Episode_back(_: Java, _: Java) ->
     })
 }
 
+/// Прошло столько времени. Ответ — сколько точек в следующем рисунке: ширина в старших битах, высота в младших.
+/// Издалека он подробнее кадра.
 #[no_mangle]
-extern "system" fn Java_com_glitchcore_episode_Episode_frame(
-    env: Java,
+extern "system" fn Java_com_glitchcore_episode_Episode_advance(
+    _: Java,
     _: Java,
     elapsed_ms: i32,
-    pixels: Java,
-) {
+) -> i32 {
+    SESSION.with_borrow_mut(|current| {
+        let Some(session) = current else { return 0 };
+        session.app.advance(elapsed_ms.max(0) as u32);
+        let (wide, tall) = session.app.canvas();
+        (wide << 16 | tall) as i32
+    })
+}
+
+/// Нарисовать кадр в массив такого размера.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_draw(env: Java, _: Java, pixels: Java) {
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
-            session.app.advance(elapsed_ms.max(0) as u32);
+            let (wide, tall) = session.app.canvas();
+            session.pixels.resize(wide * tall, 0);
             session.app.render(&mut session.pixels);
             let data = &session.pixels;
             // JNI копирует весь кадр сразу и проверяет границы массива назначения.
@@ -345,6 +370,23 @@ extern "system" fn Java_com_glitchcore_episode_Episode_asksShare(env: Java, _: J
     letter.map_or(null_mut(), |letter| text(env, &letter))
 }
 
+/// Имя файла мира, который игрок отправляет другу. Сам файл отдаёт Courier.java. `null` — отправлять нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksParcel(env: Java, _: Java) -> Java {
+    let parcel = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_parcel());
+    let name = parcel.as_ref().and_then(|path| path.file_name()?.to_str());
+    name.map_or(null_mut(), |name| text(env, name))
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_parcelSent(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.parcel_sent(done != 0);
+        }
+    });
+}
+
 /// Отчёт для вставки в форму, а не для системного окна «Поделиться».
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_asksReport(env: Java, _: Java) -> Java {
@@ -397,6 +439,50 @@ extern "system" fn Java_com_glitchcore_episode_Episode_linkOpened(_: Java, _: Ja
             session.app.link_opened(done != 0);
         }
     });
+}
+
+/// Новая версия, которую пора скачать: адрес, размер и SHA-256 — по строке. `null` — качать нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksPackage(env: Java, _: Java) -> Java {
+    let package = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_package());
+    package.map_or(null_mut(), |package| {
+        let (url, size, sum) = (&package.url, package.size, package.sum());
+        text(env, &format!("{url}\n{size}\n{sum}"))
+    })
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_packageArrived(
+    _: Java,
+    _: Java,
+    bytes: i32,
+) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.package_arrived(bytes.max(0) as usize);
+        }
+    });
+}
+
+/// Скачана и проверена. `false` — не вышло: не скачалась, оказалась не той или не открылся установщик.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_packageReady(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.package_ready(done != 0);
+        }
+    });
+}
+
+/// Нажали ли «Установить».
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksRestart(_: Java, _: Java) -> u8 {
+    SESSION.with_borrow_mut(|current| {
+        let asks = current
+            .as_mut()
+            .is_some_and(|session| session.app.asks_restart());
+        asks.into()
+    })
 }
 
 /// Игра снова на экране.

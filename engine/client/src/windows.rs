@@ -1,5 +1,6 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod clipboard;
+mod files;
 mod pads;
 mod renew;
 mod speakers;
@@ -124,6 +125,7 @@ extern "system" {
 #[link(name = "gdi32")]
 extern "system" {
     fn PatBlt(dc: Handle, x: i32, y: i32, w: i32, h: i32, op: u32) -> i32;
+    fn SetStretchBltMode(dc: Handle, mode: i32) -> i32;
     fn StretchDIBits(
         dc: Handle,
         x: i32,
@@ -159,6 +161,7 @@ const WM_MBUTTONDOWN: u32 = 0x207;
 const WM_MBUTTONUP: u32 = 0x208;
 const WM_MOUSEWHEEL: u32 = 0x20a;
 const WM_CAPTURECHANGED: u32 = 0x215;
+const WM_DROPFILES: u32 = 0x233;
 const FOCUS_CHANGED: u32 = 0x8001;
 const CAPTURE_LOST: u32 = 0x8002;
 const CLOSE_REQUESTED: u32 = 0x8003;
@@ -166,12 +169,16 @@ const CLOSE_REQUESTED: u32 = 0x8003;
 // Процедура окна может вызываться также при перемещении и растягивании окна.
 // Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
 thread_local! {
-    static FRAME: RefCell<Frame> = const { RefCell::new(Frame { pixels: Vec::new(), size: (0, 0) }) };
+    static FRAME: RefCell<Frame> = const {
+        RefCell::new(Frame { pixels: Vec::new(), size: (0, 0), canvas: (0, 0) })
+    };
 }
 
 struct Frame {
     pixels: Vec<u32>,
     size: Size,
+    /// Точек в рисунке. Издалека он подробнее кадра.
+    canvas: Size,
 }
 
 /// Нарисовать кадр под окно этого размера.
@@ -185,8 +192,9 @@ fn draw(client: &mut Client, size: (i32, i32)) {
         ..Screen::default()
     });
     FRAME.with_borrow_mut(|shown| {
-        shown.size = size;
-        shown.pixels.resize(size.0 * size.1, 0);
+        (shown.size, shown.canvas) = (size, client.app.canvas());
+        let (wide, tall) = shown.canvas;
+        shown.pixels.resize(wide * tall, 0);
         client.app.render(&mut shown.pixels);
     });
 }
@@ -218,15 +226,20 @@ unsafe fn paint(window: Handle) {
         PatBlt(dc, 0, 0, r.right, v.y, BLACKNESS);
         PatBlt(dc, 0, v.y + v.h, r.right, r.bottom - v.y - v.h, BLACKNESS);
     }
-    let info = BitmapHeader {
-        size: std::mem::size_of::<BitmapHeader>() as u32,
-        width: v.frame.0,
-        height: -v.frame.1, // Первая строка в памяти — верхняя.
-        planes: 1,
-        bits: 32,
-        rest: [0; 6],
-    };
     FRAME.with_borrow(|frame| {
+        let info = BitmapHeader {
+            size: std::mem::size_of::<BitmapHeader>() as u32,
+            width: frame.canvas.0 as i32,
+            height: -(frame.canvas.1 as i32), // Первая строка в памяти — верхняя.
+            planes: 1,
+            bits: 32,
+            rest: [0; 6],
+        };
+        // Подробный рисунок бывает и больше окна. Тогда соседние точки смешиваем, а не выбрасываем через одну.
+        const COLORONCOLOR: i32 = 3;
+        const HALFTONE: i32 = 4;
+        let shrinks = v.w < info.width || v.h < -info.height;
+        SetStretchBltMode(dc, if shrinks { HALFTONE } else { COLORONCOLOR });
         StretchDIBits(
             dc,
             v.x,
@@ -330,6 +343,20 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                 }
                 if let Some(letter) = client.app.asks_share() {
                     client.app.shared(clipboard::write(window, &letter));
+                }
+                if let Some(parcel) = client.app.asks_parcel() {
+                    client
+                        .app
+                        .parcel_sent(clipboard::write_file(window, &parcel));
+                }
+                if client.app.asks_file() {
+                    ReleaseCapture();
+                    if let Some(path) = files::pick(window, client.app.file_words()) {
+                        let (file, name) = files::read(&path).unwrap_or_default();
+                        client.app.receive(&file, &name);
+                    }
+                    // Пока игрок выбирал, игра стояла.
+                    client.last = client.last.map(|_| Instant::now());
                 }
                 if let Some(report) = client.app.asks_report() {
                     client.app.reported(clipboard::write(window, &report));
@@ -451,6 +478,11 @@ unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io
                 }
                 client.app.wheel(f64::from((msg.key >> 16) as i16) / 120.);
             }
+            WM_DROPFILES => {
+                let path = files::dropped(msg.key as Handle);
+                let (file, name) = files::read(&path).unwrap_or_default();
+                client.app.drop_file(&file, &name);
+            }
             CAPTURE_LOST if GetCapture() != window => {
                 for id in [0, SECOND, MIDDLE] {
                     client.app.cancel_pointer(id);
@@ -552,8 +584,8 @@ pub fn run(
         .with_less_glitch(less_glitch)
         .at_menu();
     if let Some(path) = file {
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        app.receive(&std::fs::read(&path)?, &name);
+        let (file, name) = files::read(&path)?;
+        app.receive(&file, &name);
     }
     speakers::start(app.speaker());
     let mut client = Client::new(app);
@@ -636,6 +668,7 @@ pub fn window(client: &mut Client, hidden: bool, place: Option<&Place>) -> io::R
             if SetTimer(window, 1, 16, null_mut()) == 0 {
                 return Err(io::Error::last_os_error());
             }
+            files::accept(window);
             ShowWindow(window, 5);
         }
         let result = play(window, client, place);

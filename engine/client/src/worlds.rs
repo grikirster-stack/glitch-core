@@ -7,6 +7,7 @@ mod favorites;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
 pub(crate) mod history;
+pub(crate) mod parcel;
 mod purse;
 pub(crate) mod show;
 mod threads;
@@ -141,9 +142,10 @@ fn parse(file: &[u8]) -> ConfigFile {
     ConfigFile::parse(file).unwrap_or_else(|partial| partial)
 }
 
-/// Настройки этой версии уже записаны: игрок здесь был.
-pub(crate) fn has_settings(own: &Path) -> bool {
-    own.join(SETTINGS).exists()
+/// Игрок здесь уже был: в этой версии или в версии на Godot.
+pub(crate) fn has_player(own: &Path, godot: Option<&Path>) -> bool {
+    let mut profiles = godot_folders(godot).map(|folder| folder.join("profile.cfg"));
+    own.join(SETTINGS).exists() || profiles.any(|profile| profile.exists())
 }
 
 fn settings(own: &Path) -> io::Result<Vec<u8>> {
@@ -421,7 +423,6 @@ fn with_parks(mut save: LegacySave, parks: Vec<Park>) -> LegacySave {
 
 fn refusal(error: Error) -> &'static str {
     match error {
-        Error::Old => "Мир из старой игры. Открой его в новой и сохрани",
         Error::Newer => "Мир из более новой игры",
         Error::Pack => "Мир сервера пока не открывается",
         Error::Foreign | Error::Damaged | Error::Grid | Error::TooBig => "Файл повреждён",

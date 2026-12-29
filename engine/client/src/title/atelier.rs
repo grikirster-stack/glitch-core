@@ -178,10 +178,10 @@ fn line(from: usize, to: usize, mut sew: impl FnMut(usize)) {
 impl App {
     pub(super) fn open_atelier(&mut self) {
         self.retry_show();
-        let menu = self.menu.as_mut().unwrap();
         match atelier::for_editor(&self.worlds, self.saves.as_deref()) {
             Ok((state, score, crew)) => {
-                self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
+                self.read_profile();
+                let menu = self.menu.as_mut().unwrap();
                 menu.fish = crate::worlds::Wallet::default()
                     .open(&self.worlds, &self.profile)
                     .fish
@@ -192,7 +192,7 @@ impl App {
                 menu.atelier = Some(Box::new(editor));
                 self.change_screen();
             }
-            Err(_) => menu.warning = Some("Не прочитать вышивку"),
+            Err(_) => self.menu.as_mut().unwrap().warning = Some("Не прочитать вышивку"),
         }
     }
 
@@ -447,7 +447,7 @@ impl App {
             menu.atelier = None;
             menu.focus = Pick::Sew;
             if discard {
-                self.profile = crate::worlds::profile(&self.worlds, self.saves.as_deref());
+                self.read_profile();
             }
             self.change_screen();
         }

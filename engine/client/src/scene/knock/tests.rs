@@ -2,10 +2,14 @@
 use super::*;
 use crate::{scene::Trip, screen::Device, worlds, Action};
 use mur_glitch_core::{
+    afar::Name,
     body::center,
-    canvas::Rect,
+    canvas::{Draw, Rect},
     catalog::{balance::NIGHT_END, Item},
+    echo::song::{Shape, Song, SCALE},
+    godot::Variant,
     inventory::Stack,
+    legacy_save::LegacySave,
     terrain::Biome,
     world::{GameWorld, KnockStage},
 };
@@ -199,4 +203,158 @@ fn nobody_at_the_game_and_the_knock_waits() {
     trip.press(Action::Jump);
     trip.live(1.);
     assert_eq!(trip.scene().world.knock.stage, KnockStage::Called);
+}
+
+// ---------------------------------------------------------------- ЗВЁЗДЫ
+
+/// Песня котёнка Мурры рассказана, и в новом мире растёт семечко: дальше стучат звёзды.
+fn whole_song() -> Song {
+    let mut song = Song::default();
+    (song.color, song.beats) = (SCALE[0], 2);
+    (song.awake, song.fallen) = (true, true);
+    for (i, shape) in Shape::ALL.into_iter().enumerate().take(7).skip(1) {
+        song.remember(shape);
+        assert!(song.learn(shape, SCALE[i], &[SCALE[i], SCALE[0], SCALE[i]]));
+    }
+    assert!(song.plant(SCALE[2]));
+    song
+}
+
+pub(in crate::scene) fn star(number: i64) -> Name {
+    Name::numbered(number * 47 % Name::COUNT).unwrap()
+}
+
+/// Двор, на дереве которого уже висят колокольчики стольких звёзд, а ещё один, если он есть, — в лапах.
+pub(in crate::scene) fn starry_yard(
+    name: &str,
+    home: Device,
+    friends: i64,
+    held: Option<Name>,
+) -> Trip {
+    let mut trip = Trip::new(name, home);
+    let player = worlds::player(&trip.app.profile, home);
+    let mut world = GameWorld::new(31337, Biome::Meadow, player);
+    world.knock.stage = KnockStage::Done;
+    world.echo.song = whole_song();
+    let mut data = world.save();
+    let mut afar = Variant::Nil;
+    afar.set("phase", if held.is_some() { 4 } else { 0 });
+    afar.set("name", held.map_or(-1, Name::number));
+    let numbers = (0..friends).map(|i| star(i).number());
+    afar.set("friends", numbers.collect::<Variant>());
+    data.get_mut("game").unwrap().set("afar", afar);
+    let mut world = GameWorld::open(LegacySave { data }, player).unwrap();
+    let bell = yard::bell_center(world.land.camp);
+    world.hero.teleport(bell.offset(0., -3.));
+    world.clock.time = DAY;
+    trip.app.start_world(world, None);
+    trip.live(0.2);
+    trip
+}
+
+/// Какие колокольчики сейчас светятся от удара.
+fn lit_bells(scene: &Scene) -> Vec<usize> {
+    let bells = scene.world.star_bells();
+    let mut shine = Canvas::default();
+    scene.sights.street.chimes.shine(&mut shine, &bells);
+    let is_lit = |at: Vec2| {
+        shine.list.iter().any(
+            |draw| matches!(draw, Draw::Glow(rect, _) if (rect.x + rect.w / 2. - at.x).abs() < 1.),
+        )
+    };
+    (0..bells.len()).filter(|&i| is_lit(bells[i].at)).collect()
+}
+
+/// Вечером колокольчики друзей звенят по одному, по порядку, а колокольчик двора при этом висит тихо.
+#[test]
+fn bells_of_friends_ring_one_by_one() {
+    let mut trip = starry_yard("bells-ring", Device::Keys, 3, None);
+    assert_eq!(trip.scene().world.star_bells().len(), 3);
+    trip.scene().world.clock.time = DUSK;
+    let mut order = Vec::new();
+    for _ in 0..120 {
+        trip.live(0.05);
+        let scene = trip.scene();
+        for bell in lit_bells(scene) {
+            if order.last() != Some(&bell) {
+                order.push(bell);
+            }
+        }
+        if order.len() == 1 {
+            assert_eq!(scene.sights.street.swing.remaining(), 0.);
+        }
+    }
+    order.dedup();
+    assert_eq!(order, [0, 1, 2]);
+}
+
+/// Привёз колокольчик домой: на ветке светится место, плашка зовёт повесить, а повесил — он висит и звенит.
+#[test]
+fn a_bell_from_a_star_is_hung_on_the_tree() {
+    let mut trip = starry_yard("bells-hang", Device::Keys, 2, Some(star(2)));
+    let bells = |trip: &mut Trip| {
+        let bells = trip.scene().world.star_bells().into_iter();
+        bells.map(|bell| bell.is_ghost).collect::<Vec<_>>()
+    };
+    assert_eq!(bells(&mut trip), [false, false, true]);
+    assert_eq!(
+        plate(&mut trip),
+        ("E - повесить колокольчик звезды".into(), true)
+    );
+    trip.press(Action::Use);
+    trip.live(0.1);
+    assert_eq!(bells(&mut trip), [false; 3]);
+    assert_eq!(lit_bells(trip.scene()), [2], "новый звенит первым");
+    assert!(trip.said("висит на Большом дереве"));
+}
+
+/// Рассказанная сказка остаётся венком на стволе, а под кроной начинается новый хоровод.
+#[test]
+fn a_told_tale_becomes_a_wreath() {
+    for (friends, wreaths, bells) in [(7, 0, 7), (8, 1, 1), (22, 3, 1)] {
+        let name = format!("bells-wreath-{friends}");
+        let mut trip = starry_yard(&name, Device::Keys, friends, None);
+        let world = &trip.scene().world;
+        assert_eq!(
+            (world.star_wreaths().len(), world.star_bells().len()),
+            (wreaths, bells),
+            "{friends}"
+        );
+        for bell in world.star_bells() {
+            assert!(bell.hook.y < bell.at.y - 16., "нитка спускается сверху");
+        }
+    }
+}
+
+/// Кадры для глаз человека: `MUR_FRAMES=папка cargo test bell_frames -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn bell_frames() {
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    for home in [Device::Keys, Device::Touch] {
+        for (friends, held) in [(3, Some(star(3))), (7, None), (23, None)] {
+            let name = format!("bell-frames-{home:?}-{friends}");
+            let mut trip = starry_yard(&name, home, friends, held);
+            let save = |trip: &mut Trip, name: &str| {
+                let (wide, tall) = trip.app.frame.size;
+                let mut pixels = vec![0u32; (wide * tall) as usize];
+                trip.app.render(&mut pixels);
+                let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                let file = format!("{home:?}-{friends:02}-{name}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            };
+            let camp = trip.scene().world.land.camp;
+            let under = center((camp.x + 8, camp.y));
+            trip.scene().world.hero.teleport(under.offset(0., -3.));
+            trip.live(0.5);
+            save(&mut trip, "01-day");
+            trip.scene().world.clock.time = DUSK;
+            trip.live(1.9);
+            save(&mut trip, "02-dusk");
+            trip.scene().world.clock.time = 0.86;
+            trip.live(1.6);
+            save(&mut trip, "03-night");
+        }
+    }
 }

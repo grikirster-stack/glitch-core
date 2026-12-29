@@ -91,8 +91,7 @@ impl Offer {
 }
 
 /// «Сделай» и зачем собирать на неё сырьё.
-fn make_words(item: Item) -> [&'static str; 2] {
-    let about = item.note().about;
+fn make_words(item: Item, about: &'static str) -> [&'static str; 2] {
     match item {
         Item::CHEST => ["Сделай сундук", "Из руды — слитки, из слитков — сундук"],
         Item::FISH_PAIL => ["Сделай копилку", "Из руды — слитки, из слитков — копилка"],
@@ -340,7 +339,7 @@ impl GameWorld {
                     let at = middle(self.buildings[chest].cell);
                     Card::new(TO_CROPS, item, Some(at)).told(near_crops())
                 }
-                None => Card::new(put_words(item), item, Some(at)).told(item.note().about),
+                None => Card::new(put_words(item), item, Some(at)).told(self.catalog.about(item)),
             };
             Step::new(card, READY)
         } else if let Some(lost) = self.lost(item) {
@@ -384,7 +383,7 @@ impl GameWorld {
         if let Some(card) = self.chest_card(item, 1) {
             return Some(Step::new(card, STORED));
         }
-        let [make, why] = make_words(item);
+        let [make, why] = make_words(item, self.catalog.about(item));
         let recipe = self.catalog.recipe_for(item)?;
         let mut parts = recipe.inputs().iter().map(|&(part, need)| {
             let need = u32::from(need);

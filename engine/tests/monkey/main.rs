@@ -27,8 +27,9 @@ use mur_glitch_core::{
     world::{
         save::{decode, encode},
         work::Deal,
-        Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, NeuronOp,
-        Outcome, Player, Purse, RequestOp, ScreenOp, Slot, Sower, Stop, Turn, STEP,
+        Card, Command, ConsoleOp, Crossing, FairAct, FairRule, GameWorld, Guest, Input, Memo,
+        NeuronOp, Outcome, Player, Purse, Record, RequestOp, ScreenOp, Sight, Slot, Sower, Stop,
+        Turn, STEP,
     },
     worldgen::Cell,
 };
@@ -304,7 +305,7 @@ fn command(dice: &mut Dice, world: &GameWorld, who: usize) -> Command {
         25 => Command::ThrowFrom(slot(dice), dice.number(100) as u32),
         26..=28 => Command::Craft(Line::Recipe(dice.number(250))),
         29 => Command::Craft(Line::Free(item)),
-        30 => Command::SetCourse(dice.pick(&Biome::ALL)),
+        30 => Command::SetCourse(dice.pick(&Biome::ALL).into()),
         31 => Command::StoreCargo { sent: on },
         32 => Command::BuyCargo(item),
         33 => Command::BuildRocket,
@@ -580,6 +581,9 @@ struct Monkey {
     /// Сколько каких редкостей дала обезьянка и сколько их было в мире в прошлый раз.
     given: [u32; RELICS.len()],
     counts: [u32; RELICS.len()],
+    /// «Запись прогона» хозяина и карточка, которую он видел последней.
+    record: Record,
+    card: Option<Card>,
     unix: i64,
     tale: Tale,
 }
@@ -621,6 +625,8 @@ impl Monkey {
         let guest = GameWorld::from_snapshot(&host.snapshot()).expect("снимок нового мира");
         Self {
             dice,
+            record: Record::new(&mut host),
+            card: None,
             host,
             guest,
             whims: Default::default(),
@@ -652,6 +658,9 @@ impl Monkey {
                 self.look();
             }
         }
+        let summary = self.record.summary(&self.host);
+        let lines = summary.lines().filter(|line| !line.is_empty());
+        lines.for_each(check_words);
     }
 
     /// Один и тот же ход в обоих мирах.
@@ -691,6 +700,7 @@ impl Monkey {
         let flies = self.host.voyage.flight.is_some();
         let packed = flies.then(|| relics(&mut self.host, |spot| matches!(spot, Spot::Bag(_))));
         let land = self.host.land.biome;
+        let purses = self.purses();
         let said = self.host.take_turn(&turn);
         let heard = self.guest.take_turn(&turn);
         assert_eq!(said, heard, "дела кончились по-разному");
@@ -708,6 +718,55 @@ impl Monkey {
             );
         }
         self.listen(&said);
+        self.record(&purses);
+    }
+
+    /// У кого из друзей сколько рыбок. С этой минуты каждой рыбке ведут счёт.
+    fn purses(&mut self) -> Vec<(i64, Option<i64>)> {
+        let friends = 1..self.host.players();
+        let purse = |world: &mut GameWorld| {
+            world.take_memos();
+            (world.uid, world.purse.fish)
+        };
+        friends
+            .map(|who| as_cat(&mut self.host, who, purse))
+            .collect()
+    }
+
+    /// Запись прогона ведёт только хозяин: оставит она в мире след — миры разойдутся. А у друзей рыбка не
+    /// берётся из ниоткуда и не пропадает: за что она пришла и ушла, кошелёк помнит всегда.
+    fn record(&mut self, purses: &[(i64, Option<i64>)]) {
+        for who in 1..self.host.players() {
+            as_cat(&mut self.host, who, |world| {
+                let memos = world.take_memos();
+                let paid = memos.iter().filter_map(|memo| match memo {
+                    Memo::Fish(_, count) => Some(i64::from(*count)),
+                    _ => None,
+                });
+                let before = purses.iter().find(|(uid, _)| *uid == world.uid);
+                if let Some((_, Some(before))) = before {
+                    let after = before + paid.sum::<i64>();
+                    assert_eq!(
+                        world.purse.fish,
+                        Some(after),
+                        "рыбки без причины: {memos:?}"
+                    );
+                }
+            });
+        }
+        // За шаг мира запись делает двадцать: иначе до минуты и до простоя короткому прогону не дожить.
+        for step in (0..20).map(|step| self.tale.step * 20 + step) {
+            let sight = Sight {
+                card: self.card.as_ref(),
+                window: (step / 800 % 2 == 1).then_some("рюкзак"),
+                still: f64::from(step % 1800) * STEP,
+            };
+            self.record.step(&mut self.host, &sight);
+        }
+        self.record
+            .take_lines()
+            .iter()
+            .for_each(|line| check_words(line));
     }
 
     /// Что игра сказала и не застрял ли кто.
@@ -753,7 +812,7 @@ impl Monkey {
                     }
                     let card = world.now(touch);
                     assert!(card.is_some() != world.is_workshop(), "карточка «Сейчас»");
-                    if let Some(card) = card {
+                    if let Some(card) = &card {
                         check_words(&card.text);
                         let more = [&card.title, &card.detail];
                         more.into_iter()
@@ -761,6 +820,9 @@ impl Monkey {
                             .for_each(|words| {
                                 check_words(words);
                             });
+                    }
+                    if who == 0 {
+                        self.card = card;
                     }
                     world.note_calls(STEP * 6.0, touch);
                     world.foresee([&input; 3]);
@@ -966,6 +1028,7 @@ impl Monkey {
         self.guest = GameWorld::from_snapshot(&bytes).expect("снимок не прочёлся");
         assert!(self.guest.snapshot() == bytes, "снимок со снимка другой");
         self.host = world;
+        self.record = Record::new(&mut self.host);
     }
 }
 

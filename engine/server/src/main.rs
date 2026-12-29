@@ -6,7 +6,8 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    locks, moderation, signals, Bans, Flags, Hall, Moderation, News, Pulse, Sight, Vault, HELP,
+    locks, moderation, refusal, signals, trial, Bans, Flags, Hall, Moderation, News, Pulse, Sight,
+    Vault, HELP,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -67,23 +68,24 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
         Some(((save, since), path)) => {
             println!("СЕРВЕР: продолжаю мир из {}", path.display());
             let info = save.summary();
-            if info.creative
-                || info.offline_friend_map
-                || !info.daily_key.is_empty()
-                || !save.data.text("world_pack", "").is_empty()
-            {
+            if info.creative || info.offline_friend_map || !info.daily_key.is_empty() {
                 return Err(show(
                     path,
                     "сервер пока открывает только обычный мир".into(),
                 ));
             }
             let world = GameWorld::open(save, WARDEN);
-            let world = world.map_err(|error| show(path, format!("не открылся: {error:?}")))?;
+            let world = world.map_err(|error| show(path, refusal(error).into()))?;
             if world.is_story() {
                 return Err(show(
                     path,
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
+            }
+            if let Some(name) = world.keeper() {
+                println!(
+                    "СЕРВЕР: сосед {name} в этой версии ещё не живёт, стоят его табличка и сундук"
+                );
             }
             (world, since)
         }
@@ -115,11 +117,33 @@ fn main() -> ExitCode {
         println!("{HELP}");
         return ExitCode::SUCCESS;
     }
+    if let Some(place) = args.iter().find_map(|arg| arg.strip_prefix("--visit=")) {
+        return visit(place);
+    }
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
             eprintln!("СЕРВЕР: не поднялся. {why}");
             ExitCode::from(2)
+        }
+    }
+}
+
+/// Проба: пускает ли мир гостей и сходится ли у них с сервером.
+fn visit(place: &str) -> ExitCode {
+    match trial::visit(place) {
+        Ok(stay) => {
+            let world = stay.world / 1024;
+            println!("ПРОБА: гостя пустили, мир пришёл ({world} КБ), двенадцать секунд сыграны");
+            if stay.repairs > 0 {
+                let times = stay.repairs;
+                println!("ПРОБА: мир гостя расходился с сервером, раз: {times}. Это ошибка в игре");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(why) => {
+            eprintln!("ПРОБА: {place} — {why}");
+            ExitCode::FAILURE
         }
     }
 }
@@ -161,19 +185,15 @@ fn run(args: Vec<String>) -> Result<(), String> {
             format!("не могу записать {path}: {error}")
         })?;
     }
+    // Модератор и запреты входа — в папке мира, а у нескольких серверов — в их общей.
+    let common = flags.links.as_deref().unwrap_or(&flags.folder);
+    let stem = vault.path().file_stem();
+    let stem = stem.map(|stem| stem.to_string_lossy().into_owned());
+    let name = flags.link_id.clone().or(stem).unwrap_or_default();
     // Свой текст судит служба рядом. Где говорят только фразами, судить нечего.
-    let stem = vault
-        .path()
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned());
     let mut watch = None;
     if flags.moderator != moderation::Mode::Off && flags.chat == mur_glitch_core::chat::Mode::Text {
-        let opened = Moderation::open(
-            flags.moderator,
-            &flags.folder,
-            &stem.unwrap_or_default(),
-            unix(started),
-        );
+        let opened = Moderation::open(flags.moderator, common, &name, unix(started));
         let opened = opened.map_err(|error| format!("модератор: {error}"))?;
         let opened = opened.with_hold(flags.hold);
         println!(
@@ -185,8 +205,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         watch = Some(opened);
     }
     // Запрет входа — решение владельца, и чат тут ни при чём: он действует в любом мире.
-    let mut bans =
-        Bans::open(&flags.folder).map_err(|error| format!("список запретов входа: {error}"))?;
+    let mut bans = Bans::open(common).map_err(|error| format!("список запретов входа: {error}"))?;
     bans.reload(unix(started));
     hall.bar(bans.door());
     println!(

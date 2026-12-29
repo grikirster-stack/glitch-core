@@ -1,6 +1,6 @@
 //! Что где стоит и в каком слое, как узлы в сцене игры.
 
-use super::{lift, mast, sign, signpost, Fountain, Skeleton, Swing};
+use super::{chimes::Chimes, lift, mast, sign, signpost, Fountain, Skeleton, Swing};
 use crate::{
     art::{Atlas, SIZE},
     canvas::{Canvas, Rect},
@@ -48,10 +48,12 @@ impl Thing {
 /// Таблички руин, за ними — деревни, лавок и дорог.
 fn signs(land: &World) -> Vec<Sign> {
     let ruins = land.ruins.iter().zip(&land.lore.ruins);
-    let ruins = ruins.map(|(ruin, name)| Sign {
-        cell: ruin.sign,
-        title: name.to_owned(),
-        notice: format!("Руина: «{name}»"),
+    let ruins = ruins.filter_map(|(ruin, name)| {
+        Some(Sign {
+            cell: ruin.sign?,
+            title: name.to_owned(),
+            notice: format!("Руина: «{name}»"),
+        })
     });
     ruins.chain(land.signs.iter().cloned()).collect()
 }
@@ -121,6 +123,8 @@ pub struct Street {
     pub volcano_sign: Option<usize>,
     pub boards: Vec<Board>,
     pub swing: Swing,
+    /// Колокольчики звёзд под кроной Большого дерева.
+    pub chimes: Chimes,
     pub fountain: Fountain,
     facades: Vec<Facade>,
     skeleton: Skeleton,
@@ -139,6 +143,7 @@ impl Street {
             signs,
             boards: boards(land),
             swing: Swing::default(),
+            chimes: Chimes::default(),
             fountain: Fountain::new(),
             facades: land.houses.iter().map(|lot| facade(&lot.house)).collect(),
             skeleton: Skeleton::new(),

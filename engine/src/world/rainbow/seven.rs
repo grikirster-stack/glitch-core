@@ -1,5 +1,5 @@
 //! Ответы на сигнал ядра. Не путать с [`super::super::muster`]: там перекликаются сами игроки.
-use super::super::{voyage::sights::SEATS, GameWorld, STEP};
+use super::super::{voyage::sights::SEATS, GameWorld, Memo, StoryStep, STEP};
 use crate::{
     body::{center, TILE},
     catalog::Rgba,
@@ -81,6 +81,7 @@ impl GameWorld {
         }
         let nick = self.sower.nick.clone();
         self.note("seed", &nick, 1);
+        self.jot(Memo::Story(StoryStep::MeetingGift));
         let name = title(&self.echo.song.tune(self.echo.song.color));
         let who = self.shown_nick();
         self.tell_friends(&format!("{who} сажает семечко у рощи «{name}»! Ночью загляни в телескоп, коснись огоньков и лети туда же."));
@@ -262,6 +263,13 @@ impl GameWorld {
                     let name = title(&show.tune);
                     format!("«{name}!» {SOLO} Это имя твоей рощи.")
                 };
+                if show.voices != 0 {
+                    self.jot_all(Memo::Story(if show.tune.is_empty() {
+                        StoryStep::RollCall
+                    } else {
+                        StoryStep::KittenSong
+                    }));
+                }
                 self.tell_all(&words);
             }
             Ask => {
@@ -275,6 +283,7 @@ impl GameWorld {
                 let who = if who.is_empty() { "Это ты" } else { &who };
                 self.tell_all(&format!("«А кто восьмой?» — спрашивает семёрка. {who}!"));
                 self.hear_seven(middle, Sound::Fanfare, -9., 1.);
+                self.jot_all(Memo::Story(StoryStep::Eighth));
             }
             Leave => {
                 if show.invite {

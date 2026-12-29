@@ -3,8 +3,8 @@
 use crate::render::{blend, Canvas};
 use mur_glitch_core::{
     canvas::{self, Draw},
-    cat::{self, Look, Mood, Outfit, Pose, Stance},
-    math::sin,
+    cat::{self, patch::Embroidery, waking::WakingCat, Look, Mood, Outfit, Pose, Stance},
+    math::{sin, Vec2},
     profile::Profile,
 };
 
@@ -44,7 +44,7 @@ pub(super) fn sky(canvas: &mut Canvas<'_>, (w, h): (i32, i32), tick: u64) {
     }
 }
 
-pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), profile: &Profile, tick: u64) {
+pub(super) fn cat(canvas: &mut Canvas<'_>, at: (i32, i32), profile: &Profile, tick: u64) {
     let pose = Pose {
         facing: if tick % 240 < 120 { 1 } else { -1 },
         walk: 0.,
@@ -56,31 +56,78 @@ pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), profile: &Profi
         stance: Stance::Free,
     };
     let mut sketch = canvas::Canvas::default();
-    let stitch = Some(cat::patch::Embroidery {
-        chest: profile.chest.as_ref(),
-        hat: profile.hat.as_ref(),
-        light: profile.light_threads,
-        shine: profile.shiny_threads,
-    });
     cat::draw_stitched(
         &mut sketch,
         Look(profile.look),
         &pose,
         &Mood::default(),
         &Outfit::default(),
-        stitch,
+        Some(embroidery(profile)),
     );
 
+    stamp(canvas, at, 3, sketch);
+}
+
+/// Нашивка и шапка из ателье.
+fn embroidery(profile: &Profile) -> Embroidery<'_> {
+    Embroidery {
+        chest: profile.chest.as_ref(),
+        hat: profile.hat.as_ref(),
+        light: profile.light_threads,
+        shine: profile.shiny_threads,
+    }
+}
+
+/// Котик просыпается, такой же крупный. `at` — земля у него под лапками.
+pub(super) fn waking(
+    canvas: &mut Canvas<'_>,
+    (x, y): (i32, i32),
+    profile: &Profile,
+    cat: &WakingCat,
+    calm: bool,
+) {
+    let mut sketch = canvas::Canvas::default();
+    sketch.move_to(Vec2::new(x.into(), y.into()));
+    let (look, sewn) = (Look(profile.look), Some(embroidery(profile)));
+    sketch.enlarged(3., |sketch| cat.draw(sketch, look, sewn, calm));
+    canvas.sketch(&sketch.list);
+}
+
+/// Маленький котик анфас, как он стоит в мире.
+pub(crate) fn kitty(canvas: &mut Canvas<'_>, at: (i32, i32), look: Look) {
+    let pose = Pose {
+        facing: 1,
+        walk: 0.,
+        breath: 0.,
+        speed: 0.,
+        air: false,
+        work: false,
+        crouch: false,
+        stance: Stance::Free,
+    };
+    let mut sketch = canvas::Canvas::default();
+    cat::draw(
+        &mut sketch,
+        look,
+        &pose,
+        &Mood::default(),
+        &Outfit::default(),
+    );
+    stamp(canvas, at, 1, sketch);
+}
+
+/// Перенести рисунок котика в кадр, каждую его точку — квадратом с такой стороной.
+fn stamp(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), big: i32, sketch: canvas::Canvas) {
     // С контуром и кисточками стоящий котик занимает от −22 до +12 по Y.
     // Начало координат неподвижно, чтобы при вдохе лапки оставались на месте.
     for command in sketch.list {
         if let Draw::Rect(rect, color) = command {
             let [r, g, b] = [color.r, color.g, color.b].map(|v| (v * 255.).round() as u8);
             canvas.rect(
-                cx + rect.x as i32 * 3,
-                cy + (rect.y as i32 + 5) * 3,
-                rect.w as i32 * 3,
-                rect.h as i32 * 3,
+                cx + rect.x as i32 * big,
+                cy + (rect.y as i32 + 5) * big,
+                rect.w as i32 * big,
+                rect.h as i32 * big,
                 u32::from_be_bytes([0, r, g, b]),
             );
         }

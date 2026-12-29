@@ -72,9 +72,11 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     })
 }
 
-/// Время суток (`Game.phase_name`).
+/// Время суток (`Game.phase_name`). На иных звёздах солнце не двигается.
 pub(super) fn hour(clock: &Clock) -> &'static str {
-    match clock.time {
+    match clock.sun() {
+        _ if clock.held.is_some() && clock.is_night() => "всегда ночь",
+        _ if clock.held.is_some() => "всегда день",
         _ if clock.is_night() => "ночь",
         _ if clock.is_dusk() => "сумерки",
         ..0.3 => "утро",
@@ -301,8 +303,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
             }
         }
         Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
-        // У растения, мячика, жителя, радистов, Большого Мура, червя, гондолы, проката, фонтана, комнаты, лапы
-        // из озера, светящейся земли и станции главы свои подсказки.
+        // У растения, мячика, жителя, радистов, котёнка звезды и гостя с неё, Большого Мура, червя, гондолы, проката,
+        // фонтана, комнаты, лапы из озера, светящейся земли и станции главы свои подсказки.
         Deed::Operate(_)
         | Deed::Paw
         | Deed::Knock
@@ -311,6 +313,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         | Deed::Giant
         | Deed::Neighbour
         | Deed::Aerial
+        | Deed::Pal
+        | Deed::Guest
         | Deed::Talk
         | Deed::Treat
         | Deed::Ride
@@ -471,11 +475,18 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Plucked(_) => String::new(),
         Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
         Reply::Tied(false) => "Цветок с раздатчика снят".into(),
+        Reply::Untied(owner) => match world.nick_by(owner) {
+            "" => "Это чужой раздатчик: дарить из него или нет, решает хозяин.".into(),
+            name => {
+                format!("Это раздатчик котика {name}: дарить из него или нет, решает он.")
+            }
+        },
         Reply::Fused(cell) => {
             let charge = world.building_at(cell).and_then(|i| world.charge_at(i));
             charge.map(blast::lit).unwrap_or_default()
         }
         Reply::Snuffed(_) => blast::SNUFFED.into(),
+        Reply::Trap => "Этот фитиль зажёг луч хозяина: потушить его может только хозяин.".into(),
         Reply::Unsafe(haven) => blast::refusal(world, haven),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {
             Some(Machine::Oven) => "Печка полна: всё испечётся по очереди".into(),
@@ -498,7 +509,9 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Fountain(wish) => fountain::reply(world, wish),
         // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
-        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour | Reply::Station(_) => String::new(),
+        Reply::Read(..) | Reply::Rang(_) | Reply::Neighbour | Reply::Station(_) | Reply::Sings => {
+            String::new()
+        }
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

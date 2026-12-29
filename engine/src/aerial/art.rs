@@ -11,6 +11,7 @@ use crate::{
     machines::DIGITS,
     math::{round, sin, Vec2},
     reactions::{draw_face, Face},
+    theater::Booth,
     worker,
 };
 use core::f64::consts::PI;
@@ -32,6 +33,9 @@ const DARK_LAMP: Rgba = c(0x5A3A40);
 const FOX: [Rgba; 3] = [c(0xFFB066), c(0xE8743B), c(0xB8521E)];
 const FOX_EAR: Rgba = c(0xFFC2A8);
 const PHONES: [Rgba; 2] = [c(0xF48A7A), c(0xD9483B)];
+/// Накидка сказочника и её золотая кайма. Рыжая она, как «Лиса».
+const ROBE: [Rgba; 3] = FOX;
+const TRIM: Rgba = c(0xE3B341);
 const WAVE: Rgba = c(0xB8FFF0);
 /// Тень под точками волн: видно их и на светлом небе.
 const WAVE_RIM: Rgba = c(0x2F7E86);
@@ -68,13 +72,17 @@ pub struct Show {
     pub line: Option<(Voice, Act, f64)>,
     /// На сколько точек правее мачты стоит котик игрока, если он рядом: Кир повернётся к нему.
     pub guest: Option<f64>,
+    /// Балаганчик, которым накрыли антенну: сегодня здесь театр.
+    pub stage: Option<Booth>,
+    /// Насколько выехал рупор на мачте: ноль — молчит. `None` — друзей со звёзд ещё нет, и рупора тоже.
+    pub horn: Option<f64>,
     /// «Меньше глитча»: ничего не мелькает и не скачет.
     pub calm: bool,
 }
 
 impl Show {
     /// Что делает этот котик и сколько секунд. `None` — слушает.
-    fn role(&self, who: Voice) -> Option<(Act, f64)> {
+    pub(super) fn role(&self, who: Voice) -> Option<(Act, f64)> {
         let (voice, act, age) = self.line?;
         (voice == who).then_some((act, age))
     }
@@ -89,19 +97,28 @@ impl Show {
         canvas.aside(Vec2::new(0.0, -STEP * f64::from(up)), draw);
     }
 
-    /// Антенна, трансивер и оба котика.
+    /// Антенна, трансивер и оба котика, а в день театра — балаганчик между ними.
     pub fn draw(&self, canvas: &mut Canvas) {
         let Site { desk, kir, .. } = self.site;
-        self.aerial(canvas);
-        self.lifted(canvas, desk, |canvas| self.desk(canvas));
-        self.cable(canvas);
+        if let Some(stage) = &self.stage {
+            stage.draw(canvas);
+        } else {
+            self.aerial(canvas);
+            self.lifted(canvas, desk, |canvas| self.desk(canvas));
+            self.cable(canvas);
+            self.draw_horn(canvas);
+        }
         self.lifted(canvas, desk, |canvas| self.cat(canvas, Voice::Tim));
         self.lifted(canvas, kir, |canvas| self.cat(canvas, Voice::Kir));
     }
 
-    /// Что светится и ночью: цифры, лампочки и волны.
+    /// Что светится и ночью: цифры, лампочки, волны и круги у рупора, а у театра — огни рампы.
     pub fn shine(&self, canvas: &mut Canvas) {
+        if let Some(stage) = &self.stage {
+            return stage.shine(canvas);
+        }
         self.lifted(canvas, self.site.desk, |canvas| self.screen(canvas, true));
+        self.shine_horn(canvas);
         let (inward, k) = match self.line {
             Some((Voice::Air, _, age)) => (true, age),
             Some((_, Act::Calls, age)) => (false, age),
@@ -286,8 +303,8 @@ impl Show {
             (Act::Cheers, true) if age < 1.6 => Gesture::Cheer(if hop > 1.5 { 1.0 } else { 0.0 }),
             (Act::Dances, true) => Gesture::Cheer(if hop > 1.0 { 1.0 } else { 0.0 }),
             (Act::Gasps | Act::Fox, true) if age < 1.4 => Gesture::Gasp,
-            // Лапка Тима на ручке настройки.
-            _ if is_tim => Gesture::Reach {
+            // Лапка Тима на ручке настройки. В театре её нет.
+            _ if is_tim && self.stage.is_none() => Gesture::Reach {
                 from: Vec2::new(3.0, torso + 1.0),
                 to: Vec2::new(10.0, -4.0),
             },
@@ -315,7 +332,9 @@ impl Show {
                 if let Some(face) = face {
                     draw_face(canvas, face, &pose, look.fur(), false);
                 }
-                if is_tim {
+                if self.stage.is_some() {
+                    robe(canvas, &pose, look.fur());
+                } else if is_tim {
                     phones(canvas, &pose);
                 }
             });
@@ -391,17 +410,35 @@ impl Show {
     }
 }
 
+/// Рисунок котика — лицом вправо. Смотрит влево — отражаем.
+fn mirrored(rect: Rect, facing: i32) -> Rect {
+    let x = if facing < 0 { -rect.right() } else { rect.x };
+    Rect { x, ..rect }
+}
+
+/// Оранжевая накидка до пят: в ней Тим и Кир ходят в «Звёздном зёрнышке», а здесь надевают её в день театра.
+fn robe(canvas: &mut Canvas, pose: &Pose, fur: Rgba) {
+    let (_, neck) = cat::tops(pose);
+    let flip = |x, y, w, h| mirrored(Rect::new(x, neck + y, w, h), pose.facing);
+    let cloth = [flip(-5.0, 2.0, 10.0, 7.0), flip(-6.0, 8.0, 12.0, 5.0)];
+    part(canvas, &cloth, ROBE[1]);
+    for (rect, color) in [
+        (flip(-5.0, 2.0, 2.0, 6.0), ROBE[2]),
+        (flip(-6.0, 8.0, 2.0, 5.0), ROBE[2]),
+        (flip(0.0, 6.0, 1.0, 6.0), ROBE[2]),
+        (flip(-6.0, 12.0, 12.0, 1.0), TRIM),
+        (flip(-4.0, 2.0, 9.0, 1.0), TRIM),
+    ] {
+        canvas.rect(rect, color);
+    }
+    part(canvas, &[flip(2.0, 8.0, 3.0, 2.0)], fur);
+    part(canvas, &[flip(2.0, 4.0, 3.0, 4.0)], ROBE[0]);
+}
+
 /// Наушники Тима: дужка за ушами и чашка.
 fn phones(canvas: &mut Canvas, pose: &Pose) {
     let (head, _) = cat::tops(pose);
-    let flip = |rect: Rect| Rect {
-        x: if pose.facing < 0 {
-            -rect.right()
-        } else {
-            rect.x
-        },
-        ..rect
-    };
+    let flip = |rect: Rect| mirrored(rect, pose.facing);
     let band = [
         Rect::new(-1.0, head - 1.0, 2.0, 2.0),
         Rect::new(-3.0, head, 2.0, 2.0),
@@ -414,7 +451,7 @@ fn phones(canvas: &mut Canvas, pose: &Pose) {
 }
 
 /// Контур в точку вокруг всех прямоугольников, потом заливка: выходит один силуэт (`_part`).
-fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
+pub(super) fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
     for rect in rects {
         canvas.rect(rect.grow(1.0), OUTLINE);
     }
@@ -451,6 +488,8 @@ mod tests {
                             time,
                             line: Some((line.who, line.act, time)),
                             guest: None,
+                            stage: None,
+                            horn: Some(1.0),
                             calm,
                         };
                         let mut canvas = Canvas::default();
@@ -479,6 +518,8 @@ mod tests {
                 time,
                 line: Some((Voice::Air, Act::Talks, 1.0)),
                 guest: None,
+                stage: None,
+                horn: Some(1.0),
                 calm: true,
             };
             let mut canvas = Canvas::default();

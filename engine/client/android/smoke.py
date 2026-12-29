@@ -1,6 +1,7 @@
 """На чистом эмуляторе проверьте главное меню, игру, паузу, загрузку после остановки процесса и «Обновить»."""
 from configparser import ConfigParser
 from contextlib import contextmanager
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -8,9 +9,12 @@ import re
 import subprocess
 import threading
 import time
+from urllib.parse import quote
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
+# Та же игра следующей версии (build.py): до неё обновляемся из самой игры.
+NEXT = OUT / "mur-episode-debug-next.apk"
 CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
 # Мир с червём, которому лакомств хватит на пять рейсов.
 FARM = Path(__file__).resolve().parents[2] / "fixtures" / "worm.mgw"
@@ -23,6 +27,23 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def call(serial, *args, data=None, timeout=60):
+    """Команда adb и её ответ байтами. Под нагрузкой эмулятор на секунду пропадает из виду. До него команда тогда не дошла,
+    и её можно повторить."""
+    for left in reversed(range(6)):
+        answer = subprocess.run(["adb", "-s", serial, *args], input=data, capture_output=True, timeout=timeout)
+        said = answer.stderr.decode("utf-8", "replace").strip()
+        is_lost = said.endswith("device offline") or said.endswith(f"device '{serial}' not found")
+        if answer.returncode == 0 or not is_lost or not left:
+            break
+        print(f"adb: {said}, повторяем", flush=True)
+        time.sleep(3)
+    if answer.returncode:
+        print(said, flush=True)
+    answer.check_returncode()
+    return answer.stdout
+
+
 def numbers(state):
     """Состояние игры «имя=число» через пробел."""
     return {name: int(value) for name, value in (part.split("=") for part in state.split())}
@@ -32,6 +53,21 @@ def focus(adb):
     """Окна, которые получают ввод."""
     windows = adb("shell", "dumpsys", "window").splitlines()
     return [line.strip() for line in windows if "mCurrentFocus" in line]
+
+
+def agree(adb):
+    """Нажать главную кнопку в окне телефона: «Обновить» в установщике."""
+    deadline = time.monotonic() + 40
+    while True:
+        adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+        page = adb("shell", "cat", "/sdcard/window.xml")
+        button = re.search(r'<node [^>]*resource-id="android:id/button1"[^>]*>', page)
+        if button:
+            left, top, right, bottom = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', button[0]).groups())
+            adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+            return
+        check(time.monotonic() < deadline, f"В окне телефона нет кнопки: {re.findall('text="([^"]+)"', page)}")
+        time.sleep(1)
 
 
 def wait_for_launcher(adb):
@@ -50,18 +86,17 @@ def wait_for_launcher(adb):
 
 
 @contextmanager
-def news(version):
-    """Файл канала с такой версией на этом компьютере. Ответ — его адрес для эмулятора и список запросов."""
-    tag = "rust-v" + version
-    link = f"{RELEASES}/download/{tag}/mur-glitch-{tag}-android.apk"
-    body = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
-                       "page": f"{RELEASES}/tag/{tag}", "files": {"android": {"url": link}}}).encode()
-    asked = []
+def news(version, apk):
+    """Файл канала с такой версией и она сама на этом компьютере. Ответ — адрес канала и файла для эмулятора, список
+    запросов и выключатель: пока его не включат, файла на месте нет."""
+    game = apk.read_bytes()
+    asked, is_ready = [], threading.Event()
 
     class Site(BaseHTTPRequestHandler):
         def do_GET(self):
             asked.append((self.path, dict(self.headers)))
-            self.send_response(200)
+            body = channel if self.path == "/rust.json" else game if is_ready.is_set() else b""
+            self.send_response(200 if body else 404)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -70,10 +105,14 @@ def news(version):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    # Так эмулятор зовёт компьютер, на котором он запущен.
+    place = f"http://10.0.2.2:{server.server_port}"
+    file = {"url": place + "/next.apk", "size": len(game), "sha256": hashlib.sha256(game).hexdigest()}
+    channel = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
+                          "page": f"{RELEASES}/tag/v{version}", "files": {"android": file}}).encode()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        # Так эмулятор зовёт компьютер, на котором он запущен.
-        yield f"http://10.0.2.2:{server.server_port}/rust.json", link, asked
+        yield place + "/rust.json", file["url"], asked, is_ready
     finally:
         server.shutdown()
 
@@ -111,18 +150,20 @@ def test(adb):
             windows = focus(adb)
             calm = calm + 1 if any(PACKAGE in line for line in windows) else 0
             if calm == 3:
+                # Экран ещё поворачивается и прячет системные панели: нажатие в этот миг теряется, а место кадра меняется.
+                time.sleep(1)
                 return frame
             time.sleep(0.3)
         raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
 
-    def leave_to_browser():
-        """Дождаться, пока вместо игры встанет браузер: на эмуляторе он открывается не сразу."""
+    def leave_to(other):
+        """Дождаться, пока вместо игры встанет другая программа: на эмуляторе она открывается не сразу."""
         deadline = time.monotonic() + 40
         while True:
             windows = [line for line in focus(adb) if re.search(r"\S+/\S+", line)]
             if windows and not any(PACKAGE in line for line in windows):
                 return
-            check(time.monotonic() < deadline, f"Браузер не открылся. Фокус окна {windows}")
+            check(time.monotonic() < deadline, f"Не открылось: {other}. Фокус окна {windows}")
             time.sleep(0.5)
 
     def home():
@@ -148,7 +189,6 @@ def test(adb):
         check(start() == saved, "При возврате из фона изменилось состояние")
         check(not any(line.startswith("OPEN ") for line in events()[offset:]),
               "Вместо возобновления Activity создана заново")
-        time.sleep(1)
 
     def last(kind):
         """Последняя такая строка за всё время: место кадра и пульта пишут, когда они меняются."""
@@ -178,6 +218,52 @@ def test(adb):
         x, y, r = map(int, places[key].split(","))
         return touch((x, y), duration, (x + pull * r, y))
 
+    def pinch(near, far):
+        """Два пальца встают в near точках кадра по бокам середины экрана и доезжают до far. Их шлём от имени самого экрана:
+        команда input умеет только один палец."""
+        nonlocal offset
+        pages = adb("shell", "getevent", "-pl").split("add device ")
+        page = next(page for page in pages if '"virtio_input_multi_touch_1"' in page)
+        screen = re.search(r"/dev/input/\S+", page)[0]
+        across, along = (int(re.search(rf"ABS_MT_POSITION_{axis} .*max (\d+)", page)[1]) for axis in "XY")
+        # Экран стоит, а игра лежит: вбок в ней — вдоль его длинной стороны. На какой бок её положили, неважно, пальцы стоят
+        # ровно по сторонам середины.
+        _, _, width, _, wide, _ = map(float, last("AREA"))
+        length = max(map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]))
+        dot = along / length * width / wide
+        report = "0 0 0"
+        lines = []
+        for step in range(9):
+            shift = round((near + (far - near) * step / 8) * dot)
+            for slot, side in enumerate((-1, 1)):
+                lines.append(f"3 47 {slot}")
+                if step == 0:
+                    # Номер касания, нажим и место поперёк экрана.
+                    lines += [f"3 57 {slot + 1}", "3 58 512", f"3 53 {across // 2}"]
+                lines.append(f"3 54 {along // 2 + side * shift}")
+            if step == 0:
+                lines.append("1 330 1")
+            lines.append(report)
+        for slot in range(2):
+            lines += [f"3 47 {slot}", "3 57 -1"]
+        lines += ["1 330 0", report]
+        script = "; ".join(f"sendevent {screen} {line}" for line in lines)
+        offset = len(events())
+        adb("shell", f"su 0 sh -c '{script}'")
+        wait("RELEASE")
+
+    def zoomed(expected):
+        """Запомнила ли игра такое приближение. Пишет она его, когда камера доедет."""
+        deadline = time.monotonic() + 10
+        while True:
+            settings = ConfigParser(interpolation=None)
+            settings.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+            zoom = settings.getfloat("view", "zoom", fallback=0)
+            if abs(zoom - expected) < 0.01:
+                return
+            check(time.monotonic() < deadline, f"После щипка приближение {zoom}, а не {expected}")
+            time.sleep(0.5)
+
     def back():
         nonlocal offset
         offset = len(events())
@@ -195,8 +281,6 @@ def test(adb):
     def open_menu():
         first = start()
         check(first.startswith("menu=1"), f"Не открылось главное меню. {first}")
-        # Берём фактическую область после поворота экрана и скрытия системных панелей.
-        time.sleep(1)
 
     # В чистом тестовом пакете оставляем запись прошлого сбоя до первого запуска.
     adb("shell", f"run-as {PACKAGE} sh -c 'mkdir -p files && echo smoke-test > files/crash.txt'")
@@ -312,6 +396,18 @@ def test(adb):
         check(press(25, y=70)["hand"] > 0, "Стопка не взялась в лапу")
         check(close()["hand"] == 0, "Окно не вернуло стопку в рюкзак")
     time.sleep(1)
+    # Развели пальцы — мир вдвое крупнее, свели — вдвое мельче. В конце возвращаем обычный вид.
+    for near, far, zoom in ((60, 150, 4.4), (150, 30, 1.1), (50, 100, 2.2)):
+        pinch(near, far)
+        zoomed(zoom)
+    # Вечером телефон сам темнеет, а в его настройках меняют размер значков. Игра идёт дальше, а не открывается заново.
+    offset = len(events())
+    for change in (("cmd", "uimode", "night", "yes"), ("cmd", "uimode", "night", "no"),
+                   ("wm", "density", "320"), ("wm", "density", "280")):
+        adb("shell", *change)
+        time.sleep(2)
+    lines = events()[offset:]
+    check(not any(line.startswith(("OPEN ", "PAUSE ")) for line in lines), f"Настройки телефона закрыли игру: {lines}")
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
     check(press(476, y=256) == paused, "Запись из паузы изменила мир")
@@ -352,6 +448,30 @@ def test(adb):
     back()
     leave()
     check(worlds() == numbers(received), "Из меню не вернулись к принятому миру")
+
+    # «Файл мира»: уходит в окно «Поделиться», оттуда же приходит новым миром, а потом удаляется.
+    def saved_worlds():
+        return sum(name.endswith(".mgw") for name in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split())
+
+    before = saved_worlds()
+    press(175, y=319)
+    press(320, y=114)
+    parcel = wait("SEND")
+    check(parcel.endswith(", день 1.mgw"), f"Файл для друга назван иначе: {parcel}")
+    leave_to("окно «Поделиться»")
+    offset = len(events())
+    start("-a", "android.intent.action.SEND", "-t", "application/octet-stream",
+          "--eu", "android.intent.extra.STREAM", f"content://{PACKAGE}.courier/worlds/share/{quote(parcel)}")
+    check(numbers(wait("RECEIVED")) == numbers(received) and saved_worlds() == before + 1,
+          "Файл для друга не открылся новым миром")
+    time.sleep(1)
+    press(175, y=319)
+    # Дважды по одному месту — мир цел.
+    for _ in range(3):
+        press(320, y=200)
+    check(saved_worlds() == before + 1, "Мир удалился без второго вопроса")
+    left = press(425, y=290)
+    check(saved_worlds() == before and left == numbers(received), f"Мир не удалился. На экране {left}")
     press(300, y=120)
     time.sleep(1)
 
@@ -402,24 +522,50 @@ def test(adb):
     leave()
     time.sleep(1)
 
-    # Вышла новая версия: меню зовёт обновиться, спрашивает ещё раз и отдаёт ссылку браузеру.
+    # Вышла новая версия: меню зовёт обновиться, спрашивает ещё раз и качает её само.
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
-    with news("9.9.9") as (channel, link, asked):
+    with news("9.9.9", NEXT) as (channel, link, asked, is_ready):
         start("--es", "version", "0.0.1", "--es", "channel", channel)
         check(numbers(wait("NEWS")).get("update") == 1, "Меню не узнало о новой версии")
-        check(find("LINK", 1) is None, "Браузер открылся без нажатия")
+        check(find("FETCH", 1) is None, "Новая версия качается без спроса")
         time.sleep(1)
         press(540, y=25)
-        check(wait("LINK") == link, "Браузеру отдали не ту ссылку")
-        check([path for path, _ in asked] == ["/rust.json"] * 2, f"Лишние запросы: {asked}")
+        check(wait("FETCH") == link, "Качается не та версия")
+        # Файла пока нет. Три попытки, и страница предлагает браузер.
+        check(wait("FETCHED") == "false", "Игра приняла файл, которого нет")
+        check([path for path, _ in asked] == ["/rust.json"] * 2 + ["/next.apk"] * 3, f"Лишние запросы: {asked}")
         agents = {headers.get("User-Agent") for _, headers in asked}
         check(agents == {"glitch-core-update-check"}, f"Игра назвалась иначе: {agents}")
-    # Вернулись из браузера: на экране — что делать со скачанным файлом.
-    leave_to_browser()
+        press(515, y=329)
+        check(wait("LINK") == link, "Браузеру отдали не ту ссылку")
+        leave_to("браузер")
+        # Вернулись из браузера: на экране — что делать со скачанным файлом.
+        offset = len(events())
+        check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
+        check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
+
+        # Файл появился. Дальше игра зовёт установщика, а ставит её телефон. Разрешение ставить игры отсюда человек даёт
+        # в настройках, а проверка Google на эмуляторе без сети только мешает.
+        is_ready.set()
+        kept = saved_worlds()
+        adb("shell", "appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
+        adb("shell", "settings", "put", "global", "package_verifier_user_consent", "-1")
+        press(540, y=25)
+        check(wait("FETCHED") == "true", "Новая версия не скачалась")
+        press(400, y=329)
+        leave_to("установщик")
+        agree(adb)
+    # Окно «Установлено» приходит чуть позже самой установки. Открыть игру раньше него — и оно встанет поверх игры.
+    deadline = time.monotonic() + 90
+    while "InstallSuccess" not in (windows := " ".join(focus(adb))):
+        check(time.monotonic() < deadline, f"Телефон не поставил новую версию. Фокус окна {windows}")
+        time.sleep(0.5)
+    check("versionCode=2 " in adb("shell", "dumpsys", "package", PACKAGE), "Телефон поставил не ту версию")
     offset = len(events())
-    check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
-    check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
+    start()
+    check(saved_worlds() == kept, "После обновления пропали миры")
+    check(not adb("shell", "run-as", PACKAGE, "ls", "files/update").split(), "Скачанный файл остался лежать")
 
     # Хозяйство зовёт. Разрешение на уведомления даём заранее: системный вопрос Android — не наш экран. Час зова наступил
     # бы завтра, поэтому тестовая сборка торопит его.
@@ -462,9 +608,8 @@ def main():
     check(len(emulators) == 1, "Нужен один работающий эмулятор Android")
 
     def adb(*args, binary=False):
-        result = subprocess.check_output(["adb", "-s", emulators[0], *args],
-                                         text=not binary, timeout=60)
-        return result if binary else result.strip()
+        result = call(emulators[0], *args)
+        return result if binary else result.decode("utf-8", "replace").strip()
 
     check(adb("shell", "getprop", "ro.kernel.qemu") == "1", "Только для эмулятора")
     check(not adb("shell", "pm", "list", "packages", PACKAGE),

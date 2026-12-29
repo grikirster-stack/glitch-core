@@ -184,7 +184,7 @@ impl GameWorld {
                 continue;
             };
             let building = &self.buildings[n];
-            if !Self::stops_at(building) {
+            if !Self::stops_at(building) || self.is_cargo_barred(source, n) {
                 continue;
             }
             any = true;

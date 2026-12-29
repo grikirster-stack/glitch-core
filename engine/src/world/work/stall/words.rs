@@ -196,7 +196,7 @@ impl GameWorld {
 
     /// «Новая отметка в книге товаров: Стекло (8 из 21).»
     fn mark_words(&self, owner: i64, item: Item) -> String {
-        let all = market::goods(self.land.biome, STARS);
+        let all = market::goods(self.fields(), STARS);
         let farm = self.household(owner);
         let known = all
             .iter()

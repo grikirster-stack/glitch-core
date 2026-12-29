@@ -3,7 +3,7 @@
 //!
 //! О редкостях рассказывает и телескоп: ради них в Город летят из других краёв.
 
-use super::{work::words::plural, GameWorld, NPCS};
+use super::{work::words::plural, Cause, GameWorld, NPCS};
 use crate::{
     catalog::Item,
     inventory::Stack,
@@ -180,7 +180,7 @@ impl GameWorld {
             return;
         };
         let price = offer.price;
-        if !self.purse.spend(price) {
+        if !self.purse.spend(price, Cause::Shop) {
             let have = self.purse.fish.unwrap_or(0);
             self.said.push(format!(
                 "Не хватает рыбок: нужно {price}, а у тебя {have}. Рыбки дают котики за задания, \
@@ -206,8 +206,11 @@ impl GameWorld {
     }
 
     /// Новость рассвета: в Городе — о сегодняшней редкости, дома — о товаре в лавке разведчика, если
-    /// рыбок на него хватает.
+    /// рыбок на него хватает. Мир сервера о лавках молчит.
     pub(super) fn shop_news(&self) -> Option<String> {
+        if self.has_pack() {
+            return None;
+        }
         let day = self.clock.day;
         match self.land.biome {
             Biome::City => rarity(day).map(|(_, offer, place)| {

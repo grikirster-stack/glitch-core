@@ -6,10 +6,12 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -62,11 +64,13 @@ public final class Episode extends Activity {
     private static native String open(byte[] directory, boolean upgrade);
     private static native String prepare(byte[] directory);
     private static native void locale(byte[] language);
-    private static native void notice(int[] pixels, boolean failed);
+    private static native boolean moves(byte[] directory);
+    private static native void notice(int[] pixels, byte[] directory, boolean failed);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void zone(int seconds);
-    private static native void frame(int elapsedMs, int[] pixels);
+    private static native int advance(int elapsedMs);
+    private static native void draw(int[] pixels);
     private static native void sound(short[] samples);
     private static native void pointer(int id, int x, int y, boolean down, boolean cancelled);
     private static native boolean back();
@@ -83,6 +87,8 @@ public final class Episode extends Activity {
     private static native boolean asksPaste();
     private static native void paste(byte[] copied);
     private static native String asksShare();
+    private static native String asksParcel();
+    private static native void parcelSent(boolean done);
     private static native String asksReport();
     private static native void reported(boolean done);
     private static native void pretend(byte[] version, byte[] channel);
@@ -90,6 +96,10 @@ public final class Episode extends Activity {
     private static native void webAnswered(byte[] body);
     private static native String asksLink();
     private static native void linkOpened(boolean done);
+    private static native String asksPackage();
+    private static native void packageArrived(int bytes);
+    private static native void packageReady(boolean done);
+    private static native boolean asksRestart();
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -127,7 +137,8 @@ public final class Episode extends Activity {
         }
         // Преобразование всех миров и их истории может занять несколько секунд.
         // Экран и системная кнопка «Назад» должны отзываться и в это время.
-        showTransfer(false);
+        // Переезжают один раз. Дальше копии только сверяются, и рассказывать не о чем.
+        if (moves(dir)) showTransfer(dir, false);
         new Thread(new Runnable() {
             @Override public void run() {
                 final String error = prepare(dir);
@@ -138,7 +149,7 @@ public final class Episode extends Activity {
                             startGame(dir, true);
                         } else {
                             Log.e(TAG, "ERROR " + error);
-                            showTransfer(true);
+                            showTransfer(dir, true);
                         }
                     }
                 });
@@ -163,9 +174,9 @@ public final class Episode extends Activity {
         return test ? getIntent().getIntExtra("ring", 0) * 1000L : 0;
     }
 
-    private void showTransfer(boolean failed) {
+    private void showTransfer(byte[] dir, boolean failed) {
         int[] pixels = new int[640 * 360];
-        notice(pixels, failed);
+        notice(pixels, dir, failed);
         ImageView page = new ImageView(this);
         page.setBackgroundColor(pixels[0]);
         page.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -174,6 +185,7 @@ public final class Episode extends Activity {
     }
 
     private void startGame(byte[] dir, boolean upgrade) {
+        Renewal.tidy(this);
         String error = open(dir, upgrade);
         if (error != null) {
             fail(error);
@@ -316,6 +328,26 @@ public final class Episode extends Activity {
         startActivity(Intent.createChooser(send, null));
     }
 
+    // Файл мира уходит туда же, куда и код. Читать его сможет только та программа, которую игрок выбрал. Себя в списке не
+    // показываем: мир и так здесь.
+    private boolean send(String name) {
+        Log.i(TAG, "SEND " + name);
+        Uri file = Courier.address(this, Courier.WORLDS, name);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/octet-stream");
+        send.putExtra(Intent.EXTRA_STREAM, file);
+        send.setClipData(ClipData.newRawUri(name, file));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent choose = Intent.createChooser(send, null);
+        choose.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {getComponentName()});
+        try {
+            startActivity(choose);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        }
+    }
+
     // Отчёт остаётся у игрока: он сам решит, вставлять ли его в форму.
     private boolean copyReport(String report) {
         ClipboardManager board = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -374,6 +406,30 @@ public final class Episode extends Activity {
         } finally {
             if (link != null) link.disconnect();
         }
+    }
+
+    // Скачать новую версию: адрес, размер и сумма — по строке.
+    private void renew(String wanted) {
+        String[] part = wanted.split("\n");
+        Log.i(TAG, "FETCH " + part[0]);
+        Renewal.fetch(this, part[0], Integer.parseInt(part[1]), part[2], new Renewal.News() {
+            @Override public void arrived(final int bytes) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (game != null) packageArrived(bytes);
+                    }
+                });
+            }
+
+            @Override public void ready(final boolean done) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        Log.i(TAG, "FETCHED " + done);
+                        if (game != null) packageReady(done);
+                    }
+                });
+            }
+        });
     }
 
     // Новую игру качает браузер, а ставит её сама система.
@@ -537,12 +593,17 @@ public final class Episode extends Activity {
     private final class GameView extends View {
         private final RectF area = new RectF();
         private final Paint paint = new Paint();
-        // Кадр под этот экран. Сколько в нём точек, решает игра.
+        // Кадр под этот экран: в его точках игра считает касания. Сколько их, решает она сама.
+        private int wide, tall;
+        // Рисунок этого кадра. Издалека он вдвое подробнее.
         private Bitmap image;
         private int[] pixels;
         // Сколько закрыл вырез слева, сверху, справа и снизу.
         private int[] cutout = new int[4];
         private long last;
+        // Для какой плотности экрана посчитан кадр и когда он нарисован.
+        private int dpi;
+        private long drawn;
         private boolean running;
 
         GameView() {
@@ -575,15 +636,18 @@ public final class Episode extends Activity {
             return super.onApplyWindowInsets(insets);
         }
 
+        // В настройках телефона сменили размер значков: кнопкам под палец нужен новый размер, хотя экран тот же.
+        @Override protected void onConfigurationChanged(Configuration now) {
+            super.onConfigurationChanged(now);
+            if (now.densityDpi != dpi) fit(getWidth(), getHeight());
+        }
+
         private void fit(int w, int h) {
             if (w == 0 || h == 0) return;
-            int size = resize(w, h, getResources().getDisplayMetrics().densityDpi,
-                    cutout[0], cutout[1], cutout[2], cutout[3]);
-            int wide = size >> 16, tall = size & 0xffff;
-            if (image == null || image.getWidth() != wide || image.getHeight() != tall) {
-                image = Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888);
-                pixels = new int[wide * tall];
-            }
+            dpi = getResources().getDisplayMetrics().densityDpi;
+            int size = resize(w, h, dpi, cutout[0], cutout[1], cutout[2], cutout[3]);
+            wide = size >> 16;
+            tall = size & 0xffff;
             float scale = Math.min((float) w / wide, (float) h / tall);
             float x = (w - wide * scale) / 2, y = (h - tall * scale) / 2;
             area.set(x, y, w - x, h - y);
@@ -599,16 +663,33 @@ public final class Episode extends Activity {
             Log.i(TAG, "PAD " + pad());
         }
 
+        /** Место под рисунок такого размера. */
+        private void hold(int size) {
+            int w = size >> 16, h = size & 0xffff;
+            if (image != null && image.getWidth() == w && image.getHeight() == h) return;
+            image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            pixels = new int[w * h];
+        }
+
         @Override protected void onDraw(Canvas canvas) {
-            if (!running || image == null) return;
-            long now = System.nanoTime();
+            if (!running || wide == 0) return;
+            long now = System.nanoTime(), shown = getDrawingTime();
             // При возврате не проигрываем время из фона. Остаток миллисекунды
             // переносим на следующий кадр, чтобы не замедлять симуляцию.
             boolean first = last == 0;
+            // Мир живёт 60 шагов в секунду. Экран в 120 Гц просит кадр вдвое чаще, но нового в нём нет, а телефон греется:
+            // показываем прежний.
+            if (!first && shown - drawn < 10 && now - last < 15_000_000) {
+                canvas.drawBitmap(image, null, area, paint);
+                postInvalidateOnAnimation();
+                return;
+            }
+            drawn = shown;
             if (first) last = now;
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
-            frame((int) Math.min(elapsed, 250), pixels);
+            hold(advance((int) Math.min(elapsed, 250)));
+            Episode.draw(pixels);
             if (asksQuit()) {
                 finish();
                 return;
@@ -616,22 +697,27 @@ public final class Episode extends Activity {
             if (asksPaste()) paste(copied().getBytes(StandardCharsets.UTF_8));
             String letter = asksShare();
             if (letter != null) share(letter);
+            String parcel = asksParcel();
+            if (parcel != null) parcelSent(send(parcel));
             String report = asksReport();
             if (report != null) reported(copyReport(report));
             String news = asksWeb();
             if (news != null) ask(news);
             String link = asksLink();
             if (link != null) linkOpened(browse(link));
+            String wanted = asksPackage();
+            if (wanted != null) renew(wanted);
+            if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
-            int wide = image.getWidth(), tall = image.getHeight();
-            image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
+            int w = image.getWidth(), h = image.getHeight();
+            image.setPixels(pixels, 0, w, 0, 0, w, h);
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());
             postInvalidateOnAnimation();
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (!running || image == null) return false;
+            if (!running || wide == 0) return false;
             int action = event.getActionMasked();
             boolean down = action != MotionEvent.ACTION_UP
                     && action != MotionEvent.ACTION_POINTER_UP
@@ -643,8 +729,8 @@ public final class Episode extends Activity {
             for (int i = start; i < end; i++) {
                 float u = (event.getX(i) - area.left) / area.width();
                 float v = (event.getY(i) - area.top) / area.height();
-                int x = (int) Math.floor(u * image.getWidth());
-                int y = (int) Math.floor(v * image.getHeight());
+                int x = (int) Math.floor(u * wide);
+                int y = (int) Math.floor(v * tall);
                 pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
             }
             if (asksFile()) pickFile();

@@ -37,6 +37,13 @@ pub(super) struct Visit {
     art: Clearing,
 }
 
+impl Visit {
+    /// Котик уже опустился на поляну.
+    pub(super) fn is_there(&self) -> bool {
+        self.state.landing <= 0.
+    }
+}
+
 /// Все зоны в координатах полного кадра, вне вырезов. Рисунок и палец используют одну камеру.
 struct Page {
     land: Layout,

@@ -4,12 +4,14 @@ mod favorites;
 pub(crate) use favorites::Order;
 pub(crate) mod history;
 pub(crate) mod marks;
+pub(crate) mod parcel;
 mod preview;
 pub(crate) mod workshop;
 
 use crate::render::{blend, Canvas};
 use crate::{
-    title::{GOLD, INK, MINT, TEXT},
+    title::{self, GOLD, INK, MINT, TEXT},
+    tr::Lang,
     worlds, HEIGHT, WIDTH,
 };
 use mur_glitch_core::{
@@ -19,7 +21,7 @@ use mur_glitch_core::{
     world::{GameWorld, Player},
 };
 use preview::Preview;
-use std::path::PathBuf;
+use std::{borrow::Cow, path::PathBuf};
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
 pub(crate) const PLAY: (i32, i32, i32, i32) = (230, 297, 180, 44);
@@ -83,12 +85,33 @@ pub(crate) struct Own {
     pub place: usize,
     marked: bool,
     name: String,
+    /// Мир без своего названия зовётся по месту, где стоит котик: «Мурград», «Звезда «Мур-ви-лу»».
+    is_place: bool,
     day: i64,
     copies: usize,
     /// Сохранение версии на Godot, в эту ещё не играли.
     godot: bool,
     /// Карта или почему мир не открылся.
     map: Result<Terrain, &'static str>,
+}
+
+impl Own {
+    /// Как мир зовут на экране. Место переводим, а название, которое дал игрок, — нет.
+    fn title(&self, lang: Lang) -> Cow<'_, str> {
+        if self.is_place {
+            lang.shown(&self.name)
+        } else {
+            self.name.as_str().into()
+        }
+    }
+}
+
+/// Где стоит котик: в краю Мурры или на звезде, которой дали имя.
+fn whereabouts(world: &GameWorld) -> String {
+    match world.star_name() {
+        Some(star) => format!("Звезда «{}»", star.title()),
+        None => title::land_key(world.land.biome),
+    }
 }
 
 impl Page {
@@ -105,9 +128,10 @@ impl Page {
                 marked,
                 number,
                 name: match world.title.as_str() {
-                    "" => look(world.land.biome).0.to_owned(),
+                    "" => whereabouts(&world),
                     title => title.to_owned(),
                 },
+                is_place: world.title.is_empty(),
                 day: world.clock.day,
                 copies: worlds::history::count(&files[number]),
                 godot: !worlds::is_own(&files[number]),
@@ -118,6 +142,7 @@ impl Page {
                 marked,
                 number,
                 name: worlds::name(&files[number]),
+                is_place: false,
                 day: 0,
                 copies: 0,
                 godot: !worlds::is_own(&files[number]),
@@ -192,11 +217,6 @@ pub(crate) fn row_at(y: i32) -> Option<i32> {
     (0..terrain::HEIGHT as i32).contains(&row).then_some(row)
 }
 
-/// Название и цвет края с карты котолёта.
-fn look(biome: Biome) -> (&'static str, u32) {
-    (name(biome), emblem(biome).0)
-}
-
 /// Название края.
 pub(crate) fn name(biome: Biome) -> &'static str {
     match biome {
@@ -260,7 +280,7 @@ impl Canvas<'_> {
     }
 
     fn map(&mut self, map: &Terrain) {
-        let (_, accent) = look(map.biome);
+        let (accent, _) = emblem(map.biome);
         let horizon = match map.biome {
             Biome::Snow | Biome::Mountains => 0xc3e6ff,
             Biome::Mushroom | Biome::City => 0xffa4c9,

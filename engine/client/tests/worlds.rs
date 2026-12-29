@@ -38,7 +38,14 @@ fn unplayable_worlds(dir: &Path) {
     server.data.set("world_pack", "[world]");
     write(&own, "server.mgw", &encode(&server.data), 1);
     write(&godot, "save_1.sav", b"GCSV", 2);
-    write(&godot, "save_2.sav", OLD, 3);
+    write(&godot, "save_2.sav", &newer(), 3);
+}
+
+/// Мир, который записала игра новее этой: версия стоит сразу за словом GCSV.
+fn newer() -> Vec<u8> {
+    let mut file = RELEASE.to_vec();
+    file[4] += 1;
+    file
 }
 
 #[test]
@@ -104,17 +111,21 @@ fn own_worlds_come_first_and_open_where_the_hero_stood() {
     app.render(&mut map);
 
     // Из файла, который не открылся, в мир не попасть.
-    for reason in ["Файл повреждён", "Мир из старой игры"] {
-        press(&mut app, Action::Right);
-        assert!(app.summary().contains(reason), "{}", app.summary());
-        let mut page = map.clone();
-        app.render(&mut page);
-        assert!(page != map);
-        press(&mut app, Action::Enter);
-        app.pointer(0, 320, 180, true);
-        app.pointer(0, 320, 180, false);
-        assert!(app.summary().starts_with("own="));
-    }
+    press(&mut app, Action::Right);
+    let damaged = app.summary();
+    assert!(damaged.contains("Файл повреждён"), "{damaged}");
+    let mut page = map.clone();
+    app.render(&mut page);
+    assert!(page != map);
+    press(&mut app, Action::Enter);
+    app.pointer(0, 320, 180, true);
+    app.pointer(0, 320, 180, false);
+    assert_eq!(app.summary(), damaged);
+    // Мир из самых первых версий стоит в том же ряду.
+    press(&mut app, Action::Right);
+    let old = LegacySave::read(OLD).unwrap().summary();
+    let line = format!("own=2 day={} seed={} ", old.day, old.seed);
+    assert!(app.summary().starts_with(&line), "{}", app.summary());
     press(&mut app, Action::Right);
     assert_eq!(app.summary(), castle);
 
@@ -436,11 +447,11 @@ fn world_from_a_friend_becomes_own() {
     assert_eq!(app.summary(), left);
     press(&mut app, Action::Atlas);
 
-    // Чужой файл, испорченный и слишком старый мир ничего не меняют.
+    // Чужой файл, испорченный и слишком новый мир ничего не меняют.
     let page = app.summary();
     let mut before = vec![0; WIDTH * HEIGHT];
     app.render(&mut before);
-    for file in [b"PNG".as_slice(), &friend[..40], OLD, b""] {
+    for file in [b"PNG".as_slice(), &friend[..40], &newer(), b""] {
         app.receive(file, "что-то.png");
         assert_eq!(app.summary(), page);
         let mut refused = before.clone();

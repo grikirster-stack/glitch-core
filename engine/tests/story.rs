@@ -16,7 +16,10 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Bud, Card, Command, GameWorld, Guest, Input, KnockStage, Outcome, Player, Work, STEP},
+    world::{
+        Bud, Card, Command, GameWorld, Guest, Input, KnockStage, Memo, Outcome, Player, StoryStep,
+        Work, STEP,
+    },
     worldgen::Cell,
     yard,
 };
@@ -61,6 +64,8 @@ struct Walk {
     reopens: bool,
     asked: Vec<String>,
     said: Vec<String>,
+    /// Какие шаги истории увидит «Запись прогона»: каждый новый, по порядку.
+    steps: Vec<StoryStep>,
 }
 
 impl Drop for Walk {
@@ -81,6 +86,7 @@ impl Walk {
             reopens,
             asked: Vec::new(),
             said: Vec::new(),
+            steps: Vec::new(),
         };
         walk.live(0.5);
         walk
@@ -109,6 +115,14 @@ impl Walk {
         self.world.play_turn(&inputs);
         self.world.pass_turn(self.who);
         self.said.append(&mut self.world.said);
+        for memo in self.world.take_memos() {
+            match memo {
+                // К радистам карточка не зовёт: их он слышит, если проходит мимо.
+                Memo::Story(StoryStep::Aerial) => {}
+                Memo::Story(step) if !self.steps.contains(&step) => self.steps.push(step),
+                _ => {}
+            }
+        }
     }
 
     fn live(&mut self, seconds: f64) {
@@ -231,6 +245,7 @@ impl Walk {
         let diary = data.get_mut("tech").unwrap();
         diary.set("read_chapters", Variant::from_iter(pages));
         self.world = GameWorld::open(LegacySave { data }, PLAYER).unwrap();
+        self.world.take_memos();
         // Кличку игра каждый раз берёт из профиля.
         self.world.sower.nick = NICK.into();
     }
@@ -278,6 +293,7 @@ impl Walk {
                 self.tap();
                 let answer = self.world.fulfil(Command::PlantMeetingSeed(SCALE[0]));
                 assert_eq!(answer, Outcome::Is(true), "линза показывает дорогу");
+                self.live(STEP);
             }
             text if text.starts_with("Возьми из сундука") => {
                 let chest = self.world.building_at(cell(at)).unwrap();
@@ -531,7 +547,7 @@ impl Walk {
         let _ = self.world.set_course(to);
         assert_eq!(self.world.destination(), Some(to));
         let rocket = self.world.voyage.rocket.as_mut().unwrap();
-        (rocket.fuel, rocket.hold) = (1., Some(to));
+        (rocket.fuel, rocket.hold) = (1., Some(to.into()));
         let Cell { x, y } = rocket.cell;
         let me = self.who;
         for who in (0..self.world.players()).chain([me]) {
@@ -561,7 +577,7 @@ impl Walk {
         self.follow();
     }
 
-    /// Семёрка отозвалась, котёнок спел, семечко посажено: больше история ничего не просит.
+    /// Семёрка отозвалась, котёнок спел, семечко посажено — и тем же вечером стучит первая звезда.
     fn finish(&self) {
         // Восьмыми зовут всех, кто в мире.
         let mut asked = self
@@ -571,6 +587,26 @@ impl Walk {
         assert!(asked.any(|line| line.contains(NICK)));
         assert!(self.world.heard_eighth());
         assert_eq!(self.world.echo.song.gift, SCALE[0]);
+        use StoryStep::*;
+        let told = [
+            Knock,
+            Answer,
+            Gift,
+            Grove,
+            StarWord,
+            StarDream,
+            KittenSong,
+            Eighth,
+            MeetingGift,
+            AfarCall,
+        ];
+        let steps = &self.steps;
+        assert!(told.iter().all(|step| steps.contains(step)), "{steps:?}");
+        let (first, last) = (&told[..4], &told[7..]);
+        assert!(
+            steps.starts_with(first) && steps.ends_with(last),
+            "{steps:?}"
+        );
     }
 }
 
@@ -614,6 +650,7 @@ fn the_card_leads_there_when_every_step_is_a_new_sitting() {
     walk.prepare();
     walk.collect(&Biome::ALL[1..2]);
     assert!(walk.has("На перекличке 1 из 7!"));
+    assert!(walk.steps.contains(&StoryStep::RollCall));
     walk.reopen(&Biome::ALL[2..]);
     walk.follow();
     assert!(walk.has("Вся Первая семёрка на связи! А котёнок пока только повторяет."));

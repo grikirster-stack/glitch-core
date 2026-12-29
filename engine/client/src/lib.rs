@@ -10,6 +10,7 @@ mod keys;
 mod meter;
 mod pad;
 mod problem;
+mod record;
 mod reload;
 mod render;
 mod scene;
@@ -113,7 +114,7 @@ pub enum Action {
     ZoomIn,
     ZoomOut,
     Control,
-    /// Кнопка в атласе телефона: принять файл мира.
+    /// Кнопка в атласе: принять файл мира.
     File,
     Enter,
 }
@@ -173,6 +174,7 @@ pub struct App {
     fair: bool,
     marks: atlas::marks::Card,
     history: Option<atlas::history::Card>,
+    parcel: Option<atlas::parcel::Card>,
     workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
     worlds: PathBuf,
@@ -219,6 +221,10 @@ pub struct App {
     report: Option<String>,
     /// Что записало прошлое падение игры, пока о нём не рассказали.
     crash: Option<String>,
+    /// «Запись прогона», если взрослый её включил.
+    diary: Option<record::Diary>,
+    /// Папка, которую игрок просит показать.
+    folder: Option<String>,
     /// Вышла ли новая версия.
     updates: update::Updates,
     /// Зов на телефон. На компьютере его нет.
@@ -248,6 +254,10 @@ pub struct App {
     quiet: u32,
     notice: Option<(&'static str, u64)>,
     meter: RefCell<Meter>,
+    /// Слой плашек и окон поверх подробного кадра.
+    front: RefCell<Vec<u32>>,
+    /// Начинать ли новую игру с общего плана двора. Проверкам нужен сразу обычный кадр.
+    shows_yard: bool,
     /// На сколько секунд местные часы впереди гринвичских.
     zone: i64,
 }
@@ -285,15 +295,14 @@ impl App {
             Device::Keys
         };
         let worlds = dir.join("worlds");
-        // Профиль уже был: человек выбирал или не выбирал язык сам.
-        let had_profile = worlds::has_settings(&worlds);
-        let mut app = Self {
+        Ok(Self {
             world,
             menu: None,
             page: None,
             fair: true,
             marks: atlas::marks::Card::Hidden,
             history: None,
+            parcel: None,
             workshop: None,
             profile: worlds::profile(&worlds, None),
             calm_at_start: false,
@@ -323,6 +332,8 @@ impl App {
             letter: None,
             report: None,
             crash: problem::last_crash(dir),
+            diary: None,
+            folder: None,
             updates: update::Updates::new(problem::build().0),
             calls: None,
             refusal: None,
@@ -342,22 +353,24 @@ impl App {
             quiet: 0,
             notice: None,
             meter: RefCell::default(),
+            front: RefCell::default(),
+            shows_yard: !gate && !cfg!(test),
             zone: 0,
-        };
-        app.start_language(had_profile);
-        Ok(app)
+        })
     }
 
-    /// На каком языке игра откроется (`Tr._start_language`): ключ запуска `--lang=` — на один запуск; выбранный
-    /// раньше язык остаётся; профиль без выбора — русский, на нём человек и играл; новому игроку — язык телефона,
-    /// если его перевод готов. Выбор нового игрока запоминаем сразу, если это не русский: со второго запуска
+    /// На каком языке говорит игра (`Tr._start_language`): ключ запуска `--lang=` — на один запуск; выбранный раньше
+    /// язык остаётся, где бы его ни выбрали; профиль без выбора — русский, на нём человек и играл; новому игроку — язык
+    /// телефона, если его перевод готов. Выбор нового игрока запоминаем сразу, если это не русский: со второго запуска
     /// профиль уже есть.
-    fn start_language(&mut self, had_profile: bool) {
+    fn choose_language(&mut self) {
         if let Some(code) = tr::launch_language() {
-            self.profile.language = code.into();
+            self.profile.language = code;
             return;
         }
-        if !self.profile.language.is_empty() || had_profile {
+        if !self.profile.language.is_empty()
+            || worlds::has_player(&self.worlds, self.saves.as_deref())
+        {
             return;
         }
         let picked = tr::Lang::for_new_player(tr::system_language().unwrap_or("ru"));
@@ -457,6 +470,10 @@ impl App {
         }
         if self.history.is_some() {
             self.choose_copy(Action::Close);
+            return true;
+        }
+        if self.parcel.is_some() {
+            self.choose_parcel(Action::Close);
             return true;
         }
         if self.marks.open() {
@@ -564,19 +581,25 @@ impl App {
         }
     }
 
-    /// Ссылка, которую игрок просит открыть в браузере. Вышло ли — в [`App::link_opened`].
+    /// Что игрок просит открыть: ссылку в браузере или папку. Вышло ли — в [`App::link_opened`].
     pub fn asks_link(&mut self) -> Option<String> {
-        self.updates.asks_link()
+        self.folder.take().or_else(|| self.updates.asks_link())
     }
 
-    /// Открылся ли браузер.
+    /// Открылось ли.
     pub fn link_opened(&mut self, done: bool) {
         self.menu_link_opened(done);
     }
 
-    /// Программа умеет сама встать на место старой: качать новую версию будет игра, а не браузер.
+    /// Новую версию игра качает сама, без браузера. На Windows она встаёт на место старой, на телефоне её ставит он.
     pub fn with_own_updates(mut self) -> Self {
         self.updates.installs();
+        self
+    }
+
+    /// Игра встала на место версии на Godot и живёт в её пакете: новые версии ей нужны в нём же.
+    pub fn instead_of_godot(mut self) -> Self {
+        self.updates.replace_godot();
         self
     }
 
@@ -651,7 +674,10 @@ impl App {
     /// или починить место для записи и попробовать заново.
     pub fn close_requested(&mut self) -> io::Result<bool> {
         match self.pause() {
-            Ok(()) => Ok(true),
+            Ok(()) => {
+                self.close_diary("закрыл игру");
+                Ok(true)
+            }
             // В ателье уже есть «Готово» для повтора и «Без сохранения».
             Err(_) if self.stitch_failed() => Ok(false),
             Err(error) => {
@@ -694,6 +720,7 @@ impl App {
         self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
+        self.rest_diary(changed_window || self.home == Device::Touch);
         if let Some(scene) = &mut self.scene {
             scene.drop_fingers();
             if changed_window && scene.map_start.as_ref().is_some_and(|s| s.trial) {
@@ -953,6 +980,15 @@ impl App {
         }
     }
 
+    /// Приближение камеры тоже помнит профиль. Не записалось — в следующий раз игра начнёт с прежнего, не беда.
+    fn keep_zoom(&mut self) {
+        let zoom = self.scene.as_mut().and_then(|scene| scene.zoom_to_keep());
+        if let Some(zoom) = zoom {
+            self.profile.zoom = zoom;
+            let _ = worlds::set(&self.worlds, "view", "zoom", Variant::Float(zoom));
+        }
+    }
+
     /// Перфокарты, решённые задачки заводного котика и свои схемы — тоже сразу и туда же.
     fn keep_cards(&mut self) {
         let Some(scene) = &mut self.scene else { return };
@@ -1008,6 +1044,7 @@ impl App {
     fn change_screen(&mut self) {
         self.reload.cancel();
         self.history = None;
+        self.parcel = None;
         self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
         self.keys.fill(false);
@@ -1049,6 +1086,10 @@ impl App {
         self.start_world(world, cell);
         if let Some(scene) = &mut self.scene {
             scene.introduce(scene.world().daily_start());
+            // Начали не в лагере, а у места на карте — двора там не видно.
+            if self.shows_yard && cell.is_none() {
+                scene.show_yard();
+            }
         }
     }
 
@@ -1183,6 +1224,7 @@ impl App {
     }
 
     fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>, overview: bool) {
+        self.close_diary("вышел из мира");
         self.flight = flights::mark(&world);
         self.pending_pass = false;
         self.voice.set_level(self.profile.sound);
@@ -1236,6 +1278,7 @@ impl App {
     /// Вернуться к карте, когда запись прошла или игрок подтвердил отказ от неё.
     fn exit_scene(&mut self) {
         self.leave_deeds();
+        self.close_diary("вышел из мира");
         let scene = self.scene.take();
         self.version = None;
         let visited = scene.as_ref().is_some_and(|scene| scene.is_visiting());
@@ -1530,6 +1573,7 @@ impl App {
         // Кошелёк открытого мира посчитан от прежних рыбок профиля.
         let profile = worlds::profile(&self.worlds, self.saves.as_deref());
         let before = std::mem::replace(&mut self.profile, profile);
+        self.choose_language();
         self.profile.add_chapters(&before);
         self.profile.less_glitch |= self.calm_at_start;
         (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
@@ -1570,6 +1614,20 @@ impl App {
         std::mem::take(&mut self.asking)
     }
 
+    /// Слова системного окна, в котором выбирают файл: название и два вида файлов.
+    pub fn file_words(&self) -> [String; 3] {
+        let lang = tr::Lang::from_code(&self.profile.language);
+        ["Принять файл мира", "Миры «Мур-Глитча»", "Все файлы"].map(|words| lang.text(words).into())
+    }
+
+    /// Файл бросили на окно игры. Открытый мир ради него не закрываем: там могут играть и друзья.
+    pub fn drop_file(&mut self, file: &[u8], name: &str) {
+        match &mut self.scene {
+            Some(scene) => scene.warn("Чтобы принять мир друга, выйди в меню"),
+            None => self.receive(file, name),
+        }
+    }
+
     /// Принять файл мира — от друга или из версии на Godot — и показать его в атласе.
     pub fn receive(&mut self, file: &[u8], name: &str) {
         if self.finish_stitch().is_err() {
@@ -1607,11 +1665,17 @@ impl App {
         }
     }
 
+    /// Профиль с диска: что выбрали здесь и что осталось от версии на Godot.
+    pub(crate) fn read_profile(&mut self) {
+        self.profile = worlds::profile(&self.worlds, self.saves.as_deref());
+        self.choose_language();
+    }
+
     fn find_worlds(&mut self) {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
         self.order = atlas::Order::new(&self.worlds, saves, &self.own);
-        self.profile = worlds::profile(&self.worlds, saves);
+        self.read_profile();
         if let Some(menu) = &mut self.menu {
             menu.fish = worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -1666,9 +1730,14 @@ impl App {
         })
     }
 
+    /// Открыта ли поверх карты страница о выбранном мире: его копии или файл.
+    fn has_card(&self) -> bool {
+        self.history.is_some() || self.parcel.is_some()
+    }
+
     /// Подтверждение на другом устройстве тоже ждёт отпускания первой кнопки.
     fn removing_in_atlas(&self) -> Option<Button> {
-        if self.history.is_some() {
+        if self.has_card() {
             Some(Button::Y)
         } else if self.workshop.is_some() && !self.workshop_typing() {
             Some(Button::Back)
@@ -1712,6 +1781,10 @@ impl App {
                 self.choose_copy(action);
                 return;
             }
+            if self.parcel.is_some() {
+                self.choose_parcel(action);
+                return;
+            }
             if self.workshop.is_some() || !self.marks.open() && action == Action::WorkshopClock {
                 self.choose_workshop(action);
                 return;
@@ -1738,6 +1811,7 @@ impl App {
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
+                Action::Rocket if self.offers_parcel() => self.open_parcel(),
                 Action::Journal if self.offers_fair() => self.fair = !self.fair,
                 Action::Journal if self.offers_favorite() => self.toggle_favorite(),
                 Action::Use => {
@@ -1932,7 +2006,7 @@ impl App {
         let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
-        let history = self.history.is_some();
+        let card = self.has_card();
         let workshop = self.workshop.is_some();
         let typing = self.workshop_typing();
         let naming = self.has_name_box();
@@ -1955,7 +2029,7 @@ impl App {
             {
                 continue;
             }
-            if history
+            if card
                 && matches!(button, Button::Y | Button::A)
                 && (now.buttons != button.bit() || leaned.is_some())
             {
@@ -1972,7 +2046,7 @@ impl App {
             if self.scene.as_ref().is_some_and(|scene| scene.at_meeting()) != on_shore
                 || self.scene.as_ref().and_then(|scene| scene.lens_layer()) != lens
                 || self.marks.open() != marks
-                || self.history.is_some() != history
+                || self.has_card() != card
                 || self.workshop.is_some() != workshop
                 || self.workshop_typing() != typing
                 || self.has_name_box() != naming
@@ -2035,9 +2109,10 @@ impl App {
                     self.controller.mute(button);
                     return;
                 }
-                Button::Y if self.history.is_some() => Action::Take,
+                Button::Y if self.has_card() => Action::Take,
                 Button::Up if self.history.is_some() => Action::Up,
                 Button::Down if self.history.is_some() => Action::Down,
+                Button::Down if self.offers_parcel() => Action::Rocket,
                 Button::Up if self.in_menu() || self.workshop.is_some() => Action::Up,
                 Button::Down if self.in_menu() || self.workshop.is_some() => Action::Down,
                 Button::B | Button::Back if self.in_menu() => Action::Close,
@@ -2194,8 +2269,11 @@ impl App {
         }
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
+            let ctrl = self.keys[Action::Control as usize];
             if scene.editing() && !scene.has_window() {
-                scene.editor_wheel(turns, self.cursor, self.keys[Action::Control as usize]);
+                scene.editor_wheel(turns, self.cursor, ctrl);
+            } else if scene.wheel_zoom(turns, ctrl) {
+                // Колесо двигает камеру.
             } else if turns.abs() >= 1. {
                 scene.scroll(-turns as i32);
             }
@@ -2299,6 +2377,9 @@ impl App {
         }
         if id == MIDDLE && !self.editing() {
             self.touches.insert(id, Touch::Blocked);
+            if let Some(scene) = &mut self.scene {
+                scene.reset_zoom();
+            }
             return;
         }
         let in_view = self.frame.holds(at);
@@ -2412,7 +2493,7 @@ impl App {
         let (x, y, w, h) = atlas::PLAY;
         self.scene.is_none()
             && self.workshop.is_none()
-            && self.history.is_none()
+            && !self.has_card()
             && !self.marks.open()
             && self
                 .page
@@ -2464,7 +2545,7 @@ impl App {
                 && !self.removing_in_atlas().is_some_and(|button| {
                     self.keys[Action::Take as usize] || self.controller.holds(button)
                 });
-            if self.tap_copies(x, y, fresh) {
+            if self.tap_parcel(x, y, fresh) || self.tap_copies(x, y, fresh) {
                 self.touches.insert(id, Touch::Blocked);
                 return;
             }
@@ -2504,7 +2585,7 @@ impl App {
             .iter()
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
-                Action::File => self.home == Device::Touch && self.page.is_some(),
+                Action::File => self.page.is_some(),
                 _ => self.page.is_none(),
             })
             .find(|&&(_, bx, by)| {
@@ -2608,6 +2689,7 @@ impl App {
                     press,
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
+                self.keep_diary(&mut scene);
                 self.profile.light_threads |= scene.light_threads;
                 if let Some(best) = scene.take_jump_record() {
                     // Рекорд батута свой у каждого устройства, как в Godot. Не записался — не беда.
@@ -2641,8 +2723,7 @@ impl App {
                     }
                 }
             }
-            self.voice
-                .listen(scene.middle(), f64::from(self.frame.size.0));
+            self.voice.listen(scene.middle(), scene.breadth());
             let hums = if scene.is_still() {
                 Vec::new()
             } else {
@@ -2673,6 +2754,7 @@ impl App {
             self.keep_albums();
             self.keep_cards();
             self.keep_shifts();
+            self.keep_zoom();
             if dawned || autosave {
                 let written = self.store();
                 if let (Some(day), Ok(()), Some(file)) = (day, &written, &self.version) {
@@ -2696,9 +2778,24 @@ impl App {
         }
     }
 
-    /// Рисует кадр. Точек в нём столько, сколько ответил [`App::fit`].
+    /// Ширина и высота холста под следующий кадр. Издалека мир мельче точек кадра, и холст становится вдвое
+    /// подробнее, а касания и щелчки всё равно считаются в точках кадра.
+    pub fn canvas(&self) -> (usize, usize) {
+        let (wide, tall) = self.frame.size;
+        let grain = self.grain();
+        ((wide * grain) as usize, (tall * grain) as usize)
+    }
+
+    fn grain(&self) -> i32 {
+        let scene = self.scene.as_ref().filter(|_| !self.in_menu());
+        scene.map_or(1, |scene| scene.grain())
+    }
+
+    /// Рисует кадр. Точек в нём столько, сколько ответил [`App::canvas`].
     pub fn render(&self, pixels: &mut [u32]) {
-        let mut canvas = Canvas::new(pixels, self.frame.size);
+        let grain = self.grain();
+        let (wide, tall) = self.frame.size;
+        let mut canvas = Canvas::new(pixels, (wide * grain, tall * grain));
         canvas.lang = tr::Lang::from_code(&self.profile.language);
         if self.in_menu() {
             self.draw_menu(&mut canvas);
@@ -2706,15 +2803,22 @@ impl App {
         }
         if let Some(scene) = &self.scene {
             let start = Instant::now();
-            scene.draw(&mut canvas);
-            if !scene.has_window() {
-                self.reload
-                    .draw(&mut canvas, self.frame.size.0 / 2, scene.editing(), start);
-            }
-            let mut meter = self.meter.borrow_mut();
-            meter.drawn(start.elapsed());
-            if meter.shown {
-                meter.draw(&mut canvas);
+            scene.draw_land(&mut canvas);
+            let front = |canvas: &mut Canvas<'_>| {
+                scene.draw_front(canvas);
+                if !scene.has_window() {
+                    self.reload.draw(canvas, wide / 2, scene.editing(), start);
+                }
+                let mut meter = self.meter.borrow_mut();
+                meter.drawn(start.elapsed());
+                if meter.shown {
+                    meter.draw(canvas);
+                }
+            };
+            if grain == 1 {
+                front(&mut canvas);
+            } else {
+                canvas.draw_coarse(grain, &mut self.front.borrow_mut(), front);
             }
             return;
         }
@@ -2743,7 +2847,7 @@ impl App {
             } else if self.offers_favorite() {
                 self.draw_favorite(&mut stage);
             }
-            if self.draw_copies(&mut stage) {
+            if self.draw_copies(&mut stage) || self.draw_parcel(&mut stage) {
                 return;
             }
             self.draw_marks(&mut stage);

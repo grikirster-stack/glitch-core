@@ -66,9 +66,8 @@ impl Scene {
         if !hero.is_under_liana(&self.world) {
             return;
         }
-        let (left, top) = self.corner();
         let (x, y) = cell_of(hero.position);
-        let place = (x * SIZE - left, (y - 2) * SIZE - top);
+        let place = self.key_place((x * SIZE + SIZE / 2, (y - 2) * SIZE));
         self.draw_key(canvas, place, if self.by_touch() { "↑" } else { "W" });
     }
 }

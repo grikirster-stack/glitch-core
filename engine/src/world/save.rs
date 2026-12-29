@@ -6,7 +6,7 @@
 
 use super::{
     fountain::Days, mates::Warden, potion, refit, rental::Rentals, work::Household, GameWorld,
-    Gifts, Grave, Loot, CITY_LAYOUT,
+    Gifts, Grave, Loot,
 };
 use crate::{
     clockwork::cards::Card,
@@ -138,6 +138,9 @@ impl GameWorld {
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);
         tree.set("tech", self.diary.save());
+        let mut lapse = section("lapse");
+        lapse.set_or_drop("friends", self.owners.save_friends());
+        tree.set_or_drop("lapse", Some(lapse).filter(|lapse| *lapse != Variant::Nil));
         if let Some(mission) = self.mission.as_ref().filter(|mission| mission.is_running()) {
             mission.save(&mut tree, self.clock.seconds, self.deaths);
         }
@@ -150,7 +153,7 @@ impl GameWorld {
             .village
             .as_ref()
             .map_or(Place::Surface, |village| village.place);
-        let city = if land.city.is_some() { CITY_LAYOUT } else { 0 };
+        let city = land.city.as_ref().map_or(0, |_| refit::CITY_LAYOUT);
         let queue = self.cells.water_queue().iter().map(|&i| i as i32);
         let surface = land.surface.iter().map(|&row| row.into());
         // Срез неба: столбцы, где стена начинается ниже земли.
@@ -240,6 +243,8 @@ impl GameWorld {
         file.set("signal_told", self.cheered);
         self.knock.save(&mut file);
         self.aerial.save(&mut file);
+        self.afar.save(&mut file);
+        self.save_pal(&mut file);
         let song = &self.echo.song;
         file.set_or_drop("star_echo", song.save(self.singer.dream, self.blooms > 0));
         self.save_kitten_day(&mut file);

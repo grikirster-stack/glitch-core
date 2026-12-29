@@ -21,8 +21,8 @@ use super::{
     voyage::Covered,
     wings::Fuse,
     work::{owner_of, Taught},
-    Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Player, Plight, Potion,
-    Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
+    Best, Calls, Denial, Ear, GameWorld, GiftNews, Gifts, Key, Lift, Mark, Memo, Player, Plight,
+    Potion, Purse, Reply, Singer, Sower, Taken, Tended, Thing, Visit, Work, NPCS,
 };
 use crate::{
     campaign::Chapter,
@@ -66,6 +66,7 @@ macro_rules! own {
             backs: _,
             walls: _,
             explored: _,
+            renewals: _,
             recap: _,
             ledges: _,
             cable: _,
@@ -87,6 +88,8 @@ macro_rules! own {
             rainbow: _,
             cards: _,
             schemes: _,
+            host_cards: _,
+            rules: _,
             city: _,
             chronicle: _,
             fireworks: _,
@@ -102,6 +105,8 @@ macro_rules! own {
             cheered: _,
             knock: _,
             aerial: _,
+            afar: _,
+            pal: _,
             echo: _,
             is_idle: _,
             bell_only: _,
@@ -225,6 +230,8 @@ own! {
     focus: Focus,
     #[state(skip)]
     calls: Calls,
+    #[state(skip)]
+    memos: Option<Vec<Memo>>,
 }
 
 /// Мир на сервере никому не принадлежит. Котик, который лежит в его файле, — сторож: он на месте, только пока
@@ -351,6 +358,7 @@ impl Mate {
             marks: Default::default(),
             focus: Focus::default(),
             calls: Calls::default(),
+            memos: None,
         }
     }
 }
@@ -613,6 +621,16 @@ impl GameWorld {
         } else {
             &self.mates[who].sower.nick
         }
+    }
+
+    /// Каков он собой, номер вида.
+    pub fn face_of(&self, who: usize) -> u16 {
+        let look = if who == self.seated() {
+            self.statue_look
+        } else {
+            self.mates[who].statue_look
+        };
+        look.unwrap_or(0)
     }
 
     /// Как котика, чей ход, назвать друзьям.

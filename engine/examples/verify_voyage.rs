@@ -14,7 +14,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     terrain::Biome,
-    world::{GameWorld, Guide, Sighting, Voyage},
+    world::{GameWorld, Guide, Port, Sighting, Voyage},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -131,7 +131,8 @@ fn act(world: &mut GameWorld, yard: &[Cell], deed: &Variant) -> String {
         "build" => world.build_rocket(),
         "turn" => {
             let to = world.turn_course(number("step") as i32);
-            assert_eq!(to.map_or("", Biome::id), deed.text("to", ""), "{deed:?}");
+            let id = to.and_then(Port::land).map_or("", Biome::id);
+            assert_eq!(id, deed.text("to", ""), "{deed:?}");
             to.map(|to| world.set_course(to))
         }
         "course" => Some(world.set_course(land(deed.text("to", "")))),
@@ -242,7 +243,7 @@ fn store(world: &GameWorld) -> Variant {
         Variant::Bool(*ready),
         place(rocket.map(|rocket| rocket.cell)),
         Variant::Float(rocket.map_or(0.0, |rocket| rocket.build)),
-        name(rocket.and_then(|rocket| rocket.hold)),
+        name(rocket.and_then(|rocket| rocket.hold?.land())),
         name(world.destination()),
         Variant::Float(world.cargo_share()),
         Variant::Int(world.cargo_done() as i64),
@@ -291,7 +292,7 @@ fn lens(world: &mut GameWorld, number: i64) -> Variant {
         is_known,
         story,
         cargo,
-        calls,
+        offer,
     } = world.sighting(land);
     let news = world.letter_news();
     let news = [news.breathes, news.knocks, news.is_cat].map(Variant::Bool);
@@ -302,7 +303,7 @@ fn lens(world: &mut GameWorld, number: i64) -> Variant {
         Variant::Bool(is_known),
         text(story),
         text(cargo),
-        Variant::Bool(calls),
+        Variant::Bool(offer.is_some()),
         text(world.guide_words(Guide::Computer, land)),
         text(by_day),
         text(by_night),

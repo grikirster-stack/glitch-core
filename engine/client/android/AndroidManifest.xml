@@ -8,6 +8,8 @@
     <!-- Зов хозяйства: уведомление, которое игрок включил сам, и его будильник после перезагрузки телефона. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- «Обновить»: игра скачала новую версию и отдаёт её установщику телефона. Без спроса он ничего не поставит. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Незашифрованная сеть — только тестовой сборке: файл канала на проверке отдаёт сам компьютер.
          В выпуске этого нет (build.py). -->
     <application android:label="Мур-Глитч на Rust" android:debuggable="true"
@@ -15,9 +17,11 @@
         android:allowBackup="false" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- При сворачивании рабочий стол меняет ориентацию. GameView.onSizeChanged
-             пересчитывает кадр и касания, не открывая заново слот во время паузы. -->
+             пересчитывает кадр и касания, не открывая заново слот во время паузы.
+             Вечером телефон сам включает тёмную тему, а к нему подключают геймпад или меняют размер значков.
+             Чего в этом списке нет, из-за того система закрыла бы игру посреди мира и открыла заново, с меню. -->
         <activity android:name=".Episode" android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|colorMode|keyboard|keyboardHidden|navigation|locale|layoutDirection"
             android:launchMode="singleTask" android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -32,6 +36,10 @@
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+        <!-- Файл мира для друга: читает его только та программа, которую выбрал игрок. -->
+        <provider android:name="com.glitchcore.episode.Courier"
+            android:authorities="com.glitchcore.episode.courier"
+            android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name="com.glitchcore.episode.Bell" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -6,9 +6,8 @@ use mur_glitch_core::{art::SIZE, catalog::Rgba};
 impl Scene {
     pub(super) fn draw_cross(&self, canvas: &mut Canvas) {
         if let Some(((cx, cy), _)) = self.world.paws.denied() {
-            let (left, top) = self.corner();
-            let (x, y) = (cx * SIZE - left, cy * SIZE - top);
-            let end = SIZE - 3;
+            let (x, y) = self.place_of((cx, cy));
+            let end = self.grown(SIZE) - 3;
             let red = Rgba::opaque(hud::DANGER);
             canvas.hud_line((x + 3, y + 3), (x + end, y + end), 3., red);
             canvas.hud_line((x + end, y + 3), (x + 3, y + end), 3., red);
@@ -16,8 +15,8 @@ impl Scene {
         let (x, y) = match self.device {
             // Курсора у геймпада нет: крестик стоит там, куда смотрит правый стик.
             Device::Gamepad => {
-                let ((left, top), at) = (self.corner(), self.aimed().rounded());
-                (at.x as i32 - left, at.y as i32 - top)
+                let at = self.aimed().rounded();
+                self.onto((at.x as i32, at.y as i32))
             }
             _ => self.pointer,
         };

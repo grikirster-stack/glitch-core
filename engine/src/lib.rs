@@ -57,6 +57,7 @@ pub mod fair;
 
 // Картинка.
 pub mod aerial;
+pub mod afar;
 pub mod art;
 pub mod ball;
 pub mod beast;
@@ -108,6 +109,7 @@ pub mod splash;
 pub mod strange;
 pub mod street;
 pub mod telescope;
+pub mod theater;
 mod tilt;
 pub mod view;
 pub mod volcanic;

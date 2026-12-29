@@ -128,6 +128,7 @@ impl Scene {
     /// Куда смотрит камера: на котика или на цель, которую просили показать.
     pub(super) fn focus(&self) -> Vec2 {
         let shown = self.now.look.map(|(at, _)| at);
+        let shown = shown.or_else(|| self.shown_whole());
         shown.unwrap_or(self.world.hero.position)
     }
 
@@ -388,12 +389,12 @@ impl Scene {
 
     /// Где в кадре клетка с этой точкой мира. `None` — она у самого края, за ним или под вырезом.
     pub(super) fn seen_at(&self, at: Vec2) -> Option<(i32, i32)> {
-        let ((x, y), (left, top)) = (cell_of(at), self.corner());
-        let (x, y) = (x * SIZE - left, y * SIZE - top);
+        let (x, y) = self.place_of(cell_of(at));
+        let side = self.grown(SIZE);
         let (wide, tall) = self.shape.size;
         let [west, north, east, south] = self.shape.insets.map(|side| side + INSIDE);
-        let across = (west..=wide - east - SIZE).contains(&x);
-        let down = (north..=tall - south - SIZE).contains(&y);
+        let across = (west..=wide - east - side).contains(&x);
+        let down = (north..=tall - south - side).contains(&y);
         (across && down).then_some((x, y))
     }
 
@@ -404,8 +405,9 @@ impl Scene {
         };
         if let Some((x, y)) = self.seen_at(at) {
             if (self.world.clock.seconds * 4.) as i64 % 2 == 0 {
-                canvas.frame(x - 1, y - 1, SIZE + 2, CHOSEN);
-                canvas.frame(x - 2, y - 2, SIZE + 4, CHOSEN);
+                let side = self.grown(SIZE);
+                canvas.frame(x - 1, y - 1, side + 2, CHOSEN);
+                canvas.frame(x - 2, y - 2, side + 4, CHOSEN);
             }
         } else if let Some(way) = self.way(at) {
             self.draw_sign(canvas, &way);
@@ -436,8 +438,7 @@ impl Scene {
     ) -> Option<(Area, Vec2)> {
         let (wide, tall) = self.shape.size;
         let middle = Vec2::new((wide / 2).into(), (tall / 2).into());
-        let (left, top) = self.corner();
-        let away = at - Vec2::new(left.into(), top.into()) - middle;
+        let away = (at - self.under((0, 0))) * self.scale() - middle;
         if away.length() < 1. {
             return None;
         }

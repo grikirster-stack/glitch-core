@@ -3,8 +3,8 @@ mod entry;
 mod worlds_list;
 
 use super::{
-    centered, land_name, page, panel, primary, shade, wide_button as button, Rect, BORDER, GOLD,
-    LIGHT, MINT, RULES, TEXT,
+    centered, land_name, page, panel, primary, shade, waiting::Awaited, wide_button as button,
+    Rect, BORDER, GOLD, LIGHT, MINT, RULES, TEXT,
 };
 use crate::{render::Canvas, text, tr::Lang, Action};
 use entry::Entry;
@@ -33,6 +33,8 @@ const GO: Rect = (60, 312, 180, 34);
 const BACK: Rect = (450, 312, 130, 34);
 /// «Взрослым» — между «Понятно» и «Назад» на странице правил.
 const ADULTS: Rect = (252, 312, 186, 34);
+/// Полоска дороги в чужой мир. Над ней просыпается котик.
+const BAR: Rect = (170, 206, 300, 16);
 /// Где на странице правил их строки: ниже — кнопки.
 const RULES_TOP: i32 = 76;
 const RULES_BOTTOM: i32 = 304;
@@ -554,6 +556,31 @@ impl Lobby {
         }
     }
 
+    /// Мир, в который входим: сколько его уже пришло.
+    pub fn awaited(&self, lang: Lang) -> Option<Awaited> {
+        let road = self.road.as_ref().filter(|_| !self.shows_rules())?;
+        let mut slow = None;
+        let (done, words) = match road {
+            Road::Checking(..) => (0., lang.text("Спрашиваю…").into()),
+            Road::Asking(..) => (0., lang.text("Ищем адрес…").into()),
+            Road::Knocking(visit) => match visit.status() {
+                Status::Loading(done) => {
+                    slow = Some("Связь слабая — ждём, мир придёт.");
+                    let share = format!("{:.0}", done * 100.);
+                    let words = lang.fill("Мир в пути: {share} %", &[("share", &share)]);
+                    (done, words)
+                }
+                _ => (0., lang.text("Стучимся к другу…").into()),
+            },
+        };
+        Some(Awaited {
+            bar: BAR,
+            done,
+            words,
+            slow,
+        })
+    }
+
     pub fn draw(&self, c: &mut Canvas<'_>, steered: bool, pointed: Option<Spot>, held: bool) {
         let (size, title) = if self.shows_rules() {
             (2, "Прежде чем играть по сети")
@@ -593,19 +620,8 @@ impl Lobby {
                 }
                 y += 12;
             }
-        } else if let Some(road) = &self.road {
-            let words = match road {
-                Road::Checking(..) => lang.text("Спрашиваю…").into(),
-                Road::Asking(..) => lang.text("Ищем адрес…").into(),
-                Road::Knocking(visit) => match visit.status() {
-                    Status::Loading(share) => {
-                        let share = format!("{:.0}", share * 100.);
-                        lang.fill("Мир в пути: {share} %", &[("share", &share)])
-                    }
-                    _ => lang.text("Стучимся к другу…").into(),
-                },
-            };
-            centered(c, 320, 150, 2, &words, TEXT);
+        } else if self.road.is_some() {
+            // Полоску, котика и слова под ними рисует ожидание.
         } else if let Some(entry) = &self.typed {
             entry.draw(c, &self.told);
         } else if let Some(worlds) = &self.worlds {
@@ -792,6 +808,48 @@ mod tests {
         }
     }
 
+    /// Что написано под полоской, пока входим в чужой мир.
+    #[test]
+    fn the_road_to_a_world_speaks_every_language() {
+        let wire = || Box::new(Udp::anywhere().unwrap());
+        let me = crate::scene::Trip::new("lobby-road", crate::Device::Keys)
+            .app
+            .me();
+        let here = "127.0.0.1:9".parse().unwrap();
+        let roads = [
+            Road::Checking(
+                mur_glitch_net::Probe::new(wire(), Place::At(here)),
+                me.clone(),
+            ),
+            Road::Knocking(Visit::new(wire(), here, me)),
+        ];
+        for road in roads {
+            let lobby = Lobby {
+                knows_rules: true,
+                road: Some(road),
+                ..Lobby::default()
+            };
+            for code in LANGUAGES {
+                let words = lobby.awaited(Lang::from_code(code)).unwrap().words;
+                assert!(!russian(&words), "{code}: {words}");
+            }
+        }
+        for code in LANGUAGES {
+            let lang = Lang::from_code(code);
+            for words in [
+                "Ищем адрес…",
+                "Мир в пути: {share} %",
+                "Связь слабая — ждём, мир придёт.",
+            ] {
+                let words = lang.text(words);
+                assert!(!russian(words), "{code}: {words}");
+                assert!(text::width(words, 2) <= 636, "{code}: {words}");
+            }
+        }
+        // Правила закрывают собой всё, и дорогу тоже.
+        assert!(Lobby::default().awaited(Lang::default()).is_none());
+    }
+
     #[test]
     fn a_code_is_pressed_pasted_and_steered() {
         let mut lobby = Lobby {
@@ -899,11 +957,19 @@ mod tests {
         });
         app.type_name('\r');
         assert!(lobby(&app).0 && !app.naming());
+        // Адрес ищет система, и на занятом компьютере не сразу. Часы меню на это время почти стоят.
+        let asks = |app: &crate::App| {
+            let lobby = app.menu.as_ref().unwrap().lobby.as_ref().unwrap();
+            matches!(lobby.road, Some(Road::Asking(..)))
+        };
+        while asks(&app) {
+            app.advance(1);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let mut pixels = vec![0; 640 * 360];
-        for _ in 0..200 {
+        for _ in 0..100 {
             app.advance(100);
             app.render(&mut pixels);
-            std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(lobby(&app), (false, why(End::Silent).into()));
         std::fs::remove_dir_all(dir).unwrap();

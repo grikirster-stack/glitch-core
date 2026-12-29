@@ -454,7 +454,7 @@ impl GameWorld {
         };
         self.pave((x - 16, y - 10), (x + 11, y), Tile::AIR);
         self.pave((x - 16, y + 1), (x + 11, y + 1), Tile::STONE);
-        self.park_rocket(rocket, Some(Biome::Snow));
+        self.park_rocket(rocket, Some(Biome::Snow.into()));
         let turned = |dir: i64| vec![("dir", Variant::Int(dir))];
         self.rig(Kind::RainbowCore, core, Vec::new());
         self.rig(Kind::Mixer, beside(core, (3, 0)), turned(2));

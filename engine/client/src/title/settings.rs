@@ -14,6 +14,15 @@ use mur_glitch_core::{
 pub(crate) const LOUDNESS: [&str; 4] = ["выключен", "тихо", "средне", "громко"];
 pub(crate) const CHATS: [&str; 3] = ["выключен", "только фразы", "фразы и свой текст"];
 
+/// Кнопка «Колесо мыши» целиком: слово после двоеточия в других языках согласуется иначе.
+pub(crate) fn wheel_words(zooms: bool) -> &'static str {
+    if zooms {
+        "Колесо мыши: зум"
+    } else {
+        "Колесо мыши: вещи"
+    }
+}
+
 /// Первая строка кнопок и ширина колонки.
 const TOP: i32 = 56;
 const WIDE: i32 = 284;
@@ -39,6 +48,7 @@ pub(crate) enum Spot {
     Chat,
     Rentals,
     Steps,
+    Wheel,
     Calls,
     Back,
 }
@@ -47,8 +57,8 @@ use Spot::*;
 impl Spot {
     /// Все настройки, без «Назад».
     #[cfg(test)]
-    pub const ALL: [Self; 9] = [
-        Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Calls,
+    pub const ALL: [Self; 10] = [
+        Sound, Calm, Fatigue, Marks, Hotbar, Chat, Rentals, Steps, Wheel, Calls,
     ];
 }
 
@@ -64,7 +74,7 @@ pub(super) enum Plea {
 
 pub(super) struct Page {
     lang: Lang,
-    /// Чем играют: на телефоне ещё и «Ступеньки».
+    /// Чем играют: на телефоне ещё и «Ступеньки», а с мышью — «Колесо».
     device: Device,
     /// Включён ли зов уведомлением. `None` — это устройство звать не умеет.
     pub calls: Option<bool>,
@@ -82,17 +92,37 @@ struct Cell {
 }
 
 impl Cell {
-    /// «Звук: громко» — название и то, что выбрано. В каждом языке между ними двоеточие.
-    fn halves(&self) -> (&str, &str) {
-        self.label.split_once(": ").unwrap_or((&self.label, ""))
-    }
-
-    /// Влезут ли название и значение в кнопку такими буквами.
     fn holds(&self, size: i32) -> bool {
-        let (name, value) = self.halves();
-        let (_, _, wide, _) = self.rect;
-        text::width(name, size) + text::width(value, size) + 4 * PAD <= wide
+        holds(self.rect, &self.label, size)
     }
+}
+
+/// «Звук: громко» — название и то, что выбрано. В каждом языке между ними двоеточие.
+fn halves(label: &str) -> (&str, &str) {
+    label.split_once(": ").unwrap_or((label, ""))
+}
+
+/// Влезут ли название и значение в кнопку такими буквами.
+pub(super) fn holds((_, _, wide, _): Rect, label: &str, size: i32) -> bool {
+    let (name, value) = halves(label);
+    text::width(name, size) + text::width(value, size) + 4 * PAD <= wide
+}
+
+/// Кнопка настройки: название слева, то, что выбрано, — справа.
+pub(super) fn draw_setting(
+    c: &mut Canvas<'_>,
+    rect: Rect,
+    label: &str,
+    size: i32,
+    (on, held): (bool, bool),
+) {
+    let (x, y, wide, tall) = rect;
+    panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
+    let (name, value) = halves(label);
+    let low = y + (tall - 7 * size) / 2;
+    c.label(x + PAD, low, size, name, TEXT);
+    let left = x + wide - PAD - text::width(value, size) + size;
+    c.label(left, low, size, value, MINT);
 }
 
 /// Сколько ячеек в хотбаре, если игрок не выбирал сам: на телефоне меньше и крупнее.
@@ -129,6 +159,7 @@ impl Page {
             Rentals => format!("Прокатов на карте: {}", profile.rentals),
             Steps if profile.auto_step => "Ступеньки: сам".into(),
             Steps => "Ступеньки: кнопкой".into(),
+            Wheel => wheel_words(profile.wheel_zoom).into(),
             Calls => format!("Звать на телефон: {}", yes(self.calls == Some(true))),
             Back => "Назад".into(),
         }
@@ -143,6 +174,7 @@ impl Page {
             Chat => "Для взрослого: что ребёнок видит и пишет в игре по сети. Грубые слова, телефоны и ссылки фильтр заменяет на «мяу».",
             Rentals => "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер.",
             Steps => "Котик сам заходит на ступеньку в одну клетку — или только прыжком.",
+            Wheel => "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет",
             Calls => "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера.",
             Marks | Back => "",
         }
@@ -151,11 +183,12 @@ impl Page {
     /// Пары настроек, сверху вниз.
     fn pairs(&self) -> Vec<Vec<Spot>> {
         let mut pairs = vec![vec![Sound, Calm], vec![Fatigue, Marks], vec![Hotbar, Chat]];
-        let mut last = vec![Rentals];
-        if self.device == Device::Touch {
-            last.push(Steps);
-        }
-        pairs.push(last);
+        let own = if self.device == Device::Touch {
+            Steps
+        } else {
+            Wheel
+        };
+        pairs.push(vec![Rentals, own]);
         pairs
     }
 
@@ -229,6 +262,7 @@ impl Page {
                 Some(Plea::Set("world", "rentals", next))
             }
             Steps => set("auto_step", Variant::Bool(!profile.auto_step)),
+            Wheel => set("wheel_zoom", Variant::Bool(!profile.wheel_zoom)),
             Calls => Some(Plea::Call(self.calls != Some(true))),
         }
     }
@@ -299,18 +333,12 @@ impl Page {
             } else {
                 pointed == Some(cell.spot)
             };
-            let fill = shade(on, held);
             if cell.spot == Back {
-                wide_button(c, cell.rect, &cell.label, on, fill);
+                wide_button(c, cell.rect, &cell.label, on, shade(on, held));
                 continue;
             }
-            let (x, y, wide, tall) = cell.rect;
-            panel(c, cell.rect, if on { MINT } else { BORDER }, fill);
-            let (name, value) = cell.halves();
-            let low = y + (tall - 7 * size) / 2;
-            c.label(x + PAD, low, size, name, TEXT);
-            let left = x + wide - PAD - text::width(value, size) + size;
-            c.label(left, low, size, value, MINT);
+            draw_setting(c, cell.rect, &cell.label, size, (on, held));
+            let (x, y, _, tall) = cell.rect;
             for (row, words) in (0..).zip(&cell.note) {
                 c.label(x + PAD, y + tall + 4 + row * LINE, 1, words, LIGHT);
             }
@@ -336,16 +364,16 @@ mod tests {
         for code in ["ru", "en", "es", "pt", "id", "tr"] {
             for device in [Device::Keys, Device::Touch] {
                 for on in [false, true] {
-                    profile.color_marks = on;
+                    (profile.color_marks, profile.wheel_zoom) = (on, on);
                     let calls = (device == Device::Touch).then_some(on);
                     let page = Page::new(Lang::from_code(code), device, calls);
                     let cells = page.cells(&profile);
-                    let count = if device == Device::Touch { 10 } else { 8 };
+                    let count = if device == Device::Touch { 10 } else { 9 };
                     assert_eq!(cells.len(), count, "{code} {device:?}");
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
                         let words = &cell.label;
-                        let (_, value) = cell.halves();
+                        let (_, value) = halves(words);
                         let halves = cell.spot == Back || !value.is_empty();
                         assert!(cell.holds(1) && halves, "{code}: {words}");
                         let shown = std::iter::once(words).chain(&cell.note);
@@ -374,26 +402,32 @@ mod tests {
     #[test]
     fn the_frame_reaches_every_setting() {
         let profile = Profile::read(&ConfigFile::default());
-        let mut page = Page::new(Lang::default(), Device::Touch, Some(false));
-        let mut seen = vec![page.focus];
-        for action in [
-            Action::Right,
-            Action::Down,
-            Action::Left,
-            Action::Down,
-            Action::Right,
-            Action::Down,
-            Action::Left,
-            Action::Down,
-            Action::Up,
-            Action::Right,
-            Action::Down,
+        for (device, calls, hidden) in [
+            (Device::Touch, Some(false), [Wheel, Wheel]),
+            (Device::Keys, None, [Steps, Calls]),
         ] {
-            assert_eq!(page.key(action, &profile), None);
-            seen.push(page.focus);
-        }
-        for spot in Spot::ALL.into_iter().chain([Back]) {
-            assert!(seen.contains(&spot), "{spot:?}: {seen:?}");
+            let mut page = Page::new(Lang::default(), device, calls);
+            let mut seen = vec![page.focus];
+            for action in [
+                Action::Right,
+                Action::Down,
+                Action::Left,
+                Action::Down,
+                Action::Right,
+                Action::Down,
+                Action::Left,
+                Action::Down,
+                Action::Up,
+                Action::Right,
+                Action::Down,
+            ] {
+                assert_eq!(page.key(action, &profile), None);
+                seen.push(page.focus);
+            }
+            for spot in Spot::ALL.into_iter().chain([Back]) {
+                let is_hidden = hidden.contains(&spot);
+                assert_eq!(seen.contains(&spot), !is_hidden, "{spot:?}: {seen:?}");
+            }
         }
     }
 }

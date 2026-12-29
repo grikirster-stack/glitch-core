@@ -8,7 +8,7 @@ mod raid;
 mod reach;
 mod tame;
 
-use super::{ninja::touches, GameWorld, STEP};
+use super::{ninja::touches, Cause, GameWorld, STEP};
 use crate::{
     body::{cell_of, center},
     catalog::{balance::*, Item},
@@ -540,7 +540,7 @@ impl GameWorld {
         let name = Breed::of(self.land.biome).name;
         let words = format!("{name} уполз в глубину и оставил рудный клубок!");
         self.said.push(words);
-        self.purse.earn(WORM_FISH);
+        self.purse.earn(WORM_FISH, Cause::Worm);
         let who = self.seated();
         self.introduce_worm(who);
     }
@@ -565,7 +565,7 @@ impl GameWorld {
     /// Дикие черви в мире: кто приползёт к котику в глубине и какие набеги будут этой ночью
     /// (`Game._tick_worm` и `WormRaids.tick`).
     pub(super) fn tend_wilds(&mut self) {
-        if !self.is_workshop() {
+        if self.rules().worms {
             self.watch_depths();
             self.run_worm_raids();
         }

@@ -92,6 +92,17 @@ class ChannelTests(unittest.TestCase):
             self.assertEqual(updater.channel_release("latest").tag, "v0.70.5")
         self.assertEqual(asked, ["https://api.github.com/repos/grikirster-stack/glitch-core/releases/latest"])
 
+    def test_a_rust_release_is_not_for_godot_worlds(self):
+        """После перехода последним на GitHub стоит выпуск Rust. Для миров на Godot это не сбой."""
+        release = {"tag_name": "v0.94.3", "draft": False, "prerelease": False,
+                   "assets": [{"name": "mur-glitch-v0.94.3-server-linux-x86_64.tar.gz", "digest": "sha256:" + "b" * 64}]}
+        _, network = self.answers(release)
+        with network:
+            self.assertIsNone(updater.channel_release("latest"))
+        said, went_on = self.update("v0.93.23", "latest", None)
+        self.assertIn("игра на Rust", said)
+        self.assertFalse(went_on)
+
     def test_broken_channel_file_updates_nothing(self):
         for broken in ("не словарь", self.channel_file(format="чужой/1"), self.channel_file(channel="latest"),
                        self.channel_file(build=70), self.channel_file(build="0.70"), self.channel_file(build="v0.70.0-rc1")):
@@ -123,8 +134,9 @@ class ChannelTests(unittest.TestCase):
             build.mkdir(parents=True)
             (build / updater.BINARY).write_text("")
             (root / "current").mkdir()
-            with patch.object(updater, "recover"), patch.object(updater, "channel_release",
-                                                               return_value=updater.Release(release_tag, "b" * 64)) as asked, \
+            release = release_tag and updater.Release(release_tag, "b" * 64)
+            with patch.object(updater, "recover"), \
+                 patch.object(updater, "channel_release", return_value=release) as asked, \
                  patch.object(updater.Path, "resolve", lambda self, strict=False: build if self.name == "current" else self), \
                  patch.object(updater, "running_world", return_value=None) as went_on, patch("builtins.print") as said:
                 updater.update(root, [updater.World("world.service", Path("data"), "slot")], channel)
@@ -238,7 +250,6 @@ class WorldTests(unittest.TestCase):
                 updater.settings(config)
 
 
-@unittest.skipUnless(os.name == "posix", "Восстановление симлинка проверяется на Linux")
 class WaitTests(unittest.TestCase):
     """Ожидание новой сборки (#960): четыре мира на двух ядрах поднимаются разом за 18–20 с."""
 
@@ -268,6 +279,7 @@ class WaitTests(unittest.TestCase):
             self.waited(updater.READY_WAIT + 30.0, updater.READY_WAIT)
 
 
+@unittest.skipUnless(os.name == "posix", "Восстановление симлинка проверяется на Linux")
 class RecoveryTests(unittest.TestCase):
     def test_restores_two_worlds_even_if_one_directory_is_missing(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -65,6 +65,8 @@ ru	en	es	pt	id	tr
 Забрать кормушку	Pick up the feeder	Recoger el comedero	Pegar o comedouro	Ambil tempat makan	Yemliği al
 Заперт: чужой сундук	Locked: not your chest	Cerrado: no es tu cofre	Trancado: baú de outro	Terkunci: bukan petimu	Kilitli: başkasının sandığı
 Замок: угадай три значка	Lock: guess three symbols	Cerradura: adivina tres símbolos	Tranca: adivinhe três símbolos	Kunci: tebak tiga simbol	Kilit: üç simgeyi bil
+Тут живёт сосед {name}. Сейчас он в отъезде — загляни позже	{name}, our neighbor, lives here. Away right now — come by later	Aquí vive {name}, el vecino. Ahora está de viaje: vuelve más tarde	Aqui mora {name}, o vizinho. Agora está viajando: volte mais tarde	{name}, tetangga kita, tinggal di sini. Sekarang sedang pergi — mampir lagi nanti	Komşumuz {name} burada yaşıyor. Şu an yolda — sonra yine uğra
+Тут живёт сосед. Сейчас он в отъезде — загляни позже	A neighbor lives here. Away right now — come by later	Aquí vive un vecino. Ahora está de viaje: vuelve más tarde	Aqui mora um vizinho. Agora está viajando: volte mais tarde	Seorang tetangga tinggal di sini. Sekarang sedang pergi — mampir lagi nanti	Burada bir komşu yaşıyor. Şu an yolda — sonra yine uğra
 Нейрон {state}	Neuron {state}	Neurona {state}	Neurônio {state}	Neuron {state}	Nöron {state}
 Склад: груз для котолёта {done}/{all}	Storage: catcopter cargo {done}/{all}	Almacén: carga del gatocóptero {done}/{all}	Armazém: carga do gatocóptero {done}/{all}	Gudang: muatan kucingkopter {done}/{all}	Depo: kedikopter yükü {done}/{all}
 Это памятник котика {name}	This is a statue of {name}'s kitty	Es la estatua del gatito de {name}	É a estátua do gatinho de {name}	Ini patung kucing milik {name}	Bu, {name} adlı oyuncunun kedisinin heykeli

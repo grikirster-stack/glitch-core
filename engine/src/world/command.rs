@@ -4,17 +4,17 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, RequestOp, ScreenOp, Signs, Slot, Stop,
-    Unready,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, Port, RequestOp, ScreenOp, Signs, Slot,
+    Stop, Unready,
 };
 use crate::{
+    afar::Name,
     catalog::Item,
     chat::Words,
     craft::Line,
     scheme::{Draft, Page, Scheme, PAGES},
     skills::{Perk, Skill},
     state::State,
-    terrain::Biome,
     world::work::Deal,
     worldgen::Cell,
 };
@@ -43,6 +43,11 @@ pub enum Command {
     HangSigns(Option<Signs>),
     /// Попробовать значки на чужом.
     TrySigns(Signs),
+    /// Делить ли хозяйство с котиком этого номера.
+    ShareFarm {
+        with: i64,
+        shares: bool,
+    },
     MarkBase,
     SortBag,
     /// Бросить столько штук из лапы или прямо из ячейки.
@@ -51,7 +56,7 @@ pub enum Command {
     Craft(Line),
     /// Склад и котолёт: куда летим, сложить груз (`sent` — отправить из своего сундука), докупить,
     /// построить.
-    SetCourse(Biome),
+    SetCourse(Port),
     StoreCargo {
         sent: bool,
     },
@@ -128,6 +133,10 @@ pub enum Command {
     ShareScheme(Scheme),
     /// Первое подтверждённое семечко на поляне у телескопа; цвет — голос выбранного автора.
     PlantMeetingSeed(u8),
+    /// Дать имя звезде, которая стучит.
+    NameStar(Name),
+    /// Спеть котёнку звезды имя: своё он узнает.
+    SingToPal(Name),
 }
 
 impl Command {
@@ -160,6 +169,8 @@ pub enum Outcome {
     /// Какой подарок уступил место новому.
     Gift(Result<Option<Perk>, NoCard>),
     Trade(Option<Result<String, String>>),
+    /// Общее ли теперь хозяйство. `Err` — почему прежнее.
+    Shared(Result<String, String>),
     /// Загадал ли, взлетел ли, принял ли экран команду, сработал ли прибор на станции.
     Is(bool),
     /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
@@ -206,6 +217,7 @@ impl GameWorld {
             Command::SwitchLock => Outcome::Notice(self.switch_lock()),
             Command::HangSigns(signs) => Outcome::Notice(self.hang_signs(signs)),
             Command::TrySigns(signs) => Outcome::Notice(self.try_signs(signs)),
+            Command::ShareFarm { with, shares } => Outcome::Shared(self.share_farm(with, shares)),
             Command::MarkBase => Outcome::Notice(self.mark_base()),
             Command::SortBag => Outcome::Notice(Some(self.sort_bag())),
             Command::ThrowHand(count) => Outcome::Notice(self.throw_hand(count)),
@@ -245,6 +257,8 @@ impl GameWorld {
             }
             Command::Wish => Outcome::Is(self.wish()),
             Command::PlantMeetingSeed(mask) => Outcome::Is(self.plant_meeting_seed(mask)),
+            Command::NameStar(name) => Outcome::Is(self.name_star(name)),
+            Command::SingToPal(name) => Outcome::Is(self.sing_to_pal(name)),
             Command::RollCall => {
                 self.answer_roll_call();
                 Outcome::Done

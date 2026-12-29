@@ -24,7 +24,7 @@ use crate::{
     terrain::Biome,
     world::{
         work::{words::plural, Household, Lack, Need},
-        FairRule, GameWorld,
+        FairRule, GameWorld, Port,
     },
     worldgen::Cell,
 };
@@ -58,7 +58,7 @@ pub(super) enum Main {
     /// Поручения: за ними откроется этот край.
     Errands(Biome),
     /// Груз на рейс туда.
-    Cargo(Biome),
+    Cargo(Port),
 }
 
 /// К чему зовут вне очереди.

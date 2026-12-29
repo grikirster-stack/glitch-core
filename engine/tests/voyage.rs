@@ -12,8 +12,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Purse, Reply,
-        Rocket, Tap, VoyageEvent, STEP,
+        Answer, Chest, Deed, FountainReply, GameWorld, Help, Hitch, Input, Player, Port, Purse,
+        Reply, Rocket, Tap, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -326,7 +326,7 @@ fn rocket_rises_in_four_seconds_with_the_cargo_aboard() {
         ..BOARD
     };
     assert_eq!((rocket.cell, rocket.build), (pad, 0.0));
-    assert_eq!(rocket.hold, Some(Biome::Snow));
+    assert_eq!(rocket.hold, Some(Port::Land(Biome::Snow)));
     assert!(world.is_loaded() && world.voyage.cargo.iter().all(|line| line.have == 0));
     live(&mut world, 3.9);
     assert!(world.voyage.rocket.as_ref().unwrap().build < 1.0);
@@ -378,12 +378,13 @@ fn routes_open_one_by_one_and_the_way_back_costs_a_quarter() {
         lands.collect::<Vec<_>>()
     };
     assert_eq!(open(&world), [Biome::Snow]);
-    assert_eq!(world.turn_course(1), Some(Biome::Snow));
+    let next = |world: &GameWorld, step| world.turn_course(step).and_then(Port::land);
+    assert_eq!(next(&world, 1), Some(Biome::Snow));
     world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
     // Дальше Снега пускают после пяти заданий деревни.
     assert_eq!(open(&world), [Biome::Snow]);
     let shut = world.set_course(Biome::Mushroom);
-    assert_eq!(shut, Answer::Shut(Biome::Mushroom));
+    assert_eq!(shut, Answer::Shut(Biome::Mushroom.into()));
     let words = "Туда пока нельзя: помоги котикам этого края: заданий 0/5.";
     assert_eq!(shut.words(&world), words);
     world.favors[0].level = 3;
@@ -392,11 +393,11 @@ fn routes_open_one_by_one_and_the_way_back_costs_a_quarter() {
     assert_eq!(open(&world), [Biome::Snow, Biome::Mushroom]);
 
     let answer = world.set_course(Biome::Snow);
-    assert_eq!(answer, Answer::Course(Biome::Snow));
+    assert_eq!(answer, Answer::Course(Biome::Snow.into()));
     let needs = world.voyage.cargo.iter().map(|line| line.need);
     assert_eq!(needs.collect::<Vec<_>>(), [8, 20, 5, 4, 2, 2, 2]);
-    assert_eq!(world.turn_course(1), Some(Biome::Mushroom));
-    assert_eq!(world.turn_course(-1), Some(Biome::Mushroom));
+    let around = [next(&world, 1), next(&world, -1)];
+    assert_eq!(around, [Some(Biome::Mushroom); 2]);
 }
 
 #[test]
@@ -412,7 +413,10 @@ fn another_course_asks_for_another_cargo() {
     }
     assert_eq!(live(&mut world, 0.5), [VoyageEvent::Ready(true)]);
     assert_eq!(world.build_rocket(), None);
-    assert_eq!(world.voyage.events, [VoyageEvent::Loaded(Biome::Mushroom)]);
+    assert_eq!(
+        world.voyage.events,
+        [VoyageEvent::Loaded(Biome::Mushroom.into())]
+    );
     assert!(world.is_loaded());
 }
 
@@ -441,7 +445,7 @@ fn rocket_and_course_live_through_the_file() {
 
 /// Котик встаёт у дверцы, а бак полон и груз для выбранного края в трюме.
 fn beside_the_hatch(world: &mut GameWorld) {
-    let hold = world.destination();
+    let hold = world.course();
     let rocket = world.voyage.rocket.as_mut().unwrap();
     (rocket.fuel, rocket.hold) = (1.0, hold);
     let Cell { x, y } = rocket.cell;
@@ -550,7 +554,7 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     let mut world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
     assert_eq!(
         world.set_course(Biome::Meadow),
-        Answer::Course(Biome::Meadow)
+        Answer::Course(Biome::Meadow.into())
     );
     beside_the_hatch(&mut world);
     fly(&mut world);
@@ -753,7 +757,7 @@ fn flat_ground_and_the_home_canvas_travel_both_ways() {
     assert!(world.land.resort.is_none());
     assert_eq!(
         world.set_course(Biome::Meadow),
-        Answer::Course(Biome::Meadow)
+        Answer::Course(Biome::Meadow.into())
     );
     beside_the_hatch(&mut world);
     fly(&mut world);
@@ -787,7 +791,8 @@ fn button_names_what_is_missing_one_by_one() {
     world.voyage.rocket.as_mut().unwrap().fuel = 0.5;
     assert_eq!(world.launch_hitch(), Some(Hitch::Dry(0, 6)));
     world.voyage.rocket.as_mut().unwrap().hold = None;
-    assert_eq!(world.launch_hitch(), Some(Hitch::Empty(Biome::Snow)));
+    let empty = Hitch::Empty(Biome::Snow.into());
+    assert_eq!(world.launch_hitch(), Some(empty));
     let Cell { x, y } = world.voyage.rocket.as_ref().unwrap().cell;
     world.set_tile(x, y - 9, Tile::STONE.0);
     assert_eq!(world.launch_hitch(), Some(Hitch::Covered));

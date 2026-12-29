@@ -115,6 +115,9 @@ impl Scene {
         if self.board.is_some() {
             return self.steer_board(way);
         }
+        if self.chant.is_some() {
+            return self.steer_chant(way);
+        }
         if self.lookout.is_some() {
             return self.steer_telescope(way);
         }
@@ -187,6 +190,8 @@ impl Scene {
             return self.press_finale_steered();
         } else if self.station.is_some() {
             self.press_station_steered(second, quick);
+        } else if self.chant.is_some() {
+            self.confirm_chant();
         } else if self.lookout.is_some() {
             self.confirm_telescope();
         } else if !self.window.steered {

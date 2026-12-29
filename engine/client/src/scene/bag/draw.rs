@@ -89,6 +89,9 @@ impl Scene {
             self.draw_board(&mut stage, board);
             return;
         }
+        if let Some(chant) = &self.chant {
+            return self.draw_chant(canvas, light, chant);
+        }
         if let Some(lookout) = &self.lookout {
             if self.at_meeting() {
                 self.draw_meeting(canvas, light);
@@ -701,7 +704,7 @@ impl Scene {
                     say(words, GOOD);
                 }
                 let note = stack.item.note();
-                say(note.about, STORY);
+                say(catalog.about(stack.item), STORY);
                 if !note.source.is_empty() {
                     say(&format!("Где взять: {}", note.source), DIM);
                 }
@@ -724,7 +727,7 @@ impl Scene {
                 if self.goals().contains(&item) {
                     say("Это твоя цель сейчас", CHEST);
                 }
-                say(item.note().about, STORY);
+                say(catalog.about(item), STORY);
                 if let Some(hint) = world.unlock_hint(item) {
                     say(&hint, HEAD);
                 }

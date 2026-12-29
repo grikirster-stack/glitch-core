@@ -29,6 +29,7 @@ mod friends;
 mod ghost;
 mod giant;
 mod grove;
+mod guest;
 mod hud;
 mod hurts;
 mod indoors;
@@ -44,6 +45,7 @@ mod name;
 mod ninja;
 mod now;
 mod paint;
+mod pal;
 mod party;
 mod peek;
 mod preview;
@@ -56,6 +58,7 @@ mod rest;
 mod rocket;
 mod seven;
 mod show;
+mod sight;
 mod ski;
 mod story;
 mod street;
@@ -64,6 +67,7 @@ mod tap;
 mod team;
 #[cfg(test)]
 mod tests;
+mod theater;
 mod thread;
 mod touch;
 mod wilds;
@@ -71,6 +75,7 @@ mod wings;
 mod words;
 mod worms;
 mod yard_friend;
+mod zoom;
 pub(crate) use words::color;
 
 use crate::{
@@ -82,8 +87,9 @@ use crate::{
 };
 pub(crate) use bag::Wish;
 use bag::{
-    Advisor, Board, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout, NeuronPanel,
-    Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise, Window,
+    Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
+    NeuronPanel, Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise,
+    Whom, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -92,7 +98,7 @@ use indoors::Indoors;
 use letters::Paper;
 use links::Bonds;
 use mur_glitch_core::{
-    art::{pal, SIZE},
+    art::{pal::BEAM, SIZE},
     body::{center, Space},
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
@@ -188,6 +194,10 @@ pub(crate) struct Scene {
     gait: Gait,
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
+    /// Во сколько раз мир в кадре крупнее обычного.
+    zoom: zoom::Zoom,
+    /// Мир в своих точках: отсюда его растягивают на кадр.
+    lens: RefCell<Vec<u32>>,
     editor: Option<editor::Editor>,
     /// Мазки остаются при прогулке по этой карте до смены края или загрузки.
     walking_history: Option<Box<mur_glitch_core::editor::stroke::History>>,
@@ -235,6 +245,8 @@ pub(crate) struct Scene {
     display_dots: bool,
     board: Option<Board>,
     lookout: Option<Lookout>,
+    /// Круг голосов: имя для звезды или песня для её котёнка.
+    chant: Option<Chant>,
     /// Пульт станции главы и путевой журнал.
     station: Option<Station>,
     logbook: Option<Logbook>,
@@ -436,6 +448,8 @@ impl Scene {
             view,
             gait: Gait::default(),
             camera: (0., 0.),
+            zoom: zoom::Zoom::default(),
+            lens: RefCell::default(),
             editor: None,
             walking_history: None,
             sketches: Default::default(),
@@ -467,6 +481,7 @@ impl Scene {
             display_dots: false,
             board: None,
             lookout: None,
+            chant: None,
             station: None,
             logbook: None,
             story: Story::default(),
@@ -565,9 +580,6 @@ impl Scene {
 
     /// Подогнать мир под кадр и устройство: повернули телефон, растянули окно.
     pub fn fit(&mut self, shape: Frame, device: Device) {
-        if self.shape.size != shape.size {
-            self.sky = Sky::new(self.world.land.biome, shape.size, &self.world.clock);
-        }
         if self.shape != shape && self.display.is_some() {
             // После поворота на месте буквы может оказаться «Стереть всё».
             self.drop_steering();
@@ -577,6 +589,7 @@ impl Scene {
         self.phone = self.by_touch();
         self.pad = pad(shape);
         self.drop_fingers();
+        self.refit();
         if let Some(editor) = &mut self.editor {
             editor.resize(shape);
         }
@@ -609,7 +622,7 @@ impl Scene {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
         let at = self.focus();
-        let ((wide, tall), edge) = (self.shape.size, self.edge());
+        let ((wide, tall), edge) = (self.field(), self.edge());
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
     }
@@ -617,7 +630,7 @@ impl Scene {
     /// Выше этой точки камера не поднимается. Комната бывает и выше края мира.
     fn roof(&self) -> i32 {
         if self.indoors.is_some() {
-            -self.shape.size.1
+            -self.field().1
         } else {
             0
         }
@@ -625,7 +638,7 @@ impl Scene {
 
     /// Дальше этого угла кадр вышел бы за край мира.
     fn edge(&self) -> (i32, i32) {
-        let (wide, tall) = self.shape.size;
+        let (wide, tall) = self.field();
         let side = |cells: usize, frame: i32| cells as i32 * SIZE - frame;
         (side(terrain::WIDTH, wide), side(terrain::HEIGHT, tall))
     }
@@ -635,7 +648,7 @@ impl Scene {
         if let Some(camera) = self.editor_camera() {
             return camera.center();
         }
-        let ((left, top), (wide, tall)) = (self.camera, self.shape.size);
+        let ((left, top), (wide, tall)) = (self.camera, self.field());
         Vec2::new(left + f64::from(wide / 2), top + f64::from(tall / 2))
     }
 
@@ -668,14 +681,8 @@ impl Scene {
             let (origin, size) = camera.view_rect();
             return Rect::new(origin.x, origin.y, size.x, size.y);
         }
-        let ((left, top), (wide, tall)) = (self.corner(), self.shape.size);
+        let ((left, top), (wide, tall)) = (self.corner(), self.field());
         Rect::new(left as f32, top as f32, wide as f32, tall as f32)
-    }
-
-    /// Точка мира под точкой кадра.
-    fn under(&self, (x, y): (i32, i32)) -> Vec2 {
-        let (left, top) = self.corner();
-        Vec2::new((left + x).into(), (top + y).into())
     }
 
     /// Постройка под прицелом, если лапа до неё достаёт. Работник — это его место. Из комнаты до
@@ -727,6 +734,9 @@ impl Scene {
                 self.step_back();
                 self.muted = true;
             }
+            Action::Jump | Action::Enter if self.chant.is_some() && !self.is_paused() => {
+                self.confirm_chant();
+            }
             Action::Place if self.lens_layer() == Some(true) => (),
             Action::Place if self.has_window() => self.throw_from_window(),
             Action::Close if !self.has_window() => self.open_pause(),
@@ -747,12 +757,17 @@ impl Scene {
             Action::Place => self.tool = Tool::Build,
             Action::WorkshopClock if !self.has_window() => self.cycle_clock(),
             Action::Pulse => self.pulse = !self.has_window(),
+            Action::ZoomIn => self.zoom_by(1.),
+            Action::ZoomOut => self.zoom_by(-1.),
             _ => (),
         }
     }
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
+        if self.chant.is_some() {
+            return self.sing_syllable(slot);
+        }
         if self.lookout.is_some() {
             self.pick_voice_in_lens(slot);
             return; // Цифры в линзе не меняют предмет под окном.
@@ -1004,8 +1019,11 @@ impl Scene {
         );
     }
 
-    /// Мир открыли снова: на чём остановились.
+    /// Мир открыли снова: что в нём достроилось, если его записала прежняя версия, и на чём остановились.
     pub fn remind(&mut self) {
+        for news in std::mem::take(&mut self.world.renewals) {
+            self.say(news.words());
+        }
         if self.world.is_workshop() {
             return;
         }
@@ -1112,7 +1130,7 @@ impl Scene {
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {
             self.sparks
-                .ring(self.world.hero.position, pal::BEAM[usize::from(color)]);
+                .ring(self.world.hero.position, BEAM[usize::from(color)]);
             self.cues.push(Cue {
                 sound: Sound::Power,
                 at: None,
@@ -1317,6 +1335,7 @@ impl Scene {
         }
         match self.world.reply {
             Some(Reply::Station(stop)) => self.open_station(stop),
+            Some(Reply::Sings) => self.open_chant(Whom::Pal),
             // Схему соседа подсматривают, а сами его постройки не открываются.
             Some(Reply::Foreign(cell)) if self.world.neighbor_scheme(cell).is_some() => {
                 self.peek_scheme(cell);

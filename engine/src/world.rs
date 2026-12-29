@@ -6,6 +6,7 @@
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
 mod aerial;
+mod afar;
 mod aim;
 mod away;
 mod bag;
@@ -14,7 +15,6 @@ mod birds;
 mod blast;
 mod building;
 pub(crate) mod cable;
-mod canvas;
 mod chronicle;
 mod city_hall;
 mod clock;
@@ -51,6 +51,7 @@ mod kitten;
 mod knock;
 mod lift;
 mod mates;
+mod memo;
 mod mission;
 mod mob;
 mod murosaur;
@@ -60,9 +61,11 @@ mod neuron;
 mod ninja;
 mod now;
 mod owners;
+mod pack;
 mod phantom;
 mod plant;
 mod play_map;
+mod playtest;
 mod plight;
 mod potion;
 mod power;
@@ -88,6 +91,7 @@ mod star;
 mod statue;
 mod talk;
 mod terminal;
+mod theater;
 mod threat;
 mod touch;
 mod turn;
@@ -100,6 +104,7 @@ pub mod work;
 pub mod worm;
 
 pub use aerial::Aerial;
+pub use afar::{Afar, Guest as StarGuest, Horn, Pal, Phase as StarPhase, LOUDEST as PAL_LOUDEST};
 pub use aim::{Aim, Goal, Preview, Shows};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
@@ -146,6 +151,7 @@ pub use kitten::{Kitten, Trouble};
 pub use knock::{Knock, Stage as KnockStage};
 pub use lift::Lift;
 pub use mates::Guest;
+pub use memo::{Cause, Memo, StoryStep};
 pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Task, Warning};
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
@@ -154,6 +160,7 @@ pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
+pub use playtest::{Record, Sight};
 pub use plight::Plight;
 pub use potion::{
     words::{blend_name, cure_name},
@@ -164,6 +171,7 @@ pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS, WELCOMED};
 pub use raid::{ground::Ground as RaidGround, Raid, Stage as RaidStage};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
+pub use refit::Renewal;
 pub use registry::{Denial, Taken};
 pub use rental::{rental_clock, rental_limit_words, Rental};
 pub use request::{RequestBox, RequestOp};
@@ -174,12 +182,14 @@ pub use ski::{Best, Records, Run};
 pub use spell::Spell;
 pub use star::Star;
 pub use statue::{Statue, StatueReply};
+pub use theater::{Playbill, Speaker, Spectator, Theater};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use turn::{Crossing, Foresight, Turn};
 pub use volcano::{Eruption, Rock, VolcanoPhase};
 pub use voyage::{
-    Answer, Guide, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
+    Answer, Guide, Hitch, Line, Port, Rocket, Siege, SightOffer, Sighting, Spot as SightSpot,
+    Voyage, VoyageEvent, Watch, FLIGHT,
 };
 pub use wild::Wild;
 pub use wings::Firework;
@@ -194,9 +204,13 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
+pub use pack::Rules;
+
+use pack::Pack;
 use phantom::Glimpse;
 use plight::Doze;
 use potion::Nose;
+use refit::factory;
 use rental::RentRules;
 use roof::Roof;
 use save::save_stack;
@@ -209,6 +223,7 @@ use wings::Fuse;
 use work::{Crew, Feast, Household};
 
 use crate::{
+    afar::Name,
     beams::{Beams, Doors, WHITE},
     body::{cell_of, overlap},
     campaign::Chapter,
@@ -246,9 +261,8 @@ use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec:
 const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
 /// Кто-то стоит в проёме двери — пробуем закрыть её через столько секунд.
 const DOOR_RETRY: f64 = 0.25;
-
-/// Город котиков из кварталов (`World.CITY_LAYOUT`). Прежний игра перестраивает при загрузке.
-const CITY_LAYOUT: i64 = 3;
+/// С этой версии файла столбец и ряд фона занимают по два байта.
+const WIDE_BACKS: i64 = 3;
 
 /// Игрок, как его знает профиль, а не файл мира.
 #[derive(Clone, Copy, Debug, State)]
@@ -302,9 +316,10 @@ impl Loot {
         drop.keeps = !saved.flag("despawn", true);
         drop.delay = saved.float("pickup_delay", 0.0);
         (drop.thrown, drop.thrower) = (saved.flag("dropped", false), ANYONE);
+        let bag = saved.list("bag").iter().map(self::stack);
         Self {
             drop,
-            bag: saved.list("bag").iter().map(self::stack).collect(),
+            bag: bag.flat_map(factory::recycle).collect(),
             bag_owner: Some(number("bag_owner")).filter(|&owner| owner != 0),
             kept_for: number("kept_for").max(0),
         }
@@ -417,6 +432,9 @@ pub struct GameWorld {
     /// Рыба в озёрах и прудах и живность, которую там видно.
     pub waters: Waters,
     pub critters: Critters,
+    /// Что достроилось в мире прежней версии, когда его открыли. Рассказать об этом — дело того, кто открыл.
+    #[state(skip)]
+    pub renewals: Vec<Renewal>,
     /// Что игра сказала котику на последнем шаге и о чём уже рассказывала.
     pub said: Vec<String>,
     lessons: Lessons,
@@ -445,6 +463,9 @@ pub struct GameWorld {
     /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
     pub cards: Vec<cards::Card>,
     pub schemes: Vec<Scheme>,
+    /// Карты хозяина и правила из файла мира.
+    pub host_cards: Vec<cards::Card>,
+    rules: Rules,
     /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
     pub solved: Solved,
     /// Поручения города.
@@ -471,6 +492,9 @@ pub struct GameWorld {
     recap: recap::Log,
     #[state(skip)]
     pub calls: Calls,
+    /// Что котик сделал с прошлого вопроса ([`GameWorld::take_memos`]). `None` — никто и не спрашивает.
+    #[state(skip)]
+    memos: Option<Vec<Memo>>,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика и его птичий альбом: в каких краях он сварил зелье по секретному
@@ -494,6 +518,10 @@ pub struct GameWorld {
     pub knock: Knock,
     /// Радисты с антенной: они тоже услышали стук.
     pub aerial: Aerial,
+    /// Звёзды, которые стучат: с кем уже подружились и чьё имя придумывают.
+    pub afar: Afar,
+    /// Котёнок, который живёт здесь, если этот мир — звезда.
+    pub pal: Option<Pal>,
     /// Озеро с лапой и имена за ним.
     pub echo: Echo,
     /// У игры никого: клиент давно не видел ни одного нажатия. Стук снизу такого котика подождёт.
@@ -655,17 +683,37 @@ impl GameWorld {
         world
     }
 
-    /// Край, куда ещё не прилетали. Холст и сид дома общие для всех краёв.
+    /// Край, куда ещё не прилетали. Файл мира и сид дома общие для всех краёв.
     /// Лучи сложатся на следующем шаге, как в игре.
     fn discover(&self, biome: Biome, player: Player) -> Self {
         let seed = biome.seed(self.home);
-        let pack = self.rest.text("world_pack", "");
-        if pack.is_empty() {
+        if !self.has_pack() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        let land = World::planned(Plan::Flat, self.home, seed, biome, Place::Surface);
+        // Земля и правила у всех краёв мира те, что назвал его файл.
+        let land = match pack::profile(&self.rest) {
+            Ok(Some(Pack::Town(town))) => World::visit_town(town.shape, seed, biome),
+            _ => {
+                let refuge = Some(Place::Surface);
+                World::planned(Plan::Flat, self.home, seed, biome, refuge)
+            }
+        };
         let mut next = Self::start(land, player);
-        next.rest.set("world_pack", pack);
+        next.rest
+            .set("world_pack", self.rest.text("world_pack", ""));
+        next.set_rules(self.rules);
+        next.host_cards.clone_from(&self.host_cards);
+        next
+    }
+
+    /// Звезда, к которой прилетели в первый раз. Мир у неё по имени, а нрав котёнка — по её номеру в этой игре.
+    fn discover_star(&self, name: Name, player: Player) -> Self {
+        let plan = Plan::Star(name, self.temper_of(name));
+        let refuge = Some(Place::Surface);
+        let land = World::planned(plan, self.home, name.seed(), name.land(), refuge);
+        let den = land.den;
+        let mut next = Self::start(land, player);
+        next.pal = den.map(|den| Pal::new(name, &den));
         next
     }
 
@@ -722,37 +770,56 @@ impl GameWorld {
         let summary = save.summary();
         let mut rest = save.data;
         let story = mission::Log::take(&mut rest);
-        let flat = canvas::profile(&rest)?.is_some();
+        let pack = pack::profile(&rest)?;
         let biome = Biome::ALL.into_iter().find(|b| summary.biome == b.id());
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let plan = match story {
-            Some(_) => Plan::Story,
-            None if flat => Plan::Flat,
-            None => Plan::Full,
+        let pal = Pal::read(rest.get("game"));
+        let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
+        let plan = match (&story, pack, &pal) {
+            (Some(_), ..) => Plan::Story,
+            (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
+            (None, Some(Pack::Town(town)), _) => {
+                (rules, host_cards) = (town.rules, town.cards);
+                Plan::Town(town.shape.into())
+            }
+            (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
+            (None, None, None) => Plan::Full,
         };
-        let refuge = refuge(&file)?;
-        let land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);
-        if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
-            return Err(Error::Old);
-        }
-        let game = rest.take("game");
+        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let refuge = match plan {
+            Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
+            Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
+        };
+        let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
+            World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
+        });
+        let pal = pal.map(|(pal, den)| {
+            // Котёнок живёт там же, где жил, даже если новый генератор выбрал бы другое место.
+            land.den = Some(den);
+            pal
+        });
+        let mut game = rest.take("game");
+        gaps.move_goal(&mut game);
         let clock = Clock {
             time: game.float("time_of_day", 0.0),
             day: summary.day,
             seconds: game.float("game_time", 0.0),
             pace: Pace::from_file(summary.creative, game.int("clock_mode", 0)),
+            held: None,
         };
         let mut records = match rest.take("machines") {
             Variant::Array(records) => records,
             _ => Vec::new(),
         };
-        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let refund = factory::refund(&records);
         records.extend(refit::core_records(&cells));
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
+        world.set_rules(rules);
+        world.host_cards = host_cards;
         world.home = summary.home_seed;
         world.title = summary.title;
         world.ores = ores;
@@ -761,8 +828,8 @@ impl GameWorld {
         let cable = file.get("cable").unwrap_or(&Variant::Nil);
         world.cable = Cableway::read(cable);
         world.records = Records::read(cable, world.clock.seconds);
-        world.refit(&file);
-        world.backs = restore_backs(&file);
+        world.backs = restore_backs(&file, rest.int("version", 0) >= WIDE_BACKS);
+        world.refit(&file, gaps, &refund);
         world.explored = layer(&mut file, "explored");
         world.grates = read_grates(&file);
         world.graves = file.list("graves").iter().filter_map(Grave::read).collect();
@@ -776,6 +843,13 @@ impl GameWorld {
         }
         for saved in rest.list("items") {
             let mut thing = Loot::read(saved);
+            // От снятой вещи осталось несколько разных: лишние ложатся рядом.
+            let mut parts = factory::recycle(thing.drop.stack).into_iter();
+            thing.drop.stack = parts.next().unwrap_or(Stack::EMPTY);
+            for (i, part) in (1..).zip(parts) {
+                let at = thing.drop.position.offset(4.0 * f64::from(i), 0.0);
+                world.drops.spill(part, at, thing.drop.keeps);
+            }
             let number = if thing.bag.is_empty() && thing.kept_for == 0 {
                 world.drops.restore(thing.drop)
             } else {
@@ -804,7 +878,15 @@ impl GameWorld {
         world.city = CityHall::read(&game);
         world.chronicle = Chronicle::read(game.get("chronicle"));
         world.settle_core();
-        world.voyage = Voyage::read(rest.get("voyage"), biome);
+        world.pal = pal;
+        // К звёздам летают из дома, и краем Мурры они не считаются.
+        let here = if world.is_star() {
+            Biome::Meadow
+        } else {
+            biome
+        };
+        world.voyage = Voyage::read(rest.get("voyage"), here);
+        world.owners.read_friends(rest.get("lapse"));
         world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
@@ -812,6 +894,7 @@ impl GameWorld {
         world.cheered = game.int("signal_told", 0).max(0);
         world.knock = Knock::read(&game);
         world.aerial = Aerial::read(&game);
+        world.afar = Afar::read(&game);
         world.echo = Echo::read(&game, world.blooms > 0);
         world.singer.dream = world.echo.song.read_dream(game.get("star_echo"));
         world.kitten_day = kitten::read_day(&game, world.land.seed);
@@ -829,8 +912,12 @@ impl GameWorld {
         world.restore_climbers();
         world.restore_night();
         world.receive_light();
+        world.stash(refund);
         if let Some(story) = story {
             world.resume_chapter(story);
+        }
+        if world.is_star() {
+            world.settle_quirk();
         }
         Ok(world)
     }
@@ -841,12 +928,14 @@ impl GameWorld {
         self.rentals = rental::Rentals::read(saved);
         self.traits = Traits {
             auto_step: player.auto_step,
+            world_fall_damage: self.rules.fall,
             ..Traits::of(player.skills, self.gifts.worn)
         };
         self.hero = read_hero(saved, self.spawn, &self.traits);
         self.doze.life_day = saved.int("life_day", -1);
         self.fountain_days = fountain::Days::read(saved);
         read_bag(saved, &mut self.bag);
+        self.recycle_bag();
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = self.bag.seen.contains(Item::LOG);
         self.chopped = saved.int("chopped", once.into());
@@ -987,6 +1076,7 @@ impl GameWorld {
             focus: Focus::default(),
             recap: recap::Log::default(),
             calls: Calls::default(),
+            memos: None,
             land,
             cells,
             buildings,
@@ -999,6 +1089,7 @@ impl GameWorld {
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
+            renewals: Vec::new(),
             said: Vec::new(),
             lessons: Lessons::default(),
             singer: Singer::default(),
@@ -1018,6 +1109,8 @@ impl GameWorld {
             rainbow: Rainbow::default(),
             cards: Vec::new(),
             schemes: Vec::new(),
+            host_cards: Vec::new(),
+            rules: Rules::default(),
             solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),
@@ -1034,6 +1127,8 @@ impl GameWorld {
             cheered: 0,
             knock: Knock::default(),
             aerial: Aerial::default(),
+            afar: Afar::default(),
+            pal: None,
             echo: Echo::default(),
             is_idle: false,
             bell_only: false,
@@ -1057,16 +1152,6 @@ impl GameWorld {
         if let Some(Variant::PackedInt32Array(rows)) = file.get("surface") {
             for (row, &saved) in land.surface.iter_mut().zip(rows) {
                 *row = saved.clamp(0, HEIGHT as i32 - 1) as u8;
-            }
-        }
-        self.walls = land.surface;
-        if let Some(Variant::PackedInt32Array(cut)) = file.get("sky_cut") {
-            for &[x, y] in cut.as_chunks().0 {
-                let wall = usize::try_from(x).ok();
-                let wall = wall.and_then(|x| self.walls.get_mut(x));
-                if let (Some(wall), 0..180) = (wall, y) {
-                    *wall = y.max((*wall).into()) as u8;
-                }
             }
         }
         self.spawn = point(file, "spawn_point").unwrap_or(self.spawn);
@@ -1095,6 +1180,21 @@ impl GameWorld {
                 .any(|b| b.cell == cell && b.chest.is_some())
         };
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
+        self.cut_walls(file);
+    }
+
+    /// Верх задней стены: рельеф, а где гору срезал взрыв — срез, если он глубже (`World.wall_top`).
+    fn cut_walls(&mut self, file: &Variant) {
+        self.walls = self.land.surface;
+        if let Some(Variant::PackedInt32Array(cut)) = file.get("sky_cut") {
+            for &[x, y] in cut.as_chunks().0 {
+                let wall = usize::try_from(x).ok();
+                let wall = wall.and_then(|x| self.walls.get_mut(x));
+                if let (Some(wall), 0..180) = (wall, y) {
+                    *wall = y.max((*wall).into()) as u8;
+                }
+            }
+        }
     }
 
     /// Шаг игры, когда котик один.
@@ -1121,6 +1221,7 @@ impl GameWorld {
         self.each_cat(|world| {
             world.recap.collect(world.uid, world.purse.earned);
             world.purse.earned = 0;
+            world.jot_cash();
             world.bests.clear();
             world.potions.clear();
             world.solved = Solved::default();
@@ -1456,8 +1557,8 @@ impl GameWorld {
             self.dawn(true);
         }
         self.wake_cat();
-        // В главе кампании никто не приходит сам.
-        if !self.is_story() {
+        // В главе кампании никто не приходит сам, а на звезде живёт один котёнок.
+        if !self.is_story() && !self.is_star() {
             self.call_birds();
             self.call_giant();
             self.tend_wilds();
@@ -1469,6 +1570,8 @@ impl GameWorld {
         self.salute_hall();
         self.tend_knock();
         self.tend_aerial();
+        self.tend_pal();
+        self.tend_guest();
         self.note_guests();
         self.tend_fair();
         self.grow_fish();
@@ -1625,17 +1728,6 @@ fn read_grates(file: &Variant) -> Vec<(Cell, f64)> {
         .collect()
 }
 
-/// Где стоит деревня. Файл, который этого не помнит, записан до первой спрятанной деревни:
-/// игра ищет её по клеткам (`Save._fit_village`).
-fn refuge(file: &Variant) -> Result<Place, Error> {
-    match file.int("village_mode", -1) {
-        0 => Ok(Place::Surface),
-        1 => Ok(Place::Sky),
-        2 => Ok(Place::Deep),
-        _ => Err(Error::Old),
-    }
-}
-
 fn village_mode(place: Place) -> i64 {
     match place {
         Place::Surface => 0,
@@ -1657,14 +1749,29 @@ fn restore_cells(catalog: &Catalog, file: &mut Variant) -> Cells {
     Cells::restore(catalog, layer(file, "tiles"), water, &queue, timer)
 }
 
-/// Фон записан только там, где он есть: x и y по два байта, код и пустой байт.
-fn restore_backs(file: &Variant) -> Box<[u8]> {
+/// Фон записан только там, где он есть: x и y по два байта, код и пустой байт. До третьей версии
+/// файла на x и y было по байту (`World.sheath_load`).
+fn restore_backs(file: &Variant, is_wide: bool) -> Box<[u8]> {
     let mut backs = vec![0; WIDTH * HEIGHT].into_boxed_slice();
     let saved = file.get("sheath").and_then(Variant::as_bytes);
-    for &[x0, x1, y0, y1, code, _] in saved.unwrap_or_default().as_chunks().0 {
-        let [x, y] = [[x0, x1], [y0, y1]].map(|n| usize::from(u16::from_le_bytes(n)));
+    let saved = saved.unwrap_or_default();
+    let mut put = |x: u16, y: u16, code: u8| {
+        let (x, y) = (usize::from(x), usize::from(y));
         if x < WIDTH && y < HEIGHT {
             backs[y * WIDTH + x] = code;
+        }
+    };
+    if is_wide {
+        for &[x0, x1, y0, y1, code, _] in saved.as_chunks().0 {
+            put(
+                u16::from_le_bytes([x0, x1]),
+                u16::from_le_bytes([y0, y1]),
+                code,
+            );
+        }
+    } else {
+        for &[x, y, code, _] in saved.as_chunks().0 {
+            put(x.into(), y.into(), code);
         }
     }
     backs

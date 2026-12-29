@@ -336,14 +336,28 @@ impl GameWorld {
     /// Растения из файла поверх тех, что поставил генератор. `headroom` — по номерам генератора.
     pub(super) fn restore_plants(&mut self, game: &Variant, headroom: &[Option<i32>]) {
         let known = restore(&mut self.plants, game.list("plants"), game.list("flora"));
+        // Файл старше самих растений: место под любым из них могло быть занято. Игра на Godot сажала их и в
+        // породу.
+        let is_bare = game.get("plants").is_none();
         for (i, &height) in headroom.iter().enumerate() {
+            let ground = self.plants[i].ground;
             // Яблоня двора стоит последней и растёт только у Большого дерева.
             let homeless = self.land.has_yard && i + 1 == headroom.len() && !self.yard_stands();
-            let fits = height.is_none_or(|height| self.has_room(self.plants[i].ground, height));
+            let fits = match height {
+                Some(height) => self.has_room(ground, height),
+                None => !is_bare || self.is_rooted(ground),
+            };
             if !known[i] && (homeless || !fits) {
                 self.plants[i].alive = false;
             }
         }
+    }
+
+    /// Растению есть на чём стоять, и его не засыпало. Кочка мха у корней не в счёт: её кладёт и генератор.
+    fn is_rooted(&self, Cell { x, y }: Cell) -> bool {
+        self.cells.solid(self.cells.tile(x, y))
+            && matches!(self.cells.tile(x, y - 1), AIR | MOSS)
+            && self.cells.tile(x, y - 2) == AIR
     }
 
     /// Земля, на которой растут, и над ней столько пустых клеток.

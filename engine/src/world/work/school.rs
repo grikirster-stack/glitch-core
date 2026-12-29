@@ -9,7 +9,7 @@ use crate::{
     sort::sort_custom,
     sound::Sound,
     state::State,
-    world::STEP,
+    world::{Memo, STEP},
 };
 use alloc::{format, string::String, vec::Vec};
 
@@ -174,6 +174,7 @@ impl GameWorld {
         let place = self.place_mut(i);
         (place.worker, place.joy) = (Some(worker), 1.6);
         self.hear_place(i, Sound::Coin, -6., 1.2);
+        self.jot(Memo::Taught(name));
         let (who, faster) = (worker.nick(), lesson_gain(stars));
         Some(Ok(if worker.is_master() {
             format!(
@@ -216,6 +217,7 @@ impl GameWorld {
         if !nick.is_empty() {
             self.tell_friends(&format!("Праздник двора у котика {nick} — смотри, салют!"));
         }
+        self.jot(Memo::Feast);
         Some(Ok(format!(
             "Праздник двора! Над крышами салют, котики поют. Праздников уже: {held}."
         )))

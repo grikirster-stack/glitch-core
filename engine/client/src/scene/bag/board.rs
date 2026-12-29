@@ -7,6 +7,7 @@ use super::{
     Area, Scene,
 };
 use crate::{
+    atlas::ink,
     render::{blend, Canvas},
     screen::{Device, STAGE},
     text::{self, wrap},
@@ -16,8 +17,9 @@ use mur_glitch_core::{
     art::SIZE,
     body::center,
     catalog::Item,
+    echo::tone,
     globe::emblem,
-    world::{Answer, Command, Line, STEP},
+    world::{Answer, Command, Line, Port, STEP},
     worldgen::Cell,
 };
 
@@ -415,8 +417,15 @@ impl Scene {
         };
         let start = left + side + (room - text::width(to, 1) - 14) / 2;
         let first = y + if name.is_some() { 5 } else { tall / 2 - 3 };
-        if let Some(land) = world.destination() {
-            canvas.rect(start, first - 2, 10, 10, emblem(land).0);
+        match world.course() {
+            Some(Port::Land(land)) => canvas.rect(start, first - 2, 10, 10, emblem(land).0),
+            // Звезда — крестик своего цвета.
+            Some(Port::Star(name)) => {
+                let color = ink(tone(name.notes()[0]));
+                canvas.rect(start + 4, first - 2, 3, 11, color);
+                canvas.rect(start, first + 2, 11, 3, color);
+            }
+            None => {}
         }
         canvas.label(start + 14, first, 1, to, TEXT);
         if let Some(name) = name {

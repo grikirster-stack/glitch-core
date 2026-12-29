@@ -1,0 +1,8 @@
+[Unit]
+Description=Миры «Мур-Глитч» на Rust: обновление вместе с игрой
+
+[Service]
+Type=oneshot
+Environment=LANG=C.UTF-8
+ExecStart=/usr/bin/python3 -B -u %h/.local/lib/glitch-core/rust_worlds.py %h/.config/glitch-core/rust-worlds.toml
+TimeoutStartSec=10min

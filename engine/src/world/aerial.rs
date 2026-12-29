@@ -5,9 +5,9 @@
 //! копать и строить на их месте можно, и тогда они переедут рядом. На Godot их нет, поэтому сверки с ней
 //! включают [`GameWorld::bell_only`], и радисты остаются дома.
 
-use super::{knock::Stage, GameWorld, Speech, STEP};
+use super::{knock::Stage, GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
-    aerial::{Line, Site, Voice, SKITS, STAR_NOISE},
+    aerial::{skit, Line, Site, Voice, RIG, SKITS, STAR_NOISE},
     catalog::Tile,
     godot::Variant,
     hero::Hero,
@@ -16,6 +16,7 @@ use crate::{
     sound::Sound,
     state::State,
     terrain::WIDTH,
+    theater::MIDDLE,
     worldgen::Cell,
 };
 use core::mem::replace;
@@ -44,8 +45,9 @@ const TALK: f64 = 46.0;
 const SKIP: f64 = 0.4;
 /// Звёзды слушают не чаще раза в столько дней.
 const STAR_EVERY: i64 = 4;
-/// Лампа над трансивером.
+/// Лампа над трансивером и огни рампы, когда на его месте театр.
 const LAMP: f64 = 0.45;
+const RAMP: f64 = 0.9;
 
 const NEWS: &str =
     "Тим и Кир тоже услышали стук и поставили у Большого дерева антенну. Подойди к ним!";
@@ -60,6 +62,8 @@ pub struct Aerial {
     /// Через сколько секунд снова посмотреть на место.
     wait: f64,
     lamp: Option<LightId>,
+    /// Лампа светит сцене: антенну накрыли балаганчиком ([`super::Theater`]).
+    is_stage: bool,
     /// Об антенне уже сказали.
     is_known: bool,
     /// Сколько сценок сыграно, не считая [`STAR_NOISE`]: по этому счёту идёт следующая.
@@ -67,6 +71,8 @@ pub struct Aerial {
     /// В какой день сценку в последний раз начали сами и в какой — слушали звёзды.
     day: i64,
     star_day: i64,
+    /// Сколько разговоров о звёздах уже позади: [`crate::aerial::STAR_TALKS`].
+    talks: i64,
     play: Option<Play>,
 }
 
@@ -81,7 +87,7 @@ struct Play {
 
 impl Play {
     fn line(&self) -> &'static Line {
-        &SKITS[self.skit][self.line]
+        &skit(self.skit)[self.line]
     }
 }
 
@@ -96,6 +102,7 @@ impl Aerial {
             played: number("played"),
             day: number("day"),
             star_day: number("star_day"),
+            talks: number("talks"),
             ..Self::default()
         }
     }
@@ -108,7 +115,13 @@ impl Aerial {
         file.set("played", self.played);
         file.set("day", self.day);
         file.set("star_day", self.star_day);
+        file.set("talks", self.talks);
         game.set("aerial", file);
+    }
+
+    /// Играют ли сейчас сценку.
+    pub(super) fn talks(&self) -> bool {
+        self.play.is_some()
     }
 
     /// Реплика, которая сейчас звучит, и её облачко.
@@ -123,8 +136,14 @@ impl Aerial {
         Some((line, speech))
     }
 
-    /// Какая сценка следующая. Первая — знакомство, а иногда вечером слушают звёзды.
-    fn next_skit(&mut self, day: i64, is_dark: bool) -> usize {
+    /// Какая сценка следующая. Первая — знакомство, потом — свежая новость о звезде (`talk`), а пока звёзды молчат,
+    /// иногда вечером слушают их.
+    fn next_skit(&mut self, day: i64, is_dark: bool, talk: Option<usize>) -> usize {
+        let news = talk.filter(|&talk| self.played > 0 && talk as i64 >= self.talks);
+        if let Some(talk) = news {
+            self.talks = talk as i64 + 1;
+            return SKITS.len() + talk;
+        }
         let is_time = self.star_day == 0 || day >= self.star_day + STAR_EVERY;
         if self.played > 0 && is_dark && is_time {
             self.star_day = day;
@@ -161,8 +180,28 @@ impl GameWorld {
         }
         if let Some(site) = self.aerial.site {
             self.aerial.time += STEP;
-            self.play_skit(site);
+            let gap = self.aerial_gap(site);
+            if let Some(round) = self.theater_round() {
+                self.aerial.play = None;
+                self.afar.horn.hush();
+                return self.tend_theater(site, round, gap);
+            }
+            if gap < SEEN && !replace(&mut self.aerial.is_known, true) {
+                self.tell_all(NEWS);
+            }
+            if !self.tend_horn(site) {
+                self.play_skit(site, gap);
+            }
         }
+    }
+
+    /// Далеко ли от мачты ближайший котик.
+    fn aerial_gap(&self, site: Site) -> f64 {
+        let at = site.root();
+        let sees = |hero: &Hero| !hero.is_dead() && !hero.indoors;
+        let gaps = self.cats().filter(|hero| sees(hero));
+        let gaps = gaps.map(|hero| hero.position.distance_to(at));
+        gaps.fold(f64::INFINITY, f64::min)
     }
 
     /// Место застроили, раскопали или на нём сел котолёт — радисты переезжают на ближайшее свободное.
@@ -171,27 +210,43 @@ impl GameWorld {
         let site = if !self.has_aerial() {
             None
         } else if old.is_some_and(|site| self.is_site_free(site)) {
-            return;
+            old
         } else {
             self.find_site()
         };
         if site.is_none() {
             self.aerial.wait = SEARCH;
         }
-        if site == old {
+        if site != old {
+            (self.aerial.site, self.aerial.play) = (site, None);
+            self.afar.theater.leave();
+            self.afar.horn.hang_up();
+        }
+        let is_stage = self.theater_round().is_some();
+        if !is_stage {
+            // Утро: гости разлетелись по своим звёздам.
+            self.afar.theater.leave();
+        }
+        if site == old && is_stage == self.aerial.is_stage {
             return;
         }
-        (self.aerial.site, self.aerial.play) = (site, None);
+        self.aerial.is_stage = is_stage;
         if let Some(lamp) = self.aerial.lamp.take() {
             self.lights.remove(lamp);
         }
+        let (right, power) = if is_stage {
+            (MIDDLE, RAMP)
+        } else {
+            (RIG, LAMP)
+        };
         self.aerial.lamp = site.map(|site| {
-            let Vec2 { x, y } = site.seat(Voice::Air).offset(0.0, -14.0);
+            let air = site.seat(Voice::Air);
+            let Vec2 { x, y } = air.offset(right - RIG, -14.0);
             self.lights.add(Light {
                 x,
                 y,
-                radius: RADIUS + RADIUS_PER_POWER * LAMP,
-                power: LAMP,
+                radius: RADIUS + RADIUS_PER_POWER * power,
+                power,
             })
         });
     }
@@ -256,18 +311,12 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ СЦЕНКИ
 
-    fn play_skit(&mut self, site: Site) {
-        let at = site.root();
-        let sees = |hero: &Hero| !hero.is_dead() && !hero.indoors;
-        let gaps = self.cats().filter(|hero| sees(hero));
-        let gap = gaps.map(|hero| hero.position.distance_to(at));
-        let gap = gap.fold(f64::INFINITY, f64::min);
-        if gap < SEEN && !replace(&mut self.aerial.is_known, true) {
-            self.tell_all(NEWS);
-        }
+    fn play_skit(&mut self, site: Site, gap: f64) {
         let Some(play) = &mut self.aerial.play else {
-            // Пока звонит колокольчик или поёт семёрка, слушают и они.
-            let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
+            // Пока звонит колокольчик, поёт семёрка или говорит гость, слушают и они.
+            let is_quiet = !self.knock.is_ringing()
+                && self.rainbow.concert.is_none()
+                && self.is_guest_silent();
             if gap < MEETS && is_quiet && self.aerial.day != self.clock.day {
                 self.start_skit(site);
             }
@@ -283,9 +332,16 @@ impl GameWorld {
 
     fn start_skit(&mut self, site: Site) {
         let day = self.clock.day;
-        let is_dark = self.is_awake_below();
+        // Звезда уже стучит — гадать, кто это в эфире, поздно.
+        let is_dark = self.is_awake_below() && !self.afar.is_met();
+        let talk = self.afar.talk();
         self.aerial.day = day;
-        let skit = self.aerial.next_skit(day, is_dark);
+        let skit = self.aerial.next_skit(day, is_dark, talk);
+        self.each_cat(|world| {
+            if world.hero.position.distance_to(site.root()) < SEEN {
+                world.jot(Memo::Story(StoryStep::Aerial));
+            }
+        });
         self.say_line(
             site,
             Play {
@@ -301,7 +357,7 @@ impl GameWorld {
             return;
         };
         let line = play.line + 1;
-        if line < SKITS[play.skit].len() {
+        if line < skit(play.skit).len() {
             self.say_line(
                 site,
                 Play {
@@ -313,24 +369,36 @@ impl GameWorld {
         }
     }
 
-    /// Тим мяукает пониже, Кир повыше, а эфир шипит.
     fn say_line(&mut self, site: Site, play: Play) {
-        let who = play.line().who;
         self.aerial.play = Some(play);
+        self.voice_from(site, play.line().who);
+    }
+
+    /// Тим мяукает пониже, Кир повыше, эфир шипит, а друг со звезды мяукает сквозь шипение.
+    pub(super) fn voice_from(&mut self, site: Site, who: Voice) {
         let at = site.seat(who);
         match who {
             Voice::Tim => self.hear_from(at, Sound::CatMeow, -13.0, 0.82..=0.94),
             Voice::Kir => self.hear_from(at, Sound::CatMeow, -12.0, 1.22..=1.42),
             Voice::Air => self.hear_from(at, Sound::LavaHiss, -20.0, 1.5..=1.7),
+            Voice::Horn => {
+                self.hear_from(at, Sound::LavaHiss, -22.0, 1.5..=1.7);
+                self.hear_from(at, Sound::CatMeow, -11.0, 1.5..=1.7);
+            }
         }
     }
 
-    /// Тот из двоих, до кого ближе, и далеко ли он от котика, чей ход.
+    /// Тот из двоих, до кого ближе, и далеко ли он от котика, чей ход. У театра хватит подойти и к сцене.
     pub(super) fn aerial_near(&self) -> Option<(f64, Vec2)> {
         let site = self.aerial.site.filter(|_| !self.hero.indoors)?;
         let seats = [Voice::Tim, Voice::Kir].map(|who| site.seat(who));
-        let gaps = seats.map(|at| (self.hero.position.distance_to(at), at));
-        gaps.into_iter().min_by(|(a, _), (b, _)| a.total_cmp(b))
+        let stage = self.aerial.is_stage.then(|| {
+            let kir = site.seat(Voice::Kir);
+            site.root().offset(MIDDLE, kir.y() - site.root().y())
+        });
+        let gaps = seats.into_iter().chain(stage);
+        let gaps = gaps.map(|at| (self.hero.position.distance_to(at), at));
+        gaps.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
     /// С кем из радистов заговорит клавиша E: середина его тела.
@@ -339,11 +407,16 @@ impl GameWorld {
         (gap < TALK).then_some(at)
     }
 
-    /// E у радистов: дальше по сценке, а если молчат — следующая.
+    /// E у радистов: ответить в рупор, дальше по сценке, а если молчат — следующая.
     pub(super) fn ask_aerial(&mut self) {
         let Some(site) = self.aerial.site else {
             return;
         };
+        if let Some(round) = self.theater_round() {
+            return self.ask_theater(site, round);
+        } else if self.afar.horn.is_on() {
+            return self.ask_horn(site);
+        }
         match &self.aerial.play {
             Some(play) if play.age < SKIP => {}
             Some(_) => self.next_line(site),

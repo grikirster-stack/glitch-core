@@ -4,7 +4,7 @@
 use super::{
     plant::{self, Plant, Stage},
     touch::BOX,
-    Denial, GameWorld, STEP,
+    Denial, GameWorld, Memo, STEP,
 };
 use crate::{
     body::center,
@@ -194,6 +194,7 @@ impl GameWorld {
         self.chopped += 1;
         match self.fell(number) {
             Ok(seeds) => {
+                self.jot(Memo::Felled(self.plants[number].kind));
                 self.tended = Some(Tended::Felled {
                     plant: number,
                     seeds,
@@ -338,6 +339,7 @@ impl GameWorld {
         self.sprout(kind, cell, mix, &by);
         self.note_task(Goal::Seeds);
         self.spend_placed();
+        self.jot(Memo::Sown(item));
         let plant = self.plants.len() - 1;
         self.tended = Some(Tended::Sown { plant, seed: kind });
         self.hear(Sound::Place, -10.0, 1.4);
@@ -346,7 +348,7 @@ impl GameWorld {
 
     /// Новый росток в клетке над землёй, без плодов (`World.add_planted`).
     pub(super) fn sprout(&mut self, kind: PlantKind, cell: Cell, dna: i64, by: &str) {
-        let kind = kind.native(self.land.biome);
+        let kind = self.land.native(kind);
         let ground = Cell {
             y: cell.y + 1,
             ..cell

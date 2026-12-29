@@ -1,5 +1,5 @@
 //! Памятник самому себе (`CatStatue`). Рыбки заперты на постаменте до переплавки.
-use super::{index, work::words::fishes, GameWorld, Work};
+use super::{index, work::words::fishes, Cause, GameWorld, Work};
 use crate::state::State;
 use crate::{catalog::balance::STATUE_COST, godot::Variant, sound::Sound, worldgen::Cell};
 use alloc::{format, string::String};
@@ -226,7 +226,7 @@ impl GameWorld {
             return StatueReply::Cooling;
         }
         if self.purse.fish.is_some() {
-            self.purse.spend(need);
+            self.purse.spend(need, Cause::Statue);
             s.paid += need;
         }
         s.level += 1;

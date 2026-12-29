@@ -4,7 +4,7 @@
 
 pub mod words;
 
-use super::{Building, Chest, GameWorld, LockNews};
+use super::{Building, Chest, GameWorld, LockNews, Memo};
 use crate::{
     body::center,
     catalog::{
@@ -242,7 +242,8 @@ impl GameWorld {
         if self.is_story() {
             return self.give_chapter_kit();
         }
-        for (item, count) in KIT {
+        // Добавка этого мира ложится первой.
+        for (item, count) in self.extra_kit().into_iter().chain(KIT) {
             self.bag.add(&self.catalog, Stack::new(item, count as u32));
         }
         for (item, count) in PACKED {
@@ -252,11 +253,21 @@ impl GameWorld {
 
     /// В рюкзаке ровно стартовый набор.
     pub(super) fn has_only_kit(&self) -> bool {
-        let kit = KIT.iter().chain(&PACKED);
-        let whole: u32 = kit.clone().map(|&(_, count)| count as u32).sum();
+        let kit: Vec<(Item, i32)> = self
+            .extra_kit()
+            .into_iter()
+            .chain(KIT)
+            .chain(PACKED)
+            .collect();
+        let whole: i32 = kit.iter().map(|(_, count)| count).sum();
         let held: u32 = self.bag.slots.iter().map(|slot| slot.count).sum();
-        let is_whole = |&(item, count): &(Item, i32)| self.bag.count_of(item) == count as u32;
-        held == whole && kit.clone().all(is_whole)
+        // Одна и та же вещь бывает и в обычном наборе, и в добавке.
+        let given = |item: Item| {
+            let same = kit.iter().filter(|(other, _)| *other == item);
+            same.map(|(_, count)| *count as u32).sum::<u32>()
+        };
+        let is_whole = |&(item, _): &(Item, i32)| self.bag.count_of(item) == given(item);
+        held == whole as u32 && kit.iter().all(is_whole)
     }
 
     /// В новом мире вместе с набором выдаются первые чертежи.
@@ -586,6 +597,7 @@ impl GameWorld {
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let made = game.int("stats_crafted", 0) + 1;
         self.set_game("stats_crafted", Variant::Int(made));
+        self.jot(Memo::Made(item, count));
         self.note_effort();
         let at = if !left.is_empty() {
             Side::Ground

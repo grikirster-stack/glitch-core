@@ -111,12 +111,22 @@ fn one_wallet_after_a_purchase_and_two_restarts() {
         assert_eq!(worlds::purse(&again.worlds, &again.profile), purse);
     }
     assert_eq!(fs::read_to_string(dir.join("profile.cfg")).unwrap(), CAT);
-    fs::write(base(&app.worlds).join("profile.cfg"), b"").unwrap();
-    assert!(prepare(&dir).is_err());
-    fs::write(base(&app.worlds).join("profile.cfg"), b"[wallet]\nfish=1").unwrap();
-    assert!(prepare(&dir).is_err());
-    fs::remove_file(base(&app.worlds).join("profile.cfg")).unwrap();
-    assert!(prepare(&dir).is_err());
+    // Основа кошелька испортилась или пропала — берём её заново, и рыбки сходятся.
+    let copy = base(&app.worlds).join("profile.cfg");
+    for damage in [Some(&b""[..]), Some(b"[wallet]\nfish=1"), None] {
+        fs::remove_file(&copy).unwrap();
+        if let Some(bytes) = damage {
+            fs::write(&copy, bytes).unwrap();
+        }
+        prepare(&dir).unwrap();
+        assert_eq!(fs::read_to_string(&copy).unwrap(), CAT);
+        let again = start(&dir).unwrap();
+        assert_eq!(worlds::purse(&again.worlds, &again.profile), purse);
+    }
+    // Нет уже и профиля старой игры — играем с тем, что есть.
+    fs::remove_file(dir.join("profile.cfg")).unwrap();
+    prepare(&dir).unwrap();
+    assert_eq!(fs::read_to_string(&copy).unwrap(), CAT);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -124,10 +134,13 @@ fn one_wallet_after_a_purchase_and_two_restarts() {
 fn retry_does_not_publish_a_half_import_or_overwrite_an_existing_folder() {
     let dir = files();
     let own = dir.join("worlds");
-    fs::write(dir.join("profile.cfg"), "[profile]\nlook=\"").unwrap();
     fs::write(dir.join("save_1.sav"), WORLD).unwrap();
+    // Копию положить некуда: на этом месте чужой файл.
+    fs::write(dir.join(STAGE), b"").unwrap();
     assert!(prepare(&dir).is_err());
     assert!(!own.exists());
+    fs::remove_file(dir.join(STAGE)).unwrap();
+    fs::write(dir.join("profile.cfg"), "[profile]\nlook=\"").unwrap();
     fs::write(dir.join("profile.cfg.tmp"), CAT).unwrap();
     fs::create_dir(dir.join(STAGE)).unwrap();
     fs::write(dir.join(STAGE).join("partial"), b"broken").unwrap();
@@ -143,28 +156,90 @@ fn retry_does_not_publish_a_half_import_or_overwrite_an_existing_folder() {
 }
 
 #[test]
-fn failed_read_never_drops_a_park_or_the_primary_slot() {
+fn a_damaged_file_does_not_lock_the_player_out() {
+    let dir = files();
+    let own = dir.join("worlds");
+    // Целый мир, мир с битым краем, битый мир с целым черновиком и мир, от которого ничего не осталось.
+    fs::write(dir.join("save_1.sav"), WORLD).unwrap();
+    fs::write(dir.join("save_2.sav"), WORLD).unwrap();
+    fs::write(dir.join("save_2@snow.sav"), b"GCSV").unwrap();
+    fs::write(dir.join("save_2@city.sav"), OLD).unwrap();
+    fs::write(dir.join("save_3.sav"), b"GCSV").unwrap();
+    fs::write(dir.join("save_3.sav.tmp"), WORLD).unwrap();
+    fs::write(dir.join("save_s_Сад.sav"), &WORLD[..WORLD.len() / 2]).unwrap();
+    fs::write(dir.join("auto_s_Сад.d1.gcpk"), b"GCPK").unwrap();
+    fs::write(dir.join("sketches.cfg"), b"[").unwrap();
+    // Профиль оборвался посреди строки: имя уцелело, рыбки — нет.
+    let torn = CAT.split("fish=").next().unwrap().to_owned() + "fi";
+    fs::write(dir.join("profile.cfg"), &torn).unwrap();
+
+    for _ in 0..2 {
+        prepare(&dir).unwrap();
+        let mut app = start(&dir).unwrap();
+        assert_eq!(app.profile.nick.as_deref(), Some("Василиса"));
+        assert_eq!(app.profile.fish, 0);
+        assert_eq!(app.own.len(), 4);
+        let player = worlds::player(&app.profile, Device::Touch);
+        for slot in ["1", "2", "3"] {
+            worlds::open(&own.join(slot).with_extension("mgw"), player).unwrap();
+        }
+        // Битый мир стоит в атласе и говорит, что с ним. Играть он не мешает.
+        let lost = base(&own).join("save_s_Сад.sav");
+        assert!(app.own.contains(&lost));
+        assert_eq!(worlds::open(&lost, player).err(), Some("Файл повреждён"));
+        app.key(crate::Action::Enter, true);
+        assert!(app.summary().contains("world="), "{}", app.summary());
+    }
+    let second = save::decode(&fs::read(own.join("2.mgw")).unwrap()).unwrap();
+    let parks = second.data.get("parks").unwrap();
+    assert!(parks.get("snow").is_none());
+    assert_eq!(parks.get("city").and_then(Variant::as_bytes), Some(OLD));
+    // Исходники целы: чего не прочли сегодня, прочтёт следующая версия.
+    assert_eq!(fs::read_to_string(dir.join("profile.cfg")).unwrap(), torn);
+    assert_eq!(fs::read(dir.join("save_2@snow.sav")).unwrap(), b"GCSV");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Экран видят один раз, на языке старой игры, и слова в нём помещаются.
+#[test]
+fn the_player_reads_about_the_move_once_and_in_his_language() {
+    let dir = files();
+    assert!(!is_ahead(&dir), "новому игроку переезжать неоткуда");
+    fs::write(dir.join("profile.cfg"), CAT).unwrap();
+    assert!(is_ahead(&dir));
+    assert_eq!(language(&dir), Lang::from_code("en"));
+    prepare(&dir).unwrap();
+    assert!(!is_ahead(&dir), "переехали");
+    assert_eq!(start(&dir).unwrap().profile.language, "en");
+    fs::remove_dir_all(dir).unwrap();
+
     let dir = files();
     fs::write(dir.join("save_1.sav"), WORLD).unwrap();
-    fs::write(dir.join("save_1@snow.sav"), b"GCSV").unwrap();
-    assert!(prepare(&dir).is_err());
-    assert!(!dir.join("worlds").exists());
-    assert_eq!(fs::read(dir.join("save_1.sav")).unwrap(), WORLD);
-    fs::remove_file(dir.join("save_1@snow.sav")).unwrap();
-    fs::write(dir.join("save_2.sav"), b"GCSV").unwrap();
-    assert!(prepare(&dir).is_err());
-    assert!(!dir.join("worlds").exists());
-    fs::write(dir.join("save_2.sav.tmp"), WORLD).unwrap();
-    prepare(&dir).unwrap();
-    assert_eq!(start(&dir).unwrap().own.len(), 2);
+    assert!(is_ahead(&dir), "миры без профиля");
+    assert_eq!(language(&dir), Lang::default());
     fs::remove_dir_all(dir).unwrap();
+
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        let lang = Lang::from_code(code);
+        for failed in [false, true] {
+            for ((key, size), most) in words(failed)
+                .into_iter()
+                .zip([3, 2, 2, 2])
+                .zip([620, 500, 500, 620])
+            {
+                let words = lang.text(key);
+                assert!(code == "ru" || words != key, "{code}: {key}");
+                assert!(crate::text::width(words, size) <= most, "{code}: {words}");
+            }
+        }
+    }
 }
 
 #[test]
 fn the_upgrade_screen_uses_the_menu_palette() {
     let mut image = vec![0; 640 * 360];
     for failed in [false, true] {
-        notice(&mut image, failed);
+        notice(&mut image, Lang::default(), failed);
         for color in [
             crate::title::BACKGROUND,
             crate::title::BORDER,

@@ -66,16 +66,28 @@ impl GameWorld {
         self.linked(i, Kind::WormFeeder)
     }
 
-    /// Ближайшая такая постройка в квадрате вокруг норы. Из равных — верхняя, потом левая.
+    /// Ближайшая такая постройка у норы. Из равных — верхняя, потом левая. Без хозяина червь обходит чужие.
     fn linked(&self, i: usize, kind: Kind) -> Option<usize> {
+        let near = self.around_burrow(i, kind);
+        let near = near.filter(|&(.., n)| !self.is_stranger(i, n));
+        near.min().map(|(.., n)| n)
+    }
+
+    /// Такие постройки в квадрате вокруг норы: как далеко, где и под каким номером.
+    fn around_burrow(
+        &self,
+        i: usize,
+        kind: Kind,
+    ) -> impl Iterator<Item = (i32, i32, i32, usize)> + '_ {
         let home = self.buildings[i].cell;
         let built = self.buildings.iter().enumerate();
-        let near = built.filter(|(_, b)| b.kind == kind).filter_map(|(n, b)| {
-            let (dx, dy) = (b.cell.x - home.x, b.cell.y - home.y);
-            let is_near = dx.abs().max(dy.abs()) <= PET_LINK_CELLS;
-            is_near.then_some((dx * dx + dy * dy, b.cell.y, b.cell.x, n))
-        });
-        near.min().map(|(.., n)| n)
+        built
+            .filter(move |(_, b)| b.kind == kind)
+            .filter_map(move |(n, b)| {
+                let (dx, dy) = (b.cell.x - home.x, b.cell.y - home.y);
+                let is_near = dx.abs().max(dy.abs()) <= PET_LINK_CELLS;
+                is_near.then_some((dx * dx + dy * dy, b.cell.y, b.cell.x, n))
+            })
     }
 
     /// Шаг норы (`WormBurrow._process`).
@@ -219,6 +231,11 @@ impl GameWorld {
             return;
         };
         let nick = worm.nick();
+        self.tell_skipped(i, |world| {
+            let kinds = [Kind::RequestBox, Kind::WormFeeder].into_iter();
+            let near = kinds.flat_map(|kind| world.around_burrow(i, kind));
+            near.map(|(.., n)| n).collect()
+        });
         let Some(target) = self.worm_box(i) else {
             return self.keep_worm(i, Mood::Waits, Lack::Box);
         };

@@ -8,6 +8,7 @@ use crate::{
     art::pal,
     catalog::Rgba,
     math::{floor, pow, sin, smooth},
+    pixels::Image,
 };
 use alloc::vec::Vec;
 use core::array::from_fn;
@@ -67,6 +68,7 @@ impl Sky {
         let drift = |share: f32| floor((left * share).into());
         let rows = rows.clamp(0, height);
         let mut stars = self.stars.iter().peekable();
+        let mut round = self.round.iter().peekable();
         for y in 0..rows {
             let line = &mut pixels[(y * width) as usize..][..width as usize];
             let above = horizon - y;
@@ -85,7 +87,13 @@ impl Sky {
                     }
                 }
                 self.sun_row(line, y);
-                self.moon_row(line, y);
+                match &self.murra {
+                    Some(murra) => self.murra_row(line, y, murra),
+                    None => self.moon_row(line, y),
+                }
+                while let Some(&(x, _, color, share)) = round.next_if(|dot| dot.1 <= y) {
+                    over(&mut line[x as usize], color, share);
+                }
             }
             // Дали стоят на горизонте, деревья чуть ниже него.
             self.far.row(line, above, drift(FAR), &far);
@@ -174,6 +182,25 @@ impl Sky {
     fn moon_row(&self, line: &mut [u32], y: i32) {
         let (first, dots) = &self.moon.0[y as usize / 2];
         line[*first..][..dots.len()].copy_from_slice(dots);
+    }
+
+    /// Мурра на небе звезды. Днём она бледная, как луна, а ночью видно и ушки.
+    fn murra_row(&self, line: &mut [u32], y: i32, murra: &Image) {
+        let (width, height) = (f64::from(self.size.0), f64::from(self.size.1));
+        let left = floor(width * 0.76) - murra.width / 2;
+        let row = y - (floor(height * 0.2) - murra.height / 2);
+        if !(0..murra.height).contains(&row) {
+            return;
+        }
+        let [day, dusk, _] = self.hour.phase;
+        let share = 1. - 0.35 * day - 0.15 * dusk;
+        for x in 0..murra.width {
+            let color = murra.get(x, row);
+            let place = usize::try_from(left + x).ok();
+            if let Some(dot) = place.and_then(|x| line.get_mut(x)).filter(|_| color.a > 0.) {
+                over(dot, color, share);
+            }
+        }
     }
 
     /// Цвет далей по тону маски. Окна города загораются в сумерках.

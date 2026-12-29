@@ -273,21 +273,12 @@ impl GameWorld {
         (0..self.buildings.len()).any(|i| {
             let cell = self.buildings[i].cell;
             let near = (cell.x - x).abs() <= CAMP_REACH && (cell.y - y).abs() <= CAMP_REACH;
-            near && self.builder_of(i) == uid
+            near && self.builder_of(i) == Some(uid)
         })
     }
 
-    /// Кто поставил постройку (`NetLapse.builder_of`): хозяин, а у проката — тот, кто его ставил. Ноль — ничья.
-    fn builder_of(&self, i: usize) -> i64 {
-        let building = &self.buildings[i];
-        match self.owner(i) {
-            Some(owner) if building.kind != Kind::SkiRental => owner.max(0),
-            _ => building.builder.max(0),
-        }
-    }
-
-    /// Датчик «ЧУЖОЙ» (`stranger_near`): рядом живой котик, который не хозяин датчика. Кого он видел и когда, мир
-    /// запоминает: по этому ловушка знает, кто её вызвал, даже если он успел отбежать.
+    /// Датчик «ЧУЖОЙ» (`stranger_near`): рядом живой котик, который не хозяин датчика и не друг его хозяйства. Кого он
+    /// видел и когда, мир запоминает: по этому ловушка знает, кто её вызвал, даже если он успел отбежать.
     pub(in crate::world) fn sees_stranger(&mut self, i: usize) -> bool {
         if !self.is_open_to_friends() {
             return false;
@@ -300,8 +291,9 @@ impl GameWorld {
             !hero.is_dead() && hero.position.distance_to(middle) <= reach
         };
         let strangers: Vec<i64> = (0..self.players())
-            .filter(|&who| self.uid_of(who) != owner && near(who))
+            .filter(|&who| near(who))
             .map(|who| self.uid_of(who))
+            .filter(|&uid| uid != owner && !self.is_farm_friend(owner, uid))
             .collect();
         let now = self.clock.seconds;
         for &uid in &strangers {

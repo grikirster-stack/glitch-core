@@ -4,6 +4,7 @@
 
 use super::{voyage::words::land, work::Tone, GameWorld, STEP};
 use crate::{
+    afar::{tales::tale, Name},
     echo::song::grove_title,
     godot::{Dictionary, Variant},
     lore::{letter_title, LETTER_COUNT},
@@ -124,6 +125,16 @@ impl Event {
             }
             "grove" => format!("За озером выросла роща «{}»", grove(*count)?),
             "seed" => by("В новом мире посажено семечко"),
+            "star" => by(&format!("Звезда получила имя «{}»", star(what)?)),
+            "bell" => by(&format!(
+                "Колокольчик звезды «{}» висит на Большом дереве",
+                star(what)?
+            )),
+            "guest" => format!("В гости прилетал друг со звезды «{}»", star(what)?),
+            "tale" => format!(
+                "Тим и Кир сыграли сказку «{}»",
+                tale(what.parse().ok()?).title
+            ),
             _ => return None,
         })
     }
@@ -135,6 +146,11 @@ fn grove(song: i64) -> Option<String> {
     let beats = u8::try_from(song % 10).ok()?;
     let is_song = (1..=7).contains(&color) && (2..=3).contains(&beats);
     is_song.then(|| grove_title(color, beats))
+}
+
+/// Имя звезды по его номеру.
+fn star(number: &str) -> Option<String> {
+    Name::numbered(number.parse().ok()?).map(Name::title)
 }
 
 impl Span {
@@ -359,7 +375,7 @@ impl GameWorld {
     pub(super) fn is_drawn(&self) -> bool {
         let game = self.rest.get("game");
         let is_handmade = game.is_some_and(|game| game.flag("handmade", false));
-        is_handmade || self.is_flat() || self.is_workshop()
+        is_handmade || self.has_pack() || self.is_workshop()
     }
 
     /// Карточка мира: как он зовётся, какой идёт день, его номер, задание дня и что сегодня просит город.
