@@ -67,9 +67,12 @@ pub struct Visit {
     host: SocketAddr,
     key: u32,
     me: Guest,
-    /// Тайна профиля: по ней сервер узнаёт, что котик с этим номером — наш. Её не видит никто, кроме хозяина мира.
+    /// Тайна профиля. Самой её не видит никто: каждый мир узнаёт только [свою](own_secret).
     secret: u64,
     session: u32,
+    /// Пропуск на крыльце хозяина и какой это мир. Ноль — их ещё не дали.
+    pass: u64,
+    realm: u64,
     stage: Stage,
     /// Шагов без ответа.
     silence: u32,
@@ -87,6 +90,17 @@ pub struct Visit {
     eaten: Option<Vec<u64>>,
 }
 
+/// Тайна профиля для мира `realm`. По ней не узнать ни саму тайну, ни ту, что для другого мира.
+fn own_secret(secret: u64, realm: u64) -> u64 {
+    /// Ключ открыт: прячет не он, а сама тайна.
+    const REALM: u64 = 0x6d75_722d_7265_616c;
+    match secret {
+        // У профиля тайны ещё нет.
+        0 => 0,
+        _ => crate::sip([secret, REALM], &realm.to_le_bytes()).max(1),
+    }
+}
+
 impl Visit {
     /// Постучаться в мир по этому адресу.
     pub fn new(wire: Box<dyn Wire>, host: SocketAddr, me: Guest) -> Self {
@@ -97,6 +111,8 @@ impl Visit {
             me,
             secret: 0,
             session: lot(),
+            pass: 0,
+            realm: 0,
             stage: Stage::Knocking,
             silence: 0,
             pipe: Pipe::default(),
@@ -124,6 +140,7 @@ impl Visit {
     /// Постучаться снова, когда связь прервалась. Котик ждёт там, где стоял.
     pub fn again(&mut self, me: Guest) {
         (self.me, self.session, self.stage) = (me, lot(), Stage::Knocking);
+        self.pass = 0;
         (self.silence, self.due, self.turn) = (0, 0, 0);
         (self.pipe, self.past, self.last) = Default::default();
         (self.ahead, self.line) = Default::default();
@@ -142,12 +159,7 @@ impl Visit {
             Stage::Over(_) => return,
             Stage::Knocking => {
                 if self.silence.is_multiple_of(KNOCK) {
-                    let knock = Packet::Knock {
-                        session: self.session,
-                        build: BUILD,
-                        key: self.key,
-                    };
-                    self.post.send(self.host, &knock);
+                    self.knock();
                 }
             }
             Stage::Loading => {}
@@ -177,6 +189,16 @@ impl Visit {
         }
     }
 
+    fn knock(&mut self) {
+        let knock = Packet::Knock {
+            session: self.session,
+            build: BUILD,
+            key: self.key,
+            pass: self.pass,
+        };
+        self.post.send(self.host, &knock);
+    }
+
     fn listen(&mut self) {
         /// Пакетов за шаг.
         const POST: usize = 256;
@@ -198,10 +220,22 @@ impl Visit {
                     self.silence = 0;
                     if self.stage == Stage::Knocking {
                         self.stage = Stage::Loading;
-                        let hello = (self.me.clone(), self.secret);
+                        let hello = (self.me.clone(), own_secret(self.secret, self.realm));
                         self.pipe.tell(kind::HELLO, &write(&hello));
                     }
                     self.pipe.accept(ack, from, bytes);
+                }
+                // Тот же пропуск ещё раз — это ответ на прежний стук, второй раз из-за него не стучимся.
+                Some(Packet::Pass {
+                    session,
+                    pass,
+                    realm,
+                }) if session == self.session
+                    && self.stage == Stage::Knocking
+                    && self.pass != pass =>
+                {
+                    (self.pass, self.realm) = (pass, realm);
+                    self.knock();
                 }
                 Some(Packet::No { session, why }) if session == self.session => {
                     self.stage = Stage::Over(End::Refused(why));

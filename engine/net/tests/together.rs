@@ -569,10 +569,10 @@ fn a_lan_server_lets_local_guests_in_while_it_has_room() {
     assert_eq!(answer[2], 1);
     assert!(String::from_utf8_lossy(&answer).contains("Мурград"));
 
-    // Постучался и пропал: в ответ один пакет на каждый его, и мест он не занимает.
+    // Постучался и пропал: в ответ один пропуск, и мест он не занимает.
     friends[0].link.leave();
     idle(&ether, &mut [&mut server], 5);
-    assert_eq!(ask(&mut server, &knock(5, 0)).unwrap()[2], 4);
+    assert_eq!(ask(&mut server, &knock(5, 0)).unwrap()[2], 6);
     idle(&ether, &mut [&mut server], 100);
     assert!(ask(&mut server, b"-").is_none());
     let visit = Visit::new(ether.wire_at(local(30)), at, guest(30, "Мура"));
@@ -703,9 +703,9 @@ fn the_world_is_silent_for_strangers_and_deaf_to_guessing() {
         assert_eq!(hears(FAR, &knock(1, invite.key ^ wrong), 1), None);
     }
     assert_eq!(hears(FAR, &knock(2, invite.key), 1), None);
-    // Прошла секунда, и друга снова слышно: ему уже шлют мир.
+    // Прошла секунда, и друга снова слышно: ему дают пропуск.
     assert_eq!(hears(FAR, ASK, 60), None);
-    assert_eq!(hears(FAR, &knock(3, invite.key), 2), Some(4));
+    assert_eq!(hears(FAR, &knock(3, invite.key), 2), Some(6));
 }
 
 #[test]
@@ -996,6 +996,101 @@ fn the_owner_bars_a_guest_who_is_told_why_and_cannot_come_back() {
     assert_eq!(friend.status(), Status::Playing);
 }
 
+/// Пакеты, какими их шлёт тот, кто игру не запускал.
+fn raw_knock(session: u32, pass: u64) -> Vec<u8> {
+    let mut knock = b"MG\x02".to_vec();
+    knock.extend(session.to_le_bytes());
+    knock.extend(BUILD.to_le_bytes());
+    if pass != 0 {
+        knock.extend([0; 4]);
+        knock.extend(pass.to_le_bytes());
+    }
+    knock
+}
+
+#[test]
+fn a_false_address_gets_a_short_pass_and_never_the_world() {
+    let ether = Ether::new(Air::default());
+    let mut server = Seat::server(ether.wire(1), 8);
+    let (host, [mut liar, mut other]) = (Ether::address(1), [7, 8].map(|n| ether.wire(n)));
+    let answers = |server: &mut Seat, wire: &mut Box<dyn Wire>| {
+        idle(&ether, &mut [server], 30);
+        let heard = std::iter::from_fn(|| wire.receive()).map(|(_, packet)| packet);
+        heard.collect::<Vec<_>>()
+    };
+    // Стучится сколько угодно раз, но пропуска не возвращает: на каждый стук один короткий ответ, и никто не вошёл.
+    for session in 0..100 {
+        liar.send(host, &raw_knock(session, 0));
+    }
+    let passes = answers(&mut server, &mut liar);
+    assert_eq!(passes.len(), 100);
+    assert!(passes
+        .iter()
+        .all(|pass| pass.starts_with(b"MG\x06") && pass.len() == 23));
+    assert!(server.hosting().is_asleep());
+    // Сразу представиться тоже нельзя: встречи с таким номером хозяин не помнит.
+    let mut hello = b"MG\x04".to_vec();
+    hello.extend(5_u32.to_le_bytes());
+    hello.extend([0, 0, 3 | 1 << 3, 0]);
+    liar.send(host, &hello);
+    assert_eq!(answers(&mut server, &mut liar), [b"MG\x03\x05\0\0\0\x03"]);
+
+    // С чужим пропуском — то же, что без него. А со своим хозяин слушает дальше.
+    let pass = u64::from_le_bytes(passes[5][7..15].try_into().unwrap());
+    other.send(host, &raw_knock(5, pass));
+    let again = answers(&mut server, &mut other);
+    assert!(again.len() == 1 && again[0].starts_with(b"MG\x06") && again[0] != passes[5]);
+    liar.send(host, &raw_knock(5, pass));
+    let heard = answers(&mut server, &mut liar);
+    assert!(heard[0].starts_with(b"MG\x04"));
+    let size: usize = heard.iter().map(Vec::len).sum();
+    assert!(
+        size < 60,
+        "пока он не представился, мира ему не шлют: {size}"
+    );
+
+    // Настоящему гостю эта толпа в дверях не мешает.
+    let mut mura = Seat::guest(ether.wire(2), 77, "Мура");
+    idle(&ether, &mut [&mut server, &mut mura], 60);
+    assert_eq!(mura.status(), Status::Playing);
+}
+
+#[test]
+fn guests_who_come_together_share_one_snapshot_and_one_world() {
+    let ether = Ether::new(HOME);
+    let mut server = Seat::server(ether.wire(1), 40);
+    let mut guests: Vec<Seat> = (2..=7)
+        .map(|n| Seat::guest(ether.wire(n), n.into(), "Котик"))
+        .collect();
+    for _ in 0..400 {
+        server.step(Input::default(), Vec::new());
+        guests
+            .iter_mut()
+            .for_each(|guest| guest.step(Input::default(), Vec::new()));
+        ether.tick();
+    }
+    for guest in &guests {
+        assert_eq!(guest.status(), Status::Playing);
+        assert!(agree(&server, guest) >= 2);
+    }
+    assert_eq!(server.hosting().repairs(), 0);
+}
+
+#[test]
+fn every_world_learns_its_own_secret_of_the_same_cat() {
+    let prints = [1, 2].map(|_| {
+        let ether = Ether::new(HOME);
+        let mut server = Seat::server(ether.wire(1), 8);
+        let mut mura = Seat::keyed(ether.wire(2), 77, "Мура", 0x5eed);
+        idle(&ether, &mut [&mut server, &mut mura], 300);
+        assert_eq!(mura.status(), Status::Playing);
+        server.hosting().take_locks().unwrap()
+    });
+    // Хозяин одного мира не откроет этим котика в другом.
+    assert_ne!(prints[0].realm, prints[1].realm);
+    assert_ne!(prints[0].prints[&77], prints[1].prints[&77]);
+}
+
 #[test]
 fn a_known_number_without_its_secret_does_not_open_someone_elses_cat() {
     let ether = Ether::new(AWFUL);
@@ -1007,8 +1102,11 @@ fn a_known_number_without_its_secret_does_not_open_someone_elses_cat() {
         .hosting()
         .take_locks()
         .expect("первый вход ставит замок");
-    assert_eq!(locks.len(), 1);
-    assert_ne!(locks[&77], 0x5eed, "в замке отпечаток, а не сама тайна");
+    assert_eq!(locks.prints.len(), 1);
+    assert_ne!(
+        locks.prints[&77], 0x5eed,
+        "в замке отпечаток, а не сама тайна"
+    );
     assert!(server.hosting().take_locks().is_none());
 
     // Номер Муры видят все. С ним, но без её тайны, не пускают, и Мура играет дальше.

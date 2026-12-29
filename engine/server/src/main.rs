@@ -147,7 +147,9 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let locks_path = locks::path(vault.path());
     let known =
         locks::read(&locks_path).map_err(|why| format!("{}: {why}", locks_path.display()))?;
-    hall.set_locks(known);
+    if let Some(known) = known {
+        hall.set_locks(known);
+    }
     // Не переписывать продолженный мир, пока никто не играл. Новый или импортированный пишем до READY.
     if !vault.path().exists() {
         let first = vault.save(hall.save(), unix(started));
