@@ -11,13 +11,17 @@ pub(crate) mod name;
 mod portrait;
 pub(crate) mod settings;
 mod update;
+mod waiting;
 
 use crate::{
     atlas,
     calls::{Calls, DENIED},
     render::Canvas,
     screen::STAGE,
-    text, worlds, Action, App, Biome, Look, Page, SEEDS,
+    text,
+    tr::Lang,
+    update::Updates,
+    worlds, Action, App, Biome, Look, Page, SEEDS,
 };
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
@@ -28,6 +32,7 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::End;
 pub(crate) use portrait::kitty;
+use waiting::{Awaited, Waiting};
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
 pub(crate) const PLAY_HOVER: u32 = 0x208771;
@@ -121,6 +126,7 @@ use Pick::*;
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
 const NOT_KEPT: &str = "Не записалось: мало места";
+const NOT_OPEN: &str = "Не открылось. Нажми ещё раз";
 
 const ITEMS: [(Pick, Rect); 23] = [
     (Play, (325, 130, 292, 32)),
@@ -227,6 +233,8 @@ pub(crate) struct Menu {
     settings: Option<settings::Page>,
     /// «Новая версия»: что делать со скачанным файлом.
     update: Option<update::Page>,
+    /// Котик, который просыпается, пока идёт мир друга или новая версия.
+    waiting: Waiting,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
@@ -251,6 +259,17 @@ impl Menu {
             && self.chapters.is_none()
             && self.about.is_none()
             && self.settings.is_none()
+    }
+    /// Чего ждёт страница, которая сейчас на экране.
+    fn awaited(&self, updates: &Updates, lang: Lang) -> Option<Awaited> {
+        if self.about.is_some() || self.settings.is_some() {
+            return None;
+        }
+        match (&self.update, &self.lobby) {
+            (Some(page), _) => page.awaited(updates),
+            (None, Some(lobby)) => lobby.awaited(lang),
+            (None, None) => None,
+        }
     }
 }
 
@@ -384,6 +403,7 @@ fn about_opens_from_the_menu_and_copies_the_addresses() {
     assert_eq!(sheet(&app), Some(about::Sheet::About));
     app.menu_key(Action::Enter);
     assert_eq!(sheet(&app), Some(about::Sheet::Adults));
+    app.menu_key(Action::Down);
     app.menu_key(Action::Enter);
     let addresses = app.asks_share().expect("адреса ждут буфера обмена");
     assert!(
@@ -602,6 +622,7 @@ impl App {
             about: None,
             settings: None,
             update: None,
+            waiting: Waiting::default(),
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -618,6 +639,23 @@ impl App {
             None => {}
             Some(about::Plea::Close) => menu.about = None,
             Some(about::Plea::Copy(addresses)) => self.letter = Some(addresses),
+            Some(about::Plea::Record(on)) => {
+                let written = self.set_setting("access", "playtest", on.into());
+                self.tell_about(if written { "" } else { NOT_KEPT });
+            }
+            Some(about::Plea::Files) => {
+                let is_ready = self.show_records();
+                self.tell_about(if is_ready { "" } else { NOT_OPEN });
+            }
+        }
+    }
+
+    /// Ответить на открытой странице «Об игре».
+    fn tell_about(&mut self, words: &'static str) {
+        let records = self.records();
+        let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
+        if let Some(about) = about {
+            (about.told, about.records) = (words, records);
         }
     }
 
@@ -897,7 +935,8 @@ impl App {
             Some(Plea::Agree) => self.learn_rules(),
             Some(Plea::Adults) => {
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                menu.about = Some(about::Page::adults(lang));
+                let page = about::Page::adults(lang).with_records(self.records());
+                self.menu.as_mut().unwrap().about = Some(page);
             }
             Some(Plea::Host) => {
                 menu.lobby = None;
@@ -945,8 +984,11 @@ impl App {
         if let Some((world, visit)) = came {
             let lobby = menu.lobby.take();
             let place = lobby.and_then(|lobby| lobby.place(visit.host()));
-            self.visit(world, visit, place);
+            return self.visit(world, visit, place);
         }
+        let awaited = menu.awaited(&self.updates, Lang::default());
+        let done = awaited.map(|awaited| awaited.done);
+        menu.waiting.step(done, self.profile.less_glitch, ms);
     }
 
     /// Что открыто, для проверки на эмуляторе. `typed` — сколько знаков кода уже набрали.
@@ -1075,7 +1117,8 @@ impl App {
             About => {
                 menu.focus = About;
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                menu.about = Some(about::Page::about(lang));
+                let page = about::Page::about(lang).with_records(self.records());
+                self.menu.as_mut().unwrap().about = Some(page);
             }
             Settings => {
                 menu.focus = Settings;
@@ -1123,6 +1166,15 @@ impl App {
                     menu.warning = Some("Не удалось записать облик");
                 }
             }
+        }
+    }
+
+    /// Страница чего-то ждёт: полоска и котик на ней.
+    fn draw_waiting(&self, c: &mut Canvas<'_>) {
+        let menu = self.menu.as_ref().unwrap();
+        if let Some(awaited) = menu.awaited(&self.updates, c.lang) {
+            let calm = self.profile.less_glitch;
+            menu.waiting.draw(c, awaited, &self.profile, calm);
         }
     }
 
@@ -1195,14 +1247,16 @@ impl App {
                 Some(Target::Update(spot)) => Some(spot),
                 _ => None,
             };
-            return page.draw(c, &self.updates, menu.steered, at, held.is_some());
+            page.draw(c, &self.updates, menu.steered, at, held.is_some());
+            return self.draw_waiting(c);
         }
         if let Some(lobby) = &menu.lobby {
             let at = match pointed {
                 Some(Target::Lobby(spot)) => Some(spot),
                 _ => None,
             };
-            return lobby.draw(c, menu.steered, at, held.is_some());
+            lobby.draw(c, menu.steered, at, held.is_some());
+            return self.draw_waiting(c);
         }
         if let Some(chapters) = &menu.chapters {
             let at = match pointed {

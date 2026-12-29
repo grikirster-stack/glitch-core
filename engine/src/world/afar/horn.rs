@@ -7,7 +7,7 @@
 //! [`crate::afar::guest`].
 
 use super::{
-    super::{GameWorld, Speech, STEP},
+    super::{GameWorld, Memo, Speech, StoryStep, STEP},
     guest::Guest,
     Afar,
 };
@@ -274,6 +274,7 @@ impl GameWorld {
                 "Гудит рупор у Большого дерева: звонит «{}», твой друг со звезды!",
                 name.title()
             ));
+            self.jot_all(Memo::Story(StoryStep::HornCall));
         }
         self.sound_call(site, name, temper, false);
     }
@@ -327,6 +328,7 @@ impl GameWorld {
         horn.told = [0, horn.told[0]];
         let nick = self.sower.nick.clone();
         self.note_thing(["guest", &nick, &name.number().to_string()], 1);
+        self.jot(Memo::Story(StoryStep::HornAnswer));
         self.hear(Sound::CatMeow, -7.0, 0.95..=1.1);
     }
 

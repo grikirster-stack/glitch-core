@@ -10,7 +10,7 @@
 use super::{
     afar,
     quests::{ELDER, SCOUT},
-    GameWorld, Mark, Reply, Work, NPCS, STEP,
+    GameWorld, Mark, Memo, Reply, StoryStep, Work, NPCS, STEP,
 };
 use crate::{
     body::{cell_of, center},
@@ -364,9 +364,13 @@ impl GameWorld {
             knock.calls = (knock.calls + 1).min(CALLS);
             knock.said = self.clock.day;
         }
-        let words = if knock.calls == 1 { FIRST } else { AGAIN };
+        let is_first = knock.calls == 1;
+        let words = if is_first { FIRST } else { AGAIN };
         self.start_chime(Chime::call(false));
         if is_spoken {
+            if is_first {
+                self.jot_all(Memo::Story(StoryStep::Knock));
+            }
             self.tell_all(words);
             self.quote_neighbour(NEIGHBOUR_CALLS);
         }
@@ -550,6 +554,7 @@ impl GameWorld {
         self.knock.stage = Stage::Answered;
         let nick = self.sower.nick.clone();
         self.note("knock", &nick, 1);
+        self.jot(Memo::Story(StoryStep::Answer));
     }
 
     /// Удар в колокольчик.
@@ -594,6 +599,7 @@ impl GameWorld {
     /// Подарок берёт один котик, а росток получает каждый, кто сейчас в игре.
     fn take_light(&mut self) {
         self.knock.stage = Stage::Done;
+        self.jot(Memo::Story(StoryStep::Gift));
         let nick = self.shown_nick();
         self.said.push(TAKEN.into());
         self.tell_friends(&format!(
@@ -783,6 +789,7 @@ impl GameWorld {
                 if is_near && witness.lamp == 0 {
                     witness.lamp = day;
                     world.said.push(LAMP_SEEN.into());
+                    world.jot(Memo::Story(StoryStep::Lamp));
                 }
             });
         }

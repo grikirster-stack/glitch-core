@@ -10,6 +10,7 @@ mod keys;
 mod meter;
 mod pad;
 mod problem;
+mod record;
 mod reload;
 mod render;
 mod scene;
@@ -220,6 +221,10 @@ pub struct App {
     report: Option<String>,
     /// Что записало прошлое падение игры, пока о нём не рассказали.
     crash: Option<String>,
+    /// «Запись прогона», если взрослый её включил.
+    diary: Option<record::Diary>,
+    /// Папка, которую игрок просит показать.
+    folder: Option<String>,
     /// Вышла ли новая версия.
     updates: update::Updates,
     /// Зов на телефон. На компьютере его нет.
@@ -323,6 +328,8 @@ impl App {
             letter: None,
             report: None,
             crash: problem::last_crash(dir),
+            diary: None,
+            folder: None,
             updates: update::Updates::new(problem::build().0),
             calls: None,
             refusal: None,
@@ -568,12 +575,12 @@ impl App {
         }
     }
 
-    /// Ссылка, которую игрок просит открыть в браузере. Вышло ли — в [`App::link_opened`].
+    /// Что игрок просит открыть: ссылку в браузере или папку. Вышло ли — в [`App::link_opened`].
     pub fn asks_link(&mut self) -> Option<String> {
-        self.updates.asks_link()
+        self.folder.take().or_else(|| self.updates.asks_link())
     }
 
-    /// Открылся ли браузер.
+    /// Открылось ли.
     pub fn link_opened(&mut self, done: bool) {
         self.menu_link_opened(done);
     }
@@ -661,7 +668,10 @@ impl App {
     /// или починить место для записи и попробовать заново.
     pub fn close_requested(&mut self) -> io::Result<bool> {
         match self.pause() {
-            Ok(()) => Ok(true),
+            Ok(()) => {
+                self.close_diary("закрыл игру");
+                Ok(true)
+            }
             // В ателье уже есть «Готово» для повтора и «Без сохранения».
             Err(_) if self.stitch_failed() => Ok(false),
             Err(error) => {
@@ -704,6 +714,7 @@ impl App {
         self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
+        self.rest_diary(changed_window || self.home == Device::Touch);
         if let Some(scene) = &mut self.scene {
             scene.drop_fingers();
             if changed_window && scene.map_start.as_ref().is_some_and(|s| s.trial) {
@@ -1194,6 +1205,7 @@ impl App {
     }
 
     fn show_world(&mut self, world: GameWorld, cell: Option<(i32, i32)>, overview: bool) {
+        self.close_diary("вышел из мира");
         self.flight = flights::mark(&world);
         self.pending_pass = false;
         self.voice.set_level(self.profile.sound);
@@ -1247,6 +1259,7 @@ impl App {
     /// Вернуться к карте, когда запись прошла или игрок подтвердил отказ от неё.
     fn exit_scene(&mut self) {
         self.leave_deeds();
+        self.close_diary("вышел из мира");
         let scene = self.scene.take();
         self.version = None;
         let visited = scene.as_ref().is_some_and(|scene| scene.is_visiting());
@@ -2651,6 +2664,7 @@ impl App {
                     press,
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
+                self.keep_diary(&mut scene);
                 self.profile.light_threads |= scene.light_threads;
                 if let Some(best) = scene.take_jump_record() {
                     // Рекорд батута свой у каждого устройства, как в Godot. Не записался — не беда.

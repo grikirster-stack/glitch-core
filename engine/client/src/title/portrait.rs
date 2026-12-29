@@ -3,8 +3,8 @@
 use crate::render::{blend, Canvas};
 use mur_glitch_core::{
     canvas::{self, Draw},
-    cat::{self, Look, Mood, Outfit, Pose, Stance},
-    math::sin,
+    cat::{self, patch::Embroidery, waking::WakingCat, Look, Mood, Outfit, Pose, Stance},
+    math::{sin, Vec2},
     profile::Profile,
 };
 
@@ -56,22 +56,41 @@ pub(super) fn cat(canvas: &mut Canvas<'_>, at: (i32, i32), profile: &Profile, ti
         stance: Stance::Free,
     };
     let mut sketch = canvas::Canvas::default();
-    let stitch = Some(cat::patch::Embroidery {
-        chest: profile.chest.as_ref(),
-        hat: profile.hat.as_ref(),
-        light: profile.light_threads,
-        shine: profile.shiny_threads,
-    });
     cat::draw_stitched(
         &mut sketch,
         Look(profile.look),
         &pose,
         &Mood::default(),
         &Outfit::default(),
-        stitch,
+        Some(embroidery(profile)),
     );
 
     stamp(canvas, at, 3, sketch);
+}
+
+/// Нашивка и шапка из ателье.
+fn embroidery(profile: &Profile) -> Embroidery<'_> {
+    Embroidery {
+        chest: profile.chest.as_ref(),
+        hat: profile.hat.as_ref(),
+        light: profile.light_threads,
+        shine: profile.shiny_threads,
+    }
+}
+
+/// Котик просыпается, такой же крупный. `at` — земля у него под лапками.
+pub(super) fn waking(
+    canvas: &mut Canvas<'_>,
+    (x, y): (i32, i32),
+    profile: &Profile,
+    cat: &WakingCat,
+    calm: bool,
+) {
+    let mut sketch = canvas::Canvas::default();
+    sketch.move_to(Vec2::new(x.into(), y.into()));
+    let (look, sewn) = (Look(profile.look), Some(embroidery(profile)));
+    sketch.enlarged(3., |sketch| cat.draw(sketch, look, sewn, calm));
+    canvas.sketch(&sketch.list);
 }
 
 /// Маленький котик анфас, как он стоит в мире.

@@ -21,7 +21,10 @@ use mur_glitch_core::{
     skills::Skills,
     sound::Sound,
     terrain::{Biome, Lands},
-    world::{Deed, GameWorld, Guest, Input, KnockStage, Player, Purse, Sower, StarGuest, STEP},
+    world::{
+        Deed, GameWorld, Guest, Input, KnockStage, Memo, Player, Purse, Sower, StarGuest,
+        StoryStep, STEP,
+    },
     worldgen::Cell,
     yard,
 };
@@ -174,16 +177,20 @@ impl Yard {
         self.live(1.);
     }
 
-    /// Ответить на звонок у радистов и дождаться гостя.
-    fn answer(&mut self) {
-        // Радисты, может быть, ещё договаривают вчерашнюю сценку.
+    /// Радисты, может быть, ещё договаривают вчерашнюю сценку, и звонок ждёт их.
+    fn wait_for_call(&mut self) {
         for _ in 0..60 {
             self.live(0.5);
             if self.world.horn_calls() {
-                break;
+                return;
             }
         }
-        assert!(self.world.horn_calls(), "{:?}", self.said);
+        panic!("никто не позвонил: {:?}", self.said);
+    }
+
+    /// Ответить на звонок у радистов и дождаться гостя.
+    fn answer(&mut self) {
+        self.wait_for_call();
         self.come();
         self.press();
         self.wait_for_guest();
@@ -230,6 +237,17 @@ impl Yard {
             }
         }
         lines
+    }
+
+    /// Какие шаги истории отметил мир с прошлого вопроса.
+    fn story(&mut self) -> Vec<StoryStep> {
+        let memos = self.world.take_memos().into_iter();
+        memos
+            .filter_map(|memo| match memo {
+                Memo::Story(step) => Some(step),
+                _ => None,
+            })
+            .collect()
     }
 
     fn told(&self, words: &str) -> usize {
@@ -525,6 +543,26 @@ fn the_ground_under_his_paws_may_change() {
     yard.world.set_tile(x, y, Tile::STONE.0);
     yard.live(1.);
     assert!(is_standing(&yard.world, yard.guest().at));
+}
+
+/// «Запись прогона» отмечает и звонок, и ответ, и то, чему гость удивился при котике.
+#[test]
+fn the_play_diary_hears_the_call_and_the_guest() {
+    let mut yard = Yard::new(31337, 1);
+    yard.leave();
+    // Сегодняшний звонок уже прозвенел, а отмечать мир начинает после первого вопроса.
+    yard.world.take_memos();
+    yard.world.clock.time = NOON;
+    yard.live(1.);
+    yard.morning(1);
+    yard.wait_for_call();
+    assert_eq!(yard.story(), [StoryStep::HornCall]);
+    yard.answer();
+    assert_eq!(yard.story()[..1], [StoryStep::HornAnswer]);
+    let sign = yard.world.land.signs[0].cell;
+    yard.world.hero.teleport(center((sign.x, sign.y)));
+    yard.listen(30.);
+    assert!(yard.story().contains(&StoryStep::GuestSees));
 }
 
 /// Площадка в стороне от всего, где ставят одну вещь и ведут к ней гостя.

@@ -13,7 +13,7 @@ pub(super) use journal::Log;
 use super::{
     clock::STEP,
     quests::{ELDER, GARDENER, NPCS, SCOUT, SMITH},
-    GameWorld, Pace, Player,
+    Cause, GameWorld, Pace, Player,
 };
 use crate::{
     body::{cell_of, center, TILE},
@@ -161,7 +161,7 @@ pub struct Mission {
     kindled: bool,
     check: f64,
     /// На какой секунде мира глава началась и за сколько её прошли.
-    began: f64,
+    pub(super) began: f64,
     pub took: Option<f64>,
     pub warning: Option<Warning>,
 }
@@ -800,7 +800,7 @@ impl GameWorld {
         let best = &mut self.laurels[mission.chapter as usize];
         let fresh = stars.saturating_sub(*best);
         *best = stars.max(*best);
-        self.purse.earn(i32::from(fresh) * FISH);
+        self.purse.earn(i32::from(fresh) * FISH, Cause::Chapter);
     }
 
     // ------------------------------------------------------------------ СТАНЦИИ

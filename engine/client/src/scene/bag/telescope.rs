@@ -33,7 +33,9 @@ use mur_glitch_core::{
     room::Fixture,
     sound::{Cue, Sound},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
-    world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, STEP},
+    world::{
+        Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP,
+    },
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
@@ -195,6 +197,8 @@ pub(in crate::scene) struct Lookout {
     /// Сколько секунд сюда смотрят.
     time: f64,
     told: (String, f64),
+    /// Какие шаги истории за этот раз уже отмечены ([`Scene::mark_lens`]).
+    marked: [bool; 3],
     /// Линза этого кадра и Звёздочка рядом с ней.
     sketch: canvas::Canvas,
     portrait: canvas::Canvas,
@@ -363,6 +367,7 @@ impl Scene {
             falls: Falls::new((world.clock.seconds / STEP) as i64),
             time: 0.,
             told: Default::default(),
+            marked: [false; 3],
             sketch: Default::default(),
             portrait: Default::default(),
         };
@@ -415,6 +420,30 @@ impl Scene {
             lookout.tell(words.into(), TOLD);
         }
         self.chirp_at(-8., 1.6);
+    }
+
+    /// Отметить в мире, что из истории игрок увидел в этой линзе. Сам мир туда не заглядывает.
+    pub(in crate::scene) fn mark_lens(&mut self) {
+        let Some(lookout) = &mut self.lookout else {
+            return;
+        };
+        let song = lookout.answers.as_ref().map(|panel| &panel.song);
+        let has_sung = song.is_some_and(|song| song.completed != 0);
+        let is_waving = song.is_some_and(|song| song.waving);
+        let has_landed = lookout
+            .meeting
+            .as_ref()
+            .is_some_and(meeting::Visit::is_there);
+        let steps = [
+            (StoryStep::AnswerBack, has_sung),
+            (StoryStep::AnswerWave, is_waving),
+            (StoryStep::MeetingPlace, has_landed),
+        ];
+        for ((step, is_seen), is_marked) in steps.into_iter().zip(&mut lookout.marked) {
+            if is_seen && !std::mem::replace(is_marked, true) {
+                self.world.mark_story(step);
+            }
+        }
     }
 
     fn look_at(&mut self, spot: SightSpot) {

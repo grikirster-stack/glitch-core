@@ -189,7 +189,7 @@ impl Scene {
     }
 
     /// В момент выхода гостя take_seat мог переключиться на хозяина.
-    pub(super) fn has_local_hero(&self) -> bool {
+    pub(crate) fn has_local_hero(&self) -> bool {
         self.party
             .as_ref()
             .is_none_or(|party| self.world.uid == party.link.uid())

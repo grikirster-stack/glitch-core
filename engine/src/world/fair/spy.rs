@@ -20,7 +20,7 @@ use crate::{
     sort::sort_custom,
     sound::Sound,
     state::State,
-    world::{Phantom, STEP},
+    world::{Cause, Phantom, STEP},
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -429,7 +429,7 @@ impl GameWorld {
         if !self.pail_mut(bank).is_some_and(|bank| bank.take(paid)) {
             return 0;
         }
-        self.as_cat(who, |world| world.purse.earn(paid));
+        self.as_cat(who, |world| world.purse.earn(paid, Cause::Ransom));
         paid
     }
 
@@ -454,7 +454,7 @@ impl GameWorld {
             }
         }
         if let Some(who) = self.seat_of(owner) {
-            self.as_cat(who, |world| world.purse.earn(1));
+            self.as_cat(who, |world| world.purse.earn(1, Cause::Back));
         }
     }
 

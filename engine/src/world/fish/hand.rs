@@ -12,7 +12,7 @@ use crate::{
     inventory::Stack,
     paws::{pour_cell, Event, Refusal},
     sound::Sound,
-    world::Deed,
+    world::{Cause, Deed},
     worldgen::Cell,
 };
 use alloc::{format, string::String};
@@ -82,7 +82,7 @@ impl GameWorld {
             return Some(words.into());
         }
         let left = stock(water.count(), water.cap);
-        self.purse.earn(1);
+        self.purse.earn(1, Cause::Catch);
         self.hide_critter(i);
         self.hero.feats.fished = true;
         let who = if self.critters.list[i].is_crab {
@@ -115,7 +115,7 @@ impl GameWorld {
             };
             self.pour(x, y, WATER_FULL.into());
             self.empty_bucket();
-            self.purse.earn(1);
+            self.purse.earn(1, Cause::Bucket);
             return self.said.push(format!(
                 "Пруда тут нет: рыбке нужно хотя бы {POND_MIN_CELLS} клеток воды. Рыбка — в кошелёк."
             ));

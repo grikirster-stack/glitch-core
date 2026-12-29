@@ -313,7 +313,7 @@ impl GameWorld {
     }
 
     /// Раскрывался ли в этой игре хоть один цветок света. Лапа помнит о нём и в другом краю.
-    fn has_bloomed(&self) -> bool {
+    pub(in crate::world) fn has_bloomed(&self) -> bool {
         self.blooms > 0 || self.echo.song.awake
     }
 

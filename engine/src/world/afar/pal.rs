@@ -4,7 +4,7 @@
 //! Стук слышно с любого места звезды, и всегда с той стороны, где котёнок: ближе — громче. Подружиться с ним можно
 //! сколько угодно раз не сумев: он не обижается и никуда не денется.
 
-use super::super::{GameWorld, Reply, Speech, STEP};
+use super::super::{GameWorld, Memo, Reply, Speech, StoryStep, STEP};
 use crate::{
     afar::{
         pal::{chat, meeting, runaway, RUNS},
@@ -304,6 +304,7 @@ impl GameWorld {
         }
         if calls {
             self.call_guest();
+            self.note_found();
         }
         self.settle_pal();
         self.win_pal(guest);
@@ -330,6 +331,18 @@ impl GameWorld {
         } else {
             self.hear_from(at, Sound::CatMeow, -12.0, 1.35..=1.5);
         }
+    }
+
+    /// Его нашли те, кто дошёл сюда сам.
+    fn note_found(&mut self) {
+        let Some(at) = self.pal.as_ref().map(Pal::body) else {
+            return;
+        };
+        self.each_cat(|world| {
+            if world.hero.position.distance_to(at) < HEARS {
+                world.jot(Memo::Story(StoryStep::AfarFound));
+            }
+        });
     }
 
     /// Стук слышно издалека: сторона — его, а громкость — по расстоянию.
@@ -623,6 +636,7 @@ impl GameWorld {
         (pal.is_friend, pal.is_met) = (true, true);
         (pal.knock, pal.cheer) = (None, 0.0);
         self.befriend_star(name);
+        self.jot_all(Memo::Story(StoryStep::AfarFriend));
         self.hear_from(at, Sound::CatMeow, -8.0, 1.5..=1.6);
         self.hear(Sound::Pickup, -4.0, 1.4);
         self.tell_all(&format!(

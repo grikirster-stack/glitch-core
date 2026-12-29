@@ -6,7 +6,7 @@
 //! у входа. Обидеть его нельзя, потеряться он не может, и клавишу E он ни у кого не отбирает. Кто приглашает — в
 //! [`super::horn`], слова — в [`crate::afar::guest`].
 
-use super::super::{GameWorld, Speech, STEP};
+use super::super::{GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
     afar::{
         guest::{chat, goodbye, hello, Sight},
@@ -387,6 +387,11 @@ impl GameWorld {
             guest.say(vec![words]);
         }
         self.hear_from(at, Sound::CatMeow, -13.0, 1.4..=1.6);
+        self.each_cat(|world| {
+            if world.hero.position.distance_to(at) < SEEN {
+                world.jot(Memo::Story(StoryStep::GuestSees));
+            }
+        });
     }
 
     /// Ближайшая к нему вещь, которой не было ни в этот раз, ни в прошлый: `told` — о чём уже сказано.

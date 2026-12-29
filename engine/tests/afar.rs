@@ -7,6 +7,7 @@ use mur_glitch_core::{
         Item,
     },
     echo::song::{Shape, Song, SCALE},
+    godot::Variant,
     inventory::Stack,
     knock::Hit,
     legacy_save::LegacySave,
@@ -16,8 +17,8 @@ use mur_glitch_core::{
     sound::Sound,
     terrain::Biome,
     world::{
-        Answer, Command, GameWorld, Input, KnockStage, Outcome, Player, Port, SightOffer,
-        SightSpot, StarPhase as Phase, STEP,
+        Answer, Command, GameWorld, Input, KnockStage, Memo, Outcome, Player, Port, Record,
+        SightOffer, SightSpot, StarPhase as Phase, StoryStep, STEP,
     },
     worldgen::house::Kind,
     yard,
@@ -496,6 +497,58 @@ fn a_bell_hangs_on_the_tree_and_the_next_star_knocks() {
     assert_eq!(yard.world.afar.round(), [star(283)]);
     let yard = yard.reopened();
     assert_eq!(yard.world.afar.count(), ROUND + 1);
+}
+
+/// «Запись прогона» видит каждый шаг знакомства, и каждый — один раз.
+#[test]
+fn the_record_hears_every_step() {
+    let mut yard = Yard::new();
+    let news = |yard: &mut Yard| {
+        let memos = yard.world.take_memos().into_iter();
+        let steps = memos.filter_map(|memo| match memo {
+            Memo::Story(step) => Some(step),
+            _ => None,
+        });
+        steps.collect::<Vec<_>>()
+    };
+    let tale = |yard: &Yard| {
+        let words = Record::tale(&yard.world).unwrap();
+        words.rsplit(", ").next().unwrap().to_string()
+    };
+    news(&mut yard);
+    assert_eq!(tale(&yard), "семечко у рощи посажено");
+    for _ in 0..2 {
+        yard.next_evening();
+        yard.live(5.);
+    }
+    assert_eq!(news(&mut yard), [StoryStep::AfarCall]);
+    assert_eq!(tale(&yard), "звезда стучит и ждёт ответа");
+    yard.press();
+    yard.live(6.);
+    assert_eq!(news(&mut yard), [StoryStep::AfarAnswer]);
+    assert_eq!(tale(&yard), "звезда ждёт имени");
+    let name = star(231);
+    let title = name.title();
+    assert!(yard.name(name));
+    assert_eq!(news(&mut yard), [StoryStep::AfarName]);
+    assert_eq!(tale(&yard), format!("звезда «{title}» ждёт в гости"));
+    yard.go_home();
+    yard.world.befriend_star(name);
+    let bell = format!("колокольчик «{title}» ещё не на дереве");
+    assert_eq!(tale(&yard), bell);
+    // Шесть друзей уже есть: этот колокольчик — седьмой, и сказка складывается. Дальше — театр: тесты `theater`.
+    let mut data = yard.world.save();
+    let afar = data.get_mut("game").unwrap().get_mut("afar").unwrap();
+    afar.set("friends", (0..ROUND as i64 - 1).collect::<Variant>());
+    let mut last = Yard::with(GameWorld::open(LegacySave { data }, PLAYER).unwrap());
+    last.come_to_bell();
+    news(&mut last);
+    yard.press();
+    last.press();
+    assert_eq!(news(&mut yard), [StoryStep::AfarBell]);
+    assert_eq!(tale(&yard), "друзей среди звёзд 1");
+    assert_eq!(news(&mut last), [StoryStep::AfarBell]);
+    assert_eq!(tale(&last), "сказка ждёт в кукольном театре");
 }
 
 /// Сверка с Godot, сервер и чужой край звёзд не слышат.

@@ -21,8 +21,8 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Command, Deed, GameWorld, Input, KnockStage, Outcome, Player, Port, Reply, StarPhase,
-        PAL_LOUDEST, STEP,
+        Command, Deed, GameWorld, Input, KnockStage, Memo, Outcome, Player, Port, Record, Reply,
+        Sight, StarPhase, StoryStep, PAL_LOUDEST, STEP,
     },
     worldgen::Cell,
     yard,
@@ -630,6 +630,57 @@ fn a_friend_waits_for_you_to_come_again() {
     assert_eq!(trip.says(), Temper::Sweet.greeting());
     assert_eq!(trip.world.afar.count(), count + 1);
     assert_ne!(trip.world.afar.phase, StarPhase::Found);
+}
+
+/// «Запись прогона» летит с котиком: где он, до чего дошёл и что ещё ждёт дома.
+#[test]
+fn the_record_follows_to_the_star() {
+    let name = star([5, 0, 5]);
+    let title = name.title();
+    let mut trip = Trip::new(name, Temper::Sweet);
+    let news = |trip: &mut Trip| {
+        let memos = trip.world.take_memos().into_iter();
+        let steps = memos.filter_map(|memo| match memo {
+            Memo::Story(step) => Some(step),
+            _ => None,
+        });
+        steps.collect::<Vec<_>>()
+    };
+    let tale = |trip: &Trip| Record::tale(&trip.world).unwrap();
+    news(&mut trip);
+    let home = tale(&trip);
+    assert!(home.starts_with("росток взят, "), "{home}");
+    assert!(home.ends_with(&format!(", звезда «{title}» ждёт в гости")));
+
+    trip.fly();
+    assert_eq!(news(&mut trip), [StoryStep::AfarVisit]);
+    let [place, _] = Record::head(&trip.world);
+    assert_eq!(
+        place,
+        format!("мир: звезда «{title}», день 1, номер {HOME}")
+    );
+    // О стуке снизу помнит только дом.
+    let far = tale(&trip);
+    assert!(far.starts_with("цветок раскрылся, "), "{far}");
+    assert!(far.ends_with(&format!(", с котёнком звезды «{title}» ещё не подружился")));
+    let mut record = Record::new(&mut trip.world);
+    for _ in 0..120 {
+        record.step(&mut trip.world, &Sight::default());
+    }
+    let summary = record.summary(&trip.world);
+    assert!(
+        summary.contains(&format!("| звезда «{title}» · ")),
+        "{summary}"
+    );
+
+    trip.meet(-20.);
+    assert_eq!(news(&mut trip), [StoryStep::AfarFound]);
+    trip.world.bag.slots[3] = Stack::new(Item::APPLE, 1);
+    trip.press();
+    trip.check_friend();
+    assert_eq!(news(&mut trip), [StoryStep::AfarFriend]);
+    let bell = format!(", колокольчик «{title}» ещё не на дереве");
+    assert!(tale(&trip).ends_with(&bell));
 }
 
 fn name_port(name: Name) -> Port {

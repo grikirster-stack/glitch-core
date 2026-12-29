@@ -344,7 +344,7 @@ pub(super) fn toy_failed(rival: Bot) -> String {
 
 impl GameWorld {
     /// Имя соперника: сосед зовётся по-своему, игрок — ником (`_rival_name`).
-    pub(super) fn yard_name(&self, id: Id) -> String {
+    pub(in crate::world) fn yard_name(&self, id: Id) -> String {
         match Bot::of(id) {
             Some(bot) => bot.name().to_owned(),
             None => self

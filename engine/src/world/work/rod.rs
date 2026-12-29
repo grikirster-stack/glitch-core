@@ -20,7 +20,7 @@ use crate::{
     world::{
         building::is_fair_neighbor,
         fish::{bite_time, stock, worker_trip, Water},
-        Pace, STEP,
+        Cause, Pace, STEP,
     },
 };
 use alloc::{format, string::String};
@@ -288,7 +288,7 @@ impl GameWorld {
         let left = self.bank(self.linked_pail(i), owner, 1, false);
         let is_ours = owner == Some(self.uid);
         if is_ours {
-            self.purse.earn(left);
+            self.purse.earn(left, Cause::Fisher);
         }
         self.note_fish(owner, household::CATCH, 1);
         self.count_moved(i, 1);
@@ -476,7 +476,7 @@ impl GameWorld {
             return "Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил."
                 .into();
         }
-        self.purse.earn(1);
+        self.purse.earn(1, Cause::Rod);
         self.note_fish(Some(self.uid), household::CATCH, 1);
         let left = self.rod(i).map_or(String::new(), Rod::stock);
         format!("Рыбка поймана! В воде осталось: {left}.")
@@ -492,7 +492,7 @@ impl GameWorld {
         let owner = self.place(i).owner.filter(|&owner| owner == self.uid);
         let pail = owner.and_then(|_| self.linked_pail(i));
         let from_pail = pail.is_some_and(|pail| self.pay(pail, owner, FISH_RESTOCK));
-        if !from_pail && !self.purse.spend(FISH_RESTOCK) {
+        if !from_pail && !self.purse.spend(FISH_RESTOCK, Cause::Pond) {
             return STOCK_HOW.into();
         }
         if let Some(pond) = self.rod_pond(i) {

@@ -58,6 +58,7 @@ mod rest;
 mod rocket;
 mod seven;
 mod show;
+mod sight;
 mod ski;
 mod story;
 mod street;
