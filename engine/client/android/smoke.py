@@ -1,14 +1,19 @@
-"""На чистом эмуляторе проверьте главное меню, игру, паузу и загрузку после остановки процесса."""
+"""На чистом эмуляторе проверьте главное меню, игру, паузу, загрузку после остановки процесса и «Обновить»."""
 from configparser import ConfigParser
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
 import re
 import subprocess
+import threading
 import time
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
 CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
 PACKAGE = "com.glitchcore.episode"
+RELEASES = "https://github.com/grikirster-stack/glitch-core/releases"
 
 
 def check(ok, message):
@@ -42,6 +47,35 @@ def wait_for_launcher(adb):
         time.sleep(0.5)
 
 
+@contextmanager
+def news(version):
+    """Файл канала с такой версией на этом компьютере. Ответ — его адрес для эмулятора и список запросов."""
+    tag = "rust-v" + version
+    link = f"{RELEASES}/download/{tag}/mur-glitch-{tag}-android.apk"
+    body = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
+                       "page": f"{RELEASES}/tag/{tag}", "files": {"android": {"url": link}}}).encode()
+    asked = []
+
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append((self.path, dict(self.headers)))
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        # Так эмулятор зовёт компьютер, на котором он запущен.
+        yield f"http://10.0.2.2:{server.server_port}/rust.json", link, asked
+    finally:
+        server.shutdown()
+
+
 def test(adb):
     def events():
         return adb("logcat", "-d", "-v", "raw", "-s", "MurEpisode:I").splitlines()
@@ -66,8 +100,8 @@ def test(adb):
         check(state is not None, f"Нет события {kind}. Журнал: {events()[offset:]}")
         return state
 
-    def start():
-        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
+    def start(*extras):
+        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode", *extras)
         frame = wait("FRAME")
         # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
         for _ in range(20):
@@ -348,6 +382,25 @@ def test(adb):
     back()
     leave()
     time.sleep(1)
+
+    # Вышла новая версия: меню зовёт обновиться, спрашивает ещё раз и отдаёт ссылку браузеру.
+    adb("shell", "am", "force-stop", PACKAGE)
+    offset = len(events())
+    with news("9.9.9") as (channel, link, asked):
+        start("--es", "version", "0.0.1", "--es", "channel", channel)
+        check(numbers(wait("NEWS")).get("update") == 1, "Меню не узнало о новой версии")
+        check(find("LINK", 1) is None, "Браузер открылся без нажатия")
+        time.sleep(1)
+        press(540, y=25)
+        check(wait("LINK") == link, "Браузеру отдали не ту ссылку")
+        check([path for path, _ in asked] == ["/rust.json"] * 2, f"Лишние запросы: {asked}")
+        agents = {headers.get("User-Agent") for _, headers in asked}
+        check(agents == {"glitch-core-update-check"}, f"Игра назвалась иначе: {agents}")
+    # Вернулись из браузера: на экране — что делать со скачанным файлом.
+    time.sleep(2)
+    offset = len(events())
+    check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
+    check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
 
 
 def main():

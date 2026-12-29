@@ -16,6 +16,7 @@ mod screen;
 mod text;
 mod title;
 mod tr;
+mod update;
 mod worlds;
 
 use atlas::Page;
@@ -48,6 +49,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 pub use tr::{set_launch_language, set_system_language};
+pub use update::{set_launch_channel, set_launch_version};
 use worlds::flights;
 
 /// Обычный кадр. Под экран другой формы он шире или выше.
@@ -215,6 +217,8 @@ pub struct App {
     report: Option<String>,
     /// Что записало прошлое падение игры, пока о нём не рассказали.
     crash: Option<String>,
+    /// Вышла ли новая версия.
+    updates: update::Updates,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -315,6 +319,7 @@ impl App {
             letter: None,
             report: None,
             crash: problem::last_crash(dir),
+            updates: update::Updates::new(problem::build().0),
             refusal: None,
             gallery: None,
             slot,
@@ -539,6 +544,29 @@ impl App {
             Some(scene) => scene.reported(done),
             None => self.menu_reported(done),
         }
+    }
+
+    /// Адрес, по которому игра просит спросить в сети: не вышла ли новая версия. Систему она при этом не ждёт —
+    /// ответ вернётся в [`App::web_answered`].
+    pub fn asks_web(&mut self) -> Option<&'static str> {
+        self.updates.asks()
+    }
+
+    /// Ответ по этому адресу. `None` — сети нет или страница не нашлась: игра промолчит.
+    pub fn web_answered(&mut self, body: Option<&[u8]>) {
+        if self.updates.answered(body) {
+            self.launch_update();
+        }
+    }
+
+    /// Ссылка, которую игрок просит открыть в браузере. Вышло ли — в [`App::link_opened`].
+    pub fn asks_link(&mut self) -> Option<String> {
+        self.updates.asks_link()
+    }
+
+    /// Открылся ли браузер.
+    pub fn link_opened(&mut self, done: bool) {
+        self.menu_link_opened(done);
     }
 
     /// Открыт ли мир, где вместе с игроком могут быть друзья: такой никого не ждёт.

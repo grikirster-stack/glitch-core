@@ -1,6 +1,6 @@
 //! Сколько занимают шаг мира и рисунок кадра. Цифры показывает нажатие на часы: по ним на телефоне
 //! видно, хватает ли рисования без видеокарты (docs/adr/0037-rust-engine.md).
-use crate::{render::Canvas, text, title};
+use crate::{problem, render::Canvas, text, title, update};
 use std::{collections::VecDeque, time::Duration};
 
 /// Столько последних кадров в счёте: около четырёх секунд.
@@ -34,12 +34,15 @@ fn number(value: f32) -> String {
     format!("{value:.1}").replace('.', ",")
 }
 
-/// Опознавательная строка в отчёте. В Actions это номер из названия preview и ревизия;
-/// локальную сборку не называем официальной. Не используем номер сетевого протокола вместо релиза.
-fn build_stamp(run: Option<&str>, revision: Option<&str>) -> Option<String> {
+/// Опознавательная строка в отчёте. У выпуска это версия, у сборки из PR — номер запуска в Actions, и у всех —
+/// ревизия; локальную сборку не называем официальной. Номер сетевого протокола версию не заменяет.
+fn build_stamp(release: &str, run: Option<&str>, revision: Option<&str>) -> Option<String> {
     let revision = revision?.get(..8)?;
     if !revision.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
+    }
+    if update::is_version(release) {
+        return Some(format!("Rust {release} · {revision}"));
     }
     match run {
         Some(number) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => {
@@ -91,6 +94,7 @@ impl Meter {
             row("Рисунок", draw, slow_draw),
         ];
         lines.extend(build_stamp(
+            problem::build().0,
             option_env!("GITHUB_RUN_NUMBER"),
             option_env!("GITHUB_SHA").or(option_env!("MUR_PLAYTEST_REV")),
         ));
@@ -141,16 +145,16 @@ mod tests {
     }
 
     #[test]
-    fn build_id_names_the_preview_or_the_local_revision() {
-        assert_eq!(
-            build_stamp(Some("415"), Some("cd44eebb0abcdef0")).as_deref(),
-            Some("Rust #415 · cd44eebb")
-        );
-        assert_eq!(
-            build_stamp(None, Some("cd44eebb0")).as_deref(),
-            Some("Rust · cd44eebb")
-        );
-        assert_eq!(build_stamp(Some("415"), None), None);
-        assert_eq!(build_stamp(None, Some("abcdefgh")), None);
+    fn build_id_names_the_release_the_run_or_the_local_revision() {
+        let revision = Some("cd44eebb0abcdef0");
+        for (release, run, stamp) in [
+            ("0.94.0", Some("460"), "Rust 0.94.0 · cd44eebb"),
+            ("", Some("415"), "Rust #415 · cd44eebb"),
+            ("", None, "Rust · cd44eebb"),
+        ] {
+            assert_eq!(build_stamp(release, run, revision).as_deref(), Some(stamp));
+        }
+        assert_eq!(build_stamp("", Some("415"), None), None);
+        assert_eq!(build_stamp("0.94.0", None, Some("abcdefgh")), None);
     }
 }
