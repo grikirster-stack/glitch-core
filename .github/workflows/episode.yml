@@ -95,6 +95,8 @@ jobs:
       # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки.
       - run: cargo test --workspace --no-fail-fast --locked --offline
         env:
+          # Тесты считают целые миры: с оптимизацией они быстрее, чем дольше сборка (tools/engine_check.py).
+          CARGO_PROFILE_DEV_OPT_LEVEL: 1
           # Тест сам импортирует ровно эти данные и проверяет вход в поляну от двери обсерватории.
           MUR_MEETING_SAVE: ${{ runner.temp }}/Meeting.mgw
       - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline

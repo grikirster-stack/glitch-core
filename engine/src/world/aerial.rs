@@ -1,0 +1,353 @@
+//! Радисты Тим и Кир у Большого дерева: когда приходят, где ставят антенну и когда начинают сценку. Сами
+//! сценки и рисунок — в [`crate::aerial`].
+//!
+//! Они услышали тот же стук, что и игрок, и приходят наутро после первого ответа. Клеток радисты не занимают:
+//! копать и строить на их месте можно, и тогда они переедут рядом. На Godot их нет, поэтому сверки с ней
+//! включают [`GameWorld::bell_only`], и радисты остаются дома.
+
+use super::{knock::Stage, GameWorld, Speech, STEP};
+use crate::{
+    aerial::{Line, Site, Voice, SKITS, STAR_NOISE},
+    catalog::Tile,
+    godot::Variant,
+    hero::Hero,
+    light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
+    math::Vec2,
+    sound::Sound,
+    state::State,
+    terrain::WIDTH,
+    worldgen::Cell,
+};
+use core::mem::replace;
+
+/// Слева от мачты три клетки занимает ящик с Тимом, а справа через одну стоит Кир.
+const DESK: i32 = -3;
+const KIR: i32 = 2;
+/// Столько клеток над травой под мачтой свободно.
+const TALL: i32 = 4;
+/// Ближе к лагерю стоят указатель справа и батут слева, а дальше радистов не найдут.
+const NEAR: (i32, i32) = (19, 21);
+const FAR: i32 = 90;
+/// Котолёту нужны свои три клетки и дверца.
+const PAD: i32 = 6;
+/// Как часто смотрят, цело ли место, и как часто ищут новое, если его нигде нет.
+const TICK: f64 = 0.5;
+const SEARCH: f64 = 5.0;
+
+/// С такого расстояния до мачты радистов видно, ближе они начинают сценку сами, а дальше — бросают.
+const SEEN: f64 = 230.0;
+const MEETS: f64 = 84.0;
+const LEAVES: f64 = 250.0;
+/// До котика достаёт клавиша E.
+const TALK: f64 = 46.0;
+/// Реплику, которую только что начали, E не проглатывает.
+const SKIP: f64 = 0.4;
+/// Звёзды слушают не чаще раза в столько дней.
+const STAR_EVERY: i64 = 4;
+/// Лампа над трансивером.
+const LAMP: f64 = 0.45;
+
+const NEWS: &str =
+    "Тим и Кир тоже услышали стук и поставили у Большого дерева антенну. Подойди к ним!";
+
+/// Радисты одного мира.
+#[derive(Clone, Debug, Default, State)]
+pub struct Aerial {
+    /// Где стоит антенна. `None` — ещё не пришли, или встать негде.
+    pub site: Option<Site>,
+    /// Часы рисунка.
+    pub time: f64,
+    /// Через сколько секунд снова посмотреть на место.
+    wait: f64,
+    lamp: Option<LightId>,
+    /// Об антенне уже сказали.
+    is_known: bool,
+    /// Сколько сценок сыграно, не считая [`STAR_NOISE`]: по этому счёту идёт следующая.
+    played: i64,
+    /// В какой день сценку в последний раз начали сами и в какой — слушали звёзды.
+    day: i64,
+    star_day: i64,
+    play: Option<Play>,
+}
+
+/// Сценка, которую сейчас играют.
+#[derive(Clone, Copy, Debug, State)]
+struct Play {
+    skit: usize,
+    line: usize,
+    /// Сколько секунд висит реплика.
+    age: f64,
+}
+
+impl Play {
+    fn line(&self) -> &'static Line {
+        &SKITS[self.skit][self.line]
+    }
+}
+
+impl Aerial {
+    pub(super) fn read(game: &Variant) -> Self {
+        let Some(file) = game.get("aerial") else {
+            return Self::default();
+        };
+        let number = |key| file.int(key, 0).max(0);
+        Self {
+            is_known: true,
+            played: number("played"),
+            day: number("day"),
+            star_day: number("star_day"),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn save(&self, game: &mut Variant) {
+        if !self.is_known {
+            return game.set_or_drop("aerial", None::<Variant>);
+        }
+        let mut file = Variant::Nil;
+        file.set("played", self.played);
+        file.set("day", self.day);
+        file.set("star_day", self.star_day);
+        game.set("aerial", file);
+    }
+
+    /// Реплика, которая сейчас звучит, и её облачко.
+    pub fn line(&self) -> Option<(&'static Line, Speech)> {
+        let play = self.play.as_ref()?;
+        let line = play.line();
+        let speech = Speech {
+            text: line.words.into(),
+            age: play.age,
+            left: line.lasts() - play.age,
+        };
+        Some((line, speech))
+    }
+
+    /// Какая сценка следующая. Первая — знакомство, а иногда вечером слушают звёзды.
+    fn next_skit(&mut self, day: i64, is_dark: bool) -> usize {
+        let is_time = self.star_day == 0 || day >= self.star_day + STAR_EVERY;
+        if self.played > 0 && is_dark && is_time {
+            self.star_day = day;
+            return STAR_NOISE;
+        }
+        let round = SKITS.len() as i64 - 2;
+        let skit = match self.played {
+            0 => 0,
+            played => STAR_NOISE + 1 + ((played - 1) % round) as usize,
+        };
+        self.played += 1;
+        skit
+    }
+}
+
+impl GameWorld {
+    /// Пришли ли радисты: дома, когда на первый стук уже ответили.
+    fn has_aerial(&self) -> bool {
+        self.knock.stage >= Stage::Gift
+            && !self.bell_only
+            && self.has_prologue()
+            && self.yard_stands()
+    }
+
+    pub(super) fn tend_aerial(&mut self) {
+        // Пока мир живёт без котика, они ждут его там же, где стояли.
+        if self.on_paper {
+            return;
+        }
+        self.aerial.wait -= STEP;
+        if self.aerial.wait <= 0.0 {
+            self.aerial.wait = TICK;
+            self.settle_aerial();
+        }
+        if let Some(site) = self.aerial.site {
+            self.aerial.time += STEP;
+            self.play_skit(site);
+        }
+    }
+
+    /// Место застроили, раскопали или на нём сел котолёт — радисты переезжают на ближайшее свободное.
+    fn settle_aerial(&mut self) {
+        let old = self.aerial.site;
+        let site = if !self.has_aerial() {
+            None
+        } else if old.is_some_and(|site| self.is_site_free(site)) {
+            return;
+        } else {
+            self.find_site()
+        };
+        if site.is_none() {
+            self.aerial.wait = SEARCH;
+        }
+        if site == old {
+            return;
+        }
+        (self.aerial.site, self.aerial.play) = (site, None);
+        if let Some(lamp) = self.aerial.lamp.take() {
+            self.lights.remove(lamp);
+        }
+        self.aerial.lamp = site.map(|site| {
+            let Vec2 { x, y } = site.seat(Voice::Air).offset(0.0, -14.0);
+            self.lights.add(Light {
+                x,
+                y,
+                radius: RADIUS + RADIUS_PER_POWER * LAMP,
+                power: LAMP,
+            })
+        });
+    }
+
+    /// Ближайшее к Большому дереву место, где почти ровно. При равном расстоянии — справа.
+    fn find_site(&self) -> Option<Site> {
+        let camp = self.land.camp.x;
+        let (right, left) = NEAR;
+        let lots = (0..FAR).flat_map(|away| [camp + right + away, camp - left - away]);
+        let mut lots = lots.filter(|&x| (1 - DESK..WIDTH as i32 - KIR - 1).contains(&x));
+        lots.find_map(|x| {
+            let floor = |right: i32| self.land.grass(x + right) - 1;
+            let y = floor(0);
+            let (desk, kir) = (y - floor(-1), y - floor(KIR));
+            let is_level = (DESK..0).all(|right| floor(right) == floor(-1));
+            let site = Site {
+                mast: Cell { x, y },
+                desk,
+                kir,
+            };
+            let is_gentle = [desk, kir].iter().all(|up| (-1..=1).contains(up));
+            (is_level && is_gentle && self.is_site_free(site)).then_some(site)
+        })
+    }
+
+    /// Под мачтой, ящиком и котиками твердь, а над ними пусто: ни построек, ни деревьев, ни табличек. На
+    /// мостовой Мурграда и во дворе соседа радистов не ждут.
+    fn is_site_free(&self, site: Site) -> bool {
+        let Cell { x, y } = site.mast;
+        let top = y - site.raise() - TALL + 1;
+        let columns = x + DESK..=x + KIR;
+        // Низ столбца. Между мачтой и Киром никто не стоит: там важно лишь, чтобы не мешала земля.
+        let floor = |column: i32| match column - x {
+            right if right < 0 => (y - site.desk, true),
+            1 => (y - 1, false),
+            KIR => (y - site.kir, true),
+            _ => (y, true),
+        };
+        // Дешёвое — раньше: на склоне до построек и растений дело не доходит.
+        let is_clear = columns.clone().all(|x| {
+            let (y, is_ground) = floor(x);
+            let holds =
+                || self.cells.solid(self.cells.tile(x, y + 1)) && !self.is_protected(x, y + 1);
+            (!is_ground || holds()) && (top..=y).all(|y| self.cells.tile(x, y) == Tile::AIR.0)
+        });
+        if !is_clear {
+            return false;
+        }
+        let is_here = |cell: Cell| columns.contains(&cell.x) && (top..=y + 2).contains(&cell.y);
+        let signs = self.land.signs.iter().map(|sign| sign.cell);
+        let terminals = self.land.terminals.iter().map(|terminal| terminal.cell);
+        let buildings = self.buildings.iter().map(|building| building.cell);
+        let plants = self.plants.iter().filter(|plant| plant.alive);
+        let plants = plants.map(|plant| {
+            let (x, y) = plant.stands();
+            Cell { x, y }
+        });
+        let mut things = signs.chain(terminals).chain(buildings).chain(plants);
+        let rocket = self.voyage.rocket.as_ref();
+        !things.any(is_here) && rocket.is_none_or(|rocket| (rocket.cell.x - x).abs() > PAD)
+    }
+
+    // ------------------------------------------------------------------ СЦЕНКИ
+
+    fn play_skit(&mut self, site: Site) {
+        let at = site.root();
+        let sees = |hero: &Hero| !hero.is_dead() && !hero.indoors;
+        let gaps = self.cats().filter(|hero| sees(hero));
+        let gap = gaps.map(|hero| hero.position.distance_to(at));
+        let gap = gap.fold(f64::INFINITY, f64::min);
+        if gap < SEEN && !replace(&mut self.aerial.is_known, true) {
+            self.tell_all(NEWS);
+        }
+        let Some(play) = &mut self.aerial.play else {
+            // Пока звонит колокольчик или поёт семёрка, слушают и они.
+            let is_quiet = !self.knock.is_ringing() && self.rainbow.concert.is_none();
+            if gap < MEETS && is_quiet && self.aerial.day != self.clock.day {
+                self.start_skit(site);
+            }
+            return;
+        };
+        play.age += STEP;
+        if gap > LEAVES {
+            self.aerial.play = None;
+        } else if play.age >= play.line().lasts() {
+            self.next_line(site);
+        }
+    }
+
+    fn start_skit(&mut self, site: Site) {
+        let day = self.clock.day;
+        let is_dark = self.is_awake_below();
+        self.aerial.day = day;
+        let skit = self.aerial.next_skit(day, is_dark);
+        self.say_line(
+            site,
+            Play {
+                skit,
+                line: 0,
+                age: 0.0,
+            },
+        );
+    }
+
+    fn next_line(&mut self, site: Site) {
+        let Some(play) = self.aerial.play.take() else {
+            return;
+        };
+        let line = play.line + 1;
+        if line < SKITS[play.skit].len() {
+            self.say_line(
+                site,
+                Play {
+                    line,
+                    age: 0.0,
+                    ..play
+                },
+            );
+        }
+    }
+
+    /// Тим мяукает пониже, Кир повыше, а эфир шипит.
+    fn say_line(&mut self, site: Site, play: Play) {
+        let who = play.line().who;
+        self.aerial.play = Some(play);
+        let at = site.seat(who);
+        match who {
+            Voice::Tim => self.hear_from(at, Sound::CatMeow, -13.0, 0.82..=0.94),
+            Voice::Kir => self.hear_from(at, Sound::CatMeow, -12.0, 1.22..=1.42),
+            Voice::Air => self.hear_from(at, Sound::LavaHiss, -20.0, 1.5..=1.7),
+        }
+    }
+
+    /// Тот из двоих, до кого ближе, и далеко ли он от котика, чей ход.
+    pub(super) fn aerial_near(&self) -> Option<(f64, Vec2)> {
+        let site = self.aerial.site.filter(|_| !self.hero.indoors)?;
+        let seats = [Voice::Tim, Voice::Kir].map(|who| site.seat(who));
+        let gaps = seats.map(|at| (self.hero.position.distance_to(at), at));
+        gaps.into_iter().min_by(|(a, _), (b, _)| a.total_cmp(b))
+    }
+
+    /// С кем из радистов заговорит клавиша E: середина его тела.
+    pub fn aerial_at_hand(&self) -> Option<Vec2> {
+        let (gap, at) = self.aerial_near()?;
+        (gap < TALK).then_some(at)
+    }
+
+    /// E у радистов: дальше по сценке, а если молчат — следующая.
+    pub(super) fn ask_aerial(&mut self) {
+        let Some(site) = self.aerial.site else {
+            return;
+        };
+        match &self.aerial.play {
+            Some(play) if play.age < SKIP => {}
+            Some(_) => self.next_line(site),
+            None => self.start_skit(site),
+        }
+    }
+}

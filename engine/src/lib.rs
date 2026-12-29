@@ -55,6 +55,7 @@ pub mod daily;
 pub mod fair;
 
 // Картинка.
+pub mod aerial;
 pub mod art;
 pub mod ball;
 pub mod beast;
