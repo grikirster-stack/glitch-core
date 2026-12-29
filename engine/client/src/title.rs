@@ -716,7 +716,7 @@ impl App {
             return self.heed_settings(plea);
         }
         if let Some(page) = &mut menu.update {
-            let spot = page.key(a);
+            let spot = page.key(&self.updates, a);
             return self.heed_update(spot);
         }
         if let Some(lobby) = &mut menu.lobby {
@@ -802,7 +802,7 @@ impl App {
             return page.hit(&self.profile, x, y).map(Target::Settings);
         }
         if let Some(page) = &menu.update {
-            return page.hit(x, y).map(Target::Update);
+            return page.hit(&self.updates, x, y).map(Target::Update);
         }
         if let Some(lobby) = &menu.lobby {
             return lobby.hit(x, y).map(Target::Lobby);
@@ -1173,7 +1173,7 @@ impl App {
                 Some(Target::Update(spot)) => Some(spot),
                 _ => None,
             };
-            return page.draw(c, self.updates.is_busy(), menu.steered, at, held.is_some());
+            return page.draw(c, &self.updates, menu.steered, at, held.is_some());
         }
         if let Some(lobby) = &menu.lobby {
             let at = match pointed {
@@ -1296,9 +1296,8 @@ impl App {
                 About => action(c, rect, "Об игре", selected),
                 Settings => action(c, rect, "Настройки", selected),
                 Update => {
-                    if let Some(found) = self.updates.found() {
-                        let busy = self.updates.is_busy();
-                        update::draw_button(c, &found.version, busy, selected, pressed);
+                    if self.updates.found().is_some() {
+                        update::draw_button(c, &self.updates, selected, pressed);
                     }
                 }
                 Language => {

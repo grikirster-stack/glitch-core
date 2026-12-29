@@ -1,38 +1,67 @@
 //! Кнопка «Обновить до X» и страница «Новая версия» (`_open_update` и `show_update_steps` в
-//! scripts/ui/main_menu.gd). Файл качает браузер, а страница говорит по шагам, что с ним сделать: архив сам себя не
-//! ставит, и новая игра уже оставалась в «Загрузках» нераспакованной, пока рядом ждала старая папка.
-use super::{centered, page, panel, shade, wide_button, Rect, GOLD, LIGHT, TEXT};
-use crate::{render::Canvas, text, tr::Lang, Action, App};
+//! scripts/ui/main_menu.gd). На Windows игра качает новую версию сама, и страница показывает, сколько осталось, а потом
+//! зовёт перезапустить. Там, где файл качает браузер, она говорит по шагам, что с ним сделать: архив сам себя не ставит,
+//! и новая игра уже оставалась в «Загрузках» нераспакованной, пока рядом ждала старая папка.
+use super::{
+    centered, page, panel, primary, shade, wide_button, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT,
+};
+use crate::{
+    render::Canvas,
+    text,
+    tr::Lang,
+    update::{Load, Updates, PROGRAM},
+    Action, App,
+};
 
 /// Кнопка в правом верхнем углу меню, напротив языка: янтарная, другой такой в меню нет.
 pub(super) const PLACE: Rect = (448, 6, 184, 38);
 const AMBER: [u32; 3] = [0x6b4a14, 0x855c1a, 0x523810];
-/// Как зовут программу в архиве для Windows (`engine/release/release.py`). В общем переводе стоит имя версии на Godot.
-const PROGRAM: [&str; 2] = ["glitch-core.exe", "mur-glitch.exe"];
+/// Программа версии на Godot: её называет общий перевод.
+const GODOT_PROGRAM: &str = "glitch-core.exe";
 
 const TOP: i32 = 62;
 const BOTTOM: i32 = 268;
 /// Букв в строке: крупно и мелко.
 const LETTERS: (usize, usize) = (43, 86);
-const BACK: Rect = (60, 312, 150, 34);
-const AGAIN: Rect = (222, 312, 216, 34);
-const QUIT: Rect = (450, 312, 130, 34);
+/// Полоска загрузки.
+const BAR: Rect = (60, 196, 520, 18);
+const LEFT: Rect = (60, 312, 150, 34);
+const MIDDLE: Rect = (222, 312, 216, 34);
+const RIGHT: Rect = (450, 312, 130, 34);
+/// Вторая кнопка из двух: слова на ней длинные.
+const WIDE: Rect = (222, 312, 358, 34);
 
 /// Что нажали.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Spot {
     Back,
-    /// «Скачать ещё раз».
+    /// «Скачать ещё раз» у браузера, «Ещё раз» у своей загрузки.
     Again,
     /// Пока старая игра открыта, её папку не удалить. На телефоне новая ставится поверх, и выхода нет.
     Quit,
+    /// Своя загрузка не идёт или не нравится: пусть качает браузер.
+    Browser,
+    /// Новая игра на месте: закрыть эту и открыть её.
+    Restart,
+}
+
+/// Что сейчас на странице.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Sheet {
+    /// Файл качает браузер: что с ним делать, по шагам.
+    Steps,
+    /// Качаем сами: пришло столько байт из стольких.
+    Loading(usize, usize),
+    Ready,
+    Trouble,
 }
 
 pub(super) struct Page {
     lang: Lang,
     version: String,
     system: &'static str,
-    focus: Spot,
+    /// Куда игрок сам поставил рамку.
+    focus: Option<Spot>,
     /// Браузер не открылся.
     pub failed: bool,
 }
@@ -43,13 +72,23 @@ impl Page {
             lang,
             version: version.into(),
             system,
-            focus: Spot::Back,
+            focus: None,
             failed: false,
         }
     }
 
     fn is_phone(&self) -> bool {
         self.system == "android"
+    }
+
+    fn sheet(updates: &Updates) -> Sheet {
+        match updates.load() {
+            _ if updates.is_by_browser() => Sheet::Steps,
+            Load::Idle => Sheet::Loading(0, 1),
+            Load::Going(got, size) => Sheet::Loading(got, size),
+            Load::Ready => Sheet::Ready,
+            Load::Failed => Sheet::Trouble,
+        }
     }
 
     /// Что делать со скачанным файлом, по порядку.
@@ -61,31 +100,58 @@ impl Page {
             steps.push("Открой скачанный архив, нажми «Извлечь все» и в новой папке запусти glitch-core.exe.");
             steps.push("Старую игру закрой и больше не открывай. Твои миры и котик останутся: они лежат отдельно.");
         }
-        let words = |step: &str| self.lang.text(step).replace(PROGRAM[0], PROGRAM[1]);
+        let words = |step: &str| self.lang.text(step).replace(GODOT_PROGRAM, PROGRAM);
         steps.into_iter().map(words).collect()
     }
 
-    fn note(&self) -> &'static str {
-        if self.failed {
-            "Браузер не открылся. Позови взрослого: новая игра лежит на странице"
-        } else if self.is_phone() {
-            "Не получается — позови взрослого."
-        } else {
+    /// Абзацы страницы на языке игрока.
+    fn paragraphs(&self, sheet: Sheet) -> Vec<String> {
+        let words = match sheet {
+            Sheet::Steps => {
+                let numbered = (1..).zip(self.steps());
+                return numbered.map(|(n, step)| format!("{n}. {step}")).collect();
+            }
+            Sheet::Loading(..) => {
+                "Новая игра качается сама. Подожди здесь или вернись в меню: она всё равно докачается."
+            }
+            Sheet::Ready => {
+                "Новая игра готова! Нажми «Перезапустить», и откроется уже она. Твои миры и котик останутся."
+            }
+            Sheet::Trouble => {
+                "Не получилось: новая игра не скачалась или не встала на место. Попробуй ещё раз или скачай её через браузер."
+            }
+        };
+        vec![self.lang.text(words).into()]
+    }
+
+    fn note(&self, sheet: Sheet) -> &'static str {
+        match sheet {
+            Sheet::Steps if self.failed => {
+                "Браузер не открылся. Позови взрослого: новая игра лежит на странице"
+            }
+            Sheet::Steps if self.is_phone() => "Не получается — позови взрослого.",
             // Удалять папки ребёнка одного не зовём.
-            "Не получается — позови взрослого. Вместе удалите и папку старой игры."
+            Sheet::Steps => "Не получается — позови взрослого. Вместе удалите и папку старой игры.",
+            Sheet::Trouble => "Не получается — позови взрослого.",
+            Sheet::Loading(..) | Sheet::Ready => "",
         }
     }
 
-    /// Шаги крупно, если влезают на страницу, иначе мелко. Ответ — размер букв и строки; между шагами пусто.
-    fn lines(&self) -> (i32, Vec<String>) {
+    /// Абзацы крупно, если влезают на страницу, иначе мелко. Ответ — размер букв и строки; между абзацами пусто.
+    fn lines(&self, sheet: Sheet) -> (i32, Vec<String>) {
+        let low = if matches!(sheet, Sheet::Loading(..)) {
+            BAR.1 - 16
+        } else {
+            BOTTOM
+        };
         let fit = |big: i32, letters: usize| {
             let mut rows = Vec::new();
-            for (number, step) in (1..).zip(self.steps()) {
-                rows.extend(text::wrap(&format!("{number}. {step}"), letters));
+            for words in self.paragraphs(sheet) {
+                rows.extend(text::wrap(&words, letters));
                 rows.push(String::new());
             }
             rows.pop();
-            (rows.len() as i32 * Self::row(big) <= BOTTOM - TOP).then_some((big, rows))
+            (rows.len() as i32 * Self::row(big) <= low - TOP).then_some((big, rows))
         };
         let small = || fit(1, LETTERS.1).unwrap_or_default();
         fit(2, LETTERS.0).unwrap_or_else(small)
@@ -95,19 +161,37 @@ impl Page {
         7 * big + 4
     }
 
-    fn spots(&self) -> Vec<(Spot, Rect, &'static str)> {
-        let mut spots = vec![
-            (Spot::Back, BACK, "Назад"),
-            (Spot::Again, AGAIN, "Скачать ещё раз"),
-        ];
-        if !self.is_phone() {
-            spots.push((Spot::Quit, QUIT, "Выход"));
+    /// Кнопки внизу. Первая — та, на которой рамка стоит сначала.
+    fn spots(&self, sheet: Sheet) -> Vec<(Spot, Rect, &'static str)> {
+        let back = (Spot::Back, LEFT, "Назад");
+        match sheet {
+            Sheet::Steps => {
+                let mut spots = vec![back, (Spot::Again, MIDDLE, "Скачать ещё раз")];
+                if !self.is_phone() {
+                    spots.push((Spot::Quit, RIGHT, "Выход"));
+                }
+                spots
+            }
+            Sheet::Loading(..) => vec![back, (Spot::Browser, MIDDLE, "Через браузер")],
+            Sheet::Ready => vec![(Spot::Restart, WIDE, "Перезапустить"), back],
+            Sheet::Trouble => vec![
+                (Spot::Again, MIDDLE, "Ещё раз"),
+                back,
+                (Spot::Browser, RIGHT, "Браузер"),
+            ],
         }
-        spots
     }
 
-    pub fn hit(&self, x: i32, y: i32) -> Option<Spot> {
-        let mut spots = self.spots().into_iter();
+    fn focused(&self, sheet: Sheet) -> Spot {
+        let spots = self.spots(sheet);
+        let kept = self
+            .focus
+            .filter(|focus| spots.iter().any(|spot| spot.0 == *focus));
+        kept.unwrap_or(spots[0].0)
+    }
+
+    pub fn hit(&self, updates: &Updates, x: i32, y: i32) -> Option<Spot> {
+        let mut spots = self.spots(Self::sheet(updates)).into_iter();
         let hit = spots.find(|&(_, (left, top, wide, tall), _)| {
             (left..left + wide).contains(&x) && (top..top + tall).contains(&y)
         });
@@ -115,93 +199,140 @@ impl Page {
     }
 
     /// Клавиши и геймпад: рамка ходит по кнопкам внизу. Ответ — что нажали.
-    pub fn key(&mut self, action: Action) -> Option<Spot> {
-        let spots = self.spots();
-        let now = spots.iter().position(|&(spot, ..)| spot == self.focus);
-        let now = now.unwrap_or(0);
+    pub fn key(&mut self, updates: &Updates, action: Action) -> Option<Spot> {
+        let sheet = Self::sheet(updates);
+        let mut spots = self.spots(sheet);
+        spots.sort_by_key(|&(_, (left, ..), _)| left);
+        let focus = self.focused(sheet);
+        let now = spots.iter().position(|spot| spot.0 == focus).unwrap_or(0);
         let next = match action {
             Action::Close => return Some(Spot::Back),
-            Action::Enter | Action::Jump | Action::Use => return Some(self.focus),
+            Action::Enter | Action::Jump | Action::Use => return Some(focus),
             Action::Left | Action::Up => now.saturating_sub(1),
             Action::Right | Action::Down | Action::Save => (now + 1).min(spots.len() - 1),
             _ => now,
         };
-        self.focus = spots[next].0;
+        self.focus = Some(spots[next].0);
         None
     }
 
-    /// `busy` — «Скачать ещё раз» нажали, и игра спрашивает, нет ли версии свежее.
     pub fn draw(
         &self,
         c: &mut Canvas<'_>,
-        busy: bool,
+        updates: &Updates,
         steered: bool,
         pointed: Option<Spot>,
         held: bool,
     ) {
-        let lang = self.lang;
+        let (lang, sheet) = (self.lang, Self::sheet(updates));
         let title = lang.text("Новая версия %s").replace("%s", &self.version);
         page(c, &title, 3);
-        let (big, rows) = self.lines();
+        let (big, rows) = self.lines(sheet);
         for (i, row) in (0..).zip(&rows) {
             c.label(60, TOP + i * Self::row(big), big, row, TEXT);
         }
-        let ink = if self.failed { GOLD } else { LIGHT };
-        let mut notes = text::wrap(lang.text(self.note()), LETTERS.1);
-        if self.failed {
+        if let Sheet::Loading(got, size) = sheet {
+            self.draw_bar(c, got, size);
+        }
+        let failed = self.failed && sheet == Sheet::Steps;
+        let mut notes = text::wrap(lang.text(self.note(sheet)), LETTERS.1);
+        if failed {
             notes.push("github.com/grikirster-stack/glitch-core/releases".into());
         }
         for (i, row) in (0..).zip(&notes) {
+            let ink = if failed { GOLD } else { LIGHT };
             c.label(60, BOTTOM + 8 + i * Self::row(1), 1, row, ink);
         }
-        for (spot, rect, words) in self.spots() {
+        for (spot, rect, words) in self.spots(sheet) {
             let on = if steered {
-                spot == self.focus
+                spot == self.focused(sheet)
             } else {
                 pointed == Some(spot)
             };
-            let words = if spot == Spot::Again && busy {
+            let words = if spot == Spot::Again && updates.is_busy() {
                 "Проверяю версию…"
             } else {
                 words
             };
-            wide_button(c, rect, lang.text(words), on, shade(on, held));
+            let fill = if spot == Spot::Restart {
+                primary(on, held)
+            } else {
+                shade(on, held)
+            };
+            wide_button(c, rect, lang.text(words), on, fill);
         }
+    }
+
+    /// Полоска и «3,2 из 7,9 МБ» под ней.
+    fn draw_bar(&self, c: &mut Canvas<'_>, got: usize, size: usize) {
+        let (x, y, wide, tall) = BAR;
+        panel(c, BAR, BORDER, INK);
+        let full = (got as u64 * (wide - 6) as u64 / size.max(1) as u64) as i32;
+        c.rect(x + 3, y + 3, full, tall - 6, MINT);
+        let millions = |bytes: usize| self.lang.decimal(&format!("{:.1}", bytes as f64 / 1e6));
+        let words = self.lang.fill(
+            "{got} из {all} МБ",
+            &[("got", &millions(got)), ("all", &millions(size))],
+        );
+        centered(c, x + wide / 2, y + tall + 8, 2, &words, LIGHT);
     }
 }
 
-/// Кнопка в меню: «Обновить до 0.94.1».
-pub(super) fn draw_button(c: &mut Canvas<'_>, version: &str, busy: bool, on: bool, held: bool) {
+/// Слова на кнопке в меню: «Обновить до 0.94.1», а дальше — как идут дела.
+fn button_words(lang: Lang, updates: &Updates) -> String {
+    let version = updates.found().map_or("", |found| &found.version);
+    match updates.load() {
+        _ if updates.is_busy() => lang.text("Проверяю версию…").into(),
+        Load::Going(got, size) => {
+            let part = got * 100 / size.max(1);
+            lang.fill("Качаю новую версию: {n}%", &[("n", &part.to_string())])
+        }
+        Load::Ready => lang.text("Новая версия готова!").into(),
+        Load::Idle | Load::Failed => lang.text("Обновить до %s").replace("%s", version),
+    }
+}
+
+/// Кнопка в меню.
+pub(super) fn draw_button(c: &mut Canvas<'_>, updates: &Updates, on: bool, held: bool) {
     let fill = AMBER[if on { 1 + usize::from(held) } else { 0 }];
     panel(c, PLACE, if on { TEXT } else { GOLD }, fill);
     let (x, y, wide, tall) = PLACE;
-    let words = if busy {
-        c.lang.text("Проверяю версию…").to_owned()
-    } else {
-        c.lang.text("Обновить до %s").replace("%s", version)
-    };
+    let words = button_words(c.lang, updates);
     centered(c, x + wide / 2, y + (tall - 7) / 2, 1, &words, TEXT);
 }
 
 impl App {
-    /// Нажали «Обновить» или «Скачать ещё раз».
+    /// Нажали «Обновить», «Скачать ещё раз» или «Ещё раз». Пакет уже качается или готов — сразу показываем, как он.
     pub(super) fn press_update(&mut self) {
-        self.updates.press();
+        let is_begun = matches!(self.updates.load(), Load::Going(..) | Load::Ready);
+        if is_begun && !self.updates.is_by_browser() {
+            self.show_update();
+        } else {
+            self.updates.press();
+        }
     }
 
-    /// Ответ на вопрос о версии пришёл или ждать его хватит: открыть файл и рассказать, что с ним делать. Игрок уже
-    /// ушёл в мир или на другую страницу — не мешаем, кнопка его дождётся.
+    /// Ответ на вопрос о версии пришёл или ждать его хватит: забрать новую версию и рассказать, что с ней делать.
+    /// Игрок уже ушёл в мир или на другую страницу — не мешаем, кнопка его дождётся.
     pub(crate) fn launch_update(&mut self) {
-        let in_menu = self.in_menu();
-        let Some(menu) = self.menu.as_mut().filter(|menu| in_menu && menu.is_plain()) else {
-            return self.updates.cancel();
-        };
-        self.updates.launch();
-        // Файла для этой системы нет — браузер откроет страницу выпуска, и шаги о файле ни к чему.
+        if self.in_menu() && self.menu.as_ref().is_some_and(|menu| menu.is_plain()) {
+            self.updates.launch();
+            self.show_update();
+        } else {
+            self.updates.cancel();
+        }
+    }
+
+    /// Страница «Новая версия». Файла для этой системы нет — браузер откроет страницу выпуска, и говорить не о чем.
+    fn show_update(&mut self) {
+        let Some(menu) = &mut self.menu else { return };
+        let failed = menu.update.as_ref().is_some_and(|page| page.failed);
         let found = self.updates.found().filter(|found| found.has_file());
         menu.update = found.map(|found| {
             let lang = Lang::from_code(&self.profile.language);
-            Page::new(lang, &found.version, self.updates.system())
+            let mut page = Page::new(lang, &found.version, self.updates.system());
+            page.failed = failed;
+            page
         });
     }
 
@@ -214,6 +345,8 @@ impl App {
                 self.menu.as_mut().unwrap().update = None;
             }
             Some(Spot::Again) => self.press_update(),
+            Some(Spot::Browser) => self.updates.browse(),
+            Some(Spot::Restart) => self.updates.restart(),
             Some(Spot::Quit) => self.quitting = true,
         }
     }
@@ -236,7 +369,7 @@ mod tests {
     use crate::{
         scene::Trip,
         title::{languages::drawn, languages::russian, Pick, Target, ITEMS},
-        update::{channel, Updates},
+        update::channel,
         Device,
     };
 
@@ -247,9 +380,14 @@ mod tests {
         let mut trip = Trip::new(name, Device::Keys);
         trip.app.updates = Updates::of("0.94.0", system);
         assert!(trip.app.asks_web().is_some());
-        trip.app
-            .web_answered(newer.map(channel).as_ref().map(|text| text.as_bytes()));
+        answer(&mut trip.app, newer);
         trip
+    }
+
+    /// Канал ответил, что последняя версия такая, или не ответил.
+    fn answer(app: &mut App, version: Option<&str>) {
+        let news = version.map(channel);
+        app.web_answered(news.as_ref().map(|text| text.as_bytes()));
     }
 
     fn tap(app: &mut App, (x, y, wide, tall): Rect) {
@@ -263,73 +401,142 @@ mod tests {
         app.menu.as_ref().unwrap().update.as_ref()
     }
 
+    fn words(app: &App) -> String {
+        drawn(app).join(" ")
+    }
+
     #[test]
     fn the_button_appears_only_with_a_newer_version() {
-        for (name, answer) in [
+        for (name, newer) in [
             ("none", None),
             ("same", Some("0.94.0")),
             ("old", Some("0.93.9")),
         ] {
-            let mut trip = game(&format!("update-{name}"), "windows", answer);
-            let words = drawn(&trip.app);
-            assert!(words.contains(&"версия 0.94.0".into()), "{words:?}");
-            assert!(!words.iter().any(|line| line.starts_with("Обновить")));
+            let mut trip = game(&format!("update-{name}"), "windows", newer);
+            assert!(words(&trip.app).contains("версия 0.94.0"));
+            assert!(!words(&trip.app).contains("Обновить"));
             assert!(!trip.app.summary().contains("update"));
             // На её месте нажимать нечего.
             tap(&mut trip.app, PLACE);
             assert!(trip.app.asks_web().is_none() && page(&trip.app).is_none());
         }
         let mut trip = game("update-new", "windows", Some("0.94.1"));
-        assert!(drawn(&trip.app).contains(&"Обновить до 0.94.1".into()));
+        assert!(words(&trip.app).contains("Обновить до 0.94.1"));
         assert!(trip.app.summary().ends_with(" update=1"));
         // Сам по себе браузер не откроется, и в мире кнопка не мешает.
         assert_eq!(trip.app.asks_link(), None);
         trip.app.menu_pick(Pick::Free, 1);
         trip.live(0.2);
-        assert!(!drawn(&trip.app)
-            .iter()
-            .any(|line| line.starts_with("Обновить")));
+        assert!(!words(&trip.app).contains("Обновить"));
     }
 
     #[test]
     fn a_press_asks_again_then_opens_the_file_and_tells_what_to_do() {
-        for (system, end, last) in [
+        let systems = [
             ("windows", "windows-x86_64.zip", 3),
             ("android", "android.apk", 2),
-        ] {
+        ];
+        for (system, end, last) in systems {
             let mut trip = game(&format!("update-press-{system}"), system, Some("0.94.1"));
             let app = &mut trip.app;
             tap(app, PLACE);
-            assert!(drawn(app).contains(&"Проверяю версию…".into()));
+            assert!(words(app).contains("Проверяю версию…"));
             assert!(app.asks_web().is_some() && app.asks_link().is_none());
             // Пока меню стояло открытым, вышла версия ещё свежее.
-            app.web_answered(Some(channel("0.94.2").as_bytes()));
+            answer(app, Some("0.94.2"));
             let link = app.asks_link().unwrap();
-            assert!(link.ends_with(&format!("rust-v0.94.2/mur-glitch-rust-v0.94.2-{end}")));
+            let file = format!("rust-v0.94.2/mur-glitch-rust-v0.94.2-{end}");
+            assert!(link.ends_with(&file), "{link}");
             app.link_opened(true);
             assert!(app.summary().ends_with(" update=2"));
-            let words = drawn(app).join(" ");
-            assert!(words.contains("Новая версия 0.94.2") && !words.contains("Обновить до"));
-            assert!(
-                words.contains(&format!("{last}. ")) && !words.contains(&format!("{}. ", last + 1))
-            );
+            let said = words(app);
+            assert!(said.contains("Новая версия 0.94.2") && !said.contains("Обновить до"));
+            assert!(said.contains(&format!("{last}. ")));
+            assert!(!said.contains(&format!("{}. ", last + 1)));
             let steps = page(app).unwrap().steps().join(" ");
             assert!(steps.contains("Твои миры и котик останутся"), "{steps}");
             assert!(!steps.contains("glitch-core"), "{steps}");
-            assert_eq!(
-                steps.contains("запусти mur-glitch.exe"),
-                system == "windows"
-            );
-            assert_eq!(words.contains("Выход"), system == "windows");
+            let is_windows = system == "windows";
+            assert_eq!(steps.contains("запусти mur-glitch.exe"), is_windows);
+            assert_eq!(said.contains("Выход"), is_windows);
             // «Скачать ещё раз»: сети уже нет, но ссылку игра помнит.
-            tap(app, AGAIN);
+            tap(app, MIDDLE);
             assert!(app.asks_web().is_some());
-            app.web_answered(None);
+            answer(app, None);
             assert_eq!(app.asks_link(), Some(link));
             // «Назад» телефона закрывает страницу, а кнопка остаётся.
             assert!(app.back());
             assert!(page(app).is_none() && app.summary().ends_with(" update=1"));
         }
+    }
+
+    /// Полоска растёт, готовую игру зовут открыть, а в меню видно, как идут дела.
+    #[test]
+    fn the_game_downloads_its_new_version_and_offers_to_restart() {
+        let mut trip = game("update-own", "windows", Some("0.94.1"));
+        trip.app.updates.installs();
+        let app = &mut trip.app;
+        tap(app, PLACE);
+        app.asks_web();
+        answer(app, None);
+        assert_eq!(app.asks_link(), None, "браузер не нужен");
+        let package = app.asks_package().expect("пакет ждёт загрузки");
+        app.package_arrived(package.size / 2);
+        assert!(words(app).contains("Новая игра качается сама"));
+        assert!(words(app).contains("0,0 из 0,0 МБ") && words(app).contains("Через браузер"));
+        // Вернулись в меню: загрузка идёт, кнопка ведёт обратно на ту же страницу и ничего не спрашивает.
+        app.menu_key(Action::Close);
+        let part = package.size / 2 * 100 / package.size;
+        assert!(words(app).contains(&format!("Качаю новую версию: {part}%")));
+        tap(app, PLACE);
+        assert!(page(app).is_some());
+        assert!(app.asks_web().is_none() && app.asks_package().is_none());
+        app.package_ready(true);
+        assert!(app.has_package());
+        assert!(words(app).contains("Новая игра готова!") && !words(app).contains("Через браузер"));
+        // Можно и уйти: готовое подождёт. А рамка сразу стоит на главной кнопке.
+        tap(app, LEFT);
+        assert!(!app.asks_restart() && words(app).contains("Новая версия готова!"));
+        app.menu_pick(Pick::Update, 1);
+        app.menu_key(Action::Enter);
+        assert!(app.asks_restart() && !app.asks_restart());
+    }
+
+    #[test]
+    fn a_broken_download_can_be_repeated_or_left_to_the_browser() {
+        let mut trip = game("update-broken", "windows", Some("0.94.1"));
+        trip.app.updates.installs();
+        let app = &mut trip.app;
+        app.menu_pick(Pick::Update, 1);
+        app.asks_web();
+        answer(app, None);
+        assert!(app.asks_package().is_some());
+        app.package_ready(false);
+        assert!(words(app).contains("Не получилось") && !app.has_package());
+        // «Ещё раз» снова спрашивает, какая версия последняя, и качает уже её.
+        tap(app, MIDDLE);
+        assert!(app.asks_web().is_some());
+        answer(app, Some("0.94.2"));
+        assert!(app.asks_package().unwrap().url.contains("0.94.2"));
+        assert!(words(app).contains("Новая версия 0.94.2"));
+        app.package_ready(false);
+        // «Браузер»: дальше всё как там, где игра сама себя не ставит.
+        tap(app, RIGHT);
+        let link = app.asks_link().unwrap();
+        assert!(link.ends_with("rust-v0.94.2-windows-x86_64.zip"));
+        app.link_opened(true);
+        assert!(words(app).contains("«Извлечь"));
+        tap(app, MIDDLE);
+        assert!(app.asks_web().is_some());
+        answer(app, None);
+        assert_eq!(app.asks_link(), Some(link));
+        assert!(app.asks_package().is_none());
+        // Закрыли страницу — в следующий раз игра снова попробует сама.
+        app.menu_key(Action::Close);
+        app.menu_pick(Pick::Update, 1);
+        app.asks_web();
+        answer(app, None);
+        assert!(app.asks_package().is_some() && app.asks_link().is_none());
     }
 
     #[test]
@@ -346,10 +553,9 @@ mod tests {
         assert!(app.asks_link().is_some() && page(app).is_some());
         // Браузер не открылся: страница говорит об этом и показывает адрес.
         app.link_opened(false);
-        let words = drawn(app).join(" ");
-        assert!(words.contains("Браузер не открылся"), "{words}");
-        assert!(words.contains("github.com/grikirster-stack/glitch-core/releases"));
-        // Рамка ходит по кнопкам, «Выход» закрывает игру.
+        assert!(words(app).contains("Браузер не открылся"));
+        assert!(words(app).contains("github.com/grikirster-stack/glitch-core/releases"));
+        // Рамка ходит по кнопкам слева направо, «Выход» закрывает игру.
         app.menu_key(Action::Right);
         app.menu_key(Action::Right);
         app.menu_key(Action::Enter);
@@ -360,13 +566,17 @@ mod tests {
     fn a_player_who_left_the_menu_is_not_pulled_out_of_the_game() {
         for pick in [Pick::Free, Pick::About, Pick::Chapters, Pick::Together] {
             let mut trip = game(&format!("update-left-{pick:?}"), "windows", Some("0.94.1"));
+            trip.app.updates.installs();
             let app = &mut trip.app;
             app.menu_pick(Pick::Update, 1);
             assert!(app.asks_web().is_some());
             app.menu_pick(pick, 1);
-            app.web_answered(Some(channel("0.94.1").as_bytes()));
-            assert!(app.asks_link().is_none() && page(app).is_none(), "{pick:?}");
-            assert!(!app.updates.is_busy());
+            answer(app, Some("0.94.1"));
+            assert!(
+                app.asks_link().is_none() && app.asks_package().is_none(),
+                "{pick:?}"
+            );
+            assert!(page(app).is_none() && !app.updates.is_busy());
         }
     }
 
@@ -377,14 +587,34 @@ mod tests {
         let app = &mut trip.app;
         app.menu_pick(Pick::Update, 1);
         app.asks_web();
-        app.web_answered(None);
+        answer(app, None);
         assert!(app
             .asks_link()
             .unwrap()
             .ends_with("/releases/tag/rust-v0.94.1"));
         assert!(page(app).is_none());
         app.link_opened(false);
-        assert!(drawn(app).contains(&"Браузер не открылся".into()));
+        assert!(words(app).contains("Браузер не открылся"));
+    }
+
+    /// Слова не заходят ни на полоску, ни на заметку, ни на кнопки.
+    fn fits(page: &Page, sheet: Sheet, code: &str) {
+        let (big, rows) = page.lines(sheet);
+        assert!(!rows.is_empty(), "{code} {sheet:?}: слова не влезли");
+        assert!(
+            rows.iter().all(|row| text::width(row, big) <= 520),
+            "{code}"
+        );
+        let notes = text::wrap(page.lang.text(page.note(sheet)), LETTERS.1).len();
+        let low = BOTTOM + 8 + (notes as i32 + i32::from(page.failed)) * Page::row(1);
+        assert!(low <= LEFT.1, "{code} {sheet:?}: заметка заходит на кнопки");
+        for (spot, (.., wide, _), words) in page.spots(sheet) {
+            let words = page.lang.text(words);
+            assert!(
+                text::width(words, 1) <= wide - 8,
+                "{code} {spot:?}: {words}"
+            );
+        }
     }
 
     #[test]
@@ -398,44 +628,57 @@ mod tests {
             let mut trip = game(&format!("update-{code}"), "windows", Some("0.94.10"));
             trip.app.profile.language = code.into();
             let lang = Lang::from_code(code);
+            let left = |app: &App| {
+                let words = drawn(app).into_iter();
+                let left = words.filter(|line| code != "ru" && russian(line));
+                left.collect::<Vec<_>>()
+            };
+            let title = lang.text("Новая версия %s").replace("%s", "0.94.10");
+            assert!(text::width(&title, 3) <= 620, "{code}: {title}");
             for words in [
                 lang.text("Обновить до %s").replace("%s", "10.94.10"),
                 lang.text("Проверяю версию…").into(),
             ] {
                 assert!(text::width(&words, 1) <= PLACE.2 - 8, "{code}: {words}");
             }
-            let left = |app: &App| {
-                let words = drawn(app).into_iter();
-                words
-                    .filter(|line| code != "ru" && russian(line))
-                    .collect::<Vec<_>>()
-            };
             assert_eq!(left(&trip.app), Vec::<String>::new(), "{code}, меню");
-            for system in ["windows", "android"] {
-                for failed in [false, true] {
-                    let mut page = Page::new(lang, "0.94.10", system);
-                    page.failed = failed;
-                    let title = lang.text("Новая версия %s").replace("%s", "0.94.10");
-                    assert!(text::width(&title, 3) <= 620, "{code}: {title}");
-                    let (big, rows) = page.lines();
-                    assert!(rows.len() > 2, "{code} {system}: шаги не влезли");
-                    assert!(
-                        rows.iter().all(|row| text::width(row, big) <= 520),
-                        "{code}"
-                    );
-                    let notes = text::wrap(lang.text(page.note()), LETTERS.1).len();
-                    let low = BOTTOM + 8 + (notes as i32 + i32::from(failed)) * Page::row(1);
-                    assert!(low <= BACK.1, "{code} {system}: заметка заходит на кнопки");
-                    for (spot, (.., wide, _), words) in page.spots() {
-                        let words = lang.text(words);
-                        assert!(
-                            text::width(words, 1) <= wide - 8,
-                            "{code} {spot:?}: {words}"
-                        );
-                    }
-                    trip.app.menu.as_mut().unwrap().update = Some(page);
-                    assert_eq!(left(&trip.app), Vec::<String>::new(), "{code} {system}");
+            for (system, failed) in [
+                ("windows", false),
+                ("windows", true),
+                ("android", false),
+                ("android", true),
+            ] {
+                let mut page = Page::new(lang, "0.94.10", system);
+                page.failed = failed;
+                fits(&page, Sheet::Steps, code);
+                trip.app.menu.as_mut().unwrap().update = Some(page);
+                assert_eq!(left(&trip.app), Vec::<String>::new(), "{code} {system}");
+            }
+            // Своя загрузка: идёт, готова, не вышла. И кнопка в меню при этом.
+            trip.app.updates.installs();
+            trip.app.updates.launch();
+            let package = trip.app.asks_package().unwrap();
+            for (load, sheet) in [
+                (None, Sheet::Loading(12_000_000, 99_000_000)),
+                (Some(true), Sheet::Ready),
+                (Some(false), Sheet::Trouble),
+            ] {
+                match load {
+                    None => trip.app.package_arrived(package.size),
+                    Some(done) => trip.app.package_ready(done),
                 }
+                let words = button_words(lang, &trip.app.updates);
+                assert!(text::width(&words, 1) <= PLACE.2 - 8, "{code}: {words}");
+                trip.app.menu.as_mut().unwrap().update = None;
+                assert_eq!(
+                    left(&trip.app),
+                    Vec::<String>::new(),
+                    "{code} {sheet:?}, меню"
+                );
+                let page = Page::new(lang, "0.94.10", "windows");
+                fits(&page, sheet, code);
+                trip.app.menu.as_mut().unwrap().update = Some(page);
+                assert_eq!(left(&trip.app), Vec::<String>::new(), "{code} {sheet:?}");
             }
         }
         // Палец попадает и в кнопку меню, и в кнопки страницы.

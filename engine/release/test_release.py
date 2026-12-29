@@ -131,7 +131,7 @@ class Files(unittest.TestCase):
         tag, name = address.rsplit("/", 2)[1:]
         self.assertIn(f"CHANNEL_TAG: {tag}\n", workflow)
         self.assertIn(f"--channel {name}", workflow)
-        self.assertIn(f'"{release.PROGRAM}"', (client / "title" / "update.rs").read_text("utf-8"))
+        self.assertIn(f'const PROGRAM: &str = "{release.PROGRAM}";', update)
 
 
 if __name__ == "__main__":

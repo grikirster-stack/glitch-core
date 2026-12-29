@@ -1,6 +1,7 @@
 //! Сжатие DEFLATE (RFC 1951) в двух обёртках: zlib (RFC 1950) у слоёв наброска, которые пишет
-//! PackedByteArray.compress(COMPRESSION_DEFLATE), и gzip (RFC 1952) у кода схемы. Размер выхода
-//! известен заранее или ограничен, таблицы кодов имеют фиксированный размер.
+//! PackedByteArray.compress(COMPRESSION_DEFLATE), и gzip (RFC 1952) у кода схемы. Без обёртки он лежит
+//! в архиве ZIP, которым выходит новая версия игры. Размер выхода известен заранее или ограничен, таблицы
+//! кодов имеют фиксированный размер.
 use alloc::{collections::BTreeMap, vec::Vec};
 
 /// Больше не распаковываем: чужой код мог бы раздуться на всю память (`SchemeCode.MAX_RAW`).
@@ -154,6 +155,12 @@ pub(crate) fn decompress(bytes: &[u8], size: usize) -> Option<Vec<u8>> {
     let is_whole =
         rest.is_empty() && out.len() == size && adler32(&out) == u32::from_be_bytes(*checksum);
     is_whole.then_some(out)
+}
+
+/// Распаковать поток без обёртки, как в архиве ZIP: на выходе ровно `size` байт, на входе ничего лишнего.
+pub fn unpack(data: &[u8], size: usize) -> Option<Vec<u8>> {
+    let (out, rest) = inflate(data, size, WINDOW)?;
+    (rest.is_empty() && out.len() == size).then_some(out)
 }
 
 /// Блоки подряд, не больше `size` байт на выходе. Ответ — что вышло и что осталось непрочитанным после

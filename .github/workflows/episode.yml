@@ -103,6 +103,17 @@ jobs:
           Copy-Item -LiteralPath 'THIRD_PARTY.txt' -Destination 'target/release/' -ErrorAction Stop
           Copy-Item -LiteralPath "$env:RUNNER_TEMP/Meeting.mgw" -Destination 'target/release/' -ErrorAction Stop
           exit $app.ExitCode
+      # Значок и имя кладёт в программу resources.rs: их показывают проводник и вопрос брандмауэра.
+      - name: Значок и сведения о версии
+        run: |
+          $program = Get-Item '.\target\release\mur-episode.exe'
+          $about = $program.VersionInfo
+          "$($about.FileDescription) | $($about.ProductName) | $($about.FileVersion)"
+          # У проверки PR номера нет.
+          $number = if ($env:MUR_VERSION) { $env:MUR_VERSION } else { '0.0.0' }
+          if ($about.ProductName -ne 'Мур-Глитч на Rust' -or $about.FileVersion -ne $number) { exit 1 }
+          Add-Type -Namespace Win32 -Name Shell -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, System.IntPtr[] large, System.IntPtr[] small, uint count);'
+          if ([Win32.Shell]::ExtractIconEx($program.FullName, -1, $null, $null, 0) -lt 1) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: mur-episode-windows

@@ -8,7 +8,7 @@
 > translation of [the Russian one](../privacy.md): change them together.
 
 <!--/заготовка-->
-Version of 16 December 2026, translated from the Russian version of the same date.
+Version of 29 December 2026, translated from the Russian version of the same date.
 
 This page explains in plain words what data the game has, where it is kept and who it goes to.
 Everything said here has been checked against the game's code: the code is open, so you can check
@@ -52,7 +52,8 @@ below.
 At startup the game makes one request to GitHub — the site where its code lives: "which version is
 the latest?" — and one more when you press "Update". GitHub sees the device's network address, as
 any website does. There is nothing else in the request. The game from a store gets the addresses
-of our worlds in the same answer.
+of our worlds in the same answer. The new version itself is downloaded from GitHub by your browser;
+"Mur-Glitch on Rust" for Windows downloads it itself, and only when you press "Update".
 
 ### World list and game search
 
