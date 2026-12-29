@@ -1,5 +1,7 @@
 //! Чужое на сервере (scripts/net/net_lapse.gd): чью постройку не снять и в чей сундук лапа не залезет. Дома этих правил
 //! нет.
+mod friends;
+
 use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Tile},
@@ -122,6 +124,16 @@ fn slots(world: &mut GameWorld, cell: Cell) -> &mut [Stack] {
 /// Что котику сказали с начала шага.
 fn said(world: &mut GameWorld, who: usize) -> Vec<String> {
     as_cat(world, who, |world| world.said.clone())
+}
+
+/// Прожить столько секунд. В ответе — всё, что за это время сказали котику.
+fn hear(world: &mut GameWorld, who: usize, seconds: f64) -> Vec<String> {
+    let mut told = Vec::new();
+    for _ in 0..(seconds / STEP).round() as usize {
+        world.play_turn(&[]);
+        told.extend(said(world, who));
+    }
+    told
 }
 
 #[test]
@@ -292,11 +304,7 @@ fn a_locked_chest_feeds_only_the_machines_of_its_owner() {
     at_chest(&mut world, MURA, chest, Command::HangSigns(Some(SECRET)));
     slots(&mut world, chest)[0] = Stack::new(Item::COAL, 9);
     build(&mut world, PUSHOK, Machine::Burner, foreign);
-    let mut told = Vec::new();
-    for _ in 0..300 {
-        world.play_turn(&[]);
-        told.extend(said(&mut world, PUSHOK));
-    }
+    let told = hear(&mut world, PUSHOK, 5.);
     assert_eq!(slots(&mut world, chest)[0].count, 9);
     let about = told
         .iter()

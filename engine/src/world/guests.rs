@@ -138,8 +138,9 @@ impl GameWorld {
             world.close_bag();
             world.drop_grave();
             world.leave_yard();
-            (!world.is_untouched() || world.entry != Variant::Nil)
-                .then(|| world.save_guest(world.seated()))
+            // Друга хозяйства помним и такого: хозяину надо видеть, как его зовут.
+            let is_kept = world.entry != Variant::Nil || world.is_befriended(uid);
+            (is_kept || !world.is_untouched()).then(|| world.save_guest(world.seated()))
         });
         self.share_turn();
         // Новости этого шага называют котиков по местам, а места сдвинутся.

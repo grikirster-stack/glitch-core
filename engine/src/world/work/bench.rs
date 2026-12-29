@@ -146,7 +146,9 @@ impl GameWorld {
 
     /// Хранилища, откуда мастер берёт припасы: сундуки рядом, ящики заказа и ящики червя.
     pub(super) fn stores(&self, i: usize) -> Vec<usize> {
-        self.open_stores(self.buildings[i].cell, self.keeper_of(i))
+        let mut near = self.open_stores(self.buildings[i].cell, self.keeper_of(i));
+        near.retain(|&n| !self.is_stranger(i, n));
+        near
     }
 
     /// Сколько такого припаса у мастера под рукой.

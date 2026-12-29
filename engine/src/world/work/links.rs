@@ -148,7 +148,7 @@ impl GameWorld {
                 let owner = pad.owner.unwrap_or(self.uid);
                 (self.open_stores(*cell, owner), Vec::new())
             }
-            Kind::Oven => (Vec::new(), self.free_chests(*cell)),
+            Kind::Oven => (Vec::new(), self.oven_chests(i)),
             Kind::WormBurrow => (one(self.worm_feeder(i)), one(self.worm_box(i))),
             _ => return None,
         })
@@ -158,6 +158,13 @@ impl GameWorld {
     fn free_chests(&self, cell: Cell) -> Vec<usize> {
         let mut near = self.chests_near(cell);
         near.retain(|&n| !self.is_neighbors(&self.buildings[n]));
+        near
+    }
+
+    /// Сундуки, в которые печка кладёт выпечку (`FarmLinks.oven_chests`).
+    pub(in crate::world) fn oven_chests(&self, i: usize) -> Vec<usize> {
+        let mut near = self.free_chests(self.buildings[i].cell);
+        near.retain(|&n| !self.is_stranger(i, n));
         near
     }
 

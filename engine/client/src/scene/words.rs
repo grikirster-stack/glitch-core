@@ -471,11 +471,18 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
         Reply::Plucked(_) => String::new(),
         Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
         Reply::Tied(false) => "Цветок с раздатчика снят".into(),
+        Reply::Untied(owner) => match world.nick_by(owner) {
+            "" => "Это чужой раздатчик: дарить из него или нет, решает хозяин.".into(),
+            name => {
+                format!("Это раздатчик котика {name}: дарить из него или нет, решает он.")
+            }
+        },
         Reply::Fused(cell) => {
             let charge = world.building_at(cell).and_then(|i| world.charge_at(i));
             charge.map(blast::lit).unwrap_or_default()
         }
         Reply::Snuffed(_) => blast::SNUFFED.into(),
+        Reply::Trap => "Этот фитиль зажёг луч хозяина: потушить его может только хозяин.".into(),
         Reply::Unsafe(haven) => blast::refusal(world, haven),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {
             Some(Machine::Oven) => "Печка полна: всё испечётся по очереди".into(),

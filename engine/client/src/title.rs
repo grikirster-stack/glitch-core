@@ -27,6 +27,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
 };
 use mur_glitch_net::End;
+pub(crate) use portrait::kitty;
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
 pub(crate) const PLAY_HOVER: u32 = 0x208771;
