@@ -30,6 +30,7 @@ mod ghost;
 mod giant;
 mod grove;
 mod guest;
+mod hints;
 mod hud;
 mod hurts;
 mod indoors;
@@ -325,6 +326,12 @@ pub(crate) struct Scene {
     /// И уже черпал воду ведром и склянкой.
     has_scooped: bool,
     has_filled: bool,
+    /// Сколько секунд ещё ждём, не зашипит ли лава от вылитого ведра, и говорили ли уже, что это было.
+    pours: f64,
+    has_quenched: bool,
+    /// Что котику уже сказали о дороге в Мурград и об оборванных лучах.
+    way: hints::Way,
+    cuts: hints::Cuts,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -535,6 +542,10 @@ impl Scene {
             has_ridden: false,
             has_scooped: false,
             has_filled: false,
+            pours: 0.,
+            has_quenched: false,
+            way: Default::default(),
+            cuts: Default::default(),
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -1299,6 +1310,8 @@ impl Scene {
         for words in self.news() {
             self.say(&words);
         }
+        self.hear_way();
+        self.hear_cuts();
         self.hear_lift();
         self.hear_bucket();
         self.hear_flask();

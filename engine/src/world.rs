@@ -98,6 +98,7 @@ mod turn;
 mod voice;
 mod volcano;
 mod voyage;
+mod way;
 pub mod wild;
 mod wings;
 pub mod work;
@@ -191,6 +192,7 @@ pub use voyage::{
     Answer, Guide, Hitch, Line, Port, Rocket, Siege, SightOffer, Sighting, Spot as SightSpot,
     Voyage, VoyageEvent, Watch, FLIGHT,
 };
+pub use way::Warmth;
 pub use wild::Wild;
 pub use wings::Firework;
 pub use work::{Pail, Workplace, Yield};

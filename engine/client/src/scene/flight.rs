@@ -37,6 +37,8 @@ impl Scene {
         self.skis = Default::default();
         self.zones = Default::default();
         self.bonds = Default::default();
+        self.way = Default::default();
+        self.cuts = Default::default();
         self.now = Default::default();
         self.paper = None;
         self.sparks = Sparks::new(0);
