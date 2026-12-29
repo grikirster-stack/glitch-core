@@ -353,6 +353,9 @@ jobs:
           adb shell wm dismiss-keyguard
           # Не перекрывать кнопки игры системной подсказкой полноэкранного режима.
           adb shell settings put secure immersive_mode_confirmations confirmed
+          # Не показывать окна «Приложение не отвечает»: чужая программа закрыла бы таким окном игру, а о сбое
+          # самой игры говорят её процесс и журнал. Настройку система читает при смене экрана ниже.
+          adb shell settings put global hide_error_dialogs 1
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
