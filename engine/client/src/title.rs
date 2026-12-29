@@ -1,5 +1,6 @@
 //! Главное меню. Сам по себе здесь читается только мир дня, сегодняшний и вчерашний, а остальные — по выбору
 //! игрока. Старый шлюз не открывается.
+mod about;
 mod atelier;
 mod chapters;
 mod daily;
@@ -94,13 +95,15 @@ pub(super) enum Pick {
     Language,
     /// «Нашёл ошибку?»: отчёт о проблеме в буфер обмена.
     Report,
+    /// «Об игре»: сборка, что игра делает и чего не делает, лицензии.
+    About,
 }
 use Pick::*;
 
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
 
-const ITEMS: [(Pick, Rect); 20] = [
+const ITEMS: [(Pick, Rect); 21] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -121,6 +124,7 @@ const ITEMS: [(Pick, Rect); 20] = [
     (Sew, (116, 113, 62, 30)),
     (Language, (8, 6, 184, 38)),
     (Report, (8, 330, 108, 26)),
+    (About, (8, 298, 108, 26)),
 ];
 
 impl Pick {
@@ -158,6 +162,7 @@ pub(super) enum Target {
     Lobby(lobby::Spot),
     Atelier(atelier::Spot),
     Chapters(chapters::Spot),
+    About(about::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -193,6 +198,8 @@ pub(crate) struct Menu {
     lobby: Option<Lobby>,
     atelier: Option<Box<atelier::Editor>>,
     chapters: Option<chapters::List>,
+    /// «Об игре» или «Взрослым» — поверх меню и правил игры по сети.
+    about: Option<about::Page>,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
@@ -206,6 +213,7 @@ impl Menu {
     pub fn clear(&mut self) {
         (self.editor, self.lobby) = (None, None);
         (self.atelier, self.chapters) = (None, None);
+        self.about = None;
     }
 }
 
@@ -315,6 +323,40 @@ fn the_hovered_tab_is_distinct_from_the_selected_one() {
     assert_eq!(chosen[85], 0xff000000 | MINT);
     assert_eq!(pointing[85], chosen[85]);
     assert_ne!(pointing[5], chosen[5]);
+}
+
+/// «Об игре» открывается из меню, ведёт к «Взрослым» и копирует адреса правил; «Назад» возвращает по шагам.
+#[test]
+fn about_opens_from_the_menu_and_copies_the_addresses() {
+    let dir = std::env::temp_dir().join(format!("mur-title-about-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = App::game(&dir).unwrap().at_menu();
+    app.menu_pick(About, 1);
+    let sheet = |app: &App| {
+        app.menu
+            .as_ref()
+            .unwrap()
+            .about
+            .as_ref()
+            .map(|page| page.sheet())
+    };
+    assert_eq!(sheet(&app), Some(about::Sheet::About));
+    app.menu_key(Action::Enter);
+    assert_eq!(sheet(&app), Some(about::Sheet::Adults));
+    app.menu_key(Action::Enter);
+    let addresses = app.asks_share().expect("адреса ждут буфера обмена");
+    assert!(
+        addresses.contains("/rules/") && addresses.contains("/privacy/"),
+        "{addresses}"
+    );
+    app.shared(true);
+    let told = app.menu.as_ref().unwrap().about.as_ref().unwrap().told;
+    assert_eq!(told, "Скопировано — вставьте в письмо или чат");
+    app.menu_key(Action::Close);
+    assert_eq!(sheet(&app), Some(about::Sheet::About));
+    app.menu_key(Action::Close);
+    assert_eq!(sheet(&app), None);
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// Падение игры записано: меню зовёт рассказать о нём, отчёт его называет, а второй раз не зовёт.
@@ -431,6 +473,7 @@ impl App {
             lobby: None,
             atelier: None,
             chapters: None,
+            about: None,
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -438,6 +481,28 @@ impl App {
                 .unwrap_or(0),
         });
         self
+    }
+
+    /// Сделать то, о чём просит «Об игре».
+    fn heed_about(&mut self, plea: Option<about::Plea>) {
+        let menu = self.menu.as_mut().unwrap();
+        match plea {
+            None => {}
+            Some(about::Plea::Close) => menu.about = None,
+            Some(about::Plea::Copy(addresses)) => self.letter = Some(addresses),
+        }
+    }
+
+    /// Легли ли адреса со страницы «Взрослым» в буфер обмена.
+    pub(super) fn menu_shared(&mut self, done: bool) {
+        let about = self.menu.as_mut().and_then(|menu| menu.about.as_mut());
+        if let Some(about) = about {
+            about.told = if done {
+                "Скопировано — вставьте в письмо или чат"
+            } else {
+                "Не скопировалось. Нажми ещё раз"
+            };
+        }
     }
 
     /// Лёг ли отчёт о проблеме в буфер обмена: строка под «Играть» скажет.
@@ -492,6 +557,10 @@ impl App {
             let result = editor.key(a);
             return self.edit_name(result);
         }
+        if let Some(about) = &mut menu.about {
+            let plea = about.key(a);
+            return self.heed_about(plea);
+        }
         if let Some(lobby) = &mut menu.lobby {
             let plea = lobby.key(a);
             return self.heed_lobby(plea);
@@ -530,6 +599,11 @@ impl App {
         if menu.editor.take().is_some() {
             return true;
         }
+        if let Some(about) = &mut menu.about {
+            let plea = about.key(Action::Close);
+            self.heed_about(plea);
+            return true;
+        }
         if let Some(chapters) = &mut menu.chapters {
             let plea = chapters.key(Action::Close);
             self.heed_chapters(plea);
@@ -553,6 +627,9 @@ impl App {
         if let Some(editor) = &menu.editor {
             return editor.hit(x, y).map(|(row, col)| Target::Letter(row, col));
         }
+        if let Some(about) = &menu.about {
+            return about.hit(x, y).map(Target::About);
+        }
         if let Some(lobby) = &menu.lobby {
             return lobby.hit(x, y).map(Target::Lobby);
         }
@@ -573,6 +650,11 @@ impl App {
                 let chapters = self.menu.as_mut().unwrap().chapters.as_mut().unwrap();
                 let plea = chapters.press(spot);
                 self.heed_chapters(plea);
+            }
+            Target::About(spot) => {
+                let about = self.menu.as_mut().unwrap().about.as_mut().unwrap();
+                let plea = about.press(spot);
+                self.heed_about(plea);
             }
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
@@ -612,6 +694,10 @@ impl App {
             None => {}
             Some(Plea::Close) => menu.lobby = None,
             Some(Plea::Agree) => self.learn_rules(),
+            Some(Plea::Adults) => {
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                menu.about = Some(about::Page::adults(lang));
+            }
             Some(Plea::Host) => {
                 menu.lobby = None;
                 let has_world = self.first_playable().is_some();
@@ -774,6 +860,11 @@ impl App {
                 menu.focus = Report;
                 self.ask_report();
             }
+            About => {
+                menu.focus = About;
+                let lang = crate::tr::Lang::from_code(&self.profile.language);
+                menu.about = Some(about::Page::about(lang));
+            }
             Name => {
                 menu.editor = Some(name::Editor::new(
                     self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
@@ -862,6 +953,13 @@ impl App {
                 _ => None,
             };
             return editor.draw(c, menu.steered, at, held.is_some());
+        }
+        if let Some(about) = &menu.about {
+            let at = match pointed {
+                Some(Target::About(spot)) => Some(spot),
+                _ => None,
+            };
+            return about.draw(c, menu.steered, at, held.is_some());
         }
         if let Some(lobby) = &menu.lobby {
             let at = match pointed {
@@ -981,6 +1079,7 @@ impl App {
                     centered(c, x + w / 2, y + (h - 7) / 2, 1, words, GOLD);
                 }
                 Report => action(c, rect, "Нашёл ошибку?", selected),
+                About => action(c, rect, "Об игре", selected),
                 Language => {
                     control(c, rect, selected);
                     let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());
