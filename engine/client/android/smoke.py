@@ -1,6 +1,7 @@
 """На чистом эмуляторе проверьте главное меню, игру, паузу, загрузку после остановки процесса и «Обновить»."""
 from configparser import ConfigParser
 from contextlib import contextmanager
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -12,6 +13,8 @@ from urllib.parse import quote
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
+# Та же игра следующей версии (build.py): до неё обновляемся из самой игры.
+NEXT = OUT / "mur-episode-debug-next.apk"
 CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
 # Мир с червём, которому лакомств хватит на пять рейсов.
 FARM = Path(__file__).resolve().parents[2] / "fixtures" / "worm.mgw"
@@ -35,6 +38,21 @@ def focus(adb):
     return [line.strip() for line in windows if "mCurrentFocus" in line]
 
 
+def agree(adb):
+    """Нажать главную кнопку в окне телефона: «Обновить» в установщике."""
+    deadline = time.monotonic() + 40
+    while True:
+        adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+        page = adb("shell", "cat", "/sdcard/window.xml")
+        button = re.search(r'<node [^>]*resource-id="android:id/button1"[^>]*>', page)
+        if button:
+            left, top, right, bottom = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', button[0]).groups())
+            adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+            return
+        check(time.monotonic() < deadline, f"В окне телефона нет кнопки: {re.findall('text="([^"]+)"', page)}")
+        time.sleep(1)
+
+
 def wait_for_launcher(adb):
     """Дождаться рабочего стола. sys.boot_completed наступает раньше, а смена размера
     экрана запускает его ещё раз."""
@@ -51,18 +69,17 @@ def wait_for_launcher(adb):
 
 
 @contextmanager
-def news(version):
-    """Файл канала с такой версией на этом компьютере. Ответ — его адрес для эмулятора и список запросов."""
-    tag = "rust-v" + version
-    link = f"{RELEASES}/download/{tag}/mur-glitch-{tag}-android.apk"
-    body = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
-                       "page": f"{RELEASES}/tag/{tag}", "files": {"android": {"url": link}}}).encode()
-    asked = []
+def news(version, apk):
+    """Файл канала с такой версией и она сама на этом компьютере. Ответ — адрес канала и файла для эмулятора, список
+    запросов и выключатель: пока его не включат, файла на месте нет."""
+    game = apk.read_bytes()
+    asked, is_ready = [], threading.Event()
 
     class Site(BaseHTTPRequestHandler):
         def do_GET(self):
             asked.append((self.path, dict(self.headers)))
-            self.send_response(200)
+            body = channel if self.path == "/rust.json" else game if is_ready.is_set() else b""
+            self.send_response(200 if body else 404)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -71,10 +88,14 @@ def news(version):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    # Так эмулятор зовёт компьютер, на котором он запущен.
+    place = f"http://10.0.2.2:{server.server_port}"
+    file = {"url": place + "/next.apk", "size": len(game), "sha256": hashlib.sha256(game).hexdigest()}
+    channel = json.dumps({"format": "glitch-channel/1", "channel": "rust", "build": "v" + version,
+                          "page": f"{RELEASES}/tag/rust-v{version}", "files": {"android": file}}).encode()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        # Так эмулятор зовёт компьютер, на котором он запущен.
-        yield f"http://10.0.2.2:{server.server_port}/rust.json", link, asked
+        yield place + "/rust.json", file["url"], asked, is_ready
     finally:
         server.shutdown()
 
@@ -366,7 +387,7 @@ def test(adb):
     leave_to("окно «Поделиться»")
     offset = len(events())
     start("-a", "android.intent.action.SEND", "-t", "application/octet-stream",
-          "--eu", "android.intent.extra.STREAM", f"content://{PACKAGE}.courier/{quote(parcel)}")
+          "--eu", "android.intent.extra.STREAM", f"content://{PACKAGE}.courier/worlds/share/{quote(parcel)}")
     check(numbers(wait("RECEIVED")) == numbers(received) and saved_worlds() == before + 1,
           "Файл для друга не открылся новым миром")
     time.sleep(1)
@@ -427,24 +448,48 @@ def test(adb):
     leave()
     time.sleep(1)
 
-    # Вышла новая версия: меню зовёт обновиться, спрашивает ещё раз и отдаёт ссылку браузеру.
+    # Вышла новая версия: меню зовёт обновиться, спрашивает ещё раз и качает её само.
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
-    with news("9.9.9") as (channel, link, asked):
+    with news("9.9.9", NEXT) as (channel, link, asked, is_ready):
         start("--es", "version", "0.0.1", "--es", "channel", channel)
         check(numbers(wait("NEWS")).get("update") == 1, "Меню не узнало о новой версии")
-        check(find("LINK", 1) is None, "Браузер открылся без нажатия")
+        check(find("FETCH", 1) is None, "Новая версия качается без спроса")
         time.sleep(1)
         press(540, y=25)
-        check(wait("LINK") == link, "Браузеру отдали не ту ссылку")
-        check([path for path, _ in asked] == ["/rust.json"] * 2, f"Лишние запросы: {asked}")
+        check(wait("FETCH") == link, "Качается не та версия")
+        # Файла пока нет. Три попытки, и страница предлагает браузер.
+        check(wait("FETCHED") == "false", "Игра приняла файл, которого нет")
+        check([path for path, _ in asked] == ["/rust.json"] * 2 + ["/next.apk"] * 3, f"Лишние запросы: {asked}")
         agents = {headers.get("User-Agent") for _, headers in asked}
         check(agents == {"glitch-core-update-check"}, f"Игра назвалась иначе: {agents}")
-    # Вернулись из браузера: на экране — что делать со скачанным файлом.
-    leave_to("браузер")
+        press(515, y=329)
+        check(wait("LINK") == link, "Браузеру отдали не ту ссылку")
+        leave_to("браузер")
+        # Вернулись из браузера: на экране — что делать со скачанным файлом.
+        offset = len(events())
+        check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
+        check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
+
+        # Файл появился. Дальше игра зовёт установщика, а ставит её телефон. Разрешение ставить игры отсюда человек даёт
+        # в настройках, а проверка Google на эмуляторе без сети только мешает.
+        is_ready.set()
+        kept = saved_worlds()
+        adb("shell", "appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
+        adb("shell", "settings", "put", "global", "package_verifier_user_consent", "-1")
+        press(540, y=25)
+        check(wait("FETCHED") == "true", "Новая версия не скачалась")
+        press(400, y=329)
+        leave_to("установщик")
+        agree(adb)
+    deadline = time.monotonic() + 90
+    while "versionCode=2 " not in adb("shell", "dumpsys", "package", PACKAGE):
+        check(time.monotonic() < deadline, "Телефон не поставил новую версию")
+        time.sleep(1)
     offset = len(events())
-    check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
-    check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
+    start()
+    check(saved_worlds() == kept, "После обновления пропали миры")
+    check(not adb("shell", "run-as", PACKAGE, "ls", "files/update").split(), "Скачанный файл остался лежать")
 
     # Хозяйство зовёт. Разрешение на уведомления даём заранее: системный вопрос Android — не наш экран. Час зова наступил
     # бы завтра, поэтому тестовая сборка торопит его.

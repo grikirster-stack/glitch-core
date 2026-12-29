@@ -580,7 +580,7 @@ impl App {
         self.menu_link_opened(done);
     }
 
-    /// Программа умеет сама встать на место старой: качать новую версию будет игра, а не браузер.
+    /// Новую версию игра качает сама, без браузера. На Windows она встаёт на место старой, на телефоне её ставит он.
     pub fn with_own_updates(mut self) -> Self {
         self.updates.installs();
         self

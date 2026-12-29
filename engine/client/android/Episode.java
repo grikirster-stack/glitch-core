@@ -93,6 +93,10 @@ public final class Episode extends Activity {
     private static native void webAnswered(byte[] body);
     private static native String asksLink();
     private static native void linkOpened(boolean done);
+    private static native String asksPackage();
+    private static native void packageArrived(int bytes);
+    private static native void packageReady(boolean done);
+    private static native boolean asksRestart();
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -177,6 +181,7 @@ public final class Episode extends Activity {
     }
 
     private void startGame(byte[] dir, boolean upgrade) {
+        Renewal.tidy(this);
         String error = open(dir, upgrade);
         if (error != null) {
             fail(error);
@@ -323,7 +328,7 @@ public final class Episode extends Activity {
     // показываем: мир и так здесь.
     private boolean send(String name) {
         Log.i(TAG, "SEND " + name);
-        Uri file = Courier.address(this, name);
+        Uri file = Courier.address(this, Courier.WORLDS, name);
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("application/octet-stream");
         send.putExtra(Intent.EXTRA_STREAM, file);
@@ -397,6 +402,30 @@ public final class Episode extends Activity {
         } finally {
             if (link != null) link.disconnect();
         }
+    }
+
+    // Скачать новую версию: адрес, размер и сумма — по строке.
+    private void renew(String wanted) {
+        String[] part = wanted.split("\n");
+        Log.i(TAG, "FETCH " + part[0]);
+        Renewal.fetch(this, part[0], Integer.parseInt(part[1]), part[2], new Renewal.News() {
+            @Override public void arrived(final int bytes) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (game != null) packageArrived(bytes);
+                    }
+                });
+            }
+
+            @Override public void ready(final boolean done) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        Log.i(TAG, "FETCHED " + done);
+                        if (game != null) packageReady(done);
+                    }
+                });
+            }
+        });
     }
 
     // Новую игру качает браузер, а ставит её сама система.
@@ -647,6 +676,9 @@ public final class Episode extends Activity {
             if (news != null) ask(news);
             String link = asksLink();
             if (link != null) linkOpened(browse(link));
+            String wanted = asksPackage();
+            if (wanted != null) renew(wanted);
+            if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);

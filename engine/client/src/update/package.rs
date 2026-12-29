@@ -31,6 +31,14 @@ impl Package {
         })
     }
 
+    /// Сумма SHA-256 шестнадцатеричными цифрами: на телефоне файл сверяет Java, пока качает.
+    pub fn sum(&self) -> String {
+        self.sha256
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
     /// Программа из скачанного архива. `None` — архив не тот, о котором говорил канал.
     pub fn open(&self, archive: &[u8]) -> Option<Vec<u8>> {
         if archive.len() != self.size || sha256(archive) != self.sha256 {

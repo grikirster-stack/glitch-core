@@ -1,7 +1,7 @@
 //! Новая версия игры: где о ней спросить, что в ответе и куда ведёт «Обновить» (перенос
 //! scripts/core/update_check.gd). Здесь только разбор и порядок шагов: в сеть ходит и браузер открывает система,
-//! кнопку и страницу рисует меню. На Windows игра умеет и больше, чем на Godot: сама качает [`Package`] и встаёт
-//! на место старой.
+//! кнопку и страницу рисует меню. Игра умеет и больше, чем на Godot: сама качает [`Package`]. На Windows она потом
+//! встаёт на место старой, а на Android отдаёт файл установщику телефона.
 //!
 //! Версии на Rust выходят рядом с обычными, и `releases/latest` о них не знает. Поэтому каждый выпуск обновляет файл
 //! канала (docs/adr/0015-release-channels.md, § 4.4): какая версия последняя, её страница и файл для каждой системы.
@@ -121,10 +121,12 @@ fn read(text: &str, system: &str) -> Option<Release> {
     Some(Release {
         version: version.into(),
         page: page.into(),
-        // Ставить сама игра умеет только на Windows.
-        package: file
-            .filter(|_| system == "windows")
-            .and_then(|(file, link)| Package::read(file, link, PROGRAM)),
+        package: file.and_then(|(file, link)| match system {
+            "windows" => Package::read(file, link, PROGRAM),
+            // APK ставит сам телефон, доставать из него нечего.
+            "android" => Package::read(file, link, ""),
+            _ => None,
+        }),
         file: file.map(|(_, link)| link.into()),
     })
 }
@@ -157,7 +159,7 @@ pub(crate) struct Updates {
     found: Option<Release>,
     /// Что открыть в браузере.
     link: Option<String>,
-    /// Умеет ли программа встать на место старой. На телефоне это дело системы, а качает файл браузер.
+    /// Умеет ли эта программа скачать новую и поставить её или отдать установщику. Нет — качает браузер.
     installs: bool,
     /// Игрок выбрал браузер, хотя можно и без него.
     by_browser: bool,
@@ -267,7 +269,7 @@ impl Updates {
         (self.patience, self.link, self.by_browser) = (None, None, false);
     }
 
-    /// Программа умеет встать на место старой.
+    /// Программа умеет скачать и поставить новую.
     pub fn installs(&mut self) {
         self.installs = true;
     }
@@ -288,12 +290,14 @@ impl Updates {
         }
     }
 
-    /// Новая программа лежит рядом или так туда и не легла.
+    /// Новая программа скачана и проверена — или не вышло: не скачалась, не легла рядом, не открылся установщик.
     pub fn loaded(&mut self, done: bool) {
-        self.load = if done { Load::Ready } else { Load::Failed };
+        if self.load != Load::Idle {
+            self.load = if done { Load::Ready } else { Load::Failed };
+        }
     }
 
-    /// Нажали «Перезапустить».
+    /// Нажали «Перезапустить», а на телефоне — «Установить».
     pub fn restart(&mut self) {
         self.restarting = self.load == Load::Ready;
     }
@@ -380,9 +384,7 @@ mod tests {
             assert!(release.has_file());
             let link = format!("{DOWNLOAD}mur-glitch-rust-v0.94.1-{end}");
             assert_eq!(release.link(), link);
-            // Сама игра ставит только архив для Windows: APK ставит телефон.
-            assert_eq!(release.package.is_some(), system == "windows");
-            assert!(release.package.is_none_or(|package| package.url == link));
+            assert_eq!(release.package.unwrap().url, link);
         }
         // Файла для этой системы в выпуске нет — ведём на его страницу.
         let release = read(&text, "linux").unwrap();
