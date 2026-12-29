@@ -36,7 +36,9 @@ fn hall(home: Device, device: Device, guests: i64) -> Scene {
 fn click(scene: &mut Scene, words: &str) {
     let buttons = scene.pause_sheet().buttons;
     let found = buttons.iter().find(|(.., label)| label.starts_with(words));
-    let area = found.unwrap_or_else(|| panic!("нет «{words}»: {buttons:?}")).1;
+    let area = found
+        .unwrap_or_else(|| panic!("нет «{words}»: {buttons:?}"))
+        .1;
     scene.point_to(area);
     assert_eq!(scene.press_pause(), None);
 }
@@ -63,7 +65,11 @@ fn frame(scene: &mut Scene, label: &str) {
     for dot in scene.shot() {
         data.extend_from_slice(&dot.to_be_bytes()[1..]);
     }
-    std::fs::write(std::path::Path::new(&folder).join(format!("{label}.rgb")), data).unwrap();
+    std::fs::write(
+        std::path::Path::new(&folder).join(format!("{label}.rgb")),
+        data,
+    )
+    .unwrap();
 }
 
 #[test]
@@ -183,8 +189,21 @@ fn neighbours_hear_about_farms_in_their_language() {
         said.extend(scene.world.said.last().cloned());
         scene.world.pass_turn(0);
     }
-    for home in ["Верстак", "Печь", "Нора червя"] {
-        for other in ["сундук", "ящик заказа", "ящик червя", "кормушка червя"] {
+    let homes = [
+        Machine::Bench,
+        Machine::Basket,
+        Machine::Oven,
+        Machine::WormBurrow,
+    ];
+    let others = [
+        Machine::Chest,
+        Machine::OrderBox,
+        Machine::RequestBox,
+        Machine::WormFeeder,
+    ];
+    let name = |kind: Machine| scene.world.catalog.item_name(kind.item().unwrap());
+    for home in homes.map(name) {
+        for other in others.map(|kind| name(kind).to_lowercase()) {
             said.push(format!(
                 "{home} котика Mura работает только с его постройками, пока его нет в мире. Твоя постройка рядом \
                  ({other}) не в счёт."

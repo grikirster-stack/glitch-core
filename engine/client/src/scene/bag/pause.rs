@@ -64,6 +64,8 @@ pub(crate) enum Wish {
     Report,
     /// Закрыть программу.
     Quit,
+    /// Звать ли игрока уведомлением.
+    Call(bool),
     /// Запомнить в профиле игрока: раздел, поле и значение.
     Set(&'static str, &'static str, Variant),
 }
@@ -166,6 +168,8 @@ enum Button {
     Steps,
     /// Отчёт о проблеме — в буфер обмена.
     Report,
+    /// Ответ, звать ли уведомлением.
+    Ring(bool),
     /// Клавиша действия из [`ACTIONS`].
     Key(usize),
     /// Все клавиши — как было.
@@ -193,6 +197,8 @@ pub(in crate::scene) struct Pause {
     /// Что вырастет, если уйти сейчас, и что выросло, пока котика не было.
     promise: String,
     news: Vec<News>,
+    /// Вопрос под новостями: звать ли игрока уведомлением.
+    question: Option<String>,
 }
 
 /// Размеры под мышь и под палец.
@@ -256,6 +262,8 @@ struct Sheet {
     aside: Option<(Area, Vec<String>)>,
     /// Новости: где строка, её значок, какими буквами она написана и сами слова.
     news: Vec<(Area, Item, i32, Vec<String>)>,
+    /// Вопрос под ними и пояснение к нему: где, какими буквами и сами слова.
+    asks: Vec<(Area, i32, Vec<String>)>,
     /// Котики в игре. Строк под названием там несколько, и ответ на нажатие встаёт на их место.
     cats: Vec<cats::Row>,
     speech: Vec<(Area, String)>,
@@ -529,6 +537,10 @@ impl Scene {
             }
             Button::Usual => return set("keys", Keymap::default().save()),
             Button::Report => return Some(Wish::Report),
+            Button::Ring(on) => {
+                self.resume();
+                return Some(Wish::Call(on));
+            }
             Button::Learn(skill) => return self.learn(skill),
             Button::Take(perk) => self.ask(Command::TakeGift(perk)),
             Button::Key(_) | Button::Restart | Button::Nothing => (),
@@ -807,7 +819,7 @@ impl Scene {
             Page::Keys => self.lay_keys(pause),
             Page::Skills(sheet) => self.lay_skills(sheet),
             Page::Gift => self.lay_gift(),
-            Page::Home => self.lay_home(&pause.news),
+            Page::Home => self.lay_home(&pause.news, pause.question.as_deref()),
             Page::Friends => self.lay_friends(),
             Page::Cats(leaf) => self.lay_cats(leaf),
             Page::Far => self.lay_far(),

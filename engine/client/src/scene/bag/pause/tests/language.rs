@@ -85,12 +85,17 @@ fn every_page_speaks_the_players_language_and_still_fits() {
             // Котик вернулся: что выросло без него.
             scene.resume();
             let back = scene.world.come_back(2880., false).unwrap();
-            scene.greet(&back);
-            assert_eq!(
-                scene.pause.as_ref().map(|pause| pause.page),
-                Some(Page::Home)
-            );
-            speaks(&mut scene, code);
+            let question = "Позвать тебя, когда Росинка вернётся из рейсов?".to_owned();
+            for question in [None, Some(question)] {
+                let count = 1 + usize::from(question.is_some());
+                scene.greet(&back, question);
+                assert_eq!(
+                    scene.pause.as_ref().map(|pause| pause.page),
+                    Some(Page::Home)
+                );
+                assert_eq!(speaks(&mut scene, code).buttons.len(), count);
+                scene.resume();
+            }
         }
     }
 }

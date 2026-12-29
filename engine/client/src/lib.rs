@@ -4,6 +4,7 @@
 mod android;
 mod atlas;
 pub mod audio;
+mod calls;
 mod gamepad;
 mod keys;
 mod meter;
@@ -21,6 +22,7 @@ mod worlds;
 
 use atlas::Page;
 use audio::{Speaker, Voice};
+pub use calls::Errand;
 use gamepad::Controller;
 pub use gamepad::{Button, Gamepad};
 use meter::Meter;
@@ -219,6 +221,8 @@ pub struct App {
     crash: Option<String>,
     /// Вышла ли новая версия.
     updates: update::Updates,
+    /// Зов на телефон. На компьютере его нет.
+    calls: Option<calls::Calls>,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -320,6 +324,7 @@ impl App {
             report: None,
             crash: problem::last_crash(dir),
             updates: update::Updates::new(problem::build().0),
+            calls: None,
             refusal: None,
             gallery: None,
             slot,
@@ -637,7 +642,9 @@ impl App {
     }
 
     pub fn pause(&mut self) -> io::Result<()> {
-        self.suspend(false)
+        self.suspend(false)?;
+        self.plan_call();
+        Ok(())
     }
 
     /// Windows ещё не закрыл окно. При ошибке можно отменить выход
@@ -1075,6 +1082,7 @@ impl App {
             let _ = worlds::history::entry(&self.worlds, path, world.clock.day, file.bytes());
         }
         let rested = world.come_back(worlds::waited(path), false);
+        let question = rested.as_ref().and_then(|home| self.call_question(home));
         self.file = worlds::target(&self.worlds, Some(path), &world);
         self.first_write = self.file != *path;
         self.version = (!self.first_write).then_some(file);
@@ -1083,7 +1091,7 @@ impl App {
         if let Some(scene) = &mut self.scene {
             scene.remind();
             if let Some(home) = rested {
-                scene.greet(&home);
+                scene.greet(&home, question);
             }
         }
         true
@@ -1227,6 +1235,7 @@ impl App {
 
     /// Вернуться к карте, когда запись прошла или игрок подтвердил отказ от неё.
     fn exit_scene(&mut self) {
+        self.leave_deeds();
         let scene = self.scene.take();
         self.version = None;
         let visited = scene.as_ref().is_some_and(|scene| scene.is_visiting());
@@ -1491,6 +1500,13 @@ impl App {
                 if let Some(scene) = &mut self.scene {
                     scene.part();
                     scene.warn("Мир закрыт для друзей");
+                }
+            }
+            Some(Wish::Call(on)) => {
+                if !self.switch_calls(on) {
+                    if let Some(scene) = &mut self.scene {
+                        scene.warn("Не записалось: мало места");
+                    }
                 }
             }
             Some(Wish::Quit) => self.quitting = self.save_before_exit(),

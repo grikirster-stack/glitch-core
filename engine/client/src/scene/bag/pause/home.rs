@@ -1,6 +1,6 @@
 //! Пока котика не было (docs/come-back.md): карточка «С возвращением!» (`PauseMenu.show_away`) и листок в
 //! меню паузы — что вырастет, если уйти сейчас. Правила — engine/src/world/away.rs.
-use super::{Area, Button, Page, Scene, Sheet, DIM, EDGE, PAPER, SIDE, TEXT};
+use super::{Area, Button, Page, Scene, Sheet, DIM, EDGE, PAPER, SIDE, TEXT, TITLE};
 use crate::{
     render::Canvas,
     screen::{Device, STAGE},
@@ -18,22 +18,26 @@ const DESK: (i32, i32) = (330, 16);
 const THUMBS: (i32, i32) = (612, 28);
 /// Просвет между значком и словами.
 const ASIDE: i32 = 8;
+/// Когда и о чём игра зовёт, — под вопросом мелкими буквами.
+const CALLS: &str =
+    "Только о твоём деле: раз в день, после школы и до вечера. Выключить можно в «Настройках».";
 /// Строка мелких букв и поля листка.
 const LINE: i32 = 11;
 const PAD: i32 = 10;
 
 impl Scene {
-    /// Котик вернулся, а без него в мире многое выросло: мир подождёт, пока он прочитает.
-    pub(crate) fn greet(&mut self, home: &Homecoming) {
+    /// Котик вернулся, а без него в мире многое выросло: мир подождёт, пока он прочитает. С `question` карточка
+    /// ещё и спросит, звать ли его уведомлением.
+    pub(crate) fn greet(&mut self, home: &Homecoming, question: Option<String>) {
         let news = home.card().to_vec();
         self.say(&news[0].words);
-        self.show_home_rows(news);
+        self.show_home_rows(news, question);
     }
 
     /// Возвращение по сети: мир хозяина не останавливается, карточку читает только вошедший.
     pub(in crate::scene) fn greet_missed(&mut self, hello: String, story: String) {
         self.notify_shown(&hello, None);
-        self.show_home_rows(vec![
+        let news = vec![
             News {
                 words: hello,
                 icon: Item::NONE,
@@ -42,28 +46,38 @@ impl Scene {
                 words: story,
                 icon: Item::GARLAND,
             },
-        ]);
+        ];
+        self.show_home_rows(news, None);
     }
 
-    fn show_home_rows(&mut self, news: Vec<News>) {
+    fn show_home_rows(&mut self, news: Vec<News>, question: Option<String>) {
         self.open_pause();
         if let Some(pause) = &mut self.pause {
             (pause.page, pause.direct, pause.news) = (Page::Home, true, news);
+            pause.question = question;
         }
         if self.device == Device::Gamepad {
             self.lead_pause();
         }
     }
 
-    pub(super) fn lay_home(&self, news: &[News]) -> Sheet {
+    /// Вопрос и пояснение к нему: какими буквами и по строкам.
+    fn lay_question(&self, question: &str, wide: i32) -> Vec<(i32, Vec<String>)> {
+        let big = self.sizes().big;
+        let lay = |words: &str, big: i32| (big, wrap(&self.in_lang(words), text::fit(wide / big)));
+        vec![lay(question, big), lay(CALLS, 1)]
+    }
+
+    pub(super) fn lay_home(&self, news: &[News], question: Option<&str>) -> Sheet {
         let [hello, rows @ ..] = news else {
             return Sheet::default();
         };
         let sizes = self.sizes();
         let (wide, icon) = if self.phone { THUMBS } else { DESK };
-        let lay = |big: i32| {
+        let lay = |big: i32, count: usize| {
             let letters = text::fit((wide - icon - ASIDE) / big);
-            let rows = rows.iter().map(|News { words, icon: item }| {
+            let rows = rows.iter().take(count);
+            let rows = rows.map(|News { words, icon: item }| {
                 let lines = wrap(&self.in_lang(words), letters);
                 let tall = (lines.len() as i32 * (7 * big + 4)).max(icon) + 4;
                 (*item, lines, tall)
@@ -72,12 +86,19 @@ impl Scene {
             let high = rows.iter().map(|(.., tall)| tall).sum::<i32>();
             (big, rows, high)
         };
-        let foot = sizes.gap + sizes.tall;
-        // Семь длинных строк крупными буквами на телефон не влезут.
+        let asks = question.map_or(Vec::new(), |question| self.lay_question(question, wide));
+        let tall = |(big, lines): &(i32, Vec<String>)| lines.len() as i32 * (7 * big + 4) + 4;
+        let asked = asks.iter().map(tall).sum::<i32>();
+        let foot = asked + sizes.gap + sizes.tall;
+        // Семь длинных строк крупными буквами на телефон не влезут. А рядом с вопросом уступают место последние:
+        // первым на карточке стоит хозяйство, о нём и спрашивают.
         let fits = |high: i32| sizes.head() + high + foot + SIDE <= STAGE.size.1;
-        let (big, rows, high) = Some(lay(sizes.big))
-            .filter(|&(.., high)| fits(high))
-            .unwrap_or_else(|| lay(1));
+        let least = if question.is_some() { 1 } else { rows.len() };
+        let (big, rows, high) = (least..=rows.len())
+            .rev()
+            .flat_map(|count| [lay(sizes.big, count), lay(1, count)])
+            .find(|&(.., high)| fits(high))
+            .unwrap_or_else(|| lay(1, least));
         let (frame, mut y) = self.lay((wide, high + foot));
         let left = frame.0 + (frame.2 - wide) / 2;
         let news = rows.into_iter().map(|(item, lines, tall)| {
@@ -85,8 +106,15 @@ impl Scene {
             y += tall;
             (area, item, big, lines)
         });
+        let news = news.collect();
+        let asks = asks.into_iter().map(|part| {
+            let area = Area(left, y, wide, tall(&part));
+            y += area.3;
+            (area, part.0, part.1)
+        });
         Sheet {
-            news: news.collect(),
+            news,
+            asks: asks.collect(),
             frame: Some(frame),
             title: HELLO,
             lead: hello
@@ -96,7 +124,16 @@ impl Scene {
                 .unwrap_or(&hello.words)
                 .trim()
                 .into(),
-            buttons: self.foot(frame, vec![(Button::Resume, "Играть")]),
+            buttons: self.foot(
+                frame,
+                match question {
+                    Some(_) => vec![
+                        (Button::Ring(true), "Звать"),
+                        (Button::Ring(false), "Не звать"),
+                    ],
+                    None => vec![(Button::Resume, "Играть")],
+                },
+            ),
             ..Sheet::default()
         }
     }
@@ -151,6 +188,12 @@ impl Scene {
             let top = y + (tall - lines.len() as i32 * down + 4) / 2;
             for (i, line) in (0..).zip(lines) {
                 canvas.label(x + icon + ASIDE, top + i * down, *big, line, TEXT);
+            }
+        }
+        for ((Area(x, y, wide, _), big, lines), ink) in sheet.asks.iter().zip([TITLE, DIM]) {
+            let down = 7 * big + 4;
+            for (i, line) in (0..).zip(lines) {
+                canvas.centred(Area(*x, y + 4 + i * down, *wide, 7 * big), *big, line, ink);
             }
         }
         let Some((Area(x, y, wide, tall), lines)) = &sheet.aside else {

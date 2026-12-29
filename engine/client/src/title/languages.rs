@@ -69,7 +69,7 @@ fn the_menu_has_no_russian_left_in_any_language() {
         let language = Variant::String(code.into());
         worlds::set(&trip.app.worlds, "ui", "language", language).unwrap();
         for device in [Device::Keys, Device::Touch] {
-            let page = settings::Page::new(Lang::from_code(code), device);
+            let page = settings::Page::new(Lang::from_code(code), device, Some(false));
             trip.app.menu.as_mut().unwrap().settings = Some(page);
             for spot in settings::Spot::ALL {
                 let page = trip.app.menu.as_mut().unwrap().settings.as_mut();
@@ -196,11 +196,11 @@ fn frames_for_proofreading() {
         trip.app.menu_key(Action::Right);
         trip.app.menu_key(Action::Enter);
         save(&trip.app, "licenses");
-        for (device, name) in [
-            (Device::Keys, "menu-settings"),
-            (Device::Touch, "menu-settings-touch"),
+        for (device, calls, name) in [
+            (Device::Keys, None, "menu-settings"),
+            (Device::Touch, Some(false), "menu-settings-touch"),
         ] {
-            let page = settings::Page::new(Lang::from_code(code), device);
+            let page = settings::Page::new(Lang::from_code(code), device, calls);
             trip.app.menu.as_mut().unwrap().clear();
             trip.app.menu.as_mut().unwrap().settings = Some(page);
             save(&trip.app, name);

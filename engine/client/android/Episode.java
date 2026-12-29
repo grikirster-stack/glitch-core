@@ -1,6 +1,7 @@
 package com.glitchcore.episode;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -8,6 +9,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -50,7 +52,7 @@ public final class Episode extends Activity {
     private static final String TAG = "MurEpisode";
     // Частота и размер порции звука, как в audio.rs. В порции левый и правый отсчёт по очереди.
     private static final int RATE = 44100, BLOCK = 1024;
-    private static final int PICK_FILE = 1;
+    private static final int PICK_FILE = 1, ASK_BELL = 2;
     // Мир с восемью краями занимает около мегабайта. Больше этого — не наш файл.
     private static final int FILE_MAX = 64 << 20;
     // Файл канала с последней версией меньше килобайта. Ответа ждём недолго: игра без него играет.
@@ -71,6 +73,9 @@ public final class Episode extends Activity {
     private static native void gamepad(float leftX, float leftY, float rightX, float rightY,
             float leftTrigger, float rightTrigger, int buttons);
     private static native String pause();
+    private static native void shown();
+    private static native String asksBell();
+    private static native void bellAllowed(boolean allowed);
     private static native String summary();
     private static native void receive(byte[] file, byte[] name);
     private static native boolean asksFile();
@@ -149,6 +154,13 @@ public final class Episode extends Activity {
         String channel = test ? intent.getStringExtra("channel") : null;
         if (version == null || channel == null) return;
         pretend(version.getBytes(StandardCharsets.UTF_8), channel.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // Час зова по правилам наступит только завтра. Проверка на эмуляторе просит тестовую сборку позвать через столько
+    // секунд после того, как игру свернут.
+    private long hurry() {
+        boolean test = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        return test ? getIntent().getIntExtra("ring", 0) * 1000L : 0;
     }
 
     private void showTransfer(boolean failed) {
@@ -261,6 +273,39 @@ public final class Episode extends Activity {
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "Не нашлось программы для выбора файла", Toast.LENGTH_LONG).show();
         }
+    }
+
+    // Зов хозяйства: поставить уведомление, снять его или спросить, можно ли.
+    private void bell(String errand) {
+        if (errand == null) return;
+        String[] part = errand.split("\n", 5);
+        Log.i(TAG, "BELL " + part[0]);
+        if (part[0].equals("ask")) {
+            askForBell();
+        } else if (part[0].equals("hush")) {
+            Bell.hush(this);
+        } else {
+            long at = Long.parseLong(part[1]) * 1000, soon = hurry();
+            Bell.ring(this, soon == 0 ? at : System.currentTimeMillis() + soon, part[2], part[3], part[4]);
+        }
+    }
+
+    // С Android 13 уведомления показывает только та игра, которой их разрешили. Спрашиваем, когда игрок сам включил зов.
+    private void askForBell() {
+        String right = "android.permission.POST_NOTIFICATIONS";
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(right) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {right}, ASK_BELL);
+            return;
+        }
+        NotificationManager shade = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        bellAllowed(shade.areNotificationsEnabled());
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] rights, int[] answers) {
+        super.onRequestPermissionsResult(request, rights, answers);
+        if (request != ASK_BELL || game == null) return;
+        bellAllowed(answers.length > 0 && answers[0] == PackageManager.PERMISSION_GRANTED);
     }
 
     // Код для друга уходит в мессенджер, который игрок выберет сам.
@@ -416,6 +461,7 @@ public final class Episode extends Activity {
         if (game != null) {
             // Мир дня меняется в полночь игрока, а пояс мог смениться, пока игра ждала в фоне.
             zone(TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000);
+            shown();
             game.last = 0;
             game.running = true;
             game.invalidate();
@@ -434,6 +480,7 @@ public final class Episode extends Activity {
         if (game != null) {
             game.running = false;
             String error = pause();
+            bell(asksBell());
             if (error == null) Log.i(TAG, "PAUSE " + summary());
             else {
                 // Игра цела в памяти: вернётся из фона и запишется при следующем случае.
@@ -575,6 +622,7 @@ public final class Episode extends Activity {
             if (news != null) ask(news);
             String link = asksLink();
             if (link != null) linkOpened(browse(link));
+            bell(asksBell());
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);

@@ -87,7 +87,13 @@ pub(crate) fn kitty(canvas: &mut Canvas<'_>, at: (i32, i32), look: Look) {
         stance: Stance::Free,
     };
     let mut sketch = canvas::Canvas::default();
-    cat::draw(&mut sketch, look, &pose, &Mood::default(), &Outfit::default());
+    cat::draw(
+        &mut sketch,
+        look,
+        &pose,
+        &Mood::default(),
+        &Outfit::default(),
+    );
     stamp(canvas, at, 1, sketch);
 }
 

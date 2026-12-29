@@ -482,9 +482,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             charge.map(blast::lit).unwrap_or_default()
         }
         Reply::Snuffed(_) => blast::SNUFFED.into(),
-        Reply::Trap => {
-            "Этот фитиль зажёг луч хозяина: потушить его может только хозяин.".into()
-        }
+        Reply::Trap => "Этот фитиль зажёг луч хозяина: потушить его может только хозяин.".into(),
         Reply::Unsafe(haven) => blast::refusal(world, haven),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {
             Some(Machine::Oven) => "Печка полна: всё испечётся по очереди".into(),

@@ -12,6 +12,8 @@ import time
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
 CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
+# Мир с червём, которому лакомств хватит на пять рейсов.
+FARM = Path(__file__).resolve().parents[2] / "fixtures" / "worm.mgw"
 PACKAGE = "com.glitchcore.episode"
 RELEASES = "https://github.com/grikirster-stack/glitch-core/releases"
 
@@ -329,15 +331,20 @@ def test(adb):
     again = press(300, y=120)
     check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
 
-    # Мир из версии на Godot приходит файлом, как от друга, прямо в открытую игру.
+    def receive(world):
+        """Прислать файл мира, как от друга, прямо в открытую игру."""
+        nonlocal offset
+        adb("push", world, "/data/local/tmp/" + world.name)
+        adb("shell", f"run-as {PACKAGE} sh -c 'cat > files/{world.name}' < /data/local/tmp/{world.name}")
+        offset = len(events())
+        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode",
+            "-a", "android.intent.action.VIEW", "-t", "application/octet-stream",
+            "-d", f"file:///data/data/{PACKAGE}/files/{world.name}")
+        return wait("RECEIVED")
+
+    # Мир из версии на Godot.
     home()
-    adb("push", CASTLE, "/data/local/tmp/castle.sav")
-    adb("shell", f"run-as {PACKAGE} sh -c 'cat > files/castle.sav' < /data/local/tmp/castle.sav")
-    offset = len(events())
-    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode",
-        "-a", "android.intent.action.VIEW", "-t", "application/octet-stream",
-        "-d", f"file:///data/data/{PACKAGE}/files/castle.sav")
-    received = wait("RECEIVED")
+    received = receive(CASTLE)
     check(received.startswith("own=0 day=1 seed="), f"Файл мира не открылся. {received}")
     time.sleep(1)
     castle = press(300, y=120)
@@ -413,6 +420,40 @@ def test(adb):
     offset = len(events())
     check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
     check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
+
+    # Хозяйство зовёт. Разрешение на уведомления даём заранее: системный вопрос Android — не наш экран. Час зова наступил
+    # бы завтра, поэтому тестовая сборка торопит его.
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    offset = len(events())
+    start("--ei", "ring", "6")
+    receive(FARM)
+    time.sleep(1)
+    farm = press(300, y=120)
+    check(farm.get("world") == 4242, f"Не открылся мир с червём. {farm}")
+    pad("menu")
+    leave()
+    press(62, y=279)
+    press(60, y=324)
+    check(wait("BELL") == "ask", "Выключатель зова не спросил про уведомления")
+    memory = ConfigParser(interpolation=None)
+    memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+    check(memory.get("calls", "on", fallback=None) == "true", "Зов не включился")
+    back()
+    # Свернули игру из меню: зовут дела мира, из которого вышли.
+    offset = len(events())
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    check(wait("BELL") == "ring", "Уведомление не поставлено")
+    words = "Буся сходил в 5 рейсов и ждёт лакомств."
+    check(wait("RANG") == words, "Уведомление сказало не то")
+
+    def shade():
+        return [line for line in adb("shell", "dumpsys", "notification", "--noredact").splitlines() if words in line]
+
+    check(shade(), "Уведомления нет в шторке")
+    offset = len(events())
+    start()
+    check(wait("BELL") == "hush" and not shade(), "Игрок вернулся, а уведомление висит")
 
 
 def main():

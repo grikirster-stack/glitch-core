@@ -8,7 +8,8 @@ use crate::{
 };
 use mur_glitch_core::cat::Look;
 
-const LEAD: &str = "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в \
+const LEAD: &str =
+    "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в \
                     его.";
 const NOBODY: &str = "Других котиков в игре пока нет.";
 /// Место портрета перед ником.
@@ -51,11 +52,7 @@ struct Kitty {
 }
 
 /// Строка страницы, готовая к рисованию: где она, портрет и ник.
-pub(super) struct Row(
-    pub(super) Area,
-    pub(super) Option<Look>,
-    pub(super) String,
-);
+pub(super) struct Row(pub(super) Area, pub(super) Option<Look>, pub(super) String);
 
 impl Scene {
     /// Кто играет, а за ними — друзья хозяйства, которых сейчас нет: убрать можно и их.
@@ -146,7 +143,11 @@ impl Scene {
         }
         if leaves > 1 {
             let next = (leaf + 1) % leaves;
-            let words = if next == 0 { "К началу" } else { "Дальше" };
+            let words = if next == 0 {
+                "К началу"
+            } else {
+                "Дальше"
+            };
             list.push((Button::Turn(Page::Cats(next)), words));
         }
         list.push((Button::Turn(Page::Menu), "Назад"));
@@ -186,7 +187,11 @@ impl Scene {
                 title::kitty(canvas, (x + FACE / 2 - 2, y + tall / 2), look);
             }
             let room = wide - FACE;
-            let size = if text::width(nick, big) <= room { big } else { 1 };
+            let size = if text::width(nick, big) <= room {
+                big
+            } else {
+                1
+            };
             let color = if look.is_some() { TEXT } else { DIM };
             canvas.label(x + FACE, y + (tall - 7 * size) / 2, size, nick, color);
         }
