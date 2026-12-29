@@ -21,7 +21,8 @@ impl Plate {
     fn above(
         frame: Frame,
         phone: bool,
-        (x, y): (i32, i32),
+        // Угол клетки сундука в кадре и её сторона.
+        ((x, y), side): ((i32, i32), i32),
         key_top: i32,
         parts: &[(Item, String)],
     ) -> Self {
@@ -42,13 +43,13 @@ impl Plate {
         let font = if phone && width(2) <= room { 2 } else { 1 };
         let wide = width(font);
         let from = left + GAP;
-        let x = (x + SIZE / 2 - wide / 2).clamp(from, from + (room - wide).max(0));
+        let x = (x + side / 2 - wide / 2).clamp(from, from + (room - wide).max(0));
         // Клавиша могла подняться выше соседней таблички. У верхнего края
         // переносим подсказку под сундук, чтобы текст не закрыли часы.
         let above = key_top.min(y) - GAP - tall;
         let safe = top + hud::DAY_BOTTOM + GAP;
         let y = if above < safe {
-            (y + SIZE + GAP).max(safe)
+            (y + side + GAP).max(safe)
         } else {
             above
         };
@@ -89,7 +90,13 @@ impl Scene {
             pad,
             icon,
             font,
-        } = Plate::above(self.shape, self.by_touch(), at, key_top, &parts);
+        } = Plate::above(
+            self.shape,
+            self.by_touch(),
+            (at, self.grown(SIZE)),
+            key_top,
+            &parts,
+        );
         canvas.rect(x, y, wide, tall, hud::PLATE);
         canvas.rect(x, y, wide, 2, EDGE);
         let mut left = x + pad;
@@ -127,13 +134,13 @@ mod tests {
             .frame();
             let [left, top, right, _] = frame.insets;
             let mid = frame.size.0 / 2;
-            let desk = Plate::above(frame, false, (mid, 150), 105, &parts);
+            let desk = Plate::above(frame, false, ((mid, 150), SIZE), 105, &parts);
             assert!(desk.y + desk.tall <= 105 - GAP);
             assert_eq!(desk.x, mid + SIZE / 2 - desk.wide / 2);
-            let high = Plate::above(frame, false, (mid, top + 48), top + 33, &parts);
+            let high = Plate::above(frame, false, ((mid, top + 48), SIZE), top + 33, &parts);
             assert_eq!(high.y, top + 48 + SIZE + GAP);
             for x in [left, mid, frame.size.0 - right - SIZE] {
-                let plate = Plate::above(frame, true, (x, top + 20), top + 5, &parts);
+                let plate = Plate::above(frame, true, ((x, top + 20), SIZE), top + 5, &parts);
                 assert!(
                     plate.x >= left + GAP && plate.x + plate.wide <= frame.size.0 - right - GAP
                 );

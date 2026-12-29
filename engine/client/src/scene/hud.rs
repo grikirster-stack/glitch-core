@@ -52,6 +52,8 @@ pub(super) const HUNTED: f64 = 160.;
 
 /// Сторона буквы над целью вместе с полями.
 const KEY: i32 = 17;
+/// На столько точек кадра буква выше того, над чем стоит.
+const KEY_UP: i32 = 15;
 
 impl Scene {
     /// Точка на часах вверху.
@@ -779,7 +781,7 @@ impl Scene {
             // В `_draw_cross_layer` рамка в две точки экрана, а в кадре это одна. Сколько раскопано,
             // видно в самом мире, по полосе под лучом.
             let (x, y) = self.place_of(cell);
-            canvas.frame(x, y, SIZE, HAZARD);
+            canvas.frame(x, y, self.grown(SIZE), HAZARD);
         }
         self.draw_cross(canvas);
     }
@@ -795,36 +797,50 @@ impl Scene {
             Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_) | Deed::Paw => false,
             _ => true,
         })?;
-        let (left, top) = self.corner();
         let Cell { x, y } = target.cell;
+        let half = SIZE / 2;
         let place = if target.deed == Deed::Neighbour {
-            let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
-            (x.round() as i32 - left, (y + 1) * SIZE - top)
+            let x = (self.world.neighbour.pos.x() - f64::from(half)).round() as i32;
+            self.key_place((x + half, (y + 1) * SIZE))
         } else if let Some(at) = self.radist_aimed().or_else(|| self.pal_aimed()) {
-            (at.x as i32 - SIZE / 2 - left, (y + 1) * SIZE - top)
+            self.key_place((at.x as i32, (y + 1) * SIZE))
         } else if let Some(giant) = self.giant_aimed() {
             // Как у жителей: над головой имя, а буква под лапами.
-            (giant.x as i32 - SIZE / 2 - left, giant.y as i32 + 21 - top)
+            self.key_place((giant.x as i32, giant.y as i32 + 21))
         } else if let Some(ball) = self.near_ball() {
             // Мячик катится, и буква едет над ним.
             let at = self.world.balls.list[ball].position.rounded();
-            (at.x as i32 - SIZE / 2 - left, at.y as i32 - 24 - top)
+            self.key_above((at.x as i32, at.y as i32 - 9))
         } else if let Some((at, up)) = self.over_guest() {
-            (at.x as i32 - SIZE / 2 - left, at.y as i32 - up - top)
+            self.key_above((at.x as i32, at.y as i32 - up + KEY_UP))
         } else if let Some(npc) = self.companion() {
             // Над головой у жителя имя и метка, буква встаёт под лапками.
-            let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
-            (x.round() as i32 - left, (y + 1) * SIZE - top)
+            let x = (self.world.villagers[npc].body.at.x() - f64::from(half)).round() as i32;
+            self.key_place((x + half, (y + 1) * SIZE))
         } else {
             // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек она не
-            // закрывает.
+            // закрывает: они в мире и растут вместе с ним, а сама буква — нет.
             let up = i32::from(target.deed == Deed::Pick);
-            let (x, y) = (x * SIZE, (y - up) * SIZE - 15);
-            let key = Rect::new((x + 3) as f32, (y + 3) as f32, 11., 11.);
+            let (x, y) = (x * SIZE + half, (y - up) * SIZE);
+            let grown = self.scale() as f32;
+            let (side, low) = (11. / grown, y as f32 - (KEY_UP - 3) as f32 / grown);
+            let key = Rect::new(x as f32 - 5. / grown, low, side, side);
             let lift = crew::lift(key, &self.tags, f32::MAX) as i32;
-            (x - left, y - top - lift)
+            self.key_above((x, y - lift))
         };
         Some((target, place))
+    }
+
+    /// Место клавиши под этой точкой мира.
+    pub(super) fn key_place(&self, at: (i32, i32)) -> (i32, i32) {
+        let (x, y) = self.onto(at);
+        (x - SIZE / 2, y)
+    }
+
+    /// Место клавиши над этой точкой мира.
+    fn key_above(&self, at: (i32, i32)) -> (i32, i32) {
+        let (x, y) = self.key_place(at);
+        (x, y - KEY_UP)
     }
 
     /// Буква E над тем, что она откроет или переключит. У клавиши, которую держат, чтобы
@@ -886,24 +902,24 @@ impl Scene {
         done: f64,
     ) -> (i32, i32) {
         let (x, y) = self.progress(canvas, cell, done, 2);
-        canvas.frame(x, y, SIZE, color);
+        canvas.frame(x, y, self.grown(SIZE), color);
         (x, y)
     }
 
     /// Где в кадре левый верхний угол клетки мира.
-    fn place_of(&self, cell: paws::Cell) -> (i32, i32) {
-        let (left, top) = self.corner();
-        (cell.0 * SIZE - left, cell.1 * SIZE - top)
+    pub(super) fn place_of(&self, cell: paws::Cell) -> (i32, i32) {
+        self.onto((cell.0 * SIZE, cell.1 * SIZE))
     }
 
     /// Доля сделанного в клетке мира. Возвращает, где клетка в кадре.
     fn progress(&self, canvas: &mut Canvas, cell: paws::Cell, done: f64, inset: i32) -> (i32, i32) {
         let (x, y) = self.place_of(cell);
         if done > 0. {
-            let width = SIZE - 2 * inset;
+            let side = self.grown(SIZE);
+            let width = side - 2 * inset;
             let done = (f64::from(width) * done.min(1.)).round() as i32;
-            canvas.rect(x + inset, y + SIZE - inset - 3, width, 3, PLATE);
-            canvas.rect(x + inset, y + SIZE - inset - 3, done, 3, CHOSEN);
+            canvas.rect(x + inset, y + side - inset - 3, width, 3, PLATE);
+            canvas.rect(x + inset, y + side - inset - 3, done, 3, CHOSEN);
         }
         (x, y)
     }

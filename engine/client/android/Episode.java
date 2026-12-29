@@ -68,7 +68,8 @@ public final class Episode extends Activity {
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void zone(int seconds);
-    private static native void frame(int elapsedMs, int[] pixels);
+    private static native int advance(int elapsedMs);
+    private static native void draw(int[] pixels);
     private static native void sound(short[] samples);
     private static native void pointer(int id, int x, int y, boolean down, boolean cancelled);
     private static native boolean back();
@@ -591,7 +592,9 @@ public final class Episode extends Activity {
     private final class GameView extends View {
         private final RectF area = new RectF();
         private final Paint paint = new Paint();
-        // Кадр под этот экран. Сколько в нём точек, решает игра.
+        // Кадр под этот экран: в его точках игра считает касания. Сколько их, решает она сама.
+        private int wide, tall;
+        // Рисунок этого кадра. Издалека он вдвое подробнее.
         private Bitmap image;
         private int[] pixels;
         // Сколько закрыл вырез слева, сверху, справа и снизу.
@@ -633,11 +636,8 @@ public final class Episode extends Activity {
             if (w == 0 || h == 0) return;
             int size = resize(w, h, getResources().getDisplayMetrics().densityDpi,
                     cutout[0], cutout[1], cutout[2], cutout[3]);
-            int wide = size >> 16, tall = size & 0xffff;
-            if (image == null || image.getWidth() != wide || image.getHeight() != tall) {
-                image = Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888);
-                pixels = new int[wide * tall];
-            }
+            wide = size >> 16;
+            tall = size & 0xffff;
             float scale = Math.min((float) w / wide, (float) h / tall);
             float x = (w - wide * scale) / 2, y = (h - tall * scale) / 2;
             area.set(x, y, w - x, h - y);
@@ -653,8 +653,16 @@ public final class Episode extends Activity {
             Log.i(TAG, "PAD " + pad());
         }
 
+        /** Место под рисунок такого размера. */
+        private void hold(int size) {
+            int w = size >> 16, h = size & 0xffff;
+            if (image != null && image.getWidth() == w && image.getHeight() == h) return;
+            image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            pixels = new int[w * h];
+        }
+
         @Override protected void onDraw(Canvas canvas) {
-            if (!running || image == null) return;
+            if (!running || wide == 0) return;
             long now = System.nanoTime();
             // При возврате не проигрываем время из фона. Остаток миллисекунды
             // переносим на следующий кадр, чтобы не замедлять симуляцию.
@@ -662,7 +670,8 @@ public final class Episode extends Activity {
             if (first) last = now;
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
-            frame((int) Math.min(elapsed, 250), pixels);
+            hold(advance((int) Math.min(elapsed, 250)));
+            Episode.draw(pixels);
             if (asksQuit()) {
                 finish();
                 return;
@@ -682,15 +691,15 @@ public final class Episode extends Activity {
             if (wanted != null) renew(wanted);
             if (asksRestart() && !Renewal.install(Episode.this)) packageReady(false);
             bell(asksBell());
-            int wide = image.getWidth(), tall = image.getHeight();
-            image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
+            int w = image.getWidth(), h = image.getHeight();
+            image.setPixels(pixels, 0, w, 0, 0, w, h);
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());
             postInvalidateOnAnimation();
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (!running || image == null) return false;
+            if (!running || wide == 0) return false;
             int action = event.getActionMasked();
             boolean down = action != MotionEvent.ACTION_UP
                     && action != MotionEvent.ACTION_POINTER_UP
@@ -702,8 +711,8 @@ public final class Episode extends Activity {
             for (int i = start; i < end; i++) {
                 float u = (event.getX(i) - area.left) / area.width();
                 float v = (event.getY(i) - area.top) / area.height();
-                int x = (int) Math.floor(u * image.getWidth());
-                int y = (int) Math.floor(v * image.getHeight());
+                int x = (int) Math.floor(u * wide);
+                int y = (int) Math.floor(v * tall);
                 pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
             }
             if (asksFile()) pickFile();
