@@ -95,7 +95,11 @@ impl GameWorld {
 
     /// Делить ли котику, чей ход, хозяйство с котиком `uid` (`NetLapse.set_friend`). Друга, который вышел, тоже можно
     /// убрать. Отвечаем словами, а другу, если он в мире, говорим сами.
-    pub(in crate::world) fn share_farm(&mut self, uid: i64, shares: bool) -> Result<String, String> {
+    pub(in crate::world) fn share_farm(
+        &mut self,
+        uid: i64,
+        shares: bool,
+    ) -> Result<String, String> {
         let me = self.uid;
         if !self.is_served() || me <= 0 {
             return Err("Делить хозяйство можно только в мире на сервере.".into());

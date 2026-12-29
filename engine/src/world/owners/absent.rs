@@ -24,12 +24,18 @@ impl GameWorld {
     /// они, — не чужие.
     pub(in crate::world) fn is_stranger(&self, home: usize, other: usize) -> bool {
         let owner = self.keeper_of(home);
-        self.is_gone(owner) && self.builder_of(other).is_some_and(|uid| !self.may_take(owner, uid))
+        self.is_gone(owner)
+            && self
+                .builder_of(other)
+                .is_some_and(|uid| !self.may_take(owner, uid))
     }
 
     /// Не положить ли груз из сундука `from` в постройку `into`: он хозяйский, а она чужая.
     pub(in crate::world) fn is_cargo_barred(&self, from: usize, into: usize) -> bool {
-        let owner = self.buildings[from].chest.as_ref().and_then(|chest| chest.owner);
+        let owner = self.buildings[from]
+            .chest
+            .as_ref()
+            .and_then(|chest| chest.owner);
         let keeper = self.keeper_of(into);
         owner.is_some_and(|uid| self.is_gone(uid))
             && self.is_locked_up(from)
@@ -52,7 +58,11 @@ impl GameWorld {
 
     /// Хозяйство ушедшего обошло постройки рядом. Тому, чьи они, говорим почему: иначе он поставил сундук к чужой
     /// корзине помочь и не понимает, отчего котик в него не кладёт.
-    pub(in crate::world) fn tell_skipped(&mut self, home: usize, near: impl FnOnce(&Self) -> Vec<usize>) {
+    pub(in crate::world) fn tell_skipped(
+        &mut self,
+        home: usize,
+        near: impl FnOnce(&Self) -> Vec<usize>,
+    ) {
         if !self.is_gone(self.keeper_of(home)) {
             return;
         }
@@ -84,6 +94,7 @@ impl GameWorld {
 
     /// Как постройка называется в каталоге.
     pub(super) fn name_building(&self, kind: Kind) -> &str {
-        kind.item().map_or("Постройка", |item| self.catalog.item_name(item))
+        kind.item()
+            .map_or("Постройка", |item| self.catalog.item_name(item))
     }
 }

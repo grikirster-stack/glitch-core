@@ -46,7 +46,9 @@ fn hire(world: &mut GameWorld) -> usize {
 /// Подойти с вещью в лапе и нажать E.
 fn press_e(world: &mut GameWorld, who: usize, cell: Cell, item: Item) -> Option<Reply> {
     as_cat(world, who, |world| {
-        world.hero.teleport(center((cell.x - 1, cell.y)).offset(0., -3.));
+        world
+            .hero
+            .teleport(center((cell.x - 1, cell.y)).offset(0., -3.));
         world.bag.slots[world.bag.selected] = Stack::new(item, 1);
         world.touch(cell, false);
         world.touch(cell, true)
@@ -68,7 +70,10 @@ fn a_friend_uses_the_farm_as_his_own() {
     said(&mut world, PUSHOK);
 
     let words = share(&mut world, MURA, PUSHOK, true).unwrap();
-    assert!(words.starts_with("Хозяйство общее с котиком Пушок:"), "{words}");
+    assert!(
+        words.starts_with("Хозяйство общее с котиком Пушок:"),
+        "{words}"
+    );
     let told = said(&mut world, PUSHOK);
     let shares = "Котик Мура делит с тобой хозяйство: бери из его сундуков.";
     assert_eq!(told.last().map(String::as_str), Some(shares));
@@ -134,10 +139,18 @@ fn only_a_kitty_who_is_here_becomes_a_friend() {
     let many = Err("Делить хозяйство можно не больше чем с 8 котиками.".into());
     assert_eq!(set(&mut world, crowd[8], true), Outcome::Shared(many));
     world.part(crowd[0]);
-    let friends = |world: &mut GameWorld| as_cat(world, MURA, |world| world.farm_friends().to_vec());
+    let friends =
+        |world: &mut GameWorld| as_cat(world, MURA, |world| world.farm_friends().to_vec());
     assert_eq!(friends(&mut world), crowd[..8]);
-    assert_eq!(world.nick_by(crowd[0]), "Гость 100", "и ничего не успел, а помним");
-    assert!(matches!(set(&mut world, crowd[0], false), Outcome::Shared(Ok(_))));
+    assert_eq!(
+        world.nick_by(crowd[0]),
+        "Гость 100",
+        "и ничего не успел, а помним"
+    );
+    assert!(matches!(
+        set(&mut world, crowd[0], false),
+        Outcome::Shared(Ok(_))
+    ));
     assert_eq!(friends(&mut world), crowd[1..8]);
 
     // Дома делить нечего.
@@ -164,7 +177,10 @@ fn friends_live_in_the_world_file() {
     // Поделили и передумали: в файле снова ничего.
     share(&mut world, MURA, PUSHOK, false).unwrap();
     let saved = world.save();
-    assert_eq!(saved.get("lapse").and_then(|lapse| lapse.get("friends")), None);
+    assert_eq!(
+        saved.get("lapse").and_then(|lapse| lapse.get("friends")),
+        None
+    );
 }
 
 #[test]
@@ -187,7 +203,11 @@ fn a_farm_without_its_owner_works_for_him_alone() {
     let skipped = "Верстак котика Мура работает только с его постройками, пока его нет в мире. Твоя постройка рядом \
                    (сундук) не в счёт.";
     let skipped = told.iter().filter(|words| *words == skipped);
-    assert_eq!(skipped.count(), 2, "по разу о каждом из двух сундуков: {told:?}");
+    assert_eq!(
+        skipped.count(),
+        2,
+        "по разу о каждом из двух сундуков: {told:?}"
+    );
 
     // Вернулась — всё как раньше, а друга её хозяйство знает и без неё.
     let mura = world.join(guest(MURA));
@@ -216,7 +236,11 @@ fn cargo_of_an_absent_owner_goes_only_to_his_buildings() {
     assert_eq!(hire(&mut world), i);
     slots(&mut world, source)[0] = Stack::new(Item::COAL, 4);
     live(&mut world, 12.);
-    assert_eq!(slots(&mut world, foreign)[0].count, 4, "при хозяйке — в первый на пути");
+    assert_eq!(
+        slots(&mut world, foreign)[0].count,
+        4,
+        "при хозяйке — в первый на пути"
+    );
 
     world.part(UIDS[MURA]);
     slots(&mut world, source)[0] = Stack::new(Item::COAL, 4);
