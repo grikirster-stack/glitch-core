@@ -33,7 +33,9 @@ pub const HELP: &str = "\
   --rentals=N          сколько прокатов курорта можно поставить (1)
   --rent-time=МИН      на сколько минут выдают лыжи (10)
   --server-stats=СЕК   как часто писать строку здоровья: 0 — не писать, до 3600 (60)
-  --mp-bind=АДРЕС      адрес для своей сети (по умолчанию только 127.0.0.1)
+  --mp-bind=АДРЕС      на каком адресе слушать: 0.0.0.0 — вся своя сеть (по умолчанию только этот компьютер, 127.0.0.1)
+  --internet           пускать и тех, кто пришёл из интернета, а не только из своей сети. Придут незнакомые, поэтому
+                       говорить будут готовыми фразами. С --chat=text нужен модератор
   --moderator=РЕЖИМ    act — по решению службы напомнить, сказать «так не надо» или замурлыкать, advise — только
                        в журнал, off — окна разговора нет (act). Служба: tools/server/moderator.py --links ПАПКА
   --moderator-hold=СЕК сколько свой текст ждёт цензора, прежде чем прозвучать, от 0 до 8 (3)
@@ -45,6 +47,8 @@ pub const HELP: &str = "\
 pub struct Flags {
     pub port: u16,
     pub bind: Ipv4Addr,
+    /// Впускать ли из интернета.
+    pub internet: bool,
     pub title: String,
     pub room: usize,
     pub seed: Option<i64>,
@@ -70,6 +74,7 @@ impl Flags {
         let mut flags = Self {
             port: SERVER,
             bind: Ipv4Addr::LOCALHOST,
+            internet: false,
             title: TITLE.into(),
             room: ROOM,
             seed: None,
@@ -85,6 +90,7 @@ impl Flags {
             moderator: moderation::Mode::Act,
             hold: HOLD,
         };
+        let (mut bind, mut chat) = (None, None);
         for arg in args {
             let (key, value) = arg.split_once('=').unwrap_or((&arg, ""));
             let value = value.trim();
@@ -115,12 +121,12 @@ impl Flags {
                 "--load" if !value.is_empty() => flags.load = Some(value.into()),
                 "--folder" if !value.is_empty() => flags.folder = value.into(),
                 "--chat" => {
-                    flags.chat = match value {
+                    chat = Some(match value {
                         "text" => Mode::Text,
                         "phrases" => Mode::Phrases,
                         "off" => Mode::Off,
                         _ => return Err(wrong()),
-                    }
+                    })
                 }
                 "--fair" => flags.fair = Some(FairRule::Fair),
                 "--no-fair" => flags.fair = Some(FairRule::Off),
@@ -143,8 +149,9 @@ impl Flags {
                         .filter(|seconds| (0.0..=LONGEST_HOLD).contains(seconds))
                         .ok_or_else(wrong)?
                 }
-                "--mp-bind" if value == "*" => flags.bind = Ipv4Addr::UNSPECIFIED,
-                "--mp-bind" => flags.bind = value.parse().map_err(|_| wrong())?,
+                "--mp-bind" if value == "*" => bind = Some(Ipv4Addr::UNSPECIFIED),
+                "--mp-bind" => bind = Some(value.parse().map_err(|_| wrong())?),
+                "--internet" if !arg.contains('=') => flags.internet = true,
                 // Мир другого вида этими правилами не построить, и вместо него поднялся бы обычный.
                 "--world" => return Err("файлы миров этот сервер ещё не читает: --world".into()),
                 "--universe" => return Err("вселенную этот сервер не поднимает: --universe".into()),
@@ -153,6 +160,12 @@ impl Flags {
                 _ => return Err(format!("неподдерживаемый флаг или значение: {key}")),
             }
         }
+        // Из интернета на 127.0.0.1 не попасть, а с незнакомыми хватит готовых фраз (ADR-014). Скажут иначе — будет иначе.
+        if flags.internet {
+            (flags.bind, flags.chat) = (Ipv4Addr::UNSPECIFIED, Mode::Phrases);
+        }
+        flags.bind = bind.unwrap_or(flags.bind);
+        flags.chat = chat.unwrap_or(flags.chat);
         Ok(flags)
     }
 }
@@ -181,6 +194,18 @@ mod tests {
             (3, 20, 0)
         );
         assert_eq!(read("").unwrap().bind, Ipv4Addr::LOCALHOST);
+        assert!(
+            !flags.internet,
+            "незнакомых пускают, только если так сказать"
+        );
+        assert_eq!(read("").unwrap().chat, Mode::Text);
+        let open = read("--internet").unwrap();
+        assert_eq!(
+            (open.internet, open.bind, open.chat),
+            (true, Ipv4Addr::UNSPECIFIED, Mode::Phrases)
+        );
+        let own = read("--mp-bind=127.0.0.1 --chat=text --internet").unwrap();
+        assert_eq!((own.bind, own.chat), (Ipv4Addr::LOCALHOST, Mode::Text));
         assert_eq!(read("").unwrap().moderator, moderation::Mode::Act);
         assert_eq!(
             read("--moderator=advise").unwrap().moderator,
@@ -194,6 +219,7 @@ mod tests {
         assert_eq!(read("--moderator-hold=1.5").unwrap().hold, 1.5);
         for arg in [
             "--diary=on",
+            "--internet=no",
             "--moderator=cat",
             "--moderator-hold=9",
             "--moderator-hold=NaN",

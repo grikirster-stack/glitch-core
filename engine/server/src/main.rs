@@ -140,7 +140,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
             .map_err(|error| error.to_string())?;
         println!("СЕРВЕР: прежний мир отложен в {}", aside.display());
     }
-    let host = Host::serve(Box::new(wire), &flags.title, flags.room);
+    let mut host = Host::serve(Box::new(wire), &flags.title, flags.room);
+    if flags.internet {
+        host.open_worldwide();
+    }
     let room = host.room();
     let mut hall = Hall::new(world, host, since);
     // Без замков котика откроет тот, кто первым придёт с его номером: испорченный файл не пропускаем.
@@ -198,6 +201,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         "СЕРВЕР: остановить с сохранением — Ctrl+C или свежий файл {}",
         stop.display()
     );
+    println!("СЕРВЕР: {}", doorway(&flags));
     println!(
         "СЕРВЕР: «{}» ждёт игроков на порту {} (мест {room})",
         flags.title, port
@@ -218,6 +222,22 @@ fn run(args: Vec<String>) -> Result<(), String> {
         .map_err(|error| format!("мир не записался: {error}"))?;
     println!("СЕРВЕР: мир записан, выхожу");
     Ok(())
+}
+
+/// Кого впускаем и чем они говорят. Свой текст незнакомых без модератора оставлять нельзя.
+fn doorway(flags: &Flags) -> &'static str {
+    use mur_glitch_core::chat::Mode;
+    match flags.chat {
+        _ if !flags.internet => "пускаю только свою сеть (из интернета — --internet)",
+        Mode::Text if flags.moderator == moderation::Mode::Off => {
+            "пускаю и из интернета, а свой текст незнакомых читает только фильтр слов. Включи модератора \
+             (--moderator=act) или убери --chat=text"
+        }
+        Mode::Text => {
+            "пускаю и из интернета. Свой текст незнакомых читает служба tools/server/moderator.py: пусть она работает"
+        }
+        _ => "пускаю и из интернета, своего текста в чате нет",
+    }
 }
 
 /// Просят ли остановиться: система или файл, созданный после запуска. Старый файл новый сервер не гасит.

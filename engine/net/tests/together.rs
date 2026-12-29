@@ -590,6 +590,63 @@ fn a_lan_server_lets_local_guests_in_while_it_has_room() {
     assert_eq!(server.world().players(), 1);
 }
 
+/// Из интернета на сервер попадают, только когда так решил его владелец. И с одного адреса всех мест не занять.
+#[test]
+fn strangers_come_from_the_internet_only_when_the_owner_says_so() {
+    let ether = Ether::new(Air::default());
+    let at = SocketAddr::from(([93, 184, 216, 34], PORT));
+    let mut server = Seat::server(ether.wire_at(at), 40);
+    const FAR: [u8; 4] = [203, 0, 113, 7];
+    let come = |from: [u8; 4], uid: u16| {
+        let visit = Visit::new(
+            ether.wire_at((from, uid).into()),
+            at,
+            guest(uid.into(), "Котик"),
+        );
+        Seat::new(Link::Visit(visit), uid.into())
+    };
+    let mut early = come(FAR, 5000);
+    idle(&ether, &mut [&mut server, &mut early], 700);
+    assert_eq!(early.status(), Status::Over(End::Silent));
+    assert_eq!(early.link.traffic().received, 0, "сервер себя не выдал");
+
+    server.hosting().open_worldwide();
+    let (mut far, mut near) = (come(FAR, 5001), come([192, 168, 4, 7], 5002));
+    for _ in 0..500 {
+        server.step(Input::default(), Vec::new());
+        far.play();
+        near.play();
+        ether.tick();
+    }
+    for seat in [&far, &near] {
+        assert_eq!(seat.status(), Status::Playing);
+        assert!(agree(&server, seat) >= 3);
+    }
+
+    // Котик оттуда уже играет, поэтому с его адреса войдут ещё одиннадцать. С других адресов — по-прежнему.
+    let mut admitted = |from: [u8; 4]| {
+        let mut wire = ether.wire_at((from, 6000).into());
+        let mut ask = |packet: Vec<u8>| {
+            wire.send(at, &packet);
+            idle(&ether, &mut [&mut server], 2);
+            std::iter::from_fn(|| wire.receive()).last().unwrap().1
+        };
+        let mut let_in = |session: u32| {
+            let pass = ask(raw_knock(session, 0));
+            let Some(pass) = pass.strip_prefix(b"MG\x06") else {
+                assert_eq!(pass[2], 3, "отказ");
+                return false;
+            };
+            let pass = u64::from_le_bytes(pass[4..12].try_into().unwrap());
+            ask(raw_knock(session, pass)).starts_with(b"MG\x04")
+        };
+        let session = u32::from(from[3]) * 100;
+        (session..session + 14).filter(|&n| let_in(n)).count()
+    };
+    assert_eq!(admitted(FAR), 11);
+    assert_eq!(admitted([203, 0, 113, 8]), 12);
+}
+
 /// Мир, который из интернета видно по адресу `at`, и приглашение в него.
 fn open_to_the_world(ether: &Ether, at: SocketAddrV4) -> (Seat, Invite) {
     let mut host = Seat::host(ether.wire_at(at.into()));

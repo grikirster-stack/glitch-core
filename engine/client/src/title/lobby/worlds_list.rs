@@ -104,7 +104,6 @@ impl Card {
         let (words, ink) = match answer {
             Answer::Waiting => ("Спрашиваю…", LIGHT),
             Answer::NoAddress => ("Имя не найдено — проверь адрес", GOLD),
-            Answer::NotLocal => ("Нужна своя сеть или VPN", GOLD),
             Answer::Silent => ("не отвечает", LIGHT),
             Answer::Here(found) => return Self::online(found, lang),
         };
