@@ -79,14 +79,19 @@ def publish(shelf, version, program):
     (tags / tag).write_text(json.dumps({"tag_name": tag, "assets": [asset]}), encoding="utf-8")
 
 
-def update():
-    """Один приход таймера. Ответ — что служба записала в журнал."""
-    systemctl("start", UPDATER, check=False)
-    run = systemctl("show", "--property=InvocationID", "--value", UPDATER)
-    log = subprocess.run(["journalctl", "--user-unit", UPDATER, f"_SYSTEMD_INVOCATION_ID={run}", "-o", "cat", "--no-pager"],
+def journal(unit):
+    """Что служба записала с последнего запуска."""
+    run = systemctl("show", "--property=InvocationID", "--value", unit)
+    log = subprocess.run(["journalctl", "--user-unit", unit, f"_SYSTEMD_INVOCATION_ID={run}", "-o", "cat", "--no-pager"],
                          capture_output=True, text=True, check=True).stdout
     print(log)
     return log
+
+
+def update():
+    """Один приход таймера. Ответ — что служба записала в журнал."""
+    systemctl("start", UPDATER, check=False)
+    return journal(UPDATER)
 
 
 def check(program):
@@ -110,6 +115,7 @@ name = "Проба"
 port = 25652
 data = "{folder}/data"
 load = "{SAVE}"
+world = "res://worlds/murgrad.json"
 public = "example.org:1"
 ''', encoding="utf-8")
 
@@ -125,6 +131,8 @@ public = "example.org:1"
         kit("apply", "smoke: работает, порт 25652")
         kit("status", r"smoke +работает +v1\.0\.1 .* игроков 0 .*сервер на Rust")
         kit("plan", "делать нечего")
+        # В этом сохранении соседа не было: он пришёл из файла мира.
+        assert "мир держит сосед Пончик" in journal("mur-smoke.service"), "файл мира до сервера не дошёл"
         assert world.is_file() and "Обновление не нужно" in update()
 
         publish(folder, "1.0.2", program)
