@@ -42,6 +42,13 @@ impl Talks {
     pub fn count(&self) -> usize {
         self.bubbles.len()
     }
+
+    /// Что сейчас написано над этим котиком.
+    pub fn over(&self, uid: i64) -> Option<&str> {
+        let mut bubbles = self.bubbles.iter();
+        let bubble = bubbles.find(|(known, ..)| *known == uid);
+        bubble.map(|(.., speech)| speech.text.as_str())
+    }
 }
 
 /// Сколько секунд висит облачко: длинное читают дольше.
