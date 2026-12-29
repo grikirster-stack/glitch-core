@@ -323,8 +323,8 @@ fn guest_frames() {
         (Device::Keys, "en"),
     ] {
         let save = |trip: &mut Trip, name: &str| {
-            let (wide, tall) = trip.app.frame.size;
-            let mut pixels = vec![0u32; (wide * tall) as usize];
+            let (wide, tall) = trip.app.canvas();
+            let mut pixels = vec![0u32; wide * tall];
             trip.app.render(&mut pixels);
             let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
             let file = format!("{code}-{home:?}-{name}-{wide}x{tall}.bgra");
@@ -391,6 +391,23 @@ fn guest_frames() {
             settle(&mut trip);
         }
         save(&mut trip, "08-name");
+        // Издалека и вблизи: буква E стоит под гостем, облачко — над ним.
+        trip.scene()
+            .world
+            .hero
+            .teleport(center((chest.x - 4, chest.y)));
+        trip.live(3.);
+        settle(&mut trip);
+        for (steps, name) in [(-1., "far"), (2., "close"), (-1., "usual")] {
+            trip.scene().zoom_by(steps);
+            trip.live(1.);
+            if name != "usual" {
+                trip.press(Action::Use);
+                trip.live(1.);
+                save(&mut trip, &format!("08-{name}"));
+                settle(&mut trip);
+            }
+        }
         trip.scene().world.clock.time = DUSK_START + 0.02;
         trip.live(0.8);
         save(&mut trip, "09-goodbye");
