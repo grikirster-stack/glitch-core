@@ -127,17 +127,21 @@ impl Pen<'_> {
             (METAL_D, [-5, 0, 1, 6]),
             (METAL_D, [4, 0, 1, 6]),
         ]);
-        match lock {
-            Lock::None => self.parts(&[(HAZARD, [-2, -3, 4, 4]), (FRAME, [-1, -2, 2, 1])]),
-            Lock::Own => self.padlock(0, -2, STASH),
-            Lock::Foreign => self.padlock(0, -2, LOCKED),
+        let is_foreign = lock == Lock::Foreign;
+        if is_foreign {
+            self.padlock(0, -2, LOCKED);
         }
         if has_signs {
-            let color = if lock == Lock::Foreign { LOCKED } else { STASH };
+            let color = if is_foreign { LOCKED } else { STASH };
             self.part([-5, 3, 10, 3], FRAME);
             for x in [-4, -1, 2] {
                 self.part([x, 4, 2, 1], color);
             }
+        }
+        match lock {
+            Lock::None => self.parts(&[(HAZARD, [-2, -3, 4, 4]), (FRAME, [-1, -2, 2, 1])]),
+            Lock::Own => self.padlock(0, -2, STASH),
+            Lock::Foreign => {}
         }
     }
 

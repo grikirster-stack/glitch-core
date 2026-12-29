@@ -145,6 +145,8 @@ func _run() -> void:
 			_look(kind)
 			canvas.end_list()
 			node.free()
+		# Rust рисует значок в нулевой миг: пламя огонька колышется и на нём.
+		Recorder.clock = 0
 		_open(kinds[kind])
 		node.set_meta("icon", true)
 		# Игра снимает значки днём: солнце успевает зажечь коллектор, огонёк и датчик.
