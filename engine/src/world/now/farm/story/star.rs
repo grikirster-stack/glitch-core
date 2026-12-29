@@ -1,9 +1,11 @@
 //! Звёзды на домашней карточке (docs/adr/0039-answer-me.md, глава 6): ответить звезде, дать ей имя, выбрать к ней курс,
-//! повесить колокольчик её котёнка на Большое дерево, а сложилась сказка — посмотреть её в театре. Груз и заправку
-//! дальше ведут обычные карточки котолёта, а на самой звезде — карточка `now/star.rs`.
+//! повесить колокольчик её котёнка на Большое дерево, а сложилась сказка — посмотреть её в театре. Друг в рупоре —
+//! только в самый первый раз. Груз и заправку дальше ведут обычные карточки котолёта, а на самой звезде — карточка
+//! `now/star.rs`.
 
 use super::{super::Step, step, Part};
 use crate::{
+    aerial::Voice,
     catalog::Item,
     math::Vec2,
     world::{afar::Phase, GameWorld, Port},
@@ -26,6 +28,8 @@ impl GameWorld {
             return Some(self.star_bell_step());
         } else if let Some(show) = self.star_show_step() {
             return Some(show);
+        } else if let Some(call) = self.horn_step() {
+            return Some(call);
         } else if !self.is_awake_below() {
             return None;
         }
@@ -121,6 +125,19 @@ impl GameWorld {
             )
         });
         Some(step?.titled(TITLE))
+    }
+
+    /// Друг со звезды звонит в первый раз. О следующих звонках карточка молчит: их и так слышно.
+    fn horn_step(&self) -> Option<Step> {
+        let site = self.aerial.site.filter(|_| self.is_first_call())?;
+        let step = step(
+            "Ответь другу со звезды",
+            Item::GARLAND,
+            Some(site.seat(Voice::Kir)),
+            self.star_done(),
+            "Гудит рупор на мачте у Тима и Кира",
+        );
+        Some(step.titled(TITLE))
     }
 
     /// Ближайшая линза: телескоп Звёздочки или карта в готовом котолёте, и что с ней делать.

@@ -2,7 +2,11 @@
 //! и везут домой его колокольчик. Что звезда делает над двором, проверяет `afar.rs`, как строят её мир — тесты
 //! `worldgen::star`.
 use mur_glitch_core::{
-    afar::{pal::RUNS, tales::tale, temper, Name, Quirk, Temper, ROUND},
+    afar::{
+        pal::{chat, RUNS},
+        tales::tale,
+        temper, Name, Quirk, Temper, ROUND,
+    },
     body::{center, TILE},
     catalog::{Item, Tile},
     echo::song::{Shape, Song, SCALE},
@@ -256,6 +260,41 @@ fn a_rocket_lands_on_a_star_with_treats_in_a_chest() {
     let world = &trip.world;
     assert!(world.phantoms.is_empty() && world.ninjas.is_empty() && world.birds.is_empty());
     assert!(!world.has_fair() && world.next_letter().is_none());
+}
+
+/// Кто недавно гостил во дворе, вспоминает об этом первым делом, а дальше говорит, как всегда.
+#[test]
+fn a_friend_remembers_his_visit() {
+    let name = star([4, 3, 0]);
+    let trip = Trip::landed(name, Temper::Rascal);
+    let mut data = trip.world.save();
+    data.get_mut("game")
+        .unwrap()
+        .get_mut("pal")
+        .unwrap()
+        .set("friend", true);
+    let greeting = |data: Variant| {
+        let mut trip = Trip::open(data);
+        trip.live(0.1);
+        trip.meet(10.);
+        trip.press();
+        let first = trip.says();
+        trip.live(0.5);
+        trip.press();
+        trip.press();
+        (first, trip.says())
+    };
+    let usual = greeting(data.clone());
+    assert_eq!(usual.0, chat(Temper::Rascal, 0));
+    let mut horn = Variant::Nil;
+    horn.set("next", 5);
+    horn.set("last", name.number());
+    horn.set("visits", 1);
+    let afar = data.get_mut("game").unwrap().get_mut("afar").unwrap();
+    afar.set("horn", horn);
+    let visited = greeting(data);
+    assert!(visited.0.starts_with("А я у тебя в гостях был!"));
+    assert_eq!(visited.1, usual.1);
 }
 
 /// Вечный полдень и вечная полночь держат солнце, а часы дома идут.

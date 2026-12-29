@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -600,6 +601,9 @@ public final class Episode extends Activity {
         // Сколько закрыл вырез слева, сверху, справа и снизу.
         private int[] cutout = new int[4];
         private long last;
+        // Для какой плотности экрана посчитан кадр и когда он нарисован.
+        private int dpi;
+        private long drawn;
         private boolean running;
 
         GameView() {
@@ -632,10 +636,16 @@ public final class Episode extends Activity {
             return super.onApplyWindowInsets(insets);
         }
 
+        // В настройках телефона сменили размер значков: кнопкам под палец нужен новый размер, хотя экран тот же.
+        @Override protected void onConfigurationChanged(Configuration now) {
+            super.onConfigurationChanged(now);
+            if (now.densityDpi != dpi) fit(getWidth(), getHeight());
+        }
+
         private void fit(int w, int h) {
             if (w == 0 || h == 0) return;
-            int size = resize(w, h, getResources().getDisplayMetrics().densityDpi,
-                    cutout[0], cutout[1], cutout[2], cutout[3]);
+            dpi = getResources().getDisplayMetrics().densityDpi;
+            int size = resize(w, h, dpi, cutout[0], cutout[1], cutout[2], cutout[3]);
             wide = size >> 16;
             tall = size & 0xffff;
             float scale = Math.min((float) w / wide, (float) h / tall);
@@ -663,10 +673,18 @@ public final class Episode extends Activity {
 
         @Override protected void onDraw(Canvas canvas) {
             if (!running || wide == 0) return;
-            long now = System.nanoTime();
+            long now = System.nanoTime(), shown = getDrawingTime();
             // При возврате не проигрываем время из фона. Остаток миллисекунды
             // переносим на следующий кадр, чтобы не замедлять симуляцию.
             boolean first = last == 0;
+            // Мир живёт 60 шагов в секунду. Экран в 120 Гц просит кадр вдвое чаще, но нового в нём нет, а телефон греется:
+            // показываем прежний.
+            if (!first && shown - drawn < 10 && now - last < 15_000_000) {
+                canvas.drawBitmap(image, null, area, paint);
+                postInvalidateOnAnimation();
+                return;
+            }
+            drawn = shown;
             if (first) last = now;
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;

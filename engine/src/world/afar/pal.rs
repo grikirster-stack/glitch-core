@@ -95,6 +95,8 @@ pub struct Pal {
 
 /// То, чего ещё не было, было очень давно.
 const LONG_AGO: f64 = 1e6;
+/// Так встречает тот, кто прилетал в гости последним.
+const VISITED: &str = "А я у тебя в гостях был! Всем соседям рассказал, как у тебя хорошо!";
 
 impl Pal {
     pub(in crate::world) fn new(name: Name, den: &Den) -> Self {
@@ -372,8 +374,7 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ НОГИ
 
-    /// Под лапками должна быть земля. Раскопали — съезжает вниз, заложили блоком — вылезает наверх. Верхолаз
-    /// сидит на когтеточке.
+    /// Верхолаз сидит на когтеточке, а остальные стоят на земле.
     fn settle_pal(&mut self) {
         let Some(pal) = self
             .pal
@@ -382,8 +383,16 @@ impl GameWorld {
         else {
             return;
         };
-        let Vec2 { x, y } = pal.at;
-        let (x, y) = (f64::from(x), f64::from(y));
+        let at = self.paws_down(pal.at);
+        if let Some(pal) = &mut self.pal {
+            pal.at = at;
+        }
+    }
+
+    /// Где лапки окажутся через шаг, если стоять в этой точке: под ними должна быть земля. Раскопали — котёнок
+    /// съезжает вниз, заложили блоком — вылезает наверх.
+    pub(super) fn paws_down(&self, at: Vec2) -> Vec2 {
+        let (x, y) = (at.x(), at.y());
         let is_solid = |y: f64| {
             let (column, row) = cell_of(Vec2::new(x, y));
             self.cells.solid(self.cells.tile(column, row))
@@ -391,7 +400,7 @@ impl GameWorld {
         let next = if is_solid(y - 1.0) {
             y - TILE
         } else if is_solid(y) {
-            return;
+            y
         } else {
             let next = y + FALL * STEP;
             if is_solid(next) {
@@ -400,13 +409,24 @@ impl GameWorld {
                 next
             }
         };
-        if let Some(pal) = &mut self.pal {
-            pal.at.y = next as f32;
+        Vec2 {
+            y: next as f32,
+            ..at
         }
     }
 
+    /// Шаг по земле на столько пикселей в эту сторону: на уступ он вспрыгнет, с уступа спрыгнет. `None` — дальше
+    /// стена, обрыв или вода.
+    pub(super) fn pal_step(&self, at: Vec2, side: i32, stride: f64) -> Option<Vec2> {
+        let x = at.x() + f64::from(side) * stride;
+        let (column, _) = cell_of(Vec2::new(x, 0.0));
+        let floor = self.pal_floor(column, cell_of(at).1)?;
+        let climb = f64::from(floor) * TILE - at.y();
+        Some(Vec2::new(x, at.y() + climb.clamp(-SLOPE, SLOPE)))
+    }
+
     /// Ряд пола в столбце, если шагнуть туда с пола в ряду `row`. `None` — стена, обрыв или вода.
-    fn pal_floor(&self, column: i32, row: i32) -> Option<i32> {
+    pub(super) fn pal_floor(&self, column: i32, row: i32) -> Option<i32> {
         let tile = |y: i32| self.cells.tile(column, y);
         let is_solid = |y: i32| self.cells.solid(tile(y));
         let is_wet = |y: i32| crate::catalog::Tile(tile(y)).is_liquid();
@@ -458,23 +478,15 @@ impl GameWorld {
         let Some((at, goal)) = self.pal.as_ref().and_then(|pal| Some((pal.at, pal.goal?))) else {
             return;
         };
-        let side = if goal >= at.x() { 1.0 } else { -1.0 };
-        let x = at.x() + side * PACE * STEP;
-        let row = cell_of(at).1;
-        let column = cell_of(Vec2::new(x, 0.0)).0;
-        let floor = self.pal_floor(column, row);
-        let is_over = (goal - x) * side <= 0.0 || floor.is_none();
+        let side = if goal >= at.x() { 1 } else { -1 };
+        let stride = PACE * STEP;
+        let next = self.pal_step(at, side, stride);
+        let is_over = (goal - at.x()).abs() <= stride || next.is_none();
         let Some(pal) = &mut self.pal else {
             return;
         };
-        pal.facing = side as i32;
-        if let Some(floor) = floor {
-            let climb = f64::from(floor) * TILE - at.y();
-            pal.at = Vec2::new(x, at.y() + climb.clamp(-SLOPE, SLOPE));
-            if is_over {
-                pal.at.y = (f64::from(floor) * TILE) as f32;
-            }
-        }
+        pal.facing = side;
+        pal.at = next.unwrap_or(at);
         if is_over {
             (pal.goal, pal.wait) = (None, LISTENS * 0.5);
         }
@@ -548,7 +560,13 @@ impl GameWorld {
             return None;
         }
         if pal.is_friend {
-            let words = chat(pal.temper, pal.asked);
+            // Кто недавно гостил у котика, вспоминает об этом первым делом.
+            let is_visitor = pal.asked == 0 && self.afar.horn.last == Some(pal.name);
+            let words = if is_visitor {
+                VISITED
+            } else {
+                chat(pal.temper, pal.asked)
+            };
             pal.asked += 1;
             pal.say(vec![words.into()]);
             let at = pal.at;

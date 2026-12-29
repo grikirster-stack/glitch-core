@@ -311,7 +311,7 @@ impl GameWorld {
     }
 
     /// За компьютером никого. В игре с друзьями этого не узнать, и стук не ждёт.
-    fn is_abandoned(&self) -> bool {
+    pub(super) fn is_abandoned(&self) -> bool {
         self.is_idle && !self.is_open_to_friends()
     }
 
@@ -517,6 +517,13 @@ impl GameWorld {
                     self.answer_star(Caller::Bell);
                     return None;
                 }
+                // Звёздам отвечали здесь — и друга, который звонит в рупор, слышно отсюда же.
+                _ if self.horn_calls() => {
+                    self.neighbour.rings += 1;
+                    self.hear(Sound::GondolaBell, -6.0, 1.05..=1.2);
+                    self.answer_horn();
+                    return None;
+                }
                 Stage::Gift => {
                     self.take_light();
                     return None;
@@ -610,7 +617,8 @@ impl GameWorld {
         let is_open = matches!(self.knock.stage, Stage::Called | Stage::Gift);
         let is_star = self.star_calls() && self.is_awake_below()
             || self.star_bell_waits()
-            || self.is_star_replying();
+            || self.is_star_replying()
+            || self.horn_calls();
         self.has_prologue() && (is_open || is_star || self.knock.is_first_reply())
     }
 
@@ -624,6 +632,7 @@ impl GameWorld {
             _ if self.knock.listens() => MORE,
             _ if self.star_bell_waits() => "[E] — повесить колокольчик звезды",
             _ if self.star_calls() && self.is_awake_below() => "[E] — ответить звезде",
+            _ if self.horn_calls() => "[E] — ответить другу",
             Stage::Called => "[E] — ответить на стук",
             Stage::Gift => "[E] — взять подарок снизу",
             Stage::Answered | Stage::Done if self.is_awake_below() => {

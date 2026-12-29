@@ -104,7 +104,7 @@ pub mod work;
 pub mod worm;
 
 pub use aerial::Aerial;
-pub use afar::{Afar, Pal, Phase as StarPhase, LOUDEST as PAL_LOUDEST};
+pub use afar::{Afar, Guest as StarGuest, Horn, Pal, Phase as StarPhase, LOUDEST as PAL_LOUDEST};
 pub use aim::{Aim, Goal, Preview, Shows};
 pub use away::{Blooms, Homecoming, News};
 pub use bag::{ChestPeek, Marking, Notice, Side, Slot};
@@ -1575,6 +1575,7 @@ impl GameWorld {
         self.tend_knock();
         self.tend_aerial();
         self.tend_pal();
+        self.tend_guest();
         self.note_guests();
         self.tend_fair();
         self.grow_fish();

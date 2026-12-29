@@ -709,6 +709,7 @@ impl Scene {
         done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
+        self.draw_guest(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
         self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
@@ -858,6 +859,7 @@ impl Scene {
         self.draw_neighbour_speech(&mut sketch, frame);
         self.draw_aerial_speech(&mut sketch, frame);
         self.draw_pal_speech(&mut sketch, frame);
+        self.draw_guest_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
@@ -865,6 +867,7 @@ impl Scene {
         self.draw_knock(&mut shine);
         self.draw_aerial_lights(&mut shine, frame);
         self.draw_pal_lights(&mut shine, frame);
+        self.draw_guest_lights(&mut shine, frame);
         self.draw_seven(&mut sketch, &mut shine, frame);
         self.draw_letters(&mut sketch, frame);
         if self.editor_camera().is_none() {
