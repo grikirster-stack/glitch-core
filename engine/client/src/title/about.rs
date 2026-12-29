@@ -23,7 +23,7 @@ const MIDDLE: Rect = (252, 312, 186, 34);
 const BOTH: Rect = (60, 312, 378, 34);
 const BACK: Rect = (450, 312, 130, 34);
 /// «Взрослым»: к записям прогона. На листе записей: вести ли их.
-const RECORD: Rect = (60, 250, 378, 34);
+const RECORD: Rect = (60, 250, 520, 34);
 const SWITCH: Rect = (60, 200, 520, 34);
 
 /// Какой лист открыт.
@@ -174,6 +174,10 @@ impl Page {
                         .map(|row| (row, *ink)),
                 );
                 rows.push((String::new(), *ink));
+            }
+            // Пустая строка в конце нужна только «Взрослым»: под ней адреса.
+            if self.sheet != Sheet::Adults {
+                rows.pop();
             }
             let tall = rows.len() as i32 * (7 * big + 4);
             (tall <= self.room()).then_some(rows)
@@ -535,6 +539,8 @@ mod tests {
             for page in sheets(lang) {
                 let (big, rows) = page.lines();
                 assert!(!rows.is_empty(), "{code} {:?}", page.sheet);
+                // «Запись прогона» короткая, и мелких букв на ней нет ни в одном языке.
+                assert!(big == 2 || page.sheet != Sheet::Record, "{code}");
                 let tall = rows.len() as i32 * (7 * big + 4);
                 assert!(tall <= page.room(), "{code} {:?}", page.sheet);
                 for (row, _) in &rows {
@@ -546,7 +552,8 @@ mod tests {
                 for (spot, rect) in page.spots() {
                     let label = lang.shown(page.label(spot));
                     let fits = match spot {
-                        Spot::Switch => holds(rect, &label, 1),
+                        Spot::Switch => holds(rect, &label, 2),
+                        Spot::Record | Spot::Files => text::width(&label, 2) < rect.2 - 6,
                         _ => text::width(&label, 1) < rect.2 - 6,
                     };
                     assert!(
