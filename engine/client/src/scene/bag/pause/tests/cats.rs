@@ -8,22 +8,28 @@ use mur_glitch_core::{catalog::Machine, world::Reply};
 
 const OWN: i64 = 7;
 
-/// Мура на сервере, и с ней столько гостей. Ход у Муры, пауза открыта.
+/// Мура на сервере, и с ней столько гостей. Ники самые длинные, какие бывают.
 fn hall(home: Device, device: Device, guests: i64) -> Scene {
+    let others = (2..=guests).map(|n| format!("Kisulya-{n:07}"));
+    let nicks: Vec<String> = ["Mura".into(), "Pushok".into()]
+        .into_iter()
+        .chain(others)
+        .take(guests as usize + 1)
+        .collect();
+    hall_of(home, device, &nicks)
+}
+
+/// Котики с такими никами в мире на сервере. Ход у первого, пауза открыта.
+fn hall_of(home: Device, device: Device, nicks: &[String]) -> Scene {
     let mut scene = terrace();
     scene.fit(shape(home), home);
     scene.play_with(device);
     let blank = scene.world.guest();
     scene.world.open_to_guests(Mode::Text);
-    for n in 0..=guests {
+    for (n, nick) in (0..).zip(nicks) {
         let mut guest = blank.clone();
         guest.uid = OWN + n;
-        guest.sower.nick = match n {
-            0 => "Mura".into(),
-            1 => "Pushok".into(),
-            // Самый длинный ник, какой бывает.
-            _ => format!("Kisulya-{n:07}"),
-        };
+        guest.sower.nick.clone_from(nick);
         guest.look = Some(n as u16 % 8);
         scene.world.join(guest);
     }
@@ -227,7 +233,8 @@ fn neighbours_hear_about_farms_in_their_language() {
 #[test]
 fn frames_of_the_page_for_the_manual() {
     for (home, label) in [(Device::Keys, "Keys"), (Device::Touch, "Touch")] {
-        let mut scene = hall(home, home, 4);
+        let nicks = ["Мура", "Пушок", "Рыжик", "Уголёк", "Снежок"].map(String::from);
+        let mut scene = hall_of(home, home, &nicks);
         scene.turn_pause(Page::Cats(0));
         click(&mut scene, "Делить хозяйство");
         frame(&mut scene, &format!("{label}-cats"));
