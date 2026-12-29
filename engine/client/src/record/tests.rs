@@ -23,6 +23,7 @@ fn files(trip: &Trip) -> Vec<PathBuf> {
         return Vec::new();
     };
     let mut files: Vec<_> = folder.map(|file| file.unwrap().path()).collect();
+    files.retain(|file| file.extension().is_some_and(|end| end == "md"));
     files.sort();
     files
 }
@@ -163,6 +164,61 @@ fn a_phone_call_is_a_line_too() {
     assert!(rows(&back).contains("снова перед глазами"), "{back}");
 }
 
+/// Карта пути ложится рядом с записью, когда игру свернули и когда прогон кончился. С телефона её не достать.
+#[test]
+fn the_way_is_drawn_when_the_game_is_put_away() {
+    let map_of = |trip: &Trip| {
+        let map = files(trip)[0].to_string_lossy().replace(".md", "_map.png");
+        PathBuf::from(map)
+    };
+    let mut trip = watched("record-map", Device::Keys);
+    enter(&mut trip);
+    let map = map_of(&trip);
+    assert!(!map.exists() && !page(&trip).contains(PATH));
+    let name = map.file_name().unwrap().to_string_lossy();
+    let link = format!("{PATH}\n**Мурград**\n\n![Мурград]({name})\n");
+    trip.app.lost_focus().unwrap();
+    assert!(page(&trip).ends_with(&link), "{}", page(&trip));
+    assert!(fs::read(&map).unwrap().starts_with(b"\x89PNG"));
+    // Вернулся и играет дальше: карта пока прежняя, а кончит — будет новая.
+    fs::remove_file(&map).unwrap();
+    trip.live(1.5);
+    assert!(!map.exists() && page(&trip).ends_with(&link));
+    trip.app.exit_scene();
+    assert!(map.exists() && page(&trip).ends_with(&link));
+
+    let mut trip = watched("record-map-phone", Device::Touch);
+    enter(&mut trip);
+    trip.app.pause().unwrap();
+    trip.app.exit_scene();
+    assert!(!map_of(&trip).exists() && !page(&trip).contains(PATH));
+}
+
+#[test]
+fn every_land_has_a_picture_of_its_own() {
+    let trip = Trip::new("record-maps", Device::Keys);
+    let folder = trip.app.records_folder();
+    let charts = ["Мурград", "Снег"].map(|place| Chart {
+        place: place.into(),
+        file: place.into(),
+    });
+    assert_eq!(draw(&charts, &folder, "прогон"), "", "папки нет");
+    fs::create_dir_all(&folder).unwrap();
+    let links = "
+**Мурград**
+
+![Мурград](прогон_map.png)
+
+**Снег**
+
+![Снег](прогон_map_2.png)
+";
+    let words = draw(&charts, &folder, "прогон");
+    assert_eq!(words.strip_prefix(PATH), Some(links));
+    let second = fs::read(folder.join("прогон_map_2.png")).unwrap();
+    assert_eq!(second, "Снег".as_bytes());
+}
+
 #[test]
 fn closing_the_game_is_the_last_line() {
     let mut trip = watched("record-close", Device::Keys);
@@ -201,7 +257,7 @@ fn the_last_record_is_the_newest_one() {
         "2026-12-28_23-59-59",
     ];
     for name in names {
-        create(&folder, name).unwrap();
+        create(&folder, &mut name.into()).unwrap();
     }
     // Чужое взрослый мог положить сюда и сам.
     for name in ["заметки.md", "2027-01-01.txt"] {
