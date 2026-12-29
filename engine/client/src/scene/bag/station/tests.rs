@@ -5,21 +5,16 @@ use crate::{scene::Trip, Action, Button as Pad};
 use mur_glitch_core::campaign::{scope, Chapter, Station as Place};
 use std::collections::{BTreeSet, VecDeque};
 
-/// Приборы, на которых видно и слышно всё, что они умеют показать и ответить. Обход долгий, поэтому
-/// его помнят все проверки этого файла.
+/// Приборы, на которых видно и слышно всё, что они умеют показать и ответить. Обход долгий, поэтому он один на все
+/// проверки этого файла: пока его делает одна, другая ждёт, а не обходит то же рядом.
 fn answers(device: Device) -> Vec<Dial> {
     static KNOWN: std::sync::Mutex<Vec<(Device, Vec<Dial>)>> = std::sync::Mutex::new(Vec::new());
-    let known = KNOWN
-        .lock()
-        .unwrap()
-        .iter()
-        .find(|(other, _)| *other == device)
-        .cloned();
-    if let Some((_, dials)) = known {
-        return dials;
+    let mut known = KNOWN.lock().unwrap();
+    if let Some((_, dials)) = known.iter().find(|(other, _)| *other == device) {
+        return dials.clone();
     }
     let dials = walk_answers(device);
-    KNOWN.lock().unwrap().push((device, dials.clone()));
+    known.push((device, dials.clone()));
     dials
 }
 
