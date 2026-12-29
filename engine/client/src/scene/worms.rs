@@ -84,7 +84,13 @@ impl Scene {
 fn draw_plate(sketch: &mut Canvas, lang: Lang, area: Rect, home: &Burrow, worm: &Worm) {
     let (left, top) = (area.x as i32, area.y as i32);
     sketch.rect(area, PLATE.alpha(0.75));
-    text::write_in(sketch, lang, (left + 3, top + 2), lang.text(worm.nick()), INK);
+    text::write_in(
+        sketch,
+        lang,
+        (left + 3, top + 2),
+        lang.text(worm.nick()),
+        INK,
+    );
     let level = i32::from(worm.level());
     if level > 1 {
         for k in 0..level {

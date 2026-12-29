@@ -96,8 +96,8 @@ impl Ground for GameWorld {
     }
 
     /// Под Большим деревом лежит листва (`World.yard_soft`), а улица Мурграда в пещере и нора
-    /// разведчика выстланы мхом (`village_soft`).
-    fn is_soft(&self, x: i32, y: i32) -> bool {
+    /// разведчика выстланы мхом (`village_soft`). Мох проверяют первым, как в Godot.
+    fn softness(&self, x: i32, y: i32) -> Option<hero::Soft> {
         /// Крона от ствола и слой листвы под настилом лагеря, клеток.
         const CROWN: i32 = 17;
         const LEAVES: i32 = 2;
@@ -110,7 +110,11 @@ impl Ground for GameWorld {
         let ground = usize::try_from(x).ok().and_then(|x| land.surface.get(x));
         let shaded = (x - land.camp.x).abs() <= CROWN
             && ground.is_some_and(|&ground| y <= i32::from(ground) + LEAVES);
-        mossy || shaded && self.yard_stands()
+        if mossy {
+            Some(hero::Soft::Moss)
+        } else {
+            (shaded && self.yard_stands()).then_some(hero::Soft::Leaves)
+        }
     }
 
     /// Лианы не перекрываются, в клетке бывает только одна.

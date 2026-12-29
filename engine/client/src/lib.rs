@@ -2492,6 +2492,12 @@ impl App {
                     |bit| worlds::grant_thread(&self.worlds, self.saves.as_deref(), bit),
                 );
                 self.profile.light_threads |= scene.light_threads;
+                if let Some(best) = scene.take_jump_record() {
+                    // Рекорд батута свой у каждого устройства, как в Godot. Не записался — не беда.
+                    let best_cells = Variant::Int(best.into());
+                    let _ = worlds::set(&self.worlds, "play", "trampoline_best", best_cells);
+                    self.profile.jump_best = best;
+                }
                 if let Some(grove) = scene.grove_news.take() {
                     // Своя роща видна и из миров на сервере. Не записалась — запишем, когда имена сменятся.
                     let _ = worlds::set(&self.worlds, "story", "grove", grove.clone());

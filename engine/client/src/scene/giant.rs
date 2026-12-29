@@ -87,7 +87,13 @@ impl Scene {
         }
         let lang = self.lang;
         if figure.bangs {
-            plate(sketch, lang, (figure.facing * 22, -12), "БАМ!", (BANG, BANG_INK));
+            plate(
+                sketch,
+                lang,
+                (figure.facing * 22, -12),
+                "БАМ!",
+                (BANG, BANG_INK),
+            );
         }
         if figure.hisses {
             plate(sketch, lang, (0, low), "ШШШ!", (PAPER, RED));

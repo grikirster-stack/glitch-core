@@ -166,15 +166,91 @@ pub(super) fn talk(name: &str) -> String {
     format!("{name}. E - поговорить")
 }
 
-/// Что вышло, когда растение срубили или посадили.
-pub(super) fn tended(world: &GameWorld, tended: Tended) -> String {
+/// Что вышло, когда растение срубили или посадили. `tip` — про ателье ещё не говорили, и нашивка здесь
+/// поможет: если её нет, скажем, где её вышить. Второе — сказали ли.
+pub(super) fn tended(world: &GameWorld, tended: Tended, tip: bool) -> (String, bool) {
     match tended {
         Tended::Felled { plant: number, .. } => match world.plants[number].kind {
-            PlantKind::Wheat => "Колоски срезаны. Посади колосок".into(),
-            kind => format!("Срублено: {}. Посади семечко", world.plant_name(kind)),
+            PlantKind::Wheat => ("Колоски срезаны. Посади колосок".into(), false),
+            kind => (
+                format!("Срублено: {}. Посади семечко", world.plant_name(kind)),
+                false,
+            ),
         },
-        Tended::Sown { .. } => "Посажено! Скоро вырастет".into(),
+        Tended::Sown { plant, seed } => sown(world.plants[plant].kind, seed, world.sower.dna, tip),
     }
+}
+
+/// Нитки палитры ателье по номеру (`Atelier.PALETTE_NAMES`).
+const THREADS: [&str; 16] = [
+    "ластик",
+    "белый",
+    "чёрный",
+    "серый",
+    "красный",
+    "оранжевый",
+    "жёлтый",
+    "салатовый",
+    "зелёный",
+    "бирюзовый",
+    "голубой",
+    "синий",
+    "фиолетовый",
+    "розовый",
+    "коричневый",
+    "персиковый",
+];
+
+/// ДНК словами — цвета нашивки по убыванию: «красный, жёлтый и белый» (`Dna.words_pack`).
+fn colors(dna: i64) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for thread in mur_glitch_core::dna::threads(dna) {
+        let name = THREADS[thread % THREADS.len()];
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    match names[..] {
+        [a, b] => format!("{a} и {b}"),
+        [a, b, c] => format!("{a}, {b} и {c}"),
+        _ => names.concat(),
+    }
+}
+
+/// Что сказать посадившему семечко `seed`, из которого растёт `grows` (`_seed_note` из player.gd): край растит
+/// своё — что вырастет; дерево взяло ДНК — её цвета; нашивки нет — один раз за игру, где её вышить. Второе —
+/// сказано ли про ателье.
+fn sown(grows: PlantKind, seed: PlantKind, dna: i64, tip: bool) -> (String, bool) {
+    if grows != seed {
+        let local = match grows {
+            PlantKind::Spruce => "Посажено! В этом краю растут ёлочки — вырастет ёлочка.",
+            PlantKind::Mushroom => {
+                "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+            }
+            _ => "Посажено! В этом краю растут пальмы — вырастет пальма.",
+        };
+        return match dna {
+            0 => (local.into(), false),
+            dna => (
+                format!("{local} Росток взял твою ДНК — {}.", colors(dna)),
+                false,
+            ),
+        };
+    }
+    let line = match (seed, dna) {
+        (PlantKind::Wheat, _) => "Посажено! Скоро тут вырастут колоски.".into(),
+        (seed, _) if !seed.takes_dna() => "Посажено! Росток вырастет в дерево.".into(),
+        (_, 0) if tip => {
+            let line = "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК.";
+            return (line.into(), true);
+        }
+        (_, 0) => "Посажено! Росток вырастет в дерево.".into(),
+        (_, dna) => format!(
+            "Посажено! Росток взял твою ДНК — {}: вырастет по твоей нашивке.",
+            colors(dna)
+        ),
+    };
+    (line, false)
 }
 
 pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
@@ -519,5 +595,53 @@ pub(crate) fn color(mask: u8) -> &'static str {
         MAGENTA => "пурпурный",
         CYAN => "голубой",
         _ => "белый",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tr::Lang;
+
+    /// Посадил семечко: край со своим деревом растит его, у дерева цвета нашивки, а без нашивки — один раз
+    /// подсказка про ателье. И всё это на любом языке.
+    #[test]
+    fn a_seed_tells_what_will_grow_from_it() {
+        use PlantKind::{Apple, Spruce, Wheat};
+        let mut patch = [0; 56];
+        patch[..20].fill(4);
+        patch[20..30].fill(6);
+        patch[30..33].fill(1);
+        let dna = mur_glitch_core::dna::of(&patch, 0);
+        assert_eq!(colors(dna), "красный, жёлтый и белый");
+        let cases = [
+            (sown(Spruce, Apple, 0, true), "Посажено! В этом краю растут ёлочки — вырастет ёлочка."),
+            (
+                sown(Spruce, Apple, dna, true),
+                "Посажено! В этом краю растут ёлочки — вырастет ёлочка. Росток взял твою ДНК — красный, жёлтый и белый.",
+            ),
+            (sown(Wheat, Wheat, dna, true), "Посажено! Скоро тут вырастут колоски."),
+            (sown(Apple, Apple, 0, false), "Посажено! Росток вырастет в дерево."),
+            (
+                sown(Apple, Apple, dna, true),
+                "Посажено! Росток взял твою ДНК — красный, жёлтый и белый: вырастет по твоей нашивке.",
+            ),
+        ];
+        for ((line, tipped), want) in &cases {
+            assert_eq!((line.as_str(), *tipped), (*want, false));
+        }
+        let (tip, tipped) = sown(Apple, Apple, 0, true);
+        assert!(tipped && tip.contains("ателье"));
+        let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let lang = Lang::from_code(code);
+            for line in cases.iter().map(|((line, _), _)| line).chain([&tip]) {
+                let shown = lang.say(line);
+                assert!(
+                    shown.as_deref().is_some_and(|shown| !russian(shown)),
+                    "{code}: {line} → {shown:?}"
+                );
+            }
+        }
     }
 }

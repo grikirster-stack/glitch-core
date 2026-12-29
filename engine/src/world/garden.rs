@@ -79,13 +79,9 @@ pub enum Barren {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
 pub enum Tended {
     /// Срублено, рядом лежит столько семечек.
-    Felled {
-        plant: usize,
-        seeds: u32,
-    },
-    Sown {
-        plant: usize,
-    },
+    Felled { plant: usize, seeds: u32 },
+    /// Посажено семечко `seed`, а растёт `plant`: край со своим деревом мог вырастить его вместо яблони.
+    Sown { plant: usize, seed: PlantKind },
 }
 
 /// Чем растение ответило на клавишу E.
@@ -343,7 +339,7 @@ impl GameWorld {
         self.note_task(Goal::Seeds);
         self.spend_placed();
         let plant = self.plants.len() - 1;
-        self.tended = Some(Tended::Sown { plant });
+        self.tended = Some(Tended::Sown { plant, seed: kind });
         self.hear(Sound::Place, -10.0, 1.4);
         Ok(())
     }

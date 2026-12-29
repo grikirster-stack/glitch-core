@@ -41,6 +41,11 @@ fn read(dna: i64, (shift, bits): Gene) -> i64 {
     dna >> shift & ((1 << bits) - 1)
 }
 
+/// Номера ниток палитры ателье в трёх генах цвета: главный, второй и третий (`Dna.color_index`).
+pub fn threads(dna: i64) -> [usize; 3] {
+    COLORS.map(|gene| read(dna, gene) as usize)
+}
+
 /// Чужое число вместо ДНК превращается в ноль: по генам рисуется дерево.
 pub fn clean(dna: i64) -> i64 {
     let [_, tall, lean] = FRAME.map(|gene| read(dna, gene));

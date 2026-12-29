@@ -581,7 +581,13 @@ impl Scene {
             add("Тень рассеяна! Хорошая работа".into());
         }
         if let Some(tended) = world.tended {
-            add(words::tended(world, tended));
+            // Про ателье — один раз за игру. В мире на несколько котиков нашивка не поможет: молчим.
+            let tip = self.seed_tip.get() && !self.is_shared();
+            let (line, tipped) = words::tended(world, tended, tip);
+            if tipped {
+                self.seed_tip.set(false);
+            }
+            add(line);
         }
         if let Some(tiles) = world.hero.feats.cushioned {
             add(words::blast::cushioned(tiles));

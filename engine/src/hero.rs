@@ -24,7 +24,7 @@ pub use bird::Plume;
 pub(crate) use form::{blinks, MOUSE};
 pub use form::{Ending, Shape, Voice};
 pub use glide::Glide;
-pub use ground::Ground;
+pub use ground::{Ground, Soft};
 pub use ledges::Footing;
 pub use snail::Side;
 
@@ -210,6 +210,12 @@ pub struct Feats {
     pub off_ceiling: bool,
     /// Ушибся, когда упал. `true` — резина смягчила.
     pub fell: Option<bool>,
+    /// Чем кончилось падение камнем, если котику есть что о нём сказать.
+    pub landed: Option<Landing>,
+    /// Котик в лаве, и она его жжёт.
+    pub scorched: bool,
+    /// Серия прыжков с резины кончилась: лучший прыжок в клетках и была ли резина тоньше самой толстой.
+    pub tramp: Option<(i32, bool)>,
     /// Горка подбросила лыжника.
     pub launched: bool,
     /// Сел на склон по ходу и не ушибся, хотя упал с такой высоты, клетки.
@@ -244,6 +250,35 @@ pub struct Feats {
     pub cheered: bool,
     /// Вздрогнул: к копилке крадётся лазутчик.
     pub startled: bool,
+}
+
+/// Чем кончилось падение камнем (`_land` из player.gd). Клетки — целые, как их видит игрок: «12 клеток:
+/// −36» сходится в уме. Урон — целый, отброшена дробь.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+pub enum Landing {
+    /// Без подарка «Мягкие подушечки» с такой высоты котик ушибся бы.
+    Pads(i32),
+    /// Резина приняла целиком.
+    Rubber(i32),
+    /// Резина смягчила: клетки, урон и урон без неё.
+    Softened(i32, i32, i32),
+    /// Шляпка гриба.
+    Cap,
+    /// Мох Мурграда или листва под Большим деревом.
+    Soft(Soft),
+    /// Ушибся: клетки и урон.
+    Hurt(i32, i32),
+}
+
+/// Серия прыжков с резины: от первого отскока до того, как котик встал (`_tramp_*` из player.gd).
+#[derive(Clone, Copy, Debug, Default, PartialEq, State)]
+struct Tramp {
+    /// Где был последний отскок и самая высокая точка после него, y.
+    from: f64,
+    top: f64,
+    /// Лучший прыжок серии, точки, и самая толстая резина в ней.
+    best: f64,
+    layers: u8,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -330,6 +365,9 @@ pub struct Hero {
     cushion: f64,
     /// Высота, с которой герой падает камнем.
     fall_from: Option<f64>,
+    /// В воздухе после отскока: «и ни царапинки» второй раз подряд не говорим.
+    bounce_air: bool,
+    tramp: Option<Tramp>,
     drown: f64,
     burn: f64,
     buried_check: f64,
@@ -386,6 +424,8 @@ impl Hero {
             wall_pause: 0.,
             cushion: 0.,
             fall_from: None,
+            bounce_air: false,
+            tramp: None,
             drown: 0.,
             // Лава обжигает сразу, как в неё ступил.
             burn: LAVA_BITE_GAP,
@@ -490,7 +530,8 @@ impl Hero {
         }
         self.dig_out(space, ground, dt);
         self.breathe(space, traits, dt);
-        self.fall(space, |x, y| ground.is_soft(x, y), traits);
+        self.fall(space, |x, y| ground.softness(x, y), traits);
+        self.follow_tramp(space);
         self.track(space, traits.gear, self.is_lost(traits), dt);
         self.touch_lava(space, traits, dt);
         self.gear = if self.is_lost(traits) {
@@ -572,11 +613,12 @@ impl Hero {
         self.feats.tossed = true;
     }
 
-    /// Оказался в другом месте и стоит. Это не падение.
+    /// Оказался в другом месте и стоит. Это не падение и не прыжок с батута.
     pub fn teleport(&mut self, to: Vec2) {
         self.position = to;
         self.velocity = Vec2::default();
         self.fall_from = None;
+        self.tramp = None;
     }
 
     /// Встаёт дома: здоров, бодр и какое-то время неуязвим.
@@ -584,6 +626,7 @@ impl Hero {
         if home.distance_to(self.position) > TELEPORT {
             self.fall_from = None;
         }
+        self.tramp = None;
         self.position = home;
         self.velocity = Vec2::default();
         self.hp = traits.max_hp;
@@ -700,6 +743,14 @@ impl Hero {
             }
             if hop > 0. {
                 self.velocity.y = -hop as f32;
+            }
+            if spring > 1. {
+                // Прыгнул с батута сам: «и ни царапинки» при посадке на него же ни к чему.
+                self.bounce_air = true;
+                let pad = self.rubber_layers(space);
+                if pad > 0 {
+                    self.start_tramp(pad);
+                }
             }
             if let Some(lip) = lip {
                 // Прыжок с горки вверх — ещё и подброс трамплина: выше, чем с места.
@@ -1091,7 +1142,7 @@ impl Hero {
         };
         // Шляпка гасит падение целиком, резина только смягчает.
         if let Some(from) = self.fall_from.filter(|_| layers > 0) {
-            self.land(space, |_, _| false, traits, self.position.y() - from);
+            self.land(space, |_, _| None, traits, self.position.y() - from);
             if self.is_dead() {
                 return;
             }
@@ -1100,12 +1151,56 @@ impl Hero {
         self.on_ground = false;
         self.coyote = 0.;
         self.fall_from = None;
+        self.bounce_air = true;
         if layers > 0 {
             // Сильнее всего бьёт самый толстый слой.
             let most = RUBBER_BOUNCE_MAX[RUBBER_BOUNCE_MAX.len() - 1];
             self.feats.bounced = Some(up / most);
+            self.start_tramp(layers);
         } else {
             self.feats.sprang = true;
+        }
+    }
+
+    /// Отскок или прыжок с резины в столько слоёв: серия батута идёт дальше или начинается отсюда, и прыжок
+    /// меряют от этого места (`_tramp_start`).
+    fn start_tramp(&mut self, layers: usize) {
+        let y = self.position.y();
+        let (best, thickest) = self
+            .tramp
+            .map_or((0., 0), |tramp| (tramp.best, tramp.layers));
+        self.tramp = Some(Tramp {
+            from: y,
+            top: y,
+            best,
+            layers: thickest.max(layers as u8),
+        });
+    }
+
+    /// Серия батута: самая высокая точка после каждого отскока. Полетел, раскрыл элитры, полез, ухватился
+    /// за лиану, нырнул или сел в гондолу — серия кончилась тем, что было до этого (`_tramp_tick`).
+    fn follow_tramp(&mut self, space: &Space) {
+        if self.tramp.is_none() {
+            return;
+        }
+        let away = self.flying || self.glide.is_some() || self.climbing || self.on_liana;
+        if away || self.ride.is_some() || self.in_tile(space, Tile::WATER) {
+            self.end_tramp();
+            return;
+        }
+        let y = self.position.y();
+        if let Some(tramp) = &mut self.tramp {
+            tramp.top = tramp.top.min(y);
+            tramp.best = tramp.best.max(tramp.from - tramp.top);
+        }
+    }
+
+    /// Серия кончилась: лучший прыжок — в клетках, вниз до целой (`_tramp_end`).
+    fn end_tramp(&mut self) {
+        if let Some(tramp) = self.tramp.take() {
+            let cells = floor(tramp.best / TILE);
+            let thin = i32::from(tramp.layers) < RUBBER_LAYERS;
+            self.feats.tramp = Some((cells, thin));
         }
     }
 
@@ -1194,7 +1289,7 @@ impl Hero {
     }
 
     /// Высоту падения считаем с места, где герой полетел камнем.
-    fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> bool, traits: &Traits) {
+    fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> Option<Soft>, traits: &Traits) {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
         let floats = self.flying || self.glide.is_some() || self.climbing || self.indoors;
@@ -1212,12 +1307,18 @@ impl Hero {
         }
         // Сел без падения камнем — мягкость после зелья больше ни к чему.
         self.soft &= !self.on_ground;
+        // Встал на лапы: отскоки кончились, а с ними и серия батута.
+        if self.on_ground {
+            self.bounce_air = false;
+            self.end_tramp();
+        }
     }
 
+    /// Урон тот же, что и в Godot, а `feats.landed` говорит, почему его нет или сколько его было.
     fn land(
         &mut self,
         space: &Space,
-        soft: impl Fn(i32, i32) -> bool,
+        soft: impl Fn(i32, i32) -> Option<Soft>,
         traits: &Traits,
         height: f64,
     ) {
@@ -1232,25 +1333,53 @@ impl Hero {
             }
             return;
         }
+        let whole = tiles as i32;
+        // С такой высоты котик не ушибся бы ни на чём, а удары и так не проходят. Без подарка «Мягкие
+        // подушечки» было бы больно — об этом и скажем.
+        if tiles <= traits.safe_fall || self.invuln > 0. {
+            if tiles > FALL_SAFE_TILES && self.invuln <= 0. {
+                self.feats.landed = Some(Landing::Pads(whole));
+            }
+            return;
+        }
         let layers = self.rubber_layers(space);
         let (safe, softness) = if layers > 0 {
             let soft = RUBBER_SAFE_TILES[layers - 1].max(traits.safe_fall);
             (soft, RUBBER_FALL_K)
         } else if self.on_cap(space) {
+            self.feats.landed = Some(Landing::Cap);
             return;
         } else {
             (traits.safe_fall, 1.)
         };
         let hurt = (tiles - safe) * FALL_DMG_PER_TILE * softness * traits.world_fall_damage;
         let (x, y) = cell_of(self.feet(0.));
-        if tiles <= safe || self.invuln > 0. || layers == 0 && soft(x, y) {
+        if layers > 0 && tiles <= safe {
+            // Резину хвалим за настоящее падение, а не за каждый отскок подряд.
+            if !self.bounce_air && traits.world_fall_damage > 0. {
+                self.feats.landed = Some(Landing::Rubber(whole));
+            }
+            return;
+        }
+        if let Some(kind) = soft(x, y).filter(|_| layers == 0) {
+            self.feats.landed = Some(Landing::Soft(kind));
             return;
         }
         if layers == 0 && self.lands_on_slope(space, traits.gear) {
-            self.feats.eased = Some(tiles as i32);
+            self.feats.eased = Some(whole);
         } else if hurt > 0. {
             self.feats.fell = Some(layers > 0);
+            let hp = self.hp;
             self.hit(hurt, Hurt::Fall);
+            if self.hp < hp && !self.is_dead() {
+                self.feats.landed = Some(if layers > 0 {
+                    let plain = (tiles - traits.safe_fall) * FALL_DMG_PER_TILE;
+                    let without = plain * traits.world_fall_damage;
+                    Landing::Softened(whole, hurt as i32, without as i32)
+                } else {
+                    Landing::Hurt(whole, hurt as i32)
+                });
+            }
         }
     }
 
@@ -1260,6 +1389,7 @@ impl Hero {
             self.burn = LAVA_BITE_GAP;
             return;
         }
+        self.feats.scorched = true;
         self.burn = (self.burn + dt).min(LAVA_BITE_GAP);
         // Пока удары не проходят, ожог ждёт.
         if self.burn >= LAVA_BITE_GAP && self.invuln <= 0. {

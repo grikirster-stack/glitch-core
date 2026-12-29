@@ -335,6 +335,7 @@ impl Lang {
             }
         }
         self.sentences(text, depth)
+            .or_else(|| self.listed(text, depth))
             .or_else(|| self.joined(text, depth, ", "))
             .or_else(|| self.joined(text, depth, " · "))
             .or_else(|| self.keyed(text, depth))
@@ -439,6 +440,31 @@ impl Lang {
             i = next;
         }
         Some(said.join(separator))
+    }
+
+    /// Два или три слова словаря через «и», как их склеивает Godot: «{a} и {b}», «{a}, {b} и {c}» — цвета
+    /// нашивки, «красный, жёлтый и белый». Союз и запятые — по правилам языка.
+    fn listed(self, text: &str, depth: usize) -> Option<String> {
+        let (head, c) = text.rsplit_once(" и ")?;
+        let items: Vec<&str> = head.split(", ").chain([c]).collect();
+        if items.len() > 3 {
+            return None;
+        }
+        let shown: Option<Vec<String>> = items
+            .iter()
+            .map(|item| self.say_at(item, depth + 1))
+            .collect();
+        let shown = shown?;
+        let slots: Vec<(&str, &str)> = ["a", "b", "c"]
+            .into_iter()
+            .zip(shown.iter().map(String::as_str))
+            .collect();
+        let key = if items.len() == 2 {
+            "{a} и {b}"
+        } else {
+            "{a}, {b} и {c}"
+        };
+        Some(self.fill(key, &slots))
     }
 
     /// Строку склеили из предложений словаря: «Вот первая ленточка Ивы. … У тебя складной мост: …».

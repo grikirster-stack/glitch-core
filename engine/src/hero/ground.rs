@@ -1,7 +1,16 @@
 //! За что ещё держатся лапы, кроме клеток мира: уступы домов, лианы, гондолы канатки и пол комнаты.
 
-use crate::{flora::Fir, houses::Ledges, math::Vec2, room::Room};
+use crate::{flora::Fir, houses::Ledges, math::Vec2, room::Room, state::State};
 use alloc::vec::Vec;
+
+/// Чем мягка земля, на которую не больно падать (`World.village_soft` и `yard_soft`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+pub enum Soft {
+    /// Мох на улице Мурграда в пещере и в норе разведчика.
+    Moss,
+    /// Опавшая листва под Большим деревом.
+    Leaves,
+}
 
 /// Мир вокруг героя, каким его не видно по клеткам. Пустой мир — `&()`.
 pub trait Ground {
@@ -15,9 +24,9 @@ pub trait Ground {
         false
     }
 
-    /// На эту клетку не больно падать с любой высоты.
-    fn is_soft(&self, _x: i32, _y: i32) -> bool {
-        false
+    /// На эту клетку не больно падать с любой высоты, и чем она мягкая.
+    fn softness(&self, _x: i32, _y: i32) -> Option<Soft> {
+        None
     }
 
     /// В клетке висит лиана.

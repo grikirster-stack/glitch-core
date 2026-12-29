@@ -36,7 +36,6 @@ ru	en	es	pt	id	tr
 Тут фонтан, посади в стороне	There's a fountain here, plant off to the side	Aquí hay una fuente, planta a un lado	Aqui tem uma fonte, plante mais ao lado	Ada air mancur di sini, tanam agak ke samping	Burada çeşme var, biraz öteye dik
 Колоски срезаны. Посади колосок	The wheat is cut. Plant some wheat	Trigo cortado. Planta trigo	Trigo cortado. Plante trigo	Gandum dipotong. Tanam gandum	Buğday biçildi. Buğday dik
 Срублено: {plant}. Посади семечко	Chopped: {plant}. Plant a seed	Talado: {plant}. Planta una semilla	Cortado: {plant}. Plante uma semente	Ditebang: {plant}. Tanam benih	Kesildi: {plant}. Tohum dik
-Посажено! Скоро вырастет	Planted! It'll grow soon	¡Plantado! Pronto crecerá	Plantado! Logo vai crescer	Ditanam! Sebentar lagi tumbuh	Dikildi! Yakında büyür
 Посажено! Направь на росток луч	Planted! Shine a beam on the sprout	¡Plantado! Apunta un rayo al brote	Plantado! Aponte um raio para o broto	Ditanam! Sorotkan sinar ke tunasnya	Dikildi! Filize ışın tut
 Рюкзак полон: {name} у ног	Backpack full: {name} at your feet	Mochila llena: {name} a tus pies	Mochila cheia: {name} aos seus pés	Ransel penuh: {name} di dekat kakimu	Çanta dolu: {name} ayaklarının dibinde
 Рюкзак полон	Backpack full	Mochila llena	Mochila cheia	Ransel penuh	Çanta dolu
@@ -359,3 +358,7 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 Бум! {n} м	Boom! {n} m	¡Bum! {n} m	Bum! {n} m	Bum! {n} m	Güm! {n} m
 Заезд {n} км/ч	Run {n} km/h	Bajada {n} km/h	Descida {n} km/h	Luncur {n} km/j	Koşu {n} km/sa
 Ждём заезда!	Awaiting a run!	¡Sin bajadas!	Sem descidas!	Menunggu luncur!	Koşu bekleniyor!
+# Сколько клеток: «5 клеток» в рекорде батута.
+%d клетка	%d block	%d bloque	%d quadrado	%d petak	%d kare
+%d клетки	%d blocks	%d bloques	%d quadrados	%d petak	%d kare
+%d клеток	%d blocks	%d bloques	%d quadrados	%d petak	%d kare
