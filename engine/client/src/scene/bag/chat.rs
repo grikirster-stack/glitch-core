@@ -13,7 +13,7 @@ use crate::{
     screen::Device,
     text::{self, wrap},
 };
-use mur_glitch_core::chat::{Mode, LONGEST, PHRASES};
+use mur_glitch_core::chat::{Mode, Note, LONGEST, PHRASES};
 use mur_glitch_net::{Reason, Report, Verdict};
 
 /// Фраз в ряду, сообщений в окне и ников в строке «Не слушаешь».
@@ -198,6 +198,8 @@ impl Scene {
             } else {
                 "Чат выключен в настройках игры"
             })
+        } else if is_text && self.world.is_text_resting() {
+            Some(Note::Rest.words())
         } else {
             None
         }
@@ -207,6 +209,11 @@ impl Scene {
     pub(in crate::scene) fn step_chat(&mut self) {
         if self.is_chatting() && self.chat_mode() == Mode::Off {
             self.chat_panel = None;
+        }
+        // Свой текст закрыли посреди слова: клавиши уступают место фразам, а набранное дождётся.
+        let is_closed = self.why_silent(Mode::Text).is_some();
+        if let Some(panel) = self.chat_panel.as_mut().filter(|_| is_closed) {
+            panel.keys = None;
         }
     }
 

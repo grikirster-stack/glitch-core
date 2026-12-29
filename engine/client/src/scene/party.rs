@@ -301,6 +301,13 @@ impl Scene {
         }
         self.take_seat();
         let opened = self.hear_world(before, busy);
+        for crossing in &turn.crossings {
+            match crossing {
+                Crossing::Say(uid, n, text) => self.hear_line(*uid, *n, text),
+                Crossing::Mend(n, text) => self.mend_talk(*n, text),
+                _ => {}
+            }
+        }
         let seat = self.world.seated();
         for (who, command, outcome) in done {
             if let (Command::Say(words), Outcome::Heard(Some(text))) = (&command, &outcome) {
@@ -339,7 +346,8 @@ impl Scene {
                     format!("{} выходит из игры", self.world.nick_of(who))
                 }
                 // Это мир скажет сам.
-                Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => continue,
+                Crossing::Notice(_) | Crossing::Tell(..) => continue,
+                Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
             };
             self.say(&words);
         }

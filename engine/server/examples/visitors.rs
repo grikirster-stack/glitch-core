@@ -4,14 +4,18 @@
 //!
 //! Первый котик считает мир сам, как настоящая игра, и сверяет его с сервером. Остальные только шлют кнопки: иначе проба
 //! мерила бы себя.
+//!
+//! Дальше можно дописать реплики: последний котик скажет их своими словами, раз в четыре секунды по одной, а первый
+//! напечатает, что из них услышал и что потом поправили.
 
 use mur_glitch_core::{
+    chat::{Line, Words},
     hero::Keys,
     math::Vec2,
     paws::Hands,
     skills::Skills,
     terrain::Lands,
-    world::{GameWorld, Guest, Input, Player, Purse, Sower},
+    world::{Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower},
 };
 use mur_glitch_net::{Next, Status, Udp, Visit};
 use std::{
@@ -20,6 +24,8 @@ use std::{
 };
 
 const STEP: Duration = Duration::from_nanos(1_000_000_000 / 60);
+/// Раз в столько шагов последний котик говорит следующую реплику.
+const TALK: usize = 4 * 60;
 const NAMES: [&str; 12] = [
     "Пушок",
     "Клёпа",
@@ -81,7 +87,7 @@ impl Cat {
         (self.dice >> 16) % sides
     }
 
-    fn step(&mut self, tick: u32, counts: bool, at: Vec2) {
+    fn step(&mut self, tick: u32, counts: bool, at: Vec2, deeds: Vec<Command>) {
         if tick.is_multiple_of(40) {
             let [left, right, jump, dig] = [3, 3, 3, 2].map(|sides| self.roll(sides) == 0);
             let (x, y) = (
@@ -103,7 +109,7 @@ impl Cat {
                 ..Input::default()
             };
         }
-        self.visit.step(self.input, Vec::new());
+        self.visit.step(self.input, deeds);
         while let Some(next) = self.visit.due() {
             match next {
                 Next::World(bytes) if counts => self.world = GameWorld::from_snapshot(&bytes),
@@ -112,6 +118,13 @@ impl Cat {
                     self.turns += 1;
                     if let Some(world) = &mut self.world {
                         world.take_turn(&turn);
+                        for crossing in &turn.crossings {
+                            match crossing {
+                                Crossing::Say(_, n, words) => println!("слышно {n}: {words}"),
+                                Crossing::Mend(n, words) => println!("поправка {n}: {words}"),
+                                _ => (),
+                            }
+                        }
                     }
                 }
             }
@@ -135,6 +148,7 @@ fn main() {
     );
     let mut number = |or: u32| args.next().map_or(or, |arg| arg.parse().expect("число"));
     let (count, seconds) = (number(1), number(30));
+    let words: Vec<String> = args.collect();
     assert!((1..=mur_glitch_net::SERVER_SEATS as u32).contains(&count));
     assert!((1..=3600).contains(&seconds));
     let mut cats: Vec<Cat> = (1..=count).map(|number| Cat::new(server, number)).collect();
@@ -154,7 +168,13 @@ fn main() {
         for (i, cat) in cats.iter_mut().enumerate() {
             // Приходят по одному, а не все разом.
             if tick >= i as u32 * 20 {
-                cat.step(tick, i == 0, positions[i]);
+                let next = words
+                    .get(tick as usize / TALK)
+                    .filter(|_| i + 1 == count as usize);
+                let next = next.filter(|_| tick as usize % TALK == TALK - 1);
+                let say = |words: &String| Command::Say(Words::Text(Line::new(words)));
+                let deeds = next.map(say).into_iter().collect();
+                cat.step(tick, i == 0, positions[i], deeds);
             }
         }
         if tick % 600 == 599 {
