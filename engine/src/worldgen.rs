@@ -32,8 +32,8 @@ pub use ruins::Ruin;
 pub use ski::Resort;
 pub use sky::SkyCache;
 pub use star::Den;
-pub use village::{Lamp, Liana, Lot, Village};
 pub(crate) use village::{LANTERN, STREET};
+pub use village::{Lamp, Liana, Lot, Village};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
 
