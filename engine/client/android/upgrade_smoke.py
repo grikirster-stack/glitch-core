@@ -43,14 +43,14 @@ def emulator():
           "Нужен эмулятор Android API 35 x86_64")
     check(not adb("shell", "pm", "list", "packages", "-u", PACKAGE),
           "На устройстве уже есть игра, проверка остановлена")
-    adb("root")
-    # При перезапуске adbd эмулятор ненадолго пропадает из списка.
+    # При перезапуске adbd эмулятор ненадолго пропадает из списка, а сразу после загрузки может и не послушаться.
     deadline = time.monotonic() + 60
     while True:
         adb("wait-for-device")
         try:
             if adb("shell", "id", "-u") == "0":
                 break
+            adb("root")
         except subprocess.CalledProcessError:
             pass
         check(time.monotonic() < deadline, "Для данных игры нужен образ google_apis с adb root")
@@ -177,6 +177,23 @@ def play(adb, saved=None):
     return after
 
 
+def reboot(adb):
+    """Перезагрузка стирает будильники телефона, и поставленный зов приёмник заводит заново."""
+    folder, bell = DATA + "/shared_prefs", ACTIVITY.rsplit(".", 1)[0] + ".Bell"
+    tomorrow = (int(time.time()) + 86400) * 1000
+    plan = f'<map><long name="at" value="{tomorrow}" /><string name="words">Буся ждёт лакомств.</string></map>'
+    adb("shell", "-T", f"mkdir -p {folder} && cat > {folder}/bell.xml"
+                       f" && chown -R $(stat -c %u:%g {DATA}) {folder} && chcon -R $(stat -c %C {DATA}) {folder}",
+        data=plan.encode())
+    check(bell not in adb("shell", "dumpsys", "alarm"), "Будильник стоит ещё до перезагрузки")
+    adb("shell", "am", "broadcast", "--include-stopped-packages", "-a", "android.intent.action.BOOT_COMPLETED",
+        "-n", f"{PACKAGE}/{bell}")
+    deadline = time.monotonic() + 30
+    while bell not in adb("shell", "dumpsys", "alarm"):
+        check(time.monotonic() < deadline, "После перезагрузки зов не поставлен заново")
+        time.sleep(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
@@ -193,7 +210,8 @@ def main():
     check_original(adb, original)
     play(adb, saved)
     check_original(adb, original)
-    print("Оба мира и профиль на месте, запись и повторный вход проверены.")
+    reboot(adb)
+    print("Оба мира и профиль на месте, запись и повторный вход проверены. Зов пережил перезагрузку.")
 
 
 if __name__ == "__main__":

@@ -120,6 +120,9 @@ impl App {
 
     /// Игру сворачивают, и мир уже записан: ставим уведомление о делах, которые кончатся без игрока.
     pub(crate) fn plan_call(&mut self) {
+        if self.is_called() != Some(true) {
+            return;
+        }
         let deeds = self.deeds_ahead();
         let Some(calls) = &mut self.calls else { return };
         let deeds = deeds.unwrap_or_else(|| calls.left.clone());
@@ -141,7 +144,7 @@ impl App {
     /// погуляли, не записан: без игрока он не живёт.
     fn deeds_ahead(&self) -> Option<Vec<Deed>> {
         let scene = self.scene.as_ref()?;
-        let lives = self.is_called() == Some(true) && !scene.is_visiting() && !self.first_write;
+        let lives = !scene.is_visiting() && !self.first_write;
         Some(if lives {
             scene.world().deeds_ahead()
         } else {
@@ -149,11 +152,14 @@ impl App {
         })
     }
 
-    /// Из мира выходят в меню: о его делах позовём, когда игру свернут.
+    /// Из мира выходят в меню: о его делах позовём, когда игру свернут. Зов могут включить уже в меню.
     pub(crate) fn leave_deeds(&mut self) {
-        let deeds = self.deeds_ahead();
+        if self.calls.is_none() {
+            return;
+        }
+        let deeds = self.deeds_ahead().unwrap_or_default();
         if let Some(calls) = &mut self.calls {
-            calls.left = deeds.unwrap_or_default();
+            calls.left = deeds;
         }
     }
 

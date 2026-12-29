@@ -91,21 +91,19 @@ fn the_phone_rings_about_the_farm_and_hushes_when_the_cat_is_back() {
 #[test]
 fn the_phone_rings_from_the_menu_too_but_only_about_a_saved_world_of_ones_own() {
     let mut trip = phone("menu");
-    assert!(trip.app.switch_calls(true));
-    trip.app.asks_bell();
-    // Мир, где только погуляли, не записан и без игрока не живёт.
-    trip.tap(FREE);
-    assert_eq!(hide(&mut trip), None);
-    trip.app.leave();
     farm(&mut trip);
     trip.app.leave();
     assert!(trip.app.scene.is_none());
+    // Включили уже в меню, когда вышли из мира.
+    assert!(trip.app.switch_calls(true));
+    trip.app.asks_bell();
     let (_, words) = rings(hide(&mut trip));
     assert!(words.starts_with("Буся "), "{words}");
     trip.app.shown();
     trip.app.asks_bell();
-    // Открыли другой мир — о прежнем уже не зовём.
+    // Открыли другой мир — о прежнем уже не зовём. А мир, где только погуляли, не записан и без игрока не живёт.
     trip.tap(FREE);
+    assert_eq!(hide(&mut trip), None);
     trip.app.leave();
     assert_eq!(hide(&mut trip), None);
 }

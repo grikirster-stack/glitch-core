@@ -189,6 +189,13 @@ jobs:
           if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
           grep -E 'usesCleartextTraffic.*\)0x0$' manifest.txt
+          # Зов хозяйства: разрешения, приёмник и значок. Точных будильников игра не просит.
+          for right in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+            grep -F "uses-permission: name='android.permission.$right'" badging.txt
+          done
+          if grep -F 'EXACT_ALARM' badging.txt; then exit 1; fi
+          grep -F 'com.glitchcore.episode.Bell' manifest.txt
+          "$bt/aapt" dump resources "$apk" | grep -F 'drawable/call'
           for abi in armeabi-v7a arm64-v8a x86_64; do
             unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"
           done

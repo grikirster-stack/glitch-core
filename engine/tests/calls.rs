@@ -7,7 +7,7 @@ use mur_glitch_core::{
     inventory::Stack,
     skills::Skills,
     terrain::Biome,
-    world::{Command, GameWorld, Player, RequestOp, Work, Worm},
+    world::{save, Command, GameWorld, Player, RequestOp, Work, Worm},
     worldgen::Cell,
 };
 
@@ -251,6 +251,21 @@ fn the_call_says_what_the_card_will_say() {
     assert_eq!(
         GameWorld::new(4242, Biome::Meadow, PLAYER).deeds_ahead(),
         []
+    );
+}
+
+/// С этим миром уведомление проверяют на эмуляторе (client/android/smoke.py).
+#[test]
+fn the_world_for_the_emulator_has_one_deed_to_call_about() {
+    let file = include_bytes!("../fixtures/worm.mgw");
+    let world = GameWorld::open(save::decode(file).unwrap(), PLAYER).unwrap();
+    let deeds = world.deeds_ahead();
+    let [deed] = &deeds[..] else {
+        panic!("{deeds:?}")
+    };
+    assert_eq!(
+        (deed.event, deed.who, deed.trips),
+        (Event::Treats, "Буся", 5)
     );
 }
 
