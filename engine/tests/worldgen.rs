@@ -49,7 +49,7 @@ fn stations_are_intact_and_deep() {
                 assert_eq!(world.tile(x, ruin.floor - 4), AIR, "{place}, комната");
             }
             // В комнате есть сундук, табличка и место встать у сундука.
-            for cell in [ruin.chest, ruin.sign] {
+            for cell in [ruin.chest, ruin.sign.unwrap()] {
                 assert!(room.contains(&cell.x) && cell.y == ruin.floor - 1);
                 assert_eq!(world.tile(cell.x, cell.y), AIR);
             }

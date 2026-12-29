@@ -4,7 +4,7 @@
 use super::hidden::HALF;
 use super::house::{House, Kind};
 use super::village::Lot;
-use super::{clamp, Cell, Sign, World, CAMP, H, SEA, W};
+use super::{clamp, Cell, Machine, Sign, World, CAMP, H, SEA, W};
 use crate::hash;
 use crate::rng::Rng;
 use crate::state::State;
@@ -28,6 +28,8 @@ const BAKERY: u8 = 10;
 /// Канат висит на столько рядов выше самой высокой улицы, опоры не реже SPAN.
 const CABLE: i32 = 22;
 const SPAN: i32 = 58;
+/// Столько рядов над улицей город держит свободными: выше не достаёт и ратуша с башней.
+pub(crate) const HEADROOM: i32 = 24;
 
 #[derive(State)]
 pub struct City {
@@ -75,6 +77,20 @@ pub struct Cable {
 impl Cable {
     pub fn ends(&self) -> (Cell, Cell) {
         (self.pylons[0], self.pylons[self.pylons.len() - 1])
+    }
+
+    /// Опоры, рычаг и огонёк в том порядке, в котором они встают.
+    pub(crate) fn machines(&self) -> Vec<(Cell, Machine)> {
+        let (first, last) = self.ends();
+        let pylons = self.pylons.iter().map(|&cell| (cell, Machine::Pylon));
+        let ember = Machine::Ember {
+            dir: if last.x > first.x { 0 } else { 2 },
+            coal: 4,
+        };
+        let lever = Machine::Lever { on: true };
+        pylons
+            .chain([(self.lever, lever), (self.ember, ember)])
+            .collect()
     }
 
     /// Опоры в воздухе. Их держат мачты, а две крайние — башни лифта (`true`), они последние.
@@ -235,6 +251,19 @@ impl World {
             self.surface[x as usize] = floor as u8;
             city.leveled[x as usize] = true;
         }
+    }
+
+    /// Клетки, которые выровнял город: от неба над крышами до двух рядов под улицей
+    /// (`World.city_cells`). Миру, где город ещё стоял по-старому, их кладут поверх своих.
+    pub(crate) fn city_cells(&self) -> Vec<(Cell, u8)> {
+        let leveled = self.city.iter().flat_map(|city| &city.leveled);
+        let columns = (0..).zip(leveled).filter(|&(_, &leveled)| leveled);
+        let cells = columns.flat_map(|(x, _)| {
+            let street = self.top(x);
+            let rows = (street - HEADROOM).max(0)..(street + 3).min(H);
+            rows.map(move |y| (Cell { x, y }, self.tile(x, y)))
+        });
+        cells.collect()
     }
 
     /// Возвращает, сколько домов встало.

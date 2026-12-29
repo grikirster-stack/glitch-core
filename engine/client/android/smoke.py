@@ -499,10 +499,12 @@ def test(adb):
         press(400, y=329)
         leave_to("установщик")
         agree(adb)
+    # Окно «Установлено» приходит чуть позже самой установки. Открыть игру раньше него — и оно встанет поверх игры.
     deadline = time.monotonic() + 90
-    while "versionCode=2 " not in adb("shell", "dumpsys", "package", PACKAGE):
-        check(time.monotonic() < deadline, "Телефон не поставил новую версию")
-        time.sleep(1)
+    while "InstallSuccess" not in (windows := " ".join(focus(adb))):
+        check(time.monotonic() < deadline, f"Телефон не поставил новую версию. Фокус окна {windows}")
+        time.sleep(0.5)
+    check("versionCode=2 " in adb("shell", "dumpsys", "package", PACKAGE), "Телефон поставил не ту версию")
     offset = len(events())
     start()
     check(saved_worlds() == kept, "После обновления пропали миры")

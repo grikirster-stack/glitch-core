@@ -432,10 +432,16 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 		_game.day_number = Balance.VOLCANO_EVERY
 		_game.time_of_day = _game.play_phase(Balance.VOLCANO_AT - 0.5)
 		_hero.global_position = _world.volcano.rim_at() + Vector2(0, -176)
+	_before_writing()
 	var data: Dictionary = _save.gather()
 	if shift >= 0:
 		_age(data["world"], data["game"])
 	return _save.encode(data)
+
+
+## Мир прожит, сейчас его запишут. Сверка самых старых миров здесь его ещё старит.
+func _before_writing() -> void:
+	pass
 
 
 ## Состарить файл. Дороги в спрятанный Мурград и проходов под курортом ещё нет, на их месте

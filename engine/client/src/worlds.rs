@@ -423,7 +423,6 @@ fn with_parks(mut save: LegacySave, parks: Vec<Park>) -> LegacySave {
 
 fn refusal(error: Error) -> &'static str {
     match error {
-        Error::Old => "Очень старый мир. Пока не открывается, но он цел",
         Error::Newer => "Мир из более новой игры",
         Error::Pack => "Мир сервера пока не открывается",
         Error::Foreign | Error::Damaged | Error::Grid | Error::TooBig => "Файл повреждён",
