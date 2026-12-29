@@ -19,7 +19,7 @@ use crate::{
     screen::{Device, STAGE},
     text::{self, wrap},
     title::{
-        settings::{CHATS, LOUDNESS},
+        settings::{wheel_words, CHATS, LOUDNESS},
         RULES,
     },
 };
@@ -166,6 +166,8 @@ enum Button {
     /// Чат по сети: всё, только фразы или ничего.
     Chat,
     Steps,
+    /// Что листает колесо мыши: вещи или приближение.
+    Wheel,
     /// Отчёт о проблеме — в буфер обмена.
     Report,
     /// Ответ, звать ли уведомлением.
@@ -535,6 +537,7 @@ impl Scene {
                 let steps = !self.world.traits.auto_step;
                 return set("auto_step", Variant::Bool(steps));
             }
+            Button::Wheel => return set("wheel_zoom", Variant::Bool(!self.zoom.by_wheel)),
             Button::Usual => return set("keys", Keymap::default().save()),
             Button::Report => return Some(Wish::Report),
             Button::Ring(on) => {
@@ -710,6 +713,7 @@ impl Scene {
         }
         self.less_glitch = profile.less_glitch;
         self.sparks.dim = profile.less_glitch;
+        self.obey_zoom(profile);
         self.chest_patch = profile.chest;
         self.crew_patch = profile.crew_patch;
         self.hat_patch = profile.hat;
@@ -1189,6 +1193,9 @@ impl Scene {
             let how = if steps { "сам" } else { "кнопкой" };
             list.push((Button::Steps, format!("Ступеньки: {how}")));
         }
+        if !self.phone {
+            list.push((Button::Wheel, wheel_words(self.zoom.by_wheel).into()));
+        }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
         let mut sheet = self.stack("Настройки", "Запоминается сразу", list, None);
         // Отчёт о проблеме — в одном ряду с «Назад»: кнопки под палец не становятся ниже.
@@ -1232,7 +1239,7 @@ impl Scene {
         };
         let rows = help::rows(
             self.device,
-            self.world.traits.auto_step,
+            (self.world.traits.auto_step, self.zoom.by_wheel),
             self.world.is_workshop(),
             self.is_shared(),
         );

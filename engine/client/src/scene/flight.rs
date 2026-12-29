@@ -28,7 +28,7 @@ impl Scene {
         let (world, gallery) = (&self.world, &self.gallery);
         self.view = look_over(world);
         self.minimap = Minimap::new(world);
-        self.sky = Sky::new(world.land.biome, self.shape.size, &world.clock);
+        self.sky = Sky::new(world.land.biome, self.field(), &world.clock);
         self.sights = super::Sights::new(gallery, &world.land);
         self.stones = Default::default();
         self.beads = Default::default();
@@ -46,6 +46,7 @@ impl Scene {
         self.fireworks = Fireworks::new(0);
         self.fog = Fog::default();
         self.fog.step(&self.world, 0.);
+        self.zoom.is_landing = true;
         self.camera = self.aim();
         self.reset_glitch();
     }

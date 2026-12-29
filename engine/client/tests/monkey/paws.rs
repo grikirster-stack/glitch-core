@@ -75,7 +75,7 @@ pub struct Paws {
     device: Device,
     /// Рисовать кадр раз в столько дел: без оптимизации это дольше, чем прожить шаг.
     paints: u32,
-    /// Размер кадра и сам кадр.
+    /// Размер кадра и холст: издалека он подробнее.
     size: (usize, usize),
     pixels: Vec<u32>,
     /// Зажатые клавиши, пальцы и кнопки мыши, и что держит геймпад.
@@ -92,7 +92,7 @@ impl Paws {
             device,
             paints,
             size: (640, 360),
-            pixels: vec![0; 640 * 360],
+            pixels: Vec::new(),
             keys: Vec::new(),
             fingers: BTreeMap::new(),
             pad: Gamepad::default(),
@@ -126,6 +126,8 @@ impl Paws {
             _ => {}
         }
         if dice.once_in(self.paints) {
+            let (wide, tall) = app.canvas();
+            self.pixels.resize(wide * tall, 0);
             app.render(&mut self.pixels);
         }
     }
@@ -157,7 +159,6 @@ impl Paws {
                 };
                 tale.note(format!("{screen:?}"));
                 self.size = app.fit(screen);
-                self.pixels = vec![0; self.size.0 * self.size.1];
             }
         }
     }
