@@ -55,14 +55,17 @@ pub(crate) fn import(own: &Path, godot: &Path) -> io::Result<()> {
                 continue;
             }
             let source = godot.join(format!("flight_{mode}_{id}.sav"));
-            let Some(info) = history::checked(&source, fs::Metadata::is_file)? else {
+            // Повреждение одной главы не мешает остальным. Исходники остаются на месте.
+            let Ok(Some(info)) = history::checked(&source, fs::Metadata::is_file) else {
                 continue;
             };
             if info.len() > 64 * 1024 * 1024 {
                 continue;
             }
-            // Повреждение одной главы не мешает остальным. Исходники остаются на месте.
-            let Ok(saved) = LegacySave::read(&fs::read(source)?) else {
+            let Some(saved) = fs::read(source)
+                .ok()
+                .and_then(|file| LegacySave::read(&file).ok())
+            else {
                 continue;
             };
             if saved.data.text("chapter", "") != id
