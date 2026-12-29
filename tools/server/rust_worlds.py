@@ -41,6 +41,8 @@ class RustWorld(World):
     port: int
     places: int
     bind: str
+    # Файл мира из настроек (--world=). Он приходит с новой сборкой, поэтому и проба идёт с ним.
+    world: str = ""
 
     binary = BINARY
 
@@ -123,7 +125,13 @@ def install(root):
     return build
 
 
-def rehearse(build, folder, title, load=None, guest=True):
+def knows(build, flag):
+    """Понимает ли эта сборка флаг: с незнакомым сервер не поднимается."""
+    said = subprocess.run([str(build / BINARY), "--help"], text=True, encoding="utf-8", capture_output=True, timeout=20)
+    return f"  {flag}" in said.stdout
+
+
+def rehearse(build, folder, title, load=None, guest=True, world=""):
     """Поднять сервер на минуту: открыть мир из папки (или взять его из файла load), впустить гостя, записать и выйти.
 
     Гость в мире остаётся, поэтому папка с ним — всегда копия."""
@@ -135,6 +143,8 @@ def rehearse(build, folder, title, load=None, guest=True):
                "--moderator=off", "--server-stats=0"]
     if load:
         command.append(f"--load={load}")
+    if world and knows(build, "--world="):
+        command.append(f"--world={world}")
     with tempfile.TemporaryDirectory() as links, tempfile.TemporaryFile("w+", encoding="utf-8") as output:
         # Запреты входа и жалобы — не дело этой пробы.
         command.append(f"--links={links}")
@@ -170,7 +180,7 @@ def preview(build, game):
     with tempfile.TemporaryDirectory(prefix="mur-world-") as directory:
         folder = Path(directory) / "world"
         clone(game.world.data, folder)
-        rehearse(build, folder, game.world.slot)
+        rehearse(build, folder, game.world.slot, world=game.world.world)
     print(f"{game.world.unit}: {build.name} открыла копию мира и впустила гостя")
 
 
