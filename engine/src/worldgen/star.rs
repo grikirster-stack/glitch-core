@@ -296,7 +296,7 @@ mod tests {
 
     fn world(name: Name, temper: Temper) -> World {
         let plan = Plan::Star(name, temper);
-        World::planned(plan, 31337, name.seed(), name.land(), Place::Surface)
+        World::planned(plan, 31337, name.seed(), name.land(), Some(Place::Surface))
     }
 
     fn temper_of(name: Name) -> Temper {

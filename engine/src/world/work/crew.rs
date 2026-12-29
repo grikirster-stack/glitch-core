@@ -518,7 +518,7 @@ impl GameWorld {
 
     /// Рассвет в таком мире: к котику заглядывает один работник. Есть свободное место — остаётся, где бы ни был хозяин. С
     /// первым гостем открываются рецепты хозяйства (`Workers.dawn_guests`).
-    pub(in crate::world) fn greet_guest(&mut self) -> Option<String> {
+    pub(in crate::world) fn meet_worker(&mut self) -> Option<String> {
         if self.hero.is_dead() {
             return None;
         }

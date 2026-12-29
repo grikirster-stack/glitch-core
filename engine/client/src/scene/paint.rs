@@ -636,6 +636,9 @@ impl Scene {
         done(&sketch, Material::Lit);
         self.draw_overhead(&mut sketch, frame);
         self.draw_mark(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        self.draw_stage(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         self.draw_aerial(&mut sketch, frame);
         self.draw_pal(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
@@ -1300,8 +1303,8 @@ impl Canvas<'_> {
         self.shape(shape, (0, 0), bytes);
     }
 
-    /// Рисунок из прямоугольников и линий в окне: ни света, ни тумана там нет.
-    pub(super) fn sketch(&mut self, list: &[Draw]) {
+    /// Рисунок из прямоугольников и линий в окне или в меню: ни света, ни тумана там нет.
+    pub(crate) fn sketch(&mut self, list: &[Draw]) {
         for draw in list {
             match draw {
                 Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), (0, 0)),

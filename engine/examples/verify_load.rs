@@ -5,8 +5,8 @@ mod look;
 mod sounds;
 
 use look::{
-    cell, compare, compare_save, compare_trees, describe, differ, meet_ninjas, meet_wilds, numbers,
-    player, relive, settle, sower, trace, tree,
+    compare, compare_light, compare_save, compare_trees, describe, differ, meet_ninjas, meet_wilds,
+    numbers, player, relive, settle, sower, trace, tree,
 };
 use mur_glitch_core::{
     catalog::{Item, Tile},
@@ -14,7 +14,6 @@ use mur_glitch_core::{
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
-    terrain::WIDTH,
     world::GameWorld,
     worldgen::{Cell, PlantKind},
 };
@@ -93,13 +92,7 @@ fn main() {
         }
         let when = format!("{title}, прожит");
         failures += compare_save(&when, tree(case, "lived"), &world, whole);
-        for (place, godot) in lit(case) {
-            let rust = world.lights.at(place.x, place.y);
-            if godot.to_bits() != rust.to_bits() {
-                failures += 1;
-                eprintln!("{title}, свет в {}: {godot} и {rust}", cell(place));
-            }
-        }
+        failures += compare_light(&title, case, &world);
     }
     assert_eq!(failures, 0, "Количество расхождений");
     println!(
@@ -337,18 +330,4 @@ fn tend(world: &mut GameWorld, name: &str, action: &[Variant]) {
     let fallen = world.drops.list.iter_mut().skip(lying);
     fallen.for_each(|drop| settle(drop, tosses.next()));
     assert_eq!(tosses.count(), 0, "в игре выпало больше вещей: {action:?}");
-}
-
-/// Клетки, в которых игра измерила свет.
-fn lit(case: &Variant) -> impl Iterator<Item = (Cell, f64)> + '_ {
-    let [Variant::PackedInt32Array(places), Variant::PackedFloat64Array(power)] = case.list("lit")
-    else {
-        panic!("в выгрузке нет света");
-    };
-    let width = WIDTH as i32;
-    let cells = places.iter().map(move |i| Cell {
-        x: i % width,
-        y: i / width,
-    });
-    cells.zip(power.iter().copied())
 }

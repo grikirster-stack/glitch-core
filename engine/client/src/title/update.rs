@@ -3,7 +3,9 @@
 //! перезапустить или, на телефоне, установить. Там, где файл качает браузер, она говорит по шагам, что с ним сделать: архив сам себя не ставит,
 //! и новая игра уже оставалась в «Загрузках» нераспакованной, пока рядом ждала старая папка.
 use super::{
-    centered, page, panel, primary, shade, wide_button, Rect, BORDER, GOLD, INK, LIGHT, MINT, TEXT,
+    centered, page, panel, primary, shade,
+    waiting::{self, Awaited},
+    wide_button, Rect, GOLD, LIGHT, TEXT,
 };
 use crate::{
     render::Canvas,
@@ -23,8 +25,8 @@ const TOP: i32 = 62;
 const BOTTOM: i32 = 268;
 /// Букв в строке: крупно и мелко.
 const LETTERS: (usize, usize) = (43, 86);
-/// Полоска загрузки.
-const BAR: Rect = (60, 196, 520, 18);
+/// Полоска загрузки. Над ней просыпается котик.
+const BAR: Rect = (60, 240, 520, 18);
 const LEFT: Rect = (60, 312, 150, 34);
 const MIDDLE: Rect = (222, 312, 216, 34);
 const RIGHT: Rect = (450, 312, 130, 34);
@@ -146,7 +148,7 @@ impl Page {
     /// Абзацы крупно, если влезают на страницу, иначе мелко. Ответ — размер букв и строки; между абзацами пусто.
     fn lines(&self, sheet: Sheet) -> (i32, Vec<String>) {
         let low = if matches!(sheet, Sheet::Loading(..)) {
-            BAR.1 - 16
+            BAR.1 - waiting::ROOM
         } else {
             BOTTOM
         };
@@ -238,9 +240,6 @@ impl Page {
         for (i, row) in (0..).zip(&rows) {
             c.label(60, TOP + i * Self::row(big), big, row, TEXT);
         }
-        if let Sheet::Loading(got, size) = sheet {
-            self.draw_bar(c, got, size);
-        }
         let failed = self.failed && sheet == Sheet::Steps;
         let mut notes = text::wrap(lang.text(self.note(sheet)), LETTERS.1);
         if failed {
@@ -270,18 +269,22 @@ impl Page {
         }
     }
 
-    /// Полоска и «3,2 из 7,9 МБ» под ней.
-    fn draw_bar(&self, c: &mut Canvas<'_>, got: usize, size: usize) {
-        let (x, y, wide, tall) = BAR;
-        panel(c, BAR, BORDER, INK);
-        let full = (got as u64 * (wide - 6) as u64 / size.max(1) as u64) as i32;
-        c.rect(x + 3, y + 3, full, tall - 6, MINT);
+    /// Новая версия качается: полоска и «3,2 из 7,9 МБ» под ней.
+    pub fn awaited(&self, updates: &Updates) -> Option<Awaited> {
+        let Sheet::Loading(got, size) = Self::sheet(updates) else {
+            return None;
+        };
         let millions = |bytes: usize| self.lang.decimal(&format!("{:.1}", bytes as f64 / 1e6));
         let words = self.lang.fill(
             "{got} из {all} МБ",
             &[("got", &millions(got)), ("all", &millions(size))],
         );
-        centered(c, x + wide / 2, y + tall + 8, 2, &words, LIGHT);
+        Some(Awaited {
+            bar: BAR,
+            done: got as f64 / size.max(1) as f64,
+            words,
+            slow: None,
+        })
     }
 }
 
@@ -507,6 +510,36 @@ mod tests {
         app.menu_pick(Pick::Update, 1);
         app.menu_key(Action::Enter);
         assert!(app.asks_restart() && !app.asks_restart());
+    }
+
+    /// Котик на полоске просыпается вместе с загрузкой. Ушли со страницы — в другой раз он снова спит.
+    #[test]
+    fn a_cat_wakes_up_while_the_game_downloads() {
+        let mut trip = game("update-cat", "windows", Some("0.94.1"));
+        trip.app.updates.installs();
+        let app = &mut trip.app;
+        let frame = |app: &App| {
+            let (wide, tall) = app.frame.size;
+            let mut pixels = vec![0; (wide * tall) as usize];
+            app.render(&mut pixels);
+            pixels
+        };
+        tap(app, PLACE);
+        app.asks_web();
+        answer(app, None);
+        let size = app.asks_package().unwrap().size;
+        let asleep = frame(app);
+        for part in 1..=4 {
+            app.package_arrived(size * part / 4);
+            let still = frame(app);
+            (0..8).for_each(|_| app.advance(250));
+            assert!(frame(app) != still, "{part}: котик замер");
+        }
+        app.menu_key(Action::Close);
+        app.advance(16);
+        app.package_arrived(0);
+        tap(app, PLACE);
+        assert!(frame(app) == asleep);
     }
 
     /// На телефоне новую игру ставит он сам: игра её скачала и зовёт установщика, сколько бы раз он ни понадобился.

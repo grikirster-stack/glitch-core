@@ -141,7 +141,7 @@ fn describe(world: &World) -> String {
             ruin.half,
             ruin.floor,
             cell(ruin.chest),
-            cell(ruin.sign),
+            cell(ruin.sign.unwrap()),
             ROLES[lore.ruin_owner[i]],
             lore.ruins[i]
         ));

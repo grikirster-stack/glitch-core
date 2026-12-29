@@ -21,6 +21,7 @@ pub(crate) mod volcano;
 mod way;
 pub(crate) mod yard;
 
+pub(crate) use city::HEADROOM;
 pub use city::{Cable, City, Stroll};
 pub use hidden::Place;
 pub use lakes::Lake;
@@ -31,6 +32,7 @@ pub use ruins::Ruin;
 pub use ski::Resort;
 pub use sky::SkyCache;
 pub use star::Den;
+pub(crate) use village::LANTERN;
 pub use village::{Lamp, Liana, Lot, Village};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
@@ -199,8 +201,9 @@ pub struct World {
     /// Общая последовательность мира кончается на вентиляции. Дальше у каждого
     /// шага своя, от сида.
     pub rng_state: i64,
-    /// Где спрятать деревню. Не нашлось там места — она встанет проще.
-    refuge: Place,
+    /// Где спрятать деревню. Не нашлось там места — она встанет проще. `None` — мир без деревни:
+    /// с ним сравнивают обычный, когда узнают её клетки.
+    refuge: Option<Place>,
     /// Места нет, если деревне помешали все кандидаты.
     pub village: Option<Village>,
     pub city: Option<City>,
@@ -245,17 +248,28 @@ impl World {
 
     /// Ровная площадка мастерской. На этом холсте Мурград всегда на поверхности.
     pub fn flat(seed: i64, biome: Biome) -> Self {
-        Self::planned(Plan::Flat, seed, seed, biome, Place::Surface)
+        Self::planned(Plan::Flat, seed, seed, biome, Some(Place::Surface))
     }
 
     /// Край, в котором начинается глава кампании.
     pub fn story(seed: i64, biome: Biome) -> Self {
-        Self::planned(Plan::Story, seed, seed, biome, hidden::place(seed, biome))
+        Self::planned(
+            Plan::Story,
+            seed,
+            seed,
+            biome,
+            Some(Self::refuge(seed, biome)),
+        )
     }
 
     /// Край, куда прилетели из дома с этим сидом. От дома здесь только Первая семёрка.
     pub fn visit(home_seed: i64, seed: i64, biome: Biome) -> Self {
-        Self::visit_at(home_seed, seed, biome, hidden::place(seed, biome))
+        Self::visit_at(home_seed, seed, biome, Self::refuge(seed, biome))
+    }
+
+    /// Где генератор прячет деревню в мире с этим сидом.
+    pub(crate) fn refuge(seed: i64, biome: Biome) -> Place {
+        hidden::place(seed, biome)
     }
 
     /// Мир сам себе дом, а деревня стоит, где велели.
@@ -266,12 +280,13 @@ impl World {
     /// Мир из сохранения: где стоит деревня, помнит файл. По сиду это место решает генератор,
     /// а он от версии к версии меняется.
     pub fn visit_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
-        Self::planned(Plan::Full, home_seed, seed, biome, refuge)
+        Self::planned(Plan::Full, home_seed, seed, biome, Some(refuge))
     }
 
     /// Край мира со своим файлом: `shape` — раздел `world`. Деревня в таком мире никогда не прячется.
     pub(crate) fn visit_town(shape: Shape, seed: i64, biome: Biome) -> Self {
-        Self::planned(Plan::Town(shape), seed, seed, biome, Place::Surface)
+        let refuge = Some(Place::Surface);
+        Self::planned(Plan::Town(shape), seed, seed, biome, refuge)
     }
 
     pub(crate) fn planned(
@@ -279,7 +294,7 @@ impl World {
         home_seed: i64,
         seed: i64,
         biome: Biome,
-        refuge: Place,
+        refuge: Option<Place>,
     ) -> Self {
         let shape = match &plan {
             Plan::Town(shape) => shape.clone(),

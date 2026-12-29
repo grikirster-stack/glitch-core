@@ -65,6 +65,7 @@ mod tap;
 mod team;
 #[cfg(test)]
 mod tests;
+mod theater;
 mod thread;
 mod touch;
 mod wilds;
@@ -1015,8 +1016,11 @@ impl Scene {
         );
     }
 
-    /// Мир открыли снова: на чём остановились.
+    /// Мир открыли снова: что в нём достроилось, если его записала прежняя версия, и на чём остановились.
     pub fn remind(&mut self) {
+        for news in std::mem::take(&mut self.world.renewals) {
+            self.say(news.words());
+        }
         if self.world.is_workshop() {
             return;
         }

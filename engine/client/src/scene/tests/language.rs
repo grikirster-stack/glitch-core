@@ -5,7 +5,7 @@ use crate::{scene::letters::tests::terminal, tr::Lang};
 use mur_glitch_core::{
     catalog::balance::FATIGUE_EXHAUSTED,
     paws::Refusal,
-    world::{Barren, Denial, Haven, Plight},
+    world::{Barren, Denial, Haven, Plight, Renewal},
     worldgen::PlantKind,
 };
 
@@ -83,6 +83,35 @@ fn the_first_plates_of_free_play_speak_the_players_language() {
                 );
             }
         }
+    }
+}
+
+/// Старый мир достроился, когда его открыли. Игра говорит об этом один раз.
+#[test]
+fn an_older_world_tells_once_what_has_grown_in_it() {
+    let news = [Renewal::Village, Renewal::City, Renewal::Cableway];
+    for code in ["ru"].into_iter().chain(LANGUAGES) {
+        let mut scene = terrace_in(code, Device::Keys);
+        scene.world.renewals = news.into();
+        scene.remind();
+        let notes = scene.notes.notes().iter();
+        let mut said: Vec<String> = notes.map(|note| note.original().to_owned()).collect();
+        // Длинная новость занимает в ленте несколько записей.
+        said.dedup();
+        for (line, news) in said.iter().zip(news) {
+            if code == "ru" {
+                assert_eq!(line, news.words());
+            } else {
+                assert!(!is_russian(line), "{code}: {line}");
+            }
+        }
+        scene.notes.clear();
+        scene.remind();
+        assert_eq!(
+            scene.notes.notes()[0].original(),
+            said[news.len()],
+            "{code}"
+        );
     }
 }
 

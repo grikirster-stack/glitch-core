@@ -169,7 +169,7 @@ impl GameWorld {
         if is_met && self.has_guests() {
             let mut farms = farms.iter_mut();
             self.each_cat(|world| {
-                let guest = world.greet_guest();
+                let guest = world.meet_worker();
                 farms
                     .next()
                     .into_iter()

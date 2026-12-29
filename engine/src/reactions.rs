@@ -376,8 +376,20 @@ fn top_of((head, body): (f32, f32), tuft: usize) -> f32 {
 
 /// Мимика поверх мордочки. На лоб не заходим: там шапка, усики и очки.
 pub(crate) fn draw_face(canvas: &mut Canvas, face: Face, pose: &Pose, fur: Rgba, masked: bool) {
+    let (head, _) = cat::tops(pose);
+    draw_face_at(canvas, face, (head, pose.facing < 0), fur, masked);
+}
+
+/// То же на голове, верх которой здесь. `left` — мордочкой влево.
+pub(crate) fn draw_face_at(
+    canvas: &mut Canvas,
+    face: Face,
+    (head, left): (f32, bool),
+    fur: Rgba,
+    masked: bool,
+) {
     let mut dot = |x: f32, y: f32, w: f32, h: f32, color| {
-        let x = if pose.facing < 0 { -(x + w) } else { x };
+        let x = if left { -(x + w) } else { x };
         canvas.rect(Rect::new(x, y, w, h), color);
     };
     // У чёрных котиков сомкнутые веки видны светлой кромкой.
@@ -386,7 +398,6 @@ pub(crate) fn draw_face(canvas: &mut Canvas, face: Face, pose: &Pose, fur: Rgba,
     } else {
         EYE
     };
-    let (head, _) = cat::tops(pose);
     for (eye, is_near) in cat::eyes_under(head).into_iter().zip([false, true]) {
         let Rect { x, y, .. } = eye;
         let w = eye.w + 1.;

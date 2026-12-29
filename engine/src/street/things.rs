@@ -48,10 +48,12 @@ impl Thing {
 /// Таблички руин, за ними — деревни, лавок и дорог.
 fn signs(land: &World) -> Vec<Sign> {
     let ruins = land.ruins.iter().zip(&land.lore.ruins);
-    let ruins = ruins.map(|(ruin, name)| Sign {
-        cell: ruin.sign,
-        title: name.to_owned(),
-        notice: format!("Руина: «{name}»"),
+    let ruins = ruins.filter_map(|(ruin, name)| {
+        Some(Sign {
+            cell: ruin.sign?,
+            title: name.to_owned(),
+            notice: format!("Руина: «{name}»"),
+        })
     });
     ruins.chain(land.signs.iter().cloned()).collect()
 }
