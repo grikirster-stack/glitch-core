@@ -6,7 +6,7 @@ use mur_glitch_core::{
     godot::Variant,
     world::{Command, Crossing, GameWorld, Input, Outcome},
 };
-use mur_glitch_net::{Host, Next, Quota, Reason, Report, Traffic, Verdict};
+use mur_glitch_net::{Host, Locks, Next, Quota, Reason, Report, Traffic, Verdict};
 use std::collections::VecDeque;
 
 /// Шагов в секунде и секунд между записями: рассвета ждут до двадцати минут, а упасть сервер может и раньше.
@@ -213,11 +213,11 @@ impl Hall {
     }
 
     /// Замки котиков для записи рядом с миром, если их прибавилось.
-    pub fn take_locks(&mut self) -> Option<std::collections::BTreeMap<i64, u64>> {
+    pub fn take_locks(&mut self) -> Option<Locks> {
         self.host.take_locks()
     }
 
-    pub fn set_locks(&mut self, locks: std::collections::BTreeMap<i64, u64>) {
+    pub fn set_locks(&mut self, locks: Locks) {
         self.host.set_locks(locks);
     }
 

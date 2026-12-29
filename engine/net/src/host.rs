@@ -8,6 +8,7 @@ use crate::{
     kind, lot,
     packet::{About, Packet, Refusal},
     pipe::Pipe,
+    porch::Porch,
     read,
     report::Report,
     squeeze::squeeze,
@@ -21,6 +22,7 @@ use mur_glitch_core::{
 };
 use std::{
     collections::{BTreeMap, VecDeque},
+    hash::{BuildHasher, RandomState},
     mem::take,
     net::{Ipv4Addr, SocketAddr},
 };
@@ -32,6 +34,11 @@ const LOST: u32 = 10 * SECOND;
 const SHY: u32 = 5 * SECOND;
 /// Столько стоят в дверях разом. Остальные постучатся ещё.
 const DOORSTEP: usize = 32;
+/// Столько гостей бывает с одного чужого адреса: все места он не займёт.
+const CROWD: usize = 12;
+/// Снимок мира стоит десятков миллисекунд, поэтому чаще, чем раз в столько ходов, их не делаем. Кто вошёл вместе,
+/// получит один на всех.
+const WORLDS: u64 = 10;
 /// Пакетов за шаг и дел одного друга за ход. Остальные подождут следующего.
 const POST: usize = 256;
 const DEEDS: usize = 16;
@@ -80,6 +87,8 @@ struct Friend {
     deeds: VecDeque<Command>,
     /// Шагов без его пакетов.
     silence: u32,
+    /// До этого хода его мир больше не чиним: чаще, чем миры сверяются, разойтись нельзя.
+    mended: u64,
 }
 
 impl Friend {
@@ -97,6 +106,7 @@ impl Friend {
             cushion: Cushion::default(),
             deeds: VecDeque::new(),
             silence: 0,
+            mended: 0,
         }
     }
 
@@ -164,9 +174,29 @@ struct Heard {
     reports: Vec<Report>,
 }
 
+/// Замки котиков: номер профиля → отпечаток тайны того, кто первым пришёл с этим номером. Номер видят все, а тайну
+/// знает только его профиль, поэтому чужой номер не откроет чужого котика.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Locks {
+    /// Какой это мир. Профиль говорит каждому миру свою тайну, и хозяин одного не откроет ею котика в другом.
+    pub realm: u64,
+    pub prints: BTreeMap<i64, u64>,
+}
+
+impl Default for Locks {
+    /// Новый мир, где замков ещё нет.
+    fn default() -> Self {
+        Self {
+            realm: RandomState::new().hash_one(()),
+            prints: BTreeMap::new(),
+        }
+    }
+}
+
 pub struct Host {
     post: Post,
     about: About,
+    porch: Porch,
     /// Мир на сервере: пускает всех, а хозяина в нём нет.
     is_public: bool,
     /// Сколько котиков помещается.
@@ -189,6 +219,8 @@ pub struct Host {
     /// Кому послать мир заново.
     astray: Vec<u32>,
     repairs: u32,
+    /// Следующий снимок мира — не раньше этого хода.
+    fresh: u64,
     /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
     reports: Vec<(i64, Report)>,
     /// Свой текст гостей идёт не в ход, а сюда: что из него услышат, решит сервер.
@@ -196,11 +228,9 @@ pub struct Host {
     lines: Vec<(i64, Line)>,
     /// Кого владелец сервера не пускает, по номеру профиля. Решает человек, а не игра.
     barred: Box<dyn Fn(i64) -> bool + Send>,
-    /// Встречи, которым вход закрыли: пакет «нельзя» мог потеряться, и на их стук отвечаем тем же.
-    shut: VecDeque<u32>,
-    /// Замки котиков: номер профиля → отпечаток тайны того, кто первым пришёл с этим номером. Номер видят все, а
-    /// тайну знает только его профиль, поэтому чужой номер не откроет чужого котика.
-    locks: BTreeMap<i64, u64>,
+    /// Кому отказали и почему: пакет с отказом мог потеряться, и тогда на следующий отвечаем тем же.
+    refused: VecDeque<(u32, Refusal)>,
+    locks: Locks,
     /// Замков прибавилось: серверу пора их записать.
     is_relocked: bool,
 }
@@ -220,6 +250,7 @@ impl Host {
                 players: 1,
                 seats: SEATS as u8,
             },
+            porch: Porch::new(),
             is_public: false,
             room: SEATS,
             key: invite::key(lot()),
@@ -234,12 +265,13 @@ impl Host {
             checks: VecDeque::new(),
             astray: Vec::new(),
             repairs: 0,
+            fresh: 0,
             reports: Vec::new(),
             keeps_text: false,
             lines: Vec::new(),
             barred: Box::new(|_| false),
-            shut: VecDeque::new(),
-            locks: BTreeMap::new(),
+            refused: VecDeque::new(),
+            locks: Locks::default(),
             is_relocked: false,
         }
     }
@@ -312,7 +344,7 @@ impl Host {
             }
             let (session, at) = (friend.session, friend.at);
             gone.push((friend.uid, friend.nick.clone()));
-            self.shut_out(session, at);
+            self.refuse(session, at, Refusal::Barred);
             self.dismiss(i);
         }
         gone
@@ -359,6 +391,7 @@ impl Host {
         if self.turn.is_multiple_of(SECOND.into()) {
             self.misses = self.misses.saturating_sub(1);
         }
+        self.porch.step();
         self.listen();
         self.hear();
         let lost = |friend: &Friend| match friend.stage {
@@ -394,10 +427,10 @@ impl Host {
 
     fn listen(&mut self) {
         for _ in 0..POST {
-            let Some((from, packet)) = self.post.receive() else {
+            let Some((from, bytes)) = self.post.receive() else {
                 break;
             };
-            let Some(packet) = Packet::unpack(&packet) else {
+            let Some(packet) = Packet::unpack(&bytes) else {
                 continue;
             };
             let known = |session| {
@@ -411,17 +444,21 @@ impl Host {
             // Чужим без ключа не отвечаем вовсе: пусть не знают, что тут кто-то играет.
             let is_trusted = self.trusts(from);
             match packet {
-                Packet::Ask if is_trusted => {
+                Packet::Ask { .. } if is_trusted => {
                     let here = Packet::Here {
                         build: BUILD,
                         about: Some(self.about.clone()),
                     };
-                    self.post.send(from, &here);
+                    // Чужому отвечаем не длиннее, чем он спросил.
+                    if is_home(from.ip()) || here.pack().len() <= bytes.len() {
+                        self.post.send(from, &here);
+                    }
                 }
                 Packet::Knock {
                     session,
                     build,
                     key,
+                    pass,
                 } => {
                     let friend = known(session).map(|i| &self.friends[i]);
                     let is_new = friend.is_none();
@@ -431,12 +468,17 @@ impl Host {
                     {
                         continue;
                     }
-                    let is_shy = |friend: &&Friend| friend.stage == Stage::Knocking;
-                    let shy = self.friends.iter().filter(is_shy).count();
+                    let count = |fits: &dyn Fn(&Friend) -> bool| {
+                        self.friends.iter().filter(|friend| fits(friend)).count()
+                    };
+                    let shy = count(&|friend| friend.stage == Stage::Knocking);
+                    let crowd = count(&|friend| friend.at.ip() == from.ip());
+                    let is_crowded = !is_home(from.ip()) && crowd >= CROWD;
                     let answer = match () {
                         () if build != BUILD => Err(Refusal::Build),
-                        () if is_new && self.seated() >= self.room => Err(Refusal::Full),
-                        () if is_new && shy >= DOORSTEP => continue,
+                        () if is_new && (is_crowded || self.seated() >= self.room) => {
+                            Err(Refusal::Full)
+                        }
                         () => Ok(()),
                     };
                     if let Err(why) = answer {
@@ -444,6 +486,21 @@ impl Host {
                         continue;
                     }
                     if is_new {
+                        // Пока он не вернул пропуск, мы его не помним: адрес мог быть и чужой.
+                        if !self.porch.fits(pass, from, session) {
+                            let pass = self.porch.pass(from, session);
+                            let realm = self.locks.realm;
+                            let pass = Packet::Pass {
+                                session,
+                                pass,
+                                realm,
+                            };
+                            self.post.send(from, &pass);
+                            continue;
+                        }
+                        if shy >= DOORSTEP || !self.porch.lets_in(from.ip()) {
+                            continue;
+                        }
                         self.friends.push(Friend::new(session, from));
                     }
                     // «Слышу, заходи». Если этот пакет потеряется, он постучится ещё раз.
@@ -463,10 +520,9 @@ impl Host {
                 } => {
                     let Some(i) = known(session) else {
                         if is_trusted {
-                            let why = match self.shut.contains(&session) {
-                                true => Refusal::Barred,
-                                false => Refusal::Gone,
-                            };
+                            let mut refused = self.refused.iter();
+                            let why = refused.find(|&&(refused, _)| refused == session);
+                            let why = why.map_or(Refusal::Gone, |&(_, why)| why);
                             self.post.send(from, &Packet::No { session, why });
                         }
                         continue;
@@ -506,7 +562,8 @@ impl Host {
                 self.dismiss(i);
                 continue;
             };
-            if news.is_astray {
+            if news.is_astray && self.turn >= friend.mended {
+                friend.mended = self.turn + CHECK / 2;
                 self.astray.push(friend.session);
                 self.repairs += 1;
             }
@@ -553,8 +610,8 @@ impl Host {
             // Пока он представлялся, место занял другой.
             None if self.seated() >= self.room => Refusal::Full,
             None => {
-                if secret != 0 && !self.locks.contains_key(&uid) {
-                    self.locks.insert(uid, print(secret));
+                if secret != 0 && !self.locks.prints.contains_key(&uid) {
+                    self.locks.prints.insert(uid, print(secret));
                     self.is_relocked = true;
                 }
                 let own = [self.about.host.as_str()].into_iter();
@@ -569,38 +626,34 @@ impl Host {
             }
         };
         let Friend { session, at, .. } = self.friends.remove(i);
-        match why {
-            Refusal::Barred => self.shut_out(session, at),
-            why => self.post.send(at, &Packet::No { session, why }),
-        }
+        self.refuse(session, at, why);
     }
 
     /// Открывает ли эта тайна котика с этим номером. Котика без замка открывает любой: первым пришёл — его и котик.
     fn opens(&self, uid: i64, secret: u64) -> bool {
-        let lock = self.locks.get(&uid);
+        let lock = self.locks.prints.get(&uid);
         lock.is_none_or(|&lock| secret != 0 && lock == print(secret))
     }
 
     /// Замки для записи рядом с миром, если с прошлого раза их прибавилось.
-    pub fn take_locks(&mut self) -> Option<BTreeMap<i64, u64>> {
-        std::mem::take(&mut self.is_relocked).then(|| self.locks.clone())
+    pub fn take_locks(&mut self) -> Option<Locks> {
+        take(&mut self.is_relocked).then(|| self.locks.clone())
     }
 
     /// Замки, записанные раньше. Без них котика откроет тот, кто первым придёт с его номером.
-    pub fn set_locks(&mut self, locks: BTreeMap<i64, u64>) {
+    pub fn set_locks(&mut self, locks: Locks) {
         self.locks = locks;
     }
 
-    /// Сказать, что вход закрыт, и запомнить эту встречу.
-    fn shut_out(&mut self, session: u32, at: SocketAddr) {
-        /// Столько последних встреч помним.
-        const SHUT: usize = 64;
-        let why = Refusal::Barred;
+    /// Сказать, почему нельзя, и запомнить это.
+    fn refuse(&mut self, session: u32, at: SocketAddr, why: Refusal) {
+        /// Столько последних отказов помним.
+        const REFUSED: usize = 64;
         self.post.send(at, &Packet::No { session, why });
-        if self.shut.len() >= SHUT {
-            self.shut.pop_front();
+        if self.refused.len() >= REFUSED {
+            self.refused.pop_front();
         }
-        self.shut.push_back(session);
+        self.refused.push_back((session, why));
     }
 
     /// Друг вышел или пропал.
@@ -676,12 +729,14 @@ impl Host {
     pub fn played(&mut self, world: &mut GameWorld) {
         self.turn += 1;
         self.describe(world);
-        let astray = take(&mut self.astray);
+        let astray = &self.astray;
         let wants = |friend: &&mut Friend| {
             friend.stage == Stage::Entering || astray.contains(&friend.session)
         };
-        let friends: Vec<_> = self.friends.iter_mut().filter(wants).collect();
+        let friends = self.friends.iter_mut().filter(wants);
+        let friends: Vec<_> = friends.filter(|_| self.turn >= self.fresh).collect();
         if !friends.is_empty() {
+            self.fresh = self.turn + WORLDS;
             world.share_turn();
             let mut body = write(&(self.turn, self.past.clone()));
             body.extend(squeeze(&world.snapshot()));
@@ -689,6 +744,7 @@ impl Host {
                 friend.stage = Stage::Playing;
                 friend.pipe.tell(kind::WORLD, &body);
             }
+            self.astray.clear();
         }
         if self.turn.is_multiple_of(CHECK) && !self.friends.is_empty() {
             world.share_turn();

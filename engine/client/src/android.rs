@@ -2,7 +2,7 @@
 //! из потока звука, а перенос данных выполняется до создания игровой сессии.
 use super::{
     audio::{Speaker, BLOCK},
-    App, Gamepad, Screen, HEIGHT, WIDTH,
+    App, Errand, Gamepad, Screen, HEIGHT, WIDTH,
 };
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -126,7 +126,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     } else {
         App::game(&dir).map(App::at_menu)
     };
-    match game {
+    match game.map(App::with_calls) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
@@ -345,6 +345,23 @@ extern "system" fn Java_com_glitchcore_episode_Episode_asksShare(env: Java, _: J
     letter.map_or(null_mut(), |letter| text(env, &letter))
 }
 
+/// Имя файла мира, который игрок отправляет другу. Сам файл отдаёт Courier.java. `null` — отправлять нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksParcel(env: Java, _: Java) -> Java {
+    let parcel = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_parcel());
+    let name = parcel.as_ref().and_then(|path| path.file_name()?.to_str());
+    name.map_or(null_mut(), |name| text(env, name))
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_parcelSent(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.parcel_sent(done != 0);
+        }
+    });
+}
+
 /// Отчёт для вставки в форму, а не для системного окна «Поделиться».
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_asksReport(env: Java, _: Java) -> Java {
@@ -395,6 +412,42 @@ extern "system" fn Java_com_glitchcore_episode_Episode_linkOpened(_: Java, _: Ja
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
             session.app.link_opened(done != 0);
+        }
+    });
+}
+
+/// Игра снова на экране.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_shown(_: Java, _: Java) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.shown();
+        }
+    });
+}
+
+/// Что игра просит сделать с уведомлением: «ask», «hush» или «ring», а за ним по строке секунда Unix, название и
+/// описание канала и сами слова. `null` — ничего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksBell(env: Java, _: Java) -> Java {
+    let errand = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_bell());
+    match errand {
+        None => null_mut(),
+        Some(Errand::Ask) => text(env, "ask"),
+        Some(Errand::Hush) => text(env, "hush"),
+        Some(Errand::Ring { at, channel, words }) => {
+            let [name, about] = channel;
+            text(env, &format!("ring\n{at}\n{name}\n{about}\n{words}"))
+        }
+    }
+}
+
+/// Можно ли игре показывать уведомления.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_bellAllowed(_: Java, _: Java, allowed: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.bell_allowed(allowed != 0);
         }
     });
 }

@@ -1081,6 +1081,7 @@ impl GameWorld {
 
     /// Почему прямо сейчас тут нечего делать, что бы ни говорил свет. `None` — дело есть.
     fn work_why(&mut self, i: usize) -> Option<Why> {
+        self.note_strangers(i);
         match self.place(i).job {
             Job::Basket(_) => self.basket_why(i),
             Job::Cart(_) => self.cart_plan(i).err(),
@@ -1114,7 +1115,15 @@ impl GameWorld {
         })
     }
 
+    /// Место, которое работает с сундуками, пока хозяина нет, обходит чужие: пусть их хозяева об этом знают.
+    fn note_strangers(&mut self, i: usize) {
+        if !matches!(self.place(i).job, Job::Cart(_) | Job::Guard(_)) {
+            self.tell_skipped(i, |world| world.chests_near(world.buildings[i].cell));
+        }
+    }
+
     fn start_trip(&mut self, i: usize) {
+        self.note_strangers(i);
         match self.place(i).job {
             Job::Basket(_) => self.go_picking(i),
             Job::Cart(_) => self.go_carting(i),
@@ -1190,11 +1199,7 @@ impl GameWorld {
     /// Из них — те, что отдают вещи постройкам этого хозяина: запас соседа по миру закрыт.
     fn open_stores(&self, cell: Cell, owner: i64) -> Vec<usize> {
         let mut near = self.stores_near(cell);
-        near.retain(|&n| {
-            let building = &self.buildings[n];
-            let chest = building.chest.as_ref();
-            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
-        });
+        near.retain(|&n| !self.is_neighbors(&self.buildings[n]) && self.gives_to(n, owner));
         near
     }
 
@@ -1218,16 +1223,25 @@ impl GameWorld {
         })
     }
 
-    /// Сундуки, с которыми работает место: запас соседа по миру для него закрыт, а у соседей по ярмарке они
-    /// свои.
+    /// Сундуки, с которыми работает место: запас соседа по миру для него закрыт, у соседей по ярмарке они свои, а
+    /// хозяйство ушедшего обходит чужие.
     fn own_chests(&self, i: usize) -> Vec<usize> {
         let owner = self.place(i).owner.unwrap_or(0);
         let mut near = self.chests_near(self.buildings[i].cell);
         near.retain(|&n| {
             let building = &self.buildings[n];
             let chest = building.chest.as_ref();
-            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
+            !self.is_neighbors(building)
+                && chest.is_some_and(|chest| chest.shares_yard(owner))
+                && !self.is_stranger(i, n)
         });
+        near
+    }
+
+    /// Из них — те, откуда место ещё и берёт: из запертого чужого только кладут.
+    fn shelves(&self, i: usize) -> Vec<usize> {
+        let mut near = self.own_chests(i);
+        near.retain(|&n| self.gives_to(n, self.keeper_of(i)));
         near
     }
 

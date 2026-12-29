@@ -4,8 +4,8 @@
 //! Постройку называют по клетке: пока команда шла, номер мог достаться другой.
 
 use super::{
-    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, Port, RequestOp, ScreenOp, Slot, Stop,
-    Unready,
+    Answer, ConsoleOp, GameWorld, NeuronOp, NoCard, Notice, Port, RequestOp, ScreenOp, Signs, Slot,
+    Stop, Unready,
 };
 use crate::{
     afar::Name,
@@ -39,6 +39,15 @@ pub enum Command {
     EmptyChest,
     FillChest,
     SwitchLock,
+    /// Повесить на свой сундук замок с такими значками, а без них — снять.
+    HangSigns(Option<Signs>),
+    /// Попробовать значки на чужом.
+    TrySigns(Signs),
+    /// Делить ли хозяйство с котиком этого номера.
+    ShareFarm {
+        with: i64,
+        shares: bool,
+    },
     MarkBase,
     SortBag,
     /// Бросить столько штук из лапы или прямо из ячейки.
@@ -160,6 +169,8 @@ pub enum Outcome {
     /// Какой подарок уступил место новому.
     Gift(Result<Option<Perk>, NoCard>),
     Trade(Option<Result<String, String>>),
+    /// Общее ли теперь хозяйство. `Err` — почему прежнее.
+    Shared(Result<String, String>),
     /// Загадал ли, взлетел ли, принял ли экран команду, сработал ли прибор на станции.
     Is(bool),
     /// Что услышали друзья. `None` — ничего: говорящему уже сказали почему.
@@ -175,6 +186,10 @@ impl GameWorld {
         let is_foreign = |cell| self.yard_at(cell).is_some() && self.building_at(cell).is_some();
         if command.sets_up().is_some_and(is_foreign) {
             return Outcome::Words("Постройка далеко.".into());
+        }
+        let box_at = command.sets_up().and_then(|cell| self.building_at(cell));
+        if let Some(owner) = box_at.and_then(|i| self.box_master(i)) {
+            return Outcome::Words(self.settings_words(owner));
         }
         match command {
             Command::Select(slot) => {
@@ -200,6 +215,9 @@ impl GameWorld {
             Command::EmptyChest => Outcome::Notice(self.empty_chest()),
             Command::FillChest => Outcome::Notice(self.fill_chest()),
             Command::SwitchLock => Outcome::Notice(self.switch_lock()),
+            Command::HangSigns(signs) => Outcome::Notice(self.hang_signs(signs)),
+            Command::TrySigns(signs) => Outcome::Notice(self.try_signs(signs)),
+            Command::ShareFarm { with, shares } => Outcome::Shared(self.share_farm(with, shares)),
             Command::MarkBase => Outcome::Notice(self.mark_base()),
             Command::SortBag => Outcome::Notice(Some(self.sort_bag())),
             Command::ThrowHand(count) => Outcome::Notice(self.throw_hand(count)),

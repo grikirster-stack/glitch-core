@@ -13,7 +13,11 @@ pub(crate) mod settings;
 mod update;
 
 use crate::{
-    atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
+    atlas,
+    calls::{Calls, DENIED},
+    render::Canvas,
+    screen::STAGE,
+    text, worlds, Action, App, Biome, Look, Page, SEEDS,
 };
 use lobby::{Lobby, Plea};
 use mur_glitch_core::{
@@ -23,6 +27,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
 };
 use mur_glitch_net::End;
+pub(crate) use portrait::kitty;
 
 pub(crate) const BACKGROUND: u32 = 0x0b121e;
 pub(crate) const PLAY_HOVER: u32 = 0x208771;
@@ -115,6 +120,7 @@ use Pick::*;
 
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
+const NOT_KEPT: &str = "Не записалось: мало места";
 
 const ITEMS: [(Pick, Rect); 23] = [
     (Play, (325, 130, 292, 32)),
@@ -631,15 +637,29 @@ impl App {
                         pitch: 1.0.into(),
                     });
                 }
-                let page = self.menu.as_mut().and_then(|menu| menu.settings.as_mut());
-                if let Some(page) = page {
-                    page.told = if written {
-                        ""
-                    } else {
-                        "Не записалось: мало места"
-                    };
-                }
+                self.tell_settings(if written { "" } else { NOT_KEPT });
             }
+            Some(settings::Plea::Call(on)) => {
+                let written = self.switch_calls(on);
+                self.tell_settings(if written { "" } else { NOT_KEPT });
+            }
+        }
+    }
+
+    /// Ответить на открытой странице «Настройки».
+    fn tell_settings(&mut self, words: &'static str) {
+        let calls = self.is_called();
+        let page = self.menu.as_mut().and_then(|menu| menu.settings.as_mut());
+        if let Some(page) = page {
+            (page.told, page.calls) = (words, calls);
+        }
+    }
+
+    /// Телефон не разрешил уведомления, и зов выключился сам.
+    pub(crate) fn menu_calls_denied(&mut self) {
+        self.tell_settings(DENIED);
+        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.settings.is_none()) {
+            menu.warning = Some(DENIED);
         }
     }
 
@@ -1059,7 +1079,8 @@ impl App {
             Settings => {
                 menu.focus = Settings;
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
-                menu.settings = Some(settings::Page::new(lang, self.home));
+                let calls = self.calls.as_ref().map(Calls::is_on);
+                menu.settings = Some(settings::Page::new(lang, self.home, calls));
             }
             Update => {
                 menu.focus = Update;

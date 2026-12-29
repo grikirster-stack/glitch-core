@@ -8,10 +8,13 @@ import re
 import subprocess
 import threading
 import time
+from urllib.parse import quote
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
 CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
+# Мир с червём, которому лакомств хватит на пять рейсов.
+FARM = Path(__file__).resolve().parents[2] / "fixtures" / "worm.mgw"
 PACKAGE = "com.glitchcore.episode"
 RELEASES = "https://github.com/grikirster-stack/glitch-core/releases"
 
@@ -103,13 +106,25 @@ def test(adb):
     def start(*extras):
         adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode", *extras)
         frame = wait("FRAME")
-        # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
-        for _ in range(20):
+        # Первый нарисованный кадр может появиться раньше передачи фокуса окну, а прежняя программа — забрать его ещё раз.
+        calm = 0
+        for _ in range(40):
             windows = focus(adb)
-            if any(PACKAGE in line for line in windows):
+            calm = calm + 1 if any(PACKAGE in line for line in windows) else 0
+            if calm == 3:
                 return frame
             time.sleep(0.3)
         raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
+
+    def leave_to(other):
+        """Дождаться, пока вместо игры встанет другая программа: на эмуляторе она открывается не сразу."""
+        deadline = time.monotonic() + 40
+        while True:
+            windows = [line for line in focus(adb) if re.search(r"\S+/\S+", line)]
+            if windows and not any(PACKAGE in line for line in windows):
+                return
+            check(time.monotonic() < deadline, f"Не открылось: {other}. Фокус окна {windows}")
+            time.sleep(0.5)
 
     def home():
         nonlocal offset
@@ -317,15 +332,20 @@ def test(adb):
     again = press(300, y=120)
     check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
 
-    # Мир из версии на Godot приходит файлом, как от друга, прямо в открытую игру.
+    def receive(world):
+        """Прислать файл мира, как от друга, прямо в открытую игру."""
+        nonlocal offset
+        adb("push", world, "/data/local/tmp/" + world.name)
+        adb("shell", f"run-as {PACKAGE} sh -c 'cat > files/{world.name}' < /data/local/tmp/{world.name}")
+        offset = len(events())
+        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode",
+            "-a", "android.intent.action.VIEW", "-t", "application/octet-stream",
+            "-d", f"file:///data/data/{PACKAGE}/files/{world.name}")
+        return wait("RECEIVED")
+
+    # Мир из версии на Godot.
     home()
-    adb("push", CASTLE, "/data/local/tmp/castle.sav")
-    adb("shell", f"run-as {PACKAGE} sh -c 'cat > files/castle.sav' < /data/local/tmp/castle.sav")
-    offset = len(events())
-    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode",
-        "-a", "android.intent.action.VIEW", "-t", "application/octet-stream",
-        "-d", f"file:///data/data/{PACKAGE}/files/castle.sav")
-    received = wait("RECEIVED")
+    received = receive(CASTLE)
     check(received.startswith("own=0 day=1 seed="), f"Файл мира не открылся. {received}")
     time.sleep(1)
     castle = press(300, y=120)
@@ -333,6 +353,30 @@ def test(adb):
     back()
     leave()
     check(worlds() == numbers(received), "Из меню не вернулись к принятому миру")
+
+    # «Файл мира»: уходит в окно «Поделиться», оттуда же приходит новым миром, а потом удаляется.
+    def saved_worlds():
+        return sum(name.endswith(".mgw") for name in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split())
+
+    before = saved_worlds()
+    press(175, y=319)
+    press(320, y=114)
+    parcel = wait("SEND")
+    check(parcel.endswith(", день 1.mgw"), f"Файл для друга назван иначе: {parcel}")
+    leave_to("окно «Поделиться»")
+    offset = len(events())
+    start("-a", "android.intent.action.SEND", "-t", "application/octet-stream",
+          "--eu", "android.intent.extra.STREAM", f"content://{PACKAGE}.courier/{quote(parcel)}")
+    check(numbers(wait("RECEIVED")) == numbers(received) and saved_worlds() == before + 1,
+          "Файл для друга не открылся новым миром")
+    time.sleep(1)
+    press(175, y=319)
+    # Дважды по одному месту — мир цел.
+    for _ in range(3):
+        press(320, y=200)
+    check(saved_worlds() == before + 1, "Мир удалился без второго вопроса")
+    left = press(425, y=290)
+    check(saved_worlds() == before and left == numbers(received), f"Мир не удалился. На экране {left}")
     press(300, y=120)
     time.sleep(1)
 
@@ -397,10 +441,44 @@ def test(adb):
         agents = {headers.get("User-Agent") for _, headers in asked}
         check(agents == {"glitch-core-update-check"}, f"Игра назвалась иначе: {agents}")
     # Вернулись из браузера: на экране — что делать со скачанным файлом.
-    time.sleep(2)
+    leave_to("браузер")
     offset = len(events())
     check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
     check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")
+
+    # Хозяйство зовёт. Разрешение на уведомления даём заранее: системный вопрос Android — не наш экран. Час зова наступил
+    # бы завтра, поэтому тестовая сборка торопит его.
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    offset = len(events())
+    start("--ei", "ring", "6")
+    receive(FARM)
+    time.sleep(1)
+    farm = press(300, y=120)
+    check(farm.get("world") == 4242, f"Не открылся мир с червём. {farm}")
+    pad("menu")
+    leave()
+    press(62, y=279)
+    press(60, y=324)
+    check(wait("BELL") == "ask", "Выключатель зова не спросил про уведомления")
+    memory = ConfigParser(interpolation=None)
+    memory.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+    check(memory.get("calls", "on", fallback=None) == "true", "Зов не включился")
+    back()
+    # Свернули игру из меню: зовут дела мира, из которого вышли.
+    offset = len(events())
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    check(wait("BELL") == "ring", "Уведомление не поставлено")
+    words = "Буся сходил в 5 рейсов и ждёт лакомств."
+    check(wait("RANG") == words, "Уведомление сказало не то")
+
+    def shade():
+        return [line for line in adb("shell", "dumpsys", "notification", "--noredact").splitlines() if words in line]
+
+    check(shade(), "Уведомления нет в шторке")
+    offset = len(events())
+    start()
+    check(wait("BELL") == "hush" and not shade(), "Игрок вернулся, а уведомление висит")
 
 
 def main():

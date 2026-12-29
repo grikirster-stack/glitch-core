@@ -10,7 +10,7 @@ const PROMISE: &str = "Пока тебя нет, мир не замрёт: по�
     бочках, подрастут ростки света, пока в горелке есть топливо. Росток света в темноте: посвети на него \
     горелкой — и он будет расти без тебя.";
 
-fn russian(line: &str) -> bool {
+pub(super) fn russian(line: &str) -> bool {
     line.chars()
         .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
 }
@@ -26,7 +26,7 @@ fn drawn(scene: &Scene) -> Vec<String> {
 
 /// Страница переведена, влезает в кадр и до каждой кнопки доходит рамка. Подписям, которым тесно под
 /// пальцем, можно быть мельче: так их и рисуют.
-fn speaks(scene: &mut Scene, code: &str) -> Sheet {
+pub(super) fn speaks(scene: &mut Scene, code: &str) -> Sheet {
     let sheet = scene.pause_sheet();
     let big = scene.sizes().big;
     check_small(&sheet, big, 1);
@@ -85,12 +85,17 @@ fn every_page_speaks_the_players_language_and_still_fits() {
             // Котик вернулся: что выросло без него.
             scene.resume();
             let back = scene.world.come_back(2880., false).unwrap();
-            scene.greet(&back);
-            assert_eq!(
-                scene.pause.as_ref().map(|pause| pause.page),
-                Some(Page::Home)
-            );
-            speaks(&mut scene, code);
+            let question = "Позвать тебя, когда Росинка вернётся из рейсов?".to_owned();
+            for question in [None, Some(question)] {
+                let count = 1 + usize::from(question.is_some());
+                scene.greet(&back, question);
+                assert_eq!(
+                    scene.pause.as_ref().map(|pause| pause.page),
+                    Some(Page::Home)
+                );
+                assert_eq!(speaks(&mut scene, code).buttons.len(), count);
+                scene.resume();
+            }
         }
     }
 }

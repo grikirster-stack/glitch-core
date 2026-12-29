@@ -1,6 +1,9 @@
-name: Релиз
+name: Релиз старой версии (Godot)
 
 # Сборка и релиз (issue #80): универсальный Android APK + Windows/Linux zip.
+#
+# Это версия на Godot, и новое в неё больше не пишут (docs/adr/0037-rust-engine.md). Игру на Rust выпускает
+# episode.yml: Actions → «Мур-Глитч на Rust» → Run workflow → «Выпустить».
 #
 # Релиз — ТОЛЬКО по кнопке (решение владельца): автоматического релиза на push в main нет.
 #  - workflow_dispatch      → тесты → экспорт → тег vX.Y.Z и GitHub Release, bump на выбор
@@ -145,6 +148,12 @@ jobs:
         if: steps.mode.outputs.publish == 'true' && steps.plan.outputs.commits == '0'
         run: |
           echo "::error::С прошлого тега в main нет новых коммитов — релизить нечего."
+          exit 1
+
+      - name: Нужна ли именно она
+        if: steps.mode.outputs.publish == 'true' && steps.plan.outputs.changed == 'false' && inputs.bump == 'auto'
+        run: |
+          echo "::error::Игра на Godot с прошлого релиза не менялась: вышел бы тот же файл с новым номером. Новую версию на Rust выпускает «Мур-Глитч на Rust» → Run workflow → «Выпустить». Нужна именно эта — выберите в «Повышение версии» не auto."
           exit 1
 
       - name: Заметки в сводку
@@ -708,8 +717,8 @@ jobs:
           # Тег ставим сами, обычным git push, а не просим его у API релизов (--target). Если
           # за время прогона в main поменялся файл в .github/workflows, API отвечает 403:
           # встроенному ключу нельзя создать через него тег на коммит, где workflow не те,
-          # что в main (cli/cli#9514; так упал v0.69.1, #905). Тег, отправленный по git на
-          # коммит, который уже лежит в репозитории, под эту проверку не попадает.
+          # что в main (cli/cli#9514; так упал v0.69.1, #905). По git это проходит не всегда:
+          # на той же проверке упал v0.93.24. Тогда запустите релиз заново, с нынешнего main.
           git init -q tagging
           git -C tagging remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git -C tagging fetch -q --depth 1 origin "$GITHUB_SHA"

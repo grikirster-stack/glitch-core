@@ -152,4 +152,4 @@ GitHub (проверка версии), Playit (вход в наши миры) �
 | Записи модератора и жалобы — 30 дней | `tools/server/moderator.py` (`prune_journal`); жалобы и свой журнал решений мир стирает и сам — `scripts/net/chat_watch.gd` (`prune_old`) |
 | Запись прогона — файл на устройстве | `scripts/core/playtest_log.gd`, дневник — `scripts/core/play_diary.gd` |
 | Дневник сессий — файл на сервере, без чата и uid, `--diary=off` выключает | `scripts/net/server_diary.gd` |
-| Уведомления ставит сама игра на устройстве и только когда зов включили | `scripts/core/phone_calls.gd` (`leaving`), `scripts/core/phone_switch.gd` (`set_on`) |
+| Уведомления ставит сама игра на устройстве и только когда зов включили | `scripts/core/phone_calls.gd` (`leaving`), `scripts/core/phone_switch.gd` (`set_on`); в игре на Rust — `engine/client/src/calls.rs` (`plan_call`, `switch_calls`) |

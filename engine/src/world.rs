@@ -60,6 +60,7 @@ mod neighbour;
 mod neuron;
 mod ninja;
 mod now;
+mod owners;
 mod phantom;
 mod plant;
 mod play_map;
@@ -151,6 +152,7 @@ pub use mission::{look_of, Alarm, Logbook, Marks as StarMarks, Mission, Stop, Ta
 pub use neuron::{Neuron, NeuronOp};
 pub use ninja::{Act, Ninja};
 pub use now::{Calls, Card, Desk, Help};
+pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -427,6 +429,8 @@ pub struct GameWorld {
     effort: Effort,
     covered: Covered,
     answer: muster::Answer,
+    /// Когда он в последний раз пробовал значки чужого замка, по часам общего мира.
+    guessed: f64,
     /// Призрак схемы, которую он строит, и что призрак делает с нажатой правой кнопкой.
     ghost: Option<Ghost>,
     lead: ghost::Lead,
@@ -439,6 +443,7 @@ pub struct GameWorld {
     /// Сколько секунд друзья ещё могут отозваться на перекличку.
     pub roll_call: f64,
     talk: talk::Talk,
+    owners: owners::Owners,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
     /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
@@ -833,6 +838,7 @@ impl GameWorld {
             biome
         };
         world.voyage = Voyage::read(rest.get("voyage"), here);
+        world.owners.read_friends(rest.get("lapse"));
         world.diary = Diary::load(rest.get("tech"));
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
@@ -1037,6 +1043,7 @@ impl GameWorld {
             effort: Effort::default(),
             covered: Covered::default(),
             answer: Default::default(),
+            guessed: f64::NEG_INFINITY,
             ghost: None,
             lead: Default::default(),
             since: None,
@@ -1044,6 +1051,7 @@ impl GameWorld {
             deaths: 0,
             roll_call: 0.0,
             talk: Default::default(),
+            owners: Default::default(),
             blooms: 0,
             rainbow: Rainbow::default(),
             cards: Vec::new(),

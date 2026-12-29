@@ -77,6 +77,24 @@ jobs:
           path: notes/notes.md
           if-no-files-found: error
 
+  # Тег ставим сразу, пока main не ушёл вперёд. Встроенному ключу GitHub не даёт отправить тег на коммит, где файлы
+  # workflow не те, что сейчас в main, а пока идёт сборка, их может поменять чужой PR: так упал релиз v0.93.24.
+  tag:
+    name: Тег выпуска
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+
   desktop:
     name: Клиент Windows
     needs: plan
@@ -95,6 +113,8 @@ jobs:
       # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки.
       - run: cargo test --workspace --no-fail-fast --locked --offline
         env:
+          # Тесты считают целые миры: с оптимизацией они быстрее, чем дольше сборка (tools/engine_check.py).
+          CARGO_PROFILE_DEV_OPT_LEVEL: 1
           # Тест сам импортирует ровно эти данные и проверяет вход в поляну от двери обсерватории.
           MUR_MEETING_SAVE: ${{ runner.temp }}/Meeting.mgw
       - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline
@@ -123,12 +143,40 @@ jobs:
             engine/target/release/Meeting.mgw
           if-no-files-found: error
 
+  # У старых телефонов (armeabi-v7a) адреса 32-битные. Эмулятора для них нет, поэтому тесты идут на обычном процессоре
+  # в 32-битном режиме. Идут они рядом с проверкой на эмуляторе: вдвоём подряд это самая долгая часть прогона.
+  small:
+    name: Ядро и клиент на 32 битах
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Для musl у Rust есть и линкер, и libc: 32-битные библиотеки системы качать не надо, их зеркало порой молчит
+      # минут десять.
+      CARGO_TARGET_I686_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Тесты на 32 битах
+        run: |
+          rustup target add i686-unknown-linux-musl
+          cargo test --manifest-path engine/Cargo.toml --workspace --no-fail-fast --locked --offline --target i686-unknown-linux-musl
+      # По сети ходят только кнопки, а мир каждый считает сам (ADR-041), поэтому он один и тот же на 32 и на 64 битах.
+      - name: Мир одинаковый на 32 и на 64 битах
+        run: |
+          set -o pipefail
+          for target in i686-unknown-linux-musl x86_64-unknown-linux-gnu; do
+            cargo test --manifest-path engine/Cargo.toml --locked --offline --target $target --test snapshot -- --nocapture \
+              | grep '^мир ' > "$RUNNER_TEMP/worlds-$target.txt"
+          done
+          cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
+          cmp "$RUNNER_TEMP"/worlds-*.txt
+
   android:
     name: Сборка APK и запуск на Android
     needs: plan
     runs-on: ubuntu-24.04
-    # Обычно 15 минут, а на медленной машине уже и 21 (28.12.2026).
-    timeout-minutes: 35
+    # Обычно четверть часа, а на медленной машине и двадцать минут.
+    timeout-minutes: 30
     env:
       MUR_VERSION: ${{ needs.plan.outputs.version }}
       # Проверке PR хватит любого номера: этот APK никуда не уйдёт.
@@ -144,24 +192,6 @@ jobs:
         with:
           packages: platform-tools build-tools;35.0.0 platforms;android-35
           log-accepted-android-sdk-licenses: false
-      # У старых телефонов (armeabi-v7a) адреса 32-битные. Эмулятора для них нет, поэтому
-      # тесты идут на обычном процессоре в 32-битном режиме. Для musl у Rust есть и линкер,
-      # и libc: 32-битные библиотеки системы качать не надо, их зеркало порой молчит минут десять.
-      - name: Ядро и клиент на 32 битах
-        env:
-          CARGO_TARGET_I686_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
-          CARGO_PROFILE_DEV_OPT_LEVEL: 1
-        run: |
-          rustup target add i686-unknown-linux-musl
-          cargo test --manifest-path engine/Cargo.toml --workspace --no-fail-fast --locked --offline --target i686-unknown-linux-musl
-          # По сети ходят только кнопки, а мир каждый считает сам (ADR-041), поэтому он один и тот же
-          # на 32 и на 64 битах.
-          for target in i686-unknown-linux-musl x86_64-unknown-linux-gnu; do
-            cargo test --manifest-path engine/Cargo.toml --locked --offline --target $target --test snapshot -- --nocapture \
-              | grep '^мир ' > "$RUNNER_TEMP/worlds-$target.txt"
-          done
-          cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
-          cmp "$RUNNER_TEMP"/worlds-*.txt
       # Тестовая игра и выпуск собираются разом из одних библиотек. Выпуск без подписи: ключ получает только job sign.
       - name: Собрать тестовую игру и выпуск
         run: |
@@ -177,6 +207,15 @@ jobs:
           if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
           grep -E 'usesCleartextTraffic.*\)0x0$' manifest.txt
+          # Зов хозяйства: разрешения, приёмник и значок. Точных будильников игра не просит.
+          for right in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+            grep -F "uses-permission: name='android.permission.$right'" badging.txt
+          done
+          if grep -F 'EXACT_ALARM' badging.txt; then exit 1; fi
+          grep -F 'com.glitchcore.episode.Bell' manifest.txt
+          # Файлы миров для друга: адрес свой у каждого пакета, и напрямую его никто не читает.
+          grep -F 'com.glitchcore.rust.courier' manifest.txt
+          "$bt/aapt" dump resources "$apk" | grep -F 'drawable/call'
           for abi in armeabi-v7a arm64-v8a x86_64; do
             unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"
           done
@@ -342,7 +381,7 @@ jobs:
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, desktop, android, server, sign]
+    needs: [plan, tag, desktop, small, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -355,8 +394,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: mur-episode-windows
@@ -377,26 +414,21 @@ jobs:
         run: |
           python3 -B engine/release/release.py pack --version "$VERSION" --windows windows \
             --android android/signed.apk --server server/mur-server --out out --channel rust.json
-      # Тег отправляем по git, а не просим у API релизов: если в main за это время поменялся файл workflow, встроенному
-      # ключу API отвечает 403 — на этом упали тестовые сборки №426 и №427 (то же в release.yml).
-      - name: Тег и выпуск
+      - name: Выпуск
         run: |
           set -euo pipefail
+          # Упавшее запустили заново. Выпуск мог успеть появиться: тогда осталось сказать о нём играм, а файлы в нём —
+          # те же самые, до байта. Не успел — тег уже убрала задача undo, ставим его ещё раз.
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::error::Выпуск $TAG уже есть"; exit 1
+            gh release download "$TAG" --pattern SHA256SUMS.txt --output - | cmp - out/SHA256SUMS.txt
+            exit 0
           fi
-          git init -q tagging
-          git -C tagging remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
-          git -C tagging fetch -q --depth 1 origin "$GITHUB_SHA"
-          git -C tagging tag "$TAG" FETCH_HEAD
-          git -C tagging push -q origin "refs/tags/$TAG"
-          # Выпуск не создался — тег убираем: иначе следующая версия перескочит номер.
-          if ! gh release create "$TAG" --verify-tag --latest=false \
-            --title "Мур-Глитч на Rust $VERSION" --notes-file notes/notes.md out/*; then
-            git -C tagging push -q origin ":refs/tags/$TAG" || true
-            echo "::error::Выпуск $TAG не создан, тег убран"
-            exit 1
+          if ! git ls-remote --exit-code origin "refs/tags/$TAG" > /dev/null; then
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
           fi
+          gh release create "$TAG" --verify-tag --latest=false \
+            --title "Мур-Глитч на Rust $VERSION" --notes-file notes/notes.md out/*
       # Игры узнают о версии последними: к этой минуте файлы уже скачиваются.
       - name: Сказать играм о новой версии
         run: |
@@ -405,9 +437,7 @@ jobs:
             curl -fsSLI --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null "$url"
           done
           if ! gh release view "$CHANNEL_TAG" > /dev/null 2>&1; then
-            git -C tagging tag -f "$CHANNEL_TAG" FETCH_HEAD
-            git -C tagging push -q origin "refs/tags/$CHANNEL_TAG"
-            gh release create "$CHANNEL_TAG" --verify-tag --prerelease --latest=false \
+            gh release create "$CHANNEL_TAG" --target main --prerelease --latest=false \
               --title "Служебное: какая версия Rust последняя" \
               --notes "Отсюда игра на Rust узнаёт о новой версии и показывает «Обновить». Скачивать здесь нечего: сами версии — в выпусках «Мур-Глитч на Rust». Не удаляйте этот релиз и его тег."
           fi
@@ -416,3 +446,19 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
             "$GITHUB_SERVER_URL/$GH_REPO/releases/download/$CHANNEL_TAG/rust.json" | cmp - rust.json
           echo "Выпущено: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  # Выпуск не состоялся — убираем и тег: иначе следующая версия перескочит номер.
+  undo:
+    name: Убрать тег без выпуска
+    needs: [plan, tag, release]
+    if: always() && needs.tag.result == 'success' && needs.release.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh release view "$TAG" || gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$TAG"

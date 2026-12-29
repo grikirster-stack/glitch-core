@@ -355,7 +355,7 @@ impl GameWorld {
 
     /// Сколько такой вещи во всех сундуках рядом.
     fn goods_near(&self, i: usize, item: Item) -> i64 {
-        self.count_in(&self.own_chests(i), item)
+        self.count_in(&self.shelves(i), item)
     }
 
     fn has_ready(&self, i: usize, ware: &Ware) -> bool {
@@ -367,13 +367,13 @@ impl GameWorld {
         if !self.has_ready(i, ware) {
             return false;
         }
-        self.draw_from(&self.own_chests(i), ware.item, ware.count);
+        self.draw_from(&self.shelves(i), ware.item, ware.count);
         true
     }
 
     fn shelf(&self, i: usize) -> Shelf {
         let mut shelf = Shelf::default();
-        for n in self.own_chests(i) {
+        for n in self.shelves(i) {
             let slots = self.buildings[n]
                 .chest
                 .iter()

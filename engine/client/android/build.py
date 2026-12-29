@@ -57,6 +57,8 @@ def manifest(tmp, kind, version):
     for before, after in (
         ('package="com.glitchcore.episode"', f'package="{package}"'),
         ('android:name=".Episode"', 'android:name="com.glitchcore.episode.Episode"'),
+        # Адрес файлов для друга свой у каждого пакета: иначе две игры рядом не встанут.
+        ('android:authorities="com.glitchcore.episode.courier"', f'android:authorities="{package}.courier"'),
         ('android:debuggable="true"', 'android:debuggable="false"'),
         ('android:usesCleartextTraffic="true"', 'android:usesCleartextTraffic="false"'),
         ('android:versionCode="1"', f'android:versionCode="{int(code)}"'),
@@ -94,6 +96,21 @@ def keep_shortcut(app, attr):
     alias.append(launcher)
 
 
+def pictures(tmp, tools):
+    """Значок игры и значок уведомления — силуэт котика, тот же, что у версии на Godot."""
+    assets = ENGINE.parent / "assets"
+    found = {"drawable-xxxhdpi/icon.png": assets / "icon/icon_192.png"}
+    for path in (assets / "NotificationSchedulerPlugin/android").glob("drawable-*/*.png"):
+        found[f"{path.parent.name}/call.png"] = path
+    for name, path in found.items():
+        picture = tmp / "res" / name
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        picture.write_bytes(path.read_bytes())
+    icons = tmp / "icons.zip"
+    run(tools / "aapt2", "compile", "--dir", tmp / "res", "-o", icons)
+    return icons
+
+
 def build(tmp, kind=None, version=None):
     """Тестовая игра с отладочным ключом, а с kind — ещё и выпуск или обновление без подписи. Библиотеки у них одни
     и те же: на эмуляторе проверен тот же код, который уйдёт игрокам."""
@@ -104,7 +121,7 @@ def build(tmp, kind=None, version=None):
     classes = tmp / "classes"
     classes.mkdir()
     run("javac", "-encoding", "UTF-8", "-source", "8", "-target", "8",
-        "-bootclasspath", jar, "-d", classes, HERE / "Episode.java")
+        "-bootclasspath", jar, "-d", classes, *sorted(HERE.glob("*.java")))
     run(tools / "d8", "--lib", jar, "--min-api", "24", "--output", tmp,
         *sorted(classes.rglob("*.class")))
     libs = {abi: native(tmp, ndk, target, abi, compiler)
@@ -121,19 +138,15 @@ def build(tmp, kind=None, version=None):
         run(tools / "zipalign", "-P", "16", "4", raw, aligned)
         return aligned
 
+    icons = pictures(tmp, tools)
     if kind is not None:
-        icon = tmp / "res/drawable-xxxhdpi/icon.png"
-        icon.parent.mkdir(parents=True)
-        icon.write_bytes((ENGINE.parent / "assets/icon/icon_192.png").read_bytes())
-        icons = tmp / "icons.zip"
-        run(tools / "aapt2", "compile", "--dir", tmp / "res", "-o", icons)
         # Подписывают их отдельно, после прогона на эмуляторе.
         unsigned = OUT / KINDS[kind][2]
         unsigned.write_bytes(pack(kind, manifest(tmp, kind, version), icons).read_bytes())
         print(f"Готово без подписи: {unsigned} ({unsigned.stat().st_size} байт)")
         if kind == "upgrade":
             return
-    aligned = pack("debug", HERE / "AndroidManifest.xml")
+    aligned = pack("debug", HERE / "AndroidManifest.xml", icons)
     # Отдельный ключ годится только для тестового пакета.
     key = OUT / "debug.keystore"
     if not key.exists():

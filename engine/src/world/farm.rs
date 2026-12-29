@@ -477,6 +477,10 @@ impl GameWorld {
             return;
         };
         let meets = self.beams.placed()[n].dir == (dir + 2) & 3;
+        let gives = self.gives_to(n, builder);
+        if !gives {
+            self.tell_refused(n, i);
+        }
         let source = &mut self.buildings[n];
         if let Work::SporeBed(bed) = &mut source.work {
             if !meets {
@@ -489,7 +493,7 @@ impl GameWorld {
             return;
         }
         let chest = source.chest.as_mut();
-        let Some(Chest { slots, .. }) = chest.filter(|chest| chest.gives_to(builder)) else {
+        let Some(Chest { slots, .. }) = chest.filter(|_| gives) else {
             return;
         };
         let mut need = PRESS_FIBER_IN as u32;
@@ -599,14 +603,15 @@ impl GameWorld {
             let Some(n) = self.building_at(next_to(cell, side)) else {
                 continue;
             };
-            let Some(chest) = &self.buildings[n].chest else {
+            if self.buildings[n].chest.is_none() {
                 continue;
-            };
-            if !chest.gives_to(builder) {
+            } else if !self.gives_to(n, builder) {
                 refused = true;
+                self.tell_refused(n, i);
                 continue;
             }
-            let mut slots = chest.slots.iter();
+            let chest = self.buildings[n].chest.iter();
+            let mut slots = chest.flat_map(|chest| &chest.slots);
             let free = slots.position(|slot| {
                 let lies = !slot.is_empty() && self.lies_ahead(i, dispenser, slot.item);
                 if lies {
@@ -749,6 +754,9 @@ impl GameWorld {
 
     /// Повязать на раздатчик цветок из лапы, а если он там уже есть — снять.
     pub(super) fn tie_flower(&mut self, i: usize) -> Reply {
+        if let Some(owner) = self.barred_by(i) {
+            return Reply::Untied(owner);
+        }
         let building = &mut self.buildings[i];
         let cell = building.cell;
         let Work::Dispenser(dispenser) = &mut building.work else {

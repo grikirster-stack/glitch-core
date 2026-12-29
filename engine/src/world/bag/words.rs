@@ -15,7 +15,10 @@ impl Notice {
                            «Навыки котика»)."
                 .into(),
             Self::Rented => "Прокатное в сундук не кладут: срок идёт, пока оно у тебя".into(),
-            Self::Locked => LOCKED.into(),
+            Self::Locked => match world.opened() {
+                Some(i) => world.locked_words(i),
+                None => LOCKED.into(),
+            },
             Self::Grabbed(item, 0) => {
                 format!("Рюкзак полон — некуда забрать {}.", name(item))
             }
@@ -99,6 +102,7 @@ impl Notice {
             Self::Lock(false) => {
                 "Замочек снят: хозяйство снова берёт из сундука и кладёт в него".into()
             }
+            Self::Signs(news) => news.words().into(),
             Self::Marked => "Метка базы перенесена на этот сундук.".into(),
             Self::Unmarked(marking) => marking.words().into(),
         }

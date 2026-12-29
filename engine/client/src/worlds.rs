@@ -7,6 +7,7 @@ mod favorites;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
 pub(crate) mod history;
+pub(crate) mod parcel;
 mod purse;
 pub(crate) mod show;
 mod threads;
@@ -24,6 +25,7 @@ pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_s
 
 use crate::screen::Device;
 use mur_glitch_core::{
+    calls::{Memory, SECTION},
     dna,
     godot::{ConfigFile, Dictionary, Variant},
     inventory::Inventory,
@@ -101,11 +103,7 @@ pub(crate) fn list(own: &Path, godot: Option<&Path>) -> Vec<PathBuf> {
 /// Профиль: вид котика, навыки и настройки. `godot` — где Godot держит данные всех проектов.
 /// Что выбрали в этой версии, ложится поверх.
 pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
-    // Если основная запись оборвалась, у рисунка, блеска и рыбок одна резервная копия.
-    let mut config = atelier::original(godot).unwrap_or_else(|_| {
-        let bytes = godot_folders(godot).find_map(|dir| fs::read(dir.join("profile.cfg")).ok());
-        parse(&bytes.unwrap_or_default())
-    });
+    let mut config = original(godot);
     let legacy = Profile::read(&config);
     let learnt = Skills(legacy.skills);
     config.cover(parse(&settings(own).unwrap_or_default()));
@@ -116,6 +114,27 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
     profile.light_threads |= legacy.light_threads | threads::read(own).unwrap_or_default();
     profile.add_chapters(&legacy);
     profile
+}
+
+/// Профиль, каким его оставила версия на Godot.
+fn original(godot: Option<&Path>) -> ConfigFile {
+    // Если основная запись оборвалась, у рисунка, блеска и рыбок одна резервная копия.
+    atelier::original(godot).unwrap_or_else(|_| {
+        let bytes = godot_folders(godot).find_map(|dir| fs::read(dir.join("profile.cfg")).ok());
+        parse(&bytes.unwrap_or_default())
+    })
+}
+
+/// Память зова на телефон.
+pub(crate) fn calls(own: &Path, godot: Option<&Path>) -> Memory {
+    let mut config = original(godot);
+    config.cover(parse(&settings(own).unwrap_or_default()));
+    Memory::read(&config)
+}
+
+pub(crate) fn keep_calls(own: &Path, memory: &Memory) -> io::Result<()> {
+    let fields = memory.fields().into_iter();
+    set_fields(own, fields.map(|(key, value)| (SECTION, key, value)))
 }
 
 /// Запись могла оборваться, тогда берём, что уцелело.

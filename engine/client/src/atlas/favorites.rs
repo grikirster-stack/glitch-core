@@ -47,7 +47,7 @@ impl App {
     }
 
     pub(crate) fn offers_favorite(&self) -> bool {
-        self.history.is_none()
+        !self.has_card()
             && self.workshop.is_none()
             && !self.marks.open()
             && matches!(self.page, Some(Page::Own(_)))

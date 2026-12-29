@@ -11,7 +11,7 @@ use mur_glitch_core::{
     catalog::{balance::BLUEPRINT_ORDER, Item, Machine, Section},
     craft::Line,
     inventory::Moved,
-    world::{work::Orders, Marking, Notice, Side, Slot},
+    world::{work::Orders, LockNews, Marking, Notice, Side, Slot},
 };
 
 pub(super) use crate::title::{
@@ -181,6 +181,11 @@ impl Scene {
                         self.draw_request_cargo(canvas, b, k, area, hot)
                     }
                 }
+                Spot::Signs
+                | Spot::Sign(_)
+                | Spot::TrySigns
+                | Spot::HangSigns
+                | Spot::KeepSigns => self.draw_signs_spot(canvas, spot, area, hot),
                 _ => self.draw_button(canvas, spot, area, hot),
             }
             if hot && self.window.steered {
@@ -227,7 +232,12 @@ impl Scene {
             let mut words = self.lang.shown(&words).into_owned();
             if world.opens_foreign() {
                 let room = if phone { 392 } else { 222 };
-                let locked = self.lang.text("заперт: чужой сундук");
+                let locked = if world.must_guess() {
+                    "замок: угадай три значка"
+                } else {
+                    "заперт: чужой сундук"
+                };
+                let locked = self.lang.text(locked);
                 let whole = format!("{words} · {locked}");
                 words = if text::width(&whole, plan.big) <= room {
                     whole
@@ -591,6 +601,9 @@ impl Scene {
                 Device::Keys => "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
             };
             (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
+        } else if world.must_guess() {
+            let words = "Угадай три значка - и сундук откроется. Положить можно и так";
+            (words.into(), DIM)
         } else if world.opens_foreign() {
             let words = "Сундук заперт: положить можно, взять - нет";
             (words.into(), DIM)
@@ -795,6 +808,11 @@ impl Scene {
                     say(&packed, GOOD);
                 }
             }
+            Spot::Signs | Spot::Sign(_) | Spot::TrySigns | Spot::HangSigns | Spot::KeepSigns => {
+                for (words, color) in self.signs_tip(spot) {
+                    say(&words, color);
+                }
+            }
             Spot::Close | Spot::Look | Spot::Shift | Spot::Outside => {}
         }
         lines.retain(|(words, _)| !words.is_empty());
@@ -871,6 +889,11 @@ pub(super) fn tone(notice: Notice) -> u32 {
     };
     match notice {
         Notice::Shut | Notice::Rented | Notice::Locked => WARN,
+        Notice::Signs(news)
+            if !matches!(news, LockNews::Hung | LockNews::Removed | LockNews::Right) =>
+        {
+            WARN
+        }
         Notice::Sorted(None) | Notice::Unmarked(_) => WARN,
         Notice::Grabbed(_, 0) | Notice::Moved(_, 0, _) => BAD,
         Notice::Emptied(moved) | Notice::Filled(moved) => sum(moved),

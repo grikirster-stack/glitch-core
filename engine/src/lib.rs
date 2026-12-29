@@ -50,7 +50,8 @@ pub mod chat;
 pub mod state;
 pub mod world;
 
-// Мир дня и его задания, ярмарка соседей.
+// Мир дня и его задания, ярмарка соседей, зов закрытой игры.
+pub mod calls;
 pub mod daily;
 pub mod fair;
 

@@ -682,7 +682,7 @@ impl GameWorld {
                 y: cell.y + dy,
             })?;
             let chest = self.buildings[beside].chest.as_ref()?;
-            chest.gives_to(builder).then_some(&chest.slots)
+            self.gives_to(beside, builder).then_some(&chest.slots)
         });
         let stored = beside.flatten().chain(&burner.fuel);
         let lasts = stored.map(|stack| f64::from(stack.count) * burn_time(stack.item));
@@ -959,16 +959,16 @@ impl GameWorld {
                 x: cell.x + dx,
                 y: cell.y + dy,
             };
-            let Some(neighbour) = self.buildings.iter_mut().find(|b| b.cell == beside) else {
+            let Some(n) = self.building_at(beside) else {
                 continue;
             };
-            let Some(chest) = &mut neighbour.chest else {
+            if self.buildings[n].chest.is_none() {
                 continue;
-            };
-            if !chest.gives_to(builder) {
+            } else if !self.gives_to(n, builder) {
+                self.tell_refused(n, i);
                 continue;
             }
-            let mut slots = chest.slots.iter_mut();
+            let mut slots = self.buildings[n].slots().iter_mut();
             if let Some(slot) = slots.find(|slot| !slot.is_empty() && wants(slot.item)) {
                 return slot.take(1);
             }

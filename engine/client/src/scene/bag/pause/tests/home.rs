@@ -48,7 +48,7 @@ fn crowded(world: &mut GameWorld) -> Homecoming {
 fn the_card_says_what_grew_and_lets_the_cat_play() {
     let mut player = Player::start("home", Device::Keys);
     let home = player.scene().world.come_back(LONGEST, false).unwrap();
-    player.scene().greet(&home);
+    player.scene().greet(&home, None);
     let before = player.seconds();
     player.live(8);
     assert_eq!(
@@ -68,9 +68,37 @@ fn the_card_says_what_grew_and_lets_the_cat_play() {
     let notes = player.scene().notes.notes();
     assert!(notes.iter().any(|note| note.text == hello));
     player.scene().play_with(Device::Gamepad);
-    player.scene().greet(&home);
+    player.scene().greet(&home, None);
     player.push(PadButton::A);
     assert_eq!(player.page(), None);
+}
+
+#[test]
+fn a_question_leaves_the_news_about_the_farm_and_takes_an_answer() {
+    const QUESTION: &str = "Позвать тебя, когда Бусинка вернётся из рейсов?";
+    for device in [Device::Keys, Device::Touch] {
+        let mut scene = terrace();
+        scene.fit(shape(device), device);
+        let home = crowded(&mut scene.world);
+        for (answer, on) in [("Звать", true), ("Не звать", false)] {
+            scene.greet(&home, Some(QUESTION.into()));
+            let sheet = scene.pause_sheet();
+            check(&sheet, scene.sizes().big);
+            reach(&mut scene, &sheet);
+            // Место последним строкам нашлось не всегда, а первые — о хозяйстве, и о нём вопрос.
+            assert!((3..=7).contains(&sheet.news.len()), "{}", sheet.news.len());
+            assert_eq!(sheet.news[0].1, Item::LAMP);
+            assert_eq!(sheet.asks[0].2.join(" "), QUESTION);
+            let button = sheet.buttons.iter().find(|(.., words)| words == answer);
+            scene.point_to(button.unwrap().1);
+            assert_eq!(scene.press_pause(), Some(Wish::Call(on)));
+            assert!(!scene.is_paused());
+        }
+        // Esc и «Назад» — без ответа: игра спросит в следующий раз.
+        scene.greet(&home, Some(QUESTION.into()));
+        scene.turn_back();
+        assert!(!scene.is_paused());
+    }
 }
 
 #[test]
@@ -81,7 +109,7 @@ fn seven_long_rows_and_a_long_promise_fit_both_screens() {
         scene.world.gifts.waits = true;
         scene.fit(shape(device), device);
         let home = crowded(&mut scene.world);
-        scene.greet(&home);
+        scene.greet(&home, None);
         let sheet = scene.pause_sheet();
         assert_eq!(sheet.news.len(), 7);
         check(&sheet, scene.sizes().big);

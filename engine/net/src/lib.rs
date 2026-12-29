@@ -22,6 +22,7 @@ mod link;
 mod packet;
 mod pipe;
 mod place;
+mod porch;
 mod probe;
 mod report;
 mod search;
@@ -31,7 +32,7 @@ mod visit;
 mod wire;
 
 pub use door::{Door, Gate, Passage, Trouble};
-pub use host::Host;
+pub use host::{Host, Locks};
 pub use invite::Invite;
 pub use link::{Link, Next};
 pub use packet::{About, Refusal};

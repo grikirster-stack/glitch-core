@@ -16,7 +16,11 @@
      enhancement, иначе patch. Без тегов первая версия — 0.1.0 (major → 1.0.0).
   5. Android versionCode = X*10000 + Y*100 + Z — растёт монотонно при Y, Z < 100.
 
-Результат: ключи version, tag, prev_tag, code, prs, commits в $GITHUB_OUTPUT
+  6. Смотрит, изменилась ли с того тега сама игра (GAME). Новое пишут на Rust
+     (docs/adr/0037-rust-engine.md), и без этого вышел бы прежний файл с новым номером
+     и чужими новинками в заметках.
+
+Результат: ключи version, tag, prev_tag, code, prs, commits, changed в $GITHUB_OUTPUT
 (или в stdout) и markdown-заметки в файл --notes.
 """
 
@@ -30,6 +34,8 @@ import sys
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 MINOR_LABELS = {"gameplay", "enhancement"}
 FIX_LABELS = {"bug"}
+# Из чего собирается игра на Godot.
+GAME = ["assets", "i18n", "scenes", "scripts", "worlds", "icon.svg", "project.godot", "export_presets.cfg"]
 
 PR_QUERY = """
 query($owner: String!, $name: String!, $after: String) {
@@ -78,6 +84,11 @@ def first_parent_commits(prev_tag):
 	rng = "HEAD" if prev_tag is None else "%s..HEAD" % prev_tag
 	out = run(["git", "log", "--first-parent", "--format=%H", rng])
 	return [line for line in out.splitlines() if line]
+
+
+def game_changed(prev_tag):
+	"""Есть ли с прошлого тега правки в самой игре."""
+	return prev_tag is None or run(["git", "diff", "--name-only", prev_tag, "HEAD", "--"] + GAME) != ""
 
 
 def fetch_merged_prs(repo):
@@ -202,6 +213,7 @@ def main():
 		"bump": bump,
 		"prs": str(len(prs)),
 		"commits": str(len(commits)),
+		"changed": "true" if game_changed(prev_tag) else "false",
 	}
 	text = "".join("%s=%s\n" % kv for kv in out.items())
 	gh_out = os.environ.get("GITHUB_OUTPUT")

@@ -5,7 +5,7 @@ use crate::{scene::letters::tests::terminal, tr::Lang};
 use mur_glitch_core::{
     catalog::balance::FATIGUE_EXHAUSTED,
     paws::Refusal,
-    world::{Barren, Denial, Plight},
+    world::{Barren, Denial, Haven, Plight},
     worldgen::PlantKind,
 };
 
@@ -156,7 +156,15 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
         Denial::Fixed(PlantKind::Boletus),
         Denial::Fixed(PlantKind::Apple),
     ]);
-    said.extend(denials.map(|why| words::denial(why, Item::APPLE)));
+    // Друга с номером 0 зовут латиницей, чтобы в переводе не осталось русских букв, а пятого никто не знает.
+    let mut world = terrace().world;
+    world.sower.nick = "Tim".into();
+    let farm = |uid| {
+        let blast = Denial::Blast(Haven::Farm(uid));
+        [Denial::Barred(uid), Denial::Settings(uid), blast]
+    };
+    let denials = denials.chain(farm(0)).chain(farm(5));
+    said.extend(denials.map(|why| words::denial(&world, why, Item::APPLE)));
     for code in LANGUAGES {
         let lang = Lang::from_code(code);
         for words in &said {
