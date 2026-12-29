@@ -216,7 +216,10 @@ fn the_neighbour_of_the_world_may_be_unheard_but_not_reported() {
         .any(|(spot, _)| matches!(spot, Spot::Report(_))));
     tap(cat, Spot::Mute(0));
     let muted = cat.app.profile.muted.clone();
-    assert_eq!(muted.into_iter().collect::<Vec<_>>(), [(-5, "Пончик".into())]);
+    assert_eq!(
+        muted.into_iter().collect::<Vec<_>>(),
+        [(-5, "Пончик".into())]
+    );
 }
 
 #[test]

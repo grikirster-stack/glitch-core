@@ -93,7 +93,11 @@ impl Scene {
             keeper, charter, ..
         } = resident;
         let carries = keeper.carries();
-        let mut pose = folk::pose(resident.stance.facing, if walks { time * PACE } else { 0. }, time);
+        let mut pose = folk::pose(
+            resident.stance.facing,
+            if walks { time * PACE } else { 0. },
+            time,
+        );
         pose.work = carries || keeper.duty == KeeperDuty::Works;
         let patch = keeper.patch(charter);
         let sewn = patch.as_ref().map(|patch| Embroidery {
@@ -187,6 +191,7 @@ impl Scene {
 
     fn plaque_words(&self, nicks: &[String]) -> String {
         let nicks = nicks.join(", ");
-        self.lang.fill("Помогали строить: {names}", &[("names", &nicks)])
+        self.lang
+            .fill("Помогали строить: {names}", &[("names", &nicks)])
     }
 }

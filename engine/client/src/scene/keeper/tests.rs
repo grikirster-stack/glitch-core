@@ -81,7 +81,13 @@ fn world(pack: &str) -> GameWorld {
     let machine = |kind: &str, right: i32| {
         let mut machine = Variant::Nil;
         machine.set("kind", kind);
-        machine.set("cell", Cell { x: at.x + right, ..at });
+        machine.set(
+            "cell",
+            Cell {
+                x: at.x + right,
+                ..at
+            },
+        );
         machine.set("permanent", true);
         machine
     };
@@ -136,7 +142,10 @@ fn feed(scene: &Scene) -> Vec<String> {
 fn he_carries_a_block_of_the_color_he_puts() {
     let mut scene = scene();
     let (home, nick, look) = scene.resident_nick().unwrap();
-    assert_eq!((nick, look), ("Попрыгун", scene.world.charter().unwrap().look));
+    assert_eq!(
+        (nick, look),
+        ("Попрыгун", scene.world.charter().unwrap().look)
+    );
     // В одиночной игре точка на карте одна — его.
     let beacons = scene.beacons();
     assert_eq!((beacons.len(), beacons[0].0), (1, home));
@@ -147,7 +156,10 @@ fn he_carries_a_block_of_the_color_he_puts() {
         colors(&sketch)
     };
     let block = |scene: &Scene| {
-        let color = scene.world.catalog.tile(scene.world.keeper().unwrap().cargo);
+        let color = scene
+            .world
+            .catalog
+            .tile(scene.world.keeper().unwrap().cargo);
         color.color.lightened(0.3)
     };
     assert!(!shown(&scene).is_empty());
@@ -173,7 +185,11 @@ fn he_carries_a_block_of_the_color_he_puts() {
 #[test]
 fn he_greets_in_a_bubble_and_in_the_feed_unless_told_to_be_quiet() {
     let line = format!("Попрыгун: {HELLO}");
-    for (chat, is_heard) in [(Mode::Text, true), (Mode::Phrases, true), (Mode::Off, false)] {
+    for (chat, is_heard) in [
+        (Mode::Text, true),
+        (Mode::Phrases, true),
+        (Mode::Off, false),
+    ] {
         let mut scene = show(world(IDLE));
         scene.chat = chat;
         live(&mut scene, 4.);
@@ -205,7 +221,10 @@ fn his_line_is_in_the_chat_of_every_friend() {
             .collect()
     };
     let (host, guest) = (history(&mut duo.host), history(&mut duo.guest));
-    assert!(!guest.is_empty() && host.ends_with(&guest), "{host:?} / {guest:?}");
+    assert!(
+        !guest.is_empty() && host.ends_with(&guest),
+        "{host:?} / {guest:?}"
+    );
     assert!(said(&mut duo.guest, guest.last().unwrap()));
     assert!(guest.iter().all(|line| line.starts_with("Попрыгун: ")));
     // Точка друга на карте рядом с точкой соседа.
@@ -240,6 +259,72 @@ fn boards_with_the_nicks_of_helpers_hang_on_his_buildings() {
     assert!(board(near.moved(Vec2::new(900., 0.))).is_empty());
 }
 
+/// Необязательные кадры для документации — из штатного рендера. Без явного каталога тест не пишет файлы.
+#[test]
+fn frames_with_the_neighbour() {
+    let Some(folder) = std::env::var_os("MUR_KEEPER_SHOTS") else {
+        return;
+    };
+    let save = |scene: &mut Scene, label: &str| {
+        let dots = scene.shot();
+        let (w, h) = scene.shape.size;
+        let mut data = [w as u32, h as u32].map(u32::to_le_bytes).concat();
+        data.extend(
+            dots.iter()
+                .flat_map(|dot| dot.to_be_bytes().into_iter().skip(1)),
+        );
+        std::fs::write(
+            std::path::Path::new(&folder).join(format!("{label}.rgb")),
+            data,
+        )
+        .unwrap();
+    };
+    let mut scene = scene();
+    let cell = chest(&scene.world);
+    let i = scene.world.building_at(cell).unwrap();
+    let slots = &mut scene.world.buildings[i].chest.as_mut().unwrap().slots;
+    slots[2] = Stack::new(Item::LOG, 16);
+    slots[3] = Stack::new(Item::RUBBER, 16);
+    scene.world.clock.time = 0.3;
+    for _ in 0..120 * 60 {
+        scene.world.play(Default::default());
+    }
+    live(&mut scene, 4.);
+    save(&mut scene, "hello");
+    scene.world.bag.slots[0] = Stack::new(Item::APPLE, 5);
+    scene.open_window(Some(cell));
+    scene.ask(mur_glitch_core::world::Command::Quick(
+        mur_glitch_core::world::Slot::Bag(0),
+    ));
+    live(&mut scene, 0.1);
+    save(&mut scene, "chest");
+    scene.choose(Action::Close);
+    scene.shelf = Shelf::World;
+    scene.open_journal();
+    live(&mut scene, 0.1);
+    save(&mut scene, "chronicle");
+    scene.choose(Action::Close);
+
+    // Крышу разобрали, и сосед идёт чинить.
+    let glass = mur_glitch_core::catalog::Tile::GLASS;
+    let mut roof = Vec::new();
+    for y in 0..mur_glitch_core::terrain::HEIGHT as i32 {
+        roof.extend(
+            (350..370)
+                .filter(|&x| scene.world.cells.tile(x, y) == glass.0)
+                .map(|x| (x, y)),
+        );
+    }
+    for &(x, y) in &roof[2..6] {
+        scene.world.set_tile(x, y, 0);
+    }
+    scene.world.hero.position = scene.world.hero.position.offset(64., 0.);
+    for shot in 0..12 {
+        live(&mut scene, 0.5);
+        save(&mut scene, &format!("work-{shot:02}"));
+    }
+}
+
 /// Всё, что сосед говорит и что о нём говорят, есть на каждом языке. Ники остаются как есть.
 #[test]
 fn he_speaks_the_players_language_in_every_world() {
@@ -254,7 +339,10 @@ fn he_speaks_the_players_language_in_every_world() {
         let keeper = world.get("keeper").unwrap();
         keys.push(keeper.text("name", "").into());
         let phrases = keeper.get("phrases").unwrap().as_dictionary().unwrap();
-        let phrases = phrases.0.iter().flat_map(|(_, lines)| lines.as_array().unwrap());
+        let phrases = phrases
+            .0
+            .iter()
+            .flat_map(|(_, lines)| lines.as_array().unwrap());
         let builds = keeper.list("library").iter();
         let words = phrases.chain(builds).map(|words| words.as_str().unwrap());
         keys.extend(words.map(Into::into));
@@ -294,11 +382,14 @@ fn he_speaks_the_players_language_in_every_world() {
     said.extend(works.map(|works| format!("Сосед: Пончик — {works}")));
     // День у соседа: всё, что умеет о нём хроника.
     let work = |count: i64| {
-        let deeds = ["fix", "tidy", "dig", "chop", "fuel", "sow"].map(|deed| (deed.into(), count.into()));
+        let deeds =
+            ["fix", "tidy", "dig", "chop", "fuel", "sow"].map(|deed| (deed.into(), count.into()));
         Variant::Dictionary(Dictionary(deeds.into()))
     };
     let event = |kind: &str, who: &str, count: i64| -> Variant {
-        [kind.into(), who.into(), "".into(), Variant::from(count)].into_iter().collect()
+        [kind.into(), who.into(), "".into(), Variant::from(count)]
+            .into_iter()
+            .collect()
     };
     let mut span = Variant::Nil;
     span.set("a", 1);
@@ -331,8 +422,14 @@ fn he_speaks_the_players_language_in_every_world() {
         }
         let resident = scene.resident().unwrap();
         let words = scene.resident_words(&resident);
-        assert!(words.contains("Tim") && !is_russian(&words), "{code}: {words}");
+        assert!(
+            words.contains("Tim") && !is_russian(&words),
+            "{code}: {words}"
+        );
         let plaque = scene.plaque_words(&["Tim".into()]);
-        assert!(plaque.contains("Tim") && !is_russian(&plaque), "{code}: {plaque}");
+        assert!(
+            plaque.contains("Tim") && !is_russian(&plaque),
+            "{code}: {plaque}"
+        );
     }
 }

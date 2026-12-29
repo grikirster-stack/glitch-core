@@ -197,7 +197,10 @@ fn without_blocks_he_asks_for_them_and_a_gift_gets_into_the_chronicle() {
     assert!(world.keeper().unwrap().asks.is_empty());
     let pages: Vec<_> = world.chronicle.pages(NAME, false).collect();
     let (_, events) = &pages[0];
-    assert!(events.iter().any(|line| line.contains("Пушок")), "{events:?}");
+    assert!(
+        events.iter().any(|line| line.contains("Пушок")),
+        "{events:?}"
+    );
 }
 
 #[test]
@@ -280,7 +283,11 @@ fn he_answers_in_a_shared_world_when_the_chat_is_on() {
         let said = said.iter().filter(|line| *line == "Я тут!").count();
         assert_eq!(said, answers, "{mode:?}");
         // Облачко видно и без чата.
-        let words = world.keeper().unwrap().voice().words(world.charter().unwrap());
+        let words = world
+            .keeper()
+            .unwrap()
+            .voice()
+            .words(world.charter().unwrap());
         assert_eq!(words, "Я тут!");
     }
 }

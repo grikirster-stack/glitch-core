@@ -156,10 +156,7 @@ fn murgrad_opens_as_an_ordinary_meadow_where_its_neighbor_lives() {
         GameWorld::open(saved, PLAYER).unwrap()
     };
     let opened = reopen(&world);
-    assert!(
-        reopen(&opened).save() == opened.save(),
-        "запись не сошлась"
-    );
+    assert!(reopen(&opened).save() == opened.save(), "запись не сошлась");
 }
 
 #[test]

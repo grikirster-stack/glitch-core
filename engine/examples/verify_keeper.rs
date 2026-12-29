@@ -254,8 +254,8 @@ fn agree(when: &str, godot: &[&str], rust: &[String], scene: &Variant) -> bool {
         return true;
     };
     eprintln!("{when}: {:?}", scene.list("deeds"));
-    for i in wrong.saturating_sub(BEFORE)..wrong {
-        eprintln!("        {}", godot[i]);
+    for line in &godot[wrong.saturating_sub(BEFORE)..wrong] {
+        eprintln!("        {line}");
     }
     for i in wrong..(wrong + 4).min(count) {
         eprintln!("  Godot {:?}\n  Rust  {:?}", line(i).0, line(i).1);
