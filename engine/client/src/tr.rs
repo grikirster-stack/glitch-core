@@ -245,14 +245,18 @@ impl Lang {
             };
             out += head;
             if let Some(forms) = name.strip_prefix('#') {
-                // Слово по числу `{#pez|peces}`: одна вещь — первая форма, иначе последняя.
+                // Слово по числу `{#pez|peces}`: одна вещь — первая форма, иначе последняя. В русском ключе
+                // три формы: «1 шаг», «3 шага», «5 шагов».
                 let forms: Vec<&str> = forms.split('|').collect();
                 let n = args.iter().find(|(field, _)| *field == "n");
-                let one = n.is_some_and(|(_, n)| *n == "1");
-                out += if one {
-                    forms[0]
-                } else {
-                    forms[forms.len() - 1]
+                let n = n.and_then(|(_, n)| n.parse::<i64>().ok());
+                out += match (self.0, forms.len(), n) {
+                    (0, 3, Some(n)) => mur_glitch_core::world::work::words::plural(
+                        n,
+                        [forms[0], forms[1], forms[2]],
+                    ),
+                    (_, _, Some(1)) => forms[0],
+                    _ => forms[forms.len() - 1],
                 };
             } else if let Some((_, value)) = args.iter().find(|(field, _)| *field == name) {
                 out += value;

@@ -98,7 +98,7 @@ fn signs_name_the_yards_and_count_the_wins_the_pennants_cannot_show() {
     let world = &mut scene.world;
     let words = |world: &GameWorld, i: usize| {
         let mut sketch = Canvas::default();
-        super::super::fair::draw_words(&mut sketch, world, i);
+        super::super::fair::draw_words(&mut sketch, crate::tr::Lang::default(), world, i);
         sketch.list.len()
     };
     for bot in Bot::ALL {

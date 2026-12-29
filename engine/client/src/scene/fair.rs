@@ -1,6 +1,6 @@
 //! Что клиент пишет своим шрифтом во дворах соседей по ярмарке: название на вывеске, число побед и имя над
 //! лазутчиком. Сами вывески и флажки рисует engine/src/machines/sign.rs.
-use crate::text;
+use crate::{text, tr::Lang};
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
@@ -15,8 +15,8 @@ const COUNT: Rgba = Rgba::opaque(0xF4F0E6);
 const TALL: i32 = 7;
 
 /// Слова у копилки: название двора и сколько побед, если флажками их уже не показать. Начало координат —
-/// середина копилки.
-pub(super) fn draw_words(sketch: &mut Canvas, world: &GameWorld, i: usize) {
+/// середина копилки. Имя соседа — на языке игрока.
+pub(super) fn draw_words(sketch: &mut Canvas, lang: Lang, world: &GameWorld, i: usize) {
     let building = &world.buildings[i];
     let Work::Pail(pail) = &building.work else {
         return;
@@ -24,8 +24,9 @@ pub(super) fn draw_words(sketch: &mut Canvas, world: &GameWorld, i: usize) {
     let count = pail.owner.map_or(0, |owner| world.fair.flags_of(owner));
     let wins = match world.sign_at(building.cell) {
         Some(bot) => {
-            let left = bot.side() as i32 - text::width(bot.name(), 1) / 2;
-            text::write(sketch, (left, -72), bot.name(), TITLE);
+            let name = lang.text(bot.name());
+            let left = bot.side() as i32 - text::width(name, 1) / 2;
+            text::write_in(sketch, lang, (left, -72), name, TITLE);
             Wins::on_sign(bot, count)
         }
         None => Wins::over_pail(count),
@@ -40,10 +41,11 @@ pub(super) fn draw_words(sketch: &mut Canvas, world: &GameWorld, i: usize) {
 }
 
 /// Что у тени-воровки и у лазутчика светится ночью. Над лазутчиком — имя соседа: видно, с кем вражда.
-pub(super) fn draw_signs(sketch: &mut Canvas, shade: &Phantom) {
+pub(super) fn draw_signs(sketch: &mut Canvas, lang: Lang, shade: &Phantom) {
     shades::signs(sketch, &shade.shade(), shade.stolen() > 0);
     if let Some(bot) = shade.spies_for() {
-        let left = -text::width(bot.name(), 1) / 2;
-        text::write(sketch, (left, -21), bot.name(), bot.scarf());
+        let name = lang.text(bot.name());
+        let left = -text::width(name, 1) / 2;
+        text::write_in(sketch, lang, (left, -21), name, bot.scarf());
     }
 }

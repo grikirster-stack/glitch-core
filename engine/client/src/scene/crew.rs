@@ -2,7 +2,7 @@
 //! облачка над помятыми постройками, зона копилки и всё, что хозяйство говорит игроку
 //! (scripts/machines/workplace.gd, scripts/machines/fish_pail.gd, scripts/world/workers.gd).
 use super::Scene;
-use crate::text;
+use crate::{text, tr::Lang};
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center},
@@ -12,7 +12,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws,
     world::{
-        work::{words, Duty},
+        work::{words, Duty, Worker},
         GameWorld, Work, STEP,
     },
     worldgen::Cell,
@@ -64,32 +64,38 @@ impl Zones {
     }
 }
 
-/// Табличка над работником.
+/// Табличка над работником. Слова уже на языке игрока.
 struct Tag {
     /// Середина низа букв имени.
     base: Vec2,
     name: String,
-    note: Option<&'static str>,
+    note: Option<String>,
 }
 
 impl Tag {
     fn area(&self) -> Rect {
         let wide = |words: &str| text::width(words, 1);
-        let wide = self.note.map_or(0, wide).max(wide(&self.name));
-        let top = self.base.y - 9. - self.note.map_or(0., |_| NOTE as f32);
+        let wide = self.note.as_deref().map_or(0, wide).max(wide(&self.name));
+        let top = self.base.y - 9. - self.note.as_ref().map_or(0., |_| NOTE as f32);
         let left = (self.base.x - (wide / 2) as f32).floor() - 2.;
         Rect::new(left, top, (wide + 3) as f32, self.base.y + 2. - top)
     }
 
     /// Облачко заводного котика, который встал: над его головой, а у самого пульта, где оно легло бы на
-    /// ленту, — над ней (`refusal_at`).
-    fn refusal(world: &GameWorld, i: usize, middle: Vec2, phone: bool) -> Option<Self> {
+    /// ленту, — над ней (`refusal_at`). «Не могу: стена» собираем из переведённых слов, как Godot.
+    fn refusal(world: &GameWorld, i: usize, middle: Vec2, phone: bool, lang: Lang) -> Option<Self> {
         let console = world.console(i)?;
         let load = if console.cargo.is_empty() { 0. } else { 9. };
         let head = world.clockwork_cat(i)?.0.offset(0., -16. - load);
+        let name = match console.why() {
+            Some(why) if lang != Lang::default() => {
+                format!("{}: {}", lang.text(why.refusal()), lang.text(why.words()))
+            }
+            _ => console.cloud()?,
+        };
         let mut cloud = Self {
             base: middle + head,
-            name: console.cloud()?,
+            name,
             note: None,
         };
         let area = cloud.area();
@@ -103,13 +109,18 @@ impl Tag {
         Some(cloud)
     }
 
-    fn draw(&self, sketch: &mut Canvas) {
+    fn draw(&self, sketch: &mut Canvas, lang: Lang) {
         sketch.move_to(self.base);
-        label(sketch, 0, &self.name, INK);
-        if let Some(note) = self.note {
-            label(sketch, -NOTE, note, GOLD);
+        label(sketch, lang, 0, &self.name, INK);
+        if let Some(note) = &self.note {
+            label(sketch, lang, -NOTE, note, GOLD);
         }
     }
+}
+
+/// Кличка работника на языке игрока, у учёного — со звёздами.
+fn worker_tag(cat: &Worker, lang: Lang) -> String {
+    cat.tag().replacen(cat.nick(), lang.text(cat.nick()), 1)
 }
 
 /// Что подписано во дворе.
@@ -121,12 +132,12 @@ pub(super) struct Tags {
 }
 
 /// Строка на тёмной плашке. `low` — низ букв.
-fn label(sketch: &mut Canvas, low: i32, words: &str, color: Rgba) {
+fn label(sketch: &mut Canvas, lang: Lang, low: i32, words: &str, color: Rgba) {
     let wide = text::width(words, 1);
     let left = -wide / 2;
     let plate = Rect::new((left - 2) as f32, (low - 9) as f32, (wide + 3) as f32, 11.);
     sketch.rect(plate, PLATE.alpha(0.88));
-    text::write(sketch, (left, low - 7), words, color);
+    text::write_in(sketch, lang, (left, low - 7), words, color);
 }
 
 /// На сколько точек поднять табличку, чтобы она не легла на чужие. Больше чем на `most` — не поднимем.
@@ -225,11 +236,15 @@ impl Scene {
                 continue;
             }
             self.draw_zone(sketch, building.cell, pail.reach(), ZONE);
-            let mut words = format!("зона: {}", words::steps(pail.reach()));
+            let lang = self.lang;
+            let reach = pail.reach().to_string();
+            let mut words = lang.fill("зона: {n} {#шаг|шага|шагов}", &[("n", &reach)]);
             if pail.level > 1 {
-                words += &format!(", уровень {}", pail.level);
+                let level = pail.level.to_string();
+                let slots = [("zone", words.as_str()), ("level", &level)];
+                words = lang.fill("{zone}, уровень {level}", &slots);
             }
-            label(sketch, -35, &words, ZONE);
+            label(sketch, lang, -35, &words, ZONE);
         }
         let (x, y) = cell_of(self.aimed());
         let cell = Cell { x, y };
@@ -322,9 +337,9 @@ impl Scene {
                     continue;
                 }
                 Work::Console(_) => {
-                    if let Some(cloud) = Tag::refusal(world, i, middle, self.phone) {
+                    if let Some(cloud) = Tag::refusal(world, i, middle, self.phone, self.lang) {
                         sketch.move_to(cloud.base);
-                        label(sketch, 0, &cloud.name, GOLD);
+                        label(sketch, self.lang, 0, &cloud.name, GOLD);
                         placed.push(cloud.area());
                     }
                     continue;
@@ -336,10 +351,11 @@ impl Scene {
             };
             let asleep = place.duty == Duty::Sleeps;
             let up = if asleep { ASLEEP } else { NAME };
+            let note = world.note_over(i).filter(|_| !asleep);
             let tag = Tag {
                 base: (middle + place.feet()).offset(0., f64::from(-up)),
-                name: cat.tag(),
-                note: world.note_over(i).filter(|_| !asleep),
+                name: worker_tag(&cat, self.lang),
+                note: note.map(|note| self.lang.text(note).to_owned()),
             };
             tags.push((place.stand.walks, tag));
         }
@@ -351,7 +367,7 @@ impl Scene {
             let up = lift(area, &placed, HIGHEST);
             tag.base = tag.base.offset(0., f64::from(-up));
             placed.push(tag.area());
-            tag.draw(sketch);
+            tag.draw(sketch, self.lang);
         }
         sketch.move_to(Vec2::default());
         Tags { placed, dents }

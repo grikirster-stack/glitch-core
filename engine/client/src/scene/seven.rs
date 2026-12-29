@@ -58,7 +58,7 @@ impl Scene {
                 left,
             };
             let width = if show.is_solo_voice() { 24 } else { 12 };
-            let bubble = Bubble::new(&speech, width, 0);
+            let bubble = Bubble::told(&speech, &speech.text, width, 0, self.lang);
             sketch.aside(at, |sketch| bubble.draw(sketch, at, frame));
         }
     }

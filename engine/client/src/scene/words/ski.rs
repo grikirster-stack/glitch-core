@@ -1,4 +1,5 @@
 //! Слова для лыжника и табло курорта.
+use crate::tr::Lang;
 use mur_glitch_core::{
     catalog::Item,
     math::round,
@@ -55,28 +56,29 @@ pub(in crate::scene) fn best(best: Best) -> String {
     }
 }
 
-/// Строки табло. Букв в каждой не больше шестнадцати: столько помещается на доске.
-pub(in crate::scene) fn jump(tiles: f64) -> String {
+/// Строки табло на языке игрока. Букв в каждой не больше шестнадцати: столько помещается на доске.
+pub(in crate::scene) fn jump(lang: Lang, tiles: f64) -> String {
     match round(tiles) {
-        0 => "Прыжок -".into(),
-        tiles => format!("Прыжок {tiles} м"),
+        0 => lang.text("Прыжок -").into(),
+        tiles => lang.fill("Прыжок {n} м", &[("n", &tiles.to_string())]),
     }
 }
 
-pub(in crate::scene) fn speed(speed: i32) -> String {
+pub(in crate::scene) fn speed(lang: Lang, speed: i32) -> String {
     match speed {
-        0 => "Скорость -".into(),
-        speed => format!("Скорость {speed} км/ч"),
+        0 => lang.text("Скорость -").into(),
+        speed => lang.fill("Скорость {n} км/ч", &[("n", &speed.to_string())]),
     }
 }
 
-pub(in crate::scene) fn last(run: Option<Run>) -> String {
-    match run {
-        Some(Run::Jump(tiles)) => format!("Заезд {} м", round(tiles)),
-        Some(Run::Crash(tiles)) => format!("Бум! {} м", round(tiles)),
-        Some(Run::Speed(speed)) => format!("Заезд {speed} км/ч"),
-        None => "Ждём заезда!".into(),
-    }
+pub(in crate::scene) fn last(lang: Lang, run: Option<Run>) -> String {
+    let (key, n) = match run {
+        Some(Run::Jump(tiles)) => ("Заезд {n} м", round(tiles)),
+        Some(Run::Crash(tiles)) => ("Бум! {n} м", round(tiles)),
+        Some(Run::Speed(speed)) => ("Заезд {n} км/ч", speed),
+        None => return lang.text("Ждём заезда!").into(),
+    };
+    lang.fill(key, &[("n", &n.to_string())])
 }
 
 /// Плашка табло: рекорды и чьи они.

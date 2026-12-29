@@ -57,8 +57,9 @@ impl Scene {
             sketch.move_to(at);
             goat.draw(sketch);
             if let Some(share) = goat.bleats() {
-                let left = -text::width(BLEAT, 1) / 2;
-                text::write(sketch, (left, TOP), BLEAT, PAPER.alpha(share));
+                let bleat = self.lang.text(BLEAT);
+                let left = -text::width(bleat, 1) / 2;
+                text::write_in(sketch, self.lang, (left, TOP), bleat, PAPER.alpha(share));
             }
         }
         sketch.move_to(Vec2::default());

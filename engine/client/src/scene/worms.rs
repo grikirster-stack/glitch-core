@@ -1,7 +1,7 @@
 //! Ручной червь на экране: кличка над норой, звёздочки роста, сердечко и «ШШ!», а у спящего и ждущего —
 //! знак (`WormBurrow.draw_plate`). Самого червя рисует нора.
 use super::{crew, Scene};
-use crate::text;
+use crate::{text, tr::Lang};
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
@@ -29,8 +29,8 @@ fn rise(worm: &Worm) -> i32 {
 }
 
 /// Табличка с кличкой от середины норы. У подросшего червя под ней звёздочки.
-fn plate(worm: &Worm) -> Rect {
-    let wide = text::width(worm.nick(), 1);
+fn plate(worm: &Worm, lang: Lang) -> Rect {
+    let wide = text::width(lang.text(worm.nick()), 1);
     let stars = if worm.level() > 1 { 4 } else { 0 };
     let (left, top) = (-wide / 2 - 3, -27 - rise(worm));
     Rect::new(
@@ -57,11 +57,11 @@ impl Scene {
             };
             sketch.move_to(middle);
             self.draw_worm_sign(sketch, home, worm);
-            let area = plate(worm);
+            let area = plate(worm, self.lang);
             let up = crew::lift(area.moved(middle), placed, HIGHEST);
             let area = area.moved(Vec2::new(0., f64::from(-up)));
             placed.push(area.moved(middle));
-            draw_plate(sketch, area, home, worm);
+            draw_plate(sketch, self.lang, area, home, worm);
         }
         sketch.move_to(Vec2::default());
     }
@@ -80,10 +80,11 @@ impl Scene {
     }
 }
 
-fn draw_plate(sketch: &mut Canvas, area: Rect, home: &Burrow, worm: &Worm) {
+/// Кличка и «ШШ!» — на языке игрока.
+fn draw_plate(sketch: &mut Canvas, lang: Lang, area: Rect, home: &Burrow, worm: &Worm) {
     let (left, top) = (area.x as i32, area.y as i32);
     sketch.rect(area, PLATE.alpha(0.75));
-    text::write(sketch, (left + 3, top + 2), worm.nick(), INK);
+    text::write_in(sketch, lang, (left + 3, top + 2), lang.text(worm.nick()), INK);
     let level = i32::from(worm.level());
     if level > 1 {
         for k in 0..level {
@@ -96,7 +97,7 @@ fn draw_plate(sketch: &mut Canvas, area: Rect, home: &Burrow, worm: &Worm) {
         heart(sketch, top - 9 - up);
     }
     if home.hiss > 0. {
-        let words = "ШШ!";
+        let words = lang.text("ШШ!");
         let wide = text::width(words, 1);
         let cloud = Rect::new(
             (-wide / 2 - 3) as f32,
@@ -105,7 +106,7 @@ fn draw_plate(sketch: &mut Canvas, area: Rect, home: &Burrow, worm: &Worm) {
             11.,
         );
         sketch.rect(cloud, CLOUD);
-        text::write(sketch, (-wide / 2, top - 11), words, HISS);
+        text::write_in(sketch, lang, (-wide / 2, top - 11), words, HISS);
     }
 }
 

@@ -1,7 +1,7 @@
 //! Большой Мур в кадре: сам великан, а над ним — имя, «z Z» во сне, «ШШШ!» и «БАМ!» (`_draw` из
 //! scripts/entities/giant_cat.gd). Рисунок — engine/src/giant.rs, правила — engine/src/world/giant.rs.
 use super::{folk, Scene};
-use crate::text;
+use crate::{text, tr::Lang};
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     cat::Outfit,
@@ -63,8 +63,9 @@ impl Scene {
         sketch.move_to(figure.at);
         giant::draw(sketch, &figure, &Outfit::of(self.world.land.biome));
         if low < TOP {
+            let name = self.lang.shout(self.lang.text("Большой Мур"));
             sketch.aside(Vec2::new(0., -TALLER), |sketch| {
-                folk::draw_name(sketch, "Большой Мур");
+                folk::draw_name(sketch, &name);
             });
         }
         sketch.move_to(Vec2::default());
@@ -84,11 +85,12 @@ impl Scene {
                 nap::draw_letter(sketch, at, side, SLEEP.alpha(1. - age * fades));
             }
         }
+        let lang = self.lang;
         if figure.bangs {
-            plate(sketch, (figure.facing * 22, -12), "БАМ!", (BANG, BANG_INK));
+            plate(sketch, lang, (figure.facing * 22, -12), "БАМ!", (BANG, BANG_INK));
         }
         if figure.hisses {
-            plate(sketch, (0, low), "ШШШ!", (PAPER, RED));
+            plate(sketch, lang, (0, low), "ШШШ!", (PAPER, RED));
         } else if figure.is_angry && (figure.breath * 3.) as i64 % 2 == 0 {
             sketch.aside(Vec2::new(0., low.into()), |sketch| {
                 sketch.enlarged(2., |sketch| text::write(sketch, (-2, -7), "!", RED));
@@ -98,19 +100,21 @@ impl Scene {
     }
 }
 
-/// Слово на плашке: `middle` — его середина, `low` — низ букв.
+/// Слово на плашке на языке игрока: `middle` — его середина, `low` — низ букв.
 pub(super) fn plate(
     sketch: &mut Canvas,
+    lang: Lang,
     (middle, low): (i32, i32),
     words: &str,
     (paper, ink): (Rgba, Rgba),
 ) {
+    let words = lang.text(words);
     let wide = text::width(words, 1) - 1;
     let (left, top) = (middle - wide / 2, low - 7);
     let area = [left - 3, top - 2, wide + 6, 11].map(|side| side as f32);
     let [x, y, w, h] = area;
     sketch.rect(Rect::new(x, y, w, h), paper);
-    text::write(sketch, (left, top), words, ink);
+    text::write_in(sketch, lang, (left, top), words, ink);
 }
 
 #[cfg(test)]

@@ -64,7 +64,7 @@ impl Scene {
             }
         }
         if friend.show_name {
-            folk::draw_name(sketch, NAME);
+            folk::draw_name(sketch, &self.lang.shout(self.lang.text(NAME)));
         }
         let mut low = top(friend);
         if !friend.awake {
@@ -117,12 +117,15 @@ impl Scene {
             return;
         }
         let speech = Speech {
-            text: self.labels().line(&friend.say),
+            text: friend.say.clone(),
             age: mur_glitch_core::yard::SAY_TIME - friend.say_t,
             left: friend.say_t,
         };
+        // Пушок говорит на языке игрока и его кнопками, как жители.
+        let words = self.tell(&friend.say);
         sketch.move_to(friend.pos);
-        folk::Bubble::new(&speech, 26, top(friend) - 2).draw(sketch, friend.pos, frame);
+        let bubble = folk::Bubble::told(&speech, &words, 26, top(friend) - 2, self.lang);
+        bubble.draw(sketch, friend.pos, frame);
         sketch.move_to(Vec2::default());
     }
 }

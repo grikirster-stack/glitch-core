@@ -1,7 +1,7 @@
 //! Призрак схемы в мире (`_draw` из scripts/world/ghost_plan.gd): прозрачные блоки там, где им стоять, и подпись,
 //! сколько их ещё осталось. Что он умеет — engine/src/world/ghost.rs.
 use super::Scene;
-use crate::{screen::Device, text};
+use crate::{screen::Device, text, tr::Lang};
 use mur_glitch_core::{
     art::SIZE,
     beams::STEPS,
@@ -81,22 +81,28 @@ impl Scene {
         if ghost.done.is_some() {
             return;
         }
-        let mut rows = vec![ghost.title.clone()];
+        // Название готовой схемы и слова подписи — на языке игрока, своё название друга — как есть.
+        let lang = self.lang;
+        let mut rows = vec![lang.shown(&ghost.title).into_owned()];
         if who != self.world.seated() {
-            rows[0] = self.shown_words(&ghost.title, ghost.cells.len());
+            let title = self.shown_words(&ghost.title, ghost.cells.len());
+            rows[0] = lang.shown(&title).into_owned();
             // Ставить в него можно всем, но строит его друг.
             let nick = match self.world.nick_of(who) {
-                "" => "Котик",
+                "" => lang.text("Котик"),
                 nick => nick,
             };
-            rows.insert(0, format!("{nick} строит"));
+            rows.insert(0, lang.fill("{nick} строит", &[("nick", nick)]));
         }
-        let mut left = format!("осталось {}", ghost.pending());
+        let pending = ghost.pending().to_string();
+        let mut left = lang.fill("осталось {n}", &[("n", &pending)]);
         if busy > 0 {
-            left += &format!(" · занято {busy}");
+            let busy = busy.to_string();
+            left += " · ";
+            left += &lang.fill("занято {n}", &[("n", &busy)]);
         }
         rows.push(left);
-        draw_words(sketch, ghost, &rows);
+        draw_words(sketch, lang, ghost, &rows);
     }
 
     fn draw_ghost_cell(&self, sketch: &mut Canvas, spot: &GhostCell, is_busy: bool, tint: Rgba) {
@@ -130,7 +136,7 @@ impl Scene {
 }
 
 /// Подпись у схемы: чья, как называется и сколько блоков осталось.
-fn draw_words(sketch: &mut Canvas, ghost: &Ghost, rows: &[String]) {
+fn draw_words(sketch: &mut Canvas, lang: Lang, ghost: &Ghost, rows: &[String]) {
     let cells = || ghost.cells.iter().map(|spot| spot.cell);
     let (Some(x), Some(top), Some(low)) = (
         cells().map(|Cell { x, .. }| x).min(),
@@ -157,6 +163,6 @@ fn draw_words(sketch: &mut Canvas, ghost: &Ghost, rows: &[String]) {
     let [u, v, w, h] = plate;
     sketch.rect(Rect::new(u, v, w, h), PLATE.alpha(0.6));
     for (i, row) in (0..).zip(rows) {
-        text::write(sketch, (left, y + i * LINE), row, WORDS);
+        text::write_in(sketch, lang, (left, y + i * LINE), row, WORDS);
     }
 }
