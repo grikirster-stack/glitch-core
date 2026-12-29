@@ -637,6 +637,25 @@ fn a_rocket_waits_for_everyone_and_brings_them_together() {
     assert_eq!(lamps, [(0, 0), (PUSHOK, 7)]);
 }
 
+/// Дома дела найдутся всегда. Но если друг уже в кабине, ждут только второго, и карточка зовёт его к котолёту, пока
+/// он не сядет.
+#[test]
+fn a_friend_in_the_cabin_waits_for_the_last_one() {
+    let mut world = launchpad();
+    let later = |world: &mut GameWorld, seconds: f64| {
+        world.clock.seconds += seconds;
+        as_cat(world, 1, |world| world.now(false).unwrap().text)
+    };
+    let aboard = "Садись в котолёт";
+    assert_eq!(later(&mut world, 0.0), aboard);
+    assert_ne!(later(&mut world, 301.0), aboard);
+    press(&mut world, 0, at(0));
+    assert!(world.is_aboard(0));
+    for _ in 0..3 {
+        assert_eq!(later(&mut world, 301.0), aboard);
+    }
+}
+
 /// Оба садятся в котолёт и летят, пока край не сменится.
 fn fly(world: &mut GameWorld, to: Biome) {
     let rocket = world.voyage.rocket.as_mut().unwrap();
