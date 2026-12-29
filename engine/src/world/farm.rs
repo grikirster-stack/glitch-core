@@ -754,6 +754,9 @@ impl GameWorld {
 
     /// Повязать на раздатчик цветок из лапы, а если он там уже есть — снять.
     pub(super) fn tie_flower(&mut self, i: usize) -> Reply {
+        if let Some(owner) = self.barred_by(i) {
+            return Reply::Untied(owner);
+        }
         let building = &mut self.buildings[i];
         let cell = building.cell;
         let Work::Dispenser(dispenser) = &mut building.work else {

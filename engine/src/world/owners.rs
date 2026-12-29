@@ -7,6 +7,9 @@
 //! Каждый мир решает сам (ADR-041), поэтому значки лежат во всех. Переделанная игра их прочтёт, но это и не сейф:
 //! 64 варианта честный гость переберёт за минуту.
 
+mod absent;
+mod friends;
+
 use super::{building::is_fair_neighbor, GameWorld, Notice, Work};
 use crate::{
     catalog::Machine as Kind,
@@ -100,8 +103,19 @@ impl Padlock {
 /// Что мир на сервере помнит о чужом.
 #[derive(Clone, Debug, Default, State)]
 pub(super) struct Owners {
-    /// Каким постройкам отказал какой сундук: об этом говорят один раз.
-    told: Vec<(Cell, Cell)>,
+    /// О чём уже сказано.
+    told: Vec<Told>,
+    /// Хозяева и друзья, с которыми они делят хозяйство.
+    friends: Vec<(i64, Vec<i64>)>,
+}
+
+/// О чём говорят один раз.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, State)]
+enum Told {
+    /// Постройка не взяла из запертого сундука.
+    Refused { taker: Cell, chest: Cell },
+    /// Хозяйство ушедшего обошло чужую постройку.
+    Skipped { home: Cell, other: Cell },
 }
 
 /// Кто угадал значки, из файла мира.
@@ -149,9 +163,9 @@ impl LockNews {
 }
 
 impl GameWorld {
-    /// Берёт ли котик `uid` из хозяйства котика `owner`, как из своего.
-    fn may_take(&self, owner: i64, uid: i64) -> bool {
-        uid > 0 && uid == owner
+    /// Берёт ли котик `uid` из хозяйства котика `owner`, как из своего: он хозяин или друг.
+    pub(super) fn may_take(&self, owner: i64, uid: i64) -> bool {
+        uid > 0 && (uid == owner || self.is_farm_friend(owner, uid))
     }
 
     /// Как зовут котика с этим номером: он играет или его рюкзак ждёт в файле мира. Пусто — не знаем.
@@ -212,38 +226,32 @@ impl GameWorld {
     /// Постройка не получила вещи из запертого сундука. Её хозяину говорим об этом один раз: иначе раздатчик у
     /// чужого сундука просто молчал бы (`NetLapse.tell_refused`).
     pub(super) fn tell_refused(&mut self, chest: usize, taker: usize) {
-        /// Столько отказов помним.
-        const TOLD: usize = 256;
         let keeper = self.keeper_of(taker);
         let stock = self.buildings[chest].chest.as_ref();
-        let Some(owner) = stock.and_then(|stock| stock.owner.filter(|_| stock.shares_yard(keeper)))
-        else {
+        let owner = stock.and_then(|stock| stock.owner.filter(|_| stock.shares_yard(keeper)));
+        let Some(owner) = owner.filter(|_| self.is_served()) else {
             return;
         };
-        let pair = (self.buildings[taker].cell, self.buildings[chest].cell);
-        if !self.is_served() || self.seat_of(keeper).is_none() || self.owners.told.contains(&pair) {
-            return;
-        }
-        if self.owners.told.len() >= TOLD {
-            self.owners.told.clear();
-        }
-        self.owners.told.push(pair);
-        let item = self.buildings[taker].kind.item();
-        let what = item.map_or("Постройка", |item| self.catalog.item_name(item));
-        let words = match (self.nick_by(owner), self.seat_of(owner)) {
-            _ if self.has_signs(chest) => format!(
-                "{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт."
-            ),
-            ("", Some(_)) => format!("{what}: сундук рядом чужой — из него не берёт."),
-            ("", None) => format!(
-                "{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт."
-            ),
-            (name, Some(_)) => format!("{what}: сундук котика {name} чужой — из него не берёт."),
-            (name, None) => format!(
-                "{what}: сундук котика {name} заперт, пока его нет в мире, — из него не берёт."
-            ),
+        let about = Told::Refused {
+            taker: self.buildings[taker].cell,
+            chest: self.buildings[chest].cell,
         };
-        self.tell(Some(keeper), words);
+        self.tell_once(keeper, about, |world| {
+            let what = world.name_building(world.buildings[taker].kind);
+            match (world.nick_by(owner), world.seat_of(owner)) {
+                _ if world.has_signs(chest) => format!(
+                    "{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт."
+                ),
+                ("", Some(_)) => format!("{what}: сундук рядом чужой — из него не берёт."),
+                ("", None) => format!(
+                    "{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт."
+                ),
+                (name, Some(_)) => format!("{what}: сундук котика {name} чужой — из него не берёт."),
+                (name, None) => format!(
+                    "{what}: сундук котика {name} заперт, пока его нет в мире, — из него не берёт."
+                ),
+            }
+        });
     }
 
     /// Чей это ящик, если котику, чей ход, его настроек не менять. `None` — менять можно.
@@ -410,9 +418,9 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ РАЗБОР
 
-    /// Чья постройка, если её снимают (`NetLapse.builder_of`). У проката хозяин меняется, поэтому спрашиваем, кто
-    /// поставил, а у сундуков и рабочих мест — только хозяина: ничейное снимает любой.
-    fn dismantler(&self, i: usize) -> Option<i64> {
+    /// Чья это постройка (`NetLapse.builder_of`). У проката хозяин меняется, поэтому спрашиваем, кто поставил, а у
+    /// сундуков и рабочих мест — только хозяина: стало ничьим — ничьё и есть.
+    pub(super) fn builder_of(&self, i: usize) -> Option<i64> {
         let building = &self.buildings[i];
         let has_owner = building.chest.is_some()
             || building.kind == Kind::LightBud
@@ -430,7 +438,7 @@ impl GameWorld {
 
     /// Чья это постройка, если котику, чей ход, её не снять: снимает только тот, кто поставил.
     pub(super) fn barred_by(&self, i: usize) -> Option<i64> {
-        let keeper = self.dismantler(i).filter(|_| self.is_served());
+        let keeper = self.builder_of(i).filter(|_| self.is_served());
         keeper.filter(|&uid| !self.may_take(uid, self.uid))
     }
 
@@ -441,7 +449,7 @@ impl GameWorld {
         }
         let near = self.buildings.iter().enumerate();
         let near = near.filter(|(_, building)| area.contains(building.cell.x, building.cell.y));
-        let mut owners = near.filter_map(|(i, _)| self.dismantler(i));
+        let mut owners = near.filter_map(|(i, _)| self.builder_of(i));
         owners.find(|&uid| !self.may_take(uid, by))
     }
 

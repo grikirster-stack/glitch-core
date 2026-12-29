@@ -247,6 +247,9 @@ impl GameWorld {
     pub fn tend_fuse(&mut self, i: usize) -> Option<Reply> {
         let cell = self.buildings[i].cell;
         if self.is_fused(i) {
+            if self.is_trap_of_other(i) {
+                return Some(Reply::Trap);
+            }
             self.charge_at_mut(i)?.snuff();
             self.hear_at(cell, Sound::Place, -10.0, 0.7);
             return Some(Reply::Snuffed(cell));
@@ -255,6 +258,13 @@ impl GameWorld {
             Ok(()) => Reply::Fused(cell),
             Err(haven) => Reply::Unsafe(haven),
         })
+    }
+
+    /// Фитиль, который зажёг луч чужой ловушки (`Dynamite._may_snuff`): иначе налётчик тушил бы её одной лапой.
+    pub(super) fn is_trap_of_other(&self, i: usize) -> bool {
+        let owner = self.buildings[i].builder;
+        let by_beam = self.charge_at(i).is_some_and(|charge| charge.by_beam);
+        by_beam && self.is_open_to_friends() && owner > 0 && !self.may_take(owner, self.uid)
     }
 
     /// Поджечь весь фитиль.
