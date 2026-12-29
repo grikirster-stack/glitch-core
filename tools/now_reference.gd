@@ -6,7 +6,7 @@ extends "res://tools/load_reference.gd"
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD. Двор с работниками — в
 ## tools/farm_goal_reference.gd.
 ## Вулкан, стук снизу и письма Первой семёрки работают как в игре. Перекличка тоже зовёт к ядру. Карточек схем и ярмарки в этой сверке
-## пока нет.
+## пока нет. А зовы к истории инструмент считает как новый движок (STORY_CALLS).
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/now_reference.gd --quit-after 2
@@ -24,6 +24,48 @@ const THINGS: Array[int] = [IDs.I.LOG, IDs.I.LOG, IDs.I.STONE, IDs.I.CLAY, IDs.I
 	IDs.I.CHERRY, IDs.I.MUSHROOM, IDs.I.WHEAT, IDs.I.EGG, IDs.I.MILK]
 const PLANS: Array = [[], ["COLLECTOR"], ["COLLECTOR", "SPORE_BED"], ["COLLECTOR", "SPORE_BED"], ["COLLECTOR", "SPORE_BED", "MIXER"]]
 const BLOCKS: Array[int] = [IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.FOLIAGE, IDs.T.ROOM_PANEL]
+## В игре к части истории зовут пять раз за сеанс, а в новом движке — пять раз к одному шагу: сдвинулось дело — счёт
+## заново (ADR-039, проход 19). Так карточка доводит до седьмого имени. В копии эталона правило новое.
+const STORY_CALLS := {
+	"static var _tired: Array = []": "static var _tired: Array = []\nstatic var _story: Dictionary = {}",
+	"_knock_calls.clear()": "_knock_calls.clear()\n\t_story.clear()",
+	"_part_called(Game.knock.step(p, _tired))": "_story_called(Game.knock.step(p, _tired))",
+	"if _knock_day != Game.day_number:   # посреди дня список не меняем: карточка не перескочит во время зова": "if true:",
+	"_knock_calls.keys().filter(func(part: String) -> bool: return int(_knock_calls[part]) >= KNOCK_TIMES)": "_tired_now(p)",
+	"if _part_turn(Game.knock.step(p, _tired), _knock_day):": "if _story_turn(Game.knock.step(p, _tired)):",
+	"return Game.knock.step(p, _tired)": "return Game.knock.step(p, _tired_now(p))",
+	"static func _part_called(step: Dictionary) -> void:": """## _story — к каждой части: сколько раз подряд звали, в какой день и что было сделано.
+static func _story_turn(step: Dictionary) -> bool:
+	return not step.is_empty() and (_knock_day != Game.day_number or not _story.has(story_part(step)))
+
+
+static func _story_called(step: Dictionary) -> void:
+	var last: Array = _story.get(story_part(step), [0, -1, 0])
+	var done: int = _story_done(step)
+	_story[story_part(step)] = [1 if done > int(last[2]) else int(last[0]) + 1, Game.day_number, maxi(done, int(last[2]))]
+
+
+static func _tired_now(p) -> Array:
+	var tired: Array = []
+	var step: Dictionary = Game.knock.step(p)
+	while not step.is_empty() and _is_tired(step):
+		tired.append(story_part(step))
+		step = Game.knock.step(p, tired)
+	return tired
+
+
+static func _is_tired(step: Dictionary) -> bool:
+	var last: Array = _story.get(story_part(step), [0, -1, 0])
+	return int(last[0]) >= KNOCK_TIMES and _story_done(step) <= int(last[2]) and int(last[1]) != Game.day_number
+
+
+## Каждое имя за озером — новый шаг.
+static func _story_done(step: Dictionary) -> int:
+	return int(step.get("done", 0)) + (10 * Game.star_song.words.size() if story_part(step) == Knock.VOICES_TITLE else 0)
+
+
+static func _part_called(step: Dictionary) -> void:""",
+}
 
 var _voyage: Node
 var _hud: Control
@@ -58,7 +100,7 @@ func _prepare_card() -> void:
 	var fish := "int(load(\"res://scripts/world/cargo_buy.gd\").fish)"
 	_reword("res://scripts/world/farm_goal.gd", {"[SCHOOL, FAIR, ": "[SCHOOL, ",
 			"RUIN_TERMINAL, SCHEME]": "RUIN_TERMINAL]",
-			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"})
+			"Game.wallet() >=": fish + " >=", "Game.wallet() <": fish + " <", ", Game.wallet()]": ", " + fish + "]"}.merged(STORY_CALLS))
 	# Слова под клавиши и пальцы подгоняет устройство, а не карточка.
 	_replace("res://scripts/ui/hud.gd", {"device_words": "(text: String) -> String:\n\treturn text"})
 	# Кошелёк — свой, а не того, кто снимает эталон.

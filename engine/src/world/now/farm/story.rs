@@ -7,7 +7,7 @@ use super::{
         light::{Miss, BEHIND},
         Card,
     },
-    apart, middle, Step,
+    apart, middle, Step, STORY_TIMES,
 };
 use crate::{
     beams::RED,
@@ -39,7 +39,8 @@ const WHO_KNOCKS: [u8; 2] = [5, 6];
 const IN_ROW: &str = "Луч идёт прямо или наискосок — поставь её в один ряд с ростком";
 const GROWS: &str = "Луч горелки растит росток света";
 
-/// К какой части истории ведёт шаг. Счёт зовов у каждой свой: на «ответь» не уйдут зовы к подарку и ростку.
+/// К какой части истории ведёт шаг. Счёт [зовов](Tale) у каждой свой: на «ответь» не уйдут зовы к подарку и
+/// ростку.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Part {
     /// Ответить на стук.
@@ -60,17 +61,49 @@ pub(super) enum Part {
 }
 
 impl Part {
-    pub const COUNT: usize = 8;
+    const COUNT: usize = 8;
+}
+
+/// Зовы к части истории: сколько раз подряд звали, в какой день — последний раз и что тогда было сделано.
+#[derive(Clone, Copy, Debug, Default)]
+struct Calls {
+    times: u8,
+    day: i64,
+    done: i32,
 }
 
 /// Что карточка помнит об истории.
 #[derive(Debug, Default)]
 pub(super) struct Tale {
-    /// К каким частям звали уже сколько можно: мимо них — к следующей.
-    pub tired: [bool; Part::COUNT],
+    calls: [Calls; Part::COUNT],
     /// В какой день и при скольких именах впервые нашлось, что показать лапе: к ней зовут не раньше, чем
     /// назавтра, — сначала пусть котик вернётся сам.
     names: (i64, usize),
+}
+
+impl Tale {
+    /// К этой части ещё не звали.
+    pub fn is_new(&self, part: Part) -> bool {
+        self.calls[part as usize].times == 0
+    }
+
+    /// Позвали к шагу, где сделано `done`. Дело с прошлого зова сдвинулось — счёт заново.
+    pub fn note(&mut self, part: Part, done: i32, day: i64) {
+        let last = &mut self.calls[part as usize];
+        let times = if done > last.done { 0 } else { last.times };
+        *last = Calls {
+            times: times + 1,
+            day,
+            done: last.done.max(done),
+        };
+    }
+
+    /// Звали уже сколько можно, а дело стоит: мимо этой части — к следующей. Но не в день последнего зова:
+    /// карточка ещё на экране.
+    fn is_tired(&self, part: Part, done: i32, day: i64) -> bool {
+        let last = &self.calls[part as usize];
+        last.times >= STORY_TIMES && done <= last.done && last.day != day
+    }
 }
 
 fn step(text: &str, icon: Item, at: Option<Vec2>, done: i32, detail: impl Into<String>) -> Step {
@@ -100,10 +133,10 @@ impl GameWorld {
     /// Следующий шаг истории. `None` — пока звать некуда.
     pub(super) fn story_step(&self, tale: &mut Tale) -> Option<(Part, Step)> {
         use Part::{Ask, Call, Diary, Gift, Names, Paw};
-        if !tale.tired[Part::Meeting as usize] {
-            if let Some(step) = self.meeting_step() {
-                return Some((Part::Meeting, step));
-            }
+        let day = self.clock.day;
+        let meeting = self.meeting_step();
+        if let Some(step) = meeting.filter(|step| !tale.is_tired(Part::Meeting, step.done, day)) {
+            return Some((Part::Meeting, step));
         }
         let is_home = self.has_prologue() && self.yard_stands();
         // К лапе зовут и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть озеро. В день
@@ -126,7 +159,7 @@ impl GameWorld {
                 // Вместо подарка бывает и помятый росток.
                 Gift | Part::Mend => self.gift_step()?,
             };
-            (!tale.tired[part as usize]).then_some((part, step))
+            (!tale.is_tired(part, step.done, day)).then_some((part, step))
         })
     }
 
@@ -193,7 +226,9 @@ impl GameWorld {
         let show = format!("Возьми его в лапку и покажи лапе · {grows}");
         let unseen = format!("Такого цвета лапа ещё не видела · {grows}");
         let words = [show.as_str(), &unseen, &unseen];
-        let step = self.petal_step(self.new_petal(), &self.fresh_petals(), 120, words)?;
+        // Каждое имя — новый шаг: к седьмому зовут так же, как ко второму.
+        let done = 120 + 10 * song.words.len() as i32;
+        let step = self.petal_step(self.new_petal(), &self.fresh_petals(), done, words)?;
         if met.0 == 0 || met.1 != today.1 {
             *met = today;
             return None;
