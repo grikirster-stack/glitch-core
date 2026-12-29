@@ -4,7 +4,7 @@
 
 pub mod words;
 
-use super::{building::is_fair_neighbor, Building, Chest, GameWorld};
+use super::{Building, Chest, GameWorld, LockNews};
 use crate::{
     body::center,
     catalog::{
@@ -138,6 +138,8 @@ pub enum Notice {
     Lack(usize),
     /// Замочек повесили или сняли.
     Lock(bool),
+    /// Замок со значками.
+    Signs(LockNews),
     /// Сундук стал меткой базы.
     Marked,
     /// А этот не станет.
@@ -310,15 +312,6 @@ impl GameWorld {
     pub fn opened(&self) -> Option<usize> {
         let i = self.building_at(self.chest?)?;
         self.buildings[i].chest.is_some().then_some(i)
-    }
-
-    /// Чужой ли это сундук: положить в него можно, а взять — нет. Так заперто всё у соседей по ярмарке
-    /// (`Chest.locked_to`).
-    pub fn is_foreign_chest(&self, i: usize) -> bool {
-        let chest = self.buildings[i].chest.as_ref();
-        chest
-            .and_then(|chest| chest.owner)
-            .is_some_and(is_fair_neighbor)
     }
 
     /// Открыт ли сейчас чужой сундук.

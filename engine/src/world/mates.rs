@@ -81,6 +81,7 @@ macro_rules! own {
             fair: _,
             roll_call: _,
             talk: _,
+            owners: _,
             waters: _,
             critters: _,
             rainbow: _,
@@ -213,6 +214,7 @@ own! {
     effort: Effort,
     covered: Covered,
     answer: Answer,
+    guessed: f64,
     ghost: Option<Ghost>,
     lead: Lead,
     since: Option<f64>,
@@ -340,6 +342,7 @@ impl Mate {
             effort: Effort::default(),
             covered: Covered::default(),
             answer: Answer::default(),
+            guessed: f64::NEG_INFINITY,
             ghost: None,
             lead: Lead::default(),
             since: None,
@@ -361,6 +364,8 @@ pub(super) struct Lessons {
     pub star: bool,
     /// Что лапа из озера ловит солнечного зайчика.
     pub glint: bool,
+    /// Что новый сундук на сервере открыт всем.
+    pub open_chest: bool,
     /// Время игры, когда в последний раз сказали «Чары треснули», что червь шипит на копателя, а Большой
     /// Мур — на теней и что он играет в пас.
     pub cracked: f64,
@@ -377,6 +382,7 @@ impl Default for Lessons {
             feather: false,
             star: false,
             glint: false,
+            open_chest: false,
             cracked: f64::NEG_INFINITY,
             hissed: f64::NEG_INFINITY,
             scared: f64::NEG_INFINITY,

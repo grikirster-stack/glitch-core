@@ -56,6 +56,10 @@ pub enum Denial {
     Shared,
     /// Рабочее место с работником или копилка другого котика.
     Foreign,
+    /// Постройка котика с этим номером: на сервере её снимает только он.
+    Barred(i64),
+    /// Ящик котика с этим номером: на сервере его настраивает только он.
+    Settings(i64),
     /// В норе живёт червь с кличкой под этим номером ([`Worm::name_of`]).
     Inhabited(u8),
     /// За этой постройкой стоит система, которой в ядре ещё нет.
@@ -159,6 +163,7 @@ impl GameWorld {
         let i = self.erect(kind, cell, own)?;
         match kind {
             Kind::Mail | Kind::Pail => {}
+            Kind::Chest => self.open_new_chest(i),
             Kind::Stall => self.open_stall(i),
             _ if farm => self.settle_waiting(i),
             _ => {}
@@ -235,7 +240,9 @@ impl GameWorld {
             Err(Denial::Cramped)
         } else if kind == Kind::SkiRental {
             self.check_rental_limit()
-        } else if let Some(haven) = blast_radius(kind).and_then(|radius| self.haven(at, radius)) {
+        } else if let Some(haven) =
+            blast_radius(kind).and_then(|radius| self.haven(at, radius, self.uid))
+        {
             Err(Denial::Blast(haven))
         } else if wet {
             Err(Denial::Wet)
@@ -281,6 +288,8 @@ impl GameWorld {
             Err(Denial::Permanent)
         } else if is_waiting(building.kind) {
             Err(Denial::Unready)
+        } else if let Some(owner) = self.box_master(i) {
+            Err(Denial::Settings(owner))
         } else {
             Ok(())
         }
@@ -354,6 +363,8 @@ impl GameWorld {
             return Err(Denial::Soiled);
         } else if self.is_fused(i) {
             return Err(Denial::Fused);
+        } else if let Some(owner) = self.barred_by(i) {
+            return Err(Denial::Barred(owner));
         }
         Ok(item)
     }

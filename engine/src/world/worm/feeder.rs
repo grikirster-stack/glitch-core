@@ -155,7 +155,7 @@ impl GameWorld {
             .building_at(cell)
             .filter(|_| day >= self.clock.day - 1)?;
         let (feeder, source) = (&self.buildings[i], &self.buildings[n]);
-        let gives = source.chest.as_ref()?.gives_to(feeder.builder);
+        let gives = self.gives_to(n, feeder.builder);
         (gives && (feeder.kept || !self.is_neighbors(source))).then_some(n)
     }
 

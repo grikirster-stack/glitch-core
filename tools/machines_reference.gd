@@ -17,7 +17,8 @@ const SWAPS := {
 	"machine_base": {"func refresh_plate() -> void:": "func refresh_plate() -> void:\n\treturn"},
 	"chest": {
 		"locked_to(Game.player)": "foreign",
-		"var stash: bool = false": "var stash: bool = false\nvar foreign := false",
+		"if sign_lock():": "if signed:",
+		"var stash: bool = false": "var stash: bool = false\nvar foreign := false\nvar signed := false",
 	},
 	"order_box": {"locked_to(Game.player)": "foreign", "\tcarrier.box = self\n": ""},
 	"request_box": {"locked_to(Game.player)": "foreign"},
@@ -144,6 +145,8 @@ func _run() -> void:
 			_look(kind)
 			canvas.end_list()
 			node.free()
+		# Rust рисует значок в нулевой миг: пламя огонька колышется и на нём.
+		Recorder.clock = 0
 		_open(kinds[kind])
 		node.set_meta("icon", true)
 		# Игра снимает значки днём: солнце успевает зажечь коллектор, огонёк и датчик.
@@ -232,6 +235,7 @@ func _look(kind: String) -> void:
 		"Chest":
 			_flag("stash")
 			_flag("foreign")
+			_flag("signed")
 		"KeeperPost", "CatBed", "Bench":
 			pass
 		"Burner":

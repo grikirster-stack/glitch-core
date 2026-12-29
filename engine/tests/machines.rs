@@ -134,7 +134,7 @@ fn a_building_looks_the_way_its_record_says() {
     };
     let hands: [&dyn Fn(&mut Pen); 5] = [
         &|pen| pen.burner(&burner),
-        &|pen| pen.chest(Lock::Own),
+        &|pen| pen.chest(Lock::Own, false),
         &|pen| pen.lever(true, false),
         &|pen| pen.barrel(2),
         &|pen| {
