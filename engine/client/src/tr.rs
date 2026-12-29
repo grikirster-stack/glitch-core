@@ -540,12 +540,12 @@ impl Lang {
         Some(format!("{}{sign}{count}", self.say_at(thing, depth)?))
     }
 
-    /// Сырьё и счёт, как на карточке «Сейчас»: «Медная руда 2/3».
+    /// Сырьё и счёт, как на карточке «Сейчас»: «Медная руда 2/3», или груз для полёта: «бревно 12».
     fn tallied(self, text: &str, depth: usize) -> Option<String> {
         let (thing, count) = text.rsplit_once(' ')?;
-        let (have, need) = count.split_once('/')?;
         let is_number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
-        if !is_number(have) || !is_number(need) {
+        let mut parts = count.splitn(2, '/');
+        if !parts.all(is_number) {
             return None;
         }
         Some(format!("{} {count}", self.say_at(thing, depth)?))

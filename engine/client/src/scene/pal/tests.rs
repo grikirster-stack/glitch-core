@@ -1,8 +1,17 @@
 //! Котёнок звезды глазами игрока: буква E и плашка, облачко, круги стука сквозь землю и глаза в темноте.
 use super::*;
-use crate::{scene::Trip, screen::Device, worlds, Action};
+use crate::{
+    scene::{rocket::tests::PLAYER, Trip},
+    screen::Device,
+    tr::Lang,
+    worlds, Action,
+};
 use mur_glitch_core::{
-    afar::{temper, Name, ROUND},
+    afar::{
+        pal::{chat, meeting, runaway, RUNS},
+        tales::{tale, TALES},
+        temper, Name, ROUND,
+    },
     body::center,
     canvas::Draw,
     catalog::Tile,
@@ -11,7 +20,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     paws::Hands,
     terrain::Biome,
-    world::{GameWorld, Input, KnockStage, Player},
+    world::{GameWorld, Guide, Input, KnockStage, Player, Port, SightSpot, StarPhase},
     worldgen::Cell,
 };
 
@@ -198,6 +207,149 @@ fn a_silent_one_is_only_eyes_until_there_is_light() {
     assert!(scene.portrait(scene.world.pal.as_ref().unwrap()).hides());
     scene.world.pal.as_mut().unwrap().is_friend = true;
     assert!(is_drawn(scene));
+}
+
+/// Всё, что в этой главе говорят котята, и то, что о них скажет мир.
+fn chapter_lines() -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for wanted in Temper::ALL {
+        lines.extend([wanted.plea(), wanted.wish(), wanted.joy()].map(Into::into));
+        lines.extend((0..3).map(|asked| chat(wanted, asked).into()));
+    }
+    lines.extend((0..RUNS).map(|run| runaway(run).into()));
+    for (round, told) in TALES.iter().enumerate() {
+        lines.push(told.title.into());
+        for seat in 0..ROUND {
+            // У каждой звезды третий слог — своя подвеска, а второй — своя причуда.
+            let name = Name::new([seat as u8; 3]).unwrap();
+            let next = Temper::ALL[seat];
+            lines.extend(meeting(next, name.keepsake(), (tale(round), seat), next));
+            lines.push(format!(
+                "Посадка! Это звезда «{}». {}",
+                name.title(),
+                name.quirk().words()
+            ));
+            let sound = next.sound();
+            lines.push(format!(
+                "Стучит новая звезда: «{sound}». Ответь — позвони в колокольчик у Большого дерева!"
+            ));
+        }
+    }
+    let player = PLAYER;
+    for wanted in Temper::ALL {
+        let mut world = landed(star(), wanted, player);
+        let mut cards = |world: &mut GameWorld| {
+            for _ in 0..90 {
+                world.play(Input::default());
+            }
+            let card = world.now(false).unwrap();
+            lines.extend([card.text, card.title, card.detail, card.counter.into()]);
+            lines.append(&mut world.said);
+        };
+        cards(&mut world);
+        let at = world.pal.as_ref().unwrap().at;
+        world.hero.teleport(at.offset(-30., -11.));
+        cards(&mut world);
+        world.pal.as_mut().unwrap().is_friend = true;
+        cards(&mut world);
+        let stars = [star(), Name::new([1, 2, 3]).unwrap()];
+        for spot in stars.map(|name| SightSpot::Star(Some(name))) {
+            for guide in [Guide::Computer, Guide::Stargazer] {
+                lines.push(world.guide_words(guide, spot));
+            }
+            let sighting = world.sighting(spot);
+            lines.extend([sighting.name, sighting.story, sighting.cargo]);
+        }
+    }
+    lines.extend(home_lines(player));
+    lines.retain(|line| !line.is_empty());
+    lines.sort();
+    lines.dedup();
+    lines
+}
+
+/// Дома: стук, имя, курс к звезде, полёт и колокольчик на дереве.
+fn home_lines(player: Player) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut world = GameWorld::new(HOME, Biome::Meadow, player);
+    world.knock.stage = KnockStage::Done;
+    world.clock.time = 0.85;
+    for phase in [StarPhase::Calls, StarPhase::Hears] {
+        world.afar.phase = phase;
+        lines.extend(world.bell_hint().map(Into::into));
+        let sighting = world.sighting(SightSpot::Star(None));
+        lines.extend([sighting.name, sighting.story]);
+        for guide in [Guide::Computer, Guide::Stargazer] {
+            lines.push(world.guide_words(guide, SightSpot::Star(None)));
+        }
+    }
+    world.befriend_star(star());
+    let to = Port::Star(star());
+    lines.push(world.set_course(to).words(&world));
+    lines.extend(world.course_words());
+    for guide in [Guide::Computer, Guide::Stargazer] {
+        lines.push(world.guide_words(guide, SightSpot::from(to)));
+    }
+    let sighting = world.sighting(SightSpot::from(to));
+    lines.extend([sighting.name, sighting.story, sighting.cargo]);
+    let name = star().title();
+    for line in [
+        "Колокольчик звенит сам, а под лапами тихо. Подними голову: в небе мигает звезда!",
+        "Звезда опять стучит. Ответь ей — позвони в колокольчик у Большого дерева!",
+        "Звезда повторила твой стук! Теперь её видно в телескоп.",
+        "Пушок-сосед: Это не снизу! Гляди, звезда мигает в такт. Она тоже стучит!",
+        "Пушок-сосед: Она тебя слышит! А имени у неё нет. Загляни ночью в телескоп и придумай!",
+        "До колокольчика далеко? Постучи лапой там, где светится земля: звезда увидит!",
+        "Звезда «{}» загорелась на карте полётов!",
+        "Mura даёт звезде имя: «{}»!",
+        "Новый друг! Колокольчик «{}» теперь у тебя: вези его домой, на Большое дерево.",
+        "Колокольчик «{}» висит на Большом дереве. Теперь он звенит каждый вечер!",
+        "Сказка «Где второй носок?» рассказана. Вечером посмотри на небо!",
+        "Кто-то мигает в темноте и молчит. Посвети ему: поставь рядом лампу!",
+        "Красиво! Но это не я. Попробуй ещё: я подожду.",
+        "Заправка пошла! Тени вышли проводить котолёт: «Возвращайся!»",
+        "Груз в трюме котолёта! Летим к звезде «{}».",
+        "Летим к звезде «{}»! 10… 9… 8…",
+        "Летим к звезде «{}»…",
+        "[E] — красная кнопка: летим к звезде «{}»!",
+        "[E] — повесить колокольчик звезды",
+        "[E] — ответить звезде",
+        "Котолёт → «{}»",
+        "Звёзды стучат",
+        "Ответь звезде",
+        "Звезда ждёт имени: сложи его из трёх голосов",
+        "Найди там «{}» и жми «Летим туда!»",
+        "Повесь колокольчик на дерево",
+        "Подойди к колокольчику двора: место на ветке уже есть",
+        "E - познакомиться",
+        "E - поговорить",
+        "E - угостить",
+        "E - спеть имя",
+        "всегда день",
+        "всегда ночь",
+        "Звезда получила имя «{}» — Mura",
+        "Колокольчик звезды «{}» висит на Большом дереве — Mura",
+        "Туда пока нельзя: к звёздам летают из Мурграда.",
+    ] {
+        lines.push(line.replace("{}", &name));
+    }
+    lines
+}
+
+/// Глава переведена на все языки, и в переводах не осталось русских букв.
+#[test]
+fn the_chapter_speaks_every_language() {
+    let is_russian = |line: &str| line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+    let mut left = Vec::new();
+    for line in chapter_lines() {
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let shown = Lang::from_code(code).shown(&line).into_owned();
+            if is_russian(&shown) {
+                left.push(format!("{code}: {line} → {shown}"));
+            }
+        }
+    }
+    assert!(left.is_empty(), "{}", left.join("\n"));
 }
 
 /// Кадры для глаз человека: `MUR_FRAMES=папка cargo test pal_frames -- --ignored`.

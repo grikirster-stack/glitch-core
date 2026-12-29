@@ -555,7 +555,8 @@ impl Scene {
                 Some(SightOffer::Name) => "A/D - края. Пробел - придумать имя. E - закрыть",
                 _ => "A/D - края. Пробел - летим туда. E - закрыть",
             };
-            canvas.label(left, y + tall - 13, 1, &self.labels().line(way), DIM);
+            let way = self.labels().line_in(self.lang, way, self.lang.text(way));
+            canvas.label(left, y + tall - 13, 1, &way, DIM);
         }
     }
 
