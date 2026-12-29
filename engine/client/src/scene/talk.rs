@@ -136,7 +136,8 @@ impl Scene {
             let Some(at) = at.filter(|at| frame.contains(at.x, at.y)) else {
                 continue;
             };
-            let mut bubble = Bubble::new(speech, COLUMNS, LOW);
+            // Слова друга не переводим, но заглавные буквы — языка игрока.
+            let mut bubble = Bubble::told(speech, &speech.text, COLUMNS, LOW, self.lang);
             bubble.rise(lift(bubble.place(at, frame), &placed, HIGH));
             placed.push(bubble.place(at, frame).grow(2.));
             sketch.move_to(at);

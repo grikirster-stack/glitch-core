@@ -48,7 +48,7 @@ impl Scene {
         folk::draw_mark(sketch, Mark::Asks, MARK, kitten.breath);
         if kitten.meows() {
             let at = (kitten.facing * AHEAD, MEOW);
-            plate(sketch, at, "мяу!", (DARK.alpha(0.75), CREAM));
+            plate(sketch, self.lang, at, "мяу!", (DARK.alpha(0.75), CREAM));
         }
         sketch.move_to(Vec2::default());
     }

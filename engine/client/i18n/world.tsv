@@ -343,3 +343,19 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 {host} · вход закрыт	{host} · closed	{host} · cerrado	{host} · fechado	{host} · tertutup	{host} · kapalı
 {host} · {players} из {seats}	{host} · {players} of {seats}	{host} · {players} de {seats}	{host} · {players} de {seats}	{host} · {players} dari {seats}	{host} · {players}/{seats}
 Мир в пути: {share} %	The world is on its way: {share} %	El mundo está en camino: {share} %	O mundo está a caminho: {share} %	Dunia sedang dalam perjalanan: {share} %	Dünya yolda: %{share}
+# Надписи в самом мире: зона копилки, призрак схемы, табло курорта.
+зона: {n} {#шаг|шага|шагов}	zone: {n} {#step|steps}	zona: {n} {#paso|pasos}	zona: {n} {#passo|passos}	zona: {n} langkah	bölge: {n} adım
+{zone}, уровень {level}	{zone}, level {level}	{zone}, nivel {level}	{zone}, nível {level}	{zone}, level {level}	{zone}, seviye {level}
+{nick} строит	{nick} is building	{nick} construye	{nick} está montando	{nick} membangun	{nick} kuruyor
+осталось {n}	{n} left	quedan {n}	faltam {n}	sisa {n}	kalan {n}
+занято {n}	taken {n}	ocupados {n}	ocupados {n}	terisi {n}	dolu {n}
+# Табло курорта: не длиннее шестнадцати букв. «Estación de esquí» на доску не влезает.
+Курорт		Pistas de esquí			
+Прыжок -	Jump -	Salto -	Salto -	Lompat -	Atlayış -
+Прыжок {n} м	Jump {n} m	Salto {n} m	Salto {n} m	Lompat {n} m	Atlayış {n} m
+Скорость -	Speed -	Vel. -	Vel. -	Laju -	Hız -
+Скорость {n} км/ч	Speed {n} km/h	Vel. {n} km/h	Vel. {n} km/h	Laju {n} km/j	Hız {n} km/sa
+Заезд {n} м	Run {n} m	Bajada {n} m	Descida {n} m	Luncur {n} m	Koşu {n} m
+Бум! {n} м	Boom! {n} m	¡Bum! {n} m	Bum! {n} m	Bum! {n} m	Güm! {n} m
+Заезд {n} км/ч	Run {n} km/h	Bajada {n} km/h	Descida {n} km/h	Luncur {n} km/j	Koşu {n} km/sa
+Ждём заезда!	Awaiting a run!	¡Sin bajadas!	Sem descidas!	Menunggu luncur!	Koşu bekleniyor!

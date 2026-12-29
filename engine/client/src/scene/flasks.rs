@@ -107,15 +107,17 @@ impl Scene {
 
     /// «РРРЫ!» и «АПЧХИ!» над головой, буквы обведены.
     pub(super) fn draw_voices(&self, sketch: &mut Canvas) {
+        let lang = self.lang;
         for shout in &self.sparks.shouts {
             let word = shout.word();
+            let said = lang.text(word.text);
             sketch.move_to(shout.at);
-            let left = -text::width(word.text, 1) / 2;
+            let left = -text::width(said, 1) / 2;
             let top = -(word.up.round() as i32) - 7;
             for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-                text::write(sketch, (left + dx, top + dy), word.text, word.edge);
+                text::write_in(sketch, lang, (left + dx, top + dy), said, word.edge);
             }
-            text::write(sketch, (left, top), word.text, word.color);
+            text::write_in(sketch, lang, (left, top), said, word.color);
         }
         sketch.move_to(Vec2::default());
     }

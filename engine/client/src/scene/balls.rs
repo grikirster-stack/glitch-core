@@ -2,7 +2,7 @@
 //! воротами (`_draw` из scripts/machines/toy_goal.gd и toy_hoop.gd). Правила — engine/src/world/ball.rs,
 //! рисунок мячика — engine/src/ball.rs.
 use super::{words::balls as words, Scene};
-use crate::text;
+use crate::{text, tr::Lang};
 use mur_glitch_core::{
     ball,
     canvas::{Canvas, Rect},
@@ -50,11 +50,11 @@ impl Scene {
     }
 }
 
-/// Счёт над воротами и кольцом. После попадания вместо него мигает возглас.
-pub(super) fn draw_score(sketch: &mut Canvas, work: &Work) {
+/// Счёт над воротами и кольцом. После попадания вместо него мигает возглас на языке игрока.
+pub(super) fn draw_score(sketch: &mut Canvas, lang: Lang, work: &Work) {
     let (score, top, shout, color) = match work {
-        Work::Goal(score) => (score, GOAL_TOP, "ГОЛ!", GOAL),
-        Work::Hoop(score) => (score, HOOP_TOP, "ПОПАЛ!", HIT),
+        Work::Goal(score) => (score, GOAL_TOP, lang.text("ГОЛ!"), GOAL),
+        Work::Hoop(score) => (score, HOOP_TOP, lang.text("ПОПАЛ!"), HIT),
         _ => return,
     };
     let (label, ink) = if score.flash <= 0. {
@@ -68,7 +68,7 @@ pub(super) fn draw_score(sketch: &mut Canvas, work: &Work) {
     let (left, low) = (-wide / 2, top - 2);
     let plate = Rect::new((left - 3) as f32, (low - 12) as f32, (wide + 6) as f32, 12.);
     sketch.rect(plate, PLATE);
-    text::write(sketch, (left, low - 9), &label, ink);
+    text::write_in(sketch, lang, (left, low - 9), &label, ink);
 }
 
 #[cfg(test)]
@@ -248,7 +248,7 @@ mod tests {
     fn a_fresh_goal_blinks_over_the_mouth() {
         let label = |work: &Work| {
             let mut sketch = Canvas::default();
-            draw_score(&mut sketch, work);
+            draw_score(&mut sketch, Lang::default(), work);
             let mut dots = sketch.list.into_iter().map(|draw| match draw {
                 Draw::Rect(rect, color) => (rect, color),
                 draw => panic!("{draw:?}"),

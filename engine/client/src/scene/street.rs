@@ -1,10 +1,11 @@
 //! Улица, двор и дикие места в кадре: каждая вещь в своём слое, как в сцене игры. Рядом с
 //! табличкой видно её название, а новая ещё и подсказывает, что здесь.
 use super::{paint::Gallery, Scene};
-use crate::{render::Canvas, text};
+use crate::{render::Canvas, text, tr::Lang};
 use mur_glitch_core::{
     canvas::{self, Rect},
     houses::Moment,
+    lore::Lore,
     math::Vec2,
     street::{self, Street, Thing, Wreck},
     world::{GameWorld, Omen},
@@ -152,20 +153,24 @@ impl Scene {
         }
     }
 
-    /// Текст и подложка в слое указателя масштабируются вместе с ним.
+    /// Текст и подложка в слое указателя масштабируются вместе с ним. Слова дощечек — на языке игрока:
+    /// «← Озеро» — «← Lake», стрелки остаются.
     fn draw_boards(&self, sketch: &mut canvas::Canvas, frame: Rect) {
         let post = yard_sign::position(self.world.land.camp);
         let boards = &self.sights.street.boards;
         let alpha = self.sights.boards.alpha();
+        let lang = self.lang;
         sketch.move_to(post);
         for (row, board) in boards.iter().enumerate() {
-            let width = text::width(&board.text, 1) as f32;
+            let words: Vec<&str> = board.text.split(' ').map(|word| lang.text(word)).collect();
+            let words = words.join(" ");
+            let width = text::width(&words, 1) as f32;
             let (paper, bg, baseline, ink) =
                 yard_sign::board_label(row, boards.len(), width, alpha);
             if paper.moved(post).intersects(frame) {
                 sketch.rect(paper, bg);
                 let top = (baseline.x as i32, baseline.y as i32 - 7);
-                text::write(sketch, top, &board.text, ink);
+                text::write_in(sketch, lang, top, &words, ink);
             }
         }
         sketch.move_to(Vec2::default());
@@ -207,14 +212,32 @@ impl Scene {
             let away = at.distance_to(hero);
             match thing {
                 Thing::Sign(number) if away < READ && Some(number) != self.hidden_sign() => {
-                    title(at, 20, &street.signs[number].title);
+                    title(at, 20, &self.sign_title(&street.signs[number].title));
                 }
                 _ => (),
             }
         }
         if let Some(wreck) = wreck.as_ref().filter(|_| self.sights.is_at_wreck) {
-            title(wreck.recorder(), 14, &wreck.title);
+            title(wreck.recorder(), 14, &self.sign_title(&wreck.title));
         }
+    }
+
+    /// Название таблички на языке игрока: руина — именем мастерской семёрки на нём же, обломок — как в Godot,
+    /// «Небесный чердак» и «Первой семёрки» по отдельности, остальное — по словарю.
+    fn sign_title(&self, title: &str) -> String {
+        let lang = self.lang;
+        if lang == Lang::default() {
+            return title.into();
+        }
+        let world = &self.world;
+        if let Some(i) = world.land.lore.ruins.iter().position(|ruin| ruin == title) {
+            let there = Lore::generate_in(world.home, world.land.seed, lang.tongue());
+            return there.ruins[i].clone();
+        }
+        if let Some(place) = title.strip_suffix(" Первой семёрки") {
+            return format!("{} {}", lang.text(place), lang.text("Первой семёрки"));
+        }
+        lang.shown(title).into_owned()
     }
 }
 
@@ -284,6 +307,43 @@ mod tests {
         s.world.land.has_yard = true;
         tick(&mut s, false);
         assert_eq!(visible(&s), (true, true));
+    }
+
+    /// Пушок, его имя, дощечки двора и названия табличек — на языке игрока.
+    #[test]
+    fn the_yard_and_the_signs_speak_the_players_language() {
+        use crate::{tr::Lang, Action};
+        let russian = |words: &&String| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+        for code in ["en", "es", "pt", "id", "tr"] {
+            let mut s = scene(Biome::Meadow, |land| (land.camp.x - 1, land.camp.y));
+            s.lang = Lang::from_code(code);
+            let at = yard::bell_center(s.world.land.camp);
+            s.world.hero.teleport(at.offset(0., -5.));
+            s.step(|a| a == Action::Use, Press::default());
+            // Облачко сперва растёт, буквы в нём — с восьми десятых роста.
+            for _ in 0..30 {
+                s.step(|_| false, Press::default());
+            }
+            s.world.neighbour.show_name = true;
+            let everywhere = Rect::new(-1e6, -1e6, 2e6, 2e6);
+            let drawn = text::shown(|| {
+                let mut sketch = canvas::Canvas::default();
+                s.draw_neighbour(&mut sketch, everywhere);
+                s.draw_neighbour_speech(&mut sketch, everywhere);
+                s.draw_boards(&mut sketch, everywhere);
+            });
+            let boards = s.sights.street.boards.len();
+            assert!(boards > 0 && drawn.len() >= boards + 2, "{code}: {drawn:?}");
+            let signs = s.sights.street.signs.iter().map(|sign| &sign.title);
+            let wreck = s.sights.wreck.iter().map(|wreck| &wreck.title);
+            let titles: Vec<String> = signs
+                .chain(wreck)
+                .map(|title| s.sign_title(title))
+                .collect();
+            assert!(!titles.is_empty());
+            let left: Vec<_> = drawn.iter().chain(&titles).filter(russian).collect();
+            assert!(left.is_empty(), "{code}: {left:?}");
+        }
     }
 
     #[test]

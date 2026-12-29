@@ -132,14 +132,15 @@ impl Scene {
             Some(_) => LED,
             None => TITLE,
         };
+        let lang = self.lang;
         let rows = [
-            ("Курорт".into(), TITLE),
-            (words::jump(records.jump.0), LED),
-            (words::speed(records.speed.0), LED),
-            (words::last(last), color),
+            (lang.text("Курорт").into(), TITLE),
+            (words::jump(lang, records.jump.0), LED),
+            (words::speed(lang, records.speed.0), LED),
+            (words::last(lang, last), color),
         ];
         for (row, (line, color)) in (0..).zip(rows) {
-            text::write(sketch, (-48, -48 + row * 9), &line, color);
+            text::write_in(sketch, lang, (-48, -48 + row * 9), &line, color);
         }
     }
 }
@@ -161,13 +162,27 @@ mod tests {
     };
     use std::rc::Rc;
 
+    /// На каждом языке, и ни слова по-русски, кроме самого русского.
     #[test]
     fn board_has_room_for_every_line() {
-        let runs = [Run::Jump(999.), Run::Crash(999.), Run::Speed(99)];
-        let last = runs.map(|run| words::last(Some(run)));
-        let lines = [words::jump(999.), words::speed(99), words::last(None)];
-        for line in lines.iter().chain(&last) {
-            assert!(text::width(line, 1) <= 96, "«{line}» не влезет на доску");
+        use crate::tr::Lang;
+        for code in ["ru", "en", "es", "pt", "id", "tr"] {
+            let lang = Lang::from_code(code);
+            let runs = [Run::Jump(999.), Run::Crash(999.), Run::Speed(99)];
+            let last = runs.map(|run| words::last(lang, Some(run)));
+            let lines = [
+                lang.text("Курорт").to_owned(),
+                words::jump(lang, 999.),
+                words::jump(lang, 0.),
+                words::speed(lang, 99),
+                words::speed(lang, 0),
+                words::last(lang, None),
+            ];
+            for line in lines.iter().chain(&last) {
+                assert!(text::width(line, 1) <= 96, "{code}: «{line}» не влезет на доску");
+                let is_russian = line.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+                assert_eq!(is_russian, code == "ru", "{code}: {line}");
+            }
         }
     }
 

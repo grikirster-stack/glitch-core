@@ -623,11 +623,11 @@ impl Scene {
                 .with_crew(cloth);
             pen.building_on(world, i, &self.gallery.album, &mut screens);
             pen.robot_eyes(world, i);
-            balls::draw_score(&mut sketch, &world.buildings[i].work);
+            balls::draw_score(&mut sketch, self.lang, &world.buildings[i].work);
             if world.buildings[i].kind == Machine::Scoreboard {
                 self.draw_records(&mut sketch);
             }
-            fair::draw_words(&mut sketch, world, i);
+            fair::draw_words(&mut sketch, self.lang, world, i);
         }
         sketch.move_to(Vec2::default());
         world.draw_piano_song(&mut sketch, &self.gallery.echo);
@@ -699,9 +699,9 @@ impl Scene {
                 if mask.is_none() && shade.kind == Shadow::Doppel {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
-                    let name = lore.crew[lore.impostor].full_name();
+                    let name = lore.crew[lore.impostor].full_name_in(self.lang.tongue());
                     let left = -text::width(&name, 1) / 2;
-                    text::write(&mut sketch, (left, -24), &name, NAME);
+                    text::write_in(&mut sketch, self.lang, (left, -24), &name, NAME);
                 }
             }
         }
@@ -720,7 +720,8 @@ impl Scene {
         for shade in world.phantoms.iter().filter(marked) {
             if near.contains(shade.position.x, shade.position.y) {
                 sketch.move_to(shade.position);
-                sketch.faded(shade.haze(), |sketch| fair::draw_signs(sketch, shade));
+                let lang = self.lang;
+                sketch.faded(shade.haze(), |sketch| fair::draw_signs(sketch, lang, shade));
             }
         }
         for &i in &built {

@@ -2,7 +2,7 @@
 //! облачко реплики (`_draw` из scripts/entities/village_cat.gd и city_cat.gd,
 //! scripts/ui/speech_bubble.gd).
 use super::{words, Scene};
-use crate::text;
+use crate::{text, tr::Lang};
 use mur_glitch_core::{
     beast::Beast,
     canvas::{Canvas, Rect},
@@ -57,7 +57,7 @@ impl Scene {
                 name_place(&self.lang.shout(self.lang.text(NPCS[npc].name))).moved(body.at)
             });
             let over = match &body.speech {
-                Some(speech) => Bubble::new(speech, COLUMNS, low - 2).place(body.at, frame),
+                Some(speech) => self.bubble(speech, COLUMNS, low - 2).place(body.at, frame),
                 None => Rect::new(-6., (low - 11) as f32, 12., 12.).moved(body.at),
             };
             name.into_iter().chain([over])
@@ -163,10 +163,16 @@ impl Scene {
             let Some(speech) = speech else { continue };
             if REACH.moved(at).intersects(frame) {
                 sketch.move_to(at);
-                Bubble::new(speech, columns, low).draw(sketch, at, frame);
+                self.bubble(speech, columns, low).draw(sketch, at, frame);
             }
         }
         sketch.move_to(Vec2::default());
+    }
+
+    /// Облачко жителя или горожанина. Ядро пишет реплику по-русски, а здесь она на языке игрока и с его
+    /// кнопками, как в ленте (`say` из village_cat.gd).
+    pub(super) fn bubble(&self, speech: &Speech, columns: usize, low: i32) -> Bubble {
+        Bubble::told(speech, &self.tell(&speech.text), columns, low, self.lang)
     }
 
     /// Плашка: с кем поговорит клавиша E.
@@ -256,17 +262,26 @@ pub(super) struct Bubble {
     /// Доля роста и непрозрачность.
     grown: f64,
     alpha: f64,
+    /// Чьими заглавными буквами писать.
+    lang: Lang,
 }
 
 impl Bubble {
     const ROW: i32 = 9;
 
+    #[cfg(test)]
     pub(super) fn new(speech: &Speech, columns: usize, low: i32) -> Self {
+        Self::told(speech, &speech.text, columns, low, Lang::default())
+    }
+
+    /// Облачко со словами `words` вместо слов самой реплики: перевод или реплика друга как есть.
+    pub(super) fn told(speech: &Speech, words: &str, columns: usize, low: i32, lang: Lang) -> Self {
         Self {
-            lines: text::wrap(&speech.text, columns),
+            lines: text::wrap(words, columns),
             low,
             grown: speech.age / GROW,
             alpha: (speech.left / FADE).clamp(0., 1.),
+            lang,
         }
     }
 
@@ -308,7 +323,7 @@ impl Bubble {
         let top = self.low - tall as i32 + 3;
         for (row, line) in (0..).zip(&self.lines) {
             let place = (left, top + Self::ROW * row);
-            text::write(sketch, place, line, INK.alpha(self.alpha));
+            text::write_in(sketch, self.lang, place, line, INK.alpha(self.alpha));
         }
     }
 }
@@ -386,6 +401,44 @@ mod tests {
         );
         live(&mut scene, 7.);
         assert_eq!(bubble(&mut scene), None);
+    }
+
+    /// Ответ жителя в облачке — на языке игрока, как в Godot (`say` переводит реплику). Каждого жителя
+    /// спрашиваем по разу, а его ответ читаем на каждом языке.
+    #[test]
+    fn every_villager_answers_in_the_players_language() {
+        let russian = |words: &str| words.chars().any(|ch| matches!(ch, 'А'..='я' | 'Ё' | 'ё'));
+        let villagers = visit(ELDER).world.villagers.len();
+        let mut heard = Vec::new();
+        for npc in 0..villagers {
+            let mut scene = visit(npc);
+            if scene.world.villagers[npc].is_gone {
+                continue;
+            }
+            ask(&mut scene);
+            live(&mut scene, 0.5);
+            let Some(said) = scene.world.villagers[npc].body.speech.clone() else {
+                continue;
+            };
+            heard.push(NPCS[npc].name);
+            for code in ["en", "es", "pt", "id", "tr"] {
+                scene.lang = crate::tr::Lang::from_code(code);
+                let drawn = text::shown(|| scene.settle());
+                let told = scene.tell(&said.text);
+                assert!(
+                    drawn.iter().any(|words| told.contains(words.as_str())),
+                    "{code}: облачка «{told}» не видно"
+                );
+                let left: Vec<_> = drawn.iter().filter(|words| russian(words)).collect();
+                assert!(
+                    left.is_empty(),
+                    "{code}, {}: «{}» → {left:?}",
+                    NPCS[npc].name,
+                    said.text
+                );
+            }
+        }
+        assert!(heard.len() >= 4, "ответили только {heard:?}");
     }
 
     #[test]

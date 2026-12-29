@@ -1,5 +1,5 @@
 //! Надписи пиксельными буквами. Системные шрифты не нужны.
-use crate::render::Canvas;
+use crate::{render::Canvas, tr::Lang};
 use mur_glitch_core::{
     canvas::{self, Rect},
     catalog::Rgba,
@@ -19,8 +19,22 @@ pub(crate) fn fit(dots: i32) -> usize {
 }
 
 /// Надпись в мире: она темнеет ночью вместе с тем, кто под ней. `(left, y)` — угол первой буквы.
-pub(crate) fn write(sketch: &mut canvas::Canvas, (left, y): (i32, i32), text: &str, color: Rgba) {
-    for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
+pub(crate) fn write(sketch: &mut canvas::Canvas, at: (i32, i32), text: &str, color: Rgba) {
+    write_in(sketch, Lang::default(), at, text, color);
+}
+
+/// То же заглавными буквами этого языка: по-турецки у «i» точка остаётся. Перевести слова — дело того, кто
+/// пишет: ему же по ним мерить плашку.
+pub(crate) fn write_in(
+    sketch: &mut canvas::Canvas,
+    lang: Lang,
+    (left, y): (i32, i32),
+    text: &str,
+    color: Rgba,
+) {
+    #[cfg(test)]
+    SHOWN.with_borrow_mut(|shown| shown.iter_mut().for_each(|shown| shown.push(text.into())));
+    for (i, ch) in text.chars().flat_map(|ch| lang.upper(ch)).enumerate() {
         for (row, bits) in glyph(ch).into_iter().enumerate() {
             for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
                 let (x, y) = (left + i as i32 * PITCH + column, y + row as i32);
