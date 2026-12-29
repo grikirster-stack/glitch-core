@@ -361,7 +361,7 @@ impl GameWorld {
 
     // ---------------------------------------------------------------- ГРЯДКА
 
-    fn bed(&self, i: usize) -> Option<&SporeBed> {
+    pub(super) fn bed(&self, i: usize) -> Option<&SporeBed> {
         match &self.buildings[i].work {
             Work::SporeBed(bed) => Some(bed),
             _ => None,
@@ -390,7 +390,7 @@ impl GameWorld {
     }
 
     /// Стена на белом луче, который дошёл бы до грядки.
-    fn white_wall(&self, bed: Cell) -> Option<Cell> {
+    pub(super) fn white_wall(&self, bed: Cell) -> Option<Cell> {
         let mut best = None;
         let mut least = (WIDTH + HEIGHT) as i32;
         let white = |point: &&Break| point.wall && point.color == WHITE;
@@ -420,37 +420,57 @@ impl GameWorld {
             && self.known().has_blueprint(Item::COLLECTOR)
     }
 
-    /// Что сделать, чтобы к грядке пришёл луч, и у какой постройки. `None` — нужен коллектор,
-    /// а чертежа на него нет.
-    fn lead_beam(&self, bed: usize) -> Option<(&'static str, Option<usize>)> {
+    /// Что сделать, чтобы к грядке пришёл луч, как и у какой постройки (`BeamGoal.step`). `None` — нужен
+    /// коллектор, а чертежа на него нет.
+    pub(super) fn lead_beam(&self, bed: usize) -> Option<Lead> {
         let Some(i) = self.near_collector(bed) else {
-            let words = if self.bag.count_of(Item::COLLECTOR) > 0 {
-                "Поставь коллектор у грядки · На уровне грядки, под открытым небом"
+            let (line, plate) = if self.bag.count_of(Item::COLLECTOR) > 0 {
+                (
+                    "Поставь коллектор у грядки",
+                    "На уровне грядки, под открытым небом",
+                )
             } else if self.known().has_blueprint(Item::COLLECTOR) {
-                "Сделай коллектор · Открой рецепт на карточке"
+                ("Сделай коллектор", "Открой рецепт на карточке")
             } else {
                 return None;
             };
-            return Some((words, None));
+            return Some(Lead {
+                line,
+                plate,
+                at: None,
+            });
         };
         let (from, to) = (self.buildings[i].cell, self.buildings[bed].cell);
         let (x, y) = (to.x - from.x, to.y - from.y);
         let open = matches!(self.buildings[i].work, Work::Collector(sky) if sky.open);
         let dir = usize::from(self.beams.placed()[i].dir & 7);
-        let words = if self.buildings[i].broken {
-            "Почини коллектор · Почини камнем или хламом"
+        let (line, plate) = if self.buildings[i].broken {
+            ("Почини коллектор", "Почини камнем или хламом")
         } else if !open {
-            "Открой небо над коллектором · Убери крышу над коллектором"
+            ("Открой небо над коллектором", "Убери крышу над коллектором")
         } else if x != 0 && y != 0 {
-            "Поставь коллектор на уровне грядки · Оставь прямой проход для луча"
+            (
+                "Поставь коллектор на уровне грядки",
+                "Оставь прямой проход для луча",
+            )
         } else if STEPS[dir] == (x.signum(), y.signum()) {
-            "Проверь путь от коллектора до грядки"
+            ("", "Проверь путь от коллектора до грядки")
         } else if self.focus.touch {
-            "Поверни коллектор к грядке · «Строить» · тап по коллектору"
+            (
+                "Поверни коллектор к грядке",
+                "«Строить» · тап по коллектору",
+            )
         } else {
-            "Поверни коллектор к грядке · Правая кнопка мыши по коллектору"
+            (
+                "Поверни коллектор к грядке",
+                "Правая кнопка мыши по коллектору",
+            )
         };
-        Some((words, Some(i)))
+        Some(Lead {
+            line,
+            plate,
+            at: Some(i),
+        })
     }
 
     /// Почему на грядке не растёт волокно, что с этим сделать и куда идти.
@@ -488,8 +508,27 @@ impl GameWorld {
             let name = self.catalog.item_name(Item::SPORE_BED);
             return (format!("{name}: {why}"), at);
         }
-        let (words, place) = todo.unwrap_or_default();
-        let to = place.map(|to| middle(self.buildings[to].cell));
-        (words.into(), to.unwrap_or(at))
+        let lead = todo.unwrap_or_default();
+        let to = lead.at.map(|to| middle(self.buildings[to].cell));
+        (lead.words(), to.unwrap_or(at))
+    }
+}
+
+/// Шаг к белому лучу: что сделать, как и у какой постройки. Пустое `line` — осталось проверить путь луча.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Lead {
+    pub(super) line: &'static str,
+    pub(super) plate: &'static str,
+    pub(super) at: Option<usize>,
+}
+
+impl Lead {
+    /// Что и как одной строкой: «Поверни коллектор к грядке · Правая кнопка мыши по коллектору».
+    fn words(&self) -> String {
+        if self.line.is_empty() {
+            self.plate.into()
+        } else {
+            format!("{} · {}", self.line, self.plate)
+        }
     }
 }

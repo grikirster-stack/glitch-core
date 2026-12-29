@@ -238,6 +238,15 @@ fn first_day_frames() {
             save(&trip.app, "01-start");
             trip.live(20.0);
             save(&trip.app, "02-twenty-seconds");
+            // «?» на карточке: помощь световой мастерской.
+            let button = trip.scene().help_area();
+            if let Some([x, y, wide, tall]) = button {
+                trip.scene().press_help((x + wide / 2, y + tall / 2));
+                trip.live(0.3);
+                save(&trip.app, "02-workshop-help");
+                trip.scene().world_mut_for_tests().show_help(false);
+                trip.live(0.3);
+            }
             for (action, name) in [
                 (crate::Action::Bag, "03-bag"),
                 (crate::Action::Journal, "04-journal"),
