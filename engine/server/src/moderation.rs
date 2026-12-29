@@ -9,16 +9,29 @@
 //! время замурлыкать свой текст. Никого не выгоняют. Сказано только ему, остальным мир ничего не сообщает. Срок
 //! помнит `sanctions.json`: перезаход и перезапуск его не снимают, а владелец снимает, убрав запись.
 //!
+//! Свой текст гостей приходит сюда раньше, чем в ход ([`Moderation::ask`]). Частота, повтор, фильтр слов и срок
+//! мурчания решаются сразу, а смысл читает [цензор](censor): пока он думает, реплику не слышит никто. Цензор включён, но
+//! замолчал — свой текст закрыт, говорят готовыми фразами (ADR-014, § 3.12).
+//!
 //! Жалоба игрока (слой 5) ложится в окно — метки, причина и номер реплики — и в `reports.jsonl` вместе со словами,
 //! которые слышал сервер. По жалобе окно пишется сразу, и служба читает разговор, не дожидаясь своего срока.
 
-use mur_glitch_core::{godot::Variant, world::Crossing};
+mod censor;
+mod retell;
+
+use censor::{Censor, Ruling, Voice};
+use mur_glitch_core::{
+    chat::{self, Note, Talker, Words},
+    godot::Variant,
+    world::Crossing,
+};
 use mur_glitch_net::{sip, Reason};
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, VecDeque},
     fmt::Write as _,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
+    mem::take,
     path::{Path, PathBuf},
 };
 
@@ -41,6 +54,11 @@ const VERDICT_BYTES: u64 = 64 * 1024;
 /// Жалоб в окне — не больше стольких последних. Файл жалоб длиннее — прежний уходит в `reports.1.jsonl`.
 const REPORTS_MAX: usize = 8;
 const REPORTS_BYTES: u64 = 1 << 20;
+/// Скольких говоривших сервер помнит. Кто вышел и вернулся, того счёт не начинается заново.
+const TALKERS: usize = 256;
+/// Окно не записалось — пробуем снова через столько секунд, а в журнал пишем не чаще раза в столько.
+const RETRY_SEC: f64 = 0.5;
+const COMPLAIN_SEC: f64 = 60.0;
 /// Что мир пишет сам и стирает через срок хранения: в жалобах слова детей.
 const OWN_FILES: [&str; 3] = ["log.jsonl", "reports.jsonl", "reports.1.jsonl"];
 
@@ -51,6 +69,13 @@ pub const NOTE_PURR_10: &str =
     "Так говорить в игре нельзя. Десять минут твои слова будут мурчанием";
 pub const NOTE_PURR_DAY: &str = "Так говорить в игре нельзя. До завтра твои слова будут мурчанием";
 pub const NOTE_PARDON: &str = "Твои слова снова слышны как обычно";
+/// А это — тому, чью реплику замурлыкал или пересказал цензор.
+pub const NOTE_LINE: &str = "Эти слова прозвучали мурчанием: так говорить в игре не надо";
+pub const NOTE_LINE_SELF: &str = "Эти слова прозвучали мурчанием: не рассказывай о себе в чате";
+pub const NOTE_RETOLD: &str = "Кот-цензор пересказал твои слова мягче: грубить в игре не надо";
+
+/// Как журнал зовёт того, кого уже нет в мире.
+const GONE: &str = "игрок, который уже вышел";
 
 const CATEGORIES: [(&str, &str); 7] = [
     ("lure", "уговор уйти из игры"),
@@ -119,6 +144,24 @@ pub struct Advice {
     pub step: &'static str,
 }
 
+/// Счёт тех, кто говорит своими словами: частота, повтор, плохие слова. Перезаход его не обнуляет.
+#[derive(Default)]
+struct Talkers(VecDeque<(i64, Talker)>);
+
+impl Talkers {
+    fn of(&mut self, uid: i64) -> &mut Talker {
+        let known = self.0.iter().position(|(known, _)| *known == uid);
+        let i = known.unwrap_or_else(|| {
+            if self.0.len() >= TALKERS {
+                self.0.pop_front();
+            }
+            self.0.push_back((uid, Talker::default()));
+            self.0.len() - 1
+        });
+        &mut self.0[i].1
+    }
+}
+
 /// Что сделать с миром и что сказать в журнал сервера после шага модератора.
 #[derive(Debug, Default)]
 pub struct Deeds {
@@ -140,14 +183,21 @@ pub struct Moderation {
     /// Пришла жалоба: окно пишем сразу, служба по ней читает разговор не дожидаясь своего срока.
     urgent: bool,
     flushed: i64,
+    /// До какой секунды не пробуем писать окно снова и не жалуемся на это в журнал.
+    retry: f64,
+    quiet: f64,
     polled: i64,
     pruned: i64,
     /// Номер последнего решения службы, которое мы уже видели.
     seen: i64,
     /// Метка → до какой секунды Unix замурлыкан.
     purred: BTreeMap<String, i64>,
-    /// Кто играл на прошлом шаге: пришедшим заново напоминаем их срок.
-    present: BTreeSet<i64>,
+    censor: Censor,
+    talkers: Talkers,
+    /// Что накопилось между шагами.
+    deeds: Deeds,
+    /// Что сервер последним сказал в журнал: закрыт ли свой текст.
+    said_closed: bool,
 }
 
 impl Moderation {
@@ -159,28 +209,45 @@ impl Moderation {
             mode,
             key: secret(&folder.join("tag_secret.txt"))?,
             ban_key: secret(&root.join("moderation").join("tag_secret.txt"))?,
+            censor: Censor::new(folder.join("lines.json")),
             folder,
             world: world.into(),
             serial: 0,
             seq: 0,
             lines: VecDeque::new(),
             reports: VecDeque::new(),
-            dirty: false,
+            // Пустое окно тоже пишем: служба берётся за мир, когда видит его окно, а что в нём уже было, не судит.
+            dirty: true,
             urgent: false,
             flushed: 0,
+            retry: f64::NEG_INFINITY,
+            quiet: f64::NEG_INFINITY,
             polled: 0,
             pruned: now,
             seen: 0,
             purred: BTreeMap::new(),
-            present: BTreeSet::new(),
+            talkers: Talkers::default(),
+            deeds: Deeds::default(),
+            said_closed: false,
         };
         moderation.resume(now);
         moderation.prune(now);
         Ok(moderation)
     }
 
+    /// Сколько секунд реплика ждёт цензора, 0 — ни одной: тогда её только правят.
+    pub fn with_hold(mut self, seconds: f64) -> Self {
+        self.censor.hold = seconds;
+        self
+    }
+
     pub fn folder(&self) -> &Path {
         &self.folder
+    }
+
+    /// Свой текст закрыт: сервер верит цензору, а тот включён, но молчит.
+    pub fn is_text_closed(&self, now: i64) -> bool {
+        self.mode == Mode::Act && self.censor.is_silent(now)
     }
 
     /// Метка игрока в окне и сроках.
@@ -242,7 +309,46 @@ impl Moderation {
         self.purred = read_sanctions(&self.folder.join("sanctions.json"), now).unwrap_or_default();
     }
 
-    /// Игрок сказал это, и так его услышали все. `phrase` — готовая фраза: она фон разговора, а судит служба свой текст.
+    /// Котик хочет сказать это своими словами. Сразу решаем то, что не ждёт модели, а смысл прочтёт цензор. `clock` —
+    /// часы сервера в секундах: они, в отличие от `now`, назад не ходят.
+    pub fn ask(&mut self, uid: i64, line: &chat::Line, now: i64, clock: f64) {
+        let purrs = self
+            .purred
+            .get(&self.tag(uid))
+            .map_or(0, |until| until - now);
+        let is_closed = self.is_text_closed(now);
+        let talker = self.talkers.of(uid);
+        if purrs > 0 {
+            talker.hush(clock + purrs as f64);
+        }
+        let judged = match is_closed {
+            // Закрытый текст никуда не идёт, даже в счёт частоты.
+            true => Err(Some(Note::Rest)),
+            false => talker.judge(clock, chat::Mode::Text, &Words::Text(line.clone())),
+        };
+        let note = match &judged {
+            Ok((_, note)) | Err(note) => *note,
+        };
+        if let Some(note) = note.filter(|&note| talker.is_news(clock, note)) {
+            let note = Crossing::Tell(uid, note.words().into());
+            self.deeds.crossings.push(note);
+        }
+        let Ok((heard, _)) = judged else {
+            return;
+        };
+        let n = match note {
+            // Мурчание замурлыканного судить незачем: в окно оно не идёт.
+            Some(Note::Purrs) => 0,
+            _ => {
+                self.heard(uid, false, &heard, now);
+                self.serial
+            }
+        };
+        let holds = self.mode == Mode::Act;
+        self.censor.add(n, uid, heard, holds, now, clock);
+    }
+
+    /// Эту реплику слышат все: в окно. `phrase` — готовая фраза: она фон разговора, а судит служба свой текст.
     pub fn heard(&mut self, uid: i64, phrase: bool, text: &str, now: i64) {
         if self.mode == Mode::Off || text.trim().is_empty() {
             return;
@@ -263,13 +369,14 @@ impl Moderation {
     }
 
     /// Жалоба игрока: в окно — без слов, они там уже есть, — и в файл жалоб мира, со словами. Ников и номеров
-    /// профилей нет и тут, только метки. `said` — слова, на которые жалуются, как их слышал сервер.
+    /// профилей нет и тут, только метки. `said` — реплика, на которую жалуются: её номер в окне (ноль — неизвестен)
+    /// и слова, как их слышали все. Прозвучала она мурчанием — взрослый всё равно прочтёт сами слова.
     pub fn report(
         &mut self,
         from: i64,
         on: i64,
         reason: Reason,
-        said: Option<&str>,
+        said: Option<(u64, &str)>,
         now: i64,
     ) -> io::Result<()> {
         if self.mode == Mode::Off {
@@ -277,11 +384,17 @@ impl Moderation {
         }
         let ban_tag = self.ban_tag(on);
         let on = self.tag(on);
-        let said = said.map(clean);
-        let line = said.as_ref().and_then(|said| {
+        let said = said.map(|(n, text)| (n, clean(text)));
+        let line = said.as_ref().and_then(|(n, text)| {
             let mut lines = self.lines.iter().rev();
-            lines.find(|line| line.who == on && line.text == *said)
+            let is_it = |line: &Line| match n {
+                0 => line.text == *text,
+                n => line.n == *n,
+            };
+            lines.find(|line| line.who == on && is_it(line))
         });
+        let words = line.map(|line| line.text.clone());
+        let words = words.or(said.map(|(_, text)| text));
         let filed = Filed {
             t: now,
             from: self.tag(from),
@@ -295,7 +408,7 @@ impl Moderation {
             quote(&filed.on),
             filed.reason,
             filed.n,
-            quote(said.as_deref().unwrap_or("")),
+            quote(words.as_deref().unwrap_or("")),
             quote(&ban_tag),
         );
         self.reports.push_back(filed);
@@ -312,25 +425,34 @@ impl Moderation {
         file.write_all(record.as_bytes())
     }
 
-    /// Раз в шаг сервера. `present` — кто сейчас играет: номер профиля и ник для журнала.
-    pub fn step(&mut self, present: &[(i64, String)], now: i64) -> Deeds {
-        let mut deeds = Deeds::default();
+    /// Раз в шаг сервера. `present` — кто сейчас играет: номер профиля и ник для журнала. `clock` — часы сервера,
+    /// те же, что у [`Moderation::ask`].
+    pub fn step(&mut self, present: &[(i64, String)], now: i64, clock: f64) -> Deeds {
+        let mut deeds = take(&mut self.deeds);
         if self.mode == Mode::Off {
             return deeds;
         }
-        self.welcome(present, now, &mut deeds);
+        let is_here = |uid| present.iter().any(|(here, _)| *here == uid);
+        self.censor.keep_present(is_here);
         let is_old = |t: i64| now - t >= WINDOW_SEC;
         if self.lines.front().is_some_and(|line| is_old(line.t))
             || self.reports.front().is_some_and(|filed| is_old(filed.t))
         {
             self.dirty = true;
         }
-        if self.dirty && (self.urgent || now - self.flushed >= FLUSH_SEC) {
+        // Реплику держит цензор — окно ему нужно сейчас.
+        let is_urgent = self.urgent || self.censor.is_awaited();
+        if self.dirty && clock >= self.retry && (is_urgent || now - self.flushed >= FLUSH_SEC) {
             self.flushed = now;
+            // На Windows файл бывает занят: его как раз читает служба.
             if let Err(error) = self.flush(now) {
-                deeds
-                    .said
-                    .push(format!("МОДЕРАТОР: окно разговора не записалось: {error}"));
+                self.retry = clock + RETRY_SEC;
+                if clock >= self.quiet {
+                    self.quiet = clock + COMPLAIN_SEC;
+                    deeds
+                        .said
+                        .push(format!("МОДЕРАТОР: окно разговора не записалось: {error}"));
+                }
             }
         }
         if now - self.polled >= POLL_SEC {
@@ -338,6 +460,11 @@ impl Moderation {
             self.reload_sanctions(present, now, &mut deeds);
             self.poll(present, now, &mut deeds);
         }
+        self.censor.poll(clock);
+        for voice in self.censor.step(clock) {
+            self.pronounce(voice, present, now, clock, &mut deeds);
+        }
+        self.note_closing(now, &mut deeds);
         if now - self.pruned >= PRUNE_SEC {
             self.pruned = now;
             self.prune(now);
@@ -345,21 +472,96 @@ impl Moderation {
         deeds
     }
 
-    /// Вернувшемуся котику мир снова напоминает срок: в самом мире он мог и кончиться, пока сервер спал.
-    fn welcome(&mut self, present: &[(i64, String)], now: i64, deeds: &mut Deeds) {
-        let uids: BTreeSet<i64> = present.iter().map(|(uid, _)| *uid).collect();
-        for &uid in uids.difference(&self.present) {
-            let left = self
-                .purred
-                .get(&self.tag(uid))
-                .map_or(0, |until| until - now);
-            if left > 0 {
-                deeds
-                    .crossings
-                    .push(Crossing::Purr(uid, left.min(i64::from(u32::MAX)) as u32));
-            }
+    /// Реплика дождалась: её услышат или поправят. Плохая идёт в тот же счёт, что и слова из списков.
+    fn pronounce(
+        &mut self,
+        voice: Voice,
+        present: &[(i64, String)],
+        now: i64,
+        clock: f64,
+        deeds: &mut Deeds,
+    ) {
+        let Voice {
+            n,
+            uid,
+            text,
+            is_late,
+            ruling,
+        } = voice;
+        // С `advise` реплика давно прозвучала как есть, и ответ цензора — только совет.
+        let acts = self.mode == Mode::Act;
+        if acts || ruling == Ruling::Passed {
+            deeds.crossings.push(match is_late {
+                true => Crossing::Mend(n, text),
+                false => Crossing::Say(uid, n, text),
+            });
         }
-        self.present = uids;
+        let (category, done, advised) = match ruling {
+            Ruling::Passed => return,
+            Ruling::Purred(category) => (category, "замурлыкана", "замурлыкать"),
+            Ruling::Retold | Ruling::RetoldLater => (retell::RUDE, "пересказана", "пересказать"),
+        };
+        let player = present.iter().find(|(here, _)| *here == uid);
+        let nick = player.map_or(GONE, |(_, nick)| nick.as_str());
+        let name = name_of(&CATEGORIES, category);
+        let late = if is_late {
+            ", ответ опоздал"
+        } else {
+            ""
+        };
+        deeds.said.push(match acts {
+            true => format!("МОДЕРАТОР: цензор — {nick}: {name}. Реплика {done}{late}"),
+            false => format!("МОДЕРАТОР: цензор — {nick}: {name}. Совет: {advised} реплику"),
+        });
+        // Сводка владельца (constellation.py reports) считает записи `line`: у одной реплики она одна.
+        let event = match ruling {
+            Ruling::RetoldLater => "retell",
+            _ => "line",
+        };
+        self.log(
+            now,
+            &format!(
+                "\"event\":\"{event}\",\"n\":{n},\"who\":{},\"category\":\"{category}\",\
+                 \"acted\":{acts},\"retold\":{},\"late\":{is_late},\"tag\":{}",
+                quote(&self.tag(uid)),
+                !matches!(ruling, Ruling::Purred(_)),
+                quote(&self.ban_tag(uid))
+            ),
+        );
+        if !acts {
+            return;
+        }
+        let note = match ruling {
+            Ruling::RetoldLater => NOTE_RETOLD,
+            _ if self.talkers.of(uid).strike(clock) => Note::WillPurr.words(),
+            Ruling::Retold => NOTE_RETOLD,
+            _ if category == "overshare" => NOTE_LINE_SELF,
+            _ => NOTE_LINE,
+        };
+        deeds.crossings.push(Crossing::Tell(uid, note.into()));
+    }
+
+    /// Свой текст закрылся или открылся: в журнал — одной строкой на перемену.
+    fn note_closing(&mut self, now: i64, deeds: &mut Deeds) {
+        let is_closed = self.is_text_closed(now);
+        if is_closed == self.said_closed {
+            return;
+        }
+        self.said_closed = is_closed;
+        deeds.said.push(match (is_closed, self.censor.is_on(now)) {
+            (true, _) => {
+                let why = match self.censor.why.as_str() {
+                    "" => String::new(),
+                    why => format!(" ({why})"),
+                };
+                format!(
+                    "МОДЕРАТОР: цензор молчит{why} — свой текст закрыт: котики говорят готовыми фразами. Открыть \
+                     его без цензора — флаг --moderator=off"
+                )
+            }
+            (false, true) => "МОДЕРАТОР: цензор снова читает реплики — свой текст открыт".into(),
+            (false, false) => "МОДЕРАТОР: цензора здесь больше не ждут — свой текст открыт".into(),
+        });
     }
 
     fn flush(&mut self, now: i64) -> io::Result<()> {
@@ -424,7 +626,7 @@ impl Moderation {
             .unwrap_or_default();
         for advice in list.iter().filter_map(check).take(VERDICTS_MAX) {
             let player = present.iter().find(|(uid, _)| self.tag(*uid) == advice.who);
-            let nick = player.map_or("игрок, который уже вышел", |(_, nick)| nick.as_str());
+            let nick = player.map_or(GONE, |(_, nick)| nick.as_str());
             let step_name = name_of(&STEPS, advice.step);
             let ban_tag = player.map_or(String::new(), |(uid, _)| self.ban_tag(*uid));
             let category = name_of(&CATEGORIES, advice.category);
@@ -465,11 +667,6 @@ impl Moderation {
                         .said
                         .push(format!("МОДЕРАТОР: срок не записался: {error}"));
                 }
-                if let Some(uid) = uid {
-                    deeds
-                        .crossings
-                        .push(Crossing::Purr(uid, (until - now) as u32));
-                }
             }
             if let Some(uid) = uid {
                 deeds.crossings.push(Crossing::Tell(uid, note.into()));
@@ -504,9 +701,13 @@ impl Moderation {
             .collect();
         self.purred = saved;
         for who in pardoned {
+            let key = self.key;
+            let talkers = self.talkers.0.iter_mut();
+            for (_, talker) in talkers.filter(|(uid, _)| tag_of(key, *uid) == who) {
+                talker.hush(0.0);
+            }
             let player = present.iter().find(|(uid, _)| self.tag(*uid) == who);
             if let Some((uid, nick)) = player {
-                deeds.crossings.push(Crossing::Purr(*uid, 0));
                 deeds
                     .crossings
                     .push(Crossing::Tell(*uid, NOTE_PARDON.into()));
@@ -595,16 +796,11 @@ fn check(raw: &Variant) -> Option<Advice> {
     {
         return None;
     }
-    let why = raw
-        .text("why", "")
-        .chars()
-        .take(WHY_MAX)
-        .map(|c| if c.is_control() { ' ' } else { c });
     Some(Advice {
         who: who.into(),
         category,
         confidence: confidence.clamp(0.0, 1.0),
-        why: why.collect::<String>().trim().into(),
+        why: one_line(raw.text("why", "")),
         step,
     })
 }
@@ -625,6 +821,13 @@ fn clean(text: &str) -> String {
         .filter(|c| !c.is_control())
         .take(TEXT_MAX)
         .collect()
+}
+
+/// Слова службы одной строкой журнала.
+fn one_line(text: &str) -> String {
+    let line = text.chars().take(WHY_MAX);
+    let line = line.map(|c| if c.is_control() { ' ' } else { c });
+    line.collect::<String>().trim().into()
 }
 
 fn name_of(table: &[(&str, &'static str)], key: &str) -> &'static str {

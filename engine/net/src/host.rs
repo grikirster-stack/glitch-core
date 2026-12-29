@@ -15,7 +15,7 @@ use crate::{
     write, Next, BUILD, CHECK, SEATS, SECOND,
 };
 use mur_glitch_core::{
-    chat::is_name,
+    chat::{is_name, Line, Words},
     terrain::Biome,
     world::{Command, Crossing, GameWorld, Guest, Input, Turn},
 };
@@ -191,6 +191,9 @@ pub struct Host {
     repairs: u32,
     /// Жалобы гостей сервера: кто и что прислал. Дома жаловаться некому — взрослый рядом.
     reports: Vec<(i64, Report)>,
+    /// Свой текст гостей идёт не в ход, а сюда: что из него услышат, решит сервер.
+    keeps_text: bool,
+    lines: Vec<(i64, Line)>,
     /// Кого владелец сервера не пускает, по номеру профиля. Решает человек, а не игра.
     barred: Box<dyn Fn(i64) -> bool + Send>,
     /// Встречи, которым вход закрыли: пакет «нельзя» мог потеряться, и на их стук отвечаем тем же.
@@ -232,6 +235,8 @@ impl Host {
             astray: Vec::new(),
             repairs: 0,
             reports: Vec::new(),
+            keeps_text: false,
+            lines: Vec::new(),
             barred: Box::new(|_| false),
             shut: VecDeque::new(),
             locks: BTreeMap::new(),
@@ -281,6 +286,18 @@ impl Host {
         core::mem::take(&mut self.reports)
     }
 
+    /// Дальше свой текст гостей в ход не идёт: сервер берёт его в [`Host::take_lines`], решает, что услышат
+    /// остальные, и говорит это событием [`Crossing::Say`]. Поэтому и переделанная игра чужого текста, каким его
+    /// написали, не увидит. Готовые фразы идут как шли.
+    pub fn keep_text(&mut self) {
+        self.keeps_text = true;
+    }
+
+    /// Что гости написали с прошлого раза: номер профиля и строка.
+    pub fn take_lines(&mut self) -> Vec<(i64, Line)> {
+        take(&mut self.lines)
+    }
+
     /// Владелец сервера решил, кому вход закрыт. Кто из них уже играет, того отключаем сразу, и он узнаёт
     /// почему. В ответе — их номера профилей и ники.
     pub fn bar(&mut self, barred: impl Fn(i64) -> bool + Send + 'static) -> Vec<(i64, String)> {
@@ -301,7 +318,8 @@ impl Host {
         gone
     }
 
-    /// Событие сервера в ближайший ход: решение модератора, слова одному котику. Пока все спят, ходов нет.
+    /// Событие сервера в ближайший ход: реплика, прошедшая цензора, слова одному котику. Пока все спят, ходов
+    /// нет.
     pub fn cross(&mut self, crossing: Crossing) {
         if !self.is_asleep() {
             self.crossings.push(crossing);
@@ -617,7 +635,14 @@ impl Host {
             inputs.push(input);
             eaten.push(count);
             let now = friend.deeds.len().min(DEEDS);
-            deeds.extend(friend.deeds.drain(..now).map(|deed| (seat, deed)));
+            for deed in friend.deeds.drain(..now) {
+                match deed {
+                    Command::Say(Words::Text(line)) if self.keeps_text => {
+                        self.lines.push((uid, line));
+                    }
+                    deed => deeds.push((seat, deed)),
+                }
+            }
         }
         let turn = Turn {
             unix,

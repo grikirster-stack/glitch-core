@@ -103,6 +103,8 @@ pub enum Note {
     /// Плохих слов слишком много: дальше мурчание.
     WillPurr,
     Purrs,
+    /// Цензор сервера молчит, и свой текст закрыт (ADR-014, § 3.12).
+    Rest,
 }
 
 impl Note {
@@ -118,6 +120,7 @@ impl Note {
                 "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
             }
             Self::Purrs => "Сейчас твои слова слышны мурчанием. Готовые фразы — как обычно",
+            Self::Rest => "Кот-цензор отдыхает. Пока говори готовыми фразами",
         }
     }
 }
@@ -237,8 +240,9 @@ impl Talker {
         self.digits.iter().map(|(_, digits)| digits).sum::<usize>() >= DIGITS
     }
 
-    /// Ещё одно плохое сообщение. Набралось слишком много — дальше мурчание.
-    fn strike(&mut self, now: f64) -> bool {
+    /// Ещё одно плохое сообщение. Набралось слишком много — дальше мурчание. Сюда же идёт реплика, которую
+    /// счёл плохой цензор сервера.
+    pub fn strike(&mut self, now: f64) -> bool {
         self.strikes.push(now);
         self.strikes.retain(|at| now - at <= STRIKE_WINDOW);
         let is_enough = self.strikes.len() >= STRIKES;

@@ -1,19 +1,22 @@
 //! Сервер от входа до перезапуска: мир спит без гостей, просыпается с первым и переживает остановку.
 use mur_glitch_core::{
     catalog::Item,
-    chat::Mode,
+    chat::{purr, Line, Mode as Chat, Words},
     godot::Variant,
     hero::Keys,
     inventory::Stack,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{save, Command, GameWorld, Guest, Input, Player, Purse, Slot, Sower},
+    world::{save, Command, Crossing, GameWorld, Guest, Input, Player, Purse, Slot, Sower},
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
-    End, Host, Next, Status, Visit,
+    End, Host, Next, Reason, Report, Status, Visit,
 };
-use mur_server::{Hall, News, Vault};
+use mur_server::{
+    moderation::{Mode, NOTE_LINE},
+    Complaint, Hall, Moderation, News, Vault,
+};
 use std::path::PathBuf;
 
 const PLAYER: Player = Player {
@@ -46,6 +49,8 @@ struct Cat {
     world: Option<GameWorld>,
     /// Что ему сказал мир.
     said: Vec<String>,
+    /// Что сказали другие и он сам своими словами: номер профиля и слова.
+    heard: Vec<(i64, String)>,
 }
 
 impl Cat {
@@ -54,6 +59,7 @@ impl Cat {
             visit: Visit::new(ether.wire(wire), Ether::address(1), guest(uid, nick)),
             world: None,
             said: Vec::new(),
+            heard: Vec::new(),
         }
     }
 
@@ -64,6 +70,11 @@ impl Cat {
                 (Next::World(bytes), world) => *world = GameWorld::from_snapshot(&bytes),
                 (Next::Turn(turn), Some(world)) => {
                     world.take_turn(&turn);
+                    for crossing in turn.crossings {
+                        if let Crossing::Say(uid, _, words) = crossing {
+                            self.heard.push((uid, words));
+                        }
+                    }
                     let seat = world.seat_of(self.visit.uid()).unwrap();
                     world.pass_turn(seat);
                     self.said.append(&mut world.said);
@@ -102,7 +113,7 @@ fn hall(ether: &Ether, world: GameWorld, since: i64) -> Hall {
 fn fresh() -> GameWorld {
     let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
     world.take_purse(Purse::default(), 7);
-    world.open_to_guests(Mode::Text);
+    world.open_to_guests(Chat::Text);
     world
 }
 
@@ -213,7 +224,7 @@ fn a_restart_keeps_the_world_and_everyones_things() {
 
     let (save, _) = Vault::read(vault.path()).unwrap().unwrap();
     let mut world = GameWorld::open(save, PLAYER).unwrap();
-    world.open_to_guests(Mode::Text);
+    world.open_to_guests(Chat::Text);
     let ether = Ether::new(Air::default());
     let mut new = hall(&ether, world, NOON);
     let mut cat = Cat::new(&ether, 2, 77, "Пушок");
@@ -290,7 +301,7 @@ fn a_saved_world_opens_with_the_things_of_everyone_who_played() {
     let players = save.data.get("players").and_then(Variant::as_dictionary);
     assert_eq!(players.unwrap().0.len(), 1);
     let mut world = GameWorld::open(save, PLAYER).unwrap();
-    world.open_to_guests(Mode::Text);
+    world.open_to_guests(Chat::Text);
     world.join(guest(77, "Пушок"));
     world.pass_turn(0);
     assert_eq!(world.bag.slots[5], Stack::new(Item::BUTTON, 5));
@@ -315,7 +326,7 @@ fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
         assert_eq!(at, since, "срок считают от ухода, не от перезапуска");
         assert!(saved.data.get("server_slept_at").is_none());
         let mut world = GameWorld::open(saved, PLAYER).unwrap();
-        world.open_to_guests(Mode::Text);
+        world.open_to_guests(Chat::Text);
         game = hall(&ether, world, at);
     }
     let mut cat = Cat::new(&ether, 2, 77, "Мура");
@@ -329,86 +340,123 @@ fn two_empty_restarts_keep_the_original_rest_and_do_not_grow_the_world_twice() {
     std::fs::remove_dir_all(folder).unwrap();
 }
 
+/// Сервер с модератором, как в `main.rs`, и котики в гостях.
+struct Watched {
+    ether: Ether,
+    hall: Hall,
+    watch: Moderation,
+    cats: Vec<Cat>,
+    steps: u32,
+    journal: Vec<String>,
+}
+
+impl Watched {
+    fn now(&self) -> i64 {
+        NOON + i64::from(self.steps / 60)
+    }
+
+    fn live(&mut self, steps: u32) {
+        for _ in 0..steps {
+            self.steps += 1;
+            let (now, clock) = (self.now(), f64::from(self.steps) / 60.);
+            let news = self.hall.step(now);
+            let journal = self.hall.consult(&mut self.watch, &news, now, clock);
+            self.journal.extend(journal);
+            for cat in &mut self.cats {
+                cat.step(Input::default(), Vec::new());
+            }
+            self.ether.tick();
+        }
+    }
+
+    fn say(&mut self, who: usize, words: &str) {
+        let words = Command::Say(Words::Text(Line::new(words)));
+        self.cats[who].step(Input::default(), vec![words]);
+    }
+
+    /// Служба жива и ответила: `verdicts` — как в `lines.json`.
+    fn answer(&self, verdicts: &str) {
+        let alive = self.now();
+        let text = format!(r#"{{"alive":{alive},"hold":true,"verdicts":[{verdicts}]}}"#);
+        std::fs::write(self.watch.folder().join("lines.json"), text).unwrap();
+    }
+}
+
 #[test]
-fn a_moderator_verdict_reaches_every_world_through_the_turn() {
-    use mur_glitch_core::chat::{Line, Words};
-    use mur_server::moderation::{Mode as Watch, Moderation, NOTE_PURR_10};
+fn own_words_pass_the_censor_before_anyone_hears_them() {
     let ether = Ether::new(Air::default());
     let mut hall = hall(&ether, fresh(), NOON);
-    let mut mura = Cat::new(&ether, 2, 77, "Мура");
-    let mut pushok = Cat::new(&ether, 3, 78, "Пушок");
-    live(&ether, &mut hall, &mut [&mut mura, &mut pushok], 300, NOON);
-    let folder = std::env::temp_dir().join(format!("mur-hall-moderator-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    let mut watch = Moderation::open(Watch::Act, &folder, "Мурград", NOON).unwrap();
-    // Мура говорит, сервер слышит то же, что все, и пишет окно.
-    let talk = |cat: &mut Cat, words: &str| {
-        cat.step(
-            Input::default(),
-            vec![Command::Say(Words::Text(Line::new(words)))],
-        );
+    hall.keep_text();
+    let root = folder("censor");
+    let watch = Moderation::open(Mode::Act, &root, "Мурград", NOON).unwrap();
+    let cats = [(2, 77, "Мура"), (3, 78, "Пушок")];
+    let cats = cats.map(|(wire, uid, nick)| Cat::new(&ether, wire, uid, nick));
+    let mut room = Watched {
+        ether,
+        hall,
+        watch,
+        cats: cats.into(),
+        steps: 0,
+        journal: Vec::new(),
     };
-    talk(&mut mura, "пойдём строить");
-    let mut heard = Vec::new();
-    for step in 0..120 {
-        for news in hall.step(NOON + 5 + step / 60) {
-            if let News::Heard(uid, is_phrase, words) = news {
-                watch.heard(uid, is_phrase, &words, NOON + 5);
-                heard.push((uid, words));
-            }
-        }
-        mura.step(Input::default(), Vec::new());
-        pushok.step(Input::default(), Vec::new());
-        ether.tick();
-    }
-    assert_eq!(heard, [(77, "пойдём строить".to_string())]);
-    watch.step(&hall.present(), NOON + 6);
-    let window = std::fs::read_to_string(watch.folder().join("window.json")).unwrap();
-    assert!(window.contains("пойдём строить") && !window.contains("Мура"));
-    // Служба решила: замурлыкать Муру на десять минут. Решение уходит в ход, и миры у всех одинаковые.
-    let tag = watch.tag(77);
-    std::fs::write(
-        watch.folder().join("verdict.json"),
-        format!(r#"{{"id":1,"verdicts":[{{"who":"{tag}","category":"bullying","confidence":0.9,"why":"","step":"purr10"}}]}}"#),
-    )
-    .unwrap();
-    let deeds = watch.step(&hall.present(), NOON + 10);
-    assert_eq!(deeds.crossings.len(), 2);
-    deeds
-        .crossings
-        .into_iter()
-        .for_each(|crossing| hall.cross(crossing));
-    live(
-        &ether,
-        &mut hall,
-        &mut [&mut mura, &mut pushok],
-        120,
-        NOON + 10,
-    );
-    assert!(mura.said.iter().any(|said| said == NOTE_PURR_10));
-    assert!(!pushok.said.iter().any(|said| said == NOTE_PURR_10));
-    talk(&mut mura, "а давай лучше копать");
-    let mut purred = None;
-    for step in 0..120 {
-        for news in hall.step(NOON + 15 + step / 60) {
-            if let News::Heard(77, _, words) = news {
-                purred = Some(words);
-            }
-        }
-        mura.step(Input::default(), Vec::new());
-        pushok.step(Input::default(), Vec::new());
-        ether.tick();
-    }
-    let purred = purred.expect("сервер слышит Муру");
-    assert_ne!(purred, "а давай лучше копать");
-    let _ = std::fs::remove_dir_all(folder);
+    room.live(300);
+    room.answer("");
+    room.live(200);
+
+    // Пушок обижает. Пока цензор думает, этого не слышит никто, потом все слышат одно и то же мурчание.
+    let bad = "уходи, с тобой никто не играет";
+    room.say(1, bad);
+    room.live(60);
+    assert!(room.cats.iter().all(|cat| cat.heard.is_empty()));
+    room.answer(r#"{"n":1,"v":"bad","category":"bullying","confidence":0.9}"#);
+    room.live(60);
+    let heard = [(78, purr(bad))];
+    assert!(room.cats.iter().all(|cat| cat.heard == heard));
+    let told = |cat: &Cat| cat.said.iter().any(|said| said == NOTE_LINE);
+    assert_eq!([told(&room.cats[0]), told(&room.cats[1])], [false, true]);
+    assert_eq!(room.journal.len(), 1);
+
+    // На мурчание можно пожаловаться, а взрослый прочтёт, что было сказано на самом деле.
+    let report = Report {
+        on: 78,
+        reason: Reason::Rude,
+        words: purr(bad),
+    };
+    room.cats[0].visit.report(&report);
+    room.live(30);
+    let reports = std::fs::read_to_string(room.watch.folder().join("reports.jsonl")).unwrap();
+    assert!(reports.contains(bad) && reports.contains("\"n\":1"));
+
+    // Цензор замолчал — свой текст закрыт у всех, и у того, кто вошёл только что. Вернулся — открыт.
+    room.live(16 * 60);
+    let late = Cat::new(&room.ether, 4, 79, "Клёпа");
+    room.cats.push(late);
+    room.live(200);
+    let rests = |room: &mut Watched| {
+        let worlds = room.cats.iter_mut().map(Cat::world);
+        worlds
+            .map(|world| world.is_text_resting())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(rests(&mut room), [true; 3]);
+    room.say(0, "ау");
+    room.live(200);
+    assert!(room.cats.iter().all(|cat| cat.heard.len() < 2));
+    room.answer("");
+    room.live(200);
+    assert_eq!(rests(&mut room), [false; 3]);
+    room.say(0, "ау");
+    room.live(30);
+    room.answer(r#"{"n":2,"v":"ok"}"#);
+    room.live(30);
+    let last = (77, "ау".to_string());
+    assert!(room.cats.iter().all(|cat| cat.heard.last() == Some(&last)));
+    assert_eq!(room.hall.repairs(), 0);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn a_report_is_checked_against_what_the_server_heard() {
-    use mur_glitch_core::chat::{Line, Words};
-    use mur_glitch_net::{Reason, Report};
-    use mur_server::Complaint;
     let ether = Ether::new(Air::default());
     let mut hall = hall(&ether, fresh(), NOON);
     let mut mura = Cat::new(&ether, 2, 77, "Мура");
@@ -468,7 +516,7 @@ fn a_report_is_checked_against_what_the_server_heard() {
                 on: 78,
                 on_nick: "Пушок".into(),
                 reason: Reason::Rude,
-                said: Some("отдай кирку".into()),
+                said: Some((0, "отдай кирку".into())),
             },
             Complaint {
                 from: 78,
@@ -490,10 +538,7 @@ fn a_report_is_checked_against_what_the_server_heard() {
     let complaints = complaints(news);
     assert_eq!(complaints.len(), 1);
     assert_eq!(
-        (
-            complaints[0].on_nick.as_str(),
-            complaints[0].said.as_deref()
-        ),
-        ("Пушок", Some("отдай кирку"))
+        (complaints[0].on_nick.as_str(), complaints[0].said.clone()),
+        ("Пушок", Some((0, "отдай кирку".to_string())))
     );
 }

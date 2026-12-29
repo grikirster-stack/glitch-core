@@ -3,7 +3,7 @@
 
 use super::GameWorld;
 use crate::{
-    chat::{Mode, Talker, Words},
+    chat::{Mode, Note, Talker, Words},
     state::State,
 };
 use alloc::{string::String, vec::Vec};
@@ -15,6 +15,8 @@ const TALKERS: usize = 256;
 pub(super) struct Talk {
     /// Чем здесь можно говорить: решает хозяин мира.
     pub mode: Mode,
+    /// Цензор сервера замолчал: пока он не вернётся, говорят готовыми фразами (ADR-014, § 3.12).
+    pub rests: bool,
     /// Сколько секунд мир открыт друзьям.
     pub time: f64,
     talkers: Vec<(i64, Talker)>,
@@ -32,12 +34,6 @@ impl Talk {
         });
         &mut self.talkers[i].1
     }
-
-    /// Модератор решил: столько секунд свой текст этого котика слышен мурчанием. Ноль снимает срок.
-    pub(super) fn purr(&mut self, uid: i64, seconds: f64) {
-        let until = self.time + seconds.max(0.0);
-        self.talker(uid).hush(until);
-    }
 }
 
 impl GameWorld {
@@ -46,14 +42,24 @@ impl GameWorld {
         self.talk.mode
     }
 
+    /// Закрыт ли свой текст, пока отдыхает цензор сервера. Кто только вошёл, узнаёт это из снимка.
+    pub fn is_text_resting(&self) -> bool {
+        self.talk.rests
+    }
+
     /// Котик, чей ход, сказал это друзьям. В ответе — что они услышат.
     pub(super) fn speak(&mut self, words: &Words) -> Option<String> {
         if !self.is_open_to_friends() {
             return None;
         }
-        let (mode, now) = (self.talk.mode, self.talk.time);
+        let (mode, now, rests) = (self.talk.mode, self.talk.time, self.talk.rests);
         let talker = self.talk.talker(self.uid);
-        let (heard, note) = match talker.judge(now, mode, words) {
+        let judged = match words {
+            // Закрытый текст никуда не идёт, даже в счёт частоты.
+            Words::Text(_) if rests => Err(Some(Note::Rest)),
+            _ => talker.judge(now, mode, words),
+        };
+        let (heard, note) = match judged {
             Ok((heard, note)) => (Some(heard), note),
             Err(note) => (None, note),
         };

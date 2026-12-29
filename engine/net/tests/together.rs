@@ -8,7 +8,7 @@ use mur_glitch_core::{
     paws::Hands,
     skills::Skills,
     terrain::{Biome, Lands},
-    world::{Command, GameWorld, Guest, Input, Player, Purse, Sower, STEP},
+    world::{Command, Crossing, GameWorld, Guest, Input, Player, Purse, Sower, STEP},
 };
 use mur_glitch_net::{
     ether::{Air, Ether},
@@ -140,6 +140,9 @@ struct Seat {
     /// Число мира на некоторых ходах, по часам мира.
     digests: BTreeMap<u64, u64>,
     turns: u32,
+    /// Что в ходах говорили сами котики — готовой ли фразой — и что за них сказал сервер.
+    spoken: Vec<bool>,
+    let_through: Vec<(i64, String)>,
 }
 
 impl Seat {
@@ -184,6 +187,8 @@ impl Seat {
             paws: Paws::new(seed),
             digests: BTreeMap::new(),
             turns: 0,
+            spoken: Vec::new(),
+            let_through: Vec::new(),
         }
     }
 
@@ -221,6 +226,16 @@ impl Seat {
                     let world = self.world.as_mut().unwrap();
                     world.take_turn(&turn);
                     self.turns += 1;
+                    for (_, deed) in &turn.deeds {
+                        if let Command::Say(words) = deed {
+                            self.spoken.push(matches!(words, Words::Phrase(_)));
+                        }
+                    }
+                    for crossing in &turn.crossings {
+                        if let Crossing::Say(uid, _, words) = crossing {
+                            self.let_through.push((*uid, words.clone()));
+                        }
+                    }
                     let time = (world.clock.seconds / STEP).round() as u64;
                     if time.is_multiple_of(100) {
                         world.share_turn();
@@ -909,6 +924,40 @@ fn a_report_reaches_only_the_server_and_a_home_host_ignores_it() {
     idle(&ether, &mut [&mut host, &mut friend], 100);
     assert!(host.hosting().take_reports().is_empty());
     assert_eq!(friend.status(), Status::Playing);
+}
+
+#[test]
+fn own_words_go_to_the_server_first_and_nobody_else_sees_them() {
+    let ether = Ether::new(AWFUL);
+    let mut server = Seat::server(ether.wire(1), 8);
+    server.hosting().keep_text();
+    let mut mura = Seat::guest(ether.wire(2), 77, "Мура");
+    let mut pushok = Seat::guest(ether.wire(3), 78, "Пушок");
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 400);
+    let line = Line::new("ну ты и дебил, иди сюда");
+    let words = [Words::Text(line.clone()), Words::Phrase(5)].map(Command::Say);
+    mura.step(Input::default(), words.into());
+    ether.tick();
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 200);
+    // Фраза прошла сразу, а слов в ходе нет ни у кого: они у сервера, и ровно такие, какими их написали.
+    for seat in [&server, &mura, &pushok] {
+        assert_eq!(seat.spoken, [true]);
+        assert!(seat.let_through.is_empty());
+    }
+    assert_eq!(server.hosting().take_lines(), [(77, line)]);
+    assert!(server.hosting().take_lines().is_empty());
+
+    // Что услышат, решает он, и слышат это все одинаково.
+    let heard = Crossing::Say(77, 1, "ну ты и мяф, иди сюда".into());
+    server.hosting().cross(heard);
+    idle(&ether, &mut [&mut server, &mut mura, &mut pushok], 200);
+    for seat in [&server, &mura, &pushok] {
+        assert_eq!(
+            seat.let_through,
+            [(77, "ну ты и мяф, иди сюда".to_string())]
+        );
+    }
+    assert!(agree(&server, &pushok) >= 2);
 }
 
 #[test]

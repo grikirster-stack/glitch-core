@@ -185,7 +185,8 @@ impl Past {
     pub fn encode(&mut self, turn: &Turn, eaten: &[u64]) -> Vec<u8> {
         let players = turn.inputs.len();
         assert!(players <= crate::SERVER_SEATS && eaten.len() == players);
-        assert!(players == self.presses.len() || !turn.crossings.is_empty());
+        let moved = turn.crossings.iter().any(Crossing::moves_seats);
+        assert!(players == self.presses.len() || moved);
         let clock = turn.unix != self.unix;
         let flags = [clock, !turn.crossings.is_empty(), !turn.deeds.is_empty()];
         let flags = flags.iter().rev();
@@ -198,9 +199,11 @@ impl Past {
             signed(turn.unix.wrapping_sub(self.unix), &mut out);
         }
         if !turn.crossings.is_empty() {
-            // Места сдвинулись, прошлый ввод уже не о тех.
-            self.presses = vec![Press::default(); players];
             turn.crossings.write(&mut out);
+        }
+        if moved {
+            // Прошлый ввод уже не о тех.
+            self.presses = vec![Press::default(); players];
         }
 
         let mut marks = vec![0; players.div_ceil(2)];
@@ -247,6 +250,8 @@ impl Past {
         let mut crossings = Vec::<Crossing>::new();
         if head & 2 != 0 {
             crossings = State::read(input)?;
+        }
+        if crossings.iter().any(Crossing::moves_seats) {
             self.presses = vec![Press::default(); players];
         }
         if self.presses.len() != players {
@@ -275,6 +280,40 @@ impl Past {
         };
         input.is_empty().then_some(Move { turn, eaten })
     }
+}
+
+#[test]
+fn words_of_the_server_do_not_send_everyones_buttons_again() {
+    let mut input = Input::default();
+    (input.keys.right, input.hands.at) = (true, Vec2::new(300.25, -40.5));
+    let mut turn = Turn {
+        inputs: vec![input; crate::SERVER_SEATS],
+        crossings: vec![Crossing::Notice(String::new())],
+        ..Turn::default()
+    };
+    let presses = vec![Press::default(); crate::SERVER_SEATS];
+    let mut writer = Past { unix: 0, presses };
+    let mut reader = writer.clone();
+    let eaten = vec![1; crate::SERVER_SEATS];
+    let mut size = |turn: &Turn| {
+        let bytes = writer.encode(turn, &eaten);
+        let read = reader.decode(&bytes).unwrap().turn;
+        assert!(read
+            .inputs
+            .iter()
+            .all(|read| Press::from(read) == Press::from(&input)));
+        assert_eq!(read.crossings.len(), turn.crossings.len());
+        bytes.len()
+    };
+    let first = size(&turn);
+    // Кнопки те же, а сказано ещё раз. Кто-то вошёл или вышел — места сдвинулись, и кнопки шлём заново.
+    let said = size(&turn);
+    turn.crossings = vec![Crossing::Part(7)];
+    let moved = size(&turn);
+    assert!(
+        said < 50 && first > 200 && moved > 200,
+        "{first} {said} {moved}"
+    );
 }
 
 #[test]
