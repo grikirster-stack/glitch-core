@@ -900,7 +900,8 @@ fn quote(text: &str) -> String {
     out
 }
 
-/// Тайна для меток: шестнадцать случайных байт, один раз на папку.
+/// Тайна для меток: шестнадцать случайных байт, один раз на папку. Папка бывает общей, и два сервера придумывают
+/// тайну разом: остаётся та, что легла первой.
 pub(crate) fn secret(path: &Path) -> io::Result<[u64; 2]> {
     let parse = |text: &str| -> Option<[u64; 2]> {
         let text = text.trim();
@@ -910,7 +911,8 @@ pub(crate) fn secret(path: &Path) -> io::Result<[u64; 2]> {
             u64::from_str_radix(&text[16..], 16).ok()?,
         ])
     };
-    if let Some(key) = fs::read_to_string(path).ok().as_deref().and_then(parse) {
+    let read = || fs::read_to_string(path).ok().as_deref().and_then(parse);
+    if let Some(key) = read() {
         return Ok(key);
     }
     use std::hash::{BuildHasher, RandomState};
@@ -918,6 +920,18 @@ pub(crate) fn secret(path: &Path) -> io::Result<[u64; 2]> {
         RandomState::new().hash_one(1u8),
         RandomState::new().hash_one(2u8),
     ];
-    write_atomic(path, &format!("{:016x}{:016x}\n", key[0], key[1]))?;
-    Ok(key)
+    let text = format!("{:016x}{:016x}\n", key[0], key[1]);
+    if path.exists() {
+        // Испорченную заменяем.
+        write_atomic(path, &text)?;
+        return Ok(key);
+    }
+    let draft = path.with_extension(format!("{}.new", std::process::id()));
+    fs::write(&draft, text)?;
+    let placed = fs::hard_link(&draft, path);
+    fs::remove_file(&draft)?;
+    match placed {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(read().unwrap_or(key)),
+        placed => placed.map(|()| key),
+    }
 }

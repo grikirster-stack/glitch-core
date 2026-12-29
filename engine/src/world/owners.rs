@@ -178,12 +178,15 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ СУНДУКИ
 
-    /// Заперт ли сундук для чужих. Чужое у соседей по ярмарке заперто везде.
+    /// Заперт ли сундук для чужих. Чужое у соседей по ярмарке и запас соседа по миру заперты везде.
     fn is_locked_up(&self, i: usize) -> bool {
         let building = &self.buildings[i];
         let Some(chest) = &building.chest else {
             return false;
         };
+        if self.is_neighbors(building) {
+            return true;
+        }
         let is_shut = building.kind != Kind::Chest || matches!(chest.padlock, Padlock::On(_));
         chest.owner.is_some_and(|owner| {
             is_fair_neighbor(owner) || owner > 0 && is_shut && self.is_served()

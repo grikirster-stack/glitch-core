@@ -142,9 +142,10 @@ impl GameWorld {
         format!("{}:{}", self.land.seed, self.clock.day)
     }
 
-    /// Что сегодня просит город. `None` — ратуши тут нет, а в мастерской на доске одни объявления.
+    /// Что сегодня просит город. `None` — ратуши тут нет, а в мастерской и в мире сервера на доске одни объявления.
     pub fn errand(&self) -> Option<Errand> {
-        self.hall().filter(|_| !self.is_workshop())?;
+        let is_plain = !self.is_workshop() && !self.has_pack();
+        self.hall().filter(|_| is_plain)?;
         Some(Errand {
             is_done: self.city.done == self.errand_key(),
             ..Errand::of(self.land.seed, self.clock.day)

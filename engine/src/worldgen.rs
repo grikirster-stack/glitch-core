@@ -108,6 +108,8 @@ pub(crate) enum Plan {
     Flat,
     /// Глава кампании: Большого дерева у лагеря нет, там встаёт её база.
     Story,
+    /// Мир сервера со своим файлом: край обычный, но без двора у лагеря, курорта, вулкана и мурозавра.
+    Town,
 }
 
 /// Табличка: название видно издалека, подсказка приходит при первом подходе.
@@ -217,6 +219,12 @@ impl World {
         Self::planned(Plan::Full, home_seed, seed, biome, refuge)
     }
 
+    /// Край, куда прилетели из мира со своим файлом.
+    pub(crate) fn visit_town(home_seed: i64, seed: i64, biome: Biome) -> Self {
+        let refuge = hidden::place(seed, biome);
+        Self::planned(Plan::Town, home_seed, seed, biome, refuge)
+    }
+
     pub(crate) fn planned(
         plan: Plan,
         home_seed: i64,
@@ -314,15 +322,21 @@ impl World {
             self.place_obsidian_flows();
             return;
         }
+        let is_town = plan == Plan::Town;
         self.place_lakes();
         if self.biome == Biome::Snow {
             self.freeze_water();
-            self.place_resort();
+            if !is_town {
+                self.place_resort();
+            }
         }
-        if plan != Plan::Story {
+        if plan == Plan::Full {
             self.place_yard();
         }
         self.place_way();
+        if is_town {
+            return self.place_obsidian_flows();
+        }
         self.place_murosaur();
         self.place_volcano();
         self.place_obsidian_flows();

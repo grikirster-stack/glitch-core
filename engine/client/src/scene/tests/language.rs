@@ -165,6 +165,12 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
     };
     let denials = denials.chain(farm(0)).chain(farm(5));
     said.extend(denials.map(|why| words::denial(&world, why, Item::APPLE)));
+    // У таблички соседа, который держит мир нашего сервера.
+    said.push("Тут живёт сосед. Сейчас он в отъезде — загляни позже".into());
+    let keepers = ["Пончик", "Иней", "Попрыгун", "Винтик"].into_iter();
+    said.extend(
+        keepers.map(|name| format!("Тут живёт сосед {name}. Сейчас он в отъезде — загляни позже")),
+    );
     for code in LANGUAGES {
         let lang = Lang::from_code(code);
         for words in &said {
