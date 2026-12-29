@@ -372,7 +372,7 @@ impl GameWorld {
         if self.kitten.is_some() || self.kitten_day == Some(day) || self.clock.is_night() {
             return;
         }
-        if day < KITTEN_FROM_DAY.into() || self.is_workshop() || self.is_flat() {
+        if day < KITTEN_FROM_DAY.into() || self.is_workshop() || self.has_pack() {
             return;
         }
         self.kitten = self.pick_kitten();

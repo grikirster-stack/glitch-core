@@ -965,6 +965,13 @@ impl GameWorld {
                 key.used = true;
                 return fresh.then(|| Reply::Statue(i, self.use_statue(i)));
             }
+            (Deed::Open, Some(i)) if is_waiting(self.buildings[i].kind) => {
+                key.used = true;
+                if fresh {
+                    self.said.push(self.keeper_words());
+                }
+                return None;
+            }
             (Deed::Open, Some(i)) => {
                 key.used = true;
                 let chest = self.buildings[i].chest.is_some();

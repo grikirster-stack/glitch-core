@@ -7,7 +7,7 @@
     python3 tools/release/plan.py --bump auto --notes .tools/release_notes.md
 
 Что делает:
-  1. Находит последний достижимый из HEAD тег vX.Y.Z (нет тегов — база 0.0.0).
+  1. Находит последний достижимый из HEAD тег vX.Y.Z младше 0.94.0 (нет тегов — база 0.0.0).
   2. Собирает PR, смерженные в main после этого тега: PR попадает в список, если
      его merge-коммит лежит на first-parent-линии main в диапазоне «тег..HEAD».
   3. Метки PR = метки самого PR + метки issue, которые он закрывает («Closes #N»):
@@ -32,6 +32,8 @@ import subprocess
 import sys
 
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+# С этого номера — игра на Rust (engine/release/release.py), и теги у неё такие же.
+RUST = (0, 94, 0)
 MINOR_LABELS = {"gameplay", "enhancement"}
 FIX_LABELS = {"bug"}
 # Из чего собирается игра на Godot.
@@ -65,7 +67,7 @@ def run(cmd):
 
 
 def last_tag():
-	"""Последний тег vX.Y.Z, достижимый из HEAD, или None."""
+	"""Последний тег версии на Godot, достижимый из HEAD, или None."""
 	try:
 		out = run(["git", "tag", "--merged", "HEAD", "--list", "v*"])
 	except subprocess.CalledProcessError:
@@ -75,7 +77,7 @@ def last_tag():
 		m = TAG_RE.match(t.strip())
 		if m:
 			v = tuple(int(x) for x in m.groups())
-			if best is None or v > best[0]:
+			if v < RUST and (best is None or v > best[0]):
 				best = (v, t.strip())
 	return best
 
@@ -196,6 +198,8 @@ def main():
 	x, y, z = ver
 	if y >= 100 or z >= 100:
 		sys.exit("minor/patch >= 100 ломают versionCode X*10000+Y*100+Z — поднимите major")
+	if ver >= RUST:
+		sys.exit("Номера с 0.94.0 заняла игра на Rust. Версии на Godot поднимайте patch")
 	version = "%d.%d.%d" % ver
 	tag = "v" + version
 	code = x * 10000 + y * 100 + z

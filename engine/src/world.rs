@@ -15,7 +15,6 @@ mod birds;
 mod blast;
 mod building;
 pub(crate) mod cable;
-mod canvas;
 mod chronicle;
 mod city_hall;
 mod clock;
@@ -61,6 +60,7 @@ mod neuron;
 mod ninja;
 mod now;
 mod owners;
+mod pack;
 mod phantom;
 mod plant;
 mod play_map;
@@ -197,6 +197,7 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
+use pack::Pack;
 use phantom::Glimpse;
 use plight::Doze;
 use potion::Nose;
@@ -663,17 +664,21 @@ impl GameWorld {
         world
     }
 
-    /// Край, куда ещё не прилетали. Холст и сид дома общие для всех краёв.
+    /// Край, куда ещё не прилетали. Файл мира и сид дома общие для всех краёв.
     /// Лучи сложатся на следующем шаге, как в игре.
     fn discover(&self, biome: Biome, player: Player) -> Self {
         let seed = biome.seed(self.home);
-        let pack = self.rest.text("world_pack", "");
-        if pack.is_empty() {
+        if !self.has_pack() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        let land = World::planned(Plan::Flat, self.home, seed, biome, Place::Surface);
+        let land = if self.is_flat() {
+            World::planned(Plan::Flat, self.home, seed, biome, Place::Surface)
+        } else {
+            World::visit_town(self.home, seed, biome)
+        };
         let mut next = Self::start(land, player);
-        next.rest.set("world_pack", pack);
+        next.rest
+            .set("world_pack", self.rest.text("world_pack", ""));
         next
     }
 
@@ -740,17 +745,18 @@ impl GameWorld {
         let summary = save.summary();
         let mut rest = save.data;
         let story = mission::Log::take(&mut rest);
-        let flat = canvas::profile(&rest)?.is_some();
+        let pack = pack::profile(&rest)?;
         let biome = Biome::ALL.into_iter().find(|b| summary.biome == b.id());
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
-        let plan = match (&story, &pal) {
-            (Some(_), _) => Plan::Story,
-            (None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
-            (None, None) if flat => Plan::Flat,
-            (None, None) => Plan::Full,
+        let plan = match (&story, pack, &pal) {
+            (Some(_), ..) => Plan::Story,
+            (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
+            (None, Some(Pack::Town), _) => Plan::Town,
+            (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
+            (None, None, None) => Plan::Full,
         };
         let refuge = refuge(&file)?;
         let mut land = World::planned(plan, summary.home_seed, summary.seed, biome, refuge);

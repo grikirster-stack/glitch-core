@@ -28,6 +28,8 @@ pub const HELP: &str = "\
   --new-world          начать заново: прежний файл останется рядом с хвостом .bak
   --load=ФАЙЛ          взять мир из этого файла, если своего у сервера ещё нет. Подойдёт и сохранение игры на Godot
   --folder=ПАПКА       где лежат миры
+  --links=ПАПКА        общая папка нескольких серверов: модератор, жалобы и запреты входа у них одни (своя папка миров)
+  --link-id=ИМЯ        как зовут этот мир в общей папке: латиница, цифры и «_» (по названию мира)
   --chat=text          чем говорят: text — фразы и свой текст с фильтром, phrases — только фразы, off — ничем
   --fair, --no-fair    есть ли в новом мире ярмарка с соседями
   --rentals=N          сколько прокатов курорта можно поставить (1)
@@ -52,6 +54,9 @@ pub struct Flags {
     pub is_new: bool,
     pub load: Option<PathBuf>,
     pub folder: PathBuf,
+    /// Папка, общая с соседними серверами, и имя этого мира в ней.
+    pub links: Option<PathBuf>,
+    pub link_id: Option<String>,
     pub chat: Mode,
     pub fair: Option<FairRule>,
     pub rentals: i32,
@@ -77,6 +82,8 @@ impl Flags {
             is_new: false,
             load: None,
             folder: home.into(),
+            links: None,
+            link_id: None,
             chat: Mode::Text,
             fair: None,
             rentals: 1,
@@ -114,6 +121,8 @@ impl Flags {
                 "--new-world" if !arg.contains('=') => flags.is_new = true,
                 "--load" if !value.is_empty() => flags.load = Some(value.into()),
                 "--folder" if !value.is_empty() => flags.folder = value.into(),
+                "--links" if !value.is_empty() => flags.links = Some(value.into()),
+                "--link-id" if is_link(value) => flags.link_id = Some(value.into()),
                 "--chat" => {
                     flags.chat = match value {
                         "text" => Mode::Text,
@@ -155,6 +164,12 @@ impl Flags {
         }
         Ok(flags)
     }
+}
+
+/// Имя мира в общей папке: по нему называют подпапку.
+fn is_link(name: &str) -> bool {
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
+    (1..=32).contains(&name.len()) && name.chars().all(is_plain)
 }
 
 #[cfg(test)]
@@ -207,6 +222,18 @@ mod tests {
         }
         assert_eq!(flags.folder, Path::new("миры"));
         assert_eq!(read("--server").unwrap().port, SERVER);
+    }
+
+    #[test]
+    fn several_servers_share_a_folder_under_their_own_names() {
+        let flags = read("--links=/srv/links --link-id=murgrad").unwrap();
+        assert_eq!(flags.links.as_deref(), Some(Path::new("/srv/links")));
+        assert_eq!(flags.link_id.as_deref(), Some("murgrad"));
+        // Имя станет подпапкой.
+        for name in ["", "..", "a/b", "мурград", &"a".repeat(33)] {
+            assert!(read(&format!("--link-id={name}")).is_err(), "{name}");
+        }
+        assert!(read("--links=").is_err());
     }
 
     #[test]

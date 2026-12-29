@@ -580,9 +580,15 @@ impl App {
         self.menu_link_opened(done);
     }
 
-    /// Программа умеет сама встать на место старой: качать новую версию будет игра, а не браузер.
+    /// Новую версию игра качает сама, без браузера. На Windows она встаёт на место старой, на телефоне её ставит он.
     pub fn with_own_updates(mut self) -> Self {
         self.updates.installs();
+        self
+    }
+
+    /// Игра встала на место версии на Godot и живёт в её пакете: новые версии ей нужны в нём же.
+    pub fn instead_of_godot(mut self) -> Self {
+        self.updates.replace_godot();
         self
     }
 

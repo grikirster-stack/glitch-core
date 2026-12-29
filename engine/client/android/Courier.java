@@ -11,23 +11,25 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-// «Отправить другу»: мессенджер, который выбрал игрок, читает файл мира отсюда. Другим программам папка игры не видна, и
-// доступ получает только он и только к этому файлу.
+// Отдаёт файлы игры другой программе: мир — мессенджеру, который выбрал игрок, новую версию — установщику телефона.
+// Папка игры никому не видна, и доступ получает только эта программа и только к одному файлу.
 public final class Courier extends ContentProvider {
-    // Сюда игра кладёт файлы для друзей (worlds/parcel.rs).
-    private static final String FOLDER = "worlds/share";
+    // Миры для друзей кладёт сюда worlds/parcel.rs, новую версию — Renewal.java.
+    static final String WORLDS = "worlds/share", UPDATE = "update";
+    static final String APK = "application/vnd.android.package-archive";
 
-    static Uri address(Context context, String name) {
+    static Uri address(Context context, String folder, String name) {
         return new Uri.Builder().scheme("content").authority(context.getPackageName() + ".courier")
-                .appendPath(name).build();
+                .appendEncodedPath(folder).appendPath(name).build();
     }
 
-    // Имя — только имя: путь в другую папку им не назвать.
+    // Папок две, а имя — только имя: путь в другое место им не назвать.
     private File file(Uri uri) throws FileNotFoundException {
-        String name = uri.getLastPathSegment();
-        if (uri.getPathSegments().size() == 1 && name.equals(new File(name).getName())) {
-            File file = new File(new File(getContext().getFilesDir(), FOLDER), name);
-            if (file.isFile()) return file;
+        String name = String.valueOf(uri.getLastPathSegment());
+        for (String folder : new String[] {WORLDS, UPDATE}) {
+            File file = new File(new File(getContext().getFilesDir(), folder), name);
+            boolean ours = uri.equals(address(getContext(), folder, name)) && name.equals(new File(name).getName());
+            if (ours && file.isFile()) return file;
         }
         throw new FileNotFoundException(name);
     }
@@ -59,7 +61,7 @@ public final class Courier extends ContentProvider {
     }
 
     @Override public String getType(Uri uri) {
-        return "application/octet-stream";
+        return String.valueOf(uri).endsWith(".apk") ? APK : "application/octet-stream";
     }
 
     @Override public Uri insert(Uri uri, ContentValues values) {

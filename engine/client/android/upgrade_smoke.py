@@ -5,7 +5,7 @@ import re
 import subprocess
 import time
 
-from smoke import check, focus, numbers, wait_for_launcher
+from smoke import call, check, focus, numbers, wait_for_launcher
 
 
 PACKAGE = "com.glitchcore.game"
@@ -34,7 +34,7 @@ def emulator():
     serial = rows[0][0]
 
     def adb(*args, binary=False, data=None, timeout=60):
-        answer = subprocess.check_output(["adb", "-s", serial, *args], input=data, timeout=timeout)
+        answer = call(serial, *args, data=data, timeout=timeout)
         return answer if binary else answer.decode("utf-8", "replace").strip()
 
     check(adb("shell", "getprop", "ro.kernel.qemu") == "1"
@@ -81,6 +81,8 @@ def prepare(adb):
     original = {
         "save_s_Garden.sav": (SAVES / "v0.60.0.sav").read_bytes(),
         "save_1.sav": (SAVES / "v0.93.4.sav").read_bytes(),
+        # Битый мир не мешает остальным.
+        "save_2.sav": b"GCSV",
         "profile.cfg": PROFILE,
     }
     adb("shell", f"mkdir -p {FILES}")
@@ -148,7 +150,7 @@ def play(adb, saved=None):
         return wait("RELEASE", len(lines))
 
     menu = wait("FRAME")
-    check(menu.get("menu") == 1 and menu.get("worlds") == 2, f"Не видно обоих миров: {menu}")
+    check(menu.get("menu") == 1 and menu.get("worlds") == 3, f"Видно не все миры: {menu}")
     before = copies(adb)
     check(saved is None or before == saved, "При перезапуске миры перенеслись заново")
     for _ in range(40):

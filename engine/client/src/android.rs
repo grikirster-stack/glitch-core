@@ -122,11 +122,11 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     };
     crate::problem::watch_crashes(&dir);
     let game = if upgrade != 0 {
-        crate::worlds::upgrade::start(&dir)
+        crate::worlds::upgrade::start(&dir).map(App::instead_of_godot)
     } else {
         App::game(&dir).map(App::at_menu)
     };
-    match game.map(App::with_calls) {
+    match game.map(|app| app.with_calls().with_own_updates()) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
@@ -414,6 +414,50 @@ extern "system" fn Java_com_glitchcore_episode_Episode_linkOpened(_: Java, _: Ja
             session.app.link_opened(done != 0);
         }
     });
+}
+
+/// Новая версия, которую пора скачать: адрес, размер и SHA-256 — по строке. `null` — качать нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksPackage(env: Java, _: Java) -> Java {
+    let package = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_package());
+    package.map_or(null_mut(), |package| {
+        let (url, size, sum) = (&package.url, package.size, package.sum());
+        text(env, &format!("{url}\n{size}\n{sum}"))
+    })
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_packageArrived(
+    _: Java,
+    _: Java,
+    bytes: i32,
+) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.package_arrived(bytes.max(0) as usize);
+        }
+    });
+}
+
+/// Скачана и проверена. `false` — не вышло: не скачалась, оказалась не той или не открылся установщик.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_packageReady(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.package_ready(done != 0);
+        }
+    });
+}
+
+/// Нажали ли «Установить».
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksRestart(_: Java, _: Java) -> u8 {
+    SESSION.with_borrow_mut(|current| {
+        let asks = current
+            .as_mut()
+            .is_some_and(|session| session.app.asks_restart());
+        asks.into()
+    })
 }
 
 /// Игра снова на экране.

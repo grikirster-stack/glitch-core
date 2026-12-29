@@ -17,4 +17,4 @@ pub use flags::{Flags, HELP};
 pub use hall::{Complaint, Hall, News};
 pub use moderation::Moderation;
 pub use pulse::{Pulse, Sight};
-pub use vault::Vault;
+pub use vault::{refusal, Vault};

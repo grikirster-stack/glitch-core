@@ -370,7 +370,7 @@ impl GameWorld {
     pub(super) fn is_drawn(&self) -> bool {
         let game = self.rest.get("game");
         let is_handmade = game.is_some_and(|game| game.flag("handmade", false));
-        is_handmade || self.is_flat() || self.is_workshop()
+        is_handmade || self.has_pack() || self.is_workshop()
     }
 
     /// Карточка мира: как он зовётся, какой идёт день, его номер, задание дня и что сегодня просит город.
