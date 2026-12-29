@@ -177,6 +177,49 @@ jobs:
           done
           cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
           cmp "$RUNNER_TEMP"/worlds-*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-worlds-x86
+          path: ${{ runner.temp }}/worlds-x86_64-unknown-linux-gnu.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  # Телефоны считают на ARM, а эмулятор и все остальные проверки — на x86.
+  arm:
+    name: Ядро и клиент на ARM
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Тесты на ARM
+        run: cargo test --manifest-path engine/Cargo.toml --workspace --no-fail-fast --locked --offline
+      - name: Миры на ARM
+        run: |
+          set -o pipefail
+          cargo test --manifest-path engine/Cargo.toml --locked --offline --test snapshot -- --nocapture \
+            | grep '^мир ' > worlds-arm.txt
+          cat worlds-arm.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-worlds-arm
+          path: worlds-arm.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  # Телефон и компьютер играют вместе, только если мир у них сходится до байта.
+  same:
+    name: Мир одинаковый на телефоне и на компьютере
+    needs: [small, arm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mur-worlds-*
+          merge-multiple: true
+      - run: cmp worlds-arm.txt worlds-x86_64-unknown-linux-gnu.txt
 
   android:
     name: Сборка APK и запуск на Android
@@ -423,7 +466,7 @@ jobs:
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, tag, desktop, small, android, server, sign]
+    needs: [plan, tag, desktop, small, same, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
