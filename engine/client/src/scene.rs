@@ -972,8 +972,13 @@ impl Scene {
                 Some(shown) => self.labels().line_in(self.lang, text, &shown),
                 None => self.labels().line(text),
             });
+        self.notify_shown(&text, ink);
+    }
+
+    /// Слова уже на языке экрана и с его кнопками: переводить и менять их второй раз нельзя.
+    fn notify_shown(&mut self, text: &str, ink: Option<u32>) {
         self.notes
-            .notify_with_ink(&text, self.letters(), FULL_ROWS, ink);
+            .notify_with_ink(text, self.letters(), FULL_ROWS, ink);
         self.arrange_notes();
     }
 

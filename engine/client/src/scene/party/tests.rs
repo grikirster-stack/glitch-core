@@ -99,15 +99,19 @@ impl Duo {
 
     /// То же, а мир такой, какой открыла `open`.
     pub fn with(name: &str, open: impl FnOnce(&mut Player)) -> Self {
+        Self::with_guest(name, |host, _guest| open(host))
+    }
+
+    pub(super) fn with_guest(name: &str, open: impl FnOnce(&mut Player, &mut Player)) -> Self {
         let ether = Ether::new(Air {
             delay: 1,
             jitter: 1,
             loss: 2,
         });
         let mut host = Player::new(&format!("{name}-host"), "Мура");
-        open(&mut host);
+        let mut guest = Player::new(&format!("{name}-guest"), "Пушок");
+        open(&mut host, &mut guest);
         host.scene().invite(ether.wire(1), PORT);
-        let guest = Player::new(&format!("{name}-guest"), "Пушок");
         let mut duo = Self { ether, host, guest };
         duo.guest
             .app

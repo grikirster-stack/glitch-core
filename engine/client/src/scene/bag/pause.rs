@@ -644,6 +644,9 @@ impl Scene {
                 world.knock.stage
             ),
         ];
+        if let Some(shown) = self.party.as_ref().and_then(|party| party.story_greeting) {
+            lines.push(format!("Сюжетная сводка: {shown}"));
+        }
         // С друзьями в ленте их ники: тогда её не прикладываем.
         let notes = self.notes.notes().iter().filter(|_| self.party.is_none());
         let recent: Vec<_> = notes.rev().take(6).collect();

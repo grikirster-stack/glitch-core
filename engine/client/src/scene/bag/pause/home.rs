@@ -27,6 +27,25 @@ impl Scene {
     pub(crate) fn greet(&mut self, home: &Homecoming) {
         let news = home.card().to_vec();
         self.say(&news[0].words);
+        self.show_home_rows(news);
+    }
+
+    /// Возвращение по сети: мир хозяина не останавливается, карточку читает только вошедший.
+    pub(in crate::scene) fn greet_missed(&mut self, hello: String, story: String) {
+        self.notify_shown(&hello, None);
+        self.show_home_rows(vec![
+            News {
+                words: hello,
+                icon: Item::NONE,
+            },
+            News {
+                words: story,
+                icon: Item::GARLAND,
+            },
+        ]);
+    }
+
+    fn show_home_rows(&mut self, news: Vec<News>) {
         self.open_pause();
         if let Some(pause) = &mut self.pause {
             (pause.page, pause.direct, pause.news) = (Page::Home, true, news);
@@ -70,7 +89,13 @@ impl Scene {
             news: news.collect(),
             frame: Some(frame),
             title: HELLO,
-            lead: hello.words.trim_start_matches(HELLO).trim().into(),
+            lead: hello
+                .words
+                .strip_prefix(HELLO)
+                .or_else(|| hello.words.strip_prefix(self.lang.text(HELLO)))
+                .unwrap_or(&hello.words)
+                .trim()
+                .into(),
             buttons: self.foot(frame, vec![(Button::Resume, "Играть")]),
             ..Sheet::default()
         }

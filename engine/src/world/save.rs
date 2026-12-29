@@ -283,6 +283,7 @@ impl GameWorld {
         entry.set("state", state);
         entry.set("stats", stats);
         entry.set("dead", self.cat(who).is_dead());
+        self.mark_guest_story(&mut entry);
         entry
     }
 }
