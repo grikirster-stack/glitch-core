@@ -4,6 +4,7 @@ mod favorites;
 pub(crate) use favorites::Order;
 pub(crate) mod history;
 pub(crate) mod marks;
+pub(crate) mod parcel;
 mod preview;
 pub(crate) mod workshop;
 

@@ -32,6 +32,10 @@
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+        <!-- Файл мира для друга: читает его только та программа, которую выбрал игрок. -->
+        <provider android:name="com.glitchcore.episode.Courier"
+            android:authorities="com.glitchcore.episode.courier"
+            android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name="com.glitchcore.episode.Bell" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

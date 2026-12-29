@@ -213,6 +213,8 @@ jobs:
           done
           if grep -F 'EXACT_ALARM' badging.txt; then exit 1; fi
           grep -F 'com.glitchcore.episode.Bell' manifest.txt
+          # Файлы миров для друга: адрес свой у каждого пакета, и напрямую его никто не читает.
+          grep -F 'com.glitchcore.rust.courier' manifest.txt
           "$bt/aapt" dump resources "$apk" | grep -F 'drawable/call'
           for abi in armeabi-v7a arm64-v8a x86_64; do
             unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"

@@ -57,6 +57,8 @@ def manifest(tmp, kind, version):
     for before, after in (
         ('package="com.glitchcore.episode"', f'package="{package}"'),
         ('android:name=".Episode"', 'android:name="com.glitchcore.episode.Episode"'),
+        # Адрес файлов для друга свой у каждого пакета: иначе две игры рядом не встанут.
+        ('android:authorities="com.glitchcore.episode.courier"', f'android:authorities="{package}.courier"'),
         ('android:debuggable="true"', 'android:debuggable="false"'),
         ('android:usesCleartextTraffic="true"', 'android:usesCleartextTraffic="false"'),
         ('android:versionCode="1"', f'android:versionCode="{int(code)}"'),
