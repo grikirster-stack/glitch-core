@@ -21,6 +21,8 @@ const TURNED := 6
 const CONE := 7
 
 var out := StreamPeerBuffer.new()
+## Не писать прямоугольники без площади: раскладка ставит такой на место части, которой не видно.
+var skips_empty := false
 var _commands := StreamPeerBuffer.new()
 var _count := 0
 var _images: Array[Image] = []
@@ -130,6 +132,8 @@ static func _swapped(path: String, source: String, swaps: Dictionary) -> String:
 
 func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
 	assert(not antialiased, "Сглаженную рамку запись ещё не умеет")
+	if skips_empty and not rect.has_area():
+		return
 	if not filled:
 		# Линия идёт по самому краю и в углах не темнее: четыре полосы без наложения.
 		var outer := rect.grow(width * 0.5)

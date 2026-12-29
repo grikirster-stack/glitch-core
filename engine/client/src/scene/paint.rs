@@ -1301,8 +1301,8 @@ impl Canvas<'_> {
         self.shape(shape, (0, 0), bytes);
     }
 
-    /// Рисунок из прямоугольников и линий в окне: ни света, ни тумана там нет.
-    pub(super) fn sketch(&mut self, list: &[Draw]) {
+    /// Рисунок из прямоугольников и линий в окне или в меню: ни света, ни тумана там нет.
+    pub(crate) fn sketch(&mut self, list: &[Draw]) {
         for draw in list {
             match draw {
                 Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), (0, 0)),

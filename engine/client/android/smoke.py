@@ -150,6 +150,8 @@ def test(adb):
             windows = focus(adb)
             calm = calm + 1 if any(PACKAGE in line for line in windows) else 0
             if calm == 3:
+                # Экран ещё поворачивается и прячет системные панели: нажатие в этот миг теряется, а место кадра меняется.
+                time.sleep(1)
                 return frame
             time.sleep(0.3)
         raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
@@ -187,7 +189,6 @@ def test(adb):
         check(start() == saved, "При возврате из фона изменилось состояние")
         check(not any(line.startswith("OPEN ") for line in events()[offset:]),
               "Вместо возобновления Activity создана заново")
-        time.sleep(1)
 
     def last(kind):
         """Последняя такая строка за всё время: место кадра и пульта пишут, когда они меняются."""
@@ -234,8 +235,6 @@ def test(adb):
     def open_menu():
         first = start()
         check(first.startswith("menu=1"), f"Не открылось главное меню. {first}")
-        # Берём фактическую область после поворота экрана и скрытия системных панелей.
-        time.sleep(1)
 
     # В чистом тестовом пакете оставляем запись прошлого сбоя до первого запуска.
     adb("shell", f"run-as {PACKAGE} sh -c 'mkdir -p files && echo smoke-test > files/crash.txt'")
