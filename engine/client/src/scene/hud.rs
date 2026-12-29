@@ -254,7 +254,9 @@ impl Scene {
                 }
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
                 let words = tired.or_else(|| self.ride_words(false));
-                words.and_then(hint).or_else(advice)
+                let words = words.and_then(hint).or_else(advice);
+                // Гость ходит хвостиком весь день, и буква E стоит у его лапок: плашка о нём — когда больше не о чем.
+                words.or_else(|| Some((vec![self.guest_words()?], true)))
             }
         }
     }
@@ -800,7 +802,11 @@ impl Scene {
         let place = if target.deed == Deed::Neighbour {
             let x = self.world.neighbour.pos.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
-        } else if let Some(at) = self.radist_aimed().or_else(|| self.pal_aimed()) {
+        } else if let Some(at) = self
+            .radist_aimed()
+            .or_else(|| self.pal_aimed())
+            .or_else(|| self.guest_aimed())
+        {
             (at.x as i32 - SIZE / 2 - left, (y + 1) * SIZE - top)
         } else if let Some(giant) = self.giant_aimed() {
             // Как у жителей: над головой имя, а буква под лапами.
@@ -839,6 +845,7 @@ impl Scene {
                 | Deed::Neighbour
                 | Deed::Aerial
                 | Deed::Pal
+                | Deed::Guest
                 | Deed::Ball
                 | Deed::Giant
                 | Deed::Treat
