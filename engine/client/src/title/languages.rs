@@ -65,6 +65,20 @@ fn the_menu_has_no_russian_left_in_any_language() {
         // Предупреждение под «Играть» и все главы.
         trip.app.menu_pick(Resume, 1);
         assert_eq!(left_in_russian(&trip.app), Vec::<String>::new(), "{code}");
+        // «Настройки»: каждую кнопку нажали, и слова на ней сменились.
+        let language = Variant::String(code.into());
+        worlds::set(&trip.app.worlds, "ui", "language", language).unwrap();
+        for device in [Device::Keys, Device::Touch] {
+            let page = settings::Page::new(Lang::from_code(code), device);
+            trip.app.menu.as_mut().unwrap().settings = Some(page);
+            for spot in settings::Spot::ALL {
+                let page = trip.app.menu.as_mut().unwrap().settings.as_mut();
+                let plea = page.unwrap().press(spot, &trip.app.profile);
+                trip.app.heed_settings(plea);
+                let left = left_in_russian(&trip.app);
+                assert_eq!(left, Vec::<String>::new(), "{code} {device:?}, {spot:?}");
+            }
+        }
     }
 }
 
@@ -111,6 +125,9 @@ fn every_menu_button_holds_its_words_in_every_language() {
             (Random, "Случайно"),
             (Reset, "Сбросить"),
             (Sew, "Ателье"),
+            (Report, "Нашёл ошибку?"),
+            (About, "Об игре"),
+            (Settings, "Настройки"),
         ];
         for (pick, key) in labels {
             let (_, (_, _, wide, _)) = ITEMS.into_iter().find(|item| item.0 == pick).unwrap();
@@ -165,6 +182,15 @@ fn frames_for_proofreading() {
         trip.app.menu_key(Action::Right);
         trip.app.menu_key(Action::Enter);
         save(&trip.app, "licenses");
+        for (device, name) in [
+            (Device::Keys, "menu-settings"),
+            (Device::Touch, "menu-settings-touch"),
+        ] {
+            let page = settings::Page::new(Lang::from_code(code), device);
+            trip.app.menu.as_mut().unwrap().clear();
+            trip.app.menu.as_mut().unwrap().settings = Some(page);
+            save(&trip.app, name);
+        }
         trip.app.menu.as_mut().unwrap().clear();
         trip.app.open_lobby(None);
         save(&trip.app, "rules");
