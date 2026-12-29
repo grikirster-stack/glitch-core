@@ -1,5 +1,6 @@
 """Проба сервера: поднять, пустить котиков, остановить сигналом, поднять снова и остановить файлом. Потом — разговор:
-реплики читает настоящая служба tools/server/moderator.py, подставная у неё только модель.
+реплики читает настоящая служба tools/server/moderator.py, подставная у неё только модель. В конце — набор для наших
+миров (kit_smoke.py).
 
     python3 -B engine/server/smoke.py <mur-server> <visitors>
 
@@ -18,6 +19,7 @@ import time
 TOOLS = pathlib.Path(__file__).resolve().parents[2] / "tools" / "server"
 sys.path.insert(0, str(TOOLS))
 
+import kit_smoke  # noqa: E402
 import moderator  # noqa: E402
 
 PORT = 25642
@@ -130,6 +132,7 @@ def main():
         assert world.stat().st_mtime_ns == written, "пустой сервер переписал мир"
         assert rate >= 50, f"сервер отстаёт: {rate} тактов в секунду"
     talk(program, visitors)
+    kit_smoke.main(program)
 
 
 if __name__ == "__main__":

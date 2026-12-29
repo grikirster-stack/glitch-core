@@ -899,11 +899,19 @@ mod tests {
         });
         app.type_name('\r');
         assert!(lobby(&app).0 && !app.naming());
+        // Адрес ищет система, и на занятом компьютере не сразу. Часы меню на это время почти стоят.
+        let asks = |app: &crate::App| {
+            let lobby = app.menu.as_ref().unwrap().lobby.as_ref().unwrap();
+            matches!(lobby.road, Some(Road::Asking(..)))
+        };
+        while asks(&app) {
+            app.advance(1);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let mut pixels = vec![0; 640 * 360];
-        for _ in 0..200 {
+        for _ in 0..100 {
             app.advance(100);
             app.render(&mut pixels);
-            std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(lobby(&app), (false, why(End::Silent).into()));
         std::fs::remove_dir_all(dir).unwrap();
