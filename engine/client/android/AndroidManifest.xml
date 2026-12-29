@@ -17,9 +17,11 @@
         android:allowBackup="false" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- При сворачивании рабочий стол меняет ориентацию. GameView.onSizeChanged
-             пересчитывает кадр и касания, не открывая заново слот во время паузы. -->
+             пересчитывает кадр и касания, не открывая заново слот во время паузы.
+             Вечером телефон сам включает тёмную тему, а к нему подключают геймпад или меняют размер значков.
+             Чего в этом списке нет, из-за того система закрыла бы игру посреди мира и открыла заново, с меню. -->
         <activity android:name=".Episode" android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|colorMode|keyboard|keyboardHidden|navigation|locale|layoutDirection"
             android:launchMode="singleTask" android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
