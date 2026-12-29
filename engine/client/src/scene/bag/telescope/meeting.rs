@@ -2,7 +2,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Area, Light, Material, Scene, STEP};
+use super::{press, Area, Light, Material, Scene, STEP};
 use crate::{
     render::Canvas,
     screen::{Device, Frame},
@@ -170,6 +170,17 @@ impl Scene {
             v.state.sown(&self.world.echo.song);
         }
     }
+    pub(in crate::scene::bag) fn meeting_under(&self) -> Option<press::Button> {
+        let state = &self.lookout.as_ref()?.meeting.as_ref()?.state;
+        let page = Page::new(self.shape, state.x);
+        let buttons = [
+            ("назад", page.prev),
+            ("дальше", page.next),
+            ("дело", page.action),
+        ];
+        press::button_at(self.pointer, buttons)
+    }
+
     pub(super) fn press_meeting(&mut self) {
         let state = &self
             .lookout

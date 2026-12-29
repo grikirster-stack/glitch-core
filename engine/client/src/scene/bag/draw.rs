@@ -46,71 +46,14 @@ fn draw_lock(canvas: &mut Canvas, (x, y): (i32, i32), big: i32) {
 
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas, light: &mut Light) {
-        let finale = self.story.finale.as_ref().filter(|_| !self.is_paused());
-        if let Some(finale) = finale {
-            return self.draw_finale(canvas, light, finale);
+        let is_bag = self.draw_open(canvas, light);
+        // Окошко имени стоит поверх окна и нажатую клавишу рисует само.
+        if !self.is_naming() {
+            self.draw_pressed(canvas);
         }
-        if self.phone {
-            let (wide, tall) = canvas.size;
-            canvas.rect(0, 0, wide, tall, PAPER);
-        } else {
-            canvas.veil(DUSK);
-        }
-        if self.display.is_some() {
-            self.draw_display(canvas);
+        if !is_bag {
             return;
         }
-        if let Some(panel) = &self.neuron {
-            self.draw_neuron(canvas, panel);
-            return;
-        }
-        if let Some(panel) = &self.clockwork {
-            self.draw_clockwork(canvas, panel);
-            return;
-        }
-        if let Some(book) = &self.schemes {
-            return self.draw_schemes(canvas, book);
-        }
-        let mut stage = canvas.part(self.shape.stage(), STAGE.size);
-        if let Some(panel) = &self.chat_panel {
-            return self.draw_chat(&mut stage, panel);
-        }
-        if let Some(station) = &self.station {
-            return self.draw_station(&mut stage, light, station);
-        }
-        if let Some(logbook) = &self.logbook {
-            return self.draw_logbook(&mut stage, logbook);
-        }
-        if let Some(sample) = &self.sample {
-            self.draw_sample(&mut stage, sample);
-            return;
-        }
-        if let Some(board) = &self.board {
-            self.draw_board(&mut stage, board);
-            return;
-        }
-        if let Some(chant) = &self.chant {
-            return self.draw_chant(canvas, light, chant);
-        }
-        if let Some(lookout) = &self.lookout {
-            if self.at_meeting() {
-                self.draw_meeting(canvas, light);
-            } else if lookout.is_answering() {
-                self.draw_answers(canvas, light, lookout);
-            } else {
-                self.draw_telescope(&mut stage, light, lookout);
-            }
-            return;
-        }
-        if let Some(journal) = &self.journal {
-            self.draw_journal(&mut stage, journal);
-            return;
-        }
-        if self.is_paused() {
-            self.draw_pause(&mut stage);
-            return;
-        }
-        self.draw_panel(&mut stage);
         self.draw_hand(canvas);
         if self.world.hand.is_empty() {
             let hovered = || self.spot().filter(|_| self.is_hot());
@@ -118,6 +61,59 @@ impl Scene {
                 self.draw_tip(canvas, &self.tip(spot));
             }
         }
+    }
+
+    /// Нарисовать верхнее окно. Ответ — рюкзак ли это: поверх него ещё стопка в лапе и подсказка.
+    fn draw_open(&self, canvas: &mut Canvas, light: &mut Light) -> bool {
+        let finale = self.story.finale.as_ref().filter(|_| !self.is_paused());
+        if let Some(finale) = finale {
+            self.draw_finale(canvas, light, finale);
+            return false;
+        }
+        if self.phone {
+            let (wide, tall) = canvas.size;
+            canvas.rect(0, 0, wide, tall, PAPER);
+        } else {
+            canvas.veil(DUSK);
+        }
+        let mut stage = canvas.part(self.shape.stage(), STAGE.size);
+        if self.display.is_some() {
+            self.draw_display(canvas);
+        } else if let Some(panel) = &self.neuron {
+            self.draw_neuron(canvas, panel);
+        } else if let Some(panel) = &self.clockwork {
+            self.draw_clockwork(canvas, panel);
+        } else if let Some(book) = &self.schemes {
+            self.draw_schemes(canvas, book);
+        } else if let Some(panel) = &self.chat_panel {
+            self.draw_chat(&mut stage, panel);
+        } else if let Some(station) = &self.station {
+            self.draw_station(&mut stage, light, station);
+        } else if let Some(logbook) = &self.logbook {
+            self.draw_logbook(&mut stage, logbook);
+        } else if let Some(sample) = &self.sample {
+            self.draw_sample(&mut stage, sample);
+        } else if let Some(board) = &self.board {
+            self.draw_board(&mut stage, board);
+        } else if let Some(chant) = &self.chant {
+            self.draw_chant(canvas, light, chant);
+        } else if self.at_meeting() {
+            self.draw_meeting(canvas, light);
+        } else if let Some(lookout) = &self.lookout {
+            if lookout.is_answering() {
+                self.draw_answers(canvas, light, lookout);
+            } else {
+                self.draw_telescope(&mut stage, light, lookout);
+            }
+        } else if let Some(journal) = &self.journal {
+            self.draw_journal(&mut stage, journal);
+        } else if self.is_paused() {
+            self.draw_pause(&mut stage);
+        } else {
+            self.draw_panel(&mut stage);
+            return true;
+        }
+        false
     }
 
     /// Видно ли, на что показывают: пальцем не наводят, а рамка геймпада появится с первым шагом.
@@ -135,7 +131,7 @@ impl Scene {
         hot: bool,
     ) {
         if selected {
-            canvas.rect(x, y, wide, tall, title::shade(true, true));
+            canvas.rect(x, y, wide, tall, title::CHOSEN);
             canvas.rect(x, y, if self.phone { 4 } else { 2 }, tall, title::MINT);
         } else if hot {
             canvas.rect(x, y, wide, tall, title::shade(true, false));

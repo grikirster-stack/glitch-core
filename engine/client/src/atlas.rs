@@ -3,6 +3,8 @@ mod chooser;
 mod favorites;
 pub(crate) use favorites::Order;
 pub(crate) mod history;
+mod lights;
+pub(crate) use lights::Lights;
 pub(crate) mod marks;
 pub(crate) mod parcel;
 mod preview;
@@ -33,12 +35,11 @@ pub(super) fn key_area(x: i32, y: i32) -> crate::title::Rect {
 }
 
 pub(super) fn on_key(x: i32, y: i32, bx: i32, by: i32) -> bool {
-    Pointer(Some((x, y))).over(key_area(bx, by))
+    lights::holds(key_area(bx, by), (x, y))
 }
 
 pub(crate) fn on_choice(x: i32, y: i32) -> bool {
-    let (left, top, wide, tall) = CHOICE;
-    (left..left + wide).contains(&x) && (top..top + tall).contains(&y)
+    lights::holds(CHOICE, (x, y))
 }
 
 /// Действие рядом со «Знаками» зависит от страницы атласа.
@@ -47,23 +48,19 @@ const FOG_OR_COPIES: [i32; 4] = [414, 36, 84, 46];
 /// Мышь в координатах страницы. На телефоне и с геймпадом
 /// подсветка не остаётся на месте последнего касания.
 #[derive(Clone, Copy)]
-pub(crate) struct Pointer(Option<(i32, i32)>);
-
-impl Pointer {
-    pub(crate) fn over(self, rect: impl Into<crate::title::Rect>) -> bool {
-        let (x, y, w, h) = rect.into();
-        self.0
-            .is_some_and(|(u, v)| (x..x + w).contains(&u) && (y..y + h).contains(&v))
-    }
+pub(crate) struct Pointer<'a> {
+    at: Option<(i32, i32)>,
+    lights: &'a Lights,
 }
 
 impl crate::App {
-    pub(crate) fn atlas_pointer(&self) -> Pointer {
+    pub(crate) fn atlas_pointer(&self) -> Pointer<'_> {
         let (left, top) = self.frame.stage();
-        Pointer(
-            (self.device == crate::Device::Keys)
-                .then_some((self.cursor.0 - left, self.cursor.1 - top)),
-        )
+        let has_mouse = self.device == crate::Device::Keys;
+        Pointer {
+            at: has_mouse.then_some((self.cursor.0 - left, self.cursor.1 - top)),
+            lights: &self.lights,
+        }
     }
 }
 

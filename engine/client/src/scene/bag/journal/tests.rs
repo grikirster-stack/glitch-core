@@ -519,10 +519,7 @@ fn the_selected_letter_has_the_same_mint_marker_with_a_mouse_and_a_finger() {
         let size = scene.shelves().big;
         let mint = 0xff000000 | crate::title::MINT;
         assert_eq!(color(crew, 2 * size - 1), mint);
-        assert_eq!(
-            color(crew, 2 * size),
-            0xff000000 | crate::title::shade(true, true)
-        );
+        assert_eq!(color(crew, 2 * size), 0xff000000 | crate::title::CHOSEN);
         assert_ne!(color(scene.shelves().row(3), 0), mint);
     }
 }

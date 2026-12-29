@@ -38,6 +38,8 @@ pub(crate) const BACKGROUND: u32 = 0x0b121e;
 pub(crate) const PLAY_HOVER: u32 = 0x208771;
 pub(crate) const CONFIRM: u32 = 0x713240;
 pub(crate) const PLAY_FILL: u32 = 0x176858;
+/// Заливка выбранной вкладки, строки списка и цвета.
+pub(crate) const CHOSEN: u32 = 0x0d393e;
 pub(crate) const MINT: u32 = 0x61f5d2;
 pub(crate) const INK: u32 = 0x172135;
 pub(crate) const BORDER: u32 = 0x405472;
@@ -358,7 +360,7 @@ pub(crate) fn control(c: &mut Canvas<'_>, rect: Rect, hot: bool) {
 pub(crate) fn toggle(c: &mut Canvas<'_>, rect: Rect, selected: bool, hot: bool) {
     if selected {
         let (x, y, w, h) = rect;
-        panel(c, rect, if hot { TEXT } else { MINT }, shade(true, true));
+        panel(c, rect, if hot { TEXT } else { MINT }, CHOSEN);
         c.rect(x + 2, y + h - 2, w - 4, 1, MINT);
     } else {
         control(c, rect, hot);
@@ -582,16 +584,16 @@ pub(crate) fn wide_label(c: &mut Canvas<'_>, rect: Rect, label: &str) {
 /// Главная команда сохраняет зелёную заливку при наведении и нажатии.
 pub(crate) const fn primary(on: bool, held: bool) -> u32 {
     match (on, held) {
-        (true, true) => 0x0e504b,
+        (true, true) => 0x34b496,
         (true, false) => PLAY_HOVER,
         (false, _) => PLAY_FILL,
     }
 }
 
-/// Цвет кнопки под рамкой и под пальцем.
+/// Цвет кнопки под рамкой и под пальцем: нажатая загорается, а не темнеет — край светлой из-под пальца виден.
 pub(crate) const fn shade(on: bool, held: bool) -> u32 {
     match (on, held) {
-        (true, true) => 0x0d393e,
+        (true, true) => 0x30696a,
         (true, false) => 0x25445b,
         (false, _) => INK,
     }

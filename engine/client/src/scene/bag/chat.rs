@@ -5,6 +5,7 @@ mod tests;
 
 use super::{
     draw::{CELL, DIM, EDGE, GOOD, PAPER, TEXT, TITLE, WARN},
+    press,
     steer::nearest,
     Area, Scene, Wish,
 };
@@ -302,6 +303,10 @@ impl Scene {
     }
 
     /// Нажали мышью, пальцем или рамкой. Мимо окна — закрыть его, как крестиком.
+    pub(super) fn chat_under(&self) -> Option<press::Button> {
+        press::button_at(self.cursor(), self.chat_spots())
+    }
+
     pub(super) fn press_chat(&mut self) -> Option<Wish> {
         let at = self.cursor();
         let hit = self

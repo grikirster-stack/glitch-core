@@ -467,7 +467,7 @@ impl Canvas<'_> {
     }
 
     /// Полупрозрачный прямоугольник: угол, размер, цвет и непрозрачность.
-    fn tint(&mut self, (x, y): (i32, i32), (w, h): (i32, i32), color: u32, alpha: f32) {
+    pub(crate) fn tint(&mut self, (x, y): (i32, i32), (w, h): (i32, i32), color: u32, alpha: f32) {
         let across = x.max(0)..(x + w).min(self.size.0);
         for v in y.max(0)..(y + h).min(self.size.1) {
             let row = self.row(v);

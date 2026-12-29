@@ -1327,6 +1327,31 @@ fn only_the_current_run_knows_the_way_back_to_the_workshop() {
     assert!(!p.scene().world.is_workshop());
 }
 
+/// Палец закрывает строку под названием, и о записи говорит сама кнопка.
+#[test]
+fn the_save_button_says_that_the_world_is_kept() {
+    let mut p = playing_map("kept", Device::Touch);
+    let label = |p: &mut Player| {
+        let mut buttons = p.scene().pause_sheet().buttons.into_iter();
+        buttons.find(|button| button.0 == Button::Save).unwrap().2
+    };
+    p.press(Action::Close);
+    assert_eq!(label(&mut p), "Сохранить");
+    p.click("Сохранить");
+    assert_eq!(label(&mut p), "Сохранено ✓");
+    p.live(8);
+    assert_eq!(label(&mut p), "Сохранено ✓");
+    p.live(4);
+    assert_eq!(label(&mut p), "Сохранить");
+    // Записать некуда, и кнопка этого не обещает.
+    p.click("Сохранить");
+    let temp = p.app.file.with_extension("tmp");
+    std::fs::create_dir(&temp).unwrap();
+    p.click("Сохранено");
+    assert!(p.told().contains("Ошибка записи"));
+    assert_eq!(label(&mut p), "Сохранить");
+}
+
 #[test]
 fn a_lost_setting_is_told_in_the_menu() {
     let mut player = Player::start("lost", Device::Keys);

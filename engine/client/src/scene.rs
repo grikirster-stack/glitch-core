@@ -30,6 +30,7 @@ mod ghost;
 mod giant;
 mod grove;
 mod guest;
+mod hints;
 mod hud;
 mod hurts;
 mod indoors;
@@ -88,8 +89,8 @@ use crate::{
 pub(crate) use bag::Wish;
 use bag::{
     Advisor, Board, Chant, ChatPanel, ClockworkPanel, Heard, Journal, Logbook, Lookout,
-    NeuronPanel, Pause, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station, Surprise,
-    Whom, Window,
+    NeuronPanel, Pause, Pressed, Sample, SchemeBook, SchemePage, ScreenPanel, Shelf, Station,
+    Surprise, Whom, Window,
 };
 use climb::Climb;
 use crew::Zones;
@@ -266,6 +267,8 @@ pub(crate) struct Scene {
     /// Листок над терминалом, который только что прочли.
     paper: Option<Paper>,
     pause: Option<Pause>,
+    /// Кнопка окна, которая ещё светится после нажатия.
+    pressed: Option<Pressed>,
     surprise: Surprise,
     /// Какие зоны копилок сейчас видны и чьи стрелки к сундукам.
     zones: Zones,
@@ -323,6 +326,12 @@ pub(crate) struct Scene {
     /// И уже черпал воду ведром и склянкой.
     has_scooped: bool,
     has_filled: bool,
+    /// Сколько секунд ещё ждём, не зашипит ли лава от вылитого ведра, и говорили ли уже, что это было.
+    pours: f64,
+    has_quenched: bool,
+    /// Что котику уже сказали о дороге в Мурград и об оборванных лучах.
+    way: hints::Way,
+    cuts: hints::Cuts,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -494,6 +503,7 @@ impl Scene {
             own_schemes: Vec::new(),
             paper: None,
             pause: None,
+            pressed: None,
             surprise: Surprise::default(),
             zones: Zones::default(),
             bonds: Bonds::default(),
@@ -532,6 +542,10 @@ impl Scene {
             has_ridden: false,
             has_scooped: false,
             has_filled: false,
+            pours: 0.,
+            has_quenched: false,
+            way: Default::default(),
+            cuts: Default::default(),
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -1157,6 +1171,7 @@ impl Scene {
         self.muted &= pressed;
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
+        self.step_pressed(STEP);
         self.wait_pause();
         self.step_story();
         self.step_finale();
@@ -1295,6 +1310,8 @@ impl Scene {
         for words in self.news() {
             self.say(&words);
         }
+        self.hear_way();
+        self.hear_cuts();
         self.hear_lift();
         self.hear_bucket();
         self.hear_flask();

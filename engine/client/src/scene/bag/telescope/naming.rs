@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{answers::Layout, Area, Light, Material, Scene, NEWS};
+use super::{answers::Layout, press, Area, Light, Material, Scene, NEWS};
 use crate::{
     atlas::ink,
     render::Canvas,
@@ -210,6 +210,14 @@ impl Scene {
             chant.restart();
             chant.tell(NOT_HIS);
         }
+    }
+
+    pub(in crate::scene::bag) fn chant_under(&self) -> Option<press::Button> {
+        let desk = Desk::new(self.shape);
+        press::button_at(
+            self.pointer,
+            [("ещё раз", desk.again), ("готово", desk.done)],
+        )
     }
 
     pub(in crate::scene) fn press_chant(&mut self) {

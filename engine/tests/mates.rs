@@ -472,6 +472,33 @@ fn everyone_meets_the_volcano_on_their_own() {
 
 // ------------------------------------------------------------------ ГИБЕЛЬ
 
+/// Могилку друга читают, украшают, но не уносят. Друг ушёл — мир снова свой, и убрать её с дороги можно.
+#[test]
+fn everyone_carries_only_their_own_grave() {
+    let mut world = yard();
+    world.sower.nick = "Мура".into();
+    both(&mut world, |world| world.bury());
+    let carry = |world: &mut GameWorld, who: usize, cell: Cell| {
+        let mut inputs = vec![Input::default(); world.players()];
+        world.play_turn(&inputs);
+        inputs[who].hands.at = center((cell.x, cell.y));
+        inputs[who].take = true;
+        world.play_turn(&inputs);
+        as_cat(world, who, |world| world.reply)
+    };
+    let friend = world.graves.iter().position(|grave| grave.nick == "Пушок");
+    let friend = friend.unwrap();
+    as_cat(&mut world, 0, |world| world.hero.teleport(spot(6)));
+    assert_eq!(press(&mut world, 0, at(5)), Some(Reply::Epitaph(friend)));
+    assert_eq!(carry(&mut world, 0, at(5)), Some(Reply::Mourned));
+    assert!(!world.graves[friend].carried);
+    assert_eq!(carry(&mut world, 1, at(5)), Some(Reply::Lifted(friend)));
+    assert_eq!(carry(&mut world, 1, at(4)), Some(Reply::Settled(friend)));
+
+    world.part(PUSHOK);
+    assert_eq!(carry(&mut world, 0, at(4)), Some(Reply::Lifted(friend)));
+}
+
 #[test]
 fn a_sack_waits_for_its_owner_two_minutes() {
     let mut world = yard();
