@@ -15,11 +15,16 @@ use mur_glitch_core::{
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/pack.bin");
     let path = std::env::args().nth(1).unwrap_or(default.into());
-    let file = std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/pack_reference.gd");
+    let file =
+        std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/pack_reference.gd");
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let mut failures = 0;
     for case in dump.list("fresh") {
-        let title = format!("новый {}, сид {}", case.text("pack", ""), case.int("seed", 0));
+        let title = format!(
+            "новый {}, сид {}",
+            case.text("pack", ""),
+            case.int("seed", 0)
+        );
         let file = WorldFile::read(case.text("text", "")).expect("файл мира читается");
         assert_eq!(file.seed.unwrap_or(-1), case.int("named", -2), "{title}");
         failures += compare(&title, case, &file.found(case.int("seed", 0), player(case)));
@@ -55,12 +60,12 @@ fn main() {
 
 /// Пустят ли новый файл в мир с прежним, и что скажут, если нет.
 fn agrees(n: usize, old: &Variant, new: &Variant, why: &str) -> bool {
-    let mut save = LegacySave {
-        data: Variant::Nil,
-    };
+    let mut save = LegacySave { data: Variant::Nil };
     save.data.set("world_pack", old.clone());
-    let file = WorldFile::read(new.as_str().unwrap()).expect("файл мира читается");
-    let rust = file.refresh(&mut save).err().unwrap_or_default();
+    let rust = match WorldFile::read(new.as_str().unwrap()) {
+        Some(file) => file.refresh(&mut save).err().unwrap_or_default(),
+        None => "в файле мира ошибки",
+    };
     if rust != why {
         eprintln!("Ответ {n}\n  Godot «{why}»\n  Rust  «{rust}»");
     }
@@ -93,7 +98,10 @@ fn compare(title: &str, case: &Variant, world: &GameWorld) -> usize {
     let rocket = world.voyage.rocket.as_ref().map(|rocket| rocket.cell);
     let rocket = rocket.unwrap_or(Cell { x: -1, y: -1 });
     if case.get("rocket") != Some(&rocket.into()) {
-        eprintln!("{title}, котолёт\n  Godot {:?}\n  Rust  {rocket:?}", case.get("rocket"));
+        eprintln!(
+            "{title}, котолёт\n  Godot {:?}\n  Rust  {rocket:?}",
+            case.get("rocket")
+        );
         failures += 1;
     }
     failures

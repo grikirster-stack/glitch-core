@@ -1,13 +1,13 @@
 //! `mur-server`: поднять мир, играть его шестьдесят раз в секунду и вовремя записывать (docs/server.md).
 
 use mur_glitch_core::{
-    skills::Skills,
-    world::{GameWorld, Player, Purse},
+    terrain::Biome,
+    world::{GameWorld, Purse, WorldFile},
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    locks, moderation, refusal, signals, trial, Bans, Diary, Flags, Hall, Moderation, News, Pulse,
-    Sight, Vault, HELP,
+    locks, moderation, refusal, signals, trial, worlds, Bans, Diary, Flags, Hall, Moderation, News,
+    Pulse, Sight, Vault, HELP, WARDEN,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -16,12 +16,6 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-/// Котик из файла мира ничего не умеет: на сервере он только сторож.
-const WARDEN: Player = Player {
-    hotbar: 10,
-    skills: Skills(0),
-    auto_step: false,
-};
 const STEP: Duration = Duration::from_nanos(1_000_000_000 / 60);
 /// Пока никого нет, сеть слушаем реже.
 const NAP: Duration = Duration::from_millis(50);
@@ -46,8 +40,14 @@ fn home() -> PathBuf {
     root.or_else(share).unwrap_or_default().join("mur-server")
 }
 
-/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. С ним — с какого часа он ждёт.
-fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), String> {
+/// Мир сервера: свой, а если его ещё нет — из `--load` или новый. С ним — с какого часа он ждёт. `file` — файл мира из
+/// `--world`: новый мир строится по нему, а живому он заменяет прежнюю копию.
+fn raise(
+    flags: &Flags,
+    file: Option<&WorldFile>,
+    vault: &Vault,
+    now: i64,
+) -> Result<(GameWorld, i64), String> {
     let show = |path: &Path, why: String| format!("{}: {why}", path.display());
     let own = if flags.is_new {
         None
@@ -65,7 +65,7 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
     };
     let is_new = saved.is_none();
     let (mut world, since) = match saved {
-        Some(((save, since), path)) => {
+        Some(((mut save, since), path)) => {
             println!("СЕРВЕР: продолжаю мир из {}", path.display());
             let info = save.summary();
             if info.creative || info.offline_friend_map || !info.daily_key.is_empty() {
@@ -73,6 +73,16 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
                     path,
                     "сервер пока открывает только обычный мир".into(),
                 ));
+            }
+            // Слова журнала — как у сервера на Godot: по ним в docs/constellation.md узнают, что правка дошла.
+            match file.map(|file| file.refresh(&mut save)) {
+                Some(Ok(true)) => {
+                    println!("МИР: файл мира новее копии в сохранении — мир идёт по файлу")
+                }
+                Some(Err(why)) => println!(
+                    "МИР: файл мира этому сохранению не подходит ({why}) — мир идёт по копии из сохранения"
+                ),
+                Some(Ok(false)) | None => (),
             }
             let world = GameWorld::open(save, WARDEN);
             let world = world.map_err(|error| show(path, refusal(error).into()))?;
@@ -82,17 +92,23 @@ fn raise(flags: &Flags, vault: &Vault, now: i64) -> Result<(GameWorld, i64), Str
                     "на выделенном сервере главы кампании пока недоступны".into(),
                 ));
             }
-            if let Some(charter) = world.charter() {
-                println!("СЕРВЕР: мир держит сосед {}", charter.name);
-            }
             (world, since)
         }
         None => {
-            let seed = flags.seed.unwrap_or_else(|| (lot() >> 33) as i64);
+            // Сид, который назвал владелец, главнее того, что подобрал автор файла.
+            let seed = flags.seed.or(file.and_then(|file| file.seed));
+            let seed = seed.unwrap_or_else(|| (lot() >> 33) as i64);
             println!("СЕРВЕР: новый мир, сид {seed}");
-            (GameWorld::new(seed, flags.biome, WARDEN), now)
+            let world = match file {
+                Some(file) => file.found(seed, WARDEN),
+                None => GameWorld::new(seed, flags.biome.unwrap_or(Biome::Meadow), WARDEN),
+            };
+            (world, now)
         }
     };
+    if let Some(charter) = world.charter() {
+        println!("СЕРВЕР: мир держит сосед {}", charter.name);
+    }
     world.unix = now;
     world.title.clone_from(&flags.title);
     // Кошелька у сторожа нет, а номер игры нужен всем: по нему рыбок не платят дважды.
@@ -154,7 +170,15 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let port = wire.port();
     let mut vault = Vault::new(&flags.folder, &flags.title)
         .map_err(|why| format!("не могу занять папку {}: {why}", flags.folder.display()))?;
-    let (world, since) = raise(&flags, &vault, unix(started))?;
+    let file = match &flags.world {
+        Some(name) => {
+            let file = worlds::read(name)?;
+            println!("МИР: «{}» ({name})", file.title);
+            Some(file)
+        }
+        None => None,
+    };
+    let (world, since) = raise(&flags, file.as_ref(), &vault, unix(started))?;
     // Ни нехватка порта, ни неподходящий файл для импорта не отодвигают рабочий мир.
     if flags.is_new && vault.path().exists() {
         let aside = vault

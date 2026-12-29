@@ -208,14 +208,15 @@ impl GameWorld {
         self.cats().any(|cat| cat.touches(corner, 16.0))
     }
 
-    /// Где стоит котолёт порта. Место помнит доска его склада.
+    /// Где стоит котолёт порта. Место помнит доска его склада, а ей негде было встать — сам мир.
     pub(in crate::world) fn port(&self) -> Option<Cell> {
         let boards = self.buildings.iter();
         let mut boards = boards.filter(|board| board.kind == Kind::Storage);
-        boards.find_map(|board| match board.record.get("port") {
+        let known = boards.find_map(|board| match board.record.get("port") {
             Some(&Variant::Vector2i([x, y])) if x >= 0 => Some(Cell { x, y }),
             _ => None,
-        })
+        });
+        known.or_else(|| self.land.town.as_ref()?.port)
     }
 
     /// Три столбца под котолётом порта, от неба над его носом до площадки. Порта нет — `None`.

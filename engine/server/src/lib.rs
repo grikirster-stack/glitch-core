@@ -14,6 +14,7 @@ mod pulse;
 pub mod signals;
 pub mod trial;
 mod vault;
+pub mod worlds;
 
 pub use bans::Bans;
 pub use diary::Diary;
@@ -22,3 +23,12 @@ pub use hall::{Complaint, Hall, News, Played};
 pub use moderation::Moderation;
 pub use pulse::{Pulse, Sight};
 pub use vault::{refusal, Vault};
+
+use mur_glitch_core::{skills::Skills, world::Player};
+
+/// Котик из файла мира ничего не умеет: на сервере он только сторож.
+pub const WARDEN: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};

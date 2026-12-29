@@ -12,7 +12,7 @@ use crate::{
     state::State,
     terrain::tile::{AIR, DIRT, GRASS, STEEL},
 };
-use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, string::String, sync::Arc, vec::Vec};
 use core::mem::replace;
 
 /// Что файл мира велит построить и кто за этим смотрит.
@@ -27,6 +27,8 @@ pub(crate) struct Builds {
 pub(crate) struct Town {
     pub builds: Builds,
     pub stood: Vec<Option<Area>>,
+    /// Где стоит котолёт порта. Доска его склада помнит это и сама, но ей бывает негде встать.
+    pub port: Option<Cell>,
 }
 
 /// Что встало в мире, где уже живут.
@@ -297,14 +299,14 @@ impl World {
         closed
     }
 
-    /// Построить всё, что назвал файл мира. Ответ — где что встало.
-    pub(super) fn place_town(&mut self, builds: &Builds) -> Vec<Option<Area>> {
+    /// Построить всё, что назвал файл мира.
+    pub(super) fn place_town(&mut self, builds: Builds) -> Town {
         let mut site = Site {
             stood: Vec::new(),
             closed: self.closed(),
             post: None,
         };
-        let mut stood = Vec::new();
+        let (mut stood, mut port) = (Vec::new(), None);
         for build in &builds.list {
             let area = self.place_build(build, builds.charter.as_ref(), &site);
             site.stood.extend(area.map(|area| (&build.name[..], area)));
@@ -312,11 +314,14 @@ impl World {
         }
         if let Some(keeper) = &builds.charter {
             site.post = self.place_post(keeper, &site);
-            if let Some(port) = &keeper.port {
-                self.place_port(port, &site, true);
-            }
+            let wanted = keeper.port.as_ref();
+            port = wanted.and_then(|port| self.place_port(port, &site, true));
         }
-        stood
+        Town {
+            stood,
+            port,
+            builds,
+        }
     }
 
     /// Соседа или порт дописали в файл мира, когда в нём уже жили (`World.ensure_keeper`, `ensure_port`): ставим их сейчас
@@ -331,9 +336,7 @@ impl World {
         let post = taken.iter().find_map(|(cell, machine)| {
             matches!(machine, Machine::Drawn(Kind::KeeperPost, _)).then_some(*cell)
         });
-        let is_port = |(_, machine): &(Cell, Machine)| {
-            matches!(machine, Machine::Drawn(Kind::Storage, fields) if !fields.is_empty())
-        };
+        let is_port = |(_, machine): &(Cell, Machine)| matches!(machine, Machine::Drawn(Kind::Storage, fields) if !fields.is_empty());
         let port = keeper.port.as_ref();
         let port = port.filter(|_| !taken.iter().any(is_port));
         if post.is_some() && port.is_none() {
@@ -355,15 +358,16 @@ impl World {
             site.post = self.place_post(keeper, &site);
         }
         if let Some(port) = port {
-            self.place_port(port, &site, false);
+            let port = self.place_port(port, &site, false);
+            self.town = Some(Arc::new(Town {
+                port,
+                ..Town::clone(&town)
+            }));
         }
         let changed = self.tiles.iter().zip(tiles).zip(0..);
         let changed = changed.filter(|((now, was), _)| now != was);
         let changed = changed.map(|((&now, _), i)| {
-            let cell = Cell {
-                x: i % W,
-                y: i / W,
-            };
+            let cell = Cell { x: i % W, y: i / W };
             (cell, now)
         });
         let late = Late {
@@ -557,10 +561,8 @@ impl World {
 
     /// Площадка под котолётом, доска склада и сундук для билета. В новом мире площадка из плит, и небо над ней чистое, а в
     /// обжитом — только пол под самим котолётом и место его корпуса.
-    fn place_port(&mut self, port: &Port, site: &Site, is_new: bool) {
-        let Some(at) = self.port_spot(port, site, is_new) else {
-            return;
-        };
+    fn place_port(&mut self, port: &Port, site: &Site, is_new: bool) -> Option<Cell> {
+        let at = self.port_spot(port, site, is_new)?;
         let ground = at.y + 1;
         let pad = if is_new {
             at.x - PORT.0..at.x + PORT.1 + 1
@@ -630,5 +632,6 @@ impl World {
                 chest,
             );
         }
+        Some(at)
     }
 }

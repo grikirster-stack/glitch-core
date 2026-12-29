@@ -438,10 +438,7 @@ impl World {
             self.freeze_water();
         }
         if let Plan::Town(shape) = &plan {
-            let town = town::Town {
-                stood: self.place_town(&shape.builds),
-                builds: shape.builds.clone(),
-            };
+            let town = self.place_town(shape.builds.clone());
             self.town = Some(Arc::new(town));
             self.place_way();
             return self.place_obsidian_flows();

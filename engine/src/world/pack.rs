@@ -305,7 +305,11 @@ impl WorldFile {
 
 /// Соседа и порт дописали в файл мира, когда в нём уже жили: они встают сейчас, на обжитой земле. Ответ — записи их
 /// построек.
-pub(super) fn settle_late(land: &mut World, cells: &mut Cells, records: &[Variant]) -> Vec<Variant> {
+pub(super) fn settle_late(
+    land: &mut World,
+    cells: &mut Cells,
+    records: &[Variant],
+) -> Vec<Variant> {
     let taken = records.iter().filter_map(|record| {
         let kind = Kind::from_key(record.text("kind", ""))?;
         let port = record.get("port").filter(|port| cell(port).is_some());
