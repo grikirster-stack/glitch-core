@@ -116,6 +116,7 @@ fn fingers_and_a_gamepad_talk_too() {
 #[test]
 fn the_keys_start_with_the_letters_of_the_player() {
     let mut duo = Duo::new("letters");
+    (duo.guest.app.home, duo.guest.app.device) = (Device::Touch, Device::Touch);
     duo.guest.scene().play_with(Device::Touch);
     for (code, letter) in [("ru", 'А'), ("en", 'A'), ("tr", 'A')] {
         duo.guest.scene().lang = crate::tr::Lang::from_code(code);
