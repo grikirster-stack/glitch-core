@@ -2,8 +2,8 @@
 mod interact;
 
 use super::{
-    cell, index, inside, point, registry::is_waiting, Barren, Building, Cell, Denial, GameWorld,
-    Input, Plant, PlantKind, GROWN,
+    cell, index, inside, point, Barren, Building, Cell, Denial, GameWorld, Input, Plant, PlantKind,
+    GROWN,
 };
 use crate::{
     body::{cell_of, center, Walker, TILE},
@@ -21,7 +21,7 @@ const GHOST_Y: f64 = -480.;
 impl GameWorld {
     /// Вставлять можно лишь то, что получится снять при отмене.
     pub(crate) fn sketch_machine(kind: Machine) -> bool {
-        !is_waiting(kind) && kind.item().is_some()
+        kind.item().is_some()
     }
 
     pub(crate) fn paste_furniture(&mut self, saved: Variant) -> Option<u64> {

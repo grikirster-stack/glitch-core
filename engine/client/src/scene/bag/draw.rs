@@ -30,6 +30,20 @@ const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 /// Вещь в чужом сундуке притушена, а замок на ней стальной.
 const SHADE: [u8; 4] = [0x08, 0x0a, 0x12, 0x6b];
 const STEEL: u32 = 0x8fa6c4;
+/// А своё в сундуке соседа мира — в зелёной рамке.
+const OWN: u32 = 0x8ceb99;
+
+/// Лапка на своей вещи в сундуке соседа мира.
+fn draw_paw(canvas: &mut Canvas, (x, y): (i32, i32), big: i32) {
+    let mut part = |u: i32, v: i32, wide: i32, tall: i32, color: u32| {
+        canvas.rect(x + u * big, y + v * big, wide * big, tall * big, color);
+    };
+    part(-1, -1, 11, 10, PAPER);
+    part(2, 4, 5, 4, OWN);
+    for (u, v) in [(0, 2), (3, 0), (6, 0), (8, 2)] {
+        part(u, v, 2, 2, OWN);
+    }
+}
 
 /// Замочек на ячейке чужого сундука.
 fn draw_lock(canvas: &mut Canvas, (x, y): (i32, i32), big: i32) {
@@ -228,17 +242,25 @@ impl Scene {
             let mut words = self.lang.shown(&words).into_owned();
             if world.opens_foreign() {
                 let room = if phone { 392 } else { 222 };
-                let locked = if world.must_guess() {
-                    "замок: угадай три значка"
+                let [locked, short] = if world.opens_keeper_chest() {
+                    let locked = [
+                        " · положить можно, взять — только своё",
+                        " · взять — только своё",
+                    ];
+                    locked.map(|locked| self.lang.text(locked).to_owned())
                 } else {
-                    "заперт: чужой сундук"
+                    let locked = if world.must_guess() {
+                        "замок: угадай три значка"
+                    } else {
+                        "заперт: чужой сундук"
+                    };
+                    [locked, "заперт"].map(|locked| format!(" · {}", self.lang.text(locked)))
                 };
-                let locked = self.lang.text(locked);
-                let whole = format!("{words} · {locked}");
+                let whole = format!("{words}{locked}");
                 words = if text::width(&whole, plan.big) <= room {
                     whole
                 } else {
-                    format!("{words} · {}", self.lang.text("заперт"))
+                    words + &short
                 };
             }
             over(canvas, plan.chest(0), &words, CHEST);
@@ -363,10 +385,29 @@ impl Scene {
                 canvas.rect(x + wide - 4, y + 2, 2, 2, GOOD);
             }
             if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
-                // Вещь видна, но не твоя. В пустую ячейку положить можно, и замочка на ней нет.
-                canvas.fill(Area(x + 1, y + 1, wide - 2, tall - 2).rect(), SHADE, (0, 0));
-                draw_lock(canvas, (x + 3, y + 3), self.plan().big);
+                let own = self.own_in(slot);
+                if own > 0 {
+                    // Своё в сундуке соседа вернёт кнопка: на нём лапка, а не замочек.
+                    canvas.border(x + 1, y + 1, wide - 2, tall - 2, OWN);
+                    draw_paw(canvas, (x + 3, y + 3), self.plan().big);
+                    if own < stack.count {
+                        let (left, top) = (x + 5 + 11 * self.plan().big, y + 3);
+                        canvas.outlined(left, top, &own.to_string(), OWN);
+                    }
+                } else {
+                    // Вещь видна, но не твоя. В пустую ячейку положить можно, и замочка на ней нет.
+                    canvas.fill(Area(x + 1, y + 1, wide - 2, tall - 2).rect(), SHADE, (0, 0));
+                    draw_lock(canvas, (x + 3, y + 3), self.plan().big);
+                }
             }
+        }
+    }
+
+    /// Сколько своих вещей в этой ячейке сундука соседа мира.
+    fn own_in(&self, slot: Slot) -> u32 {
+        match slot {
+            Slot::Chest(i) => self.world.own_in_slots()[i],
+            Slot::Bag(_) => 0,
         }
     }
 
@@ -499,6 +540,9 @@ impl Scene {
         let fits = |words: &str, big: i32| text::width(words, big) <= wide - 4;
         let marking = world.marking().unwrap_or(Marking::Camp);
         let (words, live) = match spot {
+            Spot::Take if world.opens_keeper_chest() => {
+                ("Забрать своё", !world.own_in_keeper_chest().is_empty())
+            }
             Spot::Take => ("Забрать всё", stored && !world.opens_foreign()),
             Spot::Put => ("Сложить всё", packed),
             Spot::Sort if phone => ("Разложить", packed),
@@ -599,6 +643,9 @@ impl Scene {
             (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
         } else if world.must_guess() {
             let words = "Угадай три значка - и сундук откроется. Положить можно и так";
+            (words.into(), DIM)
+        } else if world.opens_keeper_chest() {
+            let words = "Сундук соседа: положить можно, взять — только своё";
             (words.into(), DIM)
         } else if world.opens_foreign() {
             let words = "Сундук заперт: положить можно, взять - нет";
@@ -708,7 +755,11 @@ impl Scene {
                 if !note.steps.is_empty() {
                     say("Как пользоваться - в журнале, вкладка «Находки»", DIM);
                 }
-                if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
+                let own = self.own_in(slot);
+                if own > 0 {
+                    let words = format!("Твоё: {own} шт. Вернёт кнопка «Забрать своё».");
+                    say(&words, OWN);
+                } else if matches!(slot, Slot::Chest(_)) && world.opens_foreign() {
                     say(&Notice::Locked.words(world), WARN); // Как взять, не говорим.
                 } else if self.device != Device::Touch {
                     say(way, DIM);
@@ -757,6 +808,11 @@ impl Scene {
                 }
                 None => say("Все подряд", TEXT),
             },
+            Spot::Take if world.opens_keeper_chest() => {
+                let words = "Забрать своё: положенное тобой, пока сосед не пустил это в дело, и твои блоки, \
+                             которые он снял со своих построек.";
+                say(words, TEXT);
+            }
             Spot::Take if world.opens_foreign() => say(&Notice::Locked.words(world), WARN),
             Spot::Take => say("Переложить всё из сундука в рюкзак, что влезет", TEXT),
             Spot::Put => say(

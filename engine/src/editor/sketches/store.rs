@@ -1,6 +1,7 @@
 //! Изменение альбома и запись sketches.cfg по Sketches.add и Sketches.pack.
 
 use super::{clean_title, deflate, Album, ConfigFile, Variant, MAX, MAX_CELLS, VERSION};
+use crate::base64;
 use alloc::{format, string::String, vec::Vec};
 
 const LAYERS: [&str; 3] = ["tiles", "fluid", "sheath"];
@@ -115,23 +116,7 @@ fn pack_layer(data: &[u8]) -> String {
     z.extend_from_slice(&(!len).to_le_bytes());
     z.extend_from_slice(data);
     z.extend_from_slice(&deflate::adler32(data).to_be_bytes());
-
-    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut text = String::with_capacity(z.len().div_ceil(3) * 4);
-    for chunk in z.chunks(3) {
-        let mut group = [0; 4];
-        group[1..=chunk.len()].copy_from_slice(chunk);
-        let bits = u32::from_be_bytes(group);
-        for i in 0..4 {
-            let digit = ((bits >> (18 - 6 * i)) & 63) as usize;
-            text.push(if i > chunk.len() {
-                '='
-            } else {
-                DIGITS[digit] as char
-            });
-        }
-    }
-    text
+    base64::encode(&z)
 }
 
 #[cfg(test)]

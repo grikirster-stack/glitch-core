@@ -696,7 +696,7 @@ impl Scene {
             }
             fair::draw_words(&mut sketch, self.lang, world, i);
         }
-        sketch.move_to(Vec2::default());
+        self.draw_plaques(&mut sketch, frame);
         world.draw_piano_song(&mut sketch, &self.gallery.echo);
         done(&sketch, Material::Glowing);
         // Лапа, зайчик и Гость светятся сами: темнота их не гасит.
@@ -711,6 +711,7 @@ impl Scene {
         self.draw_pal(&mut sketch, frame);
         self.draw_guest(&mut sketch, frame);
         self.draw_folk(&mut sketch, frame);
+        self.draw_resident(&mut sketch, frame);
         self.draw_props(&mut sketch);
         self.draw_giant(&mut sketch, frame);
         self.draw_neighbour(&mut sketch, frame);
@@ -862,6 +863,7 @@ impl Scene {
         self.draw_guest_speech(&mut sketch, frame);
         self.draw_giant_words(&mut sketch, frame);
         self.draw_kitten_words(&mut sketch, frame);
+        self.draw_resident_speech(&mut sketch, frame);
         self.draw_talks(&mut sketch, frame);
         self.draw_pins(&mut sketch, frame);
         self.draw_knock(&mut shine);

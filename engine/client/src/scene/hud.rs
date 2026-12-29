@@ -296,7 +296,7 @@ impl Scene {
         Some(([left, top - 17 - tall - shift, wide, tall], lines))
     }
 
-    /// Постройка под прицелом. Для проката, памятника и заряда ещё показываем, что сделает E рядом.
+    /// Постройка под прицелом. Для проката, памятника, заряда и таблички соседа ещё показываем, что сделает E рядом.
     fn subject(&self) -> Option<usize> {
         self.pointed().or_else(|| {
             let target = self.target()?;
@@ -306,6 +306,7 @@ impl Scene {
                 Deed::Rent | Deed::Statue | Deed::Heist | Deed::Scheme
             );
             let speaks = speaks || self.world.charge_at(i).is_some();
+            let speaks = speaks || self.world.is_keeper_post(target.cell);
             (self.by_touch() || speaks).then_some(i)
         })
     }
@@ -358,6 +359,9 @@ impl Scene {
     /// На телефоне плашка сама — кнопка «забрать», и слово это стоит первым.
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
+        if self.world.is_keeper_post(building.cell) {
+            return Some(vec![self.world.keeper_plate()?]);
+        }
         let target = self.target().filter(|target| target.cell == building.cell);
         if let Some(line) = target.and_then(|target| words::neighbor_words(&self.world, target)) {
             return Some(vec![line]);

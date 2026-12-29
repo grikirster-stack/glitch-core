@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     render::Canvas,
+    scene::talk::Message,
     screen::Device,
     text::{self, wrap},
 };
@@ -226,13 +227,20 @@ impl Scene {
         }
     }
 
+    /// Можно ли пожаловаться на это сообщение. Жалобу читает служба сервера, дома её некому передать: рядом взрослый.
+    fn can_report(&self, message: &Message) -> bool {
+        self.world.is_served() && !message.is_own && !message.is_of_resident()
+    }
+
     /// Сколько места справа от сообщения занимают кнопки.
-    fn beside(&self, is_own: bool) -> i32 {
+    fn beside(&self, message: &Message) -> i32 {
         let plan = self.chat_plan();
-        match (is_own, self.world.is_served()) {
-            (true, _) => 0,
-            (false, false) => plan.mute + 6,
-            (false, true) => plan.mute + plan.report + 12,
+        if message.is_own {
+            0
+        } else if self.can_report(message) {
+            plan.mute + plan.report + 12
+        } else {
+            plan.mute + 6
         }
     }
 
@@ -273,8 +281,6 @@ impl Scene {
             });
             spots.extend(phrases);
         }
-        // Жалобу читает служба сервера. Дома её некому передать: рядом взрослый.
-        let can_report = self.world.is_served();
         for (row, i) in self.recent().into_iter().enumerate() {
             let Area(x, y, wide, tall) = plan.line(row);
             let message = &party.talks.history[i];
@@ -282,7 +288,7 @@ impl Scene {
                 continue;
             }
             let mut right = x + wide;
-            if can_report {
+            if self.can_report(message) {
                 right -= plan.report;
                 spots.push((Spot::Report(i), Area(right, y, plan.report, tall)));
                 right -= 6;
@@ -542,7 +548,7 @@ impl Scene {
         for (row, i) in self.recent().into_iter().enumerate() {
             let message = &party.talks.history[i];
             let Area(x, y, wide, tall) = plan.line(row);
-            let room = wide - self.beside(message.is_own);
+            let room = wide - self.beside(message);
             let words = format!("{}: {}", message.nick, message.text);
             let mut rows = wrap(&words, text::fit(room / plan.big));
             rows.truncate((tall / line) as usize);

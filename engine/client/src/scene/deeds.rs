@@ -36,6 +36,8 @@ impl Scene {
             }
             (Command::Screen { .. }, Outcome::Is(true)) => self.touched = true,
             (Command::Request { .. }, Outcome::Words(said)) => self.tell_row(said, "Червь носит"),
+            // «Забрать своё» из сундука соседа мира.
+            (Command::EmptyChest, Outcome::Words(said)) => self.tell_row(said, "Твоё"),
             (_, Outcome::Words(said)) => self.tell_row(said, "Заказ"),
             (Command::Learn(skill), Outcome::Learnt(answer)) => self.tell_skill(skill, answer),
             (Command::TakeGift(perk), Outcome::Gift(Ok(gone))) => self.tell_gift(perk, gone),

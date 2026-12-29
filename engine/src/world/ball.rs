@@ -475,6 +475,16 @@ impl GameWorld {
         GRAVITY * self.traits.world_gravity
     }
 
+    /// Мячик выкатился сам, ничьей лапой: так его даёт сосед по миру.
+    pub(super) fn roll_ball_out(&mut self, at: Vec2, velocity: Vec2, item: Item) {
+        let skin = if item == Item::BASKETBALL {
+            Skin::Basket
+        } else {
+            Skin::Plain
+        };
+        self.add_ball(at, velocity, skin, None, Vec::new());
+    }
+
     /// Новый мячик. Лишний, самый старый, ложится вещью.
     fn add_ball(
         &mut self,

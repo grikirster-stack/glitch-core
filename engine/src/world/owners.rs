@@ -284,6 +284,10 @@ impl GameWorld {
             .as_ref()
             .and_then(|chest| chest.owner);
         match owner.map(|owner| self.nick_by(owner)) {
+            _ if self.is_neighbors(&self.buildings[i]) => {
+                "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
+                    .into()
+            }
             _ if !self.has_signs(i) => super::bag::words::LOCKED.into(),
             Some("") | None => "На сундуке замок: угадай три значка — и он откроется.".into(),
             Some(name) => {

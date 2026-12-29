@@ -58,7 +58,7 @@ impl GameWorld {
     }
 
     /// Рубит ли такое дерево лесоруб. Сад соседей по ярмарке он не трогает.
-    fn can_fell(&self, plant: &Plant) -> bool {
+    pub(in crate::world) fn can_fell(&self, plant: &Plant) -> bool {
         falls(plant) && self.orchard_of(plant).is_none()
     }
 
@@ -165,6 +165,12 @@ impl GameWorld {
         if !plant.is_some_and(|plant| self.can_fell(plant) && plant.is_grown(seconds)) {
             return;
         }
+        self.lumber(i).cargo = self.cut_down(number);
+        self.hear_place(i, Sound::Mine, -10., 0.75);
+    }
+
+    /// Срубить дерево и тут же посадить на его месте семечко (`Game.plant_fell`). В ответе — что с него упало.
+    pub(in crate::world) fn cut_down(&mut self, number: usize) -> Vec<Stack> {
         let plant = &mut self.plants[number];
         let breed = plant.kind.breed();
         let wood = breed.wood.iter();
@@ -175,13 +181,12 @@ impl GameWorld {
         if plant.fruit > 0 {
             cargo.push(Stack::new(breed.fruit, plant.fruit.into()));
         }
-        plant.born = seconds;
+        plant.born = self.clock.seconds;
         (plant.fruit, plant.ripe) = (0, 0.);
         if !self.on_paper {
             plant.shake = SWAY;
         }
-        self.lumber(i).cargo = cargo;
-        self.hear_place(i, Sound::Mine, -10., 0.75);
+        cargo
     }
 
     /// У пенька: ноша — в сундуки рядом, чему нет места — на землю. В счёт идут брёвна.

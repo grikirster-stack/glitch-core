@@ -4,8 +4,7 @@
 //! ключей. Могут отличаться три переводные строки и край, в котором начинали.
 //!
 //! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом и блоками, а в файле ещё рассказ о нём,
-//! постройки и сосед. Постройки уже стоят в сохранении, сосед в Rust пока не живёт. Мир со своими рецептами или жителями
-//! не открываем: без них он был бы другим.
+//! постройки и сосед ([`super::keeper`]). Мир со своими рецептами или жителями не открываем: без них он был бы другим.
 use super::{Biome, Error, GameWorld, Player, Variant, World};
 use crate::{
     catalog::{Item, Names, PackBlock},
@@ -219,7 +218,9 @@ impl Town {
             giant: mobs.flag("giant", true),
         };
         // Карту хозяин подписывает своим именем, а где соседа нет — автор мира.
-        let author = keeper(file).unwrap_or_else(|| file.text("author", "").into());
+        let keeper = shape.builds.charter.as_ref();
+        let keeper = keeper.map(|keeper| keeper.name.chars().take(NICK).collect());
+        let author: String = keeper.unwrap_or_else(|| file.text("author", "").into());
         let cards = file.list("cards").iter().map(|card| {
             let tape = Tape::from_words(card.text("tape", ""))?;
             Card::new(&tape, &author)?.named(card.text("name", ""))
@@ -231,12 +232,6 @@ impl Town {
             cards,
         })
     }
-}
-
-/// Как зовут соседа этого мира.
-fn keeper(file: &Variant) -> Option<String> {
-    let name = file.get("keeper")?.text("name", "").trim();
-    (!name.is_empty()).then(|| name.chars().take(NICK).collect())
 }
 
 /// Признак холста не зависит от режима игры. При перелёте исходный текст
@@ -317,19 +312,6 @@ impl GameWorld {
             HostKit::read(file.get("rules")?, Names(&blocks))
         });
         kit.unwrap_or_default()
-    }
-
-    /// Как зовут соседа, который держит этот мир. Сам он в Rust ещё не переехал: стоят его табличка и сундук.
-    pub fn keeper(&self) -> Option<String> {
-        keeper(&self.pack_file()?)
-    }
-
-    /// Что сказать у его таблички.
-    pub(super) fn keeper_words(&self) -> String {
-        match self.keeper() {
-            Some(name) => format!("Тут живёт сосед {name}. Сейчас он в отъезде — загляни позже"),
-            None => "Тут живёт сосед. Сейчас он в отъезде — загляни позже".into(),
-        }
     }
 
     /// Припаркованный край должен быть с того же холста. Язык надписей не важен.

@@ -401,7 +401,7 @@ fn the_answer_brings_him_to_the_yard() {
     assert_eq!(yard.says(), hello(0));
     let lines = yard.listen(12.);
     assert_eq!(lines[..2], [hello(0), name.quirk().wonder()]);
-    let pages = yard.world.chronicle.pages();
+    let pages = yard.world.chronicle.pages("", true);
     let deed = format!("В гости прилетал друг со звезды «{}»", name.title());
     let found = pages
         .flat_map(|(_, lines)| lines)

@@ -220,7 +220,7 @@ fn somebody_below_knocks_answers_and_leaves_a_gift() {
     let sounds = [Sound::KnockDing, Sound::KnockDeep, Sound::KnockPurr];
     assert_eq!(sounds.map(|sound| evening.count(sound)), [3, 2 + 2, 1 + 1]);
     assert!(evening.has("Тебя услышали!") && evening.has("Ищи конверт над терминалом"));
-    let mut pages = evening.world.chronicle.pages();
+    let mut pages = evening.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Мура"]));
     drop(pages);
 
@@ -340,7 +340,7 @@ fn far_from_home_a_paw_answers_where_the_ground_glows() {
     assert_eq!(counts, [0, 3 + 2 + 2, 1 + 1], "лапа и два ответа");
     assert_eq!((evening.sways, evening.world.neighbour.rings), (0, rings));
     assert!(evening.has("Тебя услышали!"));
-    let mut pages = evening.world.chronicle.pages();
+    let mut pages = evening.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Мура"]));
     drop(pages);
 
@@ -636,7 +636,7 @@ fn a_friend_far_away_answers_from_his_own_place() {
     assert_eq!(evening.world.knock.stage, Stage::Answered);
     evening.live(6.);
     assert!(evening.heard.is_empty() && evening.has("Тебя услышали!"));
-    let mut pages = evening.world.chronicle.pages();
+    let mut pages = evening.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["На стук снизу ответили — Пушок"]));
 }
 

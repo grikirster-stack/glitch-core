@@ -233,7 +233,7 @@ fn a_petal_names_the_grove_and_stays_with_the_cat() {
     lake.live(4.);
     assert_eq!((lake.meows(-5.), lake.meows(-11.)), (7, 2), "роща отвечает");
     assert_eq!(lake.hint(), "[E] — позвать рощу «На-на»");
-    let mut pages = lake.world.chronicle.pages();
+    let mut pages = lake.world.chronicle.pages("", true);
     assert!(pages.any(|(_, events)| events == ["За озером выросла роща «На-на»"]));
     drop(pages);
 

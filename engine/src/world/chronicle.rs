@@ -1,6 +1,6 @@
 //! Страница «Мир» журнала: карточка мира (`world_card` из scripts/ui/journal_panel.gd) и хроника — что
 //! в нём случилось, смена за сменой (scripts/world/chronicle.gd). Хроника у каждого края своя и лежит
-//! в его файле. О соседе, почте миров и рейсах между ними она пока молчит: этих систем в ядре нет.
+//! в его файле. Рейсов и посылок между мирами здесь ещё нет, но о прежних она помнит.
 
 use super::{voyage::words::land, work::Tone, GameWorld, STEP};
 use crate::{
@@ -24,6 +24,16 @@ const CATS: usize = 8;
 const NICK: usize = 16;
 /// Раз в столько секунд она смотрит, кто играет.
 const LOOKS: f64 = 5.0;
+/// Работа соседа: как её зовёт файл и как — запись. «Поставлено» и «убрано лишних», а не «починено» и «убрано чужих»: сюда же
+/// идут блоки его собственных построек.
+const WORK: [(&str, &str); 6] = [
+    ("fix", "поставлено блоков"),
+    ("tidy", "убрано лишних"),
+    ("dig", "выкопано в шахте"),
+    ("chop", "срублено деревьев"),
+    ("fuel", "подкинуто угля"),
+    ("sow", "посеяно геля"),
+];
 
 /// Что случилось: вид, как его называет файл, кто, что и сколько.
 #[derive(Clone, Debug, PartialEq, State)]
@@ -97,7 +107,7 @@ impl Event {
         self.kind == "lib" || self.kind == "own" && !self.who.is_empty()
     }
 
-    /// Одной фразой. `None` — о таком ядро ещё не рассказывает.
+    /// Одной фразой. `None` — о таком говорит вся запись сразу ([`Span::story`]).
     fn words(&self) -> Option<String> {
         let Self {
             kind,
@@ -125,6 +135,10 @@ impl Event {
             }
             "grove" => format!("За озером выросла роща «{}»", grove(*count)?),
             "seed" => by("В новом мире посажено семечко"),
+            "free" if who.is_empty() => {
+                format!("Давно оставленное хозяйство стало общим — построек: {count}")
+            }
+            "free" => format!("Хозяйство котика {who} стало общим — построек: {count}"),
             "star" => by(&format!("Звезда получила имя «{}»", star(what)?)),
             "bell" => by(&format!(
                 "Колокольчик звезды «{}» висит на Большом дереве",
@@ -151,6 +165,15 @@ fn grove(song: i64) -> Option<String> {
 /// Имя звезды по его номеру.
 fn star(number: &str) -> Option<String> {
     Name::numbered(number.parse().ok()?).map(Name::title)
+}
+
+/// «Кира, Тим и ещё 2».
+fn names(cats: &[String]) -> String {
+    let named = cats[..cats.len().min(NAMED)].join(", ");
+    match cats.len().saturating_sub(NAMED) {
+        0 => named,
+        more => format!("{named} и ещё {more}"),
+    }
 }
 
 impl Span {
@@ -223,8 +246,8 @@ impl Span {
         }
     }
 
-    /// «Дни 3–5 · играли: Кира, Тим».
-    fn title(&self) -> String {
+    /// «Дни 3–5 · играли: Кира, Тим». Где живёт сосед, там играют у него в гостях.
+    fn title(&self, has_keeper: bool) -> String {
         let Self {
             first, last, cats, ..
         } = self;
@@ -234,13 +257,120 @@ impl Span {
             format!("Дни {first}–{last}")
         };
         if !cats.is_empty() {
-            let named = &cats[..cats.len().min(NAMED)];
-            words += &format!(" · играли: {}", named.join(", "));
-            if cats.len() > NAMED {
-                words += &format!(" и ещё {}", cats.len() - NAMED);
-            }
+            let deed = if has_keeper {
+                "в гостях"
+            } else {
+                "играли"
+            };
+            words += &format!(" · {deed}: {}", names(cats));
         }
         words
+    }
+
+    /// События одного вида.
+    fn of<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = &'a Event> {
+        self.events.iter().filter(move |event| event.kind == kind)
+    }
+
+    /// Рейсы и посылки по мирам: из какого и чьи.
+    fn by_world<'a>(
+        &'a self,
+        kind: &'a str,
+        line: fn(&Event) -> String,
+    ) -> Vec<(&'a str, Vec<String>)> {
+        let mut worlds: Vec<(&'a str, Vec<String>)> = Vec::new();
+        for event in self.of(kind) {
+            let known = worlds.iter().position(|(world, _)| *world == event.what);
+            let i = known.unwrap_or_else(|| {
+                worlds.push((&event.what, Vec::new()));
+                worlds.len() - 1
+            });
+            let line = line(event);
+            if !worlds[i].1.contains(&line) {
+                worlds[i].1.push(line);
+            }
+        }
+        worlds
+    }
+
+    /// Что сделал сосед. Как его зовут, неизвестно — просто «Сосед».
+    fn keeper_story(&self, keeper: &str) -> Vec<String> {
+        let mut story = Vec::new();
+        let work = WORK.iter().filter_map(|&(deed, words)| {
+            let count = self.work.int(deed, 0);
+            (count > 0).then(|| format!("{words}: {count}"))
+        });
+        let work: Vec<String> = work.collect();
+        if !work.is_empty() {
+            let who = if keeper.is_empty() {
+                "Сосед"
+            } else {
+                keeper
+            };
+            story.push(format!("{who} — {}", work.join(", ")));
+        }
+        story
+    }
+
+    /// Что он построил. Название своей постройки придумала модель: его видит только тот, у кого в чате разрешён свой текст.
+    fn builds_story(&self, own_names: bool) -> Vec<String> {
+        let mut story = Vec::new();
+        let quote = |event: &Event| format!("«{}»", event.who);
+        let built: Vec<String> = self.of("lib").map(quote).collect();
+        match built.len() {
+            0 => {}
+            1 => story.push(format!("Новая постройка: {}", built[0])),
+            _ => story.push(format!("Новые постройки: {}", built.join(", "))),
+        }
+        let is_named = |event: &&Event| own_names && !event.who.is_empty();
+        let own: Vec<String> = self.of("own").filter(is_named).map(quote).collect();
+        let more = self.of("own").filter(|event| !is_named(event));
+        let more: i64 = more.map(|event| event.count.max(1)).sum();
+        match (own.is_empty(), more) {
+            (true, 0) => {}
+            (true, _) => story.push(format!("Придумано и построено своих построек: {more}")),
+            (false, 0) => story.push(format!("Придумано и построено: {}", own.join(", "))),
+            (false, _) => story.push(format!(
+                "Придумано и построено: {} и ещё {more}",
+                own.join(", ")
+            )),
+        }
+        story
+    }
+
+    /// Что было за эти смены: рейсы сюда, работа соседа, его постройки и новая шахта, помощь ему, посылки, всё остальное и рейсы
+    /// отсюда (`Chronicle.sentences`).
+    fn story(&self, keeper: &str, own_names: bool) -> Vec<String> {
+        let who = |event: &Event| event.who.clone();
+        let gift = |event: &Event| match event.who.as_str() {
+            "" => format!("{}", event.count),
+            who => format!("{who} — {}", event.count),
+        };
+        let mut story: Vec<String> = Vec::new();
+        for (world, cats) in self.by_world("in", who) {
+            story.push(format!("Рейс из мира «{world}»: {}", names(&cats)));
+        }
+        story.extend(self.keeper_story(keeper));
+        story.extend(self.builds_story(own_names));
+        for Event { count, .. } in self.of("mine") {
+            story.push(format!(
+                "Порода в шахте соседа кончилась — открыта новая рядом, уже {count}-я"
+            ));
+        }
+        let gifts = self.of("gift").filter(|event| event.count > 0);
+        let gifts: Vec<String> = gifts.map(gift).collect();
+        if !gifts.is_empty() {
+            story.push(format!("Помощь соседу блоками: {}", gifts.join(", ")));
+        }
+        for (world, parcels) in self.by_world("post", gift) {
+            let parcels = parcels.join(", ");
+            story.push(format!("Посылки почтой из мира «{world}»: {parcels}"));
+        }
+        story.extend(self.events.iter().filter_map(Event::words));
+        for (world, cats) in self.by_world("out", who) {
+            story.push(format!("Рейс в мир «{world}»: {}", names(&cats)));
+        }
+        story
     }
 }
 
@@ -348,12 +478,67 @@ impl Chronicle {
         self.spans.drain(..old);
     }
 
-    /// Страница журнала, новые смены первыми: какие это дни и что в них было.
-    pub fn pages(&self) -> impl Iterator<Item = (String, Vec<String>)> + '_ {
+    /// Помощь соседу: котик положил ему в сундук столько нужных блоков, а меньше нуля — забрал назад. Ответ — на сколько
+    /// запись изменилась: вчерашняя помощь остаётся в хронике.
+    pub(super) fn gift(&mut self, day: i64, nick: &str, more: i64) -> i64 {
+        let nick: String = nick.trim().chars().take(NICK).collect();
+        let has_day = self.spans.last().is_some_and(|span| span.last >= day);
+        if nick.is_empty() || more == 0 || more < 0 && !has_day {
+            return 0;
+        }
+        let events = &mut self.span(day).events;
+        let is_his = |event: &Event| event.kind == "gift" && event.who == nick;
+        let Some(i) = events.iter().position(is_his) else {
+            if more < 0 || events.len() >= EVENTS {
+                return 0;
+            }
+            events.push(Event {
+                kind: "gift".into(),
+                who: nick,
+                what: String::new(),
+                count: more,
+            });
+            return more;
+        };
+        let was = events[i].count;
+        events[i].count = (was + more).max(0);
+        let now = events[i].count;
+        if now == 0 {
+            events.remove(i);
+        }
+        now - was
+    }
+
+    /// Рассвет: что сосед сделал с прошлого рассвета, идёт в запись смены `day` (`_sample`).
+    fn note_work(&mut self, day: i64, deeds: [(&str, i64); 6]) {
+        for (deed, count) in deeds {
+            let more = count - self.work.int(deed, 0);
+            if more > 0 {
+                let work = &mut self.span(day).work;
+                let count = work.int(deed, 0) + more;
+                work.set(deed, count);
+            }
+        }
+        self.start_work(deeds);
+    }
+
+    /// Считать его работу отсюда.
+    fn start_work(&mut self, deeds: [(&str, i64); 6]) {
+        let fields = deeds.map(|(deed, count)| (deed.into(), count.into()));
+        self.work = Variant::Dictionary(Dictionary(fields.into()));
+    }
+
+    /// Страница журнала, новые смены первыми: какие это дни и что в них было. `keeper` — как зовут соседа этого мира, пусто —
+    /// его здесь нет.
+    pub fn pages<'a>(
+        &'a self,
+        keeper: &'a str,
+        own_names: bool,
+    ) -> impl Iterator<Item = (String, Vec<String>)> + 'a {
         let spans = self.spans.iter().rev();
-        spans.map(|span| {
-            let events = span.events.iter().filter_map(Event::words);
-            (span.title(), events.collect())
+        spans.map(move |span| {
+            let title = span.title(!keeper.is_empty());
+            (title, span.story(keeper, own_names))
         })
     }
 }
@@ -368,6 +553,21 @@ impl GameWorld {
     pub(super) fn note_thing(&mut self, event: [&str; 3], count: i64) {
         if !self.is_story() {
             self.chronicle.note(self.clock.day, event, count);
+        }
+    }
+
+    /// Смена `day` кончилась: в её запись идёт ещё и то, что за неё сделал сосед.
+    pub fn close_chronicle(&mut self, day: i64) {
+        if let Some(deeds) = self.keeper_deeds().filter(|_| !self.is_story()) {
+            self.chronicle.note_work(day, deeds);
+        }
+        self.chronicle.close(day);
+    }
+
+    /// Файл старше хроники: всё, что сосед сделал за жизнь мира, в первую запись не пойдёт.
+    pub(super) fn start_keeper_work(&mut self) {
+        if let Some(deeds) = self.keeper_deeds() {
+            self.chronicle.start_work(deeds);
         }
     }
 
@@ -402,7 +602,27 @@ impl GameWorld {
         }
         card.extend(self.city_card());
         let words = "Хроника — что было в этом мире: рекорды, налёты и сигналы.";
-        card.push((Tone::Dim, words.into()));
+        match self.charter() {
+            Some(charter) => card.extend(self.keeper_card(&charter.name)),
+            None => card.push((Tone::Dim, words.into())),
+        }
+        card
+    }
+
+    /// О соседе: чем он занят и чего ему не хватает.
+    fn keeper_card(&self, name: &str) -> Vec<(Tone, String)> {
+        let busy = self.keeper_business().map(|busy| format!(" — {busy}"));
+        let line = format!("Сосед: {name}{}", busy.unwrap_or_default());
+        let asks = self.keeper_asks_words();
+        let mut card = vec![(Tone::Plain, line)];
+        if asks.is_empty() {
+            let words = "Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике.";
+            card.push((Tone::Dim, words.into()));
+        } else {
+            card.push((Tone::Asks, format!("Соседу не хватает: {asks}")));
+            let words = "Положи это в сундук у таблички — имя помощника останется в хронике.";
+            card.push((Tone::Dim, words.into()));
+        }
         card
     }
 }
