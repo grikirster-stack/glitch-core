@@ -1,7 +1,9 @@
 //! Палитра MapEditor. Ряд внизу, вкладки слева. Одни прямоугольники
 //! для рисунка и нажатий, включая поля экрана под вырезы.
 use super::{album::AlbumAction, toolbar::Command};
-use super::{icons, inside, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT, SECOND};
+use super::{
+    icons, inside, legend, screen, text, Area, Canvas, Device, Scene, Vec2, MIDDLE, MINT, SECOND,
+};
 use crate::{title, Button};
 use mur_glitch_core::{
     editor::palette::{Brush, Palette, Tool, Tools},
@@ -581,10 +583,10 @@ impl Scene {
                 world.catalog.tile_name(tile)
             }
         };
-        let mut line = format!("клетка {x}, {y}");
+        let mut line = self.lang.shown(&format!("клетка {x}, {y}")).into_owned();
         if !name.is_empty() {
             line.push_str(": ");
-            line.push_str(name);
+            line.push_str(&self.lang.shown(name));
         }
         Some(line)
     }
@@ -601,7 +603,8 @@ impl Scene {
             }
         }
         let p = &self.editor.as_ref().unwrap().panel;
-        p.palette.name(&self.world.catalog, brush)
+        let name = p.palette.name(&self.world.catalog, brush);
+        self.lang.shown(&name).into_owned()
     }
 
     pub(super) fn brush_label(
@@ -613,6 +616,7 @@ impl Scene {
         worker: bool,
     ) {
         let [left, top, right, bottom] = self.shape.insets;
+        let word = &self.lang.shown(word);
         let width = text::width(word, 1);
         let max_x = self.shape.size.0 - right - width - 4;
         let tx = x.clamp(left + 3, max_x.max(left + 3));
@@ -647,7 +651,7 @@ impl Scene {
         let panel = &self.editor.as_ref().unwrap().panel;
         icons::draw(canvas, self, &panel.icons, Brush::Start, area);
         canvas.border(x - 1, y - 1, w + 2, h + 2, START);
-        let label = "Старт";
+        let label = self.lang.text("Старт");
         let width = text::width(label, 1);
         let left = (x + w / 2 - width / 2).clamp(3, self.shape.size.0 - width - 4);
         title::panel(
@@ -734,7 +738,8 @@ impl Scene {
                 canvas.rect(x + w - 4, l.grid + dy, 2, bar, MINT);
             }
             if p.brushes().is_empty() {
-                canvas.label(x + 9, l.grid + 10, 1, "Альбом пуст", title::TEXT);
+                let at = (x + 9, l.grid + 10);
+                canvas.say(at, 1, w - 18, "Альбом пуст", title::TEXT);
             }
             if let (Some([name, delete]), Some(id)) = (l.actions, p.album_selection()) {
                 let armed = p.armed(id);
@@ -747,7 +752,8 @@ impl Scene {
                 };
                 if armed {
                     let [x, y, w, h] = delete;
-                    title::wide_button(canvas, (x, y, w, h), word, false, title::CONFIRM);
+                    let word = legend(self.lang, word);
+                    title::wide_button(canvas, (x, y, w, h), &word, false, title::CONFIRM);
                 } else {
                     self.editor_key(canvas, delete, word, false);
                 }
@@ -757,7 +763,7 @@ impl Scene {
                 .map(Brush::Sketch)
                 .or(hot_brush)
                 .map(|brush| self.caption(brush))
-                .unwrap_or_else(|| title.into());
+                .unwrap_or_else(|| self.lang.text(title).into());
             canvas.label(x + 6, y + h - 14, 1, &short(&line, w - 10), MINT);
         }
 
@@ -765,7 +771,7 @@ impl Scene {
         let chosen = hover
             .or(p.tools.brush())
             .map(|b| self.caption(b))
-            .unwrap_or_else(|| "Пусто".into());
+            .unwrap_or_else(|| self.lang.shown("Пусто").into());
         let chosen = if matches!(tool, Tool::Hand | Tool::Eraser) {
             ""
         } else {
@@ -806,21 +812,20 @@ impl Scene {
         } else {
             "Два пальца  Масштаб"
         };
+        let hint = legend(self.lang, hint);
+        let size = p.tools.size();
         let details = if tool == Tool::Hand {
-            "Рука".to_string()
+            self.lang.text("Рука").to_string()
         } else if tool == Tool::Area {
-            "Рамка  ".to_string()
+            format!("{}  ", self.lang.text("Рамка"))
         } else if p.tools.tool() == Tool::Seed {
-            format!("Сеятель {} · {}  ", p.tools.size(), p.tools.density_name())
+            let density = self.lang.text(p.tools.density_name());
+            format!("{} {size} · {density}  ", self.lang.text("Сеятель"))
         } else if p.sketch_id().is_some() {
             String::new()
         } else {
-            format!(
-                "{} {}x{}  ",
-                p.tools.tool().name(),
-                p.tools.size(),
-                p.tools.size()
-            )
+            let name = self.lang.text(p.tools.tool().name());
+            format!("{name} {size}x{size}  ")
         };
         let wide = self.shape.size.0 - self.shape.insets[0] - self.shape.insets[2] - 32;
         let cell = self.cell_label();
@@ -878,7 +883,7 @@ fn short(line: &str, width: i32) -> String {
         line.to_owned()
     } else {
         let n = text::fit(width).saturating_sub(2);
-        let mut text: String = line.chars().flat_map(char::to_uppercase).take(n).collect();
+        let mut text: String = line.chars().take(n).collect();
         text.push_str("..");
         text
     }
@@ -925,5 +930,68 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Обзор мастерской на языке игрока: вкладки с кистями, инструменты, рамка на карте, подсказки и строка под миром.
+    #[test]
+    fn the_overview_speaks_every_language() {
+        use crate::scene::tests::proof::{hush, proofread, Proof};
+        use Command::*;
+        fn panel(scene: &mut Scene) -> &mut Panel {
+            &mut scene.editor.as_mut().unwrap().panel
+        }
+        let begin = || {
+            let mut scene = terrace();
+            scene.world.clock.pace = Pace::Workshop;
+            scene.world.hero.safe = true;
+            assert!(scene.toggle_editor());
+            scene
+        };
+        proofread(Proof::new("editor"), begin, |scene, look| {
+            panel(scene).open = false;
+            look(scene, "closed");
+            panel(scene).sampling = true;
+            look(scene, "pipette");
+            panel(scene).open = true;
+            let on_desk = scene.device == Device::Keys;
+            for tab in 0..panel(scene).palette.tabs().len() {
+                panel(scene).set_tab(tab);
+                look(scene, &format!("tab{tab:02}"));
+                // Имена кистей везде одни и те же: читаем их все только за монитором.
+                let count = panel(scene).brushes().len();
+                for i in 0..if on_desk { count } else { count.min(1) } {
+                    panel(scene).take(i, false);
+                    look(scene, &format!("tab{tab:02}-{i:03}"));
+                }
+            }
+            for (step, command) in [
+                Brush, Eraser, Hand, Seed, Seed, Seed, Smaller, Larger, Undo, Redo, Frame,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                scene.editor_command(command);
+                look(scene, &format!("tool{step:02}"));
+            }
+            hush(scene);
+            let (wide, tall) = scene.shape.size;
+            let (from, to) = ((wide / 2, tall / 2), (wide / 2 + 60, tall / 2 + 30));
+            scene.press_editor(0, from);
+            scene.drag_editor(0, to);
+            look(scene, "stretch");
+            scene.lift_editor(0, to);
+            look(scene, "frame");
+            if on_desk {
+                let layout = Layout::new(scene);
+                let mut keys: Vec<Area> = scene.editor_bar().map(|(area, _)| area).into();
+                keys.extend(scene.toolbar().into_iter().flatten().map(|(_, area)| area));
+                keys.extend([layout.show, layout.pipette]);
+                keys.extend(scene.area_buttons().into_iter().flatten());
+                for (i, [x, y, w, h]) in keys.into_iter().enumerate() {
+                    scene.pointer = (x + w / 2, y + h / 2);
+                    look(scene, &format!("tip{i:02}"));
+                }
+            }
+        });
     }
 }

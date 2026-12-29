@@ -1,6 +1,6 @@
 //! Инструменты под миникартой. Между кнопками остаётся видимый зазор,
 //! но касание в нём тоже забирает панель, чтобы не оставить мазок в мире.
-use super::{inside, text, tool_control, Area, Canvas, Device, Scene};
+use super::{has_key, inside, legend, text, tool_control, Area, Canvas, Device, Scene};
 use mur_glitch_core::editor::palette::Tool;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -181,10 +181,10 @@ impl Command {
             Undo => ("Отмена", arrow),
             Redo => ("Повтор", arrow.map(u8::reverse_bits)),
         };
-        let name = if keys && text::width(name, 1) > w - 6 {
-            name.split_once(' ').map_or(name, |(key, _)| key)
-        } else {
-            name
+        let shown = legend(canvas.lang, name);
+        let name = match shown.split_once(' ') {
+            Some((key, _)) if has_key(name) && text::width(&shown, 1) > w - 6 => key,
+            _ => &shown,
         };
         let label = text::width(name, 1);
         let caption = h >= 30 && label <= w - 6;

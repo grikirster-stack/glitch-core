@@ -9,9 +9,9 @@ use mur_glitch_core::{
     worldgen::PlantKind,
 };
 
-const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
+pub(in crate::scene) const LANGUAGES: [&str; 5] = ["en", "es", "pt", "id", "tr"];
 
-fn is_russian(words: &str) -> bool {
+pub(in crate::scene) fn is_russian(words: &str) -> bool {
     words
         .chars()
         .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))

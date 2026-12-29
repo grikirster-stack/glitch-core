@@ -183,3 +183,24 @@ fn every_button_can_be_reached_from_every_other_after_rotation() {
             .unwrap();
     }
 }
+
+/// Уроки, веса, порог и ответы нейрона — на языке игрока.
+#[test]
+fn the_lesson_speaks_every_language() {
+    use crate::scene::tests::proof::{proofread, Proof};
+    let ops = [
+        Teach(true),
+        Teach(false),
+        Threshold(1),
+        Weight(2, 1),
+        Weight(2, -1),
+        Reset,
+    ];
+    proofread(Proof::new("neuron"), lab, |scene, look| {
+        look(scene, "open");
+        for (number, op) in ops.into_iter().enumerate() {
+            press(scene, Some(op));
+            look(scene, &format!("op{number}"));
+        }
+    });
+}

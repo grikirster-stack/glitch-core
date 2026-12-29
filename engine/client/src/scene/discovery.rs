@@ -63,8 +63,13 @@ impl Scene {
         if alpha == 0 || !(1..=7).contains(&mask) {
             return;
         }
-        let title = format!("НОВЫЙ ЦВЕТ: {}", words::color(mask));
-        let line = EFFECT[usize::from(mask)];
+        let [head, color, line] = [
+            "НОВЫЙ ЦВЕТ: ",
+            words::color(mask),
+            EFFECT[usize::from(mask)],
+        ]
+        .map(|words| self.lang.text(words));
+        let title = format!("{head}{color}");
         let wide = 62 + text::width(&title, 2).max(text::width(line, 1));
         let (_, hero) = self.onto((0, self.world.hero.position.y.round() as i32));
         let clear = self.card_area().map_or(0, |[x, _, wide, _]| x + wide + 4);
@@ -94,7 +99,7 @@ impl Scene {
         panel.outlined(52, 30, line, LINE);
         if h == FULL {
             let count = format!("Цветов найдено: {} из 7", self.discovery.count());
-            panel.fading_label(52, 45, &count, LINE, 191);
+            panel.fading_label(52, 45, &self.lang.shown(&count), LINE, 191);
         }
         for (v, row) in under.chunks_exact(w as usize).enumerate() {
             for (dot, &old) in panel.row(v as i32).iter_mut().zip(row) {

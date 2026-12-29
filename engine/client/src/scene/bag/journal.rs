@@ -886,12 +886,12 @@ impl Scene {
                 Spot::Close => Some("×"),
             };
             if let Some(words) = words {
-                let big = if matches!(spot, Spot::Schemes) {
-                    tab_big
-                } else {
-                    plan.big
+                let (big, words) = match spot {
+                    Spot::Schemes => (tab_big, words.into()),
+                    // «To the start» длиннее, чем «В начало».
+                    _ => text::squeeze(words, plan.big, wide - 4),
                 };
-                self.draw_push(canvas, (area, big), words, (CELL, EDGE), true);
+                self.draw_push(canvas, (area, big), &words, (CELL, EDGE), true);
             } else if self.window.steered && area.holds(mouse) {
                 canvas.steered(area);
             }

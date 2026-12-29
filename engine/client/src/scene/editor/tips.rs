@@ -74,7 +74,7 @@ impl Scene {
         };
         let [left, top, right, bottom] = self.shape.insets;
         let (wide, tall) = self.shape.size;
-        let lines = text::wrap(tip, text::fit(wide - left - right - 24));
+        let lines = text::wrap(&self.tell(tip), text::fit(wide - left - right - 24));
         let width = lines.iter().map(|s| text::width(s, 1)).max().unwrap_or(0) + 12;
         let height = lines.len() as i32 * 10 + 7;
         let x = x.clamp(left + 6, (wide - right - width - 6).max(left + 6));

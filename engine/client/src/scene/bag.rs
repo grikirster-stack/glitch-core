@@ -74,6 +74,12 @@ impl Area {
     }
 }
 
+impl From<Area> for (i32, i32, i32, i32) {
+    fn from(Area(x, y, wide, tall): Area) -> Self {
+        (x, y, wide, tall)
+    }
+}
+
 /// Сетка ячеек.
 struct Grid {
     corner: (i32, i32),

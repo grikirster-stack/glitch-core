@@ -1,7 +1,7 @@
 //! Из выделенной области в свой альбом. До успешной записи на диск
 //! палитра и открытые миры видят прежний список.
 use super::{area::Choice, icons::Icons, Device, Scene};
-use crate::{scene::name::Name, worlds, App, Button};
+use crate::{scene::name::Name, tr::Lang, worlds, App, Button};
 use mur_glitch_core::editor::{
     palette::{Palette, Tool},
     sketches::Album,
@@ -17,7 +17,7 @@ pub(in crate::scene) struct Naming {
 }
 
 impl Naming {
-    fn new(id: i64, title: &str, fresh: bool) -> Self {
+    fn new(id: i64, title: &str, fresh: bool, lang: Lang) -> Self {
         let heading = if fresh {
             "Набросок в альбоме. Как его назвать?"
         } else {
@@ -26,9 +26,24 @@ impl Naming {
         Self {
             id,
             fresh,
-            name: Name::new(title, [heading, "Имя наброска"]),
+            name: Name::new(title, [heading, "Имя наброска"], lang),
         }
     }
+}
+
+/// Имя, которое альбом даёт сам, на языке игрока: «Sketch 3» вместо «Набросок 3» (`Sketches.next_title`). Такое уже
+/// есть — следующее по счёту. `None` — игрок говорит по-русски.
+fn own_title(lang: Lang, album: &Album, id: i64) -> Option<String> {
+    let title = album.find(id)?.text("title", "");
+    let first: i64 = title.strip_prefix("Набросок ")?.parse().ok()?;
+    for number in first.. {
+        let own = lang.say(&format!("Набросок {number}"))?;
+        let mut titles = album.entries().iter().map(|entry| entry.text("title", ""));
+        if titles.all(|title| title != own) {
+            return Some(own);
+        }
+    }
+    None
 }
 
 #[derive(Clone, Copy)]
@@ -94,7 +109,7 @@ impl App {
         let title = sketch.text("title", "");
         match action {
             AlbumAction::Rename => {
-                let naming = Naming::new(id, title, false);
+                let naming = Naming::new(id, title, false, scene.lang);
                 e.release_all(&scene.world);
                 e.name = Some(naming);
             }
@@ -146,15 +161,17 @@ impl App {
         while next.find(id).is_some() {
             id = id % i64::from(i32::MAX) + 1;
         }
-        if !next.add(sketch, id, worlds::unix_now())
-            || worlds::write_album(&self.worlds, &scene.sketches, &next).is_err()
-        {
+        let is_added = next.add(sketch, id, worlds::unix_now());
+        if let Some(title) = own_title(scene.lang, &next, id) {
+            next.rename(id, &title);
+        }
+        if !is_added || worlds::write_album(&self.worlds, &scene.sketches, &next).is_err() {
             scene.say("Альбом не записался. Рамка осталась на карте.");
             return;
         }
         let full = next.entries().len() == scene.sketches.entries().len();
         let title = next.find(id).unwrap().text("title", "");
-        let naming = Naming::new(id, title, true);
+        let naming = Naming::new(id, title, true, scene.lang);
         scene.show_album(next);
         if full {
             scene.say("В альбоме 40 набросков: самый старый ушёл, чтобы влез новый.");

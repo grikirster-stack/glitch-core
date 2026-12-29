@@ -68,7 +68,8 @@ impl Scene {
             }
             (Key::Rename, Page::Own(i)) => {
                 let title = &self.own_schemes[i].title;
-                let name = Name::new(title, ["Как назвать схему?", "Имя схемы"]);
+                let ask = ["Как назвать схему?", "Имя схемы"];
+                let name = Name::new(title, ask, self.lang);
                 self.schemes.as_mut()?.name = Some(name);
             }
             _ => {}
