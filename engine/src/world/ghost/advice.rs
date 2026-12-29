@@ -493,26 +493,13 @@ impl GameWorld {
         if y - i32::from(ground) < DEEP || is_watched {
             return;
         }
-        let stone = self.stone_to_dig();
+        let stone = self.cargo_to_dig(Item::STONE);
         let why = if stone >= CARGO_STONE {
             format!("На груз не хватает камня: {stone}. Котик накопает его сам.")
         } else {
             "Ты глубоко: тут много руды, и котик накопает её сам.".into()
         };
         self.advise(out, "Заводной шахтёр", why, None, true);
-    }
-
-    /// Сколько камня ещё нужно грузу и нет на складе (`Voyage.cargo_to_dig`).
-    fn stone_to_dig(&self) -> u32 {
-        if self.voyage.board.is_none() || self.is_loaded() {
-            return 0;
-        }
-        let line = self
-            .voyage
-            .cargo
-            .iter()
-            .find(|line| line.item == Item::STONE);
-        line.map_or(0, |line| line.need.saturating_sub(line.have))
     }
 
     /// Верстак с работником ночью стоит. Совет тихий: ночная смена — на любителя.

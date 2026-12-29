@@ -456,6 +456,19 @@ impl GameWorld {
         line.have + self.bag.count_of(line.item)
     }
 
+    /// Сколько этой вещи грузу ещё копать: её нет ни на складе, ни в рюкзаке, ни в своём сундуке
+    /// (`Voyage.cargo_to_dig`). 0 — хватает или собирать нечего: склада нет, всё уже на нём или в трюме.
+    pub(in crate::world) fn cargo_to_dig(&self, item: Item) -> u32 {
+        let voyage = &self.voyage;
+        if voyage.board.is_none() || voyage.ready || self.is_loaded() {
+            return 0;
+        }
+        let line = self.cargo_line(item);
+        let left = line.need.saturating_sub(self.total_cargo(&line));
+        let chest = self.own_chest(item, left).map_or(0, |(_, count)| count);
+        left.saturating_sub(chest)
+    }
+
     /// Стоит ли постройка на складе.
     pub(super) fn is_stored(&self, cell: Cell) -> bool {
         let board = self.voyage.board;

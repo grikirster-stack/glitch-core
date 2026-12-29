@@ -5,6 +5,7 @@ use mur_glitch_core::{
     body::center,
     catalog::{balance::PAIL_CAP, Item, Machine, Tile},
     godot::Variant,
+    inventory::Stack,
     legacy_save::LegacySave,
     scheme::{Draft, PAGES},
     skills::Skills,
@@ -185,6 +186,38 @@ fn deep_underground_the_miner_is_advised() {
     assert_eq!(advice[0].cell, None);
     world.hero.teleport(center((x, ground + 10)));
     assert!(world.scheme_advice().is_empty(), "неглубоко");
+}
+
+/// Шахтёр считает только тот камень, которого груз ещё ждёт: не на складе, не в рюкзаке и не в своём сундуке
+/// (`Voyage.cargo_to_dig`).
+#[test]
+fn the_miner_counts_only_the_stone_the_cargo_still_lacks() {
+    let mut world = yard();
+    build(&mut world, Machine::Storage, -36);
+    world.count_cargo();
+    let mut lines = world.voyage.cargo.iter();
+    let line = lines.find(|line| line.item == Item::STONE);
+    let need = line.expect("груз ждёт камня").need;
+    let x = HOME - 30;
+    let ground = i32::from(world.land.surface[x as usize]);
+    world.hero.teleport(center((x, ground + 30)));
+    let why = |world: &GameWorld| world.scheme_advice()[0].why.clone();
+    let lacks = |stone: u32| format!("На груз не хватает камня: {stone}. Котик накопает его сам.");
+    assert_eq!(why(&world), lacks(need));
+
+    // Двенадцать камней уже в рюкзаке: копать на столько меньше.
+    let left = world.bag.add(&world.catalog, Stack::new(Item::STONE, 12));
+    assert!(left.is_empty());
+    assert_eq!(why(&world), lacks(need - 12));
+
+    // Остальное лежит в своём сундуке. Копать для груза нечего, а руда глубоко всё равно есть.
+    let chest = build(&mut world, Machine::Chest, 30);
+    let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+    slots[0] = Stack::new(Item::STONE, need - 12);
+    assert_eq!(
+        why(&world),
+        "Ты глубоко: тут много руды, и котик накопает её сам."
+    );
 }
 
 #[test]
