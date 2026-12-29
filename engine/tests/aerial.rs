@@ -1,0 +1,321 @@
+//! Радисты Тим и Кир у Большого дерева: когда приходят, где ставят антенну и как ведут сценку. Рисунок и сами
+//! реплики проверяют тесты `aerial`.
+use mur_glitch_core::{
+    aerial::{Site, Voice, SKITS, STAR_NOISE},
+    catalog::{balance::DUSK_START, Machine, Tile},
+    inventory::Stack,
+    legacy_save::LegacySave,
+    paws::Hands,
+    skills::Skills,
+    sound::Sound,
+    terrain::Biome,
+    world::{Deed, GameWorld, Input, KnockStage as Stage, Player, Tap, STEP},
+    worldgen::Cell,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const NEWS: &str = "Тим и Кир тоже услышали стук";
+const DAY: f64 = 0.3;
+const NIGHT: f64 = 0.85;
+
+/// Дом, где на первый стук уже ответили, и всё, что котику сказали.
+struct Yard {
+    world: GameWorld,
+    said: Vec<String>,
+    meows: usize,
+}
+
+impl Yard {
+    fn new(seed: i64) -> Self {
+        let mut world = GameWorld::new(seed, Biome::Meadow, PLAYER);
+        world.bag.slots.fill(Stack::EMPTY);
+        world.clock.time = DAY;
+        world.knock.stage = Stage::Done;
+        let mut yard = Self {
+            world,
+            said: Vec::new(),
+            meows: 0,
+        };
+        yard.live(0.1);
+        yard
+    }
+
+    fn play(&mut self, input: Input) {
+        self.world.hero.hp = self.world.traits.max_hp;
+        self.world.play(input);
+        self.said.append(&mut self.world.said);
+        let cues = self.world.ear.cues.drain(..);
+        self.meows += cues.filter(|cue| cue.sound == Sound::CatMeow).count();
+    }
+
+    fn live(&mut self, seconds: f64) {
+        for _ in 0..(seconds / STEP).round() as usize {
+            self.play(Input::default());
+        }
+    }
+
+    fn site(&self) -> Site {
+        self.world.aerial.site.expect("радисты здесь")
+    }
+
+    /// Встать рядом с этим радистом.
+    fn come(&mut self, who: Voice) {
+        let at = self.site().seat(who);
+        self.world.hero.teleport(at.offset(4., -1.));
+        self.play(Input::default());
+    }
+
+    /// Уйти так далеко, что их не видно.
+    fn leave(&mut self) {
+        let at = self.world.spawn;
+        self.world.hero.teleport(at);
+        self.live(0.1);
+    }
+
+    /// Нажать E там, где стоит котик.
+    fn press(&mut self) {
+        let hands = Hands {
+            at: self.world.hero.position,
+            ..Hands::default()
+        };
+        self.play(Input {
+            hands,
+            touch: true,
+            ..Input::default()
+        });
+        self.play(Input::default());
+    }
+
+    fn words(&self) -> Option<&'static str> {
+        self.world.aerial.line().map(|(line, _)| line.words)
+    }
+
+    fn told(&self) -> usize {
+        self.said.iter().filter(|line| line.contains(NEWS)).count()
+    }
+
+    fn reopened(&self) -> Self {
+        let data = self.world.save();
+        let mut yard = Self {
+            world: GameWorld::open(LegacySave { data }, PLAYER).unwrap(),
+            said: Vec::new(),
+            meows: 0,
+        };
+        yard.live(0.1);
+        yard
+    }
+}
+
+#[test]
+fn they_come_the_morning_after_the_first_answer() {
+    let mut yard = Yard::new(31337);
+    for (stage, time, comes) in [
+        (Stage::Quiet, DAY, false),
+        (Stage::Called, DAY, false),
+        // До утра внизу ждут: росток под колокольчиком ещё не лежит.
+        (Stage::Answered, NIGHT, false),
+        (Stage::Gift, DAY, true),
+        (Stage::Done, NIGHT, true),
+    ] {
+        yard.world.clock.time = time;
+        yard.world.knock.stage = stage;
+        yard.live(6.);
+        assert_eq!(yard.world.aerial.site.is_some(), comes, "{stage:?}");
+    }
+    // На Godot их нет, и сверки с ней тоже обходятся без них.
+    yard.world.bell_only = true;
+    yard.live(1.);
+    assert_eq!(yard.world.aerial.site, None);
+}
+
+/// Котик у колокольчика о них ещё не слышит: там своя новость. Скажут, когда антенну уже видно, и один раз.
+#[test]
+fn the_news_waits_until_the_aerial_is_in_sight() {
+    let mut yard = Yard::new(31337);
+    yard.leave();
+    yard.live(3.);
+    assert_eq!(yard.told(), 0);
+    yard.come(Voice::Kir);
+    yard.live(1.);
+    assert_eq!(yard.told(), 1);
+    yard.leave();
+    yard.come(Voice::Tim);
+    let mut again = yard.reopened();
+    again.come(Voice::Tim);
+    assert_eq!((yard.told(), again.told()), (1, 0));
+}
+
+/// Место есть в любом мире, и стоят они рядом с двором, на твёрдой земле, где ничего не растёт и не построено.
+#[test]
+fn every_world_has_a_place_for_them() {
+    let mut far = Vec::new();
+    for seed in 1..=60 {
+        let yard = Yard::new(seed);
+        let Some(site) = yard.world.aerial.site else {
+            panic!("в мире {seed} антенне негде встать");
+        };
+        let (world, Cell { x, y }) = (&yard.world, site.mast);
+        for (right, up) in [
+            (-3, site.desk),
+            (-2, site.desk),
+            (-1, site.desk),
+            (0, 0),
+            (2, site.kir),
+        ] {
+            let ground = Tile(world.cells.tile(x + right, y - up + 1));
+            assert!(world.catalog.tile(ground).solid, "мир {seed}: {site:?}");
+            let mut above = (0..4).map(|k| world.cells.tile(x + right, y - up.max(0) - k));
+            assert!(
+                above.all(|tile| tile == Tile::AIR.0),
+                "мир {seed}: {site:?}"
+            );
+        }
+        let away = x - world.land.camp.x;
+        assert!(away >= 19 || away <= -21, "мир {seed}: {away}");
+        far.push(away.abs());
+    }
+    far.sort_unstable();
+    println!("от лагеря до мачты: {far:?}");
+    // Луг бывает и крутым, и заросшим, но обычно до них от указателя рукой подать.
+    assert!(far[far.len() * 3 / 4] <= 24, "{far:?}");
+}
+
+/// Место не занято: выкопали под мачтой землю или поставили постройку — переехали рядом.
+#[test]
+fn they_make_room_for_the_player() {
+    let mut yard = Yard::new(31337);
+    let first = yard.site();
+    let lights = yard.world.lights.count();
+    yard.world
+        .set_tile(first.mast.x, first.mast.y + 1, Tile::AIR.0);
+    yard.live(0.6);
+    let second = yard.site();
+    assert_ne!(first, second);
+    assert_eq!(yard.world.lights.count(), lights, "лампа переехала с ними");
+    yard.world.hero.teleport(second.root().offset(0., -11.));
+    yard.world.build(Machine::Chest, second.mast).unwrap();
+    yard.live(0.6);
+    assert_ne!(yard.site(), second);
+}
+
+#[test]
+fn a_skit_starts_by_itself_and_goes_on_by_the_key() {
+    let mut yard = Yard::new(31337);
+    yard.come(Voice::Tim);
+    yard.live(0.1);
+    let [first, second, ..] = SKITS[0] else {
+        unreachable!()
+    };
+    assert_eq!(yard.words(), Some(first.words));
+    let deed = yard
+        .world
+        .target(yard.site().mast)
+        .map(|target| target.deed);
+    assert_eq!(deed, Some(Deed::Aerial));
+    // Только что начатую реплику E не проглатывает.
+    yard.press();
+    assert_eq!(yard.words(), Some(first.words));
+    yard.live(0.5);
+    yard.press();
+    assert_eq!(yard.words(), Some(second.words));
+    // Дальше они справятся и сами.
+    let rest: f64 = SKITS[0].iter().map(|line| line.lasts()).sum();
+    yard.live(rest);
+    assert_eq!(yard.words(), None);
+    assert!(yard.meows >= SKITS[0].len());
+
+    // Второй раз за день сами не начинают, но на E отвечают следующей сценкой.
+    yard.live(5.);
+    assert_eq!(yard.words(), None);
+    yard.press();
+    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+    // Котик ушёл — договаривать некому.
+    yard.leave();
+    assert_eq!(yard.words(), None);
+    yard.world.clock.day += 1;
+    yard.come(Voice::Kir);
+    yard.live(0.1);
+    assert_eq!(yard.words(), Some(SKITS[STAR_NOISE + 2][0].words));
+}
+
+/// Пройти все сценки можно за один раз, и ни одна не повторится раньше, чем кончатся остальные.
+#[test]
+fn skits_go_round_without_repeats() {
+    let mut yard = Yard::new(31337);
+    yard.come(Voice::Kir);
+    yard.live(0.1);
+    let mut heard = vec![yard.words().unwrap()];
+    while heard.len() < SKITS.len() - 1 {
+        while yard.words().is_some() {
+            yard.live(0.5);
+            yard.press();
+        }
+        yard.press();
+        heard.push(yard.words().unwrap());
+    }
+    let all: Vec<&str> = SKITS.iter().map(|skit| skit[0].words).collect();
+    let mut expected = all.clone();
+    expected.remove(STAR_NOISE);
+    assert_eq!(heard, expected);
+}
+
+/// Вечером в эфире слышно, что стучат не только снизу. Но не каждый вечер.
+#[test]
+fn some_evenings_they_hear_the_stars() {
+    let mut yard = Yard::new(31337);
+    yard.come(Voice::Kir);
+    yard.live(30.);
+    let mut stars = Vec::new();
+    for day in 2..=10 {
+        yard.leave();
+        yard.world.clock.day = day;
+        yard.world.clock.time = DUSK_START + 0.001;
+        // Колокольчик позвал и отзвучал.
+        yard.live(12.);
+        yard.come(Voice::Kir);
+        yard.live(0.1);
+        if yard.words() == Some(SKITS[STAR_NOISE][0].words) {
+            stars.push(day);
+        }
+        assert!(yard.words().is_some(), "день {day}");
+    }
+    assert_eq!(stars, [2, 6, 10]);
+}
+
+#[test]
+fn their_place_in_the_talk_is_saved() {
+    let mut yard = Yard::new(31337);
+    let empty = yard.world.save();
+    assert!(empty.get("game").unwrap().get("aerial").is_none());
+    yard.come(Voice::Kir);
+    yard.live(30.);
+    let mut again = yard.reopened();
+    assert_eq!(again.site(), yard.site());
+    again.come(Voice::Kir);
+    again.live(2.);
+    assert_eq!(again.words(), None, "сегодня уже говорили");
+    again.press();
+    assert_eq!(again.words(), Some(SKITS[STAR_NOISE + 1][0].words));
+}
+
+/// Своя постройка рядом важнее разговора, а мышкой и пальцем заговорить можно, показав на самого котика.
+#[test]
+fn buildings_come_first_and_a_tap_wakes_the_talk() {
+    let mut yard = Yard::new(31337);
+    yard.come(Voice::Kir);
+    let site = yard.site();
+    let kir = site.seat(Voice::Kir);
+    assert_eq!(yard.world.tap(kir, false), Some(Tap::Use));
+    assert_eq!(yard.world.tap(kir.offset(0., -70.), false), None);
+    let beside = Cell {
+        x: site.mast.x + 3,
+        y: site.mast.y - site.kir,
+    };
+    yard.world.build(Machine::Chest, beside).unwrap();
+    let deed = yard.world.target(beside).map(|target| target.deed);
+    assert_eq!(deed, Some(Deed::Open));
+}

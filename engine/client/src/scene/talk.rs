@@ -5,7 +5,7 @@ use super::{bag::Wish, crew::lift, folk::Bubble, Scene, FULL_ROWS};
 use crate::screen::Device;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    chat::{clean, Line, Mode, Words, LONGEST},
+    chat::{clean, Line, Mode, Note, Words, LONGEST},
     godot::{Dictionary, Variant},
     math::Vec2,
     world::{Command, Speech, STEP},
@@ -18,6 +18,10 @@ const COLUMNS: usize = 22;
 const LOW: i32 = -35;
 /// Выше этого облачко над соседними не поднимается.
 const HIGH: f32 = 120.;
+/// Столько секунд ждём, что сервер решит о своей реплике. Дольше он её не держит — значит, не услышит никто.
+const DRAFT: f64 = 12.;
+/// С этими словами сервер от реплики отказывается.
+const REFUSALS: [Note; 3] = [Note::Fast, Note::Repeat, Note::Rest];
 
 pub(super) struct Message {
     pub uid: i64,
@@ -33,6 +37,8 @@ pub(super) struct Talks {
     pub history: Vec<Message>,
     /// Что сейчас над котиками: номер профиля и номер реплики.
     bubbles: Vec<(i64, u64, Speech)>,
+    /// Свои реплики по порядку, пока их читает сервер. Видит их только сам говорящий.
+    drafts: Vec<Speech>,
     /// Уже подсказали, как открыть чат.
     hinted: bool,
 }
@@ -48,6 +54,26 @@ impl Talks {
         let mut bubbles = self.bubbles.iter();
         let bubble = bubbles.find(|(known, ..)| *known == uid);
         bubble.map(|(.., speech)| speech.text.as_str())
+    }
+
+    /// Свои слова, о которых сервер ещё не решил.
+    pub fn drafts(&self) -> Vec<&str> {
+        self.drafts
+            .iter()
+            .map(|draft| draft.text.as_str())
+            .collect()
+    }
+}
+
+impl Talks {
+    /// Свою реплику услышали. Сколько она уже провисела над котиком: второй раз облачко не растёт.
+    fn confirm(&mut self, text: &str) -> f64 {
+        // Порядок сервер хранит. До этой ещё стоят другие — значит, их не услышит никто. А мурчание и пересказ
+        // с черновиком не совпадут, тогда это самая давняя.
+        let same = self.drafts.iter().position(|draft| draft.text == text);
+        let count = (same.unwrap_or(0) + 1).min(self.drafts.len());
+        let known = self.drafts.drain(..count).next_back();
+        known.map_or(0., |draft| draft.age)
     }
 }
 
@@ -76,7 +102,31 @@ impl Scene {
     }
 
     pub(super) fn say_text(&mut self, text: &str) {
+        // Дома ответ приходит сразу, а на сервере реплику ещё прочтёт цензор. Свои слова видно и до того.
+        let draft = clean(text, LONGEST).text;
+        let is_read = self.world.is_served() && !draft.is_empty();
+        if let Some(party) = self.party.as_mut().filter(|_| is_read) {
+            party.talks.drafts.push(Speech {
+                age: 0.,
+                left: DRAFT,
+                text: draft,
+            });
+        }
         self.ask(Command::Say(Words::Text(Line::new(text))));
+    }
+
+    /// Сервер сказал это только своему котику. Не отказ ли это от его последней реплики?
+    pub(super) fn heed_refusal(&mut self, words: &str) {
+        if REFUSALS.iter().any(|note| note.words() == words) {
+            self.drop_draft();
+        }
+    }
+
+    /// Последнюю свою реплику не услышит никто.
+    pub(super) fn drop_draft(&mut self) {
+        if let Some(party) = &mut self.party {
+            party.talks.drafts.pop();
+        }
     }
 
     /// Кто-то из котиков, может быть и свой, сказал это вслух.
@@ -131,8 +181,13 @@ impl Scene {
         let Some(party) = &mut self.party else { return };
         let talks = &mut party.talks;
         talks.bubbles.retain(|(known, ..)| *known != uid);
+        let is_line = least == Mode::Text;
         let speech = Speech {
-            age: 0.,
+            age: if is_own && is_line {
+                talks.confirm(&text)
+            } else {
+                0.
+            },
             left: lasts(&text),
             text: text.clone(),
         };
@@ -159,10 +214,12 @@ impl Scene {
         let is_open = self.can_chat();
         let Some(party) = &mut self.party else { return };
         let talks = &mut party.talks;
-        for (.., speech) in &mut talks.bubbles {
+        let bubbles = talks.bubbles.iter_mut().map(|(.., speech)| speech);
+        for speech in bubbles.chain(&mut talks.drafts) {
             (speech.age, speech.left) = (speech.age + STEP, speech.left - STEP);
         }
         talks.bubbles.retain(|(.., speech)| speech.left > 0.);
+        talks.drafts.retain(|draft| draft.left > 0.);
         if is_open && !std::mem::replace(&mut talks.hinted, true) {
             self.say(match self.device {
                 Device::Keys => "T - сказать друзьям",
@@ -176,13 +233,23 @@ impl Scene {
         let Some(party) = &self.party else { return };
         // Котики часто стоят рядом: новое облачко встаёт над головой, прежние — выше него.
         let mut placed: Vec<Rect> = Vec::new();
-        for (uid, _, speech) in party.talks.bubbles.iter().rev() {
-            let at = self.whereabouts(*uid);
+        // Над своим — то, что он сказал последним, пусть об этом ещё думает сервер.
+        let own = party.uid();
+        let draft = party.talks.drafts.last();
+        let heard = party.talks.bubbles.iter().rev();
+        let heard = heard.filter(|(uid, ..)| draft.is_none() || *uid != own);
+        let heard = heard.map(|(uid, _, speech)| (*uid, speech, false));
+        let draft = draft.map(|draft| (own, draft, true));
+        for (uid, speech, is_draft) in draft.into_iter().chain(heard) {
+            let at = self.whereabouts(uid);
             let Some(at) = at.filter(|at| frame.contains(at.x, at.y)) else {
                 continue;
             };
             // Слова друга не переводим, но заглавные буквы — языка игрока.
             let mut bubble = Bubble::told(speech, &speech.text, COLUMNS, LOW, self.lang);
+            if is_draft {
+                bubble.pale();
+            }
             bubble.rise(lift(bubble.place(at, frame), &placed, HIGH));
             placed.push(bubble.place(at, frame).grow(2.));
             sketch.move_to(at);
