@@ -82,17 +82,37 @@ struct Cell {
 }
 
 impl Cell {
-    /// «Звук: громко» — название и то, что выбрано. В каждом языке между ними двоеточие.
-    fn halves(&self) -> (&str, &str) {
-        self.label.split_once(": ").unwrap_or((&self.label, ""))
-    }
-
-    /// Влезут ли название и значение в кнопку такими буквами.
     fn holds(&self, size: i32) -> bool {
-        let (name, value) = self.halves();
-        let (_, _, wide, _) = self.rect;
-        text::width(name, size) + text::width(value, size) + 4 * PAD <= wide
+        holds(self.rect, &self.label, size)
     }
+}
+
+/// «Звук: громко» — название и то, что выбрано. В каждом языке между ними двоеточие.
+fn halves(label: &str) -> (&str, &str) {
+    label.split_once(": ").unwrap_or((label, ""))
+}
+
+/// Влезут ли название и значение в кнопку такими буквами.
+pub(super) fn holds((_, _, wide, _): Rect, label: &str, size: i32) -> bool {
+    let (name, value) = halves(label);
+    text::width(name, size) + text::width(value, size) + 4 * PAD <= wide
+}
+
+/// Кнопка настройки: название слева, то, что выбрано, — справа.
+pub(super) fn draw_setting(
+    c: &mut Canvas<'_>,
+    rect: Rect,
+    label: &str,
+    size: i32,
+    (on, held): (bool, bool),
+) {
+    let (x, y, wide, tall) = rect;
+    panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
+    let (name, value) = halves(label);
+    let low = y + (tall - 7 * size) / 2;
+    c.label(x + PAD, low, size, name, TEXT);
+    let left = x + wide - PAD - text::width(value, size) + size;
+    c.label(left, low, size, value, MINT);
 }
 
 /// Сколько ячеек в хотбаре, если игрок не выбирал сам: на телефоне меньше и крупнее.
@@ -299,18 +319,12 @@ impl Page {
             } else {
                 pointed == Some(cell.spot)
             };
-            let fill = shade(on, held);
             if cell.spot == Back {
-                wide_button(c, cell.rect, &cell.label, on, fill);
+                wide_button(c, cell.rect, &cell.label, on, shade(on, held));
                 continue;
             }
-            let (x, y, wide, tall) = cell.rect;
-            panel(c, cell.rect, if on { MINT } else { BORDER }, fill);
-            let (name, value) = cell.halves();
-            let low = y + (tall - 7 * size) / 2;
-            c.label(x + PAD, low, size, name, TEXT);
-            let left = x + wide - PAD - text::width(value, size) + size;
-            c.label(left, low, size, value, MINT);
+            draw_setting(c, cell.rect, &cell.label, size, (on, held));
+            let (x, y, _, tall) = cell.rect;
             for (row, words) in (0..).zip(&cell.note) {
                 c.label(x + PAD, y + tall + 4 + row * LINE, 1, words, LIGHT);
             }
@@ -345,7 +359,7 @@ mod tests {
                     for (i, cell) in cells.iter().enumerate() {
                         let (x, y, wide, tall) = cell.rect;
                         let words = &cell.label;
-                        let (_, value) = cell.halves();
+                        let (_, value) = halves(words);
                         let halves = cell.spot == Back || !value.is_empty();
                         assert!(cell.holds(1) && halves, "{code}: {words}");
                         let shown = std::iter::once(words).chain(&cell.note);

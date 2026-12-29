@@ -5,7 +5,7 @@
 use super::{
     centered, page, panel, primary, shade,
     waiting::{self, Awaited},
-    wide_button, Rect, GOLD, LIGHT, TEXT,
+    wide_button, Rect, GOLD, LIGHT, NOT_OPEN, TEXT,
 };
 use crate::{
     render::Canvas,
@@ -361,9 +361,13 @@ impl App {
         }
     }
 
-    /// Открылся ли браузер.
+    /// Открылся ли браузер или папка, которую просили с листа «Запись прогона».
     pub(crate) fn menu_link_opened(&mut self, done: bool) {
         let Some(menu) = &mut self.menu else { return };
+        if let Some(about) = &mut menu.about {
+            about.told = if done { "" } else { NOT_OPEN };
+            return;
+        }
         match &mut menu.update {
             Some(page) => page.failed = !done,
             // Файла для этой системы не было, и страницы с шагами нет.

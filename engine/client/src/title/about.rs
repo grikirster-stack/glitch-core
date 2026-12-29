@@ -1,7 +1,12 @@
 //! «Об игре» и «Взрослым» (`_build_about_screen` и `_build_net_adults_screen` в scripts/ui/main_menu.gd): какая это
 //! сборка, что игра делает и чего не делает, и чьи части кода в ней — лицензии (ADR-014, слой 8; ADR-017, § 3.6).
-use super::{centered, page, shade, wide_button as button, Rect, GOLD, LIGHT, TEXT};
-use crate::{problem, render::Canvas, text, tr::Lang, Action};
+//! Отсюда же взрослый включает «Запись прогона» и забирает записи.
+use super::{
+    centered, page,
+    settings::{draw_setting, holds},
+    shade, wide_button as button, Rect, GOLD, LIGHT, TEXT,
+};
+use crate::{problem, record::Records, render::Canvas, text, tr::Lang, Action};
 
 /// Тексты лицензий: тот же файл лежит рядом с игрой на Windows. В APK его нет, а здесь он есть всегда.
 const LICENSES: &str = include_str!("../../../THIRD_PARTY.txt");
@@ -14,13 +19,20 @@ const BOTTOM: i32 = 300;
 const LETTERS: (usize, usize) = (43, 86);
 const LEFT: Rect = (60, 312, 180, 34);
 const MIDDLE: Rect = (252, 312, 186, 34);
+/// Одна кнопка на месте этих двух.
+const BOTH: Rect = (60, 312, 378, 34);
 const BACK: Rect = (450, 312, 130, 34);
+/// «Взрослым»: к записям прогона. На листе записей: вести ли их.
+const RECORD: Rect = (60, 250, 378, 34);
+const SWITCH: Rect = (60, 200, 520, 34);
 
 /// Какой лист открыт.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Sheet {
     About,
     Adults,
+    /// «Запись прогона».
+    Record,
     /// Лицензии, лист с этим номером.
     Licenses(usize),
 }
@@ -32,6 +44,12 @@ pub(crate) enum Spot {
     Licenses,
     /// Скопировать адреса правил и политики данных.
     Copy,
+    /// К листу «Запись прогона».
+    Record,
+    /// Вести ли записи.
+    Switch,
+    /// Показать записи.
+    Files,
     Next,
     Back,
 }
@@ -41,14 +59,19 @@ pub(crate) enum Spot {
 pub(super) enum Plea {
     Close,
     Copy(String),
+    /// Вести ли «Запись прогона».
+    Record(bool),
+    /// Показать записи.
+    Files,
 }
 
 pub(super) struct Page {
     lang: Lang,
     sheet: Sheet,
-    /// С какого листа пришли: «Назад» вернёт туда.
-    from: Option<Sheet>,
+    /// Через какие листы пришли: «Назад» ведёт обратно по одному.
+    from: Vec<Sheet>,
     focus: Spot,
+    pub(super) records: Records,
     /// Ответ на последнее нажатие.
     pub(super) told: &'static str,
 }
@@ -67,12 +90,17 @@ impl Page {
         let mut page = Self {
             lang,
             sheet,
-            from: None,
+            from: Vec::new(),
             focus: Spot::Back,
+            records: Records::default(),
             told: "",
         };
         page.focus = page.spots()[0].0;
         page
+    }
+
+    pub fn with_records(self, records: Records) -> Self {
+        Self { records, ..self }
     }
 
     #[cfg(test)]
@@ -125,6 +153,16 @@ impl Page {
                     TEXT,
                 ),
             ],
+            Sheet::Record => vec![
+                (
+                    lang.text("Для взрослого: игра запишет, где ребёнок застрял и что делал.").into(),
+                    TEXT,
+                ),
+                (
+                    lang.text("Запись остаётся на этом устройстве, игра никуда её не отправляет. Ника и слов чата в ней нет.").into(),
+                    TEXT,
+                ),
+            ],
             Sheet::Licenses(_) => Vec::new(),
         };
         let fit = |big: i32, letters: usize| {
@@ -138,11 +176,20 @@ impl Page {
                 rows.push((String::new(), *ink));
             }
             let tall = rows.len() as i32 * (7 * big + 4);
-            (tall <= BOTTOM - TOP - 40).then_some(rows)
+            (tall <= self.room()).then_some(rows)
         };
         match fit(2, LETTERS.0) {
             Some(rows) => (2, rows),
             None => (1, fit(1, LETTERS.1).unwrap_or_default()),
+        }
+    }
+
+    /// Сколько точек по высоте отдано строкам. Под ними «Взрослым» пишет адреса, а дальше идут кнопки.
+    fn room(&self) -> i32 {
+        match self.sheet {
+            Sheet::Adults => RECORD.1 - TOP - 40,
+            Sheet::Record => SWITCH.1 - TOP,
+            _ => BOTTOM - TOP - 40,
         }
     }
 
@@ -175,7 +222,20 @@ impl Page {
                 (Spot::Licenses, MIDDLE),
                 (Spot::Back, BACK),
             ],
-            Sheet::Adults => vec![(Spot::Copy, (60, 312, 378, 34)), (Spot::Back, BACK)],
+            Sheet::Adults => vec![
+                (Spot::Record, RECORD),
+                (Spot::Copy, BOTH),
+                (Spot::Back, BACK),
+            ],
+            // Записей ещё нет — и показывать нечего.
+            Sheet::Record if self.records.last.is_none() => {
+                vec![(Spot::Switch, SWITCH), (Spot::Back, BACK)]
+            }
+            Sheet::Record => vec![
+                (Spot::Switch, SWITCH),
+                (Spot::Files, BOTH),
+                (Spot::Back, BACK),
+            ],
             Sheet::Licenses(_) if Self::licenses().len() > 1 => {
                 vec![(Spot::Next, LEFT), (Spot::Back, BACK)]
             }
@@ -188,6 +248,11 @@ impl Page {
             (Spot::Adults, _) => "Взрослым",
             (Spot::Licenses, _) => "Лицензии",
             (Spot::Copy, _) => "Скопировать адреса",
+            (Spot::Record, _) => "Запись прогона",
+            (Spot::Switch, _) if self.records.is_on => "Запись прогона: да",
+            (Spot::Switch, _) => "Запись прогона: нет",
+            (Spot::Files, _) if self.records.is_phone => "Отправить последнюю запись",
+            (Spot::Files, _) => "Открыть папку записей",
             (Spot::Next, Sheet::Licenses(i)) if i + 1 == Self::licenses().len() => "К началу",
             (Spot::Next, _) => "Дальше",
             (Spot::Back, _) => "Назад",
@@ -205,20 +270,23 @@ impl Page {
     pub fn press(&mut self, spot: Spot) -> Option<Plea> {
         self.told = "";
         let turn = |page: &mut Self, sheet: Sheet| {
-            page.from = Some(page.sheet);
+            page.from.push(page.sheet);
             page.sheet = sheet;
             page.focus = page.spots()[0].0;
         };
         match spot {
             Spot::Adults => turn(self, Sheet::Adults),
             Spot::Licenses => turn(self, Sheet::Licenses(0)),
+            Spot::Record => turn(self, Sheet::Record),
+            Spot::Switch => return Some(Plea::Record(!self.records.is_on)),
+            Spot::Files => return Some(Plea::Files),
             Spot::Next => {
                 if let Sheet::Licenses(i) = self.sheet {
                     self.sheet = Sheet::Licenses((i + 1) % Self::licenses().len());
                 }
             }
             Spot::Copy => return Some(Plea::Copy(self.addresses())),
-            Spot::Back => match self.from.take() {
+            Spot::Back => match self.from.pop() {
                 Some(sheet) => {
                     self.sheet = sheet;
                     self.focus = self.spots()[0].0;
@@ -229,7 +297,7 @@ impl Page {
         None
     }
 
-    /// Клавиши и геймпад: рамка ходит по кнопкам внизу.
+    /// Клавиши и геймпад: рамка ходит по кнопкам.
     pub fn key(&mut self, action: Action) -> Option<Plea> {
         let spots = self.spots();
         let now = spots.iter().position(|&(spot, _)| spot == self.focus);
@@ -250,6 +318,7 @@ impl Page {
         let title = match self.sheet {
             Sheet::About => "Об игре",
             Sheet::Adults => "Взрослым",
+            Sheet::Record => "Запись прогона",
             Sheet::Licenses(_) => "Лицензии",
         };
         page(c, lang.text(title), 3);
@@ -293,6 +362,13 @@ impl Page {
                         c.label(60, y, 1, address, LIGHT);
                     }
                 }
+                if self.sheet == Sheet::Record {
+                    let last = match &self.records.last {
+                        Some(name) => lang.fill("Последняя запись: {name}", &[("name", name)]),
+                        None => lang.text("Записей пока нет").into(),
+                    };
+                    c.label(60, SWITCH.1 + SWITCH.3 + 8, 1, &last, LIGHT);
+                }
             }
         }
         centered(c, 320, 298, 1, lang.text(self.told), GOLD);
@@ -302,7 +378,13 @@ impl Page {
             } else {
                 pointed == Some(spot)
             };
-            button(c, rect, lang.text(self.label(spot)), on, shade(on, held));
+            let label = lang.shown(self.label(spot));
+            if spot == Spot::Switch {
+                let size = 1 + i32::from(holds(rect, &label, 2));
+                draw_setting(c, rect, &label, size, (on, held));
+            } else {
+                button(c, rect, &label, on, shade(on, held));
+            }
         }
     }
 }
@@ -310,6 +392,14 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        scene::Trip,
+        title::{
+            languages::{drawn, russian},
+            Pick,
+        },
+        App, Device,
+    };
 
     #[test]
     fn about_leads_to_adults_and_licenses_and_back() {
@@ -341,27 +431,128 @@ mod tests {
         assert_eq!(adults.press(Spot::Back), Some(Plea::Close));
     }
 
+    fn middle((x, y, wide, tall): Rect) -> (i32, i32) {
+        (x + wide / 2, y + tall / 2)
+    }
+
+    /// Взрослый включает «Запись прогона» мышью или пальцем, ребёнок играет, и на том же листе появляются записи.
+    #[test]
+    fn an_adult_turns_the_record_on_and_takes_it_away() {
+        for home in [Device::Keys, Device::Touch] {
+            let mut trip = Trip::new(&format!("about-record-{home:?}"), home);
+            let has = |trip: &Trip, words: &str| drawn(&trip.app).iter().any(|row| row == words);
+            let visit = |trip: &mut Trip| {
+                trip.app.menu.as_mut().unwrap().clear();
+                trip.app.menu_pick(Pick::About, 1);
+                trip.tap(middle(LEFT));
+                assert!(has(trip, "Взрослым"));
+                trip.tap(middle(RECORD));
+                assert!(has(trip, "Запись прогона"));
+            };
+            visit(&mut trip);
+            assert!(has(&trip, "нет") && has(&trip, "Записей пока нет"));
+            // Показывать нечего, и кнопки нет.
+            trip.tap(middle(BOTH));
+            assert_eq!((trip.app.asks_link(), trip.app.asks_share()), (None, None));
+            trip.tap(middle(SWITCH));
+            assert!(has(&trip, "да"));
+            let again = App::game(&trip.folder).unwrap();
+            assert!(again.profile.playtest, "и в следующий раз тоже");
+
+            trip.app.menu_pick(Pick::Free, 1);
+            trip.live(2.);
+            trip.app.leave();
+            visit(&mut trip);
+            let last = trip.app.records().last.expect("запись есть");
+            assert!(has(&trip, &format!("Последняя запись: {last}")));
+            trip.tap(middle(BOTH));
+            if home == Device::Touch {
+                let words = trip.app.asks_share().expect("запись уходит письмом");
+                assert!(words.starts_with("# Прогон "), "{words}");
+                // Запись стёрли, пока лист был открыт.
+                let folder = trip.folder.join("playtest");
+                std::fs::remove_dir_all(folder).unwrap();
+                trip.tap(middle(BOTH));
+                assert_eq!(trip.app.asks_share(), None);
+                assert!(has(&trip, "Не открылось. Нажми ещё раз"));
+                assert!(has(&trip, "Записей пока нет"));
+            } else {
+                assert!(trip.app.asks_link().unwrap().ends_with("playtest"));
+                trip.app.link_opened(false);
+                assert!(has(&trip, "Не открылось. Нажми ещё раз"));
+                trip.app.link_opened(true);
+                assert!(!has(&trip, "Не открылось. Нажми ещё раз"));
+            }
+            trip.tap(middle(SWITCH));
+            assert!(!trip.app.profile.playtest && has(&trip, "нет"));
+        }
+    }
+
+    /// То же клавишами и геймпадом: рамка ходит по всем кнопкам, а «Назад» возвращает по одному листу.
+    #[test]
+    fn the_frame_walks_over_the_record_sheet() {
+        let mut page = Page::about(Lang::default());
+        assert_eq!(page.key(Action::Enter), None);
+        assert_eq!(page.key(Action::Enter), None);
+        assert_eq!(page.sheet(), Sheet::Record);
+        assert_eq!(page.key(Action::Enter), Some(Plea::Record(true)));
+        page.records.is_on = true;
+        assert_eq!(page.key(Action::Enter), Some(Plea::Record(false)));
+        assert_eq!(page.key(Action::Down), None);
+        assert_eq!(page.focus, Spot::Back, "записей ещё нет");
+        page.records.last = Some("2026-12-29_18-02-11.md".into());
+        assert_eq!(page.key(Action::Up), None);
+        assert_eq!(page.key(Action::Enter), Some(Plea::Files));
+        for sheet in [Sheet::Adults, Sheet::About] {
+            assert_eq!(page.key(Action::Close), None);
+            assert_eq!(page.sheet(), sheet);
+        }
+        assert_eq!(page.key(Action::Close), Some(Plea::Close));
+    }
+
+    /// Все листы на этом языке; у «Записи прогона» — оба положения переключателя и обе кнопки записей.
+    fn sheets(lang: Lang) -> Vec<Page> {
+        let record = |is_phone: bool| {
+            Page::open(lang, Sheet::Record).with_records(Records {
+                is_on: is_phone,
+                last: Some("2026-12-29_18-02-11_12.md".into()),
+                is_phone,
+            })
+        };
+        vec![
+            Page::about(lang),
+            Page::adults(lang),
+            Page::open(lang, Sheet::Record),
+            record(false),
+            record(true),
+        ]
+    }
+
     #[test]
     fn every_sheet_speaks_the_language_and_fits_the_page() {
         for code in ["ru", "en", "es", "pt", "id", "tr"] {
             let lang = Lang::from_code(code);
-            for page in [Page::about(lang), Page::adults(lang)] {
+            for page in sheets(lang) {
                 let (big, rows) = page.lines();
+                assert!(!rows.is_empty(), "{code} {:?}", page.sheet);
                 let tall = rows.len() as i32 * (7 * big + 4);
-                assert!(tall <= BOTTOM - TOP - 40, "{code} {:?}", page.sheet);
+                assert!(tall <= page.room(), "{code} {:?}", page.sheet);
                 for (row, _) in &rows {
                     assert!(text::width(row, big) <= 520, "{code}: {row}");
-                    let russian = row.chars().any(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'));
-                    assert!(code == "ru" || !russian, "{code}: {row}");
+                    assert!(code == "ru" || !russian(row), "{code}: {row}");
                 }
-                let russian = page
-                    .build()
-                    .chars()
-                    .any(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'));
-                assert_eq!(russian, code == "ru", "{code}: {}", page.build());
-                for (spot, (_, _, wide, _)) in page.spots() {
-                    let label = lang.text(page.label(spot));
-                    assert!(text::width(label, 1) < wide - 6, "{code}: {label}");
+                let build = page.build();
+                assert_eq!(russian(&build), code == "ru", "{code}: {build}");
+                for (spot, rect) in page.spots() {
+                    let label = lang.shown(page.label(spot));
+                    let fits = match spot {
+                        Spot::Switch => holds(rect, &label, 1),
+                        _ => text::width(&label, 1) < rect.2 - 6,
+                    };
+                    assert!(
+                        fits && (code == "ru" || !russian(&label)),
+                        "{code}: {label}"
+                    );
                 }
             }
         }

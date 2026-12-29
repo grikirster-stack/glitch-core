@@ -9,7 +9,7 @@ use crate::{
 use mur_glitch_core::{
     echo::song::SCALE,
     telescope::meeting::PLACES,
-    world::{save, GameWorld, Outcome},
+    world::{save, GameWorld, Memo, Outcome, StoryStep},
 };
 
 fn state(trip: &mut Trip) -> &Meeting {
@@ -150,6 +150,46 @@ fn meeting_keyboard_and_pad_keep_focus_and_back_out_without_sowing() {
     assert_eq!(trip.scene().world.echo.song.gift, 0);
     trip.press(Key::Use);
     assert_eq!(trip.scene().world.echo.song.gift, SCALE[6]);
+}
+
+/// Что сделали в линзе, узнаёт и «Запись прогона»: каждый шаг истории — один раз, пока линзу не откроют заново.
+#[test]
+fn the_record_learns_what_was_done_in_the_lens() {
+    let mut trip = lens("lens-record", Device::Keys, 0.85, 255);
+    let news = |trip: &mut Trip| {
+        trip.scene().mark_lens();
+        let memos = trip.scene().world.take_memos().into_iter();
+        let steps = memos.filter_map(|memo| match memo {
+            Memo::Story(step) => Some(step),
+            _ => None,
+        });
+        steps.collect::<Vec<_>>()
+    };
+    let say = |trip: &mut Trip, voices: &[usize]| {
+        for &voice in voices {
+            trip.app.select(voice);
+        }
+    };
+    let at = entry(&mut trip);
+    tap(&mut trip, 0, at);
+    assert_eq!(news(&mut trip), []);
+    say(&mut trip, &[1, 0]);
+    assert_eq!(news(&mut trip), [], "имя ещё не допели");
+    say(&mut trip, &[1]);
+    assert_eq!(news(&mut trip), [StoryStep::AnswerBack]);
+    say(&mut trip, &[0, 0]);
+    for voice in 2..7 {
+        say(&mut trip, &[voice, voice - 1, voice]);
+    }
+    trip.live(2.3);
+    assert_eq!(news(&mut trip), [StoryStep::AnswerWave]);
+    trip.press(Key::Up);
+    assert!(trip.scene().at_meeting());
+    assert_eq!(news(&mut trip), [], "котик ещё летит");
+    trip.live(2.3);
+    assert_eq!(news(&mut trip), [StoryStep::MeetingPlace]);
+    trip.live(1.);
+    assert_eq!(news(&mut trip), []);
 }
 
 #[test]
