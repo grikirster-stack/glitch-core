@@ -5,11 +5,14 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     catalog::Item,
     critters, machines, paws,
-    world::work::Cast,
+    sound::Sound,
+    world::{work::Cast, STEP},
 };
 
 /// Рачок с клешнями и хвост рыбки не выходят за свою точку дальше.
 const TAIL: f32 = 8.;
+/// Вылитая вода долетает до лавы за столько секунд.
+const HISSES: f64 = 2.;
 
 impl Scene {
     /// Живность в кадре, а над водой рядом с котиком — сколько в ней рыбы.
@@ -75,8 +78,17 @@ impl Scene {
         self.world.paws.events.iter().any(used)
     }
 
-    /// Первое полное ведро: зачем котику вода.
+    /// Первое полное ведро: зачем котику вода. Первое, вылитое на лаву: почему она стала камнем и куда делась вода.
     pub(super) fn hear_bucket(&mut self) {
+        self.pours = if self.has_used(Item::BUCKET_WATER) {
+            HISSES
+        } else {
+            (self.pours - STEP).max(0.)
+        };
+        let hisses = self.cues.iter().any(|cue| cue.sound == Sound::LavaHiss);
+        if self.pours > 0. && hisses && !std::mem::replace(&mut self.has_quenched, true) {
+            self.say("Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на 4 клетки");
+        }
         if self.has_used(Item::BUCKET) && !std::mem::replace(&mut self.has_scooped, true) {
             self.say(
                 "Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно \
