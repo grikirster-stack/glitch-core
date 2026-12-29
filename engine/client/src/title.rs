@@ -10,6 +10,7 @@ mod lobby;
 pub(crate) mod name;
 mod portrait;
 pub(crate) mod settings;
+mod update;
 
 use crate::{
     atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
@@ -33,6 +34,8 @@ pub(crate) const BORDER: u32 = 0x405472;
 pub(crate) const TEXT: u32 = 0xedf2ff;
 pub(crate) const LIGHT: u32 = 0xb7c9e2;
 pub(crate) const GOLD: u32 = 0xffd278;
+/// Номер версии в углу: виден, но не зовёт.
+const QUIET: u32 = 0x8c99b3;
 
 pub(crate) type Rect = (i32, i32, i32, i32);
 
@@ -105,13 +108,15 @@ pub(super) enum Pick {
     About,
     /// Звук, чат, усталость и прочее — до входа в мир.
     Settings,
+    /// «Обновить до X»: есть, только когда вышла новая версия.
+    Update,
 }
 use Pick::*;
 
 /// После падения игры главное меню зовёт рассказать о нём.
 const CRASHED: &str = "В игре была ошибка: нажми «Нашёл ошибку?»";
 
-const ITEMS: [(Pick, Rect); 22] = [
+const ITEMS: [(Pick, Rect); 23] = [
     (Play, (325, 130, 292, 32)),
     (Daily, (325, 180, 292, 26)),
     (Free, (325, 254, 118, 28)),
@@ -134,6 +139,7 @@ const ITEMS: [(Pick, Rect); 22] = [
     (Report, (8, 330, 108, 26)),
     (About, (8, 298, 108, 26)),
     (Settings, (8, 266, 108, 26)),
+    (Update, update::PLACE),
 ];
 
 impl Pick {
@@ -143,12 +149,13 @@ impl Pick {
     }
 }
 
-/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней.
-fn beside(from: Pick, (right, down): (i32, i32)) -> Pick {
+/// Куда шагнёт рамка с этой кнопки. Из широкой она идёт в первую под ней. `update` — видна ли «Обновить».
+fn beside(from: Pick, (right, down): (i32, i32), update: bool) -> Pick {
     let gap =
         |(a, wide): (i32, i32), (b, other): (i32, i32)| (b - a - wide).max(a - b - other).max(0);
     let (_, (x, y, wide, tall)) = ITEMS[ITEMS.iter().position(|item| item.0 == from).unwrap_or(0)];
-    let ways = ITEMS.into_iter().filter_map(|(pick, (left, top, w, h))| {
+    let items = ITEMS.into_iter().filter(|item| update || item.0 != Update);
+    let ways = items.filter_map(|(pick, (left, top, w, h))| {
         let (across, along) = (2 * (left - x) + w - wide, 2 * (top - y) + h - tall);
         let ahead = across * right + along * down;
         let aside = if right != 0 {
@@ -173,6 +180,7 @@ pub(super) enum Target {
     Chapters(chapters::Spot),
     About(about::Spot),
     Settings(settings::Spot),
+    Update(update::Spot),
 }
 
 fn hit(x: i32, y: i32) -> Option<Target> {
@@ -211,6 +219,8 @@ pub(crate) struct Menu {
     /// «Об игре» или «Взрослым» — поверх меню и правил игры по сети.
     about: Option<about::Page>,
     settings: Option<settings::Page>,
+    /// «Новая версия»: что делать со скачанным файлом.
+    update: Option<update::Page>,
     /// Что сегодня за мир дня.
     daily: daily::Card,
     pub(super) fish: i64,
@@ -225,6 +235,16 @@ impl Menu {
         (self.editor, self.lobby) = (None, None);
         (self.atelier, self.chapters) = (None, None);
         (self.about, self.settings) = (None, None);
+        self.update = None;
+    }
+    /// Поверх меню ничего не открыто. «Новая версия» не в счёт: её сменит другая такая же.
+    fn is_plain(&self) -> bool {
+        self.editor.is_none()
+            && self.lobby.is_none()
+            && self.atelier.is_none()
+            && self.chapters.is_none()
+            && self.about.is_none()
+            && self.settings.is_none()
     }
 }
 
@@ -575,6 +595,7 @@ impl App {
             chapters: None,
             about: None,
             settings: None,
+            update: None,
             daily: daily::Card::new(self.today(), &self.own),
             fish: worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
@@ -694,6 +715,10 @@ impl App {
             let plea = page.key(a, &self.profile);
             return self.heed_settings(plea);
         }
+        if let Some(page) = &mut menu.update {
+            let spot = page.key(a);
+            return self.heed_update(spot);
+        }
         if let Some(lobby) = &mut menu.lobby {
             let plea = lobby.key(a);
             return self.heed_lobby(plea);
@@ -718,7 +743,8 @@ impl App {
             }
             _ => return,
         };
-        menu.focus = beside(pick, way);
+        let has_update = self.updates.found().is_some();
+        menu.focus = beside(pick, way, has_update);
         menu.warning = None;
     }
 
@@ -740,6 +766,10 @@ impl App {
         if let Some(page) = &mut menu.settings {
             let plea = page.key(Action::Close, &self.profile);
             self.heed_settings(plea);
+            return true;
+        }
+        if menu.update.is_some() {
+            self.heed_update(Some(update::Spot::Back));
             return true;
         }
         if let Some(chapters) = &mut menu.chapters {
@@ -771,13 +801,17 @@ impl App {
         if let Some(page) = &menu.settings {
             return page.hit(&self.profile, x, y).map(Target::Settings);
         }
+        if let Some(page) = &menu.update {
+            return page.hit(x, y).map(Target::Update);
+        }
         if let Some(lobby) = &menu.lobby {
             return lobby.hit(x, y).map(Target::Lobby);
         }
         if let Some(chapters) = &menu.chapters {
             return chapters.hit(x, y).map(Target::Chapters);
         }
-        hit(x, y)
+        let hidden = |target: &Target| *target == Target::Item(Update, 0);
+        hit(x, y).filter(|target| !hidden(target) || self.updates.found().is_some())
     }
 
     pub(super) fn menu_release(&mut self, target: Target, at: (i32, i32)) {
@@ -802,6 +836,7 @@ impl App {
                 let plea = page.press(spot, &self.profile);
                 self.heed_settings(plea);
             }
+            Target::Update(spot) => self.heed_update(Some(spot)),
             Target::Letter(row, col) => {
                 let editor = self.menu.as_mut().unwrap().editor.as_mut().unwrap();
                 let result = editor.tap(row, col);
@@ -882,6 +917,10 @@ impl App {
         self.check_midnight();
         let menu = self.menu.as_mut().unwrap();
         menu.advance(ms);
+        if self.updates.advance(ms) {
+            self.launch_update();
+        }
+        let menu = self.menu.as_mut().unwrap();
         let came = menu.lobby.as_mut().and_then(|lobby| lobby.advance(ms));
         if let Some((world, visit)) = came {
             let lobby = menu.lobby.take();
@@ -897,7 +936,13 @@ impl App {
         let typed = typed.map_or(String::new(), |count| format!(" typed={count}"));
         let chapters = self.menu.as_ref().and_then(|menu| menu.chapters.as_ref());
         let chosen = chapters.map_or(String::new(), |list| format!(" chapter={}", list.chosen()));
-        format!("menu=1 worlds={}{typed}{chosen}", self.own.len())
+        // Один — вышла новая версия, два — открыта страница о ней.
+        let is_open = self.menu.as_ref().is_some_and(|menu| menu.update.is_some());
+        let update = match self.updates.found() {
+            Some(_) => format!(" update={}", 1 + u8::from(is_open)),
+            None => String::new(),
+        };
+        format!("menu=1 worlds={}{typed}{chosen}{update}", self.own.len())
     }
 
     /// Дать меню то, что игрок скопировал.
@@ -1016,6 +1061,10 @@ impl App {
                 let lang = crate::tr::Lang::from_code(&self.profile.language);
                 menu.settings = Some(settings::Page::new(lang, self.home));
             }
+            Update => {
+                menu.focus = Update;
+                self.press_update();
+            }
             Name => {
                 menu.editor = Some(name::Editor::new(
                     self.profile.nick.as_deref().unwrap_or(DEFAULT_NICK),
@@ -1118,6 +1167,13 @@ impl App {
                 _ => None,
             };
             return page.draw(c, &self.profile, menu.steered, at, held.is_some());
+        }
+        if let Some(page) = &menu.update {
+            let at = match pointed {
+                Some(Target::Update(spot)) => Some(spot),
+                _ => None,
+            };
+            return page.draw(c, self.updates.is_busy(), menu.steered, at, held.is_some());
         }
         if let Some(lobby) = &menu.lobby {
             let at = match pointed {
@@ -1239,6 +1295,12 @@ impl App {
                 Report => action(c, rect, "Нашёл ошибку?", selected),
                 About => action(c, rect, "Об игре", selected),
                 Settings => action(c, rect, "Настройки", selected),
+                Update => {
+                    if let Some(found) = self.updates.found() {
+                        let busy = self.updates.is_busy();
+                        update::draw_button(c, &found.version, busy, selected, pressed);
+                    }
+                }
                 Language => {
                     control(c, rect, selected);
                     let caption = lang.text("Язык · Language: %s").replace("%s", lang.name());
@@ -1288,5 +1350,9 @@ impl App {
             &lang.text("Рыбки: %d").replace("%d", &menu.fish.to_string()),
             GOLD,
         );
+        if let Some(version) = self.updates.current() {
+            let words = lang.text("версия %s").replace("%s", version);
+            c.label(632 - text::width(&words, 1), 350, 1, &words, QUIET);
+        }
     }
 }

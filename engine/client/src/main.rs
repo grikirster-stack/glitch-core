@@ -281,6 +281,16 @@ fn main() -> io::Result<()> {
     if let Some(code) = text_flag(&mut arguments, "--lang=") {
         mur_episode::set_launch_language(&code);
     }
+    // Назваться старой версией: `--version=0.1.0` сразу покажет кнопку «Обновить».
+    if let Some(version) = text_flag(&mut arguments, "--version=") {
+        mur_episode::set_launch_version(&version);
+    }
+    // Свой файл канала — только у сборки без номера: игру из выпуска ключом к чужому не отправить.
+    if let Some(address) = text_flag(&mut arguments, "--channel=") {
+        if env!("MUR_RELEASE").is_empty() {
+            mur_episode::set_launch_channel(&address);
+        }
+    }
     #[cfg(windows)]
     if let Some(code) = windows::system_language() {
         mur_episode::set_system_language(&code);

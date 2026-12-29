@@ -69,13 +69,31 @@ extern "system" fn Java_com_glitchcore_episode_Episode_prepare(
 /// Язык телефона, «en-US». Java отдаёт его раньше, чем открывает игру.
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_locale(env: Java, _: Java, code: Java) {
-    let mut buf = [0; 64];
-    let len = unsafe { mur_copy_path(env, code, buf.as_mut_ptr(), buf.len() as i32) };
-    let code = usize::try_from(len)
-        .ok()
-        .and_then(|len| std::str::from_utf8(&buf[..len]).ok());
-    if let Some(code) = code {
-        crate::tr::set_system_language(code);
+    if let Some(code) = word(env, code) {
+        crate::tr::set_system_language(&code);
+    }
+}
+
+/// Короткое слово из Java.
+fn word(env: Java, bytes: Java) -> Option<String> {
+    let mut buf = [0; 256];
+    let len = unsafe { mur_copy_path(env, bytes, buf.as_mut_ptr(), buf.len() as i32) };
+    let word = std::str::from_utf8(&buf[..usize::try_from(len).ok()?]).ok()?;
+    Some(word.to_owned())
+}
+
+/// Назваться другой версией и спрашивать о новой по своему адресу. Java зовёт это только в тестовой сборке, до того
+/// как откроет игру.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_pretend(
+    env: Java,
+    _: Java,
+    version: Java,
+    channel: Java,
+) {
+    if let (Some(version), Some(channel)) = (word(env, version), word(env, channel)) {
+        crate::update::set_launch_version(&version);
+        crate::update::set_launch_channel(&channel);
     }
 }
 
@@ -339,6 +357,44 @@ extern "system" fn Java_com_glitchcore_episode_Episode_reported(_: Java, _: Java
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
             session.app.reported(done != 0);
+        }
+    });
+}
+
+/// Адрес, по которому игра спрашивает о новой версии. `null` — спрашивать нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksWeb(env: Java, _: Java) -> Java {
+    let address = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_web());
+    address.map_or(null_mut(), |address| text(env, address))
+}
+
+/// Ответ по этому адресу. Пусто — узнать не вышло.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_webAnswered(env: Java, _: Java, body: Java) {
+    let Some(body) = bytes(env, body) else {
+        return;
+    };
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session
+                .app
+                .web_answered((!body.is_empty()).then_some(&body[..]));
+        }
+    });
+}
+
+/// Ссылка для браузера. `null` — открывать нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksLink(env: Java, _: Java) -> Java {
+    let link = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_link());
+    link.map_or(null_mut(), |link| text(env, &link))
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_linkOpened(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.link_opened(done != 0);
         }
     });
 }

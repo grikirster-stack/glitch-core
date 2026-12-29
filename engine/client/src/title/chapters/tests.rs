@@ -237,26 +237,30 @@ fn every_chapter_fits_the_page() {
 fn a_frame_reaches_every_button_of_the_menu() {
     use crate::title::{Pick, ITEMS};
     let index = |pick: Pick| ITEMS.iter().position(|item| item.0 == pick).unwrap();
-    let mut seen = BTreeSet::from([index(Pick::Play)]);
-    let mut queue = vec![Pick::Play];
-    while let Some(pick) = queue.pop() {
-        for way in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-            // На строке со стрелками влево и вправо листают её саму.
-            let next = if pick.turns() && way.0 != 0 {
-                continue;
-            } else {
-                beside(pick, way)
-            };
-            if seen.insert(index(next)) {
-                queue.push(next);
+    // «Обновить» появляется, только когда вышла новая версия, и рамка на неё не наступает, пока её нет.
+    for update in [false, true] {
+        let mut seen = BTreeSet::from([index(Pick::Play)]);
+        let mut queue = vec![Pick::Play];
+        while let Some(pick) = queue.pop() {
+            for way in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                // На строке со стрелками влево и вправо листают её саму.
+                let next = if pick.turns() && way.0 != 0 {
+                    continue;
+                } else {
+                    beside(pick, way, update)
+                };
+                if seen.insert(index(next)) {
+                    queue.push(next);
+                }
             }
         }
+        assert_eq!(seen.contains(&index(Pick::Update)), update);
+        assert_eq!(seen.len(), ITEMS.len() - usize::from(!update));
     }
-    assert_eq!(seen.len(), ITEMS.len());
-    let down = |pick| beside(pick, (0, 1));
+    let down = |pick| beside(pick, (0, 1), false);
     assert!(down(Pick::Play) == Pick::Daily && down(Pick::Daily) == Pick::Free);
     assert!(down(Pick::Free) == Pick::Resume);
-    assert!(beside(Pick::Resume, (1, 0)) == Pick::Chapters);
+    assert!(beside(Pick::Resume, (1, 0), false) == Pick::Chapters);
 }
 
 #[test]

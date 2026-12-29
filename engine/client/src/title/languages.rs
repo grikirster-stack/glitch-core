@@ -37,8 +37,8 @@ fn the_language_button_goes_round_and_the_choice_is_remembered() {
     let again = App::game(&trip.folder).unwrap().at_menu();
     assert_eq!(again.profile.language, "en");
     // Рамка доходит до кнопки и с неё возвращается к остальным.
-    assert_eq!(beside(Name, (0, -1)), Language);
-    assert_ne!(beside(Language, (0, 1)), Language);
+    assert_eq!(beside(Name, (0, -1), false), Language);
+    assert_ne!(beside(Language, (0, 1), false), Language);
 }
 
 #[test]
@@ -170,6 +170,20 @@ fn frames_for_proofreading() {
             .unwrap();
         };
         save(&trip.app, "menu");
+        // Вышла новая версия: кнопка в углу и страница, что делать с файлом.
+        let news = crate::update::channel("0.94.10");
+        for system in ["windows", "android"] {
+            trip.app.updates = crate::update::Updates::of("0.94.0", system);
+            trip.app.asks_web();
+            trip.app.web_answered(Some(news.as_bytes()));
+            save(&trip.app, "menu-update");
+            trip.app.menu_pick(Update, 1);
+            trip.app.asks_web();
+            trip.app.web_answered(None);
+            save(&trip.app, &format!("update-{system}"));
+            trip.app.menu.as_mut().unwrap().clear();
+        }
+        trip.app.updates = Default::default();
         trip.app.open_chapters();
         save(&trip.app, "chapters");
         // «Об игре», «Взрослым», лицензии и правила игры по сети.

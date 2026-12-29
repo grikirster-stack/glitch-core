@@ -5,7 +5,10 @@
     <!-- Игра с друзьями по домашней сети. Второе — чтобы услышать, как они ищут миры рядом. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Незашифрованная сеть — только тестовой сборке: файл канала на проверке отдаёт сам компьютер.
+         В выпуске этого нет (build.py). -->
     <application android:label="Мур-Глитч на Rust" android:debuggable="true"
+        android:usesCleartextTraffic="true"
         android:allowBackup="false" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- При сворачивании рабочий стол меняет ориентацию. GameView.onSizeChanged
