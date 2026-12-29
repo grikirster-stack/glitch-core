@@ -1,11 +1,14 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod clipboard;
 mod pads;
+mod renew;
 mod speakers;
+mod web;
 
 use super::{App, Client, Size, View};
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
+use renew::{News, Place};
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
 type Handle = *mut c_void;
@@ -81,6 +84,7 @@ extern "system" {
     fn GetSystemMetrics(index: i32) -> i32;
     fn RegisterClassW(class: *const WindowClass) -> u16;
     fn LoadCursorW(instance: Handle, name: *const u16) -> Handle;
+    fn LoadIconW(instance: Handle, name: *const u16) -> Handle;
     fn CreateWindowExW(
         ex_style: u32,
         class: *const u16,
@@ -262,9 +266,11 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
     0
 }
 
-unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
+unsafe fn play(window: Handle, client: &mut Client, place: Option<&Place>) -> io::Result<()> {
     let mut msg: Message = std::mem::zeroed();
     let mut pads = Pads::new();
+    let mut requests = web::Requests::default();
+    let mut package = None;
     let mut hidden = false;
     // Слушается игрока только окно впереди.
     let mut focused = client.last.is_some();
@@ -327,6 +333,27 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 }
                 if let Some(report) = client.app.asks_report() {
                     client.app.reported(clipboard::write(window, &report));
+                }
+                if let Some(address) = client.app.asks_web() {
+                    requests.ask(address);
+                }
+                if let Some(body) = requests.answer() {
+                    client.app.web_answered(body.as_deref());
+                }
+                if let Some(link) = client.app.asks_link() {
+                    client.app.link_opened(web::open(window, &link));
+                }
+                if let Some((wanted, place)) = client.app.asks_package().zip(place) {
+                    package = Some(renew::fetch(wanted, place.clone()));
+                }
+                for news in package.iter().flat_map(|news| news.try_iter()) {
+                    match news {
+                        News::Arrived(bytes) => client.app.package_arrived(bytes),
+                        News::Ready(done) => client.app.package_ready(done),
+                    }
+                }
+                if client.app.asks_restart() {
+                    restart(window, client, place);
                 }
             }
             WM_CHAR if client.app.writing_sign() => {
@@ -436,6 +463,22 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
     }
 }
 
+/// Поменять программы местами и открыть новую, а эту закрыть.
+unsafe fn restart(window: Handle, client: &mut Client, place: Option<&Place>) {
+    let Some(place) = place else { return };
+    if place.swap().is_err() {
+        return client.app.package_ready(false);
+    }
+    // Новая уже на месте: закрытие игры менять ничего не должно.
+    client.renewed = true;
+    if let Err(error) = place.start() {
+        show_error(&io::Error::other(format!(
+            "Новая игра на месте, но сама не открылась. {error}"
+        )));
+    }
+    PostMessageW(window, WM_CLOSE, 0, 0);
+}
+
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
@@ -499,6 +542,11 @@ pub fn run(
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }
+    let place = Place::find();
+    if let Some(place) = &place {
+        place.tidy();
+        app = app.with_own_updates();
+    }
     app = app
         .with_rentals(limit, minutes)
         .with_less_glitch(less_glitch)
@@ -508,11 +556,18 @@ pub fn run(
         app.receive(&std::fs::read(&path)?, &name);
     }
     speakers::start(app.speaker());
-    let mut client = Client { app, last: None };
-    window(&mut client, false)
+    let mut client = Client::new(app);
+    let result = window(&mut client, false, place.as_ref());
+    // Новую версию скачали, но перезапускать не стали: в следующий раз откроется уже она.
+    if client.app.has_package() && !client.renewed {
+        if let Some(place) = place {
+            let _ = place.swap();
+        }
+    }
+    result
 }
 
-pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
+pub fn window(client: &mut Client, hidden: bool, place: Option<&Place>) -> io::Result<()> {
     draw(client, (WIDTH as i32, HEIGHT as i32));
     // Строки живут до возврата из Win32, все дескрипторы обслуживает этот поток.
     unsafe {
@@ -525,7 +580,8 @@ pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
             class_extra: 0,
             window_extra: 0,
             instance,
-            icon: null_mut(),
+            // Тот же значок, что у файла игры (resources.rs).
+            icon: LoadIconW(instance, 1 as *const u16),
             cursor: LoadCursorW(null_mut(), 32512 as *const u16), // IDC_ARROW
             background: null_mut(),
             menu: null_mut(),
@@ -582,7 +638,7 @@ pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
             }
             ShowWindow(window, 5);
         }
-        let result = play(window, client);
+        let result = play(window, client, place);
         if result.is_err() {
             client.pause()?;
         }

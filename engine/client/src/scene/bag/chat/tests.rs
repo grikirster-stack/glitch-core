@@ -5,6 +5,7 @@ use crate::{
     scene::party::tests::{said, Duo, Player, Served},
     Action, Button, Screen,
 };
+use mur_glitch_core::{chat::Line, world::Crossing};
 
 fn type_line(player: &mut Player, line: &str) {
     line.chars().for_each(|letter| player.app.type_sign(letter));
@@ -200,6 +201,171 @@ fn a_report_goes_only_to_the_server_and_the_author_is_no_longer_heard() {
     assert!(!spots
         .iter()
         .any(|(spot, _)| matches!(spot, Spot::Report(_))));
+}
+
+#[test]
+fn what_the_server_let_through_is_heard_and_mended_wherever_it_is_still_seen() {
+    let mut served = Served::new("censor");
+    served.host.keep_text();
+    let pushok = served.cats[1].scene().world.uid;
+    served.cats[1].press(Action::Chat);
+    type_line(&mut served.cats[1], "фу, отойди от нас\r");
+    served.live(60);
+    // Слова ушли серверу. Пока он не решил, их не видит никто.
+    assert!(served.cats.iter_mut().all(|cat| history(cat).is_empty()));
+    let lines = served.host.take_lines();
+    assert_eq!(lines, [(pushok, Line::new("фу, отойди от нас"))]);
+
+    let heard = Crossing::Say(pushok, 7, "фу, отойди от нас".into());
+    served.host.cross(heard);
+    served.live(24);
+    let old = "Пушок: фу, отойди от нас";
+    assert!(served.cats.iter_mut().all(|cat| history(cat) == [old]));
+    assert!(said(&mut served.cats[0], old) && !said(&mut served.cats[1], old));
+
+    // Цензор ответил позже: в окне, в облачке и в ленте на том же месте другие слова.
+    served.host.cross(Crossing::Mend(7, "мур мрр фыр".into()));
+    // Поправка к реплике, которой тут не слышали, ничего не меняет.
+    served.host.cross(Crossing::Mend(9, "мяу".into()));
+    served.host.cross(Crossing::Mend(0, "мяу".into()));
+    served.live(24);
+    let new = "Пушок: мур мрр фыр";
+    for cat in &mut served.cats {
+        assert_eq!(history(cat), [new]);
+        let talks = &cat.scene().party.as_ref().unwrap().talks;
+        assert_eq!(talks.over(pushok), Some("мур мрр фыр"));
+    }
+    assert!(said(&mut served.cats[0], new) && !said(&mut served.cats[0], old));
+
+    // Сервер мог быть и чужим: грубое своя игра уберёт ещё раз.
+    let rude = Crossing::Say(pushok, 8, "ну ты и дебил".into());
+    served.host.cross(rude);
+    served.live(24);
+    let last = history(&mut served.cats[0]).pop().unwrap();
+    assert!(
+        last.starts_with("Пушок: ну ты и ") && !last.contains("дебил"),
+        "{last}"
+    );
+}
+
+#[test]
+fn own_words_hang_over_the_cat_while_the_server_reads_them() {
+    let mut served = Served::new("draft");
+    served.host.keep_text();
+    let mura = served.cats[0].scene().world.uid;
+    let say = |served: &mut Served, words: &str| {
+        served.cats[0].press(Action::Chat);
+        type_line(&mut served.cats[0], words);
+        served.cats[0].app.type_sign('\r');
+    };
+    let talks = |served: &mut Served, who: usize| {
+        let talks = &served.cats[who].scene().party.as_ref().unwrap().talks;
+        let drafts = talks.drafts().into_iter().map(String::from);
+        (
+            drafts.collect::<Vec<_>>(),
+            talks.over(mura).map(String::from),
+        )
+    };
+    // Сказал — и облачко уже над котиком, хотя сервер ещё думает. Друг пока ничего не видит.
+    say(&mut served, "пойдём копать, дебил");
+    let (drafts, _) = talks(&mut served, 0);
+    assert!(drafts.len() == 1 && drafts[0].starts_with("пойдём копать, "));
+    assert!(
+        !drafts[0].contains("дебил"),
+        "каким его услышат, таким и видно"
+    );
+    served.live(60);
+    frame(&mut served.cats[0], "chat-draft");
+    assert_eq!(talks(&mut served, 0), (drafts.clone(), None));
+    assert_eq!(talks(&mut served, 1), (vec![], None));
+
+    // Сервер пропустил: то же облачко, только уже для всех.
+    served.host.cross(Crossing::Say(mura, 1, drafts[0].clone()));
+    served.live(24);
+    for who in 0..2 {
+        assert_eq!(talks(&mut served, who), (vec![], Some(drafts[0].clone())));
+    }
+
+    // Две реплики подряд, и вторую сервер не принял: о ней сказано, и ждать нечего. Первая замурчала.
+    say(&mut served, "раз");
+    say(&mut served, "два");
+    assert_eq!(talks(&mut served, 0).0, ["раз", "два"]);
+    served
+        .host
+        .cross(Crossing::Tell(mura, Note::Fast.words().into()));
+    served.live(24);
+    assert_eq!(talks(&mut served, 0).0, ["раз"]);
+    served.host.cross(Crossing::Say(mura, 2, "мур".into()));
+    served.live(24);
+    assert_eq!(talks(&mut served, 0), (vec![], Some("мур".into())));
+
+    // Третью услышали, а вторую нет: до неё очередь уже не дойдёт.
+    say(&mut served, "четыре");
+    say(&mut served, "пять");
+    served.host.cross(Crossing::Say(mura, 3, "пять".into()));
+    served.live(24);
+    assert_eq!(talks(&mut served, 0), (vec![], Some("пять".into())));
+
+    // Ответа нет совсем — облачко не висит вечно.
+    say(&mut served, "ау");
+    served.live(13 * 60);
+    assert_eq!(talks(&mut served, 0), (vec![], None));
+
+    // Дома ответ приходит сразу, и черновика нет.
+    let mut duo = Duo::new("home-draft");
+    duo.guest.press(Action::Chat);
+    type_line(&mut duo.guest, "ау\r");
+    let talks = &duo.guest.scene().party.as_ref().unwrap().talks;
+    assert!(talks.drafts().is_empty());
+}
+
+#[test]
+fn a_resting_censor_puts_phrases_in_place_of_the_field() {
+    let mut served = Served::new("rest");
+    let cat = &mut served.cats[0];
+    cat.press(Action::Chat);
+    type_line(cat, "пойдём к");
+    cat.scene().chat_panel.as_mut().unwrap().keys = Some(false);
+    served.host.cross(Crossing::Rest(true));
+    served.live(24);
+
+    // Окно открыто, а строки и клавиш больше нет: на их месте — почему, и фразы.
+    let cat = &mut served.cats[0];
+    let has = |cat: &mut Player, spot: Spot| {
+        let spots = cat.scene().chat_spots();
+        spots.iter().any(|(known, _)| *known == spot)
+    };
+    assert!(!has(cat, Spot::Field) && !has(cat, Spot::Send) && !has(cat, Spot::Key('А')));
+    assert!(has(cat, Spot::Phrase(0)));
+    type_line(cat, "опать\r");
+    assert!(cat.scene().is_chatting());
+    let scene = cat.scene();
+    let mut pixels = vec![0; 640 * 360];
+    let words = text::shown(|| {
+        let mut canvas = Canvas::new(&mut pixels, (640, 360));
+        scene.draw_chat(&mut canvas, scene.chat_panel.as_ref().unwrap());
+    });
+    let rest = Note::Rest.words();
+    assert!(words.iter().any(|shown| shown == rest));
+    for plan in [&DESK, &THUMBS] {
+        let wide = plan.send.0 + plan.send.2 - plan.field.0;
+        assert!(text::width(rest, plan.big) <= wide);
+    }
+    frame(cat, "chat-rest");
+    // Фразой сказать можно и сейчас.
+    tap(cat, Spot::Phrase(0));
+    served.live(24);
+    assert_eq!(history(&mut served.cats[1]), ["Мура: Привет!"]);
+
+    // Цензор вернулся: строка снова на месте.
+    served.cats[0].press(Action::Chat);
+    served.host.cross(Crossing::Rest(false));
+    served.live(24);
+    let cat = &mut served.cats[0];
+    assert!(has(cat, Spot::Field) && has(cat, Spot::Send));
+    type_line(cat, "ура\r");
+    served.live(24);
+    assert_eq!(history(&mut served.cats[1])[1], "Мура: ура");
 }
 
 #[test]

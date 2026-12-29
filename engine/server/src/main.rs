@@ -170,10 +170,13 @@ fn run(args: Vec<String>) -> Result<(), String> {
             unix(started),
         );
         let opened = opened.map_err(|error| format!("модератор: {error}"))?;
+        let opened = opened.with_hold(flags.hold);
         println!(
             "СЕРВЕР: окно разговора для модератора — {}",
             opened.folder().display()
         );
+        // Дальше свой текст идёт в ход только через него.
+        hall.keep_text();
         watch = Some(opened);
     }
     // Запрет входа — решение владельца, и чат тут ни при чём: он действует в любом мире.
@@ -232,6 +235,8 @@ fn live(
     started: SystemTime,
 ) {
     let mut pulse = Pulse::default();
+    // Часы системы переводят, а реплика ждёт цензора по этим.
+    let uptime = Instant::now();
     let mut line = Instant::now();
     let mut last = Instant::now();
     let mut due = Instant::now();
@@ -242,9 +247,11 @@ fn live(
     loop {
         let began = Instant::now();
         let now = unix(SystemTime::now());
+        let clock = uptime.elapsed().as_secs_f64();
         let was_asleep = hall.is_asleep();
-        for news in hall.step(now) {
-            match &news {
+        let news = hall.step(now);
+        for news in &news {
+            match news {
                 News::Joined(nick, peer, players) => {
                     println!("СЕРВЕР: вошёл {nick} (пир {peer}), игроков {players}")
                 }
@@ -258,41 +265,19 @@ fn live(
                 ),
                 News::Slept => println!("СЕРВЕР: никого нет, мир стоит до первого котика"),
                 News::Save(why) => record(hall, vault, why, now),
-                News::Heard(uid, is_phrase, words) => {
-                    if let Some(watch) = watch.as_deref_mut() {
-                        watch.heard(*uid, *is_phrase, words, now);
-                    }
-                }
+                News::Heard(..) | News::Asks(..) => (),
                 // Слов в журнале нет, как и у реплик: они в файле жалоб рядом с окном разговора.
-                News::Report(complaint) => {
-                    println!(
-                        "ЖАЛОБА: {} жалуется на игрока {} — {}",
-                        complaint.from_nick,
-                        complaint.on_nick,
-                        complaint.reason.words()
-                    );
-                    if let Some(watch) = watch.as_deref_mut() {
-                        let filed = watch.report(
-                            complaint.from,
-                            complaint.on,
-                            complaint.reason,
-                            complaint.said.as_deref(),
-                            now,
-                        );
-                        if let Err(error) = filed {
-                            println!("МОДЕРАТОР: жалоба не записалась: {error}");
-                        }
-                    }
-                }
+                News::Report(complaint) => println!(
+                    "ЖАЛОБА: {} жалуется на игрока {} — {}",
+                    complaint.from_nick,
+                    complaint.on_nick,
+                    complaint.reason.words()
+                ),
             }
         }
         if let Some(watch) = watch.as_deref_mut() {
-            let deeds = watch.step(&hall.present(), now);
-            deeds
-                .crossings
-                .into_iter()
-                .for_each(|crossing| hall.cross(crossing));
-            deeds.said.iter().for_each(|line| println!("{line}"));
+            let journal = hall.consult(watch, &news, now, clock);
+            journal.iter().for_each(|line| println!("{line}"));
         }
         if let Some(locks) = hall.take_locks() {
             if let Err(error) = locks::write(&locks_path, &locks) {

@@ -1,5 +1,13 @@
 name: Мур-Глитч на Rust
 
+# Проверка и выпуск игры на Rust (docs/adr/0037-rust-engine.md).
+#  * PR — тесты и сборки для Windows, Android и сервера, файлы лежат в Artifacts.
+#  * Вручную (Run workflow) — то же с номером версии. С «Выпустить» и только с main — ещё и выпуск на GitHub:
+#    тег rust-vX.Y.Z, архив для Windows, подписанный APK, сервер и файл канала, по которому игра сама узнаёт о новой
+#    версии (docs/adr/0015-release-channels.md, § 4.4).
+# Номер считает engine/release/release.py от последнего тега rust-v. Игрокам уходят ровно те файлы, которые прошли проверки
+# в этом запуске. «Последним релизом» GitHub выпуск Rust не становится: его ждут серверы и игры на Godot.
+
 on:
   pull_request:
     paths:
@@ -10,18 +18,22 @@ on:
       - .github/workflows/episode.yml
   workflow_dispatch:
     inputs:
-      publish_preview:
-        description: "Опубликовать на GitHub тестовый релиз Rust (только main)"
+      publish:
+        description: "Выпустить новую версию Rust на GitHub (только main)"
         type: boolean
         default: false
+      bump:
+        description: "Какую часть номера поднять"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: read
 
 env:
-  # Как сборка назовёт себя в «Об игре» и в отчёте «Нашёл ошибку?»: у ручного запуска — номер, как в названии
-  # тестового релиза.
-  MUR_VERSION: ${{ github.event_name == 'workflow_dispatch' && format('№{0}', github.run_number) || '' }}
+  # Служебный релиз с одним файлом: какая версия Rust последняя. Его адрес зашит в игру (engine/client/src/update.rs).
+  CHANNEL_TAG: rust-channel
 
 concurrency:
   group: episode-${{ github.event.pull_request.number || github.ref }}
@@ -29,11 +41,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Версия и заметки
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      code: ${{ steps.plan.outputs.code }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Номеру и заметкам нужны история и теги, проверке PR — нет.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+      - name: Проверка выпуска
+        run: python3 -B -m unittest discover -s engine/release
+      - name: Выпускаем только main
+        if: inputs.publish && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Выпуск — только с main. Без «Выпустить» с этой ветки соберутся пробные файлы."
+          exit 1
+      - name: Следующая версия и что нового
+        id: plan
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          python3 -B engine/release/release.py plan --bump "$BUMP" --notes notes/notes.md
+          cat notes/notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: rust-notes
+          path: notes/notes.md
+          if-no-files-found: error
+
   desktop:
     name: Клиент Windows
+    needs: plan
     runs-on: windows-latest
     # Тестов и кода стало больше: обычно это девять минут, а скачивание репозитория порой занимает ещё шесть.
     timeout-minutes: 20
+    env:
+      # Как сборка назовёт себя в углу меню и в отчёте «Нашёл ошибку?». У PR номера нет, и в сеть за новой версией
+      # такая сборка не ходит.
+      MUR_VERSION: ${{ needs.plan.outputs.version }}
     defaults:
       run:
         working-directory: engine
@@ -50,6 +103,17 @@ jobs:
           Copy-Item -LiteralPath 'THIRD_PARTY.txt' -Destination 'target/release/' -ErrorAction Stop
           Copy-Item -LiteralPath "$env:RUNNER_TEMP/Meeting.mgw" -Destination 'target/release/' -ErrorAction Stop
           exit $app.ExitCode
+      # Значок и имя кладёт в программу resources.rs: их показывают проводник и вопрос брандмауэра.
+      - name: Значок и сведения о версии
+        run: |
+          $program = Get-Item '.\target\release\mur-episode.exe'
+          $about = $program.VersionInfo
+          "$($about.FileDescription) | $($about.ProductName) | $($about.FileVersion)"
+          # У проверки PR номера нет.
+          $number = if ($env:MUR_VERSION) { $env:MUR_VERSION } else { '0.0.0' }
+          if ($about.ProductName -ne 'Мур-Глитч на Rust' -or $about.FileVersion -ne $number) { exit 1 }
+          Add-Type -Namespace Win32 -Name Shell -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern uint ExtractIconEx(string file, int index, System.IntPtr[] large, System.IntPtr[] small, uint count);'
+          if ([Win32.Shell]::ExtractIconEx($program.FullName, -1, $null, $null, 0) -lt 1) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: mur-episode-windows
@@ -61,9 +125,15 @@ jobs:
 
   android:
     name: Сборка APK и запуск на Android
+    needs: plan
     runs-on: ubuntu-24.04
     # Обычно 15 минут, а на медленной машине уже и 21 (28.12.2026).
     timeout-minutes: 35
+    env:
+      MUR_VERSION: ${{ needs.plan.outputs.version }}
+      # Проверке PR хватит любого номера: этот APK никуда не уйдёт.
+      VERSION: ${{ needs.plan.outputs.version || '0.0.1' }}
+      CODE: ${{ needs.plan.outputs.code || '1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -92,15 +162,57 @@ jobs:
           done
           cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
           cmp "$RUNNER_TEMP"/worlds-*.txt
-      - name: Собрать отдельную тестовую игру
+      # Тестовая игра и выпуск собираются разом из одних библиотек. Выпуск без подписи: ключ получает только job sign.
+      - name: Собрать тестовую игру и выпуск
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          python3 engine/client/android/build.py
+          python3 engine/client/android/build.py --release "$CODE" "$VERSION"
+      - name: Что внутри выпуска
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          apk=engine/target/android/release-unsigned.apk
+          "$bt/aapt" dump badging "$apk" > badging.txt
+          grep -F "package: name='com.glitchcore.rust' versionCode='$CODE' versionName='$VERSION'" badging.txt
+          if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
+          "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          grep -E 'usesCleartextTraffic.*\)0x0$' manifest.txt
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libmur_episode.so"
+          done
+          # Планка владельца для APK — 30 МБ (ADR-037).
+          size=$(stat -c %s "$apk")
+          [ "$size" -lt 30000000 ] || { echo "::error::APK $((size / 1000000)) МБ — больше планки"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: mur-episode-android
           path: engine/target/android/mur-episode-debug.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-glitch-rust-unsigned
+          path: engine/target/android/release-unsigned.apk
+          if-no-files-found: error
+      # Новый выпуск ставится поверх прошлого и открывает тот же мир. Ключ у обеих копий здесь разовый: настоящий
+      # эмулятору ни к чему. Прошлого ещё нет — ставим новый поверх самого себя.
+      - name: Прошлый выпуск Rust
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+        run: |
+          set -euo pipefail
+          mkdir update
+          if [ -n "$PREVIOUS" ]; then
+            gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern '*-android.apk' --output update/previous.apk
+          else
+            cp engine/target/android/release-unsigned.apk update/previous.apk
+          fi
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore update/key.jks -alias test -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Emulator"
+          for apk in update/previous.apk engine/target/android/release-unsigned.apk; do
+            "$bt/apksigner" sign --ks update/key.jks --ks-pass pass:android --out "update/$(basename "$apk" .apk)-test.apk" "$apk"
+          done
       - name: Касание, сворачивание и перезапуск процесса
         run: |
           image="system-images;android-35;google_apis;x86_64"
@@ -140,6 +252,8 @@ jobs:
           adb shell wm size 720x1600
           adb shell wm density 280
           python3 engine/client/android/smoke.py || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
+          python3 engine/client/android/release_smoke.py update/previous-test.apk update/release-unsigned-test.apk \
+            || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -172,53 +286,133 @@ jobs:
           path: engine/target/x86_64-unknown-linux-musl/release/mur-server
           if-no-files-found: error
 
-  preview:
-    name: Тестовый релиз Rust
-    needs: [desktop, android, server]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_preview
+  # Ключ игры видит только этот job, и код из репозитория он не выполняет.
+  sign:
+    name: Подпись APK
+    needs: [plan, android]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      CODE: ${{ needs.plan.outputs.code }}
+      # Отпечаток ключа, которым подписаны и все выпуски на Godot. С другим ключом Android не поставит новую версию
+      # поверх старой, поэтому чужая подпись останавливает выпуск.
+      SIGNER: 6737b34d53602db6e931872dd7ad1b4a6e052f4455b1e1b6fe543711d24a9cf1
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mur-glitch-rust-unsigned
+      - name: Подписать ключом игры
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" || {
+            echo "::error::Ключ подписи игры недоступен"
+            exit 1
+          }
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$bt/apksigner" || sdkmanager "build-tools;35.0.0"
+          "$bt/aapt" dump badging release-unsigned.apk > badging.txt
+          grep -F "versionCode='$CODE' versionName='$VERSION'" badging.txt | grep -Eq "^package: name='com\.glitchcore\.rust' "
+          if grep -Fq 'application-debuggable' badging.txt; then exit 1; fi
+          ks=$(mktemp "$RUNNER_TEMP/keystore.XXXXXX")
+          trap 'rm -f -- "$ks"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEYSTORE_PASSWORD --out signed.apk release-unsigned.apk
+      - name: Проверить подпись
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose --print-certs signed.apk > verified.txt
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' verified.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $SIGNER" verified.txt \
+            || { echo "::error::APK подписан не ключом игры"; exit 1; }
+          "$bt/zipalign" -c -P 16 4 signed.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-glitch-rust-signed
+          path: signed.apk
+          if-no-files-found: error
+
+  release:
+    name: Выпуск на GitHub
+    needs: [plan, desktop, android, server, sign]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: engine/client/PREVIEW.md
-          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: mur-episode-windows
           path: windows
       - uses: actions/download-artifact@v4
         with:
-          name: mur-episode-android
+          name: mur-glitch-rust-signed
           path: android
       - uses: actions/download-artifact@v4
         with:
           name: mur-server-linux
           path: server
-      - name: Опубликовать сборки, проверенные в этом запуске
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-notes
+          path: notes
+      - name: Собрать файлы выпуска
+        run: |
+          python3 -B engine/release/release.py pack --version "$VERSION" --windows windows \
+            --android android/signed.apk --server server/mur-server --out out --channel rust.json
+      # Тег отправляем по git, а не просим у API релизов: если в main за это время поменялся файл workflow, встроенному
+      # ключу API отвечает 403 — на этом упали тестовые сборки №426 и №427 (то же в release.yml).
+      - name: Тег и выпуск
         run: |
           set -euo pipefail
-          tag="rust-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:8}"
-          test -s windows/mur-episode.exe
-          test -s windows/THIRD_PARTY.txt
-          test -s windows/Meeting.mgw
-          test -s android/mur-episode-debug.apk
-          test -s server/mur-server
-          zip -j "$tag-windows.zip" windows/mur-episode.exe windows/THIRD_PARTY.txt
-          cp android/mur-episode-debug.apk "$tag-android-debug.apk"
-          cp windows/Meeting.mgw "$tag-meeting.mgw"
-          # Артефакт теряет право на запуск, архив его хранит.
-          chmod +x server/mur-server
-          tar -czf "$tag-server-linux-x86_64.tar.gz" -C server mur-server
-          sha256sum "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" "$tag-meeting.mgw" > SHA256SUMS.txt
-          cp engine/client/PREVIEW.md notes.md
-          echo >> notes.md
-          echo "[Управление]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/engine/client/README.md) · [Проверки]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)" >> notes.md
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Мур-Глитч на Rust · тестовая сборка №$GITHUB_RUN_NUMBER" --notes-file notes.md \
-            "$tag-windows.zip" "$tag-android-debug.apk" "$tag-server-linux-x86_64.tar.gz" "$tag-meeting.mgw" SHA256SUMS.txt
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::Выпуск $TAG уже есть"; exit 1
+          fi
+          git init -q tagging
+          git -C tagging remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          git -C tagging fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C tagging tag "$TAG" FETCH_HEAD
+          git -C tagging push -q origin "refs/tags/$TAG"
+          # Выпуск не создался — тег убираем: иначе следующая версия перескочит номер.
+          if ! gh release create "$TAG" --verify-tag --latest=false \
+            --title "Мур-Глитч на Rust $VERSION" --notes-file notes/notes.md out/*; then
+            git -C tagging push -q origin ":refs/tags/$TAG" || true
+            echo "::error::Выпуск $TAG не создан, тег убран"
+            exit 1
+          fi
+      # Игры узнают о версии последними: к этой минуте файлы уже скачиваются.
+      - name: Сказать играм о новой версии
+        run: |
+          set -euo pipefail
+          for url in $(python3 -c 'import json; print(*(f["url"] for f in json.load(open("rust.json"))["files"].values()))'); do
+            curl -fsSLI --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null "$url"
+          done
+          if ! gh release view "$CHANNEL_TAG" > /dev/null 2>&1; then
+            git -C tagging tag -f "$CHANNEL_TAG" FETCH_HEAD
+            git -C tagging push -q origin "refs/tags/$CHANNEL_TAG"
+            gh release create "$CHANNEL_TAG" --verify-tag --prerelease --latest=false \
+              --title "Служебное: какая версия Rust последняя" \
+              --notes "Отсюда игра на Rust узнаёт о новой версии и показывает «Обновить». Скачивать здесь нечего: сами версии — в выпусках «Мур-Глитч на Rust». Не удаляйте этот релиз и его тег."
+          fi
+          gh release upload "$CHANNEL_TAG" rust.json --clobber
+          # Тем же путём, что и игра.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+            "$GITHUB_SERVER_URL/$GH_REPO/releases/download/$CHANNEL_TAG/rust.json" | cmp - rust.json
+          echo "Выпущено: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

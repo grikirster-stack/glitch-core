@@ -7,6 +7,7 @@ pub(super) mod tests;
 
 use super::{friends::Friend, look_over, talk::Talks, Scene};
 use mur_glitch_core::{
+    chat::Words,
     fog::Fog,
     minimap::Minimap,
     paws,
@@ -91,6 +92,11 @@ impl Party {
             reports: Quota::default(),
             story_greeting: None,
         }
+    }
+
+    /// Номер профиля своего котика в этом мире.
+    pub(super) fn uid(&self) -> i64 {
+        self.link.uid()
     }
 
     pub(super) fn ask(&mut self, command: Command) {
@@ -301,10 +307,24 @@ impl Scene {
         }
         self.take_seat();
         let opened = self.hear_world(before, busy);
+        for crossing in &turn.crossings {
+            match crossing {
+                Crossing::Say(uid, n, text) => self.hear_line(*uid, *n, text),
+                Crossing::Mend(n, text) => self.mend_talk(*n, text),
+                Crossing::Tell(uid, words) if *uid == self.world.uid => self.heed_refusal(words),
+                _ => {}
+            }
+        }
         let seat = self.world.seated();
         for (who, command, outcome) in done {
-            if let (Command::Say(words), Outcome::Heard(Some(text))) = (&command, &outcome) {
-                self.hear_talk(who, words, text.clone());
+            match (&command, &outcome) {
+                (Command::Say(words), Outcome::Heard(Some(text))) => {
+                    self.hear_talk(who, words, text.clone())
+                }
+                (Command::Say(Words::Text(_)), Outcome::Heard(None)) if who == seat => {
+                    self.drop_draft()
+                }
+                _ => {}
             }
             if who != seat {
                 continue;
@@ -339,7 +359,8 @@ impl Scene {
                     format!("{} выходит из игры", self.world.nick_of(who))
                 }
                 // Это мир скажет сам.
-                Crossing::Notice(_) | Crossing::Purr(..) | Crossing::Tell(..) => continue,
+                Crossing::Notice(_) | Crossing::Tell(..) => continue,
+                Crossing::Say(..) | Crossing::Mend(..) | Crossing::Rest(_) => continue,
             };
             self.say(&words);
         }

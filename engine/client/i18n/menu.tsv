@@ -7,12 +7,16 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 [E] — постучать в ответ	[E] — knock back	[E] — responder con golpes	[E] — bater em resposta	[E] — balas mengetuk	[E] — sen de tıkla
 [E] — постучать: снизу повторят	[E] — knock: it will echo from below	[E] — golpear: abajo lo repiten	[E] — bater: lá embaixo repetem	[E] — ketuk: dari bawah ditiru	[E] — tıkla: aşağıda tekrarlarlar
 {day} {month}	{month} {day}	{day} {month}	{day} {month}	{day} {month}	{day} {month}
+{got} из {all} МБ	{got} of {all} MB	{got} de {all} MB	{got} de {all} MB	{got} dari {all} MB	{got} / {all} MB
 {now} из {all}	{now} of {all}	{now} de {all}	{now} de {all}	{now} dari {all}	{now}/{all}
 «{title}»	“{title}”	«{title}»	“{title}”	“{title}”	“{title}”
 «{title}» · глава {n} из {all}	“{title}” · {n} of {all}	«{title}» · {n} de {all}	“{title}” · {n} de {all}	“{title}” · {n} dari {all}	“{title}” · {n}/{all}
 «Смотри, внучек: по скатерти бегает белый огонёк! Это не моя лампа. Сбегай к Рыжику — может, это его кузница светит?»			“Olha, meu bem! Uma luzinha branca dança na toalha. Não é a minha lâmpada. Corra até o Canela: será que vem da forja dele?”		
 Адрес сервера: имя или IP, порт 24642 можно не писать	Server address: name or IP, port 24642 is optional	Dirección del servidor: nombre o IP, el puerto 24642 es opcional	Endereço do servidor: nome ou IP, a porta 24642 é opcional	Alamat server: nama atau IP, port 24642 boleh tidak ditulis	Sunucu adresi: ad veya IP, 24642 portunu yazmasan da olur
 Ателье	Sewing				
+Браузер	Browser	Navegador	Navegador	Browser	Tarayıcı
+Браузер не открылся	The browser did not open	El navegador no se abrió	O navegador não abriu	Browser tidak terbuka	Tarayıcı açılmadı
+Браузер не открылся. Позови взрослого: новая игра лежит на странице	The browser did not open. Ask a grown-up: the new game is on this page	El navegador no se abrió. Llama a un adulto: el juego nuevo está en esta página	O navegador não abriu. Chame um adulto: o jogo novo está nesta página	Browser tidak terbuka. Panggil orang dewasa: permainan baru ada di halaman ini	Tarayıcı açılmadı. Bir büyüğünü çağır: yeni oyun bu sayfada
 В сети · котиков: {n}/{max} · день {day}	Online · kitties: {n}/{max} · day {day}	En línea · gatitos: {n}/{max} · día {day}	Online · gatinhos: {n}/{max} · dia {day}	Online · kucing: {n}/{max} · hari {day}	Çevrimiçi · kedi: {n}/{max} · {day}. gün
 В сети · пока никого · день {day}	Online · nobody yet · day {day}	En línea · aún nadie · día {day}	Online · ninguém ainda · dia {day}	Online · belum ada siapa-siapa · hari {day}	Çevrimiçi · henüz kimse yok · {day}. gün
 В сети, но все места заняты	Online, but all places are taken	En línea, pero no quedan sitios	Online, mas sem vagas	Online, tapi semua tempat terisi	Çevrimiçi ama yer kalmadı
@@ -49,12 +53,14 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Играть: глава {n}	Play: chapter {n}	Jugar: capítulo {n}	Jogar: capítulo {n}	Main: bab {n}	Oyna: bölüm {n}
 Имя не найдено — проверь адрес	Name not found — check the address	Nombre no encontrado: revisa la dirección	Nome não encontrado: confira o endereço	Nama tidak ditemukan — periksa alamat	Ad bulunamadı — adresi kontrol et
 Как зовут котика?	What’s your kitty’s name?	¿Cómo se llama tu gatito?	Como se chama seu gatinho?	Siapa nama kucingmu?	Kedinin adı ne?
+Качаю новую версию: {n}%	Downloading: {n}%	Descargando: {n}%	Baixando: {n}%	Mengunduh: {n}%	İniyor: %{n}
 Колесо или стрелки - листать. E или Esc - закрыть	Wheel or arrows - scroll. E or Esc - close	Rueda o flechas - pasar. E o Esc - cerrar	Roda ou setas - rolar. E ou Esc - fechar	Roda atau panah - gulir. E atau Esc - tutup	Tekerlek ya da oklar - kaydır. E veya Esc - kapat
 Крестовина - выбрать. A - нажать. B - закрыть	D-pad - choose. A - press. B - close	Cruceta - elegir. A - pulsar. B - cerrar	Direcional - escolher. A - apertar. B - fechar	D-pad - pilih. A - tekan. B - tutup	Yön tuşları - seç. A - bas. B - kapat
 Крестовина - идти. B - закрыть	D-pad - move. B - close	Cruceta - mover. B - cerrar	Direcional - mover. B - fechar	D-pad - gerak. B - tutup	Yön tuşları - git. B - kapat
 Мастерская — {hour}	Workshop — {hour}	Taller — {hour}	Oficina — {hour}	Bengkel — {hour}	Atölye — {hour}
 Мастерская — {hour} · стоит	Workshop — {hour} · paused	Taller — {hour} · parado	Oficina — {hour} · parado	Bengkel — {hour} · berhenti	Atölye — {hour} · durdu
 Мир друга — открой «Играть вместе»	A friend’s world — open “Play together”	Mundo de un amigo: abre «Jugar juntos»	Mundo de um amigo: abra “Jogar juntos”	Dunia teman — buka “Main bersama”	Arkadaş dünyası — “Birlikte oyna”yı aç
+Не получилось: новая игра не скачалась или не встала на место. Попробуй ещё раз или скачай её через браузер.	It didn’t work: the new game did not download or could not be put in place. Try again or get it in the browser.	No ha salido: el juego nuevo no se descargó o no se pudo colocar en su sitio. Prueba otra vez o descárgalo con el navegador.	Não deu certo: o jogo novo não baixou ou não entrou no lugar. Tente de novo ou baixe pelo navegador.	Tidak berhasil: permainan baru tidak terunduh atau tidak bisa dipasang. Coba lagi atau unduh lewat browser.	Olmadı: yeni oyun inmedi ya da yerine konamadı. Tekrar dene ya da tarayıcıyla indir.
 Не удалось записать имя	Could not save the name	No se pudo guardar el nombre	Não foi possível salvar o nome	Nama gagal disimpan	Ad kaydedilemedi
 Не удалось записать облик	Could not save this look	No se pudo guardar el aspecto	Não foi possível salvar o visual	Tampilan gagal disimpan	Görünüm kaydedilemedi
 Не удалось запомнить язык	Could not save the language	No se pudo guardar el idioma	Não foi possível salvar o idioma	Bahasa gagal disimpan	Dil kaydedilemedi
@@ -62,11 +68,15 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 Не удалось прочитать список миров	Could not read the world list	No se pudo leer la lista de mundos	Não foi possível ler a lista de mundos	Daftar dunia tidak dapat dibaca	Dünya listesi okunamadı
 Незнакомый формат списка миров	Unknown world list format	Formato de lista desconocido	Formato da lista desconhecido	Format daftar dunia tidak dikenal	Dünya listesinin biçimi bilinmiyor
 Нет доступных одиночных миров	No solo worlds available	No hay mundos para jugar a solas	Nenhum mundo para jogar só	Tidak ada dunia untuk main sendiri	Tek kişilik dünya yok
+Новая версия готова!	New version is ready!	¡La versión nueva está lista!	A nova versão está pronta!	Versi baru sudah siap!	Yeni sürüm hazır!
+Новая игра готова! Нажми «Перезапустить», и откроется уже она. Твои миры и котик останутся.	The new game is ready! Press “Restart” and it will open. Your worlds and your kitty will stay.	¡El juego nuevo está listo! Pulsa «Reiniciar» y se abrirá. Tus mundos y tu gatito se quedan.	O jogo novo está pronto! Aperte “Reiniciar” e ele vai abrir. Seus mundos e seu gatinho continuam lá.	Permainan baru sudah siap! Tekan “Mulai ulang” dan permainan itu akan terbuka. Dunia dan kucingmu tetap ada.	Yeni oyun hazır! “Yeniden başlat” düğmesine bas, o açılacak. Dünyaların ve kedin kalır.
+Новая игра качается сама. Подожди здесь или вернись в меню: она всё равно докачается.	The new game is downloading by itself. Wait here or go back to the menu: it will finish anyway.	El juego nuevo se descarga solo. Espera aquí o vuelve al menú: terminará igualmente.	O jogo novo está baixando sozinho. Espere aqui ou volte ao menu: ele termina do mesmo jeito.	Permainan baru sedang diunduh sendiri. Tunggu di sini atau kembali ke menu: pasti akan selesai.	Yeni oyun kendi kendine iniyor. Burada bekle ya da menüye dön: inmeye devam eder.
 Ночью посмотри в телескоп: в середине круга засиял новый мир.	Look through the telescope at night. A new world is shining in the middle of the circle.	Mira por el telescopio de noche. Un mundo nuevo brilla en el centro del círculo.	Olhe pelo telescópio à noite. Um novo mundo brilha no centro do círculo.	Lihat melalui teleskop pada malam hari. Dunia baru bersinar di tengah lingkaran.	Gece teleskoptan bak. Halkanın ortasında yeni bir dünya parlıyor.
 Ночью посмотри в телескоп: там горят наши огоньки.	Look through the telescope at night. Our lights are shining there.	Mira por el telescopio de noche. Allí brillan nuestras luces.	Olhe pelo telescópio à noite. Nossas luzes brilham lá.	Lihat melalui teleskop pada malam hari. Cahaya kami bersinar di sana.	Gece teleskoptan bak. Işıklarımız orada parlıyor.
 Нужна своя сеть или VPN	Needs your own network or a VPN	Necesita tu red o una VPN	Precisa da sua rede ou de uma VPN	Perlu jaringan sendiri atau VPN	Kendi ağın ya da VPN gerekir
 Первый рейс Мурграда. Проведи почтовый котолёт к троим котикам в Снегу	Murgrad's First Flight. Guide the mail catcopter to three kitties in Snow	El primer vuelo de Murgrad. Lleva el gatocóptero del correo hasta tres gatitos en Nieve	O primeiro voo de Murgrad. Leve o gatocóptero do correio até três gatinhos em Neve	Penerbangan Pertama Murgrad. Antar kucingkopter pos ke tiga kucing di Salju	Murgrad'ın İlk Seferi. Posta kedikopterini Kar'daki üç kediye götür
 Перевод в работе	Translation in progress	Traducción en curso	Tradução em andamento	Terjemahan belum selesai	Çeviri sürüyor
+Перезапустить	Restart	Reiniciar	Reiniciar	Mulai ulang	Yeniden başlat
 По адресу	By address	Por dirección	Por endereço	Lewat alamat	Adresle
 Пока в старой версии игры	Still in the old version	Aún en la versión antigua	Ainda na versão antiga	Masih di versi lama	Şimdilik eski sürümde
 Постучи лапой там, где светится земля	Knock with your paw where the ground is glowing	Golpea con la pata donde brilla el suelo	Bata com a pata onde o chão brilha	Ketuk dengan kaki di tempat tanah bercahaya	Toprağın parladığı yere patinle vur
@@ -92,6 +102,7 @@ E или Esc - закрыть	E or Esc - close	E o Esc - cerrar	E ou Esc - fecha
 У тебя фонари: впереди тёмный ход, освети его повороты.	You have the lamps: a dark passage is ahead, light up its turns.	Tienes los faroles: delante hay un pasadizo oscuro, ilumina sus curvas.	Você tem as lanternas: há uma passagem escura à frente, ilumine as curvas.	Kamu membawa lampu: di depan ada lorong gelap, terangi tikungannya.	Fenerler sende: önde karanlık bir geçit var, dönemeçlerini aydınlat.
 Уже начат: продолжишь с дня {day}	Continue from day {day}	Sigue desde el día {day}	Continue do dia {day}	Lanjut dari hari {day}	{day}. günden devam et
 Чему учит: {skill}	You’ll learn: {skill}	Aprenderás: {skill}	Você vai aprender: {skill}	Yang dipelajari: {skill}	Öğreneceklerin: {skill}
+Через браузер	In the browser	Con el navegador	Pelo navegador	Lewat browser	Tarayıcıyla
 Шаг {n} из {all}	Step {n} of {all}	Paso {n} de {all}	Passo {n} de {all}	Langkah {n} dari {all}	Adım {n}/{all}
 вечер	evening	tarde	fim de tarde	sore	akşam
 день	day	día	dia	siang	gündüz

@@ -12,17 +12,17 @@ const CRASH_LETTERS: usize = 1500;
 const FORM: &str =
     "https://github.com/grikirster-stack/glitch-core/issues/new?template=rust-preview.yml";
 
-/// Номер выпуска, если его дали при сборке («№415» у тестового релиза), и коммит. Пусто — не знаем.
+/// Версия, если это сборка из выпуска («0.94.0»), и коммит. Пусто — не знаем.
 pub(crate) fn build() -> (&'static str, &'static str) {
     (env!("MUR_RELEASE"), env!("MUR_COMMIT"))
 }
 
-/// Сборка словами для отчёта: номер тестового выпуска, если он есть, и коммит.
+/// Сборка словами для отчёта: версия, если она есть, и коммит.
 pub fn version() -> String {
     let (release, commit) = build();
     match (release.is_empty(), commit.is_empty()) {
-        (false, true) => format!("тестовая сборка {release}"),
-        (false, false) => format!("тестовая сборка {release}, коммит {commit}"),
+        (false, true) => format!("версия {release}"),
+        (false, false) => format!("версия {release}, коммит {commit}"),
         (true, false) => format!("коммит {commit}"),
         (true, true) => "сборка без номера".into(),
     }

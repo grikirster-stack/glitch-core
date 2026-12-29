@@ -6,7 +6,7 @@ use super::lists::{self, Swaps};
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
 /// Кошачьи звуки. Какой встанет, решают длина сообщения и номер замены: слово по нему не угадать.
-const PURRS: [&str; 5] = ["мяу", "мур", "мрр", "фыр", "мяф"];
+pub const PURRS: [&str; 5] = ["мяу", "мур", "мрр", "фыр", "мяф"];
 /// Букв в сообщении и звуков в мурчании.
 pub const LONGEST: usize = 60;
 const PURRING: usize = 10;

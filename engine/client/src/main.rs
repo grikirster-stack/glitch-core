@@ -51,9 +51,21 @@ impl View {
 struct Client {
     app: App,
     last: Option<Instant>,
+    /// На месте этой программы уже новая.
+    #[cfg(windows)]
+    renewed: bool,
 }
 
 impl Client {
+    fn new(app: App) -> Self {
+        Self {
+            app,
+            last: None,
+            #[cfg(windows)]
+            renewed: false,
+        }
+    }
+
     fn key(&mut self, vk: u8, shift: bool, down: bool) {
         // Экран «Клавиши» ждёт саму клавишу, а не её дело.
         if down && self.app.take_key(vk) {
@@ -144,10 +156,8 @@ fn smoke() -> io::Result<()> {
     let result = (|| {
         let app = App::open(&dir)?;
         let start = Instant::now();
-        let mut client = Client {
-            app,
-            last: Some(start),
-        };
+        let mut client = Client::new(app);
+        client.last = Some(start);
         let (start_x, start_y) = (client.app.world().x, client.app.world().y);
         // Сначала проверяем клавиши на заслонке перед героем.
         client.key(b'E', false, true);
@@ -231,7 +241,7 @@ fn smoke() -> io::Result<()> {
         }
         #[cfg(windows)]
         {
-            windows::window(&mut client, true)?;
+            windows::window(&mut client, true, None)?;
             let saved = client.app.summary();
             if saved == paused || App::open(&dir)?.summary() != saved {
                 return Err(io::Error::other("Ошибка шага или записи при закрытии окна"));
@@ -280,6 +290,16 @@ fn main() -> io::Result<()> {
     // Язык на один запуск, как `--lang=en` у версии на Godot: для проверок и скриншотов.
     if let Some(code) = text_flag(&mut arguments, "--lang=") {
         mur_episode::set_launch_language(&code);
+    }
+    // Назваться старой версией: `--version=0.1.0` сразу покажет кнопку «Обновить».
+    if let Some(version) = text_flag(&mut arguments, "--version=") {
+        mur_episode::set_launch_version(&version);
+    }
+    // Свой файл канала — только у сборки без номера: игру из выпуска ключом к чужому не отправить.
+    if let Some(address) = text_flag(&mut arguments, "--channel=") {
+        if env!("MUR_RELEASE").is_empty() {
+            mur_episode::set_launch_channel(&address);
+        }
     }
     #[cfg(windows)]
     if let Some(code) = windows::system_language() {
@@ -360,7 +380,7 @@ mod tests {
         let moved = "[access]\nkeys={\"right\": 69, \"use\": 68, \"run\": 76}\n";
         std::fs::write(game.join("profile.cfg"), moved)?;
         let app = App::open(&dir)?.with_saves(dir.join("saves"));
-        let mut client = Client { app, last: None };
+        let mut client = Client::new(app);
         let press = |client: &mut Client, vk: u8| {
             client.key(vk, false, true);
             client.key(vk, false, false);
@@ -392,7 +412,7 @@ mod tests {
         const F9: u8 = 0x78;
         let dir = std::env::temp_dir().join(format!("mur-f9-vk-{}", std::process::id()));
         let app = App::open(&dir)?.with_saves(dir.join("godot"));
-        let mut client = Client { app, last: None };
+        let mut client = Client::new(app);
         let x = |client: &Client| {
             client
                 .app
@@ -429,10 +449,7 @@ mod tests {
     #[test]
     fn f5_saves_an_untouched_land_but_waits_out_the_pause() -> io::Result<()> {
         let dir = std::env::temp_dir().join(format!("mur-f5-{}", std::process::id()));
-        let mut client = Client {
-            app: App::open(&dir)?,
-            last: None,
-        };
+        let mut client = Client::new(App::open(&dir)?);
         let mut press = |key| {
             client.key(key, false, true);
             client.key(key, false, false);
