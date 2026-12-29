@@ -27,7 +27,7 @@ const REACH: Rect = Rect::new(-190., -190., 380., 210.);
 
 impl Scene {
     /// Где стоят радисты, если их сейчас видно.
-    fn aerial_in(&self, frame: Rect) -> Option<Site> {
+    pub(super) fn aerial_in(&self, frame: Rect) -> Option<Site> {
         let site = self
             .world
             .aerial
@@ -40,13 +40,15 @@ impl Scene {
         let aerial = &self.world.aerial;
         let gap = self.world.hero.position - site.root();
         let is_near = gap.x().abs() < NOTICE && gap.y().abs() < NOTICE;
+        let stage = self.booth(site);
+        let line = aerial.line();
+        let line = line.map(|(line, speech)| (line.who, line.act, speech.age));
         Show {
             site,
             time: aerial.time,
-            line: aerial
-                .line()
-                .map(|(line, speech)| (line.who, line.act, speech.age)),
-            guest: is_near.then(|| gap.x()),
+            line: line.or_else(|| self.theater_role()),
+            guest: (is_near && stage.is_none()).then(|| gap.x()),
+            stage,
             calm: self.less_glitch,
         }
     }
@@ -57,8 +59,12 @@ impl Scene {
         };
         let at = site.root();
         if FRAME_AROUND.moved(at).intersects(frame) {
+            let show = self.aerial_show(site);
             sketch.move_to(at);
-            self.aerial_show(site).draw(sketch);
+            show.draw(sketch);
+            if show.stage.is_some() {
+                self.draw_theater(sketch);
+            }
         }
         for who in [Voice::Tim, Voice::Kir] {
             if self.is_named_radist(site, who) {
@@ -86,17 +92,23 @@ impl Scene {
         if fog::hides(&self.world.explored, site.mast.x, site.mast.y) {
             return;
         }
+        let show = self.aerial_show(site);
         shine.move_to(site.root());
-        self.aerial_show(site).shine(shine);
+        show.shine(shine);
         shine.move_to(Vec2::default());
+        if show.stage.is_some() {
+            self.draw_theater_lights(shine);
+        }
     }
 
     /// Облачко над тем, кто говорит: у эфира — над трансивером. Растёт оно в сторону от антенны, чтобы её не
     /// закрыть: у Кира вправо, у остальных влево.
     pub(super) fn draw_aerial_speech(&self, sketch: &mut Canvas, frame: Rect) {
-        let Some((site, (line, speech))) = self.aerial_in(frame).zip(self.world.aerial.line())
-        else {
+        let Some(site) = self.aerial_in(frame) else {
             return;
+        };
+        let Some((line, speech)) = self.world.aerial.line() else {
+            return self.draw_theater_speech(sketch, site, frame);
         };
         let at = site.seat(line.who);
         let low = if self.is_named_radist(site, line.who) {
@@ -122,8 +134,12 @@ impl Scene {
         (target.deed == Deed::Aerial).then(|| self.world.aerial_at_hand())?
     }
 
-    /// Плашка: с кем поговорит клавиша E.
+    /// Плашка: с кем поговорит клавиша E, а в день театра — что она покажет.
     pub(super) fn aerial_words(&self) -> Option<String> {
-        (self.target()?.deed == Deed::Aerial).then(|| words::talk(NAMES))
+        if self.target()?.deed != Deed::Aerial {
+            return None;
+        }
+        let show = self.theater_words().map(str::to_owned);
+        Some(show.unwrap_or_else(|| words::talk(NAMES)))
     }
 }

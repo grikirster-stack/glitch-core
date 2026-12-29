@@ -11,6 +11,7 @@ use crate::{
     machines::DIGITS,
     math::{round, sin, Vec2},
     reactions::{draw_face, Face},
+    theater::Booth,
     worker,
 };
 use core::f64::consts::PI;
@@ -68,6 +69,8 @@ pub struct Show {
     pub line: Option<(Voice, Act, f64)>,
     /// На сколько точек правее мачты стоит котик игрока, если он рядом: Кир повернётся к нему.
     pub guest: Option<f64>,
+    /// Балаганчик, которым накрыли антенну: сегодня здесь театр.
+    pub stage: Option<Booth>,
     /// «Меньше глитча»: ничего не мелькает и не скачет.
     pub calm: bool,
 }
@@ -89,18 +92,25 @@ impl Show {
         canvas.aside(Vec2::new(0.0, -STEP * f64::from(up)), draw);
     }
 
-    /// Антенна, трансивер и оба котика.
+    /// Антенна, трансивер и оба котика, а в день театра — балаганчик между ними.
     pub fn draw(&self, canvas: &mut Canvas) {
         let Site { desk, kir, .. } = self.site;
-        self.aerial(canvas);
-        self.lifted(canvas, desk, |canvas| self.desk(canvas));
-        self.cable(canvas);
+        if let Some(stage) = &self.stage {
+            stage.draw(canvas);
+        } else {
+            self.aerial(canvas);
+            self.lifted(canvas, desk, |canvas| self.desk(canvas));
+            self.cable(canvas);
+        }
         self.lifted(canvas, desk, |canvas| self.cat(canvas, Voice::Tim));
         self.lifted(canvas, kir, |canvas| self.cat(canvas, Voice::Kir));
     }
 
-    /// Что светится и ночью: цифры, лампочки и волны.
+    /// Что светится и ночью: цифры, лампочки и волны, а у театра — огни рампы.
     pub fn shine(&self, canvas: &mut Canvas) {
+        if let Some(stage) = &self.stage {
+            return stage.shine(canvas);
+        }
         self.lifted(canvas, self.site.desk, |canvas| self.screen(canvas, true));
         let (inward, k) = match self.line {
             Some((Voice::Air, _, age)) => (true, age),
@@ -451,6 +461,7 @@ mod tests {
                             time,
                             line: Some((line.who, line.act, time)),
                             guest: None,
+                            stage: None,
                             calm,
                         };
                         let mut canvas = Canvas::default();
@@ -479,6 +490,7 @@ mod tests {
                 time,
                 line: Some((Voice::Air, Act::Talks, 1.0)),
                 guest: None,
+                stage: None,
                 calm: true,
             };
             let mut canvas = Canvas::default();

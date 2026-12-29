@@ -53,7 +53,20 @@ pub struct Booth {
 }
 
 impl Booth {
-    /// Начало координат — земля под мачтой.
+    /// Середина балаганчика на своей земле.
+    fn middle(&self) -> Vec2 {
+        Vec2::new(MIDDLE, -STEP * f64::from(self.site.raise()))
+    }
+
+    /// Сцена с куклами и занавес. Их освещает рампа: ночь их не гасит. Начало координат — земля под мачтой.
+    pub fn inside(&self, canvas: &mut Canvas) {
+        canvas.aside(self.middle(), |canvas| {
+            self.stage(canvas);
+            self.curtain(canvas);
+        });
+    }
+
+    /// Ширма, столбы и крыша: они стоят поверх сцены.
     pub fn draw(&self, canvas: &mut Canvas) {
         let raise = self.site.raise();
         let up = |cells: i32| -STEP * f64::from(cells);
@@ -70,9 +83,7 @@ impl Booth {
                 );
             }
         }
-        canvas.aside(Vec2::new(MIDDLE, up(raise)), |canvas| {
-            self.stage(canvas);
-            self.curtain(canvas);
+        canvas.aside(self.middle(), |canvas| {
             front(canvas);
             self.roof(canvas);
         });
@@ -80,8 +91,7 @@ impl Booth {
 
     /// Огоньки рампы: светятся и ночью.
     pub fn shine(&self, canvas: &mut Canvas) {
-        let up = -STEP * f64::from(self.site.raise());
-        canvas.aside(Vec2::new(MIDDLE, up), |canvas| {
+        canvas.aside(self.middle(), |canvas| {
             for i in 0..5 {
                 let x = -16.0 + 8.0 * i as f32;
                 let flicker = if self.calm {

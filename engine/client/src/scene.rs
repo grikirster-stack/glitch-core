@@ -65,6 +65,7 @@ mod tap;
 mod team;
 #[cfg(test)]
 mod tests;
+mod theater;
 mod thread;
 mod touch;
 mod wilds;

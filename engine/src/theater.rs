@@ -166,7 +166,8 @@ impl Moves {
             Self::Falls => {
                 let left = (1.0 - t / 1.4).clamp(0.0, 1.0);
                 let sway = if left > 0.0 { 6.0 } else { 1.0 };
-                (Vec2::new(sway * sin(t * 4.0), -34.0 * left * left), 0.0)
+                // Начинает из-под крыши: над ней его было бы видно.
+                (Vec2::new(sway * sin(t * 4.0), -24.0 * left * left), 0.0)
             }
             Self::Tosses => {
                 let back = ((beat - 0.2) / 0.3).clamp(0.0, 1.0);
