@@ -15,6 +15,7 @@ use mur_glitch_net::{
 };
 use mur_server::{
     moderation::{Mode, NOTE_LINE},
+    trial::Trial,
     Complaint, Hall, Moderation, News, Vault,
 };
 use std::path::PathBuf;
@@ -162,6 +163,36 @@ fn the_world_sleeps_without_guests_and_grows_up_with_the_first_one() {
     ];
     assert_eq!(news, ends);
     assert!(hall.is_asleep() && hall.repairs() == 0);
+}
+
+#[test]
+fn a_trial_guest_plays_until_the_worlds_are_compared_and_leaves() {
+    let ether = Ether::new(Air::default());
+    let mut hall = hall(&ether, fresh(), NOON - HOUR);
+    let mut trial = Trial::new(ether.wire(2), Ether::address(1));
+    let mut news = Vec::new();
+    let end = (0..20 * 60).find_map(|step| {
+        news.extend(hall.step(NOON + step / 60));
+        let end = trial.step();
+        ether.tick();
+        end
+    });
+    let stay = end.expect("проба должна кончиться").unwrap();
+    assert!(stay.world > 1000 && stay.repairs == 0, "{stay:?}");
+    news.extend(live(&ether, &mut hall, &mut [], 60, NOON + 20));
+    assert!(
+        news.contains(&News::Joined("Проба".into(), 1, 1)),
+        "{news:?}"
+    );
+    assert!(news.contains(&News::Left("Проба".into(), 1, 0)), "{news:?}");
+
+    // Там, где мира нет, она не ждёт вечно.
+    let mut trial = Trial::new(ether.wire(3), Ether::address(9));
+    let end = (0..20 * 60).find_map(|_| {
+        ether.tick();
+        trial.step()
+    });
+    assert_eq!(end, Some(Err("мир не отвечает")));
 }
 
 fn folder(name: &str) -> PathBuf {

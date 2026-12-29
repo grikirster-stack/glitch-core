@@ -37,7 +37,7 @@
 |---|---|
 | Миры | четыре службы из таблицы выше; каждая запускает сборку по ссылке `~/.local/opt/glitch-core/current` с файлом своего мира |
 | Туннели Playit | четыре туннеля UDP, по одному порту на мир: наружный адрес из таблицы → `127.0.0.1:<порт мира>` |
-| Обновление | [`tools/server/autoupdate.py`](../tools/server/autoupdate.py) (`~/.local/lib/glitch-core/autoupdate.py`), список миров — `~/.config/glitch-core/autoupdate.toml`: все миры обновляются разом. Какую версию ставить, решает [канал](#канал-версий): сейчас — последний релиз |
+| Обновление | [`tools/server/autoupdate.py`](../tools/server/autoupdate.py) (`~/.local/lib/glitch-core/autoupdate.py`), список миров — `~/.config/glitch-core/autoupdate.toml`: все миры обновляются разом. Какую версию ставить, решает [канал](#канал-версий): сейчас — последний релиз. Когда последним на GitHub станет выпуск игры на Rust, миры на Godot останутся на своей версии |
 | Общая папка созвездия | `~/.local/share/glitch-links`: карточки миров (в карточке мира с соседом — чего он ждёт и чего у него в избытке: `keeper`, `orders`, `gives`; где уже играют на ярмарке — три лучших двора `fair`, ADR-034), рейсы, посылки почты между мирами (`parcels/<мир>/`, ADR-009 § 7), грузы трюма котолёта (`cargo/<мир>/`, там же) и просьбы соседей к голове (`keepers/`) |
 | Голова соседей | [`tools/server/keeper_head.py`](../tools/server/keeper_head.py) (`~/.local/lib/glitch-core/keeper_head.py`), служба `glitch-keeper.service`; ключ MiniMax — `~/.config/glitch-core/keeper.env`. Подробно — [«Голова соседей»](#голова-соседей) |
 | Настройки набора | `~/.config/glitch-core/constellation.toml`; сам набор — `~/.local/lib/glitch-core/kit/` |
@@ -84,7 +84,7 @@ TAG=$(basename "$(readlink -f ~/.local/opt/glitch-core/current)")
 RAW=https://raw.githubusercontent.com/grikirster-stack/glitch-core/$TAG/tools/server
 mkdir -p ~/.local/lib/glitch-core/kit ~/.config/glitch-core
 cd ~/.local/lib/glitch-core/kit
-for f in constellation.py autoupdate.py keeper_head.py moderator.py moderation_policy.md moderation_line_policy.md moderation_retell_policy.md glitch-autoupdate.service glitch-autoupdate.timer; do
+for f in constellation.py autoupdate.py rust_worlds.py keeper_head.py moderator.py moderation_policy.md moderation_line_policy.md moderation_retell_policy.md glitch-autoupdate.service glitch-autoupdate.timer mur-update.service mur-update.timer; do
     fetch "$RAW/$f" "$f"
 done
 # Настройки — один раз: дальше в них живут адреса туннелей.
@@ -175,6 +175,78 @@ systemctl --user start glitch-autoupdate.service && journalctl --user -u glitch-
 Строка `МИР: порту котолётов негде встать — задайте keeper.port.at` значит, что в перестроенном
 мире не нашлось ровного свободного места: клетку котолёта надо назвать в файле мира
 (`keeper.port.at`, [world-packs.md](world-packs.md)).
+
+## Мир на сервере Rust
+
+Игра на Rust ([ADR-037](adr/0037-rust-engine.md)) и сервер на Godot друг друга не понимают, поэтому каждый мир живёт на
+одном из двух серверов. Набор ставит оба, и на одном компьютере они не мешают друг другу. На murhost этого ещё не делали:
+всё ниже проверено в контейнере с systemd, сборкой 0.93.23 и Мурградом, который она записала сама; мир с murhost ещё не
+пробовали ([короткая проба](../engine/server/kit_smoke.py) идёт в CI).
+
+**Какой мир можно перенести.** Пока только Мурград. У остальных трёх в файле мира свои правила и блоки, а сервер на Rust
+их ещё не понимает: `apply` так и скажет и ничего не тронет. В Мурграде на Rust стоит всё, что построили игроки и
+Пончик, но самого Пончика и рейсов в другие миры пока нет ([что ещё есть у сервера](../engine/README.md#выделенный-сервер)).
+
+**Перенести мир.** Нужен выпуск игры на Rust новее 0.94.3: проверять мир гостем сервер научился после него. Свежий
+набор берём из `main`, в сборке 0.93.23 его ещё нет.
+
+```sh
+fetch() { if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi; }
+RAW=https://raw.githubusercontent.com/grikirster-stack/glitch-core/main/tools/server
+cd ~/.local/lib/glitch-core/kit
+for f in constellation.py autoupdate.py rust_worlds.py keeper_head.py moderator.py moderation_policy.md moderation_line_policy.md moderation_retell_policy.md glitch-autoupdate.service glitch-autoupdate.timer mur-update.service mur-update.timer; do
+    fetch "$RAW/$f" "$f"
+done
+```
+
+Потом две строки в `~/.config/glitch-core/constellation.toml`, в блок мира:
+
+```toml
+engine = "rust"
+title = "Мурград"      # так мир зовётся в игре; без строки — как name
+```
+
+И как обычно: `python3 constellation.py plan`, прочитать, `python3 constellation.py apply`. По порядку:
+
+1. Свежий выпуск сервера ложится в `~/.local/opt/mur-server/releases/<версия>`, контрольная сумма сверена.
+2. Сервер на Rust открывает копию сохранения на временном порту, впускает гостя, двенадцать секунд играет с ним и
+   записывает мир. Что-то не так — причина на экране, а мир на Godot работает, как работал.
+3. Мир на Godot останавливается с сохранением, переезжает в `<папка данных>/rust/Мурград.mgw` и поднимается на том же
+   порту, за тем же туннелем. Не поднялся — служба и мир Godot возвращаются.
+
+В мир нельзя войти около пяти секунд, при обновлениях потом — меньше секунды (замер на стенде). Сохранение Godot не
+меняется и никуда не пропадает.
+
+**Рядом с прежним.** Чтобы те, кто ещё играет на Godot, мира не лишились, Мурград на Rust можно поднять вторым: с другим
+портом, папкой и туннелем. `load` — откуда взять мир в первый раз; дальше миры живут порознь.
+
+```toml
+[[worlds]]
+id = "murgrad_rust"
+engine = "rust"
+unit = "mur-murgrad.service"
+name = "Мурград"
+port = 24682
+data = "~/.local/share/mur-murgrad"
+load = "~/.local/share/glitch-core/godot/app_userdata/Мур-Глитч/save_mp_Мур_Глитч_auto.sav"
+public = "имя.tun.ply.gg:ПОРТ"
+```
+
+**Обновление.** Игра на Rust пускает в мир только свою версию, поэтому миры идут за ней сами: таймер `mur-update.timer`
+раз в пять минут смотрит тот же [файл канала](adr/0015-release-channels.md), что и игры. Порядок тот же, что у миров на
+Godot: в мирах пусто → сборка сверена → копия каждого мира открылась и впустила гостя → резервная копия → переключение.
+Сорвалось — прежняя сборка и миры возвращаются, следующая попытка через час.
+
+```sh
+systemctl --user start mur-update.service; journalctl --user -u mur-update.service -n 20 --no-pager
+```
+
+Модератор, жалобы и запреты входа у миров на Rust и на Godot общие: `reports`, `ban` и `pardon` работают для всех.
+`constellation.py worlds` миры на Rust пропускает: сборка из магазина — на Godot, и войти в них она не может.
+
+**Вернуть на Godot.** Убрать обе строки и выполнить `apply`: мир продолжится со своего последнего сохранения Godot.
+Построенное после переезда останется в папке `rust`, в мир на Godot оно не попадёт. Захотите переехать ещё раз — `plan`
+скажет, какой из двух миров новее, и спросит, какой оставить.
 
 ## Что изменилось для игроков в живых мирах
 

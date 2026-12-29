@@ -6,8 +6,8 @@ use mur_glitch_core::{
 };
 use mur_glitch_net::{Host, Udp};
 use mur_server::{
-    locks, moderation, refusal, signals, Bans, Flags, Hall, Moderation, News, Pulse, Sight, Vault,
-    HELP,
+    locks, moderation, refusal, signals, trial, Bans, Flags, Hall, Moderation, News, Pulse, Sight,
+    Vault, HELP,
 };
 use std::{
     hash::{BuildHasher, RandomState},
@@ -117,11 +117,33 @@ fn main() -> ExitCode {
         println!("{HELP}");
         return ExitCode::SUCCESS;
     }
+    if let Some(place) = args.iter().find_map(|arg| arg.strip_prefix("--visit=")) {
+        return visit(place);
+    }
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
             eprintln!("СЕРВЕР: не поднялся. {why}");
             ExitCode::from(2)
+        }
+    }
+}
+
+/// Проба: пускает ли мир гостей и сходится ли у них с сервером.
+fn visit(place: &str) -> ExitCode {
+    match trial::visit(place) {
+        Ok(stay) => {
+            let world = stay.world / 1024;
+            println!("ПРОБА: гостя пустили, мир пришёл ({world} КБ), двенадцать секунд сыграны");
+            if stay.repairs > 0 {
+                let times = stay.repairs;
+                println!("ПРОБА: мир гостя расходился с сервером, раз: {times}. Это ошибка в игре");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(why) => {
+            eprintln!("ПРОБА: {place} — {why}");
+            ExitCode::FAILURE
         }
     }
 }
