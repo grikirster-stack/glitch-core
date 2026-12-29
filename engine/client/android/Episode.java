@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -83,6 +84,8 @@ public final class Episode extends Activity {
     private static native boolean asksPaste();
     private static native void paste(byte[] copied);
     private static native String asksShare();
+    private static native String asksParcel();
+    private static native void parcelSent(boolean done);
     private static native String asksReport();
     private static native void reported(boolean done);
     private static native void pretend(byte[] version, byte[] channel);
@@ -314,6 +317,26 @@ public final class Episode extends Activity {
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_TEXT, letter);
         startActivity(Intent.createChooser(send, null));
+    }
+
+    // Файл мира уходит туда же, куда и код. Читать его сможет только та программа, которую игрок выбрал. Себя в списке не
+    // показываем: мир и так здесь.
+    private boolean send(String name) {
+        Log.i(TAG, "SEND " + name);
+        Uri file = Courier.address(this, name);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/octet-stream");
+        send.putExtra(Intent.EXTRA_STREAM, file);
+        send.setClipData(ClipData.newRawUri(name, file));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent choose = Intent.createChooser(send, null);
+        choose.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {getComponentName()});
+        try {
+            startActivity(choose);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
+        }
     }
 
     // Отчёт остаётся у игрока: он сам решит, вставлять ли его в форму.
@@ -616,6 +639,8 @@ public final class Episode extends Activity {
             if (asksPaste()) paste(copied().getBytes(StandardCharsets.UTF_8));
             String letter = asksShare();
             if (letter != null) share(letter);
+            String parcel = asksParcel();
+            if (parcel != null) parcelSent(send(parcel));
             String report = asksReport();
             if (report != null) reported(copyReport(report));
             String news = asksWeb();

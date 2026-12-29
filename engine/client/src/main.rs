@@ -127,6 +127,7 @@ impl Client {
             b'G' => Action::RollCall,
             b'S' => Action::Save,
             b'M' => Action::Atlas,
+            b'O' => Action::File,
             b'R' if !shift && down && self.app.answer_key() => return,
             b'R' if shift || !down => Action::Reset,
             _ => return,

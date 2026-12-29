@@ -345,6 +345,23 @@ extern "system" fn Java_com_glitchcore_episode_Episode_asksShare(env: Java, _: J
     letter.map_or(null_mut(), |letter| text(env, &letter))
 }
 
+/// Имя файла мира, который игрок отправляет другу. Сам файл отдаёт Courier.java. `null` — отправлять нечего.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_asksParcel(env: Java, _: Java) -> Java {
+    let parcel = SESSION.with_borrow_mut(|current| current.as_mut()?.app.asks_parcel());
+    let name = parcel.as_ref().and_then(|path| path.file_name()?.to_str());
+    name.map_or(null_mut(), |name| text(env, name))
+}
+
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_parcelSent(_: Java, _: Java, done: u8) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.parcel_sent(done != 0);
+        }
+    });
+}
+
 /// Отчёт для вставки в форму, а не для системного окна «Поделиться».
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_asksReport(env: Java, _: Java) -> Java {

@@ -8,6 +8,7 @@ import re
 import subprocess
 import threading
 import time
+from urllib.parse import quote
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
@@ -115,14 +116,14 @@ def test(adb):
             time.sleep(0.3)
         raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
 
-    def leave_to_browser():
-        """Дождаться, пока вместо игры встанет браузер: на эмуляторе он открывается не сразу."""
+    def leave_to(other):
+        """Дождаться, пока вместо игры встанет другая программа: на эмуляторе она открывается не сразу."""
         deadline = time.monotonic() + 40
         while True:
             windows = [line for line in focus(adb) if re.search(r"\S+/\S+", line)]
             if windows and not any(PACKAGE in line for line in windows):
                 return
-            check(time.monotonic() < deadline, f"Браузер не открылся. Фокус окна {windows}")
+            check(time.monotonic() < deadline, f"Не открылось: {other}. Фокус окна {windows}")
             time.sleep(0.5)
 
     def home():
@@ -352,6 +353,30 @@ def test(adb):
     back()
     leave()
     check(worlds() == numbers(received), "Из меню не вернулись к принятому миру")
+
+    # «Файл мира»: уходит в окно «Поделиться», оттуда же приходит новым миром, а потом удаляется.
+    def saved_worlds():
+        return sum(name.endswith(".mgw") for name in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split())
+
+    before = saved_worlds()
+    press(175, y=319)
+    press(320, y=114)
+    parcel = wait("SEND")
+    check(parcel.endswith(", день 1.mgw"), f"Файл для друга назван иначе: {parcel}")
+    leave_to("окно «Поделиться»")
+    offset = len(events())
+    start("-a", "android.intent.action.SEND", "-t", "application/octet-stream",
+          "--eu", "android.intent.extra.STREAM", f"content://{PACKAGE}.courier/{quote(parcel)}")
+    check(numbers(wait("RECEIVED")) == numbers(received) and saved_worlds() == before + 1,
+          "Файл для друга не открылся новым миром")
+    time.sleep(1)
+    press(175, y=319)
+    # Дважды по одному месту — мир цел.
+    for _ in range(3):
+        press(320, y=200)
+    check(saved_worlds() == before + 1, "Мир удалился без второго вопроса")
+    left = press(425, y=290)
+    check(saved_worlds() == before and left == numbers(received), f"Мир не удалился. На экране {left}")
     press(300, y=120)
     time.sleep(1)
 
@@ -416,7 +441,7 @@ def test(adb):
         agents = {headers.get("User-Agent") for _, headers in asked}
         check(agents == {"glitch-core-update-check"}, f"Игра назвалась иначе: {agents}")
     # Вернулись из браузера: на экране — что делать со скачанным файлом.
-    leave_to_browser()
+    leave_to("браузер")
     offset = len(events())
     check(numbers(start()).get("update") == 2, "Нет страницы «Новая версия»")
     check(back().get("update") == 1, "«Назад» не закрыло страницу «Новая версия»")

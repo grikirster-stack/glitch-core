@@ -7,6 +7,7 @@ mod favorites;
 pub(crate) use favorites::Favorites;
 pub(crate) mod flights;
 pub(crate) mod history;
+pub(crate) mod parcel;
 mod purse;
 pub(crate) mod show;
 mod threads;
