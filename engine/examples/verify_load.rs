@@ -5,8 +5,8 @@ mod look;
 mod sounds;
 
 use look::{
-    cell, compare, compare_save, describe, differ, meet_ninjas, meet_wilds, numbers, player,
-    relive, settle, sower, trace, tree,
+    cell, compare, compare_save, compare_trees, describe, differ, meet_ninjas, meet_wilds, numbers,
+    player, relive, settle, sower, trace, tree,
 };
 use mur_glitch_core::{
     catalog::{Item, Tile},
@@ -247,13 +247,14 @@ fn fresh(files: &[Variant]) -> usize {
             eprintln!("Новая игра, {seed}, {}, {part}: {places}", biome.id());
         });
         let mut tree = tree;
-        let rust = new.save();
+        let mut rust = new.save();
+        new.save_screen(&mut rust);
         tree.set("player", rust.get("player").unwrap().clone());
         // Случай ночи у каждой игры свой.
         let dice = rust.get("threat").unwrap().int("rng_state", 0);
         tree.get_mut("threat").unwrap().set("rng_state", dice);
         let when = format!("Новая игра, {seed}, {}", biome.id());
-        wrong.count() + compare_save(&when, tree, &new, false)
+        wrong.count() + compare_trees(&when, tree, rust, false)
     };
     files.iter().map(same).sum()
 }

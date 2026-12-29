@@ -744,6 +744,13 @@ impl Monkey {
             if who < world.players() {
                 let input = self.whims[who].input;
                 as_cat(world, who, |world| {
+                    // Помощь световой мастерской — память экрана: включают и сворачивают её когда угодно.
+                    if self.dice.once_in(40) {
+                        world.show_help(self.dice.once_in(2));
+                    }
+                    if let Some(words) = world.note_guide(touch) {
+                        check_words(words);
+                    }
                     let card = world.now(touch);
                     assert!(card.is_some() != world.is_workshop(), "карточка «Сейчас»");
                     if let Some(card) = card {
