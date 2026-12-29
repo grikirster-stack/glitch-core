@@ -368,3 +368,35 @@ fn the_atelier_reads_the_viewer_count_and_the_new_pattern_together() {
     }
     assert_eq!(ed(&app).guide.as_ref().unwrap().0, "ёлочка");
 }
+
+/// Ателье на каждом языке: грудка и шапка, все цвета палитры, «распороть?» и выбор схемы.
+#[test]
+fn the_atelier_speaks_every_language() {
+    use crate::title::languages::{drawn, russian, LANGUAGES};
+    for code in LANGUAGES {
+        let run = Run::new();
+        let mut app = run.enter();
+        app.profile.language = code.into();
+        let mut left = std::collections::BTreeSet::new();
+        let mut look = |app: &App, place: &str| {
+            for line in drawn(app).into_iter().filter(|line| russian(line)) {
+                left.insert(format!("{place}: {line}"));
+            }
+        };
+        look(&app, "грудка");
+        for i in 0..16 {
+            tap(&mut app, Swatch(i));
+            look(&app, "палитра");
+        }
+        tap(&mut app, Cell(0));
+        look(&app, "стежок");
+        tap(&mut app, Tab(Hat));
+        look(&app, "шапка");
+        tap(&mut app, Clear);
+        look(&app, "распороть?");
+        tap(&mut app, Tab(Chest));
+        tap(&mut app, Guide);
+        look(&app, "схема");
+        assert!(left.is_empty(), "{code}: {left:#?}");
+    }
+}
