@@ -324,7 +324,12 @@ jobs:
       - name: Касание, сворачивание и перезапуск процесса
         run: |
           image="system-images;android-35;google_apis;x86_64"
-          sdkmanager "emulator" "$image"
+          # Google иногда отдаёт оборванный архив, со второго раза он приходит целым.
+          for attempt in 1 2 3; do
+            sdkmanager "emulator" "$image" && break
+            [ "$attempt" != 3 ] || exit 1
+            sleep 20
+          done
           # Новые версии avdmanager и emulator выбирают разные каталоги по умолчанию.
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"

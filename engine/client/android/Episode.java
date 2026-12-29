@@ -30,6 +30,7 @@ import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -72,7 +73,7 @@ public final class Episode extends Activity {
     private static native int advance(int elapsedMs);
     private static native void draw(int[] pixels);
     private static native void sound(short[] samples);
-    private static native void pointer(int id, int x, int y, boolean down, boolean cancelled);
+    private static native boolean pointer(int id, int x, int y, boolean down, boolean cancelled);
     private static native boolean back();
     private static native void gamepad(float leftX, float leftY, float rightX, float rightY,
             float leftTrigger, float rightTrigger, int buttons);
@@ -726,12 +727,18 @@ public final class Episode extends Activity {
             boolean all = action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL;
             int start = all ? 0 : event.getActionIndex();
             int end = all ? event.getPointerCount() : start + 1;
+            boolean onButton = false;
             for (int i = start; i < end; i++) {
                 float u = (event.getX(i) - area.left) / area.width();
                 float v = (event.getY(i) - area.top) / area.height();
                 int x = (int) Math.floor(u * wide);
                 int y = (int) Math.floor(v * tall);
-                pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
+                onButton |= pointer(event.getPointerId(i), x, y, down, action == MotionEvent.ACTION_CANCEL);
+            }
+            if (onButton) {
+                // Палец закрывает кнопку, зато чувствует её. Кто выключил отклик в настройках телефона, тому он молчит.
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                Log.i(TAG, "TICK " + event.getPointerId(start));
             }
             if (asksFile()) pickFile();
             if (action == MotionEvent.ACTION_UP) Log.i(TAG, "RELEASE " + summary());
