@@ -5,7 +5,7 @@ use mur_glitch_core::{
     art::{Atlas, NONE},
     body::center,
     canvas::{Canvas, Rect},
-    catalog::Catalog,
+    catalog::{balance::BOMB_WIDE_RADIUS, Catalog},
     cells::Cells,
     math::{smoothstep, Vec2},
     mushroom::{Block, Mushroom},
@@ -69,6 +69,17 @@ impl Sweep {
 struct Glance {
     at: Vec2,
     age: f64,
+    /// Воронка шире кадра: камера ещё и отъезжает.
+    is_wide: bool,
+}
+
+impl Glance {
+    /// Насколько камера сейчас занята взрывом, от нуля до единицы.
+    fn share(&self) -> f64 {
+        let comes = smoothstep(0., COMES, self.age);
+        let leaves = smoothstep(COMES + LOOKS, COMES + LOOKS + LEAVES, self.age);
+        comes * (1. - leaves)
+    }
 }
 
 #[derive(Default)]
@@ -97,15 +108,19 @@ impl Atoms {
 
     /// На сколько сдвинут кадр, чтобы были видны и котик, и воронка. `half` — половина кадра.
     pub fn shift(&self, hero: Vec2, half: Vec2) -> Vec2 {
-        let Some(Glance { at, age }) = self.glance else {
+        let Some(glance) = &self.glance else {
             return Vec2::default();
         };
-        let comes = smoothstep(0., COMES, age);
-        let leaves = smoothstep(COMES + LOOKS, COMES + LOOKS + LEAVES, age);
-        let way = (at - hero) * SHARE;
+        let way = (glance.at - hero) * SHARE;
         let (wide, tall) = (half.x() * EDGE, half.y() * EDGE);
         let way = Vec2::new(way.x().clamp(-wide, wide), way.y().clamp(-tall, tall));
-        way * (comes * (1. - leaves))
+        way * glance.share()
+    }
+
+    /// Насколько камера отъехала, чтобы широкая воронка поместилась в кадр.
+    pub fn away(&self) -> f64 {
+        let wide = self.glance.as_ref().filter(|glance| glance.is_wide);
+        wide.map_or(0., Glance::share)
     }
 
     fn advance(&mut self, dt: f64) -> Vec<Cue> {
@@ -190,10 +205,15 @@ impl Scene {
             });
             self.atoms
                 .show(scenery, sweep, &world.catalog, ear, (&self.view, atlas));
-            at = Some(center((scenery.cell.x, scenery.cell.y)));
+            let is_wide = scenery.radius == BOMB_WIDE_RADIUS;
+            at = Some((center((scenery.cell.x, scenery.cell.y)), is_wide));
         }
-        if let Some(at) = at.filter(|&at| self.can_glance(at)) {
-            self.atoms.glance = Some(Glance { at, age: 0. });
+        if let Some((at, is_wide)) = at.filter(|&(at, _)| self.can_glance(at)) {
+            self.atoms.glance = Some(Glance {
+                at,
+                age: 0.,
+                is_wide,
+            });
         }
         let cues = self.atoms.advance(STEP);
         self.cues.extend(cues);
@@ -211,7 +231,7 @@ impl Scene {
 
     /// Половина кадра.
     pub(super) fn half(&self) -> Vec2 {
-        let (wide, tall) = self.shape.size;
+        let (wide, tall) = self.field();
         Vec2::new(f64::from(wide) * 0.5, f64::from(tall) * 0.5)
     }
 }

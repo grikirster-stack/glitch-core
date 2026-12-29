@@ -79,6 +79,8 @@ impl Paw {
 #[derive(Default)]
 pub(super) struct Fingers {
     holds: BTreeMap<i32, Hold>,
+    /// Где каждый палец сейчас, в точках кадра.
+    tips: BTreeMap<i32, (i32, i32)>,
     /// Куда отклонён джойстик, до единицы.
     tilt: Vec2,
     /// Сколько ещё шагов кнопка нажата после короткого касания.
@@ -107,6 +109,14 @@ impl Fingers {
 
     fn has(&self, hold: Hold) -> bool {
         self.holds.values().any(|&other| other == hold)
+    }
+
+    /// Расстояние между пальцами щипка. `None` — щипка нет.
+    pub fn apart(&self) -> Option<f64> {
+        let holds = self.holds.iter().filter(|(_, &hold)| hold == Hold::Pinch);
+        let mut tips = holds.filter_map(|(id, _)| self.tips.get(id));
+        let (&(x, y), &(u, v)) = (tips.next()?, tips.next()?);
+        Some(f64::from(x - u).hypot(f64::from(y - v)))
     }
 
     /// Палец лежит на вещи, у которой E держат.
@@ -142,6 +152,10 @@ impl Scene {
         let hold = self.grasp(at);
         if !self.has_window() {
             self.fingers.holds.insert(id, hold);
+            self.fingers.tips.insert(id, at);
+            if let Some(apart) = self.fingers.apart().filter(|_| hold == Hold::Pinch) {
+                self.begin_pinch(apart);
+            }
         }
     }
 
@@ -205,8 +219,14 @@ impl Scene {
 
     pub fn move_finger(&mut self, id: i32, at: (i32, i32)) {
         self.fingers.quiet = 0.;
+        self.fingers.tips.insert(id, at);
         match self.fingers.holds.get(&id) {
             Some(Hold::Stick) => self.fingers.tilt = self.pad.tilt(at),
+            Some(Hold::Pinch) => {
+                if let Some(apart) = self.fingers.apart() {
+                    self.pinch(apart);
+                }
+            }
             Some(Hold::World) => {
                 let cell = cell_of(self.under(at));
                 let paw = &mut self.fingers.paw;
@@ -221,6 +241,7 @@ impl Scene {
     }
 
     pub fn lift_finger(&mut self, id: i32) {
+        self.fingers.tips.remove(&id);
         match self.fingers.holds.remove(&id) {
             Some(Hold::Stick) => self.fingers.tilt = Vec2::default(),
             Some(Hold::World) => {
@@ -245,6 +266,7 @@ impl Scene {
                         *hold = Hold::Nothing;
                     }
                 }
+                self.end_pinch();
             }
             _ => (),
         }
@@ -614,11 +636,10 @@ impl Scene {
             _ if builds => pad::BUILD,
             _ => pad::DIG,
         };
-        let (left, top) = self.corner();
         let hero = self.world.hero.position;
-        let middle = (hero.x as i32 - left, hero.y as i32 - top);
+        let middle = self.onto((hero.x as i32, hero.y as i32));
         let share = if paw.aim.is_some() { 0.3 } else { 0.55 };
-        canvas.ring(middle, REACH as i32, color, share);
+        canvas.ring(middle, self.grown(REACH as i32), color, share);
         let Some(Aim { cell, goal, .. }) = paw.aim else {
             return;
         };
@@ -635,7 +656,8 @@ impl Scene {
             _ => 0.,
         };
         let (x, y) = self.mark(canvas, cell, color, done);
-        canvas.border(x - 1, y - 1, SIZE + 2, SIZE + 2, color);
+        let side = self.grown(SIZE);
+        canvas.border(x - 1, y - 1, side + 2, side + 2, color);
         if let Some(dir) = paw.turn {
             let building = self.world.building_at(Cell {
                 x: cell.0,
@@ -643,7 +665,7 @@ impl Scene {
             });
             let steps = building.map_or(4, |i| self.world.buildings[i].positions());
             let turn = f32::from(dir) / f32::from(steps);
-            canvas.pointer((x + SIZE / 2, y + SIZE / 2), turn, color);
+            canvas.pointer((x + side / 2, y + side / 2), turn, color);
         }
     }
 }

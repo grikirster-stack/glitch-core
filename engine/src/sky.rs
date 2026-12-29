@@ -138,6 +138,18 @@ impl Sky {
         sky
     }
 
+    /// Кадр стал другого размера: повернули телефон, растянули окно или отодвинули камеру.
+    pub fn resize(&mut self, size: (i32, i32), clock: &Clock) {
+        if self.size == size {
+            return;
+        }
+        self.size = size;
+        self.stars = paint::stars(size);
+        // Луна растёт вместе с кадром, её нарисуем заново.
+        self.moon = Default::default();
+        self.turn(clock);
+    }
+
     /// Который час. Зовём раз на кадр.
     pub fn turn(&mut self, clock: &Clock) {
         let phase = phase(clock.daylight());

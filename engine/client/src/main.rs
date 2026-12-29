@@ -128,6 +128,9 @@ impl Client {
             b'S' => Action::Save,
             b'M' => Action::Atlas,
             b'O' => Action::File,
+            // «+» и «−», в основном ряду и на цифровом блоке.
+            0xbb | 0x6b => Action::ZoomIn,
+            0xbd | 0x6d => Action::ZoomOut,
             b'R' if !shift && down && self.app.answer_key() => return,
             b'R' if shift || !down => Action::Reset,
             _ => return,

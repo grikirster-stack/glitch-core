@@ -123,6 +123,62 @@ impl<'a> Canvas<'a> {
         let from = y as usize * self.pitch;
         &mut self.dots[from..from + self.size.0 as usize]
     }
+
+    /// Растянуть картинку на весь кадр без сглаживания: её точка занимает `scale` точек кадра.
+    pub fn stretch(&mut self, picture: &[u32], (wide, tall): (i32, i32), scale: f64) {
+        let place = |at: i32, side: i32| {
+            let place = (f64::from(at) + 0.5) / scale;
+            (place as i32).min(side - 1) as usize
+        };
+        let columns: Vec<_> = (0..self.size.0).map(|x| place(x, wide)).collect();
+        let mut ready = usize::MAX;
+        for y in 0..self.size.1 {
+            let from = place(y, tall);
+            if from == ready {
+                // Тот же ряд картинки, что и строкой выше.
+                let above = (y - 1) as usize * self.pitch;
+                self.dots
+                    .copy_within(above..above + columns.len(), above + self.pitch);
+                continue;
+            }
+            ready = from;
+            let picture = &picture[from * wide as usize..][..wide as usize];
+            for (dot, &column) in self.row(y).iter_mut().zip(&columns) {
+                *dot = picture[column];
+            }
+        }
+    }
+
+    /// Нарисовать поверх подробного кадра слой обычных точек, каждая из них — квадрат `grain` на `grain`. `layer` —
+    /// место под слой.
+    pub fn draw_coarse(
+        &mut self,
+        grain: i32,
+        layer: &mut Vec<u32>,
+        draw: impl FnOnce(&mut Canvas<'_>),
+    ) {
+        let (wide, tall) = (self.size.0 / grain, self.size.1 / grain);
+        let step = grain as usize;
+        layer.clear();
+        // Сквозь полупрозрачную плашку виден мир: от каждого квадрата берём по точке. Рисунок ставит точки
+        // непрозрачными, а у этих верхнего байта нет — по нему и видно, чего он не коснулся.
+        for y in 0..tall {
+            let row = self.row(y * grain);
+            layer.extend(row.iter().step_by(step).map(|dot| dot & 0xff_ffff));
+        }
+        let mut canvas = Canvas::new(layer, (wide, tall));
+        canvas.lang = self.lang;
+        draw(&mut canvas);
+        for (y, line) in (0..).zip(layer.chunks_exact(wide as usize)) {
+            for v in y * grain..(y + 1) * grain {
+                for (square, &dot) in self.row(v).chunks_exact_mut(step).zip(line) {
+                    if dot >> 24 != 0 {
+                        square.fill(dot);
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Canvas<'_> {
