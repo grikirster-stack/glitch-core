@@ -1060,6 +1060,7 @@ impl App {
                 )
                 .is_ok()
                 {
+                    crate::tr::forget_launch_language();
                     self.profile.language = code;
                 } else {
                     menu.warning = Some("Не удалось запомнить язык");
