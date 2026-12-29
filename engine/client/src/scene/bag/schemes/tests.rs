@@ -230,13 +230,15 @@ fn block_captions_do_not_run_into_each_other() {
                 panic!("у страницы есть чертёж");
             };
             let scheme = &scene.schemes.as_ref().unwrap().scheme;
-            let tags = draw::Drawing::new(frame, scheme).tags(scheme);
-            for (i, &((x, y), tag)) in tags.iter().enumerate() {
+            let tags = draw::Drawing::new(frame, scheme).tags(scheme, scene.lang);
+            for (i, ((x, y), tag)) in tags.iter().enumerate() {
+                let (x, y) = (*x, *y);
                 let right = x + text::width(tag, 1);
                 let is_inside = x >= left && right <= left + across && y + 8 <= frame.1 + down;
                 let mut others = tags[..i].iter();
-                let is_apart = others
-                    .all(|&((u, v), other)| v != y || u + text::width(other, 1) <= x || right <= u);
+                let is_apart = others.all(|((u, v), other)| {
+                    *v != y || u + text::width(other, 1) <= x || right <= *u
+                });
                 if !is_inside || !is_apart {
                     wrong.push(format!("{:?} «{}»: {tag}", screen.size, scheme.title));
                 }
@@ -615,4 +617,65 @@ fn the_ghost_is_drawn_until_it_is_built() {
     scene.world.fulfil(Command::DropGhost);
     assert_eq!(count(&scene), 0);
     let _ = cells;
+}
+
+/// Каждая страница тетради и её список — на языке игрока, с мышью, пальцем и геймпадом.
+#[test]
+fn every_page_of_the_book_speaks_every_language() {
+    use crate::{render::Canvas, tr::Lang};
+    let russian = |words: &str| {
+        words
+            .chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    for code in ["en", "es", "pt", "id", "tr"] {
+        for (screen, device) in screens() {
+            let mut scene = open(screen, device);
+            scene.lang = Lang::from_code(code);
+            let mut wrong = Vec::new();
+            for page in scene.scheme_pages() {
+                scene.show_scheme(page);
+                for listing in [false, true] {
+                    scene.schemes.as_mut().unwrap().is_listing = listing && scene.phone;
+                    let (wide, tall) = scene.shape.size;
+                    let mut pixels = vec![0u32; (wide * tall) as usize];
+                    let mut canvas = Canvas::new(&mut pixels, scene.shape.size);
+                    canvas.lang = scene.lang;
+                    let book = scene.schemes.as_ref().unwrap();
+                    let drawn = text::shown(|| scene.draw_schemes(&mut canvas, book));
+                    let left = drawn.into_iter().filter(|words| russian(words));
+                    wrong.extend(left.map(|words| format!("{page:?}: {words}")));
+                }
+            }
+            wrong.dedup();
+            assert!(wrong.is_empty(), "{code} {device:?}: {wrong:#?}");
+        }
+    }
+}
+
+/// Тетрадь на каждом языке для вычитки: `MUR_FRAMES=папка cargo test schemes_frames -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn schemes_frames_for_proofreading() {
+    use crate::{render::Canvas, tr::Lang};
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        for (screen, device) in screens() {
+            let mut scene = open(screen, device);
+            scene.lang = Lang::from_code(code);
+            for page in [Page::Ready(0), Page::Ready(2), Page::Ready(5)] {
+                scene.show_scheme(page);
+                let (wide, tall) = scene.shape.size;
+                let mut pixels = vec![0u32; (wide * tall) as usize];
+                let mut canvas = Canvas::new(&mut pixels, scene.shape.size);
+                canvas.lang = scene.lang;
+                let book = scene.schemes.as_ref().unwrap();
+                scene.draw_schemes(&mut canvas, book);
+                let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                let file = format!("schemes-{code}-{device:?}-{page:?}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            }
+        }
+    }
 }

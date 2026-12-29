@@ -277,18 +277,15 @@ fn the_backpack_and_the_dawn_report_speak_every_language() {
     }
 }
 
-/// Что ещё по-русски в свободной игре на другом языке — список для перевода, а не проверка:
-/// `cargo test russian_left_in_free_play -- --ignored --nocapture`.
-#[test]
-#[ignore = "отчёт для перевода, а не проверка"]
-fn russian_left_in_free_play() {
+/// Что ещё по-русски в свободной игре на этом языке: первый день с мышью, пальцем и геймпадом, рюкзак,
+/// журнал и тетрадь схем по страницам, сумерки, ночь, рассвет и пауза. Место и надпись.
+fn russian_left(code: &str) -> std::collections::BTreeSet<String> {
     use crate::Action;
     use mur_glitch_core::catalog::balance::{DUSK_START, NIGHT_END, NIGHT_START};
-    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
     let mut left = std::collections::BTreeSet::new();
     for home in [Device::Keys, Device::Touch, Device::Gamepad] {
         let mut trip = Trip::new(&format!("left-{code}-{home:?}"), home);
-        trip.app.profile.language = code.clone();
+        trip.app.profile.language = code.into();
         trip.app.menu_pick(Free, 1);
         trip.live(1.0);
         let mut look = |trip: &Trip, place: &str| {
@@ -333,7 +330,25 @@ fn russian_left_in_free_play() {
         trip.live(0.3);
         look(&trip, "пауза");
     }
-    for line in &left {
+    left
+}
+
+/// Свободная игра на другом языке не показывает русских слов: ни плашки, ни окна, ни лента первого дня.
+#[test]
+fn free_play_has_no_russian_left_in_any_language() {
+    for code in LANGUAGES {
+        let left = russian_left(code);
+        assert!(left.is_empty(), "{code}: {left:#?}");
+    }
+}
+
+/// То же списком для перевода, на языке из `MUR_LANG`:
+/// `MUR_LANG=tr cargo test russian_left_in_free_play -- --ignored --nocapture`.
+#[test]
+#[ignore = "отчёт для перевода, а не проверка"]
+fn russian_left_in_free_play() {
+    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
+    for line in russian_left(&code) {
         println!("{line}");
     }
 }
