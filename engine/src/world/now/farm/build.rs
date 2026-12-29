@@ -281,7 +281,7 @@ impl GameWorld {
     }
 
     /// На сколько клеток это ниже травы.
-    pub(super) fn below(&self, Cell { x, y }: Cell) -> i32 {
+    pub(in crate::world::now) fn below(&self, Cell { x, y }: Cell) -> i32 {
         y - self.land.grass(x)
     }
 
@@ -430,7 +430,7 @@ impl GameWorld {
     }
 
     /// Сколько собрано на вещь: сама она или брёвна, слитки и руда её рецепта.
-    pub(super) fn gathered(&self, item: Item) -> i32 {
+    pub(in crate::world::now) fn gathered(&self, item: Item) -> i32 {
         if self.bag.count_of(item) > 0 {
             return READY;
         }
