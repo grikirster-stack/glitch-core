@@ -617,7 +617,7 @@ impl Scene {
             } else if is_hoop && why == Denial::Cramped {
                 add(words::balls::STUCK.into());
             } else {
-                add(words::denial(why, world.bag.selected_stack().item));
+                add(words::denial(world, why, world.bag.selected_stack().item));
             }
         }
         if world.is_crammed() {

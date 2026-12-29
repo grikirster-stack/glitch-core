@@ -1190,11 +1190,7 @@ impl GameWorld {
     /// Из них — те, что отдают вещи постройкам этого хозяина: запас соседа по миру закрыт.
     fn open_stores(&self, cell: Cell, owner: i64) -> Vec<usize> {
         let mut near = self.stores_near(cell);
-        near.retain(|&n| {
-            let building = &self.buildings[n];
-            let chest = building.chest.as_ref();
-            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
-        });
+        near.retain(|&n| !self.is_neighbors(&self.buildings[n]) && self.gives_to(n, owner));
         near
     }
 
@@ -1226,8 +1222,15 @@ impl GameWorld {
         near.retain(|&n| {
             let building = &self.buildings[n];
             let chest = building.chest.as_ref();
-            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
+            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.shares_yard(owner))
         });
+        near
+    }
+
+    /// Из них — те, откуда место ещё и берёт: из запертого чужого только кладут.
+    fn shelves(&self, i: usize) -> Vec<usize> {
+        let mut near = self.own_chests(i);
+        near.retain(|&n| self.gives_to(n, self.keeper_of(i)));
         near
     }
 

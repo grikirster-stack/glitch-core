@@ -156,11 +156,12 @@ impl Pen<'_> {
             }
             (Machine::Chest, ..) => {
                 let locked = building.chest.as_ref().is_some_and(|chest| chest.locked);
-                self.chest(match (world.is_foreign_chest(i), locked) {
+                let lock = match (world.is_foreign_chest(i), locked) {
                     (true, _) => Lock::Foreign,
                     (_, true) => Lock::Own,
                     _ => Lock::None,
-                });
+                };
+                self.chest(lock, world.has_signs(i));
             }
             (_, Work::Siren(siren), _) => self.siren(siren.charge, siren.charging),
             (Machine::RainbowCore, ..) => {

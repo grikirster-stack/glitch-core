@@ -17,7 +17,8 @@ const SWAPS := {
 	"machine_base": {"func refresh_plate() -> void:": "func refresh_plate() -> void:\n\treturn"},
 	"chest": {
 		"locked_to(Game.player)": "foreign",
-		"var stash: bool = false": "var stash: bool = false\nvar foreign := false",
+		"if sign_lock():": "if signed:",
+		"var stash: bool = false": "var stash: bool = false\nvar foreign := false\nvar signed := false",
 	},
 	"order_box": {"locked_to(Game.player)": "foreign", "\tcarrier.box = self\n": ""},
 	"request_box": {"locked_to(Game.player)": "foreign"},
@@ -232,6 +233,7 @@ func _look(kind: String) -> void:
 		"Chest":
 			_flag("stash")
 			_flag("foreign")
+			_flag("signed")
 		"KeeperPost", "CatBed", "Bench":
 			pass
 		"Burner":

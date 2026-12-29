@@ -31,7 +31,7 @@ impl GameWorld {
             return None;
         }
         let stars = market::stars(stall.hearts);
-        let own = self.own_chests(i);
+        let own = self.shelves(i);
         let crops = self.crops_on_sale(stars);
         let lies = |n: usize| self.pieces(n, &crops);
         if own.iter().map(|&n| lies(n)).sum::<i64>() >= NEAR {
@@ -112,7 +112,7 @@ impl GameWorld {
         for n in baskets.flat_map(|basket| self.own_chests(basket)) {
             let at = self.buildings[n].cell;
             let is_mail = pads.iter().any(|&pad| gap(pad, at) <= WORK_CHEST_CELLS);
-            if !is_mail && !chests.contains(&n) {
+            if !is_mail && !chests.contains(&n) && self.gives_to(n, owner) {
                 chests.push(n);
             }
         }

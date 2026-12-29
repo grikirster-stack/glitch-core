@@ -1,7 +1,12 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{power::Work, save_stack, stack, work::owner_of};
+use super::{
+    owners::{self, Padlock},
+    power::Work,
+    save_stack, stack,
+    work::owner_of,
+};
 use crate::{
     beams::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
@@ -30,6 +35,9 @@ pub struct Chest {
     pub owner: Option<i64>,
     /// Висит замочек.
     pub locked: bool,
+    /// Замок со значками и кто их угадал.
+    pub padlock: Padlock,
+    pub solvers: Vec<i64>,
 }
 
 impl Chest {
@@ -41,8 +49,8 @@ impl Chest {
         same.map(|slot| slot.count).sum()
     }
 
-    /// Отдаст ли сундук вещь постройке, которую поставил `builder`.
-    pub(super) fn gives_to(&self, builder: i64) -> bool {
+    /// В одном ли дворе ярмарки сундук и постройка, которую поставил `builder`.
+    pub(super) fn shares_yard(&self, builder: i64) -> bool {
         let yard = |uid: i64| YARDS.iter().position(|&yard| yard == uid);
         self.owner.and_then(yard) == yard(builder)
     }
@@ -62,6 +70,14 @@ impl Chest {
         file.set_or_drop("garden_crop", crops);
         file.set_or_drop("owner_uid", self.owner);
         file.set_or_drop("stash", self.locked.then_some(true));
+        let padlock = self.padlock.code();
+        file.set_or_drop(
+            "lk",
+            padlock.filter(|_| self.owner.is_some_and(|uid| uid > 0)),
+        );
+        let solvers = self.solvers.iter().map(|&uid| Variant::Int(uid));
+        let solvers = (!self.solvers.is_empty()).then(|| solvers.collect::<Variant>());
+        file.set_or_drop("lw", solvers);
     }
 }
 
@@ -561,6 +577,8 @@ fn chest(kind: Kind, record: &Variant) -> Chest {
         slots,
         owner,
         locked: record.flag("stash", false),
+        padlock: Padlock::read(record.get("lk").and_then(Variant::as_int)),
+        solvers: owners::solvers(record.list("lw")),
     }
 }
 

@@ -103,8 +103,11 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
 }
 
 /// Почему постройка или растение не дались в лапы.
-pub(super) fn denial(why: Denial, held: Item) -> String {
+pub(super) fn denial(world: &GameWorld, why: Denial, held: Item) -> String {
     match why {
+        Denial::Barred(owner) => return world.barred_words(owner),
+        Denial::Settings(owner) => return world.settings_words(owner),
+        Denial::Blast(haven) => return blast::refusal(world, haven),
         Denial::Busy => "Сюда нельзя поставить",
         Denial::Wet => "В воде и в лаве постройка не стоит",
         Denial::RentalLimit(cap) => rental_limit_words(cap),
@@ -135,7 +138,6 @@ pub(super) fn denial(why: Denial, held: Item) -> String {
         }
         Denial::Unready => "Эта постройка пока не работает",
         Denial::Soiled => birds::SOILED,
-        Denial::Blast(haven) => blast::refusal(haven),
         Denial::Fused => blast::BURNS,
         Denial::Barren(why) => barren(why),
         Denial::Anchor => "Дерево держит лиану, его не рубят",
@@ -357,7 +359,12 @@ pub(super) fn neighbor_words(world: &GameWorld, target: Target) -> Option<String
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
     if world.is_foreign_chest(i) {
-        return Some("Заперт: чужой сундук".into());
+        let words = if world.has_signs(i) {
+            "Замок: угадай три значка"
+        } else {
+            "Заперт: чужой сундук"
+        };
+        return Some(words.into());
     }
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),
@@ -468,7 +475,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             charge.map(blast::lit).unwrap_or_default()
         }
         Reply::Snuffed(_) => blast::SNUFFED.into(),
-        Reply::Unsafe(haven) => blast::refusal(haven).into(),
+        Reply::Unsafe(haven) => blast::refusal(world, haven),
         Reply::Full(cell) => match building(cell).map(|building| building.kind) {
             Some(Machine::Oven) => "Печка полна: всё испечётся по очереди".into(),
             _ => "Топка полна".into(),

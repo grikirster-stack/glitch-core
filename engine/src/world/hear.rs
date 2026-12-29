@@ -1,7 +1,7 @@
 //! Что слышно в мире. Чем звучит, как громко и каким тоном — числа из вызовов `Sfx` в
 //! scripts/entities/player.gd, scripts/autoload/world.gd и scripts/machines. Играет клиент.
 
-use super::{threat::MUZZLE, Building, GameWorld, Notice, Omen, Work, STEP};
+use super::{threat::MUZZLE, Building, GameWorld, LockNews, Notice, Omen, Work, STEP};
 use crate::{
     beams::Device,
     body::center,
@@ -572,15 +572,20 @@ impl Notice {
             | Self::Sorted(Some(Moved { count, .. }))
             | Self::Thrown(_, count) => moved(count, -12.0)?,
             Self::Returned(_) | Self::Lock(_) => (Sound::Pickup, -12.0),
+            Self::Signs(LockNews::Hung | LockNews::Removed) => (Sound::Pickup, -12.0),
+            Self::Signs(LockNews::Right) => (Sound::Coin, -8.0),
+            Self::Signs(LockNews::Wrong) => (Sound::Power, -14.0),
+            Self::Signs(_) => return None,
             Self::Made(..) | Self::Given { .. } => (Sound::Craft, -6.0),
             Self::Shut | Self::Rented | Self::Sorted(None) | Self::Lack(_) => return None,
             Self::Locked | Self::Marked | Self::Unmarked(_) => return None,
         };
+        let pitch = if sound == Sound::Power { 0.7 } else { 1.0 };
         Some(Cue {
             sound,
             at: None,
             volume,
-            pitch: 1.0.into(),
+            pitch: pitch.into(),
         })
     }
 }

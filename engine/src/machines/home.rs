@@ -119,7 +119,8 @@ const STAR: Rgba = Rgba::opaque(0xFFD84A);
 const EARTH_D: Rgba = Rgba::opaque(0x5E4636);
 
 impl Pen<'_> {
-    pub fn chest(&mut self, lock: Lock) {
+    /// `has_signs` — висит ли замок со значками: под крышкой три точки.
+    pub fn chest(&mut self, lock: Lock, has_signs: bool) {
         self.body(BODY, true, false);
         self.parts(&[
             (FRAME, [-7, -3, 14, 2]),
@@ -130,6 +131,13 @@ impl Pen<'_> {
             Lock::None => self.parts(&[(HAZARD, [-2, -3, 4, 4]), (FRAME, [-1, -2, 2, 1])]),
             Lock::Own => self.padlock(0, -2, STASH),
             Lock::Foreign => self.padlock(0, -2, LOCKED),
+        }
+        if has_signs {
+            let color = if lock == Lock::Foreign { LOCKED } else { STASH };
+            self.part([-5, 3, 10, 3], FRAME);
+            for x in [-4, -1, 2] {
+                self.part([x, 4, 2, 1], color);
+            }
         }
     }
 

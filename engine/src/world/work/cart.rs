@@ -113,13 +113,8 @@ impl GameWorld {
 
     /// Отдаст ли сундук вещи тележке: запас соседа по миру и двор соседа по ярмарке — чужие.
     fn gives_to_cart(&self, source: usize, i: usize) -> bool {
-        let building = &self.buildings[source];
-        let owner = self.place(i).owner.unwrap_or(self.uid);
-        let ours = building
-            .chest
-            .as_ref()
-            .is_some_and(|chest| chest.gives_to(owner));
-        ours && (!self.is_neighbors(building) || self.buildings[i].kept)
+        let is_neighbors = self.is_neighbors(&self.buildings[source]);
+        self.gives_to(source, self.keeper_of(i)) && (!is_neighbors || self.buildings[i].kept)
     }
 
     /// Встречает ли тележка тут приёмник. Рабочие места и копилки она проезжает, а ящик заказа — нет.
