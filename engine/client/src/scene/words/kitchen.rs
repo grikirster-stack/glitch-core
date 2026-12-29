@@ -124,7 +124,7 @@ pub(super) fn story(world: &GameWorld, building: &Building, turn: usize) -> Opti
     let here = world.land.biome;
     let mut lines = vec![waiting(world, cauldron)];
     if !world.secret.known {
-        lines.push(format!("Дары края: {}", gifts(world, &brew::larder(here))));
+        lines.push(format!("Дары края: {}", gifts(world, &world.larder())));
         if world.secret.hinted {
             let first = name(world, world.recipe()[0]);
             lines.push(format!("Садовница назвала один дар рецепта: {first}"));
@@ -182,10 +182,7 @@ pub(super) fn refused(world: &GameWorld) -> String {
     let grows = |land: &Biome| brew::larder(*land).contains(&held);
     match Biome::ALL.into_iter().find(grows) {
         Some(land) => format!("Это дар другого края: {}", land_name(land)),
-        None => format!(
-            "В котёл кладут: {}",
-            gifts(world, &brew::larder(world.land.biome))
-        ),
+        None => format!("В котёл кладут: {}", gifts(world, &world.larder())),
     }
 }
 

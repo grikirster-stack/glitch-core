@@ -204,6 +204,8 @@ use indoors::Visit;
 use mates::{Lessons, Mate, Warden};
 use ninja::Squad;
 use now::Focus;
+pub use pack::Rules;
+
 use pack::Pack;
 use phantom::Glimpse;
 use plight::Doze;
@@ -461,6 +463,9 @@ pub struct GameWorld {
     /// Перфокарты этого мира: их показали игроки. И схемы, которые они отправили «В мир».
     pub cards: Vec<cards::Card>,
     pub schemes: Vec<Scheme>,
+    /// Карты хозяина и правила из файла мира.
+    pub host_cards: Vec<cards::Card>,
+    rules: Rules,
     /// Какие задачки заводного котика этот игрок решил на последнем шаге. Решённое раньше помнит его профиль.
     pub solved: Solved,
     /// Поручения города.
@@ -685,15 +690,19 @@ impl GameWorld {
         if !self.has_pack() {
             return Self::start(World::visit(self.home, seed, biome), player);
         }
-        let land = if self.is_flat() {
-            let refuge = Some(Place::Surface);
-            World::planned(Plan::Flat, self.home, seed, biome, refuge)
-        } else {
-            World::visit_town(self.home, seed, biome)
+        // Земля и правила у всех краёв мира те, что назвал его файл.
+        let land = match pack::profile(&self.rest) {
+            Ok(Some(Pack::Town(town))) => World::visit_town(town.shape, seed, biome),
+            _ => {
+                let refuge = Some(Place::Surface);
+                World::planned(Plan::Flat, self.home, seed, biome, refuge)
+            }
         };
         let mut next = Self::start(land, player);
         next.rest
             .set("world_pack", self.rest.text("world_pack", ""));
+        next.set_rules(self.rules);
+        next.host_cards.clone_from(&self.host_cards);
         next
     }
 
@@ -767,20 +776,24 @@ impl GameWorld {
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
+        let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
         let plan = match (&story, pack, &pal) {
             (Some(_), ..) => Plan::Story,
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
-            (None, Some(Pack::Town), _) => Plan::Town,
+            (None, Some(Pack::Town(town)), _) => {
+                (rules, host_cards) = (town.rules, town.cards);
+                Plan::Town(town.shape.into())
+            }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
         };
         let cells = restore_cells(&Catalog::new(biome), &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
-            Plan::Flat | Plan::Town | Plan::Star(..) => Place::Surface,
+            Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
         };
         let (mut land, gaps) = refit::settle(&file, &cells, refuge, |refuge| {
-            World::planned(plan, summary.home_seed, summary.seed, biome, refuge)
+            World::planned(plan.clone(), summary.home_seed, summary.seed, biome, refuge)
         });
         let pal = pal.map(|(pal, den)| {
             // Котёнок живёт там же, где жил, даже если новый генератор выбрал бы другое место.
@@ -805,6 +818,8 @@ impl GameWorld {
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
+        world.set_rules(rules);
+        world.host_cards = host_cards;
         world.home = summary.home_seed;
         world.title = summary.title;
         world.ores = ores;
@@ -913,6 +928,7 @@ impl GameWorld {
         self.rentals = rental::Rentals::read(saved);
         self.traits = Traits {
             auto_step: player.auto_step,
+            world_fall_damage: self.rules.fall,
             ..Traits::of(player.skills, self.gifts.worn)
         };
         self.hero = read_hero(saved, self.spawn, &self.traits);
@@ -1093,6 +1109,8 @@ impl GameWorld {
             rainbow: Rainbow::default(),
             cards: Vec::new(),
             schemes: Vec::new(),
+            host_cards: Vec::new(),
+            rules: Rules::default(),
             solved: Solved::default(),
             city: CityHall::default(),
             chronicle: Chronicle::default(),

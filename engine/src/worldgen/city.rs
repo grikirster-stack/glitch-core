@@ -366,17 +366,20 @@ impl World {
                 x: post + dx * run.dir,
                 y: floor,
             };
-            if gap == GARDEN {
+            // Дерево растёт в сквере и через переулок, первое на отрезке — каучуковое.
+            let (tree, is_first) = if gap == GARDEN {
                 city.wheat.push(at(2));
                 city.nests.push(at(8));
-                city.rubber.push(at(5));
+                (at(5), true)
             } else if k % 2 == usize::from(run.garden) {
-                // Дерево растёт через переулок, первое на отрезке — каучуковое.
-                if k <= 1 {
-                    city.rubber.push(at(2));
-                } else {
-                    city.trees.push(at(2));
-                }
+                (at(2), k <= 1)
+            } else {
+                continue;
+            };
+            if is_first && self.grows_rubber() {
+                city.rubber.push(tree);
+            } else {
+                city.trees.push(tree);
             }
         }
         // Остаток улицы перед Мурградом — уже на его высоте.

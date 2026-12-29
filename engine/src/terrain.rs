@@ -62,15 +62,22 @@ impl Biome {
         i64::from(hash::text(&format!("{home}/{}", self.id()))) % 2_000_000_000
     }
 
-    fn relief(self) -> (f64, f64, f64) {
-        // Высота, холмистость, частота пещер из Biomes.GEN.
-        match self {
-            Self::Mountains => (40., 2.6, 1.25),
-            Self::Hell => (46., 1.3, 1.15),
-            Self::City => (44., 0.25, 0.7),
-            Self::Forest => (42., 1.5, 0.9),
-            Self::Bones => (44., 1.8, 1.3),
-            _ => (44., 1., 1.),
+    pub(crate) fn relief(self) -> Relief {
+        let (height, hills, caves, trees) = match self {
+            Self::Mountains => (40., 2.6, 1.25, 0.5),
+            Self::Hell => (46., 1.3, 1.15, 0.),
+            Self::City => (44., 0.25, 0.7, 0.3),
+            Self::Forest => (42., 1.5, 0.9, 0.),
+            Self::Bones => (44., 1.8, 1.3, 0.),
+            _ => (44., 1., 1., 1.),
+        };
+        let lava = if self == Self::Hell { 2.6 } else { 1. };
+        Relief {
+            height,
+            hills,
+            caves,
+            trees,
+            lava,
         }
     }
 
@@ -90,6 +97,17 @@ impl Biome {
             _ => 1.,
         }
     }
+}
+
+/// Рельеф (`Biomes.GEN`): средняя высота, холмы, пещеры, деревья и лава. У своего мира сервера он из файла мира, а край
+/// на него не влияет.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Relief {
+    pub height: f64,
+    pub hills: f64,
+    pub caves: f64,
+    pub trees: f64,
+    pub lava: f64,
 }
 
 /// Набор краёв. По биту на край, в порядке [`Biome::ALL`].
@@ -135,15 +153,19 @@ pub struct Terrain {
 
 impl Terrain {
     pub fn generate(seed: i64, biome: Biome) -> Self {
-        Self::build(seed, biome, false)
+        Self::shaped(seed, biome, biome.relief())
+    }
+
+    pub(crate) fn shaped(seed: i64, biome: Biome, relief: Relief) -> Self {
+        Self::build(seed, biome, Some(relief))
     }
 
     /// Ровная площадка мастерской (`Creative.canvas_text("flat", biome)`).
     pub fn flat(seed: i64, biome: Biome) -> Self {
-        Self::build(seed, biome, true)
+        Self::build(seed, biome, None)
     }
 
-    fn build(seed: i64, biome: Biome, flat: bool) -> Self {
+    fn build(seed: i64, biome: Biome, relief: Option<Relief>) -> Self {
         let mut map = Self {
             seed,
             biome,
@@ -153,21 +175,21 @@ impl Terrain {
             rng_state: 0,
         };
         let mut rng = Rng::new(seed);
-        map.rock(&mut rng, flat);
-        if !flat {
-            map.caves(&mut rng);
+        map.rock(&mut rng, relief);
+        if let Some(relief) = relief {
+            map.caves(&mut rng, relief.caves);
             map.veins();
         }
         // Песчаные карманы, глина и кости не зависят от богатства руд WorldPack.
         map.deposits();
         // Ровная площадка целиком выше моря, без пещер и лавы.
-        if !flat {
-            map.liquids();
+        if let Some(relief) = relief {
+            map.liquids(relief.lava);
             if biome == Biome::Hell {
                 map.obsidian();
             }
         }
-        map.plants(&mut rng, flat);
+        map.plants(&mut rng, relief.map_or(0., |relief| relief.trees));
         map.rng_state = rng.state();
         map
     }
@@ -181,15 +203,11 @@ impl Terrain {
         )
     }
 
-    fn rock(&mut self, rng: &mut Rng, flat: bool) {
+    fn rock(&mut self, rng: &mut Rng, relief: Option<Relief>) {
         let height = self.noise(0, 0.0065, 4, true);
         let hill = self.noise(11, 0.021, 2, false);
         let crystal = self.noise(51, 0.0085, 2, true);
-        let (base, hills, _) = if flat {
-            (44., 0., 0.)
-        } else {
-            self.biome.relief()
-        };
+        let (base, hills) = relief.map_or((44., 0.), |relief| (relief.height, relief.hills));
         for (x, top) in self.surface.iter_mut().enumerate() {
             let h = base
                 + f64::from(height.line(x as f32)) * 15.0 * hills
@@ -205,7 +223,7 @@ impl Terrain {
             0
         };
         // Кристаллы расходуют общий ГСЧ даже у нижней границы и при нулевом шансе.
-        let chance = if flat { 0.0 } else { 0.05 };
+        let chance = if relief.is_none() { 0.0 } else { 0.05 };
         for (x, &row) in self.surface.iter().enumerate() {
             let top = usize::from(row);
             let rich = f64::from(crystal.line(x as f32)) > 0.34;
@@ -236,13 +254,13 @@ impl Terrain {
         }
     }
 
-    fn caves(&mut self, rng: &mut Rng) {
-        let (_, _, caves) = self.biome.relief();
+    fn caves(&mut self, rng: &mut Rng, caves: f64) {
         let large = self.noise(23, 0.042, 3, true);
         let small = self.noise(37, 0.075, 2, false);
         let threshold = 0.40 + (1.0 - caves) * 0.25;
         let second = 0.55 + (1.0 - caves) * 0.20;
-        for (x, &top) in self.surface.iter().enumerate() {
+        let columns = if caves > 0. { WIDTH } else { 0 };
+        for (x, &top) in self.surface.iter().enumerate().take(columns) {
             for y in usize::from(top) + 4..HEIGHT - 3 {
                 // Координаты в GDScript имеют двойную точность вплоть до вызова шума.
                 let fy = y as f64 * 1.55;
@@ -305,11 +323,11 @@ impl Terrain {
         }
     }
 
-    fn liquids(&mut self) {
-        let (sea, amount) = if self.biome == Biome::Hell {
-            (LAVA, 2.6)
+    fn liquids(&mut self, amount: f64) {
+        let sea = if self.biome == Biome::Hell {
+            LAVA
         } else {
-            (WATER, 1.0)
+            WATER
         };
         let lava = self.noise(149, 0.06, 2, false);
         let threshold = 0.55 + (1.0 - amount) * 0.15;
@@ -326,17 +344,11 @@ impl Terrain {
         }
     }
 
-    fn plants(&mut self, rng: &mut Rng, flat: bool) {
+    fn plants(&mut self, rng: &mut Rng, trees: f64) {
         use Biome::*;
         if matches!(self.biome, Meadow | City) {
-            // На площадке броски для деревьев по-прежнему сдвигают ГСЧ перед мхом.
-            let chance = if flat {
-                0.0
-            } else if self.biome == City {
-                0.10 * 0.3
-            } else {
-                0.10
-            };
+            // На ровной площадке деревьев нет, но броски по-прежнему сдвигают ГСЧ перед мхом.
+            let chance = 0.10 * trees;
             let mut last = -6;
             for x in 2..WIDTH - 2 {
                 let top = usize::from(self.surface[x]);

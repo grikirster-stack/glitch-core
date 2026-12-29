@@ -657,6 +657,8 @@ impl GameWorld {
                 return row.at(self.buildings[bank.unwrap_or(i)].cell);
             } else if rod.fish == 0 {
                 "Пруд пуст. Подойди к удочке и выпусти двух рыбок из копилки."
+            } else if !is_staffed && self.pool_size(place.owner) == 0 && self.has_guests() {
+                "Рыбак придёт сам — на рассвете."
             } else if !is_staffed && self.pool_size(place.owner) == 0 {
                 "Расколдуй котика, чтобы он рыбачил сам."
             } else if f64::from(rod.fish) >= FISH_MIN {

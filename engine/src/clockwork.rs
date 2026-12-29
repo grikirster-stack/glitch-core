@@ -365,6 +365,31 @@ impl Tape {
         Self(cmds.into_iter().take(LONG).collect())
     }
 
+    /// Лента из слов, как её пишут в файле мира: «повтори 3 шаг конец». Между словами — пробелы или запятые, число
+    /// «повтори» можно писать и слитно. `None` — котик такой не поймёт (`words_to_tape`).
+    pub fn from_words(text: &str) -> Option<Self> {
+        let mut cmds: Vec<Cmd> = Vec::new();
+        // «Повтори» пришло без числа: оно может идти следом.
+        let mut is_bare = false;
+        let times = |digits: &str| digits.parse().ok().filter(|n| (FEWEST..=MOST).contains(n));
+        let text = text.to_lowercase();
+        for word in text.split([' ', ',']).filter(|word| !word.is_empty()) {
+            let name = word.trim_end_matches(|letter: char| letter.is_ascii_digit());
+            let digits = &word[name.len()..];
+            let cmd = Cmd::ALL.into_iter().find(|cmd| cmd.word() == name);
+            match cmd {
+                None if name.is_empty() && is_bare => *cmds.last_mut()? = Repeat(times(digits)?),
+                Some(Repeat(_)) if !digits.is_empty() => cmds.push(Repeat(times(digits)?)),
+                Some(cmd) if digits.is_empty() => cmds.push(cmd),
+                _ => return None,
+            }
+            is_bare = matches!(cmd, Some(Repeat(_))) && digits.is_empty();
+        }
+        let fits = (1..=LONG).contains(&cmds.len());
+        let tape = fits.then_some(Self(cmds))?;
+        tape.blocks().flaw.is_none().then_some(tape)
+    }
+
     /// Готовая лента под этим номером.
     pub fn starter(number: i64) -> Option<Self> {
         let cmds = STARTERS.get(usize::try_from(number).ok()?)?;

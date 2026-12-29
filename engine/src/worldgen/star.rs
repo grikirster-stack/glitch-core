@@ -94,7 +94,7 @@ impl World {
     /// Земля и пещеры уже есть. Порядок шагов — как у краёв Мурры.
     pub(super) fn place_star(&mut self, name: Name, temper: Temper) {
         self.place_glade();
-        self.place_lakes();
+        self.place_lakes(1.);
         if self.biome == Biome::Snow {
             self.freeze_water();
         }
@@ -104,7 +104,7 @@ impl World {
         if name.quirk() == Quirk::Rich {
             self.place_druses();
         }
-        self.place_plants(false);
+        self.place_plants(1., self.biome.relief().trees);
         self.place_lianas();
     }
 

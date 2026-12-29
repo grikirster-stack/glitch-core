@@ -200,6 +200,19 @@ fn what_the_world_answers_a_kitty_is_said_in_every_language() {
     said.extend(
         keepers.map(|name| format!("Тут живёт сосед {name}. Сейчас он в отъезде — загляни позже")),
     );
+    // Там, где нет ниндзя, котики приходят работать сами.
+    said.push(
+        "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: поставь — и завтра он \
+         останется."
+            .into(),
+    );
+    said.extend(
+        [
+            "Рецепт откроет котик, который заглянет к тебе на рассвете",
+            "Рабочее место: котик трясёт деревья и носит плоды в сундук",
+        ]
+        .map(String::from),
+    );
     for code in LANGUAGES {
         let lang = Lang::from_code(code);
         for words in &said {

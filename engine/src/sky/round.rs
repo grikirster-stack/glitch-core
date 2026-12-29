@@ -46,7 +46,7 @@ impl Sketch {
         let (wide, tall) = (to.0 - from.0, to.1 - from.1);
         let steps = wide.abs().max(tall.abs()).max(1);
         for step in 1..steps {
-            let at = |from: i32, way: i32| from + (way * step * 2 + steps) .div_euclid(steps * 2);
+            let at = |from: i32, way: i32| from + (way * step * 2 + steps).div_euclid(steps * 2);
             self.dot(at(from.0, wide), at(from.1, tall), THREAD, share);
         }
     }

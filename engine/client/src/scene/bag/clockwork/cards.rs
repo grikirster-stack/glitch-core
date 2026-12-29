@@ -12,12 +12,13 @@ use mur_glitch_core::{
 use super::layout::Key;
 
 impl Scene {
-    /// Карты открытой вкладки.
-    pub(super) fn deck(&self, world: bool) -> &[Card] {
+    /// Карты открытой вкладки. В мире первыми лежат карты его хозяина.
+    pub(super) fn deck(&self, world: bool) -> Vec<&Card> {
         if world {
-            &self.world.cards
+            let world = &self.world;
+            world.host_cards.iter().chain(&world.cards).collect()
         } else {
-            &self.cards
+            self.cards.iter().collect()
         }
     }
 
@@ -50,7 +51,7 @@ impl Scene {
     }
 
     fn use_card(&mut self, key: Key, world: bool, number: usize) -> Option<Wish> {
-        let card = self.deck(world).get(number)?.clone();
+        let card = Card::clone(self.deck(world).get(number)?);
         let title = card.title(number + 1);
         match key {
             Key::Load => {

@@ -102,11 +102,7 @@ pub(super) fn voice(canvas: &mut Canvas, orbit: Orbit, i: usize, voice: Voice) {
         radius - 1.,
         tone.alpha(if bright { 0.22 } else { 0.05 }),
     );
-    let rim = if bright {
-        tone
-    } else {
-        Rgba::opaque(0x4f5875)
-    };
+    let rim = if bright { tone } else { Rgba::opaque(0x4f5875) };
     ring(canvas, at, radius, 2., rim);
     if voice.selected {
         ring(canvas, at, radius + 3., 2., MINT);

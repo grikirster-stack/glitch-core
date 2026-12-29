@@ -1,13 +1,19 @@
-//! Миры сервера со своим файлом (docs/world-packs.md): Мурград открывается, а миры со своими правилами ждут.
+//! Миры сервера со своим файлом (docs/world-packs.md): Мурград, Резиновый лес, Заводной двор и Поляна открываются, а миры
+//! со своими блоками ждут.
 use mur_glitch_core::{
     body::center,
-    catalog::Machine,
+    catalog::{
+        balance::{NIGHT_END, NIGHT_START},
+        Item, Machine,
+    },
+    clockwork::Tape,
     godot::Variant,
     hero::Keys,
     legacy_save::{Error, LegacySave},
     paws::Hands,
     skills::Skills,
     terrain::Biome,
+    weather,
     world::{
         save::{decode, encode},
         GameWorld, Input, KnockStage, Player,
@@ -21,11 +27,40 @@ const PLAYER: Player = Player {
     auto_step: false,
 };
 const MURGRAD: &str = include_str!("../../worlds/murgrad.json");
+const RUBBER: &str = include_str!("../../worlds/rubber_forest.json");
+const CLOCKWORK: &str = include_str!("../../worlds/clockwork_yard.json");
+const GLADE: &str = include_str!("../../worlds/keeper_glade.json");
+
+/// Сохранение края с этим файлом мира.
+fn land(pack: &str, biome: Biome) -> Variant {
+    let mut tree = GameWorld::new(31337, biome, PLAYER).save();
+    tree.set("world_pack", pack);
+    tree
+}
+
+fn open(pack: &str, biome: Biome) -> GameWorld {
+    let saved = decode(&encode(&land(pack, biome))).unwrap();
+    GameWorld::open(saved, PLAYER).unwrap()
+}
+
+/// Прожить полсекунды.
+fn live(world: &mut GameWorld) {
+    for _ in 0..30 {
+        world.play(Input::default());
+    }
+}
+
+fn dawn(world: &mut GameWorld) -> Vec<String> {
+    let day = world.clock.day;
+    world.clock.time = NIGHT_END - 1e-6;
+    world.play(Input::default());
+    assert_eq!(world.clock.day, day + 1);
+    world.said.clone()
+}
 
 /// Сохранение луга с этим файлом мира. Правее лагеря, как у Мурграда, табличка соседа и его сундук.
 fn save(pack: &str) -> LegacySave {
-    let mut tree = GameWorld::new(31337, Biome::Meadow, PLAYER).save();
-    tree.set("world_pack", pack);
+    let mut tree = land(pack, Biome::Meadow);
     let at = post(&tree);
     let mut machines = tree.list("machines").to_vec();
     machines.extend(
@@ -118,18 +153,183 @@ fn murgrad_opens_as_an_ordinary_meadow_and_its_neighbor_is_away() {
 }
 
 #[test]
-fn worlds_with_their_own_rules_or_blocks_are_not_opened_yet() {
+fn nights_are_calm_where_the_world_says_so() {
+    for (pack, biome, fall, has_giant) in [
+        (RUBBER, Biome::Mushroom, 0.3, true),
+        (CLOCKWORK, Biome::Mountains, 0.5, false),
+        (GLADE, Biome::Meadow, 0.5, true),
+    ] {
+        let mut world = open(pack, biome);
+        assert_eq!((world.danger(), world.traits.world_fall_damage), (0., fall));
+        assert!(world.is_night_calm());
+        // Ночь за ночью: ни теней, ни птиц, ни отряда ниндзя, ни червя в глубине.
+        for day in 4..24 {
+            (world.clock.day, world.clock.time) = (day, NIGHT_START + 0.05);
+            live(&mut world);
+            let foes = [
+                world.phantoms.len(),
+                world.birds.len(),
+                world.ninjas.len(),
+                world.wilds.len(),
+            ];
+            assert_eq!(foes, [0; 4], "{biome:?}, ночь {day}");
+        }
+        assert_eq!(world.giant.is_some(), has_giant);
+        // Правила остаются и после записи.
+        let back = decode(&encode(&world.save())).unwrap();
+        assert_eq!(
+            GameWorld::open(back, PLAYER).unwrap().rules(),
+            world.rules()
+        );
+    }
+    let mut usual = open(MURGRAD, Biome::Meadow);
+    assert!(!usual.is_night_calm() && usual.traits.world_fall_damage == 1.);
+    let flocks = (4..24).filter(|&day| {
+        (usual.clock.day, usual.clock.time) = (day, NIGHT_START + 0.05);
+        live(&mut usual);
+        !usual.birds.is_empty()
+    });
+    assert!(flocks.count() > 0);
+}
+
+#[test]
+fn a_worker_comes_by_himself_where_there_are_no_ninjas() {
+    let mut world = open(RUBBER, Biome::Mushroom);
+    let basket = Item::WORK_BASKET;
+    assert!(world.has_guests() && !world.bag.seen.contains(basket));
+    // Заметки и доска хозяйства не зовут расколдовывать того, кого здесь нет.
+    let known = world.known();
+    let ways = world.catalog.ways(basket, &known);
+    let guest = "Рецепт откроет котик, который заглянет к тебе на рассвете";
+    assert!(ways.iter().any(|way| way == guest), "{ways:?}");
+    let about = "Рабочее место: котик трясёт деревья и носит плоды в сундук";
+    assert_eq!(world.catalog.about(basket), about);
+    let board = world.farm_board();
+    let titles: Vec<&str> = board.sections.iter().map(|part| &part.title[..]).collect();
+    assert!(titles.contains(&"РАБОТНИКИ") && !titles.contains(&"ЧЕРВИ"));
+
+    let first = "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: \
+                 поставь — и завтра он останется.";
+    assert!(dawn(&mut world).iter().any(|said| said == first));
+    assert!(world.bag.seen.contains(basket));
+    assert!(!dawn(&mut world).iter().any(|said| said.contains("Утром")));
+
+    // Место есть — и он остаётся, хотя хозяин далеко.
+    let x = world.land.camp.x + 60;
+    let at = Cell {
+        x,
+        y: i32::from(world.land.surface[x as usize]) - 1,
+    };
+    let mut tree = world.save();
+    let mut place = Variant::Nil;
+    place.set("kind", "Basket");
+    place.set("cell", at);
+    place.set("owner_uid", world.uid);
+    place.set("owner_nick", "Кот");
+    let mut machines = tree.list("machines").to_vec();
+    machines.push(place);
+    tree.set("machines", Variant::Array(machines));
+    let mut world = GameWorld::open(decode(&encode(&tree)).unwrap(), PLAYER).unwrap();
+    let place = world.building_at(at).unwrap();
+    let words = "Корзина: место свободно. На рассвете придёт котик и останется работать.";
+    let status = world.place_status(place);
+    assert!(status.starts_with(words), "{status}");
+    let said = dawn(&mut world);
+    let hello = said
+        .iter()
+        .find(|said| said.starts_with("Утром пришёл котик: «Мур! Помогу?» "));
+    assert!(
+        hello.is_some_and(|said| said.contains("остался работать")),
+        "{said:?}"
+    );
+    assert!(world.workplace(place).unwrap().worker.is_some());
+
+    // В обычном мире работника ждут ночью.
+    let mut usual = open(MURGRAD, Biome::Meadow);
+    assert!(!usual.has_guests());
+    assert!(!dawn(&mut usual)
+        .iter()
+        .any(|said| said.starts_with("Утром")));
+}
+
+#[test]
+fn newcomers_get_what_the_world_gives() {
+    let mut world = open(CLOCKWORK, Biome::Mountains);
+    world.give_kit();
+    let held: Vec<(Item, u32)> = world.bag.slots[..7]
+        .iter()
+        .map(|slot| (slot.item, slot.count))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            (Item::CLOCKWORK, 1),
+            (Item::EMBER, 2),
+            (Item::PLATE, 2),
+            (Item::SIGNAL_LAMP, 1),
+            // Уголь лежит и в добавке, и в обычном наборе.
+            (Item::COAL, 10),
+            (Item::LAMP, 3),
+            (Item::STONE, 4),
+        ]
+    );
+}
+
+#[test]
+fn the_neighbor_leaves_his_cards_and_his_weather() {
+    let world = open(CLOCKWORK, Biome::Mountains);
+    let cards = &world.host_cards;
+    assert_eq!(cards.len(), 4);
+    assert!(cards
+        .iter()
+        .all(|card| card.by == "Винтик" && !card.name.is_empty()));
+    assert!(open(RUBBER, Biome::Mushroom).host_cards.is_empty());
+    assert_eq!(world.land.weather, weather::Mode::Clear);
+    let mountains = GameWorld::new(1, Biome::Mountains, PLAYER);
+    assert_eq!(mountains.land.weather, weather::Mode::Flurry);
+
+    let tape = |words| Tape::from_words(words).map(|tape| tape.text());
+    let patrol = "повтори 3, шаг, конец, кругом";
+    assert_eq!(tape("Повтори3 шаг, конец кругом").as_deref(), Some(patrol));
+    assert_eq!(tape("повтори 3 шаг конец кругом").as_deref(), Some(patrol));
+    assert_eq!(
+        tape("повтори шаг конец").as_deref(),
+        Some("повтори 2, шаг, конец")
+    );
+    for wrong in [
+        "",
+        "прыг",
+        "шаг 3",
+        "шаг3",
+        "повтори 1 шаг конец",
+        "повтори 3 шаг",
+        "конец",
+    ] {
+        assert_eq!(tape(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
+fn worlds_with_their_own_blocks_are_not_opened_yet() {
     for pack in [
         include_str!("../../worlds/kosmosklon.json"),
-        include_str!("../../worlds/rubber_forest.json"),
-        include_str!("../../worlds/clockwork_yard.json"),
+        include_str!("../../worlds/star_garden.json"),
         "{}",
         "[]",
         "не файл мира",
         r#"{"format": "glitch-world/2"}"#,
         r#"{"format": "glitch-world/1", "rules": {"gravity": 0.5}}"#,
         r#"{"format": "glitch-world/1", "recipes": [1]}"#,
-        r#"{"format": "glitch-world/1", "npcs": "Мура"}"#,
+        r#"{"format": "glitch-world/1", "npcs": [{"i": 0}]}"#,
+        r#"{"format": "glitch-world/1", "world": {"height": 60}}"#,
+        r#"{"format": "glitch-world/1", "world": {"ores": {"coal": 2}}}"#,
+        r#"{"format": "glitch-world/1", "world": {"plants": {"kinds": ["sakura"]}}}"#,
+        r#"{"format": "glitch-world/1", "rules": {"gifts": false}}"#,
+        r#"{"format": "glitch-world/1", "rules": {"starter_kit": []}}"#,
+        r#"{"format": "glitch-world/1", "rules": {"starter_extra": [["ЧУЖОЕ", 1]]}}"#,
+        r#"{"format": "glitch-world/1", "structures": [{"rows": ["?"]}]}"#,
+        r#"{"format": "glitch-world/1", "keeper": {"name": "Мур", "keeps": ["Нет такой"]}}"#,
+        r#"{"format": "glitch-world/1", "cards": [{"name": "Танец", "tape": "прыг"}]}"#,
     ] {
         let opened = GameWorld::open(save(pack), PLAYER);
         assert_eq!(opened.err(), Some(Error::Pack), "{pack:.60}");

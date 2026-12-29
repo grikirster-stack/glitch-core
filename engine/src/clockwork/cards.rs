@@ -6,9 +6,10 @@ use super::{Cmd, Tape, LONG};
 use crate::{godot::Variant, state::State};
 use alloc::{format, string::String, vec::Vec};
 
-/// Своих карт не больше стольких и карт игроков в мире — стольких.
+/// Своих карт не больше стольких, карт игроков в мире — стольких и карт его хозяина — стольких.
 pub const MINE: usize = 12;
 pub const SHARED: usize = 8;
+pub const HOSTED: usize = 4;
 /// С чего начинается код карты.
 pub const PREFIX: &str = "murcard1:";
 /// Длина кода без начала, имени котика и названия карты.
@@ -35,6 +36,12 @@ impl Card {
             by: cut(by, NICK),
             name: String::new(),
         })
+    }
+
+    /// Название карте даёт только хозяин мира. `None` — оно пустое.
+    pub fn named(self, name: &str) -> Option<Self> {
+        let name = cut(name, NAME);
+        (!name.is_empty()).then_some(Self { name, ..self })
     }
 
     /// Карта из профиля или файла мира. Чужие команды и несошедшиеся блоки — не карта (`clean`).

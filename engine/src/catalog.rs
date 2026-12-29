@@ -384,16 +384,21 @@ pub struct Catalog {
     items: [ItemDef; Item::COUNT],
     recipes: Vec<Recipe>,
     pack_names: Vec<String>,
+    /// Ниндзя здесь нет, работники приходят сами: заметки говорят об этом ([`Catalog::said`]).
+    pub has_guests: bool,
 }
 
 /// Каталог по краю собирается тот же. Миров со своими блоками (`WorldPack`) в игре ещё нет.
 impl State for Catalog {
     fn write(&self, out: &mut Vec<u8>) {
         self.biome.write(out);
+        self.has_guests.write(out);
     }
 
     fn read(input: &mut &[u8]) -> Option<Self> {
-        Biome::read(input).map(Self::new)
+        let mut catalog = Biome::read(input).map(Self::new)?;
+        catalog.has_guests = bool::read(input)?;
+        Some(catalog)
     }
 }
 
@@ -405,6 +410,7 @@ impl Catalog {
             items: tables::ITEMS,
             recipes: tables::RECIPES.to_vec(),
             pack_names: Vec::new(),
+            has_guests: false,
         }
     }
 
@@ -588,6 +594,24 @@ impl Tile {
         &tables::TILES[usize::from(self.0)]
     }
 
+    /// Клетка по имени из файла мира. Своих блоков мира и того, что кладёт только генератор, среди них нет
+    /// (`WorldPack.tile_id`).
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        let key = key.trim().to_uppercase();
+        let number = (0..).zip(&ids::TILES).find(|(_, name)| **name == key);
+        let tile = number.map(|(number, _)| Self(number))?;
+        let is_custom = (Self::CUSTOM_0.0..=Self::CUSTOM_7.0).contains(&tile.0);
+        let is_own = matches!(
+            tile,
+            Self::BEDROCK | Self::RELAY_CORE | Self::AIRLOCK | Self::AIRLOCK_OPEN
+        );
+        (!is_custom && !is_own).then_some(tile)
+    }
+
+    pub(crate) fn is_solid(self) -> bool {
+        self.def().solid
+    }
+
     pub fn is_liquid(self) -> bool {
         matches!(self, Self::WATER | Self::LAVA)
     }
@@ -599,6 +623,30 @@ impl Tile {
 }
 
 impl Item {
+    /// Вещь по имени из файла мира. Снятых из игры и своих блоков мира среди них нет (`WorldPack.item_id`).
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        let key = key.trim().to_uppercase();
+        let number = (1..).zip(&ids::ITEMS[1..]).find(|(_, name)| **name == key);
+        let item = number.map(|(number, _)| Self(number))?;
+        (!item.is_legacy()).then_some(item)
+    }
+
+    /// Железный и медный блоки: своего предмета в игре у них больше нет, но они выпадают из таких же клеток. Сосед чинит
+    /// ими постройки (`WorldPack._keeper_stock`).
+    pub(crate) fn dropped(key: &str) -> Option<Self> {
+        let key = key.trim().to_uppercase();
+        let number = (1..).zip(&ids::ITEMS[1..]).find(|(_, name)| **name == key);
+        let item = number.map(|(number, _)| Self(number))?;
+        let falls = tables::TILES.iter().any(|tile| tile.drop == item);
+        falls.then_some(item)
+    }
+
+    /// Куда её ставят.
+    pub(crate) fn place(self) -> Place {
+        let def = tables::ITEMS.get(usize::from(self.0));
+        def.map_or(Place::None, |def| def.place)
+    }
+
     /// Снаряжение, на котором едут по снегу. Прокатное ведёт себя как своё.
     pub fn ski_gear(self) -> Option<Self> {
         balance::RENT_ITEM
