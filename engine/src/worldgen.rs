@@ -14,6 +14,7 @@ mod ruins;
 mod ski;
 mod sky;
 pub(crate) mod star;
+pub(crate) mod town;
 mod vents;
 mod village;
 pub(crate) mod volcano;
@@ -35,6 +36,8 @@ pub use volcano::Volcano;
 pub use way::{Way, Well};
 
 use crate::afar::{Name, Temper};
+use crate::catalog::Machine as Kind;
+use crate::godot::Variant;
 use crate::inventory::Stack;
 use crate::lore::Lore;
 use crate::rng::Rng;
@@ -82,7 +85,7 @@ impl Area {
 }
 
 /// Постройки, которые ставит генератор.
-#[derive(Clone, Debug, Eq, PartialEq, State)]
+#[derive(Clone, Debug, PartialEq, State)]
 pub enum Machine {
     Chest {
         items: Vec<Stack>,
@@ -101,6 +104,8 @@ pub enum Machine {
         dir: u8,
         coal: u8,
     },
+    /// Постройка из файла мира: её вид и поля записи.
+    Drawn(Kind, Vec<(String, Variant)>),
 }
 
 /// Земля, озёра и растения мира. Мир сервера называет их сам, в разделе `world` файла мира (docs/world-packs.md), и чего
@@ -115,6 +120,7 @@ pub(crate) struct Shape {
     pub wild: Vec<PlantKind>,
     /// `None` — погода края.
     pub weather: Option<Mode>,
+    pub builds: town::Builds,
 }
 
 impl Default for Shape {
@@ -131,6 +137,7 @@ impl Shape {
             density: 1.,
             wild: Vec::new(),
             weather: None,
+            builds: town::Builds::default(),
         }
     }
 }
@@ -379,21 +386,22 @@ impl World {
             self.place_obsidian_flows();
             return;
         }
-        let is_town = matches!(plan, Plan::Town(_));
         self.place_lakes(lakes);
         if self.biome == Biome::Snow {
             self.freeze_water();
-            if !is_town {
-                self.place_resort();
-            }
+        }
+        if let Plan::Town(shape) = &plan {
+            self.place_town(&shape.builds);
+            self.place_way();
+            return self.place_obsidian_flows();
+        }
+        if self.biome == Biome::Snow {
+            self.place_resort();
         }
         if plan == Plan::Full {
             self.place_yard();
         }
         self.place_way();
-        if is_town {
-            return self.place_obsidian_flows();
-        }
         self.place_murosaur();
         self.place_volcano();
         self.place_obsidian_flows();

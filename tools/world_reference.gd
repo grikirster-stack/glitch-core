@@ -7,8 +7,8 @@ extends "res://tools/terrain_reference.gd"
 ##     … -- --seeds=1,2,3   — другие миры для проверки у себя
 
 const OUTPUT := "res://engine/target/world.bin"
-## Миры серверов, у которых своя земля (worlds/*.json). Построек и соседа здесь нет: они приезжают уже в сохранении.
-const PACKS: Array[String] = ["rubber_forest", "clockwork_yard", "keeper_glade"]
+## Миры серверов (worlds/*.json): своя земля, постройки, пост соседа и порт котолётов.
+const PACKS: Array[String] = ["murgrad", "rubber_forest", "clockwork_yard", "keeper_glade"]
 ## Мир, где всё с краю: горы круче некуда, пещер нет, озёр вдвое больше, а растёт что угодно.
 const WILD := {
 	"format": "glitch-world/1",
@@ -50,8 +50,9 @@ func _write_maps() -> bool:
 					return false
 				_write_map(file, world, lore, canvas, home, seed_value)
 				count += 1
-	for pack in PACKS.map(_read_pack) + [WILD]:
-		var seed_value := int(pack["world"]["seed"])
+	for pack: Dictionary in PACKS.map(_read_pack) + [WILD]:
+		# Мурград сида не назвал: возьмём тот, на котором ему становится тесно от деревни.
+		var seed_value := int(pack.get("world", {}).get("seed", 550352164))
 		for biome in _biomes.ORDER:
 			var error: String = _pack.apply_text(JSON.stringify(pack))
 			if error != "":
@@ -69,10 +70,7 @@ func _write_maps() -> bool:
 
 
 func _read_pack(name: String) -> Dictionary:
-	var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/%s.json" % name))
-	pack.erase("structures")
-	pack.erase("keeper")
-	return pack
+	return JSON.parse_string(FileAccess.get_file_as_string("res://worlds/%s.json" % name))
 
 
 func _write_map(file: FileAccess, world: Node, lore: Node, canvas: String, home: int, seed_value: int) -> void:

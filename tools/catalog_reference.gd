@@ -122,10 +122,13 @@ func _ids() -> String:
 	out += "}\n\npub(super) const MACHINES: [(Machine, &str); %d] = [\n" % kinds.size()
 	for kind in kinds:
 		out += "    (Machine::%s, \"%s\"),\n" % [kind, kind]
-	out += "];\n\n/// Как предметы зовутся в файле мира, по порядку номеров (`WorldPack.item_id`).\n"
+	out += "];\n\n/// Как предметы и клетки зовутся в файле мира, по порядку номеров (`WorldPack.item_id`, `tile_id`).\n"
 	out += "pub(super) const ITEMS: [&str; Item::COUNT] = [\n"
 	for id in _db.item_defs.size():
 		out += "    \"%s\",\n" % IDs.I.find_key(id)
+	out += "];\npub(super) const TILES: [&str; Tile::COUNT] = [\n"
+	for id in IDs.TILE_COUNT:
+		out += "    \"%s\",\n" % IDs.T.find_key(id)
 	return out + "];\n"
 
 

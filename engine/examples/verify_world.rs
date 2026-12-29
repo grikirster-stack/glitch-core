@@ -231,6 +231,19 @@ fn machine(machine: &Machine) -> String {
         Machine::Scoreboard => "Scoreboard".to_string(),
         Machine::Lever { on } => format!("Lever {on}"),
         Machine::Ember { dir, coal } => format!("Ember {dir} {coal}"),
+        Machine::Drawn(kind, fields) => {
+            let field = |key| fields.iter().find(|(name, _)| name == key);
+            let number = |key| {
+                field(key)
+                    .and_then(|(_, value)| value.as_int())
+                    .unwrap_or(0)
+            };
+            match kind.key() {
+                "Lever" => format!("Lever {}", number("on") != 0),
+                "Ember" => format!("Ember {} {}", number("dir"), number("coal")),
+                kind => kind.to_string(),
+            }
+        }
     }
 }
 

@@ -42,8 +42,7 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
-    volcanic,
-    weather::{self, Mode},
+    volcanic, weather,
     world::{Grave, Phantom, Spot, Work},
     worldgen::World,
 };

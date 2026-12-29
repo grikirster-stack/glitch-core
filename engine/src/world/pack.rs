@@ -10,9 +10,13 @@ use super::{Biome, Error, GameWorld, Player, Variant, World};
 use crate::{
     catalog::Item,
     clockwork::{cards::Card, Tape},
+    inventory::Stack,
     state::State,
     weather::Mode,
-    worldgen::{PlantKind, Shape},
+    worldgen::{
+        town::{stacks, Builds},
+        PlantKind, Shape,
+    },
 };
 use alloc::{format, string::String, vec::Vec};
 
@@ -162,6 +166,7 @@ impl Town {
             density: times(plants, "density", 3.),
             wild,
             weather: Mode::named(land.text("weather", "")),
+            builds: Builds::read(file)?,
         };
         let mobs = laws.get("mobs").unwrap_or(&Variant::Nil);
         let danger = if laws.flag("phantoms", true) {
@@ -198,20 +203,11 @@ fn keeper(file: &Variant) -> Option<String> {
     (!name.is_empty()).then(|| name.chars().take(NICK).collect())
 }
 
-/// Добавка к стартовому набору: `[["ПРЕДМЕТ", сколько], …]`. `None` — такого предмета нет.
+/// Добавка к стартовому набору. `None` — такого предмета нет.
 fn extra(laws: &Variant) -> Option<Vec<(Item, i32)>> {
-    let line = |line: &Variant| {
-        let [item, count] = line.as_array()? else {
-            return None;
-        };
-        let count = count.as_int()?.clamp(1, 999);
-        Some((Item::from_key(item.as_str()?)?, count as i32))
-    };
-    laws.list("starter_extra")
-        .iter()
-        .take(EXTRA)
-        .map(line)
-        .collect()
+    let stacks = stacks(laws.list("starter_extra"), EXTRA)?;
+    let line = |stack: Stack| (stack.item, stack.count as i32);
+    Some(stacks.into_iter().map(line).collect())
 }
 
 /// Признак холста не зависит от режима игры. При перелёте исходный текст
