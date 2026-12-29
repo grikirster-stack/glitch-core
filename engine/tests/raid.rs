@@ -9,7 +9,9 @@ use mur_glitch_core::{
     math::Vec2,
     skills::Skills,
     terrain::Biome,
-    world::{GameWorld, Input, Marking, Notice, Player, RaidStage, Reply, Tap, STEP},
+    world::{
+        GameWorld, Input, Marking, Notice, Player, RaidStage, Record, Reply, Sight, Tap, STEP,
+    },
     worldgen::Cell,
 };
 
@@ -282,6 +284,50 @@ fn a_raid_names_the_ruin_until_it_is_mended() {
         (world.raid.stage, world.raid_words()),
         (RaidStage::Quiet, None)
     );
+}
+
+/// В «Записи прогона» видно и сам налёт, и дошли ли потом лапы до помятого.
+#[test]
+fn the_record_tells_a_raid_and_what_became_of_the_ruin() {
+    let told = |world: &mut GameWorld, record: &mut Record, seconds: f64| {
+        for _ in 0..(seconds / STEP).round() as usize {
+            live(world, STEP);
+            record.step(world, &Sight::default());
+        }
+        let lines = record.take_lines().into_iter();
+        let words = lines.map(|line| line.split(" | ").nth(1).unwrap().replace(" |", ""));
+        words.collect::<Vec<_>>()
+    };
+    let raided = || {
+        let mut world = yard();
+        let mut record = Record::new(&mut world);
+        let words = told(&mut world, &mut record, 75.0);
+        let raid = [
+            "налёт 1: предупреждение",
+            "налёт 1: идёт",
+            "налёт 1 — помято: сундук",
+        ];
+        assert_eq!(words, raid);
+        let ruin = world.building_at(at(0)).unwrap();
+        (world, record, ruin)
+    };
+
+    let (mut world, mut record, ruin) = raided();
+    let paw = world.bag.selected;
+    world.bag.slots[paw] = Stack::new(Item::STONE, 1);
+    assert!(world.repair_held(ruin));
+    let words = told(&mut world, &mut record, 2.0);
+    assert_eq!(words, ["— починено после налёта: сундук"]);
+
+    let (mut world, mut record, ruin) = raided();
+    world.hero.teleport(place(1));
+    world.pick_up(ruin).unwrap();
+    let words = told(&mut world, &mut record, 2.0);
+    let removed = [
+        "впервые в лапах: Сундук",
+        "— помятое налётом убрано: сундук",
+    ];
+    assert_eq!(words, removed);
 }
 
 /// Правая кнопка и палец чинят помятую и по ней самой, и по облачку с камнем и молотком над ней.

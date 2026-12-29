@@ -1,7 +1,7 @@
 //! Что случилось в мире с прошлого шага: гибель, находка, налёт, этап главы, рассвет.
 
 use super::{
-    super::{GameWorld, RaidStage},
+    super::{Bot, GameWorld, RaidStage},
     clock,
     words::hurt,
     Busy, Chore, Record, Sum, CRAMMED,
@@ -98,8 +98,10 @@ impl GameWorld {
             "ярмарка: очков за последнюю смену {score}, место {place} из {all}, флажков {flags}"
         );
         if feud.phase == Phase::Play {
-            let rival = self.yard_name(feud.rival);
-            words += &format!("; вражда с «{rival}»: {}:{}", feud.wins, feud.losses);
+            // Двор живого соперника зовётся его ником, а ников в записи нет.
+            let rival = Bot::of(feud.rival).map(|bot| format!("с «{}»", bot.name()));
+            let rival = rival.unwrap_or_else(|| "с другим игроком".into());
+            words += &format!("; вражда {rival}: {}:{}", feud.wins, feud.losses);
         }
         Some(words)
     }
@@ -152,7 +154,7 @@ impl Record {
             let (why, aim) = (hurt(world.hero.hurt), self.aim());
             self.say(&format!("**гибель**{aim} — {why}"));
             self.deaths
-                .push(format!("{} — {why}{aim}", clock(self.now)));
+                .push(format!("{}{aim} — {why}", clock(self.now)));
         }
         self.past.deaths = world.deaths;
         let (seen, known) = (world.bag.seen, self.past.seen);
@@ -183,13 +185,16 @@ impl Record {
             RaidStage::Quiet => return,
             RaidStage::Warned => ": предупреждение".into(),
             RaidStage::On => ": идёт".into(),
-            RaidStage::Over => world.raid_outcome().replacen("Налёт", "", 1),
+            RaidStage::Over => {
+                let broke = world.raid.broke;
+                self.past.dent = broke.map(|(cell, kind)| (world.land.biome, cell, kind));
+                match broke.and_then(|(_, kind)| world.name_of(kind)) {
+                    Some(name) => format!(" — помято: {name}"),
+                    None => world.raid_outcome().replacen("Налёт", "", 1),
+                }
+            }
         };
         self.say(&format!("налёт {number}{words}"));
-        if stage == RaidStage::Over {
-            let broke = world.raid.broke;
-            self.past.dent = broke.map(|(cell, kind)| (world.land.biome, cell, kind));
-        }
     }
 
     /// Дошли ли у него лапы до того, что помял налёт.

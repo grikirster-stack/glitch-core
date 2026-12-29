@@ -12,6 +12,13 @@ use alloc::{
 };
 use core::cmp::Reverse;
 
+fn times((name, count): (&str, i64)) -> String {
+    match count {
+        1 => name.to_string(),
+        _ => format!("{name} ×{count}"),
+    }
+}
+
 /// Сколько чего набралось.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Sum(Vec<(String, i64)>);
@@ -43,14 +50,16 @@ impl Sum {
 
     /// «земля ×9, печка, ещё 2»: имён не больше `most`, остальные только считают.
     pub fn words(&self, most: usize) -> String {
-        let name = |(name, count): (&str, i64)| match count {
-            1 => name.to_string(),
-            _ => format!("{name} ×{count}"),
-        };
         let more = self.0.len().saturating_sub(most);
         let more = (more > 0).then(|| format!("ещё {more}"));
-        let rows = self.ranked().into_iter().take(most).map(name);
+        let rows = self.ranked().into_iter().take(most).map(times);
         rows.chain(more).collect::<Vec<_>>().join(", ")
+    }
+
+    /// Все имена по порядку, как было: кого спрашивал, что читал.
+    pub fn listed(&self) -> String {
+        let rows = self.0.iter().map(|(name, count)| (name.as_str(), *count));
+        rows.map(times).collect::<Vec<_>>().join(", ")
     }
 
     /// «рассвет 3, птицы 2».
@@ -138,10 +147,10 @@ impl Chore {
             Self::Store => format!("сложил на склад: {names}"),
             Self::Teach => format!("учил работников: {names}"),
             Self::Feast => format!("праздников двора: {total}"),
-            // Кого, что и какой шаг — важно каждое имя.
-            Self::Talk => format!("говорил: {}", sum.words(usize::MAX)),
-            Self::Read => format!("прочитал: {}", sum.words(usize::MAX)),
-            Self::Story => format!("история: {}", sum.words(usize::MAX)),
+            // Здесь важно каждое имя и что было за чем.
+            Self::Talk => format!("говорил: {}", sum.listed()),
+            Self::Read => format!("прочитал: {}", sum.listed()),
+            Self::Story => format!("история: {}", sum.listed()),
             Self::Full => format!("рюкзак полон: {total}"),
             Self::Earn => format!("рыбки +{}", sum.paid()),
             Self::Spend => format!("рыбок ушло {}", sum.paid()),

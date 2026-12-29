@@ -2,13 +2,14 @@
 //! файла, сколько бы прогон ни длился.
 
 use super::{
-    super::{voyage::words::land, GameWorld},
+    super::{voyage::words::land, GameWorld, KnockStage as Stage},
     clock,
     goals::Goal,
     many,
     words::{CELLS, TIMES},
     Busy, Chore, Day, Record, Run, Sum, SECOND, WALKED,
 };
+use crate::{echo::song::EXTRA, lore::LETTER_COUNT};
 use alloc::{format, string::String, vec::Vec};
 use core::cmp::Reverse;
 
@@ -49,12 +50,42 @@ impl Record {
         [format!("мир: {name}, день {day}, номер {number}"), mode]
     }
 
+    /// Докуда он дошёл в истории «Отзовись!»: «росток взят, цветок раскрылся, имён за озером 2 из 7».
+    /// `None` — здесь никто не стучит: это мастерская, глава или «Мир дня».
+    pub fn tale(world: &GameWorld) -> Option<String> {
+        if !world.has_saga() {
+            return None;
+        }
+        let knock = match world.knock.stage {
+            Stage::Quiet => "снизу ещё не стучали",
+            Stage::Called => "на стук ещё не ответил",
+            Stage::Answered => "на стук ответил",
+            Stage::Gift => "росток ждёт под колокольчиком",
+            Stage::Done => "росток взят",
+        };
+        let song = &world.echo.song;
+        let names = (song.color != 0).then(|| song.words.len() + 1);
+        let whole = |&land: &u8| world.diary.is_whole(land);
+        let letters = Some((0..LETTER_COUNT).filter(whole).count()).filter(|&count| count > 0);
+        let parts = [
+            Some(knock.into()),
+            world.has_bloomed().then(|| "цветок раскрылся".into()),
+            names.map(|count| format!("имён за озером {count} из {}", EXTRA + 1)),
+            letters.map(|count| format!("писем семёрки {count} из {LETTER_COUNT}")),
+            world.heard_eighth().then(|| "восьмой на перекличке".into()),
+            (song.gift != 0).then(|| "семечко у рощи посажено".into()),
+        ];
+        let parts: Vec<String> = parts.into_iter().flatten().collect();
+        Some(parts.join(", "))
+    }
+
     /// Всё, что было до сих пор.
     pub fn summary(&self, world: &GameWorld) -> String {
         let finds = (!self.finds.is_empty()).then(|| self.finds.join(" · "));
         let deaths = self.deaths.iter().map(|death| format!("- {death}"));
         let parts = [
             Some(self.outcome()),
+            Self::tale(world).map(|words| format!("История: {words}.")),
             section("## Сколько висела каждая цель", self.goal_rows()),
             section("## Что ребёнок делал", self.gist().into_iter().collect()),
             section("### На что ушло время", self.time_rows()),
