@@ -218,6 +218,52 @@ def test(adb):
         x, y, r = map(int, places[key].split(","))
         return touch((x, y), duration, (x + pull * r, y))
 
+    def pinch(near, far):
+        """Два пальца встают в near точках кадра по бокам середины экрана и доезжают до far. Их шлём от имени самого экрана:
+        команда input умеет только один палец."""
+        nonlocal offset
+        pages = adb("shell", "getevent", "-pl").split("add device ")
+        page = next(page for page in pages if '"virtio_input_multi_touch_1"' in page)
+        screen = re.search(r"/dev/input/\S+", page)[0]
+        across, along = (int(re.search(rf"ABS_MT_POSITION_{axis} .*max (\d+)", page)[1]) for axis in "XY")
+        # Экран стоит, а игра лежит: вбок в ней — вдоль его длинной стороны. На какой бок её положили, неважно, пальцы стоят
+        # ровно по сторонам середины.
+        _, _, width, _, wide, _ = map(float, last("AREA"))
+        length = max(map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]))
+        dot = along / length * width / wide
+        report = "0 0 0"
+        lines = []
+        for step in range(9):
+            shift = round((near + (far - near) * step / 8) * dot)
+            for slot, side in enumerate((-1, 1)):
+                lines.append(f"3 47 {slot}")
+                if step == 0:
+                    # Номер касания, нажим и место поперёк экрана.
+                    lines += [f"3 57 {slot + 1}", "3 58 512", f"3 53 {across // 2}"]
+                lines.append(f"3 54 {along // 2 + side * shift}")
+            if step == 0:
+                lines.append("1 330 1")
+            lines.append(report)
+        for slot in range(2):
+            lines += [f"3 47 {slot}", "3 57 -1"]
+        lines += ["1 330 0", report]
+        script = "; ".join(f"sendevent {screen} {line}" for line in lines)
+        offset = len(events())
+        adb("shell", f"su 0 sh -c '{script}'")
+        wait("RELEASE")
+
+    def zoomed(expected):
+        """Запомнила ли игра такое приближение. Пишет она его, когда камера доедет."""
+        deadline = time.monotonic() + 10
+        while True:
+            settings = ConfigParser(interpolation=None)
+            settings.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+            zoom = settings.getfloat("view", "zoom", fallback=0)
+            if abs(zoom - expected) < 0.01:
+                return
+            check(time.monotonic() < deadline, f"После щипка приближение {zoom}, а не {expected}")
+            time.sleep(0.5)
+
     def back():
         nonlocal offset
         offset = len(events())
@@ -350,6 +396,10 @@ def test(adb):
         check(press(25, y=70)["hand"] > 0, "Стопка не взялась в лапу")
         check(close()["hand"] == 0, "Окно не вернуло стопку в рюкзак")
     time.sleep(1)
+    # Развели пальцы — мир вдвое крупнее, свели — вдвое мельче. В конце возвращаем обычный вид.
+    for near, far, zoom in ((60, 150, 4.4), (150, 30, 1.1), (50, 100, 2.2)):
+        pinch(near, far)
+        zoomed(zoom)
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
     check(press(476, y=256) == paused, "Запись из паузы изменила мир")
