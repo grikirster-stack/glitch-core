@@ -13,6 +13,7 @@ use crate::{
     terrain::tile::{AIR, DIRT, GRASS, STEEL},
 };
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use core::mem::replace;
 
 /// Что файл мира велит построить и кто за этим смотрит.
 #[derive(Clone, Debug, Default, PartialEq, State)]
@@ -26,6 +27,14 @@ pub(crate) struct Builds {
 pub(crate) struct Town {
     pub builds: Builds,
     pub stood: Vec<Option<Area>>,
+}
+
+/// Что встало в мире, где уже живут.
+#[derive(Default)]
+pub(crate) struct Late {
+    pub machines: Vec<(Cell, Machine)>,
+    /// Клетки, которые ради этого сменились.
+    pub cells: Vec<(Cell, u8)>,
 }
 
 /// Постройка-рисунок.
@@ -304,10 +313,65 @@ impl World {
         if let Some(keeper) = &builds.charter {
             site.post = self.place_post(keeper, &site);
             if let Some(port) = &keeper.port {
-                self.place_port(port, &site);
+                self.place_port(port, &site, true);
             }
         }
         stood
+    }
+
+    /// Соседа или порт дописали в файл мира, когда в нём уже жили (`World.ensure_keeper`, `ensure_port`): ставим их сейчас
+    /// и ничего не ровняем. `tiles` и `taken` — клетки и постройки этого мира, у порта его доска помнит, где котолёт.
+    pub(crate) fn place_late(&mut self, tiles: &[u8], taken: Vec<(Cell, Machine)>) -> Late {
+        let Some(town) = self.town.clone() else {
+            return Late::default();
+        };
+        let Some(keeper) = &town.builds.charter else {
+            return Late::default();
+        };
+        let post = taken.iter().find_map(|(cell, machine)| {
+            matches!(machine, Machine::Drawn(Kind::KeeperPost, _)).then_some(*cell)
+        });
+        let is_port = |(_, machine): &(Cell, Machine)| {
+            matches!(machine, Machine::Drawn(Kind::Storage, fields) if !fields.is_empty())
+        };
+        let port = keeper.port.as_ref();
+        let port = port.filter(|_| !taken.iter().any(is_port));
+        if post.is_some() && port.is_none() {
+            return Late::default();
+        }
+        let known = taken.len();
+        let fresh = (
+            replace(&mut self.tiles, tiles.into()),
+            replace(&mut self.machines, taken),
+        );
+        let stood = town.builds.list.iter().zip(&town.stood);
+        let stood = stood.filter_map(|(build, area)| Some((&build.name[..], (*area)?)));
+        let mut site = Site {
+            stood: stood.collect(),
+            closed: self.closed(),
+            post,
+        };
+        if post.is_none() {
+            site.post = self.place_post(keeper, &site);
+        }
+        if let Some(port) = port {
+            self.place_port(port, &site, false);
+        }
+        let changed = self.tiles.iter().zip(tiles).zip(0..);
+        let changed = changed.filter(|((now, was), _)| now != was);
+        let changed = changed.map(|((&now, _), i)| {
+            let cell = Cell {
+                x: i % W,
+                y: i / W,
+            };
+            (cell, now)
+        });
+        let late = Late {
+            cells: changed.collect(),
+            machines: self.machines.split_off(known),
+        };
+        (self.tiles, self.machines) = fresh;
+        late
     }
 
     fn is_solid(&self, x: i32, y: i32) -> bool {
@@ -447,7 +511,15 @@ impl World {
         Some(post)
     }
 
-    fn port_spot(&self, port: &Port, site: &Site) -> Option<Cell> {
+    /// Обжитая земля под котолёт: твёрдый пол в три клетки, а над ним ни блока, ни постройки.
+    fn is_pad(&self, at: Cell) -> bool {
+        (at.x - 1..=at.x + 1).all(|x| {
+            let mut above = (at.y - ROCKET..=at.y).map(|y| Cell { x, y });
+            self.is_solid(x, at.y + 1) && above.all(|cell| self.is_empty(cell))
+        })
+    }
+
+    fn port_spot(&self, port: &Port, site: &Site, is_new: bool) -> Option<Cell> {
         if let Some(at) = port.at {
             return Some(Cell {
                 x: at.x.clamp(4, W - 5),
@@ -478,17 +550,34 @@ impl World {
                     .any(|&y| Tile(self.tile(x, y)).is_liquid())
             };
             let fits = (ROCKET + SKY..=H - 5).contains(&y) && !(from..from + span).any(is_wet);
-            fits.then_some(Cell { x, y })
+            let at = Cell { x, y };
+            (fits && (is_new || self.is_pad(at))).then_some(at)
         })
     }
 
-    /// Площадка из плит под котолётом, доска склада и сундук для билета.
-    fn place_port(&mut self, port: &Port, site: &Site) {
-        let Some(at) = self.port_spot(port, site) else {
+    /// Площадка под котолётом, доска склада и сундук для билета. В новом мире площадка из плит, и небо над ней чистое, а в
+    /// обжитом — только пол под самим котолётом и место его корпуса.
+    fn place_port(&mut self, port: &Port, site: &Site, is_new: bool) {
+        let Some(at) = self.port_spot(port, site, is_new) else {
             return;
         };
         let ground = at.y + 1;
-        for x in at.x - PORT.0..=at.x + PORT.1 {
+        let pad = if is_new {
+            at.x - PORT.0..at.x + PORT.1 + 1
+        } else {
+            for x in at.x - 1..=at.x + 1 {
+                if !self.is_solid(x, ground) {
+                    self.set(x, ground, STEEL);
+                }
+                for y in (at.y - ROCKET).max(0)..ground {
+                    if self.machine(Cell { x, y }).is_none() {
+                        self.set(x, y, AIR);
+                    }
+                }
+            }
+            0..0
+        };
+        for x in pad {
             for y in (ground - ROCKET - SKY).max(2)..ground {
                 self.set(x, y, AIR);
             }

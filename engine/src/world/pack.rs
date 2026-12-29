@@ -5,17 +5,20 @@
 //!
 //! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом и блоками, а в файле ещё рассказ о нём,
 //! постройки и сосед ([`super::keeper`]). Мир со своими рецептами или жителями не открываем: без них он был бы другим.
-use super::{Biome, Error, GameWorld, Player, Variant, World};
+//! С файлом сервер и поднимают ([`WorldFile`]): новый мир строится по нему, а живому он заменяет прежнюю копию.
+use super::{building, cell, Biome, Error, GameWorld, Player, Variant, World};
 use crate::{
-    catalog::{Item, Names, PackBlock},
+    catalog::{Item, Machine as Kind, Names, PackBlock},
+    cells::Cells,
     clockwork::{cards::Card, Tape},
     inventory::Stack,
+    legacy_save::LegacySave,
     sky::Dome,
     state::State,
     weather::Mode,
     worldgen::{
-        town::{stacks, Builds},
-        PlantKind, Shape,
+        town::{cut, stacks, Builds},
+        Cell, Machine, PlantKind, Shape,
     },
 };
 use alloc::{boxed::Box, format, string::String, vec::Vec};
@@ -232,6 +235,89 @@ impl Town {
             cards,
         })
     }
+}
+
+/// Файл мира, с которым поднимают сервер (`--world=`, docs/world-packs.md).
+#[derive(Clone, Debug)]
+pub struct WorldFile {
+    text: String,
+    /// Как мир назвал автор.
+    pub title: String,
+    /// Сид, который автор подобрал под свои постройки.
+    pub seed: Option<i64>,
+    biome: Biome,
+    town: Town,
+}
+
+impl WorldFile {
+    /// `None` — файл не читается или в нём есть то, чего здесь ещё нет.
+    pub fn read(text: &str) -> Option<Self> {
+        let file = Variant::from_json(text)?;
+        let land = file.get("world").unwrap_or(&Variant::Nil);
+        let biome = land.text("biome", "");
+        let biome = Biome::ALL.into_iter().find(|land| land.id() == biome);
+        Some(Self {
+            text: text.into(),
+            title: cut(file.text("title", ""), 80),
+            seed: Some(land.int("seed", -1)).filter(|&seed| seed >= 0),
+            biome: biome.unwrap_or(Biome::Meadow),
+            town: Town::read(&file)?,
+        })
+    }
+
+    /// Новый мир по этому файлу.
+    pub fn found(&self, seed: i64, player: Player) -> GameWorld {
+        let land = World::visit_town(self.town.shape.clone(), seed, self.biome);
+        let mut world = GameWorld::start(land, player);
+        world.rest.set("world_pack", self.text.as_str());
+        world.set_rules(self.town.rules);
+        world.host_cards.clone_from(&self.town.cards);
+        world.count_cargo();
+        world.settle_beams();
+        world
+    }
+
+    /// Дать файл миру из сохранения вместо прежней копии: сосед, постройки и правила станут новыми, а клетки, вещи и
+    /// котики останутся. `Ok(false)` — копия та же. `Err` — почему нельзя (`WorldPack.upgrade_blocker`), и тогда мир идёт
+    /// по своей копии.
+    pub fn refresh(&self, save: &mut LegacySave) -> Result<bool, &'static str> {
+        let own = save.data.text("world_pack", "");
+        if own == self.text {
+            return Ok(false);
+        }
+        let (biome, shape) = if own.is_empty() {
+            // Мир строили без файла. Файлу без своего рельефа он подходит.
+            (Biome::Meadow, Shape::default())
+        } else {
+            let own = Self::read(own).ok_or("копия файла мира в сохранении не читается")?;
+            (own.biome, own.town.shape)
+        };
+        let fresh = &self.town.shape;
+        if biome != self.biome || !shape.is_same_land(fresh) {
+            return Err("край или рельеф другие (раздел world)");
+        } else if shape.blocks != fresh.blocks {
+            return Err("свои блоки другие (раздел blocks)");
+        }
+        save.data.set("world_pack", self.text.as_str());
+        Ok(true)
+    }
+}
+
+/// Соседа и порт дописали в файл мира, когда в нём уже жили: они встают сейчас, на обжитой земле. Ответ — записи их
+/// построек.
+pub(super) fn settle_late(land: &mut World, cells: &mut Cells, records: &[Variant]) -> Vec<Variant> {
+    let taken = records.iter().filter_map(|record| {
+        let kind = Kind::from_key(record.text("kind", ""))?;
+        let port = record.get("port").filter(|port| cell(port).is_some());
+        let port = port.map(|port| ("port".into(), port.clone()));
+        let machine = Machine::Drawn(kind, port.into_iter().collect());
+        Some((cell(record.get("cell")?)?, machine))
+    });
+    let late = land.place_late(cells.tiles(), taken.collect());
+    for (Cell { x, y }, tile) in late.cells {
+        cells.set_tile(x, y, tile);
+    }
+    building::records(late.machines)
 }
 
 /// Признак холста не зависит от режима игры. При перелёте исходный текст

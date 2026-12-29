@@ -449,8 +449,22 @@ impl GameWorld {
         chests
     }
 
+    /// На площадке порта котолёт стоит всегда: в новом мире, после гибели прежнего, и когда порт дописали в файл мира
+    /// позже (`Voyage.ensure_port`).
+    fn keep_port(&mut self) {
+        let voyage = &self.voyage;
+        let is_busy = voyage.flight.is_some() || voyage.countdown.is_some();
+        if is_busy || voyage.rocket.is_some() {
+            return;
+        }
+        if let Some(port) = self.port() {
+            self.park_rocket(port, None);
+        }
+    }
+
     /// Пересчитать склад: доска, список и сколько лежит.
     pub fn count_cargo(&mut self) {
+        self.keep_port();
         let boards = self.buildings.iter();
         let boards = boards.filter(|building| building.kind == Kind::Storage);
         let boards: Vec<Cell> = boards.map(|building| building.cell).collect();
