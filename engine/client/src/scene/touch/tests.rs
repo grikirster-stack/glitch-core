@@ -751,3 +751,22 @@ fn the_neighbour_asks_on_a_tap_and_accepts_one_apple_on_the_action_button() {
     assert_eq!(scene.world.bag.count_of(Item::APPLE), 1);
     assert_eq!(scene.world.purse.fish, Some(3));
 }
+
+#[test]
+fn the_pad_speaks_the_players_language() {
+    let mut scene = phone();
+    let is_russian = |words: &str| {
+        words
+            .chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    for code in ["en", "es", "pt", "id", "tr"] {
+        scene.lang = crate::tr::Lang::from_code(code);
+        for key in Key::ALL {
+            let words = scene.look(key).words;
+            assert!(!is_russian(words), "{code}, {key:?}: {words}");
+        }
+        // Котика позвали — кнопка отвечает «я тут!».
+        assert!(!is_russian(scene.lang.text("я тут!")), "{code}");
+    }
+}
