@@ -237,8 +237,8 @@ impl GameWorld {
     }
 
     /// Дорога лепестка к лапе: `color` уже в рюкзаке — к озеру; сорвал, а рюкзак полон — подобрать; раскрылся
-    /// цветок одного из `petals` — сорвать; такой лепесток лежит в сундуке у дома — взять. `words` — подсказки:
-    /// у озера, у цветка, у сундука.
+    /// цветок одного из `petals` — сорвать ближний; такой лепесток лежит в сундуке у дома — взять. `words` —
+    /// подсказки: у озера, у цветка, у сундука.
     fn petal_step(&self, color: u8, petals: &[Item], done: i32, words: [&str; 3]) -> Option<Step> {
         let [at_lake, at_flower, at_chest] = words;
         if color != 0 {
@@ -251,17 +251,12 @@ impl GameWorld {
             let card = if is_full { card } else { card.told(at_chest) };
             return Some(Step::new(card, done + 1));
         }
-        let ripe = self.buildings.iter().enumerate().find_map(|(i, building)| {
-            let Work::Bud(bud) = &building.work else {
-                return None;
-            };
-            let is_mine = self.owner(i).is_none_or(|owner| owner == self.uid);
-            let item =
-                Some(petal(bud.bloom)).filter(|item| bud.bloom != 0 && petals.contains(item));
-            item.filter(|_| is_mine)
-                .map(|item| (item, middle(building.cell)))
-        });
-        if let Some((item, at)) = ripe {
+        let ripe = self
+            .own_buds()
+            .filter(|(_, bud)| bud.bloom != 0 && petals.contains(&petal(bud.bloom)));
+        let away = |i: usize| self.away(self.buildings[i].cell);
+        if let Some((i, bud)) = ripe.min_by(|a, b| away(a.0).total_cmp(&away(b.0))) {
+            let (item, at) = (petal(bud.bloom), middle(self.buildings[i].cell));
             return Some(step("Сорви лепестки", item, Some(at), done, at_flower));
         }
         let card = self.stored_any(petals, at_chest)?;
@@ -392,26 +387,26 @@ impl GameWorld {
     }
 
     /// Росток котика, который ещё не раскрылся: первым — под лучом, потом со своей горелкой, потом тот, что
-    /// вырос больше.
+    /// вырос больше, а из равных — ближний. Два ростка сажают часто: один дарят снизу, другой — Садовник.
     fn own_bud(&self) -> Option<(usize, &Bud)> {
-        let mut best = None;
-        let mut top = -1.0;
-        for (i, building) in self.buildings.iter().enumerate() {
-            let Work::Bud(bud) = &building.work else {
-                continue;
-            };
-            let is_mine = self.owner(i).is_none_or(|owner| owner == self.uid);
-            if bud.bloom != 0 || !is_mine {
-                continue;
-            }
+        let growing = self.own_buds().filter(|(_, bud)| bud.bloom == 0);
+        let ranked = growing.map(|(i, bud)| {
             let is_lit = if bud.lit != 0 { 2.0 } else { 0.0 };
             let has_burner = if self.grower(i).is_some() { 1.0 } else { 0.0 };
-            let rank = bud.grow + is_lit + has_burner;
-            if rank > top {
-                (best, top) = (Some((i, bud)), rank);
-            }
-        }
-        best
+            let away = self.away(self.buildings[i].cell);
+            ((i, bud), bud.grow + is_lit + has_burner, away)
+        });
+        let best = ranked.min_by(|a, b| b.1.total_cmp(&a.1).then(a.2.total_cmp(&b.2)));
+        best.map(|(bud, ..)| bud)
+    }
+
+    /// Ростки и цветы света этого котика.
+    fn own_buds(&self) -> impl Iterator<Item = (usize, &Bud)> {
+        let buildings = self.buildings.iter().enumerate();
+        buildings.filter_map(move |(i, building)| match &building.work {
+            Work::Bud(bud) if self.owner(i).is_none_or(|owner| owner == self.uid) => Some((i, bud)),
+            _ => None,
+        })
     }
 
     /// Горелка, которая служит этому ростку. Из двух — та, что с топливом.

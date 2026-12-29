@@ -6,7 +6,7 @@ use mur_glitch_core::{
     inventory::Stack,
     skills::Skills,
     terrain::Biome,
-    world::{work::Deal, Card, Desk, GameWorld, Input, Player, Purse, Work, STEP},
+    world::{work::Deal, Card, Desk, GameWorld, Input, KnockStage, Player, Purse, Work, STEP},
     worldgen::Cell,
 };
 
@@ -277,6 +277,55 @@ fn ruins_call_to_be_mended_once_a_day() {
     card(&mut world);
     world.halt(near);
     assert!(calls(&mut world));
+}
+
+/// Дорога бывает длиннее минуты. Котик идёт, куда позвали, — карточка ведёт его дальше, а стоит или повернул
+/// назад — гаснет в свой срок.
+#[test]
+fn a_call_lasts_while_the_cat_is_on_its_way() {
+    let mut world = yard();
+    let ruin = build(&mut world, Machine::Burner, HOME + 80);
+    world.halt(ruin);
+    card(&mut world);
+    idle(&mut world, 61.0);
+    assert_eq!(card(&mut world).title, "Налёт теней");
+    for x in [HOME, HOME + 20, HOME + 40, HOME + 60, HOME + 30] {
+        idle(&mut world, 50.0);
+        stand(&mut world, x);
+        assert_eq!(card(&mut world).title, "Налёт теней", "котик на {x}");
+    }
+    idle(&mut world, 11.0);
+    assert_ne!(card(&mut world).title, "Налёт теней");
+}
+
+/// Ростков часто два: один подарили снизу, другой — Садовник. Из равных карточка ведёт к ближнему, а не к тому,
+/// что посажен раньше. И лепестки зовёт сорвать с ближнего.
+#[test]
+fn of_two_buds_the_card_leads_to_the_near_one() {
+    let mut world = yard();
+    world.knock.stage = KnockStage::Done;
+    let buds = [HOME - 60, HOME + 60].map(|x| build(&mut world, Machine::LightBud, x));
+    give(&mut world, Item::BURNER, 1);
+    card(&mut world);
+    idle(&mut world, 61.0);
+    let leads = |world: &mut GameWorld, text: &str| {
+        for (from, to) in [(HOME + 20, HOME + 60), (HOME - 20, HOME - 60)] {
+            stand(world, from);
+            let card = card(world);
+            assert_eq!((card.text.as_str(), card.at), (text, Some(floor(to))));
+        }
+    };
+    leads(&mut world, "Поставь горелку у ростка");
+
+    for bud in buds {
+        let Work::Bud(flower) = &mut world.buildings[bud].work else {
+            panic!("это росток")
+        };
+        flower.bloom = 1;
+    }
+    world.echo.song.awake = true;
+    live(&mut world, 0.1); // Лапа поднимается у берега.
+    leads(&mut world, "Сорви лепестки");
 }
 
 #[test]
