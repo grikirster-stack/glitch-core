@@ -47,8 +47,8 @@ const DESK: &str = "Нажми [J] или на карточку";
 /// Рамка на цели стоит, пока клетка не ближе стольких точек к краю.
 const INSIDE: i32 = 8;
 /// Кнопка помощи световой мастерской у правого края карточки: «?» её включает, «×» сворачивает
-/// (`HUD._guide_help` и `_guide_hide`). Её ширина.
-const TAB: i32 = 16;
+/// (`HUD._guide_help` и `_guide_hide`). Её ширина под мышь и под палец.
+const TAB: [i32; 2] = [16, 26];
 /// Занято — стрелка отходит на столько точек и пробует столько раз.
 const NUDGE: i32 = 6;
 const TRIES: i32 = 24;
@@ -307,18 +307,17 @@ impl Scene {
     }
 
     fn tab_wide(&self) -> i32 {
-        if self.help_tab().is_some() {
-            TAB
-        } else {
-            0
+        match self.help_tab() {
+            Some(_) => TAB[usize::from(self.by_touch())],
+            None => 0,
         }
     }
 
     /// Кнопка помощи у правого края карточки.
     pub(crate) fn help_area(&self) -> Option<Area> {
         self.help_tab()?;
-        let [x, y, wide, _] = self.card_area()?;
-        Some([x + wide - TAB, y, TAB, TALL])
+        let ([x, y, wide, _], tab) = (self.card_area()?, self.tab_wide());
+        Some([x + wide - tab, y, tab, TALL])
     }
 
     /// Нажали на «?» или «×» карточки: помощь включается или сворачивается, и карточка сразу о другом.
