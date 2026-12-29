@@ -160,7 +160,7 @@ pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
-pub use playtest::{Record, Sight};
+pub use playtest::{Chart, Record, Sight};
 pub use plight::Plight;
 pub use potion::{
     words::{blend_name, cure_name},
