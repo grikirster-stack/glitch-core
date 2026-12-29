@@ -3,10 +3,10 @@ mod entry;
 mod worlds_list;
 
 use super::{
-    centered, page, panel, primary, shade, wide_button as button, Rect, BORDER, GOLD, LIGHT, MINT,
-    RULES, TEXT,
+    centered, land_name, page, panel, primary, shade, wide_button as button, Rect, BORDER, GOLD,
+    LIGHT, MINT, RULES, TEXT,
 };
-use crate::{atlas, render::Canvas, text, Action};
+use crate::{render::Canvas, text, tr::Lang, Action};
 use entry::Entry;
 use mur_glitch_core::{
     chat::clean,
@@ -128,20 +128,29 @@ fn why(end: End) -> &'static str {
     }
 }
 
-/// Мир для списка: название, край и кто играет. Название придумал кто угодно, а читает ребёнок.
-fn words(found: &Found) -> (String, String) {
+/// Мир для списка: название, край и кто играет. Название придумал кто угодно, а читает ребёнок: его не
+/// переводим, остальное — на языке игрока.
+fn words(found: &Found, lang: Lang) -> (String, String) {
     let Some(about) = &found.about else {
-        return (found.at.ip().to_string(), "другая версия игры".into());
+        return (
+            found.at.ip().to_string(),
+            lang.text("другая версия игры").into(),
+        );
     };
-    let place = format!("{}, день {}", atlas::name(about.biome), about.day);
+    let (land, day) = (land_name(lang, about.biome), about.day.to_string());
+    let place = lang.fill("{land}, день {day}", &[("land", &land), ("day", &day)]);
     // У сервера хозяина нет.
     let host = match about.host.as_str() {
-        "" => "Сервер",
+        "" => lang.text("Сервер"),
         host => host,
     };
     let who = match about.seats {
-        0 => format!("{host} · вход закрыт"),
-        seats => format!("{host} · {} из {seats}", about.players),
+        0 => lang.fill("{host} · вход закрыт", &[("host", host)]),
+        seats => {
+            let (players, seats) = (about.players.to_string(), seats.to_string());
+            let slots = [("host", host), ("players", &players), ("seats", &seats)];
+            lang.fill("{host} · {players} из {seats}", &slots)
+        }
     };
     (clean(&about.title, TITLE).text, format!("{place} · {who}"))
 }
@@ -587,10 +596,13 @@ impl Lobby {
         } else if let Some(road) = &self.road {
             let words = match road {
                 Road::Checking(..) => lang.text("Спрашиваю…").into(),
-                Road::Asking(..) => "Ищем адрес…".into(),
+                Road::Asking(..) => lang.text("Ищем адрес…").into(),
                 Road::Knocking(visit) => match visit.status() {
-                    Status::Loading(share) => format!("Мир в пути: {:.0} %", share * 100.),
-                    _ => "Стучимся к другу…".into(),
+                    Status::Loading(share) => {
+                        let share = format!("{:.0}", share * 100.);
+                        lang.fill("Мир в пути: {share} %", &[("share", &share)])
+                    }
+                    _ => lang.text("Стучимся к другу…").into(),
                 },
             };
             centered(c, 320, 150, 2, &words, TEXT);
@@ -620,16 +632,18 @@ impl Lobby {
             ];
             let is_lonely = self.lonely > LONELY;
             let hint = if is_lonely { NOBODY } else { WAITING };
-            for (i, line) in (0..).zip(hint) {
+            for (i, line) in (0..).zip(hint.map(|line| lang.text(line))) {
                 let y = 104 + i * 22;
                 if line.starts_with('-') {
-                    c.label(64, y, 2, line, TEXT);
+                    // Длинный перевод — мельче, но целиком.
+                    let size = if text::width(line, 2) <= 572 { 2 } else { 1 };
+                    c.label(64, y, size, line, TEXT);
                 } else {
                     tell(c, y, line, LIGHT);
                 }
             }
         } else {
-            c.label(60, 66, 1, "Миры рядом", MINT);
+            c.label(60, 66, 1, lang.text("Миры рядом"), MINT);
         }
         for (spot, rect, key) in self.spots() {
             let label = lang.text(key);
@@ -642,7 +656,7 @@ impl Lobby {
                     }
                 }
                 Spot::World(i) => {
-                    let (title, about) = words(found[i]);
+                    let (title, about) = words(found[i], lang);
                     panel(c, rect, if on { MINT } else { BORDER }, shade(on, held));
                     let ink = if found[i].is_same { TEXT } else { BORDER };
                     c.label(x + 12, y + 8, 2, &text::cut(&title, 40), ink);
@@ -666,7 +680,7 @@ impl Lobby {
                 .as_ref()
                 .filter(|_| self.told.is_empty() && self.road.is_none());
             let (words, color) = tip.map_or_else(
-                || (lang.text(&self.told).to_owned(), GOLD),
+                || (lang.shown(&self.told).into_owned(), GOLD),
                 |worlds| (worlds.note(lang), LIGHT),
             );
             tell(c, 291, &text::cut(&words, 98), color);
@@ -677,10 +691,105 @@ impl Lobby {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::title::languages::{russian, LANGUAGES};
     use mur_glitch_net::Invite;
 
     fn at(address: &str) -> Place {
         Place::At(address.parse().unwrap())
+    }
+
+    /// Мир в списке: название придумал хозяин, его не трогаем; край, день, хозяин сервера и места — на
+    /// языке игрока.
+    #[test]
+    fn a_world_in_the_list_keeps_its_name_and_speaks_the_rest() {
+        use mur_glitch_core::terrain::Biome;
+        use mur_glitch_net::About;
+        let mut found = Found {
+            at: "192.168.1.5:7777".parse().unwrap(),
+            is_same: true,
+            about: Some(About {
+                id: 4,
+                title: "Своя поляна".into(),
+                host: String::new(),
+                biome: Biome::Forest,
+                day: 12,
+                players: 1,
+                seats: 4,
+            }),
+        };
+        let (title, about) = words(&found, Lang::default());
+        assert_eq!(title, "Своя поляна");
+        assert!(
+            about.contains("день 12") && about.contains("Сервер · 1 из 4"),
+            "{about}"
+        );
+        for code in LANGUAGES {
+            let lang = Lang::from_code(code);
+            for seats in [4, 0] {
+                found.about.as_mut().unwrap().seats = seats;
+                let (title, about) = words(&found, lang);
+                assert_eq!(title, "Своя поляна", "{code}");
+                assert!(!russian(&about), "{code}: {about}");
+                assert!(about.contains("12"), "{code}: {about}");
+            }
+            let stranger = Found {
+                about: None,
+                ..found.clone()
+            };
+            let (address, about) = words(&stranger, lang);
+            assert_eq!(address, "192.168.1.5");
+            assert!(!russian(&about), "{code}: {about}");
+        }
+    }
+
+    /// Каждая страница «Играть вместе» на языке игрока: ждём миры, рядом никого, код, адрес сервера и
+    /// все причины, почему в мир не попали.
+    #[test]
+    fn every_page_speaks_every_language() {
+        let ready = || Lobby {
+            knows_rules: true,
+            ..Lobby::default()
+        };
+        let mut pages = vec![
+            ready(),
+            Lobby {
+                lonely: LONELY + 1,
+                ..ready()
+            },
+        ];
+        for spot in [Spot::Code, Spot::ServerAddress] {
+            let mut lobby = ready();
+            lobby.press(spot);
+            pages.push(lobby);
+        }
+        let mut wrong = ready();
+        wrong.press(Spot::Code);
+        let _ = wrong.press(Spot::Sign('7'));
+        wrong.press(Spot::Go);
+        pages.push(wrong);
+        let ends = [
+            End::Closed,
+            End::Silent,
+            End::Refused(Refusal::Build),
+            End::Refused(Refusal::Full),
+            End::Refused(Refusal::Same),
+            End::Refused(Refusal::Barred),
+            End::Refused(Refusal::Stranger),
+        ];
+        pages.extend(ends.map(|end| Lobby {
+            told: why(end).into(),
+            ..ready()
+        }));
+        for code in LANGUAGES {
+            for (i, lobby) in pages.iter().enumerate() {
+                let mut pixels = vec![0u32; 640 * 360];
+                let mut canvas = Canvas::new(&mut pixels, (640, 360));
+                canvas.lang = Lang::from_code(code);
+                let drawn = text::shown(|| lobby.draw(&mut canvas, false, None, false));
+                let left: Vec<_> = drawn.into_iter().filter(|words| russian(words)).collect();
+                assert!(left.is_empty(), "{code}, страница {i}: {left:?}");
+            }
+        }
     }
 
     #[test]
