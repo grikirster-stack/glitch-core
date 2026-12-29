@@ -34,7 +34,8 @@ fn version() {
     println!("cargo:rustc-env=MUR_RELEASE={release}");
 }
 
-/// Значок и сведения о версии у программы Windows. Номера у сборки нет — в сведениях нули.
+/// Значок и сведения о версии у программы Windows. Номера у сборки нет — в сведениях нули: с пустой строкой вместо
+/// номера .NET не показывает и остальное.
 fn appearance() {
     use std::{env, fs, path::Path};
     const ICON: &str = "../../assets/icon/icon.ico";
@@ -49,14 +50,19 @@ fn appearance() {
         return;
     }
     let release = env::var("MUR_VERSION").unwrap_or_default();
+    let release = if release.is_empty() {
+        "0.0.0"
+    } else {
+        &release
+    };
     let mut parts = release.split('.').map(|part| part.parse().unwrap_or(0));
     let version = [(); 3].map(|()| parts.next().unwrap_or(0));
     let words = [
         // Так игру назовут диспетчер задач и вопрос брандмауэра.
         ("FileDescription", "Мур-Глитч"),
         ("ProductName", "Мур-Глитч на Rust"),
-        ("ProductVersion", &release),
-        ("FileVersion", &release),
+        ("ProductVersion", release),
+        ("FileVersion", release),
         ("OriginalFilename", "mur-glitch.exe"),
     ];
     let object = resources::object(is_64, &fs::read(ICON).unwrap(), version, &words);

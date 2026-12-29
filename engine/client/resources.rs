@@ -1,7 +1,8 @@
 //! Значок и сведения о версии для программы Windows: их показывают проводник, панель задач и вопрос брандмауэра.
 //!
 //! Обычно ресурсы собирает `rc.exe` или `windres`, но второго у сборки GNU из rustup нет. Поэтому [build.rs](build.rs)
-//! сам пишет объектный файл COFF с одной секцией `.rsrc`: такой берут линкеры и MSVC, и GNU.
+//! сам пишет объектный файл COFF, такой же, как `cvtres.exe` из набора MSVC: папки ресурсов в секции `.rsrc$01`,
+//! данные — в `.rsrc$02`. Его берут линкеры и MSVC, и GNU.
 
 const ICON: u16 = 3;
 const GROUP_ICON: u16 = 14;
@@ -26,33 +27,44 @@ pub fn object(is_64: bool, icon: &[u8], version: [u16; 3], words: &[(&str, &str)
         data: about(version, words),
     });
     resources.sort_by_key(|resource| (resource.kind, resource.id));
-    let (section, places) = tree(&resources);
+    let (folders, places) = tree(&resources);
+    let mut data = Vec::new();
+    for resource in &resources {
+        data.extend(&resource.data);
+        align(&mut data, 8);
+    }
     // Номер процессора и вид ссылки «адрес относительно начала программы».
     let (machine, relative): (u16, u16) = if is_64 { (0x8664, 3) } else { (0x014c, 7) };
-    const HEADERS: usize = 20 + 40;
-    let links = HEADERS + section.len();
-    let symbols = links + places.len() * 10;
+    const NAMES: [&[u8; 8]; 2] = [b".rsrc$01", b".rsrc$02"];
+    const HEADERS: usize = 20 + 40 * NAMES.len();
+    let links = HEADERS + folders.len();
+    let contents = links + places.len() * 10;
+    let symbols = contents + data.len();
     let mut out = Vec::new();
-    put(&mut out, &[machine, 1]);
+    put(&mut out, &[machine, NAMES.len() as u16]);
     put32(&mut out, &[0, symbols as u32, 1]);
     put(&mut out, &[0, 0]);
-    out.extend(b".rsrc\0\0\0");
-    put32(
-        &mut out,
-        &[0, 0, section.len() as u32, HEADERS as u32, links as u32, 0],
-    );
-    put(&mut out, &[places.len() as u16, 0]);
-    // Готовые данные, их только читают, начало кратно восьми.
-    put32(&mut out, &[0x4040_0040]);
-    out.extend(section);
+    let sections = [
+        (folders.len(), HEADERS, links, places.len()),
+        (data.len(), contents, 0, 0),
+    ];
+    for (name, (size, at, links, count)) in NAMES.iter().zip(sections) {
+        out.extend(*name);
+        put32(&mut out, &[0, 0, size as u32, at as u32, links as u32, 0]);
+        put(&mut out, &[count as u16, 0]);
+        // Готовые данные, их только читают.
+        put32(&mut out, &[0x4000_0040]);
+    }
+    out.extend(folders);
     for place in places {
         put32(&mut out, &[place, 0]);
         put(&mut out, &[relative]);
     }
-    // Один символ — сама секция, от неё и считаются ссылки. Таблица строк пустая.
-    out.extend(b".rsrc\0\0\0");
+    out.extend(data);
+    // Один символ — секция с данными, от её начала и считаются ссылки. Таблица строк пустая.
+    out.extend(NAMES[1]);
     put32(&mut out, &[0]);
-    put(&mut out, &[1, 0]);
+    put(&mut out, &[2, 0]);
     out.extend([3, 0]);
     put32(&mut out, &[4]);
     out
@@ -70,7 +82,7 @@ fn align(out: &mut Vec<u8>, to: usize) {
     out.resize(out.len().next_multiple_of(to), 0);
 }
 
-/// Секция ресурсов: вид → номер → язык → данные. Второе — где в ней стоят адреса, которые поправит линкер.
+/// Папки ресурсов: вид → номер → язык → где данные. Второе — места этих адресов, их поправит линкер.
 fn tree(resources: &[Resource]) -> (Vec<u8>, Vec<u32>) {
     let kinds: Vec<&[Resource]> = resources.chunk_by(|a, b| a.kind == b.kind).collect();
     let folder = |entries: usize| 16 + 8 * entries;
@@ -106,16 +118,12 @@ fn tree(resources: &[Resource]) -> (Vec<u8>, Vec<u32>) {
             &[LANGUAGE.0.into(), (entries + number * 16) as u32],
         );
     }
-    let mut at = entries + resources.len() * 16;
+    let mut at = 0;
     let mut places = Vec::new();
     for resource in resources {
         places.push(out.len() as u32);
         put32(&mut out, &[at as u32, resource.data.len() as u32, 0, 0]);
         at += resource.data.len().next_multiple_of(8);
-    }
-    for resource in resources {
-        out.extend(&resource.data);
-        align(&mut out, 8);
     }
     (out, places)
 }
