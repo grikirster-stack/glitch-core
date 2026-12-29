@@ -239,7 +239,7 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 всё	all	todo	tudo	semua	tümü
 Дуги {lit}/{all}	Arcs {lit}/{all}	Arcos {lit}/{all}	Arcos {lit}/{all}	Busur {lit}/{all}	Yaylar {lit}/{all}
 Сегодня — {text}  {have}/{need}	Today — {text}  {have}/{need}	Hoy — {text}  {have}/{need}	Hoje — {text}  {have}/{need}	Hari ini — {text}  {have}/{need}	Bugün — {text}  {have}/{need}
-{n} рыбку	{n} fish	{n} pez	{n} peixe	{n} ikan	{n} balık
+{n} рыбку	{n} fish	{n} {#pez|peces}	{n} {#peixe|peixes}	{n} ikan	{n} balık
 {n} рыбки	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
 {n} рыбок	{n} fish	{n} peces	{n} peixes	{n} ikan	{n} balık
 +{earned} — всего {fish}	+{earned} — {fish} in total	+{earned} — {fish} en total	+{earned} — {fish} no total	+{earned} — total {fish}	+{earned} — toplam {fish}
@@ -272,3 +272,39 @@ Shift+ЛКМ - переложить в быстрый ряд	Shift+click - move 
 Терминал: {got}.	Terminal: {got}.	Terminal: {got}.	Terminal: {got}.	Terminal: {got}.	Terminal: {got}.
 {page}, чертёж и подарок	{page}, a blueprint and a gift	{page}, un plano y un regalo	{page}, um projeto e um presente	{page}, rancangan, dan hadiah	{page}, plan ve hediye
 {page} и подарок	{page} and a gift	{page} y un regalo	{page} e um presente	{page} dan hadiah	{page} ve hediye
+# Тетрадь схем.
+★ Задание Звездочёта: собери у обсерватории.	★ Stargazer's task: build it by the observatory.	★ Tarea del Miraestrellas: constrúyelo junto al observatorio.	★ Tarefa da Astrônoma: monte perto do observatório.	★ Tugas Astronom: rakit di dekat observatorium.	★ Astronomun görevi: gözlemevinin yanında kur.
+Поставить	Place	Poner	Colocar	Pasang	Koy
+Построить	Build	Construir	Construir	Bangun	Kur
+Код	Code	Código	Código	Kode	Kod
+Сейчас пригодится	Useful now	Útil ahora	Útil agora	Berguna sekarang	Şimdi işe yarar
+Все схемы	All blueprints	Todos los planos	Todos os projetos	Semua rancangan	Tüm planlar
+Мои схемы	My blueprints	Mis planos	Meus projetos	Rancanganku	Planlarım
+Схемы этого мира	This world's blueprints	Planos de este mundo	Projetos deste mundo	Rancangan dunia ini	Bu dünyanın planları
+← Журнал	← Journal	← Diario	← Diário	← Jurnal	← Defter
+Список	List	Lista	Lista	Daftar	Liste
+Логика на лучах: что куда поставить	Beam logic: what goes where	Lógica de rayos: qué va dónde	Lógica de raios: o que vai onde	Logika sinar: apa dipasang di mana	Işın mantığı: ne nereye konur
++ Запомнить	+ Save	+ Guardar	+ Guardar	+ Simpan	+ Kaydet
++ Вставить код	+ Paste code	+ Pegar código	+ Colar código	+ Tempel kode	+ Kodu yapıştır
+Крестовина - выбрать. A - нажать. LB и RB - листать. B - закрыть	D-pad - pick. A - press. LB and RB - turn pages. B - close	Cruceta - elegir. A - pulsar. LB y RB - pasar páginas. B - cerrar	Direcional - escolher. A - apertar. LB e RB - virar páginas. B - fechar	D-pad - pilih. A - tekan. LB dan RB - balik halaman. B - tutup	Yön tuşları - seç. A - bas. LB ve RB - sayfa çevir. B - kapat
+ЛКМ - открыть. ↑↓ - листать. N - закрыть. J - журнал	click - open. ↑↓ - turn pages. N - close. J - journal	clic - abrir. ↑↓ - pasar páginas. N - cerrar. J - diario	clique - abrir. ↑↓ - virar páginas. N - fechar. J - diário	klik - buka. ↑↓ - balik halaman. N - tutup. J - jurnal	tık - aç. ↑↓ - sayfa çevir. N - kapat. J - defter
+Код скопирован. Отправь его другу: у него «+ Вставить схему по коду».	Code copied. Send it to a friend: they have “+ Paste blueprint code”.	Código copiado. Envíaselo a un amigo: tiene «+ Pegar plano por código».	Código copiado. Mande para um amigo: ele tem “+ Colar projeto por código”.	Kode disalin. Kirim ke teman: dia punya “+ Tempel rancangan dari kode”.	Kod kopyalandı. Arkadaşına gönder: onda “+ Koddan plan yapıştır” var.
+Отправь код другу: у него «+ Вставить схему по коду».	Send the code to a friend: they have “+ Paste blueprint code”.	Envía el código a un amigo: tiene «+ Pegar plano por código».	Mande o código para um amigo: ele tem “+ Colar projeto por código”.	Kirim kode ke teman: dia punya “+ Tempel rancangan dari kode”.	Kodu arkadaşına gönder: onda “+ Koddan plan yapıştır” var.
+Схема в тетради этого мира: её увидят все, кто здесь играет.	The blueprint is in this world's notebook: everyone who plays here will see it.	El plano está en el cuaderno de este mundo: lo verán todos los que juegan aquí.	O projeto está no caderno deste mundo: todos que jogam aqui vão ver.	Rancangan ada di buku dunia ini: semua yang main di sini akan melihatnya.	Plan bu dünyanın defterinde: burada oynayan herkes görecek.
+Как назвать схему?	What should the blueprint be called?	¿Cómo se llamará el plano?	Qual vai ser o nome do projeto?	Rancangan ini dinamai apa?	Plana ne ad verelim?
+«Поставить схему» — и она встанет рядом целиком.	“Place blueprint” — and it will appear nearby in one piece.	«Poner plano» y aparecerá entero al lado.	“Pôr projeto” — e ele aparece inteiro ao lado.	“Pasang rancangan” — dan ia muncul utuh di dekatmu.	“Planı koy” — ve yanında tamamen belirir.
+«Построить по схеме» поставит призрак.	“Build from blueprint” will place a ghost.	«Construir según el plano» pondrá un fantasma.	“Construir pelo projeto” coloca um fantasma.	“Bangun dari rancangan” akan memasang bayangan.	“Plana göre kur” bir hayalet koyar.
+Такая схема уже есть — открыла её.	That blueprint is already here — opened it.	Ese plano ya está: lo abrí.	Esse projeto já existe — abri ele.	Rancangan itu sudah ada — sudah kubuka.	Bu plan zaten var — onu açtım.
+Новое имя записано. Его увидят и друг по коду, и мир по кнопке «В мир».	New name saved. A friend will see it in the code, and the world through the “To world” button.	Nombre nuevo guardado. Lo verá un amigo por el código y el mundo con el botón «Al mundo».	Nome novo salvo. O amigo vê pelo código, e o mundo pelo botão “Ao mundo”.	Nama baru disimpan. Teman melihatnya lewat kode, dan dunia lewat tombol “Ke dunia”.	Yeni ad kaydedildi. Arkadaş kodda, dünya da “Dünyaya” düğmesiyle görecek.
+Запомнила: «{title}», {count}. Нажми на название — дай ей имя.	Saved: “{title}”, {count}. Tap the title to give it a name.	Guardado: «{title}», {count}. Pulsa el título para darle un nombre.	Salvo: “{title}”, {count}. Toque no título para dar um nome.	Disimpan: “{title}”, {count}. Ketuk judulnya untuk memberi nama.	Kaydettim: “{title}”, {count}. Ad vermek için başlığa dokun.
+Схема в тетради: {count}. {build}	Blueprint in the notebook: {count}. {build}	Plano en el cuaderno: {count}. {build}	Projeto no caderno: {count}. {build}	Rancangan di buku: {count}. {build}	Plan defterde: {count}. {build}
+В тетради уже {n} своих схем — удали лишнюю, и место найдётся.	The notebook already has {n} of your blueprints — delete one to make room.	El cuaderno ya tiene {n} planos tuyos: borra uno y habrá sitio.	O caderno já tem {n} projetos seus — apague um para abrir espaço.	Buku sudah berisi {n} rancanganmu — hapus satu agar ada tempat.	Defterde zaten {n} planın var — birini sil, yer açılsın.
+Буфер обмена пуст. Скопируй код схемы — он начинается с «{prefix}».	The clipboard is empty. Copy a blueprint code — it starts with “{prefix}”.	El portapapeles está vacío. Copia un código de plano: empieza por «{prefix}».	A área de transferência está vazia. Copie um código de projeto — ele começa com “{prefix}”.	Papan klip kosong. Salin kode rancangan — diawali “{prefix}”.	Pano boş. Bir plan kodu kopyala — “{prefix}” ile başlar.
+Схема котика {who} — из тетради этого мира.	Blueprint by {who} — from this world's notebook.	Plano de {who}, del cuaderno de este mundo.	Projeto de {who} — do caderno deste mundo.	Rancangan {who} — dari buku dunia ini.	{who} adlı kedinin planı — bu dünyanın defterinden.
+Детали за {price}	Parts for {price}	Piezas por {price}	Peças por {price}	Komponen seharga {price}	{price} karşılığı parçalar
+За {price}	For {price}	Por {price}	Por {price}	Seharga {price}	{price}
+{n} блок	{n} {#block|blocks}	{n} {#bloque|bloques}	{n} {#bloco|blocos}	{n} balok	{n} blok
+{n} блока	{n} blocks	{n} bloques	{n} blocos	{n} balok	{n} blok
+{n} блоков	{n} blocks	{n} bloques	{n} blocos	{n} balok	{n} blok
+Схема: {blocks}.	Blueprint: {blocks}.	Plano: {blocks}.	Projeto: {blocks}.	Rancangan: {blocks}.	Plan: {blocks}.
+Схема котика {who}: {blocks}.	Blueprint by {who}: {blocks}.	Plano de {who}: {blocks}.	Projeto de {who}: {blocks}.	Rancangan {who}: {blocks}.	{who} adlı kedinin planı: {blocks}.

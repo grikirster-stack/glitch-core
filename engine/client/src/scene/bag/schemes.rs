@@ -180,9 +180,10 @@ impl Scene {
     /// Ряды списка: сначала то, чем страниц прибавляют, потом они сами.
     fn scheme_rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
+        let lang = self.lang;
         let mut lay = |head: Option<&'static str>, keys: Vec<Key>| {
             if !keys.is_empty() {
-                rows.extend(head.map(Row::Head));
+                rows.extend(head.map(|head| Row::Head(lang.text(head))));
                 let keys = keys.chunks(layout::columns(self.phone));
                 rows.extend(keys.map(|keys| Row::Keys(keys.into())));
             }
@@ -248,7 +249,7 @@ impl Scene {
     /// Кнопки под открытой страницей.
     fn scheme_deeds(&self, scheme: &Scheme) -> Vec<Deed> {
         let world = &self.world;
-        let deed = |key, words: [&str; 2]| (key, words.map(String::from));
+        let deed = |key, words: [&str; 2]| (key, words.map(|words| self.lang.shown(words).into()));
         let build = if world.is_workshop() {
             ["Поставить схему", "Поставить"]
         } else {
@@ -262,10 +263,10 @@ impl Scene {
                 "{fish} {}",
                 plural(fish.into(), ["рыбку", "рыбки", "рыбок"])
             );
-            deeds.push((
-                Key::Kit,
-                [format!("Детали за {price}"), format!("За {price}")],
-            ));
+            let price = self.lang.shown(&price);
+            let price = ["Детали за {price}", "За {price}"]
+                .map(|words| self.lang.fill(words, &[("price", &price)]));
+            deeds.push((Key::Kit, price));
         }
         if world.ghost_of(world.seated()).is_some() {
             deeds.push(deed(Key::Drop, ["Убрать призрак", "Убрать"]));
@@ -306,23 +307,20 @@ impl Scene {
             let is_enough = world.is_workshop() || has >= count;
             (item, count, is_enough)
         });
+        // Название готовой страницы переводит словарь, а своё и чужое — как его назвал котик.
         let title = match self.scheme_page {
-            Page::Ready(page) => format!("{}. {}", page + 1, scheme.title),
+            Page::Ready(page) => format!("{}. {}", page + 1, self.lang.text(&scheme.title)),
             _ => scheme.title.clone(),
         };
-        let labels = self.labels();
+        let tip = world.scheme_tip_beside(scheme, standing);
         Leaf {
             title,
             is_own: matches!(self.scheme_page, Page::Own(_)),
-            line: labels.line(&line),
-            why: advice.map(|advice| advice.why.clone()).unwrap_or_default(),
-            steps: scheme.steps.iter().map(|step| labels.line(step)).collect(),
+            line: self.tell(&line),
+            why: advice.map_or_else(String::new, |advice| self.tell(&advice.why)),
+            steps: scheme.steps.iter().map(|step| self.tell(step)).collect(),
             needs: needs.collect(),
-            tip: labels.line(
-                &world
-                    .scheme_tip_beside(scheme, standing)
-                    .unwrap_or_default(),
-            ),
+            tip: tip.map_or_else(String::new, |tip| self.tell(&tip)),
             deeds: self.scheme_deeds(scheme),
         }
     }
@@ -330,12 +328,13 @@ impl Scene {
     /// Тетрадь, разложенная по кадру.
     fn scheme_sheet(&self, book: &SchemeBook) -> Sheet {
         let (first, rows) = (book.first, self.scheme_rows());
+        let lang = self.lang;
         if !self.phone {
-            Sheet::desk(self.shape, &self.scheme_leaf(book), first, &rows)
+            Sheet::desk(self.shape, &self.scheme_leaf(book), first, &rows, lang)
         } else if book.is_listing {
-            Sheet::listed(self.shape, first, &rows)
+            Sheet::listed(self.shape, first, &rows, lang)
         } else {
-            Sheet::page(self.shape, &self.scheme_leaf(book))
+            Sheet::page(self.shape, &self.scheme_leaf(book), lang)
         }
     }
 
@@ -561,7 +560,7 @@ impl Scene {
             Some(true) => " ✓",
             None => "",
         };
-        format!("{}. {}{mark}", i + 1, PAGES[i].title)
+        format!("{}. {}{mark}", i + 1, self.lang.text(PAGES[i].title))
     }
 }
 

@@ -172,7 +172,8 @@ fn every_answer_fits_the_foot_of_the_window_and_the_phone() {
         for words in &words {
             assert_eq!(&text::cut(words, 86), words);
             if device == Device::Touch {
-                let (Area(x, y, wide, tall), rows) = layout::toast(screen.frame(), words);
+                let (Area(x, y, wide, tall), rows) =
+                    layout::toast(screen.frame(), words, crate::tr::Lang::default());
                 let across = rows.rows.iter().map(|row| text::width(row, 2)).max();
                 assert!(across.unwrap() <= wide - 8 && rows.tall() <= tall - 6);
                 assert!(x >= 0 && y > tall, "{screen:?}: {words}");

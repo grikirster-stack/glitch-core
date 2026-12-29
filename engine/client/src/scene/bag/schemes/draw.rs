@@ -11,6 +11,7 @@ use crate::{
     render::{blend, Canvas},
     screen::Device,
     text, title,
+    tr::Lang,
 };
 use mur_glitch_core::{
     art::{pal, SIZE},
@@ -37,9 +38,11 @@ impl Scene {
         let Area(x, y, wide, tall) = sheet.frame;
         title::panel(canvas, (x, y, wide, tall), title::BORDER, title::BACKGROUND);
         if !self.phone {
-            canvas.label(x + 8, y + 10, 1, LIST, title::MINT);
-            let about = x + 8 + text::width(LIST, 1) + 12;
-            canvas.label(about, y + 10, 1, "Логика на лучах: что куда поставить", DIM);
+            let list = self.lang.text(LIST);
+            canvas.label(x + 8, y + 10, 1, list, title::MINT);
+            let about = x + 8 + text::width(list, 1) + 12;
+            let words = self.lang.text("Логика на лучах: что куда поставить");
+            canvas.label(about, y + 10, 1, words, DIM);
             self.draw_scheme_foot(canvas, (x + 8, y + tall - 13), book);
         }
         if let Some(list) = sheet.list {
@@ -57,7 +60,8 @@ impl Scene {
         }
         // На телефоне строки внизу нет.
         if let Some((told, _)) = book.told.as_ref().filter(|_| self.phone) {
-            let (Area(x, y, wide, tall), words) = toast(self.shape, told);
+            let told = self.lang.shown(told);
+            let (Area(x, y, wide, tall), words) = toast(self.shape, &told, self.lang);
             title::panel(canvas, (x, y, wide, tall), STAR, title::BACKGROUND);
             canvas.rows(words.at, words.big, &words.rows, words.ink);
         }
@@ -66,16 +70,15 @@ impl Scene {
     /// Ответ мира, а без него — чем тетрадь листают.
     fn draw_scheme_foot(&self, canvas: &mut Canvas, (x, y): (i32, i32), book: &SchemeBook) {
         if let Some((told, _)) = &book.told {
-            return canvas.label(x, y, 1, &text::cut(told, FOOT), STAR);
+            let told = self.lang.shown(told);
+            return canvas.label(x, y, 1, &text::cut(&told, FOOT), STAR);
         }
         let way = match self.device {
             Device::Gamepad => {
-                "Крестовина - выбрать. A - нажать. LB и RB - листать. B - закрыть".into()
+                let way = "Крестовина - выбрать. A - нажать. LB и RB - листать. B - закрыть";
+                self.lang.text(way).into()
             }
-            _ => {
-                let way = "ЛКМ - открыть. ↑↓ - листать. N - закрыть. J - журнал";
-                self.labels().line(way)
-            }
+            _ => self.tell("ЛКМ - открыть. ↑↓ - листать. N - закрыть. J - журнал"),
         };
         canvas.label(x, y, 1, &way, DIM);
     }
@@ -91,10 +94,10 @@ impl Scene {
             Key::Capture | Key::Paste => return self.draw_scheme_more(canvas, key, area),
             Key::Rename => return self.draw_scheme_pencil(canvas, area),
             Key::Close => "×",
-            Key::Journal if self.phone => "Журнал",
-            Key::Journal => "← Журнал",
-            Key::List if self.is_listing() => "Назад",
-            Key::List => "Список",
+            Key::Journal if self.phone => self.lang.text("Журнал"),
+            Key::Journal => self.lang.text("← Журнал"),
+            Key::List if self.is_listing() => self.lang.text("Назад"),
+            Key::List => self.lang.text("Список"),
             Key::Back => "←",
             Key::Next => "→",
             _ => {
@@ -119,7 +122,8 @@ impl Scene {
         let words = match key {
             Key::Capture => ["+ Запомнить мою схему", "+ Запомнить"],
             _ => ["+ Вставить схему по коду", "+ Вставить код"],
-        };
+        }
+        .map(|words| self.lang.text(words));
         let big = if self.phone { 2 } else { 1 };
         let is_wide = text::width(words[0], big) <= wide - 8;
         let border = if is_hot { title::MINT } else { title::BORDER };
@@ -159,7 +163,7 @@ impl Scene {
         let is_hot = self.is_hot() && area.holds(self.pointer);
         self.draw_list_row(canvas, area, page == self.scheme_page, is_hot);
         let title = match page {
-            Page::Ready(i) if is_advice => PAGES[i].title.to_owned(),
+            Page::Ready(i) if is_advice => self.lang.text(PAGES[i].title).to_owned(),
             _ => self.scheme_title(page),
         };
         let ink = if is_advice || title.ends_with('★') {
@@ -235,8 +239,8 @@ impl Scene {
             canvas.rect(u - 1, v - 1, icon + 2, icon + 2, UNDER);
             self.draw_icon(canvas, part.item, (u, v), icon);
         }
-        for ((u, v), tag) in drawing.tags(scheme) {
-            canvas.outlined(u, v, tag, STAR);
+        for ((u, v), tag) in drawing.tags(scheme, self.lang) {
+            canvas.outlined(u, v, &tag, STAR);
         }
     }
 }
@@ -284,8 +288,9 @@ impl Drawing {
         )
     }
 
-    /// Подписи под клетками. Длинная не налезает на соседнюю: встаёт строкой ниже, если под блоком пусто.
-    pub fn tags<'a>(&self, scheme: &'a Scheme) -> Vec<((i32, i32), &'a str)> {
+    /// Подписи под клетками на языке игрока. Длинная не налезает на соседнюю: встаёт строкой ниже, если под
+    /// блоком пусто.
+    pub fn tags(&self, scheme: &Scheme, lang: Lang) -> Vec<((i32, i32), String)> {
         // В мелких клетках им не поместиться.
         if self.cell < SIZE + 2 {
             return Vec::new();
@@ -294,11 +299,12 @@ impl Drawing {
         let mut tagged: Vec<&Part> = tagged.collect();
         tagged.sort_by_key(|part| (part.y, part.x));
         let low = self.frame.1 + self.frame.3;
-        let mut tags: Vec<((i32, i32), &str)> = Vec::new();
+        let mut tags: Vec<((i32, i32), String)> = Vec::new();
         for part in tagged {
+            let tag = lang.text(&part.tag).to_owned();
             let under = (part.x, part.y + 1);
             let (left, y) = self.at(under);
-            let x = left + (self.cell - text::width(&part.tag, 1)) / 2;
+            let x = left + (self.cell - text::width(&tag, 1)) / 2;
             let is_free = |y: i32| {
                 let mut beside = tags.iter().filter(|((_, v), _)| *v == y);
                 beside.all(|((u, _), tag)| u + text::width(tag, 1) < x)
@@ -306,7 +312,7 @@ impl Drawing {
             let is_open = !scheme.parts.iter().any(|other| (other.x, other.y) == under);
             let has_room = is_open && y + 2 * TAG <= low;
             let is_lower = !is_free(y) && has_room && is_free(y + TAG);
-            tags.push(((x, y + if is_lower { TAG } else { 0 }), &part.tag));
+            tags.push(((x, y + if is_lower { TAG } else { 0 }), tag));
         }
         tags
     }

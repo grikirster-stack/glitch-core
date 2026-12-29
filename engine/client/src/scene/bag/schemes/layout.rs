@@ -10,6 +10,7 @@ use super::{
 use crate::{
     screen::Frame,
     text::{self, wrap},
+    tr::Lang,
 };
 use mur_glitch_core::catalog::Item;
 
@@ -320,11 +321,11 @@ impl Sheet {
     }
 
     /// Под мышь: слева список, справа страница.
-    pub fn desk(shape: Frame, leaf: &Leaf, first: usize, rows: &[Row]) -> Self {
+    pub fn desk(shape: Frame, leaf: &Leaf, first: usize, rows: &[Row], lang: Lang) -> Self {
         let (left, top) = shape.stage();
         let frame @ Area(x, y, wide, high) = Area(left + 54, top + 8, 532, 344);
         let mut sheet = Self::new(frame);
-        let journal = text::width("← Журнал", 1) + 12;
+        let journal = text::width(lang.text("← Журнал"), 1) + 12;
         sheet.keys = vec![
             (Key::Close, Area(x + 509, y + 6, 15, 15)),
             (Key::Journal, Area(x + 503 - journal, y + 6, journal, 15)),
@@ -355,7 +356,7 @@ impl Sheet {
         let low = frame.1 + high - 35;
         let mut low = sheet.lay_deeds(Area(x, low, wide, 16), 1, 16, &leaf.deeds);
         low -= 21;
-        sheet.say((x, low + 5), 1, "Нужно:", DIM);
+        sheet.say((x, low + 5), 1, lang.text("Нужно:"), DIM);
         let step = (wide - 44) / leaf.needs.len().max(1) as i32;
         sheet.lay_needs((x + 44, low), 16, step.min(38), Label::Beside(1), leaf);
         low -= GAP;
@@ -373,7 +374,7 @@ impl Sheet {
     }
 
     /// Весь экран телефона, кроме выреза. Кнопки сверху общие у страницы и у списка, а у списка страницы нет.
-    fn phone(shape: Frame, leaf: Option<&Leaf>) -> (Self, Area) {
+    fn phone(shape: Frame, leaf: Option<&Leaf>, lang: Lang) -> (Self, Area) {
         let [left, top, right, bottom] = shape.insets;
         let (wide, high) = shape.size;
         let mut sheet = Self::new(Area(0, 0, wide, high));
@@ -383,7 +384,9 @@ impl Sheet {
             wide - left - right - 16,
             high - top - bottom - 12,
         );
-        let list = text::width("Список", 2) + 16;
+        // На кнопке то «Список», то «Назад»: место под длинное из двух.
+        let list = ["Список", "Назад"].map(|words| text::width(lang.text(words), 2));
+        let list = list[0].max(list[1]) + 16;
         sheet.keys = vec![
             (Key::Close, Area(x + wide - 44, y, 44, THUMB)),
             (Key::List, Area(x, y, list, THUMB)),
@@ -396,7 +399,7 @@ impl Sheet {
         let is_own = leaf.is_some_and(|leaf| leaf.is_own);
         let pencil = if is_own { 2 * PENCIL } else { 0 };
         let room = x + wide - 52 - start - pencil;
-        let title = leaf.map_or(LIST, |leaf| &leaf.title);
+        let title = leaf.map_or(lang.text(LIST), |leaf| &leaf.title);
         let title = text::cut(title, letters(room, 2));
         let title = Words::new((start, y + 10), 2, vec![title], TITLE);
         sheet.lay_title(title, is_own, Some(THUMB));
@@ -404,8 +407,8 @@ impl Sheet {
     }
 
     /// Список страниц под палец.
-    pub fn listed(shape: Frame, first: usize, rows: &[Row]) -> Self {
-        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, None);
+    pub fn listed(shape: Frame, first: usize, rows: &[Row], lang: Lang) -> Self {
+        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, None, lang);
         let top = THUMB + GAP;
         let grid = Grid {
             area: Area(x, y + top, wide - GAP, high - top),
@@ -417,10 +420,10 @@ impl Sheet {
     }
 
     /// Страница под палец: чертёж, справа от него — что схема делает и что для неё нужно, ниже — шаги.
-    pub fn page(shape: Frame, leaf: &Leaf) -> Self {
-        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, Some(leaf));
+    pub fn page(shape: Frame, leaf: &Leaf, lang: Lang) -> Self {
+        let (mut sheet, Area(x, y, wide, high)) = Self::phone(shape, Some(leaf), lang);
         let mut low = y + high - THUMB;
-        let journal = text::width("Журнал", 2) + 14;
+        let journal = text::width(lang.text("Журнал"), 2) + 14;
         let area = Area(x + wide - journal, low, journal, THUMB);
         sheet.keys.push((Key::Journal, area));
         let area = Area(x, low, wide - journal - APART, THUMB);
@@ -441,7 +444,7 @@ impl Sheet {
         sheet.words.push(line);
         // Тесно — значки говорят за себя сами.
         if side + tall(1, 2) + ICON <= room {
-            sheet.say((left, top + side), 2, "Нужно:", DIM);
+            sheet.say((left, top + side), 2, lang.text("Нужно:"), DIM);
             side += tall(1, 2);
         }
         let step = half / leaf.needs.len().max(1) as i32;
@@ -477,8 +480,8 @@ impl Sheet {
 }
 
 /// Плашка с ответом тетради внизу экрана телефона, над кнопками.
-pub(super) fn toast(shape: Frame, told: &str) -> (Area, Words) {
-    let (_, Area(x, y, wide, high)) = Sheet::phone(shape, None);
+pub(super) fn toast(shape: Frame, told: &str, lang: Lang) -> (Area, Words) {
+    let (_, Area(x, y, wide, high)) = Sheet::phone(shape, None, lang);
     let rows = wrap(told, letters(wide - 16, 2));
     let words = Words::new((0, 0), 2, rows, STAR);
     let tall = words.tall() + 10;

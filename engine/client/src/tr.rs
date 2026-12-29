@@ -92,7 +92,16 @@ impl Template {
         fits.then_some(values)
     }
 
-    /// Перевод шаблона с переведёнными вставками. `None` — переводчик потерял вставку.
+    /// Число, по которому согласуют слово: вставка `{n}` или первая числовая.
+    fn count(&self, values: &[String]) -> Option<i64> {
+        let named = |slot: &Slot| matches!(slot, Slot::Named("n"));
+        let i = self.slots.iter().position(named);
+        let i = i.or_else(|| self.slots.iter().position(|slot| *slot == Slot::Number))?;
+        values.get(i)?.parse().ok()
+    }
+
+    /// Перевод шаблона с переведёнными вставками. `None` — переводчик потерял вставку. `{#pez|peces}` в
+    /// переводе — слово по числу: одна вещь — первая форма, иначе последняя (как `Tr.n` у перевода).
     fn fill(&self, words: &str, values: &[String]) -> Option<String> {
         let mut out = String::new();
         let mut rest = words;
@@ -100,6 +109,17 @@ impl Template {
         while let Some(at) = rest.find(['%', '{']) {
             out += &rest[..at];
             let tail = &rest[at..];
+            if let Some((forms, after)) = tail.strip_prefix("{#").and_then(|t| t.split_once('}')) {
+                let forms: Vec<&str> = forms.split('|').collect();
+                let one = self.count(values) == Some(1);
+                out += if one {
+                    forms[0]
+                } else {
+                    forms[forms.len() - 1]
+                };
+                rest = after;
+                continue;
+            }
             let (value, used) =
                 if let Some(name) = tail.strip_prefix('{').and_then(|t| t.split_once('}')) {
                     let named = |slot: &Slot| matches!(slot, Slot::Named(own) if *own == name.0);
@@ -224,7 +244,17 @@ impl Lang {
                 break;
             };
             out += head;
-            if let Some((_, value)) = args.iter().find(|(field, _)| *field == name) {
+            if let Some(forms) = name.strip_prefix('#') {
+                // Слово по числу `{#pez|peces}`: одна вещь — первая форма, иначе последняя.
+                let forms: Vec<&str> = forms.split('|').collect();
+                let n = args.iter().find(|(field, _)| *field == "n");
+                let one = n.is_some_and(|(_, n)| *n == "1");
+                out += if one {
+                    forms[0]
+                } else {
+                    forms[forms.len() - 1]
+                };
+            } else if let Some((_, value)) = args.iter().find(|(field, _)| *field == name) {
                 out += value;
             } else {
                 out += "{";
@@ -646,6 +676,11 @@ mod tests {
                 assert!(is_shown, "{code}: {line} → {shown:?}");
             }
         }
+        // Слово по числу у перевода: одна рыбка и тридцать одна — разные формы.
+        let spanish = Lang::from_code("es");
+        assert_eq!(spanish.say("1 рыбку").as_deref(), Some("1 pez"));
+        assert_eq!(spanish.say("31 рыбку").as_deref(), Some("31 peces"));
+        assert_eq!(spanish.say("5 рыбок").as_deref(), Some("5 peces"));
         // Процент в PO пишут «%%», а показывают одним знаком.
         let english = Lang::from_code("en");
         assert_eq!(
@@ -715,6 +750,8 @@ mod tests {
                 .split('{')
                 .skip(1)
                 .filter_map(|part| part.split_once('}'));
+            // `{#pez|peces}` — слово по числу, а не вставка.
+            let names = names.filter(|(name, _)| !name.starts_with('#'));
             let mut names: Vec<_> = names.map(|(name, _)| name).collect();
             // Вставок по порядку («%s», «%d») в переводе столько же.
             for slot in ["%s", "%d"] {
