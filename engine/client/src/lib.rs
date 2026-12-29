@@ -1063,6 +1063,7 @@ impl App {
             scene.join(visit);
             match scene.world().mission.as_ref().map(Mission::greeting) {
                 Some(said) => scene.begin_story(said),
+                None if scene.greet_guest_story() => (),
                 None => scene.introduce(scene.world().daily_hello()),
             }
         }

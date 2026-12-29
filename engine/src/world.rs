@@ -133,6 +133,7 @@ pub use giant::{Giant, Temper};
 pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
+pub use guests::story::{GuestStory, MissedStory};
 pub use hear::Ear;
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},

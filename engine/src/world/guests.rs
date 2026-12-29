@@ -2,6 +2,8 @@
 //! вышедшего ждут его по номеру профиля в том же разделе `players`, что и у игры на Godot, а навыки, рыбки и
 //! книги он приносит с собой.
 
+pub(super) mod story;
+
 use super::{
     mates::{Guest, Mate, Warden},
     talk::Talk,
