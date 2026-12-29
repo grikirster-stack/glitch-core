@@ -452,7 +452,8 @@ fn once_a_week_an_old_tale_is_back() {
     }
     assert_eq!(days, [(7, 1), (14, 0), (21, 1), (28, 0)]);
     yard.world.clock.day = 7;
-    yard.live(1.);
+    // Кто-то из друзей как раз звонил в рупор: гудок отзвучит, и все соберутся.
+    yard.live(4.);
     yard.come();
     yard.watch();
     assert_eq!(yard.lines, script(1));

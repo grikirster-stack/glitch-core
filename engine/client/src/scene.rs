@@ -29,6 +29,7 @@ mod friends;
 mod ghost;
 mod giant;
 mod grove;
+mod guest;
 mod hud;
 mod hurts;
 mod indoors;

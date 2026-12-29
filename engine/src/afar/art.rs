@@ -150,7 +150,7 @@ impl Portrait {
             let rows = (0..tall as i32 / 2).map(|row| {
                 // Мешок к верху уже: половинка овала, строка за строкой.
                 let up = (row as f32 * 2.0 + 1.0) / tall;
-                let half = round(f64::from(wide) * sqrt(1.0 - f64::from(up * up) * 0.75)) as f32;
+                let half = round(wide * sqrt(1.0 - f64::from(up * up) * 0.75)) as f32;
                 Rect::new(-half, -(row as f32 * 2.0 + 2.0), half * 2.0, 2.0)
             });
             let rows: alloc::vec::Vec<Rect> = rows.collect();

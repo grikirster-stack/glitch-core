@@ -74,13 +74,15 @@ pub struct Show {
     pub guest: Option<f64>,
     /// Балаганчик, которым накрыли антенну: сегодня здесь театр.
     pub stage: Option<Booth>,
+    /// Насколько выехал рупор на мачте: ноль — молчит. `None` — друзей со звёзд ещё нет, и рупора тоже.
+    pub horn: Option<f64>,
     /// «Меньше глитча»: ничего не мелькает и не скачет.
     pub calm: bool,
 }
 
 impl Show {
     /// Что делает этот котик и сколько секунд. `None` — слушает.
-    fn role(&self, who: Voice) -> Option<(Act, f64)> {
+    pub(super) fn role(&self, who: Voice) -> Option<(Act, f64)> {
         let (voice, act, age) = self.line?;
         (voice == who).then_some((act, age))
     }
@@ -104,17 +106,19 @@ impl Show {
             self.aerial(canvas);
             self.lifted(canvas, desk, |canvas| self.desk(canvas));
             self.cable(canvas);
+            self.draw_horn(canvas);
         }
         self.lifted(canvas, desk, |canvas| self.cat(canvas, Voice::Tim));
         self.lifted(canvas, kir, |canvas| self.cat(canvas, Voice::Kir));
     }
 
-    /// Что светится и ночью: цифры, лампочки и волны, а у театра — огни рампы.
+    /// Что светится и ночью: цифры, лампочки, волны и круги у рупора, а у театра — огни рампы.
     pub fn shine(&self, canvas: &mut Canvas) {
         if let Some(stage) = &self.stage {
             return stage.shine(canvas);
         }
         self.lifted(canvas, self.site.desk, |canvas| self.screen(canvas, true));
+        self.shine_horn(canvas);
         let (inward, k) = match self.line {
             Some((Voice::Air, _, age)) => (true, age),
             Some((_, Act::Calls, age)) => (false, age),
@@ -447,7 +451,7 @@ fn phones(canvas: &mut Canvas, pose: &Pose) {
 }
 
 /// Контур в точку вокруг всех прямоугольников, потом заливка: выходит один силуэт (`_part`).
-fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
+pub(super) fn part(canvas: &mut Canvas, rects: &[Rect], color: Rgba) {
     for rect in rects {
         canvas.rect(rect.grow(1.0), OUTLINE);
     }
@@ -485,6 +489,7 @@ mod tests {
                             line: Some((line.who, line.act, time)),
                             guest: None,
                             stage: None,
+                            horn: Some(1.0),
                             calm,
                         };
                         let mut canvas = Canvas::default();
@@ -514,6 +519,7 @@ mod tests {
                 line: Some((Voice::Air, Act::Talks, 1.0)),
                 guest: None,
                 stage: None,
+                horn: Some(1.0),
                 calm: true,
             };
             let mut canvas = Canvas::default();

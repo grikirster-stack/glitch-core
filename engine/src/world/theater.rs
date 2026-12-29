@@ -330,6 +330,7 @@ impl GameWorld {
         let theater = &mut self.afar.theater;
         let round = theater.round;
         (theater.cheer, theater.day) = (0.0, today);
+        self.afar.horn.rest_after(today);
         self.hear_from(site.root(), Sound::KnockPurr, -4.0, 0.8);
         let song = self.bell_song();
         if !song.is_empty() && !self.knock.is_ringing() {

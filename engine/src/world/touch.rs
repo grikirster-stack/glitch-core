@@ -104,6 +104,8 @@ pub enum Deed {
     Aerial,
     /// Подружиться с котёнком звезды, угостить его, спеть ему имя.
     Pal,
+    /// Поговорить с другом со звезды, который в гостях.
+    Guest,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -447,6 +449,12 @@ impl GameWorld {
         };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
+        // Гость ходит хвостиком, и E достаётся ему, только когда других дел рядом нет.
+        let guest = || {
+            let (x, y) = cell_of(self.guest_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Guest);
+            Some(Target { cell, deed })
+        };
         working
             .or(paw)
             .or(pal)
@@ -456,6 +464,7 @@ impl GameWorld {
             .or_else(fountain)
             .or_else(idle)
             .or(spot.map(|(_, target)| target))
+            .or_else(guest)
     }
 
     fn pal_target(&self) -> Option<Target> {
@@ -749,6 +758,7 @@ impl GameWorld {
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
             Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
             Some(Deed::Pal) => Some((self.pal_at_hand()?, BOX)),
+            Some(Deed::Guest) => Some((self.guest_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
             Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
@@ -867,6 +877,13 @@ impl GameWorld {
             (Deed::Pal, _) => {
                 key.used = true;
                 return if fresh { self.ask_pal() } else { None };
+            }
+            (Deed::Guest, _) => {
+                key.used = true;
+                if fresh {
+                    self.ask_guest();
+                }
+                return None;
             }
             (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;
