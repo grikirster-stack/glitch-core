@@ -6,8 +6,13 @@
 //! нельзя войти, хуже мира, который не открылся. Исходники остаются на месте, а такой мир видно в атласе.
 //! Не вышло записать копию, например кончилось место, — перенос начнётся заново при следующем запуске.
 use super::{flights, history, save, slot, with_parks, Favorites, Park, FOLDERS};
+use crate::{
+    title::{centered, page, panel, BORDER, GOLD, INK, LIGHT, TEXT},
+    tr::Lang,
+};
 use mur_glitch_core::{
-    editor::sketches::Album, godot::ConfigFile, legacy_save::LegacySave, terrain::Biome,
+    editor::sketches::Album, godot::ConfigFile, legacy_save::LegacySave, profile::Profile,
+    terrain::Biome,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -287,37 +292,48 @@ pub(crate) fn start(dir: &Path) -> io::Result<crate::App> {
         .at_menu())
 }
 
+/// Есть ли что переносить: старая игра здесь была, а новая ещё нет.
+pub(crate) fn is_ahead(dir: &Path) -> bool {
+    let is_moved = dir.join("worlds").join(MARK).exists();
+    let has_worlds = || slots(dir).is_ok_and(|slots| !slots.is_empty());
+    !is_moved && (dir.join(PROFILE).exists() || has_worlds())
+}
+
+/// Язык, на котором играли в старую игру. Не выбирали — русский.
+pub(crate) fn language(dir: &Path) -> Lang {
+    let config = original_profile(dir).and_then(|bytes| ConfigFile::parse(&bytes).ok());
+    let profile = config.map(|config| Profile::read(&config));
+    profile.map_or(Lang::default(), |profile| {
+        Lang::from_code(&profile.language)
+    })
+}
+
 /// Экран до первого кадра. Пока перенос не завершён, выбор мира недоступен.
-pub(crate) fn notice(pixels: &mut [u32], failed: bool) {
-    use crate::title::{centered, page, panel, BORDER, GOLD, INK, LIGHT, TEXT};
+pub(crate) fn notice(pixels: &mut [u32], lang: Lang, failed: bool) {
     let mut c = crate::Canvas::new(pixels, (640, 360));
-    let (heading, info, help) = if failed {
-        (
-            "Перенос остановлен",
-            "Старые файлы остались на месте",
-            "Проверь место и перезапусти игру",
-        )
-    } else {
-        (
-            "Перенос игры",
-            "Проверяем копии миров и профиль",
-            "Оригиналы останутся на телефоне",
-        )
-    };
+    let [heading, info, help, last] = words(failed).map(|words| lang.text(words));
     page(&mut c, heading, 3);
     panel(&mut c, (60, 106, 520, 132), BORDER, INK);
     centered(&mut c, 320, 139, 2, info, TEXT);
     centered(&mut c, 320, 184, 2, help, if failed { GOLD } else { LIGHT });
-    centered(
-        &mut c,
-        320,
-        304,
-        2,
-        if failed {
-            "Не удаляй игру и её данные"
-        } else {
-            "Прогресс в Rust хранится отдельно"
-        },
-        GOLD,
-    );
+    centered(&mut c, 320, 304, 2, last, GOLD);
+}
+
+/// Заголовок, две строки в рамке и строка под ней.
+fn words(failed: bool) -> [&'static str; 4] {
+    if failed {
+        [
+            "Переезд не удался",
+            "Твои миры целы, но копии не записались",
+            "Освободи место и открой игру ещё раз",
+            "Не удаляй игру: вместе с ней пропадут миры",
+        ]
+    } else {
+        [
+            "Переезжаем!",
+            "Собираем твои миры и котика",
+            "Это займёт несколько секунд",
+            "Подожди, игра сейчас откроется",
+        ]
+    }
 }
