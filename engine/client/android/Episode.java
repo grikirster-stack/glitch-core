@@ -63,7 +63,8 @@ public final class Episode extends Activity {
     private static native String open(byte[] directory, boolean upgrade);
     private static native String prepare(byte[] directory);
     private static native void locale(byte[] language);
-    private static native void notice(int[] pixels, boolean failed);
+    private static native boolean moves(byte[] directory);
+    private static native void notice(int[] pixels, byte[] directory, boolean failed);
     private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
     private static native String pad();
     private static native void zone(int seconds);
@@ -134,7 +135,8 @@ public final class Episode extends Activity {
         }
         // Преобразование всех миров и их истории может занять несколько секунд.
         // Экран и системная кнопка «Назад» должны отзываться и в это время.
-        showTransfer(false);
+        // Переезжают один раз. Дальше копии только сверяются, и рассказывать не о чем.
+        if (moves(dir)) showTransfer(dir, false);
         new Thread(new Runnable() {
             @Override public void run() {
                 final String error = prepare(dir);
@@ -145,7 +147,7 @@ public final class Episode extends Activity {
                             startGame(dir, true);
                         } else {
                             Log.e(TAG, "ERROR " + error);
-                            showTransfer(true);
+                            showTransfer(dir, true);
                         }
                     }
                 });
@@ -170,9 +172,9 @@ public final class Episode extends Activity {
         return test ? getIntent().getIntExtra("ring", 0) * 1000L : 0;
     }
 
-    private void showTransfer(boolean failed) {
+    private void showTransfer(byte[] dir, boolean failed) {
         int[] pixels = new int[640 * 360];
-        notice(pixels, failed);
+        notice(pixels, dir, failed);
         ImageView page = new ImageView(this);
         page.setBackgroundColor(pixels[0]);
         page.setScaleType(ImageView.ScaleType.FIT_CENTER);

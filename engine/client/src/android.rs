@@ -97,15 +97,28 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pretend(
     }
 }
 
+/// Есть ли что переносить из версии на Godot.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_moves(env: Java, _: Java, path: Java) -> u8 {
+    directory(env, path)
+        .is_ok_and(|dir| crate::worlds::upgrade::is_ahead(&dir))
+        .into()
+}
+
 #[no_mangle]
 extern "system" fn Java_com_glitchcore_episode_Episode_notice(
     env: Java,
     _: Java,
     pixels: Java,
+    path: Java,
     failed: u8,
 ) {
+    let Ok(dir) = directory(env, path) else {
+        return;
+    };
+    let lang = crate::worlds::upgrade::language(&dir);
     let mut image = vec![0; WIDTH * HEIGHT];
-    crate::worlds::upgrade::notice(&mut image, failed != 0);
+    crate::worlds::upgrade::notice(&mut image, lang, failed != 0);
     unsafe { mur_pixels(env, pixels, image.as_ptr(), image.len() as i32) };
 }
 
