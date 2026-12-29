@@ -2,7 +2,7 @@
 //! проверили: [`crate::world::Aerial`].
 
 use super::{
-    puppets::{part, Cue},
+    puppets::{flower, part, Cue},
     scene, Act, HALF, MIDDLE,
 };
 use crate::{
@@ -11,6 +11,7 @@ use crate::{
     catalog::Rgba,
     math::{round, sin, Vec2},
 };
+use core::f64::consts::PI;
 
 const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
@@ -34,6 +35,9 @@ const OPENING: f32 = 22.0;
 /// Занавес открывается за столько секунд, и по краям от него остаются складки.
 const OPENS: f64 = 1.1;
 const FOLD: f32 = 4.0;
+/// Куда упадут цветы, через сколько секунд после конца их бросят и сколько они летят.
+const FLOWERS: [(f64, f64); 2] = [(-15.0, 0.5), (14.0, 0.9)];
+const FLIES: f64 = 0.7;
 /// Высота клетки.
 const STEP: f64 = 16.0;
 
@@ -48,6 +52,8 @@ pub struct Booth {
     pub age: f64,
     /// Часы рисунка.
     pub time: f64,
+    /// Мех котика, который смотрит сказку: в одной из них есть и он.
+    pub fur: Rgba,
     /// «Меньше глитча»: куклы стоят на своих местах.
     pub calm: bool,
 }
@@ -63,6 +69,7 @@ impl Booth {
         canvas.aside(self.middle(), |canvas| {
             self.stage(canvas);
             self.curtain(canvas);
+            self.flowers(canvas);
         });
     }
 
@@ -131,6 +138,7 @@ impl Booth {
             let at = at.rounded();
             let cue = Cue {
                 round: self.round,
+                fur: self.fur,
                 time,
                 spin,
                 room: (HALF - 2.0 - at.x()) as f32,
@@ -144,6 +152,24 @@ impl Booth {
                 }
                 prop.what.draw(canvas, cue);
             });
+        }
+    }
+
+    /// Конец сказки: зрители бросают на сцену цветы-звёзды. Летят они из-за ширмы и падают на край.
+    fn flowers(&self, canvas: &mut Canvas) {
+        if self.act != Act::Picture {
+            return;
+        }
+        for (right, starts) in FLOWERS {
+            let share = if self.calm {
+                1.0
+            } else {
+                ((self.age - starts) / FLIES).clamp(0.0, 1.0)
+            };
+            if share > 0.0 {
+                let up = f64::from(EDGE) - 12.0 * (1.0 - share) + 16.0 * sin(PI * share);
+                canvas.aside(Vec2::new(right, -up).rounded(), flower);
+            }
         }
     }
 

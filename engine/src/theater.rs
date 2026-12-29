@@ -69,6 +69,44 @@ enum Puppet {
     /// «Мур» и «хр-р» — значками.
     Purr,
     Snore,
+    /// Большой синий глаз. Глядит он вот так.
+    Eye(Glance),
+    /// Его зрачок посреди картинки.
+    Pupil,
+    /// Башня, а на ней тот же глаз.
+    Tower,
+    Moon,
+    /// Имя звезды этого котёнка: табличка с тремя нотами.
+    Tag(usize),
+    /// Телескоп на треноге, а в нём тот же глаз.
+    Telescope,
+    /// Котик того, кто смотрит сказку.
+    You,
+    /// Кольцо из семи поющих мордочек.
+    Choir(Voices),
+    /// Нота этого голоса летит вверх.
+    Note(usize),
+    /// Большое дерево с семью колокольчиками.
+    Tree,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Glance {
+    Ahead,
+    Left,
+    Right,
+    /// Ищет: туда-сюда.
+    Around,
+    Winks,
+}
+
+/// Кого в кольце видно. В темноте белеют одни рты.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Voices {
+    Nobody,
+    Everybody,
+    /// Только мордочку с этим голосом.
+    One(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

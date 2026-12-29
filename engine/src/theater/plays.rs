@@ -1,17 +1,19 @@
 //! Что куклы показывают в каждой строчке. Порядок сказок и строчек — как в [`crate::afar::tales::TALES`].
 
 use super::{
-    prop,
+    prop, Glance,
     Moves::{
         Breathes, Falls, Flies, Hops, Pushed, Pushes, Rises, Rolls, Slides, Still, Sways, Tossed,
         Tosses,
     },
     Puppet::{
-        Antenna, Asleep, Ball, Fish, Glint, Hill, Kir, Kitten, Murra, Paw, Purr, Radio, Snore,
-        Sock, Star, Thread, Tim, Waves,
+        Antenna, Asleep, Ball, Choir, Eye, Fish, Glint, Hill, Kir, Kitten, Moon, Murra, Note, Paw,
+        Pupil, Purr, Radio, Snore, Sock, Star, Tag, Telescope, Thread, Tim, Tower, Tree, Waves,
+        You,
     },
     Scene,
     Side::{Left, Right},
+    Voices,
 };
 use crate::afar::ROUND;
 
@@ -75,8 +77,8 @@ const FISH: [Scene; ROUND] = [
     ],
     &[
         prop(Antenna, 0, 0, Still),
-        prop(Tim, -15, 5, Hops),
-        prop(Kir, 15, 5, Hops),
+        prop(Tim, -12, 5, Hops),
+        prop(Kir, 12, 5, Hops),
     ],
 ];
 
@@ -94,13 +96,13 @@ const SOCK: [Scene; ROUND] = [
         prop(Sock(Left), -13, 17, Slides),
     ],
     &[
-        prop(Sock(Left), -16, 17, Sways),
-        prop(Sock(Left), -5, 17, Sways),
-        prop(Sock(Left), 6, 17, Sways),
-        prop(Sock(Left), 17, 17, Sways),
-        prop(Sock(Left), -11, 6, Sways),
+        prop(Sock(Left), -13, 17, Sways),
+        prop(Sock(Left), -4, 17, Sways),
+        prop(Sock(Left), 5, 17, Sways),
+        prop(Sock(Left), 14, 17, Sways),
+        prop(Sock(Left), -9, 6, Sways),
         prop(Sock(Left), 0, 6, Sways),
-        prop(Sock(Left), 11, 6, Sways),
+        prop(Sock(Left), 9, 6, Sways),
     ],
     &[
         prop(Star, -12, 22, Still),
@@ -118,7 +120,75 @@ const SOCK: [Scene; ROUND] = [
     ],
 ];
 
-pub(super) static PLAYS: [Play; 3] = [
+/// «Чей это большой глаз?»
+const EYE: [Scene; ROUND] = [
+    &[
+        prop(Star, -14, 21, Still),
+        prop(Star, 15, 20, Still),
+        prop(Eye(Glance::Ahead), 0, 13, Still),
+    ],
+    &[
+        prop(Star, -13, 21, Still),
+        prop(Star, 14, 19, Still),
+        prop(Tower, 0, 0, Still),
+    ],
+    &[
+        prop(Eye(Glance::Winks), -8, 13, Still),
+        prop(Kitten(2), 13, 18, Sways),
+        prop(Moon, 10, 10, Still),
+    ],
+    &[prop(Eye(Glance::Around), 0, 13, Still)],
+    &[
+        prop(Eye(Glance::Right), -8, 13, Still),
+        prop(Kitten(4), 11, 6, Hops),
+        prop(Tag(4), 10, 18, Still),
+    ],
+    &[
+        prop(Eye(Glance::Left), 8, 13, Still),
+        prop(Kitten(5), -10, 6, Hops),
+        prop(Tag(5), -11, 18, Still),
+    ],
+    &[
+        prop(Kitten(6), -12, 5, Hops),
+        prop(Telescope, 1, 0, Still),
+        prop(You, 12, 7, Sways),
+    ],
+];
+
+/// «Кто поёт на семь голосов?»
+const CHOIR: [Scene; ROUND] = [
+    &[
+        prop(Note(0), -15, 11, Still),
+        prop(Note(1), -10, 11, Still),
+        prop(Note(2), -5, 11, Still),
+        prop(Note(3), 0, 11, Still),
+        prop(Note(4), 5, 11, Still),
+        prop(Note(5), 10, 11, Still),
+        prop(Note(6), 15, 11, Still),
+    ],
+    &[prop(Choir(Voices::Nobody), 0, 13, Still)],
+    &[prop(Choir(Voices::Everybody), 0, 13, Still)],
+    &[
+        prop(Kitten(3), -12, 6, Hops),
+        prop(Note(3), -11, 17, Still),
+        prop(Choir(Voices::Everybody), 6, 13, Still),
+    ],
+    &[
+        prop(Kitten(4), -12, 6, Hops),
+        prop(Note(1), -11, 17, Still),
+        prop(Choir(Voices::One(1)), 6, 13, Still),
+    ],
+    &[
+        prop(Kitten(5), -12, 6, Hops),
+        prop(Kitten(1), 13, 6, Hops),
+        prop(Note(5), -6, 13, Still),
+        prop(Note(0), 1, 15, Still),
+        prop(Note(1), 7, 13, Still),
+    ],
+    &[prop(Tree, 0, 0, Still)],
+];
+
+pub(super) static PLAYS: [Play; 5] = [
     Play {
         lines: BALL,
         picture: MURRA,
@@ -129,6 +199,14 @@ pub(super) static PLAYS: [Play; 3] = [
     },
     Play {
         lines: SOCK,
+        picture: PICTURE,
+    },
+    Play {
+        lines: EYE,
+        picture: &[prop(Thread(ROUND), 0, 13, Still), prop(Pupil, 0, 13, Still)],
+    },
+    Play {
+        lines: CHOIR,
         picture: PICTURE,
     },
 ];

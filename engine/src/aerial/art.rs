@@ -33,6 +33,9 @@ const DARK_LAMP: Rgba = c(0x5A3A40);
 const FOX: [Rgba; 3] = [c(0xFFB066), c(0xE8743B), c(0xB8521E)];
 const FOX_EAR: Rgba = c(0xFFC2A8);
 const PHONES: [Rgba; 2] = [c(0xF48A7A), c(0xD9483B)];
+/// Накидка сказочника и её золотая кайма. Рыжая она, как «Лиса».
+const ROBE: [Rgba; 3] = FOX;
+const TRIM: Rgba = c(0xE3B341);
 const WAVE: Rgba = c(0xB8FFF0);
 /// Тень под точками волн: видно их и на светлом небе.
 const WAVE_RIM: Rgba = c(0x2F7E86);
@@ -296,8 +299,8 @@ impl Show {
             (Act::Cheers, true) if age < 1.6 => Gesture::Cheer(if hop > 1.5 { 1.0 } else { 0.0 }),
             (Act::Dances, true) => Gesture::Cheer(if hop > 1.0 { 1.0 } else { 0.0 }),
             (Act::Gasps | Act::Fox, true) if age < 1.4 => Gesture::Gasp,
-            // Лапка Тима на ручке настройки.
-            _ if is_tim => Gesture::Reach {
+            // Лапка Тима на ручке настройки. В театре её нет.
+            _ if is_tim && self.stage.is_none() => Gesture::Reach {
                 from: Vec2::new(3.0, torso + 1.0),
                 to: Vec2::new(10.0, -4.0),
             },
@@ -325,7 +328,9 @@ impl Show {
                 if let Some(face) = face {
                     draw_face(canvas, face, &pose, look.fur(), false);
                 }
-                if is_tim {
+                if self.stage.is_some() {
+                    robe(canvas, &pose, look.fur());
+                } else if is_tim {
                     phones(canvas, &pose);
                 }
             });
@@ -401,17 +406,35 @@ impl Show {
     }
 }
 
+/// Рисунок котика — лицом вправо. Смотрит влево — отражаем.
+fn mirrored(rect: Rect, facing: i32) -> Rect {
+    let x = if facing < 0 { -rect.right() } else { rect.x };
+    Rect { x, ..rect }
+}
+
+/// Оранжевая накидка до пят: в ней Тим и Кир ходят в «Звёздном зёрнышке», а здесь надевают её в день театра.
+fn robe(canvas: &mut Canvas, pose: &Pose, fur: Rgba) {
+    let (_, neck) = cat::tops(pose);
+    let flip = |x, y, w, h| mirrored(Rect::new(x, neck + y, w, h), pose.facing);
+    let cloth = [flip(-5.0, 2.0, 10.0, 7.0), flip(-6.0, 8.0, 12.0, 5.0)];
+    part(canvas, &cloth, ROBE[1]);
+    for (rect, color) in [
+        (flip(-5.0, 2.0, 2.0, 6.0), ROBE[2]),
+        (flip(-6.0, 8.0, 2.0, 5.0), ROBE[2]),
+        (flip(0.0, 6.0, 1.0, 6.0), ROBE[2]),
+        (flip(-6.0, 12.0, 12.0, 1.0), TRIM),
+        (flip(-4.0, 2.0, 9.0, 1.0), TRIM),
+    ] {
+        canvas.rect(rect, color);
+    }
+    part(canvas, &[flip(2.0, 8.0, 3.0, 2.0)], fur);
+    part(canvas, &[flip(2.0, 4.0, 3.0, 4.0)], ROBE[0]);
+}
+
 /// Наушники Тима: дужка за ушами и чашка.
 fn phones(canvas: &mut Canvas, pose: &Pose) {
     let (head, _) = cat::tops(pose);
-    let flip = |rect: Rect| Rect {
-        x: if pose.facing < 0 {
-            -rect.right()
-        } else {
-            rect.x
-        },
-        ..rect
-    };
+    let flip = |rect: Rect| mirrored(rect, pose.facing);
     let band = [
         Rect::new(-1.0, head - 1.0, 2.0, 2.0),
         Rect::new(-3.0, head, 2.0, 2.0),

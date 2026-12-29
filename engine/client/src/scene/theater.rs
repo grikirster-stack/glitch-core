@@ -24,7 +24,7 @@ const FROM: f64 = 70.;
 /// Букв в строке облачка. Тим и Кир говорят сбоку от сцены, выше своих ушек и имён, а гости — над крышей.
 const COLUMNS: usize = 24;
 const LOW: i32 = -48;
-const WIDE: usize = 30;
+const WIDE: usize = 36;
 /// Верх крыши над землёй и с какого расстояния видно, что это театр.
 const ROOF: f64 = 67.;
 const NAMED: f64 = 110.;
@@ -45,6 +45,7 @@ impl Scene {
             act: bill.act,
             age: bill.age,
             time: self.world.aerial.time,
+            fur: self.look.fur(),
             calm: self.less_glitch,
         })
     }
@@ -139,7 +140,8 @@ impl Scene {
             Speaker::Radist(who) => who,
             Speaker::Guest(guest) => {
                 let at = theater.seat(guest)?;
-                let low = (roof(site).y() - at.y()) as i32;
+                // Кайма и хвостик флажка не касаются.
+                let low = (roof(site).y() - at.y()) as i32 - 3;
                 return Some((at, self.bubble(&speech, WIDE, low), frame));
             }
         };

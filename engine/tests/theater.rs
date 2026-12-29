@@ -2,7 +2,10 @@
 //! балаганчика — тоже здесь.
 use mur_glitch_core::{
     aerial::{Site, Voice, FRAME_AROUND},
-    afar::{tales::tale, Name, ROUND},
+    afar::{
+        tales::{tale, TALES},
+        Name, ROUND,
+    },
     canvas::Canvas,
     catalog::Rgba,
     echo::song::{Shape, Song, SCALE},
@@ -393,8 +396,9 @@ fn the_end_is_remembered() {
     yard.next_morning();
     assert_eq!((yard.world.theater_round(), yard.act()), (None, None));
     assert_eq!(yard.world.theater_guests().count(), 0);
-    yard.live(1.);
-    assert!(yard.world.aerial.line().is_some(), "Тим и Кир у антенны");
+    // Колокольчики допели — и Тим с Киром снова говорят об антенне.
+    yard.live(12.);
+    assert!(yard.world.aerial.line().is_some());
 }
 
 /// Раз в неделю театр приходит сам, со старыми сказками по кругу.
@@ -524,8 +528,8 @@ fn theater_sheet() {
     std::fs::create_dir_all(&folder).unwrap();
     let (wide, tall) = (74, 78);
     for (name, age) in [("early", 0.5), ("late", 1.7)] {
-        let mut sheet = Sheet::new(wide * 9, tall * 3, Rgba::opaque(0x8FB8E8));
-        for round in 0..3 {
+        let mut sheet = Sheet::new(wide * 9, tall * TALES.len(), Rgba::opaque(0x8FB8E8));
+        for round in 0..TALES.len() {
             for column in 0..9 {
                 let act = match column {
                     0 => Act::Opens,
@@ -553,7 +557,7 @@ fn scenes() -> impl Iterator<Item = (usize, Act)> {
     let lines = (0..ROUND).map(Act::Line);
     let acts = [Act::Closed, Act::Opens, Act::Picture];
     let acts: Vec<_> = acts.into_iter().chain(lines).collect();
-    (0..3).flat_map(move |round| acts.clone().into_iter().map(move |act| (round, act)))
+    (0..TALES.len()).flat_map(move |round| acts.clone().into_iter().map(move |act| (round, act)))
 }
 
 fn booth(site: Site, (round, act): (usize, Act), age: f64, calm: bool) -> Booth {
@@ -563,6 +567,7 @@ fn booth(site: Site, (round, act): (usize, Act), age: f64, calm: bool) -> Booth 
         act,
         age,
         time: age,
+        fur: Rgba::opaque(0xF6EEE4),
         calm,
     }
 }

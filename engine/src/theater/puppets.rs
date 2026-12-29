@@ -1,6 +1,8 @@
 //! Куклы: каждая — несколько прямоугольников с контуром, как и весь реквизит радистов. Рисуются вокруг своей середины,
 //! палочку к ним приделывает балаганчик.
 
+mod seed;
+
 use super::{Puppet, Side};
 use crate::{
     afar::tales::tale,
@@ -12,6 +14,7 @@ use crate::{
     math::{cos, floor, round, sin, sqrt, Vec2},
 };
 use core::f64::consts::TAU;
+pub(super) use seed::flower;
 
 const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
@@ -48,11 +51,12 @@ fn dot(canvas: &mut Canvas, x: f32, y: f32, color: Rgba) {
     canvas.rect(Rect::new(x, y, 1.0, 1.0), color);
 }
 
-/// Что нужно кукле, кроме места: чья сказка, часы, насколько она повернулась и сколько точек от неё до правой
-/// кулисы.
+/// Что нужно кукле, кроме места: чья сказка, мех зрителя, часы, насколько она повернулась и сколько точек от неё до
+/// правой кулисы.
 #[derive(Clone, Copy)]
 pub(super) struct Cue {
     pub round: usize,
+    pub fur: Rgba,
     pub time: f64,
     pub spin: f64,
     pub room: f32,
@@ -63,7 +67,7 @@ impl Puppet {
     pub(super) fn stick(self) -> Option<f32> {
         Some(match self {
             Self::Fish => 5.0,
-            Self::Tim | Self::Kir | Self::Kitten(_) => 5.0,
+            Self::Tim | Self::Kir | Self::You | Self::Kitten(_) => 5.0,
             Self::Sock(_) => 5.0,
             Self::Star | Self::Glint => 2.0,
             _ => return None,
@@ -90,6 +94,16 @@ impl Puppet {
             Self::Murra => murra(canvas, cue.time),
             Self::Purr => purr(canvas, cue.time),
             Self::Snore => snore(canvas, cue.time),
+            Self::Eye(glance) => seed::eye(canvas, glance, cue.time),
+            Self::Pupil => seed::pupil(canvas),
+            Self::Tower => seed::tower(canvas, cue.time),
+            Self::Moon => seed::moon(canvas),
+            Self::Tag(which) => seed::tag(canvas, which),
+            Self::Telescope => seed::telescope(canvas, cue.time),
+            Self::You => seed::you(canvas, cue.fur),
+            Self::Choir(voices) => seed::choir(canvas, voices, cue.time),
+            Self::Note(which) => seed::note(canvas, which, cue.time),
+            Self::Tree => seed::tree(canvas, cue.time),
         }
     }
 }
