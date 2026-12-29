@@ -17,7 +17,10 @@ use crate::{
     render::Canvas,
     screen::{Device, STAGE},
     text::{self, wrap},
-    title::RULES,
+    title::{
+        settings::{CHATS, LOUDNESS},
+        RULES,
+    },
 };
 use cards::Card;
 pub(in crate::scene) use cards::Surprise;
@@ -85,8 +88,6 @@ const ACTIONS: [(u8, &str); 16] = [
     (b'P', "Подарок рассвета"),
 ];
 const LEAD: &str = "Нажми на клавишу действия, потом — новую. Esc — передумать.";
-const LOUDNESS: [&str; 4] = ["выключен", "тихо", "средне", "громко"];
-const CHATS: [&str; 3] = ["выключен", "только фразы", "фразы и свой текст"];
 /// На телефоне код отправляют через «Поделиться», на компьютере он ложится в буфер обмена.
 const ANDROID: bool = cfg!(target_os = "android");
 const SHARE: &str = if ANDROID {
