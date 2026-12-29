@@ -35,8 +35,11 @@ VERIFY = "verify_"
 QUIT_AFTER = "600"
 TIMEOUT = 420
 # Тесты Cargo сперва собираются. Медленной машине CI не хватало то 420 с (27.12.2026), то 660
-# (28.12.2026) — при том, что все дошедшие тесты были зелёные: рядом с ними сверялись системы.
+# (28 и 29.12.2026) — при том, что все дошедшие тесты были зелёные.
 TESTS_TIMEOUT = 660
+# Тесты считают целые миры. С оптимизацией сборка идёт на три минуты дольше, зато сами тесты — на пять
+# быстрее (замер в CI 29.12.2026: 274 + 171 с вместо 92 + 450). Проверки переполнения остаются.
+TESTS_OPT_LEVEL = ("CARGO_PROFILE_DEV_OPT_LEVEL", "1")
 IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 # Сколько систем сверять разом: Godot считает в один поток, и по очереди они идут девять минут.
 # В CI заняты все ядра, у себя — половина: рядом ещё работают.
@@ -155,6 +158,7 @@ def main(argv: list[str]) -> int:
         if not argv and part == 1:
             # Упал один набор — остальные всё равно пройдут: за прогон видно все поломки, а не первую.
             tests = cargo("test", "--workspace", "--no-fail-fast")
+            os.environ.setdefault(*TESTS_OPT_LEVEL)
             jobs.append(pool.submit(run, "Тесты Cargo", *tests, limit=TESTS_TIMEOUT))
         jobs += [pool.submit(check, name, *known[name], str(Path(data) / name)) for name in chosen]
         troubles = [trouble for trouble in (job.result() for job in jobs) if trouble]

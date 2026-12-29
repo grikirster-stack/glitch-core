@@ -123,12 +123,40 @@ jobs:
             engine/target/release/Meeting.mgw
           if-no-files-found: error
 
+  # У старых телефонов (armeabi-v7a) адреса 32-битные. Эмулятора для них нет, поэтому тесты идут на обычном процессоре
+  # в 32-битном режиме. Идут они рядом с проверкой на эмуляторе: вдвоём подряд это самая долгая часть прогона.
+  small:
+    name: Ядро и клиент на 32 битах
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Для musl у Rust есть и линкер, и libc: 32-битные библиотеки системы качать не надо, их зеркало порой молчит
+      # минут десять.
+      CARGO_TARGET_I686_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Тесты на 32 битах
+        run: |
+          rustup target add i686-unknown-linux-musl
+          cargo test --manifest-path engine/Cargo.toml --workspace --no-fail-fast --locked --offline --target i686-unknown-linux-musl
+      # По сети ходят только кнопки, а мир каждый считает сам (ADR-041), поэтому он один и тот же на 32 и на 64 битах.
+      - name: Мир одинаковый на 32 и на 64 битах
+        run: |
+          set -o pipefail
+          for target in i686-unknown-linux-musl x86_64-unknown-linux-gnu; do
+            cargo test --manifest-path engine/Cargo.toml --locked --offline --target $target --test snapshot -- --nocapture \
+              | grep '^мир ' > "$RUNNER_TEMP/worlds-$target.txt"
+          done
+          cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
+          cmp "$RUNNER_TEMP"/worlds-*.txt
+
   android:
     name: Сборка APK и запуск на Android
     needs: plan
     runs-on: ubuntu-24.04
-    # Обычно 15 минут, а на медленной машине уже и 21 (28.12.2026).
-    timeout-minutes: 35
+    # Обычно четверть часа, а на медленной машине и двадцать минут.
+    timeout-minutes: 30
     env:
       MUR_VERSION: ${{ needs.plan.outputs.version }}
       # Проверке PR хватит любого номера: этот APK никуда не уйдёт.
@@ -144,24 +172,6 @@ jobs:
         with:
           packages: platform-tools build-tools;35.0.0 platforms;android-35
           log-accepted-android-sdk-licenses: false
-      # У старых телефонов (armeabi-v7a) адреса 32-битные. Эмулятора для них нет, поэтому
-      # тесты идут на обычном процессоре в 32-битном режиме. Для musl у Rust есть и линкер,
-      # и libc: 32-битные библиотеки системы качать не надо, их зеркало порой молчит минут десять.
-      - name: Ядро и клиент на 32 битах
-        env:
-          CARGO_TARGET_I686_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
-          CARGO_PROFILE_DEV_OPT_LEVEL: 1
-        run: |
-          rustup target add i686-unknown-linux-musl
-          cargo test --manifest-path engine/Cargo.toml --workspace --no-fail-fast --locked --offline --target i686-unknown-linux-musl
-          # По сети ходят только кнопки, а мир каждый считает сам (ADR-041), поэтому он один и тот же
-          # на 32 и на 64 битах.
-          for target in i686-unknown-linux-musl x86_64-unknown-linux-gnu; do
-            cargo test --manifest-path engine/Cargo.toml --locked --offline --target $target --test snapshot -- --nocapture \
-              | grep '^мир ' > "$RUNNER_TEMP/worlds-$target.txt"
-          done
-          cat "$RUNNER_TEMP/worlds-i686-unknown-linux-musl.txt"
-          cmp "$RUNNER_TEMP"/worlds-*.txt
       # Тестовая игра и выпуск собираются разом из одних библиотек. Выпуск без подписи: ключ получает только job sign.
       - name: Собрать тестовую игру и выпуск
         run: |
@@ -342,7 +352,7 @@ jobs:
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, desktop, android, server, sign]
+    needs: [plan, desktop, small, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10

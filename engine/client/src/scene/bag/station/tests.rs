@@ -2,29 +2,37 @@
 //! пальцем, с клавиатуры и геймпадом.
 use super::*;
 use crate::{scene::Trip, Action, Button as Pad};
-use mur_glitch_core::campaign::{scope, Chapter, Station as Place};
-use std::collections::{BTreeSet, VecDeque};
+use mur_glitch_core::{
+    campaign::{scope, Chapter, Station as Place},
+    state::State,
+};
+use std::collections::{BTreeSet, HashSet, VecDeque};
 
 /// Приборы, на которых видно и слышно всё, что они умеют показать и ответить. Обход долгий, поэтому
-/// его помнят все проверки этого файла.
+/// его помнят все проверки этого файла: кто спросил первым, тот и обходит, остальные ждут его ответа.
 fn answers(device: Device) -> Vec<Dial> {
     static KNOWN: std::sync::Mutex<Vec<(Device, Vec<Dial>)>> = std::sync::Mutex::new(Vec::new());
-    let known = KNOWN
-        .lock()
-        .unwrap()
-        .iter()
-        .find(|(other, _)| *other == device)
-        .cloned();
-    if let Some((_, dials)) = known {
-        return dials;
+    let mut known = KNOWN.lock().unwrap();
+    if let Some((_, dials)) = known.iter().find(|(other, _)| *other == device) {
+        return dials.clone();
     }
     let dials = walk_answers(device);
-    KNOWN.lock().unwrap().push((device, dials.clone()));
+    known.push((device, dials.clone()));
     dials
 }
 
 fn walk_answers(device: Device) -> Vec<Dial> {
-    let mut hands = BTreeSet::from([format!("{:?}", Hands::default())]);
+    // У погрузки сотни тысяч положений. Ящики одинаковые: поменялись местами — положение то же.
+    let key = |hands: &Hands| {
+        let mut hands = hands.clone();
+        if let Hands::Walk(walk) = &mut hands {
+            walk.boxes.sort_by_key(|cell| (cell.x, cell.y));
+        }
+        let mut bytes = Vec::new();
+        hands.write(&mut bytes);
+        bytes
+    };
+    let mut hands = HashSet::from([key(&Hands::default())]);
     let mut words = BTreeSet::new();
     let mut found = vec![Dial::default()];
     let mut queue = VecDeque::from([Dial::default()]);
@@ -37,7 +45,7 @@ fn walk_answers(device: Device) -> Vec<Dial> {
             if words.insert((device.readout(&next.hands), next.note.clone())) {
                 found.push(next.clone());
             }
-            if hands.insert(format!("{:?}", next.hands)) {
+            if hands.insert(key(&next.hands)) {
                 queue.push_back(next);
             }
         }
