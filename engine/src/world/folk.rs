@@ -12,7 +12,7 @@ use super::{
     power::tick,
     quests::NPCS,
     spell::Cat,
-    GameWorld, Reply, Spell,
+    GameWorld, Memo, Reply, Spell,
 };
 use crate::{
     cat::Look,
@@ -781,6 +781,7 @@ impl GameWorld {
         let (words, talk) = self.hear_out(npc);
         self.end_conversation();
         self.villagers[npc].answer(words, me);
+        self.jot(Memo::Talked(Some(npc)));
         Some(Reply::Talked(talk))
     }
 }

@@ -5,7 +5,7 @@
 //! копать и строить на их месте можно, и тогда они переедут рядом. На Godot их нет, поэтому сверки с ней
 //! включают [`GameWorld::bell_only`], и радисты остаются дома.
 
-use super::{knock::Stage, GameWorld, Speech, STEP};
+use super::{knock::Stage, GameWorld, Memo, Speech, StoryStep, STEP};
 use crate::{
     aerial::{skit, Line, Site, Voice, RIG, SKITS, STAR_NOISE},
     catalog::Tile,
@@ -326,6 +326,11 @@ impl GameWorld {
         let talk = self.afar.talk();
         self.aerial.day = day;
         let skit = self.aerial.next_skit(day, is_dark, talk);
+        self.each_cat(|world| {
+            if world.hero.position.distance_to(site.root()) < SEEN {
+                world.jot(Memo::Story(StoryStep::Aerial));
+            }
+        });
         self.say_line(
             site,
             Play {

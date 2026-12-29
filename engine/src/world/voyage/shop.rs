@@ -7,6 +7,7 @@ use crate::{
     catalog::Item,
     inventory::{stow, Stack},
     sound::Sound,
+    world::Cause,
 };
 
 /// Дороже посылок не бывает.
@@ -85,7 +86,7 @@ impl GameWorld {
         } else if self.parcel_price(item) != Some(price) {
             return Some(Answer::Unsold);
         }
-        self.purse.spend_up_to(price as i32);
+        self.purse.spend_up_to(price as i32, Cause::Cargo);
         let count = self.parcel_size(item);
         let mut parcel = Stack::new(item, count);
         for chest in self.cargo_chests() {

@@ -1,7 +1,7 @@
 //! Рыбки за добрые дела (`Game.give_fish`, `Profile.credit_fish`). Кошельки хранятся в профиле.
 //! У каждой карты из мастерской свой счёт, а навыки всегда оплачивает общий.
 
-use super::GameWorld;
+use super::{Cause, GameWorld};
 use crate::{
     catalog::balance::{MURO_FISH, NEIGHBOUR_FISH, RAID_FISH, VOLCANO_FISH},
     godot::{Dictionary, Variant},
@@ -35,6 +35,9 @@ pub struct Purse {
     /// Сколько уже выдала каждая касса каждого мира. По этим распискам кошелёк не возьмёт те же
     /// рыбки второй раз, если игрок вернётся к старой записи мира.
     pub paid: BTreeMap<String, i64>,
+    /// За что рыбки пришли и ушли с начала шага.
+    #[state(skip)]
+    pub flow: Vec<(Cause, i32)>,
 }
 
 impl Purse {
@@ -65,25 +68,27 @@ impl Purse {
     pub(super) fn pay_skill(&mut self, price: u32) {
         if let Some((_, common)) = &mut self.map {
             *common -= i64::from(price);
+            self.flow.push((Cause::Skill, -(price as i32)));
         } else {
-            self.spend_up_to(price as i32);
+            self.spend_up_to(price as i32, Cause::Skill);
         }
     }
 
-    pub(super) fn earn(&mut self, count: i32) {
+    pub(super) fn earn(&mut self, count: i32, why: Cause) {
         if let Some(fish) = self.fish.as_mut().filter(|_| count > 0) {
             *fish += i64::from(count);
             self.earned += i64::from(count);
+            self.flow.push((why, count));
         }
     }
 
     /// Взять рыбок по расписке `serial`: она должна быть новее прежней.
-    fn credit(&mut self, key: String, serial: i64, count: i32) -> bool {
+    fn credit(&mut self, key: String, serial: i64, count: i32, why: Cause) -> bool {
         let known = self.paid.get(&key).copied().unwrap_or(0);
         let fresh = count > 0 && self.fish.is_some() && serial > known;
         if fresh {
             self.paid.insert(key, serial);
-            self.earn(count);
+            self.earn(count, why);
         }
         fresh
     }
@@ -92,7 +97,7 @@ impl Purse {
     pub(super) fn find(&mut self, place: &str) -> bool {
         let fresh = self.paid.insert(format!("secret_{place}"), 1).is_none();
         if fresh {
-            self.earn(SECRET);
+            self.earn(SECRET, Cause::Secret);
         }
         fresh
     }
@@ -103,25 +108,24 @@ impl Purse {
     }
 
     /// Потратить столько рыбок. `false` — столько нет.
-    pub(super) fn spend(&mut self, count: i32) -> bool {
-        let count = i64::from(count);
-        match &mut self.fish {
-            Some(fish) if *fish < count => false,
-            Some(fish) => {
-                *fish -= count;
-                true
-            }
-            None => true,
+    pub(super) fn spend(&mut self, count: i32, why: Cause) -> bool {
+        let has_enough = self.fish.is_none_or(|fish| fish >= i64::from(count));
+        if has_enough {
+            self.spend_up_to(count, why);
         }
+        has_enough
     }
 
     /// Потратить столько рыбок или сколько есть. Возвращает, сколько потрачено.
-    pub(super) fn spend_up_to(&mut self, count: i32) -> i32 {
+    pub(super) fn spend_up_to(&mut self, count: i32, why: Cause) -> i32 {
         let Some(fish) = &mut self.fish else {
             return count;
         };
         let spent = i64::from(count).min(*fish).max(0);
         *fish -= spent;
+        if spent > 0 {
+            self.flow.push((why, -(spent as i32)));
+        }
         spent as i32
     }
 }
@@ -269,7 +273,9 @@ impl GameWorld {
         let mut draws = draws.cloned().unwrap_or(Variant::Nil);
         let serial = draws.int(source, 0) + i64::from(count);
         let key = format!("{}{source}", self.cash_prefix());
-        let is_paid = self.purse.credit(key, serial, count);
+        let is_paid = self
+            .purse
+            .credit(key, serial, count, Cause::of_cash(source));
         if is_paid {
             draws.set(source, serial);
             self.set_game("fish_draws", draws);
@@ -280,7 +286,7 @@ impl GameWorld {
     /// Живой котик встретил рассвет.
     pub(super) fn pay_dawn(&mut self) {
         let key = format!("dawn_{}_{}", self.run(), self.uid);
-        if self.purse.credit(key, self.clock.day, DAWN) {
+        if self.purse.credit(key, self.clock.day, DAWN, Cause::Dawn) {
             self.recap.bonus(self.uid, DAWN);
         }
     }
@@ -288,13 +294,13 @@ impl GameWorld {
     /// Котик облетел планету. Второй раз за тот же рейс рыбок не будет.
     pub(super) fn pay_lap(&mut self) {
         let key = format!("lap_{}_{}", self.run(), self.uid);
-        self.purse.credit(key, self.voyage.flights, LAP);
+        self.purse.credit(key, self.voyage.flights, LAP, Cause::Lap);
     }
 
     /// Котик отбил налёт с этим номером. Загрузка перед боем второй раз рыбок не даст.
     pub(super) fn pay_raid(&mut self, number: i64) {
         let key = format!("raid_{}_{}", self.run(), self.uid);
-        self.purse.credit(key, number, RAID_FISH);
+        self.purse.credit(key, number, RAID_FISH, Cause::Raid);
     }
 }
 
@@ -308,14 +314,14 @@ impl GameWorld {
     pub(super) fn pay_quest(&mut self, npc: usize, done: i64, count: i32) {
         let (run, seed) = (self.run(), self.land.seed);
         let key = format!("quest_{run}_{seed}_{npc}_{}", self.uid);
-        self.purse.credit(key, done, count);
+        self.purse.credit(key, done, count, Cause::Quest);
     }
 
     /// Упала первая за ночь звезда: котик загадал желание, и в кошельке рыбка. `false` — сегодня
     /// желание уже было.
     pub fn wish(&mut self) -> bool {
         let key = format!("star_{}", self.run());
-        self.purse.credit(key, self.clock.day, 1)
+        self.purse.credit(key, self.clock.day, 1, Cause::Star)
     }
 
     /// Сегодня желание уже загадано.
@@ -327,25 +333,25 @@ impl GameWorld {
     /// Звездочёт принял замок.
     pub(super) fn pay_lock(&mut self) {
         let key = format!("lock_{}", self.run());
-        self.purse.credit(key, 1, LOCK);
+        self.purse.credit(key, 1, LOCK, Cause::Lock);
     }
 
     /// Пушок платит один раз за мир, даже при откате к записи до угощения.
     pub(super) fn pay_neighbour(&mut self) {
         let key = format!("neighbour_{}", self.run());
-        self.purse.credit(key, 1, NEIGHBOUR_FISH);
+        self.purse.credit(key, 1, NEIGHBOUR_FISH, Cause::Neighbour);
     }
 
     /// Котик дошёл до скелета мурозавра.
     pub(super) fn pay_skeleton(&mut self) {
         let key = format!("muro_{}_{}", self.run(), self.uid);
-        self.purse.credit(key, 1, MURO_FISH);
+        self.purse.credit(key, 1, MURO_FISH, Cause::Muro);
     }
 
     /// Расписка переживает откат мира к записи до первого подъёма.
     pub(super) fn pay_volcano(&mut self) {
         let key = format!("volcano_{}_{}", self.run(), self.uid);
-        self.purse.credit(key, 1, VOLCANO_FISH);
+        self.purse.credit(key, 1, VOLCANO_FISH, Cause::Volcano);
     }
 }
 

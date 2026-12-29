@@ -1,7 +1,7 @@
 //! Гость во сне (scripts/world/star_echo.gd): в первую спокойную ночь после третьего имени он прилетает в кресле,
 //! поёт имя рощи и слышит, как ему отвечает новая вещь. После пятого и седьмого имён — снова, и уже с цветами.
 
-use super::super::{GameWorld, STEP};
+use super::super::{GameWorld, Memo, StoryStep, STEP};
 use crate::{
     body::cell_of,
     catalog::balance::{NIGHT_END, NIGHT_START},
@@ -135,6 +135,7 @@ impl GameWorld {
         if chant.replies {
             if chant.echo > 0.0 {
                 singer.dream = guest.stage;
+                self.jot(Memo::Story(StoryStep::StarDream));
             }
             return;
         }
