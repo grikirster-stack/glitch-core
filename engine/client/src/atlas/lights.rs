@@ -41,10 +41,15 @@ pub(super) fn holds((x, y, wide, tall): Rect, (u, v): (i32, i32)) -> bool {
 }
 
 impl Lights {
+    /// Верхняя кнопка последнего кадра в этой точке страницы.
+    pub fn button(&self, at: (i32, i32)) -> Option<Rect> {
+        let drawn = self.drawn.borrow();
+        drawn.iter().rev().copied().find(|&area| holds(area, at))
+    }
+
     /// Нажали мышью или пальцем в этой точке страницы.
     pub fn press(&mut self, at: (i32, i32)) {
-        let drawn = self.drawn.get_mut().iter().rev();
-        let area = drawn.copied().find(|&area| holds(area, at));
+        let area = self.button(at);
         self.pressed = Some(Pressed { at, area, age: 0 });
     }
 

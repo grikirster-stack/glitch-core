@@ -5,7 +5,7 @@ use super::super::{
     *,
 };
 use super::*;
-use crate::{pad::Round, screen::Screen, worlds, App};
+use crate::{pad::Round, screen::Screen, worlds, App, HEIGHT, WIDTH};
 use mur_glitch_core::{
     beams::Device as Part,
     catalog::{Item, Machine, Tile},
@@ -96,6 +96,59 @@ fn flight_button_toggles_once_and_leaves_the_stick_free() {
     assert!(!scene.look(Key::Fly).on);
     live(&mut scene, 1.);
     assert!(scene.world.hero.on_ground);
+}
+
+/// Кнопку палец закрывает, но чувствует: телефон отвечает толчком, один раз за касание. От джойстика, прыжка и лапы
+/// он молчит: их не отпускают всю игру.
+#[test]
+fn a_finger_feels_the_buttons_and_not_the_jumps() {
+    let folder = std::env::temp_dir().join(format!("mur-touch-feel-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut app = App::game(&folder)
+        .unwrap()
+        .with_device(Device::Touch)
+        .at_menu();
+    // «Миры» в меню.
+    let (x, y) = (568, 300);
+    assert!(app.touch(0, x, y, true));
+    assert!(!app.touch(0, x + 1, y, true), "палец уже на кнопке");
+    assert!(!app.touch(1, 430, 146, true), "второй здесь не жмёт");
+    app.touch(1, 430, 146, false);
+    assert!(!app.touch(0, x, y, false));
+    // Атлас узнаёт свои кнопки, когда нарисован.
+    app.render(&mut [0; WIDTH * HEIGHT]);
+    assert!(!app.touch(0, 320, 354, true), "под «Играть» пусто");
+    app.touch(0, 320, 354, false);
+    let (x, y, wide, tall) = crate::atlas::PLAY;
+    let play = (x + wide / 2, y + tall / 2);
+    assert!(app.touch(0, play.0, play.1, true));
+    app.touch(0, play.0, play.1, false);
+
+    // Котик бежит, а второй палец жмёт кнопки.
+    let place = |app: &App, key| middle(app.scene.as_ref().unwrap().pad.key(key));
+    let stick = middle(app.scene.as_ref().unwrap().pad.stick);
+    assert!(!app.touch(0, stick.0, stick.1, true));
+    for (key, is_felt) in [
+        (Key::Jump, false),
+        (Key::Use, false),
+        (Key::Pulse, false),
+        (Key::Run, true),
+        (Key::Build, true),
+        (Key::Bag, true),
+    ] {
+        let (x, y) = place(&app, key);
+        assert_eq!(app.touch(1, x, y, true), is_felt, "{key:?}");
+        app.touch(1, x, y, false);
+    }
+    // Рюкзак открыт: теперь отвечают его клетки, а не пульт под ним.
+    let scene = app.scene.as_mut().unwrap();
+    assert!(scene.has_window());
+    let mut dots = (0..HEIGHT as i32).flat_map(|y| (0..WIDTH as i32).map(move |x| (x, y)));
+    let cell = dots.find(|&at| scene.on_button(at)).unwrap();
+    assert!(app.touch(1, cell.0, cell.1, true));
+    app.touch(1, cell.0, cell.1, false);
+    assert!(!app.touch(1, 1, 1, true), "мимо окна");
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

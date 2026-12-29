@@ -72,6 +72,18 @@ impl Scene {
         }
     }
 
+    /// Есть ли в этой точке кадра кнопка, на которую телефон отвечает толчком. На пульте это те, что открывают окно
+    /// или переключают: от прыжка и лапы он бы не умолкал.
+    pub fn on_button(&mut self, at: (i32, i32)) -> bool {
+        if self.has_window() || self.is_naming() || self.editor.is_some() {
+            let before = std::mem::replace(&mut self.pointer, at);
+            let button = self.button_under();
+            self.pointer = before;
+            return button.is_some();
+        }
+        self.by_touch() && !self.world.hero.is_dead() && self.switch_at(at)
+    }
+
     /// Сделать то, что делает нажатие, и зажечь кнопку. Сменилась страница — светиться нечему: ответ — она сама.
     pub(in crate::scene) fn light<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
         let (from, button) = (self.pointer, self.button_under());
