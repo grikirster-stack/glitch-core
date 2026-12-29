@@ -21,7 +21,7 @@ use crate::{
             PHAROS_HP, PHAROS_LURE_HP, PHAROS_RED_PERIOD, PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS,
             PHAROS_YELLOW_POWER, SENSOR_RANGE, SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
         },
-        Item, Machine as Kind, Tile,
+        Catalog, Item, Machine as Kind, Tile,
     },
     godot::Variant,
     inventory::Stack,
@@ -173,8 +173,8 @@ pub(super) fn flame(item: Item) -> u8 {
 
 impl Work {
     /// Состояние из записи постройки (`load_state`).
-    pub(super) fn read(kind: Kind, saved: &Variant, open: bool) -> Self {
-        if let Some(place) = Workplace::read(kind, saved) {
+    pub(super) fn read(kind: Kind, saved: &Variant, catalog: &Catalog, open: bool) -> Self {
+        if let Some(place) = Workplace::read(kind, saved, catalog) {
             return Self::Place(Box::new(place));
         }
         let sky = Sky { open, wait: 0.0 };
@@ -238,7 +238,7 @@ impl Work {
             Kind::Hoop => Self::Hoop(super::Score::read(saved)),
             Kind::WormBurrow => Self::Burrow(Box::new(Burrow::read(saved))),
             Kind::WormFeeder => Self::Feeder(Feeder::read(saved)),
-            Kind::Clockwork => Self::Console(Box::new(Console::read(saved))),
+            Kind::Clockwork => Self::Console(Box::new(Console::read(saved, catalog))),
             _ => Self::Idle,
         }
     }

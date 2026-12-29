@@ -119,7 +119,7 @@ impl Scene {
             let rect = (u + 1, v + 1, width - 2, height - 2);
             let focused = hot(area);
             if chosen {
-                title::panel(c, rect, title::MINT, title::shade(true, true));
+                title::panel(c, rect, title::MINT, title::CHOSEN);
             } else if !focused && matches!(button, Letter(_)) {
                 c.rect(u + 1, v + 1, width - 2, height - 2, title::INK);
             } else {

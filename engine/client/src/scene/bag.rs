@@ -11,6 +11,7 @@ mod logbook;
 mod neuron;
 mod orders;
 mod pause;
+mod press;
 mod progress;
 mod request;
 mod sample;
@@ -43,6 +44,7 @@ pub(super) use logbook::Logbook;
 pub(super) use neuron::NeuronPanel;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
+pub(super) use press::Pressed;
 pub(super) use sample::Sample;
 pub(super) use schemes::{Advisor, Page as SchemePage, SchemeBook};
 pub(super) use station::Station;
@@ -528,6 +530,10 @@ impl Scene {
     /// Нажали мышью или пальцем. `quick` — с Shift. Ответ — просьба меню паузы.
     pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) -> Option<Wish> {
         self.pointer = at;
+        self.light(|scene| scene.push(second, quick))
+    }
+
+    fn push(&mut self, second: bool, quick: bool) -> Option<Wish> {
         if self.is_paused() {
             return self.press_pause();
         }
@@ -568,7 +574,7 @@ impl Scene {
         } else if self.schemes.is_some() {
             return self.press_schemes();
         } else {
-            self.press_bag(at, second, quick);
+            self.press_bag(self.pointer, second, quick);
         }
         None
     }
@@ -732,6 +738,7 @@ impl Scene {
     /// Мышь или палец едут, не отрываясь.
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
+        self.slip();
         self.slide_display();
         self.slide_sample();
         self.slide_journal();
@@ -747,6 +754,10 @@ impl Scene {
 
     /// Палец отпустили. Если он не листал список, это нажатие на строку. Ответ — просьба окна.
     pub fn release_window(&mut self) -> Option<Wish> {
+        self.dim(Self::release)
+    }
+
+    fn release(&mut self) -> Option<Wish> {
         self.release_display();
         self.release_sample();
         self.release_journal();

@@ -167,6 +167,7 @@ func _run() -> void:
 	# Деревня стоит не там, где её теперь ставит генератор: миру больше месяца.
 	for i in 4:
 		files.append(_live(SEEDS[1 + i % 2], ["meadow", "snow", "hell", "forest"][i], i))
+	files.append(_resort())
 	# Миры прошлых релизов, как их записала сама старая игра.
 	for tag in RELEASES:
 		files.append(FileAccess.get_file_as_bytes("res://tools/fixtures/saves/%s.sav" % tag))
@@ -185,9 +186,18 @@ func _run() -> void:
 		case["lit"] = _lit()
 		case["lived"] = var_to_bytes(_save.gather())
 		cases.append(case)
+	load("res://scripts/world/world_pack.gd").clear()   # новые игры — без файла мира
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])
 	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh(), "kinds": _kinds(), "dawns": _dawns()})
+
+
+## Космосклон: у него свои блоки, небо и сутки. Сохранение начал сервер, и котика в нём нет — ставим своего.
+func _resort() -> PackedByteArray:
+	if not _open(FileAccess.get_file_as_bytes("res://worlds/save_kosmosklon.sav")):
+		return PackedByteArray()
+	_hero.global_position = _world.spawn_point
+	return _save.encode(_save.gather())
 
 
 ## Открыть файл, как это делает игра: навыки котик получает из профиля до загрузки.

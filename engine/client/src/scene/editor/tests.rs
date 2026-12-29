@@ -108,6 +108,22 @@ fn keyboard_and_mouse_pick_a_brush_and_f5_keeps_it_after_restart() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Кнопки панели отзываются на палец, а недоступные молчат.
+#[test]
+fn a_tool_shines_under_a_finger_unless_it_has_nothing_to_do() {
+    let (mut app, dir) = workshop("shine", Device::Touch);
+    let shines = |app: &App| app.scene.as_ref().unwrap().pressed.is_some();
+    tap(&mut app, "undo");
+    assert!(!shines(&app), "отменять ещё нечего");
+    tap(&mut app, "hand");
+    assert!(shines(&app));
+    for _ in 0..2 {
+        app.advance(250);
+    }
+    assert!(!shines(&app));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn swiping_scrolls_the_palette_and_only_a_tap_picks_and_folds_it() {
     let (mut app, dir) = workshop("swipe", Device::Touch);

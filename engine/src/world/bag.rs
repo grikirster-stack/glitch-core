@@ -4,7 +4,7 @@
 
 pub mod words;
 
-use super::{Building, Chest, GameWorld, LockNews, Memo};
+use super::{pack::HostKit, Building, Chest, GameWorld, LockNews, Memo};
 use crate::{
     body::center,
     catalog::{
@@ -242,23 +242,29 @@ impl GameWorld {
         if self.is_story() {
             return self.give_chapter_kit();
         }
-        // Добавка этого мира ложится первой.
-        for (item, count) in self.extra_kit().into_iter().chain(KIT) {
+        let [held, packed] = self.starter_kit();
+        for (item, count) in held {
             self.bag.add(&self.catalog, Stack::new(item, count as u32));
         }
-        for (item, count) in PACKED {
+        for (item, count) in packed {
             self.bag.pack(&self.catalog, Stack::new(item, count as u32));
+        }
+    }
+
+    /// Стартовый набор этого мира (`StarterKit.list`): что ложится в быстрый ряд, а что мимо него.
+    fn starter_kit(&self) -> [Vec<(Item, i32)>; 2] {
+        let HostKit { own, extra } = self.host_kit();
+        match own {
+            // Набор хозяина мира — вместо обычного.
+            Some(own) => [[own, extra].concat(), Vec::new()],
+            // Без него обычный, но добавка ложится первой.
+            None => [[&extra[..], &KIT].concat(), PACKED.into()],
         }
     }
 
     /// В рюкзаке ровно стартовый набор.
     pub(super) fn has_only_kit(&self) -> bool {
-        let kit: Vec<(Item, i32)> = self
-            .extra_kit()
-            .into_iter()
-            .chain(KIT)
-            .chain(PACKED)
-            .collect();
+        let kit = self.starter_kit().concat();
         let whole: i32 = kit.iter().map(|(_, count)| count).sum();
         let held: u32 = self.bag.slots.iter().map(|slot| slot.count).sum();
         // Одна и та же вещь бывает и в обычном наборе, и в добавке.

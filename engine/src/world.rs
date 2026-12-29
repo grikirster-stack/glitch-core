@@ -161,7 +161,7 @@ pub use owners::{LockNews, Padlock, Sign, Signs, LOCKS};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
-pub use playtest::{Record, Sight};
+pub use playtest::{Chart, Record, Sight};
 pub use plight::Plight;
 pub use potion::{
     words::{blend_halves, blend_name, cure_name},
@@ -721,7 +721,8 @@ impl GameWorld {
 
     fn start(mut land: World, player: Player) -> Self {
         let ores = Ores::count(&land.tiles);
-        let cells = Cells::new(&Catalog::new(land.biome), core::mem::take(&mut land.tiles));
+        let tiles = core::mem::take(&mut land.tiles);
+        let cells = Cells::new(&land.catalog(), tiles);
         let machines = core::mem::take(&mut land.machines);
         let clock = Clock {
             time: START_TIME,
@@ -779,17 +780,19 @@ impl GameWorld {
         let mut file = rest.take("world");
         let pal = Pal::read(rest.get("game"));
         let (mut rules, mut host_cards) = (Rules::default(), Vec::new());
+        let mut catalog = Catalog::new(biome);
         let plan = match (&story, pack, &pal) {
             (Some(_), ..) => Plan::Story,
             (None, Some(Pack::Canvas(_)), _) => Plan::Flat,
             (None, Some(Pack::Town(town)), _) => {
                 (rules, host_cards) = (town.rules, town.cards);
+                catalog = Catalog::with_pack(biome, &town.shape.blocks, &[]);
                 Plan::Town(town.shape.into())
             }
             (None, None, Some((pal, _))) => Plan::Star(pal.name, pal.temper),
             (None, None, None) => Plan::Full,
         };
-        let cells = restore_cells(&Catalog::new(biome), &mut file);
+        let cells = restore_cells(&catalog, &mut file);
         let refuge = match plan {
             Plan::Full | Plan::Story => World::refuge(summary.seed, biome),
             Plan::Flat | Plan::Town(_) | Plan::Star(..) => Place::Surface,
@@ -809,7 +812,7 @@ impl GameWorld {
             day: summary.day,
             seconds: game.float("game_time", 0.0),
             pace: Pace::from_file(summary.creative, game.int("clock_mode", 0)),
-            held: None,
+            ..Clock::default()
         };
         let mut records = match rest.take("machines") {
             Variant::Array(records) => records,
@@ -951,10 +954,10 @@ impl GameWorld {
         records: Vec<Variant>,
         player: Player,
     ) -> Self {
-        let catalog = Catalog::new(land.biome);
+        let catalog = land.catalog();
         let terminals = land.terminals.iter().map(|terminal| terminal.cell);
         let lights = Lights::new(&catalog, cells.tiles(), &land.vents, terminals);
-        let (buildings, mut beams) = restore_buildings(records, &cells, &clock);
+        let (buildings, mut beams) = restore_buildings(records, &catalog, &cells, &clock);
         // Открытые двери на луче ищут заново, даже если светить нечему.
         beams.mark_dirty();
         let mut backs = vec![0; WIDTH * HEIGHT].into_boxed_slice();
@@ -967,6 +970,7 @@ impl GameWorld {
         // Яблоню двора генератор сажает последней.
         let yard_apple = land.has_yard.then(|| wild.len() - 1);
         land.tiles = Box::default();
+        land.blocks.clear();
         land.machines.clear();
         let traits = Traits {
             auto_step: player.auto_step,
@@ -1782,6 +1786,7 @@ fn restore_backs(file: &Variant, is_wide: bool) -> Box<[u8]> {
 /// Поставить постройки (`Save._place_machines`). Снятых с производства видов здесь нет.
 fn restore_buildings(
     records: Vec<Variant>,
+    catalog: &Catalog,
     cells: &Cells,
     clock: &Clock,
 ) -> (Vec<Building>, Beams) {
@@ -1790,7 +1795,7 @@ fn restore_buildings(
     let mut buildings = Vec::new();
     let mut beams = Beams::default();
     for record in records {
-        let building = Building::read(record, open);
+        let building = Building::read(record, catalog, open);
         let Some(building) = building.filter(|b| taken.insert(b.cell)) else {
             continue;
         };

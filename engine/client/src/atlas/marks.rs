@@ -89,6 +89,7 @@ impl App {
         }
 
         page(c, lang.text("Знаки цвета на лучах"), 3);
+        pointer.cover();
         for (x, mask) in (110..).step_by(70).zip([1, 2, 4, 3, 6, 5, 7]) {
             let color = ink(BEAM[usize::from(mask)]);
             c.rect(x - 29, 112, 58, 4, color);

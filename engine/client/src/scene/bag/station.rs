@@ -5,6 +5,7 @@ mod tests;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT, TITLE},
+    press,
     steer::nearest,
     Area, Scene,
 };
@@ -337,6 +338,11 @@ impl Scene {
         }
     }
 
+    pub(super) fn station_under(&self) -> Option<press::Button> {
+        let places = self.station_places(self.station.as_ref()?)?;
+        press::button_at(self.cursor(), places.buttons)
+    }
+
     pub(super) fn press_station(&mut self) {
         let at = self.cursor();
         if self.bench().close.holds(at) {
@@ -423,7 +429,8 @@ impl Scene {
                 _ => last,
             });
         } else if self.window.steered {
-            self.press_station();
+            self.light(Self::press_station);
+            self.let_go();
         } else if is_only {
             self.operate(0);
         } else {

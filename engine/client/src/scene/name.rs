@@ -374,7 +374,15 @@ impl Scene {
     pub(super) fn draw_name(&self, canvas: &mut Canvas) {
         if let Some(name) = self.name() {
             name.draw(self, canvas);
+            self.draw_pressed(canvas);
         }
+    }
+
+    /// Клавиша окошка под мышью или пальцем: где она в кадре и какая.
+    pub(super) fn name_under(&self) -> Option<(Area, String)> {
+        let mut keys = self.name()?.keys(Layout::new(self.shape, self.device));
+        let (row, col, area) = keys.find(|&(_, _, area)| inside(area, self.pointer))?;
+        Some((area, format!("{row} {col}")))
     }
 }
 
@@ -406,10 +414,10 @@ impl App {
     pub(crate) fn name_press(&mut self, at: (i32, i32)) {
         let Some(scene) = &mut self.scene else { return };
         let (shape, device) = (scene.shape, scene.device);
-        let done = scene
-            .name_mut()
-            .and_then(|name| name.press(shape, device, at));
+        scene.pointer = at;
+        let done = scene.light(|scene| scene.name_mut()?.press(shape, device, at));
         if let Some(save) = done {
+            scene.pressed = None;
             self.close_name_box(save);
         }
     }

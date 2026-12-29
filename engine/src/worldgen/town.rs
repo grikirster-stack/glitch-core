@@ -4,7 +4,7 @@
 
 use super::{hidden::HALF, Area, Cell, Machine, World, CAMP, H, W};
 use crate::{
-    catalog::{Catalog, Item, Machine as Kind, Place, Tile},
+    catalog::{Item, Machine as Kind, Names, Place, Tile},
     clockwork::Tape,
     godot::Variant,
     inventory::{stow, Stack},
@@ -147,19 +147,20 @@ fn aside(part: &Variant) -> Option<i32> {
 }
 
 /// `[["ПРЕДМЕТ", сколько], …]`, не больше `most` строк. `None` — такого предмета нет.
-pub(crate) fn stacks(list: &[Variant], most: usize) -> Option<Vec<Stack>> {
+pub(crate) fn stacks(list: &[Variant], most: usize, names: Names) -> Option<Vec<Stack>> {
     let line = |line: &Variant| {
         let [item, count] = line.as_array()? else {
             return None;
         };
-        let item = Item::from_key(item.as_str()?).or_else(|| Item::dropped(item.as_str()?))?;
+        let item = item.as_str()?;
+        let item = names.item(item).or_else(|| Item::dropped(item))?;
         Some(Stack::new(item, count.as_int()?.clamp(1, 999) as u32))
     };
     list.iter().take(most).map(line).collect()
 }
 
 /// Машина рисунка: её вид и поля записи — поворот и настройки (`WorldPack._machine_spec`).
-fn machine(spec: &Variant) -> Option<Dot> {
+fn machine(spec: &Variant, names: Names) -> Option<Dot> {
     let item = Item::from_key(spec.text("item", ""))?;
     let Place::Machine(kind) = item.place() else {
         return None;
@@ -175,7 +176,7 @@ fn machine(spec: &Variant) -> Option<Dot> {
         let value = match (key, &value) {
             // Лента и образец груза записаны словами.
             ("tape", Variant::String(words)) => Tape::from_words(words)?.numbers().collect(),
-            ("want", Variant::String(item)) => i64::from(Item::from_key(item)?.0).into(),
+            ("want", Variant::String(item)) => i64::from(names.item(item)?.0).into(),
             (_, Variant::Float(n)) if *n == f64::from(*n as i32) => i64::from(*n as i32).into(),
             (_, Variant::Array(list)) => {
                 let numbers = list.iter().map(Variant::as_int);
@@ -189,7 +190,7 @@ fn machine(spec: &Variant) -> Option<Dot> {
 }
 
 impl Build {
-    fn read(saved: &Variant, number: usize) -> Option<Self> {
+    fn read(saved: &Variant, number: usize, names: Names) -> Option<Self> {
         let unnamed = alloc::format!("постройка {}", number + 1);
         let rows: Vec<&str> = saved
             .list("rows")
@@ -208,11 +209,11 @@ impl Build {
                 key.chars().eq([sign])
             });
             match known {
-                Some((_, spec @ Variant::Dictionary(_))) => machine(spec),
+                Some((_, spec @ Variant::Dictionary(_))) => machine(spec, names),
                 Some((_, value)) => match value.as_str()? {
                     "keep" => Some(Dot::Keep),
                     "chest" => Some(Dot::Chest),
-                    tile => Tile::from_key(tile).map(|tile| Dot::Tile(tile.0)),
+                    tile => names.tile(tile).map(|tile| Dot::Tile(tile.0)),
                 },
                 None if sign == ' ' => Some(Dot::Keep),
                 None if sign == '.' => Some(Dot::Tile(AIR)),
@@ -237,26 +238,26 @@ impl Build {
             ground: whole(saved, "ground", 0, (0, 160)),
             wide: wide as i32,
             rows,
-            chest: stacks(saved.list("chest"), 8)?,
+            chest: stacks(saved.list("chest"), 8, names)?,
         })
     }
 }
 
 impl Keeper {
     /// `None` — имени нет, и соседа тоже.
-    fn read(saved: &Variant, builds: &[Build]) -> Option<Self> {
-        let names = |key| -> Option<Vec<String>> {
-            let names = saved.list(key).iter().map(|name| {
+    fn read(saved: &Variant, builds: &[Build], names: Names) -> Option<Self> {
+        let own = |key| -> Option<Vec<String>> {
+            let builds = saved.list(key).iter().map(|name| {
                 let name = cut(name.as_str()?, 40);
                 let is_known = builds.iter().any(|build| build.name == name);
                 is_known.then_some(name)
             });
-            names.collect()
+            builds.collect()
         };
         let port = saved
             .get("port")
             .filter(|port| port.as_dictionary().is_some());
-        let (mut keeps, library) = (names("keeps")?, names("library")?);
+        let (mut keeps, library) = (own("keeps")?, own("library")?);
         if !keeps.is_empty() {
             keeps.extend(library.iter().cloned());
         }
@@ -265,7 +266,7 @@ impl Keeper {
             x: aside(saved),
             keeps,
             library,
-            stock: stacks(saved.list("stock"), STOCK)?,
+            stock: stacks(saved.list("stock"), STOCK, names)?,
             kit: whole(saved, "kit", 0, (0, 99)).into(),
             port: port.map(|port| Port {
                 at: exact(port, "at"),
@@ -282,14 +283,14 @@ impl Keeper {
 
 impl Builds {
     /// Разделы `structures` и `keeper`. `None` — в них то, чего здесь не построить.
-    pub fn read(file: &Variant) -> Option<Self> {
+    pub fn read(file: &Variant, names: Names) -> Option<Self> {
         let builds = file.list("structures").iter().take(BUILDS).zip(0..);
-        let list = builds.map(|(saved, number)| Build::read(saved, number));
+        let list = builds.map(|(saved, number)| Build::read(saved, number, names));
         let list: Vec<Build> = list.collect::<Option<_>>()?;
         let keeper = file.get("keeper");
         let keeper = keeper.filter(|keeper| !keeper.text("name", "").trim().is_empty());
         let keeper = match keeper {
-            Some(saved) => Some(Keeper::read(saved, &list)?),
+            Some(saved) => Some(Keeper::read(saved, &list, names)?),
             None => None,
         };
         Some(Self { list, keeper })
@@ -345,7 +346,7 @@ impl World {
     }
 
     fn is_solid(&self, x: i32, y: i32) -> bool {
-        Tile(self.tile(x, y)).is_solid()
+        Tile(self.tile(x, y)).is_solid(&self.blocks)
     }
 
     fn is_empty(&self, cell: Cell) -> bool {
@@ -458,7 +459,7 @@ impl World {
         let fields = fields.map(|(key, value)| (key.to_owned(), value));
         self.place_machine(post, Machine::Drawn(Kind::KeeperPost, fields.into()));
         // Запас раскладывают по ячейкам, как положил бы котик.
-        let (catalog, mut slots) = (Catalog::new(self.biome), [Stack::EMPTY; SLOTS]);
+        let (catalog, mut slots) = (self.catalog(), [Stack::EMPTY; SLOTS]);
         for &parcel in &keeper.stock {
             stow(&catalog, &mut slots, parcel);
         }

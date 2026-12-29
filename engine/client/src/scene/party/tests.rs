@@ -249,7 +249,10 @@ fn friends_meet_walk_and_part() {
 fn everyone_keeps_a_record_without_the_nick_of_a_friend() {
     let read = |player: &Player| {
         let folder = fs::read_dir(player.folder.join("playtest")).expect("записи есть");
-        let files: Vec<_> = folder.map(|file| file.unwrap().path()).collect();
+        let files = folder.map(|file| file.unwrap().path());
+        // Рядом с записью лежит и карта пути.
+        let is_page = |file: &std::path::PathBuf| file.extension().is_some_and(|kind| kind == "md");
+        let files: Vec<_> = files.filter(is_page).collect();
         assert_eq!(files.len(), 1, "{files:?}");
         let page = fs::read_to_string(&files[0]).unwrap();
         for nick in ["Мура", "Пушок"] {

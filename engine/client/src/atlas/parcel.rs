@@ -206,6 +206,7 @@ impl App {
             return false;
         };
         title::page(c, lang.text("Файл мира"), 3);
+        pointer.cover();
         let label = text::cut(&card.label, text::fit(592));
         title::centered(c, 320, 54, 1, &label, title::LIGHT);
         let key = |on_keys: &'static str, on_pad: &'static str| match self.device {

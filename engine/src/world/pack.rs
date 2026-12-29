@@ -3,14 +3,15 @@
 //! Ровная площадка мастерской — один конкретный текст Creative.canvas_text. Файл хранит JSON.stringify с сортировкой
 //! ключей. Могут отличаться три переводные строки и край, в котором начинали.
 //!
-//! Мир сервера (docs/world-packs.md) — край со своей землёй и своими правилами, а в файле ещё рассказ о нём, постройки и
-//! сосед. Постройки уже стоят в сохранении, сосед в Rust пока не живёт. Мир со своими блоками, рецептами или жителями не
-//! открываем: без них он был бы другим.
+//! Мир сервера (docs/world-packs.md) — край со своей землёй, правилами, небом и блоками, а в файле ещё рассказ о нём,
+//! постройки и сосед. Постройки уже стоят в сохранении, сосед в Rust пока не живёт. Мир со своими рецептами или жителями
+//! не открываем: без них он был бы другим.
 use super::{Biome, Error, GameWorld, Player, Variant, World};
 use crate::{
-    catalog::Item,
+    catalog::{Item, Names, PackBlock},
     clockwork::{cards::Card, Tape},
     inventory::Stack,
+    sky::Dome,
     state::State,
     weather::Mode,
     worldgen::{
@@ -32,7 +33,7 @@ pub(super) enum Pack {
     Town(Box<Town>),
 }
 
-/// Мир сервера: какая в нём земля, чего на ней бояться и какие перфокарты оставил хозяин.
+/// Мир сервера: какая в нём земля, какие правила и какие перфокарты оставил хозяин.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Town {
     pub shape: Shape,
@@ -40,9 +41,11 @@ pub(super) struct Town {
     pub cards: Vec<Card>,
 }
 
-/// Чего бояться в этом мире. Обычный мир — [`Rules::default`].
+/// Чего бояться в этом мире и как в нём идёт время. Обычный мир — [`Rules::default`].
 #[derive(Clone, Copy, Debug, PartialEq, State)]
 pub struct Rules {
+    /// Во сколько раз сутки длиннее обычных.
+    pub day: f64,
     /// Во сколько раз опаснее ночь. Ноль — теней нет.
     pub danger: f64,
     /// Во сколько раз больнее падать.
@@ -56,6 +59,7 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
+            day: 1.,
             danger: 1.,
             fall: 1.,
             ninjas: true,
@@ -66,8 +70,36 @@ impl Default for Rules {
     }
 }
 
+/// Что хозяин мира даёт новичку: вещи и сколько их.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct HostKit {
+    /// Свой набор вместо обычного (`rules.starter_kit`).
+    pub own: Option<Vec<(Item, i32)>>,
+    /// Добавка (`rules.starter_extra`).
+    pub extra: Vec<(Item, i32)>,
+}
+
+impl HostKit {
+    /// `None` — такого предмета нет.
+    fn read(laws: &Variant, names: Names) -> Option<Self> {
+        let lines = |key, most| -> Option<Vec<(Item, i32)>> {
+            let stacks = stacks(laws.list(key), most, names)?;
+            let line = |stack: Stack| (stack.item, stack.count as i32);
+            Some(stacks.into_iter().map(line).collect())
+        };
+        let own = match laws.get("starter_kit") {
+            Some(_) => Some(lines("starter_kit", KIT)?),
+            None => None,
+        };
+        Some(Self {
+            own,
+            extra: lines("starter_extra", EXTRA)?,
+        })
+    }
+}
+
 /// Разделы файла мира, которых здесь ещё нет.
-const FOREIGN: [&str; 3] = ["blocks", "recipes", "npcs"];
+const FOREIGN: [&str; 2] = ["recipes", "npcs"];
 /// Числа, которые здесь ещё всегда обычные.
 const LAND: [(&str, f64); 4] = [
     ("height", 44.),
@@ -75,15 +107,15 @@ const LAND: [(&str, f64); 4] = [
     ("lava", 1.),
     ("trees", 1.),
 ];
-const LAWS: [(&str, f64); 6] = [
-    ("day_length", 1.),
+const LAWS: [(&str, f64); 5] = [
     ("gravity", 1.),
     ("jump", 1.),
     ("regrow", 1.),
     ("fatigue", 1.),
     ("gifts", 1.),
 ];
-/// Вещей в добавке к стартовому набору — не больше.
+/// Вещей в своём стартовом наборе и в добавке к нему — не больше.
+const KIT: usize = 12;
 const EXTRA: usize = 8;
 
 const AUTHOR: &str = r#"{"author":"#;
@@ -139,10 +171,11 @@ impl Town {
         let (land, laws) = (part("world"), part("rules"));
         let is_known = FOREIGN.iter().all(|key| file.list(key).is_empty())
             && is_usual(land, &LAND)
-            && is_usual(laws, &LAWS)
-            && laws.get("starter_kit").is_none()
-            && extra(laws).is_some();
+            && is_usual(laws, &LAWS);
         (is_known && file.text("format", "") == "glitch-world/1").then_some(())?;
+        let blocks = PackBlock::read_all(file)?;
+        let names = Names(&blocks);
+        HostKit::read(laws, names)?;
         let ores = land.get("ores").and_then(Variant::as_dictionary);
         let mut ores = ores.into_iter().flat_map(|ores| &ores.0);
         ores.all(|(_, share)| share.as_float() == Some(1.))
@@ -166,7 +199,9 @@ impl Town {
             density: times(plants, "density", 3.),
             wild,
             weather: Mode::named(land.text("weather", "")),
-            builds: Builds::read(file)?,
+            dome: Dome::read(land),
+            builds: Builds::read(file, names)?,
+            blocks,
         };
         let mobs = laws.get("mobs").unwrap_or(&Variant::Nil);
         let danger = if laws.flag("phantoms", true) {
@@ -175,6 +210,7 @@ impl Town {
             0.
         };
         let rules = Rules {
+            day: laws.float("day_length", 1.).clamp(0.25, 4.),
             danger,
             fall: times(laws, "fall_damage", 3.),
             ninjas: mobs.flag("ninja", true),
@@ -201,13 +237,6 @@ impl Town {
 fn keeper(file: &Variant) -> Option<String> {
     let name = file.get("keeper")?.text("name", "").trim();
     (!name.is_empty()).then(|| name.chars().take(NICK).collect())
-}
-
-/// Добавка к стартовому набору. `None` — такого предмета нет.
-fn extra(laws: &Variant) -> Option<Vec<(Item, i32)>> {
-    let stacks = stacks(laws.list("starter_extra"), EXTRA)?;
-    let line = |stack: Stack| (stack.item, stack.count as i32);
-    Some(stacks.into_iter().map(line).collect())
 }
 
 /// Признак холста не зависит от режима игры. При перелёте исходный текст
@@ -276,15 +305,18 @@ impl GameWorld {
     /// Мир только что поднят: правила в нём такие.
     pub(super) fn set_rules(&mut self, rules: Rules) {
         self.rules = rules;
+        self.clock.length = rules.day;
         self.traits.world_fall_damage = rules.fall;
         self.catalog.has_guests = self.has_guests();
     }
 
-    /// Что в этом мире дают котику сверх обычного набора (`rules.starter_extra`).
-    pub(super) fn extra_kit(&self) -> Vec<(Item, i32)> {
-        let file = self.pack_file();
-        let laws = file.as_ref().and_then(|file| file.get("rules"));
-        laws.and_then(extra).unwrap_or_default()
+    /// Что в этом мире дают новичку.
+    pub(super) fn host_kit(&self) -> HostKit {
+        let kit = self.pack_file().and_then(|file| {
+            let blocks = PackBlock::read_all(&file)?;
+            HostKit::read(file.get("rules")?, Names(&blocks))
+        });
+        kit.unwrap_or_default()
     }
 
     /// Как зовут соседа, который держит этот мир. Сам он в Rust ещё не переехал: стоят его табличка и сундук.

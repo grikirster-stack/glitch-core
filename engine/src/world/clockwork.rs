@@ -11,11 +11,7 @@ mod window;
 
 pub use window::ConsoleOp;
 
-use super::{
-    item,
-    work::{can_order, Ground},
-    GameWorld, Work, STEP,
-};
+use super::{item, work::Ground, GameWorld, Work, STEP};
 use crate::{
     beams::Device,
     body::{center, TILE},
@@ -23,7 +19,7 @@ use crate::{
         balance::{
             CLOCKWORK_CARRY, CLOCKWORK_LEASH, CLOCKWORK_PAINT, CLOCKWORK_TICK, CLOCKWORK_TICK_SLOW,
         },
-        Item,
+        Catalog, Item,
     },
     clockwork::{
         tasks::{Run, Solved},
@@ -156,7 +152,7 @@ impl Console {
         self.phase == Phase::Done && self.steps > 0
     }
 
-    pub fn read(saved: &Variant) -> Self {
+    pub fn read(saved: &Variant, catalog: &Catalog) -> Self {
         let cells = saved.list("tape").iter();
         let tape = Tape::new(cells.filter_map(|cell| Cmd::read(cell.as_int()?)));
         let long = tape.len() as i64;
@@ -212,7 +208,11 @@ impl Console {
                 .get("hold_from")
                 .and_then(super::cell)
                 .filter(|_| is_held),
-            want: if can_order(want) { want } else { Item::NONE },
+            want: if catalog.can_order(want) {
+                want
+            } else {
+                Item::NONE
+            },
             paint,
             run: None,
             boss: 0,

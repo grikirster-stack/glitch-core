@@ -396,9 +396,13 @@ impl App {
             return;
         };
         let pointer = self.atlas_pointer();
+        pointer.cover();
         if let Some(entry) = &card.entry {
-            let at = pointer.0.and_then(|(x, y)| entry.hit(x, y));
-            entry.draw(c, at.is_none() && self.device != Device::Touch, at, false);
+            let pressed = self.lights.at();
+            let at = pressed.or(pointer.at);
+            let at = at.and_then(|(x, y)| entry.hit(x, y));
+            let is_framed = at.is_none() && self.device != Device::Touch;
+            entry.draw(c, is_framed, at, pressed.is_some());
             return;
         }
         let over = |[x, y, w, h]: [i32; 4]| pointer.over((x, y, w, h));

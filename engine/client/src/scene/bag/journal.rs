@@ -10,6 +10,7 @@ mod world;
 
 use super::{
     draw::{CELL, DIM, EDGE, PAPER, TEXT},
+    press,
     steer::nearest,
     Area, Grid, Scene, SWIPE, TOLD,
 };
@@ -624,6 +625,10 @@ impl Scene {
         let at = self.cursor();
         let mut spots = self.journal_spots(journal).into_iter();
         spots.find(|(_, area)| area.holds(at)).map(|(spot, _)| spot)
+    }
+
+    pub(super) fn journal_under(&self) -> Option<press::Button> {
+        press::button_at(self.cursor(), self.journal_spots(self.journal.as_ref()?))
     }
 
     pub(super) fn press_journal(&mut self) {

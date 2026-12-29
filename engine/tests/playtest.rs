@@ -4,6 +4,7 @@ use mur_glitch_core::{
     body::center,
     campaign::{Cargo, Chapter},
     catalog::{balance::NIGHT_END, Item, Tile},
+    deflate::unpack,
     echo::song::Word,
     hero::Hurt,
     inventory::Stack,
@@ -116,6 +117,39 @@ impl Run {
         }
     }
 
+    /// По клетке в секунду, от первой до последней.
+    fn stroll(&mut self, cells: impl IntoIterator<Item = (i32, i32)>) {
+        for cell in cells {
+            self.world.hero.teleport(center(cell));
+            self.see(1., &Sight::default());
+        }
+    }
+
+    fn fall(&mut self) {
+        self.world.hero.invuln = 0.;
+        let hero = &mut self.world.hero;
+        assert!(hero.strike(500., Vec2::default(), Hurt::Shadow));
+        self.world.play_turn(&[]);
+        self.step(&Sight::default());
+    }
+
+    /// Улететь в другой край. Отдаёт тот, что остался позади.
+    fn fly(&mut self, land: GameWorld) -> GameWorld {
+        self.world.voyage.flight = Some(0.);
+        self.step(&Sight::default());
+        let mut behind = replace(&mut self.world, land);
+        behind.voyage.flight = None;
+        behind
+    }
+
+    /// Карты путей: чей это край и что на ней.
+    fn maps(&self) -> Vec<(String, Map)> {
+        let charts = self.record.charts(&self.world).into_iter();
+        charts
+            .map(|chart| (chart.place, Map::read(&chart.file)))
+            .collect()
+    }
+
     fn dawn(&mut self) {
         let day = self.world.clock.day;
         self.world.clock.time = NIGHT_END - 0.000001;
@@ -131,6 +165,61 @@ impl Run {
             words.to_string()
         };
         self.lines.drain(..).map(words).collect()
+    }
+}
+
+/// Точек в клетке: на короткой карте они самые крупные.
+const SIDE: usize = 6;
+
+/// Карта, разобранная обратно: сколько точек в ширину и какой краской каждая.
+struct Map {
+    wide: usize,
+    dots: Vec<[u8; 3]>,
+}
+
+impl Map {
+    fn read(file: &[u8]) -> Self {
+        let number = |at: usize| u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+        let (mut parts, mut at) = (Vec::new(), 8);
+        while at < file.len() {
+            let body = at + 8;
+            let end = body + number(at);
+            parts.push(&file[body..end]);
+            at = end + 4;
+        }
+        let [_, paints, rows, _] = parts[..] else {
+            panic!("частей {}", parts.len());
+        };
+        let (wide, tall) = (number(16), number(20));
+        let rows = unpack(&rows[2..rows.len() - 4], (wide + 1) * tall).unwrap();
+        let paint = |&number: &u8| paints.as_chunks::<3>().0[usize::from(number)];
+        let dots = rows
+            .chunks(wide + 1)
+            .flat_map(|row| row[1..].iter().map(paint));
+        let dots = dots.collect();
+        Self { wide, dots }
+    }
+
+    fn size(&self) -> (usize, usize) {
+        (self.wide, self.dots.len() / self.wide)
+    }
+
+    /// Чем закрашены середины клеток этого ряда.
+    fn row(&self, y: usize) -> impl Iterator<Item = [u8; 3]> + '_ {
+        let from = (y * SIDE + SIDE / 2) * self.wide;
+        let dots = &self.dots[from..from + self.wide];
+        dots.iter().copied().skip(SIDE / 2).step_by(SIDE)
+    }
+
+    /// Что нарисовано поверх этого ряда клеток: путь, начало и постройки.
+    fn way(&self, y: usize) -> String {
+        let sign = |dot: [u8; 3]| match dot {
+            [51, 242, 76] => 'o',
+            [255, 216, 51] => '#',
+            _ if dot.contains(&255) && dot.contains(&38) => '-',
+            _ => ' ',
+        };
+        self.row(y).map(sign).collect()
     }
 }
 
@@ -286,10 +375,7 @@ fn a_fall_a_full_bag_and_the_dawn_are_news() {
     let mut run = Run::new(yard());
     run.see(1., &sees(&goal("Накопай уголь", 0, 4)));
     run.news();
-    run.world.hero.invuln = 0.;
-    assert!(run.world.hero.strike(500., Vec2::default(), Hurt::Shadow));
-    run.world.play_turn(&[]);
-    run.step(&Sight::default());
+    run.fall();
     assert_eq!(run.news(), ["**гибель** на «Накопай уголь» — тени"]);
     run.world.wake_home();
     run.step(&Sight::default());
@@ -492,4 +578,83 @@ fn the_fair_stands_next_to_the_dawn() {
     run.dawn();
     let place = "ярмарка: очков за последнюю смену 0, место 1 из 3, флажков 0";
     assert_eq!(run.news()[1..], [place]);
+}
+
+/// По двору на восток: откуда вышел, где поставил сундук и где погиб. Синее — раньше, красное — позже.
+#[test]
+fn the_map_shows_the_way_and_its_marks() {
+    let mut run = Run::new(yard());
+    run.stroll((0..=10).map(|right| (HOME + right, FLOOR - 1)));
+    run.world.bag.slots[0] = Stack::new(Item::CHEST, 1);
+    run.world.build_held(at(11)).unwrap();
+    run.step(&Sight::default());
+    run.stroll((11..20).map(|right| (HOME + right, FLOOR - 1)));
+    run.fall();
+    let [(place, map)] = &run.maps()[..] else {
+        panic!("карта одна");
+    };
+    assert_eq!((place.as_str(), map.size()), ("Мурград", (480, 270)));
+    let floor = FLOOR as usize;
+    assert_eq!(map.way(floor - 1).trim(), "ooo--------#---------");
+    assert_eq!(map.way(floor - 3).trim(), "-   -", "крестик");
+    let way: Vec<_> = map.row(floor - 1).filter(|dot| dot.contains(&38)).collect();
+    assert_eq!([way[0][2], way[way.len() - 1][0]], [255, 255], "{way:?}");
+    // Под лапами пол, над головой небо, а куда не заглядывал — темно.
+    let (left, steel) = (35, run.world.catalog.tile(Tile::STEEL).color);
+    let ground = [steel.r, steel.g, steel.b].map(|part| (part * 255.) as u8);
+    let sees = |x: usize, y: usize| map.row(y).nth(x).unwrap();
+    let land = [sees(left, floor), sees(left, floor - 5), sees(2, 40)];
+    assert_eq!(land, [ground, [158, 198, 242], [17, 17, 22]]);
+}
+
+/// Очнулся и перенёсся — это не путь: линия начинается заново.
+#[test]
+fn a_leap_leaves_no_line() {
+    let mut run = Run::new(yard());
+    run.stroll((0..20).map(|right| (HOME + right, 13)));
+    run.fall();
+    run.world.wake_home();
+    run.stroll((0..=10).map(|right| (HOME + right, 30)));
+    run.stroll((130..=135).map(|right| (HOME + right, 30)));
+    let (_, map) = &run.maps()[0];
+    assert_eq!(map.way(20).trim(), "");
+    let ways = map.way(30);
+    let ways: Vec<_> = ways.split_whitespace().collect();
+    assert_eq!(ways, ["-----------", "------"]);
+}
+
+/// Улетел — началась новая карта, а вернулся — продолжается прежняя.
+#[test]
+fn every_land_has_a_map_of_its_own() {
+    let mut run = Run::new(yard());
+    run.stroll((0..=10).map(|right| (HOME + right, 13)));
+    let home = run.fly(GameWorld::new(31337, Biome::Snow, PLAYER));
+    run.stroll((0..=5).map(|right| (HOME + right, 20)));
+    let is_floor = |map: &Map| map.row(FLOOR as usize).nth(30) != Some([17, 17, 22]);
+    let maps = run.maps();
+    let seen = maps.iter().map(|(place, map)| {
+        let ways = [13, 20].map(|y| map.way(y).trim().len());
+        (place.as_str(), ways, is_floor(map))
+    });
+    let seen: Vec<_> = seen.collect();
+    assert_eq!(seen, [("Мурград", [12, 0], true), ("Снег", [0, 7], false)]);
+
+    run.fly(home);
+    run.stroll((0..=5).map(|right| (HOME + right, 30)));
+    let maps = run.maps();
+    let ways = maps
+        .iter()
+        .map(|(_, map)| [13, 20, 30].map(|y| map.way(y).trim().len()));
+    assert_eq!(ways.collect::<Vec<_>>(), [[12, 0, 6], [0, 7, 0]]);
+}
+
+/// Клетка на карте тем мельче, чем дальше он ушёл, а вся картинка — не шире 1600 точек.
+#[test]
+fn a_long_way_fits_the_map() {
+    let sizes = [(0, 480, 270), (300, 1284, 180), (639, 1280, 90)];
+    for (far, wide, tall) in sizes {
+        let mut run = Run::new(yard());
+        run.stroll([(0, 13), (far, 13)]);
+        assert_eq!(run.maps()[0].1.size(), (wide, tall), "{far}");
+    }
 }

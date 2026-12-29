@@ -16,8 +16,10 @@ use crate::{
         Rgba,
     },
     globe,
+    godot::Variant,
     math::{floor, sin},
     pixels::Image,
+    state::State,
     terrain::Biome,
     world::{Clock, GameWorld},
 };
@@ -32,6 +34,34 @@ const MURRA: i32 = 26;
 
 /// Верх неба, горизонт, светлая и тёмная даль, холмы, деревья ближе и их светлый бок.
 pub type Colors = [Rgba; 7];
+
+/// Небо и дали, из которых выходят все цвета часа. У мира сервера они свои (`WorldPack.sky`).
+#[derive(Clone, Copy, Debug, PartialEq, State)]
+pub struct Dome {
+    /// Верх и горизонт днём, в сумерках и ночью.
+    pub hours: [[Rgba; 2]; 3],
+    /// Дальняя и ближняя даль.
+    pub far: [Rgba; 2],
+}
+
+impl Dome {
+    /// Небо из раздела `world` файла мира. Нужны и день, и сумерки, и ночь, иначе небо — как в крае.
+    pub(crate) fn read(land: &Variant) -> Option<Self> {
+        let sky = land.get("sky")?;
+        let pair = |name| match sky.list(name) {
+            [first, second] => Some([
+                Rgba::named(first.as_str()?)?,
+                Rgba::named(second.as_str()?)?,
+            ]),
+            _ => None,
+        };
+        let day @ [top, low] = pair("day")?;
+        Some(Self {
+            hours: [day, pair("dusk")?, pair("night")?],
+            far: pair("far").unwrap_or([top.lerp(low, 0.5), top.darkened(0.15)]),
+        })
+    }
+}
 
 const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
@@ -87,11 +117,12 @@ pub struct Hour {
 }
 
 impl Sky {
-    pub fn new(biome: Biome, size: (i32, i32), clock: &Clock) -> Self {
+    /// `dome` — небо этого мира, если оно не такое, как в его крае.
+    pub fn new(biome: Biome, dome: Option<Dome>, size: (i32, i32), clock: &Clock) -> Self {
         let mut sky = Self {
             biome,
             size,
-            colors: colors(biome),
+            colors: colors(biome, dome),
             walls: walls(biome),
             far: Mask::far(biome),
             middle: Mask::middle(biome),
@@ -245,7 +276,7 @@ fn night_share(time: f64) -> f64 {
     }
 }
 
-fn colors(biome: Biome) -> [Colors; 3] {
+fn colors(biome: Biome, dome: Option<Dome>) -> [Colors; 3] {
     // Верх и горизонт днём, в сумерках и ночью, потом две дали и тень породы.
     let (sky, far, ground) = match biome {
         Biome::Meadow => (
@@ -321,8 +352,13 @@ fn colors(biome: Biome) -> [Colors; 3] {
             pal::B_DARK,
         ),
     };
-    let [day, dusk, night] = sky.map(|pair| pair.map(c));
-    let [far, far2] = far.map(c);
+    let Dome {
+        hours: [day, dusk, night],
+        far: [far, far2],
+    } = dome.unwrap_or(Dome {
+        hours: sky.map(|pair| pair.map(c)),
+        far: far.map(c),
+    });
     let colors = |[top, horizon]: [Rgba; 2], light: Rgba, hills: Rgba, tree: Rgba, shine| {
         let side = tree.lightened(shine);
         let dark = hills.lerp(light, 0.4);

@@ -87,7 +87,7 @@ jobs:
             other=$(echo "$files" | grep -vE '^(docs/|tools/video/[^ ]*\.(py|md|json|txt)$|tools/store/[^ ]*\.(py|md)$|store/|[^/]+\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/|\.github/workflows/(pages|card)\.yml$)' || true)
             if [ -z "$other" ]; then engine=false; fi
             # Ядро на Rust и его сверка с игрой: сама игра этих файлов не читает.
-            inside=$(echo "$other" | grep -vE '^(engine/|tools/[a-z0-9_]+_reference\.gd(\.uid)?$|tools/engine_check\.py$|\.github/workflows/episode\.yml$)' || true)
+            inside=$(echo "$other" | grep -vE '^(engine/|tools/[a-z0-9_]+_reference\.gd(\.uid)?$|tools/engine_check\.py$|\.github/workflows/(episode|android-upgrade)\.yml$)' || true)
             if [ -z "$inside" ]; then game=false; fi
             echo "файлов: $(echo "$files" | wc -l); вне документов и видео:"
             echo "${other:-нет}" | head -20
