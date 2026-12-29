@@ -12,6 +12,12 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 OUT = ENGINE / "target" / "android"
 APK = OUT / "mur-episode-debug.apk"
+# Что ещё собирают кроме тестовой игры: пакет, имя на рабочем столе и файл без подписи. Выпуск Rust ставится рядом
+# с версией на Godot, а обновление заменяет её.
+KINDS = {
+    "release": ("com.glitchcore.rust", "Мур-Глитч на Rust", "release-unsigned.apk"),
+    "upgrade": ("com.glitchcore.game", "Мур-Глитч", "upgrade-unsigned.apk"),
+}
 # Цель Rust — папка в APK и имя компилятора NDK.
 TARGETS = {
     "aarch64-linux-android": ("arm64-v8a", "aarch64-linux-android"),
@@ -38,35 +44,43 @@ def native(tmp, ndk, target, abi, compiler):
     return ENGINE / "target" / target / "release" / "libmur_episode.so"
 
 
-def manifest(tmp, version):
+def manifest(tmp, kind, version):
+    """Манифест выпуска или обновления: свой пакет, имя и версия, без отладки и незашифрованной сети."""
     original = HERE / "AndroidManifest.xml"
-    if version is None:
-        return original
     # Меняется идентификатор приложения. Java и JNI остаются под прежними именами.
+    package, label, _ = KINDS[kind]
     code, name = version
     if not 1 <= int(code) <= 2100000000 or not name or not all(
             c.isascii() and (c.isalnum() or c in ".-") for c in name):
         raise ValueError("Неверная версия обновления")
     xml = original.read_text("utf-8")
     for before, after in (
-        ('package="com.glitchcore.episode"', 'package="com.glitchcore.game"'),
+        ('package="com.glitchcore.episode"', f'package="{package}"'),
         ('android:name=".Episode"', 'android:name="com.glitchcore.episode.Episode"'),
         ('android:debuggable="true"', 'android:debuggable="false"'),
+        ('android:usesCleartextTraffic="true"', 'android:usesCleartextTraffic="false"'),
         ('android:versionCode="1"', f'android:versionCode="{int(code)}"'),
         ('android:versionName="0.1"', f'android:versionName="{name}"'),
-        ('android:label="Мур-Глитч на Rust"', 'android:label="Мур-Глитч"'),
+        ('android:label="Мур-Глитч на Rust"', f'android:label="{label}"'),
     ):
         if xml.count(before) != 1:
             raise ValueError(f"Манифест изменился, проверьте {before}")
         xml = xml.replace(before, after)
-    result = tmp / "AndroidManifest.xml"
-    # Прежний ярлык остаётся привязан к тому же имени компонента.
+    result = tmp / f"{kind}-AndroidManifest.xml"
     android = "http://schemas.android.com/apk/res/android"
     ET.register_namespace("android", android)
     attr = "{" + android + "}"
     root = ET.fromstring(xml)
     app = root.find("application")
     app.set(attr + "icon", "@drawable/icon")
+    if kind == "upgrade":
+        keep_shortcut(app, attr)
+    ET.ElementTree(root).write(result, encoding="utf-8", xml_declaration=True)
+    return result
+
+
+def keep_shortcut(app, attr):
+    """Прежний ярлык версии на Godot остаётся привязан к тому же имени компонента."""
     activity = app.find("activity")
     launcher = next(item for item in activity.findall("intent-filter")
                     if any(action.get(attr + "name") == "android.intent.action.MAIN"
@@ -78,11 +92,11 @@ def manifest(tmp, version):
         attr + "exported": "true",
     })
     alias.append(launcher)
-    ET.ElementTree(root).write(result, encoding="utf-8", xml_declaration=True)
-    return result
 
 
-def build(tmp, version=None):
+def build(tmp, kind=None, version=None):
+    """Тестовая игра с отладочным ключом, а с kind — ещё и выпуск или обновление без подписи. Библиотеки у них одни
+    и те же: на эмуляторе проверен тот же код, который уйдёт игрокам."""
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
     ndk = Path(os.environ.get("ANDROID_NDK_HOME") or sdk / "ndk/28.2.13676358")
     tools = sdk / "build-tools/35.0.0"
@@ -93,30 +107,33 @@ def build(tmp, version=None):
         "-bootclasspath", jar, "-d", classes, HERE / "Episode.java")
     run(tools / "d8", "--lib", jar, "--min-api", "24", "--output", tmp,
         *sorted(classes.rglob("*.class")))
-    raw = tmp / "raw.apk"
-    resources = []
-    if version is not None:
+    libs = {abi: native(tmp, ndk, target, abi, compiler)
+            for target, (abi, compiler) in TARGETS.items()}
+
+    def pack(name, manifest_file, *resources):
+        raw, aligned = tmp / f"{name}-raw.apk", tmp / f"{name}-aligned.apk"
+        run(tools / "aapt2", "link", "-I", jar, "--manifest", manifest_file, "-o", raw, *resources)
+        with zipfile.ZipFile(raw, "a", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.write(tmp / "classes.dex", "classes.dex")
+            archive.write(ENGINE / "THIRD_PARTY.txt", "assets/THIRD_PARTY.txt")
+            for abi, lib in libs.items():
+                archive.write(lib, f"lib/{abi}/{lib.name}")
+        run(tools / "zipalign", "-P", "16", "4", raw, aligned)
+        return aligned
+
+    if kind is not None:
         icon = tmp / "res/drawable-xxxhdpi/icon.png"
         icon.parent.mkdir(parents=True)
         icon.write_bytes((ENGINE.parent / "assets/icon/icon_192.png").read_bytes())
-        resources.append(tmp / "icons.zip")
-        run(tools / "aapt2", "compile", "--dir", tmp / "res", "-o", resources[0])
-    run(tools / "aapt2", "link", "-I", jar, "--manifest", manifest(tmp, version),
-        "-o", raw, *resources)
-    with zipfile.ZipFile(raw, "a", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.write(tmp / "classes.dex", "classes.dex")
-        archive.write(ENGINE / "THIRD_PARTY.txt", "assets/THIRD_PARTY.txt")
-        for target, (abi, compiler) in TARGETS.items():
-            lib = native(tmp, ndk, target, abi, compiler)
-            archive.write(lib, f"lib/{abi}/{lib.name}")
-
-    aligned = tmp / "aligned.apk"
-    run(tools / "zipalign", "-P", "16", "4", raw, aligned)
-    if version is not None:
-        # Обновление подписывается отдельно, после прогона на эмуляторе.
-        output = OUT / "upgrade-unsigned.apk"
-        output.write_bytes(aligned.read_bytes())
-        return
+        icons = tmp / "icons.zip"
+        run(tools / "aapt2", "compile", "--dir", tmp / "res", "-o", icons)
+        # Подписывают их отдельно, после прогона на эмуляторе.
+        unsigned = OUT / KINDS[kind][2]
+        unsigned.write_bytes(pack(kind, manifest(tmp, kind, version), icons).read_bytes())
+        print(f"Готово без подписи: {unsigned} ({unsigned.stat().st_size} байт)")
+        if kind == "upgrade":
+            return
+    aligned = pack("debug", HERE / "AndroidManifest.xml")
     # Отдельный ключ годится только для тестового пакета.
     key = OUT / "debug.keystore"
     if not key.exists():
@@ -133,8 +150,13 @@ def build(tmp, version=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--upgrade", nargs=2, metavar=("CODE", "NAME"))
-    args = parser.parse_args()
+    for kind in KINDS:
+        parser.add_argument(f"--{kind}", nargs=2, metavar=("CODE", "NAME"))
+    args = vars(parser.parse_args())
+    kinds = [kind for kind in KINDS if args[kind]]
+    if len(kinds) > 1:
+        parser.error("За раз собирают что-то одно")
+    kind = kinds[0] if kinds else None
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=OUT) as work:
-        build(Path(work), args.upgrade)
+        build(Path(work), kind, args.get(kind))

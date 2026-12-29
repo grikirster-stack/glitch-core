@@ -143,7 +143,7 @@ page has the same table, and the test compares them.
 
 | Statement | Where it is in the code |
 | --- | --- |
-| One version request, nothing else | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd` |
+| One version request, nothing else | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; in the Rust game — `engine/client/src/update.rs` (`Updates`) |
 | The "Our Worlds" request names only the game version | `scripts/net/server_probe.gd` (nickname «проба», profile number zero) |
 | Game search stays on the home network; the router opens the port | `scripts/net/lan_discovery.gd`, `scripts/net/port_opener.gd` |
 | The profile number is not handed out to other players | `scripts/autoload/net.gd` (`roster_for`) |

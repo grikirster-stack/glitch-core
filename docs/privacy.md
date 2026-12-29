@@ -137,7 +137,7 @@ GitHub (проверка версии), Playit (вход в наши миры) �
 
 | Сказано | Где это в коде |
 | --- | --- |
-| Один запрос о версии, больше ничего | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd` |
+| Один запрос о версии, больше ничего | `scripts/ui/main_menu.gd` (`_start_update_check`), `scripts/core/update_check.gd`; в игре на Rust — `engine/client/src/update.rs` (`Updates`) |
 | Запрос «Наших миров» называет только версию игры | `scripts/net/server_probe.gd` (ник «проба», номер профиля — ноль) |
 | Поиск игр — в домашней сети; порт открывает роутер | `scripts/net/lan_discovery.gd`, `scripts/net/port_opener.gd` |
 | Номер профиля другим игрокам не раздаётся | `scripts/autoload/net.gd` (`roster_for`) |

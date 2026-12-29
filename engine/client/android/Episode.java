@@ -7,6 +7,7 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -37,6 +38,8 @@ import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -50,6 +53,8 @@ public final class Episode extends Activity {
     private static final int PICK_FILE = 1;
     // Мир с восемью краями занимает около мегабайта. Больше этого — не наш файл.
     private static final int FILE_MAX = 64 << 20;
+    // Файл канала с последней версией меньше килобайта. Ответа ждём недолго: игра без него играет.
+    private static final int NEWS_MAX = 1 << 16, NEWS_WAIT = 8000;
     static { System.loadLibrary("mur_episode"); }
 
     private static native String open(byte[] directory, boolean upgrade);
@@ -75,6 +80,11 @@ public final class Episode extends Activity {
     private static native String asksShare();
     private static native String asksReport();
     private static native void reported(boolean done);
+    private static native void pretend(byte[] version, byte[] channel);
+    private static native String asksWeb();
+    private static native void webAnswered(byte[] body);
+    private static native String asksLink();
+    private static native void linkOpened(boolean done);
 
     // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
     private static final int[] BUTTONS = {
@@ -104,6 +114,7 @@ public final class Episode extends Activity {
         // Язык телефона нужен до того, как игра откроется: новому игроку — его перевод, если он готов.
         locale(Locale.getDefault().toLanguageTag().getBytes(StandardCharsets.UTF_8));
         if (state == null) pending = getIntent();
+        rehearse(getIntent());
         final byte[] dir = getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8);
         if (!"com.glitchcore.game".equals(getPackageName())) {
             startGame(dir, false);
@@ -128,6 +139,16 @@ public final class Episode extends Activity {
                 });
             }
         }, "MurUpgrade").start();
+    }
+
+    // Проверка на эмуляторе показывает тестовой сборке свой файл канала. Игру из выпуска этим не обмануть: она не
+    // отладочная, и чужие слова в запуске для неё ничего не значат.
+    private void rehearse(Intent intent) {
+        boolean test = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        String version = test ? intent.getStringExtra("version") : null;
+        String channel = test ? intent.getStringExtra("channel") : null;
+        if (version == null || channel == null) return;
+        pretend(version.getBytes(StandardCharsets.UTF_8), channel.getBytes(StandardCharsets.UTF_8));
     }
 
     private void showTransfer(boolean failed) {
@@ -263,6 +284,61 @@ public final class Episode extends Activity {
             board.setPrimaryClip(clip);
             return true;
         } catch (SecurityException e) {
+            return false;
+        }
+    }
+
+    // Не вышла ли новая версия. Игра ответа не ждёт, а без сети просто промолчит.
+    private void ask(final String address) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final byte[] body = page(address);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (game == null) return;
+                        webAnswered(body);
+                        Log.i(TAG, "NEWS " + summary());
+                    }
+                });
+            }
+        }, "MurNews").start();
+    }
+
+    // Страница целиком. Пусто — сети нет или ответ не тот. Кроме имени проверки, игра о себе ничего не говорит.
+    private static byte[] page(String address) {
+        HttpURLConnection link = null;
+        try {
+            link = (HttpURLConnection) new URL(address).openConnection();
+            link.setConnectTimeout(NEWS_WAIT);
+            link.setReadTimeout(NEWS_WAIT);
+            link.setUseCaches(false);
+            link.setRequestProperty("User-Agent", "glitch-core-update-check");
+            if (link.getResponseCode() != HttpURLConnection.HTTP_OK) return new byte[0];
+            ByteArrayOutputStream body = new ByteArrayOutputStream();
+            byte[] part = new byte[4096];
+            try (InputStream input = link.getInputStream()) {
+                for (int n; (n = input.read(part)) > 0; ) {
+                    body.write(part, 0, n);
+                    if (body.size() > NEWS_MAX) return new byte[0];
+                }
+            }
+            return body.toByteArray();
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "О новой версии не узнать: " + e);
+            return new byte[0];
+        } finally {
+            if (link != null) link.disconnect();
+        }
+    }
+
+    // Новую игру качает браузер, а ставит её сама система.
+    private boolean browse(String address) {
+        Log.i(TAG, "LINK " + address);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Log.w(TAG, "Браузера нет", e);
             return false;
         }
     }
@@ -495,6 +571,10 @@ public final class Episode extends Activity {
             if (letter != null) share(letter);
             String report = asksReport();
             if (report != null) reported(copyReport(report));
+            String news = asksWeb();
+            if (news != null) ask(news);
+            String link = asksLink();
+            if (link != null) linkOpened(browse(link));
             int wide = image.getWidth(), tall = image.getHeight();
             image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);
