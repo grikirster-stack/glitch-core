@@ -124,6 +124,26 @@ impl<'a> Canvas<'a> {
         &mut self.dots[from..from + self.size.0 as usize]
     }
 
+    /// Кнопка светится под пальцем, край ярче середины. `share` — насколько, от нуля до единицы.
+    pub fn shine(&mut self, (x, y, wide, tall): title::Rect, share: f32) {
+        const EDGE: u32 = 0xeafff8;
+        self.tint(
+            (x + 1, y + 1),
+            (wide - 2, tall - 2),
+            title::MINT,
+            0.34 * share,
+        );
+        // Углы у кнопок скруглены.
+        for (at, size) in [
+            ((x + 2, y), (wide - 4, 1)),
+            ((x + 2, y + tall - 1), (wide - 4, 1)),
+            ((x, y + 2), (1, tall - 4)),
+            ((x + wide - 1, y + 2), (1, tall - 4)),
+        ] {
+            self.tint(at, size, EDGE, 0.9 * share);
+        }
+    }
+
     /// Растянуть картинку на весь кадр без сглаживания: её точка занимает `scale` точек кадра.
     pub fn stretch(&mut self, picture: &[u32], (wide, tall): (i32, i32), scale: f64) {
         let place = |at: i32, side: i32| {

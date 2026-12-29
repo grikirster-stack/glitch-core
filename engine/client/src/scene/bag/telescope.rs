@@ -9,7 +9,7 @@ pub(in crate::scene) use naming::{Chant, Whom};
 
 use super::{
     draw::{DIM, TEXT},
-    Area, Scene,
+    press, Area, Scene,
 };
 use crate::{
     atlas::ink,
@@ -33,9 +33,7 @@ use mur_glitch_core::{
     room::Fixture,
     sound::{Cue, Sound},
     telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
-    world::{
-        Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP,
-    },
+    world::{Answer, Command, GameWorld, Guide, SightOffer, SightSpot, Sighting, StoryStep, STEP},
 };
 
 /// Столько секунд держится ответ, а новость из письма — дольше. Первая звезда её подождёт.
@@ -488,6 +486,13 @@ impl Scene {
         self.touched = true;
         self.chirp_at(-8., 1.1);
         self.hear_store();
+    }
+
+    pub(super) fn telescope_under(&self) -> Option<press::Button> {
+        let (sheet, lookout) = (self.tube(), self.lookout.as_ref()?);
+        let call = self.page(lookout).call.map(|area| ("летим", area));
+        let turns = [("назад", sheet.back), ("дальше", sheet.next)];
+        press::button_at(self.cursor(), turns.into_iter().chain(call))
     }
 
     pub(super) fn press_telescope(&mut self) {

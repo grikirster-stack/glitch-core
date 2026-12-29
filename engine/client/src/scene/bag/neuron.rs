@@ -2,6 +2,7 @@
 //! даже если следующий такт логики ещё не наступил (scripts/ui/neuron_panel.gd).
 use super::{
     draw::{CELL, DIM, GOOD, PAPER, TEXT},
+    press,
     steer::nearest,
     Area, Scene,
 };
@@ -122,6 +123,11 @@ impl Scene {
     fn neuron_layout(&self) -> Option<(Cell, Neuron, Layout)> {
         let cell = self.neuron.as_ref()?.cell;
         Some((cell, self.world.neuron(cell)?, Layout::new(self.shape)))
+    }
+
+    pub(super) fn neuron_under(&self) -> Option<press::Button> {
+        let (_, neuron, layout) = self.neuron_layout()?;
+        press::button_at(self.pointer, layout.buttons(&neuron))
     }
 
     pub(super) fn press_neuron(&mut self) {

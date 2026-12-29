@@ -74,6 +74,32 @@ fn the_three_workshop_slots_are_not_save_as_destinations() {
     unchanged(&workshop, &original);
 }
 
+/// Клавиша имени светится под пальцем, а окошко с собой ничего не оставляет.
+#[test]
+fn the_keys_of_the_name_box_shine_under_a_finger() {
+    let mut p = playing_map("save-as-shine", Device::Touch);
+    p.press(Action::Close);
+    p.click("Сохранить как");
+    let tap = |p: &mut Player, key: &str| {
+        let (wide, tall) = p.app.frame.size;
+        let mut points = (0..tall * wide / 16).map(|i| (i * 4 % wide, i * 4 / wide * 4));
+        let is_there = |&at: &(i32, i32)| {
+            p.scene().pointer = at;
+            p.scene().name_under().is_some_and(|(_, name)| name == key)
+        };
+        let (x, y) = points.find(is_there).unwrap();
+        p.app.pointer(0, x, y, true);
+        p.app.pointer(0, x, y, false);
+    };
+    tap(&mut p, "2 3");
+    assert!(p.scene().pressed.is_some());
+    p.live(2);
+    assert!(p.app.naming() && p.scene().pressed.is_none());
+    // «Назад» закрыло окошко: на паузе под ним этой клавиши нет.
+    tap(&mut p, "4 0");
+    assert!(!p.app.naming() && p.scene().pressed.is_none());
+}
+
 #[test]
 fn imports_and_numbered_copies_skip_the_workshop() {
     let mut p = started("save-as-imports");

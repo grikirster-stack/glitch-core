@@ -283,6 +283,14 @@ impl Scene {
     /// Панель и миникарта забирают нажатие до отпускания. Середина карты
     /// в экранных координатах соответствует середине мира.
     pub fn press_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
+        if id == MIDDLE || id == SECOND {
+            return self.push_editor(id, point);
+        }
+        self.pointer = point;
+        self.light(|scene| scene.push_editor(id, point))
+    }
+
+    fn push_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
         if self.editor.as_ref()?.panel.map_finger.is_some() {
             return None;
         }
@@ -433,6 +441,22 @@ impl Scene {
         self.draw_toolbar(canvas);
         self.draw_area_buttons(canvas);
         self.draw_editor_tip(canvas);
+        if !self.is_naming() {
+            self.draw_pressed(canvas);
+        }
+    }
+
+    /// Кнопка панели под мышью или пальцем: где она в кадре и какая. Недоступные не отзываются.
+    pub(super) fn editor_under(&self) -> Option<(Area, String)> {
+        self.editor.as_ref()?;
+        let tools = self.toolbar().into_iter().flatten();
+        let tools = tools.filter(|&(tool, _)| !self.is_off(tool));
+        let tools = tools.map(|(tool, area)| (area, format!("{tool:?}")));
+        let keys = self.editor_bar().into_iter();
+        let keys = keys.map(|(area, action)| (area, format!("{action:?}")));
+        tools
+            .chain(keys)
+            .find(|&(area, _)| inside(area, self.pointer))
     }
 }
 
