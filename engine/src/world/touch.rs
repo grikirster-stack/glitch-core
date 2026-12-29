@@ -100,6 +100,8 @@ pub enum Deed {
     Giant,
     /// Показать лепесток лапе из озера, выбрать голос, спеть имя.
     Paw,
+    /// Поговорить с радистами у антенны.
+    Aerial,
 }
 
 /// Кому достанется E. По ней клиент рисует рамку и подсказку.
@@ -425,10 +427,16 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Fountain);
             Some(Target { cell, deed })
         };
+        let aerial = || {
+            let (x, y) = cell_of(self.aerial_at_hand()?);
+            let (cell, deed) = (Cell { x, y }, Deed::Aerial);
+            Some(Target { cell, deed })
+        };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
         working
             .or(paw)
+            .or_else(aerial)
             .or_else(ripe)
             .or_else(grave)
             .or_else(fountain)
@@ -719,6 +727,7 @@ impl GameWorld {
             Some(Deed::Operate(stop)) => Some((self.stop_place(stop)?, BOX)),
             Some(Deed::Bell) => Some((yard::bell_center(self.land.camp), BOX)),
             Some(Deed::Neighbour) => Some((self.neighbour.pos, BOX)),
+            Some(Deed::Aerial) => Some((self.aerial_at_hand()?, BOX)),
             Some(Deed::Talk) => Some((self.villagers[self.talker()?].body.at, BOX)),
             Some(Deed::Giant) => Some((self.giant.as_ref()?.body.position, giant::FRAME)),
             Some(Deed::Treat) => Some((self.wilds[self.wild_at_hand()?].position, BOX)),
@@ -824,6 +833,13 @@ impl GameWorld {
                 key.used = true;
                 if fresh {
                     self.knock_here();
+                }
+                return None;
+            }
+            (Deed::Aerial, _) => {
+                key.used = true;
+                if fresh {
+                    self.ask_aerial();
                 }
                 return None;
             }
