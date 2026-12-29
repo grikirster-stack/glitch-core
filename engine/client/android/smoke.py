@@ -400,6 +400,14 @@ def test(adb):
     for near, far, zoom in ((60, 150, 4.4), (150, 30, 1.1), (50, 100, 2.2)):
         pinch(near, far)
         zoomed(zoom)
+    # Вечером телефон сам темнеет, а в его настройках меняют размер значков. Игра идёт дальше, а не открывается заново.
+    offset = len(events())
+    for change in (("cmd", "uimode", "night", "yes"), ("cmd", "uimode", "night", "no"),
+                   ("wm", "density", "320"), ("wm", "density", "280")):
+        adb("shell", *change)
+        time.sleep(2)
+    lines = events()[offset:]
+    check(not any(line.startswith(("OPEN ", "PAUSE ")) for line in lines), f"Настройки телефона закрыли игру: {lines}")
     # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
     paused = pad("menu")
     check(press(476, y=256) == paused, "Запись из паузы изменила мир")
