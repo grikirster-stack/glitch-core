@@ -15,12 +15,17 @@ pub use pal::{Pal, LOUDEST};
 use super::{knock::Stage, GameWorld, Port};
 use crate::{
     afar::{tales::tale, temper, Name, Quirk, Temper, ROUND},
+    body::{cell_of, center, TILE},
     godot::Variant,
     hero::Traits,
     knock::{Caller, Chime, Hit, Listener},
+    math::Vec2,
     room::Fixture,
     sound::Sound,
     state::State,
+    street::chimes::StarBell,
+    worldgen::Cell,
+    yard,
 };
 use alloc::{
     format,
@@ -34,6 +39,20 @@ const CALLS: i64 = 3;
 /// Сколько секунд между песенками двух колокольчиков и между последней и стуком звезды.
 const NEXT_BELL: f64 = 0.9;
 const NEXT_STAR: f64 = 1.3;
+/// Где под кроной висят колокольчики хоровода: правее середины лагеря и выше настила, пиксели.
+const BELLS: [(f64, f64); ROUND] = [
+    (62.0, 98.0),
+    (78.0, 76.0),
+    (94.0, 106.0),
+    (110.0, 82.0),
+    (126.0, 102.0),
+    (142.0, 74.0),
+    (158.0, 94.0),
+];
+/// Крона не выше стольких клеток над лагерем: дальше нитку привязать не к чему.
+const CROWN: i32 = 22;
+/// Венок первой сказки — на стольких клетках над лагерем, следующие выше, и столько их помещается на стволе.
+const WREATHS: (i32, usize) = (7, 6);
 
 const FIRST: &str =
     "Колокольчик звенит сам, а под лапами тихо. Подними голову: в небе мигает звезда!";
@@ -156,6 +175,11 @@ impl Afar {
         &self.friends[self.shown_round() * ROUND..]
     }
 
+    /// Прежние хороводы: их сказки уже рассказаны.
+    fn told_rounds(&self) -> impl Iterator<Item = &[Name]> {
+        self.friends[..self.shown_round() * ROUND].chunks(ROUND)
+    }
+
     /// Какую сказку рисуют звёзды на небе и сколько их уже горит ровно. С первым стуком нового хоровода
     /// начинается новая картинка.
     pub fn sky(&self) -> (usize, &[Name]) {
@@ -165,6 +189,24 @@ impl Afar {
             self.friends.len() / ROUND
         };
         (round, &self.friends[round * ROUND..])
+    }
+
+    /// Стучала ли уже хоть одна звезда.
+    pub(super) fn is_met(&self) -> bool {
+        self.phase != Phase::Quiet || !self.friends.is_empty()
+    }
+
+    /// О чём радистам есть что сказать: номер разговора в [`crate::aerial::STAR_TALKS`].
+    pub(super) fn talk(&self) -> Option<usize> {
+        Some(match (self.friends.len(), self.phase) {
+            (0, Phase::Hears) => 0,
+            (0, Phase::Named | Phase::Found) => 1,
+            (1, _) => 2,
+            (3, _) => 3,
+            (5, _) => 4,
+            (ROUND, _) => 5,
+            _ => return None,
+        })
     }
 
     /// Подружились ли с котёнком этой звезды.
@@ -424,8 +466,7 @@ impl GameWorld {
 
     /// Видно ли на небе хоровод: ту звезду, что стучит, и тех, с кем подружились.
     pub fn sees_round(&self) -> bool {
-        let is_met = self.afar.phase != Phase::Quiet || self.afar.count() > 0;
-        is_met && self.has_saga() && !self.is_served()
+        self.afar.is_met() && self.has_saga() && !self.is_served()
     }
 
     /// Как ярко звезда мигает сейчас: от нуля до единицы.
@@ -519,6 +560,70 @@ impl GameWorld {
                 told.title
             ));
         }
+    }
+
+    /// Колокольчики на Большом дереве. Тот, что ещё в лапах, — последний: на ветке видно только место для него.
+    /// Дерева нет — пусто.
+    pub fn star_bells(&self) -> Vec<StarBell> {
+        if !yard::visible(self) || !self.has_prologue() {
+            return Vec::new();
+        }
+        let hung = self.afar.round();
+        let held = self.afar.name.filter(|_| self.star_bell_waits());
+        let names = hung.iter().copied().chain(held);
+        names
+            .zip(BELLS)
+            .enumerate()
+            .map(|(i, (name, place))| {
+                let at = self.bell_place(place);
+                StarBell {
+                    name,
+                    at,
+                    hook: self.bell_hook(at),
+                    is_ghost: i >= hung.len(),
+                }
+            })
+            .collect()
+    }
+
+    /// Откуда звенит колокольчик с таким номером, считая с единицы. Ноль — это колокольчик двора.
+    pub(super) fn star_bell_at(&self, bell: u8) -> Option<Vec2> {
+        let place = BELLS.get(usize::from(bell).checked_sub(1)?)?;
+        Some(self.bell_place(*place))
+    }
+
+    fn bell_place(&self, (right, up): (f64, f64)) -> Vec2 {
+        let Cell { x, y } = self.land.camp;
+        center((x, y)).offset(right, 0.5 * TILE - up)
+    }
+
+    /// Нитка спускается от ближней ветки над колокольчиком. Ветку срезали — висит, будто она цела.
+    fn bell_hook(&self, at: Vec2) -> Vec2 {
+        let (x, y) = cell_of(at);
+        let top = self.land.camp.y - CROWN;
+        let is_solid = |y: &i32| self.cells.solid(self.cells.tile(x, *y));
+        let branch = (top..y).rev().find(is_solid).unwrap_or(top);
+        Vec2 {
+            y: (f64::from(branch + 1) * TILE) as f32,
+            ..at
+        }
+    }
+
+    /// Рассказанные сказки: венки на стволе, новые выше. `Vec2` — левый край верёвки.
+    pub fn star_wreaths(&self) -> Vec<(Vec2, &[Name])> {
+        if !yard::visible(self) || !self.has_prologue() {
+            return Vec::new();
+        }
+        let (first, most) = WREATHS;
+        let told: Vec<&[Name]> = self.afar.told_rounds().collect();
+        let shown = &told[told.len().saturating_sub(most)..];
+        let Cell { x, y } = self.land.camp;
+        let place = |i: usize| center((x - 2, y - first - i as i32)).offset(-0.5 * TILE, -4.0);
+        shown
+            .iter()
+            .enumerate()
+            .map(|(i, names)| (place(i), *names))
+            .collect()
     }
 
     /// Колокольчик уже у котика, а висеть ему на Большом дереве.

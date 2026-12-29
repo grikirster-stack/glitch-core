@@ -397,6 +397,61 @@ fn name_port(name: Name) -> Port {
     Port::Star(name)
 }
 
+/// Карточка «Сейчас» ведёт от стука до колокольчика на дереве, шаг за шагом.
+#[test]
+fn the_card_leads_from_the_knock_to_the_tree() {
+    let mut yard = Yard::new();
+    let name = star(231);
+    let card = |yard: &mut Yard| {
+        let card = yard.world.now(false).expect("карточка есть всегда");
+        (card.title.to_string(), card.text, card.detail)
+    };
+    let evening = |yard: &mut Yard, text: &str| {
+        let (title, shown, detail) = card(yard);
+        assert_eq!((title.as_str(), shown.as_str()), ("Звёзды стучат", text));
+        detail
+    };
+    yard.next_evening();
+    yard.live(5.);
+    evening(&mut yard, "Ответь звезде");
+    yard.press();
+    yard.live(0.5);
+    evening(&mut yard, "Ответь звезде"); // Она ещё повторяет: дослушаем.
+    yard.live(6.);
+    let detail = evening(&mut yard, "Загляни в телескоп Звёздочки");
+    assert!(detail.contains("имени"), "{detail}");
+    assert!(yard.name(name));
+    yard.go_home();
+    // Днём карточка вспоминает о звезде сама и ведёт к линзе — выбрать курс.
+    yard.world.clock.day += 1;
+    yard.world.clock.time = MORNING;
+    let mut seen = String::new();
+    for _ in 0..160 {
+        yard.live(0.5);
+        let (title, _, detail) = card(&mut yard);
+        if title == "Звёзды стучат" {
+            seen = detail;
+            break;
+        }
+    }
+    assert!(seen.contains(&name.title()), "{seen}");
+    yard.world.set_course(name_port(name));
+    yard.live(0.5);
+    assert_ne!(
+        card(&mut yard).0,
+        "Звёзды стучат",
+        "дальше ведёт карточка котолёта"
+    );
+    // Подружились и вернулись: колокольчик ждёт дерева, и днём тоже.
+    yard.world.befriend_star(name);
+    yard.live(0.5);
+    evening(&mut yard, "Повесь колокольчик на дерево");
+    yard.press();
+    yard.live(0.5);
+    assert_eq!(yard.world.afar.count(), 1);
+    assert_ne!(card(&mut yard).0, "Звёзды стучат");
+}
+
 /// Подружились — колокольчик вешают на дерево, а назавтра стучит следующая звезда.
 #[test]
 fn a_bell_hangs_on_the_tree_and_the_next_star_knocks() {

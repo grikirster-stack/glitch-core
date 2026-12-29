@@ -259,10 +259,17 @@ impl Knock {
         self.chime.is_some()
     }
 
-    /// Ударили ли на последнем шаге в колокольчик. Когда по земле стучит лапа, он висит тихо.
+    /// Ударили ли на последнем шаге в колокольчик двора. Когда по земле стучит лапа, он висит тихо.
     pub fn rings_bell(&self) -> bool {
         let caller = self.chime.as_ref().map(|chime| chime.caller);
-        !matches!(caller, Some(Caller::Paw(_))) && self.strikes.iter().any(|hit| hit.rings)
+        let is_own = |hit: &Hit| hit.rings && hit.bell == 0;
+        !matches!(caller, Some(Caller::Paw(_))) && self.strikes.iter().any(is_own)
+    }
+
+    /// Какие колокольчики звёзд прозвенели на последнем шаге, от нуля, и каким голосом.
+    pub fn star_strikes(&self) -> impl Iterator<Item = (usize, u8)> + '_ {
+        let hits = self.strikes.iter().filter(|hit| hit.rings && hit.bell > 0);
+        hits.map(|hit| (usize::from(hit.bell) - 1, hit.note))
     }
 
     /// Рассказал ли свою версию этот житель.
@@ -716,6 +723,7 @@ impl GameWorld {
     /// только тот, кто рядом.
     fn hear_strike(&mut self, hit: Hit, is_soft: bool, caller: Caller) {
         let bell = yard::bell_center(self.land.camp);
+        let bell = self.star_bell_at(hit.bell).unwrap_or(bell);
         let quiet = if is_soft { 7.0 } else { 0.0 };
         self.each_cat(|world| {
             let is_near = |at: Vec2| world.hero.position.distance_to(at) <= HEARING;

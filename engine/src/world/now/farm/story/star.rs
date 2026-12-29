@@ -1,0 +1,119 @@
+//! Звёзды на домашней карточке (docs/adr/0039-answer-me.md, глава 6): ответить звезде, дать ей имя, выбрать к ней курс
+//! и повесить колокольчик её котёнка на Большое дерево. Груз и заправку дальше ведут обычные карточки котолёта, а на
+//! самой звезде — карточка `now/star.rs`.
+
+use super::{super::Step, step, Part};
+use crate::{
+    catalog::Item,
+    math::Vec2,
+    world::{afar::Phase, GameWorld, Port},
+    worldgen::house::Kind,
+    yard,
+};
+use alloc::format;
+
+const TITLE: &str = "Звёзды стучат";
+/// К линзе зовут не раньше, чем за столько секунд до ночи: днём звёзд не видно.
+const EARLY: f64 = 80.0;
+
+impl GameWorld {
+    /// Что не ждёт очереди. Колокольчик звезды уже в лапах — на дерево, в любой час. Сумерки, и в небе мигает звезда —
+    /// до рассвета карточка зовёт ответить, а ответили — к телескопу за именем.
+    pub(super) fn star_evening_step(&self) -> Option<Step> {
+        if self.is_star_replying() {
+            return Some(self.star_answer_step());
+        } else if self.star_bell_waits() {
+            return Some(self.star_bell_step());
+        } else if !self.is_awake_below() {
+            return None;
+        }
+        if self.star_calls() && self.afar.said == self.clock.day {
+            Some(self.star_answer_step())
+        } else if self.star_answered() && self.can_name_star() {
+            self.star_name_step()
+        } else {
+            None
+        }
+    }
+
+    /// Следующий шаг знакомства со звездой. `None` — звать пока некуда.
+    pub(super) fn star_step(&self) -> Option<(Part, Step)> {
+        if !self.hears_stars() {
+            return None;
+        }
+        Some(match self.afar.phase {
+            Phase::Calls if self.is_awake_below() => (Part::StarCall, self.star_answer_step()),
+            Phase::Hears => (Part::StarName, self.star_name_step()?),
+            Phase::Named => (Part::StarWay, self.star_way_step()?),
+            Phase::Found => (Part::StarBell, self.star_bell_step()),
+            Phase::Quiet | Phase::Calls => return None,
+        })
+    }
+
+    /// Каждая звезда — новое дело: ко второй зовут так же, как к первой.
+    fn star_done(&self) -> i32 {
+        200 + self.afar.count() as i32
+    }
+
+    fn star_answer_step(&self) -> Step {
+        let (at, detail) = self.answer_place();
+        step(
+            "Ответь звезде",
+            Item::GARLAND,
+            Some(at),
+            self.star_done(),
+            detail,
+        )
+        .titled(TITLE)
+    }
+
+    fn star_name_step(&self) -> Option<Step> {
+        if self.clock.until_night() > EARLY {
+            return None;
+        }
+        let (at, text) = self.lens_at_hand()?;
+        let detail = "Звезда ждёт имени: сложи его из трёх голосов";
+        let step = step(text, Item::LENS, Some(at), self.star_done(), detail);
+        Some(step.titled(TITLE))
+    }
+
+    /// Имя есть, а курс ещё не туда. Дальше карточка собирает груз сама.
+    fn star_way_step(&self) -> Option<Step> {
+        let name = self.afar.name()?;
+        if self.course() == Some(Port::Star(name)) || self.voyage.countdown.is_some() {
+            return None;
+        }
+        let (at, text) = self.lens_at_hand()?;
+        let detail = format!("Найди там «{}» и жми «Летим туда!»", name.title());
+        let step = step(text, Item::LENS, Some(at), self.star_done(), detail);
+        Some(step.titled(TITLE))
+    }
+
+    fn star_bell_step(&self) -> Step {
+        let bell = yard::bell_center(self.land.camp);
+        let detail = "Подойди к колокольчику двора: место на ветке уже есть";
+        let step = step(
+            "Повесь колокольчик на дерево",
+            Item::GARLAND,
+            Some(bell),
+            self.star_done(),
+            detail,
+        );
+        step.titled(TITLE)
+    }
+
+    /// Ближайшая линза: телескоп Звёздочки или карта в готовом котолёте, и что с ней делать.
+    pub(super) fn lens_at_hand(&self) -> Option<(Vec2, &'static str)> {
+        let mut houses = self.land.houses.iter();
+        let observatory = houses.find(|lot| lot.house.kind == Kind::Stars);
+        let house = observatory.map(|lot| (lot.door(), "Загляни в телескоп Звёздочки"));
+        let rocket = self.voyage.rocket.as_ref();
+        let cabin = rocket.filter(|rocket| rocket.build >= 1.0);
+        let cabin = cabin.map(|rocket| (rocket.hatch(), "Открой карту в котолёте"));
+        let away = |at: Vec2| self.hero.position.distance_squared_to(at);
+        house
+            .into_iter()
+            .chain(cabin)
+            .min_by(|a, b| away(a.0).total_cmp(&away(b.0)))
+    }
+}
