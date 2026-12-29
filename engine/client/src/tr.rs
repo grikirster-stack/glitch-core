@@ -1,7 +1,11 @@
 //! Перевод принадлежит окну, а не миру. Словарю передают ключ игры до подстановки имён и чисел;
 //! введённое игроком слово (даже «Назад») само по себе не ключ. Нет перевода — остаётся русский.
 use mur_glitch_core::{godot::Variant, lore::Tongue};
-use std::{borrow::Cow, collections::HashMap, sync::OnceLock};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    sync::{Mutex, MutexGuard, OnceLock},
+};
 
 include!(concat!(env!("OUT_DIR"), "/lexicon.rs"));
 
@@ -180,7 +184,7 @@ const SOURCE_LOCALES: [&str; 4] = ["ru", "be", "kk", "uk"];
 /// Язык телефона или компьютера, как его назвала система: «en-US», «pt_BR», «in». Пусто — не узнали.
 static SYSTEM: OnceLock<String> = OnceLock::new();
 /// Язык из ключа запуска `--lang=`: на один запуск, в профиль не пишется.
-static LAUNCH: OnceLock<String> = OnceLock::new();
+static LAUNCH: Mutex<Option<String>> = Mutex::new(None);
 
 /// Система назвала свой язык. Зовут один раз, до того как игра откроется.
 pub fn set_system_language(code: &str) {
@@ -189,12 +193,21 @@ pub fn set_system_language(code: &str) {
 
 /// Ключ запуска `--lang=en`: игра откроется на этом языке, выбор игрока не меняется.
 pub fn set_launch_language(code: &str) {
-    let _ = LAUNCH.set(code.into());
+    *launched() = Some(code.into());
 }
 
-/// Язык из ключа запуска.
-pub(crate) fn launch_language() -> Option<&'static str> {
-    LAUNCH.get().map(String::as_str)
+/// Язык из ключа запуска, пока игрок не выбрал другой.
+pub(crate) fn launch_language() -> Option<String> {
+    launched().clone()
+}
+
+/// Игрок выбрал язык сам: ключ запуска своё дело сделал.
+pub(crate) fn forget_launch_language() {
+    *launched() = None;
+}
+
+fn launched() -> MutexGuard<'static, Option<String>> {
+    LAUNCH.lock().unwrap_or_else(|lost| lost.into_inner())
 }
 
 /// Язык системы, если она его назвала.

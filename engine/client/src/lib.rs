@@ -286,9 +286,7 @@ impl App {
             Device::Keys
         };
         let worlds = dir.join("worlds");
-        // Профиль уже был: человек выбирал или не выбирал язык сам.
-        let had_profile = worlds::has_settings(&worlds);
-        let mut app = Self {
+        Ok(Self {
             world,
             menu: None,
             page: None,
@@ -345,21 +343,21 @@ impl App {
             notice: None,
             meter: RefCell::default(),
             zone: 0,
-        };
-        app.start_language(had_profile);
-        Ok(app)
+        })
     }
 
-    /// На каком языке игра откроется (`Tr._start_language`): ключ запуска `--lang=` — на один запуск; выбранный
-    /// раньше язык остаётся; профиль без выбора — русский, на нём человек и играл; новому игроку — язык телефона,
-    /// если его перевод готов. Выбор нового игрока запоминаем сразу, если это не русский: со второго запуска
+    /// На каком языке говорит игра (`Tr._start_language`): ключ запуска `--lang=` — на один запуск; выбранный раньше
+    /// язык остаётся, где бы его ни выбрали; профиль без выбора — русский, на нём человек и играл; новому игроку — язык
+    /// телефона, если его перевод готов. Выбор нового игрока запоминаем сразу, если это не русский: со второго запуска
     /// профиль уже есть.
-    fn start_language(&mut self, had_profile: bool) {
+    fn choose_language(&mut self) {
         if let Some(code) = tr::launch_language() {
-            self.profile.language = code.into();
+            self.profile.language = code;
             return;
         }
-        if !self.profile.language.is_empty() || had_profile {
+        if !self.profile.language.is_empty()
+            || worlds::has_player(&self.worlds, self.saves.as_deref())
+        {
             return;
         }
         let picked = tr::Lang::for_new_player(tr::system_language().unwrap_or("ru"));
@@ -1543,6 +1541,7 @@ impl App {
         // Кошелёк открытого мира посчитан от прежних рыбок профиля.
         let profile = worlds::profile(&self.worlds, self.saves.as_deref());
         let before = std::mem::replace(&mut self.profile, profile);
+        self.choose_language();
         self.profile.add_chapters(&before);
         self.profile.less_glitch |= self.calm_at_start;
         (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
@@ -1634,11 +1633,17 @@ impl App {
         }
     }
 
+    /// Профиль с диска: что выбрали здесь и что осталось от версии на Godot.
+    pub(crate) fn read_profile(&mut self) {
+        self.profile = worlds::profile(&self.worlds, self.saves.as_deref());
+        self.choose_language();
+    }
+
     fn find_worlds(&mut self) {
         let saves = self.saves.as_deref();
         self.own = worlds::list(&self.worlds, saves);
         self.order = atlas::Order::new(&self.worlds, saves, &self.own);
-        self.profile = worlds::profile(&self.worlds, saves);
+        self.read_profile();
         if let Some(menu) = &mut self.menu {
             menu.fish = worlds::Wallet::default()
                 .open(&self.worlds, &self.profile)
