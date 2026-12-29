@@ -77,6 +77,24 @@ jobs:
           path: notes/notes.md
           if-no-files-found: error
 
+  # Тег ставим сразу, пока main не ушёл вперёд. Встроенному ключу GitHub не даёт отправить тег на коммит, где файлы
+  # workflow не те, что сейчас в main, а пока идёт сборка, их может поменять чужой PR: так упал релиз v0.93.24.
+  tag:
+    name: Тег выпуска
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+
   desktop:
     name: Клиент Windows
     needs: plan
@@ -354,7 +372,7 @@ jobs:
 
   release:
     name: Выпуск на GitHub
-    needs: [plan, desktop, small, android, server, sign]
+    needs: [plan, tag, desktop, small, android, server, sign]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -367,8 +385,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: mur-episode-windows
@@ -389,26 +405,21 @@ jobs:
         run: |
           python3 -B engine/release/release.py pack --version "$VERSION" --windows windows \
             --android android/signed.apk --server server/mur-server --out out --channel rust.json
-      # Тег отправляем по git, а не просим у API релизов: если в main за это время поменялся файл workflow, встроенному
-      # ключу API отвечает 403 — на этом упали тестовые сборки №426 и №427 (то же в release.yml).
-      - name: Тег и выпуск
+      - name: Выпуск
         run: |
           set -euo pipefail
+          # Упавшее запустили заново. Выпуск мог успеть появиться: тогда осталось сказать о нём играм, а файлы в нём —
+          # те же самые, до байта. Не успел — тег уже убрала задача undo, ставим его ещё раз.
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::error::Выпуск $TAG уже есть"; exit 1
+            gh release download "$TAG" --pattern SHA256SUMS.txt --output - | cmp - out/SHA256SUMS.txt
+            exit 0
           fi
-          git init -q tagging
-          git -C tagging remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
-          git -C tagging fetch -q --depth 1 origin "$GITHUB_SHA"
-          git -C tagging tag "$TAG" FETCH_HEAD
-          git -C tagging push -q origin "refs/tags/$TAG"
-          # Выпуск не создался — тег убираем: иначе следующая версия перескочит номер.
-          if ! gh release create "$TAG" --verify-tag --latest=false \
-            --title "Мур-Глитч на Rust $VERSION" --notes-file notes/notes.md out/*; then
-            git -C tagging push -q origin ":refs/tags/$TAG" || true
-            echo "::error::Выпуск $TAG не создан, тег убран"
-            exit 1
+          if ! git ls-remote --exit-code origin "refs/tags/$TAG" > /dev/null; then
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
           fi
+          gh release create "$TAG" --verify-tag --latest=false \
+            --title "Мур-Глитч на Rust $VERSION" --notes-file notes/notes.md out/*
       # Игры узнают о версии последними: к этой минуте файлы уже скачиваются.
       - name: Сказать играм о новой версии
         run: |
@@ -417,9 +428,7 @@ jobs:
             curl -fsSLI --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null "$url"
           done
           if ! gh release view "$CHANNEL_TAG" > /dev/null 2>&1; then
-            git -C tagging tag -f "$CHANNEL_TAG" FETCH_HEAD
-            git -C tagging push -q origin "refs/tags/$CHANNEL_TAG"
-            gh release create "$CHANNEL_TAG" --verify-tag --prerelease --latest=false \
+            gh release create "$CHANNEL_TAG" --target main --prerelease --latest=false \
               --title "Служебное: какая версия Rust последняя" \
               --notes "Отсюда игра на Rust узнаёт о новой версии и показывает «Обновить». Скачивать здесь нечего: сами версии — в выпусках «Мур-Глитч на Rust». Не удаляйте этот релиз и его тег."
           fi
@@ -428,3 +437,19 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
             "$GITHUB_SERVER_URL/$GH_REPO/releases/download/$CHANNEL_TAG/rust.json" | cmp - rust.json
           echo "Выпущено: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  # Выпуск не состоялся — убираем и тег: иначе следующая версия перескочит номер.
+  undo:
+    name: Убрать тег без выпуска
+    needs: [plan, tag, release]
+    if: always() && needs.tag.result == 'success' && needs.release.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh release view "$TAG" || gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$TAG"
