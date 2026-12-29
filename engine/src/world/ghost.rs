@@ -118,7 +118,7 @@ impl GameWorld {
     }
 
     /// Стоит ли в клетке то, что нужно.
-    fn is_fitted(&self, spot: &GhostCell) -> bool {
+    pub(super) fn is_fitted(&self, spot: &GhostCell) -> bool {
         let Cell { x, y } = spot.cell;
         match Block::of(&self.catalog, spot.item) {
             Some(Block::Door) => Tile(self.cells.tile(x, y)).is_beam_door(),
@@ -253,7 +253,7 @@ impl GameWorld {
         names.collect::<Vec<_>>().join(", ")
     }
 
-    fn station_name(&self, station: Cell) -> &str {
+    pub(super) fn station_name(&self, station: Cell) -> &str {
         let building = self.building_at(station);
         let item = building.and_then(|i| self.buildings[i].kind.item());
         self.catalog.item_name(item.unwrap_or(Item::NONE))

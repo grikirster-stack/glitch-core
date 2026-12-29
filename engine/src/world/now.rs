@@ -3,7 +3,7 @@
 //! (`HUD._compute_tracker` из scripts/ui/hud.gd, `Voyage.card` из scripts/world/voyage.gd).
 //!
 //! Рядом со складом и грузом она ведёт [двор](farm): кого нанять, чего ему не хватает и что построить
-//! дальше. Оттуда же зовёт к истории и к письмам. О схемах карточка пока молчит: их ещё переносят.
+//! дальше. Оттуда же зовёт к истории, к письмам и к схемам автоматики.
 
 mod calls;
 mod errand;
@@ -70,6 +70,8 @@ pub struct Card {
     pub aim: Option<Item>,
     /// Нажатие на карточку открывает доску хозяйства на этой строке.
     pub desk: Option<Desk>,
+    /// Нажатие на карточку открывает эту страницу тетради схем.
+    pub scheme: Option<usize>,
 }
 
 /// Куда на доске хозяйства ведёт карточка.
@@ -97,6 +99,7 @@ impl Card {
             send: false,
             aim: None,
             desk: None,
+            scheme: None,
         }
     }
 
@@ -176,11 +179,16 @@ impl GameWorld {
         Some(self.short(card))
     }
 
-    /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему.
+    /// Карточка для экрана: первые слова дела и первый шаг по дороге к нему. Точка между словами — не слово:
+    /// «Возьми из сундука · Дверь на луче» видно целиком.
     fn short(&self, card: Card) -> Card {
-        let words: Vec<&str> = card.text.split_whitespace().take(WORDS).collect();
+        let mut count = 0;
+        let words = card.text.split_whitespace().take_while(|&word| {
+            count += usize::from(word != "·");
+            count <= WORDS
+        });
         Card {
-            text: words.join(" "),
+            text: words.collect::<Vec<_>>().join(" "),
             at: card.at.map(|at| self.step_to(at)),
             ..card
         }

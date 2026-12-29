@@ -642,17 +642,22 @@ impl GameWorld {
         is_done
     }
 
-    /// Кузнец шлёт детали схемы: участнику ярмарки — раз за смену, остальным — сколько угодно. `false` —
-    /// сегодня уже слал.
+    /// Участнику ярмарки кузнец шлёт детали схемы раз за смену, остальным — сколько угодно.
+    fn counts_kits(&self) -> bool {
+        self.has_fair() && self.fair.id_of(self.uid).is_some()
+    }
+
+    /// Пришлёт ли он их сейчас.
+    pub(in crate::world) fn can_take_kit(&self) -> bool {
+        !self.counts_kits() || !self.fair.kitted.contains(&self.uid)
+    }
+
+    /// Кузнец шлёт детали. `false` — сегодня уже слал.
     pub fn take_kit(&mut self) -> bool {
-        let is_counted = self.has_fair() && self.fair.id_of(self.uid).is_some();
-        if !is_counted {
-            return true;
-        }
-        let is_new = !self.fair.kitted.contains(&self.uid);
-        if is_new {
+        let can = self.can_take_kit();
+        if can && self.counts_kits() {
             self.fair.kitted.push(self.uid);
         }
-        is_new
+        can
     }
 }

@@ -116,6 +116,7 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
         send,
         aim,
         desk,
+        scheme,
     } = card;
     let detail = if whose.as_str() == Some("котолёт") {
         detail
@@ -150,6 +151,7 @@ pub fn shown(world: &GameWorld, card: Card, whose: &Variant) -> Vec<Variant> {
             .unwrap()
             .int("objective_stage", 0)
             .into(),
+        scheme.map_or(-1, |page| page as i64).into(),
         whose.clone(),
     ]
 }
