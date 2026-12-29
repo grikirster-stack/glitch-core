@@ -44,7 +44,7 @@ pub(super) fn sky(canvas: &mut Canvas<'_>, (w, h): (i32, i32), tick: u64) {
     }
 }
 
-pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), profile: &Profile, tick: u64) {
+pub(super) fn cat(canvas: &mut Canvas<'_>, at: (i32, i32), profile: &Profile, tick: u64) {
     let pose = Pose {
         facing: if tick % 240 < 120 { 1 } else { -1 },
         walk: 0.,
@@ -71,16 +71,38 @@ pub(super) fn cat(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), profile: &Profi
         stitch,
     );
 
+    stamp(canvas, at, 3, sketch);
+}
+
+/// Маленький котик анфас, как он стоит в мире.
+pub(crate) fn kitty(canvas: &mut Canvas<'_>, at: (i32, i32), look: Look) {
+    let pose = Pose {
+        facing: 1,
+        walk: 0.,
+        breath: 0.,
+        speed: 0.,
+        air: false,
+        work: false,
+        crouch: false,
+        stance: Stance::Free,
+    };
+    let mut sketch = canvas::Canvas::default();
+    cat::draw(&mut sketch, look, &pose, &Mood::default(), &Outfit::default());
+    stamp(canvas, at, 1, sketch);
+}
+
+/// Перенести рисунок котика в кадр, каждую его точку — квадратом с такой стороной.
+fn stamp(canvas: &mut Canvas<'_>, (cx, cy): (i32, i32), big: i32, sketch: canvas::Canvas) {
     // С контуром и кисточками стоящий котик занимает от −22 до +12 по Y.
     // Начало координат неподвижно, чтобы при вдохе лапки оставались на месте.
     for command in sketch.list {
         if let Draw::Rect(rect, color) = command {
             let [r, g, b] = [color.r, color.g, color.b].map(|v| (v * 255.).round() as u8);
             canvas.rect(
-                cx + rect.x as i32 * 3,
-                cy + (rect.y as i32 + 5) * 3,
-                rect.w as i32 * 3,
-                rect.h as i32 * 3,
+                cx + rect.x as i32 * big,
+                cy + (rect.y as i32 + 5) * big,
+                rect.w as i32 * big,
+                rect.h as i32 * big,
                 u32::from_be_bytes([0, r, g, b]),
             );
         }

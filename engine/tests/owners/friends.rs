@@ -136,6 +136,7 @@ fn only_a_kitty_who_is_here_becomes_a_friend() {
     world.part(crowd[0]);
     let friends = |world: &mut GameWorld| as_cat(world, MURA, |world| world.farm_friends().to_vec());
     assert_eq!(friends(&mut world), crowd[..8]);
+    assert_eq!(world.nick_by(crowd[0]), "Гость 100", "и ничего не успел, а помним");
     assert!(matches!(set(&mut world, crowd[0], false), Outcome::Shared(Ok(_))));
     assert_eq!(friends(&mut world), crowd[1..8]);
 

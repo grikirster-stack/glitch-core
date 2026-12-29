@@ -16,6 +16,7 @@ use crate::{
     atlas, render::Canvas, screen::STAGE, text, worlds, Action, App, Biome, Look, Page, SEEDS,
 };
 use lobby::{Lobby, Plea};
+pub(crate) use portrait::kitty;
 use mur_glitch_core::{
     campaign::Chapter,
     godot::Variant,

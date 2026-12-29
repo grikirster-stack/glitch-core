@@ -1,5 +1,6 @@
 //! Меню паузы: мир под ним стоит, настройки слушаются сразу и остаются на диске, а каждая страница
 //! влезает в кадр и слушается рамки.
+mod cats;
 mod home;
 mod language;
 mod save_as;
@@ -675,9 +676,13 @@ fn check_small(sheet: &Sheet, big: i32, least: i32) {
     for ((x, y), words, _) in &sheet.words {
         areas.push((Area(*x, *y, ink(words, big), 7 * big), words));
     }
-    for (area, words) in &sheet.notes {
+    for (area, words) in sheet.notes.iter().chain(&sheet.speech) {
         assert!(ink(words, big) < area.2 - 8, "{words}");
         areas.push((*area, words));
+    }
+    for row in &sheet.cats {
+        assert!(ink(&row.2, least) < row.0 .2 - 36, "{}", row.2);
+        areas.push((row.0, &row.2));
     }
     if let Some((area, size, code)) = &sheet.code {
         assert!(ink(code, *size) < area.2 - 8 && 7 * size <= area.3);

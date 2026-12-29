@@ -74,6 +74,12 @@ impl GameWorld {
         self.owners.friends_of(owner).contains(&uid)
     }
 
+    /// Делит ли с ним хозяйство хоть кто-нибудь.
+    pub(in crate::world) fn is_befriended(&self, uid: i64) -> bool {
+        let mut all = self.owners.friends.iter();
+        all.any(|(_, friends)| friends.contains(&uid))
+    }
+
     /// С кем делит хозяйство котик, чей ход.
     pub fn farm_friends(&self) -> &[i64] {
         self.owners.friends_of(self.uid)

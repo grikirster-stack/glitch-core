@@ -1,0 +1,216 @@
+//! «Котики в игре» на сервере: по странице делят хозяйство, а ушедшего друга с неё убирают.
+use super::{
+    language::{russian, speaks},
+    *,
+};
+use crate::tr::Lang;
+use mur_glitch_core::{catalog::Machine, world::Reply};
+
+const OWN: i64 = 7;
+
+/// Мура на сервере, и с ней столько гостей. Ход у Муры, пауза открыта.
+fn hall(home: Device, device: Device, guests: i64) -> Scene {
+    let mut scene = terrace();
+    scene.fit(shape(home), home);
+    scene.play_with(device);
+    let blank = scene.world.guest();
+    scene.world.open_to_guests(Mode::Text);
+    for n in 0..=guests {
+        let mut guest = blank.clone();
+        guest.uid = OWN + n;
+        guest.sower.nick = match n {
+            0 => "Mura".into(),
+            1 => "Pushok".into(),
+            // Самый длинный ник, какой бывает.
+            _ => format!("Kisulya-{n:07}"),
+        };
+        guest.look = Some(n as u16 % 8);
+        scene.world.join(guest);
+    }
+    scene.world.pass_turn(0);
+    scene.open_pause();
+    scene
+}
+
+/// Нажать кнопку с этими словами. Их может быть несколько: тогда первую.
+fn click(scene: &mut Scene, words: &str) {
+    let buttons = scene.pause_sheet().buttons;
+    let found = buttons.iter().find(|(.., label)| label.starts_with(words));
+    let area = found.unwrap_or_else(|| panic!("нет «{words}»: {buttons:?}")).1;
+    scene.point_to(area);
+    assert_eq!(scene.press_pause(), None);
+}
+
+fn told(scene: &Scene) -> (&str, bool) {
+    let (words, is_good) = &scene.pause.as_ref().unwrap().told;
+    (words, *is_good)
+}
+
+fn names(scene: &Scene) -> Vec<String> {
+    let cats = scene.pause_sheet().cats;
+    cats.into_iter().map(|row| row.2).collect()
+}
+
+/// Необязательный кадр для документации.
+fn frame(scene: &mut Scene, label: &str) {
+    let Some(folder) = std::env::var_os("MUR_CATS_SHOTS") else {
+        return;
+    };
+    let (wide, tall) = scene.shape.size;
+    let mut data = Vec::new();
+    data.extend((wide as u32).to_le_bytes());
+    data.extend((tall as u32).to_le_bytes());
+    for dot in scene.shot() {
+        data.extend_from_slice(&dot.to_be_bytes()[1..]);
+    }
+    std::fs::write(std::path::Path::new(&folder).join(format!("{label}.rgb")), data).unwrap();
+}
+
+#[test]
+fn a_kitty_shares_the_farm_right_from_the_pause() {
+    let mut scene = hall(Device::Keys, Device::Keys, 1);
+    let place = scene.world.hero.position;
+    let (x, y) = mur_glitch_core::body::cell_of(place);
+    let burner = mur_glitch_core::worldgen::Cell { x: x + 3, y };
+    scene.world.build(Machine::Burner, burner).unwrap();
+    let burner = scene.world.building_at(burner).unwrap();
+    let can_take = |scene: &mut Scene| {
+        scene.world.pass_turn(1);
+        let can = scene.world.can_take(burner);
+        scene.world.pass_turn(0);
+        can
+    };
+    scene.turn_pause(Page::Cats(0));
+    assert_eq!(names(&scene), ["Pushok"]);
+    assert!(!can_take(&mut scene));
+    click(&mut scene, "Делить хозяйство");
+    let (words, is_good) = told(&scene);
+    assert!(is_good && words.starts_with("Хозяйство общее с котиком Pushok"));
+    assert!(can_take(&mut scene));
+
+    // Друг вышел, но со страницы не пропал: передумать можно и без него.
+    scene.world.part(OWN + 1);
+    assert_eq!(names(&scene), ["Pushok · не в игре"]);
+    click(&mut scene, "Не делить хозяйство");
+    let over = "Хозяйство больше не общее с котиком Pushok.";
+    assert_eq!(told(&scene), (over, true));
+    assert_eq!(names(&scene), [""; 0]);
+    scene.turn_pause(Page::Cats(0));
+    let speech = scene.pause_sheet().speech;
+    assert_eq!(speech[0].1, "Других котиков в игре пока нет.");
+}
+
+#[test]
+fn however_many_kitties_play_the_page_fits_and_turns() {
+    for (home, device) in [
+        (Device::Keys, Device::Keys),
+        (Device::Keys, Device::Gamepad),
+        (Device::Touch, Device::Touch),
+    ] {
+        for guests in [0, 1, 3, 12] {
+            let mut scene = hall(home, device, guests);
+            // Связь нужна кнопкам «Перекличка» и «Чат».
+            scene.invite(Ether::new(Air::default()).wire(1), PORT);
+            let company = ["Pushok"; 12];
+            scene.pretend_friends(&company[..guests as usize]);
+            for with in (1..=guests).step_by(2) {
+                scene.ask(Command::ShareFarm {
+                    with: OWN + with,
+                    shares: true,
+                });
+            }
+            let menu = scene.pause_sheet().buttons;
+            let page = Button::Turn(Page::Cats(0));
+            let button = menu.iter().find(|button| button.0 == page).unwrap();
+            assert_eq!(button.2, format!("Котики в игре: {guests}"));
+
+            scene.turn_pause(Page::Cats(0));
+            let mut seen = Vec::new();
+            loop {
+                let sheet = scene.pause_sheet();
+                check_small(&sheet, scene.sizes().big, 1);
+                reach(&mut scene, &sheet);
+                seen.extend(names(&scene));
+                let turn = sheet.buttons.iter().find_map(|(button, ..)| match button {
+                    Button::Turn(page @ Page::Cats(1..)) => Some(*page),
+                    _ => None,
+                });
+                let Some(next) = turn else { break };
+                scene.turn_pause(next);
+            }
+            assert_eq!(seen.len(), guests as usize, "каждый по разу");
+        }
+    }
+}
+
+#[test]
+fn the_page_and_its_answers_speak_the_players_language() {
+    for code in ["en", "es", "pt", "id", "tr"] {
+        for (home, device) in [(Device::Keys, Device::Keys), (Device::Touch, Device::Touch)] {
+            let mut scene = hall(home, device, 3);
+            scene.lang = Lang::from_code(code);
+            speaks(&mut scene, code);
+            scene.turn_pause(Page::Cats(0));
+            speaks(&mut scene, code);
+            for (n, shares) in [(1, true), (1, false), (2, true), (0, true), (50, true)] {
+                let deed = Command::ShareFarm {
+                    with: OWN + n,
+                    shares,
+                };
+                scene.ask(deed);
+                speaks(&mut scene, code);
+            }
+            scene.world.part(OWN + 2);
+            speaks(&mut scene, code);
+        }
+    }
+}
+
+/// Что о чужом и общем хозяйстве говорит мир.
+#[test]
+fn neighbours_hear_about_farms_in_their_language() {
+    let mut scene = hall(Device::Keys, Device::Keys, 1);
+    let [own, nobody] = [OWN, 500];
+    let replies = [Reply::Untied(own), Reply::Untied(nobody), Reply::Trap];
+    let reply = |reply| crate::scene::words::reply(&scene.world, reply, 0, false);
+    let mut said: Vec<String> = replies.map(reply).into();
+    for shares in [true, false] {
+        scene.ask(Command::ShareFarm {
+            with: OWN + 1,
+            shares,
+        });
+        scene.world.pass_turn(1);
+        said.extend(scene.world.said.last().cloned());
+        scene.world.pass_turn(0);
+    }
+    for home in ["Верстак", "Печь", "Нора червя"] {
+        for other in ["сундук", "ящик заказа", "ящик червя", "кормушка червя"] {
+            said.push(format!(
+                "{home} котика Mura работает только с его постройками, пока его нет в мире. Твоя постройка рядом \
+                 ({other}) не в счёт."
+            ));
+            said.push(format!(
+                "{home} работает только с постройками своего хозяина, пока его нет в мире. Твоя постройка рядом \
+                 ({other}) не в счёт."
+            ));
+        }
+    }
+    for code in ["en", "es", "pt", "id", "tr"] {
+        let lang = Lang::from_code(code);
+        for words in &said {
+            let shown = lang.say(words);
+            let is_shown = shown.as_deref().is_some_and(|shown| !russian(shown));
+            assert!(is_shown, "{code}: {words} → {shown:?}");
+        }
+    }
+}
+
+#[test]
+fn frames_of_the_page_for_the_manual() {
+    for (home, label) in [(Device::Keys, "Keys"), (Device::Touch, "Touch")] {
+        let mut scene = hall(home, home, 4);
+        scene.turn_pause(Page::Cats(0));
+        click(&mut scene, "Делить хозяйство");
+        frame(&mut scene, &format!("{label}-cats"));
+    }
+}
