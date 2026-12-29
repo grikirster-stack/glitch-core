@@ -338,7 +338,7 @@ fn leaving_the_world_closes_the_last_minute() {
         },
     );
     run.news();
-    run.record.finish();
+    run.record.finish("вышел из мира");
     run.lines = run.record.take_lines();
     let last = [
         "окно «рюкзак» — 1:04",
