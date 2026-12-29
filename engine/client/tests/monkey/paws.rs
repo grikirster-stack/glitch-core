@@ -184,6 +184,30 @@ impl Paws {
             assert!(!report.trim().is_empty(), "пустой отчёт о проблеме");
             app.reported(dice.once_in(2));
         }
+        // Вышла ли новая версия: ответ приходит верный, битый, никакой или не приходит вовсе.
+        if app.asks_web().is_some() {
+            let releases = "https://github.com/grikirster-stack/glitch-core/releases";
+            let version = dice.pick(&["0.0.2", "9.9.9", "0.0.1", "не версия"]);
+            let news = format!(
+                r#"{{"format":"glitch-channel/1","channel":"rust","build":"{version}","page":"{releases}",
+                "files":{{"{}":{{"url":"{releases}/download/game.zip"}}}}}}"#,
+                std::env::consts::OS
+            );
+            tale.note(format!("о новой версии спросили, ответ {version}"));
+            match dice.roll(5) {
+                0 => app.web_answered(None),
+                1 => app.web_answered(Some(b"\xff{\"format\": [")),
+                2 => {}
+                _ => app.web_answered(Some(news.as_bytes())),
+            }
+        }
+        if let Some(link) = app.asks_link() {
+            assert!(
+                link.starts_with("https://github.com/"),
+                "чужая ссылка {link}"
+            );
+            app.link_opened(dice.once_in(2));
+        }
         app.asks_quit();
     }
 

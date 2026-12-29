@@ -1,0 +1,138 @@
+"""Выпуск Rust: номера, заметки и файл канала. python3 -m unittest discover -s engine/release"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import tarfile
+import tempfile
+import unittest
+import zipfile
+
+import release
+
+ENGINE = Path(__file__).resolve().parents[1]
+
+
+class Versions(unittest.TestCase):
+    def test_the_first_release_goes_after_the_last_one_on_godot(self):
+        self.assertIsNone(release.last_release(["rust-preview-449-c0b445d5", "rust-channel", "v0.93.23", "rust-v1.2"]))
+        self.assertEqual(release.next_version(None, "patch"), (0, 94, 0))
+        self.assertGreater(release.code_of(release.FIRST), 9323)
+
+    def test_parts_are_numbers_and_not_letters(self):
+        tags = ["rust-v0.94.9", "rust-v0.94.10", "rust-v0.94.2", "rust-preview-9-a"]
+        last = release.last_release(tags)
+        self.assertEqual(last, ((0, 94, 10), "rust-v0.94.10"))
+        self.assertEqual(release.next_version(last, "patch"), (0, 94, 11))
+        self.assertEqual(release.next_version(last, "minor"), (0, 95, 0))
+        self.assertEqual(release.next_version(last, "major"), (1, 0, 0))
+
+    def test_the_code_grows_with_the_version(self):
+        codes = [release.code_of(v) for v in [(0, 94, 0), (0, 94, 1), (0, 94, 99), (0, 95, 0), (1, 0, 0)]]
+        self.assertEqual(codes, sorted(set(codes)))
+        for far in [(0, 100, 0), (0, 94, 100)]:
+            with self.assertRaises(ValueError):
+                release.code_of(far)
+
+
+class Notes(unittest.TestCase):
+    def test_only_changes_in_the_game_are_news(self):
+        for path in ["engine/src/hero.rs", "engine/client/i18n/menu.tsv", "i18n/en.po", "engine/client/android/Episode.java"]:
+            self.assertTrue(release.is_for_players(["docs/README.md", path]), path)
+        for path in ["docs/adr/0041-rust-net.md", "engine/README.md", "engine/tests/monkey/main.rs", "engine/client/tests/title.rs",
+                     "engine/client/src/title/atelier/tests.rs", "engine/examples/verify_hero.rs", "engine/client/android/build.py",
+                     "engine/release/release.py", ".github/workflows/episode.yml", "tools/hero_reference.gd", "i18n/glossary.md"]:
+            self.assertFalse(release.is_for_players([path]), path)
+
+    def test_the_history_names_every_pull_request(self):
+        entries = [
+            ("a1", "Merge pull request #2291 from grikirster-stack/fix/guide", "Rust: помощь мастерской\n\nподробности (#7)\n"),
+            ("b2", "Котик машет лапой (#2300)", ""),
+            ("c3", "Правка мимо PR", "Merge pull request #1 from x"),
+        ]
+        log = "\n".join(f"{commit}\x1f{subject}\x1f{body}\x1e" for commit, subject, body in entries)
+        self.assertEqual(release.merged(log), [
+            {"number": 2291, "title": "Rust: помощь мастерской", "commit": "a1"},
+            {"number": 2300, "title": "Котик машет лапой", "commit": "b2"},
+        ])
+        self.assertEqual(release.merged(""), [])
+
+    def test_titles_do_not_repeat_that_it_is_rust(self):
+        for title, words in {
+            "Rust: язык при первом запуске": "Язык при первом запуске",
+            "Ателье на языке игрока (Rust)": "Ателье на языке игрока",
+            "Модератор на сервере Rust": "Модератор на сервере Rust",
+            "«Заводной шахтёр» считает камень для груза, как в Godot": "«Заводной шахтёр» считает камень для груза, как в Godot",
+        }.items():
+            self.assertEqual(release.headline(title), words)
+        lines = release.news([{"number": 12, "title": "Второе"}, {"number": 3, "title": "Rust: первое"}])
+        self.assertEqual(lines, ["- Первое (#3)", "- Второе (#12)"])
+        self.assertEqual(release.news([]), ["- Мелкие починки."])
+
+    def test_the_text_names_the_real_files(self):
+        text = release.notes("0.94.0", ["- Новое (#1)"], release.NOTES.read_text("utf-8"))
+        self.assertNotIn("{version}", text)
+        self.assertIn(release.PROGRAM, text)
+        with tempfile.TemporaryDirectory() as folder:
+            made = {path.name for path in make(Path(folder))}
+        named = set(re.findall(r"`(mur-glitch-rust-v[^`]+)`", text))
+        self.assertEqual(len(named), 3)
+        self.assertLessEqual(named, made)
+
+
+def make(folder):
+    """Файлы выпуска 0.94.0 из маленьких подделок."""
+    windows = folder / "windows"
+    windows.mkdir()
+    for name in ["mur-episode.exe", "THIRD_PARTY.txt", "Meeting.mgw"]:
+        (windows / name).write_text(name)
+    (folder / "signed.apk").write_text("apk")
+    (folder / "mur-server").write_text("server")
+    release.pack(argparse.Namespace(
+        repo="grikirster-stack/glitch-core", version="0.94.0", windows=windows, android=folder / "signed.apk",
+        server=folder / "mur-server", out=folder / "out", channel=folder / "rust.json"))
+    return sorted((folder / "out").iterdir())
+
+
+class Files(unittest.TestCase):
+    def test_the_archives_hold_what_a_player_needs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            files = {path.name: path for path in make(folder)}
+            self.assertEqual(len(files), 5)
+            with zipfile.ZipFile(files["mur-glitch-rust-v0.94.0-windows-x86_64.zip"]) as archive:
+                self.assertEqual(sorted(archive.namelist()), ["THIRD_PARTY.txt", release.PROGRAM])
+                self.assertEqual(archive.read(release.PROGRAM), b"mur-episode.exe")
+            with tarfile.open(files["mur-glitch-rust-v0.94.0-server-linux-x86_64.tar.gz"]) as archive:
+                self.assertEqual([(entry.name, entry.mode) for entry in archive], [("mur-server", 0o755)])
+            sums = files["SHA256SUMS.txt"].read_text("utf-8").splitlines()
+            self.assertEqual(len(sums), 4)
+            for line in sums:
+                digest, name = line.split("  ")
+                self.assertEqual(digest, hashlib.sha256(files[name].read_bytes()).hexdigest())
+
+            news = json.loads((folder / "rust.json").read_text("utf-8"))
+            self.assertEqual((news["format"], news["channel"], news["build"]), (release.FORMAT, "rust", "v0.94.0"))
+            for system, end in {"windows": "windows-x86_64.zip", "android": "android.apk"}.items():
+                file = news["files"][system]
+                name = file["url"].rsplit("/", 1)[1]
+                self.assertTrue(name.endswith(end))
+                self.assertEqual(file["sha256"], hashlib.sha256(files[name].read_bytes()).hexdigest())
+                self.assertEqual(file["size"], files[name].stat().st_size)
+
+    def test_the_game_and_the_release_speak_about_the_same_things(self):
+        """Адрес и вид файла канала, имя программы: их знают и игра, и выпуск."""
+        client = ENGINE / "client" / "src"
+        update = (client / "update.rs").read_text("utf-8")
+        self.assertIn(f'const FORMAT: &str = "{release.FORMAT}";', update)
+        address = re.search(r'const CHANNEL: &str =\s*"([^"]+)"', update)[1]
+        workflow = (ENGINE.parent / ".github" / "workflows" / "episode.yml").read_text("utf-8")
+        tag, name = address.rsplit("/", 2)[1:]
+        self.assertIn(f"CHANNEL_TAG: {tag}\n", workflow)
+        self.assertIn(f"--channel {name}", workflow)
+        self.assertIn(f'"{release.PROGRAM}"', (client / "title" / "update.rs").read_text("utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

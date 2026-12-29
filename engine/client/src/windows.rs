@@ -2,6 +2,7 @@
 mod clipboard;
 mod pads;
 mod speakers;
+mod web;
 
 use super::{App, Client, Size, View};
 use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
@@ -265,6 +266,7 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
 unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
     let mut msg: Message = std::mem::zeroed();
     let mut pads = Pads::new();
+    let mut requests = web::Requests::default();
     let mut hidden = false;
     // Слушается игрока только окно впереди.
     let mut focused = client.last.is_some();
@@ -327,6 +329,15 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 }
                 if let Some(report) = client.app.asks_report() {
                     client.app.reported(clipboard::write(window, &report));
+                }
+                if let Some(address) = client.app.asks_web() {
+                    requests.ask(address);
+                }
+                if let Some(body) = requests.answer() {
+                    client.app.web_answered(body.as_deref());
+                }
+                if let Some(link) = client.app.asks_link() {
+                    client.app.link_opened(web::open(window, &link));
                 }
             }
             WM_CHAR if client.app.writing_sign() => {
