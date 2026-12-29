@@ -66,22 +66,19 @@ impl Editor {
         tick: u64,
         pointed: Option<Spot>,
     ) {
+        let lang = c.lang;
         panel(c, (12, 8, 616, 344), BORDER, crate::title::BACKGROUND);
         c.symbol(25, 24, 2, &[127, 34, 62, 62, 62, 34, 127], 7, GOLD);
         c.rect(30, 29, 6, 4, MINT);
-        c.label(48, 24, 2, "Ателье", MINT);
+        c.label(48, 24, 2, lang.text("Ателье"), MINT);
         let (free, total) = (self.state.free(), self.state.threads());
-        let count = format!("Нитки: {free} из {total}");
+        let (free_count, all) = (free.to_string(), total.to_string());
+        let slots = [("free", free_count.as_str()), ("total", all.as_str())];
+        let count = lang.fill("Нитки: {free} из {total}", &slots);
         let ink = if free == 0 { GOLD } else { MINT };
         centered(c, 388, 17, 1, &text::cut(&count, 26), ink);
-        centered(
-            c,
-            388,
-            32,
-            1,
-            &text::cut(&format!("Рыбки: {}", self.fish), 26),
-            GOLD,
-        );
+        let fish = lang.shown(&format!("Рыбки: {}", self.fish)).into_owned();
+        centered(c, 388, 32, 1, &text::cut(&fish, 26), GOLD);
         c.rect(306, 47, 164, 4, BORDER);
         c.rect(
             306,
@@ -92,6 +89,7 @@ impl Editor {
         );
 
         let button = |c: &mut Canvas<'_>, spot, name: &str, on, fill| {
+            let name = c.lang.shown(name).into_owned();
             let (x, y, w, h) = rect(spot);
             let hot = pointed == Some(spot);
             let edge = if hot {
@@ -112,7 +110,7 @@ impl Editor {
                 x + w / 2,
                 y + (h - 7) / 2,
                 1,
-                name,
+                &name,
                 if on { GOLD } else { TEXT },
             );
         };
@@ -120,16 +118,11 @@ impl Editor {
             let spot = Tab(tab);
             let area @ (x, y, w, h) = rect(spot);
             crate::title::toggle(c, area, self.canvas == tab, pointed == Some(spot));
-            centered(c, x + w / 2, y + (h - 7) / 2, 1, label, TEXT);
+            centered(c, x + w / 2, y + (h - 7) / 2, 1, lang.text(label), TEXT);
         }
         if let Some((name, _)) = &self.guide {
-            button(
-                c,
-                Guide,
-                &text::cut(&format!("Схема: {name}"), 21),
-                true,
-                INK,
-            );
+            let pattern = lang.fill("Схема: {name}", &[("name", lang.text(name))]);
+            button(c, Guide, &text::cut(&pattern, 21), true, INK);
         } else {
             button(c, Guide, "Вышить по схеме", false, INK);
         }
@@ -164,12 +157,13 @@ impl Editor {
             }
         }
         if self.canvas == Hat {
-            centered(c, 160, 224, 1, "Шапка одна на все наряды.", GOLD);
-            centered(c, 160, 242, 1, "Нитки общие с рисунком на грудке.", LIGHT);
+            centered(c, 160, 224, 1, lang.text("Шапка одна на все наряды."), GOLD);
+            let shared = lang.text("Нитки общие с рисунком на грудке.");
+            centered(c, 160, 242, 1, shared, LIGHT);
         }
 
         panel(c, (306, 58, 164, 204), BORDER, INK);
-        centered(c, 388, 69, 1, "Палитра", LIGHT);
+        centered(c, 388, 69, 1, lang.text("Палитра"), LIGHT);
         for i in 0..16 {
             let spot = Swatch(i);
             let (x, y, s, _) = rect(spot);
@@ -188,12 +182,12 @@ impl Editor {
                 stitch(c, profile, spot, i);
             }
         }
-        centered(c, 388, 244, 1, COLORS[self.color as usize], GOLD);
+        centered(c, 388, 244, 1, lang.text(COLORS[self.color as usize]), GOLD);
 
         panel(c, (478, 58, 138, 204), BORDER, NIGHT);
         c.rect(509, 188, 78, 3, INK);
         portrait::cat(c, (548, 136), profile, tick);
-        centered(c, 548, 202, 1, "Наряд", LIGHT);
+        centered(c, 548, 202, 1, lang.text("Наряд"), LIGHT);
         let outfits = self.state.outfits();
         for i in 0..outfits {
             button(
@@ -220,25 +214,20 @@ impl Editor {
             } else {
                 INK
             };
-            button(
-                c,
-                Spool,
-                &format!("+8 ниток за {price} рыбок"),
-                false,
-                shade,
-            );
+            let price = price.to_string();
+            let spool = lang.fill("+8 ниток за {price} рыбок", &[("price", &price)]);
+            button(c, Spool, &spool, false, shade);
         } else {
-            centered(c, 388, 281, 1, "Ниток хватает", MINT);
+            centered(c, 388, 281, 1, lang.text("Ниток хватает"), MINT);
         }
-        let count = profile.shiny_threads.count_ones();
+        let count = profile.shiny_threads.count_ones().to_string();
         button(
             c,
             Shine,
-            &format!("Блёстка  {count}/5"),
+            &lang.fill("Блёстка  {count}/5", &[("count", &count)]),
             matches!(self.armed, Some(Purchase::Shine(_))),
             INK,
         );
-        let lang = c.lang;
         if self.confirm {
             crate::title::wide_button(
                 c,
@@ -281,7 +270,7 @@ impl Editor {
             };
             (c.lang.text(warning), GOLD)
         } else if self.failed {
-            ("Не записано. «Готово» — повторить", 0xff9a94)
+            (lang.text("Не записано. «Готово» — повторить"), 0xff9a94)
         } else if self.note.is_empty() {
             progress = self.guide_note().or_else(|| {
                 if self.state.threads() < self.state.cap() && self.fish < self.state.spool_price() {
@@ -301,8 +290,10 @@ impl Editor {
         } else {
             (self.note.as_str(), GOLD)
         };
+        // Заметки ателье ядро и клиент пишут по-русски: здесь они на языке игрока.
+        let note = lang.shown(note);
         panel(c, (306, 305, 310, 36), BORDER, INK);
-        let lines = text::wrap(note, 48);
+        let lines = text::wrap(&note, 48);
         let y = 319 - 5 * (lines.len().min(3) as i32 - 1);
         for (i, line) in lines.iter().take(3).enumerate() {
             centered(c, 461, y + i as i32 * 10, 1, &text::cut(line, 48), color);

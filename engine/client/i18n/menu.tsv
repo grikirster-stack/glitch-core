@@ -195,3 +195,26 @@ A D выбор · Enter вход · Q играть · X заново	A D choose 
 Мир ещё в режиме мастерской	The world is still in workshop mode	El mundo sigue en modo taller	O mundo ainda está no modo oficina	Dunia masih dalam mode bengkel	Dünya hâlâ atölye modunda
 Редактор карты: A — палитра, RT — рисовать.	Map editor: A — palette, RT — draw.	Editor de mapa: A — paleta, RT — dibujar.	Editor de mapa: A — paleta, RT — desenhar.	Editor peta: A — palet, RT — gambar.	Harita düzenleyici: A — palet, RT — çiz.
 Левый стик — камера, LB и RB — масштаб.	Left stick — camera, LB and RB — zoom.	Stick izquierdo — cámara, LB y RB — zoom.	Analógico esquerdo — câmera, LB e RB — zoom.	Stik kiri — kamera, LB dan RB — zoom.	Sol çubuk — kamera, LB ve RB — yakınlaştır.
+# Ателье: холст, палитра, наряды и заметки.
+Чёрный	Black	Negro	Preto	Hitam	Siyah
+Серый	Gray	Gris	Cinza	Abu-abu	Gri
+Салатовый	Lime	Lima	Verde-limão	Hijau muda	Açık yeşil
+Коричневый	Brown	Marrón	Marrom	Cokelat	Kahverengi
+Персиковый	Peach	Melocotón	Pêssego	Persik	Şeftali
+Нитки: {free} из {total}	Thread: {free} of {total}	Hilos: {free} de {total}	Linhas: {free} de {total}	Benang: {free} dari {total}	İplik: {free}/{total}
+Грудка	Chest	Pecho	Peito	Dada	Göğüs
+Схема: {name}	Pattern: {name}	Patrón: {name}	Molde: {name}	Pola: {name}	Desen: {name}
+Шапка одна на все наряды.	One hat for all outfits.	Un gorro para todos los trajes.	Um gorro para todas as roupas.	Satu topi untuk semua pakaian.	Tüm kıyafetlere tek şapka.
+Нитки общие с рисунком на грудке.	It shares threads with the chest design.	Comparte hilos con el dibujo del pecho.	Usa as mesmas linhas do desenho do peito.	Benangnya sama dengan gambar di dada.	İplikler göğüsteki desenle ortak.
+Палитра	Palette	Paleta	Paleta	Palet	Palet
++8 ниток за {price} рыбок	+8 threads for {price} fish	+8 hilos por {price} peces	+8 linhas por {price} peixes	+8 benang, {price} ikan	{price} balığa +8 iplik
+Ниток хватает	Enough thread	Hilo de sobra	Linha de sobra	Benang cukup	İplik yeterli
+Блёстка  {count}/5	Sparkle  {count}/5	Brillo  {count}/5	Brilho  {count}/5	Kilau  {count}/5	Parıltı  {count}/5
+Без сохранения	Without saving	Sin guardar	Sem salvar	Tanpa simpan	Kaydetmeden
+Выйти без сохранения? «Готово» повторит запись	Leave without saving? “Done” tries again	¿Salir sin guardar? «Listo» lo intenta otra vez	Sair sem salvar? “Pronto” tenta de novo	Keluar tanpa menyimpan? “Selesai” mencoba lagi	Kaydetmeden çık? “Tamam” yeniden dener
+Рисунок на шапке исчезнет. Нитки вернутся	The hat design will vanish. The threads come back	El dibujo del gorro desaparecerá. Los hilos vuelven	O desenho do gorro vai sumir. As linhas voltam	Gambar di topi akan hilang. Benangnya kembali	Şapkadaki desen silinecek. İplikler geri gelir
+Рисунок на грудке исчезнет. Нитки вернутся	The chest design will vanish. The threads come back	El dibujo del pecho desaparecerá. Los hilos vuelven	O desenho do peito vai sumir. As linhas voltam	Gambar di dada akan hilang. Benangnya kembali	Göğüsteki desen silinecek. İplikler geri gelir
+Не записано. «Готово» — повторить	Not saved. “Done” to try again	No se guardó. «Listo» para reintentar	Não salvou. “Pronto” para tentar de novo	Tidak tersimpan. “Selesai” untuk mencoba lagi	Kaydedilmedi. Yeniden denemek için “Tamam”
+Одна клетка — одна нитка. Перекрашивай даром. Крестик вернёт нитку.	One cell, one thread. Recoloring is free. The cross gives the thread back.	Una casilla, un hilo. Cambiar el color es gratis. La cruz devuelve el hilo.	Uma casa, uma linha. Recolorir é de graça. O xis devolve a linha.	Satu kotak, satu benang. Ganti warna gratis. Tanda silang mengembalikan benang.	Bir kare, bir iplik. Renk değiştirmek bedava. Çarpı ipliği geri verir.
+сердечко	heart	corazón	coração	hati	kalp
+рыбка	fish	pez	peixe	ikan	balık
