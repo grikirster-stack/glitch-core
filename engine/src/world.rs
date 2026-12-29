@@ -955,7 +955,7 @@ impl GameWorld {
         let catalog = land.catalog();
         let terminals = land.terminals.iter().map(|terminal| terminal.cell);
         let lights = Lights::new(&catalog, cells.tiles(), &land.vents, terminals);
-        let (buildings, mut beams) = restore_buildings(records, &cells, &clock);
+        let (buildings, mut beams) = restore_buildings(records, &catalog, &cells, &clock);
         // Открытые двери на луче ищут заново, даже если светить нечему.
         beams.mark_dirty();
         let mut backs = vec![0; WIDTH * HEIGHT].into_boxed_slice();
@@ -1784,6 +1784,7 @@ fn restore_backs(file: &Variant, is_wide: bool) -> Box<[u8]> {
 /// Поставить постройки (`Save._place_machines`). Снятых с производства видов здесь нет.
 fn restore_buildings(
     records: Vec<Variant>,
+    catalog: &Catalog,
     cells: &Cells,
     clock: &Clock,
 ) -> (Vec<Building>, Beams) {
@@ -1792,7 +1793,7 @@ fn restore_buildings(
     let mut buildings = Vec::new();
     let mut beams = Beams::default();
     for record in records {
-        let building = Building::read(record, open);
+        let building = Building::read(record, catalog, open);
         let Some(building) = building.filter(|b| taken.insert(b.cell)) else {
             continue;
         };

@@ -78,7 +78,7 @@ impl GameWorld {
             return false;
         }
         for record in building::records(machines) {
-            let building = Building::read(record, |cell| self.is_open(cell));
+            let building = Building::read(record, &self.catalog, |cell| self.is_open(cell));
             self.install(building.expect("своя запись читается"));
         }
         for pair in plan.pylons.windows(2) {

@@ -17,7 +17,7 @@ use mur_glitch_core::{
     weather,
     world::{
         save::{decode, encode},
-        GameWorld, Input, KnockStage, Player,
+        Console, GameWorld, Input, KnockStage, Player,
     },
     worldgen::Cell,
 };
@@ -406,6 +406,16 @@ fn own_blocks_are_dug_and_placed_like_any_other() {
     world.play(hands(false));
     assert_eq!(world.cells.tile(at.0 + 1, at.1 - 1), Tile::CUSTOM_1.0);
     assert_eq!(world.bag.count_of(Item::CUSTOM_1), 0);
+}
+
+/// Котику за пультом показали свой блок мира. В другом мире за этим номером ничего нет.
+#[test]
+fn own_blocks_of_one_world_mean_nothing_in_another() {
+    let mut saved = Variant::Nil;
+    saved.set("want", i64::from(Item::CUSTOM_1.0));
+    let want = |world: &GameWorld| Console::read(&saved, &world.catalog).want;
+    assert_eq!(want(&open(SPACE, Biome::Snow)), Item::CUSTOM_1);
+    assert_eq!(want(&open(MURGRAD, Biome::Meadow)), Item::NONE);
 }
 
 #[test]

@@ -191,7 +191,8 @@ impl GameWorld {
         for (key, value) in own {
             record.set(key, value);
         }
-        let mut building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        let building = Building::read(record, &self.catalog, |cell| self.is_open(cell));
+        let mut building = building.ok_or(Denial::Busy)?;
         if self.is_workshop() {
             self.placement += 1;
             building.placement = self.placement;

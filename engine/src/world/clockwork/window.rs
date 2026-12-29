@@ -10,7 +10,7 @@ use crate::{
     },
     state::State,
     words::capital,
-    world::{work::can_order, GameWorld},
+    world::GameWorld,
     worldgen::Cell,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -127,7 +127,7 @@ impl GameWorld {
             slots
                 .clone()
                 .map(|slot| slot.item)
-                .filter(|&item| can_order(item))
+                .filter(|&item| self.catalog.can_order(item))
         };
         if console.want != Item::NONE && !held().any(|item| item == console.want) {
             choices.push(console.want);
@@ -200,7 +200,7 @@ impl GameWorld {
         let words = match item {
             Item::NONE => "Котик берёт то, что лежит в сундуке первым.".into(),
             _ if !is_here => return "В этой ячейке рюкзака пусто.".into(),
-            _ if !can_order(item) => return "Такую вещь котику не показать.".into(),
+            _ if !self.catalog.can_order(item) => return "Такую вещь котику не показать.".into(),
             _ => {
                 let name = self.catalog.item_name(item).to_lowercase();
                 format!("Котик берёт только: {name}.")

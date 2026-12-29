@@ -465,6 +465,12 @@ impl Catalog {
             .unwrap_or(&self.items[0])
     }
 
+    /// Держат ли такое в ящике заказа: вещь настоящая, не снятая из игры и не прокатная. Свой блок мира сервера
+    /// настоящий только в своём мире.
+    pub(crate) fn can_order(&self, item: Item) -> bool {
+        item != Item::NONE && !self.item(item).legacy && !item.is_rented()
+    }
+
     fn pack_name(&self, slot: Option<usize>) -> Option<&str> {
         self.blocks.get(slot?).map(|block| &block.name[..])
     }
