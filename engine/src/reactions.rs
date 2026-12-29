@@ -3,15 +3,16 @@
 //! (scripts/core/cat_reactions.gd, cat_static.gd и cat_mood.gd). Отсчёт идёт на экране: на правила игры
 //! он не влияет, и в сохранении его нет.
 //!
-//! Остальное придумано уже здесь, по шортсам «Робототехника с котиками»: к вещи, которую котик трогает,
-//! тянется лапка, от удачи он подскакивает и машет обеими, а испугался — хватается за щёки. И значки над
-//! головой не гаснут ночью.
+//! Остальное придумано уже здесь. По шортсам «Робототехника с котиками»: к вещи, которую котик трогает,
+//! тянется лапка, от удачи он подскакивает и машет обеими, а испугался — хватается за щёки. По просьбе
+//! игрока: упал с высоты или врезался с разгона — звёздочки кружат вокруг головы, и глаза за ними.
+//! И значки над головой не гаснут ночью.
 
 use crate::{
     canvas::{Canvas, Rect},
     cat::{self, Gesture, Look, Pose, EYE, HURT, OUTLINE, PINK},
     catalog::Rgba,
-    hero::Hero,
+    hero::{Feats, Hero, Landing},
     math::{cos, floor, round, sin, Vec2},
 };
 use core::f64::consts::{PI, TAU};
@@ -25,6 +26,21 @@ const JOY: f64 = 1.05;
 const REACH: f64 = 0.26;
 const CHEER: f64 = 1.08;
 const GASP: f64 = 0.72;
+/// Голова кружится хотя бы столько, за каждую единицу урона — ещё чуть-чуть, но не дольше второго числа. А от
+/// высоты, когда упал на мягкое, — недолго.
+const WHIRL: (f64, f64) = (1.6, 3.);
+const PER_HURT: f64 = 0.016;
+const LIGHT: f64 = 1.2;
+/// Сколько звёздочек кружит и сколько кругов в секунду делает каждая.
+const RING: u8 = 4;
+const TURNS: f64 = 0.85;
+/// Середина их круга над верхом головы, его ширина и высота, а раскрывается он за столько секунд.
+const RING_UP: f64 = 7.;
+const RING_SIZE: Vec2 = Vec2 { x: 13., y: 3.5 };
+const OPENS: f64 = 0.2;
+/// Сперва котик жмурится от удара, а потом глаза бегут по кругу: столько шагов в секунду.
+const WINCES: f64 = 0.35;
+const EYES_RUN: f64 = 13.;
 /// Один подскок от радости и вздрог от испуга.
 const BOUNCE: f64 = 0.36;
 const START: f64 = 0.2;
@@ -51,6 +67,7 @@ const NOTE: [&str; 6] = ["..###", "..#.#", "..#..", ".##..", "###..", ".#..."];
 const HEART: [&str; 6] = [
     ".##.##.", "#######", "#######", ".#####.", "..###..", "...#...",
 ];
+const STARLET: [&str; 4] = ["..#..", "#####", ".###.", ".#.#."];
 const SPARK: [&str; 3] = [".#.", "###", ".#."];
 const BANG: [&str; 7] = ["##", "##", "##", "##", "..", "##", "##"];
 
@@ -68,6 +85,18 @@ const TUFTS: [[f32; 4]; 8] = [
 ];
 const CHEEKS: usize = 4;
 
+/// Восемь мест зрачка по краю белка: доли его ширины и высоты.
+const ORBIT: [(f64, f64); 8] = [
+    (0., 0.),
+    (0.5, 0.),
+    (1., 0.),
+    (1., 0.5),
+    (1., 1.),
+    (0.5, 1.),
+    (0., 1.),
+    (0., 0.5),
+];
+
 /// Что у котика на мордочке.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Face {
@@ -79,6 +108,8 @@ pub(crate) enum Face {
     Squint,
     Shine,
     Sing,
+    /// Голова кружится: зрачки бегут по кругу. Число — на котором они из восьми мест.
+    Dizzy(u8),
 }
 
 /// Сколько секунд ещё длится каждая реакция и сколько котик уже в воде.
@@ -93,6 +124,11 @@ pub struct Reactions {
     paw: f64,
     cheer: f64,
     fright: f64,
+    /// Сколько ещё кружится голова и сколько уже.
+    whirl: f64,
+    spun: f64,
+    /// Игрок просил поменьше глитча: звёздочки над головой стоят, а прочих реакций нет.
+    calm: bool,
     /// Где от середины тела то, к чему тянется лапка.
     way: Vec2,
     stands: bool,
@@ -102,11 +138,24 @@ impl Reactions {
     /// Зовём после каждого шага героя. `swims` — вокруг него вода, `calm` — игрок просил поменьше
     /// глитча. Спящему и зверю из котла реагировать нечем.
     pub fn step(&mut self, hero: &Hero, swims: bool, calm: bool, dt: f64) {
-        if calm || hero.is_dead() || hero.nap.is_some() || hero.is_transformed() {
+        if hero.is_dead() || hero.nap.is_some() || hero.is_transformed() {
             *self = Self::default();
             return;
         }
         let feats = &hero.feats;
+        self.whirl = whirl(feats).unwrap_or(self.whirl);
+        self.whirl = (self.whirl - dt).max(0.);
+        self.spun = if self.whirl > 0. { self.spun + dt } else { 0. };
+        self.calm = calm;
+        if calm {
+            *self = Self {
+                whirl: self.whirl,
+                spun: self.spun,
+                calm,
+                ..Self::default()
+            };
+            return;
+        }
         if feats.pulsed {
             self.charge = CHARGE;
         }
@@ -155,9 +204,17 @@ impl Reactions {
         }
     }
 
+    /// Кружится ли голова: упал с высоты или врезался с разгона.
+    pub fn is_dizzy(&self) -> bool {
+        self.whirl > 0.
+    }
+
     fn face(&self) -> Option<Face> {
-        Some(if self.stars > 0. {
+        let winces = self.is_dizzy() && (self.calm || self.spun < WINCES);
+        Some(if self.stars > 0. || winces {
             Face::Squint
+        } else if self.is_dizzy() {
+            Face::Dizzy(floor(self.spun * EYES_RUN) as u8 % 8)
         } else if self.charge > 0.28 || self.fright > 0. {
             Face::Wow
         } else if self.cheer > 0.35 {
@@ -243,8 +300,38 @@ impl Reactions {
         share * share * (3. - 2. * share)
     }
 
-    /// Прядки за котиком. Рисуем до него.
+    /// Звёздочки вокруг головы. Ближние кружат перед ушками, дальние — за ними, и они мельче.
+    fn draw_ring(&self, canvas: &mut Canvas, pose: &Pose, is_near: bool) {
+        if !self.is_dizzy() {
+            return;
+        }
+        let (head, _) = cat::tops(pose);
+        let middle = Vec2::new(0., f64::from(head) - RING_UP);
+        let (turned, open) = if self.calm {
+            (0., 1.)
+        } else {
+            (self.spun * TURNS, (self.spun / OPENS).min(1.))
+        };
+        for i in 0..RING {
+            let turn = TAU * (turned + f64::from(i) / f64::from(RING));
+            let depth = sin(turn);
+            if (depth >= 0.) != is_near {
+                continue;
+            }
+            let (star, color) = match depth {
+                0.4.. => (&STAR[..], GOLD),
+                -0.4.. => (&STARLET[..], GOLD),
+                _ => (&SPARK[..], GOLD.darkened(0.2)),
+            };
+            let across = cos(turn) * RING_SIZE.x();
+            let at = middle + Vec2::new(across, depth * RING_SIZE.y()) * open;
+            draw_sign(canvas, star, at, color, self.whirl * 4.);
+        }
+    }
+
+    /// Прядки и дальние звёздочки за котиком. Рисуем до него.
     pub(crate) fn draw_behind(&self, canvas: &mut Canvas, look: Look, pose: &Pose) {
+        self.draw_ring(canvas, pose, false);
         let puff = self.puff();
         if puff < 0.375 {
             return;
@@ -297,8 +384,11 @@ impl Reactions {
     }
 
     /// Значки вокруг котика, поверх всего. Лазутчик крадётся в темноте, поэтому «!» светится.
-    pub(crate) fn draw_signs(&self, canvas: &mut Canvas, side: f64) {
-        if self.stars > 0. {
+    pub(crate) fn draw_signs(&self, canvas: &mut Canvas, pose: &Pose) {
+        let side = f64::from(pose.facing);
+        if self.is_dizzy() {
+            self.draw_ring(canvas, pose, true);
+        } else if self.stars > 0. {
             let age = DIZZY - self.stars;
             for i in 0..3 {
                 let turn = age * TAU * 1.1 + TAU * f64::from(i) / 3.;
@@ -365,6 +455,18 @@ impl Reactions {
     }
 }
 
+/// На сколько секунд закружится голова от того, что случилось за шаг.
+fn whirl(feats: &Feats) -> Option<f64> {
+    let hurt = match feats.landed {
+        Some(Landing::Hurt(_, hurt) | Landing::Softened(_, hurt, _)) => hurt,
+        Some(_) => return Some(LIGHT),
+        None if feats.crashed => 0,
+        None => return None,
+    };
+    let (least, most) = WHIRL;
+    Some((least + f64::from(hurt) * PER_HURT).min(most))
+}
+
 /// От чего отмеряна прядка: от верха головы или от верха тела.
 fn top_of((head, body): (f32, f32), tuft: usize) -> f32 {
     if tuft < CHEEKS {
@@ -426,6 +528,16 @@ pub(crate) fn draw_face_at(
                 dot(x, y, eye.w, 2., fur);
                 dot(x, y + 2., w, 1., lid);
             }
+            Face::Dizzy(at) => {
+                // Белок в тёмной обводке, а зрачки бегут по его краю навстречу друг другу.
+                dot(x, y, w, h, EYE);
+                dot(x - 1., y + 1., w + 2., h - 2., EYE);
+                dot(x, y + 1., w, h - 2., Rgba::WHITE);
+                let (across, down) = ORBIT[usize::from(if is_near { at } else { 7 - at })];
+                let across = round(across * f64::from(w - 1.)) as f32;
+                let down = round(down * f64::from(h - 3.)) as f32;
+                dot(x + across, y + 1. + down, 1., 1., EYE);
+            }
             Face::Shine => {
                 dot(x, y, w, h, EYE);
                 dot(x, y, 2., 2., Rgba::WHITE);
@@ -448,6 +560,13 @@ pub(crate) fn draw_face_at(
         Face::Sing => {
             dot(x - 2., y - 1., 3., 3., EYE);
             dot(x - 1., y + 1., 2., 1., PINK);
+        }
+        Face::Dizzy(_) => {
+            // Рот волной.
+            for i in 0..4 {
+                let i = i as f32;
+                dot(x - i, y + i % 2., 1., 1., EYE);
+            }
         }
         Face::Blink | Face::Squint => {}
     }

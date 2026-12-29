@@ -58,6 +58,8 @@ const JUMP_BUFFER: f64 = 0.12;
 /// Сколько после удара герой не слушается.
 const HIT_STUN: f64 = 0.12;
 const HIT_INVULN: f64 = 0.6;
+/// Быстрее этого стена на пути — уже удар. Бегом так не разогнаться, только на крыльях и на санках.
+const CRASHES: f64 = 260.;
 /// Столько секунд после взрыва котик летит сам: ни трение, ни руль назад его не гасят.
 const BLAST_FLY: f64 = 0.3;
 /// Столько секунд неуязвим тот, кто проснулся дома после гибели.
@@ -244,6 +246,8 @@ pub struct Feats {
     pub struck: bool,
     pub fished: bool,
     pub sang: bool,
+    /// Врезался в стену с разгона: на крыльях или на санках.
+    pub crashed: bool,
     /// Тронул вещь или поставил блок: где они от середины тела. Туда тянется лапка.
     pub reached: Option<Vec2>,
     /// Вышло, чего он добивался: поручение сдано, котёнок дома, мячик в воротах, схема собрана, сигнал ушёл.
@@ -941,6 +945,7 @@ impl Hero {
             if vx.abs() >= RUBBER_WALL_MIN && self.wall_pause <= 0. && space.def_at(head).rubber {
                 self.bounce_off_wall(side, held && !soft);
             } else if !self.bounce_off_side(side) {
+                self.feats.crashed |= self.gear.is_some() && vx.abs() > CRASHES;
                 self.velocity.x = 0.;
             }
         }

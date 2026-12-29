@@ -128,8 +128,11 @@ pub fn draw_stitched(
     let lies = doze.lie > 0.0;
     let side = f64::from(pose.facing);
     canvas.move_to(Vec2::default());
-    // Верхом, со слипающимися глазками и во сне котику не до мимики.
-    let is_calm = lies || doze.sleeps || doze.tired || ride.has_gear();
+    // Верхом, со слипающимися глазками и во сне котику не до мимики. Но звёздочки от удара кружат и у них, а
+    // дремоту он прогоняет.
+    let is_dizzy = kit.reactions.is_some_and(|reactions| reactions.is_dizzy());
+    let tired = doze.tired && !is_dizzy;
+    let is_calm = lies || doze.sleeps || tired || ride.has_gear() && !is_dizzy;
     let reactions = kit.reactions.filter(|_| !is_calm);
     if !lies {
         if let Some(wings) = kit.wings {
@@ -141,7 +144,7 @@ pub fn draw_stitched(
         ride.draw_shadow(canvas);
     }
     // Лапки, которые что-то держат или копают, реакция не трогает.
-    let has_free_paws = kit.held.is_none() && !kit.floats && !kit.digs;
+    let has_free_paws = kit.held.is_none() && !kit.floats && !kit.digs && !ride.has_gear();
     let gesture = reactions.filter(|_| has_free_paws);
     let gesture = gesture.map_or(Gesture::None, |reactions| reactions.gesture(pose));
     let sewn = (stitch, None);
@@ -149,7 +152,7 @@ pub fn draw_stitched(
     if let Some(reactions) = &reactions {
         reactions.draw_front(canvas, look, pose, (mood.hurt, outfit.respirator));
         let from = canvas.list.len();
-        reactions.draw_signs(canvas, side);
+        reactions.draw_signs(canvas, pose);
         highlights.add_sign(from..canvas.list.len());
     }
     if ride.has_gear() && !lies {
@@ -157,7 +160,7 @@ pub fn draw_stitched(
     } else if let Some(held) = kit.held.filter(|_| !lies) {
         held.draw(canvas, pose);
     }
-    if lies || doze.tired {
+    if lies || tired {
         draw_lids(canvas, look, pose, doze.lie > 0.5);
     }
     if kit.floats {
@@ -186,7 +189,7 @@ pub fn draw_stitched(
         if doze.sleeps && doze.lie >= 1.0 {
             draw_letters(canvas, Vec2::new(-side * 4.0, -2.0), pose, 1.0);
         }
-    } else if doze.tired && !doze.sleeps {
+    } else if tired && !doze.sleeps {
         // Устал: время от времени над головой проплывает «z».
         let phase = pose.breath * 0.35 % 1.0;
         if phase < 0.6 {

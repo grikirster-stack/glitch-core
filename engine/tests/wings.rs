@@ -135,6 +135,28 @@ fn second_jump_opens_the_wings_and_the_ground_folds_them() {
     );
 }
 
+/// Влетел с разгона в стену — над головой звёздочки, но здоровье цело. Шаркнул о неё потихоньку — и их нет.
+#[test]
+fn a_wall_at_full_speed_makes_the_head_spin() {
+    for (speed, crashes) in [(140., false), (400., true)] {
+        let mut world = sky(&[WINGS]);
+        drop_from(&mut world, 40);
+        press(&mut world, JUMP);
+        for y in 0..FLOOR {
+            world.set_tile(LEFT + 24, y, Tile::STONE.0);
+        }
+        world.hero.glide.as_mut().unwrap().speed = speed;
+        while world.hero.glide.is_some() {
+            assert!(!world.hero.feats.crashed);
+            world.play(NOTHING);
+        }
+        assert_eq!(world.hero.feats.crashed, crashes, "{speed}");
+        assert_eq!(world.hero.hp, world.traits.max_hp);
+        world.play(NOTHING);
+        assert!(!world.hero.feats.crashed, "один удар — один раз");
+    }
+}
+
 #[test]
 fn without_elytra_the_cat_just_falls() {
     let mut world = sky(&[]);
