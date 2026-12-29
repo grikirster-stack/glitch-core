@@ -9,7 +9,7 @@ use crate::{
     catalog::{balance::BLACK_BOX_CRYSTALS, Item},
     godot::Variant,
     inventory::Stack,
-    lore::{letter_title, note_words, Page, Tales, LETTER_COUNT, PARTS},
+    lore::{letter_title, note_words, Page, Tales, Tongue, LETTER_COUNT, PARTS},
     state::State,
     terrain::Biome,
 };
@@ -79,6 +79,12 @@ impl Diary {
         self.notes.iter().map(|note| note_words(note))
     }
 
+    /// Записки, как их записали в файл: с числами, по которым их собирают на другом языке
+    /// ([`Tales::read_note`]).
+    pub fn saved_notes(&self) -> impl DoubleEndedIterator<Item = &str> {
+        self.notes.iter().map(String::as_str)
+    }
+
     /// Сколько кусочков этого письма найдено.
     pub fn parts(&self, land: u8) -> u8 {
         let found = (0..PARTS).filter(|&part| self.has(Page::Letter { land, part }));
@@ -109,6 +115,11 @@ impl GameWorld {
     /// Тексты дневника, писем и записок этой игры.
     pub fn tales(&self) -> Tales {
         Tales::new(self.home)
+    }
+
+    /// Они же на языке игрока.
+    pub fn tales_in(&self, tongue: &'static dyn Tongue) -> Tales {
+        Tales::new_in(self.home, tongue)
     }
 
     /// Есть ли в этой игре письма. Их нет в мастерской, в главе кампании, на чужой карте и в игре, которая

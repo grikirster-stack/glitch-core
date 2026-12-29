@@ -2,9 +2,9 @@
 //! от сида дома, поэтому после перелёта в журнале те же котики и те же слова (ADR-039). Правила —
 //! scripts/autoload/lore.gd и scripts/core/seven_letters.gd, тексты — в [`pages`](super::pages).
 
-use super::{pages, pick_seven, Cat, Lore, ROLES, SALT};
+use super::{pages, pick_seven, quoted, Cat, Lore, Tongue, ROLES, RUSSIAN, SALT};
 use crate::state::State;
-use crate::{rng::Rng, words::capital, world::work::words::plural};
+use crate::{rng::Rng, world::work::words::plural};
 use alloc::{format, string::String, vec::Vec};
 
 /// Терминалов лагеря: первые главы читают там, остальные — в мастерских.
@@ -62,10 +62,13 @@ pub struct Chapter {
 pub struct Tales {
     home: Lore,
     pub chapters: Vec<Chapter>,
+    /// На каком языке всё это написано для игрока.
+    tongue: &'static dyn Tongue,
 }
 
 /// Кто пишет, о ком и что подставить в шаблон.
 struct Voice<'a> {
+    tongue: &'a dyn Tongue,
     crew: &'a [Cat; 7],
     author: usize,
     hero: usize,
@@ -80,7 +83,13 @@ struct Voice<'a> {
 }
 
 impl Voice<'_> {
+    /// Шаблон на языке игрока с подстановками (`Lore._render(Tr.s(шаблон))`).
     fn say(&self, template: &'static str) -> String {
+        self.expand(&self.tongue.word(template))
+    }
+
+    /// Шаблон, уже переведённый, с подстановками.
+    fn expand(&self, template: &str) -> String {
         let mut line = String::new();
         let mut rest = template;
         while let Some((before, after)) = rest.split_once('{') {
@@ -94,12 +103,21 @@ impl Voice<'_> {
     }
 
     /// Подстановка без скобок: «имя», «решил|решила», «~он|она», «#час|часа|часов».
-    fn word(&self, token: &'static str) -> String {
+    fn word(&self, token: &str) -> String {
         let [author, hero, double] = [self.author, self.hero, self.double].map(|i| &self.crew[i]);
+        let tongue = self.tongue;
         if let Some(forms) = token.strip_prefix('#') {
             let mut forms = forms.split('|');
             let forms = [(); 3].map(|_| forms.next().unwrap_or_default());
-            return plural(self.count.into(), forms).into();
+            // У перевода формы по правилам Godot: одна вещь — первая, иначе последняя.
+            return if tongue.is_source() {
+                plural(self.count.into(), forms)
+            } else if self.count == 1 {
+                forms[0]
+            } else {
+                forms[2]
+            }
+            .into();
         }
         if let Some((his, hers)) = token.split_once('|') {
             let (who, his) = match his.chars().next() {
@@ -109,21 +127,23 @@ impl Voice<'_> {
             };
             return if who.female { hers } else { his }.into();
         }
-        let quoted = |name: &str| format!("«{name}»");
+        let quoted = |name: &str| quoted(tongue, name);
+        let name = |cat: &Cat| cat.named(tongue, |cat| cat.name.into());
+        let role = || tongue.word(ROLES[self.hero]);
         match token {
             "n" => format!("{}", self.count),
-            "имя" => hero.name.into(),
-            "имя_р" => hero.genitive(),
-            "имя_в" => hero.accusative(),
-            "имя_т" => hero.instrumental(),
-            "роль" => ROLES[self.hero].into(),
-            "Роль" => capital(ROLES[self.hero]),
-            "позывной" => hero.callsign.into(),
-            "тот" => double.name.into(),
-            "тот_р" => double.genitive(),
-            "автор_позывной" => author.callsign.into(),
-            "руда" => self.ore[0].into(),
-            "руда_р" => self.ore[1].into(),
+            "имя" => name(hero),
+            "имя_р" => hero.named(tongue, Cat::genitive),
+            "имя_в" => hero.named(tongue, Cat::accusative),
+            "имя_т" => hero.named(tongue, Cat::instrumental),
+            "роль" => role().into_owned(),
+            "Роль" => tongue.capital(&role()),
+            "позывной" => tongue.word(hero.callsign).into_owned(),
+            "тот" => name(double),
+            "тот_р" => double.named(tongue, Cat::genitive),
+            "автор_позывной" => tongue.word(author.callsign).into_owned(),
+            "руда" => tongue.word(self.ore[0]).into_owned(),
+            "руда_р" => tongue.word(self.ore[1]).into_owned(),
             "место" => quoted(self.place),
             "тоннель" => quoted(self.tunnel),
             "пустошь" => quoted(self.valley),
@@ -142,7 +162,13 @@ impl Lore {
     }
 
     /// Котик, у которого есть двойник, сам не пишет: карандаш таскает двойник.
-    fn write_chapter(&self, number: usize, draft: &pages::Draft, rng: &mut Rng) -> Chapter {
+    fn write_chapter(
+        &self,
+        number: usize,
+        draft: &pages::Draft,
+        rng: &mut Rng,
+        tongue: &dyn Tongue,
+    ) -> Chapter {
         let double = self.impostor;
         let author = match number.checked_sub(CAMP) {
             None => pick_role(draft.authors, double),
@@ -163,8 +189,14 @@ impl Lore {
         let ore = pages::ORES[rng.pick(pages::ORES.len())];
         let count = rng.int(draft.count.0, draft.count.1);
         let tunnel = &self.tunnels[rng.pick(self.tunnels.len())];
-        let place = self.terminal_place(number);
+        // Лагерь называет словарь, а руины уже названы на языке этого лора.
+        let place = match number.checked_sub(CAMP) {
+            None => tongue.word(CAMP_NAMES[number]).into_owned(),
+            Some(_) => self.terminal_place(number).into(),
+        };
+        let place = &place;
         let voice = Voice {
+            tongue,
             crew: &self.crew,
             author,
             hero,
@@ -197,18 +229,30 @@ pub fn letter_author(land: u8) -> usize {
 
 impl Tales {
     pub fn new(home_seed: i64) -> Self {
-        Self::write(home_seed).0
+        Self::new_in(home_seed, &RUSSIAN)
+    }
+
+    /// Те же тексты на языке игрока: котики, места и выбор слов те же, что по-русски.
+    pub fn new_in(home_seed: i64, tongue: &'static dyn Tongue) -> Self {
+        Self::write(home_seed, tongue).0
     }
 
     /// Дневник и числа, которые после него ждут следующего: порядок добрых слов.
-    pub(super) fn write(home_seed: i64) -> (Self, Rng) {
+    pub(super) fn write(home_seed: i64, tongue: &'static dyn Tongue) -> (Self, Rng) {
         let mut rng = Rng::new(home_seed ^ SALT);
         let seven = pick_seven(&mut rng);
-        let home = Lore::name_places(seven, &mut rng);
+        let home = Lore::name_places(seven, &mut rng, tongue);
         let drafts = pages::CHAPTERS.iter().enumerate();
-        let chapters = drafts.map(|(i, draft)| home.write_chapter(i, draft, &mut rng));
+        let chapters = drafts.map(|(i, draft)| home.write_chapter(i, draft, &mut rng, tongue));
         let chapters = chapters.collect();
-        (Self { home, chapters }, rng)
+        (
+            Self {
+                home,
+                chapters,
+                tongue,
+            },
+            rng,
+        )
     }
 
     /// Котики семёрки в том порядке, в каком стоят их роли.
@@ -231,6 +275,7 @@ impl Tales {
         let place = &home.ruins[rng.pick(home.ruins.len())];
         let tunnel = &home.tunnels[rng.pick(home.tunnels.len())];
         let voice = Voice {
+            tongue: self.tongue,
             crew: &home.crew,
             author,
             hero,
@@ -270,6 +315,7 @@ impl Tales {
     /// Автор письма — кто искал в этом краю, а герой — кто ищет в краю `next`.
     fn letter_voice(&self, land: u8, next: u8) -> Voice<'_> {
         Voice {
+            tongue: self.tongue,
             crew: &self.home.crew,
             author: self.letter_author(land),
             hero: self.letter_author(next),
@@ -305,8 +351,24 @@ impl Tales {
 
     /// Чьё письмо залетело в окно котолёта над краем с этим названием.
     pub(crate) fn lap_hint(&self, land: u8, over: &str) -> String {
-        let author = self.letter_voice(land, land).say(pages::LAP);
-        format!("Над краем «{over}» в окно котолёта залетело письмо! {author}")
+        let over = self.tongue.word(over);
+        let template = self.tongue.word(pages::LAP).replace("{край}", &over);
+        self.letter_voice(land, land).expand(&template)
+    }
+
+    /// Записка из файла на языке этих текстов: по числам за знаком её собирают заново
+    /// (`Lore.read`). Записка без чисел — из старой версии — остаётся как записана.
+    pub fn read_note(&self, saved: &str) -> String {
+        let Some((words, from)) = saved.split_once(SOURCE) else {
+            return saved.into();
+        };
+        let state = from
+            .split_once(':')
+            .and_then(|(_, state)| state.parse().ok());
+        match state {
+            Some(state) => self.note(&mut Rng::resume(state)),
+            None => words.into(),
+        }
     }
 }
 

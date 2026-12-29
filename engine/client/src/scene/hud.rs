@@ -969,7 +969,9 @@ impl Scene {
         canvas.rect(mark - 1, top + 17, 3, 4, if night { DANGER } else { sun });
         if dusk {
             let left = clock.until_night().ceil() as i32;
-            let words = self.lang.fill("Ночь через {n} с", &[("n", &left.to_string())]);
+            let words = self
+                .lang
+                .fill("Ночь через {n} с", &[("n", &left.to_string())]);
             let wide = text::width(&words, 1);
             let (x, y) = (middle - wide / 2, top + 29);
             let plate = Rect::new((x - 6) as f32, (y - 4) as f32, (wide + 11) as f32, 15.);

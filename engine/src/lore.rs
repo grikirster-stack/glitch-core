@@ -12,9 +12,50 @@ pub use tales::{
 
 use crate::rng::Rng;
 use crate::state::State;
-use alloc::{format, string::String, vec::Vec};
+use alloc::{borrow::Cow, format, string::String, vec::Vec};
 
 const SALT: i64 = 0x4c4f_5245;
+
+/// Язык, на котором семёрка говорит с игроком (`Tr.s`, `Tr.f`, `Tr.n` игры на Godot). Котиков, места и
+/// слова выбирают русские ключи, поэтому на любом языке это те же котики: перевод их только называет.
+pub trait Tongue: Sync {
+    /// Строка словаря на языке игрока. Перевода нет — как есть.
+    fn word<'a>(&self, key: &'a str) -> Cow<'a, str>;
+
+    /// Русский — язык самих текстов: клички склоняются, число согласуют по-русски.
+    fn is_source(&self) -> bool {
+        false
+    }
+
+    /// Строка словаря с подстановками по именам: «{тип} {кого}».
+    fn fill(&self, key: &str, args: &[(&str, &str)]) -> String {
+        let mut line = String::from(self.word(key));
+        for (name, value) in args {
+            line = line.replace(&format!("{{{name}}}"), value);
+        }
+        line
+    }
+
+    /// Первая буква заглавная по правилам языка: по-турецки у «i» точка остаётся.
+    fn capital(&self, words: &str) -> String {
+        crate::words::capital(words)
+    }
+}
+
+/// Тексты как они есть: по-русски.
+pub struct Source;
+
+impl Tongue for Source {
+    fn word<'a>(&self, key: &'a str) -> Cow<'a, str> {
+        key.into()
+    }
+
+    fn is_source(&self) -> bool {
+        true
+    }
+}
+
+pub static RUSSIAN: Source = Source;
 
 /// Роль и есть номер котика. По ней выбирают мастерскую и содержимое тайника.
 pub const ROLES: [&str; 7] = [
@@ -127,6 +168,23 @@ impl Cat {
         format!("{} {}{end}", self.name, self.surname)
     }
 
+    /// Кличка и фамилия на языке игрока. По-русски фамилия по роду, а в переводе она одна на оба.
+    pub fn full_name_in(&self, tongue: &dyn Tongue) -> String {
+        if tongue.is_source() {
+            return self.full_name();
+        }
+        format!("{} {}", tongue.word(self.name), tongue.word(self.surname))
+    }
+
+    /// Кличка на языке игрока: по-русски — в нужном падеже, на другом языке падежей у неё нет.
+    fn named(&self, tongue: &dyn Tongue, case: fn(&Self) -> String) -> String {
+        if tongue.is_source() {
+            case(self)
+        } else {
+            tongue.word(self.name).into_owned()
+        }
+    }
+
     /// Родительный падеж клички: «Кузница Барсика», «Лаз Дуни».
     pub fn genitive(&self) -> String {
         if !self.female {
@@ -190,10 +248,18 @@ impl Place {
         Self::Numbered(kind, number, LETTERS[rng.pick(LETTERS.len())])
     }
 
-    fn name(self, crew: &[Cat; 7]) -> String {
+    fn name(self, crew: &[Cat; 7], tongue: &dyn Tongue) -> String {
         match self {
-            Self::Owned(kind, cat) => format!("{kind} {}", crew[cat].genitive()),
-            Self::Numbered(kind, number, letter) => format!("{kind} {number}-{letter}"),
+            Self::Owned(kind, cat) => {
+                let whose = crew[cat].named(tongue, Cat::genitive);
+                tongue.fill(
+                    "{тип} {кого}",
+                    &[("тип", &tongue.word(kind)), ("кого", &whose)],
+                )
+            }
+            Self::Numbered(kind, number, letter) => {
+                format!("{} {number}-{}", tongue.word(kind), tongue.word(letter))
+            }
         }
     }
 }
@@ -202,16 +268,25 @@ impl Lore {
     /// Семёрка одна на всю игру и берётся от сида дома (ADR-039), места — от сида края.
     /// Дома это одно и то же число.
     pub fn generate(home_seed: i64, land_seed: i64) -> Self {
+        Self::generate_in(home_seed, land_seed, &RUSSIAN)
+    }
+
+    /// То же с названиями мест на языке игрока: так их видит он, а в файл идёт русский лор.
+    pub fn generate_in(home_seed: i64, land_seed: i64, tongue: &dyn Tongue) -> Self {
         let mut rng = Rng::new(land_seed ^ SALT);
         let mut seven = pick_seven(&mut rng);
         if home_seed != land_seed {
             // Числа края всё равно потрачены: от них зависят хозяева мастерских и тайники.
             seven = pick_seven(&mut Rng::new(home_seed ^ SALT));
         }
-        Self::name_places(seven, &mut rng)
+        Self::name_places(seven, &mut rng, tongue)
     }
 
-    fn name_places((crew, impostor): ([Cat; 7], usize), rng: &mut Rng) -> Self {
+    fn name_places(
+        (crew, impostor): ([Cat; 7], usize),
+        rng: &mut Rng,
+        tongue: &dyn Tongue,
+    ) -> Self {
         let adjective = CRYSTAL_ADJ[rng.pick(CRYSTAL_ADJ.len())];
         let noun = CRYSTAL_NOUN[rng.pick(CRYSTAL_NOUN.len())];
         // У каждого котика ровно одна мастерская.
@@ -224,7 +299,7 @@ impl Lore {
             } else {
                 Place::numbered(kind, rng)
             };
-            place.name(&crew)
+            place.name(&crew, tongue)
         });
         let mut tunnels = Vec::with_capacity(4);
         while tunnels.len() < 4 {
@@ -243,8 +318,14 @@ impl Lore {
             impostor,
             ruin_owner,
             ruins,
-            tunnels: core::array::from_fn(|i| tunnels[i].name(&crew)),
-            crystal: format!("{adjective} {noun}"),
+            tunnels: core::array::from_fn(|i| tunnels[i].name(&crew, tongue)),
+            crystal: tongue.fill(
+                "{какая} {что}",
+                &[
+                    ("какая", &tongue.word(adjective)),
+                    ("что", &tongue.word(noun)),
+                ],
+            ),
         }
     }
 }
@@ -258,7 +339,7 @@ pub struct Comfort {
 
 impl Comfort {
     pub fn new(home_seed: i64) -> Self {
-        let (_, mut rng) = Tales::write(home_seed);
+        let (_, mut rng) = Tales::write(home_seed, &RUSSIAN);
         for _ in 0..EPILOGUE_ROLLS {
             rng.pick(1);
         }
@@ -273,13 +354,24 @@ impl Comfort {
 
     /// Следующие слова. `lore` — лор края, где котик погиб.
     pub fn say(&mut self, lore: &Lore) -> String {
+        self.say_in(lore, &RUSSIAN)
+    }
+
+    /// То же на языке игрока: `lore` — с названиями мест на нём же ([`Lore::generate_in`]).
+    pub fn say_in(&mut self, lore: &Lore, tongue: &dyn Tongue) -> String {
         // Игра каждый раз выбирает ещё и котика, но по имени здесь никого не зовут.
         self.rng.pick(lore.crew.len() - 1);
         let ruin = &lore.ruins[self.rng.pick(lore.ruins.len())];
-        let words = COMFORTS[self.order[self.said % COMFORTS.len()]];
+        let words = tongue.word(COMFORTS[self.order[self.said % COMFORTS.len()]]);
         self.said += 1;
-        words.replace("{место}", &format!("«{ruin}»"))
+        words.replace("{место}", &quoted(tongue, ruin))
     }
+}
+
+/// Название места внутри текста: по-русски в «ёлочках», а в языке, где их пишут без кавычек, — как
+/// решит перевод (`Lore._q`).
+fn quoted(tongue: &dyn Tongue, place: &str) -> String {
+    tongue.fill("«{место}»", &[("место", place)])
 }
 
 /// Котики и номер того, у кого завёлся двойник.

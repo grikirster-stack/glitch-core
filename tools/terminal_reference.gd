@@ -11,6 +11,9 @@ extends "res://tools/play_reference.gd"
 
 const TERMINAL_OUTPUT := "res://engine/target/terminal.bin"
 const PAIRS := 60
+## На этих языках тексты пишутся ещё раз для первых пар: перевод называет тех же котиков и места.
+const LANGUAGES: Array[String] = ["en", "tr"]
+const TRANSLATED := 12
 ## Кто говорит о терминалах, журнале и записках.
 const TELLERS: Array[String] = ["_read_terminal", "_announce_terminal", "read_chapter", "complete_task", "open_black_box"]
 const DESKS := 16
@@ -89,8 +92,29 @@ func _tales() -> Array:
 			notes.append([luck.seed, _lore.note(luck)])
 		out.append({"home": home, "land": land, "lines": lines, "sheets": sheets, "notes": notes,
 				"gifts": range(_lore.chapter_count()).map(func(k: int) -> Array: return _world.terminal_gift(k))})
+	_translate(out)
 	_world.world_seed = seed_before
 	return out
+
+
+## Главы, письма и записки первых пар на других языках: `lines_en`, `notes_en` и так далее.
+func _translate(out: Array) -> void:
+	for code: String in LANGUAGES:
+		_tr.set_language(code, false)
+		for i in TRANSLATED:
+			var pair: Dictionary = out[i]
+			_world.world_seed = int(pair["land"])
+			_lore._build(int(pair["home"]), int(pair["land"]))
+			var lines: Array = []
+			for k: int in _lore.chapter_count():
+				lines.append_array([_lore.chapter_title(k), _lore.chapter(k), _lore.chapter_place(k), _lore.terminal_place(k)])
+			for k: int in _letters.LANDS.size():
+				lines.append(_lore.letter_title(k))
+				lines.append_array(range(_letters.PARTS).map(func(part: int) -> String: return _lore.letter_part(k, part)))
+				lines.append_array([_lore.letter_sign(k), _lore.letter_twin(k), _lore.letter_hint(k)])
+			pair["lines_" + code] = lines
+			pair["notes_" + code] = pair["notes"].map(func(note: Array) -> String: return _lore.read(String(note[1])))
+	_tr.set_language(_tr.SOURCE, false)
 
 
 # ------------------------------------------------------------------ КОМНАТА

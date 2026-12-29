@@ -77,7 +77,7 @@ fn check(scene: &Scene) {
     };
     // Длинное имя обрывается между словами: целиком оно стоит на самой странице.
     for (name, _) in scene.journal_rows(journal) {
-        let shown = text::cut(&name, plan.letters());
+        let shown = text::cut_words(&name, plan.letters());
         let rest = name.strip_prefix(shown.trim_end_matches('…')).unwrap();
         assert!(rest.is_empty() || rest.starts_with(' '), "{shown}");
         known(&shown);
@@ -524,5 +524,91 @@ fn the_selected_letter_has_the_same_mint_marker_with_a_mouse_and_a_finger() {
             0xff000000 | crate::title::shade(true, true)
         );
         assert_ne!(color(scene.shelves().row(3), 0), mint);
+    }
+}
+
+/// Дневник, письма и записки семёрки на языке игрока: тексты собирает ядро на нём, а шапку, полки,
+/// подсказки и пустые страницы переводит словарь. И всё влезает в свои места.
+#[test]
+fn the_diary_letters_and_notes_speak_every_language() {
+    use crate::{render::Canvas, tr::Lang};
+    let russian = |words: &str| {
+        words
+            .chars()
+            .any(|letter| matches!(letter, 'А'..='я' | 'Ё' | 'ё'))
+    };
+    let mut pages = vec![Page::Chapter(0), Page::Chapter(1), Page::Chapter(5)];
+    pages.extend((0..PARTS).map(|part| Page::Letter { land: 0, part }));
+    pages.push(Page::Letter { land: 3, part: 1 });
+    for code in ["en", "es", "pt", "id", "tr"] {
+        for device in [Device::Keys, Device::Touch, Device::Gamepad] {
+            let mut scene = reader(&pages, 3, device);
+            scene.lang = Lang::from_code(code);
+            scene.open_journal();
+            for shelf in [Shelf::Diary, Shelf::Letters, Shelf::Notes, Shelf::World] {
+                scene.open_shelf(shelf);
+                let rows = scene.journal_rows(journal(&scene)).len().max(1);
+                for row in 0..rows {
+                    if shelf != Shelf::Notes && shelf != Shelf::World {
+                        scene.journal.as_mut().unwrap().row = Some(row);
+                    }
+                    let journal = journal(&scene);
+                    let (_, lines, _) = scene.journal_page(journal);
+                    let lines = lines.iter().map(|line| line.words.as_str());
+                    let left: Vec<_> = lines.filter(|words| russian(words)).collect();
+                    assert!(
+                        left.is_empty(),
+                        "{code} {device:?} {shelf:?} {row}: {left:?}"
+                    );
+                    check(&scene);
+                    let mut pixels = vec![0; (STAGE.size.0 * STAGE.size.1) as usize];
+                    let mut canvas = Canvas::new(&mut pixels, STAGE.size);
+                    canvas.lang = scene.lang;
+                    let drawn = text::shown(|| scene.draw_journal(&mut canvas, journal));
+                    let left: Vec<_> = drawn.iter().filter(|words| russian(words)).collect();
+                    assert!(
+                        left.is_empty(),
+                        "{code} {device:?} {shelf:?} {row}: {left:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Журнал на каждом языке для вычитки: `MUR_FRAMES=папка cargo test journal_frames -- --ignored`.
+#[test]
+#[ignore = "пишет кадры на диск для глаз человека"]
+fn journal_frames_for_proofreading() {
+    use crate::{render::Canvas, tr::Lang};
+    let folder = std::path::PathBuf::from(std::env::var("MUR_FRAMES").expect("MUR_FRAMES"));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut pages = vec![Page::Chapter(0), Page::Chapter(1)];
+    pages.extend((0..PARTS).map(|part| Page::Letter { land: 0, part }));
+    for code in ["ru", "en", "es", "pt", "id", "tr"] {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = reader(&pages, 3, device);
+            scene.lang = Lang::from_code(code);
+            scene.open_journal();
+            for (shelf, row, name) in [
+                (Shelf::Diary, 0, "diary"),
+                (Shelf::Letters, 0, "letter"),
+                (Shelf::Letters, CREW, "crew"),
+                (Shelf::Notes, 0, "notes"),
+            ] {
+                scene.open_shelf(shelf);
+                if shelf != Shelf::Notes {
+                    scene.journal.as_mut().unwrap().row = Some(row);
+                }
+                let (wide, tall) = STAGE.size;
+                let mut pixels = vec![0u32; (wide * tall) as usize];
+                let mut canvas = Canvas::new(&mut pixels, STAGE.size);
+                canvas.lang = scene.lang;
+                scene.draw_journal(&mut canvas, journal(&scene));
+                let bytes: Vec<u8> = pixels.iter().flat_map(|dot| dot.to_le_bytes()).collect();
+                let file = format!("journal-{code}-{device:?}-{name}-{wide}x{tall}.bgra");
+                std::fs::write(folder.join(file), bytes).unwrap();
+            }
+        }
     }
 }

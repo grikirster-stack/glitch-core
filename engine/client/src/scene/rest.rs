@@ -10,6 +10,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::balance::{FATIGUE_EXHAUSTED, FATIGUE_MAX, SLEEP_GROUND_WAKE},
     hero::Nap,
+    lore::Lore,
     world::{Plight, STEP},
 };
 
@@ -49,7 +50,7 @@ impl Scene {
             Plight::Fell => {
                 self.close_window();
                 self.fingers.drop_all();
-                let words = self.comfort.say(&self.world.land.lore);
+                let words = self.comfort_words();
                 let words = text::wrap(&words, text::LETTERS);
                 self.respite = Some(Respite { words, shown: 0. });
             }
@@ -64,6 +65,16 @@ impl Scene {
             self.told_night = true;
             self.announce(words::NIGHT_SLEEP.into());
         }
+    }
+
+    /// Добрые слова передышки на языке игрока: руины в них названы на нём же.
+    fn comfort_words(&mut self) -> String {
+        let tongue = self.lang.tongue();
+        if tongue.is_source() {
+            return self.comfort.say(&self.world.land.lore);
+        }
+        let lore = Lore::generate_in(self.world.home, self.world.land.seed, tongue);
+        self.comfort.say_in(&lore, tongue)
     }
 
     /// Погибший не ждёт и просыпается дома: мир сейчас запишут.
