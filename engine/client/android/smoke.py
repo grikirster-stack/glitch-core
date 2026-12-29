@@ -207,6 +207,10 @@ def test(adb):
             adb("shell", "input", "tap", *points[:2])
         return numbers(wait("RELEASE"))
 
+    def ticked():
+        """Ответил ли телефон толчком на последнее касание."""
+        return any(line.startswith("TICK ") for line in events()[offset:])
+
     def press(x, duration=0, y=325):
         """Меню, карта и окна стоят посередине кадра, какой бы ширины он ни был."""
         wide, tall = map(int, last("AREA")[4:])
@@ -301,8 +305,11 @@ def test(adb):
     game = press(430, y=146)
     check(game.get("chapter") == 1 and game.get("found") == 0 and game.get("bag", 0) > 0,
           f"«Играть» не привело в первую главу. {game}")
+    check(ticked(), "«Играть» не отозвалась толчком")
     pad("menu")
+    check(ticked(), "Пауза на пульте не отозвалась толчком")
     question = press(476, y=292)
+    check(ticked(), "Кнопка паузы не отозвалась толчком")
     check(question.get("chapter") == 1, "Вышли из главы без подтверждения")
     check(press(320, y=236).get("menu") == 1, "Не вышли из главы после подтверждения")
     # «Главы»: вторая ещё закрыта.
@@ -375,6 +382,7 @@ def test(adb):
     world = mountains()
     check(pad("stick", 600, pull=1)["x"] > world["x"] + 8, "Котик не идёт вправо")
     check(pad("jump", 260)["y"] < world["y"], "Котик не прыгнул")
+    check(not ticked(), "Телефон толкается на каждый прыжок")
     # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
     # земля, а не камень, который котик грыз бы семь секунд.
     pad("menu")

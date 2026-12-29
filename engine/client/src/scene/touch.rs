@@ -159,6 +159,12 @@ impl Scene {
         }
     }
 
+    /// Стоит ли здесь клавиша пульта, которая открывает окно или переключает.
+    pub(super) fn switch_at(&self, at: (i32, i32)) -> bool {
+        let spot = self.pad.spot(at, |key| self.has_key(key));
+        matches!(spot, Some(Spot::Key(key)) if key.is_switch())
+    }
+
     fn grasp(&mut self, at: (i32, i32)) -> Hold {
         if self.world.hero.is_dead() {
             return Hold::Nothing;

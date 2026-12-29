@@ -67,6 +67,12 @@ impl Key {
         Self::Call,
         Self::Chat,
     ];
+
+    /// Открывает окно или переключает. Остальные жмут всю игру.
+    pub fn is_switch(self) -> bool {
+        use Key::*;
+        !matches!(self, Jump | Use | Take | Pulse | Rocket)
+    }
 }
 
 /// Круг пульта.
