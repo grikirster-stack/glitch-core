@@ -241,14 +241,18 @@ fn part_label(name: &str, pos: usize, count: usize, room: i32) -> String {
 }
 
 /// Атлас пишет ключ прописными. В общем каталоге тот же край начинается с заглавной.
-fn land_name(lang: crate::tr::Lang, biome: Biome) -> String {
+pub(crate) fn land_name(lang: crate::tr::Lang, biome: Biome) -> String {
     let name = atlas::name(biome);
     if lang == Default::default() {
         return name.into();
     }
-    let mut letters = name.chars();
-    let key = letters.next().unwrap().to_string() + &letters.as_str().to_lowercase();
-    lang.text(&key).into()
+    lang.text(&land_key(biome)).into()
+}
+
+/// Край, как его пишет каталог: «Мурград», «Грибной лес».
+pub(crate) fn land_key(biome: Biome) -> String {
+    let mut letters = atlas::name(biome).chars();
+    letters.next().unwrap().to_string() + &letters.as_str().to_lowercase()
 }
 
 fn dress(look: u16, i: usize, n: usize) -> u16 {

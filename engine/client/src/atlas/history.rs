@@ -187,6 +187,7 @@ impl App {
             keys: self.profile.keys,
         };
         let pointer = self.atlas_pointer();
+        let lang = c.lang;
         let Some(card) = &self.history else {
             if let Some(Page::Own(own)) = &self.page {
                 if !own.godot && own.map.is_ok() {
@@ -206,7 +207,7 @@ impl App {
                         OPEN[0] + OPEN[2] / 2,
                         43,
                         2,
-                        "Копии",
+                        lang.text("Копии"),
                         if enabled { title::TEXT } else { title::LIGHT },
                     );
                     title::centered(
@@ -221,15 +222,12 @@ impl App {
             }
             return false;
         };
-        title::page(c, "Автосохранения", 3);
+        title::page(c, lang.text("Автосохранения"), 3);
         let rows = card.list.rows();
         if let Some(Page::Own(own)) = &self.page {
-            let label = format!(
-                "{}  ·  {} из {}",
-                text::cut(&own.name, 43),
-                card.selected + 1,
-                rows.len()
-            );
+            let (now, all) = ((card.selected + 1).to_string(), rows.len().to_string());
+            let which = lang.fill("{now} из {all}", &[("now", &now), ("all", &all)]);
+            let label = format!("{}  ·  {which}", text::cut(&own.name, 43));
             title::centered(c, 320, 51, 1, &label, title::LIGHT);
         }
         let hot = |r: Area| pointer.over(r);
@@ -246,27 +244,38 @@ impl App {
             title::control(c, area.into(), hot(area));
             c.symbol(area[0] + 15, area[1] + 15, 3, &glyph, 5, title::TEXT);
         }
-        let (back, load, remove) = match self.device {
+        let (back, load, remove) = (
+            lang.text("Назад"),
+            lang.text("Вернуть"),
+            lang.text("Удалить"),
+        );
+        let ([back, load], remove) = match self.device {
             Device::Keys => (
-                "Esc Назад",
-                "Enter Вернуть",
-                format!("{} Удалить", labels.key("X")),
+                [format!("Esc {back}"), format!("Enter {load}")],
+                format!("{} {remove}", labels.key("X")),
             ),
-            Device::Gamepad => ("B Назад", "A Вернуть", "Y Удалить".into()),
-            Device::Touch => ("Назад", "Вернуть", "Удалить".into()),
+            Device::Gamepad => (
+                [format!("B {back}"), format!("A {load}")],
+                format!("Y {remove}"),
+            ),
+            Device::Touch => ([back.into(), load.into()], remove.into()),
         };
         let ok = rows[card.selected].error.is_none();
         title::wide_button(
             c,
             BACK.into(),
-            back,
+            &back,
             hot(BACK),
             title::shade(hot(BACK), false),
         );
         title::wide_button(
             c,
             LOAD.into(),
-            if ok { load } else { "Недоступно" },
+            if ok {
+                load.as_str()
+            } else {
+                lang.text("Недоступно")
+            },
             ok,
             if !ok {
                 title::BACKGROUND
@@ -277,17 +286,17 @@ impl App {
             },
         );
         let (ask, fill) = if card.armed {
-            ("Точно?", title::CONFIRM)
+            (lang.text("Точно?"), title::CONFIRM)
         } else {
             (remove.as_str(), title::shade(hot(REMOVE), false))
         };
         title::wide_button(c, REMOVE.into(), ask, hot(REMOVE), fill);
-        let info = if card.armed {
+        let info = lang.text(if card.armed {
             "Ещё раз — удалить только эту копию"
         } else {
             card.notice
                 .unwrap_or("После возврата можно снова выбрать прежний мир")
-        };
+        });
         let size = if text::width(info, 2) < 590 { 2 } else { 1 };
         title::centered(
             c,
@@ -307,12 +316,14 @@ impl App {
 
 impl CopyInfo {
     fn draw(&self, c: &mut Canvas, [x, y, w, _]: Area, zone: i64) {
+        let lang = c.lang;
         let (title, note) = match self.kind {
             'e' => ("Вход в игру", "Мир перед началом игры"),
             'u' => ("До возврата", "Мир до восстановления копии"),
             _ => ("Рассвет", "Автосохранение в начале дня"),
         };
-        let head = format!("{title} · день {}", self.day);
+        let (title, note, day) = (lang.text(title), lang.text(note), self.day.to_string());
+        let head = lang.fill("{title} · день {day}", &[("title", title), ("day", &day)]);
         let size = if text::width(&head, 2) <= w - 155 {
             2
         } else {
@@ -320,6 +331,7 @@ impl CopyInfo {
         };
         c.label(x + 10, y + 8, size, &head, title::TEXT);
         let stamp = date(self.unix, zone);
+        let stamp = lang.text(&stamp).to_owned();
         c.label(
             x + w - text::width(&stamp, 1) - 10,
             y + 10,
@@ -329,7 +341,7 @@ impl CopyInfo {
         );
         let (words, ink) = self
             .error
-            .map_or((note, title::LIGHT), |why| (why, title::GOLD));
+            .map_or((note, title::LIGHT), |why| (lang.text(why), title::GOLD));
         c.label(x + 10, y + 28, 1, &text::cut(words, text::fit(w - 20)), ink);
     }
 }

@@ -74,9 +74,10 @@ impl App {
         };
         let accent = if on { MINT } else { TEXT };
         let pointer = self.atlas_pointer();
+        let lang = c.lang;
         crate::title::toggle(c, OPEN.into(), on, pointer.over(OPEN));
-        centered(c, 359, 43, 2, "Знаки", accent);
-        let state = if on { "Да" } else { "Нет" };
+        centered(c, 359, 43, 2, lang.text("Знаки"), accent);
+        let state = lang.text(if on { "Да" } else { "Нет" });
         let status = if key.is_empty() {
             state.into()
         } else {
@@ -87,14 +88,14 @@ impl App {
             return;
         }
 
-        page(c, "Знаки цвета на лучах", 3);
+        page(c, lang.text("Знаки цвета на лучах"), 3);
         for (x, mask) in (110..).step_by(70).zip([1, 2, 4, 3, 6, 5, 7]) {
             let color = ink(BEAM[usize::from(mask)]);
             c.rect(x - 29, 112, 58, 4, color);
             bead(c, x, 114, 5, mask);
-            centered(c, x, 144, 1, scene::color(mask), TEXT);
+            centered(c, x, 144, 1, lang.text(scene::color(mask)), TEXT);
         }
-        centered(c, 320, 168, 2, "Как смешиваются цвета", GOLD);
+        centered(c, 320, 168, 2, lang.text("Как смешиваются цвета"), GOLD);
         for (x, a, b) in [(154, 1, 2), (320, 2, 4), (486, 1, 4)] {
             bead(c, x - 50, 212, 3, a);
             centered(c, x - 25, 205, 2, "+", TEXT);
@@ -119,14 +120,16 @@ impl App {
         wide_button(
             c,
             BACK.into(),
-            &name(back, "Назад"),
+            &name(back, lang.text("Назад")),
             pointer.over(BACK),
             shade(pointer.over(BACK), false),
         );
         crate::title::toggle(c, SWITCH.into(), on, pointer.over(SWITCH));
-        crate::title::wide_label(c, SWITCH.into(), &name(toggle, &format!("Знаки: {state}")));
+        let switch = lang.fill("Знаки: {state}", &[("state", state)]);
+        crate::title::wide_label(c, SWITCH.into(), &name(toggle, &switch));
         if self.marks == Card::Failed {
-            centered(c, 320, 306, 1, "Не удалось сохранить настройку", GOLD);
+            let failed = lang.text("Не удалось сохранить настройку");
+            centered(c, 320, 306, 1, failed, GOLD);
         }
     }
 }

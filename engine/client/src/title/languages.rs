@@ -404,3 +404,84 @@ fn russian_left_in_chapters() {
         println!("{line}");
     }
 }
+
+/// Язык, записанный в профиль: выбор мира перечитывает профиль с диска.
+fn speak(trip: &mut Trip, code: &str) {
+    let language = Variant::String(code.into());
+    crate::worlds::set(&trip.app.worlds, "ui", "language", language).unwrap();
+    trip.app.profile.language = code.into();
+}
+
+/// Что ещё по-русски в выборе мира: новый мир, туман, знаки цвета, мастерская, свой мир и его копии, — с
+/// мышью, пальцем и геймпадом. Место и надпись.
+fn atlas_russian(code: &str) -> std::collections::BTreeSet<String> {
+    use crate::Action;
+    let mut left = std::collections::BTreeSet::new();
+    for home in [Device::Keys, Device::Touch, Device::Gamepad] {
+        let mut trip = Trip::new(&format!("atlas-{code}-{home:?}"), home);
+        speak(&mut trip, code);
+        let mut look = |trip: &Trip, place: &str| {
+            for line in drawn(&trip.app).into_iter().filter(|line| russian(line)) {
+                left.insert(format!("{home:?} {place}\t{line}"));
+            }
+        };
+        trip.app.menu_pick(Worlds, 1);
+        trip.live(0.1);
+        look(&trip, "новый мир");
+        trip.press(Action::Use);
+        look(&trip, "туман");
+        trip.press(Action::Use);
+        trip.press(Action::Bag);
+        look(&trip, "знаки");
+        trip.press(Action::Close);
+        trip.press(Action::WorkshopClock);
+        trip.live(0.1);
+        look(&trip, "мастерская");
+        trip.press(Action::Close);
+        trip.live(0.1);
+        // Свой мир: сыграть, выйти и открыть его в выборе мира.
+        trip.app.toggle_atlas();
+        trip.app.menu_pick(Free, 1);
+        trip.live(1.0);
+        // Мир, где только погуляли, в список не просится: котик что-то сделал.
+        trip.scene().touched = true;
+        trip.app.leave();
+        trip.live(0.1);
+        speak(&mut trip, code);
+        trip.app.menu_pick(Worlds, 1);
+        trip.live(0.1);
+        assert!(
+            matches!(trip.app.page, Some(crate::atlas::Page::Own(_))),
+            "{code} {home:?}: своих миров {}, сцена {}",
+            trip.app.own.len(),
+            trip.app.scene.is_some()
+        );
+        look(&trip, "свой мир");
+        trip.press(Action::Use);
+        trip.live(0.1);
+        look(&trip, "копии");
+        trip.press(Action::Close);
+        trip.live(0.1);
+    }
+    left
+}
+
+/// Выбор мира на другом языке не показывает русских слов: новый и свой мир, туман, знаки, мастерская, копии.
+#[test]
+fn the_world_chooser_has_no_russian_left_in_any_language() {
+    for code in LANGUAGES {
+        let left = atlas_russian(code);
+        assert!(left.is_empty(), "{code}: {left:#?}");
+    }
+}
+
+/// То же списком для перевода, на языке из `MUR_LANG`:
+/// `MUR_LANG=en cargo test russian_left_in_the_atlas -- --ignored --nocapture`.
+#[test]
+#[ignore = "отчёт для перевода, а не проверка"]
+fn russian_left_in_the_atlas() {
+    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
+    for line in atlas_russian(&code) {
+        println!("{line}");
+    }
+}

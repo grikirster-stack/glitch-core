@@ -1,5 +1,5 @@
 //! Мастерские в атласе. Край и сид нужны только пустому слоту.
-use super::{look, Canvas};
+use super::Canvas;
 use crate::{
     keys::Labels,
     title::name::{Editor, Result as Entry},
@@ -325,11 +325,8 @@ impl App {
         }
         scene.say("«Играть» — обычная игра на этой карте.");
         let land = &scene.world().land;
-        scene.say(&format!(
-            "Край: {} · мир № {}",
-            look(land.biome).0,
-            land.seed
-        ));
+        let biome = crate::title::land_key(land.biome);
+        scene.say(&format!("Край: {biome} · мир № {}", land.seed));
     }
 
     pub(crate) fn tap_workshop(&mut self, x: i32, y: i32, fresh: bool) -> bool {
@@ -383,8 +380,9 @@ impl App {
             device: self.device,
             keys: self.profile.keys,
         };
+        let lang = c.lang;
         let Some(card) = &self.workshop else {
-            centered(c, 47, 72, 1, "Мастерская", LIGHT);
+            centered(c, 47, 72, 1, lang.text("Мастерская"), LIGHT);
             let key = match self.device {
                 Device::Keys => labels.key("T"),
                 Device::Gamepad => "L3",
@@ -404,13 +402,13 @@ impl App {
             return;
         }
         let over = |[x, y, w, h]: [i32; 4]| pointer.over((x, y, w, h));
-        page(c, "Мастерская", 3);
+        page(c, lang.text("Мастерская"), 3);
         centered(
             c,
             320,
             49,
             1,
-            "Строй без опасностей. «Играть» запускает игру на копии карты",
+            lang.text("Строй без опасностей. «Играть» запускает игру на копии карты"),
             LIGHT,
         );
         for i in 0..SLOTS.len() {
@@ -418,15 +416,18 @@ impl App {
             let [x, y, w, _] = area;
             let selected = card.selected == i;
             crate::title::toggle(c, area.into(), selected, over(area));
+            let number = (i + 1).to_string();
             if card.slots[i].is_some() {
-                let title = format!("Мастерская {}", i + 1);
+                let title = lang.fill("Мастерская {n}", &[("n", &number)]);
                 c.label(x + 12, y + 7, 2, &title, TEXT);
                 if let Some((biome, seed)) = card.info[i] {
-                    let info = format!("{} · № {seed}", look(biome).0);
+                    let land = crate::title::land_name(lang, biome);
+                    let seed = seed.to_string();
+                    let info = lang.fill("{land} · № {seed}", &[("land", &land), ("seed", &seed)]);
                     c.label(x + 12, y + 29, 1, &info, LIGHT);
                     c.emblem(x + w - 37, y + 8, 4, biome);
                 } else {
-                    c.label(x + 12, y + 29, 1, "Проверь файл", GOLD);
+                    c.label(x + 12, y + 29, 1, lang.text("Проверь файл"), GOLD);
                 }
                 let play = play_area(i);
                 panel(
@@ -443,14 +444,14 @@ impl App {
                     5,
                     TEXT,
                 );
-                c.label(play[0] + 26, y + 15, 2, "Играть", TEXT);
+                c.label(play[0] + 26, y + 15, 2, lang.text("Играть"), TEXT);
                 let reset = reset_area(i);
                 let asking = card.reset.as_ref().is_some_and(|r| r.number() == i + 1);
-                let label = if asking {
+                let label = lang.text(if asking {
                     "Убрать?"
                 } else {
                     "Заново"
-                };
+                });
                 wide_button(
                     c,
                     reset.into(),
@@ -463,13 +464,8 @@ impl App {
                     },
                 );
             } else {
-                c.label(
-                    x + 12,
-                    y + 15,
-                    2,
-                    &format!("Создать мастерскую {}", i + 1),
-                    TEXT,
-                );
+                let create = lang.fill("Создать мастерскую {n}", &[("n", &number)]);
+                c.label(x + 12, y + 15, 2, &create, TEXT);
                 c.symbol(
                     x + w - 29,
                     y + 15,
@@ -500,8 +496,9 @@ impl App {
         };
         if card.can_create() {
             let seed = card.seed.to_string();
+            let land = crate::title::land_name(lang, card.biome);
             for (area, key, label, value) in [
-                (BIOME, keys[0], "Край", look(card.biome).0),
+                (BIOME, keys[0], "Край", land.as_str()),
                 (NUMBER, keys[1], "Номер мира", seed.as_str()),
                 (ANOTHER, keys[2], "Случайный", "Другой"),
                 (
@@ -527,7 +524,15 @@ impl App {
                 } else {
                     crate::title::toggle(c, area.into(), area == CANVAS && card.flat, on);
                 }
-                centered(c, x + w / 2, y + 7, 1, &caption(key, label), LIGHT);
+                centered(
+                    c,
+                    x + w / 2,
+                    y + 7,
+                    1,
+                    &caption(key, lang.text(label)),
+                    LIGHT,
+                );
+                let value = lang.text(value);
                 let scale = if text::width(value, 2) <= w - 8 { 2 } else { 1 };
                 centered(
                     c,
@@ -543,19 +548,25 @@ impl App {
         wide_button(
             c,
             back.into(),
-            &caption(keys[4], "Назад"),
+            &caption(keys[4], lang.text("Назад")),
             over(back),
             shade(over(back), false),
         );
         let hint = match self.device {
-            Device::Keys => labels.line("A D выбор · Enter вход · Q играть · X заново"),
-            Device::Gamepad => "← → выбор · A вход · Y играть · View заново".into(),
-            Device::Touch => "Коснись строки, чтобы открыть редактор".into(),
+            Device::Keys => {
+                let said = "A D выбор · Enter вход · Q играть · X заново";
+                labels.line_in(lang, said, lang.text(said))
+            }
+            Device::Gamepad => lang
+                .text("← → выбор · A вход · Y играть · View заново")
+                .into(),
+            Device::Touch => lang.text("Коснись строки, чтобы открыть редактор").into(),
         };
         let (line, color) = if card.reset.is_some() {
-            ("Прежняя карта останется в отдельной папке", GOLD)
+            (lang.text("Прежняя карта останется в отдельной папке"), GOLD)
         } else {
-            card.error.map_or((hint.as_str(), LIGHT), |why| (why, GOLD))
+            card.error
+                .map_or((hint.as_str(), LIGHT), |why| (lang.text(why), GOLD))
         };
         let scale = if text::width(line, 2) <= 560 { 2 } else { 1 };
         centered(c, 320, 334 - 3 * scale, scale, line, color);

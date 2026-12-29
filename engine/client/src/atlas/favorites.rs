@@ -81,6 +81,7 @@ impl App {
             ([8, 20, 99, 34, 20, 42, 34], title::LIGHT, "В избранное")
         };
         c.symbol(middle - 7, y + 6, 2, &star, 7, ink);
+        let label = c.lang.text(label);
         title::centered(c, middle, y + 27, 1, label, title::TEXT);
         let labels = Labels {
             device: self.device,
