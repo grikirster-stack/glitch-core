@@ -171,7 +171,7 @@ impl Entry {
             told => (told, GOLD),
         };
         let lang = c.lang;
-        tell(c, 51, lang.text(hint), ink);
+        tell(c, 51, &lang.shown(hint), ink);
         panel(c, FIELD, MINT, shade(false, false));
         let (x, y, wide, tall) = FIELD;
         if self.is_address {

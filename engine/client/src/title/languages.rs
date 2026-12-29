@@ -368,3 +368,39 @@ fn entering_a_world_is_measured() {
         println!("вход {entered:?}, первый кадр {:?}", start.elapsed());
     }
 }
+
+/// Что ещё по-русски в главах кампании на языке из `MUR_LANG`: начало, каждый этап и итоги главы.
+/// `MUR_LANG=en cargo test russian_left_in_chapters -- --ignored --nocapture`.
+#[test]
+#[ignore = "отчёт для перевода, а не проверка"]
+fn russian_left_in_chapters() {
+    use mur_glitch_core::campaign::Chapter;
+    let code = std::env::var("MUR_LANG").unwrap_or_else(|_| "en".into());
+    let mut left = std::collections::BTreeSet::new();
+    for home in [Device::Keys, Device::Touch] {
+        for chapter in Chapter::ALL {
+            let mut trip = Trip::new(&format!("chapters-{code}-{home:?}"), home);
+            trip.app.profile.language = code.clone();
+            trip.app.begin_flight(chapter);
+            trip.live(1.0);
+            let mut look = |trip: &Trip, place: &str| {
+                for line in drawn(&trip.app).into_iter().filter(|line| russian(line)) {
+                    left.insert(format!("{chapter:?} {place}\t{line}"));
+                }
+            };
+            look(&trip, "начало");
+            let episodes = chapter.book().episodes;
+            for stage in 1..episodes.len() {
+                trip.skip_to(stage, &[]);
+                trip.live(0.6);
+                look(&trip, &format!("этап {stage}"));
+            }
+            trip.finish();
+            trip.live(1.5);
+            look(&trip, "итоги");
+        }
+    }
+    for line in &left {
+        println!("{line}");
+    }
+}
